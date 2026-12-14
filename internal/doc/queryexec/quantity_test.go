@@ -596,3 +596,44 @@ calc def Labelled :> Query {
 		t.Fatalf("quantity-for-string binding error = %v", err)
 	}
 }
+
+func TestDecimalQuantityCancellation(t *testing.T) {
+	fixture := quantityFixture(t, `
+part small : Stage { attribute :>> mass = 3 [kg]; }
+part grams : Stage { attribute :>> mass = 3 [g]; }
+calc def Scale :> Query {
+	in root : Element;
+	Project(source = root, columns = (
+		Column(name = "ratio", expression = (Stage::mass * 0.1) / Stage::mass == 0.1),
+		Column(name = "near", expression = (0.1 * Stage::mass) / Stage::mass == 0.10000000000000001),
+		Column(name = "scaled", expression = Stage::mass * 0.1 == Stage::mass * 0.10000000000000000001)
+	))
+}
+calc def Change :> Query {
+	in root : Element;
+	in other : Element;
+	Differ(
+		left = Project(source = root, properties = ("name"),
+			columns = (Column(name = "key", expression = Stage::mass * 0.0017))),
+		right = Project(source = other, properties = ("name"),
+			columns = (Column(name = "key", expression = Stage::mass * 1.7))),
+		key = "key", column = "name")
+}
+`)
+	cells := quantityRows(t, fixture, "Scale", "small").Rows()[0].Cells()
+	for i, want := range []bool{true, false, false} {
+		if got, ok := cells[i].Values()[0].Boolean(); !ok || got != want {
+			t.Errorf("comparison %d = %v, want %v", i, got, want)
+		}
+	}
+	result, err := fixture.execute(t, "Change", Bindings{
+		"root":  {ElementValue(fixture.symbol(t, "small"))},
+		"other": {ElementValue(fixture.symbol(t, "grams"))},
+	}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(result.Rows()); n != 1 {
+		t.Errorf("5.1 g and 0.0051 kg matched %d rows, want 1", n)
+	}
+}

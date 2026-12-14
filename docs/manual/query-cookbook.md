@@ -897,7 +897,11 @@ decimal literals exactly, so `2 / 3 == 0.6666666666666666` is also false.
 Decimal literals retain their exact value through arithmetic, collection
 bindings and nested comparisons. For example, `exists` and `includes`
 agree on membership. A supplied Real still widens the comparison to Real.
-A decimal column projects as Real, rounding once at the output.
+Scaling an exact quantity also keeps the decimal exact. For a mass of
+`3 [kg]`, `(row.mass * 0.1) / row.mass == 0.1` is true.
+A decimal column projects as Real, rounding once at the output. `Differ`
+compares those projected values, including when they are keys. A decimal
+outside the Real range fails at projection or on entering Real arithmetic.
 
 A traversal's `maxDepth` requires an Integer. Even when `row.count` is `4`,
 `row.count / 2` is a Rational. Supply an Integer depth such as `maxDepth = 2`

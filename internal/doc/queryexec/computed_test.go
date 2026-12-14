@@ -200,7 +200,7 @@ func TestColumnDecimalProjection(t *testing.T) {
 calc def Decimals :> Query {
 	in root : Element;
 	Project(source = root, columns = (
-		Column(name = "zero", expression = -0.0),
+		Column(name = "zero", expression = (-0.0 + -0.0) * 2),
 		Column(name = "large", expression = 1.0e400 == 1.0e401),
 		Column(name = "sum", cell = { in row : Element;
 			(0.1)->ControlFunctions::exists { in x; x + 0.2 == 0.3 }
@@ -861,5 +861,25 @@ calc def Instances :> Query {
 	// SpareWheel is a plain subdefinition and is not an individual.
 	if names := rowNames(result); !equalStrings(names, []string{"Observatory::Config::Spare", "Observatory::Config::Nested::FrontLeft"}) {
 		t.Fatalf("rows = %v", names)
+	}
+}
+
+func TestColumnMixedRealRange(t *testing.T) {
+	fixture := computedFixture(t, `
+calc def Product :> Query {
+	in root : Element;
+	in factor : Real;
+	Project(source = root, columns = (Column(name = "x", expression = 1.0e400 * factor)))
+}
+`)
+	for _, factor := range []float64{0, 1} {
+		_, err := fixture.execute(t, "Product", Bindings{
+			"root":   {ElementValue(fixture.symbol(t, "system"))},
+			"factor": {RealValue(factor)},
+		}, Options{})
+		var failure *Error
+		if !errors.As(err, &failure) || failure.Kind != ErrorInvalidArgument {
+			t.Errorf("factor %v: got %v, want invalid argument", factor, err)
+		}
 	}
 }

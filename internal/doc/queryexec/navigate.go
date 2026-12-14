@@ -465,9 +465,14 @@ func valuesEqual(left, right Value) bool {
 	case ValueBoolean:
 		return left.boolean == right.boolean
 	case ValueQuantity:
-		return left.quantity != nil && right.quantity != nil &&
-			left.quantity.Unit.Term.Commensurable(right.quantity.Unit.Term) &&
-			left.quantity.BaseMagnitude() == right.quantity.BaseMagnitude()
+		if left.quantity == nil || right.quantity == nil || !left.quantity.Unit.Term.Commensurable(right.quantity.Unit.Term) {
+			return false
+		}
+		l, r := baseMagnitude(left.quantity), baseMagnitude(right.quantity)
+		if l.IsExact() && r.IsExact() {
+			return semantics.CompareRat(l, r) == 0
+		}
+		return l.AsReal() == r.AsReal()
 	case ValueInfinity:
 		return true
 	}

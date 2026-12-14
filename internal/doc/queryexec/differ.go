@@ -38,8 +38,8 @@ func keyBucketOf(value Value) keyBucket {
 	if arithmeticKind(value.Kind()) {
 		return keyBucket{kind: "number", number: realOperand(value)}
 	}
-	if quantity, ok := value.Quantity(); ok {
-		return keyBucket{kind: "quantity", number: quantity.BaseMagnitude()}
+	if value.quantity != nil {
+		return keyBucket{kind: "quantity", number: baseMagnitude(value.quantity).AsReal()}
 	}
 	if text, ok := value.String(); ok {
 		return keyBucket{kind: "string", text: text}

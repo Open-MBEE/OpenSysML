@@ -354,6 +354,17 @@ func (v Value) Quantity() (semantics.Quantity, bool) {
 	return v.quantity.Clone(), true
 }
 
+// Convert before rounding so equal measures such as 5.1 g and
+// 0.0051 kg also land in the same Differ key bucket.
+func baseMagnitude(q *semantics.Quantity) semantics.Value {
+	if q.Num.IsExact() {
+		if scale, ok := q.Unit.Term.Scale.Exact(); ok {
+			return semantics.RatValue(scale.Mul(scale, q.Num.Rat()))
+		}
+	}
+	return semantics.Value{Kind: semantics.ValReal, Real: q.BaseMagnitude()}
+}
+
 // Magnitude returns a quantity value's magnitude as the bare integer or real
 // value it is, and whether the value is a quantity.
 func (v Value) Magnitude() (Value, bool) {

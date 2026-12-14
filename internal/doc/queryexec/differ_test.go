@@ -240,3 +240,28 @@ func differValueText(t *testing.T, value Value) string {
 	t.Fatalf("unexpected cell value of kind %s", value.Kind())
 	return ""
 }
+
+func TestDifferUsesProjectedRealValues(t *testing.T) {
+	fixture := computedFixture(t, `
+calc def SameValue :> Query {
+	in root : Element;
+	Differ(
+		left = Project(source = root, properties = ("name"), columns = (Column(name = "x", expression = 1.0 / 3))),
+		right = Project(source = root, properties = ("name"), columns = (Column(name = "x", expression = 0.3333333333333333))),
+		key = "name", column = "x")
+}
+calc def SameKey :> Query {
+	in root : Element;
+	Differ(
+		left = Project(source = root, columns = (Column(name = "x", expression = 1.0 / 3), Column(name = "y", expression = 1))),
+		right = Project(source = root, columns = (Column(name = "x", expression = 0.3333333333333333), Column(name = "y", expression = 2))),
+		key = "x", column = "y")
+}
+`)
+	if n := len(computedRows(t, fixture, "SameValue").Rows()); n != 0 {
+		t.Errorf("identical projected Reals produced %d changes", n)
+	}
+	if n := len(computedRows(t, fixture, "SameKey").Rows()); n != 1 {
+		t.Errorf("matching Real keys produced %d changes, want 1", n)
+	}
+}
