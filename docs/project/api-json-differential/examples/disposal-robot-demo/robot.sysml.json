@@ -5,7 +5,7 @@
     "pilotLibraryElements": 183,
     "elements": {
       "matched": 4482,
-      "oursOnly": 827,
+      "oursOnly": 836,
       "pilotOnly": 879,
       "pilotOnlyImplied": 259,
       "typeMismatch": 0
@@ -30,7 +30,7 @@
       "pilot": 0
     },
     "unkeyableElements": {
-      "ours": 5276,
+      "ours": 5284,
       "pilot": 5420
     }
   },
