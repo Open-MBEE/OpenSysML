@@ -106,6 +106,8 @@ type Model struct {
 	impliedSpecializations map[*symbols.Symbol][]*symbols.Symbol
 	// valueGenerals memoizes FeatureValueGeneral: the general a feature value implies, nil for none.
 	valueGenerals map[*symbols.Symbol]*symbols.Symbol
+	// operandValues memoizes operandValue: the compiled value of a feature a filter classifies.
+	operandValues map[*symbols.Symbol]*symbols.FilterPredicate
 	// allDeclaredSupers memoizes AllDeclaredSupertypes, which every variation-point query at run time reads.
 	allDeclaredSupers map[*symbols.Symbol][]*symbols.Symbol
 	// boundSubjects memoizes the declaration a case's subject binds, so a query
@@ -328,6 +330,7 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		impliedSupers:          make(map[*symbols.Symbol][]*symbols.Symbol),
 		impliedSpecializations: make(map[*symbols.Symbol][]*symbols.Symbol),
 		valueGenerals:          make(map[*symbols.Symbol]*symbols.Symbol),
+		operandValues:          make(map[*symbols.Symbol]*symbols.FilterPredicate),
 		allDeclaredSupers:      make(map[*symbols.Symbol][]*symbols.Symbol),
 		boundSubjects:          make(map[*symbols.Symbol]boundSubjectResult),
 		computingBoundSubjects: make(map[*symbols.Symbol]bool),
