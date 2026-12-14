@@ -33,3 +33,24 @@ func TestExprTypesAValueCycleTheSameForEveryReader(t *testing.T) {
 			"cannot bind Boolean value to a feature typed by String")
 	}
 }
+
+// An action usage's call is selected among actions once its declaration is checked: a type a
+// reader above the declaration read for it is not kept for a reader below.
+func TestExprTypesAnActionCallAgainOnceItIsChecked(t *testing.T) {
+	wantLibraryWarning(t, `
+		part def A {
+			private import ScalarValues::*;
+			calc def tag { in x : Integer; return : Integer = x + 1; }
+		}
+		part def B {
+			private import ScalarValues::*;
+			action def tag { in x : Real; out code : Integer; }
+		}
+		part def test :> A, B {
+			private import ScalarValues::*;
+			attribute above : Integer = call;
+			action call = tag(3);
+			attribute below : String = call;
+		}
+	`, "bound-feature-types", "Bound features should have conforming types")
+}

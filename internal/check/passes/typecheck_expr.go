@@ -645,6 +645,12 @@ func (ec *exprChecker) featurePrimType(sym *symbols.Symbol) semantics.PrimType {
 	if !ec.chaining.enter(sym) {
 		return semantics.PrimUnknown
 	}
+	// A call is selected among actions only once its action usage is checked (markPerformed).
+	if u, ok := sym.Decl.(*ast.Usage); ok {
+		if inv := u.PerformedInvocation(); inv != nil && !ec.performed[inv] {
+			ec.chaining.unchecked = true
+		}
+	}
 	prim := ec.valuePrimType(sym)
 	if ec.chaining.leave(sym) {
 		ec.typings().values[sym] = prim
@@ -673,10 +679,13 @@ func (ec *exprChecker) valuePrimType(sym *symbols.Symbol) semantics.PrimType {
 }
 
 // valueChain is the features whose types are being read from their values, each at its depth
-// in the chain, and the shallowest depth at which the chain met one of them again.
+// in the chain, and what makes a type read under it provisional.
 type valueChain struct {
 	depths map[*symbols.Symbol]int
-	met    int
+	// met is the shallowest depth at which the chain met a feature it holds, 0 for none.
+	met int
+	// unchecked is set once the chain read an action call whose declaration is not yet checked.
+	unchecked bool
 }
 
 // reading reports whether a feature's type is being read from its value.
@@ -696,16 +705,19 @@ func (c *valueChain) enter(sym *symbols.Symbol) bool {
 	return true
 }
 
-// leave removes sym and reports whether its type is final: not when the chain met a feature
-// it still holds, whose guard made the type provisional.
+// leave removes sym and reports whether its type is final: not one read through a value
+// cycle, which depends on where the cycle was entered, nor one read over an unchecked call.
 func (c *valueChain) leave(sym *symbols.Symbol) bool {
 	depth := c.depths[sym]
 	delete(c.depths, sym)
-	if c.met != 0 && c.met < depth {
-		return false
+	final := c.met == 0 && !c.unchecked
+	if c.met == depth {
+		c.met = 0
 	}
-	c.met = 0
-	return true
+	if len(c.depths) == 0 {
+		c.unchecked = false
+	}
+	return final
 }
 
 // typingValue is the value that types a usage declaring no type of its own (KerML §8.3.3.3
