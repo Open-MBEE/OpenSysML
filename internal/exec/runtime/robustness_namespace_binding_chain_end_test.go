@@ -203,4 +203,23 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 			}
 		}
 	})
+	// A last feature whose upper bound the model leaves unknown still takes the value supplied.
+	t.Run("unknown_upper_bound", func(t *testing.T) {
+		src := `package test {
+			private import ScalarValues::*;
+			part def Outer;
+			attribute n : Integer;
+			part def Holder { part outer : Outer[1..n]; }
+			part holder : Holder[1];
+			part special : Outer[1];
+			bind holder.outer = special;
+		}`
+		exprs := []string{"holder.outer === special"}
+		idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+		for _, expr := range exprs {
+			if val, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, expr); err != nil || !val.isBool() || !val.Const.Bool {
+				t.Errorf("%s = %v, %v, want true", expr, val, err)
+			}
+		}
+	})
 }

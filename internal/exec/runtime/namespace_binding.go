@@ -647,9 +647,10 @@ func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, na
 			continue
 		}
 		if class, _ := ctx.namespaceClassMember(end.member); class != nil && ctx.namespaceChainReads[class] {
-			lower, err := ctx.lowerBoundCount(fv.Feature.Multiplicity, 0, fmt.Sprintf("feature %q", name))
-			if err != nil {
-				return false, err
+			// A lower bound the model leaves unknown, or infinite, requires no count of the class.
+			var lower int64
+			if bound := fv.Feature.Multiplicity.Lower; bound.Known && !bound.Infinite {
+				lower = bound.Value
 			}
 			ctx.namespaceChainTakes[class] = max(ctx.namespaceChainTakes[class], lower)
 			return true, nil
