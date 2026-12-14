@@ -47,7 +47,6 @@ elmt:OccurrenceParameters__Flight
 elmt:OccurrenceParameters__Flight_om
     a sysml:OwningMembership ;
     sysml:elementId "OccurrenceParameters__Flight_om" ;
-    sysml:owner elmt:OccurrenceParameters ;
     sysml:memberElement elmt:OccurrenceParameters__Flight ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Flight ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Flight ;
@@ -79,7 +78,6 @@ elmt:OccurrenceParameters__Vehicle
 elmt:OccurrenceParameters__Vehicle_om
     a sysml:OwningMembership ;
     sysml:elementId "OccurrenceParameters__Vehicle_om" ;
-    sysml:owner elmt:OccurrenceParameters ;
     sysml:memberElement elmt:OccurrenceParameters__Vehicle ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Vehicle ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Vehicle ;
@@ -120,7 +118,6 @@ elmt:OccurrenceParameters__Vehicle1
 elmt:OccurrenceParameters__Vehicle1_om
     a sysml:OwningMembership ;
     sysml:elementId "OccurrenceParameters__Vehicle1_om" ;
-    sysml:owner elmt:OccurrenceParameters ;
     sysml:memberElement elmt:OccurrenceParameters__Vehicle1 ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Vehicle1 ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Vehicle1 ;
@@ -143,7 +140,6 @@ expr:OccurrenceParameters__Vehicle1_pmultiplicity
 expr:OccurrenceParameters__Vehicle1_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "OccurrenceParameters__Vehicle1_pmultiplicity_om" ;
-    sysml:owner elmt:OccurrenceParameters__Vehicle1 ;
     sysml:memberElement expr:OccurrenceParameters__Vehicle1_pmultiplicity ;
     sysml:ownedMemberElement expr:OccurrenceParameters__Vehicle1_pmultiplicity ;
     sysml:ownedRelatedElement expr:OccurrenceParameters__Vehicle1_pmultiplicity ;
@@ -185,7 +181,6 @@ elmt:OccurrenceParameters__Observe
 elmt:OccurrenceParameters__Observe_om
     a sysml:OwningMembership ;
     sysml:elementId "OccurrenceParameters__Observe_om" ;
-    sysml:owner elmt:OccurrenceParameters ;
     sysml:memberElement elmt:OccurrenceParameters__Observe ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Observe ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Observe ;
@@ -221,7 +216,6 @@ elmt:OccurrenceParameters__Observe___400
 elmt:OccurrenceParameters__Observe___400_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Observe___400_om" ;
-    sysml:owner elmt:OccurrenceParameters__Observe ;
     sysml:memberElement elmt:OccurrenceParameters__Observe___400 ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Observe___400 ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Observe___400 ;
@@ -263,7 +257,6 @@ elmt:OccurrenceParameters__Observe__atStart
 elmt:OccurrenceParameters__Observe__atStart_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Observe__atStart_om" ;
-    sysml:owner elmt:OccurrenceParameters__Observe ;
     sysml:memberElement elmt:OccurrenceParameters__Observe__atStart ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Observe__atStart ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Observe__atStart ;
@@ -301,7 +294,6 @@ elmt:OccurrenceParameters__Observe___402
 elmt:OccurrenceParameters__Observe___402_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Observe___402_om" ;
-    sysml:owner elmt:OccurrenceParameters__Observe ;
     sysml:memberElement elmt:OccurrenceParameters__Observe___402 ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Observe___402 ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Observe___402 ;
@@ -342,7 +334,6 @@ elmt:OccurrenceParameters__Observe___403
 elmt:OccurrenceParameters__Observe___403_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Observe___403_om" ;
-    sysml:owner elmt:OccurrenceParameters__Observe ;
     sysml:memberElement elmt:OccurrenceParameters__Observe___403 ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Observe___403 ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Observe___403 ;
@@ -384,7 +375,6 @@ elmt:OccurrenceParameters__Observe__v
 elmt:OccurrenceParameters__Observe__v_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Observe__v_om" ;
-    sysml:owner elmt:OccurrenceParameters__Observe ;
     sysml:memberElement elmt:OccurrenceParameters__Observe__v ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Observe__v ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Observe__v ;
@@ -426,7 +416,6 @@ elmt:OccurrenceParameters__Observe___405
 elmt:OccurrenceParameters__Observe___405_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Observe___405_om" ;
-    sysml:owner elmt:OccurrenceParameters__Observe ;
     sysml:memberElement elmt:OccurrenceParameters__Observe___405 ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Observe___405 ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Observe___405 ;
@@ -468,7 +457,6 @@ elmt:OccurrenceParameters__Observe__vs
 elmt:OccurrenceParameters__Observe__vs_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Observe__vs_om" ;
-    sysml:owner elmt:OccurrenceParameters__Observe ;
     sysml:memberElement elmt:OccurrenceParameters__Observe__vs ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Observe__vs ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Observe__vs ;
@@ -507,7 +495,6 @@ elmt:OccurrenceParameters__Observe___407
 elmt:OccurrenceParameters__Observe___407_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Observe___407_om" ;
-    sysml:owner elmt:OccurrenceParameters__Observe ;
     sysml:memberElement elmt:OccurrenceParameters__Observe___407 ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Observe___407 ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Observe___407 ;
@@ -545,7 +532,6 @@ elmt:OccurrenceParameters__Observe__x
 elmt:OccurrenceParameters__Observe__x_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Observe__x_om" ;
-    sysml:owner elmt:OccurrenceParameters__Observe ;
     sysml:memberElement elmt:OccurrenceParameters__Observe__x ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Observe__x ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Observe__x ;
@@ -590,7 +576,6 @@ elmt:OccurrenceParameters__Q
 elmt:OccurrenceParameters__Q_om
     a sysml:OwningMembership ;
     sysml:elementId "OccurrenceParameters__Q_om" ;
-    sysml:owner elmt:OccurrenceParameters ;
     sysml:memberElement elmt:OccurrenceParameters__Q ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Q ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Q ;
@@ -625,7 +610,6 @@ elmt:OccurrenceParameters__Q___400
 elmt:OccurrenceParameters__Q___400_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Q___400_om" ;
-    sysml:owner elmt:OccurrenceParameters__Q ;
     sysml:memberElement elmt:OccurrenceParameters__Q___400 ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Q___400 ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Q___400 ;
@@ -666,7 +650,6 @@ elmt:OccurrenceParameters__Q___401
 elmt:OccurrenceParameters__Q___401_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Q___401_om" ;
-    sysml:owner elmt:OccurrenceParameters__Q ;
     sysml:memberElement elmt:OccurrenceParameters__Q___401 ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Q___401 ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Q___401 ;
@@ -708,7 +691,6 @@ elmt:OccurrenceParameters__Q__ms
 elmt:OccurrenceParameters__Q__ms_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Q__ms_om" ;
-    sysml:owner elmt:OccurrenceParameters__Q ;
     sysml:memberElement elmt:OccurrenceParameters__Q__ms ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Q__ms ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Q__ms ;
@@ -750,7 +732,6 @@ elmt:OccurrenceParameters__Q___403
 elmt:OccurrenceParameters__Q___403_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Q___403_om" ;
-    sysml:owner elmt:OccurrenceParameters__Q ;
     sysml:memberElement elmt:OccurrenceParameters__Q___403 ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Q___403 ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Q___403 ;
@@ -792,7 +773,6 @@ elmt:OccurrenceParameters__Q__rs
 elmt:OccurrenceParameters__Q__rs_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Q__rs_om" ;
-    sysml:owner elmt:OccurrenceParameters__Q ;
     sysml:memberElement elmt:OccurrenceParameters__Q__rs ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Q__rs ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Q__rs ;
@@ -835,7 +815,6 @@ elmt:OccurrenceParameters__Q___405
 elmt:OccurrenceParameters__Q___405_om
     a sysml:FeatureMembership ;
     sysml:elementId "OccurrenceParameters__Q___405_om" ;
-    sysml:owner elmt:OccurrenceParameters__Q ;
     sysml:memberElement elmt:OccurrenceParameters__Q___405 ;
     sysml:ownedMemberElement elmt:OccurrenceParameters__Q___405 ;
     sysml:ownedRelatedElement elmt:OccurrenceParameters__Q___405 ;
@@ -859,7 +838,6 @@ elmt:OccurrenceParameters__Vehicle1_sc0
     sysml:superclassifier elmt:OccurrenceParameters__Vehicle ;
     sysml:general elmt:OccurrenceParameters__Vehicle ;
     sysml:target elmt:OccurrenceParameters__Vehicle ;
-    sysml:owner elmt:OccurrenceParameters__Vehicle1 ;
     sysml:relatedElement elmt:OccurrenceParameters__Vehicle1, elmt:OccurrenceParameters__Vehicle ;
     json:relatedElement "[{\"@id\":\"OccurrenceParameters__Vehicle1\"},{\"@id\":\"OccurrenceParameters__Vehicle\"}]" .
 
@@ -874,7 +852,6 @@ elmt:OccurrenceParameters__Observe__atStart_ft0
     sysml:type elmt:OccurrenceParameters__Flight ;
     sysml:general elmt:OccurrenceParameters__Flight ;
     sysml:target elmt:OccurrenceParameters__Flight ;
-    sysml:owner elmt:OccurrenceParameters__Observe__atStart ;
     sysml:relatedElement elmt:OccurrenceParameters__Observe__atStart, elmt:OccurrenceParameters__Flight ;
     json:relatedElement "[{\"@id\":\"OccurrenceParameters__Observe__atStart\"},{\"@id\":\"OccurrenceParameters__Flight\"}]" .
 
@@ -889,7 +866,6 @@ elmt:OccurrenceParameters__Observe___403_ft0
     sysml:type elmt:OccurrenceParameters__Vehicle1 ;
     sysml:general elmt:OccurrenceParameters__Vehicle1 ;
     sysml:target elmt:OccurrenceParameters__Vehicle1 ;
-    sysml:owner elmt:OccurrenceParameters__Observe___403 ;
     sysml:relatedElement elmt:OccurrenceParameters__Observe___403, elmt:OccurrenceParameters__Vehicle1 ;
     json:relatedElement "[{\"@id\":\"OccurrenceParameters__Observe___403\"},{\"@id\":\"OccurrenceParameters__Vehicle1\"}]" .
 
@@ -904,7 +880,6 @@ elmt:OccurrenceParameters__Observe__v_ft0
     sysml:type elmt:OccurrenceParameters__Vehicle1 ;
     sysml:general elmt:OccurrenceParameters__Vehicle1 ;
     sysml:target elmt:OccurrenceParameters__Vehicle1 ;
-    sysml:owner elmt:OccurrenceParameters__Observe__v ;
     sysml:relatedElement elmt:OccurrenceParameters__Observe__v, elmt:OccurrenceParameters__Vehicle1 ;
     json:relatedElement "[{\"@id\":\"OccurrenceParameters__Observe__v\"},{\"@id\":\"OccurrenceParameters__Vehicle1\"}]" .
 
@@ -919,7 +894,6 @@ elmt:OccurrenceParameters__Observe___405_ft0
     sysml:type elmt:OccurrenceParameters__Vehicle1 ;
     sysml:general elmt:OccurrenceParameters__Vehicle1 ;
     sysml:target elmt:OccurrenceParameters__Vehicle1 ;
-    sysml:owner elmt:OccurrenceParameters__Observe___405 ;
     sysml:relatedElement elmt:OccurrenceParameters__Observe___405, elmt:OccurrenceParameters__Vehicle1 ;
     json:relatedElement "[{\"@id\":\"OccurrenceParameters__Observe___405\"},{\"@id\":\"OccurrenceParameters__Vehicle1\"}]" .
 
@@ -934,7 +908,6 @@ elmt:OccurrenceParameters__Observe__vs_ft0
     sysml:type elmt:OccurrenceParameters__Vehicle1 ;
     sysml:general elmt:OccurrenceParameters__Vehicle1 ;
     sysml:target elmt:OccurrenceParameters__Vehicle1 ;
-    sysml:owner elmt:OccurrenceParameters__Observe__vs ;
     sysml:relatedElement elmt:OccurrenceParameters__Observe__vs, elmt:OccurrenceParameters__Vehicle1 ;
     json:relatedElement "[{\"@id\":\"OccurrenceParameters__Observe__vs\"},{\"@id\":\"OccurrenceParameters__Vehicle1\"}]" .
 
@@ -949,7 +922,6 @@ elmt:OccurrenceParameters__Q___401_ft0
     sysml:type elmt:OccurrenceParameters__Vehicle1 ;
     sysml:general elmt:OccurrenceParameters__Vehicle1 ;
     sysml:target elmt:OccurrenceParameters__Vehicle1 ;
-    sysml:owner elmt:OccurrenceParameters__Q___401 ;
     sysml:relatedElement elmt:OccurrenceParameters__Q___401, elmt:OccurrenceParameters__Vehicle1 ;
     json:relatedElement "[{\"@id\":\"OccurrenceParameters__Q___401\"},{\"@id\":\"OccurrenceParameters__Vehicle1\"}]" .
 
@@ -964,7 +936,6 @@ elmt:OccurrenceParameters__Q__ms_ft0
     sysml:type elmt:OccurrenceParameters__Vehicle1 ;
     sysml:general elmt:OccurrenceParameters__Vehicle1 ;
     sysml:target elmt:OccurrenceParameters__Vehicle1 ;
-    sysml:owner elmt:OccurrenceParameters__Q__ms ;
     sysml:relatedElement elmt:OccurrenceParameters__Q__ms, elmt:OccurrenceParameters__Vehicle1 ;
     json:relatedElement "[{\"@id\":\"OccurrenceParameters__Q__ms\"},{\"@id\":\"OccurrenceParameters__Vehicle1\"}]" .
 
@@ -979,7 +950,6 @@ elmt:OccurrenceParameters__Q___403_ft0
     sysml:type elmt:OccurrenceParameters__Vehicle1 ;
     sysml:general elmt:OccurrenceParameters__Vehicle1 ;
     sysml:target elmt:OccurrenceParameters__Vehicle1 ;
-    sysml:owner elmt:OccurrenceParameters__Q___403 ;
     sysml:relatedElement elmt:OccurrenceParameters__Q___403, elmt:OccurrenceParameters__Vehicle1 ;
     json:relatedElement "[{\"@id\":\"OccurrenceParameters__Q___403\"},{\"@id\":\"OccurrenceParameters__Vehicle1\"}]" .
 
@@ -994,7 +964,6 @@ elmt:OccurrenceParameters__Q__rs_ft0
     sysml:type elmt:OccurrenceParameters__Flight ;
     sysml:general elmt:OccurrenceParameters__Flight ;
     sysml:target elmt:OccurrenceParameters__Flight ;
-    sysml:owner elmt:OccurrenceParameters__Q__rs ;
     sysml:relatedElement elmt:OccurrenceParameters__Q__rs, elmt:OccurrenceParameters__Flight ;
     json:relatedElement "[{\"@id\":\"OccurrenceParameters__Q__rs\"},{\"@id\":\"OccurrenceParameters__Flight\"}]" .
 
@@ -1009,7 +978,6 @@ elmt:OccurrenceParameters__Q___405_ft0
     sysml:type elmt:OccurrenceParameters__Vehicle1 ;
     sysml:general elmt:OccurrenceParameters__Vehicle1 ;
     sysml:target elmt:OccurrenceParameters__Vehicle1 ;
-    sysml:owner elmt:OccurrenceParameters__Q___405 ;
     sysml:relatedElement elmt:OccurrenceParameters__Q___405, elmt:OccurrenceParameters__Vehicle1 ;
     json:relatedElement "[{\"@id\":\"OccurrenceParameters__Q___405\"},{\"@id\":\"OccurrenceParameters__Vehicle1\"}]" .
 

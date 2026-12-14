@@ -59,7 +59,6 @@ elmt:AnonymousFeatures__Part
 elmt:AnonymousFeatures__Part_om
     a sysml:OwningMembership ;
     sysml:elementId "AnonymousFeatures__Part_om" ;
-    sysml:owner elmt:AnonymousFeatures ;
     sysml:memberElement elmt:AnonymousFeatures__Part ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__Part ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__Part ;
@@ -93,7 +92,6 @@ elmt:AnonymousFeatures__Part__m
 elmt:AnonymousFeatures__Part__m_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousFeatures__Part__m_om" ;
-    sysml:owner elmt:AnonymousFeatures__Part ;
     sysml:memberElement elmt:AnonymousFeatures__Part__m ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__Part__m ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__Part__m ;
@@ -129,7 +127,6 @@ elmt:AnonymousFeatures__Part__accessedFeature
 elmt:AnonymousFeatures__Part__accessedFeature_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousFeatures__Part__accessedFeature_om" ;
-    sysml:owner elmt:AnonymousFeatures__Part ;
     sysml:memberElement elmt:AnonymousFeatures__Part__accessedFeature ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__Part__accessedFeature ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__Part__accessedFeature ;
@@ -165,7 +162,6 @@ elmt:AnonymousFeatures__Part__engine
 elmt:AnonymousFeatures__Part__engine_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousFeatures__Part__engine_om" ;
-    sysml:owner elmt:AnonymousFeatures__Part ;
     sysml:memberElement elmt:AnonymousFeatures__Part__engine ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__Part__engine ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__Part__engine ;
@@ -201,7 +197,6 @@ elmt:AnonymousFeatures__Part__carParts
 elmt:AnonymousFeatures__Part__carParts_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousFeatures__Part__carParts_om" ;
-    sysml:owner elmt:AnonymousFeatures__Part ;
     sysml:memberElement elmt:AnonymousFeatures__Part__carParts ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__Part__carParts ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__Part__carParts ;
@@ -251,7 +246,6 @@ elmt:AnonymousFeatures__v
 elmt:AnonymousFeatures__v_om
     a sysml:OwningMembership ;
     sysml:elementId "AnonymousFeatures__v_om" ;
-    sysml:owner elmt:AnonymousFeatures ;
     sysml:memberElement elmt:AnonymousFeatures__v ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__v ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__v ;
@@ -296,7 +290,6 @@ elmt:AnonymousFeatures__v__m
 elmt:AnonymousFeatures__v__m_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousFeatures__v__m_om" ;
-    sysml:owner elmt:AnonymousFeatures__v ;
     sysml:memberElement elmt:AnonymousFeatures__v__m ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__v__m ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__v__m ;
@@ -332,7 +325,6 @@ elmt:AnonymousFeatures__v__m__g
 elmt:AnonymousFeatures__v__m__g_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousFeatures__v__m__g_om" ;
-    sysml:owner elmt:AnonymousFeatures__v__m ;
     sysml:memberElement elmt:AnonymousFeatures__v__m__g ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__v__m__g ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__v__m__g ;
@@ -373,7 +365,6 @@ elmt:AnonymousFeatures__v__accessedFeature
 elmt:AnonymousFeatures__v__accessedFeature_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousFeatures__v__accessedFeature_om" ;
-    sysml:owner elmt:AnonymousFeatures__v ;
     sysml:memberElement elmt:AnonymousFeatures__v__accessedFeature ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__v__accessedFeature ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__v__accessedFeature ;
@@ -417,7 +408,6 @@ elmt:AnonymousFeatures__v__engine
 elmt:AnonymousFeatures__v__engine_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousFeatures__v__engine_om" ;
-    sysml:owner elmt:AnonymousFeatures__v ;
     sysml:memberElement elmt:AnonymousFeatures__v__engine ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__v__engine ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__v__engine ;
@@ -453,7 +443,6 @@ expr:AnonymousFeatures__v__engine_pvalue_preferent
     a sysml:Membership ;
     sysml:elementId "AnonymousFeatures__v__engine_pvalue_preferent" ;
     sysml:memberElement elmt:AnonymousFeatures__e ;
-    sysml:owner expr:AnonymousFeatures__v__engine_pvalue ;
     sysml:owningRelatedElement expr:AnonymousFeatures__v__engine_pvalue ;
     sysml:source expr:AnonymousFeatures__v__engine_pvalue ;
     sysml:target elmt:AnonymousFeatures__e ;
@@ -473,7 +462,6 @@ expr:AnonymousFeatures__v__engine_pvalue_pout
 expr:AnonymousFeatures__v__engine_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "AnonymousFeatures__v__engine_pvalue_pout_om" ;
-    sysml:owner expr:AnonymousFeatures__v__engine_pvalue ;
     sysml:memberElement expr:AnonymousFeatures__v__engine_pvalue_pout ;
     sysml:ownedMemberElement expr:AnonymousFeatures__v__engine_pvalue_pout ;
     sysml:ownedRelatedElement expr:AnonymousFeatures__v__engine_pvalue_pout ;
@@ -490,7 +478,6 @@ expr:AnonymousFeatures__v__engine_pvalue_pout_om
 expr:AnonymousFeatures__v__engine_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "AnonymousFeatures__v__engine_pvalue_om" ;
-    sysml:owner elmt:AnonymousFeatures__v__engine ;
     sysml:memberElement expr:AnonymousFeatures__v__engine_pvalue ;
     sysml:ownedMemberElement expr:AnonymousFeatures__v__engine_pvalue ;
     sysml:ownedRelatedElement expr:AnonymousFeatures__v__engine_pvalue ;
@@ -536,7 +523,6 @@ elmt:AnonymousFeatures__v___403
 elmt:AnonymousFeatures__v___403_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousFeatures__v___403_om" ;
-    sysml:owner elmt:AnonymousFeatures__v ;
     sysml:memberElement elmt:AnonymousFeatures__v___403 ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__v___403 ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__v___403 ;
@@ -576,7 +562,6 @@ elmt:AnonymousFeatures__e
 elmt:AnonymousFeatures__e_om
     a sysml:OwningMembership ;
     sysml:elementId "AnonymousFeatures__e_om" ;
-    sysml:owner elmt:AnonymousFeatures ;
     sysml:memberElement elmt:AnonymousFeatures__e ;
     sysml:ownedMemberElement elmt:AnonymousFeatures__e ;
     sysml:ownedRelatedElement elmt:AnonymousFeatures__e ;
@@ -599,7 +584,6 @@ elmt:AnonymousFeatures__v_ft0
     sysml:type elmt:AnonymousFeatures__Part ;
     sysml:general elmt:AnonymousFeatures__Part ;
     sysml:target elmt:AnonymousFeatures__Part ;
-    sysml:owner elmt:AnonymousFeatures__v ;
     sysml:relatedElement elmt:AnonymousFeatures__v, elmt:AnonymousFeatures__Part ;
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v\"},{\"@id\":\"AnonymousFeatures__Part\"}]" .
 
@@ -616,7 +600,6 @@ elmt:AnonymousFeatures__v__m_rd0
     sysml:subsettedFeature elmt:AnonymousFeatures__Part__m ;
     sysml:general elmt:AnonymousFeatures__Part__m ;
     sysml:target elmt:AnonymousFeatures__Part__m ;
-    sysml:owner elmt:AnonymousFeatures__v__m ;
     sysml:relatedElement elmt:AnonymousFeatures__v__m, elmt:AnonymousFeatures__Part__m ;
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v__m\"},{\"@id\":\"AnonymousFeatures__Part__m\"}]" .
 
@@ -633,7 +616,6 @@ elmt:AnonymousFeatures__v__accessedFeature_rd0
     sysml:subsettedFeature elmt:AnonymousFeatures__Part__accessedFeature ;
     sysml:general elmt:AnonymousFeatures__Part__accessedFeature ;
     sysml:target elmt:AnonymousFeatures__Part__accessedFeature ;
-    sysml:owner elmt:AnonymousFeatures__v__accessedFeature ;
     sysml:relatedElement elmt:AnonymousFeatures__v__accessedFeature, elmt:AnonymousFeatures__Part__accessedFeature ;
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v__accessedFeature\"},{\"@id\":\"AnonymousFeatures__Part__accessedFeature\"}]" .
 
@@ -650,7 +632,6 @@ elmt:AnonymousFeatures__v__engine_rd0
     sysml:subsettedFeature elmt:AnonymousFeatures__Part__engine ;
     sysml:general elmt:AnonymousFeatures__Part__engine ;
     sysml:target elmt:AnonymousFeatures__Part__engine ;
-    sysml:owner elmt:AnonymousFeatures__v__engine ;
     sysml:relatedElement elmt:AnonymousFeatures__v__engine, elmt:AnonymousFeatures__Part__engine ;
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v__engine\"},{\"@id\":\"AnonymousFeatures__Part__engine\"}]" .
 
@@ -667,7 +648,6 @@ elmt:AnonymousFeatures__v___403_rd0
     sysml:subsettedFeature elmt:AnonymousFeatures__Part__accessedFeature ;
     sysml:general elmt:AnonymousFeatures__Part__accessedFeature ;
     sysml:target elmt:AnonymousFeatures__Part__accessedFeature ;
-    sysml:owner elmt:AnonymousFeatures__v___403 ;
     sysml:relatedElement elmt:AnonymousFeatures__v___403, elmt:AnonymousFeatures__Part__accessedFeature ;
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v___403\"},{\"@id\":\"AnonymousFeatures__Part__accessedFeature\"}]" .
 
@@ -684,7 +664,6 @@ elmt:AnonymousFeatures__v___403_rd1
     sysml:subsettedFeature elmt:AnonymousFeatures__Part__m ;
     sysml:general elmt:AnonymousFeatures__Part__m ;
     sysml:target elmt:AnonymousFeatures__Part__m ;
-    sysml:owner elmt:AnonymousFeatures__v___403 ;
     sysml:relatedElement elmt:AnonymousFeatures__v___403, elmt:AnonymousFeatures__Part__m ;
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__v___403\"},{\"@id\":\"AnonymousFeatures__Part__m\"}]" .
 
@@ -699,7 +678,6 @@ elmt:AnonymousFeatures__e_ss0
     sysml:subsettedFeature elmt:AnonymousFeatures__Part__engine ;
     sysml:general elmt:AnonymousFeatures__Part__engine ;
     sysml:target elmt:AnonymousFeatures__Part__engine ;
-    sysml:owner elmt:AnonymousFeatures__e ;
     sysml:relatedElement elmt:AnonymousFeatures__e, elmt:AnonymousFeatures__Part__engine ;
     json:relatedElement "[{\"@id\":\"AnonymousFeatures__e\"},{\"@id\":\"AnonymousFeatures__Part__engine\"}]" .
 

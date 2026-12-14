@@ -55,7 +55,6 @@ elmt:Loops__Charge
 elmt:Loops__Charge_om
     a sysml:OwningMembership ;
     sysml:elementId "Loops__Charge_om" ;
-    sysml:owner elmt:Loops ;
     sysml:memberElement elmt:Loops__Charge ;
     sysml:ownedMemberElement elmt:Loops__Charge ;
     sysml:ownedRelatedElement elmt:Loops__Charge ;
@@ -88,7 +87,6 @@ elmt:Loops__Charge__prep
 elmt:Loops__Charge__prep_om
     a sysml:FeatureMembership ;
     sysml:elementId "Loops__Charge__prep_om" ;
-    sysml:owner elmt:Loops__Charge ;
     sysml:memberElement elmt:Loops__Charge__prep ;
     sysml:ownedMemberElement elmt:Loops__Charge__prep ;
     sysml:ownedRelatedElement elmt:Loops__Charge__prep ;
@@ -131,7 +129,6 @@ elmt:Loops__Charge___401
 elmt:Loops__Charge___401_om
     a sysml:FeatureMembership ;
     sysml:elementId "Loops__Charge___401_om" ;
-    sysml:owner elmt:Loops__Charge ;
     sysml:memberElement elmt:Loops__Charge___401 ;
     sysml:ownedMemberElement elmt:Loops__Charge___401 ;
     sysml:ownedRelatedElement elmt:Loops__Charge___401 ;
@@ -159,7 +156,6 @@ expr:Loops__Charge___401_pemptyParameter
 expr:Loops__Charge___401_pemptyParameter_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___401_pemptyParameter_om" ;
-    sysml:owner elmt:Loops__Charge___401 ;
     sysml:memberElement expr:Loops__Charge___401_pemptyParameter ;
     sysml:ownedMemberElement expr:Loops__Charge___401_pemptyParameter ;
     sysml:ownedRelatedElement expr:Loops__Charge___401_pemptyParameter ;
@@ -194,7 +190,6 @@ elmt:Loops__Charge___401_loopBody
 elmt:Loops__Charge___401_loopBody_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___401_loopBody_om" ;
-    sysml:owner elmt:Loops__Charge___401 ;
     sysml:memberElement elmt:Loops__Charge___401_loopBody ;
     sysml:ownedMemberElement elmt:Loops__Charge___401_loopBody ;
     sysml:ownedRelatedElement elmt:Loops__Charge___401_loopBody ;
@@ -229,7 +224,6 @@ elmt:Loops__Charge___401__charging
 elmt:Loops__Charge___401__charging_om
     a sysml:FeatureMembership ;
     sysml:elementId "Loops__Charge___401__charging_om" ;
-    sysml:owner elmt:Loops__Charge___401_loopBody ;
     sysml:memberElement elmt:Loops__Charge___401__charging ;
     sysml:ownedMemberElement elmt:Loops__Charge___401__charging ;
     sysml:ownedRelatedElement elmt:Loops__Charge___401__charging ;
@@ -289,7 +283,6 @@ expr:Loops__Charge___401_puntilCondition_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_pa0_preferent" ;
     sysml:memberElement elmt:Loops__Charge__prep ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition_pa0 ;
     sysml:owningRelatedElement expr:Loops__Charge___401_puntilCondition_pa0 ;
     sysml:source expr:Loops__Charge___401_puntilCondition_pa0 ;
     sysml:target elmt:Loops__Charge__prep ;
@@ -309,7 +302,6 @@ expr:Loops__Charge___401_puntilCondition_pa0_pout
 expr:Loops__Charge___401_puntilCondition_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_pa0_pout_om" ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition_pa0 ;
     sysml:memberElement expr:Loops__Charge___401_puntilCondition_pa0_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___401_puntilCondition_pa0_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___401_puntilCondition_pa0_pout ;
@@ -338,7 +330,6 @@ expr:Loops__Charge___401_puntilCondition_pin0
 expr:Loops__Charge___401_puntilCondition_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_pin0_om" ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition ;
     sysml:memberElement expr:Loops__Charge___401_puntilCondition_pin0 ;
     sysml:ownedMemberElement expr:Loops__Charge___401_puntilCondition_pin0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___401_puntilCondition_pin0 ;
@@ -356,7 +347,6 @@ expr:Loops__Charge___401_puntilCondition_pin0_om
 expr:Loops__Charge___401_puntilCondition_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Loops__Charge___401_puntilCondition_pa0_om" ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition_pin0 ;
     sysml:memberElement expr:Loops__Charge___401_puntilCondition_pa0 ;
     sysml:ownedMemberElement expr:Loops__Charge___401_puntilCondition_pa0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___401_puntilCondition_pa0 ;
@@ -373,7 +363,6 @@ expr:Loops__Charge___401_puntilCondition_ptargetFeature
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_ptargetFeature" ;
     sysml:memberElement <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition ;
     sysml:owningRelatedElement expr:Loops__Charge___401_puntilCondition ;
     sysml:source expr:Loops__Charge___401_puntilCondition ;
     sysml:target <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
@@ -393,7 +382,6 @@ expr:Loops__Charge___401_puntilCondition_pout
 expr:Loops__Charge___401_puntilCondition_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_pout_om" ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition ;
     sysml:memberElement expr:Loops__Charge___401_puntilCondition_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___401_puntilCondition_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___401_puntilCondition_pout ;
@@ -410,7 +398,6 @@ expr:Loops__Charge___401_puntilCondition_pout_om
 expr:Loops__Charge___401_puntilCondition_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_om" ;
-    sysml:owner elmt:Loops__Charge___401 ;
     sysml:memberElement expr:Loops__Charge___401_puntilCondition ;
     sysml:ownedMemberElement expr:Loops__Charge___401_puntilCondition ;
     sysml:ownedRelatedElement expr:Loops__Charge___401_puntilCondition ;
@@ -451,7 +438,6 @@ elmt:Loops__Charge___402
 elmt:Loops__Charge___402_om
     a sysml:FeatureMembership ;
     sysml:elementId "Loops__Charge___402_om" ;
-    sysml:owner elmt:Loops__Charge ;
     sysml:memberElement elmt:Loops__Charge___402 ;
     sysml:ownedMemberElement elmt:Loops__Charge___402 ;
     sysml:ownedRelatedElement elmt:Loops__Charge___402 ;
@@ -510,7 +496,6 @@ expr:Loops__Charge___402_pwhileCondition_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_pa0_preferent" ;
     sysml:memberElement elmt:Loops__Charge__prep ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:owningRelatedElement expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:source expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:target elmt:Loops__Charge__prep ;
@@ -530,7 +515,6 @@ expr:Loops__Charge___402_pwhileCondition_pa0_pout
 expr:Loops__Charge___402_pwhileCondition_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_pa0_pout_om" ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:memberElement expr:Loops__Charge___402_pwhileCondition_pa0_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___402_pwhileCondition_pa0_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_pwhileCondition_pa0_pout ;
@@ -559,7 +543,6 @@ expr:Loops__Charge___402_pwhileCondition_pin0
 expr:Loops__Charge___402_pwhileCondition_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_pin0_om" ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition ;
     sysml:memberElement expr:Loops__Charge___402_pwhileCondition_pin0 ;
     sysml:ownedMemberElement expr:Loops__Charge___402_pwhileCondition_pin0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_pwhileCondition_pin0 ;
@@ -577,7 +560,6 @@ expr:Loops__Charge___402_pwhileCondition_pin0_om
 expr:Loops__Charge___402_pwhileCondition_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_pa0_om" ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition_pin0 ;
     sysml:memberElement expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:ownedMemberElement expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_pwhileCondition_pa0 ;
@@ -594,7 +576,6 @@ expr:Loops__Charge___402_pwhileCondition_ptargetFeature
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_ptargetFeature" ;
     sysml:memberElement <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition ;
     sysml:owningRelatedElement expr:Loops__Charge___402_pwhileCondition ;
     sysml:source expr:Loops__Charge___402_pwhileCondition ;
     sysml:target <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
@@ -614,7 +595,6 @@ expr:Loops__Charge___402_pwhileCondition_pout
 expr:Loops__Charge___402_pwhileCondition_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_pout_om" ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition ;
     sysml:memberElement expr:Loops__Charge___402_pwhileCondition_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___402_pwhileCondition_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_pwhileCondition_pout ;
@@ -631,7 +611,6 @@ expr:Loops__Charge___402_pwhileCondition_pout_om
 expr:Loops__Charge___402_pwhileCondition_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_om" ;
-    sysml:owner elmt:Loops__Charge___402 ;
     sysml:memberElement expr:Loops__Charge___402_pwhileCondition ;
     sysml:ownedMemberElement expr:Loops__Charge___402_pwhileCondition ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_pwhileCondition ;
@@ -664,7 +643,6 @@ elmt:Loops__Charge___402_loopBody
 elmt:Loops__Charge___402_loopBody_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___402_loopBody_om" ;
-    sysml:owner elmt:Loops__Charge___402 ;
     sysml:memberElement elmt:Loops__Charge___402_loopBody ;
     sysml:ownedMemberElement elmt:Loops__Charge___402_loopBody ;
     sysml:ownedRelatedElement elmt:Loops__Charge___402_loopBody ;
@@ -699,7 +677,6 @@ elmt:Loops__Charge___402__pace
 elmt:Loops__Charge___402__pace_om
     a sysml:FeatureMembership ;
     sysml:elementId "Loops__Charge___402__pace_om" ;
-    sysml:owner elmt:Loops__Charge___402_loopBody ;
     sysml:memberElement elmt:Loops__Charge___402__pace ;
     sysml:ownedMemberElement elmt:Loops__Charge___402__pace ;
     sysml:ownedRelatedElement elmt:Loops__Charge___402__pace ;
@@ -759,7 +736,6 @@ expr:Loops__Charge___402_puntilCondition_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_pa0_preferent" ;
     sysml:memberElement elmt:Loops__Charge__prep ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition_pa0 ;
     sysml:owningRelatedElement expr:Loops__Charge___402_puntilCondition_pa0 ;
     sysml:source expr:Loops__Charge___402_puntilCondition_pa0 ;
     sysml:target elmt:Loops__Charge__prep ;
@@ -779,7 +755,6 @@ expr:Loops__Charge___402_puntilCondition_pa0_pout
 expr:Loops__Charge___402_puntilCondition_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_pa0_pout_om" ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition_pa0 ;
     sysml:memberElement expr:Loops__Charge___402_puntilCondition_pa0_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___402_puntilCondition_pa0_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_puntilCondition_pa0_pout ;
@@ -808,7 +783,6 @@ expr:Loops__Charge___402_puntilCondition_pin0
 expr:Loops__Charge___402_puntilCondition_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_pin0_om" ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition ;
     sysml:memberElement expr:Loops__Charge___402_puntilCondition_pin0 ;
     sysml:ownedMemberElement expr:Loops__Charge___402_puntilCondition_pin0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_puntilCondition_pin0 ;
@@ -826,7 +800,6 @@ expr:Loops__Charge___402_puntilCondition_pin0_om
 expr:Loops__Charge___402_puntilCondition_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Loops__Charge___402_puntilCondition_pa0_om" ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition_pin0 ;
     sysml:memberElement expr:Loops__Charge___402_puntilCondition_pa0 ;
     sysml:ownedMemberElement expr:Loops__Charge___402_puntilCondition_pa0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_puntilCondition_pa0 ;
@@ -843,7 +816,6 @@ expr:Loops__Charge___402_puntilCondition_ptargetFeature
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_ptargetFeature" ;
     sysml:memberElement <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition ;
     sysml:owningRelatedElement expr:Loops__Charge___402_puntilCondition ;
     sysml:source expr:Loops__Charge___402_puntilCondition ;
     sysml:target <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
@@ -863,7 +835,6 @@ expr:Loops__Charge___402_puntilCondition_pout
 expr:Loops__Charge___402_puntilCondition_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_pout_om" ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition ;
     sysml:memberElement expr:Loops__Charge___402_puntilCondition_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___402_puntilCondition_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_puntilCondition_pout ;
@@ -880,7 +851,6 @@ expr:Loops__Charge___402_puntilCondition_pout_om
 expr:Loops__Charge___402_puntilCondition_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_om" ;
-    sysml:owner elmt:Loops__Charge___402 ;
     sysml:memberElement expr:Loops__Charge___402_puntilCondition ;
     sysml:ownedMemberElement expr:Loops__Charge___402_puntilCondition ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_puntilCondition ;
@@ -922,7 +892,6 @@ elmt:Loops__Charge___403
 elmt:Loops__Charge___403_om
     a sysml:FeatureMembership ;
     sysml:elementId "Loops__Charge___403_om" ;
-    sysml:owner elmt:Loops__Charge ;
     sysml:memberElement elmt:Loops__Charge___403 ;
     sysml:ownedMemberElement elmt:Loops__Charge___403 ;
     sysml:ownedRelatedElement elmt:Loops__Charge___403 ;
@@ -950,7 +919,6 @@ expr:Loops__Charge___403_pemptyParameter
 expr:Loops__Charge___403_pemptyParameter_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___403_pemptyParameter_om" ;
-    sysml:owner elmt:Loops__Charge___403 ;
     sysml:memberElement expr:Loops__Charge___403_pemptyParameter ;
     sysml:ownedMemberElement expr:Loops__Charge___403_pemptyParameter ;
     sysml:ownedRelatedElement expr:Loops__Charge___403_pemptyParameter ;
@@ -992,7 +960,6 @@ elmt:Loops__Charge___403__cycle
 elmt:Loops__Charge___403__cycle_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___403__cycle_om" ;
-    sysml:owner elmt:Loops__Charge___403 ;
     sysml:memberElement elmt:Loops__Charge___403__cycle ;
     sysml:ownedMemberElement elmt:Loops__Charge___403__cycle ;
     sysml:ownedRelatedElement elmt:Loops__Charge___403__cycle ;
@@ -1028,7 +995,6 @@ elmt:Loops__Charge___403__cycle__step
 elmt:Loops__Charge___403__cycle__step_om
     a sysml:FeatureMembership ;
     sysml:elementId "Loops__Charge___403__cycle__step_om" ;
-    sysml:owner elmt:Loops__Charge___403__cycle ;
     sysml:memberElement elmt:Loops__Charge___403__cycle__step ;
     sysml:ownedMemberElement elmt:Loops__Charge___403__cycle__step ;
     sysml:ownedRelatedElement elmt:Loops__Charge___403__cycle__step ;
@@ -1088,7 +1054,6 @@ expr:Loops__Charge___403_puntilCondition_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___403_puntilCondition_pa0_preferent" ;
     sysml:memberElement elmt:Loops__Charge___403__cycle ;
-    sysml:owner expr:Loops__Charge___403_puntilCondition_pa0 ;
     sysml:owningRelatedElement expr:Loops__Charge___403_puntilCondition_pa0 ;
     sysml:source expr:Loops__Charge___403_puntilCondition_pa0 ;
     sysml:target elmt:Loops__Charge___403__cycle ;
@@ -1108,7 +1073,6 @@ expr:Loops__Charge___403_puntilCondition_pa0_pout
 expr:Loops__Charge___403_puntilCondition_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___403_puntilCondition_pa0_pout_om" ;
-    sysml:owner expr:Loops__Charge___403_puntilCondition_pa0 ;
     sysml:memberElement expr:Loops__Charge___403_puntilCondition_pa0_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___403_puntilCondition_pa0_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___403_puntilCondition_pa0_pout ;
@@ -1137,7 +1101,6 @@ expr:Loops__Charge___403_puntilCondition_pin0
 expr:Loops__Charge___403_puntilCondition_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___403_puntilCondition_pin0_om" ;
-    sysml:owner expr:Loops__Charge___403_puntilCondition ;
     sysml:memberElement expr:Loops__Charge___403_puntilCondition_pin0 ;
     sysml:ownedMemberElement expr:Loops__Charge___403_puntilCondition_pin0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___403_puntilCondition_pin0 ;
@@ -1155,7 +1118,6 @@ expr:Loops__Charge___403_puntilCondition_pin0_om
 expr:Loops__Charge___403_puntilCondition_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Loops__Charge___403_puntilCondition_pa0_om" ;
-    sysml:owner expr:Loops__Charge___403_puntilCondition_pin0 ;
     sysml:memberElement expr:Loops__Charge___403_puntilCondition_pa0 ;
     sysml:ownedMemberElement expr:Loops__Charge___403_puntilCondition_pa0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___403_puntilCondition_pa0 ;
@@ -1172,7 +1134,6 @@ expr:Loops__Charge___403_puntilCondition_ptargetFeature
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___403_puntilCondition_ptargetFeature" ;
     sysml:memberElement <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
-    sysml:owner expr:Loops__Charge___403_puntilCondition ;
     sysml:owningRelatedElement expr:Loops__Charge___403_puntilCondition ;
     sysml:source expr:Loops__Charge___403_puntilCondition ;
     sysml:target <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
@@ -1192,7 +1153,6 @@ expr:Loops__Charge___403_puntilCondition_pout
 expr:Loops__Charge___403_puntilCondition_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___403_puntilCondition_pout_om" ;
-    sysml:owner expr:Loops__Charge___403_puntilCondition ;
     sysml:memberElement expr:Loops__Charge___403_puntilCondition_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___403_puntilCondition_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___403_puntilCondition_pout ;
@@ -1209,7 +1169,6 @@ expr:Loops__Charge___403_puntilCondition_pout_om
 expr:Loops__Charge___403_puntilCondition_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___403_puntilCondition_om" ;
-    sysml:owner elmt:Loops__Charge___403 ;
     sysml:memberElement expr:Loops__Charge___403_puntilCondition ;
     sysml:ownedMemberElement expr:Loops__Charge___403_puntilCondition ;
     sysml:ownedRelatedElement expr:Loops__Charge___403_puntilCondition ;

@@ -47,7 +47,6 @@ elmt:Ordered__Real
 elmt:Ordered__Real_om
     a sysml:OwningMembership ;
     sysml:elementId "Ordered__Real_om" ;
-    sysml:owner elmt:Ordered ;
     sysml:memberElement elmt:Ordered__Real ;
     sysml:ownedMemberElement elmt:Ordered__Real ;
     sysml:ownedRelatedElement elmt:Ordered__Real ;
@@ -90,7 +89,6 @@ elmt:Ordered__Mixed
 elmt:Ordered__Mixed_om
     a sysml:OwningMembership ;
     sysml:elementId "Ordered__Mixed_om" ;
-    sysml:owner elmt:Ordered ;
     sysml:memberElement elmt:Ordered__Mixed ;
     sysml:ownedMemberElement elmt:Ordered__Mixed ;
     sysml:ownedRelatedElement elmt:Ordered__Mixed ;
@@ -131,7 +129,6 @@ elmt:Ordered__Mixed__x
 elmt:Ordered__Mixed__x_om
     a sysml:FeatureMembership ;
     sysml:elementId "Ordered__Mixed__x_om" ;
-    sysml:owner elmt:Ordered__Mixed ;
     sysml:memberElement elmt:Ordered__Mixed__x ;
     sysml:ownedMemberElement elmt:Ordered__Mixed__x ;
     sysml:ownedRelatedElement elmt:Ordered__Mixed__x ;
@@ -175,7 +172,6 @@ elmt:Ordered__Mixed___401
 elmt:Ordered__Mixed___401_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "Ordered__Mixed___401_om" ;
-    sysml:owner elmt:Ordered__Mixed ;
     sysml:memberElement elmt:Ordered__Mixed___401 ;
     sysml:ownedMemberElement elmt:Ordered__Mixed___401 ;
     sysml:ownedRelatedElement elmt:Ordered__Mixed___401 ;
@@ -213,7 +209,6 @@ expr:Ordered__Mixed___401_pbody
 expr:Ordered__Mixed___401_pbody_om
     a sysml:FeatureMembership ;
     sysml:elementId "Ordered__Mixed___401_pbody_om" ;
-    sysml:owner elmt:Ordered__Mixed___401 ;
     sysml:memberElement expr:Ordered__Mixed___401_pbody ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_pbody ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_pbody ;
@@ -245,7 +240,6 @@ expr:Ordered__Mixed___401_pin0
 expr:Ordered__Mixed___401_pin0_om
     a sysml:FeatureMembership ;
     sysml:elementId "Ordered__Mixed___401_pin0_om" ;
-    sysml:owner expr:Ordered__Mixed___401_pbody ;
     sysml:memberElement expr:Ordered__Mixed___401_pin0 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_pin0 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_pin0 ;
@@ -284,7 +278,6 @@ expr:Ordered__Mixed___401_pm1_pvalue
 expr:Ordered__Mixed___401_pm1_om
     a sysml:FeatureMembership ;
     sysml:elementId "Ordered__Mixed___401_pm1_om" ;
-    sysml:owner expr:Ordered__Mixed___401_pbody ;
     sysml:memberElement expr:Ordered__Mixed___401_pm1 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_pm1 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_pm1 ;
@@ -316,7 +309,6 @@ expr:Ordered__Mixed___401_pin2
 expr:Ordered__Mixed___401_pin2_om
     a sysml:FeatureMembership ;
     sysml:elementId "Ordered__Mixed___401_pin2_om" ;
-    sysml:owner expr:Ordered__Mixed___401_pbody ;
     sysml:memberElement expr:Ordered__Mixed___401_pin2 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_pin2 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_pin2 ;
@@ -400,7 +392,6 @@ expr:Ordered__Mixed___401_presult_pa0_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa0_pa0_preferent" ;
     sysml:memberElement "a" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa0_pa0 ;
     sysml:owningRelatedElement expr:Ordered__Mixed___401_presult_pa0_pa0 .
 
 expr:Ordered__Mixed___401_presult_pa0_pa0_pout
@@ -416,7 +407,6 @@ expr:Ordered__Mixed___401_presult_pa0_pa0_pout
 expr:Ordered__Mixed___401_presult_pa0_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa0_pa0_pout_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa0_pa0 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa0_pa0_pout ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa0_pa0_pout ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa0_pa0_pout ;
@@ -445,7 +435,6 @@ expr:Ordered__Mixed___401_presult_pa0_pin0
 expr:Ordered__Mixed___401_presult_pa0_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa0_pin0_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa0 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa0_pin0 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa0_pin0 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa0_pin0 ;
@@ -463,7 +452,6 @@ expr:Ordered__Mixed___401_presult_pa0_pin0_om
 expr:Ordered__Mixed___401_presult_pa0_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Ordered__Mixed___401_presult_pa0_pa0_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa0_pin0 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa0_pa0 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa0_pa0 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa0_pa0 ;
@@ -498,7 +486,6 @@ expr:Ordered__Mixed___401_presult_pa0_pa1_preferent
     a sysml:Membership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa0_pa1_preferent" ;
     sysml:memberElement "b" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa0_pa1 ;
     sysml:owningRelatedElement expr:Ordered__Mixed___401_presult_pa0_pa1 .
 
 expr:Ordered__Mixed___401_presult_pa0_pa1_pout
@@ -514,7 +501,6 @@ expr:Ordered__Mixed___401_presult_pa0_pa1_pout
 expr:Ordered__Mixed___401_presult_pa0_pa1_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa0_pa1_pout_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa0_pa1 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa0_pa1_pout ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa0_pa1_pout ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa0_pa1_pout ;
@@ -543,7 +529,6 @@ expr:Ordered__Mixed___401_presult_pa0_pin1
 expr:Ordered__Mixed___401_presult_pa0_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa0_pin1_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa0 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa0_pin1 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa0_pin1 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa0_pin1 ;
@@ -561,7 +546,6 @@ expr:Ordered__Mixed___401_presult_pa0_pin1_om
 expr:Ordered__Mixed___401_presult_pa0_pa1_om
     a sysml:FeatureValue ;
     sysml:elementId "Ordered__Mixed___401_presult_pa0_pa1_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa0_pin1 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa0_pa1 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa0_pa1 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa0_pa1 ;
@@ -587,7 +571,6 @@ expr:Ordered__Mixed___401_presult_pa0_pout
 expr:Ordered__Mixed___401_presult_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa0_pout_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa0 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa0_pout ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa0_pout ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa0_pout ;
@@ -616,7 +599,6 @@ expr:Ordered__Mixed___401_presult_pin0
 expr:Ordered__Mixed___401_presult_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pin0_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pin0 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pin0 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pin0 ;
@@ -634,7 +616,6 @@ expr:Ordered__Mixed___401_presult_pin0_om
 expr:Ordered__Mixed___401_presult_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Ordered__Mixed___401_presult_pa0_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pin0 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa0 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa0 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa0 ;
@@ -694,7 +675,6 @@ expr:Ordered__Mixed___401_presult_pa1_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa1_pa0_preferent" ;
     sysml:memberElement "k" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa1_pa0 ;
     sysml:owningRelatedElement expr:Ordered__Mixed___401_presult_pa1_pa0 .
 
 expr:Ordered__Mixed___401_presult_pa1_pa0_pout
@@ -710,7 +690,6 @@ expr:Ordered__Mixed___401_presult_pa1_pa0_pout
 expr:Ordered__Mixed___401_presult_pa1_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa1_pa0_pout_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa1_pa0 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa1_pa0_pout ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa1_pa0_pout ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa1_pa0_pout ;
@@ -739,7 +718,6 @@ expr:Ordered__Mixed___401_presult_pa1_pin0
 expr:Ordered__Mixed___401_presult_pa1_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa1_pin0_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa1 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa1_pin0 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa1_pin0 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa1_pin0 ;
@@ -757,7 +735,6 @@ expr:Ordered__Mixed___401_presult_pa1_pin0_om
 expr:Ordered__Mixed___401_presult_pa1_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Ordered__Mixed___401_presult_pa1_pa0_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa1_pin0 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa1_pa0 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa1_pa0 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa1_pa0 ;
@@ -792,7 +769,6 @@ expr:Ordered__Mixed___401_presult_pa1_pa1_preferent
     a sysml:Membership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa1_pa1_preferent" ;
     sysml:memberElement elmt:Ordered__Mixed__x ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa1_pa1 ;
     sysml:owningRelatedElement expr:Ordered__Mixed___401_presult_pa1_pa1 ;
     sysml:source expr:Ordered__Mixed___401_presult_pa1_pa1 ;
     sysml:target elmt:Ordered__Mixed__x ;
@@ -812,7 +788,6 @@ expr:Ordered__Mixed___401_presult_pa1_pa1_pout
 expr:Ordered__Mixed___401_presult_pa1_pa1_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa1_pa1_pout_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa1_pa1 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa1_pa1_pout ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa1_pa1_pout ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa1_pa1_pout ;
@@ -841,7 +816,6 @@ expr:Ordered__Mixed___401_presult_pa1_pin1
 expr:Ordered__Mixed___401_presult_pa1_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa1_pin1_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa1 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa1_pin1 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa1_pin1 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa1_pin1 ;
@@ -859,7 +833,6 @@ expr:Ordered__Mixed___401_presult_pa1_pin1_om
 expr:Ordered__Mixed___401_presult_pa1_pa1_om
     a sysml:FeatureValue ;
     sysml:elementId "Ordered__Mixed___401_presult_pa1_pa1_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa1_pin1 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa1_pa1 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa1_pa1 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa1_pa1 ;
@@ -885,7 +858,6 @@ expr:Ordered__Mixed___401_presult_pa1_pout
 expr:Ordered__Mixed___401_presult_pa1_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pa1_pout_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pa1 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa1_pout ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa1_pout ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa1_pout ;
@@ -914,7 +886,6 @@ expr:Ordered__Mixed___401_presult_pin1
 expr:Ordered__Mixed___401_presult_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pin1_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pin1 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pin1 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pin1 ;
@@ -932,7 +903,6 @@ expr:Ordered__Mixed___401_presult_pin1_om
 expr:Ordered__Mixed___401_presult_pa1_om
     a sysml:FeatureValue ;
     sysml:elementId "Ordered__Mixed___401_presult_pa1_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult_pin1 ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pa1 ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pa1 ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pa1 ;
@@ -958,7 +928,6 @@ expr:Ordered__Mixed___401_presult_pout
 expr:Ordered__Mixed___401_presult_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_pout_om" ;
-    sysml:owner expr:Ordered__Mixed___401_presult ;
     sysml:memberElement expr:Ordered__Mixed___401_presult_pout ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult_pout ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult_pout ;
@@ -975,7 +944,6 @@ expr:Ordered__Mixed___401_presult_pout_om
 expr:Ordered__Mixed___401_presult_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "Ordered__Mixed___401_presult_om" ;
-    sysml:owner expr:Ordered__Mixed___401_pbody ;
     sysml:memberElement expr:Ordered__Mixed___401_presult ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_presult ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_presult ;
@@ -1001,7 +969,6 @@ expr:Ordered__Mixed___401_pout
 expr:Ordered__Mixed___401_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Ordered__Mixed___401_pout_om" ;
-    sysml:owner elmt:Ordered__Mixed___401 ;
     sysml:memberElement expr:Ordered__Mixed___401_pout ;
     sysml:ownedMemberElement expr:Ordered__Mixed___401_pout ;
     sysml:ownedRelatedElement expr:Ordered__Mixed___401_pout ;
@@ -1041,7 +1008,6 @@ elmt:Ordered__Declares
 elmt:Ordered__Declares_om
     a sysml:OwningMembership ;
     sysml:elementId "Ordered__Declares_om" ;
-    sysml:owner elmt:Ordered ;
     sysml:memberElement elmt:Ordered__Declares ;
     sysml:ownedMemberElement elmt:Ordered__Declares ;
     sysml:ownedRelatedElement elmt:Ordered__Declares ;
@@ -1083,7 +1049,6 @@ elmt:Ordered__Declares___400
 elmt:Ordered__Declares___400_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "Ordered__Declares___400_om" ;
-    sysml:owner elmt:Ordered__Declares ;
     sysml:memberElement elmt:Ordered__Declares___400 ;
     sysml:ownedMemberElement elmt:Ordered__Declares___400 ;
     sysml:ownedRelatedElement elmt:Ordered__Declares___400 ;
@@ -1114,7 +1079,6 @@ expr:Ordered__Declares___400_pbody
 expr:Ordered__Declares___400_pbody_om
     a sysml:FeatureMembership ;
     sysml:elementId "Ordered__Declares___400_pbody_om" ;
-    sysml:owner elmt:Ordered__Declares___400 ;
     sysml:memberElement expr:Ordered__Declares___400_pbody ;
     sysml:ownedMemberElement expr:Ordered__Declares___400_pbody ;
     sysml:ownedRelatedElement expr:Ordered__Declares___400_pbody ;
@@ -1153,7 +1117,6 @@ expr:Ordered__Declares___400_pm0_pvalue
 expr:Ordered__Declares___400_pm0_om
     a sysml:FeatureMembership ;
     sysml:elementId "Ordered__Declares___400_pm0_om" ;
-    sysml:owner expr:Ordered__Declares___400_pbody ;
     sysml:memberElement expr:Ordered__Declares___400_pm0 ;
     sysml:ownedMemberElement expr:Ordered__Declares___400_pm0 ;
     sysml:ownedRelatedElement expr:Ordered__Declares___400_pm0 ;
@@ -1178,7 +1141,6 @@ expr:Ordered__Declares___400_pout
 expr:Ordered__Declares___400_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Ordered__Declares___400_pout_om" ;
-    sysml:owner elmt:Ordered__Declares___400 ;
     sysml:memberElement expr:Ordered__Declares___400_pout ;
     sysml:ownedMemberElement expr:Ordered__Declares___400_pout ;
     sysml:ownedRelatedElement expr:Ordered__Declares___400_pout ;
@@ -1203,7 +1165,6 @@ elmt:Ordered__Mixed__x_ft0
     sysml:type elmt:Ordered__Real ;
     sysml:general elmt:Ordered__Real ;
     sysml:target elmt:Ordered__Real ;
-    sysml:owner elmt:Ordered__Mixed__x ;
     sysml:relatedElement elmt:Ordered__Mixed__x, elmt:Ordered__Real ;
     json:relatedElement "[{\"@id\":\"Ordered__Mixed__x\"},{\"@id\":\"Ordered__Real\"}]" .
 
@@ -1218,7 +1179,6 @@ expr:Ordered__Mixed___401_pin0_ft0
     sysml:type elmt:Ordered__Real ;
     sysml:general elmt:Ordered__Real ;
     sysml:target elmt:Ordered__Real ;
-    sysml:owner expr:Ordered__Mixed___401_pin0 ;
     sysml:relatedElement expr:Ordered__Mixed___401_pin0, elmt:Ordered__Real ;
     json:relatedElement "[{\"@id\":\"Ordered__Mixed___401_pin0\"},{\"@id\":\"Ordered__Real\"}]" .
 
@@ -1233,7 +1193,6 @@ expr:Ordered__Mixed___401_pm1_ft0
     sysml:type elmt:Ordered__Real ;
     sysml:general elmt:Ordered__Real ;
     sysml:target elmt:Ordered__Real ;
-    sysml:owner expr:Ordered__Mixed___401_pm1 ;
     sysml:relatedElement expr:Ordered__Mixed___401_pm1, elmt:Ordered__Real ;
     json:relatedElement "[{\"@id\":\"Ordered__Mixed___401_pm1\"},{\"@id\":\"Ordered__Real\"}]" .
 
@@ -1248,7 +1207,6 @@ expr:Ordered__Mixed___401_pin2_ft0
     sysml:type elmt:Ordered__Real ;
     sysml:general elmt:Ordered__Real ;
     sysml:target elmt:Ordered__Real ;
-    sysml:owner expr:Ordered__Mixed___401_pin2 ;
     sysml:relatedElement expr:Ordered__Mixed___401_pin2, elmt:Ordered__Real ;
     json:relatedElement "[{\"@id\":\"Ordered__Mixed___401_pin2\"},{\"@id\":\"Ordered__Real\"}]" .
 
@@ -1263,7 +1221,6 @@ expr:Ordered__Declares___400_pm0_ft0
     sysml:type elmt:Ordered__Real ;
     sysml:general elmt:Ordered__Real ;
     sysml:target elmt:Ordered__Real ;
-    sysml:owner expr:Ordered__Declares___400_pm0 ;
     sysml:relatedElement expr:Ordered__Declares___400_pm0, elmt:Ordered__Real ;
     json:relatedElement "[{\"@id\":\"Ordered__Declares___400_pm0\"},{\"@id\":\"Ordered__Real\"}]" .
 

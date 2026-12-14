@@ -2018,6 +2018,10 @@ func (m *Model) ReflectiveElements(sym *symbols.Symbol, feature string) ([]*symb
 		}
 		return out, true
 	case "owner":
+		if _, marker := m.InitialNodeTarget(sym); marker {
+			// A `first a;` marker is a Membership its namespace owns directly.
+			return noRelationshipOwner()
+		}
 		if sym.Inclusion != nil {
 			return []*symbols.Symbol{sym.Inclusion.Owner}, true
 		}

@@ -57,7 +57,6 @@ elmt:Conjugation__CommunicationPort
 elmt:Conjugation__CommunicationPort_om
     a sysml:OwningMembership ;
     sysml:elementId "Conjugation__CommunicationPort_om" ;
-    sysml:owner elmt:Conjugation ;
     sysml:memberElement elmt:Conjugation__CommunicationPort ;
     sysml:ownedMemberElement elmt:Conjugation__CommunicationPort ;
     sysml:ownedRelatedElement elmt:Conjugation__CommunicationPort ;
@@ -83,7 +82,6 @@ elmt:Conjugation__CommunicationPort_conjugated
 elmt:Conjugation__CommunicationPort_conjugated_om
     a sysml:OwningMembership ;
     sysml:elementId "Conjugation__CommunicationPort_conjugated_om" ;
-    sysml:owner elmt:Conjugation__CommunicationPort ;
     sysml:memberElement elmt:Conjugation__CommunicationPort_conjugated ;
     sysml:ownedMemberElement elmt:Conjugation__CommunicationPort_conjugated ;
     sysml:ownedRelatedElement elmt:Conjugation__CommunicationPort_conjugated ;
@@ -101,7 +99,6 @@ elmt:Conjugation__CommunicationPort_conjugated_pc
     sysml:conjugatedType elmt:Conjugation__CommunicationPort_conjugated ;
     sysml:originalType elmt:Conjugation__CommunicationPort ;
     sysml:originalPortDefinition elmt:Conjugation__CommunicationPort ;
-    sysml:owner elmt:Conjugation__CommunicationPort_conjugated ;
     sysml:owningRelatedElement elmt:Conjugation__CommunicationPort_conjugated ;
     sysml:relatedElement elmt:Conjugation__CommunicationPort_conjugated, elmt:Conjugation__CommunicationPort ;
     sysml:source elmt:Conjugation__CommunicationPort_conjugated ;
@@ -136,7 +133,6 @@ elmt:Conjugation__CommunicationPort__signal
 elmt:Conjugation__CommunicationPort__signal_om
     a sysml:FeatureMembership ;
     sysml:elementId "Conjugation__CommunicationPort__signal_om" ;
-    sysml:owner elmt:Conjugation__CommunicationPort ;
     sysml:memberElement elmt:Conjugation__CommunicationPort__signal ;
     sysml:ownedMemberElement elmt:Conjugation__CommunicationPort__signal ;
     sysml:ownedRelatedElement elmt:Conjugation__CommunicationPort__signal ;
@@ -161,7 +157,6 @@ expr:Conjugation__CommunicationPort__signal_pmultiplicity
 expr:Conjugation__CommunicationPort__signal_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Conjugation__CommunicationPort__signal_pmultiplicity_om" ;
-    sysml:owner elmt:Conjugation__CommunicationPort__signal ;
     sysml:memberElement expr:Conjugation__CommunicationPort__signal_pmultiplicity ;
     sysml:ownedMemberElement expr:Conjugation__CommunicationPort__signal_pmultiplicity ;
     sysml:ownedRelatedElement expr:Conjugation__CommunicationPort__signal_pmultiplicity ;
@@ -203,7 +198,6 @@ elmt:Conjugation__Ground
 elmt:Conjugation__Ground_om
     a sysml:OwningMembership ;
     sysml:elementId "Conjugation__Ground_om" ;
-    sysml:owner elmt:Conjugation ;
     sysml:memberElement elmt:Conjugation__Ground ;
     sysml:ownedMemberElement elmt:Conjugation__Ground ;
     sysml:ownedRelatedElement elmt:Conjugation__Ground ;
@@ -246,7 +240,6 @@ elmt:Conjugation__Ground__groundPort
 elmt:Conjugation__Ground__groundPort_om
     a sysml:FeatureMembership ;
     sysml:elementId "Conjugation__Ground__groundPort_om" ;
-    sysml:owner elmt:Conjugation__Ground ;
     sysml:memberElement elmt:Conjugation__Ground__groundPort ;
     sysml:ownedMemberElement elmt:Conjugation__Ground__groundPort ;
     sysml:ownedRelatedElement elmt:Conjugation__Ground__groundPort ;
@@ -271,7 +264,6 @@ expr:Conjugation__Ground__groundPort_pmultiplicity
 expr:Conjugation__Ground__groundPort_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Conjugation__Ground__groundPort_pmultiplicity_om" ;
-    sysml:owner elmt:Conjugation__Ground__groundPort ;
     sysml:memberElement expr:Conjugation__Ground__groundPort_pmultiplicity ;
     sysml:ownedMemberElement expr:Conjugation__Ground__groundPort_pmultiplicity ;
     sysml:ownedRelatedElement expr:Conjugation__Ground__groundPort_pmultiplicity ;
@@ -314,7 +306,6 @@ elmt:Conjugation__Ground__spacePort
 elmt:Conjugation__Ground__spacePort_om
     a sysml:FeatureMembership ;
     sysml:elementId "Conjugation__Ground__spacePort_om" ;
-    sysml:owner elmt:Conjugation__Ground ;
     sysml:memberElement elmt:Conjugation__Ground__spacePort ;
     sysml:ownedMemberElement elmt:Conjugation__Ground__spacePort ;
     sysml:ownedRelatedElement elmt:Conjugation__Ground__spacePort ;
@@ -339,7 +330,6 @@ expr:Conjugation__Ground__spacePort_pmultiplicity
 expr:Conjugation__Ground__spacePort_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Conjugation__Ground__spacePort_pmultiplicity_om" ;
-    sysml:owner elmt:Conjugation__Ground__spacePort ;
     sysml:memberElement expr:Conjugation__Ground__spacePort_pmultiplicity ;
     sysml:ownedMemberElement expr:Conjugation__Ground__spacePort_pmultiplicity ;
     sysml:ownedRelatedElement expr:Conjugation__Ground__spacePort_pmultiplicity ;
@@ -386,7 +376,6 @@ elmt:Conjugation__Link
 elmt:Conjugation__Link_om
     a sysml:OwningMembership ;
     sysml:elementId "Conjugation__Link_om" ;
-    sysml:owner elmt:Conjugation ;
     sysml:memberElement elmt:Conjugation__Link ;
     sysml:ownedMemberElement elmt:Conjugation__Link ;
     sysml:ownedRelatedElement elmt:Conjugation__Link ;
@@ -431,7 +420,6 @@ elmt:Conjugation__Link__a
 elmt:Conjugation__Link__a_om
     a sysml:FeatureMembership ;
     sysml:elementId "Conjugation__Link__a_om" ;
-    sysml:owner elmt:Conjugation__Link ;
     sysml:memberElement elmt:Conjugation__Link__a ;
     sysml:ownedMemberElement elmt:Conjugation__Link__a ;
     sysml:ownedRelatedElement elmt:Conjugation__Link__a ;
@@ -456,7 +444,6 @@ expr:Conjugation__Link__a_pmultiplicity
 expr:Conjugation__Link__a_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Conjugation__Link__a_pmultiplicity_om" ;
-    sysml:owner elmt:Conjugation__Link__a ;
     sysml:memberElement expr:Conjugation__Link__a_pmultiplicity ;
     sysml:ownedMemberElement expr:Conjugation__Link__a_pmultiplicity ;
     sysml:ownedRelatedElement expr:Conjugation__Link__a_pmultiplicity ;
@@ -501,7 +488,6 @@ elmt:Conjugation__Link__b
 elmt:Conjugation__Link__b_om
     a sysml:FeatureMembership ;
     sysml:elementId "Conjugation__Link__b_om" ;
-    sysml:owner elmt:Conjugation__Link ;
     sysml:memberElement elmt:Conjugation__Link__b ;
     sysml:ownedMemberElement elmt:Conjugation__Link__b ;
     sysml:ownedRelatedElement elmt:Conjugation__Link__b ;
@@ -526,7 +512,6 @@ expr:Conjugation__Link__b_pmultiplicity
 expr:Conjugation__Link__b_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Conjugation__Link__b_pmultiplicity_om" ;
-    sysml:owner elmt:Conjugation__Link__b ;
     sysml:memberElement expr:Conjugation__Link__b_pmultiplicity ;
     sysml:ownedMemberElement expr:Conjugation__Link__b_pmultiplicity ;
     sysml:ownedRelatedElement expr:Conjugation__Link__b_pmultiplicity ;
@@ -548,7 +533,6 @@ elmt:Conjugation__Ground__groundPort_ft0
     sysml:type elmt:Conjugation__CommunicationPort ;
     sysml:general elmt:Conjugation__CommunicationPort ;
     sysml:target elmt:Conjugation__CommunicationPort ;
-    sysml:owner elmt:Conjugation__Ground__groundPort ;
     sysml:relatedElement elmt:Conjugation__Ground__groundPort, elmt:Conjugation__CommunicationPort ;
     json:relatedElement "[{\"@id\":\"Conjugation__Ground__groundPort\"},{\"@id\":\"Conjugation__CommunicationPort\"}]" .
 
@@ -564,7 +548,6 @@ elmt:Conjugation__Ground__spacePort_ft0
     sysml:type elmt:Conjugation__CommunicationPort_conjugated ;
     sysml:general elmt:Conjugation__CommunicationPort_conjugated ;
     sysml:target elmt:Conjugation__CommunicationPort_conjugated ;
-    sysml:owner elmt:Conjugation__Ground__spacePort ;
     sysml:relatedElement elmt:Conjugation__Ground__spacePort, elmt:Conjugation__CommunicationPort_conjugated ;
     sysml:portDefinition elmt:Conjugation__CommunicationPort ;
     json:relatedElement "[{\"@id\":\"Conjugation__Ground__spacePort\"},{\"@id\":\"Conjugation__CommunicationPort_conjugated\"}]" .
@@ -580,7 +563,6 @@ elmt:Conjugation__Link__a_ft0
     sysml:type elmt:Conjugation__CommunicationPort ;
     sysml:general elmt:Conjugation__CommunicationPort ;
     sysml:target elmt:Conjugation__CommunicationPort ;
-    sysml:owner elmt:Conjugation__Link__a ;
     sysml:relatedElement elmt:Conjugation__Link__a, elmt:Conjugation__CommunicationPort ;
     json:relatedElement "[{\"@id\":\"Conjugation__Link__a\"},{\"@id\":\"Conjugation__CommunicationPort\"}]" .
 
@@ -596,7 +578,6 @@ elmt:Conjugation__Link__b_ft0
     sysml:type elmt:Conjugation__CommunicationPort_conjugated ;
     sysml:general elmt:Conjugation__CommunicationPort_conjugated ;
     sysml:target elmt:Conjugation__CommunicationPort_conjugated ;
-    sysml:owner elmt:Conjugation__Link__b ;
     sysml:relatedElement elmt:Conjugation__Link__b, elmt:Conjugation__CommunicationPort_conjugated ;
     sysml:portDefinition elmt:Conjugation__CommunicationPort ;
     json:relatedElement "[{\"@id\":\"Conjugation__Link__b\"},{\"@id\":\"Conjugation__CommunicationPort_conjugated\"}]" .

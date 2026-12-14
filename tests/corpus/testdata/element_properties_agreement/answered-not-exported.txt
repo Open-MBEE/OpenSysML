@@ -469,14 +469,10 @@ MetadataUsage::owningAnnotatingRelationship	10	symbol-45
 Multiplicity::type	3470	symbol-19
 MultiplicityRange::featuringType	2	symbol-17
 MultiplicityRange::type	546	symbol-19
-Namespace::importedMembership	1	symbol-82
-Namespace::ownedImport	1	symbol-82
 NamespaceExpose::importedElement	14	symbol-75
 NamespaceExpose::relatedElement	24	symbol-10
-NamespaceImport::importOwningNamespace	2	symbol-45
 NamespaceImport::importedElement	269	symbol-75
 NamespaceImport::relatedElement	352	symbol-10
-NamespaceImport::source	2	symbol-11
 NullExpression::isModelLevelEvaluable	11	symbol-45
 OccurrenceDefinition::ownedFlow	6	symbol-45
 OccurrenceUsage::definition	32	symbol-37

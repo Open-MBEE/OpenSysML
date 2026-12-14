@@ -47,7 +47,6 @@ elmt:Named__Vehicle
 elmt:Named__Vehicle_om
     a sysml:OwningMembership ;
     sysml:elementId "Named__Vehicle_om" ;
-    sysml:owner elmt:Named ;
     sysml:memberElement elmt:Named__Vehicle ;
     sysml:ownedMemberElement elmt:Named__Vehicle ;
     sysml:ownedRelatedElement elmt:Named__Vehicle ;
@@ -70,7 +69,6 @@ elmt:Named__Car
     sysml:elementId "Named__Car" ;
     sysx:memberIndex "1"^^xsd:integer ;
     sysml:owningNamespace elmt:Named ;
-    sysml:owner elmt:Named ;
     sysml:owningRelatedElement elmt:Named ;
     sysml:membershipOwningNamespace elmt:Named ;
     sysx:declaredKeyword "alias" ;
@@ -104,7 +102,6 @@ elmt:Named__Mass
 elmt:Named__Mass_om
     a sysml:OwningMembership ;
     sysml:elementId "Named__Mass_om" ;
-    sysml:owner elmt:Named ;
     sysml:memberElement elmt:Named__Mass ;
     sysml:ownedMemberElement elmt:Named__Mass ;
     sysml:ownedRelatedElement elmt:Named__Mass ;

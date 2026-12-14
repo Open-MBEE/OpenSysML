@@ -149,7 +149,7 @@ func TestVerificationMethodBodyInAPIJSON(t *testing.T) {
 			continue
 		}
 		membership := byID[referenceID(el["owningMembership"])]
-		if membership == nil || !metadataIDs[referenceID(membership["owner"])] {
+		if membership == nil || !metadataIDs[referenceID(membership["owningRelatedElement"])] {
 			continue
 		}
 		member = el

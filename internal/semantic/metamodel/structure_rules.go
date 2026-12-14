@@ -3754,21 +3754,7 @@ func (e *Evaluator) structureOwner(element Element) (Value, bool, bool) {
 		return Value{}, true, false
 	}
 	if !present {
-		isRelationship, known := e.isMetaclass(element, "Relationship")
-		if !known {
-			return Value{}, true, false
-		}
-		if !isRelationship {
-			return nullValue(), true, true
-		}
-		owner, ownerPresent, ownerKnown := e.options.Structure.OwningRelatedElement(element)
-		if !ownerKnown {
-			return Value{}, true, false
-		}
-		if !ownerPresent {
-			return nullValue(), true, true
-		}
-		return elementValue(owner), true, true
+		return nullValue(), true, true
 	}
 	owner, present, known := e.options.Structure.OwningRelatedElement(relationship)
 	if !known {

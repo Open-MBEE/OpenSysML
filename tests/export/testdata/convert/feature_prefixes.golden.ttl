@@ -47,7 +47,6 @@ elmt:FeaturePrefixes__A
 elmt:FeaturePrefixes__A_om
     a sysml:OwningMembership ;
     sysml:elementId "FeaturePrefixes__A_om" ;
-    sysml:owner elmt:FeaturePrefixes ;
     sysml:memberElement elmt:FeaturePrefixes__A ;
     sysml:ownedMemberElement elmt:FeaturePrefixes__A ;
     sysml:ownedRelatedElement elmt:FeaturePrefixes__A ;
@@ -90,7 +89,6 @@ elmt:FeaturePrefixes__B
 elmt:FeaturePrefixes__B_om
     a sysml:OwningMembership ;
     sysml:elementId "FeaturePrefixes__B_om" ;
-    sysml:owner elmt:FeaturePrefixes ;
     sysml:memberElement elmt:FeaturePrefixes__B ;
     sysml:ownedMemberElement elmt:FeaturePrefixes__B ;
     sysml:ownedRelatedElement elmt:FeaturePrefixes__B ;
@@ -130,7 +128,6 @@ elmt:FeaturePrefixes__B__k
 elmt:FeaturePrefixes__B__k_om
     a sysml:FeatureMembership ;
     sysml:elementId "FeaturePrefixes__B__k_om" ;
-    sysml:owner elmt:FeaturePrefixes__B ;
     sysml:memberElement elmt:FeaturePrefixes__B__k ;
     sysml:ownedMemberElement elmt:FeaturePrefixes__B__k ;
     sysml:ownedRelatedElement elmt:FeaturePrefixes__B__k ;
@@ -173,7 +170,6 @@ elmt:FeaturePrefixes__B__vk
 elmt:FeaturePrefixes__B__vk_om
     a sysml:FeatureMembership ;
     sysml:elementId "FeaturePrefixes__B__vk_om" ;
-    sysml:owner elmt:FeaturePrefixes__B ;
     sysml:memberElement elmt:FeaturePrefixes__B__vk ;
     sysml:ownedMemberElement elmt:FeaturePrefixes__B__vk ;
     sysml:ownedRelatedElement elmt:FeaturePrefixes__B__vk ;
@@ -214,7 +210,6 @@ elmt:FeaturePrefixes__B__p
 elmt:FeaturePrefixes__B__p_om
     a sysml:FeatureMembership ;
     sysml:elementId "FeaturePrefixes__B__p_om" ;
-    sysml:owner elmt:FeaturePrefixes__B ;
     sysml:memberElement elmt:FeaturePrefixes__B__p ;
     sysml:ownedMemberElement elmt:FeaturePrefixes__B__p ;
     sysml:ownedRelatedElement elmt:FeaturePrefixes__B__p ;
@@ -257,7 +252,6 @@ elmt:FeaturePrefixes__B__pv
 elmt:FeaturePrefixes__B__pv_om
     a sysml:FeatureMembership ;
     sysml:elementId "FeaturePrefixes__B__pv_om" ;
-    sysml:owner elmt:FeaturePrefixes__B ;
     sysml:memberElement elmt:FeaturePrefixes__B__pv ;
     sysml:ownedMemberElement elmt:FeaturePrefixes__B__pv ;
     sysml:ownedRelatedElement elmt:FeaturePrefixes__B__pv ;
@@ -308,7 +302,6 @@ elmt:FeaturePrefixes__B__slices
 elmt:FeaturePrefixes__B__slices_om
     a sysml:FeatureMembership ;
     sysml:elementId "FeaturePrefixes__B__slices_om" ;
-    sysml:owner elmt:FeaturePrefixes__B ;
     sysml:memberElement elmt:FeaturePrefixes__B__slices ;
     sysml:ownedMemberElement elmt:FeaturePrefixes__B__slices ;
     sysml:ownedRelatedElement elmt:FeaturePrefixes__B__slices ;
@@ -339,7 +332,6 @@ expr:FeaturePrefixes__B__slices_pmultiplicity
 expr:FeaturePrefixes__B__slices_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "FeaturePrefixes__B__slices_pmultiplicity_om" ;
-    sysml:owner elmt:FeaturePrefixes__B__slices ;
     sysml:memberElement expr:FeaturePrefixes__B__slices_pmultiplicity ;
     sysml:ownedMemberElement expr:FeaturePrefixes__B__slices_pmultiplicity ;
     sysml:ownedRelatedElement expr:FeaturePrefixes__B__slices_pmultiplicity ;
@@ -363,7 +355,6 @@ expr:FeaturePrefixes__B__slices_plowerBound
 expr:FeaturePrefixes__B__slices_plowerBound_om
     a sysml:OwningMembership ;
     sysml:elementId "FeaturePrefixes__B__slices_plowerBound_om" ;
-    sysml:owner expr:FeaturePrefixes__B__slices_pmultiplicity ;
     sysml:memberElement expr:FeaturePrefixes__B__slices_plowerBound ;
     sysml:ownedMemberElement expr:FeaturePrefixes__B__slices_plowerBound ;
     sysml:ownedRelatedElement expr:FeaturePrefixes__B__slices_plowerBound ;
@@ -386,7 +377,6 @@ expr:FeaturePrefixes__B__slices_pupperBound
 expr:FeaturePrefixes__B__slices_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "FeaturePrefixes__B__slices_pupperBound_om" ;
-    sysml:owner expr:FeaturePrefixes__B__slices_pmultiplicity ;
     sysml:memberElement expr:FeaturePrefixes__B__slices_pupperBound ;
     sysml:ownedMemberElement expr:FeaturePrefixes__B__slices_pupperBound ;
     sysml:ownedRelatedElement expr:FeaturePrefixes__B__slices_pupperBound ;
@@ -431,7 +421,6 @@ elmt:FeaturePrefixes__C
 elmt:FeaturePrefixes__C_om
     a sysml:OwningMembership ;
     sysml:elementId "FeaturePrefixes__C_om" ;
-    sysml:owner elmt:FeaturePrefixes ;
     sysml:memberElement elmt:FeaturePrefixes__C ;
     sysml:ownedMemberElement elmt:FeaturePrefixes__C ;
     sysml:ownedRelatedElement elmt:FeaturePrefixes__C ;
@@ -476,7 +465,6 @@ elmt:FeaturePrefixes__C__p
 elmt:FeaturePrefixes__C__p_om
     a sysml:FeatureMembership ;
     sysml:elementId "FeaturePrefixes__C__p_om" ;
-    sysml:owner elmt:FeaturePrefixes__C ;
     sysml:memberElement elmt:FeaturePrefixes__C__p ;
     sysml:ownedMemberElement elmt:FeaturePrefixes__C__p ;
     sysml:ownedRelatedElement elmt:FeaturePrefixes__C__p ;
@@ -504,7 +492,6 @@ expr:FeaturePrefixes__C__p_pmultiplicity
 expr:FeaturePrefixes__C__p_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "FeaturePrefixes__C__p_pmultiplicity_om" ;
-    sysml:owner elmt:FeaturePrefixes__C__p ;
     sysml:memberElement expr:FeaturePrefixes__C__p_pmultiplicity ;
     sysml:ownedMemberElement expr:FeaturePrefixes__C__p_pmultiplicity ;
     sysml:ownedRelatedElement expr:FeaturePrefixes__C__p_pmultiplicity ;
@@ -528,7 +515,6 @@ expr:FeaturePrefixes__C__p_pupperBound
 expr:FeaturePrefixes__C__p_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "FeaturePrefixes__C__p_pupperBound_om" ;
-    sysml:owner expr:FeaturePrefixes__C__p_pmultiplicity ;
     sysml:memberElement expr:FeaturePrefixes__C__p_pupperBound ;
     sysml:ownedMemberElement expr:FeaturePrefixes__C__p_pupperBound ;
     sysml:ownedRelatedElement expr:FeaturePrefixes__C__p_pupperBound ;
@@ -570,7 +556,6 @@ elmt:FeaturePrefixes__C__pv
 elmt:FeaturePrefixes__C__pv_om
     a sysml:FeatureMembership ;
     sysml:elementId "FeaturePrefixes__C__pv_om" ;
-    sysml:owner elmt:FeaturePrefixes__C ;
     sysml:memberElement elmt:FeaturePrefixes__C__pv ;
     sysml:ownedMemberElement elmt:FeaturePrefixes__C__pv ;
     sysml:ownedRelatedElement elmt:FeaturePrefixes__C__pv ;
@@ -606,7 +591,6 @@ expr:FeaturePrefixes__C__pv_pvalue_preferent
     a sysml:Membership ;
     sysml:elementId "FeaturePrefixes__C__pv_pvalue_preferent" ;
     sysml:memberElement elmt:FeaturePrefixes__C__p ;
-    sysml:owner expr:FeaturePrefixes__C__pv_pvalue ;
     sysml:owningRelatedElement expr:FeaturePrefixes__C__pv_pvalue ;
     sysml:source expr:FeaturePrefixes__C__pv_pvalue ;
     sysml:target elmt:FeaturePrefixes__C__p ;
@@ -626,7 +610,6 @@ expr:FeaturePrefixes__C__pv_pvalue_pout
 expr:FeaturePrefixes__C__pv_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "FeaturePrefixes__C__pv_pvalue_pout_om" ;
-    sysml:owner expr:FeaturePrefixes__C__pv_pvalue ;
     sysml:memberElement expr:FeaturePrefixes__C__pv_pvalue_pout ;
     sysml:ownedMemberElement expr:FeaturePrefixes__C__pv_pvalue_pout ;
     sysml:ownedRelatedElement expr:FeaturePrefixes__C__pv_pvalue_pout ;
@@ -643,7 +626,6 @@ expr:FeaturePrefixes__C__pv_pvalue_pout_om
 expr:FeaturePrefixes__C__pv_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "FeaturePrefixes__C__pv_pvalue_om" ;
-    sysml:owner elmt:FeaturePrefixes__C__pv ;
     sysml:memberElement expr:FeaturePrefixes__C__pv_pvalue ;
     sysml:ownedMemberElement expr:FeaturePrefixes__C__pv_pvalue ;
     sysml:ownedRelatedElement expr:FeaturePrefixes__C__pv_pvalue ;
@@ -685,7 +667,6 @@ elmt:FeaturePrefixes__C__dk
 elmt:FeaturePrefixes__C__dk_om
     a sysml:FeatureMembership ;
     sysml:elementId "FeaturePrefixes__C__dk_om" ;
-    sysml:owner elmt:FeaturePrefixes__C ;
     sysml:memberElement elmt:FeaturePrefixes__C__dk ;
     sysml:ownedMemberElement elmt:FeaturePrefixes__C__dk ;
     sysml:ownedRelatedElement elmt:FeaturePrefixes__C__dk ;
@@ -710,7 +691,6 @@ elmt:FeaturePrefixes__B__k_ft0
     sysml:type elmt:FeaturePrefixes__A ;
     sysml:general elmt:FeaturePrefixes__A ;
     sysml:target elmt:FeaturePrefixes__A ;
-    sysml:owner elmt:FeaturePrefixes__B__k ;
     sysml:relatedElement elmt:FeaturePrefixes__B__k, elmt:FeaturePrefixes__A ;
     json:relatedElement "[{\"@id\":\"FeaturePrefixes__B__k\"},{\"@id\":\"FeaturePrefixes__A\"}]" .
 
@@ -725,7 +705,6 @@ elmt:FeaturePrefixes__B__vk_ft0
     sysml:type elmt:FeaturePrefixes__A ;
     sysml:general elmt:FeaturePrefixes__A ;
     sysml:target elmt:FeaturePrefixes__A ;
-    sysml:owner elmt:FeaturePrefixes__B__vk ;
     sysml:relatedElement elmt:FeaturePrefixes__B__vk, elmt:FeaturePrefixes__A ;
     json:relatedElement "[{\"@id\":\"FeaturePrefixes__B__vk\"},{\"@id\":\"FeaturePrefixes__A\"}]" .
 
@@ -740,7 +719,6 @@ elmt:FeaturePrefixes__B__p_ft0
     sysml:type elmt:FeaturePrefixes__A ;
     sysml:general elmt:FeaturePrefixes__A ;
     sysml:target elmt:FeaturePrefixes__A ;
-    sysml:owner elmt:FeaturePrefixes__B__p ;
     sysml:relatedElement elmt:FeaturePrefixes__B__p, elmt:FeaturePrefixes__A ;
     json:relatedElement "[{\"@id\":\"FeaturePrefixes__B__p\"},{\"@id\":\"FeaturePrefixes__A\"}]" .
 
@@ -755,7 +733,6 @@ elmt:FeaturePrefixes__B__pv_ft0
     sysml:type elmt:FeaturePrefixes__A ;
     sysml:general elmt:FeaturePrefixes__A ;
     sysml:target elmt:FeaturePrefixes__A ;
-    sysml:owner elmt:FeaturePrefixes__B__pv ;
     sysml:relatedElement elmt:FeaturePrefixes__B__pv, elmt:FeaturePrefixes__A ;
     json:relatedElement "[{\"@id\":\"FeaturePrefixes__B__pv\"},{\"@id\":\"FeaturePrefixes__A\"}]" .
 
@@ -770,7 +747,6 @@ elmt:FeaturePrefixes__B__slices_ft0
     sysml:type elmt:FeaturePrefixes__A ;
     sysml:general elmt:FeaturePrefixes__A ;
     sysml:target elmt:FeaturePrefixes__A ;
-    sysml:owner elmt:FeaturePrefixes__B__slices ;
     sysml:relatedElement elmt:FeaturePrefixes__B__slices, elmt:FeaturePrefixes__A ;
     json:relatedElement "[{\"@id\":\"FeaturePrefixes__B__slices\"},{\"@id\":\"FeaturePrefixes__A\"}]" .
 
@@ -785,7 +761,6 @@ elmt:FeaturePrefixes__B__slices_ss0
     sysml:subsettedFeature elmt:FeaturePrefixes__B__p ;
     sysml:general elmt:FeaturePrefixes__B__p ;
     sysml:target elmt:FeaturePrefixes__B__p ;
-    sysml:owner elmt:FeaturePrefixes__B__slices ;
     sysml:relatedElement elmt:FeaturePrefixes__B__slices, elmt:FeaturePrefixes__B__p ;
     json:relatedElement "[{\"@id\":\"FeaturePrefixes__B__slices\"},{\"@id\":\"FeaturePrefixes__B__p\"}]" .
 
@@ -800,7 +775,6 @@ elmt:FeaturePrefixes__C_sc0
     sysml:superclassifier elmt:FeaturePrefixes__B ;
     sysml:general elmt:FeaturePrefixes__B ;
     sysml:target elmt:FeaturePrefixes__B ;
-    sysml:owner elmt:FeaturePrefixes__C ;
     sysml:relatedElement elmt:FeaturePrefixes__C, elmt:FeaturePrefixes__B ;
     json:relatedElement "[{\"@id\":\"FeaturePrefixes__C\"},{\"@id\":\"FeaturePrefixes__B\"}]" .
 
@@ -817,7 +791,6 @@ elmt:FeaturePrefixes__C__p_rd0
     sysml:subsettedFeature elmt:FeaturePrefixes__B__p ;
     sysml:general elmt:FeaturePrefixes__B__p ;
     sysml:target elmt:FeaturePrefixes__B__p ;
-    sysml:owner elmt:FeaturePrefixes__C__p ;
     sysml:relatedElement elmt:FeaturePrefixes__C__p, elmt:FeaturePrefixes__B__p ;
     json:relatedElement "[{\"@id\":\"FeaturePrefixes__C__p\"},{\"@id\":\"FeaturePrefixes__B__p\"}]" .
 
@@ -834,7 +807,6 @@ elmt:FeaturePrefixes__C__pv_rd0
     sysml:subsettedFeature elmt:FeaturePrefixes__B__pv ;
     sysml:general elmt:FeaturePrefixes__B__pv ;
     sysml:target elmt:FeaturePrefixes__B__pv ;
-    sysml:owner elmt:FeaturePrefixes__C__pv ;
     sysml:relatedElement elmt:FeaturePrefixes__C__pv, elmt:FeaturePrefixes__B__pv ;
     json:relatedElement "[{\"@id\":\"FeaturePrefixes__C__pv\"},{\"@id\":\"FeaturePrefixes__B__pv\"}]" .
 
@@ -849,7 +821,6 @@ elmt:FeaturePrefixes__C__dk_ft0
     sysml:type elmt:FeaturePrefixes__A ;
     sysml:general elmt:FeaturePrefixes__A ;
     sysml:target elmt:FeaturePrefixes__A ;
-    sysml:owner elmt:FeaturePrefixes__C__dk ;
     sysml:relatedElement elmt:FeaturePrefixes__C__dk, elmt:FeaturePrefixes__A ;
     json:relatedElement "[{\"@id\":\"FeaturePrefixes__C__dk\"},{\"@id\":\"FeaturePrefixes__A\"}]" .
 

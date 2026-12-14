@@ -39,7 +39,12 @@ func TestAPIJSONCarriesNoLibraryElements(t *testing.T) {
 		if e["isLibraryElement"] == true {
 			t.Errorf("the element form holds the library element %v", e["qualifiedName"])
 		}
-		if _, owned := e["owner"]; !owned && e["@type"] != "Namespace" {
+		_, owned := e["owner"]
+		if !owned {
+			// A relationship its related element owns directly has no owner (KerML deriveElementOwner).
+			owned = e["owningRelatedElement"] != nil
+		}
+		if !owned && e["@type"] != "Namespace" {
 			t.Errorf("the element form holds an ownerless %v %v, which a reader takes for a root", e["@type"], id)
 		}
 	}

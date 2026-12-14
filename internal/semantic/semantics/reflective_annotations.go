@@ -315,7 +315,9 @@ func (m *Model) annotationElements(sym *symbols.Symbol, feature string) ([]*symb
 	switch feature {
 	case "annotatedElement", "target":
 		return annotated, true
-	case "owningRelatedElement", "owner":
+	case "owner":
+		return noRelationshipOwner()
+	case "owningRelatedElement":
 		return []*symbols.Symbol{sym.Implicit.Owner}, true
 	case "owningAnnotatedElement":
 		if owned {

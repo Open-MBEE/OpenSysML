@@ -53,7 +53,6 @@ elmt:Reqs__Safe
 elmt:Reqs__Safe_om
     a sysml:OwningMembership ;
     sysml:elementId "Reqs__Safe_om" ;
-    sysml:owner elmt:Reqs ;
     sysml:memberElement elmt:Reqs__Safe ;
     sysml:ownedMemberElement elmt:Reqs__Safe ;
     sysml:ownedRelatedElement elmt:Reqs__Safe ;
@@ -96,7 +95,6 @@ elmt:Reqs__Safe__margin
 elmt:Reqs__Safe__margin_om
     a sysml:FeatureMembership ;
     sysml:elementId "Reqs__Safe__margin_om" ;
-    sysml:owner elmt:Reqs__Safe ;
     sysml:memberElement elmt:Reqs__Safe__margin ;
     sysml:ownedMemberElement elmt:Reqs__Safe__margin ;
     sysml:ownedRelatedElement elmt:Reqs__Safe__margin ;
@@ -121,7 +119,6 @@ expr:Reqs__Safe__margin_pmultiplicity
 expr:Reqs__Safe__margin_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Reqs__Safe__margin_pmultiplicity_om" ;
-    sysml:owner elmt:Reqs__Safe__margin ;
     sysml:memberElement expr:Reqs__Safe__margin_pmultiplicity ;
     sysml:ownedMemberElement expr:Reqs__Safe__margin_pmultiplicity ;
     sysml:ownedRelatedElement expr:Reqs__Safe__margin_pmultiplicity ;
@@ -158,7 +155,6 @@ elmt:Reqs__Positive
 elmt:Reqs__Positive_om
     a sysml:OwningMembership ;
     sysml:elementId "Reqs__Positive_om" ;
-    sysml:owner elmt:Reqs ;
     sysml:memberElement elmt:Reqs__Positive ;
     sysml:ownedMemberElement elmt:Reqs__Positive ;
     sysml:ownedRelatedElement elmt:Reqs__Positive ;
@@ -201,7 +197,6 @@ elmt:Reqs__Positive__value
 elmt:Reqs__Positive__value_om
     a sysml:FeatureMembership ;
     sysml:elementId "Reqs__Positive__value_om" ;
-    sysml:owner elmt:Reqs__Positive ;
     sysml:memberElement elmt:Reqs__Positive__value ;
     sysml:ownedMemberElement elmt:Reqs__Positive__value ;
     sysml:ownedRelatedElement elmt:Reqs__Positive__value ;
@@ -226,7 +221,6 @@ expr:Reqs__Positive__value_pmultiplicity
 expr:Reqs__Positive__value_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Reqs__Positive__value_pmultiplicity_om" ;
-    sysml:owner elmt:Reqs__Positive__value ;
     sysml:memberElement expr:Reqs__Positive__value_pmultiplicity ;
     sysml:ownedMemberElement expr:Reqs__Positive__value_pmultiplicity ;
     sysml:ownedRelatedElement expr:Reqs__Positive__value_pmultiplicity ;
@@ -263,7 +257,6 @@ elmt:Reqs__System
 elmt:Reqs__System_om
     a sysml:OwningMembership ;
     sysml:elementId "Reqs__System_om" ;
-    sysml:owner elmt:Reqs ;
     sysml:memberElement elmt:Reqs__System ;
     sysml:ownedMemberElement elmt:Reqs__System ;
     sysml:ownedRelatedElement elmt:Reqs__System ;
@@ -302,7 +295,6 @@ elmt:Reqs__System__safety
 elmt:Reqs__System__safety_om
     a sysml:FeatureMembership ;
     sysml:elementId "Reqs__System__safety_om" ;
-    sysml:owner elmt:Reqs__System ;
     sysml:memberElement elmt:Reqs__System__safety ;
     sysml:ownedMemberElement elmt:Reqs__System__safety ;
     sysml:ownedRelatedElement elmt:Reqs__System__safety ;
@@ -327,7 +319,6 @@ elmt:Reqs__Safe__margin_ft0
     sysml:type "Real" ;
     sysml:general "Real" ;
     sysml:target "Real" ;
-    sysml:owner elmt:Reqs__Safe__margin ;
     sysml:relatedElement elmt:Reqs__Safe__margin, "Real" ;
     json:relatedElement "[{\"@id\":\"Reqs__Safe__margin\"},\"Real\"]" .
 
@@ -342,7 +333,6 @@ elmt:Reqs__Positive__value_ft0
     sysml:type "Real" ;
     sysml:general "Real" ;
     sysml:target "Real" ;
-    sysml:owner elmt:Reqs__Positive__value ;
     sysml:relatedElement elmt:Reqs__Positive__value, "Real" ;
     json:relatedElement "[{\"@id\":\"Reqs__Positive__value\"},\"Real\"]" .
 
@@ -357,7 +347,6 @@ elmt:Reqs__System__safety_ft0
     sysml:type elmt:Reqs__Safe ;
     sysml:general elmt:Reqs__Safe ;
     sysml:target elmt:Reqs__Safe ;
-    sysml:owner elmt:Reqs__System__safety ;
     sysml:relatedElement elmt:Reqs__System__safety, elmt:Reqs__Safe ;
     json:relatedElement "[{\"@id\":\"Reqs__System__safety\"},{\"@id\":\"Reqs__Safe\"}]" .
 

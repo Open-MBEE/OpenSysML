@@ -360,7 +360,7 @@ func disagreeingTriples(graph, check *rdf.Graph) []rdf.Triple {
 	}
 	out = append(out, disagreeingAddresses(graph, check)...)
 	for _, t := range graph.Triples() {
-		if structural(t) && !check.Has(t) && !legacyConjugateName(check, t) && !payloadFlagRedundant(graph, t) {
+		if structural(t) && !check.Has(t) && !legacyConjugateName(check, t) && !legacyRelationshipOwner(check, t) && !payloadFlagRedundant(graph, t) {
 			out = append(out, t)
 		}
 	}
@@ -564,6 +564,16 @@ func defaultMembershipListOmitted(graph *rdf.Graph, t rdf.Triple) bool {
 // the graph states none for: the name is derived (KerML Element::name), so the graph states no less.
 func derivedNameOmitted(graph *rdf.Graph, t rdf.Triple) bool {
 	return t.Predicate.Value == rdf.SysML+pName && !graph.HasProperty(t.Subject, rdf.SysML+pName)
+}
+
+// legacyRelationshipOwner reports an older graph's sysml:owner naming the element that owns a relationship
+// directly, which the candidate states as owningRelatedElement alone (KerML 8.3.2.1 deriveElementOwner).
+func legacyRelationshipOwner(check *rdf.Graph, t rdf.Triple) bool {
+	if t.Predicate.Value != rdf.SysML+pOwner || check.HasProperty(t.Subject, rdf.SysML+pOwner) {
+		return false
+	}
+	related, ok := check.Object(t.Subject, rdf.SysML+pOwningRelatedElement)
+	return ok && related == t.Object
 }
 
 // legacyConjugateName reports an older graph's declaredName on a ConjugatedPortDefinition that is the

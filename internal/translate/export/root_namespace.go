@@ -1,11 +1,13 @@
 package export
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
 
 // RootNamespaceSuffix ends the id of the unnamed Namespace that owns a
@@ -50,11 +52,17 @@ func withRootNamespace(graph *rdf.Graph) (*rdf.Graph, error) {
 		namespace, membership rdf.Term
 	}
 	owned := map[string]rootPlace{}
+	// A top-level import the namespace owns directly, whose owned elements take the namespace as owner.
+	direct := map[rdf.Term]rdf.Term{}
 	for _, w := range wrappers {
 		wrapperSubjects[w.namespace] = true
 		for i, root := range w.roots {
 			wrapperSubjects[root] = true
 			wrapperSubjects[w.memberships[i]] = true
+			if w.memberships[i].Value == "" {
+				direct[root] = w.namespace
+				continue
+			}
 			owned[root.Value] = rootPlace{w.namespace, w.memberships[i]}
 		}
 	}
@@ -83,16 +91,29 @@ func withRootNamespace(graph *rdf.Graph) (*rdf.Graph, error) {
 		included(w.namespace)
 		for i, root := range w.roots {
 			membership := w.memberships[i]
+			if membership.Value == "" {
+				add(w.namespace, sysml(pOwnedRelationship), root)
+				add(w.namespace, sysml(pOwnedImport), root)
+				continue
+			}
 			add(w.namespace, sysml(pOwnedRelationship), membership)
 			add(w.namespace, sysml(pOwnedMembership), membership)
 			add(w.namespace, sysml(pOwnedMember), root)
 		}
 		for i, root := range w.roots {
 			membership := w.memberships[i]
+			if membership.Value == "" {
+				// The namespace owns a top-level import directly, as any namespace owns its imports
+				// (encoder.owningMembership): the import states no owner (KerML 8.3.2.1 deriveElementOwner).
+				add(root, sysml(pOwningRelatedElement), w.namespace)
+				add(root, sysml(pImportOwningNamespace), w.namespace)
+				add(root, sysml(pOwningNamespace), w.namespace)
+				add(root, sysml(pSource), w.namespace)
+				continue
+			}
 			add(membership, rdf.IRI(rdf.RDFType), sysml(mOwningMembership))
 			add(membership, sysml(pElementID), rdf.String(rdf.LocalName(membership.Value)))
 			included(membership)
-			add(membership, sysml(pOwner), w.namespace)
 			add(membership, sysml(pMemberElement), root)
 			add(membership, sysml(pOwnedMemberElement), root)
 			add(membership, sysml(pOwnedRelatedElement), root)
@@ -117,7 +138,14 @@ func withRootNamespace(graph *rdf.Graph) (*rdf.Graph, error) {
 			}
 			placed[triple] = true
 		}
+		// An older graph names a top-level import as the owner of what it owns, which the namespace is.
+		if _, ok := direct[triple.Object]; ok && triple.Predicate == sysml(pOwner) {
+			continue
+		}
 		triples = append(triples, triple)
+		if namespace, ok := direct[triple.Object]; ok && triple.Predicate == sysml(pOwningRelationship) {
+			add(triple.Subject, sysml(pOwner), namespace)
+		}
 		if place, ok := owned[triple.Subject.Value]; ok {
 			delete(owned, triple.Subject.Value)
 			add(triple.Subject, sysml(pOwner), place.namespace)
@@ -133,7 +161,7 @@ func withRootNamespace(graph *rdf.Graph) (*rdf.Graph, error) {
 		for _, c := range []struct {
 			key     string
 			members []rdf.Term
-		}{{pOwnedRelationship, w.memberships}, {pOwnedMembership, w.memberships}, {pOwnedMember, w.roots}} {
+		}{{pOwnedRelationship, w.ownedRelationships()}, {pOwnedMembership, w.owningMemberships()}, {pOwnedMember, w.members()}} {
 			text, err := rdf.CollectionJSON(w.namespace, c.members)
 			if err != nil {
 				return nil, err
@@ -149,12 +177,44 @@ func withRootNamespace(graph *rdf.Graph) (*rdf.Graph, error) {
 	return out, nil
 }
 
-// rootWrapper is the root Namespace of one document and the memberships by
-// which it owns that document's roots.
+// rootWrapper is the root Namespace of one document and the memberships by which it owns that document's
+// roots; a top-level import, which the namespace owns directly, has the zero term.
 type rootWrapper struct {
 	namespace   rdf.Term
 	roots       []rdf.Term
 	memberships []rdf.Term
+}
+
+// ownedRelationships is what the namespace owns, in the roots' order: the
+// membership of each member, and each import itself.
+func (w rootWrapper) ownedRelationships() []rdf.Term {
+	owned := make([]rdf.Term, len(w.roots))
+	for i, root := range w.roots {
+		if owned[i] = w.memberships[i]; owned[i].Value == "" {
+			owned[i] = root
+		}
+	}
+	return owned
+}
+
+func (w rootWrapper) owningMemberships() []rdf.Term {
+	return slices.DeleteFunc(slices.Clone(w.memberships), func(membership rdf.Term) bool { return membership.Value == "" })
+}
+
+// members is the roots the namespace owns through a membership.
+func (w rootWrapper) members() []rdf.Term {
+	var members []rdf.Term
+	for i, root := range w.roots {
+		if w.memberships[i].Value != "" {
+			members = append(members, root)
+		}
+	}
+	return members
+}
+
+// rootImport reports whether a root is an import, which its namespace owns with no membership between.
+func rootImport(graph *rdf.Graph, root rdf.Term) bool {
+	return ontology.IsAncestorOrSelf(strings.TrimPrefix(graph.Type(root), rdf.SysML), "Import")
 }
 
 // rootWrappers groups the roots by the document each names, in the order the
@@ -241,7 +301,9 @@ func renameRootMemberships(graph *rdf.Graph, memberOf map[string]string) {
 	minted := map[string]rdf.Term{}
 	for _, w := range rootWrappers(graph, roots) {
 		for i, root := range w.roots {
-			minted[root.Value] = w.memberships[i]
+			if w.memberships[i].Value != "" {
+				minted[root.Value] = w.memberships[i]
+			}
 		}
 	}
 	renamed := map[string]rdf.Term{}
@@ -431,6 +493,9 @@ func rootNamespaceIDs(mint *subjectMinter, roots []rdf.Term) (rdf.Term, []rdf.Te
 	if !uuidForm(graph, first) {
 		namespace := mint.free(func(suffix string) rdf.Term { return rdf.IRI(first.Value + suffix) }, RootNamespaceSuffix)
 		for i, root := range roots {
+			if rootImport(graph, root) {
+				continue
+			}
 			memberships[i] = mint.free(func(suffix string) rdf.Term { return rdf.IRI(root.Value + suffix) }, rdf.OwningMembershipSuffix)
 		}
 		return namespace, memberships
@@ -439,6 +504,9 @@ func rootNamespaceIDs(mint *subjectMinter, roots []rdf.Term) (rdf.Term, []rdf.Te
 		return rdf.ReferenceIRI(first, identity.DerivedID(rootPackageNamespace(graph, first), rootLocalID(graph, first)+suffix))
 	}, RootNamespaceSuffix)
 	for i, root := range roots {
+		if rootImport(graph, root) {
+			continue
+		}
 		pkg := rootPackageNamespace(graph, root)
 		memberships[i] = mint.free(func(suffix string) rdf.Term {
 			return rdf.ReferenceIRI(root, identity.DerivedID(pkg, rootLocalID(graph, root)+suffix))

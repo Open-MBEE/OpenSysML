@@ -461,7 +461,7 @@ func (k *ourKeyer) compute(id string, object map[string]any) string {
 		return canonicalKey(name)
 	}
 	typ, _ := object["@type"].(string)
-	ownerID := refID(object["owner"])
+	ownerID := holderID(object)
 	if ownerID == "" {
 		file := k.fileOf(id)
 		slot := file + "\x00" + typ
@@ -539,7 +539,7 @@ func (k *ourKeyer) fileOf(id string) string {
 			file = stated
 			break
 		}
-		owner := refID(object["owner"])
+		owner := holderID(object)
 		if owner == "" {
 			for _, member := range k.ownedElements(object) {
 				if stated := statedDocument(k.byID[member]); stated != "" {
@@ -588,13 +588,25 @@ func (k *ourKeyer) topOf(id string) string {
 		if object == nil {
 			return id
 		}
-		owner := refID(object["owner"])
+		owner := holderID(object)
 		if owner == "" {
 			return id
 		}
 		id = owner
 	}
 	return id
+}
+
+// holderID is the element an element is keyed and filed under: its owner, or for a relationship owned
+// directly, which has none (KerML 8.3.2.1 deriveElementOwner), its owningRelatedElement, as the pilot's keys.
+func holderID(object map[string]any) string {
+	if owner := refID(object["owner"]); owner != "" {
+		return owner
+	}
+	if isRelationship(object) {
+		return refID(object["owningRelatedElement"])
+	}
+	return ""
 }
 
 // statedDocument is the document an element names (sysx:sourceDocument), if any.

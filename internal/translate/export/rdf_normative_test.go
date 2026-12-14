@@ -433,7 +433,11 @@ func assertEnds(t *testing.T, graph *rdf.Graph, rel rdf.Term, metaclass string, 
 	if id := graph.Objects(rel, rdf.SysML+pElementID); len(id) != 1 || id[0].Value != rdf.LocalName(rel.Value) {
 		t.Fatalf("%s: elementId %v", rel.Value, id)
 	}
-	for _, property := range append(append([]string{pOwner, pRelatedElement, "specific", "source"}, sourceEnds...), "owningRelatedElement") {
+	// Its source owns the relationship directly, so it states no owner (KerML 8.3.2.1 deriveElementOwner).
+	if stated := graph.Objects(rel, rdf.SysML+pOwner); len(stated) != 0 {
+		t.Fatalf("%s: owner %v, want none without an owningRelationship", rel.Value, stated)
+	}
+	for _, property := range append(append([]string{pRelatedElement, "specific", "source"}, sourceEnds...), "owningRelatedElement") {
 		found := false
 		for _, o := range graph.Objects(rel, rdf.SysML+property) {
 			found = found || o.Value == owner.Value
@@ -565,7 +569,7 @@ func TestNormativeRelationshipElementsAreMaterialized(t *testing.T) {
 		sms := 0
 		for _, e := range graph.Subjects() {
 			if meta(graph, e) == "SubjectMembership" && len(objects(graph, e.Value, "ownedSubjectParameter")) > 0 {
-				if o := objects(graph, e.Value, pOwner); len(o) == 1 && o[0].Value == sat.Value {
+				if o := objects(graph, e.Value, pOwningRelatedElement); len(o) == 1 && o[0].Value == sat.Value {
 					sms++
 				}
 			}

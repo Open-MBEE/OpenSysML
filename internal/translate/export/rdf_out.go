@@ -2310,7 +2310,6 @@ func (e *encoder) owningMembership(node ast.Node, member, owner rdf.Term, member
 		// A namespace owns an import or a membership-family member — an alias —
 		// as an owned relationship, with no membership between; every other
 		// declared relationship is a member, owned through an OwningMembership.
-		e.graph.Add(member, e.sysml(pOwner), owner)
 		e.graph.Add(member, e.sysml(pOwningRelatedElement), owner)
 		e.graph.Add(owner, e.sysml(pOwnedRelationship), member)
 		if ontology.IsAncestorOrSelf(memberClass, "Import") {
@@ -2403,7 +2402,6 @@ func (e *encoder) prefixAnnotation(annotation, member, owner rdf.Term, memberFQN
 	}
 	e.graph.Add(annotation, rdf.IRI(rdf.RDFType), e.sysml(mAnnotation))
 	e.graph.Add(annotation, e.sysml(pElementID), rdf.String(rdf.LocalName(annotation.Value)))
-	e.graph.Add(annotation, e.sysml(pOwner), owner)
 	e.graph.Add(annotation, e.sysml(pOwningRelatedElement), owner)
 	e.graph.Add(annotation, e.sysml(pOwnedRelatedElement), member)
 	e.graph.Add(annotation, e.sysml(pAnnotatingElement), member)
@@ -2431,7 +2429,6 @@ func (e *encoder) emitMembershipCore(membership, member, owner rdf.Term, metacla
 	e.graph.Add(member, e.sysml(pOwningMembership), membership)
 	e.graph.Add(membership, rdf.IRI(rdf.RDFType), e.sysml(metaclass))
 	e.graph.Add(membership, e.sysml(pElementID), rdf.String(rdf.LocalName(membership.Value)))
-	e.graph.Add(membership, e.sysml(pOwner), owner)
 	e.graph.Add(membership, e.sysml(pMemberElement), member)
 	e.graph.Add(membership, e.sysml(pOwnedMemberElement), member)
 	e.graph.Add(membership, e.sysml(pOwnedRelatedElement), member)
@@ -2511,16 +2508,18 @@ func enumeratedValue(usage *ast.Usage, ownerClass string) bool {
 // namespace, such as a state's entry action. A relationship owns its related
 // element itself, so no membership is minted between them.
 func (e *encoder) relationshipOwnership(member, owner rdf.Term, ownerClass, memberClass string) {
-	e.graph.Add(member, e.sysml(pOwner), e.ownerThrough(owner, ownerClass, memberClass))
 	if isRelationship(memberClass) {
 		// A relationship states the element that owns it, not an owning
-		// relationship of its own.
+		// relationship of its own, so it has no owner (KerML deriveElementOwner).
 		if isRelationship(ownerClass) {
 			e.graph.Add(owner, e.sysml(pOwnedRelatedElement), member)
 		}
 		e.graph.Add(member, e.sysml(pOwningRelatedElement), owner)
 		e.graph.Add(owner, e.sysml(pOwnedRelationship), member)
 		return
+	}
+	if through, ok := e.ownerThrough(owner, ownerClass); ok {
+		e.graph.Add(member, e.sysml(pOwner), through)
 	}
 	e.graph.Add(owner, e.sysml(pOwnedRelatedElement), member)
 	e.graph.Add(member, e.sysml(pOwningRelationship), owner)
@@ -2536,18 +2535,15 @@ func (e *encoder) relationshipOwnership(member, owner rdf.Term, ownerClass, memb
 	}
 }
 
-// ownerThrough is the owner KerML derives for a member a relationship owns:
-// the relationship's own owning element (Element::owner), the relationship
-// itself only while it is a membership or owns no element yet.
-func (e *encoder) ownerThrough(owner rdf.Term, ownerClass, memberClass string) rdf.Term {
-	if isRelationship(memberClass) || !isRelationship(ownerClass) ||
-		ontology.IsAncestorOrSelf(ownerClass, mMembership) {
-		return owner
+// ownerThrough is the owner KerML derives for a member a relationship owns: the relationship's own owning
+// element (Element::owner), the relationship itself while it is a membership, and none while no element
+// owns the relationship, as a document's top-level import.
+func (e *encoder) ownerThrough(owner rdf.Term, ownerClass string) (rdf.Term, bool) {
+	if !isRelationship(ownerClass) || ontology.IsAncestorOrSelf(ownerClass, mMembership) {
+		return owner, true
 	}
-	if through := firstIRI(e.graph, owner, pOwningRelatedElement, pOwner); through.Value != "" {
-		return through
-	}
-	return owner
+	through := firstIRI(e.graph, owner, pOwningRelatedElement, pOwner)
+	return through, through.Value != ""
 }
 
 // metaclassOf is the ontology name of the metaclass a subject is typed with,

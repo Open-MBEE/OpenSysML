@@ -585,7 +585,9 @@ func (e *encoder) emitRelationshipAt(subject, target rdf.Term, spec normativeRel
 	for _, property := range spec.targetEnds {
 		e.graph.Add(relation, e.sysml(property), target)
 	}
-	e.graph.Add(relation, e.sysml(pOwner), subject)
+	// The subject owns the relationship directly: it is the owningRelatedElement, and the
+	// relationship has no owner (KerML 8.3.2.1 deriveElementOwner).
+	e.graph.Add(relation, e.sysml(pOwningRelatedElement), subject)
 	e.graph.Add(relation, e.sysml(pRelatedElement), subject)
 	e.graph.Add(relation, e.sysml(pRelatedElement), target)
 	for _, property := range spec.ownedProps {
@@ -697,7 +699,6 @@ func (e *encoder) conjugatedPortDefinition(subject rdf.Term, fqn string, n *ast.
 	e.graph.Add(conjugation, e.sysml(pConjugatedType), conjugated)
 	e.graph.Add(conjugation, e.sysml(pOriginalType), subject)
 	e.graph.Add(conjugation, e.sysml(pOriginalPortDefinition), subject)
-	e.graph.Add(conjugation, e.sysml(pOwner), conjugated)
 	e.graph.Add(conjugation, e.sysml(pOwningRelatedElement), conjugated)
 	e.graph.Add(conjugation, e.sysml(pRelatedElement), conjugated)
 	e.graph.Add(conjugation, e.sysml(pRelatedElement), subject)

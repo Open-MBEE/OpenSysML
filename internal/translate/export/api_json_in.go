@@ -388,6 +388,18 @@ func apiJSONCompactObjectOf(decoder *json.Decoder) (apiJSONObject, error) {
 			return nil, fmt.Errorf("compact API element has an invalid or duplicate key %v", token)
 		}
 		seen[key] = true
+		if key == apiJSONMappingValuesKey {
+			// The overrides are written in their stated order, which a map would lose.
+			if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
+				return nil, fmt.Errorf("compact API property %q must be an object", key)
+			}
+			values, err := apiJSONCompactObjectOf(decoder)
+			if err != nil {
+				return nil, err
+			}
+			object = append(object, apiJSONMember{key: key, value: values})
+			continue
+		}
 		var value any
 		if err := decoder.Decode(&value); err != nil {
 			return nil, fmt.Errorf("cannot read compact API property %q: %w", key, err)
@@ -419,6 +431,16 @@ func expandAPIJSONCompactValue(value any, bareReference bool, ids []string) (any
 				return nil, err
 			}
 			expanded[i] = item
+		}
+		return expanded, nil
+	case apiJSONObject:
+		expanded := make(apiJSONObject, len(value))
+		for i, member := range value {
+			item, err := expandAPIJSONCompactValue(member.value, false, ids)
+			if err != nil {
+				return nil, err
+			}
+			expanded[i] = apiJSONMember{key: member.key, value: item}
 		}
 		return expanded, nil
 	case map[string]any:

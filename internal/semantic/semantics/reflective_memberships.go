@@ -1076,7 +1076,9 @@ func (m *Model) membershipElements(sym *symbols.Symbol, feature string) ([]*symb
 	member := []*symbols.Symbol{rel.Member}
 	empty := []*symbols.Symbol{}
 	switch feature {
-	case "source", "membershipOwningNamespace", "owningRelatedElement", "owner", "owningType", "type":
+	case "owner":
+		return noRelationshipOwner()
+	case "source", "membershipOwningNamespace", "owningRelatedElement", "owningType", "type":
 		if feature == "owningType" || feature == "type" {
 			if !m.reflectiveMetaclassConforms(sym, "FeatureMembership") {
 				return nil, false
@@ -1336,7 +1338,9 @@ func (m *Model) importElements(sym *symbols.Symbol, feature string) ([]*symbols.
 	empty := []*symbols.Symbol{}
 	pkg := m.filterPackageOf(sym)
 	switch feature {
-	case "source", "importOwningNamespace", "owningRelatedElement", "owner":
+	case "owner":
+		return noRelationshipOwner()
+	case "source", "importOwningNamespace", "owningRelatedElement":
 		return owner, true
 	case "ownedRelatedElement", "ownedElement":
 		if pkg != nil {
@@ -1592,7 +1596,9 @@ func (m *Model) aliasMembershipElements(sym *symbols.Symbol, feature string) ([]
 	}
 	empty := []*symbols.Symbol{}
 	switch feature {
-	case "source", "membershipOwningNamespace", "owningRelatedElement", "owner":
+	case "owner":
+		return noRelationshipOwner()
+	case "source", "membershipOwningNamespace", "owningRelatedElement":
 		return owners, true
 	case "target", "memberElement":
 		if target := m.aliasMemberElement(sym); target != nil {

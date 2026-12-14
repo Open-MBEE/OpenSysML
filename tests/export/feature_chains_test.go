@@ -130,8 +130,9 @@ func TestFeatureChainingEmission(t *testing.T) {
 			if got := refID(fc["owningRelatedElement"]); got != id {
 				t.Errorf("FeatureChaining %v: owningRelatedElement is %v, not the chain %s", fc["@id"], got, id)
 			}
-			if got := refID(fc["owner"]); got != id {
-				t.Errorf("FeatureChaining %v: owner is %v, not the chain %s", fc["@id"], got, id)
+			// The chain owns the link directly, so it has no owner (KerML 8.3.2.1 deriveElementOwner).
+			if got, stated := fc["owner"]; stated && got != nil {
+				t.Errorf("FeatureChaining %v: owner is %v, want none without an owningRelationship", fc["@id"], got)
 			}
 			for _, property := range []string{"source", "target", "relatedElement"} {
 				if len(refIDs(fc[property])) == 0 {

@@ -866,7 +866,9 @@ func (m *Model) expressionReferencedElements(expr *symbols.Symbol, feature strin
 func referenceMembershipElements(sym *symbols.Symbol, feature string) ([]*symbols.Symbol, bool) {
 	rel := sym.Implicit
 	switch feature {
-	case "source", "membershipOwningNamespace", "owningRelatedElement", "owner":
+	case "owner":
+		return noRelationshipOwner()
+	case "source", "membershipOwningNamespace", "owningRelatedElement":
 		return []*symbols.Symbol{rel.Owner}, true
 	case "target", "memberElement":
 		if rel.Member == nil {
@@ -1152,7 +1154,9 @@ func (m *Model) ChainingFeatures(chain *symbols.Symbol) []*symbols.Symbol {
 func featureChainingElements(sym *symbols.Symbol, feature string) ([]*symbols.Symbol, bool) {
 	rel := sym.Implicit
 	switch feature {
-	case "source", "featureChained", "owningRelatedElement", "owner":
+	case "owner":
+		return noRelationshipOwner()
+	case "source", "featureChained", "owningRelatedElement":
 		return []*symbols.Symbol{rel.Owner}, true
 	case "target", "chainingFeature":
 		if rel.Member == nil {
