@@ -82,6 +82,9 @@ type Workspace struct {
 	disabledLints map[string]bool
 	// enabledLints holds the codes of the opt-in lints its diagnostics keep.
 	enabledLints map[string]bool
+	// everyLint judges every lint whatever the selection, for a reader that
+	// applies selections of its own to one analysis (UnfilteredDiagnostics).
+	everyLint bool
 	// libSource yields the text of the library files the index was built from,
 	// nil when the index came without one; libDocs caches them parsed.
 	libSource libs.Source
@@ -136,6 +139,12 @@ func WithDisabledLints(codes ...string) Option {
 // passes.IsOptInLint) in this workspace's diagnostics; a disabled lint stays out.
 func WithEnabledLints(codes ...string) Option {
 	return func(w *Workspace) { w.enabledLints = lintSet(codes) }
+}
+
+// WithEveryLintJudged judges every lint whatever this workspace's selection, so
+// UnfilteredDiagnostics answers any selection a reader applies to it.
+func WithEveryLintJudged() Option {
+	return func(w *Workspace) { w.everyLint = true }
 }
 
 // WithLibrarySource names the source the index's library documents were read
@@ -220,7 +229,29 @@ func NewWorkspaceWithIndex(idx *symbols.Index, opts ...Option) *Workspace {
 	for _, opt := range opts {
 		opt(w)
 	}
+	w.analysis.UnusedDefinitions = w.judgesUnusedDefinitions()
 	return w
+}
+
+// judgesUnusedDefinitions reports whether the lint selection keeps
+// unused-definition: analysis judges it only then, since judging it gathers
+// every workspace document again after each edit.
+func (w *Workspace) judgesUnusedDefinitions() bool {
+	return w.everyLint || w.enabledLints[passes.CodeUnusedDefinition] && !w.disabledLints[passes.CodeUnusedDefinition]
+}
+
+// selectLintsLocked applies a change of the lint selection. One that starts or
+// stops unused-definition is re-analyzed, as a conformance mode change is;
+// any other is filtered from what analysis found. Caller holds the write lock.
+func (w *Workspace) selectLintsLocked(set func()) {
+	set()
+	judged := w.judgesUnusedDefinitions()
+	if judged == w.analysis.UnusedDefinitions {
+		return
+	}
+	w.hydrateAllLocked()
+	w.analysis.UnusedDefinitions = judged
+	w.invalidateAllLocked()
 }
 
 // libraryAlone is an index of the library files alone, with their catalog: the
@@ -317,15 +348,15 @@ func (w *Workspace) DisabledLints() []string {
 
 // SetDisabledLints replaces the lints this workspace leaves out of its
 // diagnostics with codes; none enables every lint. A code that names no lint is
-// an error, and leaves the setting as it was. Nothing is re-analyzed: a lint is
-// filtered from what analysis found, so a record answers either setting.
+// an error, and leaves the setting as it was. A lint is filtered from what
+// analysis found, so nothing is re-analyzed unless unused-definition starts or stops.
 func (w *Workspace) SetDisabledLints(codes []string) error {
 	if err := passes.CheckLintCodes(codes); err != nil {
 		return err
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.disabledLints = lintSet(codes)
+	w.selectLintsLocked(func() { w.disabledLints = lintSet(codes) })
 	return nil
 }
 
@@ -347,7 +378,7 @@ func (w *Workspace) SetEnabledLints(codes []string) error {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.enabledLints = lintSet(codes)
+	w.selectLintsLocked(func() { w.enabledLints = lintSet(codes) })
 	return nil
 }
 

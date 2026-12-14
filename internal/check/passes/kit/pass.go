@@ -119,6 +119,9 @@ type Options struct {
 	// ModelHygiene also runs the model hygiene lints, which hold of most valid
 	// models: for a caller that applies a lint selection (passes.WithoutLints).
 	ModelHygiene bool
+	// UnusedDefinitions also judges unused-definition, the one hygiene lint that
+	// gathers the names every workspace document writes, again after each edit.
+	UnusedDefinitions bool
 	// Context, when set, stops the run between passes once it is done; the caller
 	// then discards the partial diagnostics. A workspace's kept options leave it nil.
 	Context context.Context

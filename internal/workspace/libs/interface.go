@@ -19,7 +19,7 @@ import (
 // interfaceFormatVersion is the on-disk format version of an interface record.
 // Bump it whenever InterfaceRecord, symbols.DocumentRecord or
 // symbols.LibraryFacts changes shape or meaning.
-const interfaceFormatVersion = 30
+const interfaceFormatVersion = 31
 
 // ErrUnrecordable reports a document whose interface cannot be written without
 // its tree: a fact a reader needs has no name to restore it by. The document is
@@ -37,6 +37,8 @@ type InterfaceRecord struct {
 	Scope       *symbols.DocumentRecord
 	Diagnostics []diag.Diagnostic
 	Mode        diag.ConformanceMode // the diagnostics answer this mode's question
+	// UnusedDefinitions reports whether the diagnostics judged unused-definition.
+	UnusedDefinitions bool
 	// Provenance is where the analysis got its answers (see Provenance); the
 	// record holds only where it is valid.
 	Provenance *Provenance
@@ -47,14 +49,15 @@ type InterfaceRecord struct {
 
 // InterfaceKey derives the cache key of a document's interface record from its
 // name and content, the digest of the library it was analyzed against, the
-// conformance mode, the build and the record format version: a record written
+// conformance mode, whether unused-definition is judged, the build and the
+// record format version: a record written
 // under any other is never found. The name is part of the key because the
 // record names its document (two files of equal content are two documents).
-func (c *Cache) InterfaceKey(name string, content []byte, libraryDigest string, mode diag.ConformanceMode) string {
+func (c *Cache) InterfaceKey(name string, content []byte, libraryDigest string, mode diag.ConformanceMode, unusedDefinitions bool) string {
 	sum := sha256.Sum256(content)
 	nameSum := sha256.Sum256([]byte(name))
 	return hex.EncodeToString(sum[:]) + "-n" + hex.EncodeToString(nameSum[:8]) + "-l" + libraryDigest +
-		"-c" + strconv.Itoa(int(mode)) + "-b" + buildID() + "-i" + strconv.Itoa(interfaceFormatVersion)
+		"-c" + strconv.Itoa(int(mode)) + "-u" + strconv.FormatBool(unusedDefinitions) + "-b" + buildID() + "-i" + strconv.Itoa(interfaceFormatVersion)
 }
 
 // LoadInterface returns the interface record stored under key, or (nil, false)

@@ -331,8 +331,8 @@ func TestInterfaceRecordKeyNamesTheDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	digest := libraryIdentity(t)
-	keyA := cache.InterfaceKey("a.sysml", content, digest, diag.ConformanceDefault)
-	keyB := cache.InterfaceKey("b.sysml", content, digest, diag.ConformanceDefault)
+	keyA := cache.InterfaceKey("a.sysml", content, digest, diag.ConformanceDefault, false)
+	keyB := cache.InterfaceKey("b.sysml", content, digest, diag.ConformanceDefault, false)
 	if keyA == keyB {
 		t.Fatalf("one key %s for two documents of equal content", keyA)
 	}

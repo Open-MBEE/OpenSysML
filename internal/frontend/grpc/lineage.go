@@ -234,7 +234,7 @@ func (s *Service) bringLineageCurrent(l *lineage, inputs []sourceInput, mode dia
 		// Seen again: install trees the parse cache holds so building the
 		// workspace parses only the documents whose bytes no record holds.
 		idx, library := s.libIndexes.get()
-		l.ws = model.NewWorkspaceWithIndex(idx, model.WithConformanceMode(mode), model.WithLibrarySource(library))
+		l.ws = model.NewWorkspaceWithIndex(idx, model.WithConformanceMode(mode), model.WithLibrarySource(library), model.WithEveryLintJudged())
 		l.library = library
 		batch := make([]model.Parsed, len(inputs))
 		for i, input := range inputs {

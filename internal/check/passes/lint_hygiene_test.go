@@ -201,7 +201,7 @@ func lintFixedBy(t *testing.T, src, code string) string {
 	idx.AddDocument(name, root)
 	text := source.TextOf(map[string]*source.SourceFile{name: file}, nil)
 	var found []diag.Diagnostic
-	for _, d := range AnalyzeWithSource(name, source.KindSysML, root, nil, idx, Options{ModelHygiene: true}, text) {
+	for _, d := range AnalyzeWithSource(name, source.KindSysML, root, nil, idx, Options{ModelHygiene: true, UnusedDefinitions: true}, text) {
 		if d.Code == code {
 			found = append(found, d)
 		}
@@ -304,7 +304,7 @@ func kermlDiags(t *testing.T, src, code string) []string {
 	idx := newTestIndex()
 	idx.AddDocument(name, root)
 	var out []string
-	for _, d := range AnalyzeWithOptions(name, source.KindKerML, root, nil, idx, Options{ModelHygiene: true}) {
+	for _, d := range AnalyzeWithOptions(name, source.KindKerML, root, nil, idx, Options{ModelHygiene: true, UnusedDefinitions: true}) {
 		if d.Code == code {
 			out = append(out, d.Message)
 		}

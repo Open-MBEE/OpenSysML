@@ -160,7 +160,7 @@ func TestWorkspaceSignalLintReadsRecordedSenders(t *testing.T) {
 func TestWorkspaceUnusedDefinitionReadsRecordedUsers(t *testing.T) {
 	user := []byte(`package B { part w : A::Wheel; }`)
 	library := []byte(`package A { part def Wheel; part def Spare; }`)
-	loaded := NewWorkspace()
+	loaded := NewWorkspace(WithEnabledLints(passes.CodeUnusedDefinition))
 	loaded.OpenAll([]Input{{Name: "a.sysml", Content: library, Version: 1}, {Name: "b.sysml", Content: user, Version: 1}})
 	loaded.DiagnosticsAll([]string{"a.sysml", "b.sysml"})
 	rec, err := loaded.InterfaceRecord("b.sysml")
@@ -191,7 +191,7 @@ func TestWorkspaceUnusedDefinitionRecordDependsOnItsUsersAlone(t *testing.T) {
 	library := []byte(`package A { part def Wheel; part def Spare; }`)
 	user := []byte(`package B { part w : A::Wheel; }`)
 	unrelated := []byte(`package C { part def Other; part o : Other; }`)
-	ws := NewWorkspace()
+	ws := NewWorkspace(WithEnabledLints(passes.CodeUnusedDefinition))
 	ws.OpenAll([]Input{
 		{Name: "a.sysml", Content: library, Version: 1},
 		{Name: "b.sysml", Content: user, Version: 1},
@@ -238,5 +238,60 @@ func TestWorkspaceUnusedDefinitionRecordDependsOnItsUsersAlone(t *testing.T) {
 	ws.DiagnosticsAll([]string{"a.sysml", "b.sysml", "c.sysml", "d.sysml"})
 	if valid() {
 		t.Error("the read about A::Spare held after d.sysml named it")
+	}
+}
+
+// unused-definition gathers every workspace document, so a workspace judges it
+// only while the lint is selected: selecting it later reports what a workspace
+// opened with it reports, and deselecting it stops the gather again.
+func TestWorkspaceJudgesUnusedDefinitionOnlyWhenSelected(t *testing.T) {
+	library := []byte(`package A { part def Wheel; part def Spare; }`)
+	user := []byte(`package B { part w : A::Wheel; }`)
+	ws := NewWorkspace()
+	ws.Open("a.sysml", library, 1)
+	ws.Open("b.sysml", user, 1)
+	gathered := func() bool {
+		ws.mu.Lock()
+		defer ws.mu.Unlock()
+		return ws.gathers != nil && ws.gathers.Union("used-definitions") != nil
+	}
+	if n := lintCount(ws.UnfilteredDiagnostics("a.sysml"), passes.CodeUnusedDefinition); n != 0 {
+		t.Fatalf("the unselected lint was judged: %d finding(s)", n)
+	}
+	if gathered() {
+		t.Fatal("the unselected lint gathered the workspace's used definitions")
+	}
+
+	if err := ws.SetEnabledLints([]string{passes.CodeUnusedDefinition}); err != nil {
+		t.Fatal(err)
+	}
+	diags := ws.Diagnostics("a.sysml")
+	if len(diags) != 1 || diags[0].Code != passes.CodeUnusedDefinition || !strings.Contains(diags[0].Message, "part def Spare") {
+		t.Fatalf("diagnostics = %+v, want Spare alone unused", diags)
+	}
+	ws.Update("b.sysml", []byte(`package B { part w : A::Wheel; part s : A::Spare; }`), 2)
+	if n := len(ws.Diagnostics("a.sysml")); n != 0 {
+		t.Fatalf("a.sysml kept %d finding(s) after b.sysml used Spare", n)
+	}
+
+	if err := ws.SetDisabledLints([]string{passes.CodeUnusedDefinition}); err != nil {
+		t.Fatal(err)
+	}
+	ws.Update("b.sysml", user, 3)
+	if n := lintCount(ws.UnfilteredDiagnostics("a.sysml"), passes.CodeUnusedDefinition); n != 0 {
+		t.Fatalf("the disabled lint was judged: %d finding(s)", n)
+	}
+	if gathered() {
+		t.Fatal("the disabled lint still gathers the workspace's used definitions")
+	}
+
+	every := NewWorkspace(WithEveryLintJudged())
+	every.Open("a.sysml", library, 1)
+	every.Open("b.sysml", user, 1)
+	if n := lintCount(every.UnfilteredDiagnostics("a.sysml"), passes.CodeUnusedDefinition); n != 1 {
+		t.Fatalf("a workspace judging every lint reported %d unused definition(s), want 1", n)
+	}
+	if n := lintCount(every.Diagnostics("a.sysml"), passes.CodeUnusedDefinition); n != 0 {
+		t.Fatalf("the opt-in lint reached %d filtered diagnostic(s) unselected", n)
 	}
 }

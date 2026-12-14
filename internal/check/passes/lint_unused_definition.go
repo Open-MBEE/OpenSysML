@@ -29,7 +29,7 @@ func (UnusedDefinitionPass) ElementScoped() { /* marker: per-element gating */ }
 
 // Run checks the definitions of one workspace document.
 func (UnusedDefinitionPass) Run(ctx *Context, name string, root *ast.RootNamespace) []diag.Diagnostic {
-	if ctx == nil || !ctx.Options.ModelHygiene || ctx.Index == nil || root == nil || ctx.Index.IsLibraryDocument(name) {
+	if ctx == nil || !ctx.Options.UnusedDefinitions || ctx.Index == nil || root == nil || ctx.Index.IsLibraryDocument(name) {
 		return nil
 	}
 	rootScope := ctx.Index.DocumentRoot(name)
