@@ -97,7 +97,7 @@ Element::name	training	11249	3061	8188	0	42880	6340	0	36540	0
 Element::ownedAnnotation	training	11249	3	11246	0	42880	2	42878	0	0
 Element::ownedElement	training	11249	2585	8664	0	42880	5381	37499	0	0
 Element::ownedRelationship	training	11249	3106	8143	0	42880	10009	32871	0	0
-Element::owner	training	11249	4723	6526	0	42880	9941	0	32939	0
+Element::owner	training	11249	4720	6529	0	42880	9941	0	32939	0
 Element::owningMembership	training	11249	4643	6606	0	42880	8044	0	34836	0
 Element::owningNamespace	training	11249	4643	6606	0	42880	8044	0	34836	0
 Element::owningRelationship	training	11249	4720	6529	0	42880	9941	0	32939	0
@@ -434,7 +434,7 @@ Element::name	pilot-examples	39507	10061	29446	0	154950	21795	0	133155	0
 Element::ownedAnnotation	pilot-examples	39507	14	39493	0	154950	1	154949	0	0
 Element::ownedElement	pilot-examples	39507	9341	30166	0	154950	19041	135909	0	0
 Element::ownedRelationship	pilot-examples	39507	11033	28474	0	154950	35669	119281	0	0
-Element::owner	pilot-examples	39507	16423	23084	0	154950	35763	0	119187	0
+Element::owner	pilot-examples	39507	16416	23091	0	154950	35763	0	119187	0
 Element::owningMembership	pilot-examples	39507	15952	23555	0	154950	28974	0	125976	0
 Element::owningNamespace	pilot-examples	39507	15952	23555	0	154950	28974	0	125976	0
 Element::owningRelationship	pilot-examples	39507	16416	23091	0	154950	35763	0	119187	0
@@ -1299,7 +1299,7 @@ Element::name	spec-examples	11893	3377	8500	16	43553	6404	0	37149	0
 Element::ownedAnnotation	spec-examples	11893	22	11871	0	43553	16	43537	0	0
 Element::ownedElement	spec-examples	11893	2986	8907	0	43553	5954	37599	0	0
 Element::ownedRelationship	spec-examples	11893	3659	8234	0	43553	10587	32966	0	0
-Element::owner	spec-examples	11893	5111	6782	0	43553	10158	0	33395	0
+Element::owner	spec-examples	11893	5109	6784	0	43553	10158	0	33395	0
 Element::owningMembership	spec-examples	11893	5027	6866	0	43553	8604	0	34949	0
 Element::owningNamespace	spec-examples	11893	5027	6866	0	43553	8604	0	34949	0
 Element::owningRelationship	spec-examples	11893	5109	6784	0	43553	10158	0	33395	0
@@ -1947,7 +1947,7 @@ Element::name	examples	68470	15924	52546	0	284058	39035	0	245023	0
 Element::ownedAnnotation	examples	68470	13	68457	0	284058	10	284048	0	0
 Element::ownedElement	examples	68470	15187	53283	0	284058	34539	249519	0	0
 Element::ownedRelationship	examples	68470	17397	51073	0	284058	65538	218520	0	0
-Element::owner	examples	68470	28392	40078	0	284058	65879	0	218179	0
+Element::owner	examples	68470	28386	40084	0	284058	65879	0	218179	0
 Element::owningMembership	examples	68470	27900	40570	0	284058	52855	0	231203	0
 Element::owningNamespace	examples	68470	27900	40570	0	284058	52855	0	231203	0
 Element::owningRelationship	examples	68470	28386	40084	0	284058	65881	0	218177	0
@@ -2453,7 +2453,7 @@ Element::name	manual-examples	9246	2238	7008	0	40766	5464	0	35302	0
 Element::ownedAnnotation	manual-examples	9246	6	9240	0	40766	6	40760	0	0
 Element::ownedElement	manual-examples	9246	2117	7129	0	40766	4887	35879	0	0
 Element::ownedRelationship	manual-examples	9246	2330	6916	0	40766	9238	31528	0	0
-Element::owner	manual-examples	9246	3806	5440	0	40766	9277	0	31489	0
+Element::owner	manual-examples	9246	3730	5516	0	40766	9277	0	31489	0
 Element::owningMembership	manual-examples	9246	3658	5588	0	40766	7560	0	33206	0
 Element::owningNamespace	manual-examples	9246	3658	5588	0	40766	7560	0	33206	0
 Element::owningRelationship	manual-examples	9246	3730	5516	0	40766	9277	0	31489	0
