@@ -671,6 +671,12 @@ func (e *executor) evaluateLiteral(expression queryplan.Expression) (sequence, e
 			return sequence{}, e.invalidArgument(expression, "", raw)
 		}
 		value = IntegerOf(integer)
+	case queryplan.LiteralRational:
+		number, err := semantics.ParseRational(strings.ReplaceAll(raw, "_", ""), semantics.DefaultMaxIntegerBits)
+		if err != nil {
+			return sequence{}, e.invalidArgument(expression, "", raw)
+		}
+		value = RationalOf(number)
 	case queryplan.LiteralReal:
 		realVal, err := strconv.ParseFloat(strings.ReplaceAll(raw, "_", ""), 64)
 		if err != nil || math.IsInf(realVal, 0) || math.IsNaN(realVal) {

@@ -892,8 +892,9 @@ $ sysml cookbook.sysml -run-query "Cookbook::MassBudget root=Cookbook::telescope
 
 In both `expression` and `cell`, dividing two Integers gives an exact Rational.
 For example, if `row.count` is `2`, then `row.count / 3` is `2/3` and
-`row.count / 3 == 0` is false. Equality between Integers and Rationals
-compares their exact values, even when two values round to the same Real.
+`row.count / 3 == 0` is false. Equality compares Integers, Rationals and
+decimal literals exactly, so `2 / 3 == 0.6666666666666666` is also false.
+A Real operand still widens the comparison to Real.
 
 A traversal's `maxDepth` requires an Integer. Even when `row.count` is `4`,
 `row.count / 2` is a Rational. Supply an Integer depth such as `maxDepth = 2`

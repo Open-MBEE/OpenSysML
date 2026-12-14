@@ -150,6 +150,7 @@ func (c *compiler) compileColumn(
 	if err != nil {
 		return Expression{}, err
 	}
+	preserveComparisonDecimals(&expression, false)
 	arguments := []Argument{{Name: "expression", Named: true, Value: expression}}
 	return Expression{
 		operation: OperationColumn,
@@ -158,6 +159,39 @@ func (c *compiler) compileColumn(
 		arguments: arguments,
 		origin:    symbols.NodeOrigin(owner.DocName, node),
 	}, nil
+}
+
+// Keep decimal literals exact in equality and membership tests, including
+// arithmetic and defaults feeding them. Projected Reals keep their type.
+func preserveComparisonDecimals(expr *Expression, exact bool) {
+	switch expr.operation {
+	case OperationLiteral:
+		if exact && expr.literal == LiteralReal {
+			expr.literal = LiteralRational
+		}
+		return
+	case OperationColumnOperator:
+		switch expr.value {
+		case "==", "!=":
+			exact = true
+		case "+", "-", "*", "/", "??":
+		default:
+			exact = false
+		}
+	case OperationCollection:
+		switch expr.target {
+		case "includes", "excludes":
+			exact = true
+		case "size", "isEmpty", "notEmpty", "exists", "forAll":
+			exact = false
+		}
+	case OperationLambda:
+	default:
+		return
+	}
+	for i := range expr.arguments {
+		preserveComparisonDecimals(&expr.arguments[i].Value, exact)
+	}
 }
 
 func (c *compiler) validColumnPath(path string) bool {

@@ -126,6 +126,32 @@ calc def Ratios :> Query {
 	}
 }
 
+func TestExecuteComputedDecimalEquality(t *testing.T) {
+	fixture := computedFixture(t, `
+calc def Comparisons :> Query {
+	in root : Element;
+	Project(source = Descendants(source = root, maxDepth = 1), columns = (
+		Column(name = "rounded", cell = { in row : Subsystem; row.count / 3 == 0.6666666666666666 }),
+		Column(name = "member", cell = { in row : Subsystem;
+			(row.count / 3)->SequenceFunctions::includes(0.6666666666666666)
+		}),
+		Column(name = "exact", expression = 0.2 == Subsystem::count / 10),
+		Column(name = "bare", expression = (Subsystem::alloc ?? 0.10000000000000001) == 0.1),
+		Column(name = "signed", expression = (Subsystem::alloc ?? +0.10000000000000001) == 0.1)
+	))
+}
+`)
+	result := computedRows(t, fixture, "Comparisons")
+	for _, name := range []string{"rounded", "member", "bare", "signed"} {
+		if got := cellBooleans(t, result, name); !slices.EqualFunc(got, [][]bool{{false}, {false}}, slices.Equal) {
+			t.Errorf("%s = %v, want false for both rows", name, got)
+		}
+	}
+	if got := cellBooleans(t, result, "exact"); !slices.EqualFunc(got, [][]bool{{false}, {true}}, slices.Equal) {
+		t.Errorf("exact = %v, want only 2/10 to equal 0.2", got)
+	}
+}
+
 func TestExecuteOrdersAndGroupsByComputedColumns(t *testing.T) {
 	fixture := computedFixture(t, `
 calc def Ordered :> Query {
