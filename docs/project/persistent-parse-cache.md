@@ -139,7 +139,8 @@ No RPC, protobuf message, capability flag or client method was added. The observ
   tree the caller already has, and the exported `Workspace.OpenParsed` installs it as an open
   buffer without parsing. `Workspace.RestoreAnalyzed` installs recorded diagnostics and reads
   without analyzing, `Workspace.RestoreSharedFacts` rebuilds the audit unions and model gathers
-  those reads name, and `Resolver.RestoreReads` gives the restored answer a frame whose
+  those reads name (the service calls it when the first edit to a restored set arrives, so a
+  set that is only read does not gather them), and `Resolver.RestoreReads` gives the restored answer a frame whose
   invalidation on a later edit is the one the original passes recorded.
 - `docs/reference/wire-contract.md`, "Restoring a model another process parsed", documents the
   client-visible behaviour.
@@ -159,6 +160,7 @@ No RPC, protobuf message, capability flag or client method was added. The observ
 | A restored set with a syntax error hides no sibling diagnostics | `parsecache_test.go:TestPersistentParseCacheRestoredSyntaxErrorDoesNotHideSiblingDiagnostics` — after the syntax error is fixed, the sibling whose unresolved type was never published is reported as affected with its diagnostic |
 | An edit to a restored set holding a library copy answers without a panic | `parsecache_library_restore_test.go:TestPersistentParseCacheRestoresAnEditedLibraryStandIn` — a copy of the bundled `ScalarValues.kerml` and an application document are parsed, edited and parsed again; the answer matches a fresh parse |
 | An edit that moves a restored shared fact rechecks its readers | `parsecache_shared_facts_test.go:TestPersistentParseCacheRestoresSharedFactsForAnEdit` — removing a mission requirement from one restored document drops the underived-verdict diagnostic from another and reports it as affected, as in a live workspace |
+| A restored set that is only read does not rebuild its shared facts | `parsecache_shared_facts_test.go:TestPersistentParseCacheRestoresSharedFactsAtTheFirstEdit` — the facts are still pending after the restore and after a parse of the same text, and rebuilt once an edit arrives |
 | A transient undo back to a cached state keeps its stamps and cache order | `internal/frontend/grpc/keep_parity_test.go:TestParseModelKeepingTransientUndoParity` — the lineage advances between the base parse and a same-content request, which reuses the kept answer without promoting or inserting an entry |
 | A one-byte edit re-parses exactly one document | `TestPersistentParseCacheReparsesOnlyTheEditedDocument` — changes one byte of one document and asserts the counted calls are exactly that document |
 | A whole-set restore answers identically to a fresh parse | the same tests and `requireSameAnswers`, which compare the parse response, the diagnostics and the api-json conversion |

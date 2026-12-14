@@ -48,6 +48,21 @@ type lineage struct {
 	// answered is each document of the model last answered, with the stamp of its
 	// analysis; the next model shares its converted diagnostics when both are unchanged.
 	answered map[string]answeredDocument
+	// sharedFacts names the audit unions and model gathers the restored analyses
+	// read and the workspace has not rebuilt yet (restoreSharedFacts).
+	sharedFacts []string
+}
+
+// restoreSharedFacts rebuilds the shared facts restored analyses read, over the
+// documents they were read from: called before those documents change, so the
+// change can tell a reader of a moving fact from one that did not read it.
+// The caller holds l.mu.
+func (l *lineage) restoreSharedFacts() {
+	if len(l.sharedFacts) == 0 {
+		return
+	}
+	l.ws.RestoreSharedFacts(l.sharedFacts)
+	l.sharedFacts = nil
 }
 
 // answeredDocument is one document of the model a lineage last answered.
@@ -149,7 +164,7 @@ func (s *Service) parseFromLineage(ctx context.Context, inputs []sourceInput, mo
 		}
 	}
 	if len(standIns) > 0 {
-		l.fresh, l.standIns, l.ws, l.held, l.answered = true, standIns, nil, nil, nil
+		l.fresh, l.standIns, l.ws, l.held, l.answered, l.sharedFacts = true, standIns, nil, nil, nil, nil
 		return nil, false, nil
 	}
 	names := make([]string, len(inputs))
@@ -255,6 +270,9 @@ func (s *Service) bringLineageCurrent(l *lineage, inputs []sourceInput, mode dia
 			l.versions++
 			batch = append(batch, parsedInput(input, doc, l.versions))
 			l.held[input.name] = input.content
+		}
+		if len(batch) > 0 {
+			l.restoreSharedFacts()
 		}
 		l.ws.OpenParsedAll(batch)
 	}
