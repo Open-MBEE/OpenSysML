@@ -14,6 +14,8 @@ func TestFQNsEndingInKeyMatchesAScanOfEveryName(t *testing.T) {
 		"a.sysml": `package A { part def Wheel; package Inner { part def Wheel; part def Axle; } }`,
 		"b.sysml": `package B { public import A::*; part def Axle; package A { part def Wheel; } }`,
 		"c.sysml": `package Wheel { part def Hub; } part def Axle;`,
+		// Names whose registered boundaries are not the ones the key's text shows.
+		"d.sysml": `package '' { part def Wheel; part def Rim; } package P { part def ':Wheel'; part def ':'; }`,
 	})
 	scan := func(key string) []string {
 		var out []string
@@ -25,7 +27,8 @@ func TestFQNsEndingInKeyMatchesAScanOfEveryName(t *testing.T) {
 		return out
 	}
 	keys := []string{"Wheel", "Axle", "Hub", "A", "B", "Inner", "A::Wheel", "Inner::Wheel", "A::Inner::Axle",
-		"B::A::Wheel", "Lib", "Widget", "Lib::Widget", "kg", "Kilogram", "Absent", "A::Absent", ""}
+		"B::A::Wheel", "Lib", "Widget", "Lib::Widget", "kg", "Kilogram", "Absent", "A::Absent", "",
+		"Rim", "::Rim", "::Wheel", ":Wheel", "P:::Wheel", ":", "P:::", "P"}
 	found := 0
 	for _, key := range keys {
 		want, got := scan(key), idx.fqnsEndingInKey(key)
@@ -34,8 +37,10 @@ func TestFQNsEndingInKeyMatchesAScanOfEveryName(t *testing.T) {
 		}
 		found += len(want)
 	}
-	if got := len(scan("Wheel")); got < 4 {
-		t.Fatalf("the scan found %d names ending in Wheel, want the root package and three part defs", got)
+	for key, least := range map[string]int{"Wheel": 6, "Rim": 1, ":Wheel": 1, ":": 1} {
+		if got := len(scan(key)); got < least {
+			t.Fatalf("the scan found %d names ending in %q, want at least %d: the fixture lost a case", got, key, least)
+		}
 	}
 	if found < len(keys) {
 		t.Fatalf("the scan found %d names over %d keys: the fixture exercises too little", found, len(keys))

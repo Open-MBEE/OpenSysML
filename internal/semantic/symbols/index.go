@@ -3041,21 +3041,25 @@ func (idx *Index) LookupUniqueCandidates(name string) []*Symbol {
 }
 
 // fqnsEndingInKey returns the registered names that are key or end in it after a
-// separator, sorted. They are read off the names sharing key's last segment, so
-// a lookup does not sort every name of the index.
+// separator, sorted. They are read off the names sharing a last segment, so a
+// lookup does not sort every name of the index.
 func (idx *Index) fqnsEndingInKey(key string) []string {
 	idx.readAllNames()
-	_, last := splitFQN(key)
+	// A name ending in "::"+key is filed under the segment that suffix ends in,
+	// which is not key's own where key starts with a colon.
+	_, last := splitFQN(fqnSeparator + key)
 	var out []string
 	for _, fqn := range idx.segmentNames(last) {
 		if fqn == key || strings.HasSuffix(fqn, fqnSeparator+key) {
 			out = append(out, fqn)
 		}
 	}
-	// bySegment omits root-level names.
-	if last == key && len(idx.fqn.at(key)) != 0 {
-		at, _ := slices.BinarySearch(out, key)
-		out = slices.Insert(out, at, key)
+	// bySegment omits the names with no parent: key at the root, and key in a
+	// root namespace of the empty name.
+	for _, fqn := range []string{key, fqnSeparator + key} {
+		if at, found := slices.BinarySearch(out, fqn); !found && len(idx.fqn.at(fqn)) != 0 {
+			out = slices.Insert(out, at, fqn)
+		}
 	}
 	return out
 }
