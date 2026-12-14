@@ -263,11 +263,11 @@ nor double-counted as two independent disagreements.
 | `examples/pilot-corpora/sysml-examples` | 99 | 92 | 34 | 0 | 0 | 0 | 34 | 0 |
 | `examples/pilot-corpora/sysml-validation` | 56 | 55 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `examples/pilot-corpora/kerml-examples` | 58 | 55 | 12 | 0 | 0 | 0 | 12 | 0 |
-| `examples/spec-examples` | 511 | 152 | 1091 | 3391 | 1042 | 4 | 45 | 2345 |
+| `examples/spec-examples` | 511 | 152 | 1093 | 3391 | 1042 | 4 | 47 | 2345 |
 | `tests/testdata` | 44 | 30 | 88 | 113 | 73 | 4 | 11 | 36 |
 | `examples` | 84 | 72 | 38 | 97 | 4 | 0 | 34 | 93 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
-| **Total** | **956** | **556** | **1273** | **3601** | **1119** | **8** | **146** | **2474** |
+| **Total** | **956** | **556** | **1275** | **3601** | **1119** | **8** | **148** | **2474** |
 
 **Read the `only ours` total by root, never as one number.** Step 2 removes nine resolver false
 positives from the reference's **own** corpora: `pilot-examples` 16 → **7** and
@@ -316,7 +316,7 @@ Per category, the only-ours totals are: `training` 1 `multiplicity`; `pilot-exam
 3 `unresolved-reference`; `kerml-examples` 7 `unmapped`, 2 `kind-mismatch`, 3 `unresolved-reference`; `testdata` 8 `unmapped`,
 1 `unresolved-reference`, 2 `multiplicity`; `examples` 29
 `unmapped`, 2 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 5 `syntax`,
-39 `unresolved-reference`, 1 `unmapped`. Only-pilot: `testdata` 14 `kind-mismatch`, 17 `unmapped`,
+39 `unresolved-reference`, 3 `unmapped`. Only-pilot: `testdata` 14 `kind-mismatch`, 17 `unmapped`,
 3 `syntax`, 2 `unresolved-reference`; `examples` 27 `unmapped`, 66 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
 584 `kind-mismatch`, 196 `syntax`, 152 `unresolved-reference`, 50 `multiplicity`, 4 `units`.
 
@@ -1530,11 +1530,11 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 
 | Count | Now |
 |---|---:|
-| overall: fully agreeing / only ours / our diagnostics | **556 / 146 / 1273** |
+| overall: fully agreeing / only ours / our diagnostics | **556 / 148 / 1275** |
 | only pilot | **2474** |
 | pilot diagnostics | **3601** |
 | severity-only | **8** |
-| unmapped, our side | **88** |
+| unmapped, our side | **90** |
 | kerml-examples: only ours | **12** |
 | pilot-examples: only ours | **34** |
 | examples: only pilot | **93** |

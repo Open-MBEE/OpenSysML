@@ -1344,12 +1344,20 @@ func apiJSONSysMLValue(
 		return values, nil
 	}
 	// An unbounded property is always an array, in triple order; a sysx:
-	// element has no metaclass, so the name's declarations must agree.
+	// element has no metaclass, so the name's declarations must agree, and one
+	// they disagree on is refused rather than written as either form.
 	many := false
 	if metaclass != "" {
 		many = propertyKnown && property.Many
 	} else {
-		many, _ = ontology.ManyAgreed(key)
+		agreed := false
+		many, agreed = ontology.ManyAgreed(key)
+		if !agreed && len(ontology.LookupProperty(key)) > 0 {
+			return nil, &UnsupportedError{
+				What: fmt.Sprintf("sysml:%s of <%s>", key, subject.Value),
+				Note: "the element has no metaclass and the metaclasses declaring the property disagree on whether it is multi-valued, so neither an array nor a scalar is its stated form",
+			}
+		}
 	}
 	if many {
 		values := make([]any, 0, len(objects))

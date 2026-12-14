@@ -3,6 +3,7 @@ package kit
 import (
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -162,5 +163,31 @@ func TestWalkerHelpers(t *testing.T) {
 	}
 	if got := LevelSyntax.String(); got != "syntax" {
 		t.Fatalf("syntax level string = %q", got)
+	}
+}
+
+// Share attaches the model it is handed to the resolver it is handed, so a resolver
+// that held another model, or none, sees memberships as the shared model derives them.
+func TestShareAttachesTheModelToTheResolver(t *testing.T) {
+	idx := symbols.NewIndex()
+	root := parser.New(source.New("a.sysml", []byte(`package P {
+		part def T { part k; }
+		part u : T { part w :>> k; }
+		part v :> u;
+	}`))).ParseFile()
+	idx.AddDocument("a.sysml", root)
+	resolver := resolve.New(idx)
+	model := semantics.NewModel(resolver)
+	resolver.SetModel(nil)
+
+	ctx := NewContext("a.sysml", source.KindSysML, idx, nil, Options{}, semantics.NewModel)
+	ctx.Share(resolver, model, NewGathers())
+	scope := idx.DocumentRoot("a.sysml")
+	if _, ok := ctx.Resolver().ResolveSegments(scope, "P", "v", "w"); !ok {
+		t.Fatal("the shared resolver did not resolve an inherited member")
+	}
+	// Only the model knows a redefined feature is not inherited (KerML 8.3.3.1.2).
+	if found, ok := ctx.Resolver().ResolveSegments(scope, "P", "v", "k"); ok {
+		t.Fatalf("the shared resolver resolved the redefined %s without the shared model", found.Name)
 	}
 }
