@@ -104,6 +104,7 @@ root examples: models 84, skipped 0, matched 68325, unmatched 24
   Usage::owningUsage: equal 10966, different 24, symbol-missing 0, symbol-extra 0
   Usage::usage: equal 10877, different 110, symbol-missing 0, symbol-extra 3
   UseCaseUsage::useCaseDefinition: equal 9, different 2, symbol-missing 0, symbol-extra 0
+  ViewUsage::exposedElement: equal 102, different 2, symbol-missing 0, symbol-extra 0
   ViewUsage::viewDefinition: equal 68, different 33, symbol-missing 0, symbol-extra 3
 root tests/testdata: models 44, skipped 0, matched 2807, unmatched 0
   ActionUsage::actionDefinition: equal 11, different 39, symbol-missing 0, symbol-extra 1

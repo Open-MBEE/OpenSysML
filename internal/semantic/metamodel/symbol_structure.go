@@ -716,21 +716,6 @@ func (s *SymbolStructure) RelatedElements(element Element, property string) ([]E
 	return s.relatedElementsLocked(element, property)
 }
 
-// Annotations lists the Annotations whose annotatedElement is the element, a library
-// element's included: its own, then those of metadata stated `about` it.
-func (s *SymbolStructure) Annotations(element Element) ([]Element, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	sym, ok := s.symbolOfLocked(element)
-	if !ok {
-		if element.IsMembership || element.Symbol == nil {
-			return nil, false
-		}
-		sym = element.Symbol
-	}
-	return s.relationshipsOf(s.model.MetadataAnnotationsOf(sym)), true
-}
-
 // StandaloneTypeFeaturings lists the `featuring f by T;` declarations that feature the element.
 func (s *SymbolStructure) StandaloneTypeFeaturings(element Element) ([]Element, bool) {
 	s.mu.Lock()
