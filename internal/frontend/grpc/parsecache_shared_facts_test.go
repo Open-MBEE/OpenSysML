@@ -70,3 +70,35 @@ func TestPersistentParseCacheRestoresSharedFactsForAnEdit(t *testing.T) {
 		t.Errorf("restored sat.sysml diagnostics = %v, live = %v", diagnosticsOf(t, got, "sat.sysml"), want)
 	}
 }
+
+// A restored set rebuilds the shared facts its analyses read when an edit
+// arrives, not while it is only read.
+func TestPersistentParseCacheRestoresSharedFactsAtTheFirstEdit(t *testing.T) {
+	t.Parallel()
+	cache, _ := recordCacheIn(t)
+	answersOf(t, recordingService(t, cache), sharedFactRequest(sharedFactHub, ""))
+	srv := recordingService(t, cache)
+	pending := func() int {
+		t.Helper()
+		el, ok := srv.lineages.byKey[lineageKey([]sourceInput{{name: "hub.sysml"}, {name: "sat.sysml"}}, 0)]
+		if !ok {
+			t.Fatal("the set has no lineage")
+		}
+		l := el.Value.(*lineageEntry).l
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		return len(l.sharedFacts)
+	}
+	base := answersOf(t, srv, sharedFactRequest(sharedFactHub, ""))
+	if pending() == 0 {
+		t.Fatal("the restored set rebuilt its shared facts before any edit")
+	}
+	answersOf(t, srv, sharedFactRequest(sharedFactHub, base.parse.ModelHash))
+	if pending() == 0 {
+		t.Fatal("a parse of the same text rebuilt the shared facts")
+	}
+	answersOf(t, srv, sharedFactRequest(sharedFactEdited, base.parse.ModelHash))
+	if n := pending(); n != 0 {
+		t.Fatalf("%d shared fact(s) are still to rebuild after an edit", n)
+	}
+}
