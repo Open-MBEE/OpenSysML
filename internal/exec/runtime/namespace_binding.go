@@ -663,12 +663,12 @@ func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, na
 		if err != nil || !bound {
 			return false, err
 		}
-		// Valued members can state the class's value in types of their own (1 and 1.0): the
-		// end takes the first it admits, whichever binding the model wrote first.
+		// Valued members can state the class's value in types of their own (1 and 1.0): the end
+		// takes the first it admits that equals its bound member's, whichever binding came first.
 		candidates := []Value{val}
 		if class, _ := ctx.namespaceClassMember(end.member); class != nil {
 			for _, member := range class.members {
-				if own, ok := ctx.namespaceBindings[member]; ok {
+				if own, ok := ctx.namespaceBindings[member]; ok && ctx.equalValues(val, own) {
 					candidates = append(candidates, own)
 				}
 			}

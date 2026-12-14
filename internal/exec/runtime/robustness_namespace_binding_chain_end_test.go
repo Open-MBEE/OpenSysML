@@ -262,4 +262,26 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 			}
 		})
 	}
+	// A Real member holding the class's value rounded differs from the Integer another states:
+	// an Integer chain end bound to the Real takes neither, in whichever order.
+	for name, binds := range map[string]string{
+		"chain_last":  "bind r = q; bind q = i; bind holder.x = r;",
+		"chain_first": "bind holder.x = r; bind r = q; bind q = i;",
+	} {
+		t.Run("merged_scalar_rounded_"+name, func(t *testing.T) {
+			src := `package test {
+				private import ScalarValues::*;
+				part def Holder { attribute x : Integer; }
+				part holder : Holder[1];
+				attribute q : Rational = 18014398509481986/2;
+				attribute i : Integer = 9007199254740993;
+				attribute r : Real;
+				` + binds + `
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			if _, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, "holder.x"); !errors.Is(err, errBindingConflict) {
+				t.Errorf("holder.x: %v, want errBindingConflict", err)
+			}
+		})
+	}
 }
