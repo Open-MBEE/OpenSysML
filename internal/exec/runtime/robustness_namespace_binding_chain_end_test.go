@@ -101,4 +101,24 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 			}
 		}
 	})
+	// A required last feature bound with an optional part: the class's object is the one it requires.
+	t.Run("required_end_optional_member", func(t *testing.T) {
+		for _, kind := range []string{"part", "ref part"} {
+			for _, bind := range []string{"bind holder.outer = twin;", "bind twin = holder.outer;"} {
+				src := `package test {
+					part def Outer;
+					part def Holder { ` + kind + ` outer : Outer[1]; }
+					part holder : Holder[1];
+					part twin : Outer[0..1];
+					` + bind + `
+				}`
+				for _, first := range []string{"holder.outer === twin", "twin === holder.outer"} {
+					idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+					if val, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, first); err != nil || !val.isBool() || !val.Const.Bool {
+						t.Errorf("%s, %s: %s = %v, %v, want true", kind, bind, first, val, err)
+					}
+				}
+			}
+		}
+	})
 }

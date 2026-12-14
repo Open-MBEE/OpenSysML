@@ -322,6 +322,8 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		text string
 	}
 	var vals []held
+	// required is the most values a chain end taking the class's value requires of it.
+	var required int64
 	seen := make(map[*symbols.Symbol]bool)
 	recorded := func() {
 		for _, member := range class.members {
@@ -369,10 +371,12 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		ctx.namespaceChainReads[class] = true
 		val, err := newEvalContext(ctx, src.binding.Scope).reading(ctx.model.exprs).evalPayload(src.binding.Ends[src.end].ExprID)
 		delete(ctx.namespaceChainReads, class)
-		taken := ctx.namespaceChainTakes[class]
+		lower, taken := ctx.namespaceChainTakes[class]
 		delete(ctx.namespaceChainTakes, class)
-		// A chain end the model states no value for carries none into the class: it takes the class's.
+		// A chain end the model states no value for carries none into the class: it takes the
+		// class's, which holds at least as many objects as the end requires.
 		if taken {
+			required = max(required, lower)
 			continue
 		}
 		if err != nil {
@@ -413,7 +417,7 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		// occurrencesOf makes them, so which member is read first does not
 		// change it.
 		earliest := class.members[0]
-		var count int64
+		count := required
 		for _, member := range class.members {
 			n, err := ctx.lowerBoundCount(ctx.featureMultiplicity(member, ctx.findOwnerType(member)), 0, SymbolText(member))
 			if err != nil {
@@ -632,7 +636,11 @@ func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, na
 			continue
 		}
 		if class, _ := ctx.namespaceClassMember(end.member); class != nil && ctx.namespaceChainReads[class] {
-			ctx.namespaceChainTakes[class] = true
+			lower, err := ctx.lowerBoundCount(fv.Feature.Multiplicity, 0, fmt.Sprintf("feature %q", name))
+			if err != nil {
+				return false, err
+			}
+			ctx.namespaceChainTakes[class] = max(ctx.namespaceChainTakes[class], lower)
 			return true, nil
 		}
 		val, bound, err := ctx.namespaceBoundValue(end.member)
