@@ -647,9 +647,13 @@ func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, na
 			continue
 		}
 		if class, _ := ctx.namespaceClassMember(end.member); class != nil && ctx.namespaceChainReads[class] {
-			// A lower bound the model leaves unknown, or infinite, requires no count of the class.
+			// A lower bound the model leaves unknown requires no count of the class, and an
+			// infinite one no finite value can meet.
 			var lower int64
-			if bound := fv.Feature.Multiplicity.Lower; bound.Known && !bound.Infinite {
+			if bound := fv.Feature.Multiplicity.Lower; bound.Known {
+				if bound.Infinite {
+					return false, fmt.Errorf("%w for feature %q: a lower bound of * requires no finite number of values (KerML 1.0 §7.4.12 Multiplicities)", errInfiniteLowerBound, name)
+				}
 				lower = bound.Value
 			}
 			ctx.namespaceChainTakes[class] = max(ctx.namespaceChainTakes[class], lower)

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -220,6 +221,20 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 			if val, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, expr); err != nil || !val.isBool() || !val.Const.Bool {
 				t.Errorf("%s = %v, %v, want true", expr, val, err)
 			}
+		}
+	})
+	// A last feature with a lower bound of * rejects the finite value supplied, as it does unbound.
+	t.Run("infinite_lower_bound", func(t *testing.T) {
+		src := `package test {
+			part def Outer;
+			part def Holder { part outer : Outer[*..*]; }
+			part holder : Holder[1];
+			part special : Outer[1];
+			bind holder.outer = special;
+		}`
+		idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+		if _, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, "holder.outer === special"); !errors.Is(err, errInfiniteLowerBound) {
+			t.Errorf("holder.outer === special: %v, want errInfiniteLowerBound", err)
 		}
 	})
 }
