@@ -121,6 +121,34 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 			}
 		}
 	})
+	// A chain led by a valued reference reaches the object the reference names: its last
+	// feature holds the class's value however the object is read.
+	t.Run("valued_reference_head", func(t *testing.T) {
+		for _, kind := range []string{"part", "ref part"} {
+			src := `package test {
+				part def Outer;
+				part def SpecialOuter :> Outer;
+				part def Holder { ` + kind + ` outer : Outer[1]; }
+				part holder : Holder[1];
+				ref part h : Holder = holder;
+				part special : SpecialOuter[1];
+				bind h.outer = special;
+			}`
+			for _, order := range [][]string{
+				{"h.outer === special", "holder.outer === special"},
+				{"holder.outer === special", "h.outer === special"},
+				{"special === h.outer", "special === holder.outer"},
+			} {
+				idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+				for _, expr := range order {
+					if val, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, expr); err != nil || !val.isBool() || !val.Const.Bool {
+						t.Errorf("%s, %s first: %s = %v, %v, want true", kind, order[0], expr, val, err)
+					}
+				}
+			}
+		}
+	})
+
 	// A valued attribute's value is the class's: the unstated last feature holds it.
 	t.Run("scalar_member", func(t *testing.T) {
 		src := `package test {

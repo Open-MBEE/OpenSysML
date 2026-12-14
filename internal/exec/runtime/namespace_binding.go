@@ -637,7 +637,9 @@ func namespaceChainSegments(end lower.BindingEnd) ([]string, bool) {
 func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, name string) (bool, error) {
 	ends := ctx.namespaceModelIndex().chainEnds[name]
 	for _, end := range ends {
-		if !ctx.chainOwnerHeld(end, inst) {
+		if held, err := ctx.chainOwnerHeld(end, inst); err != nil {
+			return false, err
+		} else if !held {
 			continue
 		}
 		if class, _ := ctx.namespaceClassMember(end.member); class != nil && ctx.namespaceChainReads[class] {
@@ -672,12 +674,22 @@ func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, na
 
 // chainOwnerHeld reports whether inst is an object the chain reaches before its last feature,
 // through the objects its leading usage denotes and the values they hold now.
-func (ctx *Context) chainOwnerHeld(end namespaceChainEnd, inst *Instance) bool {
+func (ctx *Context) chainOwnerHeld(end namespaceChainEnd, inst *Instance) (bool, error) {
 	head, ok := ctx.pathSymbol(end.scope, end.segments[:1])
 	if !ok {
-		return false
+		return false, nil
 	}
-	owners := ctx.liveInstances(ctx.occurrences[ctx.declaredSymbol(head)])
+	head = ctx.declaredSymbol(head)
+	owners := ctx.liveInstances(ctx.occurrences[head])
+	// A leading usage whose value names objects denotes those rather than objects of its own;
+	// one being evaluated now has yet to name any.
+	if usage, _ := head.Decl.(*ast.Usage); usage != nil && usage.Value != nil && namespaceObjectUsage(head) && !ctx.binding(head) {
+		val, err := newEvalContext(ctx, head.OwnerScope).reading(ctx.model.exprs).declaredValue(head, usage.Value)
+		if err != nil {
+			return false, err
+		}
+		owners = ctx.liveInstances(boundPrefixObjects(val))
+	}
 	for _, name := range end.segments[1 : len(end.segments)-1] {
 		var next []*Instance
 		for _, owner := range owners {
@@ -687,7 +699,7 @@ func (ctx *Context) chainOwnerHeld(end namespaceChainEnd, inst *Instance) bool {
 		}
 		owners = next
 	}
-	return slices.Contains(owners, inst)
+	return slices.Contains(owners, inst), nil
 }
 
 // classifiesAlike reports whether member classifies the class's shared objects as
