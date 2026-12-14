@@ -14,10 +14,13 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.PosixFileAttributeView;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import javax.swing.JFileChooser;
@@ -200,16 +203,24 @@ final class PullAction extends MDAction {
         TITLE, JOptionPane.INFORMATION_MESSAGE);
   }
 
-  /** Writes beside the destination and moves into place, so a write that fails leaves a file it would replace as it was. */
+  /**
+   * Writes beside the file and moves into place, so a write that fails leaves a file it would
+   * replace as it was. A replaced file keeps its permissions, and a link is written through to
+   * the file it names.
+   */
   static void write(Path destination, String text) throws IOException {
-    Path directory = destination.toAbsolutePath().getParent();
-    Path written = Files.createTempFile(directory, destination.getFileName().toString(), ".part");
+    boolean replaces = Files.exists(destination);
+    Path file = replaces ? destination.toRealPath() : destination.toAbsolutePath();
+    Path written = file.resolveSibling(file.getFileName() + "." + UUID.randomUUID() + ".part");
     try {
-      Files.writeString(written, text, StandardCharsets.UTF_8);
+      // A new file takes the permissions any file the user creates does, not a temporary file's.
+      Files.writeString(written, text, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+      PosixFileAttributeView kept = replaces ? Files.getFileAttributeView(file, PosixFileAttributeView.class) : null;
+      if (kept != null) Files.setPosixFilePermissions(written, kept.readAttributes().permissions());
       try {
-        Files.move(written, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        Files.move(written, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
       } catch (AtomicMoveNotSupportedException unsupported) {
-        Files.move(written, destination, StandardCopyOption.REPLACE_EXISTING);
+        Files.move(written, file, StandardCopyOption.REPLACE_EXISTING);
       }
     } finally {
       Files.deleteIfExists(written);

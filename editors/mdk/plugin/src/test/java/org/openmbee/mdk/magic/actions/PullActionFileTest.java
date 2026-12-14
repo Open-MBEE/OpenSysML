@@ -2,11 +2,17 @@ package org.openmbee.mdk.magic.actions;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.openmbee.opensysml.repository.Puller;
@@ -32,6 +38,45 @@ class PullActionFileTest {
     assertEquals("package Old;\n", Files.readString(destination));
     try (var listed = Files.list(directory)) {
       assertEquals(List.of(destination), listed.toList());
+    }
+  }
+
+  @Test
+  void aReplacedFileKeepsItsPermissions(@TempDir Path directory) throws IOException {
+    assumeTrue(Files.getFileAttributeView(directory, PosixFileAttributeView.class) != null);
+    Path destination = directory.resolve("model.sysml");
+    Files.writeString(destination, "package Old;\n");
+    Set<PosixFilePermission> shared = PosixFilePermissions.fromString("rw-rw-r--");
+    Files.setPosixFilePermissions(destination, shared);
+    PullAction.write(destination, "package New;\n");
+    assertEquals(shared, Files.getPosixFilePermissions(destination));
+    assertEquals("package New;\n", Files.readString(destination));
+  }
+
+  @Test
+  void aNewFileIsNotOwnerOnlyUnlessTheUserMakesFilesSo(@TempDir Path directory) throws IOException {
+    assumeTrue(Files.getFileAttributeView(directory, PosixFileAttributeView.class) != null);
+    Path plain = Files.writeString(directory.resolve("plain.sysml"), "");
+    Path destination = directory.resolve("model.sysml");
+    PullAction.write(destination, "package New;\n");
+    assertEquals(Files.getPosixFilePermissions(plain), Files.getPosixFilePermissions(destination));
+  }
+
+  @Test
+  void aLinkIsWrittenThroughToItsFile(@TempDir Path directory) throws IOException {
+    Path target = Files.createDirectory(directory.resolve("shared")).resolve("model.sysml");
+    Files.writeString(target, "package Old;\n");
+    Path link = directory.resolve("link.sysml");
+    try {
+      Files.createSymbolicLink(link, target);
+    } catch (UnsupportedOperationException | IOException unavailable) {
+      assumeTrue(false, "no symbolic links here: " + unavailable);
+    }
+    PullAction.write(link, "package New;\n");
+    assertTrue(Files.isSymbolicLink(link));
+    assertEquals("package New;\n", Files.readString(target));
+    try (var listed = Files.list(target.getParent())) {
+      assertEquals(List.of(target), listed.toList());
     }
   }
 
