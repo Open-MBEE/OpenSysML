@@ -3041,8 +3041,7 @@ func (idx *Index) LookupUniqueCandidates(name string) []*Symbol {
 }
 
 // fqnsEndingInKey returns the registered names that are key or end in it after a
-// separator, sorted. They are read off the names sharing a last segment, so a
-// lookup does not sort every name of the index.
+// separator, sorted, read off the names sharing a last segment.
 func (idx *Index) fqnsEndingInKey(key string) []string {
 	idx.readAllNames()
 	// A name ending in "::"+key is filed under the segment that suffix ends in,

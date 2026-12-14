@@ -6,9 +6,8 @@ import (
 	"testing"
 )
 
-// The names a unique lookup chooses among are read off the names sharing the
-// key's last segment; they are the ones a scan of every registered name finds,
-// in the same order, root-level names and re-exports included.
+// The names a unique lookup chooses among are the ones a scan of every
+// registered name finds, in the same order.
 func TestFQNsEndingInKeyMatchesAScanOfEveryName(t *testing.T) {
 	idx := buildIndex(t, map[string]string{
 		"a.sysml": `package A { part def Wheel; package Inner { part def Wheel; part def Axle; } }`,
@@ -44,5 +43,19 @@ func TestFQNsEndingInKeyMatchesAScanOfEveryName(t *testing.T) {
 	}
 	if found < len(keys) {
 		t.Fatalf("the scan found %d names over %d keys: the fixture exercises too little", found, len(keys))
+	}
+}
+
+// A unique lookup finds a name starting with a colon, and a member of a root
+// package of the empty name beside the others ending in its name.
+func TestLookupUniqueCandidatesWhereTheKeyHidesItsBoundaries(t *testing.T) {
+	idx := buildIndex(t, map[string]string{
+		"a.sysml": `package P { part def ':Wheel'; }`,
+		"b.sysml": `package '' { part def Wheel; } package Q { part def Wheel; }`,
+	})
+	for name, want := range map[string]int{"':Wheel'": 1, "Wheel": 3, "Q::Wheel": 1, "::Wheel": 1} {
+		if got := idx.LookupUniqueCandidates(name); len(got) != want {
+			t.Errorf("LookupUniqueCandidates(%s) = %d candidate(s), want %d", name, len(got), want)
+		}
 	}
 }
