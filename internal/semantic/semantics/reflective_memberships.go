@@ -372,6 +372,10 @@ func (m *Model) synthesizedMembersOf(sym *symbols.Symbol) []*symbols.Symbol {
 // own (FlowEnds, synthesized conditions and results) among its declared ones, by clause.
 func (m *Model) withSynthesizedMembers(sym *symbols.Symbol, members []*symbols.Symbol) []*symbols.Symbol {
 	for _, member := range slices.Concat(m.FlowEndMembers(sym), m.synthesizedMembersOf(sym)) {
+		// An end named by the library end it redefines is a member already, and is one once.
+		if at := slices.Index(members, member); at >= 0 {
+			members = slices.Delete(slices.Clone(members), at, at+1)
+		}
 		members = slices.Insert(members, ownedClausePosition(sym, members, member.DeclSpan.Offset), member)
 	}
 	return members

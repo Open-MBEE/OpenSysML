@@ -65,7 +65,9 @@ func (m *Model) Members(sym *symbols.Symbol) []Member {
 			continue
 		}
 		state[s] |= isListed
-		out = append(out, Member{Symbol: s, Inherited: true, Source: s.OwnerScope.Owner()})
+		// A feature the notation implies is owned by the type it is implied for, which may declare it in no scope.
+		source := m.ownerOf(s)
+		out = append(out, Member{Symbol: s, Inherited: source != sym, Source: source})
 	}
 	return out
 }

@@ -542,6 +542,10 @@ func (r *Renderer) inheritedMembers(sym *symbols.Symbol, own []*symbols.Symbol, 
 	}
 	shown := map[*symbols.Symbol]bool{}
 	for _, member := range r.model.MembersOf(sym) {
+		// A feature sym's own notation implies (a transition's link) is its own, and no content a tree draws.
+		if r.model.ImpliedMemberNamed(sym, r.model.EffectiveNameOf(member)) == member {
+			continue
+		}
 		if member != sym && !seen[member] && !declares(sym, member) && member.IsFeature() && !semantics.IsVariant(member) &&
 			r.contentKind(member) && !r.libraryDeclared(member) {
 			shown[member] = true

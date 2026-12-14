@@ -284,8 +284,9 @@ func (sc *Context) ownedIdentity(sym *symbols.Symbol) string {
 		return id
 	}
 	if sym.Kind != symbols.SymbolConnectorEnd {
-		// A flow's payload stated by its type alone (`of T`) is declared by no name, as an expression's element is.
-		if sym.Expr == nil && !semantics.IsFlowPayload(sym) {
+		// A flow's payload stated by its type alone (`of T`) is declared by no name, as an expression's element
+		// is, and neither is the feature a flow's end owns.
+		if _, endFeature := symbols.ImpliedFlowEndFeatureIndex(sym); sym.Expr == nil && !semantics.IsFlowPayload(sym) && !endFeature {
 			return ""
 		}
 		return sc.FormID(sym)
@@ -323,6 +324,10 @@ func (sc *Context) ownedMembers(sym *symbols.Symbol) []*symbols.Symbol {
 		return owned
 	}
 	if sym.Scope == nil {
+		// A flow's end declares no body and owns the feature it names.
+		if feature := sc.Semantics.FlowEndFeatureMember(sym); feature != nil {
+			return []*symbols.Symbol{feature}
+		}
 		return nil
 	}
 	members := sym.Scope.AllMembers()

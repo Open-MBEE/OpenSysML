@@ -67,6 +67,7 @@ type shortNamer interface {
 type maskChecker interface {
 	InheritanceMasked(sym, candidate *symbols.Symbol) bool
 	InheritanceMaskedRedefining(sym, candidate *symbols.Symbol) bool
+	InheritanceMaskedDeclaring(sym, declaring, candidate *symbols.Symbol) bool
 	OwnDirectlyRedefined(sym, candidate *symbols.Symbol) bool
 	NamingRedefiner(sym, masked *symbols.Symbol) *symbols.Symbol
 	NamingRedefinerRedefining(sym, masked *symbols.Symbol) *symbols.Symbol

@@ -198,27 +198,6 @@ const ownerWithoutOwningRelationship = "owner without owningRelationship"
 // list is exact: a fix removes its entries, and nothing is added without an issue to name.
 var knownOwnershipGaps = map[string]string{}
 
-func init() {
-	// The names of a flow's payload and ends, and of what its ends reference, look up the
-	// library features they redefine or nothing; what an end references is no child of it.
-	for _, flow := range []string{"f", "g"} {
-		for _, end := range []string{"source", "target"} {
-			knownOwnershipGaps["lookup\tP::Vehicle::"+flow+"::"+end] = "#3042"
-		}
-		for _, feature := range []string{"source::fuelOut", "target::fuelIn"} {
-			knownOwnershipGaps["child_ids\tP::Vehicle::"+flow+"::"+feature] = "#3042"
-			knownOwnershipGaps["lookup\tP::Vehicle::"+flow+"::"+feature] = "#3042"
-		}
-	}
-	// The same lookup on the features a transition implies; no issue of its own names it.
-	for _, feature := range []string{"transitionLink", "transitionLinkSource"} {
-		knownOwnershipGaps["lookup\tP::Drive::t::"+feature] = "#3042, the same lookup on a transition's implied features"
-	}
-	for _, flow := range []string{"f", "g", "h"} {
-		knownOwnershipGaps["lookup\tP::Vehicle::"+flow+"::payload"] = "#3042"
-	}
-}
-
 // Every element, the relationships and the implied ones included, holds the KerML ownership
 // derivations, and every stated named member is reachable through the Symbol API.
 func TestOwnershipDerivationsHoldOnEveryElement(t *testing.T) {

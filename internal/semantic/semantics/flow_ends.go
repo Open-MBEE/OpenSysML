@@ -1,6 +1,8 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -163,7 +165,7 @@ func (m *Model) flowEndFeatureDirection(feature *symbols.Symbol) (ast.FeatureDir
 // ownedFeature); an end declares no body of its own.
 func (m *Model) withFlowEndFeature(sym *symbols.Symbol, members []*symbols.Symbol) []*symbols.Symbol {
 	feature := m.FlowEndFeatureMember(sym)
-	if feature == nil {
+	if feature == nil || slices.Contains(members, feature) {
 		return members
 	}
 	return append(append([]*symbols.Symbol{}, members...), feature)
