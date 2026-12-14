@@ -10,8 +10,10 @@ import java.awt.event.ActionEvent;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -186,7 +188,7 @@ final class PullAction extends MDAction {
     Optional<Path> chosen = chooseDestination(pulled.branch());
     if (chosen.isEmpty()) return;
     try {
-      Files.writeString(chosen.get(), pulled.text(), StandardCharsets.UTF_8);
+      write(chosen.get(), pulled.text());
     } catch (IOException | RuntimeException failure) {
       JOptionPane.showMessageDialog(
           Application.getInstance().getMainFrame(), "Could not write " + chosen.get() + ": " + failure.getMessage(), TITLE,
@@ -196,6 +198,22 @@ final class PullAction extends MDAction {
     JOptionPane.showMessageDialog(
         Application.getInstance().getMainFrame(), "Wrote " + pulled.branch().describe() + " to " + chosen.get() + ".",
         TITLE, JOptionPane.INFORMATION_MESSAGE);
+  }
+
+  /** Writes beside the destination and moves into place, so a write that fails leaves a file it would replace as it was. */
+  static void write(Path destination, String text) throws IOException {
+    Path directory = destination.toAbsolutePath().getParent();
+    Path written = Files.createTempFile(directory, destination.getFileName().toString(), ".part");
+    try {
+      Files.writeString(written, text, StandardCharsets.UTF_8);
+      try {
+        Files.move(written, destination, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+      } catch (AtomicMoveNotSupportedException unsupported) {
+        Files.move(written, destination, StandardCopyOption.REPLACE_EXISTING);
+      }
+    } finally {
+      Files.deleteIfExists(written);
+    }
   }
 
   /** The `.sysml` file to write (the extension is added to any other name), confirmed when it exists; empty when the user backs out. */
