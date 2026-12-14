@@ -431,7 +431,8 @@ final class Api {
             .lookup(Lookup.of(request.getLookup()))
             .withProperties(request.getPropertiesList())
             .withImplied(request.getIncludeImplied())
-            .withAllSupertypes(request.getAllSupertypes());
+            .withAllSupertypes(request.getAllSupertypes())
+            .asMemberOf(request.getMemberOf());
     try {
       Symbol symbol = model.symbol(request.getSymbolId(), options);
       SymbolResponse.Builder response =

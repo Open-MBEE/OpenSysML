@@ -410,7 +410,8 @@ public final class Model {
    * @return the symbol
    * @throws ModelException if the model declares no such symbol
    * @throws CapabilityException if library members are asked of a service without {@code
-   *     symbol_members}, which would ignore the request
+   *     symbol_members}, derived reads of one without {@code symbol_derived_reads}, or a member's
+   *     direction of one without {@code symbol_member_direction}, which would ignore the request
    * @throws ServiceException if the service does not hold this model
    */
   public Symbol symbol(String symbolId, SymbolOptions options) {
@@ -440,7 +441,8 @@ public final class Model {
    * @param options what to ask for, as {@link #symbol(String, SymbolOptions)} takes them
    * @return the symbol, or empty
    * @throws CapabilityException if library members are asked of a service without {@code
-   *     symbol_members}, or derived reads of one without {@code symbol_derived_reads}
+   *     symbol_members}, derived reads of one without {@code symbol_derived_reads}, or a member's
+   *     direction of one without {@code symbol_member_direction}
    * @throws ServiceException if the service does not hold this model
    */
   public Optional<Symbol> findSymbol(String symbolId, SymbolOptions options) {
@@ -448,6 +450,38 @@ public final class Model {
     return response.getError().isEmpty()
         ? Optional.of(Protos.symbol(response))
         : Optional.empty();
+  }
+
+  /**
+   * The members of a symbol as symbols, own then inherited, each fetched by the id {@link
+   * Symbol#members()} lists it under; the owned ones ({@link Symbol#childIds()}) from a service
+   * without {@code symbol_members}, which lists no others. A member the service does not resolve
+   * is left out.
+   *
+   * <p>Each is read as the symbol's member, so a feature states its direction relative to the
+   * symbol: reversed where a conjugated port typing lies between ({@code port p : ~P} reads
+   * {@code P}'s {@code out} feature as {@code in}). A service without {@code
+   * symbol_member_direction} states the declared direction.
+   *
+   * @param symbol the symbol whose members to fetch, as this model answered it
+   * @return the member symbols
+   * @throws ServiceException if the service does not hold this model
+   */
+  public List<Symbol> members(Symbol symbol) {
+    Objects.requireNonNull(symbol, "symbol");
+    List<String> ids =
+        connection.capabilities().has(Capabilities.SYMBOL_MEMBERS)
+            ? symbol.members().stream().map(Symbol.Member::id).toList()
+            : symbol.childIds();
+    SymbolOptions options = SymbolOptions.defaults().lookup(Lookup.ELEMENT_ID);
+    if (connection.capabilities().has(Capabilities.SYMBOL_MEMBER_DIRECTION)) {
+      options = options.asMemberOf(symbol.id());
+    }
+    List<Symbol> members = new ArrayList<>(ids.size());
+    for (String id : ids) {
+      findSymbol(id, options).ifPresent(members::add);
+    }
+    return List.copyOf(members);
   }
 
   /**
@@ -2614,6 +2648,9 @@ public final class Model {
     if (options.includeLibraryMembers()) {
       connection.capabilities().require(Capabilities.SYMBOL_MEMBERS);
     }
+    if (!options.memberOf().isEmpty()) {
+      connection.capabilities().require(Capabilities.SYMBOL_MEMBER_DIRECTION);
+    }
     if (options.derives()) {
       connection.capabilities().require(Capabilities.SYMBOL_DERIVED_READS);
     }
@@ -2630,6 +2667,7 @@ public final class Model {
                 resolvesName(options)
                     && connection.capabilities().has(Capabilities.SYMBOL_NAME_RESOLUTION))
             .setLookup(lookupKind(options.lookup()))
+            .setMemberOf(options.memberOf())
             .addAllProperties(options.properties())
             .setIncludeImplied(options.includeImplied())
             .setAllSupertypes(options.allSupertypes())

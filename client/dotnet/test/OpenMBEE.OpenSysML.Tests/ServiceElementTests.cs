@@ -51,6 +51,19 @@ public sealed class ServiceElementTests(ServiceFixture services) : IClassFixture
         }
         """;
 
+    private const string Ports = """
+        package P {
+            port def CmdPort {
+                out attribute cmd;
+                in attribute ack;
+            }
+            part def Device {
+                port pOut : CmdPort;
+                port pIn : ~CmdPort;
+            }
+        }
+        """;
+
     public static TheoryData<ClientWire> Wires => ClientWires.All;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
@@ -80,6 +93,34 @@ public sealed class ServiceElementTests(ServiceFixture services) : IClassFixture
         Assert.Equal(m.WithheldLibraryMembers, library.Count);
         Assert.All(library, member => Assert.True(member.IsInherited && member.InheritedFrom.Length > 0, member.ToString()));
         Assert.Equal(full, await model.FindSymbolAsync("Demo::m", new SymbolOptions { IncludeLibraryMembers = true }, Token));
+    }
+
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task AConjugatedPortsMembersStateTheirDirectionRelativeToThePort(ClientWire wire)
+    {
+        await using var connection = await OpenAsync(wire);
+        var model = await LoadAsync(connection, Ports);
+
+        async Task<Dictionary<string, string>> DirectionsAsync(string name)
+        {
+            var members = await model.MembersAsync(await model.SymbolAsync(name, cancellationToken: Token), Token);
+            return members.Where(member => member.Name is "cmd" or "ack").ToDictionary(member => member.Name, member => member.Metadata["direction"]);
+        }
+
+        async Task<string> DirectionAsync(string name, string memberOf) =>
+            (await model.SymbolAsync(name, new SymbolOptions { Lookup = Lookup.QualifiedName, MemberOf = memberOf }, Token)).Metadata["direction"];
+
+        var declared = new Dictionary<string, string> { ["cmd"] = "out", ["ack"] = "in" };
+        Assert.True(connection.Capabilities.Has(Capabilities.SymbolMemberDirection));
+        Assert.Equal(new Dictionary<string, string> { ["cmd"] = "in", ["ack"] = "out" }, await DirectionsAsync("P::Device::pIn"));
+        Assert.Equal(declared, await DirectionsAsync("P::Device::pOut"));
+        // The declaring definition's own listing keeps the directions as written.
+        Assert.Equal(declared, await DirectionsAsync("P::CmdPort"));
+        Assert.Equal("out", await DirectionAsync("P::CmdPort::cmd", string.Empty));
+        Assert.Equal("in", await DirectionAsync("P::CmdPort::cmd", "P::Device::pIn"));
+        Assert.Equal("out", await DirectionAsync("P::CmdPort::ack", "P::Device::pIn"));
+        Assert.Equal("out", await DirectionAsync("P::CmdPort::cmd", "P::Device::pOut"));
     }
 
     [Theory]

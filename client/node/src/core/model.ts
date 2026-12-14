@@ -9,6 +9,7 @@ import {
   CAPABILITY_SYMBOL_ANNOTATING_METADATA,
   CAPABILITY_SYMBOL_DERIVED_READS,
   CAPABILITY_SYMBOL_LOOKUP_KIND,
+  CAPABILITY_SYMBOL_MEMBER_DIRECTION,
   CAPABILITY_SYMBOL_MEMBERS,
   CAPABILITY_SYMBOL_NAME_RESOLUTION,
   CAPABILITY_UNIT_SYSTEM,
@@ -99,6 +100,12 @@ export interface SymbolLookupOptions {
    * Requires `symbol_members`.
    */
   includeLibraryMembers?: boolean;
+  /**
+   * The id of the type the symbol is read as a member of. A feature then states its direction
+   * (`metadata.direction`) relative to that type, as KerML `Type::directionOf` gives it:
+   * reversed where a conjugated port typing lies between. Requires `symbol_member_direction`.
+   */
+  memberOf?: string;
   /**
    * Metamodel properties to derive for the symbol, by specification name (`owner`), answered in
    * `ModelSymbol.properties` as `elementProperties` answers them. None is derived unless named.
@@ -822,6 +829,14 @@ export class Model {
     if (options.includeLibraryMembers === true) {
       requireCapability(this.connection.info, CAPABILITY_SYMBOL_MEMBERS, upgradeRemedy(CAPABILITY_SYMBOL_MEMBERS));
     }
+    const memberOf = options.memberOf ?? "";
+    if (memberOf !== "") {
+      requireCapability(
+        this.connection.info,
+        CAPABILITY_SYMBOL_MEMBER_DIRECTION,
+        upgradeRemedy(CAPABILITY_SYMBOL_MEMBER_DIRECTION),
+      );
+    }
     const properties = [...(options.properties ?? [])];
     if (properties.length > 0 || options.allSupertypes === true) {
       requireCapability(
@@ -848,6 +863,7 @@ export class Model {
             resolveName,
             options.includeLibraryMembers === true,
           ),
+          memberOf,
           properties,
           includeImplied: options.includeImplied === true,
           allSupertypes: options.allSupertypes === true,
@@ -1118,9 +1134,25 @@ export class ModelSymbol {
     return this.properties.find((property) => property.name === name);
   }
 
-  /** The symbols this one owns, fetched one call each. */
+  /**
+   * The symbols this one owns, fetched one call each. Each is read as this symbol's member
+   * (`memberSymbols` says what that means for a direction).
+   */
   async children(): Promise<ModelSymbol[]> {
     return this.fetchSymbols(this.childIds);
+  }
+
+  /**
+   * Every member in `members`, own then inherited, fetched one call each; the owned ones
+   * (`childIds`) from a service without `symbol_members`, which lists no others. Each is
+   * read as this symbol's member, so a feature states its direction relative to this symbol:
+   * reversed where a conjugated port typing lies between (`port p : ~P` reads `P`'s `out`
+   * feature as `in`). A service without `symbol_member_direction` states the declared direction.
+   */
+  async memberSymbols(): Promise<ModelSymbol[]> {
+    return this.fetchSymbols(
+      this.connection.info.has(CAPABILITY_SYMBOL_MEMBERS) ? this.members.map((member) => member.id) : this.childIds,
+    );
   }
 
   /**
@@ -1139,11 +1171,15 @@ export class ModelSymbol {
   }
 
   private async fetchSymbols(ids: readonly string[]): Promise<ModelSymbol[]> {
+    const relative = this.connection.info.has(CAPABILITY_SYMBOL_MEMBER_DIRECTION) ? { memberOf: this.id } : {};
     const responses = await Promise.all(
       ids.map((id) =>
         callRpc(
           this.connection.rpc.getSymbol(
-            symbolRequest(this.connection.info, this.modelHash, id, LookupKind.ELEMENT_ID, false, false),
+            {
+              ...symbolRequest(this.connection.info, this.modelHash, id, LookupKind.ELEMENT_ID, false, false),
+              ...relative,
+            },
             this.connection.callOptions(),
           ),
         ),
