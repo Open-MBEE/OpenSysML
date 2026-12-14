@@ -30,6 +30,7 @@ class OpenApiFloorTest {
   private static final Set<String> V2_ONLY = Set.of(
       "org.openmbee.mdk.magic.v2.V2Exporter",
       "org.openmbee.mdk.magic.v2.V2Elements",
+      "org.openmbee.mdk.magic.v2.V2Importer",
       "org.openmbee.mdk.magic.selection.V2Selections");
   private static final Pattern DEPENDENCY = Pattern.compile("^\\s+(\\S+)\\s+->\\s+(\\S+)");
   private static final Path BASE = Path.of(System.getProperty("basedir", "."));

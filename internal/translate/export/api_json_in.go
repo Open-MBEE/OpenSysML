@@ -1648,6 +1648,15 @@ func apiJSONPropertyScalar(
 			return rdf.String(text), nil
 		}
 	}
+	// JSON has one number type, so a real that happens to be whole (899.0) reaches a
+	// reader that lacks the stated text as 899.
+	if number, ok := value.(json.Number); ok && apiJSONInteger.MatchString(number.String()) {
+		if property, known := ontology.PropertyOf(p.metaclass, p.sysmlKey); known &&
+			property.Kind == ontology.DatatypeProperty &&
+			(property.Range == rdf.XSD+"decimal" || property.Range == "http://www.w3.org/2002/07/owl#real") {
+			return rdf.TypedLiteral(cache.literal(number.String()), rdf.XSD+"decimal"), nil
+		}
+	}
 	return apiJSONScalarOf(p.subject, p.predicate, p.sysmlKey, value, expressionIDs, cache)
 }
 
