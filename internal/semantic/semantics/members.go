@@ -382,6 +382,14 @@ func (m *Model) positionallyNamedParameters(owner *symbols.Symbol) []*symbols.Sy
 			out = append(out, param.sym)
 		}
 	}
+	// A message's `from` and `to` events are parameters of it too.
+	if flowKind(owner) {
+		for _, event := range messageOwnedParameters(owner) {
+			if _, ok := MessageEventIndex(event); ok && m.positionallyNamed(event) && !slices.Contains(out, event) {
+				out = append(out, event)
+			}
+		}
+	}
 	return out
 }
 

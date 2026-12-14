@@ -1,8 +1,8 @@
 {
   "provenance": {
-    "pilotTag": "2026-09.1",
-    "pilotCommit": "d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896",
-    "pilotArtifact": "0.63.1",
+    "pilotTag": "2026-10",
+    "pilotCommit": "82d26f18a72569263f1971e1156c0f5f100e0b05",
+    "pilotArtifact": "0.64.0",
     "errataRegistry": "sha256:d5782936c5c92f29f24a077477b148fc5d178f83f174b143d1bb95c3693ab1b9",
     "pilotJava": "21",
     "tools": [
@@ -10,7 +10,7 @@
         "name": "pilot-json-exporter",
         "source": "scripts/pilot-json-exporter/ExportJSON.java",
         "sourceDigest": "sha256:01b77d8e7c4e6afa30440c316d47c3b24b713580db182722f667fbaf8518f688",
-        "release": "2026-09.1 (jupyter-sysml-kernel 0.63.1)"
+        "release": "2026-10 (jupyter-sysml-kernel 0.64.0)"
       }
     ],
     "inputs": [
@@ -47,7 +47,7 @@
         "dir": "examples/spec-examples",
         "origin": "pinned",
         "files": 511,
-        "digest": "sha256:59f89a89c067c8231e86c8fab37798943ab5a5f12d9db1d48b30ef533e14fa26"
+        "digest": "sha256:02fedaf692960f7215d96cab04b740a2f5863eeec696043edc61de5567a3b721"
       },
       {
         "name": "testdata",
@@ -90,8 +90,8 @@
       "dir": "examples/sysml-v2-training",
       "files": 100,
       "rejected": 0,
-      "elements": 11243,
-      "implied": 6520,
+      "elements": 11249,
+      "implied": 6523,
       "pilotElements": 42880,
       "pilotImplied": 18205,
       "pilotDuplicates": 24532,
@@ -103,8 +103,8 @@
       "dir": "examples/pilot-corpora/sysml-examples",
       "files": 99,
       "rejected": 0,
-      "elements": 39495,
-      "implied": 23075,
+      "elements": 39501,
+      "implied": 23078,
       "pilotElements": 154950,
       "pilotImplied": 66280,
       "pilotDuplicates": 39018,
@@ -131,24 +131,24 @@
       "rejected": 0,
       "elements": 8359,
       "implied": 5081,
-      "pilotElements": 23090,
-      "pilotImplied": 9385,
+      "pilotElements": 23089,
+      "pilotImplied": 9384,
       "pilotDuplicates": 2593,
       "pilotFailed": 0,
-      "pilotRecords": "xor-sha256:cae577ecd7ff60e5c7d1b528fffaf3f73e2af6d0d96947421d6045d5d0cd56a9"
+      "pilotRecords": "xor-sha256:0dfdfe817ba9ce5208c89994568a8f74078ac4acc2a22045de8c3cf06dba2667"
     },
     {
       "name": "spec-examples",
       "dir": "examples/spec-examples",
       "files": 511,
       "rejected": 37,
-      "elements": 11889,
-      "implied": 6773,
-      "pilotElements": 43554,
-      "pilotImplied": 17041,
+      "elements": 11893,
+      "implied": 6775,
+      "pilotElements": 43553,
+      "pilotImplied": 17040,
       "pilotDuplicates": 68,
       "pilotFailed": 0,
-      "pilotRecords": "xor-sha256:c82dc914ade47f05c0d38bc0d54e64263265bc2e1d1ce63976c13d39ea90fb66"
+      "pilotRecords": "xor-sha256:0e032ffddc3c8e1032fb333024f5ba8869e33cf039eb83ab22beb5c60746c192"
     },
     {
       "name": "testdata",
@@ -166,15 +166,15 @@
     {
       "name": "examples",
       "dir": "examples",
-      "files": 82,
+      "files": 84,
       "rejected": 0,
-      "elements": 66740,
-      "implied": 39048,
-      "pilotElements": 278670,
-      "pilotImplied": 118290,
-      "pilotDuplicates": 427586,
+      "elements": 68465,
+      "implied": 40080,
+      "pilotElements": 284029,
+      "pilotImplied": 120117,
+      "pilotDuplicates": 432507,
       "pilotFailed": 0,
-      "pilotRecords": "xor-sha256:6d76f9af15b2599efe4298cb5380685675949664f8f8efa0fb718c794f4c19fc"
+      "pilotRecords": "xor-sha256:f7c7e81c86c269ab71dae5a94703af2a8d2a2932bc7f8966ab0260564b996761"
     },
     {
       "name": "probes",

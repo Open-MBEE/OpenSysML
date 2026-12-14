@@ -333,7 +333,9 @@ func (ctx *Context) namespaceConnections() []lower.Connection {
 		return ctx.model.namespaceConns
 	}
 	var conns []lower.Connection
-	ctx.eachNamespaceUsage(func(*symbols.Symbol) {}, func(scope *symbols.Scope) {
+	ctx.eachNamespaceUsage(func(*symbols.Symbol) {
+		// Connections are read from the scopes, not from the usages themselves.
+	}, func(scope *symbols.Scope) {
 		if owner := scope.Owner(); owner != nil {
 			conns = append(conns, lower.ToNamespaceConnections(owner.Decl, scope)...)
 		}
@@ -488,84 +490,125 @@ func (ctx *Context) holdsDisplacedBy(lead *symbols.Symbol, held []*Instance, top
 // feature a behavior assigned: the binding holds though lead, once read, is not read again.
 // A supply of lead that holds another object conflicts with it, as when lead is read.
 func (ctx *Context) holdsAssigned(lead *symbols.Symbol, top *Instance) (bool, error) {
-	var chain, apart string
-	var apartHeld []*Instance
-	differs := func(text string, held []*Instance) {
-		apart, apartHeld = text, held
-	}
-	ends := func(text string, scope *symbols.Scope, segments []string) error {
-		if len(segments) < 2 {
-			// A chain not led by a plain or qualified name is not walked: it tells nothing.
-			return nil
-		}
-		end, written, err := ctx.chainEnd(scope, segments, top)
-		switch holds := slices.Contains(end, top); {
-		case err != nil:
-		case holds && written:
-			chain = text
-		case !holds:
-			differs(text, end)
-		}
-		return err
-	}
-	names := func(usage *symbols.Symbol) {
-		if held := ctx.liveInstances(ctx.occurrences[usage]); !slices.Contains(held, top) {
-			differs(SymbolText(usage), held)
-		}
-	}
-	if decl, ok := lead.Decl.(*ast.Usage); ok {
-		if value, chained := decl.Value.(*ast.FeatureChainExpr); chained {
-			if err := ends(SymbolText(lead), lead.OwnerScope, chainSegments(value)); err != nil {
-				return false, err
-			}
-		} else if named, ok := ctx.namedByValue(lead); ok && decl.Value != nil && ast.AsQualifiedName(decl.Value) != nil {
-			names(named)
-		}
+	h := &assignedHold{ctx: ctx, top: top}
+	if err := h.readLead(lead); err != nil {
+		return false, err
 	}
 	if class, _ := ctx.namespaceClassMember(lead); class != nil {
-		for _, src := range class.sources {
-			if end := src.binding.Ends[src.end]; src.usage == nil && end.Path != "" && end.Index == nil {
-				if err := ends(end.Path, src.binding.Scope, strings.Split(end.Path, ".")); err != nil {
-					return false, err
-				}
-			}
+		if err := h.readSources(class); err != nil {
+			return false, err
 		}
 		for _, member := range class.members {
 			if member = ctx.declaredSymbol(member); member == lead {
 				continue
 			}
-			// A member whose type cannot hold top fails the binding, as reading it does.
-			if chain != "" && slices.ContainsFunc(ctx.declaredTypes(member), func(typ *symbols.Symbol) bool { return !ctx.canClassify(top, typ) }) {
-				return false, fmt.Errorf("%w: %s holds instance(%d), which %s, typed another way, cannot hold",
-					errBindingConflict, chain, top.ID, SymbolText(member))
-			}
-			if isReferenceUsage(member) {
-				continue
-			}
-			// A part with no value of its own takes the class's value: it supplies none.
-			valued := slices.ContainsFunc(class.sources, func(src namespaceSource) bool { return src.usage == member })
-			if val, bound := ctx.namespaceBindings[member]; bound {
-				if held := ctx.liveInstances(boundPrefixObjects(val)); valued && !slices.Contains(held, top) {
-					differs(SymbolText(member), held)
-				}
-				continue
-			}
-			if len(ctx.liveInstances(ctx.occurrences[member])) != 0 || !admitsNone(ctx.featureMultiplicity(member, ctx.findOwnerType(member))) {
-				names(member)
+			if err := h.readMember(class, member); err != nil {
+				return false, err
 			}
 		}
 	}
-	if chain == "" || apart == "" {
-		return chain != "", nil
+	if h.chain == "" || h.apart == "" {
+		return h.chain != "", nil
 	}
-	held := make([]Value, len(apartHeld))
-	for i, inst := range apartHeld {
+	held := make([]Value, len(h.apartHeld))
+	for i, inst := range h.apartHeld {
 		held[i] = Value{Kind: ValInstance, Instance: inst.ID}
 	}
 	return false, &bindingConflictError{
-		Left: chain, LeftValue: Value{Kind: ValInstance, Instance: top.ID},
-		Right: apart, RightValue: sequenceOf(held).Sole(),
+		Left: h.chain, LeftValue: Value{Kind: ValInstance, Instance: top.ID},
+		Right: h.apart, RightValue: sequenceOf(held).Sole(),
 	}
+}
+
+// assignedHold is what holdsAssigned has found so far: the chain that ends at top through
+// an assigned feature, and a supply that holds another object.
+type assignedHold struct {
+	ctx       *Context
+	top       *Instance
+	chain     string
+	apart     string
+	apartHeld []*Instance
+}
+
+// differs records a supply, spelled text, that holds held rather than top.
+func (h *assignedHold) differs(text string, held []*Instance) {
+	h.apart, h.apartHeld = text, held
+}
+
+// ends reads where the chain of segments, spelled text, ends in scope.
+func (h *assignedHold) ends(text string, scope *symbols.Scope, segments []string) error {
+	if len(segments) < 2 {
+		// A chain not led by a plain or qualified name is not walked: it tells nothing.
+		return nil
+	}
+	end, written, err := h.ctx.chainEnd(scope, segments, h.top)
+	switch holds := slices.Contains(end, h.top); {
+	case err != nil:
+	case holds && written:
+		h.chain = text
+	case !holds:
+		h.differs(text, end)
+	}
+	return err
+}
+
+// names reads the objects the usage a supply names holds.
+func (h *assignedHold) names(usage *symbols.Symbol) {
+	if held := h.ctx.liveInstances(h.ctx.occurrences[usage]); !slices.Contains(held, h.top) {
+		h.differs(SymbolText(usage), held)
+	}
+}
+
+// readLead reads the value lead itself declares: a feature chain, or a usage it names.
+func (h *assignedHold) readLead(lead *symbols.Symbol) error {
+	decl, ok := lead.Decl.(*ast.Usage)
+	if !ok {
+		return nil
+	}
+	if value, chained := decl.Value.(*ast.FeatureChainExpr); chained {
+		return h.ends(SymbolText(lead), lead.OwnerScope, chainSegments(value))
+	}
+	if named, ok := h.ctx.namedByValue(lead); ok && decl.Value != nil && ast.AsQualifiedName(decl.Value) != nil {
+		h.names(named)
+	}
+	return nil
+}
+
+// readSources reads the feature chains the class's bindings end at.
+func (h *assignedHold) readSources(class *namespaceClass) error {
+	for _, src := range class.sources {
+		if end := src.binding.Ends[src.end]; src.usage == nil && end.Path != "" && end.Index == nil {
+			if err := h.ends(end.Path, src.binding.Scope, strings.Split(end.Path, ".")); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// readMember reads what another member of the class supplies.
+func (h *assignedHold) readMember(class *namespaceClass, member *symbols.Symbol) error {
+	ctx, top := h.ctx, h.top
+	// A member whose type cannot hold top fails the binding, as reading it does.
+	if h.chain != "" && slices.ContainsFunc(ctx.declaredTypes(member), func(typ *symbols.Symbol) bool { return !ctx.canClassify(top, typ) }) {
+		return fmt.Errorf("%w: %s holds instance(%d), which %s, typed another way, cannot hold",
+			errBindingConflict, h.chain, top.ID, SymbolText(member))
+	}
+	if isReferenceUsage(member) {
+		return nil
+	}
+	// A part with no value of its own takes the class's value: it supplies none.
+	valued := slices.ContainsFunc(class.sources, func(src namespaceSource) bool { return src.usage == member })
+	if val, bound := ctx.namespaceBindings[member]; bound {
+		if held := ctx.liveInstances(boundPrefixObjects(val)); valued && !slices.Contains(held, top) {
+			h.differs(SymbolText(member), held)
+		}
+		return nil
+	}
+	if len(ctx.liveInstances(ctx.occurrences[member])) != 0 || !admitsNone(ctx.featureMultiplicity(member, ctx.findOwnerType(member))) {
+		h.names(member)
+	}
+	return nil
 }
 
 // constructionPending reports whether top is the object a usage's value constructed

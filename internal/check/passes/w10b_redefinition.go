@@ -74,7 +74,8 @@ func w10bIsEndFeature(sym *symbols.Symbol) bool {
 		return false
 	}
 	if sym.Kind == symbols.SymbolConnectorEnd {
-		return true
+		// A message's `from` and `to` events are parameters, not ends (SysML.xtext MessageEventMember).
+		return !semantics.IsMessageEnd(sym)
 	}
 	u, ok := sym.Decl.(*ast.Usage)
 	return ok && u.IsEnd

@@ -56,13 +56,26 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 		}
 		return nil, e
 	}
-	rewritten := map[proseDestination]bool{}
-	out := make([]splice, 0, len(occurrences)+1)
 	declaration := splice{span: ident.NameSpan, text: op.NewName, opIndex: i, target: op.Target}
 	if sym.DocName != m.Source.Name() {
 		declaration.doc = sym.DocName
 	}
-	out = append(out, declaration)
+	ctx := m.Analysis.Context
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	written, err := occurrenceSplices(ctx, m.currentText(), m.Source.Name(), i, op, occurrences)
+	if err != nil {
+		return nil, err
+	}
+	return append([]splice{declaration}, written...), nil
+}
+
+// occurrenceSplices are the byte ranges writing op's new name at occurrences (a Markdown link that
+// escapes by its whole destination), read through text; a link that cannot follow refuses the rename.
+func occurrenceSplices(ctx context.Context, text source.Lookup, own string, i int, op Operation, occurrences []occurrence) ([]splice, error) {
+	rewritten := map[proseDestination]bool{}
+	out := make([]splice, 0, len(occurrences))
 	for _, occ := range occurrences {
 		if rewritten[destinationOf(occ)] {
 			continue
@@ -76,25 +89,61 @@ func (m Model) renameSplices(i int, op Operation, sym *symbols.Symbol) ([]splice
 			rewritten[destinationOf(occ)] = true
 			sp.span, sp.text = occ.link.Destination, rewrittenDestination(op.NewName, occ, occurrences)
 		}
-		if occ.doc != m.Source.Name() {
+		if occ.doc != own {
 			sp.doc = occ.doc
 		}
 		out = append(out, sp)
 	}
-	if err := m.asciiDocReadsBack(i, op, occurrences, out); err != nil {
+	if err := asciiDocReadsBack(ctx, text, own, i, op, occurrences, out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
+// RenameSite is one name a rename rewrites, in the document Doc it is written in; Link
+// is set for a name a prose body's link writes.
+type RenameSite struct {
+	RenameOccurrence
+	Doc  string
+	Link *docplan.ProseReference
+}
+
+// RenameEdit replaces the bytes at Span of document Doc with Text.
+type RenameEdit struct {
+	Doc  string
+	Span source.Span
+	Text string
+}
+
+// RenameEdits are the replacements Apply writes for a rename's references, for a caller indexing
+// the sites itself; text reads their documents. A prose link that cannot follow refuses the rename.
+func RenameEdits(ctx context.Context, text source.Lookup, target, newName string, sites []RenameSite) ([]RenameEdit, error) {
+	occurrences := make([]occurrence, 0, len(sites))
+	for _, site := range sites {
+		occurrences = append(occurrences, occurrence{RenameOccurrence: site.RenameOccurrence, doc: site.Doc, link: site.Link})
+	}
+	splices, err := occurrenceSplices(ctx, text, "", 0, Rename(target, newName), occurrences)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]RenameEdit, 0, len(splices))
+	for _, sp := range splices {
+		out = append(out, RenameEdit{Doc: sp.doc, Span: sp.span, Text: sp.text})
+	}
+	return out, nil
+}
+
+// ProseUnread is the refusal of a rename of name that a prose body of doc may link and
+// that does not parse: the link would not follow the rename.
+func ProseUnread(doc, name string, err error) *Error {
+	return &Error{Failure: FailureRenameReferenced, Message: fmt.Sprintf(
+		"a prose body in %s links %s and cannot be read (%v): the link would not follow the rename",
+		doc, name, err)}
+}
+
 // asciiDocReadsBack refuses a rename an AsciiDoc link would not follow: the converter must
 // read the renamed target where the rewritten body writes that link, whatever its other links read.
-func (m Model) asciiDocReadsBack(i int, op Operation, occurrences []occurrence, splices []splice) error {
-	ctx := m.Analysis.Context
-	if ctx == nil {
-		ctx = context.Background()
-	}
-	text := m.currentText()
+func asciiDocReadsBack(ctx context.Context, text source.Lookup, own string, i int, op Operation, occurrences []occurrence, splices []splice) error {
 	checked := map[proseDestination]bool{}
 	links := map[proseDestination][]occurrence{}
 	var order []proseDestination
@@ -113,12 +162,12 @@ func (m Model) asciiDocReadsBack(i int, op Operation, occurrences []occurrence, 
 		comment := text(body.doc, bodyOf(occurrences, body))
 		before, err := docplan.AsciiDocTargets(ctx, comment)
 		if err != nil {
-			return m.asciiDocUnread(ctx, i, op, body.doc, err)
+			return asciiDocUnread(ctx, i, op, body.doc, err)
 		}
 		inBody := make([]splice, 0, len(splices))
 		for _, sp := range splices {
 			at := sp.span.Offset - body.offset
-			if sp.document(m.Source.Name()) == body.doc && at >= 0 && at+sp.span.Len <= len(comment) {
+			if sp.document(own) == body.doc && at >= 0 && at+sp.span.Len <= len(comment) {
 				inBody = append(inBody, sp)
 			}
 		}
@@ -129,7 +178,7 @@ func (m Model) asciiDocReadsBack(i int, op Operation, occurrences []occurrence, 
 		}
 		read, err := docplan.AsciiDocTargets(ctx, comment)
 		if err != nil || len(read) != len(before) {
-			return m.asciiDocUnread(ctx, i, op, body.doc, err)
+			return asciiDocUnread(ctx, i, op, body.doc, err)
 		}
 		for _, occ := range links[body] {
 			// The link is the same one of the body's links before and after, by its place among them.
@@ -138,7 +187,7 @@ func (m Model) asciiDocReadsBack(i int, op Operation, occurrences []occurrence, 
 			want := strings.TrimSpace(renamedText(op.NewName, occ, occurrences))
 			start, stop := rewrittenSpan(occ.link.Destination, inBody)
 			if nth < 0 || read[nth].Target != want || read[nth].At < start-body.offset || read[nth].At >= stop-body.offset {
-				return m.asciiDocUnread(ctx, i, op, body.doc, nil)
+				return asciiDocUnread(ctx, i, op, body.doc, nil)
 			}
 		}
 	}
@@ -147,7 +196,7 @@ func (m Model) asciiDocReadsBack(i int, op Operation, occurrences []occurrence, 
 
 // asciiDocUnread is the refusal of a rename whose rewritten AsciiDoc body does not read
 // its links as the rename wrote them, or the context's error when the conversion was stopped.
-func (m Model) asciiDocUnread(ctx context.Context, i int, op Operation, doc string, err error) error {
+func asciiDocUnread(ctx context.Context, i int, op Operation, doc string, err error) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -328,9 +377,7 @@ func (m Model) proseReferences(r *resolve.Resolver, sem *semantics.Model, rootSc
 		}
 		refs, body, err := docplan.ProseReferences(ctx, m.Index, sem, r, rep, text)
 		if err != nil && docplan.LinksWrite(body, sym.Name) {
-			return nil, &Error{Failure: FailureRenameReferenced, Message: fmt.Sprintf(
-				"a prose body in %s links %s and cannot be read (%v): the link would not follow the rename",
-				rep.DocName, sym.Name, err)}
+			return nil, ProseUnread(rep.DocName, sym.Name, err)
 		}
 		out = append(out, refs...)
 	}

@@ -67,7 +67,7 @@ func (s *Server) renameEdit(target renameTarget, newName string) (*protocol.Work
 	// reference at the same span, and clients reject overlapping edits.
 	edited := map[uri.URI]map[source.Span]bool{}
 	posOf := map[string]positions{}
-	addEdit := func(docName string, content []byte, span source.Span) {
+	addEdit := func(docName string, content []byte, span source.Span, text string) {
 		uri := nameToURI(docName)
 		if edited[uri] == nil {
 			edited[uri] = map[source.Span]bool{}
@@ -83,22 +83,22 @@ func (s *Server) renameEdit(target renameTarget, newName string) (*protocol.Work
 		}
 		changes[uri] = append(changes[uri], protocol.TextEdit{
 			Range:   pos.rangeOf(span),
-			NewText: newName,
+			NewText: text,
 		})
 	}
 
 	// The declaration itself.
 	declDoc := s.ws.Document(target.sym.DocName)
-	addEdit(target.sym.DocName, declDoc.Content, target.declSpan)
+	addEdit(target.sym.DocName, declDoc.Content, target.declSpan, newName)
 
 	// Every segment, in every document, that writes this name of target: an alias
 	// use is rewritten by renaming the alias and not by renaming its target.
-	refs, err := s.ws.NameReferencesTo(target.sym, target.name)
+	refs, err := s.ws.RenameEdits(target.sym, target.name, newName)
 	if err != nil {
 		return nil, err
 	}
 	for _, ref := range refs {
-		addEdit(ref.Doc, ref.Content, ref.Span)
+		addEdit(ref.Doc, ref.Content, ref.Span, ref.Text)
 	}
 	return &protocol.WorkspaceEdit{Changes: changes}, nil
 }

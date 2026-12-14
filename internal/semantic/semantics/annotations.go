@@ -2772,10 +2772,13 @@ func (m *Model) successionEndTarget(sym, owner *symbols.Symbol, end ActionSucces
 		}
 	}
 	// `then assign x := 1;` sequences the statement itself, which the structure
-	// reflects as a node of the owner's body (statementNodes).
-	for _, statement := range m.statementNodes(owner) {
-		if statement.Decl == end.Node {
-			return statement, false
+	// reflects as a node of the owner's body (statementNodes); a decision's branch is a
+	// transition owning its succession, which leaves a node of the body the branch is written in.
+	for body := owner; body != nil; body = m.statementOwner(body) {
+		for _, statement := range m.statementNodes(body) {
+			if statement.Decl == end.Node {
+				return statement, false
+			}
 		}
 	}
 	// `then done;` and `first start;` reach the library's done and start the
@@ -2975,6 +2978,10 @@ func ReflectiveDirection(sym *symbols.Symbol) (ast.FeatureDirection, bool) {
 	}
 	if isWrittenLoopBody(sym) || isWrittenBranch(sym) {
 		// A loop's body is its parameter (SysML.xtext ActionBodyParameterMember).
+		return ast.DirIn, true
+	}
+	if IsMessageEnd(sym) {
+		// A message's `from` and `to` events are its parameters (SysML.xtext MessageEventMember; KerML 8.3.4.6.4 parameterDirection).
 		return ast.DirIn, true
 	}
 	if sym != nil && sym.Recorded() {

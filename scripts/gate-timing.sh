@@ -35,6 +35,7 @@ for part in "${parts[@]}"; do
     ''|.) continue ;;
     ..) die "GATE_TIMING_TMP must not contain '..': $rel" ;;
     *[!A-Za-z0-9._-]*) die "GATE_TIMING_TMP has an unsupported component: $part" ;;
+    *) ;;
   esac
   base="$base/$part"
 done

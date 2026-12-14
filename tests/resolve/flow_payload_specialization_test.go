@@ -92,3 +92,49 @@ func TestBareFlowPayloadNamesAFeatureTheFlowInherits(t *testing.T) {
 		})
 	}
 }
+
+// A flow that owns ends reads a redefinition target from its generals alone, so a name its general has
+// redefined stays unresolved; a flow or message owning none still reads it from the library message.
+func TestAFlowOwningEndsDoesNotReadARedefinedNameFromTheLibraryMessage(t *testing.T) {
+	for flow, unresolved := range map[string]string{
+		"flow f :> g of x :>> payload from a.o to b.i;":                                     "payload",
+		"succession flow f :> s of x :>> payload from a.o to b.i;":                          "payload",
+		"flow f :> g from a.o to b.i { in event occurrence e :>> sourceEvent; }":            "sourceEvent",
+		"flow f :> g from a.o to b.i { in event occurrence e :>> targetEvent; }":            "targetEvent",
+		"flow f :> mg of x :>> payload from a.o to b.i;":                                    "",
+		"flow f :> g { ref item x :>> payload; }":                                           "",
+		"flow f :> g { in event occurrence e :>> sourceEvent; }":                            "",
+		"message m :> mg of y :>> payload;":                                                 "",
+		"message m :> mg of y :>> payload from a to b;":                                     "",
+		"message m :> g { ref item x :>> payload; in event occurrence e :>> targetEvent; }": "",
+	} {
+		t.Run(flow, func(t *testing.T) {
+			diags := resolvedWithModel(t, `package P {
+	item def Fuel;
+	part def V {
+		part a { out o : Fuel; }
+		part b { in i : Fuel; }
+		flow g of c2 :>> payload from a.o to b.i {
+			in event occurrence s :>> sourceEvent;
+			in event occurrence t :>> targetEvent;
+		}
+		succession flow s of c2 :>> payload from a.o to b.i;
+		message mg of c2 :>> payload from a to b;
+		`+flow+`
+	}
+}`)
+			var got []string
+			for _, diag := range diags {
+				if strings.Contains(diag, "unresolved reference") {
+					got = append(got, diag)
+				}
+			}
+			if unresolved == "" && len(got) != 0 {
+				t.Errorf("diagnostics = %q, want none", got)
+			}
+			if unresolved != "" && (len(got) != 1 || !strings.Contains(got[0], "unresolved reference: "+unresolved)) {
+				t.Errorf("diagnostics = %q, want %s unresolved", got, unresolved)
+			}
+		})
+	}
+}

@@ -45,49 +45,55 @@ func (g *group) registerImportDiagram(s *mcp.Server) {
 			var err error
 			resp, err = g.svc.ImportDiagram(g.underRoot(ctx), req)
 			return resp, err
-		}, func() string {
-			var b strings.Builder
-			b.WriteString(errorText(resp.GetError()))
-			fmt.Fprintf(&b, "%s: %d edit(s)\n", resp.GetView(), len(resp.GetEdits()))
-			for _, e := range resp.GetEdits() {
-				target := e.GetTarget()
-				if target == "" {
-					target = "the page"
-				}
-				switch e.GetKind() {
-				case "add", "connect", "delete":
-					fmt.Fprintf(&b, "  %s\n", target)
-					continue
-				}
-				if e.GetNewName() != "" {
-					fmt.Fprintf(&b, "  %s %s to %s\n", e.GetKind(), target, e.GetNewName())
-					continue
-				}
-				fmt.Fprintf(&b, "  %s about %s\n", e.GetKind(), target)
-			}
-			for _, name := range resp.GetUnmatched() {
-				fmt.Fprintf(&b, "  %s is not in the rendering; its cell is not imported\n", name)
-			}
-			for _, cell := range resp.GetUnknown() {
-				fmt.Fprintf(&b, "  cell %s names no element; it is not imported\n", cell)
-			}
-			for _, name := range resp.GetDeleted() {
-				fmt.Fprintf(&b, "  %s was deleted from the file; the element stays in the model\n", name)
-			}
-			for _, notice := range resp.GetNotices() {
-				fmt.Fprintf(&b, "  %s\n", notice)
-			}
-			if resp.GetModelHash() != "" {
-				fmt.Fprintf(&b, "model hash %s\n", resp.GetModelHash())
-			}
-			b.WriteString(diagnosticsText(resp.GetDiagnostics()))
-			for _, d := range resp.GetDocuments() {
-				fmt.Fprintf(&b, "--- %s\n%s", d.GetName(), d.GetContent())
-				if !strings.HasSuffix(d.GetContent(), "\n") {
-					b.WriteByte('\n')
-				}
-			}
-			return b.String()
-		})
+		}, func() string { return importDiagramText(resp) })
 	})
+}
+
+// importDiagramText is the import's outcome as text: the edits, the cells left alone and why, then the edited documents.
+func importDiagramText(resp *pb.ImportDiagramResponse) string {
+	var b strings.Builder
+	b.WriteString(errorText(resp.GetError()))
+	fmt.Fprintf(&b, "%s: %d edit(s)\n", resp.GetView(), len(resp.GetEdits()))
+	for _, e := range resp.GetEdits() {
+		fmt.Fprintf(&b, "  %s\n", importEditText(e))
+	}
+	for _, name := range resp.GetUnmatched() {
+		fmt.Fprintf(&b, "  %s is not in the rendering; its cell is not imported\n", name)
+	}
+	for _, cell := range resp.GetUnknown() {
+		fmt.Fprintf(&b, "  cell %s names no element; it is not imported\n", cell)
+	}
+	for _, name := range resp.GetDeleted() {
+		fmt.Fprintf(&b, "  %s was deleted from the file; the element stays in the model\n", name)
+	}
+	for _, notice := range resp.GetNotices() {
+		fmt.Fprintf(&b, "  %s\n", notice)
+	}
+	if resp.GetModelHash() != "" {
+		fmt.Fprintf(&b, "model hash %s\n", resp.GetModelHash())
+	}
+	b.WriteString(diagnosticsText(resp.GetDiagnostics()))
+	for _, d := range resp.GetDocuments() {
+		fmt.Fprintf(&b, "--- %s\n%s", d.GetName(), d.GetContent())
+		if !strings.HasSuffix(d.GetContent(), "\n") {
+			b.WriteByte('\n')
+		}
+	}
+	return b.String()
+}
+
+// importEditText words one applied edit; a structural one states what it does as its target.
+func importEditText(e *pb.DiagramEdit) string {
+	target := e.GetTarget()
+	if target == "" {
+		target = "the page"
+	}
+	switch e.GetKind() {
+	case "add", "connect", "delete":
+		return target
+	}
+	if e.GetNewName() != "" {
+		return fmt.Sprintf("%s %s to %s", e.GetKind(), target, e.GetNewName())
+	}
+	return fmt.Sprintf("%s about %s", e.GetKind(), target)
 }

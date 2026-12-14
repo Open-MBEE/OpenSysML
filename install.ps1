@@ -215,6 +215,15 @@ if (-not $ReleasesApi -and $BaseUrl -match '^https://github\.com/([^/]+/[^/]+)/r
     $ReleasesApi = "https://api.github.com/repos/$($Matches[1])/releases?per_page=100"
 }
 
+function Get-StableVersion($Release) {
+    # The version of one entry of the releases list when it is a stable release
+    # tagged vX.Y.Z; nothing for a pre-release, a draft or anything else.
+    if ($Release -isnot [System.Management.Automation.PSCustomObject]) { return }
+    if ($Release.PSObject.Properties['prerelease'] -and $Release.prerelease) { return }
+    if ($Release.PSObject.Properties['draft'] -and $Release.draft) { return }
+    if ($Release.PSObject.Properties['tag_name'] -and "$($Release.tag_name)" -match '^v(\d+\.\d+\.\d+)$') { [version]$Matches[1] }
+}
+
 function Get-EarlierRelease([string]$Latest) {
     # The stable release tags the releases API lists below $Latest, newest version
     # first; $null when they cannot be listed. Pre-releases and nightlies are never a fallback.
@@ -231,12 +240,7 @@ function Get-EarlierRelease([string]$Latest) {
     } catch {
         return $null
     }
-    $versions = @(foreach ($release in @($releases)) {
-        if ($release -isnot [System.Management.Automation.PSCustomObject]) { continue }
-        if ($release.PSObject.Properties['prerelease'] -and $release.prerelease) { continue }
-        if ($release.PSObject.Properties['draft'] -and $release.draft) { continue }
-        if ($release.PSObject.Properties['tag_name'] -and "$($release.tag_name)" -match '^v(\d+\.\d+\.\d+)$') { [version]$Matches[1] }
-    })
+    $versions = @(foreach ($release in @($releases)) { Get-StableVersion $release })
     # The comma keeps an empty list an empty list: listed, with nothing earlier in it.
     return , @($versions | Where-Object { $_ -lt $ceiling } | Sort-Object -Descending -Unique | ForEach-Object { "v$_" })
 }

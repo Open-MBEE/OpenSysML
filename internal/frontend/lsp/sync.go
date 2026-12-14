@@ -27,7 +27,7 @@ func (s *Server) DidOpen(ctx context.Context, params *protocol.DidOpenTextDocume
 	before := s.ws.Generation()
 	s.debugEdit(ctx, "", func() {
 		s.ws.Open(name, []byte(params.TextDocument.Text), int(params.TextDocument.Version))
-		s.indexOpenedDirectory(name)
+		s.indexOpenedDirectory(ctx, name)
 	})
 	s.publishDiagnostics(ctx, name)
 	if s.ws.Generation() != before {

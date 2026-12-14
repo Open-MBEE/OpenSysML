@@ -278,24 +278,12 @@ func (s *drawioStructure) deletions() {
 	if s.exportOmits() {
 		return
 	}
-	kept := map[string]bool{}
+	d := &drawioDeletions{s: s, kept: map[string]bool{}, seen: map[Origin]bool{}, drawn: s.keptLineOrigins(), names: map[string]bool{}}
 	for i := range m.file.Cells {
 		if cell := &m.file.Cells[i]; cell.Vertex && cell.FQN != "" {
-			kept[cell.FQN] = true
+			d.kept[cell.FQN] = true
 		}
 	}
-	var lines, elements []DrawioStructure
-	seen := map[Origin]bool{}
-	// drawn are the declarations a line the file kept still draws: one drawn as several lines keeps the rest.
-	drawn := map[Origin]bool{}
-	for i := range m.base.Cells {
-		if base := &m.base.Cells[i]; base.Edge && m.matched[base.ID] {
-			if edge, ok := s.edge(base); ok && edge.Origin.Located() {
-				drawn[edge.Origin] = true
-			}
-		}
-	}
-	names := map[string]bool{}
 	for i := range m.base.Cells {
 		base := &m.base.Cells[i]
 		if m.matched[base.ID] {
@@ -303,74 +291,129 @@ func (s *drawioStructure) deletions() {
 		}
 		switch {
 		case base.Edge && base.Kind != "":
-			label := m.edgeLabel(base, m.base)
-			edge, ok := s.edge(base)
-			if !ok {
-				continue
-			}
-			if moved := m.file.Cell(base.ID); moved != nil && moved.Edge {
-				if !s.endDeleted(base) || m.file.Cell(moved.Source) != nil && m.file.Cell(moved.Target) != nil {
-					s.notice("%s is attached to other ends in the file: a re-attached line is not imported, and nothing is deleted", label)
-					continue
-				}
-				// A line draw.io left with a loose end where its end was deleted is deleted with that end.
-				if at := slices.Index(m.out.Unmatched, m.edgeLabel(moved, m.file)); at >= 0 {
-					m.out.Unmatched = slices.Delete(m.out.Unmatched, at, at+1)
-				}
-			}
-			if !drawioDeclaredEdges[edge.Kind] {
-				if !s.endDeleted(base) {
-					s.notice("%s was deleted from the file: the line is read off the declaration of one of its ends, which states it, so nothing is deleted", label)
-				}
-				continue
-			}
-			if !edge.Origin.Located() || edge.InheritedBy.Located() {
-				s.notice("%s was deleted from the file: the rendering names no declaration of its own for it here, so nothing is deleted", label)
-				continue
-			}
-			if seen[edge.Origin] {
-				continue
-			}
-			seen[edge.Origin] = true
-			if drawn[edge.Origin] {
-				s.notice("%s was deleted from the file: its declaration draws other lines the file kept, so nothing is deleted", label)
-				continue
-			}
-			name := m.w.siteName(edge.Origin)
-			if name == "" {
-				s.notice("%s was deleted from the file: its declaration has no name for the model editor to delete it by, so nothing is deleted", label)
-				continue
-			}
-			names[name] = true
-			lines = append(lines, DrawioStructure{Kind: DrawioDelete, Cell: base.ID, Target: name, Origin: edge.Origin, deleted: label})
+			d.line(base)
 		case base.FQN != "" && base.Vertex:
-			if kept[base.FQN] || names[base.FQN] {
-				continue
-			}
-			origin, _ := m.originOf(base.ID)
-			node := m.nodes[base.ID]
-			if !origin.Located() || m.w.siteName(origin) != base.FQN || node != nil && node.InheritedBy.Located() || m.targetName(base, base) != base.FQN {
-				s.notice("%s was deleted from the file: it is drawn here as a member another element inherits or shows, not where it is declared, so nothing is deleted", base.FQN)
-				kept[base.FQN] = true
-				continue
-			}
-			names[base.FQN] = true
-			elements = append(elements, DrawioStructure{Kind: DrawioDelete, Cell: base.ID, Target: base.FQN, Origin: origin, deleted: base.FQN})
+			d.element(base)
 		}
 	}
+	s.out = append(s.out, d.outermost()...)
+}
+
+// outermost lists the deletions, lines before elements in name order, leaving out what is
+// declared in a deleted element: it goes with that element.
+func (d *drawioDeletions) outermost() []DrawioStructure {
 	gone := map[string]bool{}
-	for _, e := range elements {
+	for _, e := range d.elements {
 		gone[e.Target] = true
 	}
-	outer := func(e DrawioStructure) bool { return !drawioWithinAny(e.Target, gone) }
-	sort.SliceStable(elements, func(i, j int) bool { return elements[i].Target < elements[j].Target })
-	for _, group := range [][]DrawioStructure{lines, elements} {
-		for _, e := range group {
-			if outer(e) {
-				s.out = append(s.out, e)
-			}
+	sort.SliceStable(d.elements, func(i, j int) bool { return d.elements[i].Target < d.elements[j].Target })
+	var out []DrawioStructure
+	for _, e := range slices.Concat(d.lines, d.elements) {
+		if !drawioWithinAny(e.Target, gone) {
+			out = append(out, e)
 		}
 	}
+	return out
+}
+
+// keptLineOrigins are the declarations a line the file kept still draws.
+func (s *drawioStructure) keptLineOrigins() map[Origin]bool {
+	m := s.m
+	drawn := map[Origin]bool{}
+	for i := range m.base.Cells {
+		base := &m.base.Cells[i]
+		if !base.Edge || !m.matched[base.ID] {
+			continue
+		}
+		if edge, ok := s.edge(base); ok && edge.Origin.Located() {
+			drawn[edge.Origin] = true
+		}
+	}
+	return drawn
+}
+
+// drawioDeletions collects what the file deleted: the lines and the elements, apart.
+type drawioDeletions struct {
+	s *drawioStructure
+	// kept are the elements a cell of the file still draws, or that are drawn where they are not declared.
+	kept map[string]bool
+	seen map[Origin]bool
+	// drawn are the declarations a line the file kept still draws: one drawn as several lines keeps the rest.
+	drawn map[Origin]bool
+	// names are the declarations already deleted, by name.
+	names           map[string]bool
+	lines, elements []DrawioStructure
+}
+
+// line deletes the declaration of a baseline line the file dropped, or says why nothing is deleted.
+func (d *drawioDeletions) line(base *DrawioCell) {
+	s, m := d.s, d.s.m
+	label := m.edgeLabel(base, m.base)
+	edge, ok := s.edge(base)
+	if !ok || !d.detached(base, label) {
+		return
+	}
+	if !drawioDeclaredEdges[edge.Kind] {
+		if !s.endDeleted(base) {
+			s.notice("%s was deleted from the file: the line is read off the declaration of one of its ends, which states it, so nothing is deleted", label)
+		}
+		return
+	}
+	if !edge.Origin.Located() || edge.InheritedBy.Located() {
+		s.notice("%s was deleted from the file: the rendering names no declaration of its own for it here, so nothing is deleted", label)
+		return
+	}
+	if d.seen[edge.Origin] {
+		return
+	}
+	d.seen[edge.Origin] = true
+	if d.drawn[edge.Origin] {
+		s.notice("%s was deleted from the file: its declaration draws other lines the file kept, so nothing is deleted", label)
+		return
+	}
+	name := m.w.siteName(edge.Origin)
+	if name == "" {
+		s.notice("%s was deleted from the file: its declaration has no name for the model editor to delete it by, so nothing is deleted", label)
+		return
+	}
+	d.names[name] = true
+	d.lines = append(d.lines, DrawioStructure{Kind: DrawioDelete, Cell: base.ID, Target: name, Origin: edge.Origin, deleted: label})
+}
+
+// detached reports whether the file no longer draws a baseline line: one it re-attached to other ends is
+// not deleted, and one draw.io left with a loose end where its end was deleted is deleted with that end.
+func (d *drawioDeletions) detached(base *DrawioCell, label string) bool {
+	s, m := d.s, d.s.m
+	moved := m.file.Cell(base.ID)
+	if moved == nil || !moved.Edge {
+		return true
+	}
+	if !s.endDeleted(base) || m.file.Cell(moved.Source) != nil && m.file.Cell(moved.Target) != nil {
+		s.notice("%s is attached to other ends in the file: a re-attached line is not imported, and nothing is deleted", label)
+		return false
+	}
+	if at := slices.Index(m.out.Unmatched, m.edgeLabel(moved, m.file)); at >= 0 {
+		m.out.Unmatched = slices.Delete(m.out.Unmatched, at, at+1)
+	}
+	return true
+}
+
+// element deletes the element of a baseline shape none of whose cells the file kept, when it is drawn
+// where it is declared.
+func (d *drawioDeletions) element(base *DrawioCell) {
+	s, m := d.s, d.s.m
+	if d.kept[base.FQN] || d.names[base.FQN] {
+		return
+	}
+	origin, _ := m.originOf(base.ID)
+	node := m.nodes[base.ID]
+	if !origin.Located() || m.w.siteName(origin) != base.FQN || node != nil && node.InheritedBy.Located() || m.targetName(base, base) != base.FQN {
+		s.notice("%s was deleted from the file: it is drawn here as a member another element inherits or shows, not where it is declared, so nothing is deleted", base.FQN)
+		d.kept[base.FQN] = true
+		return
+	}
+	d.names[base.FQN] = true
+	d.elements = append(d.elements, DrawioStructure{Kind: DrawioDelete, Cell: base.ID, Target: base.FQN, Origin: origin, deleted: base.FQN})
 }
 
 // exportOmits reports, with a notice, that cells are missing from a file not known to have been exported with the
@@ -414,121 +457,156 @@ type drawioShape struct {
 	unmatched  string
 }
 
-// shapes declares the element each shape the export did not write names: a shape drawn in draw.io labelled
+// addShapes declares the element each shape the export did not write names: a shape drawn in draw.io labelled
 // `«kind» name` or `kind name`, a named shape of the library, or a copy of an exported shape retyped to a name of its own.
 func (s *drawioStructure) addShapes() {
 	m := s.m
-	paired := map[*DrawioCell]bool{}
+	a := &drawioAdditions{s: s, paired: map[*DrawioCell]bool{}, taken: map[string]string{}}
 	for _, cell := range m.paired {
-		paired[cell] = true
+		a.paired[cell] = true
 	}
-	shapes := map[string]*drawioShape{}
+	s.shapes, s.shifts = map[string]*drawioShape{}, map[string]DrawioBox{}
 	var order []string
 	for i := range m.file.Cells {
 		cell := &m.file.Cells[i]
-		if !cell.Vertex || cell.Relative || paired[cell] {
-			continue
-		}
-		if parent := m.file.Cell(cell.Parent); parent != nil && parent.Edge {
-			continue // a label on a line
-		}
-		var shape *drawioShape
-		switch {
-		case cell.Kind == "" && m.base.Cell(cell.ID) == nil:
-			shape = s.drawnShape(cell)
-		case cell.Kind != "" && cell.FQN != "":
-			shape = s.copiedShape(cell)
-		}
-		if shape != nil {
-			shapes[cell.ID] = shape
+		if shape := a.shape(cell); shape != nil {
+			s.shapes[cell.ID] = shape
 			order = append(order, cell.ID)
 		}
 	}
-	s.shapes, s.shifts = shapes, map[string]DrawioBox{}
-	var owner func(id string, depth int) (string, int, bool)
-	owner = func(id string, depth int) (string, int, bool) {
-		cell := m.file.Cell(id)
-		for hops := 0; cell != nil && hops < len(m.file.Cells); hops++ {
-			parent := m.file.Cell(cell.Parent)
-			if parent == nil {
-				break
-			}
-			if shape := shapes[parent.ID]; shape != nil {
-				if depth >= len(m.file.Cells) {
-					return "", depth, false // the file nests its shapes in a cycle
-				}
-				within, d, ok := owner(parent.ID, depth+1)
-				if within == "" {
-					return shape.name, d, ok
-				}
-				return within + "::" + shape.name, d, ok
-			}
-			if parent.FQN != "" && parent.Vertex && paired[parent] {
-				return parent.FQN, depth, true
-			}
-			cell = parent
-		}
-		if shape := shapes[id]; shape != nil && shape.unmatched != "" {
-			// draw.io pastes a copy onto the page's layer wherever it is dropped: it is declared beside its original.
-			return drawioOwnerOf(shape.unmatched), depth, true
-		}
-		within, ok := s.canvasOwner()
-		return within, depth, ok
-	}
-	type placed struct {
-		DrawioStructure
-		depth int
-	}
-	var adds []placed
-	taken := map[string]string{}
 	for _, id := range order {
-		shape := shapes[id]
-		if holder := s.unreadHolder(shape.cell); holder != "" {
-			s.notice("cell %s (%s %s): it is drawn inside cell %s, which is not imported, so neither is this shape", id, shape.kind, shape.name, holder)
-			s.explained = append(s.explained, id)
-			continue
-		}
-		within, depth, ok := owner(id, 0)
-		if !ok {
-			s.notice("cell %s (%s %s): the view draws elements of no one namespace, so the shape names no owner; draw it inside the element that owns it", id, shape.kind, shape.name)
-			continue
-		}
-		fqn := shape.name
-		if within != "" {
-			fqn = within + "::" + shape.name
-		}
-		if other, dup := taken[fqn]; dup {
-			s.notice("cell %s (%s %s): cell %s already adds %s, so this shape adds nothing", id, shape.kind, shape.name, other, fqn)
-			continue
-		}
-		taken[fqn] = id
-		s.added[id], s.kinds[id] = fqn, shape.kind
-		add := DrawioStructure{Kind: DrawioAddMember, Cell: id, Owner: within, MemberKind: shape.kind, Name: shape.name, unmatched: shape.unmatched}
-		holder := m.file.Cell(shape.cell.Parent)
-		for hops := 0; holder != nil && shapes[holder.ID] == nil && !paired[holder] && hops < len(m.file.Cells); hops++ {
-			holder = m.file.Cell(holder.Parent)
-		}
-		if holder != nil && shapes[holder.ID] != nil {
-			add.uses = []string{holder.ID}
-		}
-		if shape.unmatched == "" {
-			add.unknown = id
-		}
-		adds = append(adds, placed{add, depth})
-		shift, ok := s.shift(m.file.Cell(shape.cell.Parent), within)
-		if ok && shape.cell.HasGeometry {
-			s.placed = append(s.placed, id)
-			s.shifts[id] = shift
-			box := fullBox(shape.cell)
-			layout := &semantics.Layout{X: box.X - shift.X, Y: box.Y - shift.Y, Width: box.Width, Height: box.Height, HasSize: true}
-			m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: id, Label: cmp.Or(shape.cell.Label, shape.cell.Value), FQN: fqn, Layout: layout, Moved: true})
-		}
+		a.add(id)
 	}
 	// An owner is declared before what is drawn inside it.
-	sort.SliceStable(adds, func(i, j int) bool { return adds[i].depth < adds[j].depth })
-	for _, add := range adds {
+	sort.SliceStable(a.adds, func(i, j int) bool { return a.adds[i].depth < a.adds[j].depth })
+	for _, add := range a.adds {
 		s.out = append(s.out, add.DrawioStructure)
 	}
+}
+
+// drawioAdditions collects the members the file's added shapes declare.
+type drawioAdditions struct {
+	s *drawioStructure
+	// paired are the file's cells the export wrote.
+	paired map[*DrawioCell]bool
+	// taken is the cell that adds each qualified name.
+	taken map[string]string
+	adds  []drawioPlacedAddition
+}
+
+// drawioPlacedAddition is an addition and how deep its shape nests in other added shapes.
+type drawioPlacedAddition struct {
+	DrawioStructure
+	depth int
+}
+
+// shape reads the shape a cell of the file adds, nil for a cell that adds none.
+func (a *drawioAdditions) shape(cell *DrawioCell) *drawioShape {
+	s, m := a.s, a.s.m
+	if !cell.Vertex || cell.Relative || a.paired[cell] {
+		return nil
+	}
+	if parent := m.file.Cell(cell.Parent); parent != nil && parent.Edge {
+		return nil // a label on a line
+	}
+	switch {
+	case cell.Kind == "" && m.base.Cell(cell.ID) == nil:
+		return s.drawnShape(cell)
+	case cell.Kind != "" && cell.FQN != "":
+		return s.copiedShape(cell)
+	}
+	return nil
+}
+
+// owner names the namespace the shape of a cell is declared in and how deep it nests in added shapes;
+// ok is false where the file names none.
+func (a *drawioAdditions) owner(id string, depth int) (string, int, bool) {
+	s, m := a.s, a.s.m
+	cell := m.file.Cell(id)
+	for hops := 0; cell != nil && hops < len(m.file.Cells); hops++ {
+		parent := m.file.Cell(cell.Parent)
+		if parent == nil {
+			break
+		}
+		if shape := s.shapes[parent.ID]; shape != nil {
+			return a.within(parent.ID, shape, depth)
+		}
+		if parent.FQN != "" && parent.Vertex && a.paired[parent] {
+			return parent.FQN, depth, true
+		}
+		cell = parent
+	}
+	if shape := s.shapes[id]; shape != nil && shape.unmatched != "" {
+		// draw.io pastes a copy onto the page's layer wherever it is dropped: it is declared beside its original.
+		return drawioOwnerOf(shape.unmatched), depth, true
+	}
+	within, ok := s.canvasOwner()
+	return within, depth, ok
+}
+
+// within names an added shape, the holder of another, qualified by its own owner.
+func (a *drawioAdditions) within(id string, shape *drawioShape, depth int) (string, int, bool) {
+	if depth >= len(a.s.m.file.Cells) {
+		return "", depth, false // the file nests its shapes in a cycle
+	}
+	within, d, ok := a.owner(id, depth+1)
+	if within == "" {
+		return shape.name, d, ok
+	}
+	return within + "::" + shape.name, d, ok
+}
+
+// add declares the member the shape of a cell adds and lays it out where the file draws it, or says why
+// the shape adds nothing.
+func (a *drawioAdditions) add(id string) {
+	s, m := a.s, a.s.m
+	shape := s.shapes[id]
+	if holder := s.unreadHolder(shape.cell); holder != "" {
+		s.notice("cell %s (%s %s): it is drawn inside cell %s, which is not imported, so neither is this shape", id, shape.kind, shape.name, holder)
+		s.explained = append(s.explained, id)
+		return
+	}
+	within, depth, ok := a.owner(id, 0)
+	if !ok {
+		s.notice("cell %s (%s %s): the view draws elements of no one namespace, so the shape names no owner; draw it inside the element that owns it", id, shape.kind, shape.name)
+		return
+	}
+	fqn := shape.name
+	if within != "" {
+		fqn = within + "::" + shape.name
+	}
+	if other, dup := a.taken[fqn]; dup {
+		s.notice("cell %s (%s %s): cell %s already adds %s, so this shape adds nothing", id, shape.kind, shape.name, other, fqn)
+		return
+	}
+	a.taken[fqn] = id
+	s.added[id], s.kinds[id] = fqn, shape.kind
+	add := DrawioStructure{Kind: DrawioAddMember, Cell: id, Owner: within, MemberKind: shape.kind, Name: shape.name, unmatched: shape.unmatched}
+	if holder := a.holder(shape.cell); holder != nil && s.shapes[holder.ID] != nil {
+		add.uses = []string{holder.ID}
+	}
+	if shape.unmatched == "" {
+		add.unknown = id
+	}
+	a.adds = append(a.adds, drawioPlacedAddition{add, depth})
+	shift, ok := s.shift(m.file.Cell(shape.cell.Parent), within)
+	if ok && shape.cell.HasGeometry {
+		s.placed = append(s.placed, id)
+		s.shifts[id] = shift
+		box := fullBox(shape.cell)
+		layout := &semantics.Layout{X: box.X - shift.X, Y: box.Y - shift.Y, Width: box.Width, Height: box.Height, HasSize: true}
+		m.out.Edits = append(m.out.Edits, DrawioEdit{Kind: DrawioEditLayout, Cell: id, Label: cmp.Or(shape.cell.Label, shape.cell.Value), FQN: fqn, Layout: layout, Moved: true})
+	}
+}
+
+// holder is the nearest cell around cell that is an added shape or one the export wrote.
+func (a *drawioAdditions) holder(cell *DrawioCell) *DrawioCell {
+	m := a.s.m
+	holder := m.file.Cell(cell.Parent)
+	for hops := 0; holder != nil && a.s.shapes[holder.ID] == nil && !a.paired[holder] && hops < len(m.file.Cells); hops++ {
+		holder = m.file.Cell(holder.Parent)
+	}
+	return holder
 }
 
 // shift is frameShift for an addition drawn in parent and declared in owner: what the writer adds to the Layout

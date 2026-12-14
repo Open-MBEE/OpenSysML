@@ -133,7 +133,7 @@ func TestFolderScanSkipsHiddenDirectories(t *testing.T) {
 	if err := os.WriteFile(hidden, []byte("package Hidden;\n"), 0o600); err != nil {
 		t.Fatalf("write hidden: %v", err)
 	}
-	s.loadFolder(dir)
+	s.loadFolder(context.Background(), dir)
 	if s.ws.Document(hidden) != nil {
 		t.Errorf("indexed %q, want hidden directories skipped", hidden)
 	}
