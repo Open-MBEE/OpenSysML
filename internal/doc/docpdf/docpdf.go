@@ -2,6 +2,7 @@ package docpdf
 
 import (
 	_ "embed" // for the //go:embed directives below
+	"errors"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -143,11 +144,10 @@ func Render(document *docir.Document, engine string, opts Options) ([]byte, erro
 	}
 	forms := docrender.DiagramOptions{Form: opts.DiagramForm, Unplaced: opts.Unplaced, Compartments: opts.Compartments, Roles: opts.Roles, Style: opts.Style, Show: opts.Show, LinkTemplate: opts.LinkTemplate}
 	forms.WithoutGraphviz = opts.DiagramForm == "" && !Graphviz{}.Available()
+	// A document the engine cannot draw and an engine that is not installed are
+	// both reported, so neither cause hides the other.
 	diagrams, err := docrender.Diagrams(document, forms)
-	if err != nil {
-		return nil, err
-	}
-	if err := converter.Available(); err != nil {
+	if err := errors.Join(err, converter.Available()); err != nil {
 		return nil, err
 	}
 	formulas := docrender.Formulas(document)

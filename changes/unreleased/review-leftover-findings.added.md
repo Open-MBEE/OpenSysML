@@ -1,0 +1,1 @@
+- `OPENSYSML_SMT_DIALECT` (`z3`, `cvc5` or `stdin`) states the arguments the SMT solver named by `OPENSYSML_SMT` is started with, for a wrapper or a renamed binary whose name does not say which solver it is; another value is refused. Unset, the executable's name decides as before.

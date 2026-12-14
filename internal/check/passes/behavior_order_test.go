@@ -160,3 +160,17 @@ func TestBehaviorOrderDoesNotFeatureNamespaceParserFixtures(t *testing.T) {
 		})
 	}
 }
+
+func TestBehaviorOrderSkipsASuccessionRecoveredWithoutAnEnd(t *testing.T) {
+	for _, src := range []string{
+		"package P { part def A { action a; then ; } }",
+		"package P { part def A { action a; then } }",
+		"package P { part def A { action a; action b; first a then ; } }",
+		"package P { part def A { action a; if true then ; } }",
+		"package P { part def A { then ; } }",
+	} {
+		if diags := constraintDiags(t, src); hasCode(diags, "succession-orders-nothing") {
+			t.Errorf("%q: diagnostics = %+v, want no order diagnostic for a succession with no target", src, diags)
+		}
+	}
+}

@@ -109,6 +109,10 @@ func (r *Renderer) classifyFilter(p *symbols.FilterPredicate, selected map[Kind]
 	}
 	switch p.Op {
 	case symbols.FilterClassify, symbols.FilterMetaClassify:
+		if p.Subject != nil {
+			// A test of a named element says nothing about the candidates' metaclass.
+			return "", false
+		}
 		kind, ok := r.metaclassGraph(p.TypeFQN)
 		if !ok {
 			return "", false

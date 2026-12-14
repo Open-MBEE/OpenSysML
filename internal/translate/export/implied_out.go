@@ -30,6 +30,8 @@ type ImpliedRecord struct {
 	// Element is the IRI the relationship is written as, and Metaclass its metaclass.
 	Element, Metaclass string
 	Constraint         semantics.ImpliedConstraint
+	// Entailed are the constraints the relationship satisfies beside the one requiring it.
+	Entailed []EntailedRecord
 	// Constrained is the IRI of the written element the constraint is stated of.
 	Constrained string
 }
@@ -312,6 +314,12 @@ func (w *impliedWriter) element(sym *symbols.Symbol) {
 	}
 }
 
+// EntailedRecord is a constraint an included relationship also satisfies, with the IRI of the written element it is stated of.
+type EntailedRecord struct {
+	Constraint  semantics.ImpliedConstraint
+	Constrained string
+}
+
 // record keeps the constraint requiring an included relationship; one no constraint requires is refused.
 func (w *impliedWriter) record(sym *symbols.Symbol, subject rdf.Term, metaclass string) bool {
 	e := w.e
@@ -329,8 +337,14 @@ func (w *impliedWriter) record(sym *symbols.Symbol, subject rdf.Term, metaclass 
 		}
 		return false
 	}
+	var entailed []EntailedRecord
+	for _, also := range e.reflection.model.EntailedConstraints(sym) {
+		if of, ok := w.term(writtenOwner(also.Constrained)); ok {
+			entailed = append(entailed, EntailedRecord{Constraint: also.ImpliedConstraint, Constrained: of.Value})
+		}
+	}
 	e.impliedRecords = append(e.impliedRecords, ImpliedRecord{
-		Element: subject.Value, Metaclass: metaclass, Constraint: constraint, Constrained: target.Value,
+		Element: subject.Value, Metaclass: metaclass, Constraint: constraint, Constrained: target.Value, Entailed: entailed,
 	})
 	return true
 }

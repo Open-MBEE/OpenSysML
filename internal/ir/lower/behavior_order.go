@@ -209,7 +209,9 @@ func behaviorOrderSyntaxEnds(decl ast.Node) (behaviorOrderSyntaxEnd, behaviorOrd
 		if n.TargetMember != nil {
 			right = n.TargetMember
 		}
-		return behaviorOrderSyntaxEnd{node: left}, behaviorOrderSyntaxEnd{node: right}, true
+		// A `then` the parser recovered with an end missing orders nothing.
+		complete := (n.Source != nil || n.SourceMember != nil) && (n.Target != nil || n.TargetMember != nil)
+		return behaviorOrderSyntaxEnd{node: left}, behaviorOrderSyntaxEnd{node: right}, complete
 	case *ast.ControlFlowEdge:
 		left, right := ast.Node(n.Source), ast.Node(n.Target)
 		if n.SourceMember != nil {
@@ -218,7 +220,9 @@ func behaviorOrderSyntaxEnds(decl ast.Node) (behaviorOrderSyntaxEnd, behaviorOrd
 		if n.TargetMember != nil {
 			right = n.TargetMember
 		}
-		return behaviorOrderSyntaxEnd{node: left}, behaviorOrderSyntaxEnd{node: right}, true
+		// A `then` the parser recovered with an end missing orders nothing.
+		complete := (n.Source != nil || n.SourceMember != nil) && (n.Target != nil || n.TargetMember != nil)
+		return behaviorOrderSyntaxEnd{node: left}, behaviorOrderSyntaxEnd{node: right}, complete
 	case *ast.TransitionMember:
 		return behaviorOrderSyntaxEnd{node: n.Source},
 			behaviorOrderSyntaxEnd{node: n.Target}, n.Target != nil

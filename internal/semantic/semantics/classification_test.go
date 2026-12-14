@@ -132,13 +132,14 @@ func TestClassificationWithoutAnElement(t *testing.T) {
 	}
 }
 
-// A classification writes its subject explicitly at runtime, which a filter
-// condition rejects — the same node is judged for the candidate either way.
-func TestClassificationWithAnExplicitSubjectIsNotAFilterCondition(t *testing.T) {
+// A classification writes its subject explicitly at runtime. A filter condition reads the
+// same node at the model level, where `seatBelt` is the feature itself, which no type
+// classifies (KerML 8.4.4.9.8 rule 3, 7.4.9.2).
+func TestClassificationWithAnExplicitSubjectIsFalseAsAFilterCondition(t *testing.T) {
 	m, op, root := classificationOf(t, metadataModel, "seatBelt @ Safety")
 	f := symbols.ElementFilter{Expr: op, Scope: root, Span: op.Span()}
-	if _, err := m.EvalElementFilter(f, sym(t, root, "seatBelt")); !errors.Is(err, ErrFilterUnevaluable) {
-		t.Fatalf("a filter condition takes no left operand, want ErrFilterUnevaluable, got %v", err)
+	if kept, err := m.EvalElementFilter(f, sym(t, root, "seatBelt")); err != nil || kept {
+		t.Fatalf("a filter condition classifies the feature, not its values, so it should not hold: %v err=%v", kept, err)
 	}
 	got, err := m.EvalClassification(root, op, sym(t, root, "seatBelt"))
 	if err != nil || !got {
@@ -160,7 +161,8 @@ func TestClassificationOfASubjectFromAnotherIndexGeneration(t *testing.T) {
 		{"Belt", "@Safety", true},
 		{"seatBelt", "@Safety", true},
 		{"airBag", "@Safety", true},
-		{"radio", "@Comfort", true},
+		// Comfort is stated `about` radio, which does not own it (KerML 8.3.4.8.15).
+		{"radio", "@Comfort", false},
 		{"Harness", "@Safety", true},
 		{"keylessEntry", "@Safety", false},
 		{"Belt", "@Comfort", false},

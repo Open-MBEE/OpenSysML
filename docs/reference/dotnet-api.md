@@ -117,6 +117,12 @@ refused before the call by a service without the `unit_system` capability (`Capa
 names the system it is reported in as `UnitSystem` on `Evaluation`, `Calculation`, `ActionRun`, `Analysis` and
 `Exploration`, null when none was named.
 
+`Model.MembersAsync(symbol)` fetches every member a symbol lists as a `Symbol`, each read as a feature
+of that symbol, so its `Metadata["direction"]` is the direction relative to it: `cmd`, declared `out` in
+`port def CmdPort`, reads `in` among the members of `port pIn : ~CmdPort`. `SymbolOptions.MemberOf` asks
+the same of one lookup. Both need `symbol_member_direction`: a listing from an older service states the
+declared direction, and `MemberOf` is refused with a `CapabilityException` before anything is sent.
+
 A `Symbol`'s `Members` are its `SymbolMember`s, own then inherited, each naming the type it is
 `InheritedFrom` (`symbol_members`); `SymbolOptions.IncludeLibraryMembers` lists the standard-library
 ones `WithheldLibraryMembers` otherwise counts, and `SymbolOptions.Lookup` (`Lookup`) states whether a

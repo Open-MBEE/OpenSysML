@@ -18,7 +18,7 @@ import (
 // name invisible to the first segment's lookup.
 func (r *Resolver) walkQualified(scope *symbols.Scope, qn *ast.QualifiedName, hide *refFilter) resolution {
 	if len(qn.Parts) == 0 {
-		return resolution{nil, false}
+		return resolution{}
 	}
 
 	// Single-segment qualified names (like type references) should use full
@@ -31,7 +31,7 @@ func (r *Resolver) walkQualified(scope *symbols.Scope, qn *ast.QualifiedName, hi
 		}
 		if !res.ok || r.AliasNamesNothing(res.sym) {
 			r.unresolved(scope, qn)
-			return resolution{nil, false}
+			return resolution{}
 		}
 		return res
 	}
@@ -57,7 +57,7 @@ func (r *Resolver) walkQualified(scope *symbols.Scope, qn *ast.QualifiedName, hi
 	}
 	if cur == nil {
 		r.unresolvedNamespace(scope, qn, first)
-		return resolution{nil, false}
+		return resolution{}
 	}
 	cur = r.resolvedPart(qn, 0, cur)
 
@@ -94,25 +94,25 @@ func (r *Resolver) walkQualifiedTail(scope *symbols.Scope, qn *ast.QualifiedName
 		var ok bool
 		all, ok = r.qualifiedSegment(scope, qn, cur, i, hide)
 		if !ok {
-			return resolution{nil, false}
+			return resolution{}
 		}
 		if i == last && r.startedFor == qn {
 			if all = r.membersReadingMarkers(cur, all, qn.Parts[i].Text, hide); len(all) == 0 {
 				r.unresolvedMember(scope, qn, cur, i)
-				return resolution{nil, false}
+				return resolution{}
 			}
 		}
 		if len(all) > 1 && !(i == last && r.invocationNames[qn]) {
 			r.ambiguous(qn, len(all))
-			return resolution{nil, false}
+			return resolution{}
 		}
 		cur = r.resolvedPart(qn, i, all[0])
 		if r.AliasNamesNothing(cur) {
 			r.unresolved(scope, qn)
-			return resolution{nil, false}
+			return resolution{}
 		}
 	}
-	return resolution{cur, true}
+	return resolution{sym: cur, ok: true}
 }
 
 // qualifiedSegment returns the members of cur that qn's segment i names, in

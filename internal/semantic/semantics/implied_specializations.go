@@ -50,6 +50,10 @@ func (m *Model) ImpliedSpecializations(sym *symbols.Symbol) []*symbols.Symbol {
 	if chain := m.ImpliedCrossedChain(sym); chain != nil {
 		candidates = append(candidates, chain)
 	}
+	// The chains a succession of a decision or merge node and a transition's payload parameter subset.
+	for _, positional := range m.impliedPositionalChains(sym) {
+		candidates = append(candidates, positional.chain)
+	}
 	// The ReferenceSubsetting of a source end written without one (checkTransitionUsageSuccessionSourceSpecialization, a `then`).
 	if source := m.impliedSuccessionSourceEnd(sym); source != nil {
 		candidates = append(candidates, source)

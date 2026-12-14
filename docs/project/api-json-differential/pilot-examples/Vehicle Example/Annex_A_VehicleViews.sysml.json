@@ -5,14 +5,14 @@
     "pilotLibraryElements": 330,
     "elements": {
       "matched": 6822,
-      "oursOnly": 1424,
+      "oursOnly": 1448,
       "pilotOnly": 4436,
       "pilotOnlyImplied": 1263,
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 109376,
-      "presentDifferent": 17274,
+      "presentEqual": 109377,
+      "presentDifferent": 17273,
       "oursMissing": 1671,
       "pilotMissing": 912,
       "absentBoth": 109140,
@@ -5097,7 +5097,7 @@
     "RequirementVerificationMembership.owningRelatedElement": [1,0,0,0,0,0,0],
     "RequirementVerificationMembership.owningRelationship": [0,0,0,0,1,0,0],
     "RequirementVerificationMembership.owningType": [1,0,0,0,0,0,0],
-    "RequirementVerificationMembership.referencedConstraint": [0,1,0,0,0,0,0],
+    "RequirementVerificationMembership.referencedConstraint": [1,0,0,0,0,0,0],
     "RequirementVerificationMembership.relatedElement": [1,0,0,0,0,0,0],
     "RequirementVerificationMembership.source": [1,0,0,0,0,0,0],
     "RequirementVerificationMembership.target": [1,0,0,0,0,0,0],

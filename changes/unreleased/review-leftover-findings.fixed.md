@@ -1,0 +1,8 @@
+- The open-order lint (`action-step-order-open`) is reported for an action whose own elements are sound when another element of the document has an error; it was dropped for the whole document.
+- A parser warning escalated to an error no longer hides a warning of another pass that has the same code at the same offset: only the parser's own warning, matched by code, span and message, is dropped.
+- `sysml -render-document -doc-form pdf` reports a document's refused diagrams and a missing converter together, where the diagram refusal hid the missing converter.
+- Lowering an action without a resolver refuses a succession that carries a metadata annotation with a `ProbabilityError`, where an `@Probability` was dropped and the branch read as unweighted. The fUML referee lowers through the workspace's resolver.
+- The `api-json` writer refuses a property of an element with no metaclass when the metaclasses declaring that property disagree on whether it is multi-valued (`type`), where it was written as a scalar.
+- A supertype query cut short by a resolution in progress no longer leaves a partial set of implied supertypes behind for the element.
+- The Node client sends the number `Infinity` as the unbounded value `*`, which needs the `infinity_value` capability, and refuses `NaN`, which is not a Real; both were sent as ordinary `real` values. `-Infinity` is still sent as the double it is, as the service sends it.
+- A redefinition whose target name was first read by a supertype query, before the document was resolved, is resolved against the redefined feature of the owner's general as it is otherwise; the earlier read could leave it reported as an unresolved reference.
