@@ -293,6 +293,19 @@ calc def Q :> Query {
 	}
 }
 
+// (2^54 - 1) / 2^54 rounds to 1 in binary64.
+func TestValuesEqualPreservesExactQuotients(t *testing.T) {
+	below, _ := semantics.FracValue(1<<54-1, 1<<54)
+	one := IntegerValue(1)
+	whole := RationalOf(semantics.RatOf(semantics.IntValue(1)))
+	if valuesEqual(RationalOf(below), one) || valuesEqual(whole, RationalOf(below)) {
+		t.Fatal("a quotient below one compared equal to one")
+	}
+	if !valuesEqual(whole, one) {
+		t.Fatal("the Rational and Integer values of one compared unequal")
+	}
+}
+
 // Two Integers beyond int64 are equal by magnitude, each evaluation holding
 // its own big integer, and differ from the Integer one away.
 func TestValuesEqualComparesWideIntegersByMagnitude(t *testing.T) {

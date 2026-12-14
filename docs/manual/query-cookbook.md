@@ -890,6 +890,11 @@ $ sysml cookbook.sysml -run-query "Cookbook::MassBudget root=Cookbook::telescope
   ...
 ```
 
+In both `expression` and `cell`, dividing two Integers gives an exact Rational.
+For example, if `row.count` is `2`, then `row.count / 3` is `2/3` and
+`row.count / 3 == 0` is false. Equality between Integers and Rationals
+compares their exact values, even when two values round to the same Real.
+
 Feature references name the declaring definition (`Subsystem::mass`,
 `Element::name`); a row element that lacks the feature makes the expression
 fail with a typed error naming the query, column and row — unless a `??`

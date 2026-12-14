@@ -104,6 +104,28 @@ calc def Margins :> Query {
 	}
 }
 
+func TestExecuteComputedIntegerDivision(t *testing.T) {
+	fixture := computedFixture(t, `
+calc def Ratios :> Query {
+	in root : Element;
+	Project(
+		source = Descendants(source = root, maxDepth = 1),
+		columns = (
+			Column(name = "ratio", expression = Subsystem::count / 3),
+			Column(name = "zero", cell = { in row : Subsystem; row.count / 3 == 0 })
+		)
+	)
+}
+`)
+	result := computedRows(t, fixture, "Ratios")
+	if got := cellBooleans(t, result, "zero"); !slices.EqualFunc(got, [][]bool{{false}, {false}}, slices.Equal) {
+		t.Errorf("zero = %v, want false for both 3/3 and 2/3", got)
+	}
+	if got := cellTexts(t, result, 0); !slices.Equal(got, []string{"1.0", "2/3"}) {
+		t.Errorf("ratios = %v, want [1.0 2/3]", got)
+	}
+}
+
 func TestExecuteOrdersAndGroupsByComputedColumns(t *testing.T) {
 	fixture := computedFixture(t, `
 calc def Ordered :> Query {

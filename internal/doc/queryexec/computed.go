@@ -631,13 +631,6 @@ func (e *executor) applyColumnOperator(
 				return Value{}, err
 			}
 			return IntegerOf(result), nil
-		case "/":
-			q, ok := semantics.IntDivTrunc(l, r)
-			if !ok {
-				return Value{}, e.columnError(
-					ErrorColumnDivisionByZero, column, row, expression.Origin(), operator, "")
-			}
-			return IntegerOf(q), nil
 		}
 	}
 	if exactKind(left.Kind()) && exactKind(right.Kind()) {
