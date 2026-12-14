@@ -293,6 +293,26 @@ calc def Q :> Query {
 	}
 }
 
+func TestExecuteCellAppendedTraversalDepth(t *testing.T) {
+	fixture := loadExecutionFixture(t, `
+part root { part a { part b { part c; } } }
+calc def Depth :> Query {
+	in depths : Rational[0..*];
+	Project(source = root, columns = (Column(name = "members", cell = { in row : Element;
+		Descendants(source = row, maxDepth = depths->SequenceFunctions::including(2)->SequenceFunctions::last()).name
+	})))
+}
+`)
+	half, _ := semantics.FracValue(1, 2)
+	result, err := fixture.execute(t, "Depth", Bindings{"depths": {RationalOf(half)}}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cellStrings(t, result, "members"); !slices.EqualFunc(got, [][]string{{"a", "b"}}, slices.Equal) {
+		t.Fatalf("members = %v, want two levels", got)
+	}
+}
+
 // (2^54 - 1) / 2^54 rounds to 1 in binary64.
 func TestValuesEqualPreservesExactQuotients(t *testing.T) {
 	below, _ := semantics.FracValue(1<<54-1, 1<<54)
