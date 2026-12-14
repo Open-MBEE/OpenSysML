@@ -65,6 +65,71 @@ the document model. It returns Markdown by default or standalone HTML with
 converter toolchain. The service must advertise `document_query`,
 `render_document`, and `render_document_html` for their corresponding calls.
 
+### Reading many values in one call
+
+`inline_query` runs a query expression that the model does not declare. A
+`Project` over the elements of interest reads many values in one request,
+where `eval` takes one request per value. Given this model:
+
+```sysml
+package Observatory {
+    private import ScalarValues::*;
+    metadata def Info { attribute code : Integer; }
+    part def Drive { attribute power : Real default 2.0; }
+    part def Subsystem {
+        attribute mass : Real;
+        attribute count : Integer default 1;
+        attribute total : Real = mass * count;
+    }
+    part telescope {
+        part mirror : Subsystem { attribute :>> mass = 10.0; @Info { code = 7; } }
+        part mount : Subsystem {
+            attribute :>> mass = 15.0;
+            attribute :>> count = 2;
+            part drive : Drive { attribute :>> power = 3.5; }
+        }
+        part cable;
+    }
+}
+```
+
+one query reads six values of each part of the telescope:
+
+```python
+result = model.run_document_query(inline_query="""
+    Project(
+        source = WhereType(
+            source = Descendants(source = Observatory::telescope, maxDepth = 1),
+            type = "PartUsage"),
+        properties = ("name", "mass", "total", "drive.power", "Info::code"),
+        tolerate = true,
+        columns = (Column(name = "massLbs",
+            expression = (Observatory::Subsystem::mass ?? 0.0) * 2.2))
+    )
+""")
+for row in result.rows:
+    print(row.element.id, row.cells)
+```
+
+```text
+Observatory::telescope::mirror (('mirror',), (10.0,), (10.0,), (), (7,), (22.0,))
+Observatory::telescope::mount (('mount',), (15.0,), (30.0,), (3.5,), (), (33.0,))
+Observatory::telescope::cable (('cable',), (), (), (), (), (0.0,))
+```
+
+Each cell is a sequence of values, empty where the element has none. A dotted
+property (`"drive.power"`) reads a feature of a nested member, `"Info::code"`
+reads what a metadata annotation binds, a `Column` computes a value per row,
+and `tolerate = true` leaves the cell empty for an element that lacks a
+feature (`cable`) instead of failing the query. A derived value is evaluated
+as seen from the row's element, through its redefinitions: `mount`'s `total`
+is `30.0`, the value `model.eval("total", subject="Observatory::telescope::mount")`
+answers. The [Query Cookbook](../../manual/query-cookbook.md#projection)
+describes what a projection reads, its
+[derived values](../../manual/query-cookbook.md#derived-values) and its
+[computed columns](../../manual/query-cookbook.md#computed-columns). The
+service must advertise `inline_document_query`.
+
 ## The answer as a view
 
 `as_view=True` on `query` and `run_document_query` also answers the selection
