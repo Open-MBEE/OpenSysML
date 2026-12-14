@@ -92,12 +92,9 @@ class ImportDiagramTest {
   @Test
   void aPageTheFileLacksAndAnEmptyFileAreRefused() {
     Model model = connection.parse(plant);
+    DiagramImportOptions otherPage = DiagramImportOptions.defaults().withView("PlantViews::other");
     ServiceException other =
-        assertThrows(
-            ServiceException.class,
-            () ->
-                model.importDiagram(
-                    export, DiagramImportOptions.defaults().withView("PlantViews::other")));
+        assertThrows(ServiceException.class, () -> model.importDiagram(export, otherPage));
     assertEquals(StatusCode.INVALID_ARGUMENT, other.status());
     assertTrue(other.getMessage().contains("PlantViews::other"), other.getMessage());
     ServiceException empty = assertThrows(ServiceException.class, () -> model.importDiagram(""));
@@ -160,13 +157,10 @@ class ImportDiagramTest {
                 .service("127.0.0.1", server.getAddress().getPort())
                 .build())) {
       Model model = new Model(older, "hash", List.of(), List.of());
+      DiagramImportOptions authoring = DiagramImportOptions.defaults().withStructure(true);
       assertEquals(
           Capabilities.IMPORT_DIAGRAM_STRUCTURE,
-          assertThrows(
-                  CapabilityException.class,
-                  () ->
-                      model.importDiagram(
-                          export, DiagramImportOptions.defaults().withStructure(true)))
+          assertThrows(CapabilityException.class, () -> model.importDiagram(export, authoring))
               .capability());
     } finally {
       server.stop(0);

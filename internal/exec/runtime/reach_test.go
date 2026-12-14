@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -128,7 +129,7 @@ func TestPathsToListsEveryAlias(t *testing.T) {
 		if !ok {
 			t.Fatalf("no object at %q", path)
 		}
-		got := ctx.PathsTo(root, target, bounds)
+		got := ctx.PathsTo(context.Background(), root, target, bounds)
 		if got.Truncated {
 			t.Errorf("%s: truncated", path)
 		}
@@ -136,7 +137,7 @@ func TestPathsToListsEveryAlias(t *testing.T) {
 			t.Errorf("paths to %q = %v, want %v", path, texts, want)
 		}
 	}
-	for _, steps := range ctx.PathsTo(root, byPath["fuelLine.supplier"], bounds).Steps {
+	for _, steps := range ctx.PathsTo(context.Background(), root, byPath["fuelLine.supplier"], bounds).Steps {
 		if len(steps) > 0 && steps[len(steps)-1].Object != byPath["fuelLine.supplier"] {
 			t.Errorf("path %s ends elsewhere", PathText(steps))
 		}
@@ -159,10 +160,10 @@ func TestPathsToHonoursBounds(t *testing.T) {
 			line = r.Object
 		}
 	}
-	if got := ctx.PathsTo(root, port, PathBounds{Paths: 1}); !got.Truncated || len(got.Steps) != 1 {
+	if got := ctx.PathsTo(context.Background(), root, port, PathBounds{Paths: 1}); !got.Truncated || len(got.Steps) != 1 {
 		t.Errorf("one path allowed: %d paths, truncated %v", len(got.Steps), got.Truncated)
 	}
-	if got := ctx.PathsTo(root, port, PathBounds{Depth: 2}); !got.Truncated || pathTexts(got)[0] != "fuelLine.supplier" {
+	if got := ctx.PathsTo(context.Background(), root, port, PathBounds{Depth: 2}); !got.Truncated || pathTexts(got)[0] != "fuelLine.supplier" {
 		t.Errorf("two steps allowed: %v, truncated %v", pathTexts(got), got.Truncated)
 	}
 	if got := ctx.Traverse(root, TraversalBounds{Objects: 3}); !got.Truncated || len(got.Reaches) != 3 {
@@ -170,7 +171,7 @@ func TestPathsToHonoursBounds(t *testing.T) {
 	}
 	// `fuelLine` is held by the root alone: cutting the deeper branches that
 	// never reach it hides no path.
-	if got := ctx.PathsTo(root, line, PathBounds{Depth: 1}); got.Truncated || len(got.Steps) != 1 {
+	if got := ctx.PathsTo(context.Background(), root, line, PathBounds{Depth: 1}); got.Truncated || len(got.Steps) != 1 {
 		t.Errorf("one step allowed to fuelLine: %v, truncated %v", pathTexts(got), got.Truncated)
 	}
 	// One step down, `pump` is reached before the tank it refers to is.
@@ -192,7 +193,7 @@ func TestPathsToIsBoundedOnARecursiveType(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := ctx.InstanceCount()
-	if got := ctx.PathsTo(root, root, PathBounds{Depth: 8}); got.Truncated || len(got.Steps) != 1 || len(got.Steps[0]) != 0 {
+	if got := ctx.PathsTo(context.Background(), root, root, PathBounds{Depth: 8}); got.Truncated || len(got.Steps) != 1 || len(got.Steps[0]) != 0 {
 		t.Errorf("paths to the root: %v, truncated %v", pathTexts(got), got.Truncated)
 	}
 	if ctx.InstanceCount() != before {
@@ -201,7 +202,7 @@ func TestPathsToIsBoundedOnARecursiveType(t *testing.T) {
 	reached := ctx.Traverse(root, TraversalBounds{})
 	walked := ctx.InstanceCount()
 	stranger := &Instance{ID: -1}
-	if got := ctx.PathsTo(root, stranger, PathBounds{Depth: 8}); got.Truncated || len(got.Steps) != 0 {
+	if got := ctx.PathsTo(context.Background(), root, stranger, PathBounds{Depth: 8}); got.Truncated || len(got.Steps) != 0 {
 		t.Errorf("paths to an object nothing holds: %v, truncated %v", pathTexts(got), got.Truncated)
 	}
 	if ctx.InstanceCount() != walked {
@@ -227,16 +228,16 @@ func TestPathsToSeesPastAnAliasUnderARepeatedType(t *testing.T) {
 		t.Fatal(err)
 	}
 	target := heldAt(t, ctx, root, "zeta", "b", "target")
-	if got := ctx.PathsTo(root, target, PathBounds{}); strings.Join(pathTexts(got), " ") != "zeta.b.target" || got.Truncated {
+	if got := ctx.PathsTo(context.Background(), root, target, PathBounds{}); strings.Join(pathTexts(got), " ") != "zeta.b.target" || got.Truncated {
 		t.Errorf("paths = %v, truncated %v", pathTexts(got), got.Truncated)
 	}
-	if got := ctx.PathsTo(root, target, PathBounds{Depth: 2}); len(got.Steps) != 0 || !got.Truncated {
+	if got := ctx.PathsTo(context.Background(), root, target, PathBounds{Depth: 2}); len(got.Steps) != 0 || !got.Truncated {
 		t.Errorf("two steps allowed: %v, truncated %v, want none and truncated", pathTexts(got), got.Truncated)
 	}
 	// `alpha.a` leads to `b`, which the guard kept the walk out of, but from
 	// `alpha.a` it cannot go on: the one path to `alpha.target` is complete.
 	other := heldAt(t, ctx, root, "alpha", "target")
-	if got := ctx.PathsTo(root, other, PathBounds{Depth: 2}); strings.Join(pathTexts(got), " ") != "alpha.target" || got.Truncated {
+	if got := ctx.PathsTo(context.Background(), root, other, PathBounds{Depth: 2}); strings.Join(pathTexts(got), " ") != "alpha.target" || got.Truncated {
 		t.Errorf("two steps allowed to alpha.target: %v, truncated %v", pathTexts(got), got.Truncated)
 	}
 }
@@ -288,10 +289,10 @@ func TestPathsToDecidesTruncationInOneWalk(t *testing.T) {
 		t.Fatalf("reached %d objects, want %d: %v", len(reached.Reaches), n+4, reachPaths(reached))
 	}
 	target := heldAt(t, ctx, root, "target")
-	if got := ctx.PathsTo(root, target, PathBounds{Depth: 1}); strings.Join(pathTexts(got), " ") != "target" || got.Truncated {
+	if got := ctx.PathsTo(context.Background(), root, target, PathBounds{Depth: 1}); strings.Join(pathTexts(got), " ") != "target" || got.Truncated {
 		t.Errorf("one step allowed to target: %v, truncated %v", pathTexts(got), got.Truncated)
 	}
-	if got := ctx.PathsTo(root, &Instance{ID: -1}, PathBounds{Depth: 1}); got.Truncated || len(got.Steps) != 0 {
+	if got := ctx.PathsTo(context.Background(), root, &Instance{ID: -1}, PathBounds{Depth: 1}); got.Truncated || len(got.Steps) != 0 {
 		t.Errorf("paths to an object nothing holds: %v, truncated %v", pathTexts(got), got.Truncated)
 	}
 }
@@ -312,10 +313,10 @@ func TestPathsToKeepsOutOfARecursiveTypeBelowACutoff(t *testing.T) {
 	reached := ctx.Traverse(root, TraversalBounds{})
 	walked := ctx.InstanceCount()
 	target := heldAt(t, ctx, root, "target")
-	if got := ctx.PathsTo(root, target, PathBounds{Depth: 1}); strings.Join(pathTexts(got), " ") != "target" || got.Truncated {
+	if got := ctx.PathsTo(context.Background(), root, target, PathBounds{Depth: 1}); strings.Join(pathTexts(got), " ") != "target" || got.Truncated {
 		t.Errorf("one step allowed to target: %v, truncated %v", pathTexts(got), got.Truncated)
 	}
-	if got := ctx.PathsTo(root, &Instance{ID: -1}, PathBounds{Depth: 1}); got.Truncated || len(got.Steps) != 0 {
+	if got := ctx.PathsTo(context.Background(), root, &Instance{ID: -1}, PathBounds{Depth: 1}); got.Truncated || len(got.Steps) != 0 {
 		t.Errorf("paths to an object nothing holds: %v, truncated %v", pathTexts(got), got.Truncated)
 	}
 	if ctx.InstanceCount() != walked {

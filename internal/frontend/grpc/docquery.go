@@ -365,9 +365,9 @@ func rowSetResponse(ctx context.Context, idx *symbols.Index, result *queryexec.R
 		response.Columns = append(response.Columns, &pb.DocumentQueryColumn{Name: column.Name()})
 	}
 	response.Rows = make([]*pb.DocumentQueryRow, 0, result.Len())
-	pace := pacedContext{ctx: ctx}
+	var pace cancellationPace
 	for i := range result.Len() {
-		if err := pace.step(); err != nil {
+		if err := pace.step(ctx); err != nil {
 			return nil, err
 		}
 		row := result.Row(i)

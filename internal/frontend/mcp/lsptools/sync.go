@@ -88,7 +88,7 @@ func registerSync(s *mcp.Server, h *Host) {
 			}
 			disk = seen
 		}
-		err = h.Server.DidOpen(ctx, &protocol.DidOpenTextDocumentParams{TextDocument: protocol.TextDocumentItem{
+		err = h.Server.DidOpen(indexing(ctx), &protocol.DidOpenTextDocumentParams{TextDocument: protocol.TextDocumentItem{
 			URI: ref.uri(), LanguageID: "sysml", Version: 1, Text: in.Text,
 		}})
 		if err != nil {
@@ -214,7 +214,7 @@ func (h *Host) holdText(ctx context.Context, ref docRef, proposed string) (func(
 		}
 		return func(ctx context.Context) error { return h.replace(ctx, ref.name, buffer) }, nil
 	}
-	err := h.Server.DidOpen(ctx, &protocol.DidOpenTextDocumentParams{TextDocument: protocol.TextDocumentItem{
+	err := h.Server.DidOpen(indexing(ctx), &protocol.DidOpenTextDocumentParams{TextDocument: protocol.TextDocumentItem{
 		URI: ref.uri(), LanguageID: "sysml", Version: 1, Text: proposed,
 	}})
 	if err != nil {

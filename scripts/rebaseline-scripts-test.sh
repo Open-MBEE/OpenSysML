@@ -75,7 +75,8 @@ check() {
 }
 
 ran() {
-	[[ "$(tr '\n' ' ' <"$work/$1/ran")" = "$2" ]]
+	local name=$1 want=$2
+	[[ "$(tr '\n' ' ' <"$work/$name/ran")" = "$want" ]]
 }
 
 # The control: a merged tree runs the branch's scripts until the script is run over it.
@@ -109,8 +110,9 @@ check "the tree to commit holds the branch's scripts and actions again" the_bran
 
 # refused <name> <file>: the script failed naming <file> and left the tree as the recorders did.
 refused() {
-	[[ "$status" != 0 ]] && [[ "$output" == *"the recorders changed files under"* ]] && [[ "$output" == *"$2"* ]] &&
-		[[ "$(cat "$work/$1/.github/actions/record/action.yml")" = "develop's action" ]]
+	local name=$1 file=$2
+	[[ "$status" != 0 ]] && [[ "$output" == *"the recorders changed files under"* ]] && [[ "$output" == *"$file"* ]] &&
+		[[ "$(cat "$work/$name/.github/actions/record/action.yml")" = "develop's action" ]]
 }
 
 repository rewritten

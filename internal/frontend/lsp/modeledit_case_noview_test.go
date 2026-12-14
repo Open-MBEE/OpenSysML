@@ -184,7 +184,7 @@ func TestApplyModelEditInNoViewRewritesACasesStatementInAnotherDocument(t *testi
 	tellChanged(t, s, statedURI, applied, 2)
 	redrawn := render(t, s, docURI, "#case")
 	for owner, n := range caseRoles(redrawn, "driver") {
-		if placed := n.X != nil && *n.X == 50; placed != (owner == "Trip" || owner == "Leaf") {
+		if (n.X != nil && *n.X == 50) != (owner == "Trip" || owner == "Leaf") {
 			t.Errorf("%s's driver = %+v, want Trip's and Leaf's alone at 50", owner, n)
 		}
 	}

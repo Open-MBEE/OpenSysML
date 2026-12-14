@@ -280,7 +280,8 @@ function nodeGroup(entry: PlacedNode, layout: CanvasLayout): SVGGElement {
   const proxy = entry.parent?.lifeline !== undefined;
   if (entry.lines.length > 0) {
     const placement = proxyLabelPlacement(entry);
-    const labelX = proxy ? placement.x : box.x + LABEL_PAD_X + (entry.shape === "actor" ? ACTOR_GLYPH.width + LABEL_PAD_X : 0);
+    const glyphWidth = entry.shape === "actor" ? ACTOR_GLYPH.width + LABEL_PAD_X : 0;
+    const labelX = proxy ? placement.x : box.x + LABEL_PAD_X + glyphWidth;
     const text = element("text", { x: String(labelX), y: String(proxy ? placement.y : box.y + LABEL_PAD_Y), class: "label" });
     entry.lines.forEach((line, i) => {
       let dy = 0;

@@ -571,18 +571,8 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 		return Value{}, err
 	}
 
-	// A pure body runs compiled unless the run is traced, which records every
-	// sub-expression, an argument is not a scalar, a bound object may answer
-	// a library constant the body reads before the library does, or the body
-	// reads the bindings enclosing it.
-	if ctx.compileCalcs && ctx.trace == nil && len(enclosing) == 0 && args.written == nil {
-		if compiled := ctx.compiledCalcOf(shape); compiled != nil &&
-			(!ctx.scheduling().ordersStatements() || !ctx.reordersTransitively(shape.Sym)) &&
-			(self == nil || !compiled.readsLibrary) {
-			if result, ran, err := compiled.invokeBoxed(ctx, args); ran {
-				return result, err
-			}
-		}
+	if result, ran, err := ctx.invokeCompiledCalc(shape, args, self, enclosing); ran {
+		return result, err
 	}
 
 	if err := ctx.enterCalc(shape.Name); err != nil {
@@ -631,27 +621,7 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 		ec.trace.recordCalculationEnter(shape.Kind, shape.Name)
 	}
 
-	site := calcBindingSite{occurrence: occurrence}
-	if args.written != nil {
-		// The usage's own bindings read the invoking evaluation and the inputs bound so
-		// far, within the invocation's own activation.
-		site.nested = args.written
-		site.nested.activation = activation
-		site.nested.pushFrame(locals)
-	}
-	if len(enclosing) > 0 {
-		// A default reads, of the bindings the usage is declared among, what it names where
-		// it is written, and none when inherited from a calc declared elsewhere.
-		site.reads = func(owner *symbols.Symbol, scope *symbols.Scope) *EvalContext {
-			read := ctx.writtenFrames(shape, owner, scope, enclosing)
-			if len(read) > 0 && &read[0] == &enclosing[0] {
-				return ec
-			}
-			own := *ec
-			own.frames = append(slices.Clip(read), ec.frames[len(ec.frames)-1])
-			return &own
-		}
-	}
+	site := ctx.calcBindingSiteOf(shape, ec, args, enclosing, occurrence)
 	if err := ctx.bindCalcParameters(shape, ec, args, callerScope, locals, site); err != nil {
 		if ec.trace != nil {
 			ec.trace.recordCalculationExitError(shape.Kind, shape.Name, err)
@@ -669,7 +639,7 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 			// A function value closes over its enclosing run alone.
 			stating = statingSite{frames: enclosing}
 		}
-		result, err = ctx.runCalcBody(shape, frame, callerScope, self, activation, enclosing, stating, args.hosting, occurrence)
+		result, err = ctx.runCalcBody(shape, frame, callerScope, enclosing, stating, args.hosting, occurrence)
 	}
 	if ec.trace != nil {
 		if err != nil {
@@ -682,6 +652,50 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 		return Value{}, calcFrame(shape.Kind, shape.Name, err)
 	}
 	return result, nil
+}
+
+// invokeCompiledCalc runs a pure body compiled, and reports whether it ran.
+func (ctx *Context) invokeCompiledCalc(shape *loadedCalc, args calcArgs, self *Instance, enclosing []frame) (Value, bool, error) {
+	// A traced run records every sub-expression, and a body reading the bindings enclosing it
+	// or bound to an argument that is no scalar is not compiled.
+	if !ctx.compileCalcs || ctx.trace != nil || len(enclosing) != 0 || args.written != nil {
+		return Value{}, false, nil
+	}
+	compiled := ctx.compiledCalcOf(shape)
+	// A bound object may answer a library constant the body reads before the library does.
+	if compiled == nil || self != nil && compiled.readsLibrary {
+		return Value{}, false, nil
+	}
+	if ctx.scheduling().ordersStatements() && ctx.reordersTransitively(shape.Sym) {
+		return Value{}, false, nil
+	}
+	return compiled.invokeBoxed(ctx, args)
+}
+
+// calcBindingSiteOf is where the parameters of an invocation of shape evaluating in ec bind.
+func (ctx *Context) calcBindingSiteOf(shape *loadedCalc, ec *EvalContext, args calcArgs, enclosing []frame, occurrence *calcOccurrence) calcBindingSite {
+	site := calcBindingSite{occurrence: occurrence}
+	if args.written != nil {
+		// The usage's own bindings read the invoking evaluation and the inputs bound so
+		// far, within the invocation's own activation.
+		site.nested = args.written
+		site.nested.activation = ec.activation
+		site.nested.pushFrame(ec.frames[len(ec.frames)-1])
+	}
+	if len(enclosing) > 0 {
+		// A default reads, of the bindings the usage is declared among, what it names where
+		// it is written, and none when inherited from a calc declared elsewhere.
+		site.reads = func(owner *symbols.Symbol, scope *symbols.Scope) *EvalContext {
+			read := ctx.writtenFrames(shape, owner, scope, enclosing)
+			if len(read) > 0 && &read[0] == &enclosing[0] {
+				return ec
+			}
+			own := *ec
+			own.frames = append(slices.Clip(read), ec.frames[len(ec.frames)-1])
+			return &own
+		}
+	}
+	return site
 }
 
 // computeCalcResultByTool is the result of a tool-annotated calc: the result
@@ -786,11 +800,12 @@ func (ctx *Context) bindCalcParameters(
 			positional++
 		}
 	}
+	binder := calcBinder{shape: shape, ec: ec, args: args, callerScope: callerScope, bindings: bindings, site: site}
 	for i := range shape.Params {
 		if !args.supplies(shape.Params[i].Name, positions[i]) {
 			continue
 		}
-		if err := ctx.bindCalcParameterAt(shape, ec, args, callerScope, bindings, site, i, positions[i]); err != nil {
+		if err := binder.bindAt(ctx, i, positions[i]); err != nil {
 			return err
 		}
 	}
@@ -799,7 +814,7 @@ func (ctx *Context) bindCalcParameters(
 		if args.supplies(shape.Params[i].Name, positions[i]) {
 			continue
 		}
-		if err := ctx.bindCalcParameterAt(shape, ec, args, callerScope, bindings, site, i, positions[i]); err != nil {
+		if err := binder.bindAt(ctx, i, positions[i]); err != nil {
 			return err
 		}
 	}
@@ -815,17 +830,20 @@ func (args calcArgs) supplies(name string, position int) bool {
 	return named
 }
 
-// bindCalcParameterAt binds parameter i of shape, which takes positional argument
+// calcBinder binds the parameters of one invocation of shape, as bindCalcParameters is given them.
+type calcBinder struct {
+	shape       *loadedCalc
+	ec          *EvalContext
+	args        calcArgs
+	callerScope *symbols.Scope
+	bindings    frame
+	site        calcBindingSite
+}
+
+// bindAt binds parameter i of the shape, which takes positional argument
 // position (-1 for none): to its argument, else to its default.
-func (ctx *Context) bindCalcParameterAt(
-	shape *loadedCalc,
-	ec *EvalContext,
-	args calcArgs,
-	callerScope *symbols.Scope,
-	bindings frame,
-	site calcBindingSite,
-	i, position int,
-) error {
+func (b *calcBinder) bindAt(ctx *Context, i, position int) error {
+	shape, ec, args, callerScope, bindings, site := b.shape, b.ec, b.args, b.callerScope, b.bindings, b.site
 	nested, occurrence, open := site.nested, site.occurrence, site.open
 	param := &shape.Params[i]
 	if param.IsActor && param.Default == 0 {
@@ -900,7 +918,8 @@ func (ctx *Context) bindCalcParameterAt(
 // the invocation yields: what the body returned, or, for a body that returns
 // nothing, the calc's designated output feature, evaluated in the invocation's
 // activation, which the caller ends after it.
-func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, callerScope *symbols.Scope, self *Instance, activation int64, enclosing []frame, site statingSite, hosting map[string]scopedExpr, occurrence *calcOccurrence) (Value, error) {
+func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, callerScope *symbols.Scope, enclosing []frame, site statingSite, hosting map[string]scopedExpr, occurrence *calcOccurrence) (Value, error) {
+	self, activation := frame.ec.self, frame.ec.activation
 	frame.host = calcStmtHost{ctx: ctx, shape: shape, self: self, occ: occurrence}
 	frame.env = stmtEnv{
 		data: frame.locals(), enclosing: ctx.bodyEnclosing(shape, enclosing), restating: site,

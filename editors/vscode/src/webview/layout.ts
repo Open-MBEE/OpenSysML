@@ -838,11 +838,14 @@ function declares(edge: RenderEdge, member: RenderNode): boolean {
   if (!MEMBERSHIP_KINDS.has(edge.kind)) {
     return false;
   }
+  if (edge.origin === undefined) {
+    return true;
+  }
   const declared = member.origin;
-  return (
-    edge.origin === undefined ||
-    (declared !== undefined && edge.origin.uri === declared.uri && sameRange(edge.origin.range, declared.range))
-  );
+  if (declared === undefined) {
+    return false;
+  }
+  return edge.origin.uri === declared.uri && sameRange(edge.origin.range, declared.range);
 }
 
 /** FeatureMembership is what the diamond of a nested usage's membership edge says of the usage. */
@@ -2327,6 +2330,36 @@ function avoidable(
   );
 }
 
+// keepHeldRoutes gives each edge the held layout's route where neither of its ends has moved.
+function keepHeldRoutes(
+  edges: PlacedEdge[],
+  indices: number[],
+  placed: Map<string, PlacedNode>,
+  held: NonNullable<Overrides["held"]>,
+): void {
+  for (const index of indices) {
+    const edge = edges[index];
+    const kept = held.edges[index];
+    const source = placed.get(edge.edge.from);
+    const target = placed.get(edge.edge.to);
+    if (
+      kept?.rerouted === true &&
+      source !== undefined &&
+      target !== undefined &&
+      sameBox(held.nodes.get(kept.edge.from)?.box, source.box) &&
+      sameBox(held.nodes.get(kept.edge.to)?.box, target.box)
+    ) {
+      edges[index] = {
+        ...edge,
+        points: kept.points,
+        route: kept.route,
+        label: kept.label,
+        rerouted: true,
+      };
+    }
+  }
+}
+
 // rerouteAroundBoxes replaces the drawn-straight avoidable edges with routes around
 // the boxes: the held layout's kept where its ends have not moved during a gesture,
 // else libavoid passes grouped by the containers each edge's ends lie inside. The
@@ -2346,29 +2379,8 @@ function rerouteAroundBoxes(
         avoidable(edge.edge, edge.index, placed, overrides.routes, auto, routing, overrides.unplaced === true),
     )
     .map((edge) => edge.index);
-  const held = overrides.held;
-  if (held) {
-    for (const index of indices) {
-      const edge = edges[index];
-      const kept = held.edges[index];
-      const source = placed.get(edge.edge.from);
-      const target = placed.get(edge.edge.to);
-      if (
-        kept?.rerouted === true &&
-        source !== undefined &&
-        target !== undefined &&
-        sameBox(held.nodes.get(kept.edge.from)?.box, source.box) &&
-        sameBox(held.nodes.get(kept.edge.to)?.box, target.box)
-      ) {
-        edges[index] = {
-          ...edge,
-          points: kept.points,
-          route: kept.route,
-          label: kept.label,
-          rerouted: true,
-        };
-      }
-    }
+  if (overrides.held) {
+    keepHeldRoutes(edges, indices, placed, overrides.held);
     return;
   }
   if (indices.length === 0) {

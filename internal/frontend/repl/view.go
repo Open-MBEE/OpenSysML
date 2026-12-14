@@ -546,7 +546,7 @@ func withReason(line, reason string) string {
 // quoted renders a name the notation reads, so a name needing quotes keeps them.
 func quoted(name string) string {
 	if name == "" {
-		return "<none>"
+		return noneLabel
 	}
 	return notationName(name)
 }

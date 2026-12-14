@@ -50,9 +50,11 @@ SECTION_BUDGET = 100_000
 # A snapshot's notes spend their other 100,000 characters on the changelog summary.
 PULL_REQUEST_BUDGET = 12_000
 # The two subjects GitHub writes: a merge commit, whose body opens with the title, and a squash.
-MERGE_SUBJECT = re.compile(r"^Merge pull request #(?P<number>[0-9]+) from \S+$")
-SQUASH_SUBJECT = re.compile(r"^(?P<title>.+) \(#(?P<number>[0-9]+)\)$")
+MERGE_SUBJECT = re.compile(r"^Merge pull request #(?P<number>\d+) from \S+$")
+SQUASH_SUBJECT = re.compile(r"^(?P<title>.+) \(#(?P<number>\d+)\)$")
 LOG_FIELD, LOG_RECORD = "\x1f", "\x1e"
+# What `git rev-parse --verify` answers with: a SHA-1 or SHA-256 object name.
+OBJECT_NAME = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
 
 SECTIONS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security", "Performance"]
 SECTION_BY_KEY = {s.lower(): s for s in SECTIONS}
@@ -396,7 +398,7 @@ def _plain_title(title: str) -> str:
         at, i = end, i + 1 if closer is None else closer + 1
     plain = "".join(out) + text(title[at:])
     plain = re.sub(r"^([#+\-*_~=])", r"\\\1", plain)
-    return re.sub(r"^([0-9]+)([.)])(?=\s|$)", r"\1\\\2", plain)
+    return re.sub(r"^(\d+)([.)])(?=\s|$)", r"\1\\\2", plain)
 
 
 def pull_request_list(found: list[tuple[int, str]], repo: str, compare: str) -> str:
@@ -427,8 +429,18 @@ def merged_pull_requests(since: str, head: str) -> str:
             raise SystemExit(f"git {' '.join(args)}: {done.stderr.strip()}")
         return done.stdout
 
-    first, last = (git("rev-parse", "--verify", f"{rev}^{{commit}}").strip() for rev in (since, head))
-    log = git("log", "--first-parent", f"--format=%s{LOG_FIELD}%b{LOG_RECORD}", f"{first}..{last}")
+    def commit(rev: str) -> str:
+        # A revision is never an option: one opening with `-` is refused before git sees it, and
+        # only the full object name git answers with goes into the commands that follow.
+        if not rev or rev.startswith("-"):
+            raise SystemExit(f"not a revision: {rev!r}")
+        name = git("rev-parse", "--verify", "--end-of-options", f"{rev}^{{commit}}").strip()
+        if not OBJECT_NAME.fullmatch(name):
+            raise SystemExit(f"git rev-parse {rev}: not an object name: {name!r}")
+        return name
+
+    first, last = commit(since), commit(head)
+    log = git("log", "--first-parent", f"--format=%s{LOG_FIELD}%b{LOG_RECORD}", "--end-of-options", f"{first}..{last}")
     return pull_request_list(pull_requests(log), _mkdocs_url("repo_url"), f"{first}...{last}")
 
 

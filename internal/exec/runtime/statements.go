@@ -1929,19 +1929,7 @@ func (e *stmtEngine) assign(s lower.Assign) (value Value, err error) {
 	// count), else the performing object (`Scope::azimuth` on a Scope), as a
 	// name shadowed by a nearer declaration still reaches it.
 	if s.Qualified {
-		ec := e.evalIn(s.Scope)
-		// The qualifier denoting this body's own run makes the write the
-		// unqualified one: the host writes and streams it as `assign n := 3`.
-		if e.env.data.runs(ec.ctx, s.Owner) {
-			if !e.host.declaredOutput(s.Target) && e.env.rootDeclares(s.Target) {
-				return value, e.host.assignOuter(e.env, s.Target, value, s)
-			}
-			if !e.host.declaredOutput(s.Target) && e.env.data.has(s.Target) {
-				return value, e.host.assignData(e.env, s.Target, value, s)
-			}
-			return value, e.host.assignOuter(e.env, s.Target, value, s)
-		}
-		return value, e.host.assignForeign(ec, s, value)
+		return value, e.assignQualified(s, value)
 	}
 	target := s.Target
 	feature := e.targetFeature(s)
@@ -1968,16 +1956,7 @@ func (e *stmtEngine) assign(s lower.Assign) (value Value, err error) {
 		}
 	}
 	if local {
-		if err := e.ctx.checkBodyWrite(e.host, s, &value); err != nil {
-			return value, err
-		}
-		e.env.writeLocal(e.ctx, depth, target, value)
-		if depth == 0 {
-			if mirror, ok := e.host.(rootLocalMirror); ok {
-				return value, mirror.mirrorRootLocal(target, value)
-			}
-		}
-		return value, nil
+		return e.assignLocal(s, depth, target, value)
 	}
 	// An output is bound by the host even when the body's data holds it, so a
 	// second binding is reported; a block-local of the name shadows it.
@@ -1987,6 +1966,33 @@ func (e *stmtEngine) assign(s lower.Assign) (value Value, err error) {
 		}
 	}
 	return value, e.host.assignOuter(e.env, target, value, s)
+}
+
+// assignQualified writes value to the feature a qualified target names on the object
+// its qualifier denotes.
+func (e *stmtEngine) assignQualified(s lower.Assign, value Value) error {
+	ec := e.evalIn(s.Scope)
+	if !e.env.data.runs(ec.ctx, s.Owner) {
+		return e.host.assignForeign(ec, s, value)
+	}
+	// The qualifier denoting this body's own run makes the write the
+	// unqualified one: the host writes and streams it as `assign n := 3`.
+	if !e.host.declaredOutput(s.Target) && !e.env.rootDeclares(s.Target) && e.env.data.has(s.Target) {
+		return e.host.assignData(e.env, s.Target, value, s)
+	}
+	return e.host.assignOuter(e.env, s.Target, value, s)
+}
+
+// assignLocal writes value to the block-local target held depth blocks out.
+func (e *stmtEngine) assignLocal(s lower.Assign, depth int, target string, value Value) (Value, error) {
+	if err := e.ctx.checkBodyWrite(e.host, s, &value); err != nil {
+		return value, err
+	}
+	e.env.writeLocal(e.ctx, depth, target, value)
+	if mirror, ok := e.host.(rootLocalMirror); ok && depth == 0 {
+		return value, mirror.mirrorRootLocal(target, value)
+	}
+	return value, nil
 }
 
 // targetFeature is the feature a plain assignment's target resolves to where it was
