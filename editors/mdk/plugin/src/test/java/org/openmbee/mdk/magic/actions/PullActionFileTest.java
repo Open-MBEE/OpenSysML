@@ -54,6 +54,18 @@ class PullActionFileTest {
   }
 
   @Test
+  void aReadOnlyFileIsReplacedAndStaysReadOnly(@TempDir Path directory) throws IOException {
+    assumeTrue(Files.getFileAttributeView(directory, PosixFileAttributeView.class) != null);
+    Path destination = directory.resolve("model.sysml");
+    Files.writeString(destination, "package Old;\n");
+    Set<PosixFilePermission> readOnly = PosixFilePermissions.fromString("r--r-----");
+    Files.setPosixFilePermissions(destination, readOnly);
+    PullAction.write(destination, "package New;\n");
+    assertEquals(readOnly, Files.getPosixFilePermissions(destination));
+    assertEquals("package New;\n", Files.readString(destination));
+  }
+
+  @Test
   void aNewFileIsNotOwnerOnlyUnlessTheUserMakesFilesSo(@TempDir Path directory) throws IOException {
     assumeTrue(Files.getFileAttributeView(directory, PosixFileAttributeView.class) != null);
     Path plain = Files.writeString(directory.resolve("plain.sysml"), "");

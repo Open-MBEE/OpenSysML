@@ -9,11 +9,15 @@ import java.awt.GridBagLayout;
 import java.awt.event.ActionEvent;
 import java.io.File;
 import java.io.IOException;
+import java.io.Writer;
+import java.nio.channels.Channels;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
@@ -218,15 +222,17 @@ final class PullAction extends MDAction {
       // A new file takes the permissions any file the user creates does, not a temporary file's;
       // one that replaces a file is never readable by more than that file was.
       PosixFileAttributeView kept = replaces ? Files.getFileAttributeView(file, PosixFileAttributeView.class) : null;
-      if (kept == null) {
-        Files.createFile(written);
-      } else {
-        Set<PosixFilePermission> permissions = kept.readAttributes().permissions();
-        Files.createFile(written, PosixFilePermissions.asFileAttribute(permissions));
-        // The creation mask may have narrowed them.
-        Files.setPosixFilePermissions(written, permissions);
+      Set<PosixFilePermission> permissions = kept == null ? null : kept.readAttributes().permissions();
+      FileAttribute<?>[] created =
+          permissions == null ? new FileAttribute<?>[0] : new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(permissions)};
+      // Written through the channel that created it, which a read-only file's permissions do not close.
+      try (Writer writer = Channels.newWriter(
+          Files.newByteChannel(written, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE), created),
+          StandardCharsets.UTF_8.newEncoder(), -1)) {
+        writer.write(text);
       }
-      Files.writeString(written, text, StandardCharsets.UTF_8);
+      // The creation mask may have narrowed them.
+      if (permissions != null) Files.setPosixFilePermissions(written, permissions);
       try {
         Files.move(written, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
       } catch (AtomicMoveNotSupportedException unsupported) {
