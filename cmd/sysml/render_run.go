@@ -40,7 +40,7 @@ func runRenderModeMisuse() string {
 		return "-render-run cannot be combined with -record-run"
 	case flagGiven("render") || renderView != "" || flagGiven("render-all") || renderAllDir != "":
 		return "-render-run cannot be combined with -render or -render-all"
-	case flagGiven("render-document") || renderDoc != "" || flagGiven("render-documents") || renderDocsDir != "":
+	case flagGiven(renderDocumentFlag) || renderDoc != "" || flagGiven("render-documents") || renderDocsDir != "":
 		return "-render-run cannot be combined with -render-document or -render-documents"
 	case flagGiven("convert") || convertFormat != "" || flagGiven("migrate") || migrateFormat != "":
 		return "-render-run cannot be combined with -convert or -migrate"

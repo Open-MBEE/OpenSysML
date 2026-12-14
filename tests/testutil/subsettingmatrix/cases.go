@@ -9,6 +9,9 @@ var defaults = []struct{ name, objects, data string }{
 	{"a collection default", " default (z, z2)", " default (1, 3)"},
 }
 
+// benchA is the ring member the cross-object ring cases name in their wanted values.
+const benchA = "bench.a"
+
 // Cases lists the matrix: each `default` kind of a collection against each kind of feature subsetting it,
 // the rings of subsetters, in one object and across two, then the parts held as one and those kept apart.
 func Cases() []Case {
@@ -57,10 +60,10 @@ func Cases() []Case {
 			Want: map[string][]string{"a": {"a"}, "b": {"a"}, "w": {"a"}}},
 		Case{Name: "a ring of another object below a stated part", Nodes: []string{"y"},
 			Body: "part y : Node; part bag { part w : Node = y; } part bench { part a : Node :> bag.w, b; part b : Node :> a; }",
-			Want: map[string][]string{"bag.w": {"y"}, "bench.a": {"y"}, "bench.b": {"y"}}},
+			Want: map[string][]string{"bag.w": {"y"}, benchA: {"y"}, "bench.b": {"y"}}},
 		Case{Name: "a ring of another object below a defaulted collection", Nodes: []string{"z"},
 			Body: "part z : Node; part bag { part w : Node [*] default z; } part bench { part a : Node :> bag.w, b; part b : Node :> a; }",
-			Want: map[string][]string{"bench.a": {"bench.a"}, "bench.b": {"bench.a"}, "bag.w": {"bench.a"}}},
+			Want: map[string][]string{benchA: {benchA}, "bench.b": {benchA}, "bag.w": {benchA}}},
 		Case{Name: "a required part below a part", Body: "part w : Node; part v : Node :> w;",
 			Want: map[string][]string{"v": {"w"}, "w": {"w"}}},
 		Case{Name: "required subsetters of unrelated types", Body: "part w; part a : A :> w; part b : B :> w;",

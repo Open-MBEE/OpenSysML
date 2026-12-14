@@ -86,15 +86,7 @@ func exportOurs(dir string, files []string, skip map[string]bool, libraryKeys id
 		}
 	}
 	separate := func(documents []export.ModelDocument, implied bool) error {
-		result.Separate = true
-		for _, document := range documents {
-			result.file(document.File.Name()).OursSeparate = true
-			// A document refused by itself is not converted alone with its implied relationships.
-			if err := result.keyAlone(document, implied && !withRoot[document.File.Name()]); err != nil {
-				return err
-			}
-		}
-		return nil
+		return result.keySeparately(documents, implied, withRoot)
 	}
 	// writtenKeys keys the elements of the documents compared as written, for the others' references to them.
 	writtenKeys := make(idKeys)
@@ -108,13 +100,7 @@ func exportOurs(dir string, files []string, skip map[string]bool, libraryKeys id
 				writtenKeys[e.id] = e.Key
 			}
 		} else {
-			var held []export.ModelDocument
-			for _, document := range together {
-				if written[document.File.Name()] {
-					held = append(held, document)
-				}
-			}
-			if err := separate(held, false); err != nil {
+			if err := separate(writtenOf(together, written), false); err != nil {
 				return nil, err
 			}
 		}
@@ -137,17 +123,46 @@ func exportOurs(dir string, files []string, skip map[string]bool, libraryKeys id
 			return nil, err
 		}
 	}
+	result.dropAmbiguous()
+	return result, nil
+}
+
+// keySeparately converts each of documents alone, with its implied relationships if implied.
+func (r *oursExport) keySeparately(documents []export.ModelDocument, implied bool, withRoot map[string]bool) error {
+	r.Separate = true
+	for _, document := range documents {
+		r.file(document.File.Name()).OursSeparate = true
+		// A document refused by itself is not converted alone with its implied relationships.
+		if err := r.keyAlone(document, implied && !withRoot[document.File.Name()]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// writtenOf is the documents of together that are compared as written.
+func writtenOf(together []export.ModelDocument, written map[string]bool) []export.ModelDocument {
+	var held []export.ModelDocument
+	for _, document := range together {
+		if written[document.File.Name()] {
+			held = append(held, document)
+		}
+	}
+	return held
+}
+
+// dropAmbiguous drops the elements whose key is not theirs alone and counts them per file.
+func (r *oursExport) dropAmbiguous() {
 	var duplicates, ambiguous map[string]int
-	result.Elements, duplicates, ambiguous, result.Shared = dropAmbiguous(result.Elements)
+	r.Elements, duplicates, ambiguous, r.Shared = dropAmbiguous(r.Elements)
 	for file, count := range duplicates {
-		result.Duplicates += count
-		result.file(file).DuplicateElements.Ours += count
+		r.Duplicates += count
+		r.file(file).DuplicateElements.Ours += count
 	}
 	for file, count := range ambiguous {
-		result.Ambiguous += count
-		result.file(file).AmbiguousKeys.Ours += count
+		r.Ambiguous += count
+		r.file(file).AmbiguousKeys.Ours += count
 	}
-	return result, nil
 }
 
 // file is our side's share of one source file's summary.
@@ -362,18 +377,7 @@ func keyOurs(raw []map[string]any, soleFile string, only map[string]bool, unkeye
 			k.byID[id] = object
 		}
 	}
-	for _, object := range raw {
-		referrer, _ := object["@id"].(string)
-		seen := make(map[string]bool)
-		for _, property := range sortedKeys(object) {
-			for _, referenced := range append(refIDs(object[property]), refID(object[property])) {
-				if referenced != "" && referenced != referrer && !seen[referenced] {
-					seen[referenced] = true
-					k.referrers[referenced] = append(k.referrers[referenced], referrer)
-				}
-			}
-		}
-	}
+	k.indexReferrers(raw)
 	for id, key := range libraryKeys {
 		if _, written := k.byID[id]; !written {
 			k.keys[id] = key
@@ -391,6 +395,28 @@ func keyOurs(raw []map[string]any, soleFile string, only map[string]bool, unkeye
 			k.unkeyed[typ]++
 		}
 	}
+	return k.keyed(raw, only), unkeyable
+}
+
+// indexReferrers records, per element, the elements whose properties refer to it, in document order.
+func (k *ourKeyer) indexReferrers(raw []map[string]any) {
+	for _, object := range raw {
+		referrer, _ := object["@id"].(string)
+		seen := make(map[string]bool)
+		for _, property := range sortedKeys(object) {
+			for _, referenced := range append(refIDs(object[property]), refID(object[property])) {
+				if referenced != "" && referenced != referrer && !seen[referenced] {
+					seen[referenced] = true
+					k.referrers[referenced] = append(k.referrers[referenced], referrer)
+				}
+			}
+		}
+	}
+}
+
+// keyed is the keyed elements of raw, their references normalized to keys; a non-nil only
+// keeps the elements of its files.
+func (k *ourKeyer) keyed(raw []map[string]any, only map[string]bool) []*element {
 	elements := make([]*element, 0, len(raw))
 	for _, object := range raw {
 		id, _ := object["@id"].(string)
@@ -412,7 +438,7 @@ func keyOurs(raw []map[string]any, soleFile string, only map[string]bool, unkeye
 		}
 		elements = append(elements, e)
 	}
-	return elements, unkeyable
+	return elements
 }
 
 func (k *ourKeyer) keyOf(id string) string {

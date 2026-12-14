@@ -8,19 +8,32 @@ import (
 	"testing"
 )
 
-func checkTraceCLI(t *testing.T, binary, machine, trace, model string, depth string, exit int, status string, row int) {
+// traceRun is one -check-trace run: the machine and model it checks trace against, and the
+// -check-depth it is bounded by, if any.
+type traceRun struct {
+	machine, trace, model, depth string
+}
+
+// traceVerdict is the exit status and verdict a traceRun is expected to end with.
+type traceVerdict struct {
+	exit   int
+	status string
+	row    int
+}
+
+func checkTraceCLI(t *testing.T, binary string, run traceRun, want traceVerdict) {
 	t.Helper()
-	flags := []string{"-no-record-cache", "-json", "-state", machine, "-check-trace", trace}
-	if depth != "" {
-		flags = append(flags, "-check-depth", depth)
+	flags := []string{"-no-record-cache", "-json", "-state", run.machine, "-check-trace", run.trace}
+	if run.depth != "" {
+		flags = append(flags, "-check-depth", run.depth)
 	}
-	got := checkPaths(t, binary, append(flags, model)...)
+	got := checkPaths(t, binary, append(flags, run.model)...)
 	var verdict conformResult
 	if err := json.Unmarshal([]byte(got.stdout), &verdict); err != nil {
 		t.Fatalf("decode verdict: %v\n%s", err, got.output())
 	}
-	if got.status != exit || verdict.Status != status || verdict.Row != row {
-		t.Fatalf("got exit=%d verdict=%+v; want exit=%d status=%s row=%d\n%s", got.status, verdict, exit, status, row, got.output())
+	if got.status != want.exit || verdict.Status != want.status || verdict.Row != want.row {
+		t.Fatalf("got exit=%d verdict=%+v; want exit=%d status=%s row=%d\n%s", got.status, verdict, want.exit, want.status, want.row, got.output())
 	}
 }
 
@@ -30,8 +43,8 @@ func TestTraceConformanceKeepsCompatibleBranches(t *testing.T) {
 	dir := filepath.Join("testdata", "trace-conformance")
 	for _, name := range []string{"confirmed", "retry"} {
 		t.Run(name, func(t *testing.T) {
-			checkTraceCLI(t, binary, "TraceReview::ReviewSession::Review TraceReview::profile",
-				filepath.Join(dir, name+".jsonl"), filepath.Join(dir, "review.sysml"), "", 0, "matched", 5)
+			checkTraceCLI(t, binary, traceRun{machine: "TraceReview::ReviewSession::Review TraceReview::profile",
+				trace: filepath.Join(dir, name+".jsonl"), model: filepath.Join(dir, "review.sysml")}, traceVerdict{0, "matched", 5})
 		})
 	}
 }
@@ -41,9 +54,11 @@ func TestTraceConformanceChargingInterlock(t *testing.T) {
 	dir := filepath.Join("..", "..", "examples", "charging-interlock-design")
 	machine := "ChargingInterlock::StationController::Interlock ChargingInterlock::rig.controller"
 	model := filepath.Join(dir, "station.sysml")
-	checkTraceCLI(t, binary, machine, filepath.Join(dir, "observed-normal.jsonl"), model, "", 0, "matched", 6)
-	checkTraceCLI(t, binary, machine, filepath.Join(dir, "observed-early-output.jsonl"), model, "", 1, "no_match", 3)
-	checkTraceCLI(t, binary, machine, filepath.Join(dir, "observed-normal.jsonl"), model, "1", 2, "inconclusive", 2)
+	normal := traceRun{machine: machine, trace: filepath.Join(dir, "observed-normal.jsonl"), model: model}
+	checkTraceCLI(t, binary, normal, traceVerdict{0, "matched", 6})
+	checkTraceCLI(t, binary, traceRun{machine: machine, trace: filepath.Join(dir, "observed-early-output.jsonl"), model: model}, traceVerdict{1, "no_match", 3})
+	normal.depth = "1"
+	checkTraceCLI(t, binary, normal, traceVerdict{2, "inconclusive", 2})
 }
 
 func TestTraceConformanceRejectsNonmatchingAndUnsupportedPaths(t *testing.T) {
@@ -78,8 +93,8 @@ func TestTraceConformanceRejectsNonmatchingAndUnsupportedPaths(t *testing.T) {
 			if err := os.WriteFile(trace, []byte(tc.trace), 0600); err != nil {
 				t.Fatal(err)
 			}
-			checkTraceCLI(t, binary, "TraceReview::ReviewSession::Review TraceReview::profile",
-				trace, filepath.Join(dir, "review.sysml"), "", tc.exit, tc.status, tc.row)
+			checkTraceCLI(t, binary, traceRun{machine: "TraceReview::ReviewSession::Review TraceReview::profile",
+				trace: trace, model: filepath.Join(dir, "review.sysml")}, traceVerdict{tc.exit, tc.status, tc.row})
 		})
 	}
 }

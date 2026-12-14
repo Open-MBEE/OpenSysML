@@ -19,6 +19,8 @@ const (
 	checkDepthFlag  = "check-depth"
 	checkStatesFlag = "check-states"
 	checkUnrollFlag = "check-unroll"
+
+	versionHelp = "Show the version and exit"
 )
 
 // doc describes the command for both the terminal help and the man page, so a
@@ -714,8 +716,8 @@ func registerFlags(fs *flag.FlagSet) {
 	const helpUsage = "Show the short help and exit; -help=<topic> shows the options and notes of one topic it lists, -help=all every one"
 	fs.Var(&helpAsked, "help", helpUsage)
 	fs.Var(&helpAsked, "h", helpUsage)
-	fs.BoolVar(&showVersion, "version", false, "Show the version and exit")
-	fs.BoolVar(&showVersion, "v", false, "Show the version and exit")
+	fs.BoolVar(&showVersion, "version", false, versionHelp)
+	fs.BoolVar(&showVersion, "v", false, versionHelp)
 	fs.BoolVar(&showMan, "man", false, "Write this command's manual page, in roff, to stdout and exit")
 
 	fs.Var(&evalExprs, "eval", "Evaluate this expression, against the model when one is loaded, and exit (repeatable)")
@@ -874,10 +876,10 @@ func commonOptions() []usage.Brief {
 		{Name: "state", Text: "Run a state machine"},
 		{Name: "convert", Text: "Convert the model to another format"},
 		{Name: "render", Text: "Render a view"},
-		{Name: "render-document", Text: "Render a document"},
+		{Name: renderDocumentFlag, Text: "Render a document"},
 		{Name: "output", Text: "Write the result to a file, not stdout"},
 		{Name: "json", Text: "Report the checks as JSON"},
-		{Name: "version", Text: "Show the version and exit"},
+		{Name: "version", Text: versionHelp},
 	}
 }
 

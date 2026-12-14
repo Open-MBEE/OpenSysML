@@ -98,18 +98,7 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 	ourKept, theirKept := inPlace(o, at), inPlace(t, at)
 	// A line one side moved takes the other side's movement of its counts to where it went.
 	carry := func(side []line, kept, otherKept map[string]bool, other map[string]line) {
-		for j, l := range side {
-			i, known := at[l.key]
-			yours, has := other[l.key]
-			if !known || kept[l.key] || !has || !otherKept[l.key] {
-				continue
-			}
-			cells, summed := mergeCounts(b[i].counts, l.counts, yours.counts)
-			side[j].counts = cells
-			if summed {
-				result.Summed = append(result.Summed, side[j].text())
-			}
-		}
+		result.Summed = append(result.Summed, carryCounts(b, at, side, kept, otherKept, other)...)
 	}
 	carry(o, ourKept, theirKept, inTheirs)
 	carry(t, theirKept, ourKept, inOurs)
@@ -134,39 +123,15 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 		if i == len(b) {
 			break
 		}
-		ourLine, theirLine := inOurs[b[i].key], inTheirs[b[i].key]
-		oursHas, theirsHas := ourKept[b[i].key], theirKept[b[i].key]
-		_, oursMoved := inOurs[b[i].key]
-		_, theirsMoved := inTheirs[b[i].key]
-		oursMoved, theirsMoved = oursMoved && !oursHas, theirsMoved && !theirsHas
-		switch {
-		case oursHas && theirsHas:
-			cells, summed := mergeCounts(b[i].counts, ourLine.counts, theirLine.counts)
-			ourLine.counts = cells
-			if summed {
-				result.Summed = append(result.Summed, ourLine.text())
-			}
-			err = m.emit([]line{ourLine})
-		case oursHas && !theirsMoved && !equal(ourLine.counts, b[i].counts), theirsHas && !oursMoved && !equal(theirLine.counts, b[i].counts):
-			// A removal stands unless the other side moved a count on the line.
-			err = &Conflict{Reason: fmt.Sprintf("one side removed %q and the other moved its counts", b[i].text())}
-		default:
-			ourLine, oursRewrote := ourEdits.rewritten[i]
-			theirLine, theirsRewrote := theirEdits.rewritten[i]
-			switch {
-			case oursRewrote && theirsRewrote:
-				err = m.emit([]line{ourLine, theirLine})
-			case oursRewrote && theirsHas:
-				err = m.emit([]line{ourLine})
-			case theirsRewrote && oursHas:
-				err = m.emit([]line{theirLine})
-			case oursRewrote || theirsRewrote:
-				err = &Conflict{Reason: fmt.Sprintf("one side removed %q and the other rewrote it", b[i].text())}
-			}
-		}
+		ourLine, oursMoved := inOurs[b[i].key]
+		theirLine, theirsMoved := inTheirs[b[i].key]
+		summed, err := m.emitBaseLine(b[i],
+			sideLine{line: ourLine, kept: ourKept[b[i].key], moved: oursMoved && !ourKept[b[i].key], rewritten: rewrittenAt(ourEdits, i)},
+			sideLine{line: theirLine, kept: theirKept[b[i].key], moved: theirsMoved && !theirKept[b[i].key], rewritten: rewrittenAt(theirEdits, i)})
 		if err != nil {
 			return nil, err
 		}
+		result.Summed = append(result.Summed, summed...)
 	}
 	// A line a side moved is where that side put it, which is not where the other has it.
 	moves := func(key string) bool {
@@ -191,17 +156,87 @@ func Merge(base, ours, theirs []byte) (*Result, error) {
 		content = strings.TrimSuffix(content, "\n")
 	}
 	result.Content = []byte(content)
-	// Lines are merged without their syntax, so a list may come out with a separator astray.
-	// Nor do they tell a row both sides added from two rows, where each side wrote its own text.
-	if json.Valid(ours) && json.Valid(theirs) {
-		switch {
-		case !json.Valid(result.Content):
-			return nil, &Conflict{Reason: "the merged lines are no JSON document, as both sides are"}
-		case twiceNamed(result.Content) && !twiceNamed(ours) && !twiceNamed(theirs):
-			return nil, &Conflict{Reason: "the merged lines name a member of a JSON object twice, as neither side does"}
-		}
+	if err := stillJSON(result.Content, ours, theirs); err != nil {
+		return nil, err
 	}
 	return result, nil
+}
+
+// carryCounts merges, into each line side moved from where base has it and the other side kept,
+// the other side's movement of its counts, and names the lines a count of which was summed.
+func carryCounts(base []line, at map[string]int, side []line, kept, otherKept map[string]bool, other map[string]line) []string {
+	var summedLines []string
+	for j, l := range side {
+		i, known := at[l.key]
+		yours, has := other[l.key]
+		if !known || kept[l.key] || !has || !otherKept[l.key] {
+			continue
+		}
+		cells, summed := mergeCounts(base[i].counts, l.counts, yours.counts)
+		side[j].counts = cells
+		if summed {
+			summedLines = append(summedLines, side[j].text())
+		}
+	}
+	return summedLines
+}
+
+// sideLine is what one side did with a line of base: its line where the side still has it,
+// whether it kept the line in place or moved it, and the line it wrote in its stead, if any.
+type sideLine struct {
+	line        line
+	kept, moved bool
+	rewritten   *line
+}
+
+// rewrittenAt is the line a side wrote in the stead of line i of base, or nil.
+func rewrittenAt(e edits, i int) *line {
+	if l, ok := e.rewritten[i]; ok {
+		return &l
+	}
+	return nil
+}
+
+// emitBaseLine places what the sides made of a line of base: the line both kept, with its counts
+// merged, or the line a side wrote in its stead. It names the line if a count of it was summed.
+func (m *merging) emitBaseLine(base line, ours, theirs sideLine) ([]string, error) {
+	switch {
+	case ours.kept && theirs.kept:
+		cells, summed := mergeCounts(base.counts, ours.line.counts, theirs.line.counts)
+		ours.line.counts = cells
+		var names []string
+		if summed {
+			names = []string{ours.line.text()}
+		}
+		return names, m.emit([]line{ours.line})
+	case ours.kept && !theirs.moved && !equal(ours.line.counts, base.counts), theirs.kept && !ours.moved && !equal(theirs.line.counts, base.counts):
+		// A removal stands unless the other side moved a count on the line.
+		return nil, &Conflict{Reason: fmt.Sprintf("one side removed %q and the other moved its counts", base.text())}
+	case ours.rewritten != nil && theirs.rewritten != nil:
+		return nil, m.emit([]line{*ours.rewritten, *theirs.rewritten})
+	case ours.rewritten != nil && theirs.kept:
+		return nil, m.emit([]line{*ours.rewritten})
+	case theirs.rewritten != nil && ours.kept:
+		return nil, m.emit([]line{*theirs.rewritten})
+	case ours.rewritten != nil || theirs.rewritten != nil:
+		return nil, &Conflict{Reason: fmt.Sprintf("one side removed %q and the other rewrote it", base.text())}
+	}
+	return nil, nil
+}
+
+// stillJSON refuses merged lines that are not the JSON document both sides are: lines are merged
+// without their syntax, so a separator may go astray or a row both sides added come out twice.
+func stillJSON(merged, ours, theirs []byte) error {
+	if !json.Valid(ours) || !json.Valid(theirs) {
+		return nil
+	}
+	switch {
+	case !json.Valid(merged):
+		return &Conflict{Reason: "the merged lines are no JSON document, as both sides are"}
+	case twiceNamed(merged) && !twiceNamed(ours) && !twiceNamed(theirs):
+		return &Conflict{Reason: "the merged lines name a member of a JSON object twice, as neither side does"}
+	}
+	return nil
 }
 
 // oftener finds a line the merged lines have more often under one parent than either side does,
@@ -664,39 +699,68 @@ func renumberable(was, side *placedObjects) bool {
 // their place or a number tells apart, where the other side has more, fewer or other such objects
 // there: the change would be written into whichever object then has that place or number.
 func changedAmongPlacedObjects(base, ours, theirs []line) error {
-	parent := func(key string) string { return key[:max(strings.LastIndex(key, "\x01"), 0)] }
-	groups := func(side []line) (map[string]*placedObjects, map[string]bool) {
-		byKey := index(side)
-		found, placed := make(map[string]*placedObjects), make(map[string]bool)
-		for _, l := range side {
-			for object := l.key; object != ""; object = parent(object) {
-				if strings.TrimSpace(byKey[object].text()) != "{" || !strings.HasSuffix(byKey[parent(object)].text(), "[") {
-					continue
-				}
-				group := unnumbered(object)
-				if found[group] == nil {
-					found[group] = &placedObjects{keys: make(map[string]bool)}
-				}
-				found[group].keys[object] = true
-				found[group].lines = append(found[group].lines, l.key+"\x00"+l.text())
-				if object != group || !strings.Contains(group[len(parent(group)):], "\x03") {
-					placed[group] = true
-				}
-				if numbered(object) {
-					list := parent(object) + "\x01\x03"
-					if found[list] == nil {
-						found[list] = &placedObjects{keys: make(map[string]bool), of: make(map[string][]string)}
-					}
-					found[list].keys[object] = true
-					found[list].of[object] = append(found[list].of[object], l.key+"\x00"+l.text())
-				}
+	inBase, placedInBase := placedGroups(base)
+	inOurs, placedInOurs := placedGroups(ours)
+	inTheirs, placedInTheirs := placedGroups(theirs)
+	if err := changedAmongNumbered(base, inBase, inOurs, inTheirs); err != nil {
+		return err
+	}
+	for _, placed := range []map[string]bool{placedInBase, placedInOurs, placedInTheirs} {
+		for group := range placed {
+			was, mine, yours := inBase[group], inOurs[group], inTheirs[group]
+			if was == nil || mine == nil || yours == nil || slices.Equal(mine.lines, yours.lines) {
+				continue // objects a side added or removed altogether are merged as lines are
+			}
+			weChanged, theyChanged := !slices.Equal(mine.lines, was.lines), !slices.Equal(yours.lines, was.lines)
+			if weChanged && !maps.Equal(yours.keys, was.keys) || theyChanged && !maps.Equal(mine.keys, was.keys) {
+				return &Conflict{Reason: fmt.Sprintf(
+					"one side changed an object of a list under %q that only its place tells from the others, and the other side has other objects there",
+					strings.TrimSpace(index(base)[parentKey(group)].text()),
+				)}
 			}
 		}
-		return found, placed
 	}
-	inBase, placedInBase := groups(base)
-	inOurs, placedInOurs := groups(ours)
-	inTheirs, placedInTheirs := groups(theirs)
+	return nil
+}
+
+// parentKey is the key of the line that encloses the line of key.
+func parentKey(key string) string { return key[:max(strings.LastIndex(key, "\x01"), 0)] }
+
+// placedGroups finds the objects of side's lists that only their place or a number tells apart,
+// by the key of their group, and names the groups that only a place tells apart.
+func placedGroups(side []line) (map[string]*placedObjects, map[string]bool) {
+	byKey := index(side)
+	found, placed := make(map[string]*placedObjects), make(map[string]bool)
+	for _, l := range side {
+		for object := l.key; object != ""; object = parentKey(object) {
+			if strings.TrimSpace(byKey[object].text()) != "{" || !strings.HasSuffix(byKey[parentKey(object)].text(), "[") {
+				continue
+			}
+			group := unnumbered(object)
+			if found[group] == nil {
+				found[group] = &placedObjects{keys: make(map[string]bool)}
+			}
+			found[group].keys[object] = true
+			found[group].lines = append(found[group].lines, l.key+"\x00"+l.text())
+			if object != group || !strings.Contains(group[len(parentKey(group)):], "\x03") {
+				placed[group] = true
+			}
+			if numbered(object) {
+				list := parentKey(object) + "\x01\x03"
+				if found[list] == nil {
+					found[list] = &placedObjects{keys: make(map[string]bool), of: make(map[string][]string)}
+				}
+				found[list].keys[object] = true
+				found[list].of[object] = append(found[list].of[object], l.key+"\x00"+l.text())
+			}
+		}
+	}
+	return found, placed
+}
+
+// changedAmongNumbered refuses a change one side made within an object of a list that a number
+// tells from the others, where the other side has other objects there.
+func changedAmongNumbered(base []line, inBase, inOurs, inTheirs map[string]*placedObjects) error {
 	for _, list := range slices.Sorted(maps.Keys(inBase)) {
 		was, mine, yours := inBase[list], inOurs[list], inTheirs[list]
 		if was.of == nil || mine == nil || yours == nil || maps.EqualFunc(mine.of, yours.of, slices.Equal[[]string]) {
@@ -718,23 +782,8 @@ func changedAmongPlacedObjects(base, ours, theirs []line) error {
 		if changed(mine) && !maps.Equal(yours.keys, was.keys) || changed(yours) && !maps.Equal(mine.keys, was.keys) {
 			return &Conflict{Reason: fmt.Sprintf(
 				"one side changed an object of a list under %q that a number tells from the others, and the other side has other objects there",
-				strings.TrimSpace(index(base)[parent(list)].text()),
+				strings.TrimSpace(index(base)[parentKey(list)].text()),
 			)}
-		}
-	}
-	for _, placed := range []map[string]bool{placedInBase, placedInOurs, placedInTheirs} {
-		for group := range placed {
-			was, mine, yours := inBase[group], inOurs[group], inTheirs[group]
-			if was == nil || mine == nil || yours == nil || slices.Equal(mine.lines, yours.lines) {
-				continue // objects a side added or removed altogether are merged as lines are
-			}
-			weChanged, theyChanged := !slices.Equal(mine.lines, was.lines), !slices.Equal(yours.lines, was.lines)
-			if weChanged && !maps.Equal(yours.keys, was.keys) || theyChanged && !maps.Equal(mine.keys, was.keys) {
-				return &Conflict{Reason: fmt.Sprintf(
-					"one side changed an object of a list under %q that only its place tells from the others, and the other side has other objects there",
-					strings.TrimSpace(index(base)[parent(group)].text()),
-				)}
-			}
 		}
 	}
 	return nil

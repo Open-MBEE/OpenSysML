@@ -523,31 +523,45 @@ func (m *model) indexTypes(classes []ontology.Class, enums []ontology.Enumeratio
 	m.enums = slices.Clone(enums)
 	sort.Slice(m.enums, func(i, j int) bool { return m.enums[i].Name < m.enums[j].Name })
 	for _, enum := range m.enums {
-		if !typeName.MatchString(enum.Name) {
-			return fmt.Errorf("enumeration name %q is not a PascalCase C# identifier", enum.Name)
-		}
-		if len(enum.Literals) == 0 {
-			return fmt.Errorf("enumeration %s has no literals", enum.Name)
-		}
-		if _, duplicate := m.enumBy[enum.Name]; duplicate {
-			return fmt.Errorf("enumeration %s is declared more than once", enum.Name)
-		}
-		m.enumBy[enum.Name] = enum
-		members := map[string]string{}
-		for _, literal := range enum.Literals {
-			if !memberKey.MatchString(literal) {
-				return fmt.Errorf("enum literal %q in %s does not produce a C# identifier", literal, enum.Name)
-			}
-			member := pascal(literal)
-			if previous, exists := members[member]; exists {
-				return fmt.Errorf("enum %s has literals %q and %q with the same C# member %s", enum.Name, previous, literal, member)
-			}
-			if member == enum.Name {
-				return fmt.Errorf("enum literal %q in %s takes the enumeration's own name", literal, enum.Name)
-			}
-			members[member] = literal
+		if err := m.indexEnum(enum); err != nil {
+			return err
 		}
 	}
+	return m.claimTypeNames(classes)
+}
+
+// indexEnum validates an enumeration's name and the C# members its literals take.
+func (m *model) indexEnum(enum ontology.Enumeration) error {
+	if !typeName.MatchString(enum.Name) {
+		return fmt.Errorf("enumeration name %q is not a PascalCase C# identifier", enum.Name)
+	}
+	if len(enum.Literals) == 0 {
+		return fmt.Errorf("enumeration %s has no literals", enum.Name)
+	}
+	if _, duplicate := m.enumBy[enum.Name]; duplicate {
+		return fmt.Errorf("enumeration %s is declared more than once", enum.Name)
+	}
+	m.enumBy[enum.Name] = enum
+	members := map[string]string{}
+	for _, literal := range enum.Literals {
+		if !memberKey.MatchString(literal) {
+			return fmt.Errorf("enum literal %q in %s does not produce a C# identifier", literal, enum.Name)
+		}
+		member := pascal(literal)
+		if previous, exists := members[member]; exists {
+			return fmt.Errorf("enum %s has literals %q and %q with the same C# member %s", enum.Name, previous, literal, member)
+		}
+		if member == enum.Name {
+			return fmt.Errorf("enum literal %q in %s takes the enumeration's own name", literal, enum.Name)
+		}
+		members[member] = literal
+	}
+	return nil
+}
+
+// claimTypeNames refuses generated type names that collide within a namespace or hide a
+// framework type.
+func (m *model) claimTypeNames(classes []ontology.Class) error {
 	// Interfaces, enums and the runtime share the root namespace; element
 	// classes, which see all of them, the Elements namespace.
 	owners := map[string]string{}

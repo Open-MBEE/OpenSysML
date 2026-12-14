@@ -165,23 +165,7 @@ func renderText(report *Report, examples Examples, logs map[string]string) strin
 		t.AmbiguousKeys.Ours, t.AmbiguousKeys.Pilot, t.UnkeyableElements.Ours, t.UnkeyableElements.Pilot)
 	b.WriteString("roots:\n")
 	for _, root := range report.Roots {
-		var notes []string
-		if root.OursColliding > 0 {
-			notes = append(notes, fmt.Sprintf("%d colliding documents converted alone", root.OursColliding))
-		}
-		if root.OursSeparate {
-			notes = append(notes, "ours converted per document")
-		}
-		if root.OursUnconvertible > 0 {
-			notes = append(notes, fmt.Sprintf("%d unconvertible", root.OursUnconvertible))
-		}
-		if root.OursWithoutImplied > 0 {
-			notes = append(notes, fmt.Sprintf("%d without implied relationships", root.OursWithoutImplied))
-		}
-		note := ""
-		if len(notes) > 0 {
-			note = "  (" + strings.Join(notes, ", ") + ")"
-		}
+		note := rootNote(root)
 		fmt.Fprintf(&b, "  %-18s %4d files  matched %6d  ours-only %5d  pilot-only %5d  equal %7d  different %6d  ours-missing %7d  pilot-missing %5d%s\n",
 			root.Name, root.Files, root.Elements.Matched, root.Elements.OursOnly, root.Elements.PilotOnly,
 			root.Properties.PresentEqual, root.Properties.PresentDifferent, root.Properties.OursMissing, root.Properties.PilotMissing, note)
@@ -225,4 +209,26 @@ func renderText(report *Report, examples Examples, logs map[string]string) strin
 		}
 	}
 	return b.String()
+}
+
+// rootNote is the parenthesized remark after a root's line: how ours converted its documents
+// other than together, or nothing.
+func rootNote(root RootReport) string {
+	var notes []string
+	if root.OursColliding > 0 {
+		notes = append(notes, fmt.Sprintf("%d colliding documents converted alone", root.OursColliding))
+	}
+	if root.OursSeparate {
+		notes = append(notes, "ours converted per document")
+	}
+	if root.OursUnconvertible > 0 {
+		notes = append(notes, fmt.Sprintf("%d unconvertible", root.OursUnconvertible))
+	}
+	if root.OursWithoutImplied > 0 {
+		notes = append(notes, fmt.Sprintf("%d without implied relationships", root.OursWithoutImplied))
+	}
+	if len(notes) == 0 {
+		return ""
+	}
+	return "  (" + strings.Join(notes, ", ") + ")"
 }
