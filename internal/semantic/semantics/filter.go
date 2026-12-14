@@ -394,8 +394,8 @@ func (m *Model) compileReferentClassification(scope *symbols.Scope, e *ast.Opera
 	}
 	holds := false
 	if usage, ok := referent.Decl.(*ast.Usage); ok && usage.Value != nil {
-		if m.valueReadsItself(referent) {
-			return unsupported(span, fmt.Sprintf("the value of %s reads %s again and is not model-level evaluable", m.fqnOf(referent), m.fqnOf(referent)))
+		if reason, refused := m.valueNotClassifiable(referent); refused {
+			return unsupported(span, reason)
 		}
 		if holds, ok = m.constantClassifiedBy(m.compileCondition(referent.OwnerScope, usage.Value), m.predicateType(test)); !ok {
 			return evaluatorUnsupported(span, operandValueLimitation, nil)
@@ -708,34 +708,65 @@ func chainRoot(n ast.Node) ast.Node {
 	}
 }
 
-// valueReadsItself reports whether the value of a feature reads, directly or through the
-// values of the features it names, a feature whose value is still being read.
-func (m *Model) valueReadsItself(feature *symbols.Symbol) bool {
-	reading, read := map[*symbols.Symbol]bool{}, map[*symbols.Symbol]bool{}
-	var visit func(sym *symbols.Symbol) bool
-	visit = func(sym *symbols.Symbol) bool {
-		if reading[sym] {
-			return true
-		}
-		usage, ok := sym.Decl.(*ast.Usage)
-		if !ok || usage.Value == nil || read[sym] {
-			return false
-		}
-		reading[sym] = true
-		cyclic := false
-		ast.Inspect(usage.Value, func(n ast.Node) bool {
-			if ref, ok := n.(*ast.FeatureReference); ok && !cyclic {
-				if target, ok := m.resolveExprTarget(sym.OwnerScope, ref.Name); ok {
-					cyclic = visit(target)
-				}
-			}
-			return !cyclic
-		})
-		delete(reading, sym)
-		read[sym] = true
-		return cyclic
+// valueNotClassifiable reports why the value of a feature `@` classifies cannot be compiled:
+// it classifies, directly or through the values it classifies in turn, a feature whose value
+// is still being compiled, or it does so through more values than MaxFilterDepth.
+func (m *Model) valueNotClassifiable(feature *symbols.Symbol) (string, bool) {
+	// heights holds, for a feature already followed, how many values its longest chain compiles.
+	compiling, heights := map[*symbols.Symbol]bool{}, map[*symbols.Symbol]int{}
+	reason := ""
+	tooMany := func() {
+		reason = fmt.Sprintf("the value of %s classifies values through too many features", m.fqnOf(feature))
 	}
-	return visit(feature)
+	var visit func(sym *symbols.Symbol) int
+	visit = func(sym *symbols.Symbol) int {
+		usage, ok := sym.Decl.(*ast.Usage)
+		if !ok || usage.Value == nil {
+			return 0
+		}
+		if height, followed := heights[sym]; followed {
+			if len(compiling)+height > MaxFilterDepth {
+				tooMany()
+			}
+			return height
+		}
+		if len(compiling) >= MaxFilterDepth {
+			tooMany()
+			return 0
+		}
+		compiling[sym] = true
+		height := 1
+		ast.Inspect(usage.Value, func(n ast.Node) bool {
+			if reason != "" {
+				return false
+			}
+			// Only `x @ T` compiles the value of x; `x @@ T` reads its metadata.
+			op, ok := n.(*ast.OperatorExpr)
+			if !ok || op.Operator != ast.OpAt || len(op.Operands) != 1 {
+				return true
+			}
+			ref, ok := op.Operands[0].(*ast.FeatureReference)
+			if !ok {
+				return true
+			}
+			target, ok := m.resolveExprTarget(sym.OwnerScope, ref.Name)
+			switch {
+			case !ok:
+			case compiling[target]:
+				reason = fmt.Sprintf("the value of %s classifies %s again and is not model-level evaluable", m.fqnOf(target), m.fqnOf(target))
+			default:
+				height = max(height, 1+visit(target))
+			}
+			return reason == ""
+		})
+		delete(compiling, sym)
+		if reason == "" {
+			heights[sym] = height
+		}
+		return height
+	}
+	visit(feature)
+	return reason, reason != ""
 }
 
 func (m *Model) referenceNotEvaluable(sym *symbols.Symbol) (string, bool) {
