@@ -118,9 +118,19 @@ func TestFeatureChainReadsTheImpliedFeature(t *testing.T) {
 // once by reflection, which also places a flow's ends and a transition's parts among the members.
 func TestImpliedFeatureIsAReflectiveMemberOnce(t *testing.T) {
 	m, root := buildModelWithStdlib(t, impliedMemberNamesSrc)
-	for _, owner := range []string{"P::Vehicle::f", "P::Vehicle::m", "P::Drive::t"} {
+	flow := nestedSym(t, root, "P::Vehicle::f")
+	owners := []*symbols.Symbol{flow, nestedSym(t, root, "P::Vehicle::m"), nestedSym(t, root, "P::Drive::t")}
+	for _, end := range []string{"source", "target"} {
+		sym, ok := m.LookupMember(flow, end)
+		if !ok {
+			t.Fatalf("f::%s is no member", end)
+		}
+		owners = append(owners, sym)
+	}
+	for _, sym := range owners {
+		owner := m.EffectiveNameOf(sym)
 		for _, feature := range []string{"member", "feature", "ownedMember"} {
-			elements, _ := m.ReflectiveElements(nestedSym(t, root, owner), feature)
+			elements, _ := m.ReflectiveElements(sym, feature)
 			seen := make(map[*symbols.Symbol]bool, len(elements))
 			for _, element := range elements {
 				if seen[element] {
