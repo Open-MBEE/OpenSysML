@@ -51,7 +51,8 @@ import org.openmbee.mdk.magic.source.V1MdzipSource;
 import org.openmbee.mdk.magic.ui.ResultsWindow;
 
 /**
- * The "Magic MDK" context-menu group: one action per operation and the SysML v2 export, offered
+ * The "Magic MDK" context-menu group: one action per operation, the SysML v2 export, and the
+ * publication to and pull from a SysML v2 API server, offered
  * for a single selected element, plus the DocGen set-up action on the model root.
  */
 public final class OperationActions implements BrowserContextAMConfigurator, DiagramContextAMConfigurator {
@@ -102,6 +103,7 @@ public final class OperationActions implements BrowserContextAMConfigurator, Dia
     if (selection.isPresent()) category.addAction(new RenderAction(project, selection.get()));
     if (selection.isPresent()) category.addAction(new ExportAction(project, selection.get()));
     if (selection.isPresent()) category.addAction(new PublishAction(CATEGORY_ID, engine, project, selection.get()));
+    if (selection.isPresent()) category.addAction(new PullAction(CATEGORY_ID, engine, project, selection.get()));
     if (root) category.addAction(new InstallDocGenExtensionsAction(project));
     manager.addCategory(category);
   }
