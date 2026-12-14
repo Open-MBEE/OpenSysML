@@ -1,0 +1,43 @@
+package symbols
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+// The names a unique lookup chooses among are read off the names sharing the
+// key's last segment; they are the ones a scan of every registered name finds,
+// in the same order, root-level names and re-exports included.
+func TestFQNsEndingInKeyMatchesAScanOfEveryName(t *testing.T) {
+	idx := buildIndex(t, map[string]string{
+		"a.sysml": `package A { part def Wheel; package Inner { part def Wheel; part def Axle; } }`,
+		"b.sysml": `package B { public import A::*; part def Axle; package A { part def Wheel; } }`,
+		"c.sysml": `package Wheel { part def Hub; } part def Axle;`,
+	})
+	scan := func(key string) []string {
+		var out []string
+		for _, fqn := range idx.FQNs() {
+			if fqn == key || strings.HasSuffix(fqn, fqnSeparator+key) {
+				out = append(out, fqn)
+			}
+		}
+		return out
+	}
+	keys := []string{"Wheel", "Axle", "Hub", "A", "B", "Inner", "A::Wheel", "Inner::Wheel", "A::Inner::Axle",
+		"B::A::Wheel", "Lib", "Widget", "Lib::Widget", "kg", "Kilogram", "Absent", "A::Absent", ""}
+	found := 0
+	for _, key := range keys {
+		want, got := scan(key), idx.fqnsEndingInKey(key)
+		if !slices.Equal(got, want) {
+			t.Errorf("fqnsEndingInKey(%q) = %v, a scan of every name finds %v", key, got, want)
+		}
+		found += len(want)
+	}
+	if got := len(scan("Wheel")); got < 4 {
+		t.Fatalf("the scan found %d names ending in Wheel, want the root package and three part defs", got)
+	}
+	if found < len(keys) {
+		t.Fatalf("the scan found %d names over %d keys: the fixture exercises too little", found, len(keys))
+	}
+}

@@ -3030,15 +3030,32 @@ func (idx *Index) LookupUniqueCandidates(name string) []*Symbol {
 		return matches
 	}
 	var out []*Symbol
-	for _, fqn := range idx.FQNs() {
-		if fqn != key && !strings.HasSuffix(fqn, fqnSeparator+key) {
-			continue
-		}
+	for _, fqn := range idx.fqnsEndingInKey(key) {
 		for _, candidate := range idx.readingAs(fqn, segments) {
 			if !slices.ContainsFunc(out, func(o *Symbol) bool { return SameElement(o, candidate) }) {
 				out = append(out, candidate)
 			}
 		}
+	}
+	return out
+}
+
+// fqnsEndingInKey returns the registered names that are key or end in it after a
+// separator, sorted. They are read off the names sharing key's last segment, so
+// a lookup does not sort every name of the index.
+func (idx *Index) fqnsEndingInKey(key string) []string {
+	idx.readAllNames()
+	_, last := splitFQN(key)
+	var out []string
+	for _, fqn := range idx.segmentNames(last) {
+		if fqn == key || strings.HasSuffix(fqn, fqnSeparator+key) {
+			out = append(out, fqn)
+		}
+	}
+	// bySegment omits root-level names.
+	if last == key && len(idx.fqn.at(key)) != 0 {
+		at, _ := slices.BinarySearch(out, key)
+		out = slices.Insert(out, at, key)
 	}
 	return out
 }
