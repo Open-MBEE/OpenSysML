@@ -17,8 +17,8 @@ type differSide struct {
 	byKey  map[keyBucket][]int
 }
 
-// keyBucket is the comparable coarsening of a key value under which two values equal by
-// valuesEqual share a bucket: rows by identity, numbers by value, quantities by base magnitude.
+// Values equal under valuesEqual must have a bucket in common.
+// A candidate in that bucket still has to pass the equality check.
 type keyBucket struct {
 	kind     string
 	row      setKey
@@ -50,11 +50,23 @@ func keyBucketOf(value Value) keyBucket {
 	return keyBucket{kind: string(value.Kind())}
 }
 
+// Quantities can compare in their shared unit or in base units.
+// Either conversion order can round differently for a supplied Real.
+func keyBuckets(value Value) []keyBucket {
+	key := keyBucketOf(value)
+	if q := value.quantity; q != nil && q.Num.AsReal() != key.number {
+		return []keyBucket{key, {kind: "quantity", number: q.Num.AsReal()}}
+	}
+	return []keyBucket{key}
+}
+
 // find is the row of the side whose key equals value under valuesEqual, if any.
 func (s differSide) find(value Value) (int, bool) {
-	for _, row := range s.byKey[keyBucketOf(value)] {
-		if valuesEqual(s.cell(row, s.key)[0], value) {
-			return row, true
+	for _, bucket := range keyBuckets(value) {
+		for _, row := range s.byKey[bucket] {
+			if valuesEqual(s.cell(row, s.key)[0], value) {
+				return row, true
+			}
 		}
 	}
 	return 0, false
@@ -120,8 +132,9 @@ func (e *executor) evaluateDiffer(expression queryplan.Expression) (sequence, er
 				})
 				continue
 			}
-			bucket := keyBucketOf(cell[0])
-			side.byKey[bucket] = append(side.byKey[bucket], row)
+			for _, bucket := range keyBuckets(cell[0]) {
+				side.byKey[bucket] = append(side.byKey[bucket], row)
+			}
 		}
 	}
 	if len(findings) > 0 {

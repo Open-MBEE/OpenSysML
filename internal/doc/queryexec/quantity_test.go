@@ -637,3 +637,44 @@ calc def Change :> Query {
 		t.Errorf("5.1 g and 0.0051 kg matched %d rows, want 1", n)
 	}
 }
+
+func TestMixedQuantityEquality(t *testing.T) {
+	fixture := quantityFixture(t, `
+part light : Stage { attribute :>> mass = 1 [kg]; }
+calc def Compare :> Query {
+	in root : Element;
+	in factor : Real;
+	Project(source = root, columns = (
+		Column(name = "equal", expression = Stage::mass * 0.0051 == Stage::mass * factor),
+		Column(name = "reverse", expression = Stage::mass * factor == Stage::mass * 0.0051)
+	))
+}
+calc def Changed :> Query {
+	in root : Element;
+	in factor : Real;
+	Differ(
+		left = Project(source = root, columns = (
+			Column(name = "mass", expression = Stage::mass * 0.0051), Column(name = "x", expression = 1))),
+		right = Project(source = root, columns = (
+			Column(name = "mass", expression = Stage::mass * factor), Column(name = "x", expression = 2))),
+		key = "mass", column = "x")
+}
+`)
+	bindings := Bindings{"root": {ElementValue(fixture.symbol(t, "light"))}, "factor": {RealValue(0.0051)}}
+	comparison, err := fixture.execute(t, "Compare", bindings, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, cell := range comparison.Rows()[0].Cells() {
+		if equal, _ := cell.Values()[0].Boolean(); !equal {
+			t.Error("0.0051 kg did not equal its Real magnitude")
+		}
+	}
+	changed, err := fixture.execute(t, "Changed", bindings, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(changed.Rows()); n != 1 {
+		t.Errorf("matching mixed quantity keys produced %d changes, want 1", n)
+	}
+}
