@@ -52,6 +52,36 @@ func includesImplied(graph *rdf.Graph) bool {
 // dropIncludedImplied removes what inclusion added to a graph: each implied relationship, every element
 // one owns, each statement naming one, and the flag. What remains is the graph written without them.
 func dropIncludedImplied(graph *rdf.Graph) error {
+	included := includedImplied(graph)
+	// An annotation names its members by id, which an element and an expression element of one id share.
+	ids := make(map[string]bool, len(included))
+	for subject := range included {
+		ids[rdf.ReferenceID(rdf.Term{}, subject)] = true
+	}
+	var failure error
+	graph.RewriteTriples(func(t *rdf.Triple) bool {
+		switch {
+		case included[t.Subject], t.Object.IsIRI() && included[t.Object]:
+			return false
+		case t.Predicate.Value == rdf.SysML+pIsImpliedIncluded:
+			return false
+		case t.Predicate.Value == rdf.OpenSysML+xStatedDefaults:
+			return !graph.HasProperty(t.Subject, rdf.SysML+pIsImpliedIncluded)
+		case !rdf.IsAnnotationJSON(t.Predicate.Value):
+			return true
+		}
+		keep, err := dropAnnotationMembers(t, ids)
+		if err != nil {
+			failure = err
+		}
+		return keep
+	})
+	return failure
+}
+
+// includedImplied is every implied relationship of the graph with the elements it owns,
+// directly or through what it owns.
+func includedImplied(graph *rdf.Graph) map[rdf.Term]bool {
 	included := map[rdf.Term]bool{}
 	for _, subject := range graph.Subjects() {
 		if graph.BoolValue(subject, rdf.SysML+pIsImplied) {
@@ -73,51 +103,37 @@ func dropIncludedImplied(graph *rdf.Graph) error {
 			}
 		}
 	}
-	// An annotation names its members by id, which an element and an expression element of one id share.
-	ids := make(map[string]bool, len(included))
-	for subject := range included {
-		ids[rdf.ReferenceID(rdf.Term{}, subject)] = true
+	return included
+}
+
+// dropAnnotationMembers restates a collection annotation without the members named by ids,
+// and reports whether the triple is kept.
+func dropAnnotationMembers(t *rdf.Triple, ids map[string]bool) (bool, error) {
+	members, err := rdf.ParseCollectionJSON(t.Object.Value)
+	if err != nil {
+		// A malformed annotation is reported where collections are reconciled.
+		return true, nil
 	}
-	var failure error
-	graph.RewriteTriples(func(t *rdf.Triple) bool {
-		switch {
-		case included[t.Subject], t.Object.IsIRI() && included[t.Object]:
-			return false
-		case t.Predicate.Value == rdf.SysML+pIsImpliedIncluded:
-			return false
-		case t.Predicate.Value == rdf.OpenSysML+xStatedDefaults:
-			return !graph.HasProperty(t.Subject, rdf.SysML+pIsImpliedIncluded)
-		case !rdf.IsAnnotationJSON(t.Predicate.Value):
-			return true
+	var kept []string
+	for _, member := range members {
+		if member.ID != "" && ids[rdf.ReferenceID(rdf.Term{}, rdf.ReferenceIRI(t.Subject, member.ID))] {
+			continue
 		}
-		members, err := rdf.ParseCollectionJSON(t.Object.Value)
+		text, err := member.JSON()
 		if err != nil {
-			// A malformed annotation is reported where collections are reconciled.
-			return true
+			return true, fmt.Errorf("annotation %s of <%s>: %w", rdf.LocalName(t.Predicate.Value), t.Subject.Value, err)
 		}
-		var kept []string
-		for _, member := range members {
-			if member.ID != "" && ids[rdf.ReferenceID(rdf.Term{}, rdf.ReferenceIRI(t.Subject, member.ID))] {
-				continue
-			}
-			text, err := member.JSON()
-			if err != nil {
-				failure = fmt.Errorf("annotation %s of <%s>: %w", rdf.LocalName(t.Predicate.Value), t.Subject.Value, err)
-				return true
-			}
-			kept = append(kept, text)
-		}
-		if len(kept) == len(members) {
-			return true
-		}
-		if len(kept) < 2 {
-			// A collection of fewer than two members is its statement alone (AnnotateCollections).
-			return false
-		}
-		t.Object = rdf.String("[" + strings.Join(kept, ",") + "]")
-		return true
-	})
-	return failure
+		kept = append(kept, text)
+	}
+	if len(kept) == len(members) {
+		return true, nil
+	}
+	if len(kept) < 2 {
+		// A collection of fewer than two members is its statement alone (AnnotateCollections).
+		return false, nil
+	}
+	t.Object = rdf.String("[" + strings.Join(kept, ",") + "]")
+	return true, nil
 }
 
 // checkImpliedIncluded refuses a graph in which an element owns an implied relationship without

@@ -77,12 +77,13 @@ func withRootNamespace(graph *rdf.Graph) (*rdf.Graph, error) {
 	}
 	sysml := rdf.SysMLTerm
 	// In a graph written with implied relationships included, every element states the flag (KerML 8.3.2.1).
-	included := func(subject rdf.Term) {}
-	if includesImplied(graph) {
-		included = func(subject rdf.Term) {
-			add(subject, sysml(pIsImpliedIncluded), rdf.Bool(true))
-			add(subject, rdf.OpenSysMLTerm(xStatedDefaults), rdf.Bool(true))
+	implied := includesImplied(graph)
+	included := func(subject rdf.Term) {
+		if !implied {
+			return
 		}
+		add(subject, sysml(pIsImpliedIncluded), rdf.Bool(true))
+		add(subject, rdf.OpenSysMLTerm(xStatedDefaults), rdf.Bool(true))
 	}
 	for _, w := range wrappers {
 		add(w.namespace, rdf.IRI(rdf.RDFType), sysml(mNamespace))

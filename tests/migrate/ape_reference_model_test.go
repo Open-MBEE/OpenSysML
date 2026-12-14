@@ -3,6 +3,7 @@
 package migrate_test
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -50,7 +51,7 @@ func TestAPEReferenceModelMigration(t *testing.T) {
 	}
 
 	// Use the conversion entry point so malformed generated notation fails its syntax gate.
-	r, err := convert.Migrate(archive, data, convert.FormatSysML, convert.MigrateOptions{})
+	r, err := convert.Migrate(context.Background(), archive, data, convert.FormatSysML, convert.MigrateOptions{})
 	if err != nil {
 		t.Fatalf("migrate APE through the public conversion path: %v", err)
 	}

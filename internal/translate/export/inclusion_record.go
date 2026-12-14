@@ -88,9 +88,12 @@ func (e InclusionEntry) attribution() error {
 	return nil
 }
 
+// digestPrefix names the algorithm of a recorded digest.
+const digestPrefix = "sha256:"
+
 func sha256Digest(data []byte) string {
 	sum := sha256.Sum256(data)
-	return "sha256:" + hex.EncodeToString(sum[:])
+	return digestPrefix + hex.EncodeToString(sum[:])
 }
 
 // SourceDigest is the digest an inclusion record states of a source document's bytes.
@@ -237,7 +240,7 @@ func linesDigest(lines []string) string {
 		h.Write([]byte(line))
 		h.Write([]byte{'\n'})
 	}
-	return "sha256:" + hex.EncodeToString(h.Sum(nil))
+	return digestPrefix + hex.EncodeToString(h.Sum(nil))
 }
 
 // NewInclusionRecord is the record of the run that wrote exported, an export including the implied
@@ -333,7 +336,7 @@ func memberSummary(members, other []string) string {
 	return fmt.Sprintf("%d relationships", len(members))
 }
 
-func digestHex(digest string) string { return strings.TrimPrefix(digest, "sha256:") }
+func digestHex(digest string) string { return strings.TrimPrefix(digest, digestPrefix) }
 
 func inclusionTerm(name string) rdf.Term { return rdf.IRI(inclusionNS + name) }
 
@@ -463,7 +466,7 @@ func ParseInclusionRecord(data []byte) (*InclusionRecord, error) {
 		}
 		return found[0]
 	}
-	text := func(subject rdf.Term, predicate rdf.Term) string {
+	text := func(subject, predicate rdf.Term) string {
 		value, ok := g.Lexical(subject, predicate.Value)
 		if !ok && failure == nil && subject.Value != "" {
 			failure = fmt.Errorf("the inclusion record states no %s of <%s>", rdf.LocalName(predicate.Value), subject.Value)

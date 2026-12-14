@@ -9,6 +9,16 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
 )
 
+// The flags the command names where it does not define them: a definition and its usage entry
+// spell the name out, as the tests that read the source for them require.
+const (
+	renderDocumentFlag   = "render-document"
+	referenceLookupFlag  = "reference-lookup"
+	referenceSearchFlag  = "reference-search"
+	referenceReleaseFlag = "reference-release"
+	referenceLimitFlag   = "reference-limit"
+)
+
 // feature is a group the RE build (sysml_re) or sysml_no<name> leaves out; its
 // files link it from init, and without them its flags are hidden and refused.
 type feature struct {
@@ -92,7 +102,7 @@ var (
 	referenceFeature = &feature{
 		name: "reference",
 		flags: append(boolFlags("reference-releases"),
-			flags("reference-lookup", "reference-search", "reference-release", "reference-limit", "reference-form")...),
+			flags(referenceLookupFlag, referenceSearchFlag, referenceReleaseFlag, referenceLimitFlag, "reference-form")...),
 	}
 )
 
