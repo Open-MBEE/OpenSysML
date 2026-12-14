@@ -167,12 +167,14 @@ opened, and installing the converter is seen at once.
 
 ## Cache key
 
-`Cache.InterfaceKey(name, content, libraryIdentity, mode)` is the document's
+`Cache.InterfaceKey(name, content, libraryIdentity, mode, unusedDefinitions)` is the document's
 name and content hash, the identity of the library the workspace's index holds
 (`Index.LibraryIdentity`: the language, tier and text of every library
-document, whatever name holds it), the conformance mode, the build identifier
-and the record format version. A record written under any other library, mode,
-build or format is never found; nothing has to be invalidated. A workspace over
+document, whatever name holds it), the conformance mode, whether the
+workspace judges `unused-definition` (its findings are in the record only
+then), the build identifier and the record format version. A record written
+under any other library, mode, lint judgment, build or format is never found;
+nothing has to be invalidated. A workspace over
 an index whose library identity is unknown — a library document states no text
 digest, so it may hold anything — has no key and holds every document loaded.
 The name is in the key because the record names its document: two files of

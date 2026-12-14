@@ -220,7 +220,7 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 				}
 				var runReads *resolve.Reads
 				doc.Unfiltered, runReads, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
-					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx, ModelHygiene: true}, batch)
+					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx, ModelHygiene: true, UnusedDefinitions: true}, batch)
 				reads[inputs[i].name] = runReads
 			}
 			if err := ctx.Err(); err != nil {
@@ -267,7 +267,7 @@ func (s *Service) restoredAnalysis(ctx context.Context, inputs []sourceInput, mo
 	}
 	if l.ws == nil {
 		idx, library := s.libIndexes.get()
-		l.ws = wsmodel.NewWorkspaceWithIndex(idx, wsmodel.WithConformanceMode(mode), wsmodel.WithLibrarySource(library))
+		l.ws = wsmodel.NewWorkspaceWithIndex(idx, wsmodel.WithConformanceMode(mode), wsmodel.WithLibrarySource(library), wsmodel.WithEveryLintJudged())
 		l.library = library
 	}
 	if l.held == nil {
