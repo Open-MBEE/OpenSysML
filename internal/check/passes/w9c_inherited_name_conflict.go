@@ -516,84 +516,107 @@ func (c *w9cConflictChecker) libraryBases(sym *symbols.Symbol, also ...*symbols.
 
 // libraryBasesBut is libraryBases with the supertypes in but taken as not written.
 func (c *w9cConflictChecker) libraryBasesBut(sym *symbols.Symbol, but []*symbols.Symbol, also ...*symbols.Symbol) w9cReach {
-	var out w9cReach
-	seen := map[*symbols.Symbol]bool{sym: true}
-	var walk func(*symbols.Symbol)
-	walk = func(cur *symbols.Symbol) {
-		if cur != sym {
-			out.through = append(out.through, cur)
-		}
-		sups := c.model.DirectSupertypes(cur)
-		implied := c.model.ImplicitGenerals(cur)
-		for _, sup := range sups {
-			if sup == nil || seen[sup] || cur == sym && slices.Contains(but, sup) {
-				continue
-			}
-			// The base usage a kind implies is typed by the kind's base definition,
-			// reached on its own, so the library chain above it draws no diamond.
-			if sup.IsFeature() && slices.Contains(implied, sup) {
-				continue
-			}
-			// A feature's implicit value typing is only added when nothing else
-			// classifies it: a definition it is typed by, a subsetting or a
-			// redefinition supplies its type, and a feature it is typed by does
-			// not, so only then is a diamond drawn through Base::DataValue.
-			if symbols.HasFQN(sup, "Base::DataValue") && !isDefKind(cur.Kind) &&
-				!c.typedByFeatureOnly(cur) {
-				continue
-			}
-			seen[sup] = true
-			// A feature contributes through the type that types it, not as a base.
-			if c.idx.Library(sup) && (isDefKind(sup.Kind) || sup.Kind == symbols.SymbolKerMLType) {
-				out.bases = append(out.bases, sup)
-				continue
-			}
-			walk(sup)
-		}
-		// A reference subsetting (`::>`, `perform b.a`) is a subsetting, so the
-		// referenced feature's type is a base of the referencing usage too.
-		for _, ref := range c.referenceSubsettings(cur) {
-			if seen[ref] || cur == sym && slices.Contains(but, ref) {
-				continue
-			}
-			seen[ref] = true
-			walk(ref)
-		}
-	}
-	walk(sym)
-	// With a written supertype left out, the definition the usage's kind implies stands in its place.
-	for _, implied := range c.model.ImplicitGenerals(sym) {
-		if len(but) == 0 {
-			break
-		}
-		stands := []*symbols.Symbol{implied}
-		if implied.IsFeature() {
-			stands = c.model.FeatureTypes(implied)
-		}
-		for _, def := range stands {
-			if isDefKind(def.Kind) && c.idx.Library(def) && !slices.Contains(out.bases, def) {
-				seen[def] = true
-				out.bases = append(out.bases, def)
-			}
-		}
+	w := &w9cReachWalk{c: c, sym: sym, but: but, seen: map[*symbols.Symbol]bool{sym: true}}
+	w.walk(sym)
+	if len(but) > 0 {
+		w.impliedStandIns()
 	}
 	for _, general := range also {
-		if general != nil && !seen[general] {
-			seen[general] = true
-			walk(general)
+		if general != nil && !w.seen[general] {
+			w.seen[general] = true
+			w.walk(general)
 		}
 	}
-	// So does the kind's own definition where the supertypes left reach it no more.
-	for _, def := range c.model.KindBases(sym) {
-		if len(but) == 0 {
-			break
+	if len(but) > 0 {
+		w.kindBases()
+	}
+	return w.out
+}
+
+// w9cReachWalk gathers the reach of sym, with the supertypes in but taken as not written.
+type w9cReachWalk struct {
+	c    *w9cConflictChecker
+	sym  *symbols.Symbol
+	but  []*symbols.Symbol
+	seen map[*symbols.Symbol]bool
+	out  w9cReach
+}
+
+// walk follows cur's supertypes and reference subsettings up to the nearest library definitions.
+func (w *w9cReachWalk) walk(cur *symbols.Symbol) {
+	c := w.c
+	if cur != w.sym {
+		w.out.through = append(w.out.through, cur)
+	}
+	implied := c.model.ImplicitGenerals(cur)
+	for _, sup := range c.model.DirectSupertypes(cur) {
+		if sup == nil || w.seen[sup] || w.leftOut(cur, sup) || w.drawsNoDiamond(cur, sup, implied) {
+			continue
 		}
-		reaches := func(base *symbols.Symbol) bool { return base == def || c.model.Conforms(base, def) }
-		if c.idx.Library(def) && !slices.ContainsFunc(out.bases, reaches) {
-			out.bases = append(out.bases, def)
+		w.seen[sup] = true
+		// A feature contributes through the type that types it, not as a base.
+		if c.idx.Library(sup) && (isDefKind(sup.Kind) || sup.Kind == symbols.SymbolKerMLType) {
+			w.out.bases = append(w.out.bases, sup)
+			continue
+		}
+		w.walk(sup)
+	}
+	// A reference subsetting (`::>`, `perform b.a`) is a subsetting, so the
+	// referenced feature's type is a base of the referencing usage too.
+	for _, ref := range c.referenceSubsettings(cur) {
+		if w.seen[ref] || w.leftOut(cur, ref) {
+			continue
+		}
+		w.seen[ref] = true
+		w.walk(ref)
+	}
+}
+
+// leftOut reports whether general is a supertype of sym itself that is taken as not written.
+func (w *w9cReachWalk) leftOut(cur, general *symbols.Symbol) bool {
+	return cur == w.sym && slices.Contains(w.but, general)
+}
+
+// drawsNoDiamond reports whether the supertype sup of cur, of whose implied generals implied
+// are, is one the walk does not follow.
+func (w *w9cReachWalk) drawsNoDiamond(cur, sup *symbols.Symbol, implied []*symbols.Symbol) bool {
+	// The base usage a kind implies is typed by the kind's base definition,
+	// reached on its own, so the library chain above it draws no diamond.
+	if sup.IsFeature() && slices.Contains(implied, sup) {
+		return true
+	}
+	// A feature's implicit value typing is only added when nothing else
+	// classifies it: a definition it is typed by, a subsetting or a
+	// redefinition supplies its type, and a feature it is typed by does
+	// not, so only then is a diamond drawn through Base::DataValue.
+	return symbols.HasFQN(sup, "Base::DataValue") && !isDefKind(cur.Kind) && !w.c.typedByFeatureOnly(cur)
+}
+
+// impliedStandIns adds the definition the usage's kind implies, which stands in the place of a
+// written supertype left out.
+func (w *w9cReachWalk) impliedStandIns() {
+	for _, implied := range w.c.model.ImplicitGenerals(w.sym) {
+		stands := []*symbols.Symbol{implied}
+		if implied.IsFeature() {
+			stands = w.c.model.FeatureTypes(implied)
+		}
+		for _, def := range stands {
+			if isDefKind(def.Kind) && w.c.idx.Library(def) && !slices.Contains(w.out.bases, def) {
+				w.seen[def] = true
+				w.out.bases = append(w.out.bases, def)
+			}
 		}
 	}
-	return out
+}
+
+// kindBases adds the kind's own definition where the supertypes left reach it no more.
+func (w *w9cReachWalk) kindBases() {
+	for _, def := range w.c.model.KindBases(w.sym) {
+		reaches := func(base *symbols.Symbol) bool { return base == def || w.c.model.Conforms(base, def) }
+		if w.c.idx.Library(def) && !slices.ContainsFunc(w.out.bases, reaches) {
+			w.out.bases = append(w.out.bases, def)
+		}
+	}
 }
 
 // referenceSubsettings are the features sym references (`::>` or the reference

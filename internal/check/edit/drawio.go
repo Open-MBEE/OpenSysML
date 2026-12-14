@@ -17,64 +17,10 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 	for _, s := range imp.Structure {
 		ops = append(ops, drawioStructureOperation(s))
 	}
-	// A node a nested view draws again, or a member drawn under parts inheriting it, has one inline Layout beside its
-	// declaration's and each specializing definition's: the first stated takes it, the view that drew another states that.
-	inlineIn, inlineOf := map[string]string{}, map[string]string{}
+	sites := drawioInlineSites{in: map[string]string{}, of: map[string]string{}}
 	for _, e := range imp.Edits {
-		viewName := imp.View
-		if e.View != "" {
-			// A nested view reads the annotations of its own body, so that body is the one written.
-			viewName = e.View
-		}
-		if inline || e.FQN == "" {
-			member := cmp.Or(e.Declared, e.FQN)
-			first, twice := inlineIn[e.FQN]
-			node, taken := inlineOf[member]
-			if e.Kind == view.DrawioEditLayout && !twice {
-				inlineIn[e.FQN] = viewName
-			}
-			if e.Kind == view.DrawioEditLayout && !taken {
-				inlineOf[member] = e.FQN
-			}
-			if e.Kind != view.DrawioEditLayout || e.FQN == "" || (!twice || first == viewName) && (!e.Kept || !taken || node == e.FQN || e.Declared == "" || e.Specialized) {
-				viewName = ""
-			}
-		}
-		// An inline edit of what the view states for itself rewrites the view's own.
-		read := func(op Operation) Operation {
-			if viewName != "" || e.FQN == "" {
-				return op
-			}
-			if e.View != "" {
-				return op.ReadFrom(e.View).DeclaredAs(e.Declared)
-			}
-			return op.ReadFrom(imp.View).DeclaredAs(e.Declared)
-		}
-		// An inline operation names the view it was read from, whose own statement it rewrites.
-		readIn := func(op Operation) Operation {
-			if viewName == "" {
-				return op.MovedIn(imp.View)
-			}
-			return op
-		}
-		var op Operation
-		switch e.Kind {
-		case view.DrawioEditLayout:
-			op = readIn(read(drawioTargeted(e, SetLayout(e.FQN, viewName, e.Layout), SetLayoutAt(e.Origin.Span, viewName, e.Layout)).InLane(e.Within...)))
-		case view.DrawioEditRoute:
-			op = readIn(read(drawioTargeted(e, SetRoute(e.FQN, viewName, e.Route), SetRouteAt(e.Origin.Span, viewName, e.Route))))
-		case view.DrawioEditStyle:
-			op = readIn(read(drawioTargeted(e, SetStyle(e.FQN, viewName, e.Style), SetStyleAt(e.Origin.Span, viewName, e.Style))))
-		case view.DrawioEditCanvas:
-			op = SetCanvas(imp.View, e.Canvas)
-		case view.DrawioEditNote:
-			op = SetNoteAt(e.Origin.Span, e.Note).DeclaredIn(e.Origin.Doc)
-		case view.DrawioEditPicture:
-			op = SetPictureAt(e.Origin.Span, e.Picture).DeclaredIn(e.Origin.Doc)
-		case view.DrawioEditRename:
-			// A rename rewrites the one declaration, whichever usage's node the file renamed.
-			op = Rename(cmp.Or(e.Declared, e.FQN), e.NewName).DeclaredIn(e.Origin.Doc)
-		default:
+		op, ok := drawioEditOperation(imp, e, sites.viewOf(imp, e, inline))
+		if !ok {
 			continue
 		}
 		op = op.DrawnWith(drawnIn(e.Copies, imp.View))
@@ -82,6 +28,72 @@ func DrawioOperations(imp *view.DrawioImport, inline bool) []Operation {
 		ops = append(ops, op)
 	}
 	return ops
+}
+
+// drawioInlineSites records the inline Layouts taken so far. A node a nested view draws again, or a member drawn under
+// parts inheriting it, has one beside its declaration's and each specializing definition's: the first stated takes it.
+type drawioInlineSites struct {
+	in map[string]string // the view whose edit took the inline Layout of a node
+	of map[string]string // the node that took the inline Layout of a member
+}
+
+// viewOf names the view whose body states the edit, or nothing where the edit is written inline.
+func (s drawioInlineSites) viewOf(imp *view.DrawioImport, e view.DrawioEdit, inline bool) string {
+	// A nested view reads the annotations of its own body, so that body is the one written.
+	viewName := cmp.Or(e.View, imp.View)
+	if !inline && e.FQN != "" {
+		return viewName
+	}
+	member := cmp.Or(e.Declared, e.FQN)
+	first, twice := s.in[e.FQN]
+	node, taken := s.of[member]
+	if e.Kind != view.DrawioEditLayout {
+		return ""
+	}
+	if !twice {
+		s.in[e.FQN] = viewName
+	}
+	if !taken {
+		s.of[member] = e.FQN
+	}
+	if e.FQN == "" || (!twice || first == viewName) && (!e.Kept || !taken || node == e.FQN || e.Declared == "" || e.Specialized) {
+		return ""
+	}
+	// The view that drew another states that.
+	return viewName
+}
+
+// drawioEditOperation is the operation making one annotation edit of an import, stated in the body of viewName or,
+// with none, inline; ok is false for a kind no operation writes.
+func drawioEditOperation(imp *view.DrawioImport, e view.DrawioEdit, viewName string) (op Operation, ok bool) {
+	// An inline edit of what the view states for itself rewrites the view's own, and names the view it was read from.
+	placed := func(op Operation) Operation {
+		if viewName != "" {
+			return op
+		}
+		if e.FQN != "" {
+			op = op.ReadFrom(cmp.Or(e.View, imp.View)).DeclaredAs(e.Declared)
+		}
+		return op.MovedIn(imp.View)
+	}
+	switch e.Kind {
+	case view.DrawioEditLayout:
+		return placed(drawioTargeted(e, SetLayout(e.FQN, viewName, e.Layout), SetLayoutAt(e.Origin.Span, viewName, e.Layout)).InLane(e.Within...)), true
+	case view.DrawioEditRoute:
+		return placed(drawioTargeted(e, SetRoute(e.FQN, viewName, e.Route), SetRouteAt(e.Origin.Span, viewName, e.Route))), true
+	case view.DrawioEditStyle:
+		return placed(drawioTargeted(e, SetStyle(e.FQN, viewName, e.Style), SetStyleAt(e.Origin.Span, viewName, e.Style))), true
+	case view.DrawioEditCanvas:
+		return SetCanvas(imp.View, e.Canvas), true
+	case view.DrawioEditNote:
+		return SetNoteAt(e.Origin.Span, e.Note).DeclaredIn(e.Origin.Doc), true
+	case view.DrawioEditPicture:
+		return SetPictureAt(e.Origin.Span, e.Picture).DeclaredIn(e.Origin.Doc), true
+	case view.DrawioEditRename:
+		// A rename rewrites the one declaration, whichever usage's node the file renamed.
+		return Rename(cmp.Or(e.Declared, e.FQN), e.NewName).DeclaredIn(e.Origin.Doc), true
+	}
+	return Operation{}, false
 }
 
 // drawioStructureOperation is the operation making one structural edit of an authoring import.

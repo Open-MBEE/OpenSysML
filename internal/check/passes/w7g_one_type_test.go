@@ -339,7 +339,7 @@ func TestW7GASelectedEnumeratedValueKeepsItsOperandType(t *testing.T) {
 		name := strings.Fields(src[d.Span.Offset:d.Span.End()])[0]
 		want := oneTypeUsageMessages[ast.UsageEnumeration]
 		// `xs.{…}` is typed by its body only by inference, so its finding is a warning.
-		if inferred := strings.Contains("qrst", name); inferred {
+		if strings.Contains("qrst", name) {
 			want += noteInferredTyping
 		} else if d.Severity != diag.SeverityError {
 			t.Fatalf("%s: got a %v, want an error", name, d.Severity)

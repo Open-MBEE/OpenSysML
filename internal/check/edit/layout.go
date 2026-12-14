@@ -77,215 +77,337 @@ func (m Model) layoutSplices(i int, op Operation) ([]splice, error) {
 	if err != nil {
 		return nil, err
 	}
-	site := target.site
-	if err := m.checkLane(i, op, renderer, target); err != nil {
+	e := &layoutEdit{m: m, i: i, op: op, r: r, sem: sem, renderer: renderer, in: in, target: target, site: target.site, bindings: bindings, features: features}
+	if err := e.place(); err != nil {
 		return nil, err
 	}
-	if bindings != nil {
-		if err := m.checkSteered(i, op, renderer, target); err != nil {
-			return nil, err
+	if err := e.statedWhole(); err != nil {
+		return nil, err
+	}
+	e.drawnNode()
+	if err := e.checkCleared(); err != nil {
+		return nil, err
+	}
+	e.besideLone()
+	splices, err := e.statementSplices()
+	if err != nil {
+		return nil, err
+	}
+	return e.followingSplices(splices)
+}
+
+// layoutEdit is one set-layout operation being turned into splices: what it edits, and what is found of it so far.
+type layoutEdit struct {
+	m        Model
+	i        int
+	op       Operation
+	r        *resolve.Resolver
+	sem      *semantics.Model
+	renderer *view.Renderer
+	in       Model // the document the annotation edited is in
+	target   layoutTarget
+	site     *semantics.LayoutSite // the annotation edited, nil where one is written
+	bindings []MetadataValue       // nil where the operation clears
+	features []string
+	// byPath are the statements about the element's usages by path a clearing as declared removes.
+	byPath []*semantics.LayoutSite
+	// drawnBy are the names a statement gives the element where they are edited without the others.
+	drawnBy []*ast.QualifiedName
+	// lone is the annotation drawing the one node a view draws of the element, beside the ones written with it.
+	lone           *semantics.LayoutSite
+	beside         []*semantics.LayoutSite
+	besideFeatures []string
+}
+
+// overlapping is the refusal of an edit another statement or reading stands in the way of.
+func (e *layoutEdit) overlapping(format string, args ...any) error {
+	return &Error{Failure: FailureOverlappingEdits, OperationIndex: e.i, Message: fmt.Sprintf(format, args...)}
+}
+
+// place checks the edit against the drawing and finds the annotation it edits where the target names none.
+func (e *layoutEdit) place() error {
+	if err := e.m.checkLane(e.i, e.op, e.renderer, e.target); err != nil {
+		return err
+	}
+	if e.bindings != nil {
+		if err := e.m.checkSteered(e.i, e.op, e.renderer, e.target); err != nil {
+			return err
 		}
 	}
-	if site == nil {
-		if err := m.checkPlaceable(i, op, renderer, sem, target); err != nil {
-			return nil, err
+	if e.site == nil {
+		if err := e.m.checkPlaceable(e.i, e.op, e.renderer, e.sem, e.target); err != nil {
+			return err
 		}
-		site = in.layoutSite(sem, target, op.Annotation, m.edgePerOwner(renderer, target))
+		e.site = e.in.layoutSite(e.sem, e.target, e.op.Annotation, e.m.edgePerOwner(e.renderer, e.target))
 	}
-	if site == nil && !target.throughDefinition() {
+	if e.site == nil && !e.target.throughDefinition() {
 		// What the view states about the member as declared is edited as the declared member's.
-		if site = in.statedForAll(i, op, sem, target); site != nil {
-			target.owner, target.owners = nil, nil
+		if e.site = e.in.statedForAll(e.i, e.op, e.sem, e.target); e.site != nil {
+			e.target.owner, e.target.owners = nil, nil
 		}
 	}
-	var byPath []*semantics.LayoutSite
-	var drawnBy []*ast.QualifiedName
-	if target.site == nil && target.view == nil && op.ImportedFrom == "" && !op.Drawn && (op.Annotation == semantics.LayoutFQN || op.Annotation == semantics.StyleFQN) {
-		// An edit naming no view has no view to split a statement for: the statement is edited whole.
-		if site == nil && target.owner == nil && bindings == nil {
-			// Cleared as declared, the element loses what is stated of its usages by path.
-			byPath = in.statedByUsagePath(r, sem, target.sym, op.Annotation)
-			if site = first(byPath); site != nil {
-				if in, err = m.editable(i, op, symbols.DocNameOf(site.Scope)); err != nil {
-					return nil, err
-				}
+	return nil
+}
+
+// statedWhole settles what an edit naming no view rewrites: it has no view to split a statement for,
+// so the statement is edited whole.
+func (e *layoutEdit) statedWhole() error {
+	op := e.op
+	if e.target.site != nil || e.target.view != nil || op.ImportedFrom != "" || op.Drawn || op.Annotation != semantics.LayoutFQN && op.Annotation != semantics.StyleFQN {
+		return nil
+	}
+	if e.site == nil && e.target.owner == nil && e.bindings == nil {
+		// Cleared as declared, the element loses what is stated of its usages by path.
+		e.byPath = e.in.statedByUsagePath(e.r, e.sem, e.target.sym, op.Annotation)
+		if e.site = first(e.byPath); e.site != nil {
+			in, err := e.m.editable(e.i, op, symbols.DocNameOf(e.site.Scope))
+			if err != nil {
+				return err
 			}
-		}
-		if site != nil && site.About {
-			refs := symbols.MetadataAboutRefs(site.Node)
-			lone, each, winner := m.readBy(renderer, sem, site, target)
-			read := lone != nil || each != nil
-			switch all := in.namesOf(r, site, target.sym); {
-			case !read && winner != nil:
-				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
-					Message: fmt.Sprintf("no view draws %s by this %s: the one about %s draws it; edit that one, or %s in a view",
-						m.label(op), layoutTypeName(op.Annotation), aboutText(winner), m.label(op))}
-			case target.throughDefinition():
-				// A definition's member is drawn as its own in the drawing of no view too: its name is split out
-				// of a statement about others, and one naming it alone, however often, is rewritten in place.
-				if _, shared := in.sharedAboutRefs(r, sem, site, target); !shared {
-					target.site = site
-				}
-			case target.owner != nil && len(refs) > 1 && !read:
-				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
-					Message: fmt.Sprintf("one %s is about %s and %d more, and no view draws %s by it; edit %s in a view, or the statement by the declared name of what it is about",
-						layoutTypeName(op.Annotation), m.label(op), len(refs)-1, m.label(op), m.label(op))}
-			case target.owner != nil && len(all) > 1 && lone != nil && each != nil:
-				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
-					Message: fmt.Sprintf("the %s about %s is read by view %s, drawing one node of %s, and by view %s, drawing one for each usage; edit %s in a view",
-						layoutTypeName(op.Annotation), aboutText(site), notationName(lone), target.sym.Name, notationName(each), m.label(op))}
-			case target.owner != nil && len(refs) > 1 && lone != nil && len(all) < len(refs):
-				// A view draws the element as one node by the statement: each name it gives it is edited.
-				drawnBy = all
-			case target.owner != nil && len(refs) > 1 && lone == nil && bindings == nil && slices.ContainsFunc(in.fallbackSites(sem, target, site), func(other *semantics.LayoutSite) bool {
-				return other.Node == site.Node
-			}):
-				return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
-					Message: fmt.Sprintf("the %s about %s is about %s as declared too, and would still draw %s; clear it by the declared name, or %s in a view",
-						layoutTypeName(op.Annotation), aboutText(site), target.sym.Name, m.label(op), m.label(op))}
-			case target.owner != nil && len(refs) > 1 && lone == nil:
-				// Only views drawing a node for each usage read it: the usage named is split out.
-			case target.owner == nil && in.namesInheriting(r, sem, site, target.sym):
-				// One naming the member as an inheriting definition's too draws that definition's node: the declared one's is split out.
-			default:
-				target.site = site
-			}
+			e.in = in
 		}
 	}
-	lone := in.loneNodeSite(i, op, renderer, sem, target)
-	if lone != nil {
+	if e.site == nil || !e.site.About {
+		return nil
+	}
+	return e.statedAbout()
+}
+
+// statedAbout settles how much of an `about` statement an edit naming no view rewrites, or refuses the edit.
+func (e *layoutEdit) statedAbout() error {
+	m, op, in, site := e.m, e.op, e.in, e.site
+	refs := symbols.MetadataAboutRefs(site.Node)
+	lone, each, winner := m.readBy(e.renderer, e.sem, site, e.target)
+	read := lone != nil || each != nil
+	owned := e.target.owner != nil
+	switch all := in.namesOf(e.r, site, e.target.sym); {
+	case !read && winner != nil:
+		return e.overlapping("no view draws %s by this %s: the one about %s draws it; edit that one, or %s in a view",
+			m.label(op), layoutTypeName(op.Annotation), aboutText(winner), m.label(op))
+	case e.target.throughDefinition():
+		// A definition's member is drawn as its own in the drawing of no view too: its name is split out
+		// of a statement about others, and one naming it alone, however often, is rewritten in place.
+		if _, shared := in.sharedAboutRefs(e.r, e.sem, site, e.target); !shared {
+			e.target.site = site
+		}
+	case owned && len(refs) > 1 && !read:
+		return e.overlapping("one %s is about %s and %d more, and no view draws %s by it; edit %s in a view, or the statement by the declared name of what it is about",
+			layoutTypeName(op.Annotation), m.label(op), len(refs)-1, m.label(op), m.label(op))
+	case owned && len(all) > 1 && lone != nil && each != nil:
+		return e.overlapping("the %s about %s is read by view %s, drawing one node of %s, and by view %s, drawing one for each usage; edit %s in a view",
+			layoutTypeName(op.Annotation), aboutText(site), notationName(lone), e.target.sym.Name, notationName(each), m.label(op))
+	case owned && len(refs) > 1 && lone != nil && len(all) < len(refs):
+		// A view draws the element as one node by the statement: each name it gives it is edited.
+		e.drawnBy = all
+	case owned && len(refs) > 1 && lone == nil && e.bindings == nil && e.fallsBackTo(site):
+		return e.overlapping("the %s about %s is about %s as declared too, and would still draw %s; clear it by the declared name, or %s in a view",
+			layoutTypeName(op.Annotation), aboutText(site), e.target.sym.Name, m.label(op), m.label(op))
+	case owned && len(refs) > 1 && lone == nil:
+		// Only views drawing a node for each usage read it: the usage named is split out.
+	case !owned && in.namesInheriting(e.r, e.sem, site, e.target.sym):
+		// One naming the member as an inheriting definition's too draws that definition's node: the declared one's is split out.
+	default:
+		e.target.site = site
+	}
+	return nil
+}
+
+// fallsBackTo reports whether the statement of site is itself one the target is drawn by once site no longer draws it.
+func (e *layoutEdit) fallsBackTo(site *semantics.LayoutSite) bool {
+	return slices.ContainsFunc(e.in.fallbackSites(e.sem, e.target, site), func(other *semantics.LayoutSite) bool {
+		return other.Node == site.Node
+	})
+}
+
+// drawnNode settles which names of the annotation the edit rewrites where a view draws one node of the element.
+func (e *layoutEdit) drawnNode() {
+	in, r := e.in, e.r
+	e.lone = in.loneNodeSite(e.i, e.op, e.renderer, e.sem, e.target)
+	if e.lone != nil {
 		// The one node a view draws of the element as no owner's is drawn by the first annotation
 		// naming the element, whatever the path: that one is edited, for every name it gives it.
-		site, target.owner, target.owners = lone, nil, nil
-		if all := in.namesOf(r, site, target.sym); len(all) == len(symbols.MetadataAboutRefs(site.Node)) {
-			target.site = site
+		e.site, e.target.owner, e.target.owners = e.lone, nil, nil
+		if all := in.namesOf(r, e.site, e.target.sym); len(all) == len(symbols.MetadataAboutRefs(e.site.Node)) {
+			e.target.site = e.site
 		} else {
-			drawnBy = all
+			e.drawnBy = all
 		}
-	} else if named, others := in.sharedAboutRefs(r, sem, site, target); others && site.View != nil &&
-		len(in.namesOf(r, site, target.sym)) == len(symbols.MetadataAboutRefs(site.Node)) && renderer.NodesOf(site.View, target.sym) == 1 {
+		return
+	}
+	named, others := in.sharedAboutRefs(r, e.sem, e.site, e.target)
+	if !others {
+		return
+	}
+	if e.site.View != nil && len(in.namesOf(r, e.site, e.target.sym)) == len(symbols.MetadataAboutRefs(e.site.Node)) && e.renderer.NodesOf(e.site.View, e.target.sym) == 1 {
 		// Every name of the statement is the one node's the view draws of the element: it is edited whole.
-		target.site = site
-	} else if others && len(named) == 0 {
-		if all := in.namesOf(r, site, target.sym); target.owner == nil && site.View != nil {
-			// What a view states of a usage it exposes by path is about the member as it draws it.
-			drawnBy = all
-		} else if len(all) < len(symbols.MetadataAboutRefs(site.Node)) {
-			// A statement about another element too, none of its names the element's as edited, is not its own.
-			site = nil
-		}
+		e.target.site = e.site
+		return
 	}
-	if bindings == nil && op.Drawn && site != nil && target.owner != nil && !target.throughDefinition() && !takesDeclared(sem, target, op) {
-		// A node cleared in a drawing is drawn by no annotation after: the one about its usage alone
-		// goes with any about every usage's, which its other usages' nodes must then lose too.
-		// A definition's own is emptied instead, its general's left to the other specializations.
-		target.sole = len(op.Copies) == 0
-		others := in.fallbackSites(sem, target, site)
-		outside := func(other *semantics.LayoutSite) bool { return other.View == nil && site.View != nil }
-		if op.ImportedFrom == "" && slices.ContainsFunc(others, outside) {
-			// A view-body import writes the view alone, and what is stated outside it draws the node next.
-			return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
-				Message: fmt.Sprintf("%s is drawn next by a %s stated outside %s; clear it with an inline import",
-					m.label(op), layoutTypeName(op.Annotation), op.View)}
-		}
-		if !target.sole && !op.clearedBeside && len(others) > 0 {
-			return nil, &Error{Failure: FailureOverlappingEdits, OperationIndex: i,
-				Message: fmt.Sprintf("one %s%s is about %s; edit them alike", layoutTypeName(op.Annotation), inView(op.View), strings.Join(copyNames(op), " and "))}
-		}
+	if len(named) != 0 {
+		return
 	}
-	var beside []*semantics.LayoutSite
-	besideFeatures := features
+	if all := in.namesOf(r, e.site, e.target.sym); e.target.owner == nil && e.site.View != nil {
+		// What a view states of a usage it exposes by path is about the member as it draws it.
+		e.drawnBy = all
+	} else if len(all) < len(symbols.MetadataAboutRefs(e.site.Node)) {
+		// A statement about another element too, none of its names the element's as edited, is not its own.
+		e.site = nil
+	}
+}
+
+// checkCleared refuses a node cleared in a drawing that another annotation would draw next.
+func (e *layoutEdit) checkCleared() error {
+	m, op := e.m, e.op
+	if e.bindings != nil || !op.Drawn || e.site == nil || e.target.owner == nil || e.target.throughDefinition() || takesDeclared(e.sem, e.target, op) {
+		return nil
+	}
+	// A node cleared in a drawing is drawn by no annotation after: the one about its usage alone
+	// goes with any about every usage's, which its other usages' nodes must then lose too.
+	// A definition's own is emptied instead, its general's left to the other specializations.
+	e.target.sole = len(op.Copies) == 0
+	others := e.in.fallbackSites(e.sem, e.target, e.site)
+	outside := func(other *semantics.LayoutSite) bool { return other.View == nil && e.site.View != nil }
+	if op.ImportedFrom == "" && slices.ContainsFunc(others, outside) {
+		// A view-body import writes the view alone, and what is stated outside it draws the node next.
+		return e.overlapping("%s is drawn next by a %s stated outside %s; clear it with an inline import",
+			m.label(op), layoutTypeName(op.Annotation), op.View)
+	}
+	if !e.target.sole && !op.clearedBeside && len(others) > 0 {
+		return e.overlapping("one %s%s is about %s; edit them alike", layoutTypeName(op.Annotation), inView(op.View), strings.Join(copyNames(op), " and "))
+	}
+	return nil
+}
+
+// besideLone finds the annotations written with the one drawing a lone node, and the features each then writes.
+func (e *layoutEdit) besideLone() {
+	e.besideFeatures = e.features
+	if e.bindings == nil || e.lone == nil {
+		return
+	}
 	// A Layout set unfolded writes no `collapsed`, so the `false` its statements write stands.
-	placed := op.Annotation == semantics.LayoutFQN
-	if bindings != nil && lone != nil {
-		if beside = m.besideSites(renderer, sem, lone, target); len(beside) > 0 && op.Drawn {
-			// A drawing states the node whole: what the annotation drawing it binds goes from the others too.
-			besideFeatures = setFeatures(features, lone, nil, bindings)
-			features = in.lessWrittenFalse(features, lone, beside, bindings, placed)
-		} else if len(beside) > 0 {
-			besideFeatures = setFeatures(features, lone, beside, bindings)
-			features = in.lessWrittenFalse(besideFeatures, lone, nil, bindings, placed)
-		}
+	placed := e.op.Annotation == semantics.LayoutFQN
+	if e.beside = e.m.besideSites(e.renderer, e.sem, e.lone, e.target); len(e.beside) > 0 && e.op.Drawn {
+		// A drawing states the node whole: what the annotation drawing it binds goes from the others too.
+		e.besideFeatures = setFeatures(e.features, e.lone, nil, e.bindings)
+		e.features = e.in.lessWrittenFalse(e.features, e.lone, e.beside, e.bindings, placed)
+	} else if len(e.beside) > 0 {
+		e.besideFeatures = setFeatures(e.features, e.lone, e.beside, e.bindings)
+		e.features = e.in.lessWrittenFalse(e.besideFeatures, e.lone, nil, e.bindings, placed)
+	}
+}
+
+// notAnnotated is the refusal of a clearing that finds nothing stated to clear.
+func (e *layoutEdit) notAnnotated(format string, args ...any) error {
+	return &Error{Failure: FailureNotAnnotated, OperationIndex: e.i, Message: fmt.Sprintf(format, args...)}
+}
+
+// statementSplices are the splices rewriting, writing or removing the annotation edited.
+func (e *layoutEdit) statementSplices() ([]splice, error) {
+	m, op, in, site, bindings := e.m, e.op, e.in, e.site, e.bindings
+	shared, _ := in.sharedAboutRefs(e.r, e.sem, site, e.target)
+	if e.drawnBy != nil && len(e.drawnBy) < len(symbols.MetadataAboutRefs(site.Node)) {
+		shared = e.drawnBy
 	}
 	var splices []splice
-	shared, _ := in.sharedAboutRefs(r, sem, site, target)
-	if drawnBy != nil && len(drawnBy) < len(symbols.MetadataAboutRefs(site.Node)) {
-		shared = drawnBy
-	}
 	switch {
-	case bindings == nil && (op.generalStated || takesGenerals(sem, target, op.Annotation) || takesDeclared(sem, target, op)):
+	case bindings == nil && (op.generalStated || takesGenerals(e.sem, e.target, op.Annotation) || takesDeclared(e.sem, e.target, op)):
 		// The general's Route or Style, or the declared member's, is the other owners' too, so the owner's own states nothing.
-		switch {
-		case site == nil:
-			splices = []splice{in.insertAnnotation(op.Annotation, nil, target)}
-		case shared != nil:
-			// The statement stays the general's it also names: the owner's name leaves it for an empty one of its own.
-			splices = append(in.dropAboutRefs(site, shared), in.insertAnnotation(op.Annotation, nil, target))
-		case statesAny(site):
-			splices = in.updateAnnotation(site, nil, features)
-		default:
-			return nil, &Error{Failure: FailureNotAnnotated, OperationIndex: i,
-				Message: fmt.Sprintf("the %s of %s%s states nothing to clear", layoutTypeName(op.Annotation), m.label(op), inView(op.View))}
-		}
+		return e.emptiedSplices(shared)
 	case shared != nil:
 		splices = in.dropAboutRefs(site, shared)
 		if bindings != nil {
-			splices = append(splices, in.splitAnnotation(site, shared, bindings, features))
+			splices = append(splices, in.splitAnnotation(site, shared, bindings, e.features))
 		}
 	case bindings == nil:
 		if site == nil {
-			return nil, &Error{Failure: FailureNotAnnotated, OperationIndex: i,
-				Message: fmt.Sprintf("%s carries no %s%s to clear", m.label(op),
-					layoutTypeName(op.Annotation), inView(op.View))}
+			return nil, e.notAnnotated("%s carries no %s%s to clear", m.label(op), layoutTypeName(op.Annotation), inView(op.View))
 		}
-		removed, err := m.clearUnreferenced(i, op, sem, in, site, target.sym)
+		removed, err := m.clearUnreferenced(e.i, op, e.sem, in, site, e.target.sym)
 		if err != nil {
 			return nil, err
 		}
 		splices = []splice{removed}
 	case site == nil:
-		splices = []splice{in.insertAnnotation(op.Annotation, bindings, target)}
+		splices = []splice{in.insertAnnotation(op.Annotation, bindings, e.target)}
 	default:
-		splices = in.updateAnnotation(site, bindings, features)
+		splices = in.updateAnnotation(site, bindings, e.features)
 	}
+	return splices, nil
+}
+
+// emptiedSplices clear the owner's own annotation by leaving it one that states nothing, shared being
+// the names it leaves in a statement about others too.
+func (e *layoutEdit) emptiedSplices(shared []*ast.QualifiedName) ([]splice, error) {
+	in, op, site := e.in, e.op, e.site
+	switch {
+	case site == nil:
+		return []splice{in.insertAnnotation(op.Annotation, nil, e.target)}, nil
+	case shared != nil:
+		// The statement stays the general's it also names: the owner's name leaves it for an empty one of its own.
+		return append(in.dropAboutRefs(site, shared), in.insertAnnotation(op.Annotation, nil, e.target)), nil
+	case statesAny(site):
+		return in.updateAnnotation(site, nil, e.features), nil
+	}
+	return nil, e.notAnnotated("the %s of %s%s states nothing to clear", layoutTypeName(op.Annotation), e.m.label(op), inView(op.View))
+}
+
+// followingSplices adds to the annotation's own splices those of the other statements the edit rewrites with it.
+func (e *layoutEdit) followingSplices(splices []splice) ([]splice, error) {
+	m, i, op, in := e.m, e.i, e.op, e.in
 	splices = m.addressed(splices, i, op, in)
-	for _, other := range byPath {
-		if other == site {
+	splices, err := e.clearedByPath(splices)
+	if err != nil {
+		return nil, err
+	}
+	if e.bindings == nil && e.target.sole {
+		if splices, err = e.clearedFallbacks(splices); err != nil {
+			return nil, err
+		}
+	}
+	if e.lone == nil {
+		return splices, nil
+	}
+	var more []splice
+	if e.bindings != nil {
+		more, err = e.setBeside()
+	} else {
+		more, err = m.clearedNext(i, op, e.r, e.sem, e.lone, e.target)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return append(splices, more...), nil
+}
+
+// clearedByPath adds the splices clearing the other annotations stating the same of the target by its path.
+func (e *layoutEdit) clearedByPath(splices []splice) ([]splice, error) {
+	m, i, op := e.m, e.i, e.op
+	for _, other := range e.byPath {
+		if other == e.site {
 			continue
 		}
 		stated, err := m.editable(i, op, symbols.DocNameOf(other.Scope))
 		if err != nil {
 			return nil, err
 		}
-		removed, err := m.clearUnreferenced(i, op, sem, stated, other, target.sym)
+		removed, err := m.clearUnreferenced(i, op, e.sem, stated, other, e.target.sym)
 		if err != nil {
 			return nil, err
 		}
 		splices = append(splices, m.addressed([]splice{removed}, i, op, stated)...)
 	}
-	if bindings == nil && target.sole {
-		cleared := []ast.Node{site.Node}
-		for _, other := range in.fallbackSites(sem, target, site) {
-			if slices.Contains(cleared, other.Node) {
-				continue
-			}
-			cleared = append(cleared, other.Node)
-			more, err := m.clearedFor(i, op, r, sem, other, target)
-			if err != nil {
-				return nil, err
-			}
-			splices = append(splices, more...)
+	return splices, nil
+}
+
+// clearedFallbacks adds the splices clearing the annotations the target falls back to once its own is cleared.
+func (e *layoutEdit) clearedFallbacks(splices []splice) ([]splice, error) {
+	cleared := []ast.Node{e.site.Node}
+	for _, other := range e.in.fallbackSites(e.sem, e.target, e.site) {
+		if slices.Contains(cleared, other.Node) {
+			continue
 		}
-	}
-	if bindings != nil && lone != nil {
-		more, err := m.setBeside(i, op, r, lone, beside, target, bindings, besideFeatures)
-		if err != nil {
-			return nil, err
-		}
-		splices = append(splices, more...)
-	}
-	if bindings == nil && lone != nil {
-		more, err := m.clearedNext(i, op, r, sem, lone, target)
+		cleared = append(cleared, other.Node)
+		more, err := e.m.clearedFor(e.i, e.op, e.r, e.sem, other, e.target)
 		if err != nil {
 			return nil, err
 		}
@@ -465,9 +587,10 @@ func (m Model) lessWrittenFalse(known []string, site *semantics.LayoutSite, besi
 	})
 }
 
-// setBeside gives each of beside, the other annotations about the one node of target, what the
+// setBeside gives each of the annotations beside the one drawing the one node of the target what the
 // edit states: the features it rewrites in them all, leaving the ones only some of them state.
-func (m Model) setBeside(i int, op Operation, r *resolve.Resolver, site *semantics.LayoutSite, beside []*semantics.LayoutSite, target layoutTarget, bindings []MetadataValue, all []string) ([]splice, error) {
+func (e *layoutEdit) setBeside() ([]splice, error) {
+	m, i, op, r, site, beside, target, bindings, all := e.m, e.i, e.op, e.r, e.lone, e.beside, e.target, e.bindings, e.besideFeatures
 	var splices []splice
 	for k, other := range beside {
 		in, err := m.editable(i, op, symbols.DocNameOf(other.Scope))
@@ -736,110 +859,145 @@ func (target layoutTarget) through(sem *semantics.Model, site *semantics.LayoutS
 // checkCopies refuses operations read from a drawing that edit apart the nodes drawn of one element
 // that one annotation is about, or only some of those the annotation in the element's body is about.
 func (m Model) checkCopies(ops []Operation) error {
-	var sem *semantics.Model
-	// An annotation already stated is the one written, whichever of the nodes it is about is named.
-	type annotation struct {
-		typeFQN, view, target string
-		site                  *semantics.LayoutSite
-	}
-	// beside is the annotation still about a node once the one written no longer names it.
-	beside := map[int]*semantics.LayoutSite{}
-	var renderer *view.Renderer
-	written := func(i int, op Operation) annotation {
-		if sem == nil {
-			var r *resolve.Resolver
-			r, sem = m.resolver()
-			renderer = view.NewRenderer(sem, r, nil)
-		}
-		op = m.inStatingView(i, op, sem)
-		if target, err := m.layoutTargets(i, op, sem); err == nil && target.site == nil {
-			// A Layout a part inheriting the member states is not the member's own, stated beside it.
-			target.apart = target.apart || target.owner == nil && op.Annotation == semantics.LayoutFQN && statedApart(ops, op)
-			if in, err := m.layoutDocument(i, op, sem, target); err == nil {
-				if site := in.layoutSite(sem, target, op.Annotation, m.edgePerOwner(renderer, target)); site != nil {
-					if target.owner != nil {
-						beside[i] = first(in.fallbackSites(sem, target, site))
-					}
-					return annotation{typeFQN: op.Annotation, view: op.View, site: site}
-				}
-				if site := in.statedForAll(i, op, sem, target); site != nil {
-					return annotation{typeFQN: op.Annotation, view: op.View, site: site}
-				}
-			}
-		}
-		return annotation{typeFQN: op.Annotation, view: op.View, target: op.Target}
-	}
-	var keys []annotation
-	edits, copies, besides := map[annotation][]int{}, map[annotation][]string{}, map[int]*semantics.LayoutSite{}
-	unalike := map[annotation]bool{}
+	c := &copiesCheck{m: m, ops: ops, beside: map[int]*semantics.LayoutSite{},
+		edits: map[writtenAnnotation][]int{}, copies: map[writtenAnnotation][]string{}, unalike: map[writtenAnnotation]bool{}}
+	besides := map[int]*semantics.LayoutSite{}
 	for i, op := range ops {
 		if len(op.Copies) == 0 || op.Target == "" || op.Annotation == "" {
 			continue
 		}
-		delete(beside, i)
-		key := written(i, op)
-		besides[i] = beside[i]
-		if edits[key] = append(edits[key], i); len(edits[key]) > 1 {
+		delete(c.beside, i)
+		key := c.written(i, op)
+		besides[i] = c.beside[i]
+		if c.edits[key] = append(c.edits[key], i); len(c.edits[key]) > 1 {
 			ops[i].repeats = key.site != nil
 			continue
 		}
-		keys = append(keys, key)
-		for _, c := range op.Copies {
-			copied := op.as(c)
-			at := slices.IndexFunc(ops, func(other Operation) bool {
-				return other.Annotation == op.Annotation && other.Target == copied.Target && other.View == copied.View &&
-					other.ImportedFrom == copied.ImportedFrom && !sameAnnotationValue(other, op)
-			})
-			own := written(i, copied)
-			switch follows := m.followsDefinition(i, op, copied, sem); {
-			case follows && at >= 0 && (own.site == nil && own.view == key.view && ops[at].Layout == nil || own.site != nil && own.site == key.site):
-				// A specialization's node follows the statement unless the request states a Layout of its own.
-				// One another view draws follows no statement of this view.
-				copies[key], unalike[key] = append(copies[key], c.FQN), true
-			case !follows && own == key:
-				copies[key] = append(copies[key], c.FQN)
-			case at >= 0 && own.site != nil && (key.view == "" || key.view == own.view):
-				// One stated in another view draws nothing of this one.
-				ops[at].generalStated = op.Route != nil || op.Style != nil
-			}
-		}
-		sort.Strings(copies[key])
+		c.keys = append(c.keys, key)
+		c.copied(i, op, key)
 	}
 	for i, own := range besides {
-		ops[i].clearedBeside = own != nil && slices.ContainsFunc(keys, func(k annotation) bool { return k.site == own })
+		ops[i].clearedBeside = own != nil && slices.ContainsFunc(c.keys, func(k writtenAnnotation) bool { return k.site == own })
 	}
-	for _, key := range keys {
-		names, at := copies[key], edits[key]
-		apart := slices.IndexFunc(at, func(i int) bool { return !sameAnnotationValue(ops[at[0]], ops[i]) })
-		op, what := ops[at[max(apart, 0)]], layoutTypeName(key.typeFQN)
-		// The annotation in a member's body is about every node of it; so is one naming no usage of them.
-		inBody := key.view == "" && key.target == op.Declared && key.site == nil || key.site != nil && !key.site.About
-		told := names[0] != names[len(names)-1]
-		if unalike[key] {
-			return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[0],
-				Message: fmt.Sprintf("one %s%s is about %s; edit them alike", what, inView(key.view), strings.Join(slices.Compact(names), " and "))}
+	for _, key := range c.keys {
+		if err := c.refusal(key); err != nil {
+			return err
 		}
-		if len(names) < 2 || apart < 0 && (!inBody && !told || len(at) >= len(names)) {
-			continue
-		}
-		if names[0] == names[len(names)-1] {
-			return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[max(apart, 0)],
-				Message: fmt.Sprintf("%d nodes drawn are each %s, and one %s%s is about them all; edit them alike", len(names), names[0], what, inView(key.view))}
-		}
-		both := strings.Join(slices.Compact(names), " and ")
-		// Edits apart read the same in either order; one edit of some nodes is told where to state the rest.
-		if inBody && apart < 0 {
-			return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[0],
-				Message: fmt.Sprintf("%s are the one member %s, and only the %s in its body is about them both; state a %s about each in the body of a view",
-					both, cmp.Or(op.Declared, op.Target), what, what)}
-		}
-		return &Error{Failure: FailureOverlappingEdits, OperationIndex: at[max(apart, 0)],
-			Message: fmt.Sprintf("one %s%s is about %s; edit them alike", what, inView(key.view), both)}
 	}
 	for i, op := range ops {
 		ops[i].apart = statedApart(ops, op)
 	}
 	return nil
+}
+
+// writtenAnnotation is the annotation an operation writes: one already stated is the one written,
+// whichever of the nodes it is about is named.
+type writtenAnnotation struct {
+	typeFQN, view, target string
+	site                  *semantics.LayoutSite
+}
+
+// copiesCheck is checkCopies over one request: the annotations its operations write and the nodes each is about.
+type copiesCheck struct {
+	m        Model
+	ops      []Operation
+	sem      *semantics.Model
+	renderer *view.Renderer
+	// beside is the annotation still about a node once the one written no longer names it.
+	beside map[int]*semantics.LayoutSite
+	keys   []writtenAnnotation
+	edits  map[writtenAnnotation][]int
+	copies map[writtenAnnotation][]string
+	// unalike marks an annotation a specialization's node follows, which is edited alike or not at all.
+	unalike map[writtenAnnotation]bool
+}
+
+// written is the annotation operation i, as op, writes.
+func (c *copiesCheck) written(i int, op Operation) writtenAnnotation {
+	m := c.m
+	if c.sem == nil {
+		var r *resolve.Resolver
+		r, c.sem = m.resolver()
+		c.renderer = view.NewRenderer(c.sem, r, nil)
+	}
+	sem := c.sem
+	op = m.inStatingView(i, op, sem)
+	named := writtenAnnotation{typeFQN: op.Annotation, view: op.View, target: op.Target}
+	target, err := m.layoutTargets(i, op, sem)
+	if err != nil || target.site != nil {
+		return named
+	}
+	// A Layout a part inheriting the member states is not the member's own, stated beside it.
+	target.apart = target.apart || target.owner == nil && op.Annotation == semantics.LayoutFQN && statedApart(c.ops, op)
+	in, err := m.layoutDocument(i, op, sem, target)
+	if err != nil {
+		return named
+	}
+	site := in.layoutSite(sem, target, op.Annotation, m.edgePerOwner(c.renderer, target))
+	if site != nil && target.owner != nil {
+		c.beside[i] = first(in.fallbackSites(sem, target, site))
+	}
+	if site == nil {
+		site = in.statedForAll(i, op, sem, target)
+	}
+	if site == nil {
+		return named
+	}
+	return writtenAnnotation{typeFQN: op.Annotation, view: op.View, site: site}
+}
+
+// copied records, for operation i writing key, which of the other nodes drawn of its element key is about too.
+func (c *copiesCheck) copied(i int, op Operation, key writtenAnnotation) {
+	ops := c.ops
+	for _, cp := range op.Copies {
+		copied := op.as(cp)
+		at := slices.IndexFunc(ops, func(other Operation) bool {
+			return other.Annotation == op.Annotation && other.Target == copied.Target && other.View == copied.View &&
+				other.ImportedFrom == copied.ImportedFrom && !sameAnnotationValue(other, op)
+		})
+		own := c.written(i, copied)
+		switch follows := c.m.followsDefinition(i, op, copied, c.sem); {
+		case follows && at >= 0 && (own.site == nil && own.view == key.view && ops[at].Layout == nil || own.site != nil && own.site == key.site):
+			// A specialization's node follows the statement unless the request states a Layout of its own.
+			// One another view draws follows no statement of this view.
+			c.copies[key], c.unalike[key] = append(c.copies[key], cp.FQN), true
+		case !follows && own == key:
+			c.copies[key] = append(c.copies[key], cp.FQN)
+		case at >= 0 && own.site != nil && (key.view == "" || key.view == own.view):
+			// One stated in another view draws nothing of this one.
+			ops[at].generalStated = op.Route != nil || op.Style != nil
+		}
+	}
+	sort.Strings(c.copies[key])
+}
+
+// refusal is the error of the operations writing key that edit apart the nodes key is about, if any do.
+func (c *copiesCheck) refusal(key writtenAnnotation) error {
+	ops, names, at := c.ops, c.copies[key], c.edits[key]
+	overlapping := func(i int, format string, args ...any) error {
+		return &Error{Failure: FailureOverlappingEdits, OperationIndex: i, Message: fmt.Sprintf(format, args...)}
+	}
+	apart := slices.IndexFunc(at, func(i int) bool { return !sameAnnotationValue(ops[at[0]], ops[i]) })
+	op, what := ops[at[max(apart, 0)]], layoutTypeName(key.typeFQN)
+	// The annotation in a member's body is about every node of it; so is one naming no usage of them.
+	inBody := key.view == "" && key.target == op.Declared && key.site == nil || key.site != nil && !key.site.About
+	told := names[0] != names[len(names)-1]
+	if c.unalike[key] {
+		return overlapping(at[0], "one %s%s is about %s; edit them alike", what, inView(key.view), strings.Join(slices.Compact(names), " and "))
+	}
+	if len(names) < 2 || apart < 0 && (!inBody && !told || len(at) >= len(names)) {
+		return nil
+	}
+	if !told {
+		return overlapping(at[max(apart, 0)], "%d nodes drawn are each %s, and one %s%s is about them all; edit them alike", len(names), names[0], what, inView(key.view))
+	}
+	both := strings.Join(slices.Compact(names), " and ")
+	// Edits apart read the same in either order; one edit of some nodes is told where to state the rest.
+	if inBody && apart < 0 {
+		return overlapping(at[0], "%s are the one member %s, and only the %s in its body is about them both; state a %s about each in the body of a view",
+			both, cmp.Or(op.Declared, op.Target), what, what)
+	}
+	return overlapping(at[max(apart, 0)], "one %s%s is about %s; edit them alike", what, inView(key.view), both)
 }
 
 // statedApart reports whether ops state for another node drawn of op's element what differs from op's.
@@ -1732,7 +1890,7 @@ func (m Model) exposes(sem *semantics.Model, viewSym, sym *symbols.Symbol) bool 
 // applying in every view; nil when none is stated in m's document. A Route
 // naming a general steers a specialization edge, which no operation edits.
 func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN string, edgePerOwner func() bool) *semantics.LayoutSite {
-	sym, viewSym := target.sym, target.view
+	sym := target.sym
 	var found *semantics.LayoutSite
 	most := -1
 	for _, site := range sem.LayoutSitesOf(sym) {
@@ -1742,39 +1900,71 @@ func (m Model) layoutSite(sem *semantics.Model, target layoutTarget, typeFQN str
 		via := sem.MemberLayoutOwner(site, sym)
 		if target.owner != nil {
 			// Of those naming the member through its owners, the one naming the most of them is its own.
-			n := target.nearness(sem, site)
-			if !target.through(sem, site) || n <= most {
-				continue
-			}
-			if target.throughDefinition() && (via == nil || via.Decl != target.owner.Decl) {
-				// A general's statement is its other specializations' too: the definition is given its own.
-				continue
-			}
-			if viewSym == nil && site.View == nil || viewSym != nil && site.View != nil && site.View.Decl == viewSym.Decl {
+			if n := target.nearness(sem, site); n > most && reachedSite(sem, target, site, via) {
 				found, most = site, n
 			}
 			continue
-		} else if declaring := sym.Owner(); viewSym == nil && site.View == nil && declaring != nil &&
-			(via != nil && via.Decl != declaring.Decl && sem.Conforms(via, declaring) || !sem.AboutDeclared(site, sym)) {
-			// One stated about the member through an owner inheriting it places that owner's alone.
-			continue
-		} else if target.apart && site.View != nil && via != nil && via.IsFeature() && declaring != nil && via.Decl != declaring.Decl && sem.HasMember(via, sym) {
-			// So does one a view states through a part inheriting it, beside the member's own in one request.
-			continue
-		} else if memberAnnotation(typeFQN) && via != nil && sym.Owner() != nil && via.Decl != sym.Owner().Decl &&
-			via.Kind.IsDefinition() && sem.Conforms(via, sym.Owner()) && (typeFQN != semantics.RouteFQN || edgePerOwner()) {
-			// One naming sym as an inheriting definition's is that definition's node's, not this one's:
-			// a Route only where the view draws sym's edge once per owner.
-			continue
 		}
-		if viewSym == nil && (site.View == nil || typeFQN == semantics.NoteFQN && site.View.Decl == sym.Decl) {
-			return site
-		}
-		if viewSym != nil && site.View != nil && site.View.Decl == viewSym.Decl {
+		if !inheritingOwners(sem, target, site, via, edgePerOwner) && statedFor(site, target) {
 			return site
 		}
 	}
 	return found
+}
+
+// statedFor reports whether site is stated where target is edited: in its view's body, in no
+// view's for an inline one, or as the note a view states of itself.
+func statedFor(site *semantics.LayoutSite, target layoutTarget) bool {
+	return statedIn(site, target.view) ||
+		target.view == nil && site.TypeFQN == semantics.NoteFQN && site.View.Decl == target.sym.Decl
+}
+
+// statedIn reports whether site is stated in the body of viewSym, or in no view's where viewSym is nil.
+func statedIn(site *semantics.LayoutSite, viewSym *symbols.Symbol) bool {
+	if viewSym == nil || site.View == nil {
+		return viewSym == nil && site.View == nil
+	}
+	return site.View.Decl == viewSym.Decl
+}
+
+// reachedSite reports whether site, whose `about` names the member through via, is the target's own as
+// a member reached through its owners, stated where the target is edited.
+func reachedSite(sem *semantics.Model, target layoutTarget, site *semantics.LayoutSite, via *symbols.Symbol) bool {
+	if !target.through(sem, site) {
+		return false
+	}
+	if target.throughDefinition() && (via == nil || via.Decl != target.owner.Decl) {
+		// A general's statement is its other specializations' too: the definition is given its own.
+		return false
+	}
+	return statedIn(site, target.view)
+}
+
+// inheritingOwners reports whether site, whose `about` names the declared member through via, is the
+// annotation of an owner inheriting the member rather than the member's own.
+func inheritingOwners(sem *semantics.Model, target layoutTarget, site *semantics.LayoutSite, via *symbols.Symbol, edgePerOwner func() bool) bool {
+	sym, typeFQN := target.sym, site.TypeFQN
+	declaring := sym.Owner()
+	switch {
+	case target.view == nil && site.View == nil && declaring != nil &&
+		(via != nil && via.Decl != declaring.Decl && sem.Conforms(via, declaring) || !sem.AboutDeclared(site, sym)):
+		// One stated about the member through an owner inheriting it places that owner's alone.
+		return true
+	case target.apart && site.View != nil && via != nil && via.IsFeature() && declaring != nil && via.Decl != declaring.Decl && sem.HasMember(via, sym):
+		// So does one a view states through a part inheriting it, beside the member's own in one request.
+		return true
+	case memberAnnotation(typeFQN) && via != nil && declaring != nil && via.Decl != declaring.Decl &&
+		via.Kind.IsDefinition() && sem.Conforms(via, declaring) && (typeFQN != semantics.RouteFQN || edgePerOwner()):
+		// One naming sym as an inheriting definition's is that definition's node's, not this one's:
+		// a Route only where the view draws sym's edge once per owner.
+		return true
+	}
+	return false
+}
+
+// aboutStatement is the head of an annotation of type typeFQN stated about what about names.
+func aboutStatement(typeFQN, about string) string {
+	return "metadata " + typeFQN + " about " + about
 }
 
 // insertAnnotation is the insertion of a new annotation of type typeFQN: inline
@@ -1785,14 +1975,14 @@ func (m Model) insertAnnotation(typeFQN string, bindings []MetadataValue, target
 	text := "@" + typeFQN
 	switch {
 	case target.view == nil && target.owner != nil:
-		owner, text = target.owner, "metadata "+typeFQN+" about "+target.about
+		owner, text = target.owner, aboutStatement(typeFQN, target.about)
 	case target.view != nil:
 		owner = target.view
 		about := target.about
 		if about == "" {
 			about = notationName(target.sym)
 		}
-		text = "metadata " + typeFQN + " about " + about
+		text = aboutStatement(typeFQN, about)
 	}
 	ins := m.memberInsertion(owner.Decl, text+" "+writeBindings(bindings))
 	return splice{span: ins.span, text: ins.text}
@@ -1942,7 +2132,7 @@ func (m Model) splitAnnotation(site *semantics.LayoutSite, names []*ast.Qualifie
 	for k, name := range names {
 		about[k] = string(content[name.Span().Offset:m.tokenSpan(name.Span()).End()])
 	}
-	ins := m.memberInsertionAfter(site.Node, "metadata "+typed+" about "+strings.Join(about, ", ")+" "+body)
+	ins := m.memberInsertionAfter(site.Node, aboutStatement(typed, strings.Join(about, ", "))+" "+body)
 	return splice{span: ins.span, text: ins.text}
 }
 

@@ -106,7 +106,7 @@ func TestAssignmentValueNamesNoBodyCall(t *testing.T) {
 				p := newParser("package K {\n calc def F { in a : ScalarValues::Integer; return : ScalarValues::Integer = a; }\n" +
 					" action def D {\n  attribute x : ScalarValues::Integer;\n  " + head + " x := " + tc.value + "\n }\n}")
 				p.ParseFile()
-				if clean := len(p.Diagnostics) == 0; clean != tc.clean {
+				if (len(p.Diagnostics) == 0) != tc.clean {
 					t.Errorf("got diagnostics %v, want clean %v", p.Diagnostics, tc.clean)
 				}
 			})
@@ -145,7 +145,7 @@ func TestNameIsNotInvokedWithBareBody(t *testing.T) {
 		t.Run(tc.statement, func(t *testing.T) {
 			p := newParser("package K {\n calc def F { in g; return r; }\n calc def G { in h; return r; }\n action def D {\n  attribute x;\n  " + tc.statement + "\n }\n}")
 			file := p.ParseFile()
-			if clean := len(p.Diagnostics) == 0; clean != tc.clean {
+			if (len(p.Diagnostics) == 0) != tc.clean {
 				t.Errorf("got diagnostics %v, want clean %v", p.Diagnostics, tc.clean)
 			}
 			ast.Inspect(file, func(n ast.Node) bool {
@@ -173,7 +173,7 @@ func TestNameIsNotInvokedWithBareBody(t *testing.T) {
 		for _, head := range []string{"assign", "action n assign"} {
 			p := newParser("package K {\n action def D {\n  attribute x;\n  " + head + " x := " + tc.value + ";\n }\n}")
 			file := p.ParseFile()
-			if refused := len(p.Diagnostics) != 0; refused != tc.refused {
+			if (len(p.Diagnostics) != 0) != tc.refused {
 				t.Errorf("%s x := %s: got diagnostics %v, want refused %v", head, tc.value, p.Diagnostics, tc.refused)
 			}
 			ast.Inspect(file, func(n ast.Node) bool {

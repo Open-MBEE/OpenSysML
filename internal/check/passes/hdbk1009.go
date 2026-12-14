@@ -244,45 +244,66 @@ func (a *hdbkAudit) gather(root *symbols.Scope) {
 			}
 			a.facts.present[kind] = true
 		}
-		switch decl := sym.Decl.(type) {
-		case *ast.Dependency:
-			for _, e := range a.model.RelationshipEdgesOf(sym, semantics.RelationshipDependency) {
-				a.note(hdbkTracedTo, e.Source, e.Target)
-			}
-			for _, e := range a.model.RelationshipEdgesOf(sym, semantics.RelationshipRefinement) {
-				a.noteBoth(hdbkRefines, hdbkRefinedBy, e.Source, e.Target)
-			}
-		case *ast.Usage:
-			switch {
-			case decl.Kind == ast.UsageConnection:
-				for _, e := range a.model.RelationshipEdgesOf(sym, semantics.RelationshipDerivation) {
-					if !e.SameEnds() {
-						a.noteDerivation(e.Target, e.Source)
-					}
-				}
-			case decl.Kind == ast.UsageSatisfy && decl.Keyword == "verify":
-				for _, e := range a.model.RelationshipEdgesOf(sym, semantics.RelationshipVerification) {
-					a.note(hdbkVerifiedBy, e.Target, e.Source)
-				}
-			case decl.Kind == ast.UsageSatisfy && !decl.IsNegated:
-				for _, e := range a.model.RelationshipEdgesOf(sym, semantics.RelationshipSatisfaction) {
-					a.noteBoth(hdbkSatisfies, hdbkSatisfiedBy, e.Source, e.Target)
-				}
-			}
-		}
+		a.gatherStated(sym)
 	})
 	// A recorded document's body is gone; its record kept what it stated.
-	rec := a.ctx.Index.Gathered(root.DocName())
-	if rec == nil {
-		return
+	if rec := a.ctx.Index.Gathered(root.DocName()); rec != nil {
+		a.gatherRecorded(rec)
 	}
+}
+
+// gatherStated records the relationships the declaration of sym states.
+func (a *hdbkAudit) gatherStated(sym *symbols.Symbol) {
+	edges := func(kind semantics.RelationshipKind) []semantics.RelationshipEdge {
+		return a.model.RelationshipEdgesOf(sym, kind)
+	}
+	switch decl := sym.Decl.(type) {
+	case *ast.Dependency:
+		for _, e := range edges(semantics.RelationshipDependency) {
+			a.note(hdbkTracedTo, e.Source, e.Target)
+		}
+		for _, e := range edges(semantics.RelationshipRefinement) {
+			a.noteBoth(hdbkRefines, hdbkRefinedBy, e.Source, e.Target)
+		}
+	case *ast.Usage:
+		a.gatherUsage(decl, edges)
+	}
+}
+
+// gatherUsage records the relationships a connection, verify or satisfy usage states.
+func (a *hdbkAudit) gatherUsage(decl *ast.Usage, edges func(semantics.RelationshipKind) []semantics.RelationshipEdge) {
+	switch {
+	case decl.Kind == ast.UsageConnection:
+		for _, e := range edges(semantics.RelationshipDerivation) {
+			if !e.SameEnds() {
+				a.noteDerivation(e.Target, e.Source)
+			}
+		}
+	case decl.Kind == ast.UsageSatisfy && decl.Keyword == "verify":
+		for _, e := range edges(semantics.RelationshipVerification) {
+			a.note(hdbkVerifiedBy, e.Target, e.Source)
+		}
+	case decl.Kind == ast.UsageSatisfy && !decl.IsNegated:
+		for _, e := range edges(semantics.RelationshipSatisfaction) {
+			a.noteBoth(hdbkSatisfies, hdbkSatisfiedBy, e.Source, e.Target)
+		}
+	}
+}
+
+// eachPair calls note with every pairing of the elements two key lists name.
+func (a *hdbkAudit) eachPair(sources, targets []symbols.ElementRef, note func(source, target *symbols.Symbol)) {
+	for _, s := range a.ctx.Index.Elements(sources) {
+		for _, t := range a.ctx.Index.Elements(targets) {
+			note(s, t)
+		}
+	}
+}
+
+// gatherRecorded records the relationships a document's record kept.
+func (a *hdbkAudit) gatherRecorded(rec *symbols.GatheredRelationships) {
 	each := func(ends []symbols.GatheredEnds, note func(source, target *symbols.Symbol)) {
 		for _, e := range ends {
-			for _, s := range a.ctx.Index.Elements(e.Sources) {
-				for _, t := range a.ctx.Index.Elements(e.Targets) {
-					note(s, t)
-				}
-			}
+			a.eachPair(e.Sources, e.Targets, note)
 		}
 	}
 	each(rec.RequirementDerivations, func(s, t *symbols.Symbol) { a.noteDerivation(t, s) })
@@ -290,11 +311,7 @@ func (a *hdbkAudit) gather(root *symbols.Scope) {
 	each(rec.Refinements, func(s, t *symbols.Symbol) { a.noteBoth(hdbkRefines, hdbkRefinedBy, s, t) })
 	each(rec.Verifications, func(s, t *symbols.Symbol) { a.note(hdbkVerifiedBy, t, s) })
 	for _, s := range rec.Satisfactions {
-		for _, by := range a.ctx.Index.Elements(s.Satisfiers) {
-			for _, req := range a.ctx.Index.Elements(s.Requirements) {
-				a.noteBoth(hdbkSatisfies, hdbkSatisfiedBy, by, req)
-			}
-		}
+		a.eachPair(s.Satisfiers, s.Requirements, func(by, req *symbols.Symbol) { a.noteBoth(hdbkSatisfies, hdbkSatisfiedBy, by, req) })
 	}
 }
 
