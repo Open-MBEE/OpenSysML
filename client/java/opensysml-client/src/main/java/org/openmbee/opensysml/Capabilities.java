@@ -141,6 +141,9 @@ public final class Capabilities {
   /** {@code SymbolInfo} carries every member of a symbol, own and inherited, with its provenance. */
   public static final String SYMBOL_MEMBERS = "symbol_members";
 
+  /** {@code GetSymbol} states a feature's direction relative to the type it is read as a member of. */
+  public static final String SYMBOL_MEMBER_DIRECTION = "symbol_member_direction";
+
   /** {@code GetSymbol} resolves a qualified name from the root namespace rather than as a reported id. */
   public static final String SYMBOL_NAME_RESOLUTION = "symbol_name_resolution";
 

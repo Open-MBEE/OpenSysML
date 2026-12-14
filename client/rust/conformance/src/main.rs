@@ -524,6 +524,10 @@ impl Runner {
             properties: string_list_field(request, "properties"),
             include_implied: bool_field(request, "include_implied"),
             all_supertypes: bool_field(request, "all_supertypes"),
+            member_of: match string_field(request, "member_of") {
+                Ok(value) => value,
+                Err(error) => return Answer::Other(error),
+            },
         };
         match self
             .model_for(&hash, model)

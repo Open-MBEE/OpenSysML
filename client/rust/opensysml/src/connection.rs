@@ -13,6 +13,7 @@ use crate::binary;
 use crate::capabilities::{
     upgrade_remedy, CAPABILITY_EDIT_DOCUMENTS, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
     CAPABILITY_FEATURE_VALUES, CAPABILITY_SYMBOL_DERIVED_READS, CAPABILITY_SYMBOL_MEMBERS,
+    CAPABILITY_SYMBOL_MEMBER_DIRECTION,
 };
 use crate::domain::{
     Capabilities, EvalOptions, Evaluation, Instantiation, Language, Lookup, Model, ParseOptions,
@@ -310,6 +311,12 @@ impl Connection {
                 upgrade_remedy(CAPABILITY_SYMBOL_MEMBERS),
             )?;
         }
+        if !options.member_of.is_empty() {
+            self.capabilities().require(
+                CAPABILITY_SYMBOL_MEMBER_DIRECTION,
+                upgrade_remedy(CAPABILITY_SYMBOL_MEMBER_DIRECTION),
+            )?;
+        }
         if !options.properties.is_empty() || options.include_implied || options.all_supertypes {
             self.capabilities().require(
                 CAPABILITY_SYMBOL_DERIVED_READS,
@@ -337,7 +344,7 @@ impl Connection {
                     .capabilities()
                     .has(crate::capabilities::CAPABILITY_SYMBOL_NAME_RESOLUTION),
                 lookup: self.lookup_kind(options.lookup),
-                member_of: String::new(),
+                member_of: options.member_of.clone(),
                 properties: options.properties.clone(),
                 include_implied: options.include_implied,
                 all_supertypes: options.all_supertypes,
@@ -990,6 +997,44 @@ mod tests {
         assert!(
             remedy.contains(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
             "{remedy}"
+        );
+    }
+
+    #[test]
+    fn a_member_direction_is_not_asked_without_the_capability() {
+        let older = advertising(&[CAPABILITY_SYMBOL_MEMBERS]);
+        let options = SymbolOptions {
+            member_of: "P::Device::pIn".to_owned(),
+            ..SymbolOptions::default()
+        };
+        let error = older
+            .get_symbol("hash", "P::CmdPort::cmd", &options)
+            .expect_err("a member direction needs symbol_member_direction");
+        let Error::MissingCapability { capability, remedy } = error else {
+            panic!("{error:?}");
+        };
+        assert_eq!(capability, CAPABILITY_SYMBOL_MEMBER_DIRECTION);
+        assert!(
+            remedy.contains(CAPABILITY_SYMBOL_MEMBER_DIRECTION),
+            "{remedy}"
+        );
+
+        let current = advertising(&[CAPABILITY_SYMBOL_MEMBER_DIRECTION]);
+        for options in [options, SymbolOptions::default()] {
+            let error = current
+                .get_symbol("hash", "P::CmdPort::cmd", &options)
+                .expect_err("nothing listens at the fixture address");
+            assert!(
+                !matches!(error, Error::MissingCapability { .. }),
+                "the capability is advertised: {error:?}"
+            );
+        }
+        let error = older
+            .get_symbol("hash", "P::CmdPort::cmd", &SymbolOptions::default())
+            .expect_err("nothing listens at the fixture address");
+        assert!(
+            !matches!(error, Error::MissingCapability { .. }),
+            "a lookup naming no type needs nothing: {error:?}"
         );
     }
 

@@ -16,6 +16,9 @@ import java.util.Objects;
  *     names ({@code ownedMember}, {@code sourceFeature}); nothing is derived when empty
  * @param includeImplied derive {@code properties} over the model with its implied relationships
  * @param allSupertypes list every direct and indirect supertype in {@link Symbol#allSupertypes()}
+ * @param memberOf the id of the type the symbol is read as a member of, empty for none: a feature
+ *     then states its direction ({@code "direction"} in {@link Symbol#metadata()}) relative to
+ *     that type, reversed where a conjugated port typing lies between
  */
 public record SymbolOptions(
     boolean includeLibraryMembers,
@@ -23,7 +26,8 @@ public record SymbolOptions(
     Lookup lookup,
     List<String> properties,
     boolean includeImplied,
-    boolean allSupertypes) {
+    boolean allSupertypes,
+    String memberOf) {
   /**
    * Creates the options, copying the property names.
    *
@@ -33,10 +37,32 @@ public record SymbolOptions(
    * @param properties the metamodel properties to derive
    * @param includeImplied whether to derive over the implied relationships too
    * @param allSupertypes whether to list the supertype closure
+   * @param memberOf the id of the type the symbol is read as a member of, empty for none
    */
   public SymbolOptions {
     Objects.requireNonNull(lookup, "lookup");
+    Objects.requireNonNull(memberOf, "memberOf");
     properties = List.copyOf(properties);
+  }
+
+  /**
+   * Options reading the symbol as a member of no type.
+   *
+   * @param includeLibraryMembers whether to list the inherited standard-library members
+   * @param byReportedId whether the string is one the service reported
+   * @param lookup what the string names
+   * @param properties the metamodel properties to derive
+   * @param includeImplied whether to derive over the implied relationships too
+   * @param allSupertypes whether to list the supertype closure
+   */
+  public SymbolOptions(
+      boolean includeLibraryMembers,
+      boolean byReportedId,
+      Lookup lookup,
+      List<String> properties,
+      boolean includeImplied,
+      boolean allSupertypes) {
+    this(includeLibraryMembers, byReportedId, lookup, properties, includeImplied, allSupertypes, "");
   }
 
   /**
@@ -47,7 +73,7 @@ public record SymbolOptions(
    * @param lookup what the string names
    */
   public SymbolOptions(boolean includeLibraryMembers, boolean byReportedId, Lookup lookup) {
-    this(includeLibraryMembers, byReportedId, lookup, List.of(), false, false);
+    this(includeLibraryMembers, byReportedId, lookup, List.of(), false, false, "");
   }
 
   /**
@@ -87,7 +113,7 @@ public record SymbolOptions(
    */
   public SymbolOptions withLibraryMembers(boolean include) {
     return new SymbolOptions(
-        include, byReportedId, lookup, properties, includeImplied, allSupertypes);
+        include, byReportedId, lookup, properties, includeImplied, allSupertypes, memberOf);
   }
 
   /**
@@ -98,7 +124,7 @@ public record SymbolOptions(
    */
   public SymbolOptions byReportedId(boolean reported) {
     return new SymbolOptions(
-        includeLibraryMembers, reported, lookup, properties, includeImplied, allSupertypes);
+        includeLibraryMembers, reported, lookup, properties, includeImplied, allSupertypes, memberOf);
   }
 
   /**
@@ -114,7 +140,8 @@ public record SymbolOptions(
         Objects.requireNonNull(kind, "kind"),
         properties,
         includeImplied,
-        allSupertypes);
+        allSupertypes,
+        memberOf);
   }
 
   /**
@@ -125,7 +152,7 @@ public record SymbolOptions(
    */
   public SymbolOptions withProperties(List<String> names) {
     return new SymbolOptions(
-        includeLibraryMembers, byReportedId, lookup, names, includeImplied, allSupertypes);
+        includeLibraryMembers, byReportedId, lookup, names, includeImplied, allSupertypes, memberOf);
   }
 
   /**
@@ -137,7 +164,7 @@ public record SymbolOptions(
    */
   public SymbolOptions withImplied(boolean implied) {
     return new SymbolOptions(
-        includeLibraryMembers, byReportedId, lookup, properties, implied, allSupertypes);
+        includeLibraryMembers, byReportedId, lookup, properties, implied, allSupertypes, memberOf);
   }
 
   /**
@@ -148,7 +175,26 @@ public record SymbolOptions(
    */
   public SymbolOptions withAllSupertypes(boolean all) {
     return new SymbolOptions(
-        includeLibraryMembers, byReportedId, lookup, properties, includeImplied, all);
+        includeLibraryMembers, byReportedId, lookup, properties, includeImplied, all, memberOf);
+  }
+
+  /**
+   * The same lookup, reading the symbol as a member of a type: a feature then states its direction
+   * relative to that type, as KerML {@code Type::directionOf} gives it, reversed where a conjugated
+   * port typing lies between. Needs {@link Capabilities#SYMBOL_MEMBER_DIRECTION}.
+   *
+   * @param typeId the id of the type, as the service reported it; empty for none
+   * @return the options
+   */
+  public SymbolOptions asMemberOf(String typeId) {
+    return new SymbolOptions(
+        includeLibraryMembers,
+        byReportedId,
+        lookup,
+        properties,
+        includeImplied,
+        allSupertypes,
+        Objects.requireNonNull(typeId, "typeId"));
   }
 
   /**
