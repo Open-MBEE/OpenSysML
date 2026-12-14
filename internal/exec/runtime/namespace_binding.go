@@ -584,6 +584,11 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 					ctx.recordOccurrenceTail(member, seq.required)
 					recorded = append(recorded, member)
 				}
+				// A valued member naming no object keeps its value as the class's, for a read through the binding.
+				if _, bound := ctx.namespaceBindings[member]; !bound && !namespaceObjectUsage(member) {
+					ctx.bindNamespace(member, val)
+					taken = append(taken, member)
+				}
 				continue
 			}
 			ec := newEvalContext(ctx, member.OwnerScope)

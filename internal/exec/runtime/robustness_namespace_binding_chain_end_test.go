@@ -121,4 +121,22 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 			}
 		}
 	})
+	// A valued attribute's value is the class's: the unstated last feature holds it.
+	t.Run("scalar_member", func(t *testing.T) {
+		src := `package test {
+			private import ScalarValues::Real;
+			part def Holder { attribute x : Real; }
+			part holder : Holder[1];
+			attribute v : Real = 1.0;
+			bind holder.x = v;
+		}`
+		for _, order := range [][]string{{"holder.x == 1.0", "v == 1.0"}, {"v == 1.0", "holder.x == 1.0"}} {
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			for _, expr := range order {
+				if val, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, expr); err != nil || !val.isBool() || !val.Const.Bool {
+					t.Errorf("%s first: %s = %v, %v, want true", order[0], expr, val, err)
+				}
+			}
+		}
+	})
 }
