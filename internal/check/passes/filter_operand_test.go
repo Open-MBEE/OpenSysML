@@ -251,3 +251,19 @@ func TestFilterRefusesAnOperandClassifiedThroughTooManyFeatures(t *testing.T) {
 		t.Errorf("diagnostics %q, want %q", got, want)
 	}
 }
+
+// A value reached again keeps the depth it was followed to: one within the bound through a
+// short path is still refused through a path that carries it past the bound.
+func TestFilterBoundsASharedOperandValueOnEveryPath(t *testing.T) {
+	const links = semantics.MaxFilterDepth - 2
+	var features strings.Builder
+	features.WriteString("attribute f0 = (s @ C) and (g1 @ C); attribute s = t @ C; attribute t = 1; ")
+	for i := 1; i < links; i++ {
+		fmt.Fprintf(&features, "attribute g%d = g%d @ C; ", i, i+1)
+	}
+	fmt.Fprintf(&features, "attribute g%d = s @ C;", links)
+	got := filterOperandMessages(t, "metadata def C { "+features.String()+" }", "C::f0 @ Model::Safety")
+	if want := []string{msgFilterNotEvaluable}; !slices.Equal(got, want) {
+		t.Errorf("diagnostics %q, want %q", got, want)
+	}
+}

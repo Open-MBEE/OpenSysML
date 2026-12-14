@@ -712,19 +712,30 @@ func chainRoot(n ast.Node) ast.Node {
 // it classifies, directly or through the values it classifies in turn, a feature whose value
 // is still being compiled, or it does so through more values than MaxFilterDepth.
 func (m *Model) valueNotClassifiable(feature *symbols.Symbol) (string, bool) {
-	compiling := map[*symbols.Symbol]bool{}
+	// heights holds, for a feature already followed, how many values its longest chain compiles.
+	compiling, heights := map[*symbols.Symbol]bool{}, map[*symbols.Symbol]int{}
 	reason := ""
-	var visit func(sym *symbols.Symbol)
-	visit = func(sym *symbols.Symbol) {
+	tooMany := func() {
+		reason = fmt.Sprintf("the value of %s classifies values through too many features", m.fqnOf(feature))
+	}
+	var visit func(sym *symbols.Symbol) int
+	visit = func(sym *symbols.Symbol) int {
 		usage, ok := sym.Decl.(*ast.Usage)
 		if !ok || usage.Value == nil {
-			return
+			return 0
+		}
+		if height, followed := heights[sym]; followed {
+			if len(compiling)+height > MaxFilterDepth {
+				tooMany()
+			}
+			return height
 		}
 		if len(compiling) >= MaxFilterDepth {
-			reason = fmt.Sprintf("the value of %s classifies values through too many features", m.fqnOf(feature))
-			return
+			tooMany()
+			return 0
 		}
 		compiling[sym] = true
+		height := 1
 		ast.Inspect(usage.Value, func(n ast.Node) bool {
 			if reason != "" {
 				return false
@@ -744,11 +755,15 @@ func (m *Model) valueNotClassifiable(feature *symbols.Symbol) (string, bool) {
 			case compiling[target]:
 				reason = fmt.Sprintf("the value of %s classifies %s again and is not model-level evaluable", m.fqnOf(target), m.fqnOf(target))
 			default:
-				visit(target)
+				height = max(height, 1+visit(target))
 			}
 			return reason == ""
 		})
 		delete(compiling, sym)
+		if reason == "" {
+			heights[sym] = height
+		}
+		return height
 	}
 	visit(feature)
 	return reason, reason != ""
