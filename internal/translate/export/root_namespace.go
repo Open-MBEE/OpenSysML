@@ -138,6 +138,10 @@ func withRootNamespace(graph *rdf.Graph) (*rdf.Graph, error) {
 			}
 			placed[triple] = true
 		}
+		// An older graph names a top-level import as the owner of what it owns, which the namespace is.
+		if _, ok := direct[triple.Object]; ok && triple.Predicate == sysml(pOwner) {
+			continue
+		}
 		triples = append(triples, triple)
 		if namespace, ok := direct[triple.Object]; ok && triple.Predicate == sysml(pOwningRelationship) {
 			add(triple.Subject, sysml(pOwner), namespace)

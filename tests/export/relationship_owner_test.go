@@ -129,3 +129,40 @@ func TestTurtleOwnerIsDerivedThroughTheOwningRelationship(t *testing.T) {
 		t.Errorf("the Turtle moves over a round trip through notation:\n%s", back)
 	}
 }
+
+// A graph an earlier release wrote names a top-level import as the owner of its filter package; it
+// converts to the element form the current graph converts to, the root Namespace owning the package.
+func TestAPIJSONReadsATopLevelImportStatedAsOwner(t *testing.T) {
+	t.Parallel()
+	turtle, err := convert.Convert("m.sysml", []byte(relationshipOwnerModel), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to Turtle: %v", err)
+	}
+	graph, err := rdf.ParseTurtle(turtle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	older, stated := append([]byte(nil), turtle...), 0
+	for _, subject := range graph.Subjects() {
+		through := graph.Objects(subject, rdf.SysML+"owningRelationship")
+		if len(through) == 0 || graph.HasProperty(subject, rdf.SysML+"owner") {
+			continue
+		}
+		stated++
+		older = append(older, "\n<"+subject.Value+"> <"+rdf.SysML+"owner> <"+through[0].Value+"> .\n"...)
+	}
+	if stated == 0 {
+		t.Fatal("no element is owned through a top-level import")
+	}
+	want, err := convert.Convert("m.ttl", turtle, convert.FormatTurtle, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	got, err := convert.Convert("m.ttl", older, convert.FormatTurtle, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("the older graph to api-json: %v", err)
+	}
+	if string(got) != string(want) {
+		t.Errorf("the older graph converts to another document:\n%s\nwant\n%s", got, want)
+	}
+}
