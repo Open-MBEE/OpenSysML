@@ -25,7 +25,8 @@ public final class SelectionResolver {
       return CameoElements.modelElement(element).map(subject -> new Selection(
           subject, ModelPath.V1_MDZIP,
           () -> V1Exporter.export(project),
-          () -> CameoElements.index(project.getPrimaryModel())));
+          () -> CameoElements.index(project.getPrimaryModel()),
+          Optional.empty()));
     }
     return textualService ? V2Selections.resolve(selected) : Optional.empty();
   }

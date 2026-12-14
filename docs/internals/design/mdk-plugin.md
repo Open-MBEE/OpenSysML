@@ -903,6 +903,23 @@ request's `DataVersion` changes — and in where a bearer token may go. The diff
 over the properties the model states; it is not the three-way `reposync` diff of `sysml -sync`,
 which is why the action is a one-way publication and row 4 of the parity plan is still open.
 
+The other direction is its own action, with no diff either:
+
+```
+user: right-click an element ▸ OpenSysML ▸ Pull from SysML v2 API…
+  PullAction (EDT)         dialog: server URL, token, project, branch
+  Engine.pull (worker)
+    Puller.pull            GET project, branch (head) → refuse a branch with no commit
+                           GET commits/{head}/elements, paged → one JSON element array
+    Connection.convert     api-json → sysml, then parseSources on the text
+  PullAction (EDT)         v2 project, no errors: import (V2Importer → importTextual) or save
+                           otherwise: save as .sysml
+  PublishSettings          remember server, project, branch; the head once imported
+```
+
+`V2Importer` is the one class that links `SysMLTextualNotationService.importTextual`, reached
+only through the `Selection` the v2 path builds, so a host without the service never loads it.
+
 ### 10.9 The answer as a view, and "Render document"
 
 `Engine.runQuery` asks with `Model.runDocumentQueryAsView`, so each `QueryAnswer` carries the

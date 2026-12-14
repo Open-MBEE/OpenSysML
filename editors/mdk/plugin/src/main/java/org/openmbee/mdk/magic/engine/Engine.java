@@ -15,6 +15,8 @@ import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.openmbee.opensysml.Connection;
+import org.openmbee.opensysml.Conversion;
+import org.openmbee.opensysml.ConversionOptions;
 import org.openmbee.opensysml.ConnectionOptions;
 import org.openmbee.opensysml.Diagnostic;
 import org.openmbee.opensysml.DocumentValue;
@@ -28,6 +30,7 @@ import org.openmbee.opensysml.Symbol;
 import org.openmbee.mdk.magic.bin.HostBinary;
 import org.openmbee.mdk.magic.export.ModelExport;
 import org.openmbee.opensysml.repository.Publisher;
+import org.openmbee.opensysml.repository.Puller;
 import org.openmbee.mdk.magic.results.QueryAnswer;
 import org.openmbee.mdk.magic.results.ResultViews;
 import org.openmbee.mdk.magic.results.ResultsMapper;
@@ -249,6 +252,51 @@ public final class Engine implements AutoCloseable {
     } finally {
       stop(watcher);
     }
+  }
+
+  /**
+   * What a pull read, as SysML v2 text.
+   *
+   * @param branch the branch read and the commit it was at
+   * @param text the model the commit holds, in the textual notation
+   * @param diagnostics what the conversion reported, then what the text reads back with
+   */
+  public record Pulled(Puller.Result branch, String text, List<Diagnostic> diagnostics) {
+    public Pulled {
+      Objects.requireNonNull(branch);
+      Objects.requireNonNull(text);
+      diagnostics = List.copyOf(diagnostics);
+    }
+
+    /** The errors among the diagnostics; a model with any is not one to import as the branch's. */
+    public List<Diagnostic> errors() {
+      return diagnostics.stream().filter(diagnostic -> diagnostic.severity() == Diagnostic.Severity.ERROR).toList();
+    }
+  }
+
+  /**
+   * Pulls the model a project branch of a SysML v2 API server holds: the puller reads the
+   * branch's elements, and the service converts them from the API's JSON to the textual notation
+   * and reads that text back, so the result says whether it stands as a model. Nothing on the
+   * server is written. Empty when cancelled.
+   *
+   * @throws RuntimeException when the server refuses, or the service cannot convert what the
+   *     branch holds; the caller reports it
+   */
+  public Optional<Pulled> pull(Puller puller, Puller.Source source, Cancellation cancellation) {
+    Objects.requireNonNull(puller);
+    Objects.requireNonNull(source);
+    Objects.requireNonNull(cancellation);
+    Optional<Puller.Result> read = puller.pull(source, cancellation::requested);
+    if (read.isEmpty()) return Optional.empty();
+    return withModel(cancellation, current -> {
+      Conversion converted =
+          current.convert(read.get().apiJson(), "sysml", ConversionOptions.defaults().withFromFormat("api-json"));
+      List<Diagnostic> diagnostics = new ArrayList<>(converted.diagnostics());
+      Model model = current.parseSources(List.of(SourceDocument.inline("model.sysml", converted.content())));
+      diagnostics.addAll(model.parseDiagnostics());
+      return new Pulled(read.get(), converted.content(), diagnostics);
+    });
   }
 
   /**
