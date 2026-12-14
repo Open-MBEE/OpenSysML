@@ -237,4 +237,29 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 			t.Errorf("holder.outer === special: %v, want errInfiniteLowerBound", err)
 		}
 	})
+	// Valued members stating one value as an Integer and as a Real give an Integer chain end
+	// the Integer, in whichever order the bindings are written.
+	for name, binds := range map[string]string{
+		"chain_first":  "bind holder.x = b; bind a = b;",
+		"chain_last":   "bind b = a; bind holder.x = b;",
+		"integer_led":  "bind a = b; bind holder.x = b;",
+		"chain_to_int": "bind b = a; bind holder.x = a;",
+	} {
+		t.Run("merged_scalar_types_"+name, func(t *testing.T) {
+			src := `package test {
+				private import ScalarValues::*;
+				part def Holder { attribute x : Integer; }
+				part holder : Holder[1];
+				attribute a : Integer = 1;
+				attribute b : Real = 1.0;
+				` + binds + `
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			for _, expr := range []string{"holder.x == 1", "holder.x hastype Integer", "a hastype Integer", "not (b hastype Integer)"} {
+				if val, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, expr); err != nil || !val.isBool() || !val.Const.Bool {
+					t.Errorf("%s = %v, %v, want true", expr, val, err)
+				}
+			}
+		})
+	}
 }

@@ -663,12 +663,31 @@ func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, na
 		if err != nil || !bound {
 			return false, err
 		}
-		if err := ctx.checkDefault(inst, fv, name, &val, admitDeclared); err != nil {
-			return false, fmt.Errorf("%w: %v", errBindingConflict, err)
+		// Valued members can state the class's value in types of their own (1 and 1.0): the
+		// end takes the first it admits, whichever binding the model wrote first.
+		candidates := []Value{val}
+		if class, _ := ctx.namespaceClassMember(end.member); class != nil {
+			for _, member := range class.members {
+				if own, ok := ctx.namespaceBindings[member]; ok {
+					candidates = append(candidates, own)
+				}
+			}
 		}
-		val, err = ctx.holdDeclared(inst, fv, val)
-		if err != nil {
-			return false, fmt.Errorf("%w: %v", errBindingConflict, err)
+		var refused error
+		for _, candidate := range candidates {
+			if err = ctx.checkDefault(inst, fv, name, &candidate, admitDeclared); err == nil {
+				val, err = ctx.holdDeclared(inst, fv, candidate)
+			}
+			if err == nil {
+				refused = nil
+				break
+			}
+			if refused == nil {
+				refused = err
+			}
+		}
+		if refused != nil {
+			return false, fmt.Errorf("%w: %v", errBindingConflict, refused)
 		}
 		if fv.Feature.Scalar() {
 			fv.Value = val
@@ -691,8 +710,7 @@ func (ctx *Context) chainOwnerHeld(end namespaceChainEnd, inst *Instance) bool {
 	head = ctx.declaredSymbol(head)
 	owners := ctx.liveInstances(ctx.occurrences[head])
 	// A leading usage whose value names objects denotes those rather than objects of its own;
-	// one being evaluated now has yet to name any, and one whose value fails names none: a
-	// read through it reports that, not a read of another object's feature of the same name.
+	// one being evaluated now has yet to name any, and one whose value fails names none.
 	if usage, _ := head.Decl.(*ast.Usage); usage != nil && usage.Value != nil && namespaceObjectUsage(head) && !ctx.binding(head) {
 		val, err := newEvalContext(ctx, head.OwnerScope).reading(ctx.model.exprs).declaredValue(head, usage.Value)
 		if err != nil {
