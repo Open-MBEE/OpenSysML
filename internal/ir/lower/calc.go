@@ -500,6 +500,7 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 	fixed := make(map[program.ExprID]bool)
 	// stated is, for each inherited input an owned one has redefined, the input as its general left it.
 	stated := make(map[*symbols.Symbol]program.CalcParam)
+	keys := unnamedKeys{of: make(map[*symbols.Symbol]string), taken: declaredNames(chain)}
 
 	for _, link := range chain {
 		for _, member := range UnwrappedDeclMembers(link.Decl) {
@@ -522,12 +523,21 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				// An unnamed input answers to the name of the parameter its position redefines.
 				name = env.Semantics.EffectiveNameOf(sym)
 			}
-			if name == "" {
-				continue
+			keyed := name == ""
+			if keyed {
+				// An unnamed input past the inherited ones redefines none (KerML 7.4.7.2) and is keyed by
+				// its place; one at the place of an inherited unnamed input redefines it, under its key.
+				position := slices.IndexFunc(env.Semantics.SignatureParametersOf(link), func(listed semantics.SignatureParameter) bool {
+					return listed.Symbol == sym
+				})
+				if position < 0 {
+					continue
+				}
+				name = keys.assign(sym, position, env)
 			}
 			param := program.CalcParam{
 				Name: name, Default: trees.intern(usage.Value, link), Owner: link,
-				Sym: sym, IsActor: actor,
+				Sym: sym, IsActor: actor, Unnamed: keyed,
 				Declarations: declarationsOf(nil, link, sym, name), IsCalc: IsCalcUsageSymbol(sym),
 			}
 			if valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault) {
@@ -539,7 +549,7 @@ func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, alia
 				delete(index, name)
 				delete(*aliases, name)
 			}
-			if merged := redeclaredInputs(index, params, param, unnamed, env); len(merged) > 0 {
+			if merged := redeclaredInputs(index, keys, params, param, unnamed, env); len(merged) > 0 {
 				// One input redefining inputs of several generals stands for them all.
 				var redeclared []program.CalcMember
 				at := merged[0]
@@ -674,6 +684,55 @@ func aliasShortNames(aliases map[string]string, params []program.CalcParam, outp
 	return aliases
 }
 
+// unnamedKeys is what the inputs with no effective name along one chain are keyed by.
+type unnamedKeys struct {
+	of map[*symbols.Symbol]string
+	// taken holds the names the chain declares and the keys given out, which no new key repeats.
+	taken map[string]bool
+}
+
+// name is what the flattened inputs index sym by: its key when it has no name.
+func (keys unnamedKeys) name(sym *symbols.Symbol) string {
+	if key, keyed := keys.of[sym]; keyed {
+		return key
+	}
+	return sym.Name
+}
+
+// assign keys the unnamed input sym, at position in the signature of its calc: by the key
+// of the unnamed input it redefines at its position, else by one nothing else answers to.
+func (keys unnamedKeys) assign(sym *symbols.Symbol, position int, env CalcEnv) string {
+	for _, redefined := range env.Semantics.ImplicitParameterRedefinitions(sym) {
+		if key, keyed := keys.of[redefined]; keyed {
+			keys.of[sym] = key
+			return key
+		}
+	}
+	key := program.UnnamedParamName(position)
+	for keys.taken[key] {
+		key = "<" + key + ">"
+	}
+	keys.of[sym], keys.taken[key] = key, true
+	return key
+}
+
+// declaredNames is the set of names the members of the calcs along chain declare.
+func declaredNames(chain []*symbols.Symbol) map[string]bool {
+	names := make(map[string]bool)
+	for _, link := range chain {
+		for _, member := range UnwrappedDeclMembers(link.Decl) {
+			if subject, ok := SubjectDeclaration(member); ok {
+				names[subject.Name] = true
+			} else if usage, ok := member.(*ast.Usage); ok {
+				if name, _ := ast.EffectiveName(usage); name != "" {
+					names[name] = true
+				}
+			}
+		}
+	}
+	return names
+}
+
 // declarationsOf appends the declaration of sym by link, under name, to those it
 // redeclares; a member link declares no symbol for states nothing.
 func declarationsOf(redeclared []program.CalcMember, link, sym *symbols.Symbol, name string) []program.CalcMember {
@@ -687,17 +746,17 @@ func declarationsOf(redeclared []program.CalcMember, link, sym *symbols.Symbol, 
 
 // redeclaredIndex finds the flattened member sym (named name) redeclares: by its own
 // name, by a redefinition (`in y :>> x`), else by its role's position (actor over actor).
-func redeclaredIndex(index map[string]int, sym *symbols.Symbol, name string, env CalcEnv) (int, bool) {
+func redeclaredIndex(index map[string]int, keys unnamedKeys, sym *symbols.Symbol, name string, env CalcEnv) (int, bool) {
 	if at, seen := index[name]; seen {
 		return at, true
 	}
 	for _, redefined := range env.Semantics.RedefinedFeatures(sym) {
-		if at, seen := index[redefined.Name]; seen {
+		if at, seen := index[keys.name(redefined)]; seen {
 			return at, true
 		}
 	}
 	for _, redefined := range env.Semantics.ImplicitRoleRedefinitions(sym) {
-		if at, seen := index[redefined.Name]; seen {
+		if at, seen := index[keys.name(redefined)]; seen {
 			return at, true
 		}
 	}
@@ -706,13 +765,13 @@ func redeclaredIndex(index map[string]int, sym *symbols.Symbol, name string, env
 
 // redeclaredInputs lists, in order, the flattened inputs param redeclares. An input its own
 // calc declared under another name is a second parameter at that place, never one of them.
-func redeclaredInputs(index map[string]int, params []program.CalcParam, param program.CalcParam, unnamed bool, env CalcEnv) []int {
-	at, seen := redeclaredInput(index, param.Sym, param.Name, env)
+func redeclaredInputs(index map[string]int, keys unnamedKeys, params []program.CalcParam, param program.CalcParam, unnamed bool, env CalcEnv) []int {
+	at, seen := redeclaredInput(index, keys, param.Sym, param.Name, env)
 	if !seen {
 		return nil
 	}
 	_, named := index[param.Name]
-	redefined := append([]int{at}, alsoRedeclared(index, param.Sym, at, unnamed || !named, env)...)
+	redefined := append([]int{at}, alsoRedeclared(index, keys, param.Sym, at, unnamed || !named, env)...)
 	redefined = slices.DeleteFunc(redefined, func(other int) bool {
 		return declaringCalc(params[other]) == declaringCalc(param) && params[other].Sym != param.Sym && params[other].Name != param.Name
 	})
@@ -746,12 +805,12 @@ func siblingRedeclared(params []program.CalcParam, param program.CalcParam, env 
 
 // redeclaredInput is redeclaredIndex for an input, which stating neither a name the chain
 // knows nor a redefinition redefines the input at its position in a general (KerML 7.4.7.2).
-func redeclaredInput(index map[string]int, sym *symbols.Symbol, name string, env CalcEnv) (int, bool) {
-	if at, seen := redeclaredIndex(index, sym, name, env); seen {
+func redeclaredInput(index map[string]int, keys unnamedKeys, sym *symbols.Symbol, name string, env CalcEnv) (int, bool) {
+	if at, seen := redeclaredIndex(index, keys, sym, name, env); seen {
 		return at, true
 	}
 	for _, redefined := range env.Semantics.ImplicitParameterRedefinitions(sym) {
-		if at, seen := index[redefined.Name]; seen {
+		if at, seen := index[keys.name(redefined)]; seen {
 			return at, true
 		}
 	}
@@ -840,14 +899,14 @@ func firstGeneralFirst(slots []int, params []program.CalcParam, link *symbols.Sy
 
 // alsoRedeclared lists the flattened inputs sym redefines besides the one at at: by clause,
 // and by its position unless it only restates an input by name (byPosition says it does not).
-func alsoRedeclared(index map[string]int, sym *symbols.Symbol, at int, byPosition bool, env CalcEnv) []int {
+func alsoRedeclared(index map[string]int, keys unnamedKeys, sym *symbols.Symbol, at int, byPosition bool, env CalcEnv) []int {
 	redefined := env.Semantics.RedefinedFeatures(sym)
 	if byPosition || len(redefined) != 0 {
 		redefined = append(redefined[:len(redefined):len(redefined)], env.Semantics.ImplicitParameterRedefinitions(sym)...)
 	}
 	var out []int
 	for _, feature := range redefined {
-		other, seen := index[feature.Name]
+		other, seen := index[keys.name(feature)]
 		if !seen || other == at || slices.Contains(out, other) {
 			continue
 		}
@@ -897,7 +956,7 @@ func subjectParameter(
 		}
 	}
 	if at < 0 {
-		if seen, ok := redeclaredIndex(index, sym, subject.Name, env); ok {
+		if seen, ok := redeclaredIndex(index, unnamedKeys{}, sym, subject.Name, env); ok {
 			at = seen
 		}
 	}
@@ -959,7 +1018,7 @@ func calcOutputs(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, aliases
 			var at int
 			var seen bool
 			if name != "" {
-				at, seen = redeclaredIndex(index, sym, name, env)
+				at, seen = redeclaredIndex(index, unnamedKeys{}, sym, name, env)
 			} else {
 				// An anonymous result parameter has no name to redeclare by, so
 				// it refines the anonymous result it inherits.

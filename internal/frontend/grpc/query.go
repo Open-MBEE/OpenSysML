@@ -218,9 +218,9 @@ func (s *Service) Query(ctx context.Context, req *pb.QueryRequest) (*pb.QueryRes
 func (e *queryEval) resultElements(ctx context.Context, qctx queryexec.Context, result *queryexec.RowSet) ([]*pb.QueryResultElement, error) {
 	columns := result.Columns()
 	out := make([]*pb.QueryResultElement, 0, result.Len())
-	pace := pacedContext{ctx: ctx}
+	var pace cancellationPace
 	for i := range result.Len() {
-		if err := pace.step(); err != nil {
+		if err := pace.step(ctx); err != nil {
 			return nil, err
 		}
 		row := result.Row(i)
@@ -452,11 +452,11 @@ type queryEval struct {
 // loaded document of the model when the scope is empty, else each scoped element
 // and everything nested inside it.
 func (e *queryEval) candidates(ctx context.Context, cached *CachedModel, scope []string) ([]*symbols.Symbol, error) {
-	pace := &pacedContext{ctx: ctx}
+	pace := &cancellationPace{}
 	if len(scope) == 0 {
 		var out []*symbols.Symbol
 		for _, root := range cached.DocumentRoots() {
-			collected, err := e.collect(pace, root)
+			collected, err := e.collect(ctx, pace, root)
 			if err != nil {
 				return nil, err
 			}
@@ -487,7 +487,7 @@ func (e *queryEval) candidates(ctx context.Context, cached *CachedModel, scope [
 			}
 			seen[root] = true
 			out = append(out, root)
-			nested, err := e.nested(pace, root)
+			nested, err := e.nested(ctx, pace, root)
 			if err != nil {
 				return nil, err
 			}
@@ -531,17 +531,17 @@ func (m *CachedModel) queryTable(qctx queryexec.Context) *querytranslate.Table {
 
 // nested returns every element declared inside an element, in declaration
 // order. It is what a scope entry expands to.
-func (e *queryEval) nested(pace *pacedContext, sym *symbols.Symbol) ([]*symbols.Symbol, error) {
+func (e *queryEval) nested(ctx context.Context, pace *cancellationPace, sym *symbols.Symbol) ([]*symbols.Symbol, error) {
 	w := &elementWalk{eval: e, pace: pace, seen: map[*symbols.Symbol]bool{sym: true}, walked: map[*symbols.Scope]bool{}}
-	w.members(sym)
+	w.members(ctx, sym)
 	return w.out, w.err
 }
 
 // collect returns every element declared in a scope tree, in declaration order,
 // parents before the elements they own.
-func (e *queryEval) collect(pace *pacedContext, scope *symbols.Scope) ([]*symbols.Symbol, error) {
+func (e *queryEval) collect(ctx context.Context, pace *cancellationPace, scope *symbols.Scope) ([]*symbols.Symbol, error) {
 	w := &elementWalk{eval: e, pace: pace, seen: map[*symbols.Symbol]bool{}, walked: map[*symbols.Scope]bool{}}
-	w.scope(scope)
+	w.scope(ctx, scope)
 	return w.out, w.err
 }
 
@@ -549,7 +549,7 @@ func (e *queryEval) collect(pace *pacedContext, scope *symbols.Scope) ([]*symbol
 // until its context is done: err is then the context's error.
 type elementWalk struct {
 	eval   *queryEval
-	pace   *pacedContext
+	pace   *cancellationPace
 	err    error
 	out    []*symbols.Symbol
 	seen   map[*symbols.Symbol]bool
@@ -558,44 +558,44 @@ type elementWalk struct {
 
 // scope walks a scope's members. A scope no symbol owns — a loop body, a body
 // expression's parameters — is walked through, since it still declares elements.
-func (w *elementWalk) scope(s *symbols.Scope) {
+func (w *elementWalk) scope(ctx context.Context, s *symbols.Scope) {
 	if s == nil || w.walked[s] || w.err != nil {
 		return
 	}
 	w.walked[s] = true
 	for _, sym := range s.AllMembers() {
-		w.visit(sym)
+		w.visit(ctx, sym)
 	}
 	for _, child := range s.Children() {
-		w.scope(child)
+		w.scope(ctx, child)
 	}
 }
 
 // visit reports an element and walks what it declares. One with no queryable
 // identity is walked through but not reported: the standard identifies an
 // element by `@id`, and it has none to be told apart or named by.
-func (w *elementWalk) visit(sym *symbols.Symbol) {
+func (w *elementWalk) visit(ctx context.Context, sym *symbols.Symbol) {
 	if w.seen[sym] || w.err != nil {
 		return
 	}
-	if w.err = w.pace.step(); w.err != nil {
+	if w.err = w.pace.step(ctx); w.err != nil {
 		return
 	}
 	w.seen[sym] = true
 	if w.eval.identity(sym) != "" {
 		w.out = append(w.out, sym)
 	}
-	w.members(sym)
+	w.members(ctx, sym)
 }
 
 // members walks what an element declares. A library element restored from cache
 // owns no scope, so its members are reached through the index by qualified name.
-func (w *elementWalk) members(sym *symbols.Symbol) {
+func (w *elementWalk) members(ctx context.Context, sym *symbols.Symbol) {
 	if sym.Scope != nil {
-		w.scope(sym.Scope)
+		w.scope(ctx, sym.Scope)
 		return
 	}
 	for _, child := range w.eval.sc.Index.LookupDirectChildren(w.eval.sc.Index.GetFQN(sym)) {
-		w.visit(child)
+		w.visit(ctx, child)
 	}
 }

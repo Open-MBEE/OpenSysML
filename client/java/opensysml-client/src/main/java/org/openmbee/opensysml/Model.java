@@ -130,7 +130,7 @@ public final class Model {
   private final Optional<String> unitSystem;
 
   Model(Connection connection, String hash, List<Symbol> roots, List<Diagnostic> parseDiagnostics) {
-    this(connection, hash, roots, parseDiagnostics, List.of(), List.of(), Optional.empty(), Optional.empty());
+    this(connection, hash, roots, parseDiagnostics, List.of(), List.of());
   }
 
   Model(
@@ -139,7 +139,7 @@ public final class Model {
       List<Symbol> roots,
       List<Diagnostic> parseDiagnostics,
       List<String> documents) {
-    this(connection, hash, roots, parseDiagnostics, documents, List.of(), Optional.empty(), Optional.empty());
+    this(connection, hash, roots, parseDiagnostics, documents, List.of());
   }
 
   Model(
@@ -149,24 +149,24 @@ public final class Model {
       List<Diagnostic> parseDiagnostics,
       List<String> documents,
       List<String> affected) {
-    this(connection, hash, roots, parseDiagnostics, documents, affected, Optional.empty(), Optional.empty());
-  }
-
-  private Model(
-      Connection connection,
-      String hash,
-      List<Symbol> roots,
-      List<Diagnostic> parseDiagnostics,
-      List<String> documents,
-      List<String> affected,
-      Optional<String> engine,
-      Optional<String> unitSystem) {
     this.connection = connection;
     this.hash = hash;
     this.roots = List.copyOf(roots);
     this.parseDiagnostics = List.copyOf(parseDiagnostics);
     this.documents = List.copyOf(documents);
     this.affected = List.copyOf(affected);
+    this.engine = Optional.empty();
+    this.unitSystem = Optional.empty();
+  }
+
+  /** The same model as {@code base}, bound to an engine and a unit system. */
+  private Model(Model base, Optional<String> engine, Optional<String> unitSystem) {
+    this.connection = base.connection;
+    this.hash = base.hash;
+    this.roots = base.roots;
+    this.parseDiagnostics = base.parseDiagnostics;
+    this.documents = base.documents;
+    this.affected = base.affected;
     this.engine = engine;
     this.unitSystem = unitSystem;
   }
@@ -317,8 +317,7 @@ public final class Model {
     if (engine.equals(EXPLORE)) {
       connection.capabilities().require(Capabilities.SCHEDULE_EXPLORE);
     }
-    return new Model(
-        connection, hash, roots, parseDiagnostics, documents, affected, Optional.of(engine), unitSystem);
+    return new Model(this, Optional.of(engine), unitSystem);
   }
 
   /**
@@ -343,8 +342,7 @@ public final class Model {
   public Model withUnitSystem(String unitSystem) {
     Objects.requireNonNull(unitSystem, "unitSystem");
     connection.capabilities().require(Capabilities.UNIT_SYSTEM);
-    return new Model(
-        connection, hash, roots, parseDiagnostics, documents, affected, engine, Optional.of(unitSystem));
+    return new Model(this, engine, Optional.of(unitSystem));
   }
 
   /**
@@ -2489,7 +2487,7 @@ public final class Model {
    */
   public DiagramImportResult importDiagram(String drawio, DiagramImportOptions options) {
     Objects.requireNonNull(drawio, "drawio");
-    Objects.requireNonNull(options, "options");
+    Objects.requireNonNull(options, NAME_OPTIONS);
     connection.capabilities().require(Capabilities.IMPORT_DIAGRAM);
     if (options.structure()) {
       connection.capabilities().require(Capabilities.IMPORT_DIAGRAM_STRUCTURE);

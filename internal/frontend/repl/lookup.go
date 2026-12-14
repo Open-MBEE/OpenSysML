@@ -62,7 +62,6 @@ func (s *Session) resolveNamed(name string, want ...symbols.SymbolKind) (*symbol
 		// A held name (My Pkg::'a::b') quotes only what holds `::`.
 		name, qualified, segments, read = strings.Join(held, "::"), len(held) > 1, held, held
 	}
-	docScopes := s.docScopes()
 	// The library is searched even from an empty session, so a qualified
 	// library name is not answered with "no declarations loaded".
 	idx := s.browseIndex()
@@ -71,49 +70,54 @@ func (s *Session) resolveNamed(name string, want ...symbols.SymbolKind) (*symbol
 	}
 
 	if qualified {
-		matches := symbolfacts.SpelledBy(idx.LookupQualified(name), segments)
-		switch len(matches) {
-		case 0:
-			// The index registers no import under a name holding `::`, which
-			// read flat is a path; name lookup reads it segment by segment.
-			if sym := s.memberBySegments(segments); sym != nil {
-				if local := scopeSymbolForAny(docScopes, sym.Decl); local != nil {
-					sym = local
-				}
-				return sym, idx.GetFQN(sym), nil
-			}
-			// A name may reach through a declared feature into its type
-			// (Outer::inner::b), which no declaration is registered under.
-			if sym, fqn := s.featureChainSymbol(segments); sym != nil {
-				if local := scopeSymbolForAny(docScopes, sym.Decl); local != nil {
-					sym = local
-				}
-				return sym, fqn, nil
-			}
-			if sym := s.startedBySegments(idx.LookupQualified(name), segments); sym != nil {
-				if local := scopeSymbolForAny(docScopes, sym.Decl); local != nil {
-					sym = local
-				}
-				return sym, idx.GetFQN(sym), nil
-			}
-			return nil, "", s.notFoundError(name, read, want...)
-		case 1:
-			// The index owns its own scope tree; map the hit back onto the
-			// document's tree so every command sees one symbol per declaration.
-			sym := matches[0]
-			fqn := idx.GetFQN(sym)
-			if fqn == "" {
-				fqn = name
-			}
-			if local := scopeSymbolForAny(docScopes, sym.Decl); local != nil {
-				sym = local
-			}
-			return sym, fqn, nil
-		default:
-			return nil, "", ambiguousError(name, matches)
-		}
+		return s.resolveQualified(idx, name, segments, read, want...)
 	}
+	return s.resolveSimple(idx, name, read, want...)
+}
 
+// resolveQualified resolves a name of several segments, which the index registers whole.
+func (s *Session) resolveQualified(idx *symbols.Index, name string, segments, read []string, want ...symbols.SymbolKind) (*symbols.Symbol, string, error) {
+	docScopes := s.docScopes()
+	// The index owns its own scope tree; a hit is mapped back onto the
+	// document's tree so every command sees one symbol per declaration.
+	local := func(sym *symbols.Symbol) *symbols.Symbol {
+		if own := scopeSymbolForAny(docScopes, sym.Decl); own != nil {
+			return own
+		}
+		return sym
+	}
+	matches := symbolfacts.SpelledBy(idx.LookupQualified(name), segments)
+	switch len(matches) {
+	case 0:
+		// The index registers no import under a name holding `::`, which
+		// read flat is a path; name lookup reads it segment by segment.
+		if sym := s.memberBySegments(segments); sym != nil {
+			sym = local(sym)
+			return sym, idx.GetFQN(sym), nil
+		}
+		// A name may reach through a declared feature into its type
+		// (Outer::inner::b), which no declaration is registered under.
+		if sym, fqn := s.featureChainSymbol(segments); sym != nil {
+			return local(sym), fqn, nil
+		}
+		if sym := s.startedBySegments(idx.LookupQualified(name), segments); sym != nil {
+			sym = local(sym)
+			return sym, idx.GetFQN(sym), nil
+		}
+		return nil, "", s.notFoundError(name, read, want...)
+	case 1:
+		fqn := idx.GetFQN(matches[0])
+		if fqn == "" {
+			fqn = name
+		}
+		return local(matches[0]), fqn, nil
+	default:
+		return nil, "", ambiguousError(name, matches)
+	}
+}
+
+// resolveSimple resolves a name of one segment against the session's declarations, then the prompt's scope and the library.
+func (s *Session) resolveSimple(idx *symbols.Index, name string, read []string, want ...symbols.SymbolKind) (*symbols.Symbol, string, error) {
 	matches := s.nameTable().lookup(name)
 	switch len(matches) {
 	case 0:

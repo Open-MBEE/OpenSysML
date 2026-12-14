@@ -990,14 +990,15 @@ func (s *session) kill(grace time.Duration) {
 	<-s.waited
 }
 
-// close ends the session at the plan's end: standard input is closed, and a process still
-// running after the timeout is ended with its children; an end under way is waited for.
+// close ends the session at the plan's end, returning once the engine's tree is ended and its
+// exit collected: by its own end after the timeout, or by the end already under way.
 func (s *session) close() {
 	if s.finish(&SessionEndedError{Engine: s.entry.Name, Err: errPlanEnded}) {
 		s.kill(s.timeout)
 		return
 	}
 	<-s.signalled
+	<-s.waited
 }
 
 // errPlanEnded is why a session closed with its plan.

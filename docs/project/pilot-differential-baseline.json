@@ -1,24 +1,24 @@
 {
   "validator": "build/pilot-sysml-validator/validate-sysml-batch",
   "libraries": "internal/workspace/libs/stdlib/OpenSysML Libraries",
-  "pilotRelease": "2026-09.1 (jupyter-sysml-kernel 0.63.1)",
+  "pilotRelease": "2026-10 (jupyter-sysml-kernel 0.64.0)",
   "provenance": {
-    "pilotTag": "2026-09.1",
-    "pilotCommit": "d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896",
-    "pilotArtifact": "0.63.1",
+    "pilotTag": "2026-10",
+    "pilotCommit": "82d26f18a72569263f1971e1156c0f5f100e0b05",
+    "pilotArtifact": "0.64.0",
     "errataRegistry": "sha256:d5782936c5c92f29f24a077477b148fc5d178f83f174b143d1bb95c3693ab1b9",
     "tools": [
       {
         "name": "pilot-sysml-validator",
         "source": "scripts/pilot-sysml-validator/ValidateSysML.java",
         "sourceDigest": "sha256:50ed14f8a0ca9014ae3aa7453dfe464f16e767a11c52b25d554b48e191aa09fc",
-        "release": "2026-09.1 (jupyter-sysml-kernel 0.63.1)"
+        "release": "2026-10 (jupyter-sysml-kernel 0.64.0)"
       },
       {
         "name": "pilot-kerml-validator",
         "source": "scripts/pilot-kerml-validator/ValidateKerML.java",
         "sourceDigest": "sha256:b89029eea7fcee7459bdc645a52af8ba8370f1bbaa64ff780ceb4bdc578d2de6",
-        "release": "2026-09.1 (jupyter-sysml-kernel 0.63.1)"
+        "release": "2026-10 (jupyter-sysml-kernel 0.64.0)"
       }
     ],
     "inputs": [
@@ -55,7 +55,7 @@
         "dir": "examples/spec-examples",
         "origin": "pinned",
         "files": 511,
-        "digest": "sha256:59f89a89c067c8231e86c8fab37798943ab5a5f12d9db1d48b30ef533e14fa26"
+        "digest": "sha256:02fedaf692960f7215d96cab04b740a2f5863eeec696043edc61de5567a3b721"
       },
       {
         "name": "testdata",
@@ -68,8 +68,8 @@
         "name": "examples",
         "dir": "examples",
         "origin": "ours",
-        "files": 82,
-        "digest": "sha256:a6a2eb26367df0bd776ae35cc511b55c3322304f72a132310fd961b319260c0e"
+        "files": 84,
+        "digest": "sha256:461eb56460aa3b30ffb2efff12c8342fcdfda05fc1e6bdf20ce0fb36bdbe9daa"
       },
       {
         "name": "probes",
@@ -86,17 +86,17 @@
         "digest": "sha256:adb2308be5f95a071f0f84f7fe9ecf0373a70c2f68d68729dd8ac81f39d58b69"
       }
     ],
-    "recorded": "2026-12-09"
+    "recorded": "2026-12-13"
   },
   "totals": {
-    "files": 954,
-    "filesFullyAgreeing": 554,
+    "files": 956,
+    "filesFullyAgreeing": 556,
     "agreement": 1119,
     "severityMismatch": 8,
     "openSysMLOnly": 146,
-    "pilotOnly": 2470,
+    "pilotOnly": 2474,
     "openSysMLDiagnostics": 1273,
-    "pilotDiagnostics": 3597
+    "pilotDiagnostics": 3601
   },
   "roots": [
     {
@@ -17715,14 +17715,14 @@
       "name": "examples",
       "dir": "examples",
       "totals": {
-        "files": 82,
-        "filesFullyAgreeing": 70,
+        "files": 84,
+        "filesFullyAgreeing": 72,
         "agreement": 4,
         "severityMismatch": 0,
         "openSysMLOnly": 34,
-        "pilotOnly": 89,
+        "pilotOnly": 93,
         "openSysMLDiagnostics": 38,
-        "pilotDiagnostics": 93
+        "pilotDiagnostics": 97
       },
       "files": [
         {
@@ -17790,6 +17790,24 @@
             }
           ],
           "pilotOnly": [
+            {
+              "line": 167,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 168,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
+            {
+              "line": 169,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 1
+            },
             {
               "line": 232,
               "severity": "warning",
@@ -18174,19 +18192,19 @@
           "openSysMLOnly": [],
           "pilotOnly": [
             {
-              "line": 255,
+              "line": 268,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 261,
+              "line": 274,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 283,
+              "line": 281,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18198,145 +18216,139 @@
               "count": 1
             },
             {
-              "line": 309,
+              "line": 323,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 326,
+              "line": 329,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 333,
+              "line": 346,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 354,
+              "line": 353,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 360,
+              "line": 374,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 365,
+              "line": 380,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 383,
+              "line": 385,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 389,
+              "line": 403,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 410,
+              "line": 409,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 416,
+              "line": 430,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 432,
+              "line": 436,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 448,
+              "line": 452,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 466,
+              "line": 468,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 472,
+              "line": 486,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 478,
+              "line": 492,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 513,
+              "line": 498,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 519,
+              "line": 533,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 544,
+              "line": 539,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 566,
+              "line": 564,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 572,
+              "line": 586,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 578,
+              "line": 592,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 585,
+              "line": 598,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 627,
-              "severity": "warning",
-              "category": "kind-mismatch",
-              "count": 1
-            },
-            {
-              "line": 633,
+              "line": 605,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18348,16 +18360,10 @@
               "count": 1
             },
             {
-              "line": 661,
+              "line": 653,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
-            },
-            {
-              "line": 661,
-              "severity": "warning",
-              "category": "unmapped",
-              "count": 18
             },
             {
               "line": 667,
@@ -18366,43 +18372,61 @@
               "count": 1
             },
             {
-              "line": 704,
+              "line": 681,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 709,
+              "line": 681,
+              "severity": "warning",
+              "category": "unmapped",
+              "count": 18
+            },
+            {
+              "line": 687,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 715,
+              "line": 724,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 727,
+              "line": 729,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
-              "line": 739,
-              "severity": "warning",
-              "category": "kind-mismatch",
-              "count": 1
-            },
-            {
-              "line": 746,
+              "line": 735,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
             },
             {
               "line": 747,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 759,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 766,
+              "severity": "warning",
+              "category": "kind-mismatch",
+              "count": 1
+            },
+            {
+              "line": 767,
               "severity": "warning",
               "category": "kind-mismatch",
               "count": 1
@@ -18927,6 +18951,11 @@
     },
     {
       "side": "pilot",
+      "message": "Duplicate of inherited member name 'closureStatus' from VVRequirement",
+      "count": 1
+    },
+    {
+      "side": "pilot",
       "message": "Duplicate of inherited member name 'done' from Action",
       "count": 1
     },
@@ -19077,6 +19106,11 @@
     },
     {
       "side": "pilot",
+      "message": "Duplicate of inherited member name 'successCriteria' from VVRequirement",
+      "count": 1
+    },
+    {
+      "side": "pilot",
       "message": "Duplicate of inherited member name 'target' from , controllerAllocation, plantAllocation, powerLink",
       "count": 1
     },
@@ -19113,6 +19147,11 @@
     {
       "side": "pilot",
       "message": "Duplicate of inherited member name 'values' from Stats",
+      "count": 1
+    },
+    {
+      "side": "pilot",
+      "message": "Duplicate of inherited member name 'verifyMethod' from VVRequirement",
       "count": 1
     },
     {
@@ -25508,14 +25547,14 @@
       }
     ],
     "totals": {
-      "files": 954,
-      "filesFullyAgreeing": 555,
+      "files": 956,
+      "filesFullyAgreeing": 557,
       "agreement": 1119,
       "severityMismatch": 8,
       "openSysMLOnly": 145,
-      "pilotOnly": 2470,
+      "pilotOnly": 2474,
       "openSysMLDiagnostics": 1272,
-      "pilotDiagnostics": 3597
+      "pilotDiagnostics": 3601
     },
     "findings": [
       {

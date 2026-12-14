@@ -57,6 +57,19 @@ func danglingIDs(resp *pb.InstantiateResponse) map[int64]bool {
 	return out
 }
 
+// soleDanglingID is the one id danglingIDs finds: the object below the depth bound.
+func soleDanglingID(t *testing.T, resp *pb.InstantiateResponse) int64 {
+	t.Helper()
+	dangling := danglingIDs(resp)
+	if len(dangling) != 1 {
+		t.Fatalf("dangling ids = %v, want the one object below the depth bound", dangling)
+	}
+	for id := range dangling {
+		return id
+	}
+	return 0
+}
+
 // A whole graph carries no cutoff warning and names no id it does not hold.
 func TestInstantiate_WholeGraphHasNoCutoffWarning(t *testing.T) {
 	t.Parallel()
@@ -107,13 +120,7 @@ func TestInstantiate_DepthBoundIsReported(t *testing.T) {
 	if len(resp.Instances) != 9 {
 		t.Fatalf("instances = %d, want the root and eight levels below it", len(resp.Instances))
 	}
-	dangling := danglingIDs(resp)
-	if len(dangling) != 1 {
-		t.Fatalf("dangling ids = %v, want the one object below the depth bound", dangling)
-	}
-	var id int64
-	for id = range dangling {
-	}
+	id := soleDanglingID(t, resp)
 	got := cutoffWarnings(t, resp)
 	want := fmt.Sprintf("graph cut at depth 8: 1 object not expanded: %s -> #%d", strings.TrimSuffix(strings.Repeat("down.", 9), "."), id)
 	if len(got) != 1 || got[runtime.CodeGraphDepthBound] != want {

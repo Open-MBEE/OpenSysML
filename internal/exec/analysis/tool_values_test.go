@@ -49,7 +49,7 @@ func TestToolReplyReadsLiterals(t *testing.T) {
 	if len(ms) != 2 || ms[0].Enum == nil || ms[1].Enum == nil || ms[1].Enum.LiteralID != "M::Mode::busy" {
 		t.Errorf("ms = %+v, want two literals", outputs["ms"])
 	}
-	if got := RenderReply(outputs); got == "" {
+	if RenderReply(outputs) == "" {
 		t.Error("RenderReply spells nothing for a literal")
 	}
 }

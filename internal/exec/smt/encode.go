@@ -92,6 +92,11 @@ type pin struct {
 	v       *solve.Var
 }
 
+// Unrolling bounds an encoding: the Moves the flow graph takes, and the times each body loop is unrolled.
+type Unrolling struct {
+	Moves, Loops int
+}
+
 // Encode builds the transition relation of action's flow graph for k moves,
 // unrolling each body loop unroll times. The action's features resolve as the
 // interpreter resolves them, through ctx; held is what the performance holds at
@@ -99,12 +104,13 @@ type pin struct {
 // defaults it declares. A feature held bound by nothing is free in state 0, in
 // the domain its declared type gives it; releases names bound ones to free too.
 func Encode(ctx *runtime.Context, action *symbols.Symbol, graph *lower.ActionGraph, held runtime.Held, releases []string, k, unroll int) (*Encoding, error) {
-	return EncodeAsserting(ctx, action, graph, held, releases, nil, k, unroll)
+	return EncodeAsserting(ctx, action, graph, held, releases, nil, Unrolling{Moves: k, Loops: unroll})
 }
 
 // EncodeAsserting is Encode carrying the attributes of the performing object that the
 // asserted constraints read, so a property over them ranges over what the object holds.
-func EncodeAsserting(ctx *runtime.Context, action *symbols.Symbol, graph *lower.ActionGraph, held runtime.Held, releases []string, asserted []runtime.Asserted, k, unroll int) (*Encoding, error) {
+func EncodeAsserting(ctx *runtime.Context, action *symbols.Symbol, graph *lower.ActionGraph, held runtime.Held, releases []string, asserted []runtime.Asserted, bound Unrolling) (*Encoding, error) {
+	k, unroll := bound.Moves, bound.Loops
 	f, err := Analyze(graph, ctx.Semantics(), k)
 	if err != nil {
 		return nil, err
@@ -270,6 +276,9 @@ func (e *Encoding) collectFeatures() error {
 
 // attributeConstruct names an attribute in the construct an UnsupportedError reports.
 const attributeConstruct = "attribute "
+
+// featureConstruct opens the construct of a refusal naming a feature.
+const featureConstruct = "feature "
 
 // collectAttribute declares the variable of an attribute the performance holds,
 // free or valued, and records it as an input; declared gains the variable.
@@ -537,7 +546,7 @@ func (e *Encoding) checkReadsDeclared() error {
 		if _, ok := e.aliases[v.Name]; ok {
 			continue
 		}
-		return &UnsupportedError{Node: nodeLabel(initialOf(e.Flow.Graph)), Construct: "feature " + v.Name,
+		return &UnsupportedError{Node: nodeLabel(initialOf(e.Flow.Graph)), Construct: featureConstruct + v.Name,
 			Reason: "a feature the action does not declare is read; objects and their features are encoded by a later stage"}
 	}
 	return nil
@@ -978,11 +987,11 @@ func (e *Encoding) initialPerformer(env *env) error {
 			continue
 		}
 		if e.held.PerformerConnected(base.Symbol) {
-			return &UnsupportedError{Node: label, Construct: "feature " + base.Name,
+			return &UnsupportedError{Node: label, Construct: featureConstruct + base.Name,
 				Reason: "a binding connector of the performing object ends at it; the encoding does not carry the equality the connector holds"}
 		}
 		if !held {
-			return &UnsupportedError{Node: label, Construct: "feature " + base.Name,
+			return &UnsupportedError{Node: label, Construct: featureConstruct + base.Name,
 				Reason: "the performing object holds no value for it; a performing object's feature is encoded from the value it holds"}
 		}
 		term, err := e.translator.Literal(base, value)

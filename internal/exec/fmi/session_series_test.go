@@ -11,9 +11,9 @@ import (
 // answering scalars per step and the one-shot runner answering a trajectory.
 func TestStepAndSeriesAreRefusedTogether(t *testing.T) {
 	description := &Description{CoSimulation: &Interface{}}
-	step := runtime.ToolInput{Variable: StepVariable, Parameter: "t", Value: real(0.5)}
+	step := runtime.ToolInput{Variable: StepVariable, Parameter: "t", Value: toolReal(0.5)}
 	series := runtime.ToolOutput{Variable: seriesOutputPrefix + "T", Parameter: "temps"}
-	samples := runtime.ToolInput{Variable: seriesSamplesInput, Parameter: "n", Value: real(5)}
+	samples := runtime.ToolInput{Variable: seriesSamplesInput, Parameter: "n", Value: toolReal(5)}
 	for _, tc := range []struct {
 		name    string
 		inputs  []runtime.ToolInput
@@ -29,7 +29,7 @@ func TestStepAndSeriesAreRefusedTogether(t *testing.T) {
 			call := &runtime.ToolCall{ToolName: "fmi", Inputs: tc.inputs, Outputs: tc.outputs}
 			_, plan, err := requestFields(call, description, "file:///probe.fmu")
 			var refusal *SessionSeriesError
-			if got := errors.As(err, &refusal); got != tc.refuse {
+			if errors.As(err, &refusal) != tc.refuse {
 				t.Fatalf("error = %v, want SessionSeriesError = %v", err, tc.refuse)
 			}
 			if tc.refuse && !errors.Is(err, ErrSession) {

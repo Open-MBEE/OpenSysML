@@ -95,7 +95,7 @@ func NewHost(ctx context.Context, root string, ws *model.Workspace, version stri
 	if _, err := srv.Initialize(ctx, params); err != nil {
 		return nil, fmt.Errorf("initializing the language server over %s: %w", root, err)
 	}
-	if err := srv.Initialized(ctx, &protocol.InitializedParams{}); err != nil {
+	if err := srv.Initialized(indexing(ctx), &protocol.InitializedParams{}); err != nil {
 		return nil, fmt.Errorf("indexing %s: %w", root, err)
 	}
 	return &Host{Root: root, Server: srv, Workspace: ws, root: r, opened: map[string]diskState{}}, nil
@@ -105,7 +105,11 @@ func NewHost(ctx context.Context, root string, ws *model.Workspace, version stri
 // editor reports file changes to the language server as they happen; an agent
 // edits files with its own tools and tells no one, so every tool that reads the
 // workspace refreshes it first.
-func (h *Host) Refresh(ctx context.Context) { h.Server.Rescan(ctx) }
+func (h *Host) Refresh(ctx context.Context) { h.Server.Rescan(indexing(ctx)) }
+
+// indexing is the context the server indexes under for a tool call: a call that
+// is cancelled must not leave the workspace, which outlives it, half reconciled.
+func indexing(ctx context.Context) context.Context { return context.WithoutCancel(ctx) }
 
 // Close ends the language server session, releasing what it holds.
 func (h *Host) Close(ctx context.Context) error {

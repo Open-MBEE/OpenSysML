@@ -4,7 +4,7 @@
 
 **Corpus:** the textual-notation examples printed in the OMG SysML v2.1 Beta 2 and KerML 1.1 Beta 2
 specifications themselves, extracted by `./scripts/download-spec-examples.sh` from the two PDFs of
-release `2026-09.1`, commit `9546486f49f704d1df092e3f252f4fcfbce534dd` (`scripts/pilot-pin.sh`,
+release `2026-10`, commit `15e8a465123a86a928d0021febdcaddcd8294679` (`scripts/pilot-pin.sh`,
 `PILOT_RELEASE_COMMIT`).
 
 | Root | Source | Clauses | Directory | Files |
@@ -80,7 +80,7 @@ does not import a library package wholesale, and it does not reorder or split an
 
 ## Results
 
-Pilot `2026-09.1` (`0.63.1`), both validators, fresh cache:
+Pilot `2026-10` (`0.64.0`), both validators, fresh cache:
 
 | Files | Fully agreeing | Ours | Pilot | Agreed | Severity-only | Only ours | Only pilot |
 |---:|---:|---:|---:|---:|---:|---:|---:|

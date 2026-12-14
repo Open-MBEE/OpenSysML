@@ -126,9 +126,8 @@ func collectFolds(content []byte) []fold {
 	var folds []fold
 	var open []int // offsets just after each unclosed `{`
 	notes := run{kind: protocol.FoldingRangeKindComment}
-	imports := run{kind: protocol.FoldingRangeKindImports}
-	statementStart, inImport := true, false
-	importBody := -1 // index in open of the `{` of an import's body, when inside one
+	imports := importScan{run: run{kind: protocol.FoldingRangeKindImports}, body: -1}
+	statementStart := true
 	lx := lexer.New(source.New("", content))
 	prevEnd := 0
 	for {
@@ -159,53 +158,77 @@ func collectFolds(content []byte) []fold {
 			}
 		}
 		folds = notes.flush(folds)
-		closesImport := tok.Kind == lexer.RBrace && importBody == len(open)-1
-		switch {
-		case importBody >= 0:
-			// An import's body belongs to the import, so the run goes on past it.
-			if closesImport {
-				imports.extend(tok.Span.Offset, tok.Span.End(), imports.depth)
-				importBody = -1
-			}
-		case tok.Kind == lexer.RBrace:
-			// The enclosing body ends here, and with it any import still open.
-			folds = imports.flush(folds)
-		case statementStart && tok.Kind == lexer.Keyword && tok.KeywordID == "import":
-			inImport = true
-			imports.extend(tok.Span.Offset, tok.Span.End(), depth)
-			imports.members++
-		case inImport:
-			imports.extend(tok.Span.Offset, tok.Span.End(), depth)
-			if tok.Kind == lexer.LBrace {
-				importBody = len(open)
-				imports.bodied = true
-			}
-		case !(statementStart && isVisibility(tok)):
-			folds = imports.flush(folds)
-		}
+		folds = imports.token(folds, tok, depth, statementStart)
 		switch tok.Kind {
 		case lexer.LBrace:
 			open = append(open, tok.Span.End())
-			statementStart, inImport = true, false
 		case lexer.RBrace:
-			if n := len(open); n > 0 {
-				folds = append(folds, fold{open[n-1], tok.Span.Offset, "", n - 1})
-				open = open[:n-1]
-			}
-			statementStart, inImport = true, false
-		case lexer.Semicolon:
-			statementStart, inImport = true, false
-		case lexer.RegularComment:
-			// A comment body ends the comment or documentation it belongs to.
-			statementStart, inImport = true, false
-		default:
-			statementStart = statementStart && isVisibility(tok) && !inImport
+			folds, open = closeBody(folds, open, tok.Span.Offset)
+		}
+		if endsStatement(tok.Kind) {
+			statementStart, imports.inside = true, false
+		} else {
+			statementStart = statementStart && isVisibility(tok) && !imports.inside
 		}
 	}
-	folds = imports.flush(notes.flush(folds))
+	folds = imports.run.flush(notes.flush(folds))
 	slices.SortStableFunc(folds, func(a, b fold) int {
 		return cmp.Or(cmp.Compare(a.start, b.start), cmp.Compare(b.end, a.end))
 	})
+	return folds
+}
+
+// closeBody folds the innermost open body, which ends at the `}` at offset end.
+func closeBody(folds []fold, open []int, end int) ([]fold, []int) {
+	n := len(open)
+	if n == 0 {
+		return folds, open
+	}
+	return append(folds, fold{open[n-1], end, "", n - 1}), open[:n-1]
+}
+
+// endsStatement reports whether the next token starts a statement: a comment
+// body ends the comment or documentation it belongs to, as a brace or `;` does.
+func endsStatement(kind lexer.Kind) bool {
+	switch kind {
+	case lexer.LBrace, lexer.RBrace, lexer.Semicolon, lexer.RegularComment:
+		return true
+	}
+	return false
+}
+
+// importScan follows the run of adjacent imports the scan is in.
+type importScan struct {
+	run    run
+	inside bool // within an import statement
+	body   int  // depth of the `{` of the import's body, when inside one, else -1
+}
+
+// token takes the next token, at depth open bodies, into the run or ends the run.
+func (i *importScan) token(folds []fold, tok lexer.Token, depth int, statementStart bool) []fold {
+	switch {
+	case i.body >= 0:
+		// An import's body belongs to the import, so the run goes on past it.
+		if tok.Kind == lexer.RBrace && i.body == depth-1 {
+			i.run.extend(tok.Span.Offset, tok.Span.End(), i.run.depth)
+			i.body = -1
+		}
+	case tok.Kind == lexer.RBrace:
+		// The enclosing body ends here, and with it any import still open.
+		return i.run.flush(folds)
+	case statementStart && tok.Kind == lexer.Keyword && tok.KeywordID == "import":
+		i.inside = true
+		i.run.extend(tok.Span.Offset, tok.Span.End(), depth)
+		i.run.members++
+	case i.inside:
+		i.run.extend(tok.Span.Offset, tok.Span.End(), depth)
+		if tok.Kind == lexer.LBrace {
+			i.body = depth
+			i.run.bodied = true
+		}
+	case !(statementStart && isVisibility(tok)):
+		return i.run.flush(folds)
+	}
 	return folds
 }
 

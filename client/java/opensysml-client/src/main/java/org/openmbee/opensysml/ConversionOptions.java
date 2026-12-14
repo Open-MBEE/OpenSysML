@@ -73,7 +73,7 @@ public record ConversionOptions(
     Objects.requireNonNull(fromFormat, "fromFormat");
     Objects.requireNonNull(idForm, "idForm");
     keepDerived = List.copyOf(Objects.requireNonNull(keepDerived, "keepDerived"));
-    projection = Objects.requireNonNull(projection, "projection");
+    Objects.requireNonNull(projection, "projection");
   }
 
   /**

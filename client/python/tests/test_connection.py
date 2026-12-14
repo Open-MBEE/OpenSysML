@@ -642,8 +642,11 @@ def test_get_instance_names_the_object_by_id_reference_or_path():
                 conn.get_instance("graphRoot.leaves[7]", "abc")
                 request = mock_stub.GetInstance.call_args[0][0]
             assert request.model_hash == "abc"
-            assert request.object.path == "graphRoot.leaves[7]" and request.object.instance_id == 0
-            assert by_id.id == 7 and by_id["core"].id == 8 and by_id["core"].type_symbol_id == "Core"
+            assert request.object.path == "graphRoot.leaves[7]"
+            assert request.object.instance_id == 0
+            assert by_id.id == 7
+            assert by_id["core"].id == 8
+            assert by_id["core"].type_symbol_id == "Core"
             with patch.object(conn, '_require_instance_fetch'), pytest.raises(TypeError):
                 conn.get_instance(True, "abc")
 
@@ -714,7 +717,8 @@ def test_an_unknown_object_is_the_same_error_fetched_or_listed():
     for raised in (fetched, listed):
         assert raised.value.name == "#99"
         assert str(raised.value) == _NotFound().details()
-    assert by_path.value.name == "spare.hood" and str(by_path.value) == _NotFound().details()
+    assert by_path.value.name == "spare.hood"
+    assert str(by_path.value) == _NotFound().details()
 
 
 def test_get_instance_keeps_the_cutoff_warnings_of_its_graph():
@@ -729,7 +733,8 @@ def test_get_instance_keeps_the_cutoff_warnings_of_its_graph():
         with patch('opensysml.proto.sysml_pb2_grpc.SysMLServiceStub', return_value=mock_stub):
             conn = Connection(port=50051, auto_start=False)
             cut = conn.get_instance(7, "abc")
-            assert cut.complete is False and [d.code for d in cut.cutoffs] == ["graph-depth-bound"]
+            assert cut.complete is False
+            assert [d.code for d in cut.cutoffs] == ["graph-depth-bound"]
             mock_stub.GetInstance.return_value = sysml_pb2.GetInstanceResponse(instance=leaf, instances=[leaf])
             assert conn.get_instance(7, "abc").complete is True
             mock_stub.GetServerInfo.return_value = sysml_pb2.ServerInfoResponse(version="0.13.0", capabilities=capabilities[:2])
@@ -798,6 +803,7 @@ def test_an_unknown_path_root_keeps_the_path_and_the_services_words(path, detail
                 for call in (conn.get_instance, conn.instance_paths):
                     with pytest.raises(wanted) as raised:
                         call(path, "abc")
-                    assert type(raised.value) is wanted and str(raised.value) == details
+                    assert type(raised.value) is wanted
+                    assert str(raised.value) == details
                     if wanted is SymbolNotFoundError:
                         assert raised.value.name == path
