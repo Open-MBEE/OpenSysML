@@ -451,7 +451,7 @@ func valuesEqual(left, right Value) bool {
 		return ok && l == r
 	}
 	if arithmeticKind(left.Kind()) && arithmeticKind(right.Kind()) {
-		if exactKind(left.Kind()) && exactKind(right.Kind()) {
+		if left.exactNumber() && right.exactNumber() {
 			return compareNumeric(left, right) == 0
 		}
 		return realOperand(left) == realOperand(right)

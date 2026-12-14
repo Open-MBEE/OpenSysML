@@ -102,6 +102,17 @@ func RationalOf(value semantics.Value) Value {
 	return Value{kind: ValueRational, integer: value}
 }
 
+// A column decimal projects as Real but carries its exact value through
+// arithmetic, collection bindings and comparisons.
+func decimalValue(number semantics.Value) Value {
+	return Value{kind: ValueReal, real: number.AsReal(), integer: number}
+}
+
+func (v Value) exactNumber() bool {
+	return v.kind == ValueInteger || v.kind == ValueRational ||
+		v.kind == ValueReal && v.integer.Kind == semantics.ValRational
+}
+
 // RealValue constructs a real value.
 func RealValue(value float64) Value {
 	return Value{kind: ValueReal, real: value}

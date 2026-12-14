@@ -2,6 +2,7 @@ package queryexec
 
 import (
 	"errors"
+	"math"
 	"strconv"
 	"strings"
 
@@ -104,6 +105,13 @@ func (e *executor) evaluateColumnCell(
 	release()
 	if err != nil {
 		return nil, err
+	}
+	// An exact decimal may exceed binary64 inside a comparison. Only
+	// a projected Real has to fit the public cell representation.
+	for _, value := range values {
+		if value.Kind() == ValueReal && value.exactNumber() && math.IsInf(value.real, 0) {
+			return nil, e.invalidArgument(column.expression, column.name, "decimal outside Real range")
+		}
 	}
 	multiplicity := columnMultiplicity(column.expression)
 	if multiplicity.Admits(len(values)) {
@@ -602,11 +610,14 @@ func (e *executor) applyColumnOperator(
 			}
 			return RationalOf(rational), nil
 		case ValueReal:
-			realVal, _ := values[0].Real()
+			value := values[0]
 			if operator == "-" {
-				realVal = -realVal
+				value.real = -value.real
+				if value.exactNumber() {
+					value.integer = semantics.RatNeg(value.integer)
+				}
 			}
-			return RealValue(realVal), nil
+			return value, nil
 		default:
 			return Value{}, mismatch()
 		}
@@ -633,10 +644,10 @@ func (e *executor) applyColumnOperator(
 			return IntegerOf(result), nil
 		}
 	}
-	if exactKind(left.Kind()) && exactKind(right.Kind()) {
+	if left.exactNumber() && right.exactNumber() {
 		op, ok := map[string]ast.OperatorKind{"+": ast.OpAdd, "-": ast.OpSub, "*": ast.OpMul, "/": ast.OpDiv}[operator]
 		if ok {
-			l, r := exactOperand(left), exactOperand(right)
+			l, r := left.integer, right.integer
 			if operator == "/" && r.RatSign() == 0 {
 				return Value{}, e.columnError(
 					ErrorColumnDivisionByZero, column, row, expression.Origin(), operator, "")
@@ -644,6 +655,9 @@ func (e *executor) applyColumnOperator(
 			result, err := semantics.RatArith(op, l, r, semantics.DefaultMaxIntegerBits)
 			if err != nil {
 				return Value{}, err
+			}
+			if left.Kind() == ValueReal || right.Kind() == ValueReal {
+				return decimalValue(result), nil
 			}
 			return numberOf(result), nil
 		}
@@ -669,19 +683,6 @@ func (e *executor) applyColumnOperator(
 
 func arithmeticKind(kind ValueKind) bool {
 	return kind == ValueInteger || kind == ValueRational || kind == ValueReal
-}
-
-func exactKind(kind ValueKind) bool {
-	return kind == ValueInteger || kind == ValueRational
-}
-
-// exactOperand is an Integer or Rational operand's exact value.
-func exactOperand(value Value) semantics.Value {
-	if integer, ok := value.IntegerConst(); ok {
-		return integer
-	}
-	rational, _ := value.Rational()
-	return rational
 }
 
 // numberOf is the query value of an exact Integer or Rational result.
@@ -794,8 +795,8 @@ func columnOperatorKind(operator string, unary bool) (ast.OperatorKind, bool) {
 }
 
 func realOperand(value Value) float64 {
-	if exactKind(value.Kind()) {
-		return exactOperand(value).AsReal()
+	if value.Kind() == ValueInteger || value.Kind() == ValueRational {
+		return value.integer.AsReal()
 	}
 	realVal, _ := value.Real()
 	return realVal

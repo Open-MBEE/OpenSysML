@@ -676,7 +676,7 @@ func (e *executor) evaluateLiteral(expression queryplan.Expression) (sequence, e
 		if err != nil {
 			return sequence{}, e.invalidArgument(expression, "", raw)
 		}
-		value = RationalOf(number)
+		value = decimalValue(number)
 	case queryplan.LiteralReal:
 		realVal, err := strconv.ParseFloat(strings.ReplaceAll(raw, "_", ""), 64)
 		if err != nil || math.IsInf(realVal, 0) || math.IsNaN(realVal) {

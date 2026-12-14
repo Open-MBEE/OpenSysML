@@ -2,6 +2,7 @@ package queryexec
 
 import (
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -149,6 +150,81 @@ calc def Comparisons :> Query {
 	}
 	if got := cellBooleans(t, result, "exact"); !slices.EqualFunc(got, [][]bool{{false}, {true}}, slices.Equal) {
 		t.Errorf("exact = %v, want only 2/10 to equal 0.2", got)
+	}
+}
+
+func TestDecimalCollectionComparisons(t *testing.T) {
+	fixture := computedFixture(t, `
+calc def Comparisons :> Query {
+	in root : Element;
+	Project(source = Descendants(source = root, maxDepth = 1), columns = (
+		Column(name = "found", cell = { in row : Subsystem;
+			(0.6666666666666666)->ControlFunctions::exists { in x; x == row.count / 3 }
+		}),
+		Column(name = "removed", cell = { in row : Subsystem;
+			(row.count / 3)->SequenceFunctions::excluding(0.6666666666666666)->SequenceFunctions::isEmpty()
+		}),
+		Column(name = "unique", cell = { in row : Subsystem;
+			(row.count / 3)->SequenceFunctions::including(0.6666666666666666)->Distinct()->SequenceFunctions::size()
+		}),
+		Column(name = "walk", cell = { in row : Element;
+			Descendants(source = row, maxDepth = 2, relationships = 2 / 3 == 0.6666666666666666)->SequenceFunctions::size()
+		}),
+		Column(name = "elements", cell = { in row : Element;
+			Descendants(source = row, maxDepth = 2)->SequenceFunctions::size()
+		})
+	))
+}
+`)
+	result := computedRows(t, fixture, "Comparisons")
+	for _, name := range []string{"found", "removed"} {
+		if got := cellBooleans(t, result, name); !slices.EqualFunc(got, [][]bool{{false}, {false}}, slices.Equal) {
+			t.Errorf("%s = %v, want no match", name, got)
+		}
+	}
+	for _, row := range result.Rows() {
+		cells := row.Cells()
+		if n, _ := cells[2].Values()[0].Integer(); n != 2 {
+			t.Errorf("distinct count = %d, want 2", n)
+		}
+		got, _ := cells[3].Values()[0].Integer()
+		want, _ := cells[4].Values()[0].Integer()
+		if got != want {
+			t.Errorf("walk counted %d descendants, want %d elements", got, want)
+		}
+	}
+}
+
+func TestColumnDecimalProjection(t *testing.T) {
+	fixture := computedFixture(t, `
+calc def Decimals :> Query {
+	in root : Element;
+	Project(source = root, columns = (
+		Column(name = "zero", expression = -0.0),
+		Column(name = "large", expression = 1.0e400 == 1.0e401),
+		Column(name = "sum", cell = { in row : Element;
+			(0.1)->ControlFunctions::exists { in x; x + 0.2 == 0.3 }
+		})
+	))
+}
+calc def Overflow :> Query {
+	in root : Element;
+	Project(source = root, columns = (Column(name = "huge", expression = 1.0e400)))
+}
+`)
+	cells := computedRows(t, fixture, "Decimals").Rows()[0].Cells()
+	if v, ok := cells[0].Values()[0].Real(); !ok || v != 0 || !math.Signbit(v) {
+		t.Errorf("zero = %v, want a negative Real zero", v)
+	}
+	for i, want := range []bool{false, true} {
+		if v, ok := cells[i+1].Values()[0].Boolean(); !ok || v != want {
+			t.Errorf("comparison %d = %v, want %v", i, v, want)
+		}
+	}
+	_, err := fixture.execute(t, "Overflow", Bindings{"root": {ElementValue(fixture.symbol(t, "system"))}}, Options{})
+	var failure *Error
+	if !errors.As(err, &failure) || failure.Kind != ErrorInvalidArgument {
+		t.Errorf("projecting an overflowing decimal: got %v, want invalid argument", err)
 	}
 }
 
