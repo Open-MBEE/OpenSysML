@@ -231,6 +231,22 @@ type ReadRecorder interface {
 	ReadSegment(name string)
 }
 
+// An IdleReadRecorder is a ReadRecorder that can tell it keeps nothing of what
+// it is told now, as a resolver does between the analyses it records for.
+type IdleReadRecorder interface {
+	ReadRecorder
+	Idle() bool
+}
+
+// readsKept reports whether a recorder keeps what the index reads now.
+func (idx *Index) readsKept() bool {
+	if idx.reads == nil {
+		return false
+	}
+	idle, ok := idx.reads.(IdleReadRecorder)
+	return !ok || !idle.Idle()
+}
+
 // SetReadRecorder installs the recorder the index's reads report to, or none.
 func (idx *Index) SetReadRecorder(r ReadRecorder) {
 	idx.reads = r

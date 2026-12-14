@@ -356,6 +356,11 @@ func (r *Resolver) captureDep(doc string) {
 	}
 }
 
+// Idle reports that no analysis or capture is under way to keep a read.
+func (r *Resolver) Idle() bool {
+	return r == nil || (r.cur == nil && len(r.captures) == 0)
+}
+
 // ReadName, ReadNamespace, ReadDocument, ReadAllNames and ReadSegment implement
 // symbols.ReadRecorder: what the index answered is what the frame depends on.
 func (r *Resolver) ReadName(fqn string) {

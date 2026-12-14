@@ -647,7 +647,8 @@ func (idx *Index) expandRound(deriveOnly bool) bool {
 func (idx *Index) importersToRefresh(changed map[string]nsChange, deriveOnly bool) (purge, derive []string, now map[string][]resolvedImport) {
 	pkgFQNs := idx.wildcardMeta.keys()
 	sort.Strings(pkgFQNs)
-	if idx.reads == nil {
+	// One reading serves every importer unless a recorder keeps what each reads.
+	if !idx.readsKept() {
 		idx.unnamed, idx.lookup = map[namedIn]bool{}, &targetLookup{leaving: map[string]bool{}}
 		defer func() { idx.unnamed, idx.lookup = nil, nil }()
 	}
