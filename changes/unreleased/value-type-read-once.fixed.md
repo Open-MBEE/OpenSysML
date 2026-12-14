@@ -1,0 +1,1 @@
+- **The type checker reads a feature's type from its value once, however many expressions name the feature.** With `attribute a = b + b;` and `b` valued the same way over `c`, and so on, each reader typed the whole chain below it again, so validation time doubled with every feature (22 features took a minute). Each feature's type is now read once per check.
