@@ -54,6 +54,30 @@ class PullActionFileTest {
   }
 
   @Test
+  void aWriteThatTakesOnlyPartIsContinued() throws IOException {
+    java.io.ByteArrayOutputStream taken = new java.io.ByteArrayOutputStream();
+    java.nio.channels.WritableByteChannel oneByteAtATime =
+        new java.nio.channels.WritableByteChannel() {
+          @Override
+          public int write(java.nio.ByteBuffer source) {
+            taken.write(source.get());
+            return 1;
+          }
+
+          @Override
+          public boolean isOpen() {
+            return true;
+          }
+
+          @Override
+          public void close() {}
+        };
+    PullAction.writeFully(
+        oneByteAtATime, java.nio.charset.StandardCharsets.UTF_8.encode("package Motor;\n"));
+    assertEquals("package Motor;\n", taken.toString(java.nio.charset.StandardCharsets.UTF_8));
+  }
+
+  @Test
   void aReadOnlyFileIsReplacedAndStaysReadOnly(@TempDir Path directory) throws IOException {
     assumeTrue(Files.getFileAttributeView(directory, PosixFileAttributeView.class) != null);
     Path destination = directory.resolve("model.sysml");

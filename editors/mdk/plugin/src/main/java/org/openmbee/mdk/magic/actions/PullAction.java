@@ -9,8 +9,10 @@ import java.awt.GridBagLayout;
 import java.awt.event.ActionEvent;
 import java.io.File;
 import java.io.IOException;
-import java.io.Writer;
-import java.nio.channels.Channels;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.channels.SeekableByteChannel;
+import java.nio.channels.WritableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -209,6 +211,13 @@ final class PullAction extends MDAction {
         TITLE, JOptionPane.INFORMATION_MESSAGE);
   }
 
+  /** Writes every byte of {@code bytes}: one write may take only part of what it is given. */
+  static void writeFully(WritableByteChannel channel, ByteBuffer bytes) throws IOException {
+    while (bytes.hasRemaining()) {
+      channel.write(bytes);
+    }
+  }
+
   /**
    * Writes beside the file and moves into place, so a write that fails leaves a file it would
    * replace as it was. A replaced file keeps its permissions, and a link is written through to
@@ -226,10 +235,9 @@ final class PullAction extends MDAction {
       FileAttribute<?>[] created =
           permissions == null ? new FileAttribute<?>[0] : new FileAttribute<?>[] {PosixFilePermissions.asFileAttribute(permissions)};
       // Written through the channel that created it, which a read-only file's permissions do not close.
-      try (Writer writer = Channels.newWriter(
-          Files.newByteChannel(written, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE), created),
-          StandardCharsets.UTF_8.newEncoder(), -1)) {
-        writer.write(text);
+      try (SeekableByteChannel channel =
+          Files.newByteChannel(written, Set.of(StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE), created)) {
+        writeFully(channel, StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(text)));
       }
       // The creation mask may have narrowed them.
       if (permissions != null) Files.setPosixFilePermissions(written, permissions);
