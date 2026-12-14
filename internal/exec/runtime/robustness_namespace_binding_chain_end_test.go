@@ -284,4 +284,18 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 			}
 		})
 	}
+	// A value of required objects too many for the end is refused by its count, never enumerated.
+	t.Run("required_objects_over_upper_bound", func(t *testing.T) {
+		src := `package test {
+			part def Outer;
+			part def Holder { part outer : Outer[1]; }
+			part holder : Holder[1];
+			part big : Outer[2000000000];
+			bind holder.outer = big;
+		}`
+		idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+		if _, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, "holder.outer"); !errors.Is(err, errBindingConflict) {
+			t.Errorf("holder.outer: %v, want errBindingConflict", err)
+		}
+	})
 }

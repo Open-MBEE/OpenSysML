@@ -664,11 +664,11 @@ func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, na
 			return false, err
 		}
 		// Valued members can state the class's value in types of their own (1 and 1.0): the end
-		// takes the first it admits that equals its bound member's, whichever binding came first.
+		// takes the first it admits that equals its bound member's. Required objects have one form.
 		candidates := []Value{val}
-		if class, _ := ctx.namespaceClassMember(end.member); class != nil {
+		if class, _ := ctx.namespaceClassMember(end.member); class != nil && requiredTail(val) == nil {
 			for _, member := range class.members {
-				if own, ok := ctx.namespaceBindings[member]; ok && ctx.equalValues(val, own) {
+				if own, ok := ctx.namespaceBindings[member]; ok && requiredTail(own) == nil && ctx.equalValues(val, own) {
 					candidates = append(candidates, own)
 				}
 			}
