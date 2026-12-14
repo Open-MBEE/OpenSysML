@@ -384,39 +384,40 @@ func (w *mixedWalk) renderDeferredStructureMembers(members map[*symbols.Symbol]*
 			// A collapsed owner draws nothing beneath it, so a member drawn elsewhere stays there.
 			continue
 		}
-		existingChildren := append([]*Node(nil), owner.Children...)
-		var children []*Node
-		directMembers := map[*Node]bool{}
-		for _, member := range w.r.containedMembers(sym) {
-			if w.r.drawsConnector(member) {
-				continue
-			}
-			node := members[member]
-			if node == nil {
-				node = w.nodes[member]
-			}
-			if pin, pinned := w.pinned[member]; pinned && pin.node == owner {
-				// The children are now in declaration order, the deferred members among
-				// them, so the pin's place is after the last one before it.
-				pin.port().AfterChild = ""
-				if n := len(children); n > 0 {
-					pin.port().AfterChild = children[n-1].ID
-				}
-			}
-			if node != nil && !directMembers[node] {
-				children = append(children, node)
-				directMembers[node] = true
-				adopted[node] = owner
-			}
-		}
-		for _, child := range existingChildren {
-			if !directMembers[child] {
-				children = append(children, child)
-			}
-		}
-		owner.Children = children
+		w.adoptMembers(sym, owner, members, adopted)
 	}
 	return adopted
+}
+
+// adoptMembers orders owner's children as sym declares its members, the children that are
+// no member of it after them, and records owner as the place of each member's node.
+func (w *mixedWalk) adoptMembers(sym *symbols.Symbol, owner *Node, members map[*symbols.Symbol]*Node, adopted map[*Node]*Node) {
+	existingChildren := append([]*Node(nil), owner.Children...)
+	var children []*Node
+	directMembers := map[*Node]bool{}
+	for _, member := range w.r.containedMembers(sym) {
+		if w.r.drawsConnector(member) {
+			continue
+		}
+		node := members[member]
+		if node == nil {
+			node = w.nodes[member]
+		}
+		if pin, pinned := w.pinned[member]; pinned && pin.node == owner {
+			pin.port().AfterChild = lastChildID(children)
+		}
+		if node != nil && !directMembers[node] {
+			children = append(children, node)
+			directMembers[node] = true
+			adopted[node] = owner
+		}
+	}
+	for _, child := range existingChildren {
+		if !directMembers[child] {
+			children = append(children, child)
+		}
+	}
+	owner.Children = children
 }
 
 // removeStructuralSlots drops the temporary structural placeholders, and every
@@ -597,52 +598,77 @@ func (w *mixedWalk) membershipEdges() {
 	for sym, pin := range w.pinned {
 		pinned[pin.port()] = sym
 	}
-	var walk func(node *Node, inBehavior bool)
-	walk = func(node *Node, inBehavior bool) {
-		owner, inBehavior := drawn[node], inBehavior || w.behaviors[node]
-		draws := owner != nil && !inBehavior && !caseNodeKind(node.Kind)
-		// pins places the memberships of the ports node pins that are declared right after
-		// its child of that ID, or before every child for "", each after the membership
-		// drawn before it; a node that draws no membership of a child draws none of a port.
-		pins := func(afterChild string) {
-			for i := range node.Ports {
-				membership := node.Ports[i].Membership
-				if membership == nil {
-					continue
-				}
-				// A port declared after a child the node no longer has comes before every child.
-				if after := node.Ports[i].AfterChild; after != afterChild && (afterChild != "" ||
-					slices.ContainsFunc(node.Children, func(child *Node) bool { return child.ID == after })) {
-					continue
-				}
-				if !draws {
-					node.Ports[i].Membership = nil
-					continue
-				}
-				membership.After = w.lastEdge()
-				w.last = &membership.Edge
-				if member := pinned[&node.Ports[i]]; member != nil {
-					w.memberEdged[member] = true
-				}
-			}
-		}
-		pins("")
-		for _, child := range node.Children {
-			member := drawn[child]
-			if draws && member != nil && declaredUnder(owner, member) && !parameterSymbol(node, child) {
-				edge := Edge{From: node.ID, To: child.ID, Origin: symbolOrigin(member),
-					Route: w.r.routeOf(w.view, member, w.out), Style: w.r.styleOf(w.view, member, w.out)}
-				w.r.memberEdge(member, &edge)
-				w.out.Edges = append(w.out.Edges, edge)
-				w.memberEdged[member] = true
-			}
-			walk(child, inBehavior)
-			pins(child.ID)
-		}
-	}
+	m := &membershipWalk{w: w, drawn: drawn, pinned: pinned}
 	for _, root := range w.out.Roots {
-		walk(root, false)
+		m.walk(root, false)
 	}
+}
+
+// lastChildID places a pin among children now in declaration order, the deferred members
+// among them: after the last one before it, "" before every child.
+func lastChildID(children []*Node) string {
+	if n := len(children); n > 0 {
+		return children[n-1].ID
+	}
+	return ""
+}
+
+// membershipWalk draws the membership edges of a mixed view: drawn is the symbol each node
+// was first drawn for, pinned the member each pin stands for.
+type membershipWalk struct {
+	w      *mixedWalk
+	drawn  map[*Node]*symbols.Symbol
+	pinned map[*Port]*symbols.Symbol
+}
+
+func (m *membershipWalk) walk(node *Node, inBehavior bool) {
+	w := m.w
+	owner, inBehavior := m.drawn[node], inBehavior || w.behaviors[node]
+	draws := owner != nil && !inBehavior && !caseNodeKind(node.Kind)
+	m.pins(node, "", draws)
+	for _, child := range node.Children {
+		member := m.drawn[child]
+		if draws && member != nil && declaredUnder(owner, member) && !parameterSymbol(node, child) {
+			edge := Edge{From: node.ID, To: child.ID, Origin: symbolOrigin(member),
+				Route: w.r.routeOf(w.view, member, w.out), Style: w.r.styleOf(w.view, member, w.out)}
+			w.r.memberEdge(member, &edge)
+			w.out.Edges = append(w.out.Edges, edge)
+			w.memberEdged[member] = true
+		}
+		m.walk(child, inBehavior)
+		m.pins(node, child.ID, draws)
+	}
+}
+
+// pins places the memberships of the ports node pins right after its child of that ID,
+// before every child for "". A node that draws no membership of a child draws no port's.
+func (m *membershipWalk) pins(node *Node, afterChild string, draws bool) {
+	w := m.w
+	for i := range node.Ports {
+		membership := node.Ports[i].Membership
+		if membership == nil || !pinnedAfter(node, &node.Ports[i], afterChild) {
+			continue
+		}
+		if !draws {
+			node.Ports[i].Membership = nil
+			continue
+		}
+		membership.After = w.lastEdge()
+		w.last = &membership.Edge
+		if member := m.pinned[&node.Ports[i]]; member != nil {
+			w.memberEdged[member] = true
+		}
+	}
+}
+
+// pinnedAfter reports whether port is declared right after node's child of that ID; a port
+// declared after a child the node no longer has comes before every child, which is "".
+func pinnedAfter(node *Node, port *Port, afterChild string) bool {
+	after := port.AfterChild
+	if after == afterChild {
+		return true
+	}
+	return afterChild == "" && !slices.ContainsFunc(node.Children, func(child *Node) bool { return child.ID == after })
 }
 
 // referenceEdges adds typing, specialization, perform and exhibit links between drawn nodes.

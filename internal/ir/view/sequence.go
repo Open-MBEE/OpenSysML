@@ -702,75 +702,96 @@ func (r *Renderer) inheritable(o order) bool {
 // one states or inherits. A chain of orders carries
 // a lifeline's events along it, so the readings are taken until none adds an event.
 func (r *Renderer) inheritedOrders(orders []order, ends *lifelineEnds, lifelines []*Node) [][]timing {
-	shown := make(map[*Node]*symbols.Symbol, len(ends.lifelines))
+	in := &inheritedReading{r: r, lifelines: lifelines,
+		shown:     make(map[*Node]*symbols.Symbol, len(ends.lifelines)),
+		held:      make(map[lifelineEnd]bool, len(ends.proxies)),
+		stated:    make(map[*symbols.Symbol]bool, len(orders)),
+		inherited: make([][]timing, len(orders)),
+		read:      map[[2]int]bool{}, redefined: map[redefinition]bool{}}
 	for sym, lifeline := range ends.lifelines {
-		shown[lifeline] = sym
+		in.shown[lifeline] = sym
 	}
-	held := make(map[lifelineEnd]bool, len(ends.proxies))
 	for end := range ends.proxies {
-		held[end] = true
+		in.held[end] = true
 	}
-	// An order named through a lifeline puts its event there as a message does.
 	for _, o := range orders {
-		held[ends.orderEnd(o, o.from, o.fromThrough)], held[ends.orderEnd(o, o.to, o.toThrough)] = true, true
-	}
-	stated := make(map[*symbols.Symbol]bool, len(orders))
-	for _, o := range orders {
+		// An order named through a lifeline puts its event there as a message does.
+		in.held[ends.orderEnd(o, o.from, o.fromThrough)], in.held[ends.orderEnd(o, o.to, o.toThrough)] = true, true
 		if o.succession != nil {
-			stated[o.succession] = true
+			in.stated[o.succession] = true
 		}
 	}
-	inherited := make([][]timing, len(orders))
-	read := map[[2]int]bool{}
-	redefined := map[redefinition]bool{}
 	for grew := true; grew; {
 		grew = false
 		for i, o := range orders {
-			if !r.inheritable(o) {
-				continue
-			}
-			for at, lifeline := range lifelines {
-				if read[[2]int{i, at}] || !r.specializes(shown[lifeline], o.within) {
-					continue
-				}
-				// A succession the lifeline redefines is read there as the one redefining it,
-				// once: through that one's own order when it is among the orders.
-				reading, redefining := o, r.redefiningSuccession(shown[lifeline], o.succession)
-				if redefining != nil {
-					var ok bool
-					if stated[redefining] || redefined[redefinition{lifeline, redefining}] {
-						continue
-					}
-					if reading, ok = r.redefiningOrder(redefining); !ok || !r.inheritable(reading) {
-						continue
-					}
-				}
-				from, fromDrawn := r.orderedOn(lifeline, shown[lifeline], reading.from)
-				to, toDrawn := r.orderedOn(lifeline, shown[lifeline], reading.to)
-				undrawn := !fromDrawn || !toDrawn
-				if from.occurrence == nil || to.occurrence == nil || !held[from] && !held[to] {
-					continue
-				}
-				held[from], held[to] = true, true
-				read[[2]int{i, at}] = true
-				if redefining != nil {
-					redefined[redefinition{lifeline, redefining}] = true
-				}
-				t := timing{from: from, to: to, name: reading.name, undrawn: undrawn}
-				if redefining != nil {
-					t.redefining = &reading
-				}
-				inherited[i] = append(inherited[i], t)
+			if r.inheritable(o) && in.readOn(i, o) {
 				grew = true
 			}
 		}
 	}
-	for _, readings := range inherited {
+	for _, readings := range in.inherited {
 		sort.SliceStable(readings, func(i, j int) bool {
 			return slices.Index(lifelines, readings[i].from.lifeline) < slices.Index(lifelines, readings[j].from.lifeline)
 		})
 	}
-	return inherited
+	return in.inherited
+}
+
+// inheritedReading reads orders on the lifelines that inherit them, from the element each
+// lifeline shows, the ends an event is drawn at and the successions the orders state.
+type inheritedReading struct {
+	r         *Renderer
+	lifelines []*Node
+	shown     map[*Node]*symbols.Symbol
+	held      map[lifelineEnd]bool
+	stated    map[*symbols.Symbol]bool
+	inherited [][]timing
+	read      map[[2]int]bool
+	redefined map[redefinition]bool
+}
+
+// readOn reads order i on every lifeline that inherits it and has not read it, and
+// reports whether one did.
+func (in *inheritedReading) readOn(i int, o order) bool {
+	grew := false
+	for at, lifeline := range in.lifelines {
+		if in.read[[2]int{i, at}] || !in.r.specializes(in.shown[lifeline], o.within) {
+			continue
+		}
+		reading, redefining, ok := in.reading(lifeline, o)
+		if !ok {
+			continue
+		}
+		from, fromDrawn := in.r.orderedOn(lifeline, in.shown[lifeline], reading.from)
+		to, toDrawn := in.r.orderedOn(lifeline, in.shown[lifeline], reading.to)
+		if from.occurrence == nil || to.occurrence == nil || !in.held[from] && !in.held[to] {
+			continue
+		}
+		in.held[from], in.held[to] = true, true
+		in.read[[2]int{i, at}] = true
+		t := timing{from: from, to: to, name: reading.name, undrawn: !fromDrawn || !toDrawn}
+		if redefining != nil {
+			in.redefined[redefinition{lifeline, redefining}] = true
+			t.redefining = &reading
+		}
+		in.inherited[i] = append(in.inherited[i], t)
+		grew = true
+	}
+	return grew
+}
+
+// reading is the order a lifeline reads an inherited one as, false when it reads none: a
+// succession it redefines reads once as the redefining one, through that one's own order.
+func (in *inheritedReading) reading(lifeline *Node, o order) (reading order, redefining *symbols.Symbol, ok bool) {
+	redefining = in.r.redefiningSuccession(in.shown[lifeline], o.succession)
+	if redefining == nil {
+		return o, nil, true
+	}
+	if in.stated[redefining] || in.redefined[redefinition{lifeline, redefining}] {
+		return o, redefining, false
+	}
+	reading, ok = in.r.redefiningOrder(redefining)
+	return reading, redefining, ok && in.r.inheritable(reading)
 }
 
 // orderedOn is the event an inherited order is read over on a lifeline and whether
@@ -973,70 +994,91 @@ func reaches(later [][]int, at map[lifelineEnd]int) func(a, b lifelineEnd) bool 
 // arrow below the rows it follows and above the ones it leads to, else as declared.
 func sequenceRows(messages []message, successions []succession, orders []timing, before func(a, b lifelineEnd) bool) []Edge {
 	follows := rowsFollowed(messages, successions, orders, before)
-	placed := make([]bool, len(follows))
-	edges := make([]Edge, 0, len(follows))
-	ready := func(row int) bool {
-		return !slices.ContainsFunc(follows[row], func(r int) bool { return !placed[r] })
-	}
-	// take places the earliest declared succession admitted whose rows above are placed,
-	// or when forced the earliest one left, which opens a cycle where it is declared.
-	take := func(admits func(row int) bool, force bool) bool {
-		next := -1
-		for row := len(messages); row < len(follows); row++ {
-			if placed[row] || !admits(row) {
-				continue
-			}
-			if ready(row) {
-				next = row
-				break
-			}
-			if force && next < 0 {
-				next = row
-			}
-		}
-		if next < 0 {
-			return false
-		}
-		placed[next] = true
-		edges = append(edges, successions[next-len(messages)].edge)
-		return true
-	}
-	followsMessage := func(row int) bool {
-		return slices.ContainsFunc(follows[row], func(r int) bool { return r < len(messages) })
-	}
-	// A fork leaves an event ordered before a message's without following or leading to one.
-	forks := func(row int) bool {
-		from := orders[successions[row-len(messages)].order].from
-		return slices.ContainsFunc(messages, func(msg message) bool {
-			return slices.ContainsFunc(msg.events(), func(held lifelineEnd) bool { return before(from, held) })
-		})
-	}
+	p := &rowPlacer{messages: messages, successions: successions, orders: orders, before: before,
+		follows: follows, placed: make([]bool, len(follows)), edges: make([]Edge, 0, len(follows))}
 	for m, msg := range messages {
 		leadsHere := func(row int) bool { return slices.Contains(follows[m], row) }
-		// A succession declared before one leading to this message keeps its place above it,
-		// as a fork does above a later one ready to follow a message already placed.
-		due := func(row int) bool {
-			if followsMessage(row) || slices.ContainsFunc(follows[m], func(r int) bool { return r >= row && !placed[r] }) {
-				return true
-			}
-			if !forks(row) {
-				return false
-			}
-			for later := row + 1; later < len(follows); later++ {
-				if !placed[later] && followsMessage(later) && ready(later) {
-					return true
-				}
-			}
-			return false
+		due := func(row int) bool { return p.due(m, row) }
+		for p.take(due, false) || p.take(leadsHere, true) {
 		}
-		for take(due, false) || take(leadsHere, true) {
+		p.placed[m] = true
+		p.edges = append(p.edges, msg.edge)
+	}
+	for p.take(func(int) bool { return true }, true) {
+	}
+	return p.edges
+}
+
+// rowPlacer places the rows of a sequence: follows lists, for each message row and then
+// each succession, the rows it is drawn below, and placed the rows already in edges.
+type rowPlacer struct {
+	messages    []message
+	successions []succession
+	orders      []timing
+	before      func(a, b lifelineEnd) bool
+	follows     [][]int
+	placed      []bool
+	edges       []Edge
+}
+
+// ready reports whether every row a row is drawn below is placed.
+func (p *rowPlacer) ready(row int) bool {
+	return !slices.ContainsFunc(p.follows[row], func(r int) bool { return !p.placed[r] })
+}
+
+// take places the earliest declared succession admitted whose rows above are placed,
+// or when forced the earliest one left, which opens a cycle where it is declared.
+func (p *rowPlacer) take(admits func(row int) bool, force bool) bool {
+	next := -1
+	for row := len(p.messages); row < len(p.follows); row++ {
+		if p.placed[row] || !admits(row) {
+			continue
 		}
-		placed[m] = true
-		edges = append(edges, msg.edge)
+		if p.ready(row) {
+			next = row
+			break
+		}
+		if force && next < 0 {
+			next = row
+		}
 	}
-	for take(func(int) bool { return true }, true) {
+	if next < 0 {
+		return false
 	}
-	return edges
+	p.placed[next] = true
+	p.edges = append(p.edges, p.successions[next-len(p.messages)].edge)
+	return true
+}
+
+// followsMessage reports whether a succession's row is drawn below a message's.
+func (p *rowPlacer) followsMessage(row int) bool {
+	return slices.ContainsFunc(p.follows[row], func(r int) bool { return r < len(p.messages) })
+}
+
+// forks reports whether a succession leaves an event ordered before a message's without
+// following or leading to one.
+func (p *rowPlacer) forks(row int) bool {
+	from := p.orders[p.successions[row-len(p.messages)].order].from
+	return slices.ContainsFunc(p.messages, func(msg message) bool {
+		return slices.ContainsFunc(msg.events(), func(held lifelineEnd) bool { return p.before(from, held) })
+	})
+}
+
+// due reports whether a succession is placed above message m: one declared before one
+// leading to m, or a fork above a later one ready to follow a message already placed.
+func (p *rowPlacer) due(m, row int) bool {
+	if p.followsMessage(row) || slices.ContainsFunc(p.follows[m], func(r int) bool { return r >= row && !p.placed[r] }) {
+		return true
+	}
+	if !p.forks(row) {
+		return false
+	}
+	for later := row + 1; later < len(p.follows); later++ {
+		if !p.placed[later] && p.followsMessage(later) && p.ready(later) {
+			return true
+		}
+	}
+	return false
 }
 
 // rowsFollowed lists, for each message row and then each succession, the rows it is drawn

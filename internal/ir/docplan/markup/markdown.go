@@ -407,51 +407,72 @@ func (m *markdownMapper) linkSpans(node gmast.Node) (span, written Span) {
 func inlineDestination(body string, at int) (written Span, end int, ok bool) {
 	at = skipLinkSpace(body, at)
 	if at < len(body) && body[at] == '<' {
-		written.Start = at + 1
-		for at++; at < len(body) && body[at] != '>'; at++ {
-			if body[at] == '\n' {
-				return Span{}, 0, false
-			}
-			if body[at] == '\\' {
-				at++
-			}
-		}
-		if at >= len(body) {
+		if written, at, ok = bracketedDestination(body, at); !ok {
 			return Span{}, 0, false
 		}
-		written.Stop = at
-		at++
 	} else {
-		written.Start = at
-		for depth := 0; at < len(body) && body[at] > ' ' && (body[at] != ')' || depth > 0); at++ {
-			switch body[at] {
-			case '(':
-				depth++
-			case ')':
-				depth--
-			case '\\':
-				at++
-			}
-		}
-		written.Stop = min(at, len(body))
+		written, at = bareDestination(body, at)
 	}
-	at = skipLinkSpace(body, at)
-	if at < len(body) && strings.IndexByte(`"'(`, body[at]) >= 0 {
-		closing := body[at]
-		if closing == '(' {
-			closing = ')'
-		}
-		for at++; at < len(body) && body[at] != closing; at++ {
-			if body[at] == '\\' {
-				at++
-			}
-		}
-		at = skipLinkSpace(body, at+1)
-	}
+	at = skipLinkTitle(body, skipLinkSpace(body, at))
 	if at >= len(body) || body[at] != ')' {
 		return Span{}, 0, false
 	}
 	return written, at + 1, true
+}
+
+// bracketedDestination reads a destination in angle brackets from its opening one: what
+// is written between them and the offset after the closing one, which one line must hold.
+func bracketedDestination(body string, at int) (written Span, after int, ok bool) {
+	written.Start = at + 1
+	for at++; at < len(body) && body[at] != '>'; at++ {
+		if body[at] == '\n' {
+			return Span{}, 0, false
+		}
+		if body[at] == '\\' {
+			at++
+		}
+	}
+	if at >= len(body) {
+		return Span{}, 0, false
+	}
+	written.Stop = at
+	return written, at + 1, true
+}
+
+// bareDestination reads a destination written without angle brackets: it runs to the
+// first space or control character, or the parenthesis that closes the link.
+func bareDestination(body string, at int) (written Span, after int) {
+	written.Start = at
+	for depth := 0; at < len(body) && body[at] > ' ' && (body[at] != ')' || depth > 0); at++ {
+		switch body[at] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+		case '\\':
+			at++
+		}
+	}
+	written.Stop = min(at, len(body))
+	return written, at
+}
+
+// skipLinkTitle is the offset after a link title at at and the space following it, at
+// itself when no title is written there.
+func skipLinkTitle(body string, at int) int {
+	if at >= len(body) || strings.IndexByte(`"'(`, body[at]) < 0 {
+		return at
+	}
+	closing := body[at]
+	if closing == '(' {
+		closing = ')'
+	}
+	for at++; at < len(body) && body[at] != closing; at++ {
+		if body[at] == '\\' {
+			at++
+		}
+	}
+	return skipLinkSpace(body, at+1)
 }
 
 func skipLinkSpace(body string, at int) int {

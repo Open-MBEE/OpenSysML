@@ -494,134 +494,169 @@ func CalcInputs(sym *symbols.Symbol, env CalcEnv) []program.CalcParam {
 // calcParameters flattens the input parameters declared along chain into signature order:
 // a redeclaration stands for what it redefines and keeps its default, a renamed one is aliased.
 func calcParameters(chain []*symbols.Symbol, env CalcEnv, trees *CalcTrees, aliases *map[string]string) []program.CalcParam {
-	var params []program.CalcParam
-	index := make(map[string]int)
-	// fixed holds the defaults written as a binding (`=`), which no redefinition overrides.
-	fixed := make(map[program.ExprID]bool)
-	// stated is, for each inherited input an owned one has redefined, the input as its general left it.
-	stated := make(map[*symbols.Symbol]program.CalcParam)
-	keys := unnamedKeys{of: make(map[*symbols.Symbol]string), taken: declaredNames(chain)}
-
+	f := &calcInputs{
+		index: make(map[string]int), fixed: make(map[program.ExprID]bool),
+		stated: make(map[*symbols.Symbol]program.CalcParam), env: env, trees: trees, aliases: aliases,
+		keys: unnamedKeys{of: make(map[*symbols.Symbol]string), taken: declaredNames(chain)},
+	}
 	for _, link := range chain {
 		for _, member := range UnwrappedDeclMembers(link.Decl) {
-			if subject, ok := SubjectDeclaration(member); ok {
-				params = subjectParameter(params, index, aliases, linkSubject{link, member, subject}, env, trees)
-				continue
-			}
-			usage, ok := member.(*ast.Usage)
-			if !ok {
-				continue
-			}
-			actor := usage.Kind == ast.UsageActor
-			if !actor && usage.Direction != ast.DirIn && usage.Direction != ast.DirInOut {
-				continue
-			}
-			sym := memberSymbol(declScope(link), usage)
-			name, _ := ast.EffectiveName(usage)
-			unnamed := name == ""
-			if unnamed {
-				// An unnamed input answers to the name of the parameter its position redefines.
-				name = env.Semantics.EffectiveNameOf(sym)
-			}
-			keyed := name == ""
-			if keyed {
-				// An unnamed input past the inherited ones redefines none (KerML 7.4.7.2) and is keyed by
-				// its place; one at the place of an inherited unnamed input redefines it, under its key.
-				position := slices.IndexFunc(env.Semantics.SignatureParametersOf(link), func(listed semantics.SignatureParameter) bool {
-					return listed.Symbol == sym
-				})
-				if position < 0 {
-					continue
-				}
-				name = keys.assign(sym, position, env)
-			}
-			param := program.CalcParam{
-				Name: name, Default: trees.intern(usage.Value, link), Owner: link,
-				Sym: sym, IsActor: actor, Unnamed: keyed,
-				Declarations: declarationsOf(nil, link, sym, name), IsCalc: IsCalcUsageSymbol(sym),
-			}
-			if valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault) {
-				fixed[param.Default] = true
-			}
-			// A name an input gave up when it was redeclared under another is free again,
-			// unless this input takes it back by redefining that input at its position.
-			if at, stale := index[name]; stale && params[at].Name != name && !redefinesByPosition(sym, params[at], env) {
-				delete(index, name)
-				delete(*aliases, name)
-			}
-			if merged := redeclaredInputs(index, keys, params, param, unnamed, env); len(merged) > 0 {
-				// One input redefining inputs of several generals stands for them all.
-				var redeclared []program.CalcMember
-				at := merged[0]
-				var apart []program.CalcParam
-				for _, other := range merged {
-					if rest, stays := declaredApart(&params[other], sym, name, env, trees); stays {
-						apart = append(apart, rest)
-					}
-				}
-				for _, other := range merged {
-					for _, declared := range params[other].Declarations {
-						if _, kept := stated[declared.Feature]; !kept {
-							stated[declared.Feature] = params[other]
-						}
-					}
-				}
-				inherits := param.Default == 0
-				// A redeclaration binding no value keeps the inherited one, written in the scope of
-				// the calc that stated it: a fixed binding, else the first general's default.
-				for _, other := range firstGeneralFirst(merged, params, link, env) {
-					if inherited := params[other].Default; inherits && inherited != 0 &&
-						(param.Default == 0 || fixed[inherited] && !fixed[param.Default]) {
-						param.Default = inherited
-						param.Owner = params[other].Owner
-					}
-				}
-				for _, other := range merged {
-					redeclared = append(redeclared, params[other].Declarations...)
-					if !slices.ContainsFunc(apart, func(rest program.CalcParam) bool { return rest.Name == params[other].Name }) {
-						*aliases = program.AliasRedefined(*aliases, params[other].Name, name)
-					}
-				}
-				param.Declarations = declarationsOf(redeclared, link, sym, name)
-				params[at] = param
-				index[name] = at
-				for i := len(merged) - 1; i > 0; i-- {
-					params = dropParameter(params, index, merged[i], at)
-				}
-				for _, rest := range apart {
-					index[rest.Name] = len(params)
-					params = append(params, rest)
-				}
-				continue
-			}
-			if param.Default == 0 {
-				// A second input redefining inherited inputs another already redefined keeps their
-				// default as the first did, by the order of the generals and not of its clause.
-				var shared []program.CalcParam
-				for _, target := range siblingRedeclared(params, param, env) {
-					if inherited, kept := stated[target]; kept {
-						shared = append(shared, inherited)
-					}
-				}
-				slots := make([]int, len(shared))
-				for i := range slots {
-					slots[i] = i
-				}
-				for _, slot := range firstGeneralFirst(slots, shared, link, env) {
-					if inherited := shared[slot]; inherited.Default != 0 &&
-						(param.Default == 0 || fixed[inherited.Default] && !fixed[param.Default]) {
-						param.Default, param.Owner = inherited.Default, inherited.Owner
-					}
-				}
-			}
-			index[param.Name] = len(params)
-			params = append(params, param)
+			f.declare(link, member)
 		}
 	}
 	if len(chain) == 0 {
-		return params
+		return f.params
 	}
-	return inSignatureOrder(params, chain[len(chain)-1], env)
+	return inSignatureOrder(f.params, chain[len(chain)-1], env)
+}
+
+// calcInputs flattens the inputs declared along a calc's chain, in declaration order.
+type calcInputs struct {
+	params []program.CalcParam
+	index  map[string]int
+	// fixed holds the defaults written as a binding (`=`), which no redefinition overrides.
+	fixed map[program.ExprID]bool
+	// stated is, for each inherited input an owned one has redefined, the input as its general left it.
+	stated  map[*symbols.Symbol]program.CalcParam
+	keys    unnamedKeys
+	env     CalcEnv
+	trees   *CalcTrees
+	aliases *map[string]string
+}
+
+// declare adds the input member of link declares, if it declares one: a subject, an actor
+// or an in or inout parameter.
+func (f *calcInputs) declare(link *symbols.Symbol, member ast.Node) {
+	if subject, ok := SubjectDeclaration(member); ok {
+		f.params = subjectParameter(f.params, f.index, f.aliases, linkSubject{link, member, subject}, f.env, f.trees)
+		return
+	}
+	usage, ok := member.(*ast.Usage)
+	if !ok {
+		return
+	}
+	actor := usage.Kind == ast.UsageActor
+	if !actor && usage.Direction != ast.DirIn && usage.Direction != ast.DirInOut {
+		return
+	}
+	sym := memberSymbol(declScope(link), usage)
+	name, _ := ast.EffectiveName(usage)
+	unnamed := name == ""
+	if unnamed {
+		// An unnamed input answers to the name of the parameter its position redefines.
+		name = f.env.Semantics.EffectiveNameOf(sym)
+	}
+	keyed := name == ""
+	if keyed {
+		// An unnamed input past the inherited ones redefines none (KerML 7.4.7.2) and is keyed by
+		// its place; one at the place of an inherited unnamed input redefines it, under its key.
+		position := slices.IndexFunc(f.env.Semantics.SignatureParametersOf(link), func(listed semantics.SignatureParameter) bool {
+			return listed.Symbol == sym
+		})
+		if position < 0 {
+			return
+		}
+		name = f.keys.assign(sym, position, f.env)
+	}
+	param := program.CalcParam{
+		Name: name, Default: f.trees.intern(usage.Value, link), Owner: link,
+		Sym: sym, IsActor: actor, Unnamed: keyed,
+		Declarations: declarationsOf(nil, link, sym, name), IsCalc: IsCalcUsageSymbol(sym),
+	}
+	if valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault) {
+		f.fixed[param.Default] = true
+	}
+	// A name an input gave up when it was redeclared under another is free again,
+	// unless this input takes it back by redefining that input at its position.
+	if at, stale := f.index[name]; stale && f.params[at].Name != name && !redefinesByPosition(sym, f.params[at], f.env) {
+		delete(f.index, name)
+		delete(*f.aliases, name)
+	}
+	if merged := redeclaredInputs(f.index, f.keys, f.params, param, unnamed, f.env); len(merged) > 0 {
+		f.redeclare(link, param, merged)
+		return
+	}
+	if param.Default == 0 {
+		f.shareDefault(link, &param)
+	}
+	f.index[param.Name] = len(f.params)
+	f.params = append(f.params, param)
+}
+
+// inherit gives param the inherited default, written in the scope of the calc that stated
+// it, when param has none or the inherited one is a fixed binding and param's is not.
+func (f *calcInputs) inherit(param *program.CalcParam, inherited program.CalcParam) {
+	if inherited.Default != 0 && (param.Default == 0 || f.fixed[inherited.Default] && !f.fixed[param.Default]) {
+		param.Default, param.Owner = inherited.Default, inherited.Owner
+	}
+}
+
+// redeclare puts param in place of the inputs at merged it redefines: one input redefining
+// inputs of several generals stands for them all.
+func (f *calcInputs) redeclare(link *symbols.Symbol, param program.CalcParam, merged []int) {
+	sym, name := param.Sym, param.Name
+	at := merged[0]
+	var apart []program.CalcParam
+	for _, other := range merged {
+		if rest, stays := declaredApart(&f.params[other], sym, name, f.env, f.trees); stays {
+			apart = append(apart, rest)
+		}
+	}
+	for _, other := range merged {
+		f.state(f.params[other])
+	}
+	// A redeclaration binding no value keeps the inherited one, written in the scope of
+	// the calc that stated it: a fixed binding, else the first general's default.
+	if param.Default == 0 {
+		for _, other := range firstGeneralFirst(merged, f.params, link, f.env) {
+			f.inherit(&param, f.params[other])
+		}
+	}
+	var redeclared []program.CalcMember
+	for _, other := range merged {
+		redeclared = append(redeclared, f.params[other].Declarations...)
+		if !slices.ContainsFunc(apart, func(rest program.CalcParam) bool { return rest.Name == f.params[other].Name }) {
+			*f.aliases = program.AliasRedefined(*f.aliases, f.params[other].Name, name)
+		}
+	}
+	param.Declarations = declarationsOf(redeclared, link, sym, name)
+	f.params[at] = param
+	f.index[name] = at
+	for i := len(merged) - 1; i > 0; i-- {
+		f.params = dropParameter(f.params, f.index, merged[i], at)
+	}
+	for _, rest := range apart {
+		f.index[rest.Name] = len(f.params)
+		f.params = append(f.params, rest)
+	}
+}
+
+// state remembers a redefined input as its general left it, for each of its declarations
+// not remembered yet.
+func (f *calcInputs) state(redefined program.CalcParam) {
+	for _, declared := range redefined.Declarations {
+		if _, kept := f.stated[declared.Feature]; !kept {
+			f.stated[declared.Feature] = redefined
+		}
+	}
+}
+
+// shareDefault gives param, a second input redefining inputs another already redefined,
+// their default as the first kept it: by the order of the generals, not of its clause.
+func (f *calcInputs) shareDefault(link *symbols.Symbol, param *program.CalcParam) {
+	var shared []program.CalcParam
+	for _, target := range siblingRedeclared(f.params, *param, f.env) {
+		if inherited, kept := f.stated[target]; kept {
+			shared = append(shared, inherited)
+		}
+	}
+	slots := make([]int, len(shared))
+	for i := range slots {
+		slots[i] = i
+	}
+	for _, slot := range firstGeneralFirst(slots, shared, link, f.env) {
+		f.inherit(param, shared[slot])
+	}
 }
 
 // inSignatureOrder puts the flattened inputs in the order an invocation of sym is validated

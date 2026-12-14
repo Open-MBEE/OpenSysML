@@ -1,7 +1,6 @@
 package queryexec
 
 import (
-	"context"
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"math"
@@ -80,9 +79,9 @@ func (c Context) HeldRoot(sym *symbols.Symbol) (Value, bool) {
 
 // Options controls bounded query execution.
 type Options struct {
-	// Context stops the execution once it is done: Execute then fails with the
-	// context's own error. Nil never stops it.
-	Context          context.Context
+	// Stop is asked every interruptStride steps whether the execution is to stop: Execute
+	// then fails with the error it answers. A context's Err is one; nil never stops it.
+	Stop             func() error
 	VisitBudget      int
 	InvocationDepth  int
 	InvocationBudget int
@@ -156,23 +155,23 @@ type visitBudget struct {
 // between two looks at its context.
 const interruptStride = 256
 
-// interrupt is the context one execution runs under, looked at once every
+// interrupt is the stop one execution runs under, asked once every
 // interruptStride steps, the first included.
 type interrupt struct {
-	ctx   context.Context
+	stop  func() error
 	steps int
 }
 
-// step counts one operation or row, and reports the context's error once it is done.
+// step counts one operation or row, and reports the stop's error once it has one.
 func (i *interrupt) step() error {
-	if i.ctx == nil {
+	if i.stop == nil {
 		return nil
 	}
 	i.steps++
 	if i.steps%interruptStride != 1 {
 		return nil
 	}
-	return i.ctx.Err()
+	return i.stop()
 }
 
 type executor struct {
@@ -249,7 +248,7 @@ func Execute(program *queryplan.Program, context Context, bindings Bindings, opt
 		program:       compiled,
 		budget:        &visitBudget{remaining: budget},
 		calls:         &visitBudget{remaining: calls},
-		interrupt:     &interrupt{ctx: options.Context},
+		interrupt:     &interrupt{stop: options.Stop},
 		related:       related,
 		derived:       &derivedValues{},
 		metadataTypes: make(map[string]*symbols.Symbol),
