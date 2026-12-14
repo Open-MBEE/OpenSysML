@@ -91,7 +91,9 @@ func (s *Scratch) Build(name, pkgDir string, extra ...string) (string, error) {
 
 // Remove deletes the directory and what was built into it; a Scratch never used has none.
 func (s *Scratch) Remove() error {
-	s.once.Do(func() {})
+	s.once.Do(func() {
+		// Spend the once, so a Dir racing this removal cannot create the directory after it.
+	})
 	if s.dir == "" {
 		return nil
 	}

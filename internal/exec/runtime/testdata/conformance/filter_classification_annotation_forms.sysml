@@ -12,10 +12,10 @@ package test {
 	metadata comfort : Comfort about radio;
 	part keyless;
 
-	// `@` holds for metadata annotating the subject, written in any of the forms
-	// the notation allows, and for an annotation whose type specializes Safety.
+	// `@` holds for metadata the subject owns, in each form the notation allows, and for an
+	// annotation whose type specializes Safety; metadata stated `about` it is owned elsewhere.
 	constraint annotationForms {
 		belt @ Safety and seatBelt @ Safety and airBag @ Safety
-			and radio @ Comfort and not (keyless @ Safety) and not (radio @ Safety)
+			and not (radio @ Comfort) and not (keyless @ Safety) and not (radio @ Safety)
 	}
 }

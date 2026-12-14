@@ -205,21 +205,9 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 	if options.LibraryReferences != nil {
 		referenced = map[string]bool{}
 	}
-	// Project over written names; the full graph supplies names a document
-	// filter omitted, and the output graph limits which subjects are written.
-	var projection *apiJSONProjectionIndex
-	if !options.Projection.Empty() {
-		projectionGraph, projectionWriter := settled, writer
-		if options.ProjectionGraph != nil {
-			projectionGraph, projectionWriter, err = apiJSONSettledWriter(options.ProjectionGraph, options)
-			if err != nil {
-				return err
-			}
-		}
-		projection, err = newAPIJSONProjectionIndex(projectionGraph, projectionWriter, options.Projection)
-		if err != nil {
-			return err
-		}
+	projection, err := apiJSONProjectionOf(settled, writer, options)
+	if err != nil {
+		return err
 	}
 	var reached map[string]bool
 	if options.IncludeLibraryStubs && !options.InheritedMembers {
@@ -231,36 +219,12 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 		if projection != nil && !projection.Matches(subject) {
 			continue
 		}
-		// The element form holds the model's own elements only. A library element stays a bare
-		// reference unless nothing else names it: no bundled id, and no table receiving its name.
-		library := LibraryReference(settled, subject)
-		if library && !options.IncludeLibraryStubs && (options.LibraryReferences != nil || bundledLibraryID(subject)) {
-			continue
-		}
-		if id, _ := rdf.SubjectID(subject); library && reached != nil && !reached[id] {
-			continue
-		}
-		// A note is source layout, not an element of the model the interchange form states.
-		if options.Interchange && settled.Type(subject) == rdf.OpenSysML+mNote {
-			continue
-		}
-		element, err := writer.element(subject)
+		element, written, err := apiJSONWrittenElement(settled, writer, options, reached, subject)
 		if err != nil {
 			return err
 		}
-		if library {
-			// Legacy stubs carry stated properties, not metamodel defaults; a stub typed
-			// IndividualDefinition/IndividualUsage states isIndividual by that type.
-			_, legacyIndividual := legacyMetaclasses[rdf.LocalName(settled.Type(subject))]
-			element = slices.DeleteFunc(element, func(member apiJSONMember) bool {
-				if member.key == "@id" || member.key == "@type" || (legacyIndividual && member.key == "isIndividual") {
-					return false
-				}
-				return !settled.HasProperty(subject, rdf.SysML+member.key)
-			})
-		}
-		if library && options.Interchange && !options.IncludeLibraryStubs {
-			element = interchangeLibraryStub(settled.Type(subject), element)
+		if !written {
+			continue
 		}
 		if referenced != nil {
 			apiJSONNoteReferencedIDs(referenced, element)
@@ -277,6 +241,61 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 		options.LibraryReferences(refs)
 	}
 	return nil
+}
+
+// apiJSONProjectionOf indexes the projection options ask for, nil when they ask for none. It
+// projects over written names: the full graph supplies names a document filter omitted, and
+// the output graph limits which subjects are written.
+func apiJSONProjectionOf(settled *rdf.Graph, writer *apiJSONElementWriter, options APIJSONOptions) (*apiJSONProjectionIndex, error) {
+	if options.Projection.Empty() {
+		return nil, nil
+	}
+	projectionGraph, projectionWriter := settled, writer
+	if options.ProjectionGraph != nil {
+		var err error
+		projectionGraph, projectionWriter, err = apiJSONSettledWriter(options.ProjectionGraph, options)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return newAPIJSONProjectionIndex(projectionGraph, projectionWriter, options.Projection)
+}
+
+// apiJSONWrittenElement is the element form of subject, and whether the output states it;
+// reached, when set, is the library stubs the model's own elements reach.
+func apiJSONWrittenElement(settled *rdf.Graph, writer *apiJSONElementWriter, options APIJSONOptions, reached map[string]bool, subject rdf.Term) (apiJSONObject, bool, error) {
+	// The element form holds the model's own elements only. A library element stays a bare
+	// reference unless nothing else names it: no bundled id, and no table receiving its name.
+	library := LibraryReference(settled, subject)
+	if library && !options.IncludeLibraryStubs && (options.LibraryReferences != nil || bundledLibraryID(subject)) {
+		return nil, false, nil
+	}
+	if id, _ := rdf.SubjectID(subject); library && reached != nil && !reached[id] {
+		return nil, false, nil
+	}
+	// A note is source layout, not an element of the model the interchange form states.
+	if options.Interchange && settled.Type(subject) == rdf.OpenSysML+mNote {
+		return nil, false, nil
+	}
+	element, err := writer.element(subject)
+	if err != nil {
+		return nil, false, err
+	}
+	if library {
+		// Legacy stubs carry stated properties, not metamodel defaults; a stub typed
+		// IndividualDefinition/IndividualUsage states isIndividual by that type.
+		_, legacyIndividual := legacyMetaclasses[rdf.LocalName(settled.Type(subject))]
+		element = slices.DeleteFunc(element, func(member apiJSONMember) bool {
+			if member.key == "@id" || member.key == "@type" || (legacyIndividual && member.key == "isIndividual") {
+				return false
+			}
+			return !settled.HasProperty(subject, rdf.SysML+member.key)
+		})
+	}
+	if library && options.Interchange && !options.IncludeLibraryStubs {
+		element = interchangeLibraryStub(settled.Type(subject), element)
+	}
+	return element, true, nil
 }
 
 // apiJSONWriter writes element objects compact into one buffer. Strings keep
@@ -441,7 +460,7 @@ type apiJSONElementWriter struct {
 
 // apiJSONMetaclassNames resolves the metaclass names an element is written with:
 // the ontology metaclass, the @type on the element, and the type for absence checks.
-func apiJSONMetaclassNames(graph *rdf.Graph, subject rdf.Term, typ rdf.Term) (string, string, rdf.Term) {
+func apiJSONMetaclassNames(graph *rdf.Graph, subject, typ rdf.Term) (string, string, rdf.Term) {
 	var metaclass string
 	if strings.HasPrefix(typ.Value, rdf.SysML) {
 		metaclass = strings.TrimPrefix(typ.Value, rdf.SysML)
@@ -1344,12 +1363,20 @@ func apiJSONSysMLValue(
 		return values, nil
 	}
 	// An unbounded property is always an array, in triple order; a sysx:
-	// element has no metaclass, so the name's declarations must agree.
+	// element has no metaclass, so the name's declarations must agree, and one
+	// they disagree on is refused rather than written as either form.
 	many := false
 	if metaclass != "" {
 		many = propertyKnown && property.Many
 	} else {
-		many, _ = ontology.ManyAgreed(key)
+		agreed := false
+		many, agreed = ontology.ManyAgreed(key)
+		if !agreed && len(ontology.LookupProperty(key)) > 0 {
+			return nil, &UnsupportedError{
+				What: fmt.Sprintf("sysml:%s of <%s>", key, subject.Value),
+				Note: "the element has no metaclass and the metaclasses declaring the property disagree on whether it is multi-valued, so neither an array nor a scalar is its stated form",
+			}
+		}
 	}
 	if many {
 		values := make([]any, 0, len(objects))

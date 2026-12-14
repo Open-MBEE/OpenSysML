@@ -551,35 +551,47 @@ export function serveWasmPort(port: WasmPortLike, loaders: WasmPortLoaders = {})
     }
   };
 
-  // One loop serves the waiting calls in turn, so a cancelled call leaves nothing behind.
-  const drain = async (): Promise<void> => {
-    while (queued.size > 0) {
-      // The Go call blocks this thread, so cancellations sent meanwhile are read first.
-      await nextTask();
-      const request = queued.values().next().value;
-      if (request === undefined) {
-        break;
-      }
-      queued.delete(request.id);
-      if (closed || host === undefined) {
-        port.postMessage({
-          type: "answer",
-          id: request.id,
-          envelope: errorEnvelope(new ConnectError("the WASM worker is unavailable", Code.Unavailable)),
-        });
-        continue;
-      }
-      try {
-        port.postMessage({
-          type: "answer",
-          id: request.id,
-          envelope: await host.call(request.method, request.params),
-        });
-      } catch (cause) {
-        port.postMessage({ type: "answer", id: request.id, envelope: errorEnvelope(cause) });
-      }
+  const answer = async (request: Extract<WasmWorkerRequest, { type: "call" }>): Promise<string> => {
+    if (closed || host === undefined) {
+      return errorEnvelope(new ConnectError("the WASM worker is unavailable", Code.Unavailable));
     }
-    draining = false;
+    try {
+      return await host.call(request.method, request.params);
+    } catch (cause) {
+      return errorEnvelope(cause);
+    }
+  };
+
+  // Serves the waiting calls one at a time, so a cancelled call leaves nothing behind.
+  const drain = async (): Promise<void> => {
+    // The Go call blocks this thread, so cancellations sent meanwhile are read first.
+    await nextTask();
+    const request = queued.values().next().value;
+    if (request === undefined) {
+      draining = false;
+      return;
+    }
+    queued.delete(request.id);
+    const envelope = await answer(request);
+    try {
+      port.postMessage({ type: "answer", id: request.id, envelope });
+    } catch (cause) {
+      reportUnposted(request.id, cause);
+    }
+    if (queued.size > 0) {
+      void drain();
+    } else {
+      draining = false;
+    }
+  };
+
+  // An answer the port refuses costs that call alone: the calls behind it are still served.
+  const reportUnposted = (id: number, cause: unknown): void => {
+    try {
+      port.postMessage({ type: "answer", id, envelope: errorEnvelope(cause) });
+    } catch {
+      // The port takes no answer for this call at all, so its caller is left to its own deadline.
+    }
   };
 
   const initialize = async (

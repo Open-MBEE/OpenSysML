@@ -16,30 +16,8 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 	if cached, ok := m.statementSymbols[sym]; ok {
 		return cached
 	}
-	// A conditional's branches' bodies are scoped in the namespace the statement is written in:
-	// the scope a bare `#M if …` has holds only its user keywords.
-	lookup := sym.Scope
-	if _, conditional := sym.Decl.(*ast.IfActionNode); conditional || lookup == nil {
-		lookup = sym.OwnerScope
-	}
+	lookup, body := m.statementBodyIn(sym)
 	var out []*symbols.Symbol
-	body := statementBodyOf(sym.Decl)
-	if statement := nodeStatementOf(sym.Decl); statement != nil && !isLoopBody(sym) {
-		// A node written as its statement (`action a if c … else …`, `action a
-		// while c { … }`) owns the statement's branches and body as its own.
-		body = statementBodyOf(statement)
-		if lookup != nil {
-			if child := lookup.ChildFor(statement); child != nil {
-				lookup = child
-				if m.statementScopes == nil {
-					m.statementOwners = make(map[*symbols.Symbol]*symbols.Symbol)
-					m.statementScopes = make(map[*symbols.Scope]*symbols.Symbol)
-				}
-				journal(m, m.statementScopes, child, statement)
-				m.statementScopes[child] = sym
-			}
-		}
-	}
 	if loop := loopStatementOf(sym); loop != nil && loop.BodyParameter() == nil {
 		// A loop owns its `{ … }` body as one action, which owns what the body writes
 		// (SysML.xtext ActionBodyParameterMember).
@@ -55,47 +33,9 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 		body = nil
 	}
 	for _, member := range body {
-		if wrapper, ok := member.(*ast.Membership); ok {
-			member = wrapper.Member
+		if node := m.statementNode(sym, lookup, member); node != nil {
+			out = append(out, node)
 		}
-		if branch, ok := member.(*ast.IfBranchNode); ok && branch.Parameter() != nil && lookup != nil {
-			// A branch written as `action a { … }`, or as the `if` after `else`, is that element,
-			// which the conditional owns as it stands (SysML v2 § 8.2.2.17.7).
-			if written := m.writtenBranch(sym, lookup.ChildFor(branch), branch.Parameter()); written != nil {
-				out = append(out, written)
-				continue
-			}
-		}
-		if !IsStatementNode(member) || lookup != nil && lookup.MemberDeclaring(member) != nil {
-			// A bare assign, terminate or perform is the action usage the builder declares (statementNodeKind).
-			continue
-		}
-		kind := symbols.SymbolActionUsage
-		if isBodySuccessionNode(member) {
-			kind = symbols.SymbolSuccessionUsage
-		}
-		node := &symbols.Symbol{
-			Kind:       kind,
-			Decl:       member,
-			DeclSpan:   member.Span(),
-			DocName:    sym.DocName,
-			Visibility: sym.Visibility,
-			OwnerScope: lookup,
-		}
-		if lookup != nil {
-			node.Scope = lookup.ChildFor(member)
-		}
-		if m.statementOwners == nil {
-			m.statementOwners = make(map[*symbols.Symbol]*symbols.Symbol)
-			m.statementScopes = make(map[*symbols.Scope]*symbols.Symbol)
-		}
-		journal(m, m.statementOwners, node, member)
-		m.statementOwners[node] = sym
-		if node.Scope != nil {
-			journal(m, m.statementScopes, node.Scope, member)
-			m.statementScopes[node.Scope] = node
-		}
-		out = append(out, node)
 	}
 	if m.statementSymbols == nil {
 		m.statementSymbols = make(map[*symbols.Symbol][]*symbols.Symbol)
@@ -103,6 +43,84 @@ func (m *Model) statementNodes(sym *symbols.Symbol) []*symbols.Symbol {
 	journal(m, m.statementSymbols, sym, sym.Decl)
 	m.statementSymbols[sym] = out
 	return out
+}
+
+// statementBodyIn returns the members sym's statement body writes and the scope they are looked up in.
+func (m *Model) statementBodyIn(sym *symbols.Symbol) (lookup *symbols.Scope, body []ast.Node) {
+	// A conditional's branches' bodies are scoped in the namespace the statement is written in:
+	// the scope a bare `#M if …` has holds only its user keywords.
+	lookup = sym.Scope
+	if _, conditional := sym.Decl.(*ast.IfActionNode); conditional || lookup == nil {
+		lookup = sym.OwnerScope
+	}
+	body = statementBodyOf(sym.Decl)
+	statement := nodeStatementOf(sym.Decl)
+	if statement == nil || isLoopBody(sym) {
+		return lookup, body
+	}
+	// A node written as its statement (`action a if c … else …`, `action a
+	// while c { … }`) owns the statement's branches and body as its own.
+	body = statementBodyOf(statement)
+	if lookup == nil {
+		return lookup, body
+	}
+	if child := lookup.ChildFor(statement); child != nil {
+		lookup = child
+		m.ensureStatementOwners()
+		journal(m, m.statementScopes, child, statement)
+		m.statementScopes[child] = sym
+	}
+	return lookup, body
+}
+
+// ensureStatementOwners makes the tables naming the owner of a statement node and of its scope.
+func (m *Model) ensureStatementOwners() {
+	if m.statementScopes == nil {
+		m.statementOwners = make(map[*symbols.Symbol]*symbols.Symbol)
+		m.statementScopes = make(map[*symbols.Scope]*symbols.Symbol)
+	}
+}
+
+// statementNode is the node sym owns for a member its statement body writes; nil when the
+// member is no statement node or is the element the builder declares.
+func (m *Model) statementNode(sym *symbols.Symbol, lookup *symbols.Scope, member ast.Node) *symbols.Symbol {
+	if wrapper, ok := member.(*ast.Membership); ok {
+		member = wrapper.Member
+	}
+	if branch, ok := member.(*ast.IfBranchNode); ok && branch.Parameter() != nil && lookup != nil {
+		// A branch written as `action a { … }`, or as the `if` after `else`, is that element,
+		// which the conditional owns as it stands (SysML v2 § 8.2.2.17.7).
+		if written := m.writtenBranch(sym, lookup.ChildFor(branch), branch.Parameter()); written != nil {
+			return written
+		}
+	}
+	if !IsStatementNode(member) && !isControlNodeDecl(member) || lookup != nil && lookup.MemberDeclaring(member) != nil {
+		// A bare assign, terminate or perform is the action usage the builder declares (statementNodeKind).
+		return nil
+	}
+	kind := symbols.SymbolActionUsage
+	if isBodySuccessionNode(member) {
+		kind = symbols.SymbolSuccessionUsage
+	}
+	node := &symbols.Symbol{
+		Kind:       kind,
+		Decl:       member,
+		DeclSpan:   member.Span(),
+		DocName:    sym.DocName,
+		Visibility: sym.Visibility,
+		OwnerScope: lookup,
+	}
+	if lookup != nil {
+		node.Scope = lookup.ChildFor(member)
+	}
+	m.ensureStatementOwners()
+	journal(m, m.statementOwners, node, member)
+	m.statementOwners[node] = sym
+	if node.Scope != nil {
+		journal(m, m.statementScopes, node.Scope, member)
+		m.statementScopes[node.Scope] = node
+	}
+	return node
 }
 
 // StatementNodes are the anonymous action nodes sym owns that no scope registers (statementNodes):
@@ -301,6 +319,16 @@ func (m *Model) statementScopeOwner(scope *symbols.Scope) *symbols.Symbol {
 		}
 	}
 	return nil
+}
+
+// isControlNodeDecl reports whether node is a fork, join, merge or decision node: an unnamed one with
+// no body is declared by no scope, yet is the element the successions around it relate.
+func isControlNodeDecl(node ast.Node) bool {
+	switch node.(type) {
+	case *ast.ForkNode, *ast.JoinNode, *ast.MergeNode, *ast.DecisionNode:
+		return true
+	}
+	return false
 }
 
 // IsStatementNode reports whether node is a statement the reflective layer

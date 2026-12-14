@@ -13,14 +13,14 @@ func TestRelationshipScanStopsWithItsContext(t *testing.T) {
 	tables := NewRelationshipTables()
 	done, cancel := context.WithCancel(context.Background())
 	cancel()
-	stopped := &executor{context: fixture.context(), related: tables, interrupt: &interrupt{ctx: done}}
+	stopped := &executor{context: fixture.context(), related: tables, interrupt: &interrupt{stop: done.Err}}
 	if edges, err := stopped.relationshipEdges(relationshipDerivation); !errors.Is(err, context.Canceled) || edges != nil {
 		t.Fatalf("scan under a done context = %v, %v; want no table and context.Canceled", edges, err)
 	}
 	if _, kept := tables.entries[relationshipDerivation]; kept {
 		t.Fatal("a stopped scan left a table behind")
 	}
-	live := &executor{context: fixture.context(), related: tables, interrupt: &interrupt{ctx: context.Background()}}
+	live := &executor{context: fixture.context(), related: tables, interrupt: &interrupt{stop: context.Background().Err}}
 	edges, err := live.relationshipEdges(relationshipDerivation)
 	if err != nil {
 		t.Fatalf("scan under a live context: %v", err)

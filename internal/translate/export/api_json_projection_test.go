@@ -266,7 +266,7 @@ func TestAPIJSONProjectionCarriesAnnotationBindings(t *testing.T) {
 			t.Errorf("the binding's FeatureValue is absent or written as %q", got)
 		}
 		for _, element := range projected {
-			if id := elementField(t, element, "@id"); id == "P__Facet" {
+			if elementField(t, element, "@id") == "P__Facet" {
 				t.Error("the projection followed the annotating element's type reference to its definition")
 			}
 		}
@@ -314,7 +314,7 @@ func TestAPIJSONProjectionCarriesAnnotationBindings(t *testing.T) {
 			values := projectionRefs(t, member, "value")
 			for _, valueID := range values {
 				literal := elementByID(t, projected, valueID)
-				if got := elementField(t, literal, "value"); got == "n" {
+				if elementField(t, literal, "value") == "n" {
 					followed = true
 				}
 			}
@@ -323,7 +323,7 @@ func TestAPIJSONProjectionCarriesAnnotationBindings(t *testing.T) {
 			t.Errorf("no projected member's value resolves to the bound literal %q: %s", "n", out)
 		}
 		for _, element := range projected {
-			if id := elementField(t, element, "@id"); id == "P__Facet" {
+			if elementField(t, element, "@id") == "P__Facet" {
 				t.Error("the projection followed the annotating element's type reference to its definition")
 			}
 		}
@@ -372,7 +372,7 @@ package P {
 	for _, memberID := range members {
 		values := projectionRefs(t, elementByID(t, projected, memberID), "value")
 		for _, valueID := range values {
-			if got := elementField(t, elementByID(t, projected, valueID), "value"); got == "n" {
+			if elementField(t, elementByID(t, projected, valueID), "value") == "n" {
 				found = true
 			}
 		}

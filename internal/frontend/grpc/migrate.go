@@ -50,8 +50,7 @@ func (s *Service) Migrate(ctx context.Context, req *pb.MigrateRequest) (*pb.Migr
 		Experimental:       true,
 		ExperimentalNotice: convert.Notice(from, to),
 	}
-	opts.Context = ctx
-	migrated, err := convert.Migrate(name, data, to, opts)
+	migrated, err := convert.Migrate(ctx, name, data, to, opts)
 	if gone := ctx.Err(); gone != nil {
 		return nil, gone
 	}

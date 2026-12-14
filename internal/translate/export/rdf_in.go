@@ -231,10 +231,10 @@ func spellNotation(
 	}
 	name, ok := first.candidateName(roots)
 	if !ok {
-		name = "<converted>"
+		name = convertedName
 	}
-	unrecorded = name == "<converted>" && language == ""
-	written = strings.TrimPrefix(strings.TrimPrefix(name, "<converted>"), ".")
+	unrecorded = name == convertedName && language == ""
+	written = strings.TrimPrefix(strings.TrimPrefix(name, convertedName), ".")
 	names, _, err := chooseNames(name, first.library, text, first.wanted, nil)
 	if err != nil {
 		return nil, "", unrecorded, err
@@ -2426,42 +2426,7 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 	indent := strings.Repeat("    ", depth)
 	lead := indent + el.prefix
 	if text, ok := d.verbatim(el); ok {
-		// The text writes the `#` prefixes itself, so they are only checked here;
-		// one disagreeing with the graph demotes the text like any other triple.
-		if _, err := d.prefixWords(el); err != nil {
-			return err
-		}
-		// The member's lines as written, members, notes and prefix included.
-		b.WriteString(text)
-		d.printed[el] = true
-		// The members carry their own text; the tail closes the body after them.
-		if tail, ok := d.graph.Lexical(rdf.IRI(el.iri), rdf.OpenSysML+xSourceTail); ok {
-			children, err := d.bodyMembers(el)
-			if err != nil {
-				return err
-			}
-			// The text is the head alone, so a member written from the graph has its identity stated here.
-			var rebuilt []*element
-			for _, child := range children {
-				if _, ok := d.verbatim(child); !ok {
-					rebuilt = append(rebuilt, child)
-				}
-			}
-			about, err := d.memberNodeAnnotations(rebuilt, children)
-			if err != nil {
-				return err
-			}
-			for _, line := range about {
-				b.WriteString(indent + "    " + line + d.nl)
-			}
-			for _, child := range children {
-				if err := d.print(b, child, depth+1); err != nil {
-					return err
-				}
-			}
-			b.WriteString(tail)
-		}
-		return nil
+		return d.printVerbatim(b, el, text, depth)
 	}
 	d.rebuilt[el] = true
 	handled, err := d.printBehavior(b, el, lead, depth)
@@ -2499,25 +2464,9 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 	// `parallel` marks a state's substates orthogonal, and only a body may
 	// follow it, so a parallel state with none has no notation.
 	parallel := d.boolOf(el, rdf.SysML+"isParallel")
-	annotations := d.identityAnnotations(el)
-	about, err := d.memberNodeAnnotations(children, children)
+	annotations, err := d.bodyAnnotations(el, children)
 	if err != nil {
 		return err
-	}
-	annotations = append(annotations, about...)
-	if cross := d.ownedCrossFeature(el); cross != nil {
-		about, err := d.headFeatureAnnotations(cross, "cross feature")
-		if err != nil {
-			return err
-		}
-		annotations = append(annotations, about...)
-	}
-	if payload := d.flowPayload(el); payload != nil {
-		about, err := d.headFeatureAnnotations(payload, "payload")
-		if err != nil {
-			return err
-		}
-		annotations = append(annotations, about...)
 	}
 	if len(children) == 0 && len(annotations) == 0 && !d.boolOf(el, rdf.OpenSysML+xHasBody) {
 		if parallel {
@@ -2543,6 +2492,74 @@ func (d *decoder) printElement(b *strings.Builder, el *element, depth int) error
 	d.bodyAt[el] = body
 	b.WriteString(indent + "}" + d.nl)
 	return nil
+}
+
+// printVerbatim writes an element as the source text recorded for it, and the members and
+// tail of a body recorded apart from its head.
+func (d *decoder) printVerbatim(b *strings.Builder, el *element, text string, depth int) error {
+	indent := strings.Repeat("    ", depth)
+	// The text writes the `#` prefixes itself, so they are only checked here;
+	// one disagreeing with the graph demotes the text like any other triple.
+	if _, err := d.prefixWords(el); err != nil {
+		return err
+	}
+	// The member's lines as written, members, notes and prefix included.
+	b.WriteString(text)
+	d.printed[el] = true
+	// The members carry their own text; the tail closes the body after them.
+	if tail, ok := d.graph.Lexical(rdf.IRI(el.iri), rdf.OpenSysML+xSourceTail); ok {
+		children, err := d.bodyMembers(el)
+		if err != nil {
+			return err
+		}
+		// The text is the head alone, so a member written from the graph has its identity stated here.
+		var rebuilt []*element
+		for _, child := range children {
+			if _, ok := d.verbatim(child); !ok {
+				rebuilt = append(rebuilt, child)
+			}
+		}
+		about, err := d.memberNodeAnnotations(rebuilt, children)
+		if err != nil {
+			return err
+		}
+		for _, line := range about {
+			b.WriteString(indent + "    " + line + d.nl)
+		}
+		for _, child := range children {
+			if err := d.print(b, child, depth+1); err != nil {
+				return err
+			}
+		}
+		b.WriteString(tail)
+	}
+	return nil
+}
+
+// bodyAnnotations is the annotation lines an element's body opens with: its own identity,
+// its members' and that of the features its head declares.
+func (d *decoder) bodyAnnotations(el *element, children []*element) ([]string, error) {
+	annotations := d.identityAnnotations(el)
+	about, err := d.memberNodeAnnotations(children, children)
+	if err != nil {
+		return nil, err
+	}
+	annotations = append(annotations, about...)
+	if cross := d.ownedCrossFeature(el); cross != nil {
+		about, err := d.headFeatureAnnotations(cross, "cross feature")
+		if err != nil {
+			return nil, err
+		}
+		annotations = append(annotations, about...)
+	}
+	if payload := d.flowPayload(el); payload != nil {
+		about, err := d.headFeatureAnnotations(payload, "payload")
+		if err != nil {
+			return nil, err
+		}
+		annotations = append(annotations, about...)
+	}
+	return annotations, nil
 }
 
 // bodyMembers lists the members written in an element's body, in order: a `#`
@@ -3158,146 +3175,226 @@ func (d *decoder) usageHead(el *element, kind ast.UsageKind) (string, error) {
 
 // usageHeadAs writes the head of a usage declared with the given kind keyword.
 func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (string, error) {
-	// A head that binds ends is written from the form it states; one relating
-	// ends without a form is refused rather than written back without them.
-	endForm, hasEnds := d.stringOf(el, rdf.OpenSysML+xEndForm)
-	// A satisfy head names the requirement it subsets bare rather than through
-	// a relatedFeature end, so its form states no ends.
-	if endForm == formSatisfy {
-		hasEnds = false
-	}
-	if !hasEnds && d.statesEnds(el) {
-		if inferred := d.inferredEndForm(el); inferred != "" {
-			endForm, hasEnds = inferred, true
-		}
-		if !hasEnds {
-			return "", d.missing(el, "sysx:"+xEndForm,
-				"the ends it relates are written in the form the head states")
+	h := &usageHeadWriter{d: d, el: el, kind: kind, keyword: keyword}
+	for _, step := range []func() error{
+		h.ends, h.leadingWords, h.kindKeyword, h.names, h.modifiers, h.declaredPrefix, h.qualifier, h.kindWords, h.satisfied, h.included, h.referenceWords, h.multiplicity, h.accepted, h.relationshipWords,
+	} {
+		if err := step(); err != nil {
+			return "", err
 		}
 	}
-	var words []string
-	if keyword := d.visibility(el); keyword != "" {
-		words = append(words, keyword)
-	}
-	if d.boolOf(el, rdf.SysML+"isAbstract") && !d.boolOf(el, rdf.SysML+"isVariation") {
-		words = append(words, "abstract")
-	}
-	// A result parameter is declared with `return`, which carries its out
-	// direction: writing both would not parse.
-	isResult, err := d.returnMember(el)
+	closed, err := h.endWords()
 	if err != nil {
 		return "", err
 	}
-	if isResult {
-		words = append(words, "return")
+	if closed {
+		// The `= value` of a binding is one of its ends, already written.
+		return strings.Join(h.words, " "), nil
+	}
+	return h.closing()
+}
+
+// usageHeadWriter writes the head of one usage, a part at a time in the order the notation states them.
+type usageHeadWriter struct {
+	d       *decoder
+	el      *element
+	kind    ast.UsageKind
+	keyword string
+	// endForm is the form the head writes its ends in, where hasEnds.
+	endForm string
+	hasEnds bool
+	words   []string
+	// isResult marks a result parameter, declared with `return`.
+	isResult     bool
+	identWords   []string
+	implicitName string
+	// variantReference marks a VariantReference, variantName the name it is written by.
+	variantReference bool
+	variantName      string
+	references       []string
+	prefixes         []string
+	prefix           string
+	hasPrefix        bool
+	negated          bool
+	asserted         bool
+	// keywordAt and declaredAt index the kind keyword and the first word after what declares nothing.
+	keywordAt, declaredAt int
+	// skip is the relationships the head has written outside its clauses.
+	skip           []ast.RelationshipKind
+	satisfySubject string
+	referenced     bool
+	// multPart is the multiplicity still to place, typedPart the one the typing clause takes.
+	multPart, typedPart string
+	namedMult           bool
+	typed               []string
+	relationships       []string
+}
+
+// ends settles the form the head writes its ends in.
+func (h *usageHeadWriter) ends() error {
+	d, el := h.d, h.el
+	// A head that binds ends is written from the form it states; one relating
+	// ends without a form is refused rather than written back without them.
+	h.endForm, h.hasEnds = d.stringOf(el, rdf.OpenSysML+xEndForm)
+	// A satisfy head names the requirement it subsets bare rather than through
+	// a relatedFeature end, so its form states no ends.
+	if h.endForm == formSatisfy {
+		h.hasEnds = false
+	}
+	if !h.hasEnds && d.statesEnds(el) {
+		if inferred := d.inferredEndForm(el); inferred != "" {
+			h.endForm, h.hasEnds = inferred, true
+		}
+		if !h.hasEnds {
+			return d.missing(el, "sysx:"+xEndForm,
+				"the ends it relates are written in the form the head states")
+		}
+	}
+	return nil
+}
+
+// leadingWords writes the visibility, `abstract` and the direction a head opens with.
+func (h *usageHeadWriter) leadingWords() error {
+	d, el := h.d, h.el
+	var err error
+	if visibility := d.visibility(el); visibility != "" {
+		h.words = append(h.words, visibility)
+	}
+	if d.boolOf(el, rdf.SysML+"isAbstract") && !d.boolOf(el, rdf.SysML+"isVariation") {
+		h.words = append(h.words, "abstract")
+	}
+	// A result parameter is declared with `return`, which carries its out
+	// direction: writing both would not parse.
+	h.isResult, err = d.returnMember(el)
+	if err != nil {
+		return err
+	}
+	if h.isResult {
+		h.words = append(h.words, "return")
 	} else if direction, ok := d.stringOf(el, rdf.SysML+pDirection); ok && !d.parameterMember(el) {
 		// A parameter member's `in` is its default: `subject v` reads it back
 		// without the word, which only an explicit direction earns.
-		words = append(words, direction)
+		h.words = append(h.words, direction)
 	}
+	return nil
+}
+
+// kindKeyword settles the kind keyword where the element says more than the graph recorded.
+func (h *usageHeadWriter) kindKeyword() error {
+	d, el, kind := h.d, h.el, h.kind
 	// A `message` is the flow whose ends are event occurrences it owns as
 	// parameters; their metaclass says `message` where the graph states none.
-	if kind == ast.UsageFlow && keyword == usageKeyword(kind) {
+	if kind == ast.UsageFlow && h.keyword == usageKeyword(kind) {
 		// The ends' own error surfaces where the head writes them.
 		if ends, err := d.messageEnds(el); err == nil && len(ends) > 0 {
-			keyword = "message"
+			h.keyword = "message"
 		}
 	}
 	// The RequirementUsage a RequirementVerificationMembership owns is spelled
 	// `verify`, whether or not the graph recorded the keyword.
-	if keyword == usageKeyword(ast.UsageSatisfy) && d.verifiedRequirement(el) {
-		keyword = "verify"
+	if h.keyword == usageKeyword(ast.UsageSatisfy) && d.verifiedRequirement(el) {
+		h.keyword = "verify"
 	}
 	// An accept written without the `action` keyword its kind states carries
 	// `accept` as the keyword it was written with; the shorthand writes it.
-	if keyword == "accept" {
-		keyword = ""
+	if h.keyword == "accept" {
+		h.keyword = ""
 	}
 	// A reference usage owned by a metadata usage is a metadata body member
 	// (`text = "…"`, SysML.xtext MetadataBodyUsage); a kind keyword has no
 	// notation there even when the graph states none as implicit.
 	metadataBody := d.metadataBodyMember(el)
 	if metadataBody {
-		keyword = ""
+		h.keyword = ""
 	}
-	identWords := d.identWords(el)
+	return nil
+}
+
+// names settles the names the head declares and the features it refers to.
+func (h *usageHeadWriter) names() error {
+	d, el := h.d, h.el
+	var err error
+	h.identWords = d.identWords(el)
 	// A metadata body's `name = …` member is written bare: its name is the
 	// feature its implicit Redefinition targets, no declared name and no `:>>`
 	// (SysML.xtext MetadataBodyUsage). Without the flag an older graph's
 	// declared name keeps the `name = …` shape it always had.
-	implicitName := ""
 	if d.boolOf(el, rdf.OpenSysML+xImplicitRedefinition) {
-		if implicitName, err = d.implicitRedefinitionName(el); err != nil {
-			return "", err
+		if h.implicitName, err = d.implicitRedefinitionName(el); err != nil {
+			return err
 		}
-		if implicitName != "" {
-			identWords = append(identWords, implicitName)
+		if h.implicitName != "" {
+			h.identWords = append(h.identWords, h.implicitName)
 		}
 	}
 	// An unnamed variant ReferenceUsage that references a feature is a
 	// VariantReference (SysML-textual-bnf :343-345), written `variant x;` with
 	// no kind keyword of its own, whether or not the graph records `variant`.
 	referenceTerms := d.graph.Objects(rdf.IRI(el.iri), rdf.SysML+relationshipProperty[ast.RelReferences])
-	variantReference := el.metaclass == mReferenceUsage && d.boolOf(el, rdf.SysML+"isVariant") &&
-		len(identWords) == 0 && len(referenceTerms) > 0
-	variantName := ""
-	if variantReference {
-		keyword = "variant"
-		if variantName, err = d.variantName(el, referenceTerms); err != nil {
-			return "", err
+	h.variantReference = el.metaclass == mReferenceUsage && d.boolOf(el, rdf.SysML+"isVariant") &&
+		len(h.identWords) == 0 && len(referenceTerms) > 0
+	if h.variantReference {
+		h.keyword = "variant"
+		if h.variantName, err = d.variantName(el, referenceTerms); err != nil {
+			return err
 		}
 	}
-	var references []string
-	if variantName == "" {
-		if references, err = d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelReferences]); err != nil {
-			return "", err
+	if h.variantName == "" {
+		if h.references, err = d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelReferences]); err != nil {
+			return err
 		}
 	}
-	if el.metaclass == mPerform && len(identWords) == 0 && len(references) > 0 && d.effectMembership(el) &&
+	if el.metaclass == mPerform && len(h.identWords) == 0 && len(h.references) > 0 && d.effectMembership(el) &&
 		!d.graph.HasProperty(rdf.IRI(el.iri), rdf.OpenSysML+xDeclaredKeyword) {
 		// A transition's `do act` names the action performed (SysML.xtext TransitionPerformActionUsage).
-		keyword = ""
+		h.keyword = ""
 	}
-	if variantReference && variantName == "" {
+	if h.variantReference && h.variantName == "" {
 		// Written as its reference, a variant's one-segment name would read
 		// back as `variant x;` naming itself: the reference is qualified.
-		if references, err = d.qualifiedReferences(el, referenceTerms, references); err != nil {
-			return "", err
+		if h.references, err = d.qualifiedReferences(el, referenceTerms, h.references); err != nil {
+			return err
 		}
 	}
+	return nil
+}
+
+// modifiers writes the usage prefix ahead of the kind keyword.
+func (h *usageHeadWriter) modifiers() error {
+	d, el := h.d, h.el
 	portion, err := d.portionKind(el)
 	if err != nil {
-		return "", err
+		return err
 	}
 	event := d.boolOf(el, rdf.SysML+"isEvent") || el.metaclass == mEventOccurrenceUsage
 	// A `snapshot`, `timeslice`, `event` or `assert` keyword states a typed
 	// fact; a spelling the typing contradicts is refused, not respelled.
-	if err := d.keywordTyped(el, keyword, portion, event); err != nil {
-		return "", err
+	if err := d.keywordTyped(el, h.keyword, portion, event); err != nil {
+		return err
 	}
 	kerml := d.kerml(el)
 	isPortion, err := d.portionPrefix(el, kerml, portion)
 	if err != nil {
-		return "", err
+		return err
 	}
 	// `variant` is a member keyword: the usage prefix it carries follows it
 	// (`variant ref x;`), so as the head's keyword it is written with the
 	// modifiers, ahead of them, rather than after them in the keyword's place.
 	isVariant := d.boolOf(el, rdf.SysML+"isVariant") && !d.enumeratedValue(el)
-	variantFirst := keyword == "variant" && isVariant
+	variantFirst := h.keyword == "variant" && isVariant
 	isEnd := d.boolOf(el, rdf.SysML+"isEnd")
 	compositeByDefault := usageCompositeByDefault(d.graph, d.metaclass, d.ownership, rdf.IRI(el.iri),
 		d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pDirection), isEnd)
 	// Usage::isReference is derived as not isComposite, so a usage stated
 	// non-composite where its kind is composite was written `ref`.
-	ref := (d.boolOf(el, rdf.SysML+"isReference") || !kerml && d.statedFalse(el, "isComposite") && compositeByDefault) && !variantReference
+	ref := (d.boolOf(el, rdf.SysML+"isReference") || !kerml && d.statedFalse(el, "isComposite") && compositeByDefault) && !h.variantReference
 	// A usage composite by its kind (SysML.xtext BasicUsagePrefix spells no
 	// `composite`) states the flag without a word, unless `ref` beside it
 	// would deny it; a feature writes the word back.
 	compositeWord := d.boolOf(el, rdf.SysML+"isComposite") && !isPortion && (!compositeByDefault || ref)
 	for _, flag := range []struct {
-		keyword string
-		set     bool
+		word string
+		set  bool
 	}{
 		{"variation", d.boolOf(el, rdf.SysML+"isVariation")},
 		// An enumerated value is a variant by what it is, not by a keyword
@@ -3323,426 +3420,505 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 	} {
 		// A keyword such as `snapshot` is both a modifier and a kind keyword;
 		// writing it here as well as below would declare it twice.
-		if flag.keyword == keyword && !variantFirst {
+		if flag.word == h.keyword && !variantFirst {
 			continue
 		}
 		if flag.set {
-			words = append(words, flag.keyword)
+			h.words = append(h.words, flag.word)
 		}
 		// The cross feature an end owns is written right after `end`
 		// (SysML.xtext EndUsagePrefix `'end' OwnedCrossFeatureMember?`).
-		if flag.keyword == "end" {
-			if cross := d.ownedCrossFeature(el); cross != nil {
-				crossWords, err := d.crossFeatureWords(cross)
-				if err != nil {
-					return "", err
-				}
-				words = append(words, crossWords...)
+		if flag.word == "end" {
+			if err := h.crossFeature(); err != nil {
+				return err
 			}
 		}
 	}
 	if variantFirst {
-		keyword = ""
+		h.keyword = ""
 	}
+	return nil
+}
+
+// crossFeature writes the cross feature an end owns.
+func (h *usageHeadWriter) crossFeature() error {
+	cross := h.d.ownedCrossFeature(h.el)
+	if cross == nil {
+		return nil
+	}
+	crossWords, err := h.d.crossFeatureWords(cross)
+	if err != nil {
+		return err
+	}
+	h.words = append(h.words, crossWords...)
+	return nil
+}
+
+// declaredPrefix settles the prefix annotations and the keyword qualifying the kind keyword.
+func (h *usageHeadWriter) declaredPrefix() error {
+	d, el := h.d, h.el
+	var err error
 	// Prefix metadata ends the usage prefix, ahead of the kind keyword
 	// (SysML.xtext UsagePrefix `UnextendedUsagePrefix UsageExtensionKeyword*`);
 	// a subject, actor, stakeholder or objective takes it after its keyword
 	// instead (SubjectUsage, ActorUsage, StakeholderUsage, ObjectiveRequirementUsage).
-	prefixes, err := d.prefixWords(el)
+	h.prefixes, err = d.prefixWords(el)
 	if err != nil {
-		return "", err
+		return err
 	}
 	// A prefix qualifies the kind keyword after it, and the `not` of
 	// `assert not constraint c` negates the declaration that prefix introduces.
 	// Negation on its own has no notation, so it is reported rather than dropped.
-	prefix, hasPrefix := d.stringOf(el, rdf.OpenSysML+xDeclaredPrefix)
-	if el.metaclass == mSuccessionFlowUsage && !hasPrefix {
+	h.prefix, h.hasPrefix = d.stringOf(el, rdf.OpenSysML+xDeclaredPrefix)
+	if el.metaclass == mSuccessionFlowUsage && !h.hasPrefix {
 		// A SuccessionFlowUsage is the `succession` its metaclass states.
-		prefix, hasPrefix = "succession", true
+		h.prefix, h.hasPrefix = "succession", true
 	}
-	negated := d.boolOf(el, rdf.SysML+"isNegated")
-	// The qualifier a qualified usage's metaclass states prefixes the kind
-	// keyword of a declaration (`perform action pa`) and is the whole keyword
-	// of a reference (`perform a.b`); a recorded prefix spelling another is refused.
-	asserted := false
+	h.negated = d.boolOf(el, rdf.SysML+"isNegated")
 	if el.metaclass == mAssertConstraintUsage {
 		// An asserted constraint's metaclass is its `assert`, which prefixes
 		// `constraint` or, written as the keyword itself, stands in for it.
-		if hasPrefix && prefix != "assert" {
-			return "", &UnsupportedError{
+		if h.hasPrefix && h.prefix != "assert" {
+			return &UnsupportedError{
 				What: fmt.Sprintf("the asserted constraint <%s>", el.iri),
-				Note: fmt.Sprintf("its sysx:%s %q is not the `assert` its metaclass states", xDeclaredPrefix, prefix),
+				Note: fmt.Sprintf("its sysx:%s %q is not the `assert` its metaclass states", xDeclaredPrefix, h.prefix),
 			}
 		}
-		prefix, hasPrefix = "assert", true
+		h.prefix, h.hasPrefix = "assert", true
 		// `assert <ref>` states only the constraint it names; one with members
 		// or a `not` is the anonymous declaration `assert constraint references`.
-		bodied := negated
+		bodied := h.negated
 		for _, child := range el.children {
 			bodied = bodied || !child.implied
 		}
-		if len(identWords) == 0 && len(references) > 0 && !bodied {
-			keyword = "assert"
+		if len(h.identWords) == 0 && len(h.references) > 0 && !bodied {
+			h.keyword = "assert"
 		}
-		if keyword == "assert" {
-			keyword, asserted = "", true
+		if h.keyword == "assert" {
+			h.keyword, h.asserted = "", true
 		}
 	}
+	return nil
+}
+
+// qualifier writes the qualifying prefix a qualified usage's metaclass states.
+func (h *usageHeadWriter) qualifier() error {
+	d, el := h.d, h.el
 	// The qualifier a qualified usage's metaclass states prefixes the kind
 	// keyword of a declaration (`perform action pa`) and is the whole keyword
 	// of a reference (`perform a.b`); a recorded prefix spelling another is refused.
 	if qualifier, qualified := usageQualifier[el.metaclass]; qualified &&
 		el.metaclass != mAssertConstraintUsage && el.metaclass != mSatisfyRequirementUsage &&
 		!d.underActionMembership(el) {
-		if hasPrefix && prefix != qualifier {
-			return "", &UnsupportedError{
+		if h.hasPrefix && h.prefix != qualifier {
+			return &UnsupportedError{
 				What: fmt.Sprintf("the `%s` declaration <%s>", qualifier, el.iri),
-				Note: fmt.Sprintf("its sysx:%s %q is not the `%s` its metaclass %s states", xDeclaredPrefix, prefix, qualifier, el.metaclass),
+				Note: fmt.Sprintf("its sysx:%s %q is not the `%s` its metaclass %s states", xDeclaredPrefix, h.prefix, qualifier, el.metaclass),
 			}
 		}
-		if len(identWords) > 0 {
-			prefix, hasPrefix = qualifier, true
-			if rest, cut := strings.CutPrefix(keyword, qualifier+" "); cut {
-				keyword = rest
+		if len(h.identWords) > 0 {
+			h.prefix, h.hasPrefix = qualifier, true
+			if rest, cut := strings.CutPrefix(h.keyword, qualifier+" "); cut {
+				h.keyword = rest
 			}
-		} else if len(references) > 0 {
-			keyword = qualifier
+		} else if len(h.references) > 0 {
+			h.keyword = qualifier
 		}
 	}
 	switch {
-	case hasPrefix:
+	case h.hasPrefix:
 		// `#M assert not constraint c` ends the occurrence prefix ahead of the
 		// qualifying keyword (SysML.xtext AssertConstraintUsage, PerformActionUsage);
 		// `assume #M constraint c` takes it after (RequirementConstraintUsage).
-		if !annotationsFollowPrefix[prefix] {
-			words = append(words, prefixes...)
-			prefixes = nil
+		if !annotationsFollowPrefix[h.prefix] {
+			h.words = append(h.words, h.prefixes...)
+			h.prefixes = nil
 		}
-		words = append(words, prefix)
-		if negated {
-			words = append(words, "not")
+		h.words = append(h.words, h.prefix)
+		if h.negated {
+			h.words = append(h.words, "not")
 		}
-	case negated && keyword != "inv":
-		return "", d.missing(el, "sysx:"+xDeclaredPrefix, "the `not` of a negated declaration qualifies the prefix keyword it follows")
+	case h.negated && h.keyword != "inv":
+		return d.missing(el, "sysx:"+xDeclaredPrefix, "the `not` of a negated declaration qualifies the prefix keyword it follows")
 	}
-	keywordAt := len(words)
+	return nil
+}
+
+// kindWords writes the kind keyword and the words that qualify it.
+func (h *usageHeadWriter) kindWords() error {
+	d, el, kind := h.d, h.el, h.kind
+	h.keywordAt = len(h.words)
 	switch kind {
 	case ast.UsageSubject, ast.UsageActor, ast.UsageStakeholder, ast.UsageObjective:
-		if keyword == "" && len(prefixes) > 0 {
-			return "", d.missing(el, "sysx:"+xDeclaredKeyword, "a prefix annotation on a "+usageKeyword(kind)+" follows its keyword")
+		if h.keyword == "" && len(h.prefixes) > 0 {
+			return d.missing(el, "sysx:"+xDeclaredKeyword, "a prefix annotation on a "+usageKeyword(kind)+" follows its keyword")
 		}
-		words = append(words, keyword)
-		words = append(words, prefixes...)
+		h.words = append(h.words, h.keyword)
+		h.words = append(h.words, h.prefixes...)
 	default:
-		words = append(words, prefixes...)
-		keywordAt = len(words)
-		if keyword != "" {
-			words = append(words, keyword)
+		h.words = append(h.words, h.prefixes...)
+		h.keywordAt = len(h.words)
+		if h.keyword != "" {
+			h.words = append(h.words, h.keyword)
 		}
 		// `inv false c { … }` negates an invariant after its keyword (KerML.xtext Invariant).
-		if negated && !hasPrefix && keyword == "inv" {
-			words = append(words, "false")
+		if h.negated && !h.hasPrefix && h.keyword == "inv" {
+			h.words = append(h.words, "false")
 		}
 	}
 	// `chain` qualifies the kind keyword it follows, unlike the modifiers above.
 	if d.boolOf(el, rdf.SysML+"isChain") {
-		words = append(words, "chain")
+		h.words = append(h.words, "chain")
 	}
 	// `all` is not a declaration: the ends follow it bare or after the verb
 	// (KerML.xtext SuccessionDeclaration `isSufficient ?= 'all' 'first'?`).
-	declaredAt := keywordAt + 1
+	h.declaredAt = h.keywordAt + 1
 	if d.boolOf(el, rdf.SysML+"isAll") {
-		words = append(words, "all")
-		declaredAt++
+		h.words = append(h.words, "all")
+		h.declaredAt++
 	}
+	return nil
+}
+
+// satisfied writes the requirement a satisfy or verify names and the noun a member declaration spells.
+func (h *usageHeadWriter) satisfied() error {
+	d, el, kind := h.d, h.el, h.kind
 	// A `render`/`frame` reference writes its target as a bare name; without one the
 	// member declares a usage, spelling out the kind keyword (SysML.xtext
 	// ViewRenderingUsage, FramedConcernUsage) even when it declares no name.
-	var skip []ast.RelationshipKind
-	if implicitName != "" {
-		skip = append(skip, ast.RelRedefines)
+	if h.implicitName != "" {
+		h.skip = append(h.skip, ast.RelRedefines)
 	}
-	if endForm == formEquals {
+	if h.endForm == formEquals {
 		// The bound feature is an end of the binding, written by the ends
 		// notation rather than as a `references` clause.
-		skip = append(skip, ast.RelReferences)
+		h.skip = append(h.skip, ast.RelReferences)
 	}
 	// A satisfy or verify stating a `references` writes that requirement bare after the keyword,
 	// whether or not sysx:endForm records it; without one it declares a requirement of its own.
 	var satisfyTargets []string
 	// The `by` subject follows the specializations written after the reference.
-	satisfySubject := ""
-	if endForm == formSatisfy || el.metaclass == mSatisfyRequirementUsage || d.verifiedReference(el) {
+	if h.endForm == formSatisfy || el.metaclass == mSatisfyRequirementUsage || d.verifiedReference(el) {
 		var err error
 		satisfyTargets, err = d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelReferences])
 		if err != nil {
-			return "", err
+			return err
 		}
 	}
 	switch {
-	case endForm == formSatisfy || len(satisfyTargets) > 0 && len(identWords) == 0:
+	case h.endForm == formSatisfy || len(satisfyTargets) > 0 && len(h.identWords) == 0:
 		if len(satisfyTargets) == 0 {
-			return "", d.missing(el, sysmlPrefix+relationshipProperty[ast.RelReferences],
+			return d.missing(el, sysmlPrefix+relationshipProperty[ast.RelReferences],
 				"a satisfy head names the requirement it satisfies")
 		}
-		words = append(words, strings.Join(satisfyTargets, ", "))
-		skip = append(skip, ast.RelReferences)
+		h.words = append(h.words, strings.Join(satisfyTargets, ", "))
+		h.skip = append(h.skip, ast.RelReferences)
 		subjects, err := d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelSubject])
 		if err != nil {
-			return "", err
+			return err
 		}
 		if len(subjects) > 1 {
-			return "", &UnsupportedError{
+			return &UnsupportedError{
 				What: fmt.Sprintf("the satisfy usage <%s>", el.iri),
 				Note: "its subject parameter states more than one `by` reference",
 			}
 		}
 		if len(subjects) == 1 {
-			satisfySubject = subjects[0]
-			skip = append(skip, ast.RelSubject)
+			h.satisfySubject = subjects[0]
+			h.skip = append(h.skip, ast.RelSubject)
 		}
 	case kind == ast.UsageSatisfy:
-		words = append(words, "requirement")
+		h.words = append(h.words, "requirement")
 	}
 	if noun := memberDeclarationKeyword(kind); noun != "" {
 		targets, err := d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelReferences])
 		if err != nil {
-			return "", err
+			return err
 		}
 		if len(targets) > 0 {
-			words = append(words, strings.Join(targets, ", "))
-			skip = append(skip, ast.RelReferences)
+			h.words = append(h.words, strings.Join(targets, ", "))
+			h.skip = append(h.skip, ast.RelReferences)
 		} else {
-			words = append(words, noun)
+			h.words = append(h.words, noun)
 		}
 	}
+	return nil
+}
+
+// included writes the use case an `include` states.
+func (h *usageHeadWriter) included() error {
+	d, el := h.d, h.el
 	// `include` states the use case a case performs: `include <ref>;` names an
 	// existing one, `include use case <name> : T` declares one that includes T
 	// (SysML.xtext PerformedUseCaseUsage). Both carry the inclusion as a
 	// relationship, which the keyword itself writes.
 	included, err := d.referenceList(el, rdf.SysML+relationshipProperty[ast.RelIncludes])
 	if err != nil {
-		return "", err
+		return err
 	}
 	// An unnamed inclusion may arrive as a reference subsetting instead (the
 	// collapsed form an API element document spells); it is the same use case.
 	includeByReference := false
-	if len(included) == 0 && el.metaclass == mIncludeUseCaseUsage && len(identWords) == 0 {
-		included, includeByReference = references, true
+	if len(included) == 0 && el.metaclass == mIncludeUseCaseUsage && len(h.identWords) == 0 {
+		included, includeByReference = h.references, true
 	}
 	if len(included) > 0 {
-		skip = append(skip, ast.RelIncludes)
+		h.skip = append(h.skip, ast.RelIncludes)
 		if includeByReference {
-			skip = append(skip, ast.RelReferences)
+			h.skip = append(h.skip, ast.RelReferences)
 		}
 		if len(d.identWords(el)) == 0 {
 			// `include <ref>;` states no kind keyword and takes the inclusion in
 			// its place; the typing the parser derives from it is that same target.
-			words = append(words[:keywordAt:keywordAt], "include", strings.Join(included, ", "))
-			skip = append(skip, ast.RelTyping)
-		} else if !hasPrefix || prefix != "include" {
-			words = append(words[:keywordAt:keywordAt], append([]string{"include"}, words[keywordAt:]...)...)
+			h.words = append(h.words[:h.keywordAt:h.keywordAt], "include", strings.Join(included, ", "))
+			h.skip = append(h.skip, ast.RelTyping)
+		} else if !h.hasPrefix || h.prefix != "include" {
+			h.words = append(h.words[:h.keywordAt:h.keywordAt], append([]string{"include"}, h.words[h.keywordAt:]...)...)
 		}
 	}
+	return nil
+}
+
+// referenceWords writes the feature a referencing head names in place of a declared name.
+func (h *usageHeadWriter) referenceWords() error {
+	d, el, kind := h.d, h.el, h.kind
 	// A `perform` or a state's `entry`/`do`/`exit` names the action it performs,
 	// declaring no name of its own (SysML.xtext PerformActionUsageDeclaration),
 	// as `event m.start` and `assert c` name an occurrence or a constraint.
-	effectReference := keyword == "" && el.metaclass == mPerform && len(references) > 0 && d.effectMembership(el)
-	referencing := referenceMemberKeyword(keyword) || keyword == "event" || asserted || variantReference || effectReference
-	if referencing && len(identWords) > 0 && !asserted {
+	effectReference := h.keyword == "" && el.metaclass == mPerform && len(h.references) > 0 && d.effectMembership(el)
+	referencing := referenceMemberKeyword(h.keyword) || h.keyword == "event" || h.asserted || h.variantReference || effectReference
+	if referencing && len(h.identWords) > 0 && !h.asserted {
 		// `event e;` names the `e` it refers to; a declared `e` spells its kind
 		// keyword out (`event occurrence e;`), which the graph does not state.
-		return "", &UnsupportedError{
-			What: fmt.Sprintf("the `%s` declaration <%s>", keyword, el.iri),
-			Note: fmt.Sprintf("it declares a name (sysml:declaredName), which `%s` written as the kind keyword cannot: `%s <name>` names the feature it refers to, and a declaration is written `%s %s <name>`, so the notation would come back as a reference to a different element", keyword, keyword, keyword, usageKeyword(kind)),
+		return &UnsupportedError{
+			What: fmt.Sprintf("the `%s` declaration <%s>", h.keyword, el.iri),
+			Note: fmt.Sprintf("it declares a name (sysml:declaredName), which `%s` written as the kind keyword cannot: `%s <name>` names the feature it refers to, and a declaration is written `%s %s <name>`, so the notation would come back as a reference to a different element", h.keyword, h.keyword, h.keyword, usageKeyword(kind)),
 		}
 	}
-	if referencing && len(identWords) == 0 && len(references) == 0 && variantName == "" {
+	if referencing && len(h.identWords) == 0 && len(h.references) == 0 && h.variantName == "" {
 		// With neither, `perform;` would come back as a feature named `perform`.
-		written := keyword
-		if asserted {
+		written := h.keyword
+		if h.asserted {
 			written = "assert"
 		}
-		return "", &UnsupportedError{
+		return &UnsupportedError{
 			What: fmt.Sprintf("the `%s` declaration <%s>", written, el.iri),
 			Note: fmt.Sprintf("it neither declares a name nor names the feature it refers to (sysml:references), the two shapes `%s` is written in, so the notation cannot be rebuilt from the graph", written),
 		}
 	}
-	referenced := referencing && len(identWords) == 0
-	if referenced {
-		if variantName != "" {
-			words = append(words, variantName)
+	h.referenced = referencing && len(h.identWords) == 0
+	if h.referenced {
+		if h.variantName != "" {
+			h.words = append(h.words, h.variantName)
 		} else {
-			words = append(words, strings.Join(references, ", "))
+			h.words = append(h.words, strings.Join(h.references, ", "))
 		}
-		skip = append(skip, ast.RelReferences)
+		h.skip = append(h.skip, ast.RelReferences)
 		// A qualified usage's redefinition follows the reference as `:>>`
 		// (SysML.xtext PerformActionUsageDeclaration & co.); `event` spells it.
 		if usageQualifier[el.metaclass] != "" {
 			redefined, err := d.clauseNames(el, ast.RelRedefines)
 			if err != nil {
-				return "", err
+				return err
 			}
 			if len(redefined) > 0 {
-				words = append(words, ":>>", strings.Join(redefined, ", "))
-				skip = append(skip, ast.RelRedefines)
+				h.words = append(h.words, ":>>", strings.Join(redefined, ", "))
+				h.skip = append(h.skip, ast.RelRedefines)
 			}
 		}
 	}
+	return nil
+}
+
+// multiplicity places the multiplicity part and writes the declared names.
+func (h *usageHeadWriter) multiplicity() error {
+	d, el := h.d, h.el
+	var err error
 	// The multiplicity part (`[1] ordered nonunique`) qualifies the type it
 	// follows, so it goes with the typing clause and ahead of any further
 	// specialization; with no type it follows the name (`x[2] redefines y`) or
 	// the reference (`event m.start[1] redefines e`), and with neither it closes
 	// the head (`:>> y[2]`).
-	multPart := d.multiplicityText(el)
+	h.multPart = d.multiplicityText(el)
 	if d.boolOf(el, rdf.SysML+"isOrdered") {
-		multPart += " ordered"
+		h.multPart += " ordered"
 	}
 	if d.nonunique(el) {
-		multPart += " nonunique"
+		h.multPart += " nonunique"
 	}
-	typed, err := d.typingNames(el)
+	h.typed, err = d.typingNames(el)
 	if err != nil {
-		return "", err
+		return err
 	}
-	typedPart := ""
-	namedMult := false
 	placed, leads := d.multiplicityPlacement(el)
 	// The multiplicity follows the name or the reference when it leads the
 	// clauses, and otherwise only when no owned relationship or typing places it.
-	inline := leads || (!placed && len(typed) == 0)
+	inline := leads || (!placed && len(h.typed) == 0)
 	switch {
-	case inline && len(identWords) > 0 && multPart != "":
-		identWords[len(identWords)-1] += multPart
-		namedMult, multPart = true, ""
-	case inline && referenced && multPart != "":
-		words[len(words)-1] += multPart
-		multPart = ""
-	case placed || len(typed) > 0:
-		typedPart, multPart = multPart, ""
+	case inline && len(h.identWords) > 0 && h.multPart != "":
+		h.identWords[len(h.identWords)-1] += h.multPart
+		h.namedMult, h.multPart = true, ""
+	case inline && h.referenced && h.multPart != "":
+		h.words[len(h.words)-1] += h.multPart
+		h.multPart = ""
+	case placed || len(h.typed) > 0:
+		h.typedPart, h.multPart = h.multPart, ""
 	}
-	words = append(words, identWords...)
+	h.words = append(h.words, h.identWords...)
+	return nil
+}
+
+// accepted writes the payload and receiver of the accept shorthand.
+func (h *usageHeadWriter) accepted() error {
+	d, el := h.d, h.el
 	// The accept shorthand writes its parameter into the head, ahead of the
 	// `via` clause the parent's relationships supply.
-	if accept := d.acceptParam(el); accept != nil {
-		// The head writes the payload's declaration alone (SysML.xtext
-		// PayloadParameter has no body), so members of its own cannot be
-		// written there, and dropping them would change the model.
-		if len(d.bodyChildren(accept)) > 0 {
-			return "", &UnsupportedError{
+	accept := d.acceptParam(el)
+	if accept == nil {
+		return nil
+	}
+	// The head writes the payload's declaration alone (SysML.xtext
+	// PayloadParameter has no body), so members of its own cannot be
+	// written there, and dropping them would change the model.
+	if len(d.bodyChildren(accept)) > 0 {
+		return &UnsupportedError{
+			What: fmt.Sprintf("the accept action <%s>", el.iri),
+			Note: fmt.Sprintf("its payload <%s> owns members, and the accept notation writes a payload's declaration alone", accept.iri),
+		}
+	}
+	acceptWords, err := d.payloadWords(accept)
+	if err != nil {
+		return err
+	}
+	// The node's own declaration precedes `accept` (SysML.xtext
+	// AcceptNodeDeclaration); after the payload it would read as the payload's.
+	own, err := d.relationshipWords(el, h.typedPart, append(slices.Clone(h.skip), ast.RelVia)...)
+	if err != nil {
+		return err
+	}
+	h.words = append(h.words, own...)
+	if h.multPart != "" {
+		h.words = append(h.words, strings.TrimSpace(h.multPart))
+	}
+	h.typedPart, h.multPart = "", ""
+	for _, kind := range relationshipOrder {
+		if kind != ast.RelVia {
+			h.skip = append(h.skip, kind)
+		}
+	}
+	h.words = append(h.words, "accept")
+	h.words = append(h.words, acceptWords...)
+	if el.metaclass != mAcceptAction {
+		return nil
+	}
+	return h.acceptedVia(accept)
+}
+
+// acceptedVia writes the `via p` of an accept: the receiver parameter an AcceptActionUsage
+// names as its receiverArgument, or the sysml:via an earlier mapping wrote.
+func (h *usageHeadWriter) acceptedVia(accept *element) error {
+	d, el := h.d, h.el
+	via, err := d.triggerReceiver(el, el, accept)
+	if err != nil {
+		return err
+	}
+	// A sysml:via stated beside the receiver parameter must name the
+	// same port, as for a trigger, or the graph is refused rather
+	// than one of them dropped.
+	if d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+relationshipProperty[ast.RelVia]) {
+		stated, err := d.referenceText(el, rdf.SysML+relationshipProperty[ast.RelVia])
+		if err != nil {
+			return err
+		}
+		if !d.sameNames(el, []string{stated}, []string{via}) {
+			return &UnsupportedError{
 				What: fmt.Sprintf("the accept action <%s>", el.iri),
-				Note: fmt.Sprintf("its payload <%s> owns members, and the accept notation writes a payload's declaration alone", accept.iri),
-			}
-		}
-		acceptWords, err := d.payloadWords(accept)
-		if err != nil {
-			return "", err
-		}
-		// The node's own declaration precedes `accept` (SysML.xtext
-		// AcceptNodeDeclaration); after the payload it would read as the payload's.
-		own, err := d.relationshipWords(el, typedPart, append(slices.Clone(skip), ast.RelVia)...)
-		if err != nil {
-			return "", err
-		}
-		words = append(words, own...)
-		if multPart != "" {
-			words = append(words, strings.TrimSpace(multPart))
-		}
-		typedPart, multPart = "", ""
-		for _, kind := range relationshipOrder {
-			if kind != ast.RelVia {
-				skip = append(skip, kind)
-			}
-		}
-		words = append(words, "accept")
-		words = append(words, acceptWords...)
-		// `via p` is the receiver parameter an AcceptActionUsage names as its
-		// receiverArgument, or the sysml:via an earlier mapping wrote.
-		if el.metaclass == mAcceptAction {
-			via, err := d.triggerReceiver(el, el, accept)
-			if err != nil {
-				return "", err
-			}
-			// A sysml:via stated beside the receiver parameter must name the
-			// same port, as for a trigger, or the graph is refused rather
-			// than one of them dropped.
-			if d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+relationshipProperty[ast.RelVia]) {
-				stated, err := d.referenceText(el, rdf.SysML+relationshipProperty[ast.RelVia])
-				if err != nil {
-					return "", err
-				}
-				if !d.sameNames(el, []string{stated}, []string{via}) {
-					return "", &UnsupportedError{
-						What: fmt.Sprintf("the accept action <%s>", el.iri),
-						Note: fmt.Sprintf("its sysml:via states %q while its receiver parameter states %q, and writing one would drop the other", stated, via),
-					}
-				}
-			}
-			if via != "" {
-				words = append(words, "via", via)
-				skip = append(skip, ast.RelVia)
+				Note: fmt.Sprintf("its sysml:via states %q while its receiver parameter states %q, and writing one would drop the other", stated, via),
 			}
 		}
 	}
+	if via != "" {
+		h.words = append(h.words, "via", via)
+		h.skip = append(h.skip, ast.RelVia)
+	}
+	return nil
+}
+
+// relationshipWords writes the specialization clauses the earlier parts left.
+func (h *usageHeadWriter) relationshipWords() error {
+	d, el, kind := h.d, h.el, h.kind
+	var err error
 	// `metadata M about x;` writes its typing bare (SysML.xtext MetadataUsageDeclaration).
-	if kind == ast.UsageMetadata && len(identWords) == 0 && len(typed) == 1 {
-		words = append(words, typed[0]+typedPart)
-		typedPart = ""
-		skip = append(skip, ast.RelTyping)
+	if kind == ast.UsageMetadata && len(h.identWords) == 0 && len(h.typed) == 1 {
+		h.words = append(h.words, h.typed[0]+h.typedPart)
+		h.typedPart = ""
+		h.skip = append(h.skip, ast.RelTyping)
 	}
-	if isResult && el.metaclass == mReferenceUsage {
+	if h.isResult && el.metaclass == mReferenceUsage {
 		subsets, err := d.clauseNames(el, ast.RelSubsets)
 		if err != nil {
-			return "", err
+			return err
 		}
 		if len(subsets) > 0 {
-			words = append(words, ":>", strings.Join(subsets, ", "))
-			skip = append(skip, ast.RelSubsets)
+			h.words = append(h.words, ":>", strings.Join(subsets, ", "))
+			h.skip = append(h.skip, ast.RelSubsets)
 		}
 	}
-	relationships, err := d.relationshipWords(el, typedPart, skip...)
+	h.relationships, err = d.relationshipWords(el, h.typedPart, h.skip...)
 	if err != nil {
-		return "", err
+		return err
 	}
-	words = append(words, relationships...)
-	if satisfySubject != "" {
-		words = append(words, "by", satisfySubject)
+	h.words = append(h.words, h.relationships...)
+	if h.satisfySubject != "" {
+		h.words = append(h.words, "by", h.satisfySubject)
 	}
-	if hasEnds {
+	return nil
+}
+
+// endWords writes the ends a head relates, and reports whether they close it.
+func (h *usageHeadWriter) endWords() (bool, error) {
+	d, el := h.d, h.el
+	if h.hasEnds {
 		// A connector's own multiplicity is its declaration, written ahead of
 		// the ends; after them it would read as the last end's.
-		declared := multPart != "" || len(words) > declaredAt
-		if declared && keywordAt < len(words) && words[keywordAt] == "bind" {
+		declared := h.multPart != "" || len(h.words) > h.declaredAt
+		if declared && h.keywordAt < len(h.words) && h.words[h.keywordAt] == "bind" {
 			// SysML's `bind` shorthand declares nothing; `bind [1] a = b` gives the
 			// first end the `[1]`, so the declaration takes the `binding … bind` form.
-			words[keywordAt] = "binding"
+			h.words[h.keywordAt] = "binding"
 		}
-		if _, verbed := d.stringOf(el, rdf.OpenSysML+xEndVerb); !verbed && !declared && keywordAt < len(words) && !d.kerml(el) {
+		if _, verbed := d.stringOf(el, rdf.OpenSysML+xEndVerb); !verbed && !declared && h.keywordAt < len(h.words) && !d.kerml(el) {
 			// SysML writes ends that follow no declaration after the verb alone:
 			// `connect a to b`, never `connection a to b` (SysML.xtext ConnectionUsage).
-			if verb, ok := undeclaredEndVerb[words[keywordAt]]; ok {
-				words[keywordAt] = verb
+			if verb, ok := undeclaredEndVerb[h.words[h.keywordAt]]; ok {
+				h.words[h.keywordAt] = verb
 			}
 		}
-		if !declared && keywordAt < len(words) && words[keywordAt] == "succession" && !d.kerml(el) && !d.endsOwnMultiplicity(el) {
+		if !declared && h.keywordAt < len(h.words) && h.words[h.keywordAt] == "succession" && !d.kerml(el) && !d.endsOwnMultiplicity(el) {
 			// The keyword declares a usage whose ends each own a Multiplicity; `first a then b` alone owns none.
-			words = slices.Delete(words, keywordAt, keywordAt+1)
+			h.words = slices.Delete(h.words, h.keywordAt, h.keywordAt+1)
 		}
-		ends, err := d.endWords(el, endForm, declared)
+		ends, err := d.endWords(el, h.endForm, declared)
 		if err != nil {
-			return "", err
+			return false, err
 		}
-		if multPart != "" {
-			words = append(words, strings.TrimSpace(multPart))
-			multPart = ""
+		if h.multPart != "" {
+			h.words = append(h.words, strings.TrimSpace(h.multPart))
+			h.multPart = ""
 		}
-		words = append(words, ends)
+		h.words = append(h.words, ends)
 		// The `= value` of a binding is one of its ends, already written above.
-		if endForm == formEquals {
-			return strings.Join(words, " "), nil
+		if h.endForm == formEquals {
+			return true, nil
 		}
 	}
-	head := strings.Join(words, " ") + multPart
+	return false, nil
+}
+
+// closing joins the head and writes what follows its declaration.
+func (h *usageHeadWriter) closing() (string, error) {
+	d, el := h.d, h.el
+	head := strings.Join(h.words, " ") + h.multPart
 	// A terminate action usage closes its head with `terminate` (SysML.xtext TerminateActionUsage).
 	if el.metaclass == mTerminate {
 		head += " terminate"
@@ -3757,8 +3933,8 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 	}
 	// `assert c;`, `assert c[1]` and `assert c { … }` name the `c` they refer to;
 	// a declared `c` is read only where a typing, specialization or value follows.
-	if asserted && len(identWords) > 0 && !strings.HasPrefix(identWords[0], "<") &&
-		(namedMult || (len(relationships) == 0 && !hasValue)) {
+	if h.asserted && len(h.identWords) > 0 && !strings.HasPrefix(h.identWords[0], "<") &&
+		(h.namedMult || (len(h.relationships) == 0 && !hasValue)) {
 		return "", &UnsupportedError{
 			What: fmt.Sprintf("the `assert` declaration <%s>", el.iri),
 			Note: "it declares a name (sysml:declaredName) that nothing but a body or a multiplicity follows, the shape in which `assert <name>` names the constraint it refers to, so the notation would come back as a reference to a different element; a declaration is written `assert constraint <name>`",
@@ -3770,7 +3946,7 @@ func (d *decoder) usageHeadAs(el *element, kind ast.UsageKind, keyword string) (
 	// A flow stating no ends still writes its payload after its declaration
 	// (SysML-textual-bnf FlowDeclaration, MessageDeclaration: `of` follows the
 	// value part); one with ends wrote it among them.
-	if !hasEnds && flowMetaclasses[el.metaclass] {
+	if !h.hasEnds && flowMetaclasses[el.metaclass] {
 		payload, err := d.payloadText(el)
 		if err != nil {
 			return "", err
@@ -5387,38 +5563,44 @@ func (d *decoder) spelledHead(el *element) []headClause {
 			}
 			continue
 		}
-		// A ConjugatedPortTyping relates both its conjugate and the original
-		// it is of; the head states whichever of the two the writer stated.
-		var targets []rdf.Term
-		for _, property := range headClauseTargets[metaclass] {
-			if end, ok := d.graph.Object(owned, rdf.SysML+property); ok {
-				targets = append(targets, end)
-			}
-		}
-		if len(targets) == 0 {
-			continue
-		}
-		var free, repeated []headClause
-		for _, kind := range headClauseKinds[metaclass] {
-			for index, object := range objects[kind] {
-				clause := headClause{kind: kind, index: index}
-				if !slices.Contains(targets, object) {
-					continue
-				}
-				if taken[clause] {
-					repeated = append(repeated, clause)
-					continue
-				}
-				free = append(free, clause)
-				break
-			}
-		}
+		free, repeated := d.headClauseCandidates(owned, metaclass, objects, taken)
 		if clause, ok := d.headClauseOf(owned, free, repeated); ok {
 			taken[clause] = true
 			clauses = append(clauses, clause)
 		}
 	}
 	return clauses
+}
+
+// headClauseCandidates is the clauses of the head that state a target of the owned
+// relationship: the first untaken one of each kind, and the taken ones passed on the way.
+func (d *decoder) headClauseCandidates(owned rdf.Term, metaclass string, objects map[ast.RelationshipKind][]rdf.Term, taken map[headClause]bool) (free, repeated []headClause) {
+	// A ConjugatedPortTyping relates both its conjugate and the original
+	// it is of; the head states whichever of the two the writer stated.
+	var targets []rdf.Term
+	for _, property := range headClauseTargets[metaclass] {
+		if end, ok := d.graph.Object(owned, rdf.SysML+property); ok {
+			targets = append(targets, end)
+		}
+	}
+	if len(targets) == 0 {
+		return nil, nil
+	}
+	for _, kind := range headClauseKinds[metaclass] {
+		for index, object := range objects[kind] {
+			clause := headClause{kind: kind, index: index}
+			if !slices.Contains(targets, object) {
+				continue
+			}
+			if taken[clause] {
+				repeated = append(repeated, clause)
+				continue
+			}
+			free = append(free, clause)
+			break
+		}
+	}
+	return free, repeated
 }
 
 // headClauseOf picks the clause a relationship element states: the one its keyword names, else

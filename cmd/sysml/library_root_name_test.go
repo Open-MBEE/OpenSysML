@@ -23,7 +23,7 @@ func TestValidateWarnsThatARootOfALibraryNameIsTheOneRead(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			got := checkFiles(t, binary, map[string]string{"m.sysml": tc.decl + "\npackage Use { part x : " + tc.own + "; }\n"}, "-validate")
 			wantReport(t, got, 0, "warning[library-root-name]: Root namespace `"+tc.root+warning, "no errors")
-			if n := strings.Count(got.output(), "library-declared-twice"); n != 0 {
+			if strings.Contains(got.output(), "library-declared-twice") {
 				t.Errorf("a replaced library package is reported as declared twice:\n%s", got.output())
 			}
 			got = checkFiles(t, binary, map[string]string{"m.sysml": tc.decl + "\npackage Use { part x : " + tc.library + "; }\n"}, "-validate")

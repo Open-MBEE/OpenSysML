@@ -3,6 +3,7 @@
 package convert_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -24,7 +25,7 @@ func TestConvertFromXMIComposesTheMigration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("migrate.Migrate: %v", err)
 	}
-	asNotation, err := convert.Migrate("vehicle.xmi", data, convert.FormatSysML, migrate.Options{})
+	asNotation, err := convert.Migrate(context.Background(), "vehicle.xmi", data, convert.FormatSysML, migrate.Options{})
 	if err != nil {
 		t.Fatalf("Migrate to notation: %v", err)
 	}
@@ -55,7 +56,7 @@ func TestConvertFromXMIComposesTheMigration(t *testing.T) {
 // The migration reads XMI and never writes it.
 func TestMigrateRefusesToWriteXMI(t *testing.T) {
 	var notWritable *convert.NotWritableError
-	if _, err := convert.Migrate("m.xmi", nil, convert.FormatXMI, migrate.Options{}); !errors.As(err, &notWritable) {
+	if _, err := convert.Migrate(context.Background(), "m.xmi", nil, convert.FormatXMI, migrate.Options{}); !errors.As(err, &notWritable) {
 		t.Errorf("Migrate to XMI = %v, want a NotWritableError", err)
 	}
 }

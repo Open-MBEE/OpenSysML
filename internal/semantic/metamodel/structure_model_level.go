@@ -398,21 +398,8 @@ func (e *Evaluator) structureConformsToSelf(feature Element, visited map[Element
 // redefinition covers: no stated specialization, and only bare in or result parameters and
 // a model-level evaluable result Expression as owned features (KerML 8.3.4.7.3).
 func (e *Evaluator) structureBodyModelLevelEvaluable(expression Element, walk *modelLevelWalk) (evaluable, ok bool) {
-	specializations, handled, ok := e.structureOwnedFilter(expression, "Specialization", false)
-	if !handled || !ok {
-		return false, false
-	}
-	for _, specialization := range specializations.Values {
-		if specialization.Kind != ElementValue {
-			return false, false
-		}
-		implied, ok := e.options.Structure.Attribute(specialization.Element, "isImplied")
-		if !ok || implied.Kind != BooleanValue {
-			return false, false
-		}
-		if !implied.Boolean {
-			return false, true
-		}
+	if implied, ok := e.structureSpecializesByImplicationOnly(expression); !ok || !implied {
+		return false, ok
 	}
 	result, handled, ok := e.structureResultFeatures(expression, "Expression", "result")
 	if !handled || !ok {
@@ -436,18 +423,42 @@ func (e *Evaluator) structureBodyModelLevelEvaluable(expression Element, walk *m
 			return false, false
 		}
 		for _, feature := range members {
-			if resultExpression {
-				if evaluable, ok := e.structureModelLevelEvaluable(feature, walk); !ok || !evaluable {
-					return false, ok
-				}
-				continue
-			}
-			if bare, ok := e.structureBareParameter(expression, feature, result); !ok || !bare {
+			if evaluable, ok := e.structureBodyMemberEvaluable(expression, feature, result, resultExpression, walk); !ok || !evaluable {
 				return false, ok
 			}
 		}
 	}
 	return true, true
+}
+
+// structureSpecializesByImplicationOnly reports whether every Specialization expression owns is implied.
+func (e *Evaluator) structureSpecializesByImplicationOnly(expression Element) (implied, ok bool) {
+	specializations, handled, ok := e.structureOwnedFilter(expression, "Specialization", false)
+	if !handled || !ok {
+		return false, false
+	}
+	for _, specialization := range specializations.Values {
+		if specialization.Kind != ElementValue {
+			return false, false
+		}
+		implied, ok := e.options.Structure.Attribute(specialization.Element, "isImplied")
+		if !ok || implied.Kind != BooleanValue {
+			return false, false
+		}
+		if !implied.Boolean {
+			return false, true
+		}
+	}
+	return true, true
+}
+
+// structureBodyMemberEvaluable reports whether a feature a body expression owns keeps the body model-level
+// evaluable: its result expression is itself evaluable, and any other feature is a bare parameter.
+func (e *Evaluator) structureBodyMemberEvaluable(expression, feature Element, result Value, resultExpression bool, walk *modelLevelWalk) (evaluable, ok bool) {
+	if resultExpression {
+		return e.structureModelLevelEvaluable(feature, walk)
+	}
+	return e.structureBareParameter(expression, feature, result)
 }
 
 // structureBareParameter reports whether feature is an in parameter or the result of

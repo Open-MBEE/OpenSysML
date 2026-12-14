@@ -95,7 +95,7 @@ func (m *Model) viewSubpartFQN(sym *symbols.Symbol) string {
 // ownedPerformanceFQN names Objects::Object::ownedPerformances for a subperformance of a step a
 // structure types, an owned performance too (KerML 8.3.4.6.3 checkStepOwnedPerformanceSpecialization).
 func (m *Model) ownedPerformanceFQN(sym *symbols.Symbol, fqn string) string {
-	if fqn != stepFallbackFQNs[0] || sym.OwnerScope == nil || !m.conformsByName(sym.OwnerScope.Owner(), "Objects::Object") {
+	if fqn != stepFallbackFQNs[0] || sym.OwnerScope == nil || !m.conformsByName(sym.OwnerScope.Owner(), fqnObject) {
 		return ""
 	}
 	return stepFallbackFQNs[1]
@@ -123,6 +123,10 @@ func (m *Model) nestedSubsettingFQN(sym *symbols.Symbol) string {
 		}
 	default:
 		return ""
+	}
+	if m.transitionEffect(owner) == sym {
+		// checkTransitionUsageTransitionFeatureSpecialization (SysML 8.3.18.9).
+		return transitionEffectFQN
 	}
 	u := NestedUsage{Composite: true}
 	var usage *ast.Usage
@@ -290,7 +294,7 @@ func nestedOwnerOf(owner *symbols.Symbol) (NestedOwner, bool) {
 var stepFallbackFQNs = []string{
 	"Performances::Performance::subperformances",
 	"Objects::Object::ownedPerformances",
-	"Performances::Performance::enclosedPerformances",
+	fqnEnclosedPerformances,
 }
 
 // ImplicitSubsettingCandidates lists, by declaration kinds alone, the library
@@ -629,7 +633,7 @@ func (m *Model) stepNestedFQN(owner *symbols.Symbol, composite bool) string {
 			return stepFallbackFQNs[0]
 		}
 		return stepFallbackFQNs[2]
-	case composite && m.conformsByName(owner, "Objects::Object"):
+	case composite && m.conformsByName(owner, fqnObject):
 		return stepFallbackFQNs[1]
 	case m.metaclassConforms(owner, "KerML::Kernel::Step"):
 		// A step encloses the steps it owns whatever types it; one typed by a class or a structure
@@ -806,7 +810,7 @@ func (m *Model) kermlFeatureNestedFQN(sym, owner *symbols.Symbol, usage *ast.Usa
 	switch {
 	case usage.IsPortion && m.conformsByName(owner, occurrenceFQN):
 		return "Occurrences::Occurrence::portions"
-	case object && m.conformsByName(owner, "Objects::Object"):
+	case object && m.conformsByName(owner, fqnObject):
 		return "Objects::Object::subobjects"
 	case m.conformsByName(owner, occurrenceFQN):
 		return "Occurrences::Occurrence::suboccurrences"
@@ -917,14 +921,17 @@ func expressionNestedFQN(sym *symbols.Symbol) string {
 		return ""
 	}
 	switch sym.Expr.Role {
+	case symbols.ExpressionGuard:
+		// checkTransitionUsageTransitionFeatureSpecialization: TransitionAction inherits its guard.
+		return transitionGuardFQN
 	case symbols.ExpressionBody, symbols.ExpressionBodyResult, symbols.ExpressionChangeCondition:
-		return "Performances::Performance::enclosedPerformances"
+		return fqnEnclosedPerformances
 	case symbols.ExpressionOperand:
 		// The test of a conditional or a loop is a parameter its action owns.
 		if sym.Expr.Owner != nil && controlStatementOf(sym.Expr.Owner.Decl) != nil {
 			switch sym.Expr.Slot {
 			case "condition", "whileCondition", "untilCondition":
-				return "Performances::Performance::enclosedPerformances"
+				return fqnEnclosedPerformances
 			}
 		}
 	}

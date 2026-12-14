@@ -76,78 +76,12 @@ func (m *Model) impliedBindingsOf(owner *symbols.Symbol) []*impliedBinding {
 		m.impliedChains = make(map[*symbols.Symbol]*impliedChain)
 	}
 	m.resolver.Enter()
-	var out []*impliedBinding
-	bind := func(constraint ImpliedConstraint, source, target *symbols.Symbol, chained ...*symbols.Symbol) *impliedBinding {
-		connector := inclusionElement(owner, symbols.InclusionBindingConnector, len(out))
-		binding := &impliedBinding{connector: connector, constraint: constraint}
-		for i := range binding.ends {
-			binding.ends[i] = inclusionElement(connector, symbols.InclusionConnectorEnd, i)
-		}
-		if len(chained) > 0 {
-			source = m.heldChain(binding.ends[0], chained)
-		}
-		binding.related = [2]*symbols.Symbol{source, target}
-		out = append(out, binding)
-		return binding
-	}
-	if value, result := m.boundValue(owner); value != nil && result != nil {
-		// checkFeatureValueBindingConnector: between the feature and its value's result, reached through the value.
-		binding := bind(ImpliedConstraint{Specification: KerML, Name: "checkFeatureValueBindingConnector"}, nil, owner, value, result)
-		binding.valued = owner
-		if _, _, isInitial, _ := featureValueOf(owner); isInitial && owner.Expr == nil {
-			// The binding of an initial value holds at the start of the featuring occurrence: that.startShot.
-			that, _ := m.LookupMember(m.libSymbol(baseThingsFQN), "that")
-			if start := m.libSymbol(startShotFQN); that != nil && start != nil {
-				binding.initial = m.heldChain(binding.connector, []*symbols.Symbol{that, start})
-			}
-		}
-	}
-	if result := m.ExpressionResult(owner); result != nil && len(m.invocationBehaviors(owner)) > 0 {
-		// checkInvocationExpressionBehaviorBindingConnector: between the invocation itself and its result.
-		bind(ImpliedConstraint{Specification: KerML, Name: "checkInvocationExpressionBehaviorBindingConnector"}, owner, result)
-	}
-	if isExpressionSymbol(owner) && expressionElementMetaclassName(owner) == "FeatureReferenceExpression" {
-		// checkFeatureReferenceExpressionBindingConnector: between the referent and the result.
-		referents := m.expressionReferencedElements(owner, "referent")
-		if result := m.ExpressionResult(owner); result != nil && len(referents) == 1 && referents[0] != nil {
-			bind(ImpliedConstraint{Specification: KerML, Name: "checkFeatureReferenceExpressionBindingConnector"}, referents[0], result)
-		}
-	}
-	if expr := m.ownedResultExpression(owner); expr != nil {
-		// checkFunctionResultBindingConnector, checkExpressionResultBindingConnector: from the result
-		// of the result expression to the result parameter.
-		if source, target := m.resultOf(expr), m.ResultParameterOf(owner); source != nil && target != nil {
-			constraint := ImpliedConstraint{Specification: KerML, Name: "checkFunctionResultBindingConnector"}
-			if m.reflectiveMetaclassConforms(owner, "Expression") {
-				constraint.Name = "checkExpressionResultBindingConnector"
-			}
-			bind(constraint, source, target)
-		}
-	}
-	if parts := m.transitionPartsOf(owner); parts != nil {
-		// checkTransitionUsageSuccessionBindingConnector: between the succession and the transitionLink.
-		if parts.succession != nil && parts.transitionLink != nil {
-			bind(ImpliedConstraint{Specification: SysML, Name: "checkTransitionUsageSuccessionBindingConnector"}, parts.succession, parts.transitionLink)
-		}
-		// checkTransitionUsageSourceBindingConnector: between the source and the first input parameter.
-		if source := m.transitionSource(owner, parts); source != nil && len(parts.linkParameters) > 0 {
-			bind(ImpliedConstraint{Specification: SysML, Name: "checkTransitionUsageSourceBindingConnector"}, source, parts.linkParameters[0])
-		}
-	}
-	if receiver, invocation, parameter := m.triggerReceiverBinding(owner); receiver != nil {
-		// checkAcceptActionUsageReceiverBindingConnector: between the receiver and the receiver
-		// parameter of the trigger invocation, reached through the invocation.
-		binding := bind(ImpliedConstraint{Specification: SysML, Name: "checkAcceptActionUsageReceiverBindingConnector"}, receiver, nil)
-		binding.owned = true
-		binding.related[1] = m.heldChain(binding.ends[1], []*symbols.Symbol{invocation, parameter})
-	}
-	if subject := m.unboundSatisfactionSubject(owner); subject != nil {
-		// checkSatisfyRequirementUsageBindingConnector: a satisfaction naming no satisfying feature binds
-		// its subject to Base::things::that, the featuring instance (SysML 8.4.17.3).
-		if that := m.thingsThat(); that != nil {
-			bind(ImpliedConstraint{Specification: SysML, Name: "checkSatisfyRequirementUsageBindingConnector"}, subject, that).owned = true
-		}
-	}
+	binder := impliedBinder{m: m, owner: owner}
+	binder.bindValue()
+	binder.bindResults()
+	binder.bindTransition()
+	binder.bindActions()
+	out := binder.out
 	if !m.resolver.Leave() {
 		return out
 	}
@@ -158,6 +92,111 @@ func (m *Model) impliedBindingsOf(owner *symbols.Symbol) []*impliedBinding {
 		m.bindingOfConnector[binding.connector] = binding
 	}
 	return out
+}
+
+// impliedBinder synthesizes the implied bindings of owner, in the order it binds them.
+type impliedBinder struct {
+	m     *Model
+	owner *symbols.Symbol
+	out   []*impliedBinding
+}
+
+// bind adds the binding constraint implies between source and target; chained, when given, is the chain the source is reached through.
+func (b *impliedBinder) bind(constraint ImpliedConstraint, source, target *symbols.Symbol, chained ...*symbols.Symbol) *impliedBinding {
+	connector := inclusionElement(b.owner, symbols.InclusionBindingConnector, len(b.out))
+	binding := &impliedBinding{connector: connector, constraint: constraint}
+	for i := range binding.ends {
+		binding.ends[i] = inclusionElement(connector, symbols.InclusionConnectorEnd, i)
+	}
+	if len(chained) > 0 {
+		source = b.m.heldChain(binding.ends[0], chained)
+	}
+	binding.related = [2]*symbols.Symbol{source, target}
+	b.out = append(b.out, binding)
+	return binding
+}
+
+// bindValue binds a feature to its value's result, reached through the value (checkFeatureValueBindingConnector).
+func (b *impliedBinder) bindValue() {
+	m, owner := b.m, b.owner
+	value, result := m.boundValue(owner)
+	if value == nil || result == nil {
+		return
+	}
+	binding := b.bind(ImpliedConstraint{Specification: KerML, Name: "checkFeatureValueBindingConnector"}, nil, owner, value, result)
+	binding.valued = owner
+	if _, _, isInitial, _ := featureValueOf(owner); isInitial && owner.Expr == nil {
+		// The binding of an initial value holds at the start of the featuring occurrence: that.startShot.
+		that, _ := m.LookupMember(m.libSymbol(baseThingsFQN), "that")
+		if start := m.libSymbol(startShotFQN); that != nil && start != nil {
+			binding.initial = m.heldChain(binding.connector, []*symbols.Symbol{that, start})
+		}
+	}
+}
+
+// bindResults binds the result of an invocation, of a feature reference and of a function or expression body.
+func (b *impliedBinder) bindResults() {
+	m, owner := b.m, b.owner
+	if result := m.ExpressionResult(owner); result != nil && len(m.invocationBehaviors(owner)) > 0 {
+		// checkInvocationExpressionBehaviorBindingConnector: between the invocation itself and its result.
+		b.bind(ImpliedConstraint{Specification: KerML, Name: "checkInvocationExpressionBehaviorBindingConnector"}, owner, result)
+	}
+	if isExpressionSymbol(owner) && expressionElementMetaclassName(owner) == "FeatureReferenceExpression" {
+		// checkFeatureReferenceExpressionBindingConnector: between the referent and the result.
+		referents := m.expressionReferencedElements(owner, "referent")
+		if result := m.ExpressionResult(owner); result != nil && len(referents) == 1 && referents[0] != nil {
+			b.bind(ImpliedConstraint{Specification: KerML, Name: "checkFeatureReferenceExpressionBindingConnector"}, referents[0], result)
+		}
+	}
+	expr := m.ownedResultExpression(owner)
+	if expr == nil {
+		return
+	}
+	// checkFunctionResultBindingConnector, checkExpressionResultBindingConnector: from the result
+	// of the result expression to the result parameter.
+	if source, target := m.resultOf(expr), m.ResultParameterOf(owner); source != nil && target != nil {
+		constraint := ImpliedConstraint{Specification: KerML, Name: "checkFunctionResultBindingConnector"}
+		if m.reflectiveMetaclassConforms(owner, "Expression") {
+			constraint.Name = "checkExpressionResultBindingConnector"
+		}
+		b.bind(constraint, source, target)
+	}
+}
+
+// bindTransition binds a transition's succession and source to its transitionLink.
+func (b *impliedBinder) bindTransition() {
+	m, owner := b.m, b.owner
+	parts := m.transitionPartsOf(owner)
+	if parts == nil {
+		return
+	}
+	// checkTransitionUsageSuccessionBindingConnector: between the succession and the transitionLink.
+	if parts.succession != nil && parts.transitionLink != nil {
+		b.bind(ImpliedConstraint{Specification: SysML, Name: "checkTransitionUsageSuccessionBindingConnector"}, parts.succession, parts.transitionLink)
+	}
+	// checkTransitionUsageSourceBindingConnector: between the source and the first input parameter.
+	if source := m.transitionSource(owner, parts); source != nil && len(parts.linkParameters) > 0 {
+		b.bind(ImpliedConstraint{Specification: SysML, Name: "checkTransitionUsageSourceBindingConnector"}, source, parts.linkParameters[0])
+	}
+}
+
+// bindActions binds an accept action's receiver and an unbound satisfaction's subject.
+func (b *impliedBinder) bindActions() {
+	m, owner := b.m, b.owner
+	if receiver, invocation, parameter := m.triggerReceiverBinding(owner); receiver != nil {
+		// checkAcceptActionUsageReceiverBindingConnector: between the receiver and the receiver
+		// parameter of the trigger invocation, reached through the invocation.
+		binding := b.bind(ImpliedConstraint{Specification: SysML, Name: "checkAcceptActionUsageReceiverBindingConnector"}, receiver, nil)
+		binding.owned = true
+		binding.related[1] = m.heldChain(binding.ends[1], []*symbols.Symbol{invocation, parameter})
+	}
+	if subject := m.unboundSatisfactionSubject(owner); subject != nil {
+		// checkSatisfyRequirementUsageBindingConnector: a satisfaction naming no satisfying feature binds
+		// its subject to Base::things::that, the featuring instance (SysML 8.4.17.3).
+		if that := m.thingsThat(); that != nil {
+			b.bind(ImpliedConstraint{Specification: SysML, Name: "checkSatisfyRequirementUsageBindingConnector"}, subject, that).owned = true
+		}
+	}
 }
 
 // triggerReceiverBinding returns, for an accept action whose payload a trigger invocation values, its receiver
@@ -307,7 +346,12 @@ func (m *Model) boundValue(sym *symbols.Symbol) (value, result *symbols.Symbol) 
 
 // heldChain synthesizes the chain owner's implied relationship targets, chaining links in order.
 func (m *Model) heldChain(owner *symbols.Symbol, links []*symbols.Symbol) *symbols.Symbol {
-	chain := inclusionElement(owner, symbols.InclusionChain, 0)
+	return m.heldChainAt(owner, 0, links)
+}
+
+// heldChainAt is heldChain for the chain at position index among those owner's implied relationships target.
+func (m *Model) heldChainAt(owner *symbols.Symbol, index int, links []*symbols.Symbol) *symbols.Symbol {
+	chain := inclusionElement(owner, symbols.InclusionChain, index)
 	journal(m, m.impliedChains, chain, owner.Decl)
 	m.impliedChains[chain] = &impliedChain{chain: chain, links: links}
 	return chain
@@ -466,6 +510,8 @@ type impliedFeatures struct {
 	target    *symbols.Symbol // the feature nested in a chain expression's source parameter
 	crossing  *symbols.Symbol // the chain an end's implied CrossSubsetting targets
 	valuation *symbols.Symbol // the chain a valued feature or a chain expression's result subsets
+	// positional are the chains sym subsets for where it stands, each with the constraint requiring it.
+	positional []positionalChain
 }
 
 // impliedFeaturesOf synthesizes the features sym's implied relationships own, once per model.
@@ -483,40 +529,22 @@ func (m *Model) impliedFeaturesOf(sym *symbols.Symbol) *impliedFeatures {
 	if m.impliedChains == nil {
 		m.impliedChains = make(map[*symbols.Symbol]*impliedChain)
 	}
+	// What a succession relates is asked of its specializations, which ask this in turn: that inner answer stands.
+	positional := m.positionalChainLinks(sym)
+	if cached, ok := m.impliedFeatures[sym]; ok {
+		return cached
+	}
 	m.resolver.Enter()
 	out := &impliedFeatures{}
-	switch {
-	case sym.Expr != nil:
-		expr := sym.Expr.Owner
-		if expr == nil || expressionElementMetaclassName(expr) != "FeatureChainExpression" {
-			break
-		}
-		params := m.ExpressionParameters(expr)
-		if len(params) == 0 {
-			break
-		}
-		if sym == params[0] {
-			// Table 11, Note 5: the feature nested in the first input parameter.
-			out.target = inclusionElement(sym, symbols.InclusionChainTarget, 0)
-		} else if nested := m.impliedFeaturesOf(params[0]); sym == m.ExpressionResult(expr) && nested != nil && nested.target != nil {
-			// checkFeatureChainExpressionResultSpecialization: the chain of the source and its nested feature.
-			out.valuation = m.heldChain(sym, []*symbols.Symbol{params[0], nested.target})
-		}
-	default:
-		if cross := m.OwnedCrossFeature(sym); cross != nil && len(CrossSubsettings(sym)) == 0 {
-			// checkFeatureCrossingSpecialization: the other end, then the owned cross feature (KerML 8.4.4.5.1).
-			if others := m.otherEnds(sym); len(others) == 1 {
-				out.crossing = m.heldChain(sym, []*symbols.Symbol{others[0], cross})
-			}
-		}
-		if usage, ok := sym.Decl.(*ast.Usage); ok && resolve.ValuationSpecializes(usage) {
-			if dir, _ := ReflectiveDirection(sym); dir == ast.DirNone && !m.RestatesMetadataBodyFeature(sym) {
-				// checkFeatureValuationSpecialization: the value, then its result.
-				if value, result := m.boundValue(sym); value != nil && result != nil {
-					out.valuation = m.heldChain(sym, []*symbols.Symbol{value, result})
-				}
-			}
-		}
+	if sym.Expr != nil {
+		m.implyChainExpressionFeatures(sym, out)
+	} else {
+		m.implyDeclaredFeatures(sym, out)
+	}
+	for i, links := range positional {
+		// Position 0 is the chain of a value or a crossing.
+		links.chain = m.heldChainAt(sym, i+1, links.links)
+		out.positional = append(out.positional, links.positionalChain)
 	}
 	if !m.resolver.Leave() {
 		return out
@@ -524,6 +552,46 @@ func (m *Model) impliedFeaturesOf(sym *symbols.Symbol) *impliedFeatures {
 	journal(m, m.impliedFeatures, sym, sym.Decl)
 	m.impliedFeatures[sym] = out
 	return out
+}
+
+// implyChainExpressionFeatures gives out what a parameter of a FeatureChainExpression implies: the feature
+// nested in the first input parameter, and the chain through it the result is valued by.
+func (m *Model) implyChainExpressionFeatures(sym *symbols.Symbol, out *impliedFeatures) {
+	expr := sym.Expr.Owner
+	if expr == nil || expressionElementMetaclassName(expr) != "FeatureChainExpression" {
+		return
+	}
+	params := m.ExpressionParameters(expr)
+	if len(params) == 0 {
+		return
+	}
+	if sym == params[0] {
+		// Table 11, Note 5: the feature nested in the first input parameter.
+		out.target = inclusionElement(sym, symbols.InclusionChainTarget, 0)
+	} else if nested := m.impliedFeaturesOf(params[0]); sym == m.ExpressionResult(expr) && nested != nil && nested.target != nil {
+		// checkFeatureChainExpressionResultSpecialization: the chain of the source and its nested feature.
+		out.valuation = m.heldChain(sym, []*symbols.Symbol{params[0], nested.target})
+	}
+}
+
+// implyDeclaredFeatures gives out the chains a declared feature's crossing and valuation specialize.
+func (m *Model) implyDeclaredFeatures(sym *symbols.Symbol, out *impliedFeatures) {
+	if cross := m.OwnedCrossFeature(sym); cross != nil && len(CrossSubsettings(sym)) == 0 {
+		// checkFeatureCrossingSpecialization: the other end, then the owned cross feature (KerML 8.4.4.5.1).
+		if others := m.otherEnds(sym); len(others) == 1 {
+			out.crossing = m.heldChain(sym, []*symbols.Symbol{others[0], cross})
+		}
+	}
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || !resolve.ValuationSpecializes(usage) {
+		return
+	}
+	if dir, _ := ReflectiveDirection(sym); dir == ast.DirNone && !m.RestatesMetadataBodyFeature(sym) {
+		// checkFeatureValuationSpecialization: the value, then its result.
+		if value, result := m.boundValue(sym); value != nil && result != nil {
+			out.valuation = m.heldChain(sym, []*symbols.Symbol{value, result})
+		}
+	}
 }
 
 // ImpliedOwnedFeatures returns the features sym owns for implied relationships once they are
@@ -544,6 +612,9 @@ func (m *Model) ImpliedOwnedFeatures(sym *symbols.Symbol) []*symbols.Symbol {
 			if feature != nil {
 				out = append(out, feature)
 			}
+		}
+		for _, positional := range held.positional {
+			out = append(out, positional.chain)
 		}
 	}
 	return out

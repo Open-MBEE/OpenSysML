@@ -792,8 +792,8 @@ func (r *Rendering) drawsAs(other *Rendering) bool {
 func (r *Rendering) exposureAside() []*Node {
 	ports := r.portView(PortsMinimal)
 	out := cloneNodes(r.Roots)
-	var clear func(nodes []*Node)
-	clear = func(nodes []*Node) {
+	var unexpose func(nodes []*Node)
+	unexpose = func(nodes []*Node) {
 		for _, node := range nodes {
 			for i := range node.Ports {
 				if !node.Ports[i].Exposed {
@@ -805,13 +805,13 @@ func (r *Rendering) exposureAside() []*Node {
 					node.Ports[i].Exposed = true
 				}
 			}
-			clear(node.Children)
+			unexpose(node.Children)
 			for _, compartment := range node.Compartments {
-				clear(compartment.Rows)
+				unexpose(compartment.Rows)
 			}
 		}
 	}
-	clear(out)
+	unexpose(out)
 	return out
 }
 

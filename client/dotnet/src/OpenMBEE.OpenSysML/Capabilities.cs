@@ -454,6 +454,13 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string SymbolLookupKind = "symbol_lookup_kind";
 
     /// <summary>
+    /// Names the capability of honouring GetSymbolRequest.member_of, which names the type a symbol is read as a member of:
+    /// a feature's direction is then stated relative to that type, reversed through a conjugated port typing. Without it the
+    /// field is ignored and the declared direction is stated.
+    /// </summary>
+    public const string SymbolMemberDirection = "symbol_member_direction";
+
+    /// <summary>
     /// Names the capability of populating SymbolInfo.members, every member of a symbol, own and inherited, with its
     /// provenance, and of honouring GetSymbolRequest.include_library_members. Without it only the owned members'
     /// ids, SymbolInfo.child_ids, are reported.

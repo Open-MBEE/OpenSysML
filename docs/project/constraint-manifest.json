@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
-  "pilotTag": "2026-09.1",
-  "pilotCommit": "d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896",
-  "pilotArtifact": "0.63.1",
+  "pilotTag": "2026-10",
+  "pilotCommit": "82d26f18a72569263f1971e1156c0f5f100e0b05",
+  "pilotArtifact": "0.64.0",
   "jar": {
-    "name": "jupyter-sysml-kernel-0.63.1-all.jar",
-    "digest": "sha256:67c914092f4520ba98548b285c5a9a8bc08f92a0aeec7b763e12a574e91f9ff7"
+    "name": "jupyter-sysml-kernel-0.64.0-all.jar",
+    "digest": "sha256:8f8bfa887e1750a8ad62c4d6e3487721a70b608b0d02a7fee612a067c9a210f9"
   },
   "extraction": {
     "classes": [
@@ -14,7 +14,7 @@
     ],
     "method": "CONSTANT_String entries of each class's constant pool matching ^(in)?validate[A-Za-z]+_?$, normalized to the validate... name by dropping the in prefix and one trailing underscore; a name found in both classes has source \"both\""
   },
-  "recorded": "2026-11-14",
+  "recorded": "2026-12-10",
   "specifications": {
     "kerml": {
       "name": "KerML",
@@ -5755,13 +5755,13 @@
       },
       "checks": "A ControlNode must directly or indirectly specialize the ActionUsage Actions::Action::control from the Systems Model Library.",
       "ocl": "specializesFromLibrary('Action::Action::controls')",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `ControlNode` no implied specialization of `Action::Action::controls`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/implied_constraints.go:Model.EntailedConstraints",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__ctl__fk_impliedsubsetting0` of `B__host__ctl__fk` targets `Actions::Action::forks`, which subsets `Actions::Action::controls`, and the export records this constraint as entailed by it; likewise the join, decision and merge nodes through `joins`, `decisions` and `merges` (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the specialization is indirect, as the constraint allows: each relationship written targets the feature of the node's own kind, not `controls` itself, and no redundant direct subsetting is written; the OCL's `Action::Action::controls` names no library element as spelled and is read as `Actions::Action::controls`; not compared with the pinned pilot"
     },
     {
       "name": "checkDataTypeSpecialization",
@@ -5794,13 +5794,12 @@
       },
       "checks": "All outgoing Successions from a DecisionNode must subset the inherited outgoingHBLink feature of the DecisionNode.",
       "ocl": "sourceConnector->selectByKind(Succession)->\n    forAll(subsetsChain(self,\n        resolveGlobal('ControlPerformances::DecisionPerformance::outgoingHBLink')))",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `DecisionNode` no implied specialization of `ControlPerformances::DecisionPerformance::outgoingHBLink`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implied_chains.go:Model.positionalChainLinks; internal/semantic/semantics/implied_specializations.go:Model.ImpliedSpecializations; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__ctl___4013_succession_impliedsubsetting1` of the succession leaving `B__host__ctl__d` targets the chain `B__host__ctl___4013_succession_heldchain1`, whose implied `FeatureChaining`s chain `B::host::ctl::d` and `ControlPerformances::DecisionPerformance::outgoingHBLink`, all attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkDecisionNodeSpecialization",
@@ -7074,13 +7073,12 @@
       },
       "checks": "All incoming Successions to a MergeNode must subset the inherited incomingHBLink feature of the MergeNode.",
       "ocl": "targetConnector->selectByKind(Succession)->\n    forAll(subsetsChain(self,\n        resolveGlobal('ControlPerformances::MergePerformance::incomingHBLink')))",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `MergeNode` no implied specialization of `ControlPerformances::MergePerformance::incomingHBLink`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implied_chains.go:Model.positionalChainLinks; internal/semantic/semantics/implied_specializations.go:Model.ImpliedSpecializations; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/nodes.sysml` with implied relationships included: the implied `Subsetting` `B__host__ctl___4015_impliedsubsetting0` of the succession entering `B__host__ctl__m` targets the chain `B__host__ctl___4015_heldchain1`, whose implied `FeatureChaining`s chain `B::host::ctl::m` and `ControlPerformances::MergePerformance::incomingHBLink`, all attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "faithful"
     },
     {
       "name": "checkMergeNodeSpecialization",
@@ -8221,13 +8219,12 @@
       },
       "checks": "If a TransitionUsage has a triggerAction, then the payload parameter of the TransitionUsage subsets the Feature chain of the triggerAction and its payloadParameter.",
       "ocl": "triggerAction->notEmpty() implies\n    let payloadParameter : Feature = inputParameter(2) in\n    payloadParameter <> null and\n    payloadParameter.subsetsChain(triggerAction->at(1), triggerPayloadParameter())",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures",
-      "message": "not computed: the payload parameter of a transition usage is not subset-chained to the trigger action's payload parameter",
+      "implementation": "internal/semantic/semantics/implied_chains.go:Model.positionalChainLinks; internal/semantic/semantics/implied_specializations.go:Model.ImpliedSpecializations; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__SD__t_triggerparam_impliedsubsetting0` of the second input parameter of `Cx__SD__t` targets the chain `Cx__SD__t_triggerparam_heldchain1`, whose implied `FeatureChaining`s chain the trigger action `Cx__SD__t___40trigger` and its payload parameter `Cx__SD__t___40trigger__s`, all attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no side table computes the payload parameter's implied subsetting chain"
+      "status": "faithful"
     },
     {
       "name": "checkTransitionUsageSourceBindingConnector",
@@ -8339,13 +8336,13 @@
       },
       "checks": "The triggerActions, guardExpressions, and effectActions of a TransitionUsage must specialize, respectively, the accepter, guard, and effect features of the ActionUsage Actions::TransitionActions from the Systems Model Library.",
       "ocl": "triggerAction->forAll(specializesFromLibrary('Actions::TransitionAction::accepter') and\nguardExpression->forAll(specializesFromLibrary('Actions::TransitionAction::guard') and\neffectAction->forAll(specializesFromLibrary('Actions::TransitionAction::effect'))",
-      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN",
-      "message": "not computed: the implied-relationship side tables give a declared `TransitionUsage` no implied specialization of `Actions::TransitionAction::accepter, Actions::TransitionAction::guard, Actions::TransitionAction::effect`, and the api-json export writes no implied specializations",
+      "implementation": "internal/semantic/semantics/implicit.go:Model.implicitBaseFeatures; internal/semantic/semantics/nested.go:Model.nestedSubsettingFQN; internal/semantic/semantics/implied_constraints.go:Model.EntailedConstraints; internal/semantic/semantics/implied_constraints.go:Model.ImpliedConstraint",
+      "message": "observed in the export of `tools/census/validation/testdata/formal/triggers.sysml` with implied relationships included: the implied `Subsetting` `Cx__SD__t___40trigger_impliedsubsetting0` of the trigger action targets `Actions::TransitionAction::accepter` and the export records this constraint as entailed by it (checkAcceptActionUsageTriggerActionSpecialization requires the same relationship); `urn:opensysml:expr:Cx__SD__t_pguard_impliedsubsetting1` of the guard targets `TransitionPerformances::TransitionPerformance::guard` and `Cx__SD__t__eff_impliedsubsetting0` of the effect targets `Actions::TransitionAction::effect`, both attributed to this constraint (tools/census/validation/formal_rows_test.go:TestFormalCheckRowsAreImpliedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "no implied-relationship side table (implicit.go kind tables, nested.go nested-feature table) computes this specialization"
+      "status": "approximate",
+      "rationale": "the accepter and effect targets are the elements the OCL names; `Actions::TransitionAction` declares no `guard` of its own, so the guard's target is the `TransitionPerformances::TransitionPerformance::guard` it inherits, which the OCL's `Actions::TransitionAction::guard` reaches only as an inherited member; not compared with the pinned pilot"
     },
     {
       "name": "checkTypeSpecialization",
@@ -8807,13 +8804,13 @@
       },
       "checks": "The resultExpression of a AnalysisCaseDefinition is the ownedResultExpression of its ResultExpressionMembership, if any.",
       "ocl": "resultExpression =\n    let results : OrderedSet(ResultExpressionMembership) =\n        featureMembersip->\n            selectByKind(ResultExpressionMembership) in\n    if results->isEmpty() then null\n    else results->first().ownedResultExpression\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AnalysisCaseDefinition::resultExpression`; API-JSON differential scorecard `*.resultExpression`: 0 equal, 0 different, 4 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureResultExpression",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `AnalysisCaseDefinition::resultExpression` on a `AnalysisCaseDefinition` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AnalysisCaseDefinition::resultExpression` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the pinned pilot's api-json export of the probe states the same element"
     },
     {
       "name": "deriveAnalysisCaseUsageResultExpression",
@@ -8827,13 +8824,13 @@
       },
       "checks": "The resultExpression of a AnalysisCaseUsage is the ownedResultExpression of its ResultExpressionMembership, if any.",
       "ocl": "resultExpression =\n    let results : OrderedSet(ResultExpressionMembership) =\n        featureMembersip->\n            selectByKind(ResultExpressionMembership) in\n    if results->isEmpty() then null\n    else results->first().ownedResultExpression\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AnalysisCaseUsage::resultExpression`; API-JSON differential scorecard `*.resultExpression`: 0 equal, 0 different, 4 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureResultExpression",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `AnalysisCaseUsage::resultExpression` on a `AnalysisCaseUsage` as `OperatorExpression` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AnalysisCaseUsage::resultExpression` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the pinned pilot's api-json export of the probe states the same element"
     },
     {
       "name": "deriveAnnotatingElementAnnotatedElement",
@@ -13026,13 +13023,13 @@
       },
       "checks": "The includedUseCases of a UseCaseUsage are the useCaseIncludeds of the IncludeUseCaseUsages owned by the UseCaseUsage.",
       "ocl": "includedUseCase = ownedUseCase->\n    selectByKind(IncludeUseCaseUsage).\n    useCaseIncluded",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `UseCaseUsage::includedUseCase`; API-JSON differential scorecard `*.includedUseCase`: 0 equal, 0 different, 10 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_rules.go:Evaluator.structureIncludedUseCases",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `UseCaseUsage::includedUseCase` on a `UseCaseUsage` as `[UseCaseUsage, IncludeUseCaseUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`UseCaseUsage::includedUseCase` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the pinned pilot's api-json export of the probe states the same elements"
     },
     {
       "name": "deriveVerificationCaseDefinitionVerifiedRequirement",
@@ -13046,13 +13043,13 @@
       },
       "checks": "The verifiedRequirements of a VerificationCaseDefinition are the verifiedRequirements of its RequirementVerificationMemberships.",
       "ocl": "verifiedRequirement =\n    if objectiveRequirement = null then OrderedSet{}\n    else\n         objectiveRequirement.featureMembership->\n             selectByKind(RequirementVerificationMembership).\n             verifiedRequirement->asOrderedSet()\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `VerificationCaseDefinition::verifiedRequirement`; API-JSON differential scorecard `*.verifiedRequirement`: 0 equal, 0 different, 65 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureVerifiedRequirements",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `VerificationCaseDefinition::verifiedRequirement` on a `VerificationCaseDefinition` as `[RequirementUsage, RequirementUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`VerificationCaseDefinition::verifiedRequirement` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the served value follows the OCL's `objectiveRequirement.featureMembership`, inherited memberships included; the pinned pilot's api-json export of the probe states the same elements where the objective inherits no RequirementVerificationMembership"
     },
     {
       "name": "deriveVerificationCaseUsageVerifiedRequirement",
@@ -13066,13 +13063,13 @@
       },
       "checks": "The verifiedRequirements of a VerificationCaseUsage are the verifiedRequirements of its RequirementVerificationMemberships.",
       "ocl": "verifiedRequirement =\n    if objectiveRequirement = null then OrderedSet{}\n    else\n         objectiveRequirement.featureMembership->\n             selectByKind(RequirementVerificationMembership).\n             verifiedRequirement->asOrderedSet()\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `VerificationCaseUsage::verifiedRequirement`; API-JSON differential scorecard `*.verifiedRequirement`: 0 equal, 0 different, 65 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureVerifiedRequirements",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `VerificationCaseUsage::verifiedRequirement` on a `VerificationCaseUsage` as `[RequirementUsage, RequirementUsage, RequirementUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`VerificationCaseUsage::verifiedRequirement` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the served value follows the OCL's `objectiveRequirement.featureMembership`, inherited memberships included; the pinned pilot's api-json export of the probe states the same elements where the objective inherits no RequirementVerificationMembership"
     },
     {
       "name": "deriveVewRenderingMembershipReferencedRendering",
@@ -13106,13 +13103,13 @@
       },
       "checks": "The satisfiedViewpoints of a ViewDefinition are its ownedRequirements that are composite ViewpointUsages",
       "ocl": "satisfiedViewpoint = ownedRequirement->\n    selectByKind(ViewpointUsage)->\n    select(isComposite)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewDefinition::satisfiedViewpoint`; API-JSON differential scorecard `*.satisfiedViewpoint`: 0 equal, 0 different, 2 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewDefinition::satisfiedViewpoint` on a `ViewDefinition` as `[ViewpointUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewDefinition::satisfiedViewpoint` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewDefinition::satisfiedViewpoint`, the property this row's document entry derives; the api-json export of the probe does not write the property; the rule keeps the composite viewpoints the OCL selects, so a `ref viewpoint` is left out where the pinned pilot includes it"
     },
     {
       "name": "deriveViewDefinitionView",
@@ -13126,13 +13123,13 @@
       },
       "checks": "The views of a ViewDefinition are all its usages that are ViewUsages.",
       "ocl": "view = usage->selectByKind(ViewUsage)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewDefinition::view`; API-JSON differential scorecard `*.view`: 0 equal, 0 different, 16 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewDefinition::view` on a `ViewDefinition` as `[ViewUsage,  Views::View::self,  Views::View::subviews]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewDefinition::view` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewDefinition::view`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewDefinitionViewCondition",
@@ -13146,13 +13143,13 @@
       },
       "checks": "The viewConditions of a ViewDefinition are the conditions of its owned ElementFilterMemberships.",
       "ocl": "viewCondition = ownedMembership->\n    selectByKind(ElementFilterMembership).\n    condition",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewDefinition::viewCondition`; API-JSON differential scorecard `*.viewCondition`: 0 equal, 0 different, 13 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewDefinition::viewCondition` on a `ViewDefinition` as `[OperatorExpression]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewDefinition::viewCondition` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewDefinition::viewCondition`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewDefinitionViewRendering",
@@ -13166,13 +13163,13 @@
       },
       "checks": "The viewRendering of a ViewDefinition is the referencedRendering of its owned ViewRenderingMembership, if any.",
       "ocl": "viewRendering =\n    let renderings: OrderedSet(ViewRenderingMembership) =\n        featureMembership->selectByKind(ViewRenderingMembership) in\n    if renderings->isEmpty() then null\n    else renderings->first().referencedRendering\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewDefinition::viewRendering`; API-JSON differential scorecard `*.viewRendering`: 0 equal, 0 different, 35 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewDefinition::viewRendering` on a `ViewDefinition` as `RenderingUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewDefinition::viewRendering` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewDefinition::viewRendering`, the property this row's document entry derives; the api-json export of the probe does not write the property; the rule reads the `featureMembership` the OCL names, so a view inheriting a ViewRenderingMembership answers the inherited rendering where the pinned pilot answers none"
     },
     {
       "name": "deriveViewUsageExposedElement",
@@ -13186,13 +13183,13 @@
       },
       "checks": "The exposedElements of a ViewUsage are those memberElements of the imported Memberships from all the Expose Relationships for which the includeAsExposed operation returns true.",
       "ocl": "exposedElement = ownedImport->selectByKind(Expose).\n    importedMemberships(Set{}).memberElement->\n    select(elm | includeAsExposed(elm))->\n    asOrderedSet()",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewUsage::exposedElement`; API-JSON differential scorecard `*.exposedElement`: 0 equal, 0 different, 87 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewUsage::exposedElement` on a `ViewUsage` as `[PartDefinition]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewUsage::exposedElement` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::exposedElement`, the property this row's document entry derives; the api-json export of the probe does not write the property; a filtered expose brings what its filter package's import selects and its conditions accept (KerML 7.2.5.4), where the pinned pilot answers the unfiltered members and the filter's own condition expression; a view's `filter` reads the metadata the exposed element owns (`includeAsExposed`), so metadata stated `about` it does not admit it, where the pinned pilot answers no element for a `filter @T` view; a filtered import and a package `filter` read the same owned metadata (`Package::includeAsMember`, KerML 8.3.4.13.4), where the pinned pilot applies neither filter to `importedMembership`"
     },
     {
       "name": "deriveViewUsageSatisfiedViewpoint",
@@ -13206,13 +13203,13 @@
       },
       "checks": "The satisfiedViewpoints of a ViewUsage are its ownedRequirements that are composite ViewpointUsages",
       "ocl": "satisfiedViewpoint = ownedRequirement->\n    selectByKind(ViewpointUsage)->\n    select(isComposite)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewUsage::satisfiedViewpoint`; API-JSON differential scorecard `*.satisfiedViewpoint`: 0 equal, 0 different, 2 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewUsage::satisfiedViewpoint` on a `ViewUsage` as `[ViewpointUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewUsage::satisfiedViewpoint` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::satisfiedViewpoint`, the property this row's document entry derives; the api-json export of the probe does not write the property; the rule keeps the composite viewpoints the OCL selects, so a `ref viewpoint` is left out where the pinned pilot includes it"
     },
     {
       "name": "deriveViewUsageViewCondition",
@@ -13226,13 +13223,13 @@
       },
       "checks": "The viewConditions of a ViewUsage are the conditions of its owned ElementFilterMemberships.",
       "ocl": "viewCondition = ownedMembership->\n    selectByKind(ElementFilterMembership).\n    condition",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewUsage::viewCondition`; API-JSON differential scorecard `*.viewCondition`: 0 equal, 0 different, 13 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewUsage::viewCondition` on a `ViewUsage` as `[OperatorExpression]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewUsage::viewCondition` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::viewCondition`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveViewUsageViewRendering",
@@ -13246,13 +13243,13 @@
       },
       "checks": "The viewRendering of a ViewUsage is the referencedRendering of its owned ViewRenderingMembership, if any.",
       "ocl": "viewRendering =\n    let renderings: OrderedSet(ViewRenderingMembership) =\n        featureMembership->selectByKind(ViewRenderingMembership) in\n    if renderings->isEmpty() then null\n    else renderings->first().referencedRendering\n    endif",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewUsage::viewRendering`; API-JSON differential scorecard `*.viewRendering`: 0 equal, 0 different, 35 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/views.sysml`: the metamodel evaluator serves `ViewUsage::viewRendering` on a `ViewUsage` as `RenderingUsage` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewUsage::viewRendering` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `ViewUsage::viewRendering`, the property this row's document entry derives; the api-json export of the probe does not write the property; the rule reads the `featureMembership` the OCL names, so a view inheriting a ViewRenderingMembership answers the inherited rendering where the pinned pilot answers none"
     },
     {
       "name": "deriveViewpointDefinitionViewpointStakeholder",
@@ -13266,13 +13263,13 @@
       },
       "checks": "The viewpointStakeholders of a ViewpointDefinition are the ownedStakeholderParameters of all featureMemberships that are StakeholderMemberships.",
       "ocl": "viewpointStakeholder = framedConcern.featureMemberhsip->\n    selectByKind(StakeholderMembership).\n    ownedStakeholderParameter",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewpointDefinition::viewpointStakeholder`; API-JSON differential scorecard `*.viewpointStakeholder`: 0 equal, 0 different, 5 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureViewpointStakeholders",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `ViewpointDefinition::viewpointStakeholder` on a `ViewpointDefinition` as `[PartUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewpointDefinition::viewpointStakeholder` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the pinned pilot's api-json export of the probe states the same elements"
     },
     {
       "name": "deriveViewpointUsageViewpointStakeholder",
@@ -13286,13 +13283,13 @@
       },
       "checks": "The viewpointStakeholders of a ViewpointUsage are the ownedStakeholderParameters of all featureMemberships that are StakeholderMemberships.",
       "ocl": "viewpointStakeholder = framedConcern.featureMemberhsip->\n    selectByKind(StakeholderMembership).\n    ownedStakeholderParameter",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `ViewpointUsage::viewpointStakeholder`; API-JSON differential scorecard `*.viewpointStakeholder`: 0 equal, 0 different, 5 ours-missing",
+      "implementation": "internal/semantic/metamodel/rules.go:Rules; internal/semantic/metamodel/structure_case_rules.go:Evaluator.structureViewpointStakeholders",
+      "message": "observed over `tools/census/validation/testdata/formal/cases.sysml`: the metamodel evaluator serves `ViewpointUsage::viewpointStakeholder` on a `ViewpointUsage` as `[PartUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`ViewpointUsage::viewpointStakeholder` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; the api-json export of the probe does not write the property; the pinned pilot's api-json export of the probe states the same elements"
     },
     {
       "name": "deriveWhileLoopActionUsageUntilArgument",

@@ -339,13 +339,107 @@ func composesFilterOperands(op ast.OperatorKind) bool {
 
 // compileClassification compiles `@T` and `@@T`. The operand is the element the
 // condition is evaluated for, which the syntax leaves out; an explicit `self`
-// says the same thing, and anything else names another element, which a filter
-// condition cannot reach.
+// says the same thing, and any other operand is a reference judged by its referent.
 func (m *Model) compileClassification(scope *symbols.Scope, e *ast.OperatorExpr) *symbols.FilterPredicate {
-	if len(e.Operands) > 1 || (len(e.Operands) == 1 && !isSelfReference(e.Operands[0])) {
-		return unsupported(spanOf(e), fmt.Sprintf("`%s` in a filter condition classifies the element being filtered, so it takes no left operand", e.Operator))
+	if len(e.Operands) == 0 {
+		return m.classificationPredicate(scope, e)
 	}
-	return m.classificationPredicate(scope, e)
+	reference, ok := e.Operands[0].(*ast.FeatureReference)
+	if len(e.Operands) > 1 || !ok || reference.Name == nil {
+		return unsupported(spanOf(e), fmt.Sprintf("`%s` in a filter condition classifies the element being filtered or one it names", e.Operator))
+	}
+	referent, ok := m.resolver.ResolveQualified(scope, reference.Name)
+	if !ok || referent == nil {
+		if isSelfReference(reference) {
+			// Unresolved where nothing has a `self`, which name resolution reports.
+			return m.classificationPredicate(scope, e)
+		}
+		return unresolvedReference(spanOf(reference), fmt.Sprintf("%s does not resolve", reference.Name.Text()))
+	}
+	if m.IsSelf(referent) {
+		return m.classificationPredicate(scope, e)
+	}
+	return m.compileReferentClassification(scope, e, referent)
+}
+
+// compileReferentClassification compiles `x @ T` and `x @@ T` for a referent that is not the
+// candidate's `self`: one answer for every candidate. `x @@ T` is `x.metadata @ T`, a
+// metadata access, which is always model-level evaluable and reads the named element's own
+// metadata, whatever kind of element it is (KerML 8.3.4.8.15, 8.4.4.9.8 rule 4). `x @ T`
+// holds a feature reference, so x is a feature (8.3.4.8) that evaluates to its value when it
+// has one and otherwise to itself, an element no type classifies (8.4.4.9.8 rule 3, 7.4.9.2).
+func (m *Model) compileReferentClassification(scope *symbols.Scope, e *ast.OperatorExpr, referent *symbols.Symbol) *symbols.FilterPredicate {
+	span := spanOf(e)
+	if resolved, ok := m.resolver.ResolveAliasTarget(referent); ok && resolved != nil {
+		referent = resolved
+	}
+	if e.Operator == ast.OpMetaAt {
+		test := m.classificationPredicate(scope, e)
+		if test.Op != symbols.FilterUnsupported {
+			// The referent's metadata is read per evaluation: the `about` index it comes
+			// from may be partial while a condition is compiled.
+			test.Subject = referent
+		}
+		return test
+	}
+	if !referent.IsFeature() {
+		return unsupported(span, fmt.Sprintf("%s is not a feature, so `@` has no value of it to classify", m.fqnOf(referent)))
+	}
+	if reason, notEvaluable := m.referenceNotEvaluable(referent); notEvaluable {
+		return unsupported(span, reason)
+	}
+	test := m.classificationPredicate(scope, e)
+	if test.Op == symbols.FilterUnsupported {
+		return test
+	}
+	holds := false
+	if usage, ok := referent.Decl.(*ast.Usage); ok && usage.Value != nil {
+		if m.valueReadsItself(referent) {
+			return unsupported(span, fmt.Sprintf("the value of %s reads %s again and is not model-level evaluable", m.fqnOf(referent), m.fqnOf(referent)))
+		}
+		if holds, ok = m.constantClassifiedBy(m.compileCondition(referent.OwnerScope, usage.Value), m.predicateType(test)); !ok {
+			return evaluatorUnsupported(span, operandValueLimitation, nil)
+		}
+	} else if referent.Recorded() && referent.Facts.Modifiers.Has(symbols.ModValued) {
+		// A record keeps that the feature has a value, not the value.
+		return evaluatorUnsupported(span, operandValueLimitation, nil)
+	}
+	return &symbols.FilterPredicate{Op: symbols.FilterConst, Value: boolValue(holds), Span: span}
+}
+
+// operandValueLimitation is the reason `x @ T` reports for a feature whose value is not a
+// literal constant, or is one that T may classify by its magnitude.
+const operandValueLimitation = "the operand of `@` has a value that OpenSysML does not classify in a filter condition"
+
+// scalarValueTypes are the library types of the constants a filter condition folds.
+var scalarValueTypes = map[symbols.FilterValueKind]string{
+	symbols.FilterValueBool:     "ScalarValues::Boolean",
+	symbols.FilterValueInt:      "ScalarValues::Integer",
+	symbols.FilterValueRational: "ScalarValues::Rational",
+	symbols.FilterValueReal:     "ScalarValues::Real",
+	symbols.FilterValueString:   "ScalarValues::String",
+}
+
+// constantClassifiedBy reports whether typ classifies the constant value compiles to: the
+// empty sequence has no value to classify, and a scalar is classified by the supertypes of
+// its library type. ok is false for a value that is no such constant, and for a scalar type
+// outside those supertypes, which may classify the constant by its magnitude (`Natural`).
+func (m *Model) constantClassifiedBy(value *symbols.FilterPredicate, typ *symbols.Symbol) (holds, ok bool) {
+	if value == nil || value.Op != symbols.FilterConst || typ == nil {
+		return false, false
+	}
+	if value.Value.Kind == symbols.FilterValueEmpty {
+		return false, true
+	}
+	scalar := m.libraryTypeByFQN(scalarValueTypes[value.Value.Kind])
+	root := m.libraryTypeByFQN("ScalarValues::ScalarValue")
+	if scalar == nil || root == nil {
+		return false, false
+	}
+	if scalar == typ || m.Conforms(scalar, typ) {
+		return true, true
+	}
+	return false, typ != root && !m.Conforms(typ, root)
 }
 
 // classificationPredicate compiles the test `@T`/`@@T` states, leaving the
@@ -614,6 +708,36 @@ func chainRoot(n ast.Node) ast.Node {
 	}
 }
 
+// valueReadsItself reports whether the value of a feature reads, directly or through the
+// values of the features it names, a feature whose value is still being read.
+func (m *Model) valueReadsItself(feature *symbols.Symbol) bool {
+	reading, read := map[*symbols.Symbol]bool{}, map[*symbols.Symbol]bool{}
+	var visit func(sym *symbols.Symbol) bool
+	visit = func(sym *symbols.Symbol) bool {
+		if reading[sym] {
+			return true
+		}
+		usage, ok := sym.Decl.(*ast.Usage)
+		if !ok || usage.Value == nil || read[sym] {
+			return false
+		}
+		reading[sym] = true
+		cyclic := false
+		ast.Inspect(usage.Value, func(n ast.Node) bool {
+			if ref, ok := n.(*ast.FeatureReference); ok && !cyclic {
+				if target, ok := m.resolveExprTarget(sym.OwnerScope, ref.Name); ok {
+					cyclic = visit(target)
+				}
+			}
+			return !cyclic
+		})
+		delete(reading, sym)
+		read[sym] = true
+		return cyclic
+	}
+	return visit(feature)
+}
+
 func (m *Model) referenceNotEvaluable(sym *symbols.Symbol) (string, bool) {
 	if sym == nil {
 		return "the reference does not resolve", true
@@ -630,8 +754,20 @@ func (m *Model) referenceNotEvaluable(sym *symbols.Symbol) (string, bool) {
 			"%s is featured within type %s and is not model-level evaluable",
 			m.fqnOf(sym), m.fqnOf(owner)), true
 	}
+	featuredBy := fmt.Sprintf("%s is featured by a type and is not model-level evaluable", m.fqnOf(sym))
+	if sym.Recorded() && len(sym.RecordedRelationships(ast.RelFeaturedBy)) != 0 {
+		return featuredBy, true
+	}
 	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok || usage.Value == nil {
+	if !ok {
+		return "", false
+	}
+	for _, rel := range usage.Relationships {
+		if rel.Kind == ast.RelFeaturedBy {
+			return featuredBy, true
+		}
+	}
+	if usage.Value == nil {
 		return "", false
 	}
 	if !m.ModelLevelEvaluable(sym.OwnerScope, usage.Value) {
@@ -706,7 +842,10 @@ func (m *Model) evalPredicate(p *symbols.FilterPredicate, cand *symbols.Symbol) 
 		return p.Value, nil
 
 	case symbols.FilterClassify, symbols.FilterMetaClassify:
-		return boolValue(m.annotatedByType(cand, m.predicateType(p), p.TypeFQN)), nil
+		if p.Subject != nil {
+			cand = m.indexedElement(p.Subject)
+		}
+		return boolValue(m.classifiedByType(cand, m.predicateType(p), p.TypeFQN)), nil
 
 	case symbols.FilterFeature:
 		return m.featureValue(cand, p)
@@ -980,7 +1119,7 @@ func candidateName(cand *symbols.Symbol) string {
 func (m *Model) annotationFeatureValue(cand *symbols.Symbol, p *symbols.FilterPredicate) (symbols.FilterValue, error) {
 	typ := m.predicateType(p)
 	for _, a := range m.annotationsOf(cand) {
-		if !m.annotationConforms(a, typ, p.TypeFQN) {
+		if !a.ownedBy(cand) || !m.annotationConforms(a, typ, p.TypeFQN) {
 			continue
 		}
 		v, ok := a.value(p.Feature)
@@ -1000,20 +1139,28 @@ func (m *Model) annotationFeatureValue(cand *symbols.Symbol, p *symbols.FilterPr
 }
 
 // annotatedBy reports whether the candidate is annotated by metadata conforming
-// to the named type: `@Safety` holds for an element annotated with a metadata
-// type specializing Safety as well as with Safety itself. The candidate's own
-// metaclass counts as such an annotation, which is what makes `@SysML::PartUsage`
-// select the part usages among the candidates. `@@T` tests the same metadata
-// (KerML 1.0 §7.4.9.2: its operand is `x.metadata`, annotations then metaobject).
+// to the named type, however the annotation is stated, or is of that metaclass.
 func (m *Model) annotatedBy(cand *symbols.Symbol, typeFQN string) bool {
-	return m.annotatedByType(cand, m.typeByFQN(typeFQN), typeFQN)
-}
-
-// annotatedByType is annotatedBy for a type already resolved to its element,
-// which a compiled condition carries; typ is nil when the name resolved to none.
-func (m *Model) annotatedByType(cand, typ *symbols.Symbol, typeFQN string) bool {
+	typ := m.typeByFQN(typeFQN)
 	for _, a := range m.annotationsOf(cand) {
 		if m.annotationConforms(a, typ, typeFQN) {
+			return true
+		}
+	}
+	return m.metaclassConformsTo(cand, typ, typeFQN)
+}
+
+// classifiedByType reports whether `@T` holds for the candidate: `@Safety` holds for an
+// element owning metadata of a type specializing Safety as well as of Safety itself. The
+// candidate's own metaclass counts as such metadata, which is what makes `@SysML::PartUsage`
+// select the part usages among the candidates. `@@T` tests the same metadata
+// (KerML 1.0 §7.4.9.2: its operand is `x.metadata`, annotations then metaobject).
+// The metadata read is the candidate's own (KerML 8.3.4.13.4 ownedAnnotation, 8.3.4.8.15
+// ownedElement): an annotation stated `about` it from elsewhere is not among it.
+// typ is nil when the name resolved to none.
+func (m *Model) classifiedByType(cand, typ *symbols.Symbol, typeFQN string) bool {
+	for _, a := range m.annotationsOf(cand) {
+		if a.ownedBy(cand) && m.annotationConforms(a, typ, typeFQN) {
 			return true
 		}
 	}

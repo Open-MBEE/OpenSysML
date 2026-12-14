@@ -298,57 +298,88 @@ func (m Model) renameOccurrences(r *resolve.Resolver, sem *semantics.Model, sym 
 	var elsewhere []Referrer
 	text := m.currentText()
 	for _, doc := range m.workspaceDocuments() {
-		root, rootScope, ok := m.documentRoot(doc)
-		if !ok {
-			continue
-		}
-		_, rewritable := m.inDocument(doc)
-		seen := map[int]bool{}
-		seenReferrers := map[ast.Node]bool{}
-		var found []occurrence
-		refs := resolve.References(root, rootScope)
-		links := map[*ast.QualifiedName]*docplan.ProseReference{}
-		prose, unread := m.proseReferences(r, sem, rootScope, text, sym)
+		found, referrers, unread := m.renameOccurrencesIn(r, sem, sym, ident, doc, text)
 		if unread != nil {
 			return nil, nil, unread
 		}
-		for _, link := range prose {
-			links[link.QN] = &link
-			refs = append(refs, link.Reference)
-		}
-		for _, ref := range refs {
-			if ref.QN == nil {
-				continue
-			}
-			r.ResolveReference(ref)
-			for part, segment := range ref.QN.Parts {
-				if isDeclaration(doc, segment.Span, sym) || segment.Text != ident.Name ||
-					seen[segment.Span.Offset] {
-					continue
-				}
-				// A segment written as an alias name reads the alias membership, so
-				// renaming the alias rewrites it and renaming the target does not.
-				seg, ok := r.PartName(ref.QN, part)
-				if !ok || !symbols.SameElement(NameWritten(sem, seg), sym) {
-					continue
-				}
-				seen[segment.Span.Offset] = true
-				if rewritable {
-					found = append(found, occurrence{RenameOccurrence: RenameOccurrence{Ref: ref, Part: part}, doc: doc, link: links[ref.QN]})
-					continue
-				}
-				referrer, ok := m.referrer(doc, ref, segment.Span.Offset)
-				if ok && !seenReferrers[referrer.node] {
-					seenReferrers[referrer.node] = true
-					elsewhere = append(elsewhere, referrer.referrer())
-				}
-			}
-		}
-		sort.Slice(found, func(a, b int) bool { return found[a].Span().Offset < found[b].Span().Offset })
 		out = append(out, found...)
+		elsewhere = append(elsewhere, referrers...)
 	}
 	sortReferrers(elsewhere)
 	return out, elsewhere, nil
+}
+
+// renameOccurrencesIn is renameOccurrences over one document: its references in source order where
+// the edit may rewrite it, and the declarations spelling the name where it may not.
+func (m Model) renameOccurrencesIn(r *resolve.Resolver, sem *semantics.Model, sym *symbols.Symbol, ident ast.Identification, doc string, text source.Lookup) ([]occurrence, []Referrer, *Error) {
+	root, rootScope, ok := m.documentRoot(doc)
+	if !ok {
+		return nil, nil, nil
+	}
+	_, rewritable := m.inDocument(doc)
+	refs := resolve.References(root, rootScope)
+	links := map[*ast.QualifiedName]*docplan.ProseReference{}
+	prose, unread := m.proseReferences(r, sem, rootScope, text, sym)
+	if unread != nil {
+		return nil, nil, unread
+	}
+	for _, link := range prose {
+		links[link.QN] = &link
+		refs = append(refs, link.Reference)
+	}
+	spelling := renameSpelling{m: m, r: r, sem: sem, sym: sym, name: ident.Name, doc: doc, rewritable: rewritable,
+		links: links, seen: map[int]bool{}, seenReferrers: map[ast.Node]bool{}}
+	for _, ref := range refs {
+		if ref.QN != nil {
+			r.ResolveReference(ref)
+			spelling.note(ref)
+		}
+	}
+	found := spelling.found
+	sort.Slice(found, func(a, b int) bool { return found[a].Span().Offset < found[b].Span().Offset })
+	return found, spelling.elsewhere, nil
+}
+
+// renameSpelling gathers the references of one document spelling the declared name of sym.
+type renameSpelling struct {
+	m          Model
+	r          *resolve.Resolver
+	sem        *semantics.Model
+	sym        *symbols.Symbol
+	name, doc  string
+	rewritable bool
+	links      map[*ast.QualifiedName]*docplan.ProseReference
+
+	seen          map[int]bool
+	seenReferrers map[ast.Node]bool
+	found         []occurrence
+	elsewhere     []Referrer
+}
+
+// note records the segments of ref that spell the name: an occurrence to rewrite, or the
+// declaration referring by it where the document may not be rewritten.
+func (s *renameSpelling) note(ref resolve.Reference) {
+	for part, segment := range ref.QN.Parts {
+		if isDeclaration(s.doc, segment.Span, s.sym) || segment.Text != s.name || s.seen[segment.Span.Offset] {
+			continue
+		}
+		// A segment written as an alias name reads the alias membership, so
+		// renaming the alias rewrites it and renaming the target does not.
+		seg, ok := s.r.PartName(ref.QN, part)
+		if !ok || !symbols.SameElement(NameWritten(s.sem, seg), s.sym) {
+			continue
+		}
+		s.seen[segment.Span.Offset] = true
+		if s.rewritable {
+			s.found = append(s.found, occurrence{RenameOccurrence: RenameOccurrence{Ref: ref, Part: part}, doc: s.doc, link: s.links[ref.QN]})
+			continue
+		}
+		referrer, ok := s.m.referrer(s.doc, ref, segment.Span.Offset)
+		if ok && !s.seenReferrers[referrer.node] {
+			s.seenReferrers[referrer.node] = true
+			s.elsewhere = append(s.elsewhere, referrer.referrer())
+		}
+	}
 }
 
 // currentText reads the notation of every document as the edit holds it: the

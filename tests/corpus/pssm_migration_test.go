@@ -3,6 +3,7 @@
 package corpus
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"os"
@@ -101,7 +102,7 @@ func pssmMigrationCounts(t *testing.T, data []byte) map[string]int {
 	t.Helper()
 
 	const name = "PSSM_TestSuite.xmi"
-	m, err := convert.Migrate(name, data, convert.FormatSysML, migrate.Options{})
+	m, err := convert.Migrate(context.Background(), name, data, convert.FormatSysML, migrate.Options{})
 	var syntax *convert.SyntaxError
 	switch {
 	case errors.As(err, &syntax):

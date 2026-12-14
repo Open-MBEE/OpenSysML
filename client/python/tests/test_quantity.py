@@ -594,5 +594,6 @@ def test_a_library_unit_named_by_element_id_is_not_the_models_unit_of_its_name()
 
     assert feet.to(yards.unit).magnitude == pytest.approx(2.0 / 3.0)
     # ``SI::metre`` is the unit the model declares under the library unit's name.
+    metre = unit("SI::metre")
     with pytest.raises(IncommensurableUnitsError):
-        feet.to(unit("SI::metre"))
+        feet.to(metre)

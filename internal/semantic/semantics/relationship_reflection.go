@@ -49,6 +49,10 @@ func chainNode(target ast.Node) *ast.FeatureChainExpr {
 	if fr, ok := target.(*ast.FeatureReference); ok {
 		target = fr.Name
 	}
+	// A reference a member states by a dotted name (`verify spec.sub;`) is the chain its segments nest as.
+	if name, ok := target.(*ast.QualifiedName); ok {
+		target = dottedTargetChain(name)
+	}
 	chain, _ := target.(*ast.FeatureChainExpr)
 	return chain
 }

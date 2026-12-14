@@ -11,22 +11,28 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
-// drawioChange edits, in the export of the rendering, each cell drawn of leaf that pick admits by its
-// index, and applies the import of the file.
-func drawioChange(t *testing.T, m Model, rendering *view.Rendering, options view.Options, leaf string, inline bool, pick func(int) bool, change func(cell string) string) (*Result, error) {
+// drawioCells names the cells an export draws of leaf that pick admits by their index.
+type drawioCells struct {
+	leaf string
+	pick func(int) bool
+}
+
+// drawioChange edits, in the export of the rendering, each of the cells, and applies the import of
+// the file.
+func drawioChange(t *testing.T, m Model, rendering *view.Rendering, options view.Options, cells drawioCells, inline bool, change func(cell string) string) (*Result, error) {
 	t.Helper()
 	document, exported := drawioExport(t, rendering, options)
 	n := 0
 	for i := range exported.Cells {
-		if cell := &exported.Cells[i]; cell.FQN == leaf {
-			if pick(n) {
+		if cell := &exported.Cells[i]; cell.FQN == cells.leaf {
+			if cells.pick(n) {
 				document = drawioMutate(t, document, cell.ID, change)
 			}
 			n++
 		}
 	}
 	if n == 0 {
-		t.Fatalf("the export draws no cell of %s", leaf)
+		t.Fatalf("the export draws no cell of %s", cells.leaf)
 	}
 	_, imp := drawioImport(t, drawioImporter(t, rendering, options), rendering.View, document)
 	return Apply(m, DrawioOperations(imp, inline))
@@ -46,7 +52,7 @@ func TestStyleAboutOneUsageIsNotTheDeclarations(t *testing.T) {
 		}
 		return strings.Replace(cell, `style="`, `style="fillColor=#FFCC00;`, 1)
 	}
-	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve::seat", true, func(i int) bool { return i == 1 }, recolour)
+	res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve::seat", func(i int) bool { return i == 1 }}, true, recolour)
 	var refusal *Error
 	if !errors.As(err, &refusal) || refusal.Failure != FailureReferencedElsewhere {
 		t.Fatalf("got %v, want the inline recolouring of tank2's seat refused; result %+v", err, res)
@@ -77,7 +83,7 @@ func TestDrawioInlineImportRewritesTheDeclaredAnnotationsAnotherDocumentStates(t
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			m, rendering, options := drawioModelOf(t, loadEditableWorkspace(t, "p.sysml", src, map[string]string{"l.sysml": other}), "P::v")
-			res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", true, func(int) bool { return true }, c.change)
+			res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve", func(int) bool { return true }}, true, c.change)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -204,7 +210,7 @@ func TestDrawioImportClearsOneElementOfTheStyleAViewShares(t *testing.T) {
 	src := usageChainHead + "\tpart def Tank { part valve; }\n\tpart def Plant { part tank1 : Tank; part pump; }\n" +
 		"\tview v : GeneralView { expose Plant::**;\n\t\tmetadata Style about Tank::valve, Plant::pump { fill = \"#00FF00\"; }\n\t}\n}\n"
 	m, rendering, options := drawioModel(t, src, "P::v")
-	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", false, func(int) bool { return true },
+	res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve", func(int) bool { return true }}, false,
 		func(cell string) string { return drawioFill.ReplaceAllString(cell, "") })
 	if err != nil {
 		t.Fatal(err)
@@ -296,7 +302,7 @@ func TestDrawioInlineImportEditsOneMemberOfAStyleStatedOutsideAView(t *testing.T
 	} {
 		t.Run(name, func(t *testing.T) {
 			m, rendering, options := drawioModel(t, src, "P::v")
-			res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", true, func(int) bool { return true }, change)
+			res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve", func(int) bool { return true }}, true, change)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -304,7 +310,7 @@ func TestDrawioInlineImportEditsOneMemberOfAStyleStatedOutsideAView(t *testing.T
 			if !strings.Contains(got, "metadata Style about Plant::pump { fill = \"#00FF00\"; }") || strings.Contains(got, "Tank::valve,") {
 				t.Errorf("the pump did not keep the Style alone:\n%s", got)
 			}
-			if recoloured := strings.Contains(got, "metadata Style about Tank::valve { fill = \"#FFCC00\"; }"); recoloured != (name == "recolour") {
+			if strings.Contains(got, "metadata Style about Tank::valve { fill = \"#FFCC00\"; }") != (name == "recolour") {
 				t.Errorf("the valve's own Style is not as the file shows it:\n%s", got)
 			}
 		})
@@ -338,7 +344,7 @@ func TestDrawioInlineImportRemovesAFillNoOtherStyleRestores(t *testing.T) {
 		}
 		return drawioFill.ReplaceAllString(cell, "")
 	}
-	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", true, func(n int) bool { return n == 1 }, uncolour)
+	res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve", func(n int) bool { return n == 1 }}, true, uncolour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,7 +360,7 @@ func TestDrawioInlineImportUncoloursTheUsageDrawnByTheDeclaredName(t *testing.T)
 		auditStyle("B::valve::seat, Plant::tank2::valve::seat") + auditView + "}\n"
 	m, rendering, options := drawioModel(t, src, "P::v")
 	uncolour := func(cell string) string { return drawioFill.ReplaceAllString(cell, "") }
-	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve::seat", true, func(n int) bool { return n == 0 }, uncolour)
+	res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve::seat", func(n int) bool { return n == 0 }}, true, uncolour)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +381,7 @@ func TestDrawioInlineImportRefusesAnOutlineRemovalAnotherStyleRestores(t *testin
 		}
 		return strings.ReplaceAll(cell, "strokeColor=#FF0000;", "")
 	}
-	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", true, func(n int) bool { return n == 1 }, reset)
+	res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve", func(n int) bool { return n == 1 }}, true, reset)
 	if err == nil {
 		t.Fatalf("the outline was removed for the Style about every tank's valve to restore:\n%s", res.Content)
 	}
@@ -392,7 +398,7 @@ func TestDrawioInlineImportRemovesAnOutlineWithTheStyleThatRestoresIt(t *testing
 		"\tmetadata Style about Plant::tank1::valve { line = \"#FF0000\"; }\n" + auditView + "}\n"
 	m, rendering, options := drawioModel(t, src, "P::v")
 	reset := func(cell string) string { return strings.ReplaceAll(cell, "strokeColor=#FF0000;", "") }
-	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", true, func(n int) bool { return n == 0 }, reset)
+	res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve", func(n int) bool { return n == 0 }}, true, reset)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -410,7 +416,7 @@ func TestDrawioInlineImportRemovesAnOutlineWithTheStyleNamingTheMemberTwice(t *t
 		"\tmetadata Style about Plant::tank1::valve { line = \"#FF0000\"; }\n" + auditView + "}\n"
 	m, rendering, options := drawioModel(t, src, "P::v")
 	reset := func(cell string) string { return strings.ReplaceAll(cell, "strokeColor=#FF0000;", "") }
-	res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", true, func(int) bool { return true }, reset)
+	res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve", func(int) bool { return true }}, true, reset)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -430,7 +436,7 @@ func TestDrawioImportRefusesAnOutlineRemovalAPackageStyleRestores(t *testing.T) 
 		want   string
 	}{{true, "edit them alike"}, {false, "stated outside P::v"}} {
 		m, rendering, options := drawioModel(t, src, "P::v")
-		res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", tc.inline, func(n int) bool { return n == 1 }, reset)
+		res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve", func(n int) bool { return n == 1 }}, tc.inline, reset)
 		if err == nil {
 			t.Fatalf("inline %v: the outline was removed for the Style outside the view to restore:\n%s", tc.inline, res.Content)
 		}
@@ -448,7 +454,7 @@ func TestDrawioImportRewritesTheLayoutAViewStatesForAnExposedUsage(t *testing.T)
 		"\t\tmetadata Layout about Plant::tank::valve { x = 300; y = 200; }\n\t}\n}\n"
 	for _, inline := range []bool{true, false} {
 		m, rendering, options := drawioModel(t, src, "P::v")
-		res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", inline, func(int) bool { return true },
+		res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve", func(int) bool { return true }}, inline,
 			func(c string) string { return drawioShift(c, "x", 40) })
 		if err != nil {
 			t.Fatalf("inline %v: %v", inline, err)
@@ -468,7 +474,7 @@ func TestDrawioImportSplitsTheLayoutAViewStatesForAnExposedUsageAndAnother(t *te
 			"\t\tmetadata Layout about " + about + " { x = 300; y = 200; }\n\t}\n}\n"
 		for _, inline := range []bool{true, false} {
 			m, rendering, options := drawioModel(t, src, "P::v")
-			res, err := drawioChange(t, m, rendering, options, "P::Tank::valve", inline, func(int) bool { return true },
+			res, err := drawioChange(t, m, rendering, options, drawioCells{"P::Tank::valve", func(int) bool { return true }}, inline,
 				func(c string) string { return drawioShift(c, "x", 40) })
 			if err != nil {
 				t.Fatalf("%s, inline %v: %v", about, inline, err)

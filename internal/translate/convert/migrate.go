@@ -44,22 +44,22 @@ const (
 )
 
 // Migrate reads a SysML v1 model in XMI and writes it in the to format. opts
-// carries the migration's augments: an MTIP export whose diagram records lay
-// out the views the migration writes, and the context that stops it between its
+// carries the migration's augments, such as an MTIP export whose diagram records
+// lay out the views the migration writes. A done ctx stops it between its
 // phases; it then fails with the context's own error, unwrapped.
-func Migrate(name string, data []byte, to Format, opts MigrateOptions) (*Migration, error) {
+func Migrate(ctx context.Context, name string, data []byte, to Format, opts MigrateOptions) (*Migration, error) {
 	if !to.Writable() {
 		return nil, &NotWritableError{Format: to, Migrating: true}
 	}
-	result, err := migrate.MigrateOptions(name, data, opts)
-	if gone := contextErr(opts.Context); gone != nil {
+	result, err := migrate.MigrateContext(ctx, name, data, opts)
+	if gone := ctx.Err(); gone != nil {
 		return nil, gone
 	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	out, _, err := convert(name+sysmlExt, result.Notation, FormatSysML, to, false, Options{})
-	if gone := contextErr(opts.Context); gone != nil {
+	if gone := ctx.Err(); gone != nil {
 		return nil, gone
 	}
 	if err != nil {
@@ -68,17 +68,9 @@ func Migrate(name string, data []byte, to Format, opts MigrateOptions) (*Migrati
 	return &Migration{Output: out, Report: result.Report, Results: result.Results, Files: result.Files}, nil
 }
 
-// contextErr is the error of a done context, nil while it is live or absent.
-func contextErr(ctx context.Context) error {
-	if ctx == nil {
-		return nil
-	}
-	return ctx.Err()
-}
-
 // migrateTo writes a SysML v1 model in the to format, without augments.
 func migrateTo(name string, data []byte, to Format) ([]byte, error) {
-	m, err := Migrate(name, data, to, migrate.Options{})
+	m, err := Migrate(context.Background(), name, data, to, migrate.Options{})
 	if err != nil {
 		return nil, err
 	}

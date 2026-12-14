@@ -12,6 +12,9 @@ import (
 	"github.com/andybalholm/brotli"
 )
 
+// errPrefix names the command before each error it writes.
+const errPrefix = "brotli:"
+
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -39,7 +42,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	data, err := os.ReadFile(input) // #nosec G304 -- the asset the caller names
 	if err != nil {
-		fmt.Fprintln(stderr, "brotli:", err)
+		fmt.Fprintln(stderr, errPrefix, err)
 		return 1
 	}
 	path := *output
@@ -48,7 +51,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644) // #nosec G304 G302 -- the output the caller names, a served asset meant to be readable
 	if err != nil {
-		fmt.Fprintln(stderr, "brotli:", err)
+		fmt.Fprintln(stderr, errPrefix, err)
 		return 1
 	}
 	writer := brotli.NewWriterLevel(file, *quality)
@@ -61,7 +64,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		writeErr = closeErr
 	}
 	if writeErr != nil {
-		fmt.Fprintln(stderr, "brotli:", writeErr)
+		fmt.Fprintln(stderr, errPrefix, writeErr)
 		return 1
 	}
 	fmt.Fprintf(stdout, "wrote %s (%d bytes) from %s (%d bytes)\n", path, fileSize(path), input, len(data))

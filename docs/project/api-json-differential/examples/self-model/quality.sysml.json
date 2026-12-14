@@ -11,8 +11,8 @@
       "typeMismatch": 0
     },
     "properties": {
-      "presentEqual": 63436,
-      "presentDifferent": 9826,
+      "presentEqual": 63447,
+      "presentDifferent": 9815,
       "oursMissing": 996,
       "pilotMissing": 3519,
       "absentBoth": 59625,
@@ -23,7 +23,7 @@
     "extensionProperties": 6544,
     "duplicateElements": {
       "ours": 0,
-      "pilot": 28186
+      "pilot": 28198
     },
     "ambiguousKeys": {
       "ours": 0,
@@ -31,7 +31,7 @@
     },
     "unkeyableElements": {
       "ours": 7714,
-      "pilot": 25217
+      "pilot": 25234
     }
   },
   "rows": {
@@ -2043,7 +2043,7 @@
     "RequirementVerificationMembership.owningRelatedElement": [11,0,0,0,0,0,0],
     "RequirementVerificationMembership.owningRelationship": [0,0,0,0,11,0,0],
     "RequirementVerificationMembership.owningType": [11,0,0,0,0,0,0],
-    "RequirementVerificationMembership.referencedConstraint": [0,11,0,0,0,0,0],
+    "RequirementVerificationMembership.referencedConstraint": [11,0,0,0,0,0,0],
     "RequirementVerificationMembership.relatedElement": [11,0,0,0,0,0,0],
     "RequirementVerificationMembership.source": [11,0,0,0,0,0,0],
     "RequirementVerificationMembership.target": [11,0,0,0,0,0,0],

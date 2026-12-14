@@ -100,13 +100,13 @@ func (m *Model) unitsOfKind(unit Unit, declared *symbols.Symbol) func(*symbols.S
 	if m.namesUnitKind(declared) {
 		return func(sym *symbols.Symbol) bool { return m.measuredBy(sym, declared) }
 	}
-	any := func(*symbols.Symbol) bool { return true }
+	every := func(*symbols.Symbol) bool { return true }
 	if unit.Composed() || len(unit.Product.Powers) == 0 || unit.Product.Powers[0].Unit == nil {
-		return any
+		return every
 	}
 	named := unit.Product.Powers[0].Unit
 	if bare, ok := m.coherentUnitOf(unit, nil, false); ok && len(bare.Product.Powers) == 1 && bare.Product.Powers[0].Unit == named {
-		return any
+		return every
 	}
 	kinds := m.unitKindsOf(named)
 	return func(sym *symbols.Symbol) bool {
@@ -129,11 +129,11 @@ func (m *Model) unitKindsOf(unit *symbols.Symbol) []*symbols.Symbol {
 // isUnitDefinition reports whether an attribute definition specializes what every scalar
 // quantity's measurement reference is typed by.
 func (m *Model) isUnitDefinition(typ *symbols.Symbol) bool {
-	any, ok := m.LookupMember(m.libSymbol(fqnScalarQuantityValue), memberMRef)
+	mRef, ok := m.LookupMember(m.libSymbol(fqnScalarQuantityValue), memberMRef)
 	if !ok || typ.Kind != symbols.SymbolAttributeDef {
 		return false
 	}
-	for _, unrestricted := range m.unitTypesOf(any) {
+	for _, unrestricted := range m.unitTypesOf(mRef) {
 		if typ != unrestricted && m.Conforms(typ, unrestricted) {
 			return true
 		}
@@ -145,8 +145,8 @@ func (m *Model) isUnitDefinition(typ *symbols.Symbol) bool {
 // what every scalar quantity's is typed by; `attribute def Q :> ScalarQuantityValue` does not.
 func (m *Model) namesUnitKind(declared *symbols.Symbol) bool {
 	types := m.admittedUnitTypes(declared)
-	if any, ok := m.LookupMember(m.libSymbol(fqnScalarQuantityValue), memberMRef); ok {
-		unrestricted := m.unitTypesOf(any)
+	if mRef, ok := m.LookupMember(m.libSymbol(fqnScalarQuantityValue), memberMRef); ok {
+		unrestricted := m.unitTypesOf(mRef)
 		types = slices.DeleteFunc(types, func(typ *symbols.Symbol) bool { return slices.Contains(unrestricted, typ) })
 	}
 	return len(types) > 0

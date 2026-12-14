@@ -458,7 +458,7 @@ func (fc *funcCompiler) compileSeqCall(n *ast.InvocationExpr, op SeqOp, realAgg 
 			return nil, err
 		}
 		// A CollectionFunctions function is defined over the `elements` of its Collection.
-		if over := i == 0 || (i == 1 && fqn == "CollectionFunctions::containsAll"); over && strings.HasPrefix(fqn, "CollectionFunctions::") {
+		if (i == 0 || (i == 1 && fqn == "CollectionFunctions::containsAll")) && strings.HasPrefix(fqn, "CollectionFunctions::") {
 			v = fc.collectionElementsOf(v)
 		}
 		args[i] = v

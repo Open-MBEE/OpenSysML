@@ -19,6 +19,8 @@ const (
 	checkDepthFlag  = "check-depth"
 	checkStatesFlag = "check-states"
 	checkUnrollFlag = "check-unroll"
+
+	versionHelp = "Show the version and exit"
 )
 
 // doc describes the command for both the terminal help and the man page, so a
@@ -701,6 +703,7 @@ func referenceEnvironment() []usage.Item {
 func solverEnvironment() []usage.Item {
 	return []usage.Item{
 		usage.Entry("OPENSYSML_SMT", "Executable the %check, %explain, %solve, %configure and %optimize commands drive as their SMT solver, speaking SMT-LIB2 on standard input (experimental). Unset looks for z3, then cvc5, on PATH."),
+		usage.Entry("OPENSYSML_SMT_DIALECT", "How the solver is started to read SMT-LIB2 from standard input: z3, cvc5, or stdin for an executable that needs no arguments. Unset, an executable whose name contains z3 or cvc5 is started as that solver and any other with no arguments; another value is refused."),
 		usage.Entry("OPENSYSML_SMT_TIMEOUT", "How long one solver query may take, as a Go duration. Default 10s, after which the verdict is unknown; a check's -check-timeout takes its place for the smt engine's queries."),
 		usage.Entry("OPENSYSML_SMT_CORE_BUDGET", "How long %explain may spend reducing an unsat core to a minimal one, as a Go duration. Default 30s."),
 		usage.Entry("OPENSYSML_SMT_MAX_CONFIGURATIONS", "How many variant selections %configure ... all may report before saying the enumeration was cut short. Default 32."),
@@ -713,8 +716,8 @@ func registerFlags(fs *flag.FlagSet) {
 	const helpUsage = "Show the short help and exit; -help=<topic> shows the options and notes of one topic it lists, -help=all every one"
 	fs.Var(&helpAsked, "help", helpUsage)
 	fs.Var(&helpAsked, "h", helpUsage)
-	fs.BoolVar(&showVersion, "version", false, "Show the version and exit")
-	fs.BoolVar(&showVersion, "v", false, "Show the version and exit")
+	fs.BoolVar(&showVersion, "version", false, versionHelp)
+	fs.BoolVar(&showVersion, "v", false, versionHelp)
 	fs.BoolVar(&showMan, "man", false, "Write this command's manual page, in roff, to stdout and exit")
 
 	fs.Var(&evalExprs, "eval", "Evaluate this expression, against the model when one is loaded, and exit (repeatable)")
@@ -873,10 +876,10 @@ func commonOptions() []usage.Brief {
 		{Name: "state", Text: "Run a state machine"},
 		{Name: "convert", Text: "Convert the model to another format"},
 		{Name: "render", Text: "Render a view"},
-		{Name: "render-document", Text: "Render a document"},
+		{Name: renderDocumentFlag, Text: "Render a document"},
 		{Name: "output", Text: "Write the result to a file, not stdout"},
 		{Name: "json", Text: "Report the checks as JSON"},
-		{Name: "version", Text: "Show the version and exit"},
+		{Name: "version", Text: versionHelp},
 	}
 }
 

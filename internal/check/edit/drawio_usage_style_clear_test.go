@@ -32,7 +32,7 @@ func TestDrawioInlineImportClearsColoursOfOneUsagesMember(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			m, rendering, options := drawioModel(t, strings.Replace(singleUsageStyled, "%s", body, 1), "SingleUsage::v")
-			res, err := drawioChange(t, m, rendering, options, "SingleUsage::S::valve", true, func(int) bool { return true }, uncolour)
+			res, err := drawioChange(t, m, rendering, options, drawioCells{"SingleUsage::S::valve", func(int) bool { return true }}, true, uncolour)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -525,58 +525,74 @@ func (m *Model) expressionMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 
 // ownedExpressionMemberships is the memberships through which sym owns the elements its form gives it.
 func (m *Model) ownedExpressionMemberships(sym *symbols.Symbol) []*symbols.Symbol {
-	var out []*symbols.Symbol
 	if ends := m.synthesizedSuccessionEnds(sym); ends != nil {
 		// A transition's succession owns its two ends through an EndFeatureMembership each (SuccessionEndMembers).
-		for _, end := range ends {
-			out = appendOwningMembership(out, sym, end)
-		}
-	} else if parts := m.acceptParts(sym); parts != nil {
+		return owningMemberships(sym, ends...)
+	}
+	if parts := m.acceptParts(sym); parts != nil {
 		// A trigger's accept owns its payload and receiver parameters, which own their values.
 		members := m.acceptParameters(sym)
 		if sym.Expr.Role == symbols.ExpressionPayload {
 			members = []*symbols.Symbol{parts.parameterValue(sym)}
 		}
-		for _, member := range members {
-			if member != nil {
-				out = appendOwningMembership(out, sym, member)
-			}
-		}
-	} else if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChangeWrapper {
+		return owningMemberships(sym, withoutNil(members)...)
+	}
+	if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionChangeWrapper {
 		// The wrapper owns its condition through a FeatureMembership, then its result.
 		parts := m.expressionPartsOf(sym)
-		out = appendOwningMembership(out, sym, parts.condition)
-		out = appendOwningMembership(out, sym, parts.result)
-	} else if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionBody {
+		return owningMemberships(sym, parts.condition, parts.result)
+	}
+	if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionBody {
 		// The body owns its parameters and members, then its result.
 		parts := m.expressionPartsOf(sym)
-		for _, member := range parts.members {
-			out = appendOwningMembership(out, sym, member)
-		}
+		out := owningMemberships(sym, parts.members...)
 		if parts.result != nil {
 			out = appendOwningMembership(out, sym, parts.result)
 		}
-	} else if parts := m.expressionPartsOf(sym); parts != nil && parts.body != nil {
+		return out
+	}
+	if parts := m.expressionPartsOf(sym); parts != nil && parts.body != nil {
 		// A `{ … }` reference owns its body through a FeatureMembership, then its result.
-		out = appendOwningMembership(out, sym, parts.body)
-		out = appendOwningMembership(out, sym, parts.result)
-	} else if isExpressionSymbol(sym) {
-		out = m.plainExpressionMemberships(sym)
-	} else if features := m.constructorResultFeatures(sym); len(features) > 0 {
-		for _, feature := range features {
-			out = appendOwningMembership(out, sym, feature)
-		}
-	} else if value := m.expressionParameterValue(sym); value != nil {
+		return owningMemberships(sym, parts.body, parts.result)
+	}
+	if isExpressionSymbol(sym) {
+		return m.plainExpressionMemberships(sym)
+	}
+	if features := m.constructorResultFeatures(sym); len(features) > 0 {
+		return owningMemberships(sym, features...)
+	}
+	if value := m.expressionParameterValue(sym); value != nil {
+		return owningMemberships(sym, value)
+	}
+	if value := m.sendParameterValue(sym); value != nil {
+		return owningMemberships(sym, value)
+	}
+	// A control action's parameter owns its value, then the feature an assignment's target nests.
+	var out []*symbols.Symbol
+	if value := m.controlParameterValue(sym); value != nil {
 		out = appendOwningMembership(out, sym, value)
-	} else if value := m.sendParameterValue(sym); value != nil {
-		out = appendOwningMembership(out, sym, value)
-	} else {
-		// A control action's parameter owns its value, then the feature an assignment's target nests.
-		if value := m.controlParameterValue(sym); value != nil {
-			out = appendOwningMembership(out, sym, value)
-		}
-		for _, feature := range m.accessFeatures(sym) {
-			out = appendOwningMembership(out, sym, feature)
+	}
+	for _, feature := range m.accessFeatures(sym) {
+		out = appendOwningMembership(out, sym, feature)
+	}
+	return out
+}
+
+// owningMemberships lists the memberships through which owner owns members, in their order.
+func owningMemberships(owner *symbols.Symbol, members ...*symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, member := range members {
+		out = appendOwningMembership(out, owner, member)
+	}
+	return out
+}
+
+// withoutNil lists the members that are some symbol.
+func withoutNil(members []*symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, member := range members {
+		if member != nil {
+			out = append(out, member)
 		}
 	}
 	return out

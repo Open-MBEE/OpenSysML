@@ -3,7 +3,10 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::capabilities::{upgrade_remedy, CAPABILITY_SYMBOL_ANNOTATING_METADATA};
+use crate::capabilities::{
+    upgrade_remedy, CAPABILITY_SYMBOL_ANNOTATING_METADATA, CAPABILITY_SYMBOL_MEMBERS,
+    CAPABILITY_SYMBOL_MEMBER_DIRECTION,
+};
 use crate::element_properties::{element_property_of, ElementProperty, ExcludedDocument};
 use crate::frame::{
     frame_from_wire, transformation_from_wire, CoordinateFrame, CoordinateTransformation,
@@ -1214,6 +1217,11 @@ pub struct SymbolOptions {
     /// Report every direct and indirect supertype in [`Symbol::all_supertypes`]. Needs the
     /// `symbol_derived_reads` capability.
     pub all_supertypes: bool,
+    /// The id of the type the symbol is read as a member of; empty asks for none. A feature
+    /// then states its direction ([`Symbol::direction`]) relative to that
+    /// type, as KerML `Type::directionOf` gives it: reversed where a conjugated port typing
+    /// lies between. Needs the `symbol_member_direction` capability.
+    pub member_of: String,
 }
 
 impl SymbolOptions {
@@ -1380,6 +1388,16 @@ impl Symbol {
     pub fn model_hash(&self) -> &str {
         &self.model_hash
     }
+    /// The direction a feature states (`in`, `out`, `inout`); empty when it states none. It is
+    /// the direction as written, unless the symbol was read as a member of a type
+    /// ([`SymbolOptions::member_of`], [`Self::member_symbols`]), which gives it relative to
+    /// that type.
+    pub fn direction(&self) -> &str {
+        self.wire
+            .metadata
+            .get("direction")
+            .map_or("", String::as_str)
+    }
     pub(crate) fn connection(&self) -> Connection {
         Connection {
             inner: self.connection.clone(),
@@ -1507,8 +1525,33 @@ impl Symbol {
         &self.excluded_documents
     }
     /// Child symbols, fetched lazily from the service; one it cannot resolve is left out.
+    /// Each is read as this symbol's member, as [`Self::member_symbols`] describes.
     pub fn children(&self) -> Result<Vec<Symbol>, Error> {
         self.fetch_symbols(&self.wire.child_ids)
+    }
+    /// Every member the service listed, own then inherited, fetched lazily; the children where
+    /// it lists none: a service without `symbol_members`, or the root of a document, whose
+    /// declarations are its children. One it cannot resolve is
+    /// left out. Each is read as this symbol's member, so a feature states its direction
+    /// relative to this symbol: reversed where a conjugated port typing lies between
+    /// (`port p : ~P` reads `P`'s `out` feature as `in`). A service without
+    /// `symbol_member_direction` states the declared direction.
+    pub fn member_symbols(&self) -> Result<Vec<Symbol>, Error> {
+        if self.wire.members.is_empty()
+            || !self
+                .connection()
+                .capabilities()
+                .has(CAPABILITY_SYMBOL_MEMBERS)
+        {
+            return self.children();
+        }
+        let ids: Vec<String> = self
+            .wire
+            .members
+            .iter()
+            .map(|member| member.id.clone())
+            .collect();
+        self.fetch_symbols(&ids)
     }
     /// Ids of the metadata usages annotating the symbol: its own prefix and body ones, then
     /// the `about` ones written elsewhere, which [`Self::children`] leaves out.
@@ -1525,12 +1568,17 @@ impl Symbol {
         self.fetch_symbols(&self.wire.annotating_metadata_ids)
     }
     fn fetch_symbols(&self, ids: &[String]) -> Result<Vec<Symbol>, Error> {
+        let mut options = SymbolOptions::element_id();
+        if self
+            .connection()
+            .capabilities()
+            .has(CAPABILITY_SYMBOL_MEMBER_DIRECTION)
+        {
+            options.member_of = self.wire.id.clone();
+        }
         let mut children = Vec::with_capacity(ids.len());
         for id in ids {
-            match self
-                .connection()
-                .get_symbol(&self.model_hash, id, &SymbolOptions::element_id())
-            {
+            match self.connection().get_symbol(&self.model_hash, id, &options) {
                 Ok(child) => children.push(child),
                 Err(Error::Model(_)) => {}
                 Err(error) => return Err(error),

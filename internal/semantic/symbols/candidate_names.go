@@ -472,13 +472,9 @@ func (idx *Index) buildCandidates() *candidateNames {
 	names := &candidateNames{byName: map[string][]candidateName{}, under: map[string][]string{}, targets: map[string][][]string{}}
 	importers := idx.wildcardMeta.keys()
 	sort.Strings(importers)
-	left := false
-	for _, importer := range importers {
-		if slices.ContainsFunc(idx.lastTargets.at(importer), func(imp resolvedImport) bool { return imp.fqn == "" }) {
-			left = true
-			break
-		}
-	}
+	left := slices.ContainsFunc(importers, func(importer string) bool {
+		return slices.ContainsFunc(idx.lastTargets.at(importer), func(imp resolvedImport) bool { return imp.fqn == "" })
+	})
 	if !left {
 		return names
 	}
@@ -486,43 +482,57 @@ func (idx *Index) buildCandidates() *candidateNames {
 	for widened := true; widened; {
 		widened = false
 		for _, importer := range importers {
-			stated, resolved := idx.imports(importer), idx.lastTargets.at(importer)
-			if len(resolved) != len(stated) {
-				continue // not expanded since its imports changed
-			}
-			// Beside an import a filter decides, the namespace's other unresolved imports
-			// are read the same way: the index left them for what that one may bring.
-			decided := len(names.under[importer]) != 0 || idx.recursiveImportDecided(names, importer, look)
-			targets := make([][]string, len(stated))
-			for i, imp := range stated {
-				if resolved[i].fqn == "" {
-					var conditional bool
-					targets[i], conditional = idx.candidateTargets(names, importer, imp.target, look)
-					decided = decided || conditional
-				}
-			}
-			names.targets[importer] = targets
-			for i, imp := range stated {
-				if resolved[i].fqn != "" {
-					widened = idx.carryCandidates(names, importer, resolved[i].fqn, imp) || widened
-					continue
-				}
-				if !decided {
-					continue
-				}
-				for _, target := range targets[i] {
-					if target == importer {
-						continue
-					}
-					for _, child := range idx.importedChildren(target, imp.all) {
-						widened = idx.addCandidate(names, importer, child, imp.private) || widened
-					}
-					widened = idx.carryCandidates(names, importer, target, imp) || widened
-				}
-			}
+			widened = idx.widenCandidates(names, importer, look) || widened
 		}
 	}
 	return names
+}
+
+// widenCandidates adds below importer the candidate names its imports bring as names
+// stands, and reports whether it added any.
+func (idx *Index) widenCandidates(names *candidateNames, importer string, look *targetLookup) bool {
+	stated, resolved := idx.imports(importer), idx.lastTargets.at(importer)
+	if len(resolved) != len(stated) {
+		return false // not expanded since its imports changed
+	}
+	// Beside an import a filter decides, the namespace's other unresolved imports
+	// are read the same way: the index left them for what that one may bring.
+	decided := len(names.under[importer]) != 0 || idx.recursiveImportDecided(names, importer, look)
+	targets := make([][]string, len(stated))
+	for i, imp := range stated {
+		if resolved[i].fqn == "" {
+			var conditional bool
+			targets[i], conditional = idx.candidateTargets(names, importer, imp.target, look)
+			decided = decided || conditional
+		}
+	}
+	names.targets[importer] = targets
+	widened := false
+	for i, imp := range stated {
+		switch {
+		case resolved[i].fqn != "":
+			widened = idx.carryCandidates(names, importer, resolved[i].fqn, imp) || widened
+		case decided:
+			widened = idx.bringCandidates(names, importer, targets[i], imp) || widened
+		}
+	}
+	return widened
+}
+
+// bringCandidates records below importer what an unresolved import may bring from the
+// namespaces it may name: their members, and the candidate names held below them.
+func (idx *Index) bringCandidates(names *candidateNames, importer string, targets []string, imp statedImport) bool {
+	widened := false
+	for _, target := range targets {
+		if target == importer {
+			continue
+		}
+		for _, child := range idx.importedChildren(target, imp.all) {
+			widened = idx.addCandidate(names, importer, child, imp.private) || widened
+		}
+		widened = idx.carryCandidates(names, importer, target, imp) || widened
+	}
+	return widened
 }
 
 // recursiveImportDecided reports whether a filter decides the target of a recursive

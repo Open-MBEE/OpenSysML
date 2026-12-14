@@ -179,7 +179,7 @@ func TestElementPropertiesUnresolvedConnectorEndAnswersResolvedEndsByPosition(t 
 func TestElementPropertiesUnrepresentedSuccessionEndIsUnanswered(t *testing.T) {
 	t.Parallel()
 	r := parseForElementPropertiesWithErrors(t, `package P {
-	action def D { first start; then merge again; then decide; if true then again; else a; action a; then done; }
+	action def D { first start; then action a; action b; perform act { } then b; }
 }`)
 	answered, unanswered := 0, 0
 	for _, member := range r.property("P::D", "ownedMember").Values {

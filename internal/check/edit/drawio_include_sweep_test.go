@@ -103,7 +103,7 @@ func TestDrawioExportRecordsAnIncludeExactlyWhenItChangesTheCells(t *testing.T) 
 			}
 			document, exported := drawioExport(t, including, options)
 			same := record.ReplaceAllString(document, "") == record.ReplaceAllString(without, "")
-			if says := exported.Render == bare.Render; says != same {
+			if (exported.Render == bare.Render) != same {
 				t.Errorf("%s including %s: the cells are the plain export's: %v, yet the record is %q beside the plain %q", viewName, name, same, exported.Render, bare.Render)
 			}
 			// Unedited, the file deletes nothing, whatever the include left out of it or added to it.
