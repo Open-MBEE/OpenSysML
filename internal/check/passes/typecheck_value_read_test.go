@@ -54,3 +54,19 @@ func TestExprTypesAnActionCallAgainOnceItIsChecked(t *testing.T) {
 		}
 	`, "bound-feature-types", "Bound features should have conforming types")
 }
+
+// Features that subset each other in a cycle each read their type from the cycle's other
+// features first: none of them keeps a type, so `b` is not typed by what `a` read through `b`.
+func TestExprTypesASubsettingCycleTheSameForEveryReader(t *testing.T) {
+	const cycle = `attribute s = "x"; attribute t = 1; attribute a :> b, s; attribute b :> a, t; `
+	for _, readers := range []string{
+		"attribute y : ScalarValues::Natural = a; attribute z : ScalarValues::String = b;",
+		"attribute z : ScalarValues::String = b; attribute y : ScalarValues::Natural = a;",
+	} {
+		for _, d := range exprDiags(t, "package P { "+cycle+readers+" }") {
+			if d.Code == codeBindingConnectorTypeConformance {
+				t.Errorf("%s: unexpected %s", readers, d.Message)
+			}
+		}
+	}
+}
