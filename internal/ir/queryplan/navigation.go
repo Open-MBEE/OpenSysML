@@ -94,9 +94,13 @@ func (c *compiler) compileCellOperand(query, owner *symbols.Symbol, node ast.Nod
 	if err != nil {
 		return typedExpression{}, true, err
 	}
+	typ := kind.element
+	if typ == nil {
+		typ = c.model.ScalarSymbol(kind.prim)
+	}
 	return typedExpression{
 		expression:   compiled,
-		types:        symbolSlice(kind.element),
+		types:        symbolSlice(typ),
 		multiplicity: compiled.multiplicity,
 	}, true, nil
 }

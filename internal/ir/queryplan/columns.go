@@ -679,15 +679,11 @@ func (c *compiler) validateColumnOperator(
 			return semantics.PrimUnknown, mismatch()
 		}
 	}
-	for _, kind := range kinds {
-		if kind == semantics.PrimUnknown {
-			return semantics.PrimUnknown, nil
-		}
+	result := semantics.PrimWiden(kinds[0], kinds[1])
+	if expression.Operator == ast.OpDiv {
+		return semantics.PrimWiden(result, semantics.PrimRational), nil
 	}
-	if kinds[0] == semantics.PrimInteger && (len(kinds) == 1 || kinds[1] == semantics.PrimInteger) {
-		return semantics.PrimInteger, nil
-	}
-	return semantics.PrimReal, nil
+	return result, nil
 }
 
 func staticNumeric(kind semantics.PrimType) bool {

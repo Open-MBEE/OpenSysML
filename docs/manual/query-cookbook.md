@@ -895,6 +895,10 @@ For example, if `row.count` is `2`, then `row.count / 3` is `2/3` and
 `row.count / 3 == 0` is false. Equality between Integers and Rationals
 compares their exact values, even when two values round to the same Real.
 
+A traversal's `maxDepth` requires an Integer. Even when `row.count` is `4`,
+`row.count / 2` is a Rational. Supply an Integer depth such as `maxDepth = 2`
+or pass the depth as an Integer query parameter.
+
 Feature references name the declaring definition (`Subsystem::mass`,
 `Element::name`); a row element that lacks the feature makes the expression
 fail with a typed error naming the query, column and row — unless a `??`
