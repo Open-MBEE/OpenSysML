@@ -171,8 +171,44 @@ func (e *executor) builtinSegmentValues(current *symbols.Symbol, last string, ev
 
 // memberPathValuesWithSource walks the path. A last segment spelled "@" unquoted reads the built-in alone; settled marks a built-in read of the element reached, which no other reading may replace.
 func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []source.PathName, evidence bool) (values []Value, reach pathReach, sources []valueSource, overflow *memberOverflow, settled bool, err error) {
+	reached, reach := e.memberPathOwners(sym, segments[:len(segments)-1])
+	if len(reached) == 0 {
+		return nil, reach, nil, nil, false, nil
+	}
+	final := segments[len(segments)-1]
+	last := final.Name
+	explicit := !final.Quoted && query.IsBuiltinAlias(last)
+	present, vacant := false, false
+	for _, current := range reached {
+		read, err := e.lastSegmentValues(current, last, explicit, evidence)
+		if err != nil {
+			return nil, pathAbsent, nil, nil, false, err
+		}
+		vacant = vacant || read.served
+		if !read.ok {
+			continue
+		}
+		if read.declared && overflow == nil {
+			overflow = e.memberOverflowOf(current, last, len(read.values))
+		}
+		present = true
+		values = append(values, read.values...)
+		sources = append(sources, sourcesOf(len(read.values), read.source)...)
+	}
+	if !present {
+		if vacant {
+			return nil, pathVacant, nil, nil, true, nil
+		}
+		return nil, pathAbsent, nil, nil, false, nil
+	}
+	return values, pathPresent, sources, overflow, false, nil
+}
+
+// memberPathOwners walks every segment before the last: the elements reached, or none and
+// whether a segment was known and empty (pathVacant) or unknown (pathAbsent).
+func (e *executor) memberPathOwners(sym *symbols.Symbol, segments []source.PathName) ([]*symbols.Symbol, pathReach) {
 	reached := []*symbols.Symbol{sym}
-	for _, segment := range segments[:len(segments)-1] {
+	for _, segment := range segments {
 		var next []*symbols.Symbol
 		known := false
 		for _, current := range reached {
@@ -182,63 +218,60 @@ func (e *executor) memberPathValuesWithSource(sym *symbols.Symbol, segments []so
 		}
 		if len(next) == 0 {
 			if known {
-				return nil, pathVacant, nil, nil, false, nil
+				return nil, pathVacant
 			}
-			return nil, pathAbsent, nil, nil, false, nil
+			return nil, pathAbsent
 		}
 		reached = next
 	}
-	final := segments[len(segments)-1]
-	last := final.Name
-	explicit := !final.Quoted && query.IsBuiltinAlias(last)
-	present, vacant := false, false
-	for _, current := range reached {
-		var found []Value
-		var ok bool
-		var err error
-		source := sourceBuiltin
-		if !explicit {
-			found, ok, err = e.declaredFeatureValues(current, last)
-			source = e.shadowFeatureSource(current, last)
-		}
+	return reached, pathPresent
+}
+
+// lastSegmentRead is one element's reading of a path's last segment: its values and their
+// source when ok, whether a declared feature gave them, whether the built-in served none.
+type lastSegmentRead struct {
+	values   []Value
+	source   valueSource
+	ok       bool
+	declared bool
+	served   bool
+}
+
+// lastSegmentValues reads a path's last segment on current: the declared feature, else the
+// metaclass reading, else the built-in, which alone answers an explicit built-in alias.
+func (e *executor) lastSegmentValues(current *symbols.Symbol, last string, explicit, evidence bool) (lastSegmentRead, error) {
+	var read lastSegmentRead
+	var err error
+	if !explicit {
+		read.values, read.ok, err = e.declaredFeatureValues(current, last)
 		if err != nil {
-			return nil, pathAbsent, nil, nil, false, err
+			return read, err
 		}
-		if ok {
-			if m, _ := e.context.Model.LookupMember(current, last); m != nil && overflow == nil && e.exceedsMultiplicity(m, len(found)) {
-				overflow = &memberOverflow{member: m, count: len(found)}
-			}
-		} else {
-			if !explicit {
-				found, ok, err = e.metaclassSegmentValues(current, last)
-				if err != nil {
-					return nil, pathAbsent, nil, nil, false, err
-				}
-				source = e.memberPathSegmentSource(current, last)
-			}
-			if !ok {
-				var served bool
-				found, ok, served, err = e.builtinSegmentValues(current, last, evidence)
-				if err != nil {
-					return nil, pathAbsent, nil, nil, false, err
-				}
-				vacant = vacant || served
-				source = sourceBuiltin
-			}
+		if read.ok {
+			read.declared, read.source = true, e.shadowFeatureSource(current, last)
+			return read, nil
 		}
-		if ok {
-			present = true
-			values = append(values, found...)
-			sources = append(sources, sourcesOf(len(found), source)...)
+		read.values, read.ok, err = e.metaclassSegmentValues(current, last)
+		if err != nil {
+			return read, err
+		}
+		if read.ok {
+			read.source = e.memberPathSegmentSource(current, last)
+			return read, nil
 		}
 	}
-	if !present {
-		if vacant {
-			return nil, pathVacant, nil, nil, true, nil
-		}
-		return nil, pathAbsent, nil, nil, false, nil
+	read.values, read.ok, read.served, err = e.builtinSegmentValues(current, last, evidence)
+	read.source = sourceBuiltin
+	return read, err
+}
+
+// memberOverflowOf is the overflow of count values read for current's member of that name,
+// nil when its multiplicity admits them.
+func (e *executor) memberOverflowOf(current *symbols.Symbol, last string, count int) *memberOverflow {
+	if m, _ := e.context.Model.LookupMember(current, last); m != nil && e.exceedsMultiplicity(m, count) {
+		return &memberOverflow{member: m, count: count}
 	}
-	return values, pathPresent, sources, overflow, false, nil
+	return nil
 }
 
 // exceedsMultiplicity reports whether count values are more than member's governing multiplicity admits.

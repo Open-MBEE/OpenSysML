@@ -148,9 +148,6 @@ type Options struct {
 	// WithoutGraphviz records that no Graphviz draws DOT for this render, so a
 	// positioned diagram is written as Mermaid, the output stating so.
 	WithoutGraphviz bool
-	// Context stops the document's planning and queries once it is done, and Render then
-	// fails wrapping the context's error. Nil never stops them.
-	Context context.Context
 }
 
 // Rendered is one document's text in one form and the file a set rendered in
@@ -163,16 +160,12 @@ type Rendered struct {
 // Evaluate compiles sym's document definition and evaluates its queries in
 // qctx, over the objects qctx holds: the document tree every form is written from.
 func Evaluate(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText) (*docir.Document, error) {
-	return evaluate(qctx, sym, text, queryexec.Options{})
+	return evaluate(context.Background(), qctx, sym, text)
 }
 
-func evaluate(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText, options queryexec.Options) (*docir.Document, error) {
+func evaluate(ctx context.Context, qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText) (*docir.Document, error) {
 	if !docplan.IsDocumentDefinition(qctx.Index, qctx.Model, sym) {
 		return nil, &NotDocumentError{Name: symbols.FQNOf(sym)}
-	}
-	ctx := options.Context
-	if ctx == nil {
-		ctx = context.Background()
 	}
 	plan, err := docplan.CompileContext(ctx, qctx.Index, qctx.Model, qctx.Resolver, sym)
 	if err != nil {
@@ -182,12 +175,18 @@ func evaluate(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText,
 	if err != nil {
 		return nil, err
 	}
-	return docir.EvaluateLinked(plan, siblings, qctx, options, text)
+	return docir.EvaluateLinked(plan, siblings, qctx, queryexec.Options{Stop: ctx.Err}, text)
 }
 
 // Render evaluates sym's document and writes it in opts.Form, linking the
 // model's other documents by the files a set in that form writes them to.
 func Render(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText, opts Options) (Rendered, error) {
+	return RenderContext(context.Background(), qctx, sym, text, opts)
+}
+
+// RenderContext is Render stopped by ctx: once it is done, the document's planning and
+// queries stop and the error wraps the context's.
+func RenderContext(ctx context.Context, qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText, opts Options) (Rendered, error) {
 	form := opts.Form
 	if form == "" {
 		form = FormMarkdown
@@ -195,14 +194,12 @@ func Render(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText, o
 	if !slices.Contains(Forms(), form) {
 		return Rendered{}, &UnknownFormError{Form: string(opts.Form)}
 	}
-	document, err := evaluate(qctx, sym, text, queryexec.Options{Context: opts.Context})
+	document, err := evaluate(ctx, qctx, sym, text)
 	if err != nil {
 		return Rendered{}, err
 	}
-	if opts.Context != nil {
-		if err := opts.Context.Err(); err != nil {
-			return Rendered{}, err
-		}
+	if err := ctx.Err(); err != nil {
+		return Rendered{}, err
 	}
 	files, err := Files(Names(qctx.Index, qctx.Model), form.extension())
 	if err != nil {

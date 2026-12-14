@@ -504,7 +504,7 @@ func (w *plantumlWriter) writeStateNode(node *Node, depth int, starts map[string
 	}
 	for _, child := range node.Children {
 		for _, edge := range starts[child.ID] {
-			w.writeArrow(indent+"  ", "[*]", edge.To, plantumlArrow(edge.Kind), edge.Label, Origin{}, "", false)
+			w.writeArrow(indent+"  ", plantumlArrowSpec{from: "[*]", to: edge.To, arrow: plantumlArrow(edge.Kind), label: edge.Label})
 		}
 	}
 	fmt.Fprintf(&w.b, "%s}\n", indent)
@@ -577,26 +577,35 @@ func (w *plantumlWriter) writeEdge(edge Edge) {
 	w.writeArrowEdge(edge, from, to, false)
 }
 
+// plantumlArrowSpec is one arrow statement: its two aliases, the arrow between them, its
+// text, and the element it links to; sequence marks a sequence diagram's message.
+type plantumlArrowSpec struct {
+	from, to, arrow, label string
+	origin                 Origin
+	elementID              string
+	sequence               bool
+}
+
 // writeArrow writes one arrow statement between two aliases.
-func (w *plantumlWriter) writeArrow(indent, from, to, arrow, label string, origin Origin, elementID string, sequence bool) {
+func (w *plantumlWriter) writeArrow(indent string, a plantumlArrowSpec) {
 	link := ""
-	if url, ok := w.links.URL(origin, elementID); ok {
+	if url, ok := w.links.URL(a.origin, a.elementID); ok {
 		link = " [[" + url + "]]"
 	}
-	if label == "" {
-		if link != "" && !sequence {
-			fmt.Fprintf(&w.b, "%s%s %s %s :%s\n", indent, from, arrow, to, link)
+	if a.label == "" {
+		if link != "" && !a.sequence {
+			fmt.Fprintf(&w.b, "%s%s %s %s :%s\n", indent, a.from, a.arrow, a.to, link)
 			return
 		}
-		fmt.Fprintf(&w.b, "%s%s %s %s%s\n", indent, from, arrow, to, link)
+		fmt.Fprintf(&w.b, "%s%s %s %s%s\n", indent, a.from, a.arrow, a.to, link)
 		return
 	}
-	edgeText := plantumlEdgeText(w.kind, label)
-	if sequence && link != "" {
-		fmt.Fprintf(&w.b, "%s%s %s %s :%s %s\n", indent, from, arrow, to, link, edgeText)
+	edgeText := plantumlEdgeText(w.kind, a.label)
+	if a.sequence && link != "" {
+		fmt.Fprintf(&w.b, "%s%s %s %s :%s %s\n", indent, a.from, a.arrow, a.to, link, edgeText)
 		return
 	}
-	fmt.Fprintf(&w.b, "%s%s %s %s : %s%s\n", indent, from, arrow, to, edgeText, link)
+	fmt.Fprintf(&w.b, "%s%s %s %s : %s%s\n", indent, a.from, a.arrow, a.to, edgeText, link)
 }
 
 // writeArrowEdge writes an edge as an arrow between its ends, an end name set
@@ -615,7 +624,7 @@ func (w *plantumlWriter) writeArrowEdge(edge Edge, from, to string, sequence boo
 	if edge.ToLabel != "" {
 		to = plantumlQuote(plantumlEdgeText(w.kind, edge.ToLabel)) + " " + to
 	}
-	w.writeArrow("", from, to, arrow, edge.Label, edge.Origin, edge.ElementID, sequence)
+	w.writeArrow("", plantumlArrowSpec{from: from, to: to, arrow: arrow, label: edge.Label, origin: edge.Origin, elementID: edge.ElementID, sequence: sequence})
 }
 
 // plantumlUnranked is arrow ranking nothing: an edge against the ranks, laid out

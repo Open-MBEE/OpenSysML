@@ -619,39 +619,6 @@ func (f *DrawioFile) pageView() string {
 // nested cell's Geometry is absolute like a Layout's coordinates.
 func (f *DrawioFile) resolveGeometry() error {
 	resolved := map[string]bool{}
-	var resolve func(cell *DrawioCell, chain int) error
-	resolve = func(cell *DrawioCell, chain int) error {
-		if resolved[cell.ID] || !cell.Vertex || !cell.HasGeometry {
-			return nil
-		}
-		if chain > len(f.Cells) {
-			return fmt.Errorf("cell %s: its parents form a cycle", cell.ID)
-		}
-		parent := f.byID[cell.Parent]
-		if parent == nil {
-			if cell.Parent != "1" && cell.Parent != "0" {
-				if _, known := f.byID[cell.Parent]; !known {
-					return fmt.Errorf("cell %s has parent %q, which is no cell", cell.ID, cell.Parent)
-				}
-			}
-			resolved[cell.ID] = true
-			return nil
-		}
-		if err := resolve(parent, chain+1); err != nil {
-			return err
-		}
-		if parent.Vertex && parent.HasGeometry {
-			if cell.Relative {
-				cell.Fraction = Point{X: cell.Geometry.X, Y: cell.Geometry.Y}
-				cell.Geometry.X = cell.Fraction.X*parent.Geometry.Width + cell.Offset.X
-				cell.Geometry.Y = cell.Fraction.Y*parent.Geometry.Height + cell.Offset.Y
-			}
-			cell.Geometry.X += parent.Geometry.X
-			cell.Geometry.Y += parent.Geometry.Y
-		}
-		resolved[cell.ID] = true
-		return nil
-	}
 	ids := make([]string, 0, len(f.Cells))
 	for i := range f.Cells {
 		ids = append(ids, f.Cells[i].ID)
@@ -659,20 +626,68 @@ func (f *DrawioFile) resolveGeometry() error {
 	sort.Strings(ids)
 	for _, id := range ids {
 		cell := f.byID[id]
-		// An element's cell is placed by its box: one with none, or of no extent, places nothing a view can draw.
-		if cell.Vertex && cell.FQN != "" && !cell.Relative {
-			if !cell.HasGeometry {
-				return fmt.Errorf("cell %s: no geometry to place %s by", cell.ID, cell.FQN)
-			}
-			if cell.Geometry.Width == 0 || cell.Geometry.Height == 0 {
-				return fmt.Errorf("cell %s: geometry: the width and height of %s must not be 0", cell.ID, cell.FQN)
-			}
+		if err := cell.placeable(); err != nil {
+			return err
 		}
-		if err := resolve(cell, 0); err != nil {
+		if err := f.resolveCell(cell, 0, resolved); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// placeable reports an element's cell with no box to place it by: one with none, or of no
+// extent, places nothing a view can draw.
+func (cell *DrawioCell) placeable() error {
+	if !cell.Vertex || cell.FQN == "" || cell.Relative {
+		return nil
+	}
+	if !cell.HasGeometry {
+		return fmt.Errorf("cell %s: no geometry to place %s by", cell.ID, cell.FQN)
+	}
+	if cell.Geometry.Width == 0 || cell.Geometry.Height == 0 {
+		return fmt.Errorf("cell %s: geometry: the width and height of %s must not be 0", cell.ID, cell.FQN)
+	}
+	return nil
+}
+
+// resolveCell makes one cell's box absolute, its containers' first; chain counts the
+// containers above the cell the resolution started at.
+func (f *DrawioFile) resolveCell(cell *DrawioCell, chain int, resolved map[string]bool) error {
+	if resolved[cell.ID] || !cell.Vertex || !cell.HasGeometry {
+		return nil
+	}
+	if chain > len(f.Cells) {
+		return fmt.Errorf("cell %s: its parents form a cycle", cell.ID)
+	}
+	parent := f.byID[cell.Parent]
+	if parent == nil {
+		if _, known := f.byID[cell.Parent]; !known && cell.Parent != "1" && cell.Parent != "0" {
+			return fmt.Errorf("cell %s has parent %q, which is no cell", cell.ID, cell.Parent)
+		}
+		resolved[cell.ID] = true
+		return nil
+	}
+	if err := f.resolveCell(parent, chain+1, resolved); err != nil {
+		return err
+	}
+	if parent.Vertex && parent.HasGeometry {
+		cell.offsetBy(parent)
+	}
+	resolved[cell.ID] = true
+	return nil
+}
+
+// offsetBy moves a cell's box by its container's; a relative cell's is first read as a
+// fraction of the container's extent.
+func (cell *DrawioCell) offsetBy(parent *DrawioCell) {
+	if cell.Relative {
+		cell.Fraction = Point{X: cell.Geometry.X, Y: cell.Geometry.Y}
+		cell.Geometry.X = cell.Fraction.X*parent.Geometry.Width + cell.Offset.X
+		cell.Geometry.Y = cell.Fraction.Y*parent.Geometry.Height + cell.Offset.Y
+	}
+	cell.Geometry.X += parent.Geometry.X
+	cell.Geometry.Y += parent.Geometry.Y
 }
 
 // drawioBoxOf reads x, y, width and height attributes, each 0 when absent.
@@ -746,16 +761,16 @@ func (f *DrawioFile) roles() Roles {
 // renderOptions is the one record of render options the page's semantic cells agree on,
 // the page's own when it has none left.
 func (f *DrawioFile) renderOptions() string {
-	render, any := f.pageRender, false
+	render, seen := f.pageRender, false
 	for i := range f.Cells {
 		cell := &f.Cells[i]
 		if cell.Kind == "" {
 			continue
 		}
-		if any && cell.Render != render {
+		if seen && cell.Render != render {
 			return ""
 		}
-		render, any = cell.Render, true
+		render, seen = cell.Render, true
 	}
 	return render
 }
