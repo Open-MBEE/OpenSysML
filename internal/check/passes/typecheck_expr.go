@@ -26,7 +26,7 @@ type exprChecker struct {
 	diags []diag.Diagnostic
 	// chaining guards the type of a feature read through a chain against a
 	// feature whose value names itself, directly or through another feature.
-	chaining map[*symbols.Symbol]bool
+	chaining *valueChain
 	// walkMembers checks the declarations an expression body owns, which are
 	// members of the body's own scope (F64); bodiesChecked keeps one body from
 	// being checked twice when its type is inferred more than once.
@@ -633,14 +633,33 @@ func (ec *exprChecker) featurePrimType(sym *symbols.Symbol) semantics.PrimType {
 	if prim := ec.model.PrimTypeOf(sym); prim != semantics.PrimUnknown {
 		return prim
 	}
-	if !sym.IsFeature() || ec.chaining[sym] {
+	if !sym.IsFeature() {
 		return semantics.PrimUnknown
 	}
-	if ec.chaining == nil {
-		ec.chaining = make(map[*symbols.Symbol]bool)
+	if prim, ok := ec.typings().values[sym]; ok {
+		return prim
 	}
-	ec.chaining[sym] = true
-	defer delete(ec.chaining, sym)
+	if ec.chaining == nil {
+		ec.chaining = &valueChain{depths: make(map[*symbols.Symbol]int)}
+	}
+	if !ec.chaining.enter(sym) {
+		return semantics.PrimUnknown
+	}
+	// A call is selected among actions only once its action usage is checked (markPerformed).
+	if u, ok := sym.Decl.(*ast.Usage); ok {
+		if inv := u.PerformedInvocation(); inv != nil && !ec.performed[inv] {
+			ec.chaining.distrust(1)
+		}
+	}
+	prim := ec.valuePrimType(sym)
+	if ec.chaining.leave(sym) {
+		ec.typings().values[sym] = prim
+	}
+	return prim
+}
+
+// valuePrimType is the scalar type of sym's value, else of the features it redefines or subsets.
+func (ec *exprChecker) valuePrimType(sym *symbols.Symbol) semantics.PrimType {
 	if value := typingValue(sym); value != nil {
 		// The value is checked in its declaring scope; this only reads its type,
 		// so no diagnostic is raised once per reader.
@@ -657,6 +676,46 @@ func (ec *exprChecker) featurePrimType(sym *symbols.Symbol) semantics.PrimType {
 		}
 	}
 	return semantics.PrimUnknown
+}
+
+// valueChain is the features whose types are being read from their values, outermost first.
+type valueChain struct {
+	depths map[*symbols.Symbol]int
+	// provisional holds, for the feature at each depth, whether its type is not to be kept.
+	provisional []bool
+}
+
+// reading reports whether a feature's type is being read from its value.
+func (c *valueChain) reading() bool {
+	return c != nil && len(c.depths) > 0
+}
+
+// enter adds sym to the chain, or reports false when the chain already holds it: the types
+// of sym and of the features read under it then depend on where the cycle was entered.
+func (c *valueChain) enter(sym *symbols.Symbol) bool {
+	if depth, held := c.depths[sym]; held {
+		c.distrust(depth)
+		return false
+	}
+	c.provisional = append(c.provisional, false)
+	c.depths[sym] = len(c.provisional)
+	return true
+}
+
+// distrust marks the type of every feature being read at depth or deeper as not to be kept.
+func (c *valueChain) distrust(depth int) {
+	for i := depth - 1; i < len(c.provisional); i++ {
+		c.provisional[i] = true
+	}
+}
+
+// leave removes sym, the innermost feature, and reports whether its type is to be kept.
+func (c *valueChain) leave(sym *symbols.Symbol) bool {
+	last := len(c.provisional) - 1
+	keep := !c.provisional[last]
+	c.provisional = c.provisional[:last]
+	delete(c.depths, sym)
+	return keep
 }
 
 // typingValue is the value that types a usage declaring no type of its own (KerML §8.3.3.3
