@@ -62,6 +62,9 @@ pub const CAPABILITY_EVALUATE_SUBJECT: &str = "evaluate_subject";
 pub const CAPABILITY_SYMBOL_ATTRIBUTES: &str = "symbol_attributes";
 /// Populated `SymbolInfo.members`: every member, own and inherited, with its provenance.
 pub const CAPABILITY_SYMBOL_MEMBERS: &str = "symbol_members";
+/// `GetSymbolRequest.member_of` honoured: a feature's direction stated relative to the type it
+/// is read as a member of.
+pub const CAPABILITY_SYMBOL_MEMBER_DIRECTION: &str = "symbol_member_direction";
 /// `GetSymbolRequest.resolve_name` honoured; without it every id is read as one the service reported.
 pub const CAPABILITY_SYMBOL_NAME_RESOLUTION: &str = "symbol_name_resolution";
 /// Populated `SymbolInfo.annotating_metadata_ids`: the metadata usages annotating a symbol.

@@ -130,7 +130,7 @@ public final class Model {
   private final Optional<String> unitSystem;
 
   Model(Connection connection, String hash, List<Symbol> roots, List<Diagnostic> parseDiagnostics) {
-    this(connection, hash, roots, parseDiagnostics, List.of(), List.of(), Optional.empty(), Optional.empty());
+    this(connection, hash, roots, parseDiagnostics, List.of(), List.of());
   }
 
   Model(
@@ -139,7 +139,7 @@ public final class Model {
       List<Symbol> roots,
       List<Diagnostic> parseDiagnostics,
       List<String> documents) {
-    this(connection, hash, roots, parseDiagnostics, documents, List.of(), Optional.empty(), Optional.empty());
+    this(connection, hash, roots, parseDiagnostics, documents, List.of());
   }
 
   Model(
@@ -149,24 +149,24 @@ public final class Model {
       List<Diagnostic> parseDiagnostics,
       List<String> documents,
       List<String> affected) {
-    this(connection, hash, roots, parseDiagnostics, documents, affected, Optional.empty(), Optional.empty());
-  }
-
-  private Model(
-      Connection connection,
-      String hash,
-      List<Symbol> roots,
-      List<Diagnostic> parseDiagnostics,
-      List<String> documents,
-      List<String> affected,
-      Optional<String> engine,
-      Optional<String> unitSystem) {
     this.connection = connection;
     this.hash = hash;
     this.roots = List.copyOf(roots);
     this.parseDiagnostics = List.copyOf(parseDiagnostics);
     this.documents = List.copyOf(documents);
     this.affected = List.copyOf(affected);
+    this.engine = Optional.empty();
+    this.unitSystem = Optional.empty();
+  }
+
+  /** The same model as {@code base}, bound to an engine and a unit system. */
+  private Model(Model base, Optional<String> engine, Optional<String> unitSystem) {
+    this.connection = base.connection;
+    this.hash = base.hash;
+    this.roots = base.roots;
+    this.parseDiagnostics = base.parseDiagnostics;
+    this.documents = base.documents;
+    this.affected = base.affected;
     this.engine = engine;
     this.unitSystem = unitSystem;
   }
@@ -317,8 +317,7 @@ public final class Model {
     if (engine.equals(EXPLORE)) {
       connection.capabilities().require(Capabilities.SCHEDULE_EXPLORE);
     }
-    return new Model(
-        connection, hash, roots, parseDiagnostics, documents, affected, Optional.of(engine), unitSystem);
+    return new Model(this, Optional.of(engine), unitSystem);
   }
 
   /**
@@ -343,8 +342,7 @@ public final class Model {
   public Model withUnitSystem(String unitSystem) {
     Objects.requireNonNull(unitSystem, "unitSystem");
     connection.capabilities().require(Capabilities.UNIT_SYSTEM);
-    return new Model(
-        connection, hash, roots, parseDiagnostics, documents, affected, engine, Optional.of(unitSystem));
+    return new Model(this, engine, Optional.of(unitSystem));
   }
 
   /**
@@ -412,7 +410,8 @@ public final class Model {
    * @return the symbol
    * @throws ModelException if the model declares no such symbol
    * @throws CapabilityException if library members are asked of a service without {@code
-   *     symbol_members}, which would ignore the request
+   *     symbol_members}, derived reads of one without {@code symbol_derived_reads}, or a member's
+   *     direction of one without {@code symbol_member_direction}, which would ignore the request
    * @throws ServiceException if the service does not hold this model
    */
   public Symbol symbol(String symbolId, SymbolOptions options) {
@@ -442,7 +441,8 @@ public final class Model {
    * @param options what to ask for, as {@link #symbol(String, SymbolOptions)} takes them
    * @return the symbol, or empty
    * @throws CapabilityException if library members are asked of a service without {@code
-   *     symbol_members}, or derived reads of one without {@code symbol_derived_reads}
+   *     symbol_members}, derived reads of one without {@code symbol_derived_reads}, or a member's
+   *     direction of one without {@code symbol_member_direction}
    * @throws ServiceException if the service does not hold this model
    */
   public Optional<Symbol> findSymbol(String symbolId, SymbolOptions options) {
@@ -450,6 +450,39 @@ public final class Model {
     return response.getError().isEmpty()
         ? Optional.of(Protos.symbol(response))
         : Optional.empty();
+  }
+
+  /**
+   * The members of a symbol as symbols, own then inherited, each fetched by the id {@link
+   * Symbol#members()} lists it under; the owned ones ({@link Symbol#childIds()}) where it lists
+   * none: a service without {@code symbol_members}, or the root of a document, whose declarations
+   * are its children. A member the service does not resolve
+   * is left out.
+   *
+   * <p>Each is read as the symbol's member, so a feature states its direction relative to the
+   * symbol: reversed where a conjugated port typing lies between ({@code port p : ~P} reads
+   * {@code P}'s {@code out} feature as {@code in}). A service without {@code
+   * symbol_member_direction} states the declared direction.
+   *
+   * @param symbol the symbol whose members to fetch, as this model answered it
+   * @return the member symbols
+   * @throws ServiceException if the service does not hold this model
+   */
+  public List<Symbol> members(Symbol symbol) {
+    Objects.requireNonNull(symbol, "symbol");
+    List<String> ids =
+        connection.capabilities().has(Capabilities.SYMBOL_MEMBERS) && !symbol.members().isEmpty()
+            ? symbol.members().stream().map(Symbol.Member::id).toList()
+            : symbol.childIds();
+    SymbolOptions options = SymbolOptions.defaults().lookup(Lookup.ELEMENT_ID);
+    if (connection.capabilities().has(Capabilities.SYMBOL_MEMBER_DIRECTION)) {
+      options = options.asMemberOf(symbol.id());
+    }
+    List<Symbol> members = new ArrayList<>(ids.size());
+    for (String id : ids) {
+      findSymbol(id, options).ifPresent(members::add);
+    }
+    return List.copyOf(members);
   }
 
   /**
@@ -2489,7 +2522,7 @@ public final class Model {
    */
   public DiagramImportResult importDiagram(String drawio, DiagramImportOptions options) {
     Objects.requireNonNull(drawio, "drawio");
-    Objects.requireNonNull(options, "options");
+    Objects.requireNonNull(options, NAME_OPTIONS);
     connection.capabilities().require(Capabilities.IMPORT_DIAGRAM);
     if (options.structure()) {
       connection.capabilities().require(Capabilities.IMPORT_DIAGRAM_STRUCTURE);
@@ -2616,6 +2649,9 @@ public final class Model {
     if (options.includeLibraryMembers()) {
       connection.capabilities().require(Capabilities.SYMBOL_MEMBERS);
     }
+    if (!options.memberOf().isEmpty()) {
+      connection.capabilities().require(Capabilities.SYMBOL_MEMBER_DIRECTION);
+    }
     if (options.derives()) {
       connection.capabilities().require(Capabilities.SYMBOL_DERIVED_READS);
     }
@@ -2632,6 +2668,7 @@ public final class Model {
                 resolvesName(options)
                     && connection.capabilities().has(Capabilities.SYMBOL_NAME_RESOLUTION))
             .setLookup(lookupKind(options.lookup()))
+            .setMemberOf(options.memberOf())
             .addAllProperties(options.properties())
             .setIncludeImplied(options.includeImplied())
             .setAllSupertypes(options.allSupertypes())

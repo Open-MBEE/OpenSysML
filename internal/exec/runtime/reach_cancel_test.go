@@ -22,13 +22,15 @@ func TestPathsToStopsWithItsContext(t *testing.T) {
 	}
 	done, cancel := context.WithCancel(context.Background())
 	cancel()
-	for _, bounds := range []PathBounds{{Context: done}, {Depth: 2, Context: done}} {
-		if got := ctx.PathsTo(root, port, bounds); !errors.Is(got.Err, context.Canceled) || len(got.Steps) != 0 {
+	for _, bounds := range []PathBounds{{}, {Depth: 2}} {
+		if got := ctx.PathsTo(done, root, port, bounds); !errors.Is(got.Err, context.Canceled) || len(got.Steps) != 0 {
 			t.Errorf("depth %d under a done context: %d paths, error %v", bounds.Depth, len(got.Steps), got.Err)
 		}
 	}
-	want := ctx.PathsTo(root, port, PathBounds{})
-	got := ctx.PathsTo(root, port, PathBounds{Context: context.Background()})
+	live, release := context.WithCancel(context.Background())
+	defer release()
+	want := ctx.PathsTo(context.Background(), root, port, PathBounds{})
+	got := ctx.PathsTo(live, root, port, PathBounds{})
 	if got.Err != nil || len(got.Steps) != len(want.Steps) || got.Truncated != want.Truncated {
 		t.Errorf("under a live context: %d paths, truncated %v, error %v; want %d, %v", len(got.Steps), got.Truncated, got.Err, len(want.Steps), want.Truncated)
 	}

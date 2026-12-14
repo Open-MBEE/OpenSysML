@@ -31,7 +31,7 @@ public sealed partial class Model
     /// <returns>The symbol.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="symbolId"/> is null.</exception>
     /// <exception cref="ArgumentException"><see cref="SymbolOptions.Lookup"/> is not a <see cref="Lookup"/>; nothing was sent.</exception>
-    /// <exception cref="CapabilityException">The options ask for the library members and the service lacks <see cref="Capabilities.SymbolMembers"/>, so it would ignore them; nothing was sent.</exception>
+    /// <exception cref="CapabilityException">The options ask for the library members and the service lacks <see cref="Capabilities.SymbolMembers"/>, for derived reads and it lacks <see cref="Capabilities.SymbolDerivedReads"/>, or for a member's direction and it lacks <see cref="Capabilities.SymbolMemberDirection"/>, so it would ignore them; nothing was sent.</exception>
     /// <exception cref="SymbolNotFoundException">The model declares no such symbol, as the service worded it; no suggestion is sought.</exception>
     /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
     /// <exception cref="ServiceException">The service refused the call.</exception>
@@ -49,12 +49,51 @@ public sealed partial class Model
     /// <returns>The symbol, or null.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="symbolId"/> is null.</exception>
     /// <exception cref="ArgumentException"><see cref="SymbolOptions.Lookup"/> is not a <see cref="Lookup"/>; nothing was sent.</exception>
-    /// <exception cref="CapabilityException">The options ask for the library members and the service lacks <see cref="Capabilities.SymbolMembers"/>, so it would ignore them; nothing was sent.</exception>
+    /// <exception cref="CapabilityException">The options ask for the library members and the service lacks <see cref="Capabilities.SymbolMembers"/>, for derived reads and it lacks <see cref="Capabilities.SymbolDerivedReads"/>, or for a member's direction and it lacks <see cref="Capabilities.SymbolMemberDirection"/>, so it would ignore them; nothing was sent.</exception>
     /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
     /// <exception cref="ServiceException">The service refused the call.</exception>
     /// <exception cref="TransportException">The call failed in transport, or the answer was malformed.</exception>
     public async Task<Symbol?> FindSymbolAsync(string symbolId, SymbolOptions? options = null, CancellationToken cancellationToken = default) =>
         (await ReadSymbolAsync(symbolId, options, cancellationToken).ConfigureAwait(false)).Symbol;
+
+    /// <summary>
+    /// The members of a symbol as symbols, own then inherited, each fetched by the id <see cref="Symbol.Members"/> lists it
+    /// under; the owned ones (<see cref="Symbol.ChildIds"/>) where it lists none: a service without
+    /// <see cref="Capabilities.SymbolMembers"/>, or the root of a document, whose declarations are its children. A member the service does not resolve is left out.
+    /// </summary>
+    /// <remarks>
+    /// Each is read as the symbol's member, so a feature states its direction relative to the symbol: reversed where a
+    /// conjugated port typing lies between (<c>port p : ~P</c> reads <c>P</c>'s <c>out</c> feature as <c>in</c>). A service
+    /// without <see cref="Capabilities.SymbolMemberDirection"/> states the declared direction.
+    /// </remarks>
+    /// <param name="symbol">The symbol whose members to fetch, as this model answered it.</param>
+    /// <param name="cancellationToken">Cancels the calls.</param>
+    /// <returns>The member symbols.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="symbol"/> is null.</exception>
+    /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
+    /// <exception cref="ServiceException">The service refused a call.</exception>
+    /// <exception cref="TransportException">A call failed in transport, or an answer was malformed.</exception>
+    public async Task<ValueList<Symbol>> MembersAsync(Symbol symbol, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(symbol);
+        Connection.ThrowIfDisposed();
+        IEnumerable<string> ids = Connection.Capabilities.Has(Capabilities.SymbolMembers) && symbol.Members.Count > 0
+            ? symbol.Members.Select(member => member.Id)
+            : symbol.ChildIds;
+        var options = Connection.Capabilities.Has(Capabilities.SymbolMemberDirection)
+            ? new SymbolOptions { Lookup = Lookup.ElementId, MemberOf = symbol.Id }
+            : ByElementId;
+        var members = new List<Symbol>();
+        foreach (var id in ids)
+        {
+            if (await FindSymbolAsync(id, options, cancellationToken).ConfigureAwait(false) is { } member)
+            {
+                members.Add(member);
+            }
+        }
+
+        return new ValueList<Symbol>(members);
+    }
 
     /// <summary>
     /// A symbol by short name (<c>Vehicle</c>) or by its own <see cref="Symbol.Id"/> (<c>Demo::Vehicle</c>),
@@ -132,6 +171,12 @@ public sealed partial class Model
             Connection.Capabilities.Require(Capabilities.SymbolMembers);
         }
 
+        ArgumentNullException.ThrowIfNull(options.MemberOf, nameof(options));
+        if (options.MemberOf.Length > 0)
+        {
+            Connection.Capabilities.Require(Capabilities.SymbolMemberDirection);
+        }
+
         ArgumentNullException.ThrowIfNull(options.Properties, nameof(options));
         if (options.Properties.Any(property => property is null))
         {
@@ -155,6 +200,7 @@ public sealed partial class Model
             IncludeLibraryMembers = options.IncludeLibraryMembers,
             ResolveName = ResolvesName(options) && Connection.Capabilities.Has(Capabilities.SymbolNameResolution),
             Lookup = StatedKind(options.Lookup),
+            MemberOf = options.MemberOf,
             Properties = { options.Properties },
             IncludeImplied = options.IncludeImplied,
             AllSupertypes = options.AllSupertypes,

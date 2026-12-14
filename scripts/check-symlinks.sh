@@ -19,24 +19,25 @@ fi
 
 # A path as one line of a message: quoted when it holds a control character.
 show() {
-	if [[ "$1" == *[[:cntrl:]]* ]]; then
-		printf '%q' "$1"
+	local path=$1
+	if [[ "$path" == *[[:cntrl:]]* ]]; then
+		printf '%q' "$path"
 	else
-		printf '%s' "$1"
+		printf '%s' "$path"
 	fi
 }
 
 # Sets kind to what the index holds at the repository path $1 (none, file, dir or
 # link) and object to its object name.
 lookup() {
-	local entry='' meta mode
-	IFS= read -r -d '' entry < <(git -C "$top" ls-files -s -z -- ":(literal)$1") || true
+	local path=$1 entry='' meta mode
+	IFS= read -r -d '' entry < <(git -C "$top" ls-files -s -z -- ":(literal)$path") || true
 	kind=none
 	object=
 	[[ -n "$entry" ]] || return 0
 	meta=${entry%%$'\t'*}
 	mode=${meta%% *}
-	if [[ "${entry#*$'\t'}" != "$1" || "$mode" == 160000 ]]; then
+	if [[ "${entry#*$'\t'}" != "$path" || "$mode" == 160000 ]]; then
 		kind=dir
 	elif [[ "$mode" == 120000 ]]; then
 		kind="link"
@@ -50,9 +51,10 @@ lookup() {
 # Sets parts to the components of the link target $1. A trailing slash becomes a
 # final `.`, since it too requires what precedes it to be a directory.
 split() {
+	local target=$1
 	parts=()
-	IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$1") || true
-	if [[ "$1" == */ ]]; then
+	IFS=/ read -r -d '' -a parts < <(printf '%s\0' "$target") || true
+	if [[ "$target" == */ ]]; then
 		parts+=(.)
 	fi
 }
@@ -87,6 +89,7 @@ resolve() {
 			unset 'at[-1]'
 			continue
 			;;
+		*) ;;
 		esac
 		candidate=$(
 			IFS=/
@@ -124,6 +127,10 @@ resolve() {
 			fi
 			;;
 		dir) at+=("$component") ;;
+		*)
+			echo "unexpected index entry kind '$kind' at $(show "$candidate")" >&2
+			exit 2
+			;;
 		esac
 	done
 }

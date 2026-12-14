@@ -59,13 +59,7 @@ func TestGetInstance_DepthBoundIsReportedAndReadOn(t *testing.T) {
 	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash, resp := parseAndInstantiate(t, srv, depthModel(), "Demo::L0")
-	dangling := danglingIDs(resp)
-	if len(dangling) != 1 {
-		t.Fatalf("dangling ids = %v, want the one object below the depth bound", dangling)
-	}
-	var below int64
-	for below = range dangling {
-	}
+	below := soleDanglingID(t, resp)
 	root := fetched(t, srv, hash, resp.Instance.Id)
 	want := fmt.Sprintf("graph cut at depth 8: 1 object not expanded: %s -> #%d", strings.TrimSuffix(strings.Repeat("down.", 9), "."), below)
 	if got := cutoffWarnings(t, root); len(got) != 1 || got[runtime.CodeGraphDepthBound] != want {

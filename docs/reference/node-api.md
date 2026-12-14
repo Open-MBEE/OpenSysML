@@ -100,6 +100,13 @@ await model.instancePaths(wheel);            // InstancePaths: every root-relati
 await model.instancePaths("Demo::Car.wheels[2]"); // by path, or by id
 ```
 
+`memberSymbols()` fetches every member in `members` as a symbol, and `children()` the owned
+ones. Each is read as a feature of the symbol that lists it, so its `metadata.direction` is the
+direction relative to that symbol: `cmd`, declared `out` in `port def CmdPort`, reads `in` among
+the members of `port pIn : ~CmdPort`. `model.symbolByName(name, { memberOf: typeId })` asks the same
+of one symbol. Both need the `symbol_member_direction` capability: a listing from an older
+service states the declared direction, and `memberOf` is refused before asking.
+
 Members need the `symbol_members` capability (a symbol from an older service enumerates none,
 and `includeLibraryMembers` is refused before asking), a lookup's `properties` and `allSupertypes`
 need `symbol_derived_reads` (and `includeImplied: true` beside `properties` needs

@@ -162,14 +162,14 @@ func TestRenderModelViewReadsNoPictureOfTheWorkingDirectoryOutsideTheRoot(t *tes
 
 // A root named through a symlink is the same workspace: a picture beside a model read by path is drawn.
 func TestRenderModelViewDrawsAPictureUnderARootNamedByALink(t *testing.T) {
-	real := t.TempDir()
+	workspace := t.TempDir()
 	link := filepath.Join(t.TempDir(), "workspace")
-	if err := os.Symlink(real, link); err != nil {
+	if err := os.Symlink(workspace, link); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	h := attachAt(t, newService(t), link)
-	writePNG(t, filepath.Join(real, "site.png"))
-	if err := os.WriteFile(filepath.Join(real, "plant.sysml"), []byte(strings.Replace(plantModel, "expose Plant::Loop;", picturedPlant, 1)), 0o600); err != nil {
+	writePNG(t, filepath.Join(workspace, "site.png"))
+	if err := os.WriteFile(filepath.Join(workspace, "plant.sysml"), []byte(strings.Replace(plantModel, "expose Plant::Loop;", picturedPlant, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var view pb.RenderViewResponse
@@ -214,9 +214,9 @@ func TestRenderModelViewReadsNoPictureADotDotAfterALinkReaches(t *testing.T) {
 // The workspace is the directory the root named when the server started: a link retargeted
 // since leads out of it.
 func TestRenderModelViewReadsNoPictureWhereARootLinkWasRetargeted(t *testing.T) {
-	real, elsewhere := t.TempDir(), t.TempDir()
+	workspace, elsewhere := t.TempDir(), t.TempDir()
 	link := filepath.Join(t.TempDir(), "workspace")
-	if err := os.Symlink(real, link); err != nil {
+	if err := os.Symlink(workspace, link); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 	h := attachAt(t, newService(t), link)

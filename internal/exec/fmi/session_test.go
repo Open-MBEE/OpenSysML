@@ -81,7 +81,7 @@ func wholeDriver(uri string, stop float64) string {
 
 var stepTimes = []float64{0.5, 1.0, 2.0, 3.0}
 
-func real(f float64) runtime.ToolValue {
+func toolReal(f float64) runtime.ToolValue {
 	return runtime.ToolValue{Value: semantics.Value{Kind: semantics.ValReal, Real: f}}
 }
 
@@ -103,10 +103,10 @@ func decayCall(t *testing.T, p *probe, uri string, stop float64) *runtime.ToolCa
 	}
 	return &runtime.ToolCall{Action: sym, ToolName: "fmi", URI: uri,
 		Inputs: []runtime.ToolInput{
-			{Variable: "y0", Parameter: "y0", Value: real(1)},
-			{Variable: "k", Parameter: "k", Value: real(1)},
-			{Variable: "fmi:startTime", Parameter: "startTime", Value: real(0)},
-			{Variable: "fmi:stopTime", Parameter: "stopTime", Value: real(stop)},
+			{Variable: "y0", Parameter: "y0", Value: toolReal(1)},
+			{Variable: "k", Parameter: "k", Value: toolReal(1)},
+			{Variable: "fmi:startTime", Parameter: "startTime", Value: toolReal(0)},
+			{Variable: "fmi:stopTime", Parameter: "stopTime", Value: toolReal(stop)},
 		},
 		Outputs: []runtime.ToolOutput{{Variable: "y", Parameter: "y"}}}
 }
@@ -494,8 +494,8 @@ func TestInitDeadlineWithBlockedWrite(t *testing.T) {
 	t.Cleanup(func() { _ = m.Close() })
 	call := &runtime.ToolCall{ToolName: "fmi", URI: uri, Inputs: []runtime.ToolInput{
 		{Variable: "payload", Parameter: "payload", Value: runtime.ToolValue{Text: strings.Repeat("x", 2<<20)}},
-		{Variable: "fmi:startTime", Parameter: "startTime", Value: real(0)},
-		{Variable: "fmi:stopTime", Parameter: "stopTime", Value: real(3)},
+		{Variable: "fmi:startTime", Parameter: "startTime", Value: toolReal(0)},
+		{Variable: "fmi:stopTime", Parameter: "stopTime", Value: toolReal(3)},
 	}, Outputs: []runtime.ToolOutput{{Variable: "y", Parameter: "y"}}}
 
 	result := make(chan error, 1)
@@ -633,7 +633,7 @@ func TestOneShotRefusesASteppedCall(t *testing.T) {
 	uri := fileURI(fmu)
 	p := parseProbe(t, fmt.Sprintf(decayDriver, uri))
 	call := decayCall(t, p, uri, 3)
-	call.Inputs = append(call.Inputs, runtime.ToolInput{Variable: StepVariable, Parameter: "unused", Value: real(0.5)})
+	call.Inputs = append(call.Inputs, runtime.ToolInput{Variable: StepVariable, Parameter: "unused", Value: toolReal(0.5)})
 	e := engineFor(t)
 	q := analysis.Question{Kind: analysis.Compute, Compute: &analysis.ComputeAsk{Call: call}}
 	cov := e.Covers(nil, q)

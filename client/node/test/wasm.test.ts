@@ -608,6 +608,50 @@ test("a worker port refuses a call past its bound on waiting calls", () => {
   assert.match(refused.envelope, /waiting calls/);
 });
 
+test("a worker port keeps serving after it fails to post an answer", async () => {
+  const answers: WasmWorkerResponse[] = [];
+  let deliver: ((event: MessageEvent<WasmWorkerRequest>) => void) | undefined;
+  let refusals = 0;
+  let refuseAll = false;
+  serveWasmPort({
+    postMessage(message) {
+      // The first answer to call 2 is refused, and every answer to call 7.
+      if (message.type === "answer" && ((message.id === 2 && refusals++ === 0) || (message.id === 7 && refuseAll))) {
+        throw new Error("the answer could not be cloned");
+      }
+      answers.push(message);
+    },
+    addEventListener(_type, listener) {
+      deliver = listener;
+    },
+  });
+  const send = (id: number): void => {
+    deliver?.({ data: { type: "call", id, method: "Echo", params: "{}" } } as MessageEvent<WasmWorkerRequest>);
+  };
+  const answered = (): number[] => answers.flatMap((message) => (message.type === "answer" ? [message.id] : []));
+  for (let id = 1; id <= 5; id++) {
+    send(id);
+  }
+  await waitFor(answers, (message) => message.type === "answer" && message.id === 5);
+  assert.deepEqual(answered(), [1, 2, 3, 4, 5]);
+  const failed = answers[1];
+  assert.ok(failed.type === "answer");
+  assert.match(failed.envelope, /could not be cloned/);
+
+  // The queue is idle again, so a later call starts a new turn.
+  send(6);
+  await waitFor(answers, (message) => message.type === "answer" && message.id === 6);
+
+  // A call whose answer can never be posted is lost alone.
+  refuseAll = true;
+  send(7);
+  send(8);
+  await waitFor(answers, (message) => message.type === "answer" && message.id === 8);
+  send(9);
+  await waitFor(answers, (message) => message.type === "answer" && message.id === 9);
+  assert.deepEqual(answered(), [1, 2, 3, 4, 5, 6, 8, 9]);
+});
+
 test("a worker port drops the calls cancelled while they waited", async () => {
   const answers: WasmWorkerResponse[] = [];
   let deliver: ((event: MessageEvent<WasmWorkerRequest>) => void) | undefined;

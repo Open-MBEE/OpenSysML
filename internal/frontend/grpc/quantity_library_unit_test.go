@@ -102,7 +102,7 @@ func TestCalcTakesALibraryLiteralBesideAModelAttributeOfItsName(t *testing.T) {
 	if resp.Error != "" {
 		t.Fatalf("EvaluateCalc reported %q", resp.Error)
 	}
-	if got := soleElement(t, "same", resp.Result).GetEnumLiteral().GetLiteralId(); got != literal {
+	if soleElement(t, "same", resp.Result).GetEnumLiteral().GetLiteralId() != literal {
 		t.Errorf("same(%s) = %v, want the literal", literal, resp.Result)
 	}
 }

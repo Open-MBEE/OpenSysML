@@ -1325,31 +1325,14 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		}
 	}
 	if len(syms) == 0 {
-		if req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
-			if err := cached.UnrecordedID(req.SymbolId); err != nil {
-				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
-			}
-		}
-		if byIDAlone && reader.idsRefusal == nil {
-			if info := reader.libraryElementSymbol(req.SymbolId, req.Properties, s.looksUpSymbolByID(req)); info != nil {
-				return &pb.SymbolResponse{Symbol: s.filterSymbolInfo(info), ExcludedDocuments: reader.exclusions}, nil
-			}
-		}
-		return &pb.SymbolResponse{
-			Error: fmt.Sprintf("symbol not found: %s", req.SymbolId),
-		}, nil
+		return s.symbolNotFound(cached, req, reader, byIDAlone), nil
 	}
 
 	opts := symbolfacts.Options{IncludeLibraryMembers: req.IncludeLibraryMembers}
 	if req.MemberOf != "" && s.capabilities.has(CapabilitySymbolMemberDirection) {
 		owners := cached.LookupElementID(req.MemberOf)
 		if len(owners) == 0 {
-			if err := cached.UnrecordedID(req.MemberOf); err != nil {
-				return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}, nil
-			}
-			return &pb.SymbolResponse{
-				Error: fmt.Sprintf("symbol not found: %s", req.MemberOf),
-			}, nil
+			return unknownSymbolID(cached, req.MemberOf), nil
 		}
 		opts.MemberOf = owners[0]
 	}
@@ -1359,19 +1342,48 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 	info := s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts)
 	resp := &pb.SymbolResponse{Symbol: info}
 	if reader != nil {
-		if info.Id == "" || heldByID && !slices.Contains(cached.LookupSymbol(info.Id), syms[0]) {
-			// Found by the reader's id alone and under no id of its own that reads it: the id asked reads it again.
-			info.Id = req.SymbolId
-		}
-		if heldByID && info.OwnerId == "" {
-			info.OwnerId = reader.ownerID(syms[0])
-		}
-		if len(req.Properties) > 0 {
-			info.Properties = reader.symbolProperties(syms[0], info.Id, req.Properties)
-		}
+		reader.completeSymbol(info, syms[0], req, heldByID && !slices.Contains(cached.LookupSymbol(info.Id), syms[0]), heldByID)
 		resp.ExcludedDocuments = reader.exclusions
 	}
 	return resp, nil
+}
+
+// symbolNotFound answers a GetSymbol that read no symbol: the library element the
+// reader holds under the id alone when there is one, else why nothing is read.
+func (s *Service) symbolNotFound(cached *CachedModel, req *pb.GetSymbolRequest, reader *elementReader, byIDAlone bool) *pb.SymbolResponse {
+	if req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
+		if err := cached.UnrecordedID(req.SymbolId); err != nil {
+			return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}
+		}
+	}
+	if byIDAlone && reader.idsRefusal == nil {
+		if info := reader.libraryElementSymbol(req.SymbolId, req.Properties, s.looksUpSymbolByID(req)); info != nil {
+			return &pb.SymbolResponse{Symbol: s.filterSymbolInfo(info), ExcludedDocuments: reader.exclusions}
+		}
+	}
+	return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %s", req.SymbolId)}
+}
+
+// unknownSymbolID answers an id that reads no symbol, with why when the model records it.
+func unknownSymbolID(cached *CachedModel, id string) *pb.SymbolResponse {
+	if err := cached.UnrecordedID(id); err != nil {
+		return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}
+	}
+	return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %s", id)}
+}
+
+// completeSymbol fills what the reader knows of sym into info: the properties asked for,
+// and the id and owner of one held by the reader's id alone (unread: no id of its own reads it).
+func (r *elementReader) completeSymbol(info *pb.SymbolInfo, sym *symbols.Symbol, req *pb.GetSymbolRequest, unread, heldByID bool) {
+	if info.Id == "" || unread {
+		info.Id = req.SymbolId
+	}
+	if heldByID && info.OwnerId == "" {
+		info.OwnerId = r.ownerID(sym)
+	}
+	if len(req.Properties) > 0 {
+		info.Properties = r.symbolProperties(sym, info.Id, req.Properties)
+	}
 }
 
 // GetDiagnostics retrieves all diagnostics for a parsed model (parser + semantic passes)

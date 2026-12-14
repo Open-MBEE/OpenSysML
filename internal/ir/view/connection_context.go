@@ -65,6 +65,21 @@ func (w *featureWalk) connectionContextOf(exposed []*symbols.Symbol) *connection
 			features = append(features, elem)
 		}
 	}
+	c.followExposed(w, stated, exposed, whole)
+	if len(features) > 0 {
+		c.followUnexposed(w, stated, whole)
+	}
+	// An exposed element inside a holder is drawn there, not beside it.
+	for _, elem := range features {
+		c.holdInside(w, elem, whole)
+	}
+	return c
+}
+
+// followExposed follows each exposed connection, and the one a connection redefining it
+// without writing ends takes its ends from.
+func (c *connectionContext) followExposed(w *featureWalk, stated *semantics.ConnectionContext, exposed []*symbols.Symbol, whole map[*symbols.Symbol]bool) {
+	r := w.r
 	for _, elem := range exposed {
 		connector := elem
 		if !r.drawsConnector(elem) {
@@ -78,26 +93,29 @@ func (w *featureWalk) connectionContextOf(exposed []*symbols.Symbol) *connection
 			c.follow(w, stated, connector, whole, true)
 		}
 	}
-	if len(features) > 0 {
-		for _, sym := range r.modelElements() {
-			if r.followsConnection(sym) && !c.selected[sym] && !shownWhole(whole, sym) {
-				c.follow(w, stated, sym, whole, false)
-			}
+}
+
+// followUnexposed follows the model's connections and flows the view does not expose.
+func (c *connectionContext) followUnexposed(w *featureWalk, stated *semantics.ConnectionContext, whole map[*symbols.Symbol]bool) {
+	r := w.r
+	for _, sym := range r.modelElements() {
+		if r.followsConnection(sym) && !c.selected[sym] && !shownWhole(whole, sym) {
+			c.follow(w, stated, sym, whole, false)
 		}
 	}
-	// An exposed element inside a holder is drawn there, not beside it.
-	for _, elem := range features {
-		var chain []*symbols.Symbol
-		for sym := elem; sym != nil && w.drawsFeature(sym); sym = sym.Owner() {
-			chain = append(chain, sym)
-			if _, holder := c.holders[sym]; holder && sym != elem {
-				slices.Reverse(chain)
-				c.hold(chain, whole)
-				break
-			}
+}
+
+// holdInside draws elem under the nearest holder it is declared in, when there is one.
+func (c *connectionContext) holdInside(w *featureWalk, elem *symbols.Symbol, whole map[*symbols.Symbol]bool) {
+	var chain []*symbols.Symbol
+	for sym := elem; sym != nil && w.drawsFeature(sym); sym = sym.Owner() {
+		chain = append(chain, sym)
+		if _, holder := c.holders[sym]; holder && sym != elem {
+			slices.Reverse(chain)
+			c.hold(chain, whole)
+			return
 		}
 	}
-	return c
 }
 
 // followsConnection reports whether a context follows sym from an exposed

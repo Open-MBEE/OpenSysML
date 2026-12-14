@@ -390,7 +390,7 @@ func TestResolve_RelationshipTargetChain(t *testing.T) {
 				attribute x = 1;
 			}
 			attribute ref : Outer;
-			attribute test subsets ref.x;
+			attribute test subsets 'ref'.x;
 		`
 		p := parser.New(source.New("test.sysml", []byte(src)))
 		root := p.ParseFile()
@@ -514,7 +514,7 @@ func TestResolve_Track3Integration(t *testing.T) {
 					}
 				}
 				attribute ref : Outer;
-				attribute test subsets ref.Inner.value;
+				attribute test subsets 'ref'.Inner.value;
 			`,
 			wantErr: false,
 		},

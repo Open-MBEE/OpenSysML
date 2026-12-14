@@ -367,23 +367,23 @@ func TestUnimportedAliasNamesTheImport(t *testing.T) {
 func TestUnimportedAmbiguousTailNamesNoImport(t *testing.T) {
 	src := `package Lib {
 		part def N :> B1, B2;
-		part def B1 { part item; }
-		part def B2 { part item; }
+		part def B1 { part slot; }
+		part def B2 { part slot; }
 	}
 	package Use {
-		part x : N::item;
+		part x : N::slot;
 	}`
 	r := resolveStdlib(t, "d.sysml", src)
 	var d *resolve.Diagnostic
 	for i := range r.Diagnostics {
-		if strings.Contains(r.Diagnostics[i].Message, "N::item") {
+		if strings.Contains(r.Diagnostics[i].Message, "N::slot") {
 			d = &r.Diagnostics[i]
 		}
 	}
 	if d == nil {
-		t.Fatalf("no diagnostic names N::item: %v", r.Diagnostics)
+		t.Fatalf("no diagnostic names N::slot: %v", r.Diagnostics)
 	}
-	if strings.Contains(d.Message, "private import") || strings.Contains(d.Message, "Lib::N::item") {
+	if strings.Contains(d.Message, "private import") || strings.Contains(d.Message, "Lib::N::slot") {
 		t.Fatalf("message = %q, want no qualification or import offered", d.Message)
 	}
 	for _, fix := range d.Fixes {

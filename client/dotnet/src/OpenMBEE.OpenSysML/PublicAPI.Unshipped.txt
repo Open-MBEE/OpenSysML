@@ -3641,3 +3641,7 @@
 [OSML0001]OpenMBEE.OpenSysML.Analysis.UnitSystem.init -> void
 [OSML0001]OpenMBEE.OpenSysML.Exploration.UnitSystem.get -> string?
 [OSML0001]OpenMBEE.OpenSysML.Exploration.UnitSystem.init -> void
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.SymbolMemberDirection = "symbol_member_direction" -> string!
+[OSML0001]OpenMBEE.OpenSysML.Model.MembersAsync(OpenMBEE.OpenSysML.Symbol! symbol, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<OpenMBEE.OpenSysML.ValueList<OpenMBEE.OpenSysML.Symbol!>>!
+[OSML0001]OpenMBEE.OpenSysML.SymbolOptions.MemberOf.get -> string!
+[OSML0001]OpenMBEE.OpenSysML.SymbolOptions.MemberOf.init -> void

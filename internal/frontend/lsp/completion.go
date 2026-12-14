@@ -801,11 +801,7 @@ func quoteOpenBefore(content []byte, i int) (open int, closed bool) {
 		switch content[at] {
 		case '\'', '"':
 			quote, from := content[at], at
-			for at++; at < i && content[at] != quote; at++ {
-				if content[at] == '\\' {
-					at++
-				}
-			}
+			at = quotedEnd(content, at, i)
 			if quote != '\'' {
 				continue
 			}
@@ -829,6 +825,18 @@ func quoteOpenBefore(content []byte, i int) (open int, closed bool) {
 		}
 	}
 	return i, false
+}
+
+// quotedEnd returns the closing quote of the literal opening at from, past its
+// escapes; i or more when the literal is still open at i.
+func quotedEnd(content []byte, from, i int) int {
+	at := from + 1
+	for ; at < i && content[at] != content[from]; at++ {
+		if content[at] == '\\' {
+			at++
+		}
+	}
+	return at
 }
 
 func isIdentByte(b byte) bool {

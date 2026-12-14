@@ -320,54 +320,10 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 	}
 	// At the depth bound, or collapsed, an element keeps its ports and pins — they
 	// count at their owner's depth — and nothing nested is drawn.
-	bound, cut := r.walkBound(w.view), 0
-	folded := depth >= bound || collapsed(node)
-	skipped := false
+	bound := r.walkBound(w.view)
 	foldsBefore := w.out.foldedOccurrences
-	for _, member := range w.walkMembers(sym) {
-		if _, pinned := w.pins[node][member]; pinned || recursive != nil && !declares(sym, member) {
-			continue
-		}
-		if !w.context.keeps(r, sym, member) {
-			continue
-		}
-		if folded && !pinnedAt(sym, member) {
-			if depth >= bound && w.drawsFeature(member) {
-				cut++
-			}
-			continue
-		}
-		if canFold && w.drawsMember(sym, member) && !pinnedAt(sym, member) && w.fold.omits(w.out.ownersTo(sym), member) {
-			skipped = true
-			continue
-		}
-		w.insideFold = previousInside || canFold
-		switch {
-		case r.drawsConnector(member):
-			w.connectors = append(w.connectors, connectorSite{sym: member, within: node})
-		case casePin(sym, member):
-			w.pin(node, sym, member, pinDirection(member), true, r.geometryOf(w.view, member, w.out))
-		case constraintParameter(sym, member):
-			w.pin(node, sym, member, pinDirection(member), false, r.geometryOf(w.view, member, w.out))
-		case w.borderPort(sym, member):
-			w.pin(node, sym, member, PortUndirected, false, r.inheritedGeometryOf(w.view, sym, member, w.out))
-			port := &node.Ports[len(node.Ports)-1]
-			port.Kind = declKind(member)
-			if n := len(node.Children); n > 0 {
-				port.AfterChild = node.Children[n-1].ID
-			}
-			if w.mixed {
-				port.Membership = w.r.membership(w.view, node, port, member, w.out)
-			}
-		case isReferencedIncludedCase(member):
-			// an `include u;` is drawn by the connection to the case it names
-		case w.drawsFeature(member):
-			child := w.featureNode(member, sym, path, depth+1, false)
-			child.Inherited = !declares(sym, member)
-			w.parent[child] = node
-			node.Children = append(node.Children, child)
-		}
-	}
+	w.insideFold = previousInside || canFold
+	cut, skipped := w.featureMembers(node, sym, path, depth, recursive != nil, canFold)
 	w.rankSiblings(node.Children)
 	if cut > 0 {
 		node.Detail = detailWith(node.Detail, cutNote(bound))
@@ -377,6 +333,74 @@ func (w *featureWalk) featureNode(sym, owner *symbols.Symbol, path expansion, de
 		w.recordFold(sym, node, representative, foldKey, depth, skipped, !previousInside && w.out.foldedOccurrences == foldsBefore)
 	}
 	return node
+}
+
+// featureMembers draws the members of sym in or on its node, a recursive occurrence only
+// those sym declares: cut counts the features the depth bound leaves out, skipped a fold's.
+func (w *featureWalk) featureMembers(node *Node, sym *symbols.Symbol, path expansion, depth int, recursive, canFold bool) (cut int, skipped bool) {
+	r := w.r
+	bound := r.walkBound(w.view)
+	folded := depth >= bound || collapsed(node)
+	for _, member := range w.walkMembers(sym) {
+		if w.passesOver(node, sym, member, recursive) {
+			continue
+		}
+		if folded && !pinnedAt(sym, member) {
+			if depth >= bound && w.drawsFeature(member) {
+				cut++
+			}
+			continue
+		}
+		if canFold && w.foldOmits(sym, member) {
+			skipped = true
+			continue
+		}
+		w.featureMember(node, sym, member, path, depth)
+	}
+	return cut, skipped
+}
+
+// passesOver reports whether a member of sym is not drawn in its node at all: one the node
+// pins, one a recursive occurrence does not declare, or one the connection context drops.
+func (w *featureWalk) passesOver(node *Node, sym, member *symbols.Symbol, recursive bool) bool {
+	_, pinned := w.pins[node][member]
+	return pinned || recursive && !declares(sym, member) || !w.context.keeps(w.r, sym, member)
+}
+
+// foldOmits reports whether the fold of sym's occurrence leaves a drawn member out.
+func (w *featureWalk) foldOmits(sym, member *symbols.Symbol) bool {
+	return w.drawsMember(sym, member) && !pinnedAt(sym, member) && w.fold.omits(w.out.ownersTo(sym), member)
+}
+
+// featureMember draws one member of sym in or on its node: a connector is collected, a
+// pin or border port is placed on the border, and a nested feature becomes a child.
+func (w *featureWalk) featureMember(node *Node, sym, member *symbols.Symbol, path expansion, depth int) {
+	r := w.r
+	switch {
+	case r.drawsConnector(member):
+		w.connectors = append(w.connectors, connectorSite{sym: member, within: node})
+	case casePin(sym, member):
+		w.pin(node, sym, member, pinDirection(member), true, r.geometryOf(w.view, member, w.out))
+	case constraintParameter(sym, member):
+		w.pin(node, sym, member, pinDirection(member), false, r.geometryOf(w.view, member, w.out))
+	case w.borderPort(sym, member):
+		w.pin(node, sym, member, PortUndirected, false, r.inheritedGeometryOf(w.view, sym, member, w.out))
+		port := &node.Ports[len(node.Ports)-1]
+		port.Kind = declKind(member)
+		if n := len(node.Children); n > 0 {
+			port.AfterChild = node.Children[n-1].ID
+		}
+		if w.mixed {
+			port.Membership = w.r.membership(w.view, node, port, member, w.out)
+		}
+	case isReferencedIncludedCase(member):
+		// an `include u;` is drawn by the connection to the case it names
+	case w.drawsFeature(member):
+		child := w.featureNode(member, sym, path, depth+1, false)
+		child.Inherited = !declares(sym, member)
+		w.parent[child] = node
+		node.Children = append(node.Children, child)
+	}
 }
 
 // recordFold notes the fold of sym's node when a member was skipped, else remembers the occurrence,

@@ -8,8 +8,8 @@ use std::thread;
 use std::time::Duration;
 
 use opensysml::{
-    wire, Complex, Connection, ElementRead, Error, EvalOptions, Function, Lookup, Magnitude, Value,
-    Vector,
+    wire, Complex, Connection, ElementRead, Error, EvalOptions, Function, Lookup, Magnitude,
+    Symbol, SymbolOptions, Value, Vector,
 };
 
 fn service_or_skip() -> Option<Connection> {
@@ -222,6 +222,98 @@ fn children_leave_out_a_child_the_service_cannot_resolve() {
         .find("Nope")
         .unwrap_or_else(|error| panic!("find failed: {error}"))
         .is_none());
+}
+
+const PORTS: &str = "package P {
+    port def CmdPort { out attribute cmd; in attribute ack; }
+    part def Device { port pOut : CmdPort; port pIn : ~CmdPort; }
+}";
+
+/// The direction each of the port definition's two features states, in `cmd`, `ack` order.
+fn cmd_and_ack(symbols: &[Symbol]) -> Vec<(&str, &str)> {
+    let mut directions: Vec<(&str, &str)> = symbols
+        .iter()
+        .filter(|symbol| matches!(symbol.name(), "cmd" | "ack"))
+        .map(|symbol| (symbol.name(), symbol.direction()))
+        .collect();
+    directions.sort_by(|a, b| b.0.cmp(a.0));
+    directions
+}
+
+#[test]
+fn a_conjugated_ports_members_state_their_direction_relative_to_the_port() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    assert!(connection
+        .capabilities()
+        .has(opensysml::CAPABILITY_SYMBOL_MEMBER_DIRECTION));
+    let model = connection
+        .parse_content(PORTS, &Default::default())
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let members = |name: &str| {
+        model
+            .symbol_by_name(name)
+            .unwrap_or_else(|error| panic!("lookup of {name} failed: {error}"))
+            .member_symbols()
+            .unwrap_or_else(|error| panic!("members of {name} failed: {error}"))
+    };
+    assert_eq!(
+        cmd_and_ack(&members("P::Device::pIn")),
+        [("cmd", "in"), ("ack", "out")]
+    );
+    assert_eq!(
+        cmd_and_ack(&members("P::Device::pOut")),
+        [("cmd", "out"), ("ack", "in")]
+    );
+    // The declaring definition's own listing keeps the directions as written.
+    assert_eq!(
+        cmd_and_ack(&members("P::CmdPort")),
+        [("cmd", "out"), ("ack", "in")]
+    );
+    let children = model
+        .symbol_by_name("P::CmdPort")
+        .and_then(|definition| definition.children())
+        .unwrap_or_else(|error| panic!("children failed: {error}"));
+    assert_eq!(cmd_and_ack(&children), [("cmd", "out"), ("ack", "in")]);
+    // A document root lists no members of its own: its declarations are its children.
+    let root = model
+        .root()
+        .unwrap_or_else(|| panic!("the parse has no root"));
+    assert!(root.members().is_empty());
+    let declared: Vec<String> = root
+        .member_symbols()
+        .unwrap_or_else(|error| panic!("members of the root failed: {error}"))
+        .iter()
+        .map(|symbol| symbol.name().to_owned())
+        .collect();
+    assert_eq!(declared, ["P"]);
+}
+
+#[test]
+fn a_lookup_naming_the_type_it_reads_a_member_of_reports_the_relative_direction() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = connection
+        .parse_content(PORTS, &Default::default())
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let direction = |id: &str, member_of: &str| {
+        let options = SymbolOptions {
+            lookup: Lookup::QualifiedName,
+            member_of: member_of.to_owned(),
+            ..SymbolOptions::default()
+        };
+        model
+            .symbol_with(id, &options)
+            .unwrap_or_else(|error| panic!("lookup of {id} in {member_of} failed: {error}"))
+            .direction()
+            .to_owned()
+    };
+    assert_eq!(direction("P::CmdPort::cmd", ""), "out");
+    assert_eq!(direction("P::CmdPort::cmd", "P::Device::pIn"), "in");
+    assert_eq!(direction("P::CmdPort::ack", "P::Device::pIn"), "out");
+    assert_eq!(direction("P::CmdPort::cmd", "P::Device::pOut"), "out");
 }
 
 #[test]

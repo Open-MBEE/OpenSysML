@@ -953,7 +953,7 @@ func startSessionProcess(ctx context.Context, runner string, limit int, timeout 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	runCtx, cancel := context.WithCancel(context.Background())
+	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	cmd := exec.CommandContext(runCtx, runner) // #nosec G204 -- the runner is the operator's grant
 	list, err := runnerEnv()
 	if err != nil {

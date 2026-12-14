@@ -39,18 +39,43 @@ func (ctx *Context) madeAs(inst *Instance, name string) string {
 		return ""
 	}
 	feats := ctx.FeaturesOfObject(inst)
-	same := make(map[string]string, len(feats))
-	var find func(string) string
-	find = func(n string) string {
-		if p, ok := same[n]; ok && p != n {
-			same[n] = find(p)
-			return same[n]
-		}
-		return n
+	same := make(sameObject, len(feats))
+	held, makers := same.hold(ctx, inst, feats)
+	same.bind(ctx, inst)
+	class := same.find(name)
+	if !slices.ContainsFunc(held, func(sub string) bool { return same.find(sub) == class }) {
+		return ""
 	}
-	union := func(a, b string) { same[find(a)] = find(b) }
+	// A subsetter making the object of a feature held to one, read before name, has made the one object already.
+	for _, sub := range makers {
+		made := inst.FeatureValues[sub]
+		if same.find(sub) == class && made != nil && made.Materialized && !ctx.disjointTypes(made.Feature.Type, fv.Feature.Type) {
+			return sub
+		}
+	}
+	return ""
+}
+
+// sameObject groups the features of one object that hold one object between them, each
+// feature named with another of its group.
+type sameObject map[string]string
+
+// find gives the name standing for the group n is in.
+func (same sameObject) find(n string) string {
+	if p, ok := same[n]; ok && p != n {
+		same[n] = same.find(p)
+		return same[n]
+	}
+	return n
+}
+
+// union makes one group of those of a and b.
+func (same sameObject) union(a, b string) { same[same.find(a)] = same.find(b) }
+
+// hold groups each feature held to one value with the subsetters holding its object: held
+// names those subsetters, and makers the ones among them that make the object.
+func (same sameObject) hold(ctx *Context, inst *Instance, feats []ObjectFeature) (held, makers []string) {
 	// Bindings alone leave two made objects a conflict; a feature held to one value is what makes them one.
-	var held, makers []string
 	for _, of := range feats {
 		// A value naming one is the whole value only of a feature held to one, or naming a feature held to one:
 		// a collection holds more beside a `default`, and as many as the collection it names.
@@ -60,38 +85,32 @@ func (ctx *Context) madeAs(inst *Instance, name string) string {
 			stated = ""
 		}
 		if stated != "" {
-			union(of.Name, stated)
+			same.union(of.Name, stated)
 		}
 		if stated == "" && !one {
 			continue
 		}
 		for _, sub := range ctx.holdingSubsetters(inst, of.Name, map[string]bool{}) {
-			if fewestOf(sub.Multiplicity) > 0 || sub.statesValue() {
-				union(of.Name, sub.Name)
-				held = append(held, sub.Name)
-				if one && !sub.statesValue() {
-					makers = append(makers, sub.Name)
-				}
+			if fewestOf(sub.Multiplicity) == 0 && !sub.statesValue() {
+				continue
+			}
+			same.union(of.Name, sub.Name)
+			held = append(held, sub.Name)
+			if one && !sub.statesValue() {
+				makers = append(makers, sub.Name)
 			}
 		}
 	}
+	return held, makers
+}
+
+// bind groups the features the bindings of inst's types bind whole.
+func (same sameObject) bind(ctx *Context, inst *Instance) {
 	for typ := range inst.eachType {
 		for _, binding := range ctx.objectBindings(typ) {
 			if wholeFeatureEnd(binding.Ends[0]) && wholeFeatureEnd(binding.Ends[1]) && !ctx.bindingStatesLinks(binding) {
-				union(binding.Ends[0].Path, binding.Ends[1].Path)
+				same.union(binding.Ends[0].Path, binding.Ends[1].Path)
 			}
 		}
 	}
-	class := find(name)
-	if !slices.ContainsFunc(held, func(sub string) bool { return find(sub) == class }) {
-		return ""
-	}
-	// A subsetter making the object of a feature held to one, read before name, has made the one object already.
-	for _, sub := range makers {
-		made := inst.FeatureValues[sub]
-		if find(sub) == class && made != nil && made.Materialized && !ctx.disjointTypes(made.Feature.Type, fv.Feature.Type) {
-			return sub
-		}
-	}
-	return ""
 }
