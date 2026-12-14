@@ -29,11 +29,11 @@ func TestExitReadBeforeTheStreamEndsDecidesWhatRunReturns(t *testing.T) {
 	}
 }
 
-// endedSession gives s a session that is already over.
-func endedSession(s *Server) {
+// endedSession is the context of a session that is already over.
+func endedSession() context.Context {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	s.sessionCtx = ctx
+	return ctx
 }
 
 func TestWalkFolderStopsOnceItsContextEnds(t *testing.T) {
@@ -58,8 +58,7 @@ func TestRescanDropsNothingOnceTheSessionEnds(t *testing.T) {
 	if s.ws.Document(lib) == nil || s.ws.Document(main) == nil {
 		t.Fatal("the workspace's sources are not indexed before the rescan")
 	}
-	endedSession(s)
-	s.Rescan(context.Background())
+	s.Rescan(endedSession())
 	for _, name := range []string{lib, main} {
 		if s.ws.Document(name) == nil {
 			t.Errorf("%s dropped by a rescan whose session had ended", name)
@@ -78,8 +77,7 @@ func TestReloadDependenciesDropsNothingOnceTheSessionEnds(t *testing.T) {
 			t.Fatalf("%s is not indexed before the reload", name)
 		}
 	}
-	endedSession(s)
-	s.reloadDependencies(context.Background())
+	s.reloadDependencies(endedSession())
 	for _, name := range []string{vendored, widgets} {
 		if s.ws.Document(name) == nil {
 			t.Errorf("%s dropped by a reload whose session had ended", name)

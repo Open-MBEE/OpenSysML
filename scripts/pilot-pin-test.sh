@@ -37,6 +37,8 @@ commit=$(git -C "$release" rev-parse HEAD)
 failures=0
 status=0
 output=
+# What pilot_fetch_subtrees prints before it re-downloads a destination that differs from its pin.
+changed_copy='Changed copy'
 
 # The manifest pins the fetch reads: none to begin with, as under an overridden pin.
 manifests="$work/pilot-manifests.sha256"
@@ -115,7 +117,7 @@ name="a stamped destination that lost a file is re-fetched whole"
 lost=$(find "$target" -type f -name '*.sysmlx' | LC_ALL=C sort | head -n 1)
 rm "$lost"
 fetch "$commit" "sysml.library.xmi:$target"
-if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ -f "$lost" ]] && [[ $(count_xmi "$target") -eq 2 ]]; then
+if [[ $status -eq 0 ]] && [[ $output == *"$changed_copy"* ]] && [[ -f "$lost" ]] && [[ $(count_xmi "$target") -eq 2 ]]; then
 	pass "$name"
 else
 	fail "$name"
@@ -125,7 +127,7 @@ name="a stamped destination with an edited file is re-fetched"
 original=$(cat "$lost")
 echo "edited" >>"$lost"
 fetch "$commit" "sysml.library.xmi:$target"
-if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ $(cat "$lost") == "$original" ]]; then
+if [[ $status -eq 0 ]] && [[ $output == *"$changed_copy"* ]] && [[ $(cat "$lost") == "$original" ]]; then
 	pass "$name"
 else
 	fail "$name"
@@ -134,7 +136,7 @@ fi
 name="a stamped destination with an added file is re-fetched"
 echo "<xmi/>" >"$target/Added.sysmlx"
 fetch "$commit" "sysml.library.xmi:$target"
-if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ ! -e "$target/Added.sysmlx" ]]; then
+if [[ $status -eq 0 ]] && [[ $output == *"$changed_copy"* ]] && [[ ! -e "$target/Added.sysmlx" ]]; then
 	pass "$name"
 else
 	fail "$name"
@@ -144,7 +146,7 @@ name="a stamped destination with an added link is re-fetched"
 echo "<xmi/>" >"$work/Outside.sysmlx"
 ln -s "$work/Outside.sysmlx" "$target/Linked.sysmlx"
 fetch "$commit" "sysml.library.xmi:$target"
-if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ ! -e "$target/Linked.sysmlx" ]]; then
+if [[ $status -eq 0 ]] && [[ $output == *"$changed_copy"* ]] && [[ ! -e "$target/Linked.sysmlx" ]]; then
 	pass "$name"
 else
 	fail "$name"
@@ -155,7 +157,7 @@ mkdir "$work/outside-xmi"
 echo "<xmi/>" >"$work/outside-xmi/Outside.sysmlx"
 ln -s "$work/outside-xmi" "$target/linked"
 fetch "$commit" "sysml.library.xmi:$target"
-if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"* ]] && [[ ! -e "$target/linked" ]]; then
+if [[ $status -eq 0 ]] && [[ $output == *"$changed_copy"* ]] && [[ ! -e "$target/linked" ]]; then
 	pass "$name"
 else
 	fail "$name"
@@ -186,7 +188,7 @@ name="a partial copy whose own manifest was rewritten to match is re-fetched"
 rm "$lost"
 (cd "$target" && find . -type f ! -name '.pilot-*' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum >.pilot-manifest)
 fetch "$commit" "sysml.library.xmi:$target"
-if [[ $status -eq 0 ]] && [[ $output == *"Changed copy"*"pins $pinned_digest"* ]] && [[ -f "$lost" ]]; then
+if [[ $status -eq 0 ]] && [[ $output == *"$changed_copy"*"pins $pinned_digest"* ]] && [[ -f "$lost" ]]; then
 	pass "$name"
 else
 	fail "$name"

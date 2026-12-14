@@ -24,7 +24,7 @@ func TestEvalFeaturingTypeLeavesOutTheHolderOfAMemberFeature(t *testing.T) {
 		// The answer follows the echoed expression, which names P::C itself.
 		_, got, _ := strings.Cut(metaOK(t, s, "%eval (P::C::"+feature+" meta KerML::Feature).featuringType"), "\n")
 		for _, typ := range []string{"P::B", "P::C"} {
-			if has := strings.Contains(got, typ); has != slices.Contains(want, typ) {
+			if strings.Contains(got, typ) != slices.Contains(want, typ) {
 				t.Errorf("P::C::%s featuringType = %q, want %v", feature, got, want)
 			}
 		}

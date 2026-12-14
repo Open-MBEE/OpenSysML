@@ -217,6 +217,68 @@ public sealed class ModelSymbolTests
 
     [Theory]
     [MemberData(nameof(Wires))]
+    public async Task AMemberDirectionIsAskedForOnlyOfAServiceThatReportsIt(ClientWire wire)
+    {
+        var port = FakeModels.Symbol("P::Device::pIn", "pIn", "portUsage", "P::Device::pIn::own");
+        port.Members.Add(new Wire.MemberInfo { Id = "P::Device::pIn::own", Name = "own", Kind = "attributeUsage" });
+        port.Members.Add(new Wire.MemberInfo { Id = "P::CmdPort::cmd", Name = "cmd", Kind = "attributeUsage", Inherited = true, InheritedFrom = "P::CmdPort" });
+        Wire.SymbolResponse Answer(Wire.GetSymbolRequest request) => new()
+        {
+            Symbol = request.SymbolId == port.Id ? port : FakeModels.Symbol(request.SymbolId, "cmd", "attributeUsage"),
+        };
+        using var handler = new FakeServiceHandler(wire) { Capabilities = [.. FakeModels.ModelCapabilities, Capabilities.SymbolLookupKind, Capabilities.SymbolMemberDirection] }
+            .On("GetSymbol", Wire.GetSymbolRequest.Parser, Answer);
+        await using var connection = await FakeConnection.OpenAsync(handler);
+        var model = connection.ModelByHash("h");
+        using var older = new FakeServiceHandler(wire) { Capabilities = FakeModels.ModelCapabilities }
+            .On("GetSymbol", Wire.GetSymbolRequest.Parser, Answer);
+        await using var olderConnection = await FakeConnection.OpenAsync(older);
+        var olderModel = olderConnection.ModelByHash("h");
+        using var unlisted = new FakeServiceHandler(wire) { Capabilities = [.. FakeModels.ModelCapabilities.Where(name => name != Capabilities.SymbolMembers), Capabilities.SymbolLookupKind, Capabilities.SymbolMemberDirection] }
+            .On("GetSymbol", Wire.GetSymbolRequest.Parser, Answer);
+        await using var unlistedConnection = await FakeConnection.OpenAsync(unlisted);
+        var relative = new SymbolOptions { MemberOf = "P::Device::pOut" };
+        var token = TestContext.Current.CancellationToken;
+
+        var members = await model.MembersAsync(await model.SymbolAsync(port.Id, cancellationToken: token), token);
+        await model.SymbolAsync("P::CmdPort::cmd", relative, token);
+        await model.FindSymbolAsync("P::CmdPort::cmd", relative, token);
+        var refused = await Assert.ThrowsAsync<CapabilityException>(() => olderModel.SymbolAsync("P::CmdPort::cmd", relative, token));
+        var refusedFind = await Assert.ThrowsAsync<CapabilityException>(() => olderModel.FindSymbolAsync("P::CmdPort::cmd", relative, token));
+        var declared = await olderModel.MembersAsync(await olderModel.SymbolAsync(port.Id, cancellationToken: token), token);
+        var unlistedModel = unlistedConnection.ModelByHash("h");
+        var owned = await unlistedModel.MembersAsync(await unlistedModel.SymbolAsync(port.Id, cancellationToken: token), token);
+
+        Assert.Equal(
+            [
+                new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = port.Id },
+                new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = "P::Device::pIn::own", Lookup = Wire.LookupKind.ElementId, MemberOf = port.Id },
+                new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = "P::CmdPort::cmd", Lookup = Wire.LookupKind.ElementId, MemberOf = port.Id },
+                new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = "P::CmdPort::cmd", MemberOf = "P::Device::pOut" },
+                new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = "P::CmdPort::cmd", MemberOf = "P::Device::pOut" },
+            ],
+            handler.RequestsFor("GetSymbol").Select(request => request.Message(Wire.GetSymbolRequest.Parser)));
+        Assert.Equal(["P::Device::pIn::own", "P::CmdPort::cmd"], members.Select(member => member.Id));
+        Assert.All([refused, refusedFind], error => Assert.Equal(Capabilities.SymbolMemberDirection, error.Capability));
+        // A listing still works without the capability, stating the declared direction: nothing names the symbol.
+        Assert.Equal(2, declared.Count);
+        Assert.All(older.RequestsFor("GetSymbol"), request => Assert.Empty(request.Message(Wire.GetSymbolRequest.Parser).MemberOf));
+        Assert.Equal(3, older.RequestsFor("GetSymbol").Count);
+        // A service that lists no members is walked through the owned ones.
+        Assert.Equal("P::Device::pIn::own", Assert.Single(owned).Id);
+        Assert.Equal(
+            [
+                new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = port.Id },
+                new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = "P::Device::pIn::own", Lookup = Wire.LookupKind.ElementId, MemberOf = port.Id },
+            ],
+            unlisted.RequestsFor("GetSymbol").Select(request => request.Message(Wire.GetSymbolRequest.Parser)));
+        Assert.Empty(SymbolOptions.Default.MemberOf);
+        await Assert.ThrowsAsync<ArgumentNullException>(() => model.MembersAsync(null!, token));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => model.SymbolAsync("P::CmdPort::cmd", new SymbolOptions { MemberOf = null! }, token));
+    }
+
+    [Theory]
+    [MemberData(nameof(Wires))]
     public async Task WrittenFactsAreReadAndPropertiesAreDerivedOnlyWhenNamed(ClientWire wire)
     {
         var info = FakeModels.Symbol("Demo::m", "m", "partUsage");

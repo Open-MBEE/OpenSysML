@@ -74,6 +74,18 @@ type maskChecker interface {
 	OwnNamingRedefiner(sym, masked *symbols.Symbol) *symbols.Symbol
 }
 
+// messageBaseLookuper is the part of the semantic model that names the library
+// message a flow or message usage is one of whatever it declares.
+// *semantics.Model implements it.
+type messageBaseLookuper interface {
+	MessageKindBases(sym *symbols.Symbol) []*symbols.Symbol
+	FlowOwnsNoEnds(sym *symbols.Symbol) bool
+	MessageGeneralEvent(sym, general *symbols.Symbol, name string) *symbols.Symbol
+	MessageParameterRedefines(parameter, general *symbols.Symbol) bool
+	MessageLibraryEvent(sym, event *symbols.Symbol) bool
+	MessageGeneralParameter(sym *symbols.Symbol, name string) *symbols.Symbol
+}
+
 // elementFilterChecker is the part of the semantic model that decides an element
 // filter: whether the element an import would surface is selected by the
 // condition restricting it (KerML 8.2.4). A condition classifies a candidate by

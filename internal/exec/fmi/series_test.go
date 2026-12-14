@@ -479,7 +479,7 @@ func TestLiteralStepInputIsSetAsAVariable(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := &runtime.ToolCall{ToolName: "fmi", URI: uri,
-		Inputs:  []runtime.ToolInput{{Variable: StepVariable, Parameter: "stepTime", Value: real(0.7)}},
+		Inputs:  []runtime.ToolInput{{Variable: StepVariable, Parameter: "stepTime", Value: toolReal(0.7)}},
 		Outputs: []runtime.ToolOutput{{Variable: "y", Parameter: "y"}}}
 	if namesStep(call, d) {
 		t.Fatal("an FMU-declared fmi:stepTime must not be a session step")
@@ -519,7 +519,7 @@ func TestRealStepAndSeriesAreRefusedTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 	call := &runtime.ToolCall{ToolName: "fmi", URI: fileURI(fmu),
-		Inputs:  []runtime.ToolInput{{Variable: StepVariable, Parameter: "t", Value: real(0.5)}},
+		Inputs:  []runtime.ToolInput{{Variable: StepVariable, Parameter: "t", Value: toolReal(0.5)}},
 		Outputs: []runtime.ToolOutput{{Variable: seriesOutputPrefix + "T", Parameter: "temps"}}}
 	if !namesStep(call, d) || !namesSeries(call, d) {
 		t.Fatal("a genuine step and series selector must both be detected")

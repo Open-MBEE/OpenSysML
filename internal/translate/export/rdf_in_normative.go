@@ -1027,7 +1027,31 @@ func (d *decoder) headEnd(el, parent *element) bool {
 		}
 	}
 	return ontology.IsAncestorOrSelf(parent.metaclass, "Connector") &&
-		!d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pDeclaredName)
+		(!d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pDeclaredName) || d.namedHeadEnd(el, parent))
+}
+
+// namedHeadEnd reports a SysML end stating only what `connect l ::> a to …` writes: a name, the
+// feature it references and bounds. A body `end` is owned by a plain FeatureMembership instead.
+func (d *decoder) namedHeadEnd(el, parent *element) bool {
+	subject := rdf.IRI(el.iri)
+	if el.metaclass != mReferenceUsage || d.kerml(parent) || d.graph.HasProperty(subject, rdf.SysML+pDeclaredShortName) {
+		return false
+	}
+	references := 0
+	for _, relation := range d.graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+		switch d.metaclass(relation) {
+		case mReferenceSubsetting:
+			references++
+		case mOwningMembership:
+			member := firstIRI(d.graph, relation, pOwnedMemberElement, pMemberElement)
+			if m := d.metaclass(member); m != mMultiplicityClass && m != mMultiplicityRange {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return references == 1
 }
 
 // transitionImplied classifies a child of a TransitionUsage against the head

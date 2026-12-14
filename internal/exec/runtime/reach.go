@@ -198,30 +198,27 @@ func (ctx *Context) Traverse(root *Instance, bounds TraversalBounds) Reached {
 type PathBounds struct {
 	Depth int
 	Paths int
-	// Context stops the search once it is done, looked at once every
-	// pathStopStride objects: Paths.Err is then its error. Nil never stops it.
-	Context context.Context
 }
 
 // pathStopStride is how many objects a path search visits between two looks
 // at its context.
 const pathStopStride = 256
 
-// pathStop is the context of one path search, with the objects it has visited.
+// pathStop counts the objects one path search has visited and holds the error that stopped it.
 type pathStop struct {
-	ctx   context.Context
 	steps int
 	err   error
 }
 
-// step counts one object visited and reports whether the search is stopped.
-func (s *pathStop) step() bool {
-	if s.err != nil || s.ctx == nil {
-		return s.err != nil
+// step counts one object visited and reports whether the search is stopped,
+// looking at stop once every pathStopStride objects.
+func (s *pathStop) step(stop context.Context) bool {
+	if s.err != nil {
+		return true
 	}
 	s.steps++
 	if s.steps%pathStopStride == 1 {
-		s.err = s.ctx.Err()
+		s.err = stop.Err()
 	}
 	return s.err != nil
 }
@@ -247,7 +244,7 @@ type Paths struct {
 // those hold the object they refer to as a value. The paths come in the order
 // Traverse walks: depth-first, features in name order, values in their order.
 // The root itself is reached by the empty path and nothing is read for it.
-func (ctx *Context) PathsTo(root, target *Instance, bounds PathBounds) Paths {
+func (ctx *Context) PathsTo(stop context.Context, root, target *Instance, bounds PathBounds) Paths {
 	var p Paths
 	if root.ID == target.ID {
 		p.Steps = [][]PathStep{nil}
@@ -255,19 +252,19 @@ func (ctx *Context) PathsTo(root, target *Instance, bounds PathBounds) Paths {
 	}
 	onPath := make(map[int64]bool)
 	typesOnPath := make(map[*symbols.Symbol]bool)
-	stop := &pathStop{ctx: bounds.Context}
+	visited := &pathStop{}
 	var known *reachability
 	if bounds.Depth > 0 {
-		known = ctx.holdersReaching(root, target, stop)
-		if stop.err != nil {
-			p.Err = stop.err
+		known = ctx.holdersReaching(stop, root, target, visited)
+		if visited.err != nil {
+			p.Err = visited.err
 			return p
 		}
 	}
 
 	var search func(cur *Instance, steps []PathStep)
 	search = func(cur *Instance, steps []PathStep) {
-		if stop.step() {
+		if visited.step(stop) {
 			return
 		}
 		if cur.ID == target.ID {
@@ -279,7 +276,7 @@ func (ctx *Context) PathsTo(root, target *Instance, bounds PathBounds) Paths {
 			return
 		}
 		if bounds.Depth > 0 && len(steps) >= bounds.Depth {
-			if known.hides(cur, onPath, typesOnPath) {
+			if known.hides(stop, cur, onPath, typesOnPath) {
 				p.Truncated = true
 			}
 			return
@@ -298,7 +295,7 @@ func (ctx *Context) PathsTo(root, target *Instance, bounds PathBounds) Paths {
 		}
 	}
 	search(root, nil)
-	p.Err = stop.err
+	p.Err = visited.err
 	return p
 }
 
@@ -306,7 +303,7 @@ func (ctx *Context) PathsTo(root, target *Instance, bounds PathBounds) Paths {
 // about which objects lead to a target; it walks further only when asked.
 type reachability struct {
 	ctx        *Context
-	stop       *pathStop // ends the walk once its context is done
+	visited    *pathStop // ends the walk once the search is stopped
 	target     *Instance
 	holders    map[int64][]int64     // the objects holding each object the walk saw
 	held       map[int64][]*Instance // what each object the walk looked into holds
@@ -318,10 +315,10 @@ type reachability struct {
 
 // holdersReaching walks root's graph once, as Traverse does, and records which
 // objects lead to target and which it was kept out of.
-func (ctx *Context) holdersReaching(root, target *Instance, stop *pathStop) *reachability {
+func (ctx *Context) holdersReaching(stop context.Context, root, target *Instance, visited *pathStop) *reachability {
 	r := &reachability{
 		ctx:        ctx,
-		stop:       stop,
+		visited:    visited,
 		target:     target,
 		holders:    make(map[int64][]int64),
 		held:       make(map[int64][]*Instance),
@@ -329,14 +326,14 @@ func (ctx *Context) holdersReaching(root, target *Instance, stop *pathStop) *rea
 		unexplored: make(map[int64]bool),
 		below:      make(map[int64][]*Instance),
 	}
-	r.walk(root, make(map[*symbols.Symbol]bool))
+	r.walk(stop, root, make(map[*symbols.Symbol]bool))
 	r.propagate()
 	return r
 }
 
 // walk looks into cur and, under the type guard, into what it holds.
-func (r *reachability) walk(cur *Instance, typesOnPath map[*symbols.Symbol]bool) {
-	if r.stop.step() {
+func (r *reachability) walk(stop context.Context, cur *Instance, typesOnPath map[*symbols.Symbol]bool) {
+	if r.visited.step(stop) {
 		return
 	}
 	typesOnPath[cur.Type] = true
@@ -357,7 +354,7 @@ func (r *reachability) walk(cur *Instance, typesOnPath map[*symbols.Symbol]bool)
 		}
 		r.explored[obj.ID] = true
 		delete(r.unexplored, obj.ID)
-		r.walk(obj, typesOnPath)
+		r.walk(stop, obj, typesOnPath)
 	}
 }
 
@@ -379,7 +376,7 @@ func (r *reachability) propagate() {
 
 // hides reports whether a path cut at cur may go on to the target, looking
 // into the unexplored objects the path could step to below cur until it knows.
-func (r *reachability) hides(cur *Instance, onPath map[int64]bool, typesOnPath map[*symbols.Symbol]bool) bool {
+func (r *reachability) hides(stop context.Context, cur *Instance, onPath map[int64]bool, typesOnPath map[*symbols.Symbol]bool) bool {
 	for {
 		if r.reaches[cur.ID] {
 			return true
@@ -399,7 +396,7 @@ func (r *reachability) hides(cur *Instance, onPath map[int64]bool, typesOnPath m
 		maps.Copy(types, route)
 		r.explored[enter.ID] = true
 		delete(r.unexplored, enter.ID)
-		r.walk(enter, types)
+		r.walk(stop, enter, types)
 		r.propagate()
 		clear(r.below)
 	}

@@ -102,94 +102,130 @@ func (r *Rendering) sharingRoles(roles Roles) *Rendering {
 	if roles != RolesShared || r.Run {
 		return r
 	}
-	ofCase := r.caseRoles()
-	keys := roleKeys{}
-	seen := map[roleKey]bool{}
-	shared := false
-	var scan func(nodes []*Node)
-	scan = func(nodes []*Node) {
-		for _, node := range nodes {
-			if key, ok := keys.of(node); ok && ofCase[node.ID] {
-				shared = shared || seen[key]
-				seen[key] = true
-			}
-			scan(node.Children)
-		}
+	m := &roleMerge{
+		keys:      roleKeys{},
+		ofCase:    r.caseRoles(),
+		kept:      map[roleKey]*Node{},
+		redirect:  map[string]string{},
+		placed:    map[string]*Geometry{},
+		roleKeyOf: map[string]roleKey{},
 	}
-	scan(r.Roots)
-	if !shared {
+	if !m.shares(r.Roots, map[roleKey]bool{}) {
 		return r
 	}
 	out := r.Clone()
-	kept := map[roleKey]*Node{}
-	redirect := map[string]string{}
-	placed := map[string]*Geometry{}
-	roleKeyOf := map[string]roleKey{}
-	var merge func(nodes []*Node) []*Node
-	merge = func(nodes []*Node) []*Node {
-		left := nodes[:0]
-		for _, node := range nodes {
-			key, ok := keys.of(node)
-			if !ok || !ofCase[node.ID] {
-				node.Children = merge(node.Children)
-				left = append(left, node)
-				continue
-			}
-			first := kept[key]
-			if first == nil {
-				kept[key] = node
-				left = append(left, node)
-				continue
-			}
-			redirect[node.ID] = first.ID
-			placed[node.ID], roleKeyOf[node.ID] = node.Geometry, key
-			first.shared = true
-			first.Inherited = first.Inherited && node.Inherited
-			if first.InheritedBy != node.InheritedBy {
-				first.InheritedBy = Origin{}
-			}
-			if first.Geometry == nil {
-				first.Geometry = node.Geometry
-			}
-			if first.Style == nil {
-				first.Style = node.Style
-			}
-			first.Elided = first.Elided || node.Elided
+	out.Roots = m.nodes(out.Roots)
+	out.Edges = m.edges(out.Edges)
+	m.notes(out.Notes)
+	return out
+}
+
+// roleMerge draws the case roles agreeing on a key as the first of them: kept is that first by key, redirect the
+// ID each merged node is drawn as, placed and roleKeyOf where a merged node was and the key it merged under.
+type roleMerge struct {
+	keys      roleKeys
+	ofCase    map[string]bool
+	kept      map[roleKey]*Node
+	redirect  map[string]string
+	placed    map[string]*Geometry
+	roleKeyOf map[string]roleKey
+}
+
+// role is the key node merges under, and whether it is a case's role that may.
+func (m *roleMerge) role(node *Node) (roleKey, bool) {
+	key, ok := m.keys.of(node)
+	return key, ok && m.ofCase[node.ID]
+}
+
+// shares reports whether two case roles under nodes agree on a key, seen holding the keys met.
+func (m *roleMerge) shares(nodes []*Node, seen map[roleKey]bool) bool {
+	shared := false
+	for _, node := range nodes {
+		if key, ok := m.role(node); ok {
+			shared = shared || seen[key]
+			seen[key] = true
 		}
-		return slices.Clip(left)
+		shared = m.shares(node.Children, seen) || shared
 	}
-	out.Roots = merge(out.Roots)
-	end := func(id *string) {
-		if to, ok := redirect[*id]; ok {
-			*id = to
+	return shared
+}
+
+// nodes is nodes without each role a kept one stands for, that one taking what the merged one had.
+func (m *roleMerge) nodes(nodes []*Node) []*Node {
+	left := nodes[:0]
+	for _, node := range nodes {
+		key, ok := m.role(node)
+		if !ok {
+			node.Children = m.nodes(node.Children)
+			left = append(left, node)
+			continue
 		}
-	}
-	// A route was stated for the place of the role it ended at, so it is the edge's still only where the node kept is there.
-	elsewhere := func(id string) bool {
-		was := placed[id]
-		if was == nil || was.Unplaced {
-			return false
+		first := m.kept[key]
+		if first == nil {
+			m.kept[key] = node
+			left = append(left, node)
+			continue
 		}
-		now := kept[roleKeyOf[id]].Geometry
-		return now.Unplaced || now.X != was.X || now.Y != was.Y
+		m.redirect[node.ID] = first.ID
+		m.placed[node.ID], m.roleKeyOf[node.ID] = node.Geometry, key
+		first.absorb(node)
 	}
-	// An edge the roles each had, such as the typing of each by the one
-	// definition, is drawn once from the node that stands for them.
+	return slices.Clip(left)
+}
+
+// absorb makes first stand for node too: inherited only where both are and by the same origin, placed and
+// styled as node where it was not itself, elided where either is.
+func (first *Node) absorb(node *Node) {
+	first.shared = true
+	first.Inherited = first.Inherited && node.Inherited
+	if first.InheritedBy != node.InheritedBy {
+		first.InheritedBy = Origin{}
+	}
+	if first.Geometry == nil {
+		first.Geometry = node.Geometry
+	}
+	if first.Style == nil {
+		first.Style = node.Style
+	}
+	first.Elided = first.Elided || node.Elided
+}
+
+// end moves an end at a merged node to the node kept for it.
+func (m *roleMerge) end(id *string) {
+	if to, ok := m.redirect[*id]; ok {
+		*id = to
+	}
+}
+
+// elsewhere reports whether the merged node id was placed where the node kept for it is not: a route was stated
+// for the place of the role it ended at, so it is the edge's still only where the node kept is there.
+func (m *roleMerge) elsewhere(id string) bool {
+	was := m.placed[id]
+	if was == nil || was.Unplaced {
+		return false
+	}
+	now := m.kept[m.roleKeyOf[id]].Geometry
+	return now.Unplaced || now.X != was.X || now.Y != was.Y
+}
+
+// edges is edges ending at the nodes kept. An edge the roles each had, such as the typing of each by the one
+// definition, is drawn once from the node that stands for them.
+func (m *roleMerge) edges(edges []Edge) []Edge {
 	type edgeKey struct {
 		from, to, fromPort, toPort, label, fromLabel, toLabel, name string
 		kind                                                        EdgeKind
 	}
 	drawn := map[edgeKey]bool{}
-	edges := out.Edges[:0]
-	for _, edge := range out.Edges {
-		_, fromMerged := redirect[edge.From]
-		_, toMerged := redirect[edge.To]
-		if elsewhere(edge.From) || elsewhere(edge.To) {
+	left := edges[:0]
+	for _, edge := range edges {
+		_, fromMerged := m.redirect[edge.From]
+		_, toMerged := m.redirect[edge.To]
+		if m.elsewhere(edge.From) || m.elsewhere(edge.To) {
 			edge.Route = nil
 		}
 		apart := edge.From != edge.To
-		end(&edge.From)
-		end(&edge.To)
+		m.end(&edge.From)
+		m.end(&edge.To)
 		// An edge between two roles drawn as one, as the redefinition of a role by the role of a
 		// specializing case, would join the node to itself; the one node already says what it said.
 		if apart && edge.From == edge.To {
@@ -200,21 +236,24 @@ func (r *Rendering) sharingRoles(roles Roles) *Rendering {
 			continue
 		}
 		drawn[key] = true
-		edges = append(edges, edge)
+		left = append(left, edge)
 	}
-	out.Edges = slices.Clip(edges)
-	for i := range out.Notes {
-		end(&out.Notes[i].Anchor)
-		note := &out.Notes[i]
+	return slices.Clip(left)
+}
+
+// notes moves each note at a merged node to the node kept for it.
+func (m *roleMerge) notes(notes []Note) {
+	for i := range notes {
+		note := &notes[i]
+		m.end(&note.Anchor)
 		apart := note.EdgeFrom != note.EdgeTo
-		end(&note.EdgeFrom)
-		end(&note.EdgeTo)
+		m.end(&note.EdgeFrom)
+		m.end(&note.EdgeTo)
 		// A note on an edge between two roles drawn as one is a note on that node.
 		if apart && note.EdgeFrom == note.EdgeTo {
 			note.Anchor, note.EdgeFrom, note.EdgeTo = note.EdgeFrom, "", ""
 		}
 	}
-	return out
 }
 
 // caseRoles is the IDs of the actor and subject nodes of r that are a case's: drawn in a case's node, as a tree

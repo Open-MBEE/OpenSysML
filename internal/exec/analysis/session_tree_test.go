@@ -32,8 +32,8 @@ func TestSessionCloseEndsTheChildrenOfAnEngineThatExited(t *testing.T) {
 	})
 }
 
-// Closing a session whose end is still under way returns once the engine's tree is ended:
-// a host that exits on the close's return would leave the engine and its children.
+// Closing a session whose end is still under way returns once the engine's tree is ended and
+// its exit collected: a host that exits on the close's return would leave the engine ending.
 func TestSessionCloseWaitsForAnEndUnderWay(t *testing.T) {
 	unix, windows := []string{"-c", "sleep 300 & echo started; wait"}, []string{"/c", "echo started & ping -n 300 127.0.0.1"}
 	endsTheEnginesChildren(t, unix, windows, func(s *session) {
@@ -47,8 +47,8 @@ func TestSessionCloseWaitsForAnEndUnderWay(t *testing.T) {
 		s.close()
 		select {
 		case <-s.waited:
-		case <-time.After(time.Second):
-			t.Error("close returned with the engine still running")
+		default:
+			t.Error("close returned with the engine's exit not collected")
 		}
 		<-first
 	})

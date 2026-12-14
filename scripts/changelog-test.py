@@ -496,6 +496,12 @@ class PullRequestsTest(unittest.TestCase):
                 self.assertEqual(none.getvalue(), "None.\n")
                 with self.assertRaises(SystemExit):
                     changelog.main(["pull-requests", "no-such-revision"])
+                # A revision is never read as a git option, in either position.
+                for revisions in (["--output=leaked", "HEAD"], [since, "--all"], [since, "-n1"], ["", "HEAD"]):
+                    with self.subTest(revisions=revisions), self.assertRaises(SystemExit) as refused:
+                        changelog.merged_pull_requests(*revisions)
+                    self.assertIn("not a revision", str(refused.exception))
+                self.assertFalse((root / "leaked").exists())
             finally:
                 changelog.ROOT, changelog.MKDOCS = saved
 

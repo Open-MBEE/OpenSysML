@@ -51,4 +51,12 @@ public sealed class SymbolOptions
     /// <see cref="Capabilities.SymbolDerivedReads"/> capability.
     /// </summary>
     public bool AllSupertypes { get; init; }
+
+    /// <summary>
+    /// The id of the type the symbol is read as a member of; empty for none. A feature then states its direction
+    /// (<c>direction</c> in <see cref="Symbol.Metadata"/>) relative to that type, as KerML <c>Type::directionOf</c> gives
+    /// it: reversed where a conjugated port typing lies between. Naming one needs the
+    /// <see cref="Capabilities.SymbolMemberDirection"/> capability, without which a service would ignore it.
+    /// </summary>
+    public string MemberOf { get; init; } = string.Empty;
 }

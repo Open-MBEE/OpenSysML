@@ -331,3 +331,32 @@ func TestAPIJSONSemanticMetadataChainIsDerivedOnce(t *testing.T) {
 		}
 	}
 }
+
+// A library type's body annotation reaches a type inheriting from it as a membership alone:
+// an OwningMembership holds it, so it is no feature (KerML 8.3.3.1.10 Type::inheritedFeature).
+func TestAPIJSONLibraryAnnotationIsNoInheritedFeature(t *testing.T) {
+	graph := duplicateGraph(t, `package Probe {
+		private import NPR7123::*;
+		item plain : WorkProduct;
+		item typed : StakeholderIdentificationAndExpectationsDefinition;
+		item def Plain :> WorkProduct;
+		item def Sub :> StakeholderIdentificationAndExpectationsDefinition;
+	}`, IDQualifiedName)
+	document, err := WriteAPIJSONWithOptions(graph, APIJSONOptions{InheritedMembers: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	elements := booleansElements(t, document)
+	for annotated, plain := range map[string]string{"Probe__typed": "Probe__plain", "Probe__Sub": "Probe__Plain"} {
+		for _, property := range []string{"inheritedFeature", "feature", "featureMembership"} {
+			got, want := referenceIDs(t, elements[annotated], property), referenceIDs(t, elements[plain], property)
+			if len(got) != len(want) {
+				t.Errorf("%s.%s has %d entries, want the %d of %s", annotated, property, len(got), len(want), plain)
+			}
+		}
+		got, want := referenceIDs(t, elements[annotated], "inheritedMembership"), referenceIDs(t, elements[plain], "inheritedMembership")
+		if len(got) != len(want)+6 {
+			t.Errorf("%s.inheritedMembership has %d entries, want the documentation and five annotations more than the %d of %s", annotated, len(got), len(want), plain)
+		}
+	}
+}

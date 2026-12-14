@@ -55,6 +55,9 @@ func TestRefusedOptions(t *testing.T) {
 	if err := run(context.Background(), &out, &log, options{check: true, acceptRegressions: true}); err == nil {
 		t.Error("-accept-regressions without -update accepted")
 	}
+	if err := run(context.Background(), &out, &log, options{pinCurrent: true, check: true}); err == nil {
+		t.Error("-pin-current with -check accepted")
+	}
 }
 
 // Every reader running the same cases, none got worse.

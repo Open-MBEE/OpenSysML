@@ -14,7 +14,7 @@ import (
 func TestOneShotRefusesStepAndSeriesTogether(t *testing.T) {
 	fmu := decayFMU(t)
 	uri := fileURI(fmu)
-	step := runtime.ToolInput{Variable: StepVariable, Parameter: "t", Value: real(0.5)}
+	step := runtime.ToolInput{Variable: StepVariable, Parameter: "t", Value: toolReal(0.5)}
 	series := runtime.ToolOutput{Variable: seriesOutputPrefix + "y", Parameter: "ys"}
 	for _, tc := range []struct {
 		name    string

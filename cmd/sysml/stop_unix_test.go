@@ -367,11 +367,12 @@ func TestARefusedEngineLeavesNoProcess(t *testing.T) {
 				if want := "did not answer covers within 500ms"; !strings.Contains(output.String(), want) {
 					t.Errorf("output %q, want %q in it", output.String(), want)
 				}
-				for _, pid := range started {
-					if running(pid) {
-						t.Fatalf("of the engine, its child and its grandchild %v, %d outlived sysml", started, pid)
-					}
+				// The host collects the engine's exit before its own; the child and the
+				// grandchild are not its to collect, and end as the signal reaches them.
+				if running(started[0]) {
+					t.Fatalf("of the engine, its child and its grandchild %v, the engine %d outlived sysml", started, started[0])
 				}
+				survivors(t, started[1:])
 			}
 		})
 	}

@@ -452,8 +452,9 @@ def test_dotnet_declared_version_reads_the_unconditional_version(tmp_path):
     ],
 )
 def test_dotnet_declared_version_requires_exactly_one_version(tmp_path, body):
+    props = _props(tmp_path, body)
     with pytest.raises(check_version.VersionError, match="must declare exactly one"):
-        check_version.dotnet_declared_version(_props(tmp_path, body))
+        check_version.dotnet_declared_version(props)
 
 
 @pytest.mark.parametrize(
@@ -464,8 +465,9 @@ def test_dotnet_declared_version_requires_exactly_one_version(tmp_path, body):
     ],
 )
 def test_dotnet_declared_version_rejects_a_conditional_version(tmp_path, body):
+    props = _props(tmp_path, body)
     with pytest.raises(check_version.VersionError, match="under a Condition"):
-        check_version.dotnet_declared_version(_props(tmp_path, body))
+        check_version.dotnet_declared_version(props)
 
 
 def test_main_prints_the_dotnet_version_the_tag_names(capsys):

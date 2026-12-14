@@ -391,6 +391,7 @@ export class Runner {
       const id = String(call.request["symbol_id"]);
       const options = {
         ...flagOption(call.request, "include_library_members", "includeLibraryMembers"),
+        ...stringOption(call.request, "member_of", "memberOf"),
         ...stringListOption(call.request, "properties", "properties"),
         ...flagOption(call.request, "include_implied", "includeImplied"),
         ...flagOption(call.request, "all_supertypes", "allSupertypes"),

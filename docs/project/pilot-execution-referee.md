@@ -10,10 +10,10 @@ The answer is narrow, and deliberately stated as such. The pinned artifact evalu
 machines, and has no notion of a step, a token or a trace. Three of the four behavior areas
 are therefore **out of its reach**, and no amount of harness work changes that.
 
-Pin: tag `2026-09.1`, artifact `jupyter-sysml-kernel 0.63.1` (`scripts/pilot-pin.sh`). Every
+Pin: tag `2026-10`, artifact `jupyter-sysml-kernel 0.64.0` (`scripts/pilot-pin.sh`). Every
 command below was run against the shaded jar that `scripts/download-pilot-validator.sh`
 unpacks, at
-`build/pilot-validator/target/sysml-download/sysml/jupyter-sysml-kernel-0.63.1-all.jar`.
+`build/pilot-validator/target/sysml-download/sysml/jupyter-sysml-kernel-0.64.0-all.jar`.
 
 ## Capability map
 
@@ -32,7 +32,7 @@ unpacks, at
 The magics in the pinned jar:
 
 ```
-$ unzip -Z1 build/pilot-validator/.../jupyter-sysml-kernel-0.63.1-all.jar \
+$ unzip -Z1 build/pilot-validator/.../jupyter-sysml-kernel-0.64.0-all.jar \
     | grep -i 'jupyter/kernel/magic/[A-Za-z]*\.class'
 org/omg/sysml/jupyter/kernel/magic/Load.class
 org/omg/sysml/jupyter/kernel/magic/Projects.class
@@ -321,7 +321,8 @@ the spec text agree, so the runtime now appends the reflective metaobject and th
 `.metadata` conformance fixtures moved with it: `metadata_access_annotations` expects the
 two annotation objects then `meta(test::seatBelt : SysML::Systems::PartUsage)` (and the metaobject
 alone for the element nothing annotates, where it expected `()`), and
-`metadata_access_textual_order` expects its four annotations then the metaobject. The `meta`
+`metadata_access_textual_order` expects its four annotations then the metaobject (two since
+`.metadata` stopped reading a usage stated `about` the element, as the pilot does). The `meta`
 cases fix the cast as `x.metadata as T` (§7.4.9.2): `(seatBelt meta KerML::Feature)->size()` is
 `1` (the metaobject alone — a `Safety` annotation is not a `Feature`), `(seatBelt meta
 Safety)->size()` `1` with `.level` `4`, `(chassis meta SysML::PartDefinition)->size()` `0` for a

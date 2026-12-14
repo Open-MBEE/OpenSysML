@@ -2438,9 +2438,8 @@ class ApiIntegrationTest {
       """;
 
   @Test
-  void aSymbolReportsWhatItsDeclarationWritesAndDerivesOnlyWhatIsNamed() {
+  void aSymbolReportsWhatItsDeclarationWrites() {
     assertTrue(connection.capabilities().has(Capabilities.SYMBOL_WRITTEN_FACTS));
-    assertTrue(connection.capabilities().has(Capabilities.SYMBOL_DERIVED_READS));
     Model model = connection.parse(WRITTEN);
 
     Symbol vehicle = model.symbol("Demo::Vehicle");
@@ -2478,12 +2477,19 @@ class ApiIntegrationTest {
     Symbol.WrittenFacts remark = model.symbol("Demo::remark").writtenFacts();
     assertTrue(remark.annotating());
     assertEquals(List.of("Demo::Vehicle"), remark.annotatedElementIds());
+  }
+
+  @Test
+  void aSymbolDerivesOnlyWhatIsNamed() {
+    assertTrue(connection.capabilities().has(Capabilities.SYMBOL_DERIVED_READS));
+    Model model = connection.parse(WRITTEN);
 
     Symbol car =
         model.symbol(
             "Demo::Car",
             SymbolOptions.defaults().withProperties(List.of("owner")).withAllSupertypes(true));
-    assertEquals(facts.metaclass(), car.writtenFacts().metaclass());
+    assertEquals(
+        model.symbol("Demo::Vehicle").writtenFacts().metaclass(), car.writtenFacts().metaclass());
     assertEquals(1, car.properties().size());
     ElementProperties.Property owner = car.property("owner").orElseThrow();
     assertEquals(
@@ -2726,10 +2732,10 @@ class ApiIntegrationTest {
       assertEquals(unit, unitOf(model.runAnalysis("U::Reach").outputs().get("reach")), system);
     }
 
+    Model imperial = asComputed.withUnitSystem("imperial");
+    List<Value> none = List.of();
     ServiceException unknown =
-        assertThrows(
-            ServiceException.class,
-            () -> asComputed.withUnitSystem("imperial").evaluateCalc("U::Total", List.of()));
+        assertThrows(ServiceException.class, () -> imperial.evaluateCalc("U::Total", none));
     assertEquals(StatusCode.INVALID_ARGUMENT, unknown.status());
   }
 
@@ -2762,12 +2768,12 @@ class ApiIntegrationTest {
   void sharedRolesAreRefusedWithoutTheirCapability() throws Exception {
     HttpServer server = serverReporting(Capabilities.RENDER_VIEW);
     server.start();
-    try (Connection connection =
+    try (Connection older =
         Connection.open(
             ConnectionOptions.builder()
                 .service("127.0.0.1", server.getAddress().getPort())
                 .build())) {
-      Model model = new Model(connection, "hash", List.of(), List.of());
+      Model model = new Model(older, "hash", List.of(), List.of());
       assertEquals(
           Capabilities.RENDER_VIEW_ROLES,
           assertThrows(
@@ -2785,12 +2791,12 @@ class ApiIntegrationTest {
   void impliedPropertiesOnASymbolAreRefusedWithoutTheImpliedCapability() throws Exception {
     HttpServer server = serverReporting(Capabilities.SYMBOL_DERIVED_READS);
     server.start();
-    try (Connection connection =
+    try (Connection older =
         Connection.open(
             ConnectionOptions.builder()
                 .service("127.0.0.1", server.getAddress().getPort())
                 .build())) {
-      Model model = new Model(connection, "hash", List.of(), List.of());
+      Model model = new Model(older, "hash", List.of(), List.of());
       SymbolOptions implied =
           SymbolOptions.defaults().withProperties(List.of("owner")).withImplied(true);
       assertEquals(

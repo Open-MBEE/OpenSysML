@@ -207,6 +207,12 @@ jobs:
           OPENSYSML_REQUIRE_HIDEO_SUITE: "1"
         run: go run -C tools ./cmd/hideo-suite -check
 
+      # A pin behind the suite's head leaves the cases and reads it has since
+      # gained unmeasured; this names what moved and runs no reader.
+      - name: The pin measures what the suite's head does
+        if: ${{ !cancelled() }}
+        run: go run -C tools ./cmd/hideo-suite -pin-current
+
       - name: Upload the suite's results and logs
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

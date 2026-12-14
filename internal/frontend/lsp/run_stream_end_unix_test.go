@@ -138,7 +138,7 @@ func TestClosedStreamEndsRunDuringTheWorkspaceLoad(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if doc := l.server.ws.Document(l.first); doc != nil {
+	if l.server.ws.Document(l.first) != nil {
 		t.Errorf("%s was indexed by a load whose session had ended", l.first)
 	}
 }
@@ -164,12 +164,11 @@ func TestLoadFilesFromDiskReadsNothingOnceTheSessionEnds(t *testing.T) {
 	s := NewServer(model.NewWorkspace())
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	s.sessionCtx = ctx
 
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		s.loadFilesFromDisk([]string{held})
+		s.loadFilesFromDisk(ctx, []string{held})
 	}()
 	select {
 	case <-done:

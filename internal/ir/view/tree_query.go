@@ -34,42 +34,53 @@ type treeQuery struct {
 func (q *treeQuery) chain(out *Rendering) string {
 	if q.stepsOf == nil {
 		q.stepsOf = map[*symbols.Symbol]string{}
-		seen := map[ast.Node]bool{}
-		for sym := range q.component {
-			for _, site := range q.r.model.LayoutSitesOf(sym) {
-				if site.TypeFQN != semantics.LayoutFQN || !site.InView(q.view) || len(site.Through) < 2 {
-					continue
-				}
-				for _, step := range site.Through[:len(site.Through)-1] {
-					if step.Decl != nil && !seen[step.Decl] {
-						seen[step.Decl] = true
-						q.steps = append(q.steps, step)
-					}
-				}
-			}
-		}
+		q.collectSteps()
 	}
 	if len(q.steps) == 0 {
 		return ""
 	}
 	var chain strings.Builder
 	for _, owner := range out.owners {
-		named, ok := q.stepsOf[owner]
-		if !ok {
-			var b strings.Builder
-			for i, step := range q.steps {
-				if step.Decl == owner.Decl || !step.IsFeature() && q.r.model.Conforms(owner, step) {
-					fmt.Fprintf(&b, "%d,", i)
-				}
-			}
-			named = b.String()
-			q.stepsOf[owner] = named
-		}
-		if named != "" {
+		if named := q.stepsNamedBy(owner); named != "" {
 			chain.WriteString(named + "/")
 		}
 	}
 	return chain.String()
+}
+
+// collectSteps gathers, once each, the namespaces the view's Layouts name an element through.
+func (q *treeQuery) collectSteps() {
+	seen := map[ast.Node]bool{}
+	for sym := range q.component {
+		for _, site := range q.r.model.LayoutSitesOf(sym) {
+			if site.TypeFQN != semantics.LayoutFQN || !site.InView(q.view) || len(site.Through) < 2 {
+				continue
+			}
+			for _, step := range site.Through[:len(site.Through)-1] {
+				if step.Decl != nil && !seen[step.Decl] {
+					seen[step.Decl] = true
+					q.steps = append(q.steps, step)
+				}
+			}
+		}
+	}
+}
+
+// stepsNamedBy lists the steps owner is or is typed by, remembered per owner.
+func (q *treeQuery) stepsNamedBy(owner *symbols.Symbol) string {
+	named, ok := q.stepsOf[owner]
+	if ok {
+		return named
+	}
+	var b strings.Builder
+	for i, step := range q.steps {
+		if step.Decl == owner.Decl || !step.IsFeature() && q.r.model.Conforms(owner, step) {
+			fmt.Fprintf(&b, "%d,", i)
+		}
+	}
+	named = b.String()
+	q.stepsOf[owner] = named
+	return named
 }
 
 type treeQueryGraph struct {

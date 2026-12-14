@@ -1,7 +1,7 @@
 {
   "fixtures": 63,
   "elements": 6708,
-  "invalidElements": 334,
+  "invalidElements": 329,
   "missingRequired": {
     "actionDefinition": 7,
     "associationEnd": 5,
@@ -55,7 +55,6 @@
     "result": 4,
     "resultExpression": 4,
     "satisfiedRequirement": 4,
-    "satisfiedViewpoint": 6,
     "satisfyingFeature": 4,
     "shortName": 2,
     "source": 40,
@@ -69,10 +68,7 @@
     "type": 121,
     "usage": 34,
     "useCaseIncluded": 2,
-    "verifiedRequirement": 1,
-    "view": 5,
-    "viewCondition": 6,
-    "viewRendering": 6
+    "verifiedRequirement": 1
   },
   "nonSchemaKeys": {},
   "invalidValues": {

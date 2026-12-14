@@ -139,8 +139,9 @@ func buildNamespaceDecl(scope *Scope, decl ast.Node, vis ast.Visibility, trivia 
 		buildCrossFeature(child, d)
 		buildSatisfySubjects(child, d)
 		buildMembers(child, d.Members)
-		buildConnectorEnds(child, d)
+		// A message's payload is declared ahead of its events (`message of T from a to b`).
 		buildImpliedPayload(child, d)
+		buildConnectorEnds(child, d)
 		return true
 	case *ast.SubstateMember:
 		// SubstateMember represents simple state declaration: state <name>;
