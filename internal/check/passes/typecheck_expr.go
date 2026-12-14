@@ -648,7 +648,7 @@ func (ec *exprChecker) featurePrimType(sym *symbols.Symbol) semantics.PrimType {
 	// A call is selected among actions only once its action usage is checked (markPerformed).
 	if u, ok := sym.Decl.(*ast.Usage); ok {
 		if inv := u.PerformedInvocation(); inv != nil && !ec.performed[inv] {
-			ec.chaining.unchecked = true
+			ec.chaining.distrust(1)
 		}
 	}
 	prim := ec.valuePrimType(sym)
@@ -678,14 +678,11 @@ func (ec *exprChecker) valuePrimType(sym *symbols.Symbol) semantics.PrimType {
 	return semantics.PrimUnknown
 }
 
-// valueChain is the features whose types are being read from their values, each at its depth
-// in the chain, and what makes a type read under it provisional.
+// valueChain is the features whose types are being read from their values, outermost first.
 type valueChain struct {
 	depths map[*symbols.Symbol]int
-	// met is the shallowest depth at which the chain met a feature it holds, 0 for none.
-	met int
-	// unchecked is set once the chain read an action call whose declaration is not yet checked.
-	unchecked bool
+	// provisional holds, for the feature at each depth, whether its type is not to be kept.
+	provisional []bool
 }
 
 // reading reports whether a feature's type is being read from its value.
@@ -693,31 +690,32 @@ func (c *valueChain) reading() bool {
 	return c != nil && len(c.depths) > 0
 }
 
-// enter adds sym to the chain, or reports false when the chain already holds it.
+// enter adds sym to the chain, or reports false when the chain already holds it: the types
+// of sym and of the features read under it then depend on where the cycle was entered.
 func (c *valueChain) enter(sym *symbols.Symbol) bool {
 	if depth, held := c.depths[sym]; held {
-		if c.met == 0 || depth < c.met {
-			c.met = depth
-		}
+		c.distrust(depth)
 		return false
 	}
-	c.depths[sym] = len(c.depths) + 1
+	c.provisional = append(c.provisional, false)
+	c.depths[sym] = len(c.provisional)
 	return true
 }
 
-// leave removes sym and reports whether its type is final: not one read through a value
-// cycle, which depends on where the cycle was entered, nor one read over an unchecked call.
+// distrust marks the type of every feature being read at depth or deeper as not to be kept.
+func (c *valueChain) distrust(depth int) {
+	for i := depth - 1; i < len(c.provisional); i++ {
+		c.provisional[i] = true
+	}
+}
+
+// leave removes sym, the innermost feature, and reports whether its type is to be kept.
 func (c *valueChain) leave(sym *symbols.Symbol) bool {
-	depth := c.depths[sym]
+	last := len(c.provisional) - 1
+	keep := !c.provisional[last]
+	c.provisional = c.provisional[:last]
 	delete(c.depths, sym)
-	final := c.met == 0 && !c.unchecked
-	if c.met == depth {
-		c.met = 0
-	}
-	if len(c.depths) == 0 {
-		c.unchecked = false
-	}
-	return final
+	return keep
 }
 
 // typingValue is the value that types a usage declaring no type of its own (KerML §8.3.3.3

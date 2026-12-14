@@ -70,3 +70,27 @@ func TestExprTypesASubsettingCycleTheSameForEveryReader(t *testing.T) {
 		}
 	}
 }
+
+// A type that is not kept does not stop the types read beside it from being kept: a chain read
+// after a value cycle was met, or after an action call not yet checked, is still typed once.
+func TestExprTypesAChainBesideAnUnkeptTypeOnce(t *testing.T) {
+	const links = 60
+	var features strings.Builder
+	for i := range links {
+		fmt.Fprintf(&features, "attribute f%d = f%d + f%d; ", i, i+1, i+1)
+	}
+	fmt.Fprintf(&features, "attribute f%d = 1; ", links)
+	for _, beside := range []string{
+		"attribute z : ScalarValues::String = a; attribute a = if b ? f0 else f0; attribute b = (a == true); ",
+		"action def F { out r : ScalarValues::Boolean; } attribute z : ScalarValues::String = w; " +
+			"attribute w = if n ? f0 else f0; action n = F(); ",
+	} {
+		found := false
+		for _, d := range exprDiags(t, "package P { "+beside+features.String()+" }") {
+			found = found || strings.Contains(d.Message, "cannot bind Natural value to a feature typed by String")
+		}
+		if !found {
+			t.Errorf("%s: the chain was not typed", beside)
+		}
+	}
+}
