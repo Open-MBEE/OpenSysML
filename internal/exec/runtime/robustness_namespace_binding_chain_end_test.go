@@ -167,4 +167,24 @@ func TestRuntimeRobustnessNamespaceBindingChainEndTakesClassValue(t *testing.T) 
 			}
 		}
 	})
+	// A reference whose value fails names no object: a feature of that name on another object
+	// reads as it would without the binding.
+	t.Run("failing_reference_head", func(t *testing.T) {
+		src := `package test {
+			part def Outer;
+			part def Holder { ref part outer : Outer[0..1]; }
+			part a : Holder[1];
+			part b : Holder[1];
+			ref part h : Holder[1] = (a, b);
+			part special : Outer[1];
+			bind h.outer = special;
+		}`
+		exprs := []string{"a.outer == null"}
+		idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+		for _, expr := range exprs {
+			if val, err := evalIn(t, ctx, oneSymbol(t, idx, "test").Scope, expr); err != nil || !val.isBool() || !val.Const.Bool {
+				t.Errorf("%s = %v, %v, want true", expr, val, err)
+			}
+		}
+	})
 }
