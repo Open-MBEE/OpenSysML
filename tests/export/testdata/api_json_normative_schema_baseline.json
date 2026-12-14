@@ -1,7 +1,7 @@
 {
   "fixtures": 63,
   "elements": 6708,
-  "invalidElements": 329,
+  "invalidElements": 310,
   "missingRequired": {
     "actionDefinition": 7,
     "associationEnd": 5,
@@ -26,7 +26,6 @@
     "general": 5,
     "importedElement": 23,
     "importedMembership": 1,
-    "includedUseCase": 3,
     "individualDefinition": 24,
     "inheritedFeature": 37,
     "inheritedMembership": 37,
@@ -53,7 +52,6 @@
     "renderingDefinition": 1,
     "representedElement": 1,
     "result": 4,
-    "resultExpression": 4,
     "satisfiedRequirement": 4,
     "satisfyingFeature": 4,
     "shortName": 2,
@@ -65,10 +63,9 @@
     "targetArgument": 7,
     "targetFeature": 4,
     "terminatedOccurrenceArgument": 2,
-    "type": 121,
+    "type": 107,
     "usage": 34,
-    "useCaseIncluded": 2,
-    "verifiedRequirement": 1
+    "useCaseIncluded": 2
   },
   "nonSchemaKeys": {},
   "invalidValues": {
