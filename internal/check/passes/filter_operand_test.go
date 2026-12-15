@@ -270,7 +270,6 @@ func TestFilterBoundsASharedOperandValueOnEveryPath(t *testing.T) {
 
 // The value of a feature is compiled once, however many classifications name the feature: a
 // chain whose every feature classifies the next one twice compiles in time linear in its length.
-// Each feature declares its type, so the type checker reads none of it from a value.
 func TestFilterCompilesASharedOperandValueOnce(t *testing.T) {
 	const links = 60
 	var features strings.Builder
