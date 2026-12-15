@@ -382,8 +382,18 @@ func TestDrawioImportReadsTheFrameAsTheLayer(t *testing.T) {
 		t.Fatal("the frame held no node to move")
 	}
 	t.Logf("%d nodes and %d bends moved with the frame", nodes, bends)
-	if _, err := rendering.ImportDrawio(file, options); err != nil {
+	if bends == 0 {
+		t.Fatal("the frame held no bend to move")
+	}
+	imp, err := rendering.ImportDrawio(file, options)
+	if err != nil {
 		t.Fatal(err)
+	}
+	// The bends are the router's own: moved with the frame, they state no Route.
+	for _, edit := range imp.Edits {
+		if edit.Kind == DrawioEditRoute {
+			t.Errorf("edit %+v states a Route for an edge the router bends", edit)
+		}
 	}
 }
 

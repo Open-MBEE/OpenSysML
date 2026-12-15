@@ -39,6 +39,8 @@ type DrawioFile struct {
 	// rootView and pageRender are the view and the record the page's root cell carries.
 	rootView   string
 	pageRender string
+	// frameAt is where the file shows the view frame, which the writer draws at the origin.
+	frameAt Point
 	// named is set when the page records no view and View is what the caller named it, in the caller's spelling.
 	named bool
 	// Cells are the page's cells in document order, the root cells 0 and 1 left out.
@@ -660,6 +662,7 @@ func (f *DrawioFile) unframe() {
 		return
 	}
 	at := frame.Geometry
+	f.frameAt = Point{X: at.X, Y: at.Y}
 	for i := range f.Cells {
 		cell := &f.Cells[i]
 		if cell.Parent != drawioFrameID || cell.Vertex && cell.Relative {

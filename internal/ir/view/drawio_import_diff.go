@@ -1340,13 +1340,18 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 	steered := m.drawn == nil || m.drawn.Steers(edge.Origin, edge.Kind)
 	line := m.lineOf(i)
 	points, basePoints := m.linePoints(line, true), m.linePoints(line, false)
-	if !sameWaypoints(points, basePoints) && !steered {
+	rerouted := !sameWaypoints(points, basePoints)
+	if rerouted && !m.routed(line) && m.carried(points, basePoints) {
+		// The router's own bends, moved only as the frame was: the moved nodes are routed between anew.
+		rerouted = false
+	}
+	if rerouted && !steered {
 		if i == line[0] {
 			m.out.Notices = append(m.out.Notices, fmt.Sprintf("edge %s re-routed: no Route steers a %s edge yet, so its waypoints are not imported", key.String(), edge.Kind))
 		}
 	} else if len(points) == 0 && !m.routed(line) {
 		// The baseline's bends are the router's own: a file without them states no Route to clear.
-	} else if !sameWaypoints(points, basePoints) && i == m.reroutedSegment(line) {
+	} else if rerouted && i == m.reroutedSegment(line) {
 		out.Kind = DrawioEditRoute
 		if len(points) > 0 {
 			out.Route = &semantics.Route{}
@@ -1370,6 +1375,19 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 		out.FQN = base.FQN
 		m.diffLabel(cell, base, out)
 	}
+}
+
+// carried reports whether the file's waypoints are the baseline's moved as far as the file moved the view frame.
+func (m *drawioMatcher) carried(points, basePoints []Point) bool {
+	at := m.file.frameAt
+	if at == (Point{}) {
+		return false
+	}
+	moved := make([]Point, len(basePoints))
+	for i, p := range basePoints {
+		moved[i] = Point{X: p.X + at.X, Y: p.Y + at.Y}
+	}
+	return sameWaypoints(points, moved)
 }
 
 // plainCell handles a cell without an element: a note, a picture, an end label
