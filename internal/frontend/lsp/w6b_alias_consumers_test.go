@@ -18,6 +18,7 @@ const w6bAliasSrc = "package ShapeItems {\n\tpart def Cube {\n\t\tattribute leng
 // Go-to-definition on a reference written through an alias lands on the aliased
 // element's declaration, which is the element the reference reaches.
 func TestW6BDefinitionThroughAliasLandsOnTheTarget(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/w6b_alias_def.sysml").FsPath()
@@ -44,6 +45,7 @@ func TestW6BDefinitionThroughAliasLandsOnTheTarget(t *testing.T) {
 // Hover on the alias declaration still describes the alias: it has a name of its
 // own, which is what the cursor is on.
 func TestW6BHoverOnTheAliasDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/w6b_alias_hover.sysml").FsPath()
@@ -65,6 +67,7 @@ func TestW6BHoverOnTheAliasDeclaration(t *testing.T) {
 
 // The alias still has a name, so completion in its namespace offers it.
 func TestW6BCompletionStillOffersTheAliasName(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/w6b_alias_completion.sysml").FsPath()
@@ -97,6 +100,7 @@ func TestW6BCompletionStillOffersTheAliasName(t *testing.T) {
 // A qualifier written as an alias reaches the target's members: completion after
 // `ShapeItems::Box::` lists what Cube declares.
 func TestW6BMembersThroughAliasAreTheTargets(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/w6b_alias_members.sysml").FsPath()

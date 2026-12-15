@@ -14,6 +14,7 @@ import (
 // Navigation from the feature a payload declared without a name redefines (`of :>> cargo : T`)
 // leads to that feature, not back to the payload, which only borrows its name.
 func TestDefinitionUnnamedFlowPayloadRedefinition(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	item def FuelCommand;
 	part def Endpoint { event occurrence sent; event occurrence received; }

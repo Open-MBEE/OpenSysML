@@ -10,6 +10,7 @@ import (
 )
 
 func TestWorkspaceSymbolFindsByQuery(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	ws.Open("a.sysml", []byte("package Alpha { namespace Nested; }"), 1)
@@ -36,6 +37,7 @@ func TestWorkspaceSymbolFindsByQuery(t *testing.T) {
 }
 
 func TestWorkspaceSymbolAggregatesAcrossDocuments(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	ws.Open("a.sysml", []byte("package Widget;"), 1)
@@ -56,6 +58,7 @@ func TestWorkspaceSymbolAggregatesAcrossDocuments(t *testing.T) {
 }
 
 func TestWorkspaceSymbolEmptyQueryReturnsAll(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	ws.Open("a.sysml", []byte("package Alpha { namespace Nested; }"), 1)

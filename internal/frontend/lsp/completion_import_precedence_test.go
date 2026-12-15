@@ -6,6 +6,7 @@ import "testing"
 // namespace's own member before one its import brings, wherever it is declared, and also
 // when its declaration is what follows the unfinished `v.` being completed.
 func TestCompletionOnDotReadsTheTypeNameLookupReads(t *testing.T) {
+	t.Parallel()
 	const own = `part def T { attribute fromMem = 1; }`
 	for _, tc := range []struct{ name, body string }{
 		{"declared after its use", `private import Q::*; part v : T; ` + own + ` attribute zz = v.`},
@@ -38,6 +39,7 @@ package P {
 // inherit brings, read as name lookup reads it: the inherited namespace's members where
 // one is inherited, the outer one's where none is.
 func TestCompletionOffersWhatAnImportOfAnInheritableNamespaceBrings(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, base, from string
 		want, not        []string
@@ -74,6 +76,7 @@ package Use { part c : `+tc.from+`::
 // A wildcard import carries onward what a named import of its target brings, so
 // qualified completion into the importer offers it, and not what a private one brings.
 func TestCompletionOffersWhatANamedImportBelowAWildcardImportBrings(t *testing.T) {
+	t.Parallel()
 	src := "package X { part def Top; package Inner { part def Nested; } }\npackage M { public import X::**; }\npackage A { part def Only; part def Plain; part def Kept; }\npackage Both { public import M::Nested; public import A::Plain; private import A::Kept; }\npackage Far { public import Both::*; }\npart f : Far::\n"
 	items := completionAt(t, src, "part f : Far::")
 	for _, label := range []string{"Nested", "Plain"} {
@@ -91,6 +94,7 @@ func TestCompletionOffersWhatANamedImportBelowAWildcardImportBrings(t *testing.T
 // A named import is offered below a wildcard import by each route that reaches its namespace: an
 // `import all` after a plain import of the same namespace, and a target a filter decides.
 func TestCompletionOffersANamedImportByEachRouteThatReachesIt(t *testing.T) {
+	t.Parallel()
 	src := "package Meta { metadata def Mark; }\npackage A { part def Plain; part def Other; }\npackage Hidden { private import A::Plain; }\npackage Same { public import Hidden::*; public import all Hidden::*; }\npackage R { #Meta::Mark package X { public import A::Plain; private import A::Other; } }\npackage K { private import R::X; filter @Meta::Mark; package N { public import X::*; } }\npackage Past { public import K::N::*; }\npart a : Same::\npart b : Past::\n"
 	for _, at := range []string{"part a : Same::", "part b : Past::"} {
 		items := completionAt(t, src, at)

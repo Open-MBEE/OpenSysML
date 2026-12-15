@@ -15,6 +15,7 @@ import (
 // one completes as a position in no held document does: the library's names
 // and the keywords, not the names in scope where the position stands.
 func TestCompletionInABundledLibraryFileIsThatOfNoHeldDocument(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	labels := func(at protocol.TextDocumentPositionParams) []string {

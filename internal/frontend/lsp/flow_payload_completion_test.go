@@ -15,6 +15,7 @@ import (
 // the features the flow inherits, `payload` among them, whether or not a sibling flow parses. A payload's
 // type is read with the payload in place, which redefines `payload` (KerML 8.3.4.9.5), so none is offered there.
 func TestCompletionOffersPayloadToAFlowPayloadSpecialization(t *testing.T) {
+	t.Parallel()
 	const head = "package M { item def Fuel; part def P { part a { out o : Fuel; } part b { in i : Fuel; }\n"
 	for _, tc := range []struct {
 		name, body, marker string
@@ -75,6 +76,7 @@ func TestCompletionOffersPayloadToAFlowPayloadSpecialization(t *testing.T) {
 // A usage being written is not offered as the feature it itself subsets, redefines or references, a
 // flow's payload included; what the flow inherits still is.
 func TestCompletionDoesNotOfferADeclarationToItself(t *testing.T) {
+	t.Parallel()
 	const head = "package M { item def Fuel; item base; part def P { part a { out o : Fuel; } part b { in i : Fuel; }\n"
 	for _, tc := range []struct{ name, body, marker, self, kept string }{
 		{"payload of an unnamed flow before its ends", "flow of p :>  from a.o to b.i; }", "of p :> ", "p", "payload"},
@@ -112,6 +114,7 @@ func TestCompletionDoesNotOfferADeclarationToItself(t *testing.T) {
 
 // Elsewhere a usage is offered by its name: as a type, in its own value, in its body and to its siblings.
 func TestCompletionOffersADeclarationOutsideItsOwnTargets(t *testing.T) {
+	t.Parallel()
 	const head = "package M { item def Fuel; part def P {\n"
 	for _, tc := range []struct{ name, body, marker string }{
 		{"a sibling's target", "item x; item z :> ; }", "z :> "},
@@ -133,6 +136,7 @@ func TestCompletionOffersADeclarationOutsideItsOwnTargets(t *testing.T) {
 // The flow a payload is written in is no declaration being written at the payload's target, and a
 // qualified name still reaches the feature of the usage's own name.
 func TestCompletionOffersOtherElementsAtADeclarationsTargets(t *testing.T) {
+	t.Parallel()
 	const head = "package M { item def Fuel; part def Parent { item x; }\n"
 	for _, tc := range []struct{ name, body, marker, want string }{
 		{"namesake through a qualified name", "part c : Parent { item x :>> Parent::  ; }", "Parent::", "x"},
@@ -152,6 +156,7 @@ func TestCompletionOffersOtherElementsAtADeclarationsTargets(t *testing.T) {
 // The payload being written is found in its own document: a feature the flow inherits from another
 // one, declared at an offset inside this statement, is still offered and the payload still is not.
 func TestCompletionKeepsAnotherDocumentsFeatureForAPayload(t *testing.T) {
+	t.Parallel()
 	const src, marker = "part def P { flow f : L::Carry of p :>  ; }\n", "of p :> "
 	cursor := strings.Index(src, marker) + len(marker)
 	lib := "package L { flow def Carry {"
@@ -185,6 +190,7 @@ func TestCompletionKeepsAnotherDocumentsFeatureForAPayload(t *testing.T) {
 // A flow's end owns the feature it names, which completion offers after a chain through the end, as
 // it offers the flow's own implied features after a chain through the flow.
 func TestCompletionOffersTheFeatureAFlowEndOwns(t *testing.T) {
+	t.Parallel()
 	const head = "package M { item def Fuel; part def P { part a { out o : Fuel; } part b { in i : Fuel; }\n" +
 		" flow f of Fuel from a.o to b.i;\n"
 	for _, tc := range []struct{ name, body, marker, want string }{

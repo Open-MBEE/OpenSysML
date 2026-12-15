@@ -11,6 +11,7 @@ import (
 // TestRenderCarriesTheDirectionAndTheRanks pins what a client lays a ranked
 // view out by: the direction its Arrangement states and each ranked node's rank.
 func TestRenderCarriesTheDirectionAndTheRanks(t *testing.T) {
+	t.Parallel()
 	src := `package Kit {
 	private import ScalarValues::*;
 	metadata def Tier { attribute position : Integer; }

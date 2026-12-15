@@ -13,6 +13,7 @@ import (
 const lspTypo = "package P { state def M { entry; then a; state a; state b; transition first a when Pnig then b; } }"
 
 func TestInitializeReadsTheDisabledLints(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		options any
@@ -43,6 +44,7 @@ func TestInitializeReadsTheDisabledLints(t *testing.T) {
 // Disabling a lint mid-session republishes what is open without its findings,
 // and strict mode leaves a lint a warning.
 func TestDidChangeConfigurationRepublishesWithoutTheLint(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	fc := &fakeClient{}
@@ -72,6 +74,7 @@ func TestDidChangeConfigurationRepublishesWithoutTheLint(t *testing.T) {
 // enabledLints is read in the same shapes as disabledLints, and keeps an
 // opt-in lint in what is republished.
 func TestDidChangeConfigurationEnablesAnOptInLint(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	if _, err := s.Initialize(context.Background(), &protocol.InitializeParams{

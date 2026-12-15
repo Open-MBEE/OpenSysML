@@ -47,6 +47,7 @@ package Views {
 // A note about two cases' roles reached by its own declaration is edited whole: the edit
 // goes through no one case, so it is not refused as shared.
 func TestApplyModelEditOfADeclaredNoteAboutTwoCasesRoles(t *testing.T) {
+	t.Parallel()
 	const note = `metadata DiagramLayout::Note about Trip::driver, Commute::driver { text = "drives"; x = 10; y = 5; }`
 	src := strings.Replace(caseRoleModel(), "\t}\n}\n", "\t\t"+note+"\n\t}\n}\n", 1)
 	s, docURI := renderServer(t, "trips.sysml", src)
@@ -62,6 +63,7 @@ func TestApplyModelEditOfADeclaredNoteAboutTwoCasesRoles(t *testing.T) {
 // A statement naming one case's role twice is about that case alone: an edit through it
 // is applied, rewriting the statement.
 func TestApplyModelEditThroughACaseOfAStatementRepeatingIt(t *testing.T) {
+	t.Parallel()
 	src := caseRoleModel("Trip::driver, Trip::driver 10")
 	s, docURI := renderServer(t, "trips.sysml", src)
 	drawn := render(t, s, docURI, "Trips::trips")

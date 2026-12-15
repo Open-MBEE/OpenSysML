@@ -12,6 +12,7 @@ import (
 )
 
 func TestReferencesFindsUses(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	// Use an absolute name so uri.File(name).FsPath() round-trips to the same key.
@@ -59,6 +60,7 @@ func TestReferencesFindsUses(t *testing.T) {
 }
 
 func TestReferencesFromUseSiteIncludingDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/ref2.sysml").FsPath()
@@ -88,6 +90,7 @@ func TestReferencesFromUseSiteIncludingDeclaration(t *testing.T) {
 }
 
 func TestReferencesSpanDocuments(t *testing.T) {
+	t.Parallel()
 	s, _, _, lib, main := multiFileWorkspace(t)
 	openFile(t, s, main, mainSource)
 
@@ -116,6 +119,7 @@ func TestReferencesSpanDocuments(t *testing.T) {
 }
 
 func TestReferencesFromUseSiteSpanDocuments(t *testing.T) {
+	t.Parallel()
 	s, _, _, lib, main := multiFileWorkspace(t)
 	openFile(t, s, main, mainSource)
 
@@ -141,6 +145,7 @@ func TestReferencesFromUseSiteSpanDocuments(t *testing.T) {
 }
 
 func TestReferencesCursorOnNothing(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/ref3.sysml").FsPath()

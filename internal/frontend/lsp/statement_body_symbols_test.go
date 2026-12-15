@@ -47,6 +47,7 @@ func wantEachOnce(t *testing.T, what string, names []string) {
 // The members of an unnamed assignment's or send's body are listed in the outline under the
 // action that owns the statement, in a branch, a loop, another such body or a transition's effect.
 func TestStatementBodyDocumentSymbols(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/statementbody.sysml").FsPath()
@@ -71,6 +72,7 @@ func TestStatementBodyDocumentSymbols(t *testing.T) {
 
 // The workspace symbol search finds the same members.
 func TestStatementBodyWorkspaceSymbols(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	ws.Open("statementbody.sysml", []byte(statementBodySource), 1)

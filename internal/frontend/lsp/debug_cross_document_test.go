@@ -17,6 +17,7 @@ import (
 // A view debugs the behavior it exposes from another document, performed by an
 // object from a third; edits there move or end the session, duplicates are refused.
 func TestDebugTargetDeclaredInAnotherDocument(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	split := strings.Index(debugMachine, "package MachineViews")
 	machines, views := debugMachine[:split], debugMachine[split:]

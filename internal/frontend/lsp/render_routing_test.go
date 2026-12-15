@@ -18,6 +18,7 @@ var updatePanelRouting = flag.Bool("update-panel-routing", false, "rewrite the r
 // The webview's test counts the edges its router leaves unrouted in each and the ones that
 // cross a header, so the panel is measured against the renderings the server writes.
 func TestRenderPanelRoutingFixture(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join("..", "..", "..", "editors", "vscode", "src", "webview", "testdata")
 	views := filepath.Join("..", "..", "ir", "view", "testdata")
 	fixture := map[string]*RenderResult{}

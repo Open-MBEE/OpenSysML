@@ -12,6 +12,7 @@ import (
 )
 
 func TestDefinitionJumpsToDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	// Absolute name so uri.File(name).FsPath() round-trips back to name.
@@ -45,6 +46,7 @@ func TestDefinitionJumpsToDeclaration(t *testing.T) {
 }
 
 func TestDefinitionViaContextRouteSegments(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_via_context.sysml").FsPath()
@@ -102,6 +104,7 @@ func TestDefinitionViaContextRouteSegments(t *testing.T) {
 }
 
 func TestDefinitionSendWithBodyViaContextRouteSegments(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_send_via_context.sysml").FsPath()
@@ -160,6 +163,7 @@ func TestDefinitionSendWithBodyViaContextRouteSegments(t *testing.T) {
 // own identifier, not on the body's brace or the same-named outer feature; on
 // the declaration itself there is nothing to jump to.
 func TestDefinitionBodyExpressionParameter(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_bodyparam.sysml").FsPath()
@@ -203,6 +207,7 @@ func TestDefinitionBodyExpressionParameter(t *testing.T) {
 }
 
 func TestDefinitionCrossFile(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	// Two docs under distinct absolute round-trip names.
@@ -240,6 +245,7 @@ func TestDefinitionCrossFile(t *testing.T) {
 // The name in a perform statement names the action performed, not the perform
 // statement — which now carries that name too (symbols.effectiveIdent).
 func TestDefinitionPerformReference(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_perform.sysml").FsPath()
@@ -275,6 +281,7 @@ func TestDefinitionPerformReference(t *testing.T) {
 // the referenced action, not of the enclosing part — where the perform statement
 // binds that very name.
 func TestDefinitionPerformChainMember(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_perform_chain.sysml").FsPath()
@@ -311,6 +318,7 @@ func TestDefinitionPerformChainMember(t *testing.T) {
 // The feature a connector end attaches to is a feature of the connector's
 // owner, so a name it shares with a sibling end names the owner's feature.
 func TestDefinitionConnectorEndReferenceIsNotASiblingEnd(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_end_sibling.sysml").FsPath()
@@ -353,6 +361,7 @@ func TestDefinitionConnectorEndReferenceIsNotASiblingEnd(t *testing.T) {
 // The first end of `connector eng to t;` and the `eng` a named end references
 // both go to the featuring type's feature (KerML.xtext:836).
 func TestDefinitionKerMLBinaryConnectorFirstEnd(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_kerml_first_end.kerml").FsPath()
@@ -392,6 +401,7 @@ func TestDefinitionKerMLBinaryConnectorFirstEnd(t *testing.T) {
 // Both ends of a keyword-first Disjoining go to the element each names, the
 // disjoined end and the disjoining type alike (KerML.xtext:426).
 func TestDefinitionKerMLDisjoiningEnds(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_kerml_disjoining.kerml").FsPath()
@@ -442,6 +452,7 @@ func TestDefinitionKerMLDisjoiningEnds(t *testing.T) {
 // namespace, which the namespace's filters must not restrict — the diagnostics
 // pass resolves it that way, and the editor has to agree or rename skips it.
 func TestDefinitionMetadataTypeInsideAFilterCondition(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_filter.sysml").FsPath()
@@ -484,6 +495,7 @@ package P {
 // owner's feature, whether the end is named or bare; the end name itself is
 // the end's own declaration.
 func TestDefinitionBindingConnectorEnds(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_binding_ends.sysml").FsPath()

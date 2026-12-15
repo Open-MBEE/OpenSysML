@@ -133,6 +133,7 @@ func identityAfter(t *testing.T, file, src, fqn string) *identity.Info {
 const scopedSrc = "package Vehicles {\n    @IdentityMetadata::ProjectRef { projectId = \"p-1\"; }\n\n    // the chassis\n    part def Chassis {\n        attribute mass : ScalarValues::Real;\n    }\n    part def Wheel {\n        @IdentityMetadata::ElementId { id = \"wheel-id\"; }\n    }\n    /* two per vehicle */ part def Axle;\n    part front : Wheel;\n}\n"
 
 func TestIdentityActionOfferedOnUnannotatedDeclaration(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_offered.sysml"
 	act := mintAction(t, file, scopedSrc, cursorAt(t, scopedSrc, "Chassis"))
 	if act.Title != "Annotate 'Chassis' with a minted element id" {
@@ -165,6 +166,7 @@ func selection(t *testing.T, src, from, to string) protocol.Range {
 }
 
 func TestIdentityActionOfferedOnSelectedHeader(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_selected.sysml"
 	for _, tc := range []struct{ from, to, name string }{
 		{"part def Chassis", "Chassis {", "Chassis"},
@@ -198,6 +200,7 @@ func TestIdentityActionOfferedOnSelectedHeader(t *testing.T) {
 }
 
 func TestIdentityActionNotOfferedOnAnnotatedDeclaration(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_annotated.sysml"
 	if acts := identityActionsFor(t, file, scopedSrc, cursorAt(t, scopedSrc, "Wheel {")); len(acts) != 0 {
 		t.Errorf("actions on an annotated element = %+v, want none", acts)
@@ -205,6 +208,7 @@ func TestIdentityActionNotOfferedOnAnnotatedDeclaration(t *testing.T) {
 }
 
 func TestIdentityActionMintsFreshIDs(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_fresh.sysml"
 	rng := cursorAt(t, scopedSrc, "Chassis")
 	first := mintedID(t, mintAction(t, file, scopedSrc, rng), file)
@@ -215,6 +219,7 @@ func TestIdentityActionMintsFreshIDs(t *testing.T) {
 }
 
 func TestIdentityActionAppendsAboutFormForBodilessDeclaration(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_about.sysml"
 	act := mintAction(t, file, scopedSrc, cursorAt(t, scopedSrc, "Axle"))
 	id := mintedID(t, act, file)
@@ -230,6 +235,7 @@ func TestIdentityActionAppendsAboutFormForBodilessDeclaration(t *testing.T) {
 }
 
 func TestIdentityActionAppendsAfterMissingFinalNewline(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_nonl.sysml"
 	src := strings.TrimSuffix(scopedSrc, "\n")
 	act := mintAction(t, file, src, cursorAt(t, src, "front"))
@@ -245,6 +251,7 @@ func TestIdentityActionAppendsAfterMissingFinalNewline(t *testing.T) {
 }
 
 func TestIdentityActionQuotesUnrestrictedNames(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_quoted.sysml"
 	const src = "package 'My Project' {\n    @IdentityMetadata::ProjectRef { projectId = \"p\"; }\n    part def 'Front Wheel';\n}\n"
 	act := mintAction(t, file, src, cursorAt(t, src, "'Front Wheel'"))
@@ -260,6 +267,7 @@ func TestIdentityActionQuotesUnrestrictedNames(t *testing.T) {
 }
 
 func TestIdentityActionInlinePlacements(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_inline.sysml"
 	const head = "package P {\n    @IdentityMetadata::ProjectRef { projectId = \"p\"; }\n"
 	cases := []struct {
@@ -299,6 +307,7 @@ func TestIdentityActionInlinePlacements(t *testing.T) {
 }
 
 func TestIdentityActionAnnotatesEveryBodyKind(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_bodies.sysml"
 	const head = "package P {\n    @IdentityMetadata::ProjectRef { projectId = \"p\"; }\n"
 	cases := []struct {
@@ -331,6 +340,7 @@ func TestIdentityActionAnnotatesEveryBodyKind(t *testing.T) {
 }
 
 func TestIdentityActionOnlyOnDeclarationHeader(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_header.sysml"
 	for _, marker := range []string{"attribute mass", "ScalarValues::Real", "wheel-id", "        @IdentityMetadata::ElementId"} {
 		rng := cursorAt(t, scopedSrc, marker)
@@ -350,6 +360,7 @@ func TestIdentityActionOnlyOnDeclarationHeader(t *testing.T) {
 }
 
 func TestIdentityActionWithoutProjectRefBindsRoot(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_unscoped.sysml"
 	const src = "package P {\n    part def A {\n        attribute x;\n    }\n}\n"
 	act := mintAction(t, file, src, cursorAt(t, src, "part def A"))
@@ -369,6 +380,7 @@ func TestIdentityActionWithoutProjectRefBindsRoot(t *testing.T) {
 }
 
 func TestIdentityActionWithoutProjectRefOnRootItself(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_root.sysml"
 	const src = "package P {\n    part def A;\n}\n"
 	acts := identityActionsFor(t, file, src, cursorAt(t, src, "package P"))
@@ -395,6 +407,7 @@ func TestIdentityActionWithoutProjectRefOnRootItself(t *testing.T) {
 }
 
 func TestIdentityActionWithoutProjectRefOnBodilessRoot(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_bodiless_root.sysml"
 	const src = "part def X;\n"
 	act := mintAction(t, file, src, cursorAt(t, src, "X"))
@@ -411,6 +424,7 @@ func TestIdentityActionWithoutProjectRefOnBodilessRoot(t *testing.T) {
 }
 
 func TestIdentityActionBoundRootOffersNoBinding(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_bound_root.sysml"
 	acts := identityActionsFor(t, file, scopedSrc, cursorAt(t, scopedSrc, "package Vehicles"))
 	if len(acts) != 1 || acts[0].Title != "Annotate 'Vehicles' with a minted element id" {
@@ -419,6 +433,7 @@ func TestIdentityActionBoundRootOffersNoBinding(t *testing.T) {
 }
 
 func TestIdentityActionHonorsKindFilter(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/identity_only.sysml"
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
@@ -449,6 +464,7 @@ func TestIdentityActionHonorsKindFilter(t *testing.T) {
 
 // A library element's id is fixed by the norm, so nothing is offered to mint one.
 func TestIdentityActionNotOfferedOnLibraryDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	const file = "Kernel Libraries/Kernel Data Type Library/ScalarValues.kerml"
@@ -471,6 +487,7 @@ func TestIdentityActionNotOfferedOnLibraryDeclaration(t *testing.T) {
 // norm's ids and nothing is offered to mint one. Rooted elsewhere it is the
 // user's file, whose ids are derived and minted as any other.
 func TestWorkspaceCopyOfLibraryFileIsTheLibrary(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/ScalarValues.kerml"
 	const bundled = "Kernel Libraries/Kernel Data Type Library/ScalarValues.kerml"
 	ws := model.NewWorkspace()

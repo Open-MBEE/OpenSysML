@@ -14,6 +14,7 @@ import (
 // tail of the name written there is left behind the accepted one. A qualifier stands for the first
 // segment alone, so it leaves the member written after it.
 func TestCompletionEditReplacesTheWholeWrittenName(t *testing.T) {
+	t.Parallel()
 	const head = "package X {\n\tpackage In { item def Deep; }\n\tpackage Out { item def Deep; }\n\titem def Fuel;\n\titem ext : Fuel;\n\titem spare : Fuel;\n\tpart pa;\n}\npackage User {\n" +
 		"\tprivate alias e for X::ext;\n\tpart def P {\n\t\tprivate alias 'cargo::main' for X::ext;\n" +
 		"\t\tpart pa; part a { out o; } part b { in i; }\n\t\t"
@@ -82,6 +83,7 @@ func TestCompletionEditReplacesTheWholeWrittenName(t *testing.T) {
 // Where a declaration names its type or what it specializes, the grammar takes a name, so no keyword
 // is offered there but the clauses an unnamed flow payload may open with; elsewhere the keywords stay.
 func TestCompletionKeywordsAtADeclarationsTarget(t *testing.T) {
+	t.Parallel()
 	const head = "package X {\n\titem def Fuel;\n\titem ext : Fuel;\n\tpart pa;\n}\npackage User {\n" +
 		"\tpart def Q { part 'my part'; }\n\tpart def P :> Q {\n\t\tprivate alias 'cargo::main' for X::ext;\n" +
 		"\t\tpart pa; part a { out o; } part b { in i; }\n\t\t"
@@ -138,6 +140,7 @@ func TestCompletionKeywordsAtADeclarationsTarget(t *testing.T) {
 // A payload is what a flow's `of` opens; a KerML binding's or featuring's `of` names a feature, and no
 // clause keyword stands in place of that name.
 func TestCompletionKeywordsAfterOfInKerML(t *testing.T) {
+	t.Parallel()
 	const head = "package K {\n\tclass T;\n\tfeature a; feature b; feature f;\n\tstep s { out o; } step r { in i; }\n\t"
 	const tail = "\n}\n"
 	for _, c := range []struct {
@@ -169,6 +172,7 @@ func TestCompletionKeywordsAfterOfInKerML(t *testing.T) {
 // With the cursor in a quoted name, every edit starts at the opening quote, and a client keeps an offer
 // by matching the text from there to the cursor (`'ca`) against it: each item is filtered as quoted.
 func TestCompletionInAQuotedNameFiltersFromTheQuote(t *testing.T) {
+	t.Parallel()
 	const head = "package X {\n\tpackage In { item def Deep; }\n\titem def Fuel;\n\titem ext : Fuel;\n\titem spare : Fuel;\n\tpart pa;\n}\npackage User {\n" +
 		"\tprivate alias e for X::ext;\n\tpart def Q { part 'my part'; part 'it\\'s'; item 'cargo x' : X::Fuel; }\n\tpart def P :> Q {\n" +
 		"\t\tprivate alias 'cargo::main' for X::ext;\n\t\tpart pa; part a { out o; } part b { in i; }\n\t\t"

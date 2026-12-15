@@ -8,6 +8,7 @@ import (
 // After a qualifier, the next is offered at a usage's target only for a name it leads to:
 // `Base::DataValue::` names nothing a usage may subset, so `Base::` does not offer it.
 func TestCompletionAtAUsagesTargetOffersNoDeadEndQualifier(t *testing.T) {
+	t.Parallel()
 	const tmpl = "package M {\n package Empty { package Inner { doc /* nothing */ } }\n package Full { package Inner { item x; } }\n part def P { item sib; item z %s; }\n}\n"
 	for _, c := range []struct {
 		target string

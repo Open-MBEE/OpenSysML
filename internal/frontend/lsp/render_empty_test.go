@@ -11,6 +11,7 @@ import (
 // drawing as a success: the view's own reason, and the first error of a
 // document that did not analyse cleanly, in the words the CLI uses.
 func TestRenderWithNothingToDrawSaysWhy(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "empty.sysml", `package Cart {
 	part def Wheel;
 }

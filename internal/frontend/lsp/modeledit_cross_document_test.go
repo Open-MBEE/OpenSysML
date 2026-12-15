@@ -51,6 +51,7 @@ func tellChanged(t *testing.T, s *Server, docURI uri.URI, content string, versio
 // it by — its qualified name and owners, else its declaration range — and is
 // located in that document, whose range the declaration is.
 func TestRenderLocatesNodesInTheDocumentDeclaringThem(t *testing.T) {
+	t.Parallel()
 	s, viewsURI, partsURI := engineWorkspace(t)
 	drawn := render(t, s, viewsURI, "EngineViews::engineView")
 	rotor := nodeNamed(t, drawn, "rotor")
@@ -93,6 +94,7 @@ func TestRenderLocatesNodesInTheDocumentDeclaringThem(t *testing.T) {
 // workspace document's carry a name for a layout alone, and a bundled library's
 // carry none, only where to navigate to.
 func TestRenderMarksWhatEachDocumentsNodesAdmit(t *testing.T) {
+	t.Parallel()
 	const views = "package EngineViews {\n\tprivate import Views::*;\n\tprivate import StandardViewDefinitions::*;\n\n\tpart def Mount;\n\tview engineView : InterconnectionView {\n\t\texpose Mount;\n\t\texpose Machinery::Engine;\n\t\texpose Parts::Part;\n\t}\n}\n"
 	s, viewsURI := renderServer(t, "views.sysml", views)
 	partsURI := tempDocURI(t, "parts.sysml")
@@ -137,6 +139,7 @@ func TestRenderMarksWhatEachDocumentsNodesAdmit(t *testing.T) {
 // document's declarations are located for it but named to it no more than
 // before: it can neither drag them unpinned nor offer them a rename or a delete.
 func TestRenderNamesOnlyTheRequestedDocumentsDeclarationsToAClientWithoutTheCapability(t *testing.T) {
+	t.Parallel()
 	const views = "package EngineViews {\n\tprivate import Views::*;\n\tprivate import StandardViewDefinitions::*;\n\n\tpart def Mount;\n\tview engineView : InterconnectionView {\n\t\texpose Mount;\n\t\texpose Machinery::Engine;\n\t}\n}\n"
 	s := initializedServer(t, nil)
 	viewsURI, partsURI := tempDocURI(t, "views.sysml"), tempDocURI(t, "parts.sysml")
@@ -358,6 +361,7 @@ func TestApplyModelEditPlacesInlineIntoTheDeclaringDocument(t *testing.T) {
 // A Canvas sizes the view in the view's document, wherever the request comes
 // from; the requesting document, unchanged, is pinned with no edits.
 func TestApplyModelEditSetCanvasOfViewInAnotherDocument(t *testing.T) {
+	t.Parallel()
 	s, viewsURI, partsURI := engineWorkspace(t)
 	out := applyModelEdit(t, s, partsURI, 1,
 		ModelEditOperation{Kind: EditSetCanvas, Target: "EngineViews::engineView", Canvas: &RenderCanvas{Unit: "px", Width: float(1200), Height: float(800)}})
@@ -377,6 +381,7 @@ func TestApplyModelEditSetCanvasOfViewInAnotherDocument(t *testing.T) {
 // A document the server read from disk is written at no version; a bundled
 // library declaration is never written, and the refusal names its file.
 func TestApplyModelEditLayoutIntoDiskAndLibraryDocuments(t *testing.T) {
+	t.Parallel()
 	s, viewsURI, _ := engineWorkspace(t)
 	depotName := uri.File("depot.sysml").FsPath()
 	const depot = "package Depot {\n\tpart spare : Machinery::Engine;\n}\n"
@@ -413,6 +418,7 @@ func TestApplyModelEditLayoutIntoDiskAndLibraryDocuments(t *testing.T) {
 // resolve in the other document, the whole request is refused with that
 // document's diagnostics, and neither document changes.
 func TestApplyModelEditLayoutRefusesWhenAnotherDocumentBecomesInvalid(t *testing.T) {
+	t.Parallel()
 	shadowed := strings.Replace(engineViews, "\tview engineView", "\tpart def DiagramLayout;\n\tview engineView", 1)
 	s, partsURI := renderServer(t, "parts.sysml", engineParts)
 	viewsURI := tempDocURI(t, "views.sysml")
@@ -442,6 +448,7 @@ func TestApplyModelEditLayoutRefusesWhenAnotherDocumentBecomesInvalid(t *testing
 // text its target was rendered from: each fault is an invalid request, not a
 // refusal.
 func TestApplyModelEditRejectsMisplacedDeclaredIn(t *testing.T) {
+	t.Parallel()
 	s, viewsURI, partsURI := engineWorkspace(t)
 	drawn := render(t, s, viewsURI, "EngineViews::engineView")
 	decl := drawn.Edges[0].Declaration

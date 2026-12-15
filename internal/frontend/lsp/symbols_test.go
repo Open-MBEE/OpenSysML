@@ -11,6 +11,7 @@ import (
 )
 
 func TestDocumentSymbolReturnsTree(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	// Open under the resolved absolute name so it round-trips through
@@ -42,6 +43,7 @@ func TestDocumentSymbolReturnsTree(t *testing.T) {
 // A view's `render tree;` is listed under the view by the name of the
 // rendering it references, which is the member's effective name.
 func TestDocumentSymbolNamesAViewRenderingByItsRendering(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/render.sysml").FsPath()

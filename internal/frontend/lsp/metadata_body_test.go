@@ -89,6 +89,7 @@ func bodyCompletionAt(t *testing.T, s *Server, name string, offset int) map[stri
 }
 
 func TestMetadataBodyHoverNamesRedefinedFeature(t *testing.T) {
+	t.Parallel()
 	s, name := openMetadataBodyDoc(t)
 
 	h := hoverAt(t, s, name, strings.Index(metadataBodySrc, "own = outer"))
@@ -105,6 +106,7 @@ func TestMetadataBodyHoverNamesRedefinedFeature(t *testing.T) {
 }
 
 func TestMetadataBodyDefinitionJumpsToMetadataFeature(t *testing.T) {
+	t.Parallel()
 	s, name := openMetadataBodyDoc(t)
 
 	locs := definitionAt(t, s, name, strings.Index(metadataBodySrc, "own = outer"))
@@ -118,6 +120,7 @@ func TestMetadataBodyDefinitionJumpsToMetadataFeature(t *testing.T) {
 }
 
 func TestMetadataBodyDefinitionJumpsToInheritedFeature(t *testing.T) {
+	t.Parallel()
 	s, name := openMetadataBodyDoc(t)
 
 	locs := definitionAt(t, s, name, strings.Index(metadataBodySrc, "inherited = 2"))
@@ -131,6 +134,7 @@ func TestMetadataBodyDefinitionJumpsToInheritedFeature(t *testing.T) {
 }
 
 func TestMetadataBodyValueResolvesInEnclosingScope(t *testing.T) {
+	t.Parallel()
 	s, name := openMetadataBodyDoc(t)
 
 	locs := definitionAt(t, s, name, strings.Index(metadataBodySrc, "outer;\n\t\tinherited"))
@@ -144,6 +148,7 @@ func TestMetadataBodyValueResolvesInEnclosingScope(t *testing.T) {
 }
 
 func TestMetadataBodyCompletionOffersDefinitionFeatures(t *testing.T) {
+	t.Parallel()
 	s, name := openMetadataBodyDoc(t)
 
 	// Declaration position: the start of the `inherited = 2;` statement.
@@ -157,6 +162,7 @@ func TestMetadataBodyCompletionOffersDefinitionFeatures(t *testing.T) {
 }
 
 func TestMetadataBodyCompletionValuePositionUsesEnclosingScope(t *testing.T) {
+	t.Parallel()
 	s, name := openMetadataBodyDoc(t)
 
 	// Value position: just after `own = `.
@@ -167,6 +173,7 @@ func TestMetadataBodyCompletionValuePositionUsesEnclosingScope(t *testing.T) {
 }
 
 func TestMetadataBodyUnresolvedMetaclassDegradesQuietly(t *testing.T) {
+	t.Parallel()
 	s, name := openMetadataBodyDoc(t)
 	ghost := strings.Index(metadataBodySrc, "ghost = 1")
 
@@ -185,6 +192,7 @@ func TestMetadataBodyUnresolvedMetaclassDegradesQuietly(t *testing.T) {
 }
 
 func TestMetadataBodyNestedAnnotation(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/metanest.sysml").FsPath()
@@ -226,6 +234,7 @@ item p {
 // Declarations nested in a metadata body redefine the members of the feature
 // the enclosing declaration redefines, in either language and at any depth.
 func TestMetadataBodyNestedDeclarationsFollowTheRedefinedFeature(t *testing.T) {
+	t.Parallel()
 	kerml := `package P {
 	class U { feature d; }
 	class T { feature b; feature c : U; }
@@ -310,6 +319,7 @@ func TestMetadataBodyNestedDeclarationsFollowTheRedefinedFeature(t *testing.T) {
 }
 
 func TestMetadataBodyDocumentSymbols(t *testing.T) {
+	t.Parallel()
 	s, name := openMetadataBodyDoc(t)
 
 	out, err := documentSymbols(t, s, context.Background(), &protocol.DocumentSymbolParams{
@@ -338,6 +348,7 @@ func TestMetadataBodyDocumentSymbols(t *testing.T) {
 }
 
 func TestMetadataBodySemanticTokens(t *testing.T) {
+	t.Parallel()
 	s, name := openMetadataBodyDoc(t)
 
 	toks, err := s.SemanticTokensFull(context.Background(), &protocol.SemanticTokensParams{

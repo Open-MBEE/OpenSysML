@@ -16,6 +16,7 @@ import (
 // itself, with or without a feature of its name that its owner inherits. Its siblings are, but
 // to a redefinition, which names an inherited feature only (KerML 8.3.3.3.6).
 func TestCompletionAtADeclarationsOwnTargets(t *testing.T) {
+	t.Parallel()
 	scopes := []struct{ name, open string }{
 		{"package", "package M { item sib; "},
 		{"part definition", "package M { part def P { item sib; "},
@@ -35,6 +36,7 @@ func TestCompletionAtADeclarationsOwnTargets(t *testing.T) {
 					{"after a multiplicity", kind + " x [1] " + op + " "},
 				} {
 					t.Run(strings.Join([]string{sc.name, kind, op, form.name}, "/"), func(t *testing.T) {
+						t.Parallel()
 						// A usage takes a sibling whose kind's type its own kind takes.
 						sibling := "item"
 						if kind == "attribute" || kind == "action" {
@@ -64,6 +66,7 @@ func TestCompletionAtADeclarationsOwnTargets(t *testing.T) {
 // At a payload's targets a flow or message offers what it has, its inherited `payload` and itself
 // included, and never the payload being written, in each scope and for each spelling.
 func TestCompletionAtAPayloadsOwnTargets(t *testing.T) {
+	t.Parallel()
 	const ends = "part a { out o; } part b { in i; } "
 	scopes := []struct{ name, open string }{
 		{"part definition", "package M { part def P { " + ends},
@@ -91,6 +94,7 @@ func TestCompletionAtAPayloadsOwnTargets(t *testing.T) {
 				{"typed flow", "flow f : Flows::Flow of x " + op + " ", "from a.o to b.i;", "x", "f"},
 			} {
 				t.Run(strings.Join([]string{sc.name, op, form.name}, "/"), func(t *testing.T) {
+					t.Parallel()
 					src := fmt.Sprintf("%s%s%s item later; } }\n", sc.open, form.decl, form.rest)
 					items := completionAt(t, src, form.decl)
 					if _, ok := items[form.self]; ok && form.self != "" {
@@ -124,6 +128,7 @@ func TestCompletionAtAPayloadsOwnTargets(t *testing.T) {
 // At a payload's targets a name is offered exactly when writing it there resolves: per spelling, for a
 // flow whose body or supertype redefines or subsets `payload`, that inherits it twice, or that is typed.
 func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
+	t.Parallel()
 	const open = "package M { item def Fuel; abstract flow def Carry { item <cg> cargo; }\n" +
 		" part def P { part a { out o : Fuel; } part b { in i : Fuel; } item sib;\n"
 	shapes := []struct{ name, before, flow, rest string }{
@@ -153,6 +158,7 @@ func TestCompletionAtAPayloadsTargetsOffersWhatResolves(t *testing.T) {
 				{"after a multiplicity", "x", " of x [1] " + op + " "},
 			} {
 				t.Run(strings.Join([]string{sh.name, op, pl.name}, "/"), func(t *testing.T) {
+					t.Parallel()
 					decl := sh.flow + pl.text
 					src := open + sh.before + decl + sh.rest + "\n item later; } }\n"
 					items := completionAt(t, src, decl)
@@ -218,6 +224,7 @@ func resolvesAfter(src, marker, name string, strict bool) (resolves, checked boo
 // Every declared element offered at a target, the library's included, validates once accepted: none
 // a supertype keeps private and none of another direction.
 func TestCompletionAtATargetOffersOnlyWhatValidates(t *testing.T) {
+	t.Parallel()
 	const open = "package M { item def Fuel; abstract flow def Carry { item <cg> cargo; }\n" +
 		" part def Base { item inherited; }\n" +
 		" part def P :> Base { part a { out o : Fuel; } part b { in i : Fuel; } item sib;\n" +
@@ -249,6 +256,7 @@ func TestCompletionAtATargetOffersOnlyWhatValidates(t *testing.T) {
 		{"part n : Base { item y :> ", "; }"},
 	} {
 		t.Run(c.decl, func(t *testing.T) {
+			t.Parallel()
 			src := open + c.decl + c.rest + "\n item later; } }\n"
 			at := strings.Index(src, c.decl) + len(c.decl)
 			checked := 0
@@ -279,6 +287,7 @@ func TestCompletionAtATargetOffersOnlyWhatValidates(t *testing.T) {
 // A library feature a flow or message inherits is no target where naming it fails: one its
 // library keeps private, or an `in` or `out` the redefining payload does not restate.
 func TestCompletionAtATargetOffersNoUnusableLibraryFeature(t *testing.T) {
+	t.Parallel()
 	const open = "package M { item def Fuel;\n part def P { part a { out o : Fuel; } part b { in i : Fuel; }\n" +
 		" flow g from a.o to b.i { ref item extra : Fuel; }\n"
 	private := []string{
@@ -310,6 +319,7 @@ func TestCompletionAtATargetOffersNoUnusableLibraryFeature(t *testing.T) {
 	add("flow f of ", " from a.o to b.i;", private)
 	for _, c := range cases {
 		t.Run(c.decl, func(t *testing.T) {
+			t.Parallel()
 			items := completionAt(t, open+c.decl+c.rest+"\n } }\n", c.decl)
 			if _, offered := items["extra"]; strings.Contains(c.decl, " g ") && !offered {
 				t.Error("extra is not offered")
@@ -326,6 +336,7 @@ func TestCompletionAtATargetOffersNoUnusableLibraryFeature(t *testing.T) {
 // A redefinition is offered no `in` or `out` feature it does not restate, inherited by what is
 // around it or declared there; a subsetting, or a usage of that direction, is (KerML 8.3.3.3.8).
 func TestCompletionAtARedefinitionOffersNoOtherDirection(t *testing.T) {
+	t.Parallel()
 	const open = "package M { part def Hull { out item inhOut; }\n" +
 		" part def P :> Hull { part a { out o; } part b { in i; } out item sibOut; item plain;\n"
 	// A typed usage's member redefines a member of that type alone, as strict conformance requires.
@@ -342,6 +353,7 @@ func TestCompletionAtARedefinitionOffersNoOtherDirection(t *testing.T) {
 		{"part n : Hull { item y :> ", "; }", true, true, true},
 	} {
 		t.Run(c.decl, func(t *testing.T) {
+			t.Parallel()
 			items := completionAt(t, open+c.decl+c.rest+"\n } }\n", c.decl)
 			for name, want := range map[string]bool{"inhOut": c.inhOut, "sibOut": c.sibOut, "plain": c.own} {
 				if _, offered := items[name]; offered != want {
@@ -355,6 +367,7 @@ func TestCompletionAtARedefinitionOffersNoOtherDirection(t *testing.T) {
 // A usage subsets or references a feature it sees and redefines one its owner inherits: no
 // definition is offered there, a sibling to no redefinition, and a package as `M::` (KerML 8.3.3.3.6).
 func TestCompletionAtAUsagesTargetOffersNoDefinition(t *testing.T) {
+	t.Parallel()
 	const open = "package M { item def Fuel; part def Hull { item inh; }\n" +
 		" part def P :> Hull { part a { out o; } part b { in i; } item sib; item <sn> shortsib;\n"
 	siblings, inherited, definitions := []string{"sib", "shortsib", "sn", "a"}, []string{"inh"}, []string{"Fuel", "Hull", "P"}
@@ -381,6 +394,7 @@ func TestCompletionAtAUsagesTargetOffersNoDefinition(t *testing.T) {
 		{"part def D specializes Fuel, ", [][]string{definitions}, nil},
 	} {
 		t.Run(c.decl, func(t *testing.T) {
+			t.Parallel()
 			items := completionAt(t, open+c.decl+";"+strings.Repeat(" }", strings.Count(c.decl, "{"))+"\n } }\n", c.decl)
 			for _, name := range slices.Concat(c.offered...) {
 				if _, offered := items[name]; !offered {
@@ -404,10 +418,12 @@ func TestCompletionAtAUsagesTargetOffersNoDefinition(t *testing.T) {
 }
 
 func TestCompletionAtADeclarationsTargetQuotesAName(t *testing.T) {
+	t.Parallel()
 	const open = "package M { item def Fuel; abstract flow def Carry { item 'z;w'; }\n" +
 		" part def P { part a { out o : Fuel; } part b { in i : Fuel; } item 'z;w' : Fuel;\n"
 	for _, decl := range []string{"item x :> ", "item x : Fuel :> ", "flow f : Carry of x :>> ", "flow f : Carry of x :> "} {
 		t.Run(decl, func(t *testing.T) {
+			t.Parallel()
 			item, offered := completionAt(t, open+decl+";\n } }\n", decl)["z;w"]
 			if text, _ := item.InsertText.Get(); !offered || text != "'z;w'" {
 				t.Errorf("`z;w` offered = %t, inserted as %q, want 'z;w'", offered, text)
@@ -417,6 +433,7 @@ func TestCompletionAtADeclarationsTargetQuotesAName(t *testing.T) {
 }
 
 func TestCompletionAtABarePayloadOffersWhatResolves(t *testing.T) {
+	t.Parallel()
 	const open = "package M { item def Fuel; abstract flow def Carry { item <cg> cargo; }\n" +
 		" part def P { part a { out o : Fuel; } part b { in i : Fuel; } item sib;\n"
 	for _, c := range []struct{ decl, rest string }{
@@ -431,6 +448,7 @@ func TestCompletionAtABarePayloadOffersWhatResolves(t *testing.T) {
 		{"message f : Carry of [1] ", " from a to b;"},
 	} {
 		t.Run(c.decl+c.rest, func(t *testing.T) {
+			t.Parallel()
 			src := open + c.decl + c.rest + "\n item later; } }\n"
 			items := completionAt(t, src, c.decl)
 			for _, name := range []string{"payload", "cargo", "cg", "Fuel", "z", "a", "sib", "later", "nosuch"} {

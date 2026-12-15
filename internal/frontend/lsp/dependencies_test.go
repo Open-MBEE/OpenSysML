@@ -58,6 +58,7 @@ func readFixture(t *testing.T, path string) string {
 }
 
 func TestFolderScanIndexesTheProjectsTheFolderUses(t *testing.T) {
+	t.Parallel()
 	proj, _ := interchangeFixture(t)
 	s, fc := projectWorkspace(t, proj, nil)
 	lib := filepath.Join(proj, ".sysand", "lib")
@@ -90,6 +91,7 @@ func TestFolderScanIndexesTheProjectsTheFolderUses(t *testing.T) {
 }
 
 func TestLibraryRootsSettingAddsAStoreOfInstalledProjects(t *testing.T) {
+	t.Parallel()
 	proj, store := interchangeFixture(t)
 	s, fc := projectWorkspace(t, proj, map[string]any{"sysml": map[string]any{"libraryRoots": []any{store}}})
 
@@ -105,6 +107,7 @@ func TestLibraryRootsSettingAddsAStoreOfInstalledProjects(t *testing.T) {
 }
 
 func TestLibraryRootsConfigurationChangeReindexesTheDependencies(t *testing.T) {
+	t.Parallel()
 	proj, store := interchangeFixture(t)
 	s, fc := projectWorkspace(t, proj, nil)
 	ctx := context.Background()
@@ -160,6 +163,7 @@ func TestLibraryRootsConfigurationChangeReindexesTheDependencies(t *testing.T) {
 }
 
 func TestRescanKeepsTheDependenciesAndDropsAFolderWithThem(t *testing.T) {
+	t.Parallel()
 	proj, store := interchangeFixture(t)
 	s, _ := projectWorkspace(t, proj, map[string]any{"libraryRoots": []any{store}})
 	ctx := context.Background()
@@ -186,6 +190,7 @@ func TestRescanKeepsTheDependenciesAndDropsAFolderWithThem(t *testing.T) {
 }
 
 func TestOpeningAFileInAnInstalledProjectIndexesWhatItUses(t *testing.T) {
+	t.Parallel()
 	proj, _ := interchangeFixture(t)
 	s := NewServer(model.NewWorkspace())
 	fc := &fakeClient{}
@@ -232,6 +237,7 @@ func writeFile(t *testing.T, path, text string) {
 }
 
 func TestRemovingAFolderKeepsTheSourcesAnotherFoldersProjectUses(t *testing.T) {
+	t.Parallel()
 	a, b, root := twoProjectWorkspace(t)
 	s := NewServer(model.NewWorkspace())
 	s.client = &fakeClient{}
@@ -269,6 +275,7 @@ func TestRemovingAFolderKeepsTheSourcesAnotherFoldersProjectUses(t *testing.T) {
 }
 
 func TestChangedProjectFileFindsTheProjectsAgain(t *testing.T) {
+	t.Parallel()
 	a, b, root := twoProjectWorkspace(t)
 	writeFile(t, filepath.Join(a, ".project.json"), `{"name": "a", "publisher": "acme", "version": "1"}`)
 	s, fc := projectWorkspace(t, a, map[string]any{"libraryRoots": []any{root}})
@@ -297,6 +304,7 @@ func TestChangedProjectFileFindsTheProjectsAgain(t *testing.T) {
 }
 
 func TestOpeningAFileInAProjectOutsideFoldersIndexesTheWholeProject(t *testing.T) {
+	t.Parallel()
 	a, _, _ := twoProjectWorkspace(t)
 	s := NewServer(model.NewWorkspace())
 	s.client = &fakeClient{}

@@ -19,6 +19,7 @@ const implicitStateSrc = "package P {\n\tstate machine {\n\t\tstate normal;\n\t\
 // of implicit usage typing: a member reached through the implicit base must not
 // be squiggled, matching what the resolver reports.
 func TestPublishDiagnosticsAcceptsImplicitlyInheritedMember(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	fc := &fakeClient{}
@@ -39,6 +40,7 @@ func TestPublishDiagnosticsAcceptsImplicitlyInheritedMember(t *testing.T) {
 // TestHoverOnUntypedUsageStillReportsItsKind covers hover over the untyped usage
 // itself: implicit typing must not change how the declaration is described.
 func TestHoverOnUntypedUsageStillReportsItsKind(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/implicit_hover.sysml").FsPath()

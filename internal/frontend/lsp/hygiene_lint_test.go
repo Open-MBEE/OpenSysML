@@ -46,6 +46,7 @@ func codesOf(ws *model.Workspace, name string) []string {
 }
 
 func TestHygieneLintsAreOffUntilEnabled(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n    part def vehicle;\n    enum def Color;\n}\n"
 	name := uri.File("/tmp/hygiene_off.sysml").FsPath()
 	s, ws := hygieneServer(t)
@@ -66,6 +67,7 @@ func TestHygieneLintsAreOffUntilEnabled(t *testing.T) {
 }
 
 func TestCodeActionAddsDocumentationStub(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/hygiene_doc.sysml"
 	const src = "package P {\n    part def Wheel {\n        attribute size;\n    }\n    part w : Wheel;\n}\n"
 	s, ws := hygieneServer(t, passes.CodeMissingDoc)
@@ -87,6 +89,7 @@ func TestCodeActionAddsDocumentationStub(t *testing.T) {
 }
 
 func TestCodeActionAddsPlaceholderEnumValue(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/hygiene_enum.sysml"
 	const src = "package P {\n    enum def Color;\n    attribute c : Color;\n}\n"
 	s, ws := hygieneServer(t, passes.CodeEmptyEnum)
@@ -110,6 +113,7 @@ func TestCodeActionAddsPlaceholderEnumValue(t *testing.T) {
 // The naming fix renames the declaration and every name reaching it, in every
 // workspace document.
 func TestCodeActionRenamesToTheConvention(t *testing.T) {
+	t.Parallel()
 	const srcA = "package A {\n    part def wheel;\n    part w : wheel;\n}\n"
 	const srcB = "package B {\n    private import A::*;\n    part spare : A::wheel;\n}\n"
 	s, ws := hygieneServer(t, passes.CodeNamingConvention)
@@ -142,6 +146,7 @@ func TestCodeActionRenamesToTheConvention(t *testing.T) {
 
 // A declaration called by its short name alone is renamed by that name.
 func TestCodeActionRenamesAShortNameAlone(t *testing.T) {
+	t.Parallel()
 	const src = "package A {\n    part def <wheel>;\n    part w : wheel;\n}\n"
 	s, ws := hygieneServer(t, passes.CodeNamingConvention)
 	name := uri.File("/tmp/hygiene_short_name.sysml").FsPath()
@@ -166,6 +171,7 @@ func TestCodeActionRenamesAShortNameAlone(t *testing.T) {
 
 // A rename the workspace refuses is not offered.
 func TestCodeActionOffersNoConflictingRename(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n    part def wheel;\n    part def Wheel;\n    part a : wheel;\n    part b : Wheel;\n}\n"
 	s, ws := hygieneServer(t, passes.CodeNamingConvention)
 	name := uri.File("/tmp/hygiene_name_conflict.sysml").FsPath()
@@ -180,6 +186,7 @@ func TestCodeActionOffersNoConflictingRename(t *testing.T) {
 
 // A definition another document names is used, until that document stops naming it.
 func TestUnusedDefinitionFollowsOtherDocuments(t *testing.T) {
+	t.Parallel()
 	const srcA = "package A {\n    part def Wheel;\n    part def Spare;\n}\n"
 	const srcB = "package B {\n    part w : A::Wheel;\n}\n"
 	_, ws := hygieneServer(t, passes.CodeUnusedDefinition)
@@ -209,6 +216,7 @@ func TestUnusedDefinitionFollowsOtherDocuments(t *testing.T) {
 // A usage whose conventional spelling is a keyword, and a name that needs its
 // quotes, a reserved word among them, are not reported or offered a rename.
 func TestNamingConventionOffersNoInvalidRename(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n    part To;\n    part def 'élan';\n    part def 'part';\n    part def <'def'>;\n    part Car;\n}\n"
 	s, ws := hygieneServer(t, passes.CodeNamingConvention)
 	name := uri.File("/tmp/hygiene_keyword.sysml").FsPath()
@@ -237,6 +245,7 @@ func TestNamingConventionOffersNoInvalidRename(t *testing.T) {
 
 // A word that only KerML reserves is a plain name in SysML, and is renamed.
 func TestCodeActionRenamesTheOtherLanguagesKeyword(t *testing.T) {
+	t.Parallel()
 	s, ws := hygieneServer(t, passes.CodeNamingConvention)
 	name := uri.File("/tmp/hygiene_other_keyword.sysml").FsPath()
 	ws.Open(name, []byte("package P {\n    part def type;\n}\n"), 1)
@@ -249,6 +258,7 @@ func TestCodeActionRenamesTheOtherLanguagesKeyword(t *testing.T) {
 // The language is the one the document was opened as, not its extension's, so
 // a buffer opened as SysML under another name is renamed the same way.
 func TestCodeActionJudgesAKeywordByTheLanguageOpened(t *testing.T) {
+	t.Parallel()
 	s, ws := hygieneServer(t, passes.CodeNamingConvention)
 	name := uri.File("/tmp/hygiene_cells.ipynb").FsPath()
 	ws.OpenWithKind(name, []byte("package P {\n    part def type;\n}\n"), 1, source.KindSysML)
@@ -285,6 +295,7 @@ func titlesOf(acts []protocol.CodeAction) []string {
 // A port definition is reached through its implied conjugate too: it is
 // reported, and its fixes offered, once.
 func TestHygieneLintsOfferAPortDefinitionsFixesOnce(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n    port def plug;\n}\n"
 	s, ws := hygieneServer(t, passes.CodeMissingDoc, passes.CodeNamingConvention)
 	name := uri.File("/tmp/hygiene_port.sysml").FsPath()
@@ -300,6 +311,7 @@ func TestHygieneLintsOfferAPortDefinitionsFixesOnce(t *testing.T) {
 
 // A KerML classifier is renamed as a definition is, and reported when unused.
 func TestHygieneLintsReadKerMLClassifiersAsDefinitions(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n    class Animal;\n    class dog;\n    struct Unused;\n    feature pets : dog, Animal;\n}\n"
 	s, ws := hygieneServer(t, passes.CodeNamingConvention, passes.CodeUnusedDefinition)
 	name := uri.File("/tmp/hygiene_classifiers.kerml").FsPath()
