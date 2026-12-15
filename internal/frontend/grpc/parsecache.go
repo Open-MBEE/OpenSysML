@@ -242,9 +242,8 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 		for _, doc := range documents {
 			doc.Diagnostics = passes.WithoutLints(doc.Unfiltered, nil, nil)
 		}
-		// A single document has no unchanged siblings to identify on edit.
-		// With a user library, defer its second overlay until the first edit,
-		// just as a fresh parse does.
+		// A lone document has no unchanged siblings to identify on edit.
+		// Defer its second overlay until then, as a fresh parse does.
 		if s.userLibrary == nil || len(inputs) != 1 {
 			analysis = s.restoredAnalysis(ctx, inputs, mode, documents, reads)
 		}

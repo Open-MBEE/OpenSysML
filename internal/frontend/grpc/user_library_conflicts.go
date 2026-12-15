@@ -273,10 +273,8 @@ func (c *userLibraryBindingCheck) changesStayInNamespaces(idx *symbols.Index, ch
 	}
 	delete(changes.Namespaces, "")
 	for name := range changes.Names {
-		// A project package's private wildcard imports do not introduce new
-		// candidates to a suffix search originating outside that package.
-		// Resolving an import can walk the entire package. Only names a
-		// recorded lookup depends on can invalidate the library.
+		// Only recorded reads warrant resolving a name. Private imports
+		// are invisible to suffix searches from outside the package.
 		relevant := c.names[name] || c.segments[symbols.LastSegment(name)]
 		if !relevant || len(idx.LookupQualified(name)) == 0 {
 			delete(changes.Names, name)
