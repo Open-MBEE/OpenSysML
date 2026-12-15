@@ -102,6 +102,17 @@ func RationalOf(value semantics.Value) Value {
 	return Value{kind: ValueRational, integer: value}
 }
 
+// A column decimal projects as Real but carries its exact value through
+// arithmetic, collection bindings and comparisons.
+func decimalValue(number semantics.Value) Value {
+	return Value{kind: ValueReal, real: number.AsReal(), integer: number}
+}
+
+func (v Value) exactNumber() bool {
+	return v.kind == ValueInteger || v.kind == ValueRational ||
+		v.kind == ValueReal && v.integer.Kind == semantics.ValRational
+}
+
 // RealValue constructs a real value.
 func RealValue(value float64) Value {
 	return Value{kind: ValueReal, real: value}
@@ -341,6 +352,17 @@ func (v Value) Quantity() (semantics.Quantity, bool) {
 		return semantics.Quantity{}, false
 	}
 	return v.quantity.Clone(), true
+}
+
+// Convert before rounding so equal measures such as 5.1 g and
+// 0.0051 kg also land in the same Differ key bucket.
+func baseMagnitude(q *semantics.Quantity) semantics.Value {
+	if q.Num.IsExact() {
+		if scale, ok := q.Unit.Term.Scale.Exact(); ok {
+			return semantics.RatValue(scale.Mul(scale, q.Num.Rat()))
+		}
+	}
+	return semantics.Value{Kind: semantics.ValReal, Real: q.BaseMagnitude()}
 }
 
 // Magnitude returns a quantity value's magnitude as the bare integer or real

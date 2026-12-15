@@ -2,6 +2,7 @@ package queryexec
 
 import (
 	"errors"
+	"math"
 	"strconv"
 	"strings"
 
@@ -104,6 +105,16 @@ func (e *executor) evaluateColumnCell(
 	release()
 	if err != nil {
 		return nil, err
+	}
+	// Downstream operations (including Differ keys) see exactly the
+	// Real the cell exposes, without its expression's extra precision.
+	for i, value := range values {
+		if value.Kind() == ValueReal && value.exactNumber() {
+			if _, err := semantics.RealOf(value.integer); err != nil {
+				return nil, e.invalidArgument(column.expression, column.name, err.Error())
+			}
+			values[i] = valueAt(RealValue(value.real), value.Origin())
+		}
 	}
 	multiplicity := columnMultiplicity(column.expression)
 	if multiplicity.Admits(len(values)) {
@@ -602,11 +613,14 @@ func (e *executor) applyColumnOperator(
 			}
 			return RationalOf(rational), nil
 		case ValueReal:
-			realVal, _ := values[0].Real()
+			value := values[0]
 			if operator == "-" {
-				realVal = -realVal
+				value.real = -value.real
+				if value.exactNumber() {
+					value.integer = semantics.RatNeg(value.integer)
+				}
 			}
-			return RealValue(realVal), nil
+			return value, nil
 		default:
 			return Value{}, mismatch()
 		}
@@ -620,75 +634,55 @@ func (e *executor) applyColumnOperator(
 	if !arithmeticKind(left.Kind()) || !arithmeticKind(right.Kind()) {
 		return Value{}, mismatch()
 	}
-	if left.Kind() == ValueInteger && right.Kind() == ValueInteger {
-		l, _ := left.IntegerConst()
-		r, _ := right.IntegerConst()
-		switch operator {
-		case "+", "-", "*":
-			op := map[string]ast.OperatorKind{"+": ast.OpAdd, "-": ast.OpSub, "*": ast.OpMul}[operator]
-			result, err := semantics.IntArith(op, l, r, semantics.DefaultMaxIntegerBits)
-			if err != nil {
-				return Value{}, err
+	op, ok := columnOperatorKind(operator, false)
+	if !ok {
+		return Value{}, e.operatorError(expression, operator)
+	}
+	if left.exactNumber() && right.exactNumber() {
+		result, err := semantics.MagnitudeArith(op, left.integer, right.integer, semantics.DefaultMaxIntegerBits)
+		if errors.Is(err, semantics.ErrDivisionByZero) {
+			return Value{}, e.columnError(ErrorColumnDivisionByZero, column, row, expression.Origin(), operator, "")
+		}
+		if err != nil {
+			return Value{}, err
+		}
+		if left.Kind() == ValueReal || right.Kind() == ValueReal {
+			value := decimalValue(result)
+			// A rational zero carries no sign. Recover it from the operands.
+			if result.RatSign() == 0 {
+				l, r := realOperand(left), realOperand(right)
+				switch op {
+				case ast.OpMul, ast.OpDiv:
+					value.real = math.Copysign(0, l) * math.Copysign(1, r)
+				case ast.OpAdd, ast.OpSub:
+					if l == 0 && r == 0 {
+						value.real, _ = semantics.RealArith(op, l, r)
+					}
+				}
 			}
-			return IntegerOf(result), nil
-		case "/":
-			q, ok := semantics.IntDivTrunc(l, r)
-			if !ok {
-				return Value{}, e.columnError(
-					ErrorColumnDivisionByZero, column, row, expression.Origin(), operator, "")
+			return value, nil
+		}
+		return numberOf(result), nil
+	}
+	for _, value := range values {
+		if value.exactNumber() {
+			if _, err := semantics.RealOf(value.integer); err != nil {
+				return Value{}, e.invalidArgument(expression, column, err.Error())
 			}
-			return IntegerOf(q), nil
 		}
 	}
-	if exactKind(left.Kind()) && exactKind(right.Kind()) {
-		op, ok := map[string]ast.OperatorKind{"+": ast.OpAdd, "-": ast.OpSub, "*": ast.OpMul, "/": ast.OpDiv}[operator]
-		if ok {
-			l, r := exactOperand(left), exactOperand(right)
-			if operator == "/" && r.RatSign() == 0 {
-				return Value{}, e.columnError(
-					ErrorColumnDivisionByZero, column, row, expression.Origin(), operator, "")
-			}
-			result, err := semantics.RatArith(op, l, r, semantics.DefaultMaxIntegerBits)
-			if err != nil {
-				return Value{}, err
-			}
-			return numberOf(result), nil
-		}
+	result, ok := semantics.RealArith(op, realOperand(left), realOperand(right))
+	if !ok {
+		return Value{}, e.columnError(ErrorColumnDivisionByZero, column, row, expression.Origin(), operator, "")
 	}
-	l := realOperand(left)
-	r := realOperand(right)
-	switch operator {
-	case "+":
-		return RealValue(l + r), nil
-	case "-":
-		return RealValue(l - r), nil
-	case "*":
-		return RealValue(l * r), nil
-	case "/":
-		if r == 0 {
-			return Value{}, e.columnError(
-				ErrorColumnDivisionByZero, column, row, expression.Origin(), operator, "")
-		}
-		return RealValue(l / r), nil
+	if _, err := semantics.RealResult(result); err != nil {
+		return Value{}, e.columnError(ErrorColumnArithmetic, column, row, expression.Origin(), operator, err.Error())
 	}
-	return Value{}, e.operatorError(expression, operator)
+	return RealValue(result), nil
 }
 
 func arithmeticKind(kind ValueKind) bool {
 	return kind == ValueInteger || kind == ValueRational || kind == ValueReal
-}
-
-func exactKind(kind ValueKind) bool {
-	return kind == ValueInteger || kind == ValueRational
-}
-
-// exactOperand is an Integer or Rational operand's exact value.
-func exactOperand(value Value) semantics.Value {
-	if integer, ok := value.IntegerConst(); ok {
-		return integer
-	}
-	rational, _ := value.Rational()
-	return rational
 }
 
 // numberOf is the query value of an exact Integer or Rational result.
@@ -764,18 +758,14 @@ func (e *executor) applyQuantityOperator(
 // quantityOperand reads a column operand as a quantity, a bare number being one
 // in no unit.
 func quantityOperand(value Value) (semantics.Quantity, bool) {
-	switch value.Kind() {
-	case ValueQuantity:
+	if value.exactNumber() {
+		return semantics.Quantity{Num: value.integer, Unit: semantics.UnitOne()}, true
+	}
+	if value.Kind() == ValueQuantity {
 		return value.Quantity()
-	case ValueInteger:
-		integer, _ := value.IntegerConst()
-		return semantics.Quantity{Num: integer, Unit: semantics.UnitOne()}, true
-	case ValueRational:
-		rational, _ := value.Rational()
-		return semantics.Quantity{Num: rational, Unit: semantics.UnitOne()}, true
-	case ValueReal:
-		realVal, _ := value.Real()
-		return semantics.Quantity{Num: semantics.Value{Kind: semantics.ValReal, Real: realVal}, Unit: semantics.UnitOne()}, true
+	}
+	if real, ok := value.Real(); ok {
+		return semantics.Quantity{Num: semantics.Value{Kind: semantics.ValReal, Real: real}, Unit: semantics.UnitOne()}, true
 	}
 	return semantics.Quantity{}, false
 }
@@ -801,8 +791,8 @@ func columnOperatorKind(operator string, unary bool) (ast.OperatorKind, bool) {
 }
 
 func realOperand(value Value) float64 {
-	if exactKind(value.Kind()) {
-		return exactOperand(value).AsReal()
+	if value.Kind() == ValueInteger || value.Kind() == ValueRational {
+		return value.integer.AsReal()
 	}
 	realVal, _ := value.Real()
 	return realVal
