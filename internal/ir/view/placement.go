@@ -730,6 +730,26 @@ func (p *placement) omitNotice(dropped int) string {
 	return notice
 }
 
+// OmissionNotice is the notice form writes under options for the nodes r leaves undrawn,
+// for a caller to report beside the artifact; empty when form draws every node.
+func (r *Rendering) OmissionNotice(form Form, options Options) string {
+	switch form {
+	case FormDot, FormMermaid, FormPlantUML, FormD2, FormDrawio:
+	default:
+		return ""
+	}
+	if options.Unplaced == UnplacedStrip || !r.supportsForm(form) || r.Run && r.Kind == KindTimeline {
+		return ""
+	}
+	r = foldCompartments(withoutStandIns(r.sharingRoles(options.Roles).showing(options.Show)), options.Compartments)
+	p := placeRendering(r)
+	if !p.partial() {
+		return ""
+	}
+	_, dropped := p.keptEdges(p.foldOmitted(r.Roots, r.Edges, r.nestingEdges()))
+	return p.omitNotice(dropped)
+}
+
 // keep is nodes without the unplaced ones, collecting the kept members of an
 // omitted node in hoisted.
 func (p *placement) keep(nodes []*Node, hoisted *[]*Node) []*Node {
