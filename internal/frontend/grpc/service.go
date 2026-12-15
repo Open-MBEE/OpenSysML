@@ -534,6 +534,7 @@ var capabilities = []string{
 	CapabilitySymbolDerivedReads,
 	CapabilityImportDiagramStructure,
 	CapabilityRenderViewRoles,
+	CapabilityUserLibrary,
 }
 
 type capabilityAvailability struct {
@@ -584,6 +585,7 @@ func Capabilities() []string {
 
 // Service implements SysMLServiceServer
 type Service struct {
+	userLibrary *userLibrary
 	pb.UnimplementedSysMLServiceServer
 	cache *Cache
 	// fileRoot confines the files a request names (ConfineFilesTo); nil reads any path.
@@ -627,11 +629,12 @@ type Service struct {
 type Option func(*serviceOptions)
 
 type serviceOptions struct {
-	unavailable []string
-	serve       []string
-	records     *libs.Cache
-	fileRoot    string
-	confined    bool
+	userLibraryPath string
+	unavailable     []string
+	serve           []string
+	records         *libs.Cache
+	fileRoot        string
+	confined        bool
 }
 
 // ConfineFilesTo has the service read a file a request names by path only under dir,
@@ -739,7 +742,7 @@ func newService(cacheSize int, version string, opts []Option) (*Service, error) 
 		}
 		confinedTo = root
 	}
-	return &Service{
+	service := &Service{
 		fileRoot:       confinedTo,
 		cache:          cache,
 		libIndexes:     newLibraryBase(buildLibraryIndex),
@@ -754,7 +757,13 @@ func newService(cacheSize int, version string, opts []Option) (*Service, error) 
 		capabilities:   availability,
 		records:        options.records,
 		parseSource:    parseSourceFile,
-	}, nil
+	}
+	if options.userLibraryPath != "" {
+		if err := service.loadUserLibrary(options.userLibraryPath); err != nil {
+			return nil, err
+		}
+	}
+	return service, nil
 }
 
 // Prewarm starts building the service's standard library index in the
@@ -786,8 +795,9 @@ func (s *Service) Close() {
 // the answer that it predates every capability.
 func (s *Service) GetServerInfo(ctx context.Context, req *pb.ServerInfoRequest) (*pb.ServerInfoResponse, error) {
 	return &pb.ServerInfoResponse{
-		Version:      s.version,
-		Capabilities: s.capabilities.names(),
+		Version:               s.version,
+		Capabilities:          s.capabilities.names(),
+		UserLibraryConfigured: s.userLibrary != nil,
 	}, nil
 }
 
@@ -1147,11 +1157,18 @@ func (s *Service) parseModel(ctx context.Context, inputs []sourceInput, mode dia
 // parseModelKeeping is parseModel, but when keep is unset it neither inserts
 // into the parsed-model cache nor looks up an entry there.
 func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, mode diag.ConformanceMode, incremental, keep bool) (string, *CachedModel, error) {
-	store := func(hash string, model *CachedModel) *CachedModel {
-		if !keep {
-			return model
+	if err := s.validateLibraryInputs(inputs, mode); err != nil {
+		return "", nil, err
+	}
+	var delta *symbols.Changes
+	store := func(hash string, model *CachedModel) (string, *CachedModel, error) {
+		if err := s.checkLibraryBindings(ctx, model, delta); err != nil {
+			return "", nil, err
 		}
-		return s.cache.Add(hash, model)
+		if keep {
+			model = s.cache.Add(hash, model)
+		}
+		return hash, model, nil
 	}
 	// Keyed by what was read, not by the hash a request carried: a hash
 	// disagreeing with its content would serve another model. Each document's
@@ -1161,6 +1178,10 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 	// the other. Every field is length-delimited, so no document set can spell
 	// the key of another whose names or contents carry the delimiter.
 	key := newModelKey()
+	if s.userLibrary != nil {
+		key.field("user_library")
+		key.field(s.userLibrary.identity)
+	}
 	key.format("%s\x00%d", mode.String(), len(inputs))
 	for _, input := range inputs {
 		for _, field := range []string{input.name, input.language, input.content} {
@@ -1197,7 +1218,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 			return "", nil, err
 		}
 		if ok {
-			return modelHash, store(modelHash, model), nil
+			return store(modelHash, model)
 		}
 	}
 
@@ -1206,7 +1227,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 	if model, ok, err := s.restoreFromDisk(ctx, inputs, mode, modelHash); err != nil {
 		return "", nil, err
 	} else if ok {
-		return modelHash, store(modelHash, model), nil
+		return store(modelHash, model)
 	}
 
 	// Take an index carrying the standard library, which type resolution needs:
@@ -1214,6 +1235,9 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 	// documents go into the overlay alone, so what they resolve against does not
 	// depend on prewarming or on any other model.
 	idx, library := s.libIndexes.get()
+	if s.userLibrary != nil {
+		idx.TrackChanges()
+	}
 
 	documents := make([]*CachedDocument, 0, len(inputs))
 	parsedClean := true
@@ -1234,6 +1258,10 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 	// Registers what a wildcard import re-exports, so a qualified name reaches a
 	// symbol another document imported. Only sound once every document is in.
 	idx.ExpandWildcardImports()
+	if s.userLibrary != nil {
+		changes := idx.TakeChanges()
+		delta = &changes
+	}
 	if err := ctx.Err(); err != nil {
 		return "", nil, err
 	}
@@ -1249,7 +1277,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		// The documents' text goes with the batch: a document's prose bodies are
 		// planned from it, and without it every such body is an error.
 		batch := &passes.Batch{
-			Documents: names, Gathers: passes.NewGathers(), Record: s.records != nil,
+			Documents: names, Gathers: s.projectGathers(mode), Record: s.records != nil,
 			Source: documentSourceText(documents, library),
 		}
 		passes.PrepareBatch(idx, batch)
@@ -1279,7 +1307,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 	// A parse racing another of the same model keeps the entry already cached,
 	// so the objects held on it stay reachable under the hash.
 	model := &CachedModel{Documents: documents, Index: idx, Library: library, Mode: mode, Findings: modelFindings(idx, documents)}
-	return modelHash, store(modelHash, model), nil
+	return store(modelHash, model)
 }
 
 // GetSymbol retrieves symbol information by qualified name or by element id, as the
@@ -1397,9 +1425,9 @@ func (s *Service) GetDiagnostics(ctx context.Context, req *pb.DiagnosticsRequest
 	if err != nil {
 		return nil, err
 	}
-	cached, ok := s.cache.Get(req.ModelHash)
-	if !ok {
-		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
+	cached, err := s.diagnosticsTarget(req)
+	if err != nil {
+		return nil, err
 	}
 	if len(disabled)+len(enabled) == 0 {
 		return &pb.DiagnosticsResponse{Diagnostics: s.modelDiagnostics(cached)}, nil
@@ -1455,6 +1483,12 @@ func (s *Service) findingDiagnostics(model *CachedModel) []*pb.Diagnostic {
 	}
 	pbDiags := make([]*pb.Diagnostic, 0, len(model.Findings))
 	for _, f := range model.Findings {
+		// A finding on the shared user documents belongs to the library target.
+		if s.userLibrary != nil && sources[f.Document] == nil {
+			if _, shared := s.userLibrary.files[f.Document]; shared {
+				continue
+			}
+		}
 		if sf := sources[f.Document]; sf != nil {
 			pbDiags = append(pbDiags, DiagnosticToProto(f.Diagnostic, sf))
 			continue

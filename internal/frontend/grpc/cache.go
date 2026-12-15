@@ -250,6 +250,9 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 		m.symCtx.Positional = symbolfacts.NewPositional(m.Index, m.positionalDocuments)
 		if m.Library != nil {
 			m.symCtx.Positional.WithLibrary(m.Library.Read)
+			if combined, ok := m.Library.(*userLibrarySource); ok {
+				m.symCtx.Positional.WithShared(combined.positions)
+			}
 		}
 		m.symCtx.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
 		m.symCtx.LibraryName = elementform.LibraryName

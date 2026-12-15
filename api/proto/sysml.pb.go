@@ -5403,9 +5403,13 @@ type DiagnosticsRequest struct {
 	DisableLint []string `protobuf:"bytes,2,rep,name=disable_lint,json=disableLint,proto3" json:"disable_lint,omitempty"`
 	// Opt-in lints kept in the diagnostics, by code (`sysml -enable-lint`).
 	// Off unless named; disable_lint wins.
-	EnableLint    []string `protobuf:"bytes,3,rep,name=enable_lint,json=enableLint,proto3" json:"enable_lint,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	EnableLint []string `protobuf:"bytes,3,rep,name=enable_lint,json=enableLint,proto3" json:"enable_lint,omitempty"`
+	// Select the configured user library instead of a model (user_library capability).
+	UserLibrary bool `protobuf:"varint,4,opt,name=user_library,json=userLibrary,proto3" json:"user_library,omitempty"`
+	// Select strict analysis for the user library only.
+	StrictConformance bool `protobuf:"varint,5,opt,name=strict_conformance,json=strictConformance,proto3" json:"strict_conformance,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *DiagnosticsRequest) Reset() {
@@ -5457,6 +5461,20 @@ func (x *DiagnosticsRequest) GetEnableLint() []string {
 		return x.EnableLint
 	}
 	return nil
+}
+
+func (x *DiagnosticsRequest) GetUserLibrary() bool {
+	if x != nil {
+		return x.UserLibrary
+	}
+	return false
+}
+
+func (x *DiagnosticsRequest) GetStrictConformance() bool {
+	if x != nil {
+		return x.StrictConformance
+	}
+	return false
 }
 
 // DiagnosticsResponse contains diagnostic list
@@ -13848,6 +13866,7 @@ type ServerInfoResponse struct {
 	// require. Capabilities are only ever added, never renamed or removed with
 	// their behaviour intact, so requiring one is stable across releases.
 	// Currently defined:
+	//   "user_library" - GetDiagnostics accepts the user_library target.
 	//   "type_facts" - SymbolInfo carries type_info, multiplicity and
 	//                  specializations, which typed code generation needs.
 	//   "convert"    - the Convert RPC writes a model back out as SysML notation
@@ -13971,9 +13990,11 @@ type ServerInfoResponse struct {
 	//                  ListEngines reports which with `served`. Without it every
 	//                  manifest engine is listed but a request naming one is
 	//                  refused with FAILED_PRECONDITION.
-	Capabilities  []string `protobuf:"bytes,2,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Capabilities []string `protobuf:"bytes,2,rep,name=capabilities,proto3" json:"capabilities,omitempty"`
+	// A user library is configured. GetDiagnostics reports its load diagnostics.
+	UserLibraryConfigured bool `protobuf:"varint,3,opt,name=user_library_configured,json=userLibraryConfigured,proto3" json:"user_library_configured,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *ServerInfoResponse) Reset() {
@@ -14018,6 +14039,13 @@ func (x *ServerInfoResponse) GetCapabilities() []string {
 		return x.Capabilities
 	}
 	return nil
+}
+
+func (x *ServerInfoResponse) GetUserLibraryConfigured() bool {
+	if x != nil {
+		return x.UserLibraryConfigured
+	}
+	return false
 }
 
 // QueryRequest runs a Query against a model the service already parsed.
@@ -21655,13 +21683,15 @@ const file_sysml_proto_rawDesc = "" +
 	"\n" +
 	"real_value\x18\x05 \x01(\x01H\x00R\trealValue\x12\x18\n" +
 	"\x06number\x18\x06 \x01(\tH\x00R\x06numberB\a\n" +
-	"\x05value\"w\n" +
+	"\x05value\"\xc9\x01\n" +
 	"\x12DiagnosticsRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12!\n" +
 	"\fdisable_lint\x18\x02 \x03(\tR\vdisableLint\x12\x1f\n" +
 	"\venable_lint\x18\x03 \x03(\tR\n" +
-	"enableLint\"`\n" +
+	"enableLint\x12!\n" +
+	"\fuser_library\x18\x04 \x01(\bR\vuserLibrary\x12-\n" +
+	"\x12strict_conformance\x18\x05 \x01(\bR\x11strictConformance\"`\n" +
 	"\x13DiagnosticsResponse\x123\n" +
 	"\vdiagnostics\x18\x01 \x03(\v2\x11.sysml.DiagnosticR\vdiagnostics\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\"\xc9\x01\n" +
@@ -22359,10 +22389,11 @@ const file_sysml_proto_rawDesc = "" +
 	"\tstart_col\x18\x03 \x01(\x05R\bstartCol\x12\x19\n" +
 	"\bend_line\x18\x04 \x01(\x05R\aendLine\x12\x17\n" +
 	"\aend_col\x18\x05 \x01(\x05R\x06endCol\"\x13\n" +
-	"\x11ServerInfoRequest\"R\n" +
+	"\x11ServerInfoRequest\"\x8a\x01\n" +
 	"\x12ServerInfoResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12\"\n" +
-	"\fcapabilities\x18\x02 \x03(\tR\fcapabilities\"\x89\x01\n" +
+	"\fcapabilities\x18\x02 \x03(\tR\fcapabilities\x126\n" +
+	"\x17user_library_configured\x18\x03 \x01(\bR\x15userLibraryConfigured\"\x89\x01\n" +
 	"\fQueryRequest\x12\x1d\n" +
 	"\n" +
 	"model_hash\x18\x01 \x01(\tR\tmodelHash\x12\"\n" +

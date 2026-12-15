@@ -435,12 +435,15 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 		return nil, false, nil
 	}
 	cached, found := s.cache.Get(hash.ModelHash)
-	if !found || len(cached.Documents) < 2 {
+	if !found || (len(cached.Documents) < 2 && s.userLibrary == nil) {
 		return nil, false, nil
 	}
 	to, err := convert.ParseFormat(req.ToFormat)
 	if err != nil {
 		return nil, true, statusError(connect.CodeInvalidArgument, err.Error())
+	}
+	if len(cached.Documents) == 1 && to != convert.FormatTurtle && to != convert.FormatAPIJSON {
+		return nil, false, nil
 	}
 	if req.FromFormat != "" {
 		if from, err := convert.ParseFormat(req.FromFormat); err != nil || from != convert.FormatSysML {
@@ -471,7 +474,13 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 	// alone is: the graph would silently miss what the parser skipped.
 	var refused []string
 	documents := make([]export.ModelDocument, 0, len(cached.Documents))
-	for _, doc := range cached.Documents {
+	sources := cached.Documents
+	if s.userLibrary != nil {
+		// Resolve and emit the same graph as a combined parse, including the
+		// declarations needed to derive inherited properties before projection.
+		sources = slices.Concat(s.userLibrary.analyses[cached.Mode].model.Documents, cached.Documents)
+	}
+	for _, doc := range sources {
 		if syntax := convert.SyntaxErrorOf(doc.Source.Name(), doc.Source, doc.ParseDiags); syntax != nil {
 			refused = append(refused, syntax.Error())
 			resp.Diagnostics = append(resp.Diagnostics, syntaxDiagnostics(syntax)...)

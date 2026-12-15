@@ -1354,6 +1354,12 @@ pub struct DiagnosticsRequest {
     /// Off unless named; disable_lint wins.
     #[prost(string, repeated, tag="3")]
     pub enable_lint: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// Select the configured user library instead of a model (user_library capability).
+    #[prost(bool, tag="4")]
+    pub user_library: bool,
+    /// Select strict analysis for the user library only.
+    #[prost(bool, tag="5")]
+    pub strict_conformance: bool,
 }
 /// DiagnosticsResponse contains diagnostic list
 #[derive(Clone, PartialEq, ::prost::Message)]
@@ -3505,6 +3511,7 @@ pub struct ServerInfoResponse {
     /// require. Capabilities are only ever added, never renamed or removed with
     /// their behaviour intact, so requiring one is stable across releases.
     /// Currently defined:
+    ///    "user_library" - GetDiagnostics accepts the user_library target.
     ///    "type_facts" - SymbolInfo carries type_info, multiplicity and
     ///                   specializations, which typed code generation needs.
     ///    "convert"    - the Convert RPC writes a model back out as SysML notation
@@ -3630,6 +3637,9 @@ pub struct ServerInfoResponse {
     ///                   refused with FAILED_PRECONDITION.
     #[prost(string, repeated, tag="2")]
     pub capabilities: ::prost::alloc::vec::Vec<::prost::alloc::string::String>,
+    /// A user library is configured. GetDiagnostics reports its load diagnostics.
+    #[prost(bool, tag="3")]
+    pub user_library_configured: bool,
 }
 /// QueryRequest runs a Query against a model the service already parsed.
 #[derive(Clone, PartialEq, ::prost::Message)]

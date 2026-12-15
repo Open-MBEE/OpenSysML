@@ -410,6 +410,34 @@ def test_a_private_child_is_given_a_port_rather_than_sent_to_one(private_child):
     assert kwargs["start_new_session"] is True
 
 
+def test_a_private_child_receives_the_user_library_path(private_child, tmp_path):
+    calls = private_child(_FakeChild(stdout=b"127.0.0.1:34567\n"))
+    library = tmp_path / "library"
+    library.mkdir()
+
+    with Connection(user_library_path=library):
+        pass
+
+    assert calls[0][0][-2:] == ["--user-library-path", os.fspath(library)]
+
+
+def test_a_private_child_uses_the_user_library_environment(private_child, tmp_path, monkeypatch):
+    library = tmp_path / "environment-library"
+    library.mkdir()
+    monkeypatch.setenv("OPENSYSML_USER_LIBRARY_PATH", os.fspath(library))
+    calls = private_child(_FakeChild(stdout=b"127.0.0.1:34567\n"))
+
+    with Connection():
+        pass
+
+    assert calls[0][0][-2:] == ["--user-library-path", os.fspath(library)]
+
+
+def test_a_user_library_path_is_rejected_for_an_external_service():
+    with pytest.raises(ValueError, match="private service"):
+        Connection("localhost:50123", auto_start=False, user_library_path="library")
+
+
 def test_a_child_that_serves_nothing_is_reported_not_dialled(private_child):
     """A child that exits without an address is an error naming what it logged."""
     private_child(_FakeChild(stderr=b"bind: address already in use\n", code=1))

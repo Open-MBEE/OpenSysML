@@ -1195,6 +1195,10 @@ message DiagnosticsRequest {
   // Opt-in lints kept in the diagnostics, by code (`sysml -enable-lint`).
   // Off unless named; disable_lint wins.
   repeated string enable_lint = 3;
+  // Select the configured user library instead of a model (user_library capability).
+  bool user_library = 4;
+  // Select strict analysis for the user library only.
+  bool strict_conformance = 5;
 }
 
 // DiagnosticsResponse contains diagnostic list
@@ -2800,6 +2804,7 @@ message ServerInfoResponse {
   // require. Capabilities are only ever added, never renamed or removed with
   // their behaviour intact, so requiring one is stable across releases.
   // Currently defined:
+  //   "user_library" - GetDiagnostics accepts the user_library target.
   //   "type_facts" - SymbolInfo carries type_info, multiplicity and
   //                  specializations, which typed code generation needs.
   //   "convert"    - the Convert RPC writes a model back out as SysML notation
@@ -2924,6 +2929,8 @@ message ServerInfoResponse {
   //                  manifest engine is listed but a request naming one is
   //                  refused with FAILED_PRECONDITION.
   repeated string capabilities = 2;
+  // A user library is configured. GetDiagnostics reports its load diagnostics.
+  bool user_library_configured = 3;
 }
 
 // QueryRequest runs a Query against a model the service already parsed.

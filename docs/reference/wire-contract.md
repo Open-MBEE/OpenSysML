@@ -360,6 +360,20 @@ member name` and its alias and inherited wordings) an error rather than a warnin
 covers is under [Strict conformance](../guide/03-command-line.md#strict-conformance)
 in the guide.
 
+### Shared user library
+
+A service advertising `user_library` reports `userLibraryConfigured` in
+`GetServerInfo`. When configured, send `GetDiagnostics` with `userLibrary: true`
+and no model hash. Set `strictConformance` for the strict analysis. Library
+diagnostics are separate from project diagnostics. Invalid library content
+prevents parsing projects in the affected mode with `FAILED_PRECONDITION`.
+An unreadable directory fails service startup.
+
+The service adds these documents to the selected standard library at startup.
+The model hash includes the effective library identity, including relative
+document names, bytes and build. A project cannot replace a user document or
+change its resolved references. Either conflict returns `INVALID_ARGUMENT`.
+
 ### How long a hash is valid
 
 The service keeps parsed models in an in-memory **LRU cache of fixed capacity**

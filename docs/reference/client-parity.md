@@ -75,6 +75,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `inline_document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_name_resolution` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `user_library` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
 | `query_result_view` | bound | bound | not bound | bound | not bound | not bound | not bound | not bound |
 | `render_document` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -227,6 +228,18 @@ optional rather than expecting the engine to match the service there.
 | Gap | Where | Estimate |
 | --- | --- | --- |
 | In-process engine without a service | Python, Java, Rust, Julia, MATLAB, .NET | large; Node's `connectWasm` is the only one, and the others would need a wasm host each |
+
+## User-library diagnostics (Python)
+
+The Python client can start a private service with `Connection(user_library_path=...)` or
+`connect(user_library_path=...)`; the path is passed only to that child as
+`--user-library-path` and is part of private-service reuse identity. Passing the path while
+connecting to an existing service is rejected because the client cannot read a server-local
+path. For an existing service, `Connection.diagnostics(user_library=True,
+strict_conformance=...)` requests the configured library diagnostics; capability and
+configured status are checked through `GetServerInfo`. The Python tests cover the child
+argument and the diagnostics RPC shape in `client/python/tests/test_connection.py` and
+`client/python/tests/test_refresh_diagnostics.py`.
 
 ## Proving tests
 

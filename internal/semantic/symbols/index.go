@@ -378,6 +378,11 @@ type derivedMemo struct{ values sync.Map }
 // Frozen reports whether the index has been frozen.
 func (idx *Index) Frozen() bool { return idx.frozen }
 
+// FrozenDocument reports whether a scope tree is shared read-only by models.
+func (idx *Index) FrozenDocument(name string) bool {
+	return idx.frozen || (idx.base != nil && !idx.docRoots.owns(name) && idx.base.DocumentRoot(name) != nil)
+}
+
 // Derived returns build's value for key, computed once per frozen index and
 // released with it; on an index still writable it calls build every time.
 func (idx *Index) Derived(key any, build func() any) any {

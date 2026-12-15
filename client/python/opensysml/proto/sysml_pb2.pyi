@@ -977,14 +977,18 @@ class ElementPropertyValue(_message.Message):
     def __init__(self, element: _Optional[_Union[ElementRef, _Mapping]] = ..., string_value: _Optional[str] = ..., bool_value: _Optional[bool] = ..., int_value: _Optional[int] = ..., real_value: _Optional[float] = ..., number: _Optional[str] = ...) -> None: ...
 
 class DiagnosticsRequest(_message.Message):
-    __slots__ = ("model_hash", "disable_lint", "enable_lint")
+    __slots__ = ("model_hash", "disable_lint", "enable_lint", "user_library", "strict_conformance")
     MODEL_HASH_FIELD_NUMBER: _ClassVar[int]
     DISABLE_LINT_FIELD_NUMBER: _ClassVar[int]
     ENABLE_LINT_FIELD_NUMBER: _ClassVar[int]
+    USER_LIBRARY_FIELD_NUMBER: _ClassVar[int]
+    STRICT_CONFORMANCE_FIELD_NUMBER: _ClassVar[int]
     model_hash: str
     disable_lint: _containers.RepeatedScalarFieldContainer[str]
     enable_lint: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, model_hash: _Optional[str] = ..., disable_lint: _Optional[_Iterable[str]] = ..., enable_lint: _Optional[_Iterable[str]] = ...) -> None: ...
+    user_library: bool
+    strict_conformance: bool
+    def __init__(self, model_hash: _Optional[str] = ..., disable_lint: _Optional[_Iterable[str]] = ..., enable_lint: _Optional[_Iterable[str]] = ..., user_library: _Optional[bool] = ..., strict_conformance: _Optional[bool] = ...) -> None: ...
 
 class DiagnosticsResponse(_message.Message):
     __slots__ = ("diagnostics", "error")
@@ -2335,12 +2339,14 @@ class ServerInfoRequest(_message.Message):
     def __init__(self) -> None: ...
 
 class ServerInfoResponse(_message.Message):
-    __slots__ = ("version", "capabilities")
+    __slots__ = ("version", "capabilities", "user_library_configured")
     VERSION_FIELD_NUMBER: _ClassVar[int]
     CAPABILITIES_FIELD_NUMBER: _ClassVar[int]
+    USER_LIBRARY_CONFIGURED_FIELD_NUMBER: _ClassVar[int]
     version: str
     capabilities: _containers.RepeatedScalarFieldContainer[str]
-    def __init__(self, version: _Optional[str] = ..., capabilities: _Optional[_Iterable[str]] = ...) -> None: ...
+    user_library_configured: bool
+    def __init__(self, version: _Optional[str] = ..., capabilities: _Optional[_Iterable[str]] = ..., user_library_configured: _Optional[bool] = ...) -> None: ...
 
 class QueryRequest(_message.Message):
     __slots__ = ("model_hash", "query", "oslc_query", "as_view")

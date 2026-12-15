@@ -209,7 +209,7 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 				names[i] = input.name
 			}
 			batch := &passes.Batch{
-				Documents: names, Gathers: passes.NewGathers(), Record: s.records != nil,
+				Documents: names, Gathers: s.projectGathers(mode), Record: s.records != nil,
 				Source: documentSourceText(documents, library),
 			}
 			passes.PrepareBatch(idx, batch)

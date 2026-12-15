@@ -569,6 +569,10 @@ func linkMetadataBody(body *symbols.Scope, owner *symbols.Symbol) {
 // LinkMetadataBodies sets every annotation body scope's owner as resolving the
 // document would, so resolving it afterwards writes nothing to the scope tree.
 func (r *Resolver) LinkMetadataBodies(name string) {
+	// Shared scope owners were linked before publication.
+	if r.idx.FrozenDocument(name) {
+		return
+	}
 	rootScope := r.idx.DocumentRoot(name)
 	if rootScope == nil {
 		return
