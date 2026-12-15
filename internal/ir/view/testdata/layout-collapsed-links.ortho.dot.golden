@@ -12,7 +12,9 @@ digraph "FoldedViews::foldOnlyLinks" {
     labelloc=t;
     penwidth=0.5;
     margin=8;
-    bb="0,-288,234,20";
+    bb="0,-288,290,56";
+    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="0,56!", pin=true];
+    "frame_1" [shape=point, style=invis, width=0, height=0, label="", pos="290,-288!", pin=true];
     subgraph "cluster_n0" {
       label=<<font point-size="10"><i>«part»</i></font><br/><b>vehicle</b>>;
       color=black;
@@ -32,7 +34,7 @@ digraph "FoldedViews::foldOnlyLinks" {
       "n4" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>tank</b>>, margin=0, pos="183,-158.5!", pin=true, width=0.75, height=0.5138888888888888, fixedsize=true];
       "n4.0" [shape=box, label="", xlabel="'out'", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="183,-183!", pin=true];
     }
-    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose vehicle</font>>, pos="159,-26!", pin=true, width=1.8611111111111112, height=0.5];
+    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose vehicle</font>>, pos="215,10!", pin=true, width=1.8611111111111112, height=0.5];
   }
   "n4.0" -> "n3.0" [label="connect", arrowhead=none, penwidth=3, pos="183,-182 183,-182 183,-202 183,-202 183,-202 174,-202 174,-202 174,-202 174,-222 174,-222", lp="214.5,-192"];
 }
