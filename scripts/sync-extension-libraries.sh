@@ -79,6 +79,7 @@ point_module() {
 		go mod edit -C "$repo_root" -dropreplace "$extensions_module"
 		go mod edit -C "$repo_root/tools" -dropreplace "$extensions_module"
 		go get -C "$repo_root" "$extensions_module@$resolved"
+		go get -C "$repo_root/tools" "$extensions_module@$resolved"
 	fi
 	go mod tidy -C "$repo_root"
 	go mod tidy -C "$repo_root/tools"
