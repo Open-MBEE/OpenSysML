@@ -4,12 +4,14 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/buildinfo"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
@@ -57,7 +59,16 @@ func (s *Service) loadUserLibrary(path string) error {
 	if err != nil {
 		return err
 	}
-	standard, src := libs.FrozenLibrary()
+	idx, src, err := libs.MutableLibrary()
+	if err != nil {
+		return err
+	}
+	// Only a possible binding conflict needs a separate standard-only index.
+	// Both modes must compare against the original bytes, even after an edit.
+	standard := sync.OnceValue(func() *symbols.Index {
+		base, _ := libs.FrozenLibraryFrom(src)
+		return base
+	})
 	user := &userLibrary{files: make(map[string][]byte), analyses: make(map[diag.ConformanceMode]*userLibraryAnalysis)}
 	key := newModelKey()
 	key.field(s.version)
@@ -72,10 +83,6 @@ func (s *Service) loadUserLibrary(path string) error {
 		}
 		key.field(name)
 		key.field(string(data))
-	}
-	idx := symbols.NewIndex()
-	if err := libs.NewLoader(src, nil).LoadAll(idx); err != nil {
-		return err
 	}
 	docs := make([]*CachedDocument, 0, len(inputs))
 	for _, input := range inputs {
@@ -97,11 +104,7 @@ func (s *Service) loadUserLibrary(path string) error {
 	combined.positions = symbolfacts.NewPositional(idx, baseModel.positionalDocuments)
 	for _, strict := range []bool{false, true} {
 		mode := diag.ConformanceModeOf(strict)
-		analysis, err := analyzeUserLibrary(standard, idx, combined, docs, mode)
-		if err != nil {
-			return err
-		}
-		user.analyses[mode] = analysis
+		user.analyses[mode] = analyzeUserLibrary(standard, idx, combined, docs, mode)
 	}
 	idx.Freeze()
 	s.libIndexes = newLibraryBase(func() (*symbols.Index, libs.Source) { return idx, combined })
@@ -109,7 +112,7 @@ func (s *Service) loadUserLibrary(path string) error {
 	return nil
 }
 
-func analyzeUserLibrary(standard, idx *symbols.Index, src libs.Source, docs []*CachedDocument, mode diag.ConformanceMode) (*userLibraryAnalysis, error) {
+func analyzeUserLibrary(standard func() *symbols.Index, idx *symbols.Index, src libs.Source, docs []*CachedDocument, mode diag.ConformanceMode) *userLibraryAnalysis {
 	ctx := context.Background()
 	model := &CachedModel{Index: idx, Library: src, Mode: mode}
 	names := make([]string, 0, len(docs))
@@ -121,14 +124,15 @@ func analyzeUserLibrary(standard, idx *symbols.Index, src libs.Source, docs []*C
 	}
 	result := &userLibraryAnalysis{model: model}
 	if !clean {
-		return result, nil
+		return result
 	}
 	text := documentSourceText(model.Documents, src)
-	batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: text}
+	batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: text, Record: true}
 	result.gathers = batch.Gathers
 	passes.PrepareBatch(idx, batch)
+	reads := make(map[string]*resolve.Reads, len(docs))
 	for _, d := range model.Documents {
-		d.Unfiltered, _, _ = passes.AnalyzeInBatch(d.Source.Name(), d.Source.Kind(), d.Root, d.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx, ModelHygiene: true, UnusedDefinitions: true}, batch)
+		d.Unfiltered, reads[d.Source.Name()], _ = passes.AnalyzeInBatch(d.Source.Name(), d.Source.Kind(), d.Root, d.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx, ModelHygiene: true, UnusedDefinitions: true}, batch)
 		d.Diagnostics = passes.WithoutLints(d.Unfiltered, nil, nil)
 		if slices.ContainsFunc(d.Diagnostics, diag.Diagnostic.Blocking) {
 			clean = false
@@ -136,11 +140,10 @@ func analyzeUserLibrary(standard, idx *symbols.Index, src libs.Source, docs []*C
 	}
 	model.Findings = modelFindings(idx, model.Documents)
 	if !clean {
-		return result, nil
+		return result
 	}
-	bindings, err := newUserLibraryBindingCheck(ctx, standard, docs, mode, text, idx)
-	result.bindings = bindings
-	return result, err
+	result.bindings = newUserLibraryBindingCheck(standard, docs, mode, text, idx, reads)
+	return result
 }
 
 func (s *Service) validateLibraryInputs(inputs []sourceInput, mode diag.ConformanceMode) error {

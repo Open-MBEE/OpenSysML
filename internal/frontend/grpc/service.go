@@ -1224,9 +1224,10 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 
 	// Records another process wrote answer a set the lineage did not, without a
 	// parse and without running the passes; a miss falls through.
-	if model, ok, err := s.restoreFromDisk(ctx, inputs, mode, modelHash); err != nil {
+	if model, restoredDelta, err := s.restoreFromDisk(ctx, inputs, mode, modelHash); err != nil {
 		return "", nil, err
-	} else if ok {
+	} else if model != nil {
+		delta = restoredDelta
 		return store(modelHash, model)
 	}
 

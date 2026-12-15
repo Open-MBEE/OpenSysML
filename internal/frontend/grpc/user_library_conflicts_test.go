@@ -2,37 +2,33 @@ package grpc
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 func TestUserLibraryBindingCheck(t *testing.T) {
-	standard := symbols.NewIndex()
-	scalars := bindingCheckDocument(t, "standard.sysml", "package ScalarValues { attribute def Integer; }")
-	standard.AddDocument(scalars.Source.Name(), scalars.Root)
-	standard.MarkLibraryDocument(scalars.Source.Name(), symbols.LibraryDocument{Tier: symbols.TierSystems})
-	standard.Freeze()
-
-	library := []*CachedDocument{
-		bindingCheckDocument(t, "devices.sysml", "package Devices { public import Foundation::*; part def Device :> Base; }"),
-		bindingCheckDocument(t, "foundation.sysml", "package Foundation { part def Base { attribute size : ScalarValues::Integer; } }"),
+	dir := t.TempDir()
+	for name, contents := range map[string]string{
+		"devices.sysml":    "package Devices { public import Foundation::*; part def Device :> Base; }",
+		"foundation.sysml": "package Foundation { part def Base { attribute size : ScalarValues::Integer; } }",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	combined := symbols.NewIndex()
-	combined.AddDocument(scalars.Source.Name(), scalars.Root)
-	combined.MarkLibraryDocument(scalars.Source.Name(), symbols.LibraryDocument{Tier: symbols.TierSystems})
-	for _, doc := range library {
-		combined.AddDocument(doc.Source.Name(), doc.Root)
-	}
-	combined.Freeze()
-	check, err := newUserLibraryBindingCheck(context.Background(), standard, library, diag.ConformanceDefault, nil, combined)
+	srv, err := NewService(10, "test", WithUserLibraryPath(dir))
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(srv.Close)
+	check := bindingCheckForTest(t, srv)
 	for _, tc := range []struct {
 		name     string
 		text     string
@@ -64,34 +60,24 @@ func TestUserLibraryBindingCheck(t *testing.T) {
 
 func TestUserLibraryBindingCheckReusesDisjointNamespace(t *testing.T) {
 	ctx := context.Background()
-	standard := symbols.NewIndex()
-	standard.Freeze()
-	library := bindingCheckDocument(t, "library.sysml", "library package Lib0 { part def Base; }")
-	combined := symbols.NewIndex()
-	combined.AddDocument(library.Source.Name(), library.Root)
-	combined.Freeze()
-	check, err := newUserLibraryBindingCheck(ctx, standard, []*CachedDocument{library}, diag.ConformanceDefault, nil, combined)
-	if err != nil {
-		t.Fatal(err)
-	}
+	check := bindingCheckForTest(t, userLibraryService(t, "library.sysml", "library package Lib0 { part def Base; }"))
+
+	// A suffix read must still see a declaration, but not a private import.
+	check.segments["Base"] = true
+	check.baseline[0].reads = append(check.baseline[0].reads, &resolve.Reads{Segments: []string{"Base"}})
 	project := bindingCheckDocument(t, "project.sysml", "package Project0 { private import Lib0::*; part def Separate :> Base; }")
 	if reusable, err := check.canReuse(ctx, []*CachedDocument{project}); err != nil || !reusable {
 		t.Fatalf("expected disjoint namespace to reuse the library analysis, got %v, %v", reusable, err)
 	}
+	visible := bindingCheckDocument(t, "project.sysml", "package Project0 { part def Base; }")
+	if reusable, err := check.canReuse(ctx, []*CachedDocument{visible}); err != nil || reusable {
+		t.Fatalf("visible suffix failed to trigger comparison: %v, %v", reusable, err)
+	}
 }
 
 func TestUserLibraryBindingCheckNamespaceIsolationBoundaries(t *testing.T) {
-	ctx := context.Background()
-	standard := symbols.NewIndex()
-	standard.Freeze()
-	library := bindingCheckDocument(t, "library.sysml", "library package Lib0 { part def Base; }")
-	combined := symbols.NewIndex()
-	combined.AddDocument(library.Source.Name(), library.Root)
-	combined.Freeze()
-	check, err := newUserLibraryBindingCheck(ctx, standard, []*CachedDocument{library}, diag.ConformanceDefault, nil, combined)
-	if err != nil {
-		t.Fatal(err)
-	}
+	check := bindingCheckForTest(t, userLibraryService(t, "library.sysml", "library package Lib0 { part def Base; }"))
+
 	for _, tc := range []struct{ name, notation string }{
 		{"existing namespace", "package Lib0 { part def Other; }"},
 		{"multiple roots", "package Project0; package Project1;"},
@@ -107,6 +93,15 @@ func TestUserLibraryBindingCheckNamespaceIsolationBoundaries(t *testing.T) {
 			}
 		})
 	}
+}
+
+func bindingCheckForTest(t *testing.T, srv *Service) *userLibraryBindingCheck {
+	t.Helper()
+	analysis := srv.userLibrary.analyses[diag.ConformanceDefault]
+	if analysis.bindings == nil {
+		t.Fatalf("invalid library: %v", analysis.model.Documents[0].Diagnostics)
+	}
+	return analysis.bindings
 }
 
 func bindingCheckDocument(t *testing.T, name, notation string) *CachedDocument {

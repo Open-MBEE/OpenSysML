@@ -155,6 +155,12 @@ func TestUserLibraryPersistentRecordsAndConcurrentProjects(t *testing.T) {
 	if err != nil || !proto.Equal(original, again) {
 		t.Fatalf("restored: %v %v", again, err)
 	}
+	edited, err := restored.ParseSources(context.Background(), &pb.ParseSourcesRequest{
+		Documents: inlineDocuments("top.sysml", sourcesTop+"\n// edit"), BaseModelHash: again.ModelHash,
+	})
+	if err != nil || len(edited.Diagnostics) != 0 || len(edited.Affected) != 1 || edited.Affected[0] != "top.sysml" {
+		t.Fatalf("first edit after restore: %v %v", edited, err)
+	}
 	changed := start("package Lib { part def Other; }")
 	missing, err := parse(changed, "top.sysml")
 	if err != nil || missing.ModelHash == original.ModelHash || len(missing.Diagnostics) == 0 {
@@ -166,6 +172,28 @@ func TestUserLibraryPersistentRecordsAndConcurrentProjects(t *testing.T) {
 			response, err := parse(restored, name)
 			if err != nil || len(response.Diagnostics) != 0 {
 				t.Fatalf("project %q: %v %v", name, response, err)
+			}
+		})
+	}
+}
+
+func TestUserLibraryRejectsRestoredBindingConflict(t *testing.T) {
+	cache, _ := recordCacheIn(t)
+	dir := t.TempDir()
+	const library = "package Shared { part def Base; } package Devices { public import Shared::*; }"
+	if err := os.WriteFile(filepath.Join(dir, "library.sysml"), []byte(library), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, phase := range []string{"fresh", "restored"} {
+		t.Run(phase, func(t *testing.T) {
+			srv, err := NewService(10, "test", WithUserLibraryPath(dir), WithRecordCache(cache))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer srv.Close()
+			_, err = srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{Documents: inlineDocuments("project.sysml", "package Shared { part def Other; }")})
+			if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "changes the user library") {
+				t.Fatalf("expected a binding conflict, got %v", err)
 			}
 		})
 	}

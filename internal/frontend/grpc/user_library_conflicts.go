@@ -22,24 +22,37 @@ const userLibraryBindingChanged = "user-library-binding-changed"
 // userLibraryBindingCheck compares bindings on private scopes because
 // PrepareBatch links metadata into the scope trees it analyzes.
 type userLibraryBindingCheck struct {
-	standard     *symbols.Index
-	combined     *symbols.Index
-	docs         []*CachedDocument
-	mode         diag.ConformanceMode
-	baseline     []userLibraryDocumentBindings
-	localLibrary bool
+	standard        func() *symbols.Index
+	combined        *symbols.Index
+	docs            []*CachedDocument
+	mode            diag.ConformanceMode
+	baseline        []userLibraryDocumentBindings
+	localLibrary    bool
+	names, segments map[string]bool
 }
 
-func newUserLibraryBindingCheck(ctx context.Context, standard *symbols.Index, docs []*CachedDocument, mode diag.ConformanceMode, text source.Lookup, combined *symbols.Index) (*userLibraryBindingCheck, error) {
+func newUserLibraryBindingCheck(standard func() *symbols.Index, docs []*CachedDocument, mode diag.ConformanceMode, text source.Lookup, combined *symbols.Index, passReads map[string]*resolve.Reads) *userLibraryBindingCheck {
 	check := &userLibraryBindingCheck{standard: standard, combined: combined, docs: slices.Clone(docs), mode: mode}
 	slices.SortFunc(check.docs, compareUserLibraryDocuments)
-	baseline, err := check.analyze(ctx, nil, text)
-	if err != nil {
-		return nil, err
+	check.names, check.segments = map[string]bool{}, map[string]bool{}
+	for _, doc := range check.docs {
+		sites, bindingReads := collectUserLibraryBindings(doc, combined, text)
+		recorded := []*resolve.Reads{passReads[doc.Source.Name()], bindingReads}
+		check.baseline = append(check.baseline, userLibraryDocumentBindings{sites: sites, reads: recorded})
+		for _, reads := range recorded {
+			if reads == nil {
+				continue
+			}
+			for _, name := range reads.Names {
+				check.names[name] = true
+			}
+			for _, segment := range reads.Segments {
+				check.segments[segment] = true
+			}
+		}
 	}
-	check.baseline = baseline
 	check.localLibrary = !slices.ContainsFunc(check.docs, hasUnboundedLibraryLookup)
-	return check, nil
+	return check
 }
 
 func compareUserLibraryDocuments(left, right *CachedDocument) int {
@@ -144,11 +157,11 @@ func (c *userLibraryBindingCheck) canReuse(ctx context.Context, project []*Cache
 	return c.unchanged(ctx, idx, idx.TakeChanges(), project)
 }
 
-// unchanged uses the actual project delta when parsing from scratch. Restored
-// and incremental models compare against the original base in canReuse.
+// unchanged uses the actual project delta for fresh and restored models.
+// Incremental models compare against the original base in canReuse.
 func (c *userLibraryBindingCheck) unchanged(ctx context.Context, idx *symbols.Index, changes symbols.Changes, project []*CachedDocument) (bool, error) {
 	roots := c.separateProjectNamespaces(project)
-	isolated := roots != nil && changesStayInNamespaces(idx, &changes, roots)
+	isolated := roots != nil && c.changesStayInNamespaces(idx, &changes, roots)
 	for _, doc := range c.baseline {
 		for _, reads := range doc.reads {
 			if reads == nil {
@@ -243,7 +256,7 @@ func hasUnboundedLibraryLookup(doc *CachedDocument) bool {
 	return unbounded
 }
 
-func changesStayInNamespaces(idx *symbols.Index, changes *symbols.Changes, roots map[string]bool) bool {
+func (c *userLibraryBindingCheck) changesStayInNamespaces(idx *symbols.Index, changes *symbols.Changes, roots map[string]bool) bool {
 	scopeOf := func(name string) string {
 		root, _, _ := strings.Cut(name, "::")
 		return root
@@ -262,7 +275,10 @@ func changesStayInNamespaces(idx *symbols.Index, changes *symbols.Changes, roots
 	for name := range changes.Names {
 		// A project package's private wildcard imports do not introduce new
 		// candidates to a suffix search originating outside that package.
-		if len(idx.LookupQualified(name)) == 0 {
+		// Resolving an import can walk the entire package. Only names a
+		// recorded lookup depends on can invalidate the library.
+		relevant := c.names[name] || c.segments[symbols.LastSegment(name)]
+		if !relevant || len(idx.LookupQualified(name)) == 0 {
 			delete(changes.Names, name)
 		}
 	}
@@ -281,7 +297,7 @@ func addUserLibraryDocument(idx *symbols.Index, files map[string]*source.SourceF
 }
 
 func (c *userLibraryBindingCheck) analyze(ctx context.Context, project []*CachedDocument, text source.Lookup) ([]userLibraryDocumentBindings, error) {
-	idx := symbols.NewOverlay(c.standard)
+	idx := symbols.NewOverlay(c.standard())
 	all := make([]*CachedDocument, 0, len(c.docs)+len(project))
 	all = append(all, c.docs...)
 	all = append(all, project...)
@@ -299,7 +315,7 @@ func (c *userLibraryBindingCheck) analyze(ctx context.Context, project []*Cached
 	}
 	idx.ExpandWildcardImports()
 	text = source.TextOf(files, text)
-	batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: text, Record: len(project) == 0}
+	batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: text}
 	passes.PrepareBatch(idx, batch)
 	bindings := make([]userLibraryDocumentBindings, 0, len(c.docs))
 	for _, doc := range c.docs {
@@ -308,15 +324,15 @@ func (c *userLibraryBindingCheck) analyze(ctx context.Context, project []*Cached
 		}
 		name := doc.Source.Name()
 		options := passes.Options{Conformance: c.mode, Context: ctx, ModelHygiene: true}
-		findings, passReads, _ := passes.AnalyzeInBatch(name, doc.Source.Kind(), doc.Root, doc.Diagnostics, idx, options, batch)
+		findings, _, _ := passes.AnalyzeInBatch(name, doc.Source.Kind(), doc.Root, doc.Diagnostics, idx, options, batch)
 		var errors []userLibraryBindingError
 		for _, finding := range findings {
 			if finding.Blocking() {
 				errors = append(errors, userLibraryBindingError{finding.Span, finding.Code, finding.Message})
 			}
 		}
-		sites, bindingReads := collectUserLibraryBindings(doc, idx, text)
-		bindings = append(bindings, userLibraryDocumentBindings{sites: sites, errors: errors, reads: []*resolve.Reads{passReads, bindingReads}})
+		sites, _ := collectUserLibraryBindings(doc, idx, text)
+		bindings = append(bindings, userLibraryDocumentBindings{sites: sites, errors: errors})
 	}
 	return bindings, ctx.Err()
 }
