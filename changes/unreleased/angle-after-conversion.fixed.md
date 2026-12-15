@@ -1,0 +1,1 @@
+- A named dimension-one unit now survives cancellation by conversion. For example, `(3 [rad] * 1 [km]) / 1 [m]` gives `3000.0 [rad]` and retains the same measurement reference as `3 [rad] * (1 [km] / 1 [m])`.

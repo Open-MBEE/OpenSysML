@@ -357,8 +357,20 @@ func EqualQuantities(op ast.OperatorKind, left, right Quantity) (bool, error) {
 // ComposedQuantity is a result in the canonical form of its composed unit; a
 // unit that cancels leaves a number unless it names a dimension-one unit (`rad`)
 // or absorbed the identity (`one`), which is the unit again once the rest cancels.
+// Dimension-one factors survive dimensional factors that cancel by conversion as
+// well as by symbol, with the canceled scale applied once.
 func ComposedQuantity(num Value, product UnitProduct, term UnitTerm) (Quantity, error) {
 	if term.Dimensionless() && !product.NamesDimensionOne() {
+		if kept, scale := product.dimensionOnePart(); kept.NamesDimensionOne() {
+			// Fold only the cancelled ratio into the magnitude. The named
+			// factors still carry their own scale (e.g. percent).
+			q, err := dimensionlessQuantity(num, UnitTerm{Scale: term.Scale.DividedBy(scale)})
+			if err != nil {
+				return Quantity{}, err
+			}
+			q.Unit = Unit{Text: kept.String(), Product: kept, Term: UnitTerm{Scale: scale}}
+			return q, nil
+		}
 		bare, err := dimensionlessQuantity(num, term)
 		if err != nil || product.Identity == nil {
 			return bare, err

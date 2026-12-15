@@ -369,7 +369,9 @@ efficiency declared `attribute :>> efficiency = 0.7 [one];` reads `67200.0 [SI::
 `power * duration * efficiency` bound to an `EnergyValue`, the same as `0.7` with no unit. The
 identity a product absorbed is the unit again once every other unit cancels, however the
 operations are grouped: `(2 [one] * 3 [m]) / 3 [m]` and `2 [one] * (3 [m] / 3 [m])` are both
-`2.0 [one]`, where `3 [m] / 3 [m]` alone is the plain number `1.0`. The identity is recognised
+`2.0 [one]`, where `3 [m] / 3 [m]` alone is the plain number `1.0`. When only the length units cancel,
+`(3 [rad] * 1 [km]) / 1 [m]` keeps the radian and reads `3000.0 [rad]`, just like
+`3 [rad] * (1 [km] / 1 [m])`. The identity is recognised
 by the unit's structure — a plain `DimensionOneUnit` at scale one — not by its name, so a
 dimension-one unit of another kind (`rad`, `sr`) or one that scales `one` by a `unitConversion`
 (a percent) is kept in the product like `rad` is, while a unit a model declares as
