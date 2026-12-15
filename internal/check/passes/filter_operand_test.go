@@ -267,3 +267,18 @@ func TestFilterBoundsASharedOperandValueOnEveryPath(t *testing.T) {
 		t.Errorf("diagnostics %q, want %q", got, want)
 	}
 }
+
+// The value of a feature is compiled once, however many classifications name the feature: a
+// chain whose every feature classifies the next one twice compiles in time linear in its length.
+func TestFilterCompilesASharedOperandValueOnce(t *testing.T) {
+	const links = 60
+	var features strings.Builder
+	for i := range links {
+		fmt.Fprintf(&features, "attribute f%d : ScalarValues::Boolean = (f%d @ C) and (f%d @ C); ", i, i+1, i+1)
+	}
+	fmt.Fprintf(&features, "attribute f%d : ScalarValues::Integer = 1;", links)
+	got := filterOperandMessages(t, "metadata def C { "+features.String()+" }", "C::f0 @ Model::Safety")
+	if slices.Contains(got, msgFilterNotEvaluable) {
+		t.Errorf("diagnostics %q, want no %q", got, msgFilterNotEvaluable)
+	}
+}

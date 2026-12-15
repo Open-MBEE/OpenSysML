@@ -1,0 +1,1 @@
+- **A filter compiles the value of a feature once, however many classifications name it.** With `attribute a = (b @ T) and (b @ T);` and `b` valued the same way over `c`, and so on, a `filter a @ U;` compiled the value at the end of the chain once per path to it, so validation time doubled with every feature. Each value is now compiled once.

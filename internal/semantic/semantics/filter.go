@@ -397,7 +397,7 @@ func (m *Model) compileReferentClassification(scope *symbols.Scope, e *ast.Opera
 		if reason, refused := m.valueNotClassifiable(referent); refused {
 			return unsupported(span, reason)
 		}
-		if holds, ok = m.constantClassifiedBy(m.compileCondition(referent.OwnerScope, usage.Value), m.predicateType(test)); !ok {
+		if holds, ok = m.constantClassifiedBy(m.operandValue(referent, usage.Value), m.predicateType(test)); !ok {
 			return evaluatorUnsupported(span, operandValueLimitation, nil)
 		}
 	} else if referent.Recorded() && referent.Facts.Modifiers.Has(symbols.ModValued) {
@@ -706,6 +706,22 @@ func chainRoot(n ast.Node) ast.Node {
 		}
 		n = chain.Operand
 	}
+}
+
+// operandValue compiles the value of a feature `@` classifies, once for every classification
+// that names the feature.
+func (m *Model) operandValue(feature *symbols.Symbol, value ast.Node) *symbols.FilterPredicate {
+	defer m.own(feature).LeaveDoc()
+	if cached, ok := m.operandValues[feature]; ok {
+		return cached
+	}
+	m.resolver.Enter()
+	out := m.compileCondition(feature.OwnerScope, value)
+	if m.resolver.Leave() {
+		journal(m, m.operandValues, feature, feature.Decl)
+		m.operandValues[feature] = out
+	}
+	return out
 }
 
 // valueNotClassifiable reports why the value of a feature `@` classifies cannot be compiled:
