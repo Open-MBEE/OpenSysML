@@ -411,7 +411,9 @@ const drawioDirectionOption = "direction="
 func drawioDirectionOf(render string) Direction {
 	for _, field := range strings.Fields(render) {
 		if name, ok := strings.CutPrefix(field, drawioDirectionOption); ok {
-			return Direction(name)
+			// The file is its author's: a name that is no direction is not handed to Graphviz.
+			direction, _ := ParseDirection(name)
+			return direction
 		}
 	}
 	return ""
