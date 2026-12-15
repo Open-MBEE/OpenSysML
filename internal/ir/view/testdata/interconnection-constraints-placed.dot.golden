@@ -15,7 +15,9 @@ digraph "ParametricViews::placedView" {
     labelloc=t;
     penwidth=0.5;
     margin=8;
-    bb="0,0,900,220";
+    bb="0,0,900,551";
+    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="0,551!", pin=true];
+    "frame_1" [shape=point, style=invis, width=0, height=0, label="", pos="900,0!", pin=true];
     "n0" [style="rounded,filled", label=<<font point-size="10"><i>«attribute»</i></font><br/><b>signal : Real</b>>, margin=0, pos="70,165!", pin=true, width=1.3888888888888888, height=0.4166666666666667, fixedsize=true];
     "n1" [style="rounded,filled", label=<<font point-size="10"><i>«attribute»</i></font><br/><b>gain : Real</b>>, margin=0, pos="70,105!", pin=true, width=1.3888888888888888, height=0.4166666666666667, fixedsize=true];
     "n2" [style="rounded,filled", label=<<font point-size="10"><i>«attribute»</i></font><br/><b>noise : Real</b>>, margin=0, pos="70,45!", pin=true, width=1.3888888888888888, height=0.4166666666666667, fixedsize=true];
@@ -28,7 +30,7 @@ digraph "ParametricViews::placedView" {
     "n5.0" [shape=box, label="", xlabel="a", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="494,168!", pin=true];
     "n5.1" [shape=box, label="", xlabel="b", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="494,128!", pin=true];
     "n5.2" [shape=box, label="", xlabel="total", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="706,153!", pin=true];
-    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose Parametrics::Amplifier::signal<br/>expose Parametrics::Amplifier::gain<br/>expose Parametrics::Amplifier::noise<br/>expose Parametrics::Amplifier::output<br/>expose Parametrics::Amplifier::amplify<br/>expose Parametrics::Amplifier::mix<br/>expose Parametrics::Amplify::input<br/>expose Parametrics::Amplify::gain<br/>expose Parametrics::Amplify::output<br/>expose Parametrics::Mix::a<br/>expose Parametrics::Mix::b<br/>expose Parametrics::Mix::total<br/>expose Parametrics::Amplifier::mix::weight<br/>expose Parametrics::Amplifier::signalIn<br/>expose Parametrics::Amplifier::gainIn<br/>expose Parametrics::Amplifier::amplified<br/>expose Parametrics::Amplifier::noiseIn<br/>expose Parametrics::Amplifier::mixed</font>>, pos="715.5,64.5!", pin=true, width=5.125, height=4.319444444444445];
+    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose Parametrics::Amplifier::signal<br/>expose Parametrics::Amplifier::gain<br/>expose Parametrics::Amplifier::noise<br/>expose Parametrics::Amplifier::output<br/>expose Parametrics::Amplifier::amplify<br/>expose Parametrics::Amplifier::mix<br/>expose Parametrics::Amplify::input<br/>expose Parametrics::Amplify::gain<br/>expose Parametrics::Amplify::output<br/>expose Parametrics::Mix::a<br/>expose Parametrics::Mix::b<br/>expose Parametrics::Mix::total<br/>expose Parametrics::Amplifier::mix::weight<br/>expose Parametrics::Amplifier::signalIn<br/>expose Parametrics::Amplifier::gainIn<br/>expose Parametrics::Amplifier::amplified<br/>expose Parametrics::Amplifier::noiseIn<br/>expose Parametrics::Amplifier::mixed</font>>, pos="715.5,375.5!", pin=true, width=5.125, height=4.319444444444445];
   }
   "n0" -> "n4.0" [label="signalIn", arrowhead=none, pos="120,165 120,165 200,168 200,168", lp="159.5,179.5"];
   "n1" -> "n4.1" [label="gainIn", arrowhead=none, pos="120,105 120,105 200,128 200,128", lp="155,134"];

@@ -14,8 +14,10 @@ digraph "AmplifierViews::cramped" {
     labelloc=t;
     penwidth=0.5;
     margin=8;
-    bb="2,-108,178,18";
+    bb="2,-108,272,54";
+    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="2,54!", pin=true];
+    "frame_1" [shape=point, style=invis, width=0, height=0, label="", pos="272,-108!", pin=true];
     "n0" [label=<<table border="0" cellborder="0" cellspacing="0" cellpadding="2"><tr><td><font point-size="10"><i>«part def»</i></font><br/><b>Stage</b></td></tr><hr/><tr><td><font point-size="10">attributes</font></td></tr><tr><td align="left">gain = 15.0</td></tr></table>>, margin=0, pos="90,-55!", pin=true, width=2.2222222222222223, height=1.25, fixedsize=true];
-    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose Amplifier::Stage</font>>, pos="65,-28!", pin=true, width=2.9166666666666665, height=0.5];
+    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose Amplifier::Stage</font>>, pos="159,8!", pin=true, width=2.9166666666666665, height=0.5];
   }
 }
