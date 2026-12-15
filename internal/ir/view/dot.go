@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -136,7 +137,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	w.writeNotes(over, depth, false)
 	w.writePictures(depth, true)
 	if framed {
-		w.writeFrameCompartments(r, edges)
+		w.writeFrameCompartments(r)
 		b.WriteString("  }\n")
 	}
 	order := r.rankOrder()
@@ -163,7 +164,7 @@ func (w *dotWriter) writeEmpty(r *Rendering, edges []Edge) {
 	indent := "  "
 	if framed {
 		w.openFrame(r, edges)
-		w.writeFrameCompartments(r, edges)
+		w.writeFrameCompartments(r)
 		indent = "    "
 	}
 	fmt.Fprintf(&w.b, "%s\"empty\" [shape=plaintext, label=%s];\n", indent, dotQuote(r.EmptyReason()))
@@ -271,14 +272,133 @@ func (w *dotWriter) openFrame(r *Rendering, edges []Edge) {
 		fmt.Fprintf(&w.b, "    %s;\n", attr)
 	}
 	if w.placement.positioned() {
-		box := w.extent(edges)
-		if c := w.canvas; c == nil || !c.HasSize {
-			box = nodeBox{low: Point{X: box.low.X - dotFrameMargin, Y: box.low.Y - dotFrameMargin - dotFrameHeader},
-				high: Point{X: box.high.X + dotFrameMargin, Y: box.high.Y + dotFrameMargin}}
+		w.frame = w.layoutFrame(r, edges, header)
+		fmt.Fprintf(&w.b, "    bb=%s;\n", dotQuote(w.dotBB(w.frame.box)))
+		if len(w.frame.cells) > 0 {
+			for i, corner := range [2]Point{w.frame.box.low, w.frame.box.high} {
+				fmt.Fprintf(&w.b, "    %s [%s, %s];\n", dotQuote(dotFrameCorners[i]), strings.Join(dotInvisibleAttributes, ", "), w.dotPin(corner))
+			}
 		}
-		fmt.Fprintf(&w.b, "    bb=%s;\n", dotQuote(w.dotBB(box)))
 	}
 }
+
+// dotFrameCorners are the sizeless points pinned at two corners of a positioned frame
+// with compartments: Graphviz draws a cluster round its nodes, whatever its `bb`.
+var dotFrameCorners = [2]string{"frame_0", "frame_1"}
+
+// dotFrameLayout is where a positioned drawing's frame and its info compartments
+// are drawn, in pixels: the frame's box, and each compartment's by its corner.
+type dotFrameLayout struct {
+	box   nodeBox
+	cells map[string]nodeBox
+}
+
+// layoutFrame is a positioned frame, widened to hold its header and compartments, each
+// in a band outside the drawing or, on a sized canvas, at a corner nothing is drawn at.
+func (w *dotWriter) layoutFrame(r *Rendering, edges []Edge, header string) dotFrameLayout {
+	extent := w.extent(edges)
+	sized := w.canvas != nil && w.canvas.HasSize
+	box, pad := extent, 0.0
+	if !sized {
+		pad = dotFrameMargin
+		box = nodeBox{low: Point{X: extent.low.X - pad, Y: extent.low.Y - pad - dotFrameHeader},
+			high: Point{X: extent.high.X + pad, Y: extent.high.Y + pad}}
+	}
+	sizes := map[string]Point{}
+	if r.Frame != nil && !w.skin.cameo {
+		for _, c := range r.Frame.Compartments() {
+			width, height := w.labels.dotTextBox(strings.Split(strings.Join(c.Lines, "\n"), "\n"))
+			sizes[c.Corner] = Point{X: width, Y: height}
+		}
+	}
+	layout := dotFrameLayout{box: box, cells: map[string]nodeBox{}}
+	if len(sizes) == 0 {
+		return layout
+	}
+	top, left, right := sizes[FrameTopRight], sizes[FrameBottomLeft], sizes[FrameBottomRight]
+	inner := math.Max(extent.high.X-extent.low.X, math.Max(top.X, left.X+right.X))
+	box.high.X = math.Max(extent.low.X+inner+pad, box.low.X+w.frameHeaderWidth(header))
+	low, high, tall := box.low.X+pad, box.high.X-pad, extent.high.Y-extent.low.Y
+	if top.Y > 0 {
+		cell := nodeBox{low: Point{X: high - top.X, Y: extent.low.Y}, high: Point{X: high, Y: extent.low.Y + top.Y}}
+		if !sized || top.Y > tall || w.drawnOver(edges, cell) {
+			cell.low.Y, cell.high.Y = extent.low.Y-top.Y, extent.low.Y
+			box.low.Y = cell.low.Y - pad - dotFrameHeader
+		}
+		layout.cells[FrameTopRight] = cell
+	}
+	if band := math.Max(left.Y, right.Y); band > 0 {
+		floor := extent.high.Y
+		cells := func() []nodeBox {
+			return []nodeBox{{low: Point{X: low, Y: floor - left.Y}, high: Point{X: low + left.X, Y: floor}},
+				{low: Point{X: high - right.X, Y: floor - right.Y}, high: Point{X: high, Y: floor}}}
+		}
+		placed := cells()
+		above := layout.cells[FrameTopRight]
+		if !sized || band > tall || placed[0].overlap(above) > 0 || placed[1].overlap(above) > 0 || w.drawnOver(edges, placed...) {
+			floor += band
+			box.high.Y = floor + pad
+			placed = cells()
+		}
+		if left.Y > 0 {
+			layout.cells[FrameBottomLeft] = placed[0]
+		}
+		if right.Y > 0 {
+			layout.cells[FrameBottomRight] = placed[1]
+		}
+	}
+	layout.box = box
+	return layout
+}
+
+// drawnOver reports whether anything placed (a node, a note, a picture or an
+// edge's route) is drawn over any of the cells.
+func (w *dotWriter) drawnOver(edges []Edge, cells ...nodeBox) bool {
+	for _, cell := range cells {
+		if width, height := cell.size(); width <= 0 || height <= 0 {
+			continue
+		}
+		for _, box := range w.boxes {
+			if cell.overlap(box) > 0 {
+				return true
+			}
+		}
+		for _, box := range w.noteBoxes {
+			if cell.overlap(box) > 0 {
+				return true
+			}
+		}
+		for _, picture := range w.pictures {
+			if cell.overlap(pictureBox(picture)) > 0 {
+				return true
+			}
+		}
+		for _, edge := range edges {
+			for i := 1; i < len(edge.Route); i++ {
+				if cell.crossing(edge.Route[i-1], edge.Route[i]) > 0 {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// frameHeaderWidth is the width a frame needs for its header: its widest line, measured
+// bold at the graph's font size, the widest any part is set, and the cluster's margins.
+func (w *dotWriter) frameHeaderWidth(header string) float64 {
+	var width float64
+	for _, line := range dotLineBreak.Split(header, -1) {
+		width = math.Max(width, dotTextWidth(html.UnescapeString(dotTag.ReplaceAllString(line, "")), dotFontSize, true))
+	}
+	return width + 2*dotFrameMargin
+}
+
+// A line break of an HTML-like label, and any tag of one.
+var (
+	dotLineBreak = regexp.MustCompile(`<br[^>]*>`)
+	dotTag       = regexp.MustCompile(`<[^>]*>`)
+)
 
 // The frame cluster's name, the margin it keeps round the drawing and the
 // height of its header line, in points.
@@ -309,27 +429,17 @@ func (w *dotWriter) viewFrameName(frame *Frame) string {
 // view's annotations at the bottom right. A positioned drawing pins each at its
 // corner; an unpositioned one ranks the top compartment first and the bottom
 // ones last, Graphviz choosing where along the rank they sit.
-func (w *dotWriter) writeFrameCompartments(r *Rendering, edges []Edge) {
+func (w *dotWriter) writeFrameCompartments(r *Rendering) {
 	if r.Frame == nil || w.skin.cameo {
 		return
-	}
-	var box nodeBox
-	if w.placement.positioned() {
-		box = w.extent(edges)
 	}
 	for _, c := range r.Frame.Compartments() {
 		id := dotFrameCompartmentID(c.Corner)
 		attrs := []string{"shape=none", dotMarginZero, dotLabelAttribute("<" + w.labels.sized(w.labels.size(), w.labels.keywordSize(), dotEscape(strings.Join(c.Lines, "\n"))) + ">")}
 		if w.placement.positioned() {
-			width, height := w.labels.dotTextBox(c.Lines)
-			corner := Point{X: box.high.X - width/2, Y: box.low.Y + height/2}
-			if c.Corner != FrameTopRight {
-				corner.Y = box.high.Y - height/2
-			}
-			if c.Corner == FrameBottomLeft {
-				corner.X = box.low.X + width/2
-			}
-			attrs = append(attrs, w.dotPin(corner), dotWidthAttr(width), dotHeightAttr(height))
+			cell := w.frame.cells[c.Corner]
+			width, height := cell.size()
+			attrs = append(attrs, w.dotPin(cell.centre()), dotWidthAttr(width), dotHeightAttr(height))
 		}
 		if w.placement.positioned() {
 			fmt.Fprintf(&w.b, "    %s [%s];\n", dotQuote(id), strings.Join(attrs, ", "))
@@ -644,6 +754,7 @@ type dotWriter struct {
 	canvas          *Canvas                 // the surface positions are flipped against
 	placement       *placement              // which nodes have a place, shared with every form
 	drawn           map[string]bool         // node ID -> in the rendering's trees
+	frame           dotFrameLayout          // where a positioned drawing's frame and its compartments are drawn
 	boxes           map[string]nodeBox      // node ID -> the box it is drawn in, for every node that has one
 	spread          map[string]boundarySide // node ID -> the side of its cluster a port member was spread along, its routes ending on it
 	pins            map[string]nodeBox      // port ID -> the box its pin is drawn in, for every port of a boxed node

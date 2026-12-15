@@ -76,6 +76,7 @@ type LiteralKind string
 const (
 	LiteralString   LiteralKind = "string"
 	LiteralInteger  LiteralKind = "integer"
+	LiteralRational LiteralKind = "rational"
 	LiteralReal     LiteralKind = "real"
 	LiteralBoolean  LiteralKind = "boolean"
 	LiteralInfinity LiteralKind = "infinity"

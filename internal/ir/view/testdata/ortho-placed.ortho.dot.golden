@@ -12,7 +12,9 @@ digraph "ChargingViews::placed" {
     labelloc=t;
     penwidth=0.5;
     margin=8;
-    bb="-16,-333,528,-24";
+    bb="-16,-333,528,12";
+    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="-16,12!", pin=true];
+    "frame_1" [shape=point, style=invis, width=0, height=0, label="", pos="528,-333!", pin=true];
     subgraph "cluster_n0" {
       label=<<font point-size="10"><i>«action def»</i></font><br/><b>Charge</b>>;
       color=black;
@@ -27,7 +29,7 @@ digraph "ChargingViews::placed" {
       "n6" [style="rounded,filled", label=<<font point-size="10"><i>«action»</i></font><br/><b>finish</b>>, pos="286,-298.5!", pin=true, width=1, height=0.5138888888888888];
       "n7" [shape=doublecircle, fillcolor=black, label="", pos="7.2,-297.2!", pin=true, width=0.2, height=0.2];
     }
-    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose Charging::Charge</font>>, pos="415,-70!", pin=true, width=2.9166666666666665, height=0.5];
+    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose Charging::Charge</font>>, pos="415,-34!", pin=true, width=2.9166666666666665, height=0.5];
   }
   "n1" -> "n2" [style=dashed, arrowhead=vee];
   "n2" -> "n3" [style=dashed, arrowhead=vee];
