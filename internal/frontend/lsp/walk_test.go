@@ -50,6 +50,7 @@ const bodyRefSource = `package P {
 const wantBodyRefUses = 13
 
 func TestRenameEditsBareReferencesInBehaviorBodies(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/walk_rename.sysml", bodyRefSource)
 
@@ -69,6 +70,7 @@ func TestRenameEditsBareReferencesInBehaviorBodies(t *testing.T) {
 }
 
 func TestReferencesFindsBareReferencesInBehaviorBodies(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/walk_refs.sysml", bodyRefSource)
 
@@ -93,6 +95,7 @@ func TestReferencesFindsBareReferencesInBehaviorBodies(t *testing.T) {
 // A bare trigger name is a signal injected by the event source, not a reference
 // to the like-named declaration, so renaming that declaration must leave it be.
 func TestRenameLeavesSignalTriggerNames(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	src := `package P {
 	private import ScalarValues::*;
@@ -125,6 +128,7 @@ func TestRenameLeavesSignalTriggerNames(t *testing.T) {
 // reference-subsets, so renaming that feature must rewrite the reference and
 // leave the end's name alone.
 func TestRenameRewritesConnectorEndReferenceTarget(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	src := `package P {
 	port def OutPort;
@@ -164,6 +168,7 @@ func TestRenameRewritesConnectorEndReferenceTarget(t *testing.T) {
 // An explicit `:>>` on a connector end names an end of the connector's type, so
 // renaming that end must rewrite the clause even in the plain-name spelling.
 func TestRenameRewritesConnectorEndRedefinitionTarget(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	src := `package P {
 	part def TireBead;
@@ -195,6 +200,7 @@ func TestRenameRewritesConnectorEndRedefinitionTarget(t *testing.T) {
 // same-named outer feature must not rewrite the parameter's uses inside the
 // body, while a name the body only reads from outside is still rewritten.
 func TestRenameLeavesBodyExpressionParameters(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	src := `package P {
 	private import ScalarValues::*;
@@ -228,6 +234,7 @@ func TestRenameLeavesBodyExpressionParameters(t *testing.T) {
 // own declaration, not the body's opening brace, and must leave the same-named
 // outer feature alone.
 func TestRenameBodyExpressionParameterFromUse(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	src := `package P {
 	private import ScalarValues::*;

@@ -8,6 +8,7 @@ import (
 // A usage in a flow's or message's body is offered each redefinition strict validation accepts, with a
 // word after the cursor that the choice replaces too, and the definition's payload its flow redefines.
 func TestCompletionInAFlowBodyOffersWhatStrictValidationAccepts(t *testing.T) {
+	t.Parallel()
 	const model = `package Delivery {
 	item def Fuel;
 	flow def Carry { end s; end t; ref item payload; }

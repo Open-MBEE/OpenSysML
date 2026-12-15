@@ -59,6 +59,7 @@ func findNode(out RenderResult, name string) *RenderNode {
 // with the edges between it and the view's own nodes; the view's own content
 // is never marked, and the document is not touched.
 func TestRenderIncludeDrawsElementsBesidesTheView(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "rel.sysml", includeModel)
 	before := renderWithInclude(t, s, docURI)
 	if findNode(before, "Rel::Vehicle") != nil || len(before.Nodes) != 1 {
@@ -100,6 +101,7 @@ func TestRenderIncludeDrawsElementsBesidesTheView(t *testing.T) {
 // Including what the view exposes draws it once, unmarked; an unknown name is
 // reported as a notice and the rest of the rendering stands.
 func TestRenderIncludeKeepsTheViewsContentAndReportsUnknownNames(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "rel.sysml", includeModel)
 	out := renderWithInclude(t, s, docURI, "Rel::Car", "Rel::Nothing", "Rel::Wheel")
 	cars := 0
@@ -126,6 +128,7 @@ func TestRenderIncludeKeepsTheViewsContentAndReportsUnknownNames(t *testing.T) {
 // A nested element the view already draws under an exposed one is not marked
 // included when the request names it: it is the view's own content.
 func TestRenderIncludeDoesNotMarkWhatTheViewDrawsNested(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "rel.sysml", strings.Replace(includeModel, "expose Car;", "expose car;", 1))
 	out := renderWithInclude(t, s, docURI, "Rel::car::wheel")
 	wheels := 0
@@ -145,6 +148,7 @@ func TestRenderIncludeDoesNotMarkWhatTheViewDrawsNested(t *testing.T) {
 // An included element the view's filters reject is drawn in place by the include alone,
 // so it is marked included; its owner and an unnamed sibling the filters prune are not.
 func TestRenderIncludeMarksWhatTheFiltersRejectDrawnInPlace(t *testing.T) {
+	t.Parallel()
 	const model = `package Rel {
     private import Views::*;
     port def P;
@@ -181,6 +185,7 @@ func TestRenderIncludeMarksWhatTheFiltersRejectDrawnInPlace(t *testing.T) {
 }
 
 func TestInitializeAdvertisesTheRenderIncludeCapability(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	res, err := s.Initialize(context.Background(), &protocol.InitializeParams{})
 	if err != nil {

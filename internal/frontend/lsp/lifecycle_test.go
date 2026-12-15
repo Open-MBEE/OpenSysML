@@ -16,6 +16,7 @@ import (
 )
 
 func TestInitializeAdvertisesCapabilities(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	res, err := s.Initialize(context.Background(), &protocol.InitializeParams{})
 	if err != nil {
@@ -64,6 +65,7 @@ func TestInitializeAdvertisesCapabilities(t *testing.T) {
 }
 
 func TestShutdownAndExit(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	if err := s.Shutdown(context.Background()); err != nil {
 		t.Errorf("Shutdown error: %v", err)
@@ -231,6 +233,7 @@ func TestAfterShutdownOnlyExitIsServed(t *testing.T) {
 // initialize names the binary's version in serverInfo: the one the command
 // passes in, and an unversioned build when none is.
 func TestInitializeReportsTheServerVersion(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		opts []Option

@@ -13,6 +13,7 @@ import (
 // Whatever a usage is offered to subset, redefine or reference is accepted there under strict conformance:
 // per kind of usage, operator and position, a qualified name's last segment and a second target included.
 func TestCompletionAtAUsagesTargetOffersWhatStrictValidationAccepts(t *testing.T) {
+	t.Parallel()
 	const open = "package M { item def Fuel; attribute def Level;\n" +
 		" abstract flow def Carry { item <cg> cargo; }\n" +
 		" abstract flow def Haul { end src; end dst; item reserve; }\n" +
@@ -101,6 +102,7 @@ func TestCompletionAtAUsagesTargetOffersWhatStrictValidationAccepts(t *testing.T
 // A definition after a qualifier is the next segment of the name, so the features it holds stay
 // within reach of the list, whatever direction the usage or payload has.
 func TestCompletionAtAUsagesQualifiedTargetOffersADefinitionToQualifyWith(t *testing.T) {
+	t.Parallel()
 	const open = "package M { item def Fuel;\n part def Hull { item inh; out item inhOut; }\n" +
 		" part def P :> Hull { part a { out o : Fuel; } part b { in i : Fuel; }\n "
 	const ends = " from a.o to b.i;"
@@ -128,6 +130,7 @@ func TestCompletionAtAUsagesQualifiedTargetOffersADefinitionToQualifyWith(t *tes
 // A usage named as a feature its owner inherits is offered that feature to redefine: only the
 // redefinition frees the name.
 func TestCompletionAtAUsageNamedAsAnInheritedFeatureOffersItToRedefine(t *testing.T) {
+	t.Parallel()
 	const src = "package M { item def Fuel;\n part def A { item x : Fuel; item other : Fuel; }\n" +
 		" part c : A { item x :>> ; } }\n"
 	labels := completionAt(t, src, "item x :>> ")
@@ -144,6 +147,7 @@ func TestCompletionAtAUsageNamedAsAnInheritedFeatureOffersItToRedefine(t *testin
 // A payload naming no more than a type is offered what the flow's owner inherits beside the
 // flow's own features, whatever multiplicity leads it.
 func TestCompletionAtABarePayloadOffersWhatTheOwnerInherits(t *testing.T) {
+	t.Parallel()
 	const open = "package M { item def Fuel;\n abstract flow def Carry { ref item <cg> cargo : Fuel; }\n" +
 		" part def Hull { item inh : Fuel; }\n" +
 		" part def P :> Hull { part a { out o : Fuel; } part b { in i : Fuel; }\n "
@@ -178,6 +182,7 @@ func TestCompletionAtABarePayloadOffersWhatTheOwnerInherits(t *testing.T) {
 // After a dot the target ends a feature chain, which a subsetting may follow to a feature its usage
 // does not access by itself; each name offered there validates, and a redefinition is offered none.
 func TestCompletionAtAUsagesChainedTargetOffersWhatTheChainReaches(t *testing.T) {
+	t.Parallel()
 	const open = "package M { item def Fuel;\n part def Tank { private item hid : Fuel; item vis : Fuel; }\n" +
 		" part def P { part tank : Tank;\n "
 	for _, pos := range []struct {

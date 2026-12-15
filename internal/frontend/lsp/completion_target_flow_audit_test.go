@@ -30,6 +30,7 @@ func strictErrors(src string) []string {
 // are offered as a usage's target are the ones strict conformance accepts there: per operator and
 // cursor shape, after a qualifier included.
 func TestCompletionAtAFlowsUsageTargetOffersTheNamesStrictValidationAccepts(t *testing.T) {
+	t.Parallel()
 	const open = "package Delivery { item def Fuel;\n" +
 		" flow def Carry { end a; end b; ref item payload; ref item fuelReserve : Fuel; ref item coolant : Fuel; ref item q : Fuel; }\n" +
 		" part def Pump { item base : Fuel; action a { out o : Fuel; } action b { in i : Fuel; }\n "
@@ -109,6 +110,7 @@ func TestCompletionAtAFlowsUsageTargetOffersTheNamesStrictValidationAccepts(t *t
 // After a flow definition's qualifier at a payload, the members offered are the ones strict conformance
 // accepts: no library member whose name an action and an item both pass on is among them.
 func TestCompletionAtAFlowPayloadsQualifiedTargetOffersNoNameInheritedTwice(t *testing.T) {
+	t.Parallel()
 	const open = "package Delivery { item def Fuel;\n" +
 		" flow def Carry { end a; end b; ref item payload; ref item fuelReserve : Fuel; ref item coolant : Fuel; ref item q : Fuel; }\n" +
 		" part def Pump { item base : Fuel; action a { out o : Fuel; } action b { in i : Fuel; }\n "
@@ -164,6 +166,7 @@ func completionMembersOf(t *testing.T, src, fqn string) []string {
 // At the 35 payload and body positions of testdata/payload_end_positions, each a document with `|` at
 // the cursor, neither end of the flow definition is offered where strict conformance refuses it.
 func TestCompletionAtAPayloadOffersNoEndStrictValidationRefuses(t *testing.T) {
+	t.Parallel()
 	const dir = "testdata/payload_end_positions"
 	files, err := filepath.Glob(filepath.Join(dir, "*.cursor.txt"))
 	if err != nil || len(files) != 35 {

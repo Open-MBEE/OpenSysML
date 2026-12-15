@@ -17,6 +17,7 @@ import (
 // TestRenderCarriesDurableElementIDs pins the element id on the LSP rendering
 // payload, including the JSON name a canvas reads.
 func TestRenderCarriesDurableElementIDs(t *testing.T) {
+	t.Parallel()
 	const src = `package Demo {
     port def Signal;
     part def Sender { port out1 : Signal; }

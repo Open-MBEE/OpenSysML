@@ -80,6 +80,7 @@ const tokenSource = `package P {
 `
 
 func TestSemanticTokensFullClassifiesDeclarationsAndReferences(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/tokens.sysml").FsPath()
@@ -124,6 +125,7 @@ func TestSemanticTokensFullClassifiesDeclarationsAndReferences(t *testing.T) {
 // The encoding is relative and ordered: every delta must be non-negative, and a
 // token must never overlap the previous one on the same line.
 func TestSemanticTokensFullEncodingIsRelativeAndSorted(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/tokens_order.sysml").FsPath()
@@ -161,6 +163,7 @@ func TestSemanticTokensFullEncodingIsRelativeAndSorted(t *testing.T) {
 // A multi-line comment cannot be one token: the encoding has no way to express a
 // token that spans lines, so it is emitted per line.
 func TestSemanticTokensFullSplitsMultiLineComment(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/tokens_multiline.sysml").FsPath()
@@ -190,6 +193,7 @@ func TestSemanticTokensFullSplitsMultiLineComment(t *testing.T) {
 // Positions and lengths are UTF-16 code units, so a name after an astral-plane
 // rune is not shifted by its byte length.
 func TestSemanticTokensFullUsesUTF16Units(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/tokens_utf16.sysml").FsPath()
@@ -215,6 +219,7 @@ func TestSemanticTokensFullUsesUTF16Units(t *testing.T) {
 // A range request answers the tokens of that range only, in the same encoding
 // (relative to the first token returned).
 func TestSemanticTokensRangeFiltersToTheRange(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/tokens_range.sysml").FsPath()
@@ -244,6 +249,7 @@ func TestSemanticTokensRangeFiltersToTheRange(t *testing.T) {
 // An unknown document has no tokens rather than an error: a client may ask
 // before opening.
 func TestSemanticTokensFullUnknownDocument(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	res, err := s.SemanticTokensFull(context.Background(), &protocol.SemanticTokensParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/tmp/missing.sysml")},
@@ -259,6 +265,7 @@ func TestSemanticTokensFullUnknownDocument(t *testing.T) {
 // The legend must list every class and modifier the classifier can emit, in the
 // order their indices mean, or an editor colors the wrong tokens.
 func TestSemanticTokensLegendCoversTheClassifier(t *testing.T) {
+	t.Parallel()
 	legend := semanticTokensLegend()
 	classes := semtok.Classes()
 	if len(legend.TokenTypes) != len(classes) {

@@ -14,6 +14,7 @@ import (
 // TestTheLeanServerAdvertisesNoRenderNodeShapeCapability holds the lean build to the vocabulary
 // it serves: it renders nothing, so it must not advertise a rendering's node shape.
 func TestTheLeanServerAdvertisesNoRenderNodeShapeCapability(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	res, err := s.Initialize(context.Background(), &protocol.InitializeParams{})
 	if err != nil {

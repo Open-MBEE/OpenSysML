@@ -95,6 +95,7 @@ func evalInModel(t *testing.T, src string, exprs ...string) []string {
 // The editor and the runtime agree on a bare library call: unimported, both
 // report it unresolved; under the import, it checks clean and evaluates.
 func TestPublishDiagnosticsAgreesWithRuntimeOnLibraryCall(t *testing.T) {
+	t.Parallel()
 	diags := publishedDiagnostics(t, "lib.sysml", unimportedLibraryCallSrc)
 	if len(diags) != 2 || !strings.Contains(diags[0], "unresolved reference: sqrt") || !strings.Contains(diags[1], "unresolved reference: abs") {
 		t.Fatalf("diagnostics = %v, want both calls unresolved", diags)
@@ -127,6 +128,7 @@ func TestPublishDiagnosticsAgreesWithRuntimeOnLibraryCall(t *testing.T) {
 // An OpenSysML extension function stays import-gated: the editor reports the
 // call the runtime refuses.
 func TestPublishDiagnosticsKeepsExtensionFunctionImportGated(t *testing.T) {
+	t.Parallel()
 	diags := publishedDiagnostics(t, "ext.sysml", unimportedExtensionCallSrc)
 	if len(diags) != 1 || !strings.Contains(diags[0], "unresolved reference: exp") {
 		t.Fatalf("diagnostics = %v, want the unresolved call", diags)
@@ -149,6 +151,7 @@ func TestPublishDiagnosticsKeepsExtensionFunctionImportGated(t *testing.T) {
 // Overloaded library calls check clean and evaluate through the declaration
 // the checker selected.
 func TestPublishDiagnosticsSelectsLibraryOverloadByArgumentType(t *testing.T) {
+	t.Parallel()
 	if diags := publishedDiagnostics(t, "overload.sysml", overloadedLibraryCallSrc); len(diags) != 0 {
 		t.Fatalf("diagnostics = %v, want none", diags)
 	}

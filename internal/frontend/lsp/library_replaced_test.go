@@ -17,6 +17,7 @@ import (
 // An open document declaring a package of a library package's name carries the notice as
 // information on the package name, linked to the catalogue.
 func TestPublishDiagnosticsReportsALibraryPackageReplaced(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	fc := &fakeClient{}
@@ -55,6 +56,7 @@ func TestPublishDiagnosticsReportsALibraryPackageReplaced(t *testing.T) {
 // A file the folder scan indexed carries the notice before it is open; once it is open its
 // diagnostics are its own publication's, which a later sweep of the findings leaves in place.
 func TestPublishFindingsKeepsTheDiagnosticsOfADocumentOpenedSince(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join(t.TempDir(), "scalars.sysml")
 	text := []byte("package ScalarValues { attribute def Integer; }\n")
 	if err := os.WriteFile(path, text, 0o644); err != nil {
@@ -92,6 +94,7 @@ func TestPublishFindingsKeepsTheDiagnosticsOfADocumentOpenedSince(t *testing.T) 
 // Completion after a loaded root of a library name offers what the loaded package holds, not
 // what the library's package of the name imports: as a plain package of another name does.
 func TestCompletionAfterALoadedRootOfALibraryNameOffersItsOwnMembers(t *testing.T) {
+	t.Parallel()
 	for _, names := range [][2]string{{"ISQ", "SI"}, {"PA", "PB"}} {
 		base, root := names[0], names[1]
 		src := "package " + base + " { attribute def MassValue :> ScalarValues::Real; attribute mass : MassValue; }\n" +

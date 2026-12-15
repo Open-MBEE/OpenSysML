@@ -15,6 +15,7 @@ import (
 // Contextual words are syntax the lexer does not reserve, so completion has to
 // offer them from the second list or they are never offered at all.
 func TestCompletionOffersContextualWords(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		file string
 		kind source.Kind
@@ -42,6 +43,7 @@ func TestCompletionOffersContextualWords(t *testing.T) {
 // `var` is a KerML literal and no SysML production, so a `.sysml` document must
 // not be offered it while a `.kerml` one is.
 func TestCompletionOffersVarInKerMLOnly(t *testing.T) {
+	t.Parallel()
 	if _, ok := f9CompletionAt(t, "/tmp/f9_var.sysml", "package P { }\n")["var"]; ok {
 		t.Error("a .sysml document is offered `var`, which no SysML production takes")
 	}
@@ -53,6 +55,7 @@ func TestCompletionOffersVarInKerMLOnly(t *testing.T) {
 // The regression the second list exists to avoid: a contextual word must stay
 // usable as an ordinary name, which reserving it would break.
 func TestContextualWordsRemainUsableAsNames(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	attribute point : ScalarValues::Real;
 	attribute region : ScalarValues::Real;

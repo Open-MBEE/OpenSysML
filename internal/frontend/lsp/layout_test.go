@@ -41,6 +41,7 @@ var layoutRequest = LayoutParams{
 // The server advertises the method, and with a Graphviz on the host answers
 // every node's box: the leaves at the sizes sent, ranked down the direction.
 func TestLayoutPlacesTheClientsBoxesWithGraphviz(t *testing.T) {
+	t.Parallel()
 	s := initializedServer(t, nil)
 	res, err := s.Initialize(context.Background(), &protocol.InitializeParams{})
 	if err != nil {
@@ -74,6 +75,7 @@ func TestLayoutPlacesTheClientsBoxesWithGraphviz(t *testing.T) {
 // A box keeps what it asks for `beside` it clear on each side, over the gap, from the boxes of its
 // rank, whether it is a leaf or a container, and is still answered at the size sent.
 func TestLayoutKeepsRoomBesideABoxInItsRank(t *testing.T) {
+	t.Parallel()
 	if _, err := layout.Locate(); err != nil {
 		t.Skipf("%v; the placement is unchecked", err)
 	}
@@ -114,6 +116,7 @@ func TestLayoutKeepsRoomBesideABoxInItsRank(t *testing.T) {
 
 // A container alone in another keeps what it asks for `beside` it clear of that one's border.
 func TestLayoutKeepsRoomBesideAnOnlyChildContainer(t *testing.T) {
+	t.Parallel()
 	if _, err := layout.Locate(); err != nil {
 		t.Skipf("%v; the placement is unchecked", err)
 	}
@@ -135,6 +138,7 @@ func TestLayoutKeepsRoomBesideAnOnlyChildContainer(t *testing.T) {
 // A box keeps its `beside` to its left and right where the ranks run rightward too: from the border of
 // the container it is alone in, and from the box of the next rank.
 func TestLayoutKeepsRoomBesideABoxRunningRightward(t *testing.T) {
+	t.Parallel()
 	if _, err := layout.Locate(); err != nil {
 		t.Skipf("%v; the placement is unchecked", err)
 	}

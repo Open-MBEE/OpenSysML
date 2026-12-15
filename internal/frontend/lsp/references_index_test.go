@@ -97,6 +97,7 @@ func wantLocations(t *testing.T, locs []protocol.Location, wantDocs ...string) {
 // Editing the declaring document redirects a use elsewhere to a different
 // declaration; both declarations' answers change without the use being touched.
 func TestReferencesFollowCrossDocumentRedirect(t *testing.T) {
+	t.Parallel()
 	ws, s, n := openRefIndexWorkspace(t)
 
 	wantLocations(t, indexReferencesAt(t, ws, s, n["lib"], "Wheel"), n["use"])
@@ -121,6 +122,7 @@ func TestReferencesFollowCrossDocumentRedirect(t *testing.T) {
 // Removing the declaration from the declaring document leaves the use resolving
 // to nothing: it is listed for no declaration, and has no target itself.
 func TestReferencesFollowCrossDocumentRemoval(t *testing.T) {
+	t.Parallel()
 	ws, s, n := openRefIndexWorkspace(t)
 	wantLocations(t, indexReferencesAt(t, ws, s, n["use"], "Wheel;"), n["use"])
 
@@ -136,6 +138,7 @@ func TestReferencesFollowCrossDocumentRemoval(t *testing.T) {
 // Rename edits the name a segment writes: once Lib's Wheel is an alias for Other's,
 // renaming Other's Wheel leaves the use alone and renaming the alias edits it.
 func TestRenameFollowsCrossDocumentRedirect(t *testing.T) {
+	t.Parallel()
 	ws, s, n := openRefIndexWorkspace(t)
 
 	if got := indexRenameAt(t, ws, s, n["lib"], "Wheel"); got[n["lib"]] != 1 || got[n["use"]] != 1 || len(got) != 2 {
@@ -159,6 +162,7 @@ func TestRenameFollowsCrossDocumentRedirect(t *testing.T) {
 // Closing a document without on-disk content, or removing one, drops its
 // locations; closing back to on-disk content re-reads them from that text.
 func TestReferencesDropClosedAndRemovedDocuments(t *testing.T) {
+	t.Parallel()
 	ws, s, n := openRefIndexWorkspace(t)
 	second := uri.File("/tmp/refidx_use2.sysml").FsPath()
 	ws.Open(second, []byte("package Use2 { import Lib::*; part w2 : Wheel; }\n"), 1)
@@ -182,6 +186,7 @@ func TestReferencesDropClosedAndRemovedDocuments(t *testing.T) {
 // Switching conformance mode drops the index like any other change; the answer
 // afterwards is still the current one.
 func TestReferencesSurviveConformanceModeChange(t *testing.T) {
+	t.Parallel()
 	ws, s, n := openRefIndexWorkspace(t)
 	wantLocations(t, indexReferencesAt(t, ws, s, n["lib"], "Wheel"), n["use"])
 	ws.SetConformanceMode(diag.ConformanceStrict)

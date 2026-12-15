@@ -15,6 +15,7 @@ import (
 // of their owner: most folds every usage, ports only the ports, the default
 // nothing of an unpositioned tree; a folding there is not is refused by name.
 func TestRenderFoldsCompartmentsOnRequest(t *testing.T) {
+	t.Parallel()
 	const folded = `package Demo {
     attribute def Label; attribute def Reading;
     port def Hub { port bearing : Hub; }

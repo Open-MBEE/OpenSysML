@@ -22,6 +22,7 @@ func partialChange(line, from, to uint32, text string) protocol.TextDocumentCont
 // TestContentChangesResolveAgainstTheEditedText applies a batch whose later
 // ranges only make sense in the text the earlier changes produced.
 func TestContentChangesResolveAgainstTheEditedText(t *testing.T) {
+	t.Parallel()
 	changes := []protocol.TextDocumentContentChangeEvent{
 		partialChange(0, 4, 4, "\npart b;\n"),
 		partialChange(1, 5, 6, "c"),

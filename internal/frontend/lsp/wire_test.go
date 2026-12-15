@@ -13,6 +13,7 @@ import (
 // TestReflectedEncoderMatchesGenerated proves the reflection path of a WebAssembly build writes the
 // bytes of the native build's generated encoders, over the value shapes an LSP session carries.
 func TestReflectedEncoderMatchesGenerated(t *testing.T) {
+	t.Parallel()
 	pos := protocol.Position{Line: 3, Character: 7}
 	end := protocol.Position{Line: 4, Character: 1}
 	rng := protocol.Range{Start: pos, End: end}
