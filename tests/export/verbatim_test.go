@@ -43,6 +43,7 @@ func editTurtle(t *testing.T, turtle []byte, old, replacement string) []byte {
 }
 
 func TestSourceTextComesBackByteForByte(t *testing.T) {
+	t.Parallel()
 	turtle := commentedTurtle(t)
 	if back := toNotation(t, turtle); back != commented {
 		t.Errorf("round trip changed the notation:\n--- want ---\n%s--- got ---\n%s", commented, back)
@@ -58,6 +59,7 @@ func TestSourceTextComesBackByteForByte(t *testing.T) {
 // What follows the last root — notes, comments, blank lines, or no final
 // newline — is the last root's tail, since the document itself has no subject.
 func TestTrailingTriviaComesBack(t *testing.T) {
+	t.Parallel()
 	for _, tail := range []string{"\n\n// the end\n\n/* really */\n\n\n", "\n\n", ""} {
 		src := strings.TrimSuffix(commented, "\n") + tail
 		if back := toNotation(t, idTurtle(t, src)); back != src {
@@ -69,6 +71,7 @@ func TestTrailingTriviaComesBack(t *testing.T) {
 // Roots have no owner to be written whole with, so roots sharing a line each
 // carry their slice of it, trivia between them included.
 func TestRootsSharingALineComeBack(t *testing.T) {
+	t.Parallel()
 	src := "package A; /* between */ package B; // after\n\npackage C {\n\tpart p; } package D;"
 	turtle := idTurtle(t, src)
 	if back := toNotation(t, turtle); back != src {
@@ -102,6 +105,7 @@ func TestRootsSharingALineComeBack(t *testing.T) {
 // Without source text the graph converts to canonical notation as before: the
 // structural triples alone carry the model, and the trivia is gone.
 func TestStrippedGraphPrintsCanonically(t *testing.T) {
+	t.Parallel()
 	back := toNotation(t, withoutTriples(t, commentedTurtle(t), "sysx:sourceText"))
 	want := `package Rover {
     comment /* Definitions come first. */
@@ -124,6 +128,7 @@ func TestStrippedGraphPrintsCanonically(t *testing.T) {
 // only that member's lines are replaced with canonical notation; the blank line
 // ahead of the next member is that member's own.
 func TestEditedGraphDoesNotResurrectStaleText(t *testing.T) {
+	t.Parallel()
 	turtle := editTurtle(t, commentedTurtle(t),
 		"    sysml:declaredName \"Hub\" ;\n",
 		"    sysml:declaredName \"Hub\" ;\n    sysml:isAbstract \"true\"^^xsd:boolean ;\n")
@@ -159,6 +164,7 @@ package Rover {
 // A removed member takes its text with it: the owner's own text does not
 // state its members, so the owner and the remaining member print as written.
 func TestRemovedMemberIsNotResurrected(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, `package P {
     part def A; // the first
     part def B; // the second
@@ -174,6 +180,7 @@ func TestRemovedMemberIsNotResurrected(t *testing.T) {
 // Removing a member from the middle of a body leaves the members after it
 // numbered as they were; their text, comments and spacing still stand.
 func TestMembersAfterARemovedOneKeepTheirText(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, `package P {
     part def A; // the first
     part def B; // the second
@@ -213,6 +220,7 @@ func TestMembersAfterARemovedOneKeepTheirText(t *testing.T) {
 // The blank line ahead of a member is its own: it stays when the member before
 // it is rebuilt or removed, whichever newline the file is written with.
 func TestBlankLinesStayWithTheMemberAfterThem(t *testing.T) {
+	t.Parallel()
 	for name, nl := range map[string]string{"LF": "\n", "CRLF": "\r\n"} {
 		t.Run(name, func(t *testing.T) {
 			lines := func(text string) string { return strings.ReplaceAll(text, "\n", nl) }
@@ -255,6 +263,7 @@ func TestBlankLinesStayWithTheMemberAfterThem(t *testing.T) {
 // uses. An expression's text lies inside its member's, so however deeply it
 // nests, the lines it spans count once.
 func TestNestedExpressionTextDoesNotOutvoteTheFileNewline(t *testing.T) {
+	t.Parallel()
 	notation := "package P {\n" +
 		"    part def A;\n" +
 		"    attribute x = (1 +\r\n" +
@@ -279,6 +288,7 @@ func TestNestedExpressionTextDoesNotOutvoteTheFileNewline(t *testing.T) {
 // A member introduced by `then` carries the word in its own text, whether its
 // owner is written as it was or rebuilt around it.
 func TestThenIsNotWrittenTwice(t *testing.T) {
+	t.Parallel()
 	notation := `package P {
     action def Q {
         action a;
@@ -304,6 +314,7 @@ func TestThenIsNotWrittenTwice(t *testing.T) {
 // target whose text does not state one the graph holds — or states one it no
 // longer holds — is rebuilt, and the rest of the body is kept as written.
 func TestPositionalSuccessionEditsRebuildTheirTarget(t *testing.T) {
+	t.Parallel()
 	sequenced := `package P {
     action def Q {
         // first
@@ -398,6 +409,7 @@ func withoutSubjects(t *testing.T, turtle []byte, subjects ...string) []byte {
 // Identity the text no longer carries is re-materialized as annotations; text
 // that still carries them is kept as written.
 func TestIdentityIsRematerializedIntoStaleText(t *testing.T) {
+	t.Parallel()
 	const projectRef = `@IdentityMetadata::ProjectRef { projectId = "proj-1"; org = "acme"; }`
 	const elementID = `@IdentityMetadata::ElementId { id = "shared"; }`
 	src := "package P {\n    " + projectRef + "\n    part def A {\n        " + elementID + "\n    }\n    part a : A; // uses A\n}\n"
@@ -427,6 +439,7 @@ func TestIdentityIsRematerializedIntoStaleText(t *testing.T) {
 // An expression's text is checked like an element's: an edited expression graph
 // wins over the text of the declaration holding it and over the node's own.
 func TestEditedExpressionDoesNotResurrectStaleText(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, `package P {
     attribute mass : Real = 4; // the mass
     attribute count : Integer = 2; // and the count
@@ -449,6 +462,7 @@ func TestEditedExpressionDoesNotResurrectStaleText(t *testing.T) {
 // A string edited in the graph comes back as the literal the lexer reads to
 // that value, whatever characters it holds.
 func TestEditedStringValueIsWrittenAsALiteral(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, `package P {
     attribute label : String = "plain"; // the label
     attribute count : Integer = 2; // and the count
@@ -501,6 +515,7 @@ func withoutLibraryStubs(turtle string) string {
 // A member written on its owner's lines, such as an accept's payload, has no
 // text of its own: an edit to it rebuilds the whole construct, and only that.
 func TestEditedInlineMemberRebuildsItsConstruct(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, `// The drive, as modelled.
 package Accepts {
     attribute def Cmd;
@@ -551,6 +566,7 @@ package Accepts {
 // A syntax error cannot be checked against the graph or pinned on one element,
 // so the whole document falls back to canonical notation.
 func TestUnparsableSourceTextIsIgnored(t *testing.T) {
+	t.Parallel()
 	turtle := editTurtle(t, commentedTurtle(t), `part def Hub;\n`, `part def Hub\n`)
 	back := toNotation(t, turtle)
 	if want := toNotation(t, withoutSourceTextKeepingNotes(t, turtle)); back != want {
@@ -573,6 +589,7 @@ const kermlBindings = `package Bindings {
 `
 
 func TestSourceTextIsReadInTheLanguageItWasWrittenIn(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.kerml", []byte(kermlBindings), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -598,6 +615,7 @@ func TestSourceTextIsReadInTheLanguageItWasWrittenIn(t *testing.T) {
 // there and the part named `all` in a .sysml file. The graph records no
 // language for it, and the check reads the text as such a buffer again.
 func TestSourceTextOfAnExtensionlessBufferIsReadAsOne(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def T;\n    // every T\n    part all : T;\n}\n"
 	turtle, err := convert.Convert("<stdin>", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -622,6 +640,7 @@ func TestSourceTextOfAnExtensionlessBufferIsReadAsOne(t *testing.T) {
 // Roots recording different languages cannot be read as one document, so their
 // text is not trusted: the graph is written canonically.
 func TestRootsOfTwoLanguagesAreWrittenCanonically(t *testing.T) {
+	t.Parallel()
 	two := "// two\npackage A { part def P; }\npackage B { part def Q; }\n"
 	turtle := idTurtle(t, two)
 	if back := toNotation(t, turtle); back != two {

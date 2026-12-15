@@ -32,6 +32,7 @@ func modelDocuments(t *testing.T, named ...string) []export.ModelDocument {
 // document to an element another declares links that element's @id, as a
 // reference within a document does, and each root names its document (#653).
 func TestModelOfSeveralDocumentsLinksAcrossThem(t *testing.T) {
+	t.Parallel()
 	graph, err := export.ModelToRDFWith(modelDocuments(t,
 		"lib.sysml", "package Lib { part def Engine; }\n",
 		"app.sysml", "package App { private import Lib::*; part e : Engine; }\n",
@@ -81,6 +82,7 @@ func TestModelOfSeveralDocumentsLinksAcrossThem(t *testing.T) {
 // usage, an enum value, and a redefinition of an unnamed redefining feature,
 // whose name is its position in its own document.
 func TestModelReferencesAcrossDocumentsLinkWrittenSubjects(t *testing.T) {
+	t.Parallel()
 	graph, err := export.ModelToRDFWith(modelDocuments(t,
 		"lib.sysml", `package Lib {
     metadata def Tag { attribute level : ScalarValues::Integer; }
@@ -142,6 +144,7 @@ func TestModelReferencesAcrossDocumentsLinkWrittenSubjects(t *testing.T) {
 // Two documents declaring the same element would merge two elements into one
 // subject; the model is refused, naming both declarations.
 func TestModelOfSeveralDocumentsRefusesOneSubjectDeclaredTwice(t *testing.T) {
+	t.Parallel()
 	_, err := export.ModelToRDFWith(modelDocuments(t,
 		"a.sysml", "package P { part def A; }\n",
 		"b.sysml", "package P { part def B; }\n",
@@ -155,6 +158,7 @@ func TestModelOfSeveralDocumentsRefusesOneSubjectDeclaredTwice(t *testing.T) {
 // each document declares one: the same declared id in two projects is two
 // elements, not one.
 func TestModelOfSeveralDocumentsQualifiesIdsAcrossScopes(t *testing.T) {
+	t.Parallel()
 	graph, err := export.ModelToRDFWith(modelDocuments(t,
 		"one.sysml", `package P {
     @IdentityMetadata::ProjectRef { projectId = "one"; branch = "main"; }
@@ -186,6 +190,7 @@ func TestModelOfSeveralDocumentsQualifiesIdsAcrossScopes(t *testing.T) {
 // RootNamespace): in the API element form its roots are owned by an unnamed
 // Namespace per document, which reading the form back drops again.
 func TestModelOfSeveralDocumentsHasARootNamespacePerDocument(t *testing.T) {
+	t.Parallel()
 	graph, err := export.ModelToRDFWith(modelDocuments(t,
 		"lib.sysml", "package Lib { part def Engine; }\npackage Spares;\n",
 		"app.sysml", "package App { private import Lib::*; part e : Engine; }\n",
@@ -233,6 +238,7 @@ func TestModelOfSeveralDocumentsHasARootNamespacePerDocument(t *testing.T) {
 // to one whose root is `P` gets its own namespace, and roots `Q` and `Q_om`
 // their own memberships. Reading the form back drops them all.
 func TestModelOfSeveralDocumentsMintsDistinctRootNamespaces(t *testing.T) {
+	t.Parallel()
 	for _, model := range []struct {
 		name string
 		ids  [2]string
@@ -523,6 +529,7 @@ func apiJSONMappingNamesForElement(t *testing.T, elements map[string]string, id 
 // A referenced document is not written, but a reference into it links the
 // element its own conversion writes.
 func TestModelLinksIntoAReferencedDocument(t *testing.T) {
+	t.Parallel()
 	docs := modelDocuments(t,
 		"lib.sysml", "package Lib { part def Engine; }\n",
 		"app.sysml", "package App { private import Lib::*; part e : Engine; }\n",
@@ -548,6 +555,7 @@ func TestModelLinksIntoAReferencedDocument(t *testing.T) {
 // subject a written document mints is refused, as in the whole model, whether
 // the id is derived from the name or declared.
 func TestModelRefusesASubjectAReferencedDocumentAlsoDeclares(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, a, b string }{
 		{"derived", "package P { part def A; }\n", "package P { part def B; }\n"},
 		{"declared", `package P { part def A { @IdentityMetadata::ElementId { id = "shared"; } } }` + "\n",

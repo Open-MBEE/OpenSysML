@@ -30,6 +30,7 @@ const effectFormsModel = `package M {
 // The graph alone writes each effect back as it was written: an empty effect
 // keeps its `do`, and a performed action gains no `perform` the grammar lacks.
 func TestTransitionEffectFormsRoundTrip(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(effectFormsModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -49,6 +50,7 @@ func TestTransitionEffectFormsRoundTrip(t *testing.T) {
 // A bare `do` performs an empty action (SysML.xtext EmptyActionUsage): the interchange
 // form states it as an ActionUsage under a TransitionFeatureMembership of kind effect.
 func TestEmptyTransitionEffectIsAnElementOfInterchange(t *testing.T) {
+	t.Parallel()
 	document, err := convert.ConvertWith("m.sysml", []byte(effectFormsModel), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{Interchange: true})
 	if err != nil {
 		t.Fatalf("to the interchange form: %v", err)

@@ -30,6 +30,7 @@ const ownershipModel = `package Outer {
 // its own IRI ends in: paged listing selects on it and a query rewrites an @id
 // constraint to it, so an element without one is invisible to both.
 func TestEveryElementCarriesItsElementID(t *testing.T) {
+	t.Parallel()
 	graph := turtleOf(t, "ownership", ownershipModel)
 	for _, subject := range graph.Subjects() {
 		if !strings.HasPrefix(subject.Value, rdf.Element) {
@@ -49,6 +50,7 @@ func TestEveryElementCarriesItsElementID(t *testing.T) {
 // The roots endpoint takes an element with no owner and no owning related
 // element for a root, so only the outermost package may leave both unstated.
 func TestOnlyTheOutermostElementIsARoot(t *testing.T) {
+	t.Parallel()
 	graph := turtleOf(t, "ownership", ownershipModel)
 	var roots []string
 	for _, subject := range graph.Subjects() {
@@ -69,6 +71,7 @@ func TestOnlyTheOutermostElementIsARoot(t *testing.T) {
 // A client walking down from a root reaches every member through the membership
 // the abstract syntax puts between them, which states both ends.
 func TestMembersAreReachedThroughTheirMembership(t *testing.T) {
+	t.Parallel()
 	graph := turtleOf(t, "ownership", ownershipModel)
 	for _, member := range []string{"Outer::Inner", "Outer::Inner::Vehicle", "Outer::Inner::Vehicle::mass"} {
 		owner := rdf.ElementIRI(member[:strings.LastIndex(member, "::")])
@@ -111,6 +114,7 @@ func TestMembersAreReachedThroughTheirMembership(t *testing.T) {
 // A type owns a feature through a FeatureMembership, which is what the API's
 // payloads carry for a usage nested in a definition.
 func TestAFeatureIsOwnedThroughAFeatureMembership(t *testing.T) {
+	t.Parallel()
 	graph := turtleOf(t, "ownership", ownershipModel)
 	owner := rdf.ElementIRI("Outer::Inner::Vehicle")
 	feature := rdf.ElementIRI("Outer::Inner::Vehicle::mass")
@@ -141,6 +145,7 @@ func TestAFeatureIsOwnedThroughAFeatureMembership(t *testing.T) {
 // A relationship owns its related element directly, so a state's entry action
 // hangs off the membership that states the entry rather than off a minted one.
 func TestARelationshipOwnsItsMemberDirectly(t *testing.T) {
+	t.Parallel()
 	graph := turtleOf(t, "ownership", ownershipModel)
 	entry := rdf.ElementIRI("Outer::Inner::Modes::@0")
 	action := rdf.ElementIRI("Outer::Inner::Modes::@0::warm")
@@ -158,6 +163,7 @@ func TestARelationshipOwnsItsMemberDirectly(t *testing.T) {
 // The visibility a member is declared with is stated by its membership, which is
 // where the metamodel declares the property, and comes back from there.
 func TestVisibilityIsStatedByTheMembership(t *testing.T) {
+	t.Parallel()
 	graph := turtleOf(t, "ownership", ownershipModel)
 	membership := rdf.OwningMembershipIRI("Outer::Inner::Vehicle::wheel")
 	if vis, ok := graph.Lexical(membership, rdf.SysML+"visibility"); !ok || vis != "private" {
@@ -172,6 +178,7 @@ func TestVisibilityIsStatedByTheMembership(t *testing.T) {
 // text the heads were written as, and without the compact owningNamespace triple
 // that a graph built from the abstract syntax would not carry.
 func TestOwnershipComesBackFromTheMembershipsAlone(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(ownershipModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -213,6 +220,7 @@ var elementSideOwnership = []string{"sysx:sourceText", "sysml:owningNamespace", 
 // owned by a membership that is an element in its own right, which no membership
 // edge states, so it alone floats to the root.
 func TestOwnershipComesBackFromTheMembershipSideAlone(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(ownershipModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -248,6 +256,7 @@ perform action warm;
 // from the elements and the memberships gone with them, the tree flattens, which
 // is what makes those properties load-bearing.
 func TestWithoutAnyOwnershipPropertyTheTreeFlattens(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(ownershipModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -281,6 +290,7 @@ func withoutMemberships(turtle []byte) []byte {
 // A graph in the compact shape this tool wrote before memberships were
 // materialized still converts: ownership falls back to owningNamespace.
 func TestCompactOwnershipGraphStillConverts(t *testing.T) {
+	t.Parallel()
 	const compact = `@prefix elmt: <urn:sysmlv2:element:> .
 @prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix sysx: <urn:opensysml:sysml:> .
@@ -314,6 +324,7 @@ elmt:Outer__Vehicle
 // A membership that states neither of its ends is reported rather than dropped,
 // since the member it owns would silently leave the tree.
 func TestMembershipWithoutItsEndsIsReported(t *testing.T) {
+	t.Parallel()
 	const broken = `@prefix elmt: <urn:sysmlv2:element:> .
 @prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix sysx: <urn:opensysml:sysml:> .
@@ -345,6 +356,7 @@ elmt:Outer__Vehicle_om
 // A membership whose end names no element of the graph is reported rather than
 // dropped: the owner would be written without the member it owns.
 func TestMembershipWithAnAbsentEndIsReported(t *testing.T) {
+	t.Parallel()
 	const graph = `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix ex: <urn:example:> .

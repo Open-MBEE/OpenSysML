@@ -12,6 +12,7 @@ import (
 // An unnamed assignment, which no `about` can name, states its declared id in the body it ends in, and a
 // node in an `if` branch or a loop body has its id honoured there; both come back from the graph alone.
 func TestActionNodeDeclaredIDWithoutANameOrInABranch(t *testing.T) {
+	t.Parallel()
 	const (
 		inline = `@IdentityMetadata::ElementId { id = "11111111-2222-3333-4444-555555555555"; }`
 		about  = `metadata : IdentityMetadata::ElementId about n { id = "11111111-2222-3333-4444-555555555555"; }`
@@ -75,6 +76,7 @@ func TestActionNodeDeclaredIDWithoutANameOrInABranch(t *testing.T) {
 
 // An action usage declared in an `if` branch under an `about` annotation there keeps the id it declares.
 func TestAboutAnnotationInABranchStatesTheID(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    @IdentityMetadata::ProjectRef { projectId = \"proj-1\"; }\n    action def Act;\n    action def A {\n" +
 		"        action m if true {\n            action n : Act;\n" +
 		"            metadata : IdentityMetadata::ElementId about n { id = \"11111111-2222-3333-4444-555555555555\"; }\n        }\n    }\n}\n"
@@ -102,6 +104,7 @@ func TestAboutAnnotationInABranchStatesTheID(t *testing.T) {
 // sysx:hasBody is stated on the assignment that ends in a body and on no other, in Turtle and in the
 // api-json element form; the interchange form, which holds only metaclass properties, never states it.
 func TestAssignmentStatesHasBodyOnlyWithABody(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n    action def A {\n        attribute x : ScalarValues::Integer;\n" +
 		"        assign x := 1;\n        assign x := 2 {\n            doc /* why */\n        }\n    }\n}\n"
 
@@ -159,6 +162,7 @@ func TestAssignmentStatesHasBodyOnlyWithABody(t *testing.T) {
 // A transition's effect assignment states sysx:hasBody only with a body, keeps the id its body declares,
 // and is written back from the graph alone with the transition's `then` after the body.
 func TestTransitionEffectAssignmentBodyRoundTrips(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n    @IdentityMetadata::ProjectRef { projectId = \"proj-1\"; }\n    state def S {\n" +
 		"        attribute x : ScalarValues::Integer;\n        state idle;\n        state ready;\n" +
 		"        transition first idle do assign x := 1 {\n" +

@@ -95,6 +95,7 @@ func TestCommentBodiesRoundTrip(t *testing.T) {
 // A body holding "*/" or a carriage return has no comment that states it, so
 // a graph carrying one is refused rather than written as something else.
 func TestUnrepresentableCommentBodyIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle := withoutTriples(t, idTurtle(t, "package P {\n    comment c /* placeholder*/\n}\n"), "sysx:sourceText")
 	for _, body := range []string{`ends */ early`, `carriage\rreturn`} {
 		escaped := strings.ReplaceAll(body, "\r", `\r`)
@@ -111,6 +112,7 @@ func TestUnrepresentableCommentBodyIsRefused(t *testing.T) {
 // `\r\n` or lone `\r` line terminators (KerML 1.1 §8.2.2.1) as the same body
 // its `\n` spelling states, in the API JSON and in the structural Turtle.
 func TestCommentLineTerminatorsReadAsLineBreaks(t *testing.T) {
+	t.Parallel()
 	const body = "a\n  indented\nb"
 	src := commentModel(t, body)
 	want := []string{body, body}

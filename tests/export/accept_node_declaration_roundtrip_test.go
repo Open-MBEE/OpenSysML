@@ -5,6 +5,7 @@ import "testing"
 // An accept node's own declaration is written ahead of `accept`; after the
 // payload it would read back as the payload's typing.
 func TestAcceptNodeDeclarationRoundTripsWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     attribute def Sig;
     port def Pt;

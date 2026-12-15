@@ -14,6 +14,7 @@ const actionNodeKeywordModel = "package R {\n    metadata def M;\n    part x;\n 
 // A user keyword before an action node is a metadata usage the node owns, as before any member
 // (SysML.xtext ActionNodePrefix): the API form exports it and the graph alone writes it back.
 func TestActionNodeUserKeywordIsExported(t *testing.T) {
+	t.Parallel()
 	for _, member := range []string{
 		"#M fork f;", "#M join j;", "#M merge m;", "#M decide d;", "#M send x;", "#M assign v := 1;",
 		"#M terminate;", "#M if true {\n        }", "#M while true {\n        }",
@@ -48,6 +49,7 @@ func TestActionNodeUserKeywordIsExported(t *testing.T) {
 
 // `#M package R { }` in a definition body states its authored text from the keyword on.
 func TestUserKeywordNestedPackageStatesItsSourceText(t *testing.T) {
+	t.Parallel()
 	const src = "package R {\n    metadata def M;\n    part def D {\n        #M package Q { }\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 // Each KerML classifier keyword comes back as written from the structural triples alone,
 // and converting that notation again gives the first graph's structure back.
 func TestKerMLClassifierKeywordsComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	for _, keyword := range []string{"classifier", "class", "struct", "assoc", "assoc struct", "behavior",
 		"predicate", "interaction", "datatype", "function", "metaclass"} {
 		t.Run(keyword, func(t *testing.T) {
@@ -43,6 +44,7 @@ func TestKerMLClassifierKeywordsComeBackFromTheGraphAlone(t *testing.T) {
 // A graph that states no keyword, as one another tool wrote, still comes back under the
 // keyword of its metaclass, so converting it again keeps the metaclass.
 func TestKerMLClassifierKeywordsComeBackFromTheMetaclassAlone(t *testing.T) {
+	t.Parallel()
 	for _, keyword := range []string{"classifier", "class", "struct", "assoc", "assoc struct", "behavior",
 		"predicate", "interaction", "metaclass"} {
 		t.Run(keyword, func(t *testing.T) {

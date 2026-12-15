@@ -13,6 +13,7 @@ import (
 // AssignmentNode), as the unnamed statement is: a succession or reference to
 // the name reaches the send itself, not an action wrapping it.
 func TestNamedActionNodeIsTheStatement(t *testing.T) {
+	t.Parallel()
 	src := `package Orders {
     item def Receipt;
     part def Target;
@@ -70,6 +71,7 @@ func TestNamedActionNodeIsTheStatement(t *testing.T) {
 // A node whose declaration says more than its name is still one element of its node's metaclass
 // (SysML.xtext ActionNodePrefix), on Turtle and the API's JSON, and its head comes back from the graph alone.
 func TestRicherActionNodeIsOneElementOfItsMetaclass(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     part def PD { attribute w; }
     part p : PD;
@@ -201,6 +203,7 @@ func TestRicherActionNodeIsOneElementOfItsMetaclass(t *testing.T) {
 // A named if, while or for node is one element of its node's metaclass (SysML v2
 // §8.2.2.17) and a `succession flow` a SuccessionFlowUsage (§8.2.2.14); each round-trips.
 func TestNamedControlNodesAndSuccessionFlowKeepTheirMetaclass(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     private import ScalarValues::*;
     item def Fuel;
@@ -271,6 +274,7 @@ func TestNamedControlNodesAndSuccessionFlowKeepTheirMetaclass(t *testing.T) {
 // A graph written before the value parameter was states an assignment's value as sysml:value
 // on the assignment: it is the operand after `:=`, not a binding in the node's declaration.
 func TestAssignmentNodeValueStatedOnTheNodeIsItsOperand(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	part def PD { attribute w; }
 	part p : PD;
@@ -308,6 +312,7 @@ func TestAssignmentNodeValueStatedOnTheNodeIsItsOperand(t *testing.T) {
 // A node taking no body of its own (an assignment, a conditional, a loop) whose id an ElementId annotation
 // declares comes back from the graph with that annotation about it, in the body it is a member of.
 func TestBodilessActionNodeKeepsItsDeclaredID(t *testing.T) {
+	t.Parallel()
 	const id = `metadata : IdentityMetadata::ElementId about n { id = "11111111-2222-3333-4444-555555555555"; }`
 	for _, tc := range []struct{ name, node, metaclass string }{
 		{"typed assignment", "action n : Act assign p.w := 1;", "AssignmentActionUsage"},
@@ -369,6 +374,7 @@ func TestBodilessActionNodeKeepsItsDeclaredID(t *testing.T) {
 // A member of a named conditional's branch is named through the statement the node is written as,
 // which has a place in the name and no element, so a reference to it is written back and checked.
 func TestReferenceInsideANamedConditionalConvertsBack(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, node string }{
 		{"typed", "action n : Act if true {\n            action k;\n            action j subsets k;\n        }"},
 		{"name-only", "action n if true {\n            action k;\n            action j subsets k;\n        }"},
@@ -408,6 +414,7 @@ func TestReferenceInsideANamedConditionalConvertsBack(t *testing.T) {
 // A node taking no body of its own that is written from the graph, inside a body written from its
 // source text, has its declared id stated about it in that body.
 func TestRebuiltBodilessNodeInARetainedBodyKeepsItsDeclaredID(t *testing.T) {
+	t.Parallel()
 	const id = `metadata : IdentityMetadata::ElementId about n { id = "11111111-2222-3333-4444-555555555555"; }`
 	for _, tc := range []struct{ name, node, metaclass string }{
 		{"typed assignment", "action n : Act assign p.w := 1;", "AssignmentActionUsage"},

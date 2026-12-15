@@ -10,6 +10,7 @@ import (
 // A usage declared without a body whose id an `about` annotation beside it declares comes back
 // without one: the annotation is written beside it again, so the graph of the notation is the same.
 func TestBodilessUsageUnderAnAboutAnnotationStaysBodiless(t *testing.T) {
+	t.Parallel()
 	const about = `metadata : IdentityMetadata::ElementId about n { id = "11111111-2222-3333-4444-555555555555"; }`
 	for _, tc := range []struct{ name, body, usage, metaclass string }{
 		{"in an if branch", "action m if true {\n            action n : Act;\n            " + about + "\n        }", "action n : Act;", "ActionUsage"},
@@ -89,6 +90,7 @@ func linesOnlyIn(a, b string) string {
 // A transition's effect written as a named assignment or send is that node under its name, and comes
 // back from the graph alone (SysML.xtext TransitionAssignmentActionUsage, TransitionSendActionUsage).
 func TestNamedTransitionEffectNodeComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, effect, metaclass string }{
 		{"assignment", "do action e assign x := 5", "AssignmentActionUsage"},
 		{"assignment ending in a body", "do action e assign x := 5 {\n            doc /* why */\n        }", "AssignmentActionUsage"},
@@ -126,6 +128,7 @@ func TestNamedTransitionEffectNodeComesBackFromTheGraphAlone(t *testing.T) {
 
 // A root declared without a body has no owner's body for the annotation either: it is written ahead of it.
 func TestBodilessRootUnderAnAboutAnnotationStaysBodiless(t *testing.T) {
+	t.Parallel()
 	const src = "metadata : IdentityMetadata::ElementId about A { id = \"stable-a\"; }\npart def A;\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -151,6 +154,7 @@ func TestBodilessRootUnderAnAboutAnnotationStaysBodiless(t *testing.T) {
 // A named transition's named effect declared without a body and with its id `about` it keeps none:
 // the annotation says the effect by the transition's name.
 func TestBodilessEffectUnderAnAboutAnnotationStaysBodiless(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, about, transition string }{
 		{"send effect", "t::e", "transition t first a do action e send Alert() to op then b;"},
 		{"assignment effect", "t::e", "transition t first a do action e assign x := 5 then b;"},
@@ -195,6 +199,7 @@ func TestBodilessEffectUnderAnAboutAnnotationStaysBodiless(t *testing.T) {
 // An `about` annotation names the first member of a name alone, so a later member saying the same name
 // keeps its id in a body of its own, whatever kind of member it is.
 func TestMembersSharingANameKeepTheirOwnIDs(t *testing.T) {
+	t.Parallel()
 	const id = "@IdentityMetadata::ElementId { id = \"id-n2\"; }"
 	const about = "metadata : IdentityMetadata::ElementId about n { id = \"id-n1\"; }"
 	for _, tc := range []struct{ name, first, second string }{
@@ -235,6 +240,7 @@ func TestMembersSharingANameKeepTheirOwnIDs(t *testing.T) {
 // `about t::e` names an effect of the first transition called t alone, so an effect of a later transition
 // saying the same name keeps its id in a body of its own.
 func TestEffectsOfTransitionsSharingANameKeepTheirOwnIDs(t *testing.T) {
+	t.Parallel()
 	const src = "package R {\n    action def Act;\n    state def S {\n" +
 		"        metadata : IdentityMetadata::ElementId about t::e { id = \"id-e1\"; }\n        state a;\n        state b;\n" +
 		"        transition t first a do action e : Act then b;\n" +
@@ -288,6 +294,7 @@ func TestEffectsOfTransitionsSharingANameKeepTheirOwnIDs(t *testing.T) {
 // An if action has no body of its own for an identity annotation, so one whose name an earlier member
 // says, which `about` cannot reach, is refused rather than written under that member's id.
 func TestIfActionSharingANameWithADeclaredIDIsRefused(t *testing.T) {
+	t.Parallel()
 	const src = "package R {\n    action def A {\n        action n if true {\n            action k1;\n        }\n" +
 		"        action n if true {\n            action k2;\n        }\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
@@ -309,6 +316,7 @@ func TestIfActionSharingANameWithADeclaredIDIsRefused(t *testing.T) {
 // A graph that does not say an id was declared `about` its element, as one written before the graph
 // said so or one whose id was minted since, declares the id in the element's body.
 func TestIDNotSaidAboutItsElementIsDeclaredInItsBody(t *testing.T) {
+	t.Parallel()
 	const want = "    part def Wheel {\n        @IdentityMetadata::ElementId { id = \"w-1\"; }\n    }\n"
 	const src = "package P {\n    metadata : IdentityMetadata::ElementId about Wheel { id = \"w-1\"; }\n    part def Wheel;\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
@@ -331,6 +339,7 @@ func TestIDNotSaidAboutItsElementIsDeclaredInItsBody(t *testing.T) {
 // A graph written before it said an id was declared `about` its element, read with its source text, is
 // written back as that text has it: the id is still `about` the element, which gains no body.
 func TestSourceTextStandsWhereTheGraphDoesNotSayTheIDIsAboutItsElement(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n    metadata : IdentityMetadata::ElementId about Wheel { id = \"w-1\"; }\n    part def Wheel;\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -348,6 +357,7 @@ func TestSourceTextStandsWhereTheGraphDoesNotSayTheIDIsAboutItsElement(t *testin
 // An id declared `about` its element is written back `about` it, whatever the element is and whether or not it
 // has a body, so the graph of the notation read back states what the first one did, sysx:declaredIdAbout included.
 func TestIDDeclaredAboutItsElementIsAFixedPoint(t *testing.T) {
+	t.Parallel()
 	about := func(name string) string {
 		return "metadata : IdentityMetadata::ElementId about " + name + " { id = \"stable\"; }"
 	}

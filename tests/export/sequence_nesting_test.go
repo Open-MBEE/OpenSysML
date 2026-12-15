@@ -7,6 +7,7 @@ import (
 // TestSequenceOfThreeNestsItsCommaOperator pins `(a, b, c)` as the binary `,` of a and the `,`
 // of b and c (KerML 8.2.5.8.2), read back in one pair of parentheses with and without source text.
 func TestSequenceOfThreeNestsItsCommaOperator(t *testing.T) {
+	t.Parallel()
 	src := `package S {
     attribute s = (1, 2, 3);
     attribute n = (1, (2, 3));

@@ -11,6 +11,7 @@ import (
 
 // A binding's two ends are standard owned connector-end features.
 func TestBindingConnectorEndsAreStatedLikeSuccessionEnds(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def Car {\n        attribute a : Integer;\n        attribute b : Integer;\n        bind e3 ::> a = b;\n        succession first s1 ::> a then s2 ::> b;\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -53,6 +54,7 @@ func TestBindingConnectorEndsAreStatedLikeSuccessionEnds(t *testing.T) {
 // KerML writes binding ends after `of` with either ReferencesKeyword; the graph
 // keeps the spelling (sysx:endReferencesKeyword) so each end comes back as written.
 func TestKerMLBindingConnectorEndsCarryTheRoundTripWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	src := `package Corpus {
 	class A { feature x; }
 	class B { feature y; }
@@ -125,6 +127,7 @@ func TestKerMLBindingConnectorEndsCarryTheRoundTripWithoutSourceText(t *testing.
 // twice, an end named but relating no feature, a binding relating no ends —
 // rather than dropped or reported as a syntax error.
 func TestBindingEndsWithoutANotationAreRefused(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def Car {\n        attribute a : Integer;\n        attribute b : Integer;\n        bind e3 ::> a = b;\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -187,6 +190,7 @@ func TestBindingEndsWithoutANotationAreRefused(t *testing.T) {
 }
 
 func TestConnectorEndsAcceptInterimReferencesOnly(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def Car {\n        attribute a : Integer;\n        attribute b : Integer;\n        bind e3 ::> a = b;\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -219,6 +223,7 @@ func TestConnectorEndsAcceptInterimReferencesOnly(t *testing.T) {
 }
 
 func TestConnectorEndReferenceSubsettingDisagreementIsRefused(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def Car {\n        attribute a : Integer;\n        attribute b : Integer;\n        bind e3 ::> a = b;\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -238,6 +243,7 @@ func TestConnectorEndReferenceSubsettingDisagreementIsRefused(t *testing.T) {
 }
 
 func TestOwnershipOnlyThreeEndedConnectorDecodesAllEnds(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	part def Car {
 		part a;

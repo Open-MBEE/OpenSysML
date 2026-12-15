@@ -9,6 +9,7 @@ import (
 )
 
 func TestAPIJSONWriterPreservesNoncanonicalNumericLexicalValue(t *testing.T) {
+	t.Parallel()
 	subject := rdf.IRI(rdf.Expression + "literal-rational")
 	graph := rdf.NewGraphOf([]rdf.Triple{
 		{Subject: subject, Predicate: rdf.IRI(rdf.RDFType), Object: rdf.SysMLTerm("LiteralRational")},

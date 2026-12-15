@@ -209,6 +209,7 @@ func (g *normativeSchemaGap) record(schemas *normativeSchemas, element any) erro
 // TestAPIJSONNormativeSchema measures the api-json element form of every convert fixture against
 // the normative SysML.json (KerML 10.4.1, 10.4.5) and holds the gap, not yet zero, to a baseline.
 func TestAPIJSONNormativeSchema(t *testing.T) {
+	t.Parallel()
 	schemas := requireNormativeSchemas(t)
 	fixtures, err := filepath.Glob(filepath.Join("testdata", "convert", "*.sysml"))
 	if err != nil {
@@ -235,6 +236,7 @@ func TestAPIJSONNormativeSchema(t *testing.T) {
 // TestAPIJSONNormativeSchemaExternalForm measures the same form written from a graph an external
 // writer's element form was read into, which carries no semantic structure of the notation.
 func TestAPIJSONNormativeSchemaExternalForm(t *testing.T) {
+	t.Parallel()
 	schemas := requireNormativeSchemas(t)
 	measured := newNormativeSchemaGap()
 	for _, name := range externalFormFixtures(t) {

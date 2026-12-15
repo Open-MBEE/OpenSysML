@@ -39,6 +39,7 @@ func inputsOf(t *testing.T, g *rdf.Graph, feature, predicate string) []string {
 // An invocation lists under input and parameter the callee's `in` parameters no
 // argument binds — the callee's own feature — after the features it owns, the result last of those.
 func TestInvocationListsTheParametersNoArgumentBinds(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "unbound", unboundParameters)
 	for _, tc := range []struct {
 		feature   string
@@ -61,6 +62,7 @@ func TestInvocationListsTheParametersNoArgumentBinds(t *testing.T) {
 // A library function's unbound parameter is listed by the library's own identity:
 // `DurationOf(o)` leaves `Time::DurationOf::clock` to its default.
 func TestInvocationListsTheLibraryParameterNoArgumentBinds(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "clocked", `package Clocked {
 	private import Time::*;
 	occurrence o;
@@ -77,6 +79,7 @@ func TestInvocationListsTheLibraryParameterNoArgumentBinds(t *testing.T) {
 // The listed library parameters restate the callee's signature: the notation is
 // rebuilt from the graph alone and states the same graph again.
 func TestUnboundParametersSurviveTheRoundTrip(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("unbound.sysml", []byte(unboundParameters), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -151,6 +154,7 @@ const selectedCallee = `package Selected {
 // a requirement's unbound subject is its first input parameter; a value's call is read in the
 // feature's declaring scope, so a body member of the same name does not shadow the callee.
 func TestInvocationListsTheSelectedCalleesUnboundParameters(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "selected", selectedCallee)
 	for _, tc := range []struct {
 		feature   string

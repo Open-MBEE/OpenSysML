@@ -33,6 +33,7 @@ const indexedEndsSource = `package F3Idx {
 // as a standard end does and states the index as a sysx:endElement expression
 // node, which alone carries the `#( … )` back to notation.
 func TestIndexedConnectorEndsCarryTheirIndexAsSysxEndElement(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(indexedEndsSource), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -96,6 +97,7 @@ func TestIndexedConnectorEndsCarryTheirIndexAsSysxEndElement(t *testing.T) {
 // The API JSON element form keys the index under sysx:endElement on the end
 // and reads back to the same notation.
 func TestIndexedConnectorEndsRoundTripThroughAPIJSON(t *testing.T) {
+	t.Parallel()
 	doc, err := convert.Convert("m.sysml", []byte(indexedEndsSource), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatalf("to api-json: %v", err)
@@ -135,6 +137,7 @@ func TestIndexedConnectorEndsRoundTripThroughAPIJSON(t *testing.T) {
 // Derived endpoints name the feature the end reference-subsets, as reflection
 // derives it; the selector is on the end reached by the connectorEnd links.
 func TestIndexedConnectionKeepsStandardEndpointsAndCarriesTheSelector(t *testing.T) {
+	t.Parallel()
 	const src = `part def C {
 		port p[3];
 		port q;
@@ -255,6 +258,7 @@ func TestIndexedConnectionKeepsStandardEndpointsAndCarriesTheSelector(t *testing
 // The second end keeps its referenced feature on targetFeature too, while the
 // ordered connectorEnd links carry both selectors; the head reads back as written.
 func TestIndexedConnectionKeepsTheReferencedFeatureOnTargetFeature(t *testing.T) {
+	t.Parallel()
 	const src = `part def C {
 		port p[3];
 		port q[3];
@@ -312,6 +316,7 @@ func TestIndexedConnectionKeepsTheReferencedFeatureOnTargetFeature(t *testing.T)
 // A graph from another writer may name the defined end feature itself on a
 // derived connector property; it reads back as the same indexed connection.
 func TestIndexedConnectionReadsADerivedPropertyNamingItsEndFeature(t *testing.T) {
+	t.Parallel()
 	const src = `part def C { port p[3]; port q; connect p#(1) to q; }`
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -338,6 +343,7 @@ func TestIndexedConnectionReadsADerivedPropertyNamingItsEndFeature(t *testing.T)
 // A derived connector property naming an undefined expression IRI must be
 // refused; the narrow end-feature exception is only for graph-defined ends.
 func TestIndexedConnectionRefusesAnUndefinedEndReference(t *testing.T) {
+	t.Parallel()
 	const src = `part def C { port p[3]; port q; connect p#(1) to q; }`
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {

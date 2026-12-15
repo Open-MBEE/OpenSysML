@@ -12,6 +12,7 @@ import (
 // A connection or interface whose ends are declared in its body states them as its connectorEnd, and the
 // features they reference as relatedFeature, sourceFeature and targetFeature (KerML deriveConnectorRelatedFeature).
 func TestBodyDeclaredEndsAreConnectorEnds(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	port def Pd;
 	connection def C { end e1; end e2; }
@@ -101,6 +102,7 @@ func TestBodyDeclaredEndsAreConnectorEnds(t *testing.T) {
 // A succession with an end that does not resolve states the end that does at its own position: its
 // relatedFeature, and sourceFeature and source or targetFeature and target, in every form a succession is written in.
 func TestUnresolvedSuccessionEndStatesItsResolvedEndByPosition(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	action def A {
 		action b;
@@ -162,6 +164,7 @@ func TestUnresolvedSuccessionEndStatesItsResolvedEndByPosition(t *testing.T) {
 // A connection with an end that does not resolve states the end that does at its own position: a
 // resolved second end is its targetFeature and no sourceFeature, a resolved first end its sourceFeature.
 func TestUnresolvedConnectionEndStatesItsResolvedEndByPosition(t *testing.T) {
+	t.Parallel()
 	const src = `package Q {
         part def W {
             part a;
@@ -201,6 +204,7 @@ func TestUnresolvedConnectionEndStatesItsResolvedEndByPosition(t *testing.T) {
 // An n-ary connection with an end naming nothing relates its resolved ends at their own positions, as one
 // with every end resolved does: the first end's feature is its sourceFeature, the later ends' its targetFeature.
 func TestUnresolvedNaryConnectionEndRelatesResolvedEndsByPosition(t *testing.T) {
+	t.Parallel()
 	const src = `package Q {
         part def W {
             part a;
@@ -271,6 +275,7 @@ func TestUnresolvedNaryConnectionEndRelatesResolvedEndsByPosition(t *testing.T) 
 // A transition or succession whose target is a library member (`then done`) relates both of its ends: the
 // library element is linked, not left out as a name nothing declares would be.
 func TestLibraryTargetIsARelatedFeature(t *testing.T) {
+	t.Parallel()
 	const src = `package T {
 	state def S {
 		state a;

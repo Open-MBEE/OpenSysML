@@ -65,6 +65,7 @@ func graphOnlyRoundTrip(t *testing.T, name string, src []byte) (turtle, back []b
 // OwningMembership (KerML.xtext TypeFeatureMember), not a FeatureMembership, and
 // comes back as `member`; an ordinary `feature` keeps its FeatureMembership.
 func TestMemberFeatureIsAnOwningMembership(t *testing.T) {
+	t.Parallel()
 	turtle, back := graphOnlyRoundTrip(t, "m.kerml", []byte(memberFeatureModel))
 	graph := string(turtle)
 	for _, want := range []string{
@@ -106,6 +107,7 @@ func TestMemberFeatureIsAnOwningMembership(t *testing.T) {
 // inherited `startShot` shadows there, so it is written qualified and never as a
 // literal in place of the IRI the first graph held.
 func TestFeaturedByAnonymousPortionResolvesWhereWritten(t *testing.T) {
+	t.Parallel()
 	turtle, back := graphOnlyRoundTrip(t, "m.kerml", []byte(memberFeatureModel))
 	if !strings.Contains(string(back), "member feature CC1_startShot_snapshots redefines CC1_snapshots featured by CC1::startShot;\n") {
 		t.Errorf("the reference to the anonymous portion should be written qualified:\n%s", back)
@@ -126,6 +128,7 @@ func TestFeaturedByAnonymousPortionResolvesWhereWritten(t *testing.T) {
 
 // With its source text the model comes back byte for byte, as before.
 func TestMemberFeatureSourceTextRoundTripsUnchanged(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.kerml", []byte(memberFeatureModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -141,6 +144,7 @@ func TestMemberFeatureSourceTextRoundTripsUnchanged(t *testing.T) {
 
 // A `member` feature carries the visibility, the prefix `member` follows.
 func TestMemberFeatureKeepsItsVisibility(t *testing.T) {
+	t.Parallel()
 	src := "package T {\n    class C {\n        private member feature x;\n        protected member feature y :>> x;\n    }\n}\n"
 	_, back := graphOnlyRoundTrip(t, "m.kerml", []byte(src))
 	for _, want := range []string{"        private member feature x;\n", "        protected member feature y redefines x;\n"} {
@@ -154,6 +158,7 @@ func TestMemberFeatureKeepsItsVisibility(t *testing.T) {
 // as a body `member feature` when it was declared with the keyword; each form
 // comes back from the graph alone as the form it was.
 func TestCrossFeatureFormsComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     class Cart;
     class Product;
@@ -193,6 +198,7 @@ func TestCrossFeatureFormsComeBackFromTheGraphAlone(t *testing.T) {
 // SysML has no `member` keyword: a feature a SysML type owns through a plain
 // OwningMembership is refused rather than written as a feature of the type.
 func TestSysMLOwningMembershipFeatureIsRefused(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def Car {\n        attribute mass : Real;\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -220,6 +226,7 @@ func TestSysMLOwningMembershipFeatureIsRefused(t *testing.T) {
 // The pilot's TimeVaryingFeatures.kerml, the one corpus model whose triple set
 // moved on the graph-only round trip, now comes back from the graph alone.
 func TestTimeVaryingFeaturesComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	_, src := pilotCorpusModel(t, "kerml-examples/Variable Feature Examples/TimeVaryingFeatures.kerml")
 	_, back := graphOnlyRoundTrip(t, "TimeVaryingFeatures.kerml", src)
 	if strings.Count(string(back), "member feature") != strings.Count(string(src), "member feature") {

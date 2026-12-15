@@ -12,6 +12,7 @@ import (
 // A transition to `done` goes to the done its state inherits, States::StateAction::done, which redefines
 // Action's (KerML 1.0 §8.3.3.1.10): its target and its succession's related features state it (SysML 2.0 §8.3.18.9).
 func TestTransitionToDoneTargetsTheStatesDone(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	state def Machine { state s2; transition first s2 then done; }
 	state def Stated { state s2; succession first s2 then done; }
@@ -105,6 +106,7 @@ func TestTransitionToDoneTargetsTheStatesDone(t *testing.T) {
 // A state body's `then done;` after a state is a TargetTransitionUsage whose end references `done` by name
 // (SysML 2.0 §8.2.2.18.1): a transition to the done the state inherits, declaring no feature, unless the body declares one.
 func TestStateBodyThenDoneIsATransitionToTheStatesDone(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	state def M { state s2; then done; }
 	state def Stated { state s2; succession first s2 then done; }
@@ -205,6 +207,7 @@ func TestStateBodyThenDoneIsATransitionToTheStatesDone(t *testing.T) {
 // After `entry`, a state body's `then done;` is a succession the state owns whose target end, an unnamed
 // ReferenceUsage, references the done the state inherits (KerML 1.0 §8.3.4.5.3); it adds no `done` member to the body.
 func TestStateEntryThenDoneTargetsTheStatesDone(t *testing.T) {
+	t.Parallel()
 	bodies := map[string]string{
 		"entry":        "entry; then done;",
 		"entry action": "entry action e; then done;",

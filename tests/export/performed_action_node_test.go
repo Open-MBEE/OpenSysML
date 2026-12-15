@@ -13,6 +13,7 @@ import (
 // An action a `perform`, `entry`, `do` or `exit` introduces is a PerformActionUsage, so one written with a
 // statement owns the statement's node: the statement's metaclass is still an element of the graph.
 func TestPerformedActionNodeOwnsItsStatement(t *testing.T) {
+	t.Parallel()
 	statements := []struct{ name, text, metaclass string }{
 		{"assignment", "assign p.w := 1;", "AssignmentActionUsage"},
 		{"conditional", "if p.w > 0 {\n            action x;\n        }", "IfActionUsage"},
@@ -86,6 +87,7 @@ var statedMetaclass = regexp.MustCompile(`\n    a sysml:(\w+) ;`)
 // The runtime conformance models that perform a statement node convert back from a graph without
 // `sysx:sourceText` to notation stating the same elements, at a fixed point.
 func TestPerformedStatementConformanceModelsConvertBack(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{
 		"succession_join_predecessors", "succession_predecessors_fired", "state_portions",
 		"action_terminate_this_ends_part", "action_terminate_owner_before_lazy_part", "clock_do_action_while_token_waits",

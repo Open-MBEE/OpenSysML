@@ -11,6 +11,7 @@ import (
 // written beside it, so the notation built from the graph alone names the annotation's type from the
 // root namespace: read back, the annotation is the identity it was and the element keeps its id.
 func TestIdentityAnnotationReachesTheLibraryPastAShadowingName(t *testing.T) {
+	t.Parallel()
 	const (
 		id      = "11111111-2222-3333-4444-555555555555"
 		project = "    @$::IdentityMetadata::ProjectRef { projectId = \"proj-1\"; }\n"
@@ -88,6 +89,7 @@ func TestIdentityAnnotationReachesTheLibraryPastAShadowingName(t *testing.T) {
 // With nothing in the model named as the library package is, the annotations keep the spelling
 // relative to that package, a nested or library-qualified use of the name included.
 func TestIdentityAnnotationStaysPackageRelativeWithoutAShadowingName(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     @IdentityMetadata::ProjectRef { projectId = "proj-1"; }
     private import IdentityMetadata::*;
