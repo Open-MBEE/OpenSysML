@@ -8,6 +8,7 @@ import (
 // The element form answers a constructor's function as the reader does: Performances::Evaluation
 // (KerML 8.3.4.7.3), not the instantiated type the reader once answered, kept as a mapping value.
 func TestAPIJSONConstructorFunctionIsTheEvaluationTypingIt(t *testing.T) {
+	t.Parallel()
 	elements := apiJSONOf(t, `package P {
 	attribute def Sig { attribute g; }
 	attribute gain;

@@ -39,6 +39,7 @@ const swimlaneEditModel = `package Two {
 // A client that predates the fitted mark drags any lane and names only its performer. The
 // server cannot tell which lane that was, so it refuses rather than move another.
 func TestApplyModelEditRefusesAPerformerLayoutNamingNoLane(t *testing.T) {
+	t.Parallel()
 	for _, viewName := range []string{"Two::folded", "Two::unfolded"} {
 		t.Run(viewName, func(t *testing.T) {
 			s, docURI := renderServer(t, "two.sysml", swimlaneEditModel)
@@ -118,6 +119,7 @@ const nestedSwimlaneEditModel = `package F9 {
 // neither the rendering nor the lane. With lanes in several actions the server refuses it,
 // as it refuses the nested lane, which is drawn around its nodes there.
 func TestApplyModelEditRefusesAnInlinePerformerLayoutNamingNoLane(t *testing.T) {
+	t.Parallel()
 	const pseudo = "#action:F9::assemble"
 	s, docURI := renderServer(t, "f9.sysml", nestedSwimlaneEditModel)
 	drawn := render(t, s, docURI, pseudo)
@@ -190,6 +192,7 @@ func swimlanes(drawn *RenderResult) []RenderNode {
 // An action another document declares under the same qualified name is not the one the
 // rendering drew the lane in, and does not make the name of that one ambiguous.
 func TestApplyModelEditPlacesASwimlaneWhoseActionHasANamesake(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "two.sysml", swimlaneEditModel)
 	if err := s.DidOpen(context.Background(), &protocol.DidOpenTextDocumentParams{TextDocument: protocol.TextDocumentItem{
 		URI: testDocURI(t, "namesake.sysml"), LanguageID: "sysml", Version: 1, Text: "package Two { action runA { action other; } }\n",
@@ -216,6 +219,7 @@ const inheritedSwimlaneEditModel = `package Inh {
 // Two flows inheriting one nested action draw a lane each in a node of the same declaration.
 // The nodes around it tell them apart: only the first flow's lane is the one the Layout places.
 func TestApplyModelEditTellsInheritedSwimlanesApart(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "inh.sysml", inheritedSwimlaneEditModel)
 	drawn := render(t, s, docURI, "Inh::both")
 	lanes := swimlanes(drawn)
@@ -253,6 +257,7 @@ const unnamedHolderSwimlaneEditModel = `package K {
 // A lane drawn inside the lane of a performer with no name is still named by its nodes: the
 // one with no name is an empty name at its place.
 func TestApplyModelEditPlacesASwimlaneInsideAnUnnamedPerformersLane(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "k.sysml", unnamedHolderSwimlaneEditModel)
 	drawn := render(t, s, docURI, "K::v")
 	var lanes []RenderNode

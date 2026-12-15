@@ -1041,7 +1041,17 @@ information compartments: the view's `expose` lines at the top-right, its `filte
 the bottom-left, its comments and documentation at the bottom-right; an empty compartment is
 left out. DOT draws it as `subgraph cluster_frame` with the name as the cluster label and the
 three compartments as `frame_tr`, `frame_bl` and `frame_br` nodes ranked to the top and bottom
-(`dot.go` `openFrame`, `writeFrameCompartments`), draw.io as a `shape=umlFrame` with text cells
+(`dot.go` `openFrame`, `writeFrameCompartments`). A positioned drawing pins them instead
+(`layoutFrame`), each in a band of its own outside everything placed — the exposes above the
+drawing, under the frame's header line, the filters and annotations below it, below the strip of
+unplaced nodes when one is drawn — so no compartment is painted over a node; the frame is widened
+to hold its header and the compartments side by side, and two invisible, sizeless points,
+`frame_0` and `frame_1`, are pinned at opposite corners of its `bb`, because Graphviz draws a
+cluster round the nodes in it whatever `bb` it states. On a sized `Canvas` the frame is the
+canvas and a compartment stays at the canvas's corner while nothing is drawn there; a band is
+added outside the canvas only for a compartment a node, note, picture or route would lie under,
+or one the canvas is too low to hold clear of the compartment above it.
+draw.io draws the frame as a `shape=umlFrame` with text cells
 at the corners (`drawio.go` `writeFrame`), the VS Code canvas as the frame rectangle, its tab and
 its corner texts (`canvas.ts` `drawFrame`). PlantUML writes the frame as its `mainframe`, whose
 tab holds the name and, having no corner compartments, the information lines below it
@@ -1387,7 +1397,11 @@ digraph "PlantViews::placedView" {
   every edge at one of them and the containment edge a tree would draw to it, and a
   `// not represented:` notice counts them (`2 node(s) without a position, left undrawn, and 1
   edge(s) at them`), so nothing lands on a placed box — a migrated diagram's members the source
-  diagram never drew stay out of its picture. `Options.Unplaced = UnplacedStrip`
+  diagram never drew stay out of its picture. `Rendering.OmissionNotices` gives that notice for
+  any graph form without writing it, with the notice of a positioned tree's compartment rows when
+  they leave nodes undrawn, and `sysml -render` and `-render-all` report each on stderr with the
+  flag that draws the nodes (`note: 2 node(s) without a position, left undrawn, and 1 edge(s) at
+  them; -render-unplaced strip draws them`). `Options.Unplaced = UnplacedStrip`
   (`-render-unplaced strip` at the CLI, for `-render`, `-render-all` and the `dot` diagrams of a
   document) keeps them instead: each unplaced node not under another unplaced node (every one, in
   a tree) is boxed as an unpositioned node is — fitted to its label, or as a cluster round its

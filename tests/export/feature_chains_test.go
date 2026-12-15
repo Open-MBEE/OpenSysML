@@ -102,6 +102,7 @@ func featureChainingsOf(t *testing.T, byID map[string]map[string]any, chain map[
 // it belongs to, and keeps the derived chainingFeature list beside it; an end
 // of an interface is a PortUsage, of a connection a ReferenceUsage.
 func TestFeatureChainingEmission(t *testing.T) {
+	t.Parallel()
 	elements := apiJSON(t, filepath.Join("testdata", "convert", "feature_chains.sysml"))
 	byID := elementsByID(elements)
 	chains := chainFeatures(elements)
@@ -185,6 +186,7 @@ func TestFeatureChainingEmission(t *testing.T) {
 
 // An unresolved link omits the whole chain and reports why.
 func TestFeatureChainUnresolvedLinkIsOmitted(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "feature_chains_unresolved.sysml")
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -343,6 +345,7 @@ func TestFeatureChainReaderForms(t *testing.T) {
 // The same graph as Turtle round-trips the chains byte-identically once the
 // source text is gone.
 func TestFeatureChainTurtleRoundTrip(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "feature_chains.sysml")
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -364,6 +367,7 @@ func TestFeatureChainTurtleRoundTrip(t *testing.T) {
 // The toolkit's compact element form of the same model decodes to the chains
 // written as `a.b.c`.
 func TestToolkitFeatureChainsDecode(t *testing.T) {
+	t.Parallel()
 	toolkit, err := os.ReadFile(filepath.Join("testdata", "interchange", "feature_chains.toolkit.compact.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -387,6 +391,7 @@ func TestToolkitFeatureChainsDecode(t *testing.T) {
 // A FeatureChaining owned by a chain feature but stating no chainingFeature
 // link is malformed, not a shorter chain: the read refuses it by name.
 func TestFeatureChainMissingLinkRefused(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "feature_chains.sysml")
 	elements := apiJSON(t, path)
 	victim := ""
@@ -420,6 +425,7 @@ func TestFeatureChainMissingLinkRefused(t *testing.T) {
 // A graph deduplicates derived triples, so the ordered FeatureChaining
 // relationships are the source of repeated chainingFeature values.
 func TestFeatureChainRepeatedLink(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "feature_chains_repeated.sysml")
 	src, err := os.ReadFile(path)
 	if err != nil {

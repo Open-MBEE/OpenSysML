@@ -11,6 +11,7 @@ import (
 // Conversions share one library index; its semantic model memoizes, so reading
 // several element forms at once must not race on it (run under -race).
 func TestConcurrentAPIJSONReadsShareTheLibraryIndex(t *testing.T) {
+	t.Parallel()
 	sources := []string{
 		"package P {\n\tpart def V;\n\tpart car : V;\n}",
 		"package Q {\n\taction def Step;\n\taction def A {\n\t\taction a : Step;\n\t\tfirst start then a;\n\t}\n}",

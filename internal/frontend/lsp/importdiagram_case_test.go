@@ -181,6 +181,7 @@ func TestImportDiagramSteersACasesRolePerCase(t *testing.T) {
 // An inline import writes a moved or re-routed role as the panel does in no view: on the
 // declaration for the declaring case, in the body of the case it is drawn for otherwise.
 func TestImportDiagramInlineOfACasesInheritedRole(t *testing.T) {
+	t.Parallel()
 	edits := map[string]func(t *testing.T, document, id string, x float64) string{
 		"Layout%s { x = 777;":       moveCell,
 		"Route%s { points = (777, ": rerouteEdgeOf,
@@ -271,6 +272,7 @@ func TestImportDiagramInlineOverTheViewsOwnStatement(t *testing.T) {
 // A moved note about two cases' roles is imported whole: the import edits it by its own
 // declaration, through no one case.
 func TestImportDiagramMovesANoteAboutTwoCasesRoles(t *testing.T) {
+	t.Parallel()
 	const note = `metadata DiagramLayout::Note about Trip::driver, Commute::driver { text = "drives"; x = 10; y = 5; }`
 	src := strings.Replace(caseRoleModel(), "\t}\n}\n", "\t\t"+note+"\n\t}\n}\n", 1)
 	s, docURI := renderServer(t, "trips.sysml", src)
@@ -299,6 +301,7 @@ func TestImportDiagramMovesANoteAboutTwoCasesRoles(t *testing.T) {
 // An inline import of the declaring case's role leaves a view's statement about an inheriting
 // case's alone: the declaring case's node does not read it, so its edit goes beside the element.
 func TestImportDiagramInlineBesideAViewsStatementAboutAnInheritingCase(t *testing.T) {
+	t.Parallel()
 	src := strings.Replace(caseRoleModel("Trip::driver 1"), "\t}\n}\n",
 		"\t\tmetadata DiagramLayout::Route about Trip::driver { points = (1, 5, 1, 9); }\n\t}\n}\n", 1)
 	src = strings.Replace(src, "actor driver;", "actor driver { @DiagramLayout::Route { points = (2, 5, 2, 9); } }", 1)

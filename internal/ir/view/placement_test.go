@@ -239,3 +239,46 @@ func written(t *testing.T, r *Rendering, form Form) string {
 	}
 	return artifact
 }
+
+// OmissionNotices are the notices each graph form writes for the nodes it leaves
+// undrawn, and none where a form draws every node.
+func TestOmissionNoticesAreTheNoticesTheFormWrites(t *testing.T) {
+	const notice = "5 node(s) without a position, left undrawn, and 2 edge(s) at them"
+	graphForms := []Form{FormDot, FormMermaid, FormPlantUML, FormD2, FormDrawio}
+	for _, form := range graphForms {
+		got := partlyPlaced().OmissionNotices(form, Options{})
+		if !slices.Equal(got, []string{notice}) {
+			t.Errorf("%s: OmissionNotices = %q, want %q", form, got, notice)
+		}
+		if got := partlyPlaced().OmissionNotices(form, Options{Unplaced: UnplacedStrip}); got != nil {
+			t.Errorf("%s under UnplacedStrip: OmissionNotices = %q, want none", form, got)
+		}
+	}
+	if got := partlyPlaced().OmissionNotices(FormText, Options{}); got != nil {
+		t.Errorf("the text form omits no node: OmissionNotices = %q", got)
+	}
+	routed := partlyPlaced()
+	for _, root := range routed.Roots {
+		root.Geometry = nil
+	}
+	none := partlyPlaced()
+	for _, root := range none.Roots {
+		root.Geometry = nil
+	}
+	none.Edges[0].Route = nil
+	for _, r := range []*Rendering{partlyPlaced(), routed, none} {
+		for _, form := range graphForms {
+			artifact, err := r.Write(form)
+			if err != nil {
+				t.Fatalf("%s: %v", form, err)
+			}
+			got := r.OmissionNotices(form, Options{})
+			if strings.Contains(artifact, "left undrawn") != (len(got) == 1) || len(got) == 1 && !strings.Contains(artifact, got[0]) {
+				t.Errorf("%s: OmissionNotices = %q, which is not what the artifact writes:\n%s", form, got, artifact)
+			}
+		}
+	}
+	if got := none.OmissionNotices(FormDot, Options{}); got != nil {
+		t.Errorf("an unpositioned rendering omits no node: OmissionNotices = %q", got)
+	}
+}

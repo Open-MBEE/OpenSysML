@@ -33,6 +33,7 @@ const flowEndModel = `package F {
 // and an owned FlowFeature redefining the last one. Every form comes back from
 // the graph alone as written.
 func TestFlowEndsAreFlowEnds(t *testing.T) {
+	t.Parallel()
 	turtle, back := graphOnlyRoundTrip(t, "f.sysml", []byte(flowEndModel))
 	graph := string(turtle)
 	for _, want := range []string{
@@ -67,6 +68,7 @@ func TestFlowEndsAreFlowEnds(t *testing.T) {
 // the graph alone, so it still names what it named: a flow's end, and a
 // connection's end chain the same way (review finding).
 func TestShadowedEndChainsKeepTheirTargets(t *testing.T) {
+	t.Parallel()
 	const model = `package S {
     item def Fuel;
     part def Tank { out item fuel : Fuel; }
@@ -94,6 +96,7 @@ func TestShadowedEndChainsKeepTheirTargets(t *testing.T) {
 // A FlowEnd that owns its FlowFeature only through the FeatureMembership, with
 // no ownedFeature stated, still reads back (review finding).
 func TestFlowEndFeatureFoundThroughItsMembership(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("f.sysml", []byte(flowEndModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
@@ -127,6 +130,7 @@ func TestFlowEndFeatureFoundThroughItsMembership(t *testing.T) {
 // refused, not written by a name that reads as another feature: with `A::t`
 // made private in the graph, `t.fuel` in B would connect `B::t` (review finding).
 func TestUnreachableFlowEndRootIsRefused(t *testing.T) {
+	t.Parallel()
 	const model = `package S {
     item def Fuel;
     part def Tank { out item fuel : Fuel; }

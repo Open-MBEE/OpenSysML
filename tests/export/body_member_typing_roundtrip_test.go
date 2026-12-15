@@ -5,6 +5,7 @@ import "testing"
 // A typed member opening an expression body is written `defined by`; as `a : T;`
 // it would read back as the body's shorthand parameter.
 func TestBodyMemberTypingRoundTripsWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     calc def F {
         in f;
@@ -41,6 +42,7 @@ func TestBodyMemberTypingRoundTripsWithoutSourceText(t *testing.T) {
 }
 
 func TestKerMLBodyMemberTypingRoundTripsWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     function F {
         in f;

@@ -23,6 +23,7 @@ const bigIntegerModel = `package P {
 // its full decimal and comes back as the same Integer, with and without the
 // source text.
 func TestBigIntegerLiteralsRoundTripThroughRDF(t *testing.T) {
+	t.Parallel()
 	turtle := roundTripsExactly(t, bigIntegerModel)
 	for _, want := range []string{
 		`"123456789012345678901234567890"^^xsd:integer`,

@@ -11,6 +11,7 @@ import (
 // A connector with one end that resolves to nothing relates the end that does, at the position it was written
 // at, whatever its kind and named or not: relatedFeature is derived end by end (KerML 8.3.4.5.3).
 func TestConnectorWithUnresolvedEndRelatesItsResolvedEnd(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	part def Structure {
 		part a; part b;

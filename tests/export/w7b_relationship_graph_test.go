@@ -80,6 +80,7 @@ func kermlTurtleOf(t *testing.T, name, src string) *rdf.Graph {
 // relationship element existed, the two ends were two same-kind relationships of
 // an anonymous usage and the graph said the relationship specialized both.
 func TestKeywordFirstSpecializationDescribesTheSameGraph(t *testing.T) {
+	t.Parallel()
 	keywordFirst := kermlTurtleOf(t, "keyword-first.kerml", `package P {
     classifier A;
     classifier B;
@@ -102,6 +103,7 @@ func TestKeywordFirstSpecializationDescribesTheSameGraph(t *testing.T) {
 // TestKeywordFirstRelationshipEndsAreOrdered pins the ordered ends of each
 // keyword-first form, which is what makes source and target queryable.
 func TestKeywordFirstRelationshipEndsAreOrdered(t *testing.T) {
+	t.Parallel()
 	g := kermlTurtleOf(t, "ends.kerml", `package P {
     classifier A;
     classifier B;
@@ -141,6 +143,7 @@ func TestKeywordFirstRelationshipEndsAreOrdered(t *testing.T) {
 // A relationship member is owned through an OwningMembership, so the graph
 // must carry on that membership the keyword it wraps.
 func TestKeywordFirstRelationshipKeepsItsVisibility(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     classifier A;
     classifier B;
@@ -168,6 +171,7 @@ func TestKeywordFirstRelationshipKeepsItsVisibility(t *testing.T) {
 // TestKeywordFirstRelationshipRoundTrips checks the graph is enough to write the
 // notation back, ends included.
 func TestKeywordFirstRelationshipRoundTrips(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     classifier A;
     classifier B;
@@ -208,6 +212,7 @@ const disjoiningSrc = `package P {
 // TestDisjoiningRoundTripsFromTheGraphAlone requires the ordered ends of a
 // Disjoining, not the source text, to carry `disjoint X from Y` back to notation.
 func TestDisjoiningRoundTripsFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	first, err := convert.Convert("disjoining.kerml", []byte(disjoiningSrc), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -231,6 +236,7 @@ func TestDisjoiningRoundTripsFromTheGraphAlone(t *testing.T) {
 // graph and expects the notation to swap its ends: which type is disjoined from
 // which is stated by the graph, not recovered from the text.
 func TestDisjoiningOrientationIsLoadBearing(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("disjoining.kerml", []byte(disjoiningSrc), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -258,6 +264,7 @@ func TestDisjoiningOrientationIsLoadBearing(t *testing.T) {
 // The declaration clause `disjoint from B` is one Disjoining the declared type owns, beside
 // its `disjointFrom`, and is written back as the clause, not as a `disjoining` member.
 func TestDisjoiningClauseIsOwnedByItsDeclaration(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     classifier A;
     classifier B;

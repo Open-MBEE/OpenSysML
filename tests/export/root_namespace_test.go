@@ -76,6 +76,7 @@ func rootRefs(t *testing.T, raw json.RawMessage) []string {
 // unowned Namespace whose OwningMembership owns the top-level package, the
 // package pointing back through owner/owningRelationship/owningMembership.
 func TestAPIJSONRootNamespaceShape(t *testing.T) {
+	t.Parallel()
 	for _, form := range []struct {
 		name string
 		id   export.IDForm
@@ -145,6 +146,7 @@ func TestAPIJSONRootNamespaceShape(t *testing.T) {
 // Two top-level members share one root Namespace, one OwningMembership each,
 // in document order.
 func TestAPIJSONRootNamespaceOwnsEveryRoot(t *testing.T) {
+	t.Parallel()
 	out, err := convert.Convert("pq.sysml", []byte(rootNamespaceTwoRoots), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatal(err)
@@ -176,6 +178,7 @@ func TestAPIJSONRootNamespaceOwnsEveryRoot(t *testing.T) {
 // forms, reading the element form yields the same graph Turtle carries (no
 // root Namespace), and writing that graph back reproduces the wrapper.
 func TestAPIJSONRootNamespaceTransparent(t *testing.T) {
+	t.Parallel()
 	for _, model := range []string{rootNamespaceModel, rootNamespaceTwoRoots} {
 		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
 			document, err := convert.ConvertWith("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{ID: id, InheritedMembers: true})
@@ -227,6 +230,7 @@ const rootNamespaceAnonymous = `namespace {
 // wrapper: it survives both round trips, wrapped once in the element form.
 // `namespace` is KerML notation, so the source is a `.kerml` file.
 func TestAPIJSONRootNamespaceKeepsAuthoredAnonymousNamespace(t *testing.T) {
+	t.Parallel()
 	for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
 		document, err := convert.ConvertWith("m.kerml", []byte(rootNamespaceAnonymous), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{ID: id})
 		if err != nil {
@@ -264,6 +268,7 @@ func TestAPIJSONRootNamespaceKeepsAuthoredAnonymousNamespace(t *testing.T) {
 
 // A document that already carries the pilot's wrapper is not wrapped twice.
 func TestAPIJSONRootNamespaceNotDoubled(t *testing.T) {
+	t.Parallel()
 	src, err := os.ReadFile(filepath.Join("testdata", "interchange", "p10.toolkit.compact.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -307,6 +312,7 @@ package P_om {
 // minted root ids in both id forms: every @id is unique and every element
 // keeps a single @type.
 func TestAPIJSONRootNamespaceIdsDoNotCollideWithNames(t *testing.T) {
+	t.Parallel()
 	for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
 		document, err := convert.ConvertWith("m.sysml", []byte(rootNamespaceSuffixNames), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{ID: id})
 		if err != nil {
@@ -327,6 +333,7 @@ func TestAPIJSONRootNamespaceIdsDoNotCollideWithNames(t *testing.T) {
 // `P`, `P_ns` and `P_om` are wrapped without merging any subject, and the
 // minted ids are the same on every run.
 func TestAPIJSONRootNamespaceIdsDoNotCollideWithForeignIds(t *testing.T) {
+	t.Parallel()
 	foreign := []byte(`[
 {"@type":"Package","@id":"P","declaredName":"P"},
 {"@type":"Package","@id":"P_ns","declaredName":"Q"},

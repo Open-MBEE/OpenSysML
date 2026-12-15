@@ -17,6 +17,7 @@ const spacedModel = "package P {\n    part def A ;\n    part x : Strat ;\n    pa
 // An unresolved reference is highlighted over its name alone, not over the
 // whitespace before the `;` or `{` that follows it.
 func TestPublishedDiagnosticRangesEndAtTheName(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	fc := &fakeClient{}
@@ -51,6 +52,7 @@ func TestPublishedDiagnosticRangesEndAtTheName(t *testing.T) {
 // Rename rewrites each name in place and References ranges over each use's
 // name and the declaration's own text, leaving the spacing around them untouched.
 func TestRenameAndReferencesKeepSurroundingSpace(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/rename_spaced.sysml", spacedModel)
 

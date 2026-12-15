@@ -31,6 +31,7 @@ const crossFeatures = `package Crossing {
 // The `[m]` an end writes ahead of its kind keyword is its cross feature's, so
 // the graph carries it on a feature the end owns, never as the end's own bounds.
 func TestCrossFeatureIsAFeatureTheEndOwns(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "crossing", crossFeatures)
 	elmt := func(name string) string { return rdf.ElementIRI(name).Value }
 	end := elmt("Crossing::C::x")
@@ -79,6 +80,7 @@ func TestCrossFeatureIsAFeatureTheEndOwns(t *testing.T) {
 }
 
 func TestCrossFeatureNameTakenByBodyMemberRoundTrips(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	part def A;
 	connection def C {
@@ -108,6 +110,7 @@ func TestCrossFeatureNameTakenByBodyMemberRoundTrips(t *testing.T) {
 // Without the source text, the structural triples alone write every cross
 // feature back where it was declared, in both notations.
 func TestCrossFeaturesComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	back := toNotation(t, withoutTriples(t, idTurtle(t, crossFeatures), "sysx:sourceText"))
 	if back != crossFeatures {
 		t.Errorf("cross features were not rebuilt from the graph:\n--- want ---\n%s--- got ---\n%s", crossFeatures, back)
@@ -159,6 +162,7 @@ const crossFeatureWithID = `package Crossing {
 // A cross feature's declared id is written as an `about` annotation in the body
 // of the end that owns it, the head having no place for one, from the graph alone.
 func TestCrossFeatureIDComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, crossFeatureWithID)
 	g, err := rdf.ParseTurtle(turtle)
 	if err != nil {
@@ -173,6 +177,7 @@ func TestCrossFeatureIDComesBackFromTheGraphAlone(t *testing.T) {
 // A cross feature declaring only a short name is annotated `about` that short
 // name, which the end's body looks up as it does a name.
 func TestShortNamedCrossFeatureIDComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	const src = `package Crossing {
     part def A;
     part def B;
@@ -195,6 +200,7 @@ func TestShortNamedCrossFeatureIDComesBackFromTheGraphAlone(t *testing.T) {
 // A cross feature the graph gives a body has no notation: the head of its end
 // holds no body, so the conversion is refused rather than dropping it.
 func TestCrossFeatureWithABodyIsRefused(t *testing.T) {
+	t.Parallel()
 	stripped := string(withoutSourceText(t, idTurtle(t, crossFeatureWithID)))
 	const head = "    sysml:declaredName \"x1\" ;\n"
 	if !strings.Contains(stripped, head) {
@@ -215,6 +221,7 @@ func TestCrossFeatureWithABodyIsRefused(t *testing.T) {
 // A cross feature's prefix is stated on the cross feature, never on the end,
 // and comes back from the structural triples alone.
 func TestCrossFeaturePrefixComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	sysml := `package Crossing {
     part def A;
     part def B;
@@ -291,6 +298,7 @@ func TestCrossFeaturePrefixComesBackFromTheGraphAlone(t *testing.T) {
 // `ordered` and `nonunique` after a cross feature's multiplicity are stated on
 // the cross feature, never on the end, and come back from the graph alone.
 func TestCrossFeatureOrderingComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	sysml := `package Crossing {
     part def A;
     part def B;

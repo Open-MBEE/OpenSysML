@@ -33,6 +33,7 @@ func anonymousFixture(t *testing.T, name string) []byte {
 // TestAnonymousKeywordsAreTypedWhereTheVocabularyStatesThem pins which fact carries
 // each anonymous keyword: a typed one where the vocabulary has it, else the spelling.
 func TestAnonymousKeywordsAreTypedWhereTheVocabularyStatesThem(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		fixture       string
 		want, forbade []string
@@ -86,6 +87,7 @@ func TestAnonymousKeywordsAreTypedWhereTheVocabularyStatesThem(t *testing.T) {
 // TestAnonymousKeywordsComeBackFromTheTypedFactsAlone strips the spelling too: the
 // typed facts spell the long form (or the `feature` a KerML Feature is) and the graph holds.
 func TestAnonymousKeywordsComeBackFromTheTypedFactsAlone(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		fixture string
 		want    []string
@@ -132,6 +134,7 @@ func TestAnonymousKeywordsComeBackFromTheTypedFactsAlone(t *testing.T) {
 // TestContradictoryKeywordGraphsAreRefused corrupts the typed fact under an anonymous
 // keyword: the decoder refuses rather than spelling the canonical keyword.
 func TestContradictoryKeywordGraphsAreRefused(t *testing.T) {
+	t.Parallel()
 	snapshot := "    sysx:declaredKeyword \"snapshot\" ;\n    sysml:isPortion \"true\"^^xsd:boolean ;\n    sysml:portionKind \"snapshot\" ;\n    sysml:redefines elmt:ed80d442-d498-5236-96ae-71a8a52531d2 ;"
 	event := "    a sysml:EventOccurrenceUsage ;\n    sysx:positionalName \"AnonymousEvents::Sender::@1\" ;"
 	asserted := "    a sysml:AssertConstraintUsage ;\n    sysx:positionalName \"AnonymousAssertions::Vehicle::@2\" ;"

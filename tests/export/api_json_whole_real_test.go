@@ -13,6 +13,7 @@ import (
 // alone hands a real stated as 899.0 back as 899: it is read as the real its
 // property takes, and an integer property's 899 stays an integer.
 func TestReadAPIJSONWholeNumberOfARealProperty(t *testing.T) {
+	t.Parallel()
 	graph, err := export.ReadAPIJSON([]byte(`[
 		{"@type": "LiteralRational", "@id": "real", "value": 899},
 		{"@type": "LiteralRational", "@id": "negative", "value": -3},
@@ -33,6 +34,7 @@ func TestReadAPIJSONWholeNumberOfARealProperty(t *testing.T) {
 }
 
 func TestAPIJSONWithoutSysxKeepsAWholeReal(t *testing.T) {
+	t.Parallel()
 	const model = `package Mission {
     part def Rover {
         attribute mass : ScalarValues::Real = 899.0;

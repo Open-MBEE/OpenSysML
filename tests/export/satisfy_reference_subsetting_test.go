@@ -27,6 +27,7 @@ const satisfyReferenceModel = `package P {
 // TestSatisfyReferenceIsTheOneReferenceSubsetting pins SysML v2 §8.2.2.21.2 and KerML §8.3.3.3.9: the
 // requirement named is the usage's one ReferenceSubsetting, a specialization after it a Subsetting.
 func TestSatisfyReferenceIsTheOneReferenceSubsetting(t *testing.T) {
+	t.Parallel()
 	turtle, back := graphOnlyRoundTrip(t, "p.sysml", []byte(satisfyReferenceModel))
 	graph := string(turtle)
 	if got := strings.Count(graph, "a sysml:ReferenceSubsetting ;"); got != 3 {

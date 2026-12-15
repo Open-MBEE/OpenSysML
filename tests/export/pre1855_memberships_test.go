@@ -13,6 +13,7 @@ import (
 // Turtle written before the writer stated a Membership's ends and names reads back
 // from its source text untouched; a memberName the graph states differently demotes.
 func TestPre1855MembershipsKeepVerbatimText(t *testing.T) {
+	t.Parallel()
 	turtle, err := os.ReadFile(filepath.Join("testdata", "pre1855_memberships.ttl"))
 	if err != nil {
 		t.Fatal(err)

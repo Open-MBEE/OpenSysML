@@ -10,6 +10,7 @@ import (
 // The succession a transition owns states its relationship ends as the pilot derives them — the
 // transition's source and target — for a `transition`, a state body's `then x;` and a guarded target.
 func TestTransitionSuccessionStatesItsRelationshipEnds(t *testing.T) {
+	t.Parallel()
 	const model = `package P {
     state def S {
         state idle;
@@ -71,6 +72,7 @@ func TestTransitionSuccessionStatesItsRelationshipEnds(t *testing.T) {
 // A `then x;` after an unnamed state redefinition beside the state it is named for leaves the
 // redefinition, the member before it by position; a guarded `if g then x;` after a state leaves that state.
 func TestTransitionAfterUnnamedRedefinitionLeavesTheRedefinition(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n    state def Base {\n        state walk;\n    }\n    state def A specializes Base {\n        state walk;\n" +
 		"        state redefines walk;\n        then busy;\n        state busy;\n        if true then walk;\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)

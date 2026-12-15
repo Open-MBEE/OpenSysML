@@ -45,6 +45,7 @@ func impliedForms(t *testing.T, name, text string) (without, with map[string]map
 // A relationship the model implies takes no derived value away: what an element answers for
 // these properties without the implied relationships it answers with them (issue #2415).
 func TestImpliedRelationshipsKeepDerivedValues(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, file, text, metaclass string
 		properties                  []string
@@ -167,6 +168,7 @@ package ClientA {
 // feature inherits is stated without the implied relationships and with them; with the name
 // unresolved, what it inherits through that Redefinition is not known and stays unstated.
 func TestImpliedRelationshipsRefuseThroughAnUnresolvedType(t *testing.T) {
+	t.Parallel()
 	properties := []string{"feature", "inheritedFeature", "featureMembership", "member"}
 	cases := []struct {
 		name, file, declaration, text, id string

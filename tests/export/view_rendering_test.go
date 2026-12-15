@@ -25,6 +25,7 @@ const viewRenderingModel = `package Views {
 // Views::ByReference::tree with sysml:name and no declaredName, and the API
 // element form carries the same name; it reads back as written.
 func TestViewRenderingReferenceIsNamedByTheRendering(t *testing.T) {
+	t.Parallel()
 	turtle, back := graphOnlyRoundTrip(t, "m.sysml", []byte(viewRenderingModel))
 	graph := string(turtle)
 	for _, want := range []string{
@@ -95,6 +96,7 @@ func TestViewRenderingReferenceIsNamedByTheRendering(t *testing.T) {
 // effectively named member before it by position: its references still read
 // back, the member being matched by the name that graph gave it.
 func TestOlderGraphKeyingALaterDeclarationByItsNameReadsBack(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     action def M;
     action a;

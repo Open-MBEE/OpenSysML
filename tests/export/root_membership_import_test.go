@@ -46,6 +46,7 @@ var rootMembershipImports = []struct {
 // An import of a root's membership reads back in a model of several documents, in either id form:
 // the graph leaves the root's membership out, and the import still names the root.
 func TestMembershipImportOfRootReadsBackInModelOfSeveralDocuments(t *testing.T) {
+	t.Parallel()
 	for _, tc := range rootMembershipImports {
 		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
 			t.Run(tc.name+"/"+idFormName(id), func(t *testing.T) {
@@ -82,6 +83,7 @@ func TestMembershipImportOfRootReadsBackInModelOfSeveralDocuments(t *testing.T) 
 // API JSON whose root memberships carry ids of the writer's own choosing still imports the root
 // each membership owns, also where one's id is the id this project mints for another root.
 func TestMembershipImportOfRootFollowsForeignMembershipIDs(t *testing.T) {
+	t.Parallel()
 	documents := []string{
 		"a.sysml", "package P {\n    part a;\n}\npackage R {\n    part b;\n}\npackage Q {\n    private import P;\n}\n",
 		"b.sysml", "package Other {\n    part p;\n}\n",
@@ -165,6 +167,7 @@ func rootMembershipIDs(t *testing.T, elements []map[string]any) []string {
 // does, whichever property refers to one: a single reference, a collection of one and an ordered
 // collection of several, in both id forms, written on as notation, API JSON and Turtle.
 func TestForeignRootMembershipIDsReadAsMintedOnes(t *testing.T) {
+	t.Parallel()
 	foreignIDs := map[string]func(ids []string, i int) string{
 		"fresh uuids": func(_ []string, i int) string { return fmt.Sprintf("11111111-2222-3333-4444-%012d", i) },
 		"rotated":     func(ids []string, i int) string { return ids[(i+1)%len(ids)] },

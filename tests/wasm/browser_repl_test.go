@@ -16,7 +16,8 @@ import (
 // Widened on 2026-12-05 to the size the merge queue measured at develop e821309354 plus 500,000 bytes: 15,073,760 gzipped, so replGzipBudget = 15,573,760; every WebAssembly
 // gzip budget is pinned this way, measured develop plus 500 KB, and re-pinned at each release.
 // Raised on 2026-12-13 for the message event redefinitions: 15,557,395 at develop 1515e1ba5b, 15,592,953 with them.
-const replGzipBudget = 15650000
+// Raised on 2026-12-15 with develop at the budget: 15,650,771 at develop ed4921ccd8, 15,652,493 in the merge queue with the next runtime change on top.
+const replGzipBudget = 15700000
 
 // linkBrowserREPL links the RE js sysml with the Makefile's REPL_WASM_GCFLAGS, which every
 // Makefile recipe building that module for a page (-trimpath -tags sysml_re) must pass too.

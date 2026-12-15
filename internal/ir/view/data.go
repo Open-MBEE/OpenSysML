@@ -96,6 +96,12 @@ type NodeData struct {
 	Fitted bool
 }
 
+// DrawnForPerformer reports a node standing for a performer of what it is drawn in, a
+// swimlane or a `performed by` row: no member of it, and no owner of what it holds.
+func (n NodeData) DrawnForPerformer() bool {
+	return n.Kind == swimlaneKind || n.Kind == performedByRowKind
+}
+
 // EdgeData is one edge of a rendering, joining two node IDs.
 type EdgeData struct {
 	// ElementID is the declared connection's durable identity, the EffectiveID

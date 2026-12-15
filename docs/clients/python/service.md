@@ -151,7 +151,9 @@ python client/python/scripts/bench_latency.py --iterations 200
 Parsing costs more than querying a parsed result because parsing loads the
 standard library into a fresh symbol index and runs semantic passes. Reuse a
 `Connection`, parse once, query through the returned model, and batch related
-requests. The service cache holds 100 models and evicts the least-recently
+requests: one [document query](queries.md#reading-many-values-in-one-call)
+reads many values in a single request, where `eval` takes one request per
+value. The service cache holds 100 models and evicts the least-recently
 used; converting reparses its input rather than using the `load` cache.
 
 This is a request/response service, not a hard real-time engine. Runtime step

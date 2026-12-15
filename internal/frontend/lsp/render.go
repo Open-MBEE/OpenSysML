@@ -783,14 +783,20 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 				n.Owners = owners
 				n.DeclaredHere = declaring.Name == name
 				n.PlacedAs = s.placedAs(snapshot, node.InheritedBy, sym)
-				if held := holders[node.Parent]; n.PlacedAs == nil && held.sym != nil && sym.Owner() != nil &&
+				held := holders[node.Parent]
+				if n.PlacedAs == nil && !node.DrawnForPerformer() && held.sym != nil && sym.Owner() != nil &&
 					(held.through || !held.sym.Kind.IsDefinition() && sym.Owner().Decl != held.sym.Decl) {
 					// A member drawn in a usage inheriting it, or in one placed so, is that usage's, not every usage's.
 					n.PlacedAs = &RenderMember{Target: held.path + "::" + source.QualifiedNameOf([]string{sym.Name}), Origin: held.origin}
 				}
-				holders[node.ID] = heldNode{sym: sym, path: n.FQN, origin: n.Origin}
-				if n.PlacedAs != nil {
+				switch {
+				case node.DrawnForPerformer():
+					// A performer is no owner of what its lane holds: that is named through what holds the lane.
+					holders[node.ID] = held
+				case n.PlacedAs != nil:
 					holders[node.ID] = heldNode{sym: sym, path: n.PlacedAs.Target, origin: n.PlacedAs.Origin, through: true}
+				default:
+					holders[node.ID] = heldNode{sym: sym, path: n.FQN, origin: n.Origin}
 				}
 				if out.Palette != nil && n.DeclaredHere {
 					out.Palette.confine(n.Notation)

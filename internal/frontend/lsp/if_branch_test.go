@@ -35,6 +35,7 @@ const ifBranchSource = `package P {
 // body's declaration must be reachable through the scope the branch owns rather
 // than being swallowed by the enclosing action definition.
 func TestHoverBranchLocalDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/if_branch_hover.sysml").FsPath()
@@ -65,6 +66,7 @@ func TestHoverBranchLocalDeclaration(t *testing.T) {
 // declaration, not on the like-named declaration of the sibling branch or of
 // the enclosing package.
 func TestDefinitionBranchLocalDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/if_branch_def.sysml").FsPath()
@@ -105,6 +107,7 @@ func TestDefinitionBranchLocalDeclaration(t *testing.T) {
 // Renaming from a branch-local declaration must rewrite that branch's uses and
 // leave the sibling branch and the enclosing package's like-named action alone.
 func TestRenameBranchLocalDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/if_branch_rename.sysml", ifBranchSource)
 
@@ -122,6 +125,7 @@ func TestRenameBranchLocalDeclaration(t *testing.T) {
 
 // Renaming from a use inside a branch must edit that branch's declaration.
 func TestRenameBranchLocalFromUse(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/if_branch_rename_use.sysml", ifBranchSource)
 

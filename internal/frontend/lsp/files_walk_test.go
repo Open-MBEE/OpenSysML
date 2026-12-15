@@ -13,6 +13,7 @@ import (
 // The walk over an installed project stops at a project nested in it; the
 // walk over a workspace folder does not.
 func TestWalkFolderStopsWhereAsked(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	for name, content := range map[string]string{
 		project.ProjectFile:                     `{"name": "widgets", "version": "1.0.0"}`,

@@ -890,6 +890,23 @@ $ sysml cookbook.sysml -run-query "Cookbook::MassBudget root=Cookbook::telescope
   ...
 ```
 
+In both `expression` and `cell`, dividing two Integers gives an exact Rational.
+For example, if `row.count` is `2`, then `row.count / 3` is `2/3` and
+`row.count / 3 == 0` is false. Equality compares Integers, Rationals and
+decimal literals exactly, so `2 / 3 == 0.6666666666666666` is also false.
+Decimal literals retain their exact value through arithmetic, collection
+bindings and nested comparisons. For example, `exists` and `includes`
+agree on membership. A supplied Real still widens the comparison to Real.
+Scaling an exact quantity also keeps the decimal exact. For a mass of
+`3 [kg]`, `(row.mass * 0.1) / row.mass == 0.1` is true.
+A decimal column projects as Real, rounding once at the output. `Differ`
+compares those projected values, including when they are keys. A decimal
+outside the Real range fails at projection or on entering Real arithmetic.
+
+A traversal's `maxDepth` requires an Integer. Even when `row.count` is `4`,
+`row.count / 2` is a Rational. Supply an Integer depth such as `maxDepth = 2`
+or pass the depth as an Integer query parameter.
+
 Feature references name the declaring definition (`Subsystem::mass`,
 `Element::name`); a row element that lacks the feature makes the expression
 fail with a typed error naming the query, column and row — unless a `??`

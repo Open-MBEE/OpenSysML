@@ -94,9 +94,13 @@ func (c *compiler) compileCellOperand(query, owner *symbols.Symbol, node ast.Nod
 	if err != nil {
 		return typedExpression{}, true, err
 	}
+	typ := kind.element
+	if typ == nil {
+		typ = c.model.ScalarSymbol(kind.prim)
+	}
 	return typedExpression{
 		expression:   compiled,
-		types:        symbolSlice(kind.element),
+		types:        symbolSlice(typ),
 		multiplicity: compiled.multiplicity,
 	}, true, nil
 }
@@ -301,9 +305,13 @@ func (c *compiler) compileCollection(
 		if len(expression.Args) != 1 {
 			return Expression{}, columnType{}, fail("it takes one argument")
 		}
-		value, _, err := c.compileColumnExpression(query, owner, column, expression.Args[0], row)
+		value, valueKind, err := c.compileColumnExpression(query, owner, column, expression.Args[0], row)
 		if err != nil {
 			return Expression{}, columnType{}, err
+		}
+		// A mixed sequence has no single known type for head or last.
+		if function.operation == "including" && kind != valueKind {
+			kind = columnType{}
 		}
 		arguments = append(arguments, Argument{Name: "value", Value: value})
 	default:

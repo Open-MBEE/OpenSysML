@@ -10,6 +10,7 @@ import (
 // The empty unrestricted name is a name (KerML 1.1 §8.2.2.3): the element states
 // it, is identified by it and is qualified by its escaped form (§8.3.2.1.2).
 func TestAPIJSONEmptyNameIsAName(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "empty_names.sysml")
 	source, err := os.ReadFile(path)
 	if err != nil {

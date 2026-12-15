@@ -31,6 +31,7 @@ func wantRefusal(t *testing.T, msg string, want ...string) {
 }
 
 func TestRenameRefusesSiblingLongName(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/collide_long.sysml",
 		"package P {\n\tpart def A;\n\tpart def B;\n\tpart a : A;\n}\n")
@@ -39,6 +40,7 @@ func TestRenameRefusesSiblingLongName(t *testing.T) {
 }
 
 func TestRenameRefusesSiblingShortName(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/collide_short.sysml",
 		"package P {\n\tpart def A;\n\tpart def <b> Bee;\n\tpart a : A;\n}\n")
@@ -47,6 +49,7 @@ func TestRenameRefusesSiblingShortName(t *testing.T) {
 }
 
 func TestRenameRefusesShortNameOntoTakenName(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n\tpart def <a> Alpha;\n\tpart def <b> Beta;\n\tpart def Gamma;\n\tpart x : a;\n}\n"
 	for _, tt := range []struct{ newName, means string }{
 		{"Gamma", "P::Gamma"},
@@ -61,6 +64,7 @@ func TestRenameRefusesShortNameOntoTakenName(t *testing.T) {
 }
 
 func TestRenameRefusesCaptureByInterveningDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/capture_nested.sysml",
 		"package P {\n\tpart def Old;\n\tpart def Q {\n\t\tpart def New;\n\t\tpart u : Old;\n\t}\n}\n")
@@ -69,6 +73,7 @@ func TestRenameRefusesCaptureByInterveningDeclaration(t *testing.T) {
 }
 
 func TestRenameRefusesQualifiedSegmentCollision(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/capture_qualified.sysml",
 		"package A {\n\tpart def x;\n\tpart def y;\n}\npackage Q {\n\tpart p : A::x;\n}\n")
@@ -77,6 +82,7 @@ func TestRenameRefusesQualifiedSegmentCollision(t *testing.T) {
 }
 
 func TestRenameRefusesQualifiedCaptureThroughImport(t *testing.T) {
+	t.Parallel()
 	// The owner declares no `y`, but the reference reaches x through a namespace
 	// that does, so the rewritten segment `Q::y` would read it.
 	ws := model.NewWorkspace()
@@ -90,6 +96,7 @@ func TestRenameRefusesQualifiedCaptureThroughImport(t *testing.T) {
 // A qualifier respelled onto another element is captured even where that element
 // lacks the member the rest of the name asks for: `B::x` reads B, then fails.
 func TestRenameRefusesQualifierCaptureWhereTheSuffixIsMissing(t *testing.T) {
+	t.Parallel()
 	for _, tt := range []struct{ name, visible, means string }{
 		{"local", "\t\tpart def B;\n", "P::Q::B"},
 		{"imported", "\t\timport Lib::B;\n", "Lib::B"},
@@ -106,6 +113,7 @@ func TestRenameRefusesQualifierCaptureWhereTheSuffixIsMissing(t *testing.T) {
 // A rewritten segment that would name several members leaves the reference
 // ambiguous: a conflict, though the trial reading reaches no element.
 func TestRenameRefusesSegmentLeftAmbiguous(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/ambiguous_segment.sysml",
 		"package P {\n\tpart def x;\n}\npackage Q {\n\timport P::*;\n\tpart def y;\n\tattribute def y;\n}\n"+
@@ -117,6 +125,7 @@ func TestRenameRefusesSegmentLeftAmbiguous(t *testing.T) {
 // A renamed call selects by arguments among the overloads its new spelling denotes:
 // another overload chosen, a tie, or an alias is refused; the target still chosen applies.
 func TestRenameSelectsAmongOverloadsOfRenamedCall(t *testing.T) {
+	t.Parallel()
 	const lib = "part def Lib {\n\tcalc def g { in v : ScalarValues::Integer; return r : ScalarValues::Integer = v; }\n" +
 		"\tcalc def h { in v : ScalarValues::Integer; return r : ScalarValues::Integer = v; }\n\talias gg for h;\n}\n"
 	const realF = "part def P {\n\tcalc def f { in v : ScalarValues::Real; return r : ScalarValues::Real = v; }\n}\n"
@@ -169,6 +178,7 @@ func TestRenameSelectsAmongOverloadsOfRenamedCall(t *testing.T) {
 // The same for a feature chain's qualified member, which is read outward from
 // the operand's type and whose failed reading the resolver otherwise discards.
 func TestRenameRefusesQualifierCaptureInFeatureChainMember(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n\tpart def A { part x; }\n\tpart def Q {\n\t\tpart def B;\n" +
 		"\t\tpart d : P::A;\n\t\tpart e :> d.A::x;\n\t}\n}\n"
 	ws := model.NewWorkspace()
@@ -190,6 +200,7 @@ func TestRenameRefusesQualifierCaptureInFeatureChainMember(t *testing.T) {
 }
 
 func TestRenameRefusesCaptureInAnotherDocument(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	declName := openRenameDoc(t, ws, "/tmp/capture_decl.sysml", "package P {\n\tpart def Old;\n}\n")
 	openRenameDoc(t, ws, "/tmp/capture_uses.sysml",
@@ -199,6 +210,7 @@ func TestRenameRefusesCaptureInAnotherDocument(t *testing.T) {
 }
 
 func TestRenameRefusesTakingAnAliasForItself(t *testing.T) {
+	t.Parallel()
 	// The alias names the target itself, but it is a distinct membership: the
 	// rename would leave `alias New for New`.
 	ws := model.NewWorkspace()
@@ -209,6 +221,7 @@ func TestRenameRefusesTakingAnAliasForItself(t *testing.T) {
 }
 
 func TestRenameRefusesCaptureByAnAliasForItself(t *testing.T) {
+	t.Parallel()
 	// The rewritten references would be read through the alias, which the rename
 	// turns cyclic.
 	ws := model.NewWorkspace()
@@ -219,6 +232,7 @@ func TestRenameRefusesCaptureByAnAliasForItself(t *testing.T) {
 }
 
 func TestRenameRefusesShadowingAnOuterName(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/shadow_outer.sysml",
 		"package Demo {\n\tattribute x = 1;\n\tpart def P {\n\t\tattribute y = 2;\n\t\tattribute z = x;\n\t}\n}\n")
@@ -229,6 +243,7 @@ func TestRenameRefusesShadowingAnOuterName(t *testing.T) {
 // A feature chain's member is read in the operand's type, not where the chain is
 // written: a subtype's own member captures the renamed inherited one there.
 func TestRenameRefusesCaptureThroughFeatureChain(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/capture_chain.sysml",
 		"package P {\n\tpart def Base { part x; }\n\tpart def Derived :> Base { part y; }\n"+
@@ -238,6 +253,7 @@ func TestRenameRefusesCaptureThroughFeatureChain(t *testing.T) {
 }
 
 func TestRenameSucceedsThroughFeatureChainWhenSubtypeLacksName(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/chain_clean.sysml",
 		"package P {\n\tpart def Base { part x; }\n\tpart def Derived :> Base { part y; }\n"+
@@ -256,6 +272,7 @@ func TestRenameSucceedsThroughFeatureChainWhenSubtypeLacksName(t *testing.T) {
 // A chained transition end's member is read in the vertex its operand names: a
 // state the usage declares itself captures the renamed inherited one there.
 func TestRenameRefusesCaptureThroughChainedTransitionEnd(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n\tstate def O { state old; }\n\tstate def M {\n\t\tentry; then idle;\n\t\tstate idle;\n" +
 		"\t\tstate outer : O { state taken; }\n\t\tfirst idle then outer.old;\n\t}\n}\n"
 	ws := model.NewWorkspace()
@@ -279,6 +296,7 @@ func TestRenameRefusesCaptureThroughChainedTransitionEnd(t *testing.T) {
 // Renaming a name to itself changes nothing, even where the declaration shadows
 // an outer namesake that the collision check would otherwise report.
 func TestRenameToTheSameNameIsNotAConflict(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	const src = "package Demo {\n\tattribute x = 1;\n\tpart def P {\n\t\tattribute x = 2;\n\t\tattribute z = x;\n\t}\n}\n"
 	name := openRenameDoc(t, ws, "/tmp/same_name.sysml", src)
@@ -292,6 +310,7 @@ func TestRenameToTheSameNameIsNotAConflict(t *testing.T) {
 }
 
 func TestRenameSucceedsWhenNameTakenOnlyInUnrelatedScope(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/unrelated_scope.sysml",
 		"package P {\n\tpart def Old;\n\tpart u : Old;\n}\npackage Other {\n\tpart def New;\n}\n")
@@ -306,6 +325,7 @@ func TestRenameSucceedsWhenNameTakenOnlyInUnrelatedScope(t *testing.T) {
 }
 
 func TestRenameSucceedsWhenOnlySameNameIsTheTargetItself(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/self_redefinition.sysml",
 		"part def Base { part x; }\npart def Derived :> Base { part redefines x; }\n")
@@ -322,6 +342,7 @@ func TestRenameSucceedsWhenOnlySameNameIsTheTargetItself(t *testing.T) {
 // PrepareRename cannot know the new name, so a name whose every rename would be
 // refused is still offered for editing; the refusal comes from Rename.
 func TestPrepareRenameOffersNameWhoseRenameMayCollide(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/prepare_collide.sysml", "package P {\n\tpart def A;\n\tpart def B;\n}\n")
 	s := NewServer(ws)

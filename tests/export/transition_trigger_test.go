@@ -57,6 +57,7 @@ func element(name string) rdf.Term { return rdf.IRI(rdf.Element + name) }
 // (formal/2026-03-02 § 8.3.17.9), whose payloadParameter carries the typing and
 // whose receiverArgument is the `via` port, as the pinned pilot builds it.
 func TestTransitionTriggerIsMetamodelStructure(t *testing.T) {
+	t.Parallel()
 	_, g := triggerGraph(t)
 	accepter := func(name string) rdf.Term {
 		t.Helper()
@@ -170,6 +171,7 @@ func TestTransitionTriggerIsMetamodelStructure(t *testing.T) {
 
 // The trigger structure alone, source text stripped, writes each transition back.
 func TestTransitionTriggerReadsFromStructureAlone(t *testing.T) {
+	t.Parallel()
 	turtle, _ := triggerGraph(t)
 	back := backFromTheGraphAlone(t, turtle)
 	for _, line := range strings.Split(triggerModel, "\n") {
@@ -182,6 +184,7 @@ func TestTransitionTriggerReadsFromStructureAlone(t *testing.T) {
 // Negative controls: without the predicates that carry them, the trigger's
 // receiver and the trigger action itself are lost.
 func TestTransitionTriggerStructureIsLoadBearing(t *testing.T) {
+	t.Parallel()
 	turtle, _ := triggerGraph(t)
 	stripped := withoutSourceText(t, []byte(turtle))
 
@@ -202,6 +205,7 @@ func TestTransitionTriggerStructureIsLoadBearing(t *testing.T) {
 
 // A sysx:trigger stated beside the structure must agree with it.
 func TestTransitionTriggerStructureAndLegacyTextAgree(t *testing.T) {
+	t.Parallel()
 	turtle, _ := triggerGraph(t)
 	stripped := string(withoutSourceText(t, []byte(turtle)))
 	marker := "    sysml:triggerAction elmt:T__S__t2___40trigger ;"
@@ -243,6 +247,7 @@ func TestTransitionTriggerStructureAndLegacyTextAgree(t *testing.T) {
 // A sysx:trigger beside the structure agrees with it when its name reaches the
 // same type from the transition, however each spelling qualifies or quotes it.
 func TestLegacyTransitionTriggerNamesResolve(t *testing.T) {
+	t.Parallel()
 	models := map[string]string{
 		// A name with a space is one unrestricted name (KerML § 8.2.2).
 		"quoted": `package T {
@@ -319,6 +324,7 @@ func TestLegacyTransitionTriggerNamesResolve(t *testing.T) {
 // Links the structure states twice must agree with each other, or the graph
 // is refused rather than one of them dropped.
 func TestTransitionTriggerLinksAgree(t *testing.T) {
+	t.Parallel()
 	turtle, _ := triggerGraph(t)
 	stripped := string(withoutSourceText(t, []byte(turtle)))
 	refused := func(name, from, to, want string) {
@@ -377,6 +383,7 @@ func TestTransitionTriggerLinksAgree(t *testing.T) {
 
 // A comment between `accept` and the payload does not hide the trigger form.
 func TestCommentedTransitionTriggerIsStructure(t *testing.T) {
+	t.Parallel()
 	model := `package T {
     attribute def Sig;
     state def S {
@@ -420,6 +427,7 @@ func TestCommentedTransitionTriggerIsStructure(t *testing.T) {
 // sysx:triggerKeyword and sysml:via; that graph still reads back, source text
 // stripped, and writes today's structure again.
 func TestLegacyTransitionTriggerGraphStillReads(t *testing.T) {
+	t.Parallel()
 	legacy, err := os.ReadFile(filepath.Join("testdata", "legacy_transition_triggers.ttl"))
 	if err != nil {
 		t.Fatal(err)
@@ -451,6 +459,7 @@ func TestLegacyTransitionTriggerGraphStillReads(t *testing.T) {
 // The API element form carries the same trigger structure, and reads back
 // from it with the source text dropped.
 func TestTransitionTriggerAPIJSON(t *testing.T) {
+	t.Parallel()
 	_, g := triggerGraph(t)
 	document, err := export.WriteAPIJSON(g)
 	if err != nil {
@@ -496,6 +505,7 @@ func TestTransitionTriggerAPIJSON(t *testing.T) {
 // A trigger's accept subsets TransitionAction::accepter, an AcceptMessageAction, so it inherits none of
 // the features of the AcceptAction a standalone accept is (SysML 8.3.17.2).
 func TestTransitionTriggerInheritsFromTheAccepter(t *testing.T) {
+	t.Parallel()
 	graph, err := convert.ModelGraph(
 		[]convert.Input{{Name: "t.sysml", Data: []byte(triggerModel)}}, convert.Options{ID: export.IDUUID})
 	if err != nil {
@@ -552,6 +562,7 @@ func TestTransitionTriggerInheritsFromTheAccepter(t *testing.T) {
 // A usage inherits through the feature a library usage it specializes subsets by position (SysML
 // 8.3.6.4): `this` reaches it as subactions redefines it, where a usage nested in no action reads Occurrence's.
 func TestUsageInheritsThroughALibraryUsagesPosition(t *testing.T) {
+	t.Parallel()
 	const model = `package P {
 	action def TA { action accepter : Actions::AcceptMessageAction; }
 	action x :> TA::accepter;

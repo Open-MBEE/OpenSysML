@@ -131,6 +131,7 @@ func golden(t *testing.T, s *Server, name string, ops ...ModelEditOperation) str
 }
 
 func TestApplyModelEditAddsMemberAsWorkspaceEdit(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	op := ModelEditOperation{Kind: EditAddMember, Owner: "Vehicle::Car", MemberKind: "part", Name: "battery", Type: "Tank"}
 	out := applyModelEdit(t, s, docURI, 1, op)
@@ -154,6 +155,7 @@ func TestApplyModelEditAddsMemberAsWorkspaceEdit(t *testing.T) {
 }
 
 func TestModelEditAddMemberMapsBodyExpression(t *testing.T) {
+	t.Parallel()
 	var request ApplyModelEditParams
 	if err := json.Unmarshal([]byte(`{
         "operations": [{
@@ -179,6 +181,7 @@ func TestModelEditAddMemberMapsBodyExpression(t *testing.T) {
 }
 
 func TestApplyModelEditAddsConnection(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	op := ModelEditOperation{Kind: EditAddConnection, Owner: "Vehicle::Car", MemberKind: "connection",
 		From: "tank.fuelOut", To: "engine.fuelIn", Name: "fuelLine"}
@@ -196,6 +199,7 @@ func TestApplyModelEditAddsConnection(t *testing.T) {
 }
 
 func TestApplyModelEditAddsNestedActionBody(t *testing.T) {
+	t.Parallel()
 	const src = `package Demo {
     private import ScalarValues::*;
     action def A {
@@ -230,6 +234,7 @@ func TestApplyModelEditAddsNestedActionBody(t *testing.T) {
 }
 
 func TestModelEditMapsRecursiveActionBodyFields(t *testing.T) {
+	t.Parallel()
 	request := ModelEditOperation{
 		Kind: EditAddSequence, Owner: "Demo::A", Keyword: "then",
 		MemberKind: "if", Condition: "ready", Multiplicity: "[1]",
@@ -284,6 +289,7 @@ func TestModelEditMapsRecursiveActionBodyFields(t *testing.T) {
 // the rendering itself hands the client, as the client does: the owner is the
 // parent's fqn, each endpoint the node's own name.
 func TestApplyModelEditConnectsRenderedNamesHoldingTheSeparator(t *testing.T) {
+	t.Parallel()
 	const src = "part 'x::y' {\n    port 'fuel::out';\n    port sink;\n}\n"
 	s, docURI := renderServer(t, "sep.sysml", src)
 	res := render(t, s, docURI, "#tree")
@@ -322,6 +328,7 @@ func TestApplyModelEditConnectsRenderedNamesHoldingTheSeparator(t *testing.T) {
 // A name holding `::` and a nested name spelling the same joined text are two
 // nodes with two fqns, each of which targets its own declaration.
 func TestRenderTellsNamesHoldingTheSeparatorFromNestedOnes(t *testing.T) {
+	t.Parallel()
 	const src = "part def 'x::y';\npackage x {\n    part def y;\n}\n"
 	s, docURI := renderServer(t, "collide.sysml", src)
 	res := render(t, s, docURI, "#tree")
@@ -352,6 +359,7 @@ func TestRenderTellsNamesHoldingTheSeparatorFromNestedOnes(t *testing.T) {
 // A rendering says which nodes and owners are declared hidden, so a client
 // offers no connection end that a path from outside could not name.
 func TestRenderMarksHiddenMembersAndOwners(t *testing.T) {
+	t.Parallel()
 	const src = "package Vehicle {\n    part def Car {\n        private part tank { port fuelOut; protected port drain; }\n        public part engine { port fuelIn; }\n    }\n}\n"
 	s, docURI := renderServer(t, "hidden.sysml", src)
 	res := render(t, s, docURI, "#tree")
@@ -379,6 +387,7 @@ func TestRenderMarksHiddenMembersAndOwners(t *testing.T) {
 // them as roots; their owners still name that declaration, so a connection
 // between them is written there, spelled from its scope.
 func TestRenderOwnersReachTheDeclarationTheViewLeavesOut(t *testing.T) {
+	t.Parallel()
 	const src = "package Vehicle {\n    part def Car {\n        part tank { port fuelOut; }\n        part engine { port fuelIn; }\n    }\n    package Views {\n        view ports {\n            expose Vehicle::Car::tank;\n            expose Vehicle::Car::engine;\n        }\n    }\n}\n"
 	s, docURI := renderServer(t, "siblings.sysml", src)
 	res := render(t, s, docURI, "Vehicle::Views::ports")
@@ -412,6 +421,7 @@ func TestRenderOwnersReachTheDeclarationTheViewLeavesOut(t *testing.T) {
 }
 
 func TestApplyModelEditRenamesEveryReference(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	op := ModelEditOperation{Kind: EditRename, Target: "Vehicle::Tank", NewName: "FuelTank"}
 	out := applyModelEdit(t, s, docURI, 1, op)
@@ -431,6 +441,7 @@ func TestApplyModelEditRenamesEveryReference(t *testing.T) {
 }
 
 func TestApplyModelEditDeletes(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	op := ModelEditOperation{Kind: EditDelete, Target: "Vehicle::Car::engine"}
 	out := applyModelEdit(t, s, docURI, 1, op)
@@ -449,6 +460,7 @@ func TestApplyModelEditDeletes(t *testing.T) {
 // A delete whose target is referenced is refused without cascade and names the
 // referents; with cascade it removes them too.
 func TestApplyModelEditDeleteCascade(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	out := applyModelEdit(t, s, docURI, 1, ModelEditOperation{Kind: EditDelete, Target: "Vehicle::Engine"})
 	if len(out.Refused) != 1 || out.Edit != nil {
@@ -470,6 +482,7 @@ func TestApplyModelEditDeleteCascade(t *testing.T) {
 // A move carries the declaration, its body and its comment into the new owner
 // and respells the references the move breaks, as the edit layer does.
 func TestApplyModelEditMoves(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	op := ModelEditOperation{Kind: EditMove, Target: "Vehicle::Car::tank", Owner: "Vehicle::Engine"}
 	out := applyModelEdit(t, s, docURI, 1, op)
@@ -494,6 +507,7 @@ func TestApplyModelEditMoves(t *testing.T) {
 // A move to the document root and one into a bodyless owner both land where an
 // addMember would put a new member.
 func TestApplyModelEditMovesToRootAndOpensBody(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	out := applyModelEdit(t, s, docURI, 1, ModelEditOperation{Kind: EditMove, Target: "Vehicle::Car", Owner: ""})
 	if out.Edit == nil {
@@ -517,6 +531,7 @@ func TestApplyModelEditMovesToRootAndOpensBody(t *testing.T) {
 // target or inside it, when it would clash, and when another document refers to
 // the target; the document is left as it was.
 func TestApplyModelEditRefusesImpossibleMoves(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	for _, tc := range []struct {
 		target, owner, failure string
@@ -555,6 +570,7 @@ func TestApplyModelEditRefusesImpossibleMoves(t *testing.T) {
 // Every declared node reports the keyword it was declared with, which is the
 // member kind a move asks the palette to admit.
 func TestRenderNodesCarryNotation(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	r := render(t, s, docURI, "#tree")
 	notations := map[string]string{}
@@ -580,6 +596,7 @@ const fleetModel = "package Fleet {\n    part truck : Vehicle::Car;\n    part va
 // one versioned change per document, the requested one first and the other at
 // the version the server holds for it.
 func TestApplyModelEditRenameRespellsAnotherDocument(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	fleetURI := tempDocURI(t, "fleet.sysml")
 	openDoc(t, s, fleetURI, fleetModel)
@@ -608,6 +625,7 @@ func TestApplyModelEditRenameRespellsAnotherDocument(t *testing.T) {
 // A cascading delete removes the referring declarations of another document;
 // without cascade it is refused, naming them by document.
 func TestApplyModelEditDeleteCascadesIntoAnotherDocument(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	fleetURI := tempDocURI(t, "fleet.sysml")
 	openDoc(t, s, fleetURI, fleetModel)
@@ -701,6 +719,7 @@ func documentURIs(edit *protocol.WorkspaceEdit) []uri.URI {
 }
 
 func TestApplyModelEditRejectsStaleVersion(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	out := applyModelEdit(t, s, docURI, 7, ModelEditOperation{Kind: EditAddMember, Owner: "Vehicle::Car", MemberKind: "part", Name: "b", Type: "Tank"})
 	if !out.Stale || out.Edit != nil || out.Refused != nil {
@@ -759,6 +778,7 @@ func TestApplyModelEditPinnedToRenderingRejectsNamesakeReplacement(t *testing.T)
 // name; the request as a whole applies nothing, so an earlier valid operation
 // yields no edit either.
 func TestApplyModelEditRefusalShapeIsAtomic(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	out := applyModelEdit(t, s, docURI, 1,
 		ModelEditOperation{Kind: EditAddMember, Owner: "Vehicle::Car", MemberKind: "part", Name: "spare", Type: "Tank"},
@@ -782,6 +802,7 @@ func TestApplyModelEditRefusalShapeIsAtomic(t *testing.T) {
 // A member whose type does not resolve is refused with the diagnostic the
 // edited notation would have had, located in the refused text.
 func TestApplyModelEditRefusalCarriesDiagnostics(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	out := applyModelEdit(t, s, docURI, 1,
 		ModelEditOperation{Kind: EditAddMember, Owner: "Vehicle::Car", MemberKind: "part", Name: "w", Type: "Wheel"})
@@ -798,6 +819,7 @@ func TestApplyModelEditRefusalCarriesDiagnostics(t *testing.T) {
 }
 
 func TestApplyModelEditRejectsUnknownKind(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	_, err := call(t, s, MethodApplyModelEdit, &ApplyModelEditParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
@@ -833,6 +855,7 @@ func TestApplyModelEditThenChangeRendersNewMember(t *testing.T) {
 // Every node built from a declaration of the document carries the qualified
 // name an edit targets it by, and the rendering offers the palette of its kind.
 func TestRenderNodesCarryFQNAndPalette(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "vehicle.sysml", editModel)
 	r := render(t, s, docURI, "#interconnection:Vehicle::Car")
 	fqns := map[string]string{}
@@ -858,6 +881,7 @@ func TestRenderNodesCarryFQNAndPalette(t *testing.T) {
 // Owners names, for each member only some bodies offer, the nodes that open one:
 // `subject` for the requirement and use case, `objective` for the use case alone.
 func TestRenderPaletteOwnersFollowTheDeclaration(t *testing.T) {
+	t.Parallel()
 	src := "package Kit {\n\tpart def Widget;\n\trequirement def Fit;\n\tuse case def Assemble;\n}\n"
 	s, docURI := renderServer(t, "kit.sysml", src)
 	out := render(t, s, docURI, "#tree")
@@ -901,6 +925,7 @@ func TestRenderPaletteOwnersFollowTheDeclaration(t *testing.T) {
 // under its notation, though no palette offers to add one, so a move of it is
 // offered the bodies that take it.
 func TestRenderPaletteOwnersCoverDrawnNotations(t *testing.T) {
+	t.Parallel()
 	src := "package Ops {\n\tstate def Run {\n\t\tentry action boot;\n\t\tstate idle;\n\t}\n\tpart def Widget;\n}\n"
 	s, docURI := renderServer(t, "ops.sysml", src)
 	out := render(t, s, docURI, "#tree")
@@ -931,6 +956,7 @@ func TestRenderPaletteOwnersCoverDrawnNotations(t *testing.T) {
 }
 
 func TestPaletteFollowsRenderingKind(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		kind        view.Kind
 		lang        source.Kind
@@ -1243,6 +1269,7 @@ package PlantViews {
 // and nothing is written; an empty route clears like an absent one, so there is
 // nothing to clear here; a payload that is not a layout is invalid params.
 func TestApplyModelEditSetLayoutRefusals(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "plant.sysml", plantModel)
 	for _, tc := range []struct {
 		op      ModelEditOperation

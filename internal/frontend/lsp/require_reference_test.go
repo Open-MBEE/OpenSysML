@@ -14,6 +14,7 @@ import (
 // The requirement named by `require Q::r` is a reference like any other, so the
 // editor must jump to its declaration.
 func TestDefinitionQualifiedRequireReference(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_require.sysml").FsPath()
@@ -51,6 +52,7 @@ func TestDefinitionQualifiedRequireReference(t *testing.T) {
 // The constraint usage an assume or require member owns is a declaration, so a
 // `:>>` naming it jumps to the member.
 func TestDefinitionOfRequirementConstraintMember(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/def_require_member.sysml").FsPath()

@@ -2112,16 +2112,16 @@ func compareNumeric(left, right Value) int {
 	if right.Kind() == ValueInfinity {
 		return -1
 	}
-	if exactKind(left.Kind()) && exactKind(right.Kind()) {
-		return semantics.CompareRat(exactOperand(left), exactOperand(right))
+	if left.exactNumber() && right.exactNumber() {
+		return semantics.CompareRat(left.integer, right.integer)
 	}
-	if exactKind(left.Kind()) && right.Kind() == ValueReal {
+	if left.exactNumber() && right.Kind() == ValueReal {
 		r, _ := right.Real()
-		return semantics.CompareReal(exactOperand(left), r)
+		return semantics.CompareReal(left.integer, r)
 	}
-	if left.Kind() == ValueReal && exactKind(right.Kind()) {
+	if left.Kind() == ValueReal && right.exactNumber() {
 		l, _ := left.Real()
-		return -semantics.CompareReal(exactOperand(right), l)
+		return -semantics.CompareReal(right.integer, l)
 	}
 	switch left.Kind() {
 	case ValueReal:

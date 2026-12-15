@@ -13,6 +13,7 @@ import (
 // TestCompletionAtAUsagesTargetOffersImportedFeatures: a feature a namespace around a usage or a
 // payload imports is offered as its target exactly where naming it validates, however it is imported.
 func TestCompletionAtAUsagesTargetOffersImportedFeatures(t *testing.T) {
+	t.Parallel()
 	const lib = "package L {\n item def Fuel;\n item ext : Fuel;\n item spare : Fuel;\n}\n"
 	// Each form is what the user namespace writes, vis standing for its visibility, and what precedes it.
 	forms := []struct{ name, mid, imports string }{
@@ -74,6 +75,7 @@ func TestCompletionAtAUsagesTargetOffersImportedFeatures(t *testing.T) {
 // TestCompletionAtAUsagesTargetQualifiesWhatItsOwnNameHides: the usage's name finds the usage, a
 // cycle, so the feature of that name further out is offered by the qualified name that finds it.
 func TestCompletionAtAUsagesTargetQualifiesWhatItsOwnNameHides(t *testing.T) {
+	t.Parallel()
 	for _, op := range []string{":>", "subsets"} {
 		t.Run(op, func(t *testing.T) {
 			decl := "item x " + op + " "

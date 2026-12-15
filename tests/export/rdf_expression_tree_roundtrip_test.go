@@ -141,6 +141,7 @@ func (f expressionTreeForm) model() string {
 // trees on their own: one model per form, exact with the source text and carried
 // by the structure alone without it.
 func TestEveryExpressionTreeFormRoundTrips(t *testing.T) {
+	t.Parallel()
 	for _, form := range expressionTreeForms {
 		t.Run(form.Name, func(t *testing.T) {
 			src := form.model()
@@ -164,6 +165,7 @@ func TestEveryExpressionTreeFormRoundTrips(t *testing.T) {
 // syntax node expressionMetaclass types, every metaclass it answers and every
 // operator the syntax has is written by at least one form.
 func TestExpressionTreeFormsCoverTheMapping(t *testing.T) {
+	t.Parallel()
 	nodes, metaclasses := mappedExpressionForms(t)
 	writtenNodes, writtenOperators, writtenMetaclasses := map[string]bool{}, map[ast.OperatorKind]bool{}, map[string]bool{}
 	for _, form := range expressionTreeForms {

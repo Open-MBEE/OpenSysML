@@ -74,6 +74,7 @@ func foldsOf(t *testing.T, src string, client *protocol.FoldingRangeClientCapabi
 }
 
 func TestFoldingRangesCoverBodiesCommentsNotesAndImports(t *testing.T) {
+	t.Parallel()
 	got := foldsOf(t, foldingModel, nil)
 	want := []string{
 		"0:0-1:33 comment",
@@ -93,6 +94,7 @@ func TestFoldingRangesCoverBodiesCommentsNotesAndImports(t *testing.T) {
 }
 
 func TestFoldingRangesForALineFoldingClientKeepTheClosingBraceVisible(t *testing.T) {
+	t.Parallel()
 	got := foldsOf(t, foldingModel, &protocol.FoldingRangeClientCapabilities{LineFoldingOnly: new(true)})
 	want := []string{
 		"0-1 comment",
@@ -111,6 +113,7 @@ func TestFoldingRangesForALineFoldingClientKeepTheClosingBraceVisible(t *testing
 }
 
 func TestFoldingRangesOverTheClientLimitKeepTheOutermost(t *testing.T) {
+	t.Parallel()
 	got := foldsOf(t, foldingModel, &protocol.FoldingRangeClientCapabilities{LineFoldingOnly: new(true), RangeLimit: new(uint32(5))})
 	want := []string{"0-1 comment", "3-25", "4-6 imports", "8-9 comment", "10-13"}
 	if !slices.Equal(got, want) {
@@ -119,6 +122,7 @@ func TestFoldingRangesOverTheClientLimitKeepTheOutermost(t *testing.T) {
 }
 
 func TestFoldingRangesOfMalformedTextNeitherFailNorCrossAnUnopenedBrace(t *testing.T) {
+	t.Parallel()
 	for src, want := range map[string][]string{
 		"":                                      nil,
 		"}\n}\npackage P {\n\tpart p;\n}\n":     {"2-3"},
@@ -168,6 +172,7 @@ func TestInitializeAdvertisesFoldingRanges(t *testing.T) {
 }
 
 func TestFoldingRangeLimitCountsOnlyTheRangesAnswered(t *testing.T) {
+	t.Parallel()
 	src := "part def A { part x; }\npart def B { part y; }\npackage P {\n\tpart def C {\n\t\tpart z;\n\t}\n}\n"
 	client := &protocol.FoldingRangeClientCapabilities{LineFoldingOnly: new(true), RangeLimit: new(uint32(2))}
 	if got, want := foldsOf(t, src, client), []string{"2-5", "3-4"}; !slices.Equal(got, want) {
@@ -178,6 +183,7 @@ func TestFoldingRangeLimitCountsOnlyTheRangesAnswered(t *testing.T) {
 // A window is a notebook cell's lines: a fold another cell closes is not in it, and
 // the limit is spent on the cell's own folds.
 func TestFoldingRangesInAWindowAreTheOnesWhollyInside(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tpart a;\n}\npart def B {\n\tpart b;\n}\n"
 	pos := positionsFor([]byte(src))
 	lineOnly := foldingClient{lineOnly: true, limit: 1}

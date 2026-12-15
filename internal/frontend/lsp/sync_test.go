@@ -14,6 +14,7 @@ import (
 )
 
 func TestDidOpenRegistersDocument(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	u := tempDocURI(t, "a.sysml")
 	err := s.DidOpen(context.Background(), &protocol.DidOpenTextDocumentParams{
@@ -132,6 +133,7 @@ func TestDidChangeIncrementalAstral(t *testing.T) {
 }
 
 func TestDidCloseRemovesOpenState(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	u := uri.File(filepath.Join(t.TempDir(), "a.sysml"))
 	openDoc(t, s, u, "package P;\n")

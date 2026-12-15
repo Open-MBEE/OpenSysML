@@ -74,6 +74,7 @@ func positionalNames(graph *rdf.Graph) map[string]bool {
 // Two documents opening with a comment, an import or an unnamed package name them under their
 // documents, in either id form, and the model reads back through Turtle and API JSON (#2990).
 func TestModelOfSeveralDocumentsNamesUnnamedRootsByDocument(t *testing.T) {
+	t.Parallel()
 	for _, tc := range unnamedRootModels {
 		for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
 			t.Run(tc.name+"/"+idFormName(id), func(t *testing.T) {
@@ -130,6 +131,7 @@ func TestModelOfSeveralDocumentsNamesUnnamedRootsByDocument(t *testing.T) {
 // Written alone, the model's other documents only referenced, a document's unnamed roots keep
 // their names and ids in the whole model, and the document reads back as its own notation.
 func TestModelDocumentWrittenAloneKeepsItsUnnamedRootNames(t *testing.T) {
+	t.Parallel()
 	docs := modelDocuments(t,
 		"a.sysml", "/* A */\nprivate import A::*;\npackage A {}\n",
 		"b.sysml", "/* B */\nprivate import B::*;\npackage B {}\n",
@@ -175,6 +177,7 @@ func TestModelDocumentWrittenAloneKeepsItsUnnamedRootNames(t *testing.T) {
 // One document is not named under itself: its unnamed roots keep the positions
 // `@0`, `@1`, ... whether it is converted alone or as a model of one document.
 func TestModelOfOneDocumentKeepsRootPositions(t *testing.T) {
+	t.Parallel()
 	docs := modelDocuments(t, "a.sysml", "/* A */\nprivate import A::*;\npackage A {}\n")
 	for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
 		model, err := export.ModelToRDFWith(docs, id)

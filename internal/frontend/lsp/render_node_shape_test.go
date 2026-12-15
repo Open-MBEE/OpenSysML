@@ -17,6 +17,7 @@ import (
 // The LSP render result carries the same node shape as the gRPC response, so
 // the editor's canvas draws notation from the structured result.
 func TestRenderNodesCarryNotationShape(t *testing.T) {
+	t.Parallel()
 	content, err := os.ReadFile(filepath.Join("..", "..", "ir", "view", "testdata", "shape-nodes.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -48,6 +49,7 @@ func TestRenderNodesCarryNotationShape(t *testing.T) {
 }
 
 func TestInitializeAdvertisesTheRenderNodeShapeCapability(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	res, err := s.Initialize(context.Background(), &protocol.InitializeParams{})
 	if err != nil {

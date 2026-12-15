@@ -434,7 +434,7 @@
     "vscode-languageclient": "9.0.1"
   },
   "devDependencies": {
-    "@types/node": "22.20.7",
+    "@types/node": "22.20.8",
     "@types/vscode": "1.86.0",
     "@vscode/vsce": "4.1.1",
     "c8": "12.0.0",

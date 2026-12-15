@@ -16,6 +16,7 @@ import (
 // the two same-named payloads below are distinct declarations rather than one
 // zero-span symbol at the top of the file.
 func TestDefinitionFlowPayloadDeclaration(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	item def FuelCommand;
 	part def Endpoint { event occurrence sent; event occurrence received; }
