@@ -412,6 +412,8 @@ type conformanceMetadataValue struct {
 // (<name>.sysml) through ParseFile and the RPC under test, and its response is
 // compared against <name>.expected.json.
 func TestGRPCConformance(t *testing.T) {
+	// The draw.io export is the grid's on every host.
+	t.Setenv("OPENSYSML_DOT", "no-such-dot")
 	conformanceDir := filepath.Join("testdata", "conformance")
 
 	entries, err := os.ReadDir(conformanceDir)

@@ -77,7 +77,7 @@ func TestDOTOrthoLayeredWithInstalledDot(t *testing.T) {
 func installedDot(t *testing.T) string {
 	t.Helper()
 	required := os.Getenv("OPENSYSML_REQUIRE_PDF_TOOLCHAIN") != ""
-	path, err := layout.Locate()
+	path, err := locateHostDot(t)
 	if err != nil {
 		if required {
 			t.Fatalf("OPENSYSML_REQUIRE_PDF_TOOLCHAIN is set but %v", err)

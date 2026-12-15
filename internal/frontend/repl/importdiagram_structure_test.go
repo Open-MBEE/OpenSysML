@@ -92,6 +92,8 @@ func TestImportDiagramPlacesAnInheritedMemberThatWasTyped(t *testing.T) {
 
 // What was typed is one document of every submission, so a cell links the line counted from the first.
 func TestRenderDrawioLinksTheSessionLineOfALaterSubmission(t *testing.T) {
+	// The draw.io export is the grid's on every host.
+	t.Setenv("OPENSYSML_DOT", "no-such-dot")
 	s := NewSession()
 	for _, src := range []string{"package Spare {\n\tpart def Valve;\n}", diagramPlant, diagramPlantViews} {
 		if errs := errorDiagnostics(s.Submit(src).Diagnostics); len(errs) > 0 {

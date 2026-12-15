@@ -3,6 +3,7 @@
 package layout
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -33,8 +34,16 @@ var versionLine = regexp.MustCompile(`graphviz version (\S+)`)
 
 // Version is the Graphviz version the dot at path reports with -V, "16.1.0" say.
 func Version(path string) (string, error) {
-	out, err := exec.Command(path, "-V").CombinedOutput()
+	return VersionContext(context.Background(), path)
+}
+
+// VersionContext is Version for a caller that gives up: dot is killed when ctx ends.
+func VersionContext(ctx context.Context, path string) (string, error) {
+	out, err := exec.CommandContext(ctx, path, "-V").CombinedOutput()
 	if err != nil {
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
 		return "", fmt.Errorf("%s -V: %w: %s", path, err, strings.TrimSpace(string(out)))
 	}
 	m := versionLine.FindSubmatch(out)

@@ -420,7 +420,9 @@ func (d *drawioDeletions) element(base *DrawioCell) {
 // options this import renders with: they may be elements that export left out, so none is read as a deletion.
 func (s *drawioStructure) exportOmits() bool {
 	m := s.m
-	if m.file.Render != "" && m.file.Render == m.base.Render {
+	// The layout that placed the nodes leaves no element out.
+	_, exported := drawioLayoutOf(m.file.Render)
+	if _, rendered := drawioLayoutOf(m.base.Render); m.file.Render != "" && exported == rendered {
 		return false
 	}
 	missing := slices.ContainsFunc(m.base.Cells, func(base DrawioCell) bool { return base.Kind != "" && !m.matched[base.ID] })

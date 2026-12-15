@@ -12,6 +12,8 @@ import (
 // Every form, and an import, says on stderr which swimlanes are stated too near for the frame
 // between their flows, and what it covers; lanes far enough apart, or in one flow, say nothing.
 func TestRenderSaysWhichStackedSwimlanesAFlowFrameCovers(t *testing.T) {
+	// The draw.io export is the grid's on every host.
+	t.Setenv("OPENSYSML_DOT", "no-such-dot")
 	binary := buildCLI(t)
 	model, err := filepath.Abs("../../internal/ir/view/testdata/action-swimlane-layout-stacked.sysml")
 	if err != nil {
@@ -168,6 +170,8 @@ func TestRenderSaysWhichStackedSwimlanesAFlowFrameCovers(t *testing.T) {
 // Swimlanes placed past their flow's frame, against each other or over each other: the notice
 // names what is covered, states no size of zero or less, and what it asks for clears the lane.
 func TestRenderClearsSwimlanesPlacedPastAFrameOrOverEachOther(t *testing.T) {
+	// The draw.io export is the grid's on every host.
+	t.Setenv("OPENSYSML_DOT", "no-such-dot")
 	binary := buildCLI(t)
 	source, err := os.ReadFile("../../internal/ir/view/testdata/action-swimlane-layout-stacked.sysml")
 	if err != nil {
@@ -261,6 +265,8 @@ func TestRenderGridsAFlowUnderASwimlanePlacedPastItsFrame(t *testing.T) {
 // The gap a notice asks for between two swimlanes no flow frame is placed around clears all
 // it names, the other flow's frame too, whichever lane's notice is followed.
 func TestRenderClearsFlowFramesAtTheSwimlaneGapANoticeAsksFor(t *testing.T) {
+	// The draw.io export is the grid's on every host.
+	t.Setenv("OPENSYSML_DOT", "no-such-dot")
 	binary := buildCLI(t)
 	source, err := os.ReadFile("../../internal/ir/view/testdata/action-swimlane-layout-stacked.sysml")
 	if err != nil {

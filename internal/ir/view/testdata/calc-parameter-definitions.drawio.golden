@@ -1,22 +1,25 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- ParameterCalcViews::definitions — tree rendering (render asTreeDiagram) -->
-<!-- 4 node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize and layout elkLayered options, the editor with Arrange › Layout -->
+<!-- 4 node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize option and layout [{"layout":"elkLayered"}], the editor with Arrange › Layout -->
+<!-- notice: laid out on a grid, not layered: no Graphviz dot at OPENSYSML_DOT=no-such-dot -->
 <mxfile host="OpenSysML" type="device" compressed="false">
   <diagram id="ParameterCalcViews-definitions" name="ParameterCalcViews::definitions">
-    <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+    <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="880" pageHeight="1169" math="0" shadow="0">
       <root>
         <object label="" view="ParameterCalcViews::definitions" render="depth=0" id="0">
           <mxCell/>
         </object>
         <mxCell id="1" parent="0"/>
-        <mxCell id="frame" value="«view» ParameterCalcViews::definitions" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=344;height=40;" vertex="1" parent="1">
-            <mxGeometry width="827" height="1169" as="geometry"/>
+        <mxCell id="frame" value="«view» ParameterCalcViews::definitions" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;container=1;collapsible=0;recursiveResize=0;width=344;height=40;" vertex="1" parent="1">
+            <mxGeometry width="880" height="1169" as="geometry"/>
         </mxCell>
-        <mxCell id="frame_tr" value="expose ParameterCalcs::Add&#xA;expose ParameterCalcs::Scale&#xA;expose ParameterCalcs::Heat&#xA;expose ParameterCalcs::Between" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
-            <mxGeometry x="559" width="268" height="76" as="geometry"/>
+        <mxCell id="frame_tr" value="expose ParameterCalcs::Add&#xA;expose ParameterCalcs::Scale&#xA;expose ParameterCalcs::Heat&#xA;expose ParameterCalcs::Between" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" connectable="0" parent="frame">
+            <mxGeometry x="1" y="0" width="268" height="76" relative="1" as="geometry">
+              <mxPoint x="-268" y="0" as="offset"/>
+            </mxGeometry>
         </mxCell>
         <object id="n0" label="«calc def»&#xA;Add" fqn="ParameterCalcs::Add" kind="calc def" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:16">
-          <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="frame">
             <mxGeometry x="50" y="50" width="76" height="37" as="geometry"/>
           </mxCell>
         </object>
@@ -57,7 +60,7 @@
           </mxGeometry>
         </mxCell>
         <object id="n1" label="«calc def»&#xA;Scale" fqn="ParameterCalcs::Scale" kind="calc def" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:23">
-          <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="frame">
             <mxGeometry x="176" y="50" width="76" height="37" as="geometry"/>
           </mxCell>
         </object>
@@ -122,7 +125,7 @@
           </mxGeometry>
         </mxCell>
         <object id="n2" label="«action def»&#xA;Heat" fqn="ParameterCalcs::Heat" kind="action def" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:31">
-          <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="frame">
             <mxGeometry x="50" y="137" width="88" height="37" as="geometry"/>
           </mxCell>
         </object>
@@ -151,7 +154,7 @@
           </mxGeometry>
         </mxCell>
         <object id="n3" label="«constraint def»&#xA;Between" fqn="ParameterCalcs::Between" kind="constraint def" view="ParameterCalcViews::definitions" render="depth=0" link="calc-parameters.sysml:36">
-          <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxCell style="rounded=0;html=0;whiteSpace=wrap;align=center;verticalAlign=middle;" vertex="1" parent="frame">
             <mxGeometry x="188" y="137" width="112" height="37" as="geometry"/>
           </mxCell>
         </object>

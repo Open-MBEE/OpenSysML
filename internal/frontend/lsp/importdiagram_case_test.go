@@ -358,7 +358,7 @@ func TestImportDiagramInlineRecolorsARoleEdgeBesideAViewsStyleOfAnInheritingCase
 	if err != nil {
 		t.Fatal(err)
 	}
-	edge := regexp.MustCompile(`(endArrow=none;)(" edge="1" parent="1" source="` + regexp.QuoteMeta(caseRoles(drawn, "driver")["Base"].ID) + `")`)
+	edge := regexp.MustCompile(`(endArrow=none;)(" edge="1" parent="frame" source="` + regexp.QuoteMeta(caseRoles(drawn, "driver")["Base"].ID) + `")`)
 	if !edge.MatchString(exported.Artifact) {
 		t.Fatalf("no uncolored edge of Base's driver in the export:\n%s", exported.Artifact)
 	}
@@ -422,7 +422,7 @@ func TestImportDiagramRecolorsARoleEdgeAsItsCases(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			edge := regexp.MustCompile(`strokeColor=#[0-9A-F]{6};([^"]*" edge="1" parent="1" source="` + regexp.QuoteMeta(caseRoles(drawn, "driver")[tt.through].ID) + `")`)
+			edge := regexp.MustCompile(`strokeColor=#[0-9A-F]{6};([^"]*" edge="1" parent="frame" source="` + regexp.QuoteMeta(caseRoles(drawn, "driver")[tt.through].ID) + `")`)
 			if !edge.MatchString(exported.Artifact) {
 				t.Fatalf("no colored edge of %s's driver in the export:\n%s", tt.through, exported.Artifact)
 			}
@@ -462,7 +462,7 @@ func TestImportDiagramRecolorsARoleEdgeAsItsCases(t *testing.T) {
 func TestImportDiagramRoleStyleSharedByNodeAndEdge(t *testing.T) {
 	strokeOf := func(node, to string) func(string) string {
 		return func(a string) string {
-			return regexp.MustCompile(`strokeColor=#[0-9A-F]{6};([^"]*" edge="1" parent="1" source="`+node+`")`).ReplaceAllString(a, to+"${1}")
+			return regexp.MustCompile(`strokeColor=#[0-9A-F]{6};([^"]*" edge="1" parent="frame" source="`+node+`")`).ReplaceAllString(a, to+"${1}")
 		}
 	}
 	stroke := func(to string) func(string) string { return strokeOf("n5", to) }

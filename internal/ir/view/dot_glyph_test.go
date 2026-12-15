@@ -12,8 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
 )
 
 // drawnTriangle is a hollow triangle of a drawn edge, with the circles that follow it in its group.
@@ -245,7 +243,7 @@ func TestDrawDOTGlyphsFindsTheTipByShape(t *testing.T) {
 // anyDot is an installed Graphviz dot of any version; without one the test skips, or fails where the toolchain is required.
 func anyDot(t *testing.T) string {
 	t.Helper()
-	path, err := layout.Locate()
+	path, err := locateHostDot(t)
 	if err != nil {
 		if os.Getenv("OPENSYSML_REQUIRE_PDF_TOOLCHAIN") != "" {
 			t.Fatalf("OPENSYSML_REQUIRE_PDF_TOOLCHAIN is set but %v", err)

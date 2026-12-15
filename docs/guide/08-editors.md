@@ -186,8 +186,8 @@ file now says.
 Where a diagram's boxes go is the model's decision when it states one: a view whose body places
 its elements with the bundled `DiagramLayout` library (`metadata Layout about engine { x = 120;
 y = 80; }`, and `Route` for an edge's waypoints) is drawn exactly so, and a node the model does
-not place is laid out in layers under its owner by Graphviz, the layout the `dot` and `drawio`
-forms are placed with, its edges routed at right angles around the boxes by the panel's bundled
+not place is laid out in layers under its owner by Graphviz, the layout the orthogonal `dot` form
+and an unplaced `drawio` export are placed with, its edges routed at right angles around the boxes by the panel's bundled
 libavoid router. That needs Graphviz's `dot` on the language server's `PATH` (or named by
 `OPENSYSML_DOT`); without it, and in the browser, the ELK layered algorithm lays the nodes out
 and routes the edges instead. A view's stated direction is followed; otherwise an
@@ -239,7 +239,8 @@ the drawn view in a form you pick from a list: Mermaid (`.mmd`) with the model's
 `// layout:` header naming the engine that keeps them, PlantUML (`.puml`) in the Pilot
 visualizer's style, D2 (`.d2`) in the same look, a diagrams.net file (`.drawio`) that draw.io desktop,
 the diagrams.net editor and the VS Code draw.io extension open — stated positions kept, an unplaced view
-on a grid for *Arrange › Layout* or `drawio --normalize --layout elkLayered` to arrange —, Markdown (`.md`), comma-separated (`.csv`) or tab-separated (`.tsv`) values
+laid out in layers by Graphviz where its `dot` is found and otherwise on a grid for *Arrange › Layout* or
+`drawio --normalize --layout '[{"layout":"elkLayered"}]'` to arrange —, Markdown (`.md`), comma-separated (`.csv`) or tab-separated (`.tsv`) values
 for a table, or the text form (`.txt`). The list is the
 one the connected server advertises, so it matches what that server writes; the pick is sent
 as the request's `form`, the server writes that form, and the save dialog opens on the matching

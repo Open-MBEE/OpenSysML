@@ -276,7 +276,11 @@ func (i *DrawioImporter) asExported(file *DrawioFile) (*DrawioImporter, error) {
 	if roles := file.roles(); roles != "" {
 		options.Roles = roles
 	}
-	if options.Palette == i.options.Palette && (options.Roles == RolesShared) == (i.options.Roles == RolesShared) {
+	// A file the grid laid out is read against the grid, whatever layout this host places with.
+	if laid, _ := drawioLayoutOf(file.Render); laid == "" && i.w.layered != "" {
+		options.placing = placingGrid
+	}
+	if options.Palette == i.options.Palette && (options.Roles == RolesShared) == (i.options.Roles == RolesShared) && options.placing == i.options.placing {
 		return nil, nil
 	}
 	return i.source.DrawioImporter(options)
@@ -288,6 +292,9 @@ func (i *DrawioImporter) importing(file *DrawioFile, authoring bool) *DrawioImpo
 	out := &DrawioImport{View: i.norm.View, Authored: authoring}
 	m := &drawioMatcher{authoring: authoring, guard: i.norm.PictureGuard, norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
+	if laid, _ := drawioLayoutOf(file.Render); laid != i.w.layered && laid != "" {
+		out.Notices = append(out.Notices, fmt.Sprintf("the file was laid out %s, which this import does not lay the view out with, so a node the model does not place is read as placed where the file shows it", drawioLayoutName(laid)))
+	}
 	out.Notices = append(out.Notices, m.crowdedStill()...)
 	m.canvas()
 	m.resolveRenames()
@@ -295,6 +302,14 @@ func (i *DrawioImporter) importing(file *DrawioFile, authoring bool) *DrawioImpo
 		out.coverStructure()
 	}
 	return out
+}
+
+// drawioLayoutName says a recorded layout in words: by Graphviz at its version.
+func drawioLayoutName(laid string) string {
+	if version, ok := strings.CutPrefix(laid, drawioLayeredBy); ok {
+		return "by Graphviz " + version
+	}
+	return "by " + strconv.Quote(laid)
 }
 
 // nestedView names the view nested in the imported one that drew a baseline cell's node, what is
