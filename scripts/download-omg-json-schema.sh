@@ -2,24 +2,17 @@
 # Fetch the normative SysML.json (KerML 10.4.1) into build/omg-json-schema/, verified against the pinned SHA-256.
 set -euo pipefail
 
-OMG_SYSML_JSON_SCHEMA_URL="${OMG_SYSML_JSON_SCHEMA_URL:-https://www.omg.org/spec/SysML/20250201/SysML.json}"
-OMG_SYSML_JSON_SCHEMA_SHA256="${OMG_SYSML_JSON_SCHEMA_SHA256:-bb0d8af159cf2cbe4a0df4ed6b903505a57e33d047068e5a50a7008a18d546c5}"
+scripts_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/omg-json-schema-pin.sh
+. "$scripts_dir/omg-json-schema-pin.sh"
+# shellcheck source=scripts/omg-mirror.sh
+. "$scripts_dir/omg-mirror.sh"
 
-repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+repo_root="$(cd "$scripts_dir/.." && pwd)"
 target_dir="$repo_root/build/omg-json-schema"
-target="$target_dir/SysML.json"
+target="$target_dir/$OMG_SYSML_JSON_SCHEMA_FILE"
 
-sha256_of() {
-	local file=$1
-	if command -v sha256sum >/dev/null 2>&1; then
-		sha256sum "$file" | cut -d' ' -f1
-	else
-		shasum -a 256 "$file" | cut -d' ' -f1
-	fi
-	return 0
-}
-
-if [[ -f "$target" ]] && [[ "$(sha256_of "$target")" == "$OMG_SYSML_JSON_SCHEMA_SHA256" ]]; then
+if [[ -f "$target" ]] && [[ "$(omg_sha256 "$target")" == "$OMG_SYSML_JSON_SCHEMA_SHA256" ]]; then
 	echo "Already present at $target (sha256 $OMG_SYSML_JSON_SCHEMA_SHA256)"
 	exit 0
 fi
@@ -28,13 +21,10 @@ mkdir -p "$target_dir"
 work="$(mktemp "$target_dir/SysML.json.XXXXXX")"
 trap 'rm -f "$work"' EXIT
 
-echo "Fetching $OMG_SYSML_JSON_SCHEMA_URL ..."
-curl --fail --silent --show-error --location --retry 3 --max-filesize 16777216 --output "$work" "$OMG_SYSML_JSON_SCHEMA_URL"
-
-actual="$(sha256_of "$work")"
-if [[ "$actual" != "$OMG_SYSML_JSON_SCHEMA_SHA256" ]]; then
-	echo "error: $OMG_SYSML_JSON_SCHEMA_URL has sha256 $actual, this script pins $OMG_SYSML_JSON_SCHEMA_SHA256" >&2
-	echo "       the published schema has moved: investigate what changed before re-pinning the digest" >&2
+if ! omg_fetch "$work" "$OMG_SYSML_JSON_SCHEMA_SHA256" \
+	"$(omg_mirror_url "$OMG_SYSML_JSON_SCHEMA_MIRROR_FILE")" "$OMG_SYSML_JSON_SCHEMA_PILOT_URL" "$OMG_SYSML_JSON_SCHEMA_URL"; then
+	echo "error: no source served $OMG_SYSML_JSON_SCHEMA_FILE with the sha256 scripts/omg-json-schema-pin.sh pins, $OMG_SYSML_JSON_SCHEMA_SHA256" >&2
+	echo "       a source that answered with another digest is named above: investigate what changed before re-pinning" >&2
 	exit 1
 fi
 

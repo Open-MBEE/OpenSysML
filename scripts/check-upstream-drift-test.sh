@@ -17,21 +17,41 @@ fail() {
 }
 
 # A release-shaped repository: the pinned tag at one commit, with the four
-# specification documents, and optionally a newer release tag.
+# specification documents and what the directory already holds, optionally a newer tag.
 make_repo() {
 	local dir=$1
 	git init -q -b main "$dir"
+	git -C "$dir" add -A
 	git -C "$dir" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m pinned
 	git -C "$dir" tag 2026-09
 	git -C "$dir" config uploadpack.allowFilter true
 	git -C "$dir" config uploadpack.allowAnySHA1InWant true
 }
+# The three pinned OMG files, as omg.org and the mirror serve them.
+omg="$work/omg"
+mirror="$work/mirror"
+mkdir -p "$omg" "$mirror"
+while read -r name asset; do
+	printf 'pinned %s\n' "$name" >"$omg/$name"
+	cp "$omg/$name" "$mirror/$asset"
+done <<'FILES'
+SysML.json ptc-25-04-32.json
+PSSM_TestSuite.xmi ptc-18-11-06.xmi
+SysMLv1Tov2.xmi ptc-25-04-10.xmi
+FILES
+digest() { sha256sum "$1" | cut -d' ' -f1; }
+
 pilot="$work/pilot.git"
 release="$work/release.git"
+schema_path=org.omg.sysml/json-schema/SysML.json
+mkdir -p "$pilot/$(dirname "$schema_path")"
+cp "$omg/SysML.json" "$pilot/$schema_path"
 make_repo "$pilot"
 make_repo "$release"
 pinned_pilot="$(git -C "$pilot" rev-parse 2026-09)"
 pinned_release="$(git -C "$release" rev-parse 2026-09)"
+# The pinned digests are those of the files as first published.
+cp -r "$omg" "$work/pin"
 page="$work/page.html"
 printf '<a href="/spec/SysML/2.0/Beta4">2.0 Beta4</a><a href="/spec/KerML/1.0/Beta4">1.0 Beta4</a>\n' >"$page"
 
@@ -40,6 +60,11 @@ run() {
 	PILOT_TAG=2026-09 PILOT_COMMIT="$pinned_pilot" PILOT_RELEASE_COMMIT="$pinned_release" \
 		PILOT_REPO="file://$pilot" PILOT_RELEASE_REPO="file://$release" \
 		OMG_SYSML_PAGE="${SYSML_PAGE:-file://$page}" OMG_KERML_PAGE="${KERML_PAGE:-file://$page}" \
+		OMG_MIRROR_BASE="file://$mirror" \
+		OMG_SYSML_JSON_SCHEMA_PILOT_URL="file://$pilot/$schema_path" \
+		OMG_SYSML_JSON_SCHEMA_URL="file://$omg/SysML.json" OMG_SYSML_JSON_SCHEMA_SHA256="$(digest "$work/pin/SysML.json")" \
+		PSSM_SUITE_URL="file://$omg/PSSM_TestSuite.xmi" PSSM_SUITE_SHA256="$(digest "$work/pin/PSSM_TestSuite.xmi")" \
+		SYSML_V1TOV2_URL="file://$omg/SysMLv1Tov2.xmi" SYSML_V1TOV2_SHA256="$(digest "$work/pin/SysMLv1Tov2.xmi")" \
 		"$script" >"$work/out.txt" 2>&1 || status=$?
 	echo "$status"
 }
@@ -79,6 +104,30 @@ if grep -q '^MOVED:' "$work/out.txt"; then fail "unreadable page reported MOVED"
 git -C "$pilot" tag 2026-09.1
 expect "movement beside an unread source exits 1" 1 "$(SYSML_PAGE="file://$work/absent.html" run)" '^UNREAD: OMG SysML page'
 if grep -q '^MOVED: pilot implementation: release 2026-09.1' "$work/out.txt"; then ok "the movement is still reported"; else fail "movement missing beside an unread source"; fi
+
+git -C "$pilot" tag -d 2026-09.1 >/dev/null
+
+# 7. OMG republished a pinned file: exit 1, the mirror still the pinned one.
+echo republished >"$omg/PSSM_TestSuite.xmi"
+expect "republished OMG file exits 1" 1 "$(run)" '^MOVED: PSSM_TestSuite\.xmi at file://'"$omg"'/PSSM_TestSuite\.xmi has sha256 [0-9a-f]{64}, the pin is '"$(digest "$work/pin/PSSM_TestSuite.xmi")"'$'
+if grep -qF "PSSM_TestSuite.xmi at file://$mirror/ptc-18-11-06.xmi is the pinned file" "$work/out.txt"; then ok "the mirror is reported as the pinned file"; else fail "mirror not reported beside a republished OMG file"; fi
+cp "$work/pin/PSSM_TestSuite.xmi" "$omg/PSSM_TestSuite.xmi"
+
+# 8. The mirror's copy is not the pinned file: exit 1.
+echo tampered >"$mirror/ptc-25-04-10.xmi"
+expect "differing mirror exits 1" 1 "$(run)" '^MOVED: SysMLv1Tov2\.xmi at file://'"$mirror"'/ptc-25-04-10\.xmi has sha256 '
+cp "$work/pin/SysMLv1Tov2.xmi" "$mirror/ptc-25-04-10.xmi"
+
+# 9. omg.org refuses a pinned file, the mirror serves it: exit 2, not movement.
+rm "$omg/SysML.json"
+expect "unreadable OMG file exits 2" 2 "$(run)" '^UNREAD: SysML\.json could not be read from file://'"$omg"'/SysML\.json$'
+cp "$work/pin/SysML.json" "$omg/SysML.json"
+
+# 10. A newer pilot release ships a different SysML.json: exit 1.
+echo revised >"$pilot/$schema_path"
+git -C "$pilot" -c user.name=t -c user.email=t@example.invalid commit -q -am revised
+git -C "$pilot" tag 2026-10
+expect "revised pilot schema exits 1" 1 "$(run)" '^MOVED: pilot release 2026-10 ships a SysML\.json with sha256 '
 
 if [[ "$failed" -ne 0 ]]; then
 	echo "some check-upstream-drift cases failed" >&2

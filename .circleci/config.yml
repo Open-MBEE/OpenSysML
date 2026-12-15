@@ -338,14 +338,14 @@ commands:
       # The normative SysML.json, measured against by tests/export.
       - restore_cache:
           keys:
-            - omg-json-schema-v1-{{ checksum "scripts/download-omg-json-schema.sh" }}
+            - omg-json-schema-v1-{{ checksum "scripts/download-omg-json-schema.sh" }}-{{ checksum "scripts/omg-json-schema-pin.sh" }}
 
       - run:
           name: Download the OMG JSON schema
           command: ./scripts/download-omg-json-schema.sh
 
       - save_cache:
-          key: omg-json-schema-v1-{{ checksum "scripts/download-omg-json-schema.sh" }}
+          key: omg-json-schema-v1-{{ checksum "scripts/download-omg-json-schema.sh" }}-{{ checksum "scripts/omg-json-schema-pin.sh" }}
           paths:
             - build/omg-json-schema
 
