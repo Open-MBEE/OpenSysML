@@ -374,6 +374,11 @@ The model hash includes the effective library identity, including relative
 document names, bytes and build. A project cannot replace a user document or
 change its resolved references. Either conflict returns `INVALID_ARGUMENT`.
 
+For API JSON and Turtle exports, `Convert` resolves notation from a file,
+inline content or a model hash against the same user library. A direct
+conversion leaves the model cache unchanged. The model's element readers
+also resolve explicit IDs declared in the user library.
+
 ### How long a hash is valid
 
 The service keeps parsed models in an in-memory **LRU cache of fixed capacity**

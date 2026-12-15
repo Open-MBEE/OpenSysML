@@ -541,7 +541,9 @@ func (r *Resolver) resolveMetadataPrefix(names, parent *symbols.Scope, prefix *a
 		return
 	}
 	// Body values resolve against the metadata definition, not the annotated element.
-	linkMetadataBody(body, owner)
+	if !r.idx.FrozenDocument(r.document) {
+		linkMetadataBody(body, owner)
+	}
 	r.resolveMetadataBody(body, prefix.Body)
 }
 

@@ -191,6 +191,15 @@ func (m *CachedModel) Semantics() (*runtime.Model, error) {
 	return model, nil
 }
 
+// The graph and its ID readers need identical source order. The library's
+// diagnostic model already holds its documents directly.
+func (m *CachedModel) graphDocuments() []*CachedDocument {
+	if library, ok := m.Library.(*userLibrarySource); ok && m.Index.Base() != nil {
+		return slices.Concat(library.documents, m.Documents)
+	}
+	return m.Documents
+}
+
 // Primary is the document a model is named by: the only one of a single-document
 // model, and the first named of a multi-document one, whose root namespace is
 // where a name with nothing else to resolve against is looked up.

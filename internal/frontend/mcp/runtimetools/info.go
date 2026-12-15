@@ -17,14 +17,16 @@ type ServerInfoInput struct{}
 
 // ServerInfo is what the service reports about itself.
 type ServerInfo struct {
-	Version      string   `json:"version" jsonschema:"build version of the server, informational only"`
-	Capabilities []string `json:"capabilities" jsonschema:"named capabilities this build supports; each is a stable string a caller can require"`
+	UserLibraryConfigured bool     `json:"userLibraryConfigured,omitempty" jsonschema:"the service loaded a shared user library"`
+	Version               string   `json:"version" jsonschema:"build version of the server, informational only"`
+	Capabilities          []string `json:"capabilities" jsonschema:"named capabilities this build supports; each is a stable string a caller can require"`
 }
 
 // CapabilityTools names, for every capability the service reports, the tool
 // that serves it, so a capability server_info advertises is one an agent can
 // act on and a capability the service withholds is refused by that tool.
 var CapabilityTools = map[string]string{
+	sysmlgrpc.CapabilityUserLibrary:                    "diagnostics",
 	sysmlgrpc.CapabilityParseSources:                   "parse",
 	sysmlgrpc.CapabilityParseSourcesAffected:           "parse",
 	sysmlgrpc.CapabilityParseSourcesKeep:               "parse",
@@ -149,7 +151,7 @@ func (g *group) registerInfo(s *mcp.Server) {
 		if caps == nil {
 			caps = []string{}
 		}
-		return nil, ServerInfo{Version: resp.GetVersion(), Capabilities: caps}, nil
+		return nil, ServerInfo{Version: resp.GetVersion(), Capabilities: caps, UserLibraryConfigured: resp.GetUserLibraryConfigured()}, nil
 	})
 
 	mcp.AddTool(s, &mcp.Tool{

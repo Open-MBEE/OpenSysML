@@ -122,7 +122,8 @@ func doc() usage.Doc {
 				"for it.",
 			"An optional user library is added to the selected standard library with " +
 				"-user-library-path (or OPENSYSML_USER_LIBRARY_PATH); the flag takes " +
-				"precedence, and changing the directory requires a service restart.",
+				"precedence, and changing the directory requires a service restart. " +
+				"Only regular .sysml and .kerml files are accepted, up to 16 MiB per file and 64 MiB in total.",
 		},
 		Sections: []usage.Section{{
 			Title: "Serving",

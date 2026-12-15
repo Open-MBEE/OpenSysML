@@ -58,6 +58,14 @@ func (s *Service) Convert(ctx context.Context, req *pb.ConvertRequest) (*pb.Conv
 		return nil, err
 	}
 
+	if s.userLibrary != nil && from == convert.FormatSysML && (to == convert.FormatAPIJSON || to == convert.FormatTurtle) {
+		model, err := s.convertSourceModel(ctx, req, name, data)
+		if err != nil {
+			return nil, err
+		}
+		return s.convertGraph(ctx, req, model, to, opts)
+	}
+
 	resp := &pb.ConvertResponse{FromFormat: from.String(), ToFormat: to.String()}
 	opts.LibraryReferences = s.libraryReferencesReceiver(resp)
 	// Marked on the response rather than left to the client to infer, so a caller
@@ -122,6 +130,16 @@ func (s *Service) convertCheckDiagnostics(ctx context.Context, req *pb.ConvertRe
 		return nil, statusErrorf(connect.CodeNotFound,
 			"model %s is no longer cached: parse it again, or convert its file_path or content", src.ModelHash)
 	}
+	model, err := s.convertSourceModel(ctx, req, name, data)
+	if err != nil {
+		return nil, err
+	}
+	return s.modelDiagnostics(model), nil
+}
+
+// convertSourceModel resolves the exact bytes read for this conversion without
+// inserting a model into the client's cache or promoting a cached entry.
+func (s *Service) convertSourceModel(ctx context.Context, req *pb.ConvertRequest, name string, data []byte) (*CachedModel, error) {
 	// The converter parses by the name's extension, as the parse RPCs do; inline
 	// content and a name with neither extension read as SysML unless kerml is asked.
 	kind := source.KindOf(name)
@@ -136,7 +154,7 @@ func (s *Service) convertCheckDiagnostics(ctx context.Context, req *pb.ConvertRe
 	if err != nil {
 		return nil, err
 	}
-	return s.modelDiagnostics(model), nil
+	return model, nil
 }
 
 // cachedCheckDiagnostics is the check's report on the documents of a cached
@@ -464,6 +482,11 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 			"notation is written for one document, and this model has %d; convert it to %s or %s, or convert each document",
 			len(cached.Documents), convert.FormatTurtle, convert.FormatAPIJSON)
 	}
+	out, err := s.convertGraph(ctx, req, cached, to, opts)
+	return out, true, err
+}
+
+func (s *Service) convertGraph(ctx context.Context, req *pb.ConvertRequest, cached *CachedModel, to convert.Format, opts convert.Options) (*pb.ConvertResponse, error) {
 	resp := &pb.ConvertResponse{FromFormat: convert.FormatSysML.String(), ToFormat: to.String()}
 	opts.LibraryReferences = s.libraryReferencesReceiver(resp)
 	if convert.IsExperimental(convert.FormatSysML, to) {
@@ -473,13 +496,8 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 	// A document the parser could not read whole is refused, as one converted
 	// alone is: the graph would silently miss what the parser skipped.
 	var refused []string
-	documents := make([]export.ModelDocument, 0, len(cached.Documents))
-	sources := cached.Documents
-	if s.userLibrary != nil {
-		// Resolve and emit the same graph as a combined parse, including the
-		// declarations needed to derive inherited properties before projection.
-		sources = slices.Concat(s.userLibrary.analyses[cached.Mode].model.Documents, cached.Documents)
-	}
+	sources := cached.graphDocuments()
+	documents := make([]export.ModelDocument, 0, len(sources))
 	for _, doc := range sources {
 		if syntax := convert.SyntaxErrorOf(doc.Source.Name(), doc.Source, doc.ParseDiags); syntax != nil {
 			refused = append(refused, syntax.Error())
@@ -492,7 +510,7 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 	if len(refused) > 0 {
 		resp.Diagnostics = s.filterDiagnosticCapabilities(resp.Diagnostics)
 		resp.Error = strings.Join(refused, "\n")
-		return resp, true, nil
+		return resp, nil
 	}
 	// A refusal of the graph still reports what the check found: the model parsed.
 	if req.IncludeCheckDiagnostics {
@@ -504,7 +522,7 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 		toGraph = cached.exportModel.ElementGraph
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, true, err
+		return nil, err
 	}
 	graph, err := toGraph(ctx, req.Documents, opts.ID)
 	unselected := slices.ContainsFunc(documents, func(doc export.ModelDocument) bool { return doc.Referenced })
@@ -519,27 +537,27 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 		}
 	}
 	if gone := callerGone(ctx, err); gone != nil {
-		return nil, true, gone
+		return nil, gone
 	}
 	if err != nil {
 		if bad := projectionArgumentError(err); bad != nil {
-			return nil, true, bad
+			return nil, bad
 		}
 		resp.Error = err.Error()
-		return resp, true, nil
+		return resp, nil
 	}
 	out, err := convert.FromGraphWith(graph, to, opts)
 	// A caller gone during the writing gets no answer, and the check is not run for it.
 	if gone := ctx.Err(); gone != nil {
-		return nil, true, gone
+		return nil, gone
 	}
 	if err != nil {
 		if bad := projectionArgumentError(err); bad != nil {
-			return nil, true, bad
+			return nil, bad
 		}
 		resp.Error = err.Error()
-		return resp, true, nil
+		return resp, nil
 	}
 	resp.Content = string(out)
-	return resp, true, nil
+	return resp, nil
 }

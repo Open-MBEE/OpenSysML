@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -72,5 +73,33 @@ func TestReadUserLibraryRejectsSymlinkEscape(t *testing.T) {
 	}
 	if _, err := readUserLibrary(root); err == nil {
 		t.Fatal("symlink escaping the library root was read")
+	}
+}
+
+func TestReadUserLibraryByteLimits(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"a.sysml", "b.kerml"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("1234"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := readUserLibraryWithLimits(dir, 4, 8); err != nil || len(got) != 2 {
+		t.Fatalf("at limit: %v, %v", got, err)
+	}
+	for _, tc := range []struct {
+		file, total int64
+		want        string
+	}{{3, 8, "per-file"}, {4, 7, "total"}} {
+		if _, err := readUserLibraryWithLimits(dir, tc.file, tc.total); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Fatalf("want %s limit, got %v", tc.want, err)
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	if _, err := readUserLibraryFile(root, "a.sysml", 3); err == nil {
+		t.Fatal("read beyond remaining budget")
 	}
 }

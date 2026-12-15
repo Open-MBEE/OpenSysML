@@ -39,6 +39,7 @@ type userLibraryAnalysis struct {
 
 type userLibrarySource struct {
 	positions *symbolfacts.Positional
+	documents []*CachedDocument
 	libs.Source
 	files map[string][]byte
 }
@@ -99,7 +100,7 @@ func (s *Service) loadUserLibrary(path string) error {
 	}
 	user.identity = key.sum()
 	idx.ExpandWildcardImports()
-	combined := &userLibrarySource{Source: src, files: user.files}
+	combined := &userLibrarySource{Source: src, files: user.files, documents: docs}
 	baseModel := &CachedModel{Index: idx, Documents: docs}
 	combined.positions = symbolfacts.NewPositional(idx, baseModel.positionalDocuments)
 	for _, strict := range []bool{false, true} {

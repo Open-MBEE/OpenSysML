@@ -7,6 +7,7 @@ from contextlib import contextmanager
 import grpc
 import os
 import queue
+import secrets
 import signal
 import subprocess
 import threading
@@ -563,10 +564,11 @@ class _PrivateService:
     nothing outside this process may use or stop it.
     """
 
-    def __init__(self, process, binary_path, key):
+    def __init__(self, process, binary_path, key, token=None):
         self.process = process
         self.binary_path = binary_path
         self.key = key
+        self.token = token
         self.address = ''
         #: Connections in this process holding it; the last one released stops it.
         self.refs = 0
@@ -611,7 +613,13 @@ class _PrivateService:
             raise ConnectionError(f"Binary not found after download: {binary_path}")
         # The child serves loopback for this process alone: the token meant for a
         # remote service must not become one the child demands.
-        environment = {name: value for name, value in os.environ.items() if name != TOKEN_ENV}
+        environment = os.environ.copy()
+        environment.pop(TOKEN_ENV, None)
+        # Only the path selected for this child's reuse key may load a library.
+        environment.pop("OPENSYSML_USER_LIBRARY_PATH", None)
+        token = secrets.token_urlsafe(32) if user_library_path is not None else None
+        if token is not None:
+            environment[TOKEN_ENV] = token
         command = [binary_path, '-port', '0', '-health-port', '0',
                    '-report-address', '-exit-with-parent']
         if user_library_path is not None:
@@ -624,7 +632,7 @@ class _PrivateService:
             start_new_session=True,
             env=environment,
         )
-        service = cls(process, binary_path, key)
+        service = cls(process, binary_path, key, token)
         try:
             service.address = service._await_address(USER_LIBRARY_START_TIMEOUT if user_library_path else START_TIMEOUT)
         except BaseException:
@@ -1239,8 +1247,8 @@ class Connection:
                 when the first call needing one is made
             token (str, optional): Bearer token every call carries, for a
                 service that requires one (one serving an address other
-                machines reach). Defaults to $OPENSYSML_GRPC_TOKEN; a private
-                child needs none
+                machines reach). Defaults to $OPENSYSML_GRPC_TOKEN. A private
+                child with a user library uses its own generated token.
             user_library_path (str or os.PathLike, optional): Directory passed
                 to a private child as ``--user-library-path``; unavailable for
                 externally managed services
@@ -4488,6 +4496,8 @@ class Connection:
             self._version, self._required_release(), self._user_library_path
         )
         self._private = service
+        if service.token is not None:
+            self._token = service.token
         self.host, self.port = split_target(service.address)
         self._address = service.address
         self._origin = f"{service.binary_path}, started by this client"
