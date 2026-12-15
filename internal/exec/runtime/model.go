@@ -145,6 +145,10 @@ type Model struct {
 
 	// behaving memoizes runsBehaviors per type; the model is fixed for the Model's life.
 	behaving map[*symbols.Symbol]bool
+	// alone memoizes, per feature name, the one-name slice boundConnectorsOf answers with; callers read it.
+	alone map[string][]string
+	// dataTypes memoizes, per type, whether holdsData finds it a data type.
+	dataTypes map[*symbols.Symbol]bool
 	// behavingFeatures memoizes behavingParts and redefGroups redefinitionGroups, per type.
 	behavingFeatures map[*symbols.Symbol][]int
 	redefGroups      map[*symbols.Symbol][][]string
@@ -240,6 +244,16 @@ type Model struct {
 	parse ExpressionParser
 }
 
+// aloneNamed is the shared one-name slice holding name.
+func (m *Model) aloneNamed(name string) []string {
+	alone, ok := m.alone[name]
+	if !ok {
+		alone = []string{name}
+		m.alone[name] = alone
+	}
+	return alone
+}
+
 // ExpressionParser reads text, from origin, as exactly one expression written in scope, lowered;
 // false for anything else. A Model's builder supplies it: the runtime neither parses nor lowers text.
 type ExpressionParser func(origin, text string, scope *symbols.Scope) (*lower.ExprTable, program.ExprID, bool)
@@ -310,6 +324,8 @@ func NewModel(sem *semantics.Model, resolver *resolve.Resolver) *Model {
 		invocationTargets:   make(map[*lower.ExprEntry]map[invocationKey]*invocationTarget),
 		lowered:             make(map[loweredKey]*lower.ExprEntry),
 		behaving:            make(map[*symbols.Symbol]bool),
+		dataTypes:           make(map[*symbols.Symbol]bool),
+		alone:               make(map[string][]string),
 		behavingFeatures:    make(map[*symbols.Symbol][]int),
 		redefGroups:         make(map[*symbols.Symbol][][]string),
 		slots:               make(map[featureOfType]string),

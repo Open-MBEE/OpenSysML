@@ -2168,7 +2168,7 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 	if err, checked := ctx.boundOutside[key]; checked {
 		// A verdict being reached answers nothing yet: the read asking waits for it.
 		if ctx.checkingOutside[key] {
-			ctx.awaitedOutside[key] = true
+			ctx.awaitOutside(key)
 		}
 		return err
 	}
@@ -2176,7 +2176,7 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 	ctx.boundOutside[key] = nil
 	ctx.checkingOutside[key] = true
 	outer := ctx.awaitedOutside
-	ctx.awaitedOutside = map[featureValueRef]bool{}
+	ctx.awaitedOutside = nil
 	err := ctx.namesPartsApart(inst, key.feature, map[string]bool{})
 	if err == nil {
 		err = inst.typedOutsideSubsetted(ctx, fv, fv, map[string]bool{key.feature: true})
@@ -2200,11 +2200,12 @@ func (inst *Instance) refuseBoundOutside(ctx *Context, fv *FeatureValue, key fea
 	delete(ctx.checkingOutside, key)
 	// A verdict that waited for another still being reached is reached again on the next read.
 	delete(ctx.awaitedOutside, key)
-	waiting := len(ctx.awaitedOutside) > 0
-	for awaited := range ctx.awaitedOutside {
-		outer[awaited] = true
-	}
+	awaited := ctx.awaitedOutside
 	ctx.awaitedOutside = outer
+	for key := range awaited {
+		ctx.awaitOutside(key)
+	}
+	waiting := len(awaited) > 0
 	if errors.Is(err, errStillMaterializing) || err == nil && waiting {
 		delete(ctx.boundOutside, key)
 		return nil
@@ -2227,7 +2228,7 @@ func (inst *Instance) valueDisagrees(ctx *Context, fv *FeatureValue, key feature
 		}
 		// One still drawing holds the object it made meanwhile: this verdict waits for what it draws.
 		if subKey := (featureValueRef{instance: inst.ID, feature: below.Name}); !subsetter.Materialized || ctx.materializing[subKey] > 0 {
-			ctx.awaitedOutside[subKey] = true
+			ctx.awaitOutside(subKey)
 			return nil
 		}
 		again, err := ctx.evalFeatureValueDefault(inst, fv, key.feature)
@@ -2318,8 +2319,12 @@ func (inst *Instance) subsetterBoundOutside(ctx *Context, fv *FeatureValue, key 
 	if ctx.collectingSubsets[key] {
 		return errStillMaterializing
 	}
-	within := elementsOf(fv.HeldValue())
+	held, listed := fv.HeldValue(), false
+	var within []Value
 	outside := func(value Value) bool {
+		if !listed {
+			within, listed = elementsOf(held), true
+		}
 		return !slices.ContainsFunc(within, func(in Value) bool { return ctx.equalValues(value, in) })
 	}
 	var denotedOutside bool
@@ -2342,7 +2347,7 @@ func (inst *Instance) subsetterBoundOutside(ctx *Context, fv *FeatureValue, key 
 		}
 		// One being materialized has no value to compare yet: this verdict waits for it.
 		if ctx.materializing[subKey] > 0 {
-			ctx.awaitedOutside[subKey] = true
+			ctx.awaitOutside(subKey)
 			return nil
 		}
 		sub, err := holder.GetFeatureValue(ctx, feat.Name)
@@ -2359,7 +2364,7 @@ func (inst *Instance) subsetterBoundOutside(ctx *Context, fv *FeatureValue, key 
 		}
 		// One whose value is what reads this feature has none to compare yet: this verdict waits for it.
 		if errors.Is(err, errBindingCycle) && len(ctx.derivingFeatureValues) > 0 {
-			ctx.awaitedOutside[subKey] = true
+			ctx.awaitOutside(subKey)
 			return nil
 		}
 		return err
@@ -2371,6 +2376,14 @@ func (inst *Instance) subsetterBoundOutside(ctx *Context, fv *FeatureValue, key 
 			inst.Type.Name, key.feature, ErrSubsettingViolation, key.feature, key.feature)
 	}
 	return err
+}
+
+// awaitOutside notes that the verdict being reached read key's while it was still being reached.
+func (ctx *Context) awaitOutside(key featureValueRef) {
+	if ctx.awaitedOutside == nil {
+		ctx.awaitedOutside = map[featureValueRef]bool{}
+	}
+	ctx.awaitedOutside[key] = true
 }
 
 // forgetBoundOutside drops the verdicts reached, as a value they compared has changed; one being reached stays marked.
@@ -2788,6 +2801,9 @@ func (ctx *Context) reachedBelow(inst *Instance, name string, seen map[string]bo
 // leadingSubsetter is the subsetter whose value a single-valued feature of inst holds: the first stating
 // a value, else the first required one making its own, each reached through optional ones; nil where none is.
 func (ctx *Context) leadingSubsetter(inst *Instance, name string) *EffectiveFeature {
+	if len(ctx.boundSubsettingFeaturesOf(inst, name)) == 0 {
+		return nil
+	}
 	return ctx.leadingSubsetterBut(inst, name, map[string]bool{})
 }
 
@@ -2805,6 +2821,9 @@ func (ctx *Context) leadingSubsetterBut(inst *Instance, name string, none map[st
 
 // leaderBut is leadingSubsetter over the subsetters not named in none.
 func (ctx *Context) leaderBut(inst *Instance, name string, none map[string]bool) *EffectiveFeature {
+	if len(ctx.boundSubsettingFeaturesOf(inst, name)) == 0 {
+		return nil
+	}
 	// One assigned a value holds it whatever the others state or make.
 	if written := ctx.writtenBelow(inst, name, maps.Clone(none)); written != nil {
 		return written
@@ -2831,7 +2850,8 @@ func (ctx *Context) writtenBelow(inst *Instance, name string, seen map[string]bo
 			continue
 		}
 		if ctx.written(inst, feat.Name) {
-			return &feat
+			written := feat
+			return &written
 		}
 		if written := ctx.writtenBelow(inst, feat.Name, seen); written != nil {
 			return written
@@ -2896,7 +2916,8 @@ func (ctx *Context) statingBelow(inst *Instance, name string, seen map[string]bo
 		}
 		// One bound whole to a part declared alone holds that part, as one stating it does.
 		if feat.DefaultValue != nil || ctx.boundToPartAlone(inst, feat.Name) {
-			return &feat
+			stating := feat
+			return &stating
 		}
 		if stating := ctx.statingBelow(inst, feat.Name, seen); stating != nil {
 			return stating

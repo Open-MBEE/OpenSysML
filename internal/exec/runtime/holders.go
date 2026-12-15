@@ -46,7 +46,12 @@ func (ctx *Context) holdsData(feat *EffectiveFeature) bool {
 			return true
 		}
 	}
-	return ctx.model.semantics.IsDataType(feat.Type)
+	data, known := ctx.model.dataTypes[feat.Type]
+	if !known {
+		data = ctx.model.semantics.IsDataType(feat.Type)
+		ctx.model.dataTypes[feat.Type] = data
+	}
+	return data
 }
 
 // mentionedFeatures names the features of typ whose values feat's value may pass on as its
