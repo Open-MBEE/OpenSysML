@@ -77,6 +77,7 @@ func TestDOTFrameCompartmentsClearOfNodes(t *testing.T) {
 		{view: "onePlaced", nodes: 1, compartments: []string{"frame_tr", "frame_bl"}},
 		{view: "onePlaced", unplaced: UnplacedStrip, nodes: 4, compartments: []string{"frame_tr", "frame_bl"}},
 		{view: "allPlaced", nodes: 4, compartments: []string{"frame_tr", "frame_bl", "frame_br"}},
+		{view: "documented", nodes: 4, compartments: []string{"frame_tr", "frame_bl", "frame_br"}},
 		{view: "canvasCorners", nodes: 2, compartments: []string{"frame_tr", "frame_bl"}},
 		{view: "canvasCorners", unplaced: UnplacedStrip, nodes: 4, compartments: []string{"frame_tr", "frame_bl"}},
 		{view: "canvasClear", nodes: 4, compartments: []string{"frame_tr", "frame_bl"}, onCanvas: true},
@@ -125,6 +126,17 @@ func TestDOTFrameCompartmentsClearOfNodes(t *testing.T) {
 					if other != id && cell.overlap(box) > 0 {
 						t.Errorf("the compartments %s, %v, and %s, %v, overlap", id, cell, other, box)
 					}
+				}
+			}
+			for _, line := range strings.Split(dot, "\n") {
+				pinned := framePinned.FindStringSubmatch(line)
+				if pinned == nil {
+					continue
+				}
+				cell, drawn := cells[pinned[1]]
+				rows := float64(strings.Count(line, "<br/>") + 1)
+				if _, height := cell.size(); drawn && height < rows*dotKeywordPointSize*dotLineEm {
+					t.Errorf("the compartment %s is %v high, too low for its %v lines", pinned[1], height, rows)
 				}
 			}
 			for node, box := range nodes {

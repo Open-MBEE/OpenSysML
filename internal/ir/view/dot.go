@@ -307,7 +307,7 @@ func (w *dotWriter) layoutFrame(r *Rendering, edges []Edge, header string) dotFr
 	sizes := map[string]Point{}
 	if r.Frame != nil && !w.skin.cameo {
 		for _, c := range r.Frame.Compartments() {
-			width, height := w.labels.dotTextBox(c.Lines)
+			width, height := w.labels.dotTextBox(strings.Split(strings.Join(c.Lines, "\n"), "\n"))
 			sizes[c.Corner] = Point{X: width, Y: height}
 		}
 	}

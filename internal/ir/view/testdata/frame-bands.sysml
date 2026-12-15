@@ -27,6 +27,20 @@ package FrameBands {
 		metadata Layout about Station::prime { x = 120; y = 80; }
 	}
 
+	// Documentation over several lines, each of which the annotation compartment draws.
+	view documented {
+		doc /* The station's parts,
+		     * each where the drawing puts it,
+		     * told over four lines,
+		     * the last of them here. */
+		expose Station::*;
+		filter @SysML::PartUsage;
+		metadata Layout about Station::storage { x = 0; y = 0; }
+		metadata Layout about Station::gateway { x = 120; y = 0; }
+		metadata Layout about Station::operator { x = 0; y = 80; }
+		metadata Layout about Station::prime { x = 120; y = 80; }
+	}
+
 	// A canvas with a node in the corner each compartment would hang at.
 	view canvasCorners {
 		expose Station::*;
