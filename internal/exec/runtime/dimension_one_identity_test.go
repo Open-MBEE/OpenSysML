@@ -122,6 +122,8 @@ func TestDimensionOneIdentityIsTheUnitItLeaves(t *testing.T) {
 		{"(((2.0 [one] * 3.0 [SI::rad]) * 1.0 [SI::m]) / 1.0 [SI::m]).mRef == SI::rad", true},
 		{"QuantityCalculations::ToInteger((7 [SI::'′'] * 1000000000 [SI::nm]) / 1 [SI::m]) == 7", true},
 		{"QuantityCalculations::ToInteger(7 [SI::'′'] * (1000000000 [SI::nm] / 1 [SI::m])) == 7", true},
+		{"QuantityCalculations::ToInteger(1 [SI::rad] * 1 [(USCustomaryUnits::ft / USCustomaryUnits::'in')**5]) == 248832", true},
+		{"QuantityCalculations::ToInteger((1 [SI::'′'] * 1 [USCustomaryUnits::ft**5]) / 1 [USCustomaryUnits::'in'**5]) == 248832", true},
 		{"(50 ['%'] * 2 [m]).mRef == m", false},
 		{"((2 [one] * 3 [m]) / 3 [m]).mRef == one", true},
 		{"(2 [one] * (3 [m] / 3 [m])).mRef == one", true},

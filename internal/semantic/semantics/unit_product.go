@@ -90,23 +90,6 @@ func (p UnitProduct) dimensionOnePart() (UnitProduct, Scale) {
 	return kept, scale
 }
 
-// cancelledScale multiplies only the dimensional factors. Including a named
-// angle first can put the combined ratio beyond the exact scale bound.
-func (p UnitProduct) cancelledScale(total, named Scale) Scale {
-	scale := UnitScale(1)
-	for _, f := range p.Powers {
-		if f.DimensionOne {
-			continue
-		}
-		if f.Reduces == nil {
-			// A constructed product may supply only the combined reduction.
-			return total.DividedBy(named)
-		}
-		scale = scale.Times(f.Reduces.Scale.Pow(f.Exponent))
-	}
-	return scale
-}
-
 // Clone returns a product sharing no storage with p, its powers' reductions included.
 func (p UnitProduct) Clone() UnitProduct {
 	out := UnitProduct{Powers: slices.Clone(p.Powers)}
