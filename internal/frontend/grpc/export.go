@@ -38,7 +38,7 @@ func (s *Service) Convert(ctx context.Context, req *pb.ConvertRequest) (*pb.Conv
 		refused := &convert.NotMigratedError{Name: name, Remedy: "call Migrate with the same source"}
 		return nil, statusError(connect.CodeInvalidArgument, refused.Error())
 	}
-	name, data, err := s.convertSource(req)
+	name, data, grammar, err := s.convertSource(req)
 	if err != nil {
 		return nil, err
 	}
@@ -57,6 +57,7 @@ func (s *Service) Convert(ctx context.Context, req *pb.ConvertRequest) (*pb.Conv
 	if err := s.checkConvertCheckDiagnostics(req, from); err != nil {
 		return nil, err
 	}
+	opts.Grammar = grammar
 
 	resp := &pb.ConvertResponse{FromFormat: from.String(), ToFormat: to.String()}
 	opts.LibraryReferences = s.libraryReferencesReceiver(resp)
@@ -313,31 +314,31 @@ func (s *Service) compactOptions(req *pb.ConvertRequest, from, to convert.Format
 // convertSource reads the model the request names, and the name to report it by.
 // A model_hash converts the source that parse read rather than the file as it
 // stands now, so a model is written back out as the client inspected it.
-func (s *Service) convertSource(req *pb.ConvertRequest) (string, []byte, error) {
+func (s *Service) convertSource(req *pb.ConvertRequest) (string, []byte, source.Kind, error) {
 	switch src := req.Source.(type) {
 	case *pb.ConvertRequest_Content:
-		return "<content>", []byte(src.Content), nil
+		return "<content>", []byte(src.Content), source.KindUnknown, nil
 	case *pb.ConvertRequest_ModelHash:
 		cached, ok := s.cache.Get(src.ModelHash)
 		if !ok {
-			return "", nil, statusErrorf(connect.CodeNotFound,
+			return "", nil, source.KindUnknown, statusErrorf(connect.CodeNotFound,
 				"model %s is no longer cached: parse it again, or convert its file_path or content",
 				src.ModelHash)
 		}
 		// A model of several documents is converted whole (convertModelOfDocuments).
 		doc, err := cached.SoleDocument()
 		if err != nil {
-			return "", nil, err
+			return "", nil, source.KindUnknown, err
 		}
-		return doc.Source.Name(), doc.Source.Bytes(), nil
+		return doc.Source.Name(), doc.Source.Bytes(), doc.Source.Kind(), nil
 	case *pb.ConvertRequest_FilePath:
 		data, err := s.readNamedFile(src.FilePath)
 		if err != nil {
-			return "", nil, err
+			return "", nil, source.KindUnknown, err
 		}
-		return s.namedFilePath(src.FilePath), data, nil
+		return s.namedFilePath(src.FilePath), data, source.KindUnknown, nil
 	default:
-		return "", nil, statusError(connect.CodeInvalidArgument, "source must be model_hash, file_path or content")
+		return "", nil, source.KindUnknown, statusError(connect.CodeInvalidArgument, "source must be model_hash, file_path or content")
 	}
 }
 

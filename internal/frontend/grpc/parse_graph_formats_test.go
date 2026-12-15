@@ -213,6 +213,38 @@ func TestParseGraphFormatsIsCapabilityGated(t *testing.T) {
 	requireSymbol(t, srv, resp.ModelHash, "Lib::Engine")
 }
 
+func TestConvertWritesAModelReadFromAKerMLGraphAsKerML(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+
+	kerml := "package K {\n\tclassifier C {\n\t\tfeature f;\n\t}\n}\n"
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source:   &pb.ParseFileRequest_Content{Content: graphOf(t, "k.kerml", kerml, convert.FormatAPIJSON)},
+		Language: "api-json",
+	})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	cached, _ := srv.cache.Get(parsed.ModelHash)
+	notation := cached.Documents[0].Source.Bytes()
+	for _, to := range []convert.Format{convert.FormatTurtle, convert.FormatAPIJSON} {
+		resp, err := srv.Convert(context.Background(), &pb.ConvertRequest{
+			Source: &pb.ConvertRequest_ModelHash{ModelHash: parsed.ModelHash}, ToFormat: to.String(),
+		})
+		if err != nil || resp.Error != "" {
+			t.Fatalf("Convert to %s: %v %s", to, err, resp.GetError())
+		}
+		want, err := convert.Convert("k.kerml", notation, convert.FormatSysML, to)
+		if err != nil {
+			t.Fatalf("convert the notation as KerML to %s: %v", to, err)
+		}
+		if resp.Content != string(want) {
+			t.Errorf("Convert to %s did not read the model's notation as KerML:\n%s\nwant:\n%s", to, resp.Content, want)
+		}
+	}
+}
+
 func TestGraphModelKeyNamesTheGrammarOfItsNotation(t *testing.T) {
 	t.Parallel()
 	graph := sourceInput{name: "m", language: "api-json", content: "package P;\n"}
