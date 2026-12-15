@@ -44,8 +44,9 @@ over HTTPS only, checks the sha256 in a staging directory and only then moves th
   `build/pssm/` is left exactly as it was (the download is staged in a `.pssm-fetch.*`
   directory under the root that the trap removes). Verify with `sha256sum
   build/pssm/PSSM_TestSuite.xmi` before and after.
-- `PSSM_SUITE_URL=https://www.omg.org/spec/PSSM/20181101/does-not-exist.xmi ./scripts/download-pssm-suite.sh --force` → exit 1 with
-  curl's error indented and the fallback instructions (fetch elsewhere, verify the sha256,
+- `OMG_MIRROR_BASE=https://github.com/Open-MBEE/OpenSysML/releases/download/does-not-exist PSSM_SUITE_URL=https://www.omg.org/spec/PSSM/20181101/does-not-exist.xmi ./scripts/download-pssm-suite.sh --force`
+  (the mirror in `scripts/omg-mirror.sh` is read before `PSSM_SUITE_URL`, so both must miss) → exit 1 with
+  each source's failure indented and the fallback instructions (fetch elsewhere, verify the sha256,
   point `PSSM_SUITE_ROOT` at it). A plain `http://` URL is refused by `--proto '=https'`.
 - `PSSM_SUITE_ROOT=/tmp/elsewhere ./scripts/download-pssm-suite.sh` writes there instead;
   the referee then needs `-suite /tmp/elsewhere`. `PSSM_SUITE_ROOT` is a downloader

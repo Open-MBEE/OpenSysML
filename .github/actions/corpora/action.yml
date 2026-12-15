@@ -196,14 +196,14 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/omg-json-schema
-        key: omg-json-schema-${{ hashFiles('scripts/download-omg-json-schema.sh') }}
+        key: omg-json-schema-${{ hashFiles('scripts/download-omg-json-schema.sh', 'scripts/omg-json-schema-pin.sh') }}
 
     - name: Restore the OMG JSON schema
       if: inputs.save != 'true'
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/omg-json-schema
-        key: omg-json-schema-${{ hashFiles('scripts/download-omg-json-schema.sh') }}
+        key: omg-json-schema-${{ hashFiles('scripts/download-omg-json-schema.sh', 'scripts/omg-json-schema-pin.sh') }}
 
     - name: Download the OMG JSON schema
       shell: bash
