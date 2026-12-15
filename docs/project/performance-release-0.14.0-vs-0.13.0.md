@@ -23,10 +23,11 @@ set, and a fourth over the rows that moved:
 1. **0.13.0 as released** — the `v0.13.0` source built with `go1.27.4`.
 2. **0.13.0 rebuilt** — the same source built with `go1.27.5`.
 3. **`develop`** — `9189e4d171` built with `go1.27.5`, before any fix.
-4. **`develop` with the five fixes** — `9c278df017` (`develop` twelve
+4. **`develop` with the five fixes** — `9c278df017` (`develop` seven
    first-parent commits later, #3069 included) with the heads of #3071,
    #3073, #3075 and #3082 merged in, built with `go1.27.5`. It is a
-   local merge, not a commit of `develop`; all five have since merged.
+   local merge, not a commit of `develop`. When this record was written
+   #3069, #3071, #3073 and #3075 had merged and #3082 was open.
 
 A source regression or improvement is column 2 against column 3; what
 0.14.0 would ship is column 2 against column 4. Column 1 against 2 is
@@ -278,42 +279,46 @@ only where the six samples of the two columns do not overlap.
 ## Attribution
 
 A first-parent bisect over `v0.13.0..9189e4d171` on allocs/op (B/op for
-`OSLCQuery/basic/select-name`), one row per family; its two end points
-reproduce the six-round medians. Each entry is a merge at which the row
-steps, with the step as a share of its 0.13.0 value; steps under 3 %
-are left out. A bisect finds
+`OSLCQuery/basic/select-name`), one row per family. Each point is one
+run of three iterations (`-benchtime 3x`), so a row whose first
+iteration does work the later ones reuse reads higher per operation
+than in the six rounds, and the bisect's own rise ("bisect") differs
+from the six-round one ("2 → 3") on those rows. Each entry is a merge
+at which the row steps, with the step as a share of the bisect's
+0.13.0 value; steps under 3 % are left out. A bisect finds
 transitions, not causes: a merge named here is where the row moved, and
 the rows not walked merge by merge show their remaining rise as sampled
 intervals, omitted below.
 
-| Row | 2 → 3 | Steps |
-|---|---:|---|
-| libs `IndexLibrary` | +37.8 % | #2545 +15.5 %, #2542 +20.3 % |
-| libs `DecodeSnapshot` | +18.4 % | #2545 +5.4 %, #2542 +10.5 % |
-| export `RepeatedModelExport/fresh` | +31.7 % | #2545 +8.4 %, #2542 +12.2 %, #2924 +5.0 % |
-| perf `AnalyzeManyDiagnostics/diagnostics=400` | +26.7 % | #3009 +13.7 %, #2542 +4.4 %, #2924 +4.3 %, #2545 +3.3 % |
-| perf `Analyze/synthetic` | +20.6 % | #2938 +7.1 %, #2924 +5.8 % |
-| repl `LoadModel/elements=250` | +23.3 % | #2924 +6.9 %, #2922 +5.8 %, #2938 +5.2 % |
-| perf `ImportValues/flat/parts=100` | +22.9 % | #2922 +7.3 %, #2938 +5.8 %, #2924 +4.9 % |
-| stressmodel `Load/satellites=32` | +20.4 % | #2938 +9.1 %, #2922 +5.0 % |
-| stressmodel `HydratePlane/satellites=32` | +30.3 % | #2922 +17.9 %, #2672 +6.4 % |
-| model `AnalyseResolved` | +18.7 % | #2804 +11.9 %, #2924 +11.6 %, #2922 +4.1 %, #2971 −10.4 %, #2672 −7.6 % |
-| perf `AnalyzeRequirementGroup/members=8` | +17.7 % | #2804 +26.9 %, #2971 −23.4 %, #2924 +6.9 % |
-| grpc `ParseSourcesRecorded/analyzed` | +36.3 % | #2922 +9.5 %, #3028 +7.3 %, #2924 +4.4 %, #2938 +3.8 % |
-| grpc `ParseSourcesRecorded/recorded` | +540 % | #2814 +326 %, #2922 +124 %, #3028 +36 %, #3026 +20 %; fixed by #3073 |
-| perf `WorkspaceEditSmallDocBesideLarge` | +2 876 % | #2922 +2 640 %, #3026 +217 %, #2672 +11 %; fixed by #3069 |
-| perf `WorkspaceEdit/vehicle` | +31.0 % | #2922 +28.2 %, #3009 +7.6 %, #2672 −9.4 %; partly fixed by #3069 |
-| lsp `WorkspaceUpdate` | +182 % | #2672 +179 %; fixed by #3075 |
-| stressmodel `EditBeside/satellites=32` | +142 % | #2672 +133 %; partly fixed by #3075 |
-| perf `OSLCQuery/basic/select-name`, B/op | +297 % | #2777 +273 %, #2542 +38 %, #2672 −17 %; fixed by #3071 |
-| perf `OSLCQuery/pipeline/where-default` | +44.1 % | #2777 +20.7 %, #2854 +11.6 %, #2672 +4.9 % |
-| queryexec `WhereNameMatches` | +96.0 % | #2777 +45.2 %, #2854 +45.2 % |
-| runtime `MaterializePlainAttributes` | +57.6 % | #2757 +54.2 %; fixed by #3082 |
-| stressmodel `FleetInstantiate/satellites=32` | +65.7 % | #2757 +55.3 %; partly fixed by #3082 |
-| perf `GRPCVerifyConstraint` | +40.3 % | #2757 +32.1 %, #2924 +4.1 %; partly fixed by #3082 |
-| grpc `InstantiateWarmModel` | +22.5 % | #2757 +13.9 %; partly fixed by #3082 |
-| perf `LowerChain/chain100` | +20.3 % | #3033 +20.3 % |
-| repl `RunStateMachine/elements=250` | +25.2 % | #3000 +10.7 %, #2672 +8.4 %, #2823 +7.6 %, #3045 −4.6 % |
+| Row | 2 → 3 | bisect | Steps |
+|---|---:|---:|---|
+| libs `IndexLibrary` | +37.8 % | +37.8 % | #2545 +15.5 %, #2542 +20.3 % |
+| libs `DecodeSnapshot` | +18.4 % | +18.4 % | #2545 +5.4 %, #2542 +10.5 % |
+| export `RepeatedModelExport/fresh` | +17.3 % | +31.7 % | #2545 +8.4 %, #2542 +12.2 %, #2924 +5.0 % |
+| perf `AnalyzeManyDiagnostics/diagnostics=400` | +26.7 % | +26.7 % | #3009 +13.7 %, #2542 +4.4 %, #2924 +4.3 %, #2545 +3.3 % |
+| perf `Analyze/synthetic` | +23.1 % | +20.6 % | #2938 +7.1 %, #2924 +5.8 % |
+| repl `LoadModel/elements=250` | +24.4 % | +23.3 % | #2924 +6.9 %, #2922 +5.8 %, #2938 +5.2 % |
+| perf `ImportValues/flat/parts=100` | +23.0 % | +22.9 % | #2922 +7.3 %, #2938 +5.8 %, #2924 +4.9 % |
+| stressmodel `Load/satellites=32` | +17.3 % | +20.4 % | #2938 +9.1 %, #2922 +5.0 % |
+| stressmodel `HydratePlane/satellites=32` | +30.4 % | +30.3 % | #2922 +17.9 %, #2672 +6.4 % |
+| model `AnalyseResolved` | +19.8 % | +18.7 % | #2804 +11.9 %, #2924 +11.6 %, #2922 +4.1 %, #2971 −10.4 %, #2672 −7.6 % |
+| perf `AnalyzeRequirementGroup/members=8` | +18.2 % | +17.7 % | #2804 +26.9 %, #2971 −23.4 %, #2924 +6.9 % |
+| grpc `ParseSourcesRecorded/analyzed` | +37.6 % | +36.3 % | #2922 +9.5 %, #3028 +7.3 %, #2924 +4.4 %, #2938 +3.8 % |
+| grpc `ParseSourcesRecorded/recorded` | +543 % | +540 % | #2814 +326 %, #2922 +124 %, #3028 +36 %, #3026 +20 %; fixed by #3073 |
+| perf `WorkspaceEditSmallDocBesideLarge` | +2 876 % | +2 876 % | #2922 +2 640 %, #3026 +217 %, #2672 +11 %; fixed by #3069 |
+| perf `WorkspaceEdit/vehicle` | +26.8 % | +31.0 % | #2922 +28.2 %, #3009 +7.6 %, #2672 −9.4 %; partly fixed by #3069 |
+| lsp `WorkspaceUpdate` | +187 % | +182 % | #2672 +179 %; fixed by #3075 |
+| stressmodel `EditBeside/satellites=32` | +143 % | +142 % | #2672 +133 %; partly fixed by #3075 |
+| perf `OSLCQuery/basic/select-name`, B/op | +300 % | +297 % | #2777 +273 %, #2542 +38 %, #2672 −17 %; fixed by #3071 |
+| perf `OSLCQuery/pipeline/where-default` | +44.8 % | +44.1 % | #2777 +20.7 %, #2854 +11.6 %, #2672 +4.9 % |
+| queryexec `WhereNameMatches` | +101 % | +96.0 % | #2777 +45.2 %, #2854 +45.2 % |
+| runtime `MaterializePlainAttributes` | +76.5 % | +57.6 % | #2757 +54.2 %; fixed by #3082 |
+| stressmodel `FleetInstantiate/satellites=32` | +67.5 % | +65.7 % | #2757 +55.3 %; partly fixed by #3082 |
+| perf `GRPCVerifyConstraint` | +40.3 % | +40.3 % | #2757 +32.1 %, #2924 +4.1 %; partly fixed by #3082 |
+| grpc `InstantiateWarmModel` | +53.5 % | +22.5 % | #2757 +13.9 %; partly fixed by #3082 |
+| perf `LowerChain/chain100` | +20.4 % | +20.3 % | #3033 +20.3 % |
+| repl `RunStateMachine/elements=250` | +28.1 % | +25.2 % | #3000 +10.7 %, #2672 +8.4 %, #2823 +7.6 %, #3045 −4.6 % |
+
 
 What the merges are, by their own titles:
 
@@ -342,7 +347,7 @@ What the merges are, by their own titles:
   properties against the run; **#3028, #3026, #2814** are features.
   Each is a measured transition; none was examined for a cheaper form.
 
-`develop` moved twelve first-parent commits between columns 3 and 4.
+`develop` moved seven first-parent commits between columns 3 and 4.
 One run per point, with the snapshot: `Analyze/synthetic` allocates
 7.32 M at `9189e4d171`, 7.14 M after #3052, 7.63 M after #3054 and
 7.75 M after #3059; at #3059 `OSLCQuery/pipeline/where-default` goes
@@ -762,4 +767,3 @@ movement of 5 % or more whose samples do not overlap, column 2 → 3.
 | `ValidateSplit/satellites=512/files=6/jobs=1` | allocs/op | 43.38 M | 43.38 M | 48.75 M | +12.4 % | 0 · 0 % |  |
 | `ValidateSplit/satellites=512/files=6/jobs=8` | B/op | 2.99 Gi | 2.989 Gi | 3.589 Gi | +20.1 % | 0 · 0 % |  |
 | `ValidateSplit/satellites=512/files=6/jobs=8` | allocs/op | 43.39 M | 43.39 M | 48.75 M | +12.4 % | 0 · 0 % |  |
-

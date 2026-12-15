@@ -138,8 +138,9 @@ within these records and means nothing outside this repository.
   spell standard, conforming SysML v2
 - **[Performance: `develop` before 0.14.0 against 0.13.0](performance-release-0.14.0-vs-0.13.0.md)** — the
   release-gate measurement taken before the cut: every benchmark on 0.13.0, 0.13.0 rebuilt and `develop`,
-  the five regressions fixed before the release with `develop` re-measured over them, and the 15–50 % rise
-  on load and analysis rows that remains, with the merge a bisect names for each step;
+  the five regression fixes it led to (#3082 still open when it was written) with `develop` re-measured
+  over them, and the 15–50 % rise on load and analysis rows that remains, with the merge a bisect names
+  for each step;
 - **[Performance: 0.13.0 against 0.12.1](performance-release-0.13.0-vs-0.12.1.md)** — the release-gate
   measurement of the release against the release before it, taken after the cut, in three columns so
   the Go toolchain change is told apart from the source changes: every benchmark on each, the rows in
