@@ -26,6 +26,11 @@ OpenSysML consumes them as a vendored copy at
   the upstream does not carry — `README.md` aside, which each vendored
   directory owns — is an error, so edits are never made here: they go
   upstream, the pin is bumped, and the sync re-runs.
+- `go.mod` and `tools/go.mod` also require the upstream repository as a Go
+  module at the pinned commit. The binaries still bundle the copy;
+  `TestExtensionsModuleEqualsTheVendoredCopy` holds the module's files to it
+  byte for byte, the sync requires the module at what it vendored, and
+  `--check` fails when the requirement and the pin disagree.
 - `engine-contract.json`, synced beside the libraries, is the machine-read
   contract: the qualified names the engine binds — the functions the runtime
   registry implements, the metadata and features it reads, the document
