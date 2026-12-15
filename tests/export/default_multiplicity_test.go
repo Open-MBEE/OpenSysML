@@ -11,6 +11,7 @@ import (
 // OwningMembership last among its owned relationships, as the pilot states it;
 // a declared range, a withheld usage, an action and a KerML feature own none.
 func TestDefaultMultiplicityIsStated(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	model := filepath.Join(dir, "dm.sysml")
 	if err := os.WriteFile(model, []byte(`package DM {

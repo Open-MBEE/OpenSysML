@@ -15,6 +15,7 @@ import (
 // Two copies of a library in the workspace declare each metaclass twice; a view
 // filtered by one still draws the elements of that metaclass.
 func TestRenderFiltersByAMetaclassDeclaredByTwoDocuments(t *testing.T) {
+	t.Parallel()
 	s := initializedServer(t, map[string]any{CrossDocumentCapability: true})
 	open := func(name, src string) uri.URI {
 		docURI := tempDocURI(t, name)

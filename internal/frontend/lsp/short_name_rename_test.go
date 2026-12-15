@@ -48,6 +48,7 @@ func wantLines(t *testing.T, got string, want ...string) {
 // Renaming the long name rewrites the declaration and the references spelled
 // with it; a reference spelled with the short name still resolves, so it stays.
 func TestRenameLongNameLeavesShortNameReferences(t *testing.T) {
+	t.Parallel()
 	got := renameShortNameDoc(t, shortNameRenameSrc, "Old {", "Fresh")
 	wantLines(t, got,
 		"part def <O> Fresh { part x; }",
@@ -64,6 +65,7 @@ func TestRenameLongNameLeavesShortNameReferences(t *testing.T) {
 // The cursor on the short name between its angle brackets renames the short name:
 // its declaration and every reference spelled with it, and nothing spelled Old.
 func TestRenameShortNameFromDeclaration(t *testing.T) {
+	t.Parallel()
 	got := renameShortNameDoc(t, shortNameRenameSrc, "O> Old", "Q")
 	wantLines(t, got,
 		"part def <Q> Old { part x; }",
@@ -77,6 +79,7 @@ func TestRenameShortNameFromDeclaration(t *testing.T) {
 // A reference spelled with the short name renames the short name, whether the
 // reference is a whole name or one qualifier segment.
 func TestRenameShortNameFromReference(t *testing.T) {
+	t.Parallel()
 	for _, cursor := range []string{"O;", "O::x"} {
 		got := renameShortNameDoc(t, shortNameRenameSrc, cursor, "Q")
 		wantLines(t, got,
@@ -91,6 +94,7 @@ func TestRenameShortNameFromReference(t *testing.T) {
 
 // A declaration with only a short name is renamed through it like any other name.
 func TestRenameShortNameOnlyDeclaration(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tpart def <O>;\n\tpart a : O;\n\tpart b : P::O;\n}\n"
 	for _, cursor := range []string{"O>;", "O;", "O;\n}"} {
 		got := renameShortNameDoc(t, src, cursor, "Q")
@@ -102,6 +106,7 @@ func TestRenameShortNameOnlyDeclaration(t *testing.T) {
 
 // Both rules hold for every declaration kind that carries a short name.
 func TestRenameShortNamesOfEveryDeclarationKind(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		kind, src, cursor, newName string
 		want                       []string
@@ -167,6 +172,7 @@ func TestRenameShortNamesOfEveryDeclarationKind(t *testing.T) {
 // A workspace with the declaration in one document and references spelled both
 // ways in another: each rename reaches the other document's matching spellings only.
 func TestRenameShortNameAcrossDocuments(t *testing.T) {
+	t.Parallel()
 	const decl = "package P {\n\tpart def <O> Old;\n}\n"
 	const uses = "package Q {\n\tpart a : P::O;\n\tpart b : P::Old;\n}\n"
 	for _, tt := range []struct {
@@ -195,6 +201,7 @@ func TestRenameShortNameAcrossDocuments(t *testing.T) {
 // contract: renaming the long name leaves the alias target alone, renaming the
 // short name rewrites it, and neither touches uses of the alias's own name.
 func TestRenameShortNameLeavesAliasTargetAlone(t *testing.T) {
+	t.Parallel()
 	const src = "package P {\n\tpart def <O> Old;\n\talias X for P::O;\n\tpart a : X;\n\tpart b : Old;\n}\n"
 	got := renameShortNameDoc(t, src, "Old;", "Fresh")
 	if want := "package P {\n\tpart def <O> Fresh;\n\talias X for P::O;\n\tpart a : X;\n\tpart b : Fresh;\n}\n"; got != want {
@@ -225,6 +232,7 @@ func prepareRenameAt(t *testing.T, s *Server, name, src, anchor string) (*protoc
 // the declaration, the segment on a reference — and the brackets themselves name
 // nothing renameable.
 func TestPrepareRenameOffersShortNameSpan(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := openRenameDoc(t, ws, "/tmp/prepare_short.sysml", shortNameRenameSrc)
@@ -254,6 +262,7 @@ func TestPrepareRenameOffersShortNameSpan(t *testing.T) {
 // written with the short name is a reference, even though only a short-name
 // rename rewrites it.
 func TestReferencesIncludeShortNameSpellings(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := openRenameDoc(t, ws, "/tmp/short_refs.sysml", shortNameRenameSrc)
@@ -273,6 +282,7 @@ func TestReferencesIncludeShortNameSpellings(t *testing.T) {
 
 // The new-name rules apply to a short name as to a long one.
 func TestRenameShortNameRejectsInvalidNames(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/short_bad.sysml", shortNameRenameSrc)
 	for _, newName := range []string{"", "part", "2Q", "a b"} {

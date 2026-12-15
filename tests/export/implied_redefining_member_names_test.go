@@ -53,6 +53,7 @@ func wantImpliedMemberNames(t *testing.T, src string, want map[string]string) {
 // TestTransitionImpliedMembersStateTheirEffectiveNames: a transition's link parameter and its transitionLink
 // are named by the TransitionPerformance features they redefine (KerML 8.3.3.3.4), as the model reflects them.
 func TestTransitionImpliedMembersStateTheirEffectiveNames(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	state def S {
 		state a;
@@ -70,6 +71,7 @@ func TestTransitionImpliedMembersStateTheirEffectiveNames(t *testing.T) {
 // TestExpressionImpliedParametersStateTheirEffectiveNames: the parameters an expression implies are named by
 // the parameters of its function they redefine, and its result by Expression::result.
 func TestExpressionImpliedParametersStateTheirEffectiveNames(t *testing.T) {
+	t.Parallel()
 	src := `package Q0 {
 	calc def C {
 		in a;
@@ -90,6 +92,7 @@ func TestExpressionImpliedParametersStateTheirEffectiveNames(t *testing.T) {
 // TestBareSendOwnsNoEmptyPayloadParameter: a send whose head states no message, `via` or `to` owns only the
 // parameters its body declares (SysML.xtext SendNode), so the payload its body declares is the one named payload.
 func TestBareSendOwnsNoEmptyPayloadParameter(t *testing.T) {
+	t.Parallel()
 	src := `package S {
     part monitor {
         action sendReadingTo {
@@ -122,6 +125,7 @@ func TestBareSendOwnsNoEmptyPayloadParameter(t *testing.T) {
 
 // An invocation's result takes its name from the result of the function invoked, the first feature it redefines.
 func TestInvocationResultStatesTheFunctionResultName(t *testing.T) {
+	t.Parallel()
 	src := `package I {
     calc def F {
         in o;
@@ -139,6 +143,7 @@ func TestInvocationResultStatesTheFunctionResultName(t *testing.T) {
 // A send that declares an element id still mints its argument parameters off its qualified name, and they are
 // named by the SendAction parameters they redefine like any other send's.
 func TestIdentifiedSendArgumentsStateTheirEffectiveNames(t *testing.T) {
+	t.Parallel()
 	src := `package E {
 	private import IdentityMetadata::*;
 	part def M {
@@ -162,6 +167,7 @@ func TestIdentifiedSendArgumentsStateTheirEffectiveNames(t *testing.T) {
 // A transition that declares an element id still mints its trigger's accept off its qualified name, so the
 // accept's argument parameter and the parts of its `after` expression are named like any other trigger's.
 func TestIdentifiedTransitionTriggerArgumentsStateTheirEffectiveNames(t *testing.T) {
+	t.Parallel()
 	src := `package T {
     private import IdentityMetadata::*;
     state def S {
@@ -182,6 +188,7 @@ func TestIdentifiedTransitionTriggerArgumentsStateTheirEffectiveNames(t *testing
 // A change trigger's result is named by TriggerWhen's, and the reference wrapping its condition, which shares the
 // trigger's node, keeps its own result.
 func TestChangeTriggerResultStatesTheTriggerFunctionResultName(t *testing.T) {
+	t.Parallel()
 	src := `package W {
 	part def P {
 		attribute c : ScalarValues::Boolean;

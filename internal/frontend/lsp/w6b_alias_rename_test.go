@@ -61,6 +61,7 @@ func w6bRename(t *testing.T, at string, newName string) string {
 // Renaming the alias rewrites the uses written with the alias name: they are
 // occurrences of that name, whichever element they reach.
 func TestW6BRenameAliasRewritesItsUses(t *testing.T) {
+	t.Parallel()
 	got := w6bRename(t, "Box for Cube", "Crate")
 	for _, want := range []string{"alias Crate for Cube;", "part p : Crate;", "Shapes::Crate;"} {
 		if !strings.Contains(got, want) {
@@ -75,6 +76,7 @@ func TestW6BRenameAliasRewritesItsUses(t *testing.T) {
 // Renaming the aliased element leaves the alias and its uses alone: they write
 // the alias's name, which the rename does not change.
 func TestW6BRenameTargetLeavesAliasUsesAlone(t *testing.T) {
+	t.Parallel()
 	got := w6bRename(t, "Cube {", "Cuboid")
 	for _, want := range []string{"part def Cuboid {", "alias Box for Cuboid;", "part p : Box;", "Shapes::Box;"} {
 		if !strings.Contains(got, want) {
@@ -86,6 +88,7 @@ func TestW6BRenameTargetLeavesAliasUsesAlone(t *testing.T) {
 // References of the aliased element include the uses written through the alias:
 // they are places a reader reaches that element from.
 func TestW6BReferencesOfTargetIncludeAliasUses(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/w6b_alias_refs.sysml").FsPath()
@@ -108,6 +111,7 @@ func TestW6BReferencesOfTargetIncludeAliasUses(t *testing.T) {
 
 // References of the alias itself are the occurrences of its name.
 func TestW6BReferencesOfAliasAreItsNameOccurrences(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/w6b_alias_refs2.sysml").FsPath()

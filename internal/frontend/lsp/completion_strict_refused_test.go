@@ -10,6 +10,7 @@ import (
 // The label each cursor document is named for is not offered: strict conformance refuses the redefinition,
 // by design where the pilot's recorded verdict accepts it. The four messages are refused at their header too.
 func TestCompletionOffersNoRedefinitionStrictValidationRefuses(t *testing.T) {
+	t.Parallel()
 	const dir = "testdata/strict_refused_redefinitions"
 	files, err := filepath.Glob(filepath.Join(dir, "*.cursor.txt"))
 	if err != nil || len(files) != 14 {
@@ -57,6 +58,7 @@ func TestCompletionOffersNoRedefinitionStrictValidationRefuses(t *testing.T) {
 // A payload's redefinition is offered the feature it names in each spelling the pilot accepts:
 // under an import, under an alias, and after its qualifier.
 func TestCompletionOffersARedefinitionNamedByAnAliasOrAQualifiedName(t *testing.T) {
+	t.Parallel()
 	files, err := filepath.Glob(filepath.Join("..", "..", "check", "passes", "testdata", "redefinition_named_forms", "*.sysml"))
 	if err != nil || len(files) != 48 {
 		t.Fatalf("fixtures = %d (%v), want 48", len(files), err)
@@ -82,6 +84,7 @@ func TestCompletionOffersARedefinitionNamedByAnAliasOrAQualifiedName(t *testing.
 
 // An alias whose own name holds `::` is looked up by that whole name, as strict validation reads it.
 func TestCompletionOffersARedefinitionNamedByAnAliasWhoseNameHoldsAQualifier(t *testing.T) {
+	t.Parallel()
 	const before = "package X {\n\titem def Fuel;\n\titem ext : Fuel;\n}\npackage User {\n\tpart def P {\n" +
 		"\t\tprivate alias 'cargo::main' for X::ext;\n\t\tpart a { out o; } part b { in i; }\n\t\tflow f of x :>> "
 	if _, offered := completionAt(t, before+" from a.o to b.i;\n\t}\n}\n", before)["cargo::main"]; !offered {
@@ -92,6 +95,7 @@ func TestCompletionOffersARedefinitionNamedByAnAliasWhoseNameHoldsAQualifier(t *
 // A target chosen in place of a written one is offered as the empty slot offers it: the usage keeps
 // its kind's definition, so a feature whose type draws a second `self` beside it is left out.
 func TestCompletionReplacingAWrittenTargetOffersWhatTheEmptySlotDoes(t *testing.T) {
+	t.Parallel()
 	const head = "package M {\n\titem def Fuel;\n\tflow def Carry { end a; end b; ref item fuelReserve : Fuel; ref item payload; }\n\tpart def P {\n" +
 		"\t\taction a { out o : Fuel; }\n\t\taction b { in i : Fuel; }\n"
 	for _, c := range []struct {

@@ -46,6 +46,7 @@ func openProseLinkDocs(t *testing.T) (ws *model.Workspace, parts, summary string
 
 // A rename follows the names a document's prose body links, in every workspace document.
 func TestRenameFollowsProseLinks(t *testing.T) {
+	t.Parallel()
 	for name, tc := range map[string]struct {
 		cursor, newName string
 		parts, summary  string
@@ -73,6 +74,7 @@ func TestRenameFollowsProseLinks(t *testing.T) {
 
 // References lists the names a prose body's links write, each at its own segment.
 func TestReferencesFindsProseLinks(t *testing.T) {
+	t.Parallel()
 	ws, parts, summary := openProseLinkDocs(t)
 	s := NewServer(ws)
 	locs, err := s.References(context.Background(), &protocol.ReferenceParams{
@@ -105,6 +107,7 @@ func TestReferencesFindsProseLinks(t *testing.T) {
 
 // A prose body that does not parse and links the name refuses the rename: the link would not follow.
 func TestRenameRefusesAnUnreadProseBody(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	src := strings.Replace(proseLinkParts, "of [](sysml:Demo::Telescope).", "[m]: sysml:telescope.mount", 1)
 	src = strings.Replace(src, "The mount is at [](sysml:telescope.mount), ", "See [the mount][m] and [it](sysml:telescope.mount).\n		 *\n		 * ", 1)
@@ -119,6 +122,7 @@ func TestRenameRefusesAnUnreadProseBody(t *testing.T) {
 
 // A prose link written before a notation use of the same element is listed before it.
 func TestReferencesListsProseLinksInPositionOrder(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	src := strings.Replace(proseLinkParts, "\t}\n}\n", "\t\tpart again : Telescope;\n\t}\n}\n", 1)
 	name := openRenameDoc(t, ws, "/tmp/prose_order.sysml", src)

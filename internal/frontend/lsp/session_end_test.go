@@ -14,6 +14,7 @@ import (
 // An exit read before the stream ended has ended the session, whatever the
 // stream ended on; without one, a stream cut off mid-message is an error.
 func TestExitReadBeforeTheStreamEndsDecidesWhatRunReturns(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	if err := s.streamEnded(io.EOF); err != nil {
 		t.Errorf("streamEnded(io.EOF) = %v, want nil for a stream closed between messages", err)
@@ -37,6 +38,7 @@ func endedSession() context.Context {
 }
 
 func TestWalkFolderStopsOnceItsContextEnds(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "a.sysml"), []byte("package A;\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -54,6 +56,7 @@ func TestWalkFolderStopsOnceItsContextEnds(t *testing.T) {
 // A rescan whose walk the end of the session cut short has not seen what is on
 // disk, so it drops none of the documents it did not reach.
 func TestRescanDropsNothingOnceTheSessionEnds(t *testing.T) {
+	t.Parallel()
 	s, _, _, lib, main := multiFileWorkspace(t)
 	if s.ws.Document(lib) == nil || s.ws.Document(main) == nil {
 		t.Fatal("the workspace's sources are not indexed before the rescan")
@@ -68,6 +71,7 @@ func TestRescanDropsNothingOnceTheSessionEnds(t *testing.T) {
 
 // The same for the walk a change of the library roots makes.
 func TestReloadDependenciesDropsNothingOnceTheSessionEnds(t *testing.T) {
+	t.Parallel()
 	proj, store := interchangeFixture(t)
 	s, _ := projectWorkspace(t, proj, map[string]any{"libraryRoots": []any{store}})
 	vendored := filepath.Join(store, "acme", "Vendored Parts", "VendoredParts.sysml")

@@ -11,6 +11,7 @@ import (
 // position of the construct (or its IRI when the graph is what is refused), its
 // SysML name rather than a Go type, and the reason it has no place in the graph.
 func TestUnsupportedConversionMessages(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name string
 		src  string
@@ -86,6 +87,7 @@ func TestUnsupportedConversionMessages(t *testing.T) {
 // the name advises the flag of the surface asked and the extension remedy the
 // other surface uses, so the two agree.
 func TestFormatRemedyNamesBothSurfaces(t *testing.T) {
+	t.Parallel()
 	_, err := convert.FormatOfPath("model.txt")
 	if err == nil {
 		t.Fatal("expected an unknown-format error")

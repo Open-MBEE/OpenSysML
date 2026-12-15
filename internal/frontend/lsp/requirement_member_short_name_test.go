@@ -50,6 +50,7 @@ func requirementShortNamePos(t *testing.T, anchor string, skip int) protocol.Pos
 // The short name of a subject, assume or require member is a name a reference
 // jumps from, as `part <p>` is: `:>> s` lands on the subject that declares <s>.
 func TestDefinitionRequirementMemberShortName(t *testing.T) {
+	t.Parallel()
 	s, _, name := openRequirementShortNameDoc(t)
 	cases := []struct {
 		anchor string
@@ -80,6 +81,7 @@ func TestDefinitionRequirementMemberShortName(t *testing.T) {
 // Hovering a reference written with the short name describes the member it
 // names; hovering the short name in the declaration describes that member.
 func TestHoverRequirementMemberShortName(t *testing.T) {
+	t.Parallel()
 	s, _, name := openRequirementShortNameDoc(t)
 	hover := func(anchor string, skip int) string {
 		res, err := s.Hover(context.Background(), &protocol.HoverParams{
@@ -117,6 +119,7 @@ func TestHoverRequirementMemberShortName(t *testing.T) {
 // Document symbols list a member under its name, or under its short name when
 // that is the only name it declares.
 func TestDocumentSymbolRequirementMemberShortNames(t *testing.T) {
+	t.Parallel()
 	s, _, name := openRequirementShortNameDoc(t)
 	res, err := documentSymbols(t, s, context.Background(), &protocol.DocumentSymbolParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File(name)},
@@ -142,6 +145,7 @@ func TestDocumentSymbolRequirementMemberShortNames(t *testing.T) {
 // Member completion offers the short names of a requirement's subject, assume
 // and require members beside their names.
 func TestCompletionOffersRequirementMemberShortNames(t *testing.T) {
+	t.Parallel()
 	src := strings.Replace(requirementShortNameSrc, "part p : R::t;", "part p : R::t;\n\tpart q : R::", 1)
 	items := completionAt(t, src, "part q : R::")
 	for _, label := range []string{"s", "x", "a", "ac", "r", "rc", "t"} {
@@ -156,6 +160,7 @@ func TestCompletionOffersRequirementMemberShortNames(t *testing.T) {
 // leaves references written with its short name alone, as for `part <p> x`, and
 // renaming from such a reference renames the short name instead.
 func TestRenameRequirementMemberShortName(t *testing.T) {
+	t.Parallel()
 	_, ws, name := openRequirementShortNameDoc(t)
 	got, err := applyRename(t, ws, name, "t> : T", "target")
 	if err != nil {

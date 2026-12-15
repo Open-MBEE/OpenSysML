@@ -7,6 +7,7 @@ import "testing"
 // A Layout binding only collapsed reaches the client as a collapsed node with
 // no place, so the panel folds it and lays it out itself.
 func TestRenderFoldOnlyLayoutCarriesCollapsedWithoutAPlace(t *testing.T) {
+	t.Parallel()
 	const src = `package Kit {
 	part def Widget {
 		part cog : Cog {
@@ -49,6 +50,7 @@ package KitViews {
 // A usage with no Layout beside one a view places reaches the client without a place and with
 // no notice: the panel lays it out itself, where the forms keeping stated places leave it undrawn.
 func TestRenderUnplacedUsageBesideAPlacedOneIsDrawnWithoutAPlace(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	private import StandardViewDefinitions::*;
 	private import DiagramLayout::*;

@@ -107,6 +107,7 @@ func openFile(t *testing.T, s *Server, path, text string) {
 }
 
 func TestFolderScanResolvesNamesFromUnopenedFiles(t *testing.T) {
+	t.Parallel()
 	s, fc, _, lib, main := multiFileWorkspace(t)
 
 	// Only main.sysml is opened; Lib::Widget lives in a file the editor never
@@ -124,6 +125,7 @@ func TestFolderScanResolvesNamesFromUnopenedFiles(t *testing.T) {
 }
 
 func TestFolderScanSkipsHiddenDirectories(t *testing.T) {
+	t.Parallel()
 	s, _, dir, _, _ := multiFileWorkspace(t)
 
 	hidden := filepath.Join(dir, ".git", "hidden.sysml")
@@ -140,6 +142,7 @@ func TestFolderScanSkipsHiddenDirectories(t *testing.T) {
 }
 
 func TestWatchedFileCreateAndChangeReindex(t *testing.T) {
+	t.Parallel()
 	s, fc, dir, _, main := multiFileWorkspace(t)
 	ctx := context.Background()
 	openFile(t, s, main, mainSource)
@@ -193,6 +196,7 @@ func TestWatchedFileCreateAndChangeReindex(t *testing.T) {
 }
 
 func TestRescanReconcilesTheFoldersWithDisk(t *testing.T) {
+	t.Parallel()
 	s, _, dir, lib, main := multiFileWorkspace(t)
 	ctx := context.Background()
 	openFile(t, s, main, mainSource)
@@ -247,6 +251,7 @@ func TestRescanReconcilesTheFoldersWithDisk(t *testing.T) {
 }
 
 func TestRescanKeepsSourcesUnderADirectoryItCannotList(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root lists every directory")
 	}
@@ -287,6 +292,7 @@ func TestRescanKeepsSourcesUnderADirectoryItCannotList(t *testing.T) {
 }
 
 func TestFolderScanFollowsSymlinksOnlyWithinTheFolder(t *testing.T) {
+	t.Parallel()
 	outside := t.TempDir()
 	away := filepath.Join(outside, "away.sysml")
 	if err := os.WriteFile(away, []byte("package Away;\n"), 0o600); err != nil {
@@ -327,6 +333,7 @@ func TestFolderScanFollowsSymlinksOnlyWithinTheFolder(t *testing.T) {
 }
 
 func TestWatchedFileDeleteUnindexesClosedDocument(t *testing.T) {
+	t.Parallel()
 	s, fc, _, lib, main := multiFileWorkspace(t)
 	ctx := context.Background()
 	openFile(t, s, main, mainSource)
@@ -348,6 +355,7 @@ func TestWatchedFileDeleteUnindexesClosedDocument(t *testing.T) {
 }
 
 func TestWatchedFileDeleteKeepsOpenBuffer(t *testing.T) {
+	t.Parallel()
 	s, fc, _, lib, main := multiFileWorkspace(t)
 	ctx := context.Background()
 	openFile(t, s, main, mainSource)
@@ -371,6 +379,7 @@ func TestWatchedFileDeleteKeepsOpenBuffer(t *testing.T) {
 }
 
 func TestDidCloseKeepsDocumentIndexedFromDisk(t *testing.T) {
+	t.Parallel()
 	s, fc, _, lib, main := multiFileWorkspace(t)
 	ctx := context.Background()
 	openFile(t, s, main, mainSource)
@@ -390,6 +399,7 @@ func TestDidCloseKeepsDocumentIndexedFromDisk(t *testing.T) {
 }
 
 func TestDidCloseDropsDocumentWithNoFileOnDisk(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	s.client = &fakeClient{}
 	name := uri.File(filepath.Join(t.TempDir(), "untitled.sysml")).FsPath()
@@ -406,6 +416,7 @@ func TestDidCloseDropsDocumentWithNoFileOnDisk(t *testing.T) {
 }
 
 func TestDidCloseWithdrawsDiagnostics(t *testing.T) {
+	t.Parallel()
 	s, fc, _, lib, _ := multiFileWorkspace(t)
 	ctx := context.Background()
 
@@ -450,6 +461,7 @@ func (c *serialClient) PublishDiagnostics(ctx context.Context, params *protocol.
 }
 
 func TestPublishDiagnosticsSerialized(t *testing.T) {
+	t.Parallel()
 	s, _, _, lib, main := multiFileWorkspace(t)
 	ctx := context.Background()
 	openFile(t, s, main, mainSource)
@@ -511,6 +523,7 @@ func (c *closeOnPublishClient) PublishDiagnostics(ctx context.Context, params *p
 }
 
 func TestRefreshOpenDiagnosticsSkipsDocumentClosedMidSweep(t *testing.T) {
+	t.Parallel()
 	// Open-document order is map order, so repeat until the sweep hits main first.
 	for i := 0; i < 10; i++ {
 		s, _, _, lib, main := multiFileWorkspace(t)
@@ -533,6 +546,7 @@ func TestRefreshOpenDiagnosticsSkipsDocumentClosedMidSweep(t *testing.T) {
 }
 
 func TestDidChangeWorkspaceFoldersIndexesAddedFolder(t *testing.T) {
+	t.Parallel()
 	s, fc, _, _, main := multiFileWorkspace(t)
 	ctx := context.Background()
 
@@ -582,6 +596,7 @@ func TestDidChangeWorkspaceFoldersIndexesAddedFolder(t *testing.T) {
 // A document left open when its folder is removed is a lone file from then on,
 // so its directory is indexed for it as though it had been opened that way.
 func TestRemovingFolderAroundOpenFileKeepsSiblingsIndexed(t *testing.T) {
+	t.Parallel()
 	s, fc, dir, lib, main := multiFileWorkspace(t)
 	ctx := context.Background()
 
@@ -615,6 +630,7 @@ func TestRemovingFolderAroundOpenFileKeepsSiblingsIndexed(t *testing.T) {
 }
 
 func TestDidChangeWorkspaceFoldersKeepsOpenBuffer(t *testing.T) {
+	t.Parallel()
 	s, _, dir, lib, _ := multiFileWorkspace(t)
 
 	// A removed folder leaves a buffer the editor still shows alone.
@@ -632,6 +648,7 @@ func TestDidChangeWorkspaceFoldersKeepsOpenBuffer(t *testing.T) {
 }
 
 func TestDidChangeWorkspaceFoldersKeepsNestedFolder(t *testing.T) {
+	t.Parallel()
 	s, _, dir, lib, _ := multiFileWorkspace(t)
 	ctx := context.Background()
 
@@ -668,6 +685,7 @@ func TestDidChangeWorkspaceFoldersKeepsNestedFolder(t *testing.T) {
 }
 
 func TestLoadFromDiskSkipsOversizedFile(t *testing.T) {
+	t.Parallel()
 	s, _, dir, _, _ := multiFileWorkspace(t)
 
 	// The scan's size cap has to hold on the watched-file path too, or the first
@@ -688,6 +706,7 @@ func TestLoadFromDiskSkipsOversizedFile(t *testing.T) {
 }
 
 func TestLoadFromDiskKeepsIndexOnUnreadableFile(t *testing.T) {
+	t.Parallel()
 	s, _, _, lib, _ := multiFileWorkspace(t)
 
 	// A read that fails for any reason other than the file being gone — a lock
@@ -706,6 +725,7 @@ func TestLoadFromDiskKeepsIndexOnUnreadableFile(t *testing.T) {
 }
 
 func TestWatchedFileDeleteClearsDiagnostics(t *testing.T) {
+	t.Parallel()
 	s, fc, _, lib, _ := multiFileWorkspace(t)
 	ctx := context.Background()
 
@@ -794,6 +814,7 @@ func publishCount(fc *fakeClient, name string) int {
 }
 
 func TestInitializeFoldersFallsBackToRoot(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	//lint:ignore SA1019 clients that still send only the deprecated root fields are what this test covers
 	got := initializeFolders(&protocol.InitializeParams{RootURI: new(uri.File(dir))})
@@ -810,6 +831,7 @@ func TestInitializeFoldersFallsBackToRoot(t *testing.T) {
 // A document opened under none of the session's folders has its own directory
 // indexed, so the sibling files it imports resolve as inside a folder.
 func TestOpeningFileOutsideFoldersIndexesItsDirectory(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	lib := filepath.Join(dir, "parts", "lib.sysml")
 	main := filepath.Join(dir, "main.sysml")
@@ -849,6 +871,7 @@ func TestOpeningFileOutsideFoldersIndexesItsDirectory(t *testing.T) {
 // A document at the filesystem root indexes no siblings: scanning it would
 // walk the whole filesystem.
 func TestOpeningFileAtFilesystemRootIndexesNothing(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	fc := &fakeClient{}
 	s.client = fc
@@ -873,6 +896,7 @@ func TestOpeningFileAtFilesystemRootIndexesNothing(t *testing.T) {
 // The directory scan an open document triggers never overwrites another open
 // buffer, whose text the editor owns.
 func TestOpeningFileOutsideFoldersKeepsOpenBuffers(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	lib := filepath.Join(dir, "lib.sysml")
 	main := filepath.Join(dir, "main.sysml")
@@ -904,6 +928,7 @@ func TestOpeningFileOutsideFoldersKeepsOpenBuffers(t *testing.T) {
 // No watcher reports edits outside the folders, so a lone file's directory is
 // scanned again when it is opened after every document under it was closed.
 func TestReopeningFileOutsideFoldersRescansItsDirectory(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	lib := filepath.Join(dir, "lib.sysml")
 	main := filepath.Join(dir, "main.sysml")
@@ -945,6 +970,7 @@ func TestReopeningFileOutsideFoldersRescansItsDirectory(t *testing.T) {
 // A sibling deleted while nothing under its directory is open is gone from the
 // index once the directory is released; a rescan never sees it to forget it.
 func TestClosingLastFileOutsideFoldersDropsDeletedSiblings(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	lib := filepath.Join(dir, "lib.sysml")
 	main := filepath.Join(dir, "main.sysml")
@@ -991,6 +1017,7 @@ func TestClosingLastFileOutsideFoldersDropsDeletedSiblings(t *testing.T) {
 // A directory stays indexed while a document in a subdirectory is open, and is
 // released, along with the subdirectory, once that document closes too.
 func TestNestedFilesOutsideFoldersReleaseEveryDirectory(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	parts := filepath.Join(dir, "parts")
 	if err := os.Mkdir(parts, 0o700); err != nil {

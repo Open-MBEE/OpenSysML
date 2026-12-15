@@ -25,6 +25,7 @@ const drawnFromScratch = `<mxfile><diagram name="Page-1"><mxGraphModel><root><mx
 // A view is named to the import as the notation writes it, which is how an export stamps it,
 // and as opensysml/views lists it; both name the view of a package whose name is quoted.
 func TestImportDiagramReadsAViewNameAsTheNotationWritesIt(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "q.sysml", quotedViewModel)
 	doc := protocol.TextDocumentIdentifier{URI: docURI}
 	for _, named := range []string{"'my model'::structure", "my model::structure"} {
@@ -74,6 +75,7 @@ package q {
 // A name that is itself written between apostrophes is the view opensysml/views lists, not the notation
 // for the name inside them: a drawing sent to it is not declared in the other package.
 func TestImportDiagramPrefersTheViewNamedAsListed(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "a.sysml", apostropheNamedModel)
 	doc := protocol.TextDocumentIdentifier{URI: docURI}
 	var listed []string
@@ -101,6 +103,7 @@ const seedOfRover = "package Rover {\n\tview structure {\n\t\texpose Rover::**;\
 // A document holding nothing is imported into as if it held the seed: the edit writes the seed and what
 // the file draws over the blanks the document holds, and the document itself is left as it was.
 func TestImportDiagramSeedsADocumentHoldingNothing(t *testing.T) {
+	t.Parallel()
 	const blanks = "  \n\t\n"
 	s, docURI := renderServer(t, "rover.sysml", blanks)
 	doc := protocol.TextDocumentIdentifier{URI: docURI}
@@ -129,6 +132,7 @@ func TestImportDiagramSeedsADocumentHoldingNothing(t *testing.T) {
 
 // A seed is not written over text: a document that holds any is refused.
 func TestImportDiagramRefusesASeedOverText(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "q.sysml", quotedViewModel)
 	_, err := s.ImportDiagram(&ImportDiagramParams{TextDocument: protocol.TextDocumentIdentifier{URI: docURI}, Content: drawnFromScratch,
 		View: "Rover::structure", Structure: true, DryRun: true, Seed: seedOfRover})

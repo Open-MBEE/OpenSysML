@@ -23,6 +23,7 @@ const collections = `package P {
 // A collection is written twice: as typed triples and as the JSON annotation
 // Flexo reads, holding the same members in the same order.
 func TestCollectionsAreAnnotated(t *testing.T) {
+	t.Parallel()
 	turtle := string(idTurtle(t, collections))
 	for _, want := range []string{
 		"@prefix json: <urn:sysmlv2:annotation:json:> .",
@@ -47,6 +48,7 @@ func TestCollectionsAreAnnotated(t *testing.T) {
 // a Flexo-produced graph states it; the typed triples alone, as our older graphs
 // and other tools state it; or both, when they agree.
 func TestCollectionSpellingsReadAlike(t *testing.T) {
+	t.Parallel()
 	turtle := structural(t, idTurtle(t, collections))
 	annotationOnly := withoutTriples(t, withoutTriples(t, []byte(turtle), "sysml:specializes"), "sysml:supplier")
 	triplesOnly := withoutTriples(t, withoutTriples(t, []byte(turtle), "json:specializes"), "json:supplier")
@@ -70,6 +72,7 @@ func TestCollectionSpellingsReadAlike(t *testing.T) {
 
 // When both spellings state the same members, the annotation carries the order.
 func TestAnnotationOrderWinsOverTypedTriples(t *testing.T) {
+	t.Parallel()
 	turtle := editTurtle(t, idTurtle(t, collections),
 		"    sysml:specializes elmt:P__A, elmt:P__B ;",
 		"    sysml:specializes elmt:P__B, elmt:P__A ;")
@@ -82,6 +85,7 @@ func TestAnnotationOrderWinsOverTypedTriples(t *testing.T) {
 // Two spellings that disagree are refused, naming the subject and the property,
 // rather than one of them being picked.
 func TestConflictingCollectionSpellingsAreRefused(t *testing.T) {
+	t.Parallel()
 	turtle := editTurtle(t, idTurtle(t, collections),
 		"    sysml:specializes elmt:P__A, elmt:P__B ;",
 		"    sysml:specializes elmt:P__A ;")
@@ -102,6 +106,7 @@ func TestConflictingCollectionSpellingsAreRefused(t *testing.T) {
 
 // An annotation that is not one JSON-array literal is refused with a typed error.
 func TestMalformedCollectionAnnotationsAreRefused(t *testing.T) {
+	t.Parallel()
 	annotation := `    json:specializes "[{\"@id\":\"P__A\"},{\"@id\":\"P__B\"}]" ;`
 	for name, edited := range map[string]string{
 		"not JSON":       `    json:specializes "[{" ;`,
@@ -128,6 +133,7 @@ func TestMalformedCollectionAnnotationsAreRefused(t *testing.T) {
 // An annotation names members by id alone; in a graph of two project scopes that
 // reuse an id, the reference resolves to the member in the referrer's own scope.
 func TestAnnotatedReferencesResolveWithinScope(t *testing.T) {
+	t.Parallel()
 	turtle := structural(t, idTurtle(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; org = "acme"; }
 	part def A {
@@ -159,6 +165,7 @@ package Q {
 // A reference into another project scope is spelled with that scope's qualifier in
 // the annotation as in the typed triple, and reads back from the annotation alone.
 func TestAnnotatedReferencesReachAcrossScopes(t *testing.T) {
+	t.Parallel()
 	turtle := structural(t, idTurtle(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; org = "acme"; }
 	part def A :> Q::B, Q::C;
@@ -188,6 +195,7 @@ package Q {
 // other scope's element, from the annotation alone as from the typed triple; a bare id
 // annotation for it disagrees with the typed triple and is refused.
 func TestAnnotatedCrossScopeReferenceIsNotRetargetedLocally(t *testing.T) {
+	t.Parallel()
 	turtle := structural(t, idTurtle(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; org = "acme"; }
 	part def A {
@@ -223,6 +231,7 @@ package Q {
 // the annotation alone resolves it in the referrer's namespace — an expression node's
 // arguments to the node, an element's members to the element.
 func TestAnnotatedReferencesResolveInTheReferrersNamespace(t *testing.T) {
+	t.Parallel()
 	const model = `package P {
     attribute x = f(1, 2, 3);
     part def A {
@@ -251,6 +260,7 @@ func TestAnnotatedReferencesResolveInTheReferrersNamespace(t *testing.T) {
 // A reference the annotation alone states to an element the graph does not
 // describe is refused as a dangling reference, as a typed triple's would be.
 func TestAnnotatedReferenceToAnAbsentElementIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle := editTurtle(t, idTurtle(t, collections),
 		`    json:specializes "[{\"@id\":\"P__A\"},{\"@id\":\"P__B\"}]" ;`,
 		`    json:specializes "[{\"@id\":\"P__A\"},{\"@id\":\"P__Z\"}]" ;`)

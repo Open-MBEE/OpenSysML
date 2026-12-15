@@ -12,6 +12,7 @@ import (
 // `'a::b'` is one name and `a::b` a path: go-to-definition lands each reference on its
 // own declaration, as GetSymbol and the REPL read them, in a package named with a space or not.
 func TestDefinitionTellsAQuotedNameFromThePathItSpells(t *testing.T) {
+	t.Parallel()
 	for _, pkg := range []string{"MyPkg", "'My Pkg'"} {
 		src := "package " + pkg + " {\n" +
 			"\tpart def 'a::b' { attribute whole = 1; }\n" +
@@ -45,6 +46,7 @@ func TestDefinitionTellsAQuotedNameFromThePathItSpells(t *testing.T) {
 // Completion after a quoted name offers its members as after a plain one, whether the
 // quoted name leads the path or follows in it, and a name being typed may be quoted too.
 func TestCompletionFollowsAQuotedNameInThePath(t *testing.T) {
+	t.Parallel()
 	const src = `package 'My Pkg' {
 	part def 'a::b' { attribute whole = 1; }
 	package a { part def b { attribute nested = 1; } }
@@ -80,6 +82,7 @@ package Use {
 
 // An apostrophe in a block comment before the path on its line opens no quoted name.
 func TestCompletionReadsPastAnApostropheInABlockComment(t *testing.T) {
+	t.Parallel()
 	const src = `package P { part def Inner; }
 package Use {
 	part c : /* owner's type */ P::

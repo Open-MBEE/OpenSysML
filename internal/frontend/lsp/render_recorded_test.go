@@ -35,6 +35,7 @@ const recordedStationViews = `package StationViews {
 // opensysml/render on documents a workspace holds as their interface records
 // draws the exposed elements, before anything else is asked about them.
 func TestRenderDrawsRecordedDocuments(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	stationURI := uri.File(filepath.Join(dir, "station.sysml"))
 	viewsURI := uri.File(filepath.Join(dir, "views.sysml"))

@@ -53,6 +53,7 @@ const setTensorModel = `package P {
 // the feature is written with, and the runtime evaluates it again after the
 // hop. The trip must therefore be exact, with and without the source text.
 func TestSetAndTensorValuesRoundTripAsExpressions(t *testing.T) {
+	t.Parallel()
 	turtle := roundTripsExactly(t, setTensorModel)
 	text := string(turtle)
 	for _, want := range []string{
@@ -111,6 +112,7 @@ func TestSetAndTensorValuesRoundTripAsExpressions(t *testing.T) {
 }
 
 func TestSetAndTensorGraphsAreStandardShaped(t *testing.T) {
+	t.Parallel()
 	turtle := withoutSourceText(t, idTurtle(t, setTensorModel))
 	graph, err := rdf.ParseTurtle(turtle)
 	if err != nil {
@@ -195,6 +197,7 @@ func rdfMustParse(t *testing.T, turtle []byte) *rdf.Graph {
 }
 
 func TestSetAndTensorStructuralPredicatesCarryTheRoundTrip(t *testing.T) {
+	t.Parallel()
 	stripped := withoutSourceText(t, idTurtle(t, setTensorModel))
 	intact := toNotation(t, stripped)
 	for _, tc := range []struct {
@@ -270,6 +273,7 @@ func evalExportExpr(t *testing.T, ctx *runtime.Context, scope *symbols.Scope, ex
 }
 
 func TestSetOrderAndTensorShapeSurviveTheHop(t *testing.T) {
+	t.Parallel()
 	originalCtx, originalScope := runtimeModel(t, setTensorModel)
 	back := toNotation(t, withoutSourceText(t, idTurtle(t, setTensorModel)))
 	hoppedCtx, hoppedScope := runtimeModel(t, back)

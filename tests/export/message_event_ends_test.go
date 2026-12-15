@@ -34,6 +34,7 @@ const messageEndsModel = `package M {
 `
 
 func TestMessageEndsAreEventOccurrenceUsages(t *testing.T) {
+	t.Parallel()
 	turtle, back := graphOnlyRoundTrip(t, "m.sysml", []byte(messageEndsModel))
 	graph := string(turtle)
 	for _, want := range []string{
@@ -90,6 +91,7 @@ func TestMessageEndsAreEventOccurrenceUsages(t *testing.T) {
 // namespace — parts of the flow's head — while a declared `event occurrence x;`
 // stays an element of its own; and the JSON carries the same metaclasses.
 func TestMessageEndsInAPIJSON(t *testing.T) {
+	t.Parallel()
 	document, err := convert.Convert("m.sysml", []byte(messageEndsModel), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatalf("to API JSON: %v", err)

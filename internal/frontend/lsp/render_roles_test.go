@@ -15,6 +15,7 @@ import (
 // A request's roles draws the roles cases have alike as one node in the artifact and the data under shared, and each
 // case's own under separate, the default; an unknown drawing is refused by name, and the capability lists the two.
 func TestRenderSharesCaseRolesOnRequest(t *testing.T) {
+	t.Parallel()
 	const cases = `package Demo {
     part def Machine; part def User;
     use case def Start { subject machine : Machine; actor user : User; }

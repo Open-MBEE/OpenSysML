@@ -12,6 +12,7 @@ import (
 )
 
 func TestRenderMixedCarriesConnectorPortData(t *testing.T) {
+	t.Parallel()
 	const mixed = `package Demo {
     private import OpenSysMLRenderings::*;
     port def Signal;
@@ -117,6 +118,7 @@ func TestRenderMixedCarriesConnectorPortData(t *testing.T) {
 // declares is a pin in the rendering and a port node in the panel's result, so the result
 // carries the port's membership edge to that node, as it does for every other member.
 func TestRenderMixedKeepsTheMembershipEdgeOfADeclaredPort(t *testing.T) {
+	t.Parallel()
 	const mixed = `package Demo {
     private import OpenSysMLRenderings::*;
     part rig {
@@ -162,6 +164,7 @@ func TestRenderMixedKeepsTheMembershipEdgeOfADeclaredPort(t *testing.T) {
 // between two, or after the last, and not the node before every other member and the edge
 // after every other edge.
 func TestRenderMixedKeepsMembershipEdgesInDeclarationOrder(t *testing.T) {
+	t.Parallel()
 	for _, row := range []struct {
 		name, members string
 		want, nodes   []string
@@ -225,6 +228,7 @@ func TestRenderMixedKeepsMembershipEdgesInDeclarationOrder(t *testing.T) {
 // the rendering's own edges have none for it; the result, where the port is a node, keeps
 // the edge, in its place among the typing edges of the other members.
 func TestRenderMixedKeepsTheTypingEdgeOfADeclaredPort(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "mixed-port-typing.sysml", `package Demo {
     private import OpenSysMLRenderings::*;
     port def Signal;

@@ -11,6 +11,7 @@ import (
 )
 
 func TestLSPEndToEnd(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)

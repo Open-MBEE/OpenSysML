@@ -67,6 +67,7 @@ func TestImportDiagramOfARecoloredRoleAgainWritesNothing(t *testing.T) {
 // A draw.io file recoloring a case's role and the role of a case specializing it, each with a
 // Style of its own, differently: each Style is rewritten, as neither node follows the other's.
 func TestImportDiagramRecolorsACasesRoleAndItsSpecializationsApart(t *testing.T) {
+	t.Parallel()
 	for _, inline := range []bool{false, true} {
 		name := "in the view"
 		if inline {
@@ -112,6 +113,7 @@ func TestImportDiagramRecolorsACasesRoleAndItsSpecializationsApart(t *testing.T)
 // A draw.io file recoloring a role colored by the Style in its declaration and resetting the color
 // of the copy another case draws of it, in either order: the one Style is about both, so nothing is written.
 func TestImportDiagramRecolorsARoleAndResetsItsSpecializationsBesideTheElements(t *testing.T) {
+	t.Parallel()
 	src := strings.Replace(caseRoleModel("Base::driver 1", "Base 300", "Trip 600", "Leaf 900"),
 		"actor driver;", "actor driver { @DiagramLayout::Style { fill = \"#B3D9FF\"; line = \"#236FA1\"; } }", 1)
 	for _, c := range []struct{ recolored, reset string }{{"Base", "Trip"}, {"Trip", "Base"}} {
@@ -146,6 +148,7 @@ func TestImportDiagramRecolorsARoleAndResetsItsSpecializationsBesideTheElements(
 // TestImportDiagramRecolorsAMemberApartInTwoNestedViews recolors a member in one view and its inheritor's,
 // styled on its own, in a view nested beside it: each view's Style is its own, so both are written.
 func TestImportDiagramRecolorsAMemberApartInTwoNestedViews(t *testing.T) {
+	t.Parallel()
 	const cases = `package Trips {
 	private import OpenSysMLRenderings::*;
 	private import DiagramLayout::*;
@@ -242,6 +245,7 @@ func TestImportDiagramRecolorsAMemberApartInTwoNestedViews(t *testing.T) {
 // TestImportDiagramClearsARoleInOneNestedViewAndRecolorsItInAnother clears the Style one nested view
 // states of a specialization's role and recolors the role in another: the cleared node stays cleared.
 func TestImportDiagramClearsARoleInOneNestedViewAndRecolorsItInAnother(t *testing.T) {
+	t.Parallel()
 	const src = `package Trips {
 	private import OpenSysMLRenderings::*;
 	private import DiagramLayout::*;
@@ -324,6 +328,7 @@ func TestImportDiagramClearsARoleInOneNestedViewAndRecolorsItInAnother(t *testin
 // TestImportDiagramRecolorsAMemberAndItsNestedCopyApartInEitherOrder recolors a member and the copy a nested
 // view draws where one Style in the member's body draws both: refused in the same words beside the elements, written in the views.
 func TestImportDiagramRecolorsAMemberAndItsNestedCopyApartInEitherOrder(t *testing.T) {
+	t.Parallel()
 	const src = `package Trips {
 	private import DiagramLayout::*;
 	part def Base {

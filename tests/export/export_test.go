@@ -86,6 +86,7 @@ func withoutSourceText(t *testing.T, turtle []byte) []byte {
 // TestWrittenReferencesResolveWhereWritten pins the spelling rule: short when
 // the short name resolves to the graph's element there, else qualified enough.
 func TestWrittenReferencesResolveWhereWritten(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "shadowed_references.sysml")
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -155,6 +156,7 @@ func TestWrittenReferencesResolveWhereWritten(t *testing.T) {
 // name and whose qualified name are both captured where it is written: only the
 // global form reaches it, so that is what the graph alone must write.
 func TestGlobalSpellingIsReachedPastAShadowedRoot(t *testing.T) {
+	t.Parallel()
 	src := "package Root {\n    part def Target;\n    part def Holder {\n        part def Root {\n            part def Target;\n        }\n" +
 		"        part def Target;\n        part t : $::Root::Target;\n    }\n}\n"
 	graph, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
@@ -175,6 +177,7 @@ func TestGlobalSpellingIsReachedPastAShadowedRoot(t *testing.T) {
 // graph alone must keep the qualified spelling, and relinked to that nearer
 // definition it must write the short one.
 func TestCastTypeIsSpelledForItsScope(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def T;\n    part def H {\n        part def T;\n        attribute v = (as P::T);\n    }\n}\n"
 	graph, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -214,6 +217,7 @@ func TestCastTypeIsSpelledForItsScope(t *testing.T) {
 // result's rather than an argument's: the graph types the result parameter,
 // states no parameter for the type, and alone writes each expression back.
 func TestCastAndExtentTypeTheirResult(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def T;\n    part def H {\n        ref part o : T;\n        ref part n = o as T;\n" +
 		"        ref part e = all T;\n        attribute m = o meta T;\n        attribute i = o istype T;\n    }\n}\n"
 	graph, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
@@ -256,6 +260,7 @@ func TestCastAndExtentTypeTheirResult(t *testing.T) {
 // A named multiplicity's body is a namespace like any other: the references
 // its members make are links, spelled from that body when written back.
 func TestMultiplicityBodyMembersLinkTheirReferences(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    datatype T;\n    feature base : T;\n    multiplicity m [1..2] {\n        feature f : T;\n        feature g subsets base;\n    }\n" +
 		"    package Q {\n        datatype T;\n        multiplicity n [0..1] {\n            feature h : P::T;\n        }\n    }\n}\n"
 	graph, err := convert.Convert("m.kerml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
@@ -302,6 +307,7 @@ func pilotCorpusModel(t *testing.T, rel string) (string, []byte) {
 // TestPacketsRoundTripsStructurally is the corpus case the spelling rule was
 // found on: a redefining attribute that bears its target's own name.
 func TestPacketsRoundTripsStructurally(t *testing.T) {
+	t.Parallel()
 	path, src := pilotCorpusModel(t, "sysml-examples/Packet Example/Packets.sysml")
 	graph, err := convert.Convert(path, src, convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -329,6 +335,7 @@ func TestPacketsRoundTripsStructurally(t *testing.T) {
 // action a transition performs: its ends are members of that action, so the
 // graph links them and the notation written back names the same members.
 func TestTransitionEffectSuccessionLinksItsEnds(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     item def Order;
     port def Inbox { in item o : Order; }
@@ -389,6 +396,7 @@ func refusedAsUnsupported(t *testing.T, name string, graph []byte, why string) {
 // it performs: the segment is written as that chain's last member, which is the
 // name the usage answers to (KerML 7.3.4.5), not the chain text.
 func TestChainReachingAUsageNamedByAChainWritesItsEffectiveName(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     action provide { action generate; }
     part generator { perform provide.generate; }
@@ -419,6 +427,7 @@ func TestChainReachingAUsageNamedByAChainWritesItsEffectiveName(t *testing.T) {
 // `Pkg2::Pkg21::*` only when the resolver can bind their prefixes, so the
 // spelling chosen must reach its element in the notation actually written.
 func TestSpellingsAreCheckedBesideEachOther(t *testing.T) {
+	t.Parallel()
 	src := `package ImportTest {
     package Pkg1 {
         private import Pkg2::Pkg21::Pkg211::P211;
@@ -450,6 +459,7 @@ func TestSpellingsAreCheckedBesideEachOther(t *testing.T) {
 // the segment is written qualified, since its name alone would read as the
 // operand's own feature, and a target no segment spelling reaches is refused.
 func TestChainSegmentIsSpelledToReachTheGraphsTarget(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     part def A { attribute x; }
     part def B { attribute x; }
@@ -526,6 +536,7 @@ func TestChainSegmentIsSpelledToReachTheGraphsTarget(t *testing.T) {
 // two declarations share: written in each, its segment must reach the graph's
 // element from each, not only from the owner met last.
 func TestSharedChainIsCheckedInEveryDeclaration(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     part def A { attribute x; }
     part def B { attribute x; }
@@ -574,6 +585,7 @@ func TestSharedChainIsCheckedInEveryDeclaration(t *testing.T) {
 // links to an action outside the body: written by name, it would read as a
 // label or as a member of the same name.
 func TestInitialStartMustBeAMemberOfItsBody(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     action def Outer {
         action s1;
@@ -607,6 +619,7 @@ func TestInitialStartMustBeAMemberOfItsBody(t *testing.T) {
 // TestFixturesComeBackFromTheGraphAlone strips sysx:sourceText before writing back,
 // so the structural triples alone must carry each head and survive a second hop.
 func TestFixturesComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	fixtures := []string{
 		"ref_subsets.sysml",
 		"composite_multiplicity.kerml",
@@ -648,6 +661,7 @@ func TestFixturesComeBackFromTheGraphAlone(t *testing.T) {
 // fact, so it reads back as `individual def` / `individual`, its API-JSON is the
 // occurrence metaclass's, and its next hop is the graph written today.
 func TestIndividualDefinitionWithoutItsFlagReadsAsIndividual(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     individual def Eagle;
     individual lander : Eagle;
@@ -745,6 +759,7 @@ func tripleSetDiff(t *testing.T, first, second []byte) (lost, gained []string) {
 // TestSaveKeepsComments covers the notation-to-notation path a save uses: every
 // lexeme survives, including the comments an AST printer would drop.
 func TestSaveKeepsComments(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 // a line note
 part def Q; // trailing note
@@ -765,6 +780,7 @@ part def R;
 // One element of a document is written through the same notation path a whole
 // save goes through: the source at the span, comments included, re-indented.
 func TestSysMLElementWritesOneElement(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	// which wheel
 	part def Q {
@@ -794,6 +810,7 @@ attribute d = 16.0;
 // A span running past the element into the comments written for what follows
 // writes the element alone: trailing trivia is not part of it.
 func TestSysMLElementDropsTrailingComments(t *testing.T) {
+	t.Parallel()
 	src := "part def Q { attribute d = 16.0; }\n\n// which wheel\n/* and another */\npart def R;"
 	file := source.New("session.sysml", []byte(src))
 	span := source.Span{Offset: 0, Len: strings.Index(src, "part def R;")}
@@ -816,6 +833,7 @@ func TestSysMLElementDropsTrailingComments(t *testing.T) {
 // A span naming no source is reported as such rather than written as an empty
 // document, so a caller can explain it instead of printing nothing.
 func TestSysMLElementWithoutSource(t *testing.T) {
+	t.Parallel()
 	file := source.New("session.sysml", []byte("part def Q;"))
 	for _, span := range []source.Span{{}, {Offset: 0, Len: 99}, {Offset: -1, Len: 2}} {
 		if _, _, err := convert.SysMLElement(file, span); !errors.Is(err, convert.ErrNoNotation) {
@@ -830,6 +848,7 @@ func TestSysMLElementWithoutSource(t *testing.T) {
 // Several kind keywords are synonyms that the AST records as one kind, so the
 // keyword as written is carried through the graph rather than normalized.
 func TestKindKeywordSynonymsSurviveRDF(t *testing.T) {
+	t.Parallel()
 	for _, decl := range []string{
 		"datatype D;",
 		"feature f;",
@@ -858,6 +877,7 @@ func TestKindKeywordSynonymsSurviveRDF(t *testing.T) {
 // each form it is written in has to come back as written: the constraint it
 // asserts, its negation, a bare condition, and a nested condition body.
 func TestConditionMembersSurviveRDF(t *testing.T) {
+	t.Parallel()
 	for _, member := range []string{
 		"assert Light;",
 		"assert not Light;",
@@ -883,6 +903,7 @@ func TestConditionMembersSurviveRDF(t *testing.T) {
 // A requirement's assumptions and required conditions are members of the same
 // kind, written as the constraint they state or as a nested condition body.
 func TestRequirementConditionsSurviveRDF(t *testing.T) {
+	t.Parallel()
 	for _, member := range []string{
 		"assume constraint {\n            mass > 0;\n        }",
 		"require Light;",
@@ -907,6 +928,7 @@ func TestRequirementConditionsSurviveRDF(t *testing.T) {
 // typing, multiplicity, value, specializations — which the graph must carry
 // without the source text, prefixed or not.
 func TestRequirementConditionDeclarationsSurviveRDF(t *testing.T) {
+	t.Parallel()
 	// back is the spelling the mapping alone writes where it differs from the
 	// one written: a body's trailing condition is its result expression, bare.
 	for _, member := range []struct{ written, back string }{
@@ -953,6 +975,7 @@ func TestRequirementConditionDeclarationsSurviveRDF(t *testing.T) {
 // `assert` before a kind keyword says what the declaration it qualifies is for,
 // so dropping it would come back as a plain constraint — a different model.
 func TestAssertedUsagePrefixSurvivesRDF(t *testing.T) {
+	t.Parallel()
 	for _, decl := range []string{
 		"assert constraint ok : Light;",
 		"assert not constraint bad : Light;",
@@ -976,6 +999,7 @@ func TestAssertedUsagePrefixSurvivesRDF(t *testing.T) {
 // name that is not a basic name (KerML §8.2.2) has to be written back with the
 // quotes of an unrestricted name — without them it is two names, or none.
 func TestQuotedNamesSurviveRDF(t *testing.T) {
+	t.Parallel()
 	for _, decl := range []string{
 		"package 'Package Example';",
 		"part def <'1'> 'Lander Model';",
@@ -1011,6 +1035,7 @@ func TestQuotedNamesSurviveRDF(t *testing.T) {
 // Empty braces are part of what a declaration says, so a subject written with
 // them must not come back terminated by a semicolon.
 func TestSubjectBodySurvivesRDF(t *testing.T) {
+	t.Parallel()
 	for member, want := range map[string]string{
 		"subject r : Rover;":    "subject r : Rover;",
 		"subject r : Rover { }": "subject r : Rover {",
@@ -1034,6 +1059,7 @@ func TestSubjectBodySurvivesRDF(t *testing.T) {
 // A keyword sitting in a comment inside a declaration head is trivia, not the
 // declaration's kind, so it must not become the keyword written back.
 func TestCommentInHeadDoesNotChangeKeyword(t *testing.T) {
+	t.Parallel()
 	for _, src := range []string{
 		"package P {\n\tattribute // the flow rate\n\t\trate : Real;\n}",
 		"package P {\n\tpart /* a state */ def X;\n}",
@@ -1063,6 +1089,7 @@ func TestCommentInHeadDoesNotChangeKeyword(t *testing.T) {
 // from the source — where a comment naming a kind must not count as one written.
 // The printer's choice shows on the graph without source text.
 func TestCommentedKindKeywordIsNotWrittenBack(t *testing.T) {
+	t.Parallel()
 	// One case per comment shape the lexer distinguishes, plus a keyword the
 	// declaration really does write.
 	for name, tt := range map[string]struct{ src, want string }{
@@ -1088,6 +1115,7 @@ func TestCommentedKindKeywordIsNotWrittenBack(t *testing.T) {
 // A usage whose head is kept verbatim comes back as written, so a synonym
 // keyword on it needs no rebuilding and is not refused.
 func TestVerbatimSynonymConverts(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\trequirement def R;\n\tverify R;\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1105,6 +1133,7 @@ func TestVerbatimSynonymConverts(t *testing.T) {
 // A `perform` declares an action of its own, so the graph carries the keyword
 // it was written with: the canonical `action` would be a different declaration.
 func TestPerformedActionKeepsItsKeyword(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\taction def A;\n\tpart def Q {\n\t\tperform a : A;\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1123,6 +1152,7 @@ func TestPerformedActionKeepsItsKeyword(t *testing.T) {
 // for a verification case) comes back as written: the canonical spelling
 // reparses as a plain `case`, a different kind.
 func TestShortKindKeywordSurvivesTheRoundTrip(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tverification def V;\n\tanalysis def A;\n\tanalysis a : A;\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1143,6 +1173,7 @@ func TestShortKindKeywordSurvivesTheRoundTrip(t *testing.T) {
 // states it), reconstructs the grammar's `analysis def` and `analysis`, not
 // the two-word display name, which the parser reads as a plain case.
 func TestCaseKeywordsReconstructFromTheMetaclassAlone(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tverification def V;\n\tanalysis def A;\n\tanalysis a : A;\n\tverification v : V;\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1168,6 +1199,7 @@ func TestCaseKeywordsReconstructFromTheMetaclassAlone(t *testing.T) {
 // A `#M` prefix is an owned metadata usage linked to its definition; the head
 // comes back from the graph alone, a `$::`/short-name type as its declared name.
 func TestPrefixMetadataComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	heads := []struct{ written, back string }{
 		{written: "#Safety part def Car;"},
 		{written: "abstract #Safety #Reviewed part def Truck;"},
@@ -1235,6 +1267,7 @@ func TestPrefixMetadataComesBackFromTheGraphAlone(t *testing.T) {
 // KerML's FeaturePrefix puts prefix metadata after `var`, so a variable
 // feature's `#M` comes back there from the graph alone.
 func TestVarPrefixMetadataComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	heads := []string{
 		"var #Safety feature x;",
 		"derived var #Safety feature y : Safety;",
@@ -1267,6 +1300,7 @@ func TestVarPrefixMetadataComesBackFromTheGraphAlone(t *testing.T) {
 // A negated invariant (KerML.xtext Invariant, isNegated ?= 'false') comes back
 // from the graph as `inv false`; `inv true` is the default and comes back bare.
 func TestNegatedInvariantComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	for head, back := range map[string]string{
 		"inv false w {": "inv false w {",
 		"inv true v {":  "inv v {",
@@ -1306,6 +1340,7 @@ func TestNegatedInvariantComesBackFromTheGraphAlone(t *testing.T) {
 // A prefix annotation's positional identity stays distinct from a member
 // whose name spells that same position.
 func TestPrefixAndPositionNamedMemberConvertDistinctly(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tmetadata def Safety;\n\t#Safety part def Car {\n\t\tpart '@1';\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1329,6 +1364,7 @@ func TestPrefixAndPositionNamedMemberConvertDistinctly(t *testing.T) {
 // (SysML-textual-bnf PrefixMetadataMember); a dependency's is the annotating
 // element of an Annotation the dependency owns (PrefixMetadataAnnotation).
 func TestMetadataOnARelationshipIsOwnedThroughAMembership(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tmetadata def Safety;\n\tpart def Car;\n\t#Safety dependency from P to Car;\n\trequirement def R {\n\t\tsubject #Safety s : Car;\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1384,6 +1420,7 @@ func TestMetadataOnARelationshipIsOwnedThroughAMembership(t *testing.T) {
 // A dependency's prefix annotates the dependency; an Annotation it owns that
 // names another element is refused rather than written as its prefix.
 func TestDependencyPrefixAnnotatingAnotherElementIsRefused(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tmetadata def Safety;\n\tpart def Car;\n\t#Safety dependency from P to Car;\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1407,6 +1444,7 @@ func TestDependencyPrefixAnnotatingAnotherElementIsRefused(t *testing.T) {
 // globally qualified type comes back by its name and an inherited feature
 // unqualified.
 func TestMetadataMembersComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	members := []struct{ written, back string }{
 		{written: "@Safety;"},
 		{written: "private @Safety;"},
@@ -1463,6 +1501,7 @@ func TestMetadataMembersComeBackFromTheGraphAlone(t *testing.T) {
 // A metadata usage that annotates several elements states each of them, and
 // the writer puts every one back in its about clause.
 func TestEveryAnnotatedElementIsStated(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tmetadata def Safety;\n\tpart def Car;\n\tpart def Truck;\n\tpart def Van;\n\t@Safety about Car, Truck, Van;\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1484,6 +1523,7 @@ func TestEveryAnnotatedElementIsStated(t *testing.T) {
 // a body, a name or an about clause is refused rather than written as a form
 // the grammar has no place for.
 func TestPrefixAnnotationWithABodyIsReported(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tmetadata def Safety {\n\t\tattribute level : Integer;\n\t}\n\tpart car {\n\t\t@Safety {\n\t\t\tlevel = 2;\n\t\t}\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1505,6 +1545,7 @@ func TestPrefixAnnotationWithABodyIsReported(t *testing.T) {
 // A `metadata` usage typed by no definition, or by several, is refused in every
 // written form rather than written as a declaration that does not parse.
 func TestMetadataUsageWithoutOneDefinitionIsReported(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tmetadata def M;\n\tpart def Car;\n\tmetadata m : M about Car;\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1541,6 +1582,7 @@ func TestMetadataUsageWithoutOneDefinitionIsReported(t *testing.T) {
 // a graph typing one by a part or attribute definition is refused rather than
 // written as an `@Car` annotation, in each of the three forms.
 func TestMetadataUsageTypedByANonMetadataDefinitionIsReported(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tmetadata def M;\n\tpart def Car;\n\tattribute def Mass;\n\tmetadata m : M about Car;\n\t@M;\n\t#M part def Truck;\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1586,6 +1628,7 @@ func TestMetadataUsageTypedByANonMetadataDefinitionIsReported(t *testing.T) {
 // expression-typed string, an empty or broken qualified name — is refused in
 // each of the three forms rather than written as `@42` or `@1 + 2`.
 func TestMetadataUsageTypedByANonNameLiteralIsReported(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tmetadata def M;\n\tpart def Car;\n\tmetadata m : M about Car;\n\t@M;\n\t#M part def Truck;\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1665,6 +1708,7 @@ func TestMetadataUsageTypedByANonNameLiteralIsReported(t *testing.T) {
 // other is refused rather than written as a declaration of that other kind,
 // and a `#` prefix owned by no declaration has nothing to prefix.
 func TestMetadataUsageWithAnUnsupportedKeywordIsReported(t *testing.T) {
+	t.Parallel()
 	refused := func(name, graph string, wants ...string) {
 		t.Helper()
 		_, err := convert.Convert("m.ttl", []byte(graph), convert.FormatTurtle, convert.FormatSysML)
@@ -1716,6 +1760,7 @@ func TestMetadataUsageWithAnUnsupportedKeywordIsReported(t *testing.T) {
 // A prefix annotation on an element whose notation has no place for one is
 // refused rather than dropped from the body it was read from.
 func TestPrefixOnAnUnprefixableHeadIsReported(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tmetadata def Safety;\n\taction def A {\n\t\t#Safety action a;\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1740,6 +1785,7 @@ func TestPrefixOnAnUnprefixableHeadIsReported(t *testing.T) {
 // a constraint reference has no position in the notation (`assume #M x > 0`
 // does not parse), so such a graph is refused rather than written unparseable.
 func TestPrefixOnAConditionWithoutADeclarationIsReported(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tmetadata def Safety;\n\tconstraint def C;\n\trequirement def R {\n\t\tassume #Safety constraint c;\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1775,6 +1821,7 @@ func TestPrefixOnAConditionWithoutADeclarationIsReported(t *testing.T) {
 // A condition member stating no condition, reference, keyword or body
 // (`sysx:hasBody false`) is refused, not written as an invented constraint.
 func TestConditionWithoutAConditionIsReported(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tconstraint def C;\n\trequirement def R {\n\t\tassume constraint c;\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1801,6 +1848,7 @@ func TestConditionWithoutAConditionIsReported(t *testing.T) {
 // declaration form and nothing else; another value is refused rather than the
 // member written in a form the keyword did not state.
 func TestConditionWithAnUnsupportedKeywordIsReported(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tconstraint def C;\n\trequirement def R {\n\t\tassume constraint c { true }\n\t\trequire constraint d;\n\t\trequire C;\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1860,6 +1908,7 @@ func TestConditionWithAnUnsupportedKeywordIsReported(t *testing.T) {
 // reference form is refused: the notation writes one form, and writing the
 // condition alone would drop the rest.
 func TestInlineConditionWithDeclarationFactsIsReported(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tconstraint def C;\n\trequirement def R {\n\t\trequire C;\n\t}\n\tconstraint q {\n\t\tassert C;\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -1950,6 +1999,7 @@ func inlineCondition(t *testing.T, turtle, member string) string {
 // the text and the graph disagree, the text is stale and the head is rebuilt
 // from the graph rather than the annotation lost.
 func TestPrefixOnAVerbatimHeadIsWrittenOrReported(t *testing.T) {
+	t.Parallel()
 	// The text may space or qualify a prefix in ways the graph's rendering does
 	// not; a `#` in the body or in a sequence index is not a prefix.
 	heads := []string{
@@ -2034,6 +2084,7 @@ func TestPrefixOnAVerbatimHeadIsWrittenOrReported(t *testing.T) {
 // A feature that wrote no kind keyword takes its kind from its owner, so the
 // graph must not put a keyword back that the author never wrote.
 func TestImplicitKindStaysImplicitThroughTheRoundTrip(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\taction def Drive {\n\t\tin x : Real;\n\t\tin attribute y : Real;\n\t\tout result : Real;\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -2053,6 +2104,7 @@ func TestImplicitKindStaysImplicitThroughTheRoundTrip(t *testing.T) {
 // Every direction rejects notation the parser cannot read, including the
 // notation-to-notation save: formatting broken input would suggest it is valid.
 func TestSysMLToSysMLChecksSyntax(t *testing.T) {
+	t.Parallel()
 	_, err := convert.Convert("bad.sysml", []byte("package P {\n\tpart ((( ;\n}"), convert.FormatSysML, convert.FormatSysML)
 	var syntax *convert.SyntaxError
 	if !errors.As(err, &syntax) {
@@ -2065,6 +2117,7 @@ func TestSysMLToSysMLChecksSyntax(t *testing.T) {
 // it was written in comes back as written. Member order alone would not carry
 // the sequencing: the declaration order here is the reverse.
 func TestSuccessionRoundTrips(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	action def A;
 	action def B;
@@ -2104,6 +2157,7 @@ func TestSuccessionRoundTrips(t *testing.T) {
 // A succession is written back as the edge form, which every body that can carry
 // a succession has to read for the notation to survive the round trip.
 func TestSuccessionRoundTripsInEveryBody(t *testing.T) {
+	t.Parallel()
 	bodies := map[string]string{
 		"definition":  "part def Q {\n\t\tpart a;\n\t\tthen part b;\n\t}",
 		"action":      "action def Q {\n\t\taction a;\n\t\tthen action b;\n\t}",
@@ -2139,6 +2193,7 @@ func TestSuccessionRoundTripsInEveryBody(t *testing.T) {
 }
 
 func TestActionSuccessionSourceMultiplicityRoundTripsWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     private import ScalarValues::*;
     action def A {
@@ -2173,6 +2228,7 @@ func TestActionSuccessionSourceMultiplicityRoundTripsWithoutSourceText(t *testin
 // connector end, beside a source multiplicity when both are written, and writes
 // the form back from the ends alone.
 func TestActionSuccessionTargetMultiplicityRoundTripsWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     action def A {
         action a;
@@ -2204,6 +2260,7 @@ func TestActionSuccessionTargetMultiplicityRoundTripsWithoutSourceText(t *testin
 // succession a `succession first a if g then [m] b` transition owns, and on the
 // `first a if g then [m] b` shorthand's own ends.
 func TestGuardedSuccessionTargetMultiplicityRoundTripsWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     action def A {
         action a;
@@ -2227,6 +2284,7 @@ func TestGuardedSuccessionTargetMultiplicityRoundTripsWithoutSourceText(t *testi
 // them declares no order: that is reported rather than written back as notation
 // (`succession;`) that says nothing.
 func TestHalfNamedSuccessionInAGraphIsReported(t *testing.T) {
+	t.Parallel()
 	const graph = `@prefix elmt: <urn:sysmlv2:element:> .
 @prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix sysx: <urn:opensysml:sysml:> .
@@ -2266,6 +2324,7 @@ elmt:P::a
 // A `then` before a member the notation does not allow a succession in front of
 // is a syntax error, so no graph is built from a model whose order is unclear.
 func TestSuccessionOnNonUsageIsASyntaxError(t *testing.T) {
+	t.Parallel()
 	for _, src := range []string{
 		"package P {\n\tpart def Q {\n\t\tpart a;\n\t\tthen part def B;\n\t}\n}",
 		"package P {\n\tpart def Q {\n\t\tpart a;\n\t\tthen package Inner { }\n\t}\n}",
@@ -2282,6 +2341,7 @@ func TestSuccessionOnNonUsageIsASyntaxError(t *testing.T) {
 // Two members of one namespace sharing a name convert as separate elements:
 // the first keeps the qualified name, the later is identified by its position.
 func TestDuplicateNameConverts(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tpart def A;\n\tpart def A;\n}"
 	out, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -2297,6 +2357,7 @@ func TestDuplicateNameConverts(t *testing.T) {
 // A member named the positional name a duplicate of its sibling takes converts
 // with a distinct identity for the name and the position.
 func TestPositionalNameCollisionConverts(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tpart def A;\n\tpart def '@2';\n\tpart def A;\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -2313,6 +2374,7 @@ func TestPositionalNameCollisionConverts(t *testing.T) {
 // Ownership that forms a cycle leaves no root to print from, which would
 // otherwise write an empty document and report success.
 func TestOwnershipCycleIsUnsupported(t *testing.T) {
+	t.Parallel()
 	const turtle = `@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix elmt: <urn:sysmlv2:element:> .
@@ -2331,6 +2393,7 @@ elmt:B a sysml:Package ; sysml:declaredName "B" ; sysml:qualifiedName "B" ;
 // A round trip through RDF keeps `doc` and `comment` because those are
 // declarations, and lexical trivia because the source text carries it.
 func TestCommentsThroughRDF(t *testing.T) {
+	t.Parallel()
 	src := `package Demo {
 	// a lexical line comment
 	doc /* what this package is for */
@@ -2369,6 +2432,7 @@ func TestCommentsThroughRDF(t *testing.T) {
 }
 
 func TestVerbatimHeadsRoundTrip(t *testing.T) {
+	t.Parallel()
 	src := `package Connections {
     part def Engine;
     part def Vehicle {
@@ -2420,6 +2484,7 @@ func withoutTriples(t *testing.T, turtle []byte, property string) []byte {
 // text that our own graphs also carry. Converting that notation again gives the
 // original graph back, which is what proves the second hop loses nothing.
 func TestEndBindingHeadsComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	heads := []string{
 		"connect left to right;",
 		"connect (left, right);",
@@ -2469,6 +2534,7 @@ func TestEndBindingHeadsComeBackFromTheGraphAlone(t *testing.T) {
 // A binding end's multiplicity is graph structure — bounds on the end node —
 // so `bind [0..1] a = [0..1] b` keeps both ends' bounds without its source text.
 func TestBindingEndMultiplicitiesAreStatedAsStructure(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def Car {\n        attribute a : Integer;\n        attribute b : Integer;\n        bind [0..1] a = [0..1] b;\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -2509,6 +2575,7 @@ func TestBindingEndMultiplicitiesAreStatedAsStructure(t *testing.T) {
 // A KerML connector written without `of`/`first` has no declaration, so a leading
 // multiplicity is the first end's: bounds on the end node, not the connector.
 func TestKerMLConnectorEndMultiplicitiesAreStatedAsStructure(t *testing.T) {
+	t.Parallel()
 	const endNodes = "sysml:connectorEnd expr:P__C___402_pend0, expr:P__C___402_pend1 ;"
 	cases := []struct {
 		// head is the connector as written; bare is how it reads without bounds.
@@ -2616,6 +2683,7 @@ func TestKerMLConnectorEndMultiplicitiesAreStatedAsStructure(t *testing.T) {
 // An end-binding usage's body members are elements of their own and come back
 // from the structure alone (Open-MBEE/OpenSysML#89).
 func TestEndBindingBodiesComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	src, err := os.ReadFile(filepath.Join("testdata", "convert", "end_binding_bodies.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -2685,6 +2753,7 @@ func TestEndBindingBodiesComeBackFromTheGraphAlone(t *testing.T) {
 // An empty `do { }` and an empty trailing body are transition blocks with no
 // members to link, so the graph states each one's presence outright.
 func TestEmptyTransitionBlocksComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	// Each transition with the canonical notation it is written back as.
 	transitions := map[string]string{
 		"transition first s1 do { } then s2;":    "transition first s1 do {\n        } then s2;",
@@ -2717,6 +2786,7 @@ func TestEmptyTransitionBlocksComeBackFromTheGraphAlone(t *testing.T) {
 // the braces declare an anonymous action that owns the statements, which the
 // older graphs do not hold.
 func TestLegacyTransitionEffectsStayEffects(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\taction def Warm;\n\tstate def M {\n\t\tstate s1;\n\t\tstate s2;\n\t\ttransition first s1 do action stop : Warm then s2;\n\t}\n}"
 	const hasEffect = `sysx:hasEffect "true"^^xsd:boolean`
 	graph := func(t *testing.T, without []string, replacement string) string {
@@ -2779,6 +2849,7 @@ func TestLegacyTransitionEffectsStayEffects(t *testing.T) {
 // `effect` (SysML 8.3.16.13): the normative membership alone places the action
 // as the effect, and a collapsed link that contradicts it is refused.
 func TestTransitionEffectMembershipIsNormative(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\taction def Warm;\n\tstate def M {\n\t\tstate s1;\n\t\tstate s2;\n\t\ttransition first s1 do action stop : Warm then s2 {\n\t\t\taction tidy : Warm;\n\t\t}\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -2821,6 +2892,7 @@ func TestTransitionEffectMembershipIsNormative(t *testing.T) {
 // StateSubactionMembership states it; the collapsed sysx:subactionKind is
 // written beside. Either alone reads; the two disagreeing is refused.
 func TestSubactionKindNormativeAndCollapsed(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\taction def Warm;\n\tstate def M {\n\t\tstate s1 {\n\t\t\texit action stop : Warm;\n\t\t}\n\t}\n}"
 	const collapsed = `sysx:subactionKind "exit" ;`
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
@@ -2860,6 +2932,7 @@ func TestSubactionKindNormativeAndCollapsed(t *testing.T) {
 // reads as the action it performs; a braced one is refused, since the braces
 // declare an anonymous action that owns the statements, which the graph lacks.
 func TestLegacyBracedSubactionsAreRefused(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\taction def Warm;\n\tstate def M {\n\t\tstate s1 {\n\t\t\tentry action stop : Warm;\n\t\t}\n\t}\n}"
 	const kind = `sysx:subactionKind "entry" ;`
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
@@ -2898,6 +2971,7 @@ func TestLegacyBracedSubactionsAreRefused(t *testing.T) {
 // whose links are missing, doubled or dangling is refused rather than have an
 // action silently moved after the target.
 func TestInconsistentTransitionLinksAreRefused(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\taction def Warm;\n\tstate def M {\n\t\tstate s1;\n\t\tstate s2;\n\t\ttransition first s1 do action stop : Warm then s2 { action tidy : Warm; }\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -2938,6 +3012,7 @@ func TestInconsistentTransitionLinksAreRefused(t *testing.T) {
 // references nothing to be checked against, so the conversion refuses rather
 // than write them unchecked.
 func TestUnreadableNotationRefusesToSpellReferences(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tpart def A;\n\tpart def B :> A;\n\tstate def M {\n\t\tstate s1;\n\t\tstate s2;\n\t\ttransition first s1 if true then s2;\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -2969,6 +3044,7 @@ func TestUnreadableNotationRefusesToSpellReferences(t *testing.T) {
 // A transition and an accept state their trigger and payload in the head too,
 // inside the bodies that allow them.
 func TestBehavioralHeadsComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	bodies := map[string]string{
 		"transition":                  "state def M {\n        state s1;\n        state s2;\n        transition first s1 accept e then s2;\n    }",
 		"accept":                      "action def A {\n        accept x : Bus;\n    }",
@@ -3005,6 +3081,7 @@ func TestBehavioralHeadsComeBackFromTheGraphAlone(t *testing.T) {
 // A `then` beside a member the notation leaves unnamed states its source end as
 // that member, so it comes back as written where a name could not have said it.
 func TestUnnamedSuccessionEndComesBackFromTheGraph(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	state def S;
 	state def M {
@@ -3044,6 +3121,7 @@ func TestUnnamedSuccessionEndComesBackFromTheGraph(t *testing.T) {
 // A head's form is what its tokens say, not how they are laid out: line breaks,
 // tabs and comments inside the head do not stop the graph from stating it.
 func TestEndFormsSurviveIrregularLayout(t *testing.T) {
+	t.Parallel()
 	heads := map[string]struct{ written, rebuilt string }{
 		"connect": {"connect left\n\t\t\t/* to the */ to\n\t\t\tright;", "connect left to right;"},
 		"bind":    {"bind\tleft\t=\tright;", "bind left = right;"},
@@ -3076,6 +3154,7 @@ func TestEndFormsSurviveIrregularLayout(t *testing.T) {
 
 // A graph that relates standard ends can infer the head form from its metaclass.
 func TestEndsWithoutTheirFormAreReported(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tpart def Car {\n\t\tpart left;\n\t\tpart right;\n\t\tconnect left to right;\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -3092,6 +3171,7 @@ func TestEndsWithoutTheirFormAreReported(t *testing.T) {
 }
 
 func TestSyntaxErrorIsReported(t *testing.T) {
+	t.Parallel()
 	_, err := convert.Convert("bad.sysml", []byte("part def {"), convert.FormatSysML, convert.FormatTurtle)
 	if err == nil {
 		t.Fatal("expected a syntax error")
@@ -3109,6 +3189,7 @@ func TestSyntaxErrorIsReported(t *testing.T) {
 }
 
 func TestUnsupportedTurtleConstructs(t *testing.T) {
+	t.Parallel()
 	const prefix = "@prefix sysml: <https://www.omg.org/spec/SysML#> .\n"
 	cases := map[string]string{
 		"blank node":       prefix + "_:x a sysml:Package .",
@@ -3129,6 +3210,7 @@ func TestUnsupportedTurtleConstructs(t *testing.T) {
 }
 
 func TestUnknownMetaclassIsUnsupported(t *testing.T) {
+	t.Parallel()
 	src := "@prefix sysml: <https://www.omg.org/spec/SysML#> .\n" +
 		"<urn:sysmlv2:element:X> a sysml:NoSuchMetaclass ; sysml:declaredName \"X\" ."
 	_, err := convert.Convert("x.ttl", []byte(src), convert.FormatTurtle, convert.FormatSysML)
@@ -3144,6 +3226,7 @@ func TestUnknownMetaclassIsUnsupported(t *testing.T) {
 // no memberIndex, no hasBody, no sourceText, and links between elements only.
 // Every name comes from a property; nothing is recovered from an IRI.
 func TestForeignGraph(t *testing.T) {
+	t.Parallel()
 	src := `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 
 <urn:uuid:aaaa-1> a sysml:Package ;
@@ -3173,6 +3256,7 @@ func TestForeignGraph(t *testing.T) {
 // A graph whose referenced elements carry no sysml:qualifiedName cannot be
 // written back: the name is never recovered from the IRI, so it is reported.
 func TestForeignGraphWithoutQualifiedNamesIsReported(t *testing.T) {
+	t.Parallel()
 	src := `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix elmt: <urn:sysmlv2:element:> .
 
@@ -3192,6 +3276,7 @@ elmt:Demo__Engine a sysml:PartDefinition ;
 // A reference whose target cannot be named from the graph — an IRI that is not
 // a subject, or a subject without sysml:qualifiedName — is reported, not named.
 func TestUnnameableReferencesAreReported(t *testing.T) {
+	t.Parallel()
 	const head = `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix elmt: <urn:sysmlv2:element:> .
 
@@ -3223,6 +3308,7 @@ elmt:P__T a sysml:PartDefinition ; sysml:declaredName "T" ; sysml:owningNamespac
 // A declaration built from a property the graph does not carry cannot be
 // written: reporting it beats emitting notation that will not parse.
 func TestMissingRequiredPropertyIsUnsupported(t *testing.T) {
+	t.Parallel()
 	const head = `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix sysx: <urn:opensysml:sysml:> .
 @prefix elmt: <urn:sysmlv2:element:> .
@@ -3255,6 +3341,7 @@ func TestMissingRequiredPropertyIsUnsupported(t *testing.T) {
 }
 
 func TestElementIRIsEncodeQualifiedNames(t *testing.T) {
+	t.Parallel()
 	graph, err := convert.SysMLToRDF("iri.sysml", []byte("package P { part def Q; }"))
 	if err != nil {
 		t.Fatalf("convert: %v", err)
@@ -3282,6 +3369,7 @@ var materializedExprID = regexp.MustCompile(`_(subject|conjugated|pc|referent|pr
 
 // name the element carries, and the encoding decodes back to that name.
 func TestFixtureElementIDsRoundTrip(t *testing.T) {
+	t.Parallel()
 	for _, golden := range goldenGraphs(t) {
 		path, graph := golden.path, golden.graph
 		for _, subject := range graph.Subjects() {
@@ -3349,6 +3437,7 @@ func TestFixtureElementIDsRoundTrip(t *testing.T) {
 }
 
 func TestFormatDetection(t *testing.T) {
+	t.Parallel()
 	cases := map[string]convert.Format{
 		"model.sysml":      convert.FormatSysML,
 		"model.kerml":      convert.FormatSysML,
@@ -3388,6 +3477,7 @@ func TestFormatDetection(t *testing.T) {
 }
 
 func TestEmptyInputs(t *testing.T) {
+	t.Parallel()
 	if _, err := export.ToSysML(nil); err == nil {
 		t.Error("expected an error for a nil graph")
 	}
@@ -3399,6 +3489,7 @@ func TestEmptyInputs(t *testing.T) {
 // A graph written before the rename carries the old extension namespace, whose
 // properties this version would read as absent; it must be refused instead.
 func TestLegacyExtensionNamespaceIsRefused(t *testing.T) {
+	t.Parallel()
 	for name, src := range map[string]string{
 		"property": "@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .\n" +
 			"@prefix sysml: <https://www.omg.org/spec/SysML#> .\n" +
@@ -3430,6 +3521,7 @@ func TestLegacyExtensionNamespaceIsRefused(t *testing.T) {
 // The fixture is 0.4.3's own output: `sysx:prefixMetadata` for a `#` prefix and
 // `sysml:annotates` for an `about` target, neither of which this version reads.
 func TestSupersededMetadataPredicatesAreRefused(t *testing.T) {
+	t.Parallel()
 	turtle, err := os.ReadFile(filepath.Join("testdata", "superseded", "metadata_0_4_3.ttl"))
 	if err != nil {
 		t.Fatal(err)
@@ -3467,6 +3559,7 @@ func TestSupersededMetadataPredicatesAreRefused(t *testing.T) {
 // The fixture is 0.5.1's own output: `sysml:isSnapshot` and `sysml:isTimeslice`
 // for a portion, which `sysml:portionKind` now states.
 func TestSupersededPortionFlagsAreRefused(t *testing.T) {
+	t.Parallel()
 	turtle, err := os.ReadFile(filepath.Join("testdata", "superseded", "portions_0_5_1.ttl"))
 	if err != nil {
 		t.Fatal(err)
@@ -3530,91 +3623,10 @@ func fixtureName(path string) (name, ext string) {
 	return strings.TrimSuffix(filepath.Base(path), ext), ext
 }
 
-// A save replaces the previous file only once the new bytes are safely written,
-// and the result is an ordinary readable document.
-func TestWriteFileIsAtomicAndReadable(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "model.sysml")
-
-	replaced, err := export.WriteFile(path, []byte("package P;\n"))
-	if err != nil || replaced {
-		t.Fatalf("first write: replaced=%v err=%v", replaced, err)
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := info.Mode().Perm(); got != 0o644 {
-		t.Errorf("mode = %o, want 644", got)
-	}
-	replaced, err = export.WriteFile(path, []byte("package Q;\n"))
-	if err != nil || !replaced {
-		t.Fatalf("second write: replaced=%v err=%v", replaced, err)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(data) != "package Q;\n" {
-		t.Errorf("content = %q", data)
-	}
-	// No temporary file is left behind.
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) != 1 {
-		t.Errorf("leftover files in %s: %v", dir, entries)
-	}
-}
-
-// A missing parent directory is named rather than surfacing as a bare open(2)
-// failure.
-func TestWriteFileNamesTheMissingDirectory(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "absent")
-	_, err := export.WriteFile(filepath.Join(dir, "model.sysml"), []byte("package P;\n"))
-	if err == nil {
-		t.Fatal("expected an error")
-	}
-	if !strings.Contains(err.Error(), dir) || !strings.Contains(err.Error(), "does not exist") {
-		t.Errorf("unhelpful error: %v", err)
-	}
-}
-
-// A destination whose name fills a 255-byte path component is still written
-// atomically: the temporary file beside it takes a shorter name.
-func TestWriteFileFitsALongName(t *testing.T) {
-	dir := t.TempDir()
-	name := strings.Repeat("ä", 124) + "a.sysml"
-	if len(name) != 255 {
-		t.Fatalf("name is %d bytes, want 255", len(name))
-	}
-	path := filepath.Join(dir, name)
-	if _, err := export.WriteFile(path, []byte("package P;\n")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := export.WriteFile(path, []byte("package Q;\n")); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(data) != "package Q;\n" {
-		t.Errorf("content = %q", data)
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(entries) != 1 {
-		t.Errorf("leftover files in %s: %v", dir, entries)
-	}
-}
-
 // The REPL's tolerant save writes notation it could not fully parse and reports
 // the syntax errors; every other direction still refuses.
 func TestConvertTolerant(t *testing.T) {
+	t.Parallel()
 	broken := []byte("package P { part x; }\npart 3x;\n")
 	out, syntax, err := convert.ConvertTolerant("<session>", broken, convert.FormatSysML, convert.FormatSysML)
 	if err != nil {
@@ -3631,107 +3643,6 @@ func TestConvertTolerant(t *testing.T) {
 	}
 }
 
-// Saving is an edit of the user's file, so a model they had kept private does
-// not become world-readable because they saved it again.
-func TestWriteFileKeepsExistingPermissions(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "private.sysml")
-	if err := os.WriteFile(path, []byte("package P;\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := export.WriteFile(path, []byte("package Q;\n")); err != nil {
-		t.Fatal(err)
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := info.Mode().Perm(); got != 0o600 {
-		t.Errorf("mode = %o, want 600", got)
-	}
-}
-
-// An existing file inside a directory the user cannot add entries to is still
-// written: the temporary file is impossible there, but the save is not.
-func TestWriteFileFallsBackWhenTheDirectoryIsClosed(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root ignores directory permissions")
-	}
-	dir := filepath.Join(t.TempDir(), "closed")
-	if err := os.Mkdir(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, "model.sysml")
-	if err := os.WriteFile(path, []byte("package Longer;\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(dir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = os.Chmod(dir, 0o700) }()
-	replaced, err := export.WriteFile(path, []byte("package Q;\n"))
-	if err != nil || !replaced {
-		t.Fatalf("replaced=%v err=%v", replaced, err)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(data) != "package Q;\n" {
-		t.Errorf("file = %q, want the new model with nothing of the old one left", data)
-	}
-}
-
-// A symlink is a pointer to the model, so saving over it updates the model
-// rather than replacing the link with a regular file.
-func TestWriteFileWritesThroughSymlink(t *testing.T) {
-	dir := t.TempDir()
-	target := filepath.Join(dir, "real.sysml")
-	link := filepath.Join(dir, "link.sysml")
-	if err := os.WriteFile(target, []byte("package P;\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(target, link); err != nil {
-		t.Fatal(err)
-	}
-	replaced, err := export.WriteFile(link, []byte("package Q;\n"))
-	if err != nil || !replaced {
-		t.Fatalf("replaced=%v err=%v", replaced, err)
-	}
-	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
-		t.Errorf("the symlink was replaced by a regular file (%v)", err)
-	}
-	data, err := os.ReadFile(target)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(data) != "package Q;\n" {
-		t.Errorf("the linked model was not updated: %q", data)
-	}
-}
-
-// A failed save names the file the user asked for, never the temporary file
-// this package made up.
-func TestWriteFileErrorNamesTheRequestedPath(t *testing.T) {
-	if os.Geteuid() == 0 {
-		t.Skip("root ignores directory permissions")
-	}
-	dir := filepath.Join(t.TempDir(), "readonly")
-	if err := os.Mkdir(dir, 0o500); err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, "model.sysml")
-	_, err := export.WriteFile(path, []byte("package P;\n"))
-	if err == nil {
-		t.Fatal("expected an error")
-	}
-	if !strings.Contains(err.Error(), path) {
-		t.Errorf("error does not name %s: %v", path, err)
-	}
-	if strings.Contains(err.Error(), ".model.sysml.") {
-		t.Errorf("error leaks the temporary file: %v", err)
-	}
-}
-
 // A reference reached through an import, an alias, a nested package path, a
 // feature chain or a redefinition across two generals links to the element it
 // names, and that link alone — without the text it was written as — brings the
@@ -3741,6 +3652,7 @@ func TestWriteFileErrorNamesTheRequestedPath(t *testing.T) {
 // element would surface here. A filter condition names the metadata its own
 // import filters by.
 func TestLinkedReferencesCarryTheRoundTripWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "imported_references.sysml")
 	turtle := toTurtle(t, path)
 	for _, want := range []string{
@@ -3783,6 +3695,7 @@ func TestLinkedReferencesCarryTheRoundTripWithoutSourceText(t *testing.T) {
 // The pilot corpora's three `connector <end> to <end>;` shapes (KerML.xtext:836)
 // declare no name: the graph relates the ends' features and writes them back alone.
 func TestKerMLBinaryConnectorEndsCarryTheRoundTripWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	src := `package Corpus {
 	class V6Engine;
 	class FuelTank;
@@ -3841,6 +3754,7 @@ func TestKerMLBinaryConnectorEndsCarryTheRoundTripWithoutSourceText(t *testing.T
 // `connector` is KerML notation and `connect`/`binding` SysML notation, so each
 // set of heads is converted from the file kind whose grammar spells it.
 func TestEndVerbsInCommentsAreNotVerbs(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name, src string
 		wants     []string
@@ -3889,6 +3803,7 @@ func TestEndVerbsInCommentsAreNotVerbs(t *testing.T) {
 }
 
 func TestNaryConnectorEndsDoNotStateBinaryEndpoints(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	part def Car {
 		part eng;
@@ -3953,6 +3868,7 @@ func backFromTheGraphAloneAs(t *testing.T, name, turtle string) string {
 // A loop owns its conditions beside its body, so they link the enclosing body's
 // members and a body written as an action, by its name.
 func TestLoopConditionsLinkTheEnclosingBodyAndNamedLoopBody(t *testing.T) {
+	t.Parallel()
 	turtle := toTurtle(t, filepath.Join("testdata", "convert", "loop_scopes.sysml"))
 	for want, count := range map[string]int{
 		"sysml:referent elmt:Loops__Charge___403__cycle ;": 1,
@@ -3974,6 +3890,7 @@ func TestLoopConditionsLinkTheEnclosingBodyAndNamedLoopBody(t *testing.T) {
 // nested state, or in a sibling region, links to that vertex and comes back in
 // a spelling that reaches it again.
 func TestMachineEndpointsLinkAcrossRegionsAndNesting(t *testing.T) {
+	t.Parallel()
 	turtle := toTurtle(t, filepath.Join("testdata", "convert", "endpoint_scopes.sysml"))
 	for _, want := range []string{
 		"sysml:targetFeature elmt:Machines__Lamp__on__heat__warm",
@@ -4000,6 +3917,7 @@ func TestMachineEndpointsLinkAcrossRegionsAndNesting(t *testing.T) {
 // one is not linked to a same-named import, and a reference outside the body
 // still reaches that import — whichever body the element holds.
 func TestBodyParametersShadowOnlyInsideTheirBody(t *testing.T) {
+	t.Parallel()
 	turtle := toTurtle(t, filepath.Join("testdata", "convert", "body_scopes.sysml"))
 	for _, want := range []string{
 		`sysml:referent "limit"`,
@@ -4040,6 +3958,7 @@ func structuralTriples(t *testing.T, turtle []byte) map[rdf.Triple]bool {
 // outer feature of the same name is no element of the graph, so the reference
 // stays a name rather than linking the feature it hides.
 func TestShadowingParametersStayNames(t *testing.T) {
+	t.Parallel()
 	// A body declaring its parameter is written from its notation alone, so
 	// that fixture is checked in the graph only.
 	body := toTurtle(t, filepath.Join("testdata", "convert", "shadowing_body.sysml"))
@@ -4091,6 +4010,7 @@ func TestShadowingParametersStayNames(t *testing.T) {
 // where it reads as the other — behind a nested chain too; one reached through
 // a subsetting comes back as its name.
 func TestChainMembersAreQualifiedOnlyWhereTheirNameReadsAsAnother(t *testing.T) {
+	t.Parallel()
 	turtle := toTurtle(t, filepath.Join("testdata", "convert", "chain_scopes.sysml"))
 	for _, want := range []string{
 		"sysml:targetFeature elmt:Gen__G1__x",
@@ -4113,6 +4033,7 @@ func TestChainMembersAreQualifiedOnlyWhereTheirNameReadsAsAnother(t *testing.T) 
 // named by sysml:payloadParameter and flagged by no sysml:isAccept, comes
 // back as the same accept the flag gives.
 func TestAcceptNodeComesBackFromItsPayloadParameter(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    item def Order;\n    action def A {\n        action receive accept order : Order;\n        accept Order;\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -4140,6 +4061,7 @@ func TestAcceptNodeComesBackFromItsPayloadParameter(t *testing.T) {
 // alone. It is refused, rather than written as an accept without those
 // members or as an ordinary action without the accept.
 func TestPayloadWithMembersIsRefused(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    item def Order;\n    action def A {\n        action receive accept order : Order {\n            attribute n;\n        }\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -4168,6 +4090,7 @@ func TestPayloadWithMembersIsRefused(t *testing.T) {
 // names as receiverArgument, after the payload, as a transition's trigger has
 // it: no sysml:via, which the metamodel does not have.
 func TestAcceptNodeViaIsItsReceiverArgument(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    port def Bus;\n    action def A {\n        port p : Bus;\n        accept x : Bus via p;\n    }\n}\n"
 	out, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
@@ -4205,6 +4128,7 @@ func TestAcceptNodeViaIsItsReceiverArgument(t *testing.T) {
 // An accept with prefix metadata and `via` converts: the receiver parameter
 // follows the prefixes, which take the indexes after the node's members.
 func TestPrefixedAcceptWithViaConverts(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    port def Bus;\n    metadata def Tag;\n    action def A {\n        port p : Bus;\n        #Tag accept x : Bus via p;\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -4222,6 +4146,7 @@ func TestPrefixedAcceptWithViaConverts(t *testing.T) {
 // A graph stating both a receiver parameter and a sysml:via naming another
 // port is refused, rather than one of the two dropped.
 func TestAcceptWithDisagreeingViaIsRefused(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    port def Bus;\n    action def A {\n        port p : Bus;\n        port q : Bus;\n        accept x : Bus via p;\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {

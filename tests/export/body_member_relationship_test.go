@@ -11,6 +11,7 @@ import (
 // A relationship element an expression body's member owns is checked against the member's
 // collapsed properties as a plain member's is: a graph in which the two disagree is refused.
 func TestBodyMemberRelationshipDisagreementIsRefused(t *testing.T) {
+	t.Parallel()
 	const src = "package R {\n    attribute def T;\n    attribute def U;\n    attribute s : T;\n    attribute r : T;\n" +
 		"    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
 		"    action def A {\n        attribute x : ScalarValues::Integer;\n        attribute p : T subsets s redefines r;\n" +

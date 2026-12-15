@@ -30,6 +30,7 @@ const stateActivitySrc = `package P {
 // Completion after `fill.` offers the extension's isActive with the import, and
 // not without it: the member is visible only through the import.
 func TestCompletionOnStateOffersIsActiveOnlyWithTheImport(t *testing.T) {
+	t.Parallel()
 	items := completionAt(t, stateActivitySrc, "attribute probe : Boolean = fill.")
 	item, ok := items["isActive"]
 	if !ok {
@@ -52,6 +53,7 @@ func TestCompletionOnStateOffersIsActiveOnlyWithTheImport(t *testing.T) {
 // Hover over the isActive of `fill.isActive` shows the extension feature and
 // its Boolean type.
 func TestHoverOnIsActiveShowsTheBooleanFeature(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/state_activity.sysml").FsPath()

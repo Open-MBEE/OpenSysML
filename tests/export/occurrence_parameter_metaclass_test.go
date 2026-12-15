@@ -16,6 +16,7 @@ var occurrenceParameters = filepath.Join("testdata", "convert", "occurrence_para
 // A usage whose prefix states `individual` or a portion kind is an OccurrenceUsage
 // named or not, directed or not (SysML.xtext IndividualUsage, PortionUsage; SysML v2 §8.3.9.4).
 func TestOccurrencePrefixedParameterIsAnOccurrenceUsage(t *testing.T) {
+	t.Parallel()
 	source, err := os.ReadFile(occurrenceParameters)
 	if err != nil {
 		t.Fatal(err)
@@ -113,6 +114,7 @@ func portionAttributeElements(t *testing.T, document []byte) (stamp, parked map[
 // portionKind is a property of OccurrenceUsage alone (SysML 8.3.9): `snapshot attribute`
 // states neither it nor isPortion, as the pilot states neither.
 func TestPortionKindIsStatedOfAnOccurrenceUsageAlone(t *testing.T) {
+	t.Parallel()
 	document, err := convert.Convert("portion_attribute.sysml", []byte(portionAttribute), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatalf("to api-json: %v", err)
@@ -131,6 +133,7 @@ func TestPortionKindIsStatedOfAnOccurrenceUsageAlone(t *testing.T) {
 // An enumerated value is an EnumerationUsage though it declares no name
 // (SysML.xtext EnumeratedValue returns SysML::EnumerationUsage).
 func TestUnnamedEnumeratedValueIsAnEnumerationUsage(t *testing.T) {
+	t.Parallel()
 	document, err := convert.Convert("sizes.sysml", []byte(`package Sizes {
     attribute def Size :> ScalarValues::Real;
     enum def SizeChoice :> Size {

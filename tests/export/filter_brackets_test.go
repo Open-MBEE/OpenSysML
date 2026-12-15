@@ -10,6 +10,7 @@ import (
 // TestImportFilterBracketsEachOwnTheirMembership pins `[c1][c2]` as a filter package owning one
 // ElementFilterMembership per bracket (KerML 8.2.3.4.2), not one membership of their conjunction.
 func TestImportFilterBracketsEachOwnTheirMembership(t *testing.T) {
+	t.Parallel()
 	src := `package T {
     metadata def Structure;
     metadata def Approval;
@@ -51,6 +52,7 @@ func TestImportFilterBracketsEachOwnTheirMembership(t *testing.T) {
 
 // The interchange form states no member index, so the brackets read back in ownedRelationship order.
 func TestImportFilterBracketsReadBackFromInterchange(t *testing.T) {
+	t.Parallel()
 	for _, brackets := range []string{"[true]", "[true][not false]", "[not false][true][true and false]", "[@S]", "[@S][true]"} {
 		t.Run(brackets, func(t *testing.T) {
 			want := "private import M::**" + brackets + ";"

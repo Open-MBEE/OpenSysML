@@ -66,6 +66,7 @@ func wantFragments(t *testing.T, text string, fragments ...string) {
 // ahead of the ends, where the grammar reads it as the connector's; the `[1]`s
 // of a `bind` shorthand are both end multiplicities and stay on their ends.
 func TestConnectorOwnMultiplicityPrecedesTheEnds(t *testing.T) {
+	t.Parallel()
 	src := `package S {
     part def D {
         part a;
@@ -86,6 +87,7 @@ func TestConnectorOwnMultiplicityPrecedesTheEnds(t *testing.T) {
 // bounds the graph states is written `binding [1] bind a = b`, never `bind [1]`,
 // which the parser reads as the first end's multiplicity.
 func TestSysMLBindingOwnMultiplicityTakesTheDeclaredForm(t *testing.T) {
+	t.Parallel()
 	src := `package S {
     part def D {
         part a;
@@ -132,6 +134,7 @@ func TestSysMLBindingOwnMultiplicityTakesTheDeclaredForm(t *testing.T) {
 // In KerML a leading `[1]` without `of`/`first` is the first end's cross
 // multiplicity, so a connector multiplicity is always followed by the verb.
 func TestKerMLConnectorOwnMultiplicityWritesTheVerb(t *testing.T) {
+	t.Parallel()
 	src := `package K {
     class C {
         feature a;
@@ -150,6 +153,7 @@ func TestKerMLConnectorOwnMultiplicityWritesTheVerb(t *testing.T) {
 // An operand that binds more loosely than the operator around it is written in
 // parentheses; one that binds as tightly or tighter is not.
 func TestLoosePrecedenceOperandsAreParenthesized(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     part def D {
         attribute ae : Integer[0..*];
@@ -191,6 +195,7 @@ func TestLoosePrecedenceOperandsAreParenthesized(t *testing.T) {
 // A guarded succession keeps `succession` and `first` however many words
 // precede the source, and the decoder writes the named form the grammar accepts.
 func TestGuardedSuccessionKeepsItsSyntax(t *testing.T) {
+	t.Parallel()
 	src := `package DecisionTest {
     attribute x : Integer;
     action def A;
@@ -280,6 +285,7 @@ func TestExpressionBodiesAndChainsFromTheGraphAlone(t *testing.T) {
 // A usage redefining a namesake keeps that target through the graph alone, in
 // the order the head spelled `redefines causes` and `subsets participant`.
 func TestSelfNamedRedefinitionTargetSurvivesTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	abstract occurrence causes[*];
 	occurrence def Link {
@@ -297,6 +303,7 @@ func TestSelfNamedRedefinitionTargetSurvivesTheGraphAlone(t *testing.T) {
 // An unnamed usage takes its name from the first feature it redefines, so a
 // chain through it reads that name back however many features it redefines.
 func TestNameFromTheFirstOfSeveralRedefinitionsFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	src := `package NP {
     item def Disc {
         attribute innerSpaceDimension;
@@ -324,6 +331,7 @@ func TestNameFromTheFirstOfSeveralRedefinitionsFromTheGraphAlone(t *testing.T) {
 // Two Subsettings of one target (`specializes x subsets x`) keep the order they were
 // spelled in from the graph alone, under either id form, rather than the fixed kind order.
 func TestSameTargetSpecializesAndSubsetsKeepTheirSpelledOrder(t *testing.T) {
+	t.Parallel()
 	for _, id := range []export.IDForm{export.IDQualifiedName, export.IDUUID} {
 		for _, head := range []string{"specializes x subsets x", "subsets x specializes x"} {
 			src := []byte("package P {\n\tfeature x;\n\tfeature f " + head + ";\n}\n")
@@ -345,6 +353,7 @@ func TestSameTargetSpecializesAndSubsetsKeepTheirSpelledOrder(t *testing.T) {
 // A graph that owns no membership for a head's multiplicity (an older writer's) gets
 // it written once, with the first typing clause, however other clauses split the typings.
 func TestUnplacedMultiplicityIsWrittenOnceAcrossSplitTypings(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tpart def A;\n\tpart def B;\n\tpart x;\n\tpart p : A :> x : B [2];\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {

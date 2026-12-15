@@ -25,6 +25,7 @@ func movePump(t *testing.T, document string) string {
 }
 
 func TestImportDiagramAnswersTheLayoutsAsAWorkspaceEdit(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "plant.sysml", plantModel)
 	exported, err := s.Render(&RenderParams{TextDocument: protocol.TextDocumentIdentifier{URI: docURI}, View: "PlantViews::loopView", Form: "drawio"})
 	if err != nil {
@@ -80,6 +81,7 @@ const portsModel = `package PumpStation {
 // The server's export names ports by their declaration like the CLI's, so an
 // untouched export of a view with ports imports and reports nothing.
 func TestRenderedPortsImportSilently(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "pumps.sysml", portsModel)
 	exported, err := s.Render(&RenderParams{TextDocument: protocol.TextDocumentIdentifier{URI: docURI}, View: "PumpStation::stationView", Form: "drawio"})
 	if err != nil {
@@ -98,6 +100,7 @@ func TestRenderedPortsImportSilently(t *testing.T) {
 }
 
 func TestImportDiagramAuthorsStructureOnlyWhenAsked(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "plant.sysml", plantModel)
 	exported, err := s.Render(&RenderParams{TextDocument: protocol.TextDocumentIdentifier{URI: docURI}, View: "PlantViews::loopView", Form: "drawio"})
 	if err != nil {

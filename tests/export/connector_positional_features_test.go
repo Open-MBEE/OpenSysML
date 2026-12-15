@@ -161,6 +161,7 @@ func checkConnectorFeatures(t *testing.T, pkg, prelude string, cases []connector
 // A succession to a chained target states the chain Feature its target end references as its targetFeature and target,
 // in step with its relatedFeature (KerML 8.3.4.5.3), however the succession is written.
 func TestChainedSuccessionTargetIsItsEndsChainFeature(t *testing.T) {
+	t.Parallel()
 	const prelude = `	part def Driver { action ready; }`
 	cases := []connectorFeatureCase{
 		{"Named", "SuccessionAsUsage", "action def $ { part driver : Driver; action p; succession s first p then driver.ready; }", []string{"p", "chain"}},
@@ -176,6 +177,7 @@ func TestChainedSuccessionTargetIsItsEndsChainFeature(t *testing.T) {
 // The notation is read back from the ends a succession owns, so a start or a target that resolves to nothing and a chained
 // target come back as written although sourceFeature and targetFeature no longer carry them.
 func TestPositionalSuccessionEndsComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	const src = `package Back {
 	part def Driver { action ready; }
 	action def Unresolved {
@@ -208,6 +210,7 @@ func TestPositionalSuccessionEndsComeBackFromTheGraphAlone(t *testing.T) {
 // An end naming a feature that resolves but that the graph links no element for (an interface's own end, `n ::> node.link`)
 // still relates that feature, so the other end keeps its position as the target instead of moving up to the source.
 func TestUnlinkedEndKeepsTheOtherEndsPosition(t *testing.T) {
+	t.Parallel()
 	const prelude = `	port def Pt { out pub : ScalarValues::Real; in sub : ScalarValues::Real; }
 	part def Hub { port topic : Pt; }
 	part def Node { port link : Pt; }`

@@ -35,6 +35,7 @@ func openLargeDocument(tb testing.TB, count int) (*Server, protocol.TextDocument
 // A position request converts through the document's cached line index: the
 // range it answers is the name under the cursor, however large the document.
 func TestPrepareRenameAnswersTheNameRange(t *testing.T) {
+	t.Parallel()
 	s, at := openLargeDocument(t, 300)
 	got, err := s.PrepareRename(context.Background(), &protocol.PrepareRenameParams{TextDocumentPositionParams: at})
 	if err != nil {

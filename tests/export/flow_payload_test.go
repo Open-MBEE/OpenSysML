@@ -33,6 +33,7 @@ const flowPayloadModel = `package P {
 // for `of T`, and the declared feature for `of p : T`, which `m.cmd` reaches.
 // Every form comes back from the graph alone as written.
 func TestFlowPayloadIsAPayloadFeature(t *testing.T) {
+	t.Parallel()
 	turtle, back := graphOnlyRoundTrip(t, "p.sysml", []byte(flowPayloadModel))
 	graph := string(turtle)
 	for _, want := range []string{
@@ -72,6 +73,7 @@ func TestFlowPayloadIsAPayloadFeature(t *testing.T) {
 // The API's JSON form carries the payload feature under its FeatureMembership,
 // and reads back to the same notation.
 func TestFlowPayloadInAPIJSON(t *testing.T) {
+	t.Parallel()
 	doc, err := convert.Convert("p.sysml", []byte(flowPayloadModel), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatalf("to api-json: %v", err)
@@ -102,6 +104,7 @@ func TestFlowPayloadInAPIJSON(t *testing.T) {
 // standard connector ends. That graph still reads back, source text stripped,
 // with its payload.
 func TestLegacyFlowPayloadStillReads(t *testing.T) {
+	t.Parallel()
 	legacy, err := os.ReadFile(filepath.Join("testdata", "legacy_flow_payload.ttl"))
 	if err != nil {
 		t.Fatal(err)
@@ -121,6 +124,7 @@ func TestLegacyFlowPayloadStillReads(t *testing.T) {
 // A payload feature the notation has no place for is refused, not dropped:
 // one owned by a usage that is no flow, and a flow stating both payload shapes.
 func TestUnwritablePayloadFeaturesAreRefused(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("p.sysml", []byte(flowPayloadModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
@@ -146,6 +150,7 @@ func TestUnwritablePayloadFeaturesAreRefused(t *testing.T) {
 // `of …` after the declaration (SysML-textual-bnf FlowDeclaration,
 // MessageDeclaration), so the graph alone reads back with it.
 func TestEndFreeFlowKeepsItsPayload(t *testing.T) {
+	t.Parallel()
 	const model = `package E {
     attribute def Prio;
     item def Fuel;
@@ -179,6 +184,7 @@ func TestEndFreeFlowKeepsItsPayload(t *testing.T) {
 // A payload is written inside its flow's head, where it has no body: one the
 // graph gives members or a body is refused rather than written without them.
 func TestPayloadFeatureWithABodyIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("p.sysml", []byte(flowPayloadModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
@@ -232,6 +238,7 @@ func withBody(t *testing.T, turtle, head string) string {
 // reads back with its payload, as does one stating the payload as sysx:payload
 // beside such ends; two shapes that disagree are refused.
 func TestLegacyEndFlowPayloadStillReads(t *testing.T) {
+	t.Parallel()
 	legacy, err := os.ReadFile(filepath.Join("testdata", "legacy_flow_ends.ttl"))
 	if err != nil {
 		t.Fatal(err)
@@ -268,6 +275,7 @@ func TestLegacyEndFlowPayloadStillReads(t *testing.T) {
 // A payload's `ordered` and `nonunique` follow its multiplicity and come back from the graph alone;
 // `of T[1]` has no place for them, so an unnamed payload stating one is written as declared.
 func TestPayloadOrderingFlags(t *testing.T) {
+	t.Parallel()
 	const model = `package O {
     item def Fuel;
     part def A { out item i : Fuel[*]; }
@@ -317,6 +325,7 @@ func TestPayloadOrderingFlags(t *testing.T) {
 // the head it is written in has no place for it, and so survives the graph
 // alone; a payload owned by anything but a FeatureMembership is refused.
 func TestPayloadIdentityAndMembership(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("p.sysml", []byte(flowPayloadModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
@@ -356,6 +365,7 @@ func TestPayloadIdentityAndMembership(t *testing.T) {
 // `ordered` included: `of p[*] ordered : Fuel` declares p, as `of p : Fuel[*]
 // ordered` does, and comes back in the spelling it was written in.
 func TestPayloadMultiplicityPartBeforeTheTyping(t *testing.T) {
+	t.Parallel()
 	const model = `package Q {
     item def Fuel;
     part def A { out item i : Fuel[*]; }
@@ -379,6 +389,7 @@ func TestPayloadMultiplicityPartBeforeTheTyping(t *testing.T) {
 // A named payload is written `of p : T`: one the graph gives no typing would
 // read back as a payload typed by p, so it is refused rather than renamed.
 func TestUntypedNamedPayloadIsRefused(t *testing.T) {
+	t.Parallel()
 	const model = `package U {
     attribute def Prio;
     part def A { out attribute i : Prio; }
@@ -406,6 +417,7 @@ func TestUntypedNamedPayloadIsRefused(t *testing.T) {
 // position, as any member whose name a sibling took first is (the model is
 // one a validator refuses; conversion is structural, as for other duplicates).
 func TestPayloadNamedLikeABodyMemberConverts(t *testing.T) {
+	t.Parallel()
 	const model = `package D {
     item def Fuel;
     part def A { out item i : Fuel; }
@@ -464,6 +476,7 @@ func withoutTyping(t *testing.T, turtle, id string) string {
 // A succession flow that declares its payload states no sysx:endForm, as a
 // flow does not, and is written back from its metaclass the same way.
 func TestSuccessionFlowDeclaredPayloadComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	const model = `package S {
     item def Fuel;
     part def A { out item i : Fuel; }

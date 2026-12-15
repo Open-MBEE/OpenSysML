@@ -40,6 +40,7 @@ func graphAlone(t *testing.T, turtle []byte, bare bool) []byte {
 // The `def` form and the def-less form of a KerML type share a metaclass; each comes back
 // as written from the graph alone, through Turtle and through API JSON.
 func TestKerMLTypeDeclarationFormSurvivesTheGraph(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ name, declaration string }{
 		{"k.kerml", "class X specializes A;"},
 		{"k.sysml", "class X specializes A;"},
@@ -93,6 +94,7 @@ func TestKerMLTypeDeclarationFormSurvivesTheGraph(t *testing.T) {
 // A graph stating no sysx:declaredKeyword, as one another tool wrote, reads every KerML type
 // as the keyword its metaclass states, so converting it again writes the same metaclasses.
 func TestKerMLTypeKeywordIsReadFromTheMetaclass(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tclass C;\n\ttype T specializes C;\n\tassoc struct S {\n\t\tend feature a : C;\n\t\tend feature b : C;\n\t}\n\tdatatype D;\n\tdatatype DX specializes D;\n\tfunction F;\n\tfunction FX specializes F;\n}\n"
 	first, err := convert.Convert("k.kerml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -153,6 +155,7 @@ var legacyKerMLTypeNames = []struct{ keyword, metaclass, legacy string }{
 // A graph typed with the names earlier releases wrote (sysml:ClassUsage and its like, with a
 // plain Specialization) is the declaration's metaclass in API JSON, which reads back as it.
 func TestLegacyKerMLTypeNamesAreTheirMetaclassInAPIJSON(t *testing.T) {
+	t.Parallel()
 	for _, tc := range legacyKerMLTypeNames {
 		for _, recorded := range []bool{true, false} {
 			if !recorded && (tc.keyword == "type" || tc.keyword == "assoc struct") {

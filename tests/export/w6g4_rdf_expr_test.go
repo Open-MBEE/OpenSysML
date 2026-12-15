@@ -49,6 +49,7 @@ func wantLexical(t *testing.T, g *rdf.Graph, subject, predicate, value string) {
 // TestExpressionValueIsATree is the point of the mapping: a feature's value is a
 // typed structure a consumer can query, not one opaque string.
 func TestExpressionValueIsATree(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "value", `package P {
     attribute a : Integer;
     attribute b : Integer;
@@ -119,6 +120,7 @@ func TestExpressionValueIsATree(t *testing.T) {
 }
 
 func TestExpressionStructureSurvivesWithoutTextAndArguments(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     attribute a : Integer;
     attribute total : Integer = a * 2;
@@ -140,6 +142,7 @@ func TestExpressionStructureSurvivesWithoutTextAndArguments(t *testing.T) {
 }
 
 func TestExpressionParameterMembershipAnnotationRestoresOrder(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     attribute a : Integer;
     attribute b : Integer;
@@ -176,6 +179,7 @@ func TestExpressionParameterMembershipAnnotationRestoresOrder(t *testing.T) {
 // Every expression-valued position emits a tree, not only a feature's value:
 // a bound, a constraint's condition, a transition's guard and a filter.
 func TestExpressionPositionsAllEmitTrees(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "positions", `package P {
     attribute limit : Integer = 4;
     part def Car {
@@ -238,6 +242,7 @@ func TestExpressionPositionsAllEmitTrees(t *testing.T) {
 // An expression's identity is its owner and its position, so two expressions in
 // two positions — and two subexpressions of one — never collide.
 func TestExpressionIdentityIsPerPosition(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "identity", `package P {
     attribute n : Integer;
     attribute a : Integer[n..n] = n + n;
@@ -272,6 +277,7 @@ func TestExpressionIdentityIsPerPosition(t *testing.T) {
 // An expression resource is not a model element: it is not written back as a
 // declaration, and its referent is not read as an element's reference.
 func TestExpressionResourcesAreNotElements(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     attribute a : Integer;
     attribute total : Integer = a + 1;
@@ -294,6 +300,7 @@ func TestExpressionResourcesAreNotElements(t *testing.T) {
 // A graph that carries an expression as a literal — every graph this tool wrote
 // before the trees, and every foreign graph that writes notation — still reads.
 func TestLiteralExpressionsStillDecode(t *testing.T) {
+	t.Parallel()
 	src := `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix sysx: <urn:opensysml:sysml:> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
@@ -320,6 +327,7 @@ elmt:P__total a sysml:AttributeUsage ; sysml:declaredName "total" ; sysml:qualif
 // An expression stated as structure and no notation is written from the
 // structure — the case a foreign graph produces.
 func TestForeignExpressionTreeIsWrittenFromItsStructure(t *testing.T) {
+	t.Parallel()
 	src := `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix sysx: <urn:opensysml:sysml:> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
@@ -349,6 +357,7 @@ func TestForeignExpressionTreeIsWrittenFromItsStructure(t *testing.T) {
 // An expression the graph states neither notation nor writable structure for is
 // a typed unsupported error naming the resource, never a dropped value.
 func TestUnsupportedExpressionShapesAreReported(t *testing.T) {
+	t.Parallel()
 	const head = `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix sysx: <urn:opensysml:sysml:> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
@@ -409,6 +418,7 @@ func TestUnsupportedExpressionShapesAreReported(t *testing.T) {
 // The trees are additive: what a graph writes back still says what it said, and
 // converting that back gives the same graph, for expressions of every shape.
 func TestExpressionTreesKeepTheRoundTripExact(t *testing.T) {
+	t.Parallel()
 	sources := map[string]struct{ src, expression string }{
 		"operators": {`package P {
     attribute a : Integer;
@@ -474,6 +484,7 @@ func TestExpressionTreesKeepTheRoundTripExact(t *testing.T) {
 
 // A binding head states its connector ends through standard ownership.
 func TestBindingEndsAreStatedAsStructure(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "ends", `package P {
     port def Bus;
     part def Car {
