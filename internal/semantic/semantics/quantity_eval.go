@@ -364,7 +364,7 @@ func ComposedQuantity(num Value, product UnitProduct, term UnitTerm) (Quantity, 
 		if kept, scale := product.dimensionOnePart(); kept.NamesDimensionOne() {
 			// Fold only the cancelled ratio into the magnitude. The named
 			// factors still carry their own scale (e.g. percent).
-			q, err := dimensionlessQuantity(num, UnitTerm{Scale: term.Scale.DividedBy(scale)})
+			q, err := dimensionlessQuantity(num, UnitTerm{Scale: product.cancelledScale(term.Scale, scale)})
 			if err != nil {
 				return Quantity{}, err
 			}
