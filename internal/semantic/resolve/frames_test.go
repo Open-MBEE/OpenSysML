@@ -258,3 +258,24 @@ func TestFramesSurviveAReexportRegisteredAgainAsItWas(t *testing.T) {
 		t.Fatalf("dropped %v, want [gate.sysml user.sysml]", dropped)
 	}
 }
+
+// A tracking resolver keeps what the index reads only inside an analysis or a capture.
+func TestResolverIsIdleBetweenAnalyses(t *testing.T) {
+	w := newTrackedIndex(t, map[string]string{"a.sysml": "package A { part def X; }"})
+	if !w.r.Idle() {
+		t.Fatal("a resolver analysing nothing is not idle")
+	}
+	w.r.InDocument("a.sysml", func() {
+		if w.r.Idle() {
+			t.Error("a resolver inside a document's analysis is idle")
+		}
+	})
+	w.r.capturing(func() {
+		if w.r.Idle() {
+			t.Error("a resolver inside a capture is idle")
+		}
+	})
+	if !w.r.Idle() {
+		t.Fatal("a resolver past its analysis is not idle")
+	}
+}

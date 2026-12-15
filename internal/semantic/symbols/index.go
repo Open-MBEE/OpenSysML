@@ -647,8 +647,14 @@ func (idx *Index) expandRound(deriveOnly bool) bool {
 func (idx *Index) importersToRefresh(changed map[string]nsChange, deriveOnly bool) (purge, derive []string, now map[string][]resolvedImport) {
 	pkgFQNs := idx.wildcardMeta.keys()
 	sort.Strings(pkgFQNs)
-	if idx.reads == nil {
-		idx.unnamed, idx.lookup = map[namedIn]bool{}, &targetLookup{leaving: map[string]bool{}}
+	// One reading serves every importer unless a recorder keeps what each reads.
+	// Under an idle recorder it keeps only what no importer's own imports decide.
+	perImporter := idx.reads != nil
+	if !idx.readsKept() {
+		idx.lookup = &targetLookup{leaving: map[string]bool{}}
+		if !perImporter {
+			idx.unnamed = map[namedIn]bool{}
+		}
 		defer func() { idx.unnamed, idx.lookup = nil, nil }()
 	}
 
@@ -657,6 +663,9 @@ func (idx *Index) importersToRefresh(changed map[string]nsChange, deriveOnly boo
 	for _, pkgFQN := range pkgFQNs {
 		named, held := library[pkgFQN]
 		if !held {
+			if perImporter && idx.lookup != nil {
+				idx.lookup.forgetImporter()
+			}
 			named = idx.resolveImports(pkgFQN)
 		}
 		last, expanded := idx.lastTargets.get(pkgFQN)

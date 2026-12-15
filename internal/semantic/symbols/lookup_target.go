@@ -84,6 +84,13 @@ func (look *targetLookup) recycle(seen map[string]bool) {
 	look.spare = append(look.spare, seen)
 }
 
+// forgetImporter drops the answers that hold only for the importer whose imports
+// were being resolved: what brings nothing to its own resolution differs for the next.
+func (look *targetLookup) forgetImporter() {
+	clear(look.targets)
+	clear(look.members)
+}
+
 // lookedUp is one answer of lookupTargets: it holds while the innermost frame it
 // passed over, if any, is still pending.
 type lookedUp struct {
