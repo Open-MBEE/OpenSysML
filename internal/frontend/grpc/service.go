@@ -1180,6 +1180,28 @@ func (s *Service) parseModel(ctx context.Context, inputs []sourceInput, mode dia
 	return s.parseModelKeeping(ctx, inputs, mode, incremental, true)
 }
 
+// modelHashOf is the cache key of the model of inputs under mode.
+func modelHashOf(mode diag.ConformanceMode, inputs []sourceInput) string {
+	key := newModelKey()
+	key.format("%s\x00%d", mode.String(), len(inputs))
+	for _, input := range inputs {
+		for _, field := range []string{input.name, input.language, input.content} {
+			key.field(field)
+		}
+		// A graph names no grammar in its language, so the one its notation was written in is keyed.
+		if input.language == convert.FormatAPIJSON.String() || input.language == convert.FormatTurtle.String() {
+			key.field(input.kind.String())
+		}
+		if len(input.warnings) > 0 {
+			key.format("\x00%d", len(input.warnings))
+			for _, warning := range input.warnings {
+				key.field(warning)
+			}
+		}
+	}
+	return key.sum()
+}
+
 // parseModelKeeping is parseModel, but when keep is unset it neither inserts
 // into the parsed-model cache nor looks up an entry there.
 func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, mode diag.ConformanceMode, incremental, keep bool) (string, *CachedModel, error) {
@@ -1196,20 +1218,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 	// different question in each mode, so one mode's diagnostics may not serve
 	// the other. Every field is length-delimited, so no document set can spell
 	// the key of another whose names or contents carry the delimiter.
-	key := newModelKey()
-	key.format("%s\x00%d", mode.String(), len(inputs))
-	for _, input := range inputs {
-		for _, field := range []string{input.name, input.language, input.content} {
-			key.field(field)
-		}
-		if len(input.warnings) > 0 {
-			key.format("\x00%d", len(input.warnings))
-			for _, warning := range input.warnings {
-				key.field(warning)
-			}
-		}
-	}
-	modelHash := key.sum()
+	modelHash := modelHashOf(mode, inputs)
 	// A transient undo compares against the kept answer's analysis stamps;
 	// Peek reuses it without promoting the entry or inserting a new one.
 	lookup := s.cache.Get

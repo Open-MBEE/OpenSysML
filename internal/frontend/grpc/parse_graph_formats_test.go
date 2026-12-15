@@ -10,6 +10,8 @@ import (
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
 )
 
@@ -209,4 +211,14 @@ func TestParseGraphFormatsIsCapabilityGated(t *testing.T) {
 		t.Fatalf("ParseFile of a .json path: %v", err)
 	}
 	requireSymbol(t, srv, resp.ModelHash, "Lib::Engine")
+}
+
+func TestGraphModelKeyNamesTheGrammarOfItsNotation(t *testing.T) {
+	t.Parallel()
+	graph := sourceInput{name: "m", language: "api-json", content: "package P;\n"}
+	sysml, kerml := graph, graph
+	sysml.kind, kerml.kind = source.KindSysML, source.KindKerML
+	if a, b := modelHashOf(diag.ConformanceStrict, []sourceInput{sysml}), modelHashOf(diag.ConformanceStrict, []sourceInput{kerml}); a == b {
+		t.Errorf("one key %s for the same notation in two grammars", a)
+	}
 }
