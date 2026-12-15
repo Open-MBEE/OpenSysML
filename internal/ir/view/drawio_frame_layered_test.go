@@ -323,3 +323,66 @@ func styleNumber(t *testing.T, style, key string) float64 {
 	t.Fatalf("style %q has no %s", style, key)
 	return 0
 }
+
+// A file whose frame was dragged, a shape drawn in it, imports as the page's: the frame is no element,
+// so it moves no node and holds no shape.
+func TestDrawioImportReadsTheFrameAsTheLayer(t *testing.T) {
+	t.Setenv(layout.EnvVar, "no-such-dot")
+	rendering, options := renderWithSites(t, drawioUnplacedFile, drawioUnplacedView)
+	got, err := rendering.DrawioWith(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	frame := regexp.MustCompile(`(<mxCell id="frame"[^>]*>\s*<mxGeometry) `)
+	if !frame.MatchString(got) {
+		t.Fatalf("no frame geometry to move:\n%s", got)
+	}
+	moved := frame.ReplaceAllString(got, `$1 x="300" y="200" `)
+	added := `        <mxCell id="added" value="extra" style="rounded=0;" vertex="1" parent="frame">
+          <mxGeometry x="40" y="40" width="120" height="60" as="geometry"/>
+        </mxCell>
+      </root>`
+	moved = strings.Replace(moved, "      </root>", added, 1)
+	file, err := ReadDrawio([]byte(moved), drawioUnplacedView)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cell := file.Cell("added"); cell == nil || cell.Parent != "1" || cell.Geometry.X != 40 || cell.Geometry.Y != 40 {
+		t.Errorf("the added shape is read as %+v, want on the layer at 40,40", cell)
+	}
+	imp, err := rendering.ImportDrawio(file, options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(imp.Edits)+len(imp.Deleted) != 0 {
+		t.Errorf("edits %+v deleted %v, want none: the frame alone moved", imp.Edits, imp.Deleted)
+	}
+}
+
+// A layered file asked to flow in a direction the view does not state imports against that direction's layers.
+func TestDrawioImportReadsALayeredFileInItsDirection(t *testing.T) {
+	if _, err := locateHostDot(t); err != nil {
+		t.Skipf("%v; the layered draw.io layout is unchecked", err)
+	}
+	rendering, options := renderWithSites(t, drawioUnplacedFile, drawioUnplacedView)
+	stated := options
+	options.Direction = DirectionLeftRight
+	got, err := rendering.DrawioWith(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, ` direction=LR`) {
+		t.Fatalf("the file does not record its direction:\n%s", got)
+	}
+	file, err := ReadDrawio([]byte(got), drawioUnplacedView)
+	if err != nil {
+		t.Fatal(err)
+	}
+	imp, err := rendering.ImportDrawio(file, stated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(imp.Edits)+len(imp.Notices)+len(imp.Deleted) != 0 {
+		t.Errorf("edits %+v notices %v deleted %v, want none", imp.Edits, imp.Notices, imp.Deleted)
+	}
+}

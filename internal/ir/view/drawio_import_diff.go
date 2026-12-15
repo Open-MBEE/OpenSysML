@@ -279,8 +279,11 @@ func (i *DrawioImporter) asExported(file *DrawioFile) (*DrawioImporter, error) {
 	// A file the grid laid out is read against the grid, whatever layout this host places with.
 	if laid, _ := drawioLayoutOf(file.Render); laid == "" && i.w.layered != "" {
 		options.placing = placingGrid
+	} else if laid != "" {
+		// A layered file is read against the layers of the direction it was asked to flow in.
+		options.Direction = drawioDirectionOf(file.Render)
 	}
-	if options.Palette == i.options.Palette && (options.Roles == RolesShared) == (i.options.Roles == RolesShared) && options.placing == i.options.placing {
+	if options.Palette == i.options.Palette && (options.Roles == RolesShared) == (i.options.Roles == RolesShared) && options.placing == i.options.placing && options.Direction == i.options.Direction {
 		return nil, nil
 	}
 	return i.source.DrawioImporter(options)

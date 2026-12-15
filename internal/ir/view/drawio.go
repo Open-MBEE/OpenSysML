@@ -78,6 +78,9 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 	w.layer(r, options)
 	w.layout(r)
 	w.render = drawioRenderOptions(r, options, w.layered)
+	if w.layered != "" && options.Direction != "" {
+		w.render += " " + drawioDirectionOption + string(options.Direction)
+	}
 	for _, edge := range r.Edges {
 		if len(edge.Route) > 0 {
 			w.steered[drawioSteered{edge.Origin, edge.InheritedBy, edge.Kind}] = true
@@ -401,13 +404,29 @@ func drawioRenderOptions(r *Rendering, options Options, layered string) string {
 // drawioLayoutOption names, in a file's record of its render options, the layout that placed its nodes; a file the grid laid out has none.
 const drawioLayoutOption = "layout="
 
-// drawioLayoutOf splits a record of render options into the layout it names and the rest.
+// drawioDirectionOption names, in that record, the direction a layered file was asked to flow in over the view's own.
+const drawioDirectionOption = "direction="
+
+// drawioDirectionOf is the direction a record of render options names, empty when it names none.
+func drawioDirectionOf(render string) Direction {
+	for _, field := range strings.Fields(render) {
+		if name, ok := strings.CutPrefix(field, drawioDirectionOption); ok {
+			return Direction(name)
+		}
+	}
+	return ""
+}
+
+// drawioLayoutOf splits a record of render options into the layout it names and the rest, less the layout's direction.
 func drawioLayoutOf(render string) (layout, rest string) {
 	fields := strings.Fields(render)
 	kept := fields[:0]
 	for _, field := range fields {
 		if name, ok := strings.CutPrefix(field, drawioLayoutOption); ok {
 			layout = name
+			continue
+		}
+		if strings.HasPrefix(field, drawioDirectionOption) {
 			continue
 		}
 		kept = append(kept, field)
