@@ -8,11 +8,6 @@
 # README.md only; any other file that is not upstream is an error, so hand
 # edits there fail loudly instead of silently surviving a sync.
 #
-# go.mod and tools/go.mod require the same upstream as a Go module, and a test
-# holds the module's files to the vendored ones, so a sync points the module at
-# what it vendored (a commit, or a local tree by a replace directive) and
-# --check fails when the module is not required at EXTENSIONS_COMMIT.
-#
 #   scripts/sync-extension-libraries.sh            vendor EXTENSIONS_COMMIT
 #   scripts/sync-extension-libraries.sh --ref REF  vendor a branch or tag
 #   scripts/sync-extension-libraries.sh --source DIR  vendor a local tree
@@ -54,6 +49,8 @@ if [[ -n "$ref" && -n "$source_dir" ]]; then
 	exit 2
 fi
 
+# A sync also points the Go module requirement in go.mod and tools/go.mod at
+# what it vendored; --check fails when that is not EXTENSIONS_COMMIT.
 extensions_module="github.com/Open-MBEE/OpenSysML-Extensions-Library"
 
 # module_drift: one line per go.mod that does not require the module at
