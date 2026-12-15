@@ -429,6 +429,9 @@ type Context struct {
 	// namespaceChainReads holds the classes whose chain ends are being evaluated:
 	// such a read of a member of the same class is a cyclic dependency.
 	namespaceChainReads map[*namespaceClass]bool
+	// namespaceChainTakes holds the classes whose chain end under evaluation takes the class's
+	// value, the model stating none for its last feature, with the fewest values that feature holds.
+	namespaceChainTakes map[*namespaceClass]int64
 	// heldConstruction is the constructor value a namespace usage or a feature is taking,
 	// innermost first: the object it makes starts once it is held, not as it is made.
 	heldConstruction *heldConstruction
@@ -534,6 +537,7 @@ func NewContext(model *Model, maxSteps int64) *Context {
 
 		resolvingNamespaceClasses: make(map[*namespaceClass]bool),
 		namespaceChainReads:       make(map[*namespaceClass]bool),
+		namespaceChainTakes:       make(map[*namespaceClass]int64),
 		namespaceCollecting:       make(map[*symbols.Symbol]bool),
 
 		shareDefaults:  sharedDefaultsFromEnv(),

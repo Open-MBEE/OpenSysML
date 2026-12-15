@@ -19,7 +19,8 @@ import (
 // a member of one equivalence class — denotes the class's one value. That value
 // is the one a member declares or a chain end evaluates to (several, pairwise
 // equal or refused), or one object materialized for the earliest-declared
-// member and classified by every member's types when none declares one.
+// member and classified by every member's types when none declares one. A chain
+// end whose last feature the model gives no value takes the class's value.
 
 // namespaceModelIndex is the model's namespace-owned bindings walked once: which usages
 // a binding joins (its equivalence class), in document-name then declaration order.
@@ -29,6 +30,16 @@ type namespaceModelIndex struct {
 	reaching    map[*symbols.Symbol][]reachingSubsetter
 	classes     map[*symbols.Symbol]*namespaceClass
 	memberDecls map[ast.Node]*symbols.Symbol
+	// chainEnds is, per name of a chain's last feature, the whole-feature chain ends a class binds.
+	chainEnds map[string][]namespaceChainEnd
+}
+
+// namespaceChainEnd is one end of a namespace-owned binding written as a feature chain,
+// with a usage of the class the binding joins it to.
+type namespaceChainEnd struct {
+	scope    *symbols.Scope
+	segments []string
+	member   *symbols.Symbol
 }
 
 // namespaceClass is one equivalence class of namespace usages joined by
@@ -58,6 +69,7 @@ func (ctx *Context) namespaceModelIndex() *namespaceModelIndex {
 		reaching:    make(map[*symbols.Symbol][]reachingSubsetter),
 		classes:     make(map[*symbols.Symbol]*namespaceClass),
 		memberDecls: make(map[ast.Node]*symbols.Symbol),
+		chainEnds:   make(map[string][]namespaceChainEnd),
 	}
 	classOf := func(sym *symbols.Symbol) *namespaceClass {
 		if class, ok := out.classes[sym]; ok {
@@ -111,6 +123,10 @@ func (ctx *Context) namespaceModelIndex() *namespaceModelIndex {
 					}
 				} else {
 					class.sources = append(class.sources, namespaceSource{binding: binding, end: end})
+					if segments, chain := namespaceChainSegments(binding.Ends[end]); chain {
+						last := segments[len(segments)-1]
+						out.chainEnds[last] = append(out.chainEnds[last], namespaceChainEnd{scope: binding.Scope, segments: segments, member: class.members[0]})
+					}
 				}
 			}
 		}
@@ -306,6 +322,10 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		text string
 	}
 	var vals []held
+	// stated is the value each valued member's own declaration gave.
+	stated := make(map[*symbols.Symbol]Value)
+	// required is the most values a chain end taking the class's value requires of it.
+	var required int64
 	seen := make(map[*symbols.Symbol]bool)
 	recorded := func() {
 		for _, member := range class.members {
@@ -348,11 +368,20 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 				return nil, true, err
 			}
 			vals = append(vals, held{val, ctx.bindingEndpointText(src.binding, src.end)})
+			stated[src.usage] = val
 			continue
 		}
 		ctx.namespaceChainReads[class] = true
 		val, err := newEvalContext(ctx, src.binding.Scope).reading(ctx.model.exprs).evalPayload(src.binding.Ends[src.end].ExprID)
 		delete(ctx.namespaceChainReads, class)
+		lower, taken := ctx.namespaceChainTakes[class]
+		delete(ctx.namespaceChainTakes, class)
+		// A chain end the model states no value for carries none into the class: it takes the
+		// class's, which holds at least as many objects as the end requires.
+		if taken {
+			required = max(required, lower)
+			continue
+		}
 		if err != nil {
 			return nil, true, err
 		}
@@ -391,7 +420,7 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		// occurrencesOf makes them, so which member is read first does not
 		// change it.
 		earliest := class.members[0]
-		var count int64
+		count := required
 		for _, member := range class.members {
 			n, err := ctx.lowerBoundCount(ctx.featureMultiplicity(member, ctx.findOwnerType(member)), 0, SymbolText(member))
 			if err != nil {
@@ -558,6 +587,14 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 					ctx.recordOccurrenceTail(member, seq.required)
 					recorded = append(recorded, member)
 				}
+				// A valued member naming no object keeps the value it states, equal to the class's,
+				// for a read through the binding.
+				if own, ok := stated[member]; ok && !namespaceObjectUsage(member) {
+					if _, bound := ctx.namespaceBindings[member]; !bound {
+						ctx.bindNamespace(member, own)
+						taken = append(taken, member)
+					}
+				}
 				continue
 			}
 			ec := newEvalContext(ctx, member.OwnerScope)
@@ -590,6 +627,107 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		return live, true, nil
 	}
 	return nil, true, nil
+}
+
+// namespaceChainSegments is the names of an end written as a chain to a whole feature.
+func namespaceChainSegments(end lower.BindingEnd) ([]string, bool) {
+	if end.Path == "" || end.Index != nil {
+		return nil, false
+	}
+	segments := strings.Split(end.Path, ".")
+	return segments, len(segments) > 1
+}
+
+// holdNamespaceClassValue gives a feature stating no value, the last of a chain a namespace-owned
+// binding ends at, the value of the binding's class: the binding is all the model states of it.
+func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, name string) (bool, error) {
+	ends := ctx.namespaceModelIndex().chainEnds[name]
+	for _, end := range ends {
+		if !ctx.chainOwnerHeld(end, inst) {
+			continue
+		}
+		if class, _ := ctx.namespaceClassMember(end.member); class != nil && ctx.namespaceChainReads[class] {
+			// A lower bound the model leaves unknown requires no count of the class, and an
+			// infinite one no finite value can meet.
+			var lower int64
+			if bound := fv.Feature.Multiplicity.Lower; bound.Known {
+				if bound.Infinite {
+					return false, fmt.Errorf("%w for feature %q: a lower bound of * requires no finite number of values (KerML 1.0 §7.4.12 Multiplicities)", errInfiniteLowerBound, name)
+				}
+				lower = bound.Value
+			}
+			ctx.namespaceChainTakes[class] = max(ctx.namespaceChainTakes[class], lower)
+			return true, nil
+		}
+		val, bound, err := ctx.namespaceBoundValue(end.member)
+		if err != nil || !bound {
+			return false, err
+		}
+		// Valued members can state the class's value in types of their own (1 and 1.0): the end
+		// takes the first it admits that equals its bound member's. Required objects have one form.
+		candidates := []Value{val}
+		if class, _ := ctx.namespaceClassMember(end.member); class != nil && requiredTail(val) == nil {
+			for _, member := range class.members {
+				if own, ok := ctx.namespaceBindings[member]; ok && requiredTail(own) == nil && ctx.equalValues(val, own) {
+					candidates = append(candidates, own)
+				}
+			}
+		}
+		var refused error
+		for _, candidate := range candidates {
+			if err = ctx.checkDefault(inst, fv, name, &candidate, admitDeclared); err == nil {
+				val, err = ctx.holdDeclared(inst, fv, candidate)
+			}
+			if err == nil {
+				refused = nil
+				break
+			}
+			if refused == nil {
+				refused = err
+			}
+		}
+		if refused != nil {
+			return false, fmt.Errorf("%w: %v", errBindingConflict, refused)
+		}
+		if fv.Feature.Scalar() {
+			fv.Value = val
+		} else {
+			fv.Values = val
+		}
+		fv.Materialized = true
+		return true, nil
+	}
+	return false, nil
+}
+
+// chainOwnerHeld reports whether inst is an object the chain reaches before its last feature,
+// through the objects its leading usage denotes and the values they hold now.
+func (ctx *Context) chainOwnerHeld(end namespaceChainEnd, inst *Instance) bool {
+	head, ok := ctx.pathSymbol(end.scope, end.segments[:1])
+	if !ok {
+		return false
+	}
+	head = ctx.declaredSymbol(head)
+	owners := ctx.liveInstances(ctx.occurrences[head])
+	// A leading usage whose value names objects denotes those rather than objects of its own;
+	// one being evaluated now has yet to name any, and one whose value fails names none.
+	if usage, _ := head.Decl.(*ast.Usage); usage != nil && usage.Value != nil && namespaceObjectUsage(head) && !ctx.binding(head) {
+		val, err := newEvalContext(ctx, head.OwnerScope).reading(ctx.model.exprs).declaredValue(head, usage.Value)
+		if err != nil {
+			return false
+		}
+		owners = ctx.liveInstances(boundPrefixObjects(val))
+	}
+	for _, name := range end.segments[1 : len(end.segments)-1] {
+		var next []*Instance
+		for _, owner := range owners {
+			if fv := owner.FeatureValues[name]; fv != nil && fv.Materialized {
+				next = append(next, ctx.liveInstances(heldObjects(fv.HeldValue()))...)
+			}
+		}
+		owners = next
+	}
+	return slices.Contains(owners, inst)
 }
 
 // classifiesAlike reports whether member classifies the class's shared objects as
