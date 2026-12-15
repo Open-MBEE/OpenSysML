@@ -98,6 +98,11 @@ if [[ -n "$source_dir" ]]; then
 		echo "error: $source_dir has no libraries/ directory" >&2
 		exit 1
 	fi
+	# The requirement is replaced by this tree, so it must be the Go module.
+	if ! grep -qxE "module[[:space:]]+$extensions_module" "$source_dir/go.mod" 2>/dev/null; then
+		echo "error: $source_dir/go.mod does not declare module $extensions_module" >&2
+		exit 1
+	fi
 	tree="$source_dir"
 	resolved="local tree $source_dir"
 else
