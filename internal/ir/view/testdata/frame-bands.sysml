@@ -50,6 +50,18 @@ package FrameBands {
 		metadata Layout about Station::gateway { x = 0; y = 260; width = 100; height = 40; }
 	}
 
+	// A canvas too low for the exposes over the documentation, its corners free.
+	view canvasLow {
+		doc /* The station's parts,
+		     * each where the drawing puts it,
+		     * told over four lines,
+		     * the last of them here. */
+		expose Station::*;
+		metadata Canvas { width = 900; height = 60; }
+		metadata Layout about Station::storage { x = 0; y = 10; width = 100; height = 40; }
+		metadata Layout about Station::gateway { x = 120; y = 10; width = 100; height = 40; }
+	}
+
 	// A canvas whose corners are free: the compartments stay on it.
 	view canvasClear {
 		expose Station::*;

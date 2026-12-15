@@ -1049,7 +1049,8 @@ to hold its header and the compartments side by side, and two invisible, sizeles
 `frame_0` and `frame_1`, are pinned at opposite corners of its `bb`, because Graphviz draws a
 cluster round the nodes in it whatever `bb` it states. On a sized `Canvas` the frame is the
 canvas and a compartment stays at the canvas's corner while nothing is drawn there; a band is
-added outside the canvas only for a compartment a node, note, picture or route would lie under.
+added outside the canvas only for a compartment a node, note, picture or route would lie under,
+or one the canvas is too low to hold clear of the compartment above it.
 draw.io draws the frame as a `shape=umlFrame` with text cells
 at the corners (`drawio.go` `writeFrame`), the VS Code canvas as the frame rectangle, its tab and
 its corner texts (`canvas.ts` `drawFrame`). PlantUML writes the frame as its `mainframe`, whose

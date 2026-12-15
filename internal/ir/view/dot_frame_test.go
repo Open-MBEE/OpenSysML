@@ -80,6 +80,7 @@ func TestDOTFrameCompartmentsClearOfNodes(t *testing.T) {
 		{view: "documented", nodes: 4, compartments: []string{"frame_tr", "frame_bl", "frame_br"}},
 		{view: "canvasCorners", nodes: 2, compartments: []string{"frame_tr", "frame_bl"}},
 		{view: "canvasCorners", unplaced: UnplacedStrip, nodes: 4, compartments: []string{"frame_tr", "frame_bl"}},
+		{view: "canvasLow", nodes: 2, compartments: []string{"frame_tr", "frame_br"}},
 		{view: "canvasClear", nodes: 4, compartments: []string{"frame_tr", "frame_bl"}, onCanvas: true},
 	}
 	for _, tc := range cases {

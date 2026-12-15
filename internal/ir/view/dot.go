@@ -318,10 +318,10 @@ func (w *dotWriter) layoutFrame(r *Rendering, edges []Edge, header string) dotFr
 	top, left, right := sizes[FrameTopRight], sizes[FrameBottomLeft], sizes[FrameBottomRight]
 	inner := math.Max(extent.high.X-extent.low.X, math.Max(top.X, left.X+right.X))
 	box.high.X = math.Max(extent.low.X+inner+pad, box.low.X+w.frameHeaderWidth(header))
-	low, high := box.low.X+pad, box.high.X-pad
+	low, high, tall := box.low.X+pad, box.high.X-pad, extent.high.Y-extent.low.Y
 	if top.Y > 0 {
 		cell := nodeBox{low: Point{X: high - top.X, Y: extent.low.Y}, high: Point{X: high, Y: extent.low.Y + top.Y}}
-		if !sized || w.drawnOver(edges, cell) {
+		if !sized || top.Y > tall || w.drawnOver(edges, cell) {
 			cell.low.Y, cell.high.Y = extent.low.Y-top.Y, extent.low.Y
 			box.low.Y = cell.low.Y - pad - dotFrameHeader
 		}
@@ -334,7 +334,8 @@ func (w *dotWriter) layoutFrame(r *Rendering, edges []Edge, header string) dotFr
 				{low: Point{X: high - right.X, Y: floor - right.Y}, high: Point{X: high, Y: floor}}}
 		}
 		placed := cells()
-		if !sized || w.drawnOver(edges, placed...) {
+		above := layout.cells[FrameTopRight]
+		if !sized || band > tall || placed[0].overlap(above) > 0 || placed[1].overlap(above) > 0 || w.drawnOver(edges, placed...) {
 			floor += band
 			box.high.Y = floor + pad
 			placed = cells()
