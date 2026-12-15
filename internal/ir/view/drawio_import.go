@@ -652,9 +652,8 @@ func (cell *DrawioCell) placeable() error {
 	return nil
 }
 
-// unframe reads what the view frame holds as drawn on the page's layer, where the frame put it: the frame is
-// the view's border and no element, so a shape added in it is one added to the page and a frame that was
-// dragged moved its nodes and their waypoints with it.
+// unframe reads what the view frame holds as drawn on the page's layer, where the frame put it: the frame is no
+// element, so a shape added in it is the page's, and a dragged frame moved its nodes and their waypoints with it.
 func (f *DrawioFile) unframe() {
 	frame := f.byID[drawioFrameID]
 	if frame == nil || !frame.Vertex || frame.FQN != "" || frame.Style["shape"] != "umlFrame" {
