@@ -153,10 +153,14 @@ check_omg() {
 # check_pinned_file <file name> <pinned sha256> <url>...: reports each source of a pinned
 # OMG file that does not serve the pin; the download scripts accept any of them.
 check_pinned_file() {
-	local name=$1 pinned=$2 source got
+	local name=$1 pinned=$2 source got body
 	shift 2
+	body="$(mktemp)"
+	trap 'rm -f "$body"' RETURN
 	for source in "$@"; do
-		if ! got="$(curl -fsSL --retry 2 --max-time 300 "$source" | sha256sum | cut -d' ' -f1)"; then
+		# Into a file, which a retry starts over; a pipe would hash the failed attempt's bytes too.
+		if ! curl -fsSL --retry 2 --max-time 300 --max-filesize "$OMG_PINNED_FILE_MAX_BYTES" -o "$body" "$source" ||
+			! got="$(omg_sha256 "$body")"; then
 			unreadable "$name could not be read from $source"
 		elif [[ "$got" != "$pinned" ]]; then
 			movement "$name at $source has sha256 $got, the pin is $pinned"
