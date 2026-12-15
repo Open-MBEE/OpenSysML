@@ -244,19 +244,26 @@ func (p *placement) omit(r *Rendering) *Rendering {
 // under an automatic folding the members the mode names, with the edges and
 // notes at them moved to the owner. Any other rendering is returned as it is.
 func foldCompartments(r *Rendering, mode Compartments) *Rendering {
+	out, _ := foldCompartmentsNoting(r, mode)
+	return out
+}
+
+// foldCompartmentsNoting is foldCompartments with the notice it adds when the
+// rows leave nodes undrawn, in a compartment a Layout hides or under a row.
+func foldCompartmentsNoting(r *Rendering, mode Compartments) (*Rendering, string) {
 	if r.Kind != KindTree || !r.Shown.Has(ElementCompartments) {
-		return r
+		return r, ""
 	}
 	p := placeRendering(r)
 	if !mode.automatic() && !p.partial() {
-		return r
+		return r, ""
 	}
 	f := &folder{placement: p, mode: mode, owners: map[string]string{}, rows: map[string]*Node{}, nesting: r.nestingEdges()}
 	out := *r
 	out.Roots = cloneNodes(r.Roots)
 	f.foldNodes(out.Roots)
 	if f.drawn+f.hidden == 0 {
-		return r
+		return r, ""
 	}
 	notice := f.notice()
 	var moved, dropped int
@@ -288,7 +295,10 @@ func foldCompartments(r *Rendering, mode Compartments) *Rendering {
 		}
 	}
 	out.Notices = append(append([]string(nil), r.Notices...), notice)
-	return &out
+	if f.hidden+f.nested == 0 {
+		return &out, ""
+	}
+	return &out, notice
 }
 
 // folder folds the members of a tree into compartment rows, counting the rows
@@ -730,24 +740,27 @@ func (p *placement) omitNotice(dropped int) string {
 	return notice
 }
 
-// OmissionNotice is the notice form writes under options for the nodes r leaves undrawn,
-// for a caller to report beside the artifact; empty when form draws every node.
-func (r *Rendering) OmissionNotice(form Form, options Options) string {
+// OmissionNotices are the notices form writes under options for the nodes r leaves undrawn
+// that UnplacedStrip would draw, for a caller to report beside the artifact.
+func (r *Rendering) OmissionNotices(form Form, options Options) []string {
 	switch form {
 	case FormDot, FormMermaid, FormPlantUML, FormD2, FormDrawio:
 	default:
-		return ""
+		return nil
 	}
 	if options.Unplaced == UnplacedStrip || !r.supportsForm(form) || r.Run && r.Kind == KindTimeline {
-		return ""
+		return nil
 	}
-	r = foldCompartments(withoutStandIns(r.sharingRoles(options.Roles).showing(options.Show)), options.Compartments)
-	p := placeRendering(r)
-	if !p.partial() {
-		return ""
+	var notices []string
+	r, folded := foldCompartmentsNoting(withoutStandIns(r.sharingRoles(options.Roles).showing(options.Show)), options.Compartments)
+	if folded != "" && !options.Compartments.automatic() {
+		notices = append(notices, folded)
 	}
-	_, dropped := p.keptEdges(p.foldOmitted(r.Roots, r.Edges, r.nestingEdges()))
-	return p.omitNotice(dropped)
+	if p := placeRendering(r); p.partial() {
+		_, dropped := p.keptEdges(p.foldOmitted(r.Roots, r.Edges, r.nestingEdges()))
+		notices = append(notices, p.omitNotice(dropped))
+	}
+	return notices
 }
 
 // keep is nodes without the unplaced ones, collecting the kept members of an

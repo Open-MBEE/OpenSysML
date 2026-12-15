@@ -445,14 +445,14 @@ func reportRenderNotices(rendering *view.Rendering, form view.Form, options view
 	}
 }
 
-// omissionNotices is the notice of the nodes form leaves undrawn, naming the
-// flag that draws them; none when every node is drawn.
+// omissionNotices are the notices of the nodes form leaves undrawn, each naming
+// the flag that draws them; none when every node is drawn.
 func omissionNotices(rendering *view.Rendering, form view.Form, options view.Options) []string {
-	notice := rendering.OmissionNotice(form, options)
-	if notice == "" {
-		return nil
+	notices := rendering.OmissionNotices(form, options)
+	for i, notice := range notices {
+		notices[i] = notice + "; -render-unplaced strip draws them"
 	}
-	return []string{notice + "; -render-unplaced strip draws them"}
+	return notices
 }
 
 func reportRenderNoticesFrom(rendering *view.Rendering, name string) {

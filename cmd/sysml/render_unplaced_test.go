@@ -134,4 +134,21 @@ func TestRenderUnplacedNoticeOnStderr(t *testing.T) {
 	if stripped.status != exitHolds || strings.Contains(stripped.stderr, "left undrawn") {
 		t.Errorf("-render-all -render-unplaced strip = %d, stderr:\n%s", stripped.status, stripped.stderr)
 	}
+
+	rows := filepath.Join("..", "..", "internal", "ir", "view", "testdata", "tree-compartments.sysml")
+	const under = "note: 10 node(s) without a position, drawn as compartment rows of the node above them, and 1 node(s) under them left undrawn; -render-unplaced strip draws them\n"
+	for _, form := range []string{"dot", "mermaid", "plantuml", "d2", "drawio"} {
+		folded := runFiles(t, binary, []string{rows}, "-render", "AmplifierViews::positioned", "-render-form", form)
+		if folded.status != exitHolds || !strings.Contains(folded.stderr, under) {
+			t.Errorf("-render -render-form %s of a row hiding a node = %d, stderr lacks %q:\n%s", form, folded.status, under, folded.stderr)
+		}
+		strip := runFiles(t, binary, []string{rows}, "-render", "AmplifierViews::positioned", "-render-form", form, "-render-unplaced", "strip")
+		if strip.status != exitHolds || strings.Contains(strip.stderr, "-render-unplaced strip draws them") {
+			t.Errorf("-render -render-form %s -render-unplaced strip = %d, stderr:\n%s", form, strip.status, strip.stderr)
+		}
+		most := runFiles(t, binary, []string{rows}, "-render", "AmplifierViews::positioned", "-render-form", form, "-render-compartments", "most")
+		if most.status != exitHolds || strings.Contains(most.stderr, "compartment rows") {
+			t.Errorf("-render -render-form %s -render-compartments most = %d, stderr names the flag for rows it does not undo:\n%s", form, most.status, most.stderr)
+		}
+	}
 }

@@ -1229,7 +1229,8 @@ the edges at it — a migrated diagram shows what its source showed, and nothing
 placed box — and a `// not represented:` notice counts what was left out. `-render` and
 `-render-all` say the same on stderr, in whichever graph form is written, and name the flag that
 draws them (`note: 1 node(s) without a position, left undrawn; -render-unplaced strip draws
-them`), so an artifact missing nodes is not mistaken for the whole view;
+them`), as they do when a positioned tree's compartment rows leave nodes undrawn, so an
+artifact missing nodes is not mistaken for the whole view;
 `-render-unplaced strip` draws those nodes instead, in rows below the canvas or the positioned
 boxes, wrapped at the drawing's width and clear of it and of one another. Either way every node
 drawn is pinned, so `neato` is never left to place one. The Mermaid and PlantUML forms draw the
