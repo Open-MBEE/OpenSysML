@@ -1071,15 +1071,15 @@ func wholeFeatureEnd(end lower.BindingEnd) bool {
 	return end.Path != "" && !strings.Contains(end.Path, ".") && end.Index == nil && !end.Default && len(end.Via) == 0
 }
 
-// boundConnectorsOf is the named feature of inst with the connector usages of inst whole-feature
-// bindings make one feature with it, in the order the bindings name them; the name alone where none do.
+// boundConnectorsOf is the named feature of inst with the connector usages whole-feature bindings make one feature
+// with it, in the order the bindings name them; the name alone, in a shared slice callers only read, where none do.
 func (ctx *Context) boundConnectorsOf(inst *Instance, name string) []string {
 	isConnector := func(name string) bool {
 		fv := inst.FeatureValues[name]
 		return fv != nil && fv.Feature != nil && ctx.model.semantics.IsConnectorObjectUsage(fv.Feature.Symbol)
 	}
 	if !isConnector(name) {
-		return []string{name}
+		return ctx.model.aloneNamed(name)
 	}
 	whole := func(end lower.BindingEnd) bool { return wholeFeatureEnd(end) && isConnector(end.Path) }
 	var pairs [][2]string

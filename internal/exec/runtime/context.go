@@ -525,7 +525,6 @@ func NewContext(model *Model, maxSteps int64) *Context {
 		readingLed:              make(map[featureValueRef]bool),
 		boundOutside:            make(map[featureValueRef]error),
 		checkingOutside:         make(map[featureValueRef]bool),
-		awaitedOutside:          make(map[featureValueRef]bool),
 		settled:                 make(map[int64]bool),
 		settledRefusals:         make(map[featureValueRef]error),
 		readingBound:            make(map[featureValueRef]bool),
