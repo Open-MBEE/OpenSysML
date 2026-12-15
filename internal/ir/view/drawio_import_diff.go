@@ -277,11 +277,11 @@ func (i *DrawioImporter) asExported(file *DrawioFile) (*DrawioImporter, error) {
 		options.Roles = roles
 	}
 	// A file the grid laid out is read against the grid, whatever layout this host places with.
-	if laid, _ := drawioLayoutOf(file.Render); laid == "" && i.w.layered != "" {
+	if laid, _ := drawioLayoutOf(file.laidOut()); laid == "" && i.w.layered != "" {
 		options.placing = placingGrid
 	} else if laid != "" {
 		// A layered file is read against the layers of the direction it was asked to flow in.
-		options.Direction = drawioDirectionOf(file.Render)
+		options.Direction = drawioDirectionOf(file.laidOut())
 	}
 	if options.Palette == i.options.Palette && (options.Roles == RolesShared) == (i.options.Roles == RolesShared) && options.placing == i.options.placing && options.Direction == i.options.Direction {
 		return nil, nil
@@ -295,7 +295,7 @@ func (i *DrawioImporter) importing(file *DrawioFile, authoring bool) *DrawioImpo
 	out := &DrawioImport{View: i.norm.View, Authored: authoring}
 	m := &drawioMatcher{authoring: authoring, guard: i.norm.PictureGuard, norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
-	if laid, _ := drawioLayoutOf(file.Render); laid != i.w.layered && laid != "" {
+	if laid, _ := drawioLayoutOf(file.laidOut()); laid != i.w.layered && laid != "" {
 		out.Notices = append(out.Notices, fmt.Sprintf("the file was laid out %s, which this import does not lay the view out with, so a node the model does not place is read as placed where the file shows it", drawioLayoutName(laid)))
 	}
 	out.Notices = append(out.Notices, m.crowdedStill()...)

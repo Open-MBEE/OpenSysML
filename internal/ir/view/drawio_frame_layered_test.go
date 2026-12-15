@@ -324,8 +324,8 @@ func styleNumber(t *testing.T, style, key string) float64 {
 	return 0
 }
 
-// A file whose frame was dragged, a shape drawn in it, imports as the page's: the frame is no element,
-// so it moves no node and holds no shape.
+// A file whose frame was dragged, a shape drawn in it and one beside it, reads on the page's layer where the
+// frame put its cells: the frame is no element, so it holds no shape, and its nodes and their waypoints moved with it.
 func TestDrawioImportReadsTheFrameAsTheLayer(t *testing.T) {
 	t.Setenv(layout.EnvVar, "no-such-dot")
 	rendering, options := renderWithSites(t, drawioUnplacedFile, drawioUnplacedView)
@@ -338,24 +338,52 @@ func TestDrawioImportReadsTheFrameAsTheLayer(t *testing.T) {
 		t.Fatalf("no frame geometry to move:\n%s", got)
 	}
 	moved := frame.ReplaceAllString(got, `$1 x="300" y="200" `)
-	added := `        <mxCell id="added" value="extra" style="rounded=0;" vertex="1" parent="frame">
+	added := `        <mxCell id="inside" value="extra" style="rounded=0;" vertex="1" parent="frame">
           <mxGeometry x="40" y="40" width="120" height="60" as="geometry"/>
+        </mxCell>
+        <mxCell id="beside" value="extra" style="rounded=0;" vertex="1" parent="1">
+          <mxGeometry x="340" y="240" width="120" height="60" as="geometry"/>
         </mxCell>
       </root>`
 	moved = strings.Replace(moved, "      </root>", added, 1)
+	was, err := ReadDrawio([]byte(got), drawioUnplacedView)
+	if err != nil {
+		t.Fatal(err)
+	}
 	file, err := ReadDrawio([]byte(moved), drawioUnplacedView)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cell := file.Cell("added"); cell == nil || cell.Parent != "1" || cell.Geometry.X != 40 || cell.Geometry.Y != 40 {
-		t.Errorf("the added shape is read as %+v, want on the layer at 40,40", cell)
+	inside, beside := file.Cell("inside"), file.Cell("beside")
+	if inside == nil || beside == nil || inside.Parent != "1" || inside.Geometry != beside.Geometry {
+		t.Errorf("the shape in the frame reads as %+v and the one beside it as %+v, want both on the layer at one box", inside, beside)
 	}
-	imp, err := rendering.ImportDrawio(file, options)
-	if err != nil {
+	nodes, bends := 0, 0
+	for i := range was.Cells {
+		before := &was.Cells[i]
+		after := file.Cell(before.ID)
+		if after == nil || before.ID == drawioFrameID || before.Parent != "1" {
+			continue
+		}
+		if before.Vertex && !before.Relative {
+			nodes++
+			if after.Geometry.X != before.Geometry.X+300 || after.Geometry.Y != before.Geometry.Y+200 {
+				t.Errorf("cell %s reads at %+v, want %+v moved by the frame's 300,200", before.ID, after.Geometry, before.Geometry)
+			}
+		}
+		for p := range before.Points {
+			bends++
+			if after.Points[p].X != before.Points[p].X+300 || after.Points[p].Y != before.Points[p].Y+200 {
+				t.Errorf("edge %s bends at %+v, want %+v moved by the frame's 300,200", before.ID, after.Points[p], before.Points[p])
+			}
+		}
+	}
+	if nodes == 0 {
+		t.Fatal("the frame held no node to move")
+	}
+	t.Logf("%d nodes and %d bends moved with the frame", nodes, bends)
+	if _, err := rendering.ImportDrawio(file, options); err != nil {
 		t.Fatal(err)
-	}
-	if len(imp.Edits)+len(imp.Deleted) != 0 {
-		t.Errorf("edits %+v deleted %v, want none: the frame alone moved", imp.Edits, imp.Deleted)
 	}
 }
 
@@ -384,5 +412,60 @@ func TestDrawioImportReadsALayeredFileInItsDirection(t *testing.T) {
 	}
 	if len(imp.Edits)+len(imp.Notices)+len(imp.Deleted) != 0 {
 		t.Errorf("edits %+v notices %v deleted %v, want none", imp.Edits, imp.Notices, imp.Deleted)
+	}
+}
+
+// A shape pasted from another export leaves the page laid out as it was: the page's own record names
+// its layout, so the layered nodes nobody touched are no edits.
+func TestDrawioImportReadsThePagesOwnLayout(t *testing.T) {
+	if _, err := locateHostDot(t); err != nil {
+		t.Skipf("%v; the layered draw.io layout is unchecked", err)
+	}
+	rendering, options := renderWithSites(t, drawioUnplacedFile, drawioUnplacedView)
+	stated := options
+	options.Direction = DirectionLeftRight
+	got, err := rendering.DrawioWith(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One element's cell carries the record of an export that stated no direction.
+	pasted := regexp.MustCompile(`(<object [^>]*fqn="[^"]+"[^>]*) direction=LR`)
+	if !pasted.MatchString(got) {
+		t.Fatalf("no element cell records the direction:\n%s", got)
+	}
+	first := true
+	mixed := pasted.ReplaceAllStringFunc(got, func(cell string) string {
+		if !first {
+			return cell
+		}
+		first = false
+		return strings.Replace(cell, " direction=LR", "", 1)
+	})
+	file, err := ReadDrawio([]byte(mixed), drawioUnplacedView)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if file.Render != "" {
+		t.Fatalf("the cells agree on %q, want a file whose cells disagree", file.Render)
+	}
+	imp, err := rendering.ImportDrawio(file, stated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(imp.Edits) != 0 {
+		t.Errorf("edits %+v, want none: no node moved", imp.Edits)
+	}
+}
+
+// A direction the file records that is none of the four is read as none stated, not handed to Graphviz.
+func TestDrawioDirectionOfReadsOnlyADirection(t *testing.T) {
+	for record, want := range map[string]Direction{
+		"layout=graphviz:2.43.0 direction=LR":                  DirectionLeftRight,
+		"layout=graphviz:2.43.0 direction=LR];node[shape=star": "",
+		"layout=graphviz:2.43.0":                               "",
+	} {
+		if got := drawioDirectionOf(record); got != want {
+			t.Errorf("drawioDirectionOf(%q) = %q, want %q", record, got, want)
+		}
 	}
 }

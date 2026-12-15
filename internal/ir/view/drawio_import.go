@@ -652,18 +652,39 @@ func (cell *DrawioCell) placeable() error {
 	return nil
 }
 
-// unframe reads what the view frame holds as drawn on the page's layer: the frame is the view's border
-// and no element, so where it lies moves no node or waypoint and a shape added in it is one added to the page.
+// unframe reads what the view frame holds as drawn on the page's layer, where the frame put it: the frame is
+// the view's border and no element, so a shape added in it is one added to the page and a frame that was
+// dragged moved its nodes and their waypoints with it.
 func (f *DrawioFile) unframe() {
 	frame := f.byID[drawioFrameID]
 	if frame == nil || !frame.Vertex || frame.FQN != "" || frame.Style["shape"] != "umlFrame" {
 		return
 	}
+	at := frame.Geometry
 	for i := range f.Cells {
-		if cell := &f.Cells[i]; cell.Parent == drawioFrameID && !(cell.Vertex && cell.Relative) {
-			cell.Parent = "1"
+		cell := &f.Cells[i]
+		if cell.Parent != drawioFrameID || cell.Vertex && cell.Relative {
+			continue
+		}
+		cell.Parent = "1"
+		if cell.Vertex && cell.HasGeometry {
+			cell.Geometry.X += at.X
+			cell.Geometry.Y += at.Y
+		}
+		for p := range cell.Points {
+			cell.Points[p].X += at.X
+			cell.Points[p].Y += at.Y
 		}
 	}
+}
+
+// laidOut is the record of render options the page was laid out by: its own, which a shape pasted from
+// another export does not change, and the one its cells agree on where the page carries none.
+func (f *DrawioFile) laidOut() string {
+	if f.pageRender != "" {
+		return f.pageRender
+	}
+	return f.Render
 }
 
 // resolveCell makes one cell's box absolute, its containers' first; chain counts the
