@@ -4,6 +4,9 @@
 # which refuses some networks. A re-pin publishes a new tag; assets are never replaced.
 OMG_MIRROR_BASE="${OMG_MIRROR_BASE:-https://github.com/Open-MBEE/OpenSysML/releases/download/omg-pinned-files-v1}"
 
+# No source is read past this size; the largest pinned file is under 19 MiB.
+OMG_PINNED_FILE_MAX_BYTES=67108864
+
 # omg_mirror_url <asset name>: the mirror's URL of one pinned file.
 omg_mirror_url() {
 	printf '%s/%s' "$OMG_MIRROR_BASE" "$1"
@@ -28,7 +31,7 @@ omg_fetch() {
 	fetch="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/fetch-https.sh"
 	for source in "$@"; do
 		echo "Fetching $source ..."
-		if ! "$fetch" "$source" "$dest"; then
+		if ! "$fetch" "$source" "$dest" "$OMG_PINNED_FILE_MAX_BYTES"; then
 			echo "could not fetch $source" >&2
 			continue
 		fi
