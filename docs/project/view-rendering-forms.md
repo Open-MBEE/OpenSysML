@@ -1397,7 +1397,11 @@ digraph "PlantViews::placedView" {
   every edge at one of them and the containment edge a tree would draw to it, and a
   `// not represented:` notice counts them (`2 node(s) without a position, left undrawn, and 1
   edge(s) at them`), so nothing lands on a placed box — a migrated diagram's members the source
-  diagram never drew stay out of its picture. `Options.Unplaced = UnplacedStrip`
+  diagram never drew stay out of its picture. `Rendering.OmissionNotices` gives that notice for
+  any graph form without writing it, with the notice of a positioned tree's compartment rows when
+  they leave nodes undrawn, and `sysml -render` and `-render-all` report each on stderr with the
+  flag that draws the nodes (`note: 2 node(s) without a position, left undrawn, and 1 edge(s) at
+  them; -render-unplaced strip draws them`). `Options.Unplaced = UnplacedStrip`
   (`-render-unplaced strip` at the CLI, for `-render`, `-render-all` and the `dot` diagrams of a
   document) keeps them instead: each unplaced node not under another unplaced node (every one, in
   a tree) is boxed as an unpositioned node is — fitted to its label, or as a cluster round its
