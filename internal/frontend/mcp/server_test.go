@@ -248,3 +248,23 @@ func TestToolCatalogOverNoGroupsListsNoGroup(t *testing.T) {
 		t.Errorf("groups %q, tools %v", out.Groups, out.Tools)
 	}
 }
+
+func TestUserLibraryThroughRuntimeStartup(t *testing.T) {
+	dir := t.TempDir()
+	writeModel(t, dir, "broken.sysml", "package Broken { part motor : Undefined; }")
+	for _, unavailable := range [][]string{nil, {"convert"}} {
+		cs := connect(t, Config{Root: t.TempDir(), Groups: []Group{GroupRuntime}, Version: "test", UserLibraryPath: dir, UnavailableCapabilities: unavailable})
+		var info struct {
+			Configured bool `json:"userLibraryConfigured"`
+		}
+		if res := call(t, cs, "server_info", map[string]any{}, &info); res.IsError || !info.Configured {
+			t.Fatalf("library missing: %v", res.Content)
+		}
+		var report struct {
+			Diagnostics []struct{ Span struct{ File string } }
+		}
+		if res := call(t, cs, "diagnostics", map[string]any{"userLibrary": true}, &report); res.IsError || len(report.Diagnostics) == 0 || report.Diagnostics[0].Span.File != "broken.sysml" {
+			t.Fatalf("library diagnostics: %v", res.Content)
+		}
+	}
+}

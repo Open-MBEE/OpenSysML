@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -17,19 +18,20 @@ const mcpCommand = "sysml-mcp"
 
 // options is what the command line resolves to.
 type options struct {
-	root          string
-	tools         string
-	strict        bool
-	noRecordCache bool
-	cacheSize     int
-	logLevel      string
-	http          string
-	allowOrigin   string
-	auth          *flags.Options
-	publicURL     string
-	stdio         bool
-	tlsCert       string
-	tlsKey        string
+	root            string
+	tools           string
+	strict          bool
+	noRecordCache   bool
+	cacheSize       int
+	userLibraryPath string
+	logLevel        string
+	http            string
+	allowOrigin     string
+	auth            *flags.Options
+	publicURL       string
+	stdio           bool
+	tlsCert         string
+	tlsKey          string
 	// shutdownTimeout and maxBodyBytes bound the HTTP transport's stop and
 	// its requests.
 	shutdownTimeout time.Duration
@@ -69,6 +71,8 @@ func registerFlags(fs *flag.FlagSet) *options {
 		"Serve strict conformance from the start: notation no pinned SysML v2 production admits is an error")
 	fs.BoolVar(&o.noRecordCache, "no-record-cache", false,
 		"Parse every document and hold it loaded, and analyze every model the runtime tools parse, reading no interface or model record from the record cache and writing none; default off, or OPENSYSML_RECORD_CACHE=0")
+	fs.StringVar(&o.userLibraryPath, "user-library-path", os.Getenv("OPENSYSML_USER_LIBRARY_PATH"),
+		"Directory of shared SysML and KerML definitions for all runtime clients (or OPENSYSML_USER_LIBRARY_PATH)")
 	fs.IntVar(&o.cacheSize, "cache-size", 100, "Maximum number of parsed models the runtime tools hold; at least 1")
 	fs.StringVar(&o.logLevel, "log-level", "warn", "Lowest level logged to stderr: debug, info, warn or error")
 	fs.BoolVar(&o.stdio, "stdio", false, "Serve over stdin/stdout (the default transport; accepted for hosts that name it; not with -http)")

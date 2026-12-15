@@ -53,3 +53,29 @@ func TestUserLibraryDirectGraphConversion(t *testing.T) {
 		t.Fatalf("invalid graph conversion: %v", got)
 	}
 }
+
+func TestUserLibraryKerMLConversionAfterInlineSysML(t *testing.T) {
+	srv := userLibraryService(t, "shared.sysml", "package Shared;")
+	path := filepath.Join(t.TempDir(), "project.kerml")
+	const text = "package P { a : Integer; }"
+	if err := os.WriteFile(path, []byte(text), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	initial, err := srv.ParseSources(ctx, &pb.ParseSourcesRequest{Documents: inlineDocuments(path, text)})
+	if err != nil || len(initial.Diagnostics) == 0 {
+		t.Fatalf("expected SysML diagnostics: %v %v", initial, err)
+	}
+	direct := mustConvert(t, srv, &pb.ConvertRequest{Source: &pb.ConvertRequest_FilePath{FilePath: path}, ToFormat: "api-json"})
+	if !strings.Contains(direct.Content, "P::a") {
+		t.Fatal("missing KerML feature in direct export")
+	}
+	file, err := srv.ParseSources(ctx, &pb.ParseSourcesRequest{Documents: []*pb.SourceDocument{{Source: &pb.SourceDocument_FilePath{FilePath: path}}}})
+	if err != nil || file.ModelHash == initial.ModelHash {
+		t.Fatalf("KerML file reused inline SysML: %v %v", file, err)
+	}
+	cached := mustConvert(t, srv, &pb.ConvertRequest{Source: &pb.ConvertRequest_ModelHash{ModelHash: file.ModelHash}, ToFormat: "api-json"})
+	if !proto.Equal(direct, cached) {
+		t.Fatal("direct and cached KerML conversions differ")
+	}
+}

@@ -235,6 +235,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		Workspace:               newWorkspace(),
 		NewWorkspace:            newWorkspace,
 		CacheSize:               opts.cacheSize,
+		UserLibraryPath:         opts.userLibraryPath,
 		Records:                 cache,
 		UnavailableCapabilities: sysmlgrpc.WithheldCapabilitiesForTesting(),
 		NewSession:              sessionFactory(info, cache, stderr),

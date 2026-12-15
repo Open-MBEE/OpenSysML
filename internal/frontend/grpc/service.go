@@ -1079,6 +1079,15 @@ func (s *Service) documentInput(doc *pb.SourceDocument, position int) (sourceInp
 	}
 }
 
+// Files and direct conversions can infer KerML without a language field.
+// Their cache entries must stay distinct from same-named inline SysML.
+func (input sourceInput) cacheLanguage() string {
+	if input.language == "" && input.kind == source.KindKerML {
+		return "kerml"
+	}
+	return input.language
+}
+
 // inlineInput is inline content as a document of the language named, SysML when
 // the request named none.
 func inlineInput(name, language, content string) (sourceInput, error) {
@@ -1184,7 +1193,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 	}
 	key.format("%s\x00%d", mode.String(), len(inputs))
 	for _, input := range inputs {
-		for _, field := range []string{input.name, input.language, input.content} {
+		for _, field := range []string{input.name, input.cacheLanguage(), input.content} {
 			key.field(field)
 		}
 		if len(input.warnings) > 0 {
