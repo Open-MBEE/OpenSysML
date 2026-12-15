@@ -45,6 +45,7 @@ var conditionReferenceFixtures = []struct {
 // A closing condition comes back from the graph's FeatureReferenceExpression alone,
 // written bare: with a `;` it would declare a feature, and the reference could not be checked.
 func TestConditionReferencesComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	for _, fixture := range conditionReferenceFixtures {
 		t.Run(fixture.name, func(t *testing.T) {
 			_, turtle := readAndConvertFixture(t, fixture.name)
@@ -66,6 +67,7 @@ func TestConditionReferencesComeBackFromTheGraphAlone(t *testing.T) {
 // The notation the mapping alone writes states the model the fixture does: the
 // analyser reports the same diagnostics for both.
 func TestConditionReferencesRevalidateFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	for _, fixture := range conditionReferenceFixtures {
 		t.Run(fixture.name, func(t *testing.T) {
 			src, turtle := readAndConvertFixture(t, fixture.name)
@@ -118,6 +120,7 @@ func diagnosticMessages(name string, notation []byte) []string {
 // usage owns a ReferenceSubsetting to the feature it names, or to the chain of
 // features, rather than stating an expression.
 func TestBareConditionMembersOwnAReferenceSubsetting(t *testing.T) {
+	t.Parallel()
 	// A member named by reference subsetting takes the referenced feature's
 	// name, so the features named live outside the bodies naming them.
 	src := "package P {\n    constraint def C;\n    constraint c : C;\n    part def Q {\n        constraint k : C;\n    }\n" +

@@ -7,6 +7,7 @@ import "testing"
 // DataType (KerML.xtext:788), Function (:924) and ReferenceUsage
 // (SysML.xtext:632 DefaultReferenceUsage).
 func TestKeywordDecidedMetaclasses(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "kinds", `package K {
     datatype D {
         attribute x : Real;
@@ -36,6 +37,7 @@ func TestKeywordDecidedMetaclasses(t *testing.T) {
 // reading: a parameter with no kind keyword is the same ReferenceUsage a
 // kindless member is, not a part or attribute usage.
 func TestKindlessParameterIsAReferenceUsage(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "params", `package Q {
     calc def Total {
         in a : Real;
@@ -55,6 +57,7 @@ func TestKindlessParameterIsAReferenceUsage(t *testing.T) {
 // metaclasses: the written keyword is recorded beside them, so reading the graph
 // back gives the declaration as written.
 func TestKeywordMetaclassesRoundTrip(t *testing.T) {
+	t.Parallel()
 	const src = `package K {
     datatype D;
     part def P {

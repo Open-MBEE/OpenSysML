@@ -55,6 +55,7 @@ func apiJSONByID(t *testing.T, src string) map[string]map[string]any {
 // receiverArgument (SysML v2 8.3.17.15); a `to` alone leaves an empty sender
 // parameter between the payload and the receiver, as the pilot writes it.
 func TestSendActionOwnsItsArgumentsAsParameters(t *testing.T) {
+	t.Parallel()
 	byID := apiJSONByID(t, sendShapesModel)
 	sends := map[string]map[string]any{}
 	for id, el := range byID {
@@ -131,6 +132,7 @@ func TestSendActionOwnsItsArgumentsAsParameters(t *testing.T) {
 // Turtle, and from the graph alone once the source text is removed; the send's
 // arguments travel as its parameters, not as private expression properties.
 func TestSendShapesRoundTripThroughTurtle(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(sendShapesModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
@@ -181,6 +183,7 @@ const sendBodiesModel = `package P {
 // three parameters and then the body's member, as the symbol table classifies it, and
 // the graph alone reads the body back.
 func TestSendBodiesBelongToTheSend(t *testing.T) {
+	t.Parallel()
 	byID := apiJSONByID(t, sendBodiesModel)
 	var sends []map[string]any
 	for _, el := range byID {
@@ -222,6 +225,7 @@ func TestSendBodiesBelongToTheSend(t *testing.T) {
 // receiverArgument, and a stated one naming another value than its parameter's
 // is refused rather than one of them dropped.
 func TestSendArgumentsReadFromTheirParameters(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(sendShapesModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
@@ -263,6 +267,7 @@ const sendBodyParameterModel = `package SendBodyParameters {
 `
 
 func TestSendBodyRedefinedParametersRoundTrip(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(sendBodyParameterModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
@@ -283,6 +288,7 @@ func TestSendBodyRedefinedParametersRoundTrip(t *testing.T) {
 // after the argument parameters the send's head owns, so no two elements share an id and the graph
 // reads back, with its source text and without (SysML.xtext SendNode, ActionBody).
 func TestSendBodyUnnamedMembersTakeTheirOwnElementIDs(t *testing.T) {
+	t.Parallel()
 	for name, statement := range map[string]string{
 		"documentation":           "action s send new Sig() to p { doc /* d */ }",
 		"unnamed action":          "action s send new Sig() to p { action; }",

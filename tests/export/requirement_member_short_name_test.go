@@ -10,6 +10,7 @@ import (
 // A short name on a requirement's subject, assume or require member is carried by
 // sysml:declaredShortName and comes back from the graph without the source text.
 func TestRequirementMemberShortNamesRoundTrip(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	part def T;
 	constraint def C;
@@ -80,6 +81,7 @@ func TestRequirementMemberShortNamesRoundTrip(t *testing.T) {
 // The short name is what distinguishes the member: a graph that drops it comes
 // back without one, so the assertion above is load-bearing.
 func TestRequirementMemberShortNamesAreNotImplied(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tpart def T;\n\trequirement def R {\n\t\tsubject <s> x : T;\n\t}\n}\n"
 	turtle := withoutSourceText(t, idTurtle(t, src))
 	back := toNotation(t, withoutTriples(t, turtle, "sysml:declaredShortName"))

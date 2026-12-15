@@ -13,6 +13,7 @@ import (
 // share their text but not their place, and an `x` sharing a line with its
 // owner, which has no sysx:sourceText of its own, is still placed (#654).
 func TestEachDeclarationCarriesItsSourceRange(t *testing.T) {
+	t.Parallel()
 	const src = `package W {
     part a { attribute x; }
     part b { attribute x; }
@@ -65,6 +66,7 @@ func TestEachDeclarationCarriesItsSourceRange(t *testing.T) {
 // belongs to no declaration, while a comment that is a declaration's body
 // (`doc /* … */`) is part of it.
 func TestSourceRangeStopsBeforeTrailingComments(t *testing.T) {
+	t.Parallel()
 	const src = `package C {
     part a; /* note */ part b; // after
     part d { doc /* body */ }
@@ -177,6 +179,7 @@ func sourceRange(t *testing.T, element map[string]json.RawMessage) [4]float64 {
 // after a note: `doc // note` followed by its body on the next line ends at
 // the body, as does a `comment` or a textual representation written that way.
 func TestSourceRangeIncludesBodyAfterNote(t *testing.T) {
+	t.Parallel()
 	const src = `package C {
     doc // note
     /* body */
@@ -214,6 +217,7 @@ func TestSourceRangeIncludesBodyAfterNote(t *testing.T) {
 // The accept action a transition's trigger declares is placed where the
 // trigger is written, as every other declared element is.
 func TestTransitionTriggerCarriesItsSourceRange(t *testing.T) {
+	t.Parallel()
 	const src = `package T {
     attribute def Sig;
     state def S {

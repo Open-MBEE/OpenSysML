@@ -8,6 +8,7 @@ import (
 )
 
 func TestTopLevelRedefinitionRetainsValueInOwnedAttribute(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	attribute def Tempo {
 		attribute operative;

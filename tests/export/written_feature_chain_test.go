@@ -123,6 +123,7 @@ func (s writtenChainShape) String() string {
 // KerML 8.2.5.8.2: `d.c.n` is one FeatureChainExpression on `d` owning one Feature chaining c and n;
 // only `(d.c).n` applies a chain to a chain. An assignment's value has the same shape.
 func TestAPIJSONWrittenFeatureChainIsOneExpression(t *testing.T) {
+	t.Parallel()
 	document, err := convert.Convert("chains.sysml", []byte(writtenChains), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatalf("to api-json: %v", err)
@@ -155,6 +156,7 @@ func TestAPIJSONWrittenFeatureChainIsOneExpression(t *testing.T) {
 // SysML 8.2.2.17.5: the assignment owns the chain of its written target as one Feature, beside
 // the one chain expression of its value, and its target parameter is bound to `d`.
 func TestAPIJSONAssignmentTargetChainBesideWrittenChain(t *testing.T) {
+	t.Parallel()
 	document, err := convert.Convert("chains.sysml", []byte(writtenChains), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatalf("to api-json: %v", err)
@@ -197,6 +199,7 @@ func TestAPIJSONAssignmentTargetChainBesideWrittenChain(t *testing.T) {
 // The chain a written expression or an assignment owns specializes Base::things (KerML 8.3.3.3
 // checkFeatureSpecialization); no chain held for an implied Subsetting does.
 func TestAPIJSONWrittenFeatureChainSpecializesThings(t *testing.T) {
+	t.Parallel()
 	opts := convert.Options{IncludeImplied: true}
 	document, err := convert.ConvertWith("chains.sysml", []byte(writtenChains), convert.FormatSysML, convert.FormatAPIJSON, opts)
 	if err != nil {
@@ -236,6 +239,7 @@ func TestAPIJSONWrittenFeatureChainSpecializesThings(t *testing.T) {
 // The Turtle states the same structure, and the notation comes back from it with the source text
 // gone: `d.c.n` unparenthesized, `(d.c).n.m` in the parentheses that make it a chain on a chain.
 func TestWrittenFeatureChainTurtleRoundTrip(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("chains.sysml", []byte(writtenChains), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -272,6 +276,7 @@ func TestWrittenFeatureChainTurtleRoundTrip(t *testing.T) {
 
 // The element form reads back to the same notation, and to the same elements again.
 func TestWrittenFeatureChainAPIJSONRoundTrip(t *testing.T) {
+	t.Parallel()
 	document, err := convert.Convert("chains.sysml", []byte(writtenChains), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatalf("to api-json: %v", err)
@@ -311,6 +316,7 @@ func TestWrittenFeatureChainAPIJSONRoundTrip(t *testing.T) {
 // A chain written after an invocation beside a written chain reaching the same feature reads back:
 // the links of the owned chain are noted once, from the chain, not again each as a chain of its own.
 func TestWrittenFeatureChainBesideInvocationChain(t *testing.T) {
+	t.Parallel()
 	const src = `package A {
 	part def Counter { attribute count : ScalarValues::Integer := 0; }
 	state def Counting { part counter : Counter; }
@@ -343,6 +349,7 @@ func TestWrittenFeatureChainBesideInvocationChain(t *testing.T) {
 // A call reached through a computed receiver keeps the chain its receiver groups: `(F().a).b.g(1)`
 // is a chain applied to a chain, which read back bare would be the one chain `F().a.b.g`.
 func TestWrittenFeatureChainGroupedInAComputedReceiver(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     part def G {
         calc g {
@@ -386,6 +393,7 @@ func TestWrittenFeatureChainGroupedInAComputedReceiver(t *testing.T) {
 // KerML 8.3.3.3.4 deriveFeatureType: the chain a written expression owns has the types of its last
 // chaining feature, so the interchange form states its `type` as it states that feature's.
 func TestAPIJSONWrittenFeatureChainEndingAtAnUntypedFeatureStatesItsType(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
     part def C {
         attribute n;
@@ -441,6 +449,7 @@ func TestAPIJSONWrittenFeatureChainEndingAtAnUntypedFeatureStatesItsType(t *test
 // A graph read from a document can end one written chain at another that ends back at it; neither
 // then has a last chaining feature to take its types from, and the document is still written.
 func TestAPIJSONWrittenFeatureChainsEndingAtEachOtherAreWritten(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	part def C {
 		attribute n;

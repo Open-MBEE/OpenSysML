@@ -37,6 +37,7 @@ func sourceTextFreeRoundTrip(t *testing.T, src string) {
 
 // A member of an unnamed assignment's or send's body that holds a reference is written back from the graph.
 func TestUnnamedStatementBodyMemberReferenceRoundTrips(t *testing.T) {
+	t.Parallel()
 	const action = "package R {\n    part def P;\n    part def Sig;\n    action def A {\n" +
 		"        attribute number : ScalarValues::Integer;\n        in part tgt : P;\n%s    }\n}\n"
 	const machine = "package R {\n    part def P;\n    state def M {\n" +
@@ -57,6 +58,7 @@ func TestUnnamedStatementBodyMemberReferenceRoundTrips(t *testing.T) {
 // A bare send in the body of an action written as an assignment is a node of its own, so the id it
 // declares names it in the graph and comes back from the graph alone.
 func TestSendInNamedAssignmentBodyKeepsDeclaredID(t *testing.T) {
+	t.Parallel()
 	const src = "package R {\n    part def P;\n    part def Sig;\n    action def A {\n" +
 		"        attribute number : ScalarValues::Integer;\n        in part tgt : P;\n" +
 		"        action setIt assign number := 1 {\n            send Sig() to tgt {\n" +
@@ -74,6 +76,7 @@ func TestSendInNamedAssignmentBodyKeepsDeclaredID(t *testing.T) {
 // An assignment's value invoked with a body in its argument list, and an assignment's own body, are
 // told apart again in the notation written from the graph alone: it converts, and to the same graph.
 func TestAssignmentBodyFormsRoundTrip(t *testing.T) {
+	t.Parallel()
 	const call = "F({ in i : ScalarValues::Integer; i })"
 	for _, statement := range []string{
 		"assign x := (" + call + ");",
@@ -123,6 +126,7 @@ func TestAssignmentBodyFormsRoundTrip(t *testing.T) {
 // A graph stating a name invoked with a bare body as an assignment's value is written
 // `F({ … })`, the form that reads back, as an attribute's value is.
 func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
+	t.Parallel()
 	bareArgument := regexp.MustCompile(`(?m)^(expr:\S*_pvalue\S*_pin0_om\n    a sysml:ParameterMembership ;\n)`)
 	for _, value := range []string{
 		"F({ in i : ScalarValues::Integer; i })",
@@ -192,6 +196,7 @@ func TestAssignmentValueBodyCallIsWrittenInParentheses(t *testing.T) {
 // A graph stating a call with one private body argument and no receiver, as older notation did
 // (`G { in i; i }`), is written `G({ … })` wherever the call stands in a body within a value.
 func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
+	t.Parallel()
 	emptyBody := regexp.MustCompile(`(?m)^(expr:\S*_pin0_pvalue_pin0_om\n    a sysml:ParameterMembership ;\n)`)
 	bareResult := regexp.MustCompile(`(?m)^(expr:\S*_presult_pin0_om\n    a sysml:ParameterMembership ;\n)`)
 	// Braces after a name in a parameter's value are the parameter's own body, not the name's.
@@ -292,6 +297,7 @@ func TestBodyWithinAssignmentValueRoundTrips(t *testing.T) {
 // A bare body argument after a receiver is written bare however its stored text spaces `{ in`:
 // parentheses would make the argument public.
 func TestBareBodyArgumentKeepsItsSpelling(t *testing.T) {
+	t.Parallel()
 	for _, body := range []string{"{in i : ScalarValues::Integer; i}", "{  in i : ScalarValues::Integer; i}", "{/* c */ in i : ScalarValues::Integer; i}"} {
 		t.Run(body, func(t *testing.T) {
 			src := "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
@@ -326,6 +332,7 @@ func TestBareBodyArgumentKeepsItsSpelling(t *testing.T) {
 // written from a graph without source text. After a value the braces are the parameter's body
 // too: `in k = G {}` is no call.
 func TestEmptyBodyParameterBodyIsKept(t *testing.T) {
+	t.Parallel()
 	model := func(parameter string) string {
 		return "package R {\n    calc def F {\n        in g;\n        return : ScalarValues::Integer;\n    }\n" +
 			"    calc def G {\n        in h;\n        return : ScalarValues::Integer;\n    }\n" +
@@ -376,6 +383,7 @@ func TestEmptyBodyParameterBodyIsKept(t *testing.T) {
 // `attribute z = F { in i; i };`). The graph it wrote reads back as `F({ in i; i })`, the form
 // that parses today, with its stored source text and without.
 func TestLegacyBareBodyCallGraphIsWrittenInParentheses(t *testing.T) {
+	t.Parallel()
 	legacy, err := os.ReadFile(filepath.Join("testdata", "legacy_bare_body_call.ttl"))
 	if err != nil {
 		t.Fatal(err)

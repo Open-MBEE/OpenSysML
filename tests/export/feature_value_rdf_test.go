@@ -12,6 +12,7 @@ import (
 // The operator a feature value is written with decides whether a redefinition
 // may override it, so `default` and `:=` must survive the trip through RDF.
 func TestFeatureValueOperatorsSurviveRDF(t *testing.T) {
+	t.Parallel()
 	turtle := roundTripsExactly(t, `package P {
 	private import ScalarValues::Integer;
 	part def V {
@@ -54,6 +55,7 @@ func TestFeatureValueOperatorsSurviveRDF(t *testing.T) {
 // its own, whose name, specializations, multiplicity and value are as much a
 // part of the model as those of any other usage.
 func TestOwnedConstraintDeclarationsSurviveRDF(t *testing.T) {
+	t.Parallel()
 	roundTripsExactly(t, `package P {
 	constraint def C;
 	constraint c0 : C;
@@ -77,6 +79,7 @@ func TestOwnedConstraintDeclarationsSurviveRDF(t *testing.T) {
 // feature with no value, or stating a flag twice, is refused rather than
 // written with the flag dropped or one of its values chosen.
 func TestFeatureValueFlagsWithoutAValueOrStatedTwiceAreReported(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tprivate import ScalarValues::Integer;\n\tpart def V {\n\t\tattribute a : Integer default = 1;\n\t\tattribute b : Integer;\n\t}\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -113,6 +116,7 @@ func TestFeatureValueFlagsWithoutAValueOrStatedTwiceAreReported(t *testing.T) {
 }
 
 func TestFeatureValueCanBeStatedOnlyOnItsMembership(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     attribute a : Integer;
     attribute total : Integer = a * 2;
@@ -137,6 +141,7 @@ func TestFeatureValueCanBeStatedOnlyOnItsMembership(t *testing.T) {
 }
 
 func TestDirectAndFeatureValueExpressionsRenderOnce(t *testing.T) {
+	t.Parallel()
 	src := []byte(`package P {
     attribute limit : Integer;
     attribute xs : Integer[*];
@@ -165,6 +170,7 @@ func TestDirectAndFeatureValueExpressionsRenderOnce(t *testing.T) {
 }
 
 func TestConflictingUsageAndFeatureValueAreRefused(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     attribute a : Integer;
     attribute total : Integer = a * 2;

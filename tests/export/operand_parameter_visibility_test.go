@@ -11,6 +11,7 @@ import (
 // one, as the pilot writes them (its OperandEList states the first; KerMLExpressions.xtext
 // ArgumentMember leaves the second); a classification operator's type argument is public too.
 func TestOperandParametersArePrivateAndArgumentsPublic(t *testing.T) {
+	t.Parallel()
 	const model = `package Ops {
     private import ScalarValues::*;
     part def P;

@@ -11,6 +11,7 @@ import (
 // A `then x;` reaching a member by position — a bare `entry;`, an unnamed action, an `entry action` whose
 // feature is the action it performs — states it as its sourceFeature and Relationship::source beside the binding.
 func TestPositionalThenSuccessionStatesItsRelationshipEnds(t *testing.T) {
+	t.Parallel()
 	const model = `package P {
     action def Step;
     state def T {

@@ -34,6 +34,7 @@ const guardModel = `package G {
 // OwnedExpression), as its trigger and effect are owned through ones of kind
 // trigger and effect.
 func TestTransitionGuardIsMetamodelStructure(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("g.sysml", []byte(guardModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)

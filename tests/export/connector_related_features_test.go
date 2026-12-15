@@ -29,6 +29,7 @@ const chainedConnectorModel = `package ChainedEnds {
 // A connector's relatedFeature, sourceFeature and targetFeature are the features its ends'
 // ReferenceSubsettings reference (KerML 8.3.4.5.3): the chain Feature for a chained end.
 func TestConnectorRelatedFeaturesAreTheEndsReferencedFeatures(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("c.sysml", []byte(chainedConnectorModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -161,6 +162,7 @@ func TestConnectorRelatedFeaturesAreTheEndsReferencedFeatures(t *testing.T) {
 // A `first a then b;` succession states Relationship::source and target beside the sourceFeature and
 // targetFeature that redefine them (KerML 8.3.4.5.1), as a connector written with plain ends does.
 func TestInitialSuccessionStatesItsRelationshipEnds(t *testing.T) {
+	t.Parallel()
 	const model = `package Seq { action act { action a; action b; first a then b; } }`
 	turtle, err := convert.Convert("s.sysml", []byte(model), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -193,6 +195,7 @@ func TestInitialSuccessionStatesItsRelationshipEnds(t *testing.T) {
 // A `then x;` succession states Relationship::source and target beside the sourceFeature and targetFeature
 // it names — the `first start` source, the named member before it, a plain-named target, the library's `done`.
 func TestThenSuccessionStatesItsRelationshipEnds(t *testing.T) {
+	t.Parallel()
 	const model = `package Seq { action act { first start; then action a; then action b; then done; } }`
 	turtle, err := convert.Convert("s.sysml", []byte(model), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -235,6 +238,7 @@ func TestThenSuccessionStatesItsRelationshipEnds(t *testing.T) {
 // An association's relatedElement, source and target are its ends' types in order, the first the
 // source, the targets unique (KerML 8.3.4.4.2), for an allocation, connection or interface definition.
 func TestAssociationStatesItsRelationshipEnds(t *testing.T) {
+	t.Parallel()
 	const model = `package Assoc {
     part def Observe;
     part def Subsystem;
@@ -317,6 +321,7 @@ const flowModel = `package Flows {
 // A flow's end references the feature before its payload (SysML v2.1 §8.3.16.6): the flow states relatedFeature, sourceFeature,
 // targetFeature and the relatedElement, source and target they redefine as those, as the pilot does; a bare `from a to b` states none.
 func TestFlowStatesItsRelationshipEnds(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("f.sysml", []byte(flowModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)

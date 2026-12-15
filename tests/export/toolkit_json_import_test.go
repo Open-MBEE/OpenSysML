@@ -75,6 +75,7 @@ func decodeToolkitFixture(t *testing.T, name string, warn func(string)) []byte {
 }
 
 func TestToolkitFlowEndAndPayload(t *testing.T) {
+	t.Parallel()
 	out := decodeToolkitFixture(t, "flow_ends.toolkit.full.json", nil)
 	want := toolkitFixture(t, "flow_ends.golden.sysml")
 	if !bytes.Equal(out, want) {
@@ -89,6 +90,7 @@ func TestToolkitFlowEndAndPayload(t *testing.T) {
 }
 
 func TestToolkitSatisfyByRoundTripsAsReference(t *testing.T) {
+	t.Parallel()
 	out := decodeToolkitFixture(t, "satisfy_by.toolkit.full.json", nil)
 	if !strings.Contains(string(out), "satisfy mission by vehicle.engine;") {
 		t.Fatalf("the satisfy subject was not written as a `by` reference:\n%s", out)
@@ -96,6 +98,7 @@ func TestToolkitSatisfyByRoundTripsAsReference(t *testing.T) {
 }
 
 func TestToolkitFlowEndRefusesUnrepresentableDetails(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		edit func([]map[string]any)
@@ -148,6 +151,7 @@ func TestToolkitFlowEndRefusesUnrepresentableDetails(t *testing.T) {
 }
 
 func TestToolkitTransitionClauses(t *testing.T) {
+	t.Parallel()
 	out := decodeToolkitFixture(t, "transitions.toolkit.full.json", nil)
 	want := toolkitFixture(t, "transitions.golden.sysml")
 	if !bytes.Equal(out, want) {
@@ -172,6 +176,7 @@ func TestToolkitTransitionClauses(t *testing.T) {
 }
 
 func TestToolkitTransitionSourceUsesRedefinitionTarget(t *testing.T) {
+	t.Parallel()
 	var objects []map[string]any
 	if err := json.Unmarshal(toolkitFixture(t, "transitions.toolkit.full.json"), &objects); err != nil {
 		t.Fatal(err)
@@ -208,6 +213,7 @@ func TestToolkitTransitionSourceUsesRedefinitionTarget(t *testing.T) {
 // — `then timeslice secondEvent;` after `firstEvent` — is written back as the
 // positional `then` it was, not as `succession first firstEvent then secondEvent;`.
 func TestToolkitInferredSuccessionClause(t *testing.T) {
+	t.Parallel()
 	out := decodeToolkitFixture(t, "successions.toolkit.full.json", nil)
 	want := toolkitFixture(t, "successions.golden.sysml")
 	if !bytes.Equal(out, want) {
@@ -222,6 +228,7 @@ func TestToolkitInferredSuccessionClause(t *testing.T) {
 // `entry;` membership is written as `then idle;` by position, since `first`
 // has no name to spell for it.
 func TestToolkitEntrySuccessionIsPositional(t *testing.T) {
+	t.Parallel()
 	out := decodeToolkitFixture(t, "state_entry.toolkit.full.json", nil)
 	want := toolkitFixture(t, "state_entry.golden.sysml")
 	if !bytes.Equal(out, want) {
@@ -256,6 +263,7 @@ func TestToolkitEntrySuccessionIsPositional(t *testing.T) {
 }
 
 func TestToolkitLibraryFallbackWarns(t *testing.T) {
+	t.Parallel()
 	const oldID = "11111111-2222-4333-8444-555555555555"
 	var warnings []string
 	// The toolkit fixture's ScalarValues::Real stub has a hand-edited element ID.
@@ -280,6 +288,7 @@ func TestToolkitLibraryFallbackWarns(t *testing.T) {
 }
 
 func TestToolkitUnmatchedLibraryStubRefuses(t *testing.T) {
+	t.Parallel()
 	graph, err := export.ReadAPIJSON(toolkitFixture(t, "library_unmatched.toolkit.full.json"))
 	if err != nil {
 		t.Fatalf("ReadAPIJSON: %v", err)
@@ -296,6 +305,7 @@ func TestToolkitUnmatchedLibraryStubRefuses(t *testing.T) {
 }
 
 func TestToolkitLibraryFallbackRequiresCompatibleMetaclass(t *testing.T) {
+	t.Parallel()
 	const oldID = "11111111-2222-4333-8444-555555555555"
 	var objects []map[string]any
 	if err := json.Unmarshal(toolkitFixture(t, "library_identity.toolkit.full.json"), &objects); err != nil {

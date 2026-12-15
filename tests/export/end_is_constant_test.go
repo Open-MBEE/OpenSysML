@@ -9,6 +9,7 @@ import (
 // states isConstant for it, and the notation rebuilt from the graph alone carries no `constant`
 // keyword — neither for an end that never wrote one nor for one that wrote the redundant word.
 func TestDerivedEndConstancyComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	const src = `package Ends {
     part def D;
     connection def CD {

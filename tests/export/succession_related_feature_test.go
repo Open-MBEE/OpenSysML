@@ -10,6 +10,7 @@ import (
 // Every succession states the two features its ends relate as relatedFeature, named or not, beside the
 // sourceFeature and targetFeature it already stated (KerML deriveConnectorRelatedFeature).
 func TestSuccessionsStateRelatedFeature(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	attribute def Sig;
 	action def Named { action a1; action a2; succession s first a1 then a2; }
@@ -76,6 +77,7 @@ func TestSuccessionsStateRelatedFeature(t *testing.T) {
 
 // A succession to a chained end relates the chain Feature its end's ReferenceSubsetting references, not the chain's last step.
 func TestChainedSuccessionRelatesItsEndsChainFeature(t *testing.T) {
+	t.Parallel()
 	const src = `package C {
 	action def Named { action a1; action obj { action child; } succession s first a1 then obj.child; }
 	action def Unnamed { action a1; action obj { action child; } first a1 then obj.child; }

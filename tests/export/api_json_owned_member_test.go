@@ -8,6 +8,7 @@ import (
 // The element form answers Namespace::ownedMember as the reader does (KerML 8.3.2.4.5): the owned member
 // element of every owning membership, also where the graph states only some of them as owned members.
 func TestAPIJSONOwnedMemberListsEveryOwningMembership(t *testing.T) {
+	t.Parallel()
 	elements := apiJSONOf(t, `package P {
 	part def V;
 	alias W for V;

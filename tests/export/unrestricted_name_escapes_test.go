@@ -39,6 +39,7 @@ var escapedNames = []struct{ declared, qualified, id string }{
 // The API element of an escaped name carries the name the escapes denote, its
 // qualified name re-escaped once (KerML §8.2.2.3, §8.3.2.1.2).
 func TestAPIJSONDeclaresTheNameUnrestrictedEscapesDenote(t *testing.T) {
+	t.Parallel()
 	document, err := convert.Convert("m.sysml", []byte(escapedNamesModel), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatalf("to api-json: %v", err)
@@ -84,6 +85,7 @@ func text(value *string) string {
 
 // The Turtle of an escaped name declares the denoted name under an IRI minted from it.
 func TestTurtleDeclaresTheNameUnrestrictedEscapesDenote(t *testing.T) {
+	t.Parallel()
 	graph, err := rdf.ParseTurtle(idTurtle(t, escapedNamesModel))
 	if err != nil {
 		t.Fatalf("parse turtle: %v", err)
@@ -102,6 +104,7 @@ func TestTurtleDeclaresTheNameUnrestrictedEscapesDenote(t *testing.T) {
 // A graph that lost its source text writes each denoted name back escaped, and
 // that notation converts to the graph it came from.
 func TestEscapedNamesComeBackEscapedFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	first := idTurtle(t, escapedNamesModel)
 	for _, form := range []convert.Format{convert.FormatTurtle, convert.FormatAPIJSON} {
 		intermediate := withoutSourceText(t, first)

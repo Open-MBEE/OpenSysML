@@ -13,6 +13,7 @@ import (
 // A conversion to the element form names the library members only an inherited property
 // references without first deriving every property to find them.
 func TestAPIJSONElementGraphNamesInheritedLibraryMembers(t *testing.T) {
+	t.Parallel()
 	inputs := []convert.Input{
 		{Name: "defs.sysml", Data: []byte("package Defs {\n part def Wheel { attribute radius : ScalarValues::Real; }\n}")},
 		{Name: "uses.sysml", Data: []byte("package Uses {\n private import Defs::*;\n part car { part wheel : Wheel[4]; }\n}")},
