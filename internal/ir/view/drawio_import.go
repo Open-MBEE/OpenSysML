@@ -440,6 +440,7 @@ func readDrawioModel(model []byte) (*DrawioFile, error) {
 		f.byID[f.Cells[i].ID] = &f.Cells[i]
 	}
 	f.byID["0"], f.byID["1"] = nil, nil
+	f.unframe()
 	if err := f.resolveGeometry(); err != nil {
 		return nil, err
 	}
@@ -649,6 +650,20 @@ func (cell *DrawioCell) placeable() error {
 		return fmt.Errorf("cell %s: geometry: the width and height of %s must not be 0", cell.ID, cell.FQN)
 	}
 	return nil
+}
+
+// unframe reads what the view frame holds as drawn on the page's layer: the frame is the view's border
+// and no element, so where it lies moves no node or waypoint and a shape added in it is one added to the page.
+func (f *DrawioFile) unframe() {
+	frame := f.byID[drawioFrameID]
+	if frame == nil || !frame.Vertex || frame.FQN != "" || frame.Style["shape"] != "umlFrame" {
+		return
+	}
+	for i := range f.Cells {
+		if cell := &f.Cells[i]; cell.Parent == drawioFrameID && !(cell.Vertex && cell.Relative) {
+			cell.Parent = "1"
+		}
+	}
 }
 
 // resolveCell makes one cell's box absolute, its containers' first; chain counts the
