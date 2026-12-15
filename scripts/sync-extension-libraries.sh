@@ -49,6 +49,42 @@ if [[ -n "$ref" && -n "$source_dir" ]]; then
 	exit 2
 fi
 
+# A sync also points the Go module requirement in go.mod and tools/go.mod at
+# what it vendored; --check fails when that is not EXTENSIONS_COMMIT.
+extensions_module="github.com/Open-MBEE/OpenSysML-Extensions-Library"
+
+# module_drift: one line per go.mod that does not require the module at
+# EXTENSIONS_COMMIT, or that replaces it.
+module_drift() {
+	local file line
+	for file in go.mod tools/go.mod; do
+		line="$(grep -E "^[[:space:]]*(require[[:space:]]+)?$extensions_module v" "$repo_root/$file" || true)"
+		if [[ "$line" != *"-${EXTENSIONS_COMMIT:0:12}"* ]]; then
+			echo "$file does not require $extensions_module at ${EXTENSIONS_COMMIT:0:12}"
+		fi
+		if grep -qE "^[[:space:]]*(replace[[:space:]]+)?$extensions_module([[:space:]]+v[^[:space:]]+)?[[:space:]]+=>" "$repo_root/$file"; then
+			echo "$file replaces $extensions_module"
+		fi
+	done
+}
+
+# point_module: require the module at what was vendored, in both Go modules.
+point_module() {
+	if [[ -n "$source_dir" ]]; then
+		local abs
+		abs="$(cd "$source_dir" && pwd)"
+		go mod edit -C "$repo_root" -replace "$extensions_module=$abs"
+		go mod edit -C "$repo_root/tools" -replace "$extensions_module=$abs"
+	else
+		go mod edit -C "$repo_root" -dropreplace "$extensions_module"
+		go mod edit -C "$repo_root/tools" -dropreplace "$extensions_module"
+		go get -C "$repo_root" "$extensions_module@$resolved"
+		go get -C "$repo_root/tools" "$extensions_module@$resolved"
+	fi
+	go mod tidy -C "$repo_root"
+	go mod tidy -C "$repo_root/tools"
+}
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 upstream="$work/upstream/libraries"
@@ -60,6 +96,11 @@ project_files=(.project.json .meta.json LICENSE)
 if [[ -n "$source_dir" ]]; then
 	if [[ ! -d "$source_dir/libraries" ]]; then
 		echo "error: $source_dir has no libraries/ directory" >&2
+		exit 1
+	fi
+	# The requirement is replaced by this tree, so it must be the Go module.
+	if ! grep -qxE "module[[:space:]]+$extensions_module" "$source_dir/go.mod" 2>/dev/null; then
+		echo "error: $source_dir/go.mod does not declare module $extensions_module" >&2
 		exit 1
 	fi
 	tree="$source_dir"
@@ -169,7 +210,16 @@ if [[ "${#unexpected[@]}" -gt 0 ]]; then
 fi
 
 drift=$(( ${#added[@]} + ${#removed[@]} + ${#changed[@]} ))
+if [[ "$check" -eq 1 ]]; then
+	stale_module="$(module_drift)"
+	if [[ -n "$stale_module" ]]; then
+		echo "error: ${stale_module//$'\n'/$'\n'error: }" >&2
+		echo "       run scripts/sync-extension-libraries.sh to require the pinned commit" >&2
+		exit 1
+	fi
+fi
 if [[ "$drift" -eq 0 ]]; then
+	[[ "$check" -eq 1 ]] || point_module
 	echo "Extension libraries in sync with $resolved"
 	exit 0
 fi
@@ -196,6 +246,7 @@ source_of() {
 mkdir -p "$vendored_project"
 for name in "${removed[@]}"; do rm -f "$name"; done
 for name in "${added[@]}" "${changed[@]}"; do cp "$(source_of "$name")" "$name"; done
+point_module
 echo "Synced extension libraries to $resolved"
 cat <<'EOT'
 The vendored libraries changed. Before opening the pull request, in this order:

@@ -215,6 +215,9 @@ the full CI tier is expensive, so run them locally before the PR, every time the
 0. Set `ExtensionCommit` in `internal/workspace/reference/reference.go` to the new commit; the
    reference tools link extension declarations at it, and `TestExtensionCommitIsThePinnedOne` fails
    until it matches.
+   `scripts/sync-extension-libraries.sh` also requires the Extensions Library Go module at the
+   pin in `go.mod` and `tools/go.mod`; commit those with the synced files, since
+   `TestExtensionsModuleEqualsTheVendoredCopy` and the sync check fail when they disagree.
 1. `make extension-libraries-pin-check` — Java-free, about a minute: regenerates the snapshot
    from the synced libraries, then the sync check,
    `tests/hygiene TestEngineContractCoversEveryBoundName` (a new binding in

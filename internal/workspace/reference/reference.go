@@ -30,7 +30,7 @@ const (
 // ExtensionCommit is the commit scripts/extension-libraries-pin.sh vendors the
 // OpenSysML Libraries from, and extensionPath their directory at it.
 const (
-	ExtensionCommit = "cb7c9dc638c39880d19e30942dc5560dc7fb6262"
+	ExtensionCommit = "4c250978b694ed65b73e2b25a696f03ed16a8c0c"
 	extensionPath   = "libraries"
 )
 
