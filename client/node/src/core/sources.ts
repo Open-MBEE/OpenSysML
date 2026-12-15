@@ -8,24 +8,37 @@ import type { SourceDocument as PbSourceDocument } from "../generated/sysml_pb.j
 import { SourceDocumentSchema } from "../generated/sysml_pb.js";
 
 /** Languages inline content may be declared in. */
-export const LANGUAGES = ["sysml", "kerml"] as const;
+export const LANGUAGES = ["sysml", "kerml", "api-json", "ttl"] as const;
+
+/** The languages of `LANGUAGES` that are a graph of the model rather than its notation. */
+export const GRAPH_LANGUAGES = ["api-json", "ttl"] as const;
 
 /** Refuses a `language` option that names no language, before any call. */
 export function requireLanguage(language: string): void {
-  if (!LANGUAGES.includes(language as "sysml" | "kerml")) {
-    throw new RangeError(`language must be "sysml" or "kerml", got "${language}"`);
+  if (!(LANGUAGES as readonly string[]).includes(language)) {
+    throw new RangeError(`language must be "sysml", "kerml", "api-json" or "ttl", got "${language}"`);
   }
+}
+
+/** Whether inline content in `language` is a graph, which needs `parse_graph_formats`. */
+export function isGraphLanguage(language: string | undefined): boolean {
+  return language !== undefined && (GRAPH_LANGUAGES as readonly string[]).includes(language);
+}
+
+/** Whether the service reads the file at `path` as a Turtle graph, which needs `parse_graph_formats`. */
+export function isGraphPath(path: string): boolean {
+  return /\.(ttl|turtle)$/i.test(path);
 }
 
 /** One document of a model parsed from several. Build with `file` or `inline`. */
 export class SourceDocument {
-  /** File the service reads; its extension says which notation it is. */
+  /** File the service reads; its extension says which notation it is, or that it is a graph (.json, .ttl, .turtle). */
   readonly path: string | undefined;
   /** Inline model source, parsed under `name`. */
   readonly content: string | undefined;
   /** What diagnostics call inline content; empty for a file, named by its path. */
   readonly name: string;
-  /** Notation of inline content; `sysml` when unset. */
+  /** Language of inline content, one of `LANGUAGES`; `sysml` when unset. */
   readonly language: string | undefined;
 
   private constructor(init: {
@@ -94,6 +107,11 @@ export class SourceDocument {
     options: { language?: string } = {},
   ): SourceDocument {
     return new SourceDocument({ content, name, ...(options.language === undefined ? {} : { language: options.language }) });
+  }
+
+  /** Whether the service reads this document as a graph of the model, which needs `parse_graph_formats`. */
+  get isGraph(): boolean {
+    return this.path !== undefined ? isGraphPath(this.path) : isGraphLanguage(this.language);
   }
 
   /** The name diagnostics report this document under: the path or name. */

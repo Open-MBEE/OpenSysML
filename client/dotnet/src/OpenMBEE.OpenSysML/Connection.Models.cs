@@ -45,9 +45,9 @@ public sealed partial class Connection
         return await ParseAsync(new Wire.ParseFileRequest { FilePath = path }, options, new ValueList<string>([path]), cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Parses notation given inline, and returns the model, which the service caches under its <see cref="Model.Hash"/>.</summary>
-    /// <param name="content">The notation.</param>
-    /// <param name="options">Its notation and how strictly to judge it; null for <see cref="ParseOptions.Default"/>.</param>
+    /// <summary>Parses notation, or a graph of the model, given inline, and returns the model, which the service caches under its <see cref="Model.Hash"/>.</summary>
+    /// <param name="content">The notation, or the graph in <see cref="SourceLanguage.ApiJson"/> or <see cref="SourceLanguage.Turtle"/>.</param>
+    /// <param name="options">Its language and how strictly to judge it; null for <see cref="ParseOptions.Default"/>.</param>
     /// <param name="cancellationToken">Cancels the call.</param>
     /// <returns>The model, borrowing this connection. A source with errors is still a model: see <see cref="Model.Errors"/>.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="content"/> is null.</exception>
@@ -129,6 +129,11 @@ public sealed partial class Connection
             var document = new Wire.SourceDocument();
             if (source.FilePath is { } file)
             {
+                if (IsGraphPath(file))
+                {
+                    capabilities.Require(OpenSysML.Capabilities.ParseGraphFormats);
+                }
+
                 document.FilePath = file;
             }
             else
@@ -138,6 +143,11 @@ public sealed partial class Connection
                 if (source.Language is { } language)
                 {
                     capabilities.Require(OpenSysML.Capabilities.InlineLanguage);
+                    if (IsGraph(language))
+                    {
+                        capabilities.Require(OpenSysML.Capabilities.ParseGraphFormats);
+                    }
+
                     document.Language = LanguageName(language);
                 }
             }
@@ -212,7 +222,19 @@ public sealed partial class Connection
         }
     }
 
-    private static string LanguageName(SourceLanguage language) => language == SourceLanguage.KerML ? "kerml" : "sysml";
+    private static string LanguageName(SourceLanguage language) => language switch
+    {
+        SourceLanguage.KerML => "kerml",
+        SourceLanguage.ApiJson => "api-json",
+        SourceLanguage.Turtle => "ttl",
+        _ => "sysml",
+    };
+
+    private static bool IsGraph(SourceLanguage language) => language is SourceLanguage.ApiJson or SourceLanguage.Turtle;
+
+    // A .ttl or .turtle path is a Turtle graph. A .json path is a graph every service reads.
+    private static bool IsGraphPath(string path) =>
+        path.EndsWith(".ttl", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".turtle", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsPlainNotFound(ServiceException error) =>
         error.StatusCode == StatusCode.NotFound && error.GetType() == typeof(ServiceException);
@@ -242,6 +264,11 @@ public sealed partial class Connection
         if (request.Language.Length > 0)
         {
             Capabilities.Require(OpenSysML.Capabilities.InlineLanguage);
+        }
+
+        if (request.Language is "api-json" or "ttl" || (request.SourceCase == Wire.ParseFileRequest.SourceOneofCase.FilePath && IsGraphPath(request.FilePath)))
+        {
+            Capabilities.Require(OpenSysML.Capabilities.ParseGraphFormats);
         }
 
         var response = await FileCallAsync<Wire.ParseFileRequest, Wire.ParseFileResponse>(ParseFileMethod, request, cancellationToken).ConfigureAwait(false);

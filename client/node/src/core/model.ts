@@ -5,6 +5,7 @@ import {
   CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
   CAPABILITY_EVALUATE_SUBJECT,
   CAPABILITY_INLINE_LANGUAGE,
+  CAPABILITY_PARSE_GRAPH_FORMATS,
   CAPABILITY_STRICT_CONFORMANCE,
   CAPABILITY_SYMBOL_ANNOTATING_METADATA,
   CAPABILITY_SYMBOL_DERIVED_READS,
@@ -20,7 +21,7 @@ import {
 import type { Connection, VerifyOptions } from "./connection.js";
 import { requireString, requireSourceText } from "./arguments.js";
 import { EvaluationError, OpenSysMLError, ParseError, SymbolNotFoundError } from "./errors.js";
-import { requireLanguage } from "./sources.js";
+import { isGraphLanguage, isGraphPath, requireLanguage } from "./sources.js";
 import type { ModelDiagnostic } from "./errors.js";
 import type { Conversion, ConvertOptions } from "./conversion.js";
 import { ExcludedDocument, elementPropertyOf } from "./element-properties.js";
@@ -129,7 +130,8 @@ export interface SymbolOptions extends SymbolLookupOptions {
 
 /** How a source is parsed. */
 export interface ParseOptions {
-  /** Language of inline content ("sysml" or "kerml"); requires `inline_language`. */
+  /** Language of inline content ("sysml", "kerml", or a graph of the model as "api-json" or "ttl");
+   * requires `inline_language`, and `parse_graph_formats` for a graph. */
   language?: string;
   /** Reject the OpenSysML notation extensions; requires `strict_conformance`. */
   strictConformance?: boolean;
@@ -336,6 +338,16 @@ export class Model {
     if (options.language !== undefined) {
       requireLanguage(options.language);
       requireCapability(connection.info, CAPABILITY_INLINE_LANGUAGE, upgradeRemedy(CAPABILITY_INLINE_LANGUAGE));
+    }
+    if (
+      (source.source.case === "content" && isGraphLanguage(options.language)) ||
+      (source.source.case === "filePath" && isGraphPath(source.source.value))
+    ) {
+      requireCapability(
+        connection.info,
+        CAPABILITY_PARSE_GRAPH_FORMATS,
+        upgradeRemedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+      );
     }
     const { strictConformance } = options;
     if (strictConformance === true) {

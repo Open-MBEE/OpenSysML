@@ -14,6 +14,7 @@ import {
 import { coverageOf } from "../src/core/exploration.js";
 import {
   CAPABILITY_BIG_INT_VALUES,
+  CAPABILITY_PARSE_GRAPH_FORMATS,
   CAPABILITY_PARSE_SOURCES,
   CAPABILITY_QUERY,
   CAPABILITY_SCHEDULE,
@@ -98,6 +99,39 @@ test("a state trace is refused before sending without its capability", async () 
   } finally {
     await connection.close();
   }
+});
+
+test("a graph is refused before sending without its capability", async () => {
+  let sent = false;
+  const connection = await fakeConnection(["inline_language", CAPABILITY_PARSE_SOURCES], () => {
+    sent = true;
+    return {};
+  });
+  const refused = (error: unknown) =>
+    error instanceof MissingCapabilityError && error.capability === CAPABILITY_PARSE_GRAPH_FORMATS;
+  try {
+    await assert.rejects(() => connection.loads("[]", { language: "api-json" }), refused);
+    await assert.rejects(() => connection.loads("", { language: "ttl" }), refused);
+    await assert.rejects(() => connection.load("model.ttl"), refused);
+    await assert.rejects(() => connection.load("MODEL.Turtle"), refused);
+    await assert.rejects(() => connection.parseSources(["lib.sysml", "model.ttl"]), refused);
+    await assert.rejects(
+      () => connection.parseSources([SourceDocument.inline("lib", "[]", { language: "api-json" })]),
+      refused,
+    );
+    assert.equal(sent, false);
+  } finally {
+    await connection.close();
+  }
+});
+
+test("a graph document says so and is sent in its language", () => {
+  const doc = SourceDocument.inline("lib.json", "[]", { language: "api-json" });
+  assert.equal(doc.isGraph, true);
+  assert.equal(doc.toPb().language, "api-json");
+  assert.equal(SourceDocument.file("model.ttl").isGraph, true);
+  assert.equal(SourceDocument.file("model.json").isGraph, false);
+  assert.equal(SourceDocument.inline("k", "package K;", { language: "kerml" }).isGraph, false);
 });
 
 test("source_documents rejects the forms Python rejects", () => {

@@ -88,11 +88,11 @@ func TestLoadPathsReportConvertsAPIJSONAndReportsWarnings(t *testing.T) {
 func TestLoadPathsReportKeepsConvertedSourceKind(t *testing.T) {
 	path := writeFile(t, filepath.Join(t.TempDir(), "model.json"), "API JSON")
 	text := []byte("package P { part all; }\n")
-	session := NewSessionWithSourceConverter(func(name string, data []byte, warn func(string)) ([]byte, bool, error) {
+	session := NewSessionWithSourceConverter(func(name string, data []byte, warn func(string)) ([]byte, string, error) {
 		if filepath.Ext(name) != ".json" {
-			return data, false, nil
+			return data, "", nil
 		}
-		return text, true, nil
+		return text, "sysml", nil
 	})
 
 	_, err := session.LoadPathsReport([]string{path})

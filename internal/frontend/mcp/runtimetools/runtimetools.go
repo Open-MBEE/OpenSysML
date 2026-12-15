@@ -71,7 +71,7 @@ func Register(s *mcp.Server, svc *sysmlgrpc.Service, root string) error {
 type Source struct {
 	Path     string `json:"path" jsonschema:"name the document is reported by in diagnostics and indexed under; a .kerml extension makes it KerML unless language says otherwise"`
 	Text     string `json:"text" jsonschema:"the document's source text; empty is an empty document"`
-	Language string `json:"language,omitempty" jsonschema:"sysml or kerml; empty is inferred from path's extension, sysml when it has none"`
+	Language string `json:"language,omitempty" jsonschema:"sysml or kerml notation, or a graph of the model as api-json or ttl; empty is inferred from path's extension, sysml when it has none"`
 }
 
 // ModelInput names the model a tool works on: a modelHash an earlier call

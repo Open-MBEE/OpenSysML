@@ -619,6 +619,8 @@ impl Runner {
                 "" => None,
                 "sysml" => Some(Language::Sysml),
                 "kerml" => Some(Language::Kerml),
+                "api-json" => Some(Language::ApiJson),
+                "ttl" => Some(Language::Turtle),
                 other => return Answer::Unrepresentable(format!("document language {other:?}")),
             };
             documents.push(match document.source {

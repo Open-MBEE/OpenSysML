@@ -54,6 +54,22 @@ func TestCallsAreNotSentWithoutTheirCapability(t *testing.T) {
 			_, err := c.ParseSource(ctx, "package A;", WithLanguage(LanguageSysML))
 			return err
 		}},
+		{"ParseSource of a graph", CapabilityParseGraphFormats, []string{CapabilityInlineLanguage}, func(c *client) error {
+			_, err := c.ParseSource(ctx, "[]", WithLanguage(LanguageAPIJSON))
+			return err
+		}},
+		{"ParseFile of a Turtle path", CapabilityParseGraphFormats, nil, func(c *client) error {
+			_, err := c.ParseFile(ctx, "model.TTL")
+			return err
+		}},
+		{"ParseDocuments of a graph", CapabilityParseGraphFormats, []string{CapabilityParseSources, CapabilityInlineLanguage}, func(c *client) error {
+			_, err := c.ParseDocuments(ctx, []Document{{Name: "a.ttl", Content: "", Language: LanguageTurtle}})
+			return err
+		}},
+		{"ParseDocuments of a Turtle path", CapabilityParseGraphFormats, []string{CapabilityParseSources}, func(c *client) error {
+			_, err := c.ParseFiles(ctx, []string{"a.sysml", "b.turtle"})
+			return err
+		}},
 		{"Evaluate WithSubject", CapabilityEvaluateSubject, nil, func(c *client) error {
 			_, err := c.Evaluate(ctx, model, "1 + 1", WithSubject("A"))
 			return err

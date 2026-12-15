@@ -285,6 +285,7 @@
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InfinityValue = "infinity_value" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InlineDocumentQuery = "inline_document_query" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.InlineLanguage = "inline_language" -> string!
+[OSML0001]const OpenMBEE.OpenSysML.Capabilities.ParseGraphFormats = "parse_graph_formats" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.MeasurementRefs = "measurement_refs" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.MemberModifiers = "member_modifiers" -> string!
 [OSML0001]const OpenMBEE.OpenSysML.Capabilities.MetadataAuthoring = "metadata_authoring" -> string!
@@ -580,8 +581,10 @@
 [OSML0001]OpenMBEE.OpenSysML.SourceDocument.Language.get -> OpenMBEE.OpenSysML.SourceLanguage?
 [OSML0001]OpenMBEE.OpenSysML.SourceDocument.Name.get -> string?
 [OSML0001]OpenMBEE.OpenSysML.SourceLanguage
+[OSML0001]OpenMBEE.OpenSysML.SourceLanguage.ApiJson = 2 -> OpenMBEE.OpenSysML.SourceLanguage
 [OSML0001]OpenMBEE.OpenSysML.SourceLanguage.KerML = 1 -> OpenMBEE.OpenSysML.SourceLanguage
 [OSML0001]OpenMBEE.OpenSysML.SourceLanguage.SysML = 0 -> OpenMBEE.OpenSysML.SourceLanguage
+[OSML0001]OpenMBEE.OpenSysML.SourceLanguage.Turtle = 3 -> OpenMBEE.OpenSysML.SourceLanguage
 [OSML0001]OpenMBEE.OpenSysML.SourcesOptions
 [OSML0001]OpenMBEE.OpenSysML.SourcesOptions.BaseModelHash.get -> string?
 [OSML0001]OpenMBEE.OpenSysML.SourcesOptions.BaseModelHash.init -> void

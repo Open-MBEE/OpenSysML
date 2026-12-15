@@ -51,6 +51,7 @@ from opensysml.capabilities import (
     CAPABILITY_DOCUMENTATION_AUTHORING,
     CAPABILITY_COMMENT_AUTHORING,
     CAPABILITY_INLINE_LANGUAGE,
+    CAPABILITY_PARSE_GRAPH_FORMATS,
     CAPABILITY_PARSE_SOURCES,
     CAPABILITY_PARSE_SOURCES_AFFECTED,
     CAPABILITY_PARSE_SOURCES_KEEP,
@@ -154,7 +155,13 @@ from opensysml.errors import (
 )
 from opensysml.element_properties import ExcludedDocument, element_properties_of
 from opensysml.query import QueryError, build_query, elements_of
-from opensysml.sources import source_documents
+from opensysml.sources import (
+    GRAPH_LANGUAGES,
+    LANGUAGES,
+    is_graph_path,
+    language_error,
+    source_documents,
+)
 from opensysml.values import (
     Array,
     Function,
@@ -1395,7 +1402,9 @@ class Connection:
         """Load a SysML model from file.
         
         Args:
-            file_path (str): Path to .sysml file
+            file_path (str): Path to a .sysml or .kerml file, or to a graph of
+                the model: .json (API JSON), or .ttl/.turtle (Turtle), which
+                needs the ``parse_graph_formats`` capability
             strict (bool): Refuse a model the service reported errors for,
                 instead of returning one whose lookups fail later. The
                 :class:`~opensysml.errors.ModelError` raised carries the model, so
@@ -1415,9 +1424,16 @@ class Connection:
         self._require_strict_conformance(strict_conformance)
         request = sysml_pb2.ParseFileRequest(
             file_path=file_path, strict_conformance=strict_conformance)
-        capabilities = (
-            (CAPABILITY_STRICT_CONFORMANCE,) if strict_conformance else ()
-        )
+        capabilities = []
+        if is_graph_path(os.fspath(file_path)):
+            require(
+                self.server_info(),
+                CAPABILITY_PARSE_GRAPH_FORMATS,
+                upgrade_remedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+            )
+            capabilities.append(CAPABILITY_PARSE_GRAPH_FORMATS)
+        if strict_conformance:
+            capabilities.append(CAPABILITY_STRICT_CONFORMANCE)
         with translate_rpc_errors(
             not_found=ModelFileNotFoundError,
             unimplemented=self._capability_refusal(capabilities),
@@ -1445,8 +1461,9 @@ class Connection:
         Args:
             content (str): SysML source code
             strict (bool): Refuse a model the service reported errors for
-            language (str, optional): "sysml" or "kerml"; the language the
-                inline content is written in
+            language (str, optional): "sysml", "kerml", "api-json" or "ttl";
+                the language the inline content is written in. A graph
+                ("api-json", "ttl") needs the ``parse_graph_formats`` capability
             strict_conformance (bool): Ask whether the content is conforming
                 SysML v2: notation only OpenSysML accepts is an error, not a
                 warning
@@ -1463,14 +1480,22 @@ class Connection:
                 CAPABILITY_INLINE_LANGUAGE,
                 upgrade_remedy(CAPABILITY_INLINE_LANGUAGE),
             )
-            if language not in ("sysml", "kerml"):
-                raise ValueError("language must be 'sysml' or 'kerml'")
+            if language not in LANGUAGES:
+                raise language_error()
+            if language in GRAPH_LANGUAGES:
+                require(
+                    self.server_info(),
+                    CAPABILITY_PARSE_GRAPH_FORMATS,
+                    upgrade_remedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+                )
         self._require_strict_conformance(strict_conformance)
         request = sysml_pb2.ParseFileRequest(
             content=content, language=language or "", strict_conformance=strict_conformance)
         capabilities = []
         if language is not None:
             capabilities.append(CAPABILITY_INLINE_LANGUAGE)
+        if language in GRAPH_LANGUAGES:
+            capabilities.append(CAPABILITY_PARSE_GRAPH_FORMATS)
         if strict_conformance:
             capabilities.append(CAPABILITY_STRICT_CONFORMANCE)
         with translate_rpc_errors(
@@ -1565,6 +1590,13 @@ class Connection:
                 upgrade_remedy(CAPABILITY_INLINE_LANGUAGE),
             )
             capabilities.append(CAPABILITY_INLINE_LANGUAGE)
+        if any(source.is_graph for source in sources):
+            require(
+                info,
+                CAPABILITY_PARSE_GRAPH_FORMATS,
+                upgrade_remedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+            )
+            capabilities.append(CAPABILITY_PARSE_GRAPH_FORMATS)
         self._require_strict_conformance(strict_conformance)
         if strict_conformance:
             capabilities.append(CAPABILITY_STRICT_CONFORMANCE)

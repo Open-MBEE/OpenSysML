@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // cachedOrder is the cache's LRU order, oldest first, as a test sees it.
@@ -17,9 +18,10 @@ func cachedOrder(c *Cache) []string {
 }
 
 func twoInputSet(lib string) []sourceInput {
-	libInput, _ := inlineInput("lib.sysml", "", lib)
-	topInput, _ := inlineInput("top.sysml", "", sourcesTop)
-	return []sourceInput{libInput, topInput}
+	return []sourceInput{
+		{name: "lib.sysml", content: lib, kind: source.KindSysML},
+		{name: "top.sysml", content: sourcesTop, kind: source.KindSysML},
+	}
 }
 
 // An undo to cached documents reuses the kept answer's stamps after the lineage

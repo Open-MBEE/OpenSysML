@@ -15,6 +15,7 @@ internal static class FakeModels
     [
         Capabilities.StrictConformance,
         Capabilities.InlineLanguage,
+        Capabilities.ParseGraphFormats,
         Capabilities.ParseSources,
         Capabilities.ParseSourcesAffected,
         Capabilities.EvaluateSubject,

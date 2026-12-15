@@ -136,21 +136,21 @@ test("an RPC failure becomes the error its status names, and this client's error
   assert.equal(fromRpcError(own), own);
 });
 
-test("a language that is neither sysml nor kerml is refused before the call", async () => {
+test("a language that names no language is refused before the call", async () => {
   await using connection = await connect();
   await assert.rejects(
     () => connection.loads("package P {}", { language: "vhdl" }),
     (error: unknown) => {
       assert.ok(error instanceof RangeError);
-      assert.match((error).message, /language must be "sysml" or "kerml", got "vhdl"/);
+      assert.match((error).message, /language must be "sysml", "kerml", "api-json" or "ttl", got "vhdl"/);
       return true;
     },
   );
   assert.throws(
-    () => SourceDocument.inline("p", "package P {}", { language: "ada" }),
+    () => SourceDocument.inline("p", "package P {}", { language: "json" }),
     (error: unknown) => {
       assert.ok(error instanceof RangeError);
-      assert.match((error).message, /language must be "sysml" or "kerml", got "ada"/);
+      assert.match((error).message, /language must be "sysml", "kerml", "api-json" or "ttl", got "json"/);
       return true;
     },
   );

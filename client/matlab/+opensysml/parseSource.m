@@ -1,5 +1,7 @@
 function model = parseSource(conn, content, varargin)
 %PARSESOURCE Parse inline content; 'name' defaults to "inline.sysml".
+%   'language' is 'sysml' (the default), 'kerml', or a graph of the model: 'api-json' or
+%   'ttl', which need the parse_graph_formats capability.
 
     name = 'inline.sysml';
     language = [];

@@ -176,18 +176,35 @@ func FormatOfPath(path string) (Format, error) {
 	}
 }
 
-// ModelSource converts an explicitly named API-JSON source to SysML notation.
-// Other formats are returned unchanged.
-func ModelSource(name string, data []byte, warn func(string)) (text []byte, converted bool, err error) {
+// ModelSource is the notation of a model file whose name says it holds a graph: a .json
+// (API JSON) or .ttl/.turtle (Turtle) file as ModelNotation reads it. Any other file is
+// returned unchanged, with no language.
+func ModelSource(name string, data []byte, warn func(string)) (text []byte, language string, err error) {
 	from, err := FormatOfPath(name)
-	if err != nil || from != FormatAPIJSON {
-		return data, false, nil
+	if err != nil || (from != FormatAPIJSON && from != FormatTurtle) {
+		return data, "", nil
 	}
-	text, err = ConvertWith(name, data, FormatAPIJSON, FormatSysML, Options{Warn: warn})
+	return ModelNotation(name, data, from, warn)
+}
+
+// ModelNotation reads data, a model in a graph format (FormatAPIJSON or FormatTurtle), as
+// the notation the parser takes, and names the grammar of that notation: "sysml" or "kerml".
+func ModelNotation(name string, data []byte, from Format, warn func(string)) (text []byte, language string, err error) {
+	var graph *rdf.Graph
+	switch from {
+	case FormatAPIJSON:
+		graph, err = readAPIJSON(name, data)
+	case FormatTurtle:
+		if graph, err = rdf.ParseTurtle(data); err != nil {
+			err = &SyntaxError{Name: name, Messages: []string{err.Error()}}
+		}
+	default:
+		err = fmt.Errorf("%s is %s, which is not a graph format: expected api-json or ttl", name, from)
+	}
 	if err != nil {
-		return nil, false, err
+		return nil, "", err
 	}
-	return text, true, nil
+	return export.ToNotation(graph, warn)
 }
 
 // SyntaxError reports that the input could not be read as its format. It lists

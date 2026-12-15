@@ -1286,6 +1286,37 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void aGraphOfTheModelParsesInlineAndBesideNotation() throws Exception {
+    String library = Files.readString(fixture("engine_library.sysml"));
+    SourceDocument user =
+        SourceDocument.inline("engine_user.sysml", Files.readString(fixture("engine_user.sysml")));
+    if (!connection.capabilities().has(Capabilities.PARSE_GRAPH_FORMATS)) {
+      ParseOptions turtle = ParseOptions.defaults().withLanguage(Language.TURTLE);
+      assertEquals(
+          Capabilities.PARSE_GRAPH_FORMATS,
+          assertThrows(CapabilityException.class, () -> connection.parse("", turtle)).capability());
+      return;
+    }
+    for (Language language : List.of(Language.API_JSON, Language.TURTLE)) {
+      String graph =
+          connection
+              .convert(
+                  library,
+                  language.wireName(),
+                  ConversionOptions.defaults().withFromFormat("sysml"))
+              .content();
+      Model alone = connection.parse(graph, ParseOptions.defaults().withLanguage(language));
+      assertEquals("Engine", alone.symbol("EngineLibrary::Engine").name());
+
+      Model together =
+          connection.parseSources(
+              List.of(SourceDocument.inline("library", graph).withLanguage(language), user));
+      assertEquals("Car", together.symbol("EngineUser::Car").name());
+      assertEquals("Engine", together.symbol("EngineLibrary::Engine").name());
+    }
+  }
+
+  @Test
   void convertRewritesContentAndAParsedModel() throws Exception {
     String source = Files.readString(fixture("vehicle.sysml"));
     Conversion conversion =

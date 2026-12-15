@@ -41,10 +41,7 @@ classdef SourceDocument
                     opensysml.internal.raise('opensysml:argument', ...
                         'inline content needs a name; diagnostics report it under that name');
                 end
-                if ischar(doc.language) && ~any(strcmp(doc.language, {'sysml', 'kerml'}))
-                    opensysml.internal.raise('opensysml:argument', ...
-                        'language must be ''sysml'' or ''kerml''');
-                end
+                if ischar(doc.language), opensysml.internal.checkLanguage(doc.language); end
             end
         end
 

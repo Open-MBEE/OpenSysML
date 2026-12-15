@@ -229,6 +229,13 @@ public final class Capabilities {
   /** Inline content may name the notation it is written in. */
   public static final String INLINE_LANGUAGE = "inline_language";
 
+  /**
+   * {@code ParseFile} and {@code ParseSources} read a model in a graph format: inline content in
+   * {@link Language#API_JSON} or {@link Language#TURTLE}, and a {@code .ttl} or {@code .turtle}
+   * path.
+   */
+  public static final String PARSE_GRAPH_FORMATS = "parse_graph_formats";
+
   /** The {@code ParseSources} RPC parses several documents as one model. */
   public static final String PARSE_SOURCES = "parse_sources";
 

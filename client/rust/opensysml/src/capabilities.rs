@@ -132,6 +132,9 @@ pub const CAPABILITY_EDIT_DOCUMENTS: &str = "edit_documents";
 pub const CAPABILITY_PARSE_SOURCES: &str = "parse_sources";
 /// The declared language of inline content passed to `ParseFile` and `ParseSources`.
 pub const CAPABILITY_INLINE_LANGUAGE: &str = "inline_language";
+/// A model in a graph format through `ParseFile` and `ParseSources`: inline content in
+/// `api-json` or `ttl`, and a `.ttl` or `.turtle` path.
+pub const CAPABILITY_PARSE_GRAPH_FORMATS: &str = "parse_graph_formats";
 /// `strict_conformance` on the parse requests.
 pub const CAPABILITY_STRICT_CONFORMANCE: &str = "strict_conformance";
 /// A complex number as `Value.complex`.

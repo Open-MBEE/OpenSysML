@@ -281,6 +281,10 @@ const CapabilityStrictConformance = "strict_conformance"
 // Instance.feature_values, which replaced the pre-0.1.0 Instance.slots.
 const CapabilityFeatureValues = "feature_values"
 
+// CapabilityParseGraphFormats names reading a model in a graph format through ParseFile and
+// ParseSources: inline content whose language is api-json or ttl, and a .ttl or .turtle path.
+const CapabilityParseGraphFormats = "parse_graph_formats"
+
 // CapabilityParseSources names the ParseSources RPC, which parses several
 // documents as one model so a name one declares resolves in another.
 const CapabilityParseSources = "parse_sources"
@@ -534,6 +538,7 @@ var capabilities = []string{
 	CapabilitySymbolDerivedReads,
 	CapabilityImportDiagramStructure,
 	CapabilityRenderViewRoles,
+	CapabilityParseGraphFormats,
 }
 
 type capabilityAvailability struct {
@@ -953,7 +958,7 @@ func (s *Service) ParseFile(ctx context.Context, req *pb.ParseFileRequest) (*pb.
 	var err error
 	switch src := req.Source.(type) {
 	case *pb.ParseFileRequest_Content:
-		input, err = inlineInput("<content>", req.Language, src.Content)
+		input, err = s.inlineInput("<content>", req.Language, src.Content)
 	case *pb.ParseFileRequest_FilePath:
 		input, err = s.fileInput(src.FilePath)
 	default:
@@ -1060,7 +1065,7 @@ func (s *Service) documentInput(doc *pb.SourceDocument, position int) (sourceInp
 		if name == "" {
 			name = fmt.Sprintf("<content-%d>", position)
 		}
-		return inlineInput(name, doc.Language, src.Content)
+		return s.inlineInput(name, doc.Language, src.Content)
 	case *pb.SourceDocument_FilePath:
 		return s.fileInput(src.FilePath)
 	default:
@@ -1069,19 +1074,44 @@ func (s *Service) documentInput(doc *pb.SourceDocument, position int) (sourceInp
 	}
 }
 
-// inlineInput is inline content as a document of the language named, SysML when
-// the request named none.
-func inlineInput(name, language, content string) (sourceInput, error) {
-	kind := source.KindSysML
+// inlineInput is inline content as a document of the language named, SysML when the request
+// named none. Content in a graph format (api-json, ttl) is read as the notation of its model.
+func (s *Service) inlineInput(name, language, content string) (sourceInput, error) {
 	switch language {
 	case "", "sysml":
+		return sourceInput{name: name, language: language, content: content, kind: source.KindSysML}, nil
 	case "kerml":
-		kind = source.KindKerML
+		return sourceInput{name: name, language: language, content: content, kind: source.KindKerML}, nil
+	case convert.FormatAPIJSON.String(), convert.FormatTurtle.String():
 	default:
 		return sourceInput{}, statusErrorf(connect.CodeInvalidArgument,
-			"language must be sysml or kerml, got %q", language)
+			"language must be sysml, kerml, api-json or ttl, got %q", language)
 	}
-	return sourceInput{name: name, language: language, content: content, kind: kind}, nil
+	if err := s.requireCapability(CapabilityParseGraphFormats); err != nil {
+		return sourceInput{}, err
+	}
+	from := convert.FormatAPIJSON
+	if language == convert.FormatTurtle.String() {
+		from = convert.FormatTurtle
+	}
+	var warnings []string
+	text, written, err := convert.ModelNotation(name, []byte(content), from, func(message string) {
+		warnings = append(warnings, message)
+	})
+	if err != nil {
+		return sourceInput{}, statusError(connect.CodeInvalidArgument, err.Error())
+	}
+	return sourceInput{
+		name: name, language: language, content: string(text), kind: notationKind(written), warnings: warnings,
+	}, nil
+}
+
+// notationKind is the grammar convert.ModelNotation named for the notation it wrote.
+func notationKind(language string) source.Kind {
+	if language == "kerml" {
+		return source.KindKerML
+	}
+	return source.KindSysML
 }
 
 // readNamedFile reads the file a request names by path: any path when the service
@@ -1106,22 +1136,28 @@ func (s *Service) namedFilePath(path string) string {
 	return path
 }
 
-// fileInput reads a document from the path the client named.
+// fileInput reads a document from the path the client named; a .json, .ttl or .turtle file is
+// read as the notation of the model it holds.
 func (s *Service) fileInput(path string) (sourceInput, error) {
 	data, err := s.readNamedFile(path)
 	if err != nil {
 		return sourceInput{}, err
 	}
+	if from, err := convert.FormatOfPath(path); err == nil && from == convert.FormatTurtle {
+		if err := s.requireCapability(CapabilityParseGraphFormats); err != nil {
+			return sourceInput{}, err
+		}
+	}
 	var warnings []string
-	text, converted, err := convert.ModelSource(path, data, func(message string) {
+	text, written, err := convert.ModelSource(path, data, func(message string) {
 		warnings = append(warnings, message)
 	})
 	if err != nil {
 		return sourceInput{}, statusError(connect.CodeInvalidArgument, err.Error())
 	}
 	kind := source.KindOf(path)
-	if converted {
-		kind = source.KindSysML
+	if written != "" {
+		kind = notationKind(written)
 	}
 	return sourceInput{
 		name: path, content: string(text), kind: kind, warnings: warnings,
