@@ -251,14 +251,15 @@ type Options struct {
 	// KeepLineBreaks keeps the input's line breaks on notation → notation (a
 	// save or echo); otherwise each statement of a body gets its own line.
 	KeepLineBreaks bool
-	// Grammar is the grammar notation input is read in when its name does not say, as for a
-	// model parsed from a graph; the zero value reads the grammar from the name's extension.
+	// Grammar is the grammar notation input is read in when its name's extension does not say,
+	// as for a model parsed from a graph (export.ElementIDReader reads its ids the same way).
 	Grammar source.Kind
 }
 
-// notationFile is notation input as a source file in the grammar the options name.
+// notationFile is notation input as a source file: in the grammar its name gives it, or the
+// one the options name when the name gives none.
 func (opts Options) notationFile(name string, data []byte) *source.SourceFile {
-	if opts.Grammar != source.KindUnknown {
+	if source.KindOf(name) == source.KindUnknown {
 		return source.NewWithKind(name, data, opts.Grammar)
 	}
 	return source.New(name, data)

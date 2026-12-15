@@ -254,3 +254,64 @@ func TestGraphModelKeyNamesTheGrammarOfItsNotation(t *testing.T) {
 		t.Errorf("one key %s for the same notation in two grammars", a)
 	}
 }
+
+// Convert and the elementId a query reads take a document's grammar the same way: from its
+// name, and from the grammar it was parsed in when the name gives none.
+func TestQueryReadsTheElementIDConvertWritesForAKerMLGraph(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+
+	kerml := "package K {\n\tclass B;\n\ttype T specializes B {\n\t\tfeature f;\n\t}\n}\n"
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source:   &pb.ParseFileRequest_Content{Content: graphOf(t, "k.kerml", kerml, convert.FormatAPIJSON)},
+		Language: "api-json",
+	})
+	if err != nil {
+		t.Fatalf("ParseFile: %v", err)
+	}
+	converted, err := srv.Convert(context.Background(), &pb.ConvertRequest{
+		Source: &pb.ConvertRequest_ModelHash{ModelHash: parsed.ModelHash}, ToFormat: "api-json",
+	})
+	if err != nil || converted.Error != "" {
+		t.Fatalf("Convert: %v %s", err, converted.GetError())
+	}
+	queried, err := srv.Query(context.Background(), &pb.QueryRequest{
+		ModelHash: parsed.ModelHash,
+		Query:     &pb.Query{Scope: []string{"K::T::f"}, Select: []string{"elementId"}},
+	})
+	if err != nil {
+		t.Fatalf("Query: %v", err)
+	}
+	if len(queried.Elements) == 0 {
+		t.Fatal("the query selected nothing")
+	}
+	id := queried.Elements[0].Properties["elementId"]
+	if id == "" || !strings.Contains(converted.Content, `"`+id+`"`) {
+		t.Errorf("K::T::f reads elementId %q, which the converted model does not hold", id)
+	}
+}
+
+// A document's name still decides the grammar Convert reads it in, whatever grammar it was parsed in.
+func TestConvertReadsACachedDocumentInTheGrammarOfItsName(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 10)
+	defer srv.Close()
+
+	kerml := "package K {\n\tclass B;\n\ttype T specializes B;\n}\n"
+	parsed, err := srv.ParseSources(context.Background(), &pb.ParseSourcesRequest{
+		Documents: inlineDocuments("k.kerml", kerml),
+	})
+	if err != nil {
+		t.Fatalf("ParseSources: %v", err)
+	}
+	resp, err := srv.Convert(context.Background(), &pb.ConvertRequest{
+		Source: &pb.ConvertRequest_ModelHash{ModelHash: parsed.ModelHash}, ToFormat: "ttl",
+	})
+	if err != nil {
+		t.Fatalf("Convert: %v", err)
+	}
+	if resp.Error != "" {
+		t.Errorf("Convert read k.kerml as SysML: %s", resp.Error)
+	}
+}
