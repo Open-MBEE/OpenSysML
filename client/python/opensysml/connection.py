@@ -1312,6 +1312,7 @@ class Connection:
         #: Held while the connection moves to a replacement private service.
         self._service_lock = threading.RLock()
         self._cleaned_up = False
+        self._handshake_owed = False
         self._server_info = None
         self._channel = None
         #: The private child this connection holds, or None for one it does not manage.
@@ -1438,19 +1439,27 @@ class Connection:
         Raises:
             ConnectionError: If a replacement cannot be started
         """
-        if not self._lost_private_service():
+        if not self._handshake_owed and not self._lost_private_service():
             return
         with self._service_lock:
             service = self._private
-            if not self._lost_private_service():
-                return
-            replacement = _join_private_service(self._version, self._required_release())
-            self._adopt(replacement)
-            _release_private_service(service)
-            if self._channel:
-                self._channel.close()
-            self._open()
-            self._handshake()
+            if self._lost_private_service():
+                replacement = _join_private_service(self._version, self._required_release())
+                self._adopt(replacement)
+                _release_private_service(service)
+                if self._channel:
+                    self._channel.close()
+                self._open()
+                self._handshake_owed = True
+            if self._handshake_owed:
+                # Cleared first, since the handshake comes back through here; a
+                # replacement that fails it is asked again before any other call.
+                self._handshake_owed = False
+                try:
+                    self._handshake()
+                except BaseException:
+                    self._handshake_owed = True
+                    raise
 
     def _lost_private_service(self):
         """Whether the private service this connection holds has exited.
@@ -1504,9 +1513,10 @@ class Connection:
 
     def close(self):
         """Close the gRPC channel and release any hold on a private service."""
-        if self._channel:
-            self._channel.close()
-        self._cleanup_service()
+        with self._service_lock:
+            self._cleanup_service()
+            if self._channel:
+                self._channel.close()
     
     def __enter__(self):
         """Context manager entry."""
@@ -4667,10 +4677,12 @@ class Connection:
         The hold is dropped before the child is stopped, so a second call cannot
         stop it twice, and a connection that holds nothing stops nothing.
         """
-        if self._cleaned_up or self._private is None:
-            return
-        self._cleaned_up = True
-        service, self._private = self._private, None
+        # Under the lock a replacement is made under, so the one released is the one held.
+        with self._service_lock:
+            if self._cleaned_up or self._private is None:
+                return
+            self._cleaned_up = True
+            service, self._private = self._private, None
         _release_private_service(service)
 
 

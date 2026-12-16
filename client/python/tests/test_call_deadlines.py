@@ -219,3 +219,48 @@ def test_connect_passes_its_timeout_on(monkeypatch):
     monkeypatch.setattr(opensysml, "Connection", lambda *args, **kwargs: seen.update(kwargs))
     opensysml.connect(port=1, auto_start=False, timeout=7)
     assert seen["timeout"] == 7
+
+
+class TestAReplacementUnderWay:
+    def test_one_that_fails_the_handshake_is_asked_again(self, private_binary, monkeypatch):
+        with opensysml.Connection() as connection:
+            _kill(connection)
+            handshake, calls = connection._handshake, []
+
+            def refused_once():
+                calls.append(None)
+                if len(calls) == 1:
+                    raise opensysml.ConnectionError("refused")
+                handshake()
+
+            monkeypatch.setattr(connection, "_handshake", refused_once)
+            with pytest.raises(opensysml.ConnectionError, match="refused"):
+                connection.parse_sources(MODEL)
+            # The replacement is alive, and is still not called before it is checked.
+            assert connection.parse_sources(MODEL).eval("1 + 1") == 2
+            assert len(calls) == 2
+
+    def test_a_close_meanwhile_releases_the_replacement(self, private_binary, monkeypatch):
+        import threading
+        from opensysml import connection as module
+
+        connection = opensysml.Connection()
+        dead = _kill(connection)
+        join, closing = module._join_private_service, []
+
+        def join_while_closing(*args):
+            closing.append(threading.Thread(target=connection.close))
+            closing[0].start()
+            time.sleep(0.2)
+            return join(*args)
+
+        monkeypatch.setattr(module, "_join_private_service", join_while_closing)
+        try:
+            connection.server_info()
+        except opensysml.OpenSysMLError:
+            pass
+        closing[0].join(timeout=30)
+
+        assert connection._private is None
+        assert dead.refs == 0
+        assert not _private_services
