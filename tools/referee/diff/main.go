@@ -208,6 +208,18 @@ func writeBundledLibraries(repoDir string) (string, error) {
 	if err := os.MkdirAll(libraries, 0o750); err != nil {
 		return "", err
 	}
+	// The directory is rewritten and pruned, so it may not be a link out of the repository.
+	root, err := filepath.EvalSymlinks(repoDir)
+	if err != nil {
+		return "", err
+	}
+	real, err := filepath.EvalSymlinks(libraries)
+	if err != nil {
+		return "", err
+	}
+	if real != filepath.Join(root, filepath.FromSlash(defaultLibraries)) {
+		return "", fmt.Errorf("%s is a symbolic link to %s; remove the link and re-run", libraries, real)
+	}
 	loaded := libs.BundledSource()
 	prefix := openSysMLLibraries + "/"
 	bundled := map[string]bool{}

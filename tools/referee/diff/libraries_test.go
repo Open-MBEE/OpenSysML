@@ -203,6 +203,28 @@ func TestResolveRefusesLibrariesOutsideTheRepository(t *testing.T) {
 	}
 }
 
+// The generated directory is pruned, so a link there must not let the pruning
+// reach files outside the checkout.
+func TestBundledLibrariesRefuseALinkOutOfTheRepository(t *testing.T) {
+	repo, outside := t.TempDir(), t.TempDir()
+	kept := filepath.Join(outside, "kept.txt")
+	if err := os.WriteFile(kept, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, bundledLibraryRoot), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(repo, defaultLibraries)); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	if _, err := writeBundledLibraries(repo); err == nil || !strings.Contains(err.Error(), "symbolic link") {
+		t.Errorf("writeBundledLibraries() = %v, want a refusal naming the link", err)
+	}
+	if entries, err := os.ReadDir(outside); err != nil || len(entries) != 1 {
+		t.Errorf("the directory outside the repository was written to or pruned: %v, %v", entries, err)
+	}
+}
+
 // copyLoadedLibraries writes the OpenSysML libraries this build loads under dir,
 // so a synthetic checkout holds the text resolve expects to find there.
 func copyLoadedLibraries(t *testing.T, dir string) {
