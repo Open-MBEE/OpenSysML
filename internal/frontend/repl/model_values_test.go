@@ -1,6 +1,7 @@
 package repl
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -221,4 +222,100 @@ func TestEvalExprOfAHeldObjectStillAnswersTheObject(t *testing.T) {
 		t.Fatal(err)
 	}
 	wants(t, strings.Join(lines, "\n"), "(on Rover::Faults::halved ID: 1)", "= 5.0")
+}
+
+// modelValuesIn loads one package of declarations for a sweep.
+func modelValuesIn(t *testing.T, body string) *Session {
+	t.Helper()
+	s := NewSession()
+	text := "package M {\n    private import ScalarValues::*;\n" + body + "\n}\n"
+	if errs := errorDiagnostics(s.SubmitFiles([]SourceFile{{Name: "m.sysml", Text: text}}).Diagnostics); len(errs) > 0 {
+		t.Fatalf("model did not load: %v", errs)
+	}
+	return s
+}
+
+// stepBudget bounds each run of the session to n evaluation steps.
+func stepBudget(t *testing.T, s *Session, n int64) {
+	t.Helper()
+	budgets := runtime.DefaultBudgets()
+	budgets.MaxSteps = n
+	if err := s.SetBudgets(budgets); err != nil {
+		t.Fatalf("SetBudgets: %v", err)
+	}
+}
+
+// TestEvalModelValuesReadsStructuredAttributes checks that the attributes of a
+// structured attribute are read below it, a failing formula among them.
+func TestEvalModelValuesReadsStructuredAttributes(t *testing.T) {
+	s := modelValuesIn(t, `
+    attribute def Vec { attribute x : Real = 1; attribute bad : Real = x / 0; }
+    part def Holder { attribute v : Vec; }`)
+	wants(t, run(t, s, "%eval-all"),
+		"  M::Holder::v.x = 1",
+		"? M::Holder::v.bad could not be evaluated",
+		"division by zero")
+}
+
+// TestEvalModelValuesAppliesNestedRedefinitions checks that a redefinition written
+// as a chain gives the feature it reaches its value in that context alone.
+func TestEvalModelValuesAppliesNestedRedefinitions(t *testing.T) {
+	s := modelValuesIn(t, `
+    part def Wheel {
+        attribute diameter : Real;
+        attribute travel : Real = diameter * 3;
+        attribute share : Real;
+    }
+    part def Axle { part wheel : Wheel; }
+    part def Car { part axle : Axle; }
+    part def Bound :> Car { :>> axle.wheel.diameter = 2; }
+    part car : Car { :>> axle.wheel.diameter = 3; :>> axle.wheel.share = 1 / 0; }`)
+	out := run(t, s, "%eval-all")
+	wants(t, out,
+		"  M::Car::axle.wheel.travel = <undetermined>",
+		"  M::Bound::axle.wheel.diameter = 2",
+		"  M::Bound::axle.wheel.travel = 6",
+		"  M::car.axle.wheel.diameter = 3",
+		"  M::car.axle.wheel.travel = 9",
+		"? M::car.axle.wheel.share could not be evaluated")
+	for _, absent := range []string{"M::Car::axle.wheel.diameter", "M::Bound::axle.wheel.share", "M::Wheel::diameter"} {
+		if strings.Contains(out, absent) {
+			t.Errorf("the sweep read %s, which states no value there:\n%s", absent, out)
+		}
+	}
+	wants(t, run(t, s, "%eval M::Bound::axle.wheel.diameter + 1"), "= 3")
+}
+
+// TestEvalExprOfAMemberWhoseDefinitionCannotStart checks that a definition whose
+// behavior fails to start is reported by the sweep and leaves its members to -e.
+func TestEvalExprOfAMemberWhoseDefinitionCannotStart(t *testing.T) {
+	s := modelValuesIn(t, `
+    part def Spin {
+        attribute lit : Integer = 7;
+        attribute n : Integer = 0;
+        perform action go { loop { assign n := n + 1; } }
+    }`)
+	stepBudget(t, s, 2000)
+	wants(t, run(t, s, "%eval-all"), "? M::Spin could not be evaluated", "step limit exceeded")
+	wants(t, run(t, s, "%eval M::Spin::lit"), "= 7")
+}
+
+// TestEvalModelValuesEndsAtTheStepBudget checks that a structure too large to read
+// within one run's budget ends the sweep of its context with that error, once.
+func TestEvalModelValuesEndsAtTheStepBudget(t *testing.T) {
+	var body strings.Builder
+	body.WriteString("    part def L0 { attribute v : Integer = 1; }\n")
+	for i := 1; i <= 8; i++ {
+		fmt.Fprintf(&body, "    part def L%d { part a : L%d; part b : L%d; }\n", i, i-1, i-1)
+	}
+	s := modelValuesIn(t, body.String())
+	stepBudget(t, s, 300)
+	out := run(t, s, "%eval-all M::L8")
+	wants(t, out, "  M::L8::a.a.a.a.a.a.a.a.v = 1", "could not be evaluated", "step limit exceeded")
+	if n := strings.Count(out, "step limit exceeded"); n != 1 {
+		t.Errorf("the budget was reported %d times, want once:\n%s", n, out)
+	}
+	if strings.Contains(out, "M::L8::b.b.b.b.b.b.b.b.v") {
+		t.Errorf("the sweep read on past its budget:\n%s", out)
+	}
 }

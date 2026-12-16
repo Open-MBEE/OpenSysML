@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
@@ -60,10 +61,13 @@ func (ctx *Context) ReadModelValues(root *symbols.Symbol, visit func(ModelValue)
 		}
 		return nil
 	}
-	return ctx.withModelObject(root, func(object Value) {
+	var ended error
+	err := ctx.withModelObject(root, func(object Value) {
 		walk := modelWalk{ctx: ctx, root: root, object: object, visit: visit}
-		walk.features(root, nil, []*symbols.Symbol{root})
+		walk.features(root, nil, []*symbols.Symbol{root}, nil)
+		ended = walk.err
 	})
+	return errors.Join(err, ended)
 }
 
 // ReadModelValue reads the one valued attribute path names from root, as
@@ -105,8 +109,9 @@ func (ec *EvalContext) modelMemberValue(at *program.Expr, qn *ast.QualifiedName,
 		path = append(path, part.Text)
 	}
 	read, found, err := ec.ctx.ReadModelValue(root, path)
+	// A context no object can be made of leaves the member to its own declaration.
 	if err != nil || !found {
-		return Value{}, err != nil, err
+		return Value{}, false, nil
 	}
 	return read.Value, true, read.Err
 }
@@ -120,23 +125,22 @@ func (ctx *Context) modelObjectRoot(root *symbols.Symbol) bool {
 // modelFeatureAt is the valued attribute path names through root's structure, or nil.
 func (ctx *Context) modelFeatureAt(root *symbols.Symbol, path []string) *symbols.Symbol {
 	walk := modelWalk{ctx: ctx, root: root}
-	typ := root
+	typ, pending := root, []pendingRedefinition(nil)
 	for i, name := range path {
-		feat, kind, ok := walk.member(typ, name)
-		if !ok {
+		members, carry := walk.members(typ, pending)
+		at := slices.IndexFunc(members, func(m modelMember) bool { return m.feat.Name == name })
+		if at < 0 {
 			return nil
 		}
-		composite := ctx.CompositeTypeOf(feat)
-		if i == len(path)-1 {
-			if composite == nil && valueUsage(kind) && feat.statesValue() {
-				return feat.Symbol
-			}
+		member := members[at]
+		last := i == len(path)-1
+		if last && member.valued() {
+			return member.feat.Symbol
+		}
+		if last || !member.composes() {
 			return nil
 		}
-		if composite == nil || !structureUsage(kind) {
-			return nil
-		}
-		typ = composite
+		typ, pending = member.composite, walk.pendingBelow(typ, carry, &member)
 	}
 	return nil
 }
@@ -145,6 +149,8 @@ func (ctx *Context) modelFeatureAt(root *symbols.Symbol, path []string) *symbols
 // denotes, or for a definition an object made for the read and abandoned after it.
 func (ctx *Context) withModelObject(root *symbols.Symbol, read func(object Value)) error {
 	if !root.Kind.IsDefinition() {
+		// One run, so every value read from the root spends the same step budget.
+		defer ctx.beginRun()()
 		object, err := ctx.denotedValue(root)
 		if err != nil {
 			return err
@@ -189,53 +195,100 @@ type modelWalk struct {
 	object  Value
 	visit   func(ModelValue) bool
 	stopped bool
+	// err is why the walk ended before the structure was read through.
+	err error
 }
 
-// member is the feature of typ's shape read under name with the kind of usage it
-// was first declared as; not ok for a library feature or one no usage declares.
-func (w *modelWalk) member(typ *symbols.Symbol, name string) (*EffectiveFeature, ast.UsageKind, bool) {
-	features := w.ctx.FeaturesOf(typ)
-	for i := range features {
-		feat := &features[i]
-		if feat.Name != name {
-			continue
-		}
-		kind, ok := w.declared(feat, typ)
+// modelMember is one feature of a type on the walk, as the object reached there holds it.
+type modelMember struct {
+	// feat is the feature with the nested redefinitions reaching it applied.
+	feat EffectiveFeature
+	// redefines are the names feat is also read under, which a nested redefinition may name.
+	redefines []string
+	usage     ast.UsageKind
+	composite *symbols.Symbol
+}
+
+// valued reports an attribute whose value the walk reads: one stating a value.
+func (m *modelMember) valued() bool {
+	return valueUsage(m.usage) && m.feat.statesValue()
+}
+
+// composes reports a feature whose features the walk reads below it: structure, or
+// an attribute of a structured type that states no value of its own.
+func (m *modelMember) composes() bool {
+	return m.composite != nil && (structureUsage(m.usage) || valueUsage(m.usage) && !m.feat.statesValue())
+}
+
+// members are the features of typ a model declares, each once under the name read,
+// with the pending nested redefinitions applied; carry are those reaching below them.
+func (w *modelWalk) members(typ *symbols.Symbol, pending []pendingRedefinition) (members []modelMember, carry []pendingRedefinition) {
+	declared := w.ctx.FeaturesOf(typ)
+	held := declared
+	if len(pending) > 0 {
+		held, carry = w.ctx.applyNestedRedefinitions(typ, declared, pending)
+	}
+	for i := range declared {
+		usage, ok := w.declared(&declared[i], typ)
 		if !ok {
 			continue
 		}
 		// A redefined feature is read under the name of what redefines it.
-		if named, _ := w.ctx.shapeMember(typ, feat.Name); named == feat.Symbol {
-			return feat, kind, true
+		if named, _ := w.ctx.shapeMember(typ, declared[i].Name); named != declared[i].Symbol {
+			continue
+		}
+		member := modelMember{feat: held[i], usage: usage, composite: w.ctx.CompositeTypeOf(&held[i])}
+		for _, redefined := range w.ctx.redefinedFeatures(declared[i].Symbol, typ) {
+			member.redefines = append(member.redefines, redefined.Name)
+		}
+		members = append(members, member)
+	}
+	return members, carry
+}
+
+// pendingBelow are the nested redefinitions applying to the object member holds in
+// typ: the tails carried to typ, and the chains typ's declarations start at member.
+func (w *modelWalk) pendingBelow(typ *symbols.Symbol, carry []pendingRedefinition, member *modelMember) []pendingRedefinition {
+	names := func(name string) bool {
+		return name == member.feat.Name || slices.Contains(member.redefines, name)
+	}
+	var out []pendingRedefinition
+	for _, p := range carry {
+		if len(p.rest) > 0 && names(p.rest[0]) {
+			out = append(out, pendingRedefinition{rest: p.rest[1:], sym: p.sym})
 		}
 	}
-	return nil, 0, false
+	sem := w.ctx.model.semantics
+	for _, src := range append([]*symbols.Symbol{typ}, sem.MemberSources(typ)...) {
+		for _, nr := range sem.NestedRedefinitionsOf(src) {
+			if len(nr.Path) > 1 && names(nr.Path[0]) {
+				out = append(out, pendingRedefinition{rest: nr.Path[1:], sym: nr.Feature})
+			}
+		}
+	}
+	return out
 }
 
 // features visits the valued attributes of typ, reached from the root by path, and
 // those of the structure typ composes; onPath are the types walked, none entered twice.
-func (w *modelWalk) features(typ *symbols.Symbol, path []string, onPath []*symbols.Symbol) {
-	for _, feat := range w.ctx.FeaturesOf(typ) {
+func (w *modelWalk) features(typ *symbols.Symbol, path []string, onPath []*symbols.Symbol, pending []pendingRedefinition) {
+	// Charged to the root's run, so a structure too large to read ends the walk.
+	if err := w.ctx.incrementStep(); err != nil {
+		w.err, w.stopped = err, true
+		return
+	}
+	members, carry := w.members(typ, pending)
+	for i := range members {
 		if w.stopped {
 			return
 		}
-		usage, ok := w.declared(&feat, typ)
-		if !ok {
-			continue
-		}
-		// A redefined feature is read under the name of what redefines it.
-		if named, _ := w.ctx.shapeMember(typ, feat.Name); named != feat.Symbol {
-			continue
-		}
-		at := append(slices.Clone(path), feat.Name)
-		if composite := w.ctx.CompositeTypeOf(&feat); composite != nil {
-			if structureUsage(usage) && !slices.Contains(onPath, composite) {
-				w.features(composite, at, append(slices.Clone(onPath), composite))
-			}
-			continue
-		}
-		if valueUsage(usage) && feat.statesValue() {
-			w.read(at, feat.Symbol)
+		member := &members[i]
+		at := append(slices.Clone(path), member.feat.Name)
+		switch {
+		case member.valued():
+			w.read(at, member.feat.Symbol)
+		case member.composes() && !slices.Contains(onPath, member.composite):
+			w.features(member.composite, at, append(slices.Clone(onPath), member.composite), w.pendingBelow(typ, carry, member))
 		}
 	}
 }
@@ -271,7 +324,9 @@ func (w *modelWalk) read(path []string, feature *symbols.Symbol) {
 	end := w.ctx.beginRun()
 	val, err := newEvalContext(w.ctx, DeclScope(w.root)).chainMemberValue(w.object, segments, w.ctx.QualifiedName(w.root))
 	end()
-	w.stopped = !w.visit(ModelValue{Path: path, Feature: feature, Value: val, Err: err})
+	// A spent budget fails every later read alike, so the first ends the walk.
+	spent := errors.Is(err, ErrStepLimitExceeded) || errors.Is(err, ErrInterrupted)
+	w.stopped = !w.visit(ModelValue{Path: path, Feature: feature, Value: val, Err: err}) || spent
 }
 
 // valueUsage reports a usage kind that holds a data value rather than an object.

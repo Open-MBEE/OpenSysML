@@ -683,7 +683,10 @@ instantiating the context would evaluate it: `Stage::ratio = teethOut / teethIn`
 `Stage`, which binds neither input, and is `2.5` under `Reduction`, which redefines both, and under
 the `stage` part of `Axle`, which binds them in place. Each value is named by the expression that
 reads it — `::` for a member of a definition, `.` below that and below a usage — and `-e` with that
-expression answers the same value. A part holding several objects reads as the sequence of their
+expression answers the same value. A redefinition written as a chain (`:>> axle.wheel.diameter = 3;`)
+gives the feature it reaches a value in the context declaring it, and is read there. An attribute of a
+structured type that states no value of its own is read through, attribute by attribute
+(`Holder::v.x`). A part holding several objects reads as the sequence of their
 values. Behaviors (actions, states, calculations, constraints, requirements, cases) are not
 contexts: their features hold values only while they run, which `-calc`, `-action` and the other
 checks do. Library declarations are not read, nor is a variation no variant is selected for
@@ -703,7 +706,11 @@ or the contexts a package declares; a name that resolves to nothing, or to an el
 value, exits 2. With `-json` each context is one entry of `checks` whose `values` list the names and
 values, and each value that could not be evaluated is an entry of status `unresolved`. The sweep
 creates no object the run keeps: a definition is read through an object made for the read and
-discarded after it.
+discarded after it. Each context is read as one run within the evaluation step budget
+(`OPENSYSML_MAX_STEPS`): a structure too large to read within it ends that context with the
+budget's error, exit 2, and the sweep goes on to the next. A definition no object can be made of —
+a behavior it performs fails as it starts — is reported the same way, and `-e` on one of its members
+evaluates the member's own declaration.
 
 ## Rendering a run
 

@@ -149,12 +149,10 @@ func (s *Session) modelRead(ctx *runtime.Context, expr string) (evaluated, bool,
 		path = append(path, part.Text)
 	}
 	read, found, err := ctx.ReadModelValue(root, path)
-	if err == nil && !found {
+	// A context no object can be made of leaves the member to its own declaration.
+	if err != nil || !found {
 		return evaluated{}, false, nil
 	}
-	if err == nil {
-		err = read.Err
-	}
-	ev, err := declaredAnswer(ctx, expr, read.Value, err)
+	ev, err := declaredAnswer(ctx, expr, read.Value, read.Err)
 	return ev, true, err
 }
