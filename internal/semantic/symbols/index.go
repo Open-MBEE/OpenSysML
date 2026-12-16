@@ -3065,6 +3065,7 @@ func (idx *Index) fqnsEndingInKey(key string) []string {
 	// A name ending in "::"+key is filed under the segment that suffix ends in,
 	// which is not key's own where key starts with a colon.
 	_, last := splitFQN(fqnSeparator + key)
+	idx.readSegment(last)
 	var out []string
 	for _, fqn := range idx.segmentNames(last) {
 		if fqn == key || strings.HasSuffix(fqn, fqnSeparator+key) {
@@ -3143,6 +3144,7 @@ func (idx *Index) FQNsEndingIn(name string, limit int) []string {
 	if name == "" || limit <= 0 {
 		return nil
 	}
+	idx.readSegment(name)
 	out := idx.segmentNames(name)
 	if len(out) > limit {
 		out = out[:limit]
@@ -3157,6 +3159,7 @@ func (idx *Index) DeclaredFQNsEndingIn(name string, limit int) []string {
 	if name == "" || limit <= 0 {
 		return nil
 	}
+	idx.readSegment(name)
 	var out []string
 	for _, fqn := range idx.segmentNames(name) {
 		prefix, _ := splitFQN(fqn)

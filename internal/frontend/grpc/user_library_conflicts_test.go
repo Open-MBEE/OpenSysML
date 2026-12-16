@@ -140,3 +140,29 @@ func TestUserLibraryBindingCheckRepeatedLocalNames(t *testing.T) {
 		}
 	}
 }
+
+func TestUserLibraryQueryMetadataAmbiguity(t *testing.T) {
+	const library = `package Lib {
+    private import DocumentQueries::*;
+    private import KerML::Root::Element;
+    private import ScalarValues::*;
+    metadata def ReviewTag { attribute tag : String; }
+    calc def Tags :> Query {
+        in root : Element;
+        Project(source = Descendants(source = root, maxDepth = 1),
+                columns = (Column(name = "tag", path = "ReviewTag::tag")))
+    }
+ }`
+	check := bindingCheckForTest(t, userLibraryService(t, "lib.sysml", library))
+	project := bindingCheckDocument(t, "project.sysml", "package Project { metadata def ReviewTag; }")
+	docs := []*CachedDocument{project}
+	ctx := context.Background()
+	full, err := check.compare(ctx, docs, nil)
+	if err != nil || len(full) != 1 || full[0].Code != userLibraryBindingChanged {
+		t.Fatalf("full comparison missed ambiguity: %v, %v", full, err)
+	}
+	got, err := check.check(ctx, docs, nil)
+	if err != nil || len(got) != 1 || got[0].Message != full[0].Message {
+		t.Fatalf("expected %v, got %v, %v", full, got, err)
+	}
+}
