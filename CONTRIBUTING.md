@@ -717,7 +717,9 @@ When a change needs documenting:
   The recorders are the labelled branch's code, so the jobs that run them hold a read-only token and
   no secret: they hand what they recorded to a second job as a patch. That job alone holds the token
   that pushes. It checks out `develop`, runs `develop`'s scripts and nothing of the branch's tree,
-  makes the same merge again and applies the patch as data (`scripts/rebaseline-apply.sh`), refusing
+  fetches the patch with `scripts/rebaseline-fetch.sh` (which refuses an artifact or a file of it
+  over 256 MiB and extracts nothing it was not asked for),
+  makes the same merge again, refuses one whose tree is not the one the recorders ran over, and applies the patch as data (`scripts/rebaseline-apply.sh`), refusing
   one that changes a file outside the generated paths or adds anything but a regular file; a third
   job removes the label, comments and sets the status. The scripts and local actions the recording
   job provisions its corpora and tools with are `develop`'s too: after the merge

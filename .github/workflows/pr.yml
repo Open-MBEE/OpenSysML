@@ -1746,6 +1746,9 @@ jobs:
       - name: Test that the rebaseline applies a recorded patch as data
         run: scripts/rebaseline-apply-test.sh
 
+      - name: Test that the rebaseline bounds what it fetches of a recording
+        run: scripts/rebaseline-fetch-test.sh
+
       - name: Test that the rebaseline runs develop's scripts
         run: scripts/rebaseline-scripts-test.sh
 
