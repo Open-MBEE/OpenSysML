@@ -80,10 +80,9 @@ nothing about KerML Rationals and were not consulted.
   `library_functions.go`). `rat`, `numer`, `denom`, `gcd`, `abs`, `floor`, `round`, `max`, `min`,
   `sum`, `product`, `ToString`, `ToRational`, `ToInteger` compute exactly over exact operands;
   `RationalFunctions::sum((0.1, 0.2))` is `0.3`. The `RealFunctions` versions take `Real`
-  operands, so `RealFunctions::sum((0.1, 0.2))` is binary64 `0.30000000000000004`. A finite
-  binary64 Real passed to a Rational function is the rational number that double is — every finite
-  binary64 is one — so for `x : Real = 0.1`, `numer(x)` is `3602879701896397`: the declaration,
-  not the function, rounded.
+  operands, so `RealFunctions::sum((0.1, 0.2))` is binary64 `0.30000000000000004`. A Rational
+  function reads the fraction the Real equals. For `x : Real = 0.1`, `numer(x)` is `1`. For
+  the nearest computed binary64, the numerator is `3602879701896397`.
 - **Size budget.** A Rational result whose numerator and denominator together need more bits than
   the numeric size budget (`DefaultMaxIntegerBits`, shared with Integers, settable per run) is
   `semantics.ErrRationalSizeLimit`, never rounded. A power is refused from a lower bound before it
@@ -148,10 +147,10 @@ nothing about KerML Rationals and were not consulted.
 ## Comparing a Rational with a binary64 Real
 
 KerML §7.4.9 requires the two ends of a binding to have equal values. When a Real declaration
-rounds a Rational, OpenSysML keeps both its binary64 value for arithmetic and its original
+rounds an Integer or Rational, OpenSysML keeps both its binary64 value for arithmetic and its original
 fraction for comparisons. The original fraction survives packing and unpacking a scalar in a
-compiled calculation. A new binary64 result has its own value and does not inherit an
-operand's fraction. `RealFunctions::ToReal` also retains the fraction specified by
+compiled calculation. Negation also negates the fraction. The result of binary64 arithmetic
+has its own value. `RealFunctions::ToReal` also retains the fraction specified by
 decimal text, subject to the rational size budget. A string round trip can preserve
 binary64 bits without preserving the comparison value of a computed Real.
 

@@ -255,7 +255,7 @@ func realItself(name string, _ *Context, args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	return checkedReal(asReal(x))
+	return realHeld(ConstValue(x))
 }
 
 // realToRational is RealFunctions::ToRational: the Rational a finite binary64
@@ -268,6 +268,7 @@ func realToRational(name string, _ *Context, args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
+	x = x.ComparisonValue()
 	if x.IsExact() {
 		return Value{Kind: ValConst, Const: semantics.RatOf(x)}, nil
 	}
@@ -343,6 +344,7 @@ func rationalDenominator(args []semantics.Value) (semantics.Value, error) {
 // itself over 1, a Rational its lowest terms, a binary64 Real the dyadic ratio
 // its bits denote.
 func exactRationalTerm(fn string, x semantics.Value, term func(*big.Rat) *big.Int) (semantics.Value, error) {
+	x = x.ComparisonValue()
 	var ratio *big.Rat
 	if x.IsExact() {
 		ratio = x.Rat()

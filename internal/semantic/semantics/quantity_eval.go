@@ -463,7 +463,7 @@ func RealOf(v Value) (Value, error) {
 		return Value{}, fmt.Errorf("%w: a nonzero Rational below the least Real", ErrArithmeticOverflow)
 	}
 	r, err := RealResult(x)
-	if err == nil && v.Kind == ValRational {
+	if err == nil && (v.Kind == ValRational || v.Kind == ValInt && CompareIntReal(v, x) != 0) {
 		r.ext = v.ratView()
 	}
 	return r, err

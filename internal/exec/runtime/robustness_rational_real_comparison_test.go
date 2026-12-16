@@ -10,10 +10,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// TestRuntimeRobustnessRationalRealComparison covers the edges of a Rational
-// compared exactly with a binary64 Real: NaN, the infinities, a
-// magnitude past the binary64 range, set membership, and a Real-typed
-// accumulation that stays a double rather than growing an exact denominator.
+// TestRuntimeRobustnessRationalRealComparison checks nonfinite operands,
+// set membership and binary64 accumulation under a limited budget.
 func TestRuntimeRobustnessRationalRealComparison(t *testing.T) {
 	t.Run("against_nan", testRationalAgainstNaN)
 	t.Run("against_the_infinities", testRationalAgainstTheInfinities)
@@ -213,6 +211,11 @@ func TestSetMixedNumericIdentity(t *testing.T) {
 	for _, expr := range []string{
 		"r == a and t == c and r != t",
 		"c < b and b < a and a != c",
+		"RealFunctions::re(r) == a and -(-r) == a",
+		"RealFunctions::ToRational(r) == a",
+		"RationalFunctions::rat(RationalFunctions::numer(r), RationalFunctions::denom(r)) == a",
+		"RationalFunctions::'=='(a,r) and not RealFunctions::'=='(a,c)",
+		"RealFunctions::'>'(r,t) and RealFunctions::'>'(9007199254740993,9007199254740992)",
 		"bound.elements == x.elements",
 		"copy.elements == x.elements",
 		"bound.elements->includes(a) and not bound.elements->includes(c)",

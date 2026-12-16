@@ -162,15 +162,14 @@ func (m *Model) SentScalarTypes(scope *symbols.Scope, node ast.Node) []string {
 //
 // A Rational is exact (rational.go): its numerator in Int and positive
 // denominator in den when both fit int64, an immutable big.Rat otherwise. A
-// Real is an IEEE 754 binary64. When a declaration rounds a Rational, ext
-// retains that fraction for comparisons across Pack and Unpack.
+// Real is an IEEE 754 binary64.
 type Value struct {
 	Kind ValueKind
 	Bool bool
 	den  uint32
 	Int  int64
 	Real float64
-	ext  *big.Rat
+	ext  *big.Rat // Also retains the exact source of a rounded Real for comparisons.
 }
 
 // Packed is an Integer, Rational, Real or Boolean Value in three words, for a
@@ -598,7 +597,11 @@ func EvalUnary(op ast.OperatorKind, v Value) (Value, bool) {
 			return RatNeg(v), true
 		}
 		if v.Kind == ValReal {
-			return Value{Kind: ValReal, Real: -v.Real}, true
+			v.Real = -v.Real
+			if v.ext != nil {
+				v.ext = new(big.Rat).Neg(v.ext)
+			}
+			return v, true
 		}
 		if v.IsInfinite() {
 			return signedInfinity(-v.Sign()), true
