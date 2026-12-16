@@ -791,7 +791,8 @@ is the cheapest source of the values `%features` should print.
   `x == x::variantName` returned true for any variant would still show `isIdeal: satisfied`, so the
   violated one is the only real discriminator. `%features` renders these inline as
   `name: <constraint: satisfied|violated>` — note `%satisfy` answers
-  `no satisfaction assertion in the session` for `assert constraint` members, so use `%features`.
+  `no satisfaction assertion in the session (…)` for `assert constraint` members, so use `%features`
+  or `%validate <usage>`, which instantiates the usage itself.
 - **Error paths** (all are per-slot `<error: …>` lines, and the dependent computed slot repeats the
   cause): unselected → `variation has no variant selected: <usage>.<feature>`; a name that is not a
   variant → `not a variant of the variation: X is not a variant of Y (variants: a, b)`; two
@@ -4604,7 +4605,7 @@ below was observed at 41dc35cb with `/usr/bin/z3` 4.8.12; `bin/sysml` needs no e
   Ready-made fixtures with in-model `assert constraint`s live at
   `internal/exec/runtime/testdata/conformance/attribute_body_over_inherited_value*.sysml`; loading
   one and reading `<constraint: satisfied>` / `<constraint: violated>` in `%features` is a stronger
-  frame than eyeballing numbers. Note `%satisfy` answers `no satisfaction assertion in the session`
+  frame than eyeballing numbers. Note `%satisfy` answers `no satisfaction assertion in the session (…)`
   for such a fixture (those are `assert constraint`, not `assert satisfy`) — not a failure.
 - Discriminating negatives to keep in any test of that area: a body that only *re-declares* a nested
   feature (`attribute :>> kept { attribute :>> v; }`) must still read the inherited value, and a

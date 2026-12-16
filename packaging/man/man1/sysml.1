@@ -60,8 +60,8 @@ Form a reference answer is written in: text (default) or json
 .TP
 .BR \-validate "[=\fIobject\fP]"
 Report the model's diagnostics and exit, nonzero on an error;
-\-validate=<object> checks instead every assertion about that object
-(repeatable)
+\-validate=<object> checks instead every assertion about that object,
+instantiating a usage no object is held under (repeatable)
 .TP
 .BR \-explain "[\fIcode\fP]"
 Explain a diagnostic code: what it means, how to resolve it and the clause or
@@ -791,8 +791,8 @@ sysml \-validate \-strict model.sysml
 sysml \-self\-check model.sysml
 # \&...plus a rule package's constraints
 sysml \-self\-check\-package Acme::Rules m.sysml
-# Check every assertion about an object
-sysml \-instantiate car \-validate=car m.sysml
+# Check every assertion about a usage
+sysml \-validate=car m.sysml
 # Invoke a calculation
 sysml \-calc "Fall(3, 4)" model.sysml
 # Run an analysis case
@@ -820,21 +820,22 @@ sysml \-satisfy \-json model.sysml
 .RE
 .PP
 Check flags may be combined. \-validate=<object> checks every assertion about
-an object \-instantiate created and the objects it holds: an object named,
-#<id>, or a path such as car.engine. \-self\-check applies the OpenSysML
-SysMLValidation constraints to each reflectively classified element; underived
-reflective features are reported as unevaluated, not as violations.
-\-self\-check\-package adds the constraint defs of a package the loaded files
-declare to the same walk, as \-self\-check\-package Acme::ModelingRules: a
-rule is a constraint def whose first in parameter is typed by a SysML or KerML
-metaclass, and it applies to every element that metaclass conforms to.
-\-requirement and \-satisfy report beside each verdict the verdict of every
-verification case verifying the requirement. \-analysis takes arguments for
-the case's inputs and an object as its subject, as \-analysis "Pkg::Case(3.0)
-Pkg::part"; a verification case also reports the verdict its body produced.
-\-constraint and \-requirement take arguments for the element's in parameters
-and a subject the same way, as \-requirement "Pkg::Under(limit = 5)
-Pkg::part".
+an object and the objects it holds: an object named, #<id>, or a path such as
+car.engine. A usage no object is held under is instantiated first, as
+\-satisfy creates its subjects; a definition still needs \-instantiate.
+\-self\-check applies the OpenSysML SysMLValidation constraints to each
+reflectively classified element; underived reflective features are reported as
+unevaluated, not as violations. \-self\-check\-package adds the constraint
+defs of a package the loaded files declare to the same walk, as
+\-self\-check\-package Acme::ModelingRules: a rule is a constraint def whose
+first in parameter is typed by a SysML or KerML metaclass, and it applies to
+every element that metaclass conforms to. \-requirement and \-satisfy report
+beside each verdict the verdict of every verification case verifying the
+requirement. \-analysis takes arguments for the case's inputs and an object as
+its subject, as \-analysis "Pkg::Case(3.0) Pkg::part"; a verification case
+also reports the verdict its body produced. \-constraint and \-requirement
+take arguments for the element's in parameters and a subject the same way, as
+\-requirement "Pkg::Under(limit = 5) Pkg::part".
 .SH RUNNING ACTIONS AND STATE MACHINES
 .RS 2
 .nf
