@@ -144,6 +144,10 @@ func (fc *funcCompiler) held(x Expr, strict bool) (Expr, exactness, error) {
 		return nil, binary64, fc.unsupported("an if whose branches are a quantity of Real magnitude and one of exact Rational magnitude")
 	}
 	exact, err := fc.heldValue(x)
+	if heldExactly(exact) {
+		// A whole sum or product is held only below 2^53.
+		x = exactWiden(x)
+	}
 	return x, exact, err
 }
 
