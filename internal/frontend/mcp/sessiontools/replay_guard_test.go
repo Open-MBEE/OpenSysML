@@ -41,7 +41,7 @@ func TestAReplayScheduleReadsNoFileOutsideTheRoot(t *testing.T) {
 		res := call(t, cs, "session_run", args("kind", "action", "name", "Replayed::A", "schedule", "replay:"+path), nil)
 		refused("session_run(schedule replay:"+path+")", res)
 	}
-	// A `..` after a link out of the root is not followed through the link.
+	// A `..` is refused: after a link it leaves the link's target, not the directory spelled.
 	if err := os.Mkdir(filepath.Join(outside, "sub"), 0o750); err != nil {
 		t.Fatal(err)
 	}
