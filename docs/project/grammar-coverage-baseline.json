@@ -9,7 +9,7 @@
     },
     {
       "name": "extension-libraries",
-      "dir": "build/extension-libraries/OpenSysML Libraries",
+      "dir": "OpenSysML Libraries",
       "files": 22,
       "lines": 19564
     },

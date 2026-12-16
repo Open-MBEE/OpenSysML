@@ -28,7 +28,6 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
-	"github.com/Open-MBEE/OpenSysML/tools/referee/diff"
 )
 
 // Main is the grammar-coverage command; it returns the process exit status.
@@ -127,9 +126,6 @@ func measure(repoDir, grammarDir string, log io.Writer) (*Report, []*Grammar, er
 
 	lits, err := newLitTable(literals)
 	if err != nil {
-		return nil, nil, err
-	}
-	if _, err := diff.BundledLibraries(repoDir); err != nil {
 		return nil, nil, err
 	}
 	index, err := buildLiteralIndex(repoDir, evidenceRoots, lits)
