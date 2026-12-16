@@ -262,24 +262,18 @@ static inline sysml_integer sysml_nonzero(sysml_integer b) {
 	return b;
 }
 
-/* A value of a Real-typed feature: an Integer unless real is set. */
-typedef struct { bool real; sysml_integer i; sysml_real r; const char *source; } sysml_num;
+/* With real set, r holds the arithmetic value. A positive denominator
+   means i/den is the exact comparison value of a binding. */
+typedef struct { bool real; sysml_integer i; sysml_real r; sysml_integer den; } sysml_num;
 typedef struct { sysml_int len; const char *p; } sysml_str;
 /* A collection as a record or a closure keeps it, whatever its elements. */
 typedef struct { int8_t shape; sysml_int len; void *data; } sysml_kept;
 
-static inline sysml_num sysml_ni(sysml_integer i) { return (sysml_num){false, i, 0, NULL}; }
-static inline sysml_num sysml_nr(sysml_real r) { return (sysml_num){true, SYSML_I(0), r, NULL}; }
+static inline sysml_num sysml_ni(sysml_integer i) { return (sysml_num){false, i, 0, SYSML_I(0)}; }
+static inline sysml_num sysml_nr(sysml_real r) { return (sysml_num){true, SYSML_I(0), r, SYSML_I(0)}; }
 static inline sysml_real sysml_num_real(sysml_num n) { return n.real ? n.r : sysml_to_real(n.i); }
 
-/* A bound number keeps the input decimal or the literal's reduced fraction.
-   Only the comparison needs the exact terms. */
-static inline sysml_num sysml_bound(sysml_real r, const char *source) {
-	sysml_num n = sysml_nr(r);
-	if (r != 0) n.source = source;
-	return n;
-}
-
+/* Read a decimal argument or a literal's reduced fraction. */
 static void sysml_terms(const char *s, sysml_integer *num, sysml_integer *den) {
 	bool ok;
 	char *digits = sysml_alloc(strlen(s) + 1);
@@ -308,19 +302,35 @@ static void sysml_terms(const char *s, sysml_integer *num, sysml_integer *den) {
 	}
 }
 
+static inline sysml_num sysml_bound(sysml_real r, const char *source) {
+	sysml_num n = sysml_nr(r);
+	if (r != 0) sysml_terms(source, &n.i, &n.den);
+	return n;
+}
+
+static inline sysml_num sysml_bound_quot(sysml_integer a, sysml_integer b) {
+	sysml_real r = sysml_quot(a, b);
+	if (sysml_isign(b) < 0) { a = sysml_neg(a); b = sysml_neg(b); }
+	return (sysml_num){true, a, r, b};
+}
+
+static inline sysml_num sysml_neg_num(sysml_num n) {
+	n.i = sysml_neg(n.i);
+	if (n.real) n.r = -n.r;
+	return n;
+}
+
 static int sysml_bound_cmp(sysml_num a, sysml_num b) {
-	sysml_integer n, d, m, e;
-	sysml_terms(a.source, &n, &d);
-	if (!b.source) return b.real ? sysml_cmp_qr(n, d, b.r) : sysml_cmp_qi(n, d, b.i);
-	sysml_terms(b.source, &m, &e);
-	return sysml_icmp(sysml_mul_exact(n, e), sysml_mul_exact(m, d));
+	if (!b.real) return sysml_cmp_qi(a.i, a.den, b.i);
+	if (!sysml_isign(b.den)) return sysml_cmp_qr(a.i, a.den, b.r);
+	return sysml_icmp(sysml_mul_exact(a.i, b.den), sysml_mul_exact(b.i, a.den));
 }
 
 /* Orders two numbers exactly, whatever their kinds. */
 static inline int sysml_ncmp(sysml_num a, sysml_num b) {
-	if (a.source || b.source) {
+	if (sysml_isign(a.den) || sysml_isign(b.den)) {
 		sysml_mark mark = sysml_arena_mark();
-		int order = a.source ? sysml_bound_cmp(a, b) : -sysml_bound_cmp(b, a);
+		int order = sysml_isign(a.den) ? sysml_bound_cmp(a, b) : -sysml_bound_cmp(b, a);
 		sysml_arena_release(mark);
 		return order;
 	}
@@ -676,7 +686,7 @@ static sysml_real sysml_parse_real(const char *s, const char *name) {
 static sysml_num sysml_parse_num(const char *s, const char *name) {
 	if (sysml_int_notation(s)) return sysml_ni(sysml_parse_int(s, name));
 	sysml_real r = sysml_parse_real(s, name);
-	return sysml_bound(r, memcpy(sysml_alloc(strlen(s) + 1), s, strlen(s) + 1));
+	return sysml_bound(r, s);
 }
 
 static sysml_bool sysml_parse_bool(const char *s, const char *name) {
@@ -932,6 +942,9 @@ func (e *cEmitter) compact(kept []Var, mark string) {
 			e.linef("char *%s = sysml_save_text(%s, %s);", saved[i], cText(v), mark)
 			continue
 		case TypeInt, TypeNum:
+			if v.T.Concrete() == TypeNum {
+				e.linef("sysml_big *%s_den = sysml_save_big(%s.den, %s);", saved[i], cText(v), mark)
+			}
 			e.linef("sysml_big *%s = sysml_save_big(%s, %s);", saved[i], cWhole(v), mark)
 			continue
 		}
@@ -944,6 +957,9 @@ func (e *cEmitter) compact(kept []Var, mark string) {
 			e.linef("sysml_restore_text(&%s, %s);", cText(v), saved[i])
 			continue
 		case TypeInt, TypeNum:
+			if v.T.Concrete() == TypeNum {
+				e.linef("sysml_restore_big(&%s.den, %s_den);", cText(v), saved[i])
+			}
 			e.linef("sysml_restore_big(&%s, %s);", cWhole(v), saved[i])
 			continue
 		}
@@ -960,8 +976,8 @@ func cText(v Var) string {
 	return cLocal(v.Name)
 }
 
-// cWhole is the Integer an Integer or number variable holds; a Real number
-// and an unset variable hold zero there.
+// cWhole is the Integer an Integer or number variable holds; a bound Real
+// holds its numerator there.
 func cWhole(v Var) string {
 	name := cText(v)
 	if v.T.Concrete() == TypeNum {
@@ -1270,6 +1286,9 @@ func (e *cEmitter) unary(x Unary) string {
 	case ast.OpPos:
 		return operand
 	case ast.OpNeg:
+		if x.T == TypeNum {
+			return "sysml_neg_num(" + operand + ")"
+		}
 		if x.T == TypeInt {
 			return "sysml_neg(" + operand + ")"
 		}
@@ -1354,6 +1373,9 @@ func (e *cEmitter) strict(x Binary, l, r string) string {
 		}
 		return cUnsignedZero(x, fmt.Sprintf("sysml_finite(%s * %s)", l, r))
 	case ast.OpDiv:
+		if x.T == TypeNum {
+			return fmt.Sprintf("sysml_bound_quot(%s, %s)", l, r)
+		}
 		if operands == TypeInt {
 			return fmt.Sprintf("sysml_quot(%s, %s)", l, r)
 		}

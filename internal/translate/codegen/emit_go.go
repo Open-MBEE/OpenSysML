@@ -337,6 +337,21 @@ func sysmlBound(r float64, s string) sysmlNum {
 	return n
 }
 
+func sysmlNegNum(n sysmlNum) sysmlNum {
+	if !n.real {
+		return sysmlNI(sysmlNeg(n.i))
+	}
+	n.r = -n.r
+	if n.source != nil {
+		n.source = new(big.Rat).Neg(n.source)
+	}
+	return n
+}
+
+func sysmlBoundQuot(a, b sysmlInt) sysmlNum {
+	return sysmlNum{real: true, r: sysmlQuot(a, b), source: sysmlRatQuot(a, b)}
+}
+
 func (n sysmlNum) ratio() *big.Rat {
 	if n.source != nil {
 		return n.source
@@ -1102,6 +1117,9 @@ func (e *goEmitter) expr(x Expr) string {
 		case ast.OpPos:
 			return operand
 		case ast.OpNeg:
+			if x.T == TypeNum {
+				return "sysmlNegNum(" + operand + ")"
+			}
 			if x.T == TypeInt {
 				return "sysmlNeg(" + operand + ")"
 			}
@@ -1189,6 +1207,9 @@ func (e *goEmitter) binary(x Binary) string {
 		}
 		return goUnsignedZero(x, fmt.Sprintf("sysmlFinite(%s * %s)", l, r))
 	case ast.OpDiv:
+		if x.T == TypeNum {
+			return fmt.Sprintf("sysmlBoundQuot(%s, %s)", l, r)
+		}
 		if ints {
 			return fmt.Sprintf("sysmlQuot(%s, %s)", l, r)
 		}

@@ -16,6 +16,15 @@ func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, erro
 	if x, ok, err := fc.bindUnset(v, b, where, label); ok {
 		return x, err
 	}
+	// A Real bound to a quotient or an inexactly representable literal
+	// needs the original fraction as well as the rounded double.
+	if v.Type() == TypeReal && b.t == TypeReal && b.slot != nil {
+		_, x := stepped(v)
+		_, quotient := intQuotient(x)
+		if quotient || fc.exactness(v) == exactRational {
+			fc.c.widen(*b.slot)
+		}
+	}
 	switch ve := v.Type().Elem(); {
 	case b.t.Elem() == TypeReal && (ve == TypeInt || ve == TypeNum):
 		// An Integer written to a Real-typed feature stays an Integer.
@@ -25,7 +34,14 @@ func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, erro
 		fc.c.widen(*b.slot)
 		v = ToReal{X: v}
 	case b.t.Elem() == TypeNum && (ve == TypeInt || ve == TypeReal):
-		v = ToNum{X: v}
+		steps, x := stepped(v)
+		if q, ok := intQuotient(x); ok && ve == TypeReal {
+			// Evaluate each operand once, before the quotient is rounded.
+			q.T = TypeNum
+			v = restep(steps, q)
+		} else {
+			v = ToNum{X: v}
+		}
 	case b.t.IsFn() && ve.IsFn() && v.Type() != b.t && v.Type() != b.t.Elem():
 		// A write of other functions widens the feature to them too.
 		if !fnSubset(ve, b.t) {

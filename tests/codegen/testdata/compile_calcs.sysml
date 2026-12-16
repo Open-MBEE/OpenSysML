@@ -69,6 +69,18 @@ package Compiled {
 		in x : Real;
 		return : Boolean = 0.1 + 0.2 == 0.3 and 1 / 3 * 3 == 1 and a / 3 >= 2 and a * 1.0 + a == 2 * a and x < 0.1;
 	}
+	// A Real binding carries its source through negation and division.
+	calc def BoundNegative {
+		in x : Real;
+		return : Boolean = -x == -0.1 and -(-x) == x;
+	}
+	calc def BoundQuotient {
+		in a : Integer;
+		in b : Integer;
+		attribute x : Real = a / b;
+		attribute y : Real = 1/3;
+		return : Boolean = x == y and -x == -1/3 and x == 1/3;
+	}
 	// Distinct decimal inputs can occupy the same binary64 bucket.
 	calc def BoundNumbers {
 		in x : Real;

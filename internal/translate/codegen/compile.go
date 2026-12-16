@@ -112,7 +112,7 @@ func (c *Compiler) Compile(entry *symbols.Symbol, target Target) (*Program, erro
 	}
 }
 
-// widen records that slot s may hold an Integer.
+// widen records that slot s needs a number with its kind or exact source.
 func (c *Compiler) widen(s slot) {
 	if !c.nums[s] {
 		c.nums[s], c.widened = true, true
@@ -1550,13 +1550,6 @@ func (fc *funcCompiler) signOf(op ast.OperatorKind, x Expr) (Expr, error) {
 			kind = "function"
 		}
 		return Refusal{Operands: []Expr{x}, Parts: []string{fmt.Sprintf("type mismatch: unary '%s' requires numeric operand, got %s", op, kind)}, T: x.Type()}, nil
-	}
-	if x.Type() == TypeNum && op == ast.OpNeg {
-		return fc.split([]Expr{x}, func(v []Expr) Expr {
-			return ToNum{X: Unary{Op: ast.OpNeg, X: asInt(v[0]), T: TypeInt}}
-		}, func(v []Expr) Expr {
-			return ToNum{X: Unary{Op: ast.OpNeg, X: asReal(v[0]), T: TypeReal}}
-		}, TypeNum), nil
 	}
 	if op == ast.OpNeg && x.Type() == TypeReal {
 		return fc.rationalNeg(x), nil
