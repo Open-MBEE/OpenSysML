@@ -627,6 +627,22 @@ func (fc *funcCompiler) passQuantities(key specKey, params []paramDecl, args []A
 	return nil
 }
 
+// inheritQuantities passes the calc compiled as to the quantities calls
+// passed the member-less calc from, which compiles to it.
+func (c *Compiler) inheritQuantities(from, to specKey) error {
+	for s, t := range c.quantityArgs {
+		if s.key != from {
+			continue
+		}
+		at := slot{key: to, name: s.name}
+		if have, ok := c.quantityArgs[at]; ok && have != t {
+			return &UnsupportedError{Calc: c.name(to.sym), What: fmt.Sprintf("calls passing parameter %s both a %s and a %s: a compiled calc takes quantities of one unit and one kind of magnitude", s.name, have, t)}
+		}
+		c.quantityArgs[at] = t
+	}
+	return nil
+}
+
 // declareQuantity declares the body-local attribute s typed by the quantity
 // value type holds: its initializer fixes the unit it holds.
 func (fc *funcCompiler) declareQuantity(s lower.Declare, u *ast.Usage, holds *symbols.Symbol) ([]Stmt, error) {

@@ -472,6 +472,9 @@ func (c *Compiler) compileInheriting(sym *symbols.Symbol, body []ast.Node, rels 
 	if specKeyOf(sym, fargs) == c.entry {
 		c.entry = specKeyOf(parent, fargs)
 	}
+	if err := c.inheritQuantities(specKeyOf(sym, fargs), specKeyOf(parent, fargs)); err != nil {
+		return nil, err
+	}
 	fn, err := c.compileCalcWith(parent, fargs)
 	if err != nil {
 		return nil, err
