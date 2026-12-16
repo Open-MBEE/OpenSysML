@@ -332,8 +332,9 @@ func (m *CachedModel) impliedElementReader() *elementReader {
 // newElementReader builds a property reader over the model's symbols, its semantic model including
 // the implied relationships or leaving them out for every element alike.
 func (m *CachedModel) newElementReader(includeImplied bool) *elementReader {
-	documents := make([]elementids.Document, 0, len(m.Documents))
-	for _, doc := range m.Documents {
+	sources := m.graphDocuments()
+	documents := make([]elementids.Document, 0, len(sources))
+	for _, doc := range sources {
 		if doc != nil {
 			documents = append(documents, elementids.Document{File: doc.Source, Root: doc.Root, Unreadable: elementids.Unreadable(doc.Source, doc.ParseDiags)})
 		}

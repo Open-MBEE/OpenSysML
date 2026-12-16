@@ -14,6 +14,7 @@ import (
 // DiagnosticsInput names the model whose diagnostics are reported.
 type DiagnosticsInput struct {
 	ModelInput
+	UserLibrary bool     `json:"userLibrary,omitempty" jsonschema:"report diagnostics of the configured user library instead of a project, optionally in strictConformance mode"`
 	DisableLint []string `json:"disableLint,omitempty" jsonschema:"lints left out of the diagnostics, by code (sysml -disable-lint): undeclared-signal, deferred-keeper-unmarked, rounded-real-literal, unused-definition, missing-doc, naming-convention or empty-enum"`
 	EnableLint  []string `json:"enableLint,omitempty" jsonschema:"opt-in lints kept in the diagnostics, by code (sysml -enable-lint): rounded-real-literal, unused-definition, missing-doc, naming-convention or empty-enum; off unless named, disableLint wins"`
 }
@@ -27,14 +28,23 @@ func (g *group) registerDiagnostics(s *mcp.Server) {
 			"DiagnosticsResponse as protojson writes it.",
 		Annotations: toolkit.ReadOnly("Report diagnostics"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in DiagnosticsInput) (*mcp.CallToolResult, Result, error) {
-		m, err := g.resolve(ctx, in.ModelInput)
-		if err != nil {
-			return nil, nil, err
+		var m model
+		if in.UserLibrary {
+			if in.ModelHash != "" || len(in.Paths)+len(in.Sources) > 0 {
+				return nil, nil, argumentError("choose userLibrary or a project")
+			}
+		} else {
+			resolved, err := g.resolve(ctx, in.ModelInput)
+			if err != nil {
+				return nil, nil, err
+			}
+			m = resolved
 		}
 		req := &pb.DiagnosticsRequest{}
 		if err := unmarshal(in, m.hash, req); err != nil {
 			return nil, nil, err
 		}
+		req.StrictConformance = in.UserLibrary && in.StrictConformance
 		resp, err := g.svc.GetDiagnostics(ctx, req)
 		if err != nil {
 			return nil, nil, toolError(err)

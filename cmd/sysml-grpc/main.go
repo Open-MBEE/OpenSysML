@@ -128,6 +128,9 @@ func main() {
 	if opts.fileRoot != "" {
 		serving = append(serving, sysmlgrpc.ConfineFilesTo(opts.fileRoot))
 	}
+	if opts.userLibraryPath != "" {
+		serving = append(serving, sysmlgrpc.WithUserLibraryPath(opts.userLibraryPath))
+	}
 	var svc *sysmlgrpc.Service
 	if len(unavailable) == 0 {
 		svc, err = sysmlgrpc.NewService(opts.cacheSize, info.Version, serving...)

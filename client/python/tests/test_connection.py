@@ -380,9 +380,12 @@ def private_child(monkeypatch):
     monkeypatch.setattr(grpc, "insecure_channel", Mock())
     calls = []
 
-    def start(child):
+    def start(children):
+        child_queue = iter(children if isinstance(children, (list, tuple)) else [children])
+
         def popen(args, **kwargs):
             calls.append((args, kwargs))
+            child = next(child_queue)
             child.args = args
             return child
 
@@ -408,6 +411,103 @@ def test_a_private_child_is_given_a_port_rather_than_sent_to_one(private_child):
     ]
     assert kwargs["stdin"] is subprocess.PIPE
     assert kwargs["start_new_session"] is True
+
+
+def test_a_private_child_receives_the_user_library_path(private_child, tmp_path):
+    calls = private_child(_FakeChild(stdout=b"127.0.0.1:34567\n"))
+    library = tmp_path / "library"
+    library.mkdir()
+
+    with Connection(user_library_path=library):
+        pass
+
+    assert calls[0][0][-2:] == ["--user-library-path", os.fspath(library)]
+
+
+def test_a_user_library_child_gets_a_private_token_shared_by_its_connections(
+    private_child, tmp_path, monkeypatch,
+):
+    from opensysml.connection import TOKEN_ENV
+
+    monkeypatch.setenv(TOKEN_ENV, "external-token")
+    calls = private_child(_reporting_child())
+    library = tmp_path / "library"
+    library.mkdir()
+
+    with Connection(user_library_path=library) as first, Connection(
+        user_library_path=library
+    ) as second:
+        token = first._private.token
+        assert token and len(token) >= 32
+        assert token != "external-token"
+        assert first._private is second._private
+        assert first._token == second._token == token
+
+    args, kwargs = calls[0]
+    assert kwargs["env"][TOKEN_ENV] == token
+    assert "external-token" not in kwargs["env"].values()
+    assert token not in args
+
+
+def test_distinct_private_library_services_get_distinct_tokens(
+    private_child, tmp_path,
+):
+    calls = private_child([_reporting_child(), _reporting_child()])
+    first_library = tmp_path / "first"
+    second_library = tmp_path / "second"
+    first_library.mkdir()
+    second_library.mkdir()
+
+    with Connection(user_library_path=first_library) as first, Connection(
+        user_library_path=second_library
+    ) as second:
+        assert first._private is not second._private
+        assert first._private.token != second._private.token
+
+    assert len(calls) == 2
+
+
+def test_a_private_child_without_a_user_library_keeps_legacy_token_handling(
+    private_child, monkeypatch,
+):
+    from opensysml.connection import TOKEN_ENV
+
+    monkeypatch.setenv(TOKEN_ENV, "external-token")
+    calls = private_child(_reporting_child())
+
+    with Connection() as conn:
+        assert conn._token == "external-token"
+
+    args, kwargs = calls[0]
+    assert TOKEN_ENV not in kwargs["env"]
+    assert "external-token" not in args
+
+
+def test_a_private_child_uses_the_user_library_environment(private_child, tmp_path, monkeypatch):
+    library = tmp_path / "environment-library"
+    library.mkdir()
+    monkeypatch.setenv("OPENSYSML_USER_LIBRARY_PATH", os.fspath(library))
+    calls = private_child(_FakeChild(stdout=b"127.0.0.1:34567\n"))
+
+    with Connection():
+        pass
+
+    assert calls[0][0][-2:] == ["--user-library-path", os.fspath(library)]
+
+
+def test_empty_path_does_not_inherit_a_library_without_auth(private_child, monkeypatch):
+    monkeypatch.setenv("OPENSYSML_USER_LIBRARY_PATH", "environment-library")
+    calls = private_child(_reporting_child())
+    with Connection(user_library_path=""):
+        pass
+    args, kwargs = calls[0]
+    assert "--user-library-path" not in args
+    assert "OPENSYSML_USER_LIBRARY_PATH" not in kwargs["env"]
+
+
+def test_a_user_library_path_is_rejected_for_an_external_service():
+    with pytest.raises(ValueError, match="private service"):
+        Connection("localhost:50123", auto_start=False, user_library_path="library")
 
 
 def test_a_child_that_serves_nothing_is_reported_not_dialled(private_child):

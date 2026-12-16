@@ -191,6 +191,15 @@ func (m *CachedModel) Semantics() (*runtime.Model, error) {
 	return model, nil
 }
 
+// The graph and its ID readers need identical source order. The library's
+// diagnostic model already holds its documents directly.
+func (m *CachedModel) graphDocuments() []*CachedDocument {
+	if library, ok := m.Library.(*userLibrarySource); ok && m.Index.Base() != nil {
+		return slices.Concat(library.documents, m.Documents)
+	}
+	return m.Documents
+}
+
 // Primary is the document a model is named by: the only one of a single-document
 // model, and the first named of a multi-document one, whose root namespace is
 // where a name with nothing else to resolve against is looked up.
@@ -250,6 +259,9 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 		m.symCtx.Positional = symbolfacts.NewPositional(m.Index, m.positionalDocuments)
 		if m.Library != nil {
 			m.symCtx.Positional.WithLibrary(m.Library.Read)
+			if combined, ok := m.Library.(*userLibrarySource); ok {
+				m.symCtx.Positional.WithShared(combined.positions)
+			}
 		}
 		m.symCtx.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
 		m.symCtx.LibraryName = elementform.LibraryName

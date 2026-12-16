@@ -510,8 +510,9 @@ func (e *queryEval) identity(sym *symbols.Symbol) string {
 // conversion made on first use and shared by every query of the model.
 func (m *CachedModel) elementIDReader() *export.ElementIDReader {
 	m.elementIDsOnce.Do(func() {
-		documents := make([]export.ElementIDDocument, 0, len(m.Documents))
-		for _, doc := range m.Documents {
+		sources := m.graphDocuments()
+		documents := make([]export.ElementIDDocument, 0, len(sources))
+		for _, doc := range sources {
 			if doc != nil {
 				documents = append(documents, export.ElementIDDocument{File: doc.Source, Root: doc.Root, ParseDiags: doc.ParseDiags})
 			}

@@ -369,7 +369,12 @@ description, read by the agent, says what every argument does.
 No two groups share a tool name: the `lsp` group's `workspace_diagnostics`, `render_view` and
 `render_document` work on a document of the workspace, the `runtime` group's `diagnostics`,
 `render_model_view` and `render_model_document` on a model given as `paths`, inline `sources` or
-a `modelHash`. Every server also serves `tool_catalog`, which
+a `modelHash`. Set `-user-library-path` or `OPENSYSML_USER_LIBRARY_PATH` at startup
+to load a [shared library](wire-contract.md#shared-user-library) for the runtime
+group. All clients of that runtime can read the library. Restart to pick up edits.
+When `server_info` reports `userLibraryConfigured`, `diagnostics` also
+accepts `userLibrary: true` in place of a project, with optional `strictConformance`.
+Every server also serves `tool_catalog`, which
 answers this catalogue — each tool's group, the [scope](#scopes) a caller needs, the `sysml-grpc`
 RPC or `sysml` flag it stands for and a one-line summary — narrowed to the groups served, so an
 agent can discover the surface without this page.

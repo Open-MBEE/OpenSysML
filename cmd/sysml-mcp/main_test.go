@@ -312,3 +312,15 @@ func TestOIDCAudienceIsTheAdvertisedResource(t *testing.T) {
 		}
 	}
 }
+
+func TestUserLibrarySetting(t *testing.T) {
+	t.Setenv("OPENSYSML_USER_LIBRARY_PATH", "environment")
+	fs := flag.NewFlagSet(mcpCommand, flag.ContinueOnError)
+	opts := registerFlags(fs)
+	if opts.userLibraryPath != "environment" {
+		t.Fatal("missing library default")
+	}
+	if err := fs.Parse([]string{"-user-library-path", "explicit"}); err != nil || opts.userLibraryPath != "explicit" {
+		t.Fatalf("library flag: %q, %v", opts.userLibraryPath, err)
+	}
+}

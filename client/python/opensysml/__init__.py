@@ -53,6 +53,7 @@ from opensysml.capabilities import (
     CAPABILITY_CONVERT_PROJECTION,
     CAPABILITY_PARSE_SOURCES_AFFECTED,
     CAPABILITY_PARSE_SOURCES_KEEP,
+    CAPABILITY_USER_LIBRARY,
     CAPABILITY_RENDER_DOCUMENT_FILE_NAME,
     CAPABILITY_RENDER_NODE_SHAPE,
     CAPABILITY_RENDER_VIEW_ROLES,
@@ -190,6 +191,7 @@ __all__ = [
     "CAPABILITY_CONVERT_COMPACT", "CAPABILITY_CONVERT_CHECK_DIAGNOSTICS",
     "CAPABILITY_CONVERT_PROJECTION", "Projection",
     "CAPABILITY_PARSE_SOURCES_AFFECTED", "CAPABILITY_PARSE_SOURCES_KEEP",
+    "CAPABILITY_USER_LIBRARY",
     "CAPABILITY_RENDER_DOCUMENT_FILE_NAME",
     "ModelError", "ModelFileNotFoundError", "ModelNotFoundError",
     "ServiceError", "ServiceTimeoutError", "SigstoreUnavailableError", "StaleServiceError",
@@ -341,7 +343,7 @@ def load(file_path, host='localhost', port=None, strict=False,
 
 
 def connect(host='localhost', port=None, auto_start=True, version=None,
-            require_capabilities=None, token=None):
+            require_capabilities=None, token=None, user_library_path=None):
     """Create a new connection to sysml-grpc service.
     
     Convenience function that creates a new Connection instance.
@@ -362,6 +364,8 @@ def connect(host='localhost', port=None, auto_start=True, version=None,
             must report, checked at connect time
         token (str, optional): Bearer token every call carries, for a service
             that requires one; defaults to $OPENSYSML_GRPC_TOKEN
+        user_library_path (str or os.PathLike, optional): Directory supplied
+            only when this connection starts a private service
     
     Returns:
         Connection: New connection instance
@@ -380,6 +384,7 @@ def connect(host='localhost', port=None, auto_start=True, version=None,
     return Connection(
         host, port, auto_start=auto_start, version=version,
         require_capabilities=require_capabilities, token=token,
+        user_library_path=user_library_path,
     )
 
 

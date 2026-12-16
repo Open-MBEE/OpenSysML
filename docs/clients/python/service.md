@@ -6,6 +6,39 @@ interpreter and stops it when the last connection closes or the interpreter
 exits. The module-level functions share a lazy connection; explicit
 `Connection` objects are caller-owned.
 
+## Sharing a user library
+
+A private service can load a directory of SysML and KerML definitions once.
+For example, save `package PartsDemo { part def Motor; }` in `definitions/motor.sysml`.
+Send only the project documents in each request.
+
+```python
+from opensysml import Connection
+
+with Connection(user_library_path="definitions") as service:
+    for finding in service.diagnostics(user_library=True):
+        print(finding)
+    project = service.parse_sources([
+        ("project.sysml", "package Demo { part motor : PartsDemo::Motor; }")
+    ])
+    print(project.get("Demo::motor").id)
+```
+
+The service scans subdirectories and uses relative names such as
+`drive/motor.sysml`. Keep those names distinct from project files. Library
+documents must resolve on their own. A project that changes a library binding
+is refused. Inherited user members appear with `children(inherited=True)`.
+Set `library=True` to include standard members as well. Graph exports include
+the user definitions just as a combined parse would. Configure a separate
+service for each group of clients allowed to read those definitions.
+
+The service reads the directory at startup. Close all connections sharing that
+child before starting it again to load edits. For an existing server, the
+operator sets `--user-library-path` or `OPENSYSML_USER_LIBRARY_PATH` on the
+server. Connect without a path. Check `service.server_info().user_library_configured`
+and use `service.diagnostics(user_library=True, strict_conformance=True)` for
+a strict project's library diagnostics.
+
 ## Binary resolution
 
 When it needs to start a service, the client resolves an executable in this
@@ -90,8 +123,10 @@ a caller-managed service. A service other machines reach requires a bearer
 token: pass `token=` (or set `$OPENSYSML_GRPC_TOKEN`) and every call carries it
 as `authorization: Bearer` metadata; a wrong or missing one raises
 `AuthenticationError`, a `ConnectionError`. The client never stops such a service. A private
-child needs no token and is started without `$OPENSYSML_GRPC_TOKEN` in its environment. A managed
-service is checked with `GetServerInfo` against any requested release and
+child with a user library gets a fresh bearer token at startup. Connections
+sharing the child use that token automatically. A child without a user library
+starts without a token. Neither child inherits a remote service's token.
+A managed service is checked with `GetServerInfo` against any requested release and
 capabilities, but is neither replaced nor stopped to satisfy the check.
 
 ### No orphans
