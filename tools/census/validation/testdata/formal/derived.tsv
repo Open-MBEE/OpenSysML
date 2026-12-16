@@ -43,3 +43,5 @@ deriveViewpointDefinitionViewpointStakeholder	ViewpointDefinition::viewpointStak
 deriveViewpointUsageViewpointStakeholder	ViewpointUsage::viewpointStakeholder	cases.sysml	ViewpointUsage	[PartUsage]
 deriveWhileLoopActionUsageUntilArgument	WhileLoopActionUsage::untilArgument	controls.sysml	WhileLoopActionUsage	OperatorExpression
 deriveWhileLoopActionUsageWhileArgument	WhileLoopActionUsage::whileArgument	controls.sysml	WhileLoopActionUsage	OperatorExpression
+deriveAllocationDefinitionAllocation	AllocationDefinition::allocation	allocations.sysml	AllocationDefinition	[AllocationUsage]
+deriveRenderingDefinitionRendering	RenderingDefinition::rendering	allocations.sysml	RenderingDefinition	[RenderingUsage,  Views::Rendering::self,  Views::Rendering::subrenderings]

@@ -23,6 +23,7 @@ ActionUsage::nestedTransition	5	symbol-45
 ActionUsage::occurrenceDefinition	278	symbol-41
 ActionUsage::parameter	84	symbol-27
 ActionUsage::type	275	symbol-19
+AllocationDefinition::allocation	1	symbol-45
 AllocationDefinition::ownedAllocation	1	symbol-45
 AllocationDefinition::relatedType	4	symbol-45
 AllocationDefinition::sourceType	4	symbol-45
@@ -551,6 +552,7 @@ ReferenceUsage::type	3537	symbol-19
 ReferenceUsage::usage	3	symbol-50
 RenderingDefinition::ownedRendering	1	symbol-45
 RenderingDefinition::ownedView	1	symbol-45
+RenderingDefinition::rendering	1	symbol-45
 RenderingUsage::nestedView	1	symbol-45
 RenderingUsage::renderingDefinition	29	symbol-45
 RequirementConstraintMembership::ownedMemberName	2	symbol-47
