@@ -47,6 +47,11 @@ def suspended(private_binary):
         process = psutil.Process(connection._private.process.pid)
         process.suspend()
         held.append(process)
+        # The stop is not in effect when the signal is sent: a call made at once can still be answered.
+        deadline = time.monotonic() + 10
+        while process.status() != psutil.STATUS_STOPPED and time.monotonic() < deadline:
+            time.sleep(0.001)
+        assert process.status() == psutil.STATUS_STOPPED
 
     yield suspend
     for process in held:
