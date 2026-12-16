@@ -184,7 +184,7 @@ func TestPilotRecordsDigestIsTheSumOfItsLines(t *testing.T) {
 	if got := sum(base, ours, theirs); got != both {
 		t.Errorf("base ^ ours ^ theirs = %s, want the digest of both rules %s", got, both)
 	}
-	if moved := pilotRecordsDigest(root(map[string]RuleCounts{"A::x": second, "B::y": first})); moved == both {
+	if pilotRecordsDigest(root(map[string]RuleCounts{"A::x": second, "B::y": first})) == both {
 		t.Error("two rules that swapped their counts digest as before")
 	}
 }

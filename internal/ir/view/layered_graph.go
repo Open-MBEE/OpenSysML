@@ -92,6 +92,7 @@ func (g LayeredGraph) Graph() (layout.Graph, error) {
 		// A chain of parents longer than the nodes there are runs round a cycle.
 		at, steps := node.Parent, 0
 		for ; nodes[at] != nil && steps <= len(g.Nodes); at, steps = sizes[at].Parent, steps+1 {
+			// The walk is the loop's header: it stops at a root or past the node count.
 		}
 		if nodes[at] != nil {
 			return layout.Graph{}, fmt.Errorf("layout node %q is nested in itself", node.ID)

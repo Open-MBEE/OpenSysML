@@ -70,7 +70,7 @@ func (s *archiveSource) List() []string {
 	for _, a := range s.archives {
 		base := filepath.Base(a.Path)
 		for _, name := range a.Names() {
-			if strings.HasSuffix(name, ".kerml") || strings.HasSuffix(name, ".sysml") {
+			if isModelFile(name) {
 				out = append(out, filepath.Join(base, filepath.FromSlash(name)))
 			}
 		}
