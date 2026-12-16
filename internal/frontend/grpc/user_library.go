@@ -130,10 +130,12 @@ func analyzeUserLibrary(standard func() *symbols.Index, idx *symbols.Index, src 
 	text := documentSourceText(model.Documents, src)
 	batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: text, Record: true}
 	result.gathers = batch.Gathers
-	passes.PrepareBatch(idx, batch)
+	uses := make(symbols.SegmentUses)
+	observed := idx.RecordingSegmentUses(uses)
+	passes.PrepareBatch(observed, batch)
 	reads := make(map[string]*resolve.Reads, len(docs))
 	for _, d := range model.Documents {
-		d.Unfiltered, reads[d.Source.Name()], _ = passes.AnalyzeInBatch(d.Source.Name(), d.Source.Kind(), d.Root, d.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx, ModelHygiene: true, UnusedDefinitions: true}, batch)
+		d.Unfiltered, reads[d.Source.Name()], _ = passes.AnalyzeInBatch(d.Source.Name(), d.Source.Kind(), d.Root, d.Diagnostics, observed, passes.Options{Conformance: mode, Context: ctx, ModelHygiene: true, UnusedDefinitions: true}, batch)
 		d.Diagnostics = passes.WithoutLints(d.Unfiltered, nil, nil)
 		if slices.ContainsFunc(d.Diagnostics, diag.Diagnostic.Blocking) {
 			clean = false
@@ -143,7 +145,7 @@ func analyzeUserLibrary(standard func() *symbols.Index, idx *symbols.Index, src 
 	if !clean {
 		return result
 	}
-	result.bindings = newUserLibraryBindingCheck(standard, docs, mode, text, idx, reads)
+	result.bindings = newUserLibraryBindingCheck(standard, docs, mode, text, idx, reads, uses)
 	return result
 }
 

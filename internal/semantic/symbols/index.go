@@ -178,6 +178,7 @@ type Index struct {
 	// its first write since the last TakeChanges (noteBefore).
 	changesBefore map[string]registration
 	reads         ReadRecorder
+	segmentUses   SegmentUses
 	// registeredOnly marks the view name lookup reads on behalf of LookupQualified,
 	// which answers with registered names alone.
 	registeredOnly bool
@@ -1404,7 +1405,7 @@ func (idx *Index) namedByShort(stated *statedNames, name string) bool {
 	if len(stated.named) == 0 {
 		return false
 	}
-	idx.readSegment(name)
+	idx.readSegmentFor(name, alternateName)
 	short := func(fqn string) bool {
 		return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool {
 			_, ok := shortNamed(sym)
@@ -1427,7 +1428,7 @@ func (idx *Index) namedByShort(stated *statedNames, name string) bool {
 func (walk *lookupWalk) aliased(idx *Index) bool {
 	if walk.aliases == 0 {
 		walk.aliases = -1
-		idx.readSegment(walk.name)
+		idx.readSegmentFor(walk.name, alternateName)
 		if idx.anySegmentName(walk.name, func(fqn string) bool {
 			return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool { return sym.Kind == SymbolAlias })
 		}) {
@@ -2971,7 +2972,7 @@ func (idx *Index) ShortNamed(name string) bool {
 	if name == "" {
 		return false
 	}
-	idx.readSegment(name)
+	idx.readSegmentFor(name, alternateName)
 	generation := idx.generation.get()
 	if v, ok := cachedAt(idx, generation, func() (bool, bool) {
 		v, ok := idx.members.shortNamed[name]
@@ -3010,6 +3011,9 @@ func (idx *Index) shortNamedScan(name string) bool {
 // NamesSeveral reports whether name may name more than one element: several are
 // registered under it as a last segment, or one may carry it as a short name.
 func (idx *Index) NamesSeveral(name string) bool {
+	if idx.segmentUses != nil {
+		idx.segmentUses[name] |= multipleNames
+	}
 	if idx.ShortNamed(name) {
 		return true
 	}

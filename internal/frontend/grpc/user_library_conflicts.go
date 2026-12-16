@@ -29,14 +29,17 @@ type userLibraryBindingCheck struct {
 	baseline        []userLibraryDocumentBindings
 	localLibrary    bool
 	names, segments map[string]bool
+	segmentUses     symbols.SegmentUses
 }
 
-func newUserLibraryBindingCheck(standard func() *symbols.Index, docs []*CachedDocument, mode diag.ConformanceMode, text source.Lookup, combined *symbols.Index, passReads map[string]*resolve.Reads) *userLibraryBindingCheck {
+func newUserLibraryBindingCheck(standard func() *symbols.Index, docs []*CachedDocument, mode diag.ConformanceMode, text source.Lookup, combined *symbols.Index, passReads map[string]*resolve.Reads, uses symbols.SegmentUses) *userLibraryBindingCheck {
 	check := &userLibraryBindingCheck{standard: standard, combined: combined, docs: slices.Clone(docs), mode: mode}
 	slices.SortFunc(check.docs, compareUserLibraryDocuments)
 	check.names, check.segments = map[string]bool{}, map[string]bool{}
+	check.segmentUses = uses
+	observed := combined.RecordingSegmentUses(uses)
 	for _, doc := range check.docs {
-		sites, bindingReads := collectUserLibraryBindings(doc, combined, text)
+		sites, bindingReads := collectUserLibraryBindings(doc, observed, text)
 		recorded := []*resolve.Reads{passReads[doc.Source.Name()], bindingReads}
 		check.baseline = append(check.baseline, userLibraryDocumentBindings{sites: sites, reads: recorded})
 		for _, reads := range recorded {
@@ -275,7 +278,7 @@ func (c *userLibraryBindingCheck) changesStayInNamespaces(idx *symbols.Index, ch
 	for name := range changes.Names {
 		// Only recorded reads warrant resolving a name. Private imports
 		// are invisible to suffix searches from outside the package.
-		relevant := c.names[name] || c.segments[symbols.LastSegment(name)]
+		relevant := c.names[name] || (c.segments[symbols.LastSegment(name)] && !c.segmentUses.UnaffectedByAddition(c.combined, idx, name))
 		if !relevant || len(idx.LookupQualified(name)) == 0 {
 			delete(changes.Names, name)
 		}

@@ -113,3 +113,30 @@ func bindingCheckDocument(t *testing.T, name, notation string) *CachedDocument {
 	}
 	return newCachedDocument(parsed.root, sf, parsed.diagnostics, parser.AsDiagnostics(parsed.diagnostics, parsed.warnings), nil)
 }
+
+func TestUserLibraryBindingCheckRepeatedLocalNames(t *testing.T) {
+	const library = `library package Lib {
+  private import ScalarValues::*;
+  part def Base { attribute count : Integer; }
+  constraint def Limit { in actual : Real; in limit : Real; actual >= limit }
+  requirement def Need {
+   subject unit : Base;
+   require constraint { Limit(actual = unit.count, limit = 1) }
+  }
+ }`
+	srv := userLibraryService(t, "lib.sysml", library)
+	for _, analysis := range srv.userLibrary.analyses {
+		check := analysis.bindings
+		if check == nil {
+			t.Fatalf("invalid library: %v", analysis.model.Documents[0].Diagnostics)
+		}
+		project := bindingCheckDocument(t, "project.sysml", strings.Replace(library, "library package Lib", "package Project", 1))
+		docs := []*CachedDocument{project}
+		if ok, err := check.canReuse(context.Background(), docs); err != nil || !ok {
+			t.Fatalf("repeated local names should reuse the analysis: %v, %v", ok, err)
+		}
+		if findings, err := check.compare(context.Background(), docs, nil); err != nil || len(findings) != 0 {
+			t.Fatalf("full comparison disagrees: %v, %v", findings, err)
+		}
+	}
+}
