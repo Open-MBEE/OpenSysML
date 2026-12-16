@@ -687,10 +687,9 @@ expression answers the same value. A redefinition written as a chain (`:>> axle.
 gives the feature it reaches a value in the context declaring it, and is read there. An attribute of a
 structured type is read through, attribute by attribute (`Holder::v.x`), and so is a part or
 attribute bound to objects, across all of them (`part w : Wheel = spare;` reads `Car::w.d`). A part holding several objects reads as the sequence of their
-values; when they are of different types, what the part's declared type holds is read across all
-of them and what a subtype adds across the objects of that subtype (`part w : Wheel[2] = (new
-Wheel(), new Geared());` reads `Car::w.d` from both and `Car::w.ratio` from the `Geared` one),
-which `-e` — a chain reading every object — refuses with `Wheel has no member ratio`. Behaviors (actions, states, calculations, constraints, requirements, cases) are not
+values; when they do not all hold the same features, each feature is read once, across the objects
+that hold it (`part w : Wheel[2] = (new Wheel(), new Geared());` reads `Car::w.d` from both and
+`Car::w.ratio` from the `Geared` one), which `-e` — a chain reading every object — refuses with `Wheel has no member ratio`. Behaviors (actions, states, calculations, constraints, requirements, cases) are not
 contexts: their features hold values only while they run, which `-calc`, `-action` and the other
 checks do. Library declarations are not read, nor is a variation no variant is selected for
 or a referential (`ref`) feature, which hold no object of their own to read.

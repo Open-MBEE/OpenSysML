@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"slices"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -205,8 +206,23 @@ type modelWalk struct {
 	stopped bool
 	// err is why the walk ended before the structure was read through.
 	err error
-	// only are the members read of the type the walk starts at, when not all of them.
-	only []modelMember
+	// only names the one member read of the types the walk starts at, when not all.
+	only string
+	// seen are the paths read so far by a walk starting at objects of different
+	// shapes, which reads each once across them; nil for any other walk.
+	seen map[string]struct{}
+}
+
+// alreadyRead reports, and records, that path was read from another shape of the
+// objects the walk starts at.
+func (w *modelWalk) alreadyRead(path []string) bool {
+	if w.seen == nil {
+		return false
+	}
+	key := strings.Join(path, "\x00")
+	_, seen := w.seen[key]
+	w.seen[key] = struct{}{}
+	return seen
 }
 
 // modelMember is one feature of a type on the walk, as the object reached there holds it.
@@ -292,7 +308,7 @@ func (w *modelWalk) features(typ *symbols.Symbol, path []string, onPath []*symbo
 			return
 		}
 		member := &members[i]
-		if len(path) == 0 && w.only != nil && !slices.ContainsFunc(w.only, func(m modelMember) bool { return m.feat.Name == member.feat.Name }) {
+		if len(path) == 0 && w.only != "" && member.feat.Name != w.only {
 			continue
 		}
 		at := append(slices.Clone(path), member.feat.Name)
@@ -303,6 +319,9 @@ func (w *modelWalk) features(typ *symbols.Symbol, path []string, onPath []*symbo
 		}
 		switch {
 		case member.valued():
+			if w.alreadyRead(at) {
+				continue
+			}
 			w.bound(at, onPath, member, below)
 		case member.composes():
 			below(member.composite, pendingBelow(carry, member))
@@ -314,7 +333,7 @@ func (w *modelWalk) features(typ *symbols.Symbol, path []string, onPath []*symbo
 // objects it is bound to, an attribute's or a part's, are read through by below.
 func (w *modelWalk) bound(path []string, onPath []*symbols.Symbol, member *modelMember, below func(*symbols.Symbol, []pendingRedefinition)) {
 	read, spent := w.eval(path, member.feat.Symbol)
-	if read.Err == nil && w.boundObjects(path, onPath, read.Value, member, below) {
+	if read.Err == nil && w.boundObjects(path, onPath, read.Value, below) {
 		return
 	}
 	// A part is no value to report: only what failed to bind it is.
@@ -323,79 +342,112 @@ func (w *modelWalk) bound(path []string, onPath []*symbols.Symbol, member *model
 	}
 }
 
-// boundGroup are the objects of one type among those a feature is bound to.
-type boundGroup struct {
+// boundShape is one shape among the objects a feature is bound to: a type and the
+// nested redefinitions reaching it, with the members an object of it holds.
+type boundShape struct {
 	typ     *symbols.Symbol
 	pending []pendingRedefinition
-	objects []Value
+	members []modelMember
 }
 
-// boundObjects reads through the objects value holds, a chain reading across them:
-// by their own type when they share one, else by the type member declares for what
-// they all hold and then by each type among them for what only its objects hold.
-// Not read when value holds anything but objects, or objects with no member to read.
-func (w *modelWalk) boundObjects(path []string, onPath []*symbols.Symbol, value Value, member *modelMember, below func(*symbols.Symbol, []pendingRedefinition)) bool {
-	var groups []boundGroup
-	for _, elem := range elementsOf(value) {
+// boundObjects reads through the objects value holds, reached by path, a chain
+// reading across them: by their own features when they hold the same ones, else
+// feature by feature, each read once across the objects holding it. Not read when
+// value holds anything but objects, or objects with no member to read.
+func (w *modelWalk) boundObjects(path []string, onPath []*symbols.Symbol, value Value, below func(*symbols.Symbol, []pendingRedefinition)) bool {
+	var shapes []boundShape
+	elems := elementsOf(value)
+	// shaped is the shape of each object, by its place among shapes.
+	shaped := make([]int, len(elems))
+	held := false
+	for i, elem := range elems {
 		inst := w.ctx.instances[elem.Instance]
 		if elem.Kind != ValInstance || inst == nil {
 			return false
 		}
-		at := slices.IndexFunc(groups, func(g boundGroup) bool { return g.typ == inst.Type })
+		at := slices.IndexFunc(shapes, func(shape boundShape) bool { return sameShape(shape, inst) })
 		if at < 0 {
-			groups = append(groups, boundGroup{typ: inst.Type, pending: inst.nested})
-			at = len(groups) - 1
+			shape := boundShape{typ: inst.Type, pending: inst.nested}
+			if shape.typ != nil {
+				shape.members, _ = w.members(shape.typ, shape.pending)
+			}
+			held = held || len(shape.members) > 0
+			shapes = append(shapes, shape)
+			at = len(shapes) - 1
 		}
-		groups[at].objects = append(groups[at].objects, elem)
+		shaped[i] = at
 	}
-	holds := func(typ *symbols.Symbol, pending []pendingRedefinition) []modelMember {
-		if typ == nil {
-			return nil
-		}
-		held, _ := w.members(typ, pending)
-		return held
-	}
-	switch len(groups) {
-	case 0:
+	if !held {
 		return false
-	case 1:
-		if len(holds(groups[0].typ, groups[0].pending)) == 0 {
-			return false
-		}
-		below(groups[0].typ, groups[0].pending)
+	}
+	if len(shapes) == 1 {
+		below(shapes[0].typ, shapes[0].pending)
 		return true
 	}
-	shared := holds(member.feat.Type, nil)
-	read := len(shared) > 0
-	if read {
-		below(member.feat.Type, nil)
+	var read []string
+	for i := range shapes {
+		for j := range shapes[i].members {
+			name := shapes[i].members[j].feat.Name
+			if w.stopped {
+				return true
+			}
+			if slices.Contains(read, name) {
+				continue
+			}
+			read = append(read, name)
+			w.acrossHolders(path, onPath, shapes, elems, shaped, name)
+		}
 	}
-	for _, group := range groups {
-		if w.stopped {
+	return true
+}
+
+// acrossHolders reads the feature called name, and what it composes, from the
+// objects that hold it, in their order, each value named by the path reaching them;
+// objects[i] is of shapes[shaped[i]].
+func (w *modelWalk) acrossHolders(path []string, onPath []*symbols.Symbol, shapes []boundShape, objects []Value, shaped []int, name string) {
+	holds := func(shape boundShape) bool {
+		return slices.ContainsFunc(shape.members, func(m modelMember) bool { return m.feat.Name == name })
+	}
+	var holders []boundShape
+	for _, shape := range shapes {
+		if holds(shape) {
+			holders = append(holders, shape)
+		}
+	}
+	objects = slices.Clone(objects)
+	kept := 0
+	for i, object := range objects {
+		if holds(shapes[shaped[i]]) {
+			objects[kept] = object
+			kept++
+		}
+	}
+	objects = objects[:kept]
+	object := sequenceOf(objects)
+	if len(objects) == 1 {
+		object = objects[0]
+	}
+	sub := modelWalk{ctx: w.ctx, root: w.root, object: object, only: name, seen: map[string]struct{}{}, visit: func(read ModelValue) bool {
+		read.Path = append(slices.Clone(path), read.Path...)
+		return w.visit(read)
+	}}
+	for _, shape := range holders {
+		if sub.stopped {
 			break
 		}
-		own := slices.DeleteFunc(holds(group.typ, group.pending), func(m modelMember) bool {
-			return slices.ContainsFunc(shared, func(s modelMember) bool {
-				return s.feat.Name == m.feat.Name || slices.Contains(m.redefines, s.feat.Name)
-			})
-		})
-		if len(own) == 0 || slices.Contains(onPath, group.typ) {
-			continue
+		if !slices.Contains(onPath, shape.typ) {
+			sub.features(shape.typ, nil, append(slices.Clone(onPath), shape.typ), shape.pending)
 		}
-		read = true
-		object := sequenceOf(group.objects)
-		if len(group.objects) == 1 {
-			object = group.objects[0]
-		}
-		// Read from the group's objects, each value named by the path reaching them.
-		sub := modelWalk{ctx: w.ctx, root: w.root, object: object, only: own, visit: func(read ModelValue) bool {
-			read.Path = append(slices.Clone(path), read.Path...)
-			return w.visit(read)
-		}}
-		sub.features(group.typ, nil, append(slices.Clone(onPath), group.typ), group.pending)
-		w.stopped, w.err = sub.stopped, sub.err
 	}
-	return read
+	w.stopped, w.err = sub.stopped, sub.err
+}
+
+// sameShape reports inst holding the features of shape: its type, reached by the
+// same nested redefinitions.
+func sameShape(shape boundShape, inst *Instance) bool {
+	return shape.typ == inst.Type && slices.EqualFunc(shape.pending, inst.nested, func(x, y pendingRedefinition) bool {
+		return x.sym == y.sym && slices.Equal(x.rest, y.rest)
+	})
 }
 
 // declared is the kind of usage feat was first declared as, through the features

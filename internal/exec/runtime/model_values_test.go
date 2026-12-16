@@ -141,7 +141,7 @@ func TestReadModelValuesReadsBoundObjectsOfDifferentTypes(t *testing.T) {
 		t.Errorf("M::Car reads the geared wheel's formula as %q, want a division by zero", car[1])
 	}
 	for fqn, want := range map[string][]string{
-		"M::Cart": {"w.d = [2, 1, 4]", "w.inv = [0.5, 0.25]"},
+		"M::Cart": {"w.inv = [0.5, 0.25]", "w.d = [2, 1, 4]"},
 		"M::Rack": {"held.inv = 0.2", "held.d = 5"},
 	} {
 		if got := readModelValues(t, ctx, idx, fqn); !slices.Equal(got, want) {
@@ -255,5 +255,49 @@ func TestReadModelValuesStopsWhenTheVisitorDoes(t *testing.T) {
 	}
 	if visits != 1 {
 		t.Errorf("visited %d values after the visitor stopped, want 1", visits)
+	}
+}
+
+// TestReadModelValuesReadsEachPathOnceAcrossBoundObjects checks that a part bound to
+// objects holding different features reads every path any of them holds, once and
+// across them all: a formula a subtype gives an inherited attribute, one a nested
+// redefinition gives a later object alone, and a name two subtypes each declare.
+func TestReadModelValuesReadsEachPathOnceAcrossBoundObjects(t *testing.T) {
+	ctx, idx := libraryModelContext(t, `package M {
+    private import ScalarValues::*;
+    part def Wheel { attribute d : Real default = 1; attribute r : Real; }
+    part def Geared :> Wheel { attribute :>> r = 1 / d; }
+    part def Car { part w : Wheel[2] = (new Wheel(r = 3), new Geared(d = 0)); }
+
+    part def Hub { attribute d : Real default = 1; attribute r : Real; }
+    part def Axle { part hub : Hub; }
+    part plain : Axle;
+    part broken : Axle { :>> hub.r = 1 / 0.0; }
+    part def Truck { part axles : Axle[2] = (plain, broken); }
+
+    part def Tyre { attribute d : Real default = 1; }
+    part def Slick :> Tyre { attribute k : Real = 2; }
+    part def Knobbly :> Tyre { attribute k : Real = 3; }
+    part def Bike { part tyres : Tyre[3] = (new Slick(), new Knobbly(), new Slick()); }
+}
+`)
+	for fqn, want := range map[string][]string{
+		"M::Car":   {"w.d = [1, 0]", "w.r ! "},
+		"M::Truck": {"axles.hub.d = [1, 1]", "axles.hub.r ! "},
+		"M::Bike":  {"tyres.k = [2, 3, 2]", "tyres.d = [1, 1, 1]"},
+	} {
+		got := readModelValues(t, ctx, idx, fqn)
+		if len(got) != len(want) {
+			t.Errorf("%s: got %q, want prefixes %q", fqn, got, want)
+			continue
+		}
+		for i := range want {
+			if !strings.HasPrefix(got[i], want[i]) {
+				t.Errorf("%s[%d] = %q, want prefix %q", fqn, i, got[i], want[i])
+			}
+			if strings.HasSuffix(want[i], "! ") && !strings.Contains(got[i], "division by zero") {
+				t.Errorf("%s[%d] = %q, want a division by zero", fqn, i, got[i])
+			}
+		}
 	}
 }
