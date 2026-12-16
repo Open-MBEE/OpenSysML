@@ -324,6 +324,9 @@ func (w *modelWalk) features(typ *symbols.Symbol, path []string, onPath []*symbo
 			}
 			w.bound(at, onPath, member, below)
 		case member.composes():
+			if w.seen != nil && w.composed(at, onPath, member, below) {
+				continue
+			}
 			below(member.composite, pendingBelow(carry, member))
 		}
 	}
@@ -340,6 +343,22 @@ func (w *modelWalk) bound(path []string, onPath []*symbols.Symbol, member *model
 	if valueUsage(member.usage) || read.Err != nil {
 		w.stopped = !w.visit(read) || spent
 	}
+}
+
+// composed reads through the objects member holds at path on a walk starting at
+// objects of different shapes, whose own objects there may differ in turn: by those
+// objects rather than by the type member declares. Not read when they are not
+// objects to read through, which leaves the declared type to read by.
+func (w *modelWalk) composed(path []string, onPath []*symbols.Symbol, member *modelMember, below func(*symbols.Symbol, []pendingRedefinition)) bool {
+	if w.alreadyRead(path) {
+		return true
+	}
+	read, spent := w.eval(path, member.feat.Symbol)
+	if read.Err != nil {
+		w.stopped = !w.visit(read) || spent
+		return true
+	}
+	return w.boundObjects(path, onPath, read.Value, below)
 }
 
 // boundShape is one shape among the objects a feature is bound to: a type and the

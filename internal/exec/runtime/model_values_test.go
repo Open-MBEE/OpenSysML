@@ -261,7 +261,8 @@ func TestReadModelValuesStopsWhenTheVisitorDoes(t *testing.T) {
 // TestReadModelValuesReadsEachPathOnceAcrossBoundObjects checks that a part bound to
 // objects holding different features reads every path any of them holds, once and
 // across them all: a formula a subtype gives an inherited attribute, one a nested
-// redefinition gives a later object alone, and a name two subtypes each declare.
+// redefinition gives a later object alone, a name two subtypes each declare, and
+// a part they each declare with a type of its own.
 func TestReadModelValuesReadsEachPathOnceAcrossBoundObjects(t *testing.T) {
 	ctx, idx := libraryModelContext(t, `package M {
     private import ScalarValues::*;
@@ -279,12 +280,23 @@ func TestReadModelValuesReadsEachPathOnceAcrossBoundObjects(t *testing.T) {
     part def Slick :> Tyre { attribute k : Real = 2; }
     part def Knobbly :> Tyre { attribute k : Real = 3; }
     part def Bike { part tyres : Tyre[3] = (new Slick(), new Knobbly(), new Slick()); }
+
+    part def Disc { attribute x : Real = 1; }
+    part def Drum { attribute y : Real = 2; }
+    attribute def Metric { attribute p : Real = 5; }
+    attribute def Imperial { attribute q : Real = 6; }
+    part def Corner;
+    part def Front :> Corner { part brake : Disc; attribute size : Metric; }
+    part def Rear :> Corner { part brake : Drum; attribute size : Imperial; }
+    part def Van { part corners : Corner[2] = (new Front(), new Rear()); }
 }
 `)
 	for fqn, want := range map[string][]string{
 		"M::Car":   {"w.d = [1, 0]", "w.r ! "},
 		"M::Truck": {"axles.hub.d = [1, 1]", "axles.hub.r ! "},
 		"M::Bike":  {"tyres.k = [2, 3, 2]", "tyres.d = [1, 1, 1]"},
+		// A part two subtypes each declare is read by the objects it holds in each.
+		"M::Van": {"corners.brake.x = 1", "corners.brake.y = 2", "corners.size.p = 5", "corners.size.q = 6"},
 	} {
 		got := readModelValues(t, ctx, idx, fqn)
 		if len(got) != len(want) {
