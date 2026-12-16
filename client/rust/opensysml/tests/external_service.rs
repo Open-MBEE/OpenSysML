@@ -139,6 +139,37 @@ fn sysml_content_parses_on_a_service_without_inline_language() {
 }
 
 #[test]
+fn a_graph_is_refused_by_a_service_without_parse_graph_formats() {
+    let Some(service) = start_external_service("parse_graph_formats") else {
+        return;
+    };
+    let connection = Connection::external(service.host.clone(), service.port)
+        .unwrap_or_else(|error| panic!("external connection failed: {error}"));
+    let refused = |error: Error| {
+        assert!(
+            matches!(&error, Error::MissingCapability { capability, .. } if capability == "parse_graph_formats"),
+            "{error}"
+        );
+    };
+    for language in [Language::ApiJson, Language::Turtle] {
+        let options = ParseOptions {
+            language,
+            ..ParseOptions::default()
+        };
+        refused(
+            connection
+                .parse_content("", &options)
+                .expect_err("a graph needs parse_graph_formats"),
+        );
+    }
+    refused(
+        connection
+            .parse_file("model.ttl", &ParseOptions::default())
+            .expect_err("a Turtle path needs parse_graph_formats"),
+    );
+}
+
+#[test]
 fn instantiation_is_refused_by_a_service_without_feature_values() {
     let Some(service) = start_external_service("feature_values") else {
         return;

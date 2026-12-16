@@ -311,8 +311,9 @@ type Client interface {
 // Document is one document of a multi-document parse: a file to read, or inline
 // content under a name of the caller's choosing.
 type Document struct {
-	// Path is the file to read. Its extension says which notation it is, and
-	// Content, Name and Language are ignored when it is set.
+	// Path is the file to read. Its extension says which notation it is, or that
+	// it is a graph of the model (.json, or .ttl and .turtle, which require the
+	// parse_graph_formats capability). Content, Name and Language are ignored when it is set.
 	Path string
 	// Content is inline model source, parsed when Path is empty.
 	Content string
@@ -320,8 +321,8 @@ type Document struct {
 	// under. Two documents of one model may not share a name. Empty names it by
 	// its position in the parse.
 	Name string
-	// Language is the notation of inline content, SysML when empty. Requires the
-	// inline_language capability when set.
+	// Language is what inline content is written in, SysML when empty. Requires the
+	// inline_language capability when set, and parse_graph_formats for a graph.
 	Language Language
 }
 
@@ -359,9 +360,9 @@ func WithKeep(keep bool) ParseOption {
 	return func(o *parseOptions) { o.keep = &keep }
 }
 
-// WithLanguage names the notation of inline content: LanguageSysML (the
-// default) or LanguageKerML. File parsing infers the notation from the file
-// extension instead.
+// WithLanguage names what inline content is written in: LanguageSysML (the
+// default) or LanguageKerML notation, or a graph of the model as LanguageAPIJSON
+// or LanguageTurtle. File parsing infers it from the file extension instead.
 func WithLanguage(language Language) ParseOption {
 	return func(o *parseOptions) { o.language = string(language) }
 }
@@ -602,6 +603,11 @@ func (c *client) ParseDocuments(ctx context.Context, documents []Document, opts 
 	if slices.ContainsFunc(req.Documents, func(doc *pb.SourceDocument) bool { return doc.Language != "" }) {
 		needed = append(needed, CapabilityInlineLanguage)
 	}
+	if slices.ContainsFunc(req.Documents, func(doc *pb.SourceDocument) bool {
+		return isGraphPath(doc.GetFilePath()) || Language(doc.Language).isGraph()
+	}) {
+		needed = append(needed, CapabilityParseGraphFormats)
+	}
 	if err := c.requireCapabilities(ctx, needed...); err != nil {
 		return nil, err
 	}
@@ -654,6 +660,12 @@ func (c *client) parse(ctx context.Context, req *pb.ParseFileRequest) (*Model, e
 	}
 	if _, inline := req.Source.(*pb.ParseFileRequest_Content); inline && req.Language != "" {
 		needed = append(needed, CapabilityInlineLanguage)
+		if Language(req.Language).isGraph() {
+			needed = append(needed, CapabilityParseGraphFormats)
+		}
+	}
+	if isGraphPath(req.GetFilePath()) {
+		needed = append(needed, CapabilityParseGraphFormats)
 	}
 	if len(needed) > 0 {
 		if err := c.requireCapabilities(ctx, needed...); err != nil {

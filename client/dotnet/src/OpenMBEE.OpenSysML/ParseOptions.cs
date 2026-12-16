@@ -8,7 +8,8 @@ public sealed class ParseOptions
 
     /// <summary>
     /// The notation inline content is written in, or null for the service's default, SysML. Naming
-    /// one needs the <see cref="Capabilities.InlineLanguage"/> capability. A file's notation comes
+    /// one needs the <see cref="Capabilities.InlineLanguage"/> capability, and a graph of the model
+    /// the <see cref="Capabilities.ParseGraphFormats"/> capability too. A file's notation comes
     /// from its extension, so loading a file with a language named is refused.
     /// </summary>
     public SourceLanguage? Language { get; init; }

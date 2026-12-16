@@ -311,7 +311,8 @@ model failure.
 
 The advertised capability names are the negotiation surface, never the version
 string, and the client checks request-side requirements before it calls:
-`strict_conformance` for a strict parse, `inline_language` for inline KerML,
+`strict_conformance` for a strict parse, `inline_language` for inline KerML, `parse_graph_formats` for an inline API JSON or Turtle
+graph and a `.ttl` or `.turtle` path,
 `evaluate_subject` when an evaluation names a subject, and for every other call the
 capability of its RPC, of each option it is given and of the kind of every argument
 value, nested ones included. That turns a round trip that

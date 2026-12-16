@@ -246,6 +246,10 @@ CAPABILITY_PARSE_SOURCES = "parse_sources"
 #: Declares the language of inline content passed to ``ParseFile`` and
 #: ``ParseSources``.
 CAPABILITY_INLINE_LANGUAGE = "inline_language"
+#: ``ParseFile`` and ``ParseSources`` read a model in a graph format: inline
+#: content whose language is ``"api-json"`` or ``"ttl"``, and a ``.ttl`` or
+#: ``.turtle`` path. The service reads the graph as the notation of its model.
+CAPABILITY_PARSE_GRAPH_FORMATS = "parse_graph_formats"
 #: ``ParseFileRequest.strict_conformance``, which asks whether the source is
 #: conforming SysML v2 rather than accepting the OpenSysML notation extensions.
 #: Without it the service refuses a request that sets the field.

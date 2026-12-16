@@ -3,20 +3,21 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use crate::domain::Language;
+use crate::domain::{is_graph_path, Language};
 use crate::error::Error;
 use crate::wire;
 
 /// One document of a model: a file the service reads, or named inline content.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SourceDocument {
-    /// A file, named by its path; its extension says which language it is.
+    /// A file, named by its path; its extension says which language it is, or that it is a
+    /// graph of the model (`.json`, `.ttl`, `.turtle`).
     File(PathBuf),
     /// Inline content, named for diagnostics.
     Inline {
         /// The name diagnostics report it under.
         name: String,
-        /// The notation.
+        /// The notation, or the graph of the model.
         content: String,
         /// Its language; `None` lets the service read it as SysML.
         language: Option<Language>,
@@ -53,6 +54,14 @@ impl SourceDocument {
         match self {
             Self::File(path) => path.to_string_lossy().into_owned(),
             Self::Inline { name, .. } => name.clone(),
+        }
+    }
+    /// Whether the service reads the document as a graph of the model, which needs the
+    /// `parse_graph_formats` capability: inline API JSON or Turtle, or a `.ttl` or `.turtle` file.
+    pub fn is_graph(&self) -> bool {
+        match self {
+            Self::File(path) => is_graph_path(path),
+            Self::Inline { language, .. } => language.is_some_and(Language::is_graph),
         }
     }
     pub(crate) fn has_language(&self) -> bool {
@@ -138,6 +147,20 @@ mod tests {
         ));
         assert_eq!(encoded[1].name, "b");
         assert_eq!(encoded[1].language, "kerml");
+    }
+
+    #[test]
+    fn a_graph_document_says_so_and_names_its_language() {
+        let json = SourceDocument::inline_in("lib", "[]", Language::ApiJson);
+        let turtle = SourceDocument::inline_in("more", "", Language::Turtle);
+        assert!(json.is_graph() && turtle.is_graph());
+        assert_eq!(json.to_wire().language, "api-json");
+        assert_eq!(turtle.to_wire().language, "ttl");
+        assert!(SourceDocument::file("Model.TTL").is_graph());
+        assert!(SourceDocument::file("model.turtle").is_graph());
+        assert!(!SourceDocument::file("model.json").is_graph());
+        assert!(!SourceDocument::inline_in("k", "package K;", Language::Kerml).is_graph());
+        assert!(!SourceDocument::inline("s", "package S;").is_graph());
     }
 
     #[test]

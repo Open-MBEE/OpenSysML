@@ -4233,7 +4233,14 @@ type ParseFileRequest struct {
 	//
 	// Deprecated: Marked as deprecated in sysml.proto.
 	ContentHash string `protobuf:"bytes,3,opt,name=content_hash,json=contentHash,proto3" json:"content_hash,omitempty"`
-	// Language for inline content: "sysml" or "kerml". Empty defaults to SysML.
+	// Language for inline content: "sysml" or "kerml" notation, or a graph of the
+	// model as "api-json" (the Systems Modeling API's JSON element form) or "ttl"
+	// (RDF Turtle), which the service reads as the notation the graph states and
+	// which need the parse_graph_formats capability. Empty defaults to SysML. A
+	// graph that is malformed, or that states a model its notation cannot be
+	// written for, is INVALID_ARGUMENT. A file_path names what it holds by its
+	// extension: .sysml, .kerml, .json (api-json), .ttl or .turtle (Turtle, which
+	// needs parse_graph_formats).
 	Language string `protobuf:"bytes,4,opt,name=language,proto3" json:"language,omitempty"`
 	// Judge the source as conforming SysML v2: notation no pinned production
 	// admits is an error rather than a warning. Part of the cache key, so the two
@@ -4344,8 +4351,9 @@ type SourceDocument struct {
 	//	*SourceDocument_FilePath
 	//	*SourceDocument_Content
 	Source isSourceDocument_Source `protobuf_oneof:"source"`
-	// Language for inline content: "sysml" or "kerml". Empty defaults to SysML,
-	// and is ignored for a file_path, whose extension says which language it is.
+	// Language for inline content: "sysml", "kerml", "api-json" or "ttl", as
+	// ParseFileRequest.language states them. Empty defaults to SysML, and is
+	// ignored for a file_path, whose extension says which language it is.
 	Language string `protobuf:"bytes,3,opt,name=language,proto3" json:"language,omitempty"`
 	// Name to report inline content by in diagnostics, and the name the document
 	// is indexed under. Empty names the document by its position in the request,

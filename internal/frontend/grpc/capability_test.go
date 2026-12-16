@@ -472,7 +472,7 @@ func TestRenderDocumentFileNameIsWithheldWithoutItsCapability(t *testing.T) {
 
 // A capability is appended after every one before it: the newest ends the
 // list, directly after the ones that were newest before it.
-func TestRenderViewRolesCapabilityIsTheNewest(t *testing.T) {
+func TestParseGraphFormatsCapabilityIsTheNewest(t *testing.T) {
 	t.Parallel()
 	all := Capabilities()
 	want := []string{
@@ -483,6 +483,7 @@ func TestRenderViewRolesCapabilityIsTheNewest(t *testing.T) {
 		CapabilitySymbolWrittenFacts, CapabilitySymbolDerivedReads,
 		CapabilityImportDiagramStructure,
 		CapabilityRenderViewRoles,
+		CapabilityParseGraphFormats,
 	}
 	if len(all) < len(want) || !slices.Equal(all[len(all)-len(want):], want) {
 		t.Errorf("capabilities %v do not end with %q, the newest last", all, want)

@@ -18,6 +18,7 @@ import pytest
 import opensysml
 from opensysml.capabilities import (
     CAPABILITY_INLINE_LANGUAGE,
+    CAPABILITY_PARSE_GRAPH_FORMATS,
     CAPABILITY_PARSE_SOURCES,
     CAPABILITY_PARSE_SOURCES_AFFECTED,
     CAPABILITY_PARSE_SOURCES_KEEP,
@@ -67,6 +68,7 @@ package Broken {
 ALL_CAPABILITIES = (
     CAPABILITY_PARSE_SOURCES,
     CAPABILITY_INLINE_LANGUAGE,
+    CAPABILITY_PARSE_GRAPH_FORMATS,
     CAPABILITY_STRICT_CONFORMANCE,
     CAPABILITY_PARSE_SOURCES_AFFECTED,
     CAPABILITY_PARSE_SOURCES_KEEP,
@@ -108,7 +110,8 @@ class TestSourceDocument:
             ({"path": "a.sysml", "name": "a"}, "named by its path"),
             ({"path": "a.sysml", "language": "sysml"}, "extension says"),
             ({"content": "package A;"}, "needs a name"),
-            ({"content": "package A;", "name": "a", "language": "java"}, "'sysml' or 'kerml'"),
+            ({"content": "package A;", "name": "a", "language": "java"}, "'sysml', 'kerml', 'api-json' or 'ttl'"),
+            ({"content": "[]", "name": "a", "language": "json"}, "'sysml', 'kerml', 'api-json' or 'ttl'"),
         ],
     )
     def test_an_ill_formed_document_is_refused(self, kwargs, complaint):
@@ -326,6 +329,44 @@ class TestParseSourcesRequest:
 
         assert excinfo.value.capability == CAPABILITY_INLINE_LANGUAGE
         assert service.requests == []
+
+    @pytest.mark.parametrize(
+        "document",
+        [
+            SourceDocument.inline("a.json", "[]", language="api-json"),
+            SourceDocument.inline("a.ttl", "", language="ttl"),
+            SourceDocument.file("model.ttl"),
+            SourceDocument.file("MODEL.Turtle"),
+        ],
+    )
+    def test_a_graph_document_requires_its_capability(self, fake_service, document):
+        port, service = fake_service(
+            capabilities=(CAPABILITY_PARSE_SOURCES, CAPABILITY_INLINE_LANGUAGE)
+        )
+        with Connection(port=port, auto_start=False) as conn:
+            with pytest.raises(MissingCapabilityError) as excinfo:
+                conn.parse_sources([document])
+            assert excinfo.value.capability == CAPABILITY_PARSE_GRAPH_FORMATS
+            assert service.requests == [], "the graph was sent to a service that reads it as notation"
+            # A .json path was read as a graph before the capability, and needs none.
+            conn.parse_sources(["model.json", ("top.sysml", TOP)])
+        assert len(service.requests) == 1
+
+    def test_a_graph_document_reaches_the_service_in_its_language(self, fake_service):
+        port, service = fake_service()
+        with Connection(port=port, auto_start=False) as conn:
+            conn.parse_sources([
+                SourceDocument.inline("lib.json", "[]", language="api-json"),
+                SourceDocument.inline("more.ttl", "", language="ttl"),
+                "model.ttl",
+            ])
+
+        (request,) = service.requests
+        assert request == sysml_pb2.ParseSourcesRequest(documents=[
+            sysml_pb2.SourceDocument(content="[]", name="lib.json", language="api-json"),
+            sysml_pb2.SourceDocument(content="", name="more.ttl", language="ttl"),
+            sysml_pb2.SourceDocument(file_path="model.ttl"),
+        ])
 
     def test_an_unimplemented_status_names_the_capability(self, fake_service):
         """A service advertising the capability but refusing the call is stale."""

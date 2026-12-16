@@ -170,6 +170,51 @@ public sealed class ModelParseTests
         Assert.Equal(["GetServerInfo"], handler.Requests.Select(request => request.Method));
     }
 
+    [Theory]
+    [MemberData(nameof(Wires))]
+    public async Task AGraphOfTheModelIsSentInItsLanguage(ClientWire wire)
+    {
+        using var handler = new FakeServiceHandler(wire) { Capabilities = FakeModels.ModelCapabilities }.Parsing("g", FakeModels.Symbol("r", string.Empty, "RootNamespace"));
+        await using var connection = await FakeConnection.OpenAsync(handler);
+
+        await connection.LoadContentAsync("[]", new ParseOptions { Language = SourceLanguage.ApiJson }, TestContext.Current.CancellationToken);
+        await connection.LoadContentAsync(string.Empty, new ParseOptions { Language = SourceLanguage.Turtle }, TestContext.Current.CancellationToken);
+        await connection.LoadAsync("model.ttl", cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.Equal(
+            [
+                new Wire.ParseFileRequest { Content = "[]", Language = "api-json" },
+                new Wire.ParseFileRequest { Content = string.Empty, Language = "ttl" },
+                new Wire.ParseFileRequest { FilePath = "model.ttl" },
+            ],
+            handler.RequestsFor("ParseFile").Select(sent => sent.Message(Wire.ParseFileRequest.Parser)));
+    }
+
+    [Fact]
+    public async Task AGraphOfTheModelNeedsParseGraphFormatsAndSendsNothingWithoutIt()
+    {
+        using var handler = new FakeServiceHandler { Capabilities = [.. FakeModels.ModelCapabilities.Except([Capabilities.ParseGraphFormats])] };
+        await using var connection = await FakeConnection.OpenAsync(handler);
+        var cancellation = TestContext.Current.CancellationToken;
+        Func<Task>[] attempts =
+        [
+            () => connection.LoadContentAsync("[]", new ParseOptions { Language = SourceLanguage.ApiJson }, cancellation),
+            () => connection.LoadContentAsync(string.Empty, new ParseOptions { Language = SourceLanguage.Turtle }, cancellation),
+            () => connection.LoadAsync("model.ttl", cancellationToken: cancellation),
+            () => connection.LoadAsync("MODEL.Turtle", cancellationToken: cancellation),
+            () => connection.ParseSourcesAsync([SourceDocument.Inline("[]", "lib", SourceLanguage.ApiJson)], cancellationToken: cancellation),
+            () => connection.ParseSourcesAsync([SourceDocument.FromFile("a.sysml"), SourceDocument.FromFile("model.ttl")], cancellationToken: cancellation),
+        ];
+
+        foreach (var attempt in attempts)
+        {
+            var error = await Assert.ThrowsAsync<CapabilityException>(attempt);
+            Assert.Equal(Capabilities.ParseGraphFormats, error.Capability);
+        }
+
+        Assert.Equal(["GetServerInfo"], handler.Requests.Select(request => request.Method));
+    }
+
     [Fact]
     public async Task ParseSourcesRefusesWhatItCannotSendAndLeavesTheRestToTheService()
     {

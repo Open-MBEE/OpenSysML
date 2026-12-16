@@ -36,6 +36,8 @@ internal static class ModelArea
         "" => null,
         "sysml" => SourceLanguage.SysML,
         "kerml" => SourceLanguage.KerML,
+        "api-json" => SourceLanguage.ApiJson,
+        "ttl" => SourceLanguage.Turtle,
         _ => throw new UnexpressibleRequestException($"the public API names a language as a SourceLanguage, which has none spelled \"{name}\""),
     };
 

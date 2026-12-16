@@ -86,8 +86,9 @@ type snippet struct {
 	onDemand bool
 }
 
-// SourceConverter transforms a named source file before the REPL parses it.
-type SourceConverter func(name string, data []byte, warn func(string)) (text []byte, converted bool, err error)
+// SourceConverter transforms a named source file before the REPL parses it, and names the
+// grammar ("sysml" or "kerml") of what it converted; "" is a file it left as it was.
+type SourceConverter func(name string, data []byte, warn func(string)) (text []byte, language string, err error)
 
 // Session accumulates submissions: what is typed into the transcript document,
 // and each loaded file into a document of its own.

@@ -242,6 +242,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string InlineLanguage = "inline_language";
 
     /// <summary>
+    /// Names parsing a model from a graph format: inline content in <see cref="SourceLanguage.ApiJson"/>
+    /// or <see cref="SourceLanguage.Turtle"/>, and a <c>.ttl</c> or <c>.turtle</c> path.
+    /// </summary>
+    public const string ParseGraphFormats = "parse_graph_formats";
+
+    /// <summary>
     /// Names the capability of the InstancePaths RPC, which lists every root-relative path to one object the model's
     /// population holds, and of populating Instance.reached_by on every object an instantiation built.
     /// </summary>
