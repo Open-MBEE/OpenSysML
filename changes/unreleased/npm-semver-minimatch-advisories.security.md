@@ -1,0 +1,1 @@
+- **The VS Code extension resolves semver 7.8.6, and it and the Node client resolve minimatch 11.0.10.** semver 7.8.5 is affected by GHSA-rfgr-cjwv-66j6 (regular expression denial of service in range parsing), on which `make audit-npm` failed, and minimatch 11.0.8 by GHSA-3924-r96c-gp9w (a `__proto__` key bypassing the shared matcher cache's key weighting).
