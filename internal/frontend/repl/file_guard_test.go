@@ -110,3 +110,37 @@ func TestTheFileGuardCoversImportsDependenciesAndLibraries(t *testing.T) {
 		t.Errorf("%%import of a refused file = %+v; want the guard's refusal", v)
 	}
 }
+
+// A replay schedule's witness file is put to the guard before it is read, so a
+// refused one is neither followed nor quoted in the error.
+func TestTheFileGuardCoversAReplaySchedulesWitness(t *testing.T) {
+	witness := filepath.Join(t.TempDir(), "witness.txt")
+	if err := os.WriteFile(witness, []byte("not a choice line\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var asked []string
+	s := NewSession()
+	was := s.Schedule()
+	s.SetFileGuard(func(path string, _ []string) error {
+		asked = append(asked, path)
+		return errors.New("refused by the guard")
+	})
+	for _, line := range []string{"%replay " + witness, "%schedule replay:" + witness} {
+		out := run(t, s, line)
+		if !strings.Contains(out, "refused by the guard") || strings.Contains(out, "not a choice line") {
+			t.Errorf("%s = %s; want the guard's refusal and nothing of the file", line, out)
+		}
+	}
+	if _, err := s.ParseSchedule("replay:" + witness); err == nil || !strings.Contains(err.Error(), "refused by the guard") {
+		t.Errorf("ParseSchedule of a refused witness = %v; want the guard's refusal", err)
+	}
+	if !slices.Equal(asked, []string{witness, witness, witness}) {
+		t.Errorf("the guard was asked about %v; want the witness each time", asked)
+	}
+	if s.Schedule() != was {
+		t.Errorf("a refused replay left the schedule %s; want %s", s.Schedule(), was)
+	}
+	if _, err := s.ParseSchedule("seed:7"); err != nil || len(asked) != 3 {
+		t.Errorf("a schedule naming no file = %v, guard asked %d times; want it parsed unasked", err, len(asked))
+	}
+}
