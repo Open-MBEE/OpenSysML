@@ -41,7 +41,28 @@ func TestAReplayScheduleReadsNoFileOutsideTheRoot(t *testing.T) {
 		res := call(t, cs, "session_run", args("kind", "action", "name", "Replayed::A", "schedule", "replay:"+path), nil)
 		refused("session_run(schedule replay:"+path+")", res)
 	}
-	res := call(t, cs, "repl_command", args("line", "%schedule"), nil)
+	// A `..` after a link out of the root is not followed through the link.
+	if err := os.Mkdir(filepath.Join(outside, "sub"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(outside, "sub"), filepath.Join(root, "out")); err != nil {
+		t.Skip(err)
+	}
+	through := root + "/out/../secret.txt"
+	for _, tool := range []map[string]any{
+		args("line", "%replay "+through),
+		args("line", "%schedule replay:"+through),
+	} {
+		res := call(t, cs, "repl_command", tool, nil)
+		if !res.IsError || strings.Contains(errText(res), "TOPSECRET") {
+			t.Errorf("repl_command(%v) = %v, %s; want a refusal quoting nothing", tool, res.IsError, errText(res))
+		}
+	}
+	res := call(t, cs, "session_run", args("kind", "action", "name", "Replayed::A", "schedule", "replay:"+through), nil)
+	if !res.IsError || strings.Contains(errText(res), "TOPSECRET") {
+		t.Errorf("session_run(schedule replay:%s) = %v, %s; want a refusal quoting nothing", through, res.IsError, errText(res))
+	}
+	res = call(t, cs, "repl_command", args("line", "%schedule"), nil)
 	if res.IsError || strings.Contains(errText(res), "replay") {
 		t.Errorf("after the refusals %%schedule = %v, %s; want the session's own policy", res.IsError, errText(res))
 	}
