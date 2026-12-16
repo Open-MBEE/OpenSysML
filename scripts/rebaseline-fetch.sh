@@ -30,10 +30,16 @@ mkdir -p "$directory"
 for file in "$@"; do
 	grep -qxF -- "$file" <<<"$members" || continue
 	# head stops reading at the limit, whatever size the archive declares for the file.
-	unzip -p "$archive" "$file" 2>/dev/null | head -c "$((limit + 1))" >"$directory/$file" || true
+	unzip -p "$archive" "$file" 2>/dev/null | head -c "$((limit + 1))" >"$directory/$file" && extracted=0 || extracted=${PIPESTATUS[0]}
 	if (($(stat -c %s "$directory/$file") > limit)); then
 		rm -f "$directory/$file"
 		echo "$file of the $artifact artifact is over the $limit bytes allowed" >&2
+		exit 1
+	fi
+	# Under the limit head read all there was, so a failure is unzip's own: a damaged file is not taken as a shorter one.
+	if [[ "$extracted" != 0 ]]; then
+		rm -f "$directory/$file"
+		echo "$file of the $artifact artifact could not be extracted" >&2
 		exit 1
 	fi
 done

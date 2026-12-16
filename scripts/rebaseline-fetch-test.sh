@@ -98,6 +98,14 @@ archive $name
 fetch $name
 check "a file that inflates past the limit is refused" refused $name "rebaseline.patch of the rebaseline-record artifact is over"
 
+name=damaged
+mkdir "$work/$name.in"
+echo "the recorded patch" >"$work/$name.in/rebaseline.patch"
+(cd "$work/$name.in" && zip -q0r "$work/$name.zip" .)
+sed -i 's/the recorded patch/THE RECORDED PATCH/' "$work/$name.zip"
+fetch $name
+check "a file that does not extract whole is refused" refused $name "rebaseline.patch of the rebaseline-record artifact could not be extracted"
+
 name=stored
 mkdir "$work/$name.in"
 echo small >"$work/$name.in/theirs"
