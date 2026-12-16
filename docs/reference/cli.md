@@ -335,6 +335,8 @@ written in, so the verdicts are about that object:
 | `-requirement "<name>[(<args>)] [object]"` | One requirement, as `%requirement` does, with [the verdict of every verification case](#verification-case-verdicts) verifying it beside its own. Arguments and a subject are written as for `-constraint` (`-requirement "Pkg::Under(limit = 5) Pkg::part"`) |
 | `-satisfy` | Every satisfaction assertion the model states, with [the verdict of every verification case](#verification-case-verdicts) verifying the requirement beside each |
 | `-satisfy=<name>` | Only the assertions the named element states (`-satisfy=false` asks for none) |
+| `-eval-all` | [Every attribute value the model states](#evaluating-every-value), evaluated under each structure definition and each namespace-level usage that holds it, as `%eval-all` does. A value whose inputs nothing binds is reported `<undetermined>` and leaves the run at 0; a value that cannot be evaluated is `?` undecided and exits 2 |
+| `-eval-all=<name>` | Only the values under the named definition or usage, or under every one a named package declares (`-eval-all=false` asks for none) |
 | `-instantiate <name>` | Creates an object first, so the verdicts are about it; with `-run-query` or `-render-document`, so the query reads it ([Objects the session holds](../manual/query-cookbook.md#objects-the-session-holds)). Under `-schedule explore`, `-engine check`, `smt` or `all` each run creates an object of the declaration of its own before its behaviors start, one per `-instantiate` as the session holds one per `-instantiate`, which a `-state` or `-action` named alone attaches to and a path such as `Mission::mission.vehicle` walks into ([Objects an exploration runs on](#objects-an-exploration-runs-on)) |
 | `-calc "<name>(<args>)"` | Invokes a calculation and reports what it computed |
 | `-analysis "<name>[(<args>)] [object]"` | Runs an analysis or [verification](#verification-case-verdicts) case — a [trade study](#trade-studies) included — and reports its `out` and `return` values with their units, then the verdict of its `objective` — `satisfied`, `not satisfied` with the violated condition, or `undecided` with the reason — as `%analysis` does. An objective typed by a requirement def binds the def's subject as a requirement usage does (`subject = ship;`, `subject s = ship;` or `subject :>> s = ship;`); one binding none checks the case's result, the library's default for it, and is `undecided` naming the type when that result is not of the subject's type. Arguments bind the case's `in` parameters, positionally (`Pkg::Case(3.0)`) or by name (`Pkg::Case(limit = 3.0)`); the object, one `-instantiate` created and named as `-state` names its performer, is the case's `subject`; for a case a part definition owns it is instead the object the case is a feature of (`-analysis "P::Definition::costTest P::product"`), binding a subject the case declares and leaves unbound as well, and without one the case runs on the single object of the definition the run holds. A usage that binds its subject (`subject s = ship;`) needs no object; a definition, or a usage that binds none, is refused by name without one. A verification case runs the same way and reports beside those verdicts the `VerdictKind` its body produced. Repeatable |
@@ -635,6 +637,73 @@ sysml -e "x" -e "y" file.sysml
 # Multiple files
 sysml -e "result" file1.sysml file2.sysml
 ```
+
+## Evaluating every value
+
+`-eval-all` evaluates every attribute value the loaded model states, with no list of
+expressions to maintain: it reads each *context* — a structure definition (part, item, port,
+connection, interface, allocation, occurrence, and the KerML struct, class and association), and each
+part, item or attribute usage a package declares — and under it every attribute that states a value
+(`=`, `:=` or `default`), its own or inherited, through the parts the context composes.
+
+```sysml
+package Gearing {
+    private import ScalarValues::*;
+    part def Stage {
+        attribute teethIn : Integer;
+        attribute teethOut : Integer;
+        attribute ratio : Real = teethOut / teethIn;
+    }
+    part def Reduction :> Stage { :>> teethIn = 10; :>> teethOut = 25; }
+    part def Axle {
+        part stage : Stage { :>> teethIn = 12; :>> teethOut = 30; }
+        attribute overall : Real = stage.ratio * 2;
+    }
+}
+```
+
+```bash
+$ sysml -eval-all gearing.sysml
+✓ package Gearing
+✓ Gearing::Stage
+  Gearing::Stage::ratio = <undetermined>: teethOut has no value in the model
+✓ Gearing::Reduction
+  Gearing::Reduction::teethIn = 10
+  Gearing::Reduction::teethOut = 25
+  Gearing::Reduction::ratio = 2.5
+✓ Gearing::Axle
+  Gearing::Axle::stage.teethIn = 12
+  Gearing::Axle::stage.teethOut = 30
+  Gearing::Axle::stage.ratio = 2.5
+  Gearing::Axle::overall = 5.0
+```
+
+A formula is evaluated where it is held, with the redefinitions that context states, as
+instantiating the context would evaluate it: `Stage::ratio = teethOut / teethIn` has no value on
+`Stage`, which binds neither input, and is `2.5` under `Reduction`, which redefines both, and under
+the `stage` part of `Axle`, which binds them in place. Each value is named by the expression that
+reads it — `::` for a member of a definition, `.` below that and below a usage — and `-e` with that
+expression answers the same value. A part holding several objects reads as the sequence of their
+values. Behaviors (actions, states, calculations, constraints, requirements, cases) are not
+contexts: their features hold values only while they run, which `-calc`, `-action` and the other
+checks do. Library declarations are not read, nor is a variation no variant is selected for
+or a referential (`ref`) feature, which hold no object of their own to read.
+
+The three outcomes are kept apart:
+
+| Outcome | Report | Exit |
+|---------|--------|------|
+| The value evaluates | `name = value` under its context | `0` |
+| An input is bound by nothing in this context — an abstract or general definition read on its own | `name = <undetermined>: <input> has no value in the model` under its context | `0` |
+| The value cannot be evaluated — a division by zero, quantities that cannot be combined, a cyclic dependency, a calculation that fails | `? name could not be evaluated` with the error, on stderr | `2` |
+
+A model that does not analyse cleanly — an unresolved reference, a type error — is refused before
+any value is read, as for every check, with exit 2. `-eval-all=<name>` reads one definition or usage,
+or the contexts a package declares; a name that resolves to nothing, or to an element stating no
+value, exits 2. With `-json` each context is one entry of `checks` whose `values` list the names and
+values, and each value that could not be evaluated is an entry of status `unresolved`. The sweep
+creates no object the run keeps: a definition is read through an object made for the read and
+discarded after it.
 
 ## Rendering a run
 

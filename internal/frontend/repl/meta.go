@@ -290,6 +290,7 @@ var metaCommandTable = []metaCommand{
 	{name: constraintCommand, effect: Executes, group: groupBehavioral, args: argInvocation, desc: "evaluate a constraint definition, with arguments for its parameters and an object as its subject"},
 	{name: requirementCommand, effect: Executes, group: groupBehavioral, args: argInvocation, desc: "evaluate a requirement definition, with arguments for its parameters and an object as its subject"},
 	{name: "%satisfy", effect: Executes, group: groupBehavioral, args: "[name]", desc: "evaluate the satisfaction assertions of the model, or of one element"},
+	{name: "%eval-all", effect: Executes, group: groupBehavioral, args: "[name]", desc: "evaluate every attribute value the model states, under each definition and usage holding it, or those under one element; a value whose inputs nothing binds is reported undetermined"},
 	{name: "%validate", effect: Executes, group: groupBehavioral, args: "<object>", desc: "check every assertion about an object and the objects it holds: the asserted constraints of their types, the requirements they carry and the satisfactions they are subject of; an object is named, #<id>, or a path such as car.engine"},
 	{name: "%check", effect: Executes, group: groupBehavioral, args: argName, desc: "ask an SMT solver whether a constraint, requirement or satisfaction can be satisfied (experimental)"},
 	{name: "%explain", effect: Executes, group: groupBehavioral, args: argName, desc: "ask an SMT solver which conditions of an unsatisfiable element conflict (experimental)"},
@@ -882,6 +883,8 @@ func (s *Session) metaModelCommand(fields []string, line string) (metaResult, bo
 		return metaOut(s.doRequirement(strings.TrimPrefix(strings.TrimSpace(line), requirementCommand))), true
 	case "%satisfy":
 		return metaOut(s.doSatisfy(fields[1:])), true
+	case "%eval-all":
+		return metaOut(s.doEvalAll(fields[1:])), true
 	case "%validate":
 		if len(fields) != 2 {
 			return metaOut(s.usage("usage: %validate <object>"), false, nil), true
@@ -1267,6 +1270,9 @@ func (s *Session) evalSymbol(ctx *runtime.Context, expr, fqn string, sym *symbol
 		if _, ok := inst.FeatureValues[sym.Name]; ok {
 			return heldValue(ctx, expr, inst, owner, sym)
 		}
+	} else if ev, ok, err := s.modelRead(ctx, expr); ok {
+		// A member of a definition or usage is read as that context holds it.
+		return ev, err
 	}
 	// An enumeration literal is a value even though it declares none.
 	if val, isLiteral, err := ctx.EnumerationLiteralValue(sym); isLiteral {
@@ -2725,6 +2731,18 @@ func (s *Session) doSatisfy(args []string) ([]string, bool, error) {
 	}
 	var out []string
 	for _, v := range s.satisfyVerdicts(name) {
+		out = append(out, v.Lines...)
+	}
+	return out, false, nil
+}
+
+func (s *Session) doEvalAll(args []string) ([]string, bool, error) {
+	var name string
+	if len(args) > 0 {
+		name = args[0]
+	}
+	var out []string
+	for _, v := range s.modelValues(name) {
 		out = append(out, v.Lines...)
 	}
 	return out, false, nil

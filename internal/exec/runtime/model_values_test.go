@@ -1,0 +1,221 @@
+package runtime
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+)
+
+const modelValuesSource = `package M {
+    private import ScalarValues::*;
+    part def Q { attribute w : Integer = 2; }
+    part def P {
+        attribute x : Integer;
+        attribute y : Integer = x + 3;
+        attribute z : Integer default 5;
+        part q : Q;
+        part qs : Q[2];
+        action act { attribute step : Integer = 1; }
+    }
+    part def Sub :> P { attribute :>> x = 10; }
+    abstract part def Base { attribute x : Integer; attribute y : Integer = x + 1; }
+    part def Leaf :> Base { :>> x = 2; }
+    part p : P { attribute :>> x = 5; }
+    part holder { part inner : P { :>> x = 1; } attribute s : Integer = inner.y * 2; }
+    part def Node { part child : Node[0..1]; attribute v : Integer = 1; }
+    part def Bad {
+        attribute u : Integer;
+        attribute zero : Integer = 0;
+        attribute open : Real = 10 / u;
+        attribute dz : Real = 1 / zero;
+        attribute a : Real = b + 1;
+        attribute b : Real = a + 1;
+    }
+    part bad : Bad { :>> u = 0; }
+    attribute top : Real = 1 / 0;
+    attribute str : String = "hi";
+    attribute unvalued : Integer;
+    action def Act { attribute n : Integer = 1; }
+    calc def Twice { in k : Integer; return : Integer = k * 2; }
+}
+`
+
+// readModelValues lists what ReadModelValues visits under the root named fqn, each
+// as `path = value` or `path ! error`.
+func readModelValues(t *testing.T, ctx *Context, idx *symbols.Index, fqn string) []string {
+	t.Helper()
+	var out []string
+	err := ctx.ReadModelValues(lookupOne(t, idx, fqn), func(read ModelValue) bool {
+		path := strings.Join(read.Path, ".")
+		if read.Err != nil {
+			out = append(out, path+" ! "+read.Err.Error())
+		} else {
+			out = append(out, path+" = "+FormatValue(read.Value))
+		}
+		return true
+	})
+	if err != nil {
+		t.Fatalf("ReadModelValues(%s): %v", fqn, err)
+	}
+	return out
+}
+
+// TestReadModelValuesReadsEachContextWithItsRedefinitions checks that a formula is
+// evaluated where it is held, through nested and multi-valued parts.
+func TestReadModelValuesReadsEachContextWithItsRedefinitions(t *testing.T) {
+	ctx, idx := libraryModelContext(t, modelValuesSource)
+	for fqn, want := range map[string][]string{
+		"M::Q":      {"w = 2"},
+		"M::P":      {"y = <undetermined>", "z = 5", "q.w = 2", "qs.w = [2, 2]"},
+		"M::Sub":    {"x = 10", "y = 13", "z = 5", "q.w = 2", "qs.w = [2, 2]"},
+		"M::Base":   {"y = <undetermined>"},
+		"M::Leaf":   {"x = 2", "y = 3"},
+		"M::p":      {"x = 5", "y = 8", "z = 5", "q.w = 2", "qs.w = [2, 2]"},
+		"M::holder": {"inner.x = 1", "inner.y = 4", "inner.z = 5", "inner.q.w = 2", "inner.qs.w = [2, 2]", "s = 8"},
+		"M::Node":   {"v = 1"},
+		"M::str":    {` = "hi"`},
+	} {
+		if got := readModelValues(t, ctx, idx, fqn); !slices.Equal(got, want) {
+			t.Errorf("%s:\n got %q\nwant %q", fqn, got, want)
+		}
+	}
+}
+
+// TestReadModelValuesTellsUnboundInputsFromFailures checks that an unbound input is
+// undetermined while a division by zero and a cycle are errors of their own value.
+func TestReadModelValuesTellsUnboundInputsFromFailures(t *testing.T) {
+	ctx, idx := libraryModelContext(t, modelValuesSource)
+	got := readModelValues(t, ctx, idx, "M::Bad")
+	want := []string{"zero = 0", "open = <undetermined>", "dz ! ", "a ! ", "b ! "}
+	if len(got) != len(want) {
+		t.Fatalf("M::Bad: got %q, want prefixes %q", got, want)
+	}
+	for i := range want {
+		if !strings.HasPrefix(got[i], want[i]) {
+			t.Errorf("M::Bad[%d] = %q, want prefix %q", i, got[i], want[i])
+		}
+	}
+	for _, fragment := range []string{"division by zero", "cyclic feature value dependency"} {
+		if !strings.Contains(strings.Join(got, "\n"), fragment) {
+			t.Errorf("M::Bad reports no %q: %q", fragment, got)
+		}
+	}
+	bound := strings.Join(readModelValues(t, ctx, idx, "M::bad"), "\n")
+	if !strings.Contains(bound, "open ! ") || !strings.Contains(bound, "u = 0") {
+		t.Errorf("M::bad binds the divisor to zero, so open must fail: %q", bound)
+	}
+	top := readModelValues(t, ctx, idx, "M::top")
+	if len(top) != 1 || !strings.Contains(top[0], "division by zero") {
+		t.Errorf("M::top = %q, want a division by zero", top)
+	}
+}
+
+// TestReadModelValuesLeavesNoObjectOfADefinition checks that the object a definition
+// is read through is abandoned and its identity handed back.
+func TestReadModelValuesLeavesNoObjectOfADefinition(t *testing.T) {
+	ctx, idx := libraryModelContext(t, modelValuesSource)
+	next := ctx.ids.next
+	for _, fqn := range []string{"M::P", "M::Sub", "M::Bad", "M::Node"} {
+		readModelValues(t, ctx, idx, fqn)
+		if ctx.ids.next != next {
+			t.Errorf("reading %s took identities: next is %d, was %d", fqn, ctx.ids.next, next)
+		}
+		if n := len(ctx.instances); n != 0 {
+			t.Errorf("reading %s left %d objects", fqn, n)
+		}
+		if n := len(ctx.occurrences); n != 0 {
+			t.Errorf("reading %s left %d occurrences", fqn, n)
+		}
+	}
+}
+
+// TestModelRootIsStructureOrANamespaceLevelUsage checks that behaviors, functions,
+// features nested in a definition and library declarations are not contexts.
+func TestModelRootIsStructureOrANamespaceLevelUsage(t *testing.T) {
+	ctx, idx := libraryModelContext(t, modelValuesSource)
+	for fqn, want := range map[string]bool{
+		"M::P": true, "M::p": true, "M::holder": true, "M::str": true, "M::unvalued": true,
+		"M::Act": false, "M::Twice": false, "M::P::q": false, "M::P::y": false, "M": false,
+		"ScalarValues::Integer": false,
+	} {
+		if got := ctx.ModelRoot(lookupOne(t, idx, fqn)); got != want {
+			t.Errorf("ModelRoot(%s) = %v, want %v", fqn, got, want)
+		}
+	}
+	if got := readModelValues(t, ctx, idx, "M::unvalued"); len(got) != 0 {
+		t.Errorf("an attribute stating no value was read: %q", got)
+	}
+	if got := readModelValues(t, ctx, idx, "M::Act"); len(got) != 0 {
+		t.Errorf("a behavior was read as a context: %q", got)
+	}
+}
+
+// TestReadModelValueReadsOnePathOrFindsNone checks the single read against the
+// walk: a path the walk visits answers the same value, any other is not found.
+func TestReadModelValueReadsOnePathOrFindsNone(t *testing.T) {
+	ctx, idx := libraryModelContext(t, modelValuesSource)
+	read := func(fqn string, path ...string) (string, bool) {
+		t.Helper()
+		value, found, err := ctx.ReadModelValue(lookupOne(t, idx, fqn), path)
+		if err != nil {
+			t.Fatalf("ReadModelValue(%s, %v): %v", fqn, path, err)
+		}
+		if !found {
+			return "", false
+		}
+		if value.Err != nil {
+			return "! " + value.Err.Error(), true
+		}
+		return FormatValue(value.Value), true
+	}
+	for _, c := range []struct {
+		fqn  string
+		path []string
+		want string
+	}{
+		{"M::Sub", []string{"y"}, "13"},
+		{"M::Leaf", []string{"y"}, "3"},
+		{"M::P", []string{"qs", "w"}, "[2, 2]"},
+		{"M::holder", []string{"inner", "y"}, "4"},
+	} {
+		if got, found := read(c.fqn, c.path...); !found || got != c.want {
+			t.Errorf("%s %v = %q (found %v), want %q", c.fqn, c.path, got, found, c.want)
+		}
+	}
+	if got, found := read("M::Bad", "dz"); !found || !strings.Contains(got, "division by zero") {
+		t.Errorf("M::Bad dz = %q (found %v), want a division by zero", got, found)
+	}
+	for _, c := range []struct {
+		fqn  string
+		path []string
+	}{
+		{"M::P", []string{"x"}},
+		{"M::P", []string{"q"}},
+		{"M::P", []string{"nope"}},
+		{"M::P", []string{"act", "step"}},
+		{"M::P", []string{"y", "z"}},
+		{"M::str", []string{"x"}},
+		{"M::P", nil},
+	} {
+		if got, found := read(c.fqn, c.path...); found {
+			t.Errorf("%s %v was read as %q, want not found", c.fqn, c.path, got)
+		}
+	}
+}
+
+// TestReadModelValuesStopsWhenTheVisitorDoes checks that a false answer ends the walk.
+func TestReadModelValuesStopsWhenTheVisitorDoes(t *testing.T) {
+	ctx, idx := libraryModelContext(t, modelValuesSource)
+	visits := 0
+	if err := ctx.ReadModelValues(lookupOne(t, idx, "M::Sub"), func(ModelValue) bool {
+		visits++
+		return false
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if visits != 1 {
+		t.Errorf("visited %d values after the visitor stopped, want 1", visits)
+	}
+}

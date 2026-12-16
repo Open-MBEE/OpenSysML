@@ -112,6 +112,12 @@ takes arguments and a subject as \-constraint does (repeatable)
 Evaluate every satisfaction assertion, or with \-satisfy=<name> those the
 named element states, and exit (repeatable)
 .TP
+.BR \-eval\-all "[=\fIname\fP]"
+Evaluate every attribute value the model states, under each definition and
+usage holding it, or with \-eval\-all=<name> those under the named element,
+and exit: a value whose inputs nothing binds is reported undetermined, one
+that cannot be evaluated fails the run (repeatable)
+.TP
 .BR \-check\-trace " \fIfile\fP"
 Check a recorded JSON Lines trace against one untimed machine named with
 \-state; compare observations after each signal settles
@@ -773,6 +779,8 @@ sysml \-requirement PowerMargin model.sysml
 sysml \-satisfy model.sysml
 # \&...only the ones Ctx states
 sysml \-satisfy=Ctx model.sysml
+# Evaluate every attribute value stated
+sysml \-eval\-all model.sysml
 # Check C against an object of p
 sysml \-instantiate p \-constraint C model.sysml
 # Report diagnostics only

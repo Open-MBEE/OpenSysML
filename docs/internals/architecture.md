@@ -641,6 +641,7 @@ See [the guide](../guide/) for VS Code configuration.
 - `%constraint <name>` — Evaluate constraint, check assert/assume satisfaction
 - `%requirement <name>` — Evaluate requirement, validate subject/require/actor conditions
 - `%satisfy [name]` — Evaluate satisfaction assertions, with the requirement's subject bound to the object `by` names
+- `%eval-all [name]` — Evaluate every attribute value the model states, under each definition and namespace-level usage holding it
 - `%schedule [policy]` — Show or set the policy the next run resolves its choice points under (`reverse`, `declared`, `seed:<n>`, `replay:<file>`); `explore` is refused, since a debugging session steps one run
 
 **Action debugging:**
