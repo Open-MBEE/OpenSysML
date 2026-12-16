@@ -313,6 +313,7 @@ func sysmlToReal(a sysmlInt) float64 {
 
 // sysmlNum is a value of a Real-typed feature: an Integer unless real is set.
 type sysmlNum struct {
+	source *big.Rat
 	i    sysmlInt
 	r    float64
 	real bool
@@ -328,8 +329,29 @@ func (n sysmlNum) toReal() float64 {
 	return sysmlToReal(n.i)
 }
 
+func sysmlBound(r float64, s string) sysmlNum {
+	n := sysmlNR(r)
+	if r != 0 {
+		n.source, _ = new(big.Rat).SetString(s)
+	}
+	return n
+}
+
+func (n sysmlNum) ratio() *big.Rat {
+	if n.source != nil {
+		return n.source
+	}
+	if n.real {
+		return new(big.Rat).SetFloat64(n.r)
+	}
+	return new(big.Rat).SetInt(n.i.toBig())
+}
+
 // sysmlNCmp orders two numbers exactly, whatever their kinds.
 func sysmlNCmp(a, b sysmlNum) int {
+	if a.source != nil || b.source != nil {
+		return a.ratio().Cmp(b.ratio())
+	}
 	switch {
 	case !a.real && !b.real:
 		return sysmlICmp(a.i, b.i)
@@ -352,7 +374,7 @@ func sysmlParseNum(s, name string) sysmlNum {
 	if digits := strings.TrimLeft(s, "+-"); len(s)-len(digits) <= 1 && digits != "" && strings.Trim(digits, "0123456789") == "" {
 		return sysmlNI(sysmlParseInt(s, name))
 	}
-	return sysmlNR(sysmlParseReal(s, name))
+	return sysmlBound(sysmlParseReal(s, name), s)
 }
 
 func sysmlAtLeastAt(v sysmlInt, lo int64, typ, where string) sysmlInt {
@@ -1058,6 +1080,9 @@ func (e *goEmitter) expr(x Expr) string {
 		case TypeInt:
 			return "sysmlNI(" + e.expr(x.X) + ")"
 		case TypeReal:
+			if q, ok := constRat(x.X); ok {
+				return fmt.Sprintf("sysmlBound(%s, %q)", e.expr(x.X), q.RatString())
+			}
 			return "sysmlNR(" + e.expr(x.X) + ")"
 		}
 		return "sysmlNums(" + e.expr(x.X) + ")"

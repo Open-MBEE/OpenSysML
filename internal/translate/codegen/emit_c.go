@@ -263,17 +263,67 @@ static inline sysml_integer sysml_nonzero(sysml_integer b) {
 }
 
 /* A value of a Real-typed feature: an Integer unless real is set. */
-typedef struct { bool real; sysml_integer i; sysml_real r; } sysml_num;
+typedef struct { bool real; sysml_integer i; sysml_real r; const char *source; } sysml_num;
 typedef struct { sysml_int len; const char *p; } sysml_str;
 /* A collection as a record or a closure keeps it, whatever its elements. */
 typedef struct { int8_t shape; sysml_int len; void *data; } sysml_kept;
 
-static inline sysml_num sysml_ni(sysml_integer i) { return (sysml_num){false, i, 0}; }
-static inline sysml_num sysml_nr(sysml_real r) { return (sysml_num){true, SYSML_I(0), r}; }
+static inline sysml_num sysml_ni(sysml_integer i) { return (sysml_num){false, i, 0, NULL}; }
+static inline sysml_num sysml_nr(sysml_real r) { return (sysml_num){true, SYSML_I(0), r, NULL}; }
 static inline sysml_real sysml_num_real(sysml_num n) { return n.real ? n.r : sysml_to_real(n.i); }
+
+/* A bound number keeps the input decimal or the literal's reduced fraction.
+   Only the comparison needs the exact terms. */
+static inline sysml_num sysml_bound(sysml_real r, const char *source) {
+	sysml_num n = sysml_nr(r);
+	if (r != 0) n.source = source;
+	return n;
+}
+
+static void sysml_terms(const char *s, sysml_integer *num, sysml_integer *den) {
+	bool ok;
+	char *digits = sysml_alloc(strlen(s) + 1);
+	char *p = digits;
+	int64_t places = 0;
+	bool fraction = false;
+	while (*s && *s != '/' && *s != 'e' && *s != 'E') {
+		if (*s == '.') fraction = true;
+		else { *p++ = *s; if (fraction) places++; }
+		s++;
+	}
+	*p = 0;
+	*num = sysml_int_of_digits(digits, &ok);
+	if (*s == '/') {
+		*den = sysml_int_of_digits(s + 1, &ok);
+		return;
+	}
+	/* A nonzero finite decimal has an exponent bounded by its length plus 324. */
+	if (*s) places -= strtoll(s + 1, NULL, 10);
+	*den = SYSML_I(1);
+	sysml_integer scale = SYSML_I(10);
+	sysml_integer *term = places < 0 ? num : den;
+	for (int64_t k = places < 0 ? -places : places; k; k >>= 1) {
+		if (k & 1) *term = sysml_mul_exact(*term, scale);
+		if (k > 1) scale = sysml_mul_exact(scale, scale);
+	}
+}
+
+static int sysml_bound_cmp(sysml_num a, sysml_num b) {
+	sysml_integer n, d, m, e;
+	sysml_terms(a.source, &n, &d);
+	if (!b.source) return b.real ? sysml_cmp_qr(n, d, b.r) : sysml_cmp_qi(n, d, b.i);
+	sysml_terms(b.source, &m, &e);
+	return sysml_icmp(sysml_mul_exact(n, e), sysml_mul_exact(m, d));
+}
 
 /* Orders two numbers exactly, whatever their kinds. */
 static inline int sysml_ncmp(sysml_num a, sysml_num b) {
+	if (a.source || b.source) {
+		sysml_mark mark = sysml_arena_mark();
+		int order = a.source ? sysml_bound_cmp(a, b) : -sysml_bound_cmp(b, a);
+		sysml_arena_release(mark);
+		return order;
+	}
 	if (!a.real && !b.real) return sysml_icmp(a.i, b.i);
 	if (!a.real) return sysml_cmp_ir(a.i, b.r);
 	if (!b.real) return -sysml_cmp_ir(b.i, a.r);
@@ -625,7 +675,8 @@ static sysml_real sysml_parse_real(const char *s, const char *name) {
 
 static sysml_num sysml_parse_num(const char *s, const char *name) {
 	if (sysml_int_notation(s)) return sysml_ni(sysml_parse_int(s, name));
-	return sysml_nr(sysml_parse_real(s, name));
+	sysml_real r = sysml_parse_real(s, name);
+	return sysml_bound(r, memcpy(sysml_alloc(strlen(s) + 1), s, strlen(s) + 1));
 }
 
 static sysml_bool sysml_parse_bool(const char *s, const char *name) {
@@ -1099,6 +1150,9 @@ func (e *cEmitter) expr(x Expr) string {
 		case TypeInt:
 			return "sysml_ni(" + e.expr(x.X) + ")"
 		case TypeReal:
+			if q, ok := constRat(x.X); ok {
+				return fmt.Sprintf("sysml_bound(%s, %q)", e.expr(x.X), q.RatString())
+			}
 			return "sysml_nr(" + e.expr(x.X) + ")"
 		}
 		return fmt.Sprintf("sysml_nums_%s(%s)", cSeqSuffix(x.X.Type()), e.expr(x.X))

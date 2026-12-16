@@ -69,7 +69,13 @@ package Compiled {
 		in x : Real;
 		return : Boolean = 0.1 + 0.2 == 0.3 and 1 / 3 * 3 == 1 and a / 3 >= 2 and a * 1.0 + a == 2 * a and x < 0.1;
 	}
-	// A Real meets a Rational literal at Real precision, the literal rounded once.
+	// Distinct decimal inputs can occupy the same binary64 bucket.
+	calc def BoundNumbers {
+		in x : Real;
+		in y : Real;
+		return : Boolean = x < y and x != y and y < 1 / 3;
+	}
+	// A decimal argument retains its exact value against a Rational literal.
 	calc def RealAgainstNearest {
 		in x : Real;
 		attribute r : Integer = 0;

@@ -606,6 +606,15 @@ func (fc *funcCompiler) kindSplit(b Binary, exact func(Binary) (Expr, string)) E
 	if left {
 		num, other = other, num
 	}
+	// Compare the number and literal before projecting either to binary64.
+	if _, ok := constRat(other); ok && other.Type() == TypeReal && b.T == TypeBool {
+		if left {
+			b.L = ToNum{X: other}
+		} else {
+			b.R = ToNum{X: other}
+		}
+		return b
+	}
 	var m int64
 	var lets []Let
 	if left {
