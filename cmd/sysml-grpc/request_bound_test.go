@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/grpc/reflection/grpc_reflection_v1"
 	"google.golang.org/protobuf/proto"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
@@ -195,6 +196,31 @@ func TestGRPCRobustnessRequestBoundCompressed(t *testing.T) {
 	body, _ := io.ReadAll(res.Body)
 	if res.StatusCode != http.StatusTooManyRequests || !strings.Contains(string(body), `"code":"resource_exhausted"`) {
 		t.Errorf("status = %d, body = %s; want 429 with the resource_exhausted code", res.StatusCode, body)
+	}
+}
+
+// The bound is on each message, so a reflection stream whose messages each fit
+// is served however many it carries.
+func TestGRPCRobustnessRequestBoundReflectionStream(t *testing.T) {
+	const limit = 64
+	url, read := boundedServer(t, limit, false)
+	reflector := grpc_reflection_v1.NewServerReflectionClient(dialConn(t, strings.TrimPrefix(url, "http://")))
+	stream, err := reflector.ServerReflectionInfo(callContext(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 4 * limit {
+		if err := stream.Send(&grpc_reflection_v1.ServerReflectionRequest{
+			MessageRequest: &grpc_reflection_v1.ServerReflectionRequest_ListServices{},
+		}); err != nil {
+			t.Fatalf("send %d: %v", i, err)
+		}
+		if _, err := stream.Recv(); err != nil {
+			t.Fatalf("answer %d: %v", i, err)
+		}
+	}
+	if got := read.Load(); got <= limit {
+		t.Fatalf("the stream carried %d bytes, which never passed the bound of %d", got, limit)
 	}
 }
 

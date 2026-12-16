@@ -47,8 +47,11 @@ func connectHandler(svc *sysmlgrpc.Service, ver string, origins map[string]struc
 		connect.WithInterceptors(connectLog{}),
 		connect.WithReadMaxBytes(maxRequestBytes),
 	)
+	// Every RPC is unary, so the whole body may be bounded as its one message
+	// is; a reflection stream has no total, only the bound on each message.
 	mux := http.NewServeMux()
-	mux.Handle(protoconnect.NewSysMLServiceHandler(sysmlgrpc.NewConnectAdapter(svc), door))
+	path, service := protoconnect.NewSysMLServiceHandler(sysmlgrpc.NewConnectAdapter(svc), door)
+	mux.Handle(path, http.MaxBytesHandler(service, int64(maxRequestBytes)+envelopePrefixBytes))
 
 	// grpcurl and grpcui ask the reflection service for the schema, which
 	// connect-go serves from a package of its own rather than in the handler.
@@ -58,14 +61,10 @@ func connectHandler(svc *sysmlgrpc.Service, ver string, origins map[string]struc
 
 	// Health answers probes, which carry no token; it names the build and no more.
 	mux.Handle("/health", healthHandler(ver))
-
-	// Connect bounds each message it decodes; this bounds what a request may
-	// send at all, so nothing a protocol leaves unread is unbounded either.
-	bounded := http.MaxBytesHandler(mux, int64(maxRequestBytes)+envelopePrefixBytes)
 	if len(origins) == 0 {
-		return bounded
+		return mux
 	}
-	return corsMiddleware(bounded, origins)
+	return corsMiddleware(mux, origins)
 }
 
 // certificateFiles names the PEM certificate and private key a server serves
