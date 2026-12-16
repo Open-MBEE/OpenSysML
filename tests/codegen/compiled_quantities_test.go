@@ -66,6 +66,11 @@ var quantityCases = []compiledCase{
 	{"Qty::VectorNegated", []string{"4"}}, {"Qty::VectorNegated", []string{"-3"}},
 	{"Qty::VectorScaled", []string{"4"}}, {"Qty::VectorScaled", []string{"-3"}},
 	{"Qty::VectorOverQuantity", []string{"4.5"}}, {"Qty::VectorOverQuantity", []string{"-0.25"}},
+	{"Qty::ExactOverQuantity", []string{"4.5"}},
+	{"Qty::ExactComponent", []string{"4"}},
+	{"Qty::IntegerComponent", []string{"4"}}, {"Qty::IntegerComponent", []string{"-3"}},
+	{"Qty::SumBeyond", []string{"4"}}, {"Qty::SumBeyond", []string{"9007199254738991"}}, {"Qty::SumBeyond", []string{"9007199254740991"}},
+	{"Qty::PassedDerived", []string{"4"}}, {"Qty::PassedDerived", []string{"-3"}},
 	{"Qty::VectorShape", []string{"4"}}, {"Qty::VectorShape", []string{"-3"}},
 	{"Qty::VectorMagnitudes", []string{"4"}}, {"Qty::VectorMagnitudes", []string{"-3"}},
 	{"Qty::IsZero", []string{"0"}}, {"Qty::IsZero", []string{"1"}},
@@ -76,6 +81,22 @@ var quantityCases = []compiledCase{
 	{"Qty::VectorsOfUnlikeUnits", []string{"4"}}, {"Qty::VectorsOfUnlikeUnits", []string{"-3"}},
 	{"Qty::VectorIndexes", []string{"4"}}, {"Qty::VectorIndexes", []string{"-3"}},
 	{"Qty::TensorPlusScalar", []string{"4"}}, {"Qty::TensorPlusScalar", []string{"-3"}},
+}
+
+// heldQuantityRefusals is the run-time refusal of a run whose magnitude is an
+// exact Rational binary64 does not hold, which the interpreter computes.
+var heldQuantityRefusals = map[string]string{
+	"Qty::ExactOverQuantity(4.5)":      "unsupported: exact Rational arithmetic '*' over a value binary64 does not hold exactly",
+	"Qty::ExactComponent(4)":           "unsupported: exact Rational arithmetic '*' over a value binary64 does not hold exactly",
+	"Qty::SumBeyond(9007199254740991)": "unsupported: exact Rational arithmetic reaching 2^53",
+}
+
+// heldQuantityRefused reports whether c is a run its program refuses as
+// heldQuantityRefusals records, where the interpreter succeeds or runs out of steps.
+func heldQuantityRefused(c compiledCase, gotFailure, wantFailure string) bool {
+	want, ok := heldQuantityRefusals[c.calc+"("+strings.Join(c.args, ", ")+")"]
+	return ok && strings.HasPrefix(gotFailure, want) &&
+		(wantFailure == "" || strings.HasPrefix(wantFailure, "evaluation step limit exceeded"))
 }
 
 // A quantity the compiler holds no layout for is refused naming what it is,
@@ -98,6 +119,8 @@ func TestCompileRefusesQuantitiesItCannotHold(t *testing.T) {
 		{"TensorComputedBound", "whether a tensor a calculation computed is bound, which the library does not state"},
 		{"TensorElements", "tensor elements that are not listed one by one: their count is fixed where the calc is compiled"},
 		{"TensorParam", "parameter t takes a quantity, whose unit a command-line argument cannot state"},
+		{"TensorSequence", "a tensor quantity as an element of a sequence"},
+		{"TensorExactNumbers", "the numbers of a tensor with an exact Rational component"},
 		{"VectorInner", "'*' over tensor quantity of dimensions [2] and tensor quantity of dimensions [2]"},
 		{"VectorOverNumber", "a vector quantity divided by a number that is not a non-zero literal"},
 	} {

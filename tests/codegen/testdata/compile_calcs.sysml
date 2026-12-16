@@ -996,6 +996,8 @@ package Compiled {
 		calc def Listed { in x : Integer; attribute a = (x [km], 2 [km]); return r = a; }
 		calc def Square { in v : LengthValue; return r = v * v; }
 		calc def Passed { in x : Integer; return r = Square(x [km]); }
+		calc def SquareToo :> Square;
+		calc def PassedDerived { in x : Integer; return r = SquareToo(x [km]); }
 		calc def PointValue { in x : Real; return r = x ['°C'] + 1 [K]; }
 
 		// Comparisons read the right operand in the left one's unit.
@@ -1037,7 +1039,11 @@ package Compiled {
 		calc def VectorDifference { in x : Real; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v - TensorCalculations::'['((1, 1), vecRef); }
 		calc def VectorNegated { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = -v; }
 		calc def VectorScaled { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v * (x [m]); }
-		calc def VectorOverQuantity { in x : Real; attribute v = TensorCalculations::'['((x, 2.0), vecRef); return r = v / (2.0 [m]); }
+		calc def VectorOverQuantity { in x : Real; attribute v = TensorCalculations::'['((x, x), vecRef); return r = v / (2.0 [m]); }
+		calc def ExactOverQuantity { in x : Real; attribute v = TensorCalculations::'['((x, 2.0), vecRef); return r = v / (2.0 [m]); }
+		calc def ExactComponent { in x : Integer; attribute v = TensorCalculations::'['((0.1, x), vecRef); return r = v#(1) * 3; }
+		calc def IntegerComponent { in x : Integer; attribute v = TensorCalculations::'['((0.1, x), vecRef); return r = v#(2) * 3; }
+		calc def SumBeyond { in x : Integer; return r = x [m] + 2 [km]; }
 		calc def VectorShape { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r : Integer[*] nonunique = (v.dimensions, v.order, v.flattenedSize); }
 		calc def VectorMagnitudes { in x : Integer; attribute v = TensorCalculations::'['((x, 9), vecRef); return r = v.num; }
 		calc def IsZero { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 0, 0, x), stressRef); return r = isZeroTensorQuantity(s); }
@@ -1113,6 +1119,8 @@ package Refused {
 		calc def TensorComputedBound { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = (s + s).isBound; }
 		calc def TensorElements { in xs : Real[4]; return r = TensorCalculations::'['(xs, stressRef); }
 		calc def TensorParam { in t : TensorQuantityValue; return : Real = t.num#(1, 1); }
+		calc def TensorSequence { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = SequenceFunctions::size((s, s)); }
+		calc def TensorExactNumbers { in x : Integer; attribute v = TensorCalculations::'['((0.1, x), vecRef); return r = v.num#(1) * 3; }
 		calc def VectorInner { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v * v; }
 		calc def VectorOverNumber { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v / x; }
 	}

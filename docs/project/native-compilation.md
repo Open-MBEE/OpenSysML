@@ -312,8 +312,11 @@ Magnitudes follow the compiled subset's rule for Rationals ([Numbers](#numbers))
 holds `x [km] / 2 [h]` of an Integer `x` as an exact Rational, compiled code holds Rationals as
 binary64, so a magnitude that would be an exact Rational binary64 does not hold is refused where
 the calc is compiled rather than printed differently. The same expression over a Real compiles.
+Where only the run decides it, the program fails with the same `unsupported:` error instead of
+rounding: a whole magnitude that reaches 2^53 (`x [m] + 2 [km]`), or arithmetic over a tensor
+component the interpreter holds as an exact Rational (`v#(1) * 3` where the component is `0.1`).
 
-Still refused, each by name: a quantity or tensor as a parameter of the calc being compiled (no command-line argument states its unit), an exact Rational magnitude binary64 does not hold, a quantity collection bound to a `[*]` feature, a quantity raised to a non-literal exponent, tensor times tensor, a rank-2-or-higher tensor negated or divided, a tensor index or element list that is not written out, and whether a computed tensor is bound. `TestCompiledCalcsAgreeWithInterpreter` and
+Still refused, each by name: a quantity or tensor as a parameter of the calc being compiled (no command-line argument states its unit), an exact Rational magnitude binary64 does not hold, a quantity collection bound to a `[*]` feature, a quantity raised to a non-literal exponent, tensor times tensor, a rank-2-or-higher tensor negated or divided, a tensor index or element list that is not written out, a tensor as an element of a sequence, `.num` of a tensor with an exact Rational component, and whether a computed tensor is bound. `TestCompiledCalcsAgreeWithInterpreter` and
 `TestCompiledStepBudgetMatchesInterpreter` run every quantity and tensor case on both backends
 against the interpreter, and `TestCompileRefusesQuantitiesItCannotHold` pins each refusal.
 

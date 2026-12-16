@@ -649,7 +649,7 @@ func TestCompiledCalcsAgreeWithInterpreter(t *testing.T) {
 				exe, program := fixtureCalc(t, s, c.calc, target)
 				wantValue, wantFailure := interpreted(t, s, c)
 				gotValue, gotFailure := compiledRun(t, exe, c)
-				if heldIntegerRefused(program, c, gotFailure, wantFailure) {
+				if heldIntegerRefused(program, c, gotFailure, wantFailure) || heldQuantityRefused(c, gotFailure, wantFailure) {
 					continue
 				}
 				if gotFailure == wantFailure && gotValue != wantValue && target == codegen.TargetC && transcendental[c.calc] && withinUlps(gotValue, wantValue, 2) {
@@ -954,7 +954,7 @@ func TestCompiledStepBudgetMatchesInterpreter(t *testing.T) {
 						continue
 					}
 					gotValue, gotFailure := compiledRun(t, exe, c)
-					if heldIntegerRefused(program, c, gotFailure, wantFailure) {
+					if heldIntegerRefused(program, c, gotFailure, wantFailure) || heldQuantityRefused(c, gotFailure, wantFailure) {
 						continue
 					}
 					if gotFailure == wantFailure && gotValue != wantValue && target == codegen.TargetC && transcendental[c.calc] && withinUlps(gotValue, wantValue, 2) {
