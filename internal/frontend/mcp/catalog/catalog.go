@@ -278,6 +278,7 @@ var Unserved = map[string]string{
 	"include-implied":           "ConvertRequest has no include-implied field",
 	"refuse-unverified-implied": "ConvertRequest carries no inclusion record: the service reads no file beside an input",
 	"render-all":                "no RPC renders every declared view",
+	"eval-all":                  "no RPC evaluates every attribute value the model states",
 	"render-overlay":            "RenderViewRequest has no overlay field",
 	"list":                      noListing,
 	"list-kind":                 noListing,

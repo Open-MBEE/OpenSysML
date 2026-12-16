@@ -97,6 +97,12 @@ func main() {
 		fmt.Printf("built: %s\n", info.BuildTime)
 		os.Exit(0)
 	}
+	// Read after the help, the page and the version are answered, so a bad
+	// variable never hides them.
+	if err := applyEnvironment(flag.CommandLine); err != nil {
+		fmt.Fprintf(os.Stderr, "sysml-grpc: %v\n", err)
+		os.Exit(2)
+	}
 
 	// Refused before the service is built and before anything listens, so a build
 	// that cannot offer a reachable address says so instead of waiting on one.

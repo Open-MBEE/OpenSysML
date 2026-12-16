@@ -61,6 +61,7 @@ func doc() usage.Doc {
 				usage.Ex("sysml -requirement PowerMargin model.sysml", "Evaluate one requirement and exit"),
 				usage.Ex("sysml -satisfy model.sysml", "Evaluate every satisfaction assertion"),
 				usage.Ex("sysml -satisfy=Ctx model.sysml", "...only the ones Ctx states"),
+				usage.Ex("sysml -eval-all model.sysml", "Evaluate every attribute value stated"),
 				usage.Ex("sysml -instantiate p -constraint C model.sysml", "Check C against an object of p"),
 				usage.Ex("sysml -validate model.sysml", "Report diagnostics only"),
 				usage.Ex("sysml -validate -strict model.sysml", "...asking whether it is conforming SysML v2"),
@@ -737,6 +738,7 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.Var(&modelChecks.selfCheckPackages, "self-check-package", "Apply this package's constraint defs with the SysMLValidation ones, as -self-check-package Acme::ModelingRules; implies -self-check (repeatable)")
 	fs.Var(&modelChecks.requirements, "requirement", "Evaluate this requirement, and every verification case verifying it, and exit; takes arguments and a subject as -constraint does (repeatable)")
 	fs.Var(&modelChecks.satisfy, "satisfy", "Evaluate every satisfaction assertion, or with -satisfy=<name> those the named element states, and exit (repeatable)")
+	fs.Var(&modelChecks.evalAll, "eval-all", "Evaluate every attribute value the model states, under each definition and usage holding it, or with -eval-all=<name> those under the named element, and exit: a value whose inputs nothing binds is reported undetermined, one that cannot be evaluated fails the run (repeatable)")
 	fs.Var(&modelChecks.calcs, "calc", "Invoke this calculation and report its result, as -calc \"Fall(3, 4)\" (repeatable)")
 	fs.Var(&modelChecks.analyses, "analysis", "Run this analysis or verification case and report its outputs and verdict, as -analysis \"Pkg::Case(3.0) Pkg::part\" (repeatable)")
 	fs.Var(&modelChecks.toolDryRuns, "tool-dry-run", "Show what the external tool the case's or action's ToolExecution names would be given — manifest, executable, argv, environment, standard input and reply mapping — without starting it, and discards what the run did; repeatable")
@@ -954,6 +956,7 @@ func optionGroups() []usage.OptionGroup {
 			usage.Opt("self-check-package", "<package>"),
 			usage.Opt("requirement", nameArg),
 			usage.Opt("satisfy", "[=<name>]"),
+			usage.Opt("eval-all", "[=<name>]"),
 			usage.Opt(checkTraceFlag, fileArg),
 			usage.Opt("calc", callArg),
 			usage.Opt("analysis", callArg),

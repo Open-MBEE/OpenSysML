@@ -363,7 +363,7 @@ in the guide.
 ### How long a hash is valid
 
 The service keeps parsed models in an in-memory **LRU cache of fixed capacity**
-(`internal/frontend/grpc/cache.go`), sized by the `-cache-size` flag, **default 100**. There is no
+(`internal/frontend/grpc/cache.go`), sized by the `-cache-size` flag or, without it, `OPENSYSML_GRPC_CACHE_SIZE`, **default 100**. There is no
 time-to-live: a model stays until it is one of the least recently *used* when the cache is full
 and a new model arrives, or until the process exits. Every call that names a hash counts as a
 use, so a model in active use is not evicted. Re-parsing a model the cache still holds returns

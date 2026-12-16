@@ -10,6 +10,26 @@ import (
 
 const grpcCommand = "sysml-grpc"
 
+const (
+	envPrefix     = "OPENSYSML_GRPC_"
+	cacheSizeFlag = "cache-size"
+	// cacheSizeEnv bounds the model cache of a service whose command line is
+	// not the caller's to write: a client's private child inherits it.
+	cacheSizeEnv = envPrefix + "CACHE_SIZE"
+)
+
+// applyEnvironment sets -cache-size from cacheSizeEnv when the command line
+// left it out. No other flag is read from the environment.
+func applyEnvironment(fs *flag.FlagSet) error {
+	var others []string
+	fs.VisitAll(func(f *flag.Flag) {
+		if f.Name != cacheSizeFlag {
+			others = append(others, f.Name)
+		}
+	})
+	return usage.ApplyEnvironment(fs, envPrefix, others...)
+}
+
 // options is what the command line resolves to.
 type options struct {
 	host                 string
@@ -54,7 +74,8 @@ func registerFlags(fs *flag.FlagSet) *options {
 		"Serve a bearer token on an address other machines reach without -tls-cert and "+
 			"-tls-key: the token crosses the network in clear, so anyone observing it can "+
 			"replay it. Only behind a TLS-terminating proxy on a trusted network; never implied")
-	fs.IntVar(&o.cacheSize, "cache-size", 100, "Maximum number of cached parsed files")
+	fs.IntVar(&o.cacheSize, cacheSizeFlag, 100,
+		"Maximum number of cached parsed files, which "+cacheSizeEnv+" sets when this flag is not given")
 	fs.BoolVar(&o.noRecordCache, "no-record-cache", false,
 		"Analyze every model parsed, reading no model record from the record cache and writing none; default off, or OPENSYSML_RECORD_CACHE=0")
 	fs.StringVar(&o.logLevel, "log-level", "info", "Log level (debug, info, warn, error)")
@@ -170,9 +191,10 @@ func doc() usage.Doc {
 				usage.Entry("2", "The command line could not be acted on."),
 			},
 		}, {
-			Title:      "Environment",
-			ManOnly:    true,
-			Items:      append(append(usage.BudgetEnvironment(), usage.JobsEnvironment()...), usage.ToolEnvironment()...),
+			Title:   "Environment",
+			ManOnly: true,
+			Items: append(append(append(usage.BudgetEnvironment(), usage.JobsEnvironment()...), usage.ToolEnvironment()...),
+				usage.Entry(cacheSizeEnv, "Models the service keeps cached when -cache-size is not given, the least recently used leaving first. A client's private service inherits it. Default 100.")),
 			Paragraphs: []string{usage.LegacyPrefixNote, usage.BudgetScopeNote},
 		}, {
 			Title:   "Reporting bugs",

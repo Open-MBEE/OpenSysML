@@ -27,6 +27,7 @@ type checks struct {
 	constraints       stringSlice
 	requirements      stringSlice
 	satisfy           optionalNames
+	evalAll           optionalNames
 	calcs             stringSlice
 	analyses          stringSlice
 	toolDryRuns       stringSlice
@@ -247,7 +248,7 @@ func (a *advanceTime) Set(value string) error {
 // -json and -advance check nothing themselves, but are included so their misuse
 // is reported rather than leaving a script at a prompt it cannot answer.
 func (c *checks) requested() bool {
-	return c.validate.given || c.selfCheck || c.format != "" || c.jsonOut || c.baseline != "" || c.warningsAsErrors || c.advance.given || c.satisfy.given || len(c.instantiate) > 0 ||
+	return c.validate.given || c.selfCheck || c.format != "" || c.jsonOut || c.baseline != "" || c.warningsAsErrors || c.advance.given || c.satisfy.given || c.evalAll.given || len(c.instantiate) > 0 ||
 		len(c.constraints) > 0 || len(c.requirements) > 0 || len(c.calcs) > 0 || len(c.analyses) > 0 ||
 		len(c.toolDryRuns) > 0 || len(c.records) > 0 ||
 		len(c.queries) > 0 || len(c.actions) > 0 || len(c.states) > 0 ||
@@ -373,7 +374,7 @@ func (c *checks) runsMisuse() string {
 func (c *checks) compareMisuse() string {
 	switch {
 	case len(c.states) > 0 || c.sweeping() || c.advance.given || c.checker.given() ||
-		c.validate.given || c.selfCheck || c.satisfy.given || len(c.instantiate) > 0 || len(c.constraints) > 0 ||
+		c.validate.given || c.selfCheck || c.satisfy.given || c.evalAll.given || len(c.instantiate) > 0 || len(c.constraints) > 0 ||
 		len(c.requirements) > 0 || len(c.calcs) > 0 || len(c.analyses) > 0 || len(c.toolDryRuns) > 0 || len(c.records) > 0 || len(c.queries) > 0:
 		return "-compare-results runs the migrated configurations the results index and compares the runs with the tool's; the other checks are made in a run of their own"
 	}
@@ -445,7 +446,7 @@ func (c *checks) sweepMisuse() string {
 // instantiatesOnly reports whether the run creates objects and decides nothing
 // about them, so a document can be rendered over what it holds.
 func (c *checks) instantiatesOnly() bool {
-	return len(c.instantiate) > 0 && !c.validate.given && !c.selfCheck && !c.machine() && !c.advance.given && !c.satisfy.given &&
+	return len(c.instantiate) > 0 && !c.validate.given && !c.selfCheck && !c.machine() && !c.advance.given && !c.satisfy.given && !c.evalAll.given &&
 		len(c.constraints) == 0 && len(c.requirements) == 0 && len(c.calcs) == 0 && len(c.analyses) == 0 &&
 		len(c.toolDryRuns) == 0 && len(c.records) == 0 &&
 		len(c.queries) == 0 && len(c.actions) == 0 && len(c.states) == 0 && !c.sweeping() && !c.running() && c.compare == "" && !c.checker.given()
@@ -456,7 +457,7 @@ func (c *checks) instantiatesOnly() bool {
 // The bounds the records run under — a sweep's ranges, a Monte Carlo's runs,
 // seed and draws — and the objects -instantiate materializes for them, serve them.
 func (c *checks) recordsOnly() bool {
-	return len(c.records) > 0 && !c.validate.given && !c.selfCheck && !c.machine() && !c.advance.given && !c.satisfy.given &&
+	return len(c.records) > 0 && !c.validate.given && !c.selfCheck && !c.machine() && !c.advance.given && !c.satisfy.given && !c.evalAll.given &&
 		len(c.constraints) == 0 && len(c.requirements) == 0 && len(c.calcs) == 0 &&
 		len(c.analyses) == 0 && len(c.toolDryRuns) == 0 && len(c.observe) == 0 &&
 		len(c.queries) == 0 && len(c.actions) == 0 && len(c.states) == 0 && c.compare == "" && !c.checker.given()
@@ -492,7 +493,7 @@ func (c *checks) boundsMisuse() string {
 // against how to report the answer.
 func (c *checks) checksOnly() bool {
 	return len(c.validate.targets) > 0 || c.selfCheck || len(c.instantiate) > 0 || len(c.constraints) > 0 ||
-		len(c.requirements) > 0 || len(c.satisfy.targets) > 0 || len(c.calcs) > 0 || len(c.analyses) > 0 ||
+		len(c.requirements) > 0 || len(c.satisfy.targets) > 0 || len(c.evalAll.targets) > 0 || len(c.calcs) > 0 || len(c.analyses) > 0 ||
 		len(c.toolDryRuns) > 0 || len(c.records) > 0 ||
 		len(c.queries) > 0 || len(c.actions) > 0 || len(c.states) > 0 || c.compare != ""
 }
@@ -543,7 +544,7 @@ func (t *optionalNames) names() []string {
 }
 
 // valueMisuse explains a flag whose name was written as a positional argument
-// that names no file, for whichever of -satisfy and -validate was so written.
+// that names no file, for whichever of -satisfy, -eval-all and -validate was so written.
 func (c *checks) valueMisuse(path string) string {
 	if fileExists(path) {
 		return ""
@@ -551,6 +552,8 @@ func (c *checks) valueMisuse(path string) string {
 	switch {
 	case c.satisfy.tookNoValue():
 		return fmt.Sprintf("%s is read as a file to load; -satisfy takes a name as -satisfy=%s", path, path)
+	case c.evalAll.tookNoValue():
+		return fmt.Sprintf("%s is read as a file to load; -eval-all takes a name as -eval-all=%s", path, path)
 	case c.validate.tookNoValue() && len(c.instantiate) > 0:
 		return fmt.Sprintf("%s is read as a file to load; -validate takes an object as -validate=%s", path, path)
 	}
@@ -832,6 +835,11 @@ func runChecks(files, exprs []string, c checks) int {
 	}
 	for _, target := range c.satisfy.targets {
 		for _, v := range sess.CheckSatisfy(target) {
+			rep.verdict(v)
+		}
+	}
+	for _, target := range c.evalAll.targets {
+		for _, v := range sess.EvalModelValues(target) {
 			rep.verdict(v)
 		}
 	}

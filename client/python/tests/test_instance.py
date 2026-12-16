@@ -366,8 +366,11 @@ class TestInstanceReach:
         vehicle, graph = reached_graph()
         connection = FakeConnection()
         root = Instance(vehicle, graph, _connection=connection, _model_hash="abc")
-        paths = root.engine.fuelIn.paths()
-        assert connection.asked == [(4, "abc")]
+        fuel_in = root.engine.fuelIn
+        paths = fuel_in.paths()
+        # The object itself, not its number, so the connection can tell whose it is.
+        assert connection.asked == [(fuel_in, "abc")]
+        assert fuel_in.id == 4
         assert [str(path) for path in paths] == ["Demo::vehicle.engine.fuelIn", "Demo::vehicle.fuelLine.consumer"]
         assert paths[0].root_id == 1
         assert paths[0].root_symbol_id == "Demo::vehicle"

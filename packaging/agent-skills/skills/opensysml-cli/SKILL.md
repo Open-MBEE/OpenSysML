@@ -48,6 +48,22 @@ Each result prints as the expression on a `✓` line followed by an indented `= 
 declarations state: a feature the model leaves open reads as `<undetermined>` (still exit 0), so
 compare values literally. Use qualified names (`Package::Def::feature`).
 
+## Evaluating every value
+
+```bash
+sysml -eval-all model.sysml                      # every attribute value the model states
+sysml -eval-all=MyModel::vehicle model.sysml     # one definition, usage or package
+```
+
+`-eval-all` needs no list of expressions: it reads every structure definition and every usage a
+package declares, and prints under each a `name = value` line per attribute that states a value,
+inherited ones and those of nested parts included. Each `name` is the expression `-e` reads the
+same value by. A formula is evaluated with the redefinitions of the context holding it, so a value
+an abstract definition leaves open prints `<undetermined>: <input> has no value in the model`
+there (exit 0) and its number under each definition or usage that binds the input. A value that
+cannot be evaluated — division by zero, incommensurable quantities, a cyclic dependency — prints
+`? name could not be evaluated` and the run exits 2. Use it as the CI gate over a model's formulas.
+
 ## Running behavior
 
 ```bash
