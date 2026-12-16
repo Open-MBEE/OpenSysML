@@ -205,6 +205,8 @@ type modelWalk struct {
 	stopped bool
 	// err is why the walk ended before the structure was read through.
 	err error
+	// only are the members read of the type the walk starts at, when not all of them.
+	only []modelMember
 }
 
 // modelMember is one feature of a type on the walk, as the object reached there holds it.
@@ -290,6 +292,9 @@ func (w *modelWalk) features(typ *symbols.Symbol, path []string, onPath []*symbo
 			return
 		}
 		member := &members[i]
+		if len(path) == 0 && w.only != nil && !slices.ContainsFunc(w.only, func(m modelMember) bool { return m.feat.Name == member.feat.Name }) {
+			continue
+		}
 		at := append(slices.Clone(path), member.feat.Name)
 		below := func(typ *symbols.Symbol, pending []pendingRedefinition) {
 			if !slices.Contains(onPath, typ) {
@@ -298,7 +303,7 @@ func (w *modelWalk) features(typ *symbols.Symbol, path []string, onPath []*symbo
 		}
 		switch {
 		case member.valued():
-			w.bound(at, member, below)
+			w.bound(at, onPath, member, below)
 		case member.composes():
 			below(member.composite, pendingBelow(carry, member))
 		}
@@ -307,13 +312,10 @@ func (w *modelWalk) features(typ *symbols.Symbol, path []string, onPath []*symbo
 
 // bound reads the value bound to member at path: an attribute's is visited, and the
 // objects it is bound to, an attribute's or a part's, are read through by below.
-func (w *modelWalk) bound(path []string, member *modelMember, below func(*symbols.Symbol, []pendingRedefinition)) {
+func (w *modelWalk) bound(path []string, onPath []*symbols.Symbol, member *modelMember, below func(*symbols.Symbol, []pendingRedefinition)) {
 	read, spent := w.eval(path, member.feat.Symbol)
-	if read.Err == nil {
-		if typ, pending := w.boundType(read.Value, member); typ != nil {
-			below(typ, pending)
-			return
-		}
+	if read.Err == nil && w.boundObjects(path, onPath, read.Value, member, below) {
+		return
 	}
 	// A part is no value to report: only what failed to bind it is.
 	if valueUsage(member.usage) || read.Err != nil {
@@ -321,36 +323,79 @@ func (w *modelWalk) bound(path []string, member *modelMember, below func(*symbol
 	}
 }
 
-// boundType is the type whose members the objects bound to member are read by, a
-// chain reading across them all: their own when they share one, else the one
-// member declares. Nil for a value that is no object, or objects holding no members.
-func (w *modelWalk) boundType(value Value, member *modelMember) (*symbols.Symbol, []pendingRedefinition) {
-	var first *Instance
-	shared := true
+// boundGroup are the objects of one type among those a feature is bound to.
+type boundGroup struct {
+	typ     *symbols.Symbol
+	pending []pendingRedefinition
+	objects []Value
+}
+
+// boundObjects reads through the objects value holds, a chain reading across them:
+// by their own type when they share one, else by the type member declares for what
+// they all hold and then by each type among them for what only its objects hold.
+// Not read when value holds anything but objects, or objects with no member to read.
+func (w *modelWalk) boundObjects(path []string, onPath []*symbols.Symbol, value Value, member *modelMember, below func(*symbols.Symbol, []pendingRedefinition)) bool {
+	var groups []boundGroup
 	for _, elem := range elementsOf(value) {
 		inst := w.ctx.instances[elem.Instance]
 		if elem.Kind != ValInstance || inst == nil {
-			return nil, nil
+			return false
 		}
-		if first == nil {
-			first = inst
+		at := slices.IndexFunc(groups, func(g boundGroup) bool { return g.typ == inst.Type })
+		if at < 0 {
+			groups = append(groups, boundGroup{typ: inst.Type, pending: inst.nested})
+			at = len(groups) - 1
 		}
-		shared = shared && inst.Type == first.Type
+		groups[at].objects = append(groups[at].objects, elem)
 	}
-	if first == nil {
-		return nil, nil
+	holds := func(typ *symbols.Symbol, pending []pendingRedefinition) []modelMember {
+		if typ == nil {
+			return nil
+		}
+		held, _ := w.members(typ, pending)
+		return held
 	}
-	typ, pending := first.Type, first.nested
-	if !shared {
-		typ, pending = member.feat.Type, nil
+	switch len(groups) {
+	case 0:
+		return false
+	case 1:
+		if len(holds(groups[0].typ, groups[0].pending)) == 0 {
+			return false
+		}
+		below(groups[0].typ, groups[0].pending)
+		return true
 	}
-	if typ == nil {
-		return nil, nil
+	shared := holds(member.feat.Type, nil)
+	read := len(shared) > 0
+	if read {
+		below(member.feat.Type, nil)
 	}
-	if held, _ := w.members(typ, pending); len(held) == 0 {
-		return nil, nil
+	for _, group := range groups {
+		if w.stopped {
+			break
+		}
+		own := slices.DeleteFunc(holds(group.typ, group.pending), func(m modelMember) bool {
+			return slices.ContainsFunc(shared, func(s modelMember) bool {
+				return s.feat.Name == m.feat.Name || slices.Contains(m.redefines, s.feat.Name)
+			})
+		})
+		if len(own) == 0 || slices.Contains(onPath, group.typ) {
+			continue
+		}
+		read = true
+		object := sequenceOf(group.objects)
+		if len(group.objects) == 1 {
+			object = group.objects[0]
+		}
+		// Read from the group's objects, each value named by the path reaching them.
+		sub := modelWalk{ctx: w.ctx, root: w.root, object: object, only: own, visit: func(read ModelValue) bool {
+			read.Path = append(slices.Clone(path), read.Path...)
+			return w.visit(read)
+		}}
+		sub.features(group.typ, nil, append(slices.Clone(onPath), group.typ), group.pending)
+		w.stopped, w.err = sub.stopped, sub.err
 	}
-	return typ, pending
+	return read
 }
 
 // declared is the kind of usage feat was first declared as, through the features

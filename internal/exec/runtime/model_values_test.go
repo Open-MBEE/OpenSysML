@@ -112,6 +112,44 @@ func TestReadModelValuesTellsUnboundInputsFromFailures(t *testing.T) {
 	}
 }
 
+// TestReadModelValuesReadsBoundObjectsOfDifferentTypes checks that a part bound to
+// objects of several types reads what its declared type holds across all of them and
+// what a subtype adds across that subtype's objects, a failing formula among them.
+func TestReadModelValuesReadsBoundObjectsOfDifferentTypes(t *testing.T) {
+	ctx, idx := libraryModelContext(t, `package M {
+    private import ScalarValues::*;
+    part def Bare;
+    part def Wheel :> Bare { attribute d : Real default = 1; }
+    part def Geared :> Wheel { attribute inv : Real = 1 / d; }
+    part def Spoked :> Wheel { attribute spokes : Integer = 32; part hub : Geared; }
+    part def Car { part w : Wheel[3] = (new Wheel(), new Geared(d = 0), new Spoked()); }
+    part def Cart { part w : Wheel[3] = (new Geared(d = 2), new Wheel(), new Geared(d = 4)); }
+    part def Rack { part held : Bare[2] = (new Bare(), new Geared(d = 5)); }
+}
+`)
+	car := readModelValues(t, ctx, idx, "M::Car")
+	wantCar := []string{"w.d = [1, 0, 1]", "w.inv ! ", "w.spokes = 32", "w.hub.inv = 1.0", "w.hub.d = 1"}
+	if len(car) != len(wantCar) {
+		t.Fatalf("M::Car: got %q, want prefixes %q", car, wantCar)
+	}
+	for i := range wantCar {
+		if !strings.HasPrefix(car[i], wantCar[i]) {
+			t.Errorf("M::Car[%d] = %q, want prefix %q", i, car[i], wantCar[i])
+		}
+	}
+	if !strings.Contains(car[1], "division by zero") {
+		t.Errorf("M::Car reads the geared wheel's formula as %q, want a division by zero", car[1])
+	}
+	for fqn, want := range map[string][]string{
+		"M::Cart": {"w.d = [2, 1, 4]", "w.inv = [0.5, 0.25]"},
+		"M::Rack": {"held.inv = 0.2", "held.d = 5"},
+	} {
+		if got := readModelValues(t, ctx, idx, fqn); !slices.Equal(got, want) {
+			t.Errorf("%s:\n got %q\nwant %q", fqn, got, want)
+		}
+	}
+}
+
 // TestReadModelValuesLeavesNoObjectOfADefinition checks that the object a definition
 // is read through is abandoned and its identity handed back.
 func TestReadModelValuesLeavesNoObjectOfADefinition(t *testing.T) {

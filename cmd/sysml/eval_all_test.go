@@ -100,6 +100,27 @@ func TestEvalAllFailsOnAValueThatCannotBeEvaluated(t *testing.T) {
 		"evaluation failed", "division by zero")
 }
 
+// TestEvalAllFailsOnAFormulaOnlyOneBoundObjectHolds checks that a part bound to
+// objects of different types is read by each type: a formula only the subtype's
+// object holds, failing there, fails the sweep.
+func TestEvalAllFailsOnAFormulaOnlyOneBoundObjectHolds(t *testing.T) {
+	binary := buildCLI(t)
+	const mixed = `package Mixed {
+    private import ScalarValues::*;
+    part def Wheel { attribute d : Real default = 1; }
+    part def Geared :> Wheel { attribute inv : Real = 1 / d; }
+    part def Car { part w : Wheel[2] = (new Wheel(), new Geared(d = 0)); }
+    part def Cart { part w : Wheel[2] = (new Wheel(), new Geared(d = 4)); }
+}
+`
+	wantReport(t, check(t, binary, mixed, "-eval-all=Mixed::Car"), 2,
+		"  Mixed::Car::w.d = [1, 0]",
+		"? Mixed::Car::w.'inv' could not be evaluated",
+		"division by zero")
+	wantReport(t, check(t, binary, mixed, "-eval-all=Mixed::Cart"), 0,
+		"✓ Mixed::Cart", "  Mixed::Cart::w.d = [1, 4]", "  Mixed::Cart::w.'inv' = 0.25")
+}
+
 // TestEvalAllFailsOnOtherEvaluationErrors checks the failures a formula can hide
 // until it is evaluated: quantities that cannot be added and a cyclic dependency.
 func TestEvalAllFailsOnOtherEvaluationErrors(t *testing.T) {
