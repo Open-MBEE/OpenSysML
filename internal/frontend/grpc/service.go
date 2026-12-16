@@ -281,6 +281,10 @@ const CapabilityStrictConformance = "strict_conformance"
 // Instance.feature_values, which replaced the pre-0.1.0 Instance.slots.
 const CapabilityFeatureValues = "feature_values"
 
+// CapabilityParseGraphFormats names reading a model in a graph format through ParseFile and
+// ParseSources: inline content whose language is api-json or ttl, and a .ttl or .turtle path.
+const CapabilityParseGraphFormats = "parse_graph_formats"
+
 // CapabilityParseSources names the ParseSources RPC, which parses several
 // documents as one model so a name one declares resolves in another.
 const CapabilityParseSources = "parse_sources"
@@ -534,6 +538,7 @@ var capabilities = []string{
 	CapabilitySymbolDerivedReads,
 	CapabilityImportDiagramStructure,
 	CapabilityRenderViewRoles,
+	CapabilityParseGraphFormats,
 	CapabilityUserLibrary,
 }
 
@@ -963,7 +968,7 @@ func (s *Service) ParseFile(ctx context.Context, req *pb.ParseFileRequest) (*pb.
 	var err error
 	switch src := req.Source.(type) {
 	case *pb.ParseFileRequest_Content:
-		input, err = inlineInput("<content>", req.Language, src.Content)
+		input, err = s.inlineInput("<content>", req.Language, src.Content)
 	case *pb.ParseFileRequest_FilePath:
 		input, err = s.fileInput(src.FilePath)
 	default:
@@ -1070,7 +1075,7 @@ func (s *Service) documentInput(doc *pb.SourceDocument, position int) (sourceInp
 		if name == "" {
 			name = fmt.Sprintf("<content-%d>", position)
 		}
-		return inlineInput(name, doc.Language, src.Content)
+		return s.inlineInput(name, doc.Language, src.Content)
 	case *pb.SourceDocument_FilePath:
 		return s.fileInput(src.FilePath)
 	default:
@@ -1088,19 +1093,44 @@ func (input sourceInput) cacheLanguage() string {
 	return input.language
 }
 
-// inlineInput is inline content as a document of the language named, SysML when
-// the request named none.
-func inlineInput(name, language, content string) (sourceInput, error) {
-	kind := source.KindSysML
+// inlineInput is inline content as a document of the language named, SysML when the request
+// named none. Content in a graph format (api-json, ttl) is read as the notation of its model.
+func (s *Service) inlineInput(name, language, content string) (sourceInput, error) {
 	switch language {
 	case "", "sysml":
+		return sourceInput{name: name, language: language, content: content, kind: source.KindSysML}, nil
 	case "kerml":
-		kind = source.KindKerML
+		return sourceInput{name: name, language: language, content: content, kind: source.KindKerML}, nil
+	case convert.FormatAPIJSON.String(), convert.FormatTurtle.String():
 	default:
 		return sourceInput{}, statusErrorf(connect.CodeInvalidArgument,
-			"language must be sysml or kerml, got %q", language)
+			"language must be sysml, kerml, api-json or ttl, got %q", language)
 	}
-	return sourceInput{name: name, language: language, content: content, kind: kind}, nil
+	if err := s.requireCapability(CapabilityParseGraphFormats); err != nil {
+		return sourceInput{}, err
+	}
+	from := convert.FormatAPIJSON
+	if language == convert.FormatTurtle.String() {
+		from = convert.FormatTurtle
+	}
+	var warnings []string
+	text, written, err := convert.ModelNotation(name, []byte(content), from, func(message string) {
+		warnings = append(warnings, message)
+	})
+	if err != nil {
+		return sourceInput{}, statusError(connect.CodeInvalidArgument, err.Error())
+	}
+	return sourceInput{
+		name: name, language: language, content: string(text), kind: notationKind(written), warnings: warnings,
+	}, nil
+}
+
+// notationKind is the grammar convert.ModelNotation named for the notation it wrote.
+func notationKind(language string) source.Kind {
+	if language == "kerml" {
+		return source.KindKerML
+	}
+	return source.KindSysML
 }
 
 // readNamedFile reads the file a request names by path: any path when the service
@@ -1125,22 +1155,28 @@ func (s *Service) namedFilePath(path string) string {
 	return path
 }
 
-// fileInput reads a document from the path the client named.
+// fileInput reads a document from the path the client named; a .json, .ttl or .turtle file is
+// read as the notation of the model it holds.
 func (s *Service) fileInput(path string) (sourceInput, error) {
 	data, err := s.readNamedFile(path)
 	if err != nil {
 		return sourceInput{}, err
 	}
+	if from, err := convert.FormatOfPath(path); err == nil && from == convert.FormatTurtle {
+		if err := s.requireCapability(CapabilityParseGraphFormats); err != nil {
+			return sourceInput{}, err
+		}
+	}
 	var warnings []string
-	text, converted, err := convert.ModelSource(path, data, func(message string) {
+	text, written, err := convert.ModelSource(path, data, func(message string) {
 		warnings = append(warnings, message)
 	})
 	if err != nil {
 		return sourceInput{}, statusError(connect.CodeInvalidArgument, err.Error())
 	}
 	kind := source.KindOf(path)
-	if converted {
-		kind = source.KindSysML
+	if written != "" {
+		kind = notationKind(written)
 	}
 	return sourceInput{
 		name: path, content: string(text), kind: kind, warnings: warnings,
@@ -1161,6 +1197,32 @@ func (s *Service) fileInput(path string) (sourceInput, error) {
 // each edit. ParseFile's one document is cheap to parse whole.
 func (s *Service) parseModel(ctx context.Context, inputs []sourceInput, mode diag.ConformanceMode, incremental bool) (string, *CachedModel, error) {
 	return s.parseModelKeeping(ctx, inputs, mode, incremental, true)
+}
+
+// modelHashOf is the cache key of the model of inputs under mode.
+func (s *Service) modelHashOf(mode diag.ConformanceMode, inputs []sourceInput) string {
+	key := newModelKey()
+	if s.userLibrary != nil {
+		key.field("user_library")
+		key.field(s.userLibrary.identity)
+	}
+	key.format("%s\x00%d", mode.String(), len(inputs))
+	for _, input := range inputs {
+		for _, field := range []string{input.name, input.cacheLanguage(), input.content} {
+			key.field(field)
+		}
+		// A graph names no grammar in its language, so the one its notation was written in is keyed.
+		if input.language == convert.FormatAPIJSON.String() || input.language == convert.FormatTurtle.String() {
+			key.field(input.kind.String())
+		}
+		if len(input.warnings) > 0 {
+			key.format("\x00%d", len(input.warnings))
+			for _, warning := range input.warnings {
+				key.field(warning)
+			}
+		}
+	}
+	return key.sum()
 }
 
 // parseModelKeeping is parseModel, but when keep is unset it neither inserts
@@ -1186,24 +1248,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 	// different question in each mode, so one mode's diagnostics may not serve
 	// the other. Every field is length-delimited, so no document set can spell
 	// the key of another whose names or contents carry the delimiter.
-	key := newModelKey()
-	if s.userLibrary != nil {
-		key.field("user_library")
-		key.field(s.userLibrary.identity)
-	}
-	key.format("%s\x00%d", mode.String(), len(inputs))
-	for _, input := range inputs {
-		for _, field := range []string{input.name, input.cacheLanguage(), input.content} {
-			key.field(field)
-		}
-		if len(input.warnings) > 0 {
-			key.format("\x00%d", len(input.warnings))
-			for _, warning := range input.warnings {
-				key.field(warning)
-			}
-		}
-	}
-	modelHash := key.sum()
+	modelHash := s.modelHashOf(mode, inputs)
 	// A transient undo compares against the kept answer's analysis stamps;
 	// Peek reuses it without promoting the entry or inserting a new one.
 	lookup := s.cache.Get

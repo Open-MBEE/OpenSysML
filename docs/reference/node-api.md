@@ -136,8 +136,9 @@ string for either kind, where a declaration shadows the element an id of its
 spelling was reported for; a service without `symbol_lookup_kind` is asked in
 that form whichever call is made.
 
-`ParseOptions` are `language` (`"sysml"` or `"kerml"`, for inline content) and
-`strictConformance`; both are capability-gated, and the client checks before it
+`ParseOptions` are `language` (`"sysml"` or `"kerml"` notation, or a graph of the model as
+`"api-json"` or `"ttl"`, for inline content; a graph and a `.ttl` or `.turtle` path need
+`parse_graph_formats`) and `strictConformance`; both are capability-gated, and the client checks before it
 calls. The `strict` alias of `strictConformance` was removed in 0.12.0. To raise
 on parse errors, call `model.raiseForErrors()` on the returned model.
 

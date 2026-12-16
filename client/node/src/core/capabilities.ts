@@ -64,6 +64,9 @@ export const CAPABILITY_FINAL_TIME = "final_time";
 export const CAPABILITY_ORDER_DEPENDENCE = "order_dependence";
 /** `ParseFileRequest.language`, which declares the language of inline content. */
 export const CAPABILITY_INLINE_LANGUAGE = "inline_language";
+/** A model in a graph format through `ParseFile` and `ParseSources`: inline content whose language
+ * is `api-json` or `ttl`, and a `.ttl` or `.turtle` path. */
+export const CAPABILITY_PARSE_GRAPH_FORMATS = "parse_graph_formats";
 /** `ParseFileRequest.strict_conformance`. */
 export const CAPABILITY_STRICT_CONFORMANCE = "strict_conformance";
 /** The `Convert` RPC. */

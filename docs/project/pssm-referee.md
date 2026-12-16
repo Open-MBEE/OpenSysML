@@ -27,6 +27,7 @@ can assign `differs-by-design`. The tool's `-h` opens with that sentence.
 | Document | OMG `ptc/18-11-06`, *PSSM Test Suite*, version 1.0 — the machine-readable part of PSSM 1.0, published beside the specification at <https://www.omg.org/spec/PSSM/1.0> |
 | File | `PSSM_TestSuite.xmi`, a UML 2.5 XMI file of 103 tests, each a UML class specializing the suite's abstract `SemanticTest` with a `Tester` that sends `Start` to a `Target` whose classifier behavior is the state machine under test |
 | URL | `https://www.omg.org/spec/PSSM/20181101/PSSM_TestSuite.xmi` |
+| Mirror | asset `ptc-18-11-06.xmi` of the `omg-pinned-files-v1` release of this repository (`scripts/omg-mirror.sh`), read first because omg.org refuses some networks; the same SHA-256 is verified whichever source answers, and the weekly upstream drift check compares both with it |
 | SHA-256 | `c355b249c356774377a46b60345019d827af1ce417bde88e533aa5f39206ae07` |
 | Pin | `scripts/pssm-pin.sh` (`PSSM_DOCUMENT`, `PSSM_VERSION`, `PSSM_URL`, `PSSM_SHA256`) |
 | Download | `./scripts/download-pssm-suite.sh`, into the git-ignored `build/pssm/`, idempotently; a file whose digest is not the pinned one is discarded, and the referee refuses to read a suite whose digest is not the pinned one |

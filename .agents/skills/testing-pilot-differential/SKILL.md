@@ -246,19 +246,18 @@ all, so a newly-compared clean file shows up only as `filesFullyAgreeing +1`.
 
 ## The OpenSysML libraries the reference is handed
 
-Every batch passes `--extension-library "<repo>/internal/workspace/libs/stdlib/OpenSysML Libraries"`
+Every batch passes `--extension-library "<repo>/build/extension-libraries/OpenSysML Libraries"`
 to the bridge (both `validate-sysml-batch` and `validate-kerml` take it, repeatably); the bridge
 loads the directory like `sysml.library` — resolved against, never validated. There is no harness
-flag for it: `resolve` takes `OpenSysML Libraries` under the standard-library root OpenSysML itself
-loads (`internal/workspace/libs/stdlib`, or `OPENSYSML_LIBRARY_PATH` when set), so both sides of
+flag for it: `resolve` writes the libraries the build bundles there (they come from the Extensions Library Go
+module), or takes `OpenSysML Libraries` under `OPENSYSML_LIBRARY_PATH` when set, so both sides of
 the comparison always see the same library text; the directory is recorded in the baseline's
 provenance as the `opensysml-libraries` input (14 files), and `resolve` fails loudly when it is
 missing or outside the tree (`TestResolveFollowsTheLibraryRootOpenSysMLLoads`,
 `TestResolveRefusesLibrariesOutsideTheRepository`). Without an override OpenSysML loads the
-libraries embedded in the build, so `-repo <other checkout>` is refused when that checkout's
-`OpenSysML Libraries` differ byte for byte from the embedded ones — set `OPENSYSML_LIBRARY_PATH`
-to that checkout's `internal/workspace/libs/stdlib` to have both sides load its text
-(`TestResolveRefusesACheckoutWhoseLibrariesDiffer`). The Java-free provenance guard digests the
+libraries embedded in the build, and `resolve` rewrites the directory to exactly that text on
+every run, removing anything else in it (`TestResolveHandsOverTheLibrariesThisBuildBundles`).
+The Java-free provenance guard digests the
 same directory `resolve` derives (`TestCurrentProvenanceFollowsTheLibraryOverride`). Proving it is
 load-bearing:
 
@@ -270,7 +269,7 @@ load-bearing:
   carries ~347 `unresolved-reference`/`kind-mismatch` rows), the report's `libraries` field names
   the override, and `-check` then fails on `inputs[opensysml-libraries].digest`.
 - by hand: `build/pilot-sysml-validator/validate-sysml-batch examples/oosem-demo/oosem-demo.sysml`
-  prints ~294 rows; add `--extension-library "internal/workspace/libs/stdlib/OpenSysML Libraries"`
+  prints ~294 rows; add `--extension-library "build/extension-libraries/OpenSysML Libraries"`
   and it prints none. `--extension-library /nonexistent` → exit 2
   `Error: extension library not found`.
 - the library files themselves never appear in the output: a diagnostic naming a path under

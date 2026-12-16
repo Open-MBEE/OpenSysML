@@ -1,7 +1,7 @@
 name: Extension libraries upstream
 
 # Advisory: does the extension-libraries upstream's ref still run under
-# OpenSysML? It syncs the ref into the vendored directory and runs the whole
+# OpenSysML? It requires the Go module at the ref and runs the whole
 # suite. It is scheduled rather than a required check: it downloads from
 # upstream and takes minutes, so a failure here surfaces what broke without
 # blocking pull requests. It never pushes and never opens issues.
@@ -82,7 +82,7 @@ jobs:
           {
             echo "### Synced upstream \`$REF\` at \`$sha\`"
             echo '```'
-            git status --porcelain -- "internal/workspace/libs/stdlib/OpenSysML Libraries/" internal/workspace/libs/extensions-project/
+            git diff --unified=0 -- go.mod
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -115,4 +115,3 @@ jobs:
               echo "| tests | ${{ steps.tests.outcome }} |"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
-          git checkout -- "internal/workspace/libs/stdlib/OpenSysML Libraries/" 2>/dev/null || true

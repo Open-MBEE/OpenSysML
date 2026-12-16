@@ -276,7 +276,14 @@ func (i *DrawioImporter) asExported(file *DrawioFile) (*DrawioImporter, error) {
 	if roles := file.roles(); roles != "" {
 		options.Roles = roles
 	}
-	if options.Palette == i.options.Palette && (options.Roles == RolesShared) == (i.options.Roles == RolesShared) {
+	// A file the grid laid out is read against the grid, whatever layout this host places with.
+	if laid, _ := drawioLayoutOf(file.laidOut()); laid == "" && i.w.layered != "" {
+		options.placing = placingGrid
+	} else if laid != "" {
+		// A layered file is read against the layers of the direction it was asked to flow in.
+		options.Direction = drawioDirectionOf(file.laidOut())
+	}
+	if options.Palette == i.options.Palette && (options.Roles == RolesShared) == (i.options.Roles == RolesShared) && options.placing == i.options.placing && options.Direction == i.options.Direction {
 		return nil, nil
 	}
 	return i.source.DrawioImporter(options)
@@ -288,6 +295,9 @@ func (i *DrawioImporter) importing(file *DrawioFile, authoring bool) *DrawioImpo
 	out := &DrawioImport{View: i.norm.View, Authored: authoring}
 	m := &drawioMatcher{authoring: authoring, guard: i.norm.PictureGuard, norm: i.norm, drawn: i.drawn, w: i.w, base: i.base, file: file, out: out, nodes: i.nodes, holders: i.holders, ports: i.ports, positioned: i.positioned, framed: map[string]bool{}, unnamed: map[string]map[bool]bool{}, paired: map[string]*DrawioCell{}}
 	m.match()
+	if laid, _ := drawioLayoutOf(file.laidOut()); laid != i.w.layered && laid != "" {
+		out.Notices = append(out.Notices, fmt.Sprintf("the file was laid out %s, which this import does not lay the view out with, so a node the model does not place is read as placed where the file shows it", drawioLayoutName(laid)))
+	}
 	out.Notices = append(out.Notices, m.crowdedStill()...)
 	m.canvas()
 	m.resolveRenames()
@@ -295,6 +305,14 @@ func (i *DrawioImporter) importing(file *DrawioFile, authoring bool) *DrawioImpo
 		out.coverStructure()
 	}
 	return out
+}
+
+// drawioLayoutName says a recorded layout in words: by Graphviz at its version.
+func drawioLayoutName(laid string) string {
+	if version, ok := strings.CutPrefix(laid, drawioLayeredBy); ok {
+		return "by Graphviz " + version
+	}
+	return "by " + strconv.Quote(laid)
 }
 
 // nestedView names the view nested in the imported one that drew a baseline cell's node, what is
@@ -1322,13 +1340,18 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 	steered := m.drawn == nil || m.drawn.Steers(edge.Origin, edge.Kind)
 	line := m.lineOf(i)
 	points, basePoints := m.linePoints(line, true), m.linePoints(line, false)
-	if !sameWaypoints(points, basePoints) && !steered {
+	rerouted := !sameWaypoints(points, basePoints)
+	if rerouted && !m.routed(line) && m.carried(points, basePoints) {
+		// The router's own bends, moved only as the frame was: the moved nodes are routed between anew.
+		rerouted = false
+	}
+	if rerouted && !steered {
 		if i == line[0] {
 			m.out.Notices = append(m.out.Notices, fmt.Sprintf("edge %s re-routed: no Route steers a %s edge yet, so its waypoints are not imported", key.String(), edge.Kind))
 		}
 	} else if len(points) == 0 && !m.routed(line) {
 		// The baseline's bends are the router's own: a file without them states no Route to clear.
-	} else if !sameWaypoints(points, basePoints) && i == m.reroutedSegment(line) {
+	} else if rerouted && i == m.reroutedSegment(line) {
 		out.Kind = DrawioEditRoute
 		if len(points) > 0 {
 			out.Route = &semantics.Route{}
@@ -1352,6 +1375,19 @@ func (m *drawioMatcher) diffEdge(cell, base *DrawioCell, key DrawioEdgeKey) {
 		out.FQN = base.FQN
 		m.diffLabel(cell, base, out)
 	}
+}
+
+// carried reports whether the file's waypoints are the baseline's moved as far as the file moved the view frame.
+func (m *drawioMatcher) carried(points, basePoints []Point) bool {
+	at := m.file.frameAt
+	if at == (Point{}) {
+		return false
+	}
+	moved := make([]Point, len(basePoints))
+	for i, p := range basePoints {
+		moved[i] = Point{X: p.X + at.X, Y: p.Y + at.Y}
+	}
+	return sameWaypoints(points, moved)
 }
 
 // plainCell handles a cell without an element: a note, a picture, an end label

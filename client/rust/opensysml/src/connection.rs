@@ -12,12 +12,12 @@ use prost::Message;
 use crate::binary;
 use crate::capabilities::{
     upgrade_remedy, CAPABILITY_EDIT_DOCUMENTS, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
-    CAPABILITY_FEATURE_VALUES, CAPABILITY_SYMBOL_DERIVED_READS, CAPABILITY_SYMBOL_MEMBERS,
-    CAPABILITY_SYMBOL_MEMBER_DIRECTION,
+    CAPABILITY_FEATURE_VALUES, CAPABILITY_PARSE_GRAPH_FORMATS, CAPABILITY_SYMBOL_DERIVED_READS,
+    CAPABILITY_SYMBOL_MEMBERS, CAPABILITY_SYMBOL_MEMBER_DIRECTION,
 };
 use crate::domain::{
-    Capabilities, EvalOptions, Evaluation, Instantiation, Language, Lookup, Model, ParseOptions,
-    ServerInfo, Symbol, SymbolOptions,
+    is_graph_path, Capabilities, EvalOptions, Evaluation, Instantiation, Language, Lookup, Model,
+    ParseOptions, ServerInfo, Symbol, SymbolOptions,
 };
 use crate::edit::{edit_result_of, EditCapabilities, EditResult};
 use crate::error::{Error, Status};
@@ -191,6 +191,12 @@ impl Connection {
             self.capabilities()
                 .require("strict_conformance", upgrade_remedy("strict_conformance"))?;
         }
+        if is_graph_path(path.as_ref()) {
+            self.capabilities().require(
+                CAPABILITY_PARSE_GRAPH_FORMATS,
+                upgrade_remedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+            )?;
+        }
         let request = wire::ParseFileRequest {
             strict_conformance: options.strict_conformance,
             source: Some(wire::parse_file_request::Source::FilePath(
@@ -214,10 +220,16 @@ impl Connection {
         // An empty language is SysML to every service, including one without `inline_language`.
         let language = match options.language {
             Language::Sysml => "",
-            Language::Kerml => {
+            named => {
                 self.capabilities()
                     .require("inline_language", upgrade_remedy("inline_language"))?;
-                "kerml"
+                if named.is_graph() {
+                    self.capabilities().require(
+                        CAPABILITY_PARSE_GRAPH_FORMATS,
+                        upgrade_remedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+                    )?;
+                }
+                named.as_str()
             }
         };
         let request = wire::ParseFileRequest {

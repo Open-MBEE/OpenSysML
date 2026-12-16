@@ -35,7 +35,7 @@ export type {
   SymbolOptions,
   TypeFacts,
 } from "./model.js";
-export { LANGUAGES, SourceDocument, sourceDocuments } from "./sources.js";
+export { GRAPH_LANGUAGES, LANGUAGES, SourceDocument, sourceDocuments } from "./sources.js";
 export type { Source } from "./sources.js";
 export {
   Conversion,
@@ -219,6 +219,7 @@ export {
   CAPABILITY_ORDER_DEPENDENCE,
   CAPABILITY_INFINITY_VALUE,
   CAPABILITY_INLINE_LANGUAGE,
+  CAPABILITY_PARSE_GRAPH_FORMATS,
   CAPABILITY_MEASUREMENT_REFS,
   CAPABILITY_METAOBJECT_VALUES,
   CAPABILITY_PERFORMER,

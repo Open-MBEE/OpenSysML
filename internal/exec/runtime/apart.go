@@ -23,6 +23,9 @@ func (ctx *Context) keptApart(inst *Instance, name string) bool {
 // unrelatedBelow reports a feature of inst with features below it, holding objects, of types unrelated to its own or each other's.
 func (ctx *Context) unrelatedBelow(inst *Instance, top *EffectiveFeature) bool {
 	name := top.Name
+	if len(ctx.boundSubsettingFeaturesOf(inst, name)) == 0 {
+		return false
+	}
 	group := []EffectiveFeature{*top}
 	for i, seen := 0, map[string]bool{name: true}; i < len(group); i++ {
 		for _, sub := range ctx.holdingSubsetters(inst, group[i].Name, map[string]bool{}) {

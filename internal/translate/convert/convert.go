@@ -176,18 +176,35 @@ func FormatOfPath(path string) (Format, error) {
 	}
 }
 
-// ModelSource converts an explicitly named API-JSON source to SysML notation.
-// Other formats are returned unchanged.
-func ModelSource(name string, data []byte, warn func(string)) (text []byte, converted bool, err error) {
+// ModelSource is the notation of a model file whose name says it holds a graph: a .json
+// (API JSON) or .ttl/.turtle (Turtle) file as ModelNotation reads it. Any other file is
+// returned unchanged, with no language.
+func ModelSource(name string, data []byte, warn func(string)) (text []byte, language string, err error) {
 	from, err := FormatOfPath(name)
-	if err != nil || from != FormatAPIJSON {
-		return data, false, nil
+	if err != nil || (from != FormatAPIJSON && from != FormatTurtle) {
+		return data, "", nil
 	}
-	text, err = ConvertWith(name, data, FormatAPIJSON, FormatSysML, Options{Warn: warn})
+	return ModelNotation(name, data, from, warn)
+}
+
+// ModelNotation reads data, a model in a graph format (FormatAPIJSON or FormatTurtle), as
+// the notation the parser takes, and names the grammar of that notation: "sysml" or "kerml".
+func ModelNotation(name string, data []byte, from Format, warn func(string)) (text []byte, language string, err error) {
+	var graph *rdf.Graph
+	switch from {
+	case FormatAPIJSON:
+		graph, err = readAPIJSON(name, data)
+	case FormatTurtle:
+		if graph, err = rdf.ParseTurtle(data); err != nil {
+			err = &SyntaxError{Name: name, Messages: []string{err.Error()}}
+		}
+	default:
+		err = fmt.Errorf("%s is %s, which is not a graph format: expected api-json or ttl", name, from)
+	}
 	if err != nil {
-		return nil, false, err
+		return nil, "", err
 	}
-	return text, true, nil
+	return export.ToNotation(graph, warn)
 }
 
 // SyntaxError reports that the input could not be read as its format. It lists
@@ -234,6 +251,18 @@ type Options struct {
 	// KeepLineBreaks keeps the input's line breaks on notation → notation (a
 	// save or echo); otherwise each statement of a body gets its own line.
 	KeepLineBreaks bool
+	// Grammar is the grammar notation input is read in when its name's extension does not say,
+	// as for a model parsed from a graph (export.ElementIDReader reads its ids the same way).
+	Grammar source.Kind
+}
+
+// notationFile is notation input as a source file: in the grammar its name gives it, or the
+// one the options name when the name gives none.
+func (opts Options) notationFile(name string, data []byte) *source.SourceFile {
+	if source.KindOf(name) == source.KindUnknown {
+		return source.NewWithKind(name, data, opts.Grammar)
+	}
+	return source.New(name, data)
 }
 
 // Convert reads data in the from format and writes it in the to format. name is
@@ -470,7 +499,7 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 	case from == FormatSysML && to == FormatSysML:
 		// Notation to notation: keep every lexeme, fix the indentation and,
 		// unless the caller keeps the input's line breaks, lay the statements out.
-		syntax := checkSyntax(name, data)
+		syntax := checkSyntax(opts.notationFile(name, data))
 		if syntax != nil && !tolerateSyntaxErrors {
 			return nil, syntax
 		}
@@ -635,7 +664,7 @@ func sysmlToRDFWith(name string, data []byte, form export.IDForm) (*rdf.Graph, e
 // sysmlToGraph parses notation and returns its graph, whole or the one only the element form is written
 // from, with what requires each implied relationship opts includes.
 func sysmlToGraph(name string, data []byte, opts Options, whole bool) (*rdf.Graph, []export.ImpliedRecord, error) {
-	file := source.New(name, data)
+	file := opts.notationFile(name, data)
 	p := parser.New(file)
 	root := p.ParseFile()
 	if err := syntaxError(name, file, p); err != nil {
@@ -658,11 +687,10 @@ func sysmlToGraph(name string, data []byte, opts Options, whole bool) (*rdf.Grap
 }
 
 // checkSyntax reports the notation's syntax errors, if any.
-func checkSyntax(name string, data []byte) *SyntaxError {
-	file := source.New(name, data)
+func checkSyntax(file *source.SourceFile) *SyntaxError {
 	p := parser.New(file)
 	p.ParseFile()
-	return syntaxError(name, file, p)
+	return syntaxError(file.Name(), file, p)
 }
 
 // syntaxError turns a parse's diagnostics into a SyntaxError, or nil when the

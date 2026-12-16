@@ -106,6 +106,8 @@ type Model struct {
 	impliedSpecializations map[*symbols.Symbol][]*symbols.Symbol
 	// valueGenerals memoizes FeatureValueGeneral: the general a feature value implies, nil for none.
 	valueGenerals map[*symbols.Symbol]*symbols.Symbol
+	// operandValues memoizes operandValue: the compiled value of a feature a filter classifies.
+	operandValues map[*symbols.Symbol]*symbols.FilterPredicate
 	// allDeclaredSupers memoizes AllDeclaredSupertypes, which every variation-point query at run time reads.
 	allDeclaredSupers map[*symbols.Symbol][]*symbols.Symbol
 	// boundSubjects memoizes the declaration a case's subject binds, so a query
@@ -328,6 +330,7 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		impliedSupers:          make(map[*symbols.Symbol][]*symbols.Symbol),
 		impliedSpecializations: make(map[*symbols.Symbol][]*symbols.Symbol),
 		valueGenerals:          make(map[*symbols.Symbol]*symbols.Symbol),
+		operandValues:          make(map[*symbols.Symbol]*symbols.FilterPredicate),
 		allDeclaredSupers:      make(map[*symbols.Symbol][]*symbols.Symbol),
 		boundSubjects:          make(map[*symbols.Symbol]boundSubjectResult),
 		computingBoundSubjects: make(map[*symbols.Symbol]bool),
@@ -1284,18 +1287,17 @@ func (m *Model) specializedFeatureTypes(sym *symbols.Symbol, kinds bool) (types 
 	if sym == nil || !sym.IsFeature() {
 		return nil, false
 	}
-	walk := featureTypeWalk{m: m, sym: sym, kinds: kinds, reached: make(map[*symbols.Symbol]bool)}
-	typing = walk.visit(sym, true)
+	walk := featureTypeWalk{m: m, sym: sym, kinds: kinds}
+	typing = walk.visit(make(map[*symbols.Symbol]bool), sym, true)
 	return m.mostSpecificTypes(walk.types), typing
 }
 
 // featureTypeWalk collects the types a typing gives sym or a feature it specializes.
 type featureTypeWalk struct {
-	m       *Model
-	sym     *symbols.Symbol
-	kinds   bool
-	types   []*symbols.Symbol
-	reached map[*symbols.Symbol]bool
+	m     *Model
+	sym   *symbols.Symbol
+	kinds bool
+	types []*symbols.Symbol
 }
 
 func (w *featureTypeWalk) add(types ...*symbols.Symbol) {
@@ -1307,18 +1309,18 @@ func (w *featureTypeWalk) add(types ...*symbols.Symbol) {
 }
 
 // visit reports whether a typing reaches f, which sym specializes by written relationships alone when written.
-func (w *featureTypeWalk) visit(f *symbols.Symbol, written bool) (typed bool) {
+func (w *featureTypeWalk) visit(reached map[*symbols.Symbol]bool, f *symbols.Symbol, written bool) (typed bool) {
 	if f == nil {
 		return false
 	}
-	if answer, seen := w.reached[f]; seen {
+	if answer, seen := reached[f]; seen {
 		return answer
 	}
-	w.reached[f] = false
-	defer func() { w.reached[f] = typed }()
-	typed = w.visitSupertypes(f, written)
-	typed = w.visitRelated(f, written) || typed
-	typed = w.visitChained(f, written) || typed
+	reached[f] = false
+	defer func() { reached[f] = typed }()
+	typed = w.visitSupertypes(reached, f, written)
+	typed = w.visitRelated(reached, f, written) || typed
+	typed = w.visitChained(reached, f, written) || typed
 	if typed || !w.kinds || !written || f == w.sym || !w.m.isLibraryElement(f) {
 		return typed
 	}
@@ -1327,14 +1329,14 @@ func (w *featureTypeWalk) visit(f *symbols.Symbol, written bool) (typed bool) {
 }
 
 // visitSupertypes adds the types f's direct supertypes are and visits those that are features.
-func (w *featureTypeWalk) visitSupertypes(f *symbols.Symbol, written bool) (typed bool) {
+func (w *featureTypeWalk) visitSupertypes(reached map[*symbols.Symbol]bool, f *symbols.Symbol, written bool) (typed bool) {
 	bases := w.m.generalsOutsideTyping(f)
 	stated := w.m.writtenGenerals(f)
 	for _, super := range w.m.DirectSupertypes(f) {
 		switch {
 		case containsElement(bases, super):
 		case super.IsFeature():
-			typed = w.visit(super, written && containsElement(stated, super)) || typed
+			typed = w.visit(reached, super, written && containsElement(stated, super)) || typed
 		default:
 			typed = true
 			w.add(super)
@@ -1345,7 +1347,7 @@ func (w *featureTypeWalk) visitSupertypes(f *symbols.Symbol, written bool) (type
 
 // visitRelated visits the feature an end a flow or a succession mints references,
 // which no declaration states.
-func (w *featureTypeWalk) visitRelated(f *symbols.Symbol, written bool) bool {
+func (w *featureTypeWalk) visitRelated(reached map[*symbols.Symbol]bool, f *symbols.Symbol, written bool) bool {
 	chain, _ := w.m.ReferencedFeatureChain(f)
 	if len(chain) == 0 {
 		return false
@@ -1355,11 +1357,11 @@ func (w *featureTypeWalk) visitRelated(f *symbols.Symbol, written bool) bool {
 	if named, ok := w.m.InitialNodeTarget(related); ok {
 		related = named
 	}
-	return w.visit(related, written)
+	return w.visit(reached, related, written)
 }
 
 // visitChained gives the chain an expression owns its last chaining feature's types (KerML 8.3.3.3.4).
-func (w *featureTypeWalk) visitChained(f *symbols.Symbol, written bool) bool {
+func (w *featureTypeWalk) visitChained(reached map[*symbols.Symbol]bool, f *symbols.Symbol, written bool) bool {
 	if f.Expr == nil || f.Expr.Role != symbols.ExpressionChainFeature {
 		return false
 	}
@@ -1367,7 +1369,7 @@ func (w *featureTypeWalk) visitChained(f *symbols.Symbol, written bool) bool {
 	if !ok || !chained {
 		return false
 	}
-	if !w.visit(last, written) {
+	if !w.visit(reached, last, written) {
 		// An untyped last feature is typed by its kind, as it is where it is declared.
 		w.add(w.m.kindFeatureTypes(last)...)
 	}

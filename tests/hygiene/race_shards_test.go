@@ -101,9 +101,9 @@ func TestCircleCIShardArraysMatchTheRaceShards(t *testing.T) {
 		t.Errorf("race job nodes %q and the sweep job run shards %v, scripts/race-shard.sh %v", raceNodes, race, shards)
 	}
 	// The coverage job runs one node per race shard, then its own splits of the runtime and cli shards.
-	wantCoverage := append(slices.Clone(shards), "runtime-robustness", "cli-exploration")
+	wantCoverage := append(slices.Clone(shards), "runtime-robustness", "cli-exploration", "cli-render")
 	if !slices.Equal(coverage, wantCoverage) {
-		t.Errorf("coverage job shards %v, want the race shards and coverage's own two %v", coverage, wantCoverage)
+		t.Errorf("coverage job shards %v, want the race shards and coverage's own three %v", coverage, wantCoverage)
 	}
 	makeCoverage := strings.Fields(firstSubmatch(t, makefileCoverage, makefile, "Makefile COVERAGE_SHARDS"))
 	if !slices.Equal(coverage, makeCoverage) {
@@ -296,17 +296,20 @@ func TestStructurePatternPartitionsTheTranslateTests(t *testing.T) {
 	corpusPatternPartitions(t, "RACE_TRANSLATE_STRUCTURE", makefileStructure, circleStructure, "translatestructure=", raceTranslate, 20)
 }
 
-// TestCoverageOwnShardsPartitionTheirRaceShards: runtime-robustness and cli-exploration are a race shard's packages
+// TestCoverageOwnShardsPartitionTheirRaceShards: runtime-robustness, cli-exploration and cli-render are a race shard's packages
 // run with -run over a pattern its shard skips, which must leave tests on each side and none to a second by-name shard.
 func TestCoverageOwnShardsPartitionTheirRaceShards(t *testing.T) {
 	makefile := readRepoFile(t, "Makefile")
 	runtimeCorpus := regexp.MustCompile(strings.ReplaceAll(firstSubmatch(t, makefileCorpus, makefile, "Makefile RACE_RUNTIME_CORPUS"), "$$", "$"))
+	cliExploration := regexp.MustCompile(firstSubmatch(t, regexp.MustCompile(`(?m)^COVERAGE_CLI_EXPLORATION := (.+)$`), makefile, "Makefile COVERAGE_CLI_EXPLORATION"))
+	cliRender := regexp.MustCompile(firstSubmatch(t, regexp.MustCompile(`(?m)^COVERAGE_CLI_RENDER := (.+)$`), makefile, "Makefile COVERAGE_CLI_RENDER"))
 	for _, own := range []struct {
 		shard, of, variable, skip, dir string
 		others                         *regexp.Regexp
 	}{
 		{"runtime-robustness", "runtime", "COVERAGE_RUNTIME_ROBUSTNESS", "$(RACE_RUNTIME_CORPUS)|$(COVERAGE_RUNTIME_ROBUSTNESS)", raceRuntimeDir, runtimeCorpus},
-		{"cli-exploration", "cli", "COVERAGE_CLI_EXPLORATION", "$(COVERAGE_CLI_EXPLORATION)", raceCLIDir, nil},
+		{"cli-exploration", "cli", "COVERAGE_CLI_EXPLORATION", "$(COVERAGE_CLI_EXPLORATION)|$(COVERAGE_CLI_RENDER)", raceCLIDir, cliRender},
+		{"cli-render", "cli", "COVERAGE_CLI_RENDER", "$(COVERAGE_CLI_EXPLORATION)|$(COVERAGE_CLI_RENDER)", raceCLIDir, cliExploration},
 	} {
 		for _, want := range []string{
 			"\nCOVERAGE_SELECT_" + own.of + " = -skip '" + own.skip + "'\n",

@@ -49,6 +49,9 @@ type sweepModel struct {
 	turtle     []byte
 	apiJSON    []byte
 	apiJSONErr error
+	// The interchange form of the same graph: what the read-back ratchet starts from.
+	interchange    []byte
+	interchangeErr error
 }
 
 // load reads, parses and exports the model as convert.Convert's hop 1 does.
@@ -75,6 +78,12 @@ func (m *sweepModel) load() error {
 	}
 	m.turtle = rdf.WriteTurtle(m.graph)
 	m.apiJSON, m.apiJSONErr = export.WriteAPIJSON(m.graph)
+	if m.fixture {
+		return nil
+	}
+	var interchange bytes.Buffer
+	m.interchangeErr = export.WriteAPIJSONTo(&interchange, m.graph, export.APIJSONOptions{Interchange: true})
+	m.interchange = interchange.Bytes()
 	return nil
 }
 
@@ -84,6 +93,14 @@ func (m *sweepModel) apiJSONHop1Err() error {
 		return m.graphErr
 	}
 	return m.apiJSONErr
+}
+
+// interchangeHop1Err is what convert.Convert to the interchange form would have refused with.
+func (m *sweepModel) interchangeHop1Err() error {
+	if m.graphErr != nil {
+		return m.graphErr
+	}
+	return m.interchangeErr
 }
 
 // settledCandidate says whether the model takes the settled-collections property:
@@ -263,6 +280,7 @@ func examplesSweep(t *testing.T, part sweepPart) {
 
 	turtle := make([]string, len(models))
 	apiJSON := make([]string, len(models))
+	readBack := make([]string, len(models))
 	failures := make([]error, len(models))
 	var counts sweepCounts
 	var agreement agreementCounts
@@ -316,6 +334,9 @@ func examplesSweep(t *testing.T, part sweepPart) {
 						if failures[i] == nil {
 							apiJSON[i], failures[i] = apiJSONRoundTripVerdict(m.rel, m.apiJSON, m.apiJSONHop1Err())
 						}
+						if failures[i] == nil {
+							readBack[i], failures[i] = apiJSONReadBackVerdict(m.rel, m.interchange, m.interchangeHop1Err())
+						}
 					}
 					counts.add(sweepProperties(t, ctx, srv, m, &agreement))
 				}
@@ -345,6 +366,7 @@ func examplesSweep(t *testing.T, part sweepPart) {
 
 	gotTurtle := make(map[string]string, len(files))
 	gotAPIJSON := make(map[string]string, len(files))
+	gotReadBack := make(map[string]string, len(files))
 	for i, m := range models {
 		switch {
 		case failures[i] != nil:
@@ -352,6 +374,7 @@ func examplesSweep(t *testing.T, part sweepPart) {
 		case m.wanted && !m.fixture:
 			gotTurtle[m.rel] = turtle[i]
 			gotAPIJSON[m.rel] = apiJSON[i]
+			gotReadBack[m.rel] = readBack[i]
 		}
 	}
 
@@ -376,6 +399,7 @@ func examplesSweep(t *testing.T, part sweepPart) {
 	}
 	corpusRoundTripGate.check(t, subset, part, corpus, files, totals, gotTurtle)
 	apiJSONRoundTripGate.check(t, subset, part, corpus, files, totals, gotAPIJSON)
+	apiJSONReadBackGate.check(t, subset, part, corpus, files, totals, gotReadBack)
 }
 
 // sweepSubsetModels keeps the models the subset iterates and, as tests/export's sweep did, every
@@ -415,7 +439,7 @@ func sweepProperties(t *testing.T, ctx context.Context, srv *grpc.Service, m *sw
 			}
 		}
 	}
-	m.graph, m.turtle, m.apiJSON = nil, nil, nil
+	m.graph, m.turtle, m.apiJSON, m.interchange = nil, nil, nil, nil
 	if m.settledCandidate() {
 		// The settled property is over the model path, which vouches for its collections.
 		if graph, err := export.ModelToRDFWith([]export.ModelDocument{m.doc}, export.IDQualifiedName); err == nil {

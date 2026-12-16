@@ -291,10 +291,15 @@ public final class Connection implements AutoCloseable {
    * <p>The path is interpreted by the service, which for a private child is this machine. It is not
    * read here, so a path that is not there is the service's {@link StatusCode#NOT_FOUND}.
    *
+   * <p>The file's extension says what it holds: {@code .sysml} or {@code .kerml} notation, or a
+   * graph of the model as {@code .json} (API JSON), {@code .ttl} or {@code .turtle} (Turtle).
+   *
    * @param file the source to parse
    * @return the parsed model
    * @throws ModelException if the source could not be parsed at all
    * @throws ServiceException if the service could not read it
+   * @throws CapabilityException if the file is Turtle and the service does not advertise {@code
+   *     parse_graph_formats}
    */
   public Model load(Path file) {
     Objects.requireNonNull(file, "file");
@@ -330,9 +335,11 @@ public final class Connection implements AutoCloseable {
   /**
    * Parses notation given inline, with options.
    *
-   * @param content notation in {@code options}' language
-   * @param options notation and how strictly to judge it
+   * @param content notation, or a graph of the model, in {@code options}' language
+   * @param options the content's language and how strictly to judge it
    * @return the parsed model
+   * @throws CapabilityException if the language is a graph and the service does not advertise
+   *     {@code parse_graph_formats}
    */
   public Model parse(String content, ParseOptions options) {
     Objects.requireNonNull(content, NAME_CONTENT);
@@ -351,8 +358,9 @@ public final class Connection implements AutoCloseable {
    * @return the parsed model, its {@link Model#roots()} naming one root per document
    * @throws ModelException if the documents could not be parsed at all
    * @throws ServiceException if the request names no documents or two documents by one name
-   * @throws CapabilityException if the service does not advertise {@code parse_sources}, or an
-   *     inline document names a language and it does not advertise {@code inline_language}
+   * @throws CapabilityException if the service does not advertise {@code parse_sources}, an
+   *     inline document names a language and it does not advertise {@code inline_language}, or a
+   *     document is a graph of the model and it does not advertise {@code parse_graph_formats}
    */
   public Model parseSources(List<SourceDocument> documents) {
     return parseSources(documents, ParseOptions.defaults());
@@ -368,7 +376,8 @@ public final class Connection implements AutoCloseable {
    * @throws ModelException if the documents could not be parsed at all
    * @throws ServiceException if the request names no documents or two documents by one name
    * @throws CapabilityException if the service does not advertise {@code parse_sources}, an inline
-   *     document names a language and it does not advertise {@code inline_language}, strict
+   *     document names a language and it does not advertise {@code inline_language}, a document
+   *     is a graph of the model and it does not advertise {@code parse_graph_formats}, strict
    *     conformance is asked and it does not advertise {@code strict_conformance}, a base model
    *     is named and it does not advertise {@code parse_sources_affected}, or {@code keep} is
    *     stated and it does not advertise {@code parse_sources_keep}
@@ -401,6 +410,10 @@ public final class Connection implements AutoCloseable {
       SourceDocument document = documents.get(position);
       if (document.language().isPresent()) {
         capabilities.require(Capabilities.INLINE_LANGUAGE);
+      }
+      if (document.language().filter(Language::isGraph).isPresent()
+          || document.file().map(Path::toString).filter(Language::isGraphPath).isPresent()) {
+        capabilities.require(Capabilities.PARSE_GRAPH_FORMATS);
       }
       request.addDocuments(Protos.proto(document));
       // An unnamed inline document is named by the service after its position, so the names
@@ -620,6 +633,13 @@ public final class Connection implements AutoCloseable {
   private Model parsed(ParseFileRequest request, List<String> documents) {
     if (request.getStrictConformance()) {
       capabilities.require(Capabilities.STRICT_CONFORMANCE);
+    }
+    boolean graph =
+        request.hasFilePath()
+            ? Language.isGraphPath(request.getFilePath())
+            : Language.fromWireName(request.getLanguage()).isGraph();
+    if (graph) {
+      capabilities.require(Capabilities.PARSE_GRAPH_FORMATS);
     }
     ParseFileResponse response = call("ParseFile", request, ParseFileResponse.getDefaultInstance());
     List<Diagnostic> diagnostics = Protos.diagnostics(response.getDiagnosticsList());

@@ -9,7 +9,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/enginecontract"
 )
 
-// The extension packages the vendored library carries and the runtime function
+// The extension packages the bundled library carries and the runtime function
 // registry cannot drift: every registry entry under an extension package is a
 // manifest `function` entry with identical parameters in order, and every
 // manifest `function` entry in a package the registry implements is registered.
@@ -25,7 +25,7 @@ func TestEngineContractMatchesTheRuntimeRegistry(t *testing.T) {
 	}
 	byName := manifest.ByName()
 
-	update := "update engine-contract.json upstream in Open-MBEE/OpenSysML-Extensions-Library, bump scripts/extension-libraries-pin.sh, and run scripts/sync-extension-libraries.sh"
+	update := "update engine-contract.json upstream in Open-MBEE/OpenSysML-Extensions-Library, and require the new commit with scripts/sync-extension-libraries.sh --ref"
 
 	registryPackages := map[string]bool{}
 	for name := range libraryFunctions {

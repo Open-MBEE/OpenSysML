@@ -1397,7 +1397,11 @@ digraph "PlantViews::placedView" {
   every edge at one of them and the containment edge a tree would draw to it, and a
   `// not represented:` notice counts them (`2 node(s) without a position, left undrawn, and 1
   edge(s) at them`), so nothing lands on a placed box — a migrated diagram's members the source
-  diagram never drew stay out of its picture. `Options.Unplaced = UnplacedStrip`
+  diagram never drew stay out of its picture. `Rendering.OmissionNotices` gives that notice for
+  any graph form without writing it, with the notice of a positioned tree's compartment rows when
+  they leave nodes undrawn, and `sysml -render` and `-render-all` report each on stderr with the
+  flag that draws the nodes (`note: 2 node(s) without a position, left undrawn, and 1 edge(s) at
+  them; -render-unplaced strip draws them`). `Options.Unplaced = UnplacedStrip`
   (`-render-unplaced strip` at the CLI, for `-render`, `-render-all` and the `dot` diagrams of a
   document) keeps them instead: each unplaced node not under another unplaced node (every one, in
   a tree) is boxed as an unpositioned node is — fitted to its label, or as a cluster round its
@@ -1756,12 +1760,33 @@ it.
 | Pictures | A `shape=image` cell with the image embedded the way draw.io stores one in a style, `image=data:<type>,<base64>`, for a local file or a declared data URL under the [trust rules](#optional-notation-elements) the SVG and document writers apply; a refused or remote picture is a notice |
 | Notices | Leading `<!-- not represented: … -->` comments, as the other forms list theirs in their comment syntax |
 
-draw.io needs a geometry for every vertex, so a view with no stated layout — `Geometry` absent or
-`Unplaced` — is laid on a deterministic grid, each box sized from its label and compartments the
-way the diagram panel sizes it, and the file opens with a comment saying the diagram was not laid
-out: draw.io's *Arrange › Layout*, or `drawio --normalize --layout elkLayered` on the command line
-of draw.io desktop 32 and later, arranges it. The writer adds no layout engine; a positioned view
-keeps every position and route it states, as the DOT form does.
+draw.io needs a geometry for every vertex, so a view that states no layout at all — no `Layout`,
+no `Route`, no picture and no placed note — is laid out by the writer, each box sized from its
+label and compartments the way the diagram panel sizes it. Where Graphviz's `dot` is found
+(`OPENSYSML_DOT`, else `PATH`) the layout is its layered one, the layout the orthogonal DOT form
+and the diagram panel place with, in the view's direction or the one asked for; `dot` is given
+15 seconds. Where no `dot` is found, or it fails or does not answer in time, and for a view
+drawing swimlanes, which the layered layout does not set side by side, the view is laid on
+a deterministic grid, and the file opens with a comment saying the diagram was not laid out and a
+`notice:` comment saying why: draw.io's *Arrange › Layout*, or
+`drawio --normalize --layout '[{"layout":"elkLayered"}]'` on the command line of draw.io
+desktop 32 and later (`elkLayered` is a layout of the JSON form only; the preset names are
+`verticalFlow`, `horizontalFlow`, `verticalTree`, `horizontalTree`, `radialTree` and `organic`),
+arranges it. A file records the layout that placed it (`layout=graphviz:<version>` in its
+`render` record), so an import reads a file the grid laid out against the grid on any host, and
+a file Graphviz laid out against the same Graphviz; where the importing host's layout is another,
+the import says so and reads each unplaced node as placed where the file shows it. A view that
+places some of its nodes is unchanged: it keeps every position and route it states, as the DOT
+form does, and the nodes it leaves unplaced are omitted, or set on the grid under `strip`.
+
+The view frame is the container of everything the view draws — its root nodes, edges, notes and
+pictures are children of the frame's cell — so a layout run in draw.io arranges the drawing
+inside the frame and fits the frame to it, rather than moving the nodes out from under it. The
+frame's info compartments are placed relative to their corners of the frame, so no layout
+arranges them as content and they stay in their corners when the frame is resized; the page is
+sized to keep them clear of the drawing and of the frame's name. An import reads a cell's place
+on the page whichever cell holds it, so a file written before the frame held the drawing, its
+cells on the layer, still imports as it did.
 
 Every edge the view leaves unrouted is routed before writing, so the file carries each bend and
 opens the same everywhere rather than being routed afresh by each editor: the route's two ends

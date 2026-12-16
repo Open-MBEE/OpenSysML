@@ -17,7 +17,7 @@ package OpenSysMLIdentity {
     #Identity part def IdentityLibrary :> CodeUnit {
         attribute :>> goPackage = "internal/workspace/libs";
         attribute libraryFile : String =
-            "internal/workspace/libs/stdlib/OpenSysML Libraries/IdentityMetadata.sysml";
+            "OpenSysML Libraries/IdentityMetadata.sysml";
         attribute elementIdDefinition : String = "IdentityMetadata::ElementId";
         attribute projectRefDefinition : String = "IdentityMetadata::ProjectRef";
         attribute standardNotation : Boolean = true;

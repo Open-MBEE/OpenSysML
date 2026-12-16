@@ -1,10 +1,13 @@
 package corpus
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	extensionslibrary "github.com/Open-MBEE/OpenSysML-Extensions-Library"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -65,6 +68,25 @@ func TestOMGCorporaSpellNoNonstandardEscape(t *testing.T) {
 			t.Fatal(err)
 		}
 		scan(t, dir, files)
+	})
+	// The extension libraries are bundled from their Go module, not from stdlib/.
+	t.Run("extension libraries", func(t *testing.T) {
+		units, err := fs.ReadDir(extensionslibrary.FS(), "libraries")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(units) == 0 {
+			t.Fatal("the module embeds no units")
+		}
+		for _, unit := range units {
+			text, err := fs.ReadFile(extensionslibrary.FS(), "libraries/"+unit.Name())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := nonstandardEscapes(unit.Name(), text); len(got) != 0 {
+				t.Errorf("OpenSysML Libraries/%s spells %v, which KerML §8.2.2.3 Table 4 does not list", unit.Name(), got)
+			}
+		}
 	})
 	for _, gate := range []corpusGate{trainingGate, pilotCorporaGate, specExamplesGate} {
 		t.Run(gate.name, func(t *testing.T) {

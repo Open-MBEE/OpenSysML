@@ -4,7 +4,7 @@ namespace OpenMBEE.OpenSysML;
 
 /// <summary>
 /// One document of a model <see cref="Connection.ParseSourcesAsync"/> parses: a file the service
-/// reads, or notation carried inline. Two documents of one model need distinct names: an inline
+/// reads, or notation or a graph of the model carried inline. Two documents of one model need distinct names: an inline
 /// document is named by <see cref="Name"/>, or by its position when it has none, and a file by
 /// its path. Diagnostics name the document they came from.
 /// </summary>
@@ -28,8 +28,9 @@ public sealed record SourceDocument
     public string? Name { get; }
 
     /// <summary>
-    /// The notation inline content is written in; null for a file, whose extension says which, or for
-    /// the service's default, SysML. Naming one needs the <see cref="Capabilities.InlineLanguage"/> capability.
+    /// The language inline content is written in; null for a file, whose extension says which, or for
+    /// the service's default, SysML. Naming one needs the <see cref="Capabilities.InlineLanguage"/> capability,
+    /// and a graph of the model the <see cref="Capabilities.ParseGraphFormats"/> capability too.
     /// </summary>
     public SourceLanguage? Language { get; }
 

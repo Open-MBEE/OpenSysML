@@ -52,8 +52,8 @@ update of the same element rather than a delete and a create.
 
 Two metadata definitions, shipped as a non-normative OpenSysML library extension (the
 stdlib already carries two such files; the conformance gate counts them separately;
-maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and vendored here pinned
-by `scripts/extension-libraries-pin.sh`):
+maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and bundled from its Go module at the version
+`go.mod` requires):
 
 ```sysml
 library package IdentityMetadata {

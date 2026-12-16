@@ -32,6 +32,7 @@ var CapabilityTools = map[string]string{
 	sysmlgrpc.CapabilityParseSourcesKeep:               "parse",
 	sysmlgrpc.CapabilityRenderDocumentFileName:         "render_model_document",
 	sysmlgrpc.CapabilityInlineLanguage:                 "parse",
+	sysmlgrpc.CapabilityParseGraphFormats:              "parse",
 	sysmlgrpc.CapabilityStrictConformance:              "parse",
 	sysmlgrpc.CapabilityDiagnosticCodes:                "parse",
 	sysmlgrpc.CapabilityTypeFacts:                      "symbol",

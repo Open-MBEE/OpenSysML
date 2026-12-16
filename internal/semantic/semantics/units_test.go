@@ -331,3 +331,26 @@ func TestUnitExprErrorNamesTheExpression(t *testing.T) {
 		}
 	}
 }
+
+// The conversion must not round the magnitude through binary64.
+func TestDimensionOneConversionIsExact(t *testing.T) {
+	angle := NamedUnitProduct(nil, "angle", true)
+	angle.Powers[0].Reduces = &UnitTerm{Scale: UnitScale(1)}
+	product := angle.Times(NamedUnitProduct(nil, "km", false)).DividedBy(NamedUnitProduct(nil, "m", false))
+	q, err := ComposedQuantity(IntValue(9007199254740993), product, UnitTerm{Scale: UnitScale(1000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !q.Num.IsExact() || q.Num.ratView().RatString() != "9007199254740993000" || !q.Unit.Product.Equal(angle) {
+		t.Errorf("got %v, want exactly 9007199254740993000 [angle]", &q)
+	}
+}
+
+func TestAlreadyNamedUnit(t *testing.T) {
+	p := NamedUnitProduct(nil, "angle", true)
+	term := UnitTerm{Scale: UnitScale(1)}
+	q, err := ComposedQuantity(Value{Kind: ValReal, Real: 3}, p, term)
+	if err != nil || q.Unit.String() != "angle" || q.Unit.None() {
+		t.Fatalf("expected 3 [angle], got %v, error %v", &q, err)
+	}
+}

@@ -6,13 +6,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // A loaded copy of a bundled library file with one more definition is the package imports and
 // queries read alike, and is reported as replacing the bundled one, its text differing.
 func TestRunQueryNamesALoadedPackageOfABundledLibraryName(t *testing.T) {
 	binary := buildCLI(t)
-	bundled, err := os.ReadFile(filepath.Join("..", "..", "internal", "workspace", "libs", "stdlib", "OpenSysML Libraries", "QVTSView.sysml"))
+	bundled, err := libs.EmbeddedSource().Read(libs.ExtensionsDir + "/QVTSView.sysml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +61,7 @@ func TestRunQueryNamesALoadedPackageOfABundledLibraryName(t *testing.T) {
 // usage asks for: -validate reports the project's own package of a library name, not the copy.
 func TestValidateDoesNotReportAnInstalledDependencyAsReplacing(t *testing.T) {
 	binary := buildCLI(t)
-	bundled, err := os.ReadFile(filepath.Join("..", "..", "internal", "workspace", "libs", "stdlib", "OpenSysML Libraries", "QVTSView.sysml"))
+	bundled, err := libs.EmbeddedSource().Read(libs.ExtensionsDir + "/QVTSView.sysml")
 	if err != nil {
 		t.Fatal(err)
 	}

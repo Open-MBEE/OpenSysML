@@ -1,4 +1,20 @@
-"""A path-backed or inline document passed to `parse_sources`."""
+"""Languages inline content may be declared in: a notation, or a graph of the model."""
+const LANGUAGES = ("sysml", "kerml", "api-json", "ttl")
+
+"""The `LANGUAGES` that are a graph of the model, which need `parse_graph_formats`."""
+const GRAPH_LANGUAGES = ("api-json", "ttl")
+
+_language_error() = ArgumentError("language must be 'sysml', 'kerml', 'api-json' or 'ttl'")
+
+# Whether the service reads the file at `path` as a Turtle graph. A .json path is a graph
+# every service reads, so it needs no capability.
+_is_graph_path(path::AbstractString) = lowercase(splitext(path)[2]) in (".ttl", ".turtle")
+
+"""
+A path-backed or inline document passed to `parse_sources`. A path's extension says what the
+file holds: notation, or a graph of the model (`.json`, `.ttl`, `.turtle`). Inline content is
+SysML unless `language` names one of `LANGUAGES`.
+"""
 struct SourceDocument
     path::Union{Nothing,String}
     content::Union{Nothing,String}
@@ -13,14 +29,17 @@ struct SourceDocument
             language === nothing || throw(ArgumentError("language applies to inline content"))
         else
             isempty(name) && throw(ArgumentError("inline content needs a name"))
-            language === nothing || language in ("sysml", "kerml") ||
-                throw(ArgumentError("language must be 'sysml' or 'kerml'"))
+            language === nothing || language in LANGUAGES || throw(_language_error())
         end
         new(path, content, name, language)
     end
 end
 
 SourceDocument(path::AbstractString) = SourceDocument(String(path), nothing, "", nothing)
+
+# Whether the service reads the document as a graph of the model.
+_is_graph(doc::SourceDocument) =
+    doc.path !== nothing ? _is_graph_path(doc.path) : doc.language in GRAPH_LANGUAGES
 SourceDocument(name::AbstractString, content::AbstractString; language=nothing) =
     SourceDocument(nothing, String(content), String(name),
                    language === nothing ? nothing : String(language))
@@ -164,15 +183,22 @@ function _model_from_answer(conn, answer; documents=String[], source_path=nothin
     return model
 end
 
-"""Parse a source file through the service."""
+"""
+Parse a source file through the service. Its extension says what it holds: `.sysml` or `.kerml`
+notation, or a graph of the model as `.json` (API JSON), `.ttl` or `.turtle` (Turtle, which
+needs the `parse_graph_formats` capability).
+"""
 function parse_file(conn::Connection, path::AbstractString; language::AbstractString="",
                     strict::Bool=false, strict_conformance::Bool=false)
     request = Dict{String,Any}("filePath" => String(path))
     needed = String[]
     if !isempty(language)
-        language in ("sysml", "kerml") ||
-            throw(ArgumentError("language must be 'sysml' or 'kerml'"))
+        language in LANGUAGES || throw(_language_error())
         request["language"] = String(language)
+    end
+    if _is_graph_path(path)
+        require_capability(conn, CAPABILITY_PARSE_GRAPH_FORMATS)
+        push!(needed, CAPABILITY_PARSE_GRAPH_FORMATS)
     end
     if strict_conformance
         require_capability(conn, CAPABILITY_STRICT_CONFORMANCE)
@@ -187,16 +213,22 @@ function parse_file(conn::Connection, path::AbstractString; language::AbstractSt
     _model_from_answer(conn, answer; documents=[String(path)], source_path=String(path), strict=strict)
 end
 
-"""Parse one inline SysML or KerML source document."""
+"""
+Parse one inline source document: SysML, or the `language` named, one of `LANGUAGES`. A graph
+of the model (`"api-json"`, `"ttl"`) needs the `parse_graph_formats` capability.
+"""
 function parse_source(conn::Connection, content::AbstractString; name::AbstractString="",
                       language::AbstractString="", strict::Bool=false,
                       strict_conformance::Bool=false)
-    !isempty(language) && !(language in ("sysml", "kerml")) &&
-        throw(ArgumentError("language must be 'sysml' or 'kerml'"))
+    !isempty(language) && !(language in LANGUAGES) && throw(_language_error())
     needed = String[]
     if !isempty(language)
         require_capability(conn, CAPABILITY_INLINE_LANGUAGE)
         push!(needed, CAPABILITY_INLINE_LANGUAGE)
+    end
+    if language in GRAPH_LANGUAGES
+        require_capability(conn, CAPABILITY_PARSE_GRAPH_FORMATS)
+        push!(needed, CAPABILITY_PARSE_GRAPH_FORMATS)
     end
     if strict_conformance
         require_capability(conn, CAPABILITY_STRICT_CONFORMANCE)
@@ -222,6 +254,8 @@ function _parse_sources(conn::Connection, docs::Vector{SourceDocument};
     keep === nothing || require_capability(conn, CAPABILITY_PARSE_SOURCES_KEEP)
     any(doc -> doc.language !== nothing, docs) &&
         require_capability(conn, CAPABILITY_INLINE_LANGUAGE)
+    graph = any(_is_graph, docs)
+    graph && require_capability(conn, CAPABILITY_PARSE_GRAPH_FORMATS)
     if strict_conformance
         require_capability(conn, CAPABILITY_STRICT_CONFORMANCE)
     end
@@ -244,6 +278,7 @@ function _parse_sources(conn::Connection, docs::Vector{SourceDocument};
     needed = any(doc -> doc.language !== nothing, docs) ?
              (CAPABILITY_PARSE_SOURCES, CAPABILITY_INLINE_LANGUAGE) :
              (CAPABILITY_PARSE_SOURCES,)
+    graph && (needed = (needed..., CAPABILITY_PARSE_GRAPH_FORMATS))
     strict_conformance && (needed = (needed..., CAPABILITY_STRICT_CONFORMANCE))
     isempty(base_model_hash) || (needed = (needed..., CAPABILITY_PARSE_SOURCES_AFFECTED))
     keep === nothing || (needed = (needed..., CAPABILITY_PARSE_SOURCES_KEEP))

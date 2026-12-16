@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- ToasterViews::toasterView — interconnection rendering (render asInterconnectionDiagram) -->
-<!-- 1 node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize and layout elkLayered options, the editor with Arrange › Layout -->
+<!-- 1 node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize option and layout [{"layout":"elkLayered"}], the editor with Arrange › Layout -->
+<!-- notice: laid out on a grid, not layered: no Graphviz dot at OPENSYSML_DOT=no-such-dot -->
 <mxfile host="OpenSysML" type="device" compressed="false">
   <diagram id="ToasterViews-toasterView" name="ToasterViews::toasterView">
     <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
@@ -9,14 +10,16 @@
           <mxCell/>
         </object>
         <mxCell id="1" parent="0"/>
-        <mxCell id="frame" value="«view» ToasterViews::toasterView" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=293;height=40;" vertex="1" parent="1">
+        <mxCell id="frame" value="«view» ToasterViews::toasterView" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;container=1;collapsible=0;recursiveResize=0;width=293;height=40;" vertex="1" parent="1">
             <mxGeometry width="827" height="1169" as="geometry"/>
         </mxCell>
-        <mxCell id="frame_tr" value="expose ToasterDemo::Toaster" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
-            <mxGeometry x="584" width="243" height="36" as="geometry"/>
+        <mxCell id="frame_tr" value="expose ToasterDemo::Toaster" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" connectable="0" parent="frame">
+            <mxGeometry x="1" y="0" width="243" height="36" relative="1" as="geometry">
+              <mxPoint x="-243" y="0" as="offset"/>
+            </mxGeometry>
         </mxCell>
         <object id="n0" label="«part def»&#xA;Toaster" fqn="ToasterDemo::Toaster" kind="part def" view="ToasterViews::toasterView" render="depth=0" link="interconnection-ports.sysml:19">
-          <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="1">
+          <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="frame">
             <mxGeometry x="50" y="50" width="244" height="232" as="geometry"/>
           </mxCell>
         </object>
@@ -55,7 +58,7 @@
           </mxCell>
         </object>
         <object id="e0" label="" fqn="ToasterDemo::Toaster::durationInterface" kind="connection" view="ToasterViews::toasterView" render="depth=0" link="interconnection-ports.sysml:23">
-          <mxCell style="edgeStyle=none;exitX=0.5;exitY=0.0833;exitPerimeter=0;entryX=0;entryY=0.25;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="1" source="n2:n2.0" target="n4">
+          <mxCell style="edgeStyle=none;exitX=0.5;exitY=0.0833;exitPerimeter=0;entryX=0;entryY=0.25;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="frame" source="n2:n2.0" target="n4">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
                 <mxPoint x="237.5" y="121"/>
@@ -66,7 +69,7 @@
           </mxCell>
         </object>
         <object id="e1" label="" fqn="ToasterDemo::Toaster::durationInterface" kind="connection" view="ToasterViews::toasterView" render="depth=0" link="interconnection-ports.sysml:23">
-          <mxCell style="edgeStyle=none;exitX=0;exitY=0.5;exitPerimeter=0;entryX=0.5;entryY=0.0833;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="1" source="n4" target="n1:n1.0">
+          <mxCell style="edgeStyle=none;exitX=0;exitY=0.5;exitPerimeter=0;entryX=0.5;entryY=0.0833;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="frame" source="n4" target="n1:n1.0">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
                 <mxPoint x="172" y="247.5"/>

@@ -1,8 +1,7 @@
 # HDBK1009 library — design
 
-Status: **implemented.** `internal/workspace/libs/stdlib/OpenSysML Libraries/HDBK1009.sysml` —
-maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and vendored here pinned by
-`scripts/extension-libraries-pin.sh` — is bundled with the other OpenSysML extensions, enters the
+Status: **implemented.** `OpenSysML Libraries/HDBK1009.sysml` —
+maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and bundled from its Go module at the version `go.mod` requires — is bundled with the other OpenSysML extensions, enters the
 same conformance, strict-notation and snapshot gates, and is exercised by
 `examples/hdbk1009-demo/hdbk1009-demo.sysml` (`TestExamplesAnalyseCleanly`). `passes.HDBK1009Pass`
 audits models written against it.

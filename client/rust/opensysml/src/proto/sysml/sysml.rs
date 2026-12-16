@@ -1061,7 +1061,14 @@ pub struct ParseFileRequest {
     #[deprecated]
     #[prost(string, tag="3")]
     pub content_hash: ::prost::alloc::string::String,
-    /// Language for inline content: "sysml" or "kerml". Empty defaults to SysML.
+    /// Language for inline content: "sysml" or "kerml" notation, or a graph of the
+    /// model as "api-json" (the Systems Modeling API's JSON element form) or "ttl"
+    /// (RDF Turtle), which the service reads as the notation the graph states and
+    /// which need the parse_graph_formats capability. Empty defaults to SysML. A
+    /// graph that is malformed, or that states a model its notation cannot be
+    /// written for, is INVALID_ARGUMENT. A file_path names what it holds by its
+    /// extension: .sysml, .kerml, .json (api-json), .ttl or .turtle (Turtle, which
+    /// needs parse_graph_formats).
     #[prost(string, tag="4")]
     pub language: ::prost::alloc::string::String,
     /// Judge the source as conforming SysML v2: notation no pinned production
@@ -1085,8 +1092,9 @@ pub mod parse_file_request {
 /// SourceDocument is one document of a multi-document parse.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct SourceDocument {
-    /// Language for inline content: "sysml" or "kerml". Empty defaults to SysML,
-    /// and is ignored for a file_path, whose extension says which language it is.
+    /// Language for inline content: "sysml", "kerml", "api-json" or "ttl", as
+    /// ParseFileRequest.language states them. Empty defaults to SysML, and is
+    /// ignored for a file_path, whose extension says which language it is.
     #[prost(string, tag="3")]
     pub language: ::prost::alloc::string::String,
     /// Name to report inline content by in diagnostics, and the name the document

@@ -15,13 +15,18 @@ use crate::rational::Rational;
 use crate::typefacts::TypeRef;
 use crate::{error::Error, wire, Connection};
 
-/// Language accepted by the parser.
+/// What inline content is written in: a notation, or a graph of the model, which the service
+/// reads as its notation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Language {
     /// SysML v2 notation.
     Sysml,
     /// KerML notation.
     Kerml,
+    /// The Systems Modeling API's JSON element form, a graph of the model.
+    ApiJson,
+    /// RDF Turtle, a graph of the model.
+    Turtle,
 }
 
 impl Language {
@@ -29,8 +34,26 @@ impl Language {
         match self {
             Self::Sysml => "sysml",
             Self::Kerml => "kerml",
+            Self::ApiJson => "api-json",
+            Self::Turtle => "ttl",
         }
     }
+
+    /// Whether content in this language is a graph of the model rather than its notation,
+    /// which needs the `parse_graph_formats` capability.
+    pub fn is_graph(self) -> bool {
+        matches!(self, Self::ApiJson | Self::Turtle)
+    }
+}
+
+/// Whether the service reads the file at `path` as a Turtle graph, which needs the
+/// `parse_graph_formats` capability. A `.json` path is a graph every service reads.
+pub(crate) fn is_graph_path(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            extension.eq_ignore_ascii_case("ttl") || extension.eq_ignore_ascii_case("turtle")
+        })
 }
 
 /// Options controlling a parse operation.

@@ -21,6 +21,10 @@ var observerMu sync.Mutex
 var observerMismatches []string
 
 func TestMain(m *testing.M) {
+	// The draw.io exports the tests edit are the grid's on every host.
+	if err := os.Setenv("OPENSYSML_DOT", "no-such-dot"); err != nil {
+		panic(err)
+	}
 	applyObserver = func(model Model, ops []Operation, got *Result, gotErr error) {
 		want, _, wantErr := apply(model, ops, true)
 		if field := firstDifference(got, gotErr, want, wantErr); field != "" {

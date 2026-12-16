@@ -572,6 +572,23 @@ class PublicTypesTest {
   }
 
   @Test
+  void languageReadsTheWireNameAndKnowsAGraph() {
+    for (Language language : Language.values()) {
+      assertEquals(language, Language.fromWireName(language.wireName()));
+    }
+    assertEquals(Language.SYSML, Language.fromWireName(""));
+    assertThrows(IllegalArgumentException.class, () -> Language.fromWireName("json"));
+    assertTrue(Language.API_JSON.isGraph());
+    assertTrue(Language.TURTLE.isGraph());
+    assertFalse(Language.SYSML.isGraph());
+    assertFalse(Language.KERML.isGraph());
+    assertTrue(Language.isGraphPath("models/Vehicle.TTL"));
+    assertTrue(Language.isGraphPath("vehicle.turtle"));
+    assertFalse(Language.isGraphPath("vehicle.json"));
+    assertFalse(Language.isGraphPath("vehicle.sysml"));
+  }
+
+  @Test
   void diagnosticSeverityReadsTheWireName() {
     assertEquals(Diagnostic.Severity.ERROR, Diagnostic.Severity.fromWireName("error"));
     assertEquals(Diagnostic.Severity.WARNING, Diagnostic.Severity.fromWireName("warning"));

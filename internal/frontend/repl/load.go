@@ -273,10 +273,10 @@ func (s *Session) readSources(paths []string, opts loadOptions) (reading, error)
 			return reading{}, err
 		}
 		var warnings []string
-		text, converted := data, false
+		text, language := data, ""
 		if s.sourceConverter != nil {
 			var err error
-			text, converted, err = s.sourceConverter(name, data, func(message string) {
+			text, language, err = s.sourceConverter(name, data, func(message string) {
 				warnings = append(warnings, message)
 			})
 			if err != nil {
@@ -284,7 +284,11 @@ func (s *Session) readSources(paths []string, opts loadOptions) (reading, error)
 			}
 		}
 		var kind source.Kind
-		if converted {
+		switch language {
+		case "":
+		case "kerml":
+			kind = source.KindKerML
+		default:
 			kind = source.KindSysML
 		}
 		read.files = append(read.files, SourceFile{Name: name, Text: string(text), Kind: kind, Warnings: warnings})

@@ -445,7 +445,7 @@
   },
   "overrides": {
     "@azure/msal-node": "^7.1.0",
-    "minimatch": "11.0.8",
+    "minimatch": "11.0.10",
     "glob": "14.0.6"
   }
 }

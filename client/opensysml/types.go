@@ -2,7 +2,9 @@ package opensysml
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	sysmlgrpc "github.com/Open-MBEE/OpenSysML/internal/frontend/grpc"
 )
@@ -69,6 +71,7 @@ const (
 	CapabilityCommentAuthoring               = sysmlgrpc.CapabilityCommentAuthoring
 	CapabilityEditDocuments                  = sysmlgrpc.CapabilityEditDocuments
 	CapabilityInlineLanguage                 = sysmlgrpc.CapabilityInlineLanguage
+	CapabilityParseGraphFormats              = sysmlgrpc.CapabilityParseGraphFormats
 	CapabilityStrictConformance              = sysmlgrpc.CapabilityStrictConformance
 	CapabilityParseSources                   = sysmlgrpc.CapabilityParseSources
 	CapabilityComplexValues                  = sysmlgrpc.CapabilityComplexValues
@@ -516,11 +519,27 @@ func (i *Instantiation) Instance(id InstanceID) *Instance {
 	return nil
 }
 
-// Language selects the notation of inline content.
+// Language selects what inline content is written in: a notation, or a graph of the model.
 type Language string
 
-// The languages ParseSource accepts.
+// The languages ParseSource accepts. LanguageAPIJSON and LanguageTurtle are a graph of the
+// model, which the service reads as its notation; they require the parse_graph_formats capability.
 const (
-	LanguageSysML Language = "sysml"
-	LanguageKerML Language = "kerml"
+	LanguageSysML   Language = "sysml"
+	LanguageKerML   Language = "kerml"
+	LanguageAPIJSON Language = "api-json"
+	LanguageTurtle  Language = "ttl"
 )
+
+// isGraph reports whether the language is a graph of the model rather than its notation.
+func (l Language) isGraph() bool { return l == LanguageAPIJSON || l == LanguageTurtle }
+
+// isGraphPath reports whether the service reads the file at path as a Turtle graph. A .json
+// path is a graph too, but one every service with ParseFile reads, so it needs no capability.
+func isGraphPath(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".ttl", ".turtle":
+		return true
+	}
+	return false
+}

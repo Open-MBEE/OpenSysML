@@ -1,15 +1,16 @@
 package hygiene
 
 import (
-	"io/fs"
-	"path/filepath"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
-const extensionLibraryDir = "OpenSysML Libraries"
+const extensionLibraryDir = libs.ExtensionsDir
 
 // documentedLibraryClaims lists the sentences stating how many library files are bundled. The groups
 // total, omg and ext are held to the tree; names asks the paragraph to name every extension too.
@@ -46,8 +47,8 @@ var documentedGoFloorClaims = []struct{ path, pattern string }{
 	{"docs/internals/architecture.md", `\*\*Language:\*\* Go (\d+\.\d+)\+`},
 }
 
-// TestDocumentationStatesTheBundledLibraryCount holds every documented library count to the files under
-// internal/workspace/libs/stdlib, so vendoring a library fails here until each sentence follows.
+// TestDocumentationStatesTheBundledLibraryCount holds every documented library count to the files the
+// build bundles, so a library joining the bundle fails here until each sentence follows.
 func TestDocumentationStatesTheBundledLibraryCount(t *testing.T) {
 	omg, extensions := bundledLibraryFiles(t)
 	want := map[string]int{"total": omg + len(extensions), "omg": omg, "ext": len(extensions)}
@@ -107,27 +108,15 @@ func TestDocumentationStatesTheGoFloor(t *testing.T) {
 // bundledLibraryFiles counts the OMG library files and names the OpenSysML extensions beside them.
 func bundledLibraryFiles(t *testing.T) (omg int, extensions []string) {
 	t.Helper()
-	root := filepath.Join("..", "..", "internal", "workspace", "libs", "stdlib")
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		extension := filepath.Ext(path)
-		if extension != ".sysml" && extension != ".kerml" {
-			return nil
-		}
-		if filepath.Base(filepath.Dir(path)) == extensionLibraryDir {
-			extensions = append(extensions, strings.TrimSuffix(entry.Name(), extension))
+	for _, name := range libs.EmbeddedSource().List() {
+		if path.Dir(name) == extensionLibraryDir {
+			extensions = append(extensions, strings.TrimSuffix(path.Base(name), path.Ext(name)))
 		} else {
 			omg++
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", root, err)
 	}
 	if omg == 0 || len(extensions) == 0 {
-		t.Fatalf("%s holds %d OMG files and %d extensions; both must be present", root, omg, len(extensions))
+		t.Fatalf("the bundled library holds %d OMG files and %d extensions; both must be present", omg, len(extensions))
 	}
 	return omg, extensions
 }

@@ -191,6 +191,36 @@ as written and JSON cannot spell, so the element form carried `0.1` and `0.6` an
 verdict is worse than its Turtle verdict is a defect in `export/api_json_out.go` or
 `export/api_json_in.go`, to be fixed at its root.
 
+## Reading the element form without `sysx:` keys
+
+`ParseFile` and `ParseSources` read a model a client sends as `api-json` or Turtle
+(`parse_graph_formats`), and a graph another tool wrote holds no `sysx:sourceText` for the decoder
+to write notation from. The two round trips above therefore say nothing about such a graph: they
+start from OpenSysML's own output, which carries the source text. The read-back gate is the one
+that does. On the same load of each file it writes the interchange form (`-interchange`, the
+normative schema's properties and no `sysx:` key), reads that back through
+`convert.ModelNotation`, as the service does, and converts the notation it wrote to the
+interchange form again. The verdict is pinned in
+`tests/corpus/testdata/api_json_readback_expected.txt`.
+
+**Regenerate:** `go test ./tests/corpus -run TestExamplesSweep -update-api-json-readback`
+**Required in CI:** the same two variables, in the same step as the other two gates.
+
+| Verdict | Meaning | Files |
+|---|---|---|
+| `stable` | hop 2 is byte-identical to hop 1 | 206 |
+| `graph-diff` | the model read back states something else | 120 |
+| `unwritable` | the reader refused the graph: it could not write its notation | 544 |
+| `unparseable` | the notation the reader wrote no longer converts | 1 |
+| `refused:syntax` | notation → the interchange form refused, as in the other gates | 37 |
+| **total** | | **908** |
+
+Every verdict but `stable` and the shared `refused:syntax` is a defect in
+`export/api_json_in.go` or the decoder: the reader refuses or misreads a graph the schema
+admits. The file pins each one under the policy above, so a change that makes a file worse fails the
+gate and a fix is recorded as a movement toward `stable`. A model that is `unwritable` here is refused by `ParseFile`
+with `INVALID_ARGUMENT` when it arrives without `sysx:` keys.
+
 ## What the gate does not do
 
 - **It does not say the recorded verdicts are right.** A `stable` file's graph may still be a

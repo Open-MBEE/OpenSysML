@@ -71,6 +71,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `apply_edits` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `authoring` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `inline_language` | bound | bound | bound | bound | bound | bound | bound | bound |
+| `parse_graph_formats` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `strict_conformance` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `inline_document_query` | bound | bound | bound | bound | bound | bound | bound | bound |

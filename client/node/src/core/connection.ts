@@ -23,6 +23,7 @@ import {
   CAPABILITY_ENGINES,
   CAPABILITY_FEATURE_VALUES,
   CAPABILITY_INLINE_LANGUAGE,
+  CAPABILITY_PARSE_GRAPH_FORMATS,
   CAPABILITY_MIGRATE,
   CAPABILITY_PARSE_SOURCES,
   CAPABILITY_PARSE_SOURCES_AFFECTED,
@@ -413,6 +414,14 @@ export class Connection {
         upgradeRemedy(CAPABILITY_INLINE_LANGUAGE),
       );
       capabilities.push(CAPABILITY_INLINE_LANGUAGE);
+    }
+    if (sources.some((source) => source.isGraph)) {
+      requireCapability(
+        this.info,
+        CAPABILITY_PARSE_GRAPH_FORMATS,
+        upgradeRemedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+      );
+      capabilities.push(CAPABILITY_PARSE_GRAPH_FORMATS);
     }
     const { strictConformance } = options;
     if (strictConformance === true) {

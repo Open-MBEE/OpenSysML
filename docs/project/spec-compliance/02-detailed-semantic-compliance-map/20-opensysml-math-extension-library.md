@@ -6,7 +6,7 @@ two-argument arctangent, no ceiling and no truncating Integer quotient: `RealFun
 `sin`/`cos`/`tan`/`cot`/`arcsin`/`arccos`/`arctan`, `IntegerFunctions::'/'` answers a
 Rational, and that is all. The vendored OMG files stay byte-identical, so the missing signatures are
 declared in a clearly non-normative OpenSysML extension instead:
-`internal/workspace/libs/stdlib/OpenSysML Libraries/OpenSysMLMathFunctions.kerml`. It
+`OpenSysML Libraries/OpenSysMLMathFunctions.kerml`. It
 is bundled by the same `embed.FS` as the vendored tree and enters the same
 gates — the current bundled-library gate reports 116/116 clean, including this, the
 `DocumentQueries`, `IdentityMetadata`, `DiagramLayout`, `OOSEM`, `MOSA`, `StateSpaceIntegration`,

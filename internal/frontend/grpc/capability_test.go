@@ -487,6 +487,7 @@ func TestUserLibraryCapabilityIsTheNewest(t *testing.T) {
 		CapabilitySymbolWrittenFacts, CapabilitySymbolDerivedReads,
 		CapabilityImportDiagramStructure,
 		CapabilityRenderViewRoles,
+		CapabilityParseGraphFormats,
 		CapabilityUserLibrary,
 	}
 	if len(all) < len(want) || !slices.Equal(all[len(all)-len(want):], want) {

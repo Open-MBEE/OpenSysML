@@ -89,7 +89,7 @@ func TestLayeredGraphWrapsUnwiredSiblings(t *testing.T) {
 	if !reflect.DeepEqual(got.Edges, want) {
 		t.Errorf("edges = %+v, want %+v", got.Edges, want)
 	}
-	path, err := layout.Locate()
+	path, err := locateHostDot(t)
 	if err != nil {
 		t.Skipf("%v; the placement is unchecked", err)
 	}
@@ -149,7 +149,7 @@ func TestLayeredGraphRefusesWhatCannotBeLaidOut(t *testing.T) {
 // With a Graphviz on the host the boxes come back at the sizes given, a
 // container round its members under its header, ranks along the direction.
 func TestLayeredGraphPlacesWithGraphviz(t *testing.T) {
-	path, err := layout.Locate()
+	path, err := locateHostDot(t)
 	if err != nil {
 		t.Skipf("%v; the placement is unchecked", err)
 	}
@@ -215,7 +215,7 @@ func TestLayeredGraphKeepsAGapBetweenAContainerAndTheBoxBesideIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	path, err := layout.Locate()
+	path, err := locateHostDot(t)
 	if err != nil {
 		t.Skipf("%v; the placement is unchecked", err)
 	}
@@ -243,7 +243,7 @@ func TestLayeredGraphKeepsAGapBetweenAContainerAndTheBoxBesideIt(t *testing.T) {
 // The room round a nested container is not taken out of the rank gap: the container holding it
 // is as far from the box its member is wired to, in the next rank, as it is without that room.
 func TestLayeredGraphKeepsTheRankGapOutsideANestedContainer(t *testing.T) {
-	path, err := layout.Locate()
+	path, err := locateHostDot(t)
 	if err != nil {
 		t.Skipf("%v; the placement is unchecked", err)
 	}

@@ -585,6 +585,59 @@ end
     end
 end
 
+@testset "a graph of the model requires parse_graph_formats" begin
+    server, requests, address = recording_service(
+        [CAPABILITY_INLINE_LANGUAGE, CAPABILITY_PARSE_SOURCES];
+        handler=(method, body) -> Dict("modelHash" => "graph-hash"))
+    conn = external(address)
+    try
+        for attempt in (
+            () -> parse_source(conn, "[]"; language="api-json"),
+            () -> parse_source(conn, ""; language="ttl"),
+            () -> parse_file(conn, "model.ttl"),
+            () -> parse_file(conn, "MODEL.Turtle"),
+            () -> parse_sources(conn, [SourceDocument("lib", "[]"; language="api-json")]),
+            () -> parse_sources(conn, [SourceDocument("lib.sysml"), SourceDocument("model.ttl")]),
+        )
+            err = try
+                attempt()
+                nothing
+            catch caught
+                caught
+            end
+            @test err isa MissingCapabilityError
+            @test err.capability == CAPABILITY_PARSE_GRAPH_FORMATS
+        end
+        @test_throws ArgumentError parse_source(conn, "[]"; language="json")
+        @test_throws ArgumentError SourceDocument("lib", "[]"; language="turtle")
+        @test [request.method for request in requests] == ["GetServerInfo"]
+        # A .json path was read as a graph before the capability, and needs none.
+        @test parse_file(conn, "model.json").hash == "graph-hash"
+    finally
+        close(conn)
+        close(server)
+    end
+end
+
+@testset "a graph of the model is sent in its language" begin
+    server, requests, address = recording_service(
+        [CAPABILITY_INLINE_LANGUAGE, CAPABILITY_PARSE_SOURCES, CAPABILITY_PARSE_GRAPH_FORMATS];
+        handler=(method, body) -> Dict("modelHash" => "graph-hash"))
+    conn = external(address)
+    try
+        parse_source(conn, "[]"; language="api-json")
+        parse_sources(conn, [SourceDocument("more", ""; language="ttl"), SourceDocument("model.ttl")])
+        one = only(request for request in requests if request.method == "ParseFile")
+        @test one.body["language"] == "api-json"
+        several = only(request for request in requests if request.method == "ParseSources")
+        @test several.body["documents"][1]["language"] == "ttl"
+        @test several.body["documents"][2]["filePath"] == "model.ttl"
+    finally
+        close(conn)
+        close(server)
+    end
+end
+
 @testset "file parsing does not require inline language capability" begin
     server, requests, address = recording_service(String[];
         handler=(method, body) -> Dict("modelHash" => "file-hash"))

@@ -763,9 +763,10 @@ pins no positions either, so `DiagramLayout` geometry rides along as `#` comment
 file, for draw.io desktop, the diagrams.net editor and the VS Code draw.io extension to open and
 edit: `%render Demo::summary drawio` prints the XML, every element a cell wrapped in an
 `<object>` with its qualified name, positions and routes kept where the view states them, the
-other edges routed by libavoid (the diagram panel's router) before writing, and a
-grid otherwise (draw.io's *Arrange › Layout*, or `drawio --normalize --layout elkLayered`,
-arranges it). A palette name after `drawio` fills the nodes as it fills DOT's. Every graph-shaped
+other edges routed by libavoid (the diagram panel's router) before writing; a view that
+states no layout is laid out in layers by Graphviz's `dot` where one is found (`OPENSYSML_DOT`,
+else `PATH`) and on a grid otherwise (draw.io's *Arrange › Layout*, or
+`drawio --normalize --layout '[{"layout":"elkLayered"}]'`, arranges it). A palette name after `drawio` fills the nodes as it fills DOT's. Every graph-shaped
 kind but a sequence has the form ([the draw.io form](../project/view-rendering-forms.md#drawio)).
 
 To render a view outside the prompt, use [`sysml -render`](cli.md#rendering-a-view).
