@@ -85,7 +85,7 @@ func TestSelfModelServiceAccessMatchesCommand(t *testing.T) {
 	}
 	accessSource := readRepoFile(t, access)
 	logsEveryCall := strings.Contains(accessSource, `slog.Info("call",`) && strings.Contains(accessSource, "func logCall(") &&
-		strings.Contains(accessSource, "func (i connectAccess) WrapUnary(") && strings.Contains(accessSource, "func (i connectAccess) WrapStreamingHandler(")
+		strings.Contains(accessSource, "func (connectLog) WrapUnary(") && strings.Contains(accessSource, "func (connectLog) WrapStreamingHandler(")
 	if service.boolean("logsEveryCall") != logsEveryCall {
 		t.Errorf("surfaces.sysml says ModelService.logsEveryCall = %v, %s logs unary and streaming calls: %v",
 			service.boolean("logsEveryCall"), access, logsEveryCall)
