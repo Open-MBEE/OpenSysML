@@ -570,6 +570,14 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		if name == "action" {
 			return e.structureFilteredEffectiveFeatures(element, "ActionUsage")
 		}
+	case "AllocationDefinition":
+		if name == "allocation" {
+			return e.structureFilteredEffectiveFeatures(element, "AllocationUsage")
+		}
+	case "RenderingDefinition":
+		if name == "rendering" {
+			return e.structureFilteredEffectiveFeatures(element, "RenderingUsage")
+		}
 	case "Classifier":
 		if name == "ownedSubclassification" {
 			return e.structureOwnedFilter(element, "Subclassification", false)
