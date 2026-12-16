@@ -317,6 +317,11 @@ func (fc *funcCompiler) tensorFeature(x Expr, name, written string) (Expr, error
 	fc.c.collections = true
 	seq, _ := stripUnit(x)
 	if name == "num" {
+		for _, exact := range shape.Exact {
+			if exact != binary64 {
+				return nil, fc.unsupported(fmt.Sprintf("%s: the numbers of a tensor with an exact Rational component, which a sequence of numbers does not keep exact", written))
+			}
+		}
 		return seq, nil
 	}
 	_, lets := fc.hoist(seq, nil)
