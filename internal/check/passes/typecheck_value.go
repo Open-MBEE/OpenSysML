@@ -15,6 +15,10 @@ import (
 // feature's; its arguments are the value's type names and the feature's.
 const msgBoundValueType = "cannot bind a value of type %s to a feature typed by %s"
 
+// msgBoundValueKind reports a bound value whose kind the feature's type excludes;
+// its arguments are the value's kind and the feature's type names.
+const msgBoundValueKind = "cannot bind %s value to a feature typed by %s"
+
 // checkValueConformance checks a bound value against the declaring feature's type where
 // the scalar lattice does not: declared types, enumeration literals, collections, and
 // computed values by their static result types; latticeTyped elements are the lattice's.
@@ -70,7 +74,7 @@ func (ec *exprChecker) checkElementConformance(valueScope *symbols.Scope, wants 
 		}) {
 			return
 		}
-		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), "cannot bind %s value to a feature typed by %s", prim, typeNames(wants))
+		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), msgBoundValueKind, prim, typeNames(wants))
 		return
 	}
 	if _, ok := value.(*ast.BodyExpr); !ok {
@@ -78,7 +82,7 @@ func (ec *exprChecker) checkElementConformance(valueScope *symbols.Scope, wants 
 	}
 	got := ec.model.ExprResultType(valueScope, value)
 	if got != nil && !ec.boundTypesConform(nil, []*symbols.Symbol{got}, wants) {
-		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), "cannot bind %s value to a feature typed by %s", semantics.PrimExpression, typeNames(wants))
+		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), msgBoundValueKind, semantics.PrimExpression, typeNames(wants))
 	}
 }
 
@@ -120,7 +124,7 @@ func (ec *exprChecker) checkComputedValue(valueScope *symbols.Scope, wants []*sy
 // also composed of types that do not hold it.
 func (ec *exprChecker) checkComposedScalarTarget(wants []*symbols.Symbol, value ast.Node) {
 	if prim := literalPrimType(value); ec.composedScalarsRefuse(wants, value) {
-		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), "cannot bind %s value to a feature typed by %s", prim, typeNames(wants))
+		ec.errorCode(codeBindingConnectorTypeConformance, value.Span(), msgBoundValueKind, prim, typeNames(wants))
 	}
 }
 

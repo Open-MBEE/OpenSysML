@@ -11,10 +11,14 @@ type stopper struct{}
 var stopping stopper
 
 // hold has nothing to keep.
-func (stopper) hold(*repl.Session) {}
+func (stopper) hold(*repl.Session) {
+	// No session outlives a run that no signal interrupts.
+}
 
 // onSignal has nothing to wait for.
-func (stopper) onSignal() {}
+func (stopper) onSignal() {
+	// No signal arrives to wait for.
+}
 
 // settle is the status the run ends with.
 func (stopper) settle(status int) int { return status }

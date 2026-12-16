@@ -1,5 +1,8 @@
 package metamodel
 
+// associationPrefix qualifies an Association property in an unsupported reason.
+const associationPrefix = "Association::"
+
 // structureAssociationTypes derives Association::relatedType (the end types in end order),
 // sourceType (the first) and targetType (the distinct rest), KerML 8.3.4.4.2.
 func (e *Evaluator) structureAssociationTypes(element Element, name string) (Value, bool, bool) {
@@ -9,10 +12,10 @@ func (e *Evaluator) structureAssociationTypes(element Element, name string) (Val
 	}
 	association, known := e.isMetaclass(element, "Association")
 	if !known {
-		return unsupported(Reason{Category: ReasonMissingStructure, Detail: "Association::" + name + " metaclass is unavailable"})
+		return unsupported(Reason{Category: ReasonMissingStructure, Detail: associationPrefix + name + " metaclass is unavailable"})
 	}
 	if !association {
-		return unsupported(Reason{Category: ReasonNotApplicable, Detail: "Association::" + name + " is read on an element that is not an Association"})
+		return unsupported(Reason{Category: ReasonNotApplicable, Detail: associationPrefix + name + " is read on an element that is not an Association"})
 	}
 	// associationEnd redefines Type::endFeature (KerML 8.3.4.4.2).
 	ends, ok := e.Property(element, "Type", "endFeature")
@@ -24,7 +27,7 @@ func (e *Evaluator) structureAssociationTypes(element Element, name string) (Val
 		if end.Kind != ElementValue {
 			return unsupported(Reason{
 				Category: ReasonUnrepresentedElement,
-				Detail:   "Association::" + name + " end feature is not represented as an Element",
+				Detail:   associationPrefix + name + " end feature is not represented as an Element",
 			})
 		}
 		types, ok := e.Property(end.Element, "Feature", "type")

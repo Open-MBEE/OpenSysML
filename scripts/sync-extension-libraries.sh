@@ -48,7 +48,8 @@ fi
 
 # required_version FILE: the version FILE requires the module at.
 required_version() {
-	sed -nE "s|^[[:space:]]*(require[[:space:]]+)?${extensions_module}[[:space:]]+(v[^[:space:]]+).*|\2|p" "$repo_root/$1" | head -1
+	local file="$1"
+	sed -nE "s|^[[:space:]]*(require[[:space:]]+)?${extensions_module}[[:space:]]+(v[^[:space:]]+).*|\2|p" "$repo_root/$file" | head -1
 }
 
 # recorded_commit: the commit the reference tools link extension declarations at.

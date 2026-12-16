@@ -713,13 +713,7 @@ func (m *migration) add(e *sysmlv1.Element, v Verdict, target, note string) {
 		if v == Mapped {
 			v = Approximated
 		}
-		if src, clash := m.libraryClash[e]; clash {
-			renamed = writtenAs + n + " since a root package named " + src + " would be hidden by the standard library's " + src
-		} else if e.Parent != nil && e.Parent.Type == "Interaction" && occurrenceNames()[e.Name] {
-			renamed = writtenAs + n + " since an occurrence inherits a member named " + e.Name
-		} else {
-			renamed = writtenAs + n + " since a sibling is also named " + e.Name
-		}
+		renamed = m.renamedNote(e, n)
 	}
 	if i, ok := m.indexed[e.ID]; ok && e.ID != "" {
 		en := &m.report.Entries[i]
@@ -746,6 +740,17 @@ func (m *migration) add(e *sysmlv1.Element, v Verdict, target, note string) {
 		ID: e.ID, Kind: kindOf(e), Name: qualifiedName(e), Target: target, Verdict: v, Note: joinNotes(note, renamed),
 	})
 	m.verdicts[e] = v
+}
+
+// renamedNote words why e is written as n rather than under its own name.
+func (m *migration) renamedNote(e *sysmlv1.Element, n string) string {
+	if src, clash := m.libraryClash[e]; clash {
+		return writtenAs + n + " since a root package named " + src + " would be hidden by the standard library's " + src
+	}
+	if e.Parent != nil && e.Parent.Type == "Interaction" && occurrenceNames()[e.Name] {
+		return writtenAs + n + " since an occurrence inherits a member named " + e.Name
+	}
+	return writtenAs + n + " since a sibling is also named " + e.Name
 }
 
 // weaker reports whether verdict a says less was migrated than b.
@@ -4922,15 +4927,27 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 		}
 	}
 	if kind != "" && !kindMarked && write {
-		if m.strict {
-			if !kindCommented {
-				m.strictStereotypeLoss(e, kind, "", nil, false)
-				m.note(e, "omitted annotation represents the standard dependency kind «"+kind+"»")
-			}
-		} else {
-			m.appliedStereotype(e, kind, "", nil)
-		}
+		m.unmarkedKind(e, kind, kindCommented)
 	}
+	m.noteOutsideProfiles(e, outside, byNamespace, write)
+}
+
+// unmarkedKind marks e's kind where no classifying application did: as an applied
+// stereotype, or under strict as a loss unless a comment already carries it.
+func (m *migration) unmarkedKind(e *sysmlv1.Element, kind string, commented bool) {
+	if !m.strict {
+		m.appliedStereotype(e, kind, "", nil)
+		return
+	}
+	if !commented {
+		m.strictStereotypeLoss(e, kind, "", nil, false)
+		m.note(e, "omitted annotation represents the standard dependency kind «"+kind+"»")
+	}
+}
+
+// noteOutsideProfiles notes the profiles outside the document whose applications e
+// carries, the standard's apart from the rest.
+func (m *migration) noteOutsideProfiles(e *sysmlv1.Element, outside []string, byNamespace map[string][]string, write bool) {
 	// The SysML profile is the standard's, which no document has to define.
 	var standard, foreign []string
 	for _, ns := range outside {
