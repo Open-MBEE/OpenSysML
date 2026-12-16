@@ -15,7 +15,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/objref"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
-	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -833,7 +832,7 @@ func (ss *Session) value(name string, pv *pb.Value) (runtime.Value, error) {
 	if err := ss.svc.requireValueCapabilities(pv); err != nil {
 		return runtime.Value{}, err
 	}
-	val, err := protoconv.ProtoToRuntimeValueWith(ss.rt, pv, ss.cached.Index, ss.rt.Semantics(), ss.cached.SymbolContext())
+	val, err := ss.cached.protoToRuntimeValue(ss.rt, pv, ss.rt.Semantics())
 	if err != nil {
 		return runtime.Value{}, sessionFailuref("value %q could not be read: %v", name, err)
 	}

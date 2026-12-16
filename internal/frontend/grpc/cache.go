@@ -17,6 +17,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts/elementform"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
@@ -272,6 +273,29 @@ func (m *CachedModel) positionalDocuments() []symbolfacts.PositionalDocument {
 		docs = append(docs, symbolfacts.PositionalDocument{File: doc.Source, Root: doc.Root, Scope: root})
 	}
 	return docs
+}
+
+// valueToProto converts a value of the model, naming a metaobject's element by the id the
+// symbol context gives it, under the context's lock.
+func (m *CachedModel) valueToProto(rt *runtime.Context, value runtime.Value) *pb.Value {
+	sc := m.SymbolContext()
+	defer sc.Lock()()
+	return protoconv.ValueToProtoWith(rt, value, m.Index, sc)
+}
+
+// instanceGraphToProto converts the instances reachable from inst as valueToProto converts a value.
+func (m *CachedModel) instanceGraphToProto(rt *runtime.Context, inst *runtime.Instance) protoconv.InstanceGraph {
+	sc := m.SymbolContext()
+	defer sc.Lock()()
+	return protoconv.InstanceGraphToProtoWithin(rt, inst, m.Index, protoconv.DefaultGraphBounds(), sc)
+}
+
+// protoToRuntimeValue reads a value a client sent, resolving a metaobject's element by the id
+// valueToProto names it, under the symbol context's lock.
+func (m *CachedModel) protoToRuntimeValue(rt *runtime.Context, pv *pb.Value, sem *semantics.Model) (runtime.Value, error) {
+	sc := m.SymbolContext()
+	defer sc.Lock()()
+	return protoconv.ProtoToRuntimeValueWith(rt, pv, m.Index, sem, sc)
 }
 
 // LookupSymbol reads a string stated without a lookup kind (symbolfacts.Context.Lookup), under

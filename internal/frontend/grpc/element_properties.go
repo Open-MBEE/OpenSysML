@@ -187,8 +187,7 @@ func (r *elementReader) libraryElementSymbol(id string, names []string, byID boo
 // addModelFeaturingTypes adds to a library feature's featuringType the types the model's own
 // `featuring` declarations give it (KerML 8.3.3.3.4), and reports whether it had any to add.
 func (r *elementReader) addModelFeaturingTypes(sym *symbols.Symbol, resp *pb.GetElementPropertiesResponse) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.lockAddressing()()
 	var types []*symbols.Symbol
 	for _, featuring := range r.semantics.StandaloneTypeFeaturings(sym) {
 		// A declaration of a document the model is read without is not read.
@@ -341,7 +340,9 @@ func (m *CachedModel) newElementReader(includeImplied bool) *elementReader {
 	core := elementids.OpenReader(m.Index, documents, elementids.ReaderOptions{
 		IncludeImplied: includeImplied,
 		SourceText:     cachedSourceText(m),
-		Fallback:       func(sym *symbols.Symbol) string { return m.SymbolContext().Identity(sym) },
+		// The symbol context memoizes without locking: every read that addresses holds its lock.
+		Fallback:     func(sym *symbols.Symbol) string { return m.SymbolContext().Identity(sym) },
+		FallbackLock: func() func() { return m.SymbolContext().Lock() },
 	})
 	reader := &elementReader{
 		model: m, excluded: map[string]*pb.ExcludedDocument{}, core: core, mu: &core.Mu, semantics: core.Semantics,
@@ -353,6 +354,18 @@ func (m *CachedModel) newElementReader(includeImplied bool) *elementReader {
 		reader.excluded[left.Document] = left
 	}
 	return reader
+}
+
+// lockAddressing takes the locks a read that addresses an element holds, and returns the function
+// releasing them: the book names an element the form holds no id for through the model's symbol
+// context, whose lock is taken first, as a query takes it before it reads a property under r.mu.
+func (r *elementReader) lockAddressing() func() {
+	unlock := r.model.SymbolContext().Lock()
+	r.mu.Lock()
+	return func() {
+		r.mu.Unlock()
+		unlock()
+	}
 }
 
 // readable is the first of syms a document the model is read with declares, else the first.
@@ -459,10 +472,9 @@ func (r *elementReader) lookupID(id string) (*symbols.Symbol, bool) {
 	return r.lookupPath(id)
 }
 
-// lookupPath resolves a path address (pathSymbol) under r.mu.
+// lookupPath resolves a path address (pathSymbol) under the addressing locks.
 func (r *elementReader) lookupPath(id string) (*symbols.Symbol, bool) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.lockAddressing()()
 	return r.pathSymbol(id, 0)
 }
 
@@ -474,7 +486,7 @@ const (
 	maxPathDepth            = elementids.MaxPathDepth
 )
 
-// pathSymbol resolves a path address under r.mu: the prefix is an address of
+// pathSymbol resolves a path address under the addressing locks: the prefix is an address of
 // its own, the last segment a step from it.
 func (r *elementReader) pathSymbol(id string, depth int) (*symbols.Symbol, bool) {
 	if sym, ok := r.book.Addressed(id); ok {
@@ -493,7 +505,7 @@ func (r *elementReader) pathSymbol(id string, depth int) (*symbols.Symbol, bool)
 		return nil, false
 	}
 	var owner *symbols.Symbol
-	if syms := r.model.LookupSymbol(base); len(syms) > 0 {
+	if syms := r.model.SymbolContext().LookupElement(base); len(syms) > 0 {
 		owner = syms[0]
 	} else if sym, ok := r.pathSymbol(base, depth+1); ok {
 		owner = sym
@@ -552,8 +564,7 @@ func (r *elementReader) held(sym *symbols.Symbol) (*symbols.Symbol, bool) {
 // read answers the properties of sym: the named ones, or every property its
 // metaclass declares.
 func (r *elementReader) read(sym *symbols.Symbol, properties []string) *pb.GetElementPropertiesResponse {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer r.lockAddressing()()
 	element := r.structure.ElementFor(sym)
 	class, known := r.structure.Metaclass(element)
 	if !known {

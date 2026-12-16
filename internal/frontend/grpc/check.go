@@ -14,7 +14,6 @@ import (
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
-	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
@@ -92,7 +91,7 @@ func (s *Service) CheckBehavior(ctx context.Context, req *pb.CheckBehaviorReques
 	starter := func(rt *runtime.Context) (*runtime.Invocation, error) {
 		inputs := make(map[string]runtime.Value, len(req.GetInputs()))
 		for name, pv := range req.GetInputs() {
-			val, cerr := protoconv.ProtoToRuntimeValueWith(rt, pv, cached.Index, rt.Semantics(), cached.SymbolContext())
+			val, cerr := cached.protoToRuntimeValue(rt, pv, rt.Semantics())
 			if cerr != nil {
 				return nil, fmt.Errorf("input %q could not be read: %v", name, cerr)
 			}
