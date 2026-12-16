@@ -222,6 +222,7 @@ jobs:
     runs-on: ubuntu-24.04
     # This job writes to the repository, so it runs develop's scripts alone, from a checkout of develop, and nothing of the branch's tree.
     permissions:
+      actions: read # the artifact the record job handed on
       contents: write
     timeout-minutes: 30
     env:
@@ -232,12 +233,6 @@ jobs:
       sha: ${{ steps.push.outputs.sha }}
       restart: ${{ steps.push.outputs.restart }}
     steps: &push
-      - name: Fetch the patch
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ env.RECORDED }}
-          path: ${{ runner.temp }}/recorded
-
       # The workspace is develop's: the scripts, the merge driver and the Go version this job uses are read from
       # it. No credential is left in the clone: the push step alone is given the token.
       - name: Check out develop
@@ -259,6 +254,13 @@ jobs:
           ref: develop
           fetch-depth: 0
           persist-credentials: false
+
+      # What the recorders handed on is the branch's to fill: develop's script holds it to a size before
+      # anything is extracted, and extracts the four files named here and nothing else.
+      - name: Fetch the patch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/rebaseline-fetch.sh "$RECORDED" "$RUNNER_TEMP/recorded" rebaseline.patch theirs tree rebaseline-summary.md
 
       - name: Set up Go
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
@@ -356,6 +358,7 @@ jobs:
     needs: [push, record-again]
     runs-on: ubuntu-24.04
     permissions:
+      actions: read # the artifact the record job handed on
       contents: write
     timeout-minutes: 30
     env:
@@ -387,13 +390,22 @@ jobs:
         if: ${{ always() }}
         run: gh pr edit "${{ github.event.pull_request.number }}" --repo "$GITHUB_REPOSITORY" --remove-label "$REBASELINE_LABEL"
 
-      - name: Fetch the movement summaries
+      # By name, each to its own directory: a pattern that matches one artifact extracts it into the path itself.
+      - name: Fetch the first movement summary
         if: ${{ always() }}
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: rebaseline-record*
-          path: ${{ runner.temp }}/recorded
+          name: rebaseline-record
+          path: ${{ runner.temp }}/recorded/rebaseline-record
+
+      - name: Fetch the second movement summary
+        if: ${{ always() && needs.record-again.result != 'skipped' }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rebaseline-record-again
+          path: ${{ runner.temp }}/recorded/rebaseline-record-again
 
       - name: Comment the movement for adjudication
         if: ${{ always() }}

@@ -146,7 +146,7 @@ func TestRebaselineRunsOnTheLabelOfARepositoryBranchOnly(t *testing.T) {
 		want[name] = map[string]string{"contents": "read"}
 	}
 	for _, name := range rebaselinePushJobs {
-		want[name] = map[string]string{"contents": "write"}
+		want[name] = map[string]string{"actions": "read", "contents": "write"}
 	}
 	for name, permissions := range want {
 		if got := workflow.Jobs[name].Permissions; len(got) != len(permissions) {
@@ -226,7 +226,12 @@ func TestRebaselineKeepsTheBranchsCodeFromWhatWrites(t *testing.T) {
 		for _, step := range workflow.Jobs[name].Steps {
 			use, _, _ := strings.Cut(step.Uses, "@")
 			switch use {
-			case "", "actions/setup-go", "actions/download-artifact":
+			case "", "actions/setup-go":
+			case "actions/download-artifact":
+				// The artifact is the branch's to fill; a job that pushes takes it through develop's bounded fetch.
+				if name != rebaselineReportJob {
+					t.Errorf("job %s step %q extracts the recorders' artifact unbounded", name, step.Name)
+				}
 			case "actions/checkout":
 				if step.With["ref"] != "develop" || step.With["path"] != "" {
 					t.Errorf("job %s step %q checks out %q at %q beside a token that writes, not develop", name, step.Name, step.With["ref"], step.With["path"])
@@ -263,6 +268,11 @@ func TestRebaselineKeepsTheBranchsCodeFromWhatWrites(t *testing.T) {
 		var order []string
 		for _, step := range workflow.Jobs[name].Steps {
 			switch {
+			case strings.HasPrefix(step.Run, `scripts/rebaseline-fetch.sh "$RECORDED" "$RUNNER_TEMP/recorded" `):
+				if strings.Contains(stepText(step), "secrets.") || step.Env["GH_TOKEN"] != "${{ github.token }}" || len(step.Env) != 1 {
+					t.Errorf("job %s step %q does not fetch the artifact with the job's own token alone", name, step.Name)
+				}
+				order = append(order, "fetch")
 			case strings.Contains(step.Run, "git merge-base --is-ancestor \"$theirs\" origin/develop"):
 				order = append(order, "develop")
 			case strings.Contains(step.Run, `cp scripts/`):
@@ -293,7 +303,7 @@ func TestRebaselineKeepsTheBranchsCodeFromWhatWrites(t *testing.T) {
 				}
 			}
 		}
-		if want := []string{"develop", "install", "merge", "apply", "push"}; !slices.Equal(order, want) {
+		if want := []string{"fetch", "develop", "install", "merge", "apply", "push"}; !slices.Equal(order, want) {
 			t.Errorf("job %s runs %v, want %v", name, order, want)
 		}
 	}
@@ -412,6 +422,31 @@ func TestRebaselineRunsEveryRecorderThenChecksTheMovement(t *testing.T) {
 			t.Errorf("the report job does not wait for %s", name)
 		}
 	}
+	// download-artifact extracts a pattern's only match into the path itself, so each summary is fetched by
+	// name into the directory the comment reads it from.
+	for _, artifact := range []string{"rebaseline-record", "rebaseline-record-again"} {
+		directory := "${{ runner.temp }}/recorded/" + artifact
+		fetched := false
+		for _, step := range report.Steps {
+			if !strings.HasPrefix(step.Uses, "actions/download-artifact@") {
+				continue
+			}
+			if step.With["pattern"] != "" || step.With["name"] == "" {
+				t.Errorf("report step %q does not fetch one artifact by name", step.Name)
+			}
+			fetched = fetched || step.With["name"] == artifact && step.With["path"] == directory && strings.Contains(step.If, "always()")
+		}
+		if !fetched {
+			t.Errorf("the report job does not fetch %s into %s whatever the outcome", artifact, directory)
+		}
+		read := false
+		for _, step := range report.Steps {
+			read = read || strings.Contains(step.Run, `$RUNNER_TEMP/recorded/`+artifact+`/rebaseline-summary.md`)
+		}
+		if !read {
+			t.Errorf("the report job does not read the summary of %s where it is fetched", artifact)
+		}
+	}
 	for _, step := range report.Steps {
 		if (strings.Contains(step.Run, "--remove-label") || strings.Contains(step.Run, "gh pr comment")) && !strings.Contains(step.If, "always()") {
 			t.Errorf("step %q must run whatever the outcome, got if: %q", step.Name, step.If)
@@ -481,7 +516,7 @@ func TestRebaselinePushesWhatWasRecordedOverEachMerge(t *testing.T) {
 		}
 		fetched := false
 		for _, step := range push.Steps {
-			fetched = fetched || strings.HasPrefix(step.Uses, "actions/download-artifact@") && step.With["name"] == "${{ env.RECORDED }}"
+			fetched = fetched || step.Run == `scripts/rebaseline-fetch.sh "$RECORDED" "$RUNNER_TEMP/recorded" rebaseline.patch theirs tree rebaseline-summary.md`
 		}
 		if !fetched {
 			t.Errorf("job %s does not fetch the patch its record job handed on", pair.push)
