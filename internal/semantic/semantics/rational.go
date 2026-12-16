@@ -1,7 +1,6 @@
 package semantics
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -181,6 +180,15 @@ func ratToFloat(v Value) float64 {
 	return f
 }
 
+// ComparisonValue recovers the source of a Real bound to a Rational.
+// A computed Real has only its binary64 value.
+func (v Value) ComparisonValue() Value {
+	if v.Kind == ValReal && v.ext != nil {
+		return RatValue(v.ext)
+	}
+	return v
+}
+
 // RationalOfReal is the Rational a finite Real exactly is.
 func RationalOfReal(r float64) (Value, bool) {
 	if math.IsNaN(r) || math.IsInf(r, 0) {
@@ -316,13 +324,20 @@ func smallRatArith(op ast.OperatorKind, an, ad, bn, bd int64) (Value, bool) {
 	return Value{}, false
 }
 
-// CompareReal orders the exact number v against the non-NaN Real r at Real
-// precision: an Integer exactly, a Rational as its nearest binary64 (±Inf past the range).
+// CompareReal orders an exact number against a non-NaN binary64 without
+// rounding either operand. Every exact number is finite.
 func CompareReal(v Value, r float64) int {
 	if v.Kind == ValInt {
 		return CompareIntReal(v, r)
 	}
-	return cmp.Compare(ratToFloat(v), r)
+	if math.IsInf(r, 1) {
+		return -1
+	}
+	if math.IsInf(r, -1) {
+		return 1
+	}
+	q, _ := RationalOfReal(r)
+	return CompareRat(v, q)
 }
 
 // RatNeg is the negation of the exact number v, of v's kind.

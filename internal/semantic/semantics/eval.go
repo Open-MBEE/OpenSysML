@@ -162,7 +162,8 @@ func (m *Model) SentScalarTypes(scope *symbols.Scope, node ast.Node) []string {
 //
 // A Rational is exact (rational.go): its numerator in Int and positive
 // denominator in den when both fit int64, an immutable big.Rat otherwise. A
-// Real is an IEEE 754 binary64.
+// Real is an IEEE 754 binary64. When a declaration rounds a Rational, ext
+// retains that fraction for comparisons across Pack and Unpack.
 type Value struct {
 	Kind ValueKind
 	Bool bool
@@ -675,6 +676,7 @@ func evalBoolOp(op ast.OperatorKind, a, b bool) Value {
 }
 
 func evalEquality(op ast.OperatorKind, l, r Value) (Value, bool) {
+	l, r = l.ComparisonValue(), r.ComparisonValue()
 	var eq bool
 	switch {
 	case l.Kind == ValBool && r.Kind == ValBool:
@@ -705,6 +707,7 @@ func evalEquality(op ast.OperatorKind, l, r Value) (Value, bool) {
 }
 
 func evalComparison(op ast.OperatorKind, l, r Value) (Value, bool) {
+	l, r = l.ComparisonValue(), r.ComparisonValue()
 	if l.IsInfinite() || r.IsInfinite() {
 		order, ok := InfinityOrder(l, r)
 		if !ok {

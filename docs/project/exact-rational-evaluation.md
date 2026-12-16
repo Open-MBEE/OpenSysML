@@ -75,9 +75,7 @@ nothing about KerML Rationals and were not consulted.
   Rational operands are exact; Integer `/` is the exact Rational quotient (`1 / 3` is `1/3`, which
   replaces the once-rounded `IntQuotient`); `**` and `^` with an Integer exponent are exact, a
   negative exponent inverting (`(2 / 3) ** -2` is `2.25`); `0 ** -1` is a domain error.
-- **Comparison and equality** (`semantics.CompareRat`, `CompareReal`) are exact between exact
-  values. Between a Rational and a binary64 Real they are at Real precision, the Rational rounded
-  once; see [the rule](#comparing-a-rational-with-a-binary64-real) below.
+- **Comparison and equality** use the [exact value being compared](#comparing-a-rational-with-a-binary64-real).
 - **Library functions** (`internal/exec/runtime/library_conversions.go`,
   `library_functions.go`). `rat`, `numer`, `denom`, `gcd`, `abs`, `floor`, `round`, `max`, `min`,
   `sum`, `product`, `ToString`, `ToRational`, `ToInteger` compute exactly over exact operands;
@@ -149,30 +147,24 @@ nothing about KerML Rationals and were not consulted.
 
 ## Comparing a Rational with a binary64 Real
 
-With exact Rationals and binary64 Reals, `attribute x : Real = 0.1; x == 0.1` meets the double
-nearest 1/10 (held by `x`, since a `Real` declaration rounds) with 1/10 itself. KerML has Rational
-⊂ Real (§9.3.2.2.8) and so asks for the mathematical comparison of two reals; but the binary64
-Real is this implementation's approximation (§9.3.2.2.9 leaves precision open), not the text's,
-and the text does not say how an approximate Real meets an exact Rational. The rule is therefore
-tool-defined, and chosen so the approximation does not give a wrong answer elsewhere:
+KerML §7.4.9 requires the two ends of a binding to have equal values. When a Real declaration
+rounds a Rational, OpenSysML keeps both its binary64 value for arithmetic and its original
+fraction for comparisons. The original fraction survives packing and unpacking a scalar in a
+compiled calculation. A new binary64 result has its own value and does not inherit an
+operand's fraction. `RealFunctions::ToReal` also retains the fraction specified by
+decimal text, subject to the rational size budget. A string round trip can preserve
+binary64 bits without preserving the comparison value of a computed Real.
 
-- **A Rational meeting a binary64 Real is rounded once, to the nearest double, before it is
-  compared** (`semantics.CompareReal`): `==`, `!=`, `<`, `<=`, `>`, `>=` between them compare
-  `RealOf(rational)` with the Real. So `x == 0.1` is `true`, `x : Real = 1 / 3; x == 1 / 3` is
-  `true`, `rat(1, 3) == 1.0 / 3.0` is `true` (`1.0 / 3.0` is exact `1/3` too) and `rat(1, 4) ==
-  0.25` is `true`. A Rational whose magnitude no finite double holds compares as the infinity of
-  its sign; a NaN compares as it does with any number (unordered, `!=` true).
-- This is the rule mixed arithmetic already follows (the Rational is rounded once where a
-  binary64 Real takes part), and the one a binding needs: KerML §7.4.9 asserts that both ends of
-  a binding connector hold equal values, so a Rational bound to a `Real` feature — rounded by the
-  declaration — must equal the Rational it was bound from. Exact comparison would make that
-  binding's own equality `false`, a wrong answer rather than a choice
-  (`instance_real_binding_meets_rational`).
-- Rational with Rational stays exact (`0.1 + 0.2 == 0.3` is `true`), and so does Integer with
-  anything: an Integer keeps its kind in a `Real` feature, so `CompareIntReal` compares a large
-  Integer with a Real exactly as before.
-- Equality of values (sets, `includes`, query `==`, solver witness replay, compiled `==`) uses the
-  same rule, so a Rational and a Real that compare equal are one member of a set.
+For example, `attribute x : Real = 1 / 3;` makes `x == 1 / 3` true. A computed Real such as
+`(1.0 ** 0.5) / 3.0` holds the binary fraction 6004799503160661/18014398509481984.
+That fraction is less than 1/3 and greater than the decimal literal 0.3333333333333333.
+All three are distinct members of a set in every insertion order. A scalar comparison
+and a membership search use the same equality. A shared hash bucket still permits
+several distinct numbers.
+
+A finite Rational lies strictly between the infinities even when no finite double can
+hold its magnitude. A NaN remains unordered. Binary64 alone cannot recover a binding's
+source fraction after an external conversion discards it.
 
 A long `Real`-typed accumulation of a decimal literal (`x := x + 0.01` a thousand times, `x :
 Real`) is binary64 at every step and so never reaches `ErrRationalSizeLimit`

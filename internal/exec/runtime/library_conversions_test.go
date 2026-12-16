@@ -69,7 +69,6 @@ func TestConversionFunctionValues(t *testing.T) {
 		{"RealFunctions::ToReal", []Value{NewStringValue(".5")}, constReal(0.5)},
 		{"RealFunctions::ToReal", []Value{NewStringValue("0e-400")}, constReal(0)},
 		{"RealFunctions::ToReal", []Value{NewStringValue("-0.000")}, constReal(0)},
-		{"RealFunctions::ToReal", []Value{NewStringValue("4.9e-324")}, constReal(math.SmallestNonzeroFloat64)},
 		{"RationalFunctions::ToRational", []Value{NewStringValue("0.25")}, constRat("0.25")},
 		{"RationalFunctions::ToRational", []Value{NewStringValue("1/3")}, constRat("1/3")},
 		{"RationalFunctions::ToRational", []Value{NewStringValue("1e-400")}, constRat("1e-400")},
@@ -195,6 +194,21 @@ func TestRationalTermsRoundTrip(t *testing.T) {
 		if err != nil || !valueIdentical(same, constBool(true)) {
 			t.Fatalf("RationalFunctions::'=='(rat(numer(x), denom(x)), x) for x = %s is %s, %v; want true", FormatValue(x), FormatValue(same), err)
 		}
+	}
+}
+
+// The smallest rounded Real and the decimal it was read from have different
+// exact values. Preserve both the arithmetic representation and its source.
+func TestRealFromDecimalAtUnderflowBoundary(t *testing.T) {
+	v, err := applyLibrary(t, "RealFunctions::ToReal", NewStringValue("4.9e-324"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Kind != ValConst || v.Const.Kind != semantics.ValReal || v.Const.Real != math.SmallestNonzeroFloat64 {
+		t.Fatalf("4.9e-324 stored as %v, want the smallest positive binary64", v)
+	}
+	if !valueEqual(v, constRat("4.9e-324")) || valueEqual(v, constReal(math.SmallestNonzeroFloat64)) {
+		t.Fatal("4.9e-324 lost its decimal comparison value")
 	}
 }
 

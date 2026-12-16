@@ -183,12 +183,12 @@ func stringToNatural(name string, _ *Context, args []Value) (Value, error) {
 
 // stringToReal is RealFunctions::ToReal over decimal notation, with or without
 // a fraction or exponent; the result is a finite Real.
-func stringToReal(name string, _ *Context, args []Value) (Value, error) {
+func stringToReal(name string, ctx *Context, args []Value) (Value, error) {
 	s, err := stringArg(name, "x", args[0])
 	if err != nil {
 		return Value{}, err
 	}
-	return parseReal(name, s, "Real")
+	return parseReal(name, s, "Real", ctx.maxIntegerBits)
 }
 
 // stringToRational is RationalFunctions::ToRational: the exact Rational a
@@ -386,7 +386,7 @@ func parseInteger(name, s, typeName string) (semantics.Value, error) {
 // parseReal reads decimal Real notation into a finite Real, reporting any
 // other notation as invalid for the named type and a magnitude float64
 // cannot hold as overflow.
-func parseReal(name, s, typeName string) (Value, error) {
+func parseReal(name, s, typeName string, maxBits int64) (Value, error) {
 	x, err := semantics.ParseReal(s)
 	if errors.Is(err, semantics.ErrRealNotation) {
 		return Value{}, invalidNotation(name, s, typeName)
@@ -394,7 +394,20 @@ func parseReal(name, s, typeName string) (Value, error) {
 	if err != nil {
 		return Value{}, fmt.Errorf("%w: function %s: %s is outside the Real range", err, name, s)
 	}
-	return Value{Kind: ValConst, Const: semantics.Value{Kind: semantics.ValReal, Real: x}}, nil
+	// A decimal string supplies the same exact source as a decimal literal.
+	// Keep the sign of zero from ParseReal.
+	if x == 0 {
+		return realConst(x), nil
+	}
+	q, err := semantics.ParseRational(s, maxBits)
+	if err != nil {
+		return Value{}, fmt.Errorf("function %s: %w", name, integerSizeHint(err))
+	}
+	r, err := semantics.RealOf(q)
+	if err != nil {
+		return Value{}, err
+	}
+	return ConstValue(r), nil
 }
 
 // invalidNotation is the error for a String that is no notation of a type.

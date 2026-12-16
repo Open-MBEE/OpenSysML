@@ -1950,6 +1950,7 @@ func booleanOrderingGap(op program.Operator) string {
 // constComparison orders two scalar constants, the core the evaluator and the
 // compiled calc tier share.
 func constComparison(op program.Operator, left, right semantics.Value) (bool, error) {
+	left, right = left.ComparisonValue(), right.ComparisonValue()
 	// A Boolean is a ScalarValue no library orders, so it is refused rather
 	// than read as a number.
 	if left.Kind == semantics.ValBool || right.Kind == semantics.ValBool {
@@ -1987,7 +1988,6 @@ func constComparison(op program.Operator, left, right semantics.Value) (bool, er
 		res, _ := semantics.OrderSatisfies(lower.OperatorKindOf(op), semantics.CompareRat(left, right))
 		return res, nil
 	}
-	// A Rational meets a Real at Real precision, an Integer exactly.
 	if left.IsExact() && right.Kind == semantics.ValReal && !math.IsNaN(right.Real) {
 		res, _ := semantics.OrderSatisfies(lower.OperatorKindOf(op), semantics.CompareReal(left, right.Real))
 		return res, nil

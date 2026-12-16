@@ -425,8 +425,7 @@ func (v replayValue) asReal() float64 {
 	return v.f
 }
 
-// compareNumbers orders two numbers as the evaluator's comparison does: exact
-// values exactly, a Rational against a binary64 at Real precision.
+// compareNumbers compares exact operands with the binary values of computed Reals.
 func compareNumbers(a, b replayValue) int {
 	switch {
 	case a.isExact() && b.isExact():
