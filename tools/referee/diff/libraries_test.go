@@ -217,11 +217,25 @@ func TestBundledLibrariesRefuseALinkOutOfTheRepository(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(repo, defaultLibraries)); err != nil {
 		t.Skipf("no symbolic links here: %v", err)
 	}
-	if _, err := writeBundledLibraries(repo); err == nil || !strings.Contains(err.Error(), "symbolic link") {
-		t.Errorf("writeBundledLibraries() = %v, want a refusal naming the link", err)
+	if _, err := writeBundledLibraries(repo); err == nil {
+		t.Error("writeBundledLibraries() wrote through a link out of the repository")
 	}
 	if entries, err := os.ReadDir(outside); err != nil || len(entries) != 1 {
 		t.Errorf("the directory outside the repository was written to or pruned: %v, %v", entries, err)
+	}
+}
+
+// A linked parent is refused before anything is created beyond it.
+func TestBundledLibrariesRefuseALinkedParent(t *testing.T) {
+	repo, outside := t.TempDir(), t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(repo, "build")); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	if _, err := writeBundledLibraries(repo); err == nil {
+		t.Error("writeBundledLibraries() wrote through a link out of the repository")
+	}
+	if entries, err := os.ReadDir(outside); err != nil || len(entries) != 0 {
+		t.Errorf("the directory outside the repository was written to: %v, %v", entries, err)
 	}
 }
 

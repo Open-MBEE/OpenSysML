@@ -11,10 +11,10 @@ package diff
 
 import (
 	"bytes"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -202,23 +202,17 @@ func librariesHandedOver(repoDir string) (string, error) {
 }
 
 // writeBundledLibraries makes repoDir's defaultLibraries hold exactly the
-// OpenSysML library text this build loads, and returns the directory.
+// OpenSysML library text this build loads, through an os.Root so that no
+// symbolic link takes the writing and pruning outside the repository.
 func writeBundledLibraries(repoDir string) (string, error) {
-	libraries := filepath.Join(repoDir, filepath.FromSlash(defaultLibraries))
-	if err := os.MkdirAll(libraries, 0o750); err != nil {
-		return "", err
-	}
-	// The directory is rewritten and pruned, so it may not be a link out of the repository.
-	root, err := filepath.EvalSymlinks(repoDir)
+	root, err := os.OpenRoot(repoDir)
 	if err != nil {
 		return "", err
 	}
-	real, err := filepath.EvalSymlinks(libraries)
-	if err != nil {
+	defer root.Close()
+	dir := filepath.FromSlash(defaultLibraries)
+	if err := root.MkdirAll(dir, 0o750); err != nil {
 		return "", err
-	}
-	if real != filepath.Join(root, filepath.FromSlash(defaultLibraries)) {
-		return "", fmt.Errorf("%s is a symbolic link to %s; remove the link and re-run", libraries, real)
 	}
 	loaded := libs.BundledSource()
 	prefix := openSysMLLibraries + "/"
@@ -233,45 +227,39 @@ func writeBundledLibraries(repoDir string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		path := filepath.Join(libraries, filepath.FromSlash(rel))
-		// #nosec G304 -- the directory is this tool's own, inside the repository.
-		if got, err := os.ReadFile(path); err == nil && bytes.Equal(got, want) {
+		if got, err := root.ReadFile(filepath.Join(dir, rel)); err == nil && bytes.Equal(got, want) {
 			continue
 		}
-		if err := replaceFile(path, want); err != nil {
+		if err := replaceFile(root, dir, rel, want); err != nil {
 			return "", err
 		}
 	}
 	if len(bundled) == 0 {
 		return "", fmt.Errorf("this build bundles no files under %q", prefix)
 	}
-	entries, err := os.ReadDir(libraries)
+	entries, err := fs.ReadDir(root.FS(), defaultLibraries)
 	if err != nil {
 		return "", err
 	}
 	for _, entry := range entries {
 		if !bundled[entry.Name()] && !strings.HasPrefix(entry.Name(), ".") {
-			if err := os.RemoveAll(filepath.Join(libraries, entry.Name())); err != nil {
+			if err := root.RemoveAll(filepath.Join(dir, entry.Name())); err != nil {
 				return "", err
 			}
 		}
 	}
-	return libraries, nil
+	return filepath.Join(repoDir, dir), nil
 }
 
-// replaceFile writes content at path through a rename, so a concurrent reader
-// sees the old file or the new one.
-func replaceFile(path string, content []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".tmp-*")
-	if err != nil {
+// replaceFile writes content as dir/name under root through a rename, so a
+// concurrent reader sees the old file or the new one.
+func replaceFile(root *os.Root, dir, name string, content []byte) error {
+	tmp := filepath.Join(dir, fmt.Sprintf(".tmp-%d-%s", os.Getpid(), name))
+	defer root.Remove(tmp)
+	if err := root.WriteFile(tmp, content, 0o600); err != nil {
 		return err
 	}
-	defer os.Remove(tmp.Name())
-	_, err = tmp.Write(content)
-	if err = errors.Join(err, tmp.Close()); err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), path)
+	return root.Rename(tmp, filepath.Join(dir, name))
 }
 
 func run(opts options) error {
