@@ -189,7 +189,9 @@ each with its own bundled-library snapshot:
    #3097, #3098, #3100, #3101 and #3103 had merged into `develop` by
    then. #3102 and #3105 merged while it ran, so the measured tree is
    `develop` at `ae12fc21aa` plus #3106, which was still open. #3099,
-   #3104, #3107 and #3108 are outside the cutoff and were not measured.
+   #3104, #3107 and #3108 are outside the cutoff and were not measured
+   in it; #3107 and #3112 merged before the release branch was cut and
+   are measured [after the cutoff](#reassessment-at-the-0140-cutoff).
 
 Configurations 1–3 ran six rounds interleaved, 22:23 to 05:50 UTC;
 configuration 4 ran its six rounds alone afterwards, 05:50 to 08:46
@@ -284,6 +286,44 @@ runs were not repeated.
 `sysml` is 64.2 MB on 0.13.0 and 74.3 MB at the cutoff, `sysml-lsp`
 40.1 MB and 51.5 MB; the bundled library snapshot is still 6 672 332
 bytes.
+
+**After the cutoff.** Two pull requests merged after that measurement
+and before `release/0.14.0` was cut at `e44ad7b5d6`: #3112, which
+changes `internal/exec/runtime`, `internal/frontend/repl`,
+`internal/frontend/mcp/catalog` and `cmd/sysml`, and #3107, which
+changes `internal/semantic/metamodel`. Three trees were measured on
+2026-12-16, 16:55 to 19:16 UTC, with `go1.27.4`, four rounds
+interleaved at the default bench time, each with its own
+bundled-library snapshot: `a390a6b55f` (`ae12fc21aa` with #3106
+merged, the cutoff tree), `3bb4f4d984` (#3112 merged) and `3bb4f4d984`
+with #3107 merged in locally, which differs from `e44ad7b5d6` in one
+test baseline file. The run covers eleven packages:
+`internal/exec/runtime`, `internal/frontend/repl`,
+`internal/frontend/grpc`, `internal/frontend/symbolfacts`,
+`internal/doc/queryexec`, `internal/check/passes`,
+`internal/translate/export`, `tests/model`, `tests/export`,
+`tests/codegen` and `tests/perf`. The rows that fail are the same on
+all three trees.
+
+Of the 147 rows that allocate, three move by 1 % or more in median
+allocations per operation between two of the trees: perf
+`BatchConstraints`, perf `IndexAddExpand/synthetic` and model
+`ViewExposingAliasedPackages/packages=100`. In each the figure follows
+the iteration count the harness chose, not the tree: rounds that ran
+the same number of iterations agree to within five allocations
+(`BatchConstraints` at 36 iterations reads 74 465 on `a390a6b55f` and
+on `3bb4f4d984`).
+
+Each tree ran in the same position in those four rounds, and several
+timings read slower after `a390a6b55f`. Eight further rounds with the
+order alternated, over the 17 rows concerned (perf `Lex/*`,
+`IndexAddOnly/*`, `Analyze/synthetic`, `StateLoop/*`,
+`FormattingEdits/*`, `GRPCEvaluate`, `GRPCParseFileCached`,
+`ConnectParseFileHTTPCached`, `REPLEvalExpr`; codegen
+`CompiledCalc/Collatz(27)/*`), leave one difference at p < 0.05:
+`FormattingEdits/library-x8` takes 14.7 % longer on `3bb4f4d984`
+(p = 0.038) and is within noise with #3107 added (p = 0.195). Neither
+pull request changes the formatter.
 
 ## Whole binary
 
@@ -476,7 +516,8 @@ Column 4 includes these and column 3 does not. #3054 is a refactor
 - **0.14.0 itself.** Column 4 is a local merge at `9c278df017`, and
   the [cutoff](#reassessment-at-the-0140-cutoff) a local merge of
   `develop` at `09bc054919` with #3102, #3105 and #3106; neither is the
-  release head.
+  release head. The run after the cutoff reaches the tree
+  `release/0.14.0` was cut from, over eleven packages.
 - **Column 4 over the whole benchmark set.** It was run on the rows of
   the [quiet re-run](#re-runs) only.
 - **Tight timings.** The host is a shared 8-vCPU virtual machine that
