@@ -292,6 +292,36 @@ class TestAReplacementUnderWay:
             let_go.set()
             caller.join(timeout=30)
 
+    def test_a_call_waits_for_it_no_longer_than_its_deadline(self, private_binary, monkeypatch):
+        import threading
+
+        connection = opensysml.Connection()
+        _kill(connection)
+        reached, let_go = threading.Event(), threading.Event()
+
+        def stalled():
+            reached.set()
+            let_go.wait(timeout=30)
+
+        monkeypatch.setattr(connection, "_handshake", stalled)
+        caller = threading.Thread(target=connection.server_info)
+        caller.start()
+        try:
+            assert reached.wait(timeout=30)
+            started = time.monotonic()
+            with connection.call_timeout(0.5):
+                with pytest.raises(opensysml.ServiceTimeoutError, match="still being replaced"):
+                    connection.server_info()
+                with pytest.raises(opensysml.ServiceTimeoutError, match="still being replaced"):
+                    connection.restart_service()
+            assert time.monotonic() - started < 10
+        finally:
+            let_go.set()
+            caller.join(timeout=30)
+        monkeypatch.undo()
+        assert connection.server_info().answered
+        connection.close()
+
     @pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork()")
     def test_a_fork_does_not_inherit_the_lock_held(self, private_binary):
         import threading

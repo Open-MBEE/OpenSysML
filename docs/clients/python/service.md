@@ -156,7 +156,9 @@ wherever it would name an object (`get_instance`, `instance_paths`,
 `Instance.paths()`, an argument of a call), even once the same model is loaded
 again; instantiate again. An object named by number or by path (`2`, `"#2"`,
 an `InstanceRef`) is looked up in what the service holds now. A call that was
-in flight when the child exited raises `ConnectionError`.
+in flight when the child exited raises `ConnectionError`. A call made while
+another thread is still moving the connection to the replacement waits for it
+no longer than its own deadline, and then raises `ServiceTimeoutError`.
 
 A child that is alive but does not answer is not replaced on its own, since a
 slow call and a stuck service look alike. After a `ServiceTimeoutError`,

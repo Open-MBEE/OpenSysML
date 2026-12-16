@@ -145,6 +145,7 @@ from opensysml.errors import (
     ModelError,
     ModelFileNotFoundError,
     ModelNotFoundError,
+    ServiceTimeoutError,
     StaleServiceError,
     SymbolNotFoundError,
     UnsupportedValueError,
@@ -1419,6 +1420,8 @@ class Connection:
             ConnectionError: If this connection holds no private service (it
                 was closed, or names a service it does not manage), or the new
                 one cannot be started
+            ServiceTimeoutError: If another thread was still replacing the
+                service at the calling thread's deadline
         """
         service = self._private
         if service is None:
@@ -1434,7 +1437,7 @@ class Connection:
                 f"and the {self._origin} was inherited across fork(): it is the "
                 "parent's to stop"
             )
-        with self._replacement_lock():
+        with self._replacing():
             if self._private is not service:
                 # Another thread replaced it while this one waited, or closed the connection.
                 return
@@ -1454,6 +1457,25 @@ class Connection:
                 self._service_lock, self._service_lock_pid = threading.RLock(), os.getpid()
             return self._service_lock
 
+    @contextmanager
+    def _replacing(self):
+        """Hold the replacement lock, waiting for it no longer than a call may take.
+
+        Raises:
+            ServiceTimeoutError: If another thread held it for the calling thread's deadline
+        """
+        lock, deadline = self._replacement_lock(), self._call_deadline()
+        if not lock.acquire(timeout=-1 if deadline is None else deadline):
+            raise ServiceTimeoutError(
+                f"the {self._origin} was still being replaced by another thread after "
+                f"{deadline:g}s, the deadline of this call",
+                grpc.StatusCode.DEADLINE_EXCEEDED,
+            )
+        try:
+            yield
+        finally:
+            lock.release()
+
     def _follow_private_service(self):
         """Move to the replacement of a private service that has exited.
 
@@ -1464,12 +1486,14 @@ class Connection:
 
         Raises:
             ConnectionError: If a replacement cannot be started
+            ServiceTimeoutError: If another thread was still making the move at
+                the calling thread's deadline
         """
         if getattr(self._in_handshake, 'now', False):
             return
         if not self._handshake_owed and not self._lost_private_service():
             return
-        with self._replacement_lock():
+        with self._replacing():
             if self._lost_private_service() and not self._replace_private_service():
                 return
             if self._handshake_owed:
