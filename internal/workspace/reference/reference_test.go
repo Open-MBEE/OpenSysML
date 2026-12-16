@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -169,13 +170,28 @@ func TestUnreadLibraryFilesAreReported(t *testing.T) {
 	}
 }
 
-func TestExtensionCommitIsThePinnedOne(t *testing.T) {
-	pin, err := os.ReadFile("../../../scripts/extension-libraries-pin.sh")
+// ExtensionCommit is the commit go.mod requires the module at; a tagged or
+// replaced requirement names none, and the sync script's --check resolves a tag.
+func TestExtensionCommitIsTheRequiredOne(t *testing.T) {
+	const module = "github.com/Open-MBEE/OpenSysML-Extensions-Library"
+	content, err := os.ReadFile("../../../go.mod")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(pin), "EXTENSIONS_COMMIT:-"+ExtensionCommit+"}") {
-		t.Errorf("ExtensionCommit %s is not the commit scripts/extension-libraries-pin.sh pins", ExtensionCommit)
+	mod := string(content)
+	if regexp.MustCompile(`(?m)^(replace\s+)?\s*` + regexp.QuoteMeta(module) + `(\s+v\S+)?\s+=>`).MatchString(mod) {
+		t.Skip("go.mod replaces the module with a local tree")
+	}
+	required := regexp.MustCompile(`(?m)^\s*(?:require\s+)?` + regexp.QuoteMeta(module) + `\s+(v\S+)`).FindStringSubmatch(mod)
+	if required == nil {
+		t.Fatalf("go.mod does not require %s", module)
+	}
+	commit := regexp.MustCompile(`[.-]\d{14}-([0-9a-f]{12})$`).FindStringSubmatch(required[1])
+	if commit == nil {
+		t.Skipf("go.mod requires the tagged %s", required[1])
+	}
+	if !strings.HasPrefix(ExtensionCommit, commit[1]) {
+		t.Errorf("ExtensionCommit %s is not the commit go.mod requires (%s)", ExtensionCommit, required[1])
 	}
 }
 

@@ -5,74 +5,70 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"testing"
 
 	extensionslibrary "github.com/Open-MBEE/OpenSysML-Extensions-Library"
+
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
-// vendoredExtensionProject reads the vendored copy from the tree under the
-// path each file has in the published project.
-func vendoredExtensionProject(t *testing.T) map[string][]byte {
-	t.Helper()
-	files := map[string][]byte{}
-	for path, content := range vendoredExtensionUnits(t) {
-		files[path] = content
-	}
-	onDisk := map[string]string{
-		"engine-contract.json": filepath.Join("stdlib", "OpenSysML Libraries", "engine-contract.json"),
-		".project.json":        filepath.Join("extensions-project", ".project.json"),
-		".meta.json":           filepath.Join("extensions-project", ".meta.json"),
-		"LICENSE":              filepath.Join("extensions-project", "LICENSE"),
-	}
-	for path, file := range onDisk {
-		content, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
+// The embedded source serves the Extensions Library module's units under
+// ExtensionsDir, byte for byte, and nothing else there.
+func TestEmbeddedSourceServesTheExtensionsModule(t *testing.T) {
+	src := libs.EmbeddedSource()
+	served := map[string]bool{}
+	for _, name := range src.List() {
+		if strings.HasPrefix(name, libs.ExtensionsDir+"/") {
+			served[name] = true
 		}
-		files[path] = content
 	}
-	return files
-}
-
-// The required Extensions Library module carries exactly the vendored files,
-// byte for byte, so reading the module instead of the copy changes nothing.
-func TestExtensionsModuleEqualsTheVendoredCopy(t *testing.T) {
-	vendored := vendoredExtensionProject(t)
-	module := map[string][]byte{}
-	err := fs.WalkDir(extensionslibrary.FS(), ".", func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		content, err := fs.ReadFile(extensionslibrary.FS(), path)
-		module[path] = content
-		return err
-	})
+	units, err := fs.ReadDir(extensionslibrary.FS(), "libraries")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(module) == 0 {
-		t.Fatal("the module embeds no files")
+	if len(units) == 0 {
+		t.Fatal("the module embeds no units")
 	}
-	for path, want := range vendored {
-		got, ok := module[path]
-		if !ok {
-			t.Errorf("%s is vendored but the module does not carry it", path)
+	for _, unit := range units {
+		name := libs.ExtensionsDir + "/" + unit.Name()
+		want, err := fs.ReadFile(extensionslibrary.FS(), "libraries/"+unit.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := src.Read(name)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
 			continue
 		}
 		if !bytes.Equal(got, want) {
-			t.Errorf("%s: the module's bytes differ from the vendored copy", path)
+			t.Errorf("%s: the served bytes differ from the module's", name)
 		}
-	}
-	var extra []string
-	for path := range module {
-		if _, ok := vendored[path]; !ok {
-			extra = append(extra, path)
+		if !served[name] {
+			t.Errorf("%s is in the module but not listed", name)
 		}
+		delete(served, name)
 	}
-	sort.Strings(extra)
-	if len(extra) > 0 {
-		t.Errorf("the module carries files that are not vendored: %s", strings.Join(extra, ", "))
+	for name := range served {
+		t.Errorf("%s is listed but the module does not carry it", name)
+	}
+
+	want, err := fs.ReadFile(extensionslibrary.FS(), "engine-contract.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := src.Read(libs.ExtensionsDir + "/engine-contract.json")
+	if err != nil || !bytes.Equal(got, want) {
+		t.Errorf("engine-contract.json is not served as the module carries it: %v", err)
+	}
+	if _, err := src.Read(libs.ExtensionsDir + "/../Systems Library/Parts.sysml"); err == nil {
+		t.Error("a name leaving the extensions directory was read")
+	}
+}
+
+// The module is the only copy: the embedded tree holds no extensions directory.
+func TestNoExtensionsAreVendored(t *testing.T) {
+	if _, err := os.Stat(filepath.Join("stdlib", libs.ExtensionsDir)); !os.IsNotExist(err) {
+		t.Errorf("stdlib/%s exists (%v); the units come from the Extensions Library module", libs.ExtensionsDir, err)
 	}
 }

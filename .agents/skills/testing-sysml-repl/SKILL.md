@@ -2325,7 +2325,7 @@ definition deriving from `opensysml.typed.TypedObject`. Useful facts when testin
 The runtime supplies bodies for the function-library declarations in
 `internal/exec/runtime/library_functions.go`; the non-normative extensions
 (`exp`, `ln`, `log`, `atan2`) live in
-`internal/workspace/libs/stdlib/OpenSysML Libraries/OpenSysMLMathFunctions.kerml`.
+`OpenSysML Libraries/OpenSysMLMathFunctions.kerml`.
 Testing notes that generalize to any future built-in:
 
 - The fastest end-to-end surface is the batch flag, which loads a model *and* evaluates

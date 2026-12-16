@@ -168,7 +168,7 @@ calc def TimedRuns :> DocumentQueries::Query {
 
 ## The AnalysisRecords library
 
-`internal/workspace/libs/stdlib/OpenSysML Libraries/AnalysisRecords.sysml`, a
+`OpenSysML Libraries/AnalysisRecords.sysml`, a
 non-normative OpenSysML extension bundled like `DocumentQueries` (maintained upstream at
 [Open-MBEE/OpenSysML-Extensions-Library](https://github.com/Open-MBEE/OpenSysML-Extensions-Library)
 and vendored here pinned), declares the

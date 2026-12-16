@@ -1,10 +1,13 @@
 package query
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
+
+	extensionslibrary "github.com/Open-MBEE/OpenSysML-Extensions-Library"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -56,6 +59,19 @@ func kindAndTextReader(t *testing.T) (*symbols.Index, *PropertyReader) {
 	})
 	if err != nil {
 		t.Fatalf("walk the standard library: %v", err)
+	}
+	// The extension libraries are bundled from their Go module, not from stdlib/.
+	units, err := fs.ReadDir(extensionslibrary.FS(), "libraries")
+	if err != nil {
+		t.Fatalf("list the extension libraries: %v", err)
+	}
+	for _, unit := range units {
+		data, err := fs.ReadFile(extensionslibrary.FS(), "libraries/"+unit.Name())
+		if err != nil {
+			t.Fatalf("read the extension libraries: %v", err)
+		}
+		path := "OpenSysML Libraries/" + unit.Name()
+		index.AddDocument(path, parser.New(source.New(path, data)).ParseFile())
 	}
 	index.AddDocument(file.Name(), root)
 	index.ExpandWildcardImports()

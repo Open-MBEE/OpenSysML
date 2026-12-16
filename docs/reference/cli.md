@@ -528,7 +528,7 @@ nothing declares is refused before anything is evaluated (exit 2). The elements
 of a rule package are checked by nothing at any depth. The exit codes are
 unchanged: 1 on a violation, 2 when a check could not be made, 0 when the only
 non-holding outcomes are unevaluated. The bundled
-`SysMLValidation.sysml` (`internal/workspace/libs/stdlib/OpenSysML Libraries/`)
+`SysMLValidation.sysml` (bundled under `OpenSysML Libraries/`)
 is written the same way and is the reference; `examples/self-check-rules/` is a
 worked example.
 

@@ -13,12 +13,35 @@ import (
 	"sort"
 	"strings"
 
+	extensionslibrary "github.com/Open-MBEE/OpenSysML-Extensions-Library"
+
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/envvar"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs/errata"
 )
 
 //go:embed stdlib
 var stdlibFS embed.FS
+
+// ExtensionsDir is the directory the Extensions Library module's files are
+// served under, beside the OMG library embedded from stdlib/.
+const ExtensionsDir = "OpenSysML Libraries"
+
+// extensionsContract is the one module file served under ExtensionsDir that
+// the module keeps outside its libraries/ directory.
+const extensionsContract = "engine-contract.json"
+
+// extensionsPath maps a Source name to its path in the Extensions Library
+// module, false for a name outside ExtensionsDir.
+func extensionsPath(name string) (string, bool) {
+	rel, ok := strings.CutPrefix(name, ExtensionsDir+"/")
+	if !ok {
+		return "", false
+	}
+	if rel == extensionsContract {
+		return rel, true
+	}
+	return "libraries/" + rel, true
+}
 
 // Source yields standard-library file contents by relative path
 // (e.g. "Kernel Libraries/Kernel Data Type Library/ScalarValues.kerml").
@@ -106,11 +129,20 @@ func (s *embedSource) List() []string {
 		}
 		return nil
 	})
+	units, _ := fs.ReadDir(extensionslibrary.FS(), "libraries")
+	for _, unit := range units {
+		if name := unit.Name(); strings.HasSuffix(name, ".kerml") || strings.HasSuffix(name, ".sysml") {
+			out = append(out, ExtensionsDir+"/"+name)
+		}
+	}
 	sort.Strings(out)
 	return out
 }
 
 func (s *embedSource) Read(name string) ([]byte, error) {
+	if path, ok := extensionsPath(name); ok {
+		return fs.ReadFile(extensionslibrary.FS(), path)
+	}
 	return stdlibFS.ReadFile("stdlib/" + name)
 }
 

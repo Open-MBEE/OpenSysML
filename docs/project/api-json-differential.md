@@ -109,7 +109,7 @@ pilot's own export path, the one the Jupyter kernel's `%export` magic runs
   resources); then each `--extension-library` directory is read the same way — its `.kerml` files, then
   its `.sysml` files, as library resources — which is how the pilot's command-line utilities read
   the library paths that follow their input. The referee passes this repository's own libraries,
-  `internal/workspace/libs/stdlib/OpenSysML Libraries/`, the directory the [pilot
+  `build/extension-libraries/OpenSysML Libraries/`, the directory the [pilot
   differential](pilot-differential.md) hands its validators: the one inside the standard-library
   root OpenSysML itself loads (the bundled tree unless `OPENSYSML_LIBRARY_PATH` names another),
   never a free command-line choice, so both sides resolve the same library text; the baseline

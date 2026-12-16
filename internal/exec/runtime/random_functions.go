@@ -14,7 +14,7 @@ import (
 const randomFunctionsFQN = "RandomFunctions"
 
 // registerRandomFunctions registers the OpenSysML RandomFunctions library
-// (internal/workspace/libs/stdlib/OpenSysML Libraries/RandomFunctions.kerml): each call
+// (OpenSysML Libraries/RandomFunctions.kerml): each call
 // is a draw from the run's modeled stream, recorded for the trace and the witness.
 func registerRandomFunctions() {
 	registerContextFunction(randomFunctionsFQN+"::uniform", []string{"lo", "hi"}, drawUniform)

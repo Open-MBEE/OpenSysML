@@ -200,7 +200,7 @@ func TestEngineContractCoversEveryBoundName(t *testing.T) {
 		}
 	}
 
-	update := "update engine-contract.json upstream in Open-MBEE/OpenSysML-Extensions-Library, bump scripts/extension-libraries-pin.sh, and run scripts/sync-extension-libraries.sh"
+	update := "update engine-contract.json upstream in Open-MBEE/OpenSysML-Extensions-Library, and require the new commit with scripts/sync-extension-libraries.sh --ref"
 
 	sortedNames := make([]string, 0, len(names))
 	for n := range names {

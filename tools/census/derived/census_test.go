@@ -7,6 +7,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
+	"github.com/Open-MBEE/OpenSysML/tools/referee/diff"
 )
 
 func TestCensusRootCountsEveryServedRuleOverTheProbe(t *testing.T) {
@@ -163,7 +164,10 @@ func TestProvenanceNamesTheBridgeAndTheRoots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	libraries := filepath.Join(root, "internal", "workspace", "libs", "stdlib", "OpenSysML Libraries")
+	libraries, err := diff.BundledLibraries(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	record, files, err := provenance(root, libraries)
 	if err != nil {
 		t.Fatal(err)

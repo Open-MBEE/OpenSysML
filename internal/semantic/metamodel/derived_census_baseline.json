@@ -71,7 +71,7 @@
       },
       {
         "name": "opensysml-libraries",
-        "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
+        "dir": "build/extension-libraries/OpenSysML Libraries",
         "origin": "ours"
       }
     ]

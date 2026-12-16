@@ -1,1 +1,0 @@
-- The module requires `github.com/Open-MBEE/OpenSysML-Extensions-Library` at the commit the vendored `OpenSysML Libraries` are pinned to. The binaries still bundle the vendored copy; a test holds the module's files to it byte for byte, ahead of reading the libraries from the module instead.

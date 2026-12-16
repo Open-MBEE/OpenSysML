@@ -17,7 +17,7 @@ redefinition, since a redefinition hides the name it redefines (KerML §7.4.7,
 §8.3.3.3): on a `SysML::PortUsage` that is `portDefinition`, not `type`. It
 applies to every element the metaclass conforms to. The
 bundled `SysMLValidation.sysml`
-(`internal/workspace/libs/stdlib/OpenSysML Libraries/`) package is written the same way and is the reference.
+(bundled under `OpenSysML Libraries/`) package is written the same way and is the reference.
 
 [`rover.sysml`](rover.sysml) is a small rover where every port declares a
 direction and one part def, `SensorBus`, carries no `doc`.

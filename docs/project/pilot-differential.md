@@ -98,19 +98,19 @@ as `Couldn't resolve reference to Element 'RandomFunctions::uniform'` plus `Must
 behavior or a behavioral feature`. Both bridges take `--extension-library DIR` (repeatable),
 which loads a directory's `.kerml` and `.sysml` files the way `sysml.library` is loaded —
 resolved against, never validated — and the harness hands the OpenSysML libraries over that
-way on every batch (`internal/workspace/libs/stdlib/OpenSysML Libraries`, the copy this
-implementation compiles against — or the same directory under `OPENSYSML_LIBRARY_PATH` when that
+way on every batch (`build/extension-libraries/OpenSysML Libraries`, which the harness writes
+from the libraries this implementation bundles — or the same directory under `OPENSYSML_LIBRARY_PATH` when that
 names another library root, so an override moves both sides of the comparison together; see the
 [supplied-libraries round](#supplied-libraries-round)). To ask the reference the same question
 by hand:
 
 ```bash
 build/pilot-sysml-validator/validate-sysml-batch \
-    --extension-library "internal/workspace/libs/stdlib/OpenSysML Libraries" model.sysml
+    --extension-library "build/extension-libraries/OpenSysML Libraries" model.sysml
 ```
 
 The extensions under it are maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and
-vendored here pinned by `scripts/extension-libraries-pin.sh`.
+bundled from its Go module at the version `go.mod` requires.
 
 This harness still hands each language to its own bridge (a `.kerml` file of a root goes to
 `validate-kerml`, with the same libraries).
@@ -138,7 +138,7 @@ repeated runs are byte-identical.
 own `.kerml` fixtures out of the comparison (see the known limitation below).
 
 Beside the roots, every batch hands the reference the OpenSysML libraries
-(`internal/workspace/libs/stdlib/OpenSysML Libraries`, 15 files), loaded like the standard
+(`build/extension-libraries/OpenSysML Libraries`, 15 files), loaded like the standard
 library: resolved against, never validated. They are not a compared root — library files report
 nothing — but they are part of what a run measured, so the baseline's provenance records them as
 the `opensysml-libraries` input, and a changed library is a movement to adjudicate like a changed
@@ -584,8 +584,8 @@ warnings read in the round below, nothing else.
 The reference validators are now handed the OpenSysML libraries beside the standard library on
 every batch: both bridges take `--extension-library DIR`, which loads a directory the way
 `sysml.library` is loaded — resolved against, never validated — and the harness passes
-`internal/workspace/libs/stdlib/OpenSysML Libraries` (15 files, the copy this implementation
-compiles against) through it. The directory is not an option of the harness: it is the
+`build/extension-libraries/OpenSysML Libraries` (15 files, written from the libraries this
+implementation bundles) through it. The directory is not an option of the harness: it is the
 `OpenSysML Libraries` directory of the standard-library root this implementation itself loads
 (the bundled tree, or `OPENSYSML_LIBRARY_PATH` when set), so both validators always resolve the
 same library text, and the provenance records the one used as the `opensysml-libraries` input. Until now a model that imported

@@ -12,6 +12,7 @@ import (
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // A parsed package of a bundled library package's name carries the notice in GetDiagnostics,
@@ -69,7 +70,7 @@ func TestGetDiagnosticsReportsALibraryPackageReplaced(t *testing.T) {
 // copy alone, the bundled file not declared twice, and none on a plain package of the name.
 func TestGetDiagnosticsReportsAVersionOfALibraryFileAsAWorkspaceDoes(t *testing.T) {
 	t.Parallel()
-	content, err := os.ReadFile(filepath.Join("..", "..", "workspace", "libs", "stdlib", "OpenSysML Libraries", "QVTSView.sysml"))
+	content, err := libs.EmbeddedSource().Read(libs.ExtensionsDir + "/QVTSView.sysml")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +150,7 @@ func TestGetDiagnosticsReportsAVersionOfALibraryFileAsAWorkspaceDoes(t *testing.
 // Two versions of one bundled library file are still two declarations of its package.
 func TestGetDiagnosticsReportsTwoVersionsOfALibraryFileAsDeclaredTwice(t *testing.T) {
 	t.Parallel()
-	content, err := os.ReadFile(filepath.Join("..", "..", "workspace", "libs", "stdlib", "OpenSysML Libraries", "QVTSView.sysml"))
+	content, err := libs.EmbeddedSource().Read(libs.ExtensionsDir + "/QVTSView.sysml")
 	if err != nil {
 		t.Fatal(err)
 	}

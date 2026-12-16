@@ -1,10 +1,13 @@
 package semantics
 
 import (
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	extensionslibrary "github.com/Open-MBEE/OpenSysML-Extensions-Library"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -42,6 +45,19 @@ func stdlibIndex(t *testing.T) *symbols.Index {
 	})
 	if err != nil {
 		t.Fatalf("walk the standard library: %v", err)
+	}
+	// The extension libraries are bundled from their Go module, not from stdlib/.
+	units, err := fs.ReadDir(extensionslibrary.FS(), "libraries")
+	if err != nil {
+		t.Fatalf("list the extension libraries: %v", err)
+	}
+	for _, unit := range units {
+		data, err := fs.ReadFile(extensionslibrary.FS(), "libraries/"+unit.Name())
+		if err != nil {
+			t.Fatalf("read the extension libraries: %v", err)
+		}
+		path := "OpenSysML Libraries/" + unit.Name()
+		idx.AddDocument(path, parser.New(source.New(path, data)).ParseFile())
 	}
 	idx.ExpandWildcardImports()
 	return idx
