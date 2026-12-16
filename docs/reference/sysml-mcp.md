@@ -520,7 +520,8 @@ Models are still analyzed against the bundled release: a fetched one is referenc
   through a symlink, is refused, and writes are performed through the resolved root itself, so
   a link repointed after the check cannot carry one outside it. The witness file a replay
   schedule names (`%replay`, `%schedule replay:<file>`, `session_run`'s `schedule`) is such a
-  path, checked before it is read, and refused if it holds a `..` at all. The `lsp` tools can also work on
+  path, checked before it is read. A path a session opens as spelled is judged as the system
+  opens it, so a `..` after a link out of the root is refused while one that stays under it is not. The `lsp` tools can also work on
   text held open with `open_document` instead of a file on disk.
 - **Round-tripping a diagram** is `render_view` with `form: "drawio"`, an edit in draw.io, then
   `import_diagram` with the edited file (`file` on the host or `content` as text): the tool

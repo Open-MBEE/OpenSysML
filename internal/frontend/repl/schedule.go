@@ -2,10 +2,7 @@ package repl
 
 import (
 	"fmt"
-	"path/filepath"
-	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
@@ -37,12 +34,7 @@ func (s *Session) setSchedule(policy runtime.SchedulePolicy) error {
 // ParseSchedule reads a policy spelling as runtime.ParseSchedulePolicy does,
 // once the session's file guard has passed the witness file a replay names.
 func (s *Session) ParseSchedule(spelling string) (runtime.SchedulePolicy, error) {
-	if file, names := runtime.ReplayFile(spelling); names && s.fileGuard != nil {
-		// The guard judges a path with its `..` removed, while opening it applies
-		// each `..` where the links before it lead, so the two could name different files.
-		if slices.Contains(strings.Split(filepath.ToSlash(file), "/"), "..") {
-			return runtime.SchedulePolicy{}, &runtime.SchedulePolicyError{Spelling: spelling, Reason: file + " names its witness through `..`; name the file without it"}
-		}
+	if file, names := runtime.ReplayFile(spelling); names {
 		if err := s.guardFile(file, false); err != nil {
 			return runtime.SchedulePolicy{}, &runtime.SchedulePolicyError{Spelling: spelling, Reason: err.Error()}
 		}

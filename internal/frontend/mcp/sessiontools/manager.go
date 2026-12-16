@@ -284,6 +284,7 @@ func (m *Manager) WriteFile(path string, content []byte) (replaced bool, err err
 // really under one of the exempt directories (the library roots, for a load).
 // A relative path is taken from the working directory, as the prompt takes it.
 func (m *Manager) Guard(path string, exempt []string) error {
+	spelled := path
 	if !filepath.IsAbs(path) {
 		abs, err := filepath.Abs(path)
 		if err != nil {
@@ -291,6 +292,13 @@ func (m *Manager) Guard(path string, exempt []string) error {
 		}
 		path = abs
 	}
-	_, err := m.root.Resolve(path, toolkit.Exempt(exempt...))
-	return err
+	if _, err := m.root.Resolve(path, toolkit.Exempt(exempt...)); err != nil {
+		return err
+	}
+	if filepath.Clean(spelled) == spelled {
+		return nil
+	}
+	// Resolve judged the path cleaned, while the session opens it as spelled: a
+	// `..` after a link leaves the link's target, so the file opened is judged too.
+	return m.root.OpensUnder(spelled, exempt)
 }
