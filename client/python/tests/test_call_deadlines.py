@@ -1,0 +1,221 @@
+"""Tests for the deadline on every call and for a connection outliving its service.
+
+A private service that stops answering must not hold a call forever, and one
+that exits must not leave the connection that held it failing forever. These
+tests drive both against a real binary: a suspended process stands in for a
+service that does not answer, a killed one for a service that is gone.
+
+Run with: pytest tests/test_call_deadlines.py -v
+"""
+
+import time
+
+import psutil
+import pytest
+
+import opensysml
+from opensysml.connection import DEFAULT_CALL_TIMEOUT, Connection, _private_services
+from tests.service_gate import service_binary, skip_or_fail_without_service
+
+MODEL = [("a.sysml", "package A { attribute x = 1; }")]
+
+
+@pytest.fixture
+def private_binary(monkeypatch):
+    """Make the service this process starts a binary that is actually here."""
+    binary = service_binary()
+    if binary is None:
+        skip_or_fail_without_service("no sysml-grpc binary is available to spawn")
+    monkeypatch.delenv("OPENSYSML_SERVICE", raising=False)
+    monkeypatch.delenv("OPENSYSML_GRPC_VERSION", raising=False)
+    monkeypatch.setattr("opensysml.connection.ensure_binary", lambda **kwargs: binary)
+    started = dict(_private_services)
+    yield binary
+    for key, service in list(_private_services.items()):
+        if started.get(key) is not service:
+            service.stop()
+            del _private_services[key]
+
+
+@pytest.fixture
+def suspended(private_binary):
+    """Suspend a connection's private service, resuming it when the test is over."""
+    held = []
+
+    def suspend(connection):
+        process = psutil.Process(connection._private.process.pid)
+        process.suspend()
+        held.append(process)
+
+    yield suspend
+    for process in held:
+        if process.is_running():
+            process.resume()
+
+
+def _kill(connection):
+    """Kill a connection's private service and wait until it is seen to be gone."""
+    service = connection._private
+    service.process.kill()
+    service.process.wait(timeout=10)
+    deadline = time.monotonic() + 10
+    while service.alive() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert not service.alive()
+    return service
+
+
+class TestTheTimeoutOption:
+    def test_the_default_is_the_go_clients_ten_minutes(self):
+        assert DEFAULT_CALL_TIMEOUT == 600.0
+
+    @pytest.mark.parametrize("timeout", [0, -1, float("inf"), float("nan"), "5", True])
+    def test_a_timeout_that_is_no_duration_is_refused(self, timeout):
+        with pytest.raises(ValueError, match="timeout must be a positive number"):
+            Connection(port=1, auto_start=False, timeout=timeout)
+
+    def test_a_block_overrides_the_deadline_and_gives_it_back(self):
+        with Connection(port=1, auto_start=False, timeout=30) as connection:
+            assert connection._call_deadline() == 30.0
+            with connection.call_timeout(5):
+                assert connection._call_deadline() == 5.0
+                with connection.call_timeout(None):
+                    assert connection._call_deadline() is None
+                assert connection._call_deadline() == 5.0
+            assert connection._call_deadline() == 30.0
+
+    def test_a_block_refuses_a_timeout_that_is_no_duration(self):
+        with Connection(port=1, auto_start=False) as connection:
+            with pytest.raises(ValueError):
+                with connection.call_timeout(0):
+                    pass
+            assert connection._call_deadline() == DEFAULT_CALL_TIMEOUT
+
+    def test_an_override_is_the_calling_threads_alone(self):
+        import threading
+
+        with Connection(port=1, auto_start=False, timeout=30) as connection:
+            seen = []
+            with connection.call_timeout(5):
+                thread = threading.Thread(target=lambda: seen.append(connection._call_deadline()))
+                thread.start()
+                thread.join()
+            assert seen == [30.0]
+
+
+@pytest.mark.skipif(not hasattr(psutil.Process, "suspend"), reason="needs process suspension")
+class TestAServiceThatDoesNotAnswer:
+    def test_a_call_ends_at_the_connections_deadline(self, suspended):
+        with opensysml.Connection(timeout=1) as connection:
+            model = connection.parse_sources(MODEL)
+            suspended(connection)
+            started = time.monotonic()
+            with pytest.raises(opensysml.ServiceTimeoutError):
+                model.eval("1 + 1")
+            assert time.monotonic() - started < 10
+
+    def test_a_call_ends_at_the_deadline_of_its_block(self, suspended):
+        with opensysml.Connection() as connection:
+            suspended(connection)
+            started = time.monotonic()
+            with connection.call_timeout(0.5):
+                with pytest.raises(opensysml.ServiceTimeoutError):
+                    connection.parse_sources(MODEL)
+            assert time.monotonic() - started < 10
+
+    def test_a_new_connection_ends_its_handshake_at_its_deadline(self, suspended):
+        with opensysml.Connection() as connection:
+            suspended(connection)
+            started = time.monotonic()
+            with pytest.raises(opensysml.ServiceTimeoutError):
+                opensysml.Connection(timeout=0.5)
+            assert time.monotonic() - started < 10
+            # The connection refused gave back its hold; the first still has its own.
+            assert connection._private.refs == 1
+
+    def test_restart_service_replaces_it_for_every_connection(self, suspended):
+        with opensysml.Connection(timeout=1) as first, opensysml.Connection(timeout=1) as second:
+            model = first.parse_sources(MODEL)
+            stuck = first._private
+            suspended(first)
+            with pytest.raises(opensysml.ServiceTimeoutError):
+                model.eval("1 + 1")
+
+            first.restart_service()
+
+            assert not stuck.alive()
+            assert first._private is not stuck
+            assert first.parse_sources(MODEL).eval("1 + 1") == 2
+            assert second.parse_sources(MODEL).eval("1 + 1") == 2
+            assert second._private is first._private
+            assert first._private.refs == 2
+        assert not _private_services
+
+
+class TestAServiceThatIsGone:
+    def test_the_connection_follows_the_replacement(self, private_binary):
+        with opensysml.Connection() as connection:
+            model = connection.parse_sources(MODEL)
+            dead = _kill(connection)
+
+            again = connection.parse_sources([("b.sysml", "package B { attribute y = 2; }")])
+
+            assert again.eval("1 + 1") == 2
+            assert connection._private is not dead
+            assert connection._private.alive()
+            assert connection.port == int(connection._private.address.rsplit(":", 1)[1])
+            # The replacement never loaded the old service's model.
+            with pytest.raises(opensysml.ModelNotFoundError):
+                model.eval("1 + 1")
+            # Loaded again, it is there.
+            assert connection.parse_sources(MODEL).eval("1 + 1") == 2
+        assert not _private_services
+
+    def test_connections_sharing_it_share_the_replacement(self, private_binary):
+        with opensysml.Connection() as first, opensysml.Connection() as second:
+            _kill(first)
+            first.parse_sources(MODEL)
+            second.parse_sources(MODEL)
+            assert first._private is second._private
+            assert first._private.refs == 2
+            process = first._private.process
+        assert not _private_services
+        assert process.poll() is not None
+
+    def test_a_closed_connection_starts_nothing(self, private_binary):
+        connection = opensysml.Connection()
+        connection.close()
+        with pytest.raises(Exception):
+            connection.parse_sources(MODEL)
+        assert not _private_services
+
+    def test_restart_service_needs_a_private_service(self):
+        with Connection(port=1, auto_start=False) as connection:
+            with pytest.raises(opensysml.ConnectionError, match="holds none"):
+                connection.restart_service()
+
+    def test_restart_service_needs_an_open_connection(self, private_binary):
+        connection = opensysml.Connection()
+        connection.close()
+        with pytest.raises(opensysml.ConnectionError, match="closed"):
+            connection.restart_service()
+
+
+class TestTheModelCacheBound:
+    def test_the_private_service_takes_its_cache_size_from_the_environment(
+        self, private_binary, monkeypatch
+    ):
+        monkeypatch.setenv("OPENSYSML_GRPC_CACHE_SIZE", "1")
+        with opensysml.Connection() as connection:
+            first = connection.parse_sources(MODEL)
+            second = connection.parse_sources([("b.sysml", "package B { attribute y = 2; }")])
+            assert second.eval("1 + 1") == 2
+            with pytest.raises(opensysml.ModelNotFoundError):
+                first.eval("1 + 1")
+
+
+def test_connect_passes_its_timeout_on(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(opensysml, "Connection", lambda *args, **kwargs: seen.update(kwargs))
+    opensysml.connect(port=1, auto_start=False, timeout=7)
+    assert seen["timeout"] == 7
