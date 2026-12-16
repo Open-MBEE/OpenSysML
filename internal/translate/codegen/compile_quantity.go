@@ -294,6 +294,60 @@ func (fc *funcCompiler) scaledQuotient(l, r Expr, from, to semantics.Scale) (Exp
 	return l, r, err
 }
 
+// constant is the exact value of x where it is a literal or a temporary holding one.
+func (fc *funcCompiler) constant(x Expr) (*big.Rat, bool) {
+	if v, ok := x.(Var); ok {
+		r, ok := fc.constTemps[v.Name]
+		return r, ok
+	}
+	return constRat(x)
+}
+
+// foldedScale is the product or quotient op of l and r, one a constant and the
+// other held exactly, with the conversion from the scale from to the scale to
+// folded into the constant: the one exact operation binary64 rounds once, where
+// converting its result would be a second.
+func (fc *funcCompiler) foldedScale(op ast.OperatorKind, l, r Expr, from, to semantics.Scale) (ast.OperatorKind, Expr, Expr, bool) {
+	f, fromExact := from.Exact()
+	t, toExact := to.Exact()
+	if from == to || !fromExact || !toExact {
+		return op, l, r, false
+	}
+	ratio := new(big.Rat).Quo(f, t)
+	a, constL := fc.constant(l)
+	c, constR := fc.constant(r)
+	held := func(v *big.Rat) (Expr, bool) {
+		lit, ok := exactLit(v)
+		return lit, ok && heldExactly(fc.exactness(lit))
+	}
+	folded := func(was Expr, v *big.Rat) (Expr, bool) {
+		lit, ok := held(v)
+		if steps, _ := leading(was); ok && steps > 0 {
+			return charged(steps, lit), true
+		}
+		return lit, ok
+	}
+	switch {
+	case constL == constR:
+	case constL && fc.exactness(r) != binary64:
+		if x, ok := folded(l, new(big.Rat).Mul(a, ratio)); ok {
+			return op, x, r, true
+		}
+	case constR && fc.exactness(l) != binary64 && op == ast.OpMul:
+		if x, ok := folded(r, new(big.Rat).Mul(c, ratio)); ok {
+			return op, l, x, true
+		}
+	case constR && fc.exactness(l) != binary64 && c.Sign() != 0:
+		if x, ok := folded(r, new(big.Rat).Quo(ratio, c)); ok {
+			return ast.OpMul, l, x, true
+		}
+		if x, ok := folded(r, new(big.Rat).Quo(c, ratio)); ok {
+			return op, l, x, true
+		}
+	}
+	return op, l, r, false
+}
+
 // composed is the magnitude num of the unit the interpreter composed as q,
 // whose scale was in: folded into the coherent unit q is spelt by.
 func (fc *funcCompiler) composed(num Expr, in semantics.Scale, q semantics.Quantity) (magnitude, string, error) {
@@ -335,21 +389,23 @@ func (fc *funcCompiler) quantityArithmetic(op ast.OperatorKind, l, r magnitude) 
 			in = l.unit.Term.DividedBy(r.unit.Term)
 		}
 		lx, rx, scale := l.x, r.x, in.Scale
+		coherent, err := fc.c.model.CoherentQuantity(q, nil)
+		if err != nil {
+			return magnitude{}, err.Error(), nil
+		}
+		out := semantics.UnitScale(1)
+		if !coherent.Unit.None() {
+			out = coherent.Unit.Term.Scale
+		}
 		if op == ast.OpDiv && lx.Type() == TypeInt && rx.Type() == TypeInt {
 			// An Integer quotient takes the conversion into its two terms, so
 			// that it stays the one exact quotient the interpreter computes.
-			coherent, err := fc.c.model.CoherentQuantity(q, nil)
-			if err != nil {
-				return magnitude{}, err.Error(), nil
-			}
-			out := semantics.UnitScale(1)
-			if !coherent.Unit.None() {
-				out = coherent.Unit.Term.Scale
-			}
 			if lx, rx, err = fc.scaledQuotient(lx, rx, scale, out); err != nil {
 				return magnitude{}, "", err
 			}
 			scale = out
+		} else if by, fl, fr, ok := fc.foldedScale(op, lx, rx, scale, out); ok {
+			op, lx, rx, scale = by, fl, fr, out
 		}
 		num, err := fc.arithmetic(op, lx, rx)
 		if err != nil {

@@ -3,6 +3,7 @@ package codegen
 import (
 	"errors"
 	"fmt"
+	"math/big"
 	"slices"
 	"strings"
 
@@ -245,6 +246,8 @@ type funcCompiler struct {
 	temps  int
 	// exactTemps is how the interpreter holds each hoisted temporary's value.
 	exactTemps map[string]exactness
+	// constTemps is the exact value of each hoisted temporary that holds a literal.
+	constTemps map[string]*big.Rat
 	// outer is the body enclosing a closure; captured are the names the closure
 	// reads from it, captureErr the first it cannot, and selfCalls is set once
 	// the closure calls itself.
@@ -1699,6 +1702,12 @@ func (fc *funcCompiler) hoist(v Expr, lets []Let) (Expr, []Let) {
 		fc.exactTemps = map[string]exactness{}
 	}
 	fc.exactTemps[name] = fc.classify(v, false)
+	if r, ok := constRat(v); ok && v.Type() == TypeReal {
+		if fc.constTemps == nil {
+			fc.constTemps = map[string]*big.Rat{}
+		}
+		fc.constTemps[name] = r
+	}
 	return Var{Name: name, T: v.Type()}, append(lets, Let{Name: name, Value: v})
 }
 
