@@ -275,27 +275,36 @@ func (m *CachedModel) positionalDocuments() []symbolfacts.PositionalDocument {
 	return docs
 }
 
+// lockedIdentities names and resolves a metaobject's element through the model's symbol context,
+// each under the context's lock. A conversion evaluates the features it reads, which may run as
+// long as a tool does, so the lock is held per element and never across the conversion.
+type lockedIdentities struct{ sc *symbolfacts.Context }
+
+func (l lockedIdentities) ElementIdentity(sym *symbols.Symbol) string {
+	defer l.sc.Lock()()
+	return l.sc.ElementIdentity(sym)
+}
+
+func (l lockedIdentities) ResolveElement(id string, sem *semantics.Model) []*symbols.Symbol {
+	defer l.sc.Lock()()
+	return l.sc.ResolveElement(id, sem)
+}
+
 // valueToProto converts a value of the model, naming a metaobject's element by the id the
-// symbol context gives it, under the context's lock.
+// symbol context gives it.
 func (m *CachedModel) valueToProto(rt *runtime.Context, value runtime.Value) *pb.Value {
-	sc := m.SymbolContext()
-	defer sc.Lock()()
-	return protoconv.ValueToProtoWith(rt, value, m.Index, sc)
+	return protoconv.ValueToProtoWith(rt, value, m.Index, lockedIdentities{m.SymbolContext()})
 }
 
 // instanceGraphToProto converts the instances reachable from inst as valueToProto converts a value.
 func (m *CachedModel) instanceGraphToProto(rt *runtime.Context, inst *runtime.Instance) protoconv.InstanceGraph {
-	sc := m.SymbolContext()
-	defer sc.Lock()()
-	return protoconv.InstanceGraphToProtoWithin(rt, inst, m.Index, protoconv.DefaultGraphBounds(), sc)
+	return protoconv.InstanceGraphToProtoWithin(rt, inst, m.Index, protoconv.DefaultGraphBounds(), lockedIdentities{m.SymbolContext()})
 }
 
 // protoToRuntimeValue reads a value a client sent, resolving a metaobject's element by the id
-// valueToProto names it, under the symbol context's lock.
+// valueToProto names it.
 func (m *CachedModel) protoToRuntimeValue(rt *runtime.Context, pv *pb.Value, sem *semantics.Model) (runtime.Value, error) {
-	sc := m.SymbolContext()
-	defer sc.Lock()()
-	return protoconv.ProtoToRuntimeValueWith(rt, pv, m.Index, sem, sc)
+	return protoconv.ProtoToRuntimeValueWith(rt, pv, m.Index, sem, lockedIdentities{m.SymbolContext()})
 }
 
 // LookupSymbol reads a string stated without a lookup kind (symbolfacts.Context.Lookup), under
