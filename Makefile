@@ -121,16 +121,19 @@ COVERAGE_TOOLS ?= ./...
 COVERAGE_PROFILE ?= coverage.txt
 # The coverage-shard being written, which selects COVERAGE_SELECT_<shard>; empty for make coverage.
 COVERAGE_SHARD ?=
-# The coverage job's nodes: every race shard and coverage's own two. internal/exec/runtime and cmd/sysml each
+# The coverage job's nodes: every race shard and coverage's own three. internal/exec/runtime and cmd/sysml each
 # ran whole here until they passed the job's 30 minutes under -coverpkg, as tests/export and tests/corpus had.
-COVERAGE_SHARDS := runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration
+COVERAGE_SHARDS := runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration cli-render
 # Coverage's own splits, which the race suite does not make: the runtime's robustness suite, two thirds of what
-# its corpus shards leave, and cmd/sysml's exploration and engine tests, a third of the cli shard.
+# its corpus shards leave, and cmd/sysml's exploration and engine tests, a third of the cli shard, then its
+# rendering and conversion tests, a third of what that left once the shard neared the 30 minutes again.
 COVERAGE_RUNTIME_ROBUSTNESS := ^TestRuntimeRobustness
 COVERAGE_CLI_EXPLORATION := ^Test(Explore|Engine)
+COVERAGE_CLI_RENDER := ^Test(Render|Convert)
 # The race shard whose packages such a shard runs.
 COVERAGE_SHARD_PACKAGES_runtime-robustness := runtime
 COVERAGE_SHARD_PACKAGES_cli-exploration := cli
+COVERAGE_SHARD_PACKAGES_cli-render := cli
 # coverage-shard's splits by test name, test-shard's and the two above; empty for every other shard.
 COVERAGE_SELECT_runtime = -skip '$(RACE_RUNTIME_CORPUS)|$(COVERAGE_RUNTIME_ROBUSTNESS)'
 COVERAGE_SELECT_runtime-robustness = -run '$(COVERAGE_RUNTIME_ROBUSTNESS)'
@@ -147,8 +150,9 @@ COVERAGE_SELECT_graph = -skip '$(RACE_GRAPH_CORPORA)'
 COVERAGE_SELECT_graph-corpora = -run '$(RACE_GRAPH_CORPORA)'
 COVERAGE_SELECT_translate = -skip '$(RACE_TRANSLATE_STRUCTURE)'
 COVERAGE_SELECT_translate-structure = -run '$(RACE_TRANSLATE_STRUCTURE)'
-COVERAGE_SELECT_cli = -skip '$(COVERAGE_CLI_EXPLORATION)'
+COVERAGE_SELECT_cli = -skip '$(COVERAGE_CLI_EXPLORATION)|$(COVERAGE_CLI_RENDER)'
 COVERAGE_SELECT_cli-exploration = -run '$(COVERAGE_CLI_EXPLORATION)'
+COVERAGE_SELECT_cli-render = -run '$(COVERAGE_CLI_RENDER)'
 
 # The commands whose manual pages are generated and shipped, in section 1.
 COMMANDS := sysml sysml-lsp sysml-grpc sysml-jupyter-kernel sysml-mcp
