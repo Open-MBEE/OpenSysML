@@ -289,6 +289,10 @@ func TestReadModelValuesReadsEachPathOnceAcrossBoundObjects(t *testing.T) {
     part def Front :> Corner { part brake : Disc; attribute size : Metric; }
     part def Rear :> Corner { part brake : Drum; attribute size : Imperial; }
     part def Van { part corners : Corner[2] = (new Front(), new Rear()); }
+
+    part def Left :> Corner { part brake : Disc[0..1]; }
+    part def Right :> Corner { part brake : Drum[0..1]; }
+    part def Kart { part corners : Corner[2] = (new Left(), new Right()); }
 }
 `)
 	for fqn, want := range map[string][]string{
@@ -297,6 +301,8 @@ func TestReadModelValuesReadsEachPathOnceAcrossBoundObjects(t *testing.T) {
 		"M::Bike":  {"tyres.k = [2, 3, 2]", "tyres.d = [1, 1, 1]"},
 		// A part two subtypes each declare is read by the objects it holds in each.
 		"M::Van": {"corners.brake.x = 1", "corners.brake.y = 2", "corners.size.p = 5", "corners.size.q = 6"},
+		// One holding no object there is read by the type each of them declares for it.
+		"M::Kart": {"corners.brake.x = []", "corners.brake.y = []"},
 	} {
 		got := readModelValues(t, ctx, idx, fqn)
 		if len(got) != len(want) {
