@@ -1,6 +1,7 @@
 package grammar
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,9 +28,14 @@ func TestRunReportsProgressToTheSuppliedWriter(t *testing.T) {
 	if err := run(repo, "", filepath.Join(repo, "out"), filepath.Join(repo, "baseline.json"), &log); err != nil {
 		t.Fatal(err)
 	}
+	// The fixture's one model, and the extension libraries every run bundles.
+	bundled, err := filepath.Glob(filepath.Join(repo, "build", "extension-libraries", "OpenSysML Libraries", "*.*ml"))
+	if err != nil || len(bundled) == 0 {
+		t.Fatalf("run wrote no bundled extension libraries (%v)", err)
+	}
 	for _, want := range []string{
 		"Toy.xtext: 2 production(s)\n",
-		"searched 1 corpus file(s) for ",
+		fmt.Sprintf("searched %d corpus file(s) for ", 1+len(bundled)),
 		"wrote " + filepath.Join(repo, "out", "grammar-coverage.json") + "\n",
 		"wrote " + filepath.Join(repo, "baseline.json") + "\n",
 	} {

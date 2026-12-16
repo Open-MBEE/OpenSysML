@@ -21,6 +21,8 @@ type corpusRoot struct {
 // in this order, so the citation a production gets is stable.
 var evidenceRoots = []corpusRoot{
 	{Name: "stdlib", Dir: "internal/workspace/libs/stdlib"},
+	// The bundled extension libraries, which run writes here from the build.
+	{Name: "extension-libraries", Dir: "build/extension-libraries/OpenSysML Libraries"},
 	{Name: "training", Dir: "examples/sysml-v2-training"},
 	{Name: "pilot-sysml-examples", Dir: "examples/pilot-corpora/sysml-examples"},
 	{Name: "pilot-sysml-validation", Dir: "examples/pilot-corpora/sysml-validation"},
