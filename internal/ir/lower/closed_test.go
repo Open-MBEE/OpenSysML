@@ -202,7 +202,10 @@ func TestClosedActionCarriesWhatANodePerforms(t *testing.T) {
 			action scaled = Scale(3, %s);
 			perform Bump;
 			action typed : Bump;
+			first scaled then checked;
+			assert constraint checked : Holds;
 		}
+		constraint def Holds { true }
 	`
 	closedA := func(arg string) (*bir.Artifact, []byte) {
 		decl, scope, _ := inheritedActionDecl(t, strings.Replace(model, "%s", arg, 1), "A")
@@ -226,6 +229,13 @@ func TestClosedActionCarriesWhatANodePerforms(t *testing.T) {
 		if node.Call != nil {
 			calls[node.Origin.Name] = node.Call
 		}
+	}
+	asserted := false
+	for _, node := range art.Flows[art.Root-1].Nodes {
+		asserted = asserted || node.Origin.Name == "checked"
+	}
+	if _, called := calls["checked"]; called || !asserted {
+		t.Errorf("the asserted constraint is a node (%t) performing %+v, want a node performing nothing", asserted, calls["checked"])
 	}
 	scaled, bump, typed := calls["scaled"], calls["Bump"], calls["typed"]
 	if scaled == nil || scaled.Target != "Scale" || scaled.Invoke == nil || scaled.Referenced {

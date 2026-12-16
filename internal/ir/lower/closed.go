@@ -775,8 +775,15 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 	}
 	rec.Form = nodeForms[g.FormOf(id)]
 	rec.CaseNode = g.CaseNode(id)
+	// A usage performs as a nested action only when it is one, or a case; any other
+	// usage standing as a node runs its statements, whatever types it.
 	switch n := decl.(type) {
-	case *ast.Usage, *ast.ActionExecutionNode:
+	case *ast.Usage:
+		if n.Kind.IsAction() || rec.CaseNode {
+			call, ok := UsageCall(n)
+			rec.Call = c.call(call, ok, scope)
+		}
+	case *ast.ActionExecutionNode:
 		call, ok := StatementCall(n)
 		rec.Call = c.call(call, ok, scope)
 	}
