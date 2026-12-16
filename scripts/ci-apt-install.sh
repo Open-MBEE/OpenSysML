@@ -80,6 +80,7 @@ fi
 seed_cache() {
   ((${#seeded[@]} == 0)) || sudo cp "${seeded[@]}" "$archives"/
 }
+seed_cache
 
 # A fetch answered 404 when the lists name an archive the mirror asked does not hold: the index moved
 # on, or security.ubuntu.com's round-robin answered from a host behind the one the lists came from.
@@ -91,9 +92,15 @@ refresh_lists() {
   local left=$((deadline - SECONDS))
   ((left > 0)) || return 0
   echo "a mirror answered 404; refreshing the package lists before the next attempt" >&2
+  # The archives the failed attempt did fetch are held aside, out of reach of docker-clean.
+  local held fetched=()
+  held=$(mktemp -d)
+  mapfile -t fetched < <(find "$archives" -maxdepth 1 -name '*.deb' -printf '%f\n')
+  ((${#fetched[@]} == 0)) || sudo cp "${fetched[@]/#/$archives/}" "$held"/
   sudo timeout --kill-after=10s $((left < budget ? left : budget)) env LC_ALL=C apt-get "${acquire[@]}" "${cache[@]}" \
     update -o APT::Update::Error-Mode=any || echo "apt-get update failed; retrying against the lists as they are" >&2
-  seed_cache
+  ((${#fetched[@]} == 0)) || sudo cp "${fetched[@]/#/$held/}" "$archives"/
+  sudo rm -rf "$held"
 }
 
 # run_apt <per-attempt bound in seconds> <apt-get arguments>...
@@ -109,6 +116,7 @@ run_apt() {
     status=0
     sudo timeout --kill-after=10s $((left < bound ? left : bound)) env LC_ALL=C apt-get "${acquire[@]}" "${cache[@]}" "$@" 2>&1 |
       tee "$update_log" || status=$?
+    [[ $verb != update ]] || seed_cache
     ((status == 0)) && return 0
     echo "apt-get $verb failed (attempt $attempt of 3)" >&2
     # apt's own exit, not a timeout: the lists it could fetch are complete, so the failure can be judged.
@@ -129,7 +137,6 @@ run_apt() {
 # so the stall would only surface later, in install, against stale lists.
 fetch_online() {
   run_apt "$budget" update -o APT::Update::Error-Mode=any || return 1
-  seed_cache
   # Archives are fetched in bounded, resumed attempts (Octave is ~200 MB) so a slow mirror
   # gives way to the next; dpkg, which must not be interrupted, then runs on local files.
   run_apt "$fetch" install -y --download-only "${options[@]}" "${packages[@]}"
