@@ -203,6 +203,18 @@ func isWordLiteral(lit string) bool {
 // collectModelFiles returns the root's model files as sorted slash-separated
 // paths relative to the root directory. A missing root yields none, so the tool
 // runs before the optional corpora are downloaded.
+// ReadEvidence returns the text of a file the census cites: a path under the
+// repository, or the name of a library this build bundles.
+func ReadEvidence(repo, path string) ([]byte, error) {
+	for _, root := range evidenceRoots {
+		if root.Bundled && strings.HasPrefix(path, root.Dir+"/") {
+			return libs.BundledSource().Read(path)
+		}
+	}
+	// #nosec G304 -- citations are repository-relative paths the census generated.
+	return os.ReadFile(filepath.Join(repo, filepath.FromSlash(path)))
+}
+
 // open returns the model files of the root, sorted and relative to its Dir,
 // and the function that reads one of them.
 func (root corpusRoot) open(repo string) ([]string, func(rel string) ([]byte, error), error) {
