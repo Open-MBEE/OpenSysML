@@ -135,7 +135,9 @@ nothing about KerML Rationals and were not consulted.
 - **SMT** (`internal/exec/solve`). The encoding was always exact; now the evaluator is too for
   Integer and Rational arithmetic, so replay (`solve/replay.go`) replays it exactly and only
   arithmetic a binary64 Real takes part in is replayed, and marked rounded (`Query.Rounded`,
-  `RoundingSound`), as binary64. A declared `Real` variable is binary64 (`Var.Binary64`).
+  `RoundingSound`), as binary64. A declared `Real` variable uses binary64
+  arithmetic (`Var.Binary64`). During witness replay a pinned scalar keeps its exact
+  comparison value. A free Real witness still has to satisfy the query after rounding.
 - **Compiled calcs** (`internal/translate/codegen/rational.go`, `sysml -compile`). Compiled code
   holds numbers as `int64` and binary64, so it compiles exact Rational arithmetic only where one
   binary64 rounding gives the exact answer: constants are folded exactly, a single operation over
