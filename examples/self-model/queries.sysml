@@ -22,7 +22,7 @@ package OpenSysMLQueries {
     part def QueryLibrary :> CodeUnit {
         attribute :>> goPackage = "internal/workspace/libs";
         attribute libraryFile : String =
-            "internal/workspace/libs/stdlib/OpenSysML Libraries/DocumentQueries.sysml";
+            "OpenSysML Libraries/DocumentQueries.sysml";
         attribute libraryPackage : String = "DocumentQueries";
         attribute queryBase : String = "DocumentQueries::Query";
         attribute normative : Boolean = false;

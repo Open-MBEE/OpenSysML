@@ -125,55 +125,55 @@ func TestResolveFollowsTheLibraryRootOpenSysMLLoads(t *testing.T) {
 	}
 }
 
-// Without an override OpenSysML judges by the libraries embedded in this build,
-// so a -repo naming a checkout whose libraries hold other text is refused: the
-// reference would otherwise be handed one text while OpenSysML loaded another.
-// Naming that checkout's root in the override is what makes both load its text.
-func TestResolveRefusesACheckoutWhoseLibrariesDiffer(t *testing.T) {
-	validator := func(repo string) string {
-		path := filepath.Join(repo, "validate-sysml-batch")
-		if err := os.WriteFile(path, []byte("#!/bin/sh\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module github.com/Open-MBEE/OpenSysML\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		return path
+// Without an override the directory handed over is written from the libraries
+// this build bundles, so an edited or added file there never reaches the reference.
+func TestResolveHandsOverTheLibrariesThisBuildBundles(t *testing.T) {
+	repo := t.TempDir()
+	validator := filepath.Join(repo, "validate-sysml-batch")
+	if err := os.WriteFile(validator, []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module github.com/Open-MBEE/OpenSysML\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
 	clearLibraryOverride(t)
-
-	edited := t.TempDir()
-	bundled := filepath.Join(edited, filepath.FromSlash(defaultLibraries))
+	bundled := filepath.Join(repo, filepath.FromSlash(defaultLibraries))
 	copyLoadedLibraries(t, bundled)
-	first := readFile(t, filepath.Join(bundled, "StateMachines.sysml"))
-	if err := os.WriteFile(filepath.Join(bundled, "StateMachines.sysml"), []byte(first+"// edited\n"), 0o644); err != nil {
+	edited := filepath.Join(bundled, "StateMachines.sysml")
+	want := readFile(t, edited)
+	if err := os.WriteFile(edited, []byte(want+"// edited\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	opts := options{repo: edited, validator: validator(edited), log: io.Discard}
-	err := opts.resolve()
-	if err == nil || !strings.Contains(err.Error(), "differ from the ones this build loads (StateMachines.sysml)") {
-		t.Errorf("resolve() over an edited library = %v, want a refusal naming the file", err)
-	}
-
-	added := t.TempDir()
-	bundled = filepath.Join(added, filepath.FromSlash(defaultLibraries))
-	copyLoadedLibraries(t, bundled)
-	if err := os.WriteFile(filepath.Join(bundled, "Extra.sysml"), []byte("library package Extra;\n"), 0o644); err != nil {
+	added := filepath.Join(bundled, "Extra.sysml")
+	if err := os.WriteFile(added, []byte("library package Extra;\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	opts = options{repo: added, validator: validator(added), log: io.Discard}
-	err = opts.resolve()
-	if err == nil || !strings.Contains(err.Error(), "differ from the ones this build loads (Extra.sysml)") {
-		t.Errorf("resolve() over an added library = %v, want a refusal naming the file", err)
-	}
 
-	t.Setenv(libs.LibraryPathEnvVar, filepath.Join(edited, filepath.FromSlash(bundledLibraryRoot)))
-	opts = options{repo: edited, validator: validator(edited), log: io.Discard}
+	opts := options{repo: repo, validator: validator, log: io.Discard}
 	if err := opts.resolve(); err != nil {
-		t.Fatalf("resolve() with that checkout's root as the override: %v", err)
+		t.Fatal(err)
 	}
-	if want := filepath.Join(edited, filepath.FromSlash(defaultLibraries)); opts.libraries != want {
-		t.Errorf("libraries = %s, want %s", opts.libraries, want)
+	if opts.libraries != bundled {
+		t.Errorf("libraries = %s, want %s", opts.libraries, bundled)
+	}
+	if got := readFile(t, edited); got != want {
+		t.Error("an edited library file was handed over as edited")
+	}
+	if _, err := os.Stat(added); !os.IsNotExist(err) {
+		t.Errorf("a file this build does not bundle was left in the directory handed over (%v)", err)
+	}
+	loaded := 0
+	for _, name := range libs.BundledSource().List() {
+		if strings.HasPrefix(name, openSysMLLibraries+"/") {
+			loaded++
+		}
+	}
+	files, err := collectFiles(repo, corpusRoot{Name: librariesInput, Dir: defaultLibraries})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != loaded {
+		t.Errorf("the directory holds %d model files, this build bundles %d", len(files), loaded)
 	}
 }
 
@@ -200,13 +200,6 @@ func TestResolveRefusesLibrariesOutsideTheRepository(t *testing.T) {
 	err := opts.resolve()
 	if err == nil || !strings.Contains(err.Error(), "outside the repository") {
 		t.Errorf("resolve() = %v, want a refusal naming the repository", err)
-	}
-
-	clearLibraryOverride(t)
-	opts = options{repo: repo, validator: validator, log: io.Discard}
-	err = opts.resolve()
-	if err == nil || !strings.Contains(err.Error(), "library directory not found") {
-		t.Errorf("resolve() without the bundled libraries = %v, want it to name the missing directory", err)
 	}
 }
 

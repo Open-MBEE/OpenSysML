@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
+	"github.com/Open-MBEE/OpenSysML/tools/referee/diff"
 )
 
 func TestCorpusShape(t *testing.T) {
@@ -62,7 +63,9 @@ func testToolchain(t *testing.T) Toolchain {
 	pilot := filepath.Join(root, "build", "pilot-sysml-validator", "validate-sysml-batch")
 	if _, err := os.Stat(pilot); err == nil {
 		tc.Pilot = pilot
-		tc.PilotLibrary = filepath.Join(root, "internal", "workspace", "libs", "stdlib", "OpenSysML Libraries")
+		if tc.PilotLibrary, err = diff.BundledLibraries(root); err != nil {
+			t.Fatal(err)
+		}
 	} else if os.Getenv("OPENSYSML_REQUIRE_PILOT_VALIDATOR") != "" {
 		t.Fatalf("the pilot validator is required: %v", err)
 	}

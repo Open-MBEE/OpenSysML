@@ -548,7 +548,7 @@ package OpenSysMLSurfaces {
     part def DocumentPlanner :> CodeUnit {
         attribute :>> goPackage = "internal/ir/docplan";
         attribute libraryFile : String =
-            "internal/workspace/libs/stdlib/OpenSysML Libraries/DocumentQueries.sysml";
+            "OpenSysML Libraries/DocumentQueries.sysml";
         attribute immutablePlans : Boolean = true;
         attribute contentKinds : String = "section, paragraph, table, list, definitions, formula, diagram, image";
         attribute runKinds : String = "span, link, ref";

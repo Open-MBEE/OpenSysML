@@ -1157,8 +1157,8 @@ func TestSelfModelIdentityMatchesImplementation(t *testing.T) {
 	if !ok {
 		t.Fatal("identity.sysml names no identity library file")
 	}
-	if _, err := os.Stat(filepath.Join("..", file)); err != nil {
-		t.Errorf("identity.sysml points at %s, which does not exist", file)
+	if _, err := libs.EmbeddedSource().Read(file); err != nil {
+		t.Errorf("identity.sysml points at %s, which is not bundled: %v", file, err)
 	}
 
 	if level := (passidentity.MetadataPass{}).Level(); level != passes.LevelConstraint {
@@ -1184,8 +1184,8 @@ func TestSelfModelDocumentPathMatchesImplementation(t *testing.T) {
 	if !ok {
 		t.Fatal("surfaces.sysml names no document library file")
 	}
-	if _, err := os.Stat(filepath.Join("..", file)); err != nil {
-		t.Errorf("surfaces.sysml points at %s, which does not exist", file)
+	if _, err := libs.EmbeddedSource().Read(file); err != nil {
+		t.Errorf("surfaces.sysml points at %s, which is not bundled: %v", file, err)
 	}
 }
 

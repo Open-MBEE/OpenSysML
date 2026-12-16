@@ -1,8 +1,7 @@
 # NPR7120 library — design
 
-Status: **implemented.** `internal/workspace/libs/stdlib/OpenSysML Libraries/NPR7120.sysml` —
-maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and vendored here pinned by
-`scripts/extension-libraries-pin.sh` — is bundled with the other OpenSysML extensions, enters the
+Status: **implemented.** `OpenSysML Libraries/NPR7120.sysml` —
+maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and bundled from its Go module at the version `go.mod` requires — is bundled with the other OpenSysML extensions, enters the
 same conformance, strict-notation and snapshot gates, and is exercised by
 `examples/npr7120-demo/npr7120-demo.sysml` (`TestExamplesAnalyseCleanly`). It builds on the
 [NPR7123 library](npr7123-library.md), whose life-cycle phases and key decision points it fills in.

@@ -48,7 +48,7 @@ func TestProvenanceStatesTheLibrariesTheBridgeReads(t *testing.T) {
 			libraries = &current.Inputs[i]
 		}
 	}
-	if libraries == nil || libraries.Dir != "internal/workspace/libs/stdlib/OpenSysML Libraries" || libraries.Origin != baseline.OriginOurs || libraries.Files == 0 || libraries.Digest == "" {
+	if libraries == nil || libraries.Dir != "build/extension-libraries/OpenSysML Libraries" || libraries.Origin != baseline.OriginOurs || libraries.Files == 0 || libraries.Digest == "" {
 		t.Fatalf("want the %q input at the bundled libraries with files and a digest, got %+v", diff.LibrariesInput, current.Inputs)
 	}
 }

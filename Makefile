@@ -615,11 +615,11 @@ test-short: stdlib-snapshot ## Run Go tests without race detection
 	go test -v ./...
 	go test -C $(TOOLS_DIR) -v ./...
 
-extension-libraries-check: ## Check the vendored extension libraries match their upstream pin
+extension-libraries-check: ## Check both Go modules require the extension libraries at one version and nothing is copied here
 	./scripts/sync-extension-libraries.sh --check
 
-extension-libraries-sync: ## Re-vendor the extension libraries from the pinned upstream commit
-	./scripts/sync-extension-libraries.sh
+extension-libraries-sync: ## Require the extension libraries at REF (a commit, branch or tag) in both Go modules
+	./scripts/sync-extension-libraries.sh --ref $(REF)
 
 textmate-grammars-check: ## Check Open-MBEE/sysml-v2-textmate (the grammar repository GitHub Linguist vendors) carries the committed TextMate grammars
 	./scripts/sync-textmate-grammars.sh --check
@@ -627,12 +627,12 @@ textmate-grammars-check: ## Check Open-MBEE/sysml-v2-textmate (the grammar repos
 textmate-grammars-publish: ## Publish the committed TextMate grammars to Open-MBEE/sysml-v2-textmate (needs GITHUB_TOKEN; the release pipeline runs this)
 	./scripts/sync-textmate-grammars.sh --publish
 
-extension-libraries-pin-check: stdlib-snapshot ## After moving the extension-library pin: every Java-free gate the full tier runs over the vendored libraries
+extension-libraries-pin-check: stdlib-snapshot ## After moving the extension-library pin: every Java-free gate the full tier runs over the bundled libraries
 	./scripts/sync-extension-libraries.sh --check
 	go test -count=1 ./tests/hygiene -run 'TestEngineContract'
 	go test -C $(TOOLS_DIR) -count=1 ./referee/diff ./referee/apijson -run 'TestCommittedBaselineStatesThisRepositorysProvenance|TestProvenance'
 	go test -count=1 ./internal/frontend/repl ./internal/workspace/libs ./internal/ir/queryplan ./internal/doc/queryexec
-	@echo "✓ the vendored extension libraries pass every pin gate"
+	@echo "✓ the bundled extension libraries pass every pin gate"
 
 # The snapshot of the bundled library every binary embeds is generated, not
 # committed: each build and test target writes it first, into the directory
