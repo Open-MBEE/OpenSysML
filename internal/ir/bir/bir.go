@@ -1,0 +1,601 @@
+// Package bir is the closed behavior IR: the lowered action and state machine graphs as
+// tables whose every reference is an index into a table of the same artifact.
+package bir
+
+// Version is the version of the canonical form this package writes and reads.
+const Version = 1
+
+// The kinds of artifact.
+const (
+	KindAction       = "action"
+	KindStateMachine = "stateMachine"
+)
+
+// ElementRef is the 1-based position of a record of Artifact.Elements; 0 names none.
+type ElementRef uint32
+
+// ScopeRef is the 1-based position of a record of Artifact.Scopes; 0 names none.
+type ScopeRef uint32
+
+// FlowRef is the 1-based position of a record of Artifact.Flows; 0 names none.
+type FlowRef uint32
+
+// NodeID is the 1-based position of a node in its flow's Nodes; 0 names none.
+type NodeID uint32
+
+// ExprID is the 1-based position of an expression in its own table; 0 names none.
+type ExprID uint32
+
+// StateID, RegionID, PseudoID, TransitionID, EntryID and TerminateID are 1-based positions
+// in the machine's States, Regions, Pseudostates, Transitions, EntryTransitions and Terminates.
+type (
+	StateID      uint32
+	RegionID     uint32
+	PseudoID     uint32
+	TransitionID uint32
+	EntryID      uint32
+	TerminateID  uint32
+)
+
+// ExprRef names one expression: the 1-based position of its table in
+// Artifact.Expressions and its 1-based position in that table.
+type ExprRef struct {
+	Table uint32 `json:"table"`
+	ID    uint32 `json:"id"`
+}
+
+// The kinds of vertex a VertexRef names.
+const (
+	VertexState       = "state"
+	VertexPseudostate = "pseudostate"
+	VertexTerminate   = "terminate"
+)
+
+// VertexRef names a vertex of the machine: a state, a pseudostate or a terminate
+// action by its 1-based position in the table Kind names.
+type VertexRef struct {
+	Kind  string `json:"kind"`
+	Index uint32 `json:"index"`
+}
+
+// NodeRef names a node of a flow of the artifact.
+type NodeRef struct {
+	Flow FlowRef `json:"flow"`
+	Node NodeID  `json:"node"`
+}
+
+// EdgeRef names a succession: the node it leaves and its 1-based position among that node's.
+type EdgeRef struct {
+	Node NodeID `json:"node"`
+	Edge uint32 `json:"edge"`
+}
+
+// Artifact is one lowered behavior in closed form.
+type Artifact struct {
+	Version int    `json:"version"`
+	Kind    string `json:"kind"`
+	// Root is the flow an action artifact runs; 0 for a state machine, which runs Machine.
+	Root        FlowRef   `json:"root,omitempty"`
+	Elements    []Element `json:"elements"`
+	Scopes      []Scope   `json:"scopes"`
+	Expressions [][]Expr  `json:"expressions"`
+	Flows       []Flow    `json:"flows"`
+	Machine     *Machine  `json:"machine,omitempty"`
+}
+
+// Element is a model element a record names: what name resolution answered at lowering.
+type Element struct {
+	Name          string `json:"name,omitempty"`
+	QualifiedName string `json:"qualifiedName,omitempty"`
+	Kind          string `json:"kind"`
+	Keyword       string `json:"keyword,omitempty"`
+}
+
+// Scope is a namespace names written in a record resolve in.
+type Scope struct {
+	Owner     ElementRef `json:"owner,omitempty"`
+	Parent    ScopeRef   `json:"parent,omitempty"`
+	BodyLocal bool       `json:"bodyLocal,omitempty"`
+}
+
+// Origin names a record the way a message or a trace does.
+type Origin struct {
+	Path    string `json:"path,omitempty"`
+	Element string `json:"element,omitempty"`
+	Kind    string `json:"kind,omitempty"`
+	Name    string `json:"name,omitempty"`
+}
+
+// Name is a name as written with the element lowering resolved it to, 0 where only a run can tell.
+type Name struct {
+	Name    string     `json:"name,omitempty"`
+	Element ElementRef `json:"element,omitempty"`
+}
+
+// Expr is one lowered expression; Args, Result and the table they index are its own table's.
+type Expr struct {
+	Kind     string   `json:"kind"`
+	Op       string   `json:"op,omitempty"`
+	Bracket  bool     `json:"bracket,omitempty"`
+	Global   bool     `json:"global,omitempty"`
+	Receiver bool     `json:"receiver,omitempty"`
+	Applied  bool     `json:"applied,omitempty"`
+	Args     []ExprID `json:"args,omitempty"`
+	Named    []Name   `json:"named,omitempty"`
+	Ref      *Name    `json:"ref,omitempty"`
+	Path     []Name   `json:"path,omitempty"`
+	Chain    []Name   `json:"chain,omitempty"`
+	Params   []Name   `json:"params,omitempty"`
+	Result   ExprID   `json:"result,omitempty"`
+	Locals   int      `json:"locals,omitempty"`
+	// Bool is the value of a Boolean literal; Text a numeric literal as written or a string's text.
+	Bool  *bool    `json:"bool,omitempty"`
+	Text  string   `json:"text,omitempty"`
+	Scope ScopeRef `json:"scope,omitempty"`
+}
+
+// Multiplicity is a declared multiplicity, its bounds as expressions.
+type Multiplicity struct {
+	Lower *ExprRef `json:"lower,omitempty"`
+	Upper *ExprRef `json:"upper,omitempty"`
+	Range bool     `json:"range,omitempty"`
+}
+
+// Feature is a parameter or attribute a flow, a node, a state or a behavior declares.
+type Feature struct {
+	Name      string     `json:"name,omitempty"`
+	Direction string     `json:"direction,omitempty"`
+	IsResult  bool       `json:"isResult,omitempty"`
+	Type      string     `json:"type,omitempty"`
+	Value     *ExprRef   `json:"value,omitempty"`
+	Binding   bool       `json:"binding,omitempty"`
+	Optional  bool       `json:"optional,omitempty"`
+	Element   ElementRef `json:"element,omitempty"`
+	Scope     ScopeRef   `json:"scope,omitempty"`
+	Shadowed  bool       `json:"shadowed,omitempty"`
+	// DeclaredIn is the scope an inherited attribute of a machine was written in.
+	DeclaredIn ScopeRef `json:"declaredIn,omitempty"`
+}
+
+// Flow is one action graph: a root action, a nested flow, a block's flow or a deferred body.
+type Flow struct {
+	Scope ScopeRef `json:"scope,omitempty"`
+	// Expressions is the 1-based position of the table the flow's own records index.
+	Expressions   uint32       `json:"expressions,omitempty"`
+	Attributes    []Feature    `json:"attributes,omitempty"`
+	Parameters    []Feature    `json:"parameters,omitempty"`
+	Nodes         []Node       `json:"nodes"`
+	Initial       NodeID       `json:"initial,omitempty"`
+	Concurrent    []NodeID     `json:"concurrent,omitempty"`
+	Finals        []NodeID     `json:"finals,omitempty"`
+	Bindings      []PinBinding `json:"bindings,omitempty"`
+	OwnBindings   []OwnBinding `json:"ownBindings,omitempty"`
+	ValueBindings []PinBinding `json:"valueBindings,omitempty"`
+	// Enclosing is the flow a nested flow runs under and EnclosingNode its node there.
+	Enclosing        FlowRef      `json:"enclosing,omitempty"`
+	EnclosingNode    uint32       `json:"enclosingNode,omitempty"`
+	Invalid          string       `json:"invalid,omitempty"`
+	Connections      []Connection `json:"connections,omitempty"`
+	UnstatedCaseFlow bool         `json:"unstatedCaseFlow,omitempty"`
+	Inherited        []Inherited  `json:"inherited,omitempty"`
+	Generals         []ScopeRef   `json:"generals,omitempty"`
+}
+
+// Inherited is a declaration a flow's or a machine's content came from besides its own.
+type Inherited struct {
+	Name string   `json:"name,omitempty"`
+	Body ScopeRef `json:"body,omitempty"`
+}
+
+// Node is one node of a flow.
+type Node struct {
+	Kind   string `json:"kind"`
+	Origin Origin `json:"origin"`
+	// DeclaredIn is the scope of the general's body an inherited node was written in.
+	DeclaredIn   ScopeRef        `json:"declaredIn,omitempty"`
+	Edges        []Edge          `json:"edges,omitempty"`
+	Multiplicity *Multiplicity   `json:"multiplicity,omitempty"`
+	Flows        []ObjectFlow    `json:"flows,omitempty"`
+	Body         []Statement     `json:"body,omitempty"`
+	Features     []Feature       `json:"features,omitempty"`
+	Scope        ScopeRef        `json:"scope,omitempty"`
+	Accept       *Accept         `json:"accept,omitempty"`
+	Subflow      *Subflow        `json:"subflow,omitempty"`
+	StatementRun bool            `json:"statementRun,omitempty"`
+	Order        *StatementOrder `json:"order,omitempty"`
+	BlockNodes   []NodeRef       `json:"blockNodes,omitempty"`
+	Performs     *PerformedType  `json:"performs,omitempty"`
+	MergedType   *PerformedType  `json:"mergedType,omitempty"`
+}
+
+// Edge is one succession out of a node.
+type Edge struct {
+	Target             NodeID        `json:"target,omitempty"`
+	Guard              *ExprRef      `json:"guard,omitempty"`
+	Implicit           bool          `json:"implicit,omitempty"`
+	DeclaredIn         ScopeRef      `json:"declaredIn,omitempty"`
+	Probability        *ExprRef      `json:"probability,omitempty"`
+	Name               string        `json:"name,omitempty"`
+	SourceMultiplicity *Multiplicity `json:"sourceMultiplicity,omitempty"`
+	TargetMultiplicity *Multiplicity `json:"targetMultiplicity,omitempty"`
+	DeclaredOrder      bool          `json:"declaredOrder,omitempty"`
+	Carries            bool          `json:"carries,omitempty"`
+	Gated              bool          `json:"gated,omitempty"`
+	Gate               *EdgeRef      `json:"gate,omitempty"`
+	Else               bool          `json:"else,omitempty"`
+}
+
+// ObjectFlow is one object flow out of a node.
+type ObjectFlow struct {
+	Name       string   `json:"name,omitempty"`
+	SourcePin  string   `json:"sourcePin,omitempty"`
+	TargetPin  string   `json:"targetPin,omitempty"`
+	Target     NodeID   `json:"target,omitempty"`
+	Kind       string   `json:"kind"`
+	Implicit   bool     `json:"implicit,omitempty"`
+	DeclaredIn ScopeRef `json:"declaredIn,omitempty"`
+	Gated      bool     `json:"gated,omitempty"`
+	Gate       *EdgeRef `json:"gate,omitempty"`
+}
+
+// Trigger is what an accept or a transition waits for.
+type Trigger struct {
+	// Kind is "accept", "call", "change", "after" or "at".
+	Kind string `json:"kind"`
+	// Signal is the accepted type's name as written.
+	Signal  string   `json:"signal,omitempty"`
+	Subsets *ExprRef `json:"subsets,omitempty"`
+	Payload string   `json:"payload,omitempty"`
+	// Operation is the operation a call trigger names, Parameters the argument names it declares.
+	Operation  string   `json:"operation,omitempty"`
+	Parameters []string `json:"parameters,omitempty"`
+	// Expr is a change trigger's condition or a timed one's time.
+	Expr *ExprRef `json:"expr,omitempty"`
+}
+
+// Accept is the message a node waits for.
+type Accept struct {
+	ParamName string     `json:"paramName,omitempty"`
+	ViaPort   string     `json:"viaPort,omitempty"`
+	ViaSelf   bool       `json:"viaSelf,omitempty"`
+	Trigger   *Trigger   `json:"trigger,omitempty"`
+	Scope     ScopeRef   `json:"scope,omitempty"`
+	Keeper    bool       `json:"keeper,omitempty"`
+	Payload   ElementRef `json:"payload,omitempty"`
+}
+
+// Subflow is the flow a node's own members state.
+type Subflow struct {
+	Flow     FlowRef `json:"flow,omitempty"`
+	Error    string  `json:"error,omitempty"`
+	Deferred bool    `json:"deferred,omitempty"`
+}
+
+// PerformedType is an action invocation inherited through action-node redefinition.
+type PerformedType struct {
+	Target   string   `json:"target,omitempty"`
+	Referrer string   `json:"referrer,omitempty"`
+	Scope    ScopeRef `json:"scope,omitempty"`
+}
+
+// StatementOrder is the order metadata of a body: which statements keep their place,
+// which pairs depend on, share with or precede each other, and which are skipped.
+type StatementOrder struct {
+	Fixed     []bool   `json:"fixed,omitempty"`
+	Dependent [][]bool `json:"dependent,omitempty"`
+	Shared    [][]bool `json:"shared,omitempty"`
+	Before    [][]bool `json:"before,omitempty"`
+	Skipped   []bool   `json:"skipped,omitempty"`
+	Sequenced bool     `json:"sequenced,omitempty"`
+}
+
+// Block is the statements of a branch, a loop body or an inline body.
+type Block struct {
+	Statements []Statement     `json:"statements,omitempty"`
+	Order      *StatementOrder `json:"order,omitempty"`
+	Scope      ScopeRef        `json:"scope,omitempty"`
+	Flow       FlowRef         `json:"flow,omitempty"`
+	Own        bool            `json:"own,omitempty"`
+	Stated     bool            `json:"stated,omitempty"`
+}
+
+// AssignTarget is a chain an assignment or a binding walks to the object it writes.
+type AssignTarget struct {
+	Base  *ExprRef `json:"base,omitempty"`
+	Steps []string `json:"steps,omitempty"`
+	Text  string   `json:"text,omitempty"`
+}
+
+// The kinds of statement.
+const (
+	StmtAssert       = "assert"
+	StmtAssign       = "assign"
+	StmtBlock        = "block"
+	StmtDeclare      = "declare"
+	StmtDeclareUsage = "declareUsage"
+	StmtEffect       = "effect"
+	StmtIf           = "if"
+	StmtLoop         = "loop"
+	StmtReturn       = "return"
+	StmtSend         = "send"
+	StmtUnsupported  = "unsupported"
+)
+
+// Statement is one lowered statement; Kind says which of the fields below it states.
+type Statement struct {
+	Kind  string   `json:"kind"`
+	Scope ScopeRef `json:"scope,omitempty"`
+	// Name is a declaration's or an asserted usage's name; Element the element it declares or asserts.
+	Name    string     `json:"name,omitempty"`
+	Element ElementRef `json:"element,omitempty"`
+	// Value is what an assign, a declare or a return evaluates.
+	Value *ExprRef `json:"value,omitempty"`
+
+	// An assign's target.
+	Target    string        `json:"target,omitempty"`
+	Qualified bool          `json:"qualified,omitempty"`
+	Owner     ElementRef    `json:"owner,omitempty"`
+	Feature   ElementRef    `json:"feature,omitempty"`
+	Chain     *AssignTarget `json:"chain,omitempty"`
+
+	// A declare's flags.
+	Binding  bool `json:"binding,omitempty"`
+	BodyData bool `json:"bodyData,omitempty"`
+	Restated bool `json:"restated,omitempty"`
+
+	// A block's own content, an if's branches and a loop's body.
+	Block *Block `json:"block,omitempty"`
+	Then  *Block `json:"then,omitempty"`
+	Else  *Block `json:"else,omitempty"`
+
+	// An if's or a while loop's condition, an until loop's, and a for loop's parts.
+	Condition       *ExprRef   `json:"condition,omitempty"`
+	Until           *ExprRef   `json:"until,omitempty"`
+	Loop            string     `json:"loop,omitempty"`
+	Variable        string     `json:"variable,omitempty"`
+	VariableElement ElementRef `json:"variableElement,omitempty"`
+	Bound           bool       `json:"bound,omitempty"`
+	Collection      *ExprRef   `json:"collection,omitempty"`
+	BodyAction      ElementRef `json:"bodyAction,omitempty"`
+
+	// An effect: what it does, what a terminate ends and the node or behavior it names.
+	Effect     string   `json:"effect,omitempty"`
+	Terminates string   `json:"terminates,omitempty"`
+	TargetNode NodeID   `json:"targetNode,omitempty"`
+	TargetName string   `json:"targetName,omitempty"`
+	TargetExpr *ExprRef `json:"targetExpr,omitempty"`
+	Started    *ExprRef `json:"started,omitempty"`
+
+	// A send's message and addressing.
+	Message       *ExprRef   `json:"message,omitempty"`
+	TargetElement ElementRef `json:"targetElement,omitempty"`
+	TargetPath    bool       `json:"targetPath,omitempty"`
+	IsVia         bool       `json:"isVia,omitempty"`
+	ViaSelf       bool       `json:"viaSelf,omitempty"`
+	Receiver      string     `json:"receiver,omitempty"`
+	ReceiverPath  bool       `json:"receiverPath,omitempty"`
+	ReceiverExpr  *ExprRef   `json:"receiverExpr,omitempty"`
+
+	// An unsupported construct's description.
+	Description string `json:"description,omitempty"`
+}
+
+// PinBinding is a binding with an end at a node's pin.
+type PinBinding struct {
+	Node            NodeID        `json:"node,omitempty"`
+	Path            []string      `json:"path,omitempty"`
+	Pin             string        `json:"pin,omitempty"`
+	Other           *ExprRef      `json:"other,omitempty"`
+	OtherNode       NodeID        `json:"otherNode,omitempty"`
+	OtherPath       []string      `json:"otherPath,omitempty"`
+	OtherPin        string        `json:"otherPin,omitempty"`
+	OtherChain      *AssignTarget `json:"otherChain,omitempty"`
+	OtherFeature    string        `json:"otherFeature,omitempty"`
+	OtherOwner      ElementRef    `json:"otherOwner,omitempty"`
+	OtherFeatureSym ElementRef    `json:"otherFeatureElement,omitempty"`
+	OtherParameter  string        `json:"otherParameter,omitempty"`
+	Scope           ScopeRef      `json:"scope,omitempty"`
+	Name            string        `json:"name,omitempty"`
+	FromValue       bool          `json:"fromValue,omitempty"`
+}
+
+// OwnBinding is a binding between two features of the action itself.
+type OwnBinding struct {
+	Ends    [2]string   `json:"ends"`
+	In      [2]ScopeRef `json:"in"`
+	Binding Binding     `json:"binding"`
+}
+
+// Binding is a binding connector between two feature paths.
+type Binding struct {
+	Ends         [2]BindingEnd `json:"ends"`
+	Scope        ScopeRef      `json:"scope,omitempty"`
+	Origin       Origin        `json:"origin"`
+	Multiplicity *Multiplicity `json:"multiplicity,omitempty"`
+}
+
+// BindingEnd is one end of a binding.
+type BindingEnd struct {
+	Path         string        `json:"path,omitempty"`
+	Expr         *ExprRef      `json:"expr,omitempty"`
+	Index        *ExprRef      `json:"index,omitempty"`
+	Multiplicity *Multiplicity `json:"multiplicity,omitempty"`
+	Via          []Hop         `json:"via,omitempty"`
+	Default      bool          `json:"default,omitempty"`
+}
+
+// Hop is one feature a binding end reaches through.
+type Hop struct {
+	Feature   string `json:"feature,omitempty"`
+	Anonymous bool   `json:"anonymous,omitempty"`
+}
+
+// Connection is a connector declared in a behavior's body.
+type Connection struct {
+	Ends          []ConnectionEnd `json:"ends,omitempty"`
+	Name          string          `json:"name,omitempty"`
+	Variation     string          `json:"variation,omitempty"`
+	Variant       string          `json:"variant,omitempty"`
+	VariationDecl ElementRef      `json:"variationElement,omitempty"`
+	Owner         string          `json:"owner"`
+	Scope         ScopeRef        `json:"scope,omitempty"`
+}
+
+// ConnectionEnd is one end of a connection.
+type ConnectionEnd struct {
+	Path   string   `json:"path,omitempty"`
+	Target *ExprRef `json:"target,omitempty"`
+	Index  *ExprRef `json:"index,omitempty"`
+}
+
+// Machine is one state machine graph.
+type Machine struct {
+	Scope            ScopeRef          `json:"scope,omitempty"`
+	Expressions      uint32            `json:"expressions,omitempty"`
+	Attributes       []Feature         `json:"attributes,omitempty"`
+	Parallel         bool              `json:"parallel,omitempty"`
+	State            StateID           `json:"state,omitempty"`
+	Initial          StateID           `json:"initial,omitempty"`
+	States           []State           `json:"states"`
+	Regions          []Region          `json:"regions"`
+	Pseudostates     []Pseudostate     `json:"pseudostates"`
+	Terminates       []Terminate       `json:"terminates"`
+	Transitions      []Transition      `json:"transitions"`
+	EntryTransitions []EntryTransition `json:"entryTransitions"`
+	StateOrder       []StateID         `json:"stateOrder,omitempty"`
+	PseudoOrder      []PseudoID        `json:"pseudoOrder,omitempty"`
+	CompositeOrder   []StateID         `json:"compositeOrder,omitempty"`
+	TopRegions       []RegionID        `json:"topRegions,omitempty"`
+	BodyEntries      []EntryID         `json:"bodyEntries,omitempty"`
+	RunToCompletion  *RunToCompletion  `json:"runToCompletion,omitempty"`
+	Connections      []Connection      `json:"connections,omitempty"`
+	Inherited        []Inherited       `json:"inherited,omitempty"`
+}
+
+// RunToCompletion is the run-to-completion setting a state or the machine declares.
+type RunToCompletion struct {
+	Value      *ExprRef `json:"value,omitempty"`
+	ValueScope ScopeRef `json:"valueScope,omitempty"`
+	ValueOwner StateID  `json:"valueOwner,omitempty"`
+	Scope      StateID  `json:"scope,omitempty"`
+}
+
+// State is one state of a machine.
+type State struct {
+	Origin          Origin           `json:"origin"`
+	Parent          StateID          `json:"parent,omitempty"`
+	Region          RegionID         `json:"region,omitempty"`
+	HiddenRegion    RegionID         `json:"hiddenRegion,omitempty"`
+	Regions         []RegionID       `json:"regions,omitempty"`
+	Hidden          bool             `json:"hidden,omitempty"`
+	Parallel        bool             `json:"parallel,omitempty"`
+	Completing      bool             `json:"completing,omitempty"`
+	Initial         bool             `json:"initial,omitempty"`
+	Scope           ScopeRef         `json:"scope,omitempty"`
+	Entry           []Behavior       `json:"entry,omitempty"`
+	Do              []Behavior       `json:"do,omitempty"`
+	Exit            []Behavior       `json:"exit,omitempty"`
+	Attributes      []Feature        `json:"attributes,omitempty"`
+	RunToCompletion *RunToCompletion `json:"runToCompletion,omitempty"`
+	Transitions     []TransitionID   `json:"transitions,omitempty"`
+	Entries         []EntryID        `json:"entries,omitempty"`
+}
+
+// Region is one region of a machine.
+type Region struct {
+	Origin  Origin     `json:"origin"`
+	Owner   StateID    `json:"owner,omitempty"`
+	Initial StateID    `json:"initial,omitempty"`
+	State   StateID    `json:"state,omitempty"`
+	Forks   []PseudoID `json:"forks,omitempty"`
+	Entries []EntryID  `json:"entries,omitempty"`
+}
+
+// Pseudostate is one fork or join of a machine.
+type Pseudostate struct {
+	Origin      Origin         `json:"origin"`
+	Owner       StateID        `json:"owner,omitempty"`
+	Region      RegionID       `json:"region,omitempty"`
+	Fork        *ForkPlan      `json:"fork,omitempty"`
+	Join        *JoinPlan      `json:"join,omitempty"`
+	Transitions []TransitionID `json:"transitions,omitempty"`
+}
+
+// ForkPlan is the branch a fork takes into each region, in region order.
+type ForkPlan struct {
+	Owner    StateID      `json:"owner,omitempty"`
+	Branches []PlanBranch `json:"branches,omitempty"`
+}
+
+// JoinPlan is the region each segment into a join arrives from, in transition order.
+type JoinPlan struct {
+	Owner    StateID      `json:"owner,omitempty"`
+	Branches []PlanBranch `json:"branches,omitempty"`
+}
+
+// PlanBranch pairs a region with the transition that enters or leaves it.
+type PlanBranch struct {
+	Region     RegionID     `json:"region"`
+	Transition TransitionID `json:"transition"`
+}
+
+// Terminate is one terminate action a machine's state declares.
+type Terminate struct {
+	Name        string         `json:"name,omitempty"`
+	Owner       StateID        `json:"owner,omitempty"`
+	Behavior    *Behavior      `json:"behavior,omitempty"`
+	Completion  StateID        `json:"completion,omitempty"`
+	Transitions []TransitionID `json:"transitions,omitempty"`
+}
+
+// Behavior is an entry, do, exit, effect or terminate behavior.
+type Behavior struct {
+	Name         string        `json:"name,omitempty"`
+	Body         []Statement   `json:"body,omitempty"`
+	Nodes        []string      `json:"nodes,omitempty"`
+	NodeCounts   []NodeCount   `json:"nodeMultiplicities,omitempty"`
+	Multiplicity *Multiplicity `json:"multiplicity,omitempty"`
+	Scope        ScopeRef      `json:"scope,omitempty"`
+	Owner        StateID       `json:"owner,omitempty"`
+	Features     []Feature     `json:"features,omitempty"`
+	// Block is the 1-based position of the transition whose body the behavior is one step of.
+	Block   TransitionID `json:"block,omitempty"`
+	Stepped bool         `json:"stepped,omitempty"`
+	Ordered bool         `json:"ordered,omitempty"`
+}
+
+// NodeCount is the declared multiplicity of one action node of a behavior's body, by its position in Nodes.
+type NodeCount struct {
+	Node         uint32       `json:"node"`
+	Multiplicity Multiplicity `json:"multiplicity"`
+}
+
+// Transition is one transition of a machine.
+type Transition struct {
+	Origin      Origin     `json:"origin"`
+	Name        string     `json:"name,omitempty"`
+	Source      *VertexRef `json:"source,omitempty"`
+	Target      *VertexRef `json:"target,omitempty"`
+	Owner       StateID    `json:"owner,omitempty"`
+	Trigger     *Trigger   `json:"trigger,omitempty"`
+	Accepted    []string   `json:"accepted,omitempty"`
+	Guard       *ExprRef   `json:"guard,omitempty"`
+	Effect      []Behavior `json:"effect,omitempty"`
+	Via         string     `json:"via,omitempty"`
+	ViaSelf     bool       `json:"viaSelf,omitempty"`
+	Scope       ScopeRef   `json:"scope,omitempty"`
+	BodyScope   ScopeRef   `json:"bodyScope,omitempty"`
+	Probability *ExprRef   `json:"probability,omitempty"`
+	GroupKey    string     `json:"groupKey,omitempty"`
+}
+
+// EntryTransition is an entry a state or region takes when it is entered.
+type EntryTransition struct {
+	Origin     Origin     `json:"origin"`
+	Guard      *ExprRef   `json:"guard,omitempty"`
+	Target     StateID    `json:"target,omitempty"`
+	Via        PseudoID   `json:"via,omitempty"`
+	Effect     []Behavior `json:"effect,omitempty"`
+	Scope      ScopeRef   `json:"scope,omitempty"`
+	SourceText string     `json:"sourceText,omitempty"`
+}

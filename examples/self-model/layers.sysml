@@ -46,6 +46,7 @@ package OpenSysMLLayers {
             doc /* The lowered execution IR, query and document plans, and views. */
             attribute :>> directory = "internal/ir";
             attribute :>> mayImport = "syntax, semantic, ir";
+            part 'internal/ir/bir' : GoPackage;
             part 'internal/ir/docplan' : GoPackage;
             part 'internal/ir/docplan/markup' : GoPackage;
             part 'internal/ir/docplan/markup/markuptest' : GoPackage;

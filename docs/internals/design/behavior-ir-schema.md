@@ -1,0 +1,98 @@
+# The closed behavior IR's canonical form
+
+The form `internal/ir/bir` writes and reads: one lowered action or state machine as tables in
+which every reference is an index into a table of the same document. It is the artifact the
+[embedded target](embedded-target.md#the-closed-behavior-ir) calls `<model>.ir.json` and the
+canonical form the [execution-owned IR](../execution-ir-design.md#canonical-form) takes its
+`GraphID` from. This page states version 1. The Go types in `internal/ir/bir/bir.go` are the
+field-by-field statement of it; a field this page or those types do not state is not in the form.
+
+## What is implemented
+
+- `ActionGraph.Closed` and `StateGraph.Closed` (`internal/ir/lower/closed.go`) write a lowered
+  graph to a `bir.Artifact`; `bir.Encode` gives its bytes, `bir.Decode` reads them back and
+  `bir.Digest` is the graph's id (`ActionGraph.GraphID`, `StateGraph.GraphID`).
+- Two lowerings of one model give the same bytes: `TestCanonicalFormDeterministic` lowers every
+  action and state machine of the execution conformance corpus twice from the text and compares
+  the forms, then decodes each and encodes it again.
+- A field added to a lowered record fails `TestClosedFormClassifiesEveryField` until it is
+  written to the form or recorded as derived, as lowering's working state, or as a span.
+
+What is not implemented yet is listed under [What version 1 does not carry](#what-version-1-does-not-carry).
+
+## Encoding
+
+One JSON document, UTF-8, indented by one space, ending in a newline. Object members are in the
+order the Go types declare them. A member whose value is absent, `false`, `0`, `""` or an empty
+list is left out, except the tables named below, which are always written. `<`, `>` and `&` are
+not escaped.
+
+`version` is `1`. A reader refuses any other version (`bir.VersionError`), a member it does not
+know, text after the document (`bir.ErrMalformed`) and a reference that names no record
+(`bir.RefError`, which gives the reference's path in the document).
+
+`kind` is `action`, with `root` naming the flow the action runs, or `stateMachine`, with
+`machine` holding the machine.
+
+## References
+
+Every reference is the 1-based position of a record in a table; `0`, or an absent member, names
+no record.
+
+| Reference | Indexes |
+|---|---|
+| element | `elements` |
+| scope | `scopes` |
+| flow | `flows` |
+| expression, `{table, id}` | `expressions[table]`, then that table |
+| an expression's `args` and `result` | the table the expression is in |
+| node | `nodes` of the flow the record is in |
+| `{flow, node}` | `nodes` of the flow named |
+| succession, `{node, edge}` | `edges` of that node, in the flow the record is in |
+| state, region, pseudostate, transition, entry transition | the machine's table of that name |
+| vertex, `{kind, index}` | `states`, `pseudostates` or `terminates`, by `kind` |
+
+## Tables
+
+- **`elements`**: the model elements records name, in the order the walk first meets them: the
+  name, the qualified name, the element's kind and its keyword. It is what name resolution
+  answered when the graph was lowered.
+- **`scopes`**: the namespaces names resolve in: the element that owns each, its parent scope,
+  and whether it is the scope of a body-local block. A record's `scope` says where the names
+  its expressions spell were resolved.
+- **`expressions`**: a list of tables. A flow or a machine names the table its own records
+  index; the last table holds the expressions the lowered graph kept only as syntax
+  (multiplicity bounds, connection ends, the event feature an accept subsets). An expression
+  has a `kind` (`int`, `real`, `bool`, `string`, `infinity`, `null`, `ref`, `chain`, `op`,
+  `sequence`, `index`, `collect`, `select`, `invoke`, `construct`, `body`, `metadata`), its
+  operands, the names it reads with the element each resolved to, and a literal's text.
+- **`flows`**: every action graph the artifact reaches: the root, the flow a node's own members
+  state, the flow of a block and a body typed by its own definition, which appears once and is
+  named by the node that performs it. A flow has its nodes in id order; a node has its kind, its
+  origin, its successions, object flows, statements, features, accept, subflow and order metadata.
+- **`machine`**: the states, regions, pseudostates, terminate actions, transitions and entry
+  transitions of a state machine, each a table, with the orders the executor walks them in. A
+  fork's branches are in region order and a join's in transition order.
+
+A statement is one record with a `kind` (`assert`, `assign`, `block`, `declare`,
+`declareUsage`, `effect`, `if`, `loop`, `return`, `send`, `unsupported`) and the members that
+kind states. `unsupported` is a construct lowering could not express; it is in the form so that
+a consumer fails on it by name.
+
+An origin is the record's path, kind word and name, with its element id when it has one.
+
+## What version 1 does not carry
+
+- **Spans, document names and documentation.** The form does not change when a model is
+  reformatted or moved; where a record was written belongs to the trace map.
+- **What is computed from the form**: footprints, the successions into a node, the nodes an
+  object flow leaves, the footprints and steps of transitions.
+- **The content of a declaration a record names.** A `declareUsage`, an asserted usage, a
+  performed type and an anonymous feature a binding reaches through are in the form by name and
+  scope. The features, types and defaults of the elements in `elements` are not in it, so the
+  interpreter cannot yet run from a decoded artifact, and names lowering left to the run are
+  carried as written.
+- **Calculations.** A calculation body is not an artifact kind.
+- **A machine-readable schema, the trace record format and the trace map.**
+
+Each of these is added by a later version of the form; a reader of version 1 refuses it.

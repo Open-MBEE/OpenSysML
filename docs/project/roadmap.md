@@ -2934,6 +2934,15 @@ Go — the Lean decoder of M1L is the first such consumer — so byte-stability 
 criterion: every fixture's IR and trace validate against the schema. This item gates everything
 else in the track.
 
+**Landed so far:** the tables (`internal/ir/bir`), the canonical form at version 1 with its
+encoder, decoder and digest, and the lowering of an action or state machine graph to it,
+byte-stable over the execution conformance corpus
+([the canonical form](../internals/design/behavior-ir-schema.md)). **Remaining:** the content of
+the elements a record names, so that the form is enough to run from; the interpreter entry that
+runs from a decoded artifact, with the corpus and its golden traces through it; calculation
+bodies; the machine-readable schemas of the form, the trace record and the trace map; and the
+written semantics with its rule-to-case table.
+
 ## M1L — a Lean model of the IR, and the replay checker
 
 In a new Open-MBEE repository to be created (generic-named, proposed `behavior-ir.lean`; not inside

@@ -1,0 +1,366 @@
+package bir
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"reflect"
+	"strconv"
+)
+
+// VersionError is the refusal of a form whose version this package does not know.
+type VersionError struct {
+	Got int
+}
+
+func (e *VersionError) Error() string {
+	return "behavior IR version " + strconv.Itoa(e.Got) + " is not version " + strconv.Itoa(Version)
+}
+
+// RefError is a reference that names no record of the artifact, or a table the form requires and lacks.
+type RefError struct {
+	// Path is where the reference stands, as the form spells it (`flows[2].nodes[1].edges[1].target`).
+	Path string
+	// Table is the table the reference indexes, Value what it holds and Size the table's length.
+	Table string
+	Value uint32
+	Size  int
+}
+
+func (e *RefError) Error() string {
+	return fmt.Sprintf("behavior IR: %s names %s %d of %d", e.Path, e.Table, e.Value, e.Size)
+}
+
+// ErrMalformed is the error of a form that is not one JSON value of the artifact's shape.
+var ErrMalformed = errors.New("behavior IR: malformed form")
+
+// Encode is the artifact's canonical form: one JSON document, the same bytes for the same
+// artifact. It fails on an artifact Validate refuses.
+func Encode(a *Artifact) ([]byte, error) {
+	if a == nil {
+		return nil, fmt.Errorf("%w: no artifact", ErrMalformed)
+	}
+	normalize(a)
+	if err := Validate(a); err != nil {
+		return nil, err
+	}
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", " ")
+	if err := enc.Encode(a); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrMalformed, err)
+	}
+	return buf.Bytes(), nil
+}
+
+// Decode reads a canonical form, refusing a version it does not know, a field the
+// form does not state and a reference that names no record.
+func Decode(data []byte) (*Artifact, error) {
+	var probe struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrMalformed, err)
+	}
+	if probe.Version != Version {
+		return nil, &VersionError{Got: probe.Version}
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	a := new(Artifact)
+	if err := dec.Decode(a); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrMalformed, err)
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("%w: text after the artifact", ErrMalformed)
+	}
+	normalize(a)
+	if err := Validate(a); err != nil {
+		return nil, err
+	}
+	return a, nil
+}
+
+// Digest is the first 16 bytes of the SHA-256 of the artifact's canonical form.
+func Digest(a *Artifact) ([16]byte, error) {
+	var id [16]byte
+	data, err := Encode(a)
+	if err != nil {
+		return id, err
+	}
+	sum := sha256.Sum256(data)
+	copy(id[:], sum[:])
+	return id, nil
+}
+
+// normalize gives every table the form requires an empty value where it has none.
+func normalize(a *Artifact) {
+	if a.Elements == nil {
+		a.Elements = []Element{}
+	}
+	if a.Scopes == nil {
+		a.Scopes = []Scope{}
+	}
+	if a.Expressions == nil {
+		a.Expressions = [][]Expr{}
+	}
+	for i := range a.Expressions {
+		if a.Expressions[i] == nil {
+			a.Expressions[i] = []Expr{}
+		}
+	}
+	if a.Flows == nil {
+		a.Flows = []Flow{}
+	}
+	for i := range a.Flows {
+		if a.Flows[i].Nodes == nil {
+			a.Flows[i].Nodes = []Node{}
+		}
+	}
+	if m := a.Machine; m != nil {
+		if m.States == nil {
+			m.States = []State{}
+		}
+		if m.Regions == nil {
+			m.Regions = []Region{}
+		}
+		if m.Pseudostates == nil {
+			m.Pseudostates = []Pseudostate{}
+		}
+		if m.Terminates == nil {
+			m.Terminates = []Terminate{}
+		}
+		if m.Transitions == nil {
+			m.Transitions = []Transition{}
+		}
+		if m.EntryTransitions == nil {
+			m.EntryTransitions = []EntryTransition{}
+		}
+	}
+}
+
+// Validate checks the artifact's version and kind and that every reference names a record.
+func Validate(a *Artifact) error {
+	if a == nil {
+		return fmt.Errorf("%w: no artifact", ErrMalformed)
+	}
+	if a.Version != Version {
+		return &VersionError{Got: a.Version}
+	}
+	switch a.Kind {
+	case KindAction:
+		if a.Root == 0 || a.Machine != nil {
+			return fmt.Errorf("%w: an action artifact has a root flow and no machine", ErrMalformed)
+		}
+	case KindStateMachine:
+		if a.Root != 0 || a.Machine == nil {
+			return fmt.Errorf("%w: a state machine artifact has a machine and no root flow", ErrMalformed)
+		}
+	default:
+		return fmt.Errorf("%w: kind %q", ErrMalformed, a.Kind)
+	}
+	v := &validator{a: a}
+	return v.walk(reflect.ValueOf(a).Elem(), "")
+}
+
+// validator walks an artifact with the flow and the expression table the references in hand index.
+type validator struct {
+	a     *Artifact
+	flow  *Flow
+	table int
+}
+
+var (
+	typeElementRef  = reflect.TypeFor[ElementRef]()
+	typeScopeRef    = reflect.TypeFor[ScopeRef]()
+	typeFlowRef     = reflect.TypeFor[FlowRef]()
+	typeNodeID      = reflect.TypeFor[NodeID]()
+	typeExprID      = reflect.TypeFor[ExprID]()
+	typeStateID     = reflect.TypeFor[StateID]()
+	typeRegionID    = reflect.TypeFor[RegionID]()
+	typePseudoID    = reflect.TypeFor[PseudoID]()
+	typeTransition  = reflect.TypeFor[TransitionID]()
+	typeEntryID     = reflect.TypeFor[EntryID]()
+	typeTerminateID = reflect.TypeFor[TerminateID]()
+)
+
+// limit is the size of the table a reference type indexes and the table's name.
+func (v *validator) limit(t reflect.Type) (int, string, bool) {
+	m := v.a.Machine
+	if m == nil {
+		m = &Machine{}
+	}
+	switch t {
+	case typeElementRef:
+		return len(v.a.Elements), "element", true
+	case typeScopeRef:
+		return len(v.a.Scopes), "scope", true
+	case typeFlowRef:
+		return len(v.a.Flows), "flow", true
+	case typeNodeID:
+		if v.flow == nil {
+			return 0, "node", true
+		}
+		return len(v.flow.Nodes), "node", true
+	case typeExprID:
+		return v.table, "expression", true
+	case typeStateID:
+		return len(m.States), "state", true
+	case typeRegionID:
+		return len(m.Regions), "region", true
+	case typePseudoID:
+		return len(m.Pseudostates), "pseudostate", true
+	case typeTransition:
+		return len(m.Transitions), "transition", true
+	case typeEntryID:
+		return len(m.EntryTransitions), "entry transition", true
+	case typeTerminateID:
+		return len(m.Terminates), "terminate action", true
+	}
+	return 0, "", false
+}
+
+func check(path, table string, value uint32, size int) error {
+	if int64(value) > int64(size) {
+		return &RefError{Path: path, Table: table, Value: value, Size: size}
+	}
+	return nil
+}
+
+// required is check for a reference that must name a record.
+func required(path, table string, value uint32, size int) error {
+	if value == 0 {
+		return &RefError{Path: path, Table: table, Value: value, Size: size}
+	}
+	return check(path, table, value, size)
+}
+
+func (v *validator) walk(val reflect.Value, path string) error {
+	if size, table, ok := v.limit(val.Type()); ok {
+		return check(path, table, uint32(val.Uint()), size) // #nosec G115 -- every reference type is a uint32
+	}
+	switch val.Kind() {
+	case reflect.Pointer:
+		if val.IsNil() {
+			return nil
+		}
+		return v.walk(val.Elem(), path)
+	case reflect.Slice, reflect.Array:
+		for i := range val.Len() {
+			if err := v.walk(val.Index(i), path+"["+strconv.Itoa(i+1)+"]"); err != nil {
+				return err
+			}
+		}
+		return nil
+	case reflect.Struct:
+		return v.walkStruct(val, path)
+	}
+	return nil
+}
+
+func (v *validator) walkStruct(val reflect.Value, path string) error {
+	switch rec := val.Addr().Interface().(type) {
+	case *ExprRef:
+		if err := required(path+".table", "expression table", rec.Table, len(v.a.Expressions)); err != nil {
+			return err
+		}
+		return required(path+".id", "expression", rec.ID, len(v.a.Expressions[rec.Table-1]))
+	case *NodeRef:
+		if err := required(path+".flow", "flow", uint32(rec.Flow), len(v.a.Flows)); err != nil {
+			return err
+		}
+		return required(path+".node", "node", uint32(rec.Node), len(v.a.Flows[rec.Flow-1].Nodes))
+	case *EdgeRef:
+		if v.flow == nil {
+			return &RefError{Path: path + ".node", Table: "node", Value: uint32(rec.Node)}
+		}
+		if err := required(path+".node", "node", uint32(rec.Node), len(v.flow.Nodes)); err != nil {
+			return err
+		}
+		return required(path+".edge", "succession", rec.Edge, len(v.flow.Nodes[rec.Node-1].Edges))
+	case *VertexRef:
+		return v.vertex(rec, path)
+	case *Flow:
+		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.a.Expressions)); err != nil {
+			return err
+		}
+		if err := v.enclosing(rec, path); err != nil {
+			return err
+		}
+		outer := v.flow
+		v.flow = rec
+		defer func() { v.flow = outer }()
+	case *Machine:
+		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.a.Expressions)); err != nil {
+			return err
+		}
+	case *Behavior:
+		for i, count := range rec.NodeCounts {
+			at := path + ".nodeMultiplicities[" + strconv.Itoa(i+1) + "].node"
+			if err := required(at, "behavior node", count.Node, len(rec.Nodes)); err != nil {
+				return err
+			}
+		}
+	}
+	t := val.Type()
+	for i := range t.NumField() {
+		name, _, _ := bytes.Cut([]byte(t.Field(i).Tag.Get("json")), []byte(","))
+		at := string(name)
+		if path != "" {
+			at = path + "." + at
+		}
+		if t == reflect.TypeFor[Artifact]() && t.Field(i).Name == "Expressions" {
+			if err := v.tables(val.Field(i), at); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := v.walk(val.Field(i), at); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// tables walks the expression tables, each expression's operands indexing its own table.
+func (v *validator) tables(tables reflect.Value, path string) error {
+	for i := range tables.Len() {
+		v.table = tables.Index(i).Len()
+		if err := v.walk(tables.Index(i), path+"["+strconv.Itoa(i+1)+"]"); err != nil {
+			return err
+		}
+	}
+	v.table = 0
+	return nil
+}
+
+func (v *validator) vertex(ref *VertexRef, path string) error {
+	m := v.a.Machine
+	if m == nil {
+		return &RefError{Path: path, Table: "vertex", Value: ref.Index}
+	}
+	switch ref.Kind {
+	case VertexState:
+		return required(path+".index", "state", ref.Index, len(m.States))
+	case VertexPseudostate:
+		return required(path+".index", "pseudostate", ref.Index, len(m.Pseudostates))
+	case VertexTerminate:
+		return required(path+".index", "terminate action", ref.Index, len(m.Terminates))
+	}
+	return fmt.Errorf("%w: %s.kind %q", ErrMalformed, path, ref.Kind)
+}
+
+// enclosing checks the node of the enclosing flow a nested flow runs under.
+func (v *validator) enclosing(flow *Flow, path string) error {
+	if flow.Enclosing == 0 {
+		return check(path+".enclosingNode", "node", flow.EnclosingNode, 0)
+	}
+	if err := check(path+".enclosing", "flow", uint32(flow.Enclosing), len(v.a.Flows)); err != nil {
+		return err
+	}
+	return check(path+".enclosingNode", "node", flow.EnclosingNode, len(v.a.Flows[flow.Enclosing-1].Nodes))
+}

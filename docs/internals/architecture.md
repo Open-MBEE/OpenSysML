@@ -444,6 +444,7 @@ Parse + model all behavioral bodies with unified fallback grammar:
 - `eval.go` — Expression evaluation (binary/unary operators, literals, feature references, qualified names, type coercion)
 - Lowering to execution IR lives in `internal/ir/lower/` (`ToActionGraph`, `ToStateGraph`)
 - Graph-local record identity (`NodeID`, `StateID`, …, `Origin`, `GraphID`) is declared in `internal/ir/program/`, which reads no syntax; `lower` assigns it
+- The closed form of a lowered graph (`ActionGraph.Closed`, `StateGraph.Closed`) is tables in `internal/ir/bir/`, which imports no other package of the module; its [canonical form](design/behavior-ir-schema.md) is what `GraphID` digests
 
 **Testing:**
 - **Golden ASTs**: `tests/parser/testdata/parse/` — count in [the measured counts](../project/spec-compliance.md)
