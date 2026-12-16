@@ -189,8 +189,14 @@ type Inherited struct {
 
 // Node is one node of a flow.
 type Node struct {
-	Kind   string `json:"kind"`
+	Kind string `json:"kind"`
+	// Form is how the node was written, finer than Kind; "" for a form no consumer tells apart.
+	Form   string `json:"form,omitempty"`
 	Origin Origin `json:"origin"`
+	// Call is the action the node performs and Expression the inline expression it evaluates.
+	Call       *Call    `json:"call,omitempty"`
+	Expression *ExprRef `json:"expression,omitempty"`
+	CaseNode   bool     `json:"caseNode,omitempty"`
 	// DeclaredIn is the scope of the general's body an inherited node was written in.
 	DeclaredIn   ScopeRef        `json:"declaredIn,omitempty"`
 	Edges        []Edge          `json:"edges,omitempty"`
@@ -206,6 +212,18 @@ type Node struct {
 	BlockNodes   []NodeRef       `json:"blockNodes,omitempty"`
 	Performs     *PerformedType  `json:"performs,omitempty"`
 	MergedType   *PerformedType  `json:"mergedType,omitempty"`
+}
+
+// Call is the action a node or a perform statement names, in the form it was written.
+type Call struct {
+	// Target is the action's name as written; for a chain, its last member.
+	Target string `json:"target,omitempty"`
+	// Chain is the `part.callee` form, whose operand denotes the performer.
+	Chain *ExprRef `json:"chain,omitempty"`
+	// Invoke is the `Callee(...)` form with its arguments.
+	Invoke *ExprRef `json:"invoke,omitempty"`
+	// Referenced says the target is named by reference subsetting, not by typing.
+	Referenced bool `json:"referenced,omitempty"`
 }
 
 // Edge is one succession out of a node.
@@ -365,6 +383,8 @@ type Statement struct {
 	TargetName string   `json:"targetName,omitempty"`
 	TargetExpr *ExprRef `json:"targetExpr,omitempty"`
 	Started    *ExprRef `json:"started,omitempty"`
+	// Call is the action a perform effect names.
+	Call *Call `json:"call,omitempty"`
 
 	// A send's message and addressing.
 	Message       *ExprRef   `json:"message,omitempty"`
@@ -586,7 +606,9 @@ type Transition struct {
 	Scope       ScopeRef   `json:"scope,omitempty"`
 	BodyScope   ScopeRef   `json:"bodyScope,omitempty"`
 	Probability *ExprRef   `json:"probability,omitempty"`
-	GroupKey    string     `json:"groupKey,omitempty"`
+	// Group numbers the transitions that compete for the same occurrences: those with one
+	// trigger key share a number, given in transition order; 0 is the completion group.
+	Group uint32 `json:"group,omitempty"`
 }
 
 // EntryTransition is an entry a state or region takes when it is entered.

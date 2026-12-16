@@ -28,7 +28,8 @@ list is left out, except the tables named below, which are always written. `<`, 
 not escaped.
 
 `version` is `1`. A reader refuses any other version (`bir.VersionError`), a member it does not
-know, text after the document (`bir.ErrMalformed`) and a reference that names no record
+know, one spelled in another case or stated twice, text after the document (`bir.ErrMalformed`)
+and a reference that names no record
 (`bir.RefError`, which gives the reference's path in the document).
 
 `kind` is `action`, with `root` naming the flow the action runs, or `stateMachine`, with
@@ -68,11 +69,16 @@ no record.
   operands, the names it reads with the element each resolved to, and a literal's text.
 - **`flows`**: every action graph the artifact reaches: the root, the flow a node's own members
   state, the flow of a block and a body typed by its own definition, which appears once and is
-  named by the node that performs it. A flow has its nodes in id order; a node has its kind, its
-  origin, its successions, object flows, statements, features, accept, subflow and order metadata.
+  named by the node that performs it. A flow has its nodes in id order; a node has its kind, the
+  form it was written in, its origin, the action it performs (`call`: the name as written, a
+  `part.callee` chain or a `Callee(...)` invocation with its arguments, and whether it is named
+  by reference), its successions, object flows, statements, features, accept, subflow and order
+  metadata.
 - **`machine`**: the states, regions, pseudostates, terminate actions, transitions and entry
   transitions of a state machine, each a table, with the orders the executor walks them in. A
-  fork's branches are in region order and a join's in transition order.
+  fork's branches are in region order and a join's in transition order. A transition's `group`
+  numbers the transitions that compete for the same occurrences, in transition order; `0` is the
+  completion group.
 
 A statement is one record with a `kind` (`assert`, `assign`, `block`, `declare`,
 `declareUsage`, `effect`, `if`, `loop`, `return`, `send`, `unsupported`) and the members that
@@ -89,7 +95,7 @@ An origin is the record's path, kind word and name, with its element id when it 
   object flow leaves, the footprints and steps of transitions.
 - **The content of a declaration a record names.** A `declareUsage`, an asserted usage, a
   performed type and an anonymous feature a binding reaches through are in the form by name and
-  scope. The features, types and defaults of the elements in `elements` are not in it, so the
+  scope, and a performed action by the name its call spells. The features, types and defaults of the elements in `elements` are not in it, so the
   interpreter cannot yet run from a decoded artifact, and names lowering left to the run are
   carried as written.
 - **Calculations.** A calculation body is not an artifact kind.

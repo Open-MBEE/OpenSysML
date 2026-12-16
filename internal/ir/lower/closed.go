@@ -512,12 +512,47 @@ var terminateTargets = [...]string{
 	TerminateOccurrence: "occurrence",
 }
 
+// call closes the action a node or a perform statement names.
+func (c *closer) call(call PerformedCall, ok bool, scope *symbols.Scope) *bir.Call {
+	if !ok {
+		return nil
+	}
+	rec := &bir.Call{Target: ast.QualifiedNameText(call.Target), Referenced: call.Referrer != nil}
+	if call.Chain != nil {
+		rec.Chain = c.tree(call.Chain, scope)
+	}
+	if call.Expr != nil {
+		rec.Invoke = c.tree(call.Expr, scope)
+	}
+	return rec
+}
+
+var nodeForms = [...]string{
+	FormInitial:   "initial",
+	FormFinal:     "final",
+	FormFork:      "fork",
+	FormJoin:      "join",
+	FormMerge:     "merge",
+	FormDecision:  "decision",
+	FormAction:    "action",
+	FormUsage:     "usage",
+	FormLoop:      "loop",
+	FormIf:        "if",
+	FormAssign:    "assign",
+	FormSend:      "send",
+	FormTerminate: "terminate",
+}
+
 func (c *closer) effect(in closedBody, s Effect) bir.Statement {
 	rec := bir.Statement{
 		Kind:       bir.StmtEffect,
 		Scope:      c.scope(s.Scope),
 		Effect:     s.Kind.String(),
 		TargetExpr: c.expr(in, s.TargetExprID, s.TargetExpr, s.Scope),
+	}
+	if s.Kind == EffectPerform {
+		call, ok := StatementCall(s.Node)
+		rec.Call = c.call(call, ok, s.Scope)
 	}
 	if s.Kind == EffectTerminate {
 		if int(s.Terminates) >= len(terminateTargets) {
@@ -738,6 +773,16 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 	if int(id) < len(g.Kinds) {
 		rec.Kind = g.Kinds[id].String()
 	}
+	rec.Form = nodeForms[g.FormOf(id)]
+	rec.CaseNode = g.CaseNode(id)
+	switch n := decl.(type) {
+	case *ast.Usage, *ast.ActionExecutionNode:
+		call, ok := StatementCall(n)
+		rec.Call = c.call(call, ok, scope)
+	}
+	if action, ok := decl.(*ast.ActionExecutionNode); ok {
+		rec.Expression = c.tree(action.Expression, g.Scope)
+	}
 	if int(id) < len(g.Origins) {
 		rec.Origin = closedOrigin(g.Origins[id])
 	}
@@ -921,6 +966,8 @@ type machineCloser struct {
 	entryIDs map[*EntryTransition]bir.EntryID
 	// declared is the transition each transition declaration lowered to.
 	declared map[ast.Node]bir.TransitionID
+	// groups numbers the trigger keys met so far.
+	groups map[string]uint32
 }
 
 func (m *machineCloser) entries(list []*EntryTransition) []bir.EntryID {
@@ -1016,6 +1063,23 @@ func (m *machineCloser) branch(region *ast.StateRegion, t *Transition) bir.PlanB
 	return bir.PlanBranch{Region: bir.RegionID(m.g.regionIDOf[region]), Transition: bir.TransitionID(m.g.TransID[t])}
 }
 
+// group numbers a transition's trigger key in the order the walk first meets each key.
+func (m *machineCloser) group(t *Transition) uint32 {
+	key := TriggerKey(t)
+	if key == "" {
+		return 0
+	}
+	if at, ok := m.groups[key]; ok {
+		return at
+	}
+	if m.groups == nil {
+		m.groups = make(map[string]uint32)
+	}
+	at := tableIndex(len(m.groups) + 1)
+	m.groups[key] = at
+	return at
+}
+
 func closedVertex(ref program.VertexRef) *bir.VertexRef {
 	if ref.IsZero() {
 		return nil
@@ -1037,7 +1101,7 @@ func (m *machineCloser) transition(id int, t *Transition) bir.Transition {
 		ViaSelf:   t.ViaSelf,
 		Scope:     m.scope(t.Scope),
 		BodyScope: m.scope(t.BodyScope),
-		GroupKey:  t.GroupKey,
+		Group:     m.group(t),
 	}
 	if id < len(m.g.TransOrigins) {
 		rec.Origin = closedOrigin(m.g.TransOrigins[id])

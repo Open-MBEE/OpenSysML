@@ -3,6 +3,7 @@ package lower
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/bir"
@@ -188,5 +189,105 @@ func TestClosedRefusesNoGraph(t *testing.T) {
 	}
 	if id, err := machine.GraphID(); err == nil || !id.IsZero() {
 		t.Errorf("graph id of no state graph: %s, %v", id, err)
+	}
+}
+
+// The call a node performs and its arguments are in the form: another argument is another graph.
+func TestClosedActionCarriesWhatANodePerforms(t *testing.T) {
+	t.Parallel()
+	const model = `
+		action def Scale { in a : Integer; in b : Integer; }
+		action def Bump;
+		action def A {
+			action scaled = Scale(3, %s);
+			perform Bump;
+			action typed : Bump;
+		}
+	`
+	closedA := func(arg string) (*bir.Artifact, []byte) {
+		decl, scope, _ := inheritedActionDecl(t, strings.Replace(model, "%s", arg, 1), "A")
+		graph, err := ToActionGraph(decl, scope)
+		if err != nil {
+			t.Fatalf("lower A: %v", err)
+		}
+		art, err := graph.Closed()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return art, closedFormOf(t, graph.Closed)
+	}
+	art, four := closedA("4")
+	_, five := closedA("5")
+	if bytes.Equal(four, five) {
+		t.Error("a changed argument left the form alone")
+	}
+	calls := map[string]*bir.Call{}
+	for _, node := range art.Flows[art.Root-1].Nodes {
+		if node.Call != nil {
+			calls[node.Origin.Name] = node.Call
+		}
+	}
+	scaled, bump, typed := calls["scaled"], calls["Bump"], calls["typed"]
+	if scaled == nil || scaled.Target != "Scale" || scaled.Invoke == nil || scaled.Referenced {
+		t.Errorf("scaled performs %+v, want the call Scale(3, 4)", scaled)
+	}
+	if bump == nil || bump.Target != "Bump" || !bump.Referenced || bump.Invoke != nil {
+		t.Errorf("perform Bump performs %+v, want a reference to Bump", bump)
+	}
+	if typed == nil || typed.Target != "Bump" || typed.Referenced {
+		t.Errorf("typed performs %+v, want its type Bump", typed)
+	}
+}
+
+// A machine's form keeps the action a perform effect names and numbers its trigger
+// groups, so a blank line above a trigger no rendering keys leaves the form alone.
+func TestClosedMachineKeepsPerformsAndGroupsWithoutSpans(t *testing.T) {
+	t.Parallel()
+	const model = `package M {
+		action def Bump;
+		attribute def Go;
+		part pulse { attribute ready : Boolean; }
+		state m {
+			entry; then idle;
+			state idle;
+			state busy;
+%s			transition first idle accept when pulse#(1).ready do perform Bump then busy;
+			transition first idle accept Go then busy;
+			transition first busy accept Go then idle;
+		}
+	}`
+	closedM := func(gap string) (*bir.Artifact, []byte) {
+		graph, err := resolvedStateGraph(t, strings.Replace(model, "%s", gap, 1))
+		if err != nil {
+			t.Fatalf("lower m: %v", err)
+		}
+		art, err := graph.Closed()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return art, closedFormOf(t, graph.Closed)
+	}
+	art, tight := closedM("")
+	_, spaced := closedM("\n\n")
+	if !bytes.Equal(tight, spaced) {
+		t.Errorf("a blank line above a trigger changed the form:\n%s\n---\n%s", tight, spaced)
+	}
+	transitions := art.Machine.Transitions
+	if len(transitions) != 3 {
+		t.Fatalf("%d transitions, want 3", len(transitions))
+	}
+	if g := [3]uint32{transitions[0].Group, transitions[1].Group, transitions[2].Group}; g != [3]uint32{1, 2, 2} {
+		t.Errorf("trigger groups %v, want the change trigger apart and the two accepts of Go together", g)
+	}
+	var performs *bir.Call
+	for _, behavior := range transitions[0].Effect {
+		for _, stmt := range behavior.Body {
+			if stmt.Kind == bir.StmtEffect && stmt.Call != nil {
+				performs = stmt.Call
+			}
+		}
+	}
+	if performs == nil || performs.Target != "Bump" {
+		t.Errorf("the effect performs %+v, want Bump", performs)
 	}
 }
