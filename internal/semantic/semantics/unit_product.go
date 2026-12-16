@@ -19,7 +19,7 @@ type UnitPower struct {
 	Exponent     float64
 	DimensionOne bool      // the unit reduces to no base unit: an angle, a ratio, a count
 	Identity     bool      // the unit is the identity of unit products (`one`): a plain DimensionOneUnit at scale one
-	Reduces      *UnitTerm // what a unit resolving to none reduces to, where known; nil otherwise
+	Reduces      *UnitTerm // reduction of this factor, when known
 }
 
 // UnitProduct is a unit as a sorted product of powers of the units the model named,
@@ -70,6 +70,24 @@ func (p UnitProduct) NamesDimensionOne() bool {
 		}
 	}
 	return true
+}
+
+// dimensionOnePart keeps the named dimension-one factors when the other
+// factors cancel by conversion (km/m) rather than by name (m/m).
+func (p UnitProduct) dimensionOnePart() (UnitProduct, Scale) {
+	kept := UnitProduct{Identity: p.Identity}
+	scale := UnitScale(1)
+	for _, f := range p.Powers {
+		if !f.DimensionOne {
+			continue
+		}
+		if f.Reduces == nil {
+			return UnitProduct{}, Scale{}
+		}
+		kept.Powers = append(kept.Powers, f)
+		scale = scale.Times(f.Reduces.Scale.Pow(f.Exponent))
+	}
+	return kept, scale
 }
 
 // Clone returns a product sharing no storage with p, its powers' reductions included.
@@ -386,12 +404,13 @@ func (m *Model) unitProductOfName(qn *ast.QualifiedName, lookup UnitLookup) (Uni
 // DeclaredUnitProduct is the product of the one unit sym declares, spelt name,
 // flagged by what it reduces to: dimension one, and the identity where it is `one`.
 func (m *Model) DeclaredUnitProduct(sym *symbols.Symbol, name string) UnitProduct {
-	dimensionOne := false
-	if term, err := m.UnitTermOf(sym); err == nil {
-		dimensionOne = term.Dimensionless()
-	}
+	term, err := m.UnitTermOf(sym)
+	dimensionOne := err == nil && term.Dimensionless()
 	p := NamedUnitProduct(sym, name, dimensionOne)
 	p.Powers[0].Identity = m.IsIdentityUnit(sym)
+	if err == nil && !p.Powers[0].Identity {
+		p.Powers[0].Reduces = &term
+	}
 	return p
 }
 
