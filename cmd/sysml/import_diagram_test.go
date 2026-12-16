@@ -177,6 +177,8 @@ const importDiagramPortsModel = `package PumpStation {
 // An untouched export of a view with ports imports and reports nothing; a port
 // dragged along its owner is a notice, a resized owner a Layout, a re-route a Route.
 func TestImportDiagramPortsRoundTripSilently(t *testing.T) {
+	// The draw.io export is the grid's on every host.
+	t.Setenv("OPENSYSML_DOT", "no-such-dot")
 	binary := buildCLI(t)
 	dir := t.TempDir()
 	modelPath := filepath.Join(dir, "pumps.sysml")
@@ -328,6 +330,8 @@ func TestImportDiagramAuthorsTheModelOnlyWhenAsked(t *testing.T) {
 }
 
 func TestImportDiagramDeletesNothingADepthCutExportLeftOut(t *testing.T) {
+	// The draw.io export is the grid's on every host.
+	t.Setenv("OPENSYSML_DOT", "no-such-dot")
 	binary := buildCLI(t)
 	dir := t.TempDir()
 	modelPath := filepath.Join(dir, "plant.sysml")

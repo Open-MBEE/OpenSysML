@@ -39,6 +39,8 @@ type DrawioFile struct {
 	// rootView and pageRender are the view and the record the page's root cell carries.
 	rootView   string
 	pageRender string
+	// frameAt is where the file shows the view frame, which the writer draws at the origin.
+	frameAt Point
 	// named is set when the page records no view and View is what the caller named it, in the caller's spelling.
 	named bool
 	// Cells are the page's cells in document order, the root cells 0 and 1 left out.
@@ -440,6 +442,7 @@ func readDrawioModel(model []byte) (*DrawioFile, error) {
 		f.byID[f.Cells[i].ID] = &f.Cells[i]
 	}
 	f.byID["0"], f.byID["1"] = nil, nil
+	f.unframe()
 	if err := f.resolveGeometry(); err != nil {
 		return nil, err
 	}
@@ -649,6 +652,41 @@ func (cell *DrawioCell) placeable() error {
 		return fmt.Errorf("cell %s: geometry: the width and height of %s must not be 0", cell.ID, cell.FQN)
 	}
 	return nil
+}
+
+// unframe reads what the view frame holds as drawn on the page's layer, where the frame put it: the frame is no
+// element, so a shape added in it is the page's, and a dragged frame moved its nodes and their waypoints with it.
+func (f *DrawioFile) unframe() {
+	frame := f.byID[drawioFrameID]
+	if frame == nil || !frame.Vertex || frame.FQN != "" || frame.Style["shape"] != "umlFrame" {
+		return
+	}
+	at := frame.Geometry
+	f.frameAt = Point{X: at.X, Y: at.Y}
+	for i := range f.Cells {
+		cell := &f.Cells[i]
+		if cell.Parent != drawioFrameID || cell.Vertex && cell.Relative {
+			continue
+		}
+		cell.Parent = "1"
+		if cell.Vertex && cell.HasGeometry {
+			cell.Geometry.X += at.X
+			cell.Geometry.Y += at.Y
+		}
+		for p := range cell.Points {
+			cell.Points[p].X += at.X
+			cell.Points[p].Y += at.Y
+		}
+	}
+}
+
+// laidOut is the record of render options the page was laid out by: its own, which a shape pasted from
+// another export does not change, and the one its cells agree on where the page carries none.
+func (f *DrawioFile) laidOut() string {
+	if f.pageRender != "" {
+		return f.pageRender
+	}
+	return f.Render
 }
 
 // resolveCell makes one cell's box absolute, its containers' first; chain counts the

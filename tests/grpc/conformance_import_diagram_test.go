@@ -86,6 +86,8 @@ func runImportDiagramCase(t *testing.T, srv *grpc.Service, ctx context.Context, 
 // TestImportDiagramFixtureIsTheExport holds the draw.io file the client suites
 // and the import_diagram scenarios edit to what RenderView writes of the fixture.
 func TestImportDiagramFixtureIsTheExport(t *testing.T) {
+	// The draw.io export is the grid's on every host.
+	t.Setenv("OPENSYSML_DOT", "no-such-dot")
 	fixtures := filepath.Join("..", "..", "conformance", "fixtures")
 	source, err := os.ReadFile(filepath.Join(fixtures, "import_diagram.sysml"))
 	if err != nil {

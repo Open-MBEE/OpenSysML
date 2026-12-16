@@ -32,7 +32,7 @@ func TestImportDiagramOfARecoloredRoleAgainWritesNothing(t *testing.T) {
 				}
 				id := regexp.QuoteMeta(caseRoles(drawn, "driver")[through].ID)
 				node := regexp.MustCompile(`(<object id="` + id + `"[^>]*>\s*<mxCell style="[^"]*)fillColor=#B3D9FF;`)
-				edge := regexp.MustCompile(`strokeColor=#236FA1;([^"]*" edge="1" parent="1" source="` + id + `")`)
+				edge := regexp.MustCompile(`strokeColor=#236FA1;([^"]*" edge="1" parent="frame" source="` + id + `")`)
 				if !node.MatchString(exported.Artifact) || !edge.MatchString(exported.Artifact) {
 					t.Fatalf("no colored node and edge of %s's driver in the export:\n%s", through, exported.Artifact)
 				}

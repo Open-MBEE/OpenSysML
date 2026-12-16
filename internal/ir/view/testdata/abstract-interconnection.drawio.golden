@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- AbstractViews::familyLinks — interconnection rendering (render asInterconnectionDiagram) -->
-<!-- 1 node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize and layout elkLayered options, the editor with Arrange › Layout -->
+<!-- 1 node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize option and layout [{"layout":"elkLayered"}], the editor with Arrange › Layout -->
+<!-- notice: laid out on a grid, not layered: no Graphviz dot at OPENSYSML_DOT=no-such-dot -->
 <mxfile host="OpenSysML" type="device" compressed="false">
   <diagram id="AbstractViews-familyLinks" name="AbstractViews::familyLinks">
     <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
@@ -9,14 +10,16 @@
           <mxCell/>
         </object>
         <mxCell id="1" parent="0"/>
-        <mxCell id="frame" value="«view» AbstractViews::familyLinks : Family" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=377;height=40;" vertex="1" parent="1">
+        <mxCell id="frame" value="«view» AbstractViews::familyLinks : Family" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;container=1;collapsible=0;recursiveResize=0;width=377;height=40;" vertex="1" parent="1">
             <mxGeometry width="827" height="1169" as="geometry"/>
         </mxCell>
-        <mxCell id="frame_tr" value="expose vehicleFamily**" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
-            <mxGeometry x="626" width="201" height="36" as="geometry"/>
+        <mxCell id="frame_tr" value="expose vehicleFamily**" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" connectable="0" parent="frame">
+            <mxGeometry x="1" y="0" width="201" height="36" relative="1" as="geometry">
+              <mxPoint x="-201" y="0" as="offset"/>
+            </mxGeometry>
         </mxCell>
         <object id="n0" label="«abstract part»&#xA;vehicleFamily" fqn="AbstractViews::vehicleFamily" kind="abstract part" view="AbstractViews::familyLinks" render="depth=0" link="abstract.sysml:14">
-          <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;rounded=1;arcSize=10;" vertex="1" parent="1">
+          <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;rounded=1;arcSize=10;" vertex="1" parent="frame">
             <mxGeometry x="50" y="50" width="269" height="232" as="geometry"/>
           </mxCell>
         </object>
@@ -43,7 +46,7 @@
           </mxCell>
         </object>
         <object id="e0" label="" kind="connection" view="AbstractViews::familyLinks" render="depth=0" link="abstract.sysml:18">
-          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5135;exitPerimeter=0;entryX=0;entryY=0.5135;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="1" source="n1" target="n2">
+          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5135;exitPerimeter=0;entryX=0;entryY=0.5135;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="frame" source="n1" target="n2">
             <mxGeometry relative="1" as="geometry"/>
           </mxCell>
         </object>

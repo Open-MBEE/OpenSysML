@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- NaryViews::wheelLinks — interconnection rendering (render asInterconnectionDiagram) -->
-<!-- 1 node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize and layout elkLayered options, the editor with Arrange › Layout -->
+<!-- 1 node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize option and layout [{"layout":"elkLayered"}], the editor with Arrange › Layout -->
+<!-- notice: laid out on a grid, not layered: no Graphviz dot at OPENSYSML_DOT=no-such-dot -->
 <mxfile host="OpenSysML" type="device" compressed="false">
   <diagram id="NaryViews-wheelLinks" name="NaryViews::wheelLinks">
     <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
@@ -9,14 +10,16 @@
           <mxCell/>
         </object>
         <mxCell id="1" parent="0"/>
-        <mxCell id="frame" value="«view» NaryViews::wheelLinks" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width=260;height=40;" vertex="1" parent="1">
+        <mxCell id="frame" value="«view» NaryViews::wheelLinks" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;container=1;collapsible=0;recursiveResize=0;width=260;height=40;" vertex="1" parent="1">
             <mxGeometry width="827" height="1169" as="geometry"/>
         </mxCell>
-        <mxCell id="frame_tr" value="expose Nary::Wheel" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="1">
-            <mxGeometry x="659" width="168" height="36" as="geometry"/>
+        <mxCell id="frame_tr" value="expose Nary::Wheel" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;" vertex="1" connectable="0" parent="frame">
+            <mxGeometry x="1" y="0" width="168" height="36" relative="1" as="geometry">
+              <mxPoint x="-168" y="0" as="offset"/>
+            </mxGeometry>
         </mxCell>
         <object id="n0" label="«part def»&#xA;Wheel" fqn="Nary::Wheel" kind="part def" view="NaryViews::wheelLinks" render="depth=0" link="nary.sysml:16">
-          <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="1">
+          <mxCell style="swimlane;html=0;whiteSpace=wrap;fontStyle=1;align=center;verticalAlign=top;startSize=42;collapsible=1;" vertex="1" parent="frame">
             <mxGeometry x="50" y="50" width="395" height="207" as="geometry"/>
           </mxCell>
         </object>
@@ -46,7 +49,7 @@
           </mxCell>
         </object>
         <object id="e0" label="" fqn="Nary::Wheel::spokes" kind="connection" view="NaryViews::wheelLinks" render="depth=0" link="nary.sysml:21">
-          <mxCell style="edgeStyle=none;exitX=1;exitY=0;exitPerimeter=0;entryX=0.2593;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="1" source="n4" target="n1">
+          <mxCell style="edgeStyle=none;exitX=1;exitY=0;exitPerimeter=0;entryX=0.2593;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="frame" source="n4" target="n1">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
                 <mxPoint x="78" y="201"/>
@@ -59,7 +62,7 @@
           <mxGeometry x="0.8" relative="1" as="geometry"/>
         </mxCell>
         <object id="e1" label="" fqn="Nary::Wheel::spokes" kind="connection" view="NaryViews::wheelLinks" render="depth=0" link="nary.sysml:21">
-          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0.25;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="1" source="n4" target="n2">
+          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0.25;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="frame" source="n4" target="n2">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
                 <mxPoint x="99" y="235"/>
@@ -73,7 +76,7 @@
           <mxGeometry x="0.8" relative="1" as="geometry"/>
         </mxCell>
         <object id="e2" label="" fqn="Nary::Wheel::spokes" kind="connection" view="NaryViews::wheelLinks" render="depth=0" link="nary.sysml:21">
-          <mxCell style="edgeStyle=none;exitX=0.3333;exitY=0;exitPerimeter=0;entryX=0;entryY=0.7568;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="1" source="n4" target="n3">
+          <mxCell style="edgeStyle=none;exitX=0.3333;exitY=0;exitPerimeter=0;entryX=0;entryY=0.7568;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="frame" source="n4" target="n3">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
                 <mxPoint x="70" y="209"/>
@@ -87,7 +90,7 @@
           <mxGeometry x="0.8" relative="1" as="geometry"/>
         </mxCell>
         <object id="e3" label="" kind="connection" view="NaryViews::wheelLinks" render="depth=0" link="nary.sysml:23">
-          <mxCell style="edgeStyle=none;exitX=0;exitY=0.5;exitPerimeter=0;entryX=0.7593;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="1" source="n5" target="n1">
+          <mxCell style="edgeStyle=none;exitX=0;exitY=0.5;exitPerimeter=0;entryX=0.7593;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="frame" source="n5" target="n1">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
                 <mxPoint x="107" y="235"/>
@@ -96,7 +99,7 @@
           </mxCell>
         </object>
         <object id="e4" label="" kind="connection" view="NaryViews::wheelLinks" render="depth=0" link="nary.sysml:23">
-          <mxCell style="edgeStyle=none;exitX=0.75;exitY=0;exitPerimeter=0;entryX=0;entryY=0.7568;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="1" source="n5" target="n2">
+          <mxCell style="edgeStyle=none;exitX=0.75;exitY=0;exitPerimeter=0;entryX=0;entryY=0.7568;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="frame" source="n5" target="n2">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
                 <mxPoint x="137" y="170"/>
@@ -105,7 +108,7 @@
           </mxCell>
         </object>
         <object id="e5" label="" kind="connection" view="NaryViews::wheelLinks" render="depth=0" link="nary.sysml:23">
-          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0.2477;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="1" source="n5" target="n3">
+          <mxCell style="edgeStyle=none;exitX=1;exitY=0.5;exitPerimeter=0;entryX=0.2477;entryY=1;entryPerimeter=0;rounded=0;html=0;endArrow=none;strokeWidth=3;" edge="1" parent="frame" source="n5" target="n3">
             <mxGeometry relative="1" as="geometry">
               <Array as="points">
                 <mxPoint x="347" y="235"/>
@@ -113,10 +116,10 @@
             </mxGeometry>
           </mxCell>
         </object>
-        <mxCell id="note0" value="three spokes" style="shape=note;html=0;whiteSpace=wrap;size=14;align=left;verticalAlign=top;spacing=4;" vertex="1" parent="1">
+        <mxCell id="note0" value="three spokes" style="shape=note;html=0;whiteSpace=wrap;size=14;align=left;verticalAlign=top;spacing=4;" vertex="1" parent="frame">
           <mxGeometry x="128" y="229" width="117" height="36" as="geometry"/>
         </mxCell>
-        <mxCell id="note0:anchor0" style="edgeStyle=none;html=0;dashed=1;endArrow=none;" edge="1" parent="1" source="note0" target="n4">
+        <mxCell id="note0:anchor0" style="edgeStyle=none;html=0;dashed=1;endArrow=none;" edge="1" parent="frame" source="note0" target="n4">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
       </root>

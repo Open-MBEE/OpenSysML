@@ -236,6 +236,8 @@ type Options struct {
 	// AnimationStep is how long the animated SVG form spends on each step of a
 	// run; zero is DefaultAnimationStep.
 	AnimationStep time.Duration
+	// placing is the layout the draw.io form places unplaced nodes with; an import sets it to the file's.
+	placing placing
 }
 
 // Write is the rendering in form, with the default options: no particular
