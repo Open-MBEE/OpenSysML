@@ -348,3 +348,22 @@ func TestEvalModelValuesReadsThroughBoundObjects(t *testing.T) {
 	wants(t, run(t, s, "%eval M::Rebound::w.d"), "= 0")
 	wants(t, run(t, s, "%eval M::Q::v.y"), "division by zero")
 }
+
+// TestEvalModelValuesReadsAcrossBoundCollections checks that a part bound to several
+// objects is read across them all, as a chain through it is.
+func TestEvalModelValuesReadsAcrossBoundCollections(t *testing.T) {
+	s := modelValuesIn(t, `
+    part def Wheel { attribute d : Real default = 1; attribute inv : Real = 1 / d; }
+    part def Car { part w : Wheel[2] = (new Wheel(), new Wheel(d = 0)); }
+    part def Sound { part w : Wheel[2] = (new Wheel(), new Wheel(d = 2)); }`)
+	out := run(t, s, "%eval-all")
+	wants(t, out,
+		"  M::Car::w.d = [1, 0]",
+		"? M::Car::w.'inv' could not be evaluated",
+		"  M::Sound::w.d = [1, 2]",
+		"  M::Sound::w.'inv' = [1.0, 0.5]")
+	if strings.Contains(out, "Instance(") {
+		t.Errorf("the sweep reported an object as a value:\n%s", out)
+	}
+	wants(t, run(t, s, "%eval M::Sound::w.'inv'"), "= [1.0, 0.5]")
+}

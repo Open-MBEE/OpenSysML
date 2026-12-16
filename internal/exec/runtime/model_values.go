@@ -83,7 +83,7 @@ func (ctx *Context) ReadModelValue(root *symbols.Symbol, path []string) (value M
 	err = ctx.withModelObject(root, func(object Value) {
 		walk := modelWalk{ctx: ctx, root: root, object: object, visit: func(read ModelValue) bool {
 			// An object is no value: one made for the read does not outlast it.
-			value, found = read, read.Err != nil || read.Value.Kind != ValInstance
+			value, found = read, read.Err != nil || !slices.ContainsFunc(elementsOf(read.Value), func(v Value) bool { return v.Kind == ValInstance })
 			return false
 		}}
 		walk.read(path, feature)
@@ -305,13 +305,13 @@ func (w *modelWalk) features(typ *symbols.Symbol, path []string, onPath []*symbo
 	}
 }
 
-// bound reads the value bound to member at path: an attribute's is visited, and an
-// object it is bound to, an attribute's or a part's, is read through by below.
+// bound reads the value bound to member at path: an attribute's is visited, and the
+// objects it is bound to, an attribute's or a part's, are read through by below.
 func (w *modelWalk) bound(path []string, member *modelMember, below func(*symbols.Symbol, []pendingRedefinition)) {
 	read, spent := w.eval(path, member.feat.Symbol)
-	if inst := w.ctx.instances[read.Value.Instance]; read.Err == nil && read.Value.Kind == ValInstance && inst != nil {
-		if held, _ := w.members(inst.Type, inst.nested); len(held) > 0 {
-			below(inst.Type, inst.nested)
+	if read.Err == nil {
+		if typ, pending := w.boundType(read.Value, member); typ != nil {
+			below(typ, pending)
 			return
 		}
 	}
@@ -319,6 +319,38 @@ func (w *modelWalk) bound(path []string, member *modelMember, below func(*symbol
 	if valueUsage(member.usage) || read.Err != nil {
 		w.stopped = !w.visit(read) || spent
 	}
+}
+
+// boundType is the type whose members the objects bound to member are read by, a
+// chain reading across them all: their own when they share one, else the one
+// member declares. Nil for a value that is no object, or objects holding no members.
+func (w *modelWalk) boundType(value Value, member *modelMember) (*symbols.Symbol, []pendingRedefinition) {
+	var first *Instance
+	shared := true
+	for _, elem := range elementsOf(value) {
+		inst := w.ctx.instances[elem.Instance]
+		if elem.Kind != ValInstance || inst == nil {
+			return nil, nil
+		}
+		if first == nil {
+			first = inst
+		}
+		shared = shared && inst.Type == first.Type
+	}
+	if first == nil {
+		return nil, nil
+	}
+	typ, pending := first.Type, first.nested
+	if !shared {
+		typ, pending = member.feat.Type, nil
+	}
+	if typ == nil {
+		return nil, nil
+	}
+	if held, _ := w.members(typ, pending); len(held) == 0 {
+		return nil, nil
+	}
+	return typ, pending
 }
 
 // declared is the kind of usage feat was first declared as, through the features
