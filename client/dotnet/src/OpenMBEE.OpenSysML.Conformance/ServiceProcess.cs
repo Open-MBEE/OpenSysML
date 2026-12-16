@@ -67,6 +67,8 @@ internal sealed class ServiceProcess : IAsyncDisposable
             UseShellExecute = false,
         };
         start.Environment[WithholdVariable] = withheld ?? string.Empty;
+        // Match the layout environment used to record the draw.io conformance fixture.
+        start.Environment["OPENSYSML_DOT"] = "no-such-dot";
         if (token is not null)
         {
             start.Environment[TokenVariable] = token;
