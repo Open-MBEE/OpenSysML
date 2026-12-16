@@ -3,7 +3,9 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -79,7 +81,23 @@ func (r *MeasurementRef) key() string {
 	scale := r.Unit.Term.Scale
 	key := r.Unit.Term.DimensionKey() + "@" + strconv.FormatFloat(scale.Num/scale.Den, 'g', -1, 64)
 	if r.namesDimensionOne() {
-		key += "|" + r.Unit.Product.String()
+		// Equal units can have different spellings (an imported name or its
+		// qualified name), and every identity unit denotes the same unit.
+		// Use declaration identity, not the display form, and sort the powers
+		// independently of the order in which their names were written.
+		powers := make([]string, 0, len(r.Unit.Product.Powers))
+		for _, f := range r.Unit.Product.Powers {
+			name := "text:" + strconv.Quote(f.Name)
+			if f.Identity {
+				name = "identity"
+			} else if f.Unit != nil {
+				name = fmt.Sprintf("decl:%q:%q:%d:%d", symbols.FQNOf(f.Unit), f.Unit.DocName,
+					f.Unit.DeclSpan.Offset, f.Unit.ImplicitOrdinal())
+			}
+			powers = append(powers, name+"^"+strconv.FormatFloat(f.Exponent, 'g', -1, 64))
+		}
+		slices.Sort(powers)
+		key += "|" + strings.Join(powers, ";")
 	}
 	return key
 }
