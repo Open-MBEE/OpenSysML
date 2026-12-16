@@ -1117,7 +1117,11 @@ func TestWriteAPIJSONRefuses(t *testing.T) {
 		},
 		"language tag": func() *rdf.Graph {
 			g := typed(rdf.SysMLTerm("Package"))
-			g.Add(element, rdf.SysMLTerm("declaredName"), rdf.LangString("x", "en"))
+			tagged, err := rdf.LangString("x", "en")
+			if err != nil {
+				t.Fatal(err)
+			}
+			g.Add(element, rdf.SysMLTerm("declaredName"), tagged)
 			return g
 		},
 		"foreign subject": func() *rdf.Graph {

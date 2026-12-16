@@ -439,7 +439,11 @@ func TestLiteralFormsAreDistinctTerms(t *testing.T) {
 	if (Term{}) != IRI("") || !(Term{}).IsIRI() {
 		t.Error("the zero term should be the empty IRI")
 	}
-	plain, typed, tagged := String("x"), TypedLiteral("x", XSD+"integer"), LangString("x", "en")
+	plain, typed := String("x"), TypedLiteral("x", XSD+"integer")
+	tagged, err := LangString("x", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for name, term := range map[string]Term{"plain": plain, "typed": typed, "tagged": tagged} {
 		if term.Kind() != TermLiteral || term == IRI("x") {
 			t.Errorf("the %s literal is not a literal distinct from the IRI of its lexical form", name)
@@ -454,10 +458,10 @@ func TestLiteralFormsAreDistinctTerms(t *testing.T) {
 	if typed.Datatype() != XSD+"integer" || typed.Lang() != "" || tagged.Lang() != "en" || tagged.Datatype() != "" {
 		t.Errorf("typed = %v, tagged = %v", typed, tagged)
 	}
-	if typed != TypedLiteral("x", XSD+"integer") || tagged != LangString("x", "en") {
+	if again, _ := LangString("x", "en"); typed != TypedLiteral("x", XSD+"integer") || tagged != again {
 		t.Error("two literals of one form are not the same term")
 	}
-	if TypedLiteral("x", "") != plain || LangString("x", "") != plain {
+	if untagged, err := LangString("x", ""); TypedLiteral("x", "") != plain || untagged != plain || err != nil {
 		t.Error("a literal with an empty datatype or language tag is the plain literal")
 	}
 	g := NewGraph()
