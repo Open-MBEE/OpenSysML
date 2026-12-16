@@ -1039,8 +1039,10 @@ package Compiled {
 		calc def VectorDifference { in x : Real; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v - TensorCalculations::'['((1, 1), vecRef); }
 		calc def VectorNegated { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = -v; }
 		calc def VectorScaled { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v * (x [m]); }
-		calc def VectorOverQuantity { in x : Real; attribute v = TensorCalculations::'['((x, x), vecRef); return r = v / (2.0 [m]); }
-		calc def ExactOverQuantity { in x : Real; attribute v = TensorCalculations::'['((x, 2.0), vecRef); return r = v / (2.0 [m]); }
+		calc def VectorOverQuantity { in x : Real; attribute v = TensorCalculations::'['((x, 2.0), vecRef); return r = v / (2.0 [m]); }
+		calc def VectorTimesQuantity { in x : Real; attribute v = TensorCalculations::'['((x, 3.0), vecRef); return r = v * (0.5 [m]); }
+		calc def ExactOverQuantity { in x : Real; attribute v = TensorCalculations::'['((x, 0.1), vecRef); return r = v / (2.0 [m]); }
+		calc def ExactOverZero { in x : Integer; attribute v = TensorCalculations::'['((0.1, x), vecRef); return r = v#(1) / (x [Pa]); }
 		calc def ExactComponent { in x : Integer; attribute v = TensorCalculations::'['((0.1, x), vecRef); return r = v#(1) * 3; }
 		calc def IntegerComponent { in x : Integer; attribute v = TensorCalculations::'['((0.1, x), vecRef); return r = v#(2) * 3; }
 		calc def SumBeyond { in x : Integer; return r = x [m] + 2 [km]; }

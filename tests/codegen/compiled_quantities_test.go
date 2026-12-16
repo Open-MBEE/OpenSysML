@@ -67,6 +67,8 @@ var quantityCases = []compiledCase{
 	{"Qty::VectorScaled", []string{"4"}}, {"Qty::VectorScaled", []string{"-3"}},
 	{"Qty::VectorOverQuantity", []string{"4.5"}}, {"Qty::VectorOverQuantity", []string{"-0.25"}},
 	{"Qty::ExactOverQuantity", []string{"4.5"}},
+	{"Qty::VectorTimesQuantity", []string{"4.5"}}, {"Qty::VectorTimesQuantity", []string{"-0.25"}},
+	{"Qty::ExactOverZero", []string{"0"}},
 	{"Qty::ExactComponent", []string{"4"}},
 	{"Qty::IntegerComponent", []string{"4"}}, {"Qty::IntegerComponent", []string{"-3"}},
 	{"Qty::SumBeyond", []string{"4"}}, {"Qty::SumBeyond", []string{"9007199254738991"}}, {"Qty::SumBeyond", []string{"9007199254740991"}},
