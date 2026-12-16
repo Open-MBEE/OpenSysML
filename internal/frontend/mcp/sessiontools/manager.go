@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -295,10 +296,11 @@ func (m *Manager) Guard(path string, exempt []string) error {
 	if _, err := m.root.Resolve(path, toolkit.Exempt(exempt...)); err != nil {
 		return err
 	}
-	if filepath.Clean(spelled) == spelled {
+	if !slices.Contains(strings.Split(filepath.ToSlash(spelled), "/"), "..") {
 		return nil
 	}
 	// Resolve judged the path cleaned, while the session opens it as spelled: a
 	// `..` after a link leaves the link's target, so the file opened is judged too.
+	// Nothing else cleaning removes changes the file a path names.
 	return m.root.OpensUnder(spelled, exempt)
 }

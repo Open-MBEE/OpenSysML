@@ -114,4 +114,12 @@ func TestTheFileGuardJudgesTheFileOpenedThroughALink(t *testing.T) {
 		t.Errorf("%%load through a link and `..` read the model outside the root: %s", errText(res))
 	}
 	must(t, cs, "repl_command", args("line", "%load "+root+"/sub/../model.sysml"), nil)
+	// A spelling with no `..` names the file its cleaned form does, a link to a file not yet there included.
+	if err := os.Symlink(filepath.Join(root, "target.sysml"), filepath.Join(root, "dangling.sysml")); err != nil {
+		t.Fatal(err)
+	}
+	must(t, cs, "repl_command", args("line", "%save "+root+"/./dangling.sysml"), nil)
+	if _, err := os.Stat(filepath.Join(root, "target.sysml")); err != nil {
+		t.Errorf("%%save through a link to a file not yet under the root did not write it: %v", err)
+	}
 }
