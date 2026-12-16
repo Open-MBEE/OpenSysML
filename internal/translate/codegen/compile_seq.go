@@ -203,6 +203,9 @@ func (fc *funcCompiler) compileSequence(n *ast.SequenceExpr) (Expr, error) {
 		if v.Type().MayUnset() {
 			return nil, fc.unsetUnsupported("an element of a sequence")
 		}
+		if v.Type().IsTensor() {
+			return nil, fc.unsupported("a tensor quantity as an element of a sequence: a compiled tensor is the sequence of its components")
+		}
 		if t := v.Type(); t != TypeNull {
 			if elem != TypeInvalid && elem.IsFn() && t.IsFn() {
 				elem = fc.c.fnUnion(elem, t.Elem())
