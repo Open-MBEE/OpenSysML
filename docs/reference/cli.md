@@ -685,8 +685,8 @@ the `stage` part of `Axle`, which binds them in place. Each value is named by th
 reads it — `::` for a member of a definition, `.` below that and below a usage — and `-e` with that
 expression answers the same value. A redefinition written as a chain (`:>> axle.wheel.diameter = 3;`)
 gives the feature it reaches a value in the context declaring it, and is read there. An attribute of a
-structured type that states no value of its own is read through, attribute by attribute
-(`Holder::v.x`). A part holding several objects reads as the sequence of their
+structured type is read through, attribute by attribute (`Holder::v.x`), and so is a part or
+attribute bound to an object (`part w : Wheel = spare;` reads `Car::w.d`). A part holding several objects reads as the sequence of their
 values. Behaviors (actions, states, calculations, constraints, requirements, cases) are not
 contexts: their features hold values only while they run, which `-calc`, `-action` and the other
 checks do. Library declarations are not read, nor is a variation no variant is selected for

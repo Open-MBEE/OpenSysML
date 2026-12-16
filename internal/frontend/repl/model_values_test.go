@@ -319,3 +319,32 @@ func TestEvalModelValuesEndsAtTheStepBudget(t *testing.T) {
 		t.Errorf("the sweep read on past its budget:\n%s", out)
 	}
 }
+
+// TestEvalModelValuesReadsThroughBoundObjects checks that a feature bound to an
+// object is read through to that object's values, and that a body or a chain
+// superseding the inherited binding is read as the object it makes.
+func TestEvalModelValuesReadsThroughBoundObjects(t *testing.T) {
+	s := modelValuesIn(t, `
+    attribute def Vec { attribute x : Real default = 1; attribute y : Real = 10 / x; }
+    attribute unit : Vec;
+    part def P { attribute v : Vec = unit; }
+    part def Q :> P { attribute :>> v { :>> x = 0; } }
+    part def Wheel { attribute d : Real default = 1; attribute inv : Real = 1 / d; }
+    part spare : Wheel;
+    part def Car { part w : Wheel = spare; }
+    part def Rebound :> Car { :>> w.d = 0; }`)
+	out := run(t, s, "%eval-all")
+	wants(t, out,
+		"  M::P::v.y = 10.0",
+		"  M::Q::v.x = 0",
+		"? M::Q::v.y could not be evaluated",
+		"  M::Car::w.d = 1",
+		"  M::Rebound::w.d = 0",
+		"? M::Rebound::w.'inv' could not be evaluated")
+	if strings.Contains(out, "Instance(") {
+		t.Errorf("the sweep reported an object as a value:\n%s", out)
+	}
+	wants(t, run(t, s, "%eval M::P::v.y + 1"), "= 11.0")
+	wants(t, run(t, s, "%eval M::Rebound::w.d"), "= 0")
+	wants(t, run(t, s, "%eval M::Q::v.y"), "division by zero")
+}
