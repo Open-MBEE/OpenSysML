@@ -113,12 +113,15 @@ func TestDecodeRefusesAMalformedForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	cases := map[string][]byte{
-		"empty":         nil,
-		"not json":      []byte("{"),
-		"unknown field": bytes.Replace(form, []byte(`"kind": "action"`), []byte(`"kind": "action", "extra": 1`), 1),
-		"trailing text": append(bytes.Clone(form), []byte("{}")...),
-		"unknown kind":  bytes.Replace(form, []byte(`"kind": "action"`), []byte(`"kind": "calc"`), 1),
-		"no root":       bytes.Replace(form, []byte(`"root": 1`), []byte(`"root": 0`), 1),
+		"empty":                         nil,
+		"not json":                      []byte("{"),
+		"unknown field":                 bytes.Replace(form, []byte(`"kind": "action"`), []byte(`"kind": "action", "extra": 1`), 1),
+		"trailing text":                 append(bytes.Clone(form), []byte("{}")...),
+		"member in another case":        bytes.Replace(form, []byte(`"root": 1`), []byte(`"ROOT": 1`), 1),
+		"nested member in another case": bytes.Replace(form, []byte(`"target": 2`), []byte(`"Target": 2`), 1),
+		"member stated twice":           bytes.Replace(form, []byte(`"root": 1`), []byte(`"root": 2, "root": 1`), 1),
+		"unknown kind":                  bytes.Replace(form, []byte(`"kind": "action"`), []byte(`"kind": "calc"`), 1),
+		"no root":                       bytes.Replace(form, []byte(`"root": 1`), []byte(`"root": 0`), 1),
 	}
 	for name, data := range cases {
 		if _, err := Decode(data); !errors.Is(err, ErrMalformed) {

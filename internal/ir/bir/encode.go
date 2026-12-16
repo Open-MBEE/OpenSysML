@@ -9,6 +9,7 @@ import (
 	"io"
 	"reflect"
 	"strconv"
+	"strings"
 )
 
 // VersionError is the refusal of a form whose version this package does not know.
@@ -68,6 +69,9 @@ func Decode(data []byte) (*Artifact, error) {
 	}
 	if probe.Version != Version {
 		return nil, &VersionError{Got: probe.Version}
+	}
+	if err := checkMembers(data); err != nil {
+		return nil, err
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
@@ -363,4 +367,75 @@ func (v *validator) enclosing(flow *Flow, path string) error {
 		return err
 	}
 	return check(path+".enclosingNode", "node", flow.EnclosingNode, len(v.a.Flows[flow.Enclosing-1].Nodes))
+}
+
+// checkMembers refuses an object member the form does not spell exactly, or states twice:
+// encoding/json matches member names without regard to case and keeps the last of a repeat.
+func checkMembers(data []byte) error {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	if err := members(dec, reflect.TypeFor[Artifact](), ""); err != nil {
+		if errors.Is(err, ErrMalformed) {
+			return err
+		}
+		return fmt.Errorf("%w: %w", ErrMalformed, err)
+	}
+	return nil
+}
+
+// members reads one value of the type from the token stream, checking the names of its objects.
+func members(dec *json.Decoder, typ reflect.Type, path string) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	return membersFrom(dec, tok, typ, path)
+}
+
+func membersFrom(dec *json.Decoder, tok json.Token, typ reflect.Type, path string) error {
+	for typ != nil && typ.Kind() == reflect.Pointer {
+		typ = typ.Elem()
+	}
+	delim, opens := tok.(json.Delim)
+	if !opens {
+		return nil
+	}
+	switch delim {
+	case '[':
+		var elem reflect.Type
+		if typ != nil && (typ.Kind() == reflect.Slice || typ.Kind() == reflect.Array) {
+			elem = typ.Elem()
+		}
+		for i := 1; dec.More(); i++ {
+			if err := members(dec, elem, path+"["+strconv.Itoa(i)+"]"); err != nil {
+				return err
+			}
+		}
+	case '{':
+		fields := map[string]reflect.Type{}
+		if typ != nil && typ.Kind() == reflect.Struct {
+			for i := range typ.NumField() {
+				name, _, _ := strings.Cut(typ.Field(i).Tag.Get("json"), ",")
+				fields[name] = typ.Field(i).Type
+			}
+		}
+		seen := map[string]bool{}
+		for dec.More() {
+			key, err := dec.Token()
+			if err != nil {
+				return err
+			}
+			name, _ := key.(string)
+			at := strings.TrimPrefix(path+"."+name, ".")
+			field, known := fields[name]
+			if !known || seen[name] {
+				return fmt.Errorf("%w: member %s", ErrMalformed, at)
+			}
+			seen[name] = true
+			if err := members(dec, field, at); err != nil {
+				return err
+			}
+		}
+	}
+	_, err := dec.Token()
+	return err
 }
