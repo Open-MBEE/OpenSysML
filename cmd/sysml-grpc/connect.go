@@ -28,12 +28,25 @@ const (
 	transportStdio   = "stdio"
 )
 
+// defaultMaxRequestBytes is the request message bound when -max-request-bytes
+// names none: what a client of this service accepts of a response by default.
+const defaultMaxRequestBytes = 128 << 20
+
+// envelopePrefixBytes is what gRPC and gRPC-Web put in front of a message on
+// the wire: a flags byte and a four-byte length.
+const envelopePrefixBytes = 5
+
 // connectHandler builds the routes a Connect server answers: every RPC of
 // SysMLService under /sysml.SysMLService/, gRPC server reflection, and the
 // health endpoint that otherwise needs a port of its own. Every RPC passes the
 // access policy; health alone is open to probes.
-func connectHandler(svc *sysmlgrpc.Service, ver string, origins map[string]struct{}, chain guard.Chain) http.Handler {
-	door := connect.WithInterceptors(connectAccess{access{chain: chain}})
+func connectHandler(svc *sysmlgrpc.Service, ver string, origins map[string]struct{}, chain guard.Chain, maxRequestBytes int) http.Handler {
+	// A gate, so a call is refused on its headers, before its body is read.
+	door := connect.WithHandlerOptions(
+		connect.WithRequestGate(access{chain: chain}.gate),
+		connect.WithInterceptors(connectLog{}),
+		connect.WithReadMaxBytes(maxRequestBytes),
+	)
 	mux := http.NewServeMux()
 	mux.Handle(protoconnect.NewSysMLServiceHandler(sysmlgrpc.NewConnectAdapter(svc), door))
 
@@ -45,10 +58,14 @@ func connectHandler(svc *sysmlgrpc.Service, ver string, origins map[string]struc
 
 	// Health answers probes, which carry no token; it names the build and no more.
 	mux.Handle("/health", healthHandler(ver))
+
+	// Connect bounds each message it decodes; this bounds what a request may
+	// send at all, so nothing a protocol leaves unread is unbounded either.
+	bounded := http.MaxBytesHandler(mux, int64(maxRequestBytes)+envelopePrefixBytes)
 	if len(origins) == 0 {
-		return mux
+		return bounded
 	}
-	return corsMiddleware(mux, origins)
+	return corsMiddleware(bounded, origins)
 }
 
 // certificateFiles names the PEM certificate and private key a server serves
@@ -60,8 +77,8 @@ func (c certificateFiles) set() bool { return c.cert != "" }
 // serveConnect serves gRPC, gRPC-Web and the Connect protocol on one port until
 // the context is cancelled. h2c carries HTTP/2 in cleartext, which is how an
 // existing gRPC client reaches an address that offers no TLS.
-func serveConnect(ctx context.Context, lis net.Listener, svc *sysmlgrpc.Service, ver string, origins map[string]struct{}, auth flags.Authenticators, certs certificateFiles) error {
-	handler := connectHandler(svc, ver, origins, auth.Chain())
+func serveConnect(ctx context.Context, lis net.Listener, svc *sysmlgrpc.Service, ver string, origins map[string]struct{}, auth flags.Authenticators, certs certificateFiles, maxRequestBytes int) error {
+	handler := connectHandler(svc, ver, origins, auth.Chain(), maxRequestBytes)
 	srv := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,

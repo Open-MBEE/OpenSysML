@@ -44,7 +44,7 @@ func connectServer(t *testing.T) string {
 	}
 	t.Cleanup(svc.Close)
 
-	srv := httptest.NewUnstartedServer(connectHandler(svc, "test", nil, nil))
+	srv := httptest.NewUnstartedServer(connectHandler(svc, "test", nil, nil, defaultMaxRequestBytes))
 	srv.Config.Protocols = new(http.Protocols)
 	srv.Config.Protocols.SetHTTP1(true)
 	srv.Config.Protocols.SetUnencryptedHTTP2(true)
@@ -236,7 +236,7 @@ func TestServeConnectTLS(t *testing.T) {
 	t.Cleanup(cancel)
 	served := make(chan error, 1)
 	go func() {
-		served <- serveConnect(ctx, lis, svc, "test", nil, flags.Authenticators{}, certificateFiles{certFile, keyFile})
+		served <- serveConnect(ctx, lis, svc, "test", nil, flags.Authenticators{}, certificateFiles{certFile, keyFile}, defaultMaxRequestBytes)
 	}()
 
 	address := lis.Addr().String()
