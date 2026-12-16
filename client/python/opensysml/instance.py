@@ -32,7 +32,7 @@ class Instance:
     """
 
     def __init__(self, pb_instance, graph=None, _wrappers=None, _connection=None, _model_hash=None,
-                 _diagnostics=None, _cutoffs_reported=False):
+                 _diagnostics=None, _cutoffs_reported=False, _generation=None):
         """Initialize from protobuf Instance message.
 
         Args:
@@ -45,6 +45,8 @@ class Instance:
             _model_hash: the model the graph was instantiated in
             _diagnostics: the Diagnostic list the response carried, shared by
                 every instance of one graph
+            _generation: the connection's count of replaced private services
+                when the graph was answered; a later one holds other objects
         """
         self._pb = pb_instance
         self._diagnostics = _diagnostics if _diagnostics is not None else []
@@ -52,6 +54,7 @@ class Instance:
         self._cutoffs_reported = _cutoffs_reported
         self._connection = _connection
         self._model_hash = _model_hash
+        self._generation = _generation
         # The graph is shared by every instance of one response, never mutated.
         if not graph:
             self._graph = {pb_instance.id: pb_instance}
@@ -155,7 +158,7 @@ class Instance:
         if pb_child is None:
             return InstanceRef(instance_id)
         return Instance(pb_child, self._graph, self._wrappers, self._connection, self._model_hash,
-                        self._diagnostics, self._cutoffs_reported)
+                        self._diagnostics, self._cutoffs_reported, self._generation)
 
     @property
     def reached_by(self):
@@ -220,11 +223,12 @@ class Instance:
 
         Raises:
             RuntimeError: the instance was not produced by a connection
+            ValueError: the private service that produced it has been replaced
             MissingCapabilityError: the service predates ``instance_paths``
         """
         if self._connection is None or self._model_hash is None:
             raise RuntimeError("paths() needs the connection that instantiated the object")
-        return self._connection.instance_paths(self.id, self._model_hash)
+        return self._connection.instance_paths(self, self._model_hash)
 
     def __getattr__(self, name):
         """Expose feature values as attributes. Real attributes always win."""

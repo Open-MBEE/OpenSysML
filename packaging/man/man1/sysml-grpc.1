@@ -34,7 +34,8 @@ holding the SHA\-256 of a key with its subject, scopes, expiry and whether it
 is disabled; re\-read when it changes
 .TP
 .BI \-cache\-size " int"
-Maximum number of cached parsed files. The default is 100.
+Maximum number of cached parsed files, which OPENSYSML_GRPC_CACHE_SIZE sets
+when this flag is not given. The default is 100.
 .TP
 .BI \-cors\-allowed\-origins " string"
 Comma\-separated exact origins allowed for browser CORS
@@ -246,6 +247,11 @@ registers no tool, and such an action or calc is refused.
 .B OPENSYSML_TOOL_TIMEOUT
 How long one tool invocation may take, as a Go duration. Default 10s, after
 which the performance or calculation fails.
+.TP
+.B OPENSYSML_GRPC_CACHE_SIZE
+Models the service keeps cached when \-cache\-size is not given, the least
+recently used leaving first. A client's private service inherits it. Default
+100.
 .PP
 Each variable above also answers to its legacy SYSML_\-prefixed name
 (SYSML_MAX_STEPS for OPENSYSML_MAX_STEPS, and so on), which remains accepted.
