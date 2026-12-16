@@ -328,3 +328,68 @@ class TestAReplacementUnderWay:
             finally:
                 service.disowned = False
             assert service.alive()
+
+
+GARAGE = [("garage.sysml", """package Garage {
+    part def Car { attribute seats = 4; }
+    part def Bike { attribute seats = 1; }
+    part car : Car;
+    part bike : Bike;
+}""")]
+
+
+class TestAnObjectOfAServiceThatIsGone:
+    """The replacement numbers its objects anew, so an old Instance would name another."""
+
+    def test_it_is_refused_once_the_model_is_loaded_again(self, private_binary):
+        with opensysml.Connection() as connection:
+            model = connection.parse_sources(GARAGE)
+            car = model.instantiate("Garage::car")
+            bike = model.instantiate("Garage::bike")
+            _kill(connection)
+
+            # The same model, so the same hash, with the objects made the other way round.
+            again = connection.parse_sources(GARAGE)
+            assert again.hash == model.hash
+            new_bike = again.instantiate("Garage::bike")
+            new_car = again.instantiate("Garage::car")
+            assert (new_bike.id, new_car.id) == (car.id, bike.id)
+
+            for stale in (car, bike):
+                with pytest.raises(ValueError, match="since replaced"):
+                    again.get_instance(stale)
+                with pytest.raises(ValueError, match="since replaced"):
+                    again.instance_paths(stale)
+                with pytest.raises(ValueError, match="since replaced"):
+                    stale.paths()
+                with pytest.raises(ValueError, match="since replaced"):
+                    connection._python_to_value(stale)
+
+            # A number is looked up in what the service holds now.
+            assert again.get_instance(car.id).type_symbol_id == new_bike.type_symbol_id
+            assert again.get_instance(f"#{bike.id}").type_symbol_id == new_car.type_symbol_id
+            # Objects of the replacement, and those fetched from them, are its own.
+            fetched = again.get_instance(new_car)
+            assert fetched.id == new_car.id
+            assert again.get_instance(fetched).type_symbol_id == new_car.type_symbol_id
+            assert [path.path for path in new_bike.paths()] == [path.path for path in fetched.paths()]
+
+    def test_it_is_refused_before_the_model_is_loaded_again(self, private_binary):
+        with opensysml.Connection() as connection:
+            model = connection.parse_sources(GARAGE)
+            car = model.instantiate("Garage::car")
+            _kill(connection)
+            with pytest.raises(ValueError, match="since replaced"):
+                model.get_instance(car)
+            # By number the call reaches the replacement, which has not loaded the model.
+            with pytest.raises(opensysml.ModelNotFoundError):
+                model.get_instance(car.id)
+
+    def test_restart_service_refuses_it_too(self, private_binary):
+        with opensysml.Connection() as connection:
+            car = connection.parse_sources(GARAGE).instantiate("Garage::car")
+            connection.restart_service()
+            again = connection.parse_sources(GARAGE)
+            assert again.instantiate("Garage::bike").id == car.id
+            with pytest.raises(ValueError, match="since replaced"):
+                car.paths()

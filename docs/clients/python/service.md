@@ -149,8 +149,14 @@ it loaded, and other threads keep the connection's own deadline.
 When the private child a connection holds has exited, the connection's next call
 goes to its replacement: the service a new `Connection` would join, started if
 there is none yet. The replacement has loaded none of the old service's models,
-so a call on one of them raises `ModelNotFoundError`; load the model again. A
-call that was in flight when the child exited raises `ConnectionError`.
+so a call on one of them raises `ModelNotFoundError`; load the model again. Its
+objects are gone with it: the replacement numbers the objects it instantiates
+anew, so an `Instance` taken from the old service is refused with `ValueError`
+wherever it would name an object (`get_instance`, `instance_paths`,
+`Instance.paths()`, an argument of a call), even once the same model is loaded
+again; instantiate again. An object named by number or by path (`2`, `"#2"`,
+an `InstanceRef`) is looked up in what the service holds now. A call that was
+in flight when the child exited raises `ConnectionError`.
 
 A child that is alive but does not answer is not replaced on its own, since a
 slow call and a stuck service look alike. After a `ServiceTimeoutError`,

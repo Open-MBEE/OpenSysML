@@ -1315,6 +1315,8 @@ class Connection:
         self._cleaned_up = False
         #: Set while a replacement has yet to pass the handshake.
         self._handshake_owed = False
+        #: Counts the private services replaced; an Instance carries the count it was made at.
+        self._service_generation = 0
         #: Marks the thread making that handshake, whose calls go through.
         self._in_handshake = threading.local()
         self._server_info = None
@@ -1491,6 +1493,8 @@ class Connection:
         with _private_services_lock:
             service, channel = self._private, self._channel
             if service is not None:
+                # Before the channel opens, so no answer of the replacement is stamped as the old one's.
+                self._service_generation += 1
                 self._adopt(replacement)
                 self._open()
         if service is None:
@@ -1500,6 +1504,24 @@ class Connection:
         if channel:
             channel.close()
         return True
+
+    def _refuse_stale(self, instance):
+        """Refuse an Instance made before this connection moved to a replacement service.
+
+        The replacement numbers its objects anew, so the id may be another object's there.
+
+        Raises:
+            ValueError: If the service that produced ``instance`` has been replaced
+        """
+        if instance._connection is not self:
+            return
+        self._follow_private_service()
+        if instance._generation != self._service_generation:
+            raise ValueError(
+                f"{instance} is an object of a private service this connection has since "
+                "replaced: the replacement holds none of its objects, and the id may be "
+                "another object's there. Load the model and instantiate again"
+            )
 
     def _lost_private_service(self):
         """Whether the private service this connection holds has exited.
@@ -2995,7 +3017,10 @@ class Connection:
         )
         
         with translate_rpc_errors():
-            response = self._stub.Instantiate(req)
+            # The stub is one service's, so the count read after it is that service's or later.
+            stub = self._stub
+            generation = self._service_generation
+            response = stub.Instantiate(req)
         
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
@@ -3004,6 +3029,7 @@ class Connection:
         graph = {inst.id: inst for inst in response.instances}
         return Instance(
             response.instance, graph, _connection=self, _model_hash=model_hash,
+            _generation=generation,
             _diagnostics=[Diagnostic(d) for d in response.diagnostics],
             _cutoffs_reported=self.server_info().has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
         )
@@ -3029,7 +3055,8 @@ class Connection:
         Raises:
             SymbolNotFoundError: no object has the id or the name
             ValueError: the path reaches no object, or ``instance`` is an
-                Instance the model's population does not hold (a verification's)
+                Instance the model's population does not hold (a verification's,
+                or one of a private service since replaced)
             TypeError: ``instance`` is no id, reference or path
             ModelNotFoundError: If the service no longer holds the model
             MissingCapabilityError: If the service predates ``instance_fetch``
@@ -3041,13 +3068,16 @@ class Connection:
         self._require_feature_values()
         req = sysml_pb2.GetInstanceRequest(model_hash=model_hash, object=obj)
         with _object_rpc_errors(obj, model_hash):
-            response = self._stub.GetInstance(req)
+            stub = self._stub
+            generation = self._service_generation
+            response = stub.GetInstance(req)
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
             raise ExecutionError(response.error, diagnostics=wrapped_diags)
         graph = {inst.id: inst for inst in response.instances}
         return Instance(
             response.instance, graph, _connection=self, _model_hash=model_hash,
+            _generation=generation,
             _diagnostics=[Diagnostic(d) for d in response.diagnostics],
             _cutoffs_reported=self.server_info().has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
         )
@@ -4572,6 +4602,7 @@ class Connection:
         elif py_value is None:
             return sysml_pb2.Value(null="")
         elif isinstance(py_value, Instance):
+            self._refuse_stale(py_value)
             return sysml_pb2.Value(instance_id=py_value.id)
         elif isinstance(py_value, Quantity):
             return self._require_exact_values(sysml_pb2.Value(quantity=py_value.to_pb()))
@@ -4728,7 +4759,8 @@ class Connection:
 
 def _document_object(instance, connection, model_hash):
     """The DocumentObject naming an object of the model by path (a str) or by
-    id (an int, an InstanceRef, or an Instance that model's population holds)."""
+    id (an int, an InstanceRef, or an Instance that model's population holds).
+    A bare id names whatever the service now holds under it."""
     from opensysml.instance import Instance
 
     if isinstance(instance, str):
@@ -4740,6 +4772,7 @@ def _document_object(instance, connection, model_hash):
                 f"{instance} is not an object this model holds: it was not instantiated or fetched "
                 "from the model over this connection, and its id may be another object's there"
             )
+        connection._refuse_stale(instance)
         instance = instance.id
     if isinstance(instance, InstanceRef):
         instance = instance.id
