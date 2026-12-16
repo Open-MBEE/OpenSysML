@@ -89,6 +89,12 @@ func (fc *funcCompiler) classify(x Expr, reached bool) exactness {
 		return fc.classify(x.X, reached)
 	case ToNum:
 		return fc.classify(x.X, reached)
+	case AsQty:
+		return fc.classify(x.X, reached)
+	case Mag:
+		if t := x.X.Type(); t.IsQuantity() && t.Q.Mag != TypeInt {
+			return t.Q.Exact
+		}
 	case NumSplit:
 		return fc.classifyBranches(reached, x.Int, x.Real)
 	case ToOne:

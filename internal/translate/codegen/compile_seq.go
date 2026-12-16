@@ -13,6 +13,16 @@ import (
 // checks multiplicity, range and uniqueness. A run-time failure names the site
 // as the interpreter does, by label.
 func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, error) {
+	if b.holds != nil {
+		held, err := fc.heldAs(fc.need(v), b.holds, where)
+		if err != nil {
+			return nil, err
+		}
+		if held.Type() != b.t {
+			return nil, fc.unsupported(fmt.Sprintf("a %s bound at %s, which holds %s: a compiled feature holds quantities of one unit and one kind of magnitude", held.Type(), where, b.t))
+		}
+		return held, nil
+	}
 	if x, ok, err := fc.bindUnset(v, b, where, label); ok {
 		return x, err
 	}
@@ -233,11 +243,14 @@ func (fc *funcCompiler) compileSequence(n *ast.SequenceExpr) (Expr, error) {
 // compileIndex is `x#(i)`, one-based; `x[i]` is a quantity, not an index.
 func (fc *funcCompiler) compileIndex(n *ast.IndexExpr) (Expr, error) {
 	if n.Bracket {
-		return nil, fc.unsupported("a quantity expression `x[unit]`")
+		return fc.compileQuantity(n)
 	}
 	x, err := fc.compileExpr(n.Operand)
 	if err != nil {
 		return nil, err
+	}
+	if x.Type().IsTensor() {
+		return fc.tensorComponent(n, x)
 	}
 	if t := x.Type(); t.Scalar() && t.IsRec() && t.Rec.elements >= 0 && fc.c.orderedCollection(t.Rec.sym) {
 		// `col#(i)` over an OrderedCollection addresses its elements (CollectionFunctions::'#').
@@ -321,6 +334,9 @@ func (fc *funcCompiler) compileEquality(n *ast.OperatorExpr) (Expr, error) {
 	} else if rt.Many() && rt.Elem().IsFn() && !lt.Many() {
 		fc.c.collections = true
 		r = ToOne{X: r, Where: where}
+	}
+	if x, ok, err := fc.quantityOperator(n, l, r); ok {
+		return x, err
 	}
 	if l.Type().MayUnset() || r.Type().MayUnset() {
 		neq := n.Operator == ast.OpNeq || n.Operator == ast.OpNeqEqEq

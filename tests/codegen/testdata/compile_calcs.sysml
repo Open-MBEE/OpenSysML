@@ -956,6 +956,101 @@ package Compiled {
 		calc def NullMembers { in a : Integer; attribute s = new IntSet(elements = (null, a, 9)); return : Integer[0..*] nonunique = (s.elements, s.elements->excludingAt(1), new Holder(kept = (a, null)).kept); }
 		calc def Looped { in n : Integer; attribute total : Integer = 0; attribute i : Integer = 0; while i < n { assign total := total + CollectionFunctions::size(new IntSet(elements = (i, i % 3, 7, i))); assign i := i + 1; } return : Integer = total; }
 	}
+
+	// Quantities: a magnitude in the unit its expression fixes, and vectors and
+	// tensors of them, computed and printed as the interpreter does.
+	package Qty {
+		private import ScalarValues::*;
+		private import ISQ::*;
+		private import SI::*;
+		private import MeasurementReferences::*;
+		private import Quantities::*;
+		private import TensorCalculations::*;
+
+		attribute <kPa> kilopascal : PressureUnit { :>> unitConversion : ConversionByPrefix { :>> prefix = SIPrefixes::kilo; :>> referenceUnit = Pa; } }
+		attribute stressRef : TensorMeasurementReference { :>> dimensions = (2, 2); :>> mRefs = (Pa, Pa, Pa, Pa); }
+		attribute boundRef : TensorMeasurementReference { :>> dimensions = (2, 2); :>> mRefs = (Pa, Pa, Pa, Pa); :>> isBound = true; }
+		attribute mixedRef : TensorMeasurementReference { :>> dimensions = (2, 2); :>> mRefs = (Pa, kPa, Pa, kPa); }
+		attribute vecRef : TensorMeasurementReference { :>> dimensions = (2); :>> mRefs = (Pa, kPa); }
+		attribute lineRef : TensorMeasurementReference { :>> dimensions = (3); :>> mRefs = (m, m, m); }
+		attribute cubeRef : TensorMeasurementReference { :>> dimensions = (2, 2, 2); :>> mRefs = (m, m, m, m, m, m, m, m); }
+
+		// A quantity is its magnitude in the unit its expression fixes.
+		calc def Literal { in x : Integer; return r : LengthValue = x [m]; }
+		calc def RealMagnitude { in x : Real; return r = x [km] + 1 [m]; }
+		calc def SumConverts { in x : Integer; return r = x [m] + 2 [km]; }
+		calc def SumOfReals { in x : Real; return r = x [m] + 1 [km]; }
+		calc def Difference { in x : Integer; return r = x [m] - 3 [m]; }
+		calc def Negated { in x : Integer; return r = -(x [m]); }
+		calc def Scaled { in x : Integer; return r = 3 * (x [m]); }
+		calc def ScaledByReal { in x : Real; return r = x [m] * 2.5; }
+		calc def Product { in x : Integer; return r = x [m] * 2 [m]; }
+		calc def ProductComposes { in x : Integer; return r = x [N] * 2 [m]; }
+		calc def Ratio { in x : Real; return r = x [m] / 2 [m]; }
+		calc def RatioConverts { in x : Real; return r = x [km] / 2 [m]; }
+		calc def Speed { in x : Real; return r : SpeedValue = x [km] / 2 [h]; }
+		calc def Squared { in x : Integer; return r = (x [m]) ** 2; }
+		calc def Root { in x : Integer; return r = (x [m]) ** 0.5; }
+		calc def Kinds { in x : Integer; attribute a : LengthValue = x [km]; attribute b : MassValue = 2 [kg]; return r = a * b; }
+		calc def Chosen { in x : Integer; attribute a = if x > 2 ? x [km] else 2 [km]; return r = a; }
+		calc def Listed { in x : Integer; attribute a = (x [km], 2 [km]); return r = a; }
+		calc def Square { in v : LengthValue; return r = v * v; }
+		calc def Passed { in x : Integer; return r = Square(x [km]); }
+		calc def PointValue { in x : Real; return r = x ['°C'] + 1 [K]; }
+
+		// Comparisons read the right operand in the left one's unit.
+		calc def Equal { in x : Integer; return r = x [km] == 1000 * x [m]; }
+		calc def EqualToReal { in x : Integer; return r = x [km] == 4000.0 [m]; }
+		calc def Unequal { in x : Integer; return r = x [mm] != x [km]; }
+		calc def Less { in x : Integer; return r = x [km] < 4001 [m]; }
+		calc def AtLeast { in x : Integer; return r = x [m] >= 3 [km]; }
+		calc def RealAtMost { in x : Real; return r = x [km] <= 4000 [m]; }
+		calc def IsNull { in x : Integer; return r = x [m] == 0; }
+
+		// Units that do not agree fail as the interpreter's evaluation does.
+		calc def SumOfUnlike { in x : Integer; return r = x [m] + 1 [s]; }
+		calc def SumWithNumber { in x : Integer; return r = x [m] + 1; }
+		calc def OrderedWithNumber { in x : Integer; return r = x [m] > 3; }
+
+		// A tensor is the row-major magnitudes of its components, each in its own unit.
+		calc def Tensor { in x : Integer; return r = TensorCalculations::'['((x, 2.0, 3.0, 4.0), stressRef); }
+		calc def TensorOfReals { in x : Real; return r : TensorQuantityValue = TensorCalculations::'['((x, x, x, x, x, x, x, x), cubeRef); }
+		calc def TensorMixed { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = s; }
+		calc def Vector { in x : Integer; return r = TensorCalculations::'['((x, 2.0), vecRef); }
+		calc def VectorUniform { in x : Integer; return r = TensorCalculations::'['((x, 2, 3), lineRef); }
+		calc def Component { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = s#(1, 2); }
+		calc def CubeComponent { in x : Real; attribute s = TensorCalculations::'['((1, 2, 3, 4, 5, 6, x, 8), cubeRef); return r = s#(2, 2, 1); }
+		calc def VectorComponent { in x : Real; attribute s = TensorCalculations::'['((x, 2), vecRef); return r = s#(1) + 1 [kPa]; }
+		calc def Magnitudes { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = s.num; }
+		calc def Shape { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s.order + s.flattenedSize; }
+		calc def Dimensions { in x : Integer; attribute s = TensorCalculations::'['((1, 2, 3, 4, 5, 6, x, 8), cubeRef); return r : Integer[*] nonunique = s.dimensions; }
+		calc def Bound { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), boundRef); return r = s.isBound; }
+		calc def TensorSum { in x : Real; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = s + TensorCalculations::'['((x, 2, 3, 4), stressRef); }
+		calc def TensorDifference { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s - TensorCalculations::'['((1, 1, 1, 1), stressRef); }
+		calc def TensorScaled { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = x * s; }
+		calc def TensorTimesReal { in x : Real; attribute s : TensorQuantityValue = TensorCalculations::'['((1, 2, 3, 4), stressRef); return r = s * x; }
+		calc def TensorTimesQuantity { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = x [m] * s; }
+		calc def TensorEqual { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((1000 * x, 2000, 3, 4), stressRef); return r = s == TensorCalculations::'['((1000 * x, 2, 3, 4), mixedRef); }
+		calc def TensorUnequal { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s != TensorCalculations::'['((4, 2, 3, 4), stressRef); }
+		calc def TensorAgainstVector { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s == TensorCalculations::'['((x, 2), vecRef); }
+		calc def VectorSum { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v + v; }
+		calc def VectorDifference { in x : Real; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v - TensorCalculations::'['((1, 1), vecRef); }
+		calc def VectorNegated { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = -v; }
+		calc def VectorScaled { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v * (x [m]); }
+		calc def VectorOverQuantity { in x : Real; attribute v = TensorCalculations::'['((x, 2.0), vecRef); return r = v / (2.0 [m]); }
+		calc def VectorShape { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r : Integer[*] nonunique = (v.dimensions, v.order, v.flattenedSize); }
+		calc def VectorMagnitudes { in x : Integer; attribute v = TensorCalculations::'['((x, 9), vecRef); return r = v.num; }
+		calc def IsZero { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 0, 0, x), stressRef); return r = isZeroTensorQuantity(s); }
+		calc def IsUnit { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 0, 0, x), stressRef); return r = isUnitTensorQuantity(s); }
+
+		// A shape or an index that does not fit fails as the interpreter's evaluation does.
+		calc def TooManyElements { in x : Integer; return r = TensorCalculations::'['((x, 2.0, 3), vecRef); }
+		calc def IndexBeyond { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s#(3, 1); }
+		calc def ShapesDiffer { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s - TensorCalculations::'['((x, 2), vecRef); }
+		calc def VectorsOfUnlikeUnits { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v + TensorCalculations::'['((x, 2, 3), lineRef); }
+		calc def VectorIndexes { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v#(1, 1); }
+		calc def TensorPlusScalar { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s + 1 [m]; }
+	}
 }
 
 // Calculations outside the subset, each refused for the reason its name states.
@@ -991,9 +1086,36 @@ package Refused {
 	calc def SetLocal { in n : Integer; attribute s : Set { :>> elements = (n, n); } return : Integer = CollectionFunctions::size(s); }
 	attribute pool : Integer[2];
 	calc def SubsetLocal { in xs : Integer[0..*]; attribute ys :> pool = xs; return : Integer = size(ys); }
-	calc def TensorParam { in t : TensorQuantityValue; return : Real = t.num#(1, 1, 1); }
-	attribute cubeRef : TensorMeasurementReference { :>> dimensions = (2, 2, 2); :>> mRefs = (m, m, m, m, m, m, m, m); }
-	calc def TensorBuilt { in x : Real; return : TensorQuantityValue = TensorCalculations::'['((x, x, x, x, x, x, x, x), cubeRef); }
+
+	// Quantities the compiler holds no layout for: one whose unit only an argument
+	// could state, an exact Rational magnitude, and what the library leaves open.
+	package Qty {
+		private import ScalarValues::*;
+		private import ISQ::*;
+		private import SI::*;
+		private import MeasurementReferences::*;
+		private import Quantities::*;
+		private import TensorCalculations::*;
+		attribute stressRef : TensorMeasurementReference { :>> dimensions = (2, 2); :>> mRefs = (Pa, Pa, Pa, Pa); }
+		attribute vecRef : TensorMeasurementReference { :>> dimensions = (2); :>> mRefs = (Pa, Pa); }
+		calc def QuantityParam { in v : LengthValue; return r = v * v; }
+		calc def ExactQuotient { in x : Integer; return r = x [km] / 2 [h]; }
+		calc def ExactSum { in x : Integer; return r = x [km] + 500 [m]; }
+		calc def ExactHeld { in x : Integer; attribute q = 0.1 [m]; return r = q * x; }
+		calc def ExactRatio { in x : Integer; return r = x [m] / 3 [m]; }
+		calc def QuantityPower { in x : Integer; return r = (2 [m]) ** x; }
+		calc def QuantityOrder { in x : Integer; return r = x [m] < x; }
+		calc def QuantityList { in x : Integer; attribute q : LengthValue[*] = (x [m], 2 [m]); return r = q; }
+		calc def TensorProduct { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s * s; }
+		calc def TensorQuotient { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s / 2; }
+		calc def TensorNegated { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = -s; }
+		calc def TensorIndex { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s#(x, 1); }
+		calc def TensorComputedBound { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = (s + s).isBound; }
+		calc def TensorElements { in xs : Real[4]; return r = TensorCalculations::'['(xs, stressRef); }
+		calc def TensorParam { in t : TensorQuantityValue; return : Real = t.num#(1, 1); }
+		calc def VectorInner { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v * v; }
+		calc def VectorOverNumber { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v / x; }
+	}
 
 	// A metaobject reflects a model element, which a native program has no representation of.
 	attribute reflected : Integer = 1;

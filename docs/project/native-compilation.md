@@ -64,17 +64,18 @@ A calc compiles when everything it reaches is in this subset:
 | Enumeration literals (`Color::red`), `==` `!=` `===` `!==` between them, `BaseFunctions::ToString` of one | the literal's identity; equal only to itself, never to a literal of another enumeration, a number or a String |
 | A function value — a calc def, a calc usage with an unsupplied input, a compiled library function, or a calc declared in the body being compiled — read where a value is expected: returned, bound to an attribute, assigned, compared with `==`/`===`, chosen by `if`, held in a sequence, passed to an `in calc` parameter from any of these, and invoked (`Apply(g, a)`, `f(a)`) | a function value of the program ([Function values](#function-values)): the calc it denotes and, for a closure, the run that read it and what it captured; invoked by dispatch over the calcs it may denote |
 | A definition specializing `Collections::Collection`, `OrderedCollection`, `UniqueCollection`, `Bag`, `Set`, `OrderedSet` or `List` that redefines `elements` with a compiled element type (`attribute def IntSet :> Set { :>> elements : Integer[0..*]; }`): `new IntSet(elements = …)`, `.elements`, `==`/`!=` between two, `CollectionFunctions::size`/`isEmpty`/`notEmpty`/`contains`/`containsAll` | a record whose `elements` field is a sequence, or a set where the interpreter holds one ([Collections](#collections)) |
+| A quantity: `x [m]` over any unit of the model, `+ - * / **` with a literal exponent, unary `-`, `== != < <= > >=`, a quantity-typed attribute (`: LengthValue`), `if c ? a else b` between two in one unit, a quantity passed to another calc | its magnitude as a number, with the unit, quantity kind and exactness fixed where the calc is compiled ([Quantities and tensors](#quantities-and-tensors)) |
+| A vector or tensor: `TensorCalculations::'['((a, b, …), ref)` on a `TensorMeasurementReference` of any rank, `s#(i, j)` with literal indexes, `.num .dimensions .order .flattenedSize .isBound`, `+ -` and `== !=` between two, a number or a scalar quantity times one, a vector negated or divided by a scalar quantity, `isZeroTensorQuantity`, `isUnitTensorQuantity` | the row-major sequence of its components' magnitudes, each in its own unit ([Quantities and tensors](#quantities-and-tensors)) |
 | Scalar library functions: `RealFunctions`/`RationalFunctions`/`NumericalFunctions` `sqrt floor round abs max min isZero isUnit`, `IntegerFunctions`/`NaturalFunctions` `abs max min`, `TrigFunctions` (`sin cos tan cot arcsin arccos arctan deg rad pi`), `OpenSysMLMathFunctions` (`exp ln log atan2`) | `libm` / Go `math` with the interpreter's domain, overflow and `Natural` errors |
 
 Everything else refuses: a record (an `attribute def` with features) as the program's result or
 as a parameter of the calc being compiled (`a record, which a program cannot print` /
 `which a program cannot take on its command line`), a record type the compiler does not lay out
 (see [Records](#records)), a collection the compiler does not lay out (see
-[Collections](#collections)), a `TensorQuantityValue` wherever it appears (a tensor's components
-are quantities, and a quantity with a unit has no native layout), an enumeration that specializes another type, has an unnamed literal, inherits a
+[Collections](#collections)), a quantity or tensor outside what [Quantities and tensors](#quantities-and-tensors) lays out, an enumeration that specializes another type, has an unnamed literal, inherits a
 literal or gives one a value, parameter defaults, a calc that `:>`/`:>>`/`redefines` another *and*
 declares members (redefining inherited parameters or body is not compiled), a `collect` body that
-yields null, a `select` body that is not Boolean, library functions over quantities and units, and
+yields null, a `select` body that is not Boolean, library functions over quantities and units other than the two tensor predicates, and
 `Integer ** <non-literal Integer>` (whether the result is an Integer depends on the exponent's sign
 at run time, which a static type cannot express; write the exponent as a literal or make the base
 Real). Of function values: an `in calc` parameter of the calc being compiled itself (`which a
@@ -281,6 +282,40 @@ object number; a definition that specializes `Map` or `Array`; one that also spe
 definition that is not a collection; a collection as the compiled calc's own parameter or result,
 as for any record; and `CollectionFunctions::'#'` and `CollectionFunctions::'=='` called by name
 (`c.elements#(i)` and `==` compile).
+
+## Quantities and tensors
+
+A quantity compiles to its magnitude alone: a number that is an Integer or a binary64 at run time,
+as a Real-typed value is ([Numbers](#numbers)). Its unit, its declared quantity kind and whether
+the magnitude is exact are properties of the expression, read from the semantic model
+(`semantics.Unit`, the unit algebra the checker and the interpreter share) and carried on the
+value's static type (`codegen.Quantity`), so a compiled program holds no unit table and spends
+nothing on units at run time. Every conversion is a factor the compiler computes exactly from the
+two units' scales and writes into the program: `x [m] + 2 [km]` adds `2000`, in the left
+operand's unit as the interpreter does; a product or quotient composes the unit (`N·m`, `km/h`)
+and reads it back in the coherent unit a declared kind names; a comparison reads the right
+operand in the left one's unit. Units that do not agree are known where the calc is compiled, and
+the program fails there at run time with the interpreter's error, after the steps and the
+operand failures the interpreter meets first. A quantity result prints as the interpreter prints
+it, `[2004 [m]]`.
+
+A vector or tensor is the flat row-major sequence of its components' magnitudes
+(`codegen.Tensor`): the dimensions, one unit per component, the measurement reference's name and
+whether it is bound are static. Every operation is therefore compiled component by component —
+`s + t` converts each component of `t` to the unit of the matching component of `s`, `s#(1, 2)`
+is one element with that component's unit — and a shape or index that does not fit fails with the
+interpreter's error. Reading the measurement reference costs the steps the interpreter spends
+materializing it, once a run; the compiler measures them by evaluating the reference
+(`runtime.Context.StepsEvaluating`) and the program charges them at its first read.
+
+Magnitudes follow the compiled subset's rule for Rationals ([Numbers](#numbers)): the interpreter
+holds `x [km] / 2 [h]` of an Integer `x` as an exact Rational, compiled code holds Rationals as
+binary64, so a magnitude that would be an exact Rational binary64 does not hold is refused where
+the calc is compiled rather than printed differently. The same expression over a Real compiles.
+
+Still refused, each by name: a quantity or tensor as a parameter of the calc being compiled (no command-line argument states its unit), an exact Rational magnitude binary64 does not hold, a quantity collection bound to a `[*]` feature, a quantity raised to a non-literal exponent, tensor times tensor, a rank-2-or-higher tensor negated or divided, a tensor index or element list that is not written out, and whether a computed tensor is bound. `TestCompiledCalcsAgreeWithInterpreter` and
+`TestCompiledStepBudgetMatchesInterpreter` run every quantity and tensor case on both backends
+against the interpreter, and `TestCompileRefusesQuantitiesItCannotHold` pins each refusal.
 
 ## Step budget
 

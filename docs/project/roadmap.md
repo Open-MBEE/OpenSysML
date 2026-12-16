@@ -598,8 +598,9 @@ constraints and requirements, documents, actions, state machines, embedding. Pha
    functions over quantities and units, an enumeration that specializes another type, and the
    interpreter's `Array`/`NumericalVector`/`VectorQuantity` kinds (#883) until they have a native
    layout. A collection object compiles once its definition types its `elements`, a `Set`'s as a
-   native set (X7). Quantities with units are what stands between "a calc compiles" and "an analysis
-   case compiles" (A1).
+   native set, a quantity with a unit as its magnitude and a tensor as its row-major components
+   (X7). A quantity across the program's own boundary — a parameter of the compiled calc — is what
+   still stands between "a calc compiles" and "an analysis case compiles" (A1).
 2. **The step budget (landed).** A compiled program carries the interpreter's counter: the typed
    IR's `Steps` node spends, on each compiled node, the steps the interpreter spends on its source
    node, at the point the interpreter spends them relative to anything that can fail; the C and Go
@@ -1816,8 +1817,8 @@ evaluator refused outright — the unary `~` — was adjudicated abstract-only r
 value, KerML 1.0 §8.2.5.8.1 marking it undefined and the checker now warning on its use
 ([bitwise-complement.md](bitwise-complement.md)). What follows is
 measured against `runtime/eval.go` and `bin/sysml` at this baseline: each landed item is stated
-with what it leaves, and what is still open in the track is X7's native tensor layout, which
-waits on N2.1's quantities.
+with what it leaves. X7's native tensor layout landed with N2.1's quantities and units, which
+closes the track.
 
 ## X1 — constructors: `new Pt(1, 2)` as a value (landed)
 
@@ -1919,7 +1920,7 @@ compilation refuses a calc that binds or applies a function value with a typed e
 against `bin/sysml -compile` at this baseline). It is not an arbitrary closure over statements,
 and was not meant to be.
 
-## X7 — tensors and set-producing expressions (values, RDF and the native set landed; the native tensor waits on quantities)
+## X7 — tensors and set-producing expressions (landed: values, RDF, the native set and the native tensor)
 
 The representation decisions are all taken. Since #883 a `Collections::Array` is a `ValArray`
 with its dimensions and row-major elements, a `NumericalVectorValue` a `ValVector`, and a
@@ -1952,10 +1953,13 @@ and components, and no `sysx:` term beyond what every other expression already u
 `Set`'s and a `UniqueCollection`'s `elements` as a third shape of the compiled collection value
 that holds each member once in the interpreter's canonical order, with membership, size, equality
 by members and the set-to-sequence conversions at bindings agreeing with the interpreter on both
-backends ([native-compilation.md](native-compilation.md), *Collections*). **What remains open** is
-the native tensor: its components are quantities, and no quantity with a unit has a native layout
-yet, so `sysml -compile` refuses a `TensorQuantityValue` with a typed error saying so. That is not
-separable work — it follows N2.1's quantities and units, and is recorded there. Also still
+backends ([native-compilation.md](native-compilation.md), *Collections*). **The native tensor landed** with
+N2.1's quantities and units: a quantity compiles to its magnitude with the unit fixed where the
+calc is compiled, and a vector or tensor of any rank to its row-major components, each in its own
+unit, agreeing with the interpreter on values, errors and steps on both backends
+([native-compilation.md](native-compilation.md), *Quantities and tensors*, which also names what
+is refused: a quantity as the compiled calc's own parameter, exact Rational magnitudes, tensor
+products and non-literal indexes among them — N2.1's remainder). Also still
 refused, each by name: a library collection type used directly or a specialization that leaves
 `elements` untyped, a set of records, and `Map`/`Array` specializations.
 
@@ -3818,11 +3822,12 @@ against `develop` has merged and shipped, but #1477, closed for #1502.
   client's first NuGet publication, which the next tag
   makes (I9, #2852); and the cells [client-parity.md](../reference/client-parity.md) states *not
   bound*, worked per client as a program needs them. Client parity itself is closed.
-- **Track X** — X7's native tensor layout, which follows N2.1's quantities and units. X7's
-  native set and collection layout landed, and X8 is closed: both harness halves are in place,
-  the RDF expression-tree round trip in #2967.
-- **Track N** — N2.1's remainder (a record as a compiled calc's parameter or result, quantities
-  and units, the collection and tensor kinds), N2.3 (the rest of the library), N2.4 (the C ABI),
+- **Track X** — closed. X7's native set, collection and tensor layouts landed, the tensor with
+  N2.1's quantities and units, and X8 is closed: both harness halves are in place, the RDF
+  expression-tree round trip in #2967.
+- **Track N** — N2.1's remainder (a record or a quantity as a compiled calc's parameter or a
+  record as its result, exact Rational magnitudes, the quantity and tensor forms
+  [native-compilation.md](native-compilation.md) refuses, the remaining collection kinds), N2.3 (the rest of the library), N2.4 (the C ABI),
   N2.5 (packaging) and the whole-model phases.
 - **Track D** — D8's instance-graph profile and ontology modules, D10's write-through, D13's
   items 1, 3 and 4 (units, re-migration identity, the measurement that lifts the notice).
@@ -3856,8 +3861,8 @@ in the six steps has started, so the order stands with that step shortened.
 1. **Track I: I3's R package, then I4's client** — the R package first, replaying `conformance/`
    as Julia and MATLAB do; then the C client over `libcurl`. The C *ABI* half of I4 is not
    here — it is step 6.
-2. **X7's native layout** — the tensor's native layout with N2.1's quantities (the set's
-   landed). X8's round trip over every RDF expression-tree form landed (#2967), so every later
+2. **X7's native layout (landed)** — the tensor's native layout with N2.1's quantities, after
+   the set's. X8's round trip over every RDF expression-tree form landed (#2967), so every later
    expression item is measured.
 3. **D13's items 1, 3 and 4, then D8's instance profile** — the migration's units (L5's symbol
    table is in place), stable re-migration identity over the element identity annotations, then
@@ -3897,8 +3902,8 @@ which segment it bumps is the release checklist's decision, recorded there (`CON
   macOS half on an Apple Developer account. None gates the others or anything below.
 - **Track L.** L3–L8 landed and #1244 gates them. Nothing remains in the track; its census moves
   with the runtime, adjudicated per change.
-- **Track N.** N2.1's remainder first — quantities and units, then a record across the compiled
-  calc's boundary — since compiling an analysis case and the differential's record and
+- **Track N.** N2.1's remainder first — a quantity and a record across the compiled calc's
+  boundary, quantities and units having landed with X7's tensor — since compiling an analysis case and the differential's record and
   constructor coverage both need it; N2.2 (the budget) landed, so N2.4 waits only on M1; N2.3
   tracks L4 package by package; N2.6's actions and states are Track M's M1/M2.
 - **Track D.** Both ratchets read 853 of 897 stable with 7 whitespace-only and 37 refused at the
@@ -3909,8 +3914,8 @@ which segment it bumps is the release checklist's decision, recorded there (`CON
 - **Track F, S, E.** Closed. `known_failures.txt` has no line; the region-order choice points
   are recorded; E3 and E5 are closed by record and no work follows them.
 - **Track X.** X2–X6, X7's values and X8 whole landed: its typing, the pilot differential and
-  the round trip over every RDF expression-tree form (#2967). What is left is X7's native
-  tensor layout once quantities have one — step 2 above.
+  the round trip over every RDF expression-tree form (#2967), and X7's native tensor layout
+  with the quantities it needs. Nothing remains in the track.
 - **Track A, Q.** Closed: A7, A4 and A8 and Q2's query side, Q3 and Q5 all landed, Q5 whole in
   `v0.12.0`.
 - **Track V.** Work the 42 specification-stated constraints that are not implemented, a clause
