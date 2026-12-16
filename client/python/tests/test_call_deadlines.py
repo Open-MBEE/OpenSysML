@@ -8,6 +8,7 @@ service that does not answer, a killed one for a service that is gone.
 Run with: pytest tests/test_call_deadlines.py -v
 """
 
+import os
 import time
 
 import psutil
@@ -264,3 +265,66 @@ class TestAReplacementUnderWay:
         assert connection._private is None
         assert dead.refs == 0
         assert not _private_services
+
+    def test_a_close_does_not_wait_for_its_handshake(self, private_binary, monkeypatch):
+        import threading
+
+        connection = opensysml.Connection()
+        _kill(connection)
+        reached, let_go = threading.Event(), threading.Event()
+
+        def stalled():
+            reached.set()
+            let_go.wait(timeout=30)
+
+        monkeypatch.setattr(connection, "_handshake", stalled)
+        caller = threading.Thread(target=connection.server_info)
+        caller.start()
+        try:
+            assert reached.wait(timeout=30)
+            closer = threading.Thread(target=connection.close)
+            closer.start()
+            closer.join(timeout=10)
+            assert not closer.is_alive()
+            assert connection._private is None
+            assert not _private_services
+        finally:
+            let_go.set()
+            caller.join(timeout=30)
+
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="needs fork()")
+    def test_a_fork_does_not_inherit_the_lock_held(self, private_binary):
+        import threading
+
+        with opensysml.Connection() as connection:
+            held, let_go = threading.Event(), threading.Event()
+
+            def hold():
+                with connection._replacement_lock():
+                    held.set()
+                    let_go.wait(timeout=30)
+
+            holder = threading.Thread(target=hold)
+            holder.start()
+            try:
+                assert held.wait(timeout=10)
+                pid = os.fork()
+                if pid == 0:
+                    free = connection._replacement_lock().acquire(timeout=5)
+                    os._exit(0 if free else 1)
+                _, status = os.waitpid(pid, 0)
+            finally:
+                let_go.set()
+                holder.join(timeout=30)
+            assert os.waitstatus_to_exitcode(status) == 0
+
+    def test_a_service_inherited_across_fork_is_not_restarted(self, private_binary):
+        with opensysml.Connection() as connection:
+            service = connection._private
+            service.disowned = True
+            try:
+                with pytest.raises(opensysml.ConnectionError, match="fork"):
+                    connection.restart_service()
+            finally:
+                service.disowned = False
+            assert service.alive()

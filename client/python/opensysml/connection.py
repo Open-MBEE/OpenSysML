@@ -1311,8 +1311,12 @@ class Connection:
         self._timeout_override = threading.local()
         #: Held while the connection moves to a replacement private service.
         self._service_lock = threading.RLock()
+        self._service_lock_pid = os.getpid()
         self._cleaned_up = False
+        #: Set while a replacement has yet to pass the handshake.
         self._handshake_owed = False
+        #: Marks the thread making that handshake, whose calls go through.
+        self._in_handshake = threading.local()
         self._server_info = None
         self._channel = None
         #: The private child this connection holds, or None for one it does not manage.
@@ -1414,52 +1418,88 @@ class Connection:
                 was closed, or names a service it does not manage), or the new
                 one cannot be started
         """
-        with self._service_lock:
-            service = self._private
-            if service is None:
-                raise ConnectionError(
-                    "restart_service() restarts the private service a connection started, "
-                    f"and this one holds none: the {self._origin} is not this client's to stop"
-                    if not self._cleaned_up else
-                    "restart_service() needs an open connection, and this one is closed"
-                )
+        service = self._private
+        if service is None:
+            raise ConnectionError(
+                "restart_service() restarts the private service a connection started, "
+                f"and this one holds none: the {self._origin} is not this client's to stop"
+                if not self._cleaned_up else
+                "restart_service() needs an open connection, and this one is closed"
+            )
+        if service.disowned:
+            raise ConnectionError(
+                "restart_service() restarts the private service this process started, "
+                f"and the {self._origin} was inherited across fork(): it is the "
+                "parent's to stop"
+            )
+        with self._replacement_lock():
+            if self._private is not service:
+                # Another thread replaced it while this one waited, or closed the connection.
+                return
             with _private_services_lock:
                 if _private_services.get(service.key) is service:
                     del _private_services[service.key]
             service.stop()
             self._follow_private_service()
 
+    def _replacement_lock(self):
+        """The lock this connection moves to a replacement service under.
+
+        Made anew in a child of fork(), where the thread that held it may not exist.
+        """
+        with _private_services_lock:
+            if self._service_lock_pid != os.getpid():
+                self._service_lock, self._service_lock_pid = threading.RLock(), os.getpid()
+            return self._service_lock
+
     def _follow_private_service(self):
         """Move to the replacement of a private service that has exited.
 
         A connection that kept the address of a dead child would fail every
         call from then on. The replacement is the one a new connection would
-        join, and it has loaded none of the dead one's models.
+        join, and it has loaded none of the dead one's models. No call reaches
+        it before it has passed the handshake.
 
         Raises:
             ConnectionError: If a replacement cannot be started
         """
+        if getattr(self._in_handshake, 'now', False):
+            return
         if not self._handshake_owed and not self._lost_private_service():
             return
-        with self._service_lock:
-            service = self._private
-            if self._lost_private_service():
-                replacement = _join_private_service(self._version, self._required_release())
-                self._adopt(replacement)
-                _release_private_service(service)
-                if self._channel:
-                    self._channel.close()
-                self._open()
-                self._handshake_owed = True
+        with self._replacement_lock():
+            if self._lost_private_service() and not self._replace_private_service():
+                return
             if self._handshake_owed:
-                # Cleared first, since the handshake comes back through here; a
-                # replacement that fails it is asked again before any other call.
-                self._handshake_owed = False
+                self._in_handshake.now = True
                 try:
                     self._handshake()
-                except BaseException:
-                    self._handshake_owed = True
-                    raise
+                finally:
+                    del self._in_handshake.now
+                self._handshake_owed = False
+
+    def _replace_private_service(self):
+        """Swap the dead private service for the one a new connection would join.
+
+        Returns:
+            bool: False when the connection was closed meanwhile, and holds nothing
+        """
+        # Owed from before the swap, so no other thread calls the replacement unchecked.
+        self._handshake_owed = True
+        replacement = _join_private_service(self._version, self._required_release())
+        # close() gives up the hold under the same lock, so exactly one of the two is held.
+        with _private_services_lock:
+            service, channel = self._private, self._channel
+            if service is not None:
+                self._adopt(replacement)
+                self._open()
+        if service is None:
+            _release_private_service(replacement)
+            return False
+        _release_private_service(service)
+        if channel:
+            channel.close()
+        return True
 
     def _lost_private_service(self):
         """Whether the private service this connection holds has exited.
@@ -1513,10 +1553,10 @@ class Connection:
 
     def close(self):
         """Close the gRPC channel and release any hold on a private service."""
-        with self._service_lock:
-            self._cleanup_service()
-            if self._channel:
-                self._channel.close()
+        # The hold first: a replacement under way then opens no channel after this one closes.
+        self._cleanup_service()
+        if self._channel:
+            self._channel.close()
     
     def __enter__(self):
         """Context manager entry."""
@@ -4677,8 +4717,8 @@ class Connection:
         The hold is dropped before the child is stopped, so a second call cannot
         stop it twice, and a connection that holds nothing stops nothing.
         """
-        # Under the lock a replacement is made under, so the one released is the one held.
-        with self._service_lock:
+        # Under the lock a replacement is swapped in under, so the one released is the one held.
+        with _private_services_lock:
             if self._cleaned_up or self._private is None:
                 return
             self._cleaned_up = True
