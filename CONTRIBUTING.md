@@ -714,8 +714,14 @@ When a change needs documenting:
   from the branch's head, merging and re-recording once more, and stops if the branch moves again.
   The push is the `REBASELINE_TOKEN` secret's when it is set; without it the push is the Actions
   token's and CI on the pushed head waits for a maintainer's approval, which the comment says. Only a branch of this repository can be re-recorded, not a fork's.
-  The run holds a token that writes to the repository, so the scripts and local actions it runs are
-  `develop`'s, never the labelled branch's: after the merge `scripts/rebaseline-scripts.sh` makes
+  The recorders are the labelled branch's code, so the jobs that run them hold a read-only token and
+  no secret: they hand what they recorded to a second job as a patch. That job alone holds the token
+  that pushes. It checks out `develop`, runs `develop`'s scripts and nothing of the branch's tree,
+  makes the same merge again and applies the patch as data (`scripts/rebaseline-apply.sh`), refusing
+  one that changes a file outside the generated paths or adds anything but a regular file; a third
+  job removes the label, comments and sets the status. The scripts and local actions the recording
+  job provisions its corpora and tools with are `develop`'s too: after the merge
+  `scripts/rebaseline-scripts.sh` makes
   `scripts/` and `.github/actions` in the working tree those of the `develop` merged, and puts the
   branch's back for the commit once the last of them has run. A branch that changes a download
   script, a pin under `scripts/` or one of those actions is therefore re-recorded with `develop`'s

@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -14,8 +15,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// These tests hold the ci:rebaseline workflow to its guards: the label, the same-repository head, the
-// generated-path allowlist, every recorder, the movement check, and a re-record over each merge it pushes.
+// These tests hold the ci:rebaseline workflow to its guards: the label, the same-repository head, the generated-path allowlist,
+// every recorder, the movement check, a re-record over each merge it pushes, and the branch's code kept in jobs that write nothing.
 
 type rebaselineWorkflow struct {
 	On          yaml.Node             `yaml:"on"`
@@ -24,13 +25,24 @@ type rebaselineWorkflow struct {
 	Jobs        map[string]actionsJob `yaml:"jobs"`
 }
 
+// The jobs that run the branch's recorders, the ones that push what they recorded, and the one that reports.
+var (
+	rebaselineRecordJobs = []string{"record", "record-again"}
+	rebaselinePushJobs   = []string{"push", "push-again"}
+)
+
+const rebaselineReportJob = "report"
+
 const (
 	rebaselineWorkflowPath = "../../.github/workflows/rebaseline.yml"
 	rebaselineRecordAction = "./.github/actions/rebaseline-record"
 	rebaselineMergeScript  = "rebaseline-merge.sh"
 	// rebaselineMergeRun is how a step runs develop's copy of the merge script on a head.
-	rebaselineMergeRun  = `"$RUNNER_TEMP/` + rebaselineMergeScript + `" "$`
-	trainingExpectation = "tests/corpus/testdata/training_examples_expected.txt"
+	rebaselineMergeRun    = `"$RUNNER_TEMP/` + rebaselineMergeScript + `" "$`
+	rebaselineApplyScript = "rebaseline-apply.sh"
+	// rebaselineOutsideScript is the one statement of what the merge, the recorders and the patch may touch.
+	rebaselineOutsideScript = "rebaseline-outside.sh"
+	trainingExpectation     = "tests/corpus/testdata/training_examples_expected.txt"
 )
 
 func loadRebaselineWorkflow(t *testing.T) (rebaselineWorkflow, actionsJob) {
@@ -43,11 +55,15 @@ func loadRebaselineWorkflow(t *testing.T) (rebaselineWorkflow, actionsJob) {
 	if err := yaml.Unmarshal(raw, &workflow); err != nil {
 		t.Fatalf("parse %s: %v", rebaselineWorkflowPath, err)
 	}
-	job, ok := workflow.Jobs["rebaseline"]
-	if !ok {
-		t.Fatalf("%s has no rebaseline job", rebaselineWorkflowPath)
+	for _, name := range slices.Concat(rebaselineRecordJobs, rebaselinePushJobs, []string{rebaselineReportJob}) {
+		if _, ok := workflow.Jobs[name]; !ok {
+			t.Fatalf("%s has no %s job", rebaselineWorkflowPath, name)
+		}
 	}
-	return workflow, job
+	if len(workflow.Jobs) != 5 {
+		t.Fatalf("%s has %d jobs; these tests know which of five runs the branch's code and which writes", rebaselineWorkflowPath, len(workflow.Jobs))
+	}
+	return workflow, workflow.Jobs["record"]
 }
 
 // loadRebaselineRecord is the steps of the action that records one merge.
@@ -69,22 +85,33 @@ func loadRebaselineRecord(t *testing.T) []actionsStep {
 	return action.Runs.Steps
 }
 
-// rebaselineRuns is every script the job runs: its own steps, the record action's and the merge script.
-func rebaselineRuns(t *testing.T, job actionsJob) string {
+// rebaselineScript is the text of one of the scripts the workflow copies from develop.
+func rebaselineScript(t *testing.T, name string) string {
 	t.Helper()
-	merge, err := os.ReadFile(filepath.Join("../../scripts", rebaselineMergeScript))
+	script, err := os.ReadFile(filepath.Join("../../scripts", name))
 	if err != nil {
 		t.Fatal(err)
 	}
-	runs := []string{string(merge)}
-	for _, step := range slices.Concat(job.Steps, loadRebaselineRecord(t)) {
+	return string(script)
+}
+
+// rebaselineRuns is every script the workflow runs: its jobs' steps, the record action's, and the merge,
+// apply and allowed-paths scripts.
+func rebaselineRuns(t *testing.T, workflow rebaselineWorkflow) string {
+	t.Helper()
+	runs := []string{rebaselineScript(t, rebaselineMergeScript), rebaselineScript(t, rebaselineApplyScript), rebaselineScript(t, rebaselineOutsideScript)}
+	steps := loadRebaselineRecord(t)
+	for _, name := range []string{"record", "push", rebaselineReportJob} {
+		steps = slices.Concat(steps, workflow.Jobs[name].Steps)
+	}
+	for _, step := range steps {
 		runs = append(runs, step.Run)
 	}
 	return strings.Join(runs, "\n")
 }
 
 func TestRebaselineRunsOnTheLabelOfARepositoryBranchOnly(t *testing.T) {
-	workflow, job := loadRebaselineWorkflow(t)
+	workflow, _ := loadRebaselineWorkflow(t)
 	var triggers map[string]struct {
 		Types []string `yaml:"types"`
 	}
@@ -95,19 +122,199 @@ func TestRebaselineRunsOnTheLabelOfARepositoryBranchOnly(t *testing.T) {
 	if len(triggers) != 1 || len(triggers["pull_request_target"].Types) != 1 || triggers["pull_request_target"].Types[0] != "labeled" {
 		t.Fatalf("rebaseline.yml triggers on %v, want pull_request_target [labeled] alone", triggers)
 	}
-	if !strings.Contains(job.If, "github.event.label.name == 'ci:rebaseline'") {
-		t.Errorf("the job does not guard on the ci:rebaseline label: %q", job.If)
+	// The first job and the report guard themselves; every other job needs the first, so it is skipped with it.
+	for _, name := range []string{"record", rebaselineReportJob} {
+		job := workflow.Jobs[name]
+		if !strings.Contains(job.If, "github.event.label.name == 'ci:rebaseline'") {
+			t.Errorf("job %s does not guard on the ci:rebaseline label: %q", name, job.If)
+		}
+		if !strings.Contains(job.If, "github.event.pull_request.head.repo.full_name == github.repository") {
+			t.Errorf("job %s does not refuse a fork's branch: %q", name, job.If)
+		}
 	}
-	if !strings.Contains(job.If, "github.event.pull_request.head.repo.full_name == github.repository") {
-		t.Errorf("the job does not refuse a fork's branch: %q", job.If)
+	for name, needs := range map[string]string{"push": "record", "record-again": "push", "push-again": "record-again"} {
+		job := workflow.Jobs[name]
+		if !slices.Contains(job.needs(), needs) || strings.Contains(job.If, "always()") {
+			t.Errorf("job %s (needs %v, if: %q) runs though %s did not", name, job.needs(), job.If, needs)
+		}
 	}
-	if workflow.Permissions["contents"] != "read" || job.Permissions["contents"] != "write" || job.Permissions["pull-requests"] != "write" || job.Permissions["statuses"] != "write" {
-		t.Errorf("permissions: workflow %v, job %v; want read at the top and contents/pull-requests/statuses write on the job", workflow.Permissions, job.Permissions)
+	if len(workflow.Permissions) != 1 || workflow.Permissions["contents"] != "read" {
+		t.Errorf("workflow permissions %v, want contents: read alone", workflow.Permissions)
+	}
+	want := map[string]map[string]string{rebaselineReportJob: {"pull-requests": "write", "statuses": "write"}}
+	for _, name := range rebaselineRecordJobs {
+		want[name] = map[string]string{"contents": "read"}
+	}
+	for _, name := range rebaselinePushJobs {
+		want[name] = map[string]string{"contents": "write"}
+	}
+	for name, permissions := range want {
+		if got := workflow.Jobs[name].Permissions; len(got) != len(permissions) {
+			t.Errorf("job %s permissions %v, want %v", name, got, permissions)
+		} else {
+			for scope, access := range permissions {
+				if got[scope] != access {
+					t.Errorf("job %s permissions %v, want %v", name, got, permissions)
+				}
+			}
+		}
+	}
+}
+
+// stepText is everything of a step an expression or a command can sit in.
+func stepText(step actionsStep) string {
+	text := []string{step.Uses, step.Run, step.If, step.Dir}
+	for _, values := range []map[string]string{step.With, step.Env} {
+		for _, key := range slices.Sorted(maps.Keys(values)) {
+			text = append(text, key, values[key])
+		}
+	}
+	return strings.Join(text, "\n")
+}
+
+// The recorders are the labelled branch's code. The jobs that run them hold nothing that writes to the
+// repository; the jobs that do run develop's scripts alone and take what was recorded as a patch.
+func TestRebaselineKeepsTheBranchsCodeFromWhatWrites(t *testing.T) {
+	workflow, _ := loadRebaselineWorkflow(t)
+	for name, job := range workflow.Jobs {
+		for _, step := range job.Steps {
+			if strings.HasPrefix(step.Uses, "actions/checkout@") && step.With["persist-credentials"] != "false" {
+				t.Errorf("job %s step %q leaves the token in the clone", name, step.Name)
+			}
+			if step.With["token"] != "" {
+				t.Errorf("job %s step %q is given a token", name, step.Name)
+			}
+		}
+	}
+	for _, name := range rebaselineRecordJobs {
+		job := workflow.Jobs[name]
+		for key, value := range job.Env {
+			if strings.Contains(value, "secrets.") || strings.Contains(value, "github.token") {
+				t.Errorf("job %s holds %s beside the branch's recorders", name, key)
+			}
+		}
+		recorded := false
+		for _, step := range job.Steps {
+			for _, credential := range []string{"secrets.", "github.token", "GH_TOKEN", "GITHUB_TOKEN", "git push"} {
+				if strings.Contains(stepText(step), credential) {
+					t.Errorf("job %s step %q reads %s beside the branch's recorders", name, step.Name, credential)
+				}
+			}
+			recorded = recorded || step.Uses == rebaselineRecordAction
+		}
+		if !recorded {
+			t.Errorf("job %s does not run %s", name, rebaselineRecordAction)
+		}
+	}
+	for _, step := range loadRebaselineRecord(t) {
+		for _, credential := range []string{"secrets.", "github.token", "GH_TOKEN", "GITHUB_TOKEN", "git push"} {
+			if strings.Contains(stepText(step), credential) {
+				t.Errorf("record step %q reads %s", step.Name, credential)
+			}
+		}
+	}
+	if workflow.Env["GH_TOKEN"] != "" || workflow.Env["GITHUB_TOKEN"] != "" {
+		t.Error("the workflow gives every job a token")
+	}
+
+	// A job that writes checks out develop alone, with the head in a worktree outside it as data: a step run
+	// in the worktree runs develop's copies outside it, and a step run in develop's tree does not reach into it.
+	const worktree = "${{ runner.temp }}/branch"
+	fromTree := regexp.MustCompile(`(^|[\s(|;&"'])(\./|make\s|go\s|python3?\s|bash\s|sh\s|npm\s|npx\s|node\s|source\s|\. )|GITHUB_WORKSPACE|github\.workspace`)
+	for _, name := range slices.Concat(rebaselinePushJobs, []string{rebaselineReportJob}) {
+		added := false
+		for _, step := range workflow.Jobs[name].Steps {
+			use, _, _ := strings.Cut(step.Uses, "@")
+			switch use {
+			case "", "actions/setup-go", "actions/download-artifact":
+			case "actions/checkout":
+				if step.With["ref"] != "develop" || step.With["path"] != "" {
+					t.Errorf("job %s step %q checks out %q at %q beside a token that writes, not develop", name, step.Name, step.With["ref"], step.With["path"])
+				}
+			default:
+				t.Errorf("job %s step %q uses %s beside a token that writes", name, step.Name, step.Uses)
+			}
+			switch step.Dir {
+			case worktree:
+				if treeScript.MatchString(step.Run) || fromTree.MatchString(step.Run) {
+					t.Errorf("job %s step %q runs something of the branch's tree beside a token that writes", name, step.Name)
+				}
+			case "":
+				run := strings.Replace(step.Run, `git worktree add -q --detach "$RUNNER_TEMP/branch" "$HEAD"`, "", 1)
+				added = added || run != step.Run
+				if strings.Contains(run, "/branch") {
+					t.Errorf("job %s step %q reaches into the branch's tree from develop's", name, step.Name)
+				}
+			default:
+				t.Errorf("job %s step %q runs in %q", name, step.Name, step.Dir)
+			}
+		}
+		if name != rebaselineReportJob && !added {
+			t.Errorf("job %s does not add the head as a worktree outside develop's", name)
+		}
+	}
+	for _, step := range workflow.Jobs[rebaselineReportJob].Steps {
+		if strings.HasPrefix(step.Uses, "actions/checkout@") {
+			t.Errorf("the report job checks the branch out: step %q", step.Name)
+		}
+	}
+
+	for _, name := range rebaselinePushJobs {
+		var order []string
+		for _, step := range workflow.Jobs[name].Steps {
+			switch {
+			case strings.Contains(step.Run, "git merge-base --is-ancestor \"$theirs\" origin/develop"):
+				order = append(order, "develop")
+			case strings.Contains(step.Run, `cp scripts/`):
+				for _, script := range []string{rebaselineMergeScript, rebaselineOutsideScript, rebaselineApplyScript} {
+					if !strings.Contains(step.Run, ` scripts/`+script+` `) {
+						t.Errorf("job %s does not copy develop's %s", name, script)
+					}
+				}
+				order = append(order, "install")
+			case strings.Contains(step.Run, rebaselineMergeRun):
+				if !strings.Contains(step.Run, `"$HEAD" "${{ steps.develop.outputs.theirs }}"`) {
+					t.Errorf("job %s does not merge the develop the recorders merged: %q", name, step.Run)
+				}
+				order = append(order, "merge")
+			case strings.Contains(step.Run, `"$RUNNER_TEMP/`+rebaselineApplyScript+`" "$RUNNER_TEMP/recorded/`):
+				order = append(order, "apply")
+			case strings.Contains(step.Run, "remote push origin "):
+				if strings.Count(stepText(step), "secrets.") != 1 || !strings.Contains(step.Env["TOKEN"], "secrets.REBASELINE_TOKEN || github.token") {
+					t.Errorf("job %s step %q is not the one given the token that pushes", name, step.Name)
+				}
+				order = append(order, "push")
+			default:
+				if strings.Contains(stepText(step), "secrets.") || strings.Contains(stepText(step), "github.token") {
+					t.Errorf("job %s step %q holds a token and does not push", name, step.Name)
+				}
+			}
+		}
+		if want := []string{"develop", "install", "merge", "apply", "push"}; !slices.Equal(order, want) {
+			t.Errorf("job %s runs %v, want %v", name, order, want)
+		}
+	}
+
+	apply := rebaselineScript(t, rebaselineApplyScript)
+	for _, want := range []string{
+		`git apply --cached`,
+		`"$outside" "$GENERATED_PATHS"$'\n'"$DOC_COUNT_PATHS"`,
+		trainingExpectation,
+		`$2 != "100644" && $2 != "000000"`,
+	} {
+		if !strings.Contains(apply, want) {
+			t.Errorf("%s does not hold the patch to %q", rebaselineApplyScript, want)
+		}
+	}
+	for _, runs := range []string{"git apply --index", "git apply --3way", "git am ", "git checkout -- ", "patch -p"} {
+		if strings.Contains(apply, runs) {
+			t.Errorf("%s writes the patch to the working tree before it is checked: %q", rebaselineApplyScript, runs)
+		}
 	}
 }
 
 func TestRebaselineConflictAllowlistIsGeneratedPathsOnly(t *testing.T) {
-	workflow, job := loadRebaselineWorkflow(t)
+	workflow, _ := loadRebaselineWorkflow(t)
 	generated := strings.Fields(workflow.Env["GENERATED_PATHS"])
 	if len(generated) == 0 {
 		t.Fatal("GENERATED_PATHS is empty")
@@ -141,9 +348,20 @@ func TestRebaselineConflictAllowlistIsGeneratedPathsOnly(t *testing.T) {
 			t.Errorf("GENERATED_PATHS does not list %s", want)
 		}
 	}
-	runs := rebaselineRuns(t, job)
-	if strings.Count(runs, "*/testdata/*.sysml|*/testdata/*.kerml|*/testdata/*.ttl) ok=0") != 2 {
-		t.Error("the merge and the change check do not refuse to treat a source fixture under a golden directory as generated")
+	runs := rebaselineRuns(t, workflow)
+	if !strings.Contains(rebaselineScript(t, rebaselineOutsideScript), "*/testdata/*.sysml|*/testdata/*.kerml|*/testdata/*.ttl) ok=0") {
+		t.Errorf("%s does not refuse to treat a source fixture under a golden directory as generated", rebaselineOutsideScript)
+	}
+	// The merge, the recorders' change check and the patch are all held to that one script.
+	if !strings.Contains(rebaselineScript(t, rebaselineMergeScript), `"$outside" "$GENERATED_PATHS" <<< "$conflicts"`) {
+		t.Errorf("%s does not settle conflicts through %s", rebaselineMergeScript, rebaselineOutsideScript)
+	}
+	checked := false
+	for _, step := range loadRebaselineRecord(t) {
+		checked = checked || strings.Contains(step.Run, `"$RUNNER_TEMP/`+rebaselineOutsideScript+`" "$GENERATED_PATHS"$'\n'"$DOC_COUNT_PATHS" <<< "$changed"`)
+	}
+	if !checked {
+		t.Errorf("the record action does not check what changed through develop's %s", rebaselineOutsideScript)
 	}
 	if !strings.Contains(runs, trainingExpectation) || !strings.Contains(runs, "never re-recorded") {
 		t.Error("no step fails the run when the recorders change the training expectation")
@@ -154,8 +372,8 @@ func TestRebaselineConflictAllowlistIsGeneratedPathsOnly(t *testing.T) {
 }
 
 func TestRebaselineRunsEveryRecorderThenChecksTheMovement(t *testing.T) {
-	_, job := loadRebaselineWorkflow(t)
-	runs := rebaselineRuns(t, job)
+	workflow, job := loadRebaselineWorkflow(t)
+	runs := rebaselineRuns(t, workflow)
 	for _, recorder := range []string{
 		"make stdlib-snapshot",
 		"make proto-buf proto-ts proto-rust python-proto proto-csharp",
@@ -180,6 +398,17 @@ func TestRebaselineRunsEveryRecorderThenChecksTheMovement(t *testing.T) {
 	for _, step := range job.Steps {
 		corpora = corpora || step.Uses == "./.github/actions/corpora"
 		stubs = stubs || step.Uses == pipInstallAction && strings.Contains(step.With["packages"], "grpcio-tools==")
+	}
+	report := workflow.Jobs[rebaselineReportJob]
+	if !strings.Contains(report.If, "always()") {
+		t.Errorf("the report job must run whatever the outcome, got if: %q", report.If)
+	}
+	for _, name := range slices.Concat(rebaselineRecordJobs, rebaselinePushJobs) {
+		if !slices.Contains(report.needs(), name) {
+			t.Errorf("the report job does not wait for %s", name)
+		}
+	}
+	for _, step := range report.Steps {
 		if (strings.Contains(step.Run, "--remove-label") || strings.Contains(step.Run, "gh pr comment")) && !strings.Contains(step.If, "always()") {
 			t.Errorf("step %q must run whatever the outcome, got if: %q", step.Name, step.If)
 		}
@@ -209,45 +438,88 @@ func TestRebaselineRunsEveryRecorderThenChecksTheMovement(t *testing.T) {
 
 // Each push is of one merge the recorders ran over, and the second only when the branch or develop moved under the first.
 func TestRebaselinePushesWhatWasRecordedOverEachMerge(t *testing.T) {
-	_, job := loadRebaselineWorkflow(t)
+	workflow, record := loadRebaselineWorkflow(t)
 	var order []string
-	for _, step := range job.Steps {
-		kind := ""
+	for _, step := range record.Steps {
 		switch {
 		case strings.Contains(step.Run, rebaselineMergeRun):
-			kind = "merge"
+			order = append(order, "merge")
 		case step.Uses == rebaselineRecordAction:
-			kind = "record"
-		case strings.Contains(step.Run, "git push"):
-			kind = "push"
-		default:
+			order = append(order, "record")
+		case strings.Contains(step.Run, `git diff --binary --full-index --no-renames "$MERGED" HEAD > "$RUNNER_TEMP/recorded/rebaseline.patch"`):
+			if !strings.Contains(step.Run, `echo "$THEIRS" > "$RUNNER_TEMP/recorded/theirs"`) {
+				t.Errorf("step %q does not name the develop the patch was recorded over", step.Name)
+			}
+			order = append(order, "patch")
+		case strings.HasPrefix(step.Uses, "actions/upload-artifact@"):
+			if step.With["name"] != "rebaseline-${{ github.job }}" {
+				t.Errorf("the patch is handed on as %q, not under the name of the job that recorded it", step.With["name"])
+			}
+			order = append(order, "upload")
+		}
+	}
+	if want := []string{"merge", "record", "patch", "upload"}; !slices.Equal(order, want) {
+		t.Errorf("the record job runs %v, want %v", order, want)
+	}
+
+	// The second pair of jobs is the first pair's steps over the head the first push found.
+	pairs := []struct{ record, push, recorded, last string }{
+		{"record", "push", "rebaseline-record", "false"},
+		{"record-again", "push-again", "rebaseline-record-again", "true"},
+	}
+	for _, pair := range pairs {
+		push := workflow.Jobs[pair.push]
+		if !slices.Contains(push.needs(), pair.record) || push.Env["RECORDED"] != pair.recorded || push.Env["LAST"] != pair.last {
+			t.Errorf("job %s (needs %v, env %v) does not push what %s recorded", pair.push, push.needs(), push.Env, pair.record)
+		}
+		if push.Env["HEAD"] != workflow.Jobs[pair.record].Env["HEAD"] {
+			t.Errorf("job %s merges %q, but %s recorded over %q", pair.push, push.Env["HEAD"], pair.record, workflow.Jobs[pair.record].Env["HEAD"])
+		}
+		fetched := false
+		for _, step := range push.Steps {
+			fetched = fetched || strings.HasPrefix(step.Uses, "actions/download-artifact@") && step.With["name"] == "${{ env.RECORDED }}"
+		}
+		if !fetched {
+			t.Errorf("job %s does not fetch the patch its record job handed on", pair.push)
+		}
+	}
+	for _, pair := range [][2]string{{"record", "record-again"}, {"push", "push-again"}} {
+		first, again := workflow.Jobs[pair[0]].Steps, workflow.Jobs[pair[1]].Steps
+		if !slices.EqualFunc(first, again, func(a, b actionsStep) bool { return stepText(a) == stepText(b) && a.ID == b.ID && a.Name == b.Name }) {
+			t.Errorf("job %s does not run the steps of %s", pair[1], pair[0])
+		}
+	}
+	if workflow.Jobs["record"].Env["HEAD"] != "${{ github.event.pull_request.head.sha }}" {
+		t.Errorf("the first merge is of %q, not the head the label was applied to", workflow.Jobs["record"].Env["HEAD"])
+	}
+	const restart = "needs.push.outputs.restart"
+	again := workflow.Jobs["record-again"]
+	if again.If != restart || again.Env["HEAD"] != "${{ "+restart+" }}" {
+		t.Errorf("the second merge runs if %q over %q, want only when the first push was held back, from the branch's new head", again.If, again.Env["HEAD"])
+	}
+	if workflow.Jobs["push"].Outputs["restart"] != "${{ steps.push.outputs.restart }}" {
+		t.Error("the first push job does not hand on the head to start again from")
+	}
+	for _, step := range workflow.Jobs["push"].Steps {
+		if step.ID != "push" {
 			continue
 		}
-		if len(order) >= 3 && step.If != "steps.push.outputs.restart" {
-			t.Errorf("step %q runs whether or not the first push was held back: if: %q", step.Name, step.If)
+		if !strings.Contains(step.Run, `"$(git rev-parse FETCH_HEAD)" = "$HEAD"`) {
+			t.Error("the push does not tell a moved branch from any other refusal")
 		}
-		order = append(order, kind)
-	}
-	if want := []string{"merge", "record", "push", "merge", "record", "push"}; !slices.Equal(order, want) {
-		t.Errorf("the job runs %v, want %v", order, want)
-	}
-	for _, step := range job.Steps {
-		if step.ID == "push" && !strings.Contains(step.Run, `"$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"`) {
-			t.Error("the first push does not tell a moved branch from any other refusal")
+		if !strings.Contains(step.Run, "git merge-tree --write-tree HEAD origin/develop") {
+			t.Error("the push does not look for a conflict with the develop of the moment")
 		}
-		if step.ID == "remerge" && !strings.Contains(step.Run, `git reset -q --hard "$RESTART"`) {
-			t.Error("the second merge does not start again from the branch's head")
-		}
-		if step.ID == "push" && !strings.Contains(step.Run, "git merge-tree --write-tree HEAD origin/develop") {
-			t.Error("the first push does not look for a conflict with the develop of the moment")
+		if !strings.Contains(step.Run, `[ "$LAST" = true ]`) {
+			t.Error("the second push starts a third merge")
 		}
 	}
 }
 
 // tests/export is re-recorded by name, so the names are held to the tests that record: the callers of checkGolden.
 func TestRebaselineNamesEveryExportRecorder(t *testing.T) {
-	_, job := loadRebaselineWorkflow(t)
-	named := regexp.MustCompile(`go test -count=1 \./tests/export -run '\^\(([A-Za-z|]+)\)\$' -update\n`).FindStringSubmatch(rebaselineRuns(t, job))
+	workflow, _ := loadRebaselineWorkflow(t)
+	named := regexp.MustCompile(`go test -count=1 \./tests/export -run '\^\(([A-Za-z|]+)\)\$' -update\n`).FindStringSubmatch(rebaselineRuns(t, workflow))
 	if named == nil {
 		t.Fatal("no step re-records tests/export through an anchored -run alternation")
 	}
@@ -312,8 +584,8 @@ const (
 	rebaselineBranchsScripts  = `"$RUNNER_TEMP/` + rebaselineScriptsScript + `" branch "${{ inputs.theirs }}"`
 )
 
-// The job holds a write token, so no script or local action it runs is the labelled branch's: each
-// runs between the step that makes them develop's and the one that puts the branch's back.
+// The record job provisions the corpora and tools recorded against, so no script or local action it runs is the labelled
+// branch's (the recorders alone are): each runs between the step that makes them develop's and the one that puts the branch's back.
 func TestRebaselineRunsDevelopsScriptsAndActionsOnly(t *testing.T) {
 	_, job := loadRebaselineWorkflow(t)
 	develops, installed := false, false
@@ -441,7 +713,7 @@ func (w *cacheSaveWalk) steps(where string, steps []actionsStep, save string, in
 		use, _, _ := strings.Cut(step.Uses, "@")
 		switch {
 		case use == "":
-		case use == "actions/checkout" || use == "actions/cache/restore":
+		case use == "actions/checkout" || use == "actions/cache/restore" || use == "actions/upload-artifact" || use == "actions/download-artifact":
 		case use == "actions/cache" || use == "actions/cache/save":
 			gated := strings.HasSuffix(step.If, "inputs.save == 'true'") || strings.HasPrefix(step.If, "inputs.save == 'true' && ")
 			if !inAction || !gated || save != "false" {

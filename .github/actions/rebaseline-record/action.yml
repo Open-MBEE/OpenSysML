@@ -2,7 +2,7 @@ name: Re-record the generated baselines
 description: >-
   Run every recorder over the merged tree, refuse a change outside the generated paths or a movement
   the merge does not explain, and commit the result. The ci:rebaseline workflow runs it once per
-  merge: again when the branch or develop moved under the first. The workflow has made scripts/ and
+  merge, in a job that cannot push (the commit is handed on as a patch): again when the branch or develop moved under the first. The workflow has made scripts/ and
   .github/actions develop's; the branch's are put back for the commit, after the last script is run.
 
 inputs:
@@ -81,23 +81,13 @@ runs:
         set -euo pipefail
         git add -N .
         changed=$(git diff --name-only)
-        allowed=$(printf '%s\n%s\n' "$GENERATED_PATHS" "$DOC_COUNT_PATHS" | sed '/^$/d')
-        other=""
-        while IFS= read -r file; do
-          [ -n "$file" ] || continue
-          if [ "$file" = tests/corpus/testdata/training_examples_expected.txt ]; then
-            echo "the recorders changed $file, which is never re-recorded" >&2
-            exit 1
-          fi
-          ok=0
-          while IFS= read -r path; do
-            case "$file" in "$path"|"$path"/*) ok=1 ;; *) ;; esac  # another generated path may still claim the file
-          done <<< "$allowed"
-          case "$file" in */testdata/*.golden|*/testdata/*.golden.*|*/testdata/*.sha256) ;; */testdata/*.sysml|*/testdata/*.kerml|*/testdata/*.ttl) ok=0 ;; *) ;; esac  # any other file keeps the generated-paths verdict
-          [ "$ok" = 1 ] || other="$other$file"$'\n'
-        done <<< "$changed"
+        if grep -qxF tests/corpus/testdata/training_examples_expected.txt <<< "$changed"; then
+          echo "the recorders changed tests/corpus/testdata/training_examples_expected.txt, which is never re-recorded" >&2
+          exit 1
+        fi
+        other=$("$RUNNER_TEMP/rebaseline-outside.sh" "$GENERATED_PATHS"$'\n'"$DOC_COUNT_PATHS" <<< "$changed")
         if [ -n "$other" ]; then
-          printf 'the recorders changed files outside the generated paths:\n%s' "$other" >&2
+          printf 'the recorders changed files outside the generated paths:\n%s\n' "$other" >&2
           exit 1
         fi
 
