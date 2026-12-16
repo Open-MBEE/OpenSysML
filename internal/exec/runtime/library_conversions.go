@@ -6,6 +6,7 @@ import (
 	"math"
 	"math/big"
 	"strconv"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -268,15 +269,11 @@ func realToRational(name string, _ *Context, args []Value) (Value, error) {
 	if err != nil {
 		return Value{}, err
 	}
-	x = x.ComparisonValue()
-	if x.IsExact() {
-		return Value{Kind: ValConst, Const: semantics.RatOf(x)}, nil
-	}
-	r, ok := semantics.RationalOfReal(x.Real)
-	if !ok {
+	x = rationalArgument(x)
+	if !x.IsExact() {
 		return Value{}, fmt.Errorf("%w: function %s: %s has no Rational", semantics.ErrArithmeticDomain, name, semantics.FormatConst(x))
 	}
-	return Value{Kind: ValConst, Const: r}, nil
+	return ConstValue(semantics.RatOf(x)), nil
 }
 
 // realZero answers 0.0 for every Real: RealFunctions::im and RealFunctions::arg,
@@ -344,7 +341,6 @@ func rationalDenominator(args []semantics.Value) (semantics.Value, error) {
 // itself over 1, a Rational its lowest terms, a binary64 Real the dyadic ratio
 // its bits denote.
 func exactRationalTerm(fn string, x semantics.Value, term func(*big.Rat) *big.Int) (semantics.Value, error) {
-	x = x.ComparisonValue()
 	var ratio *big.Rat
 	if x.IsExact() {
 		ratio = x.Rat()
@@ -437,6 +433,18 @@ func booleanArg(name, param string, val Value) (bool, error) {
 	return val.Const.Bool, nil
 }
 
+// A Rational parameter sees the exact value a Real compares as. A computed
+// Real has no bound source, so its binary fraction is the exact value.
+func rationalArgument(x semantics.Value) semantics.Value {
+	x = x.ComparisonValue()
+	if x.Kind == semantics.ValReal {
+		if q, ok := semantics.RationalOfReal(x.Real); ok {
+			return q
+		}
+	}
+	return x
+}
+
 // numericArg reads an Integer or Real parameter.
 func numericArg(name, param string, val Value) (semantics.Value, error) {
 	val = soleElement(val)
@@ -445,6 +453,9 @@ func numericArg(name, param string, val Value) (semantics.Value, error) {
 			"%w: function %s parameter %q requires a numeric value, got %s",
 			ErrTypeMismatch, name, param, describeOperand(val),
 		)
+	}
+	if strings.HasPrefix(name, "RationalFunctions::") {
+		return rationalArgument(val.Const), nil
 	}
 	return val.Const, nil
 }

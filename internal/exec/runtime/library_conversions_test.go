@@ -299,3 +299,28 @@ func TestConversionFunctionErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestRationalBoundRealConversions(t *testing.T) {
+	ctx, idx := libraryModelContext(t, `package test {
+		private import ScalarValues::*;
+		attribute x : Real = 0.99999999999999999;
+		attribute y : Real = 0.49999999999999999;
+		attribute z : Real = 1/3;
+	}`)
+	pkg, ok := idx.DocumentRoot("<test>").LookupLocal("test")
+	if !ok {
+		t.Fatal("package test not found")
+	}
+	for _, expr := range []string{
+		"x < 1 and RationalFunctions::floor(x) == 0",
+		"RationalFunctions::floor(-x) == -1 and RationalFunctions::ToInteger(-x) == 0",
+		"RationalFunctions::ToInteger(x) == 0 and RationalFunctions::round(y) == 0",
+		"RationalFunctions::ToRational(RationalFunctions::ToString(x)) == x",
+		"RationalFunctions::ToString(z) == \"1/3\"",
+		"RealFunctions::floor(x) == 1 and RealFunctions::round(y) == 1",
+	} {
+		if v := mustEvalIn(t, ctx, pkg.Scope, expr); !v.isBool() || !v.Const.Bool {
+			t.Errorf("%s = %s, want true", expr, FormatValue(v))
+		}
+	}
+}

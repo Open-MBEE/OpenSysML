@@ -440,6 +440,9 @@ func numericScalars(params []string, apply contextApply, domains []scalarDomain)
 					ErrTypeMismatch, name, parameterLabel(params, i), DescribeValue(arg),
 				)
 			}
+			if strings.HasPrefix(name, "RationalFunctions::") {
+				arg.Const = arg.Const.ComparisonValue()
+			}
 			if i < len(domains) && domains[i] != nil {
 				if err := domains[i](arg.Const); err != nil {
 					return Value{}, fmt.Errorf("function %s: %w", name, err)
