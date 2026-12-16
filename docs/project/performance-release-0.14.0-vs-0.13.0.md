@@ -8,7 +8,9 @@ record, whose method it follows, this one gated work: five regressions
 it found were fixed on `develop` before the release (#3069, #3071,
 #3073, #3075, #3082), and a fourth column measures `develop` with those
 fixes. What the fixes do not recover is stated in the
-[Summary](#summary). See [performance](../internals/performance.md) for
+[Summary](#summary), and the set of pull requests going into 0.14.0
+was measured again at the
+[cutoff](#reassessment-at-the-0140-cutoff). See [performance](../internals/performance.md) for
 what the figures mean.
 
 `develop` carried 331 first-parent commits from `v0.13.0` to the
@@ -169,6 +171,119 @@ and whether 0.14.0 ships with it is the release owner's decision.
 | lsp `ReferencesCold` | −16 % allocations, −14 % bytes |
 | export `RepeatedModelExport/prepared`, `/fresh` | −18 %, −13 % bytes |
 | runtime `IntegerArithmeticLoop`, `RationalDecimalLoop`, `RealDecimalLoop` | −11 % allocations |
+
+## Reassessment at the 0.14.0 cutoff
+
+Measured again on 2026-12-15 and 2026-12-16, once the set of pull
+requests going into 0.14.0 was fixed, over the whole benchmark set and
+with the method above. Four configurations, all built with `go1.27.5`,
+each with its own bundled-library snapshot:
+
+1. **0.13.0 rebuilt** — `v0.13.0`, column 2 above.
+2. **`develop` at `b02d470f35`** — 29 first-parent commits after
+   `9189e4d171`, the five fixes included.
+3. **`b02d470f35` with #3096, #3097, #3098 and #3101** merged in
+   locally, the internal pull requests open when the run started.
+4. **The cutoff** — `develop` at `09bc054919` with the heads of #3102,
+   #3105 and #3106 merged in locally (`5f0759f3d5`). #3086, #3096,
+   #3097, #3098, #3100, #3101 and #3103 had merged into `develop` by
+   then. #3102 and #3105 merged while it ran, so the measured tree is
+   `develop` at `ae12fc21aa` plus #3106, which was still open. #3099,
+   #3104, #3107 and #3108 are outside the cutoff and were not measured.
+
+Configurations 1–3 ran six rounds interleaved, 22:23 to 05:50 UTC;
+configuration 4 ran its six rounds alone afterwards, 05:50 to 08:46
+UTC. Nothing else ran on the machine: the load average recorded at the
+start of each package was 1.0–3.6. The rows that fail are the ones
+[listed above](#rows-that-fail), on the same sides.
+
+**Against 0.13.0 the cutoff stands where `develop` stood.** Of the 197
+rows both report non-zero allocations for, 116 allocate at least 5 %
+more per operation at the cutoff, 16 at least 5 % less and 65 are
+within 5 %; configuration 2 gives the same three counts.
+
+**The pull requests add no regression and #3098 recovers part of the
+load and analysis rise.** From configuration 2 to the cutoff no row
+allocates 1 % more per operation, 50 rows allocate at least 2 % less
+and 24 of those at least 5 % less. Allocations per operation, medians
+of six rounds:
+
+| Row | 0.13.0 rebuilt | `b02d470f35` | cutoff |
+|---|---:|---:|---:|
+| perf `REPLLoadFile` | 6.441 M | 8.261 M (+28.2 %) | 7.773 M (+20.7 %) |
+| perf `REPLSubmitSnippet` | 6.451 M | 8.790 M (+36.3 %) | 8.302 M (+28.7 %) |
+| perf `Analyze/synthetic` | 5.854 M | 7.638 M (+30.5 %) | 7.150 M (+22.1 %) |
+| perf `WorkspaceEdit/synthetic/reindex+diagnostics` | 6.287 M | 8.151 M (+29.7 %) | 7.663 M (+21.9 %) |
+| perf `ImportValues/flat/parts=100/attrs=3` | 176.2 k | 210.8 k (+19.6 %) | 198.6 k (+12.7 %) |
+| perf `AnalyzeRequirementGroup/members=64` | 14.42 k | 17.89 k (+24.1 %) | 16.34 k (+13.3 %) |
+| repl `LoadModel/elements=1000` | 614.4 k | 771.6 k (+25.6 %) | 718.8 k (+17.0 %) |
+| model `AnalyseResolved` | 8 406 | 10.10 k (+20.1 %) | 9 498 (+13.0 %) |
+| grpc `ImportCollisionScale/1024` | 143.5 k | 178.0 k (+24.1 %) | 159.8 k (+11.4 %) |
+| grpc `ParseSourcesRecorded/analyzed` | 989.8 k | 1.409 M (+42.4 %) | 1.364 M (+37.8 %) |
+| stressmodel `Load/satellites=128` | 9.452 M | 10.85 M (+14.8 %) | 10.43 M (+10.4 %) |
+| stressmodel `EditImported/satellites=128` | 9.391 M | 10.30 M (+9.7 %) | 9.883 M (+5.2 %) |
+| stressmodel `ValidateSplit/satellites=128/files=6/jobs=1` | 11.15 M | 12.34 M (+10.7 %) | 11.92 M (+6.9 %) |
+
+Configuration 3 already shows these figures, and one run of three
+iterations on either side of the #3098 merge (`1fb6037256`,
+`84d124bd4a`) reproduces the step: `REPLLoadFile` 8 260 878 →
+7 772 895, `Analyze/synthetic` 7 442 118 → 6 954 118,
+`ImportCollisionScale/256` 77 815 → 73 207. Between configuration 3
+and the cutoff one row's allocations move by 1 % or more: libs
+`SetDigest`, 1 062 → 1 035 (0.13.0: 1 030), which steps at the #3102
+merge. #3106 changes no Go package that declares a benchmark.
+
+**What the fixes did not recover is still there.** The rows #3098 does
+not reach read at the cutoff as in the [Summary](#summary): libs
+`IndexLibrary` +37.8 %, `ExpandWildcardImports` +28.3 %,
+`DecodeSnapshot` +18.4 %; perf `OSLCQuery/pipeline/where-default`
++51.9 %, `AnalyzeManyDiagnostics/*` +24.0…+29.9 %, `Instantiate`
++23.8 %, `GRPCParseFileUncached` +21.7 %, `BatchSatisfy` +18.7 %;
+queryexec `WhereNameMatches` +101.3 %; grpc
+`ParseSourcesRecorded/recorded` +71.2 %; lsp `WorkspaceUpdate`
++21.2 %; stressmodel `EditBeside/satellites=32` +46.1 %,
+`FleetInstantiate/*` +20.4…+21.8 %.
+
+**Timings.** A timing is given where the six samples of 0.13.0 overlap
+neither the six of configuration 3, which ran interleaved with it, nor
+the six of the cutoff, which did not. That holds for 54 rows; the
+cutoff is slower on 52 of them, and the two faster ones are libs
+`UnionSourceReadAll/files=50` and `/files=400`. Among them:
+
+| Row | 0.13.0 rebuilt | cutoff |
+|---|---:|---:|
+| perf `REPLLoadFile` | 1.88 s | 2.93 s |
+| perf `Analyze/synthetic` | 1.75 s | 2.54 s |
+| perf `Instantiate` | 1.01 s | 1.41 s |
+| perf `OSLCQuery/pipeline/where-default` | 150 ms | 257 ms |
+| grpc `ParseSourcesRecorded/analyzed` | 257 ms | 495 ms |
+| libs `IndexLibrary` | 17.0 ms | 28.9 ms |
+| stressmodel `Load/satellites=32` | 588 ms | 792 ms |
+| runtime `MaterializePlainAttributes` | 55.6 µs | 143 µs |
+
+No row's timing separates configuration 2 from both configuration 3
+and the cutoff, so the allocations #3098 saves are not shown to save
+time on this machine.
+
+**Whole binary.** `sysml` built as `make build` does (`-s -w`,
+`CGO_ENABLED=0`) from configurations 1, 2 and 4, nine runs each under
+`/usr/bin/time`, interleaved; median wall time and median maximum
+resident set, over the cutoff tree's demo files and the same
+generated models as above. Every run exits zero. Apollo 11 and the collector-bound
+runs were not repeated.
+
+| Workload | 0.13.0 rebuilt | `b02d470f35` | cutoff |
+|---|---:|---:|---:|
+| process floor (`-e 1`) | 0.02 s · 83.5 MiB | 0.03 s · 104.4 MiB | 0.03 s · 104.4 MiB |
+| action executor demo (`-validate`) | 0.03 s · 85.2 MiB | 0.04 s · 107.9 MiB | 0.04 s · 107.4 MiB |
+| disposal robot demo (`-validate`) | 0.05 s · 91.9 MiB | 0.06 s · 115.4 MiB | 0.06 s · 115.0 MiB |
+| generated, 3 254 elements | 0.11 s · 120.0 MiB | 0.13 s · 155.2 MiB | 0.13 s · 152.1 MiB |
+| generated, 6 198 elements | 0.21 s · 142.6 MiB | 0.26 s · 165.2 MiB | 0.23 s · 163.4 MiB |
+| generated, 12 086 elements | 0.27 s · 183.8 MiB | 0.33 s · 213.1 MiB | 0.33 s · 210.6 MiB |
+
+`sysml` is 64.2 MB on 0.13.0 and 74.3 MB at the cutoff, `sysml-lsp`
+40.1 MB and 51.5 MB; the bundled library snapshot is still 6 672 332
+bytes.
 
 ## Whole binary
 
@@ -358,8 +473,10 @@ Column 4 includes these and column 3 does not. #3054 is a refactor
 
 ## What this record does not measure
 
-- **0.14.0 itself.** Column 4 is a local merge at `9c278df017`, not the
-  release head; `develop` has moved since and was not re-measured.
+- **0.14.0 itself.** Column 4 is a local merge at `9c278df017`, and
+  the [cutoff](#reassessment-at-the-0140-cutoff) a local merge of
+  `develop` at `09bc054919` with #3102, #3105 and #3106; neither is the
+  release head.
 - **Column 4 over the whole benchmark set.** It was run on the rows of
   the [quiet re-run](#re-runs) only.
 - **Tight timings.** The host is a shared 8-vCPU virtual machine that
