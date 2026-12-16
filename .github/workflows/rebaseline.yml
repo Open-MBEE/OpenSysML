@@ -186,7 +186,7 @@ jobs:
           merged: ${{ steps.merge.outputs.merged }}
 
       # What the recorders committed over the merge, as a patch, with the develop commit it was merged with: the
-      # job that pushes makes the same merge itself and applies the patch, so nothing here is pushed as it is.
+      # job that pushes makes the same merge itself, holds it to the tree named here and applies the patch.
       - name: Write what was recorded as a patch
         env:
           MERGED: ${{ steps.merge.outputs.merged }}
@@ -196,6 +196,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/recorded"
           git diff --binary --full-index --no-renames "$MERGED" HEAD > "$RUNNER_TEMP/recorded/rebaseline.patch"
           echo "$THEIRS" > "$RUNNER_TEMP/recorded/theirs"
+          git rev-parse "$MERGED^{tree}" > "$RUNNER_TEMP/recorded/tree"
 
       # Whatever the outcome: a run that stopped still comments the movement it saw.
       - name: Keep the movement summary
@@ -301,7 +302,7 @@ jobs:
 
       - name: Apply the patch, refusing a change outside the generated paths
         working-directory: ${{ runner.temp }}/branch
-        run: '"$RUNNER_TEMP/rebaseline-apply.sh" "$RUNNER_TEMP/recorded/rebaseline.patch" "$RUNNER_TEMP/recorded/rebaseline-summary.md"'
+        run: '"$RUNNER_TEMP/rebaseline-apply.sh" "$RUNNER_TEMP/recorded/rebaseline.patch" "$RUNNER_TEMP/recorded/rebaseline-summary.md" "$(head -c 41 "$RUNNER_TEMP/recorded/tree")"'
 
       - name: Push the re-recorded baselines
         id: push

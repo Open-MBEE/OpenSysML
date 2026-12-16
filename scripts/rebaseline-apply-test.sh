@@ -42,7 +42,8 @@ recorded() {
 	local repo="$work/$1"
 	git -C "$repo.recorded" add -A
 	git -C "$repo.recorded" commit -qm recorded --allow-empty
-	git -C "$repo.recorded" diff --binary --full-index --no-renames HEAD^ HEAD >"$repo.patch"
+	git -C "$repo.recorded" checkout -q --detach HEAD^
+	git -C "$repo.recorded" diff --binary --full-index --no-renames HEAD 'HEAD@{1}' >"$repo.patch"
 }
 
 # apply <name>: runs the script in the clone, leaving its output and exit status in $output and $status.
@@ -50,7 +51,7 @@ apply() {
 	local repo="$work/$1"
 	status=0
 	output=$(cd "$repo" && GENERATED_PATHS=$'tests/corpus/testdata/spec_examples_expected.txt\ntests/export/testdata/convert\n' \
-		DOC_COUNT_PATHS=$'README.md\n' "$apply_script" "$repo.patch" "$repo.summary" 2>&1) || status=$?
+		DOC_COUNT_PATHS=$'README.md\n' "$apply_script" "$repo.patch" "$repo.summary" "$(git -C "$repo.recorded" rev-parse 'HEAD^{tree}')" 2>&1) || status=$?
 }
 
 check() {
@@ -70,7 +71,7 @@ committed() {
 	local repo="$work/$1"
 	[[ "$status" = 0 ]] && [[ -z "$(git -C "$repo" status --porcelain)" ]] &&
 		[[ "$(git -C "$repo" rev-list --count HEAD)" = 2 ]] &&
-		[[ "$(git -C "$repo" rev-parse 'HEAD^{tree}')" = "$(git -C "$repo.recorded" rev-parse 'HEAD^{tree}')" ]] &&
+		[[ "$(git -C "$repo" rev-parse 'HEAD^{tree}')" = "$(git -C "$repo.recorded" rev-parse 'HEAD@{1}^{tree}')" ]] &&
 		[[ "$(git -C "$repo" log -1 --format=%s)" = "chore(baselines): re-record after merging develop" ]] &&
 		git -C "$repo" log -1 --format=%b | grep -qx "one record moved"
 }
@@ -157,7 +158,14 @@ recorded stale
 echo moved >"$work/stale/$expectation"
 git -C "$work/stale" commit -qa --amend -m merge
 apply stale
-check "a patch recorded over another merge is refused" refused stale "do not apply"
+check "a merge that is not the tree recorded over is refused" refused stale "not the tree the recorders ran over"
+
+repository settled
+recorded settled
+echo settled-otherwise >"$work/settled/$expectation"
+git -C "$work/settled" commit -qa --amend -m merge
+apply settled
+check "an empty patch over a merge settled otherwise is refused" refused settled "not the tree the recorders ran over"
 
 repository dirty
 echo recorded >"$work/dirty.recorded/$expectation"

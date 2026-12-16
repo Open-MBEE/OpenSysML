@@ -1,16 +1,22 @@
 #!/usr/bin/env bash
-# rebaseline-apply.sh <patch> <summary>: commits what ci:rebaseline's recorders changed over the merge checked out, from <patch> (git diff --binary) as data.
+# rebaseline-apply.sh <patch> <summary> <tree>: commits what ci:rebaseline's recorders changed over the merge checked out (of <tree>, as they had it), from <patch> (git diff --binary) as data.
 # It runs beside the token that pushes, so it refuses a patch reaching outside $GENERATED_PATHS and $DOC_COUNT_PATHS or adding anything but a regular file.
 set -euo pipefail
 
-patch=${1:?usage: rebaseline-apply.sh <patch> <summary>}
-summary=${2:?usage: rebaseline-apply.sh <patch> <summary>}
+patch=${1:?usage: rebaseline-apply.sh <patch> <summary> <tree>}
+summary=${2:?usage: rebaseline-apply.sh <patch> <summary> <tree>}
+tree=${3:?usage: rebaseline-apply.sh <patch> <summary> <tree>}
 : "${GENERATED_PATHS:?GENERATED_PATHS lists the generated paths}" "${DOC_COUNT_PATHS?DOC_COUNT_PATHS lists the pages carrying a generated block}"
 outside=$(dirname "$0")/rebaseline-outside.sh
 training=tests/corpus/testdata/training_examples_expected.txt
 
 if [[ -n "$(git status --porcelain)" ]]; then
 	echo "the merge is not committed; nothing is applied over it" >&2
+	exit 1
+fi
+# A merge driver develop changed since may settle the same merge otherwise: what is pushed is what the recorders ran over.
+if [[ "$(git rev-parse 'HEAD^{tree}')" != "$tree" ]]; then
+	echo "the merge made here is not the tree the recorders ran over ($tree); apply the label again" >&2
 	exit 1
 fi
 if [[ ! -f "$patch" || -L "$patch" ]]; then

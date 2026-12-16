@@ -278,6 +278,9 @@ func TestRebaselineKeepsTheBranchsCodeFromWhatWrites(t *testing.T) {
 				}
 				order = append(order, "merge")
 			case strings.Contains(step.Run, `"$RUNNER_TEMP/`+rebaselineApplyScript+`" "$RUNNER_TEMP/recorded/`):
+				if !strings.HasSuffix(step.Run, ` "$(head -c 41 "$RUNNER_TEMP/recorded/tree")"`) {
+					t.Errorf("job %s does not hold its merge to the tree the recorders ran over: %q", name, step.Run)
+				}
 				order = append(order, "apply")
 			case strings.Contains(step.Run, "remote push origin "):
 				if strings.Count(stepText(step), "secrets.") != 1 || !strings.Contains(step.Env["TOKEN"], "secrets.REBASELINE_TOKEN || github.token") {
@@ -297,6 +300,7 @@ func TestRebaselineKeepsTheBranchsCodeFromWhatWrites(t *testing.T) {
 
 	apply := rebaselineScript(t, rebaselineApplyScript)
 	for _, want := range []string{
+		`"$(git rev-parse 'HEAD^{tree}')" != "$tree"`,
 		`git apply --cached`,
 		`"$outside" "$GENERATED_PATHS"$'\n'"$DOC_COUNT_PATHS"`,
 		trainingExpectation,
@@ -447,8 +451,8 @@ func TestRebaselinePushesWhatWasRecordedOverEachMerge(t *testing.T) {
 		case step.Uses == rebaselineRecordAction:
 			order = append(order, "record")
 		case strings.Contains(step.Run, `git diff --binary --full-index --no-renames "$MERGED" HEAD > "$RUNNER_TEMP/recorded/rebaseline.patch"`):
-			if !strings.Contains(step.Run, `echo "$THEIRS" > "$RUNNER_TEMP/recorded/theirs"`) {
-				t.Errorf("step %q does not name the develop the patch was recorded over", step.Name)
+			if !strings.Contains(step.Run, `echo "$THEIRS" > "$RUNNER_TEMP/recorded/theirs"`) || !strings.Contains(step.Run, `git rev-parse "$MERGED^{tree}" > "$RUNNER_TEMP/recorded/tree"`) {
+				t.Errorf("step %q does not name the develop and the merged tree the patch was recorded over", step.Name)
 			}
 			order = append(order, "patch")
 		case strings.HasPrefix(step.Uses, "actions/upload-artifact@"):
