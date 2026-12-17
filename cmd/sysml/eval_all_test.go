@@ -282,3 +282,24 @@ func TestEvalAllReadsAUsageSeveralUsagesSubset(t *testing.T) {
 		"✓ Fleet::car\n  Fleet::car.wheels = 4\n",
 	)
 }
+
+// TestEvalAllKeepsABoundUsageItsBindingOverAnOptionalSubsetter pins that a usage a binding
+// supplies reads the bound object, and that an empty optional subsetter of it is not filled.
+func TestEvalAllKeepsABoundUsageItsBindingOverAnOptionalSubsetter(t *testing.T) {
+	binary := buildCLI(t)
+	out := checkFiles(t, binary, map[string]string{"bound.sysml": `package Bound {
+    private import ScalarValues::*;
+    part def Vehicle { attribute wheels : Integer default = 4; }
+    part spare[0..1] :> vehicle { :>> wheels = 3; }
+    part vehicle : Vehicle;
+    part bike : Vehicle { :>> wheels = 2; }
+    bind vehicle = bike;
+    attribute spareWheels = spare.wheels;
+}
+`}, "-eval-all")
+	wantReport(t, out, 0,
+		"✓ Bound::vehicle\n  Bound::vehicle.wheels = 2\n",
+		"✓ Bound::bike\n  Bound::bike.wheels = 2\n",
+		"✓ Bound::spareWheels\n  Bound::spareWheels = []\n",
+	)
+}
