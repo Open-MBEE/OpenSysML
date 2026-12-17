@@ -121,6 +121,10 @@ func (p *Parser) parseActionBodyMixed() []ast.Node {
 // parseMixedBody parses the member list the action-, state- and node-body
 // productions share; the caller's bodyContext says which members it admits.
 func (p *Parser) parseMixedBody() []ast.Node {
+	if !p.descend() {
+		return nil
+	}
+	defer p.ascend()
 	body := p.newBodyBuilder()
 
 	for !p.at(lexer.RBrace) && !p.atEOF() {
@@ -318,6 +322,10 @@ func (p *Parser) isDirectionKeyword() bool {
 }
 
 func (p *Parser) parseDirectionOrMember() ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	hasRefPrefix := false
 	highestRank := 0
 	highestKeyword := ""
@@ -531,6 +539,10 @@ func (p *Parser) parseDirectionParameter() ast.Node {
 
 // parseActionMember parses one action member: node, edge, or nested declaration.
 func (p *Parser) parseActionMember() ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := p.peek().Span.Offset
 	if p.at(lexer.Hash) && !p.leadingPrefixIsActionNode(true) {
 		// User keywords leading no action node are a member's own (`#M action a;`, `#M private ref r;`),
@@ -1578,6 +1590,10 @@ func (p *Parser) parseDefaultTargetSuccession(tok lexer.Token) ast.Node {
 
 // parseIfAction parses: if condition { thenBody } [else { elseBody }]
 func (p *Parser) parseIfAction(tok lexer.Token) ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := tok.Span.Offset
 
 	// Parse condition expression
@@ -2093,6 +2109,10 @@ var exprStartKeywords = map[string]bool{
 // parseConstraintMember parses one constraint member: a bare condition, an
 // asserted reference (`assert c;`) or a nested constraint (`assert constraint { … }`).
 func (p *Parser) parseConstraintMember() ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := p.peek().Span.Offset
 	keywordSpan := p.peek().Span
 
@@ -2246,6 +2266,10 @@ func (p *Parser) parseRequirementBody() []ast.Node {
 
 // parseRequirementMember parses one requirement member: subject/assume/require/actor/doc or general body members
 func (p *Parser) parseRequirementMember() ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := p.peek().Span.Offset
 
 	// Check for requirement-specific keywords FIRST (before tryParseDeclaration)
@@ -2695,6 +2719,10 @@ func successionBodyAllowed(member ast.Node, allowed bool) bool {
 // parseStateMember parses one state member: entry/do/exit/state/transition, or general body member.
 // allowBody admits a body on a `then`, which only a TargetTransitionUsage takes.
 func (p *Parser) parseStateMember(allowBody bool) ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := p.peek().Span.Offset
 
 	// Handle doc keyword specially (parseDocumentation consumes it)
