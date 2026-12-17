@@ -2381,6 +2381,13 @@
           "$ref": "#/$defs/elementRef",
           "description": "The enumeration the element is a literal of."
         },
+        "literals": {
+          "description": "Every literal of an enumeration, its own and those it inherits, the named ones in member order and then the unnamed ones.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
         "ownedParameter": {
           "description": "A behavior or a step owns the parameter; a port's directed feature is not one.",
           "type": "boolean"
@@ -2420,7 +2427,7 @@
           "description": "The variation point the element is a choice of."
         },
         "variants": {
-          "description": "The choices a variation point offers, the literals of an enumeration among them, in member order.",
+          "description": "The choices a variation point offers, the named literals of an enumeration among them, in member order.",
           "items": {
             "$ref": "#/$defs/elementRef"
           },
