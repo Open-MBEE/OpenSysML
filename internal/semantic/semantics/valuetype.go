@@ -1044,7 +1044,9 @@ func (m *Model) invocationConformance(scope *symbols.Scope, e *ast.InvocationExp
 		return c
 	}
 	collectionFunction := called != nil && m.isCollectionFunction(called)
-	m.inferredTyping = m.inferredTyping || collectionFunction && !m.bySpecification
+	if collectionFunction && !m.bySpecification {
+		m.inferredAnswers++
+	}
 	if collectionFunction && m.bySpecification {
 		// The declared result of a collection function is all the specification types it by.
 		c := m.typeConformance(m.libSymbol(fqnAnything), want)
