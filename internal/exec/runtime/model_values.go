@@ -51,8 +51,9 @@ func (ctx *Context) DeclaredObjectUsage(sym *symbols.Symbol) bool {
 
 // BoundObjects returns the objects a declared structure usage denotes when they are
 // not one object made of its own: those its value binds, or the several a collection
-// multiplicity holds. Not bound for any other usage; open spells a value the model
-// leaves undetermined or that is no object, of which nothing can be validated.
+// multiplicity holds, each required member made. Not bound for any other usage. open
+// spells what the model leaves undetermined or what is no object: nothing can be
+// validated of it, while objs are still the objects the usage certainly denotes.
 func (ctx *Context) BoundObjects(sym *symbols.Symbol) (objs []*Instance, open string, bound bool, err error) {
 	usage, ok := sym.Decl.(*ast.Usage)
 	if !ok || usage.Value == nil && !ctx.namesObjects(sym) {
@@ -62,14 +63,31 @@ func (ctx *Context) BoundObjects(sym *symbols.Symbol) (objs []*Instance, open st
 	if err != nil {
 		return nil, "", true, err
 	}
-	for _, elem := range elementsOf(val) {
-		inst, held := ctx.instances[elem.Instance]
-		if elem.Kind != ValInstance || !held {
-			return nil, FormatValue(elem), true, nil
+	var elements []Value
+	if u := val.Undetermined(); u != nil {
+		elements, open = u.knownValues(), FormatValue(val)
+	} else {
+		if val, err = ctx.heldInFull(val); err != nil {
+			return nil, "", true, err
+		}
+		elements = elementsOf(val)
+	}
+	for _, elem := range elements {
+		if elem.Kind != ValInstance {
+			open = FormatValue(elem)
+			continue
+		}
+		inst, held, err := ctx.reachedObject(elem.Instance)
+		if err != nil {
+			return nil, "", true, err
+		}
+		if !held {
+			open = FormatValue(elem)
+			continue
 		}
 		objs = append(objs, inst)
 	}
-	return objs, "", true, nil
+	return objs, open, true, nil
 }
 
 // ModelRootNamed is the context sym names, itself or as an alias of one.

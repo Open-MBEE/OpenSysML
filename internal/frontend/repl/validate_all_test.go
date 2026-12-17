@@ -186,6 +186,35 @@ func TestValidateAllValidatesTheObjectsAUsageDenotes(t *testing.T) {
 	}
 }
 
+// TestValidateAllReachesEveryObjectOfACollection checks that the sweep validates the
+// members a large collection makes only when reached, and the objects an open
+// collection certainly holds beside reporting what it leaves open.
+func TestValidateAllReachesEveryObjectOfACollection(t *testing.T) {
+	const pipe = `    private import ScalarValues::*;
+    part def Pipe {
+        attribute velocity : Real;
+        assert constraint maxVelocity { velocity <= 3.0 }
+    }
+`
+	s := loadSource(t, "package Plant {\n"+pipe+"    part pipes : Pipe[1001] { :>> velocity = 9.0; }\n}\n")
+	out := run(t, s, "%validate-all")
+	wants(t, out, "✗ assert constraint maxVelocity fails (on Plant::pipes ID: 1001)")
+	if got := strings.Count(out, "✗ Plant::pipes is not valid"); got != 1001 {
+		t.Errorf("validated %d of 1001 pipes", got)
+	}
+	if got := WorstStatus(s.ValidateModel("")); got != VerdictFails {
+		t.Errorf("status = %v, want fails", got)
+	}
+
+	s = loadSource(t, "package Plant {\n"+pipe+`    part pipes : Pipe[2..*];
+    part bad : Pipe :> pipes { :>> velocity = 9.0; }
+}
+`)
+	wants(t, run(t, s, "%validate-all Plant::pipes"),
+		"✗ assert constraint maxVelocity fails (on Plant::pipes ID: 1)",
+		"Plant::pipes denotes <undetermined>: what the model leaves open was not validated")
+}
+
 // TestValidateIsNotBlockedByAnUnnamedConnector checks that a connector declared without
 // a name, which no feature holds and none need hold, leaves its owner fully validated.
 func TestValidateIsNotBlockedByAnUnnamedConnector(t *testing.T) {

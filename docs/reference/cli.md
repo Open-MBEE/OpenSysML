@@ -773,7 +773,8 @@ name is validated as an object of its own. A usage bound to a value (`part made 
 `part both : Pipe[2] = (good, bad);`) or holding several objects (`part three : Pipe[3]`) is validated
 as each object it denotes, one report per object, where `-validate=<object>` validates one object made
 for the usage; one whose objects the model leaves open (`part open : Pipe[1..*];`) is undecided, with
-`denotes <undetermined>, not objects to validate`. A part declared without a name inside a definition or
+`denotes <undetermined>: what the model leaves open was not validated`, after the objects it certainly
+denotes — a usage subsetting it — are validated. A part declared without a name inside a definition or
 another usage is held under no feature of the object, so it cannot be reached: the usage holding it
 is reported with `Not validated: an unnamed part: no feature of the object holds it` and is
 undecided rather than valid, as `-validate=<object>` reports it. `-validate-all=<name>` validates one

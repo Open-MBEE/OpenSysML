@@ -79,14 +79,15 @@ func (s *Session) usageVerdicts(ctx *runtime.Context, usage *symbols.Symbol) []V
 		switch {
 		case err != nil:
 			return []Verdict{unresolvedVerdict(label, err.Error())}
-		case open != "":
-			return []Verdict{unresolvedVerdict(label, fmt.Sprintf("%s denotes %s, not objects to validate", label, open))}
 		case bound:
 			var verdicts []Verdict
 			for _, obj := range objs {
 				if of, unasserted := s.instanceVerdicts(label, obj, label, nil); !unasserted {
 					verdicts = append(verdicts, of...)
 				}
+			}
+			if open != "" {
+				verdicts = append(verdicts, unresolvedVerdict(label, fmt.Sprintf("%s denotes %s: what the model leaves open was not validated", label, open)))
 			}
 			return verdicts
 		}
