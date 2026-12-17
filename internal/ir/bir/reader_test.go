@@ -9,9 +9,10 @@ import (
 // references 1 and redefines 3, which redefines 4.
 func readerModel() *Model {
 	return &Model{
-		Version:  Version,
-		Elements: make([]Element, 6),
-		Traits:   []Traits{{Element: 2, Abstract: true, Types: []ElementRef{4}}},
+		Version:    Version,
+		Elements:   make([]Element, 6),
+		Connectors: []Connector{{Element: 5, Ends: []End{{Name: "source", Named: true}, {Name: "target", Named: true}}}},
+		Traits:     []Traits{{Element: 2, Abstract: true, Types: []ElementRef{4}}},
 		Relations: []Relations{
 			{Element: 1, Specializes: []ElementRef{2, 3}, Members: []Member{{Name: "own", Element: 6}, {Name: "hidden"}}},
 			{Element: 2, Specializes: []ElementRef{4}, Members: []Member{{Name: "left", Element: 6}}},
@@ -72,6 +73,12 @@ func TestReaderAnswersTheTraitsOfAnElement(t *testing.T) {
 	r := NewReader(readerModel())
 	if got := r.Traits(2); !got.Abstract || !slices.Equal(got.Types, []ElementRef{4}) {
 		t.Errorf("2 has the traits %+v, want abstract and typed by 4", got)
+	}
+	if got := r.Connector(5); got == nil || len(got.Ends) != 2 || got.Ends[1].Name != "target" {
+		t.Errorf("5 attaches the ends %+v, want source and target", got)
+	}
+	if got := r.Connector(1); got != nil {
+		t.Errorf("1, no connector, attaches the ends %+v", got)
 	}
 	// An element the model states no trait of has none, and the record still names it.
 	if got := r.Traits(1); !got.Empty() || got.Element != 1 {

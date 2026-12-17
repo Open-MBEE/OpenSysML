@@ -400,6 +400,32 @@
       "required": [],
       "type": "object"
     },
+    "connector": {
+      "additionalProperties": false,
+      "description": "The ends an object of a connector usage attaches: those of its `connect` clause or its body, of a binding, or of a flow's `from` and `to`; those of the usage it redefines when it declares none.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The connector usage the record is of."
+        },
+        "ends": {
+          "description": "The ends, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/end"
+          },
+          "type": "array"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the ends read the features they name in: that of the usage declaring them."
+        }
+      },
+      "required": [
+        "element",
+        "ends"
+      ],
+      "type": "object"
+    },
     "edge": {
       "additionalProperties": false,
       "description": "One succession out of a node.",
@@ -512,6 +538,42 @@
       "maximum": 4294967295,
       "minimum": 0,
       "type": "integer"
+    },
+    "end": {
+      "additionalProperties": false,
+      "description": "One end of a connector.",
+      "properties": {
+        "attachment": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The expression reading the feature the end attaches to; absent for an end that names none."
+        },
+        "declared": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The end's own declaration, when it has one."
+        },
+        "feature": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The end feature the name comes from, when the model declares it."
+        },
+        "index": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The expression an indexed end selects one element of the attachment with."
+        },
+        "name": {
+          "description": "The effective name of the end feature the position occupies: the end's own, else that of the end it redefines, else `source` or `target` for a binary connector.",
+          "type": "string"
+        },
+        "named": {
+          "description": "The end has a name, which may be the empty name; an end of none is a participant of the link.",
+          "type": "boolean"
+        },
+        "selection": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The whole indexed read an indexed end holds the value of."
+        }
+      },
+      "required": [],
+      "type": "object"
     },
     "entryID": {
       "description": "The 1-based position of a record of the machine's `entryTransitions`; 0 names none.",
@@ -1122,6 +1184,13 @@
           },
           "type": "array"
         },
+        "connectors": {
+          "description": "The ends each connector usage the tables name attaches, in element order; an element that is no connector usage has no record.",
+          "items": {
+            "$ref": "#/$defs/connector"
+          },
+          "type": "array"
+        },
         "elements": {
           "description": "The model elements records name, in the order the walk first meets them.",
           "items": {
@@ -1188,6 +1257,7 @@
         "shapes",
         "relations",
         "traits",
+        "connectors",
         "behaviors"
       ],
       "type": "object"
@@ -2347,6 +2417,13 @@
         "connectorObject": {
           "description": "The usage is materialized as a link between the features its ends name.",
           "type": "boolean"
+        },
+        "connectors": {
+          "description": "The connector usages of no name an object of the element owns, which no member lookup finds: its own in declaration order, then those of the types it specializes.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
         },
         "direction": {
           "description": "The feature's direction as its owner sees it; absent for a feature of none.",
