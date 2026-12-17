@@ -214,7 +214,32 @@ func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Mod
 		if got, want := reader.Redefined(rec.Element), refsOf(sem.AllRedefinedFeatures(sym)); !slices.Equal(got, want) {
 			fail("%s redefines %v, the model answers %v", name, got, want)
 		}
+		ends := sem.ConnectorObjectEnds(sym)
+		connector := reader.Connector(rec.Element)
+		if (connector == nil) != (len(ends) == 0) || connector != nil && len(connector.Ends) != len(ends) {
+			fail("%s attaches the ends %+v, the model answers %d", name, connector, len(ends))
+		} else if connector != nil {
+			if origin := sem.ConnectorEndsOrigin(sym); (connector.Scope == 0) != (origin.OwnerScope == nil) {
+				fail("%s reads its ends in scope %d, the model answers %v", name, connector.Scope, origin.OwnerScope)
+			}
+			for i, end := range ends {
+				got := connector.Ends[i]
+				if got.Name != end.Name || got.Named != end.Named || got.Feature != refs[end.EndFeature] || got.Declared != refs[end.Declared] ||
+					(got.Attachment == nil) != (end.Attachment == nil) || (got.Index == nil) != (end.Index == nil) ||
+					(got.Selection == nil) != (end.Selection == nil) {
+					fail("%s attaches at %d the end %+v, the model answers %+v", name, i+1, got, end)
+				}
+			}
+		}
 		traits := reader.Traits(rec.Element)
+		if got, want := len(traits.Connectors), len(ctx.anonymousConnectors(sym)); got != want {
+			fail("%s owns %d connectors of no name, the interpreter answers %d", name, got, want)
+		}
+		for _, owned := range traits.Connectors {
+			if reader.Connector(owned) == nil {
+				fail("%s owns the connector %d, which attaches no end", name, owned)
+			}
+		}
 		if got, want := traits.Variants, refsOf(sem.VariantsOf(sym)); !slices.Equal(got, want) || slices.Contains(got, 0) {
 			fail("%s offers the variants %v, the model answers %v", name, got, want)
 		}
