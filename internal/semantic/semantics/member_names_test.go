@@ -16,6 +16,9 @@ func TestMemberNamesListsOwnAndInheritedNames(t *testing.T) {
 			attribute limit :>> level;
 			attribute :>> capacity;
 		}
+		part def Gauge {
+			attribute :>> Vessel::capacity;
+		}
 		calc def Unary { in v; }
 		calc def Sq :> Unary { in :>> v; }`)
 	tank := sym(t, root, "Tank")
@@ -36,6 +39,15 @@ func TestMemberNamesListsOwnAndInheritedNames(t *testing.T) {
 	sq := sym(t, root, "Sq")
 	if names := m.MemberNames(sq); !slices.Contains(names, "v") {
 		t.Errorf("Sq's names are %v, want v", names)
+	}
+	// A member naming itself after a feature of a type its owner does not specialize
+	// answers to that feature's short name, which the owner's scope does not register.
+	gauge := sym(t, root, "Gauge")
+	if member, ok := m.LookupMember(gauge, "cap"); !ok || member.OwnerScope != gauge.Scope {
+		t.Fatalf("Gauge has %v under the short name its member takes", member)
+	}
+	if names := m.MemberNames(gauge); !slices.Contains(names, "cap") || !slices.Contains(names, "capacity") {
+		t.Errorf("Gauge's names are %v, want capacity and cap", names)
 	}
 	if m.MemberNames(nil) != nil {
 		t.Error("no element has names")

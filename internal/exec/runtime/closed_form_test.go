@@ -220,7 +220,7 @@ func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Mod
 		named = append(slices.Clip(named), sem.MembersOf(sem.ReferencedFeature(sym))...)
 		names := sem.MemberNames(sym)
 		for _, member := range named {
-			names = append(names, symbols.LastSegment(member.Name), member.ShortName, symbols.LastSegment(sem.EffectiveNameOf(member)))
+			names = append(names, symbols.LastSegment(member.Name), member.ShortName, symbols.LastSegment(sem.EffectiveNameOf(member)), sem.EffectiveShortNameOf(member))
 		}
 		asked := map[string]bool{"": true}
 		for _, memberName := range names {

@@ -98,9 +98,14 @@ const closedRelationsSrc = `package T {
 		attribute :>> capacity = 20;
 		attribute limit :>> level = 5;
 	}
+	part def Gauge {
+		attribute :>> Vessel::capacity;
+	}
 	part tank : Tank;
+	part gauge : Gauge;
 	action Fill {
 		action look assign seen := tank.capacity;
+		action read assign seen := gauge.cap;
 		attribute seen : Integer := 0;
 	}
 }`
@@ -155,6 +160,14 @@ func TestClosedModelRelatesItsElements(t *testing.T) {
 	}
 	if got, ok := reader.Member(vessel, "level"); !ok || decoded.Elements[got-1].QualifiedName != "T::Vessel::level" {
 		t.Errorf("Vessel has %d under level", got)
+	}
+	// A member named after a feature of a type its owner does not specialize answers to
+	// that feature's short name too.
+	for _, name := range []string{"capacity", "cap"} {
+		got, ok := reader.Member(named["T::gauge"], name)
+		if !ok || decoded.Elements[got-1].QualifiedName != "T::Gauge::capacity" {
+			t.Errorf("gauge has %d under %q, want T::Gauge::capacity", got, name)
+		}
 	}
 	limit, _ := reader.Member(tank, "limit")
 	if got := reader.Redefined(limit); len(got) != 1 || decoded.Elements[got[0]-1].QualifiedName != "T::Vessel::level" {
