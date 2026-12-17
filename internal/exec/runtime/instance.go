@@ -685,9 +685,9 @@ func (ctx *Context) severalSubsetObjects(sym *symbols.Symbol) ([]*Instance, bool
 	if _, _, defaulted := ctx.featureRange(sym, ctx.findOwnerType(sym)); !defaulted {
 		return nil, false, nil
 	}
-	// What a binding gives the usage is what it denotes, and is settled before any subsetter fills it.
-	if _, bound, err := ctx.namespaceBoundObjects(sym); err != nil || bound {
-		return nil, false, err
+	// What a binding gives the usage is what it denotes, and no subsetter is filled to read it.
+	if ctx.namespaceValued(sym) {
+		return nil, false, nil
 	}
 	objs, subsetted, err := ctx.namespacedSubsetObjects(sym)
 	if err != nil || !subsetted || len(objs) < 2 {

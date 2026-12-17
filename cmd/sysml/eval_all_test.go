@@ -275,9 +275,13 @@ func TestEvalAllReadsAUsageSeveralUsagesSubset(t *testing.T) {
     part vehicle : Vehicle;
     part car :> vehicle;
     part bike :> vehicle { :>> wheels = 2; }
+    attribute once = vehicle.wheels;
+    attribute again = vehicle.wheels;
 }
 `}, "-eval-all")
 	wantReport(t, out, 0,
+		"✓ Fleet::once\n  Fleet::once = [4, 2]\n",
+		"✓ Fleet::again\n  Fleet::again = [4, 2]\n",
 		"✓ Fleet::vehicle\n  Fleet::vehicle.wheels = [4, 2]\n",
 		"✓ Fleet::car\n  Fleet::car.wheels = 4\n",
 	)
