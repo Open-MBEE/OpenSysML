@@ -41,7 +41,7 @@ var schemaEnums = map[string][]any{
 // published enumeration to that set, and this package only requires one.
 var loweringEnums = []string{
 	"expr.kind", "node.kind", "node.form", "objectFlow.kind",
-	"feature.direction", "statement.loop", "statement.effect", "statement.terminates",
+	"feature.direction", "traits.direction", "statement.loop", "statement.effect", "statement.terminates",
 }
 
 // defName is the name a Go type's definition has in the schema.

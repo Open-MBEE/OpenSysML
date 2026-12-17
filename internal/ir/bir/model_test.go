@@ -38,6 +38,10 @@ func sampleModel() *Model {
 			Redefines:   []ElementRef{1},
 			Members:     []Member{{Name: "x", Element: 1}, {Name: "y"}},
 		}},
+		Traits: []Traits{{
+			Element: 1, Direction: "in", Abstract: true, Held: true, LiteralOf: 1, VariantOf: 1,
+			Variants: []ElementRef{1}, Types: []ElementRef{1}, Unions: []ElementRef{1},
+		}},
 		Units: []Unit{
 			{Element: 1, Kind: KindAction, Root: 1},
 			{Element: 1, Kind: KindStateMachine, Machine: machine.Machine},
@@ -104,6 +108,14 @@ func TestValidateModelRefusesWhatItCannotRun(t *testing.T) {
 			m.Relations = []Relations{{Element: 1, Members: []Member{{Name: "x", Element: ElementRef(len(m.Elements) + 1)}}}}
 		}, true},
 		{"relations of no element", func(m *Model) { m.Relations = []Relations{{}} }, true},
+		{"two records classifying one element", func(m *Model) {
+			m.Traits = []Traits{{Element: 1, Abstract: true}, {Element: 1, End: true}}
+		}, false},
+		{"traits that state nothing", func(m *Model) { m.Traits = []Traits{{Element: 1}} }, false},
+		{"a variant outside the elements", func(m *Model) {
+			m.Traits = []Traits{{Element: 1, Variants: []ElementRef{ElementRef(len(m.Elements) + 1)}}}
+		}, true},
+		{"traits of no element", func(m *Model) { m.Traits = []Traits{{Abstract: true}} }, true},
 		{"an operator of no value", func(m *Model) { m.Shapes[0].Features[0].Value = nil }, false},
 		{"a value's scope of no value", func(m *Model) {
 			f := &m.Shapes[0].Features[0]
