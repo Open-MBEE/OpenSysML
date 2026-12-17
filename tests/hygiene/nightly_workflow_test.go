@@ -31,6 +31,7 @@ type actionsJob struct {
 	Environment string            `yaml:"environment"`
 	Permissions map[string]string `yaml:"permissions"`
 	Outputs     map[string]string `yaml:"outputs"`
+	Env         map[string]string `yaml:"env"`
 	Steps       []actionsStep     `yaml:"steps"`
 	Strategy    struct {
 		Matrix struct {
@@ -47,6 +48,7 @@ type actionsStep struct {
 	If   string            `yaml:"if"`
 	With map[string]string `yaml:"with"`
 	Env  map[string]string `yaml:"env"`
+	Dir  string            `yaml:"working-directory"`
 }
 
 func (j actionsJob) needs() []string {

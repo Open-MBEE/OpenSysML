@@ -762,6 +762,20 @@ func newService(cacheSize int, version string, opts []Option) (*Service, error) 
 	}, nil
 }
 
+// Isolated is a service that answers as s does but holds its own models: its
+// cache, held objects and lineages are no other service's. It reads the library
+// index s holds, so only s is closed.
+func (s *Service) Isolated() (*Service, error) {
+	cache, err := NewCache(s.cache.maxSize)
+	if err != nil {
+		return nil, err
+	}
+	own := *s
+	own.cache = cache
+	own.lineages = newLineages(maxLineages)
+	return &own, nil
+}
+
 // Prewarm starts building the service's standard library index in the
 // background, so the first model to arrive is not the one that pays for the
 // library. It returns immediately and is safe to call more than once.

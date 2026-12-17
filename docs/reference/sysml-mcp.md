@@ -590,11 +590,14 @@ With `-http ADDR` the server is started once and speaks the **Streamable HTTP** 
 path `/mcp` of that address to every client that connects — remote agents, or several agents over
 one project — until it is told to stop with SIGINT or SIGTERM. Stopping closes the clients'
 sessions, so their event streams end, and gives the connections up to `-shutdown-timeout` (30 seconds) to drain. The
-clients of one principal share one workspace, and all of them one runtime cache: a document
-`open_document` holds open is read — by the `sysml://workspace/` resources and by every tool — only
-by the principal that opened it, and another principal reads the file on disk. The local principal
-and the holder of the bearer token use the workspace indexed at start; each principal an
-authenticator names has the workspace indexed again for it on its first session, up to 32 such
+clients of one principal share one workspace and one runtime cache, and no other principal reads
+either: a document `open_document` holds open is read — by the `sysml://workspace/` resources and
+by every tool — only by the principal that opened it, and another principal reads the file on disk;
+a model the runtime tools parse, and the objects `instantiate` builds in it, are held for the
+principal that asked, so a `modelHash` or an object another principal was answered names nothing.
+The local principal and the holder of the bearer token use the workspace indexed and the runtime
+cache made at start; each principal an authenticator names has the workspace indexed again and a
+runtime cache of `-cache-size` models made for it on its first session, up to 32 such
 principals, past which a further principal's session is refused (`400`) until the server restarts.
 REPL sessions belong to the **principal** that
 opened them — the identity of the credential, `source:subject`, or the one local principal when the
@@ -814,7 +817,7 @@ token, and client scopes named after the server's scopes with *Include in token 
 | `-cache-size N` | `100` | Parsed models the runtime tools hold, at least 1 |
 | `-log-level LEVEL` | `warn` | Lowest level logged to stderr: `debug`, `info`, `warn` or `error` |
 | `-stdio` | — | Serve over stdin/stdout; the default transport, accepted for hosts that name it; not with `-http` |
-| `-http ADDR` | — | Serve over Streamable HTTP at `/mcp` of `host:port`, or of loopback for a port alone; every client shares the workspace and runtime cache, and the REPL sessions of its principal; an address other machines reach needs `-token-file`, `-token` or `-api-keys` |
+| `-http ADDR` | — | Serve over Streamable HTTP at `/mcp` of `host:port`, or of loopback for a port alone; every client shares the workspace, runtime cache and REPL sessions of its principal; an address other machines reach needs `-token-file`, `-token` or `-api-keys` |
 | `-allow-origin ORIGINS` | — | Origins (`scheme://host[:port]`, comma-separated) granted cross-origin access; loopback origins and requests with no `Origin` are admitted without a grant, others are refused |
 | `-token-file FILE` | — | File holding the bearer token every request must carry as `Authorization: Bearer TOKEN`; required for an address other machines reach, enforced on loopback too when given |
 | `-token TOKEN` | — | The token itself; `OPENSYSML_MCP_TOKEN` is read when neither flag names one |
