@@ -42,6 +42,9 @@ type actionInvocation struct {
 	// scope is the declaration scope of an invocation inherited through step
 	// redefinition; nil uses the owning graph's node scope.
 	scope *symbols.Scope
+	// within are the types whose redefinitions the callee answers to, nearest first:
+	// the running behavior, then the type of the object performing it.
+	within []*symbols.Symbol
 }
 
 // performed is what the invocation performs: the step declaring it, else the callee itself.
@@ -172,12 +175,12 @@ func expressionInvocation(e *ast.InvocationExpr) actionInvocation {
 func invocationArguments(
 	ctx *Context, scope *symbols.Scope, inv actionInvocation, ec *EvalContext,
 ) (map[string]Value, *symbols.Symbol, error) {
-	sym, tied, err := actionCandidates(ctx, scope, inv)
+	named, tied, err := namedActionCandidates(ctx, scope, inv)
 	if err != nil {
 		return nil, nil, err
 	}
 	if inv.expr == nil {
-		return nil, sym, nil
+		return nil, ctx.redefiningAction(inv, named), nil
 	}
 	if inv.expr.Operand != nil && len(inv.named) > 0 {
 		return nil, nil, fmt.Errorf(
@@ -186,16 +189,17 @@ func invocationArguments(
 		)
 	}
 	written := writtenArguments(ec.operandsIn(inv.args, inv.named))
-	if sym == nil {
-		if sym, err = settleAction(ec, inv, tied, written); err != nil {
+	if named == nil {
+		if named, err = settleAction(ec, inv, tied, written); err != nil {
 			return nil, nil, err
 		}
 	}
+	sym := ctx.redefiningAction(inv, named)
 	held, err := ctx.performanceInterface(inv.performed(sym), sym)
 	if err != nil {
 		return nil, nil, err
 	}
-	in, _ := parameterNames(ctx.actionParametersOf(held))
+	in := ctx.positionalInputs(named, sym, held)
 	arguments := make(map[string]Value, len(written))
 	if err := bindArgumentList(ec, inv, held, in, arguments, written); err != nil {
 		return nil, nil, err
@@ -228,6 +232,41 @@ func settleAction(ec *EvalContext, inv actionInvocation, tied []*symbols.Symbol,
 	return sel.Called(), nil
 }
 
+// positionalInputs are the input parameters of held, the interface of the action performed
+// in place of named, in the order a call written against named gives its arguments: each
+// input of named by the name of the parameter held has for it, or "" where held takes
+// no input for it, then those held adds.
+func (ctx *Context) positionalInputs(named, performed, held *symbols.Symbol) []string {
+	params := ctx.actionParametersOf(held)
+	in, _ := parameterNames(params)
+	if performed == named {
+		return in
+	}
+	ordered := make([]string, 0, len(in))
+	for _, written := range ctx.actionParametersOf(named) {
+		if written.Direction != ast.DirIn && written.Direction != ast.DirInOut {
+			continue
+		}
+		for _, param := range params {
+			if param.Symbol != written.Symbol && !ctx.redefinesTransitively(param.Symbol, written.Symbol) {
+				continue
+			}
+			name := ""
+			if slices.Contains(in, param.Name) {
+				name = param.Name
+			}
+			ordered = append(ordered, name)
+			break
+		}
+	}
+	for _, name := range in {
+		if !slices.Contains(ordered, name) {
+			ordered = append(ordered, name)
+		}
+	}
+	return ordered
+}
+
 // invokeAction runs the action named by inv to completion as a sub-execution of
 // the caller, performed by self or by the part a `part.callee` target denotes, and
 // returns the values its features ended with and, among them, its output parameters'.
@@ -247,12 +286,14 @@ func invokeAction(
 	inv actionInvocation,
 	data map[string]Value,
 	self *Instance,
+	running *symbols.Symbol,
 ) (features, outputs map[string]Value, err error) {
 	if callee, resumed, err := popFrame[*calleeFrame](ctx); err != nil {
 		return nil, nil, err
 	} else if resumed {
 		return ctx.runCallee(callee)
 	}
+	inv.within = redefiningTypes(running, self)
 	// Arguments are evaluated as the caller's body is: over its values, performed by self.
 	ec := NewEvalContextIn(ctx, scope, self)
 	ec.inBehaviorBody = true
@@ -267,6 +308,19 @@ func invokeAction(
 		return nil, nil, err
 	}
 	return invokeBoundAction(ctx, inv, sym, arguments, data, performer)
+}
+
+// redefiningTypes are the types whose redefinitions an action performed in a run of
+// running by self answers to.
+func redefiningTypes(running *symbols.Symbol, self *Instance) []*symbols.Symbol {
+	var types []*symbols.Symbol
+	if running != nil {
+		types = append(types, running)
+	}
+	if self != nil && self.Type != nil {
+		types = append(types, self.Type)
+	}
+	return types
 }
 
 // performerOf is the object the callee runs as: for a `part.callee` target, the one
@@ -472,9 +526,24 @@ func resolveActionSymbol(
 	return sym, nil
 }
 
-// actionCandidates resolves the action inv names: the one it denotes, or, for a call the
-// checker leaves tied on arguments of unknown type, nil and the tied actions.
+// actionCandidates resolves the action inv performs: the one it denotes, or the one
+// redefining it where it runs (redefiningAction), or, for a call the checker leaves tied
+// on arguments of unknown type, nil and the tied actions.
 func actionCandidates(
+	ctx *Context,
+	scope *symbols.Scope,
+	inv actionInvocation,
+) (*symbols.Symbol, []*symbols.Symbol, error) {
+	named, tied, err := namedActionCandidates(ctx, scope, inv)
+	if named == nil || err != nil {
+		return nil, tied, err
+	}
+	return ctx.redefiningAction(inv, named), nil, nil
+}
+
+// namedActionCandidates resolves the action inv names, as actionCandidates does the one
+// it performs.
+func namedActionCandidates(
 	ctx *Context,
 	scope *symbols.Scope,
 	inv actionInvocation,
@@ -538,6 +607,28 @@ func actionCandidates(
 	return sym, nil, nil
 }
 
+// redefiningAction is the action the types the invocation runs within have in place of
+// the inherited sym a simple name wrote, by redefining it (KerML §7.3.4.5), the most
+// specific where several do; else sym.
+func (ctx *Context) redefiningAction(inv actionInvocation, sym *symbols.Symbol) *symbols.Symbol {
+	if inv.chain != nil || len(inv.target.Parts) != 1 {
+		return sym
+	}
+	performable := func(member *symbols.Symbol) bool {
+		return ctx.model.semantics.Performable(semantics.PerformsAction, member)
+	}
+	action := sym
+	for _, typ := range inv.within {
+		for b := typ; b != nil; b = enclosingBehavior(b) {
+			redefiner := ctx.redefinerOfKind(b, sym, performable)
+			if redefiner != nil && ctx.redefinesTransitively(redefiner, action) {
+				action = redefiner
+			}
+		}
+	}
+	return action
+}
+
 // performedThrough is the action usage a typed step subsets when its performances are that
 // usage's (subsettedBehavior) and the usage is of the type, else the type itself.
 func (ctx *Context) performedThrough(step, typ *symbols.Symbol) *symbols.Symbol {
@@ -564,6 +655,18 @@ func bindArgumentList(ec *EvalContext, inv actionInvocation, callee *symbols.Sym
 		value, err := written[i].eval(ec)
 		if err != nil {
 			return fmt.Errorf("eval argument %d of %s: %w", i+1, inv.name(), err)
+		}
+		switch {
+		case in[i] == "":
+			return fmt.Errorf(
+				"%w: action %s takes no input for argument %d",
+				errActionArity, inv.name(), i+1,
+			)
+		case bound[in[i]]:
+			return fmt.Errorf(
+				"%w: input parameter %q of %s is given more than one argument",
+				errDuplicateArgument, in[i], inv.name(),
+			)
 		}
 		inputs[in[i]] = value
 		bound[in[i]] = true
