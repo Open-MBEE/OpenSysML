@@ -7,6 +7,7 @@ AcceptActionUsage::receiverArgument	training	33	6	27	0	33	6	0	27	0
 ActionDefinition::action	training	75	75	0	0	75	0	75	0	0
 ActionUsage::actionDefinition	training	279	271	8	0	279	279	0	0	0
 ActorMembership::ownedActorParameter	training	16	16	0	0	16	16	0	0	0
+AllocationDefinition::allocation	training	1	0	1	0	1	0	1	0	0
 AllocationUsage::allocationDefinition	training	3	3	0	0	3	3	0	0	0
 AnalysisCaseDefinition::resultExpression	training	1	0	1	0	1	0	0	1	0
 AnalysisCaseUsage::analysisCaseDefinition	training	3	3	0	0	3	3	0	0	0
@@ -344,6 +345,7 @@ AcceptActionUsage::receiverArgument	pilot-examples	48	19	29	0	48	19	0	29	0
 ActionDefinition::action	pilot-examples	96	96	0	0	96	0	96	0	0
 ActionUsage::actionDefinition	pilot-examples	708	688	19	1	705	705	0	0	0
 ActorMembership::ownedActorParameter	pilot-examples	15	15	0	0	15	15	0	0	0
+AllocationDefinition::allocation	pilot-examples	3	0	3	0	3	0	3	0	0
 AllocationUsage::allocationDefinition	pilot-examples	11	11	0	0	11	11	0	0	0
 AnalysisCaseDefinition::resultExpression	pilot-examples	13	1	12	0	13	1	0	12	0
 AnalysisCaseUsage::analysisCaseDefinition	pilot-examples	27	27	0	0	27	27	0	0	0
@@ -545,6 +547,7 @@ Relationship::owningRelatedElement	pilot-examples	23586	23091	495	0	123706	11908
 Relationship::relatedElement	pilot-examples	23586	23545	1	40	123706	123685	21	0	0
 Relationship::source	pilot-examples	23586	23561	1	24	123706	123679	27	0	0
 Relationship::target	pilot-examples	23586	23524	22	40	123706	123685	21	0	0
+RenderingDefinition::rendering	pilot-examples	1	1	0	0	1	1	0	0	0
 RenderingUsage::renderingDefinition	pilot-examples	7	7	0	0	7	7	0	0	0
 RequirementConstraintMembership::ownedConstraint	pilot-examples	52	52	0	0	52	52	0	0	0
 RequirementConstraintMembership::referencedConstraint	pilot-examples	52	52	0	0	52	52	0	0	0
@@ -683,6 +686,7 @@ AcceptActionUsage::receiverArgument	pilot-validation	33	0	33	0	33	0	0	33	0
 ActionDefinition::action	pilot-validation	45	45	0	0	45	0	45	0	0
 ActionUsage::actionDefinition	pilot-validation	294	288	6	0	294	294	0	0	0
 ActorMembership::ownedActorParameter	pilot-validation	14	14	0	0	14	14	0	0	0
+AllocationDefinition::allocation	pilot-validation	1	0	1	0	1	0	1	0	0
 AllocationUsage::allocationDefinition	pilot-validation	4	4	0	0	4	4	0	0	0
 AnalysisCaseDefinition::resultExpression	pilot-validation	4	1	3	0	4	1	0	3	0
 AnalysisCaseUsage::analysisCaseDefinition	pilot-validation	5	5	0	0	5	5	0	0	0
@@ -1207,6 +1211,7 @@ AcceptActionUsage::receiverArgument	spec-examples	25	10	15	0	216	10	0	206	0
 ActionDefinition::action	spec-examples	93	88	0	5	116	0	116	0	0
 ActionUsage::actionDefinition	spec-examples	337	256	14	67	572	378	194	0	0
 ActorMembership::ownedActorParameter	spec-examples	17	17	0	0	15	15	0	0	0
+AllocationDefinition::allocation	spec-examples	2	1	1	0	2	1	1	0	0
 AllocationUsage::allocationDefinition	spec-examples	4	3	0	1	4	4	0	0	0
 AnalysisCaseDefinition::resultExpression	spec-examples	2	0	2	0	1	0	0	1	0
 AnalysisCaseUsage::analysisCaseDefinition	spec-examples	2	2	0	0	1	1	0	0	0
@@ -1412,6 +1417,7 @@ Relationship::owningRelatedElement	spec-examples	7018	6780	238	0	32979	31807	0	1
 Relationship::relatedElement	spec-examples	7018	6279	65	674	32979	32947	32	0	0
 Relationship::source	spec-examples	7018	6927	74	17	32979	32934	45	0	0
 Relationship::target	spec-examples	7018	5968	376	674	32979	32914	65	0	0
+RenderingDefinition::rendering	spec-examples	1	0	0	1	1	1	0	0	0
 RenderingUsage::renderingDefinition	spec-examples	4	1	0	3	6	6	0	0	0
 RequirementConstraintMembership::ownedConstraint	spec-examples	22	22	0	0	19	19	0	0	0
 RequirementConstraintMembership::referencedConstraint	spec-examples	22	22	0	0	19	19	0	0	0
@@ -1856,6 +1862,7 @@ AcceptActionUsage::receiverArgument	examples	73	6	67	0	73	6	0	67	0
 ActionDefinition::action	examples	179	179	0	0	179	0	179	0	0
 ActionUsage::actionDefinition	examples	1218	1091	127	0	1218	1218	0	0	0
 ActorMembership::ownedActorParameter	examples	30	30	0	0	30	30	0	0	0
+AllocationDefinition::allocation	examples	2	0	2	0	2	0	2	0	0
 AllocationUsage::allocationDefinition	examples	90	90	0	0	90	90	0	0	0
 AnalysisCaseDefinition::resultExpression	examples	12	0	12	0	12	0	0	12	0
 AnalysisCaseUsage::analysisCaseDefinition	examples	11	11	0	0	11	11	0	0	0
@@ -2057,6 +2064,7 @@ Relationship::owningRelatedElement	examples	41026	40084	942	0	226850	218093	0	87
 Relationship::relatedElement	examples	41026	40989	2	35	226850	226817	33	0	0
 Relationship::source	examples	41026	40989	2	35	226850	226817	33	0	0
 Relationship::target	examples	41026	40986	5	35	226850	226817	33	0	0
+RenderingDefinition::rendering	examples	1	1	0	0	1	1	0	0	0
 RenderingUsage::renderingDefinition	examples	23	23	0	0	23	23	0	0	0
 RequirementConstraintMembership::ownedConstraint	examples	137	137	0	0	137	137	0	0	0
 RequirementConstraintMembership::referencedConstraint	examples	137	137	0	0	137	137	0	0	0

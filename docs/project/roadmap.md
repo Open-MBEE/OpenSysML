@@ -2424,25 +2424,19 @@ subsetting's conformance a checked rule. The 5 *approximate* rows (a check under
 that covers the pilot's constraint without matching it) are honest as they stand and become
 faithful one at a time as their wording is aligned.
 
-**What remains is the second denominator**, and it is the whole of the track:
+**The second denominator is closed too**:
 [validation-constraints.md](validation-constraints.md) counts the 449 constraints the pinned
-documents state that no pilot validator names — 401 implemented, 6 deliberate and **42 not
-implemented**, 8 of them KerML's and 34 SysML's (the manifest as #2965 corrected it, each row
-read against the code: it had recorded 136, most of them implied relationships and derived
-properties the tree already computes). Each of the 42 is a rule the specification states and
-nothing here computes: 9 are `check*` constraints, an implied specialization or binding the
-side tables do not give — `checkConnectorBinaryObjectSpecialization`,
-`checkControlNodeSpecialization`, `checkDecisionNodeOutgoingSuccessionSpecialization`,
-`checkLiteralExpressionSpecialization`, `checkMergeNodeIncomingSuccessionSpecialization`,
-`checkMetadataFeatureSemanticSpecialization`, `checkSatisfyRequirementUsageBindingConnector`,
-`checkTransitionUsagePayloadSpecialization` and
-`checkTransitionUsageTransitionFeatureSpecialization` — and 33 are `derive*` constraints, a
-derived property not computed; none is a `validate*`. **Not started** as an ordered item. Work
-them a clause at a time, the 9 `check*` constraints first, then the 33 `derive*` ones; write
-the negative case first, implement the rule in the tier its subject belongs to, and let each
-change move exactly its row, `make docs-counts` regenerating the summary. A row whose
-constraint the notation cannot violate is recorded *deliberate* with its reason rather than
-implemented.
+documents state that no pilot validator names — 443 implemented, 6 deliberate and **none not
+implemented** (42 at the `v0.13.0` refresh, 9 `check*` and 33 `derive*`, after #2965 corrected
+the manifest from the 136 it had recorded). The 9 `check*` constraints, implied specializations
+and bindings, are now given by the side tables, and the 33 `derive*` ones are served by the
+metamodel evaluator, each probed over a model under `tools/census/validation/testdata/formal/`;
+the last two were `deriveAllocationDefinitionAllocation` and
+`deriveRenderingDefinitionRendering`. The 6 *deliberate* rows each state their reason and stay
+as recorded. Of the 443, 228 are *faithful* and 215 *approximate*: an approximate `derive*` row
+is served but was not compared with the document's OCL or the pinned pilot, and moves to
+faithful when that comparison is recorded. Nothing in this track is open; a constraint a later
+pin of the documents adds enters the manifest as a row and is worked there.
 
 ---
 
@@ -3836,9 +3830,9 @@ against `develop` has merged and shipped, but #1477, closed for #1502.
 - **Track D** — D8's instance-graph profile and ontology modules, D10's write-through, D13's
   items 1, 3 and 4 (units, re-migration identity, the measurement that lifts the notice).
   Nothing moved in the three since the previous refresh.
-- **Track V** — the 42 constraints the specifications state, no pilot validator names and
-  nothing here computes, 9 `check*` and 33 `derive*` (not started). The census's 46 *unknown*
-  rows are closed by record.
+- **Track V** — nothing open: the 42 constraints the specifications state, no pilot validator
+  names and nothing computed at `v0.13.0` are all implemented (443 of 449, 6 deliberate). The
+  census's 46 *unknown* rows are closed by record.
 - **Track T** — nothing open: T1's `0.13.0` performance record landed in #2974.
 - **Track P** — P7's remaining steps, 8 through 10 of its design record (#451); the earlier
   steps are merged. Last in its track and behind every other open item.
@@ -3887,8 +3881,7 @@ in the six steps has started, so the order stands with that step shortened.
    point looks like (N2.2, the budget, has landed and no longer gates it), so a stable
    native/embedded calling contract exists to design against rather than three.
 
-Beside the order, whenever a session has room: Track V's 42 unimplemented constraints (T1's
-`0.13.0` record landed in #2974), N2.1's remainder, the large-model design's fourth
+Beside the order, whenever a session has room: N2.1's remainder, the large-model design's fourth
 step, behavioral editing's in-place rewriting, and the open pull requests above to review. The
 next release cuts from
 `develop`, which carries 309 fragments under `changes/unreleased/` past `v0.13.0` (62 added, 34
@@ -3922,9 +3915,8 @@ which segment it bumps is the release checklist's decision, recorded there (`CON
   tensor layout once quantities have one — step 2 above.
 - **Track A, Q.** Closed: A7, A4 and A8 and Q2's query side, Q3 and Q5 all landed, Q5 whole in
   `v0.12.0`.
-- **Track V.** Work the 42 specification-stated constraints that are not implemented, a clause
-  at a time, the 9 `check*` first, negative case first, each change moving its row. The
-  census's 46 *unknown* rows are closed by record.
+- **Track V.** Closed: none of the 449 specification-stated constraints is not implemented,
+  and the census's 46 *unknown* rows are closed by record.
 - **Track I.** The R package, then the C client — step 1 above. Client parity
   and I6–I8 are closed, I2's Python remainder and I5 are withdrawn, and I9 waits only on the
   next tag's NuGet publication.

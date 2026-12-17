@@ -4,11 +4,14 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
+
+	extensionslibrary "github.com/Open-MBEE/OpenSysML-Extensions-Library"
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/project"
@@ -19,24 +22,20 @@ const (
 	extensionsInstall = "open-mbee-opensysml-extensions-library_1.0.0"
 )
 
-var (
-	vendoredUnits     = filepath.Join("..", "..", "internal", "workspace", "libs", "stdlib", "OpenSysML Libraries")
-	vendoredManifests = filepath.Join("..", "..", "internal", "workspace", "libs", "extensions-project")
-)
-
-// extensionsProject is the Extensions Library as its tagged tree holds it: the vendored units
-// under libraries/ with the pinned manifests and LICENSE; name, when given, replaces the project's.
+// extensionsProject is the Extensions Library as its tagged tree holds it, read from the required
+// module: the units under libraries/ with the manifests and LICENSE; name, when given, replaces the project's.
 func extensionsProject(t *testing.T, name string) map[string][]byte {
 	t.Helper()
+	module := extensionslibrary.FS()
 	files := map[string][]byte{}
 	for _, manifest := range []string{project.ProjectFile, project.MetaFile, "LICENSE"} {
-		content, err := os.ReadFile(filepath.Join(vendoredManifests, manifest))
+		content, err := fs.ReadFile(module, manifest)
 		if err != nil {
 			t.Fatal(err)
 		}
 		files[manifest] = content
 	}
-	entries, err := os.ReadDir(vendoredUnits)
+	entries, err := fs.ReadDir(module, "libraries")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +43,7 @@ func extensionsProject(t *testing.T, name string) map[string][]byte {
 		if !project.IsModelFile(e.Name()) {
 			continue
 		}
-		content, err := os.ReadFile(filepath.Join(vendoredUnits, e.Name()))
+		content, err := fs.ReadFile(module, "libraries/"+e.Name())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -151,7 +150,7 @@ func TestExtensionsLibraryInstallIsLinkedByNameAndLoadsItsPackages(t *testing.T)
 	tree := extensionsProject(t, "")
 	units := unitsOf(tree)
 	if len(units) != 22 {
-		t.Fatalf("the vendored copy holds %d units, want the 22 extension libraries", len(units))
+		t.Fatalf("the module holds %d units, want the 22 extension libraries", len(units))
 	}
 	for _, form := range []struct {
 		name    string

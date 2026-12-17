@@ -1,8 +1,7 @@
 # NPR7150 library — design
 
-Status: **implemented.** `internal/workspace/libs/stdlib/OpenSysML Libraries/NPR7150.sysml` —
-maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and vendored here pinned by
-`scripts/extension-libraries-pin.sh` — is bundled with the other OpenSysML extensions, enters the
+Status: **implemented.** `OpenSysML Libraries/NPR7150.sysml` —
+maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and bundled from its Go module at the version `go.mod` requires — is bundled with the other OpenSysML extensions, enters the
 same conformance, strict-notation and snapshot gates, and is exercised by
 `examples/npr7150-demo/npr7150-demo.sysml` (`TestExamplesAnalyseCleanly`). `passes.NPR7150Pass`
 audits models written against it.

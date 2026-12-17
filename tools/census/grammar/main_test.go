@@ -1,10 +1,13 @@
 package grammar
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // Progress and the written-file announcements go to the writer the caller
@@ -27,9 +30,14 @@ func TestRunReportsProgressToTheSuppliedWriter(t *testing.T) {
 	if err := run(repo, "", filepath.Join(repo, "out"), filepath.Join(repo, "baseline.json"), &log); err != nil {
 		t.Fatal(err)
 	}
+	// The fixture's one model, and the extension libraries every build bundles.
+	bundled, _, err := corpusRoot{Dir: libs.ExtensionsDir, Bundled: true}.open(repo)
+	if err != nil || len(bundled) == 0 {
+		t.Fatalf("this build bundles no extension libraries (%v)", err)
+	}
 	for _, want := range []string{
 		"Toy.xtext: 2 production(s)\n",
-		"searched 1 corpus file(s) for ",
+		fmt.Sprintf("searched %d corpus file(s) for ", 1+len(bundled)),
 		"wrote " + filepath.Join(repo, "out", "grammar-coverage.json") + "\n",
 		"wrote " + filepath.Join(repo, "baseline.json") + "\n",
 	} {

@@ -109,12 +109,33 @@ func TypedLiteral(value, datatype string) Term {
 	return Term{Value: value, form: unique.Make(literalForm{datatype: datatype})}
 }
 
-// LangString returns a literal carrying a language tag.
-func LangString(value, lang string) Term {
+// LangString returns a literal carrying a language tag, or the plain literal when
+// lang is empty. It refuses a tag that is not a Turtle LANGTAG (see ValidLangTag).
+func LangString(value, lang string) (Term, error) {
 	if lang == "" {
-		return String(value)
+		return String(value), nil
 	}
-	return Term{Value: value, form: unique.Make(literalForm{lang: lang})}
+	if !ValidLangTag(lang) {
+		return Term{}, fmt.Errorf("malformed language tag %q", lang)
+	}
+	return Term{Value: value, form: unique.Make(literalForm{lang: lang})}, nil
+}
+
+// ValidLangTag reports whether tag has the shape of a Turtle LANGTAG (RDF 1.1 Turtle
+// § 6.5): ASCII letters, then '-'-separated runs of ASCII letters and digits.
+func ValidLangTag(tag string) bool {
+	for i, subtag := range strings.Split(tag, "-") {
+		if subtag == "" {
+			return false
+		}
+		for _, r := range subtag {
+			letter := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
+			if !letter && (i == 0 || r < '0' || r > '9') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // Bool returns an xsd:boolean literal.

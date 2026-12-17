@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	extensionslibrary "github.com/Open-MBEE/OpenSysML-Extensions-Library"
+
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -57,6 +59,19 @@ func TestStrictRedefinitionCommittedModelSweep(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+	// The extension libraries are bundled from their Go module, not from stdlib/.
+	units, err := fs.ReadDir(extensionslibrary.FS(), "libraries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, unit := range units {
+		data, err := fs.ReadFile(extensionslibrary.FS(), "libraries/"+unit.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := filepath.ToSlash(filepath.Join(roots[2], "OpenSysML Libraries", unit.Name()))
+		models = append(models, model{name, parser.New(source.New(name, data)).ParseFile()})
 	}
 	if len(models) == 0 {
 		t.Fatal("no models were swept")

@@ -1246,7 +1246,7 @@ func (e *goEmitter) main(fn *Func) {
 	e.linef("\targs = args[2:]")
 	e.linef("}")
 	e.linef("if badRepeat || len(args) != %d {", len(fn.Params))
-	e.linef("\tfmt.Fprintf(os.Stderr, \"usage: %%s [--repeat N]%s\\n\", os.Args[0])", cUsage(fn))
+	e.linef("\tfmt.Fprintf(os.Stderr, \"usage: %%s [--repeat N]%%s\\n\", os.Args[0], %s)", strconv.Quote(usage(fn)))
 	e.linef("\tos.Exit(2)")
 	e.linef("}")
 	e.linef("sysmlReadMaxIntegerBits()")
@@ -1282,7 +1282,7 @@ func (e *goEmitter) main(fn *Func) {
 	}
 	e.linef("for i := 0; i < repeat; i++ {")
 	e.linef("\tif err := sysmlRun(func() { %sresult = %s(%s) }); err != nil {", reset, fn.Ident, strings.Join(args, ", "))
-	e.linef("\t\tfmt.Fprintf(os.Stderr, \"%s: %%s\\n\", err)", fn.Name)
+	e.linef("\t\tfmt.Fprintf(os.Stderr, \"%%s: %%s\\n\", %s, err)", strconv.Quote(fn.Name))
 	e.linef("\t\tos.Exit(1)")
 	e.linef("\t}")
 	e.linef("}")

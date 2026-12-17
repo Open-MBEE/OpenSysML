@@ -1035,7 +1035,8 @@ class Model:
         Raises:
             SymbolNotFoundError: no object has the id or the name
             ValueError: ``instance`` is an Instance this model's population
-                does not hold (a verification's, or another model's)
+                does not hold (a verification's, another model's, or one of a
+                private service since replaced)
             ModelNotFoundError: If the service no longer holds this model
             MissingCapabilityError: If the service predates ``instance_fetch``
 
@@ -1064,7 +1065,8 @@ class Model:
         Raises:
             SymbolNotFoundError: no object has the id or the name
             ValueError: ``instance`` is an Instance this model's population
-                does not hold (a verification's, or another model's)
+                does not hold (a verification's, another model's, or one of a
+                private service since replaced)
             ModelNotFoundError: If the service no longer holds this model
             MissingCapabilityError: If the service predates ``instance_paths``
         """

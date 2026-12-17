@@ -212,15 +212,43 @@ commands:
 
   # The FMI gate runs `python3` over FMPy; the executor's python3 has no pip and is
   # externally managed, so FMPy goes in a venv that later steps put first on PATH.
+  # The venv and the .deb set python3-venv installed from are cached, so a node that restores
+  # them asks no Ubuntu mirror, and one that must rebuild the venv seeds apt from the set.
   install-fmpy:
+    parameters:
+      version:
+        type: string
+        default: "0.3.32"
     steps:
+      - run:
+          name: Name the fmpy venv
+          command: |
+            # The venv runs the executor's python3, so the key carries its version beside the pin.
+            { python3 --version; echo "fmpy==<< parameters.version >>"; } > /tmp/fmpy-venv.key
+
+      - restore_cache:
+          keys:
+            - fmpy-venv-v1-{{ arch }}-{{ checksum "/tmp/fmpy-venv.key" }}
+            - fmpy-venv-v1-{{ arch }}-
+
       - run:
           name: Install fmpy
           command: |
-            scripts/ci-apt-install.sh --no-install-recommends python3-venv
-            python3 -m venv "$HOME/fmpy-venv"
-            "$HOME/fmpy-venv/bin/pip" install --only-binary ":all:" fmpy==0.3.32
+            venv="$HOME/fmpy-venv"
+            # A venv restored under the fallback key may hold another FMPy or need another python3.
+            if ! "$venv/bin/python" -c 'import fmpy, sys; sys.exit(fmpy.__version__ != "<< parameters.version >>")' 2>/dev/null; then
+              rm -rf "$venv"
+              CI_APT_ARCHIVES="$HOME/fmpy-apt-archives" scripts/ci-apt-install.sh --no-install-recommends python3-venv
+              python3 -m venv "$venv"
+              "$venv/bin/pip" install --only-binary ":all:" "fmpy==<< parameters.version >>"
+            fi
             echo 'export PATH="$HOME/fmpy-venv/bin:$PATH"' >> "$BASH_ENV"
+
+      - save_cache:
+          key: fmpy-venv-v1-{{ arch }}-{{ checksum "/tmp/fmpy-venv.key" }}
+          paths:
+            - ~/fmpy-venv
+            - ~/fmpy-apt-archives
 
   # The corpora are not vendored and the gates skip while they are absent, so a
   # release tag could be cut over a corpus regression without them.
@@ -787,14 +815,18 @@ jobs:
               graph) go test -json -race -pgo=off -timeout 55m -skip "$graphcorpora" $pkgs | stream ;;
               translate-structure) go test -json -race -pgo=off -timeout 55m -run "$translatestructure" $pkgs | stream ;;
               translate) go test -json -race -pgo=off -timeout 30m -skip "$translatestructure" $pkgs | stream ;;
+              # tests/wasm passed 30 minutes under -race on this class: the Makefile's timeout.
               tools)
-                go test -json -race -pgo=off -timeout 30m $pkgs | stream
-                go test -C tools -json -race -pgo=off -timeout 30m ./... | stream
+                go test -json -race -pgo=off -timeout 55m $pkgs | stream
+                go test -C tools -json -race -pgo=off -timeout 55m ./... | stream
                 ;;
+              # internal/frontend/grpc was killed past this class's 8 GB with tests/grpc beside it and four
+              # tests in hand: one package at a time, two tests in hand and GOGC=50 keep it inside.
+              grpc) GOGC=50 go test -json -race -pgo=off -timeout 55m -p 1 -parallel 2 $pkgs | stream ;;
               *)
-                # tests/migrate ran 23-32 minutes under -race on this class and internal/workspace/model
-                # 26 while sharing a node: those shards get the Makefile's timeout.
-                timeout=30m; case "$shard" in migrate|model|grpc) timeout=55m ;; esac
+                # tests/migrate ran 23-32 minutes under -race on this class, internal/workspace/model 26, and
+                # internal/frontend/lsp (rest) and internal/check/passes (cli) passed 30: the Makefile's timeout.
+                timeout=30m; case "$shard" in migrate|model|rest|cli) timeout=55m ;; esac
                 go test -json -race -pgo=off -timeout "$timeout" $pkgs | stream
                 ;;
             esac
@@ -875,8 +907,8 @@ jobs:
         description: Halt on a verified tree; set only where nothing downstream reads this job's output.
     executor: go-executor
     resource_class: large
-    # One node per race shard and two of coverage's own (the Makefile's COVERAGE_SHARDS): the runtime and cmd/sysml whole each passed this job's 30 minutes.
-    parallelism: 25
+    # One node per race shard and three of coverage's own (the Makefile's COVERAGE_SHARDS): the runtime and cmd/sysml whole each passed this job's 30 minutes.
+    parallelism: 26
     steps:
       - checkout
       - rehearsal-checkout-tag
@@ -898,8 +930,8 @@ jobs:
           name: Write this shard's coverage profile
           command: |
             # internal/exec/runtime, cmd/sysml, tests/export and tests/corpus whole overran 30 minutes, so make coverage-shard splits them by test name:
-            # runtime-robustness and cli-exploration, which only this job has, run the first two's robustness and exploration tests.
-            shards=(runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration)
+            # runtime-robustness, cli-exploration and cli-render, which only this job has, run the first two's robustness, exploration and rendering tests.
+            shards=(runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration cli-render)
             if [ "$CIRCLE_NODE_TOTAL" != "${#shards[@]}" ]; then
               echo "error: parallelism is $CIRCLE_NODE_TOTAL, but the Makefile's COVERAGE_SHARDS has ${#shards[@]} shards" >&2
               exit 1

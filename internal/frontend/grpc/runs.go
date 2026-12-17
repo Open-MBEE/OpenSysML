@@ -13,7 +13,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/sweep"
-	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 )
 
@@ -134,7 +133,7 @@ func (s *Service) runAction(ctx context.Context, v *verifyContext, req *pb.RunRu
 	readInputs := func(rt *runtime.Context) (map[string]runtime.Value, error) {
 		inputs := make(map[string]runtime.Value, len(req.Inputs))
 		for name, pv := range req.Inputs {
-			val, err := protoconv.ProtoToRuntimeValueWith(rt, pv, v.cached.Index, rt.Semantics(), v.cached.SymbolContext())
+			val, err := v.cached.protoToRuntimeValue(rt, pv, rt.Semantics())
 			if err != nil {
 				return nil, fmt.Errorf("input %q could not be read: %w", name, err)
 			}

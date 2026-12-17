@@ -76,6 +76,14 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 		}
 	}
 
+	// A chain from a member of a definition (`Axle::stage.ratio`) is read as the
+	// definition holds it.
+	if qn := ast.AsQualifiedName(base); qn != nil {
+		if val, ok, err := ec.modelMemberValue(x.arg(0).expr(), qn, parts); ok {
+			return val, err
+		}
+	}
+
 	// A part carries no value of its own: it denotes an occurrence, whose features
 	// `lander.mass.mDry` reads, so the chain is read from that object.
 	if sym, ok, err := ec.occurrenceOperand(base); err != nil {

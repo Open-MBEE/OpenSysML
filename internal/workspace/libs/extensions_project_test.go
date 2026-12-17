@@ -3,11 +3,12 @@ package libs_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"os"
-	"path/filepath"
+	"io/fs"
 	"sort"
 	"strings"
 	"testing"
+
+	extensionslibrary "github.com/Open-MBEE/OpenSysML-Extensions-Library"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -16,13 +17,12 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/project"
 )
 
-const vendoredExtensions = "OpenSysML Libraries/"
+const bundledExtensions = libs.ExtensionsDir + "/"
 
-// extensionsMeta reads the Extensions Library's .meta.json the sync script
-// vendors beside its .project.json, at the pinned upstream commit.
+// extensionsMeta reads the .meta.json of the required Extensions Library module.
 func extensionsMeta(t *testing.T) project.Meta {
 	t.Helper()
-	content, err := os.ReadFile(filepath.Join("extensions-project", project.MetaFile))
+	content, err := fs.ReadFile(extensionslibrary.FS(), project.MetaFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,37 +33,37 @@ func extensionsMeta(t *testing.T) project.Meta {
 	return meta
 }
 
-// vendoredExtensionUnits lists the embedded extension units by their path in
+// bundledExtensionUnits lists the embedded extension units by their path in
 // the published project, libraries/<Unit>, with their bytes.
-func vendoredExtensionUnits(t *testing.T) map[string][]byte {
+func bundledExtensionUnits(t *testing.T) map[string][]byte {
 	t.Helper()
 	src := libs.EmbeddedSource()
 	units := map[string][]byte{}
 	for _, name := range src.List() {
-		if !strings.HasPrefix(name, vendoredExtensions) {
+		if !strings.HasPrefix(name, bundledExtensions) {
 			continue
 		}
 		content, err := src.Read(name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		units["libraries/"+strings.TrimPrefix(name, vendoredExtensions)] = content
+		units["libraries/"+strings.TrimPrefix(name, bundledExtensions)] = content
 	}
 	return units
 }
 
-// Each vendored unit is recorded in the upstream .meta.json with its SHA-256 and each recorded
-// unit is vendored: the manifests come from the pin, so an edit on either side fails this gate.
-func TestVendoredExtensionUnitsMatchTheirRecordedChecksums(t *testing.T) {
+// Each bundled unit is recorded in the module's .meta.json with its SHA-256 and each recorded
+// unit is bundled, so the bundled units are the published project.
+func TestBundledExtensionUnitsMatchTheirRecordedChecksums(t *testing.T) {
 	meta := extensionsMeta(t)
-	units := vendoredExtensionUnits(t)
+	units := bundledExtensionUnits(t)
 	if len(units) == 0 {
 		t.Fatal("no extension units are embedded")
 	}
 	for path, content := range units {
 		sums, ok := meta.Checksum[path]
 		if !ok {
-			t.Errorf("%s is vendored but %s records no checksum for it", path, project.MetaFile)
+			t.Errorf("%s is bundled but %s records no checksum for it", path, project.MetaFile)
 			continue
 		}
 		for _, sum := range sums {
@@ -79,20 +79,20 @@ func TestVendoredExtensionUnitsMatchTheirRecordedChecksums(t *testing.T) {
 	}
 	for path := range meta.Checksum {
 		if _, ok := units[path]; !ok && project.IsModelFile(path) {
-			t.Errorf("%s records %s, which is not vendored", project.MetaFile, path)
+			t.Errorf("%s records %s, which is not bundled", project.MetaFile, path)
 		}
 	}
 }
 
-// Every vendored unit declares exactly the root namespaces the upstream index
-// names for it, and no root is indexed to a unit that is not vendored.
-func TestVendoredExtensionUnitsDeclareTheIndexedRoots(t *testing.T) {
+// Every bundled unit declares exactly the root namespaces the upstream index
+// names for it, and no root is indexed to a unit that is not bundled.
+func TestBundledExtensionUnitsDeclareTheIndexedRoots(t *testing.T) {
 	meta := extensionsMeta(t)
-	units := vendoredExtensionUnits(t)
+	units := bundledExtensionUnits(t)
 	indexed := map[string][]string{}
 	for root, path := range meta.Index {
 		if _, ok := units[path]; !ok {
-			t.Errorf("index entry %q names %s, which is not vendored", root, path)
+			t.Errorf("index entry %q names %s, which is not bundled", root, path)
 			continue
 		}
 		indexed[path] = append(indexed[path], root)

@@ -296,6 +296,10 @@ func (p *Parser) parseVisibility() ast.Visibility {
 // followed by a declaration. Import/Alias carry their own visibility and are
 // returned directly; other declarations are wrapped in a Membership.
 func (p *Parser) parseMember() ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := p.peek().Span.Offset
 	trivia := p.takeTrivia()
 	vis := p.parseVisibility()

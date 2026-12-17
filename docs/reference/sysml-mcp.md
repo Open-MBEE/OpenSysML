@@ -518,7 +518,10 @@ Models are still analyzed against the bundled release: a fetched one is referenc
   it; a tool that takes `paths` accepts files, directories and globs. A path must stay under the
   root: one that leaves it, by its form (`../secret.sysml`, an absolute path elsewhere) or
   through a symlink, is refused, and writes are performed through the resolved root itself, so
-  a link repointed after the check cannot carry one outside it. The `lsp` tools can also work on
+  a link repointed after the check cannot carry one outside it. The witness file a replay
+  schedule names (`%replay`, `%schedule replay:<file>`, `session_run`'s `schedule`) is such a
+  path, checked before it is read. A path a session opens as spelled is judged as the system
+  opens it, so a `..` after a link out of the root is refused while one that stays under it is not. The `lsp` tools can also work on
   text held open with `open_document` instead of a file on disk.
 - **Round-tripping a diagram** is `render_view` with `form: "drawio"`, an edit in draw.io, then
   `import_diagram` with the edited file (`file` on the host or `content` as text): the tool
@@ -590,12 +593,18 @@ With `-http ADDR` the server is started once and speaks the **Streamable HTTP** 
 path `/mcp` of that address to every client that connects — remote agents, or several agents over
 one project — until it is told to stop with SIGINT or SIGTERM. Stopping closes the clients'
 sessions, so their event streams end, and gives the connections up to `-shutdown-timeout` (30 seconds) to drain. The
-clients of one principal share one workspace, and all of them one runtime cache: a document
-`open_document` holds open is read — by the `sysml://workspace/` resources and by every tool — only
-by the principal that opened it, and another principal reads the file on disk. The local principal
-and the holder of the bearer token use the workspace indexed at start; each principal an
-authenticator names has the workspace indexed again for it on its first session, up to 32 such
+clients of one principal share one workspace and one runtime cache, and no other principal reads
+either: a document `open_document` holds open is read — by the `sysml://workspace/` resources and
+by every tool — only by the principal that opened it, and another principal reads the file on disk;
+a model the runtime tools parse, and the objects `instantiate` builds in it, are held for the
+principal that asked, so a `modelHash` or an object another principal was answered names nothing.
+The local principal and the holder of the bearer token share one workspace and one runtime
+cache; each principal an authenticator names has a workspace and a runtime cache of
+`-cache-size` models of its own, up to 32 such
 principals, past which a further principal's session is refused (`400`) until the server restarts.
+No workspace is indexed and no standard library loaded until a tool needs it: a principal's first
+workspace call (or resource read) indexes the root for it, and the first runtime call loads the
+library, so a server whose client calls nothing holds neither.
 REPL sessions belong to the **principal** that
 opened them — the identity of the credential, `source:subject`, or the one local principal when the
 server authenticates nobody — so a `session_*` name one client opens is the session every other
@@ -814,7 +823,7 @@ token, and client scopes named after the server's scopes with *Include in token 
 | `-cache-size N` | `100` | Parsed models the runtime tools hold, at least 1 |
 | `-log-level LEVEL` | `warn` | Lowest level logged to stderr: `debug`, `info`, `warn` or `error` |
 | `-stdio` | — | Serve over stdin/stdout; the default transport, accepted for hosts that name it; not with `-http` |
-| `-http ADDR` | — | Serve over Streamable HTTP at `/mcp` of `host:port`, or of loopback for a port alone; every client shares the workspace and runtime cache, and the REPL sessions of its principal; an address other machines reach needs `-token-file`, `-token` or `-api-keys` |
+| `-http ADDR` | — | Serve over Streamable HTTP at `/mcp` of `host:port`, or of loopback for a port alone; every client shares the workspace, runtime cache and REPL sessions of its principal; an address other machines reach needs `-token-file`, `-token` or `-api-keys` |
 | `-allow-origin ORIGINS` | — | Origins (`scheme://host[:port]`, comma-separated) granted cross-origin access; loopback origins and requests with no `Origin` are admitted without a grant, others are refused |
 | `-token-file FILE` | — | File holding the bearer token every request must carry as `Authorization: Bearer TOKEN`; required for an address other machines reach, enforced on loopback too when given |
 | `-token TOKEN` | — | The token itself; `OPENSYSML_MCP_TOKEN` is read when neither flag names one |

@@ -15,6 +15,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/baseline"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
+	"github.com/Open-MBEE/OpenSysML/tools/referee/diff"
 )
 
 // Options are the run command's flags.
@@ -246,7 +247,10 @@ func toolchainFor(root string, o Options) (Toolchain, error) {
 		if _, err := os.Stat(tc.Pilot); err != nil {
 			return tc, fmt.Errorf("pilot validator %s: %w (run scripts/download-pilot-sysml-validator.sh)", tc.Pilot, err)
 		}
-		tc.PilotLibrary = filepath.Join(root, "internal", "workspace", "libs", "stdlib", "OpenSysML Libraries")
+		var err error
+		if tc.PilotLibrary, err = diff.BundledLibraries(root); err != nil {
+			return tc, fmt.Errorf("extension libraries for the pilot: %w", err)
+		}
 	}
 	return tc, nil
 }

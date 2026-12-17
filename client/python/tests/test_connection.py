@@ -5,6 +5,7 @@ import io
 import os
 import pytest
 import subprocess
+import threading
 import time
 from unittest.mock import Mock, patch
 from opensysml.connection import (
@@ -301,13 +302,35 @@ def test_connection_context_manager():
 # --- Private service tests, against a child that is only mocked ---
 
 
+class _OpenPipe:
+    """The stdout of a child that wrote its lines and has not exited.
+
+    A running child keeps its end open, so a read past what it wrote waits for
+    its exit instead of finding the end of file that only an exit leaves.
+    """
+
+    def __init__(self, written):
+        self._lines = io.BytesIO(written)
+        self.closed = threading.Event()
+
+    def readline(self):
+        line = self._lines.readline()
+        if not line:
+            self.closed.wait()
+        return line
+
+    def __iter__(self):
+        return iter(self.readline, b"")
+
+
 class _FakeChild:
     """A Popen stand-in that has bound an address and is still running."""
 
     def __init__(self, stdout=b"", stderr=b"", code=None):
         self.pid = os.getpid()
         self.stdin = Mock()
-        self.stdout = io.BytesIO(stdout)
+        # One that reported an address is serving it, so its stdout stays open.
+        self.stdout = _OpenPipe(stdout) if stdout else io.BytesIO(stdout)
         self.stderr = io.BytesIO(stderr)
         self.args = []
         self._code = code
@@ -320,12 +343,18 @@ class _FakeChild:
     def terminate(self):
         self.terminated = True
         self._code = -15
+        self._close_stdout()
 
     def kill(self):
         self.killed = True
         self.terminated = True
         if self._code is None:
             self._code = -9
+        self._close_stdout()
+
+    def _close_stdout(self):
+        if isinstance(self.stdout, _OpenPipe):
+            self.stdout.closed.set()
 
     def wait(self, timeout=None):
         if self._code is None:

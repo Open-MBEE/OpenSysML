@@ -36,6 +36,8 @@ cat >"$stubs/apt-get" <<'STUB'
 
 # FAKE_APT_UPDATE and FAKE_APT_FETCH (ok|fail) say whether the mirror answers; FAKE_APT_SET
 # names the archives (<package>_<version>_<arch>.deb) the request needs, space separated.
+# FAKE_APT_FETCH=skewed answers 404 for the first archive until a second update fetched the lists.
+# FAKE_APT_CLEAN=1 empties the cache after an update and after an install, as a container image does.
 printf '%s\n' "$*" >>"$FAKE_APT_LOG"
 command= cache= files=() names=()
 for arg in "$@"; do
@@ -47,16 +49,18 @@ for arg in "$@"; do
     *) names+=("$arg") ;;
   esac
 done
+clean() { [[ -z ${FAKE_APT_CLEAN:-} ]] || rm -f "$cache"/*.deb; }
 read -r -a wanted <<<"${FAKE_APT_SET:-}"
 case $command in
   update)
     # ppa-down and mirror-down fail as apt does, naming the index a repository did not serve.
     case ${FAKE_APT_UPDATE:-ok} in
-      ok) exit 0 ;;
+      ok) echo fetched >>"$FAKE_APT_LOG.lists"; clean; exit 0 ;;
       ppa-down) echo "E: Failed to fetch https://ppa.example/git-core/ppa/ubuntu/dists/noble/main/binary-amd64/Packages  503  Service Unavailable" >&2 ;;
       mirror-down) echo "E: Failed to fetch http://mirror.example/dists/noble/main/binary-amd64/Packages  503  Service Unavailable" >&2 ;;
       *) echo "Err: no reply from the mirror" >&2 ;;
     esac
+    clean
     exit 100 ;;
   install) ;;
   *) echo "apt-get stand-in: unexpected command: $*" >&2; exit 2 ;;
@@ -69,9 +73,20 @@ if [[ " $* " == *" --print-uris "* ]]; then
   exit 0
 fi
 if [[ " $* " == *" --download-only "* ]]; then
-  [[ ${FAKE_APT_FETCH:-ok} == ok ]] || { echo "Err: no reply from the mirror" >&2; exit 100; }
+  if [[ ${FAKE_APT_FETCH:-ok} == skewed ]]; then
+    if (($(grep -c . "$FAKE_APT_LOG.lists" || true) < 2)); then
+      for deb in "${wanted[@]:1}"; do
+        [[ -e $cache/$deb ]] || { echo fetched >"$cache/$deb"; echo "$deb" >>"$FAKE_APT_LOG.fetched"; }
+      done
+      echo "E: Failed to fetch http://mirror.example/pool/${wanted[0]}  404  Not Found [IP: 192.0.2.83 80]" >&2
+      exit 100
+    fi
+  elif [[ ${FAKE_APT_FETCH:-ok} != ok ]]; then
+    echo "Err: no reply from the mirror" >&2
+    exit 100
+  fi
   for deb in "${wanted[@]}"; do
-    [[ -e $cache/$deb ]] || echo fetched >"$cache/$deb"
+    [[ -e $cache/$deb ]] || { echo fetched >"$cache/$deb"; echo "$deb" >>"$FAKE_APT_LOG.fetched"; }
   done
   exit 0
 fi
@@ -92,6 +107,7 @@ for deb in "${wanted[@]}"; do
   [[ -e $cache/$deb ]] || { echo "E: $deb is not in the cache" >&2; exit 100; }
   echo "${deb%%_*}" >>"$FAKE_DPKG_STATUS"
 done
+clean
 STUB
 chmod +x "$stubs"/*
 
@@ -115,6 +131,8 @@ run_case() {
   [[ ${arg-} == -- ]] || { echo "run_case $name: no -- before the script arguments" >&2; exit 2; }
   mkdir -p "$dir/cache"
   : >"$dir/apt.log"
+  : >"$dir/apt.log.lists"
+  : >"$dir/apt.log.fetched"
   : >"$dir/dpkg.status"
   printf 'https://mirror.one/ubuntu\tpriority:1\nhttps://mirror.two/ubuntu\tpriority:2\n' >"$dir/mirrors"
   local actual=0
@@ -196,6 +214,16 @@ if run_case online-refill 0 FAKE_APT_SET="${z3[*]}" CI_APT_ARCHIVES="$work/onlin
   mentions online-refill 'kept the 2 archives'
 fi
 
+# A container image's apt empties its cache after the update and after the install: the seeded
+# archive is still not fetched again, and the set is kept all the same.
+seed container-clean libz3-4_4.13.3-1_amd64.deb z3_4.12.0-1_amd64.deb
+if run_case container-clean 0 FAKE_APT_SET="${z3[*]}" FAKE_APT_CLEAN=1 CI_APT_ARCHIVES="$work/container-clean/set" -- z3; then
+  set_holds container-clean libz3-4_4.13.3-1_amd64.deb z3_4.13.3-1_amd64.deb
+  [[ $(cat "$work/container-clean/set/libz3-4_4.13.3-1_amd64.deb") == seeded ]] || fail "container-clean: the seeded archive was fetched again"
+  installed container-clean z3
+  installed container-clean libz3-4
+fi
+
 # Every update attempt fails: the mirrors are dropped in turn, then the set is installed
 # offline from its files alone, with the install options, and the set is left as it was.
 seed offline "${z3[@]}"
@@ -235,6 +263,16 @@ if run_case needed-index-down 1 FAKE_APT_SET="${z3[*]}" FAKE_APT_UPDATE=mirror-d
   [[ -z $(installs needed-index-down) ]] || fail "needed-index-down: installed anyway"
 fi
 
+# The same index fails while the set holds every archive: nothing is fetched from that repository,
+# so the update is not retried, in a container image as elsewhere.
+seed needed-index-down-set-kept "${z3[@]}"
+if run_case needed-index-down-set-kept 0 FAKE_APT_SET="${z3[*]}" FAKE_APT_UPDATE=mirror-down FAKE_APT_CLEAN=1 CI_APT_ARCHIVES="$work/needed-index-down-set-kept/set" -- z3; then
+  [[ $(calls needed-index-down-set-kept "$update_call") == 1 ]] || fail "needed-index-down-set-kept: update attempted $(calls needed-index-down-set-kept "$update_call") times, expected 1"
+  installs needed-index-down-set-kept | grep -q -- ' install -y z3$' || fail "needed-index-down-set-kept: install was $(installs needed-index-down-set-kept)"
+  installed needed-index-down-set-kept z3
+  set_holds needed-index-down-set-kept libz3-4_4.13.3-1_amd64.deb z3_4.13.3-1_amd64.deb
+fi
+
 # No set to fall back on: the failure names both the mirrors and the missing set.
 if run_case offline-nothing-kept 1 FAKE_APT_SET="${z3[*]}" FAKE_APT_UPDATE=fail -- z3; then
   [[ -z $(installs offline-nothing-kept) ]] || fail "offline-nothing-kept: installed anyway: $(installs offline-nothing-kept)"
@@ -259,8 +297,33 @@ run_case offline-missing-package 1 FAKE_APT_SET=libz3-4_4.13.3-1_amd64.deb FAKE_
 seed fetch-fails "${z3[@]}"
 if run_case fetch-fails 0 FAKE_APT_SET="${z3[*]}" FAKE_APT_FETCH=fail CI_APT_ARCHIVES="$work/fetch-fails/set" -- z3; then
   [[ $(calls fetch-fails "$fetch_option") == 3 ]] || fail "fetch-fails: fetched $(calls fetch-fails "$fetch_option") times, expected 3"
+  [[ $(calls fetch-fails "$update_call") == 1 ]] || fail "fetch-fails: update called $(calls fetch-fails "$update_call") times for a failure that was not a missing archive"
   installs fetch-fails | grep -q -- '--no-download' || fail "fetch-fails: install was $(installs fetch-fails)"
   installed fetch-fails z3
+fi
+
+# The lists name archives the mirror answers 404 for: they are refetched before the fetch is
+# retried, which then succeeds, so the step neither repeats the same URLs nor needs a kept set.
+if run_case lists-skewed 0 FAKE_APT_SET="${z3[*]}" FAKE_APT_FETCH=skewed -- z3; then
+  [[ $(calls lists-skewed "$update_call") == 2 ]] || fail "lists-skewed: update called $(calls lists-skewed "$update_call") times, expected 2"
+  [[ $(calls lists-skewed "$fetch_option") == 2 ]] || fail "lists-skewed: fetched $(calls lists-skewed "$fetch_option") times, expected 2"
+  grep -n -e "$update_call" -e "$fetch_option" "$work/lists-skewed/apt.log" | sed -n '3p' | grep -q -- "$update_call" || fail "lists-skewed: the lists were not refetched between the two fetches"
+  mentions lists-skewed 'refreshing the package lists'
+  installed lists-skewed z3
+fi
+
+# In a container image the refetch empties the cache: the archive the failed attempt did fetch is not fetched again.
+if run_case lists-skewed-container 0 FAKE_APT_SET="${z3[*]}" FAKE_APT_FETCH=skewed FAKE_APT_CLEAN=1 -- z3; then
+  [[ $(sort "$work/lists-skewed-container/apt.log.fetched" | uniq -d | wc -l) == 0 ]] || fail "lists-skewed-container: fetched twice: $(sort "$work/lists-skewed-container/apt.log.fetched" | uniq -d | paste -sd ' ' -)"
+  installed lists-skewed-container z3
+  installed lists-skewed-container libz3-4
+fi
+
+# The lists cannot be refetched either: the fetch is still retried, and the step fails as any outage does.
+if run_case lists-skewed-refresh-fails 1 FAKE_APT_SET="${z3[*]}" FAKE_APT_FETCH=skewed FAKE_APT_UPDATE=ppa-down -- z3; then
+  [[ $(calls lists-skewed-refresh-fails "$fetch_option") == 3 ]] || fail "lists-skewed-refresh-fails: fetched $(calls lists-skewed-refresh-fails "$fetch_option") times, expected 3"
+  mentions lists-skewed-refresh-fails 'retrying against the lists as they are'
+  mentions lists-skewed-refresh-fails 'no mirror served z3'
 fi
 
 # The deadline is spent before the first attempt: no attempt is made and the set is installed offline.

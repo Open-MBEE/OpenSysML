@@ -156,6 +156,10 @@ connecting to models.
     options:
       heading_level: 3
 
+::: opensysml.DEFAULT_CALL_TIMEOUT
+    options:
+      heading_level: 3
+
 ::: opensysml.__version__
     options:
       heading_level: 3

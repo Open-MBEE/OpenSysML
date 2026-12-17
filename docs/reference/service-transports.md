@@ -208,6 +208,13 @@ peer. The token itself is never logged. The private child a client starts for it
 it without `OPENSYSML_GRPC_TOKEN` in its environment, so a token set for a remote service is
 never one the child demands.
 
+**Request size.** On `-transport connect` a call is admitted or refused on its headers, before
+any of its body is read, so a caller without a valid credential cannot make the service buffer
+one. No request message may be larger than `-max-request-bytes` (128 MiB by default), counted
+after decompression as well as on the wire: a larger one is refused `resource_exhausted`
+(HTTP 429 on Connect) without being read in full. `-transport grpc` keeps grpc-go's 4 MiB
+bound, and naming the flag for it or for `stdio` is refused at startup.
+
 **Files named by path.** A request may name a file for the service to read (`file_path` on
 `ParseFile`, `ParseSources`, `Convert` and `Migrate`, and `layout_path` on `Migrate`). By default
 the service reads any path its own privileges reach, which is what the private child a client
@@ -255,8 +262,8 @@ is its `GetServerInfo` handshake over gRPC, not an HTTP GET, so it is unaffected
 that table.
 
 [`sysml-mcp -http`](sysml-mcp.md#transports) takes the same stance on its own port: `GET /health`
-answers open, naming `sysml-mcp` and the build, and `GET /ready` answers 200 only once the
-workspace is indexed and the runtime prewarmed, both outside the token and the origin check that
+answers open, naming `sysml-mcp` and the build, and `GET /ready` answers 200 once the
+server is built, both outside the token and the origin check that
 guard `/mcp`. [Running sysml-mcp as a service](../guide/sysml-mcp-service.md) has the details.
 
 ## `-transport stdio`, and why not to build on it

@@ -14,6 +14,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -50,17 +51,16 @@ type languageBatch struct {
 	Files []string
 }
 
-// bundledLibraryRoot is the standard-library tree this implementation embeds and
-// loads when libs.LibraryPathEnvVar does not name another; openSysMLLibraries
-// is the directory inside that tree holding this project's own libraries. The
-// reference validators are handed that directory beside the standard library,
-// so a model that imports one of this project's libraries is compared on its
-// own diagnostics rather than on the reference's unresolved-reference cascade.
-// The directory is derived from the root OpenSysML itself loads, never named
-// on the command line, so both sides always resolve the same library text.
+// bundledLibraryRoot is where the libraries this build bundles are written
+// for the reference validators, which read a directory; openSysMLLibraries is
+// the directory inside a library root holding this project's own libraries.
+// The validators are handed that directory beside the standard library, so a
+// model that imports one of this project's libraries is compared on its own
+// diagnostics rather than on the reference's unresolved-reference cascade.
+// It is never named on the command line, so both sides resolve the same text.
 const (
-	bundledLibraryRoot = "internal/workspace/libs/stdlib"
-	openSysMLLibraries = "OpenSysML Libraries"
+	bundledLibraryRoot = "build/extension-libraries"
+	openSysMLLibraries = libs.ExtensionsDir
 )
 
 // defaultLibraries is the library directory handed over when no override is set.
@@ -178,23 +178,18 @@ func (o *options) resolve() error {
 }
 
 // librariesHandedOver returns the OpenSysML library directory the reference is
-// handed: the one inside the standard-library root OpenSysML loads, which is the
-// bundled tree unless libs.LibraryPathEnvVar names another. The directory is
-// recorded in the baseline's provenance, so it must be material this repository
-// owns; an override outside the tree is refused rather than measured silently.
-// Without an override OpenSysML loads the libraries embedded in this build, so
-// the directory under repoDir must hold that very text: a -repo naming another
-// checkout whose libraries differ would hand the reference one text while
-// OpenSysML judged by another, and is refused too.
+// handed. Without an override it is the text this build bundles, written under
+// repoDir; with libs.LibraryPathEnvVar set it is the directory inside that root.
+// The directory is recorded in the baseline's provenance, so an override outside
+// the repository is refused rather than measured silently.
 func librariesHandedOver(repoDir string) (string, error) {
-	root := filepath.Join(repoDir, filepath.FromSlash(bundledLibraryRoot))
 	override := envvar.Lookup(libs.LibraryPathEnvVar)
-	if override != "" {
-		abs, err := filepath.Abs(override)
-		if err != nil {
-			return "", fmt.Errorf("%s=%s: %w", libs.LibraryPathEnvVar, override, err)
-		}
-		root = abs
+	if override == "" {
+		return writeBundledLibraries(repoDir)
+	}
+	root, err := filepath.Abs(override)
+	if err != nil {
+		return "", fmt.Errorf("%s=%s: %w", libs.LibraryPathEnvVar, override, err)
 	}
 	libraries := filepath.Join(root, openSysMLLibraries)
 	if relativeTo(repoDir, libraries) == libraries {
@@ -203,51 +198,68 @@ func librariesHandedOver(repoDir string) (string, error) {
 	if info, err := os.Stat(libraries); err != nil || !info.IsDir() {
 		return "", fmt.Errorf("library directory not found at %s", libraries)
 	}
-	if override == "" {
-		if err := sameAsLoaded(libraries); err != nil {
-			return "", err
-		}
-	}
 	return libraries, nil
 }
 
-// sameAsLoaded reports whether the library directory holds exactly the OpenSysML
-// library text this build embeds and loads: the same model files, byte for byte.
-func sameAsLoaded(libraries string) error {
-	differs := func(name string) error {
-		return fmt.Errorf("the libraries at %s differ from the ones this build loads (%s): "+
-			"run pilot-diff from the checkout under comparison, or set %s to its %s so both sides load that text",
-			libraries, name, libs.LibraryPathEnvVar, filepath.FromSlash(bundledLibraryRoot))
+// writeBundledLibraries makes repoDir's defaultLibraries hold exactly the
+// OpenSysML library text this build loads, through an os.Root so that no
+// symbolic link takes the writing and pruning outside the repository.
+func writeBundledLibraries(repoDir string) (string, error) {
+	root, err := os.OpenRoot(repoDir)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	dir := filepath.FromSlash(defaultLibraries)
+	if err := root.MkdirAll(dir, 0o750); err != nil {
+		return "", err
 	}
 	loaded := libs.BundledSource()
 	prefix := openSysMLLibraries + "/"
-	embedded := map[string]bool{}
+	bundled := map[string]bool{}
 	for _, name := range loaded.List() {
-		if !strings.HasPrefix(name, prefix) {
+		rel, ok := strings.CutPrefix(name, prefix)
+		if !ok {
 			continue
 		}
-		rel := strings.TrimPrefix(name, prefix)
-		embedded[rel] = true
+		bundled[rel] = true
 		want, err := loaded.Read(name)
 		if err != nil {
-			return err
+			return "", err
 		}
-		// #nosec G304 -- the directory is inside the repository under comparison.
-		got, err := os.ReadFile(filepath.Join(libraries, filepath.FromSlash(rel)))
-		if err != nil || !bytes.Equal(got, want) {
-			return differs(rel)
+		if got, err := root.ReadFile(filepath.Join(dir, rel)); err == nil && bytes.Equal(got, want) {
+			continue
+		}
+		if err := replaceFile(root, dir, rel, want); err != nil {
+			return "", err
 		}
 	}
-	onDisk, err := collectFiles(libraries, corpusRoot{Name: librariesInput, Dir: "."})
+	if len(bundled) == 0 {
+		return "", fmt.Errorf("this build bundles no files under %q", prefix)
+	}
+	entries, err := fs.ReadDir(root.FS(), defaultLibraries)
 	if err != nil {
+		return "", err
+	}
+	for _, entry := range entries {
+		if !bundled[entry.Name()] && !strings.HasPrefix(entry.Name(), ".") {
+			if err := root.RemoveAll(filepath.Join(dir, entry.Name())); err != nil {
+				return "", err
+			}
+		}
+	}
+	return filepath.Join(repoDir, dir), nil
+}
+
+// replaceFile writes content as dir/name under root through a rename, so a
+// concurrent reader sees the old file or the new one.
+func replaceFile(root *os.Root, dir, name string, content []byte) error {
+	tmp := filepath.Join(dir, fmt.Sprintf(".tmp-%d-%s", os.Getpid(), name))
+	defer root.Remove(tmp)
+	if err := root.WriteFile(tmp, content, 0o600); err != nil {
 		return err
 	}
-	for _, rel := range onDisk {
-		if !embedded[rel] {
-			return differs(rel)
-		}
-	}
-	return nil
+	return root.Rename(tmp, filepath.Join(dir, name))
 }
 
 func run(opts options) error {

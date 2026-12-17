@@ -312,6 +312,8 @@ var servedRules = []Rule{
 	{DefiningClass: "Definition", Property: "directedUsage", Constraint: "deriveDefinitionDirectedUsage"},
 	{DefiningClass: "Definition", Property: "ownedAction", Constraint: "deriveDefinitionOwnedAction"},
 	{DefiningClass: "ActionDefinition", Property: "action", Constraint: "deriveActionDefinitionAction"},
+	{DefiningClass: "AllocationDefinition", Property: "allocation", Constraint: "deriveAllocationDefinitionAllocation"},
+	{DefiningClass: "RenderingDefinition", Property: "rendering", Constraint: "deriveRenderingDefinitionRendering"},
 	{DefiningClass: "CalculationDefinition", Property: "calculation", Basis: "ActionDefinition::action selected by CalculationUsage"},
 	{DefiningClass: "EventOccurrenceUsage", Property: "eventOccurrence", Constraint: "deriveEventOccurrenceUsageEventOccurrence"},
 	{DefiningClass: "PerformActionUsage", Property: "performedAction", Basis: "redefinition of EventOccurrenceUsage::eventOccurrence as an ActionUsage"},

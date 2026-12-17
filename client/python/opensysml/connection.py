@@ -145,6 +145,7 @@ from opensysml.errors import (
     ModelError,
     ModelFileNotFoundError,
     ModelNotFoundError,
+    ServiceTimeoutError,
     StaleServiceError,
     SymbolNotFoundError,
     UnsupportedValueError,
@@ -292,6 +293,45 @@ _STDERR_LINES_KEPT = 20
 
 #: Seconds a failed child's log is waited for, so an error can quote all of it.
 STDERR_DRAIN_TIMEOUT = 0.5
+
+#: Seconds a call may take when neither the connection nor the call says
+#: otherwise: the Go client's default.
+DEFAULT_CALL_TIMEOUT = 600.0
+
+#: Stands for the connection's own deadline where None means no deadline.
+_CONNECTION_TIMEOUT = object()
+
+
+def _checked_timeout(timeout):
+    """A deadline in seconds, or None for none; anything else is refused."""
+    if timeout is None:
+        return None
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout < float('inf'):
+        raise ValueError(f"timeout must be a positive number of seconds or None, got {timeout!r}")
+    return float(timeout)
+
+
+class _DeadlineStub:
+    """A service stub whose every call carries its connection's deadline.
+
+    A call that names a timeout of its own keeps it.
+    """
+
+    def __init__(self, stub, deadline):
+        self._stub = stub
+        self._deadline = deadline
+
+    def __getattr__(self, name):
+        method = getattr(self._stub, name)
+        deadline = self._deadline
+
+        def call(request, timeout=_CONNECTION_TIMEOUT, **options):
+            if timeout is _CONNECTION_TIMEOUT:
+                timeout = deadline()
+            return method(request, timeout=timeout, **options)
+
+        return call
+
 
 #: Private services this interpreter started, keyed by the release required of
 #: them, each counting the connections holding it. One child per interpreter per
@@ -801,6 +841,17 @@ def _join_private_service(version, required_release):
         return service
 
 
+def _release_private_service(service):
+    """Give back one reference on a private service, stopping it at the last."""
+    with _private_services_lock:
+        service.refs -= 1
+        if service.refs > 0:
+            return
+        if _private_services.get(service.key) is service:
+            del _private_services[service.key]
+    service.stop()
+
+
 def _disown_private_services():
     """Give up, in a child of fork(), the services its parent started.
 
@@ -1208,7 +1259,8 @@ class Connection:
     """
     
     def __init__(self, host='localhost', port=None, auto_start=True,
-                 version=None, require_capabilities=None, token=None):
+                 version=None, require_capabilities=None, token=None,
+                 timeout=DEFAULT_CALL_TIMEOUT):
         """Initialize connection to sysml-grpc service.
         
         Args:
@@ -1238,17 +1290,36 @@ class Connection:
                 service that requires one (one serving an address other
                 machines reach). Defaults to $OPENSYSML_GRPC_TOKEN; a private
                 child needs none
+            timeout (float, optional): Seconds any one call may take, the
+                handshake made here included, before it is cancelled and
+                raises ServiceTimeoutError (default: DEFAULT_CALL_TIMEOUT, ten
+                minutes). None sets no deadline. call_timeout() overrides it
+                for the calls of a block
 
         Raises:
             ValueError: If host names a port that is unreadable or disagrees
-                with port
+                with port, or timeout is not a positive number or None
+            ServiceTimeoutError: If the service does not answer the handshake
+                within timeout
             ConnectionError: If a private child cannot be started
             AuthenticationError: If the service wants a token this connection
                 does not carry, or carries wrong
             StaleServiceError: If the service reached is another release
             MissingCapabilityError: If the service lacks a required capability
         """
+        self._timeout = _checked_timeout(timeout)
+        #: The deadline call_timeout() set for the calling thread, if it set one.
+        self._timeout_override = threading.local()
+        #: Held while the connection moves to a replacement private service.
+        self._service_lock = threading.RLock()
+        self._service_lock_pid = os.getpid()
         self._cleaned_up = False
+        #: Set while a replacement has yet to pass the handshake.
+        self._handshake_owed = False
+        #: Counts the private services replaced; an Instance carries the count it was made at.
+        self._service_generation = 0
+        #: Marks the thread making that handshake, whose calls go through.
+        self._in_handshake = threading.local()
         self._server_info = None
         self._channel = None
         #: The private child this connection holds, or None for one it does not manage.
@@ -1272,23 +1343,218 @@ class Connection:
                 f"service at {self._address} (not started by this client)"
             )
 
-        self._channel = open_channel(self._address, self._token)
-        self._service = sysml_pb2_grpc.SysMLServiceStub(self._channel)
         try:
+            self._open()
             if self._private is None:
                 self._check_managed_service_release()
-            else:
-                # The handshake is also the child's readiness check: it answers
-                # once it serves the address it reported binding.
-                self._raise_if_release_mismatch(self.server_info())
-            for capability in sorted(self._required_capabilities):
-                require(self.server_info(), capability, upgrade_remedy(capability))
+            self._handshake()
         except BaseException:
             # A refused connection is never returned, so nothing else can
             # release its channel or the reference it took on the service.
             self.close()
             raise
     
+    def _open(self):
+        """Open the channel to the address this connection now has."""
+        self._channel = open_channel(self._address, self._token)
+        self._service = _DeadlineStub(
+            sysml_pb2_grpc.SysMLServiceStub(self._channel), self._call_deadline
+        )
+        self._server_info = None
+
+    def _handshake(self):
+        """Check what the service reports against what this connection requires."""
+        if self._private is not None:
+            # The handshake is also the child's readiness check: it answers
+            # once it serves the address it reported binding.
+            self._raise_if_release_mismatch(self.server_info())
+        for capability in sorted(self._required_capabilities):
+            require(self.server_info(), capability, upgrade_remedy(capability))
+
+    def _call_deadline(self):
+        """Seconds the calling thread's next call may take, or None for no deadline."""
+        return getattr(self._timeout_override, 'seconds', self._timeout)
+
+    @contextmanager
+    def call_timeout(self, timeout):
+        """Give the calls of a block a deadline of their own.
+
+        Every call the calling thread makes on this connection inside the
+        block, through the connection or through a model or symbol it loaded,
+        takes this deadline in place of the connection's; other threads keep
+        theirs. A long run on purpose (a sweep, a batch of runs, a check with a
+        budget of its own) is given a longer one this way::
+
+            with connection.call_timeout(3600):
+                table = connection.run_sweep(...)
+
+        Args:
+            timeout (float, optional): Seconds each call may take, or None for
+                no deadline
+
+        Raises:
+            ValueError: If timeout is not a positive number or None
+        """
+        override = self._timeout_override
+        had, before = hasattr(override, 'seconds'), getattr(override, 'seconds', None)
+        override.seconds = _checked_timeout(timeout)
+        try:
+            yield self
+        finally:
+            if had:
+                override.seconds = before
+            else:
+                del override.seconds
+
+    def restart_service(self):
+        """Stop the private service this connection holds and start a new one.
+
+        The way out of a private service that is alive but does not answer,
+        after a call on it timed out. The service is shared by every connection
+        of this process that requires the same release: their calls in flight
+        fail with ConnectionError, and each moves to the new service at its next
+        call. The new service holds none of the models the old one had loaded,
+        so a call on one of those raises ModelNotFoundError: load it again.
+
+        Raises:
+            ConnectionError: If this connection holds no private service (it
+                was closed, or names a service it does not manage), or the new
+                one cannot be started
+            ServiceTimeoutError: If another thread was still replacing the
+                service at the calling thread's deadline
+        """
+        service = self._private
+        if service is None:
+            raise ConnectionError(
+                "restart_service() restarts the private service a connection started, "
+                f"and this one holds none: the {self._origin} is not this client's to stop"
+                if not self._cleaned_up else
+                "restart_service() needs an open connection, and this one is closed"
+            )
+        if service.disowned:
+            raise ConnectionError(
+                "restart_service() restarts the private service this process started, "
+                f"and the {self._origin} was inherited across fork(): it is the "
+                "parent's to stop"
+            )
+        with self._replacing():
+            if self._private is not service:
+                # Another thread replaced it while this one waited, or closed the connection.
+                return
+            with _private_services_lock:
+                if _private_services.get(service.key) is service:
+                    del _private_services[service.key]
+            service.stop()
+            self._follow_private_service()
+
+    def _replacement_lock(self):
+        """The lock this connection moves to a replacement service under.
+
+        Made anew in a child of fork(), where the thread that held it may not exist.
+        """
+        with _private_services_lock:
+            if self._service_lock_pid != os.getpid():
+                self._service_lock, self._service_lock_pid = threading.RLock(), os.getpid()
+            return self._service_lock
+
+    @contextmanager
+    def _replacing(self):
+        """Hold the replacement lock, waiting for it no longer than a call may take.
+
+        Raises:
+            ServiceTimeoutError: If another thread held it for the calling thread's deadline
+        """
+        lock, deadline = self._replacement_lock(), self._call_deadline()
+        if not lock.acquire(timeout=-1 if deadline is None else deadline):
+            raise ServiceTimeoutError(
+                f"the {self._origin} was still being replaced by another thread after "
+                f"{deadline:g}s, the deadline of this call",
+                grpc.StatusCode.DEADLINE_EXCEEDED,
+            )
+        try:
+            yield
+        finally:
+            lock.release()
+
+    def _follow_private_service(self):
+        """Move to the replacement of a private service that has exited.
+
+        A connection that kept the address of a dead child would fail every
+        call from then on. The replacement is the one a new connection would
+        join, and it has loaded none of the dead one's models. No call reaches
+        it before it has passed the handshake.
+
+        Raises:
+            ConnectionError: If a replacement cannot be started
+            ServiceTimeoutError: If another thread was still making the move at
+                the calling thread's deadline
+        """
+        if getattr(self._in_handshake, 'now', False):
+            return
+        if not self._handshake_owed and not self._lost_private_service():
+            return
+        with self._replacing():
+            if self._lost_private_service() and not self._replace_private_service():
+                return
+            if self._handshake_owed:
+                self._in_handshake.now = True
+                try:
+                    self._handshake()
+                finally:
+                    del self._in_handshake.now
+                self._handshake_owed = False
+
+    def _replace_private_service(self):
+        """Swap the dead private service for the one a new connection would join.
+
+        Returns:
+            bool: False when the connection was closed meanwhile, and holds nothing
+        """
+        # Owed from before the swap, so no other thread calls the replacement unchecked.
+        self._handshake_owed = True
+        replacement = _join_private_service(self._version, self._required_release())
+        # close() gives up the hold under the same lock, so exactly one of the two is held.
+        with _private_services_lock:
+            service, channel = self._private, self._channel
+            if service is not None:
+                # Before the channel opens, so no answer of the replacement is stamped as the old one's.
+                self._service_generation += 1
+                self._adopt(replacement)
+                self._open()
+        if service is None:
+            _release_private_service(replacement)
+            return False
+        _release_private_service(service)
+        if channel:
+            channel.close()
+        return True
+
+    def _refuse_stale(self, instance):
+        """Refuse an Instance made before this connection moved to a replacement service.
+
+        The replacement numbers its objects anew, so the id may be another object's there.
+
+        Raises:
+            ValueError: If the service that produced ``instance`` has been replaced
+        """
+        if instance._connection is not self:
+            return
+        self._follow_private_service()
+        if instance._generation != self._service_generation:
+            raise ValueError(
+                f"{instance} is an object of a private service this connection has since "
+                "replaced: the replacement holds none of its objects, and the id may be "
+                "another object's there. Load the model and instantiate again"
+            )
+
+    def _lost_private_service(self):
+        """Whether the private service this connection holds has exited.
+
+        One inherited across fork() is its parent's, and is never replaced here.
+        """
+        service = self._private
+        return service is not None and not service.disowned and not service.alive()
+
     def _check_managed_service_release(self):
         """Check the release of a service somebody else manages.
 
@@ -1333,9 +1599,10 @@ class Connection:
 
     def close(self):
         """Close the gRPC channel and release any hold on a private service."""
+        # The hold first: a replacement under way then opens no channel after this one closes.
+        self._cleanup_service()
         if self._channel:
             self._channel.close()
-        self._cleanup_service()
     
     def __enter__(self):
         """Context manager entry."""
@@ -1350,8 +1617,10 @@ class Connection:
         """The service stub, with any release check still owed done first.
 
         Every call goes through here, so a service that came up after the client
-        was built is checked at whichever call reaches it first.
+        was built is checked at whichever call reaches it first, and a private
+        service that exited is replaced before the call is made.
         """
+        self._follow_private_service()
         if self._check_release_on_handshake:
             self.server_info()
         return self._service
@@ -1370,7 +1639,9 @@ class Connection:
         Raises:
             StaleServiceError: If a release was asked for and this first answer
                 shows the service is another one
+            ServiceTimeoutError: If the service does not answer in time
         """
+        self._follow_private_service()
         if self._server_info is None:
             request = sysml_pb2.ServerInfoRequest()
             try:
@@ -2770,7 +3041,10 @@ class Connection:
         )
         
         with translate_rpc_errors():
-            response = self._stub.Instantiate(req)
+            # The stub is one service's, so the count read after it is that service's or later.
+            stub = self._stub
+            generation = self._service_generation
+            response = stub.Instantiate(req)
         
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
@@ -2779,6 +3053,7 @@ class Connection:
         graph = {inst.id: inst for inst in response.instances}
         return Instance(
             response.instance, graph, _connection=self, _model_hash=model_hash,
+            _generation=generation,
             _diagnostics=[Diagnostic(d) for d in response.diagnostics],
             _cutoffs_reported=self.server_info().has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
         )
@@ -2804,7 +3079,8 @@ class Connection:
         Raises:
             SymbolNotFoundError: no object has the id or the name
             ValueError: the path reaches no object, or ``instance`` is an
-                Instance the model's population does not hold (a verification's)
+                Instance the model's population does not hold (a verification's,
+                or one of a private service since replaced)
             TypeError: ``instance`` is no id, reference or path
             ModelNotFoundError: If the service no longer holds the model
             MissingCapabilityError: If the service predates ``instance_fetch``
@@ -2816,13 +3092,16 @@ class Connection:
         self._require_feature_values()
         req = sysml_pb2.GetInstanceRequest(model_hash=model_hash, object=obj)
         with _object_rpc_errors(obj, model_hash):
-            response = self._stub.GetInstance(req)
+            stub = self._stub
+            generation = self._service_generation
+            response = stub.GetInstance(req)
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
             raise ExecutionError(response.error, diagnostics=wrapped_diags)
         graph = {inst.id: inst for inst in response.instances}
         return Instance(
             response.instance, graph, _connection=self, _model_hash=model_hash,
+            _generation=generation,
             _diagnostics=[Diagnostic(d) for d in response.diagnostics],
             _cutoffs_reported=self.server_info().has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
         )
@@ -4347,6 +4626,7 @@ class Connection:
         elif py_value is None:
             return sysml_pb2.Value(null="")
         elif isinstance(py_value, Instance):
+            self._refuse_stale(py_value)
             return sysml_pb2.Value(instance_id=py_value.id)
         elif isinstance(py_value, Quantity):
             return self._require_exact_values(sysml_pb2.Value(quantity=py_value.to_pb()))
@@ -4476,12 +4756,15 @@ class Connection:
         Raises:
             ConnectionError: If a child cannot be started, or does not serve
         """
-        service = _join_private_service(self._version, self._required_release())
+        self._adopt(_join_private_service(self._version, self._required_release()))
+        atexit.register(self._cleanup_service)
+
+    def _adopt(self, service):
+        """Take a private service, already held, as the one this connection calls."""
         self._private = service
         self.host, self.port = split_target(service.address)
         self._address = service.address
         self._origin = f"{service.binary_path}, started by this client"
-        atexit.register(self._cleanup_service)
 
     def _cleanup_service(self):
         """Release this connection's hold, stopping the child if it was the last.
@@ -4489,22 +4772,19 @@ class Connection:
         The hold is dropped before the child is stopped, so a second call cannot
         stop it twice, and a connection that holds nothing stops nothing.
         """
-        if self._cleaned_up or self._private is None:
-            return
-        self._cleaned_up = True
-        service, self._private = self._private, None
+        # Under the lock a replacement is swapped in under, so the one released is the one held.
         with _private_services_lock:
-            service.refs -= 1
-            if service.refs > 0:
+            if self._cleaned_up or self._private is None:
                 return
-            if _private_services.get(service.key) is service:
-                del _private_services[service.key]
-        service.stop()
+            self._cleaned_up = True
+            service, self._private = self._private, None
+        _release_private_service(service)
 
 
 def _document_object(instance, connection, model_hash):
     """The DocumentObject naming an object of the model by path (a str) or by
-    id (an int, an InstanceRef, or an Instance that model's population holds)."""
+    id (an int, an InstanceRef, or an Instance that model's population holds).
+    A bare id names whatever the service now holds under it."""
     from opensysml.instance import Instance
 
     if isinstance(instance, str):
@@ -4516,6 +4796,7 @@ def _document_object(instance, connection, model_hash):
                 f"{instance} is not an object this model holds: it was not instantiated or fetched "
                 "from the model over this connection, and its id may be another object's there"
             )
+        connection._refuse_stale(instance)
         instance = instance.id
     if isinstance(instance, InstanceRef):
         instance = instance.id

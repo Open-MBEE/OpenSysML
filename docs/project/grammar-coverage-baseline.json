@@ -4,8 +4,14 @@
     {
       "name": "stdlib",
       "dir": "internal/workspace/libs/stdlib",
-      "files": 116,
-      "lines": 48261
+      "files": 94,
+      "lines": 28697
+    },
+    {
+      "name": "extension-libraries",
+      "dir": "OpenSysML Libraries",
+      "files": 22,
+      "lines": 19564
     },
     {
       "name": "training",

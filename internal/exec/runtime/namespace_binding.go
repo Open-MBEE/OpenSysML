@@ -887,7 +887,7 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 		}
 	}
 
-	mult := ctx.featureMultiplicity(sym, ctx.findOwnerType(sym))
+	mult, _, defaulted := ctx.featureRange(sym, ctx.findOwnerType(sym))
 	abstract := symbols.IsAbstract(sym)
 	commit, rollback, drain := noJournal()
 	// A reference holds the objects supplied to it alone: none is made to fill its lower bound.
@@ -974,7 +974,9 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 	if tail != nil {
 		tailCount = tail.count
 	}
-	if msg := mult.CountViolation(int64(len(contributed)) + tailCount); msg != "" {
+	// A usage stating and inheriting no multiplicity is held to one representative value,
+	// against which the count its subsetters contribute is not judged (featureRange).
+	if msg := mult.CountViolation(int64(len(contributed)) + tailCount); msg != "" && !defaulted {
 		rollback()
 		return fail(fmt.Errorf("usage %s: %w: %s", SymbolText(sym), ErrMultiplicityViolation, msg))
 	}

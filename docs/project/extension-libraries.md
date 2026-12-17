@@ -1,4 +1,4 @@
-# Extension libraries — pin, sync and engine contract
+# Extension libraries — Go module requirement and engine contract
 
 The non-normative OpenSysML extension libraries (`OpenSysMLMathFunctions`,
 `DocumentQueries`, `IdentityMetadata`, `DiagramLayout`, `OOSEM`, `MOSA`,
@@ -11,27 +11,34 @@ with their history imported from this repository. Other tools get them from
 that repository or from the `.kpar` project archive each upstream release
 attaches.
 
-OpenSysML consumes them as a vendored copy at
-`internal/workspace/libs/stdlib/OpenSysML Libraries/`:
+OpenSysML bundles them from that repository's Go module and keeps no copy of
+its own:
 
-- `scripts/extension-libraries-pin.sh` records the repository and the commit
-  the copy was taken from (`EXTENSIONS_REPO`, `EXTENSIONS_REF`,
-  `EXTENSIONS_COMMIT`, each environment-overridable).
-- `scripts/sync-extension-libraries.sh` rewrites the copy from the pin.
-  `--check` reports drift without writing (run by `make
-  extension-libraries-check`, which CI runs on every pull request); `--ref
-  REF` syncs a branch or tag instead of the pin; `--source DIR` syncs a local
-  upstream checkout. An upstream holding no libraries, no
-  `engine-contract.json` or no project manifests is refused, and a file
-  the upstream does not carry — `README.md` aside, which each vendored
-  directory owns — is an error, so edits are never made here: they go
-  upstream, the pin is bumped, and the sync re-runs.
-- `go.mod` and `tools/go.mod` also require the upstream repository as a Go
-  module at the pinned commit. The binaries still bundle the copy;
-  `TestExtensionsModuleEqualsTheVendoredCopy` holds the module's files to it
-  byte for byte, the sync requires the module at what it vendored, and
-  `--check` fails when the requirement and the pin disagree.
-- `engine-contract.json`, synced beside the libraries, is the machine-read
+- `go.mod` and `tools/go.mod` require
+  `github.com/Open-MBEE/OpenSysML-Extensions-Library` at one version, a
+  commit on `develop` and a tagged release on a release branch. The module
+  embeds its `libraries/`, `engine-contract.json`, the two project manifests
+  and the `LICENSE`.
+- `internal/workspace/libs` serves the module's units beside the OMG library
+  under the names they have always had, `OpenSysML Libraries/<Unit>`, so
+  diagnostics, cache keys and the library snapshot do not depend on where the
+  text is embedded from. Every build path fetches the module like any other
+  dependency; nothing is fetched at run time.
+- `scripts/sync-extension-libraries.sh --ref REF` moves the requirement in
+  both Go modules and the `ExtensionCommit` the reference tools link
+  extension declarations at; `--source DIR` builds against a local upstream
+  checkout through a `replace`, which is never committed. `--check` (run by
+  `make extension-libraries-check`, which CI runs on every pull request)
+  fails when the two modules require different versions, when either
+  replaces the module, when `ExtensionCommit` is not the required commit, or
+  when a copy of the libraries reappears in this repository. Edits are never
+  made here: they go upstream and the requirement moves.
+- Tools that need a directory rather than an embedded file system (the pilot
+  validators' `--extension-library DIR`) are handed
+  `build/extension-libraries/OpenSysML Libraries/`, which the referee tools
+  write from the bundled text on each run; it is a build output and is not
+  committed.
+- `engine-contract.json`, carried by the module beside the libraries, is the machine-read
   contract: the qualified names the engine binds — the functions the runtime
   registry implements, the metadata and features it reads, the document
   elements the doc and query plans compile, and the names the SysML v1
@@ -40,9 +47,9 @@ OpenSysML consumes them as a vendored copy at
   `tests/hygiene/engine_contract_test.go` derives every extension-qualified
   name the code binds and requires it to be a manifest entry. Breaking the
   contract upstream requires a `contract` bump, a coordinated OpenSysML pull
-  request that re-pins, and a MAJOR upstream release.
+  request that moves the requirement, and a MAJOR upstream release.
 - `.github/workflows/extension-libraries-upstream.yml` is the advisory
-  nightly: it syncs the upstream `main` (or a dispatch-given ref), checks the
+  nightly: it requires the upstream `main` (or a dispatch-given ref), checks the
   library snapshot and runs the whole suite in both Go modules (`./...` and
   `tools`), so an upstream change that
   breaks OpenSysML surfaces within a day. It is not a required check.
@@ -86,24 +93,18 @@ unit refuses the archive with a warning on its path. OpenSysML also bundles the
 same twenty-two units, so an import resolves either way — the files a load lists
 (`-validate` on the project, `:load` in the REPL) tell which copy answered.
 `tests/kpar/extensions_test.go` lays this out end to end, in both forms, from
-the vendored copy.
+the module's files.
 
-### The vendored copy is the published project
+### The bundled units are the published project
 
-`scripts/sync-extension-libraries.sh` vendors the manifests and the `LICENSE`
-they record into `internal/workspace/libs/extensions-project/`, beside the
-units it writes flat into `stdlib/OpenSysML Libraries/`, and
-`internal/workspace/libs/extensions_project_test.go` holds the two to each
-other: every vendored unit's SHA-256 equals the checksum `.meta.json` records
-for `libraries/<Unit>`, every recorded unit is vendored, and each unit declares
-exactly the root namespaces the `index` names for it. The identity comes from
-the pin — a manifest edited by hand is drift `--check` reports — so the bundled
-copy is provably the project at the pinned commit, not a copy that resembles
-it.
+The module carries the manifests and the `LICENSE` they record beside the
+units, and `internal/workspace/libs/extensions_project_test.go` holds what the
+loader serves to them: every bundled unit's SHA-256 equals the checksum
+`.meta.json` records for `libraries/<Unit>`, every recorded unit is bundled,
+and each unit declares exactly the root namespaces the `index` names for it.
+`TestEmbeddedSourceServesTheExtensionsModule` holds the served bytes to the
+module's, so the bundle is the project at the required version, not a copy
+that resembles it.
 
-The manifests do not live beside the units because the units are vendored flat
-(the loader keys them as `OpenSysML Libraries/<Unit>`, not `libraries/<Unit>`)
-and because a `.project.json` there would make the standard-library directory
-read as an installed project when a developer opens a vendored unit from disk;
-the Go embed of `stdlib` skips dotfiles, so the loader itself would not have
-noticed. A directory holding only the manifests is never a load input.
+The loader serves only the units and the engine contract; the manifests are
+never a load input.

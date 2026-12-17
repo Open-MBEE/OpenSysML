@@ -548,7 +548,7 @@ something else — it ends that behavior only, the whole braced block where the 
 **Reading whether a state is active: `isActive`.** SysML v2 gives a state usage no Boolean
 saying whether it is active — `fill.done` and `fill.start` resolve, but they are occurrences, the
 state's end and start. OpenSysML supplies one as an extension library, `StateActivity` under
-`internal/workspace/libs/stdlib/OpenSysML Libraries/`, which declares `isActive : Boolean[1]` as
+the bundled `OpenSysML Libraries/`, which declares `isActive : Boolean[1]` as
 a derived feature `featured by States::StateAction`. A model that writes `private import
 StateActivity::*;` then reads `x.isActive` for any state usage `x` it can name, by name or
 feature chain, from a guard, a constraint, an `assert constraint`, a calc, an assignment, or
@@ -1124,7 +1124,7 @@ simulation tool often means something else by a branch — *the acquisition succ
 in ten* — and by a duration — *the settle takes between one and eighty seconds* — and SysML v2
 has no notation for either. OpenSysML supplies one as an extension library, in standard SysML v2
 that any other tool reads as ordinary metadata and a function call: two library packages,
-`Stochastic` and `RandomFunctions` under `internal/workspace/libs/stdlib/OpenSysML Libraries/`, both
+`Stochastic` and `RandomFunctions` under the bundled `OpenSysML Libraries/`, both
 marked NON-NORMATIVE, with the vendored OMG files untouched. The extension libraries are
 maintained upstream at
 [Open-MBEE/OpenSysML-Extensions-Library](https://github.com/Open-MBEE/OpenSysML-Extensions-Library)

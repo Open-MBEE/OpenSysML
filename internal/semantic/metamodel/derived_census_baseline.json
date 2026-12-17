@@ -71,7 +71,7 @@
       },
       {
         "name": "opensysml-libraries",
-        "dir": "internal/workspace/libs/stdlib/OpenSysML Libraries",
+        "dir": "build/extension-libraries/OpenSysML Libraries",
         "origin": "ours"
       }
     ]
@@ -96,7 +96,7 @@
       "pilotImplied": 18205,
       "pilotDuplicates": 24532,
       "pilotFailed": 0,
-      "pilotRecords": "xor-sha256:bcab8e0a464db83d303338d6e27c5d99a1c72c170a95ff76f14ee9191ce439ce"
+      "pilotRecords": "xor-sha256:4853aa5a5089cf90ac8fddecb92a751ce9bcf6529515e1ba3b1a6f269608dfa1"
     },
     {
       "name": "pilot-examples",
@@ -109,7 +109,7 @@
       "pilotImplied": 66280,
       "pilotDuplicates": 39018,
       "pilotFailed": 0,
-      "pilotRecords": "xor-sha256:7712485c00ff274225d4a91c0919606eee8f95a2f54a862c4f6f9da9ea9ecee8"
+      "pilotRecords": "xor-sha256:f8947273c8d3fa07c3598cf32c2f6bdf5ad673733f34069b1d46536ca6a43695"
     },
     {
       "name": "pilot-validation",
@@ -122,7 +122,7 @@
       "pilotImplied": 21785,
       "pilotDuplicates": 8576,
       "pilotFailed": 0,
-      "pilotRecords": "xor-sha256:79e510ae27cc7659a9ee6cbca6c4ec6424e24a3e5c686b38fe3e084295ce9351"
+      "pilotRecords": "xor-sha256:a0ea1391a7ba3adb7a1cf44f34ce005f601e1be80b1e6f05d11fcadf030297ec"
     },
     {
       "name": "kerml-examples",
@@ -148,7 +148,7 @@
       "pilotImplied": 17040,
       "pilotDuplicates": 68,
       "pilotFailed": 0,
-      "pilotRecords": "xor-sha256:b07acdcf65c1e6e5a10c98013ab0d9dee6f62596dc624d7b282da6df696d4049"
+      "pilotRecords": "xor-sha256:4c853302da5d7c361e9da19c59f8fa14471c234a5ffa7915e1762bad892ad455"
     },
     {
       "name": "testdata",
@@ -174,7 +174,7 @@
       "pilotImplied": 120128,
       "pilotDuplicates": 432710,
       "pilotFailed": 0,
-      "pilotRecords": "xor-sha256:d9753bfead2c9ff74e975f036ca768c18236ab4c1ad73f99cf3ff9d92a05cd0c"
+      "pilotRecords": "xor-sha256:9b2ec8283d066b15aac963bd96ec825596dc176c17b2464fc7f2338b7f97a5bf"
     },
     {
       "name": "probes",
