@@ -146,6 +146,10 @@ nothing about KerML Rationals and were not consulted.
   before classifying and rewriting arithmetic. When both rewritten operands of a
   rounding site are known literals, the recheck uses their exact arithmetic result
   rounded once, rather than losing proof coverage to a weaker rounding bound.
+  An exact operand may convert to binary64 infinity even when the operation's
+  result is finite: division by such an operand yields zero for a finite Real
+  numerator. The recheck models the exact overflow threshold and does not use
+  overflowing conversions as finite rounding bounds.
 - **Compiled calcs** (`internal/translate/codegen/rational.go`, `sysml -compile`). Compiled code
   holds numbers as `int64` and binary64, so it compiles exact Rational arithmetic only where one
   binary64 rounding gives the exact answer: constants are folded exactly, a single operation over

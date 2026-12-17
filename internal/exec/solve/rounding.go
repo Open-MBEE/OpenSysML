@@ -36,11 +36,11 @@ import (
 // bounds are deliberately omitted: fewer axioms is still sound, since
 // over-approximating evaluation is the sound direction.
 //
-// No case is needed for a non-finite site: the evaluator refuses one
-// (constArithmetic via RealResult/MagnitudeArith; replayArithmetic mirrors it),
-// so an overflowing assignment yields no verdict and every verdict computes
-// finite sites. NaN cannot arise, and underflow to 0 is covered because 0 is a
-// bound.
+// Every arithmetic result in an evaluator verdict is finite, but an exact
+// operand may convert to infinity. Such a conversion is not a double bound;
+// finite Real division by an infinite divisor returns zero. All other
+// operations with an infinite operand produce no finite result. Underflow
+// to 0 is covered because 0 is a bound.
 func (q *Query) RoundingSound() *Query {
 	assertions := make([]Assertion, len(q.Assertions))
 	for i, a := range q.Assertions {
@@ -330,19 +330,34 @@ func (r *roundingRewrite) rewrite(t, e *Term) *Term {
 		return Ite(cond, then, otherwise)
 	}
 	if (t.Op == OpAdd || t.Op == OpSub || t.Op == OpMul || t.Op == OpDiv) && t.Sort.Kind == SortReal && t.Binary64() {
-		args := make([]*Term, len(t.Args))
-		for i, arg := range t.Args {
-			args[i] = r.double(arg, e)
+		left, right := r.double(t.Args[0], e), r.double(t.Args[1], e)
+		term := Binary(t.Op, Real, left.value, right.value)
+		if t.Op == OpDiv && right.infinite != nil {
+			// No other operation with an infinite operand yields a finite
+			// result. Division by either sign of infinity yields zero if
+			// the numerator is finite; a nonfinite numerator gives no verdict.
+			zero := RealTerm(new(big.Rat))
+			if right.infinite.Op == OpBool && right.infinite.Bool {
+				return zero
+			}
+			return Ite(right.infinite, zero, r.site(term, and(e, Not(right.infinite))))
 		}
-		return r.site(&Term{Op: t.Op, Sort: Real, Args: args}, e)
+		return r.site(term, e)
 	}
 	return r.rebuild(t, e)
+}
+
+// roundingOperand keeps the converted value distinct from the predicate that
+// its conversion overflowed. A nil infinite predicate denotes a finite value.
+// On an overflowing path value is only an SMT placeholder, never a double.
+type roundingOperand struct {
+	value, infinite *Term
 }
 
 // double is an operand of binary64 arithmetic as the evaluator holds it: a
 // binary64 value as it is, an exact literal as its nearest float64, and any
 // other exact value rounded once at a site of its own.
-func (r *roundingRewrite) double(t, e *Term) *Term {
+func (r *roundingRewrite) double(t, e *Term) roundingOperand {
 	if t.Binary64() {
 		switch t.Op {
 		case OpVar:
@@ -350,12 +365,26 @@ func (r *roundingRewrite) double(t, e *Term) *Term {
 				return r.literal(pin)
 			}
 		case OpNeg:
-			return Unary(OpNeg, t.Sort, r.double(t.Args[0], e))
+			arg := r.double(t.Args[0], e)
+			arg.value = Unary(OpNeg, t.Sort, arg.value)
+			return arg
 		case OpIte:
 			cond := r.rewrite(t.Args[0], e)
-			return Ite(cond, r.double(t.Args[1], and(e, cond)), r.double(t.Args[2], and(e, Not(cond))))
+			left := r.double(t.Args[1], and(e, cond))
+			right := r.double(t.Args[2], and(e, Not(cond)))
+			value := Ite(cond, left.value, right.value)
+			if left.infinite == nil && right.infinite == nil {
+				return roundingOperand{value: value}
+			}
+			if left.infinite == nil {
+				left.infinite = BoolTerm(false)
+			}
+			if right.infinite == nil {
+				right.infinite = BoolTerm(false)
+			}
+			return roundingOperand{value: value, infinite: Ite(cond, left.infinite, right.infinite)}
 		}
-		return r.rewrite(t, e)
+		return roundingOperand{value: r.rewrite(t, e)}
 	}
 	switch {
 	case t.Op == OpReal:
@@ -363,20 +392,37 @@ func (r *roundingRewrite) double(t, e *Term) *Term {
 	case t.Op == OpToReal && t.Args[0].Op == OpInt:
 		return r.literal(RealTerm(new(big.Rat).SetInt(t.Args[0].IntBig())))
 	}
-	return r.site(r.rewrite(t, e), e)
+	value := r.rewrite(t, e)
+	infinite := conversionOverflow(value)
+	// A conversion to infinity is not a finite double and may not bound
+	// other sites, even if the operation using it does yield a finite result.
+	rounded := r.site(value, and(e, Not(infinite)))
+	if rounded.Op == OpReal {
+		return roundingOperand{value: rounded}
+	}
+	return roundingOperand{value: rounded, infinite: infinite}
 }
 
-// literal is an exact literal as binary64 arithmetic rounds it: the exact
-// rational of its nearest float64, which is what replay computes. A literal float64 cannot hold is
-// kept exact, since the evaluator could not evaluate it anyway.
-func (r *roundingRewrite) literal(t *Term) *Term {
+// conversionOverflow is the round-to-nearest-even overflow boundary. The
+// midpoint between MaxFloat64 and 2^1024 is 2^1024 - 2^970; the tie rounds
+// toward infinity. Use the exact source, not its rounding-site approximation.
+func conversionOverflow(value *Term) *Term {
+	threshold := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 1024), new(big.Int).Lsh(big.NewInt(1), 970))
+	bound := new(big.Rat).SetInt(threshold)
+	value = ToReal(value)
+	return Or(Binary(OpGe, Bool, value, RealTerm(bound)), Binary(OpLe, Bool, value, RealTerm(new(big.Rat).Neg(bound))))
+}
+
+// literal rounds an exact literal to binary64. Conversion overflow stays
+// explicit and the placeholder is not added to the unconditional doubles.
+func (r *roundingRewrite) literal(t *Term) roundingOperand {
 	f, _ := t.Real.Float64()
-	if math.IsInf(f, 0) || math.IsNaN(f) {
-		return RealTerm(t.Real)
+	if math.IsInf(f, 0) {
+		return roundingOperand{value: t, infinite: BoolTerm(true)}
 	}
 	lit := RealTerm(new(big.Rat).SetFloat64(f))
 	r.literals = append(r.literals, lit)
-	return lit
+	return roundingOperand{value: lit}
 }
 
 // args rewrites a term's operands under the same evaluation condition.

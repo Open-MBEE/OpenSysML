@@ -680,3 +680,85 @@ func TestRoundingSoundRoundedLiteral(t *testing.T) {
 		})
 	}
 }
+
+// A finite Real divided by an exact number that converts to infinity is zero.
+// Exercise literals, exact subexpressions, an exact variable, and mixed-kind
+// conditionals. Unbounded exact operands must not masquerade as finite doubles.
+func TestRoundingSoundInfiniteDivisor(t *testing.T) {
+	ctx, idx := fixture(t, "infinite-divisor.sysml", `package test {
+        private import ScalarValues::*;
+        part def P {
+            attribute x : Real = 1.0;
+            attribute i : Integer;
+            attribute flag : Boolean;
+            assert constraint positive { x / 2.0e308 == 0.0 }
+            assert constraint negative { x / -2.0e308 == 0.0 }
+            assert constraint expression { x / (1.0e308 + 1.0e308) == 0.0 }
+            assert constraint variable { i > 0 and x / i == 0.0 }
+            assert constraint conditional { not flag and x / (if flag ? x else 2.0e308) == 0.0 }
+            assert constraint finite { x / 1.0e308 == 0.0 }
+            assert constraint exactFirst { x + (2.0e308 / 2.0e308) < 1.0 }
+        }
+    }`)
+	pins := declaredPins(t, ctx, idx, "test::P")
+	solver := requireSolver(t)
+	huge := new(big.Int).Exp(big.NewInt(10), big.NewInt(309), nil)
+	values := map[string]ModelValue{
+		"test::P::x":    {Kind: SortReal, Number: big.NewRat(1, 1)},
+		"test::P::i":    {Kind: SortInt, Number: new(big.Rat).SetInt(huge)},
+		"test::P::flag": {Kind: SortBool, Bool: false},
+	}
+	for _, tc := range []struct {
+		name            string
+		witness, proved bool
+	}{
+		{"positive", true, false}, {"negative", true, false}, {"expression", true, false}, {"variable", true, false}, {"conditional", true, false},
+		{"finite", false, true}, {"exactFirst", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sym := symbolNamed(t, idx, "test::P::"+tc.name)
+			q, err := ConstraintWith(ctx, sym, sym.OwnerScope, pins)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok, why := q.Confirm(values); ok != tc.witness {
+				t.Fatalf("witness=%v; want %v: %s", ok, tc.witness, why)
+			}
+			result, err := solver.Solve(context.Background(), q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Status != StatusUnsat || result.RoundingProved != tc.proved {
+				t.Fatalf("status=%s, proved=%v; want unsat, proved=%v", result.Status, result.RoundingProved, tc.proved)
+			}
+		})
+	}
+}
+
+// Check the exact midpoint against Go's binary64 conversion on both sides
+// of the tie and both signs, independently of the SMT encoding.
+func TestRoundingSoundConversionOverflowBoundary(t *testing.T) {
+	max := new(big.Rat).SetFloat64(math.MaxFloat64)
+	next := new(big.Rat).SetInt(new(big.Int).Lsh(big.NewInt(1), 1024))
+	midpoint := new(big.Rat).Quo(new(big.Rat).Add(max, next), big.NewRat(2, 1))
+	for _, sign := range []int64{-1, 1} {
+		for _, delta := range []int64{-1, 0, 1} {
+			source := new(big.Rat).Mul(new(big.Rat).Add(midpoint, big.NewRat(delta, 1)), big.NewRat(sign, 1))
+			f, _ := source.Float64()
+			want := math.IsInf(f, 0)
+			if want != (delta >= 0) {
+				t.Fatalf("unexpected IEEE conversion at sign=%d delta=%d: %v", sign, delta, f)
+			}
+			term := RealTerm(source)
+			got, err := replayTerm(conversionOverflow(term), nil)
+			if err != nil || got.b != want {
+				t.Fatalf("overflow predicate at sign=%d delta=%d: %v, %v; want %v", sign, delta, got.b, err, want)
+			}
+			r := &roundingRewrite{}
+			converted := r.literal(term)
+			if (converted.infinite != nil) != want {
+				t.Fatalf("literal overflow disagrees at sign=%d delta=%d", sign, delta)
+			}
+		}
+	}
+}
