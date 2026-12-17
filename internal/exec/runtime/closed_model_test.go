@@ -11,7 +11,7 @@ const closedModelSrc = `package T {
 	private import ScalarValues::*;
 	part def Tank { attribute level : Integer default := 3; }
 	part tank : Tank;
-	action Fill {
+	action <F> Fill {
 		attribute seen : Integer := 0;
 		first start;
 		then action record assign note := tank.level;
@@ -59,6 +59,9 @@ func TestClosedModelListsBehaviorsAndShapesWhatExpressionsName(t *testing.T) {
 		if el.Name == "opening" || el.Name == "closed" || el.Name == "start" || el.Name == "done" {
 			t.Errorf("%s, a part of its owner's graph, is a behavior", el.QualifiedName)
 		}
+	}
+	if fills := len(behaviors) - len(slices.DeleteFunc(slices.Clone(behaviors), func(n string) bool { return n == "T::Fill" })); fills != 1 {
+		t.Errorf("an action with a short name is listed %d times", fills)
 	}
 	if !spill {
 		t.Errorf("the action a branch declares is no behavior of the model: %v", behaviors)

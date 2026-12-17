@@ -35,13 +35,15 @@ func (ctx *Context) ShapeOf(element *symbols.Symbol) []lower.ShapeFeature {
 	return out
 }
 
-// ClosedModel is every action and state machine declared under the root scopes, in
-// declaration order, in closed form over shared tables, with the shape of every element
-// they name. A behavior that fails to lower is in the model with its error; a declaration
+// ClosedModel is every action and state machine declared under the root scopes, an
+// element's members in declaration order before those a branch or a loop of it declares,
+// in closed form over shared tables, with the shape of every element they name. A behavior that fails to lower is in the model with its error; a declaration
 // that is a node, an edge or a vertex of its owner's graph is no behavior of its own.
 func (ctx *Context) ClosedModel(roots ...*symbols.Scope) (*bir.Model, error) {
 	var behaviors []lower.ModelBehavior
 	seen := map[*symbols.Scope]bool{}
+	// A scope registers an element once under each of its names.
+	listed := map[*symbols.Symbol]bool{}
 	var walk func(scope *symbols.Scope)
 	walk = func(scope *symbols.Scope) {
 		if scope == nil || seen[scope] {
@@ -49,6 +51,10 @@ func (ctx *Context) ClosedModel(roots ...*symbols.Scope) (*bir.Model, error) {
 		}
 		seen[scope] = true
 		for _, sym := range scope.AllMembers() {
+			if listed[sym] {
+				continue
+			}
+			listed[sym] = true
 			switch {
 			case sym.Kind == symbols.SymbolStateDef || sym.Kind == symbols.SymbolStateUsage:
 				graph, err := ctx.model.stateGraph(sym)
