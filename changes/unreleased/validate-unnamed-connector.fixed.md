@@ -1,0 +1,1 @@
+- `%validate` and `sysml -validate=<object>` now validate a connector declared without a name (`connection : Link connect a to b;`) with the object owning it, reported as `(unnamed connection)`: an assertion its type states was never checked, so the object could be reported valid while that assertion was false.

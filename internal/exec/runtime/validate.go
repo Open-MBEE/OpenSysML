@@ -318,29 +318,50 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 		}
 		for _, child := range w.heldChildren(inst, of.Name, fv) {
 			held := holding{parent: obj, name: of.Name, through: feat.Symbol, owner: feat.OwnerType}
-			if reached, ok := w.visited[child.inst.ID]; ok {
-				reached.holdings = append(reached.holdings, held)
-				continue
-			}
-			if w.budget <= 0 {
-				w.bounded = true
+			if !w.reach(obj, child, held, depth) {
 				return
 			}
-			w.budget--
-			reached := child.validatedObject
-			w.visited[reached.inst.ID] = reached
-			reached.holdings = []holding{held}
-			reached.path = append(append([]string(nil), obj.path...), child.segment)
-			w.onPath[reached.inst.Type] = true
-			w.walk(reached, depth+1)
-			delete(w.onPath, reached.inst.Type)
+		}
+	}
+	// A connector declared without a name is owned under no feature, and what its
+	// type asserts holds of it all the same.
+	connectors, failed := inst.ownedConnections(w.ctx)
+	for _, err := range failed {
+		w.unread = append(w.unread, fmt.Errorf("%s: %w", strings.Join(append(append([]string(nil), obj.path...), "an unnamed connector"), "."), err))
+	}
+	for _, conn := range connectors {
+		child := heldChild{&validatedObject{inst: conn}, "(unnamed " + conn.Type.Notation() + ")"}
+		if !w.reach(obj, child, holding{parent: obj, through: conn.Type, owner: inst.Type}, depth) {
+			return
 		}
 	}
 }
 
+// reach walks child, an object obj holds as held, unless the walk already reached it;
+// false once the budget is spent.
+func (w *validationWalk) reach(obj *validatedObject, child heldChild, held holding, depth int) bool {
+	if reached, ok := w.visited[child.inst.ID]; ok {
+		reached.holdings = append(reached.holdings, held)
+		return true
+	}
+	if w.budget <= 0 {
+		w.bounded = true
+		return false
+	}
+	w.budget--
+	reached := child.validatedObject
+	w.visited[reached.inst.ID] = reached
+	reached.holdings = []holding{held}
+	reached.path = append(append([]string(nil), obj.path...), child.segment)
+	w.onPath[reached.inst.Type] = true
+	w.walk(reached, depth+1)
+	delete(w.onPath, reached.inst.Type)
+	return true
+}
+
 // unheldObjects are the unnamed parts, items, occurrences and ports obj's type declares
 // or inherits: no feature of the object holds one, so what is asserted about it went
-// unvalidated. A connector is no such object: the object owns it under no feature.
+// unvalidated. An unnamed connector is no such object: the walk reaches it as owned.
 func (w *validationWalk) unheldObjects(obj *validatedObject) []error {
 	sem := w.ctx.model.semantics
 	typ := obj.inst.Type

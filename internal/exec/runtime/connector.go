@@ -589,6 +589,32 @@ func (inst *Instance) OwnedConnectors(ctx *Context) ([]*Instance, error) {
 	return inst.anonymousConnectors(ctx)
 }
 
+// ownedConnections returns the connections, interfaces and allocations the instance
+// owns that no feature names, materializing each once, in declaration order, with
+// the failure of each that cannot be made. A binding or succession is no object
+// whose type asserts anything, and what it states is checked where it is declared.
+func (inst *Instance) ownedConnections(ctx *Context) (conns []*Instance, failed []error) {
+	defer ctx.beginRun()()
+	members := ctx.anonymousConnectorsOf(inst.types())
+	keys := anonymousKeys(members)
+	inst.holdAnonymous(ctx, len(members))
+	for i, member := range members {
+		if usage, ok := member.Decl.(*ast.Usage); !ok || !structureUsage(usage.Kind) {
+			continue
+		}
+		if inst.anonymous[i] == 0 {
+			if _, err := inst.materializeAnonymousConnector(ctx, i, member, keys[i]); err != nil {
+				failed = append(failed, err)
+				continue
+			}
+		}
+		if conn, ok := ctx.Instance(inst.anonymous[i]); ok {
+			conns = append(conns, conn)
+		}
+	}
+	return conns, failed
+}
+
 // materializeAnonymousConnector materializes the instance's i-th anonymous
 // connector, member, under the identity a carry-over kept for its declaration, key,
 // if any. The connector is returned along with the failure of an older behavior answering it.

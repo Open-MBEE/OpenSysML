@@ -240,3 +240,33 @@ func TestValidateIsNotBlockedByAnUnnamedConnector(t *testing.T) {
 		}
 	}
 }
+
+// TestValidateReachesAnUnnamedConnector checks that what the type of a connector
+// declared without a name asserts is validated with the object owning it.
+func TestValidateReachesAnUnnamedConnector(t *testing.T) {
+	s := loadSource(t, `package Plant {
+    private import ScalarValues::*;
+    part def End;
+    connection def Link {
+        end x : End;
+        end y : End;
+        attribute load : Real = 9.0;
+        assert constraint maxLoad { load <= 3.0 }
+    }
+    part def Sys {
+        part a : End;
+        part b : End;
+        connection : Link connect a to b;
+    }
+    part sys : Sys;
+}
+`)
+	for _, command := range []string{"%validate-all", "%validate Plant::sys"} {
+		wants(t, run(t, s, command),
+			"✗ assert constraint maxLoad fails (on Plant::sys.(unnamed connection) ID: ",
+			"✗ Plant::sys is not valid: 1 of 1 assertion fails")
+	}
+	if got := WorstStatus(s.ValidateModel("")); got != VerdictFails {
+		t.Errorf("status = %v, want fails", got)
+	}
+}
