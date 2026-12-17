@@ -179,9 +179,35 @@ func TestValidateAllValidatesTheObjectsAUsageDenotes(t *testing.T) {
 		"✗ assert constraint maxVelocity fails (on Plant::three ID: 4)",
 		"✗ assert constraint maxVelocity fails (on Plant::three ID: 5)",
 		"✗ assert constraint maxVelocity fails (on Plant::three ID: 6)",
-		"Plant::open denotes <undetermined>, not objects to validate",
+		"Plant::open denotes <undetermined>: what the model leaves open was not validated",
 	)
 	if got := WorstStatus(s.ValidateModel("")); got != VerdictUnresolved {
 		t.Errorf("status = %v, want unresolved", got)
+	}
+}
+
+// TestValidateIsNotBlockedByAnUnnamedConnector checks that a connector declared without
+// a name, which no feature holds and none need hold, leaves its owner fully validated.
+func TestValidateIsNotBlockedByAnUnnamedConnector(t *testing.T) {
+	s := loadSource(t, `package Plant {
+    private import ScalarValues::*;
+    part def End { port p; }
+    part def Sys {
+        attribute v : Real = 1.0;
+        assert constraint limit { v <= 3.0 }
+        part a : End;
+        part b : End;
+        connect a.p to b.p;
+        interface connect a.p to b.p;
+    }
+    part sys : Sys;
+}
+`)
+	for _, command := range []string{"%validate-all", "%validate Plant::sys"} {
+		out := run(t, s, command)
+		wants(t, out, "✓ Plant::sys is valid: its 1 assertion holds")
+		if strings.Contains(out, "Not validated") {
+			t.Errorf("%s reported an unnamed connector unvalidated:\n%s", command, out)
+		}
 	}
 }

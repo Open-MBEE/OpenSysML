@@ -338,8 +338,9 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 	}
 }
 
-// unheldObjects are the unnamed structure usages obj's type declares or inherits: no
-// feature of the object holds one, so what is asserted about it went unvalidated.
+// unheldObjects are the unnamed parts, items, occurrences and ports obj's type declares
+// or inherits: no feature of the object holds one, so what is asserted about it went
+// unvalidated. A connector is no such object: the object owns it under no feature.
 func (w *validationWalk) unheldObjects(obj *validatedObject) []error {
 	sem := w.ctx.model.semantics
 	typ := obj.inst.Type
@@ -350,7 +351,7 @@ func (w *validationWalk) unheldObjects(obj *validatedObject) []error {
 		}
 		src.Scope.ForEachAnonymousMember(func(member *symbols.Symbol) bool {
 			usage, ok := member.Decl.(*ast.Usage)
-			if _, named := sem.EffectiveNamed(member); ok && !named && !member.Implied() && structureUsage(usage.Kind) {
+			if _, named := sem.EffectiveNamed(member); ok && !named && !member.Implied() && heldUsage(usage.Kind) {
 				at := strings.Join(append(append([]string(nil), obj.path...), "an unnamed "+member.Notation()), ".")
 				unheld = append(unheld, fmt.Errorf("%s: no feature of the object holds it", at))
 			}
@@ -358,6 +359,15 @@ func (w *validationWalk) unheldObjects(obj *validatedObject) []error {
 		})
 	}
 	return unheld
+}
+
+// heldUsage reports whether kind declares objects a feature of their owner holds.
+func heldUsage(kind ast.UsageKind) bool {
+	switch kind {
+	case ast.UsagePart, ast.UsageItem, ast.UsageOccurrence, ast.UsageIndividual, ast.UsagePort:
+		return true
+	}
+	return false
 }
 
 // cuts reports whether reading of on inst would begin objects of a type being
