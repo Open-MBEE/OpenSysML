@@ -46,6 +46,13 @@ var compiledCases = []compiledCase{
 	{"Logic", []string{"true", "true", "0"}}, {"Logic", []string{"true", "true", "5"}},
 	{"ExactRational", []string{"6", "0.1"}}, {"ExactRational", []string{"5", "0.0"}}, {"ExactRational", []string{"7", "0.09"}},
 	{"ExactRational", []string{"-6", "-1e308"}}, {"ExactRational", []string{"6", "0.1000000000000001"}},
+	{"BoundNegative", []string{"0.1"}}, {"BoundNegative", []string{"0.10000000000000001"}},
+	{"BoundQuotient", []string{"1", "3"}}, {"BoundQuotient", []string{"-1", "-3"}},
+	{"BoundQuotient", []string{"1", "0"}}, {"BoundQuotient", []string{"6004799503160661", "18014398509481984"}},
+	{"BoundQuotient", []string{"100000000000000000000", "300000000000000000000"}},
+	{"BoundNumbers", []string{"0.3333333333333333", "0.33333333333333331"}},
+	{"BoundNumbers", []string{"0.3333333333333333", "0.33333333333333334"}},
+	{"RealAgainstNearest", []string{"1.00e-1"}}, {"RealAgainstNearest", []string{"0.10000000000000001"}},
 	{"RealAgainstNearest", []string{"0.1"}}, {"RealAgainstNearest", []string{"0.1000000000000001"}}, {"RealAgainstNearest", []string{"0.09999999999999999"}}, {"RealAgainstNearest", []string{"-0.1"}}, {"RealAgainstNearest", []string{"1e308"}}, {"RealAgainstNearest", []string{"-1e308"}}, {"RealAgainstNearest", []string{"0.0"}},
 	{"ExactWide", []string{"3"}}, {"ExactWide", []string{"-3"}}, {"ExactWide", []string{"0"}},
 	{"NegativePower", []string{"3"}}, {"NegativePower", []string{"-2"}}, {"NegativePower", []string{"0"}},
@@ -676,6 +683,49 @@ func TestCompiledCalcsAgreeWithInterpreter(t *testing.T) {
 			}
 			if out, err := exec.Command(hypot, "--repeat", "3", "3.0", "4.0").Output(); err != nil || strings.TrimSpace(string(out)) != "[5.0]" {
 				t.Errorf("--repeat 3: got %q, %v", out, err)
+			}
+		})
+	}
+}
+
+// The compiled Rational functions must not return a rounded answer for an
+// operand whose exact comparison value is lost. Both targets still handle
+// representable operands and keep the ordinary Real functions unchanged.
+func TestCompiledRationalFunctionOperands(t *testing.T) {
+	for _, target := range codegen.Targets() {
+		t.Run(string(target), func(t *testing.T) {
+			if target == codegen.TargetC {
+				if _, err := exec.LookPath("cc"); err != nil {
+					t.Skip("no C compiler on PATH")
+				}
+			}
+			s := loadCompileFixture(t)
+			for _, tc := range []struct {
+				c      compiledCase
+				refuse bool
+			}{
+				{compiledCase{"Lib::RationalAbs", []string{"-0.5"}}, false},
+				{compiledCase{"Lib::RationalLocalAbs", nil}, true},
+				{compiledCase{"Lib::RationalAbs", []string{"-0.50000000000000001"}}, true},
+				{compiledCase{"Lib::RationalMin", []string{"0.5", "0.75"}}, false},
+				{compiledCase{"Lib::RationalMin", []string{"0.49999999999999999", "0.75"}}, true},
+				{compiledCase{"Lib::RationalMax", []string{"0.25", "0.5"}}, false},
+				{compiledCase{"Lib::RationalMax", []string{"0.25", "0.50000000000000001"}}, true},
+				{compiledCase{"Lib::RationalMax", []string{"9007199254740993", "0.5"}}, true},
+			} {
+				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
+				want, wantErr := interpreted(t, s, tc.c)
+				got, gotErr := compiledRun(t, exe, tc.c)
+				if wantErr != "" {
+					t.Fatalf("%v: interpreter failure %s", tc.c, wantErr)
+				}
+				if tc.refuse {
+					if !strings.Contains(gotErr, "Rational function operand binary64 does not hold exactly") {
+						t.Errorf("%v: got %q, %q, want explicit refusal (interpreter %q)", tc.c, got, gotErr, want)
+					}
+				} else if gotErr != "" || got != want {
+					t.Errorf("%v: got %q, %q, want %q", tc.c, got, gotErr, want)
+				}
 			}
 		})
 	}

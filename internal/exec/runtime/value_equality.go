@@ -46,7 +46,7 @@ func (ctx *Context) valueKey(v Value) valueKey {
 	case ValConst:
 		switch v.Const.Kind {
 		case semantics.ValInt, semantics.ValRational, semantics.ValReal:
-			// Every number keys as its nearest binary64, where a Rational equals a Real.
+			// Round only for bucketing. Equality distinguishes numbers sharing a bucket.
 			r := semantics.Value{Kind: semantics.ValReal, Real: v.Const.AsReal()}
 			if n, ok := r.WholeNumber(); ok {
 				key.intVal = n

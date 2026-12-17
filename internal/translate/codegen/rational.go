@@ -315,7 +315,7 @@ func exactWiden(x Expr) Expr {
 }
 
 // rationalComparison checks the comparison or equality b over Real operands.
-// A Real against a Rational literal compares with the literal's nearest binary64.
+// A nonrepresentable literal falls strictly between adjacent binary64 values.
 func (fc *funcCompiler) rationalComparison(b Binary) (Expr, error) {
 	x, why := fc.exactCompare(b)
 	if why != "" {
@@ -375,11 +375,11 @@ func (fc *funcCompiler) exactCompare(b Binary) (Expr, string) {
 	}
 	if c, ok := constRat(b.R); ok && l == binary64 {
 		k, _ := leading(b.R)
-		return againstNearest(b.Op, b.L, k, c), ""
+		return fc.againstRational(b.Op, b.L, k, c), ""
 	}
 	if c, ok := constRat(b.L); ok && r == binary64 {
 		m, _ := leading(b.L)
-		return restep(m, againstNearest(flipped(b.Op), b.R, 0, c)), ""
+		return restep(m, fc.againstRational(flipped(b.Op), b.R, 0, c)), ""
 	}
 	return nil, fmt.Sprintf("'%s' of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", b.Op)
 }
@@ -436,11 +436,30 @@ func flipped(op ast.OperatorKind) ast.OperatorKind {
 	return op
 }
 
-// againstNearest is `x op r` at Real precision: x against the binary64 nearest
-// r, which is finite since a literal or fold past the range is refused; r's
-// literal spends k steps after x.
-func againstNearest(op ast.OperatorKind, x Expr, k int64, r *big.Rat) Binary {
-	d, _ := r.Float64()
+// againstRational compares a binary64 with a constant. If d rounds down,
+// x < r means x <= d. If d rounds up, x < r means x < d.
+func (fc *funcCompiler) againstRational(op ast.OperatorKind, x Expr, k int64, r *big.Rat) Expr {
+	d, exact := r.Float64()
+	if !exact {
+		if math.IsInf(d, 0) {
+			return fc.constantComparison(x, k, compares(op, -r.Sign()))
+		}
+		if op == ast.OpEq || op == ast.OpNeq {
+			return fc.constantComparison(x, k, op == ast.OpNeq)
+		}
+		below := new(big.Rat).SetFloat64(d).Cmp(r) < 0
+		if op == ast.OpLt || op == ast.OpLe {
+			op = ast.OpLt
+			if below {
+				op = ast.OpLe
+			}
+		} else {
+			op = ast.OpGe
+			if below {
+				op = ast.OpGt
+			}
+		}
+	}
 	return Binary{Op: op, L: x, R: restep(k, RealLit{Value: d}), T: TypeBool}
 }
 
@@ -461,8 +480,13 @@ func (fc *funcCompiler) intAgainst(op ast.OperatorKind, i Expr, k int64, r *big.
 		return against(ast.OpGt, floor)
 	}
 	// No Integer equals a fraction.
-	_, lets := fc.hoist(i, nil)
-	x := restep(k, BoolLit{Value: op == ast.OpNeq})
+	return fc.constantComparison(i, k, op == ast.OpNeq)
+}
+
+// constantComparison preserves evaluation and step charges when equality is impossible.
+func (fc *funcCompiler) constantComparison(operand Expr, k int64, result bool) Expr {
+	_, lets := fc.hoist(operand, nil)
+	x := restep(k, BoolLit{Value: result})
 	for j := len(lets) - 1; j >= 0; j-- {
 		x = Let{Name: lets[j].Name, Value: lets[j].Value, In: x}
 	}
@@ -581,6 +605,15 @@ func (fc *funcCompiler) kindSplit(b Binary, exact func(Binary) (Expr, string)) E
 	left := num.Type() != TypeNum
 	if left {
 		num, other = other, num
+	}
+	// Compare the number and literal before projecting either to binary64.
+	if _, ok := constRat(other); ok && other.Type() == TypeReal && b.T == TypeBool {
+		if left {
+			b.L = ToNum{X: other}
+		} else {
+			b.R = ToNum{X: other}
+		}
+		return b
 	}
 	var m int64
 	var lets []Let

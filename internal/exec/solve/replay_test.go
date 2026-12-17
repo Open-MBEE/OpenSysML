@@ -170,3 +170,50 @@ func TestRoundedMarksFloatComputingQueries(t *testing.T) {
 		t.Error("a query optimizing an exact Rational sum is marked rounded")
 	}
 }
+
+// A declared Real compares as its source but still multiplies in binary64.
+func TestReplayBoundReal(t *testing.T) {
+	ctx, idx := fixture(t, "bound.sysml", `package test {
+		private import ScalarValues::*;
+		part def P {
+			attribute x : Real = 0.1;
+			attribute y : Real = 1/3;
+			assert constraint same { x == 0.1 and -y == -1/3 }
+			assert constraint rounded { x * 3 == 0.3 }
+		}
+	}`)
+	pins := declaredPins(t, ctx, idx, "test::P")
+	query := func(name string) *Query {
+		sym := symbolNamed(t, idx, "test::P::"+name)
+		q, err := ConstraintWith(ctx, sym, sym.OwnerScope, pins)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return q
+	}
+	values := map[string]ModelValue{
+		"test::P::x": {Kind: SortReal, Number: big.NewRat(1, 10)},
+		"test::P::y": {Kind: SortReal, Number: big.NewRat(1, 3)},
+	}
+	q := query("same")
+	if ok, why := q.Confirm(values); !ok {
+		t.Errorf("exact binding rejected: %s\n%s", why, Script(q))
+	}
+	if ok, _ := query("rounded").Confirm(values); ok {
+		t.Error("replayed Real arithmetic as exact")
+	}
+	free := constraintQuery(t, `package test {
+		private import ScalarValues::*;
+		constraint def C { in x : Real; assert constraint { x == 0.1 } }
+	}`, "test::C")
+	if ok, _ := free.Confirm(map[string]ModelValue{"test::C::x": values["test::P::x"]}); ok {
+		t.Error("a free witness acquired an exact source")
+	}
+	t.Run("solver", func(t *testing.T) {
+		solved(t, requireSolver(t), q, StatusSat)
+	})
+	values["test::P::x"] = ModelValue{Kind: SortReal, Number: new(big.Rat).SetFloat64(0.1)}
+	if ok, _ := q.Confirm(values); ok {
+		t.Error("accepted another witness in the same binary64 bucket")
+	}
+}

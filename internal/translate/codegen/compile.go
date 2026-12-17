@@ -112,7 +112,7 @@ func (c *Compiler) Compile(entry *symbols.Symbol, target Target) (*Program, erro
 	}
 }
 
-// widen records that slot s may hold an Integer.
+// widen records that slot s needs a number with its kind or exact source.
 func (c *Compiler) widen(s slot) {
 	if !c.nums[s] {
 		c.nums[s], c.widened = true, true
@@ -1551,13 +1551,6 @@ func (fc *funcCompiler) signOf(op ast.OperatorKind, x Expr) (Expr, error) {
 		}
 		return Refusal{Operands: []Expr{x}, Parts: []string{fmt.Sprintf("type mismatch: unary '%s' requires numeric operand, got %s", op, kind)}, T: x.Type()}, nil
 	}
-	if x.Type() == TypeNum && op == ast.OpNeg {
-		return fc.split([]Expr{x}, func(v []Expr) Expr {
-			return ToNum{X: Unary{Op: ast.OpNeg, X: asInt(v[0]), T: TypeInt}}
-		}, func(v []Expr) Expr {
-			return ToNum{X: Unary{Op: ast.OpNeg, X: asReal(v[0]), T: TypeReal}}
-		}, TypeNum), nil
-	}
 	if op == ast.OpNeg && x.Type() == TypeReal {
 		return fc.rationalNeg(x), nil
 	}
@@ -1910,6 +1903,23 @@ func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Ar
 		}
 	}
 	for i, a := range args {
+		// A Rational function reads the exact comparison value of a bound
+		// Real. Do not project it to binary64 if that changes its value.
+		if strings.HasPrefix(fqn, "RationalFunctions::") && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal) {
+			if a.Value.Type() == TypeReal {
+				if fc.exactness(a.Value) == exactRational {
+					return nil, fc.unsupported(fqn + " over a Rational binary64 does not hold exactly")
+				}
+				args[i].Value = exactWiden(a.Value)
+				continue
+			}
+			v, err := fc.coerce(a.Value, TypeNum, "argument for "+fqn)
+			if err != nil {
+				return nil, err
+			}
+			args[i].Value = LibCall{Op: LibRatArg, Args: []Arg{{Value: v}}}
+			continue
+		}
 		if args[i].Value, err = fc.coerce(a.Value, op.Operands()[a.Param], fmt.Sprintf("argument for %s of %s", params[a.Param], fqn)); err != nil {
 			return nil, err
 		}
