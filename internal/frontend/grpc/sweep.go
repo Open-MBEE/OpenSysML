@@ -232,7 +232,7 @@ func (v *verifyContext) sweepValue(val *pb.Value, what string) (runtime.Value, *
 	if err := v.service.requireValueCapabilities(val); err != nil {
 		return runtime.Value{}, nil, err
 	}
-	out, err := protoconv.ProtoToRuntimeValueWith(v.runtime, val, v.cached.Index, v.sem(), v.cached.SymbolContext())
+	out, err := v.cached.protoToRuntimeValue(v.runtime, val, v.sem())
 	if err != nil {
 		return runtime.Value{}, &pb.RunSweepResponse{
 			Error:         fmt.Sprintf("sweep %s could not be read: %v", what, err),
