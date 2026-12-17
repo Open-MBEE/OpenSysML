@@ -31,11 +31,22 @@ func (s *Session) setSchedule(policy runtime.SchedulePolicy) error {
 	return nil
 }
 
+// ParseSchedule reads a policy spelling as runtime.ParseSchedulePolicy does,
+// once the session's file guard has passed the witness file a replay names.
+func (s *Session) ParseSchedule(spelling string) (runtime.SchedulePolicy, error) {
+	if file, names := runtime.ReplayFile(spelling); names {
+		if err := s.guardFile(file, false); err != nil {
+			return runtime.SchedulePolicy{}, &runtime.SchedulePolicyError{Spelling: spelling, Reason: err.Error()}
+		}
+	}
+	return runtime.ParseSchedulePolicy(spelling)
+}
+
 // doSchedule shows the scheduling policy, or sets it when one is named. An
 // `explore` policy is refused: the prompt's debuggers step one run at a time.
 func (s *Session) doSchedule(args []string) []string {
 	if len(args) > 0 {
-		policy, err := runtime.ParseSchedulePolicy(args[0])
+		policy, err := s.ParseSchedule(args[0])
 		if err != nil {
 			return []string{errPrefix + err.Error()}
 		}
