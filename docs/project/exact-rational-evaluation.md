@@ -149,7 +149,9 @@ nothing about KerML Rationals and were not consulted.
   An exact operand may convert to binary64 infinity even when the operation's
   result is finite: division by such an operand yields zero for a finite Real
   numerator. The recheck models the exact overflow threshold and does not use
-  overflowing conversions as finite rounding bounds.
+  overflowing conversions as finite rounding bounds. For every operand except
+  a divisor, conversion must be finite whenever evaluation reaches the operation.
+  Short-circuited operations impose no such requirement.
 - **Compiled calcs** (`internal/translate/codegen/rational.go`, `sysml -compile`). Compiled code
   holds numbers as `int64` and binary64, so it compiles exact Rational arithmetic only where one
   binary64 rounding gives the exact answer: constants are folded exactly, a single operation over

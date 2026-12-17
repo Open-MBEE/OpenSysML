@@ -76,6 +76,12 @@ func (q *Query) RoundingSound() *Query {
 		}
 	}
 
+	for _, guard := range rw.finite {
+		assertions = append(assertions, Assertion{
+			Term: guard,
+			From: Provenance{Kind: q.Kind, Element: q.Element, Condition: "rounding", Role: RoleDefined},
+		})
+	}
 	doubles := rw.doubles(q)
 	for _, site := range rw.order {
 		axioms := site.axioms(doubles, q)
@@ -287,6 +293,7 @@ type roundingRewrite struct {
 	pins     map[*Var]*Term
 	order    []*roundingSite
 	literals []*Term
+	finite   []*Term
 }
 
 // rewrite returns the term's rounding-sound form under evaluation condition e:
@@ -331,6 +338,10 @@ func (r *roundingRewrite) rewrite(t, e *Term) *Term {
 	}
 	if (t.Op == OpAdd || t.Op == OpSub || t.Op == OpMul || t.Op == OpDiv) && t.Sort.Kind == SortReal && t.Binary64() {
 		left, right := r.double(t.Args[0], e), r.double(t.Args[1], e)
+		r.requireFinite(left, e)
+		if t.Op != OpDiv {
+			r.requireFinite(right, e)
+		}
 		term := Binary(t.Op, Real, left.value, right.value)
 		if t.Op == OpDiv && right.infinite != nil {
 			// No other operation with an infinite operand yields a finite
@@ -352,6 +363,14 @@ func (r *roundingRewrite) rewrite(t, e *Term) *Term {
 // On an overflowing path value is only an SMT placeholder, never a double.
 type roundingOperand struct {
 	value, infinite *Term
+}
+
+// Only a divisor can convert to infinity and still yield a finite result.
+// A skipped operation places no restriction on its operands.
+func (r *roundingRewrite) requireFinite(arg roundingOperand, e *Term) {
+	if arg.infinite != nil {
+		r.finite = append(r.finite, Not(and(e, arg.infinite)))
+	}
 }
 
 // double is an operand of binary64 arithmetic as the evaluator holds it: a

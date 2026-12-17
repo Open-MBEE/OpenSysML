@@ -691,6 +691,8 @@ func TestRoundingSoundInfiniteDivisor(t *testing.T) {
             attribute x : Real = 1.0;
             attribute i : Integer;
             attribute flag : Boolean;
+            assert constraint products { x * i != i * x }
+            assert constraint skipped { i > 0 and x / i == 0.0 and (i > 0 or x * 2.0e308 > 0.0) }
             assert constraint positive { x / 2.0e308 == 0.0 }
             assert constraint negative { x / -2.0e308 == 0.0 }
             assert constraint expression { x / (1.0e308 + 1.0e308) == 0.0 }
@@ -713,6 +715,7 @@ func TestRoundingSoundInfiniteDivisor(t *testing.T) {
 		witness, proved bool
 	}{
 		{"positive", true, false}, {"negative", true, false}, {"expression", true, false}, {"variable", true, false}, {"conditional", true, false},
+		{"products", false, true}, {"skipped", true, false},
 		{"finite", false, true}, {"exactFirst", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
