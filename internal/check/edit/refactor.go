@@ -104,9 +104,9 @@ func (rl *relocation) landed(o int) int {
 	return shifted
 }
 
-// referencesIn resolves every name written under root, a document of the model
-// as it stands, to the element each of its segments reaches.
-func referencesIn(r *resolve.Resolver, root *ast.RootNamespace, rootScope *symbols.Scope) []reference {
+// referencesIn resolves every name written under root, the tree of the model's
+// document doc as it stands, to the element each of its segments reaches.
+func referencesIn(r *resolve.Resolver, doc string, root *ast.RootNamespace, rootScope *symbols.Scope) []reference {
 	seen := map[*ast.QualifiedName]bool{}
 	var out []reference
 	for _, ref := range resolve.References(root, rootScope) {
@@ -119,7 +119,7 @@ func referencesIn(r *resolve.Resolver, root *ast.RootNamespace, rootScope *symbo
 		resolved := false
 		for part, seg := range ref.QN.Parts {
 			sym, ok := r.PartSymbol(ref.QN, part)
-			if !ok || seg.Span == sym.NameSpan {
+			if !ok || isDeclaration(doc, seg.Span, sym) {
 				continue
 			}
 			reached[part], resolved = sym, true
@@ -143,7 +143,7 @@ func (m Model) kept(i int, op Operation, verb string, rl *relocation) error {
 	before := make(map[string][]reference, len(docs))
 	for _, doc := range docs {
 		if root, scope, ok := m.documentRoot(doc); ok {
-			before[doc] = referencesIn(r, root, scope)
+			before[doc] = referencesIn(r, doc, root, scope)
 		}
 	}
 	if m.reindex == nil {
@@ -533,7 +533,7 @@ func (m Model) onlyUsage(i int, op Operation, sym *symbols.Symbol) (*ast.Usage, 
 		if !ok {
 			continue
 		}
-		for _, ref := range referencesIn(r, root, scope) {
+		for _, ref := range referencesIn(r, doc, root, scope) {
 			for part, reached := range ref.reached {
 				if !symbols.SameElement(reached, sym) {
 					continue

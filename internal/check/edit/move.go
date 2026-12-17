@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
@@ -284,11 +285,13 @@ func (m Model) carried(remove source.Span, declOffset int, indent string) carrie
 		if blank(l) {
 			continue
 		}
+		// A line a string literal runs onto is part of its value and is carried as written.
+		literal := m.inString(l.start)
 		strip := 0
-		for strip < base && l.start+strip < l.end && (content[l.start+strip] == ' ' || content[l.start+strip] == '\t') {
+		for !literal && strip < base && l.start+strip < l.end && (content[l.start+strip] == ' ' || content[l.start+strip] == '\t') {
 			strip++
 		}
-		if k > first {
+		if k > first && !literal {
 			b.WriteString(indent)
 		}
 		for o := l.start + strip; o < l.end; o++ {
@@ -297,6 +300,13 @@ func (m Model) carried(remove source.Span, declOffset int, indent string) carrie
 		}
 	}
 	return carried{text: b.String(), at: at}
+}
+
+// inString reports whether offset lies inside a string literal, after its opening quote.
+func (m Model) inString(offset int) bool {
+	tokens := m.tokenData().tokens
+	k := sort.Search(len(tokens), func(k int) bool { return tokens[k].Span.End() > offset })
+	return k < len(tokens) && tokens[k].Kind == lexer.String && tokens[k].Span.Offset < offset
 }
 
 // reference is one name of the source before the move with, per segment, the
@@ -314,7 +324,7 @@ func (mv *mover) referencesBefore() []reference {
 	if rootScope == nil {
 		return nil
 	}
-	return referencesIn(r, m.Root, rootScope)
+	return referencesIn(r, m.Source.Name(), m.Root, rootScope)
 }
 
 // placed is a segment of a name in the moved source.

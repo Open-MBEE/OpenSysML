@@ -130,6 +130,8 @@ func TestInlineDefinitionForms(t *testing.T) {
 			"package P {\n    part e { part x; } // c\n}\n"},
 		{"qualified generals into another namespace", "package P {\n    private part def E :> Q::A, Q::B { part x; }\n    package Q { part def A; part def B; }\n    package R { part e : E [3]; }\n}\n", "P::E",
 			"package P {\n    package Q { part def A; part def B; }\n    package R { part e : Q::A, Q::B [3] { part x; } }\n}\n"},
+		{"string running over lines", "package P {\n    part def E {\n        attribute s = \"a\n  b\";\n    }\n    package R {\n        part e : E;\n    }\n}\n", "P::E",
+			"package P {\n    package R {\n        part e {\n            attribute s = \"a\n  b\";\n        }\n    }\n}\n"},
 		{"parallel state", "package P {\n    state def S parallel {\n        state a;\n    }\n    state s : S;\n}\n", "P::S",
 			"package P {\n    state s parallel {\n        state a;\n    }\n}\n"},
 	}
@@ -209,5 +211,19 @@ func TestDefinitionKindFollowsTheLanguage(t *testing.T) {
 		if _, ok := m.definitionKind(keyword); ok != want {
 			t.Errorf("definitionKind(%q) = %v, want %v", keyword, ok, want)
 		}
+	}
+}
+
+// A usage of another document at the byte range the definition's own name has in this one is a reference.
+func TestInlineDefinitionSeesAReferenceAtTheDeclarationsOffsets(t *testing.T) {
+	siblings := map[string]string{"other.sysml": "package O{\n    part o:P::E;\n}\n"}
+	m := loadEditableWorkspace(t, "refactor.sysml", "package P {\n    part def E;\n    part e : E;\n}\n", siblings)
+	if a, b := strings.Index(string(m.Source.Bytes()), "E;"), strings.Index(siblings["other.sysml"], "E;"); a != b {
+		t.Fatalf("fixture: the name is at %d and the other document's reference at %d", a, b)
+	}
+	_, err := Apply(m, []Operation{InlineDefinition("P::E")})
+	refusal := editError(t, err)
+	if refusal.Failure != FailureIllegalKind || !strings.Contains(refusal.Message, "is named in 2 places") {
+		t.Fatalf("refusal = %s %q, want the reference of other.sysml counted", refusal.Failure, refusal.Message)
 	}
 }
