@@ -636,3 +636,69 @@ type EntryTransition struct {
 	Scope      ScopeRef   `json:"scope,omitempty"`
 	SourceText string     `json:"sourceText,omitempty"`
 }
+
+// Model is the behaviors of one model in closed form, over tables they share, with the
+// shape of every element those tables name.
+type Model struct {
+	Version     int       `json:"version"`
+	Elements    []Element `json:"elements"`
+	Scopes      []Scope   `json:"scopes"`
+	Expressions [][]Expr  `json:"expressions"`
+	Flows       []Flow    `json:"flows"`
+	Shapes      []Shape   `json:"shapes"`
+	Units       []Unit    `json:"behaviors"`
+}
+
+// Unit is one behavior of a model: an action, which runs the flow Root names, or a state
+// machine, which runs Machine. Invalid is the error it failed to lower with, in place of either.
+type Unit struct {
+	Element ElementRef `json:"element"`
+	Kind    string     `json:"kind"`
+	Root    FlowRef    `json:"root,omitempty"`
+	Machine *Machine   `json:"machine,omitempty"`
+	Invalid string     `json:"invalid,omitempty"`
+}
+
+// Shape is what an object of an element holds: its effective features, own and inherited
+// less the redefined, in the order an object lays them out.
+type Shape struct {
+	Element  ElementRef     `json:"element"`
+	Features []ShapeFeature `json:"features"`
+}
+
+// ShapeFeature is one feature of a shape.
+type ShapeFeature struct {
+	Name    string     `json:"name,omitempty"`
+	Element ElementRef `json:"element,omitempty"`
+	// Owner is the type that declares the feature, which may be a general of the shape's element.
+	Owner        ElementRef `json:"owner,omitempty"`
+	Type         ElementRef `json:"type,omitempty"`
+	Multiplicity Range      `json:"multiplicity"`
+	// MultiplicityDefaulted says the feature states and inherits no multiplicity.
+	MultiplicityDefaulted bool `json:"multiplicityDefaulted,omitempty"`
+	// Value is the value the feature states or inherits, ValueElement the feature it was
+	// written on and ValueScope the scope its names resolve in. ValueIsDefault and
+	// ValueIsInitial are the `default` and the `:=` of its operator.
+	Value          *ExprRef   `json:"value,omitempty"`
+	ValueElement   ElementRef `json:"valueElement,omitempty"`
+	ValueScope     ScopeRef   `json:"valueScope,omitempty"`
+	ValueIsDefault bool       `json:"valueIsDefault,omitempty"`
+	ValueIsInitial bool       `json:"valueIsInitial,omitempty"`
+	HoldsSet       bool       `json:"holdsSet,omitempty"`
+	Unique         bool       `json:"unique,omitempty"`
+	// YieldsToBinding says the value holds unless a holder of the object binds the feature.
+	YieldsToBinding bool `json:"yieldsToBinding,omitempty"`
+}
+
+// Range is an effective multiplicity.
+type Range struct {
+	Lower Bound `json:"lower"`
+	Upper Bound `json:"upper"`
+}
+
+// Bound is one bound of a multiplicity: a count, no limit, or one only a run can tell.
+type Bound struct {
+	Value    int64 `json:"value,omitempty"`
+	Infinite bool  `json:"infinite,omitempty"`
+	Known    bool  `json:"known,omitempty"`
+}
