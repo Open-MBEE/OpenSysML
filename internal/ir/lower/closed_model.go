@@ -140,10 +140,8 @@ func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Sh
 	return model, c.symbols, nil
 }
 
-// content writes the shape, the relations, the traits and the ends of each element in the order the element
-// table gained it. Either names elements of its own, a shape states values, and a flow or
-// an expression written for one names more, so it writes flows, expressions and content
-// until none is left.
+// content writes the shape, relations, traits and ends of each element in table order,
+// then the flows and expressions those name, until none is left.
 func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Relations, traits []bir.Traits, connectors []bir.Connector) {
 	related, _ := source.(Content)
 	for done := 0; ; {

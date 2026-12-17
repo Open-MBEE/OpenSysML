@@ -293,9 +293,8 @@ const closedConnectorsSrc = `package T {
 	}
 }`
 
-// A decoded model states the ends each connector usage attaches: the end feature a
-// position occupies, what it reads and where, an index apart from what it selects from,
-// and the ends of the usage a connector redefines when it declares none.
+// A decoded model states the ends each connector usage attaches, an index apart from
+// what it selects from, and those of the usage it redefines when it declares none.
 func TestClosedModelStatesTheEndsOfItsConnectors(t *testing.T) {
 	ctx, scope := documentContextOver(t, closedConnectorsSrc)
 	model, err := ctx.ClosedModel(scope)

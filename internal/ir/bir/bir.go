@@ -727,9 +727,8 @@ type Traits struct {
 	Unions []ElementRef `json:"unions,omitempty"`
 }
 
-// Connector is the ends an object of a connector usage attaches: those of its `connect`
-// clause or its body, of a binding, or of a flow's `from` and `to`; those of the usage it
-// redefines when it declares none of its own.
+// Connector is the ends an object of a connector usage, a binding or a flow attaches:
+// its own, or those of the usage it redefines when it declares none.
 type Connector struct {
 	Element ElementRef `json:"element"`
 	// Scope is where the ends read the features they name: that of the usage declaring them.
@@ -748,8 +747,7 @@ type End struct {
 	Feature  ElementRef `json:"feature,omitempty"`
 	Declared ElementRef `json:"declared,omitempty"`
 	// Attachment reads the feature the end attaches to; absent for an end naming none.
-	// Index selects one element of it for an indexed end, which then holds what Selection,
-	// the whole indexed read, gives.
+	// An indexed end holds what Selection, the whole read, gives, Index being its position.
 	Attachment *ExprRef `json:"attachment,omitempty"`
 	Index      *ExprRef `json:"index,omitempty"`
 	Selection  *ExprRef `json:"selection,omitempty"`
