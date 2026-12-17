@@ -934,7 +934,15 @@ func (ctx *Context) judgeConditions(check conditionCheck, conds []Condition) (co
 			}
 			continue
 		}
-		holds, err := ctx.conditionHolds(activation, cond, check.featuresAt(ctx, cond.writtenIn(), features), self, check.occurrence, check.frames, check.bindingsAt(ctx, cond.writtenIn()), check.isRequirementCheck())
+		holds, err := ctx.conditionHoldsAt(cond, conditionReading{
+			activation:  activation,
+			features:    check.featuresAt(ctx, cond.writtenIn(), features),
+			self:        self,
+			occurrence:  check.occurrence,
+			frames:      check.frames,
+			bindings:    check.bindingsAt(ctx, cond.writtenIn()),
+			requirement: check.isRequirementCheck(),
+		})
 		if err != nil {
 			return conditionVerdict{}, fmt.Errorf("%s %s: %s evaluation failed: %w", check.kind, check.name(), check.what, err)
 		}
@@ -1729,12 +1737,6 @@ func (ctx *Context) definitionOf(sym *symbols.Symbol) *symbols.Symbol {
 	return sym
 }
 
-// conditionHolds evaluates one condition: an expression, or a group that holds
-// when all of its conditions hold. Its negation, if any, is applied last.
-func (ctx *Context) conditionHolds(activation int64, cond Condition, features map[string]scopedExpr, self, occurrence *Instance, frames []frame, bindings frame, requirement bool) (bool, error) {
-	return ctx.conditionHoldsAt(cond, conditionReading{activation: activation, features: features, self: self, occurrence: occurrence, frames: frames, bindings: bindings, requirement: requirement})
-}
-
 // conditionReading is what one condition is read in: the features it may name, the object it is judged
 // on, and the frames read, innermost last — frames, bindings, then the frame the body's steps left.
 type conditionReading struct {
@@ -1766,9 +1768,8 @@ func (env conditionReading) evalContext(ctx *Context, scope *symbols.Scope) *Eva
 	return ec
 }
 
-// conditionHoldsAt is conditionHolds evaluated in the state env.stepFrame left when
-// the body's statements ran — innermost of the frames read. A condition stating
-// steps runs them first, replacing the step frame for the group that follows them.
+// conditionHoldsAt evaluates one condition, an expression or a group holding when all its conditions do, negation
+// last, in the state env.stepFrame left: a condition stating steps runs them first, replacing that frame for its group.
 func (ctx *Context) conditionHoldsAt(cond Condition, env conditionReading) (bool, error) {
 	if env.stepFrame != nil && (len(cond.Constraints) > 0 || cond.Steps != nil) {
 		// A nested body is its own performance: the outer body's step frame

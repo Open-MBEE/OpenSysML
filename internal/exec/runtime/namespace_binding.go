@@ -647,47 +647,15 @@ func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, na
 			continue
 		}
 		if class, _ := ctx.namespaceClassMember(end.member); class != nil && ctx.namespaceChainReads[class] {
-			// A lower bound the model leaves unknown requires no count of the class, and an
-			// infinite one no finite value can meet.
-			var lower int64
-			if bound := fv.Feature.Multiplicity.Lower; bound.Known {
-				if bound.Infinite {
-					return false, fmt.Errorf("%w for feature %q: a lower bound of * requires no finite number of values (KerML 1.0 §7.4.12 Multiplicities)", errInfiniteLowerBound, name)
-				}
-				lower = bound.Value
-			}
-			ctx.namespaceChainTakes[class] = max(ctx.namespaceChainTakes[class], lower)
-			return true, nil
+			return ctx.takeNamespaceChainRead(class, fv, name)
 		}
 		val, bound, err := ctx.namespaceBoundValue(end.member)
 		if err != nil || !bound {
 			return false, err
 		}
-		// Valued members can state the class's value in types of their own (1 and 1.0): the end
-		// takes the first it admits that equals its bound member's. Required objects have one form.
-		candidates := []Value{val}
-		if class, _ := ctx.namespaceClassMember(end.member); class != nil && requiredTail(val) == nil {
-			for _, member := range class.members {
-				if own, ok := ctx.namespaceBindings[member]; ok && requiredTail(own) == nil && ctx.equalValues(val, own) {
-					candidates = append(candidates, own)
-				}
-			}
-		}
-		var refused error
-		for _, candidate := range candidates {
-			if err = ctx.checkDefault(inst, fv, name, &candidate, admitDeclared); err == nil {
-				val, err = ctx.holdDeclared(inst, fv, candidate)
-			}
-			if err == nil {
-				refused = nil
-				break
-			}
-			if refused == nil {
-				refused = err
-			}
-		}
-		if refused != nil {
-			return false, fmt.Errorf("%w: %v", errBindingConflict, refused)
+		val, err = inst.holdFirstAdmitted(ctx, fv, name, ctx.namespaceClassCandidates(end.member, val))
+		if err != nil {
+			return false, fmt.Errorf("%w: %v", errBindingConflict, err)
 		}
 		if fv.Feature.Scalar() {
 			fv.Value = val
@@ -698,6 +666,53 @@ func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, na
 		return true, nil
 	}
 	return false, nil
+}
+
+// takeNamespaceChainRead counts fv's lower bound toward the values class is being read for: an unknown
+// bound requires no count of the class, and an infinite one no finite value can meet.
+func (ctx *Context) takeNamespaceChainRead(class *namespaceClass, fv *FeatureValue, name string) (bool, error) {
+	var lower int64
+	if bound := fv.Feature.Multiplicity.Lower; bound.Known {
+		if bound.Infinite {
+			return false, fmt.Errorf("%w for feature %q: a lower bound of * requires no finite number of values (KerML 1.0 §7.4.12 Multiplicities)", errInfiniteLowerBound, name)
+		}
+		lower = bound.Value
+	}
+	ctx.namespaceChainTakes[class] = max(ctx.namespaceChainTakes[class], lower)
+	return true, nil
+}
+
+// namespaceClassCandidates are the forms of val a chain end bound to member may take, val first: valued members
+// can state the class's value in types of their own (1 and 1.0), while a required object has one form.
+func (ctx *Context) namespaceClassCandidates(member *symbols.Symbol, val Value) []Value {
+	candidates := []Value{val}
+	if class, _ := ctx.namespaceClassMember(member); class != nil && requiredTail(val) == nil {
+		for _, member := range class.members {
+			if own, ok := ctx.namespaceBindings[member]; ok && requiredTail(own) == nil && ctx.equalValues(val, own) {
+				candidates = append(candidates, own)
+			}
+		}
+	}
+	return candidates
+}
+
+// holdFirstAdmitted holds the first of candidates fv admits and answers the value held, or
+// the refusal of the first candidate when it admits none.
+func (inst *Instance) holdFirstAdmitted(ctx *Context, fv *FeatureValue, name string, candidates []Value) (Value, error) {
+	var refused error
+	for _, candidate := range candidates {
+		err := ctx.checkDefault(inst, fv, name, &candidate, admitDeclared)
+		if err == nil {
+			var held Value
+			if held, err = ctx.holdDeclared(inst, fv, candidate); err == nil {
+				return held, nil
+			}
+		}
+		if refused == nil {
+			refused = err
+		}
+	}
+	return Value{}, refused
 }
 
 // chainOwnerHeld reports whether inst is an object the chain reaches before its last feature,
