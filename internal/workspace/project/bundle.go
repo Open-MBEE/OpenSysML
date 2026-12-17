@@ -216,7 +216,14 @@ func generateMeta(members map[string][]byte) ([]byte, error) {
 			meta.Metamodel = MetamodelSysML
 		}
 		if IsModelFile(name) {
-			root := parser.New(source.New(name, content)).ParseFile()
+			p := parser.New(source.New(name, content))
+			root := p.ParseFile()
+			// A file cut at the nesting bound was not read to its end, so its index would be partial.
+			for _, d := range p.Diagnostics {
+				if d.Code == parser.CodeNestingTooDeep {
+					return nil, fmt.Errorf("%s nests deeper than the parser reads (%d levels), so its namespaces cannot be indexed", name, parser.MaxNestingDepth)
+				}
+			}
 			for _, declared := range declaredNames(root.Members) {
 				if other, dup := meta.Index[declared]; dup && other != name {
 					return nil, fmt.Errorf("%s and %s both declare %s; a project's namespace is flat (KerML 1.0 §10.3)", other, name, declared)
