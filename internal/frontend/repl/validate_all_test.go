@@ -105,6 +105,27 @@ func TestValidateAllOfAModelAssertingNothing(t *testing.T) {
 	wants(t, run(t, NewSession(), "%validate-all"), "error: no declarations loaded")
 }
 
+// TestValidateAllValidatesEachUnnamedUsage checks that usages declared without a name
+// are each validated as an object of their own, none standing in for another.
+func TestValidateAllValidatesEachUnnamedUsage(t *testing.T) {
+	s := loadSource(t, `package Plant {
+    private import ScalarValues::*;
+    part def Pipe {
+        attribute velocity : Real;
+        assert constraint maxVelocity { velocity <= 3.0 }
+    }
+    part : Pipe { :>> velocity = 1.0; }
+    part : Pipe { :>> velocity = 9.0; }
+}
+`)
+	wantsInOrder(t, run(t, s, "%validate-all"),
+		"✓ assert constraint maxVelocity holds (on Plant::'' ID: 1)",
+		"✗ assert constraint maxVelocity fails (on Plant::'' ID: 2)")
+	if got := WorstStatus(s.ValidateModel("")); got != VerdictFails {
+		t.Errorf("status = %v, want fails", got)
+	}
+}
+
 // TestValidateAllReportsAnUnnamedNestedPartUnvalidated checks that a usage holding a
 // part no name reaches is reported as not wholly validated, not passed over or valid.
 func TestValidateAllReportsAnUnnamedNestedPartUnvalidated(t *testing.T) {

@@ -111,3 +111,23 @@ func TestValidateAllReportsJSON(t *testing.T) {
 		`"subject": "assert constraint maxPressureDrop on Plant::feedwaterPipe"`,
 		`"subject": "Plant::feedwaterPipe"`)
 }
+
+// TestValidateAllOfUnnamedUsages checks that the sweep fails on an unnamed usage's false
+// assertion and is undecided over a nested unnamed part it cannot reach.
+func TestValidateAllOfUnnamedUsages(t *testing.T) {
+	binary := buildCLI(t)
+	const pipe = `    private import ScalarValues::*;
+    part def Pipe {
+        attribute velocity : Real;
+        assert constraint maxVelocity { velocity <= 3.0 }
+    }
+`
+	wantReport(t, check(t, binary, "package Plant {\n"+pipe+`    part : Pipe { :>> velocity = 1.0; }
+    part : Pipe { :>> velocity = 9.0; }
+}
+`, "-validate-all"), 1, "✗ assert constraint maxVelocity fails (on Plant::'' ID: 2)")
+	wantReport(t, check(t, binary, "package Plant {\n"+pipe+`    part def Box;
+    part box : Box { part : Pipe { :>> velocity = 9.0; } }
+}
+`, "-validate-all"), 2, "Not validated: an unnamed part: no feature of the object holds it")
+}

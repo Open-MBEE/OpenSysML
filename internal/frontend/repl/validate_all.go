@@ -72,7 +72,15 @@ func (s *Session) usageVerdicts(ctx *runtime.Context, usage *symbols.Symbol) []V
 	fqn := heldName(usage, ctx.QualifiedName(usage))
 	label := s.declaredName(fqn)
 	inst, made := s.instances[fqn], (*runtime.Instance)(nil)
-	if inst == nil {
+	switch {
+	case !usage.Named():
+		// No name holds an unnamed usage's object, so each is made for this validation.
+		var err error
+		if made, err = ctx.Instantiate(usage); err != nil {
+			return []Verdict{unresolvedVerdict(label, fmt.Sprintf("instantiation of %s failed: %v", label, err))}
+		}
+		inst = made
+	case inst == nil:
 		var err error
 		if made, err = s.materializeUsage(&NotInstantiatedError{Name: label, sym: usage, fqn: fqn}); err != nil {
 			return []Verdict{unresolvedVerdict(label, err.Error())}
