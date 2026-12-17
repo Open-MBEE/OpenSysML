@@ -1,6 +1,7 @@
 package export
 
 import (
+	"cmp"
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"maps"
@@ -307,18 +308,32 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 		for _, operand := range e.operandKeys(read) {
 			as.operand = operand
 			if _, ok := writtenAs[as]; ok {
-				segments[as] = append(segments[as], read)
+				segments[as] = append(segments[as], ref)
 				break
 			}
 		}
 	}
-	for as, refs := range segments {
+	// A segment reads from the segments before it, so the nearer the root the sooner it is spelled.
+	for _, as := range slices.SortedFunc(maps.Keys(segments), func(a, b segmentKey) int {
+		return cmp.Or(cmp.Compare(chainDepth(segments[a][0].Chain), chainDepth(segments[b][0].Chain)),
+			cmp.Compare(a.member, b.member), cmp.Compare(a.operand, b.operand), cmp.Compare(a.name, b.name))
+	}) {
+		refs := slices.Clone(segments[as])
+		for i, ref := range refs {
+			refs[i].Chain = respelled(ref.Chain, chosen)
+			refs[i].QN = refs[i].Chain.Member
+		}
 		for _, key := range writtenAs[as] {
 			segmentChanged, err := e.chooseSegment(key, as.name, refs, previous, names.segments)
 			if err != nil {
 				return nil, false, err
 			}
 			changed = changed || segmentChanged
+			if spelling, ok := names.segments[key]; ok {
+				for _, ref := range segments[as] {
+					chosen[ref.QN] = spelling
+				}
+			}
 		}
 	}
 	return names, changed, nil
@@ -656,10 +671,22 @@ func respelled(chain *ast.FeatureChainExpr, chosen map[*ast.QualifiedName]string
 	return &ast.FeatureChainExpr{Operand: operand, Member: spelledName(qualifiedText(chain.Member))}
 }
 
+// chainDepth is how many segments chain's last one is read after.
+func chainDepth(chain *ast.FeatureChainExpr) int {
+	depth := 1
+	for inner, ok := chain.Operand.(*ast.FeatureChainExpr); ok; inner, ok = inner.Operand.(*ast.FeatureChainExpr) {
+		depth++
+	}
+	return depth
+}
+
 func respelledOperand(node ast.Node, chosen map[*ast.QualifiedName]string) (ast.Node, bool) {
 	switch n := node.(type) {
 	case *ast.FeatureChainExpr:
 		inner := respelled(n, chosen)
+		if spelling, ok := chosen[n.Member]; ok {
+			return &ast.FeatureChainExpr{Operand: inner.Operand, Member: spelledName(spelling)}, true
+		}
 		return inner, inner != n
 	case *ast.IndexExpr:
 		operand, changed := respelledOperand(n.Operand, chosen)
