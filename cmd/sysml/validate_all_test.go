@@ -131,3 +131,23 @@ func TestValidateAllOfUnnamedUsages(t *testing.T) {
 }
 `, "-validate-all"), 2, "Not validated: an unnamed part: no feature of the object holds it")
 }
+
+// TestValidateAllOfBoundUsages checks that the sweep validates the objects a usage binds:
+// a constructed object breaking the assertion fails the run rather than leaving it undecided.
+func TestValidateAllOfBoundUsages(t *testing.T) {
+	binary := buildCLI(t)
+	wantReport(t, check(t, binary, `package Plant {
+    private import ScalarValues::*;
+    part def Pipe {
+        attribute velocity : Real;
+        assert constraint maxVelocity { velocity <= 3.0 }
+    }
+    part made : Pipe = new Pipe(9.0);
+    part good : Pipe { :>> velocity = 1.0; }
+    part both : Pipe[2] = (good, made);
+}
+`, "-validate-all"), 1,
+		"✗ assert constraint maxVelocity fails (on Plant::made ID: 1)",
+		"✓ assert constraint maxVelocity holds (on Plant::both ID: 2)",
+		"✗ assert constraint maxVelocity fails (on Plant::both ID: 1)")
+}

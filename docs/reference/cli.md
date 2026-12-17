@@ -769,7 +769,11 @@ A usage nothing is asserted about — `Plant::tank` above — is passed over rat
 undecided, as naming it with `-validate=Plant::tank` reports it: the sweep asks about the model, and
 such a usage says nothing about it. A definition is not swept on its own, since it names no one
 object; its assertions are checked on each usage typed by it. A usage a package declares without a
-name is validated as an object of its own. A part declared without a name inside a definition or
+name is validated as an object of its own. A usage bound to a value (`part made : Pipe = new Pipe(9.0);`,
+`part both : Pipe[2] = (good, bad);`) or holding several objects (`part three : Pipe[3]`) is validated
+as each object it denotes, one report per object, where `-validate=<object>` validates one object made
+for the usage; one whose objects the model leaves open (`part open : Pipe[1..*];`) is undecided, with
+`denotes <undetermined>, not objects to validate`. A part declared without a name inside a definition or
 another usage is held under no feature of the object, so it cannot be reached: the usage holding it
 is reported with `Not validated: an unnamed part: no feature of the object holds it` and is
 undecided rather than valid, as `-validate=<object>` reports it. `-validate-all=<name>` validates one

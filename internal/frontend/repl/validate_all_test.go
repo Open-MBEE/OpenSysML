@@ -149,3 +149,39 @@ func TestValidateAllReportsAnUnnamedNestedPartUnvalidated(t *testing.T) {
 		t.Errorf("status = %v, want unresolved", got)
 	}
 }
+
+// TestValidateAllValidatesTheObjectsAUsageDenotes checks that a usage binding objects,
+// or holding several, is validated as those objects, not as one made in their place.
+func TestValidateAllValidatesTheObjectsAUsageDenotes(t *testing.T) {
+	s := loadSource(t, `package Plant {
+    private import ScalarValues::*;
+    part def Pipe {
+        attribute velocity : Real;
+        assert constraint maxVelocity { velocity <= 3.0 }
+    }
+    part bad : Pipe { :>> velocity = 9.0; }
+    part good : Pipe { :>> velocity = 1.0; }
+    part same : Pipe = bad;
+    part made : Pipe = new Pipe(9.0);
+    part both : Pipe[2] = (good, bad);
+    part three : Pipe[3] { :>> velocity = 9.0; }
+    part open : Pipe[1..*];
+}
+`)
+	out := run(t, s, "%validate-all")
+	wantsInOrder(t, out,
+		"✗ assert constraint maxVelocity fails (on Plant::bad ID: 1)",
+		"✓ assert constraint maxVelocity holds (on Plant::good ID: 2)",
+		"✗ assert constraint maxVelocity fails (on Plant::same ID: 1)",
+		"✗ assert constraint maxVelocity fails (on Plant::made ID: 3)",
+		"✓ assert constraint maxVelocity holds (on Plant::both ID: 2)",
+		"✗ assert constraint maxVelocity fails (on Plant::both ID: 1)",
+		"✗ assert constraint maxVelocity fails (on Plant::three ID: 4)",
+		"✗ assert constraint maxVelocity fails (on Plant::three ID: 5)",
+		"✗ assert constraint maxVelocity fails (on Plant::three ID: 6)",
+		"Plant::open denotes <undetermined>, not objects to validate",
+	)
+	if got := WorstStatus(s.ValidateModel("")); got != VerdictUnresolved {
+		t.Errorf("status = %v, want unresolved", got)
+	}
+}

@@ -49,6 +49,29 @@ func (ctx *Context) DeclaredObjectUsage(sym *symbols.Symbol) bool {
 	return ok && structureUsage(usage.Kind)
 }
 
+// BoundObjects returns the objects a declared structure usage denotes when they are
+// not one object made of its own: those its value binds, or the several a collection
+// multiplicity holds. Not bound for any other usage; open spells a value the model
+// leaves undetermined or that is no object, of which nothing can be validated.
+func (ctx *Context) BoundObjects(sym *symbols.Symbol) (objs []*Instance, open string, bound bool, err error) {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Value == nil && !ctx.namesObjects(sym) {
+		return nil, "", false, nil
+	}
+	val, err := ctx.EvalDeclaredValue(sym)
+	if err != nil {
+		return nil, "", true, err
+	}
+	for _, elem := range elementsOf(val) {
+		inst, held := ctx.instances[elem.Instance]
+		if elem.Kind != ValInstance || !held {
+			return nil, FormatValue(elem), true, nil
+		}
+		objs = append(objs, inst)
+	}
+	return objs, "", true, nil
+}
+
 // ModelRootNamed is the context sym names, itself or as an alias of one.
 func (ctx *Context) ModelRootNamed(sym *symbols.Symbol) (*symbols.Symbol, bool) {
 	if sym != nil && sym.Kind == symbols.SymbolAlias {

@@ -72,6 +72,25 @@ func (s *Session) usageVerdicts(ctx *runtime.Context, usage *symbols.Symbol) []V
 	fqn := heldName(usage, ctx.QualifiedName(usage))
 	label := s.declaredName(fqn)
 	inst, made := s.instances[fqn], (*runtime.Instance)(nil)
+	if inst == nil || !usage.Named() {
+		// What the usage binds, or the several objects it holds, are the objects it
+		// is about: one made in their place would be validated instead of them.
+		objs, open, bound, err := ctx.BoundObjects(usage)
+		switch {
+		case err != nil:
+			return []Verdict{unresolvedVerdict(label, err.Error())}
+		case open != "":
+			return []Verdict{unresolvedVerdict(label, fmt.Sprintf("%s denotes %s, not objects to validate", label, open))}
+		case bound:
+			var verdicts []Verdict
+			for _, obj := range objs {
+				if of, unasserted := s.instanceVerdicts(label, obj, label, nil); !unasserted {
+					verdicts = append(verdicts, of...)
+				}
+			}
+			return verdicts
+		}
+	}
 	switch {
 	case !usage.Named():
 		// No name holds an unnamed usage's object, so each is made for this validation.
