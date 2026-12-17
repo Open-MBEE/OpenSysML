@@ -5,12 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	modeledit "github.com/Open-MBEE/OpenSysML/internal/check/edit"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/project"
 )
 
 // refactoringList is -rename, -extract-definition and -inline-definition as
@@ -146,6 +148,13 @@ func rewritable(sess *repl.Session, files []string, documents []model.DocumentEd
 	for _, edited := range documents {
 		if bytes.Equal(edited.Original, edited.Content) {
 			continue
+		}
+		// A model read from standard input has no file to write: its rewrite can only be previewed.
+		if edited.Name == project.StdinName && slices.ContainsFunc(files, project.IsStdin) {
+			if dryRun {
+				continue
+			}
+			return errors.New("the model read from standard input has no file to rewrite; preview the rewrite with -dry-run; nothing was written")
 		}
 		if !named[edited.Name] {
 			return fmt.Errorf("%s would be rewritten, and was loaded only because a file given refers to it; name it as well to rewrite it; nothing was written", edited.Name)

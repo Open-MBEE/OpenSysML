@@ -1,7 +1,9 @@
 package main
 
 import (
+	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -187,5 +189,27 @@ func TestRefactoringRewritesOnlyNotationFilesTheRunNamed(t *testing.T) {
 	}
 	if readFile(t, graph) != before || readFile(t, modelPath) != refactorModel || readFile(t, userPath) != refactorUser {
 		t.Error("a refused run changed a file")
+	}
+}
+
+// A model piped in is previewed under -dry-run and, having no file, is not rewritten without it.
+func TestRefactoringPreviewsAModelFromStandardInput(t *testing.T) {
+	binary := buildCLI(t)
+	run := func(args ...string) (int, string) {
+		cmd := exec.Command(binary, append([]string{"-"}, args...)...)
+		cmd.Stdin = strings.NewReader(refactorModel)
+		cmd.Dir = t.TempDir()
+		out, err := cmd.CombinedOutput()
+		var exit *exec.ExitError
+		if err != nil && !errors.As(err, &exit) {
+			t.Fatal(err)
+		}
+		return cmd.ProcessState.ExitCode(), string(out)
+	}
+	if status, out := run("-rename", "P::Vehicle=Car", "-dry-run"); status != exitHolds || !strings.Contains(out, "+++ b/<stdin>") {
+		t.Errorf("previewing a piped model: status %d\n%s", status, out)
+	}
+	if status, out := run("-rename", "P::Vehicle=Car"); status != exitUnevaluable || !strings.Contains(out, "preview the rewrite with -dry-run") {
+		t.Errorf("rewriting a piped model: status %d\n%s", status, out)
 	}
 }
