@@ -5909,18 +5909,7 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 	if name, ok := d.impliedMemberName(term); ok {
 		// Its owner declares it under no name of its own: it is the owner's member of that name,
 		// written as far as no nearer namespace declares the name for another element.
-		_, ownerTerm := d.ownership(term)
-		owner, err := d.referencedElement(ownerTerm.Value)
-		if err != nil {
-			return "", err
-		}
-		spelled := d.spelledName(owner)
-		scope := referenceScope(spelled, owner.qname, el.qname, el.scope)
-		if el == owner && owner.metaclass == mTransition {
-			// A transition's guard is read inside the transition; a flow's ends are read outside it.
-			scope = spelled
-		}
-		return qualifiedNameText(d.unshadowedName(spelled+"::"+naming.Segment(name), scope)), nil
+		return d.impliedReferenceName(term, name, el)
 	}
 	target, err := d.referencedElement(term.Value)
 	if err != nil {
@@ -5978,6 +5967,23 @@ func (d *decoder) bodyLocalName(term rdf.Term) (string, bool) {
 	return name.Value, true
 }
 
+// impliedReferenceName writes the member named name its owner's notation implies as el reads it:
+// through its owner as far as no nearer namespace declares the name for another element.
+func (d *decoder) impliedReferenceName(term rdf.Term, name string, el *element) (string, error) {
+	_, ownerTerm := d.ownership(term)
+	owner, err := d.referencedElement(ownerTerm.Value)
+	if err != nil {
+		return "", err
+	}
+	spelled := d.spelledName(owner)
+	scope := referenceScope(spelled, owner.qname, el.qname, el.scope)
+	if el == owner && owner.metaclass == mTransition {
+		// A transition's guard is read inside the transition; a flow's ends are read outside it.
+		scope = spelled
+	}
+	return qualifiedNameText(d.unshadowedName(spelled+"::"+naming.Segment(name), scope)), nil
+}
+
 // localName is the name a chain segment is written by alone: a feature its body declares, or one
 // the notation of its owner implies.
 func (d *decoder) localName(term rdf.Term) (string, bool) {
@@ -6003,7 +6009,14 @@ func (d *decoder) impliedMemberName(term rdf.Term) (string, bool) {
 	if el, ok := d.byIRI[term.Value]; ok {
 		return name.Value, el.metaclass == mFlowEnd || el.implied && el.owner != nil && el.owner.metaclass == mTransition
 	}
-	return name.Value, d.metaclass(term) == mFlowEnd
+	return name.Value, d.metaclass(term) == mFlowEnd || d.flowEndFeature(term)
+}
+
+// flowEndFeature reports whether term is the feature a flow end owns, which redefines the feature
+// the end names and is read after the end by that name (`f.source.fuelOut`).
+func (d *decoder) flowEndFeature(term rdf.Term) bool {
+	owner, ok := d.graph.Object(term, rdf.SysML+pOwner)
+	return ok && d.metaclass(owner) == mFlowEnd
 }
 
 // memberName renders a chain segment or `first` start, looked up in its operand

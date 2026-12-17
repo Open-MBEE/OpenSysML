@@ -561,6 +561,10 @@ const maxSkippedQualifiers = 8
 func segmentSpellings(name, target string) []string {
 	spellings := []string{name}
 	parts := naming.Segments(target)
+	if last := len(parts) - 1; last >= 0 && naming.PositionalSegment(parts[last]) {
+		// An unnamed element is named through its namespaces by the name it answers to (`f::payload`).
+		parts = append(slices.Clone(parts[:last]), naming.Segment(name))
+	}
 	for _, spelling := range qualifications(parts) {
 		if spelling != name {
 			spellings = append(spellings, spelling)

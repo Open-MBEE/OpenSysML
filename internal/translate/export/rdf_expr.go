@@ -1650,9 +1650,8 @@ func (d *decoder) segmentName(chain, term rdf.Term, in *element) (string, error)
 // segmentNameAfter is segmentName for a segment read after the element operand names, with
 // the element the segment reaches, which the segment after it is read in.
 func (d *decoder) segmentNameAfter(operand string, term rdf.Term, in *element) (text, reached string, err error) {
-	if implied, ok := d.impliedMemberName(term); ok {
-		// A member its owner's notation implies is written by its name alone.
-		return nameText(implied), "", nil
+	if implied, ok, err := d.impliedSegmentName(operand, term, in); ok || err != nil {
+		return implied, "", err
 	}
 	target, name, err := d.namedMember(term)
 	if err != nil {
@@ -1665,6 +1664,31 @@ func (d *decoder) segmentNameAfter(operand string, term rdf.Term, in *element) (
 		}
 	}
 	return nameText(name), target.qname, nil
+}
+
+// impliedSegmentName writes a segment naming a member its owner's notation implies: its name alone
+// after that owner, through the owner (`g.f::source`) after another element, as in reads it at a root.
+func (d *decoder) impliedSegmentName(operand string, term rdf.Term, in *element) (string, bool, error) {
+	name, ok := d.impliedMemberName(term)
+	if !ok {
+		return "", false, nil
+	}
+	if d.flowEndFeature(term) {
+		return nameText(name), true, nil
+	}
+	if operand == "" {
+		text, err := d.impliedReferenceName(term, name, in)
+		return text, err == nil, err
+	}
+	_, ownerTerm := d.ownership(term)
+	owner, err := d.referencedElement(ownerTerm.Value)
+	if err != nil {
+		return "", false, err
+	}
+	if operand == owner.qname {
+		return nameText(name), true, nil
+	}
+	return qualifiedNameText(d.spelledName(owner) + "::" + naming.Segment(name)), true, nil
 }
 
 // chainSegmentNames writes the links of the chain a feature chain expression owns (`c.n` of
@@ -2634,9 +2658,8 @@ func (d *decoder) chainLinkName(term rdf.Term, operand string, in *element) (str
 		}
 		return qualifiedNameText(term.Value), "", nil
 	}
-	if implied, ok := d.impliedMemberName(term); ok {
-		// A member its owner's notation implies is written by its name alone.
-		return nameText(implied), "", nil
+	if implied, ok, err := d.impliedSegmentName(operand, term, in); ok || err != nil {
+		return implied, "", err
 	}
 	target, name, err := d.namedMember(term)
 	if err != nil {
