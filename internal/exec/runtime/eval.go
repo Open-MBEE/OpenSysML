@@ -47,6 +47,9 @@ type EvalContext struct {
 	// inBehaviorBody marks a statement of a behavior body, which reaches the
 	// object performing it only through names that resolve to its features.
 	inBehaviorBody bool
+	// modelRead marks the body of a calc a model-level expression invokes, which is
+	// evaluated for that expression rather than performed (see modelReads).
+	modelRead bool
 	// openInputs marks a member read of a condition, where a declared `in` nothing binds
 	// reads undetermined rather than falling back to the object's same-named feature.
 	openInputs bool
@@ -110,7 +113,7 @@ func (ec *EvalContext) evalIn(scope *symbols.Scope) *EvalContext {
 		ctx: ec.ctx, scope: scope, self: ec.self, frames: ec.frames, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
-		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, valuing: ec.valuing,
+		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
 		openInputs: ec.openInputs, exprs: ec.exprs,
 	}
 }
@@ -229,7 +232,7 @@ func (ec *EvalContext) over(scope *symbols.Scope, frames []frame) *EvalContext {
 		ctx: ec.ctx, scope: scope, self: ec.self, frames: frames, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
-		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, valuing: ec.valuing,
+		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
 		openInputs: ec.openInputs, exprs: ec.exprs,
 	}
 }
@@ -2569,6 +2572,7 @@ func (ec *EvalContext) atSite(shape *loadedCalc, args calcArgs) calcArgs {
 	if shape.restated {
 		args.site = ec.statingSite()
 	}
+	args.modelRead = ec.readsModel()
 	if shape.hosted {
 		args.written = ec.writtenEnv(ec.ctx.calcScope(shape.Sym, shape.Sym, ec.scope), shape.Sym)
 		args.hosting = ec.hostFeatures(enclosingBehavior(shape.Sym))

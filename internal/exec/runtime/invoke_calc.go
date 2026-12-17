@@ -376,6 +376,9 @@ type calcArgs struct {
 	// hosting is the features of that constraint the element being evaluated holds,
 	// which the usage's body reads; nil otherwise.
 	hosting map[string]scopedExpr
+	// modelRead reports an invocation evaluated as no performance, whose body reads
+	// an object only the model stands behind as the invoking expression does.
+	modelRead bool
 }
 
 // InvokeCalc invokes a calculation with the given positional arguments and
@@ -639,7 +642,7 @@ func (ctx *Context) invokeCalcShapeDirect(shape *loadedCalc, args calcArgs, call
 			// A function value closes over its enclosing run alone.
 			stating = statingSite{frames: enclosing}
 		}
-		result, err = ctx.runCalcBody(shape, frame, callerScope, enclosing, stating, args.hosting, occurrence)
+		result, err = ctx.runCalcBody(shape, frame, callerScope, enclosing, stating, args, occurrence)
 	}
 	if ec.trace != nil {
 		if err != nil {
@@ -918,7 +921,7 @@ func (b *calcBinder) bindAt(ctx *Context, i, position int) error {
 // the invocation yields: what the body returned, or, for a body that returns
 // nothing, the calc's designated output feature, evaluated in the invocation's
 // activation, which the caller ends after it.
-func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, callerScope *symbols.Scope, enclosing []frame, site statingSite, hosting map[string]scopedExpr, occurrence *calcOccurrence) (Value, error) {
+func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, callerScope *symbols.Scope, enclosing []frame, site statingSite, args calcArgs, occurrence *calcOccurrence) (Value, error) {
 	self, activation := frame.ec.self, frame.ec.activation
 	frame.host = calcStmtHost{ctx: ctx, shape: shape, self: self, occ: occurrence}
 	frame.env = stmtEnv{
@@ -929,7 +932,7 @@ func (ctx *Context) runCalcBody(shape *loadedCalc, frame *invocationFrame, calle
 	if thisOccurrence == nil {
 		thisOccurrence = frame.host.materializeOccurrence
 	}
-	frame.engine = stmtEngine{ctx: ctx, host: &frame.host, env: &frame.env, activation: activation, frameBuf: frame.engine.frameBuf, thisOccurrence: thisOccurrence, features: ctx.bodyHosting(shape, hosting), exprs: &shape.Exprs}
+	frame.engine = stmtEngine{ctx: ctx, host: &frame.host, env: &frame.env, activation: activation, frameBuf: frame.engine.frameBuf, thisOccurrence: thisOccurrence, features: ctx.bodyHosting(shape, args.hosting), exprs: &shape.Exprs, modelRead: args.modelRead}
 	frame.host.attachPerformances(&frame.engine)
 	result, returned, err := runCalcSteps(&frame.engine, &frame.host, shape.Steps)
 	if err != nil {
