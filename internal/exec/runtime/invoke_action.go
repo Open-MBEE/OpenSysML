@@ -42,6 +42,9 @@ type actionInvocation struct {
 	// scope is the declaration scope of an invocation inherited through step
 	// redefinition; nil uses the owning graph's node scope.
 	scope *symbols.Scope
+	// within are the types whose redefinitions the callee answers to, nearest first:
+	// the running behavior, then the type of the object performing it.
+	within []*symbols.Symbol
 }
 
 // performed is what the invocation performs: the step declaring it, else the callee itself.
@@ -249,7 +252,7 @@ func settleAction(ec *EvalContext, inv actionInvocation, tied []*symbols.Symbol,
 	if sel.Ambiguous || sel.Called() == nil {
 		return nil, ambiguousInvocationError(inv.name(), sel.Tied)
 	}
-	return sel.Called(), nil
+	return ec.ctx.redefiningAction(inv, sel.Called()), nil
 }
 
 // invokeAction runs the action named by inv to completion as a sub-execution of
@@ -271,12 +274,14 @@ func invokeAction(
 	inv actionInvocation,
 	data map[string]Value,
 	self *Instance,
+	running *symbols.Symbol,
 ) (features, outputs map[string]Value, err error) {
 	if callee, resumed, err := popFrame[*calleeFrame](ctx); err != nil {
 		return nil, nil, err
 	} else if resumed {
 		return ctx.runCallee(callee)
 	}
+	inv.within = redefiningTypes(running, self)
 	// Arguments are evaluated as the caller's body is: over its values, performed by self.
 	ec := NewEvalContextIn(ctx, scope, self)
 	ec.inBehaviorBody = true
@@ -291,6 +296,19 @@ func invokeAction(
 		return nil, nil, err
 	}
 	return invokeBoundAction(ctx, inv, sym, arguments, data, performer)
+}
+
+// redefiningTypes are the types whose redefinitions an action performed in a run of
+// running by self answers to.
+func redefiningTypes(running *symbols.Symbol, self *Instance) []*symbols.Symbol {
+	var types []*symbols.Symbol
+	if running != nil {
+		types = append(types, running)
+	}
+	if self != nil && self.Type != nil {
+		types = append(types, self.Type)
+	}
+	return types
 }
 
 // performerOf is the object the callee runs as: for a `part.callee` target, the one
@@ -559,7 +577,26 @@ func actionCandidates(
 	if !ctx.model.semantics.Performable(semantics.PerformsAction, sym) {
 		return nil, nil, fmt.Errorf("%w: %s is not an action (%v)", errNotABehavior, name, sym.Kind)
 	}
-	return sym, nil, nil
+	return ctx.redefiningAction(inv, sym), nil, nil
+}
+
+// redefiningAction is the action the types the invocation runs within have in place of
+// the inherited sym a simple name wrote, by redefining it (KerML §7.3.4.5); else sym.
+func (ctx *Context) redefiningAction(inv actionInvocation, sym *symbols.Symbol) *symbols.Symbol {
+	if inv.chain != nil || len(inv.target.Parts) != 1 {
+		return sym
+	}
+	performable := func(member *symbols.Symbol) bool {
+		return ctx.model.semantics.Performable(semantics.PerformsAction, member)
+	}
+	for _, typ := range inv.within {
+		for b := typ; b != nil; b = enclosingBehavior(b) {
+			if redefiner := ctx.redefinerOfKind(b, sym, performable); redefiner != nil {
+				return redefiner
+			}
+		}
+	}
+	return sym
 }
 
 // performedThrough is the action usage a typed step subsets when its performances are that
