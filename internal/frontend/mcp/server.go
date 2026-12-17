@@ -108,16 +108,16 @@ type Server struct {
 	groups []Group
 	// requests is what ends a tools/call over HTTP whose client hung up.
 	requests liveRequests
-	// mu guards tenants: the protocol server and workspace of each principal other
-	// than the operator's, keyed by guard.Principal.ID and made on its first session.
+	// mu guards tenants: the protocol server, workspace and runtime models of each principal
+	// other than the operator's, keyed by guard.Principal.ID and made on its first session.
 	mu      sync.Mutex
 	tenants map[string]*tenant
 	// closed is set by Close: a workspace still indexing then is shut down, not held.
 	closed bool
 }
 
-// tenant is one principal's protocol server over its own language server
-// workspace, so a document it holds open is no other principal's to read.
+// tenant is one principal's protocol server over its own language server workspace and
+// runtime models, so a document it opens or an object it builds is no other principal's.
 type tenant struct {
 	sdk *sdk.Server
 	lsp *lsptools.Host
@@ -125,8 +125,8 @@ type tenant struct {
 	ready chan struct{}
 }
 
-// MaxPrincipalWorkspaces bounds the principals holding a workspace of their
-// own at once; a further principal's session is refused until the server restarts.
+// MaxPrincipalWorkspaces bounds the principals holding a workspace or runtime
+// cache of their own at once; a further principal's session is refused until the server restarts.
 const MaxPrincipalWorkspaces = 32
 
 // nothingToWait is Prewarmed for a server without the runtime group.
@@ -196,7 +196,7 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 	if ws == nil {
 		ws = s.newWorkspace()
 	}
-	own, err := s.build(ctx, ws)
+	own, err := s.build(ctx, ws, s.runtime)
 	if err != nil {
 		s.Close(ctx)
 		return nil, err
@@ -206,8 +206,8 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 }
 
 // build is a protocol server with the groups' tools registered over the server's
-// runtime service and sessions, and over a language server of its own on ws.
-func (s *Server) build(ctx context.Context, ws *model.Workspace) (*tenant, error) {
+// sessions, the runtime service given and a language server of its own on ws.
+func (s *Server) build(ctx context.Context, ws *model.Workspace, runtime *sysmlgrpc.Service) (*tenant, error) {
 	t := &tenant{sdk: sdk.NewServer(&sdk.Implementation{
 		Name:       "sysml-mcp",
 		Title:      "OpenSysML",
@@ -225,7 +225,7 @@ func (s *Server) build(ctx context.Context, ws *model.Workspace) (*tenant, error
 			t.lsp = host
 			lsptools.Register(t.sdk, host)
 		case GroupRuntime:
-			if err := runtimetools.Register(t.sdk, s.runtime, s.cfg.Root); err != nil {
+			if err := runtimetools.Register(t.sdk, runtime, s.cfg.Root); err != nil {
 				t.close(ctx)
 				return nil, err
 			}
@@ -257,10 +257,10 @@ func operates(p guard.Principal) bool {
 	return p.Source == toolkit.LocalSource || p.Source == guard.SourceStaticToken
 }
 
-// serverFor is the protocol server for p's new session: with the workspace group, one per
-// authenticated principal, made on first use; nil when it cannot be indexed or the bound is met.
+// serverFor is the protocol server for p's new session: with the workspace or runtime group, one
+// per authenticated principal, made on first use; nil when it cannot be built or the bound is met.
 func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
-	if s.lsp == nil || operates(p) {
+	if (s.lsp == nil && s.runtime == nil) || operates(p) {
 		return s.sdk
 	}
 	logger := s.logger
@@ -292,7 +292,7 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 		return t.sdk
 	}
 	// Indexing runs outside the lock, under the request: a client gone stops it.
-	built, err := s.build(ctx, s.newWorkspace())
+	built, err := s.buildFor(ctx)
 	if err == nil && ctx.Err() != nil {
 		built.close(context.WithoutCancel(ctx))
 		err = ctx.Err()
@@ -312,10 +312,27 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	s.mu.Unlock()
 	close(t.ready)
 	if err != nil {
-		logger.Error("refusing a session: the principal's workspace could not be indexed", "principal", p.Subject, "source", p.Source, "error", err)
+		logger.Error("refusing a session: the principal's server could not be built", "principal", p.Subject, "source", p.Source, "error", err)
 		return nil
 	}
 	return t.sdk
+}
+
+// buildFor is build for a further principal: a workspace of its own when the
+// workspace group is served, and runtime models no other principal reads.
+func (s *Server) buildFor(ctx context.Context) (*tenant, error) {
+	var ws *model.Workspace
+	if s.lsp != nil {
+		ws = s.newWorkspace()
+	}
+	runtime := s.runtime
+	if runtime != nil {
+		var err error
+		if runtime, err = runtime.Isolated(); err != nil {
+			return nil, err
+		}
+	}
+	return s.build(ctx, ws, runtime)
 }
 
 // protocolServers are the protocol servers built so far: the operator's, then
