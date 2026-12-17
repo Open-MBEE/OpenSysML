@@ -43,6 +43,35 @@ func TestRefactorExtractsInlinesAndRenamesAcrossSnippets(t *testing.T) {
 	}
 }
 
+// A definition typed as one submission is inlined into a usage typed as the next, and is gone.
+func TestRefactorInlinesAcrossSubmissions(t *testing.T) {
+	s := NewSession()
+	for _, src := range []string{"part def E { part x; }", "part e : E;", "part def F;"} {
+		if errs := errorDiagnostics(s.Submit(src).Diagnostics); len(errs) > 0 {
+			t.Fatalf("model has errors: %v", errs)
+		}
+	}
+	wants(t, run(t, s, "%refactor inline E"), "✓ inlined E into the usage it defines")
+	if got, want := s.text(), "part e { part x; }\npart def F;"; got != want || len(s.snippets) != 2 {
+		t.Errorf("session after inlining = %q in %d submissions, want %q in 2", got, len(s.snippets), want)
+	}
+}
+
+// A renamed root is what its submission declares: typing its old name again adds a declaration.
+func TestRefactorRenameFreesTheOldName(t *testing.T) {
+	s := NewSession()
+	for _, src := range []string{"package P { part def A; }", "part a : P::A;"} {
+		if errs := errorDiagnostics(s.Submit(src).Diagnostics); len(errs) > 0 {
+			t.Fatalf("model has errors: %v", errs)
+		}
+	}
+	wants(t, run(t, s, "%refactor rename P Q"), "✓ renamed P to Q")
+	s.Submit("package P { part z; }")
+	if got, want := s.text(), "package Q { part def A; }\npart a : Q::A;\npackage P { part z; }"; got != want {
+		t.Errorf("session = %q, want %q", got, want)
+	}
+}
+
 func TestRefactorRefusalsLeaveTheModel(t *testing.T) {
 	s := refactorSession(t)
 	before := s.text()
