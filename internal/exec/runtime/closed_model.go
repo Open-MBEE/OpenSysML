@@ -90,6 +90,11 @@ func (ctx *Context) TraitsOf(element *symbols.Symbol) lower.ElementTraits {
 		ConnectorObject: sem.IsConnectorObjectUsage(element),
 		Unions:          sem.UnioningTypes(element),
 	}
+	if out.LiteralOf != nil {
+		if out.LiteralValue = semantics.LiteralValue(element); out.LiteralValue != nil {
+			out.LiteralScope = DeclScope(element)
+		}
+	}
 	if !element.IsFeature() {
 		return out
 	}

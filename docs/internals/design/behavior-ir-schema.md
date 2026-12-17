@@ -162,7 +162,7 @@ by every behavior of the model, and four more.
   sees it, whether it is `abstract`, a `reference`, an `end`, a `parameter` (one a behavior
   owns, a `result`), `held` by an object, a `frame` feature, a `self`, a `connectorObject`,
   an `enumeration` with its `literals` (the unnamed ones included) or a `variation` point with its `variants`, the enumeration it is a
-  `literalOf` and the variation point it is a `variantOf`, a feature's effective `types` and
+  `literalOf` with the `literalValue` it declares and the variation point it is a `variantOf`, a feature's effective `types` and
   the types it `unions`. An element with none of these has no record, and a reader answers
   the empty one for it.
 

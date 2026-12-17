@@ -232,8 +232,20 @@ func TestClosedModelStatesTheTraitsOfItsElements(t *testing.T) {
 	// Unnamed literals are no members, so no variant, and are values of the enumeration all the same.
 	if size := traits("T::Size"); len(size.Literals) != 2 || len(size.Variants) != 0 {
 		t.Errorf("Size has the literals %v and the variants %v, want two unnamed literals", size.Literals, size.Variants)
-	} else if got := reader.Traits(size.Literals[0]); got.LiteralOf != named["T::Size"] {
-		t.Errorf("an unnamed literal of Size has the traits %+v, want Size its enumeration", got)
+	} else {
+		// Each is the value it declares, which tells one unnamed literal from the other.
+		for i, want := range []string{"60.0", "80.0"} {
+			got := reader.Traits(size.Literals[i])
+			if got.LiteralOf != named["T::Size"] || got.LiteralValue == nil || got.LiteralScope == 0 {
+				t.Fatalf("an unnamed literal of Size has the traits %+v, want Size its enumeration and a value", got)
+			}
+			if value := decoded.Expressions[got.LiteralValue.Table-1][got.LiteralValue.ID-1]; value.Text != want {
+				t.Errorf("literal %d of Size is %+v, want %s", i+1, value, want)
+			}
+		}
+	}
+	if got := reader.Traits(mode.Literals[0]); got.LiteralValue != nil {
+		t.Errorf("a literal of Mode, which declares no value, states %+v", got.LiteralValue)
 	}
 	for _, literal := range mode.Variants {
 		if got := reader.Traits(literal); got.LiteralOf != named["T::Mode"] || got.VariantOf != named["T::Mode"] {

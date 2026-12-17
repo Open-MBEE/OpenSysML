@@ -449,6 +449,9 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 		if rec.Empty() {
 			return fmt.Errorf("%w: %s states nothing of its element", ErrMalformed, path)
 		}
+		if rec.LiteralValue != nil && rec.LiteralOf == 0 || (rec.LiteralValue == nil) != (rec.LiteralScope == 0) {
+			return fmt.Errorf("%w: %s states a literal's value of no literal, or without its scope", ErrMalformed, path)
+		}
 		// An entry of a list names an element; none is no entry.
 		for _, list := range []struct {
 			member string
