@@ -1950,6 +1950,11 @@ A usage's `doc` and metadata annotations are part of its body and move with it. 
 operations are the editor's code actions, the prompt's `%refactor` and the `extractDefinition`
 and `inlineDefinition` operations of [`opensysml/applyModelEdit`](lsp.md).
 
+`-fix`, `-rename`, `-extract-definition` and `-inline-definition` are a feature group of the
+default build. The RE build ([`sysml_re`](wasm.md#building)), the browser REPL included,
+leaves the four flags out to stay within its download budget, and refuses them with exit 2;
+its prompt keeps `%refactor`. `-tags sysml_norewrite` leaves out this group alone.
+
 ## Importing data
 
 `-import` sets feature values from a table or JSON file — a spreadsheet export,

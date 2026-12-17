@@ -1,8 +1,11 @@
+//go:build !sysml_re && !sysml_norewrite
+
 package main
 
 import (
 	"bytes"
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"slices"
@@ -14,6 +17,28 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/project"
 )
+
+var (
+	fixModel     bool
+	refactorings refactoringList
+)
+
+func init() {
+	rewriteFeature.link(func(fs *flag.FlagSet) {
+		fs.BoolVar(&fixModel, "fix", false, "Rewrite the model files in place with the fix of every diagnostic that has one to apply unprompted — its preferred fix, or its only one — and analyze again until none is left; the lints kept by -enable-lint and -disable-lint are the ones fixed, and -dry-run prints the first round as a diff instead")
+		fs.Var(renameFlag{&refactorings}, "rename", "Rename the element `<element>=<name>` names by qualified name, and every reference to it in the files given, in place; refused when a reference would not survive (repeatable, applied in order with -extract-definition and -inline-definition)")
+		fs.Var(extractFlag{&refactorings}, "extract-definition", "Extract the usage `<usage>[=<name>]` names by qualified name into a definition of its kind, in place: `part engine : A { … }` becomes `part def Engine :> A { … }` followed by `part engine : Engine;`; without a name the definition takes the usage's, capitalized; refused when a reference would no longer reach what it does (repeatable)")
+		fs.Var(inlineFlag{&refactorings}, "inline-definition", "Inline the `<definition>` named by qualified name into the one usage it defines, in place, the inverse of -extract-definition: the usage takes the definition's generals as its types and its body, and the definition is removed; refused when anything else names the definition (repeatable)")
+	})
+}
+
+// runRewrite rewrites the model files as the run's flags ask.
+func runRewrite(files []string) error {
+	if fixModel {
+		return runFix(files)
+	}
+	return runRefactorings(files)
+}
 
 // refactoringList is -rename, -extract-definition and -inline-definition as
 // written: the operations one run applies, in the order they were given.

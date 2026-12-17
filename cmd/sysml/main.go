@@ -150,8 +150,6 @@ var (
 	importDiagramPath        string
 	importView               string
 	dryRun                   bool
-	fixModel                 bool
-	refactorings             refactoringList
 	importStructure          bool
 	drawioLibrary            bool
 	graphsSubject            string
@@ -952,11 +950,7 @@ func runCLI() int {
 		if status := resolveRunBounds(); status != 0 {
 			return status
 		}
-		run := runRefactorings
-		if fixModel {
-			run = runFix
-		}
-		if err := run(args); err != nil {
+		if err := runRewrite(args); err != nil {
 			return fail(err)
 		}
 		return exitHolds
