@@ -179,3 +179,39 @@ func TestSubsettingAnImpliedMemberReadsBackFromTheGraph(t *testing.T) {
 		t.Errorf("the notation written from api-json names an implied feature by its position:\n%s", fromJSON)
 	}
 }
+
+const impliedMemberOwnReads = `package P {
+	attribute def Go;
+	state def Drive {
+		state idle;
+		state moving;
+		transition first idle accept Go if transitionLinkSource != null then moving;
+		transition back first moving accept Go if transitionLinkSource != null do action {
+			ref link :> transitionLink;
+		} then idle;
+	}
+}
+`
+
+// A transition's own guard and effect read the features it implies by their names alone,
+// whether or not the transition is named.
+func TestATransitionReadsItsImpliedMembersBackByName(t *testing.T) {
+	t.Parallel()
+	turtle, err := convert.Convert("m.sysml", []byte(impliedMemberOwnReads), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v", err)
+	}
+	if got := strings.Count(string(back), "if transitionLinkSource != null"); got != 2 {
+		t.Errorf("%d of 2 guards read transitionLinkSource by its name alone:\n%s", got, back)
+	}
+	if !strings.Contains(string(back), "link subsets transitionLink;") {
+		t.Errorf("the effect does not read transitionLink by its name alone:\n%s", back)
+	}
+	if _, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle); err != nil {
+		t.Errorf("the notation written from the graph does not convert again: %v", err)
+	}
+}
