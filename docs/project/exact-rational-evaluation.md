@@ -142,7 +142,10 @@ nothing about KerML Rationals and were not consulted.
   A free Real witness still has to satisfy the query after rounding. If a conditional can
   select operands that switch an arithmetic operation between exact Rational and binary64,
   the rounding recheck does not certify the result; a definitely binary64 operand still
-  permits the recheck.
+  permits the recheck. Literal-guarded conditionals are reduced to their selected branch
+  before classifying and rewriting arithmetic. When both rewritten operands of a
+  rounding site are known literals, the recheck uses their exact arithmetic result
+  rounded once, rather than losing proof coverage to a weaker rounding bound.
 - **Compiled calcs** (`internal/translate/codegen/rational.go`, `sysml -compile`). Compiled code
   holds numbers as `int64` and binary64, so it compiles exact Rational arithmetic only where one
   binary64 rounding gives the exact answer: constants are folded exactly, a single operation over

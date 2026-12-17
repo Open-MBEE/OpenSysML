@@ -3,6 +3,7 @@ package solve
 import (
 	"context"
 	"fmt"
+	"math"
 	"math/big"
 	"strings"
 	"testing"
@@ -559,6 +560,122 @@ func TestRoundingSoundConditionalKindBoundary(t *testing.T) {
 			q := &Query{Vars: []*Var{x, flag}, Assertions: []Assertion{{Term: Binary(OpGe, Bool, tc.term, exact), From: Provenance{Role: RoleRequired}}}}
 			if (q.RoundingSound() != nil) != tc.covered {
 				t.Fatalf("rounding coverage differs from guaranteed kind: %v", tc.covered)
+			}
+		})
+	}
+}
+
+// Literal conditionals do not have a path-dependent kind: neither the kind
+// precheck nor the rounding rewrite may inspect the unselected branch.
+func TestRoundingSoundLiteralConditional(t *testing.T) {
+	solver := requireSolver(t)
+	for _, tc := range []struct{ name, condition string }{
+		{"true selects Real", `(if true ? x else 0.5) + 0 < x`},
+		{"false selects Real", `(if false ? 0.5 else x) + 0 < x`},
+		{"true selects exact", `(if true ? 0.49999999999999999 else x) + 0 != 0.49999999999999999`},
+		{"false selects exact", `(if false ? x else 0.49999999999999999) + 0 != 0.49999999999999999`},
+		{"nested literal guard", `(if (if false ? false else true) ? x else 0.5) + 0 < x`},
+		{"unreachable mixed arithmetic", `(if true ? x else ((if flag ? x else 0.5) + 0)) + 0 < x`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q := constraintQuery(t, constraintSource(`in x : Real; in flag : Boolean; assert constraint { `+tc.condition+` }`), "test::C")
+			result, err := solver.Solve(context.Background(), q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Status != StatusUnsat || !result.RoundingProved {
+				t.Fatalf("status=%s rounding proved=%v; want proved unsat\n%s", result.Status, result.RoundingProved, Script(q))
+			}
+		})
+	}
+}
+
+// Independently compute the binary64 sum and compare it with the exact bound
+// cap. Every pair is exactly equal before rounding, so exact SMT arithmetic
+// alone returns unsat for all 81. Preserve the 44 valid proofs without
+// certifying any of the 37 evaluator-confirmed satisfying assignments.
+func TestRoundingSoundPinnedDecimalSums(t *testing.T) {
+	var src strings.Builder
+	src.WriteString(`package test { private import ScalarValues::*; part def P {`)
+	values := map[string]ModelValue{}
+	for i := 1; i <= 18; i++ {
+		fmt.Fprintf(&src, "attribute d%d : Real = %d.%d;\n", i, i/10, i%10)
+		values[fmt.Sprintf("test::P::d%d", i)] = ModelValue{Kind: SortReal, Number: big.NewRat(int64(i), 10)}
+	}
+	for i := 1; i <= 9; i++ {
+		for j := 1; j <= 9; j++ {
+			fmt.Fprintf(&src, "assert constraint sum%dp%d { d%d + d%d > d%d }\n", i, j, i, j, i+j)
+		}
+	}
+	src.WriteString("}}")
+	ctx, idx := fixture(t, "decimal-sums.sysml", src.String())
+	pins := declaredPins(t, ctx, idx, "test::P")
+	solver := requireSolver(t)
+	positives, validProofs, falseProofs := 0, 0, 0
+	for i := 1; i <= 9; i++ {
+		for j := 1; j <= 9; j++ {
+			name := fmt.Sprintf("sum%dp%d", i, j)
+			x, _ := big.NewRat(int64(i), 10).Float64()
+			y, _ := big.NewRat(int64(j), 10).Float64()
+			want := new(big.Rat).SetFloat64(x+y).Cmp(big.NewRat(int64(i+j), 10)) > 0
+			sym := symbolNamed(t, idx, "test::P::"+name)
+			q, err := ConstraintWith(ctx, sym, sym.OwnerScope, pins)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if ok, why := q.Confirm(values); ok != want {
+				t.Errorf("%s: independent arithmetic wants %v; evaluator confirms %v: %s", name, want, ok, why)
+			}
+			result, err := solver.Solve(context.Background(), q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Status != StatusUnsat {
+				t.Fatalf("%s: exact SMT status %s, want unsat", name, result.Status)
+			}
+			if want {
+				positives++
+				if result.RoundingProved {
+					falseProofs++
+				}
+			} else if result.RoundingProved {
+				validProofs++
+			}
+		}
+	}
+	if positives != 37 || validProofs != 44 || falseProofs != 0 {
+		t.Fatalf("81 pairs: %d witnessed positives, %d valid proofs, %d false proofs; want 37, 44, 0", positives, validProofs, falseProofs)
+	}
+}
+
+// A folded rounding site must agree with hardware binary64 arithmetic,
+// including ties, underflow, and refusal to fold an undefined result.
+func TestRoundingSoundRoundedLiteral(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		op         Op
+		a, b, want float64
+	}{
+		{"addition", OpAdd, 0.1, 0.2, 0.30000000000000004},
+		{"subtraction", OpSub, 1, math.Ldexp(1, -54), 1},
+		{"multiplication", OpMul, 0.1, 0.1, 0.010000000000000002},
+		{"division", OpDiv, 1, 10, 0.1},
+		{"underflow", OpMul, math.SmallestNonzeroFloat64, 0.5, 0},
+		{"overflow", OpMul, math.MaxFloat64, 2, math.Inf(1)},
+		{"zero divisor", OpDiv, 1, 0, math.Inf(1)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := &roundingRewrite{}
+			term := Binary(tc.op, Real, RealTerm(new(big.Rat).SetFloat64(tc.a)), RealTerm(new(big.Rat).SetFloat64(tc.b)))
+			got := r.roundedLiteral(term)
+			if math.IsInf(tc.want, 0) {
+				if got != nil || len(r.literals) != 0 {
+					t.Fatal("undefined or nonfinite result folded")
+				}
+				return
+			}
+			if want := new(big.Rat).SetFloat64(tc.want); got == nil || got.Real.Cmp(want) != 0 || len(r.literals) != 1 {
+				t.Fatalf("folded result %v; want %s", got, want)
 			}
 		})
 	}

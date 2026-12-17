@@ -42,15 +42,18 @@ import (
 // finite sites. NaN cannot arise, and underflow to 0 is covered because 0 is a
 // bound.
 func (q *Query) RoundingSound() *Query {
-	for _, a := range q.Assertions {
+	assertions := make([]Assertion, len(q.Assertions))
+	for i, a := range q.Assertions {
+		a.Term = pruneLiteralConditionals(a.Term)
 		if !knownRoundingKind(a.Term) {
 			return nil
 		}
+		assertions[i] = a
 	}
 	rw := &roundingRewrite{sites: map[string]*roundingSite{}, pins: map[*Var]*Term{}}
 	// A pin can retain a fraction that binary64 does not hold. The pin and
 	// comparisons still denote that fraction; only arithmetic uses its double.
-	for _, a := range q.Assertions {
+	for _, a := range assertions {
 		if a.From.Role != RolePinned || a.Term.Op != OpEq {
 			continue
 		}
@@ -58,19 +61,16 @@ func (q *Query) RoundingSound() *Query {
 		if v.Op != OpVar || !v.Var.Binary64 || value.Op != OpReal {
 			continue
 		}
-		if _, exact := value.Real.Float64(); !exact {
-			rw.pins[v.Var] = value
-		}
+		rw.pins[v.Var] = value
 	}
-	assertions := make([]Assertion, 0, len(q.Assertions))
 	var earlier *Term
-	for _, a := range q.Assertions {
+	for i, a := range assertions {
 		e := earlier
 		if !conditionRole(a.From.Role) {
 			e = BoolTerm(false)
 		}
 		term := rw.rewrite(a.Term, e)
-		assertions = append(assertions, Assertion{Term: term, From: a.From})
+		assertions[i].Term = term
 		if conditionRole(a.From.Role) {
 			earlier = and(earlier, term)
 		}
@@ -104,6 +104,32 @@ func (q *Query) RoundingSound() *Query {
 		Pinned:          q.Pinned,
 		Unread:          q.Unread,
 	}
+}
+
+// pruneLiteralConditionals removes only branches that the evaluator cannot
+// select. Kind classification and rounding rewriting must read the same term:
+// a dead Real branch must not make exact arithmetic round, nor a dead exact
+// branch make binary64 arithmetic appear to have a path-dependent kind.
+func pruneLiteralConditionals(t *Term) *Term {
+	if t.Op == OpIte {
+		cond := pruneLiteralConditionals(t.Args[0])
+		if cond.Op == OpBool {
+			if cond.Bool {
+				return pruneLiteralConditionals(t.Args[1])
+			}
+			return pruneLiteralConditionals(t.Args[2])
+		}
+		return Ite(cond, pruneLiteralConditionals(t.Args[1]), pruneLiteralConditionals(t.Args[2]))
+	}
+	if len(t.Args) == 0 {
+		return t
+	}
+	out := *t
+	out.Args = make([]*Term, len(t.Args))
+	for i, arg := range t.Args {
+		out.Args[i] = pruneLiteralConditionals(arg)
+	}
+	return &out
 }
 
 // knownRoundingKind checks that every arithmetic operation has a fixed numeric
@@ -362,10 +388,47 @@ func (r *roundingRewrite) args(t, e *Term) []*Term {
 	return args
 }
 
-// site returns the variable standing for the rewritten term's rounded result,
-// recording the exact value and the evaluation condition the site occurred
-// under; an already-seen subterm shares its site.
+// roundedLiteral computes a rounding site with two known rational operands
+// exactly, then rounds its result once. A zero divisor or nonfinite result
+// is not folded: the ordinary site's soundness boundary excludes evaluations
+// that do not produce a finite verdict.
+func (r *roundingRewrite) roundedLiteral(t *Term) *Term {
+	if len(t.Args) != 2 || t.Args[0].Op != OpReal || t.Args[1].Op != OpReal {
+		return nil
+	}
+	a, b := t.Args[0].Real, t.Args[1].Real
+	v := new(big.Rat)
+	switch t.Op {
+	case OpAdd:
+		v.Add(a, b)
+	case OpSub:
+		v.Sub(a, b)
+	case OpMul:
+		v.Mul(a, b)
+	case OpDiv:
+		if b.Sign() == 0 {
+			return nil
+		}
+		v.Quo(a, b)
+	default:
+		return nil
+	}
+	f, _ := v.Float64()
+	if math.IsInf(f, 0) {
+		return nil
+	}
+	lit := RealTerm(new(big.Rat).SetFloat64(f))
+	r.literals = append(r.literals, lit)
+	return lit
+}
+
+// site returns the literal or variable standing for the rewritten term's
+// rounded result, recording the exact value and evaluation condition when the
+// result is not already known; an already-seen subterm shares its site.
 func (r *roundingRewrite) site(term, e *Term) *Term {
+	if lit := r.roundedLiteral(term); lit != nil {
+		return lit
+	}
 	key := writeTerm(term)
 	s, ok := r.sites[key]
 	if !ok {
