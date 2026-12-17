@@ -3788,7 +3788,80 @@ func (e *encoder) reference(name *ast.QualifiedName) rdf.Term {
 	if conjugate, ok := e.impliedConjugate(name); ok {
 		return conjugate
 	}
+	if member, ok := e.impliedMember(name); ok {
+		return member
+	}
 	return rdf.String(qualifiedText(name))
+}
+
+// impliedMember links a name to the feature its owner's notation implies (KerML 8.3.3.3.4): a flow's
+// end or the feature it owns, a transition's link or link source, minted under that owner.
+func (e *encoder) impliedMember(name *ast.QualifiedName) (rdf.Term, bool) {
+	sym, ok := e.links[name]
+	if !ok {
+		sym, ok = e.res.PartSymbol(name, len(name.Parts)-1)
+	}
+	if !ok || sym == nil || sym.Named() {
+		return rdf.Term{}, false
+	}
+	if implied, ok := symbols.ImpliedDeclOf(sym); ok {
+		in, owner, ok := e.declaredSubject(implied.Of)
+		if !ok {
+			return rdf.Term{}, false
+		}
+		if i, ok := symbols.ImpliedFlowEndIndex(sym); ok {
+			slot := rdf.ConnectorEndPosition(i)
+			return in.ids.mintedNode(rdf.ExpressionIRI(owner, slot), owner, slot), true
+		}
+		if i, ok := symbols.ImpliedFlowEndFeatureIndex(sym); ok {
+			slot := rdf.ConnectorEndPosition(i)
+			end := in.ids.mintedNode(rdf.ExpressionIRI(owner, slot), owner, slot)
+			return in.ids.mintedNode(rdf.ExpressionIRI(end, "ff"), end, "ff"), true
+		}
+		return rdf.Term{}, false
+	}
+	if sym.Expr == nil || sym.Expr.Owner == nil {
+		return rdf.Term{}, false
+	}
+	var suffix string
+	switch {
+	case sym.Expr.Role == symbols.ExpressionTransitionLink:
+		suffix = transitionLinkSuffix
+	case sym.Expr.Role == symbols.ExpressionTransitionLinkParameter && sym.Expr.Index == 0:
+		suffix = "_" + transitionLinkParameterSlots[0]
+	default:
+		return rdf.Term{}, false
+	}
+	in, owner, ok := e.declaredSubject(sym.Expr.Owner.Decl)
+	if !ok {
+		return rdf.Term{}, false
+	}
+	return in.ids.minted(rdf.IRI(owner.Value+suffix), owner, suffix), true
+}
+
+// declaringEncoderOf is the encoder of the document declaring node: this one, or the sibling of the
+// same model that writes it.
+func (e *encoder) declaringEncoderOf(node ast.Node) *encoder {
+	if node == nil {
+		return nil
+	}
+	if _, here := e.names.FQN[node]; here {
+		return e
+	}
+	return e.model.declaringEncoder(node)
+}
+
+// declaredSubject is the subject the declaration at node is written under, and the encoder writing it.
+func (e *encoder) declaredSubject(node ast.Node) (*encoder, rdf.Term, bool) {
+	in := e.declaringEncoderOf(node)
+	if in == nil {
+		return nil, rdf.Term{}, false
+	}
+	fqn, declared := in.names.FQN[node]
+	if !declared {
+		return nil, rdf.Term{}, false
+	}
+	return in, in.ids.subjectForNode(node, fqn), true
 }
 
 // loopVariableReference links a name to the `for` variable it reads: the ReferenceUsage
@@ -3890,6 +3963,9 @@ func (e *encoder) linked(sym *symbols.Symbol, ok bool) (ast.Node, string, bool) 
 			return nil, "", false
 		}
 	}
+	if payload, fqn, ok := e.statedPayload(sym); ok {
+		return payload, fqn, true
+	}
 	fqn, declared := e.names.FQN[sym.Decl]
 	if !declared {
 		if fqn, ok := e.siblingElement(sym); ok {
@@ -3905,6 +3981,28 @@ func (e *encoder) linked(sym *symbols.Symbol, ok bool) (ast.Node, string, bool) 
 		return nil, "", false
 	}
 	return sym.Decl, fqn, true
+}
+
+// statedPayload is the payload feature `of T` has a flow or message own, which declares no node of
+// its own: the type it states stands for it, under the name the flow gives its members.
+func (e *encoder) statedPayload(sym *symbols.Symbol) (ast.Node, string, bool) {
+	if sym.Named() || !semantics.IsFlowPayload(sym) || sym.OwnerScope == nil {
+		return nil, "", false
+	}
+	flow, ok := sym.OwnerScope.Node().(*ast.Usage)
+	if !ok {
+		return nil, "", false
+	}
+	in := e.declaringEncoderOf(flow)
+	if in == nil {
+		return nil, "", false
+	}
+	payload := in.names.PayloadOf(flow)
+	if payload == nil {
+		return nil, "", false
+	}
+	fqn, declared := in.names.FQN[payload]
+	return payload, fqn, declared
 }
 
 // text is the notation of a node as written, without the trivia its span runs

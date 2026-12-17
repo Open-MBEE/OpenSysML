@@ -183,13 +183,9 @@ func (r *Resolver) ownMembersNamed(scope *symbols.Scope, cur *symbols.Symbol, na
 
 	// A feature cur's notation implies is its member under the name of the library feature it
 	// redefines, in place of that feature (KerML 8.3.3.3.4, 8.3.3.1.10).
-	if len(all) == 0 && r.model != nil && cur.Kind != symbols.SymbolPackage {
-		if implied, ok := r.model.(interface {
-			ImpliedMemberNamed(*symbols.Symbol, string) *symbols.Symbol
-		}); ok {
-			if member := implied.ImpliedMemberNamed(cur, name); member != nil {
-				all = hide.without([]*symbols.Symbol{member})
-			}
+	if len(all) == 0 {
+		if member, ok := r.impliedMember(cur, name, hide); ok {
+			all = []*symbols.Symbol{member}
 		}
 	}
 
@@ -210,6 +206,20 @@ func (r *Resolver) ownMembersNamed(scope *symbols.Scope, cur *symbols.Symbol, na
 		}
 	}
 	return all
+}
+
+// impliedMember is the feature the notation of owner implies under name, the library feature it
+// redefines giving it that name (KerML 8.3.3.3.4), unless hide covers it.
+func (r *Resolver) impliedMember(owner *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	if owner == nil || owner.Kind == symbols.SymbolPackage {
+		return nil, false
+	}
+	implied, ok := r.model.(impliedMemberLookuper)
+	if !ok {
+		return nil, false
+	}
+	member := implied.ImpliedMemberNamed(owner, name)
+	return member, member != nil && !hide.hides(member)
 }
 
 // registeredMembersNamed reads the index for memberFQN, the segment name under cur: settled, the members hide

@@ -1002,7 +1002,7 @@ func (d *decoder) segmentsText(segments []rdf.Term, operand string, in *element)
 			operand = ""
 			continue
 		}
-		if local, ok := d.bodyLocalName(segment); ok {
+		if local, ok := d.localName(segment); ok {
 			parts = append(parts, nameText(local))
 			operand = local
 			continue

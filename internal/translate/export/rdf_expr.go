@@ -1526,7 +1526,7 @@ func (d *decoder) noteSegment(node rdf.Term, parents map[string][]rdf.Term) erro
 			operand = ""
 			continue
 		}
-		if local, ok := d.bodyLocalName(segment); ok {
+		if local, ok := d.localName(segment); ok {
 			// A feature a body or loop head declares is written by its name alone.
 			operand = local
 			continue
@@ -1562,7 +1562,7 @@ func (d *decoder) noteFlowEnd(end rdf.Term) error {
 			operand = ""
 			continue
 		}
-		if local, ok := d.bodyLocalName(segment); ok {
+		if local, ok := d.localName(segment); ok {
 			// A feature a body or loop head declares is written by its name alone.
 			operand = local
 			continue
@@ -1729,7 +1729,7 @@ func (d *decoder) operandElement(chain rdf.Term) string {
 			return ""
 		}
 	}
-	if local, ok := d.bodyLocalName(object); ok {
+	if local, ok := d.localName(object); ok {
 		return local
 	}
 	el, err := d.referencedElement(object.Value)

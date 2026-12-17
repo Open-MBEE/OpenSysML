@@ -64,6 +64,11 @@ type shortNamer interface {
 	NamingFeatureOf(sym *symbols.Symbol) *symbols.Symbol
 }
 
+// impliedMemberLookuper answers the feature a type's notation implies under a name.
+type impliedMemberLookuper interface {
+	ImpliedMemberNamed(owner *symbols.Symbol, name string) *symbols.Symbol
+}
+
 type maskChecker interface {
 	InheritanceMasked(sym, candidate *symbols.Symbol) bool
 	InheritanceMaskedRedefining(sym, candidate *symbols.Symbol) bool

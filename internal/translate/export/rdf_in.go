@@ -5958,6 +5958,34 @@ func (d *decoder) bodyLocalName(term rdf.Term) (string, bool) {
 	return name.Value, true
 }
 
+// localName is the name a chain segment is written by alone: a feature its body declares, or one
+// the notation of its owner implies.
+func (d *decoder) localName(term rdf.Term) (string, bool) {
+	if name, ok := d.bodyLocalName(term); ok {
+		return name, true
+	}
+	return d.impliedMemberName(term)
+}
+
+// impliedMemberName is the name of a feature its owner's notation implies rather than declares (a
+// flow's end, a transition's link), which sysml:name alone states.
+func (d *decoder) impliedMemberName(term rdf.Term) (string, bool) {
+	if !term.IsIRI() {
+		return "", false
+	}
+	if _, declared := d.graph.Object(term, rdf.SysML+pDeclaredName); declared {
+		return "", false
+	}
+	name, ok := d.graph.Object(term, rdf.SysML+pName)
+	if !ok || !name.IsLiteral() || name.Value == "" {
+		return "", false
+	}
+	if el, ok := d.byIRI[term.Value]; ok {
+		return name.Value, el.implied && el.owner != nil && el.owner.metaclass == mTransition
+	}
+	return name.Value, d.metaclass(term) == mFlowEnd
+}
+
 // memberName renders a chain segment or `first` start, looked up in its operand
 // or body: a literal as written, an IRI as its element's own name.
 func (d *decoder) memberName(term rdf.Term) (string, *element, error) {
@@ -6022,10 +6050,16 @@ func (d *decoder) spelledName(el *element) string {
 	return strings.Join(spelled, "::")
 }
 
-// referableName is a name a reference finds el by: the one it answers to, else its short name.
+// referableName is a name a reference finds el by: the one it answers to, else the one an unnamed
+// payload derives from the library feature it redefines, which only sysml:name states, else its short name.
 func (d *decoder) referableName(el *element) (string, bool) {
 	if name, ok := d.effectiveName(el); ok {
 		return name, true
+	}
+	if el.metaclass == mPayloadFeature {
+		if name, ok := d.nameOf(el, rdf.SysML+pName); ok {
+			return name, true
+		}
 	}
 	return d.nameOf(el, rdf.SysML+pDeclaredShortName)
 }
