@@ -449,6 +449,17 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 		if rec.Empty() {
 			return fmt.Errorf("%w: %s states nothing of its element", ErrMalformed, path)
 		}
+		// An entry of a list names an element; none is no entry.
+		for _, list := range []struct {
+			member string
+			refs   []ElementRef
+		}{{"literals", rec.Literals}, {"variants", rec.Variants}, {"types", rec.Types}, {"unions", rec.Unions}} {
+			for i, ref := range list.refs {
+				if err := required(fmt.Sprintf("%s.%s[%d]", path, list.member, i+1), "element", uint32(ref), len(v.elements)); err != nil {
+					return err
+				}
+			}
+		}
 	case *ShapeFeature:
 		if rec.Value == nil && (rec.ValueIsDefault || rec.ValueIsInitial || rec.ValueElement != 0 || rec.ValueScope != 0) {
 			return fmt.Errorf("%w: %s says how a value is written and has none", ErrMalformed, path)
