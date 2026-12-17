@@ -18,8 +18,15 @@ func (fc *funcCompiler) split(operands []Expr, ints, reals func([]Expr) Expr, t 
 	for i, x := range operands {
 		if x.Type() == TypeNum {
 			if _, ok := x.(Var); !ok {
+				held := fc.magnitudeHeld(x)
 				lets = append(lets, Let{Name: fc.temp(TypeNum).Name, Value: x})
 				x = Var{Name: lets[len(lets)-1].Name, T: TypeNum}
+				if held != binary64 {
+					if fc.exactTemps == nil {
+						fc.exactTemps = map[string]exactness{}
+					}
+					fc.exactTemps[lets[len(lets)-1].Name] = held
+				}
 			}
 			nums = append(nums, x.(Var))
 		} else {
@@ -32,6 +39,20 @@ func (fc *funcCompiler) split(operands []Expr, ints, reals func([]Expr) Expr, t 
 		out = Let{Name: lets[i].Name, Value: lets[i].Value, In: out}
 	}
 	return out
+}
+
+// magnitudeHeld is how the interpreter holds the Real a number may be, which
+// only a quantity's magnitude states.
+func (fc *funcCompiler) magnitudeHeld(x Expr) exactness {
+	switch x := x.(type) {
+	case Let:
+		return fc.magnitudeHeld(x.In)
+	case Steps:
+		return fc.magnitudeHeld(x.X)
+	case Mag:
+		return fc.classify(x, false)
+	}
+	return binary64
 }
 
 // asInt is x, an Integer or a number found to hold one, as an Integer.
@@ -60,7 +81,10 @@ func (fc *funcCompiler) numArith(op ast.OperatorKind, l, r Expr) (Expr, error) {
 		}
 		return Binary{Op: op, L: asReal(l), R: asReal(r), T: TypeReal}, nil
 	}
-	reals := func(v []Expr) Expr { return Binary{Op: op, L: asReal(v[0]), R: asReal(v[1]), T: TypeReal} }
+	// A number that is a Real may be one the interpreter holds exactly.
+	reals := func(v []Expr) Expr {
+		return fc.settle(Binary{Op: op, L: asReal(v[0]), R: asReal(v[1]), T: TypeReal}, fc.exactArith)
+	}
 	switch op {
 	case ast.OpDiv:
 		// A quotient of Integers is a Rational.

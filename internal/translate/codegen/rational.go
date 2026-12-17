@@ -89,6 +89,12 @@ func (fc *funcCompiler) classify(x Expr, reached bool) exactness {
 		return fc.classify(x.X, reached)
 	case ToNum:
 		return fc.classify(x.X, reached)
+	case AsQty:
+		return fc.classify(x.X, reached)
+	case Mag:
+		if t := x.X.Type(); t.IsQuantity() && t.Q.Mag != TypeInt {
+			return t.Q.Exact
+		}
 	case NumSplit:
 		return fc.classifyBranches(reached, x.Int, x.Real)
 	case ToOne:
@@ -543,10 +549,18 @@ func mapSplit(x Expr, t Type, f func(Expr) Expr) Expr {
 // settle is exact applied to b, or a run-time refusal naming why it cannot be.
 func (fc *funcCompiler) settle(b Binary, exact func(Binary) (Expr, string)) Expr {
 	x, why := exact(b)
-	if why != "" {
+	if why == "" {
+		return x
+	}
+	if b.Op != ast.OpDiv && b.Op != ast.OpMod {
 		return fc.refuse(why, b.T, b.L, b.R)
 	}
-	return x
+	// A zero divisor fails as the interpreter's does, before the quotient is refused.
+	l, lets := fc.hoist(b.L, nil)
+	r, lets := fc.hoist(b.R, lets)
+	_ = l
+	zero := Refusal{Parts: []string{semantics.ErrDivisionByZero.Error()}, T: b.T}
+	return bound(Cond{C: Binary{Op: ast.OpEq, L: r, R: RealLit{}, T: TypeBool}, Then: zero, Else: fc.refuse(why, b.T), T: b.T}, lets)
 }
 
 // refuse is a run-time failure of type t once operands are evaluated:
