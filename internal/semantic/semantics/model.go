@@ -224,8 +224,8 @@ type Model struct {
 	// bySpecification leaves out the types OpenSysML infers inside collection operations
 	// and the specification does not give; see TypeBySpecification.
 	bySpecification bool
-	// inferredTyping records an answer by such a type; see InferredTyping.
-	inferredTyping bool
+	// inferredAnswers counts the answers by such a type; see InferredAnswers.
+	inferredAnswers int
 	// assumedSupers holds the supertypes a reducer's first parameter is judged under
 	// while its reducer's result is typed (see bodyparam.go).
 	assumedSupers map[*symbols.Symbol]assumedSupertypes
