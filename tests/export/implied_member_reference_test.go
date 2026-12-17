@@ -132,6 +132,14 @@ const impliedMemberSubsets = `package P {
 		message m of Fuel from tank to engine {
 			ref q :> payload;
 		}
+		flow h of Fuel from tank.fuelOut to engine.fuelIn {
+			action a {
+				ref source;
+				alias outer for h::source;
+				ref viaOwner :> h::source;
+				ref own :> source;
+			}
+		}
 	}
 }
 `
@@ -151,6 +159,12 @@ func TestSubsettingAnImpliedMemberReadsBackFromTheGraph(t *testing.T) {
 	for _, subset := range []string{"s subsets source;", "g subsets target;", "r subsets payload;", "q subsets payload;"} {
 		if !strings.Contains(string(back), subset) {
 			t.Errorf("the notation written from the graph does not state %q:\n%s", subset, back)
+		}
+	}
+	// Where a nearer namespace declares the name, the reference is written through the owner.
+	for _, qualified := range []string{"alias outer for h::source;", "viaOwner subsets h::source;", "own subsets source;"} {
+		if !strings.Contains(string(back), qualified) {
+			t.Errorf("the notation written from the graph does not state %q:\n%s", qualified, back)
 		}
 	}
 	interchange, err := convert.Convert("m.sysml", []byte(impliedMemberSubsets), convert.FormatSysML, convert.FormatAPIJSON)

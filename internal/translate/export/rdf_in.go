@@ -5907,19 +5907,16 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 		return qualifiedNameText(written) + "::" + nameText(name), nil
 	}
 	if name, ok := d.impliedMemberName(term); ok {
-		// Its owner declares it under no name of its own: read inside the owner it is the name
-		// alone, and elsewhere the owner's member of that name.
+		// Its owner declares it under no name of its own: it is the owner's member of that name,
+		// written as far as no nearer namespace declares the name for another element.
 		_, ownerTerm := d.ownership(term)
 		owner, err := d.referencedElement(ownerTerm.Value)
 		if err != nil {
 			return "", err
 		}
-		if el.qname == owner.qname || strings.HasPrefix(el.qname, owner.qname+"::") {
-			return nameText(name), nil
-		}
 		spelled := d.spelledName(owner)
-		written := d.unshadowedName(spelled, referenceScope(spelled, owner.qname, el.qname, el.scope))
-		return qualifiedNameText(written) + "::" + nameText(name), nil
+		scope := referenceScope(spelled, owner.qname, el.qname, el.scope)
+		return qualifiedNameText(d.unshadowedName(spelled+"::"+naming.Segment(name), scope)), nil
 	}
 	target, err := d.referencedElement(term.Value)
 	if err != nil {
