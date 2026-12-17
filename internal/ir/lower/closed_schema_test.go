@@ -47,6 +47,7 @@ func TestPublishedSchemaEnumeratesLoweringsWords(t *testing.T) {
 		{"node", "form", nodeForms[FormOther+1:]},
 		{"objectFlow", "kind", []string{flowKindStreaming, flowKindSuccession}},
 		{"feature", "direction", []string{ast.DirIn.String(), ast.DirOut.String(), ast.DirInOut.String()}},
+		{"traits", "direction", []string{ast.DirIn.String(), ast.DirOut.String(), ast.DirInOut.String()}},
 		{"statement", "loop", []string{ast.LoopWhile.String(), ast.LoopUntil.String(), ast.LoopFor.String()}},
 		{"statement", "effect", []string{EffectPerform.String(), EffectAccept.String(), EffectTerminate.String(), EffectStart.String()}},
 		{"statement", "terminates", terminateTargets[:]},

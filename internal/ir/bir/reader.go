@@ -5,6 +5,7 @@ type Reader struct {
 	model     *Model
 	shapes    map[ElementRef]*Shape
 	relations map[ElementRef]*Relations
+	traits    map[ElementRef]*Traits
 	members   map[ElementRef]map[string]ElementRef
 }
 
@@ -14,10 +15,14 @@ func NewReader(model *Model) *Reader {
 		model:     model,
 		shapes:    make(map[ElementRef]*Shape, len(model.Shapes)),
 		relations: make(map[ElementRef]*Relations, len(model.Relations)),
+		traits:    make(map[ElementRef]*Traits, len(model.Traits)),
 		members:   make(map[ElementRef]map[string]ElementRef, len(model.Relations)),
 	}
 	for i := range model.Shapes {
 		r.shapes[model.Shapes[i].Element] = &model.Shapes[i]
+	}
+	for i := range model.Traits {
+		r.traits[model.Traits[i].Element] = &model.Traits[i]
 	}
 	for i := range model.Relations {
 		rec := &model.Relations[i]
@@ -39,6 +44,15 @@ func (r *Reader) Shape(element ElementRef) *Shape { return r.shapes[element] }
 
 // Relations is how element stands to the others; nil for one that is no type or feature.
 func (r *Reader) Relations(element ElementRef) *Relations { return r.relations[element] }
+
+// Traits is what element is declared or classified as; the zero record for an element
+// the model states none for.
+func (r *Reader) Traits(element ElementRef) Traits {
+	if rec := r.traits[element]; rec != nil {
+		return *rec
+	}
+	return Traits{Element: element}
+}
 
 // Supertypes is every element that element specializes, directly or through its
 // generals: breadth first over each one's direct generals in order, each once, element

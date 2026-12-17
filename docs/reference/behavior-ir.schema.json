@@ -1167,6 +1167,13 @@
           },
           "type": "array"
         },
+        "traits": {
+          "description": "What each type and feature the tables name is declared or classified as, in element order; an element with nothing to state has no record.",
+          "items": {
+            "$ref": "#/$defs/traits"
+          },
+          "type": "array"
+        },
         "version": {
           "const": 1,
           "description": "The version of the form; a reader refuses any other."
@@ -1180,6 +1187,7 @@
         "flows",
         "shapes",
         "relations",
+        "traits",
         "behaviors"
       ],
       "type": "object"
@@ -2326,6 +2334,106 @@
         }
       },
       "required": [],
+      "type": "object"
+    },
+    "traits": {
+      "additionalProperties": false,
+      "description": "What a type or a feature is declared or classified as, beside its kind. An element with none of these has no record.",
+      "properties": {
+        "abstract": {
+          "description": "It is declared abstract.",
+          "type": "boolean"
+        },
+        "connectorObject": {
+          "description": "The usage is materialized as a link between the features its ends name.",
+          "type": "boolean"
+        },
+        "direction": {
+          "description": "The feature's direction as its owner sees it; absent for a feature of none.",
+          "enum": [
+            "in",
+            "out",
+            "inout"
+          ],
+          "type": "string"
+        },
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The type or feature the record is of."
+        },
+        "end": {
+          "description": "The feature is an end feature.",
+          "type": "boolean"
+        },
+        "enumeration": {
+          "description": "Its literals are its only values.",
+          "type": "boolean"
+        },
+        "frame": {
+          "description": "A library feature that frames the object rather than describing it, left out of its shape.",
+          "type": "boolean"
+        },
+        "held": {
+          "description": "An object carries a value of the feature, as opposed to a nested type, a calculation or an enumeration.",
+          "type": "boolean"
+        },
+        "literalOf": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The enumeration the element is a literal of."
+        },
+        "ownedParameter": {
+          "description": "A behavior or a step owns the parameter; a port's directed feature is not one.",
+          "type": "boolean"
+        },
+        "parameter": {
+          "description": "The feature is a directed or result parameter of a behavior.",
+          "type": "boolean"
+        },
+        "reference": {
+          "description": "The feature is referential: its values are not parts of its owner.",
+          "type": "boolean"
+        },
+        "result": {
+          "description": "The parameter is an output: an `out` or a result parameter.",
+          "type": "boolean"
+        },
+        "self": {
+          "description": "The feature is a thing's `self`, or restates it.",
+          "type": "boolean"
+        },
+        "types": {
+          "description": "A feature's effective types: those it declares, else those of the features it redefines or subsets, else the base of its kind.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
+        "unions": {
+          "description": "The types it is declared to be the union of.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
+        "variantOf": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The variation point the element is a choice of."
+        },
+        "variants": {
+          "description": "The choices a variation point offers, the literals of an enumeration among them, in member order.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
+        "variation": {
+          "description": "It is a variation point: a variation, or a usage specializing one.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "element"
+      ],
       "type": "object"
     },
     "transition": {

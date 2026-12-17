@@ -647,6 +647,7 @@ type Model struct {
 	Flows       []Flow      `json:"flows"`
 	Shapes      []Shape     `json:"shapes"`
 	Relations   []Relations `json:"relations"`
+	Traits      []Traits    `json:"traits"`
 	Units       []Unit      `json:"behaviors"`
 }
 
@@ -676,6 +677,44 @@ type Relations struct {
 type Member struct {
 	Name    string     `json:"name"`
 	Element ElementRef `json:"element,omitempty"`
+}
+
+// Traits is what a type or a feature is declared or classified as, beside its kind: the
+// answers a run asks of an element itself. An element with none of them has no record.
+type Traits struct {
+	Element ElementRef `json:"element"`
+	// Direction is the feature's direction as its owner sees it: in, out or inout.
+	Direction string `json:"direction,omitempty"`
+	Abstract  bool   `json:"abstract,omitempty"`
+	// Reference says the feature is referential, End that it is an end feature.
+	Reference bool `json:"reference,omitempty"`
+	End       bool `json:"end,omitempty"`
+	// Parameter says it is a directed or result parameter of a behavior, OwnedParameter
+	// that a behavior or a step owns it, Result that it is an output.
+	Parameter      bool `json:"parameter,omitempty"`
+	OwnedParameter bool `json:"ownedParameter,omitempty"`
+	Result         bool `json:"result,omitempty"`
+	// Held says an object carries a value of the feature, Frame that a library feature
+	// frames the object and is left out of its shape, Self that it is a thing's self.
+	Held  bool `json:"held,omitempty"`
+	Frame bool `json:"frame,omitempty"`
+	Self  bool `json:"self,omitempty"`
+	// ConnectorObject says the usage is materialized as a link between what its ends name.
+	ConnectorObject bool `json:"connectorObject,omitempty"`
+	// Enumeration says its literals are its only values; LiteralOf is the enumeration a
+	// literal is one of.
+	Enumeration bool       `json:"enumeration,omitempty"`
+	LiteralOf   ElementRef `json:"literalOf,omitempty"`
+	// Variation says it is a variation point, Variants lists the choices it offers and
+	// VariantOf is the variation point a variant is a choice of.
+	Variation bool         `json:"variation,omitempty"`
+	Variants  []ElementRef `json:"variants,omitempty"`
+	VariantOf ElementRef   `json:"variantOf,omitempty"`
+	// Types is a feature's effective types: those it declares, else those of the features
+	// it redefines or subsets, else the base of its kind.
+	Types []ElementRef `json:"types,omitempty"`
+	// Unions is the types it is declared to be the union of.
+	Unions []ElementRef `json:"unions,omitempty"`
 }
 
 // Unit is one behavior of a model: an action, which runs the flow Root names, or a state

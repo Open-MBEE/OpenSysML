@@ -2933,7 +2933,8 @@ encoder, decoder and digest, the lowering of an action or state machine graph to
 byte-stable over the execution conformance corpus, the form's machine-readable schema, which
 every form of that corpus validates against, and the per-model document, which holds a model's
 behaviors over shared tables with the shape and the relations (what it specializes, references
-and redefines, and its members by name) of every element they name
+and redefines, and its members by name) and the traits (direction, abstractness, variants,
+effective types and the other classifications a run asks) of every element they name
 ([the canonical form](../internals/design/behavior-ir-schema.md)). **Remaining:** the rest of
 the content of the elements a record names (metadata, connector ends, a package's members and
 imports), so that the form is enough to run from; the interpreter entry that

@@ -6,6 +6,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/bir"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
@@ -72,6 +73,36 @@ func (ctx *Context) RelationsOf(element *symbols.Symbol) (lower.ElementRelations
 		}
 	}
 	return out, true
+}
+
+// TraitsOf is what a type or a feature is declared or classified as, as a closed model
+// states it (lower.Content).
+func (ctx *Context) TraitsOf(element *symbols.Symbol) lower.ElementTraits {
+	sem := ctx.model.semantics
+	out := lower.ElementTraits{
+		Abstract:        symbols.IsAbstract(element),
+		Enumeration:     semantics.IsEnumeration(element),
+		LiteralOf:       semantics.EnumerationOwning(element),
+		Variation:       sem.IsVariationFeature(element),
+		Variants:        sem.VariantsOf(element),
+		VariantOf:       sem.VariationPointOwning(element),
+		ConnectorObject: sem.IsConnectorObjectUsage(element),
+		Unions:          sem.UnioningTypes(element),
+	}
+	if !element.IsFeature() {
+		return out
+	}
+	out.Direction = sem.EffectiveDirection(element.Owner(), element)
+	out.Reference = semantics.IsReferenceUsage(element)
+	out.End = semantics.IsEndFeature(element)
+	out.Parameter = semantics.IsParameter(element)
+	out.OwnedParameter = semantics.IsBehaviorParameter(element)
+	out.Result = semantics.IsOutputParameter(element)
+	out.Held = semantics.IsShapeFeature(element)
+	out.Frame = sem.FrameFeature(element)
+	out.Self = sem.IsSelf(element)
+	out.Types = sem.FeatureTypes(element)
+	return out
 }
 
 // ClosedModel is every action and state machine declared under the root scopes, an
