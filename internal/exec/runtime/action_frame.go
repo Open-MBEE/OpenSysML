@@ -671,7 +671,6 @@ func (e *performances) checkMergedTypedInputs(perf *actionFrame) error {
 	if !merged {
 		return nil
 	}
-	inv.within = redefiningTypes(e.behavior, e.self)
 	callee, err := resolveActionSymbol(e.ctx, nodeScope(perf.flow, usage), inv)
 	if err != nil {
 		return err
