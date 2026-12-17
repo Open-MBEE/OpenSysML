@@ -18,7 +18,7 @@ func TestConnectAccessWarnsForLargeJSONOnly(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(original) })
 
 	large := &pb.ParseFileResponse{ModelHash: strings.Repeat("x", 256*1024)}
-	interceptor := connectAccess{}.WrapUnary
+	interceptor := connectLog{}.WrapUnary
 	next := func(_ context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 		return connect.NewResponse(large), nil
 	}

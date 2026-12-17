@@ -11,8 +11,9 @@ import (
 const grpcCommand = "sysml-grpc"
 
 const (
-	envPrefix     = "OPENSYSML_GRPC_"
-	cacheSizeFlag = "cache-size"
+	envPrefix           = "OPENSYSML_GRPC_"
+	cacheSizeFlag       = "cache-size"
+	maxRequestBytesFlag = "max-request-bytes"
 	// cacheSizeEnv bounds the model cache of a service whose command line is
 	// not the caller's to write: a client's private child inherits it.
 	cacheSizeEnv = envPrefix + "CACHE_SIZE"
@@ -51,6 +52,7 @@ type options struct {
 	tlsKey               string
 	serveExternal        string
 	fileRoot             string
+	maxRequestBytes      int
 }
 
 // registerFlags declares the command's flags on fs, so a run, the help and the
@@ -90,6 +92,10 @@ func registerFlags(fs *flag.FlagSet) *options {
 	fs.StringVar(&o.transport, "transport", transportConnect,
 		"Transport to serve: connect (default; gRPC, gRPC-Web and Connect on one port), "+
 			"grpc (grpc-go only), or stdio (an evaluation prototype over stdin/stdout)")
+	fs.IntVar(&o.maxRequestBytes, maxRequestBytesFlag, defaultMaxRequestBytes,
+		"Largest request message -transport connect reads, in bytes, before or after "+
+			"decompression; a larger one is refused with the resource-exhausted status "+
+			"instead of being buffered. -transport grpc keeps grpc-go's 4 MiB")
 	fs.StringVar(&o.corsOrigins, "cors-allowed-origins", "", "Comma-separated exact origins allowed for browser CORS")
 	fs.StringVar(&o.tlsCert, "tls-cert", "", "TLS certificate file for the main server")
 	fs.StringVar(&o.tlsKey, "tls-key", "", "TLS private key file for the main server")
@@ -167,6 +173,11 @@ func doc() usage.Doc {
 					"opt-out is ever implied. /health answers without a token, so probes " +
 					"need none, and -transport stdio binds nothing, so none of this " +
 					"applies to it.",
+				"Under -transport connect a call is admitted or refused on its headers, " +
+					"before any of its body is read, and a request message larger than " +
+					"-max-request-bytes (default 134217728, 128 MiB), on the wire or once " +
+					"decompressed, is refused with the resource-exhausted status rather " +
+					"than buffered.",
 				"Every call is logged at the info level with the peer address, " +
 					"method, protocol, status code, duration and whether it was " +
 					"authenticated; a refused call is logged at the warning level " +

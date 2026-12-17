@@ -280,6 +280,7 @@ _Generated from the diagnostic code registry by `make diagnostics-catalogue`; `m
 | [`framed-concern-membership-owning-type`](#framed-concern-membership-owning-type) | error | `frame` outside a requirement, concern or viewpoint body |
 | [`import-visibility`](#import-visibility) | error | an `import` written without `public`, `private` or `protected` |
 | [`kerml-notation`](#kerml-notation) | error | KerML notation in a SysML file |
+| [`nesting-too-deep`](#nesting-too-deep) | error | members or expressions nested deeper than the parser admits |
 | [`nonstandard-notation`](#nonstandard-notation) | warning | notation OpenSysML reads that no production of the SysML v2 grammar admits |
 | [`objective-membership-owning-type`](#objective-membership-owning-type) | error | `objective` outside a case body |
 | [`requirement-constraint-membership-owning-type`](#requirement-constraint-membership-owning-type) | error | `assume` or `require` outside a requirement or case body |
@@ -365,6 +366,14 @@ Specification: SysML v2 §8.2.2.4 ImportPrefix
 A `.sysml` file uses a KerML production (`namespace`, `featured by`, `class` …) that the SysML v2 grammar does not admit. Move the declaration to a `.kerml` file, or write the SysML form the message names. A `namespace` declaration and a declaration keyword only KerML spells (`class`, `feature`, `connector` …) are errors in either mode; `-strict` promotes the other findings to errors.
 
 Specification: the pinned SysML v2 Xtext grammar
+
+#### `nesting-too-deep`
+
+**error** · Syntax · members or expressions nested deeper than the parser admits
+
+The parser reads nested members and expressions to a fixed depth of 2048 levels, far beyond what a model written by hand or by a tool reaches, so that no input can exhaust its stack. A file nested past that depth is read up to the point the bound is reached and no further, so this is the last syntax finding reported for it. Flatten the nesting, or split the expression into named features.
+
+Specification: an implementation limit; KerML 1.0 §8.2 and SysML v2 §8.2 set no nesting depth
 
 #### `nonstandard-notation`
 

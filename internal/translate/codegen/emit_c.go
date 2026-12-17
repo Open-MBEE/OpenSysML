@@ -819,7 +819,7 @@ func (e *cEmitter) function(fn *Func) {
 	e.result = cType(fn.Result)
 	e.resultRange = fn.ResultRange
 	e.block(fn.Body)
-	e.linef("sysml_fail(\"calc %s completed without returning a value\");", fn.Name)
+	e.linef("sysml_fail(%s);", cString("calc "+fn.Name+" completed without returning a value"))
 	e.indent--
 	e.linef("}")
 	e.raw("\n")
@@ -1369,7 +1369,7 @@ func cOperator(op ast.OperatorKind) string {
 
 // entry emits the public wrapper and, optionally, main.
 func (e *cEmitter) entry(fn *Func, withMain bool) {
-	e.linef("/* %s: returns 0 and stores the result, or 1 with sysml_error set. */", fn.Name)
+	e.linef("/* %s: returns 0 and stores the result, or 1 with sysml_error set. */", cComment(fn.Name))
 	e.linef("const char *sysml_error(void) { return sysml_error_message; }")
 	e.raw("\n")
 	params := cParams(fn)
@@ -1419,7 +1419,7 @@ func (e *cEmitter) entry(fn *Func, withMain bool) {
 	e.linef("}")
 	e.linef("if (bad_repeat || argc != %d) {", len(fn.Params)+1)
 	e.indent++
-	e.linef("fprintf(stderr, \"usage: %%s [--repeat N]%s\\n\", argv[0]);", cUsage(fn))
+	e.linef("fprintf(stderr, \"usage: %%s [--repeat N]%%s\\n\", argv[0], %s);", cString(usage(fn)))
 	e.linef("return 2;")
 	e.indent--
 	e.linef("}")
@@ -1436,14 +1436,14 @@ func (e *cEmitter) entry(fn *Func, withMain bool) {
 		if p.Type == TypeInt {
 			parser = "int"
 		}
-		e.linef("%s %s = sysml_parse_%s(argv[%d], \"%s\");", cType(p.Type), cLocal(p.Name), parser, i+1, p.Name)
+		e.linef("%s %s = sysml_parse_%s(argv[%d], %s);", cType(p.Type), cLocal(p.Name), parser, i+1, cString(p.Name))
 	}
 	e.linef("%s result = %s;", cType(fn.Result), cZero(fn.Result))
 	e.linef("for (long long i = 0; i < repeat; i++) {")
 	e.indent++
 	e.linef("if (sysml_run(%s)) {", strings.Join(append(args, "&result"), ", "))
 	e.indent++
-	e.linef("fprintf(stderr, \"%s: %%s\\n\", sysml_error());", fn.Name)
+	e.linef("fprintf(stderr, \"%%s: %%s\\n\", %s, sysml_error());", cString(fn.Name))
 	e.linef("return 1;")
 	e.indent--
 	e.linef("}")
@@ -1491,7 +1491,19 @@ func (e *cEmitter) entry(fn *Func, withMain bool) {
 	e.linef("}")
 }
 
-func cUsage(fn *Func) string {
+// cComment is s as the text of a C block comment: nothing in it ends the comment or its line.
+func cComment(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7F {
+			return ' '
+		}
+		return r
+	}, s)
+	return strings.ReplaceAll(s, "*/", "* /")
+}
+
+// usage is the argument list a generated program's usage line names.
+func usage(fn *Func) string {
 	var b strings.Builder
 	for _, p := range fn.Params {
 		fmt.Fprintf(&b, " <%s:%s>", p.Name, p.Type)

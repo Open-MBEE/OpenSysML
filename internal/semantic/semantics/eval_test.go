@@ -203,20 +203,42 @@ func TestEvalConstUnnestedAgreesWithEvalConst(t *testing.T) {
 // may nest folds to its value.
 func TestEvalConstUnnestedFollowsNestingOfAnyDepth(t *testing.T) {
 	const n = 100_000
-	for src, want := range map[string]int64{
-		"1" + strings.Repeat(" + 1", n):                                 n + 1,
-		strings.Repeat("if false ? 0 else ", n) + "7":                   7,
-		strings.Repeat("-(", n) + "3" + strings.Repeat(")", n):          3,
-		strings.Repeat("(1 + ", n/10) + "1" + strings.Repeat(")", n/10): n/10 + 1,
+	parse := func(src string) ast.Node {
+		p := parser.New(source.New("<e>", []byte(src)))
+		expr := p.ParseExpression()
+		if expr == nil || len(p.Diagnostics) != 0 {
+			t.Fatalf("failed to parse %.20q: %v", src, p.Diagnostics)
+		}
+		return expr
+	}
+	// The parser bounds how deep its own productions nest, so the nested chains are
+	// built from one parsed level, wrapped n times around its operand at index nest.
+	for _, tc := range []struct {
+		level string
+		nest  int
+		want  int64
+	}{
+		{"if false ? 0 else 7", 2, 7},
+		{"-(3)", 0, 3},
+		{"(1 + 1)", 1, n + 1},
 	} {
-		expr := parser.New(source.New("<e>", []byte(src))).ParseExpression()
-		if expr == nil {
-			t.Fatalf("failed to parse a chain of %d", n)
+		level := parse(tc.level).(*ast.OperatorExpr)
+		expr := level.Operands[tc.nest]
+		for range n {
+			wrap := *level
+			wrap.Operands = append([]ast.Node(nil), level.Operands...)
+			wrap.Operands[tc.nest] = expr
+			expr = &wrap
 		}
 		v, ok := evalConstUnnested(expr, DefaultMaxIntegerBits, func(*ast.OperatorExpr, Value, bool) {})
-		if !ok || v.Kind != ValInt || v.Int != want {
-			t.Errorf("%.20q… = %+v ok=%v, want int %d", src, v, ok, want)
+		if !ok || v.Kind != ValInt || v.Int != tc.want {
+			t.Errorf("%q nested %d deep = %+v ok=%v, want int %d", tc.level, n, v, ok, tc.want)
 		}
+	}
+	// A chain of one operator is read by a loop, so the parser writes it at any length.
+	v, ok := evalConstUnnested(parse("1"+strings.Repeat(" + 1", n)), DefaultMaxIntegerBits, func(*ast.OperatorExpr, Value, bool) {})
+	if !ok || v.Kind != ValInt || v.Int != n+1 {
+		t.Errorf("a sum of %d terms = %+v ok=%v, want int %d", n+1, v, ok, n+1)
 	}
 }
 

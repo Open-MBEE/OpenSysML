@@ -626,7 +626,7 @@ func cSeqRuntime() string {
 
 // cWhere is a C string literal for the binding a diagnostic names.
 func cWhere(where string) string {
-	return fmt.Sprintf("%q", where)
+	return cString(where)
 }
 
 // seqExpr emits a collection expression; ok is false for a scalar node.
@@ -657,7 +657,7 @@ func (e *cEmitter) seqExpr(x Expr) (string, bool) {
 		}
 		other := `""`
 		if x.Other != nil {
-			other = fmt.Sprintf("sysml_describe(%s.shape, %t, %q)", e.expr(x.Other), x.Bare, x.OtherOne)
+			other = fmt.Sprintf("sysml_describe(%s.shape, %t, %s)", e.expr(x.Other), x.Bare, cString(x.OtherOne))
 		}
 		return fmt.Sprintf("sysml_scalar_%s(%s, %s, %t, %s)", sfx, e.expr(x.X), cWhere(x.Fail), x.Bare, other), true
 	case Let:
@@ -811,13 +811,13 @@ func (e *cEmitter) seqCall(x SeqCall, v []string) string {
 		return fmt.Sprintf("sysml_any_true(%s)", v[0])
 	case SeqSum, SeqProduct:
 		if x.T == TypeNum {
-			return fmt.Sprintf("sysml_nfold(%s, %t, %q)", v[0], x.Op == SeqProduct, x.Op.Name())
+			return fmt.Sprintf("sysml_nfold(%s, %t, %s)", v[0], x.Op == SeqProduct, cString(x.Op.Name()))
 		}
 		fn := map[SeqOp]string{SeqSum: "sum", SeqProduct: "product"}[x.Op]
 		if x.T == TypeInt {
 			return fmt.Sprintf("sysml_i%s(%s)", fn, v[0])
 		}
-		return fmt.Sprintf("sysml_r%s(%s, %q)", fn, v[0], x.Op.Name())
+		return fmt.Sprintf("sysml_r%s(%s, %s)", fn, v[0], cString(x.Op.Name()))
 	}
 	e.err = fmt.Errorf("codegen: C emitter has no case for collection operation %s", x.Op)
 	return "0"
