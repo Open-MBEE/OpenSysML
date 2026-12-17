@@ -2381,6 +2381,14 @@
           "$ref": "#/$defs/elementRef",
           "description": "The enumeration the element is a literal of."
         },
+        "literalScope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the literal's value is read in."
+        },
+        "literalValue": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The value a literal declares, which the literal then is; absent for a literal identified by itself."
+        },
         "literals": {
           "description": "Every literal of an enumeration, its own and those it inherits, the named ones in member order and then the unnamed ones.",
           "items": {

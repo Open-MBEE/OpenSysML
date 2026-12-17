@@ -707,6 +707,10 @@ type Traits struct {
 	Enumeration bool         `json:"enumeration,omitempty"`
 	Literals    []ElementRef `json:"literals,omitempty"`
 	LiteralOf   ElementRef   `json:"literalOf,omitempty"`
+	// LiteralValue is the value a literal declares, which it then is, read in
+	// LiteralScope; a literal that declares none is identified by itself.
+	LiteralValue *ExprRef `json:"literalValue,omitempty"`
+	LiteralScope ScopeRef `json:"literalScope,omitempty"`
 	// Variation says it is a variation point, Variants lists the choices it offers and
 	// VariantOf is the variation point a variant is a choice of.
 	Variation bool         `json:"variation,omitempty"`

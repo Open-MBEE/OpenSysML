@@ -65,6 +65,9 @@ type NamedMember struct {
 // ElementTraits is what a type or a feature is declared or classified as, as the closed
 // model states it (bir.Traits).
 type ElementTraits struct {
+	// LiteralValue is the value a literal declares and LiteralScope where it is read.
+	LiteralValue                       ast.Node
+	LiteralScope                       *symbols.Scope
 	Direction                          ast.FeatureDirection
 	Abstract, Reference, End           bool
 	Parameter, OwnedParameter, Result  bool
@@ -195,6 +198,9 @@ func (c *closer) traits(ref bir.ElementRef, t ElementTraits) bir.Traits {
 		LiteralOf:       c.element(t.LiteralOf),
 		Variation:       t.Variation,
 		VariantOf:       c.element(t.VariantOf),
+	}
+	if rec.LiteralValue = c.tree(t.LiteralValue, t.LiteralScope); rec.LiteralValue != nil {
+		rec.LiteralScope = c.scope(t.LiteralScope)
 	}
 	for _, literal := range t.Literals {
 		rec.Literals = append(rec.Literals, c.element(literal))

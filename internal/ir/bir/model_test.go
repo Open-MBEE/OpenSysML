@@ -40,6 +40,7 @@ func sampleModel() *Model {
 		}},
 		Traits: []Traits{{
 			Element: 1, Direction: "in", Abstract: true, Held: true, LiteralOf: 1, VariantOf: 1,
+			LiteralValue: &ExprRef{Table: 1, ID: 3}, LiteralScope: 1,
 			Literals: []ElementRef{1}, Variants: []ElementRef{1}, Types: []ElementRef{1}, Unions: []ElementRef{1},
 		}},
 		Units: []Unit{
@@ -114,6 +115,12 @@ func TestValidateModelRefusesWhatItCannotRun(t *testing.T) {
 		{"traits that state nothing", func(m *Model) { m.Traits = []Traits{{Element: 1}} }, false},
 		{"traits that state lists of nothing", func(m *Model) {
 			m.Traits = []Traits{{Element: 1, Literals: []ElementRef{}, Variants: []ElementRef{}, Types: []ElementRef{}, Unions: []ElementRef{}}}
+		}, false},
+		{"a literal's value of no literal", func(m *Model) {
+			m.Traits = []Traits{{Element: 1, LiteralValue: &ExprRef{Table: 1, ID: 1}, LiteralScope: 1}}
+		}, false},
+		{"a literal's value read in no scope", func(m *Model) {
+			m.Traits = []Traits{{Element: 1, LiteralOf: 1, LiteralValue: &ExprRef{Table: 1, ID: 1}}}
 		}, false},
 		{"a literal that names no element", func(m *Model) {
 			m.Traits = []Traits{{Element: 1, Literals: []ElementRef{0}}}
