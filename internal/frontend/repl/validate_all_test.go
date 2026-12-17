@@ -104,3 +104,27 @@ func TestValidateAllOfAModelAssertingNothing(t *testing.T) {
 	}
 	wants(t, run(t, NewSession(), "%validate-all"), "error: no declarations loaded")
 }
+
+// TestValidateAllReportsAnUnnamedNestedPartUnvalidated checks that a usage holding a
+// part no name reaches is reported as not wholly validated, not passed over or valid.
+func TestValidateAllReportsAnUnnamedNestedPartUnvalidated(t *testing.T) {
+	s := loadSource(t, `package Plant {
+    private import ScalarValues::*;
+    part def Pipe {
+        attribute velocity : Real;
+        assert constraint maxVelocity { velocity <= 3.0 }
+    }
+    part def Box { part : Pipe { :>> velocity = 9.0; } }
+    part box : Box;
+    part crate : Box { part lid : Pipe { :>> velocity = 1.0; } }
+}
+`)
+	wantsInOrder(t, run(t, s, "%validate-all"),
+		"? Plant::box states no assertion to validate",
+		"  Not validated: an unnamed part: no feature of the object holds it",
+		"? Plant::crate is not shown valid: 1 assertion holds, but not every object it holds was reached",
+		"  Not validated: an unnamed part: no feature of the object holds it")
+	if got := WorstStatus(s.ValidateModel("")); got != VerdictUnresolved {
+		t.Errorf("status = %v, want unresolved", got)
+	}
+}

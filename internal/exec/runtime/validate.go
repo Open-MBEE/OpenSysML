@@ -286,6 +286,7 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 	if w.ctx.checkNotDestroyed(inst) != nil {
 		return
 	}
+	w.unread = append(w.unread, w.unheldObjects(obj)...)
 	for _, of := range w.ctx.FeaturesOfObject(inst) {
 		feat := of.Feature
 		if of.Name == "" || !w.ctx.reachesObjects(feat) {
@@ -335,6 +336,28 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 			delete(w.onPath, reached.inst.Type)
 		}
 	}
+}
+
+// unheldObjects are the unnamed structure usages obj's type declares or inherits: no
+// feature of the object holds one, so what is asserted about it went unvalidated.
+func (w *validationWalk) unheldObjects(obj *validatedObject) []error {
+	sem := w.ctx.model.semantics
+	typ := obj.inst.Type
+	var unheld []error
+	for _, src := range append([]*symbols.Symbol{typ}, sem.MemberSources(typ)...) {
+		if src == nil || src.Scope == nil {
+			continue
+		}
+		src.Scope.ForEachAnonymousMember(func(member *symbols.Symbol) bool {
+			usage, ok := member.Decl.(*ast.Usage)
+			if _, named := sem.EffectiveNamed(member); ok && !named && !member.Implied() && structureUsage(usage.Kind) {
+				at := strings.Join(append(append([]string(nil), obj.path...), "an unnamed "+member.Notation()), ".")
+				unheld = append(unheld, fmt.Errorf("%s: no feature of the object holds it", at))
+			}
+			return true
+		})
+	}
+	return unheld
 }
 
 // cuts reports whether reading of on inst would begin objects of a type being

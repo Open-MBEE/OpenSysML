@@ -820,7 +820,9 @@ Each part, item, occurrence, port, connection, interface or allocation usage a p
 instantiated, unless an object is already held under it, and validated as `%validate` validates
 it; a usage nested in a definition or another usage is reached as an object the declared usage
 holds. A usage nothing is asserted about is passed over, and a definition is not swept on its own:
-its assertions are checked on each usage typed by it. `%validate-all <name>` sweeps one usage or
+its assertions are checked on each usage typed by it. A part declared without a name inside the
+object is held under no feature, so `%validate` and `%validate-all` report the object as not wholly
+validated (`Not validated: an unnamed part: no feature of the object holds it`) rather than valid. `%validate-all <name>` sweeps one usage or
 the usages a named package declares. On the command line the sweep is
 [`-validate-all`](../reference/cli.md#validating-every-usage), which exits 1 on a false assertion
 and 2 on an undecided one; bare `-validate` stays a report of diagnostics and evaluates no
