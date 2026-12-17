@@ -3,11 +3,13 @@ package lower
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/bir"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // memberShapes answers an element's own declarations as its shape, the first with the value given.
@@ -115,56 +117,109 @@ func TestClosedModelSharesTablesAndShapesItsElements(t *testing.T) {
 }
 
 // A feature's value is an expression of the model with the feature it was written on, the
-// scope it resolves in and how it was written; its multiplicity is carried bound by bound.
+// scope it resolves in and its operator's `default` and `:=`; its multiplicity is carried
+// bound by bound.
 func TestClosedModelCarriesAFeaturesValueAndMultiplicity(t *testing.T) {
 	t.Parallel()
+	for operator, want := range map[string][2]bool{
+		"=":          {false, false},
+		":=":         {false, true},
+		"default":    {true, false},
+		"default =":  {true, false},
+		"default :=": {true, true},
+	} {
+		action := identityActionGraph(t, strings.Replace(closedActionSrc, "x : Integer = 0", "x : Integer "+operator+" 0", 1))
+		owner := action.Scope.Owner()
+		var x *symbols.Symbol
+		for _, member := range owner.Scope.Declarations() {
+			if member.Name == "x" {
+				x = member
+			}
+		}
+		if x == nil {
+			t.Fatal("the action declares no x")
+		}
+		value, _, _, ok := ast.ValuePartOf(x.Decl)
+		if !ok {
+			t.Fatalf("%s: x states no value", operator)
+		}
+		shapes := memberShapes{value: func(member *symbols.Symbol) ShapeFeature {
+			f := ShapeFeature{Name: member.Name, Symbol: member, Owner: owner}
+			if member == x {
+				f.Value = value
+				f.ValueDecl = x
+				f.ValueScope = owner.Scope
+				f.Multiplicity = semantics.Range{
+					Lower: semantics.Bound{Known: true},
+					Upper: semantics.Bound{Infinite: true, Known: true},
+				}
+				f.Unique = true
+			}
+			return f
+		}}
+		model, _ := modelFormOf(t, []ModelBehavior{{Element: owner, Action: action}}, shapes)
+		var got *bir.ShapeFeature
+		for i := range model.Shapes {
+			for j := range model.Shapes[i].Features {
+				if f := &model.Shapes[i].Features[j]; f.Name == "x" && model.Shapes[i].Element == model.Units[0].Element {
+					got = f
+				}
+			}
+		}
+		if got == nil {
+			t.Fatalf("%s: no feature x in the action's shape", operator)
+		}
+		if got.Value == nil || got.ValueElement != got.Element || got.ValueScope == 0 {
+			t.Fatalf("%s: x's value is %+v", operator, got)
+		}
+		if [2]bool{got.ValueIsDefault, got.ValueIsInitial} != want {
+			t.Errorf("%s: default %v, initial %v", operator, got.ValueIsDefault, got.ValueIsInitial)
+		}
+		expr := model.Expressions[got.Value.Table-1][got.Value.ID-1]
+		if expr.Kind != "int" || expr.Text != "0" {
+			t.Errorf("%s: x's value is the expression %+v, want the literal 0", operator, expr)
+		}
+		wantRange := bir.Range{Lower: bir.Bound{Known: true}, Upper: bir.Bound{Infinite: true, Known: true}}
+		if got.Multiplicity != wantRange || !got.Unique {
+			t.Errorf("%s: x's multiplicity is %+v, unique %v", operator, got.Multiplicity, got.Unique)
+		}
+	}
+}
+
+// askedShapes records each element a model asks the shape of.
+type askedShapes struct {
+	memberShapes
+	asked map[*symbols.Symbol]int
+}
+
+func (s askedShapes) ShapeOf(element *symbols.Symbol) []ShapeFeature {
+	s.asked[element]++
+	return s.memberShapes.ShapeOf(element)
+}
+
+// Every element of the model is asked its shape once, whichever record came to name it:
+// a flow's, a shape's, or an expression's, which are written after the flows.
+func TestClosedModelShapesEveryElementItNames(t *testing.T) {
+	t.Parallel()
 	action := identityActionGraph(t, closedActionSrc)
-	owner := action.Scope.Owner()
-	var x *symbols.Symbol
-	for _, member := range owner.Scope.Declarations() {
-		if member.Name == "x" {
-			x = member
+	shapes := askedShapes{asked: map[*symbols.Symbol]int{}}
+	model, _ := modelFormOf(t, []ModelBehavior{{Element: action.Scope.Owner(), Action: action}}, shapes)
+	if len(shapes.asked) != len(model.Elements) {
+		t.Errorf("%d elements were asked their shape, of %d", len(shapes.asked), len(model.Elements))
+	}
+	for sym, times := range shapes.asked {
+		if times != 1 {
+			t.Errorf("%s was asked its shape %d times", sym.Name, times)
 		}
 	}
-	if x == nil {
-		t.Fatal("the action declares no x")
-	}
-	shapes := memberShapes{value: func(member *symbols.Symbol) ShapeFeature {
-		f := ShapeFeature{Name: member.Name, Symbol: member, Owner: owner}
-		if member == x {
-			f.Value = action.Attributes[0].Value
-			f.ValueDecl = x
-			f.ValueScope = owner.Scope
-			f.Multiplicity = semantics.Range{
-				Lower: semantics.Bound{Known: true},
-				Upper: semantics.Bound{Infinite: true, Known: true},
-			}
-			f.Unique = true
-		}
-		return f
-	}}
-	model, _ := modelFormOf(t, []ModelBehavior{{Element: owner, Action: action}}, shapes)
-	var got *bir.ShapeFeature
-	for i := range model.Shapes {
-		for j := range model.Shapes[i].Features {
-			if f := &model.Shapes[i].Features[j]; f.Name == "x" && model.Shapes[i].Element == model.Units[0].Element {
-				got = f
-			}
+	named := false
+	for _, table := range model.Expressions {
+		for _, expr := range table {
+			named = named || expr.Ref != nil && expr.Ref.Element != 0
 		}
 	}
-	if got == nil {
-		t.Fatal("no feature x in the action's shape")
-	}
-	if got.Value == nil || got.ValueKind != bir.ValueBinding || got.ValueElement != got.Element || got.ValueScope == 0 {
-		t.Fatalf("x's value is %+v", got)
-	}
-	value := model.Expressions[got.Value.Table-1][got.Value.ID-1]
-	if value.Kind != "int" || value.Text != "0" {
-		t.Errorf("x's value is the expression %+v, want the literal 0", value)
-	}
-	want := bir.Range{Lower: bir.Bound{Known: true}, Upper: bir.Bound{Infinite: true, Known: true}}
-	if got.Multiplicity != want || !got.Unique {
-		t.Errorf("x's multiplicity is %+v, unique %v", got.Multiplicity, got.Unique)
+	if !named {
+		t.Error("no expression of the fixture names an element")
 	}
 }
 

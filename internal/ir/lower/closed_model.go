@@ -73,10 +73,7 @@ func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Sh
 		}
 		model.Units = append(model.Units, unit)
 	}
-	c.drain()
-	if shapes != nil {
-		model.Shapes = c.shapes(shapes)
-	}
+	model.Shapes = c.shapes(shapes)
 	art, err := c.finish()
 	if err != nil {
 		return nil, err
@@ -85,22 +82,32 @@ func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Sh
 	return model, nil
 }
 
-// shapes writes the shape of each element in the order the element table gained it; a
-// shape names elements of its own, so the table grows until no named element is left.
+// shapes writes the shape of each element in the order the element table gained it. A
+// shape names elements of its own and states values, and a flow or an expression written
+// for one names more, so it writes flows, expressions and shapes until none is left.
 func (c *closer) shapes(source Shapes) []bir.Shape {
 	var out []bir.Shape
-	for i := 0; i < len(c.symbols); i++ {
-		features := source.ShapeOf(c.symbols[i])
-		if len(features) == 0 {
+	for shaped := 0; ; {
+		c.drain()
+		c.closeExprs()
+		if source == nil || shaped == len(c.symbols) {
+			if len(c.pending) == 0 && c.exprsClosed() {
+				return out
+			}
 			continue
 		}
-		shape := bir.Shape{Element: bir.ElementRef(tableIndex(i + 1)), Features: make([]bir.ShapeFeature, 0, len(features))}
-		for _, f := range features {
-			shape.Features = append(shape.Features, c.shapeFeature(f))
+		for ; shaped < len(c.symbols); shaped++ {
+			features := source.ShapeOf(c.symbols[shaped])
+			if len(features) == 0 {
+				continue
+			}
+			shape := bir.Shape{Element: bir.ElementRef(tableIndex(shaped + 1)), Features: make([]bir.ShapeFeature, 0, len(features))}
+			for _, f := range features {
+				shape.Features = append(shape.Features, c.shapeFeature(f))
+			}
+			out = append(out, shape)
 		}
-		out = append(out, shape)
 	}
-	return out
 }
 
 func (c *closer) shapeFeature(f ShapeFeature) bir.ShapeFeature {
@@ -124,16 +131,8 @@ func (c *closer) shapeFeature(f ShapeFeature) bir.ShapeFeature {
 	}
 	rec.ValueElement = c.element(f.ValueDecl)
 	rec.ValueScope = c.scope(f.ValueScope)
-	rec.ValueKind = bir.ValueBinding
 	if f.ValueDecl != nil {
-		if usage, ok := f.ValueDecl.Decl.(*ast.Usage); ok {
-			switch {
-			case usage.ValueIsDefault:
-				rec.ValueKind = bir.ValueDefault
-			case usage.ValueIsInitial:
-				rec.ValueKind = bir.ValueInitial
-			}
-		}
+		_, rec.ValueIsDefault, rec.ValueIsInitial, _ = ast.ValuePartOf(f.ValueDecl.Decl)
 	}
 	return rec
 }

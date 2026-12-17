@@ -120,7 +120,10 @@ An origin is the record's path, kind word and name, with its element id when it 
 `<model>.ir.json` is a `model` (`$defs/model` of the schema): the tables of an artifact, shared
 by every behavior of the model, and two more.
 
-- **`behaviors`**: the model's actions and state machines in declaration order, each with the
+- **`behaviors`**: the model's actions and state machines in declaration order (every one a
+  run can start, an action node that states a body and one a branch or a loop declares
+  included; a transition, a control node and a node without a graph of its own are parts of
+  their owner's graph and are not listed), each with the
   element that declares it, its `kind`, and the `root` flow or the `machine` it runs. A state,
   region, pseudostate, transition, entry or terminate reference indexes the tables of the
   machine of the behavior it is in. A behavior that failed to lower is in the list with its
@@ -131,7 +134,7 @@ by every behavior of the model, and two more.
   out: the name, the feature, the type that declares it, its resolved type, its effective
   multiplicity bound by bound (a count, `infinite`, or not `known` until a run), the value it
   states or inherits with the feature the value was written on, the scope it resolves in and
-  how it was written (`binding`, `initial`, `default`), and whether it holds a set, holds
+  the `default` and the `:=` of its operator, and whether it holds a set, holds
   unique values and yields to a holder's binding. There is a shape for every element a record
   of the model names and for every element a shape names in turn, the library types they reach
   included, so the list is closed: a feature's type is an element whose shape is in it.
