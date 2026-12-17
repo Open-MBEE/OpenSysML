@@ -353,3 +353,32 @@ func TestSpecificationTypingJudgesPerDocumentOverSharedModel(t *testing.T) {
 		t.Errorf("judged %v times, want %v", runs, want)
 	}
 }
+
+// A document applying a collection operation is judged a second time though the model
+// answers from what an earlier query memoized, which it does not count again.
+func TestSpecificationTypingJudgesOverMemoizedAnswer(t *testing.T) {
+	for _, member := range []string{"attribute m = vs.{ in v; v.mass };", "attribute m = vs.?{ in v; v.mass > 1.0 };"} {
+		src := fmt.Sprintf(specificationTypingModel, member)
+		root := parser.New(source.New("<t>", []byte(src))).ParseFile()
+		idx := newTestIndex()
+		idx.AddDocument("<t>", root)
+		idx.ExpandWildcardImports()
+		opts := Options{Conformance: diag.ConformanceStrict}
+		want := AnalyzeWithOptions("<t>", source.KindSysML, root, nil, idx, opts)
+		if len(errorsOf(want)) != 1 {
+			t.Fatalf("%s: got %v, want one error under strict conformance", member, want)
+		}
+		resolver := resolve.New(idx)
+		model := NewTypedModel(resolver)
+		resolver.SetModel(model)
+		shared := Shared{Resolver: resolver, Model: model}
+		// The first analysis stands for a query outside any document's, an editor request.
+		ctx := NewContextWithOptions("<t>", source.KindSysML, idx, nil, opts)
+		shared.Share(ctx)
+		DefaultRegistry().Run(ctx, "<t>", root)
+		got, _ := AnalyzeShared("<t>", source.KindSysML, root, nil, opts, shared)
+		if fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("%s: got %v over the memoized answer, want %v", member, got, want)
+		}
+	}
+}
