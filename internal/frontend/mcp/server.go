@@ -70,7 +70,8 @@ type Config struct {
 	Groups []Group
 	// Version is what the server reports as its version.
 	Version string
-	// Workspace is the language server's workspace; nil makes one with NewWorkspace.
+	// Workspace is the language server's workspace, indexed at start; nil makes one
+	// with NewWorkspace on the first workspace call.
 	Workspace *model.Workspace
 	// NewWorkspace makes the workspace of a further principal, configured as
 	// Workspace is; nil makes a default one.
@@ -100,9 +101,6 @@ type Server struct {
 	lsp      *lsptools.Host
 	runtime  *sysmlgrpc.Service
 	sessions *sessiontools.Manager
-	// prewarmed closes when the runtime's library index is built; closed from
-	// the start when there is no runtime group.
-	prewarmed <-chan struct{}
 
 	cfg    Config
 	groups []Group
@@ -112,7 +110,7 @@ type Server struct {
 	// other than the operator's, keyed by guard.Principal.ID and made on its first session.
 	mu      sync.Mutex
 	tenants map[string]*tenant
-	// closed is set by Close: a workspace still indexing then is shut down, not held.
+	// closed is set by Close: a principal's server still being built then is closed, not held.
 	closed bool
 }
 
@@ -121,7 +119,7 @@ type Server struct {
 type tenant struct {
 	sdk *sdk.Server
 	lsp *lsptools.Host
-	// ready closes once the workspace is indexed or could not be, which leaves sdk nil.
+	// ready closes once the server is built or could not be, which leaves sdk nil.
 	ready chan struct{}
 }
 
@@ -129,26 +127,16 @@ type tenant struct {
 // cache of their own at once; a further principal's session is refused until the server restarts.
 const MaxPrincipalWorkspaces = 32
 
-// nothingToWait is Prewarmed for a server without the runtime group.
-var nothingToWait = func() <-chan struct{} {
-	done := make(chan struct{})
-	close(done)
-	return done
-}()
-
-// Prewarmed returns the channel that closes once the runtime's library index is
-// built, when a first runtime call does not pay for it; closed without the runtime group.
-func (s *Server) Prewarmed() <-chan struct{} { return s.prewarmed }
-
-// New builds a server from cfg, indexing the workspace and preparing the
-// runtime before it returns, so a client's first call is answered in full.
+// New builds a server from cfg that loads no library and indexes nothing until a
+// tool needs it: the first workspace call indexes the root, the first runtime
+// call builds the library index, so a client that calls nothing holds neither.
 func New(ctx context.Context, cfg Config) (*Server, error) {
 	groups := cfg.Groups
 	if groups == nil {
 		groups = AllGroups
 	}
 	groups = slices.Compact(slices.Sorted(slices.Values(groups)))
-	s := &Server{logger: cfg.Logger, prewarmed: nothingToWait, cfg: cfg, groups: groups, tenants: map[string]*tenant{}}
+	s := &Server{logger: cfg.Logger, cfg: cfg, groups: groups, tenants: map[string]*tenant{}}
 	s.served = map[string]catalog.Entry{}
 	for _, e := range catalog.Entries(groups...) {
 		s.served[e.Name] = e
@@ -174,7 +162,6 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 				s.Close(ctx)
 				return nil, fmt.Errorf("starting the runtime service: %w", err)
 			}
-			s.prewarmed = svc.Prewarm()
 			s.runtime = svc
 		case GroupSession:
 			if cfg.NewSession == nil {
@@ -192,11 +179,7 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 			return nil, fmt.Errorf("unknown tool group %q", g)
 		}
 	}
-	ws := cfg.Workspace
-	if ws == nil {
-		ws = s.newWorkspace()
-	}
-	own, err := s.build(ctx, ws, s.runtime)
+	own, err := s.build(ctx, cfg.Workspace, s.runtime)
 	if err != nil {
 		s.Close(ctx)
 		return nil, err
@@ -206,7 +189,8 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 }
 
 // build is a protocol server with the groups' tools registered over the server's
-// sessions, the runtime service given and a language server of its own on ws.
+// sessions, the runtime service given and a language server of its own: over ws,
+// indexed now, or with none given over a workspace made on the first workspace call.
 func (s *Server) build(ctx context.Context, ws *model.Workspace, runtime *sysmlgrpc.Service) (*tenant, error) {
 	t := &tenant{sdk: sdk.NewServer(&sdk.Implementation{
 		Name:       "sysml-mcp",
@@ -218,7 +202,13 @@ func (s *Server) build(ctx context.Context, ws *model.Workspace, runtime *sysmlg
 	for _, g := range s.groups {
 		switch g {
 		case GroupLSP:
-			host, err := lsptools.NewHost(ctx, s.cfg.Root, ws, s.cfg.Version)
+			var host *lsptools.Host
+			var err error
+			if ws != nil {
+				host, err = lsptools.NewHost(ctx, s.cfg.Root, ws, s.cfg.Version)
+			} else {
+				host, err = lsptools.OpenHost(s.cfg.Root, s.newWorkspace, s.cfg.Version)
+			}
 			if err != nil {
 				return nil, err
 			}
@@ -291,7 +281,7 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 		}
 		return t.sdk
 	}
-	// Indexing runs outside the lock, under the request: a client gone stops it.
+	// The build runs outside the lock, under the request.
 	built, err := s.buildFor(ctx)
 	if err == nil && ctx.Err() != nil {
 		built.close(context.WithoutCancel(ctx))
@@ -318,13 +308,9 @@ func (s *Server) serverFor(ctx context.Context, p guard.Principal) *sdk.Server {
 	return t.sdk
 }
 
-// buildFor is build for a further principal: a workspace of its own when the
-// workspace group is served, and runtime models no other principal reads.
+// buildFor is build for a further principal: a workspace of its own, made on its
+// first workspace call, and runtime models no other principal reads.
 func (s *Server) buildFor(ctx context.Context) (*tenant, error) {
-	var ws *model.Workspace
-	if s.lsp != nil {
-		ws = s.newWorkspace()
-	}
 	runtime := s.runtime
 	if runtime != nil {
 		var err error
@@ -332,7 +318,7 @@ func (s *Server) buildFor(ctx context.Context) (*tenant, error) {
 			return nil, err
 		}
 	}
-	return s.build(ctx, ws, runtime)
+	return s.build(ctx, nil, runtime)
 }
 
 // protocolServers are the protocol servers built so far: the operator's, then
