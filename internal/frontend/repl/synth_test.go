@@ -1,6 +1,7 @@
 package repl
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -433,4 +434,44 @@ func TestSolveRoundedProducts(t *testing.T) {
 	quotient := run(t, s, "%solve quotient")
 	wants(t, quotient, "no values decided either way")
 	rejects(t, quotient, "In the conflict:", "Against:")
+}
+
+func TestSolveRoundedConflictLimits(t *testing.T) {
+	requireSolver(t)
+	for _, tc := range []struct {
+		name   string
+		extras int
+		budget string
+	}{
+		{"size", solve.DefaultMaxCoreMembers, "30s"},
+		{"time", 1, "1ns"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(solve.CoreBudgetEnv, tc.budget)
+			var model, condition strings.Builder
+			model.WriteString(`package P { private import ScalarValues::*; attribute x : Real[1] = 1.0;`)
+			condition.WriteString("constraint large { x * 2.0 == 3.0")
+			for i := 0; i < tc.extras; i++ {
+				fmt.Fprintf(&model, " attribute v%d : Real[1] = 1.0;", i)
+				fmt.Fprintf(&condition, " and v%d == 1.0", i)
+			}
+			s := checkSession(t, model.String()+condition.String()+" } }")
+			got := run(t, s, "%solve large")
+			wants(t, got, "has no values consistent with", "Already fixed:", "P::v0 = 1.0", "could not narrow the conflict")
+			rejects(t, got, "In the conflict:", "No fixed value", "Against:", "no values decided either way")
+		})
+	}
+}
+
+func TestSolveRoundedZeroDivisor(t *testing.T) {
+	requireSolver(t)
+	s := checkSession(t, `package P {
+        private import ScalarValues::*;
+        attribute x : Real[1] = 1.0;
+        attribute d : Real[1] = 0.0;
+        constraint ratio { x / d > 2.0 }
+    }`)
+	got := run(t, s, "%solve ratio")
+	wants(t, got, "In the conflict: P::d = 0.0", "divisor must be nonzero", "x / d", " at ")
+	rejects(t, got, "In the conflict: P::x", "rounded!")
 }

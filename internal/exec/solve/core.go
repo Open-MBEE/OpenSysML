@@ -77,8 +77,8 @@ func (s *Solver) Explain(ctx context.Context, q *Query) (*Result, error) {
 // For rounded queries, only explain a proof that survived both checks.
 // An exact-only conflict may disappear on rounding. The rewritten core can
 // omit pins folded into arithmetic and include generated axioms with no
-// model provenance. Reduce the original
-// assertions, rebuilding the rounding query after each proposed removal.
+// model provenance. Reduce the original assertions, rebuilding the rounding
+// query after each proposed removal.
 func (s *Solver) SolveWithConflict(ctx context.Context, q *Query) (*Result, error) {
 	result, err := s.Solve(ctx, q)
 	if err != nil || result.Status != StatusUnsat {
@@ -114,24 +114,29 @@ func (s *Solver) check(ctx context.Context, q *Query, include []int, core bool) 
 // so far, said not to be minimal.
 func (s *Solver) reduce(ctx context.Context, q *Query, raw []int, rounded bool) (*Core, error) {
 	started := time.Now()
-	if len(raw) > s.maxCoreMembers() {
+	kept, rounds := append([]int(nil), raw...), 0
+	// An exact core comes from the solver. Rounded reduction starts with
+	// every assertion, so a partial pass cannot identify the responsible pins.
+	incomplete := func(note string) (*Core, error) {
+		if rounded {
+			return nil, nil
+		}
 		return &Core{
-			Members: membersOf(q, raw), Indices: raw,
-			Note: "the core has more than " + strconv.Itoa(s.maxCoreMembers()) + " members, past the bound on shrinking one",
+			Members: membersOf(q, kept), Indices: kept, Rounds: rounds,
+			Elapsed: time.Since(started), Note: note,
 		}, nil
 	}
+	if len(raw) > s.maxCoreMembers() {
+		return incomplete("the core has more than " + strconv.Itoa(s.maxCoreMembers()) + " members, past the bound on shrinking one")
+	}
 	deadline := started.Add(s.coreBudget())
-	kept, rounds := append([]int(nil), raw...), 0
 	for _, candidate := range raw {
 		if len(kept) <= 1 {
 			// One assertion that is unsatisfiable alone is already irreducible.
 			break
 		}
 		if !time.Now().Before(deadline) {
-			return &Core{
-				Members: membersOf(q, kept), Indices: kept, Rounds: rounds, Elapsed: time.Since(started),
-				Note: "shrinking the core ran out of its " + s.coreBudget().String() + " budget",
-			}, nil
+			return incomplete("shrinking the core ran out of its " + s.coreBudget().String() + " budget")
 		}
 		trial := without(kept, candidate)
 		result, err := s.check(ctx, q, trial, false)
@@ -145,7 +150,7 @@ func (s *Solver) reduce(ctx context.Context, q *Query, raw []int, rounded bool) 
 			if subset.Rounded() {
 				sound := subset.RoundingSound()
 				if sound == nil {
-					continue
+					return nil, nil
 				}
 				result, err = s.check(ctx, sound, nil, false)
 				if err != nil {
@@ -155,10 +160,7 @@ func (s *Solver) reduce(ctx context.Context, q *Query, raw []int, rounded bool) 
 			}
 		}
 		if result.Status == StatusUnknown {
-			return &Core{
-				Members: membersOf(q, kept), Indices: kept, Rounds: rounds, Elapsed: time.Since(started),
-				Note: "the solver did not decide whether the core shrinks further: " + undecided(result),
-			}, nil
+			return incomplete("the solver did not decide whether the core shrinks further: " + undecided(result))
 		}
 		if result.Status == StatusUnsat {
 			kept = trial

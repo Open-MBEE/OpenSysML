@@ -116,8 +116,11 @@ func synthesisReport(name string, q *solve.Query, solved analysis.Evaluation, un
 		if report, rounded := roundedNoValuesReport(name, subject, result, q); rounded {
 			return report
 		}
-		return SolveReport{Subject: name, Status: SolveUnsat, Solver: result.Solver,
-			Lines: noValuesLines(subject, q, result, unfixed)}
+		lines := noValuesLines(subject, q, result, unfixed)
+		if result.RoundingProved && result.Core == nil {
+			lines = append(lines, "  The solver could not narrow the conflict to specific values or conditions.")
+		}
+		return SolveReport{Subject: name, Status: SolveUnsat, Solver: result.Solver, Lines: lines}
 	default:
 		lines := []string{fmt.Sprintf("? %s has no values decided either way (%s)", subject, solveDetail(result))}
 		if reason := solveReason(result, q); reason != "" {
@@ -193,10 +196,15 @@ func conflictingConditions(core *solve.Core) []string {
 	}
 	var lines []string
 	for _, m := range core.Members {
-		if m.From.Role != solve.RoleRequired && m.From.Role != solve.RoleAssumed && m.From.Role != solve.RoleDerived {
+		switch m.From.Role {
+		case solve.RoleRequired, solve.RoleAssumed, solve.RoleDerived, solve.RoleDefined, solve.RoleDomain, solve.RoleDenied:
+		default:
 			continue
 		}
 		line := fmt.Sprintf("  Against: %s %s", m.From.Role, m.From.Condition)
+		if m.From.Role == solve.RoleDefined && m.Term.Op == solve.OpNe {
+			line += " (divisor must be nonzero)"
+		}
 		if m.From.Declared != nil && m.From.Declared.Named() {
 			line += " of " + source.NameText(m.From.Declared.Name)
 		}
