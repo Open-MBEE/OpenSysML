@@ -1,7 +1,7 @@
 name: Rebaseline
 
 # Re-records a pull request's generated baselines after merging develop, on the
-# ci:rebaseline label; CONTRIBUTING.md § conventions describes the cycle it replaces.
+# ci:rebaseline label; CONTRIBUTING.md § conventions describes the cycle it replaces and the jobs' split.
 on:
   # pull_request_target: a pull request in conflict with develop gets no pull_request run.
   pull_request_target:
@@ -56,30 +56,31 @@ env:
     docs/project/spec-compliance
 
 jobs:
-  rebaseline:
+  record:
     name: Merge develop and re-record the baselines
     # The label alone, on a branch of this repository alone (a fork's cannot be pushed to).
     if: >-
       github.event.label.name == 'ci:rebaseline' &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
+    # The branch's recorders run here: nothing this job holds can write to the repository.
     permissions:
-      contents: write
-      pull-requests: write
-      statuses: write
+      contents: read
     # A run takes about 20 minutes; a hung one must not hold a runner the merge queue is waiting for.
     timeout-minutes: 60
-    steps:
+    env:
       # The head the label was applied to, by commit: a branch name is whatever was pushed to it since.
+      HEAD: ${{ github.event.pull_request.head.sha }}
+    steps: &record
       - name: Check out the pull request branch
         id: checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 10
         continue-on-error: true
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ env.HEAD }}
           fetch-depth: 0
-          token: ${{ secrets.REBASELINE_TOKEN || github.token }}
+          persist-credentials: false
 
       # A stalled fetch hangs rather than fails, so the action's own retries never see it.
       - name: Check out the pull request branch again
@@ -87,9 +88,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 10
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ env.HEAD }}
           fetch-depth: 0
-          token: ${{ secrets.REBASELINE_TOKEN || github.token }}
+          persist-credentials: false
 
       # No cache: setup-go saves one when the job ends, after the branch's code was built, in develop's cache scope.
       - name: Set up Go
@@ -103,23 +104,22 @@ jobs:
       - name: Install develop's cell-wise merge driver and its merge and scripts scripts
         run: |
           set -euo pipefail
-          git fetch -q origin develop
           git worktree add -q --detach "$RUNNER_TEMP/develop" origin/develop
           go build -C "$RUNNER_TEMP/develop/tools" -o "$RUNNER_TEMP/baseline-merge" ./cmd/baseline-merge
           git config merge.opensysml-cells.name "cell-wise merge of the count baselines"
           git config merge.opensysml-cells.driver "$RUNNER_TEMP/baseline-merge %O %A %B %P"
           grep 'merge=opensysml-cells' "$RUNNER_TEMP/develop/.gitattributes" > .git/info/attributes
-          cp "$RUNNER_TEMP/develop/scripts/rebaseline-merge.sh" "$RUNNER_TEMP/develop/scripts/rebaseline-scripts.sh" "$RUNNER_TEMP/"
+          cp "$RUNNER_TEMP/develop/scripts/rebaseline-merge.sh" "$RUNNER_TEMP/develop/scripts/rebaseline-outside.sh" "$RUNNER_TEMP/develop/scripts/rebaseline-scripts.sh" "$RUNNER_TEMP/"
           git worktree remove --force "$RUNNER_TEMP/develop"
 
       - name: Merge origin/develop, taking develop's side of the generated paths only
         id: merge
         env:
           BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: '"$RUNNER_TEMP/rebaseline-merge.sh" "${{ github.event.pull_request.head.sha }}"'
+        run: '"$RUNNER_TEMP/rebaseline-merge.sh" "$HEAD"'
 
-      # The job holds a token that writes to the repository, so every script and local action it runs from here on
-      # is develop's, whatever the labelled branch made of them; the record action puts the branch's back to commit.
+      # The provisioning scripts and local actions are develop's, whatever the labelled branch made of them, so the
+      # corpora and tools recorded against are the pinned ones; the record action puts the branch's back to commit.
       - name: Run develop's scripts and actions, not the branch's
         run: '"$RUNNER_TEMP/rebaseline-scripts.sh" develop "${{ steps.merge.outputs.theirs }}"'
 
@@ -185,89 +185,237 @@ jobs:
           theirs: ${{ steps.merge.outputs.theirs }}
           merged: ${{ steps.merge.outputs.merged }}
 
-      # The recorders ran for minutes, and the branch or develop may have moved under them. What they recorded is not
-      # pushed over a branch that moved, nor in a conflict with develop it would leave open: the next steps start again.
-      - name: Push the re-recorded baselines
-        id: push
+      # What the recorders committed over the merge, as a patch, with the develop commit it was merged with: the
+      # job that pushes makes the same merge itself, holds it to the tree named here and applies the patch.
+      - name: Write what was recorded as a patch
         env:
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MERGED: ${{ steps.merge.outputs.merged }}
+          THEIRS: ${{ steps.merge.outputs.theirs }}
         run: |
           set -euo pipefail
-          git fetch -q origin develop
-          if ! git merge-tree --write-tree HEAD origin/develop > /dev/null; then
+          mkdir -p "$RUNNER_TEMP/recorded"
+          git diff --binary --full-index --no-renames "$MERGED" HEAD > "$RUNNER_TEMP/recorded/rebaseline.patch"
+          echo "$THEIRS" > "$RUNNER_TEMP/recorded/theirs"
+          git rev-parse "$MERGED^{tree}" > "$RUNNER_TEMP/recorded/tree"
+
+      # Whatever the outcome: a run that stopped still comments the movement it saw.
+      - name: Keep the movement summary
+        if: ${{ always() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/recorded"
+          cp build/rebaseline-summary.md "$RUNNER_TEMP/recorded/" 2>/dev/null || true
+
+      - name: Hand on the patch and the summary
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rebaseline-${{ github.job }}
+          path: ${{ runner.temp }}/recorded
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The recorders ran for minutes, and the branch or develop may have moved under them. What they recorded is not
+  # pushed over a branch that moved, nor in a conflict with develop it would leave open: the jobs below start again.
+  push:
+    name: Push the re-recorded baselines
+    needs: record
+    runs-on: ubuntu-24.04
+    # This job writes to the repository, so it runs develop's scripts alone, from a checkout of develop, and nothing of the branch's tree.
+    permissions:
+      actions: read # the artifact the record job handed on
+      contents: write
+    timeout-minutes: 30
+    env:
+      HEAD: ${{ github.event.pull_request.head.sha }}
+      RECORDED: rebaseline-record
+      LAST: 'false'
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+      restart: ${{ steps.push.outputs.restart }}
+    steps: &push
+      # The workspace is develop's: the scripts, the merge driver and the Go version this job uses are read from
+      # it. No credential is left in the clone: the push step alone is given the token.
+      - name: Check out develop
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        continue-on-error: true
+        with:
+          ref: develop
+          fetch-depth: 0
+          persist-credentials: false
+
+      # A stalled fetch hangs rather than fails, so the action's own retries never see it.
+      - name: Check out develop again
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 10
+        with:
+          ref: develop
+          fetch-depth: 0
+          persist-credentials: false
+
+      # What the recorders handed on is the branch's to fill: develop's script holds it to a size before
+      # anything is extracted, and extracts the four files named here and nothing else.
+      - name: Fetch the patch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/rebaseline-fetch.sh "$RECORDED" "$RUNNER_TEMP/recorded" rebaseline.patch theirs tree rebaseline-summary.md
+
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # The branch is data, in a worktree outside develop's. The develop the recorders merged is named by
+      # their job, so it is held to being a commit of develop.
+      - name: Check out the pull request branch beside develop
+        id: develop
+        run: |
+          set -euo pipefail
+          theirs=$(head -c 41 "$RUNNER_TEMP/recorded/theirs")
+          if ! [[ "$theirs" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "the recorders named no develop commit" >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$theirs" origin/develop; then
+            echo "$theirs, which the recorders merged, is not a commit of develop" >&2
+            exit 1
+          fi
+          git worktree add -q --detach "$RUNNER_TEMP/branch" "$HEAD"
+          echo "theirs=$theirs" >> "$GITHUB_OUTPUT"
+
+      - name: Install develop's cell-wise merge driver and its merge and apply scripts
+        run: |
+          set -euo pipefail
+          go build -C tools -o "$RUNNER_TEMP/baseline-merge" ./cmd/baseline-merge
+          git config merge.opensysml-cells.name "cell-wise merge of the count baselines"
+          git config merge.opensysml-cells.driver "$RUNNER_TEMP/baseline-merge %O %A %B %P"
+          grep 'merge=opensysml-cells' .gitattributes > .git/info/attributes
+          cp scripts/rebaseline-merge.sh scripts/rebaseline-outside.sh scripts/rebaseline-apply.sh "$RUNNER_TEMP/"
+
+      # The merge the recorders ran over, made again here: the patch is applied to this one, not to theirs.
+      - name: Merge the develop the recorders merged
+        working-directory: ${{ runner.temp }}/branch
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: '"$RUNNER_TEMP/rebaseline-merge.sh" "$HEAD" "${{ steps.develop.outputs.theirs }}"'
+
+      - name: Apply the patch, refusing a change outside the generated paths
+        working-directory: ${{ runner.temp }}/branch
+        run: '"$RUNNER_TEMP/rebaseline-apply.sh" "$RUNNER_TEMP/recorded/rebaseline.patch" "$RUNNER_TEMP/recorded/rebaseline-summary.md" "$(head -c 41 "$RUNNER_TEMP/recorded/tree")"'
+
+      - name: Push the re-recorded baselines
+        id: push
+        working-directory: ${{ runner.temp }}/branch
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          TOKEN: ${{ secrets.REBASELINE_TOKEN || github.token }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          # The token is given to the commands that reach the remote, and kept nowhere.
+          remote() {
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" "$@"
+          }
+          remote fetch -q origin develop
+          if [ "$LAST" != true ] && ! git merge-tree --write-tree HEAD origin/develop > /dev/null; then
             echo "develop moved under the recorders and conflicts with what they recorded; merging it and re-recording"
-          elif git push origin "HEAD:$BRANCH"; then
+          elif remote push origin "HEAD:refs/heads/$BRANCH"; then
             echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             exit 0
           else
-            git fetch -q origin "$BRANCH"
-            if [ "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA" ]; then
+            remote fetch -q origin "refs/heads/$BRANCH"
+            if [ "$(git rev-parse FETCH_HEAD)" = "$HEAD" ]; then
               echo "the push was refused though the branch has not moved" >&2
+              exit 1
+            fi
+            if [ "$LAST" = true ]; then
+              echo "the branch moved again under the recorders; apply the label again once it is still" >&2
               exit 1
             fi
             echo "the branch moved under the recorders; merging and re-recording from its new head"
           fi
-          git fetch -q origin "$BRANCH"
+          remote fetch -q origin "refs/heads/$BRANCH"
           echo "restart=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Merge origin/develop again
-        id: remerge
-        if: steps.push.outputs.restart
-        env:
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-          RESTART: ${{ steps.push.outputs.restart }}
-          PROVISIONED: ${{ steps.merge.outputs.theirs }}
-        run: |
-          set -euo pipefail
-          git reset -q --hard "$RESTART"
-          git clean -qfd
-          rm -f build/rebaseline-summary.md
-          "$RUNNER_TEMP/rebaseline-merge.sh" "$RESTART"
-          # The toolchain and corpora above were provisioned from the pins and scripts of the develop first merged.
-          if ! git diff --quiet "$PROVISIONED" origin/develop -- scripts .github/actions; then
-            echo "develop's provisioning scripts moved under the recorders; apply the label again" >&2
-            exit 1
-          fi
-          "$RUNNER_TEMP/rebaseline-scripts.sh" develop "$(git rev-parse origin/develop)"
+  record-again:
+    name: Merge develop and re-record the baselines again
+    needs: push
+    if: needs.push.outputs.restart
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    env:
+      HEAD: ${{ needs.push.outputs.restart }}
+    steps: *record
 
-      - name: Re-record the baselines again
-        if: steps.push.outputs.restart
-        uses: ./.github/actions/rebaseline-record
-        with:
-          base: ${{ steps.remerge.outputs.base }}
-          ours: ${{ steps.remerge.outputs.ours }}
-          theirs: ${{ steps.remerge.outputs.theirs }}
-          merged: ${{ steps.remerge.outputs.merged }}
+  push-again:
+    name: Push the baselines re-recorded again
+    needs: [push, record-again]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read # the artifact the record job handed on
+      contents: write
+    timeout-minutes: 30
+    env:
+      HEAD: ${{ needs.push.outputs.restart }}
+      RECORDED: rebaseline-record-again
+      LAST: 'true'
+    outputs:
+      sha: ${{ steps.push.outputs.sha }}
+    steps: *push
 
-      - name: Push the baselines re-recorded again
-        id: repush
-        if: steps.push.outputs.restart
-        env:
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          set -euo pipefail
-          if ! git push origin "HEAD:$BRANCH"; then
-            echo "the branch moved again under the recorders; apply the label again once it is still" >&2
-            exit 1
-          fi
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
+  report:
+    name: Remove the label and report the outcome
+    needs: [record, push, record-again, push-again]
+    if: >-
+      always() &&
+      github.event.label.name == 'ci:rebaseline' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+      statuses: write
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PUSHED: ${{ needs.push-again.outputs.sha || needs.push.outputs.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
       - name: Remove the label
         if: ${{ always() }}
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: gh pr edit "${{ github.event.pull_request.number }}" --repo "$GITHUB_REPOSITORY" --remove-label "$REBASELINE_LABEL"
+
+      # By name, each to its own directory: a pattern that matches one artifact extracts it into the path itself.
+      - name: Fetch the first movement summary
+        if: ${{ always() }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rebaseline-record
+          path: ${{ runner.temp }}/recorded/rebaseline-record
+
+      - name: Fetch the second movement summary
+        if: ${{ always() && needs.record-again.result != 'skipped' }}
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rebaseline-record-again
+          path: ${{ runner.temp }}/recorded/rebaseline-record-again
 
       - name: Comment the movement for adjudication
         if: ${{ always() }}
         env:
-          GH_TOKEN: ${{ github.token }}
-          OUTCOME: ${{ job.status }}
+          OUTCOME: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
           PUSHED_AS_ACTIONS: ${{ secrets.REBASELINE_TOKEN == '' }}
-          PUSHED: ${{ steps.repush.outputs.sha || steps.push.outputs.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
+          # The summary of the last merge recorded over; it is the recorders' own, so it is bounded.
+          summary=$RUNNER_TEMP/recorded/rebaseline-record-again/rebaseline-summary.md
+          [ -f "$summary" ] || summary=$RUNNER_TEMP/recorded/rebaseline-record/rebaseline-summary.md
           {
             if [ -n "$PUSHED" ]; then
               echo "**ci:rebaseline** merged \`origin/develop\` and re-recorded the baselines as $PUSHED ([run]($RUN_URL))."
@@ -280,19 +428,16 @@ jobs:
               echo "**ci:rebaseline** stopped without pushing ([run]($RUN_URL), $OUTCOME). Movement seen so far:"
             fi
             echo
-            cat build/rebaseline-summary.md 2>/dev/null || echo "_(no movement summary was produced; see the run log)_"
-          } > /tmp/comment.md
-          gh pr comment "${{ github.event.pull_request.number }}" --repo "$GITHUB_REPOSITORY" --body-file /tmp/comment.md
+            head -c 60000 "$summary" 2>/dev/null || echo "_(no movement summary was produced; see the run log)_"
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
 
       # A pull_request_target run is listed under the head it started from, which the push replaces: the
       # status puts a push on the head the pull request shows, and a failure on the head it last worked from.
       - name: Report the outcome on the pull request's head
         if: ${{ always() }}
         env:
-          GH_TOKEN: ${{ github.token }}
-          WORKED_FROM: ${{ steps.push.outputs.restart || github.event.pull_request.head.sha }}
-          PUSHED: ${{ steps.repush.outputs.sha || steps.push.outputs.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WORKED_FROM: ${{ needs.push.outputs.restart || github.event.pull_request.head.sha }}
         run: |
           set -euo pipefail
           if [ -n "$PUSHED" ]; then
