@@ -1,0 +1,204 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+
+	modeledit "github.com/Open-MBEE/OpenSysML/internal/check/edit"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
+)
+
+// refactoringList is -rename, -extract-definition and -inline-definition as
+// written: the operations one run applies, in the order they were given.
+type refactoringList struct {
+	ops     []modeledit.Operation
+	written []string
+}
+
+// named splits `<element>=<name>` at its last `=`; a value without one names the element alone.
+func named(value string) (element, name string) {
+	if i := strings.LastIndex(value, "="); i >= 0 {
+		return strings.TrimSpace(value[:i]), strings.TrimSpace(value[i+1:])
+	}
+	return strings.TrimSpace(value), ""
+}
+
+type renameFlag struct{ list *refactoringList }
+
+func (f renameFlag) String() string { return "" }
+
+func (f renameFlag) Set(value string) error {
+	element, name := named(value)
+	if element == "" || name == "" {
+		return errors.New("write the element and its new name as <element>=<name>")
+	}
+	f.list.ops = append(f.list.ops, modeledit.Rename(element, name))
+	f.list.written = append(f.list.written, "-rename "+value)
+	return nil
+}
+
+type extractFlag struct{ list *refactoringList }
+
+func (f extractFlag) String() string { return "" }
+
+func (f extractFlag) Set(value string) error {
+	element, name := named(value)
+	if element == "" {
+		return errors.New("name the usage to extract a definition from, as <usage> or <usage>=<name>")
+	}
+	f.list.ops = append(f.list.ops, modeledit.ExtractDefinition(element, name))
+	f.list.written = append(f.list.written, "-extract-definition "+value)
+	return nil
+}
+
+type inlineFlag struct{ list *refactoringList }
+
+func (f inlineFlag) String() string { return "" }
+
+func (f inlineFlag) Set(value string) error {
+	if strings.TrimSpace(value) == "" {
+		return errors.New("name the definition to inline")
+	}
+	f.list.ops = append(f.list.ops, modeledit.InlineDefinition(strings.TrimSpace(value)))
+	f.list.written = append(f.list.written, "-inline-definition "+value)
+	return nil
+}
+
+// rewritesModel reports a run asked to rewrite the model files in place.
+func rewritesModel() bool { return fixModel || len(refactorings.ops) > 0 }
+
+// rewriteFlags names the flags that ask for it, for a message.
+func rewriteFlags() string {
+	if fixModel {
+		return "-fix"
+	}
+	return "-rename, -extract-definition and -inline-definition"
+}
+
+// rewriteMisuse says why the run's other flags do not go with a rewrite, or "".
+func rewriteMisuse() string {
+	switch {
+	case fixModel && len(refactorings.ops) > 0:
+		return "-fix applies the fixes analysis found and " + refactorings.written[0] + " rewrites what it names; ask for one per run"
+	case importDiagramPath != "":
+		return rewriteFlags() + " and -import-diagram each rewrite the model; ask for one per run"
+	case renderView != "" || renderAllDir != "" || convertFormat != "" || migrateFormat != "" || graphsSubject != "" || renderDoc != "" || renderDocsDir != "":
+		return rewriteFlags() + " writes the model; -render, -render-all, -render-document, -render-documents, -convert, -migrate and -graphs each write documents out; ask for one per run"
+	case outputPath != "":
+		return rewriteFlags() + " writes the model files in place and cannot be combined with -output"
+	case queryText != "" || len(evalExprs) > 0 || fromFormat != "":
+		return rewriteFlags() + " cannot be combined with -query, -eval or -from"
+	}
+	return ""
+}
+
+// loadToRewrite loads files as the model a rewrite is planned over; findings do
+// not stop it, as a rewrite is refused only for the errors it would add.
+func loadToRewrite(files []string) (*repl.Session, error) {
+	if len(files) == 0 {
+		return nil, errors.New("no model to rewrite; name its files, as `sysml model.sysml " + strings.Fields(rewriteFlags())[0] + "`")
+	}
+	sess := newSession()
+	if _, err := sess.LoadPathsReport(files); err != nil {
+		return nil, err
+	}
+	return sess, nil
+}
+
+// runRefactorings applies the run's refactorings as one edit: all of them are
+// written, or none is.
+func runRefactorings(files []string) error {
+	sess, err := loadToRewrite(files)
+	if err != nil {
+		return err
+	}
+	result, err := sess.Refactor(refactorings.ops)
+	if err != nil {
+		var refusal *modeledit.Error
+		if errors.As(err, &refusal) {
+			if i := refusal.OperationIndex; i >= 0 && i < len(refactorings.written) {
+				return fmt.Errorf("%s: %s; nothing was written", refactorings.written[i], refusal.Message)
+			}
+			return fmt.Errorf("%s; nothing was written", refusal.Message)
+		}
+		return err
+	}
+	return writeRewrite(result.Documents, fmt.Sprintf("%d refactorings planned", len(refactorings.ops)))
+}
+
+// writeRewrite commits the rewritten documents, or under -dry-run prints their diff.
+func writeRewrite(documents []model.DocumentEdit, planned string) error {
+	if dryRun {
+		for _, edited := range documents {
+			fmt.Fprint(os.Stdout, model.UnifiedDiff(edited.Name, edited.Original, edited.Content))
+		}
+		fmt.Fprintf(os.Stderr, "dry run: %s, nothing written\n", planned)
+		return nil
+	}
+	if err := commitEditedDocuments(documents); err != nil {
+		return err
+	}
+	for _, edited := range documents {
+		if !bytes.Equal(edited.Original, edited.Content) {
+			fmt.Fprintf(os.Stderr, "%s: written\n", edited.Name)
+		}
+	}
+	return nil
+}
+
+// fixRounds bounds the rounds of -fix: a fix that uncovers another finding is
+// followed, and one that keeps restoring what another removed does not loop.
+const fixRounds = 10
+
+// runFix applies the unprompted fixes of the files' diagnostics and analyzes
+// again, until a round fixes nothing.
+func runFix(files []string) error {
+	fixed := 0
+	for round := 0; round < fixRounds; round++ {
+		sess, err := loadToRewrite(files)
+		if err != nil {
+			return err
+		}
+		plans := sess.PlanFixes()
+		if len(plans) == 0 {
+			break
+		}
+		documents := make([]model.DocumentEdit, 0, len(plans))
+		planned := 0
+		for _, plan := range plans {
+			documents = append(documents, plan.Document)
+			lines := source.New(plan.Document.Name, plan.Document.Original).Lines()
+			for _, r := range plan.Resolved {
+				at := lines.PosAt(r.Diagnostic.Span.Offset)
+				fmt.Fprintf(os.Stderr, "%s:%d:%d: %s: %s\n", plan.Document.Name, at.Line, at.Col, r.Diagnostic.Message, fixTitle(r.Fix.Title))
+			}
+			planned += len(plan.Resolved)
+		}
+		if dryRun {
+			return writeRewrite(documents, fmt.Sprintf("%d fixes planned", planned))
+		}
+		if err := writeRewrite(documents, ""); err != nil {
+			return err
+		}
+		fixed += planned
+	}
+	if fixed == 0 {
+		fmt.Fprintln(os.Stderr, "nothing to fix: no diagnostic of the model has a fix to apply unprompted")
+		return nil
+	}
+	fmt.Fprintf(os.Stderr, "%d fixes applied; check the model again for what is left\n", fixed)
+	return nil
+}
+
+// fixTitle words a fix for the line reporting it.
+func fixTitle(title string) string {
+	if title == "" {
+		return "fixed"
+	}
+	return "fixed (" + title + ")"
+}

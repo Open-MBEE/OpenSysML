@@ -314,28 +314,7 @@ func (mv *mover) referencesBefore() []reference {
 	if rootScope == nil {
 		return nil
 	}
-	seen := map[*ast.QualifiedName]bool{}
-	var out []reference
-	for _, ref := range resolve.References(m.Root, rootScope) {
-		if ref.QN == nil || seen[ref.QN] {
-			continue
-		}
-		seen[ref.QN] = true
-		r.ResolveReference(ref)
-		reached := make([]*symbols.Symbol, len(ref.QN.Parts))
-		resolved := false
-		for part, seg := range ref.QN.Parts {
-			sym, ok := r.PartSymbol(ref.QN, part)
-			if !ok || seg.Span == sym.NameSpan {
-				continue
-			}
-			reached[part], resolved = sym, true
-		}
-		if resolved {
-			out = append(out, reference{ref: ref, reached: reached})
-		}
-	}
-	return out
+	return referencesIn(r, m.Root, rootScope)
 }
 
 // placed is a segment of a name in the moved source.

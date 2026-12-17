@@ -66,6 +66,12 @@ const (
 	// OpSetAnnotationValue rewrites the value an annotation usage binds to one
 	// of its metadata features, leaving the metadata definition's default intact.
 	OpSetAnnotationValue
+	// OpExtractDefinition rewrites a usage as a definition carrying its types and
+	// body, followed by the usage defined by it.
+	OpExtractDefinition
+	// OpInlineDefinition gives the one usage a definition defines that definition's
+	// generals and body, and removes the definition.
+	OpInlineDefinition
 )
 
 // Operation is one change to make to a model's source.
@@ -85,7 +91,8 @@ type Operation struct {
 	OwnerAnywhere bool
 	// Value is the new value in SysML notation, for OpSetValue.
 	Value string
-	// NewName is the new declared name, for OpRename.
+	// NewName is the new declared name, for OpRename, and the name of the
+	// definition an OpExtractDefinition writes; empty, the usage's capitalized.
 	NewName string
 	// Owner is the namespace receiving an authoring operation; empty means the
 	// root.
@@ -266,6 +273,17 @@ func SetValue(target, value string) Operation {
 // Rename is an operation rewriting target's declared name to newName.
 func Rename(target, newName string) Operation {
 	return Operation{Kind: OpRename, Target: target, NewName: newName}
+}
+
+// ExtractDefinition extracts the usage target into a definition named name, or,
+// with no name, named as the usage with its initial in upper case.
+func ExtractDefinition(target, name string) Operation {
+	return Operation{Kind: OpExtractDefinition, Target: target, NewName: name}
+}
+
+// InlineDefinition inlines the definition target into the one usage it defines.
+func InlineDefinition(target string) Operation {
+	return Operation{Kind: OpInlineDefinition, Target: target}
 }
 
 // AddMember creates an operation inserting a declaration into owner.
@@ -957,6 +975,16 @@ func (sp splice) document(own string) string {
 func (m Model) splicesFor(i int, op Operation) ([]splice, error) {
 	if op.Kind == OpMove {
 		return m.moveSplices(i, op)
+	}
+	if op.Kind == OpExtractDefinition || op.Kind == OpInlineDefinition {
+		if op.Declaration.Len > 0 {
+			return nil, &Error{Failure: FailureInvalidValue, OperationIndex: i,
+				Message: "only a layout operation reaches its element by declaration; name the target"}
+		}
+		if op.Kind == OpInlineDefinition {
+			return m.inlineSplices(i, op)
+		}
+		return m.extractSplices(i, op)
 	}
 	if op.Kind == OpAddMember {
 		in, doc, err := m.ownerModel(i, op)

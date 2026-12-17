@@ -813,7 +813,11 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.StringVar(&importView, "view", "", "The view -import-diagram imports, when the file has several pages, and the view -import-structure draws a page into that was drawn in draw.io from scratch; default the one page's view")
 	fs.BoolVar(&drawioLibrary, "drawio-library", false, "Print the OpenSysML shape library for diagrams.net (draw.io) and exit: save it as a file and open it with File > Open Library; each shape is stamped with its kind, so -import-structure declares a named shape of it whatever its label reads")
 	fs.BoolVar(&importStructure, "import-structure", false, "With -import-diagram, let the file author the model as well: a shape drawn in draw.io labelled `«kind» name` or `kind name`, a named shape of the -drawio-library (or a copy of an exported shape retyped to a new name) declares that element in the element it is drawn inside, a line drawn between two elements declares a connection (a transition between states, a succession between actions, or the kind its label states as `«kind» name`), and an element or declared line whose cells were deleted is deleted from the model, never cascading: what the model editor refuses is reported and the rest is imported. Nothing is deleted from a file that does not record the render options this import renders with — one written with -render-depth or by an earlier version — whose missing cells are reported instead. The file is read against the model as it is now, so import a file exported from this model; check the result first with -dry-run")
-	fs.BoolVar(&dryRun, "dry-run", false, "With -import-diagram, print the planned edits and a unified diff of each file they change, writing nothing")
+	fs.BoolVar(&dryRun, "dry-run", false, "With -import-diagram, -fix, -rename, -extract-definition or -inline-definition, print the planned edits and a unified diff of each file they change, writing nothing")
+	fs.BoolVar(&fixModel, "fix", false, "Rewrite the model files in place with the fix of every diagnostic that has one to apply unprompted — its preferred fix, or its only one — and analyze again until none is left; the lints kept by -enable-lint and -disable-lint are the ones fixed, and -dry-run prints the first round as a diff instead")
+	fs.Var(renameFlag{&refactorings}, "rename", "Rename the element `<element>=<name>` names by qualified name, and every reference to it in the files given, in place; refused when a reference would not survive (repeatable, applied in order with -extract-definition and -inline-definition)")
+	fs.Var(extractFlag{&refactorings}, "extract-definition", "Extract the usage `<usage>[=<name>]` names by qualified name into a definition of its kind, in place: `part engine : A { … }` becomes `part def Engine :> A { … }` followed by `part engine : Engine;`; without a name the definition takes the usage's, capitalized; refused when a reference would no longer reach what it does (repeatable)")
+	fs.Var(inlineFlag{&refactorings}, "inline-definition", "Inline the `<definition>` named by qualified name into the one usage it defines, in place, the inverse of -extract-definition: the usage takes the definition's generals as its types and its body, and the definition is removed; refused when anything else names the definition (repeatable)")
 	fs.StringVar(&graphsSubject, "graphs", "", "Write the lowered graph of this action or state machine, and of every behavior it performs, as the canonical graphs:1 JSON an external analysis engine is sent, to stdout or -output")
 	fs.StringVar(&renderForm, "render-form", "", "Form -render, -render-all or -render-run writes: text, mermaid, markdown, dot, plantuml, d2, drawio, csv or tsv (csv and tsv for a table or matrix; svg and svg-animated for -render-run); D2 writes tree, interconnection, state, action, sequence, requirement, definition and package renderings, not case or mixed; drawio writes the graph-shaped kinds but sequence as a diagrams.net file; default for -render: text on a terminal, else the kind's machine form whatever the -o extension; for -render-all: each kind's machine form")
 	fs.StringVar(&renderPalette, "render-palette", "", "Palette the dot, mermaid, plantuml, d2 or drawio form fills nodes from, by keyword family: okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis or cividis; default black and white")
@@ -1052,6 +1056,16 @@ func optionGroups() []usage.OptionGroup {
 			usage.Opt("compile", "<calc>"),
 			usage.Opt("target", "<backend>"),
 			usage.Opt("source", ""),
+		},
+	}, {
+		Title: "Refactoring the model",
+		Topic: "refactor",
+		Options: []usage.Option{
+			usage.Opt("fix", ""),
+			usage.Opt("rename", "<element>=<name>"),
+			usage.Opt("extract-definition", "<usage>[=<name>]"),
+			usage.Opt("inline-definition", "<definition>"),
+			usage.Opt("dry-run", ""),
 		},
 	}, {
 		Title: "Rendering views",

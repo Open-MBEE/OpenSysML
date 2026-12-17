@@ -150,6 +150,8 @@ var (
 	importDiagramPath        string
 	importView               string
 	dryRun                   bool
+	fixModel                 bool
+	refactorings             refactoringList
 	importStructure          bool
 	drawioLibrary            bool
 	graphsSubject            string
@@ -545,8 +547,8 @@ func runCLI() int {
 		fmt.Fprintln(os.Stderr, "sysml: -view names the page -import-diagram reads; name the file with -import-diagram")
 		return 2
 	}
-	if dryRun && importDiagramPath == "" {
-		fmt.Fprintln(os.Stderr, "sysml: -dry-run shows what -import-diagram would write; name the file with -import-diagram")
+	if dryRun && importDiagramPath == "" && !rewritesModel() {
+		fmt.Fprintln(os.Stderr, "sysml: -dry-run shows what -import-diagram, -fix, -rename, -extract-definition or -inline-definition would write; give one of them")
 		return 2
 	}
 	if importStructure && importDiagramPath == "" {
@@ -934,6 +936,28 @@ func runCLI() int {
 			return fail(err)
 		}
 		return status
+	}
+
+	if rewritesModel() {
+		if message := rewriteMisuse(); message != "" {
+			fmt.Fprintln(os.Stderr, "sysml: "+message)
+			return 2
+		}
+		if modelChecks.requested() {
+			return refuse(modelChecks,
+				rewriteFlags()+" writes the model and decides nothing about it; check it in its own run")
+		}
+		if status := resolveRunBounds(); status != 0 {
+			return status
+		}
+		run := runRefactorings
+		if fixModel {
+			run = runFix
+		}
+		if err := run(args); err != nil {
+			return fail(err)
+		}
+		return exitHolds
 	}
 
 	if importDiagramPath != "" {
