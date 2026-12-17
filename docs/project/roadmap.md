@@ -2935,9 +2935,9 @@ every form of that corpus validates against, and the per-model document, which h
 behaviors over shared tables with the shape and the relations (what it specializes, references
 and redefines, and its members by name) and the traits (direction, abstractness, variants,
 effective types and the other classifications a run asks) of every element they name, and
-the ends each connector among them attaches
+the ends each connector among them attaches and the metadata annotating each
 ([the canonical form](../internals/design/behavior-ir-schema.md)). **Remaining:** the rest of
-the content of the elements a record names (metadata, a package's members and
+the content of the elements a record names (its reflective metaobject, a package's members and
 imports), so that the form is enough to run from; the interpreter entry that
 runs from a decoded artifact, with the corpus and its golden traces through it; calculation
 bodies; the machine-readable schemas of the trace record and the trace map; and the

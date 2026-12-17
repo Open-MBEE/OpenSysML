@@ -278,6 +278,16 @@ func (s relatedShapes) TraitsOf(element *symbols.Symbol) ElementTraits {
 	return ElementTraits{Direction: ast.DirIn, Held: true, Types: []*symbols.Symbol{s.general}, VariantOf: s.general}
 }
 
+// MetadataOf answers one annotation, of the general, of each element but the general.
+func (s relatedShapes) MetadataOf(element *symbols.Symbol) []semantics.ElementMetadata {
+	if element == s.general {
+		return nil
+	}
+	return []semantics.ElementMetadata{{Type: s.general, Owned: true, Bindings: []semantics.MetadataBinding{
+		{Feature: "outer", Nested: []semantics.MetadataBinding{{Feature: "inner"}}},
+	}}}
+}
+
 // EndsOf answers one end, attached to the general, of each element that is an action.
 func (s relatedShapes) EndsOf(element *symbols.Symbol) ConnectorEnds {
 	if element.Kind != symbols.SymbolActionDef && element.Kind != symbols.SymbolActionUsage || element == s.general {
@@ -336,6 +346,15 @@ func TestClosedModelCarriesTheRelationsOfItsElements(t *testing.T) {
 	if got := reader.Connector(model.Units[0].Element); !reflect.DeepEqual(got, wantEnds) {
 		t.Errorf("the action attaches the ends %+v, want %+v", got, wantEnds)
 	}
+	wantMetadata := []bir.Annotation{{Type: generalRef, Owned: true, Values: []bir.AnnotationValue{
+		{Feature: "outer", Nested: []bir.AnnotationValue{{Feature: "inner"}}},
+	}}}
+	if got := reader.Metadata(model.Units[0].Element); !reflect.DeepEqual(got, wantMetadata) {
+		t.Errorf("the action has the metadata %+v, want %+v", got, wantMetadata)
+	}
+	if got := reader.Metadata(generalRef); got != nil {
+		t.Errorf("the general, which nothing annotates, has the metadata %+v", got)
+	}
 	if reader.Connector(generalRef) != nil {
 		t.Errorf("the general, which is not related, attaches the ends %+v", reader.Connector(generalRef))
 	}
@@ -352,7 +371,7 @@ func TestClosedModelCarriesTheRelationsOfItsElements(t *testing.T) {
 	}
 
 	plain, _ := modelFormOf(t, []ModelBehavior{{Element: owner, Action: action}}, memberShapes{})
-	if len(plain.Relations) != 0 || len(plain.Traits) != 0 || len(plain.Connectors) != 0 {
+	if len(plain.Relations) != 0 || len(plain.Traits) != 0 || len(plain.Connectors) != 0 || len(plain.Metadata) != 0 {
 		t.Errorf("a content of shapes alone wrote %d relations, %d traits and %d connectors", len(plain.Relations), len(plain.Traits), len(plain.Connectors))
 	}
 }

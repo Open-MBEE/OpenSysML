@@ -169,6 +169,14 @@ func normalizeModel(m *Model) {
 			m.Connectors[i].Ends = []End{}
 		}
 	}
+	if m.Metadata == nil {
+		m.Metadata = []Metadata{}
+	}
+	for i := range m.Metadata {
+		if m.Metadata[i].Annotations == nil {
+			m.Metadata[i].Annotations = []Annotation{}
+		}
+	}
 	if m.Units == nil {
 		m.Units = []Unit{}
 	}
@@ -279,9 +287,9 @@ type validator struct {
 	machine     *Machine
 	flow        *Flow
 	table       int
-	// related, classified and connected are the elements a relations, a traits and a
-	// connector record was met for.
-	related, classified, connected map[ElementRef]bool
+	// related, classified, connected and annotated are the elements a relations, a traits,
+	// a connector and a metadata record was met for.
+	related, classified, connected, annotated map[ElementRef]bool
 }
 
 var (
@@ -457,6 +465,31 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 		v.connected[rec.Element] = true
 		if len(rec.Ends) == 0 {
 			return fmt.Errorf("%w: %s states no end", ErrMalformed, path)
+		}
+	case *Metadata:
+		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+			return err
+		}
+		if v.annotated[rec.Element] {
+			return fmt.Errorf("%w: %s states the metadata of an element a record before it states", ErrMalformed, path)
+		}
+		if v.annotated == nil {
+			v.annotated = map[ElementRef]bool{}
+		}
+		v.annotated[rec.Element] = true
+		if len(rec.Annotations) == 0 {
+			return fmt.Errorf("%w: %s states no annotation", ErrMalformed, path)
+		}
+	case *Annotation:
+		if err := required(path+".type", "element", uint32(rec.Type), len(v.elements)); err != nil {
+			return err
+		}
+	case *AnnotationValue:
+		if rec.Feature == "" {
+			return fmt.Errorf("%w: %s binds no feature", ErrMalformed, path)
+		}
+		if (rec.Value == nil) != (rec.Scope == 0) {
+			return fmt.Errorf("%w: %s states a value without the scope it is read in, or the reverse", ErrMalformed, path)
 		}
 	case *End:
 		if (rec.Index == nil) != (rec.Selection == nil) || rec.Selection != nil && rec.Attachment == nil {
