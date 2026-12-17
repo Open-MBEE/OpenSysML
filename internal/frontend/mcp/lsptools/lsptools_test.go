@@ -974,3 +974,37 @@ func TestHoverShowsTheElementsOwnedDocumentation(t *testing.T) {
 		t.Errorf("hover on Bus = %q, want its signature without Car's doc", hover.Markdown)
 	}
 }
+
+func TestRefactoringsExtractAndInlineADefinition(t *testing.T) {
+	f := newFixture(t)
+	before := f.snapshot()
+	var actions CodeActionsResult
+	f.ok("code_actions", map[string]any{"path": "b.sysml", "range": Range{Start: pos(3, 10), End: pos(3, 10)}}, &actions)
+	var extract *CodeAction
+	for i, a := range actions.Actions {
+		if a.Kind == "refactor.extract" {
+			extract = &actions.Actions[i]
+		}
+	}
+	if extract == nil || extract.Disabled != "" || len(extract.Changes) != 1 || extract.Changes[0].Path != "b.sysml" {
+		t.Fatalf("code actions on myCar = %+v, want its extraction into a definition", actions.Actions)
+	}
+	// A definition several usages name is offered with why it is not inlined.
+	f.ok("code_actions", map[string]any{"path": "a.sysml", "range": Range{Start: pos(2, 15), End: pos(2, 15)}}, &actions)
+	if len(actions.Actions) == 0 || actions.Actions[len(actions.Actions)-1].Kind != "refactor.inline" || !strings.Contains(actions.Actions[len(actions.Actions)-1].Disabled, "Vehicles::Wheel is named in") {
+		t.Errorf("code actions on Wheel = %+v, want the inline refused", actions.Actions)
+	}
+	f.unchanged(before)
+
+	var res ModelEditResult
+	ops := []map[string]any{{"kind": "extractDefinition", "target": "Fleet::myCar", "newName": "FleetCar"}}
+	f.ok("apply_model_edit", map[string]any{"path": "b.sysml", "operations": ops, "apply": true}, &res)
+	if !res.Applied || !strings.Contains(f.read("b.sysml"), "    part def FleetCar :> Car {\n        part frontLeft : Wheel;\n    }\n    part myCar : FleetCar;\n") {
+		t.Fatalf("extractDefinition = %+v:\n%s", res, f.read("b.sysml"))
+	}
+	ops = []map[string]any{{"kind": "inlineDefinition", "target": "Fleet::FleetCar"}}
+	f.ok("apply_model_edit", map[string]any{"path": "b.sysml", "operations": ops, "apply": true}, &res)
+	if !res.Applied || f.read("b.sysml") != fleet {
+		t.Fatalf("inlineDefinition = %+v:\n%s", res, f.read("b.sysml"))
+	}
+}

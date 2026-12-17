@@ -142,6 +142,7 @@ func registerEdits(s *mcp.Server, h *Host) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "apply_model_edit",
 		Description: "Edit a model by operations on its elements rather than by text: setValue, rename, addMember, addConnection, addSequence (action-body items), delete, move, " +
+			"extractDefinition (a usage becomes a definition of its kind and the usage defined by it), inlineDefinition (its inverse, for a definition only one usage names), " +
 			"and the diagram-layout annotations setLayout, setRoute, setCanvas, setStyle, setNote, setPicture. Targets and owners are qualified names as render_view reports them in nodes[].fqn. " +
 			"Returns the text edits the operations amount to, per document, and the operations refused with why; writes the files only with apply=true.",
 		Annotations: toolkit.Mutating("Apply model edit", false),
@@ -305,14 +306,14 @@ func describe(s *jsonschema.Schema, descriptions map[string]string) {
 }
 
 var operationFieldDescriptions = map[string]string{
-	"kind":           "setValue, rename, addMember, addConnection, addSequence, delete, move, setLayout, setRoute, setCanvas, setStyle, setNote or setPicture",
-	"target":         "qualified name of the element the operation is about (setValue, rename, delete, move, setCanvas, setPicture, and the layout operations when no declaration is given)",
+	"kind":           "setValue, rename, addMember, addConnection, addSequence, delete, move, extractDefinition, inlineDefinition, setLayout, setRoute, setCanvas, setStyle, setNote or setPicture",
+	"target":         "qualified name of the element the operation is about (setValue, rename, delete, move, extractDefinition, inlineDefinition, setCanvas, setPicture, and the layout operations when no declaration is given)",
 	"declaration":    "for setLayout, setRoute, setStyle: the LSP range (0-based) of an unnamed element's declaration, as render_view reports it, in place of target; for setNote, setPicture: the range of the annotation itself, to rewrite or clear that one",
 	"declaredIn":     "the document URI declaring the target, as render_view reports in origin.uri; omitted, the requested document",
 	"digest":         "the origin.digest render_view reported for declaredIn, so a changed document is detected",
 	"value":          "setValue: the new value expression; addMember: an initial value; addSequence: the value assigned, sent or iterated over",
 	"bodyExpression": "addMember: the body expression of a calculation or constraint member",
-	"newName":        "rename: the new name",
+	"newName":        "rename: the new name; extractDefinition: the definition's name, by default the usage's with its initial in upper case",
 	"owner":          "addMember, addConnection, addSequence: the qualified name of the owner, empty for the document; move: the new owner",
 	"memberKind":     "addMember: the member's keyword (part, attribute, port, action, state, ...); addConnection: connection, interface, allocation, binding, flow, succession or transition; addSequence: the action-body item (if, for, while, assign, send, accept, perform, ...)",
 	"name":           "addMember: the member's name; addConnection: an optional name",

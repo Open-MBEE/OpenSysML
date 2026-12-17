@@ -160,6 +160,7 @@ type CodeAction struct {
 	IsPreferred bool        `json:"isPreferred,omitempty"`
 	Diagnostics []string    `json:"diagnostics,omitempty" jsonschema:"messages of the diagnostics the action addresses"`
 	Changes     []FileEdits `json:"changes" jsonschema:"the edits the action makes, per document"`
+	Disabled    string      `json:"disabled,omitempty" jsonschema:"why a refactoring of the declaration is not available; it then makes no edits"`
 }
 
 // CodeActionsResult lists actions.
@@ -424,7 +425,8 @@ func registerAnnotationTools(s *mcp.Server, h *Host) {
 		actions, err := h.Server.CodeAction(ctx, &protocol.CodeActionParams{
 			TextDocument: protocol.TextDocumentIdentifier{URI: ref.uri()},
 			Range:        r,
-			Context:      protocol.CodeActionContext{Diagnostics: h.diagnosticsWithin(ref, content, r)},
+			// Asked for, not sent as a cursor moves: the refactorings of the declaration are planned too.
+			Context: protocol.CodeActionContext{Diagnostics: h.diagnosticsWithin(ref, content, r), TriggerKind: protocol.CodeActionTriggerKindInvoked},
 		})
 		if err != nil {
 			return nil, CodeActionsResult{}, err
@@ -453,7 +455,12 @@ func registerAnnotationTools(s *mcp.Server, h *Host) {
 				}
 				ca.Changes = edited.Changes
 			}
+			ca.Disabled = a.Disabled.Reason
 			res.Actions = append(res.Actions, ca)
+			if ca.Disabled != "" {
+				fmt.Fprintf(&b, "%s (%s) — not available: %s\n", a.Title, ca.Kind, ca.Disabled)
+				continue
+			}
 			fmt.Fprintf(&b, "%s (%s)\n", a.Title, ca.Kind)
 		}
 		return text(strings.TrimSpace(b.String())), res, nil

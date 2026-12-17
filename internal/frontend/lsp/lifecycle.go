@@ -69,7 +69,10 @@ func (s *Server) Initialize(ctx context.Context, params *protocol.InitializePara
 			InlayHintProvider:    &protocol.InlayHintOptions{ResolveProvider: new(false)},
 			FoldingRangeProvider: protocol.Boolean(true),
 			CodeActionProvider: &protocol.CodeActionOptions{
-				CodeActionKinds: []protocol.CodeActionKind{protocol.CodeActionKindQuickFix, identityActionKind},
+				CodeActionKinds: []protocol.CodeActionKind{
+					protocol.CodeActionKindQuickFix, identityActionKind,
+					protocol.CodeActionKindRefactorExtract, protocol.CodeActionKindRefactorInline, protocol.CodeActionKindSourceFixAll,
+				},
 			},
 			Experimental: experimental,
 			// Folders added mid-session are only indexed if the client reports them.
