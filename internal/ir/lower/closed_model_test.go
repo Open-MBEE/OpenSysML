@@ -268,6 +268,16 @@ func (s relatedShapes) RelationsOf(element *symbols.Symbol) (ElementRelations, b
 	}, true
 }
 
+func (s relatedShapes) TraitsOf(element *symbols.Symbol) ElementTraits {
+	if element == s.general {
+		return ElementTraits{Abstract: true}
+	}
+	if element.Kind != symbols.SymbolActionDef && element.Kind != symbols.SymbolActionUsage {
+		return ElementTraits{}
+	}
+	return ElementTraits{Direction: ast.DirIn, Held: true, Types: []*symbols.Symbol{s.general}, VariantOf: s.general}
+}
+
 // A content that answers relations has them written for every element it answers for,
 // those only a relation names among them; one that answers shapes alone leaves them out.
 func TestClosedModelCarriesTheRelationsOfItsElements(t *testing.T) {
@@ -302,12 +312,29 @@ func TestClosedModelCarriesTheRelationsOfItsElements(t *testing.T) {
 		}
 	}
 	reader := bir.NewReader(model)
+	// Traits are written for a related element that has some: the general is not related,
+	// and an element with none has no record.
+	want := bir.Traits{
+		Element: model.Units[0].Element, Direction: "in", Held: true,
+		Types: []bir.ElementRef{generalRef}, VariantOf: generalRef,
+	}
+	if got := reader.Traits(model.Units[0].Element); !reflect.DeepEqual(got, want) {
+		t.Errorf("the action has the traits %+v, want %+v", got, want)
+	}
+	if !reader.Traits(generalRef).Empty() {
+		t.Errorf("the general, which is not related, has the traits %+v", reader.Traits(generalRef))
+	}
+	for _, rec := range model.Traits {
+		if rec.Empty() {
+			t.Errorf("a record states no trait of element %d", rec.Element)
+		}
+	}
 	if got, ok := reader.Member(model.Units[0].Element, "general"); !ok || got != generalRef {
 		t.Errorf("the action has %d under general, want %d", got, generalRef)
 	}
 
 	plain, _ := modelFormOf(t, []ModelBehavior{{Element: owner, Action: action}}, memberShapes{})
-	if len(plain.Relations) != 0 {
-		t.Errorf("a content of shapes alone wrote %d relations", len(plain.Relations))
+	if len(plain.Relations) != 0 || len(plain.Traits) != 0 {
+		t.Errorf("a content of shapes alone wrote %d relations and %d traits", len(plain.Relations), len(plain.Traits))
 	}
 }
