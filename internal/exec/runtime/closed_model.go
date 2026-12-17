@@ -112,6 +112,12 @@ func (ctx *Context) TraitsOf(element *symbols.Symbol) lower.ElementTraits {
 	return out
 }
 
+// MetadataOf is the metadata annotating element, as `.metadata` and the annotation
+// objects read it (lower.Content).
+func (ctx *Context) MetadataOf(element *symbols.Symbol) []semantics.ElementMetadata {
+	return ctx.model.semantics.ElementMetadataOf(element)
+}
+
 // EndsOf is the ends an object of a connector usage attaches, read where the usage
 // declaring them stands (lower.Content).
 func (ctx *Context) EndsOf(element *symbols.Symbol) lower.ConnectorEnds {

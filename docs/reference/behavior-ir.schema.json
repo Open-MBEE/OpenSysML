@@ -36,6 +36,64 @@
       "required": [],
       "type": "object"
     },
+    "annotation": {
+      "additionalProperties": false,
+      "description": "One metadata annotation: the metadata type an object of it is made of and the values its body binds, the rest keeping what the type declares.",
+      "properties": {
+        "about": {
+          "description": "Set for an annotation stated away from the element, with `about`.",
+          "type": "boolean"
+        },
+        "owned": {
+          "description": "Set for an annotation the element owns, one written on it or an `about` usage that is its own member; `.metadata` reads these alone.",
+          "type": "boolean"
+        },
+        "type": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The metadata type."
+        },
+        "values": {
+          "description": "The features the body binds, in the order it states them.",
+          "items": {
+            "$ref": "#/$defs/annotationValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "annotationValue": {
+      "additionalProperties": false,
+      "description": "One feature an annotation body binds.",
+      "properties": {
+        "feature": {
+          "description": "The name of the feature of the metadata type.",
+          "type": "string"
+        },
+        "nested": {
+          "description": "The features a nested body binds on the object this feature holds.",
+          "items": {
+            "$ref": "#/$defs/annotationValue"
+          },
+          "type": "array"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the value resolves names in: the body's own."
+        },
+        "value": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The expression the feature is bound to, evaluated with the object being bound as its subject; absent when the body only nests."
+        }
+      },
+      "required": [
+        "feature"
+      ],
+      "type": "object"
+    },
     "artifact": {
       "additionalProperties": false,
       "description": "One lowered behavior in closed form.",
@@ -1173,6 +1231,28 @@
       ],
       "type": "object"
     },
+    "metadata": {
+      "additionalProperties": false,
+      "description": "The metadata annotating an element, in the order `.metadata` reads it.",
+      "properties": {
+        "annotations": {
+          "description": "The annotations, in textual order: by the document stating each, then by position.",
+          "items": {
+            "$ref": "#/$defs/annotation"
+          },
+          "type": "array"
+        },
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element the annotations are of."
+        }
+      },
+      "required": [
+        "element",
+        "annotations"
+      ],
+      "type": "object"
+    },
     "model": {
       "additionalProperties": false,
       "description": "The behaviors of one model in closed form, over tables they share, with the shape of every element those tables name. It is the document `<model>.ir.json` holds; the schema's root is one behavior alone, the form a graph's id digests.",
@@ -1212,6 +1292,13 @@
           "description": "Every action graph the model's behaviors reach.",
           "items": {
             "$ref": "#/$defs/flow"
+          },
+          "type": "array"
+        },
+        "metadata": {
+          "description": "The metadata annotating each element the tables name, in element order; an element nothing annotates has no record.",
+          "items": {
+            "$ref": "#/$defs/metadata"
           },
           "type": "array"
         },
@@ -1258,6 +1345,7 @@
         "relations",
         "traits",
         "connectors",
+        "metadata",
         "behaviors"
       ],
       "type": "object"
