@@ -194,7 +194,7 @@ func TestCodeActionPlansNothingForACancelledRequest(t *testing.T) {
 		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File(name)},
 		Context:      protocol.CodeActionContext{TriggerKind: protocol.CodeActionTriggerKindInvoked},
 	})
-	if !errors.Is(err, context.Canceled) {
-		t.Errorf("CodeAction on a cancelled request: err = %v, want context.Canceled", err)
+	if !errors.Is(err, protocol.ErrRequestCancelled) {
+		t.Errorf("CodeAction on a cancelled request: err = %v, want the protocol's RequestCancelled", err)
 	}
 }
