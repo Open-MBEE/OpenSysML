@@ -238,3 +238,47 @@ func TestEvalAllNameWrittenAsAFileIsExplained(t *testing.T) {
 	wantReport(t, check(t, binary, evalAllFaults, "-eval-all", "Faults::halved"), 2,
 		"-eval-all takes a name as -eval-all=Faults::halved")
 }
+
+// TestEvalAllLeavesAnInputReadThroughACalcUndetermined checks that a formula passing a calc an
+// object with an unbound input is undetermined, as the formula written directly is.
+func TestEvalAllLeavesAnInputReadThroughACalcUndetermined(t *testing.T) {
+	binary := buildCLI(t)
+	out := checkFiles(t, binary, map[string]string{"calcin.sysml": `package CalcIn {
+    private import ScalarValues::*;
+    part def Stage { attribute dry : Real; attribute wet : Real; }
+    calc def Ratio { in stage : Stage; return : Real = stage.wet / stage.dry; }
+    part def Rocket {
+        part s1 : Stage;
+        attribute direct : Real = s1.wet / s1.dry;
+        attribute viaCalc : Real = Ratio(s1);
+        attribute sum : Real = viaCalc + 1;
+    }
+    part r : Rocket { :>> s1 { :>> dry = 2.0; :>> wet = 6.0; } }
+}
+`}, "-eval-all")
+	wantReport(t, out, 0,
+		"  CalcIn::Rocket::direct = <undetermined>: wet has no value in the model\n",
+		"  CalcIn::Rocket::viaCalc = <undetermined>: wet has no value in the model\n",
+		"  CalcIn::Rocket::sum = <undetermined>: wet has no value in the model\n",
+		"  CalcIn::r.viaCalc = 3.0\n",
+		"  CalcIn::r.sum = 4.0\n",
+	)
+}
+
+// TestEvalAllReadsAUsageSeveralUsagesSubset checks that a package-level part stating no
+// multiplicity, which two parts subset, is read through both rather than refused.
+func TestEvalAllReadsAUsageSeveralUsagesSubset(t *testing.T) {
+	binary := buildCLI(t)
+	out := checkFiles(t, binary, map[string]string{"fleet.sysml": `package Fleet {
+    private import ScalarValues::*;
+    part def Vehicle { attribute wheels : Integer default = 4; }
+    part vehicle : Vehicle;
+    part car :> vehicle;
+    part bike :> vehicle { :>> wheels = 2; }
+}
+`}, "-eval-all")
+	wantReport(t, out, 0,
+		"✓ Fleet::vehicle\n  Fleet::vehicle.wheels = [4, 2]\n",
+		"✓ Fleet::car\n  Fleet::car.wheels = 4\n",
+	)
+}

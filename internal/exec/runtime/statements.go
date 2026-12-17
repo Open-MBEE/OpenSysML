@@ -472,6 +472,8 @@ type stmtEngine struct {
 	// exprs is the table the ids of the statements now running index: that of the
 	// flow or body they were lowered for.
 	exprs *lower.ExprTable
+	// modelRead marks the body of a calc a model-level expression invokes (EvalContext.modelRead).
+	modelRead bool
 }
 
 // newStmtEngineOver returns an engine running statements against data, which also
@@ -563,6 +565,7 @@ func (e *stmtEngine) evalIn(scope *symbols.Scope) *EvalContext {
 		trace:          e.ctx.trace,
 		features:       e.features,
 		inBehaviorBody: true,
+		modelRead:      e.modelRead,
 		activation:     e.activation,
 	}
 	return ec
@@ -593,7 +596,7 @@ func (e *stmtEngine) evalInDepth(scope *symbols.Scope, depth int) *EvalContext {
 	return &EvalContext{
 		ctx: e.ctx, scope: scope, self: e.host.performer(), exprs: e.exprs,
 		occurrence: e.host.occurrence(), thisOccurrence: e.thisOccurrence,
-		frames: frames, trace: e.ctx.trace, inBehaviorBody: true, activation: e.activation,
+		frames: frames, trace: e.ctx.trace, inBehaviorBody: true, modelRead: e.modelRead, activation: e.activation,
 	}
 }
 

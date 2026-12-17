@@ -642,6 +642,9 @@ func (ctx *Context) everyOccurrence(sym *symbols.Symbol) ([]*Instance, error) {
 // denotedObjects is the objects a namespace usage carrying no value denotes for the run: one
 // occurrence, its lower bound of several, none when it admits none; a port denotes no object.
 func (ctx *Context) denotedObjects(sym *symbols.Symbol) ([]*Instance, error) {
+	if objs, several, err := ctx.severalSubsetObjects(sym); err != nil || several {
+		return objs, err
+	}
 	switch {
 	case ctx.namesOneObject(sym):
 		inst, err := ctx.occurrenceOf(sym)
@@ -676,12 +679,38 @@ func (ctx *Context) denotedObjects(sym *symbols.Symbol) ([]*Instance, error) {
 	return nil, ctx.undenotedUsage(sym)
 }
 
+// severalSubsetObjects is the objects a namespace usage of no stated or inherited multiplicity
+// denotes where two or more usages subset it: all of theirs (KerML 1.0 §7.3.4.4).
+func (ctx *Context) severalSubsetObjects(sym *symbols.Symbol) ([]*Instance, bool, error) {
+	if _, _, defaulted := ctx.featureRange(sym, ctx.findOwnerType(sym)); !defaulted {
+		return nil, false, nil
+	}
+	objs, subsetted, err := ctx.namespacedSubsetObjects(sym)
+	if err != nil || !subsetted || len(objs) < 2 {
+		return nil, false, err
+	}
+	return objs, true, nil
+}
+
 // denotedValue is what a usage carrying no value reads as: its object, the collection of its
 // objects, or undetermined of its count where the model leaves its lower bound unmet.
 func (ctx *Context) denotedValue(sym *symbols.Symbol) (Value, error) {
 	// A reader of another document's scope tree holds its own symbol for the
 	// usage; its occurrences are recorded under the declaring tree's.
 	sym = ctx.declaredSymbol(sym)
+	if objs, several, err := ctx.severalSubsetObjects(sym); err != nil {
+		return Value{}, err
+	} else if several {
+		elements := make([]Value, 0, len(objs))
+		for _, inst := range objs {
+			val, err := ctx.objectValue(inst)
+			if err != nil {
+				return Value{}, err
+			}
+			elements = append(elements, val)
+		}
+		return ctx.declaredCollection(sym, sequenceOf(elements))
+	}
 	if !ctx.namesObjects(sym) {
 		inst, err := ctx.occurrenceOf(sym)
 		if err != nil {
