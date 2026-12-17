@@ -24,12 +24,14 @@ const CodeDeferredKeeperUnmarked = "deferred-keeper-unmarked"
 var lintCodes = []string{
 	CodeUndeclaredSignal, CodeDeferredKeeperUnmarked, CodeRoundedRealLiteral,
 	CodeUnusedDefinition, CodeMissingDoc, CodeNamingConvention, CodeEmptyEnum,
+	CodeUntypedUsage, CodeUnusedParameter, CodeRedefinitionOutsideInheritance, CodeUnitPrecedence,
 }
 
 // optInLints are the lints left out of the diagnostics until a surface enables
 // them: their findings hold of ordinary models more often than they mark a slip.
 var optInLints = []string{
 	CodeRoundedRealLiteral, CodeUnusedDefinition, CodeMissingDoc, CodeNamingConvention, CodeEmptyEnum,
+	CodeUntypedUsage, CodeUnusedParameter, CodeRedefinitionOutsideInheritance, CodeUnitPrecedence,
 }
 
 // LintCodes returns the codes of the diagnostics a surface may disable.
