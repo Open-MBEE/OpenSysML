@@ -581,7 +581,8 @@ func actionCandidates(
 }
 
 // redefiningAction is the action the types the invocation runs within have in place of
-// the inherited sym a simple name wrote, by redefining it (KerML §7.3.4.5); else sym.
+// the inherited sym a simple name wrote, by redefining it (KerML §7.3.4.5), the most
+// specific where several do; else sym.
 func (ctx *Context) redefiningAction(inv actionInvocation, sym *symbols.Symbol) *symbols.Symbol {
 	if inv.chain != nil || len(inv.target.Parts) != 1 {
 		return sym
@@ -589,14 +590,16 @@ func (ctx *Context) redefiningAction(inv actionInvocation, sym *symbols.Symbol) 
 	performable := func(member *symbols.Symbol) bool {
 		return ctx.model.semantics.Performable(semantics.PerformsAction, member)
 	}
+	action := sym
 	for _, typ := range inv.within {
 		for b := typ; b != nil; b = enclosingBehavior(b) {
-			if redefiner := ctx.redefinerOfKind(b, sym, performable); redefiner != nil {
-				return redefiner
+			redefiner := ctx.redefinerOfKind(b, sym, performable)
+			if redefiner != nil && ctx.redefinesTransitively(redefiner, action) {
+				action = redefiner
 			}
 		}
 	}
-	return sym
+	return action
 }
 
 // performedThrough is the action usage a typed step subsets when its performances are that

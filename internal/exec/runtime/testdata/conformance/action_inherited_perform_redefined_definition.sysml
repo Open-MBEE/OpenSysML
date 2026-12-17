@@ -21,6 +21,6 @@ package test {
             in :>> newName = "derived";
         }
     }
-    part derived : Derived;
+    part specialized : Derived;
     part base : Base;
 }

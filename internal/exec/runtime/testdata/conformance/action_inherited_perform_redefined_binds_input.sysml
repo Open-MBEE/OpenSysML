@@ -14,7 +14,7 @@ package test {
             perform step;
         }
     }
-    part binding : Base {
+    part bound : Base {
         action :>> step {
             in :>> newName = "bound";
         }

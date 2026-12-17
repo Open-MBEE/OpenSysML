@@ -3,7 +3,7 @@
 	"type": "action",
 	"evaluate": "test::Base::run",
 	"performers": [
-		{"object": "test::derived", "slots": {"label": {"type": "String", "value": "derived"}}},
+		{"object": "test::specialized", "slots": {"label": {"type": "String", "value": "derived"}}},
 		{"object": "test::base", "slots": {"label": {"type": "String", "value": "base"}}}
 	]
 }
