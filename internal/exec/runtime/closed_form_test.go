@@ -81,7 +81,37 @@ func closedFormsOf(t *testing.T, conformanceDir, caseName string) []closedForm {
 		}
 	}
 	walk(idx.DocumentRoot(path))
-	return forms
+	return append(forms, encodeClosedModel(t, NewContext(model, DefaultMaxSteps), idx.DocumentRoot(path)))
+}
+
+// encodeClosedModel closes the behaviors under root as one model and checks the published
+// schema admits its form and that the form decodes to the same form.
+func encodeClosedModel(t *testing.T, ctx *Context, root *symbols.Scope) closedForm {
+	t.Helper()
+	const name = "the model"
+	closed, err := ctx.ClosedModel(root)
+	if err != nil {
+		t.Errorf("%s: %v", name, err)
+		return closedForm{name: name, fails: err.Error()}
+	}
+	form, err := bir.EncodeModel(closed)
+	if err != nil {
+		t.Errorf("%s: encode: %v", name, err)
+		return closedForm{name: name, fails: err.Error()}
+	}
+	if err := birschema.ValidateModel(form); err != nil {
+		t.Errorf("%s: %v", name, err)
+	}
+	decoded, err := bir.DecodeModel(form)
+	if err != nil {
+		t.Errorf("%s: decode its own form: %v", name, err)
+		return closedForm{name: name, form: form}
+	}
+	again, err := bir.EncodeModel(decoded)
+	if err != nil || !bytes.Equal(form, again) {
+		t.Errorf("%s: the decoded form encodes differently (%v)", name, err)
+	}
+	return closedForm{name: name, form: form}
 }
 
 // encodeClosed closes one graph and checks the published schema admits its form and

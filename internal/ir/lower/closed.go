@@ -73,8 +73,10 @@ type closer struct {
 	art      *bir.Artifact
 	resolver *resolve.Resolver
 	elements map[*symbols.Symbol]bir.ElementRef
-	scopes   map[*symbols.Scope]bir.ScopeRef
-	tables   map[*ExprTable]uint32
+	// symbols are the elements by position.
+	symbols []*symbols.Symbol
+	scopes  map[*symbols.Scope]bir.ScopeRef
+	tables  map[*ExprTable]uint32
 	// order are the expression tables by position; extra holds the trees no table of a graph had.
 	order []*ExprTable
 	extra *ExprTable
@@ -97,11 +99,7 @@ func newCloser(kind string, resolver *resolve.Resolver) *closer {
 
 // finish writes the flows the walk reached, then the expression tables, which grow until then.
 func (c *closer) finish() (*bir.Artifact, error) {
-	for len(c.pending) > 0 {
-		g := c.pending[0]
-		c.pending = c.pending[1:]
-		c.art.Flows[c.flows[g]-1] = c.flow(g)
-	}
+	c.drain()
 	c.art.Expressions = make([][]bir.Expr, len(c.order))
 	for i, table := range c.order {
 		c.art.Expressions[i] = c.exprs(table)
@@ -110,6 +108,15 @@ func (c *closer) finish() (*bir.Artifact, error) {
 		return nil, c.err
 	}
 	return c.art, nil
+}
+
+// drain writes the flows numbered and not yet written, and the flows those reach.
+func (c *closer) drain() {
+	for len(c.pending) > 0 {
+		g := c.pending[0]
+		c.pending = c.pending[1:]
+		c.art.Flows[c.flows[g]-1] = c.flow(g)
+	}
 }
 
 func (c *closer) fail(what string) {
@@ -133,6 +140,7 @@ func (c *closer) element(sym *symbols.Symbol) bir.ElementRef {
 	})
 	ref := bir.ElementRef(tableIndex(len(c.art.Elements)))
 	c.elements[sym] = ref
+	c.symbols = append(c.symbols, sym)
 	return ref
 }
 

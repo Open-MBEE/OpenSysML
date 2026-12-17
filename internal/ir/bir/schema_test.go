@@ -26,10 +26,12 @@ const (
 
 // schemaEnums are the members whose value is one of a closed set this package names.
 var schemaEnums = map[string][]any{
-	"artifact.kind":    {KindAction, KindStateMachine},
-	"vertexRef.kind":   {VertexState, VertexPseudostate, VertexTerminate},
-	"connection.owner": {OwnerBehavior, OwnerObject},
-	"trigger.kind":     {TriggerAccept, TriggerCall, TriggerChange, TriggerAfter, TriggerAt},
+	"artifact.kind":          {KindAction, KindStateMachine},
+	"unit.kind":              {KindAction, KindStateMachine},
+	"shapeFeature.valueKind": {ValueBinding, ValueInitial, ValueDefault},
+	"vertexRef.kind":         {VertexState, VertexPseudostate, VertexTerminate},
+	"connection.owner":       {OwnerBehavior, OwnerObject},
+	"trigger.kind":           {TriggerAccept, TriggerCall, TriggerChange, TriggerAfter, TriggerAt},
 	"statement.kind": {
 		StmtAssert, StmtAssign, StmtBlock, StmtDeclare, StmtDeclareUsage, StmtEffect,
 		StmtIf, StmtLoop, StmtReturn, StmtSend, StmtUnsupported,
@@ -77,7 +79,7 @@ func (b *schemaBuilder) define(t reflect.Type, name string) map[string]any {
 		if values, ok := schemaEnums[name+"."+member]; ok {
 			prop["enum"] = values
 		}
-		if name == "artifact" && member == "version" {
+		if (name == "artifact" || name == "model") && member == "version" {
 			prop = map[string]any{"const": float64(Version)}
 		}
 		properties[member] = prop
@@ -110,7 +112,7 @@ func (b *schemaBuilder) plain(t reflect.Type) map[string]any {
 		return map[string]any{"type": "string"}
 	case reflect.Bool:
 		return map[string]any{"type": "boolean"}
-	case reflect.Int:
+	case reflect.Int, reflect.Int64:
 		return map[string]any{"type": "integer"}
 	case reflect.Uint32:
 		return map[string]any{"type": "integer", "minimum": float64(0), "maximum": float64(1<<32 - 1)}
@@ -126,6 +128,7 @@ func (b *schemaBuilder) plain(t reflect.Type) map[string]any {
 func derivedSchema() map[string]any {
 	b := &schemaBuilder{defs: map[string]any{}}
 	root := b.ref(reflect.TypeFor[Artifact]())
+	b.ref(reflect.TypeFor[Model]())
 	return map[string]any{
 		"$schema": schemaDialect,
 		"$id":     schemaID,

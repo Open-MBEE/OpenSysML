@@ -13,6 +13,11 @@ every record and member is; a member that schema does not state is not in the fo
 - `ActionGraph.Closed` and `StateGraph.Closed` (`internal/ir/lower/closed.go`) write a lowered
   graph to a `bir.Artifact`; `bir.Encode` gives its bytes, `bir.Decode` reads them back and
   `bir.Digest` is the graph's id (`ActionGraph.GraphID`, `StateGraph.GraphID`).
+- `lower.CloseModel` writes the behaviors of one model to a `bir.Model` over tables they
+  share, with the shape of every element those tables name; `Context.ClosedModel`
+  (`internal/exec/runtime/closed_model.go`) closes every action and state machine declared
+  under a root scope. `bir.EncodeModel` and `bir.DecodeModel` are its form
+  ([The model document](#the-model-document)).
 - Two lowerings of one model give the same bytes: `TestCanonicalFormDeterministic` lowers every
   action and state machine of the execution conformance corpus twice from the text and compares
   the forms, then decodes each and encodes it again.
@@ -110,16 +115,46 @@ a consumer fails on it by name.
 
 An origin is the record's path, kind word and name, with its element id when it has one.
 
+## The model document
+
+`<model>.ir.json` is a `model` (`$defs/model` of the schema): the tables of an artifact, shared
+by every behavior of the model, and two more.
+
+- **`behaviors`**: the model's actions and state machines in declaration order, each with the
+  element that declares it, its `kind`, and the `root` flow or the `machine` it runs. A state,
+  region, pseudostate, transition, entry or terminate reference indexes the tables of the
+  machine of the behavior it is in. A behavior that failed to lower is in the list with its
+  error as `invalid` and neither `root` nor `machine`; a run reports the error when it starts
+  the behavior.
+- **`shapes`**: what an object of an element holds. A shape names its element and lists its
+  effective features, own and inherited less the redefined, in the order an object lays them
+  out: the name, the feature, the type that declares it, its resolved type, its effective
+  multiplicity bound by bound (a count, `infinite`, or not `known` until a run), the value it
+  states or inherits with the feature the value was written on, the scope it resolves in and
+  how it was written (`binding`, `initial`, `default`), and whether it holds a set, holds
+  unique values and yields to a holder's binding. There is a shape for every element a record
+  of the model names and for every element a shape names in turn, the library types they reach
+  included, so the list is closed: a feature's type is an element whose shape is in it.
+
+The root of the schema stays one behavior alone, the `artifact`, because that is what a
+graph's id digests: a shape changes when a general of the type changes, and a graph's id
+must not.
+
+Shapes are read from the interpreter's own answer (`Context.FeaturesOf`), which is what it
+instantiates an object from, through `lower.Shapes`.
+
 ## What version 1 does not carry
 
 - **Spans, document names and documentation.** The form does not change when a model is
   reformatted or moved; where a record was written belongs to the trace map.
 - **What is computed from the form**: footprints, the successions into a node, the nodes an
   object flow leaves, the footprints and steps of transitions.
-- **The content of a declaration a record names.** A `declareUsage`, an asserted usage, a
+- **The rest of a declaration a record names.** A `declareUsage`, an asserted usage, a
   performed type and an anonymous feature a binding reaches through are in the form by name and
-  scope, and a performed action by the name its call spells. The features, types and defaults of the elements in `elements` are not in it, so the
-  interpreter cannot yet run from a decoded artifact, and names lowering left to the run are
+  scope, and a performed action by the name its call spells. A model carries the features,
+  types, multiplicities and values of its elements as shapes; what an element specializes,
+  redefines and subsets, its members by name and its metadata are not in it, so the
+  interpreter cannot yet run from a decoded model, and names lowering left to the run are
   carried as written.
 - **Calculations.** A calculation body is not an artifact kind.
 - **The trace record format and the trace map**, each with its own schema.
