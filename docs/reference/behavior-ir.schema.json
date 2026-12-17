@@ -291,6 +291,26 @@
       "required": [],
       "type": "object"
     },
+    "bound": {
+      "additionalProperties": false,
+      "description": "One bound of a multiplicity.",
+      "properties": {
+        "infinite": {
+          "description": "The bound is `*`: no limit.",
+          "type": "boolean"
+        },
+        "known": {
+          "description": "The bound is a count lowering could tell; otherwise only a run can.",
+          "type": "boolean"
+        },
+        "value": {
+          "description": "The count, when the bound is known and not infinite.",
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
     "call": {
       "additionalProperties": false,
       "description": "The action a node or a perform statement names, in the form it was written.",
@@ -1073,6 +1093,71 @@
       ],
       "type": "object"
     },
+    "model": {
+      "additionalProperties": false,
+      "description": "The behaviors of one model in closed form, over tables they share, with the shape of every element those tables name. It is the document `<model>.ir.json` holds; the schema's root is one behavior alone, the form a graph's id digests.",
+      "properties": {
+        "behaviors": {
+          "description": "The model's actions and state machines, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/unit"
+          },
+          "type": "array"
+        },
+        "elements": {
+          "description": "The model elements records name, in the order the walk first meets them.",
+          "items": {
+            "$ref": "#/$defs/element"
+          },
+          "type": "array"
+        },
+        "expressions": {
+          "description": "The expression tables, as an artifact's: a flow or a machine names the table its own records index, and the last table holds the expressions kept only as syntax, a shape's values among them.",
+          "items": {
+            "items": {
+              "$ref": "#/$defs/expr"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "flows": {
+          "description": "Every action graph the model's behaviors reach.",
+          "items": {
+            "$ref": "#/$defs/flow"
+          },
+          "type": "array"
+        },
+        "scopes": {
+          "description": "The namespaces names resolve in.",
+          "items": {
+            "$ref": "#/$defs/scope"
+          },
+          "type": "array"
+        },
+        "shapes": {
+          "description": "The shape of each element that holds features, in element order: every element a record names, and every element a shape names in turn.",
+          "items": {
+            "$ref": "#/$defs/shape"
+          },
+          "type": "array"
+        },
+        "version": {
+          "const": 1,
+          "description": "The version of the form; a reader refuses any other."
+        }
+      },
+      "required": [
+        "version",
+        "elements",
+        "scopes",
+        "expressions",
+        "flows",
+        "shapes",
+        "behaviors"
+      ],
+      "type": "object"
+    },
     "multiplicity": {
       "additionalProperties": false,
       "description": "A declared multiplicity, its bounds as expressions.",
@@ -1559,6 +1644,25 @@
       ],
       "type": "object"
     },
+    "range": {
+      "additionalProperties": false,
+      "description": "An effective multiplicity.",
+      "properties": {
+        "lower": {
+          "$ref": "#/$defs/bound",
+          "description": "The least count of values."
+        },
+        "upper": {
+          "$ref": "#/$defs/bound",
+          "description": "The greatest count of values."
+        }
+      },
+      "required": [
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
     "region": {
       "additionalProperties": false,
       "description": "One region of a machine.",
@@ -1654,6 +1758,95 @@
       "maximum": 4294967295,
       "minimum": 0,
       "type": "integer"
+    },
+    "shape": {
+      "additionalProperties": false,
+      "description": "What an object of an element holds: its effective features, own and inherited less the redefined.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element the shape is of."
+        },
+        "features": {
+          "description": "The features, in the order an object lays them out.",
+          "items": {
+            "$ref": "#/$defs/shapeFeature"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "element",
+        "features"
+      ],
+      "type": "object"
+    },
+    "shapeFeature": {
+      "additionalProperties": false,
+      "description": "One feature of a shape.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The feature."
+        },
+        "holdsSet": {
+          "description": "The feature's values form a set rather than a sequence.",
+          "type": "boolean"
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/range",
+          "description": "The feature's effective multiplicity: declared, inherited or implicit, else one value."
+        },
+        "multiplicityDefaulted": {
+          "description": "The feature states and inherits no multiplicity, so `multiplicity` judges no count.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The name the object holds the feature under.",
+          "type": "string"
+        },
+        "owner": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The type that declares the feature, which may be a general of the shape's element."
+        },
+        "type": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The feature's resolved type; absent for an untyped feature."
+        },
+        "unique": {
+          "description": "The feature holds no two equal values.",
+          "type": "boolean"
+        },
+        "value": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The value the feature states or inherits from what it redefines."
+        },
+        "valueElement": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The feature the value was written on."
+        },
+        "valueKind": {
+          "description": "How the value was written: a `binding` (`=`) the feature holds at all times, an `initial` value (`:=`), or a `default` it holds unless one is given it.",
+          "enum": [
+            "binding",
+            "initial",
+            "default"
+          ],
+          "type": "string"
+        },
+        "valueScope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the value's names resolve in."
+        },
+        "yieldsToBinding": {
+          "description": "The value holds unless a holder of the object binds the feature.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "multiplicity"
+      ],
+      "type": "object"
     },
     "state": {
       "additionalProperties": false,
@@ -2195,6 +2388,41 @@
         }
       },
       "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "unit": {
+      "additionalProperties": false,
+      "description": "One behavior of a model. Its state, region, pseudostate, transition, entry and terminate references index its own machine's tables.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element that declares the behavior."
+        },
+        "invalid": {
+          "description": "The error the behavior failed to lower with, which a run reports when it starts the behavior; it then has neither `root` nor `machine`.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "`action`, which runs the flow `root` names, or `stateMachine`, which runs `machine`.",
+          "enum": [
+            "action",
+            "stateMachine"
+          ],
+          "type": "string"
+        },
+        "machine": {
+          "$ref": "#/$defs/machine",
+          "description": "The machine a state machine runs."
+        },
+        "root": {
+          "$ref": "#/$defs/flowRef",
+          "description": "The flow an action runs."
+        }
+      },
+      "required": [
+        "element",
         "kind"
       ],
       "type": "object"
