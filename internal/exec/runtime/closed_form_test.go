@@ -205,6 +205,33 @@ func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Mod
 			t.Errorf(format, args...)
 		}
 	}
+	// Metadata is stated of every element, a package or a namespace among them.
+	var sameValues func(got []bir.AnnotationValue, want []semantics.MetadataBinding) bool
+	sameValues = func(got []bir.AnnotationValue, want []semantics.MetadataBinding) bool {
+		if len(got) != len(want) {
+			return false
+		}
+		for i := range want {
+			if got[i].Feature != want[i].Feature || (got[i].Value == nil) != (want[i].Value == nil) ||
+				(got[i].Scope == 0) != (want[i].Value == nil) || !sameValues(got[i].Nested, want[i].Nested) {
+				return false
+			}
+		}
+		return true
+	}
+	for i, sym := range elements {
+		got, want := reader.Metadata(bir.ElementRef(i+1)), sem.ElementMetadataOf(sym)
+		if len(got) != len(want) {
+			fail("%s has %d annotations, the model answers %d", symbols.FQNOf(sym), len(got), len(want))
+			continue
+		}
+		for j := range want {
+			if got[j].Type != refs[want[j].Type] || got[j].About != want[j].About || got[j].Owned != want[j].Owned ||
+				!sameValues(got[j].Values, want[j].Bindings) {
+				fail("%s has the annotation %+v, the model answers %+v", symbols.FQNOf(sym), got[j], want[j])
+			}
+		}
+	}
 	for _, rec := range decoded.Relations {
 		sym := elements[rec.Element-1]
 		name := symbols.FQNOf(sym)

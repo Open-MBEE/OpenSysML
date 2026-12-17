@@ -96,6 +96,9 @@ type Content interface {
 	TraitsOf(element *symbols.Symbol) ElementTraits
 	// EndsOf is the ends an object of a connector usage attaches; none for any other element.
 	EndsOf(element *symbols.Symbol) ConnectorEnds
+	// MetadataOf is the metadata annotating an element, of any kind, in the order
+	// `.metadata` reads it.
+	MetadataOf(element *symbols.Symbol) []semantics.ElementMetadata
 }
 
 // CloseModel is the behaviors in closed form over tables they share, with the shape and
@@ -131,7 +134,7 @@ func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Sh
 		}
 		model.Units = append(model.Units, unit)
 	}
-	model.Shapes, model.Relations, model.Traits, model.Connectors = c.content(shapes)
+	model.Shapes, model.Relations, model.Traits, model.Connectors, model.Metadata = c.content(shapes)
 	art, err := c.finish()
 	if err != nil {
 		return nil, nil, err
@@ -142,14 +145,14 @@ func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Sh
 
 // content writes the shape, relations, traits and ends of each element in table order,
 // then the flows and expressions those name, until none is left.
-func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Relations, traits []bir.Traits, connectors []bir.Connector) {
+func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Relations, traits []bir.Traits, connectors []bir.Connector, metadata []bir.Metadata) {
 	related, _ := source.(Content)
 	for done := 0; ; {
 		c.drain()
 		c.closeExprs()
 		if source == nil || done == len(c.symbols) {
 			if len(c.pending) == 0 && c.exprsClosed() {
-				return shapes, relations, traits, connectors
+				return shapes, relations, traits, connectors, metadata
 			}
 			continue
 		}
@@ -164,6 +167,9 @@ func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Rel
 			}
 			if related == nil {
 				continue
+			}
+			if annotations := related.MetadataOf(c.symbols[done]); len(annotations) > 0 {
+				metadata = append(metadata, c.metadata(ref, annotations))
 			}
 			if r, ok := related.RelationsOf(c.symbols[done]); ok {
 				relations = append(relations, c.relations(ref, r))
@@ -191,6 +197,28 @@ func (c *closer) relations(ref bir.ElementRef, r ElementRelations) bir.Relations
 		rec.Members = append(rec.Members, bir.Member{Name: m.Name, Element: c.element(m.Member)})
 	}
 	return rec
+}
+
+func (c *closer) metadata(ref bir.ElementRef, annotations []semantics.ElementMetadata) bir.Metadata {
+	rec := bir.Metadata{Element: ref, Annotations: make([]bir.Annotation, 0, len(annotations))}
+	for _, a := range annotations {
+		rec.Annotations = append(rec.Annotations, bir.Annotation{
+			Type: c.element(a.Type), About: a.About, Owned: a.Owned, Values: c.annotationValues(a.Bindings),
+		})
+	}
+	return rec
+}
+
+func (c *closer) annotationValues(bindings []semantics.MetadataBinding) []bir.AnnotationValue {
+	var out []bir.AnnotationValue
+	for _, b := range bindings {
+		value := bir.AnnotationValue{Feature: b.Feature, Nested: c.annotationValues(b.Nested)}
+		if value.Value = c.tree(b.Value, b.Scope); value.Value != nil {
+			value.Scope = c.scope(b.Scope)
+		}
+		out = append(out, value)
+	}
+	return out
 }
 
 func (c *closer) connector(ref bir.ElementRef, ends ConnectorEnds) bir.Connector {
