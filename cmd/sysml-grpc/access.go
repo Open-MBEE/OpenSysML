@@ -101,43 +101,43 @@ func codeOf(err error) string {
 	return connect.CodeOf(err).String()
 }
 
-// connectAccess is the access policy as a Connect interceptor, on unary calls
-// and on the streams reflection answers alike.
-type connectAccess struct{ access }
+// gate is the access policy as a Connect request gate: it admits or refuses a
+// call, unary or streaming, on its headers, before any of its body is read.
+func (a access) gate(ctx context.Context, spec connect.Spec, peer connect.Peer, header http.Header) (context.Context, error) {
+	start := time.Now()
+	ctx, refusal := a.admit(ctx, header.Get("Authorization"))
+	if refusal != guard.Accepted {
+		logRefusal(peer.Protocol, peer.Addr, spec.Procedure, refusal, time.Since(start))
+		return nil, refused(refusal)
+	}
+	return ctx, nil
+}
 
-func (i connectAccess) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
+// connectLog writes the line each admitted call leaves, on unary calls and on
+// the streams reflection answers alike.
+type connectLog struct{}
+
+func (connectLog) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 		start := time.Now()
-		peer, procedure, protocol := req.Peer().Addr, req.Spec().Procedure, req.Peer().Protocol
-		ctx, refusal := i.admit(ctx, req.Header().Get("Authorization"))
-		if refusal != guard.Accepted {
-			logRefusal(protocol, peer, procedure, refusal, time.Since(start))
-			return nil, refused(refusal)
-		}
 		res, err := next(ctx, req)
 		if err == nil {
 			warnLargeJSON(req, res)
 		}
-		logCall(ctx, protocol, peer, procedure, codeOf(err), time.Since(start))
+		logCall(ctx, req.Peer().Protocol, req.Peer().Addr, req.Spec().Procedure, codeOf(err), time.Since(start))
 		return res, err
 	}
 }
 
-func (i connectAccess) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
+func (connectLog) WrapStreamingClient(next connect.StreamingClientFunc) connect.StreamingClientFunc {
 	return next
 }
 
-func (i connectAccess) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
+func (connectLog) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
 		start := time.Now()
-		peer, procedure, protocol := conn.Peer().Addr, conn.Spec().Procedure, conn.Peer().Protocol
-		ctx, refusal := i.admit(ctx, conn.RequestHeader().Get("Authorization"))
-		if refusal != guard.Accepted {
-			logRefusal(protocol, peer, procedure, refusal, time.Since(start))
-			return refused(refusal)
-		}
 		err := next(ctx, conn)
-		logCall(ctx, protocol, peer, procedure, codeOf(err), time.Since(start))
+		logCall(ctx, conn.Peer().Protocol, conn.Peer().Addr, conn.Spec().Procedure, codeOf(err), time.Since(start))
 		return err
 	}
 }
