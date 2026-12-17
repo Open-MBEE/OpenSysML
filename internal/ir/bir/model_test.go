@@ -112,6 +112,9 @@ func TestValidateModelRefusesWhatItCannotRun(t *testing.T) {
 			m.Traits = []Traits{{Element: 1, Abstract: true}, {Element: 1, End: true}}
 		}, false},
 		{"traits that state nothing", func(m *Model) { m.Traits = []Traits{{Element: 1}} }, false},
+		{"traits that state lists of nothing", func(m *Model) {
+			m.Traits = []Traits{{Element: 1, Variants: []ElementRef{}, Types: []ElementRef{}, Unions: []ElementRef{}}}
+		}, false},
 		{"a variant outside the elements", func(m *Model) {
 			m.Traits = []Traits{{Element: 1, Variants: []ElementRef{ElementRef(len(m.Elements) + 1)}}}
 		}, true},

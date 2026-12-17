@@ -520,9 +520,12 @@ func (v *validator) enclosing(flow *Flow, path string) error {
 	return check(path+".enclosingNode", "node", flow.EnclosingNode, len(v.flows[flow.Enclosing-1].Nodes))
 }
 
-// Empty reports whether t states nothing of its element.
+// Empty reports whether t states nothing of its element: a list of nothing states nothing,
+// as the canonical form leaves it out.
 func (t Traits) Empty() bool {
-	return reflect.DeepEqual(t, Traits{Element: t.Element})
+	lists := len(t.Variants) + len(t.Types) + len(t.Unions)
+	t.Variants, t.Types, t.Unions = nil, nil, nil
+	return lists == 0 && reflect.DeepEqual(t, Traits{Element: t.Element})
 }
 
 // checkMembers refuses an object member the form does not spell exactly, or states twice:
