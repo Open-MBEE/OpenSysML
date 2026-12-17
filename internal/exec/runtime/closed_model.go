@@ -82,6 +82,7 @@ func (ctx *Context) TraitsOf(element *symbols.Symbol) lower.ElementTraits {
 	out := lower.ElementTraits{
 		Abstract:        symbols.IsAbstract(element),
 		Enumeration:     semantics.IsEnumeration(element),
+		Literals:        sem.EnumeratedValuesOf(element),
 		LiteralOf:       semantics.EnumerationOwning(element),
 		Variation:       sem.IsVariationFeature(element),
 		Variants:        sem.VariantsOf(element),

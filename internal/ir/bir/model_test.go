@@ -40,7 +40,7 @@ func sampleModel() *Model {
 		}},
 		Traits: []Traits{{
 			Element: 1, Direction: "in", Abstract: true, Held: true, LiteralOf: 1, VariantOf: 1,
-			Variants: []ElementRef{1}, Types: []ElementRef{1}, Unions: []ElementRef{1},
+			Literals: []ElementRef{1}, Variants: []ElementRef{1}, Types: []ElementRef{1}, Unions: []ElementRef{1},
 		}},
 		Units: []Unit{
 			{Element: 1, Kind: KindAction, Root: 1},
@@ -113,7 +113,7 @@ func TestValidateModelRefusesWhatItCannotRun(t *testing.T) {
 		}, false},
 		{"traits that state nothing", func(m *Model) { m.Traits = []Traits{{Element: 1}} }, false},
 		{"traits that state lists of nothing", func(m *Model) {
-			m.Traits = []Traits{{Element: 1, Variants: []ElementRef{}, Types: []ElementRef{}, Unions: []ElementRef{}}}
+			m.Traits = []Traits{{Element: 1, Literals: []ElementRef{}, Variants: []ElementRef{}, Types: []ElementRef{}, Unions: []ElementRef{}}}
 		}, false},
 		{"a variant outside the elements", func(m *Model) {
 			m.Traits = []Traits{{Element: 1, Variants: []ElementRef{ElementRef(len(m.Elements) + 1)}}}

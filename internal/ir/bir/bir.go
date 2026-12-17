@@ -701,10 +701,12 @@ type Traits struct {
 	Self  bool `json:"self,omitempty"`
 	// ConnectorObject says the usage is materialized as a link between what its ends name.
 	ConnectorObject bool `json:"connectorObject,omitempty"`
-	// Enumeration says its literals are its only values; LiteralOf is the enumeration a
-	// literal is one of.
-	Enumeration bool       `json:"enumeration,omitempty"`
-	LiteralOf   ElementRef `json:"literalOf,omitempty"`
+	// Enumeration says its literals are its only values, Literals lists them, its own
+	// and those it inherits, the named before the unnamed; LiteralOf is the enumeration
+	// a literal is one of.
+	Enumeration bool         `json:"enumeration,omitempty"`
+	Literals    []ElementRef `json:"literals,omitempty"`
+	LiteralOf   ElementRef   `json:"literalOf,omitempty"`
 	// Variation says it is a variation point, Variants lists the choices it offers and
 	// VariantOf is the variation point a variant is a choice of.
 	Variation bool         `json:"variation,omitempty"`

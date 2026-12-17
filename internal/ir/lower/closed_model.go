@@ -71,7 +71,7 @@ type ElementTraits struct {
 	Held, Frame, Self, ConnectorObject bool
 	Enumeration, Variation             bool
 	LiteralOf, VariantOf               *symbols.Symbol
-	Variants, Types, Unions            []*symbols.Symbol
+	Literals, Variants, Types, Unions  []*symbols.Symbol
 }
 
 // Content answers what a closed model states of an element beside its record.
@@ -195,6 +195,9 @@ func (c *closer) traits(ref bir.ElementRef, t ElementTraits) bir.Traits {
 		LiteralOf:       c.element(t.LiteralOf),
 		Variation:       t.Variation,
 		VariantOf:       c.element(t.VariantOf),
+	}
+	for _, literal := range t.Literals {
+		rec.Literals = append(rec.Literals, c.element(literal))
 	}
 	for _, variant := range t.Variants {
 		rec.Variants = append(rec.Variants, c.element(variant))

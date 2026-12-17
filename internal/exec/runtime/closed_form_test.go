@@ -218,6 +218,9 @@ func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Mod
 		if got, want := traits.Variants, refsOf(sem.VariantsOf(sym)); !slices.Equal(got, want) || slices.Contains(got, 0) {
 			fail("%s offers the variants %v, the model answers %v", name, got, want)
 		}
+		if got, want := traits.Literals, refsOf(sem.EnumeratedValuesOf(sym)); !slices.Equal(got, want) || slices.Contains(got, 0) {
+			fail("%s has the literals %v, the model answers %v", name, got, want)
+		}
 		if traits.VariantOf != refs[sem.VariationPointOwning(sym)] || traits.LiteralOf != refs[semantics.EnumerationOwning(sym)] {
 			fail("%s is a variant of %v and a literal of %v, which the model does not answer", name, traits.VariantOf, traits.LiteralOf)
 		}

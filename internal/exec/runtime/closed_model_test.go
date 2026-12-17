@@ -90,6 +90,7 @@ func TestClosedModelListsBehaviorsAndShapesWhatExpressionsName(t *testing.T) {
 const closedRelationsSrc = `package T {
 	private import ScalarValues::*;
 	enum def Mode { enum idle; enum busy; }
+	enum def Size :> Real { = 60.0; = 80.0; }
 	abstract part def Thing;
 	part def Vessel :> Thing {
 		attribute <cap> capacity : Integer = 10;
@@ -111,6 +112,7 @@ const closedRelationsSrc = `package T {
 	action Fill {
 		action pour : Pour;
 		attribute now : Mode := tank.mode;
+		attribute size : Size;
 		action look assign seen := tank.capacity;
 		action read assign seen := gauge.cap;
 		attribute seen : Integer := 0;
@@ -223,6 +225,15 @@ func TestClosedModelStatesTheTraitsOfItsElements(t *testing.T) {
 	mode := traits("T::Mode")
 	if !mode.Enumeration || !mode.Variation || len(mode.Variants) != 2 {
 		t.Errorf("Mode has the traits %+v, want an enumeration of two literals", mode)
+	}
+	if !slices.Equal(mode.Literals, mode.Variants) {
+		t.Errorf("Mode has the literals %v and the variants %v, want the same", mode.Literals, mode.Variants)
+	}
+	// Unnamed literals are no members, so no variant, and are values of the enumeration all the same.
+	if size := traits("T::Size"); len(size.Literals) != 2 || len(size.Variants) != 0 {
+		t.Errorf("Size has the literals %v and the variants %v, want two unnamed literals", size.Literals, size.Variants)
+	} else if got := reader.Traits(size.Literals[0]); got.LiteralOf != named["T::Size"] {
+		t.Errorf("an unnamed literal of Size has the traits %+v, want Size its enumeration", got)
 	}
 	for _, literal := range mode.Variants {
 		if got := reader.Traits(literal); got.LiteralOf != named["T::Mode"] || got.VariantOf != named["T::Mode"] {
