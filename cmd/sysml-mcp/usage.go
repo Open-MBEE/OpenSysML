@@ -74,7 +74,7 @@ func registerFlags(fs *flag.FlagSet) *options {
 	fs.BoolVar(&o.stdio, "stdio", false, "Serve over stdin/stdout (the default transport; accepted for hosts that name it; not with -http)")
 	fs.StringVar(&o.http, "http", "",
 		"Serve over Streamable HTTP at the path /mcp of this address instead of stdin/stdout, as host:port or a port alone, which binds loopback; "+
-			"every client shares the one workspace, runtime cache and set of REPL sessions. An address other machines reach is served only with a credential: a bearer token (-token-file, -token or "+mcp.TokenEnv+"), API keys (-api-keys) or both")
+			"every client shares the workspace, runtime cache and REPL sessions of its principal. An address other machines reach is served only with a credential: a bearer token (-token-file, -token or "+mcp.TokenEnv+"), API keys (-api-keys) or both")
 	fs.StringVar(&o.allowOrigin, "allow-origin", "",
 		"Origins, comma-separated as scheme://host[:port], granted cross-origin access to the HTTP transport (the CORS headers and preflight answer a browser needs); "+
 			"loopback origins and requests with no Origin header are admitted without a grant, any other origin is refused")
@@ -170,7 +170,8 @@ func doc() usage.Doc {
 					"Streamable HTTP transport, at the path /mcp, until it is told to " +
 					"stop with SIGINT or SIGTERM; stopping closes the sessions and " +
 					"waits up to -shutdown-timeout (30 seconds) for the connections to " +
-					"drain. The clients share one workspace and one runtime cache; " +
+					"drain. The clients of one principal share one workspace and one " +
+					"runtime cache, which no other principal reads; " +
 					"REPL sessions belong to the principal that opened them (see " +
 					"Scopes), so a session_* name opened by one client is the session " +
 					"every other client of the same principal sees under that name, " +

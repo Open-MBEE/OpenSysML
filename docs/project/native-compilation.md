@@ -323,7 +323,10 @@ arithmetic rather than the host language's:
   `0.10000000000000001` even though both round to the same double. A computed binary64
   compares as its exact binary fraction. A Real bound to an Integer quotient keeps the
   numerator and denominator for comparison. Negating a bound Real also negates its
-  comparison value. A literal past the binary64 range is refused (`literal 1e400 is outside the Real range`). An
+  comparison value. Compiled `RationalFunctions::abs`, `min` and `max` refuse
+  operands whose exact comparison value cannot be held by binary64, rather than silently
+  discarding the source fraction. Integer-only calls remain exact.
+  A literal past the binary64 range is refused (`literal 1e400 is outside the Real range`). An
   Integer quotient against a whole number compares exactly (`a / 3 >= 2`). Anything else is refused, naming the
   construct: `exact Rational arithmetic '*' over a value binary64 does not hold exactly`,
   `'**' of an exact Rational by an Integer exponent`, `'<' of an exact Rational binary64 does

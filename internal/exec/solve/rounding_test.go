@@ -423,3 +423,55 @@ func walkTerms(t *Term, visit func(*Term)) {
 		walkTerms(arg, visit)
 	}
 }
+
+// The exact comparison value of a bound Real is not a double to use as an
+// arithmetic operand or rounding bound (including under unary negation).
+func TestRoundingSoundBoundRealArithmetic(t *testing.T) {
+	ctx, idx := fixture(t, "bound.sysml", `package test {
+		private import ScalarValues::*;
+		part def P {
+			attribute x : Real = 0.50000000000000001;
+			assert constraint comparison { x > 0.5 and -x < -0.5 }
+			assert constraint addition { x + 0 != 0.5 }
+			assert constraint negation { -x + 0 != -0.5 }
+			assert constraint correct { x + 0 == 0.5 }
+		}
+	}`)
+	pins := declaredPins(t, ctx, idx, "test::P")
+	solver := requireSolver(t)
+	for _, tc := range []struct {
+		name   string
+		proved bool
+	}{
+		{"comparison", true}, {"addition", false}, {"negation", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sym := symbolNamed(t, idx, "test::P::"+tc.name)
+			q, err := ConstraintViolation(ctx, sym, sym.OwnerScope, pins)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := solver.Solve(context.Background(), q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Status != StatusUnsat || (result.RoundingProved || !q.Rounded()) != tc.proved {
+				t.Fatalf("%s: status=%s rounding proved=%v rounded=%v; want exact unsat, proved=%v", tc.name, result.Status, result.RoundingProved, q.Rounded(), tc.proved)
+			}
+		})
+	}
+	// The rounded arithmetic equality itself is satisfiable in the sound
+	// recheck while its original exact query is not.
+	sym := symbolNamed(t, idx, "test::P::correct")
+	q, err := ConstraintWith(ctx, sym, sym.OwnerScope, pins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := solver.Solve(context.Background(), q.RoundingSound())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != StatusSat {
+		t.Fatalf("rounded equality: %s", result.Status)
+	}
+}

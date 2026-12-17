@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # rebaseline-scripts.sh develop|branch <develop-commit>: makes scripts/ and .github/actions in the working tree
-# <develop-commit>'s, so ci:rebaseline runs none of the labelled branch's beside its write token, or the branch's again.
+# <develop-commit>'s, so ci:rebaseline provisions what it records against with none of the labelled branch's, or the branch's again.
 set -euo pipefail
 
 mode=${1:?usage: rebaseline-scripts.sh develop|branch <develop-commit>}

@@ -46,6 +46,7 @@ const (
 	LibRealToString
 	LibBoolToString
 	LibStringToString
+	LibRatArg
 )
 
 // libSpec is how one operation types and spells itself in each target. Operand
@@ -58,6 +59,7 @@ type libSpec struct {
 }
 
 var libSpecs = map[LibOp]libSpec{
+	LibRatArg:     {"Rational operand", []Type{TypeNum}, TypeReal, "sysml_rational_operand(%s)", "sysmlRationalOperand(%s)"},
 	LibSqrt:       {"sqrt", []Type{TypeReal}, TypeReal, "sysml_lib_real(sqrt(%s))", "sysmlLibReal(math.Sqrt(%s))"},
 	LibAbsReal:    {"abs", []Type{TypeReal}, TypeReal, "sysml_lib_real(fabs(%s))", "sysmlLibReal(math.Abs(%s))"},
 	LibAbsInt:     {"abs", []Type{TypeInt}, TypeInt, "sysml_iabs(%s)", "sysmlIAbs(%s)"},

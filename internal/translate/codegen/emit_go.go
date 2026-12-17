@@ -385,6 +385,16 @@ func sysmlNCmp(a, b sysmlNum) int {
 // sysmlNSame is '===' of two numbers: the same kind and value.
 func sysmlNSame(a, b sysmlNum) bool { return a.real == b.real && sysmlNCmp(a, b) == 0 }
 
+// Rational functions can only use the binary64 tier when the argument's exact
+// comparison value survives the projection.
+func sysmlRationalOperand(n sysmlNum) float64 {
+	r := n.toReal()
+	if sysmlNCmp(n, sysmlNR(r)) != 0 {
+		sysmlFail("unsupported: Rational function operand binary64 does not hold exactly")
+	}
+	return r
+}
+
 func sysmlParseNum(s, name string) sysmlNum {
 	if digits := strings.TrimLeft(s, "+-"); len(s)-len(digits) <= 1 && digits != "" && strings.Trim(digits, "0123456789") == "" {
 		return sysmlNI(sysmlParseInt(s, name))

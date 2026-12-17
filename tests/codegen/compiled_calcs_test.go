@@ -688,6 +688,49 @@ func TestCompiledCalcsAgreeWithInterpreter(t *testing.T) {
 	}
 }
 
+// The compiled Rational functions must not return a rounded answer for an
+// operand whose exact comparison value is lost. Both targets still handle
+// representable operands and keep the ordinary Real functions unchanged.
+func TestCompiledRationalFunctionOperands(t *testing.T) {
+	for _, target := range codegen.Targets() {
+		t.Run(string(target), func(t *testing.T) {
+			if target == codegen.TargetC {
+				if _, err := exec.LookPath("cc"); err != nil {
+					t.Skip("no C compiler on PATH")
+				}
+			}
+			s := loadCompileFixture(t)
+			for _, tc := range []struct {
+				c      compiledCase
+				refuse bool
+			}{
+				{compiledCase{"Lib::RationalAbs", []string{"-0.5"}}, false},
+				{compiledCase{"Lib::RationalLocalAbs", nil}, true},
+				{compiledCase{"Lib::RationalAbs", []string{"-0.50000000000000001"}}, true},
+				{compiledCase{"Lib::RationalMin", []string{"0.5", "0.75"}}, false},
+				{compiledCase{"Lib::RationalMin", []string{"0.49999999999999999", "0.75"}}, true},
+				{compiledCase{"Lib::RationalMax", []string{"0.25", "0.5"}}, false},
+				{compiledCase{"Lib::RationalMax", []string{"0.25", "0.50000000000000001"}}, true},
+				{compiledCase{"Lib::RationalMax", []string{"9007199254740993", "0.5"}}, true},
+			} {
+				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
+				want, wantErr := interpreted(t, s, tc.c)
+				got, gotErr := compiledRun(t, exe, tc.c)
+				if wantErr != "" {
+					t.Fatalf("%v: interpreter failure %s", tc.c, wantErr)
+				}
+				if tc.refuse {
+					if !strings.Contains(gotErr, "Rational function operand binary64 does not hold exactly") {
+						t.Errorf("%v: got %q, %q, want explicit refusal (interpreter %q)", tc.c, got, gotErr, want)
+					}
+				} else if gotErr != "" || got != want {
+					t.Errorf("%v: got %q, %q, want %q", tc.c, got, gotErr, want)
+				}
+			}
+		})
+	}
+}
+
 // A String printed by the interpreter or a compiled program is a String literal
 // that reads back to the same String, so a result can be given as an argument.
 func TestCompiledStringResultsRoundTrip(t *testing.T) {

@@ -1,7 +1,7 @@
 {
   "fixtures": 63,
   "elements": 6708,
-  "invalidElements": 310,
+  "invalidElements": 308,
   "missingRequired": {
     "actionDefinition": 7,
     "associationEnd": 5,
@@ -48,7 +48,6 @@
     "referent": 9,
     "relatedElement": 8,
     "relatedFeature": 3,
-    "rendering": 2,
     "renderingDefinition": 1,
     "representedElement": 1,
     "result": 4,

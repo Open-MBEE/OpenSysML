@@ -303,6 +303,10 @@ package Compiled {
 		calc def RealExt { in a : Real; in b : Real; return : Real = RealFunctions::max(a, b) - RealFunctions::min(a, b) + RealFunctions::abs(a); }
 		calc def IntExt { in a : Integer; in b : Integer; return : Integer = NumericalFunctions::max(a, b) - NumericalFunctions::min(a, b) + NumericalFunctions::abs(a); }
 		calc def MixedExt { in a : Integer; in b : Real; return : Real = NumericalFunctions::max(a, b) + RationalFunctions::min(a, b); }
+		calc def RationalAbs { in x : Real; return : Boolean = RationalFunctions::abs(x) == 0.5; }
+		calc def RationalLocalAbs { attribute x : Real = 0.1; return : Boolean = RationalFunctions::abs(x) == 0.1; }
+		calc def RationalMin { in x : Real; in y : Real; return : Boolean = RationalFunctions::min(x, y) == 0.5; }
+		calc def RationalMax { in x : Real; in y : Real; return : Boolean = RationalFunctions::max(x, y) == 0.5; }
 		calc def IntAbs { in a : Integer; return : Integer = IntegerFunctions::abs(a); }
 		calc def NatMax { in a : Integer; in b : Integer; return : Integer = NaturalFunctions::max(a, b) + NaturalFunctions::min(b, a); }
 		calc def Zero { in a : Real; return : Boolean = NumericalFunctions::isZero(a) or NumericalFunctions::isUnit(a); }

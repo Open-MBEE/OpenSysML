@@ -20,8 +20,8 @@ import (
 //
 // Each site variable r is bounded by the doubles the exact value v lies
 // between: for every double z the axioms state `(v <= z) => r <= z` and
-// `(v >= z) => r >= z`, where z is every Real variable, the value 0 and
-// every rewritten real literal (all always doubles), and every other site r'
+// `(v >= z) => r >= z`, where z is every free Real variable, each rounded Real pin,
+// the value 0 and every rewritten real literal (all always doubles), and every other site r'
 // whose guard is the condition under which the evaluator computes it. No guard
 // bounds a site by itself.
 //
@@ -40,7 +40,21 @@ import (
 // finite sites. NaN cannot arise, and underflow to 0 is covered because 0 is a
 // bound.
 func (q *Query) RoundingSound() *Query {
-	rw := &roundingRewrite{sites: map[string]*roundingSite{}}
+	rw := &roundingRewrite{sites: map[string]*roundingSite{}, pins: map[*Var]*Term{}}
+	// A pin can retain a fraction that binary64 does not hold. The pin and
+	// comparisons still denote that fraction; only arithmetic uses its double.
+	for _, a := range q.Assertions {
+		if a.From.Role != RolePinned || a.Term.Op != OpEq {
+			continue
+		}
+		v, value := a.Term.Args[0], a.Term.Args[1]
+		if v.Op != OpVar || !v.Var.Binary64 || value.Op != OpReal {
+			continue
+		}
+		if _, exact := value.Real.Float64(); !exact {
+			rw.pins[v.Var] = value
+		}
+	}
 	assertions := make([]Assertion, 0, len(q.Assertions))
 	var earlier *Term
 	for _, a := range q.Assertions {
@@ -148,8 +162,9 @@ type roundingDouble struct {
 	site  *roundingSite
 }
 
-// doubles is the set Z the site's bounds are taken over: every Real variable, the value 0, every rewritten real literal, and every site guarded
-// by its evaluation condition, each once.
+// doubles is the set Z the site's bounds are taken over: every free Real variable,
+// each rounded Real pin, the value 0, every rewritten real literal, and every site
+// guarded by its evaluation condition, each once.
 func (r *roundingRewrite) doubles(q *Query) []roundingDouble {
 	var out []roundingDouble
 	seen := map[string]bool{}
@@ -164,7 +179,14 @@ func (r *roundingRewrite) doubles(q *Query) []roundingDouble {
 	add(RealTerm(new(big.Rat)), nil, nil)
 	for _, v := range q.Vars {
 		if v.Binary64 {
-			add(VarTerm(v), nil, nil)
+			if pin, ok := r.pins[v]; ok {
+				f, _ := pin.Real.Float64()
+				if !math.IsInf(f, 0) {
+					add(RealTerm(new(big.Rat).SetFloat64(f)), nil, nil)
+				}
+			} else {
+				add(VarTerm(v), nil, nil)
+			}
 		}
 	}
 	for _, lit := range r.literals {
@@ -194,6 +216,7 @@ func (s *roundingSite) guard() *Term {
 // collecting the sites and literals met.
 type roundingRewrite struct {
 	sites    map[string]*roundingSite
+	pins     map[*Var]*Term
 	order    []*roundingSite
 	literals []*Term
 }
@@ -253,6 +276,17 @@ func (r *roundingRewrite) rewrite(t, e *Term) *Term {
 // other exact value rounded once at a site of its own.
 func (r *roundingRewrite) double(t, e *Term) *Term {
 	if t.Binary64() {
+		switch t.Op {
+		case OpVar:
+			if pin, ok := r.pins[t.Var]; ok {
+				return r.literal(pin)
+			}
+		case OpNeg:
+			return Unary(OpNeg, t.Sort, r.double(t.Args[0], e))
+		case OpIte:
+			cond := r.rewrite(t.Args[0], e)
+			return Ite(cond, r.double(t.Args[1], and(e, cond)), r.double(t.Args[2], and(e, Not(cond))))
+		}
 		return r.rewrite(t, e)
 	}
 	switch {

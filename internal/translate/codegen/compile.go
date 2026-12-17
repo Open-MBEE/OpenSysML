@@ -1903,6 +1903,23 @@ func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Ar
 		}
 	}
 	for i, a := range args {
+		// A Rational function reads the exact comparison value of a bound
+		// Real. Do not project it to binary64 if that changes its value.
+		if strings.HasPrefix(fqn, "RationalFunctions::") && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal) {
+			if a.Value.Type() == TypeReal {
+				if fc.exactness(a.Value) == exactRational {
+					return nil, fc.unsupported(fqn + " over a Rational binary64 does not hold exactly")
+				}
+				args[i].Value = exactWiden(a.Value)
+				continue
+			}
+			v, err := fc.coerce(a.Value, TypeNum, "argument for "+fqn)
+			if err != nil {
+				return nil, err
+			}
+			args[i].Value = LibCall{Op: LibRatArg, Args: []Arg{{Value: v}}}
+			continue
+		}
 		if args[i].Value, err = fc.coerce(a.Value, op.Operands()[a.Param], fmt.Sprintf("argument for %s of %s", params[a.Param], fqn)); err != nil {
 			return nil, err
 		}

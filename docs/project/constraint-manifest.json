@@ -8784,13 +8784,13 @@
       },
       "checks": "The allocations of an AllocationDefinition are all its usages that are AllocationUsages.",
       "ocl": "allocation = usage->selectAsKind(AllocationUsage)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `AllocationDefinition::allocation`; API-JSON differential scorecard `*.allocation`: 0 equal, 0 different, 1 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/allocations.sysml`: the metamodel evaluator serves `AllocationDefinition::allocation` on a `AllocationDefinition` as `[AllocationUsage]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`AllocationDefinition::allocation` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `AllocationDefinition::allocation`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveAnalysisCaseDefinitionResultExpression",
@@ -11243,13 +11243,13 @@
       },
       "checks": "The renderings of a RenderingDefinition are all its usages that are RenderingUsages.",
       "ocl": "rendering = usages->selectByKind(RenderingUsage)",
-      "implementation": "internal/semantic/metamodel/rules.go:Omitted",
-      "message": "not computed: no side table derives `RenderingDefinition::rendering`; API-JSON differential scorecard `*.rendering`: 0 equal, 0 different, 2 ours-missing",
+      "implementation": "internal/semantic/metamodel/evaluator.go:Evaluator.derive",
+      "message": "observed over `tools/census/validation/testdata/formal/allocations.sysml`: the metamodel evaluator serves `RenderingDefinition::rendering` on a `RenderingDefinition` as `[RenderingUsage,  Views::Rendering::self,  Views::Rendering::subrenderings]` (tools/census/derived/formal_rows_test.go:TestFormalDeriveRowsAreServedOverTheirProbe)",
       "negativeCase": "none",
       "codes": [],
       "passes": [],
-      "status": "not-implemented",
-      "rationale": "`RenderingDefinition::rendering` is listed among the metamodel's omitted properties: no semantic side table or exporter derives it"
+      "status": "approximate",
+      "rationale": "the metamodel evaluator serves the property; served as `RenderingDefinition::rendering`, the property this row's document entry derives; the api-json export of the probe does not write the property, and the served value was not compared with the document's OCL or the pinned pilot"
     },
     {
       "name": "deriveRequirementConstraintMembershipReferencedConstraint",

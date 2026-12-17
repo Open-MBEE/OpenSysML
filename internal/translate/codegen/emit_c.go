@@ -343,6 +343,14 @@ static inline int sysml_ncmp(sysml_num a, sysml_num b) {
 /* '===' of two numbers: the same kind and value. */
 static inline sysml_bool sysml_nsame(sysml_num a, sysml_num b) { return a.real == b.real && sysml_ncmp(a, b) == 0; }
 static inline sysml_bool sysml_num_eq(sysml_num a, sysml_num b) { return sysml_ncmp(a, b) == 0; }
+
+/* Refuse a Rational function operand if binary64 cannot hold its exact value. */
+static inline sysml_real sysml_rational_operand(sysml_num n) {
+	sysml_real r = sysml_num_real(n);
+	if (sysml_ncmp(n, sysml_nr(r)) != 0)
+		sysml_fail("unsupported: Rational function operand binary64 does not hold exactly");
+	return r;
+}
 static inline const char *sysml_num_kind(sysml_num n) { return n.real ? "a Real" : "an Integer"; }
 
 static inline sysml_real sysml_finite(sysml_real r) {
