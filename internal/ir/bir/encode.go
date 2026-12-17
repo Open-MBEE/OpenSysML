@@ -155,6 +155,9 @@ func normalizeModel(m *Model) {
 			m.Shapes[i].Features = []ShapeFeature{}
 		}
 	}
+	if m.Relations == nil {
+		m.Relations = []Relations{}
+	}
 	if m.Units == nil {
 		m.Units = []Unit{}
 	}
@@ -265,6 +268,8 @@ type validator struct {
 	machine     *Machine
 	flow        *Flow
 	table       int
+	// related is the elements a relations record was met for.
+	related map[ElementRef]bool
 }
 
 var (
@@ -408,6 +413,24 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 	case *Shape:
 		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
 			return err
+		}
+	case *Relations:
+		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+			return err
+		}
+		if v.related[rec.Element] {
+			return fmt.Errorf("%w: %s relates an element a record before it relates", ErrMalformed, path)
+		}
+		if v.related == nil {
+			v.related = map[ElementRef]bool{}
+		}
+		v.related[rec.Element] = true
+		named := make(map[string]bool, len(rec.Members))
+		for i, m := range rec.Members {
+			if m.Name == "" || named[m.Name] {
+				return fmt.Errorf("%w: %s.members[%d] names no member or one named before it", ErrMalformed, path, i+1)
+			}
+			named[m.Name] = true
 		}
 	case *ShapeFeature:
 		if rec.Value == nil && (rec.ValueIsDefault || rec.ValueIsInitial || rec.ValueElement != 0 || rec.ValueScope != 0) {
