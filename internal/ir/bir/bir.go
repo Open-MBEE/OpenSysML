@@ -256,9 +256,18 @@ type ObjectFlow struct {
 	Gate       *EdgeRef `json:"gate,omitempty"`
 }
 
+// The kinds of trigger.
+const (
+	TriggerAccept = "accept"
+	TriggerCall   = "call"
+	TriggerChange = "change"
+	TriggerAfter  = "after"
+	TriggerAt     = "at"
+)
+
 // Trigger is what an accept or a transition waits for.
 type Trigger struct {
-	// Kind is "accept", "call", "change", "after" or "at".
+	// Kind is one of the trigger kinds.
 	Kind string `json:"kind"`
 	// Signal is the accepted type's name as written.
 	Signal  string   `json:"signal,omitempty"`
@@ -449,6 +458,12 @@ type Hop struct {
 	Feature   string `json:"feature,omitempty"`
 	Anonymous bool   `json:"anonymous,omitempty"`
 }
+
+// What a connection belongs to: the behavior whose body declares it, or the object performing it.
+const (
+	OwnerBehavior = "behavior"
+	OwnerObject   = "object"
+)
 
 // Connection is a connector declared in a behavior's body.
 type Connection struct {

@@ -4,8 +4,9 @@ The form `internal/ir/bir` writes and reads: one lowered action or state machine
 which every reference is an index into a table of the same document. It is the artifact the
 [embedded target](embedded-target.md#the-closed-behavior-ir) calls `<model>.ir.json` and the
 canonical form the [execution-owned IR](../execution-ir-design.md#canonical-form) takes its
-`GraphID` from. This page states version 1. The Go types in `internal/ir/bir/bir.go` are the
-field-by-field statement of it; a field this page or those types do not state is not in the form.
+`GraphID` from. This page states version 1. The field-by-field statement of it is the JSON
+Schema [`behavior-ir.schema.json`](../../reference/behavior-ir.schema.json), which says what
+every record and member is; a member that schema does not state is not in the form.
 
 ## What is implemented
 
@@ -15,6 +16,13 @@ field-by-field statement of it; a field this page or those types do not state is
 - Two lowerings of one model give the same bytes: `TestCanonicalFormDeterministic` lowers every
   action and state machine of the execution conformance corpus twice from the text and compares
   the forms, then decodes each and encodes it again.
+- The published schema is held to the form from both sides. `TestPublishedSchemaStatesTheForm`
+  derives the records, members, types and required members from the Go types `bir.Encode`
+  writes and fails on any difference (`-update-behavior-ir-schema` rewrites the structure and
+  keeps the prose); `TestPublishedSchemaDescribesEveryMember` fails on a record or member with
+  no description; `TestPublishedSchemaEnumeratesLoweringsWords` holds each closed set of words
+  to the ones lowering writes; and `TestCanonicalFormDeterministic` validates every form of the
+  corpus against it (`tests/testutil/birschema`).
 - A field added to a lowered record fails `TestClosedFormClassifiesEveryField` until it is
   written to the form or recorded as derived, as lowering's working state, or as a span.
 
@@ -34,6 +42,21 @@ and a reference that names no record
 
 `kind` is `action`, with `root` naming the flow the action runs, or `stateMachine`, with
 `machine` holding the machine.
+
+## The schema
+
+[`behavior-ir.schema.json`](../../reference/behavior-ir.schema.json) is JSON Schema 2020-12. It
+admits exactly the members the form has (`additionalProperties` is false on every record),
+requires the ones always written, and enumerates the closed sets: the artifact, vertex,
+trigger, statement, expression and node kinds, a node's form, an object flow's kind, a
+parameter's direction, a loop's form, an effect, what a terminate ends and what a connection
+belongs to. An element's `kind` and `keyword` and an operator's `op` are words of the notation
+and are not enumerated.
+
+A schema cannot say that a reference is within the table it indexes, or that an `action` has a
+`root` and a `stateMachine` a `machine`: those are the reader's checks, stated under
+[Encoding](#encoding) and [References](#references), and a consumer makes them after the schema
+admits the document.
 
 ## References
 
@@ -99,6 +122,6 @@ An origin is the record's path, kind word and name, with its element id when it 
   interpreter cannot yet run from a decoded artifact, and names lowering left to the run are
   carried as written.
 - **Calculations.** A calculation body is not an artifact kind.
-- **A machine-readable schema, the trace record format and the trace map.**
+- **The trace record format and the trace map**, each with its own schema.
 
 Each of these is added by a later version of the form; a reader of version 1 refuses it.
