@@ -1934,7 +1934,8 @@ part engine : Engine [1];
 kind names, as its only type, and nothing else does.
 
 The refactorings of one run are applied in the order given as one edit: all are written, or
-none. Each is refused, with the reason on standard error and exit status 2, when
+none. The elements one run names are declared in one file; the references that follow
+a rename may be in any. Each is refused, with the reason on standard error and exit status 2, when
 
 - a name anywhere in the files given would reach another element than it does, or none — a body
   member that redefines a feature the usage inherits through a subsetting, a new definition name
