@@ -377,7 +377,11 @@ package, since a module runs only under the `wasm_exec.js` of the Go toolchain t
 
 `sysml-lsp` runs at `-stdio` on both targets. The WebAssembly module is the **lean core**: it
 serves every standard LSP method and `opensysml/relatedElements`, and leaves the diagram,
-document, debug, model-edit and import-diagram extensions to the native binary. A client that
+document, debug, model-edit and import-diagram extensions to the native binary. It does not
+offer the `refactor.extract` and `refactor.inline` code actions yet either: they run the model
+editor, which would take the module past its size budget, and reach the browser once the
+editor is split so that the lean core links those two operations alone. The `source.fixAll`
+action, which needs no editor, is served. A client that
 needs those on a page uses the combined `sysml-wasm` module, which already serves
 `RenderView`, `RenderDocument`, `ExecuteAction` and `ExecuteState`.
 

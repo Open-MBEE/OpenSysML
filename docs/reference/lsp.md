@@ -247,6 +247,10 @@ editor refuses — a reference would no longer reach what it does, the declarati
 rewrites — is answered `disabled`, with the refusal as its `reason`. The edit of a refactoring
 is a `documentChanges` pinned to the version it was computed against.
 
+The [WebAssembly language server](wasm.md#the-language-server) serves `source.fixAll` but
+neither refactoring yet, and does not advertise their kinds: they run the model editor, which
+the lean build leaves out to stay inside its size budget.
+
 ## Library roots (setting)
 
 The directories installed projects are looked for under, besides the well-known library

@@ -112,8 +112,12 @@ func TestRunServesSemanticTokensAndCodeAction(t *testing.T) {
 	if !ok {
 		t.Fatalf("no codeActionProvider in %v", caps)
 	}
-	if kinds := action["codeActionKinds"]; !reflect.DeepEqual(kinds, []any{"quickfix", "refactor.rewrite", "refactor.extract", "refactor.inline", "source.fixAll"}) {
-		t.Errorf("codeActionKinds = %v, want the quick fixes, the three refactorings and the fix-all", kinds)
+	wantKinds := []any{"quickfix", "refactor.rewrite"}
+	for _, kind := range refactoringKinds() {
+		wantKinds = append(wantKinds, string(kind))
+	}
+	if kinds := action["codeActionKinds"]; !reflect.DeepEqual(kinds, append(wantKinds, "source.fixAll")) {
+		t.Errorf("codeActionKinds = %v, want the quick fixes, the refactorings this build plans and the fix-all", kinds)
 	}
 
 	for _, id := range []int{2, 3} {
