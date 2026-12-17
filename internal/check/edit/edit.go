@@ -981,10 +981,7 @@ func (m Model) splicesFor(i int, op Operation) ([]splice, error) {
 			return nil, &Error{Failure: FailureInvalidValue, OperationIndex: i,
 				Message: "only a layout operation reaches its element by declaration; name the target"}
 		}
-		if op.Kind == OpInlineDefinition {
-			return m.inlineSplices(i, op)
-		}
-		return m.extractSplices(i, op)
+		return m.refactorSplices(i, op)
 	}
 	if op.Kind == OpAddMember {
 		in, doc, err := m.ownerModel(i, op)

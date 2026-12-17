@@ -1,3 +1,5 @@
+//go:build !sysml_re && !sysml_norewrite
+
 package repl
 
 import (
@@ -8,6 +10,8 @@ import (
 	sedit "github.com/Open-MBEE/OpenSysML/internal/check/edit"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
+
+func refactorLinked() bool { return true }
 
 const refactorUsage = "usage: %refactor rename <element> <name> | extract <usage> [as <name>] | inline <definition>, then [dry-run]"
 

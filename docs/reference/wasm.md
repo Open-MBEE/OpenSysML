@@ -54,7 +54,7 @@ Environment) build leaves the optional and developer-only groups out. Both build
 `sysml`; the RE's goes in a `re/` directory (`bin/re/sysml`, `bin/wasm/{js,wasip1}/re/sysml.wasm`),
 and it is the package that carries the RE or DK name. `make build-wasm-re` builds the smaller RE
 `re/sysml.wasm` for each target with `-tags sysml_re` (`make build-re` is the native counterpart). It leaves out SysML v1 migration, repository sync, `-compile`, the HTML and PDF
-document forms, FMU import, profiling, the flags that rewrite model files (`-fix`, `-rename`, `-extract-definition`, `-inline-definition`; the prompt keeps `%refactor`), the language reference flags (`-reference-lookup` and its companions) and the REPL's `%features … json`. A flag of a left-out
+document forms, FMU import, profiling, the refactorings (the flags `-fix`, `-rename`, `-extract-definition` and `-inline-definition`, and the prompt's `%refactor`), the language reference flags (`-reference-lookup` and its companions) and the REPL's `%features … json`. A flag of a left-out
 group is hidden from `-help` and refused with status 2. Each group also has a tag of its own (`sysml_nov1`, `sysml_nosync`, `sysml_nocodegen`, `sysml_nodocpdf`,
 `sysml_nofmi`, `sysml_noprofile`, `sysml_noreplext`, `sysml_norewrite`, `sysml_noreference`).
 

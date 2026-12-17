@@ -1,3 +1,5 @@
+//go:build !sysml_re && !sysml_norewrite
+
 package edit
 
 import (
@@ -102,33 +104,6 @@ func (rl *relocation) landed(o int) int {
 		return -1
 	}
 	return shifted
-}
-
-// referencesIn resolves every name written under root, the tree of the model's
-// document doc as it stands, to the element each of its segments reaches.
-func referencesIn(r *resolve.Resolver, doc string, root *ast.RootNamespace, rootScope *symbols.Scope) []reference {
-	seen := map[*ast.QualifiedName]bool{}
-	var out []reference
-	for _, ref := range resolve.References(root, rootScope) {
-		if ref.QN == nil || seen[ref.QN] {
-			continue
-		}
-		seen[ref.QN] = true
-		r.ResolveReference(ref)
-		reached := make([]*symbols.Symbol, len(ref.QN.Parts))
-		resolved := false
-		for part, seg := range ref.QN.Parts {
-			sym, ok := r.PartSymbol(ref.QN, part)
-			if !ok || isDeclaration(doc, seg.Span, sym) {
-				continue
-			}
-			reached[part], resolved = sym, true
-		}
-		if resolved {
-			out = append(out, reference{ref: ref, reached: reached})
-		}
-	}
-	return out
 }
 
 // kept refuses the relocation when a name of the workspace would reach another element
@@ -239,6 +214,14 @@ func (m Model) refuseRelocation(i int, op Operation, verb, doc string, ref refer
 		Message: fmt.Sprintf("%s cannot be %s: the reference to %s in %s would no longer reach it",
 			op.Target, verb, name, site),
 	}
+}
+
+// refactorSplices turns an extract or an inline into the byte ranges it rewrites.
+func (m Model) refactorSplices(i int, op Operation) ([]splice, error) {
+	if op.Kind == OpInlineDefinition {
+		return m.inlineSplices(i, op)
+	}
+	return m.extractSplices(i, op)
 }
 
 // notRefactored refuses operation i on a declaration written in a form the refactoring does not rewrite.

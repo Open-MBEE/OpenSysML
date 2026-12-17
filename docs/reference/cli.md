@@ -1951,9 +1951,10 @@ operations are the editor's code actions, the prompt's `%refactor` and the `extr
 and `inlineDefinition` operations of [`opensysml/applyModelEdit`](lsp.md).
 
 `-fix`, `-rename`, `-extract-definition` and `-inline-definition` are a feature group of the
-default build. The RE build ([`sysml_re`](wasm.md#building)), the browser REPL included,
-leaves the four flags out to stay within its download budget, and refuses them with exit 2;
-its prompt keeps `%refactor`. `-tags sysml_norewrite` leaves out this group alone.
+default build, which has every refactoring. The RE build ([`sysml_re`](wasm.md#building)),
+the browser REPL included, has none, to stay within its download budget: it refuses the four
+flags with exit 2, and its prompt has no `%refactor`. `-tags sysml_norewrite` leaves out this
+group alone.
 
 ## Importing data
 

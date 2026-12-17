@@ -327,6 +327,33 @@ func (mv *mover) referencesBefore() []reference {
 	return referencesIn(r, m.Source.Name(), m.Root, rootScope)
 }
 
+// referencesIn resolves every name written under root, the tree of the model's
+// document doc as it stands, to the element each of its segments reaches.
+func referencesIn(r *resolve.Resolver, doc string, root *ast.RootNamespace, rootScope *symbols.Scope) []reference {
+	seen := map[*ast.QualifiedName]bool{}
+	var out []reference
+	for _, ref := range resolve.References(root, rootScope) {
+		if ref.QN == nil || seen[ref.QN] {
+			continue
+		}
+		seen[ref.QN] = true
+		r.ResolveReference(ref)
+		reached := make([]*symbols.Symbol, len(ref.QN.Parts))
+		resolved := false
+		for part, seg := range ref.QN.Parts {
+			sym, ok := r.PartSymbol(ref.QN, part)
+			if !ok || isDeclaration(doc, seg.Span, sym) {
+				continue
+			}
+			reached[part], resolved = sym, true
+		}
+		if resolved {
+			out = append(out, reference{ref: ref, reached: reached})
+		}
+	}
+	return out
+}
+
 // placed is a segment of a name in the moved source.
 type placed struct {
 	ref  resolve.Reference
