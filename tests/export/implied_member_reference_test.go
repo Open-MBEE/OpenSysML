@@ -114,3 +114,54 @@ func TestInterchangeChainThroughAnImpliedMemberReferencesAHeldElement(t *testing
 		})
 	}
 }
+
+const impliedMemberSubsets = `package P {
+	item def Fuel;
+	part def Vehicle {
+		part tank {
+			out item fuelOut : Fuel;
+		}
+		part engine {
+			in item fuelIn : Fuel;
+		}
+		flow f of Fuel from tank.fuelOut to engine.fuelIn {
+			ref s :> source;
+			ref g :> target;
+			ref r :> payload;
+		}
+		message m of Fuel from tank to engine {
+			ref q :> payload;
+		}
+	}
+}
+`
+
+// A feature subsetting one its owner's notation implies references that feature's element, and the
+// notation written from the graph alone names it as the owner's body does.
+func TestSubsettingAnImpliedMemberReadsBackFromTheGraph(t *testing.T) {
+	t.Parallel()
+	turtle, err := convert.Convert("m.sysml", []byte(impliedMemberSubsets), convert.FormatSysML, convert.FormatTurtle)
+	if err != nil {
+		t.Fatalf("to turtle: %v", err)
+	}
+	back, err := convert.Convert("m.ttl", withoutTriples(t, turtle, "sysx:sourceText"), convert.FormatTurtle, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("back to notation: %v", err)
+	}
+	for _, subset := range []string{"s subsets source;", "g subsets target;", "r subsets payload;", "q subsets payload;"} {
+		if !strings.Contains(string(back), subset) {
+			t.Errorf("the notation written from the graph does not state %q:\n%s", subset, back)
+		}
+	}
+	interchange, err := convert.Convert("m.sysml", []byte(impliedMemberSubsets), convert.FormatSysML, convert.FormatAPIJSON)
+	if err != nil {
+		t.Fatalf("to api-json: %v", err)
+	}
+	fromJSON, err := convert.Convert("m.json", interchange, convert.FormatAPIJSON, convert.FormatSysML)
+	if err != nil {
+		t.Fatalf("api-json back to notation: %v", err)
+	}
+	if strings.Contains(string(fromJSON), "@") {
+		t.Errorf("the notation written from api-json names an implied feature by its position:\n%s", fromJSON)
+	}
+}
