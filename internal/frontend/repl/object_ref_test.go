@@ -207,11 +207,12 @@ func TestUnknownPackageMemberIsUnresolved(t *testing.T) {
 		wants(t, run(t, s, cmd+" Garage::Nope"), "error: unresolved reference: Garage::Nope")
 		wants(t, run(t, s, cmd+" Garage::Nope.fl"), "error: unresolved reference: Garage::Nope")
 		wants(t, run(t, s, cmd+" Garage::Nope::fl"), "error: unresolved reference: Garage::Nope::fl")
-		// A declared member still asks for its object, and a definition's unknown
-		// member still names the definition, which an object can be created of.
-		wants(t, run(t, s, cmd+" Garage::car"), `error: no instance of "Garage::car"`)
+		// A definition's unknown member still names the definition, which an
+		// object can be created of.
 		wants(t, run(t, s, cmd+" Garage::Car::nope"), `error: no instance of "Garage::Car"`)
 	}
+	// A declared member still asks for its object, which %validate would create.
+	wants(t, run(t, s, "%features Garage::car"), `error: no instance of "Garage::car"`)
 }
 
 // The same holds for a package a definition owns: its unknown member is
@@ -232,7 +233,7 @@ func TestUnknownMemberOfPackageInDefinitionIsUnresolved(t *testing.T) {
 		wants(t, run(t, s, "%validate Garage::Car::Kit::Nope.x"), "error: unresolved reference: Garage::Car::Kit::Nope")
 	}
 	unresolved()
-	wants(t, run(t, s, "%validate Garage::Car::Kit::jack"), `error: no instance of "Garage::Car::Kit::jack"`)
+	wants(t, run(t, s, "%features Garage::Car::Kit::jack"), `error: no instance of "Garage::Car::Kit::jack"`)
 	run(t, s, "%instantiate car")
 	unresolved()
 }
@@ -289,9 +290,10 @@ func TestPackageMemberUnderUnheldDeclarationIsUnresolved(t *testing.T) {
 			for _, rest := range []string{"::Kit::Nope", "::Kit::Deep::Nope"} {
 				wants(t, run(t, s, "%validate "+root+rest), "error: unresolved reference: "+root+rest)
 			}
-			// A member the package does declare is the declaration lacking an object.
-			wants(t, run(t, s, "%validate "+root+"::Kit::jack"), `no instance of the usage "Garage::Car::Kit::jack"`)
-			wants(t, run(t, s, "%validate "+root+"::engine::Nope"), `no instance of the usage "Garage::Car::engine"`)
+			// A member the package does declare is the declaration lacking an object,
+			// asked of %features since %validate would create one.
+			wants(t, run(t, s, "%features "+root+"::Kit::jack"), `no instance of the usage "Garage::Car::Kit::jack"`)
+			wants(t, run(t, s, "%features "+root+"::engine::Nope"), `no instance of the usage "Garage::Car::engine"`)
 		}
 	}
 }
@@ -317,8 +319,8 @@ func TestQuotedInheritedMemberIsOneName(t *testing.T) {
 	}
 
 	s := fleet("Fleet::Drive::motor")
-	wants(t, run(t, s, "%validate Fleet::car::'drive::motor'"), `no instance of the usage "Fleet::Car::'drive::motor'"`)
-	wants(t, run(t, s, "%validate Fleet::car::'drive::motor'::nowhere"), `no instance of the usage "Fleet::Car::'drive::motor'"`)
+	wants(t, run(t, s, "%features Fleet::car::'drive::motor'"), `no instance of the usage "Fleet::Car::'drive::motor'"`)
+	wants(t, run(t, s, "%features Fleet::car::'drive::motor'::nowhere"), `no instance of the usage "Fleet::Car::'drive::motor'"`)
 	wants(t, run(t, s, "%validate Fleet::car::drive::motor::nowhere"), `error: Fleet::Drive::motor has no feature "nowhere"`)
 
 	s = fleet("Fleet::Car::'drive::motor'")

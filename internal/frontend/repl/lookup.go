@@ -686,6 +686,9 @@ type NotInstantiatedError struct {
 	// UsageAsked reports that Name is a usage, so Objects are of its definition
 	// rather than of the usage; otherwise Name is a definition Objects are typed by.
 	UsageAsked bool
+	// sym declares Name and fqn is the name its object would be held under.
+	sym *symbols.Symbol
+	fqn string
 }
 
 // RelatedObject names an object the session holds, by id and by the label it is
@@ -734,7 +737,7 @@ func (e *NotInstantiatedError) Error() string {
 // sym, and — when objects of the definition the name is typed by, or typed by
 // the definition it names, exist — what to instantiate instead.
 func (s *Session) notInstantiated(sym *symbols.Symbol, fqn string) error {
-	e := &NotInstantiatedError{Name: s.declaredName(fqn)}
+	e := &NotInstantiatedError{Name: s.declaredName(fqn), sym: sym, fqn: fqn}
 	if sym == nil || sym.Decl == nil || s.heldObjects() == 0 {
 		return e
 	}

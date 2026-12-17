@@ -67,7 +67,7 @@ func doc() usage.Doc {
 				usage.Ex("sysml -validate -strict model.sysml", "...asking whether it is conforming SysML v2"),
 				usage.Ex("sysml -self-check model.sysml", "Apply the SysMLValidation constraints"),
 				usage.Ex("sysml -self-check-package Acme::Rules m.sysml", "...plus a rule package's constraints"),
-				usage.Ex("sysml -instantiate car -validate=car m.sysml", "Check every assertion about an object"),
+				usage.Ex("sysml -validate=car m.sysml", "Check every assertion about a usage"),
 				usage.Ex(`sysml -calc "Fall(3, 4)" model.sysml`, "Invoke a calculation"),
 				usage.Ex("sysml -analysis shipCost model.sysml", "Run an analysis case"),
 				usage.Ex(`sysml -analysis "CostAnalysis ship" model.sysml`, "...on an object as its subject"),
@@ -82,8 +82,10 @@ func doc() usage.Doc {
 			},
 			Paragraphs: []string{
 				"Check flags may be combined. -validate=<object> checks every " +
-					"assertion about an object -instantiate created and the objects it " +
-					"holds: an object named, #<id>, or a path such as car.engine. " +
+					"assertion about an object and the objects it holds: an object " +
+					"named, #<id>, or a path such as car.engine. A usage no object " +
+					"is held under is instantiated first, as -satisfy creates its " +
+					"subjects; a definition still needs -instantiate. " +
 					"-self-check applies the OpenSysML SysMLValidation constraints to " +
 					"each reflectively classified element; underived reflective features " +
 					"are reported as unevaluated, not as violations. " +
@@ -727,7 +729,7 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.StringVar(&queryText, "query", "", "Evaluate this OSLC Query text against the model and exit")
 
 	fs.Var(&explainCodes, "explain", "Explain a diagnostic code: what it means, how to resolve it and the clause or constraint behind it; bare, list every code with a one-line summary; a code may also follow the flag (repeatable)")
-	fs.Var(&modelChecks.validate, "validate", "Report the model's diagnostics and exit, nonzero on an error; -validate=<object> checks instead every assertion about that object (repeatable)")
+	fs.Var(&modelChecks.validate, "validate", "Report the model's diagnostics and exit, nonzero on an error; -validate=<object> checks instead every assertion about that object, instantiating a usage no object is held under (repeatable)")
 	fs.Var(&disabledLints, "disable-lint", "Leave this lint out of the model's diagnostics: undeclared-signal, deferred-keeper-unmarked, rounded-real-literal, unused-definition, missing-doc, naming-convention or empty-enum, comma-separated or repeated")
 	fs.Var(&enabledLints, "enable-lint", "Report this opt-in lint, off by default, in the model's diagnostics: rounded-real-literal, unused-definition, missing-doc, naming-convention or empty-enum, comma-separated or repeated; -disable-lint wins")
 	fs.Var(&libraryRoots, "library-root", "Look for the installed projects a loaded file's project uses under this directory too, besides the well-known ones in the project (.sysand/lib); separated as PATH is or repeated, added to OPENSYSML_LIBRARY_ROOTS")

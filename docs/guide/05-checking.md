@@ -733,12 +733,14 @@ a violation naming the assumption, since the result it denies is true. A plain c
 **An object as a whole:**
 
 `%constraint` and `%requirement` answer one named condition. `%validate <object>` answers every
-assertion about an object the session holds and the objects it holds in turn, the structured
+assertion about an object and the objects it holds in turn, the structured
 values of their attributes included — each `assert
 constraint` the carrier's type declares or inherits, each requirement usage it carries, and each
 `satisfy` assertion whose subject is in the tree — one verdict per assertion per object, then
 one about the object itself. The object is an [object reference](04-repl.md#addressing-an-object):
-the name it was instantiated under, an id, or a path into what it holds.
+the name it was instantiated under, an id, or a path into what it holds. A usage no object is held
+under yet is instantiated first, as `%satisfy` creates the subjects of its assertions, so
+`%validate car` needs no `%instantiate` before it; a definition names no one object and still does.
 
 The sweep also follows references. An object a `ref` usage is bound to is validated though the
 object does not hold it, and so is what that object holds and references in turn. Each object is
@@ -764,11 +766,6 @@ sysml> package Fleet {
   ...>     part car : Car;
   ...> }
 ✓ package Fleet
-
-sysml> %instantiate Fleet::car
-✓ Created instance of Fleet::car
-  ID: 1
-  Use %features Fleet::car to inspect
 
 sysml> %validate car
 ✓ assert constraint massOk holds (on Fleet::car ID: 1)
