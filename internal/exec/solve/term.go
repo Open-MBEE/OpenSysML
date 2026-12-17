@@ -112,9 +112,9 @@ type Term struct {
 	IntRatio bool
 }
 
-// Binary64 reports whether the evaluator computes the term in binary64: a Real
-// variable, or arithmetic one takes part in. Integer and Rational arithmetic,
-// literals included, is exact.
+// Binary64 reports whether the evaluator may compute the term in binary64: a
+// Real variable, arithmetic one takes part in, or a conditional with a Real
+// branch. Integer and Rational arithmetic, literals included, is exact.
 func (t *Term) Binary64() bool {
 	switch t.Op {
 	case OpVar:

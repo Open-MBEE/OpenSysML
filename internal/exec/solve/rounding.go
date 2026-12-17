@@ -11,7 +11,9 @@ import (
 // evaluation the runtime evaluator's binary64 arithmetic performs, as replay.go
 // models it; Integer and Rational arithmetic is exact and needs none. An unsatisfiable rounding-sound query therefore proves the exact
 // query's unsat holds under the evaluator's arithmetic too; the query itself is
-// never replayed — only its verdict is used.
+// never replayed — only its verdict is used. It returns nil if an arithmetic
+// operation's selected operands could make it either exact or binary64: this
+// rewrite cannot certify both evaluation paths.
 //
 // A rounding site is a `+`, `-`, `*` or `/` a Real takes part in, or an exact
 // operand of one, which the evaluator rounds once to binary64; an exact literal
@@ -40,6 +42,11 @@ import (
 // finite sites. NaN cannot arise, and underflow to 0 is covered because 0 is a
 // bound.
 func (q *Query) RoundingSound() *Query {
+	for _, a := range q.Assertions {
+		if !knownRoundingKind(a.Term) {
+			return nil
+		}
+	}
 	rw := &roundingRewrite{sites: map[string]*roundingSite{}, pins: map[*Var]*Term{}}
 	// A pin can retain a fraction that binary64 does not hold. The pin and
 	// comparisons still denote that fraction; only arithmetic uses its double.
@@ -97,6 +104,41 @@ func (q *Query) RoundingSound() *Query {
 		Pinned:          q.Pinned,
 		Unread:          q.Unread,
 	}
+}
+
+// knownRoundingKind checks that every arithmetic operation has a fixed numeric
+// kind. A conditional itself may select a value of either kind; that is safe
+// for comparisons, or when another operand guarantees binary64 arithmetic.
+func knownRoundingKind(t *Term) bool {
+	switch t.Op {
+	case OpAdd, OpSub, OpMul, OpDiv:
+		if t.Sort.Kind == SortReal && t.Binary64() && !alwaysBinary64(t) {
+			return false
+		}
+	}
+	for _, arg := range t.Args {
+		if !knownRoundingKind(arg) {
+			return false
+		}
+	}
+	return true
+}
+
+// alwaysBinary64 is the universal counterpart to Binary64 (which reports
+// possible participation). Both branches of a conditional must be binary64;
+// one guaranteed binary64 operand suffices for an arithmetic operation.
+func alwaysBinary64(t *Term) bool {
+	switch t.Op {
+	case OpVar:
+		return t.Var.Binary64
+	case OpNeg:
+		return alwaysBinary64(t.Args[0])
+	case OpIte:
+		return alwaysBinary64(t.Args[1]) && alwaysBinary64(t.Args[2])
+	case OpAdd, OpSub, OpMul, OpDiv:
+		return alwaysBinary64(t.Args[0]) || alwaysBinary64(t.Args[1])
+	}
+	return false
 }
 
 // conditionRole reports whether the role is a condition the evaluator checks in

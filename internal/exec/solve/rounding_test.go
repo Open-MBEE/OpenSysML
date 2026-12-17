@@ -475,3 +475,91 @@ func TestRoundingSoundBoundRealArithmetic(t *testing.T) {
 		t.Fatalf("rounded equality: %s", result.Status)
 	}
 }
+
+// A statically mixed conditional can select an exact Rational. Its arithmetic
+// must not be certified by a recheck which only models binary64 operations.
+func TestRoundingSoundConditionalArithmetic(t *testing.T) {
+	ctx, idx := fixture(t, "conditional.sysml", `package test {
+		private import ScalarValues::*;
+		part def P {
+			attribute x : Real = 0.25000000000000001;
+			attribute flag : Boolean;
+			assert constraint bad {
+				flag or ((if flag ? x else 0.49999999999999999) + 0 == 0.5) or (x * 2 > 0.5)
+			}
+			assert constraint good {
+				(if flag ? x else 0.5) + x >= 0.5
+			}
+		}
+	}`)
+	pins, _ := Fixed(ctx, symbolNamed(t, idx, "test::P"), nil)
+	query := func(name string) *Query {
+		t.Helper()
+		sym := symbolNamed(t, idx, "test::P::"+name)
+		q, err := ConstraintViolation(ctx, sym, sym.OwnerScope, pins)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return q
+	}
+	q := query("bad")
+	source, _ := new(big.Rat).SetString("0.25000000000000001")
+	if ok, why := q.Confirm(map[string]ModelValue{
+		"test::P::x":    {Kind: SortReal, Number: source},
+		"test::P::flag": {Kind: SortBool, Bool: false},
+	}); !ok {
+		t.Fatalf("evaluator did not confirm the counterexample: %s\n%s", why, Script(q))
+	}
+	solver := requireSolver(t)
+	result, err := solver.Solve(context.Background(), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != StatusUnsat || result.RoundingProved {
+		t.Fatalf("conditional counterexample: status=%s rounding proved=%v; want exact unsat without proof", result.Status, result.RoundingProved)
+	}
+	// When the other operand is always a Real, the conditional's selected
+	// value must be projected to binary64 and the original proof remains sound.
+	result, err = solver.Solve(context.Background(), query("good"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != StatusUnsat || !result.RoundingProved {
+		t.Fatalf("guaranteed Real operand: status=%s rounding proved=%v; want proved unsat", result.Status, result.RoundingProved)
+	}
+}
+
+// The refusal is about arithmetic kind, not conditionals generally. A mixed
+// branch beneath a further operation is still checked, even if the outer
+// operation itself is guaranteed binary64.
+func TestRoundingSoundConditionalKindBoundary(t *testing.T) {
+	x := &Var{Name: "x", Sort: Real, Binary64: true}
+	flag := &Var{Name: "flag", Sort: Bool}
+	exact := RealTerm(big.NewRat(1, 3))
+	mixed := Ite(VarTerm(flag), VarTerm(x), exact)
+	negated := Unary(OpNeg, Real, mixed)
+	realChoice := Ite(VarTerm(flag), VarTerm(x), Unary(OpNeg, Real, VarTerm(x)))
+	exactChoice := Ite(VarTerm(flag), exact, RealTerm(big.NewRat(1, 2)))
+	for _, tc := range []struct {
+		name    string
+		term    *Term
+		covered bool
+	}{
+		{"comparison", mixed, true},
+		{"mixed left", Binary(OpAdd, Real, mixed, exact), false},
+		{"mixed right", Binary(OpSub, Real, exact, mixed), false},
+		{"mixed negation", Binary(OpMul, Real, negated, exact), false},
+		{"mixed denominator", Binary(OpDiv, Real, exact, mixed), false},
+		{"definite real", Binary(OpAdd, Real, mixed, VarTerm(x)), true},
+		{"both real branches", Binary(OpAdd, Real, realChoice, exact), true},
+		{"both exact branches", Binary(OpAdd, Real, exactChoice, exact), true},
+		{"nested mixed arithmetic", Binary(OpAdd, Real, Binary(OpAdd, Real, mixed, exact), VarTerm(x)), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			q := &Query{Vars: []*Var{x, flag}, Assertions: []Assertion{{Term: Binary(OpGe, Bool, tc.term, exact), From: Provenance{Role: RoleRequired}}}}
+			if (q.RoundingSound() != nil) != tc.covered {
+				t.Fatalf("rounding coverage differs from guaranteed kind: %v", tc.covered)
+			}
+		})
+	}
+}

@@ -139,7 +139,10 @@ nothing about KerML Rationals and were not consulted.
   arithmetic (`Var.Binary64`). During witness replay a pinned scalar keeps its exact
   comparison value. The soundness recheck uses the pin’s rounded binary64 value for
   arithmetic operands and rounding bounds, but retains its exact value for comparisons.
-  A free Real witness still has to satisfy the query after rounding.
+  A free Real witness still has to satisfy the query after rounding. If a conditional can
+  select operands that switch an arithmetic operation between exact Rational and binary64,
+  the rounding recheck does not certify the result; a definitely binary64 operand still
+  permits the recheck.
 - **Compiled calcs** (`internal/translate/codegen/rational.go`, `sysml -compile`). Compiled code
   holds numbers as `int64` and binary64, so it compiles exact Rational arithmetic only where one
   binary64 rounding gives the exact answer: constants are folded exactly, a single operation over
