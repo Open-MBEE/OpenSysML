@@ -152,6 +152,8 @@ func TestRewriteFlagsRefuseWhatTheyDoNotGoWith(t *testing.T) {
 		{[]string{"-fix", "-rename", "P::A=B"}, "ask for one per run"},
 		{[]string{"-fix", "-o", "out.sysml"}, "cannot be combined with -output"},
 		{[]string{"-rename", "P::A"}, "<element>=<name>"},
+		{[]string{"-fix", "-dry-run", "-sync-apply", "http://127.0.0.1:1/"}, "cannot be combined with -sync-diff, -sync-apply"},
+		{[]string{"-rename", "P::A=B", "-compile", "P::c"}, "cannot be combined with -sync-diff, -sync-apply, -compile"},
 		{[]string{"-extract-definition", "P::Vehicle::engine", "-convert", "sysml"}, "ask for one per run"},
 	} {
 		got := runFiles(t, binary, []string{modelPath}, tc.args...)
@@ -161,5 +163,29 @@ func TestRewriteFlagsRefuseWhatTheyDoNotGoWith(t *testing.T) {
 	}
 	if readFile(t, modelPath) != refactorModel {
 		t.Error("a refused run changed the model")
+	}
+}
+
+// A file loaded only because a named one refers to it, and a file in a graph format, are not rewritten.
+func TestRefactoringRewritesOnlyNotationFilesTheRunNamed(t *testing.T) {
+	binary := buildCLI(t)
+	modelPath, userPath := refactorFiles(t, refactorModel)
+	got := runFiles(t, binary, []string{userPath}, "-rename", "P::Vehicle=Car")
+	if got.status != exitUnevaluable || !strings.Contains(got.stderr, "name it as well to rewrite it") {
+		t.Fatalf("renaming through a file the run did not name: status %d\n%s", got.status, got.output())
+	}
+	graph := filepath.Join(filepath.Dir(modelPath), "model.ttl")
+	if converted := runFiles(t, binary, []string{modelPath}, "-convert", "ttl", "-o", graph); converted.status != exitHolds {
+		t.Fatalf("converting: status %d\n%s", converted.status, converted.output())
+	}
+	before := readFile(t, graph)
+	for _, args := range [][]string{{"-rename", "P::Vehicle=Car"}, {"-rename", "P::Vehicle=Car", "-dry-run"}} {
+		got = runFiles(t, binary, []string{graph}, args...)
+		if got.status != exitUnevaluable || !strings.Contains(got.stderr, "cannot be rewritten in place") {
+			t.Errorf("%v on a Turtle file: status %d\n%s", args, got.status, got.output())
+		}
+	}
+	if readFile(t, graph) != before || readFile(t, modelPath) != refactorModel || readFile(t, userPath) != refactorUser {
+		t.Error("a refused run changed a file")
 	}
 }

@@ -1935,7 +1935,9 @@ kind names, as its only type, and nothing else does.
 
 The refactorings of one run are applied in the order given as one edit: all are written, or
 none. The elements one run names are declared in one file; the references that follow
-a rename may be in any. Each is refused, with the reason on standard error and exit status 2, when
+a rename may be in any file given. A file that was loaded only because a file given refers to
+it is not rewritten: name it as well. Nor is a file in another format than the notation (Turtle,
+API JSON, a notebook): convert it with `-convert sysml` first. Each is refused, with the reason on standard error and exit status 2, when
 
 - a name anywhere in the files given would reach another element than it does, or none — a body
   member that redefines a feature the usage inherits through a subsetting, a new definition name

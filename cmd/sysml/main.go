@@ -547,6 +547,12 @@ func runCLI() int {
 		fmt.Fprintln(os.Stderr, "sysml: -view names the page -import-diagram reads; name the file with -import-diagram")
 		return 2
 	}
+	if rewritesModel() {
+		if message := rewriteMisuse(); message != "" {
+			fmt.Fprintln(os.Stderr, "sysml: "+message)
+			return 2
+		}
+	}
 	if dryRun && importDiagramPath == "" && !rewritesModel() {
 		fmt.Fprintln(os.Stderr, "sysml: -dry-run shows what -import-diagram, -fix, -rename, -extract-definition or -inline-definition would write; give one of them")
 		return 2
@@ -939,10 +945,6 @@ func runCLI() int {
 	}
 
 	if rewritesModel() {
-		if message := rewriteMisuse(); message != "" {
-			fmt.Fprintln(os.Stderr, "sysml: "+message)
-			return 2
-		}
 		if modelChecks.requested() {
 			return refuse(modelChecks,
 				rewriteFlags()+" writes the model and decides nothing about it; check it in its own run")

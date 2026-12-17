@@ -93,6 +93,8 @@ func rewriteMisuse() string {
 		return rewriteFlags() + " writes the model files in place and cannot be combined with -output"
 	case queryText != "" || len(evalExprs) > 0 || fromFormat != "":
 		return rewriteFlags() + " cannot be combined with -query, -eval or -from"
+	case flagGiven("sync-diff") || flagGiven("sync-apply") || compileCalc != "" || modelChecks.compare != "" || flagGiven("list"):
+		return rewriteFlags() + " writes the model files; it cannot be combined with -sync-diff, -sync-apply, -compile, -compare-results or -list"
 	}
 	return ""
 }
@@ -128,7 +130,36 @@ func runRefactorings(files []string) error {
 		}
 		return err
 	}
+	if err := rewritable(sess, files, result.Documents); err != nil {
+		return err
+	}
 	return writeRewrite(result.Documents, fmt.Sprintf("%d refactorings planned", len(refactorings.ops)))
+}
+
+// rewritable refuses a rewrite of a file the run did not name, or of one whose
+// text on disk is not the notation it was loaded as: a graph format, a notebook.
+func rewritable(sess *repl.Session, files []string, documents []model.DocumentEdit) error {
+	named, err := sess.NamedFiles(files)
+	if err != nil {
+		return err
+	}
+	for _, edited := range documents {
+		if bytes.Equal(edited.Original, edited.Content) {
+			continue
+		}
+		if !named[edited.Name] {
+			return fmt.Errorf("%s would be rewritten, and was loaded only because a file given refers to it; name it as well to rewrite it; nothing was written", edited.Name)
+		}
+		// #nosec G304 -- a model file the user named on the command line.
+		onDisk, err := os.ReadFile(edited.Name)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(onDisk, edited.Original) {
+			return fmt.Errorf("%s is not written as the notation it was loaded as, so it cannot be rewritten in place; convert it with -convert sysml first; nothing was written", edited.Name)
+		}
+	}
+	return nil
 }
 
 // writeRewrite commits the rewritten documents, or under -dry-run prints their diff.
@@ -181,6 +212,9 @@ func runFix(files []string) error {
 				fmt.Fprintf(os.Stderr, "%s:%d:%d: %s: %s\n", plan.Document.Name, at.Line, at.Col, r.Diagnostic.Message, fixTitle(r.Fix.Title))
 			}
 			planned += len(plan.Resolved)
+		}
+		if err := rewritable(sess, files, documents); err != nil {
+			return err
 		}
 		if dryRun {
 			return writeRewrite(documents, fmt.Sprintf("%d fixes planned", planned))

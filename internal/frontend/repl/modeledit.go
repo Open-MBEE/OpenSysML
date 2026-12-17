@@ -45,18 +45,14 @@ type FixPlan struct {
 // as it is. A file loaded only because another refers to it is not one of them.
 func (s *Session) PlanFixes(paths []string) ([]FixPlan, error) {
 	defer s.enter()()
-	files, err := s.expandPaths(paths)
+	named, err := s.namedFiles(paths)
 	if err != nil {
 		return nil, err
 	}
-	named := make(map[string]bool, len(files))
-	for _, file := range files {
-		named[fileKeyOf(file)] = true
-	}
 	var out []FixPlan
 	for _, sn := range s.snippets {
-		// A notebook's cell is not the file it was read from, and an open submission is not analyzed.
-		if sn.origin == "" || sn.open || sn.of != "" || !named[sn.key] {
+		// An open submission is not analyzed.
+		if sn.open || !named[sn.origin] {
 			continue
 		}
 		if fixed, resolved, ok := s.ws.Fixes(sn.origin); ok && len(resolved) > 0 {
@@ -64,4 +60,29 @@ func (s *Session) PlanFixes(paths []string) ([]FixPlan, error) {
 		}
 	}
 	return out, nil
+}
+
+// NamedFiles is the session documents that are the files paths name, each read
+// whole from its own file: not one loaded for its references, nor a notebook's cell.
+func (s *Session) NamedFiles(paths []string) (map[string]bool, error) {
+	defer s.enter()()
+	return s.namedFiles(paths)
+}
+
+func (s *Session) namedFiles(paths []string) (map[string]bool, error) {
+	files, err := s.expandPaths(paths)
+	if err != nil {
+		return nil, err
+	}
+	keys := make(map[string]bool, len(files))
+	for _, file := range files {
+		keys[fileKeyOf(file)] = true
+	}
+	named := map[string]bool{}
+	for _, sn := range s.snippets {
+		if sn.origin != "" && sn.of == "" && keys[sn.key] {
+			named[sn.origin] = true
+		}
+	}
+	return named, nil
 }
