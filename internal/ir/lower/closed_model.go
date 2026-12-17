@@ -42,16 +42,45 @@ type Shapes interface {
 	ShapeOf(element *symbols.Symbol) []ShapeFeature
 }
 
-// CloseModel is the behaviors in closed form over tables they share, with the shape of
-// every element those tables name and of every element a shape names in turn.
-func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Shapes) (*bir.Model, error) {
+// ElementRelations is how a type or a feature stands to the model's other elements, as
+// the closed model states it.
+type ElementRelations struct {
+	// Owner is the element declaring it; Specializes its direct generals; Redefines the
+	// features it redefines itself.
+	Owner       *symbols.Symbol
+	Specializes []*symbols.Symbol
+	References  *symbols.Symbol
+	Redefines   []*symbols.Symbol
+	// Members is the names whose member is not the first one its generals in order and
+	// then the feature it references have under the name.
+	Members []NamedMember
+}
+
+// NamedMember is the member an element has under a name; nil where it has none.
+type NamedMember struct {
+	Name   string
+	Member *symbols.Symbol
+}
+
+// Content answers what a closed model states of an element beside its record.
+type Content interface {
+	Shapes
+	// RelationsOf is the relations of a type or a feature; false for any other element.
+	RelationsOf(element *symbols.Symbol) (ElementRelations, bool)
+}
+
+// CloseModel is the behaviors in closed form over tables they share, with the shape and
+// the relations of every element those tables name and of every element either names in
+// turn. A content that answers shapes alone leaves the relations out. elements is the
+// element each record of the model's element table was written for, in the table's order.
+func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Shapes) (model *bir.Model, elements []*symbols.Symbol, err error) {
 	c := newCloser("", resolver)
-	model := &bir.Model{Version: bir.Version}
+	model = &bir.Model{Version: bir.Version}
 	for _, b := range behaviors {
 		unit := bir.Unit{Element: c.element(b.Element), Kind: bir.KindAction}
 		switch {
 		case b.Element == nil:
-			return nil, &UnclosedError{What: "a behavior of no element"}
+			return nil, nil, &UnclosedError{What: "a behavior of no element"}
 		case b.Invalid != nil:
 			if b.StateMachine {
 				unit.Kind = bir.KindStateMachine
@@ -59,55 +88,75 @@ func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Sh
 			unit.Invalid = b.Invalid.Error()
 		case b.Action != nil && b.Machine == nil:
 			if b.Action.draft != nil {
-				return nil, &UnclosedError{What: "an action graph still being lowered"}
+				return nil, nil, &UnclosedError{What: "an action graph still being lowered"}
 			}
 			unit.Root = c.flowRef(b.Action)
 		case b.Machine != nil && b.Action == nil:
 			if b.Machine.draft != nil {
-				return nil, &UnclosedError{What: "a state graph still being lowered"}
+				return nil, nil, &UnclosedError{What: "a state graph still being lowered"}
 			}
 			unit.Kind = bir.KindStateMachine
 			unit.Machine = c.machine(b.Machine)
 		default:
-			return nil, &UnclosedError{What: "a behavior that is not one graph"}
+			return nil, nil, &UnclosedError{What: "a behavior that is not one graph"}
 		}
 		model.Units = append(model.Units, unit)
 	}
-	model.Shapes = c.shapes(shapes)
+	model.Shapes, model.Relations = c.content(shapes)
 	art, err := c.finish()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	model.Elements, model.Scopes, model.Expressions, model.Flows = art.Elements, art.Scopes, art.Expressions, art.Flows
-	return model, nil
+	return model, c.symbols, nil
 }
 
-// shapes writes the shape of each element in the order the element table gained it. A
-// shape names elements of its own and states values, and a flow or an expression written
-// for one names more, so it writes flows, expressions and shapes until none is left.
-func (c *closer) shapes(source Shapes) []bir.Shape {
-	var out []bir.Shape
-	for shaped := 0; ; {
+// content writes the shape and the relations of each element in the order the element
+// table gained it. Either names elements of its own, a shape states values, and a flow or
+// an expression written for one names more, so it writes flows, expressions and content
+// until none is left.
+func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Relations) {
+	related, _ := source.(Content)
+	for done := 0; ; {
 		c.drain()
 		c.closeExprs()
-		if source == nil || shaped == len(c.symbols) {
+		if source == nil || done == len(c.symbols) {
 			if len(c.pending) == 0 && c.exprsClosed() {
-				return out
+				return shapes, relations
 			}
 			continue
 		}
-		for ; shaped < len(c.symbols); shaped++ {
-			features := source.ShapeOf(c.symbols[shaped])
-			if len(features) == 0 {
+		for ; done < len(c.symbols); done++ {
+			ref := bir.ElementRef(tableIndex(done + 1))
+			if features := source.ShapeOf(c.symbols[done]); len(features) > 0 {
+				shape := bir.Shape{Element: ref, Features: make([]bir.ShapeFeature, 0, len(features))}
+				for _, f := range features {
+					shape.Features = append(shape.Features, c.shapeFeature(f))
+				}
+				shapes = append(shapes, shape)
+			}
+			if related == nil {
 				continue
 			}
-			shape := bir.Shape{Element: bir.ElementRef(tableIndex(shaped + 1)), Features: make([]bir.ShapeFeature, 0, len(features))}
-			for _, f := range features {
-				shape.Features = append(shape.Features, c.shapeFeature(f))
+			if r, ok := related.RelationsOf(c.symbols[done]); ok {
+				relations = append(relations, c.relations(ref, r))
 			}
-			out = append(out, shape)
 		}
 	}
+}
+
+func (c *closer) relations(ref bir.ElementRef, r ElementRelations) bir.Relations {
+	rec := bir.Relations{Element: ref, Owner: c.element(r.Owner), References: c.element(r.References)}
+	for _, general := range r.Specializes {
+		rec.Specializes = append(rec.Specializes, c.element(general))
+	}
+	for _, redefined := range r.Redefines {
+		rec.Redefines = append(rec.Redefines, c.element(redefined))
+	}
+	for _, m := range r.Members {
+		rec.Members = append(rec.Members, bir.Member{Name: m.Name, Element: c.element(m.Member)})
+	}
+	return rec
 }
 
 func (c *closer) shapeFeature(f ShapeFeature) bir.ShapeFeature {

@@ -3,6 +3,7 @@ package lower
 import (
 	"bytes"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -34,7 +35,7 @@ func (s memberShapes) ShapeOf(element *symbols.Symbol) []ShapeFeature {
 
 func modelFormOf(t *testing.T, behaviors []ModelBehavior, shapes Shapes) (*bir.Model, []byte) {
 	t.Helper()
-	model, err := CloseModel(nil, behaviors, shapes)
+	model, _, err := CloseModel(nil, behaviors, shapes)
 	if err != nil {
 		t.Fatalf("close: %v", err)
 	}
@@ -234,15 +235,79 @@ func TestCloseModelRefusesABehaviorThatIsNotOneGraph(t *testing.T) {
 		"two graphs": {Element: owner, Action: action, Machine: identityStateGraph(t)},
 	} {
 		var unclosed *UnclosedError
-		if _, err := CloseModel(nil, []ModelBehavior{behavior}, nil); !errors.As(err, &unclosed) {
+		if _, _, err := CloseModel(nil, []ModelBehavior{behavior}, nil); !errors.As(err, &unclosed) {
 			t.Errorf("%s: %v, want an UnclosedError", name, err)
 		}
 	}
-	model, err := CloseModel(nil, nil, nil)
+	model, _, err := CloseModel(nil, nil, nil)
 	if err != nil {
 		t.Fatalf("a model of no behavior: %v", err)
 	}
 	if _, err := bir.EncodeModel(model); err != nil {
 		t.Errorf("a model of no behavior does not encode: %v", err)
+	}
+}
+
+// relatedShapes answers relations as well as shapes: each element specializes and is
+// owned by general, and has it under the name "general" and nothing under "gone".
+type relatedShapes struct {
+	memberShapes
+	general *symbols.Symbol
+}
+
+func (s relatedShapes) RelationsOf(element *symbols.Symbol) (ElementRelations, bool) {
+	if element == s.general {
+		return ElementRelations{}, false
+	}
+	return ElementRelations{
+		Owner:       s.general,
+		Specializes: []*symbols.Symbol{s.general},
+		References:  s.general,
+		Redefines:   []*symbols.Symbol{s.general},
+		Members:     []NamedMember{{Name: "general", Member: s.general}, {Name: "gone"}},
+	}, true
+}
+
+// A content that answers relations has them written for every element it answers for,
+// those only a relation names among them; one that answers shapes alone leaves them out.
+func TestClosedModelCarriesTheRelationsOfItsElements(t *testing.T) {
+	t.Parallel()
+	action := identityActionGraph(t, closedActionSrc)
+	owner := action.Scope.Owner()
+	general := &symbols.Symbol{Name: "General", Kind: symbols.SymbolActionDef}
+	model, _ := modelFormOf(t, []ModelBehavior{{Element: owner, Action: action}}, relatedShapes{general: general})
+	generalRef := bir.ElementRef(0)
+	for i, el := range model.Elements {
+		if el.Name == "General" {
+			generalRef = bir.ElementRef(i + 1)
+		}
+	}
+	if generalRef == 0 {
+		t.Fatal("the element only a relation names is no element of the model")
+	}
+	if len(model.Relations) != len(model.Elements)-1 {
+		t.Fatalf("%d of %d elements are related, want all but the general", len(model.Relations), len(model.Elements))
+	}
+	for _, rec := range model.Relations {
+		want := bir.Relations{
+			Element:     rec.Element,
+			Owner:       generalRef,
+			Specializes: []bir.ElementRef{generalRef},
+			References:  generalRef,
+			Redefines:   []bir.ElementRef{generalRef},
+			Members:     []bir.Member{{Name: "general", Element: generalRef}, {Name: "gone"}},
+		}
+		if rec.Element == generalRef || !reflect.DeepEqual(rec, want) {
+			t.Fatalf("relations %+v, want %+v", rec, want)
+		}
+	}
+	reader := bir.NewReader(model)
+	if got, ok := reader.Member(model.Units[0].Element, "general"); !ok || got != generalRef {
+		t.Errorf("the action has %d under general, want %d", got, generalRef)
+	}
+
+	plain, _ := modelFormOf(t, []ModelBehavior{{Element: owner, Action: action}}, memberShapes{})
+	if len(plain.Relations) != 0 {
+		t.Errorf("a content of shapes alone wrote %d relations", len(plain.Relations))
 	}
 }

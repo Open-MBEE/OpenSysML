@@ -316,6 +316,41 @@ func (m *Model) LookupMember(sym *symbols.Symbol, name string) (*symbols.Symbol,
 	return found, found != nil
 }
 
+// MemberNames returns every name LookupMember may answer for sym or for one of its
+// member sources, in lookup order and each once: the names their scopes bind and the ones
+// their parameters and implied features take from what they redefine. A name sym does
+// not inherit is among them.
+func (m *Model) MemberNames(sym *symbols.Symbol) []string {
+	if sym == nil {
+		return nil
+	}
+	if target, ok := m.resolver.ResolveAliasTarget(sym); ok {
+		sym = target
+	}
+	var out []string
+	seen := map[string]bool{"": true}
+	add := func(name string) {
+		if !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	for _, owner := range append([]*symbols.Symbol{sym}, m.lookupSources(sym)...) {
+		if owner.Scope != nil {
+			for _, name := range owner.Scope.MemberNames() {
+				add(name)
+			}
+		}
+		for _, member := range m.positionallyNamedParameters(owner) {
+			add(m.EffectiveNameOf(member))
+		}
+		for _, member := range m.impliedNamedMembers(owner) {
+			add(m.EffectiveNameOf(member))
+		}
+	}
+	return out
+}
+
 // LookupNamedMember is LookupMember for a name read as a reference: a `first x;` start marker bears
 // the name of the member it starts at and is no member of it, so that member as sym has it answers.
 func (m *Model) LookupNamedMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {

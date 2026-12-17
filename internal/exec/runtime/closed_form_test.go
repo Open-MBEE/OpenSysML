@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/bir"
@@ -89,7 +90,7 @@ func closedFormsOf(t *testing.T, conformanceDir, caseName string) []closedForm {
 func encodeClosedModel(t *testing.T, ctx *Context, root *symbols.Scope) closedForm {
 	t.Helper()
 	const name = "the model"
-	closed, err := ctx.ClosedModel(root)
+	closed, elements, err := ctx.closedModel([]*symbols.Scope{root})
 	if err != nil {
 		t.Errorf("%s: %v", name, err)
 		return closedForm{name: name, fails: err.Error()}
@@ -107,6 +108,7 @@ func encodeClosedModel(t *testing.T, ctx *Context, root *symbols.Scope) closedFo
 		t.Errorf("%s: decode its own form: %v", name, err)
 		return closedForm{name: name, form: form}
 	}
+	checkRelationsAnswerAsTheModel(t, ctx, decoded, elements)
 	again, err := bir.EncodeModel(decoded)
 	if err != nil || !bytes.Equal(form, again) {
 		t.Errorf("%s: the decoded form encodes differently (%v)", name, err)
@@ -174,5 +176,62 @@ func TestCanonicalFormDeterministic(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// checkRelationsAnswerAsTheModel checks the decoded model answers, of each type and feature
+// it relates, what the semantic model answers of the element the record was written for:
+// all it specializes, all it redefines, and its member under each name it has one.
+func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Model, elements []*symbols.Symbol) {
+	t.Helper()
+	sem := ctx.model.semantics
+	refs := make(map[*symbols.Symbol]bir.ElementRef, len(elements))
+	for i, sym := range elements {
+		refs[sym] = bir.ElementRef(i + 1)
+	}
+	refsOf := func(syms []*symbols.Symbol) []bir.ElementRef {
+		out := make([]bir.ElementRef, 0, len(syms))
+		for _, sym := range syms {
+			out = append(out, refs[sym])
+		}
+		return out
+	}
+	reader := bir.NewReader(decoded)
+	failures := 0
+	fail := func(format string, args ...any) {
+		if failures++; failures <= 5 {
+			t.Errorf(format, args...)
+		}
+	}
+	for _, rec := range decoded.Relations {
+		sym := elements[rec.Element-1]
+		name := symbols.FQNOf(sym)
+		if got, want := reader.Supertypes(rec.Element), refsOf(sem.AllSupertypes(sym)); !slices.Equal(got, want) {
+			fail("%s specializes %v, the model answers %v", name, got, want)
+		}
+		if got, want := reader.Redefined(rec.Element), refsOf(sem.AllRedefinedFeatures(sym)); !slices.Equal(got, want) {
+			fail("%s redefines %v, the model answers %v", name, got, want)
+		}
+		// The names of its own members, and those of its generals' it may not inherit.
+		named := append(slices.Clip(sem.MembersOf(sym)), sem.MembersOfIncludingRedefined(sym)...)
+		for _, general := range sem.DirectSupertypes(sym) {
+			named = append(slices.Clip(named), sem.MembersOf(general)...)
+		}
+		named = append(slices.Clip(named), sem.MembersOf(sem.ReferencedFeature(sym))...)
+		names := sem.MemberNames(sym)
+		for _, member := range named {
+			names = append(names, symbols.LastSegment(member.Name), member.ShortName, symbols.LastSegment(sem.EffectiveNameOf(member)))
+		}
+		asked := map[string]bool{"": true}
+		for _, memberName := range names {
+			if asked[memberName] {
+				continue
+			}
+			asked[memberName] = true
+			want, _ := sem.LookupMember(sym, memberName)
+			if got, _ := reader.Member(rec.Element, memberName); got != refs[want] {
+				fail("%s has %v under %q, the model answers %v (%s)", name, got, memberName, refs[want], symbols.FQNOf(want))
+			}
+		}
 	}
 }
