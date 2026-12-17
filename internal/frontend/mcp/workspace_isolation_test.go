@@ -241,6 +241,26 @@ func TestPrincipalWorkspacesFollowTheConfiguration(t *testing.T) {
 	}
 }
 
+// TestCloseDoesNotWaitForAnIndex checks Close arriving while a first workspace call
+// is indexing returns without waiting for it, and that the call then fails, serving nothing.
+func TestCloseDoesNotWaitForAnIndex(t *testing.T) {
+	ctx := context.Background()
+	var srv *Server
+	srv, err := New(ctx, Config{Root: t.TempDir(), Groups: []Group{GroupLSP}, Version: "test", NewWorkspace: func() *model.Workspace {
+		srv.Close(ctx)
+		return model.NewWorkspace()
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.lsp.Start(ctx); !errors.Is(err, lsptools.ErrClosed) {
+		t.Errorf("a workspace call the server closed under: %v, want ErrClosed", err)
+	}
+	if srv.lsp.Server != nil || srv.lsp.Workspace != nil {
+		t.Error("a workspace indexed while the server closed is held")
+	}
+}
+
 // TestClosedServerHoldsNoNewWorkspace checks a session opened after Close is refused,
 // and that a call reaching a server already built makes no workspace after it.
 func TestClosedServerHoldsNoNewWorkspace(t *testing.T) {

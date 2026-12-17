@@ -44,8 +44,10 @@ type Host struct {
 
 	root toolkit.Root // Root as spelled and with its symlinks resolved, which every document must lie under
 
-	// starting guards Start and Close; newWorkspace makes the workspace Start indexes.
+	// starting holds one Start at a time; held guards Server, Workspace and closed,
+	// so Close never waits for an index. newWorkspace makes the workspace Start indexes.
 	starting     sync.Mutex
+	held         sync.Mutex
 	newWorkspace func() *model.Workspace
 	version      string
 	closed       bool
@@ -112,10 +114,13 @@ var ErrClosed = errors.New("the workspace is closed")
 func (h *Host) Start(ctx context.Context) error {
 	h.starting.Lock()
 	defer h.starting.Unlock()
-	if h.Server != nil {
+	h.held.Lock()
+	started, closed := h.Server != nil, h.closed
+	h.held.Unlock()
+	if started {
 		return nil
 	}
-	if h.closed {
+	if closed {
 		return ErrClosed
 	}
 	ws := h.newWorkspace()
@@ -137,6 +142,12 @@ func (h *Host) Start(ctx context.Context) error {
 		_ = srv.Shutdown(indexing(ctx))
 		return fmt.Errorf("indexing %s: %w", h.Root, err)
 	}
+	h.held.Lock()
+	defer h.held.Unlock()
+	if h.closed {
+		_ = srv.Shutdown(indexing(ctx))
+		return ErrClosed
+	}
 	h.Server, h.Workspace = srv, ws
 	return nil
 }
@@ -152,15 +163,17 @@ func (h *Host) Refresh(ctx context.Context) { h.Server.Rescan(indexing(ctx)) }
 func indexing(ctx context.Context) context.Context { return context.WithoutCancel(ctx) }
 
 // Close ends the language server session, releasing what it holds; a host
-// that never started has none, and starts none afterwards.
+// that never started has none and starts none afterwards, and one still indexing
+// ends its session itself when the index is done.
 func (h *Host) Close(ctx context.Context) error {
-	h.starting.Lock()
-	defer h.starting.Unlock()
+	h.held.Lock()
 	h.closed = true
-	if h.Server == nil {
+	srv := h.Server
+	h.held.Unlock()
+	if srv == nil {
 		return nil
 	}
-	return h.Server.Shutdown(ctx)
+	return srv.Shutdown(ctx)
 }
 
 // docRef names a document the tools address: a workspace file by absolute
