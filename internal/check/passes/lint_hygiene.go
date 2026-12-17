@@ -23,8 +23,8 @@ const CodeNamingConvention = "naming-convention"
 // CodeEmptyEnum marks an enumeration definition declaring no enumerated value.
 const CodeEmptyEnum = "empty-enum"
 
-// ModelHygienePass reports the opt-in lints read off a declaration alone:
-// missing documentation, a name against the convention, an empty enumeration.
+// ModelHygienePass reports the opt-in lints read off a declaration alone: missing documentation, a name
+// against the convention, an empty enumeration, an untyped usage, an unused parameter.
 type ModelHygienePass struct{}
 
 // Level reports the syntax level: the declarations as written are all it reads.
@@ -42,6 +42,8 @@ func (ModelHygienePass) Run(ctx *Context, name string, root *ast.RootNamespace) 
 		return nil
 	}
 	c := &hygieneLint{ctx: ctx, doc: name}
+	// A KerML feature is typed and parameterized by other rules than a SysML usage.
+	sysml := ctx.Kind != source.KindKerML
 	classifiers := kermlClassifiers(ctx, rootScope)
 	// The conjugate a port definition implies holds that definition too, so
 	// the walk reaches it in both scopes: a declaration is judged once.
@@ -60,17 +62,28 @@ func (ModelHygienePass) Run(ctx *Context, name string, root *ast.RootNamespace) 
 			c.checkName(d.ident, d.noun, true)
 			c.checkDoc(d)
 			c.checkEnum(n, d)
+			if sysml {
+				c.checkParameters(n)
+			}
 		case *ast.Usage:
 			if ctx.DownstreamAnchoredIn(n.Span()) {
 				continue
 			}
 			if !classifiers[n] {
 				c.checkName(n.Ident, "usage", false)
+				if sysml {
+					c.checkTyping(n)
+				}
 				continue
 			}
 			d := typeDeclaration{node: n, ident: n.Ident, noun: n.Keyword, hasBody: n.HasBody, members: n.Members}
 			c.checkName(d.ident, d.noun, true)
 			c.checkDoc(d)
+		case *ast.SubstateMember:
+			// `state s;` in a state body, which the notation gives no type to write.
+			if n.Name != "" && !ctx.DownstreamAnchoredIn(n.Span()) {
+				c.reportUntyped("state", n.Name, n.NameSpan)
+			}
 		}
 	}
 	return c.diags

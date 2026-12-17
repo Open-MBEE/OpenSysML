@@ -212,8 +212,13 @@ func TestGetDiagnosticsSelectsLints(t *testing.T) {
 // The model hygiene lints are kept with a parse and reported once a request enables them.
 func TestGetDiagnosticsSelectsModelHygieneLints(t *testing.T) {
 	srv := mustNewService(t, 10)
-	hash := mustParse(t, srv, `package P { part def wheel; enum def Color; }`)
-	hygiene := []string{passes.CodeUnusedDefinition, passes.CodeMissingDoc, passes.CodeNamingConvention, passes.CodeEmptyEnum}
+	hash := mustParse(t, srv, `package P {
+	part def wheel { attribute speed; part hub : Hub { attribute :>> speed = 1 / 15 [SI::km]; } }
+	part def Hub; enum def Color;
+	calc def F { in a; in b; return r = a; }
+}`)
+	hygiene := []string{passes.CodeUnusedDefinition, passes.CodeMissingDoc, passes.CodeNamingConvention, passes.CodeEmptyEnum,
+		passes.CodeUntypedUsage, passes.CodeUnusedParameter, passes.CodeRedefinitionOutsideInheritance, passes.CodeUnitPrecedence}
 	codes := func(enable []string) map[string]bool {
 		t.Helper()
 		resp, err := srv.GetDiagnostics(context.Background(), &pb.DiagnosticsRequest{ModelHash: hash, EnableLint: enable})

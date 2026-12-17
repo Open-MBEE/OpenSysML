@@ -90,14 +90,14 @@ which another editor sets directly. Notebook cells show the same summary.
 ### Lints
 
 The extension's `opensysml.lints.enabled` setting lists the opt-in
-[lints](../reference/diagnostics.md#lints) to report, among them the four
+[lints](../reference/diagnostics.md#lints) to report, among them the six
 [model hygiene lints](../reference/diagnostics.md#model-hygiene-lints-in-detail), and
 `opensysml.lints.disabled` the lints to leave out. Both reach the running server with no
 restart, as `sysml.enabledLints` and `sysml.disabledLints`
 ([LSP extensions](../reference/lsp.md)), which another editor sets directly. With
-`missing-doc`, `naming-convention` or `empty-enum` enabled, the light bulb on a finding offers
-its quick fix: a documentation stub, a rename across the workspace, or a placeholder
-enumerated value.
+`missing-doc`, `naming-convention`, `empty-enum` or `unit-precedence` enabled, the light bulb on
+a finding offers its quick fix: a documentation stub, a rename across the workspace, a
+placeholder enumerated value, or the parentheses that measure a whole result in its unit.
 
 ### Working inside a package-manager project
 
