@@ -346,3 +346,43 @@ func TestEveryReadOfAnImpliedMemberReadsBackToTheSameGraph(t *testing.T) {
 		})
 	}
 }
+
+// TestAChainAfterASegmentWrittenAlikeForTwoElementsKeepsItsSpelling: `p` after `b` names the
+// redefining feature and, qualified, the one it redefines; what follows each reads from its own.
+func TestAChainAfterASegmentWrittenAlikeForTwoElementsKeepsItsSpelling(t *testing.T) {
+	t.Parallel()
+	const model = `package P {
+	part def A { part p { attribute a : ScalarValues::Integer = 1; } }
+	part def B :> A {
+		part p :>> A::p {
+			attribute only : ScalarValues::Integer = 2;
+			attribute B : ScalarValues::Integer = 3;
+			attribute P : ScalarValues::Integer = 3;
+		}
+	}
+	part b : B;
+	%s
+}
+`
+	for _, chains := range []string{
+		"attribute v = b.A::p.a + b.p.only;",
+		"attribute v = b.p.only + b.A::p.a;",
+		"attribute v = b.p.only + b.A::p.a + b.p.a;",
+	} {
+		t.Run(chains, func(t *testing.T) {
+			t.Parallel()
+			turtle, err := convert.Convert("m.sysml", fmt.Appendf(nil, model, chains), convert.FormatSysML, convert.FormatTurtle)
+			if err != nil {
+				t.Fatalf("to turtle: %v", err)
+			}
+			graph := withoutTriples(t, withoutTriples(t, turtle, "sysx:sourceText"), "sysx:sourceTail")
+			back, err := convert.Convert("m.ttl", graph, convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation: %v", err)
+			}
+			if !strings.Contains(string(back), chains) {
+				t.Errorf("want %q written back, got:\n%s", chains, back)
+			}
+		})
+	}
+}

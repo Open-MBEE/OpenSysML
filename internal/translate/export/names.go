@@ -313,12 +313,27 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 			}
 		}
 	}
+	unsettled := map[*ast.QualifiedName]bool{}
 	// A segment reads from the segments before it, so the nearer the root the sooner it is spelled.
 	for _, as := range slices.SortedFunc(maps.Keys(segments), func(a, b segmentKey) int {
 		return cmp.Or(cmp.Compare(chainDepth(segments[a][0].Chain), chainDepth(segments[b][0].Chain)),
 			cmp.Compare(a.member, b.member), cmp.Compare(a.operand, b.operand), cmp.Compare(a.name, b.name))
 	}) {
 		refs := slices.Clone(segments[as])
+		// Segments written alike for several elements are told apart only once respelled, so what
+		// is read after them waits for the next rendering.
+		if slices.ContainsFunc(refs, func(ref resolve.Reference) bool { return readsAfter(ref.Chain.Operand, unsettled) }) {
+			for _, ref := range refs {
+				unsettled[ref.QN] = true
+			}
+			changed = true
+			continue
+		}
+		if len(writtenAs[as]) > 1 {
+			for _, ref := range refs {
+				unsettled[ref.QN] = true
+			}
+		}
 		for i, ref := range refs {
 			refs[i].Chain = respelled(ref.Chain, chosen)
 			refs[i].QN = refs[i].Chain.Member
@@ -329,7 +344,7 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 				return nil, false, err
 			}
 			changed = changed || segmentChanged
-			if spelling, ok := names.segments[key]; ok {
+			if spelling, ok := names.segments[key]; ok && len(writtenAs[as]) == 1 {
 				for _, ref := range segments[as] {
 					chosen[ref.QN] = spelling
 				}
@@ -669,6 +684,17 @@ func respelled(chain *ast.FeatureChainExpr, chosen map[*ast.QualifiedName]string
 		return chain
 	}
 	return &ast.FeatureChainExpr{Operand: operand, Member: spelledName(qualifiedText(chain.Member))}
+}
+
+// readsAfter reports whether the operand node is read through a segment in segments.
+func readsAfter(node ast.Node, segments map[*ast.QualifiedName]bool) bool {
+	switch n := node.(type) {
+	case *ast.FeatureChainExpr:
+		return segments[n.Member] || readsAfter(n.Operand, segments)
+	case *ast.IndexExpr:
+		return readsAfter(n.Operand, segments)
+	}
+	return false
 }
 
 // chainDepth is how many segments chain's last one is read after.
