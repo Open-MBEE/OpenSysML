@@ -27,6 +27,49 @@ func TestRuntimeRobustnessInheritedPerformRedefined(t *testing.T) {
 	})
 }
 
+// TestRuntimeRobustnessInheritedCallRedefined exercises a call in an inherited body whose
+// positional arguments the redefining action has no separate inputs for.
+func TestRuntimeRobustnessInheritedCallRedefined(t *testing.T) {
+	t.Run("one_input_redefines_two", func(t *testing.T) {
+		err := runInheritedCall(t, "action :>> step { in c : Integer :>> a, b; }")
+		if !errors.Is(err, errDuplicateArgument) {
+			t.Fatalf("error = %v, want errDuplicateArgument", err)
+		}
+	})
+	t.Run("input_narrowed_to_output", func(t *testing.T) {
+		err := runInheritedCall(t, "action :>> step { out :>> a; }")
+		if !errors.Is(err, errActionArity) {
+			t.Fatalf("error = %v, want errActionArity", err)
+		}
+	})
+	t.Run("later_input_redefined", func(t *testing.T) {
+		if err := runInheritedCall(t, "action :>> step { in :>> b; }"); err != nil {
+			t.Fatalf("run: %v", err)
+		}
+	})
+}
+
+// runInheritedCall runs test::outer, which performs the action run that station inherits;
+// run calls step with two positional arguments, and station redefines step as given.
+func runInheritedCall(t *testing.T, step string) error {
+	t.Helper()
+	src := `package test {
+		private import ScalarValues::*;
+		part def Station {
+			attribute r : Integer := 0;
+			action step {
+				inout a : Integer;
+				in b : Integer;
+				assign r := b;
+			}
+			action run { action s = step(1, 2); }
+		}
+		part station : Station { ` + step + ` }
+		action outer { perform station.run; }
+	}`
+	return runOuter(t, src)
+}
+
 // runInheritedPerform runs test::outer, which performs the action run that station,
 // declared as given, inherits; run performs the abstract step, whose input nothing binds.
 func runInheritedPerform(t *testing.T, station string) error {
@@ -45,6 +88,12 @@ func runInheritedPerform(t *testing.T, station string) error {
 		` + station + `
 		action outer { perform station.run; }
 	}`
+	return runOuter(t, src)
+}
+
+// runOuter runs the action test::outer of src to completion.
+func runOuter(t *testing.T, src string) error {
+	t.Helper()
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
 	sym := findSymbolByName(idx.DocumentRoot("<test>"), "outer", ast.DefAction)
 	if sym == nil {

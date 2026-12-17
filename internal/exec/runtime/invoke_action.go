@@ -258,7 +258,8 @@ func settleAction(ec *EvalContext, inv actionInvocation, tied []*symbols.Symbol,
 
 // positionalInputs are the input parameters of held, the interface of the action performed
 // in place of named, in the order a call written against named gives its arguments: each
-// input of named by the name of the parameter held has for it, then those held adds.
+// input of named by the name of the parameter held has for it, or "" where held takes
+// no input for it, then those held adds.
 func (ctx *Context) positionalInputs(named, performed, held *symbols.Symbol) []string {
 	params := ctx.actionParametersOf(held)
 	in, _ := parameterNames(params)
@@ -271,10 +272,15 @@ func (ctx *Context) positionalInputs(named, performed, held *symbols.Symbol) []s
 			continue
 		}
 		for _, param := range params {
-			if param.Symbol == written.Symbol || ctx.redefinesTransitively(param.Symbol, written.Symbol) {
-				ordered = append(ordered, param.Name)
-				break
+			if param.Symbol != written.Symbol && !ctx.redefinesTransitively(param.Symbol, written.Symbol) {
+				continue
 			}
+			name := ""
+			if slices.Contains(in, param.Name) {
+				name = param.Name
+			}
+			ordered = append(ordered, name)
+			break
 		}
 	}
 	for _, name := range in {
@@ -673,6 +679,18 @@ func bindArgumentList(ec *EvalContext, inv actionInvocation, callee *symbols.Sym
 		value, err := written[i].eval(ec)
 		if err != nil {
 			return fmt.Errorf("eval argument %d of %s: %w", i+1, inv.name(), err)
+		}
+		switch {
+		case in[i] == "":
+			return fmt.Errorf(
+				"%w: action %s takes no input for argument %d",
+				errActionArity, inv.name(), i+1,
+			)
+		case bound[in[i]]:
+			return fmt.Errorf(
+				"%w: input parameter %q of %s is given more than one argument",
+				errDuplicateArgument, in[i], inv.name(),
+			)
 		}
 		inputs[in[i]] = value
 		bound[in[i]] = true
