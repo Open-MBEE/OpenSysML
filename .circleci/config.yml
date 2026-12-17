@@ -212,15 +212,43 @@ commands:
 
   # The FMI gate runs `python3` over FMPy; the executor's python3 has no pip and is
   # externally managed, so FMPy goes in a venv that later steps put first on PATH.
+  # The venv and the .deb set python3-venv installed from are cached, so a node that restores
+  # them asks no Ubuntu mirror, and one that must rebuild the venv seeds apt from the set.
   install-fmpy:
+    parameters:
+      version:
+        type: string
+        default: "0.3.32"
     steps:
+      - run:
+          name: Name the fmpy venv
+          command: |
+            # The venv runs the executor's python3, so the key carries its version beside the pin.
+            { python3 --version; echo "fmpy==<< parameters.version >>"; } > /tmp/fmpy-venv.key
+
+      - restore_cache:
+          keys:
+            - fmpy-venv-v1-{{ arch }}-{{ checksum "/tmp/fmpy-venv.key" }}
+            - fmpy-venv-v1-{{ arch }}-
+
       - run:
           name: Install fmpy
           command: |
-            scripts/ci-apt-install.sh --no-install-recommends python3-venv
-            python3 -m venv "$HOME/fmpy-venv"
-            "$HOME/fmpy-venv/bin/pip" install --only-binary ":all:" fmpy==0.3.32
+            venv="$HOME/fmpy-venv"
+            # A venv restored under the fallback key may hold another FMPy or need another python3.
+            if ! "$venv/bin/python" -c 'import fmpy, sys; sys.exit(fmpy.__version__ != "<< parameters.version >>")' 2>/dev/null; then
+              rm -rf "$venv"
+              CI_APT_ARCHIVES="$HOME/fmpy-apt-archives" scripts/ci-apt-install.sh --no-install-recommends python3-venv
+              python3 -m venv "$venv"
+              "$venv/bin/pip" install --only-binary ":all:" "fmpy==<< parameters.version >>"
+            fi
             echo 'export PATH="$HOME/fmpy-venv/bin:$PATH"' >> "$BASH_ENV"
+
+      - save_cache:
+          key: fmpy-venv-v1-{{ arch }}-{{ checksum "/tmp/fmpy-venv.key" }}
+          paths:
+            - ~/fmpy-venv
+            - ~/fmpy-apt-archives
 
   # The corpora are not vendored and the gates skip while they are absent, so a
   # release tag could be cut over a corpus regression without them.
