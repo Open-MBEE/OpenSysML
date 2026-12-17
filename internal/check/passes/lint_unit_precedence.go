@@ -3,6 +3,7 @@ package passes
 import (
 	"fmt"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -65,8 +66,25 @@ func (ec *exprChecker) lintUnitPrecedence(scope *symbols.Scope, e *ast.OperatorE
 	})
 }
 
-// plainNumber reports an operand known to be a number of no dimension.
+// plainNumber reports an operand known to be a bare number: one that holds no quantity,
+// and is either dimensionless in no unit or typed by a number where no dimension is known.
 func (ec *exprChecker) plainNumber(scope *symbols.Scope, operand ast.Node) bool {
-	dim, known := ec.model.DimensionOfExpr(scope, operand)
-	return known && dim.Term.Dimensionless() && dim.IsMagnitude()
+	measured := false
+	ast.Inspect(operand, func(n ast.Node) bool {
+		if ix, ok := n.(*ast.IndexExpr); ok && ix.Bracket {
+			measured = true
+		}
+		return !measured
+	})
+	if measured {
+		return false
+	}
+	if dim, known := ec.model.DimensionOfExpr(scope, operand); known {
+		return dim.Term.Dimensionless() && dim.IsMagnitude() && dim.Unit == ""
+	}
+	switch ec.silent().infer(scope, operand) {
+	case semantics.PrimNatural, semantics.PrimInteger, semantics.PrimRational, semantics.PrimReal:
+		return true
+	}
+	return false
 }
