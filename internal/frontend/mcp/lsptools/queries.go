@@ -415,22 +415,26 @@ func registerAnnotationTools(s *mcp.Server, h *Host) {
 	}))
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "code_actions",
-		Description: "List the quick fixes and refactorings available for a range of a document, each with the edits it would make. Nothing is applied; write the edits with your own file tools or use the rename/format/apply_model_edit tools with apply=true.",
+		Description: "List the quick fixes and refactorings available for a range of a document, and the one action applying every fix of the document that needs no choosing (kind source.fixAll), each with the edits it would make; a refactoring that is not available says why in disabled. Nothing is applied; write the edits with your own file tools or use the rename/format/apply_model_edit tools with apply=true.",
 		Annotations: toolkit.ReadOnly("Code actions"),
 	}, reading(h, func(ctx context.Context, _ *mcp.CallToolRequest, in RangeInput) (*mcp.CallToolResult, CodeActionsResult, error) {
 		ref, content, r, err := h.span(ctx, in.Path, in.Range)
 		if err != nil {
 			return nil, CodeActionsResult{}, err
 		}
-		actions, err := h.Server.CodeAction(ctx, &protocol.CodeActionParams{
-			TextDocument: protocol.TextDocumentIdentifier{URI: ref.uri()},
-			Range:        r,
-			// Asked for, not sent as a cursor moves: the refactorings of the declaration are planned too.
-			Context: protocol.CodeActionContext{Diagnostics: h.diagnosticsWithin(ref, content, r), TriggerKind: protocol.CodeActionTriggerKindInvoked},
-		})
+		id := protocol.TextDocumentIdentifier{URI: ref.uri()}
+		// Asked for, not sent as a cursor moves: the refactorings of the declaration are planned too.
+		actions, err := h.Server.CodeAction(ctx, &protocol.CodeActionParams{TextDocument: id, Range: r,
+			Context: protocol.CodeActionContext{Diagnostics: h.diagnosticsWithin(ref, content, r), TriggerKind: protocol.CodeActionTriggerKindInvoked}})
 		if err != nil {
 			return nil, CodeActionsResult{}, err
 		}
+		fixAll, err := h.Server.CodeAction(ctx, &protocol.CodeActionParams{TextDocument: id, Range: r,
+			Context: protocol.CodeActionContext{Only: []protocol.CodeActionKind{protocol.CodeActionKindSourceFixAll}}})
+		if err != nil {
+			return nil, CodeActionsResult{}, err
+		}
+		actions = append(actions, fixAll...)
 		res := CodeActionsResult{Actions: []CodeAction{}}
 		var b strings.Builder
 		for _, item := range actions {

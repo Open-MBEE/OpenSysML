@@ -994,6 +994,15 @@ func TestRefactoringsExtractAndInlineADefinition(t *testing.T) {
 	if len(actions.Actions) == 0 || actions.Actions[len(actions.Actions)-1].Kind != "refactor.inline" || !strings.Contains(actions.Actions[len(actions.Actions)-1].Disabled, "Vehicles::Wheel is named in") {
 		t.Errorf("code actions on Wheel = %+v, want the inline refused", actions.Actions)
 	}
+	// The document's fix-all comes with the actions of any range of it.
+	write(t, f.root, "fix.sysml", "package F {\n    requirement def R {\n        attribute x : ScalarValues::Real;\n        require x > 0;\n    }\n}\n")
+	f.ok("code_actions", map[string]any{"path": "fix.sysml", "range": Range{Start: pos(1, 1), End: pos(1, 1)}}, &actions)
+	if n := len(actions.Actions); n == 0 || actions.Actions[n-1].Kind != "source.fixAll" || len(actions.Actions[n-1].Changes) != 1 {
+		t.Errorf("code actions on fix.sysml = %+v, want its fix-all", actions.Actions)
+	}
+	if err := os.Remove(filepath.Join(f.root, "fix.sysml")); err != nil {
+		t.Fatal(err)
+	}
 	f.unchanged(before)
 
 	var res ModelEditResult

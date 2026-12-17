@@ -437,6 +437,35 @@ func doc() usage.Doc {
 					"the token comes from " + syncTokenEnv + ".",
 			},
 		}, {
+			Title: "Refactoring the model",
+			Topic: "refactor",
+			Examples: []usage.Example{
+				usage.Ex("sysml model.sysml -fix", "apply the fixes analysis knows"),
+				usage.Ex("sysml model.sysml -fix -enable-lint missing-doc -dry-run", "as a diff"),
+				usage.Ex("sysml model.sysml -extract-definition Vehicle::engine", ""),
+				usage.Ex("sysml model.sysml -extract-definition Vehicle::engine=Motor -dry-run", ""),
+				usage.Ex("sysml model.sysml -inline-definition Vehicle::Engine", "the inverse"),
+				usage.Ex("sysml model.sysml users.sysml -rename Vehicle::Engine=Motor", ""),
+			},
+			Paragraphs: []string{
+				"-extract-definition rewrites part engine : A { … } as part def " +
+					"Engine :> A { … } followed by part engine : Engine; and " +
+					"-inline-definition is its inverse. -dry-run prints the change " +
+					"as a diff and writes nothing.",
+				"These rewrite the files named, in place, and touch only the " +
+					"text they change: comments, blank lines and indentation stay. " +
+					"The refactorings of one run are one edit, written whole or not " +
+					"at all, and each is refused, naming the reference, when a " +
+					"name anywhere in the files given would reach another element " +
+					"than it does, or when the rewritten model would have an error " +
+					"the original had not.",
+				"-fix applies the fix of every diagnostic that has one to apply " +
+					"unprompted, its preferred fix or its only one, and analyzes " +
+					"again until a round fixes nothing: a file that did not parse " +
+					"is analyzed further once it does. A naming-convention finding " +
+					"is fixed by -rename, since its fix reaches other files.",
+			},
+		}, {
 			Title: "Rendering a view",
 			Topic: "render",
 			Examples: []usage.Example{
@@ -866,6 +895,7 @@ func helpTopics() []usage.Topic {
 		{Name: "documents", Summary: "Listing views and documents, rendering documents",
 			Also: []usage.Aspect{{Flag: "html-theme", Text: "HTML styling"}}},
 		{Name: "sync", Summary: "Syncing a model against a repository"},
+		{Name: "refactor", Summary: "Rewriting the model files in place: fixes, rename, extract and inline"},
 		{Name: "reference", Summary: "Looking up the SysML v2 and KerML language reference"},
 	}
 }
@@ -1065,7 +1095,6 @@ func optionGroups() []usage.OptionGroup {
 			usage.Opt("rename", "<element>=<name>"),
 			usage.Opt("extract-definition", "<usage>[=<name>]"),
 			usage.Opt("inline-definition", "<definition>"),
-			usage.Opt("dry-run", ""),
 		},
 	}, {
 		Title: "Rendering views",

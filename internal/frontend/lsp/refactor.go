@@ -14,9 +14,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
-// asksFor reports whether a request wants the actions of kind that are planned
-// only on request: named by its kind filter, or, for a refactoring, asked for by
-// the user rather than sent as the cursor moves. Planning one reads the workspace.
+// asksFor reports whether a request wants the actions of kind, which read the workspace to
+// plan: its filter names the kind, or, when invoked counts, the user asked for the menu.
 func asksFor(c protocol.CodeActionContext, kind protocol.CodeActionKind, invoked bool) bool {
 	if len(c.Only) > 0 {
 		return wantsKind(c.Only, kind)
@@ -24,9 +23,8 @@ func asksFor(c protocol.CodeActionContext, kind protocol.CodeActionKind, invoked
 	return invoked && c.TriggerKind == protocol.CodeActionTriggerKindInvoked
 }
 
-// refactorings offers, for the declaration whose header the range touches,
-// extracting a usage into a definition or inlining a definition into its usage.
-// One the model editor refuses is offered disabled, with the refusal as its reason.
+// refactorings offers extracting the usage under the range into a definition, or inlining
+// the definition under it; one the model editor refuses is disabled, with the refusal.
 func (s *Server) refactorings(name string, doc *model.Document, want source.Span, c protocol.CodeActionContext) ([]protocol.CodeAction, error) {
 	sym := s.declarationAt(doc, want)
 	if sym == nil || !sym.Named() {

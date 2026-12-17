@@ -15,9 +15,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
-// CodeAction answers the code actions for a range: the quick fixes attached to
-// its diagnostics, the opt-in identity rewrites of the declaration under it and,
-// when asked for, that declaration's refactorings and the document's fix-all.
+// CodeAction answers the code actions for a range: its diagnostics' quick fixes, the identity
+// rewrites of the declaration under it and, when asked for, its refactorings and the fix-all.
 func (s *Server) CodeAction(ctx context.Context, params *protocol.CodeActionParams) ([]protocol.CommandOrCodeAction, error) {
 	name := uriToName(params.TextDocument.URI)
 	doc := s.ws.Document(name)

@@ -41,19 +41,27 @@ type FixPlan struct {
 	Resolved []diag.Resolution
 }
 
-// PlanFixes plans, for each loaded file with any, the fixes of its diagnostics
-// that apply unprompted, leaving the session as it is.
-func (s *Session) PlanFixes() []FixPlan {
+// PlanFixes plans the unprompted fixes of each loaded file paths name, leaving the session
+// as it is. A file loaded only because another refers to it is not one of them.
+func (s *Session) PlanFixes(paths []string) ([]FixPlan, error) {
 	defer s.enter()()
+	files, err := s.expandPaths(paths)
+	if err != nil {
+		return nil, err
+	}
+	named := make(map[string]bool, len(files))
+	for _, file := range files {
+		named[fileKeyOf(file)] = true
+	}
 	var out []FixPlan
 	for _, sn := range s.snippets {
 		// A notebook's cell is not the file it was read from, and an open submission is not analyzed.
-		if sn.origin == "" || sn.open || sn.of != "" {
+		if sn.origin == "" || sn.open || sn.of != "" || !named[sn.key] {
 			continue
 		}
 		if fixed, resolved, ok := s.ws.Fixes(sn.origin); ok && len(resolved) > 0 {
 			out = append(out, FixPlan{Document: fixed, Resolved: resolved})
 		}
 	}
-	return out
+	return out, nil
 }

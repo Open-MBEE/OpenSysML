@@ -131,9 +131,8 @@ func referencesIn(r *resolve.Resolver, root *ast.RootNamespace, rootScope *symbo
 	return out
 }
 
-// kept refuses the relocation when a name of the workspace would reach another
-// element than it does, or none: a refactoring leaves every reference as it reads.
-// A model analyzed in no index is judged by its syntax alone.
+// kept refuses the relocation when a name of the workspace would reach another element
+// than it does, or none. A model analyzed in no index is judged by its syntax alone.
 func (m Model) kept(i int, op Operation, verb string, rl *relocation) error {
 	if m.NewIndex == nil {
 		return nil
@@ -322,9 +321,8 @@ func (m Model) visibilityOf(decl source.Span) string {
 	return ""
 }
 
-// targetList is the span of the targets a declaration's relationships of kind
-// name, written as one comma-separated list; none when it has no such
-// relationship, and false when they are not one list or one is conjugated.
+// targetList is the span of the targets of rels of kind, one comma-separated list, zero when
+// there is none; false when they are not one list or one is conjugated.
 func (m Model) targetList(rels []*ast.Relationship, kind ast.RelationshipKind) (source.Span, bool) {
 	var list source.Span
 	for _, rel := range rels {
@@ -358,9 +356,8 @@ func definitionName(usage string) (string, bool) {
 	return string(unicode.ToUpper(first)) + usage[size:], true
 }
 
-// extractSplices rewrites a usage as a definition of its kind, carrying its
-// types as the definition's generals and its body, followed by the usage
-// defined by it: `part e : A { … }` becomes `part def E :> A { … }` and `part e : E;`.
+// extractSplices rewrites a usage as a definition carrying its types and body, followed by
+// the usage defined by it: `part e : A { … }` becomes `part def E :> A { … }` and `part e : E;`.
 func (m Model) extractSplices(i int, op Operation) ([]splice, error) {
 	sym, err := m.target(i, op)
 	if err != nil {
@@ -431,7 +428,13 @@ func (m Model) extractSplices(i int, op Operation) ([]splice, error) {
 		t.copy(m, source.Span{Offset: named, Len: end - named})
 	}
 	rl := &relocation{}
+	// The usage goes on a line of its own below the definition, or beside it
+	// when the declaration shares its line with what precedes it.
 	indent := lineIndent(m.Source.Bytes(), decl.Offset)
+	between := source.DominantNewline(m.Source.Bytes()) + indent
+	if !onlyWhitespace(m.Source.Bytes()[decl.Offset-len(indent) : decl.Offset]) {
+		between = " "
+	}
 	if body, hasBody := m.body(usage); hasBody {
 		end := body.Offset
 		for end > decl.Offset && isSpace(m.Source.Bytes()[end-1]) {
@@ -440,7 +443,7 @@ func (m Model) extractSplices(i int, op Operation) ([]splice, error) {
 		header.write(" ")
 		rl.add(splice{span: source.Span{Offset: decl.Offset, Len: body.Offset - decl.Offset}, opIndex: i, target: op.Target}, header)
 		rest := &tracked{}
-		rest.write("\n" + indent)
+		rest.write(between)
 		defined(rest, end)
 		rest.write(";")
 		rl.add(splice{span: source.Span{Offset: body.End()}, opIndex: i, target: op.Target}, rest)
@@ -449,7 +452,7 @@ func (m Model) extractSplices(i int, op Operation) ([]splice, error) {
 		if !ok {
 			return nil, notRefactored(i, op, "is not terminated by a `;` or a body")
 		}
-		header.write(";\n" + indent)
+		header.write(";" + between)
 		defined(header, semi.Offset)
 		rl.add(splice{span: source.Span{Offset: decl.Offset, Len: semi.Offset - decl.Offset}, opIndex: i, target: op.Target}, header)
 	}
@@ -459,9 +462,8 @@ func (m Model) extractSplices(i int, op Operation) ([]splice, error) {
 	return rl.splices, nil
 }
 
-// inlineSplices is the inverse of extractSplices: the one usage a definition
-// defines takes the definition's generals as its types and its body, and the
-// definition is removed.
+// inlineSplices is the inverse of extractSplices: the one usage a definition defines takes
+// its generals as its types and its body, and the definition is removed.
 func (m Model) inlineSplices(i int, op Operation) ([]splice, error) {
 	sym, err := m.target(i, op)
 	if err != nil {
@@ -614,8 +616,8 @@ func (m Model) typingClause(target source.Span) source.Span {
 	return source.Span{Offset: start, Len: target.End() - start}
 }
 
-// ownLines widens the span of a declaration that has its lines to itself to
-// those whole lines; the comments above it are left where they are.
+// ownLines widens the span of a declaration to the whole lines it has to itself,
+// or to the blanks after it; the comments above it are left where they are.
 func (m Model) ownLines(span source.Span) source.Span {
 	content := m.Source.Bytes()
 	start, end := span.Offset, span.End()
@@ -626,7 +628,10 @@ func (m Model) ownLines(span source.Span) source.Span {
 		end++
 	}
 	if !onlyWhitespace(content[start:span.Offset]) || !onlyWhitespace(content[span.End():end]) {
-		return span
+		// Sharing its line, it takes the blanks after it along.
+		for end = span.End(); end < len(content) && (content[end] == ' ' || content[end] == '\t'); end++ {
+		}
+		return source.Span{Offset: span.Offset, Len: end - span.Offset}
 	}
 	if end < len(content) {
 		end++

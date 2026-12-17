@@ -571,6 +571,10 @@ same way, so its imports of sibling files resolve rather than being reported unr
 - ✅ Standard library documents, as the custom `opensysml/stdlibContent` request,
   announced as `experimental: { openSysmlStdlibContent: true }` — what opens a
   `sysml-stdlib:` location, documented in [LSP extensions](../reference/lsp.md)
+- ✅ Refactorings (`textDocument/codeAction`, kinds `refactor.extract`, `refactor.inline` and
+  `source.fixAll`): *Extract into a definition* on a usage, *Inline into the usage it defines*
+  on a definition, and one action applying every fix that needs no choosing, which an editor
+  can run on save; see [LSP extensions](../reference/lsp.md#refactorings-and-fix-all-code-actions)
 - ✅ Code actions (`textDocument/codeAction`): quick fixes for the spelling of an
   unresolved name, importing the namespace that declares it, inserting a missing
   semicolon the parser located exactly; and the `refactor.rewrite` actions on a

@@ -269,9 +269,8 @@ func editSource(sf *source.SourceFile) *source.SourceFile {
 	return source.NewWithKind(sf.Name(), sf.Bytes(), source.KindSysML)
 }
 
-// DeclaringDocument names the workspace document declaring the element target
-// names, as an edit operation names its target; an *edit.Error says why none
-// or several do, or that a library declares it.
+// DeclaringDocument names the workspace document declaring the element an operation's
+// target names; an *edit.Error says why none or several do, or that a library does.
 func (w *Workspace) DeclaringDocument(target string) (string, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -288,9 +287,8 @@ func (w *Workspace) DeclaringDocument(target string) (string, error) {
 	return name, nil
 }
 
-// Fixes plans the fixes of the named document's diagnostics that apply
-// unprompted and together (diag.Resolutions), without changing the workspace:
-// the document as fixed and the diagnostics resolved. An unknown document reports ok false.
+// Fixes plans the fixes of the named document's diagnostics that apply unprompted and
+// together (diag.Resolutions), changing nothing; an unknown document reports ok false.
 func (w *Workspace) Fixes(name string) (fixed DocumentEdit, resolved []diag.Resolution, ok bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()

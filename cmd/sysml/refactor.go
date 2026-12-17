@@ -164,7 +164,10 @@ func runFix(files []string) error {
 		if err != nil {
 			return err
 		}
-		plans := sess.PlanFixes()
+		plans, err := sess.PlanFixes(files)
+		if err != nil {
+			return err
+		}
 		if len(plans) == 0 {
 			break
 		}

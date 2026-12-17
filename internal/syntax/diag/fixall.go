@@ -30,10 +30,8 @@ func unprompted(d Diagnostic) (Fix, bool) {
 	return Fix{}, false
 }
 
-// Resolutions chooses, for the diagnostics of the document content, the fixes that
-// apply together: each diagnostic's unprompted fix, in the order of the diagnostics,
-// less any whose edits touch text an earlier one rewrites. The fixes left out
-// are found again by analyzing the fixed document.
+// Resolutions chooses the fixes of content's diagnostics that apply together: each one's
+// unprompted fix, in source order, less any touching text an earlier one rewrites.
 func Resolutions(content []byte, diags []Diagnostic) []Resolution {
 	ordered := append([]Diagnostic(nil), diags...)
 	sort.SliceStable(ordered, func(a, b int) bool { return ordered[a].Span.Offset < ordered[b].Span.Offset })

@@ -10,10 +10,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
-// documentChange is the versioned edit turning one document into its rewrite,
-// computed from the content the rewrite was made of; no edits when the two are
-// the same. A document read from disk has no client version, which the null
-// version says.
+// documentChange is the versioned edit turning one document into its rewrite, with no
+// edits when the two are the same; a document read from disk carries a null version.
 func documentChange(edited model.DocumentEdit) (protocol.TextDocumentEdit, error) {
 	change := protocol.TextDocumentEdit{
 		TextDocument: protocol.OptionalVersionedTextDocumentIdentifier{
@@ -32,9 +30,8 @@ func documentChange(edited model.DocumentEdit) (protocol.TextDocumentEdit, error
 	return change, nil
 }
 
-// textEdits returns the edits turning content into edited, one per run of
-// changed lines, so an insertion into a body is one edit at the body's end and
-// a rename is one edit per line it touched.
+// textEdits returns the edits turning content into edited, one per run of changed lines:
+// an insertion into a body is one edit at its end, a rename one per line it touched.
 func textEdits(content, edited []byte) []protocol.TextEdit {
 	oldLines, oldOffsets := cutLines(content)
 	newLines, _ := cutLines(edited)
