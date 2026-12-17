@@ -1,0 +1,106 @@
+package repl
+
+import (
+	"strings"
+	"testing"
+)
+
+// validateAllFixture declares usages whose inherited assertions hold, fail (one in a
+// nested part) and cannot be decided, and one nothing is asserted about.
+const validateAllFixture = `package Plant {
+    private import ScalarValues::*;
+    part def Pipe {
+        attribute velocity : Real;
+        attribute pressureDrop : Real;
+        assert constraint maxVelocity { velocity <= 3.0 }
+        assert constraint maxPressureDrop { pressureDrop <= 0.005 }
+    }
+    part feedwaterPipe : Pipe { :>> velocity = 2.1; :>> pressureDrop = 0.0139; }
+    part steamPipe : Pipe { :>> velocity = 1.0; :>> pressureDrop = 0.001; }
+    part def Tank;
+    part tank : Tank;
+    part def Circuit {
+        part inner : Pipe { :>> velocity = 5.0; :>> pressureDrop = 0.0; }
+    }
+    part circuit : Circuit;
+    package Spares {
+        part openPipe : Pipe;
+    }
+}
+`
+
+// TestValidateAllValidatesEveryDeclaredUsage checks that the sweep reports each declared
+// usage as %validate does, nested parts included, and passes over an unasserted one.
+func TestValidateAllValidatesEveryDeclaredUsage(t *testing.T) {
+	s := loadSource(t, validateAllFixture)
+	out := run(t, s, "%validate-all")
+	wantsInOrder(t, out,
+		"✓ assert constraint maxVelocity holds (on Plant::feedwaterPipe ID: 1)",
+		"✗ assert constraint maxPressureDrop fails (on Plant::feedwaterPipe ID: 1)",
+		"  Assertion evaluated to false: pressureDrop <= 0.005",
+		"✗ Plant::feedwaterPipe is not valid: 1 of 2 assertions fails",
+		"✓ Plant::steamPipe is valid: all 2 assertions hold",
+		"✗ assert constraint maxVelocity fails (on Plant::circuit.inner",
+		"✗ Plant::circuit is not valid: 1 of 2 assertions fails",
+		"? Plant::Spares::openPipe is not shown valid: 2 of 2 assertions undecided",
+	)
+	for _, unswept := range []string{"tank", "Plant::Circuit::inner", "Plant::Pipe "} {
+		if strings.Contains(out, unswept) {
+			t.Errorf("%%validate-all reported %q:\n%s", unswept, out)
+		}
+	}
+	if got := WorstStatus(s.ValidateModel("")); got != VerdictUnresolved {
+		t.Errorf("status = %v, want unresolved", got)
+	}
+}
+
+// TestValidateAllValidatesTheObjectAlreadyHeld checks that a usage an object is held
+// under is validated as that object, and that one the sweep made is kept.
+func TestValidateAllValidatesTheObjectAlreadyHeld(t *testing.T) {
+	s := loadSource(t, validateAllFixture)
+	wants(t, run(t, s, "%instantiate Plant::steamPipe"), "ID: 1")
+	out := run(t, s, "%validate-all")
+	wants(t, out, "(on Plant::steamPipe ID: 1)", "(on Plant::feedwaterPipe ID: 2)")
+	wants(t, run(t, s, "%validate-all"), "(on Plant::steamPipe ID: 1)", "(on Plant::feedwaterPipe ID: 2)")
+	wants(t, run(t, s, "%validate feedwaterPipe"), "(on Plant::feedwaterPipe ID: 2)")
+}
+
+// TestValidateAllNamed checks that a name narrows the sweep to one usage or one
+// package's, and that a name with nothing to validate is reported, not read as valid.
+func TestValidateAllNamed(t *testing.T) {
+	s := loadSource(t, validateAllFixture+"package Other { alias steam for Plant::steamPipe; }\n")
+	for _, name := range []string{"Plant::steamPipe", "steamPipe", "Other::steam"} {
+		out := run(t, s, "%validate-all "+name)
+		wants(t, out, "✓ Plant::steamPipe is valid: all 2 assertions hold")
+		if strings.Contains(out, "feedwaterPipe") {
+			t.Errorf("%%validate-all %s swept another usage:\n%s", name, out)
+		}
+		if got := WorstStatus(s.ValidateModel(name)); got != VerdictHolds {
+			t.Errorf("%s: status = %v, want holds", name, got)
+		}
+	}
+	spares := run(t, s, "%validate-all Plant::Spares")
+	wants(t, spares, "? Plant::Spares::openPipe is not shown valid")
+	if strings.Contains(spares, "steamPipe") {
+		t.Errorf("%%validate-all Plant::Spares swept the enclosing package:\n%s", spares)
+	}
+	for _, name := range []string{"Plant::tank", "Plant::Pipe", "Plant::Circuit"} {
+		wants(t, run(t, s, "%validate-all "+name), "error: "+name+" states no assertion about a declared usage")
+		if got := WorstStatus(s.ValidateModel(name)); got != VerdictUnresolved {
+			t.Errorf("%s: status = %v, want unresolved", name, got)
+		}
+	}
+	wants(t, run(t, s, "%validate-all Plant::Nope"), "error:", "Nope")
+	wants(t, run(t, s, "%validate-all a b"), "usage: %validate-all [name]")
+}
+
+// TestValidateAllOfAModelAssertingNothing checks that a model whose usages state no
+// assertion is reported as such and holds, and that an empty session is refused.
+func TestValidateAllOfAModelAssertingNothing(t *testing.T) {
+	s := loadSource(t, "package E { part def Tank; part tank : Tank; part def Yard { part t : Tank; } part yard : Yard; }\n")
+	wants(t, run(t, s, "%validate-all"), "✓ The model states no assertion about a declared usage")
+	if got := WorstStatus(s.ValidateModel("")); got != VerdictHolds {
+		t.Errorf("status = %v, want holds", got)
+	}
+	wants(t, run(t, NewSession(), "%validate-all"), "error: no declarations loaded")
+}

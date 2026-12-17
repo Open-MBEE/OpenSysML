@@ -39,6 +39,16 @@ func (ctx *Context) ModelRoot(sym *symbols.Symbol) bool {
 	return valueUsage(usage.Kind) || structureUsage(usage.Kind)
 }
 
+// DeclaredObjectUsage reports whether sym is a structure usage a namespace declares:
+// one an object is made of, which holds the usages nested in it.
+func (ctx *Context) DeclaredObjectUsage(sym *symbols.Symbol) bool {
+	if !ctx.ModelRoot(sym) {
+		return false
+	}
+	usage, ok := sym.Decl.(*ast.Usage)
+	return ok && structureUsage(usage.Kind)
+}
+
 // ModelRootNamed is the context sym names, itself or as an alias of one.
 func (ctx *Context) ModelRootNamed(sym *symbols.Symbol) (*symbols.Symbol, bool) {
 	if sym != nil && sym.Kind == symbols.SymbolAlias {

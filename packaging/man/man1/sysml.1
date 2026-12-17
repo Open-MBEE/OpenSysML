@@ -63,6 +63,13 @@ Report the model's diagnostics and exit, nonzero on an error;
 \-validate=<object> checks instead every assertion about that object,
 instantiating a usage no object is held under (repeatable)
 .TP
+.BR \-validate\-all "[=\fIname\fP]"
+Check every assertion about each usage a package declares and the objects it
+holds, as \-validate=<object> does for one, or with \-validate\-all=<name>
+about the named usage or those a named package declares, and exit: a usage
+nothing is asserted about is passed over, a failed assertion exits 1 and an
+undecided one 2 (repeatable)
+.TP
 .BR \-explain "[\fIcode\fP]"
 Explain a diagnostic code: what it means, how to resolve it and the clause or
 constraint behind it; bare, list every code with a one\-line summary; a code
@@ -793,6 +800,8 @@ sysml \-self\-check model.sysml
 sysml \-self\-check\-package Acme::Rules m.sysml
 # Check every assertion about a usage
 sysml \-validate=car m.sysml
+# \&...about every usage a package declares
+sysml \-validate\-all model.sysml
 # Invoke a calculation
 sysml \-calc "Fall(3, 4)" model.sysml
 # Run an analysis case
@@ -823,6 +832,9 @@ Check flags may be combined. \-validate=<object> checks every assertion about
 an object and the objects it holds: an object named, #<id>, or a path such as
 car.engine. A usage no object is held under is instantiated first, as
 \-satisfy creates its subjects; a definition still needs \-instantiate.
+\-validate\-all does so for every usage a package declares, passing over one
+nothing is asserted about, and \-validate\-all=<name> for the named usage or
+those a named package declares; bare \-validate reports diagnostics only.
 \-self\-check applies the OpenSysML SysMLValidation constraints to each
 reflectively classified element; underived reflective features are reported as
 unevaluated, not as violations. \-self\-check\-package adds the constraint
