@@ -35,6 +35,10 @@ func (s *Server) CodeAction(ctx context.Context, params *protocol.CodeActionPara
 		}
 		actions = append(actions, identity...)
 	}
+	// Planning a refactoring reads the workspace: not for a request already cancelled.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	refactorings, err := s.refactorings(name, doc, want, params.Context)
 	if err != nil {
 		return nil, err

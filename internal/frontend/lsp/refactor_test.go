@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -178,5 +179,22 @@ func TestApplyModelEditExtractsAndInlinesADefinition(t *testing.T) {
 	}
 	if got := applyWorkspaceEdit(t, extracted, out.Edit, docURI); got != src {
 		t.Errorf("inlined:\n%s\nwant:\n%s", got, src)
+	}
+}
+
+func TestCodeActionPlansNothingForACancelledRequest(t *testing.T) {
+	t.Parallel()
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	name := uri.File("/tmp/act_cancelled.sysml").FsPath()
+	ws.Open(name, []byte(refactorSrc), 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := s.CodeAction(ctx, &protocol.CodeActionParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File(name)},
+		Context:      protocol.CodeActionContext{TriggerKind: protocol.CodeActionTriggerKindInvoked},
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("CodeAction on a cancelled request: err = %v, want context.Canceled", err)
 	}
 }
