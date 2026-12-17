@@ -270,3 +270,60 @@ func TestValidateReachesAnUnnamedConnector(t *testing.T) {
 		t.Errorf("status = %v, want fails", got)
 	}
 }
+
+// TestValidateBoundsTheUnnamedConnectorsItReaches checks which unnamed connections of
+// an object are validated: none a [0] multiplicity rules out or a redefined feature
+// already holds, and none past a count or a nesting the validation cannot reach.
+func TestValidateBoundsTheUnnamedConnectorsItReaches(t *testing.T) {
+	model := func(load, nested, general, connection string) string {
+		return `package Plant {
+    private import ScalarValues::*;
+    part def End;
+    connection def Link {
+        end x : End;
+        end y : End;
+        attribute load : Real` + load + `;
+        assert constraint maxLoad { load <= 3.0 }` + nested + `
+    }
+    part def Base {
+        part a : End;
+        part b : End;
+        connection installation : Link connect a to b { :>> load default 9.0; }
+    }
+    part def Sys` + general + ` {
+        part c : End;
+        part d : End;
+        ` + connection + `
+    }
+    part sys : Sys;
+}
+`
+	}
+	for _, tc := range []struct {
+		name, source string
+		want         []string
+		status       VerdictStatus
+	}{
+		{"none", model(" default 9.0", "", "", "connection : Link [0] connect c to d;"),
+			[]string{"The model states no assertion about a declared usage"}, VerdictHolds},
+		{"several", model(" default 9.0", "", "", "connection : Link [2] connect c to d;"),
+			[]string{"Not validated: (unnamed connection): its multiplicity fixes no one object, and no feature of the object holds it"}, VerdictUnresolved},
+		{"redefining", model("", "", " :> Base", "connection :>> installation { :>> load = 1.0; }"),
+			[]string{"✓ assert constraint maxLoad holds (on Plant::sys.installation ID: ", "✓ Plant::sys is valid: its 1 assertion holds"}, VerdictHolds},
+		{"nested in its own type", model(" default 1.0", "\n        part p : End;\n        part q : End;\n        connection : Link connect p to q;", "", "connection : Link connect c to d;"),
+			[]string{"✓ assert constraint maxLoad holds (on Plant::sys.(unnamed connection).(unnamed connection) ID: ",
+				"Objects nested beyond the depth the validation descends were not validated"}, VerdictUnresolved},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := loadSource(t, tc.source)
+			out := run(t, s, "%validate-all")
+			wants(t, out, tc.want...)
+			if strings.Contains(out, "(unnamed connection).(unnamed connection).(unnamed connection)") {
+				t.Errorf("validated a connection nested in its own type again:\n%s", out)
+			}
+			if got := WorstStatus(s.ValidateModel("")); got != tc.status {
+				t.Errorf("status = %v, want %v", got, tc.status)
+			}
+		})
+	}
+}

@@ -325,16 +325,77 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 	}
 	// A connector declared without a name is owned under no feature, and what its
 	// type asserts holds of it all the same.
-	connectors, failed := inst.ownedConnections(w.ctx)
-	for _, err := range failed {
-		w.unread = append(w.unread, fmt.Errorf("%s: %w", strings.Join(append(append([]string(nil), obj.path...), "an unnamed connector"), "."), err))
-	}
-	for _, conn := range connectors {
-		child := heldChild{&validatedObject{inst: conn}, "(unnamed " + conn.Type.Notation() + ")"}
+	for _, owned := range inst.ownedConnections(w.ctx) {
+		at := strings.Join(append(append([]string(nil), obj.path...), "(unnamed "+owned.member.Notation()+")"), ".")
+		count, open := w.unnamedCount(owned.member)
+		switch {
+		case open != "":
+			w.unread = append(w.unread, fmt.Errorf("%s: %s", at, open))
+			continue
+		case count == 0:
+			continue
+		}
+		// One nested in its own type, or deeper than the walk descends, is cut where
+		// reaching it would make an object.
+		if !owned.made() {
+			if depth >= maxMaterializeDepth || w.expanding(owned.member) {
+				w.bounded = true
+				continue
+			}
+			if w.budget <= 0 {
+				w.bounded = true
+				return
+			}
+		}
+		conn, err := owned.object(w.ctx)
+		if err != nil {
+			w.unread = append(w.unread, fmt.Errorf("%s: %w", at, err))
+			continue
+		}
+		child := heldChild{&validatedObject{inst: conn}, "(unnamed " + owned.member.Notation() + ")"}
 		if !w.reach(obj, child, holding{parent: obj, through: conn.Type, owner: inst.Type}, depth) {
 			return
 		}
 	}
+}
+
+// expanding reports whether an object of member's declaration is being walked above.
+func (w *validationWalk) expanding(member *symbols.Symbol) bool {
+	for typ := range w.onPath {
+		if sameDeclaration(typ, member) {
+			return true
+		}
+	}
+	return false
+}
+
+// unnamedCount is how many objects an unnamed connection of an object is: one, none
+// where it states [0] or takes the name of a feature it redefines, which holds it; open
+// says why a multiplicity fixing any other count leaves objects the walk cannot reach.
+func (w *validationWalk) unnamedCount(member *symbols.Symbol) (count int, open string) {
+	sem := w.ctx.model.semantics
+	usage := member.Decl.(*ast.Usage)
+	named := false
+	if member.OwnerScope != nil {
+		member.OwnerScope.ForEachMember(func(declared *symbols.Symbol) bool {
+			if declared.Decl != member.Decl {
+				return true
+			}
+			_, named = sem.EffectiveNamed(declared)
+			return false
+		})
+	}
+	if named {
+		return 0, ""
+	}
+	if usage.Multiplicity == nil {
+		return 1, ""
+	}
+	mult, ok := sem.RangeIn(member.OwnerScope, usage.Multiplicity)
+	if n, exact := mult.Exactly(); ok && exact && n <= 1 {
+		return int(n), ""
+	}
+	return 0, "its multiplicity fixes no one object, and no feature of the object holds it"
 }
 
 // reach walks child, an object obj holds as held, unless the walk already reached it;

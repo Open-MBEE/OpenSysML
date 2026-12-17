@@ -589,30 +589,47 @@ func (inst *Instance) OwnedConnectors(ctx *Context) ([]*Instance, error) {
 	return inst.anonymousConnectors(ctx)
 }
 
-// ownedConnections returns the connections, interfaces and allocations the instance
-// owns that no feature names, materializing each once, in declaration order, with
-// the failure of each that cannot be made. A binding or succession is no object
-// whose type asserts anything, and what it states is checked where it is declared.
-func (inst *Instance) ownedConnections(ctx *Context) (conns []*Instance, failed []error) {
-	defer ctx.beginRun()()
+// ownedConnection is a connection, interface or allocation an object owns that no
+// feature names, by its place among the object's anonymous connectors.
+type ownedConnection struct {
+	owner  *Instance
+	index  int
+	member *symbols.Symbol
+	key    anonymousKey
+}
+
+// ownedConnections lists the connections, interfaces and allocations the instance owns
+// that no feature names, in declaration order, making none. A binding or succession is
+// no object whose type asserts anything: what it states is checked where it is declared.
+func (inst *Instance) ownedConnections(ctx *Context) []ownedConnection {
 	members := ctx.anonymousConnectorsOf(inst.types())
 	keys := anonymousKeys(members)
 	inst.holdAnonymous(ctx, len(members))
+	var out []ownedConnection
 	for i, member := range members {
-		if usage, ok := member.Decl.(*ast.Usage); !ok || !structureUsage(usage.Kind) {
-			continue
-		}
-		if inst.anonymous[i] == 0 {
-			if _, err := inst.materializeAnonymousConnector(ctx, i, member, keys[i]); err != nil {
-				failed = append(failed, err)
-				continue
-			}
-		}
-		if conn, ok := ctx.Instance(inst.anonymous[i]); ok {
-			conns = append(conns, conn)
+		if usage, ok := member.Decl.(*ast.Usage); ok && structureUsage(usage.Kind) {
+			out = append(out, ownedConnection{owner: inst, index: i, member: member, key: keys[i]})
 		}
 	}
-	return conns, failed
+	return out
+}
+
+// made reports whether the connection is already materialized.
+func (c ownedConnection) made() bool {
+	return c.owner.anonymous[c.index] != 0
+}
+
+// object is the connection's object, materialized once.
+func (c ownedConnection) object(ctx *Context) (*Instance, error) {
+	defer ctx.beginRun()()
+	if !c.made() {
+		return c.owner.materializeAnonymousConnector(ctx, c.index, c.member, c.key)
+	}
+	conn, ok := ctx.Instance(c.owner.anonymous[c.index])
+	if !ok {
+		return nil, fmt.Errorf("the unnamed %s no longer exists", c.member.Notation())
+	}
+	return conn, nil
 }
 
 // materializeAnonymousConnector materializes the instance's i-th anonymous
