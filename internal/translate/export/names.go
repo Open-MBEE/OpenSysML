@@ -1,6 +1,7 @@
 package export
 
 import (
+	"cmp"
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"maps"
@@ -307,18 +308,47 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 		for _, operand := range e.operandKeys(read) {
 			as.operand = operand
 			if _, ok := writtenAs[as]; ok {
-				segments[as] = append(segments[as], read)
+				segments[as] = append(segments[as], ref)
 				break
 			}
 		}
 	}
-	for as, refs := range segments {
+	unsettled := map[*ast.QualifiedName]bool{}
+	// A segment reads from the segments before it, so the nearer the root the sooner it is spelled.
+	for _, as := range slices.SortedFunc(maps.Keys(segments), func(a, b segmentKey) int {
+		return cmp.Or(cmp.Compare(chainDepth(segments[a][0].Chain), chainDepth(segments[b][0].Chain)),
+			cmp.Compare(a.member, b.member), cmp.Compare(a.operand, b.operand), cmp.Compare(a.name, b.name))
+	}) {
+		refs := slices.Clone(segments[as])
+		// Segments written alike for several elements are told apart only once respelled, so what
+		// is read after them waits for the next rendering.
+		if slices.ContainsFunc(refs, func(ref resolve.Reference) bool { return readsAfter(ref.Chain.Operand, unsettled) }) {
+			for _, ref := range refs {
+				unsettled[ref.QN] = true
+			}
+			changed = true
+			continue
+		}
+		if len(writtenAs[as]) > 1 {
+			for _, ref := range refs {
+				unsettled[ref.QN] = true
+			}
+		}
+		for i, ref := range refs {
+			refs[i].Chain = respelled(ref.Chain, chosen)
+			refs[i].QN = refs[i].Chain.Member
+		}
 		for _, key := range writtenAs[as] {
 			segmentChanged, err := e.chooseSegment(key, as.name, refs, previous, names.segments)
 			if err != nil {
 				return nil, false, err
 			}
 			changed = changed || segmentChanged
+			if spelling, ok := names.segments[key]; ok && len(writtenAs[as]) == 1 {
+				for _, ref := range segments[as] {
+					chosen[ref.QN] = spelling
+				}
+			}
 		}
 	}
 	return names, changed, nil
@@ -561,6 +591,10 @@ const maxSkippedQualifiers = 8
 func segmentSpellings(name, target string) []string {
 	spellings := []string{name}
 	parts := naming.Segments(target)
+	if last := len(parts) - 1; last >= 0 && naming.PositionalSegment(parts[last]) {
+		// An unnamed element is named through its namespaces by the name it answers to (`f::payload`).
+		parts = append(slices.Clone(parts[:last]), naming.Segment(name))
+	}
 	for _, spelling := range qualifications(parts) {
 		if spelling != name {
 			spellings = append(spellings, spelling)
@@ -611,7 +645,35 @@ func (e *encoder) operandKeys(ref resolve.Reference) []string {
 // reads is the element a reference reads as where it is written.
 func (e *encoder) reads(ref resolve.Reference) (ast.Node, string, bool) {
 	sym, ok := e.res.ProbeReference(ref)
+	if fqn, implied := e.impliedMemberKey(sym, ok); implied {
+		return sym.Decl, fqn, true
+	}
 	return e.linkedElement(ref.QN, sym, ok)
+}
+
+// impliedMemberKey names the feature its owner's notation implies (a flow's end, a transition's
+// link) as the owner's member of the name it answers to, which is how a rendering notes it.
+func (e *encoder) impliedMemberKey(sym *symbols.Symbol, ok bool) (string, bool) {
+	if !ok || sym == nil || sym.Named() {
+		return "", false
+	}
+	var owner ast.Node
+	if implied, ok := symbols.ImpliedDeclOf(sym); ok {
+		if _, end := symbols.ImpliedFlowEndIndex(sym); !end {
+			return "", false
+		}
+		owner = implied.Of
+	} else if sym.Expr != nil && sym.Expr.Owner != nil && (sym.Expr.Role == symbols.ExpressionTransitionLink ||
+		sym.Expr.Role == symbols.ExpressionTransitionLinkParameter && sym.Expr.Index == 0) {
+		owner = sym.Expr.Owner.Decl
+	}
+	in := e.declaringEncoderOf(owner)
+	if in == nil {
+		return "", false
+	}
+	name := e.ids.model.EffectiveNameOf(sym)
+	fqn, declared := in.names.FQN[owner]
+	return fqn + "::" + naming.Segment(name), declared && name != ""
 }
 
 // respelled is chain with its root written as chosen, on fresh nodes so the
@@ -624,10 +686,33 @@ func respelled(chain *ast.FeatureChainExpr, chosen map[*ast.QualifiedName]string
 	return &ast.FeatureChainExpr{Operand: operand, Member: spelledName(qualifiedText(chain.Member))}
 }
 
+// readsAfter reports whether the operand node is read through a segment in segments.
+func readsAfter(node ast.Node, segments map[*ast.QualifiedName]bool) bool {
+	switch n := node.(type) {
+	case *ast.FeatureChainExpr:
+		return segments[n.Member] || readsAfter(n.Operand, segments)
+	case *ast.IndexExpr:
+		return readsAfter(n.Operand, segments)
+	}
+	return false
+}
+
+// chainDepth is how many segments chain's last one is read after.
+func chainDepth(chain *ast.FeatureChainExpr) int {
+	depth := 1
+	for inner, ok := chain.Operand.(*ast.FeatureChainExpr); ok; inner, ok = inner.Operand.(*ast.FeatureChainExpr) {
+		depth++
+	}
+	return depth
+}
+
 func respelledOperand(node ast.Node, chosen map[*ast.QualifiedName]string) (ast.Node, bool) {
 	switch n := node.(type) {
 	case *ast.FeatureChainExpr:
 		inner := respelled(n, chosen)
+		if spelling, ok := chosen[n.Member]; ok {
+			return &ast.FeatureChainExpr{Operand: inner.Operand, Member: spelledName(spelling)}, true
+		}
 		return inner, inner != n
 	case *ast.IndexExpr:
 		operand, changed := respelledOperand(n.Operand, chosen)
