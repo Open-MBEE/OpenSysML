@@ -85,7 +85,7 @@ From Python, `execute_action(..., inputs={...})` binds inputs directly.
 sysml -constraint MyModel::MassBudget model.sysml
 sysml -requirement MyModel::healthy model.sysml
 sysml -satisfy model.sysml                       # every `assert satisfy R by x;`
-sysml model.sysml -instantiate MyModel::car -validate=MyModel::car   # every assertion an object and its parts carry
+sysml model.sysml -validate=MyModel::car         # every assertion (`assert constraint` included) a usage's object and its parts carry
 ```
 
 A false verdict exits 1 and names the condition that evaluated to false. A verdict that could not be

@@ -33,6 +33,9 @@ type specificationTyping struct {
 	bodies []*ast.BodyExpr
 	chains []*ast.FeatureChainExpr
 	scopes map[*ast.BodyExpr]*symbols.Scope
+	// answered is the model's count of inferred answers before this document, or zero for
+	// one applying a collection operation, which a memoized answer is not counted for again.
+	answered int
 }
 
 type agreedPass struct {
@@ -44,7 +47,26 @@ func newSpecificationTyping(ctx *Context, root *ast.RootNamespace) *specificatio
 	if ctx == nil || ctx.Index == nil || root == nil {
 		return nil
 	}
-	return &specificationTyping{ctx: ctx, root: root, byLevel: map[PassLevel][]source.Span{}}
+	s := &specificationTyping{ctx: ctx, root: root, byLevel: map[PassLevel][]source.Span{}}
+	if !appliesCollectionOperation(root) {
+		s.answered = ctx.Model().InferredAnswers()
+	}
+	return s
+}
+
+// appliesCollectionOperation reports a body expression, `xs.{…}`, `xs.?{…}` or `xs->f …`.
+func appliesCollectionOperation(root *ast.RootNamespace) bool {
+	found := false
+	ast.Inspect(root, func(n ast.Node) bool {
+		switch e := n.(type) {
+		case *ast.BodyExpr, *ast.CollectExpr, *ast.SelectExpr:
+			found = true
+		case *ast.InvocationExpr:
+			found = found || e.Operand != nil
+		}
+		return !found
+	})
+	return found
 }
 
 // begun reports the second judging under way, starting it once the inferred typing has
@@ -53,7 +75,7 @@ func (s *specificationTyping) begun(p Pass, name string, failures []source.Span)
 	if s.spec != nil {
 		return true
 	}
-	if !s.ctx.Model().InferredTyping() {
+	if s.ctx.Model().InferredAnswers() == s.answered {
 		s.agreed = append(s.agreed, agreedPass{p, failures})
 		return false
 	}

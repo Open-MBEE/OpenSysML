@@ -1042,9 +1042,9 @@ func (e *encoder) transitionHeadMembers(subject rdf.Term, n *ast.TransitionMembe
 		e.sourceMembership(subject, source)
 	}
 	varies := e.ids.model.UsageMayTimeVaryUnder(e.ids.declSym[n])
-	e.emptyParameterMember(subject, "linkparam", varies)
+	e.emptyParameterMember(subject, transitionLinkParameterSlots[0], varies)
 	if naming.TriggerPayload(e.file, n) != nil {
-		e.emptyParameterMember(subject, "triggerparam", varies)
+		e.emptyParameterMember(subject, transitionLinkParameterSlots[1], varies)
 	}
 }
 
@@ -1095,7 +1095,7 @@ func (e *encoder) targetTransitionHeadMembers(subject, source rdf.Term, owner *s
 	if owner != nil {
 		varies = e.ids.model.UsageMayTimeVaryUnder(owner)
 	}
-	e.emptyParameterMember(subject, "linkparam", varies)
+	e.emptyParameterMember(subject, transitionLinkParameterSlots[0], varies)
 }
 
 // emptyParameterMember emits an EmptyParameterMember: a ParameterMembership

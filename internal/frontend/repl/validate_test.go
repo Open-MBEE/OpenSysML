@@ -73,7 +73,7 @@ func TestValidateNestedObject(t *testing.T) {
 func TestValidateUnknownObject(t *testing.T) {
 	s := loadFixture(t, validateFixture)
 	wants(t, run(t, s, "%validate"), "usage: %validate <object>")
-	wants(t, run(t, s, "%validate car"), "error:")
+	wants(t, run(t, s, "%validate Car"), "error:")
 
 	verdicts := s.ValidateObject("nosuch")
 	if len(verdicts) != 1 || verdicts[0].Status != VerdictUnresolved {

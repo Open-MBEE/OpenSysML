@@ -94,6 +94,13 @@ func (r *Resolver) unqualifiedIn(s *symbols.Scope, name string, hide *refFilter,
 	}
 
 	owner := r.scopeOwner(s)
+	// A feature the notation of owner implies is its member in place of the library feature
+	// that names it (KerML 8.3.3.1.10), so the name read inside owner is that feature.
+	if owner != nil && owner.Scope == s {
+		if sym, ok := r.impliedMember(owner, name, hide); ok {
+			return sym, true
+		}
+	}
 	sym, ok, missed := r.visibleMemberReading(owner, name, hide)
 	if ok {
 		if sym, ok = r.readStarted(owner, sym, started); ok {

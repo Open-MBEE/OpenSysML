@@ -432,6 +432,7 @@ func (ec *EvalContext) eval(x lowered) (Value, error) {
 // the declaration does: in its own scope, and answering to its declared type. A
 // usage binding none but shaped as an Array by its own features is that Array.
 func (ctx *Context) EvalDeclaredValue(sym *symbols.Symbol) (Value, error) {
+	sym = ctx.readFeature(sym)
 	value := ctx.extractDefaultValue(sym)
 	if value == nil {
 		defer ctx.beginRun()()
@@ -466,6 +467,23 @@ func (ctx *Context) EvalDeclaredValue(sym *symbols.Symbol) (Value, error) {
 	defer ctx.beginRun()()
 
 	return newEvalContext(ctx, sym.OwnerScope).declaredValue(sym, value)
+}
+
+// readFeature is the feature a read of sym reads: sym, or for a feature its owner's notation implies
+// (a flow's end, a transition's link), the library feature it redefines (KerML 8.3.3.3.4).
+func (ctx *Context) readFeature(sym *symbols.Symbol) *symbols.Symbol {
+	if sym == nil || sym.Named() || ctx.model.semantics == nil {
+		return sym
+	}
+	if _, implied := symbols.ImpliedDeclOf(sym); !implied {
+		if sym.Expr == nil || sym.Expr.Role != symbols.ExpressionTransitionLink && sym.Expr.Role != symbols.ExpressionTransitionLinkParameter {
+			return sym
+		}
+	}
+	if redefined := ctx.model.semantics.NamingFeature(sym); redefined != nil {
+		return redefined
+	}
+	return sym
 }
 
 // ArgumentError reports the argument of an argument list, by position, whose

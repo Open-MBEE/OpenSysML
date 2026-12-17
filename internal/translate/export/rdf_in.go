@@ -1538,6 +1538,10 @@ func (d *decoder) checkReferences() error {
 		if _, _, stated := d.statedMessageEvent(triple.Object); stated {
 			continue
 		}
+		if _, implied := d.impliedMemberName(triple.Object); implied {
+			// Its owner's notation implies it: a reference names it under that owner.
+			continue
+		}
 		if _, err := d.referencedElement(triple.Object.Value); err != nil {
 			return err
 		}
@@ -5902,6 +5906,11 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 		written := d.unshadowedName(spelled, referenceScope(spelled, owner.qname, el.qname, el.scope))
 		return qualifiedNameText(written) + "::" + nameText(name), nil
 	}
+	if name, ok := d.impliedMemberName(term); ok {
+		// Its owner declares it under no name of its own: it is the owner's member of that name,
+		// written as far as no nearer namespace declares the name for another element.
+		return d.impliedReferenceName(term, name, el)
+	}
 	target, err := d.referencedElement(term.Value)
 	if err != nil {
 		return "", err
@@ -5956,6 +5965,58 @@ func (d *decoder) bodyLocalName(term rdf.Term) (string, bool) {
 		return "", false
 	}
 	return name.Value, true
+}
+
+// impliedReferenceName writes the member named name its owner's notation implies as el reads it:
+// through its owner as far as no nearer namespace declares the name for another element.
+func (d *decoder) impliedReferenceName(term rdf.Term, name string, el *element) (string, error) {
+	_, ownerTerm := d.ownership(term)
+	owner, err := d.referencedElement(ownerTerm.Value)
+	if err != nil {
+		return "", err
+	}
+	spelled := d.spelledName(owner)
+	scope := referenceScope(spelled, owner.qname, el.qname, el.scope)
+	if el == owner && owner.metaclass == mTransition {
+		// A transition's guard is read inside the transition; a flow's ends are read outside it.
+		scope = spelled
+	}
+	return qualifiedNameText(d.unshadowedName(spelled+"::"+naming.Segment(name), scope)), nil
+}
+
+// localName is the name a chain segment is written by alone: a feature its body declares, or one
+// the notation of its owner implies.
+func (d *decoder) localName(term rdf.Term) (string, bool) {
+	if name, ok := d.bodyLocalName(term); ok {
+		return name, true
+	}
+	return d.impliedMemberName(term)
+}
+
+// impliedMemberName is the name of a feature its owner's notation implies rather than declares (a
+// flow's end, a transition's link), which sysml:name alone states.
+func (d *decoder) impliedMemberName(term rdf.Term) (string, bool) {
+	if !term.IsIRI() {
+		return "", false
+	}
+	if _, declared := d.graph.Object(term, rdf.SysML+pDeclaredName); declared {
+		return "", false
+	}
+	name, ok := d.graph.Object(term, rdf.SysML+pName)
+	if !ok || !name.IsLiteral() || name.Value == "" {
+		return "", false
+	}
+	if el, ok := d.byIRI[term.Value]; ok {
+		return name.Value, el.metaclass == mFlowEnd || el.implied && el.owner != nil && el.owner.metaclass == mTransition
+	}
+	return name.Value, d.metaclass(term) == mFlowEnd || d.flowEndFeature(term)
+}
+
+// flowEndFeature reports whether term is the feature a flow end owns, which redefines the feature
+// the end names and is read after the end by that name (`f.source.fuelOut`).
+func (d *decoder) flowEndFeature(term rdf.Term) bool {
+	owner, ok := d.graph.Object(term, rdf.SysML+pOwner)
+	return ok && d.metaclass(owner) == mFlowEnd
 }
 
 // memberName renders a chain segment or `first` start, looked up in its operand
@@ -6022,10 +6083,16 @@ func (d *decoder) spelledName(el *element) string {
 	return strings.Join(spelled, "::")
 }
 
-// referableName is a name a reference finds el by: the one it answers to, else its short name.
+// referableName is a name a reference finds el by: the one it answers to, else the one an unnamed
+// payload derives from the library feature it redefines, which only sysml:name states, else its short name.
 func (d *decoder) referableName(el *element) (string, bool) {
 	if name, ok := d.effectiveName(el); ok {
 		return name, true
+	}
+	if el.metaclass == mPayloadFeature {
+		if name, ok := d.nameOf(el, rdf.SysML+pName); ok {
+			return name, true
+		}
 	}
 	return d.nameOf(el, rdf.SysML+pDeclaredShortName)
 }
