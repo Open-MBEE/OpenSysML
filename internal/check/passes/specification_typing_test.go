@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -306,5 +307,49 @@ func TestSpecificationTypingJudgesOnlyInferredAnswers(t *testing.T) {
 		if got := judgings(t, member); got != want {
 			t.Errorf("%s: judged %d times, want %d", member, got, want)
 		}
+	}
+}
+
+// sharedJudgings analyzes the documents in turn over one resolver and model, as a
+// workspace does, and returns each one's judgings after the type passes and its findings.
+func sharedJudgings(t *testing.T, srcs ...string) (runs []int, found [][]diag.Diagnostic) {
+	t.Helper()
+	idx := newTestIndex()
+	roots := make([]*ast.RootNamespace, len(srcs))
+	for i, src := range srcs {
+		name := fmt.Sprintf("<t%d>", i)
+		roots[i] = parser.New(source.New(name, []byte(src))).ParseFile()
+		idx.AddDocument(name, roots[i])
+	}
+	idx.ExpandWildcardImports()
+	resolver := resolve.New(idx)
+	model := NewTypedModel(resolver)
+	resolver.SetModel(model)
+	for i, root := range roots {
+		name := fmt.Sprintf("<t%d>", i)
+		n := 0
+		reg := NewRegistry()
+		reg.Register(NameResolutionPass{})
+		reg.Register(TypeCheckPass{})
+		reg.Register(countedPass{&n})
+		ctx := NewContextWithOptions(name, source.KindSysML, idx, nil, Options{})
+		Shared{Resolver: resolver, Model: model}.Share(ctx)
+		var diags []diag.Diagnostic
+		resolver.InDocument(name, func() { diags = reg.Run(ctx, name, root) })
+		runs, found = append(runs, n), append(found, diags)
+	}
+	return runs, found
+}
+
+// Over a model kept across analyses, an inferred answer given for one document does not
+// have the documents after it judged a second time.
+func TestSpecificationTypingJudgesPerDocumentOverSharedModel(t *testing.T) {
+	inferring := fmt.Sprintf(specificationTypingModel, "attribute m = vs.{ in v : Vehicle; v.mass };")
+	const plain = `package Q { part def W { attribute n : ScalarValues::Integer = 1; } part w : W; }`
+	// A document reading a value another one types by inference is judged twice itself.
+	const reading = `package R { private import P::*; attribute k : ScalarValues::String = m; }`
+	runs, _ := sharedJudgings(t, plain, inferring, strings.Replace(plain, "Q", "Q2", 1), reading)
+	if want := []int{1, 2, 1, 2}; !slices.Equal(runs, want) {
+		t.Errorf("judged %v times, want %v", runs, want)
 	}
 }
