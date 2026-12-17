@@ -648,6 +648,7 @@ type Model struct {
 	Shapes      []Shape     `json:"shapes"`
 	Relations   []Relations `json:"relations"`
 	Traits      []Traits    `json:"traits"`
+	Connectors  []Connector `json:"connectors"`
 	Units       []Unit      `json:"behaviors"`
 }
 
@@ -716,11 +717,40 @@ type Traits struct {
 	Variation bool         `json:"variation,omitempty"`
 	Variants  []ElementRef `json:"variants,omitempty"`
 	VariantOf ElementRef   `json:"variantOf,omitempty"`
+	// Connectors is the connector usages of no name an object of the element owns, which
+	// no member lookup finds: its own, then those of the types it specializes.
+	Connectors []ElementRef `json:"connectors,omitempty"`
 	// Types is a feature's effective types: those it declares, else those of the features
 	// it redefines or subsets, else the base of its kind.
 	Types []ElementRef `json:"types,omitempty"`
 	// Unions is the types it is declared to be the union of.
 	Unions []ElementRef `json:"unions,omitempty"`
+}
+
+// Connector is the ends an object of a connector usage, a binding or a flow attaches:
+// its own, or those of the usage it redefines when it declares none.
+type Connector struct {
+	Element ElementRef `json:"element"`
+	// Scope is where the ends read the features they name: that of the usage declaring them.
+	Scope ScopeRef `json:"scope,omitempty"`
+	Ends  []End    `json:"ends"`
+}
+
+// End is one end of a connector, in declaration order.
+type End struct {
+	// Name is the effective name of the end feature the position occupies, and Named says
+	// it has one, which may be the empty name; an end of none is a participant of the link.
+	Name  string `json:"name,omitempty"`
+	Named bool   `json:"named,omitempty"`
+	// Feature is the end feature the name comes from, when the model declares it, and
+	// Declared the end's own declaration, when it has one.
+	Feature  ElementRef `json:"feature,omitempty"`
+	Declared ElementRef `json:"declared,omitempty"`
+	// Attachment reads the feature the end attaches to; absent for an end naming none.
+	// An indexed end holds what Selection, the whole read, gives, Index being its position.
+	Attachment *ExprRef `json:"attachment,omitempty"`
+	Index      *ExprRef `json:"index,omitempty"`
+	Selection  *ExprRef `json:"selection,omitempty"`
 }
 
 // Unit is one behavior of a model: an action, which runs the flow Root names, or a state

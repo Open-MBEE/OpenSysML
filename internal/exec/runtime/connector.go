@@ -777,6 +777,12 @@ func (inst *Instance) anonymousConnectors(ctx *Context) ([]*Instance, error) {
 // what types it, so the declarations searched are typeSym's own and those of the
 // types it specializes, most specific first.
 func (ctx *Context) anonymousConnectors(typeSym *symbols.Symbol) []*symbols.Symbol {
+	return ctx.anonymousConnectorsAs(typeSym, anonymousConnectorSymbol)
+}
+
+// anonymousConnectorsAs is anonymousConnectors with the symbol standing for each
+// declaration given by symbolOf.
+func (ctx *Context) anonymousConnectorsAs(typeSym *symbols.Symbol, symbolOf func(*symbols.Symbol, *ast.Usage) *symbols.Symbol) []*symbols.Symbol {
 	if typeSym == nil {
 		return nil
 	}
@@ -794,7 +800,7 @@ func (ctx *Context) anonymousConnectors(typeSym *symbols.Symbol) []*symbols.Symb
 			}
 			// A succession or transition carries ends too, and relates its ends in
 			// time rather than joining them, so it is no connector to materialize.
-			sym := anonymousConnectorSymbol(decl, usage)
+			sym := symbolOf(decl, usage)
 			if len(ctx.model.semantics.ConnectorObjectEnds(sym)) < 2 {
 				continue
 			}
