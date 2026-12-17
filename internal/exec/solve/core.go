@@ -63,13 +63,40 @@ func (s *Solver) Explain(ctx context.Context, q *Query) (*Result, error) {
 	if result.Status != StatusUnsat || result.Core == nil {
 		return result, nil
 	}
-	core, err := s.reduce(ctx, q, result.Core.Indices)
+	core, err := s.reduce(ctx, q, result.Core.Indices, false)
 	if err != nil {
 		return nil, err
 	}
 	// Elapsed covers the whole explanation, shrinking the core included.
 	result.Elapsed += core.Elapsed
 	result.Core = core
+	return result, nil
+}
+
+// SolveWithConflict preserves Solve's verdict even if explanation fails.
+// For rounded queries, only explain a proof that survived both checks.
+// An exact-only conflict may disappear on rounding. The rewritten core can
+// omit pins folded into arithmetic and include generated axioms with no
+// model provenance. Reduce the original
+// assertions, rebuilding the rounding query after each proposed removal.
+func (s *Solver) SolveWithConflict(ctx context.Context, q *Query) (*Result, error) {
+	result, err := s.Solve(ctx, q)
+	if err != nil || result.Status != StatusUnsat {
+		return result, err
+	}
+	if !result.RoundingProved {
+		if !q.Rounded() && q.Fixes() {
+			if explained, err := s.Explain(ctx, q); err == nil && explained.Status == StatusUnsat {
+				result.Core = explained.Core
+			}
+		}
+		return result, nil
+	}
+	indices := make([]int, len(q.Assertions))
+	for i := range indices {
+		indices[i] = i
+	}
+	result.Core, _ = s.reduce(ctx, q, indices, true)
 	return result, nil
 }
 
@@ -85,7 +112,7 @@ func (s *Solver) check(ctx context.Context, q *Query, include []int, core bool) 
 // a fresh solver call, so a reported minimal core is one every member of is
 // needed. Exhausting the budget or an undecided round reports the core reached
 // so far, said not to be minimal.
-func (s *Solver) reduce(ctx context.Context, q *Query, raw []int) (*Core, error) {
+func (s *Solver) reduce(ctx context.Context, q *Query, raw []int, rounded bool) (*Core, error) {
 	started := time.Now()
 	if len(raw) > s.maxCoreMembers() {
 		return &Core{
@@ -112,6 +139,21 @@ func (s *Solver) reduce(ctx context.Context, q *Query, raw []int) (*Core, error)
 			return nil, err
 		}
 		rounds++
+		if rounded && result.Status == StatusUnsat {
+			subset := *q
+			subset.Assertions = membersOf(q, trial)
+			if subset.Rounded() {
+				sound := subset.RoundingSound()
+				if sound == nil {
+					continue
+				}
+				result, err = s.check(ctx, sound, nil, false)
+				if err != nil {
+					return nil, err
+				}
+				rounds++
+			}
+		}
 		if result.Status == StatusUnknown {
 			return &Core{
 				Members: membersOf(q, kept), Indices: kept, Rounds: rounds, Elapsed: time.Since(started),
@@ -122,8 +164,12 @@ func (s *Solver) reduce(ctx context.Context, q *Query, raw []int) (*Core, error)
 			kept = trial
 		}
 	}
+	var note string
+	if rounded {
+		note = "the conflict was checked in both arithmetic models without establishing minimality"
+	}
 	return &Core{
-		Members: membersOf(q, kept), Indices: kept, Minimal: true,
+		Members: membersOf(q, kept), Indices: kept, Minimal: !rounded, Note: note,
 		Rounds: rounds, Elapsed: time.Since(started),
 	}, nil
 }

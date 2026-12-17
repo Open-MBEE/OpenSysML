@@ -38,11 +38,7 @@ func (s *Session) solveValues(name string) []SolveReport {
 // synthesise asks the solver for one satisfying assignment and, when none is consistent
 // with the values fixed, for the conflict, so the report can name the fixed values in it.
 func synthesise(solver *solve.Solver, ctx context.Context, q *solve.Query) (*solve.Result, error) {
-	result, err := solver.Solve(ctx, q)
-	if err != nil || result.Status != solve.StatusUnsat || q.Rounded() || !q.Fixes() {
-		return result, err
-	}
-	return withConflict(solver, ctx, q, result), nil
+	return solver.SolveWithConflict(ctx, q)
 }
 
 // withConflict attaches to an unsat verdict the conflict behind it. A solver

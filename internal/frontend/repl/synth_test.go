@@ -410,11 +410,27 @@ func TestSolveRoundedProducts(t *testing.T) {
         private import ScalarValues::*;
         attribute x : Real[1] = 1.0;
         attribute i : Integer[1];
+        attribute y : Real[1] = 1.0;
+        constraint competing { y / 2.0e308 == 0.0 and x * 2.0 == 3.0 }
+        constraint comparison { x == 2.0 and x * i == 0.0 }
+        constraint folded { x * 2.0 == 3.0 }
         constraint products { x * i != i * x }
         constraint quotient { x / 2.0e308 == 0.0 }
     }`)
 	got := run(t, s, "%solve products")
 	wants(t, got, "has no values consistent with")
 	rejects(t, got, "no values decided either way")
-	wants(t, run(t, s, "%solve quotient"), "no values decided either way")
+	for _, name := range []string{"comparison", "folded"} {
+		got := run(t, s, "%solve "+name)
+		wants(t, got, "In the conflict: P::x = 1.0", "Against: ")
+		rejects(t, got, "rounded!", "No fixed value")
+	}
+	// The exact contradiction on y disappears after conversion. Only x
+	// is needed to reject the conjunction in both arithmetic models.
+	competing := run(t, s, "%solve competing")
+	wants(t, competing, "In the conflict: P::x = 1.0\n", "Against: ")
+	rejects(t, competing, "In the conflict: P::y")
+	quotient := run(t, s, "%solve quotient")
+	wants(t, quotient, "no values decided either way")
+	rejects(t, quotient, "In the conflict:", "Against:")
 }
