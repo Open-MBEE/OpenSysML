@@ -2,6 +2,7 @@ package passes
 
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
@@ -21,10 +22,16 @@ var typedUsageKeywords = map[string]ast.UsageKind{
 }
 
 // checkTyping reports a named usage declaring nothing that says what it is.
-func (c *hygieneLint) checkTyping(u *ast.Usage) {
+func (c *hygieneLint) checkTyping(scope *symbols.Scope, u *ast.Usage) {
 	name, span := calledBy(u.Ident)
 	if kind, ok := typedUsageKeywords[u.Keyword]; !ok || kind != u.Kind || name == "" || len(u.Relationships) > 0 || impliesItsType(u) {
 		return
+	}
+	// A user-defined keyword of semantic metadata (`#logical part p;`) specializes its base type.
+	if len(u.Prefixes) > 0 {
+		if sym := scope.MemberDeclaring(u); sym == nil || len(c.ctx.Model().SemanticMetadataBases(sym)) > 0 {
+			return
+		}
 	}
 	c.reportUntyped(u.Keyword, name, span)
 }
@@ -38,8 +45,7 @@ func (c *hygieneLint) reportUntyped(keyword, name string, span source.Span) {
 // impliesItsType reports a usage whose place or statement says what it is with
 // no clause written: a parameter, a variant, a prefixed or statement action.
 func impliesItsType(u *ast.Usage) bool {
-	// A user-defined keyword (`#logical part p;`) specializes its metadata's base type.
-	if u.Direction != ast.DirNone || u.IsVariant || u.IsEnd || u.PrefixKeyword != "" || u.IsResult || len(u.Prefixes) > 0 {
+	if u.Direction != ast.DirNone || u.IsVariant || u.IsEnd || u.PrefixKeyword != "" || u.IsResult {
 		return true
 	}
 	// `action a accept S;` holds its statement as a member with no body written.
@@ -67,7 +73,7 @@ func (c *hygieneLint) checkParameters(def *ast.Definition) {
 		switch m := kit.UnwrapMembership(member).(type) {
 		case *ast.Usage:
 			switch {
-			case m.Kind == ast.UsageMetadata:
+			case m.Kind == ast.UsageMetadata, m.Kind == ast.UsageActor, m.Kind == ast.UsageStakeholder:
 			case m.Direction == ast.DirNone && !m.IsResult:
 				implemented = true
 			default:
@@ -77,6 +83,9 @@ func (c *hygieneLint) checkParameters(def *ast.Definition) {
 				// A value given to a parameter or the result is something computed.
 				implemented = implemented || m.Value != nil
 			}
+		case *ast.SubjectMember:
+			// The subject is a parameter too: only a value given to it is something computed.
+			implemented = implemented || m.BindingExpr != nil
 		case *ast.Documentation, *ast.Comment, *ast.TextualRepresentation, *ast.Import, *ast.Alias:
 		default:
 			implemented = true

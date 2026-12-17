@@ -276,13 +276,13 @@ reading the document again.
   what the library base type of its kind is. A usage whose place says what it is is left alone:
   a parameter (`in item x;`), a variant, an `end`, an enumerated value, a `perform`, `exhibit`,
   `entry`, `do` or `exit` usage, an action written with its statement (`action a accept S;`),
-  and a usage declared with a user-defined keyword (`#logical part p;`), which specializes the
-  keyword's base type.
+  and a usage declared with a user-defined keyword of semantic metadata (`#logical part p;`),
+  which specializes the keyword's base type.
 - `unused-parameter` reports an `in` or `inout` parameter of an action, calculation,
   constraint, requirement, concern or case definition of a SysML document that no name written
   in the definition's body spells, in a chain or a nested body included. A definition that
   states a signature for others to fill in is left alone: an abstract one, and one whose body
-  declares its parameters and nothing else. So is a parameter that redefines another. A name is
+  declares its parameters, subject, actors and stakeholders and nothing else. So is a parameter that redefines another. A name is
   matched by spelling, so a nested declaration of the same name that the body uses keeps the
   parameter quiet.
 

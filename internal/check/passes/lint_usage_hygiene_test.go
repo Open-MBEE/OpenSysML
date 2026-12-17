@@ -41,6 +41,15 @@ func TestUntypedUsageLintReportsSubstates(t *testing.T) {
 		[]string{"state inner states no type"})
 }
 
+// A keyword of metadata that is not semantic types nothing.
+func TestUntypedUsageLintReportsUnderAPlainKeyword(t *testing.T) {
+	wantLints(t, `package P {
+	metadata def Safety;
+	part def Car { #Safety part belt; }
+}`, CodeUntypedUsage,
+		[]string{"part belt states no type"})
+}
+
 func TestUntypedUsageLintSilent(t *testing.T) {
 	cases := []struct{ name, src string }{
 		{"typed, subsetting, redefining", `package P { part def A { part p : A; } part a : A { part q :> p; part :>> p; part r subsets p; } }`},
@@ -82,6 +91,8 @@ func TestUnusedParameterLint(t *testing.T) {
 			[][]string{{"inout parameter q of action def Act"}}},
 		{"requirement", `package P { requirement def R { in limit; in actual; require constraint { actual > 0 } } }`,
 			[][]string{{"in parameter limit of requirement def R"}}},
+		{"beside a subject", `package P { part def V { attribute m; } requirement def R { subject v : V; in limit; in spare; require constraint { v.m <= limit } } }`,
+			[][]string{{"in parameter spare of requirement def R"}}},
 		{"short name", `package P { calc def F { in <a> first; in <b> second; return r = a; } }`,
 			[][]string{{"in parameter second of calc def F"}}},
 	}
@@ -95,6 +106,7 @@ func TestUnusedParameterLint(t *testing.T) {
 func TestUnusedParameterLintSilent(t *testing.T) {
 	cases := []struct{ name, src string }{
 		{"signature alone", `package P { action def Focus { doc /* Focuses. */ in scene; out image; } }`},
+		{"subject and inputs alone", `package P { part def V; requirement def R { doc /* Limits. */ subject v : V; actor a : V; in limit; in actual; } }`},
 		{"abstract", `package P { abstract calc def F { in a; return r = 1; } }`},
 		{"used in a chain", `package P { part def V { attribute m; } calc def F { in v : V; return r = v.m; } }`},
 		{"used in a nested body", `package P { action def Act { in p; action outer { action inner { in z = p; } } } }`},

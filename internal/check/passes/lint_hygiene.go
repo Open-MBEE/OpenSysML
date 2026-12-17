@@ -72,7 +72,7 @@ func (ModelHygienePass) Run(ctx *Context, name string, root *ast.RootNamespace) 
 			if !classifiers[n] {
 				c.checkName(n.Ident, "usage", false)
 				if sysml {
-					c.checkTyping(n)
+					c.checkTyping(at.Scope, n)
 				}
 				continue
 			}
