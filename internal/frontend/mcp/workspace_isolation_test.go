@@ -3,6 +3,7 @@ package mcp
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/guard"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/catalog"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/lsptools"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/toolkit"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
@@ -195,7 +197,8 @@ func TestOperatorPrincipalsKeepTheStartupWorkspace(t *testing.T) {
 }
 
 // TestPrincipalWorkspacesFollowTheConfiguration checks a further principal's workspace
-// is made by Config.NewWorkspace, and that a session whose client is gone holds none.
+// is made by Config.NewWorkspace on its first workspace call, and that a session whose
+// client is gone holds none.
 func TestPrincipalWorkspacesFollowTheConfiguration(t *testing.T) {
 	ctx := context.Background()
 	made := 0
@@ -207,8 +210,8 @@ func TestPrincipalWorkspacesFollowTheConfiguration(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { srv.Close(ctx) })
-	if made != 1 {
-		t.Fatalf("the startup workspace: NewWorkspace called %d times, want 1", made)
+	if made != 0 {
+		t.Fatalf("NewWorkspace called %d times before any workspace call, want 0", made)
 	}
 	gone, cancel := context.WithCancel(ctx)
 	cancel()
@@ -221,38 +224,72 @@ func TestPrincipalWorkspacesFollowTheConfiguration(t *testing.T) {
 	if held != 0 {
 		t.Errorf("%d workspaces held after a cancelled session, want 0", held)
 	}
-	if got := srv.serverFor(ctx, guard.Principal{Subject: "alice", Source: "api-key"}); got == nil || made < 2 {
-		t.Errorf("alice's workspace: served %v, NewWorkspace called %d times, want 2", got != nil, made)
+	if got := srv.serverFor(ctx, guard.Principal{Subject: "alice", Source: "api-key"}); got == nil || made != 0 {
+		t.Fatalf("alice's session: served %v, NewWorkspace called %d times, want 0", got != nil, made)
 	}
 	srv.mu.Lock()
-	mode := srv.tenants["api-key:alice"].lsp.Workspace.ConformanceMode()
+	host := srv.tenants["api-key:alice"].lsp
 	srv.mu.Unlock()
-	if mode != diag.ConformanceStrict {
+	if err := host.Start(ctx); err != nil || made != 1 {
+		t.Fatalf("alice's first workspace call: %v, NewWorkspace called %d times, want 1", err, made)
+	}
+	if err := srv.lsp.Start(ctx); err != nil || made != 2 || srv.lsp.Workspace == host.Workspace {
+		t.Fatalf("the operator's first workspace call: %v, NewWorkspace called %d times, want 2 and a workspace of its own", err, made)
+	}
+	if mode := host.Workspace.ConformanceMode(); mode != diag.ConformanceStrict {
 		t.Errorf("alice's workspace conformance mode = %v, want strict", mode)
 	}
 }
 
-// TestClosedServerHoldsNoNewWorkspace checks a session opened after Close, or whose
-// workspace finished indexing during it, is refused and leaves no workspace held.
-func TestClosedServerHoldsNoNewWorkspace(t *testing.T) {
+// TestCloseDoesNotWaitForAnIndex checks Close arriving while a first workspace call
+// is indexing returns without waiting for it, and that the call then fails, serving nothing.
+func TestCloseDoesNotWaitForAnIndex(t *testing.T) {
 	ctx := context.Background()
 	var srv *Server
-	closeDuringBuild := false
 	srv, err := New(ctx, Config{Root: t.TempDir(), Groups: []Group{GroupLSP}, Version: "test", NewWorkspace: func() *model.Workspace {
-		if closeDuringBuild {
-			srv.Close(ctx)
-		}
+		srv.Close(ctx)
 		return model.NewWorkspace()
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	closeDuringBuild = true
-	if srv.serverFor(ctx, guard.Principal{Subject: "alice", Source: "api-key"}) != nil {
-		t.Error("a workspace indexed while the server closed is served")
+	if err := srv.lsp.Start(ctx); !errors.Is(err, lsptools.ErrClosed) {
+		t.Errorf("a workspace call the server closed under: %v, want ErrClosed", err)
 	}
+	if srv.lsp.Server != nil || srv.lsp.Workspace != nil {
+		t.Error("a workspace indexed while the server closed is held")
+	}
+}
+
+// TestClosedServerHoldsNoNewWorkspace checks a session opened after Close is refused,
+// and that a call reaching a server already built makes no workspace after it.
+func TestClosedServerHoldsNoNewWorkspace(t *testing.T) {
+	ctx := context.Background()
+	made := 0
+	srv, err := New(ctx, Config{Root: t.TempDir(), Groups: []Group{GroupLSP}, Version: "test", NewWorkspace: func() *model.Workspace {
+		made++
+		return model.NewWorkspace()
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if srv.serverFor(ctx, guard.Principal{Subject: "alice", Source: "api-key"}) == nil {
+		t.Fatal("alice is refused before Close")
+	}
+	srv.mu.Lock()
+	alice := srv.tenants["api-key:alice"].lsp
+	srv.mu.Unlock()
+	srv.Close(ctx)
 	if srv.serverFor(ctx, guard.Principal{Subject: "bob", Source: "api-key"}) != nil {
 		t.Error("a session opened after Close is served")
+	}
+	for who, host := range map[string]*lsptools.Host{"the operator": srv.lsp, "alice": alice} {
+		if err := host.Start(ctx); !errors.Is(err, lsptools.ErrClosed) {
+			t.Errorf("%s's workspace call after Close: %v, want ErrClosed", who, err)
+		}
+	}
+	if made != 0 {
+		t.Errorf("%d workspaces made after Close, want 0", made)
 	}
 	srv.mu.Lock()
 	defer srv.mu.Unlock()

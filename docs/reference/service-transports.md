@@ -262,8 +262,8 @@ is its `GetServerInfo` handshake over gRPC, not an HTTP GET, so it is unaffected
 that table.
 
 [`sysml-mcp -http`](sysml-mcp.md#transports) takes the same stance on its own port: `GET /health`
-answers open, naming `sysml-mcp` and the build, and `GET /ready` answers 200 only once the
-workspace is indexed and the runtime prewarmed, both outside the token and the origin check that
+answers open, naming `sysml-mcp` and the build, and `GET /ready` answers 200 once the
+server is built, both outside the token and the origin check that
 guard `/mcp`. [Running sysml-mcp as a service](../guide/sysml-mcp-service.md) has the details.
 
 ## `-transport stdio`, and why not to build on it

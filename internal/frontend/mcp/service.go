@@ -12,7 +12,7 @@ import (
 )
 
 // The open service endpoints beside HTTPPath: liveness answers once the
-// listener is bound, readiness 200 once the server is built and prewarmed.
+// listener is bound, readiness 200 once the server is built.
 const (
 	HealthPath = "/health"
 	ReadyPath  = "/ready"
@@ -21,7 +21,7 @@ const (
 // serviceName is what the service endpoints report themselves as.
 const serviceName = "sysml-mcp"
 
-// readiness gates the protocol behind the server's build and prewarm, and
+// readiness gates the protocol behind the server's build, and
 // answers the service endpoints from the moment the listener is bound.
 type readiness struct {
 	version  string
@@ -41,7 +41,7 @@ func (r *readiness) ServeHealth(w http.ResponseWriter, req *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "service": serviceName, "version": r.version})
 }
 
-// ServeReady answers GET with 200 once the server is built and prewarmed, 503
+// ServeReady answers GET with 200 once the server is built, 503
 // before that and while draining, so a balancer routes only to a server that answers.
 func (r *readiness) ServeReady(w http.ResponseWriter, req *http.Request) {
 	if req.Method != http.MethodGet && req.Method != http.MethodHead {
@@ -71,7 +71,7 @@ func (r *readiness) ServeProtocol(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	w.Header().Set("Retry-After", "1")
-	http.Error(w, "Service Unavailable: the server is still indexing the workspace and preparing the runtime; GET /ready answers 200 once it is ready", http.StatusServiceUnavailable)
+	http.Error(w, "Service Unavailable: the server is still starting; GET /ready answers 200 once it is ready", http.StatusServiceUnavailable)
 }
 
 // serve marks the server ready, routing the protocol paths to h.
@@ -98,20 +98,12 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 // built from cfg, then the protocol until ctx ends and the connections drain.
 func ServeHTTP(ctx context.Context, cfg Config, over HTTPConfig) error {
 	return serveGated(ctx, over, cfg.Version, func(ctx context.Context) (*Server, error) {
-		srv, err := New(ctx, cfg)
-		if err != nil {
-			return nil, err
-		}
-		select {
-		case <-srv.Prewarmed():
-		case <-ctx.Done():
-		}
-		return srv, nil
+		return New(ctx, cfg)
 	})
 }
 
 // serveGated is ServeHTTP with the server built by build once the listener is
-// serving; build returns when the server is ready for its first call.
+// serving; build returns when the server serves the protocol.
 func serveGated(ctx context.Context, over HTTPConfig, version string, build func(context.Context) (*Server, error)) error {
 	if (over.CertFile == "") != (over.KeyFile == "") {
 		return errors.New("a certificate file and a key file are both needed for TLS")
@@ -130,7 +122,7 @@ func serveGated(ctx context.Context, over HTTPConfig, version string, build func
 	if over.CertFile != "" {
 		httpSrv.TLSConfig = tlsConfig()
 	}
-	logger.Info("listening for Streamable HTTP; the protocol follows the workspace index and the runtime prewarm",
+	logger.Info("listening for Streamable HTTP; the workspace is indexed and the runtime library built on the first call that needs them",
 		"addr", addr.String(), "health", HealthPath, "ready", ReadyPath, "security", security)
 
 	errs := make(chan error, 1)

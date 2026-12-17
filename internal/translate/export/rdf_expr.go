@@ -1510,6 +1510,10 @@ func (d *decoder) noteSegment(node rdf.Term, parents map[string][]rdf.Term) erro
 			// The chain a feature chain expression owns is noted as the chain it is.
 			return err
 		}
+		if _, implied := d.impliedMemberName(object); implied {
+			// A member its owner's notation implies is written by its name alone.
+			return nil
+		}
 		target, name, err := d.namedMember(object)
 		if err != nil {
 			return err
@@ -1526,7 +1530,7 @@ func (d *decoder) noteSegment(node rdf.Term, parents map[string][]rdf.Term) erro
 			operand = ""
 			continue
 		}
-		if local, ok := d.bodyLocalName(segment); ok {
+		if local, ok := d.localName(segment); ok {
 			// A feature a body or loop head declares is written by its name alone.
 			operand = local
 			continue
@@ -1562,7 +1566,7 @@ func (d *decoder) noteFlowEnd(end rdf.Term) error {
 			operand = ""
 			continue
 		}
-		if local, ok := d.bodyLocalName(segment); ok {
+		if local, ok := d.localName(segment); ok {
 			// A feature a body or loop head declares is written by its name alone.
 			operand = local
 			continue
@@ -1646,6 +1650,9 @@ func (d *decoder) segmentName(chain, term rdf.Term, in *element) (string, error)
 // segmentNameAfter is segmentName for a segment read after the element operand names, with
 // the element the segment reaches, which the segment after it is read in.
 func (d *decoder) segmentNameAfter(operand string, term rdf.Term, in *element) (text, reached string, err error) {
+	if implied, ok, err := d.impliedSegmentName(operand, term, in); ok || err != nil {
+		return implied, "", err
+	}
 	target, name, err := d.namedMember(term)
 	if err != nil {
 		return "", "", err
@@ -1657,6 +1664,45 @@ func (d *decoder) segmentNameAfter(operand string, term rdf.Term, in *element) (
 		}
 	}
 	return nameText(name), target.qname, nil
+}
+
+// impliedSegmentName writes a segment naming a member its owner's notation implies: as in reads
+// it at a chain's root, and after an operand by the spelling chosen to read as it there.
+func (d *decoder) impliedSegmentName(operand string, term rdf.Term, in *element) (string, bool, error) {
+	name, ok := d.impliedMemberName(term)
+	if !ok {
+		return "", false, nil
+	}
+	if d.flowEndFeature(term) {
+		return nameText(name), true, nil
+	}
+	if operand == "" {
+		text, err := d.impliedReferenceName(term, name, in)
+		return text, err == nil, err
+	}
+	target, err := d.impliedMemberKey(term, name)
+	if err != nil {
+		return "", false, err
+	}
+	d.recordSegment(operand, name, target, []*element{in})
+	if d.names != nil {
+		key := segmentKey{member: d.writtenQName(in), operand: operand, name: name, target: target}
+		if spelling, ok := d.names.segments[key]; ok {
+			return qualifiedNameText(spelling), true, nil
+		}
+	}
+	return nameText(name), true, nil
+}
+
+// impliedMemberKey names the implied member term as its owner's member of that name, which is what
+// the spelling chosen for a segment is checked to read as (encoder.impliedMemberKey).
+func (d *decoder) impliedMemberKey(term rdf.Term, name string) (string, error) {
+	_, ownerTerm := d.ownership(term)
+	owner, err := d.referencedElement(ownerTerm.Value)
+	if err != nil {
+		return "", err
+	}
+	return owner.qname + "::" + naming.Segment(name), nil
 }
 
 // chainSegmentNames writes the links of the chain a feature chain expression owns (`c.n` of
@@ -1729,7 +1775,7 @@ func (d *decoder) operandElement(chain rdf.Term) string {
 			return ""
 		}
 	}
-	if local, ok := d.bodyLocalName(object); ok {
+	if local, ok := d.localName(object); ok {
 		return local
 	}
 	el, err := d.referencedElement(object.Value)
@@ -2625,6 +2671,9 @@ func (d *decoder) chainLinkName(term rdf.Term, operand string, in *element) (str
 			return term.Value, "", nil
 		}
 		return qualifiedNameText(term.Value), "", nil
+	}
+	if implied, ok, err := d.impliedSegmentName(operand, term, in); ok || err != nil {
+		return implied, "", err
 	}
 	target, name, err := d.namedMember(term)
 	if err != nil {

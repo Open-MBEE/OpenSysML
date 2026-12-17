@@ -35,6 +35,9 @@ func (s *Server) Hover(ctx context.Context, params *protocol.HoverParams) (*prot
 			signature := target.Notation()
 			if target.Named() {
 				signature += " " + source.NameText(target.Name)
+			} else if effective := s.ws.NameOf(target); effective != "" {
+				// A feature declaring no name answers to the one it takes from the feature it redefines.
+				signature += " " + source.NameText(effective)
 			}
 			if t := s.typingText(target); t != "" {
 				signature += " : " + t

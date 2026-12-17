@@ -1291,7 +1291,8 @@ func (s *Session) evalSymbol(ctx *runtime.Context, expr, fqn string, sym *symbol
 		return declaredAnswer(ctx, expr, val, err)
 	}
 	// A valueless usage may still name a value its own features shape.
-	if _, isUsage := sym.Decl.(*ast.Usage); !isUsage && !declaresValue(sym) {
+	// So may a usage its owner's notation implies, which declares no node of its own.
+	if _, isUsage := sym.Decl.(*ast.Usage); !isUsage && !impliedUsage(sym) && !declaresValue(sym) {
 		return evaluated{}, fmt.Errorf("%q has no value to evaluate", expr)
 	}
 	// Read as the declaration is read: in its own scope, against its declared type.
@@ -1392,6 +1393,12 @@ func declaresValue(sym *symbols.Symbol) bool {
 	}
 	usage, ok := sym.Decl.(*ast.Usage)
 	return ok && usage.Value != nil
+}
+
+// impliedUsage reports a usage the notation of its owner implies: a flow's end or the feature it owns.
+func impliedUsage(sym *symbols.Symbol) bool {
+	_, implied := symbols.ImpliedDeclOf(sym)
+	return implied && sym.Kind.IsFeature()
 }
 
 // exprPrefix wraps an expression as a declaration of its own, so parsing it
