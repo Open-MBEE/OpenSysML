@@ -615,7 +615,35 @@ func (e *encoder) operandKeys(ref resolve.Reference) []string {
 // reads is the element a reference reads as where it is written.
 func (e *encoder) reads(ref resolve.Reference) (ast.Node, string, bool) {
 	sym, ok := e.res.ProbeReference(ref)
+	if fqn, implied := e.impliedMemberKey(sym, ok); implied {
+		return sym.Decl, fqn, true
+	}
 	return e.linkedElement(ref.QN, sym, ok)
+}
+
+// impliedMemberKey names the feature its owner's notation implies (a flow's end, a transition's
+// link) as the owner's member of the name it answers to, which is how a rendering notes it.
+func (e *encoder) impliedMemberKey(sym *symbols.Symbol, ok bool) (string, bool) {
+	if !ok || sym == nil || sym.Named() {
+		return "", false
+	}
+	var owner ast.Node
+	if implied, ok := symbols.ImpliedDeclOf(sym); ok {
+		if _, end := symbols.ImpliedFlowEndIndex(sym); !end {
+			return "", false
+		}
+		owner = implied.Of
+	} else if sym.Expr != nil && sym.Expr.Owner != nil && (sym.Expr.Role == symbols.ExpressionTransitionLink ||
+		sym.Expr.Role == symbols.ExpressionTransitionLinkParameter && sym.Expr.Index == 0) {
+		owner = sym.Expr.Owner.Decl
+	}
+	in := e.declaringEncoderOf(owner)
+	if in == nil {
+		return "", false
+	}
+	name := e.ids.model.EffectiveNameOf(sym)
+	fqn, declared := in.names.FQN[owner]
+	return fqn + "::" + naming.Segment(name), declared && name != ""
 }
 
 // respelled is chain with its root written as chosen, on fresh nodes so the

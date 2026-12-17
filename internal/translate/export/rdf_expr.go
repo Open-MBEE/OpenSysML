@@ -1666,8 +1666,8 @@ func (d *decoder) segmentNameAfter(operand string, term rdf.Term, in *element) (
 	return nameText(name), target.qname, nil
 }
 
-// impliedSegmentName writes a segment naming a member its owner's notation implies: its name alone
-// after that owner, through the owner (`g.f::source`) after another element, as in reads it at a root.
+// impliedSegmentName writes a segment naming a member its owner's notation implies: as in reads
+// it at a chain's root, and after an operand by the spelling chosen to read as it there.
 func (d *decoder) impliedSegmentName(operand string, term rdf.Term, in *element) (string, bool, error) {
 	name, ok := d.impliedMemberName(term)
 	if !ok {
@@ -1680,15 +1680,29 @@ func (d *decoder) impliedSegmentName(operand string, term rdf.Term, in *element)
 		text, err := d.impliedReferenceName(term, name, in)
 		return text, err == nil, err
 	}
-	_, ownerTerm := d.ownership(term)
-	owner, err := d.referencedElement(ownerTerm.Value)
+	target, err := d.impliedMemberKey(term, name)
 	if err != nil {
 		return "", false, err
 	}
-	if operand == owner.qname {
-		return nameText(name), true, nil
+	d.recordSegment(operand, name, target, []*element{in})
+	if d.names != nil {
+		key := segmentKey{member: d.writtenQName(in), operand: operand, name: name, target: target}
+		if spelling, ok := d.names.segments[key]; ok {
+			return qualifiedNameText(spelling), true, nil
+		}
 	}
-	return qualifiedNameText(d.spelledName(owner) + "::" + naming.Segment(name)), true, nil
+	return nameText(name), true, nil
+}
+
+// impliedMemberKey names the implied member term as its owner's member of that name, which is what
+// the spelling chosen for a segment is checked to read as (encoder.impliedMemberKey).
+func (d *decoder) impliedMemberKey(term rdf.Term, name string) (string, error) {
+	_, ownerTerm := d.ownership(term)
+	owner, err := d.referencedElement(ownerTerm.Value)
+	if err != nil {
+		return "", err
+	}
+	return owner.qname + "::" + naming.Segment(name), nil
 }
 
 // chainSegmentNames writes the links of the chain a feature chain expression owns (`c.n` of
