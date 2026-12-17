@@ -5916,8 +5916,8 @@ func (d *decoder) referenceName(term rdf.Term, el *element) (string, error) {
 		}
 		spelled := d.spelledName(owner)
 		scope := referenceScope(spelled, owner.qname, el.qname, el.scope)
-		if el == owner {
-			// The owner's own guard, effect or end reads it from inside the owner.
+		if el == owner && owner.metaclass == mTransition {
+			// A transition's guard is read inside the transition; a flow's ends are read outside it.
 			scope = spelled
 		}
 		return qualifiedNameText(d.unshadowedName(spelled+"::"+naming.Segment(name), scope)), nil
