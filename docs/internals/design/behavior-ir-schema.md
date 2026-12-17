@@ -120,7 +120,8 @@ An origin is the record's path, kind word and name, with its element id when it 
 `<model>.ir.json` is a `model` (`$defs/model` of the schema): the tables of an artifact, shared
 by every behavior of the model, and two more.
 
-- **`behaviors`**: the model's actions and state machines in declaration order (every one a
+- **`behaviors`**: the model's actions and state machines, an element's members in declaration
+  order before those a branch or a loop of it declares (every one a
   run can start, an action node that states a body and one a branch or a loop declares
   included; a transition, a control node and a node without a graph of its own are parts of
   their owner's graph and are not listed), each with the
