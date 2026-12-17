@@ -26,12 +26,11 @@ const (
 
 // schemaEnums are the members whose value is one of a closed set this package names.
 var schemaEnums = map[string][]any{
-	"artifact.kind":          {KindAction, KindStateMachine},
-	"unit.kind":              {KindAction, KindStateMachine},
-	"shapeFeature.valueKind": {ValueBinding, ValueInitial, ValueDefault},
-	"vertexRef.kind":         {VertexState, VertexPseudostate, VertexTerminate},
-	"connection.owner":       {OwnerBehavior, OwnerObject},
-	"trigger.kind":           {TriggerAccept, TriggerCall, TriggerChange, TriggerAfter, TriggerAt},
+	"artifact.kind":    {KindAction, KindStateMachine},
+	"unit.kind":        {KindAction, KindStateMachine},
+	"vertexRef.kind":   {VertexState, VertexPseudostate, VertexTerminate},
+	"connection.owner": {OwnerBehavior, OwnerObject},
+	"trigger.kind":     {TriggerAccept, TriggerCall, TriggerChange, TriggerAfter, TriggerAt},
 	"statement.kind": {
 		StmtAssert, StmtAssign, StmtBlock, StmtDeclare, StmtDeclareUsage, StmtEffect,
 		StmtIf, StmtLoop, StmtReturn, StmtSend, StmtUnsupported,

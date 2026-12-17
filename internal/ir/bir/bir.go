@@ -666,13 +666,6 @@ type Shape struct {
 	Features []ShapeFeature `json:"features"`
 }
 
-// The ways a feature's value is written.
-const (
-	ValueBinding = "binding"
-	ValueInitial = "initial"
-	ValueDefault = "default"
-)
-
 // ShapeFeature is one feature of a shape.
 type ShapeFeature struct {
 	Name    string     `json:"name,omitempty"`
@@ -684,13 +677,15 @@ type ShapeFeature struct {
 	// MultiplicityDefaulted says the feature states and inherits no multiplicity.
 	MultiplicityDefaulted bool `json:"multiplicityDefaulted,omitempty"`
 	// Value is the value the feature states or inherits, ValueElement the feature it was
-	// written on, ValueScope the scope its names resolve in and ValueKind how it was written.
-	Value        *ExprRef   `json:"value,omitempty"`
-	ValueElement ElementRef `json:"valueElement,omitempty"`
-	ValueScope   ScopeRef   `json:"valueScope,omitempty"`
-	ValueKind    string     `json:"valueKind,omitempty"`
-	HoldsSet     bool       `json:"holdsSet,omitempty"`
-	Unique       bool       `json:"unique,omitempty"`
+	// written on and ValueScope the scope its names resolve in. ValueIsDefault and
+	// ValueIsInitial are the `default` and the `:=` of its operator.
+	Value          *ExprRef   `json:"value,omitempty"`
+	ValueElement   ElementRef `json:"valueElement,omitempty"`
+	ValueScope     ScopeRef   `json:"valueScope,omitempty"`
+	ValueIsDefault bool       `json:"valueIsDefault,omitempty"`
+	ValueIsInitial bool       `json:"valueIsInitial,omitempty"`
+	HoldsSet       bool       `json:"holdsSet,omitempty"`
+	Unique         bool       `json:"unique,omitempty"`
 	// YieldsToBinding says the value holds unless a holder of the object binds the feature.
 	YieldsToBinding bool `json:"yieldsToBinding,omitempty"`
 }

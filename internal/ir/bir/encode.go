@@ -410,17 +410,8 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 			return err
 		}
 	case *ShapeFeature:
-		switch rec.ValueKind {
-		case ValueBinding, ValueInitial, ValueDefault:
-			if rec.Value == nil {
-				return fmt.Errorf("%w: %s.valueKind without a value", ErrMalformed, path)
-			}
-		case "":
-			if rec.Value != nil {
-				return fmt.Errorf("%w: %s.value without a valueKind", ErrMalformed, path)
-			}
-		default:
-			return fmt.Errorf("%w: %s.valueKind %q", ErrMalformed, path, rec.ValueKind)
+		if rec.Value == nil && (rec.ValueIsDefault || rec.ValueIsInitial || rec.ValueElement != 0 || rec.ValueScope != 0) {
+			return fmt.Errorf("%w: %s says how a value is written and has none", ErrMalformed, path)
 		}
 	case *Behavior:
 		for i, count := range rec.NodeCounts {

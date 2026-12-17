@@ -1825,14 +1825,13 @@
           "$ref": "#/$defs/elementRef",
           "description": "The feature the value was written on."
         },
-        "valueKind": {
-          "description": "How the value was written: a `binding` (`=`) the feature holds at all times, an `initial` value (`:=`), or a `default` it holds unless one is given it.",
-          "enum": [
-            "binding",
-            "initial",
-            "default"
-          ],
-          "type": "string"
+        "valueIsDefault": {
+          "description": "The value was written with `default`: the feature holds it unless one is given it.",
+          "type": "boolean"
+        },
+        "valueIsInitial": {
+          "description": "The value was written with `:=`: the feature holds it at the start and may be assigned; without it the value is a binding (`=`) that holds at all times.",
+          "type": "boolean"
         },
         "valueScope": {
           "$ref": "#/$defs/scopeRef",
