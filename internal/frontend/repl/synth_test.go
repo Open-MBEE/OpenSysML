@@ -403,3 +403,18 @@ func TestConfigureReadsQuotedNamesBack(t *testing.T) {
 	chosen := run(t, s, "%configure 'Cfg Space'::fam::sel engine=e6 trans=man")
 	wants(t, chosen, "✗ the chosen variants are not consistent with Constraint sel", "In the conflict:")
 }
+
+func TestSolveRoundedProducts(t *testing.T) {
+	requireSolver(t)
+	s := checkSession(t, `package P {
+        private import ScalarValues::*;
+        attribute x : Real[1] = 1.0;
+        attribute i : Integer[1];
+        constraint products { x * i != i * x }
+        constraint quotient { x / 2.0e308 == 0.0 }
+    }`)
+	got := run(t, s, "%solve products")
+	wants(t, got, "has no values consistent with")
+	rejects(t, got, "no values decided either way")
+	wants(t, run(t, s, "%solve quotient"), "no values decided either way")
+}

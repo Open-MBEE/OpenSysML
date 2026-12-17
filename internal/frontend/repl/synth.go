@@ -136,7 +136,7 @@ func synthesisReport(name string, q *solve.Query, solved analysis.Evaluation, un
 // roundedNoValuesReport downgrades a no-values verdict about conditions the
 // evaluator rounds: exact-real unsatisfiability does not decide its arithmetic.
 func roundedNoValuesReport(name, subject string, result *solve.Result, q *solve.Query) (SolveReport, bool) {
-	if !q.Rounded() {
+	if !q.Rounded() || result.RoundingProved {
 		return SolveReport{}, false
 	}
 	lines := []string{
