@@ -199,12 +199,12 @@ func expressionInvocation(e *ast.InvocationExpr) actionInvocation {
 func invocationArguments(
 	ctx *Context, scope *symbols.Scope, inv actionInvocation, ec *EvalContext,
 ) (map[string]Value, *symbols.Symbol, error) {
-	sym, tied, err := actionCandidates(ctx, scope, inv)
+	named, tied, err := namedActionCandidates(ctx, scope, inv)
 	if err != nil {
 		return nil, nil, err
 	}
 	if inv.expr == nil {
-		return nil, sym, nil
+		return nil, ctx.redefiningAction(inv, named), nil
 	}
 	if inv.expr.Operand != nil && len(inv.named) > 0 {
 		return nil, nil, fmt.Errorf(
@@ -213,16 +213,17 @@ func invocationArguments(
 		)
 	}
 	written := writtenArguments(ec.operandsIn(inv.args, inv.named))
-	if sym == nil {
-		if sym, err = settleAction(ec, inv, tied, written); err != nil {
+	if named == nil {
+		if named, err = settleAction(ec, inv, tied, written); err != nil {
 			return nil, nil, err
 		}
 	}
+	sym := ctx.redefiningAction(inv, named)
 	held, err := ctx.performanceInterface(inv.performed(sym), sym)
 	if err != nil {
 		return nil, nil, err
 	}
-	in, _ := parameterNames(ctx.actionParametersOf(held))
+	in := ctx.positionalInputs(named, sym, held)
 	arguments := make(map[string]Value, len(written))
 	if err := bindArgumentList(ec, inv, held, in, arguments, written); err != nil {
 		return nil, nil, err
@@ -252,7 +253,36 @@ func settleAction(ec *EvalContext, inv actionInvocation, tied []*symbols.Symbol,
 	if sel.Ambiguous || sel.Called() == nil {
 		return nil, ambiguousInvocationError(inv.name(), sel.Tied)
 	}
-	return ec.ctx.redefiningAction(inv, sel.Called()), nil
+	return sel.Called(), nil
+}
+
+// positionalInputs are the input parameters of held, the interface of the action performed
+// in place of named, in the order a call written against named gives its arguments: each
+// input of named by the name of the parameter held has for it, then those held adds.
+func (ctx *Context) positionalInputs(named, performed, held *symbols.Symbol) []string {
+	params := ctx.actionParametersOf(held)
+	in, _ := parameterNames(params)
+	if performed == named {
+		return in
+	}
+	ordered := make([]string, 0, len(in))
+	for _, written := range ctx.actionParametersOf(named) {
+		if written.Direction != ast.DirIn && written.Direction != ast.DirInOut {
+			continue
+		}
+		for _, param := range params {
+			if param.Symbol == written.Symbol || ctx.redefinesTransitively(param.Symbol, written.Symbol) {
+				ordered = append(ordered, param.Name)
+				break
+			}
+		}
+	}
+	for _, name := range in {
+		if !slices.Contains(ordered, name) {
+			ordered = append(ordered, name)
+		}
+	}
+	return ordered
 }
 
 // invokeAction runs the action named by inv to completion as a sub-execution of
@@ -514,9 +544,24 @@ func resolveActionSymbol(
 	return sym, nil
 }
 
-// actionCandidates resolves the action inv names: the one it denotes, or, for a call the
-// checker leaves tied on arguments of unknown type, nil and the tied actions.
+// actionCandidates resolves the action inv performs: the one it denotes, or the one
+// redefining it where it runs (redefiningAction), or, for a call the checker leaves tied
+// on arguments of unknown type, nil and the tied actions.
 func actionCandidates(
+	ctx *Context,
+	scope *symbols.Scope,
+	inv actionInvocation,
+) (*symbols.Symbol, []*symbols.Symbol, error) {
+	named, tied, err := namedActionCandidates(ctx, scope, inv)
+	if named == nil || err != nil {
+		return nil, tied, err
+	}
+	return ctx.redefiningAction(inv, named), nil, nil
+}
+
+// namedActionCandidates resolves the action inv names, as actionCandidates does the one
+// it performs.
+func namedActionCandidates(
 	ctx *Context,
 	scope *symbols.Scope,
 	inv actionInvocation,
@@ -577,7 +622,7 @@ func actionCandidates(
 	if !ctx.model.semantics.Performable(semantics.PerformsAction, sym) {
 		return nil, nil, fmt.Errorf("%w: %s is not an action (%v)", errNotABehavior, name, sym.Kind)
 	}
-	return ctx.redefiningAction(inv, sym), nil, nil
+	return sym, nil, nil
 }
 
 // redefiningAction is the action the types the invocation runs within have in place of

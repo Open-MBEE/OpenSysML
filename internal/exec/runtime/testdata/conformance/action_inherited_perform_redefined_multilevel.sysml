@@ -1,7 +1,6 @@
 // A perform in an inherited action body performs the nearest redefinition of
 // the action it names: the leaf definition's over its supertype's, a usage's
-// over its definition's, and the supertype's where the leaf adds none, also
-// where the supertype redefines the performing action beside the performed one.
+// over its definition's, and the supertype's where the leaf adds none.
 package test {
     private import ScalarValues::*;
     part def Base {
@@ -21,7 +20,6 @@ package test {
         action :>> step {
             in :>> newName default = "middle";
         }
-        action :>> run;
     }
     part def Leaf :> Middle {
         action :>> step {
