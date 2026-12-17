@@ -598,10 +598,13 @@ either: a document `open_document` holds open is read — by the `sysml://worksp
 by every tool — only by the principal that opened it, and another principal reads the file on disk;
 a model the runtime tools parse, and the objects `instantiate` builds in it, are held for the
 principal that asked, so a `modelHash` or an object another principal was answered names nothing.
-The local principal and the holder of the bearer token use the workspace indexed and the runtime
-cache made at start; each principal an authenticator names has the workspace indexed again and a
-runtime cache of `-cache-size` models made for it on its first session, up to 32 such
+The local principal and the holder of the bearer token share one workspace and one runtime
+cache; each principal an authenticator names has a workspace and a runtime cache of
+`-cache-size` models of its own, up to 32 such
 principals, past which a further principal's session is refused (`400`) until the server restarts.
+No workspace is indexed and no standard library loaded until a tool needs it: a principal's first
+workspace call (or resource read) indexes the root for it, and the first runtime call loads the
+library, so a server whose client calls nothing holds neither.
 REPL sessions belong to the **principal** that
 opened them — the identity of the credential, `source:subject`, or the one local principal when the
 server authenticates nobody — so a `session_*` name one client opens is the session every other
