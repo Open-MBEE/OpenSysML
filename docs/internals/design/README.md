@@ -41,6 +41,9 @@ maintainers; the behavior a user sees is [the guide](../../guide/).
 - **[Bounded model checking of behaviors](bounded-model-checking.md)** — a proposal: explore
   every admissible interleaving up to a bound with partial-order reduction, and report the
   requirement violations, deadlocks and schedule-dependent outcomes it finds
+- **[The closed behavior IR's canonical form](behavior-ir-schema.md)** — version 1 of the form
+  a lowered action or state machine is written in, every reference an index into a table of
+  the same document, and what that version does not carry yet
 - **[An embedded target for Class A flight software](embedded-target.md)** — a proposal: a
   closed, serializable behavior IR with a written semantics as the requirement basis, a
   freestanding C profile (no allocation, no recursion, static loop bounds, no extensions,

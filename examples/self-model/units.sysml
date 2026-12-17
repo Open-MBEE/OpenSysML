@@ -44,6 +44,13 @@ package OpenSysMLUnits {
         attribute :>> goPackage = "internal/ir/program";
     }
 
+    part def ClosedBehaviorForm :> CodeUnit {
+        doc /* The closed form of a lowered action or state machine: tables whose every reference is
+         * an index into a table of the same artifact, with its canonical encoding and digest.
+         */
+        attribute :>> goPackage = "internal/ir/bir";
+    }
+
     part def PictureFiles :> CodeUnit {
         doc /* Tells what picture some bytes are and the file name to write them under. */
         attribute :>> goPackage = "internal/ir/imagefile";

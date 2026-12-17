@@ -60,37 +60,21 @@ func (inv actionInvocation) name() string {
 	return inv.target.Text()
 }
 
-// chainedInvocation reads a `part.callee` target: the callee is the chain's last member,
-// performed by the object its operand denotes. A chain naming no member performs nothing.
-func chainedInvocation(chain *ast.FeatureChainExpr, referrer ast.Node) (actionInvocation, bool) {
-	if chain.Member == nil || len(chain.Member.Parts) == 0 {
-		return actionInvocation{}, false
+// callInvocation is a call lowering read from a node or statement as the runtime performs it.
+func callInvocation(call lower.PerformedCall) actionInvocation {
+	if call.Expr != nil {
+		return expressionInvocation(call.Expr)
 	}
-	return actionInvocation{target: chain.Member, chain: chain, referrer: referrer}, true
+	return actionInvocation{target: call.Target, chain: call.Chain, referrer: call.Referrer}
 }
 
-// nestedInvocation reports the action a nested usage performs, if any. A usage
-// that only carries its own body (assignments, sends, accepts) performs nothing.
-// Only typing and reference-subsetting edges name a performed action: the port
-// of `accept msg : T via p` is a via edge, not a reference subsetting. A
-// reference names both the action and its performer, so it wins over a typing
-// that only restates the action's definition.
+// nestedInvocation reports the action a nested usage performs, if any (lower.UsageCall).
 func nestedInvocation(usage *ast.Usage) (actionInvocation, bool) {
-	if invocation := usage.PerformedInvocation(); invocation != nil {
-		return expressionInvocation(invocation), true
+	call, ok := lower.UsageCall(usage)
+	if !ok {
+		return actionInvocation{}, false
 	}
-	if inv, ok := referencedInvocation(usage); ok {
-		return inv, true
-	}
-	for _, rel := range usage.Relationships {
-		if rel.Kind != ast.RelTyping {
-			continue
-		}
-		if target, ok := rel.Target.(*ast.QualifiedName); ok {
-			return actionInvocation{target: target}, true
-		}
-	}
-	return actionInvocation{}, false
+	return callInvocation(call), true
 }
 
 func nestedInvocationInGraph(graph *lower.ActionGraph, usage *ast.Usage) (actionInvocation, bool) {
@@ -162,21 +146,13 @@ func (e *performances) performedStep(graph *lower.ActionGraph, node ast.Node) (*
 	return step, nil
 }
 
-// referencedInvocation reports the action a usage's reference subsetting performs:
-// `perform a;`, or `include uc;`, which includes a use case the way a perform does.
+// referencedInvocation is the action usage names by reference subsetting (lower.ReferencedCall).
 func referencedInvocation(usage *ast.Usage) (actionInvocation, bool) {
-	for _, rel := range usage.Relationships {
-		if !rel.Kind.ReferenceSubsets() {
-			continue
-		}
-		switch target := rel.Target.(type) {
-		case *ast.QualifiedName:
-			return actionInvocation{target: target, referrer: usage}, true
-		case *ast.FeatureChainExpr:
-			return chainedInvocation(target, usage)
-		}
+	call, ok := lower.ReferencedCall(usage)
+	if !ok {
+		return actionInvocation{}, false
 	}
-	return actionInvocation{}, false
+	return callInvocation(call), true
 }
 
 // expressionInvocation reads an invocation expression as the action call it
