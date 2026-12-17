@@ -15,14 +15,21 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
-// refactoringKinds is the refactorings this build plans, which run the model editor.
+// refactoringKinds is the refactorings this build plans, which run the model editor: none
+// where the editor is built without them.
 func refactoringKinds() []protocol.CodeActionKind {
+	if !modeledit.RefactoringsLinked {
+		return nil
+	}
 	return []protocol.CodeActionKind{protocol.CodeActionKindRefactorExtract, protocol.CodeActionKindRefactorInline}
 }
 
 // refactorings offers extracting the usage under the range into a definition, or inlining
 // the definition under it; one the model editor refuses is disabled, with the refusal.
 func (s *Server) refactorings(name string, doc *model.Document, want source.Span, c protocol.CodeActionContext) ([]protocol.CodeAction, error) {
+	if !modeledit.RefactoringsLinked {
+		return nil, nil
+	}
 	sym := s.declarationAt(doc, want)
 	if sym == nil || !sym.Named() {
 		return nil, nil

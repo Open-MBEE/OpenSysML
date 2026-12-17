@@ -216,6 +216,9 @@ func (m Model) refuseRelocation(i int, op Operation, verb, doc string, ref refer
 	}
 }
 
+// RefactoringsLinked reports whether this build links extracting and inlining a definition.
+const RefactoringsLinked = true
+
 // refactorSplices turns an extract or an inline into the byte ranges it rewrites.
 func (m Model) refactorSplices(i int, op Operation) ([]splice, error) {
 	if op.Kind == OpInlineDefinition {

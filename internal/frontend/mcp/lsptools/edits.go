@@ -13,6 +13,7 @@ import (
 	"go.lsp.dev/protocol"
 	"go.lsp.dev/uri"
 
+	modeledit "github.com/Open-MBEE/OpenSysML/internal/check/edit"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/lsp"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/toolkit"
 )
@@ -144,7 +145,7 @@ func registerEdits(s *mcp.Server, h *Host) {
 		Description: "Edit a model by operations on its elements rather than by text: setValue, rename, addMember, addConnection, addSequence (action-body items), delete, move, " +
 			"extractDefinition (a usage becomes a definition of its kind and the usage defined by it), inlineDefinition (its inverse, for a definition only one usage names), " +
 			"and the diagram-layout annotations setLayout, setRoute, setCanvas, setStyle, setNote, setPicture. Targets and owners are qualified names as render_view reports them in nodes[].fqn. " +
-			"Returns the text edits the operations amount to, per document, and the operations refused with why; writes the files only with apply=true.",
+			"Returns the text edits the operations amount to, per document, and the operations refused with why; writes the files only with apply=true." + refactoringsNote(),
 		Annotations: toolkit.Mutating("Apply model edit", false),
 		InputSchema: applyModelEditSchema(),
 	}, writing(h, func(ctx context.Context, _ *mcp.CallToolRequest, in ApplyModelEditInput) (*mcp.CallToolResult, ModelEditResult, error) {
@@ -295,6 +296,15 @@ func applyModelEditSchema() *jsonschema.Schema {
 	root.Properties["operations"].Description = "the operations, applied in order against the document's current text"
 	describe(root.Defs["operation"], operationFieldDescriptions)
 	return root
+}
+
+// refactoringsNote says, in a build whose model editor leaves extracting and inlining a
+// definition out, that the two operations are refused.
+func refactoringsNote() string {
+	if modeledit.RefactoringsLinked {
+		return ""
+	}
+	return " This build leaves out extractDefinition and inlineDefinition, and refuses them."
 }
 
 func describe(s *jsonschema.Schema, descriptions map[string]string) {

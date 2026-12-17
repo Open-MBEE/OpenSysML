@@ -1,4 +1,4 @@
-//go:build !sysml_lsp_core
+//go:build !sysml_lsp_core && !sysml_re && !sysml_norewrite
 
 package lsp
 
