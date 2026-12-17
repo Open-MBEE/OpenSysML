@@ -15,6 +15,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/tests/fixtures"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/birschema"
 )
 
 // closedForm is the canonical form of one behavior of a case, or the error it failed to lower with.
@@ -83,7 +84,8 @@ func closedFormsOf(t *testing.T, conformanceDir, caseName string) []closedForm {
 	return forms
 }
 
-// encodeClosed closes one graph and checks its form decodes to the same form.
+// encodeClosed closes one graph and checks the published schema admits its form and
+// that the form decodes to the same form.
 func encodeClosed(t *testing.T, name string, closed func() (*bir.Artifact, error)) closedForm {
 	t.Helper()
 	art, err := closed()
@@ -95,6 +97,9 @@ func encodeClosed(t *testing.T, name string, closed func() (*bir.Artifact, error
 	if err != nil {
 		t.Errorf("%s: encode: %v", name, err)
 		return closedForm{name: name, fails: err.Error()}
+	}
+	if err := birschema.Validate(form); err != nil {
+		t.Errorf("%s: %v", name, err)
 	}
 	decoded, err := bir.Decode(form)
 	if err != nil {
@@ -113,7 +118,7 @@ func encodeClosed(t *testing.T, name string, closed func() (*bir.Artifact, error
 }
 
 // Two lowerings of every conformance case give each behavior one canonical form, byte
-// for byte, and that form decodes and validates.
+// for byte, and that form validates against the published schema and decodes.
 func TestCanonicalFormDeterministic(t *testing.T) {
 	t.Parallel()
 	conformanceDir := filepath.Join("testdata", "conformance")

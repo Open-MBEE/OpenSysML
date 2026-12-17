@@ -362,11 +362,11 @@ func (c *closer) connections(list []Connection) []bir.Connection {
 			Variation:     conn.Variation,
 			Variant:       conn.Variant,
 			VariationDecl: c.element(conn.VariationDecl),
-			Owner:         "behavior",
+			Owner:         bir.OwnerBehavior,
 			Scope:         c.scope(conn.Scope),
 		}
 		if conn.Owner == OwnerObject {
-			rec.Owner = "object"
+			rec.Owner = bir.OwnerObject
 		}
 		for _, end := range conn.Ends {
 			rec.Ends = append(rec.Ends, bir.ConnectionEnd{
@@ -527,6 +527,12 @@ func (c *closer) call(call PerformedCall, ok bool, scope *symbols.Scope) *bir.Ca
 	return rec
 }
 
+// How an object flow carries its values, as the form spells it.
+const (
+	flowKindStreaming  = "streaming"
+	flowKindSuccession = "succession"
+)
+
 var nodeForms = [...]string{
 	FormInitial:   "initial",
 	FormFinal:     "final",
@@ -585,25 +591,25 @@ func (c *closer) trigger(in closedBody, event ast.Node, id program.ExprID, signa
 		if signal == nil && subsets == nil {
 			return nil
 		}
-		return &bir.Trigger{Kind: "accept", Signal: ast.QualifiedNameText(signal), Subsets: c.tree(subsets, scope)}
+		return &bir.Trigger{Kind: bir.TriggerAccept, Signal: ast.QualifiedNameText(signal), Subsets: c.tree(subsets, scope)}
 	case *ast.AcceptEvent:
-		rec := &bir.Trigger{Kind: "accept", Signal: ast.QualifiedNameText(t.SignalType), Subsets: c.tree(t.Subsets, scope)}
+		rec := &bir.Trigger{Kind: bir.TriggerAccept, Signal: ast.QualifiedNameText(t.SignalType), Subsets: c.tree(t.Subsets, scope)}
 		if t.Payload != nil {
 			rec.Payload, _ = ast.EffectiveName(t.Payload)
 		}
 		return rec
 	case *ast.CallEvent:
-		rec := &bir.Trigger{Kind: "call", Operation: ast.QualifiedNameText(t.Operation)}
+		rec := &bir.Trigger{Kind: bir.TriggerCall, Operation: ast.QualifiedNameText(t.Operation)}
 		for _, parameter := range t.Parameters {
 			rec.Parameters = append(rec.Parameters, parameter.Text)
 		}
 		return rec
 	case *ast.ChangeEvent:
-		return &bir.Trigger{Kind: "change", Expr: c.expr(in, id, t.Condition, scope)}
+		return &bir.Trigger{Kind: bir.TriggerChange, Expr: c.expr(in, id, t.Condition, scope)}
 	case *ast.TimeEvent:
-		kind := "after"
+		kind := bir.TriggerAfter
 		if t.Absolute {
-			kind = "at"
+			kind = bir.TriggerAt
 		}
 		return &bir.Trigger{Kind: kind, Expr: c.expr(in, id, t.Duration, scope)}
 	}
@@ -815,9 +821,9 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 		rec.Edges = append(rec.Edges, out)
 	}
 	for _, flow := range n.flows {
-		kind := "streaming"
+		kind := flowKindStreaming
 		if flow.Kind == FlowSuccession {
-			kind = "succession"
+			kind = flowKindSuccession
 		}
 		rec.Flows = append(rec.Flows, bir.ObjectFlow{
 			Name:       flow.Name,
@@ -859,7 +865,7 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 // acceptTrigger is an accept's trigger with the type and the event feature the record keeps beside it.
 func (c *closer) acceptTrigger(in closedBody, a *Accept) *bir.Trigger {
 	t := c.trigger(in, a.Trigger, a.TriggerExprID, a.SignalType, a.SubsetsEvent, a.Scope)
-	if t == nil || t.Kind != "accept" {
+	if t == nil || t.Kind != bir.TriggerAccept {
 		return t
 	}
 	if t.Signal == "" {
