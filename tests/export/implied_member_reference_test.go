@@ -2,6 +2,7 @@ package export_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -132,6 +133,8 @@ const impliedMemberSubsets = `package P {
 		message m of Fuel from tank to engine {
 			ref q :> payload;
 		}
+		attribute source : ScalarValues::Integer = 1;
+		flow i of Fuel from tank.fuelOut#(i::source) to engine.fuelIn;
 		flow h of Fuel from tank.fuelOut to engine.fuelIn {
 			action a {
 				ref source;
@@ -162,7 +165,7 @@ func TestSubsettingAnImpliedMemberReadsBackFromTheGraph(t *testing.T) {
 		}
 	}
 	// Where a nearer namespace declares the name, the reference is written through the owner.
-	for _, qualified := range []string{"alias outer for h::source;", "viaOwner subsets h::source;", "own subsets source;"} {
+	for _, qualified := range []string{"alias outer for h::source;", "viaOwner subsets h::source;", "own subsets source;", "tank.fuelOut#(i::source)"} {
 		if !strings.Contains(string(back), qualified) {
 			t.Errorf("the notation written from the graph does not state %q:\n%s", qualified, back)
 		}
@@ -213,5 +216,120 @@ func TestATransitionReadsItsImpliedMembersBackByName(t *testing.T) {
 	}
 	if _, err := convert.Convert("m.sysml", back, convert.FormatSysML, convert.FormatTurtle); err != nil {
 		t.Errorf("the notation written from the graph does not convert again: %v", err)
+	}
+}
+
+const impliedMemberFlowReads = `package P {
+	item def Fuel {
+		attribute mass : ScalarValues::Integer = 1;
+	}
+	calc def Measure {
+		in x;
+		return : ScalarValues::Integer = 1;
+	}
+	part def Vehicle {
+		part tank {
+			out item fuelOut : Fuel [2];
+		}
+		part engine {
+			in item fuelIn : Fuel [2];
+		}
+		attribute source : ScalarValues::Integer = 1;
+		attribute payload : ScalarValues::Integer = 1;
+		%s
+	}
+}
+`
+
+const impliedMemberTransitionReads = `package P {
+	attribute def Go;
+	attribute transitionLinkSource : ScalarValues::Integer = 1;
+	state def Drive {
+		attribute transitionLink : ScalarValues::Integer = 1;
+		state idle;
+		state moving;
+		%s
+	}
+}
+`
+
+// Wherever a model reads a feature a flow, message or transition implies — from the owner's body,
+// a body nested in it, its ends, its guard or effect, or outside it, beside another feature of the
+// same name — the notation written from the graph alone reads back to the same graph.
+func TestEveryReadOfAnImpliedMemberReadsBackToTheSameGraph(t *testing.T) {
+	t.Parallel()
+	const ends = "from tank.fuelOut to engine.fuelIn"
+	cases := []struct{ name, model, members string }{
+		{"flow body", impliedMemberFlowReads, "flow f of Fuel " + ends + " { ref s :> source; ref g :> target; ref r :> payload; ref q :> f::source; }"},
+		{"unnamed flow body", impliedMemberFlowReads, "flow of Fuel " + ends + " { ref s :> source; ref g :> target; ref r :> payload; }"},
+		{"flow body without a payload", impliedMemberFlowReads, "flow f " + ends + " { ref s :> source; ref r :> payload; }"},
+		{"flow body reading the enclosing names", impliedMemberFlowReads, "flow f of Fuel " + ends + " { ref s :> Vehicle::source; ref r :> Vehicle::payload; }"},
+		{"flow body values", impliedMemberFlowReads, "flow f of Fuel " + ends + " { ref x = source; ref y = payload; attribute n = Vehicle::source + 1; }"},
+		{"succession flow body", impliedMemberFlowReads, "succession flow sf of Fuel " + ends + " { ref s :> source; ref r :> payload; }"},
+		{"message body", impliedMemberFlowReads, "message m of Fuel from tank to engine { ref q :> payload; }"},
+		{"unnamed message body", impliedMemberFlowReads, "message of Fuel from tank to engine { ref q :> payload; }"},
+		{"flow end index through the flow", impliedMemberFlowReads, "flow f of Fuel from tank.fuelOut#(f::source) to engine.fuelIn#(f::target);"},
+		{"flow end index by the enclosing name", impliedMemberFlowReads, "flow f of Fuel from tank.fuelOut#(source) to engine.fuelIn;"},
+		{"nested body", impliedMemberFlowReads, "flow h of Fuel " + ends + " { action a { action b { ref v :> source; ref p :> payload; } } }"},
+		{"nested body declaring the name", impliedMemberFlowReads, "flow h of Fuel " + ends + " { action a { ref source; alias outer for h::source; ref v :> h::source; ref own :> source; ref t :> target; } }"},
+		{"body nested under one declaring the name", impliedMemberFlowReads, "flow h of Fuel " + ends + " { action a { ref source; action b { ref v :> h::source; ref w :> source; } } }"},
+		{"nested body values", impliedMemberFlowReads, "flow f of Fuel " + ends + " { action a { attribute source : ScalarValues::Integer = 2; attribute n = source + 1; ref o = f::source; } }"},
+		{"unnamed flow nested body", impliedMemberFlowReads, "flow of Fuel " + ends + " { action a { ref target; ref v :> source; } }"},
+		{"sibling flows", impliedMemberFlowReads, "flow f of Fuel " + ends + "; flow g of Fuel " + ends + " { ref o = f.source; ref mine = source; ref own :> source; }"},
+		{"chain outside the flow", impliedMemberFlowReads, "flow f of Fuel " + ends + "; ref x = f.source; ref y = f.payload; ref z = f.target;"},
+		{"longer chain outside the flow", impliedMemberFlowReads, "flow f of Fuel " + ends + "; attribute n = f.payload.mass; attribute k = f.payload.mass + 1;"},
+		{"chain as an argument", impliedMemberFlowReads, "flow f of Fuel " + ends + "; attribute n = Measure(f.payload); constraint { f.source != null }"},
+		{"chain in a body declaring the name", impliedMemberFlowReads, "flow f of Fuel " + ends + "; action a { ref source; ref o = f.source; ref p = f.payload; }"},
+		{"chain outside the message", impliedMemberFlowReads, "message m of Fuel from tank to engine; ref y = m.payload;"},
+		{"chain outside the succession flow", impliedMemberFlowReads, "succession flow sf of Fuel " + ends + "; ref y = sf.payload; ref x = sf.source;"},
+		{"alias outside the flow", impliedMemberFlowReads, "flow f of Fuel " + ends + "; alias fs for f::source;"},
+		{"unnamed transition guard", impliedMemberTransitionReads, "transition first idle accept Go if transitionLinkSource != null then moving;"},
+		{"transition guard", impliedMemberTransitionReads, "transition t first idle accept Go if transitionLinkSource != null and transitionLink != null then moving;"},
+		{"transition guard reading the enclosing names", impliedMemberTransitionReads, "transition t first idle accept Go if Drive::transitionLink == 1 and P::transitionLinkSource == 1 then moving;"},
+		{"two transition guards", impliedMemberTransitionReads, "transition t first idle accept Go if transitionLinkSource != null then moving; transition u first moving accept Go if transitionLinkSource != null then idle;"},
+		{"transition effect", impliedMemberTransitionReads, "transition t first idle accept Go do action { ref l :> transitionLink; ref s :> transitionLinkSource; attribute n = transitionLinkSource; } then moving;"},
+		{"unnamed transition effect", impliedMemberTransitionReads, "transition first idle accept Go do action { ref l :> transitionLink; ref v = transitionLink; } then moving;"},
+		{"transition effect declaring the name", impliedMemberTransitionReads, "transition t first idle accept Go do action { action b { ref transitionLink; ref l :> t::transitionLink; ref m :> transitionLink; } } then moving;"},
+		{"transition effect reading the enclosing names", impliedMemberTransitionReads, "transition t first idle accept Go do action { attribute n = Drive::transitionLink + P::transitionLinkSource; } then moving;"},
+		{"chain outside the transition", impliedMemberTransitionReads, "transition t first idle accept Go then moving; ref x = t.transitionLinkSource; ref y = t.transitionLink;"},
+		{"chain in another transition's guard", impliedMemberTransitionReads, "transition t first idle accept Go then moving; transition u first moving accept Go if t.transitionLink != null then idle;"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			model := fmt.Sprintf(tc.model, strings.ReplaceAll(tc.members, "; ", ";\n\t\t"))
+			structural := func(name string, text []byte) []byte {
+				t.Helper()
+				turtle, err := convert.Convert(name, text, convert.FormatSysML, convert.FormatTurtle)
+				if err != nil {
+					t.Fatalf("%s to turtle: %v", name, err)
+				}
+				// What follows a declaration on its line is layout, as its text is.
+				return withoutTriples(t, withoutTriples(t, turtle, "sysx:sourceText"), "sysx:sourceTail")
+			}
+			graph := structural("m.sysml", []byte(model))
+			back, err := convert.Convert("m.ttl", graph, convert.FormatTurtle, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("back to notation: %v", err)
+			}
+			if again := structural("back.sysml", back); string(again) != string(graph) {
+				t.Errorf("the notation written from the graph reads back to another graph:\n%s", back)
+			}
+			interchange, err := convert.Convert("m.sysml", []byte(model), convert.FormatSysML, convert.FormatAPIJSON)
+			if err != nil {
+				t.Fatalf("to api-json: %v", err)
+			}
+			fromJSON, err := convert.Convert("m.json", interchange, convert.FormatAPIJSON, convert.FormatSysML)
+			if err != nil {
+				t.Fatalf("api-json back to notation: %v", err)
+			}
+			again, err := convert.Convert("back.sysml", fromJSON, convert.FormatSysML, convert.FormatAPIJSON)
+			if err != nil {
+				t.Fatalf("to api-json again: %v", err)
+			}
+			if string(again) != string(interchange) {
+				t.Errorf("the notation written from api-json reads back to another document:\n%s", fromJSON)
+			}
+		})
 	}
 }

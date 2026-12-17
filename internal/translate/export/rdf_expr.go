@@ -1510,6 +1510,10 @@ func (d *decoder) noteSegment(node rdf.Term, parents map[string][]rdf.Term) erro
 			// The chain a feature chain expression owns is noted as the chain it is.
 			return err
 		}
+		if _, implied := d.impliedMemberName(object); implied {
+			// A member its owner's notation implies is written by its name alone.
+			return nil
+		}
 		target, name, err := d.namedMember(object)
 		if err != nil {
 			return err
@@ -1646,6 +1650,10 @@ func (d *decoder) segmentName(chain, term rdf.Term, in *element) (string, error)
 // segmentNameAfter is segmentName for a segment read after the element operand names, with
 // the element the segment reaches, which the segment after it is read in.
 func (d *decoder) segmentNameAfter(operand string, term rdf.Term, in *element) (text, reached string, err error) {
+	if implied, ok := d.impliedMemberName(term); ok {
+		// A member its owner's notation implies is written by its name alone.
+		return nameText(implied), "", nil
+	}
 	target, name, err := d.namedMember(term)
 	if err != nil {
 		return "", "", err
@@ -2625,6 +2633,10 @@ func (d *decoder) chainLinkName(term rdf.Term, operand string, in *element) (str
 			return term.Value, "", nil
 		}
 		return qualifiedNameText(term.Value), "", nil
+	}
+	if implied, ok := d.impliedMemberName(term); ok {
+		// A member its owner's notation implies is written by its name alone.
+		return nameText(implied), "", nil
 	}
 	target, name, err := d.namedMember(term)
 	if err != nil {
