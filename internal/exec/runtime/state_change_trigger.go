@@ -10,7 +10,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // changeWait is one change condition the active configuration is waiting on: the
@@ -230,14 +229,13 @@ func (e *StateExecutor) observeChangeConditions(poll *changePoll) error {
 			transitions := e.transitionsFrom(program.StateVertex(source))
 			decided := false
 			for i, trans := range transitions {
-				changeEvent, ok := trans.Trigger.(*ast.ChangeEvent)
-				if !ok {
+				if trans.Awaits.Kind != lower.TriggerChange {
 					continue
 				}
 				if _, seen := poll.condition[trans]; seen {
 					continue
 				}
-				holds, unvalued, err := e.changeConditionHolds(changeEvent, trans)
+				holds, unvalued, err := e.changeConditionHolds(trans)
 				if err != nil {
 					return fmt.Errorf("state %s: %w", e.nameOfState(source), err)
 				}
@@ -309,14 +307,14 @@ func (e *StateExecutor) probeChangeGuard(poll *changePoll, state program.StateID
 
 // changeConditionHolds evaluates one change condition in the scope the transition was
 // written in; a read of an unvalued feature gives it no result, so it has not become true.
-func (e *StateExecutor) changeConditionHolds(changeEvent *ast.ChangeEvent, trans *lower.Transition) (holds bool, unvalued, err error) {
+func (e *StateExecutor) changeConditionHolds(trans *lower.Transition) (holds bool, unvalued, err error) {
 	if e.changeEvaluating {
 		return false, nil, fmt.Errorf("change condition evaluation is reentrant")
 	}
 	e.changeEvaluating = true
 	defer func() { e.changeEvaluating = false }()
 	endRead := e.ctx.beginChangeRead()
-	holds, err = e.ctx.guardUnderStatementOrders(changeEvent.Condition, e.ctx.enclosingExecutorStep(), trans.Scope, func() (bool, error) {
+	holds, err = e.ctx.guardUnderStatementOrders(treeOf(e.graph.Exprs, trans.TriggerExprID), e.ctx.enclosingExecutorStep(), trans.Scope, func() (bool, error) {
 		condVal, err := e.evalStepOf(trans.SourceRef.State(), trans.TriggerExprID, trans.Scope)
 		if err != nil {
 			return false, fmt.Errorf("eval change condition: %w", err)
@@ -382,8 +380,7 @@ func (e *StateExecutor) observeChangedValue(relevant func([]*FeatureValue) bool)
 	seen := make(map[*lower.Transition]bool)
 	observe := func(source program.StateID, previouslyWatched bool) {
 		for _, trans := range e.transitionsFrom(program.StateVertex(source)) {
-			changeEvent, ok := trans.Trigger.(*ast.ChangeEvent)
-			if !ok || seen[trans] {
+			if trans.Awaits.Kind != lower.TriggerChange || seen[trans] {
 				continue
 			}
 			seen[trans] = true
@@ -397,7 +394,7 @@ func (e *StateExecutor) observeChangedValue(relevant func([]*FeatureValue) bool)
 			}
 			var holds bool
 			var err error
-			e.preview(func() { holds, _, err = e.changeConditionHolds(changeEvent, trans) })
+			e.preview(func() { holds, _, err = e.changeConditionHolds(trans) })
 			if err != nil {
 				continue
 			}

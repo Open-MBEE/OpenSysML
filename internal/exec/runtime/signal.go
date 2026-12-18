@@ -2095,14 +2095,7 @@ func (e *EvalContext) constructorLabel(scope *symbols.Scope, signal *symbols.Sym
 	return name, nil
 }
 
-// triggerName describes a transition's trigger for traces. Traces are compared
-// against goldens, so the text has to be stable: printing the trigger node
-// itself emits a pointer address.
-func triggerName(trigger ast.Node) string {
-	return lower.TriggerName(trigger)
-}
-
-// eventName names a dispatched occurrence as triggerName names the triggers it
+// eventName names a dispatched occurrence as lower.TriggerName names the triggers it
 // matches, from the occurrence itself so the name is the same whichever took it.
 // A message sent from an event feature is that feature's occurrence, named as
 // the accept subsetting it is written, so same-typed events stay apart.

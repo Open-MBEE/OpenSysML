@@ -20,7 +20,7 @@ type futureFootprints struct {
 	ctx       *Context
 	now       float64
 	nodes     map[futureKey]lower.Footprint
-	ends      map[*ast.TimeEvent]bool
+	ends      map[ast.Node]bool
 	machines  map[*lower.StateGraph]lower.Footprint
 	executors map[clockWaiter]lower.Footprint
 	gated     bool
@@ -59,25 +59,25 @@ func (f *futureFootprints) at() {
 	}
 	f.now = f.ctx.clock.now
 	f.nodes = make(map[futureKey]lower.Footprint)
-	f.ends = make(map[*ast.TimeEvent]bool)
+	f.ends = make(map[ast.Node]bool)
 }
 
-// endsInstant reports whether waiting on trigger provably outlasts this instant:
-// a literal delay whose wait comes due after now. Anything else may not.
-func (f *futureFootprints) endsInstant(trigger ast.Node, what string, scope *symbols.Scope) bool {
-	t, literal := lower.InstantDelay(trigger)
-	if !literal {
+// endsInstant reports whether waiting on what awaits states provably outlasts this
+// instant: a relative delay, written at delay as a literal, whose wait comes due
+// after now. Anything else may not.
+func (f *futureFootprints) endsInstant(awaits lower.Awaited, delay ast.Node, scope *symbols.Scope) bool {
+	if awaits.Kind != lower.TriggerAfter || delay == nil {
 		return false
 	}
-	if ends, ok := f.ends[t]; ok {
+	if ends, ok := f.ends[delay]; ok {
 		return ends
 	}
-	ends := false
-	if magnitude, ok := f.ctx.literalDelay(scope, t.Duration); ok {
-		due, err := f.ctx.dueInstant(t, Value{Kind: ValConst, Const: semantics.Value{Kind: semantics.ValReal, Real: magnitude}}, what)
+	what, ends := awaits.Text, false
+	if magnitude, ok := f.ctx.literalDelay(scope, delay); ok {
+		due, err := f.ctx.dueInstant(false, Value{Kind: ValConst, Const: semantics.Value{Kind: semantics.ValReal, Real: magnitude}}, what)
 		ends = err == nil && due > f.ctx.clock.now
 	}
-	f.ends[t] = ends
+	f.ends[delay] = ends
 	return ends
 }
 
@@ -251,7 +251,7 @@ func (f *futureFootprints) waitEndsInstant(graph *lower.ActionGraph, n program.N
 	if scope == nil {
 		scope = graph.Scope
 	}
-	return f.endsInstant(accept.Trigger, accept.Awaits.Text, scope)
+	return f.endsInstant(accept.Awaits, treeOf(graph.Exprs, accept.TriggerExprID), scope)
 }
 
 // machineFuture is what the machine may still touch at this instant: the
@@ -296,7 +296,7 @@ func (f *futureFootprints) machineParts(e *StateExecutor, parts []lower.Footprin
 		}
 		seen[state] = true
 		for _, trans := range e.transitionsFrom(program.StateVertex(state)) {
-			if !(active[state] && timerDue) && f.endsInstant(trans.Trigger, trans.Awaits.Text, trans.Scope) || f.cannotFire(e, trans) {
+			if !(active[state] && timerDue) && f.endsInstant(trans.Awaits, treeOf(e.graph.Exprs, trans.TriggerExprID), trans.Scope) || f.cannotFire(e, trans) {
 				continue
 			}
 			step, ok := steps[trans]

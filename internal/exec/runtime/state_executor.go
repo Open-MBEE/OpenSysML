@@ -1051,17 +1051,15 @@ func (e *StateExecutor) scheduleTimeTransitions(state program.StateID) error {
 		if first.Awaits.Kind == lower.TriggerNone {
 			continue // a completion transition, scheduled once the do behavior ends
 		}
-		timeEvent, ok := first.Trigger.(*ast.TimeEvent)
-		if !ok {
+		if !first.Awaits.Kind.Timed() {
 			continue
 		}
 		for _, index := range group {
 			trans := transitions[index]
-			member, _ := trans.Trigger.(*ast.TimeEvent)
-			if member == nil {
+			if !trans.Awaits.Kind.Timed() {
 				continue
 			}
-			if err := e.checkTimeTriggerType(trans, member); err != nil {
+			if err := e.checkTimeTriggerType(trans); err != nil {
 				return err
 			}
 		}
@@ -1071,7 +1069,7 @@ func (e *StateExecutor) scheduleTimeTransitions(state program.StateID) error {
 		if err != nil {
 			return fmt.Errorf("eval time duration: %w", err)
 		}
-		due, err := e.ctx.dueInstant(timeEvent, durationVal, "time duration")
+		due, err := e.ctx.dueInstant(first.Awaits.Kind == lower.TriggerAt, durationVal, "time duration")
 		if err != nil {
 			return err
 		}
@@ -1093,11 +1091,11 @@ func (e *StateExecutor) scheduleTimeTransitions(state program.StateID) error {
 
 // checkTimeTriggerType refuses, before evaluating it, the trigger argument
 // validation refuses. The verdict is static, so it is judged once per transition.
-func (e *StateExecutor) checkTimeTriggerType(trans *lower.Transition, t *ast.TimeEvent) error {
+func (e *StateExecutor) checkTimeTriggerType(trans *lower.Transition) error {
 	if err, ok := e.timeTriggerVerdict[e.transID(trans)]; ok {
 		return err
 	}
-	err := e.ctx.judgeTimeTriggerType(trans.Scope, t)
+	err := e.ctx.judgeTimeTriggerType(trans.Scope, treeOf(e.graph.Exprs, trans.TriggerExprID), trans.Awaits.Kind == lower.TriggerAt)
 	e.timeTriggerVerdict[e.transID(trans)] = err
 	return err
 }
@@ -2860,11 +2858,11 @@ func (e *StateExecutor) terminateMachine(fromName string, trans *lower.Transitio
 	name, _ := ast.EffectiveName(stop)
 	e.ctx.noteTransitionTaken(e.self, e.stateMachine, []string{fromName}, []string{name}, trans)
 	if e.trace() != nil {
-		var trigger ast.Node
+		event := ""
 		if trans != nil {
-			trigger = trans.Trigger
+			event = trans.Awaits.Name
 		}
-		e.trace().RecordStateTransition(e.traceOrigin(), fromName, name, triggerName(trigger))
+		e.trace().RecordStateTransition(e.traceOrigin(), fromName, name, event)
 	}
 	abandoned := e.abandonMachine()
 	if e.trace() != nil {

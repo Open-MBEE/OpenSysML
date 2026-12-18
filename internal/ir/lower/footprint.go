@@ -1239,24 +1239,6 @@ func (b *footprintBuilder) flow(graph *ActionGraph, seen map[*ActionGraph]bool) 
 	}
 }
 
-// InstantDelay is the time event of an accept or transition trigger that may end
-// the instant: a relative delay written as a number, with or without a unit.
-func InstantDelay(trigger ast.Node) (*ast.TimeEvent, bool) {
-	t, ok := trigger.(*ast.TimeEvent)
-	if !ok || t.Absolute {
-		return nil, false
-	}
-	duration := t.Duration
-	if ix, quantity := duration.(*ast.IndexExpr); quantity && ix.Bracket {
-		duration = ix.Operand
-	}
-	switch duration.(type) {
-	case *ast.LiteralInteger, *ast.LiteralReal:
-		return t, true
-	}
-	return nil, false
-}
-
 func (b *footprintBuilder) merge(other Footprint) {
 	for _, p := range other.Reads {
 		b.read(p)

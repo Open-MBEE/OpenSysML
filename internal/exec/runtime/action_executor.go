@@ -3278,11 +3278,11 @@ func (e *ActionExecutor) triggerReady(token *Token, accept lower.Accept) (bool, 
 // on the context's clock and holds once the clock has reached its instant.
 func (e *ActionExecutor) triggerHolds(token *Token, accept lower.Accept) (bool, error) {
 	frame := token.frame
-	switch t := accept.Trigger.(type) {
-	case *ast.ChangeEvent:
+	switch kind := accept.Awaits.Kind; kind {
+	case lower.TriggerChange:
 		ec := e.evalContextFor(frame, frame.graph.Scope).reading(frame.graph.Exprs)
 		defer ec.beginStep()()
-		return e.ctx.guardUnderStatementOrders(t.Condition, e.stepCount+1, frame.graph.Scope, func() (bool, error) {
+		return e.ctx.guardUnderStatementOrders(treeOf(frame.graph.Exprs, accept.TriggerExprID), e.stepCount+1, frame.graph.Scope, func() (bool, error) {
 			result, err := ec.evalPayload(accept.TriggerExprID)
 			if err != nil {
 				return false, fmt.Errorf("eval accept condition: %w", err)
@@ -3293,11 +3293,11 @@ func (e *ActionExecutor) triggerHolds(token *Token, accept lower.Accept) (bool, 
 			}
 			return result.Const.Bool, nil
 		})
-	case *ast.TimeEvent:
+	case lower.TriggerAfter, lower.TriggerAt:
 		if token.Wait != nil && token.Wait.Timed {
 			return e.ctx.clock.now >= token.Wait.Due, nil
 		}
-		if err := e.ctx.judgeTimeTriggerType(frame.graph.Scope, t); err != nil {
+		if err := e.ctx.judgeTimeTriggerType(frame.graph.Scope, treeOf(frame.graph.Exprs, accept.TriggerExprID), kind == lower.TriggerAt); err != nil {
 			return false, err
 		}
 		ec := e.evalContextFor(frame, frame.graph.Scope).reading(frame.graph.Exprs)
@@ -3306,7 +3306,7 @@ func (e *ActionExecutor) triggerHolds(token *Token, accept lower.Accept) (bool, 
 		if err != nil {
 			return false, fmt.Errorf("eval %s: %w", accept.Awaits.Text, err)
 		}
-		due, err := e.ctx.dueInstant(t, val, accept.Awaits.Text)
+		due, err := e.ctx.dueInstant(kind == lower.TriggerAt, val, accept.Awaits.Text)
 		if err != nil {
 			return false, err
 		}
