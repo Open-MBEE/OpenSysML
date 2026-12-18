@@ -336,7 +336,7 @@ var closedFields = map[string]fieldDisposition{
 	"Connection.Scope":                  fieldClosed,
 	"ConnectionEnd.Path":                fieldClosed,
 	"ConnectionEnd.target":              fieldTree,
-	"ConnectionEnd.Index":               fieldTree,
+	"ConnectionEnd.index":               fieldTree,
 	"ExprTable.entries":                 fieldClosed,
 	"ExprTable.resolver":                fieldWorking,
 	"ExprTable.interned":                fieldWorking,
@@ -507,7 +507,6 @@ var treeHandlesRead = map[string]bool{
 	"Binding.Multiplicity":    true,
 	"BindingEnd.Multiplicity": true,
 	"Hop.Anonymous":           true,
-	"ConnectionEnd.Index":     true,
 	"ExprEntry.Tree":          true,
 	"EntryTransition.Decl":    true,
 }
