@@ -888,10 +888,8 @@ func (f Feature) Output() bool {
 	return f.Direction == ast.DirOut || f.IsResult
 }
 
-// PinBinding is a binding connector with an end at pin Pin of Node — or, where Path
-// is set, of the node Path reaches under it through the flows each owns (`leg.inner.v`:
-// Node leg, Path [inner], Pin v). Other is the other end as written; otherNode,
-// OtherPath and OtherPin name the node pin it addresses, if any.
+// PinBinding is a binding connector with an end at a pin of a node, or of the node its path
+// reaches under that one (`leg.inner.v`: node leg, path [inner], pin v); the Other fields are its other end.
 type PinBinding struct {
 	Node  ast.Node
 	Path  []ast.Node
