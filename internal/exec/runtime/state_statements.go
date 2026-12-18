@@ -569,13 +569,22 @@ func (h *stateStmtHost) materializeOccurrence() (*Instance, error) {
 // acceptReturn rejects a `return`: a state behavior computes no result.
 // statementOrder is how stmts may be ordered where the schedule picks it: an inline
 // body's statements are subactions of the behavior's performance no succession orders.
-func (h *stateStmtHost) statementFootprint(stmts []lower.Statement, i int) lower.Footprint {
-	return h.perfs.statementOrder(h.flow.graph, h.behavior.Scope, h.behavior.Node, stmts).Footprint(i)
+func (h *stateStmtHost) statementFootprint(at flowNode, stmts []lower.Statement, i int) lower.Footprint {
+	return h.orderOf(at, stmts).Footprint(i)
 }
 
-func (h *stateStmtHost) statementOrder(stmts []lower.Statement) *lower.StatementOrder {
+func (h *stateStmtHost) statementOrder(at flowNode, stmts []lower.Statement) *lower.StatementOrder {
 	if len(stmts) < 2 || !h.exec.ctx.scheduling().ordersStatements() || h.ordered(stmts) {
 		return nil
+	}
+	return h.orderOf(at, stmts)
+}
+
+// orderOf is the order of stmts: statements of the flow node at where one runs in
+// place, else of the behavior's body or a block within it.
+func (h *stateStmtHost) orderOf(at flowNode, stmts []lower.Statement) *lower.StatementOrder {
+	if at.graph != nil {
+		return h.perfs.ctx.model.flowNodeStatementOrder(at, h.flow.graph, stmts)
 	}
 	return h.perfs.statementOrder(h.flow.graph, h.behavior.Scope, h.behavior.Node, stmts)
 }

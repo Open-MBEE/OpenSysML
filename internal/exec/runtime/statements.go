@@ -407,8 +407,9 @@ type stmtHost interface {
 	// the body merely holds.
 	declaredOutput(name string) bool
 	// statementOrder is how stmts, the host's body or a block in it, may be
-	// ordered under the run's schedule; nil keeps declaration order.
-	statementOrder(stmts []lower.Statement) *lower.StatementOrder
+	// ordered under the run's schedule; nil keeps declaration order. They are
+	// statements of the flow node at where the engine runs one in place.
+	statementOrder(at flowNode, stmts []lower.Statement) *lower.StatementOrder
 	// orderStep is the step a statement order is chosen in, as the run's other
 	// choices of the step name it.
 	orderStep() int
@@ -417,7 +418,7 @@ type stmtHost interface {
 	yieldsBetweenStatements() bool
 	// statementFootprint is what statement i of stmts touches, for the marks of
 	// the run's values (order_marks.go); the zero footprint where none is kept.
-	statementFootprint(stmts []lower.Statement, i int) lower.Footprint
+	statementFootprint(at flowNode, stmts []lower.Statement, i int) lower.Footprint
 	// acceptReturn takes the value a `return` yields.
 	acceptReturn(value Value, s lower.Return) error
 	// effect states an effect on the world outside the body, over engine's values.
@@ -474,6 +475,25 @@ type stmtEngine struct {
 	exprs *lower.ExprTable
 	// modelRead marks the body of a calc a model-level expression invokes (EvalContext.modelRead).
 	modelRead bool
+	// at is the flow node whose statements the engine is running in place, the
+	// zero node while it runs the host's own body.
+	at flowNode
+}
+
+// flowNode is a node of a flow the engine walks in the host's performance — the
+// flow of a block, or of a node of one — whose statements run in place: what
+// they touch is worked out in that flow, whose nodes hold the pins they name.
+type flowNode struct {
+	graph *lower.ActionGraph
+	node  ast.Node
+}
+
+// runNode runs stmts, the statements of node in graph, in place.
+func (e *stmtEngine) runNode(graph *lower.ActionGraph, node ast.Node, stmts []lower.Statement) (stmtFlow, error) {
+	outer := e.at
+	e.at = flowNode{graph: graph, node: node}
+	defer func() { e.at = outer }()
+	return e.runOf(graph.Exprs, stmts)
 }
 
 // newStmtEngineOver returns an engine running statements against data, which also
@@ -735,7 +755,7 @@ func (e *stmtEngine) runWithOrder(stmts []lower.Statement, explicitOrder *lower.
 		order = f.order
 	}
 	if order == nil {
-		order = e.host.statementOrder(stmts)
+		order = e.host.statementOrder(e.at, stmts)
 	}
 	if !resumed {
 		f = &stmtListFrame{}
@@ -774,7 +794,7 @@ func (e *stmtEngine) runWithOrder(stmts []lower.Statement, explicitOrder *lower.
 func (e *stmtEngine) runUnordered(stmts []lower.Statement, f *stmtListFrame, resumed bool) (flow stmtFlow, err error) {
 	order := f.order
 	if order == nil {
-		order = e.host.statementOrder(stmts)
+		order = e.host.statementOrder(e.at, stmts)
 	}
 	var level *listLevel
 	if e.host.yieldsBetweenStatements() {
@@ -952,7 +972,7 @@ func (e *stmtEngine) statement(stmts []lower.Statement, i int, f *stmtListFrame,
 		return flow, err
 	}
 	if _, assigns := stmt.(lower.Assign); assigns && err == nil {
-		e.ctx.propagateMarks(e.host.statementFootprint(stmts, i), true)
+		e.ctx.propagateMarks(e.host.statementFootprint(e.at, stmts, i), true)
 	}
 	f.run.elements = f.elements
 	if tr := e.ctx.trace; tr != nil {
@@ -1366,7 +1386,7 @@ func (e *stmtEngine) bodyPerformed() {
 // A node resumed keeps the trace level it opened.
 func (e *stmtEngine) blockNode(graph *lower.ActionGraph, node ast.Node, resumed bool) (stmtFlow, error) {
 	if graph.StatementRun(nodeID(graph, node)) {
-		return e.runOf(graph.Exprs, graph.BodyOf(nodeID(graph, node)))
+		return e.runNode(graph, node, graph.BodyOf(nodeID(graph, node)))
 	}
 	traced := false
 	if tr := e.ctx.trace; tr != nil {
@@ -1382,7 +1402,7 @@ func (e *stmtEngine) blockNode(graph *lower.ActionGraph, node ast.Node, resumed 
 	if usage, ok := node.(*ast.Usage); ok {
 		flow, err = e.host.performNode(e, graph, usage)
 	} else {
-		flow, err = e.runOf(graph.Exprs, graph.BodyOf(nodeID(graph, node)))
+		flow, err = e.runNode(graph, node, graph.BodyOf(nodeID(graph, node)))
 	}
 	if traced && !paused(err) {
 		e.ctx.trace.endStatement()
