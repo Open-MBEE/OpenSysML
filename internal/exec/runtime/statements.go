@@ -406,9 +406,8 @@ type stmtHost interface {
 	// assignment binds that output for this activation rather than writing a value
 	// the body merely holds.
 	declaredOutput(name string) bool
-	// statementOrder is how stmts, the host's body or a block in it, may be
-	// ordered under the run's schedule; nil keeps declaration order. They are
-	// statements of the flow node at where the engine runs one in place.
+	// statementOrder is how stmts, the host's body, a block in it or the statements of the flow node at,
+	// may be ordered under the run's schedule; nil keeps declaration order.
 	statementOrder(at flowNode, stmts []lower.Statement) *lower.StatementOrder
 	// orderStep is the step a statement order is chosen in, as the run's other
 	// choices of the step name it.
@@ -480,9 +479,8 @@ type stmtEngine struct {
 	at flowNode
 }
 
-// flowNode is a node of a flow the engine walks in the host's performance — the
-// flow of a block, or of a node of one — whose statements run in place: what
-// they touch is worked out in that flow, whose nodes hold the pins they name.
+// flowNode is a node of a block's flow whose statements the engine runs in place:
+// what they touch is worked out in that flow, whose nodes hold the pins they name.
 type flowNode struct {
 	graph *lower.ActionGraph
 	node  ast.Node

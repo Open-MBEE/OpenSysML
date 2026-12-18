@@ -31,14 +31,8 @@ func BodyStatementOrder(graph *ActionGraph, node ast.Node, stmts []Statement) *S
 	return bodyStatementOrder(graph, node, nil, stmts, nil)
 }
 
-// FlowNodeStatementOrder is the order of stmts, statements of node, a node of
-// graph whose statements a performance of a node of host runs in place: graph is
-// the flow of a block of that node's body, or the node's own. A pin is a feature
-// of the node declaring it, featured by that node (KerML 7.3.2.6) and so a value
-// of its performance, and a name resolves in the local scope first (KerML
-// 8.3.2.4.5 resolveLocal), so the statements resolve against graph, whose nodes hold the
-// pins they name, and the features of the nodes of each flow around graph up to
-// host, the performing node's among them, are those nodes' as well.
+// FlowNodeStatementOrder is the order of stmts of node in graph, run in place under a node of host: a pin
+// is its declaring node's (KerML 7.3.2.6), so the nodes of graph and of each flow around it up to host keep theirs.
 func FlowNodeStatementOrder(graph *ActionGraph, node ast.Node, host *ActionGraph, stmts []Statement) *StatementOrder {
 	declared := declaredFeatures(graph)
 	for around := graph; around != host; {
@@ -160,9 +154,8 @@ func discardMatchedSuccessions(members []ast.Node, stmts []Statement) []Statemen
 	return filtered
 }
 
-// bodyStatementOrder is the order of stmts under before, the precedence stated
-// among them; declared is the features nodes hold as their own, nil for those of
-// graph's nodes.
+// bodyStatementOrder is the order of stmts under before, the precedence stated among them;
+// declared is the features nodes hold as their own, nil for those of graph's nodes.
 func bodyStatementOrder(graph *ActionGraph, node ast.Node, declared map[ast.Node]ast.Node, stmts []Statement, before [][]bool) *StatementOrder {
 	if declared == nil {
 		declared = declaredFeatures(graph)

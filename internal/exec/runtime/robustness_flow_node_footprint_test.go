@@ -53,12 +53,8 @@ func flowNodeStatementsModel(body string) string {
 }`
 }
 
-// TestRuntimeRobustnessFlowNodeFootprint: a statement a block's flow runs in
-// place beside the action nodes the block declares names their pins as theirs
-// (KerML 7.3.2.6, 7.3.4.1: a feature.s values are those of its featuring type.s
-// instances, here the node's performances), so a pin is not the enclosing
-// feature of its name: it takes no order dependence from that feature and does
-// not make two statements that commute an order the checker explores.
+// TestRuntimeRobustnessFlowNodeFootprint: a pin of a node a block declares is that node's (KerML 7.3.2.6),
+// not the enclosing feature of its name, to a statement the block's flow runs in place beside it.
 func TestRuntimeRobustnessFlowNodeFootprint(t *testing.T) {
 	t.Parallel()
 	t.Run("a_pin_named_as_an_enclosing_feature_is_not_that_feature", testFlowNodePinIsNotTheEnclosingFeature)
@@ -145,9 +141,8 @@ func checkFlowNodeStatements(t *testing.T, body string) (reducedRun, full *Check
 	return reducedRun, full
 }
 
-// `assign total := p.v` reads p's pin and `assign v := 10` writes the enclosing
-// v: they commute, as they do where the pin has another name, so the checker
-// makes the same moves for both spellings.
+// `assign total := p.v` reads p's pin and `assign v := 10` writes the enclosing v:
+// they commute, so the checker makes the same moves as where the pin has another name.
 func testFlowNodeCommutingStatementsAreOneOrder(t *testing.T) {
 	same, _ := checkFlowNodeStatements(t, `for i in 1..1 { action p { out v : Integer; assign v := 7; } assign total := p.v; assign v := 10; }`)
 	apart, _ := checkFlowNodeStatements(t, `for i in 1..1 { action p { out w : Integer; assign w := 7; } assign total := p.w; assign v := 10; }`)
