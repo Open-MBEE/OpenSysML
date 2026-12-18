@@ -119,7 +119,7 @@ var closedFields = map[string]fieldDisposition{
 	"ObjectFlow.Name":                   fieldClosed,
 	"ObjectFlow.SourcePin":              fieldClosed,
 	"ObjectFlow.TargetPin":              fieldClosed,
-	"ObjectFlow.Target":                 fieldTree,
+	"ObjectFlow.target":                 fieldTree,
 	"ObjectFlow.SourceID":               fieldClosed,
 	"ObjectFlow.TargetID":               fieldClosed,
 	"ObjectFlow.Kind":                   fieldClosed,
@@ -488,7 +488,6 @@ var closedStatements = []reflect.Type{
 var treeHandlesRead = map[string]bool{
 	"Attribute.Node":          true,
 	"Feature.Node":            true,
-	"ObjectFlow.Target":       true,
 	"Assert.Node":             true,
 	"Assign.Node":             true,
 	"Block.Node":              true,

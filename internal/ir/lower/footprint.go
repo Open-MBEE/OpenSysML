@@ -1461,7 +1461,7 @@ func (b *footprintBuilder) pinConnected(pin string) bool {
 	}
 	for _, source := range b.graph.flowSources {
 		for _, flow := range b.graph.node(source).flows {
-			if flow.Target == b.node && flow.TargetPin == pin {
+			if flow.target == b.node && flow.TargetPin == pin {
 				return true
 			}
 		}
@@ -1538,8 +1538,8 @@ type pinKey struct {
 // flowTarget adds the write to the flow's target pin and, when the flow
 // streams, the writes a value reaching that pin streams on to.
 func (b *footprintBuilder) flowTarget(graph *ActionGraph, flow ObjectFlow, seen map[pinKey]bool) {
-	place := Place{Name: flow.TargetPin, Local: true, Node: flow.Target}
-	if scope := graph.scopeAt(flow.Target); scope != nil {
+	place := Place{Name: flow.TargetPin, Local: true, Node: flow.target}
+	if scope := graph.scopeAt(flow.target); scope != nil {
 		if sym, ok := scope.LookupLocal(flow.TargetPin); ok {
 			place.Sym = sym
 		}
@@ -1548,7 +1548,7 @@ func (b *footprintBuilder) flowTarget(graph *ActionGraph, flow ObjectFlow, seen 
 	if flow.Kind != FlowStreaming {
 		return
 	}
-	b.streamsFrom(graph, flow.Target, flow.TargetPin, seen)
+	b.streamsFrom(graph, flow.target, flow.TargetPin, seen)
 }
 
 // streamsFrom adds the writes a value written to node's pin streams on to, along

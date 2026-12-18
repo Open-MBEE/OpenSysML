@@ -953,8 +953,9 @@ type ObjectFlow struct {
 	Name      string
 	SourcePin string
 	TargetPin string
-	Target    ast.Node
-	// SourceID and TargetID are the node the flow leaves and Target, in the graph's identity table.
+	// target is the declaration of the node the flow enters.
+	target ast.Node
+	// SourceID and TargetID are the node the flow leaves and the one it enters, in the graph's identity table.
 	SourceID, TargetID program.NodeID
 	// Kind is how the flow carries its values, as its declaration designated.
 	Kind FlowKind
@@ -1526,7 +1527,7 @@ func (l *actionEdgeLowerer) objectFlowEdge(n *ast.ObjectFlowEdge) error {
 	l.graph.DataFlows[sourceNode] = append(l.graph.DataFlows[sourceNode], ObjectFlow{
 		SourcePin: pinNamed(l.graph, l.scope, sourceNode, sourcePin, nil),
 		TargetPin: pinNamed(l.graph, l.scope, targetNode, targetPin, nil),
-		Target:    targetNode,
+		target:    targetNode,
 		Kind:      FlowStreaming,
 		decl:      n,
 	})
@@ -1785,7 +1786,7 @@ func (l *actionEdgeLowerer) resolveGates() error {
 			return fmt.Errorf("succession flow %s states no succession to gate", name)
 		}
 		gated := gate.edge
-		gated.target, gated.decl, gated.Carries, gated.gate = flow.Target, flow.decl, true, gate.edge.decl
+		gated.target, gated.decl, gated.Carries, gated.gate = flow.target, flow.decl, true, gate.edge.decl
 		edges[i] = gated
 	}
 	return nil
@@ -3180,7 +3181,7 @@ func lowerFlow(graph *flowDraft, scope *symbols.Scope, nodes nodeLookup, flow *a
 		Name:      name,
 		SourcePin: sourcePin,
 		TargetPin: targetPin,
-		Target:    targetNode,
+		target:    targetNode,
 		Kind:      kind,
 		decl:      flow,
 	}, nil
@@ -3259,7 +3260,7 @@ func succeedFlow(graph *flowDraft, source ast.Node, flow ObjectFlow) {
 	if flow.Kind != FlowSuccession {
 		return
 	}
-	graph.Edges[source] = append(graph.Edges[source], ActionEdge{source: source, target: flow.Target, decl: flow.decl, Carries: true})
+	graph.Edges[source] = append(graph.Edges[source], ActionEdge{source: source, target: flow.target, decl: flow.decl, Carries: true})
 }
 
 // flowEnd resolves one end of a flow to the node it belongs to and the pin it

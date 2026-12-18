@@ -181,7 +181,7 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 			}
 		}
 		for _, flow := range g.FlowsOf(id) {
-			c.node(g, "ObjectFlow.Target", flow.Target, flow.TargetID)
+			c.id(g, "ObjectFlow.TargetID", flow.TargetID, false)
 			if !g.ReceivesFlow(flow.TargetID) {
 				c.errorf("ReceivesFlow(%d) is false at the target of a flow from %d", flow.TargetID, id)
 			}

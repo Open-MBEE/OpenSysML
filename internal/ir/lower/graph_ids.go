@@ -28,7 +28,7 @@ func (g *ActionGraph) stampIDs() {
 		var index uint32
 		for i := range flows {
 			index++
-			flows[i].SourceID, flows[i].TargetID = program.NodeID(tableIndex(id)), g.ids[flows[i].Target]
+			flows[i].SourceID, flows[i].TargetID = program.NodeID(tableIndex(id)), g.ids[flows[i].target]
 			flows[i].Index = index
 			for e := range edges {
 				if edges[e].Carries && edges[e].decl == flows[i].decl && edges[e].Flow == 0 {

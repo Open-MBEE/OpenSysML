@@ -609,8 +609,8 @@ func (g *ActionGraph) checkRepeatedPins(node ast.Node, model *semantics.Model) e
 			source := graph.DeclOf(id)
 			for _, flow := range graph.node(id).flows {
 				sourceEnd := getNodeName(source) + "." + flow.SourcePin
-				targetEnd := getNodeName(flow.Target) + "." + flow.TargetPin
-				if source == node || flow.Target == node ||
+				targetEnd := getNodeName(flow.target) + "." + flow.TargetPin
+				if source == node || flow.target == node ||
 					connectionEndStartsAt(sourceEnd, path) || connectionEndStartsAt(targetEnd, path) {
 					return g.stepError(node, model, StepMultiplicityUnsupportedCode,
 						"object flows at pins of a repeated action step are unsupported", flow.decl)

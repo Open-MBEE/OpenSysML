@@ -23,7 +23,7 @@ func TestObjectFlowKindFollowsTheSpelling(t *testing.T) {
 			`)
 			var src, dst = graph.decls()[0], graph.decls()[1]
 			flows := graph.at(src).flows
-			if len(flows) != 1 || flows[0].Kind != tc.kind || flows[0].Target != dst {
+			if len(flows) != 1 || flows[0].Kind != tc.kind || flows[0].target != dst {
 				t.Fatalf("DataFlows[src] = %#v, want one %s to dst", flows, tc.kind)
 			}
 			if got := len(graph.at(src).edges); got != tc.edges {

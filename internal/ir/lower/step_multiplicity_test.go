@@ -667,7 +667,7 @@ func TestActionGraphCheckStepRejectsRepeatedPins(t *testing.T) {
 				outer := stepTestNode("outer")
 				enclosing := newFlowDraft(nil)
 				enclosing.Nodes = []ast.Node{outer}
-				enclosing.DataFlows[outer] = []ObjectFlow{{SourcePin: "a.out", Target: stepTestNode("q"), TargetPin: "in"}}
+				enclosing.DataFlows[outer] = []ObjectFlow{{SourcePin: "a.out", target: stepTestNode("q"), TargetPin: "in"}}
 				graph.Enclosing = enclosing.seal()
 				graph.enclosingNode = graph.Enclosing.ids[outer]
 			},

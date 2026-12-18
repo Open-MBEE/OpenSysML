@@ -385,7 +385,7 @@ func TestBlockBindingsAndFlowsAtItsNodesPinsAreLoweredIntoItsFlow(t *testing.T) 
 		t.Errorf("block flow lowered bindings %#v, want the one at dbl.a", flow.Bindings)
 	}
 	flows := flow.at(dbl).flows
-	if len(flows) != 1 || flows[0].SourcePin != "sum" || flows[0].Target != acc || flows[0].TargetPin != "n" {
+	if len(flows) != 1 || flows[0].SourcePin != "sum" || flows[0].target != acc || flows[0].TargetPin != "n" {
 		t.Errorf("block flow lowered object flows %#v, want dbl.sum to acc.n", flows)
 	}
 	var unsupported []Unsupported

@@ -3656,7 +3656,7 @@ func (e *performances) deliverFlow(frame *actionFrame, graph *lower.ActionGraph,
 		return err
 	}
 	if form == lower.FormUsage {
-		if err := e.deliver(frame, graph, flow.Target, nil, flow.TargetPin, value); err != nil {
+		if err := e.deliver(frame, graph, graph.Provenance.Node(flow.TargetID), nil, flow.TargetPin, value); err != nil {
 			return fmt.Errorf("%s: %w", flowDescription(flow), err)
 		}
 		return nil
