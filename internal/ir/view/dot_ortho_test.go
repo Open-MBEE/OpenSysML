@@ -131,8 +131,8 @@ var (
 	orthoSize     = regexp.MustCompile(`width=([0-9.]+), height=([0-9.]+)`)
 )
 
-// checkAnchorsClear checks that no cluster's sizeless anchor is pinned on a
-// sized node's box: Graphviz then routes no orthogonal edge of the drawing.
+// checkAnchorsClear checks that no sizeless anchor is pinned on a sized node's box
+// or on another anchor: Graphviz then routes no orthogonal edge of the drawing.
 func checkAnchorsClear(t *testing.T, view, got string) {
 	t.Helper()
 	boxes, anchors := map[string]nodeBox{}, map[string]Point{}
@@ -155,12 +155,35 @@ func checkAnchorsClear(t *testing.T, view, got string) {
 		t.Errorf("%s pins no anchor:\n%s", view, got)
 	}
 	for id, anchor := range anchors {
+		for other, point := range anchors {
+			if id < other && anchor == point {
+				t.Errorf("%s: the anchors %s and %s are both at %v", view, id, other, anchor)
+			}
+		}
 		for node, box := range boxes {
 			if anchor.X >= box.low.X && anchor.X <= box.high.X && anchor.Y >= box.low.Y && anchor.Y <= box.high.Y {
 				t.Errorf("%s: the anchor %s at %v is on node %s, %v to %v", view, id, anchor, node, box.low, box.high)
 			}
 		}
 	}
+}
+
+// A framed drawing as large as its canvas holds the frame clear of the canvas's own corners.
+func TestDOTOrthoFrameAnchorsOffCanvasCorners(t *testing.T) {
+	const view = "V"
+	place := func(x, y float64) *Geometry { return &Geometry{X: x, Y: y, Width: 80, Height: 40, HasSize: true} }
+	rendering := &Rendering{View: view, Kind: KindInterconnection,
+		Canvas: &Canvas{Unit: "px", Width: 400, Height: 300, HasSize: true},
+		Roots:  []*Node{{ID: "a", Name: "a", Geometry: place(60, 60)}, {ID: "b", Name: "b", Geometry: place(260, 180)}},
+		Edges:  []Edge{{From: "a", To: "b"}}}
+	options := orthoOptions
+	options.Style = StyleCameo
+	got, err := rendering.DOTWith(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkAnchorsClear(t, view, got)
+	drawWithGraphviz(t, installedDot(t), "ortho-frame", "-n", got)
 }
 
 // Graphviz routes a drawing the model places, and no right angle once two nodes

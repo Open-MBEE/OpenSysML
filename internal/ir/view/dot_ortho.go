@@ -197,6 +197,76 @@ func (w *dotWriter) anchorObstacles(node *Node, box nodeBox) []nodeBox {
 	return obstacles
 }
 
+// holdingPoints are the points whose pins span a cluster's box: two opposite corners, or, for a corner on a node
+// or a point already pinned under the orthogonal routing, a point clear of them on each of its two sides that has one.
+func (w *dotWriter) holdingPoints(box nodeBox) []Point {
+	corners := [2]Point{box.low, box.high}
+	if w.lines != LinesOrtho {
+		return corners[:]
+	}
+	obstacles := w.drawnBoxes()
+	for _, point := range w.held {
+		obstacles = append(obstacles, nodeBox{low: point, high: point})
+	}
+	var points []Point
+	for i, corner := range corners {
+		if clearOf(obstacles, corner) {
+			points = append(points, corner)
+			continue
+		}
+		opposite := corners[1-i]
+		for _, end := range [2]Point{{X: opposite.X, Y: corner.Y}, {X: corner.X, Y: opposite.Y}} {
+			if point, found := clearAlong(obstacles, corner, end); found {
+				points = append(points, point)
+			}
+		}
+	}
+	return points
+}
+
+// drawnBoxes are the boxes of everything the drawing pins with an extent, in no order: the nodes, their pins,
+// the notes, the pictures and the frame's compartments.
+func (w *dotWriter) drawnBoxes() []nodeBox {
+	var boxes []nodeBox
+	for id, box := range w.boxes {
+		if !w.clusters[id] && !w.omitted[id] {
+			boxes = append(boxes, box)
+		}
+	}
+	for _, pin := range w.pins {
+		boxes = append(boxes, pin)
+	}
+	boxes = append(boxes, w.noteBoxes...)
+	for _, picture := range w.pictures {
+		boxes = append(boxes, pictureBox(picture))
+	}
+	for _, cell := range w.frame.cells {
+		boxes = append(boxes, cell)
+	}
+	return boxes
+}
+
+// clearAlong is the point nearest from on the side from it to to that is clear of the obstacles, if there
+// is one: one clearance off an obstacle's side, or to itself.
+func clearAlong(obstacles []nodeBox, from, to Point) (Point, bool) {
+	candidates := []Point{to}
+	for _, o := range obstacles {
+		if from.Y == to.Y {
+			candidates = append(candidates, Point{X: o.low.X - dotAnchorClearance, Y: from.Y}, Point{X: o.high.X + dotAnchorClearance, Y: from.Y})
+		} else {
+			candidates = append(candidates, Point{X: from.X, Y: o.low.Y - dotAnchorClearance}, Point{X: from.X, Y: o.high.Y + dotAnchorClearance})
+		}
+	}
+	best, found := from, false
+	for _, p := range candidates {
+		within := p.X >= math.Min(from.X, to.X) && p.X <= math.Max(from.X, to.X) && p.Y >= math.Min(from.Y, to.Y) && p.Y <= math.Max(from.Y, to.Y)
+		if within && clearOf(obstacles, p) && (!found || nearer(p, best, from)) {
+			best, found = p, true
+		}
+	}
+	return best, found
+}
+
 // clearOf reports whether p lies a clearance or more off every obstacle.
 func clearOf(obstacles []nodeBox, p Point) bool {
 	for _, o := range obstacles {

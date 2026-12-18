@@ -1207,8 +1207,10 @@ digraph "PlantViews::placedView" {
     label=<<font point-size="10"><i>«part def»</i></font><br/><b>Loop</b>>;
     color=black;
     penwidth=0.5;
-    bb="292,692,628,768";
-    "n0" [shape=point, style=invis, width=0, height=0, label="", pos="460,730!", pin=true];
+    bb="292,692,628,797";
+    "n0" [shape=point, style=invis, width=0, height=0, label="", pos="460,744.5!", pin=true];
+    "n0:corner0" [shape=point, style=invis, width=0, height=0, label="", pos="292,797!", pin=true];
+    "n0:corner1" [shape=point, style=invis, width=0, height=0, label="", pos="628,692!", pin=true];
     "n1" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>pump : Pump</b>>, pos="359,741.5!", pin=true, width=1.6388888888888888, height=0.5138888888888888, comment="collapsed"];
     "n1.0" [shape=box, label="", xlabel="outlet : FluidPort", fontsize=8, width=0.16666666666666666, height=0.16666666666666666, fixedsize=true, pos="402,730!", pin=true];
     "n2" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>tank : Tank</b>>, margin=0, pos="560,730!", pin=true, width=1.6666666666666667, height=0.8333333333333334, fixedsize=true];
@@ -1292,6 +1294,19 @@ digraph "PlantViews::placedView" {
   one from that corner round its positioned members' boxes with Graphviz's 8 pt cluster margin;
   a cluster with no `Layout` takes the box round its positioned members alone, and one with
   a corner and no positioned member has no box to state and pins its anchor at the corner.
+  The box of a cluster nothing places is taken round its members with the cluster's title clear
+  above them (`titledBox`, `titleExtent`), as far up as no node outside the cluster is drawn, and
+  is at least as wide as the title, so the title of a cluster is drawn over neither a cluster
+  inside it nor that cluster's title. A cluster placed by its corner keeps that corner. Graphviz reads `bb` only under
+  `neato -n`; run as the graph's own `layout=neato` (`dot -Tpng view.dot`) it draws a cluster
+  round the nodes in it and draws no cluster inside another. So every boxed cluster also pins two
+  invisible, sizeless points, `<id>:corner0` and `<id>:corner1`, at opposite corners of its box
+  (`writeCorners`), and the clusters of a positioned drawing are written side by side, an outer
+  one ahead of those it holds, each with the nodes that lie in its own box and no other cluster:
+  the two runs draw the same boxes. Under `splines=ortho` a corner that would lie on a node or
+  on a point already pinned, a canvas corner under a frame as large as the canvas, is replaced
+  by a point clear of it on each of the corner's two sides (`holdingPoints`), since Graphviz
+  routes no orthogonal edge once two nodes touch.
 - **Edges.** A `Route` becomes `pos` as the cubic B-spline Graphviz reads: each segment's ends
   are its own control points, so the spline is the polyline through the waypoints. A route of
   one waypoint draws no line; it is left out and noticed as `// not represented:`. The edge's
