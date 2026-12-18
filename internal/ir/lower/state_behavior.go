@@ -162,7 +162,7 @@ func lowerBehaviorBody(node *ast.Usage, scope *symbols.Scope, resolver *resolve.
 func lowerActionExecution(node *ast.ActionExecutionNode, scope *symbols.Scope) []Statement {
 	switch {
 	case node.Expression != nil:
-		return []Statement{Declare{Name: node.Name, Value: node.Expression, BodyData: true, node: node, Scope: scope, Symbol: scope.MemberDeclaring(node)}}
+		return []Statement{Declare{Name: node.Name, value: node.Expression, BodyData: true, node: node, Scope: scope, Symbol: scope.MemberDeclaring(node)}}
 	case node.ActionRef != nil:
 		return []Statement{Effect{Kind: EffectPerform, Node: node, Scope: scope}}
 	default:

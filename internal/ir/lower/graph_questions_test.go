@@ -4,6 +4,9 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // TestGraphQuestionsAnswerByID pins what the id-addressed questions answer for each
@@ -247,5 +250,80 @@ func TestTransitionIDsNameWhatItWasLoweredFrom(t *testing.T) {
 	}
 	if guarded != 3 || entries != 3 || guardedEntries != 1 {
 		t.Fatalf("%d guarded transitions, %d entry transitions with %d guarded; want 3, 3 with 1", guarded, entries, guardedEntries)
+	}
+}
+
+// TestStatementIDsNameTheExpressionsItStates pins that the ids of a statement lowered with a
+// table name every expression its handles hold, and that it reports which it states.
+func TestStatementIDsNameTheExpressionsItStates(t *testing.T) {
+	root := parser.New(source.New("test.sysml", []byte(`calc def Sum {
+		in limit : Integer;
+		attribute total : Integer = limit + 1;
+		if total > 0 { assign total := total - 1; }
+		while total < limit { assign total := total + 1; } until total > 8;
+		loop { assign total := total + 2; } until total > 10;
+		for step in (1, 2) { assign total := total + step; }
+		total * 2
+	}`))).ParseFile()
+	def := root.Members[0].(*ast.Membership).Member.(*ast.Definition)
+	table := NewExprTable(nil)
+	body, _ := CalcBodyWithOrder(def, def.Members, nil, nil, table)
+	is := func(what string, id program.ExprID, tree ast.Node) {
+		t.Helper()
+		if entry := table.Entry(id); tree == nil || id == 0 || entry == nil || entry.Tree != tree {
+			t.Errorf("%s: id %d is not its expression in the table", what, id)
+		}
+	}
+	seen := map[string]int{}
+	var walk func(stmts []Statement)
+	walk = func(stmts []Statement) {
+		for _, stmt := range stmts {
+			switch s := stmt.(type) {
+			case Declare:
+				seen["declare"]++
+				if s.Valued() {
+					is("declaration", s.ValueID, s.value)
+				}
+			case Assign:
+				seen["assign"]++
+				is("assignment", s.ValueID, s.value)
+			case Return:
+				seen["return"]++
+				if !s.Valued() {
+					t.Error("the return reports no value")
+				}
+				is("return", s.ValueID, s.value)
+			case If:
+				seen["if"]++
+				if !s.Conditioned() {
+					t.Error("the conditional reports no condition")
+				}
+				is("if condition", s.ConditionID, s.condition)
+				walk(s.Then.Statements)
+			case Loop:
+				seen[s.Word()]++
+				if s.For() {
+					is("collection", s.CollectionID, s.collection)
+				} else {
+					if !s.Conditioned() {
+						t.Errorf("the %s loop reports no condition", s.Word())
+					}
+					is(s.Word()+" condition", s.ConditionID, s.condition)
+				}
+				if (s.until != nil) != (s.UntilID != 0) {
+					t.Errorf("the %s loop: until id %d", s.Word(), s.UntilID)
+				}
+				if s.until != nil {
+					is("until", s.UntilID, s.until)
+				}
+				walk(s.Body.Statements)
+			case Block:
+				walk(s.Statements)
+			}
+		}
+	}
+	walk(body)
+	if seen["assign"] != 4 || seen["return"] != 1 || seen["if"] != 1 || seen["while"]+seen["loop"]+seen["until"]+seen["for"] != 3 {
+		t.Fatalf("statements seen: %v", seen)
 	}
 }

@@ -264,7 +264,7 @@ func calcStepOf(member ast.Node, scope *symbols.Scope, resolver *resolve.Resolve
 		return Unsupported{Description: statedFlowKeyword(member), node: member, Scope: scope}, true
 	default:
 		if ast.IsExpression(member) {
-			return Return{Value: member, node: member, Scope: scope}, true
+			return Return{value: member, node: member, Scope: scope}, true
 		}
 		return lowerStatement(member, scope, resolver, exprs, nil), true
 	}
@@ -441,12 +441,12 @@ func usageStatement(u *ast.Usage, scope *symbols.Scope) (Statement, bool) {
 		// An initial value (`:=`) is what the output holds when the body starts,
 		// for its assignments to replace; a binding (`=`) is the value it returns.
 		if u.ValueIsInitial && name != "" {
-			return Declare{Name: name, Value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), node: u, Scope: scope, Symbol: scope.MemberDeclaring(u)}, true
+			return Declare{Name: name, value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), node: u, Scope: scope, Symbol: scope.MemberDeclaring(u)}, true
 		}
-		return Return{Value: u.Value, node: u, Scope: scope}, true
+		return Return{value: u.Value, node: u, Scope: scope}, true
 	}
 	if u.Kind == ast.UsageAttribute && name != "" {
-		return Declare{Name: name, Value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), node: u, Scope: scope, Symbol: scope.MemberDeclaring(u)}, true
+		return Declare{Name: name, value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), node: u, Scope: scope, Symbol: scope.MemberDeclaring(u)}, true
 	}
 	if (u.Kind == ast.UsageCalc || u.Kind == ast.UsageAnalysisCase || u.Kind == ast.UsageVerificationCase) && name != "" {
 		return DeclareUsage{Name: name, node: u, Scope: scope}, true

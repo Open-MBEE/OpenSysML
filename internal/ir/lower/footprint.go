@@ -1088,7 +1088,7 @@ func (b *footprintBuilder) statements(stmts []Statement) {
 func (b *footprintBuilder) statement(stmt Statement) {
 	switch s := stmt.(type) {
 	case Assign:
-		b.reads(s.Scope, s.Value)
+		b.reads(s.Scope, s.value)
 		if s.Chain == nil {
 			b.place(s.Scope, []string{s.Target}, b.write)
 			return
@@ -1120,7 +1120,7 @@ func (b *footprintBuilder) statement(stmt Statement) {
 		own := s.Target == "" && s.TargetExpr == nil && s.Receiver == "" && s.ReceiverExpr == nil && !s.IsVia
 		b.footprint.Sends = append(b.footprint.Sends, Channel{Port: viaPortOf(s), Message: s.Message, Scope: s.Scope, Via: s.IsVia, Own: own})
 	case Declare:
-		b.reads(s.Scope, s.Value)
+		b.reads(s.Scope, s.value)
 		if b.localDeclarations {
 			if sym, _ := resolve.FeatureSymbolInScope(s.Scope, []string{s.Name}); sym != nil && sym.Decl != nil {
 				b.declared[sym.Decl] = nil
@@ -1134,21 +1134,21 @@ func (b *footprintBuilder) statement(stmt Statement) {
 	case Block:
 		b.block(s)
 	case Loop:
-		b.reads(s.Body.Scope.LoopGuard(), s.Condition)
-		b.reads(s.Body.Scope.LoopGuard(), s.Until)
-		b.reads(s.Scope, s.Collection)
+		b.reads(s.Body.Scope.LoopGuard(), s.condition)
+		b.reads(s.Body.Scope.LoopGuard(), s.until)
+		b.reads(s.Scope, s.collection)
 		if s.Bound {
 			b.write(Place{Name: s.Variable})
 		}
 		b.block(s.Body)
 	case If:
-		b.reads(s.Scope, s.Condition)
+		b.reads(s.Scope, s.condition)
 		b.block(s.Then)
 		if s.Else != nil {
 			b.block(*s.Else)
 		}
 	case Return:
-		b.reads(s.Scope, s.Value)
+		b.reads(s.Scope, s.value)
 		wrote := false
 		if b.graph != nil {
 			for _, f := range b.graph.featuresAt(b.node) {

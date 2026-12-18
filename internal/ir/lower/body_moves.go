@@ -196,7 +196,7 @@ func bodyMoves(graph *ActionGraph, node ast.Node) []bodyMove {
 				}
 			case If:
 				b := builder()
-				b.reads(s.Scope, s.Condition)
+				b.reads(s.Scope, s.condition)
 				moves = append(moves, bodyMove{footprint: b.footprint, times: 1})
 				walk(s.Then.Statements)
 				if s.Else != nil {

@@ -437,7 +437,7 @@ func (c *closer) statement(in closedBody, stmt Statement) bir.Statement {
 			Owner:     c.element(s.Owner),
 			Feature:   c.element(s.Feature),
 			Chain:     c.assignTarget(in, s.Chain, s.Scope),
-			Value:     c.expr(in, s.ValueID, s.Value, s.Scope),
+			Value:     c.expr(in, s.ValueID, s.value, s.Scope),
 		}
 	case Block:
 		return bir.Statement{Kind: bir.StmtBlock, Scope: c.scope(s.Scope), Block: c.block(in, s)}
@@ -447,7 +447,7 @@ func (c *closer) statement(in closedBody, stmt Statement) bir.Statement {
 			Scope:    c.scope(s.Scope),
 			Name:     s.Name,
 			Element:  c.element(s.Symbol),
-			Value:    c.expr(in, s.ValueID, s.Value, s.Scope),
+			Value:    c.expr(in, s.ValueID, s.value, s.Scope),
 			Binding:  s.Binding,
 			BodyData: s.BodyData,
 			Restated: s.Restated,
@@ -460,7 +460,7 @@ func (c *closer) statement(in closedBody, stmt Statement) bir.Statement {
 		rec := bir.Statement{
 			Kind:      bir.StmtIf,
 			Scope:     c.scope(s.Scope),
-			Condition: c.expr(in, s.ConditionID, s.Condition, s.Scope),
+			Condition: c.expr(in, s.ConditionID, s.condition, s.Scope),
 			Then:      c.block(in, s.Then),
 		}
 		if s.Else != nil {
@@ -472,17 +472,17 @@ func (c *closer) statement(in closedBody, stmt Statement) bir.Statement {
 			Kind:            bir.StmtLoop,
 			Scope:           c.scope(s.Scope),
 			Loop:            s.Kind.String(),
-			Condition:       c.expr(in, s.ConditionID, s.Condition, s.Scope),
-			Until:           c.expr(in, s.UntilID, s.Until, s.Scope),
+			Condition:       c.expr(in, s.ConditionID, s.condition, s.Scope),
+			Until:           c.expr(in, s.UntilID, s.until, s.Scope),
 			Variable:        s.Variable,
 			VariableElement: c.element(s.VariableSymbol),
 			Bound:           s.Bound,
-			Collection:      c.expr(in, s.CollectionID, s.Collection, s.Scope),
+			Collection:      c.expr(in, s.CollectionID, s.collection, s.Scope),
 			Block:           c.block(in, s.Body),
 			BodyAction:      c.element(s.BodyAction),
 		}
 	case Return:
-		return bir.Statement{Kind: bir.StmtReturn, Scope: c.scope(s.Scope), Value: c.expr(in, s.ValueID, s.Value, s.Scope)}
+		return bir.Statement{Kind: bir.StmtReturn, Scope: c.scope(s.Scope), Value: c.expr(in, s.ValueID, s.value, s.Scope)}
 	case Send:
 		return bir.Statement{
 			Kind:          bir.StmtSend,

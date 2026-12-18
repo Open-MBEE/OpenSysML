@@ -38,19 +38,19 @@ func constraintStepOf(member ast.Node, scope *symbols.Scope, resolver *resolve.R
 		bodyScope := childScope(scope, m)
 		return Loop{
 			Kind:           m.Kind,
-			Condition:      m.Condition,
-			Until:          m.Until,
+			condition:      m.Condition,
+			until:          m.Until,
 			Variable:       variable,
 			VariableSymbol: bodyScope.MemberDeclaring(m),
 			Bound:          m.Variable.Declared(),
-			Collection:     m.Collection,
+			collection:     m.Collection,
 			Body:           constraintLowerBlock(m, m.Body, bodyScope, resolver, exprs),
 			BodyAction:     loopBodyAction(m, bodyScope),
 			Node:           m,
 			Scope:          scope,
 		}, true
 	case *ast.IfActionNode:
-		lowered := If{Condition: m.Condition, node: m, Scope: scope}
+		lowered := If{condition: m.Condition, node: m, Scope: scope}
 		if m.Then != nil {
 			block := constraintLowerBlock(m.Then, m.Then.Body, childScope(scope, m.Then), resolver, exprs)
 			lowered.Then = block

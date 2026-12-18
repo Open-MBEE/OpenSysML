@@ -376,12 +376,12 @@ func (w *returnedWalk) walk(stmts []lower.Statement) {
 	for _, stmt := range stmts {
 		switch s := stmt.(type) {
 		case lower.Return:
-			w.returns = append(w.returns, valueSource{scope: s.Scope, expr: s.Value})
+			w.returns = append(w.returns, valueSource{scope: s.Scope, expr: treeOf(&w.shape.Exprs, s.ValueID)})
 		case lower.Declare:
-			w.written(s.Scope, s.Name, valueSource{scope: s.Scope, expr: s.Value})
+			w.written(s.Scope, s.Name, valueSource{scope: s.Scope, expr: treeOf(&w.shape.Exprs, s.ValueID)})
 		case lower.Assign:
 			if s.Chain == nil {
-				w.written(s.Scope, s.Target, valueSource{scope: s.Scope, expr: s.Value})
+				w.written(s.Scope, s.Target, valueSource{scope: s.Scope, expr: treeOf(&w.shape.Exprs, s.ValueID)})
 			}
 		case lower.If:
 			w.walk(s.Then.Steps())
@@ -390,7 +390,7 @@ func (w *returnedWalk) walk(stmts []lower.Statement) {
 			}
 		case lower.Loop:
 			if s.Bound {
-				w.written(s.Body.Scope, s.Variable, valueSource{scope: s.Scope, expr: s.Collection})
+				w.written(s.Body.Scope, s.Variable, valueSource{scope: s.Scope, expr: treeOf(&w.shape.Exprs, s.CollectionID)})
 			}
 			w.walk(s.Body.Steps())
 		case lower.Block:
