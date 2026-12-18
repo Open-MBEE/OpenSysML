@@ -481,13 +481,15 @@ func lowerEffectiveAccept(graph *flowDraft, node *ast.Usage, members []effective
 			scope = graph.nodeScope(node)
 		}
 		port, viaSelf := acceptPort(node)
+		trigger := payloadTrigger(m.Value, scope, graph.resolver)
 		graph.Accepts[node] = Accept{
 			ParamName:    m.Ident.Name,
 			SignalType:   typingTarget(m),
 			ViaPort:      port,
 			ViaSelf:      viaSelf,
 			SubsetsEvent: subsettingTarget(m),
-			Trigger:      payloadTrigger(m.Value, scope, graph.resolver),
+			Trigger:      trigger,
+			Awaits:       awaitedOf(trigger),
 			Scope:        scope,
 			Keeper:       IsDeferredKeeper(graph.resolver, scope, node),
 			Payload:      acceptPayloadSymbol(graph, node, m),

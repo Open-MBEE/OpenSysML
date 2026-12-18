@@ -297,7 +297,7 @@ func (e *ActionExecutor) messageAccept(t Token) (lower.Accept, bool) {
 		return lower.Accept{}, false
 	}
 	accept, isAccept := e.graphOf(t.frame).AcceptOf(t.Location.ID)
-	return accept, isAccept && accept.Trigger == nil
+	return accept, isAccept && accept.Awaits.Kind == lower.TriggerNone
 }
 
 // stepTokenNoting steps the token at index i and notes the order taken when it

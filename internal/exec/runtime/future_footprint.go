@@ -64,7 +64,7 @@ func (f *futureFootprints) at() {
 
 // endsInstant reports whether waiting on trigger provably outlasts this instant:
 // a literal delay whose wait comes due after now. Anything else may not.
-func (f *futureFootprints) endsInstant(trigger ast.Node, scope *symbols.Scope) bool {
+func (f *futureFootprints) endsInstant(trigger ast.Node, what string, scope *symbols.Scope) bool {
 	t, literal := lower.InstantDelay(trigger)
 	if !literal {
 		return false
@@ -74,7 +74,7 @@ func (f *futureFootprints) endsInstant(trigger ast.Node, scope *symbols.Scope) b
 	}
 	ends := false
 	if magnitude, ok := f.ctx.literalDelay(scope, t.Duration); ok {
-		due, err := f.ctx.dueInstant(t, Value{Kind: ValConst, Const: semantics.Value{Kind: semantics.ValReal, Real: magnitude}}, triggerDescription(t))
+		due, err := f.ctx.dueInstant(t, Value{Kind: ValConst, Const: semantics.Value{Kind: semantics.ValReal, Real: magnitude}}, what)
 		ends = err == nil && due > f.ctx.clock.now
 	}
 	f.ends[t] = ends
@@ -251,7 +251,7 @@ func (f *futureFootprints) waitEndsInstant(graph *lower.ActionGraph, n program.N
 	if scope == nil {
 		scope = graph.Scope
 	}
-	return f.endsInstant(accept.Trigger, scope)
+	return f.endsInstant(accept.Trigger, accept.Awaits.Text, scope)
 }
 
 // machineFuture is what the machine may still touch at this instant: the
@@ -296,7 +296,7 @@ func (f *futureFootprints) machineParts(e *StateExecutor, parts []lower.Footprin
 		}
 		seen[state] = true
 		for _, trans := range e.transitionsFrom(program.StateVertex(state)) {
-			if !(active[state] && timerDue) && f.endsInstant(trans.Trigger, trans.Scope) || f.cannotFire(e, trans) {
+			if !(active[state] && timerDue) && f.endsInstant(trans.Trigger, trans.Awaits.Text, trans.Scope) || f.cannotFire(e, trans) {
 				continue
 			}
 			step, ok := steps[trans]

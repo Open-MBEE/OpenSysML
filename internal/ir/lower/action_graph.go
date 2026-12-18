@@ -764,6 +764,8 @@ type Accept struct {
 	ViaSelf      bool // ViaPort was written from `this`, as Send.ViaSelf
 	SubsetsEvent ast.Node
 	Trigger      ast.Node
+	// Awaits is the kind of event Trigger is and how it is named.
+	Awaits Awaited
 	// TriggerExprID is the condition of a change Trigger or the time of a timed one in
 	// the table of the flow, lowered in the flow's scope; 0 for a trigger stating none.
 	TriggerExprID program.ExprID

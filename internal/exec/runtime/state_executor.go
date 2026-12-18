@@ -354,8 +354,7 @@ func newStateExecutorOn(
 	graph *lower.StateGraph,
 ) *StateExecutor {
 	hasChangeTriggers := slices.ContainsFunc(graph.TransitionList(), func(trans *lower.Transition) bool {
-		_, ok := trans.Trigger.(*ast.ChangeEvent)
-		return ok
+		return trans.Awaits.Kind == lower.TriggerChange
 	})
 	exec := &StateExecutor{
 		ctx:                ctx,
@@ -1006,7 +1005,7 @@ func (e *StateExecutor) scheduleCompletionTransitions(state program.StateID) err
 		return nil
 	}
 	for _, trans := range e.transitionsFrom(program.StateVertex(state)) {
-		if trans.Trigger != nil {
+		if trans.Awaits.Kind != lower.TriggerNone {
 			continue
 		}
 		e.enqueue(Event{
@@ -1049,7 +1048,7 @@ func (e *StateExecutor) scheduleTimeTransitions(state program.StateID) error {
 			continue
 		}
 		first := transitions[group[0]]
-		if first.Trigger == nil {
+		if first.Awaits.Kind == lower.TriggerNone {
 			continue // a completion transition, scheduled once the do behavior ends
 		}
 		timeEvent, ok := first.Trigger.(*ast.TimeEvent)
@@ -1248,7 +1247,7 @@ func (e *StateExecutor) eventLabel(event Event) string {
 		transitions := e.transitionsFrom(trans.SourceRef)
 		if pos := slices.Index(transitions, trans); pos >= 0 {
 			kind := "time"
-			if trans.Trigger == nil {
+			if trans.Awaits.Kind == lower.TriggerNone {
 				kind = "completion"
 			}
 			return fmt.Sprintf("%s %s %s", kind, e.nameOfVertex(trans.SourceRef), e.transitionName(transitions, pos))
@@ -2005,7 +2004,7 @@ func (t taken) restore() {
 // resolveAndFire takes a transition outside a dispatch, a timer come due, resolving
 // its route as it fires; source is as for fireFrom, 0 for the single hierarchy.
 func (e *StateExecutor) resolveAndFire(source program.StateID, trans *lower.Transition, event *Event, notes []RunNote) (bool, error) {
-	if trans.Trigger == nil {
+	if trans.Awaits.Kind == lower.TriggerNone {
 		event = nil
 	}
 	r, err := e.resolveRouteFor(trans, event)
@@ -2064,7 +2063,7 @@ func (e *StateExecutor) chooseCompletion(source program.StateID, dispatched *low
 	var enabled []int
 	var notes []RunNote
 	for pos, trans := range transitions {
-		if trans.Trigger != nil {
+		if trans.Awaits.Kind != lower.TriggerNone {
 			continue
 		}
 		var ok bool
@@ -2114,7 +2113,7 @@ func (e *StateExecutor) chooseCompletion(source program.StateID, dispatched *low
 func completionCount(transitions []*lower.Transition) int {
 	n := 0
 	for _, trans := range transitions {
-		if trans.Trigger == nil {
+		if trans.Awaits.Kind == lower.TriggerNone {
 			n++
 		}
 	}
@@ -2374,7 +2373,7 @@ func (w *weighing) weighGroup(group []int) error {
 // trigger's arguments bound from the event it reacts to.
 func (w *weighing) evalWeight(pos int) (float64, error) {
 	trans := w.transitions[pos]
-	if w.event != nil && trans.Trigger != nil {
+	if w.event != nil && trans.Awaits.Kind != lower.TriggerNone {
 		unbind, err := w.e.bindTriggerArguments(trans, w.event)
 		defer unbind()
 		if err != nil {
@@ -2432,7 +2431,7 @@ func (e *StateExecutor) transitionName(transitions []*lower.Transition, pos int)
 // transitionWhere names the state and the event trans reacts to, for a note.
 func (e *StateExecutor) transitionWhere(state program.StateID, trans *lower.Transition) string {
 	where := "state " + e.nameOfState(state)
-	if name := triggerName(trans.Trigger); name != "" {
+	if name := trans.Awaits.Name; name != "" {
 		where += " on " + name
 	}
 	return where
@@ -2541,7 +2540,7 @@ func (e *StateExecutor) restoreSharedData(names []string) func() {
 // trigger spelling, so a timer queued for one is the occurrence both compete
 // for. Completion transitions never share: each arms its own timer.
 func sameTimerGroup(a, b *lower.Transition) bool {
-	if _, timed := b.Trigger.(*ast.TimeEvent); !timed {
+	if !b.Awaits.Kind.Timed() {
 		return false
 	}
 	return a.SourceRef == b.SourceRef && lower.TriggerKey(a) == lower.TriggerKey(b)
@@ -2551,7 +2550,7 @@ func sameTimerGroup(a, b *lower.Transition) bool {
 // port a `via` names may materialize it, which can fail.
 func (e *StateExecutor) matchesEvent(trans *lower.Transition, event *Event) (bool, error) {
 	// Completion transition (nil trigger) doesn't match external events
-	if trans.Trigger == nil {
+	if trans.Awaits.Kind == lower.TriggerNone {
 		return false, nil
 	}
 
@@ -2810,7 +2809,7 @@ func (e *StateExecutor) enterBelow(trans *lower.Transition, fromName string, lca
 
 	// Record trace
 	if e.trace() != nil {
-		eventName := triggerName(trans.Trigger)
+		eventName := trans.Awaits.Name
 		e.trace().RecordStateTransition(e.traceOrigin(), fromName, e.nameOfState(targetState), eventName)
 	}
 
@@ -2986,7 +2985,7 @@ func (e *StateExecutor) completeInto(trans *lower.Transition, fromName string, t
 	}
 	e.ctx.noteTransitionTaken(e.self, e.stateMachine, e.sourcePathNames(trans, fromName), e.statePathNames(target), trans)
 	if e.trace() != nil {
-		e.trace().RecordStateTransition(e.traceOrigin(), fromName, e.nameOfState(target), triggerName(trans.Trigger))
+		e.trace().RecordStateTransition(e.traceOrigin(), fromName, e.nameOfState(target), trans.Awaits.Name)
 	}
 	return nil
 }
@@ -3544,7 +3543,7 @@ func (e *StateExecutor) fireJoinTransition(trans *lower.Transition, join program
 		return false, nil
 	}
 	event := e.firingEvent
-	if trans.Trigger == nil {
+	if trans.Awaits.Kind == lower.TriggerNone {
 		event = nil
 	}
 	firingNow, completes, err := e.joinFiringNow(trans, event)
@@ -3698,7 +3697,7 @@ func (e *StateExecutor) fireJoinIncoming(join program.PseudoID, plan *lower.Join
 func (e *StateExecutor) fireJoinSegment(trans *lower.Transition, plan *lower.JoinPlan) error {
 	source := trans.SourceRef.State()
 	defer e.taking(trans, e.firingNotes).restore()
-	if e.firingEvent != nil && trans.Trigger != nil {
+	if e.firingEvent != nil && trans.Awaits.Kind != lower.TriggerNone {
 		unbind, err := e.bindTriggerArguments(trans, e.firingEvent)
 		if err != nil {
 			unbind()
@@ -3843,7 +3842,7 @@ func (e *StateExecutor) joinFiringNow(trans *lower.Transition, event *Event) ([]
 			continue
 		}
 		source := segment.SourceRef.State()
-		if !e.inActiveConfiguration(source) || segment.Trigger == nil || trans.Trigger == nil {
+		if !e.inActiveConfiguration(source) || segment.Awaits.Kind == lower.TriggerNone || trans.Awaits.Kind == lower.TriggerNone {
 			continue
 		}
 		takes, err := e.segmentTakes(segment, event)
@@ -3880,7 +3879,7 @@ func (e *StateExecutor) segmentTakes(segment *lower.Transition, event *Event) (b
 		poll, ok := event.Payload.(*changePoll)
 		return ok && poll.condition[segment] && !e.changeFired[e.transID(segment)], nil
 	}
-	if _, isTime := segment.Trigger.(*ast.TimeEvent); isTime {
+	if segment.Awaits.Kind.Timed() {
 		return false, nil
 	}
 	return e.matchesEvent(segment, event)
@@ -3889,7 +3888,7 @@ func (e *StateExecutor) segmentTakes(segment *lower.Transition, event *Event) (b
 // segmentGuardHolds reads a join segment's guard with its trigger's arguments bound
 // and unbound again, as transitionEnabled reads the selected transition's.
 func (e *StateExecutor) segmentGuardHolds(segment *lower.Transition, event *Event) (bool, error) {
-	if segment.Trigger == nil || event == nil {
+	if segment.Awaits.Kind == lower.TriggerNone || event == nil {
 		return e.passesGuard(segment)
 	}
 	unbind, err := e.bindTriggerArguments(segment, event)
@@ -4131,7 +4130,7 @@ type transitionWait struct {
 }
 
 func (w transitionWait) String() string {
-	return fmt.Sprintf("%s -> %s", triggerName(w.trans.Trigger), w.target)
+	return fmt.Sprintf("%s -> %s", w.trans.Awaits.Name, w.target)
 }
 
 // dueWork reports an event due, a signal in flight this machine takes, or a do
@@ -4374,7 +4373,7 @@ func (e *StateExecutor) eventActs(event Event) (bool, error) {
 		if source != 0 && !e.inActiveConfiguration(source) {
 			return false, nil
 		}
-		if trans.Trigger != nil {
+		if trans.Awaits.Kind != lower.TriggerNone {
 			if source == 0 {
 				return e.transitionEnabled(trans, &event)
 			}
@@ -5517,7 +5516,7 @@ func (e *StateExecutor) acceptTransitionsAlong(leaf program.StateID) []*lower.Tr
 	var along []*lower.Transition
 	for _, state := range e.getParentChain(leaf) {
 		for _, trans := range e.transitionsFrom(program.StateVertex(state)) {
-			if _, ok := trans.Trigger.(*ast.AcceptEvent); ok {
+			if trans.Awaits.Kind == lower.TriggerAccept {
 				along = append(along, trans)
 			}
 		}
@@ -6204,7 +6203,7 @@ func (e *StateExecutor) exitState(state program.StateID) error {
 		delete(e.changeObserved, e.transID(trans))
 		delete(e.changePending, e.transID(trans))
 		delete(e.changeReads, e.transID(trans))
-		if _, isTime := trans.Trigger.(*ast.TimeEvent); isTime {
+		if trans.Awaits.Kind.Timed() {
 			timed[trans] = true
 		}
 	}

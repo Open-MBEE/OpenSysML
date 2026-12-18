@@ -2126,36 +2126,6 @@ func eventName(event *Event) string {
 	}
 }
 
-// triggerDescription describes the event an accept waits for in the notation it
-// was written in, which is what an error about it, or a view of a suspended run,
-// has to name. The expression a trigger waits on is named when it is a name;
-// there is no printer for an arbitrary one, so the keyword alone stands for it.
-func triggerDescription(trigger ast.Node) string {
-	switch t := trigger.(type) {
-	case *ast.TimeEvent:
-		keyword := "after"
-		if t.Absolute {
-			keyword = "at"
-		}
-		return joinWords("accept", keyword, ast.SimpleName(t.Duration))
-	case *ast.ChangeEvent:
-		return joinWords("accept", "when", ast.SimpleName(t.Condition))
-	default:
-		return triggerName(trigger)
-	}
-}
-
-// joinWords joins the words of a description, dropping the ones that are empty.
-func joinWords(words ...string) string {
-	kept := make([]string, 0, len(words))
-	for _, w := range words {
-		if w != "" {
-			kept = append(kept, w)
-		}
-	}
-	return strings.Join(kept, " ")
-}
-
 // viaSuffix describes the port an accept waits on, for an error message, or
 // nothing when it waits on none.
 func viaSuffix(port string) string {

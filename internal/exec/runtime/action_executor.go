@@ -1107,7 +1107,7 @@ func (e *ActionExecutor) changeWaitHoldsIn(perf *actionFrame, seen map[waitTarge
 		if token.Wait != nil && !token.Wait.Timed && token.Wait.Trigger != "" {
 			if _, ok := token.Node().(*ast.Usage); ok {
 				accept, ok := e.graphOf(token.frame).AcceptOf(token.Location.ID)
-				if _, isChange := accept.Trigger.(*ast.ChangeEvent); ok && isChange {
+				if ok && accept.Awaits.Kind == lower.TriggerChange {
 					if holds, err := e.triggerHolds(token, accept); err != nil || holds {
 						return true
 					}
@@ -1294,7 +1294,7 @@ func (e *ActionExecutor) parkedAcceptTakes(perf *actionFrame, takes func(token T
 			continue
 		}
 		accept, isAccept := e.graphOf(token.frame).AcceptOf(token.Location.ID)
-		if !isAccept || accept.Trigger != nil {
+		if !isAccept || accept.Awaits.Kind != lower.TriggerNone {
 			continue
 		}
 		matches, failed := e.acceptMatch(token.frame, accept, usage)
@@ -2588,7 +2588,7 @@ func (e *ActionExecutor) readiness(id int64, eligible func(Token) bool) (ready b
 		return true, nil
 	}
 	defer e.ctx.beginProbe()()
-	if accept.Trigger != nil {
+	if accept.Awaits.Kind != lower.TriggerNone {
 		// triggerHolds may park the token's copy; the probe asks, it does not park.
 		holds, err := e.triggerHolds(&t, accept)
 		return holds || err != nil, err
@@ -3093,7 +3093,7 @@ func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 	var payload *Value
 	if isAccept {
 		var ready bool
-		if accept.Trigger != nil {
+		if accept.Awaits.Kind != lower.TriggerNone {
 			ready, err = e.awaitTrigger(token, accept)
 		} else {
 			payload, ready, err = e.awaitSignal(token, accept, usage)
@@ -3133,7 +3133,7 @@ func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 // node until the trigger is ready.
 func (e *ActionExecutor) awaitTrigger(token *Token, accept lower.Accept) (bool, error) {
 	ready, err := e.triggerReady(token, accept)
-	if _, change := accept.Trigger.(*ast.ChangeEvent); !change {
+	if accept.Awaits.Kind != lower.TriggerChange {
 		ready, err = e.triggerHolds(token, accept)
 	}
 	if err != nil {
@@ -3143,7 +3143,7 @@ func (e *ActionExecutor) awaitTrigger(token *Token, accept lower.Accept) (bool, 
 		if token.Wait == nil {
 			token.Wait = &AcceptWait{
 				ParamName: accept.ParamName,
-				Trigger:   triggerDescription(accept.Trigger),
+				Trigger:   accept.Awaits.Text,
 				Since:     e.stepCount + 1,
 			}
 			e.recordTokenWait(token, token.Wait.Trigger)
@@ -3265,7 +3265,7 @@ func (e *ActionExecutor) completeNode(tokenIdx int, perf *actionFrame) error {
 
 // triggerReady reports whether a change event's condition currently holds.
 func (e *ActionExecutor) triggerReady(token *Token, accept lower.Accept) (bool, error) {
-	if _, changes := accept.Trigger.(*ast.ChangeEvent); !changes {
+	if accept.Awaits.Kind != lower.TriggerChange {
 		return true, nil
 	}
 	return e.triggerHolds(token, accept)
@@ -3304,9 +3304,9 @@ func (e *ActionExecutor) triggerHolds(token *Token, accept lower.Accept) (bool, 
 		defer ec.beginStep()()
 		val, err := ec.evalPayload(accept.TriggerExprID)
 		if err != nil {
-			return false, fmt.Errorf("eval %s: %w", triggerDescription(t), err)
+			return false, fmt.Errorf("eval %s: %w", accept.Awaits.Text, err)
 		}
-		due, err := e.ctx.dueInstant(t, val, triggerDescription(t))
+		due, err := e.ctx.dueInstant(t, val, accept.Awaits.Text)
 		if err != nil {
 			return false, err
 		}
@@ -3314,11 +3314,11 @@ func (e *ActionExecutor) triggerHolds(token *Token, accept lower.Accept) (bool, 
 			return true, nil
 		}
 		if token.Wait == nil {
-			e.recordTokenWait(token, triggerDescription(t))
+			e.recordTokenWait(token, accept.Awaits.Text)
 		}
 		token.Wait = &AcceptWait{
 			ParamName: accept.ParamName,
-			Trigger:   triggerDescription(t),
+			Trigger:   accept.Awaits.Text,
 			Since:     e.stepCount + 1,
 			Timed:     true,
 			Due:       due,

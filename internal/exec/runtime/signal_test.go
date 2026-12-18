@@ -1226,7 +1226,7 @@ func TestCallEventMatchesOperationName(t *testing.T) {
 		if operation != "" {
 			trigger.Operation = &ast.QualifiedName{Parts: []ast.NameSegment{{Text: operation}}}
 		}
-		return &lower.Transition{Trigger: trigger}
+		return &lower.Transition{Trigger: trigger, Awaits: lower.Awaited{Kind: lower.TriggerCall}}
 	}
 	callEvent := func(operation string, args ...string) *Event {
 		call := Call{Operation: operation, Args: make(map[string]Value, len(args))}
@@ -1246,7 +1246,7 @@ func TestCallEventMatchesOperationName(t *testing.T) {
 		{"same operation", callTrigger("open"), callEvent("open"), true},
 		{"other operation", callTrigger("open"), callEvent("close"), false},
 		{"unnamed operation accepts any", callTrigger(""), callEvent("close"), true},
-		{"accept trigger ignores calls", &lower.Transition{Trigger: &ast.AcceptEvent{}}, callEvent("open"), false},
+		{"accept trigger ignores calls", &lower.Transition{Trigger: &ast.AcceptEvent{}, Awaits: lower.Awaited{Kind: lower.TriggerAccept}}, callEvent("open"), false},
 		{"declared parameter present", callTrigger("open", "angle"), callEvent("open", "angle"), true},
 		{"declared parameter missing", callTrigger("open", "angle"), callEvent("open"), false},
 		{"one declared parameter of several missing", callTrigger("open", "angle", "speed"), callEvent("open", "angle"), false},

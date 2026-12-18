@@ -821,7 +821,9 @@ state and the compiler refuses a new reader; one still read is listed in `treeHa
 (`lower/closed_fields_test.go`), which only shrinks: 32 of the 90 handles are listed. A record
 whose handles are all unexported is one the runtime runs from closed fields alone; a
 succession (`ActionEdge`) is the first, its guard and the scope it reads in found by `GuardID`
-in the flow's expression table. The
+in the flow's expression table. Where a handle is asked only what kind of
+thing it is, the record states the kind beside it: `Awaits` on a transition and an accept is the
+kind of event its trigger is, with the names a trace and a diagnostic give it. The
 accessors of `lower` that answer from a handle (`ActionEdge.GuardAt`, `DeclScope`) and the
 symbols and scopes the records point to are the two steps after that.
 

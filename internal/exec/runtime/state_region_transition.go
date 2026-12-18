@@ -550,7 +550,7 @@ func (e *StateExecutor) recordTransitionTrace(trans *lower.Transition, source, t
 	if e.trace() == nil {
 		return
 	}
-	e.trace().RecordStateTransition(e.traceOrigin(), from, e.nameOfState(target), triggerName(trans.Trigger))
+	e.trace().RecordStateTransition(e.traceOrigin(), from, e.nameOfState(target), trans.Awaits.Name)
 }
 
 // orderedActiveRegions returns the active orthogonal regions in declaration
