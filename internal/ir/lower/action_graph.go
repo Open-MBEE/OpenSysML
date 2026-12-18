@@ -262,6 +262,9 @@ type ActionEdge struct {
 	// Carries marks the succession of a succession flow, which delivers a value
 	// as well as ordering its ends.
 	Carries bool
+	// Flow is the position (ObjectFlow.Index) of that succession flow among those of
+	// the node the succession leaves; 0 for a succession that carries nothing.
+	Flow uint32
 	// Gate is the succession that leads to a succession flow, whose guard and name the
 	// edge takes; nil when the flow follows its source unconditionally.
 	Gate ast.Node
@@ -952,6 +955,9 @@ type ObjectFlow struct {
 	// Gate is the succession whose target is this succession flow
 	// (`first a if g then f;`): the flow moves its value only when that succession is taken.
 	Gate ast.Node
+	// Index is the flow's 1-based position among the flows of the node it leaves,
+	// which with SourceID names it within the graph.
+	Index uint32
 }
 
 // ToActionGraph converts an action AST (Usage or Definition) to an ActionGraph.

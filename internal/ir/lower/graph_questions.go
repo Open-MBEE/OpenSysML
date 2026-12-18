@@ -296,7 +296,18 @@ func (f ObjectFlow) Written() (source.Span, bool) {
 }
 
 // Carrying reports whether the succession is the one flow's declaration states.
-func (e ActionEdge) Carrying(flow ObjectFlow) bool { return e.Carries && e.Decl == flow.Decl }
+func (e ActionEdge) Carrying(flow ObjectFlow) bool {
+	return e.Flow != 0 && e.Flow == flow.Index && e.SourceID == flow.SourceID
+}
+
+// FlowKey names an object flow within its graph: the node it leaves and its position among that node's.
+type FlowKey struct {
+	Source program.NodeID
+	Index  uint32
+}
+
+// Key is the flow's name within its graph.
+func (f ObjectFlow) Key() FlowKey { return FlowKey{Source: f.SourceID, Index: f.Index} }
 
 // CountsTarget reports whether the succession states a multiplicity at its target end.
 func (e ActionEdge) CountsTarget() bool { return e.TargetMultiplicity != nil }

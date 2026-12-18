@@ -9,11 +9,11 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// nodeObject is a value a control node holds at an input: flow is the declaration
+// nodeObject is a value a control node holds at an input: flow is the flow
 // that brought it, carried where that is a succession flow, whose own token takes it.
 type nodeObject struct {
 	value   Value
-	flow    ast.Node
+	flow    lower.FlowKey
 	carried bool
 }
 
@@ -79,12 +79,13 @@ func (e *performances) carryObjects(frame *actionFrame, node ast.Node, via lower
 // at is -1 where there is none.
 func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node ast.Node, via lower.ActionEdge) (pin string, at int, err error) {
 	var from []lower.ObjectFlow
-	for _, flow := range graph.FlowsOf(nodeID(graph, via.Source)) {
-		if flow.Target != node {
+	id := nodeID(graph, node)
+	for _, flow := range graph.FlowsOf(via.SourceID) {
+		if flow.TargetID != id {
 			continue
 		}
-		if via.Carries && flow.Kind == lower.FlowSuccession && flow.Decl == via.Decl {
-			if at := frame.heldFrom(refOf(graph, node), flow.TargetPin, flow.Decl); at >= 0 {
+		if flow.Kind == lower.FlowSuccession && via.Carrying(flow) {
+			if at := frame.heldFrom(refOf(graph, node), flow.TargetPin, flow.Key()); at >= 0 {
 				return flow.TargetPin, at, nil
 			}
 			continue
@@ -96,7 +97,7 @@ func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node ast.Node,
 	var held []string
 	first := make(map[string]int)
 	for _, flow := range from {
-		at := frame.heldFrom(refOf(graph, node), flow.TargetPin, flow.Decl)
+		at := frame.heldFrom(refOf(graph, node), flow.TargetPin, flow.Key())
 		if at < 0 {
 			continue
 		}
@@ -138,7 +139,7 @@ func (e *performances) queueControlObject(frame *actionFrame, graph *lower.Actio
 			if err := e.ctx.checkNamedWriteAs(graph.ScopeOf(flow.TargetID), target.describe, f.Name, &value); err != nil {
 				return fmt.Errorf("%s: %w", flowDescription(flow), err)
 			}
-			frame.hold(target, f.Name, nodeObject{value: value, flow: flow.Decl, carried: flow.Kind == lower.FlowSuccession})
+			frame.hold(target, f.Name, nodeObject{value: value, flow: flow.Key(), carried: flow.Kind == lower.FlowSuccession})
 			return nil
 		}
 	}
@@ -157,7 +158,7 @@ func (f *actionFrame) hold(node NodeRef, pin string, object nodeObject) {
 }
 
 // heldFrom is the position of the oldest value flow brought that node holds at pin; -1 if none.
-func (f *actionFrame) heldFrom(node NodeRef, pin string, flow ast.Node) int {
+func (f *actionFrame) heldFrom(node NodeRef, pin string, flow lower.FlowKey) int {
 	return slices.IndexFunc(f.held[node][pin], func(h nodeObject) bool { return h.flow == flow })
 }
 

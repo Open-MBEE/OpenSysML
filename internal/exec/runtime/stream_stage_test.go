@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 func intConst(i int64) Value {
@@ -18,7 +18,7 @@ func intConst(i int64) Value {
 // sources wrote in between, and taking a delivery shifts what every source left waiting.
 func TestStagedStreamsAreKeptPerSource(t *testing.T) {
 	target := NodeRef{ID: 1}
-	flow := &ast.Usage{NodeBase: ast.NodeBase{NodeSpan: source.Span{Offset: 20, Len: 1}}, Kind: ast.UsageFlow}
+	flow := lower.FlowKey{Source: 2, Index: 1}
 	frame, a, b := &actionFrame{}, &actionFrame{}, &actionFrame{}
 	queue := func() []int64 {
 		var values []int64
@@ -63,7 +63,7 @@ func TestStagedStreamsAreKeptPerSource(t *testing.T) {
 	if got := queue(); !slices.Equal(got, []int64{7, 6, 9}) {
 		t.Fatalf("queue = %v, want [7 6 9]: a's two pins each hold their own place", got)
 	}
-	second := &ast.Usage{NodeBase: ast.NodeBase{NodeSpan: source.Span{Offset: 30, Len: 1}}, Kind: ast.UsageFlow}
+	second := lower.FlowKey{Source: 2, Index: 2}
 	if !frame.stage(target, "v", a, "out", second, intConst(10)) || frame.stage(target, "v", a, "out", second, intConst(11)) {
 		t.Fatalf("want a second flow from a's pin appended beside the first, and its next write replacing its own")
 	}

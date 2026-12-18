@@ -25,8 +25,17 @@ func (g *ActionGraph) stampIDs() {
 			edges[i].SourceID, edges[i].TargetID = g.ids[edges[i].Source], g.ids[edges[i].Target]
 		}
 		flows := g.nodes[id].flows
+		var index uint32
 		for i := range flows {
+			index++
 			flows[i].SourceID, flows[i].TargetID = program.NodeID(tableIndex(id)), g.ids[flows[i].Target]
+			flows[i].Index = index
+			for e := range edges {
+				if edges[e].Carries && edges[e].Decl == flows[i].Decl && edges[e].Flow == 0 {
+					edges[e].Flow = index
+					break
+				}
+			}
 		}
 	}
 	for _, bindings := range [][]PinBinding{g.Bindings, g.ValueBindings} {

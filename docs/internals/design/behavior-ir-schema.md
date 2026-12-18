@@ -73,7 +73,8 @@ no record.
   form it was written in, its origin, the action it performs (`call`: the name as written, a
   `part.callee` chain or a `Callee(...)` invocation with its arguments, and whether it is named
   by reference), its successions, object flows, statements, features, accept, subflow and order
-  metadata.
+  metadata. A succession a succession flow states names that flow by `flow`, its position among
+  the object flows of the node both leave.
 - **`machine`**: the states, regions, pseudostates, terminate actions, transitions and entry
   transitions of a state machine, each a table, with the orders the executor walks them in. A
   fork's branches are in region order and a join's in transition order. A transition's `group`

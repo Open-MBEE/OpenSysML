@@ -271,7 +271,7 @@ type unreceivedStream struct {
 type stagedStream struct {
 	source *actionFrame
 	pin    string
-	flow   ast.Node
+	flow   lower.FlowKey
 	at     int
 }
 
@@ -1230,7 +1230,7 @@ func (f *actionFrame) queue(node NodeRef, pin string, value Value) int {
 // stage queues a value flow streamed from source's from pin ahead of node's next
 // performance, or replaces the one an earlier write to from left waiting there through
 // the same flow; two flows out of one pin each keep a place. Reports whether it appended.
-func (f *actionFrame) stage(node NodeRef, pin string, source *actionFrame, from string, flow ast.Node, value Value) bool {
+func (f *actionFrame) stage(node NodeRef, pin string, source *actionFrame, from string, flow lower.FlowKey, value Value) bool {
 	queue := f.pending[node][pin]
 	for _, s := range f.staged[node][pin] {
 		if source != nil && s.source == source && s.pin == from && s.flow == flow && s.at < len(queue) {
@@ -1427,7 +1427,7 @@ func (e *performances) streamFlow(
 		if perf != nil {
 			from = perf.key(from)
 		}
-		appended := frame.stage(target, pin, perf, from, flow.Decl, value)
+		appended := frame.stage(target, pin, perf, from, flow.Key(), value)
 		if latest := frame.subactions[target]; appended && latest != nil && latest.ended {
 			if frame.unreceived == nil {
 				frame.unreceived = make(map[NodeRef][]unreceivedStream)

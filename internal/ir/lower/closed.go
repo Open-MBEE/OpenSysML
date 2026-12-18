@@ -805,6 +805,7 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 			TargetMultiplicity: c.multiplicity(edge.TargetMultiplicity, at),
 			DeclaredOrder:      edge.DeclaredOrder,
 			Carries:            edge.Carries,
+			Flow:               edge.Flow,
 			Gated:              edge.Gate != nil,
 			Gate:               gateOf(gates, edge.Gate),
 			Else:               edge.Else,
