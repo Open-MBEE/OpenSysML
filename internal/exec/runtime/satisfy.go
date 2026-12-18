@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -55,6 +56,9 @@ type SatisfyAssertion struct {
 
 	// SubjectChainID is SubjectChain in the model's table, lowered in the scope of Symbol.
 	SubjectChainID program.ExprID
+
+	// SubjectExprID is the `by` operand, chain or plain name, in the model's table.
+	SubjectExprID program.ExprID
 
 	// SubjectRoot is the feature a chained `by` operand starts from (`config`),
 	// and SubjectPath the features walked from its object to the subject's
@@ -221,9 +225,10 @@ func (ctx *Context) satisfyAssertionOf(sym *symbols.Symbol) *SatisfyAssertion {
 			a.RequirementRef, a.Requirement = ctx.resolveRelationship(sym, rel)
 		case ast.RelSubject:
 			a.SubjectRef, a.Subject = ctx.resolveRelationship(sym, rel)
+			a.SubjectExprID = ctx.model.exprs.Intern(rel.Target, sym.OwnerScope)
 			if chain, ok := rel.Target.(*ast.FeatureChainExpr); ok {
 				a.SubjectChain = chain
-				a.SubjectChainID = ctx.model.exprs.Intern(chain, sym.OwnerScope)
+				a.SubjectChainID = a.SubjectExprID
 				a.SubjectRoot, a.SubjectPath = ctx.chainRoot(sym, chain)
 			}
 		}
@@ -305,19 +310,13 @@ func (ctx *Context) evaluateSatisfactionOn(a *SatisfyAssertion, subject *Instanc
 func (ctx *Context) CheckSatisfactionOn(a *SatisfyAssertion, subject *Instance) (CheckResult, error) {
 	defer ctx.beginRun()()
 
-	if a == nil || a.Symbol == nil {
-		return CheckResult{Subject: subject}, ErrNotASatisfaction
+	if err := ctx.assertsRequirement(a); err != nil {
+		return CheckResult{Subject: subject}, err
 	}
 	// The assertion is evaluated as the requirement usage it is: it inherits the
 	// conditions of the requirement it references and the values that
 	// requirement binds, plus any it rebinds itself.
 	target := a.Symbol
-	if a.Requirement == nil && a.RequirementRef != "" {
-		return CheckResult{Subject: subject}, fmt.Errorf("%s: %w: %s", a.Text(), ErrNoRequirement, a.RequirementRef)
-	}
-	if a.Requirement == nil && a.AssertedRequirement() == nil && !ctx.statesAnyCondition(a.Symbol) {
-		return CheckResult{Subject: subject}, fmt.Errorf("%s: %w", a.Text(), ErrNoRequirement)
-	}
 
 	if subject == nil && a.StatingType() != nil {
 		// A type's assertion is about the one object of the type this runtime
@@ -328,40 +327,98 @@ func (ctx *Context) CheckSatisfactionOn(a *SatisfyAssertion, subject *Instance) 
 		}
 		subject = reached.instance
 	}
+	// A `by` denoting data values names no object: the subject is bound to the
+	// values the operand evaluates to, read on the object carrying the requirement.
+	by := satisfier{}
 	if subject == nil && (a.SubjectRef != "" || a.StatingType() != nil) {
 		inst, err := ctx.SatisfySubject(a)
 		if err != nil {
 			return CheckResult{}, err
 		}
-		subject = inst
+		subject, by.data = inst, inst == nil
 	}
 	// The requirement being satisfied chooses the object its conditions read the
 	// same way `%requirement` does, so an object holding the carrier nested
 	// answers about that nested object rather than about the declaration.
 	// An assertion stating its own conditions has no requirement to resolve
 	// against, so it resolves against itself.
-	carrying := a.Requirement
-	if carrying == nil || (a.SubjectRef == "" && declaringType(target) != nil) {
-		carrying = target
-	}
-	return ctx.checkOn(sharedElement(a), "satisfaction", a.Text(), carrying, subject, func(reached carrier) (CheckResult, error) {
-		return ctx.checkSatisfactionOn(a, target, reached)
+	return ctx.checkOn(sharedElement(a), "satisfaction", a.Text(), ctx.carryingRequirement(a), subject, func(reached carrier) (CheckResult, error) {
+		return ctx.checkSatisfactionOn(a, target, reached, by)
 	})
+}
+
+// assertsRequirement reports why a asserts no requirement a check could judge, nil when it does.
+func (ctx *Context) assertsRequirement(a *SatisfyAssertion) error {
+	if a == nil || a.Symbol == nil {
+		return ErrNotASatisfaction
+	}
+	if a.Requirement == nil && a.RequirementRef != "" {
+		return fmt.Errorf("%s: %w: %s", a.Text(), ErrNoRequirement, a.RequirementRef)
+	}
+	if a.Requirement == nil && a.AssertedRequirement() == nil && !ctx.statesAnyCondition(a.Symbol) {
+		return fmt.Errorf("%s: %w", a.Text(), ErrNoRequirement)
+	}
+	return nil
+}
+
+// carryingRequirement is the element whose carrier a's conditions are read on: the
+// requirement satisfied, or the assertion itself where it states its own conditions.
+func (ctx *Context) carryingRequirement(a *SatisfyAssertion) *symbols.Symbol {
+	if a.Requirement == nil || (a.SubjectRef == "" && declaringType(a.Symbol) != nil) {
+		return a.Symbol
+	}
+	return a.Requirement
+}
+
+// satisfier says a check binds the subject to the data values `by` denotes, not to the
+// object it is about: evaluated in the assertion's scope, or read from holder's feature.
+type satisfier struct {
+	data    bool
+	holder  *Instance
+	feature string
+}
+
+// object is the object the subject is bound to and chains overlay: subject, or none for data.
+func (by satisfier) object(subject *Instance) *Instance {
+	if by.data {
+		return nil
+	}
+	return subject
+}
+
+// checkSatisfactionOfHeld evaluates a, whose `by` denotes data values, against the
+// values holder's feature holds: holder is the object the verdict is about.
+func (ctx *Context) checkSatisfactionOfHeld(a *SatisfyAssertion, holder *Instance, feature string) (CheckResult, error) {
+	defer ctx.beginRun()()
+	if err := ctx.assertsRequirement(a); err != nil {
+		return CheckResult{Subject: holder}, err
+	}
+	reached, err := ctx.checkSubject("satisfaction", a.Text(), ctx.carryingRequirement(a), holder)
+	if err != nil {
+		return CheckResult{}, err
+	}
+	defer ctx.beginCheckObjects(false)()
+	return ctx.checkSatisfactionOn(a, a.Symbol, reached, satisfier{data: true, holder: holder, feature: feature})
 }
 
 // ReadInSatisfaction evaluates ref, written in scope, as a's require conditions read it on subject:
 // with the requirement's subject and other members bound as checkSatisfactionOn binds them.
 func (ctx *Context) ReadInSatisfaction(a *SatisfyAssertion, subject *Instance, scope *symbols.Scope, ref ast.Node) (_ Value, retErr error) {
+	return ctx.readInSatisfaction(a, subject, satisfier{}, scope, ref)
+}
+
+// readInSatisfaction is ReadInSatisfaction with the subject bound to the data values by names.
+func (ctx *Context) readInSatisfaction(a *SatisfyAssertion, subject *Instance, by satisfier, scope *symbols.Scope, ref ast.Node) (_ Value, retErr error) {
 	defer ctx.beginRun()()
 	if a == nil || a.Symbol == nil {
 		return Value{}, ErrNotASatisfaction
 	}
 	target := a.Symbol
-	_, bindings, err := ctx.satisfactionBindings(a, target, subject)
+	_, bindings, err := ctx.satisfactionBindings(a, target, subject, by)
 	if err != nil {
 		return Value{}, err
 	}
-	undo, err := ctx.overlaySatisfierChains(a, subject, bindings)
+	undo, err := ctx.overlaySatisfierChains(a, by.object(subject), bindings)
 	if err != nil {
 		return Value{}, err
 	}
@@ -383,18 +440,18 @@ func (ctx *Context) ReadInSatisfaction(a *SatisfyAssertion, subject *Instance, s
 
 // checkSatisfactionOn is CheckSatisfactionOn evaluated on the object it resolved
 // to, named by where it was reached from.
-func (ctx *Context) checkSatisfactionOn(a *SatisfyAssertion, target *symbols.Symbol, reached carrier) (_ CheckResult, retErr error) {
+func (ctx *Context) checkSatisfactionOn(a *SatisfyAssertion, target *symbols.Symbol, reached carrier, by satisfier) (_ CheckResult, retErr error) {
 	subject := reached.instance
 
 	// Every subject the chain declares names the object `by` supplies, which is
 	// what satisfies the requirement (SysML v2 §8.4.17.3); the other values the
 	// requirement binds by name are visible to its conditions here too, as they
 	// are when the requirement is evaluated directly.
-	members, bindings, err := ctx.satisfactionBindings(a, target, subject)
+	members, bindings, err := ctx.satisfactionBindings(a, target, subject, by)
 	if err != nil {
 		return ctx.satisfactionResult(false, subject, reached), err
 	}
-	undo, err := ctx.overlaySatisfierChains(a, subject, bindings)
+	undo, err := ctx.overlaySatisfierChains(a, by.object(subject), bindings)
 	if err != nil {
 		return ctx.satisfactionResult(false, subject, reached), err
 	}
@@ -529,7 +586,7 @@ type satisfierChain struct {
 // satisfierChains are the chains the satisfy usage and its member sources declare from the
 // satisfying feature or a bound parameter, with the objects they reach, most specific first.
 func (ctx *Context) satisfierChains(a *SatisfyAssertion, subject *Instance, bindings map[string]Value) []satisfierChain {
-	if a.Symbol == nil || subject == nil {
+	if a.Symbol == nil {
 		return nil
 	}
 	roots := ctx.satisfierRoots(a, subject, bindings)
@@ -565,7 +622,9 @@ type satisfierRoot struct {
 // written (`vehicle1`, or `config.child`) reaching the subject, and every bound name.
 func (ctx *Context) satisfierRoots(a *SatisfyAssertion, subject *Instance, bindings map[string]Value) []satisfierRoot {
 	var roots []satisfierRoot
-	if a.SubjectRoot != nil {
+	if subject == nil {
+		// A check about no `by` object overlays only what its bound names reach.
+	} else if a.SubjectRoot != nil {
 		for _, name := range bindingNames(a.SubjectRoot.Name, a.SubjectRoot.ShortName) {
 			roots = append(roots, satisfierRoot{path: append([]string{name}, a.SubjectPath...), objects: []*Instance{subject}})
 		}
@@ -590,11 +649,11 @@ func (ctx *Context) satisfierRoots(a *SatisfyAssertion, subject *Instance, bindi
 	return roots
 }
 
-// satisfactionBindings are the members of target's requirement chain and the values
-// they bind on subject, every subject member naming subject itself.
-func (ctx *Context) satisfactionBindings(a *SatisfyAssertion, target *symbols.Symbol, subject *Instance) ([]scopedMember, map[string]Value, error) {
+// satisfactionBindings are the members of target's requirement chain and the values they
+// bind on subject, every subject member naming subject itself, or the data values by names.
+func (ctx *Context) satisfactionBindings(a *SatisfyAssertion, target *symbols.Symbol, subject *Instance, by satisfier) ([]scopedMember, map[string]Value, error) {
 	members := ctx.chainMembers(target, target.OwnerScope)
-	bindings, err := ctx.memberBindings(target, "requirement", a.Text(), members, subject, subject, frame{})
+	bindings, err := ctx.memberBindingsBy(target, "requirement", a.Text(), members, subject, by.object(subject), frame{}, by)
 	return members, bindings, err
 }
 
@@ -636,6 +695,15 @@ func (ctx *Context) SatisfySubject(a *SatisfyAssertion) (*Instance, error) {
 	if a.SubjectChain != nil {
 		return ctx.chainSubject(a)
 	}
+	if ctx.holdsDataValues(a.Subject) {
+		data, err := ctx.denotesData(a)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w: %w", a.Text(), errNoSubject, err)
+		}
+		if data {
+			return nil, nil
+		}
+	}
 	inst, err := ctx.Instantiate(a.Subject)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w: %w", a.Text(), errNoSubject, err)
@@ -674,29 +742,92 @@ func (ctx *Context) SatisfactionSubjects(a *SatisfyAssertion, roots []*Instance)
 // no `by` subject: the type itself, or one conforming to it.
 func (ctx *Context) statedOf(a *SatisfyAssertion, inst *Instance) bool {
 	typ := a.StatingType()
-	return typ != nil && slices.ContainsFunc(inst.types(), func(t *symbols.Symbol) bool {
+	return typ != nil && ctx.typedBy(inst, typ)
+}
+
+// typedBy reports whether inst is an object of typ: typed by it or by a type conforming to it.
+func (ctx *Context) typedBy(inst *Instance, typ *symbols.Symbol) bool {
+	return slices.ContainsFunc(inst.types(), func(t *symbols.Symbol) bool {
 		return sameDeclaration(t, typ) || ctx.modelConforms(t, typ)
 	})
 }
 
-// chainSubject evaluates a chained `by` operand in the assertion's scope, as
-// one run bounded by the step budget, and returns the one object it denotes.
+// chainSubject evaluates a chained `by` operand and returns the one object it denotes,
+// nil when it denotes data values, which the check binds the subject to itself.
 func (ctx *Context) chainSubject(a *SatisfyAssertion) (*Instance, error) {
-	endRun := ctx.beginRun()
-	value, err := newEvalContext(ctx, a.Symbol.OwnerScope).reading(ctx.model.exprs).evalPayload(a.SubjectChainID)
-	endRun()
+	value, err := ctx.satisfierValue(a)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w: %w", a.Text(), errNoSubject, err)
 	}
 	id, ok := value.Object()
 	if !ok {
-		return nil, fmt.Errorf("%s: %w: %s does not denote one object", a.Text(), errNoSubject, a.SubjectRef)
+		// Nothing held is no object of a part, and no value yet of a data feature.
+		if holdsAnyObject(value) || (certainlyEmpty(value) && !ctx.holdsDataValues(a.Subject)) {
+			return nil, fmt.Errorf("%s: %w: %s does not denote one object", a.Text(), errNoSubject, a.SubjectRef)
+		}
+		return nil, nil
 	}
 	inst, ok := ctx.Instance(id)
 	if !ok {
 		return nil, fmt.Errorf("%s: %w: %s denotes object #%d, which no longer exists", a.Text(), errNoSubject, a.SubjectRef, id)
 	}
 	return inst, nil
+}
+
+// satisfierValue evaluates the `by` operand in the assertion's scope, as one run
+// bounded by the step budget.
+func (ctx *Context) satisfierValue(a *SatisfyAssertion) (Value, error) {
+	defer ctx.beginRun()()
+	return newEvalContext(ctx, a.Symbol.OwnerScope).reading(ctx.model.exprs).evalPayload(a.SubjectExprID)
+}
+
+// holdsAnyObject reports whether val is an object or a collection holding one.
+func holdsAnyObject(val Value) bool {
+	if _, ok := val.Object(); ok {
+		return true
+	}
+	return slices.ContainsFunc(standingElements(val), func(el Value) bool {
+		_, ok := el.Object()
+		return ok
+	})
+}
+
+// denotesData previews the `by` operand: whether it denotes determined values, none an
+// object. An attribute holding none is instantiated; a value failing to evaluate is the error.
+func (ctx *Context) denotesData(a *SatisfyAssertion) (data bool, err error) {
+	_ = ctx.Probe(func() error {
+		val, evalErr := ctx.satisfierValue(a)
+		switch {
+		case errors.Is(evalErr, ErrNoValue):
+		case evalErr != nil:
+			err = evalErr
+		case val.Kind != ValInvalid && val.Kind != ValNull && val.Kind != ValUndetermined:
+			data = !certainlyEmpty(val) && !holdsAnyObject(val)
+		}
+		return evalErr
+	})
+	return data, err
+}
+
+// holdsDataValues reports whether sym is a feature whose values are data, never
+// objects: an attribute usage, or a feature (a `ref`) typed by a data type.
+func (ctx *Context) holdsDataValues(sym *symbols.Symbol) bool {
+	if usage, ok := sym.Decl.(*ast.Usage); ok && usage.Kind == ast.UsageAttribute {
+		return true
+	}
+	model := ctx.model.semantics
+	return slices.ContainsFunc(model.FeatureTypeSet(sym), model.IsDataType)
+}
+
+// CheckSatisfierBinding reports why the data values a's `by` denotes cannot be bound as
+// the requirement's subject on self, as a check of a would; nil when they can.
+func (ctx *Context) CheckSatisfierBinding(a *SatisfyAssertion, self *Instance) error {
+	defer ctx.beginRun()()
+	if a == nil || a.Symbol == nil {
+		return ErrNotASatisfaction
+	}
+	_, _, err := ctx.satisfactionBindings(a, a.Symbol, self, satisfier{data: true})
+	return err
 }
 
 // declaresConditions reports whether sym's own declaration states any condition,
