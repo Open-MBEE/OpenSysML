@@ -107,9 +107,11 @@ type StateGraph struct {
 	branchFootprints     map[*Transition]Footprint
 	behaviorFootprints   []Footprint
 	behaviorCount        program.BehaviorID
-	footprintsOnce       sync.Once
-	branchFromMu         sync.Mutex
-	branchFrom           map[branchKey]Footprint
+	// behaviorOrders: a statement list a behavior's performance has run → its order.
+	behaviorOrders sync.Map
+	footprintsOnce sync.Once
+	branchFromMu   sync.Mutex
+	branchFrom     map[branchKey]Footprint
 	// transitionSteps: transition out of a state → its step short of do behaviors.
 	transitionSteps map[*Transition]TransitionStep
 	stepsOnce       sync.Once

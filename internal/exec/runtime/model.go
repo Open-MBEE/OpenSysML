@@ -110,10 +110,8 @@ type Model struct {
 	// footprints memoizes what an expression reads, by scope and expression: a
 	// loop re-reads its condition and a branch its guard on every pass.
 	footprints map[footprintKey]lower.Footprint
-	// orders memoizes the order of a state behavior's statements by the lowered list they
-	// are (an action's flow holds its own), and stamped a statement's footprint stamped for
-	// one performed node (actionStmtHost.statementFootprint): every execution reads both.
-	orders  map[orderKey]*lower.StatementOrder
+	// stamped memoizes a statement's footprint stamped for one performed node
+	// (actionStmtHost.statementFootprint), which every execution of a body reads.
 	stamped map[stampedFootprint]lower.Footprint
 
 	// predicateShapes memoizes the invocation interfaces of constraints and
@@ -532,20 +530,6 @@ type stampedFootprint struct {
 	list orderKey
 	i    int
 	node ast.Node
-}
-
-// statementOrder is the order of stmts, which ordered works out, computed once per model.
-func (m *Model) statementOrder(stmts []lower.Statement, ordered func() *lower.StatementOrder) *lower.StatementOrder {
-	key := statementListKey(stmts)
-	if order, known := m.orders[key]; known {
-		return order
-	}
-	order := ordered()
-	if m.orders == nil {
-		m.orders = map[orderKey]*lower.StatementOrder{}
-	}
-	m.orders[key] = order
-	return order
 }
 
 // expressionFootprint is lower.ExpressionFootprint, computed once per expression.
