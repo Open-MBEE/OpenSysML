@@ -6327,28 +6327,6 @@ func (e *StateExecutor) writeStateValue(name string, value Value) error {
 	return nil
 }
 
-// stateActionName names a state action in diagnostics, falling back to what it
-// references when the usage is anonymous (`entry a.b;`). This is deliberately
-// not ast.EffectiveName: a diagnostic names the whole path written, `a.b`,
-// where the effective name is just the feature named, `b`.
-func stateActionName(u *ast.Usage) string {
-	if u.Ident.Name != "" {
-		return u.Ident.Name
-	}
-	for _, rel := range u.Relationships {
-		if rel.Kind != ast.RelReferences && rel.Kind != ast.RelTyping {
-			continue
-		}
-		switch target := rel.Target.(type) {
-		case *ast.QualifiedName:
-			return target.Text()
-		case *ast.FeatureChainExpr:
-			return "feature chain " + target.Member.Text()
-		}
-	}
-	return "<anonymous>"
-}
-
 // --- Public accessor methods for REPL debugging ---
 
 // OutgoingTransitions lists the transitions dispatch could select now: those

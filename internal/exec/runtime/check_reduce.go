@@ -129,12 +129,12 @@ func doStepFootprint(e *StateExecutor, state program.StateID) lower.Footprint {
 				}
 				return fp
 			}
-			return e.graph.BehaviorFootprints()[run.host.behavior.Node]
+			return e.graph.BehaviorFootprint(run.host.behavior)
 		}
 		if len(act.pending) == 0 {
 			return lower.Footprint{}
 		}
-		return e.graph.BehaviorFootprints()[act.pending[0].Node]
+		return e.graph.BehaviorFootprint(act.pending[0])
 	}
 	return lower.Footprint{}
 }

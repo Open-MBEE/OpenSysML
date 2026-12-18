@@ -23,49 +23,33 @@ func (g *StateGraph) TransitionFootprints() map[*Transition]Footprint {
 	return g.transitionFootprints
 }
 
-// BehaviorFootprints is entry, do or exit behavior (its Node) → what running it
-// touches, computed on first use as TransitionFootprints is.
-func (g *StateGraph) BehaviorFootprints() map[ast.Node]Footprint {
+// BehaviorFootprints is what running each behavior of the machine touches, by its
+// ID, computed on first use as TransitionFootprints is; index 0 is no behavior.
+func (g *StateGraph) BehaviorFootprints() []Footprint {
 	g.lowerFootprints()
 	return g.behaviorFootprints
 }
 
-// BehaviorFootprint is what running the behavior touches: its table entry for
-// an entry, do or exit behavior, computed on first use for a transition's or
-// an entry transition's effect, which the table does not key.
+// BehaviorFootprint is what running the behavior touches: its table entry, computed
+// anew for a behavior the machine did not number.
 func (g *StateGraph) BehaviorFootprint(behavior StateBehavior) Footprint {
 	g.lowerFootprints()
-	g.effectFootprintsMu.Lock()
-	defer g.effectFootprintsMu.Unlock()
-	if fp, ok := g.behaviorFootprints[behavior.Node]; ok {
-		return fp
+	if id := int(behavior.ID); id != 0 && id < len(g.behaviorFootprints) {
+		return g.behaviorFootprints[id]
 	}
-	fp := behaviorFootprint(g, behavior)
-	g.behaviorFootprints[behavior.Node] = fp
-	return fp
+	return behaviorFootprint(g, behavior)
 }
 
 // lowerFootprints computes both footprint tables once; the behaviors' first,
 // since a transition's footprint folds in the behaviors of the states it crosses.
 func (g *StateGraph) lowerFootprints() {
 	g.footprintsOnce.Do(func() {
-		g.behaviorFootprints = make(map[ast.Node]Footprint)
-		for id := range g.states {
-			behaviors := g.states[id].behaviors
-			if behaviors == nil {
-				continue
+		g.behaviorFootprints = make([]Footprint, int(g.behaviorCount)+1)
+		g.eachBehavior(func(behavior *StateBehavior) {
+			if id := int(behavior.ID); id < len(g.behaviorFootprints) {
+				g.behaviorFootprints[id] = behaviorFootprint(g, *behavior)
 			}
-			for _, group := range [][]StateBehavior{behaviors.Entry, behaviors.Do, behaviors.Exit} {
-				for _, behavior := range group {
-					g.behaviorFootprints[behavior.Node] = behaviorFootprint(g, behavior)
-				}
-			}
-		}
-		for i := range g.terminates {
-			if behavior := g.terminates[i].behavior; behavior != nil {
-				g.behaviorFootprints[behavior.Node] = behaviorFootprint(g, *behavior)
-			}
-		}
+		})
 		g.transitionFootprints = make(map[*Transition]Footprint)
 		g.branchFootprints = make(map[*Transition]Footprint)
 		for _, trans := range g.TransitionList() {
@@ -74,6 +58,45 @@ func (g *StateGraph) lowerFootprints() {
 			} else {
 				g.branchFootprints[trans] = branchFootprint(g, trans)
 			}
+		}
+	})
+}
+
+// eachBehavior visits every behavior of the sealed machine in one order: the entry,
+// do and exit behaviors of each state, a terminate's, then the effects of transitions
+// and of entry transitions.
+func (g *StateGraph) eachBehavior(visit func(*StateBehavior)) {
+	each := func(list []StateBehavior) {
+		for i := range list {
+			visit(&list[i])
+		}
+	}
+	for id := range g.states {
+		if behaviors := g.states[id].behaviors; behaviors != nil {
+			each(behaviors.Entry)
+			each(behaviors.Do)
+			each(behaviors.Exit)
+		}
+	}
+	for i := range g.terminates {
+		if behavior := g.terminates[i].behavior; behavior != nil {
+			visit(behavior)
+		}
+	}
+	for _, trans := range g.TransitionList() {
+		each(trans.Effect)
+	}
+	for _, entry := range g.EntryTransitionList() {
+		each(entry.Effect)
+	}
+}
+
+// numberBehaviors gives each behavior of the sealed machine its ID, in eachBehavior's order.
+func (g *StateGraph) numberBehaviors() {
+	g.eachBehavior(func(behavior *StateBehavior) {
+		if behavior.ID == 0 {
+			g.behaviorCount++
+			behavior.ID = g.behaviorCount
 		}
 	})
 }
@@ -355,7 +378,7 @@ func (b *stateFootprintBuilder) performs(node *ast.Usage) (*ast.StateNode, bool)
 	if !named {
 		return nil, false
 	}
-	b.merge(b.graph.behaviorFootprints[behavior.Node])
+	b.merge(b.graph.behaviorFootprints[behavior.ID])
 	return b.graph.terminateCompletion(node), true
 }
 
@@ -487,7 +510,7 @@ func (b *stateFootprintBuilder) exits(state *ast.StateNode) {
 	b.write(b.graph.activity(state))
 	if behaviors := b.graph.behaviorsAt(state); behaviors != nil {
 		for _, behavior := range behaviors.Exit {
-			b.merge(b.graph.behaviorFootprints[behavior.Node])
+			b.merge(b.graph.behaviorFootprints[behavior.ID])
 		}
 	}
 	for _, child := range b.graph.children(state) {
@@ -510,7 +533,7 @@ func (b *stateFootprintBuilder) enters(state *ast.StateNode) {
 			started = nil
 		}
 		for _, behavior := range slices.Concat(behaviors.Entry, started) {
-			b.merge(b.graph.behaviorFootprints[behavior.Node])
+			b.merge(b.graph.behaviorFootprints[behavior.ID])
 		}
 	}
 	if b.graph.Completes(state) {

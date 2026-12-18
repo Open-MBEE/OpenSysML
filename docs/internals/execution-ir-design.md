@@ -825,7 +825,10 @@ in the flow's expression table. Where a handle is asked only what kind of
 thing it is, the record states the kind beside it: `Awaits` on a transition and an accept is the
 kind of event its trigger is, with the names a trace and a diagnostic give it. A transition
 states what its trigger names beside that (`Operation`, `Parameters`, `SubsetsID`), so its
-trigger is unexported; the type an accept trigger names (`SignalType`) is still a handle. The
+trigger is unexported; the type an accept trigger names (`SignalType`) is still a handle. A
+sealed machine numbers its entry, do, exit and terminate behaviors and the effects of its
+transitions (`StateBehavior.ID`, a `program.BehaviorID`) and keeps their footprints by that
+number; a behavior's declaration is still read to order its statements. The
 accessors of `lower` that answer from a handle (`ActionEdge.GuardAt`, `DeclScope`) and the
 symbols and scopes the records point to are the two steps after that.
 
