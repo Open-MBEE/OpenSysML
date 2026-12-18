@@ -253,6 +253,10 @@ func TestAwaitsStatesTheKindOfEventATriggerIs(t *testing.T) {
 			if trans.Awaits != want[name] || (trans.Trigger == nil) != (trans.Awaits.Kind == TriggerNone) {
 				t.Errorf("out of %s the transition awaits %+v, want %+v", name, trans.Awaits, want[name])
 			}
+			stated := triggerExpr(trans.Trigger)
+			if (stated == nil) != (trans.TriggerExprID == 0) || stated != nil && graph.Exprs.Entry(trans.TriggerExprID).Tree != stated {
+				t.Errorf("out of %s the trigger's expression %d is not what it states in the machine's table", name, trans.TriggerExprID)
+			}
 			delete(want, name)
 		}
 	}
@@ -267,6 +271,9 @@ func TestAwaitsStatesTheKindOfEventATriggerIs(t *testing.T) {
 		if accept, ok := flow.AcceptOf(id); ok && flow.Origins[id].Name == "wait" {
 			if accept.Awaits != (Awaited{TriggerAfter, "time", "accept after n"}) {
 				t.Errorf("the timed accept awaits %+v", accept.Awaits)
+			}
+			if stated := triggerExpr(accept.Trigger); stated == nil || flow.Exprs.Entry(accept.TriggerExprID).Tree != stated {
+				t.Errorf("the timed accept's expression %d is not its delay in the flow's table", accept.TriggerExprID)
 			}
 			return
 		}
