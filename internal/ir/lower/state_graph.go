@@ -148,9 +148,19 @@ type Transition struct {
 	owner *ast.StateNode
 	// OwnerID is Owner by id, 0 for the machine body.
 	OwnerID program.StateID
-	Trigger ast.Node // TimeEvent, ChangeEvent, SignalEvent, CallEvent, nil = completion
+	trigger ast.Node // TimeEvent, ChangeEvent, SignalEvent, CallEvent, nil = completion
 	// Awaits is the kind of event Trigger is and how it is named.
 	Awaits Awaited
+	// SignalType is the type an accept trigger takes its occurrence by, nil for none.
+	SignalType *ast.QualifiedName
+	// subsets is the event an accept trigger subsets, SubsetsID it in the table of
+	// the machine; nil and 0 for none.
+	subsets   ast.Node
+	SubsetsID program.ExprID
+	// Operation is the operation a call trigger names, "" for any, and Parameters
+	// the arguments it declares.
+	Operation  string
+	Parameters []string
 	// TriggerExprID is the condition of a change trigger or the time of a timer, in
 	// the table of the machine; 0 for a trigger stating neither.
 	TriggerExprID program.ExprID
@@ -1630,14 +1640,12 @@ func lowerTransitionEdge(graph *StateGraph, edge *ast.TransitionEdge, owner ast.
 		source:    source,
 		target:    target,
 		owner:     graph.declaringState(owner),
-		Trigger:   edge.Trigger,
-		Awaits:    awaitedOf(edge.Trigger),
-		Accepted:  AcceptedNames(edge.Trigger),
 		guard:     edge.Guard,
 		Effect:    LowerBehaviors(edge.Effect, nil, scope, graph.resolver, graph.Exprs),
 		Scope:     scope,
 		BodyScope: scope,
 	}
+	trans.stateTrigger(edge.Trigger)
 	trans.GroupKey = triggerKey(trans, graph.resolver)
 	return trans, nil
 }
@@ -1691,9 +1699,6 @@ func lowerTransitionMember(graph *StateGraph, member *ast.TransitionMember, body
 		source:      source,
 		target:      target,
 		owner:       graph.declaringState(owner),
-		Trigger:     trigger,
-		Awaits:      awaitedOf(trigger),
-		Accepted:    AcceptedNames(trigger),
 		guard:       member.Guard,
 		Effect:      transitionEffects(member, bodyScope, graph.resolver, graph.Exprs),
 		Via:         via,
@@ -1702,6 +1707,7 @@ func lowerTransitionMember(graph *StateGraph, member *ast.TransitionMember, body
 		BodyScope:   bodyScope,
 		Probability: probability,
 	}
+	trans.stateTrigger(trigger)
 	trans.GroupKey = triggerKey(trans, graph.resolver)
 	return trans, nil
 }
@@ -1756,6 +1762,20 @@ func (g *StateGraph) startsAt(decl, guard ast.Node, body transitionBody, source,
 		return false, err
 	}
 	return true, nil
+}
+
+// stateTrigger records on the transition what its trigger states.
+func (t *Transition) stateTrigger(trigger ast.Node) {
+	t.trigger, t.Awaits, t.Accepted = trigger, awaitedOf(trigger), AcceptedNames(trigger)
+	switch event := trigger.(type) {
+	case *ast.AcceptEvent:
+		t.SignalType, t.subsets = event.SignalType, event.Subsets
+	case *ast.CallEvent:
+		t.Operation = ast.SimpleName(event.Operation)
+		for _, parameter := range event.Parameters {
+			t.Parameters = append(t.Parameters, parameter.Text)
+		}
+	}
 }
 
 // AcceptedNames lists the names a classified trigger binds when it fires: the
@@ -2026,7 +2046,7 @@ func (graph *StateGraph) addCompletion(decl, source, target, owner ast.Node, sco
 		source:      source,
 		target:      target,
 		owner:       graph.declaringState(owner),
-		Trigger:     nil, // Completion transition
+		trigger:     nil, // Completion transition
 		guard:       nil,
 		Effect:      nil,
 		Scope:       scope,

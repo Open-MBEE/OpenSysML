@@ -1101,7 +1101,7 @@ func (m *machineCloser) transition(id int, t *Transition) bir.Transition {
 		Source:    closedVertex(t.SourceRef),
 		Target:    closedVertex(t.TargetRef),
 		Owner:     bir.StateID(t.OwnerID),
-		Trigger:   m.trigger(m.in, t.Trigger, t.TriggerExprID, nil, nil, t.Scope),
+		Trigger:   m.trigger(m.in, t.trigger, t.TriggerExprID, nil, nil, t.Scope),
 		Accepted:  t.Accepted,
 		Guard:     m.expr(m.in, t.GuardID, t.guard, t.Scope),
 		Effect:    m.behaviors(t.Effect),

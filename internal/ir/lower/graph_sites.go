@@ -303,7 +303,7 @@ func triggerOf(node ast.Node) (Trigger, bool) {
 func (a Accept) TriggerWritten() (Trigger, bool) { return triggerOf(a.Trigger) }
 
 // TriggerWritten describes the transition's trigger, false for a completion transition.
-func (t *Transition) TriggerWritten() (Trigger, bool) { return triggerOf(t.Trigger) }
+func (t *Transition) TriggerWritten() (Trigger, bool) { return triggerOf(t.trigger) }
 
 // performedNames are the names a node performs or is typed by, as the runtime reads
 // them: an invocation's callee, a `perform` target, a usage's typing or reference.

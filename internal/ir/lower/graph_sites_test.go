@@ -6,6 +6,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 const sitesSource = `
@@ -212,6 +213,9 @@ func TestTriggerWrittenNamesWhatAnAcceptSubsets(t *testing.T) {
 			if !ok || trigger.Kind != "accept" || !trigger.Subsetting || trigger.Subset != subset {
 				t.Errorf("TriggerWritten out of %s = %+v, %v; want an accept subsetting %s", name, trigger, ok, subset)
 			}
+			if trans.SignalType != nil || trans.subsets == nil || graph.Exprs.Entry(trans.SubsetsID).Tree != trans.subsets {
+				t.Errorf("out of %s the subsetted event %d is not what the trigger states in the machine's table", name, trans.SubsetsID)
+			}
 			delete(want, name)
 		}
 	}
@@ -250,10 +254,13 @@ func TestAwaitsStatesTheKindOfEventATriggerIs(t *testing.T) {
 	for _, id := range graph.StateIDs() {
 		name := graph.Origins[id].Name
 		for _, trans := range graph.TransitionsOf(program.StateVertex(id)) {
-			if trans.Awaits != want[name] || (trans.Trigger == nil) != (trans.Awaits.Kind == TriggerNone) {
+			if trans.Awaits != want[name] || (trans.trigger == nil) != (trans.Awaits.Kind == TriggerNone) {
 				t.Errorf("out of %s the transition awaits %+v, want %+v", name, trans.Awaits, want[name])
 			}
-			stated := triggerExpr(trans.Trigger)
+			if typed := name == "a"; typed != (trans.SignalType != nil) || typed && trans.SignalType.Text() != "Ping" || trans.SubsetsID != 0 {
+				t.Errorf("out of %s the transition takes its occurrence by %v, subsetting %d", name, trans.SignalType, trans.SubsetsID)
+			}
+			stated := triggerExpr(trans.trigger)
 			if (stated == nil) != (trans.TriggerExprID == 0) || stated != nil && graph.Exprs.Entry(trans.TriggerExprID).Tree != stated {
 				t.Errorf("out of %s the trigger's expression %d is not what it states in the machine's table", name, trans.TriggerExprID)
 			}
@@ -279,6 +286,27 @@ func TestAwaitsStatesTheKindOfEventATriggerIs(t *testing.T) {
 		}
 	}
 	t.Error("the flow has no timed accept wait")
+}
+
+// TestStateTriggerRecordsWhatACallTriggerNames pins the operation and the arguments a
+// transition carries of a call trigger, an unnamed one taking any operation.
+func TestStateTriggerRecordsWhatACallTriggerNames(t *testing.T) {
+	named := &Transition{}
+	named.stateTrigger(&ast.CallEvent{
+		Operation:  &ast.QualifiedName{Parts: []ast.NameSegment{{Text: "Door"}, {Text: "open"}}},
+		Parameters: []ast.NameSegment{{Text: "angle"}, {Text: "speed"}},
+	})
+	if named.Awaits.Kind != TriggerCall || named.Operation != "open" || !reflect.DeepEqual(named.Parameters, []string{"angle", "speed"}) {
+		t.Errorf("the call trigger names %q taking %v as a %v", named.Operation, named.Parameters, named.Awaits.Kind)
+	}
+	if !reflect.DeepEqual(named.Accepted, named.Parameters) || named.SignalType != nil || named.subsets != nil {
+		t.Errorf("the call trigger binds %v, typed %v", named.Accepted, named.SignalType)
+	}
+	any := &Transition{}
+	any.stateTrigger(&ast.CallEvent{})
+	if any.Awaits.Kind != TriggerCall || any.Operation != "" || any.Parameters != nil {
+		t.Errorf("the unnamed call trigger names %q taking %v", any.Operation, any.Parameters)
+	}
 }
 
 // TestVertexSiteNamesTheVerticesOfAMachine pins what an export calls the states,

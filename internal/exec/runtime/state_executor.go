@@ -133,7 +133,7 @@ type StateExecutor struct {
 	// pendingCall is the synchronous Call the machine is running, if any.
 	pendingCall *pendingCall
 	// callTriggers memoizes the declared operations each call trigger names.
-	callTriggers map[*ast.CallEvent][]*symbols.Symbol
+	callTriggers map[*lower.Transition][]*symbols.Symbol
 	// lastDispatch is what became of the event the last step took off the queue,
 	// lastEventAt the instant it was dispatched at.
 	lastDispatch *Dispatch
@@ -1426,11 +1426,11 @@ func (e *StateExecutor) dispatchEvent(event Event) (Dispatch, error) {
 			}
 			var notes []RunNote
 			var err error
-			if lowerTrans.Trigger == nil && sourceState != 0 {
+			if lowerTrans.Awaits.Kind == lower.TriggerNone && sourceState != 0 {
 				if lowerTrans, notes, err = e.chooseCompletion(sourceState, lowerTrans); err != nil || lowerTrans == nil {
 					return dispatch, err
 				}
-			} else if lowerTrans.Trigger != nil {
+			} else if lowerTrans.Awaits.Kind != lower.TriggerNone {
 				// The expiry is the one occurrence the trigger's group competes
 				// for: the weighted draw among the holding members picks it, as a
 				// signal dispatch would.
@@ -2457,17 +2457,16 @@ func (e *StateExecutor) bindTriggerArguments(trans *lower.Transition, event *Eve
 		return func() { /* nothing was bound */ }, nil
 	}
 	unbind := e.restoreData(trans.Accepted)
-	if accept, ok := trans.Trigger.(*ast.AcceptEvent); ok {
-		return unbind, e.bindAcceptPayload(trans.Accepted[0], accept, trans.Scope, event)
+	if trans.Awaits.Kind == lower.TriggerAccept {
+		return unbind, e.bindAcceptPayload(trans.Accepted[0], trans.SignalType, trans.Scope, event)
 	}
-	callEvent, ok := trans.Trigger.(*ast.CallEvent)
-	if !ok {
-		return unbind, fmt.Errorf("trigger binding %s: a %T trigger binds nothing", trans.Accepted[0], trans.Trigger)
+	if trans.Awaits.Kind != lower.TriggerCall {
+		return unbind, fmt.Errorf("trigger binding %s: a %s trigger binds nothing", trans.Accepted[0], trans.Awaits.Name)
 	}
 	call, ok := event.Payload.(Call)
 	if !ok {
 		return unbind, fmt.Errorf("call trigger %s: event carries %T, not an operation invocation",
-			ast.SimpleName(callEvent.Operation), event.Payload)
+			trans.Operation, event.Payload)
 	}
 	for _, param := range trans.Accepted {
 		value, ok := call.Args[param]
@@ -2483,12 +2482,12 @@ func (e *StateExecutor) bindTriggerArguments(trans *lower.Transition, event *Eve
 // bindAcceptPayload binds the name an accept gave its payload
 // (`accept msg : Warning`) to the value the accepted occurrence carries, for the
 // transition's guard, effect and the behaviors its firing performs to read.
-func (e *StateExecutor) bindAcceptPayload(name string, accept *ast.AcceptEvent, scope *symbols.Scope, event *Event) error {
+func (e *StateExecutor) bindAcceptPayload(name string, signal *ast.QualifiedName, scope *symbols.Scope, event *Event) error {
 	msg, ok := event.Payload.(Message)
 	if !ok {
 		return fmt.Errorf("accept %s: event carries %T, not a message", name, event.Payload)
 	}
-	value, err := e.ctx.acceptedValueAs(&msg, ast.AsQualifiedName(accept.SignalType), scope)
+	value, err := e.ctx.acceptedValueAs(&msg, signal, scope)
 	if err != nil {
 		return fmt.Errorf("accept %s: %w", name, err)
 	}
@@ -2557,10 +2556,10 @@ func (e *StateExecutor) matchesEvent(trans *lower.Transition, event *Event) (boo
 		// A change occurrence is the poll that observed the rise: it takes the
 		// change-triggered transitions whose condition rose in it, not yet latched.
 		poll, ok := event.Payload.(*changePoll)
-		return ok && e.triggerMatches(trans.Trigger, trans.Scope, event) && poll.condition[trans] && !e.changeFired[e.transID(trans)], nil
+		return ok && e.triggerMatches(trans, event) && poll.condition[trans] && !e.changeFired[e.transID(trans)], nil
 
 	case eventAccept, eventCall:
-		if !e.triggerMatches(trans.Trigger, trans.Scope, event) {
+		if !e.triggerMatches(trans, event) {
 			return false, nil
 		}
 		// A transfer is taken by the trigger whose receiver it reaches: the port
@@ -2585,58 +2584,36 @@ func (e *StateExecutor) matchesEvent(trans *lower.Transition, event *Event) (boo
 }
 
 // triggerMatches reports whether a transition's trigger reacts to an event.
-// scope is where the trigger was declared, in which the type it accepts resolves.
-func (e *StateExecutor) triggerMatches(trigger ast.Node, scope *symbols.Scope, event *Event) bool {
+func (e *StateExecutor) triggerMatches(trans *lower.Transition, event *Event) bool {
 	switch event.Type {
 	case eventAccept:
-		acceptEvent, ok := trigger.(*ast.AcceptEvent)
-		if !ok {
-			return false
-		}
 		msg, ok := event.Payload.(Message)
-		if !ok {
-			return false
-		}
-		// The accept names the occurrence it takes either by its type
-		// (`accept Ping`) or by the event it subsets (`accept :> shutDown`).
-		if typed := ast.AsQualifiedName(acceptEvent.SignalType); typed != nil && len(typed.Parts) > 0 {
-			return e.ctx.messageMatches(msg, typed, scope)
-		}
-		if lower.FeaturePath(acceptEvent.Subsets) == "" {
-			return false
-		}
-		return e.triggerEval(scope).carriesEvent(msg, acceptEvent.Subsets)
+		return ok && trans.Awaits.Kind == lower.TriggerAccept && e.triggerSignalMatches(trans, msg)
 
 	case eventCall:
-		callEvent, ok := trigger.(*ast.CallEvent)
-		if !ok {
-			return false
-		}
 		call, ok := event.Payload.(Call)
-		if !ok {
+		if !ok || trans.Awaits.Kind != lower.TriggerCall {
 			return false
 		}
 		// A trigger naming an operation fires only for that operation; a trigger
 		// naming none fires for any call.
-		expectedOp := ast.SimpleName(callEvent.Operation)
-		if expectedOp != "" && expectedOp != call.Operation {
+		if trans.Operation != "" && trans.Operation != call.Operation {
 			return false
 		}
 		// A trigger declaring parameters fires only for a call carrying an
 		// argument of each declared name; `op()` takes the call whatever it carries.
-		for _, param := range callEvent.Parameters {
-			if _, ok := call.Args[param.Text]; !ok {
+		for _, param := range trans.Parameters {
+			if _, ok := call.Args[param]; !ok {
 				return false
 			}
 		}
 		// A call of a declared operation fires only the triggers naming that one.
-		return call.Declared == nil || slices.Contains(e.callTriggerOperations(callEvent), call.Declared)
+		return call.Declared == nil || slices.Contains(e.callTriggerOperations(trans), call.Declared)
 
 	case eventChange:
 		// Re-evaluate condition (pollChangeEvents is the primary driver); here we
 		// just verify it is a change trigger with a condition.
-		changeEvent, ok := trigger.(*ast.ChangeEvent)
-		return ok && changeEvent.Condition != nil
+		return trans.Awaits.Kind == lower.TriggerChange && trans.TriggerExprID != 0
 
 	default:
 		return false
@@ -4381,7 +4358,7 @@ func (e *StateExecutor) eventActs(event Event) (bool, error) {
 			return len(enabled) > 0, err
 		}
 		for _, completion := range e.transitionsFrom(program.StateVertex(source)) {
-			if completion.Trigger != nil {
+			if completion.Awaits.Kind != lower.TriggerNone {
 				continue
 			}
 			if ok, err := e.completionEnabled(completion); err != nil || ok {
@@ -5494,7 +5471,7 @@ func (e *StateExecutor) acceptsSignal(msg Message) (bool, error) {
 // signal resolves the transition's `via` port; a failure to do so is returned.
 func (e *StateExecutor) acceptsSignalAlong(leaf program.StateID, msg Message) (bool, error) {
 	for _, trans := range e.acceptTransitionsAlong(leaf) {
-		if !e.triggerSignalMatches(trans.Trigger.(*ast.AcceptEvent), trans.Scope, msg) {
+		if !e.triggerSignalMatches(trans, msg) {
 			continue
 		}
 		reaches, err := e.transitionReached(trans, msg)
@@ -5557,11 +5534,12 @@ func (e *StateExecutor) occurrenceViaPort(holder *Instance, port string, viaSelf
 
 // triggerSignalMatches reports whether the message carries the signal an
 // accept trigger names, by type or by the event it subsets.
-func (e *StateExecutor) triggerSignalMatches(accept *ast.AcceptEvent, scope *symbols.Scope, msg Message) bool {
-	if typed := ast.AsQualifiedName(accept.SignalType); typed != nil && len(typed.Parts) > 0 {
-		return e.ctx.messageMatches(msg, typed, scope)
+func (e *StateExecutor) triggerSignalMatches(trans *lower.Transition, msg Message) bool {
+	if typed := trans.SignalType; typed != nil && len(typed.Parts) > 0 {
+		return e.ctx.messageMatches(msg, typed, trans.Scope)
 	}
-	return lower.FeaturePath(accept.Subsets) != "" && e.triggerEval(scope).carriesEvent(msg, accept.Subsets)
+	subsets := treeOf(e.graph.Exprs, trans.SubsetsID)
+	return lower.FeaturePath(subsets) != "" && e.triggerEval(trans.Scope).carriesEvent(msg, subsets)
 }
 
 // triggerEval evaluates what a trigger declared in scope names, over the

@@ -8,6 +8,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast/astcodec"
 )
 
 // stated fails unless id is tree in table.
@@ -237,11 +238,19 @@ func TestMachinePayloadsCarryIDsOfItsTable(t *testing.T) {
 	stated(t, "attribute level", graph.Exprs, graph.Attributes[0].ValueID, graph.Attributes[0].Node.(*ast.Usage).Value)
 	found := 0
 	for _, trans := range graph.TransitionList() {
-		change, ok := trans.Trigger.(*ast.ChangeEvent)
-		if !ok {
+		if trans.Awaits.Kind != lower.TriggerChange {
 			continue
 		}
 		found++
+		var change *ast.ChangeEvent
+		for node := range astcodec.Reachable(trans.Decl) {
+			if event, ok := node.(*ast.ChangeEvent); ok {
+				change = event
+			}
+		}
+		if change == nil {
+			t.Fatal("the change transition's declaration states no change event")
+		}
 		stated(t, "change condition", graph.Exprs, trans.TriggerExprID, change.Condition)
 		if !trans.Guarded() || trans.GuardID == 0 {
 			t.Fatalf("guarded %t with guard id %d", trans.Guarded(), trans.GuardID)

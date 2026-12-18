@@ -107,11 +107,10 @@ func (f *futureFootprints) gate() {
 // cannotFire reports whether no message the transition's accept takes is queued
 // or may be sent at this instant, once gated: its trigger cannot occur before the clock moves.
 func (f *futureFootprints) cannotFire(e *StateExecutor, trans *lower.Transition) bool {
-	accept, ok := trans.Trigger.(*ast.AcceptEvent)
-	if !f.gated || f.anySender || !ok {
+	if !f.gated || f.anySender || trans.Awaits.Kind != lower.TriggerAccept {
 		return false
 	}
-	want := ast.AsQualifiedName(accept.SignalType)
+	want := trans.SignalType
 	if want == nil {
 		return false
 	}
