@@ -88,7 +88,7 @@ func (e *StateExecutor) pollChangeEvents() (bool, error) {
 	}
 
 	occurrence := &Event{Type: eventChange, Payload: poll}
-	selected, err := e.selectCandidates(func(state *ast.StateNode) ([]int, []RunNote, error) {
+	selected, err := e.selectCandidates(func(state program.StateID) ([]int, []RunNote, error) {
 		return e.risenChangeTransitions(state, poll, occurrence)
 	})
 	if err != nil {
@@ -113,7 +113,7 @@ func (e *StateExecutor) pollChangeEvents() (bool, error) {
 		}
 		if !pass {
 			poll.blocked[trans] = true
-			poll.wait(trans, e.stateDecl(candidate.source).Name, guardWaitReason(unvalued))
+			poll.wait(trans, e.nameOfState(candidate.source), guardWaitReason(unvalued))
 			return false, nil
 		}
 		// The edge is latched before it is taken: an effect that leaves the
@@ -123,11 +123,11 @@ func (e *StateExecutor) pollChangeEvents() (bool, error) {
 		e.changeFired[e.transID(trans)] = true
 		e.firingChange = e.transID(trans)
 		fired, err := e.firingOn(occurrence, func() (bool, error) {
-			return e.fireFrom(e.stateDecl(candidate.source), trans, notes, candidate.route)
+			return e.fireFrom(candidate.source, trans, notes, candidate.route)
 		})
 		e.firingChange = 0
 		if err != nil {
-			return true, fmt.Errorf("fire transition out of %s: %w", e.stateDecl(candidate.source).Name, err)
+			return true, fmt.Errorf("fire transition out of %s: %w", e.nameOfState(candidate.source), err)
 		}
 		return fired, nil
 	})
@@ -227,7 +227,7 @@ func (e *StateExecutor) consumeRise(poll *changePoll) bool {
 func (e *StateExecutor) observeChangeConditions(poll *changePoll) error {
 	for _, leaf := range e.activeLeaves() {
 		for _, source := range e.getParentChain(leaf) {
-			transitions := e.transitionsFrom(source)
+			transitions := e.transitionsFrom(program.StateVertex(source))
 			decided := false
 			for i, trans := range transitions {
 				changeEvent, ok := trans.Trigger.(*ast.ChangeEvent)
@@ -239,7 +239,7 @@ func (e *StateExecutor) observeChangeConditions(poll *changePoll) error {
 				}
 				holds, unvalued, err := e.changeConditionHolds(changeEvent, trans)
 				if err != nil {
-					return fmt.Errorf("state %s: %w", source.Name, err)
+					return fmt.Errorf("state %s: %w", e.nameOfState(source), err)
 				}
 				pending := e.changePending[e.transID(trans)]
 				delete(e.changePending, e.transID(trans))
@@ -251,14 +251,14 @@ func (e *StateExecutor) observeChangeConditions(poll *changePoll) error {
 				}
 				if !poll.condition[trans] {
 					if unvalued != nil {
-						poll.wait(trans, source.Name, "condition has no result yet: "+unvalued.Error())
+						poll.wait(trans, e.nameOfState(source), "condition has no result yet: "+unvalued.Error())
 					} else {
-						poll.wait(trans, source.Name, "condition is false")
+						poll.wait(trans, e.nameOfState(source), "condition is false")
 					}
 					continue
 				}
 				if e.changeFired[e.transID(trans)] {
-					poll.wait(trans, source.Name, "condition has not changed since it fired")
+					poll.wait(trans, e.nameOfState(source), "condition has not changed since it fired")
 					continue
 				}
 				// The guard is read once per poll, alongside the condition, so which
@@ -274,13 +274,13 @@ func (e *StateExecutor) observeChangeConditions(poll *changePoll) error {
 						poll.unevaluable[trans] = *unevaluable
 					}
 				} else if poll.guard[trans], guardUnvalued, err = e.guardHolds(trans); err != nil {
-					return fmt.Errorf("state %s: eval change guard: %w", source.Name, err)
+					return fmt.Errorf("state %s: eval change guard: %w", e.nameOfState(source), err)
 				}
 				if poll.guard[trans] {
 					decided = true
 				} else if _, unevaluable := poll.unevaluable[trans]; !unevaluable {
 					poll.blocked[trans] = true
-					poll.wait(trans, source.Name, guardWaitReason(guardUnvalued))
+					poll.wait(trans, e.nameOfState(source), guardWaitReason(guardUnvalued))
 				}
 			}
 		}
@@ -291,7 +291,7 @@ func (e *StateExecutor) observeChangeConditions(poll *changePoll) error {
 // probeChangeGuard reads the guard of the transition at position i out of state
 // once an earlier one is enabled, as a probe the context undoes whole. One that
 // cannot be evaluated is not enabled, consumes nothing and is noted on the poll.
-func (e *StateExecutor) probeChangeGuard(poll *changePoll, state *ast.StateNode, transitions []*lower.Transition, i int) (bool, *UnevaluableGuard, error) {
+func (e *StateExecutor) probeChangeGuard(poll *changePoll, state program.StateID, transitions []*lower.Transition, i int) (bool, *UnevaluableGuard, error) {
 	var pass bool
 	var err error
 	transition := transitions[i]
@@ -301,7 +301,7 @@ func (e *StateExecutor) probeChangeGuard(poll *changePoll, state *ast.StateNode,
 			return false, nil, err
 		}
 		note := e.unevaluableTransition(state, transitions, i, fmt.Errorf("eval change guard: %w", err))
-		poll.wait(transitions[i], state.Name, "guard is not evaluable")
+		poll.wait(transitions[i], e.nameOfState(state), "guard is not evaluable")
 		return false, &note, nil
 	}
 	return pass, nil, nil
@@ -317,7 +317,7 @@ func (e *StateExecutor) changeConditionHolds(changeEvent *ast.ChangeEvent, trans
 	defer func() { e.changeEvaluating = false }()
 	endRead := e.ctx.beginChangeRead()
 	holds, err = e.ctx.guardUnderStatementOrders(changeEvent.Condition, e.ctx.enclosingExecutorStep(), trans.Scope, func() (bool, error) {
-		condVal, err := e.evalStepOf(trans.Source, trans.TriggerExprID, trans.Scope)
+		condVal, err := e.evalStepOf(trans.SourceRef.State(), trans.TriggerExprID, trans.Scope)
 		if err != nil {
 			return false, fmt.Errorf("eval change condition: %w", err)
 		}
@@ -380,8 +380,8 @@ func (e *StateExecutor) observeStateDataWrite() {
 
 func (e *StateExecutor) observeChangedValue(relevant func([]*FeatureValue) bool) {
 	seen := make(map[*lower.Transition]bool)
-	observe := func(source *ast.StateNode, previouslyWatched bool) {
-		for _, trans := range e.transitionsFrom(source) {
+	observe := func(source program.StateID, previouslyWatched bool) {
+		for _, trans := range e.transitionsFrom(program.StateVertex(source)) {
 			changeEvent, ok := trans.Trigger.(*ast.ChangeEvent)
 			if !ok || seen[trans] {
 				continue
@@ -425,7 +425,7 @@ func (e *StateExecutor) observeChangedValue(relevant func([]*FeatureValue) bool)
 	// A transition effect runs after the source exits but before the target
 	// enters. Enclosing states remain active throughout that interval.
 	observe(e.machine(), true)
-	for _, source := range e.stateDecls(e.graph.StateIDs()) {
+	for _, source := range e.graph.StateIDs() {
 		observe(source, true)
 	}
 }
@@ -433,10 +433,10 @@ func (e *StateExecutor) observeChangedValue(relevant func([]*FeatureValue) bool)
 // risenChangeTransitions returns the positions of the state's change-triggered
 // transitions whose condition has risen, whose guard holds and whose route has a
 // static way through, several enabled at once being a choice point.
-func (e *StateExecutor) risenChangeTransitions(state *ast.StateNode, poll *changePoll, occurrence *Event) ([]int, []RunNote, error) {
+func (e *StateExecutor) risenChangeTransitions(state program.StateID, poll *changePoll, occurrence *Event) ([]int, []RunNote, error) {
 	var enabled []int
 	var notes []RunNote
-	transitions := e.transitionsFrom(state)
+	transitions := e.transitionsFrom(program.StateVertex(state))
 	for i, trans := range transitions {
 		if _, ok := trans.Trigger.(*ast.ChangeEvent); !ok {
 			continue
@@ -498,7 +498,7 @@ func (e *StateExecutor) describeChangeWaits() []string {
 func (e *StateExecutor) WatchesChangeCondition() bool {
 	for _, leaf := range e.activeLeaves() {
 		for _, source := range e.getParentChain(leaf) {
-			for _, trans := range e.transitionsFrom(source) {
+			for _, trans := range e.transitionsFrom(program.StateVertex(source)) {
 				if _, ok := trans.Trigger.(*ast.ChangeEvent); ok {
 					return true
 				}

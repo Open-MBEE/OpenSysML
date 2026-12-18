@@ -163,7 +163,7 @@ func TestRuntimeRobustnessJunctionJoin(t *testing.T) {
 			t.Fatalf("ProcessNextEvent(Go) = %v, want no error", err)
 		}
 		for _, name := range []string{"first", "second"} {
-			if state := stateNamed(t, exec, name); !exec.inActiveConfiguration(state) {
+			if state := stateNamed(t, exec, name); !exec.inActiveConfiguration(exec.stateID(state)) {
 				t.Errorf("state %s is not active after the dead join route", name)
 			}
 		}
@@ -212,7 +212,7 @@ func TestRuntimeRobustnessJunctionJoin(t *testing.T) {
 		}
 		activeSources := 0
 		for _, name := range []string{"first", "second"} {
-			if state := stateNamed(t, exec, name); exec.inActiveConfiguration(state) {
+			if state := stateNamed(t, exec, name); exec.inActiveConfiguration(exec.stateID(state)) {
 				activeSources++
 			}
 		}

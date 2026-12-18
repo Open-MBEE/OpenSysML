@@ -8,7 +8,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 const (
@@ -32,81 +32,77 @@ const (
 
 // entryLabel, exitLabel and effectLabel spell a unit as a PSSM trace does; a state sharing
 // its name with another region's is told apart by its region, as stateNames does.
-func (e *StateExecutor) entryLabel(state *ast.StateNode) string {
+func (e *StateExecutor) entryLabel(state program.StateID) string {
 	return e.stateName(state) + "(entry)"
 }
-func (e *StateExecutor) exitLabel(state *ast.StateNode) string { return e.stateName(state) + "(exit)" }
+func (e *StateExecutor) exitLabel(state program.StateID) string { return e.stateName(state) + "(exit)" }
 func (e *StateExecutor) effectLabel(trans *lower.Transition) string {
 	return e.transitionLabel(trans) + effectTag
 }
 
-func (e *StateExecutor) entryTransitionEffectHead(owner ast.Node, entry *lower.EntryTransition) unitHead {
+func (e *StateExecutor) entryTransitionEffectHead(owner bodyRef, entry *lower.EntryTransition) unitHead {
 	label := e.describeBody(owner) + effectTag
 	if entry.SourceText != "" {
-		label = entry.SourceText + "->" + StateVertexName(entryTarget(entry)) + effectTag
+		label = entry.SourceText + "->" + e.nameOfVertex(entryTarget(entry)) + effectTag
 	}
-	return unitHead{label: label, at: entry.Decl, site: e.bodySite(owner)}
+	return unitHead{label: label, span: entry.Decl.Span(), site: e.bodySite(owner)}
 }
 
 // stateName is the state's name, qualified by its region where another region's state shares it.
-func (e *StateExecutor) stateName(state *ast.StateNode) string {
-	if region := e.regionOf(state); region != nil && region.Name != "" && e.nameShared(state) {
-		return region.Name + "." + state.Name
+func (e *StateExecutor) stateName(state program.StateID) string {
+	if region := e.regionOf(state); region != 0 && e.regionName(region) != "" && e.nameShared(state) {
+		return e.regionName(region) + "." + e.nameOfState(state)
 	}
-	return state.Name
+	return e.nameOfState(state)
 }
 
-// vertexName is StateVertexName with a state's name qualified as stateName does.
-func (e *StateExecutor) vertexName(node ast.Node) string {
-	if state, isState := node.(*ast.StateNode); isState {
+// vertexName is nameOfVertex with a state's name qualified as stateName does.
+func (e *StateExecutor) vertexName(ref program.VertexRef) string {
+	if state := ref.State(); state != 0 {
 		return e.stateName(state)
 	}
-	return StateVertexName(node)
+	return e.nameOfVertex(ref)
 }
 
 // entryIsUnit: every visible state's entry is a unit; a hidden owner's only when it performs.
-func (e *StateExecutor) entryIsUnit(state *ast.StateNode) bool {
+func (e *StateExecutor) entryIsUnit(state program.StateID) bool {
 	return !e.hidden(state) || len(e.behaviorsOf(state).Entry) > 0
 }
 
 // exitIsUnit is entryIsUnit for leaving state.
-func (e *StateExecutor) exitIsUnit(state *ast.StateNode) bool {
+func (e *StateExecutor) exitIsUnit(state program.StateID) bool {
 	return !e.hidden(state) || len(e.behaviorsOf(state).Exit) > 0
 }
 
 // silentEntry reports whether entering state performs no behavior: nothing a
 // sibling region's unit could observe or be observed by.
-func (e *StateExecutor) silentEntry(state *ast.StateNode) bool {
+func (e *StateExecutor) silentEntry(state program.StateID) bool {
 	behaviors := e.behaviorsOf(state)
 	return len(behaviors.Entry) == 0 && len(behaviors.Do) == 0
 }
 
 // entryHead is the unit entering state; one queuing a completion (leaf) is observable through
 // the pool's order, so it is drawn even when the state performs nothing.
-func (e *StateExecutor) entryHead(state *ast.StateNode, leaf bool) unitHead {
-	var body ast.Node
-	if parent := e.parentOf(state); parent != nil {
-		body = parent
-	}
-	return unitHead{label: e.entryLabel(state), at: state, site: e.bodySite(body), silent: !leaf && e.silentEntry(state)}
+func (e *StateExecutor) entryHead(state program.StateID, leaf bool) unitHead {
+	return unitHead{label: e.entryLabel(state), at: state, span: e.graph.StateSpan(state), site: e.bodySite(stateBody(e.parentOf(state))), silent: !leaf && e.silentEntry(state)}
 }
 
 // bodySite names the entry site of a body's units as a front entering it would: the state
 // whose body it is, or the machine.
-func (e *StateExecutor) bodySite(body ast.Node) string {
-	switch body := body.(type) {
-	case *ast.StateNode:
-		return enteringWherePrefix + body.Name
-	case *ast.StateRegion:
-		if owner := e.regionOwner(body); owner != nil {
-			return enteringWherePrefix + owner.Name
+func (e *StateExecutor) bodySite(body bodyRef) string {
+	switch {
+	case body.region != 0:
+		if owner := e.regionOwner(body.region); owner != 0 {
+			return enteringWherePrefix + e.nameOfState(owner)
 		}
+	case body.state != 0:
+		return enteringWherePrefix + e.nameOfState(body.state)
 	}
 	return enteringWherePrefix + e.stateMachine.Name
 }
 
 // silentExit is silentEntry for leaving state.
-func (e *StateExecutor) silentExit(state *ast.StateNode) bool {
+func (e *StateExecutor) silentExit(state program.StateID) bool {
 	behaviors := e.behaviorsOf(state)
 	return len(behaviors.Exit) == 0 && len(behaviors.Do) == 0
 }
@@ -116,7 +112,7 @@ func (e *StateExecutor) transitionLabel(trans *lower.Transition) string {
 	if trans.Name != "" {
 		return trans.Name
 	}
-	return e.vertexName(trans.Source) + "->" + e.vertexName(trans.Target)
+	return e.vertexName(trans.SourceRef) + "->" + e.vertexName(trans.TargetRef)
 }
 
 // unitFront is one such site under way: its queues in canonical order, the queue
@@ -153,8 +149,11 @@ type unitQueue struct {
 // performing unit) or a do step (one token move, offered while a sibling has a unit left).
 // site names the body the unit enters, the Where of its draw when no front orders it.
 type unitHead struct {
-	label   string
-	at      ast.Node
+	label string
+	// at is the state the unit enters, leaves or steps, 0 for a unit of no state; span is
+	// where the unit was written, the zero span where nothing was.
+	at      program.StateID
+	span    source.Span
 	site    string
 	shared  program.StateID
 	dropped func() bool
@@ -391,13 +390,13 @@ func (f *unitFront) offer(act *doAction) {
 		return
 	}
 	var q *unitQueue
-	q = f.spawnAt(f.doStepHead(act), unit{run: func() error { return f.offerDoSteps(q, act) }, footprint: doStepFootprint(f.exec, f.exec.stateDecl(act.state))})
+	q = f.spawnAt(f.doStepHead(act), unit{run: func() error { return f.offerDoSteps(q, act) }, footprint: doStepFootprint(f.exec, act.state)})
 	q.head.void = func() bool { return !f.offering(q, act) }
 }
 
 // doStepHead is the unit moving one token of the do behavior.
 func (f *unitFront) doStepHead(act *doAction) unitHead {
-	return unitHead{label: doStepLabel([]string{f.exec.stateName(f.exec.stateDecl(act.state))}), at: f.exec.stateDecl(act.state), doStep: true}
+	return unitHead{label: doStepLabel([]string{f.exec.stateName(act.state)}), at: act.state, span: f.exec.graph.StateSpan(act.state), doStep: true}
 }
 
 // add places a queue for body in the front, before the running queue.
@@ -515,8 +514,8 @@ func (e *StateExecutor) drawOnPath(head unitHead) error {
 		alternatives := make([]string, 0, len(due)+1)
 		fps := make([]lower.Footprint, 0, len(due)+1)
 		for _, act := range due {
-			alternatives = append(alternatives, doStepLabel([]string{e.stateName(e.stateDecl(act.state))}))
-			fps = append(fps, doStepFootprint(e, e.stateDecl(act.state)))
+			alternatives = append(alternatives, doStepLabel([]string{e.stateName(act.state)}))
+			fps = append(fps, doStepFootprint(e, act.state))
 		}
 		alternatives = append(alternatives, head.label)
 		fps = append(fps, e.headFootprint(head))
@@ -528,12 +527,12 @@ func (e *StateExecutor) drawOnPath(head unitHead) error {
 			return err
 		}
 		choice.Taken = pick
-		at := head.at
+		span := head.span
 		if pick < len(due) {
-			at = e.stateDecl(due[pick].state)
+			span = e.graph.StateSpan(due[pick].state)
 		}
-		if at != nil {
-			choice.Span = at.Span()
+		if span != (source.Span{}) {
+			choice.Span = span
 		}
 		e.noteChoice(choice)
 		if pick == len(due) {
@@ -603,8 +602,8 @@ func (f *unitFront) drain() (err error) {
 				return err
 			}
 			choice.Taken = pick
-			if at := ready[pick].head.at; at != nil {
-				choice.Span = at.Span()
+			if span := ready[pick].head.span; span != (source.Span{}) {
+				choice.Span = span
 			}
 			f.exec.noteChoice(choice)
 		}
@@ -754,11 +753,10 @@ func (f *unitFront) labels(ready []*unitQueue) []string {
 }
 
 // nameShared reports whether a state of another region bears this state's name.
-func (e *StateExecutor) nameShared(state *ast.StateNode) bool {
-	own := e.graph.StateRegion(e.stateID(state))
+func (e *StateExecutor) nameShared(state program.StateID) bool {
+	own := e.graph.StateRegion(state)
 	for _, id := range e.graph.StateIDs() {
-		other := e.stateDecl(id)
-		if region := e.graph.StateRegion(id); region != 0 && other != state && other.Name == state.Name && region != own {
+		if region := e.graph.StateRegion(id); region != 0 && id != state && e.nameOfState(id) == e.nameOfState(state) && region != own {
 			return true
 		}
 	}

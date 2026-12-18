@@ -314,7 +314,7 @@ func TestRegionAndMachinePayloadsCarryIDs(t *testing.T) {
 	for _, state := range bodies {
 		config := graph.RunToCompletionOf(state)
 		stated(t, "run-to-completion value", graph.Exprs, config.ValueID, config.Value)
-		if rtc, err := exec.rtcOf(state); err != nil || !rtc {
+		if rtc, err := exec.rtcOf(exec.stateID(state)); err != nil || !rtc {
 			t.Fatalf("rtcOf = %v, %v; want true", rtc, err)
 		}
 	}

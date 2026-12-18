@@ -1204,7 +1204,7 @@ func TestAcceptRoutingAgreesBetweenDispatchAndAcceptance(t *testing.T) {
 		if len(fired) != 1 || fired[0] != tc.fires {
 			t.Errorf("%s: matchesEvent enables %v, want [%s]", tc.name, fired, tc.fires)
 		}
-		accepts, err := exec.acceptsSignalAlong(waiting, tc.msg)
+		accepts, err := exec.acceptsSignalAlong(exec.stateID(waiting), tc.msg)
 		if err != nil {
 			t.Fatalf("%s: acceptsSignalAlong: %v", tc.name, err)
 		}

@@ -287,7 +287,7 @@ func (f *futureFootprints) machineParts(e *StateExecutor, parts []lower.Footprin
 		parts = append(parts, f.doFuture(e, act))
 	}
 	steps := e.graph.TransitionSteps()
-	seen := make(map[*ast.StateNode]bool)
+	seen := make(map[program.StateID]bool)
 	for len(work) > 0 {
 		state := work[len(work)-1]
 		work = work[:len(work)-1]
@@ -295,7 +295,7 @@ func (f *futureFootprints) machineParts(e *StateExecutor, parts []lower.Footprin
 			continue
 		}
 		seen[state] = true
-		for _, trans := range e.transitionsFrom(state) {
+		for _, trans := range e.transitionsFrom(program.StateVertex(state)) {
 			if !(active[state] && timerDue) && f.endsInstant(trans.Trigger, trans.Scope) || f.cannotFire(e, trans) {
 				continue
 			}
@@ -307,7 +307,7 @@ func (f *futureFootprints) machineParts(e *StateExecutor, parts []lower.Footprin
 			if channel, takes := triggerChannel(trans); takes {
 				parts = append(parts, lower.Footprint{Accepts: []lower.Channel{channel}})
 			}
-			for _, entered := range step.Enters {
+			for _, entered := range e.graph.StepEnters(step) {
 				parts = append(parts, f.startedDo(e, entered))
 				work = append(work, entered)
 			}
@@ -328,9 +328,9 @@ func (f *futureFootprints) timerDue(e *StateExecutor) bool {
 }
 
 // activeChains is every state on the parent chain of an active leaf, as a set and in the order met.
-func activeChains(e *StateExecutor) (map[*ast.StateNode]bool, []*ast.StateNode) {
-	active := make(map[*ast.StateNode]bool)
-	var work []*ast.StateNode
+func activeChains(e *StateExecutor) (map[program.StateID]bool, []program.StateID) {
+	active := make(map[program.StateID]bool)
+	var work []program.StateID
 	for _, leaf := range e.activeStates() {
 		for _, state := range e.getParentChain(leaf) {
 			if !active[state] {
@@ -361,9 +361,9 @@ func (f *futureFootprints) doFuture(e *StateExecutor, act *doAction) lower.Footp
 }
 
 // startedDo is what the do behaviors entering state starts may do at this instant.
-func (f *futureFootprints) startedDo(e *StateExecutor, state *ast.StateNode) lower.Footprint {
+func (f *futureFootprints) startedDo(e *StateExecutor, state program.StateID) lower.Footprint {
 	var future lower.Footprint
-	if behaviors := e.graph.BehaviorsOf(e.stateID(state)); behaviors != nil {
+	if behaviors := e.graph.BehaviorsOf(state); behaviors != nil {
 		for _, behavior := range behaviors.Do {
 			addFootprint(&future, f.behaviorFuture(e, behavior))
 		}

@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
@@ -16,12 +17,12 @@ func (e *StateExecutor) CurrentStateID() program.StateID {
 
 // ActiveStateIDs is ActiveStates by id.
 func (e *StateExecutor) ActiveStateIDs() []program.StateID {
-	return e.stateIDs(e.activeStates())
+	return e.activeStates()
 }
 
 // ActiveLeafIDs is ActiveLeaves by id.
 func (e *StateExecutor) ActiveLeafIDs() []program.StateID {
-	return e.stateIDs(e.activeLeaves())
+	return e.activeLeaves()
 }
 
 // StateStackIDs is StateStack by id.
@@ -29,43 +30,14 @@ func (e *StateExecutor) StateStackIDs() []program.StateID {
 	return slices.Clone(e.stateStack)
 }
 
-// EnclosingStateIDs is EnclosingStates by id.
-func (e *StateExecutor) EnclosingStateIDs(id program.StateID) []program.StateID {
-	return e.stateIDs(e.EnclosingStates(e.stateDecl(id)))
-}
-
 // StateName is the name the state under id was declared with, "" for none.
 func (e *StateExecutor) StateName(id program.StateID) string {
-	if state := e.stateDecl(id); state != nil {
-		return state.Name
-	}
-	return ""
+	return e.nameOfState(id)
 }
 
-// StatePathOf is StatePath by id, "" for no state.
-func (e *StateExecutor) StatePathOf(id program.StateID) string {
-	if state := e.stateDecl(id); state != nil {
-		return e.StatePath(state)
-	}
-	return ""
-}
-
-// RegionIDOf is RegionOf by id, 0 for a state outside every region.
-func (e *StateExecutor) RegionIDOf(id program.StateID) program.RegionID {
-	if state := e.stateDecl(id); state != nil {
-		return e.regionID(e.RegionOf(state))
-	}
-	return 0
-}
-
-// VertexName is StateVertexName of the vertex under ref.
+// VertexName is the name the state, pseudostate or terminate action under ref was declared with.
 func (e *StateExecutor) VertexName(ref program.VertexRef) string {
-	return StateVertexName(e.vertexDecl(ref))
-}
-
-// SetBreakpointOn is SetBreakpointAt by reference: other vertices are ignored.
-func (e *StateExecutor) SetBreakpointOn(ref program.VertexRef) {
-	e.SetBreakpointAt(e.vertexDecl(ref))
+	return e.nameOfVertex(ref)
 }
 
 // PausedVertex is PausedAt by reference, the zero reference when no run paused.
@@ -148,4 +120,50 @@ func (e *ActionExecutor) BreakpointOn(within []lower.FlowNode, node lower.FlowNo
 		path[i] = NodeRef(outer)
 	}
 	return e.BreakpointAt(NodesOf(path), NodeRef(node).Node())
+}
+
+// SetBreakpointOn pauses a run once the dispatch entering the state or passing through the
+// pseudostate under ref completes, what is still due waiting; other vertices are ignored.
+func (e *StateExecutor) SetBreakpointOn(ref program.VertexRef) {
+	if ref.State() != 0 || ref.Pseudo() != 0 {
+		e.breakpointNodes[ref] = true
+	}
+}
+
+// EnclosingStateIDs returns the states written around state, outermost first;
+// the owners lowering synthesizes for regions are not among them.
+func (e *StateExecutor) EnclosingStateIDs(state program.StateID) []program.StateID {
+	chain := e.getParentChain(state)
+	out := make([]program.StateID, 0, len(chain))
+	for i := len(chain) - 1; i >= 1; i-- {
+		if e.hidden(chain[i]) {
+			continue
+		}
+		out = append(out, chain[i])
+	}
+	return out
+}
+
+// StatePathOf is state's name qualified by the states written around it (`on.run`).
+func (e *StateExecutor) StatePathOf(state program.StateID) string {
+	enclosing := e.EnclosingStateIDs(state)
+	parts := make([]string, 0, len(enclosing)+1)
+	for _, s := range enclosing {
+		parts = append(parts, e.nameOfState(s))
+	}
+	return strings.Join(append(parts, e.nameOfState(state)), ".")
+}
+
+// RegionIDOf returns the innermost orthogonal region a state stands in, or 0
+// when the state is outside every region.
+func (e *StateExecutor) RegionIDOf(state program.StateID) program.RegionID {
+	for current := state; current != 0; current = e.parentOf(current) {
+		if region := e.regionOf(current); region != 0 {
+			return region
+		}
+		if region := e.hiddenRegion(current); region != 0 {
+			return region
+		}
+	}
+	return 0
 }

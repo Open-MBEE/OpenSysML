@@ -2,7 +2,7 @@ package runtime
 
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 )
 
 // unit is one queue of a unit front: the body performing its units and what
@@ -29,10 +29,10 @@ func (e *StateExecutor) behaviorsFootprint(behaviors []lower.StateBehavior) lowe
 }
 
 // exitFootprint is what exiting the states touches: their exit behaviors.
-func (e *StateExecutor) exitFootprint(states []*ast.StateNode) lower.Footprint {
+func (e *StateExecutor) exitFootprint(states []program.StateID) lower.Footprint {
 	var fp lower.Footprint
 	for _, state := range states {
-		if behaviors := e.graph.BehaviorsOf(e.stateID(state)); behaviors != nil {
+		if behaviors := e.graph.BehaviorsOf(state); behaviors != nil {
 			fp = unionFootprints(fp, e.behaviorsFootprint(behaviors.Exit))
 		}
 	}
@@ -40,8 +40,8 @@ func (e *StateExecutor) exitFootprint(states []*ast.StateNode) lower.Footprint {
 }
 
 // enterFootprint is what entering state and starting what it does touches.
-func (e *StateExecutor) enterFootprint(state *ast.StateNode) lower.Footprint {
-	behaviors := e.graph.BehaviorsOf(e.stateID(state))
+func (e *StateExecutor) enterFootprint(state program.StateID) lower.Footprint {
+	behaviors := e.graph.BehaviorsOf(state)
 	if behaviors == nil {
 		return lower.Footprint{}
 	}
@@ -58,26 +58,28 @@ func (e *StateExecutor) regionEntryFootprint(entry *regionEntry) lower.Footprint
 		fp = unionFootprints(fp, e.behaviorsFootprint([]lower.StateBehavior{eff.behavior}))
 	}
 	transitions := e.graph.TransitionFootprints()
-	var regions []*ast.StateRegion
-	for regions = append(regions, e.regionDecl(entry.region)); len(regions) > 0; {
+	var regions []program.RegionID
+	for regions = append(regions, entry.region); len(regions) > 0; {
 		region := regions[len(regions)-1]
 		regions = regions[:len(regions)-1]
-		if owner := e.regionState(region); owner != nil {
+		if owner := e.regionState(region); owner != 0 {
 			fp = unionFootprints(fp, e.enterFootprint(owner))
 		}
-		for _, start := range e.graph.StartOf(region) {
+		for _, start := range e.startOf(regionBody(region)) {
 			fp = unionFootprints(fp, e.behaviorsFootprint(start.Effect))
 		}
-		for _, node := range region.States {
-			switch v := node.(type) {
-			case *ast.StateNode:
+		for _, ref := range e.graph.RegionVertices(region) {
+			switch ref.Kind {
+			case program.VertexState:
+				v := ref.State()
 				fp = unionFootprints(fp, e.enterFootprint(v))
-				for _, start := range e.graph.StartOf(v) {
+				for _, start := range e.startOf(stateBody(v)) {
 					fp = unionFootprints(fp, e.behaviorsFootprint(start.Effect))
 				}
 				regions = append(regions, e.regionsOf(v)...)
-			case *ast.PseudostateNode:
-				for _, trans := range e.transitionsFrom(v) {
+			case program.VertexPseudostate:
+				v := ref.Pseudo()
+				for _, trans := range e.transitionsFrom(program.PseudoVertex(v)) {
 					fp = unionFootprints(fp, transitions[trans])
 				}
 			}
@@ -90,8 +92,8 @@ func (e *StateExecutor) regionEntryFootprint(entry *regionEntry) lower.Footprint
 // starting what it does, one token move of a do behavior, or, for a unit the
 // graph does not name, whatever it touches.
 func (e *StateExecutor) headFootprint(head unitHead) lower.Footprint {
-	state, ok := head.at.(*ast.StateNode)
-	if !ok {
+	state := head.at
+	if state == 0 {
 		return unknownFootprint()
 	}
 	if head.doStep {
@@ -117,14 +119,14 @@ func (e *StateExecutor) heldEntryFootprint(item heldEntry) lower.Footprint {
 func (e *StateExecutor) eventFootprint(event Event) lower.Footprint {
 	var fp lower.Footprint
 	footprints := e.graph.TransitionFootprints()
-	seen := make(map[*ast.StateNode]bool)
+	seen := make(map[program.StateID]bool)
 	for _, leaf := range e.activeStates() {
 		for _, state := range e.getParentChain(leaf) {
 			if seen[state] {
 				continue
 			}
 			seen[state] = true
-			for _, trans := range e.transitionsFrom(state) {
+			for _, trans := range e.transitionsFrom(program.StateVertex(state)) {
 				matches, err := e.matchesEvent(trans, &event)
 				if err != nil {
 					return unknownFootprint()
