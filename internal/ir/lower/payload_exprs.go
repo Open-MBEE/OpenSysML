@@ -30,13 +30,13 @@ func (d *flowDraft) internExprs() {
 
 func (g *ActionGraph) internAttributes(attrs []Attribute) {
 	for i := range attrs {
-		attrs[i].ValueID = g.Exprs.Intern(attrs[i].Value, scopeOr(attrs[i].Scope, g.Scope))
+		attrs[i].ValueID = g.Exprs.Intern(attrs[i].value, scopeOr(attrs[i].Scope, g.Scope))
 	}
 }
 
 func (g *ActionGraph) internFeatures(features []Feature) {
 	for i := range features {
-		features[i].ValueID = g.Exprs.Intern(features[i].Value, scopeOr(features[i].Scope, g.Scope))
+		features[i].ValueID = g.Exprs.Intern(features[i].value, scopeOr(features[i].Scope, g.Scope))
 	}
 }
 
@@ -48,12 +48,12 @@ func (g *StateGraph) internExprs() {
 	}
 	attributes := func(attrs []Attribute) {
 		for i := range attrs {
-			attrs[i].ValueID = g.Exprs.Intern(attrs[i].Value, scopeOr(attrs[i].Scope, g.Scope))
+			attrs[i].ValueID = g.Exprs.Intern(attrs[i].value, scopeOr(attrs[i].Scope, g.Scope))
 		}
 	}
 	completion := func(state *ast.StateNode) {
 		if config, ok := g.draft.RunToCompletion[state]; ok {
-			config.ValueID = g.Exprs.Intern(config.Value, config.ValueScope)
+			config.ValueID = g.Exprs.Intern(config.value, config.ValueScope)
 			g.draft.RunToCompletion[state] = config
 		}
 	}
@@ -76,7 +76,7 @@ func (g *StateGraph) internExprs() {
 	for _, owner := range g.draft.featureOwners {
 		features := g.featuresOf(owner)
 		for i := range features {
-			features[i].ValueID = g.Exprs.Intern(features[i].Value, scopeOr(features[i].Scope, g.Scope))
+			features[i].ValueID = g.Exprs.Intern(features[i].value, scopeOr(features[i].Scope, g.Scope))
 		}
 	}
 	for _, trans := range g.transitionsInOrder() {

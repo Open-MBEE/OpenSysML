@@ -787,7 +787,7 @@ type Attribute struct {
 	IsResult  bool // a `return` parameter, what the behavior yields
 	// Type is the declared type as written (`Natural`, `Vehicle::Mode`), "" without one.
 	Type  string
-	Value ast.Node
+	value ast.Node
 	// ValueID is Value in the table of the flow or machine the attribute was lowered for.
 	ValueID program.ExprID
 	Binding bool
@@ -860,7 +860,7 @@ type Feature struct {
 	IsResult  bool // a `return` parameter, what the node stands for read as a value
 	// ValueID is Value in the table of the flow or machine the feature was lowered for.
 	ValueID program.ExprID
-	Value   ast.Node
+	value   ast.Node
 	Binding bool
 	Node    ast.Node // the declaration, for diagnostics
 	Scope   *symbols.Scope
@@ -2107,7 +2107,7 @@ func declaredFeature(m *ast.Usage, scope *symbols.Scope) (Feature, bool) {
 		Name:      name,
 		Direction: m.Direction,
 		IsResult:  m.IsResult,
-		Value:     m.Value,
+		value:     m.Value,
 		Binding:   valueIsBinding(m.Value, m.ValueIsInitial, m.ValueIsDefault),
 		Node:      m,
 		Scope:     scope,
@@ -2747,7 +2747,7 @@ func lowerAttributes(members []ast.Node, scope *symbols.Scope) []Attribute {
 		if name == "" {
 			continue
 		}
-		attrs = append(attrs, Attribute{Name: name, Direction: usage.Direction, IsResult: usage.IsResult, Type: TypeText(usage), Value: usage.Value, Binding: valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault), Node: usage, Symbol: scope.MemberDeclaring(usage)})
+		attrs = append(attrs, Attribute{Name: name, Direction: usage.Direction, IsResult: usage.IsResult, Type: TypeText(usage), value: usage.Value, Binding: valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault), Node: usage, Symbol: scope.MemberDeclaring(usage)})
 	}
 	return attrs
 }

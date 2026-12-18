@@ -54,7 +54,7 @@ func (e *ActionExecutor) buildPerformanceShape(shape *performanceShape) *perform
 	root := &actionFrame{graph: e.graph, features: make(map[string]ast.FeatureDirection)}
 	e.declareRootFeatures(root, attributes)
 	for _, attr := range attributes {
-		root.declareUnvalued(attr.Name, attr.Direction, attr.IsResult, attr.Optional, attr.Value)
+		root.declareUnvalued(attr.Name, attr.Direction, attr.IsResult, attr.Optional, attr.Valued())
 	}
 	*shape = performanceShape{
 		attributes: attributes,

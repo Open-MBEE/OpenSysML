@@ -1310,7 +1310,7 @@ func (b *footprintBuilder) features() {
 	own := make(map[string]bool)
 	for _, f := range b.graph.featuresAt(b.node) {
 		own[f.Name] = true
-		b.reads(f.Scope, f.Value)
+		b.reads(f.Scope, f.value)
 		b.pin(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: b.node}, f, performs, arguments[f.Name])
 	}
 	// The parameters of the action a node performs are pins of the node as well,
@@ -1318,7 +1318,7 @@ func (b *footprintBuilder) features() {
 	// declares none of its own.
 	for _, f := range params {
 		if !own[f.Name] {
-			b.reads(f.Scope, f.Value)
+			b.reads(f.Scope, f.value)
 			b.pin(Place{Sym: featureSymbol(body, f), Name: f.Name, Local: true, Node: b.node}, f, true, arguments[f.Name])
 		}
 	}
@@ -1401,7 +1401,7 @@ func (b *footprintBuilder) pin(place Place, f Feature, performs bool, argument a
 	case !in:
 	case argument != nil:
 		b.reads(b.scope, argument)
-	case f.Value == nil && !b.pinConnected(f.Name) && b.enclosingDeclares(f.Name):
+	case f.value == nil && !b.pinConnected(f.Name) && b.enclosingDeclares(f.Name):
 		b.readPlace(b.graph.Scope, []string{f.Name})
 	}
 	if out && performs {

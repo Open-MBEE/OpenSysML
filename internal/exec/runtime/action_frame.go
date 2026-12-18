@@ -342,7 +342,7 @@ func (f *actionFrame) ownShape() {
 // registerRootBindings installs tracked cells for the root's declared bindings.
 func (e *ActionExecutor) registerRootBindings(root *actionFrame) {
 	for _, attr := range e.features {
-		if !attr.Binding || attr.Value == nil {
+		if !attr.Binding || !attr.Valued() {
 			continue
 		}
 		scope := attr.Scope
@@ -366,7 +366,7 @@ func (e *ActionExecutor) registerRootBindings(root *actionFrame) {
 			*value = mirrored
 			return err
 		}
-		cell = e.ctx.registerBodyBindingInContext(cells, name, attr.Value, scope, check, context, onDerived)
+		cell = e.ctx.registerBodyBindingInContext(cells, name, treeOf(e.ctx.model.exprs, attr.ValueID), scope, check, context, onDerived)
 		cell.binding.masked = attr.Name
 		cell.binding.place = bindingPlace(attr.Symbol, attr.Name)
 	}
@@ -510,8 +510,8 @@ func (ctx *Context) aliasRedefinitions(aliases *map[string]string, sym *symbols.
 // declareUnvalued records an attribute the performance declares with no value: a
 // read of it answers missing until a write binds it, whatever an enclosing frame
 // binds the name to.
-func (f *actionFrame) declareUnvalued(name string, dir ast.FeatureDirection, isResult, optional bool, value ast.Node) {
-	if dir != ast.DirNone || isResult || optional || value != nil || name == "" {
+func (f *actionFrame) declareUnvalued(name string, dir ast.FeatureDirection, isResult, optional, valued bool) {
+	if dir != ast.DirNone || isResult || optional || valued || name == "" {
 		return
 	}
 	if f.unvalued == nil {
@@ -627,7 +627,7 @@ func (e *performances) seedPerformance(parent *actionFrame, flow *lower.ActionGr
 	defer endStep()
 	perf.began = activation
 	for _, feature := range flow.FeaturesOf(nodeID(flow, node)) {
-		if !feature.Binding || feature.Value == nil {
+		if !feature.Binding || !feature.Bound() {
 			continue
 		}
 		check := func(value *Value) error {
@@ -637,7 +637,7 @@ func (e *performances) seedPerformance(parent *actionFrame, flow *lower.ActionGr
 			return e.evalBindingContext(perf, scope, feature.Name, activation)
 		}
 		cell := e.ctx.registerBodyBindingInContext(
-			e.bodyCells(perf), perf.key(feature.Name), feature.Value, feature.Scope, check, context, nil,
+			e.bodyCells(perf), perf.key(feature.Name), treeOf(flow.Exprs, feature.ValueID), feature.Scope, check, context, nil,
 		)
 		cell.binding.masked = feature.Name
 		cell.binding.place = featurePlace(feature)
@@ -657,7 +657,7 @@ func (e *performances) seedPerformance(parent *actionFrame, flow *lower.ActionGr
 		return err
 	}
 	for _, feature := range flow.FeaturesOf(nodeID(flow, node)) {
-		perf.declareUnvalued(feature.Name, feature.Direction, feature.IsResult, perf.optional[perf.key(feature.Name)], feature.Value)
+		perf.declareUnvalued(feature.Name, feature.Direction, feature.IsResult, perf.optional[perf.key(feature.Name)], feature.Bound())
 	}
 	return e.checkMergedTypedInputs(perf)
 }
@@ -732,7 +732,7 @@ func (e *performances) bindArguments(perf *actionFrame, activation int64) error 
 // features (`in a = 3;`), where no delivery, argument or binding at the pin holds one yet.
 func (e *performances) seedDeclaredValues(perf *actionFrame, exprs *lower.ExprTable, features []lower.Feature, activation int64) error {
 	for _, feature := range features {
-		if feature.Value == nil {
+		if !feature.Bound() {
 			continue
 		}
 		if _, held := perf.data[perf.key(feature.Name)]; held {
@@ -754,7 +754,7 @@ func (e *performances) seedDeclaredValues(perf *actionFrame, exprs *lower.ExprTa
 					return e.evalBindingContext(perf, scope, feature.Name, activation)
 				}
 				cell = e.ctx.registerBodyBindingInContext(
-					cells, name, feature.Value, feature.Scope, check, context, nil,
+					cells, name, treeOf(exprs, feature.ValueID), feature.Scope, check, context, nil,
 				)
 				cell.binding.masked = feature.Name
 				cell.binding.place = featurePlace(feature)

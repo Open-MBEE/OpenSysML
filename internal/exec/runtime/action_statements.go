@@ -496,10 +496,7 @@ func (e *performances) performBlockFlow(parent *actionFrame, engine *stmtEngine,
 			}
 			e.ctx.aliasRedefinitions(&f.perf.aliases, sym, attr.Name)
 			e.ctx.holdFeature(&f.perf.declared, sym, attr.Name)
-			features = append(features, lower.Feature{
-				Name: attr.Name, Direction: attr.Direction, IsResult: attr.IsResult, Binding: attr.Binding,
-				Value: attr.Value, ValueID: attr.ValueID, Node: attr.Node, Scope: block.Scope,
-			})
+			features = append(features, attr.FeatureIn(block.Scope))
 		}
 		activation, endStep := e.ctx.beginStep()
 		f.perf.began = activation

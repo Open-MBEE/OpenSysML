@@ -316,7 +316,7 @@ func (c *closer) features(in closedBody, features []Feature) []bir.Feature {
 			Name:      f.Name,
 			Direction: direction(f.Direction),
 			IsResult:  f.IsResult,
-			Value:     c.expr(in, f.ValueID, f.Value, f.Scope),
+			Value:     c.expr(in, f.ValueID, f.value, f.Scope),
 			Binding:   f.Binding,
 			Scope:     c.scope(f.Scope),
 			Shadowed:  f.Shadowed,
@@ -335,7 +335,7 @@ func (c *closer) attributes(in closedBody, attributes []Attribute, declared map[
 			Direction:  direction(a.Direction),
 			IsResult:   a.IsResult,
 			Type:       a.Type,
-			Value:      c.expr(in, a.ValueID, a.Value, a.Scope),
+			Value:      c.expr(in, a.ValueID, a.value, a.Scope),
 			Binding:    a.Binding,
 			Optional:   a.Optional,
 			Element:    c.element(a.Symbol),
@@ -999,7 +999,7 @@ func (m *machineCloser) runToCompletion(rtc RunToCompletion) *bir.RunToCompletio
 		return nil
 	}
 	return &bir.RunToCompletion{
-		Value:      m.expr(m.in, rtc.ValueID, rtc.Value, rtc.ValueScope),
+		Value:      m.expr(m.in, rtc.ValueID, rtc.value, rtc.ValueScope),
 		ValueScope: m.scope(rtc.ValueScope),
 		ValueOwner: bir.StateID(m.g.idOf[rtc.valueOwner]),
 		Scope:      bir.StateID(m.g.idOf[rtc.scope]),

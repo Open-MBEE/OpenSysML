@@ -23,13 +23,13 @@ func TestRunToCompletionInheritanceAndOverrides(t *testing.T) {
 		}
 	`, "Machine")
 
-	if config := graph.RunToCompletionOf(nil); config.Value == nil {
+	if config := graph.RunToCompletionOf(nil); config.value == nil {
 		t.Fatal("machine RTC value is absent")
 	}
-	if config := graph.RunToCompletionOf(stateNamed(graph, "inherited")); config.Value == nil {
+	if config := graph.RunToCompletionOf(stateNamed(graph, "inherited")); config.value == nil {
 		t.Fatal("inherited RTC value is absent")
 	}
-	if config := graph.RunToCompletionOf(stateNamed(graph, "overridden")); config.Value == nil {
+	if config := graph.RunToCompletionOf(stateNamed(graph, "overridden")); config.value == nil {
 		t.Fatal("substate RTC override is absent")
 	}
 }

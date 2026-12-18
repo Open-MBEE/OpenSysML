@@ -340,7 +340,7 @@ func TestNestedActionParametersAreLowered(t *testing.T) {
 		valued    bool
 	}{{"stride", ast.DirIn, true}, {"reached", ast.DirOut, false}, {"result", ast.DirOut, true}} {
 		got := features[i]
-		if got.Name != want.name || got.Direction != want.direction || (got.Value != nil) != want.valued {
+		if got.Name != want.name || got.Direction != want.direction || (got.value != nil) != want.valued {
 			t.Errorf("feature %d lowered to %#v, want %s %s valued=%v", i, got, want.direction, want.name, want.valued)
 		}
 	}
