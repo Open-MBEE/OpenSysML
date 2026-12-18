@@ -677,14 +677,14 @@ func (g *ActionGraph) supportedRepeatedBinding(node ast.Node, binding PinBinding
 // to hold more than one value, which a `bind pin = e` cannot distribute over the
 // performances; ends of unknown width are decided at run time.
 func (g *ActionGraph) checkRepeatedBindingEnd(node ast.Node, binding PinBinding, model *semantics.Model) error {
-	if binding.FromValue || binding.Other == nil || g.resolver == nil {
+	if binding.FromValue || binding.other == nil || g.resolver == nil {
 		return nil
 	}
 	scope := binding.Scope
 	if scope == nil {
 		scope = g.nodeScope(node)
 	}
-	sym, ok := g.resolver.ResolveTarget(scope, binding.Other)
+	sym, ok := g.resolver.ResolveTarget(scope, binding.other)
 	if !ok || sym == nil {
 		return nil
 	}

@@ -117,6 +117,8 @@ type ActionGraph struct {
 
 	// Exprs is the table the graph's ExprIDs index, shared with the flows of its blocks.
 	Exprs *ExprTable
+	// Ends holds the binding ends written at a node's pin, which no body evaluates.
+	Ends *ExprTable
 
 	// lowering holds the declarations whose action content is being lowered on
 	// this path.
@@ -888,11 +890,12 @@ type PinBinding struct {
 	Node  ast.Node
 	Path  []ast.Node
 	Pin   string
-	Other ast.Node
-	// OtherID is Other in the table of the flow the binding was lowered for.
-	OtherID   program.ExprID
-	OtherNode ast.Node
-	OtherPath []ast.Node
+	other ast.Node
+	// OtherID is the other end in the table of the flow the binding was lowered for, and
+	// OtherEndID an end at a node's pin in the table of such ends; one of them is 0.
+	OtherID, OtherEndID program.ExprID
+	OtherNode           ast.Node
+	OtherPath           []ast.Node
 	// NodeID and OtherNodeID are Node and OtherNode in the graph's identity table, 0 for none.
 	NodeID, OtherNodeID program.NodeID
 	OtherPin            string
@@ -1822,7 +1825,7 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 			Node:      node,
 			Path:      path,
 			Pin:       pin,
-			Other:     other,
+			other:     other,
 			OtherNode: otherNode,
 			OtherPath: otherPath,
 			OtherPin:  otherPin,
@@ -1835,7 +1838,7 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 			}
 			binding.OtherParameter = ownParameter(scope, graph.Scope, other)
 		}
-		out = append(out, withBindingExprs(binding, graph.Exprs))
+		out = append(out, withBindingExprs(binding, graph.Exprs, graph.ends()))
 	}
 	return out, nil
 }
@@ -2046,7 +2049,7 @@ func lowerEffectiveActionNodeFeatures(graph *flowDraft, node *ast.Usage, scope *
 			bindingScope = bindingScope.Parent()
 		}
 		if binding, ok := inoutValueBinding(node, m, feature.Name, bindingScope); ok {
-			graph.Bindings = append(graph.Bindings, withBindingExprs(binding, graph.Exprs))
+			graph.Bindings = append(graph.Bindings, withBindingExprs(binding, graph.Exprs, graph.ends()))
 		}
 	}
 	if typedBody, _ := mergedTypedActionBody(node, scope); typedBody {
@@ -2206,15 +2209,15 @@ func lowerValueBindings(graph *flowDraft) {
 			if !ok {
 				continue
 			}
-			if other, path, otherPin, err := pinPath(graph, nodes, binding.Other); err == nil && other != nil {
+			if other, path, otherPin, err := pinPath(graph, nodes, binding.other); err == nil && other != nil {
 				if otherPin == "" {
 					continue
 				}
 				binding.OtherNode, binding.OtherPath, binding.OtherPin = other, path, otherPin
 			} else {
-				binding.OtherParameter = ownParameter(feature.Scope, graph.Scope, binding.Other)
+				binding.OtherParameter = ownParameter(feature.Scope, graph.Scope, binding.other)
 			}
-			graph.ValueBindings = append(graph.ValueBindings, withBindingExprs(binding, graph.Exprs))
+			graph.ValueBindings = append(graph.ValueBindings, withBindingExprs(binding, graph.Exprs, graph.ends()))
 		}
 	}
 }
@@ -2322,7 +2325,7 @@ func valueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) (PinB
 	if pin.Direction == ast.DirNone && !pin.IsResult || pin.Value == nil || len(endSegments(pin.Value)) == 0 {
 		return PinBinding{}, false
 	}
-	binding := PinBinding{Node: node, Pin: name, Other: pin.Value, Scope: scope, Decl: pin, FromValue: true}
+	binding := PinBinding{Node: node, Pin: name, other: pin.Value, Scope: scope, Decl: pin, FromValue: true}
 	if chain, feature, ok := assignTarget(pin.Value); ok {
 		binding.OtherChain, binding.OtherFeature = chain, feature
 		return binding, true

@@ -638,7 +638,7 @@ func (c *closer) pinBindings(in closedBody, bindings []PinBinding) []bir.PinBind
 			Node:            bir.NodeID(b.NodeID),
 			Path:            nodeNames(b.Path),
 			Pin:             b.Pin,
-			Other:           c.expr(in, b.OtherID, b.Other, b.Scope),
+			Other:           c.expr(in, b.OtherID, b.other, b.Scope),
 			OtherNode:       bir.NodeID(b.OtherNodeID),
 			OtherPath:       nodeNames(b.OtherPath),
 			OtherPin:        b.OtherPin,
