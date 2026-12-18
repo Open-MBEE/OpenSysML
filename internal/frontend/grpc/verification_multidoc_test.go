@@ -29,7 +29,7 @@ const (
 	}
 
 	requirement zeroed : Zeroed {
-		subject w = good;
+		subject w default = good;
 	}
 
 	part checks {
