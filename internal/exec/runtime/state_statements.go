@@ -34,7 +34,7 @@ type stateStmtHost struct {
 // executeBehaviors runs behaviors in order, each to its end at the instant. One a
 // `terminate` ends takes the rest of its block with it; the others run as written.
 func (e *StateExecutor) executeBehaviors(behaviors []lower.StateBehavior) error {
-	var ended []ast.Node
+	var ended []program.BehaviorID
 	for _, behavior := range behaviors {
 		if e.endedBefore(ended, behavior) {
 			continue
@@ -44,7 +44,7 @@ func (e *StateExecutor) executeBehaviors(behaviors []lower.StateBehavior) error 
 			return err
 		}
 		if terminated {
-			ended = append(ended, behavior.Block)
+			ended = append(ended, behavior.StepOf)
 		}
 	}
 	return nil
@@ -83,7 +83,7 @@ func (e *StateExecutor) executeEntryBehaviors(state program.StateID, behaviors [
 			delete(e.performing, state)
 		}
 	}()
-	var ended []ast.Node
+	var ended []program.BehaviorID
 	for i, behavior := range behaviors {
 		if e.endedBefore(ended, behavior) {
 			continue
@@ -96,7 +96,7 @@ func (e *StateExecutor) executeEntryBehaviors(state program.StateID, behaviors [
 			return run, behaviors[i+1:], nil
 		}
 		if terminated {
-			ended = append(ended, behavior.Block)
+			ended = append(ended, behavior.StepOf)
 		}
 	}
 	return nil, nil, nil
@@ -166,8 +166,8 @@ func (e *StateExecutor) validateBehaviorMultiplicity(behavior lower.StateBehavio
 
 // endedBefore reports whether a `terminate` ended behavior's block already: the
 // behavior then ends before it begins, which the trace records.
-func (e *StateExecutor) endedBefore(ended []ast.Node, behavior lower.StateBehavior) bool {
-	if behavior.Block == nil || !slices.Contains(ended, behavior.Block) {
+func (e *StateExecutor) endedBefore(ended []program.BehaviorID, behavior lower.StateBehavior) bool {
+	if behavior.StepOf == 0 || !slices.Contains(ended, behavior.StepOf) {
 		return false
 	}
 	if tr := e.trace(); tr != nil {

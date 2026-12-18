@@ -41,10 +41,13 @@ type StateBehavior struct {
 	Owner *ast.StateNode
 	// OwnerID is Owner by id in the machine the behavior was lowered for.
 	OwnerID program.StateID
-	// Block is the transition whose body the behavior is one step of, shared by
+	// block is the transition whose body the behavior is one step of, shared by
 	// the steps of that body and by no other: a `terminate` in one ends them all.
 	// Every other behavior is a performance of its own and has none (nil).
-	Block ast.Node
+	block ast.Node
+	// StepOf names that body in the sealed machine by the ID of its first step, the
+	// behavior's own where it is the first; 0 for a performance of its own.
+	StepOf program.BehaviorID
 	// Ordered marks a Body whose statements run in the order written where a
 	// schedule would otherwise pick it: a terminate node's body, then its terminate.
 	Ordered bool
@@ -132,7 +135,7 @@ func (b StateBehavior) bodyOrder(stmts []Statement) *StatementOrder {
 // lowerStateBehavior lowers one behavior into the statements it states: the
 // statements of an inline action body, or the one statement every other form is.
 func lowerStateBehavior(action, block ast.Node, scope *symbols.Scope, resolver *resolve.Resolver, exprs *ExprTable) StateBehavior {
-	behavior := StateBehavior{Node: action, Scope: scope, Block: block}
+	behavior := StateBehavior{Node: action, Scope: scope, block: block}
 	switch node := action.(type) {
 	case *ast.Usage:
 		behavior.Name, _ = ast.EffectiveName(node)
