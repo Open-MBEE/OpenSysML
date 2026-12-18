@@ -125,7 +125,7 @@ func branchFootprint(graph *StateGraph, seg *Transition) Footprint {
 	b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: graph.resolver, sem: graph.Semantics()}, graph: graph, crossed: make(map[*ast.PseudostateNode]bool)}
 	b.reads(seg.BodyScope, seg.Guard)
 	if seg.Probability != nil {
-		b.reads(seg.BodyScope, seg.Probability.Expr)
+		b.reads(seg.BodyScope, seg.Probability.expr)
 	}
 	for _, effect := range seg.Effect {
 		b.statements(effect.Body)
@@ -247,7 +247,7 @@ func (g *StateGraph) JoinSegmentFootprints(join *ast.PseudostateNode, segs []*Tr
 		for _, effect := range seg.Effect {
 			b.statements(effect.Body)
 		}
-		for state := source; state != nil && state != plan.Owner; state = g.parentState(state) {
+		for state := source; state != nil && state != plan.owner; state = g.parentState(state) {
 			b.exits(state)
 		}
 		fps[i] = b.footprint
@@ -320,7 +320,7 @@ func (b *stateFootprintBuilder) trigger(trans *Transition) {
 func (b *stateFootprintBuilder) segment(source *ast.StateNode, seg *Transition) {
 	b.reads(seg.BodyScope, seg.Guard)
 	if seg.Probability != nil {
-		b.reads(seg.BodyScope, seg.Probability.Expr)
+		b.reads(seg.BodyScope, seg.Probability.expr)
 	}
 	for _, effect := range seg.Effect {
 		b.statements(effect.Body)
@@ -410,13 +410,13 @@ func (b *stateFootprintBuilder) fork(source *ast.StateNode, fork *ast.Pseudostat
 	if plan == nil {
 		return
 	}
-	for _, region := range b.graph.regionsAt(plan.Owner) {
-		if plan.Branches[region] == nil {
-			b.entersRegion(plan.Owner, region)
+	for _, region := range b.graph.regionsAt(plan.owner) {
+		if plan.branches[region] == nil {
+			b.entersRegion(plan.owner, region)
 		}
 	}
-	if source != plan.Owner && b.graph.encloses(plan.Owner, source) {
-		for _, child := range b.graph.children(plan.Owner) {
+	if source != plan.owner && b.graph.encloses(plan.owner, source) {
+		for _, child := range b.graph.children(plan.owner) {
 			b.exits(child)
 		}
 	}
@@ -443,11 +443,11 @@ func (b *stateFootprintBuilder) join(source *ast.StateNode, seg *Transition, joi
 				b.statements(effect.Body)
 			}
 		}
-		for state := incomingSource; state != nil && state != plan.Owner; state = b.graph.parentState(state) {
+		for state := incomingSource; state != nil && state != plan.owner; state = b.graph.parentState(state) {
 			b.exits(state)
 		}
 	}
-	from := plan.Owner
+	from := plan.owner
 	if from == nil {
 		from = source
 		for _, region := range b.graph.topRegionDecls() {

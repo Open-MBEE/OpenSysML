@@ -234,11 +234,11 @@ func (g *StateGraph) inheritedContentOnce(decl ast.Node, declScope *symbols.Scop
 // recordInherited notes that content was materialized from def, once per def.
 func (g *StateGraph) recordInherited(def ast.Node, body *symbols.Scope) {
 	for _, in := range g.inherited {
-		if in.Decl == def {
+		if in.decl == def {
 			return
 		}
 	}
-	g.inherited = append(g.inherited, Inherited{Decl: def, Body: body})
+	g.inherited = append(g.inherited, Inherited{decl: def, Body: body})
 }
 
 // outerScope is the scope a declaration itself was written in, given the scope

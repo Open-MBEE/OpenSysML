@@ -187,7 +187,7 @@ func TestToActionGraphCarriesActionAndSuccessionEndMultiplicities(t *testing.T) 
 	if len(edges) != 1 {
 		t.Fatalf("p edges = %v, want one succession", edges)
 	}
-	if edges[0].SourceMultiplicity == nil || edges[0].TargetMultiplicity == nil {
+	if edges[0].sourceMultiplicity == nil || edges[0].targetMultiplicity == nil {
 		t.Fatalf("succession ends lost their multiplicities: %+v", edges[0])
 	}
 }

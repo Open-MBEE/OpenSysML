@@ -116,14 +116,14 @@ func (a Accept) Signal() (string, bool) { return endSegment(a.SignalType), a.Sig
 // Declared is the declaration the succession is drawn from: the succession flow
 // gating it, else its own.
 func (e ActionEdge) Declared() ast.Node {
-	if e.Gate != nil {
-		return e.Gate
+	if e.gate != nil {
+		return e.gate
 	}
 	return e.Decl
 }
 
 // Declared is the declaration the object flow was lowered from.
-func (f ObjectFlow) Declared() ast.Node { return f.Decl }
+func (f ObjectFlow) Declared() ast.Node { return f.decl }
 
 // Declared is the usage the binding was lowered from.
 func (b PinBinding) Declared() *ast.Usage { return b.Decl }
@@ -136,7 +136,7 @@ func (b PinBinding) PathDecls() []ast.Node { return b.Path }
 func (b PinBinding) OtherPathDecls() []ast.Node { return b.OtherPath }
 
 // Gated reports whether a succession flow gates the succession.
-func (e ActionEdge) Gated() bool { return e.Gate != nil }
+func (e ActionEdge) Gated() bool { return e.gate != nil }
 
 // AtNode reports whether the binding's own end is at a node rather than at the action itself.
 func (b PinBinding) AtNode() bool { return b.Node != nil }
@@ -151,7 +151,7 @@ func (e ActionEdge) Succession() ast.Node { return e.Decl }
 func (in Inherited) Doc() string { return symbols.DocNameOf(in.Body) }
 
 // Declared is the declaration the graph took content from.
-func (in Inherited) Declared() ast.Node { return in.Decl }
+func (in Inherited) Declared() ast.Node { return in.decl }
 
 // Declared is the declaration the feature was lowered from.
 func (f Feature) Declared() ast.Node { return f.Node }
@@ -200,7 +200,7 @@ func (e ActionEdge) WeightAt() (Extent, bool) {
 	if e.Probability == nil {
 		return Extent{}, false
 	}
-	return extentOf(e.Probability.Expr), true
+	return extentOf(e.Probability.expr), true
 }
 
 // MessageAt is where the send's message was written.
@@ -282,25 +282,25 @@ func (a Assign) Syntax() ast.Node { return a.Value }
 func (d Declare) Syntax() ast.Node { return d.Value }
 
 // Declared is the declaration the body-local feature was lowered from.
-func (d Declare) Declared() ast.Node { return d.Node }
+func (d Declare) Declared() ast.Node { return d.node }
 
 // Declared is the calc usage the block declares.
-func (d DeclareUsage) Declared() *ast.Usage { return d.Node }
+func (d DeclareUsage) Declared() *ast.Usage { return d.node }
 
 // DeclareOf is the declaration of a feature a reader meets in a body it walks itself:
 // usage under name, with its value as written, resolving in scope.
 func DeclareOf(name string, usage *ast.Usage, scope *symbols.Scope) Declare {
-	return Declare{Name: name, Value: usage.Value, Node: usage, Scope: scope}
+	return Declare{Name: name, Value: usage.Value, node: usage, Scope: scope}
 }
 
 // Declared is the loop as written.
 func (l Loop) Declared() ast.Node { return l.Node }
 
 // Declared is the conditional as written.
-func (i If) Declared() ast.Node { return i.Node }
+func (i If) Declared() ast.Node { return i.node }
 
 // Declared is the send as written.
-func (s Send) Declared() ast.Node { return s.Node }
+func (s Send) Declared() ast.Node { return s.node }
 
 // Declared is the assignment as written.
 func (a Assign) Declared() ast.Node { return a.Node }
@@ -309,13 +309,13 @@ func (a Assign) Declared() ast.Node { return a.Node }
 func (e Effect) Declared() ast.Node { return e.Node }
 
 // Declared is the statement no executor runs, as written.
-func (u Unsupported) Declared() ast.Node { return u.Node }
+func (u Unsupported) Declared() ast.Node { return u.node }
 
 // Declared is the assertion as written, nil for one lowering supplied.
 func (a Assert) Declared() *ast.Usage { return a.Node }
 
 // StatesMultiplicity reports whether the behavior states how many times it is performed.
-func (b StateBehavior) StatesMultiplicity() bool { return b.Multiplicity != nil }
+func (b StateBehavior) StatesMultiplicity() bool { return b.multiplicity != nil }
 
 // Pin reports whether the feature is a parameter: it states a direction or is the result.
 func (f Feature) Pin() bool { return f.Direction != ast.DirNone || f.IsResult }

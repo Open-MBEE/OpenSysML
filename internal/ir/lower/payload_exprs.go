@@ -109,7 +109,7 @@ func triggerExpr(trigger ast.Node) ast.Node {
 // is evaluated in.
 func (p *Probability) intern(exprs *ExprTable, scope *symbols.Scope) {
 	if p != nil {
-		p.ExprID = exprs.Intern(p.Expr, scope)
+		p.ExprID = exprs.Intern(p.expr, scope)
 	}
 }
 

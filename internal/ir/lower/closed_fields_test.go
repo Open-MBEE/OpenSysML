@@ -1,6 +1,7 @@
 package lower
 
 import (
+	"go/token"
 	"reflect"
 	"strings"
 	"testing"
@@ -103,16 +104,16 @@ var closedFields = map[string]fieldDisposition{
 	"ActionEdge.Decl":                   fieldTree,
 	"ActionEdge.Probability":            fieldClosed,
 	"ActionEdge.Name":                   fieldClosed,
-	"ActionEdge.SourceMultiplicity":     fieldTree,
-	"ActionEdge.TargetMultiplicity":     fieldTree,
+	"ActionEdge.sourceMultiplicity":     fieldTree,
+	"ActionEdge.targetMultiplicity":     fieldTree,
 	"ActionEdge.DeclaredOrder":          fieldClosed,
 	"ActionEdge.Carries":                fieldClosed,
 	"ActionEdge.Flow":                   fieldClosed,
-	"ActionEdge.Gate":                   fieldTree,
+	"ActionEdge.gate":                   fieldTree,
 	"ActionEdge.Else":                   fieldClosed,
-	"Probability.Expr":                  fieldTree,
+	"Probability.expr":                  fieldTree,
 	"Probability.ExprID":                fieldClosed,
-	"Probability.Node":                  fieldTree,
+	"Probability.node":                  fieldTree,
 	"ObjectFlow.Name":                   fieldClosed,
 	"ObjectFlow.SourcePin":              fieldClosed,
 	"ObjectFlow.TargetPin":              fieldClosed,
@@ -120,8 +121,8 @@ var closedFields = map[string]fieldDisposition{
 	"ObjectFlow.SourceID":               fieldClosed,
 	"ObjectFlow.TargetID":               fieldClosed,
 	"ObjectFlow.Kind":                   fieldClosed,
-	"ObjectFlow.Decl":                   fieldTree,
-	"ObjectFlow.Gate":                   fieldTree,
+	"ObjectFlow.decl":                   fieldTree,
+	"ObjectFlow.gate":                   fieldTree,
 	"ObjectFlow.Index":                  fieldDerived,
 	"Assert.Node":                       fieldTree,
 	"Assert.Sym":                        fieldClosed,
@@ -158,12 +159,12 @@ var closedFields = map[string]fieldDisposition{
 	"Declare.ValueID":                   fieldClosed,
 	"Declare.Binding":                   fieldClosed,
 	"Declare.BodyData":                  fieldClosed,
-	"Declare.Node":                      fieldTree,
+	"Declare.node":                      fieldTree,
 	"Declare.Scope":                     fieldClosed,
 	"Declare.Symbol":                    fieldClosed,
 	"Declare.Restated":                  fieldClosed,
 	"DeclareUsage.Name":                 fieldClosed,
-	"DeclareUsage.Node":                 fieldTree,
+	"DeclareUsage.node":                 fieldTree,
 	"DeclareUsage.Scope":                fieldClosed,
 	"Effect.Kind":                       fieldClosed,
 	"Effect.Node":                       fieldTree,
@@ -176,7 +177,7 @@ var closedFields = map[string]fieldDisposition{
 	"If.ConditionID":                    fieldClosed,
 	"If.Then":                           fieldClosed,
 	"If.Else":                           fieldClosed,
-	"If.Node":                           fieldTree,
+	"If.node":                           fieldTree,
 	"If.Scope":                          fieldClosed,
 	"Loop.Kind":                         fieldClosed,
 	"Loop.Condition":                    fieldTree,
@@ -194,13 +195,13 @@ var closedFields = map[string]fieldDisposition{
 	"Loop.Scope":                        fieldClosed,
 	"Return.Value":                      fieldTree,
 	"Return.ValueID":                    fieldClosed,
-	"Return.Node":                       fieldTree,
+	"Return.node":                       fieldTree,
 	"Return.Scope":                      fieldClosed,
 	"Send.Message":                      fieldTree,
 	"Send.MessageID":                    fieldClosed,
 	"Send.Target":                       fieldClosed,
 	"Send.TargetSym":                    fieldClosed,
-	"Send.Node":                         fieldTree,
+	"Send.node":                         fieldTree,
 	"Send.TargetPath":                   fieldClosed,
 	"Send.TargetExpr":                   fieldTree,
 	"Send.TargetExprID":                 fieldClosed,
@@ -212,7 +213,7 @@ var closedFields = map[string]fieldDisposition{
 	"Send.ReceiverExprID":               fieldClosed,
 	"Send.Scope":                        fieldClosed,
 	"Unsupported.Description":           fieldClosed,
-	"Unsupported.Node":                  fieldTree,
+	"Unsupported.node":                  fieldTree,
 	"Unsupported.Scope":                 fieldClosed,
 	"Accept.ParamName":                  fieldClosed,
 	"Accept.SignalType":                 fieldTree,
@@ -262,9 +263,9 @@ var closedFields = map[string]fieldDisposition{
 	"StateBehavior.Node":                fieldTree,
 	"StateBehavior.Name":                fieldClosed,
 	"StateBehavior.Body":                fieldClosed,
-	"StateBehavior.Nodes":               fieldTree,
+	"StateBehavior.nodes":               fieldTree,
 	"StateBehavior.Multiplicities":      fieldTree,
-	"StateBehavior.Multiplicity":        fieldTree,
+	"StateBehavior.multiplicity":        fieldTree,
 	"StateBehavior.Scope":               fieldClosed,
 	"StateBehavior.Owner":               fieldTree,
 	"StateBehavior.OwnerID":             fieldClosed,
@@ -314,7 +315,7 @@ var closedFields = map[string]fieldDisposition{
 	"Connection.Owner":                  fieldClosed,
 	"Connection.Scope":                  fieldClosed,
 	"ConnectionEnd.Path":                fieldClosed,
-	"ConnectionEnd.Target":              fieldTree,
+	"ConnectionEnd.target":              fieldTree,
 	"ConnectionEnd.Index":               fieldTree,
 	"ExprTable.entries":                 fieldClosed,
 	"ExprTable.resolver":                fieldWorking,
@@ -344,7 +345,7 @@ var closedFields = map[string]fieldDisposition{
 	"SymbolRef.Sym":                     fieldClosed,
 	"SymbolRef.Name":                    fieldClosed,
 	"SymbolRef.Span":                    fieldOrigin,
-	"Inherited.Decl":                    fieldTree,
+	"Inherited.decl":                    fieldTree,
 	"Inherited.Body":                    fieldClosed,
 	"StateGraph.Scope":                  fieldClosed,
 	"StateGraph.Attributes":             fieldClosed,
@@ -395,8 +396,8 @@ var closedFields = map[string]fieldDisposition{
 	"RunToCompletion.Value":             fieldTree,
 	"RunToCompletion.ValueID":           fieldClosed,
 	"RunToCompletion.ValueScope":        fieldClosed,
-	"RunToCompletion.ValueOwner":        fieldTree,
-	"RunToCompletion.Scope":             fieldTree,
+	"RunToCompletion.valueOwner":        fieldTree,
+	"RunToCompletion.scope":             fieldTree,
 	"StateBehaviors.Entry":              fieldClosed,
 	"StateBehaviors.Do":                 fieldClosed,
 	"StateBehaviors.Exit":               fieldClosed,
@@ -411,9 +412,9 @@ var closedFields = map[string]fieldDisposition{
 	"EntryTransition.Scope":             fieldClosed,
 	"EntryTransition.Origin":            fieldClosed,
 	"EntryTransition.SourceText":        fieldClosed,
-	"ForkPlan.Owner":                    fieldTree,
-	"ForkPlan.Branches":                 fieldTree,
-	"JoinPlan.Owner":                    fieldTree,
+	"ForkPlan.owner":                    fieldTree,
+	"ForkPlan.branches":                 fieldTree,
+	"JoinPlan.owner":                    fieldTree,
 	"JoinPlan.Regions":                  fieldClosed,
 	"machineState.parent":               fieldClosed,
 	"machineState.region":               fieldClosed,
@@ -461,6 +462,97 @@ var closedStatements = []reflect.Type{
 	reflect.TypeFor[Assert](), reflect.TypeFor[Assign](), reflect.TypeFor[Block](), reflect.TypeFor[Declare](),
 	reflect.TypeFor[DeclareUsage](), reflect.TypeFor[Effect](), reflect.TypeFor[If](), reflect.TypeFor[Loop](),
 	reflect.TypeFor[Return](), reflect.TypeFor[Send](), reflect.TypeFor[Unsupported](),
+}
+
+// treeHandlesRead are the syntax handles code outside lowering still reads. The
+// list only shrinks: a handle leaves it by being unexported once its last reader
+// asks the record's closed fields instead.
+var treeHandlesRead = map[string]bool{
+	"Attribute.Value":              true,
+	"Attribute.Node":               true,
+	"Feature.Value":                true,
+	"Feature.Node":                 true,
+	"ActionEdge.Source":            true,
+	"ActionEdge.Target":            true,
+	"ActionEdge.Guard":             true,
+	"ActionEdge.Decl":              true,
+	"ObjectFlow.Target":            true,
+	"Assert.Node":                  true,
+	"Assign.Value":                 true,
+	"Assign.Node":                  true,
+	"AssignTarget.Base":            true,
+	"Block.Node":                   true,
+	"Declare.Value":                true,
+	"Effect.Node":                  true,
+	"Effect.Target":                true,
+	"Effect.TargetExpr":            true,
+	"If.Condition":                 true,
+	"Loop.Condition":               true,
+	"Loop.Until":                   true,
+	"Loop.Collection":              true,
+	"Loop.Node":                    true,
+	"Return.Value":                 true,
+	"Send.Message":                 true,
+	"Send.TargetExpr":              true,
+	"Send.ReceiverExpr":            true,
+	"Accept.SignalType":            true,
+	"Accept.SubsetsEvent":          true,
+	"Accept.Trigger":               true,
+	"PerformedType.Target":         true,
+	"PerformedType.Referrer":       true,
+	"Transition.Decl":              true,
+	"Transition.Source":            true,
+	"Transition.Target":            true,
+	"Transition.Owner":             true,
+	"Transition.Trigger":           true,
+	"Transition.Guard":             true,
+	"StateBehavior.Node":           true,
+	"StateBehavior.Multiplicities": true,
+	"StateBehavior.Owner":          true,
+	"StateBehavior.Block":          true,
+	"PinBinding.Node":              true,
+	"PinBinding.Path":              true,
+	"PinBinding.Other":             true,
+	"PinBinding.OtherNode":         true,
+	"PinBinding.OtherPath":         true,
+	"PinBinding.Decl":              true,
+	"Binding.Decl":                 true,
+	"Binding.Multiplicity":         true,
+	"BindingEnd.Expr":              true,
+	"BindingEnd.Index":             true,
+	"BindingEnd.Multiplicity":      true,
+	"Hop.Anonymous":                true,
+	"ConnectionEnd.Index":          true,
+	"ExprEntry.Tree":               true,
+	"RunToCompletion.Value":        true,
+	"EntryTransition.Decl":         true,
+	"EntryTransition.Guard":        true,
+	"EntryTransition.Target":       true,
+	"EntryTransition.Via":          true,
+}
+
+// A syntax handle is lowering's own: nothing outside the package may read one that
+// is not listed, and a listed one that is gone or already unexported is stale.
+func TestTreeHandlesAreUnexportedUnlessListed(t *testing.T) {
+	t.Parallel()
+	for key, disposition := range closedFields {
+		if disposition != fieldTree {
+			continue
+		}
+		record, field, _ := strings.Cut(key, ".")
+		exported := token.IsExported(record) && token.IsExported(field)
+		if exported && !treeHandlesRead[key] {
+			t.Errorf("%s is a syntax handle readable outside lowering: unexport it", key)
+		}
+		if !exported && treeHandlesRead[key] {
+			t.Errorf("%s is listed as read outside lowering and is not exported: unlist it", key)
+		}
+	}
+	for key := range treeHandlesRead {
+		if closedFields[key] != fieldTree {
+			t.Errorf("%s is listed and is not a syntax handle of a lowered record: unlist it", key)
+		}
+	}
 }
 
 // Every field of a record reachable from a lowered graph is classified, and no

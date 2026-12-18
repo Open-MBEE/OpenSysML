@@ -289,16 +289,16 @@ func TestActionGraphCheckStepSuccessions(t *testing.T) {
 					Source:             a,
 					Target:             other,
 					Guard:              test.guard,
-					SourceMultiplicity: test.sourceMultiplicity,
-					TargetMultiplicity: test.targetMultiplicity,
+					sourceMultiplicity: test.sourceMultiplicity,
+					targetMultiplicity: test.targetMultiplicity,
 				}}
 			} else {
 				draft.Edges[p] = []ActionEdge{{
 					Source:             p,
 					Target:             a,
 					Guard:              test.guard,
-					SourceMultiplicity: test.sourceMultiplicity,
-					TargetMultiplicity: test.targetMultiplicity,
+					sourceMultiplicity: test.sourceMultiplicity,
+					targetMultiplicity: test.targetMultiplicity,
 				}}
 			}
 			if test.stepCount != 0 {

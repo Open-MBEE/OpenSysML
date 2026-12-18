@@ -1181,7 +1181,7 @@ func redefinedDeclarations(stmts []Statement, specific []*symbols.Symbol, env Ca
 			}
 			restated := Declare{
 				Value: usage.Value, Binding: valueIsBinding(usage.Value, usage.ValueIsInitial, usage.ValueIsDefault),
-				Node: usage, Scope: scope, Symbol: sym, Restated: true,
+				node: usage, Scope: scope, Symbol: sym, Restated: true,
 			}
 			for _, redefined := range env.Semantics.AllRedefinedFeatures(sym) {
 				redefining[redefined] = restated

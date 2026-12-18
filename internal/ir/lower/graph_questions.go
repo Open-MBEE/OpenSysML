@@ -289,10 +289,10 @@ func (s Send) Signal() string {
 
 // Written is where the flow was declared and whether it was declared at all.
 func (f ObjectFlow) Written() (source.Span, bool) {
-	if f.Decl == nil {
+	if f.decl == nil {
 		return source.Span{}, false
 	}
-	return f.Decl.Span(), true
+	return f.decl.Span(), true
 }
 
 // Carrying reports whether the succession is the one flow's declaration states.
@@ -310,7 +310,7 @@ type FlowKey struct {
 func (f ObjectFlow) Key() FlowKey { return FlowKey{Source: f.SourceID, Index: f.Index} }
 
 // CountsTarget reports whether the succession states a multiplicity at its target end.
-func (e ActionEdge) CountsTarget() bool { return e.TargetMultiplicity != nil }
+func (e ActionEdge) CountsTarget() bool { return e.targetMultiplicity != nil }
 
 // ScopeOf is the namespace the node behind id owns, nil for none.
 func (g *ActionGraph) ScopeOf(id program.NodeID) *symbols.Scope {
@@ -326,7 +326,7 @@ func (e *ExprEntry) Footprint(resolver *resolve.Resolver, sem *semantics.Model, 
 }
 
 // Gated reports a succession flow a succession leads to, which may guard it.
-func (f ObjectFlow) Gated() bool { return f.Gate != nil }
+func (f ObjectFlow) Gated() bool { return f.gate != nil }
 
 // statedMultiplicities adds to into the multiplicity each node of the flow states, by its declaration.
 func (g *ActionGraph) statedMultiplicities(into map[ast.Node]*ast.Multiplicity) {

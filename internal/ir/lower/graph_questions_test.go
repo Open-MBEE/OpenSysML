@@ -131,7 +131,7 @@ func TestRecordQuestions(t *testing.T) {
 		t.Fatalf("lowered %d flows, want 1", len(flows))
 	}
 	flow := flows[0]
-	if span, ok := flow.Written(); !ok || span != flow.Decl.Span() || flow.Gated() {
+	if span, ok := flow.Written(); !ok || span != flow.decl.Span() || flow.Gated() {
 		t.Errorf("flow: written %v %v gated %v", span, ok, flow.Gated())
 	}
 	if _, ok := (ObjectFlow{}).Written(); ok || (ObjectFlow{}).Gated() {

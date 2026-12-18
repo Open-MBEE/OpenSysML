@@ -349,7 +349,7 @@ func (c *closer) attributes(in closedBody, attributes []Attribute, declared map[
 func (c *closer) inherited(list []Inherited) []bir.Inherited {
 	var out []bir.Inherited
 	for _, in := range list {
-		out = append(out, bir.Inherited{Name: declName(in.Decl), Body: c.scope(in.Body)})
+		out = append(out, bir.Inherited{Name: declName(in.decl), Body: c.scope(in.Body)})
 	}
 	return out
 }
@@ -371,7 +371,7 @@ func (c *closer) connections(list []Connection) []bir.Connection {
 		for _, end := range conn.Ends {
 			rec.Ends = append(rec.Ends, bir.ConnectionEnd{
 				Path:   end.Path,
-				Target: c.tree(end.Target, conn.Scope),
+				Target: c.tree(end.target, conn.Scope),
 				Index:  c.tree(end.Index, conn.Scope),
 			})
 		}
@@ -801,17 +801,17 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 			Implicit:           edge.Decl == nil,
 			DeclaredIn:         c.declaredIn(g, edge.Decl),
 			Name:               edge.Name,
-			SourceMultiplicity: c.multiplicity(edge.SourceMultiplicity, at),
-			TargetMultiplicity: c.multiplicity(edge.TargetMultiplicity, at),
+			SourceMultiplicity: c.multiplicity(edge.sourceMultiplicity, at),
+			TargetMultiplicity: c.multiplicity(edge.targetMultiplicity, at),
 			DeclaredOrder:      edge.DeclaredOrder,
 			Carries:            edge.Carries,
 			Flow:               edge.Flow,
-			Gated:              edge.Gate != nil,
-			Gate:               gateOf(gates, edge.Gate),
+			Gated:              edge.gate != nil,
+			Gate:               gateOf(gates, edge.gate),
 			Else:               edge.Else,
 		}
 		if p := edge.Probability; p != nil {
-			out.Probability = c.expr(in, p.ExprID, p.Expr, at)
+			out.Probability = c.expr(in, p.ExprID, p.expr, at)
 		}
 		rec.Edges = append(rec.Edges, out)
 	}
@@ -826,10 +826,10 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 			TargetPin:  flow.TargetPin,
 			Target:     bir.NodeID(flow.TargetID),
 			Kind:       kind,
-			Implicit:   flow.Decl == nil,
-			DeclaredIn: c.declaredIn(g, flow.Decl),
-			Gated:      flow.Gate != nil,
-			Gate:       gateOf(gates, flow.Gate),
+			Implicit:   flow.decl == nil,
+			DeclaredIn: c.declaredIn(g, flow.decl),
+			Gated:      flow.gate != nil,
+			Gate:       gateOf(gates, flow.gate),
 		})
 	}
 	if a := n.accept; a != nil {
@@ -1001,8 +1001,8 @@ func (m *machineCloser) runToCompletion(rtc RunToCompletion) *bir.RunToCompletio
 	return &bir.RunToCompletion{
 		Value:      m.expr(m.in, rtc.ValueID, rtc.Value, rtc.ValueScope),
 		ValueScope: m.scope(rtc.ValueScope),
-		ValueOwner: bir.StateID(m.g.idOf[rtc.ValueOwner]),
-		Scope:      bir.StateID(m.g.idOf[rtc.Scope]),
+		ValueOwner: bir.StateID(m.g.idOf[rtc.valueOwner]),
+		Scope:      bir.StateID(m.g.idOf[rtc.scope]),
 	}
 }
 
@@ -1045,8 +1045,8 @@ func (m *machineCloser) pseudo(id int) bir.Pseudostate {
 		rec.Origin = closedOrigin(m.g.PseudoOrigins[id])
 	}
 	if p.fork != nil {
-		plan := &bir.ForkPlan{Owner: bir.StateID(m.g.idOf[p.fork.Owner])}
-		for region, t := range p.fork.Branches {
+		plan := &bir.ForkPlan{Owner: bir.StateID(m.g.idOf[p.fork.owner])}
+		for region, t := range p.fork.branches {
 			plan.Branches = append(plan.Branches, m.branch(region, t))
 		}
 		slices.SortFunc(plan.Branches, func(a, b bir.PlanBranch) int {
@@ -1055,7 +1055,7 @@ func (m *machineCloser) pseudo(id int) bir.Pseudostate {
 		rec.Fork = plan
 	}
 	if p.join != nil {
-		plan := &bir.JoinPlan{Owner: bir.StateID(m.g.idOf[p.join.Owner])}
+		plan := &bir.JoinPlan{Owner: bir.StateID(m.g.idOf[p.join.owner])}
 		for t, region := range p.join.Regions {
 			plan.Branches = append(plan.Branches, m.branch(region, t))
 		}
@@ -1115,7 +1115,7 @@ func (m *machineCloser) transition(id int, t *Transition) bir.Transition {
 		rec.Origin = closedOrigin(m.g.TransOrigins[id])
 	}
 	if p := t.Probability; p != nil {
-		rec.Probability = m.expr(m.in, p.ExprID, p.Expr, t.Scope)
+		rec.Probability = m.expr(m.in, p.ExprID, p.expr, t.Scope)
 	}
 	return rec
 }
@@ -1132,15 +1132,15 @@ func (m *machineCloser) behavior(b StateBehavior) bir.Behavior {
 	rec := bir.Behavior{
 		Name:         b.Name,
 		Body:         m.statements(m.in, b.Body),
-		Nodes:        nodeNames(b.Nodes),
-		Multiplicity: m.multiplicity(b.Multiplicity, b.Scope),
+		Nodes:        nodeNames(b.nodes),
+		Multiplicity: m.multiplicity(b.multiplicity, b.Scope),
 		Scope:        m.scope(b.Scope),
 		Owner:        bir.StateID(b.OwnerID),
 		Features:     m.features(m.in, m.g.BehaviorFeatures(b)),
 		Stepped:      b.Block != nil,
 		Ordered:      b.Ordered,
 	}
-	for i, node := range b.Nodes {
+	for i, node := range b.nodes {
 		if mult := b.Multiplicities[node]; mult != nil {
 			rec.NodeCounts = append(rec.NodeCounts, bir.NodeCount{Node: tableIndex(i + 1), Multiplicity: *m.multiplicity(mult, b.Scope)})
 		}

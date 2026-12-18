@@ -135,10 +135,10 @@ type RunToCompletion struct {
 	ValueID program.ExprID
 	// ValueScope resolves names in Value.
 	ValueScope *symbols.Scope
-	// ValueOwner owns Value's state data; nil denotes the machine.
-	ValueOwner *ast.StateNode
-	// Scope is the state named by runToCompletionScope; nil denotes the machine.
-	Scope *ast.StateNode
+	// valueOwner owns Value's state data; nil denotes the machine.
+	valueOwner *ast.StateNode
+	// scope is the state named by runToCompletionScope; nil denotes the machine.
+	scope *ast.StateNode
 }
 
 // recordRunToCompletion records the effective valued members of one body.
@@ -218,14 +218,14 @@ func (g *StateGraph) resolveCompletionState(state *ast.StateNode, done map[*ast.
 	if decl := g.draft.runToCompletionDecls[state][isRunToCompletionFeature]; decl.usage != nil {
 		r.Value = decl.usage.Value
 		r.ValueScope = decl.scope
-		r.ValueOwner = state
+		r.valueOwner = state
 	}
 	if decl := g.draft.runToCompletionDecls[state][runToCompletionScopeFeature]; decl.usage != nil {
 		scope, err := g.declaredScope(state, decl)
 		if err != nil {
 			return err
 		}
-		r.Scope = scope
+		r.scope = scope
 	}
 	g.draft.RunToCompletion[state] = r
 	done[state] = true

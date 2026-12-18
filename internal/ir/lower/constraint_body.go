@@ -32,7 +32,7 @@ func constraintStepOf(member ast.Node, scope *symbols.Scope, resolver *resolve.R
 		return nil, false
 	case *ast.SuccessionEdge, *ast.ControlFlowEdge, *ast.InitialNode, *ast.ForkNode,
 		*ast.JoinNode, *ast.MergeNode, *ast.DecisionNode, *ast.FinalNode:
-		return Unsupported{Description: statedFlowKeyword(member), Node: member, Scope: scope}, true
+		return Unsupported{Description: statedFlowKeyword(member), node: member, Scope: scope}, true
 	case *ast.WhileLoopActionNode:
 		variable, _ := m.Variable.DeclaredName()
 		bodyScope := childScope(scope, m)
@@ -50,7 +50,7 @@ func constraintStepOf(member ast.Node, scope *symbols.Scope, resolver *resolve.R
 			Scope:          scope,
 		}, true
 	case *ast.IfActionNode:
-		lowered := If{Condition: m.Condition, Node: m, Scope: scope}
+		lowered := If{Condition: m.Condition, node: m, Scope: scope}
 		if m.Then != nil {
 			block := constraintLowerBlock(m.Then, m.Then.Body, childScope(scope, m.Then), resolver, exprs)
 			lowered.Then = block
@@ -69,7 +69,7 @@ func constraintStepOf(member ast.Node, scope *symbols.Scope, resolver *resolve.R
 			return nil, false
 		}
 		if m.IsSuccessionFlow() || m.Kind == ast.UsageSuccession {
-			return Unsupported{Description: statedFlowKeyword(member), Node: member, Scope: scope}, true
+			return Unsupported{Description: statedFlowKeyword(member), node: member, Scope: scope}, true
 		}
 		if stmt, ok := usageStatement(m, scope); ok {
 			return stmt, true
@@ -154,7 +154,7 @@ func constraintNestedOrders(stmts []Statement) {
 	for i, stmt := range stmts {
 		switch nested := stmt.(type) {
 		case If:
-			node, ok := nested.Node.(*ast.IfActionNode)
+			node, ok := nested.node.(*ast.IfActionNode)
 			if !ok {
 				continue
 			}
