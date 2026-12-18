@@ -152,3 +152,41 @@ func TestRecordQuestions(t *testing.T) {
 		t.Errorf("%d edges carry the flow, want 1", carrying)
 	}
 }
+
+// TestSuccessionIDsNameWhatItWasLoweredFrom pins that a succession's ids say all its
+// handles do: its ends by node id, its guard and the scope it reads in by expression id.
+func TestSuccessionIDsNameWhatItWasLoweredFrom(t *testing.T) {
+	graph := actionGraphOf(t, `action outer {
+		attribute level : Integer = 1;
+		first start;
+		then decide pick;
+			if level > 0 then work;
+			else rest;
+		action work;
+		action rest;
+		first work then done;
+		first rest then done;
+	}`)
+	guarded, edges := 0, 0
+	for _, id := range graph.NodeIDs() {
+		for _, edge := range graph.EdgesOf(id) {
+			edges++
+			if edge.SourceID != id || graph.Provenance.Node(edge.SourceID) != edge.source || graph.Provenance.Node(edge.TargetID) != edge.target {
+				t.Errorf("succession %d -> %d under %d does not name its ends", edge.SourceID, edge.TargetID, id)
+			}
+			if edge.Guarded() != (edge.GuardID != 0) {
+				t.Errorf("succession %d -> %d: guarded %t with guard id %d", edge.SourceID, edge.TargetID, edge.Guarded(), edge.GuardID)
+			}
+			if !edge.Guarded() {
+				continue
+			}
+			guarded++
+			if entry := graph.Exprs.Entry(edge.GuardID); entry == nil || entry.Tree != edge.guard || entry.Scope != graph.DeclScope(edge.decl) {
+				t.Errorf("succession %d -> %d: guard id %d is not its guard in its scope", edge.SourceID, edge.TargetID, edge.GuardID)
+			}
+		}
+	}
+	if guarded != 1 || edges < 5 {
+		t.Fatalf("%d guarded of %d successions, want 1 of at least 5", guarded, edges)
+	}
+}

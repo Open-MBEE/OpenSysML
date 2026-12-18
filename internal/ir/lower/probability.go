@@ -311,10 +311,10 @@ func checkConstantWeights(node ast.Node, edges []ActionEdge) error {
 // successionNode is the declaration a message about an edge points at: its own,
 // or its source node's for an implied succession.
 func successionNode(edge ActionEdge) ast.Node {
-	if edge.Decl != nil {
-		return edge.Decl
+	if edge.decl != nil {
+		return edge.decl
 	}
-	return edge.Source
+	return edge.source
 }
 
 // TriggerName describes a transition's trigger for a diagnostic and a choice

@@ -369,7 +369,7 @@ func tokenMayEnd(exec *ActionExecutor, t Token) bool {
 		return true
 	}
 	edges := tokenGraphOf(exec, t).EdgesOf(t.Location.ID)
-	return len(edges) == 0 || slices.ContainsFunc(edges, func(e lower.ActionEdge) bool { return e.Guard != nil })
+	return len(edges) == 0 || slices.ContainsFunc(edges, lower.ActionEdge.Guarded)
 }
 
 // rivals are the executors other than w that may move at this instant before w's

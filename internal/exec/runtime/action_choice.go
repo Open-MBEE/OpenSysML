@@ -409,7 +409,7 @@ func (e *ActionExecutor) labeledFootprints(labels []string, able []Token) []lowe
 // drawn by their weights, read in ec where their guards are; a sole holding
 // succession is taken without a draw, its weight still read and checked.
 func (e *ActionExecutor) chooseBranch(ec *EvalContext, frame *actionFrame, node *ast.DecisionNode, successors []lower.ActionEdge, holding []int) (*ChoicePoint, int, error) {
-	declared, err := e.branchWeights(ec.reading(e.graphOf(frame).Exprs), node, successors)
+	declared, err := e.branchWeights(ec.reading(e.graphOf(frame).Exprs), e.graphOf(frame), node, successors)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -425,7 +425,7 @@ func (e *ActionExecutor) chooseBranch(ec *EvalContext, frame *actionFrame, node 
 	}
 	alts := make([]string, len(holding))
 	for i, pos := range holding {
-		alts[i] = branchName(successors, pos)
+		alts[i] = branchName(e.graphOf(frame), successors, pos)
 	}
 	choice := ChoicePoint{
 		Kind:         ChoiceDecisionBranch,
@@ -445,7 +445,7 @@ func (e *ActionExecutor) chooseBranch(ec *EvalContext, frame *actionFrame, node 
 
 // branchWeights evaluates the weights of every succession out of a decision, nil
 // when the model weights none of them; lowering refuses a decision weighting only some.
-func (e *ActionExecutor) branchWeights(ec *EvalContext, node *ast.DecisionNode, successors []lower.ActionEdge) ([]float64, error) {
+func (e *ActionExecutor) branchWeights(ec *EvalContext, graph *lower.ActionGraph, node *ast.DecisionNode, successors []lower.ActionEdge) ([]float64, error) {
 	if len(successors) == 0 || successors[0].Probability == nil {
 		return nil, nil
 	}
@@ -454,12 +454,12 @@ func (e *ActionExecutor) branchWeights(ec *EvalContext, node *ast.DecisionNode, 
 		p := edge.Probability
 		val, err := ec.evalPayload(p.ExprID)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s: weight of %s: %v", errBranchWeights, DecisionPlace(node), branchName(successors, pos), err)
+			return nil, fmt.Errorf("%w: %s: weight of %s: %v", errBranchWeights, DecisionPlace(node), branchName(graph, successors, pos), err)
 		}
 		val = soleElement(val)
 		if val.Kind != ValConst || !val.Const.IsNumeric() {
 			return nil, fmt.Errorf("%w: %s: weight of %s is %s, not a number",
-				errBranchWeights, DecisionPlace(node), branchName(successors, pos), DescribeValue(val))
+				errBranchWeights, DecisionPlace(node), branchName(graph, successors, pos), DescribeValue(val))
 		}
 		weights[pos] = asReal(val.Const)
 	}
@@ -472,16 +472,16 @@ func (e *ActionExecutor) noteUnevaluableGuard(frame *actionFrame, node *ast.Deci
 	e.noteGuard(UnevaluableGuard{
 		Step:        e.stepCount + 1,
 		Where:       DecisionPlace(node),
-		Alternative: branchName(successors, pos),
+		Alternative: branchName(e.graphOf(frame), successors, pos),
 		Reason:      err.Error(),
 		File:        e.decisionFile(frame),
-		Span:        successors[pos].Guard.Span(),
+		Span:        successors[pos].GuardAt().Span,
 	})
 }
 
 // branchName names a decision's succession by declared position and target.
-func branchName(successors []lower.ActionEdge, pos int) string {
-	return BranchLabel(pos, successors[pos].Target)
+func branchName(graph *lower.ActionGraph, successors []lower.ActionEdge, pos int) string {
+	return BranchLabelOf(pos, graph, successors[pos].TargetID)
 }
 
 // TokenLabel names a token as a choice line does: its ID at the node it sits at.

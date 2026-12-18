@@ -14,7 +14,7 @@ func TestActionGraphNodeIDAndDecl(t *testing.T) {
 			t.Errorf("NodeIDOf(DeclOf(%d)) = %d, %t", id, got, ok)
 		}
 	}
-	if id, ok := graph.NodeIDOf(graph.at(namedNode(graph, "grind")).edges[0].Decl); ok || id != 0 {
+	if id, ok := graph.NodeIDOf(graph.at(namedNode(graph, "grind")).edges[0].decl); ok || id != 0 {
 		t.Errorf("NodeIDOf of a succession = %d, %t; want no node", id, ok)
 	}
 	if decl := graph.DeclOf(0); decl != nil {

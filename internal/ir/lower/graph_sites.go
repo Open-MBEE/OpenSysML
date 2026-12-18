@@ -139,7 +139,7 @@ func (g *StateGraph) RegionSite(id program.RegionID) (Site, bool) {
 }
 
 // At is where the succession was declared.
-func (e ActionEdge) At() Extent { return extentOf(e.Decl) }
+func (e ActionEdge) At() Extent { return extentOf(e.decl) }
 
 // GateAt is where the succession guarding the flow's transfer was declared.
 func (e ActionEdge) GateAt() Extent { return extentOf(e.gate) }

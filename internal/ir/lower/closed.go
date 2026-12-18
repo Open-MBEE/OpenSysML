@@ -738,9 +738,9 @@ func (g *ActionGraph) gates() map[ast.Node]bir.EdgeRef {
 	gates := make(map[ast.Node]bir.EdgeRef)
 	for id := 1; id < len(g.nodes); id++ {
 		for i, edge := range g.nodes[id].edges {
-			if edge.Decl != nil {
-				if _, taken := gates[edge.Decl]; !taken {
-					gates[edge.Decl] = bir.EdgeRef{Node: bir.NodeID(tableIndex(id)), Edge: tableIndex(i + 1)}
+			if edge.decl != nil {
+				if _, taken := gates[edge.decl]; !taken {
+					gates[edge.decl] = bir.EdgeRef{Node: bir.NodeID(tableIndex(id)), Edge: tableIndex(i + 1)}
 				}
 			}
 		}
@@ -794,12 +794,12 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 		rec.Origin = closedOrigin(g.Origins[id])
 	}
 	for _, edge := range n.edges {
-		at := g.DeclScope(edge.Decl)
+		at := g.DeclScope(edge.decl)
 		out := bir.Edge{
 			Target:             bir.NodeID(edge.TargetID),
-			Guard:              c.expr(in, edge.GuardID, edge.Guard, at),
-			Implicit:           edge.Decl == nil,
-			DeclaredIn:         c.declaredIn(g, edge.Decl),
+			Guard:              c.expr(in, edge.GuardID, edge.guard, at),
+			Implicit:           edge.decl == nil,
+			DeclaredIn:         c.declaredIn(g, edge.decl),
 			Name:               edge.Name,
 			SourceMultiplicity: c.multiplicity(edge.sourceMultiplicity, at),
 			TargetMultiplicity: c.multiplicity(edge.targetMultiplicity, at),

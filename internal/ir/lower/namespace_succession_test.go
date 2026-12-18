@@ -76,8 +76,8 @@ func TestNamespaceSuccessionHasNoTokenFlowOrNeighborGraphAttachment(t *testing.T
 	}
 	for source, edges := range flowEdges(graph) {
 		for _, edge := range edges {
-			if edge.Decl == succession {
-				t.Fatalf("namespace succession was attached to neighbor graph from %T to %T", source, edge.Target)
+			if edge.decl == succession {
+				t.Fatalf("namespace succession was attached to neighbor graph from %T to %T", source, edge.target)
 			}
 		}
 	}

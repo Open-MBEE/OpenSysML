@@ -119,7 +119,7 @@ func (e ActionEdge) Declared() ast.Node {
 	if e.gate != nil {
 		return e.gate
 	}
-	return e.Decl
+	return e.decl
 }
 
 // Declared is the declaration the object flow was lowered from.
@@ -145,7 +145,7 @@ func (b PinBinding) AtNode() bool { return b.Node != nil }
 func (b PinBinding) OtherAtNode() bool { return b.OtherNode != nil }
 
 // Succession is the succession's own declaration, whether or not a flow gates it.
-func (e ActionEdge) Succession() ast.Node { return e.Decl }
+func (e ActionEdge) Succession() ast.Node { return e.decl }
 
 // Doc is the document the inherited declaration was written in, "" outside any.
 func (in Inherited) Doc() string { return symbols.DocNameOf(in.Body) }
@@ -193,7 +193,7 @@ func (f Feature) ValueLiteral() string {
 }
 
 // GuardAt is where the succession's guard was written, the zero Extent for none.
-func (e ActionEdge) GuardAt() Extent { return extentOf(e.Guard) }
+func (e ActionEdge) GuardAt() Extent { return extentOf(e.guard) }
 
 // WeightAt is where the succession's probability was written, false for an unweighted one.
 func (e ActionEdge) WeightAt() (Extent, bool) {
@@ -347,11 +347,11 @@ func (l Loop) UntilSyntax() ast.Node { return l.Until }
 func (l Loop) CollectionSyntax() ast.Node { return l.Collection }
 
 // Guarded reports whether the succession states a guard.
-func (e ActionEdge) Guarded() bool { return e.Guard != nil }
+func (e ActionEdge) Guarded() bool { return e.guard != nil }
 
 // GuardedFalse reports whether the succession's guard is written as the literal `false`.
 func (e ActionEdge) GuardedFalse() bool {
-	literal, ok := e.Guard.(*ast.LiteralBool)
+	literal, ok := e.guard.(*ast.LiteralBool)
 	return ok && !literal.Value
 }
 

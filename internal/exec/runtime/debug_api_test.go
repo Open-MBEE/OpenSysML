@@ -1911,7 +1911,7 @@ func traversalNames(exec *ActionExecutor) []string {
 		for _, owner := range tr.Within {
 			prefix += ActionNodeName(owner.Node()) + "/"
 		}
-		out = append(out, prefix+ActionNodeName(tr.Edge.Source)+"->"+ActionNodeName(tr.Edge.Target))
+		out = append(out, prefix+ActionNodeName(tr.Flow.DeclOf(tr.Edge.SourceID))+"->"+ActionNodeName(tr.Flow.DeclOf(tr.Edge.TargetID)))
 	}
 	return out
 }
@@ -2026,7 +2026,7 @@ func TestTraversalsSinceReleasesTheSuccessionsRead(t *testing.T) {
 	if err := exec.RunToCompletion(); err != nil {
 		t.Fatalf("RunToCompletion: %v", err)
 	}
-	if got := exec.TraversalsSince(2); len(got) != 1 || ActionNodeName(got[0].Edge.Target) != "done" || exec.TraversalCount() != 3 {
+	if got := exec.TraversalsSince(2); len(got) != 1 || ActionNodeName(got[0].Flow.DeclOf(got[0].Edge.TargetID)) != "done" || exec.TraversalCount() != 3 {
 		t.Errorf("TraversalsSince(2) = %v of %d, want tally->done of 3", got, exec.TraversalCount())
 	}
 	if got := exec.TraversalsSince(2); len(got) != 1 {

@@ -244,14 +244,14 @@ func (g *ActionGraph) Inherited() []Inherited {
 // Probability is the weight its `@Probability` states, nil for an unweighted succession.
 // Name is the name the succession was declared with, "" for an anonymous one.
 type ActionEdge struct {
-	Source ast.Node
-	Target ast.Node
-	// SourceID and TargetID are Source and Target in the graph's identity table.
+	source ast.Node
+	target ast.Node
+	// SourceID and TargetID are the succession's ends in the graph's identity table.
 	SourceID, TargetID program.NodeID
-	Guard              ast.Node
-	// GuardID is Guard in the table of the flow the succession was lowered for.
+	guard              ast.Node
+	// GuardID is the guard in the table of the flow the succession was lowered for, 0 for none.
 	GuardID            program.ExprID
-	Decl               ast.Node
+	decl               ast.Node
 	Probability        *Probability
 	Name               string
 	sourceMultiplicity *ast.Multiplicity
@@ -1155,7 +1155,7 @@ func (l *actionEdgeLowerer) initial(n *ast.InitialNode) error {
 	if err != nil {
 		return err
 	}
-	return l.succession(n.First, n.Successor, ActionEdge{Guard: n.Guard, Decl: n, Probability: weight, targetMultiplicity: n.TargetMultiplicity})
+	return l.succession(n.First, n.Successor, ActionEdge{guard: n.Guard, decl: n, Probability: weight, targetMultiplicity: n.TargetMultiplicity})
 }
 
 func (l *actionEdgeLowerer) successionEdge(n *ast.SuccessionEdge) error {
@@ -1178,7 +1178,7 @@ func (l *actionEdgeLowerer) successionEdge(n *ast.SuccessionEdge) error {
 		return err
 	}
 	l.addEdges(sources, targets, ActionEdge{
-		Decl:               n,
+		decl:               n,
 		Probability:        weight,
 		sourceMultiplicity: n.SourceMultiplicity,
 		targetMultiplicity: n.TargetMultiplicity,
@@ -1201,7 +1201,7 @@ func (l *actionEdgeLowerer) controlFlowEdge(n *ast.ControlFlowEdge) error {
 	if targets == nil {
 		return fmt.Errorf("control flow edge references undefined target %s", edgeEnd(n.Target, n.TargetMember))
 	}
-	l.addEdges(sources, targets, ActionEdge{Guard: n.Guard, Decl: n, Else: n.IsElse})
+	l.addEdges(sources, targets, ActionEdge{guard: n.Guard, decl: n, Else: n.IsElse})
 	return nil
 }
 
@@ -1222,8 +1222,8 @@ func (l *actionEdgeLowerer) transition(n *ast.TransitionMember) error {
 		return err
 	}
 	edge := ActionEdge{
-		Guard:              n.Guard,
-		Decl:               n,
+		guard:              n.Guard,
+		decl:               n,
 		Probability:        weight,
 		Name:               n.Name,
 		targetMultiplicity: n.TargetMultiplicity,
@@ -1241,20 +1241,20 @@ func (l *actionEdgeLowerer) transition(n *ast.TransitionMember) error {
 
 func (l *actionEdgeLowerer) addEdge(edge ActionEdge) {
 	if l.nodes != nil && unconditionalActionEdge(edge) {
-		edges := l.graph.Edges[edge.Source]
-		for _, i := range l.edgesTo(edge.Source, edge.Target) {
-			if existing := edges[i]; l.sameMultiplicities(existing, edge) && l.graph.declaredIn[existing.Decl] == nil {
+		edges := l.graph.Edges[edge.source]
+		for _, i := range l.edgesTo(edge.source, edge.target) {
+			if existing := edges[i]; l.sameMultiplicities(existing, edge) && l.graph.declaredIn[existing.decl] == nil {
 				return
 			}
 		}
 	}
-	l.graph.Edges[edge.Source] = append(l.graph.Edges[edge.Source], edge)
+	l.graph.Edges[edge.source] = append(l.graph.Edges[edge.source], edge)
 }
 
 // unconditionalActionEdge reports whether edge states nothing but its ends, so
 // that a second edge between the same ends repeats it.
 func unconditionalActionEdge(edge ActionEdge) bool {
-	return edge.Guard == nil && edge.Probability == nil && edge.Name == "" && edge.gate == nil && !edge.Carries
+	return edge.guard == nil && edge.Probability == nil && edge.Name == "" && edge.gate == nil && !edge.Carries
 }
 
 // unconditionalEdges indexes the unconditional out-edges of one node by target.
@@ -1278,7 +1278,7 @@ func (l *actionEdgeLowerer) edgesTo(source, target ast.Node) []int {
 	edges := l.graph.Edges[source]
 	for i := index.indexed; i < len(edges); i++ {
 		if unconditionalActionEdge(edges[i]) {
-			index.byTarget[edges[i].Target] = append(index.byTarget[edges[i].Target], i)
+			index.byTarget[edges[i].target] = append(index.byTarget[edges[i].target], i)
 		}
 	}
 	index.indexed = len(edges)
@@ -1307,11 +1307,11 @@ func sameActionEdgeEndMultiplicity(graph *ActionGraph, model *semantics.Model, e
 	if existingMult == nil || edgeMult == nil {
 		return existingMult == nil && edgeMult == nil
 	}
-	existingBounds, err := graph.crossingRange(existing.Target, existingMult, existing.Decl, model)
+	existingBounds, err := graph.crossingRange(existing.target, existingMult, existing.decl, model)
 	if err != nil {
 		return false
 	}
-	edgeBounds, err := graph.crossingRange(edge.Target, edgeMult, edge.Decl, model)
+	edgeBounds, err := graph.crossingRange(edge.target, edgeMult, edge.decl, model)
 	return err == nil && existingBounds == edgeBounds
 }
 
@@ -1471,18 +1471,18 @@ func (l *actionEdgeLowerer) addEdges(sources, targets []ast.Node, edge ActionEdg
 	for _, source := range sources {
 		if len(targets) > 1 && takesOneSuccession(source) {
 			fork := &ast.ForkNode{}
-			fork.NodeSpan = edge.Decl.Span()
+			fork.NodeSpan = edge.decl.Span()
 			l.graph.Nodes = append(l.graph.Nodes, fork)
 			l.graph.recordDeclaredIn(fork, l.scope)
-			edge.Source, edge.Target = source, fork
+			edge.source, edge.target = source, fork
 			l.addEdge(edge)
 			for _, target := range targets {
-				l.addEdge(ActionEdge{Source: fork, Target: target, Decl: edge.Decl})
+				l.addEdge(ActionEdge{source: fork, target: target, decl: edge.decl})
 			}
 			continue
 		}
 		for _, target := range targets {
-			edge.Source, edge.Target = source, target
+			edge.source, edge.target = source, target
 			l.addEdge(edge)
 		}
 	}
@@ -1491,7 +1491,7 @@ func (l *actionEdgeLowerer) addEdges(sources, targets []ast.Node, edge ActionEdg
 // addGates defers edge from every source until the flows its target may name are lowered.
 func (l *actionEdgeLowerer) addGates(sources []ast.Node, edge ActionEdge, target ast.Node) {
 	for _, source := range sources {
-		edge.Source = source
+		edge.source = source
 		l.gates = append(l.gates, pendingGate{edge: edge, target: target, scope: l.scope})
 	}
 }
@@ -1584,7 +1584,7 @@ func (l *actionEdgeLowerer) successionUsage(n *ast.Usage) error {
 	targetRef := connectorEndReference(n.ConnectorEnds[1])
 	name, _ := ast.EffectiveName(n)
 	return l.succession(sourceRef, targetRef, ActionEdge{
-		Decl:               n,
+		decl:               n,
 		Probability:        weight,
 		Name:               name,
 		sourceMultiplicity: n.ConnectorEnds[0].Multiplicity,
@@ -1735,7 +1735,7 @@ func resolveFirstNode(graph *flowDraft) error {
 // along it.
 func (l *actionEdgeLowerer) resolveGates() error {
 	for _, gate := range l.gates {
-		source, name := gate.edge.Source, ast.SimpleName(gate.target)
+		source, name := gate.edge.source, ast.SimpleName(gate.target)
 		at := -1
 		lookupFound := false
 		if qn := ast.AsQualifiedName(gate.target); qn != nil {
@@ -1769,14 +1769,14 @@ func (l *actionEdgeLowerer) resolveGates() error {
 		case flow.gate != nil:
 			return fmt.Errorf("succession flow %s follows more than one succession", name)
 		}
-		flow.gate = gate.edge.Decl
+		flow.gate = gate.edge.decl
 		edges := l.graph.Edges[source]
-		i := slices.IndexFunc(edges, func(e ActionEdge) bool { return e.Carries && e.Decl == flow.decl })
+		i := slices.IndexFunc(edges, func(e ActionEdge) bool { return e.Carries && e.decl == flow.decl })
 		if i < 0 {
 			return fmt.Errorf("succession flow %s states no succession to gate", name)
 		}
 		gated := gate.edge
-		gated.Target, gated.Decl, gated.Carries, gated.gate = flow.Target, flow.decl, true, gate.edge.Decl
+		gated.target, gated.decl, gated.Carries, gated.gate = flow.Target, flow.decl, true, gate.edge.decl
 		edges[i] = gated
 	}
 	return nil
@@ -3250,7 +3250,7 @@ func succeedFlow(graph *flowDraft, source ast.Node, flow ObjectFlow) {
 	if flow.Kind != FlowSuccession {
 		return
 	}
-	graph.Edges[source] = append(graph.Edges[source], ActionEdge{Source: source, Target: flow.Target, Decl: flow.decl, Carries: true})
+	graph.Edges[source] = append(graph.Edges[source], ActionEdge{source: source, target: flow.Target, decl: flow.decl, Carries: true})
 }
 
 // flowEnd resolves one end of a flow to the node it belongs to and the pin it

@@ -61,13 +61,13 @@ func TestActionChainEndImpliesOneStepPerPath(t *testing.T) {
 	}
 	closeStep, lockStep := ast.Node(steps[0]), ast.Node(steps[1])
 	a := nodeNamed(t, graph, "a")
-	if edges := graph.at(namedActionNode(t, graph, "start")).edges; len(edges) != 1 || edges[0].Target != closeStep {
+	if edges := graph.at(namedActionNode(t, graph, "start")).edges; len(edges) != 1 || edges[0].target != closeStep {
 		t.Errorf("start edges = %v, want [v.close]", edges)
 	}
-	if edges := graph.at(closeStep).edges; len(edges) != 1 || edges[0].Target != a {
+	if edges := graph.at(closeStep).edges; len(edges) != 1 || edges[0].target != a {
 		t.Errorf("v.close edges = %v, want [a]", edges)
 	}
-	if edges := graph.at(a).edges; len(edges) != 1 || edges[0].Target != lockStep {
+	if edges := graph.at(a).edges; len(edges) != 1 || edges[0].target != lockStep {
 		t.Errorf("a edges = %v, want [v.lock]", edges)
 	}
 }
@@ -98,13 +98,13 @@ func TestActionChainEndJoinsStatedPerformers(t *testing.T) {
 	}
 	targets := map[ast.Node]bool{}
 	for _, edge := range graph.at(nodeNamed(t, graph, "a")).edges {
-		targets[edge.Target] = true
+		targets[edge.target] = true
 	}
 	if len(targets) != 2 || !targets[c1] || !targets[c2] {
 		t.Errorf("a leads to %d steps, want c1 and c2", len(targets))
 	}
 	for _, source := range []ast.Node{c1, c2} {
-		if edges := graph.at(source).edges; len(edges) != 1 || edges[0].Target != lock {
+		if edges := graph.at(source).edges; len(edges) != 1 || edges[0].target != lock {
 			t.Errorf("%s edges = %v, want [lock]", getNodeName(source), edges)
 		}
 	}
@@ -125,10 +125,10 @@ func TestActionChainEndRootedAtANodeNamesTheNode(t *testing.T) {
 	if steps := impliedChainSteps(graph); len(steps) != 0 {
 		t.Fatalf("implied steps = %d, want none", len(steps))
 	}
-	if edges := graph.at(namedActionNode(t, graph, "start")).edges; len(edges) != 1 || edges[0].Target != source {
+	if edges := graph.at(namedActionNode(t, graph, "start")).edges; len(edges) != 1 || edges[0].target != source {
 		t.Errorf("start edges = %v, want [source]", edges)
 	}
-	if edges := graph.at(source).edges; len(edges) != 1 || edges[0].Target != nodeNamed(t, graph, "target") {
+	if edges := graph.at(source).edges; len(edges) != 1 || edges[0].target != nodeNamed(t, graph, "target") {
 		t.Errorf("source edges = %v, want [target]", edges)
 	}
 }
@@ -195,7 +195,7 @@ func TestActionChainEndJoinsInheritedPerformer(t *testing.T) {
 		t.Fatalf("implied steps = %d, want the inherited performer to be the end", len(implied))
 	}
 	c := nodeNamed(t, graph, "c")
-	if edges := graph.at(c).edges; len(edges) != 1 || edges[0].Target != nodeNamed(t, graph, "a") {
+	if edges := graph.at(c).edges; len(edges) != 1 || edges[0].target != nodeNamed(t, graph, "a") {
 		t.Fatalf("c edges = %v, want [a]", edges)
 	}
 	count := 0
@@ -230,7 +230,7 @@ func TestActionChainEndImpliedStepsStayApart(t *testing.T) {
 	}
 	for i, pair := range [][2]int{{0, 1}, {2, 3}} {
 		source, target := ast.Node(steps[pair[0]]), ast.Node(steps[pair[1]])
-		if edges := graph.at(source).edges; len(edges) != 1 || edges[0].Target != target {
+		if edges := graph.at(source).edges; len(edges) != 1 || edges[0].target != target {
 			t.Errorf("succession %d leads to %v, want the step of its own target chain", i, edges)
 		}
 	}
@@ -253,10 +253,10 @@ func TestActionChainEndInheritedThroughAMarkerNamedPart(t *testing.T) {
 		t.Fatalf("implied steps = %d, finals = %d, initial = %T; want two steps and no marker", len(steps), len(graph.declsOf(graph.finals)), graph.DeclOf(graph.initial))
 	}
 	a := nodeNamed(t, graph, "a")
-	if edges := graph.at(steps[0]).edges; len(edges) != 1 || edges[0].Target != a {
+	if edges := graph.at(steps[0]).edges; len(edges) != 1 || edges[0].target != a {
 		t.Errorf("start.close edges = %v, want [a]", edges)
 	}
-	if edges := graph.at(a).edges; len(edges) != 1 || edges[0].Target != ast.Node(steps[1]) {
+	if edges := graph.at(a).edges; len(edges) != 1 || edges[0].target != ast.Node(steps[1]) {
 		t.Errorf("a edges = %v, want [done.close]", edges)
 	}
 }
@@ -280,7 +280,7 @@ func TestActionChainEndJoinsRedefinedInheritedPerformer(t *testing.T) {
 	if implied := impliedChainSteps(graph); len(implied) != 0 {
 		t.Fatalf("implied steps = %d, want the redefining step to be the end", len(implied))
 	}
-	if edges := graph.at(nodeNamed(t, graph, "c2")).edges; len(edges) != 1 || edges[0].Target != nodeNamed(t, graph, "a") {
+	if edges := graph.at(nodeNamed(t, graph, "c2")).edges; len(edges) != 1 || edges[0].target != nodeNamed(t, graph, "a") {
 		t.Fatalf("c2 edges = %v, want [a]", edges)
 	}
 	performed, _ := graph.PerformedOf(graph.ids[nodeNamed(t, graph, "c2")])
@@ -324,7 +324,7 @@ func TestChainEndsThroughPrivateRootsStayApart(t *testing.T) {
 		t.Fatalf("implied steps = %d, want one for each private v", len(implied))
 	}
 	for _, edge := range graph.at(nodeNamed(t, graph, "a")).edges {
-		if next := graph.at(edge.Target).edges; len(next) != 1 || next[0].Target != nodeNamed(t, graph, "b") {
+		if next := graph.at(edge.target).edges; len(next) != 1 || next[0].target != nodeNamed(t, graph, "b") {
 			t.Fatalf("a's chained step leads to %v, want [b]", next)
 		}
 	}
@@ -354,13 +354,13 @@ func TestDecisionReachesEachChainPerformerThroughFork(t *testing.T) {
 	if len(branches) != 2 {
 		t.Fatalf("decision branches = %d, want the two it states", len(branches))
 	}
-	fork, ok := branches[0].Target.(*ast.ForkNode)
-	if !ok || branches[0].Guard == nil {
-		t.Fatalf("guarded branch leads to %T, want a fork", branches[0].Target)
+	fork, ok := branches[0].target.(*ast.ForkNode)
+	if !ok || branches[0].guard == nil {
+		t.Fatalf("guarded branch leads to %T, want a fork", branches[0].target)
 	}
 	targets := map[ast.Node]bool{}
 	for _, edge := range graph.at(fork).edges {
-		targets[edge.Target] = true
+		targets[edge.target] = true
 	}
 	if len(targets) != 2 || !targets[nodeNamed(t, graph, "c1")] || !targets[nodeNamed(t, graph, "c2")] {
 		t.Fatalf("fork targets = %v, want c1 and c2", targets)
@@ -394,13 +394,13 @@ func TestMergeAndJoinReachEachChainPerformerThroughFork(t *testing.T) {
 			if len(out) != 1 {
 				t.Fatalf("%s successions = %d, want the one it states", kind, len(out))
 			}
-			fork, ok := out[0].Target.(*ast.ForkNode)
+			fork, ok := out[0].target.(*ast.ForkNode)
 			if !ok {
-				t.Fatalf("%s leads to %T, want a fork", kind, out[0].Target)
+				t.Fatalf("%s leads to %T, want a fork", kind, out[0].target)
 			}
 			targets := map[ast.Node]bool{}
 			for _, edge := range graph.at(fork).edges {
-				targets[edge.Target] = true
+				targets[edge.target] = true
 			}
 			if len(targets) != 2 || !targets[nodeNamed(t, graph, "c1")] || !targets[nodeNamed(t, graph, "c2")] {
 				t.Fatalf("fork targets = %v, want c1 and c2", targets)
@@ -425,7 +425,7 @@ func TestChainEndByShortNameJoinsStatedPerformer(t *testing.T) {
 		t.Fatalf("implied steps = %d, want none beside the stated performer", len(implied))
 	}
 	c := nodeNamed(t, graph, "c")
-	if edges := graph.at(nodeNamed(t, graph, "a")).edges; len(edges) != 1 || edges[0].Target != c {
+	if edges := graph.at(nodeNamed(t, graph, "a")).edges; len(edges) != 1 || edges[0].target != c {
 		t.Fatalf("a edges = %v, want [c]", edges)
 	}
 	if edges := graph.at(c).edges; len(edges) != 1 {
@@ -469,7 +469,7 @@ func TestChainEndThroughRedefinedRootJoinsInheritedPerformer(t *testing.T) {
 			if implied := impliedChainSteps(graph); len(implied) != 0 {
 				t.Fatalf("implied steps = %d, want the inherited performer to be the end", len(implied))
 			}
-			if edges := graph.at(nodeNamed(t, graph, "c")).edges; len(edges) != 1 || edges[0].Target != nodeNamed(t, graph, "a") {
+			if edges := graph.at(nodeNamed(t, graph, "c")).edges; len(edges) != 1 || edges[0].target != nodeNamed(t, graph, "a") {
 				t.Fatalf("c edges = %v, want [a]", edges)
 			}
 		})

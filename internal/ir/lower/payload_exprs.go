@@ -21,8 +21,8 @@ func (d *flowDraft) internExprs() {
 		}
 		edges := d.Edges[node]
 		for i := range edges {
-			scope := d.DeclScope(edges[i].Decl)
-			edges[i].GuardID = d.Exprs.Intern(edges[i].Guard, scope)
+			scope := d.DeclScope(edges[i].decl)
+			edges[i].GuardID = d.Exprs.Intern(edges[i].guard, scope)
 			edges[i].Probability.intern(d.Exprs, scope)
 		}
 	}
