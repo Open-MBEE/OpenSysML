@@ -47,7 +47,7 @@ func (g *ActionGraph) stampIDs() {
 
 // withBindingIDs returns binding with the ids of the nodes its two ends name.
 func (g *ActionGraph) withBindingIDs(binding PinBinding) PinBinding {
-	binding.NodeID, binding.OtherNodeID = g.ids[binding.Node], g.ids[binding.OtherNode]
+	binding.NodeID, binding.OtherNodeID = g.ids[binding.Node], g.ids[binding.otherNode]
 	return binding
 }
 

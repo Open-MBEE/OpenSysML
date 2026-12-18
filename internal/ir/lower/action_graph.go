@@ -890,7 +890,7 @@ func (f Feature) Output() bool {
 
 // PinBinding is a binding connector with an end at pin Pin of Node — or, where Path
 // is set, of the node Path reaches under it through the flows each owns (`leg.inner.v`:
-// Node leg, Path [inner], Pin v). Other is the other end as written; OtherNode,
+// Node leg, Path [inner], Pin v). Other is the other end as written; otherNode,
 // OtherPath and OtherPin name the node pin it addresses, if any.
 type PinBinding struct {
 	Node  ast.Node
@@ -900,9 +900,9 @@ type PinBinding struct {
 	// OtherID is the other end in the table of the flow the binding was lowered for, and
 	// OtherEndID an end at a node's pin in the table of such ends; one of them is 0.
 	OtherID, OtherEndID program.ExprID
-	OtherNode           ast.Node
+	otherNode           ast.Node
 	OtherPath           []ast.Node
-	// NodeID and OtherNodeID are Node and OtherNode in the graph's identity table, 0 for none.
+	// NodeID and OtherNodeID are Node and otherNode in the graph's identity table, 0 for none.
 	NodeID, OtherNodeID program.NodeID
 	OtherPin            string
 	// OtherChain is the chain the other end walks to the object whose feature
@@ -1833,7 +1833,7 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 			Path:      path,
 			Pin:       pin,
 			other:     other,
-			OtherNode: otherNode,
+			otherNode: otherNode,
 			OtherPath: otherPath,
 			OtherPin:  otherPin,
 			Scope:     scope,
@@ -2220,7 +2220,7 @@ func lowerValueBindings(graph *flowDraft) {
 				if otherPin == "" {
 					continue
 				}
-				binding.OtherNode, binding.OtherPath, binding.OtherPin = other, path, otherPin
+				binding.otherNode, binding.OtherPath, binding.OtherPin = other, path, otherPin
 			} else {
 				binding.OtherParameter = ownParameter(feature.Scope, graph.Scope, binding.other)
 			}

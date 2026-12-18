@@ -1455,7 +1455,7 @@ func (b *footprintBuilder) pinConnected(pin string) bool {
 		if binding.Node == b.node && len(binding.Path) == 0 && binding.Pin == pin {
 			return true
 		}
-		if binding.OtherNode == b.node && len(binding.OtherPath) == 0 && binding.OtherPin == pin {
+		if binding.otherNode == b.node && len(binding.OtherPath) == 0 && binding.OtherPin == pin {
 			return true
 		}
 	}
@@ -1475,8 +1475,8 @@ func (b *footprintBuilder) bindings() {
 	for _, binding := range b.graph.Bindings {
 		switch {
 		case binding.Node == b.node:
-			b.bindingEnd(binding, binding.OtherNode, binding.OtherPath, binding.OtherPin, binding.other, binding.OtherChain, binding.OtherFeature)
-		case binding.OtherNode == b.node:
+			b.bindingEnd(binding, binding.otherNode, binding.OtherPath, binding.OtherPin, binding.other, binding.OtherChain, binding.OtherFeature)
+		case binding.otherNode == b.node:
 			b.bindingEnd(binding, binding.Node, binding.Path, binding.Pin, nil, nil, "")
 		}
 	}

@@ -675,7 +675,7 @@ func TestActionGraphCheckStepRejectsRepeatedPins(t *testing.T) {
 		{
 			name: "binding",
 			configure: func(graph *flowDraft, node ast.Node) {
-				graph.Bindings = []PinBinding{{Node: node, Pin: "in", OtherNode: stepTestNode("q"), OtherPin: "out"}}
+				graph.Bindings = []PinBinding{{Node: node, Pin: "in", otherNode: stepTestNode("q"), OtherPin: "out"}}
 			},
 		},
 		{

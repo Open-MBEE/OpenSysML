@@ -1666,8 +1666,8 @@ func TestToActionGraphInheritedPinConnectionsFollowDeclarationIdentity(t *testin
 		src := actionMember(t, root, "Base", "src")
 		if len(graph.Bindings) != 3 || graph.Bindings[0].Node != redefining || graph.Bindings[0].Pin != "a" ||
 			FeaturePath(graph.Bindings[0].other) != "x" || graph.Bindings[0].Scope != baseBody ||
-			graph.Bindings[1].Node != fin || graph.Bindings[1].OtherNode != src ||
-			graph.Bindings[2].Node != src || graph.Bindings[2].OtherNode != fin {
+			graph.Bindings[1].Node != fin || graph.Bindings[1].otherNode != src ||
+			graph.Bindings[2].Node != src || graph.Bindings[2].otherNode != fin {
 			t.Errorf("%s: bindings = %+v, want x at %s.a in Base's scope, then fin.n = src.n at both inherited ends", tc.action, graph.Bindings, tc.node)
 		}
 		flows := graph.at(redefining).flows
