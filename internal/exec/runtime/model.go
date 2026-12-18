@@ -552,6 +552,23 @@ func (m *Model) statementOrder(graph *lower.ActionGraph, scope *symbols.Scope, n
 	return order
 }
 
+// flowNodeStatementOrder is lower.FlowNodeStatementOrder of stmts, statements of
+// the flow node at run in place under a node of host, computed once per model.
+func (m *Model) flowNodeStatementOrder(at flowNode, host *lower.ActionGraph, stmts []lower.Statement) *lower.StatementOrder {
+	key, keyed := statementListKey(at.node, stmts)
+	if order, known := m.orders[key]; known && keyed {
+		return order
+	}
+	order := lower.FlowNodeStatementOrder(at.graph, at.node, host, stmts)
+	if keyed {
+		if m.orders == nil {
+			m.orders = map[orderKey]*lower.StatementOrder{}
+		}
+		m.orders[key] = order
+	}
+	return order
+}
+
 // expressionFootprint is lower.ExpressionFootprint, computed once per expression.
 func (m *Model) expressionFootprint(scope *symbols.Scope, expr ast.Node) lower.Footprint {
 	key := footprintKey{scope: scope, expr: expr}
