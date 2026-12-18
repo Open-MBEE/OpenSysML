@@ -77,7 +77,7 @@ func (p Place) String() string {
 type Channel struct {
 	Signal  string
 	Port    string
-	Type    *ast.QualifiedName
+	Type    TypeName
 	Message ast.Node
 	Scope   *symbols.Scope
 	Via     bool
@@ -1625,7 +1625,7 @@ func (b *footprintBuilder) accept() {
 	}
 	accept := *stated
 	channel := Channel{Port: accept.ViaPort, Type: accept.SignalType, Scope: accept.Scope}
-	if accept.SignalType != nil {
+	if accept.SignalType.Written() {
 		channel.Signal = accept.SignalType.Text()
 	}
 	if accept.ParamName != "" {

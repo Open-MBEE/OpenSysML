@@ -188,7 +188,7 @@ func (ctx *Context) consumersMeet(x lower.Channel, a *Instance, y lower.Channel,
 		}
 	}
 	// A message no definition types matches by its name, the last segment written.
-	nx, ny := withName(cx.names, lastWritten(x.Type)), withName(cy.names, lastWritten(y.Type))
+	nx, ny := withName(cx.names, x.Type.Last()), withName(cy.names, y.Type.Last())
 	for name := range nx {
 		if ny[name] {
 			return true
@@ -228,18 +228,10 @@ func withName(names map[string]bool, name string) map[string]bool {
 	return out
 }
 
-// lastWritten is the last segment of a type reference as written.
-func lastWritten(qn *ast.QualifiedName) string {
-	if qn == nil || len(qn.Parts) == 0 {
-		return ""
-	}
-	return qn.Parts[len(qn.Parts)-1].Text
-}
-
 // channelType is the definition a consumer's type reference denotes, nil where
 // it names none or matching would fall back to names.
 func (ctx *Context) channelType(c lower.Channel) *symbols.Symbol {
-	if c.Drops || c.Type == nil || len(c.Type.Parts) == 0 || c.Scope == nil || ctx.model.semantics == nil {
+	if c.Drops || !c.Type.Named() || c.Scope == nil || ctx.model.semantics == nil {
 		return nil
 	}
 	return ctx.triggerType(c.Scope, c.Type)

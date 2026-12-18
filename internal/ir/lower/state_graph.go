@@ -151,8 +151,8 @@ type Transition struct {
 	trigger ast.Node // TimeEvent, ChangeEvent, SignalEvent, CallEvent, nil = completion
 	// Awaits is the kind of event Trigger is and how it is named.
 	Awaits Awaited
-	// SignalType is the type an accept trigger takes its occurrence by, nil for none.
-	SignalType *ast.QualifiedName
+	// SignalType is the type an accept trigger takes its occurrence by, as written; it names none for none.
+	SignalType TypeName
 	// subsets is the event an accept trigger subsets, SubsetsID it in the table of
 	// the machine; nil and 0 for none.
 	subsets   ast.Node
@@ -1769,7 +1769,7 @@ func (t *Transition) stateTrigger(trigger ast.Node) {
 	t.trigger, t.Awaits, t.Accepted = trigger, awaitedOf(trigger), AcceptedNames(trigger)
 	switch event := trigger.(type) {
 	case *ast.AcceptEvent:
-		t.SignalType, t.subsets = event.SignalType, event.Subsets
+		t.SignalType, t.subsets = typeNameOf(event.SignalType), event.Subsets
 	case *ast.CallEvent:
 		t.Operation = ast.SimpleName(event.Operation)
 		for _, parameter := range event.Parameters {

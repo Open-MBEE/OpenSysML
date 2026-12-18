@@ -227,7 +227,7 @@ type Model struct {
 	// triggerTypes memoizes the definition an accept's type reference denotes in the
 	// scope it is written in, and signalMatches whether a signal conforms to one; a
 	// machine judges every message in flight against every trigger it holds each step.
-	triggerTypes  map[triggerTypeKey]*symbols.Symbol
+	triggerTypes  map[triggerTypeKey]*triggerTypeRef
 	signalMatches map[signalMatchKey]bool
 	// conformers memoizes, by an accept type's declaration, what may carry it.
 	conformers map[ast.Node]*signalConformers
@@ -349,7 +349,7 @@ func NewModel(sem *semantics.Model, resolver *resolve.Resolver) *Model {
 		bindingRoots:        make(map[*symbols.Symbol]map[string]bool),
 		bindingFeatures:     make(map[*symbols.Symbol]map[string][]lower.Binding),
 		classifierBehaviors: make(map[*symbols.Symbol][]classifierBehaviorDecl),
-		triggerTypes:        make(map[triggerTypeKey]*symbols.Symbol),
+		triggerTypes:        make(map[triggerTypeKey]*triggerTypeRef),
 		signalMatches:       make(map[signalMatchKey]bool),
 		sources:             make(map[string]*source.SourceFile),
 	}

@@ -103,8 +103,8 @@ func triggerChannel(trans *lower.Transition) (lower.Channel, bool) {
 	switch trans.Awaits.Kind {
 	case lower.TriggerAccept:
 		channel := lower.Channel{Port: trans.Via}
-		if typed := trans.SignalType; typed != nil {
-			channel.Signal, channel.Type, channel.Scope = lower.FeaturePath(typed), typed, trans.Scope
+		if typed := trans.SignalType; typed.Written() {
+			channel.Signal, channel.Type, channel.Scope = typed.Path(), typed, trans.Scope
 		}
 		return channel, true
 	case lower.TriggerCall:

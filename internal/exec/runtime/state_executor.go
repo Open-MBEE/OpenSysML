@@ -2482,7 +2482,7 @@ func (e *StateExecutor) bindTriggerArguments(trans *lower.Transition, event *Eve
 // bindAcceptPayload binds the name an accept gave its payload
 // (`accept msg : Warning`) to the value the accepted occurrence carries, for the
 // transition's guard, effect and the behaviors its firing performs to read.
-func (e *StateExecutor) bindAcceptPayload(name string, signal *ast.QualifiedName, scope *symbols.Scope, event *Event) error {
+func (e *StateExecutor) bindAcceptPayload(name string, signal lower.TypeName, scope *symbols.Scope, event *Event) error {
 	msg, ok := event.Payload.(Message)
 	if !ok {
 		return fmt.Errorf("accept %s: event carries %T, not a message", name, event.Payload)
@@ -5535,7 +5535,7 @@ func (e *StateExecutor) occurrenceViaPort(holder *Instance, port string, viaSelf
 // triggerSignalMatches reports whether the message carries the signal an
 // accept trigger names, by type or by the event it subsets.
 func (e *StateExecutor) triggerSignalMatches(trans *lower.Transition, msg Message) bool {
-	if typed := trans.SignalType; typed != nil && len(typed.Parts) > 0 {
+	if typed := trans.SignalType; typed.Named() {
 		return e.ctx.messageMatches(msg, typed, trans.Scope)
 	}
 	subsets := treeOf(e.graph.Exprs, trans.SubsetsID)
