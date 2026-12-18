@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -1794,7 +1795,8 @@ func statesBehaviorBody(sym *symbols.Symbol) bool {
 // statement was written.
 func assignPerformerFeature(ctx *Context, self *Instance, scope *symbols.Scope, name string, value Value) (bool, error) {
 	if self == nil {
-		return false, nil
+		err := ctx.needsPerformerFor(scope, name)
+		return err != nil, err
 	}
 	if ctx.isClockTime(self, name) {
 		return true, fmt.Errorf("assignment to %s: %w: object #%d (%s)", name, errClockNotAssignable, self.ID, SymbolText(self.Type))
@@ -1812,6 +1814,24 @@ func assignPerformerFeature(ctx *Context, self *Instance, scope *symbols.Scope, 
 	}
 	ctx.noteObjectWrite(self, name, value)
 	return true, nil
+}
+
+// needsPerformerFor refuses an untargeted write of an object type's feature when no
+// object performs the behavior: the referent is the target's feature (SysML v2 §7.17.9).
+func (ctx *Context) needsPerformerFor(scope *symbols.Scope, name string) error {
+	if ctx == nil || ctx.model.resolver == nil || scope == nil {
+		return nil
+	}
+	sym, ok := ctx.lookupName(scope, name)
+	if !ok || sym == nil || !semantics.IsShapeFeature(sym) {
+		return nil
+	}
+	owner := ctx.findOwnerType(sym)
+	if owner == nil || !owner.Kind.IsObject() {
+		return nil
+	}
+	return fmt.Errorf("assignment to %s: %w of %s: %s is a feature of it, and the behavior is performed on behalf of none",
+		name, ErrNeedsObject, ctx.QualifiedName(owner), name)
 }
 
 // namesPerformerFeature reports whether name, resolved where the statement was

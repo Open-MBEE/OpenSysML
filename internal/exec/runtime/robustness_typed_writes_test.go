@@ -20,6 +20,8 @@ func TestRuntimeRobustnessTypedWrites(t *testing.T) {
 	t.Run("standalone_action_naming_a_performer_feature", testStandaloneActionNamingAPerformerFeature)
 	t.Run("standalone_action_writing_a_performer_feature", testStandaloneActionWritingAPerformerFeature)
 	t.Run("standalone_action_naming_this_of_an_unowned_performance", testStandaloneActionNamingThisOfAnUnownedPerformance)
+	t.Run("owned_action_writing_its_owner_feature_on_no_object", testOwnedActionWritingItsOwnerFeatureOnNoObject)
+	t.Run("owned_state_writing_its_owner_feature_on_no_object", testOwnedStateWritingItsOwnerFeatureOnNoObject)
 	t.Run("chained_write_of_a_wrong_typed_value", testChainedWriteOfAWrongTypedValue)
 	t.Run("action_local_write_of_a_wrong_typed_value", testActionLocalWriteOfAWrongTypedValue)
 	t.Run("action_output_write_of_a_wrong_typed_value", testActionOutputWriteOfAWrongTypedValue)
@@ -346,6 +348,65 @@ func testStandaloneActionNamingThisOfAnUnownedPerformance(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "touched") {
 		t.Errorf("error should name the refused feature, got: %v", err)
+	}
+}
+
+// testOwnedActionWritingItsOwnerFeatureOnNoObject: an untargeted write of a
+// feature the owning part declares needs that part; performed by none it fails.
+func testOwnedActionWritingItsOwnerFeatureOnNoObject(t *testing.T) {
+	src := `
+	package test {
+		private import ScalarValues::*;
+		part def Bucket {
+			attribute water : Integer := 0;
+			action fill {
+				action pour1 { assign water := water + 3; }
+				then action pour2 { assign water := water + 3; }
+			}
+		}
+		part bucket : Bucket;
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	fill := oneSymbol(t, idx, "test::Bucket::fill")
+	if _, err := ctx.ExecuteAction(fill); !errors.Is(err, ErrNeedsObject) {
+		t.Fatalf("fill on no object: error = %v, want ErrNeedsObject", err)
+	} else if !strings.Contains(err.Error(), "water") {
+		t.Errorf("error = %v, want it to name the refused feature", err)
+	}
+	self, err := ctx.Instantiate(oneSymbol(t, idx, "test::bucket"))
+	if err != nil {
+		t.Fatalf("Instantiate bucket: %v", err)
+	}
+	if _, err := ctx.ExecuteActionPerformedBy(fill, self, nil); err != nil {
+		t.Fatalf("fill on bucket: %v", err)
+	}
+	fv, err := self.GetFeatureValue(ctx, "water")
+	if err != nil {
+		t.Fatalf("read water of bucket: %v", err)
+	}
+	if got := intOutput(t, map[string]Value{"water": fv.HeldValue()}, "water"); got != 6 {
+		t.Errorf("fill left water = %d, want 6", got)
+	}
+}
+
+// testOwnedStateWritingItsOwnerFeatureOnNoObject: a state machine run detached from
+// the part owning it refuses an entry write of that part's feature the same way.
+func testOwnedStateWritingItsOwnerFeatureOnNoObject(t *testing.T) {
+	src := `
+	package test {
+		private import ScalarValues::*;
+		part def Tank {
+			attribute level : Integer := 0;
+			state modes { entry; then filling; state filling { entry action { assign level := 7; } } }
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	_, err := ctx.CreateStateExecutor(oneSymbol(t, idx, "test::Tank::modes"))
+	if !errors.Is(err, ErrNeedsObject) {
+		t.Fatalf("modes on no object: error = %v, want ErrNeedsObject", err)
+	}
+	if !strings.Contains(err.Error(), "level") {
+		t.Errorf("error = %v, want it to name the refused feature", err)
 	}
 }
 

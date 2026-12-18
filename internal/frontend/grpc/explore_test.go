@@ -894,8 +894,8 @@ func TestActionRunReportsItsPerformerOverTheWire(t *testing.T) {
 	}
 
 	resp, err := srv.ExecuteAction(ctx, &pb.ExecuteActionRequest{ModelHash: hash, ActionSymbolId: "Road::Car::rate"})
-	if err != nil || resp.Error != "" {
-		t.Fatalf("rate alone: %v %q", err, resp.GetError())
+	if err != nil || !strings.Contains(resp.GetError(), "needs an object of Road::Vehicle") {
+		t.Fatalf("rate alone: %v %q, want it refused for writing a car's logged with no car", err, resp.GetError())
 	}
 	if len(resp.PerformerAttributes) != 0 {
 		t.Errorf("rate alone reports performer attributes %v: no object performs it", resp.PerformerAttributes)
