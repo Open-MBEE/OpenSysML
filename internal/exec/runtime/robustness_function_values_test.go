@@ -262,6 +262,7 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		calc def Composed { in v : Integer; in u : ISQ::DurationUnit = SI::s; calc s : Placed { in :>> x; in :>> p = (1.0, 2.0, 3.0) [ISQ::universalCartesianSpatial3dCoordinateFrame / u]; } return : Unary = s; }
 		calc def Made { in v : Integer; in cf : ISQ::CartesianSpatial3dCoordinateFrame = ISQ::universalCartesianSpatial3dCoordinateFrame; calc maker { return r : ISQ::CartesianSpatial3dCoordinateFrame = cf; } calc s : Placed { in :>> x; in :>> p = (1.0, 2.0, 3.0) [maker::r]; } return : Unary = s; }
 		calc def Framed { in v : Integer; in cf : ISQ::CartesianSpatial3dCoordinateFrame = ISQ::universalCartesianSpatial3dCoordinateFrame; calc s : Placed { in :>> x; in :>> p = (1.0, 2.0, 3.0) [cf]; } return : Unary = s; }
+		calc def Bound { in v : Integer; calc s : Unary { in :>> x; attribute a : Integer; bind a = v; return : Integer = x * 2; } return : Unary = s; }
 		calc def Defaulted { in v : Integer; calc s : Unary { in :>> x; in y : Integer = v; return : Integer = x + y; } return : Unary = s; }
 	}`
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
@@ -273,7 +274,7 @@ func testFunctionValueClosesOverWhatItNames(t *testing.T) {
 		want   int64
 	}{
 		{"Pure", false, 6}, {"Held", false, 6}, {"SubPure", false, 6},
-		{"Reads", true, 8}, {"SubReads", true, 8}, {"Stated", true, 8}, {"Assigned", true, 8},
+		{"Bound", false, 6}, {"Reads", true, 8}, {"SubReads", true, 8}, {"Stated", true, 8}, {"Assigned", true, 8},
 		{"Within", true, 8}, {"Sibling", true, 8}, {"Defaulted", true, 8},
 		{"Qualified", true, 8}, {"Inheriting", true, 8}, {"Framed", true, 8}, {"Measured", false, 6}, {"Scaled", false, 6},
 		{"Composed", true, 8}, {"Made", true, 8}, {"Imported", false, 6}, {"Reached", false, 6},

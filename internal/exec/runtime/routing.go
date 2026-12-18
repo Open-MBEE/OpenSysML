@@ -577,7 +577,7 @@ func (h *assignedHold) readLead(lead *symbols.Symbol) error {
 // readSources reads the feature chains the class's bindings end at.
 func (h *assignedHold) readSources(class *namespaceClass) error {
 	for _, src := range class.sources {
-		if end := src.binding.Ends[src.end]; src.usage == nil && end.Path != "" && end.Index == nil {
+		if end := src.binding.Ends[src.end]; src.usage == nil && end.Path != "" && !end.Selects() {
 			if err := h.ends(end.Path, src.binding.Scope, strings.Split(end.Path, ".")); err != nil {
 				return err
 			}
@@ -696,7 +696,7 @@ func (s *namespaceSupply) supplies(lead *symbols.Symbol) bool {
 // all but a feature chain whose last feature is valued with what is not usage's.
 func (s *namespaceSupply) chainSupplies(src namespaceSource) bool {
 	end := src.binding.Ends[src.end]
-	if end.Path == "" || end.Index != nil {
+	if end.Path == "" || end.Selects() {
 		return !s.declared
 	}
 	return s.pathSupplies(src.binding.Scope, strings.Split(end.Path, "."))

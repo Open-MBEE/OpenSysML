@@ -1662,7 +1662,7 @@ func bindsReplacedNode(nodes nodeLookup, body *symbols.Scope, u *ast.Usage) bool
 		return false
 	}
 	for _, end := range binding.Ends {
-		segments := endSegments(end.Expr)
+		segments := endSegments(end.expr)
 		if len(segments) == 0 {
 			continue
 		}
@@ -1803,7 +1803,7 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 	}
 	var out []PinBinding
 	for i, end := range binding.Ends {
-		node, path, pin, err := pinPath(graph, nodes, end.Expr)
+		node, path, pin, err := pinPath(graph, nodes, end.expr)
 		if err != nil {
 			return nil, err
 		}
@@ -1811,9 +1811,9 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 			continue
 		}
 		if pin == "" {
-			return nil, fmt.Errorf("binding end %s names an action node but no pin of it", flowEndText(end.Expr))
+			return nil, fmt.Errorf("binding end %s names an action node but no pin of it", flowEndText(end.expr))
 		}
-		other := binding.Ends[1-i].Expr
+		other := binding.Ends[1-i].expr
 		otherNode, otherPath, otherPin, err := pinPath(graph, nodes, other)
 		if err != nil {
 			return nil, err
@@ -1856,8 +1856,8 @@ func ownBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *symbol
 	}
 	own := OwnBinding{Binding: binding}
 	for i, end := range binding.Ends {
-		name, in := ownEndName(graph, end.Expr, scope)
-		if end.Index != nil || name == "" || namesNode(nodes, scope, in, name) {
+		name, in := ownEndName(graph, end.expr, scope)
+		if end.index != nil || name == "" || namesNode(nodes, scope, in, name) {
 			return nil
 		}
 		own.Ends[i], own.In[i] = name, in

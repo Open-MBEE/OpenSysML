@@ -201,7 +201,7 @@ func (ctx *Context) eachNamespaceUsage(usage func(*symbols.Symbol), scope func(*
 // namespaceEndUsage resolves a binding end written as a name to the usage it
 // declares; an end written any other way names no usage at namespace level.
 func (ctx *Context) namespaceEndUsage(binding lower.Binding, end int) (*symbols.Symbol, bool) {
-	expr := binding.Ends[end].Expr
+	expr := treeOf(ctx.model.exprs, binding.Ends[end].ExprID)
 	if expr == nil {
 		return nil, false
 	}
@@ -263,7 +263,7 @@ func (ctx *Context) namespaceBoundObjects(sym *symbols.Symbol) (objs []*Instance
 func (ctx *Context) classChainWritten(class *namespaceClass) bool {
 	return slices.ContainsFunc(class.sources, func(src namespaceSource) bool {
 		end := src.binding.Ends[src.end]
-		return src.usage == nil && end.Path != "" && end.Index == nil &&
+		return src.usage == nil && end.Path != "" && !end.Selects() &&
 			ctx.chainWritten(src.binding.Scope, strings.Split(end.Path, "."))
 	})
 }
@@ -631,7 +631,7 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 
 // namespaceChainSegments is the names of an end written as a chain to a whole feature.
 func namespaceChainSegments(end lower.BindingEnd) ([]string, bool) {
-	if end.Path == "" || end.Index != nil {
+	if end.Path == "" || end.Selects() {
 		return nil, false
 	}
 	segments := strings.Split(end.Path, ".")
