@@ -744,6 +744,7 @@ func (ec *exprChecker) inferOperator(scope *symbols.Scope, e *ast.OperatorExpr) 
 
 func (ec *exprChecker) operatorType(scope *symbols.Scope, e *ast.OperatorExpr) semantics.PrimType {
 	ec.checkDimensions(scope, e)
+	ec.lintUnitPrecedence(scope, e)
 	switch e.Operator {
 	case ast.OpNot:
 		return ec.checkUnaryBoolean(scope, e)

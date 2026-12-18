@@ -38,6 +38,21 @@ lint is neither, so it stays a warning and never changes the exit status or bloc
 | `missing-doc` | a named definition whose body holds no `doc` | syntax | opt-in |
 | `naming-convention` | a definition whose name starts with a lower-case letter, or a usage whose name starts with an upper-case one | syntax | opt-in |
 | `empty-enum` | an enumeration definition declaring no enumerated value | syntax | opt-in |
+| `untyped-usage` | a named part, item, attribute, port, action or state usage that states no type, subsetting or redefinition | syntax | opt-in |
+| `unused-parameter` | an `in` or `inout` parameter of a behavior definition that no name written in the definition's body spells | syntax | opt-in |
+| `redefinition-outside-inheritance` | a `:>>` whose name reaches, through an import or the enclosing namespace, a feature its owner neither declares nor inherits | constraint | opt-in |
+| `unit-precedence` | `/`, `%` or `**` between plain numbers whose right operand alone carries a unit, as in `1 / 15 [km]` | type | opt-in |
+
+`redefinition-outside-inheritance` reports, outside `-strict`, exactly the redefinitions
+[`-strict`](../guide/03-command-line.md#strict-conformance) refuses as
+`redefinition-resolves-to-nothing`: the name written is no member of the owning type, so an
+enclosing feature of the same name is replaced where an inherited one was usually meant.
+
+`unit-precedence` reads the quantity operator as the grammar does (KerML.xtext `PrimaryExpression`): `[unit]`
+binds tighter than every arithmetic operator, so `1 / 15 [km]` is `1 / (15 [km])`, a reciprocal
+length. It reports only where both numbers are known to be plain and no parenthesis is written
+around the quantity; `1 / (15 [km])` says the reciprocal is meant and is silent. Its quick fix
+writes `(1 / 15) [km]`. A `+` or `-` so written is already an `incommensurable-operands` warning.
 
 ## Action-step multiplicity warnings
 
@@ -225,10 +240,11 @@ editor setting to find the literals whose rounding matters.
 
 ## Model hygiene lints in detail
 
-Four opt-in lints report what makes a model harder to read or maintain rather than a slip in
+Six opt-in lints report what makes a model harder to read or maintain rather than a slip in
 what it means. Each is off until switched on by its code (`-enable-lint missing-doc`, `%lint
 missing-doc on`, the `enabledLints` editor setting), reports the declared name, and leaves the
-standard libraries alone. In an editor each of the last three carries a quick fix. A KerML
+standard libraries alone. In an editor `missing-doc`, `naming-convention` and `empty-enum` each
+carry a quick fix. A KerML
 classifier (`class`, `datatype`, `struct`, `behavior`, `function`, `predicate`, `classifier`,
 `metaclass`) is a definition to each of them; a `feature` is a usage.
 
@@ -255,6 +271,20 @@ reading the document again.
   does, and is not offered where that rename is refused, as when the name is already taken.
 - `empty-enum` reports an enumeration definition that declares no enumerated value. The quick
   fix writes a placeholder, `enum value1;`, to rename.
+- `untyped-usage` reports a named `part`, `item`, `attribute`, `port`, `action` or `state`
+  usage of a SysML document that states no typing, subsetting or redefinition, so it is only
+  what the library base type of its kind is. A usage whose place says what it is is left alone:
+  a parameter (`in item x;`), a variant, an `end`, an enumerated value, a `perform`, `exhibit`,
+  `entry`, `do` or `exit` usage, an action written with its statement (`action a accept S;`),
+  and a usage declared with a user-defined keyword of semantic metadata (`#logical part p;`),
+  which specializes the keyword's base type.
+- `unused-parameter` reports an `in` or `inout` parameter of an action, calculation,
+  constraint, requirement, concern or case definition of a SysML document that no name written
+  in the definition's body spells, in a chain or a nested body included. A definition that
+  states a signature for others to fill in is left alone: an abstract one, and one whose body
+  declares its parameters, subject, actors and stakeholders and nothing else. So is a parameter that redefines another. A name is
+  matched by spelling, so a nested declaration of the same name that the body uses keeps the
+  parameter quiet.
 
 A declaration that declares a short name alone (`part def <w>;`) is called by it: `missing-doc`,
 `naming-convention` and `empty-enum` judge and report that short name as they would the name.
@@ -2056,9 +2086,13 @@ Specification: SysML v2 §7.26 (views satisfy viewpoints)
 | [`empty-enum`](#empty-enum) | warning | an enumeration definition declaring no enumerated value (opt-in) |
 | [`missing-doc`](#missing-doc) | warning | a named definition whose body holds no `doc` (opt-in) |
 | [`naming-convention`](#naming-convention) | warning | a definition named with a lower-case initial, or a usage with an upper-case one (opt-in) |
+| [`redefinition-outside-inheritance`](#redefinition-outside-inheritance) | warning | `:>>` naming a feature reached through the enclosing namespace, not inherited (opt-in) |
 | [`rounded-real-literal`](#rounded-real-literal) | warning | a decimal literal a Real feature holds rounded (opt-in) |
 | [`undeclared-signal`](#undeclared-signal) | warning | `when <name>` naming no visible declaration and no sent signal |
+| [`unit-precedence`](#unit-precedence) | warning | a unit after the right operand of `/`, `%` or `**` between plain numbers (opt-in) |
+| [`untyped-usage`](#untyped-usage) | warning | a named part, item, attribute, port, action or state usage stating no type (opt-in) |
 | [`unused-definition`](#unused-definition) | warning | a named definition nothing in the workspace names (opt-in) |
+| [`unused-parameter`](#unused-parameter) | warning | an input parameter of a behavior definition its body never names (opt-in) |
 
 #### `deferred-keeper-unmarked`
 
@@ -2084,6 +2118,12 @@ The definition states no documentation, so a reader has only its name to tell wh
 
 The SysML and KerML libraries name definitions in UpperCamelCase and usages in lowerCamelCase, which tells the two apart where a name is read. A name that needs quotes, a word its language reserves among them, and a usage name written all in capitals, are left alone. Rename the declaration; the quick fix renames it and every name reaching it. This lint is off until enabled with `-enable-lint naming-convention`.
 
+#### `redefinition-outside-inheritance`
+
+**warning** · Lints · `:>>` naming a feature reached through the enclosing namespace, not inherited (opt-in)
+
+A redefinition replaces a feature its owner declares or inherits, but the name written resolves only through an import or the enclosing namespace, to a feature of another type: usually an inherited feature of the same name was meant, or a subsetting. Redefine a feature of the owning type, or subset the feature instead. `-strict` refuses the same redefinitions as `redefinition-resolves-to-nothing`. This lint is off until enabled with `-enable-lint redefinition-outside-inheritance`.
+
 #### `rounded-real-literal`
 
 **warning** · Lints · a decimal literal a Real feature holds rounded (opt-in)
@@ -2096,11 +2136,29 @@ A decimal literal bound to a feature typed by `Real` equals no binary64 value, s
 
 A transition's `accept when <name>` or `when <name>` trigger names something no declaration visible where it is written matches and no `send` in the model emits, so only a signal injected from outside by that name ever fires it — almost always a misspelling. Name the signal's attribute or item definition, or declare it. Switch the lint off with `-disable-lint undeclared-signal`.
 
+#### `unit-precedence`
+
+**warning** · Lints · a unit after the right operand of `/`, `%` or `**` between plain numbers (opt-in)
+
+The quantity operator `[unit]` binds tighter than every arithmetic operator, so `1 / 15 [km]` divides 1 by 15 km, a reciprocal length, where `(1 / 15) [km]` is a length. The lint holds where both numbers are plain and no parenthesis says which was meant; a `+` or `-` so written is reported as `incommensurable-operands`. Parenthesize the number the unit measures; the quick fix measures the whole result. This lint is off until enabled with `-enable-lint unit-precedence`.
+
+#### `untyped-usage`
+
+**warning** · Lints · a named part, item, attribute, port, action or state usage stating no type (opt-in)
+
+The usage is typed by no definition and subsets or redefines no feature, so it is only what its kind's library base type is and a reader has its name alone to tell what it holds. A parameter, a variant, an end and an action written with its statement take their meaning from where they are written, and are left alone. Type the usage by a definition, or subset or redefine a feature. This lint is off until enabled with `-enable-lint untyped-usage`.
+
 #### `unused-definition`
 
 **warning** · Lints · a named definition nothing in the workspace names (opt-in)
 
 No name written in any workspace document outside the definition's own declaration reaches it: nothing is typed by it, specializes it, imports it by name or refers to it in an expression. A wildcard import that merely makes it visible does not count. Use the definition or remove it. This lint is off until enabled with `-enable-lint unused-definition`.
+
+#### `unused-parameter`
+
+**warning** · Lints · an input parameter of a behavior definition its body never names (opt-in)
+
+An `in` or `inout` parameter of an action, calculation, constraint, requirement or case definition is spelled by no name written in the definition's body, so what is passed for it changes nothing the definition does. An abstract definition, one that declares its parameters and nothing else, and a parameter that redefines another state a signature, and are left alone. Use the parameter or remove it. This lint is off until enabled with `-enable-lint unused-parameter`.
 
 ### Method rules
 

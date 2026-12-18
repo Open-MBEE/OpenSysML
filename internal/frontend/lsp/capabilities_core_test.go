@@ -26,3 +26,20 @@ func TestTheLeanServerAdvertisesNoRenderNodeShapeCapability(t *testing.T) {
 		t.Errorf("%s = %#v, want it absent from the lean build", capability, value)
 	}
 }
+
+// The lean build leaves out the model editor, so it neither advertises nor offers extracting or
+// inlining a definition; the fix-all, which needs no editor, stays.
+func TestTheLeanServerOffersNoRefactoringButTheFixAll(t *testing.T) {
+	t.Parallel()
+	if kinds := refactoringKinds(); len(kinds) != 0 {
+		t.Errorf("refactoringKinds() = %v, want none in the lean build", kinds)
+	}
+	invoked := protocol.CodeActionContext{TriggerKind: protocol.CodeActionTriggerKindInvoked}
+	for _, act := range refactorActions(t, "/tmp/lean_refactor.sysml", 2, 10, invoked) {
+		if kind := actionKind(act); kind == protocol.CodeActionKindRefactorExtract || kind == protocol.CodeActionKindRefactorInline {
+			t.Errorf("the lean build offers %q", act.Title)
+		}
+	}
+	only := protocol.CodeActionContext{Only: []protocol.CodeActionKind{protocol.CodeActionKindSource}}
+	ofKind(t, refactorActions(t, "/tmp/lean_fixall.sysml", 0, 0, only), protocol.CodeActionKindSourceFixAll)
+}

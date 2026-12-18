@@ -307,3 +307,13 @@ func (m Model) resolver() (*resolve.Resolver, *semantics.Model) {
 	r.SetModel(sem)
 	return r, sem
 }
+
+// DeclaredIn names the document declaring the one element name names in idx,
+// which is the document an operation on that element is applied through.
+func DeclaredIn(idx *symbols.Index, name string) (string, error) {
+	sym, err := oneOf(0, name, "", Model{Index: idx}.declared(name))
+	if err != nil {
+		return "", err
+	}
+	return sym.DocName, nil
+}

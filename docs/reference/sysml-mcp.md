@@ -378,10 +378,10 @@ agent can discover the surface without this page.
 
 | Tool | Does | Writes |
 |---|---|---|
-| `apply_model_edit` | Edit a model by operations on its elements rather than by text: setValue, rename, addMember, addConnection, addSequence (action-body items), delete, move, and the diagram-layout annotations setLayout, setRoute, setCanvas, setStyle, setNote, setPicture. | yes |
+| `apply_model_edit` | Edit a model by operations on its elements rather than by text: setValue, rename, addMember, addConnection, addSequence (action-body items), delete, move, extractDefinition (a usage becomes a definition of its kind and the usage defined by it), inlineDefinition (its inverse, for a definition only one usage names), and the diagram-layout annotations setLayout, setRoute, setCanvas, setStyle, setNote, setPicture. | yes |
 | `check_text` | Check proposed text for a document in one call, before writing it: the text is analyzed in place of the document against the rest of the workspace, and the workspace is left as it was. Nothing is written to disk and nothing stays open; the text is at most 1 MiB. | no |
 | `close_document` | Release a document held open by open_document: the server goes back to the file on disk (or forgets the document when there is no file). | yes |
-| `code_actions` | List the quick fixes and refactorings available for a range of a document, each with the edits it would make. | no |
+| `code_actions` | List the quick fixes and refactorings available for a range of a document, and the one action applying every fix of the document that needs no choosing (kind `source.fixAll`), each with the edits it would make; a refactoring that is not available says why in `disabled`. | no |
 | `completion` | Propose completions at a position: keywords, names in scope and members of the type being accessed. | no |
 | `definition` | Find where the name at a position is declared. | no |
 | `document_symbols` | Outline a document: the elements it declares, nested as they are owned, with their kinds and ranges. | no |
