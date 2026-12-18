@@ -110,9 +110,8 @@ func TestActionFlowViewDrawsPartOwnedSuccessions(t *testing.T) {
 	}
 }
 
-// A positional `then`, a calculation end and a feature-chain end: the first two
-// are drawn between the roots they name, the last orders another feature's
-// actions and is not drawn on the type.
+// A positional `then` and a calculation end are drawn between the roots they name;
+// a feature-chain end orders another feature's actions and is not drawn on the type.
 func TestActionFlowViewNamespaceSuccessionForms(t *testing.T) {
 	const model = `package M {
     private import StandardViewDefinitions::*;
