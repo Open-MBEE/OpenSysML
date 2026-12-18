@@ -686,7 +686,7 @@ func (e *StateExecutor) runEffects(effects []routeEffect, chain []program.StateI
 		}
 		// A segment's effects are one unit of the firing, run in their order.
 		if i == 0 || effects[i-1].segment != effect.segment {
-			if _, err := e.unit(ChoiceRegionOrder, unitHead{label: e.effectLabel(effect.segment), span: effect.segment.Decl.Span()}); err != nil {
+			if _, err := e.unit(ChoiceRegionOrder, unitHead{label: e.effectLabel(effect.segment), span: effect.segment.At().Span}); err != nil {
 				return err
 			}
 		}

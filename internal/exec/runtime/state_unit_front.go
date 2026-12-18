@@ -45,7 +45,7 @@ func (e *StateExecutor) entryTransitionEffectHead(owner bodyRef, entry *lower.En
 	if entry.SourceText != "" {
 		label = entry.SourceText + "->" + e.nameOfVertex(entryTarget(entry)) + effectTag
 	}
-	return unitHead{label: label, span: entry.Decl.Span(), site: e.bodySite(owner)}
+	return unitHead{label: label, span: entry.At().Span, site: e.bodySite(owner)}
 }
 
 // stateName is the state's name, qualified by its region where another region's state shares it.

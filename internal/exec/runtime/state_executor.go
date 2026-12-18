@@ -5857,7 +5857,7 @@ func (e *StateExecutor) runEntryRouteEffects(effects []routeEffect) error {
 			continue
 		}
 		if i == 0 || effects[i-1].segment != effect.segment {
-			if _, err := e.unit(choiceEntryOrder, unitHead{label: e.effectLabel(effect.segment), span: effect.segment.Decl.Span()}); err != nil {
+			if _, err := e.unit(choiceEntryOrder, unitHead{label: e.effectLabel(effect.segment), span: effect.segment.At().Span}); err != nil {
 				return err
 			}
 		}
@@ -6518,7 +6518,7 @@ func (e *StateExecutor) stateSourceOrigin(state program.StateID) symbols.Origin 
 	if doc == "" && e.stateMachine != nil {
 		doc = e.stateMachine.DocName
 	}
-	return symbols.Origin{Doc: doc, Span: e.graph.StateSpan(state)}
+	return symbols.OriginAt(doc, e.graph.StateSpan(state))
 }
 
 // regionPathName qualifies the innermost region by the written states enclosing it.

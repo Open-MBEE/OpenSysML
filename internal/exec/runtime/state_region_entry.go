@@ -145,7 +145,7 @@ func (e *StateExecutor) runBranchEffect(branch *lower.Transition) error {
 	if branch == nil {
 		return nil
 	}
-	if _, err := e.unit(choiceEntryOrder, unitHead{label: e.effectLabel(branch), span: branch.Decl.Span(), silent: len(branch.Effect) == 0}); err != nil {
+	if _, err := e.unit(choiceEntryOrder, unitHead{label: e.effectLabel(branch), span: branch.At().Span, silent: len(branch.Effect) == 0}); err != nil {
 		return err
 	}
 	if err := e.executeBehaviors(branch.Effect); err != nil {
