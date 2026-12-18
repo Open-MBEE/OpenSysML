@@ -1144,7 +1144,7 @@ func (m *machineCloser) behavior(b StateBehavior) bir.Behavior {
 		Ordered:      b.Ordered,
 	}
 	for i, node := range b.nodes {
-		if mult := b.Multiplicities[node]; mult != nil {
+		if mult := b.multiplicities[node]; mult != nil {
 			rec.NodeCounts = append(rec.NodeCounts, bir.NodeCount{Node: tableIndex(i + 1), Multiplicity: *m.multiplicity(mult, b.Scope)})
 		}
 	}

@@ -401,16 +401,15 @@ func (run *doRun) visibleArmedWaits() []ClockWait {
 // own, and reads the machine's data and the enclosing states' attributes around it.
 func (h *stateStmtHost) rootFrame(attrs []frame) *actionFrame {
 	root := &actionFrame{
-		scope:          h.behavior.Scope,
-		connections:    h.exec.graph.Connections,
-		data:           make(map[string]Value),
-		features:       make(map[string]ast.FeatureDirection),
-		subactions:     make(map[NodeRef]*actionFrame),
-		nodes:          blockNodeRefs(h.behavior.Body),
-		multiplicities: h.behavior.Multiplicities,
-		label:          h.describe(),
-		outer:          []frame{h.dataFrame()},
-		run:            h.exec.ctx.newRun(),
+		scope:       h.behavior.Scope,
+		connections: h.exec.graph.Connections,
+		data:        make(map[string]Value),
+		features:    make(map[string]ast.FeatureDirection),
+		subactions:  make(map[NodeRef]*actionFrame),
+		nodes:       blockNodeRefs(h.behavior.Body),
+		label:       h.describe(),
+		outer:       []frame{h.dataFrame()},
+		run:         h.exec.ctx.newRun(),
 	}
 	if root.scope == nil {
 		root.scope = h.exec.stateMachine.Scope

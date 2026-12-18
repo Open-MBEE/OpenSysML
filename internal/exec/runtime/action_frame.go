@@ -109,8 +109,6 @@ type actionFrame struct {
 	// repetition is the instance index when this frame is a repeated step.
 	repetition      int64
 	repetitionGroup repetitionGroupID
-	// multiplicities are action-node declarations of a state behavior frame.
-	multiplicities map[ast.Node]*ast.Multiplicity
 	// inBody marks a flow a body statement runs to completion (runSubflow) rather
 	// than a token of the enclosing flow, so its last token retires instead of leaving.
 	inBody bool
