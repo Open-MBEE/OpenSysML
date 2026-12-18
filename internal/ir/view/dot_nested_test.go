@@ -122,6 +122,8 @@ func TestDOTClusterTitleRoomStopsAtANodeOutside(t *testing.T) {
 	rendering := &Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{
 		{ID: "above", Kind: "part", Name: "above", Geometry: sized(100, 62, 30)},
 		{ID: "c", Kind: "part", Name: "c", Children: []*Node{{ID: "m", Kind: "part", Name: "m", Geometry: sized(100, 100, 40)}}},
+		{ID: "early", Kind: "part", Name: "early", Children: []*Node{{ID: "e", Kind: "part", Name: "e", Geometry: sized(250, 100, 40)}}},
+		{ID: "after", Kind: "part", Name: "after", Geometry: sized(250, 62, 30)},
 		{ID: "free", Kind: "part", Name: "free", Children: []*Node{{ID: "f", Kind: "part", Name: "f", Geometry: sized(400, 100, 40)}}},
 	}}
 	dot, err := rendering.DOT()
@@ -138,8 +140,10 @@ func TestDOTClusterTitleRoomStopsAtANodeOutside(t *testing.T) {
 		}
 	}
 	// The member's top less the cluster margin is the bottom of the node above.
-	if top, ok := tops["c"]; !ok || top != 92 {
-		t.Errorf("the cluster of c reaches up to %v, not to the node above it at 92:\n%s", top, dot)
+	for _, id := range []string{"c", "early"} {
+		if top, ok := tops[id]; !ok || top != 92 {
+			t.Errorf("the cluster of %s reaches up to %v, not to the node above it at 92:\n%s", id, top, dot)
+		}
 	}
 	if top, ok := tops["free"]; !ok || top > 92-24 {
 		t.Errorf("the cluster of free reaches up to %v, leaving its title less than 24 points:\n%s", top, dot)

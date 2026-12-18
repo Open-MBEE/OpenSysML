@@ -1121,9 +1121,6 @@ func (w *dotWriter) placeNodes(roots []*Node, edges []Edge) {
 	for _, root := range roots {
 		w.spreadBoundaries(root, ends)
 	}
-	if len(derived) == 0 && len(w.spread) == 0 {
-		return
-	}
 	// A node placed by its neighbours waits for one of them to have a box; one with none takes
 	// its place under its siblings.
 	for waiting := derived; len(waiting) > 0; {
@@ -1143,6 +1140,7 @@ func (w *dotWriter) placeNodes(roots []*Node, edges []Edge) {
 		}
 		waiting = later
 	}
+	// A cluster boxed round its members ahead of a node outside it is boxed again clear of that node.
 	for _, root := range roots {
 		w.reboxClusters(root)
 	}
