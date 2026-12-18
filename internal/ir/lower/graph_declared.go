@@ -142,7 +142,7 @@ func (b PinBinding) OtherPathDecls() []ast.Node { return b.OtherPath }
 func (e ActionEdge) Gated() bool { return e.gate != nil }
 
 // AtNode reports whether the binding's own end is at a node rather than at the action itself.
-func (b PinBinding) AtNode() bool { return b.Node != nil }
+func (b PinBinding) AtNode() bool { return b.node != nil }
 
 // OtherAtNode reports whether the binding's other end is at a node.
 func (b PinBinding) OtherAtNode() bool { return b.otherNode != nil }
