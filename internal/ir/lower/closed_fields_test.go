@@ -464,9 +464,8 @@ var closedStatements = []reflect.Type{
 	reflect.TypeFor[Return](), reflect.TypeFor[Send](), reflect.TypeFor[Unsupported](),
 }
 
-// treeHandlesRead are the syntax handles code outside lowering still reads. The
-// list only shrinks: a handle leaves it by being unexported once its last reader
-// asks the record's closed fields instead.
+// treeHandlesRead are the syntax handles code outside lowering still reads; a handle
+// leaves the list, which only shrinks, when its last reader asks the closed fields.
 var treeHandlesRead = map[string]bool{
 	"Attribute.Value":              true,
 	"Attribute.Node":               true,
