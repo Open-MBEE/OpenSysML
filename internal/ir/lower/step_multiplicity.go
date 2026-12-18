@@ -98,7 +98,13 @@ func (g *ActionGraph) StepCount(node ast.Node, model *semantics.Model) (int64, e
 const stepCountNotFixedReason = "multiplicity is not a fixed count; the model is valid, " +
 	"but the executor performs a step a fixed number of times and cannot execute this one"
 
+// stepCountReversedReason is the refusal for a range the model itself is invalid for.
+const stepCountReversedReason = "multiplicity is not a fixed count: its lower bound exceeds its upper bound"
+
 func (g *ActionGraph) fixedStepCount(node ast.Node, rangeIn semantics.Range, model *semantics.Model) (int64, error) {
+	if valid, evaluable := rangeIn.LowerLeUpper(); evaluable && !valid {
+		return 0, g.stepError(node, model, StepMultiplicityNotFixedCode, stepCountReversedReason, nil)
+	}
 	if !rangeIn.Lower.Known || !rangeIn.Upper.Known ||
 		rangeIn.Lower.Infinite || rangeIn.Upper.Infinite ||
 		rangeIn.Lower.Value != rangeIn.Upper.Value ||

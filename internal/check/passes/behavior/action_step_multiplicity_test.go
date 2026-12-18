@@ -76,6 +76,22 @@ func TestActionStepMultiplicityPassSkipsStepsNoFlowPerforms(t *testing.T) {
 	}
 }
 
+func TestActionStepMultiplicityPassDoesNotCallAReversedRangeValid(t *testing.T) {
+	warned := false
+	for _, diagnostic := range actionStepMultiplicityDiags(t, "package test { action def A { action s[3..1]; } }") {
+		if diagnostic.Code != "action-step-multiplicity-not-fixed" {
+			continue
+		}
+		warned = true
+		if strings.Contains(diagnostic.Message, "the model is valid") || !strings.Contains(diagnostic.Message, "lower bound exceeds its upper bound") {
+			t.Errorf("message %q calls a reversed range valid", diagnostic.Message)
+		}
+	}
+	if !warned {
+		t.Error("no action-step-multiplicity-not-fixed warning for [3..1]")
+	}
+}
+
 func TestActionStepMultiplicityPassReportsRuntimeRefusals(t *testing.T) {
 	tests := []struct {
 		name, code, model, step, multiplicity, reason string
