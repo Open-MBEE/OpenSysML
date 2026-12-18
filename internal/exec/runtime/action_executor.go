@@ -3077,7 +3077,7 @@ func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 		if count == 0 {
 			return e.passZeroStep(tokenIdx, at)
 		}
-		return e.splitRepeatedStep(tokenIdx, count, usage)
+		return e.splitRepeatedStep(tokenIdx, count)
 	}
 	accept, isAccept := graph.AcceptOf(nodeID(graph, usage))
 	var payload *Value
@@ -3216,7 +3216,7 @@ func (e *ActionExecutor) completeNode(tokenIdx int, perf *actionFrame) error {
 	if e.tokens[tokenIdx].repetition > 0 {
 		group := e.tokens[tokenIdx].repetitionGroup
 		state := frame.repeats[group]
-		if state == nil || state.node != node || state.remaining <= 0 {
+		if state == nil || state.at != perf.at || state.remaining <= 0 {
 			return fmt.Errorf("action node %s completed without its repetition barrier", ActionNodeName(node))
 		}
 		state.remaining--
@@ -3629,8 +3629,8 @@ func (e *performances) applyDataFlows(
 // the target it performs, else the frame's own feature it names.
 func (e *performances) checkFlowTarget(frame *actionFrame, graph *lower.ActionGraph, flow lower.ObjectFlow) error {
 	scope := frame.scope
-	if _, performs := flow.Target.(*ast.Usage); performs {
-		scope = graph.ScopeOf(nodeID(graph, flow.Target))
+	if graph.FormOf(flow.TargetID) == lower.FormUsage {
+		scope = graph.ScopeOf(flow.TargetID)
 	}
 	return e.ctx.checkMutable(scope, func() string { return flowDescription(flow) }, flow.TargetPin)
 }
@@ -3638,13 +3638,14 @@ func (e *performances) checkFlowTarget(frame *actionFrame, graph *lower.ActionGr
 // deliverFlow puts a flow's payload where its target reads it: at the pin of a
 // target performing in a frame of its own, else in the flow's own features.
 func (e *performances) deliverFlow(frame *actionFrame, graph *lower.ActionGraph, flow lower.ObjectFlow, value Value) error {
-	if lower.CarriesObjects(flow.Target) {
+	form := graph.FormOf(flow.TargetID)
+	if form == lower.FormFork || form == lower.FormJoin || form == lower.FormMerge {
 		return e.queueControlObject(frame, graph, flow, value)
 	}
 	if err := e.checkFlowTarget(frame, graph, flow); err != nil {
 		return err
 	}
-	if _, performs := flow.Target.(*ast.Usage); performs {
+	if form == lower.FormUsage {
 		if err := e.deliver(frame, graph, flow.Target, nil, flow.TargetPin, value); err != nil {
 			return fmt.Errorf("%s: %w", flowDescription(flow), err)
 		}

@@ -770,7 +770,7 @@ func (e *performances) seedDeclaredValues(perf *actionFrame, exprs *lower.ExprTa
 			}
 		}
 		if err != nil {
-			return fmt.Errorf("eval %s of %s: %w", feature.Name, describeNode(perf.flow, perf.decl()), err)
+			return fmt.Errorf("eval %s of %s: %w", feature.Name, perf.at.describe(), err)
 		}
 		if err := e.streamFrom(perf, perf.key(feature.Name), value); err != nil {
 			return err
@@ -1128,7 +1128,7 @@ func (f *actionFrame) repeatedBindError(end boundEnd) error {
 // ended is the error a read of a step not yet performed gives.
 func (f *actionFrame) repeatedPin(name string) (Value, error) {
 	siblings := f.repetitionSiblings()
-	if state := f.parent.repeats[f.repetitionGroup]; state != nil && state.node == f.decl() && state.remaining > 0 {
+	if state := f.parent.repeats[f.repetitionGroup]; state != nil && state.at == f.at && state.remaining > 0 {
 		return Value{}, fmt.Errorf("%w: action node %s has not been performed yet",
 			errNodeNotPerformed, ActionNodeName(f.decl()))
 	}
@@ -1403,22 +1403,23 @@ type streamKey struct {
 func (e *performances) streamFlow(
 	frame *actionFrame, graph *lower.ActionGraph, source ast.Node, perf *actionFrame, flow lower.ObjectFlow, value Value,
 ) error {
-	if _, performs := flow.Target.(*ast.Usage); !performs {
+	if graph.FormOf(flow.TargetID) != lower.FormUsage {
 		return e.deliverFlow(frame, graph, flow, value)
 	}
+	target := NodeRef{Graph: graph, ID: flow.TargetID}
 	if err := e.checkFlowTarget(frame, graph, flow); err != nil {
 		return err
 	}
-	ongoing := e.flow.ongoing(frame, flow.Target)
+	ongoing := e.flow.ongoing(frame, target)
 	if len(ongoing) == 0 {
 		pins, err := e.nodePins(graph, flow.Target)
 		if err != nil {
 			return fmt.Errorf("%s: %w", flowDescription(flow), err)
 		}
 		if !pins.declares(flow.TargetPin) {
-			return fmt.Errorf("%s: %w: %s declares no %s", flowDescription(flow), errNodePin, describeNode(graph, flow.Target), flow.TargetPin)
+			return fmt.Errorf("%s: %w: %s declares no %s", flowDescription(flow), errNodePin, target.describe(), flow.TargetPin)
 		}
-		if err := e.ctx.checkNamedWriteAs(graph.ScopeOf(nodeID(graph, flow.Target)), func() string { return describeNode(graph, flow.Target) }, flow.TargetPin, &value); err != nil {
+		if err := e.ctx.checkNamedWriteAs(graph.ScopeOf(flow.TargetID), target.describe, flow.TargetPin, &value); err != nil {
 			return fmt.Errorf("%s: %w", flowDescription(flow), err)
 		}
 		pin := program.Canonical(pins.aliases, flow.TargetPin)
@@ -1426,7 +1427,6 @@ func (e *performances) streamFlow(
 		if perf != nil {
 			from = perf.key(from)
 		}
-		target := refOf(graph, flow.Target)
 		appended := frame.stage(target, pin, perf, from, flow.Decl, value)
 		if latest := frame.subactions[target]; appended && latest != nil && latest.ended {
 			if frame.unreceived == nil {

@@ -132,16 +132,17 @@ func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node ast.Node,
 // queueControlObject holds a value an object flow delivers at an input of a fork, join
 // or merge until a token passes the node.
 func (e *performances) queueControlObject(frame *actionFrame, graph *lower.ActionGraph, flow lower.ObjectFlow, value Value) error {
-	for _, f := range graph.FeaturesOf(nodeID(graph, flow.Target)) {
+	target := NodeRef{Graph: graph, ID: flow.TargetID}
+	for _, f := range graph.FeaturesOf(flow.TargetID) {
 		if f.Name == flow.TargetPin && f.Direction == ast.DirIn {
-			if err := e.ctx.checkNamedWriteAs(graph.ScopeOf(nodeID(graph, flow.Target)), func() string { return describeNode(graph, flow.Target) }, f.Name, &value); err != nil {
+			if err := e.ctx.checkNamedWriteAs(graph.ScopeOf(flow.TargetID), target.describe, f.Name, &value); err != nil {
 				return fmt.Errorf("%s: %w", flowDescription(flow), err)
 			}
-			frame.hold(refOf(graph, flow.Target), f.Name, nodeObject{value: value, flow: flow.Decl, carried: flow.Kind == lower.FlowSuccession})
+			frame.hold(target, f.Name, nodeObject{value: value, flow: flow.Decl, carried: flow.Kind == lower.FlowSuccession})
 			return nil
 		}
 	}
-	return fmt.Errorf("%s: %w: %s declares no input %s", flowDescription(flow), errNodePin, describeNode(graph, flow.Target), flow.TargetPin)
+	return fmt.Errorf("%s: %w: %s declares no input %s", flowDescription(flow), errNodePin, target.describe(), flow.TargetPin)
 }
 
 // hold appends a value to those node holds at pin.
