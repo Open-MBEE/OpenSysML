@@ -398,7 +398,7 @@ func (c *closer) assignTarget(in closedBody, t *AssignTarget, scope *symbols.Sco
 	if t == nil {
 		return nil
 	}
-	return &bir.AssignTarget{Base: c.expr(in, t.BaseID, t.Base, scope), Steps: t.Steps, Text: t.Text}
+	return &bir.AssignTarget{Base: c.expr(in, t.BaseID, t.base, scope), Steps: t.Steps, Text: t.Text}
 }
 
 func (c *closer) block(in closedBody, b Block) *bir.Block {
@@ -487,16 +487,16 @@ func (c *closer) statement(in closedBody, stmt Statement) bir.Statement {
 		return bir.Statement{
 			Kind:          bir.StmtSend,
 			Scope:         c.scope(s.Scope),
-			Message:       c.expr(in, s.MessageID, s.Message, s.Scope),
+			Message:       c.expr(in, s.MessageID, s.message, s.Scope),
 			Target:        s.Target,
 			TargetElement: c.element(s.TargetSym),
 			TargetPath:    s.TargetPath,
-			TargetExpr:    c.expr(in, s.TargetExprID, s.TargetExpr, s.Scope),
+			TargetExpr:    c.expr(in, s.TargetExprID, s.targetExpr, s.Scope),
 			IsVia:         s.IsVia,
 			ViaSelf:       s.ViaSelf,
 			Receiver:      s.Receiver,
 			ReceiverPath:  s.ReceiverPath,
-			ReceiverExpr:  c.expr(in, s.ReceiverExprID, s.ReceiverExpr, s.Scope),
+			ReceiverExpr:  c.expr(in, s.ReceiverExprID, s.receiverExpr, s.Scope),
 		}
 	case Unsupported:
 		return bir.Statement{Kind: bir.StmtUnsupported, Scope: c.scope(s.Scope), Description: s.Description}
@@ -548,7 +548,7 @@ func (c *closer) effect(in closedBody, s Effect) bir.Statement {
 		Kind:       bir.StmtEffect,
 		Scope:      c.scope(s.Scope),
 		Effect:     s.Kind.String(),
-		TargetExpr: c.expr(in, s.TargetExprID, s.TargetExpr, s.Scope),
+		TargetExpr: c.expr(in, s.TargetExprID, s.targetExpr, s.Scope),
 	}
 	if s.Kind == EffectPerform {
 		call, ok := StatementCall(s.Node)

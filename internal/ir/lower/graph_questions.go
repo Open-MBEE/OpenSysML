@@ -278,13 +278,13 @@ func (a Assign) Chained() bool { return a.Chain != nil }
 // Signal names the signal type the send posts: the type its message names, else
 // the form its message was written in where it is a value.
 func (s Send) Signal() string {
-	switch m := s.Message.(type) {
+	switch m := s.message.(type) {
 	case *ast.QualifiedName:
 		return ast.QualifiedText(m)
 	case *ast.InvocationExpr:
 		return ast.QualifiedText(m.Type)
 	}
-	return traceLabel(s.Message)
+	return traceLabel(s.message)
 }
 
 // Written is where the flow was declared and whether it was declared at all.

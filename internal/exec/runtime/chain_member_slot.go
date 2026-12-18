@@ -98,7 +98,7 @@ func (ec *EvalContext) chainMember(parts []ast.NameSegment) *symbols.Symbol {
 // chainTargetMember is the declaration an assignment target's feature names, in
 // the namespace the target's steps reach from its base; nil when unresolved.
 func (ec *EvalContext) chainTargetMember(target *lower.AssignTarget, feature string) *symbols.Symbol {
-	cur, ok := ec.chainBaseSymbol(target.Base)
+	cur, ok := ec.chainBaseSymbol(treeOf(ec.exprs, target.BaseID))
 	if !ok {
 		return nil
 	}

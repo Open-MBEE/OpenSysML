@@ -327,3 +327,53 @@ func TestStatementIDsNameTheExpressionsItStates(t *testing.T) {
 		t.Fatalf("statements seen: %v", seen)
 	}
 }
+
+// TestSendAndChainIDsNameTheExpressionsTheyState pins that a send's and a chained target's
+// ids name the expressions their handles hold, and that a send reports the receiver it states.
+func TestSendAndChainIDsNameTheExpressionsTheyState(t *testing.T) {
+	graph := actionGraphOf(t, `action outer {
+		part box { attribute level : Integer; part inner; }
+		action work {
+			send 1 to box.inner;
+			send 2 via box to box.inner;
+			assign box.level := 3;
+		}
+		first start then work;
+	}`)
+	is := func(what string, id program.ExprID, tree ast.Node) {
+		t.Helper()
+		if entry := graph.Exprs.Entry(id); tree == nil || id == 0 || entry == nil || entry.Tree != tree {
+			t.Errorf("%s: id %d is not its expression in the table", what, id)
+		}
+	}
+	sends, chains := 0, 0
+	for _, id := range graph.NodeIDs() {
+		for _, stmt := range graph.BodyOf(id) {
+			switch s := stmt.(type) {
+			case Send:
+				sends++
+				is("message", s.MessageID, s.message)
+				if s.Addressed() != (s.targetExpr != nil) || s.Routed() != (s.receiverExpr != nil) {
+					t.Errorf("send %d: addressed %t, routed %t", sends, s.Addressed(), s.Routed())
+				}
+				if s.Addressed() {
+					is("target", s.TargetExprID, s.targetExpr)
+				}
+				if s.Routed() {
+					is("receiver", s.ReceiverExprID, s.receiverExpr)
+				}
+				if !s.Addressed() && !s.Routed() {
+					t.Errorf("send %d states no receiver expression", sends)
+				}
+			case Assign:
+				if s.Chained() {
+					chains++
+					is("chain base", s.Chain.BaseID, s.Chain.base)
+				}
+			}
+		}
+	}
+	if sends != 2 || chains != 1 {
+		t.Fatalf("%d sends and %d chained assignments, want 2 and 1", sends, chains)
+	}
+}

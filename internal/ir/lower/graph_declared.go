@@ -207,12 +207,12 @@ func (e ActionEdge) WeightAt() (Extent, bool) {
 }
 
 // MessageAt is where the send's message was written.
-func (s Send) MessageAt() Extent { return extentOf(s.Message) }
+func (s Send) MessageAt() Extent { return extentOf(s.message) }
 
 // Constructs is the last segment of the type the send's message constructs,
 // false for a message that is any other expression.
 func (s Send) Constructs() (string, bool) {
-	switch m := s.Message.(type) {
+	switch m := s.message.(type) {
 	case *ast.ConstructorExpr:
 		return endSegment(m.Type), true
 	case *ast.InvocationExpr:
@@ -224,10 +224,10 @@ func (s Send) Constructs() (string, bool) {
 }
 
 // TargetAt is where the send's `via` or `to` addressee was written, the zero Extent for none.
-func (s Send) TargetAt() Extent { return extentOf(s.TargetExpr) }
+func (s Send) TargetAt() Extent { return extentOf(s.targetExpr) }
 
 // ReceiverAt is where the `to` receiver of a routed send was written, the zero Extent for none.
-func (s Send) ReceiverAt() Extent { return extentOf(s.ReceiverExpr) }
+func (s Send) ReceiverAt() Extent { return extentOf(s.receiverExpr) }
 
 // Sides are where the assignment's target and value were written, false for an
 // assignment lowered from no assignment statement.
@@ -252,7 +252,7 @@ func (l Loop) CollectionAt() Extent { return extentOf(l.collection) }
 func (i If) ConditionAt() Extent { return extentOf(i.condition) }
 
 // TargetAt is where the effect's target was written.
-func (e Effect) TargetAt() Extent { return extentOf(e.TargetExpr) }
+func (e Effect) TargetAt() Extent { return extentOf(e.targetExpr) }
 
 // ValueAt is where the returned value was written, the zero Extent for none.
 func (r Return) ValueAt() Extent { return extentOf(r.value) }
@@ -348,6 +348,12 @@ func (l Loop) UntilSyntax() ast.Node { return l.until }
 
 // CollectionSyntax is the collection a `for` loop iterates, as written.
 func (l Loop) CollectionSyntax() ast.Node { return l.collection }
+
+// Addressed reports whether the send states the expression its `to` is evaluated from.
+func (s Send) Addressed() bool { return s.targetExpr != nil }
+
+// Routed reports whether the send states the expression the `to` of its `via` is evaluated from.
+func (s Send) Routed() bool { return s.receiverExpr != nil }
 
 // Valued reports whether the return states a value.
 func (r Return) Valued() bool { return r.value != nil }

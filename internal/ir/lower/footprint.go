@@ -1093,32 +1093,32 @@ func (b *footprintBuilder) statement(stmt Statement) {
 			b.place(s.Scope, []string{s.Target}, b.write)
 			return
 		}
-		ref, ok := s.Chain.Base.(*ast.FeatureReference)
+		ref, ok := s.Chain.base.(*ast.FeatureReference)
 		if !ok || ref.Name == nil || len(ref.Name.Parts) != 1 {
 			b.footprint.Dynamic = true
-			b.reads(s.Scope, s.Chain.Base)
+			b.reads(s.Scope, s.Chain.base)
 			return
 		}
 		segments := append([]string{ref.Name.Parts[0].Text}, s.Chain.Steps...)
 		b.path(s.Scope, append(segments, s.Target), b.write)
 	case Send:
-		b.reads(s.Scope, s.Message)
+		b.reads(s.Scope, s.message)
 		b.address(s.Scope, s.Target, s.TargetPath)
 		b.address(s.Scope, s.Receiver, s.ReceiverPath)
-		if s.Target == "" && s.TargetExpr != nil {
-			b.reads(s.Scope, s.TargetExpr)
+		if s.Target == "" && s.targetExpr != nil {
+			b.reads(s.Scope, s.targetExpr)
 			b.footprint.Dynamic = true
 		}
-		if s.Receiver == "" && s.ReceiverExpr != nil {
-			b.reads(s.Scope, s.ReceiverExpr)
+		if s.Receiver == "" && s.receiverExpr != nil {
+			b.reads(s.Scope, s.receiverExpr)
 			b.footprint.Dynamic = true
 		}
 		if s.IsVia {
 			// A `via` send is routed by connections at run time, materializing the ports it reaches.
 			b.footprint.Routes, b.footprint.Creates = true, true
 		}
-		own := s.Target == "" && s.TargetExpr == nil && s.Receiver == "" && s.ReceiverExpr == nil && !s.IsVia
-		b.footprint.Sends = append(b.footprint.Sends, Channel{Port: viaPortOf(s), Message: s.Message, Scope: s.Scope, Via: s.IsVia, Own: own})
+		own := s.Target == "" && s.targetExpr == nil && s.Receiver == "" && s.receiverExpr == nil && !s.IsVia
+		b.footprint.Sends = append(b.footprint.Sends, Channel{Port: viaPortOf(s), Message: s.message, Scope: s.Scope, Via: s.IsVia, Own: own})
 	case Declare:
 		b.reads(s.Scope, s.value)
 		if b.localDeclarations {
@@ -1518,7 +1518,7 @@ func (b *footprintBuilder) bindingEnd(binding PinBinding, node ast.Node, path []
 		return
 	}
 	if chain != nil {
-		ref, ok := chain.Base.(*ast.FeatureReference)
+		ref, ok := chain.base.(*ast.FeatureReference)
 		if !ok || ref.Name == nil || len(ref.Name.Parts) != 1 {
 			b.footprint.Dynamic = true
 			return

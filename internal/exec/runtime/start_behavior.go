@@ -26,7 +26,7 @@ func (ctx *Context) startTarget(ec *EvalContext, s lower.Effect, self *Instance)
 	if chain, ok := s.Target.(*ast.FeatureChainExpr); ok {
 		value, err := ec.Eval(chain.Operand)
 		if err != nil {
-			return nil, nil, fmt.Errorf("eval the object of %s: %w", exprText(s.TargetExpr), err)
+			return nil, nil, fmt.Errorf("eval the object of %s: %w", exprText(treeOf(ec.exprs, s.TargetExprID)), err)
 		}
 		value = soleElement(value)
 		if value.Kind != ValInstance {

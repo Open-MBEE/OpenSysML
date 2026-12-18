@@ -21,7 +21,7 @@ func withExprs(stmt Statement, exprs *ExprTable) Statement {
 	case Assign:
 		id(&s.ValueID, s.value, s.Scope)
 		if s.Chain != nil {
-			id(&s.Chain.BaseID, s.Chain.Base, s.Scope)
+			id(&s.Chain.BaseID, s.Chain.base, s.Scope)
 		}
 		return s
 	case Declare:
@@ -40,12 +40,12 @@ func withExprs(stmt Statement, exprs *ExprTable) Statement {
 		id(&s.CollectionID, s.collection, s.Scope)
 		return s
 	case Send:
-		id(&s.MessageID, s.Message, s.Scope)
-		id(&s.TargetExprID, s.TargetExpr, s.Scope)
-		id(&s.ReceiverExprID, s.ReceiverExpr, s.Scope)
+		id(&s.MessageID, s.message, s.Scope)
+		id(&s.TargetExprID, s.targetExpr, s.Scope)
+		id(&s.ReceiverExprID, s.receiverExpr, s.Scope)
 		return s
 	case Effect:
-		id(&s.TargetExprID, s.TargetExpr, s.Scope)
+		id(&s.TargetExprID, s.targetExpr, s.Scope)
 		return s
 	}
 	return stmt
@@ -60,7 +60,7 @@ func withBindingExprs(binding PinBinding, exprs *ExprTable) PinBinding {
 	binding.OtherID = exprs.Intern(binding.Other, binding.Scope)
 	if binding.OtherChain != nil {
 		chain := *binding.OtherChain
-		chain.BaseID = exprs.Intern(chain.Base, binding.Scope)
+		chain.BaseID = exprs.Intern(chain.base, binding.Scope)
 		binding.OtherChain = &chain
 	}
 	return binding

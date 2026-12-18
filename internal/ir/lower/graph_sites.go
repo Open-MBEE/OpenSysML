@@ -193,7 +193,7 @@ func (a Accept) SignalName() string { return a.SignalType.Text() }
 func StatementAt(s Statement) Extent {
 	switch s := s.(type) {
 	case Send:
-		return extentOf(s.Message)
+		return extentOf(s.message)
 	case Assign:
 		return extentOf(s.Node)
 	case Declare:

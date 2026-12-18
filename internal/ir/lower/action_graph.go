@@ -293,7 +293,7 @@ type Statement interface {
 // port a behavior declares under a connected port's name shadows that port.
 // It is nil where the scope tree alone does not resolve the path.
 type Send struct {
-	Message ast.Node
+	message ast.Node
 	// MessageID is Message in the table of the flow or body the statement was lowered for.
 	MessageID program.ExprID
 	Target    string
@@ -304,7 +304,7 @@ type Send struct {
 	TargetPath bool
 	// TargetExpr is the receiver expression of an addressed send as written; the
 	// runtime evaluates it to objects where Target carries no name or path.
-	TargetExpr ast.Node
+	targetExpr ast.Node
 	// TargetExprID is TargetExpr in the table of the flow or body the statement was lowered for.
 	TargetExprID program.ExprID
 	IsVia        bool
@@ -316,7 +316,7 @@ type Send struct {
 	ReceiverPath bool
 	// ReceiverExpr is the `to` expression of a routed send, likewise evaluated to
 	// objects where Receiver carries no name the sender resolves.
-	ReceiverExpr ast.Node
+	receiverExpr ast.Node
 	// ReceiverExprID is ReceiverExpr in the table of the flow or body the statement was lowered for.
 	ReceiverExprID program.ExprID
 	Scope          *symbols.Scope // the scope the statement was declared in
@@ -353,7 +353,7 @@ func (Assign) statement() { /* marker: closed Statement set */ }
 type AssignTarget struct {
 	// Base is the expression the chain starts from, evaluated in the statement's
 	// own scope.
-	Base ast.Node
+	base ast.Node
 	// BaseID is Base in the table of the flow or body the statement was lowered for.
 	BaseID program.ExprID
 	// Steps are the features walked from Base to the object written, in order.
@@ -381,7 +381,7 @@ func assignTarget(node ast.Node) (*AssignTarget, string, bool) {
 		text = "(…)." + strings.Join(segments, ".")
 	}
 	return &AssignTarget{
-		Base:  base,
+		base:  base,
 		Steps: segments[:len(segments)-1],
 		Text:  text,
 	}, segments[len(segments)-1], true
@@ -613,7 +613,7 @@ type Effect struct {
 	// start, Target is the behavior started (`obj.beh`) and TargetExpr its `start`.
 	Terminates TerminateTarget
 	Target     ast.Node
-	TargetExpr ast.Node
+	targetExpr ast.Node
 	// TargetExprID is TargetExpr in the table of the flow or body the statement was lowered for.
 	TargetExprID program.ExprID
 }
@@ -622,7 +622,7 @@ type Effect struct {
 // an object (`perform obj.beh.start`) starts it, any other performs what it names.
 func performEffect(node ast.Node, scope *symbols.Scope) Effect {
 	if started, ref, ok := startedBehavior(node, scope); ok {
-		return Effect{Kind: EffectStart, Node: node, Scope: scope, Target: started, TargetExpr: ref}
+		return Effect{Kind: EffectStart, Node: node, Scope: scope, Target: started, targetExpr: ref}
 	}
 	return Effect{Kind: EffectPerform, Node: node, Scope: scope}
 }
@@ -2487,7 +2487,7 @@ func statementOf(member ast.Node, scope *symbols.Scope, resolver *resolve.Resolv
 		return performEffect(m, scope)
 	case *ast.TerminateStatement:
 		target, terminates := terminateTarget(m, scope)
-		return Effect{Kind: EffectTerminate, Node: m, Scope: scope, Terminates: terminates, Target: target, TargetExpr: m.Target}
+		return Effect{Kind: EffectTerminate, Node: m, Scope: scope, Terminates: terminates, Target: target, targetExpr: m.Target}
 	case *ast.Usage:
 		return lowerUsageStatement(m, scope, resolver, exprs, ancestors)
 	default:
@@ -2531,17 +2531,17 @@ func lowerSend(m *ast.SendStatement, scope *symbols.Scope) Statement {
 	}
 	receiver, receiverPath := SendTarget(m.Receiver)
 	return Send{
-		Message:      message,
+		message:      message,
 		Target:       target,
 		TargetSym:    targetSym,
 		node:         m,
 		TargetPath:   isPath,
-		TargetExpr:   targetExpr,
+		targetExpr:   targetExpr,
 		IsVia:        m.IsVia,
 		ViaSelf:      viaSelf,
 		Receiver:     receiver,
 		ReceiverPath: receiverPath,
-		ReceiverExpr: m.Receiver,
+		receiverExpr: m.Receiver,
 		Scope:        scope,
 	}
 }
@@ -2636,7 +2636,7 @@ func lowerUsageStatement(m *ast.Usage, scope *symbols.Scope, resolver *resolve.R
 func terminateUsageEffect(m *ast.Usage, scope *symbols.Scope) Effect {
 	if ts := TerminatedOccurrence(m); ts != nil {
 		target, terminates := terminateTarget(ts, scope)
-		return Effect{Kind: EffectTerminate, Node: m, Scope: scope, Terminates: terminates, Target: target, TargetExpr: ts.Target}
+		return Effect{Kind: EffectTerminate, Node: m, Scope: scope, Terminates: terminates, Target: target, targetExpr: ts.Target}
 	}
 	return Effect{Kind: EffectTerminate, Node: m, Scope: scope, Terminates: TerminateEnclosing}
 }
