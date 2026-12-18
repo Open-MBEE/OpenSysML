@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -166,7 +167,7 @@ func (e *ActionExecutor) moveKindOf(t Token) moveKind {
 		return moveDecision
 	case *ast.Usage:
 		if accept, isAccept := e.graphOf(t.frame).AcceptOf(t.Location.ID); isAccept {
-			if accept.Trigger != nil {
+			if accept.Awaits.Kind != lower.TriggerNone {
 				return moveTrigger
 			}
 			return moveAccept

@@ -370,7 +370,7 @@ func isCompletionEvent(event Event) bool {
 		return false
 	}
 	transition, ok := event.Payload.(*lower.Transition)
-	return ok && transition.Trigger == nil
+	return ok && transition.Awaits.Kind == lower.TriggerNone
 }
 
 func (h eventHeap) Swap(i, j int) {

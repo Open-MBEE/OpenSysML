@@ -438,7 +438,7 @@ func (e *StateExecutor) risenChangeTransitions(state program.StateID, poll *chan
 	var notes []RunNote
 	transitions := e.transitionsFrom(program.StateVertex(state))
 	for i, trans := range transitions {
-		if _, ok := trans.Trigger.(*ast.ChangeEvent); !ok {
+		if trans.Awaits.Kind != lower.TriggerChange {
 			continue
 		}
 		if poll.condition[trans] && !e.changeFired[e.transID(trans)] && poll.guard[trans] {
@@ -467,7 +467,7 @@ func (p *changePoll) wait(trans *lower.Transition, state, reason string) {
 		return
 	}
 	p.waited[trans] = true
-	p.waits = append(p.waits, changeWait{state: state, trigger: triggerDescription(trans.Trigger), reason: reason})
+	p.waits = append(p.waits, changeWait{state: state, trigger: trans.Awaits.Text, reason: reason})
 }
 
 // PollChangeEvents re-tests the change conditions the active configuration
@@ -499,7 +499,7 @@ func (e *StateExecutor) WatchesChangeCondition() bool {
 	for _, leaf := range e.activeLeaves() {
 		for _, source := range e.getParentChain(leaf) {
 			for _, trans := range e.transitionsFrom(program.StateVertex(source)) {
-				if _, ok := trans.Trigger.(*ast.ChangeEvent); ok {
+				if trans.Awaits.Kind == lower.TriggerChange {
 					return true
 				}
 			}

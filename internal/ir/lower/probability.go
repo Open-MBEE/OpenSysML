@@ -337,6 +337,67 @@ func TriggerName(trigger ast.Node) string {
 	}
 }
 
+// TriggerKind is the kind of event an accept or a transition waits for.
+type TriggerKind uint8
+
+const (
+	// TriggerNone is no event: a completion transition, an accept taking a message.
+	TriggerNone TriggerKind = iota
+	TriggerAccept
+	TriggerCall
+	TriggerChange
+	TriggerAfter
+	TriggerAt
+	// TriggerOther is a trigger written as none of these, which no run executes.
+	TriggerOther
+)
+
+// Timed reports a trigger waiting for the clock, relative or absolute.
+func (k TriggerKind) Timed() bool { return k == TriggerAfter || k == TriggerAt }
+
+// Awaited is what an accept or a transition waits for, as a run asks it of the record.
+type Awaited struct {
+	Kind TriggerKind
+	// Name names the event as a trace does (`accept Ping`, `time`), "" for none.
+	Name string
+	// Text describes the event as it was written (`accept after delay`), for a diagnostic.
+	Text string
+}
+
+// awaitedOf describes the event trigger waits for.
+func awaitedOf(trigger ast.Node) Awaited {
+	awaited := Awaited{Name: TriggerName(trigger), Text: TriggerName(trigger)}
+	switch t := trigger.(type) {
+	case nil:
+	case *ast.AcceptEvent:
+		awaited.Kind = TriggerAccept
+	case *ast.CallEvent:
+		awaited.Kind = TriggerCall
+	case *ast.ChangeEvent:
+		awaited.Kind = TriggerChange
+		awaited.Text = joinWords("accept", "when", ast.SimpleName(t.Condition))
+	case *ast.TimeEvent:
+		awaited.Kind, awaited.Text = TriggerAfter, joinWords("accept", "after", ast.SimpleName(t.Duration))
+		if t.Absolute {
+			awaited.Kind, awaited.Text = TriggerAt, joinWords("accept", "at", ast.SimpleName(t.Duration))
+		}
+	default:
+		awaited.Kind = TriggerOther
+	}
+	return awaited
+}
+
+// joinWords joins the words of a description, dropping the ones that are empty.
+func joinWords(words ...string) string {
+	kept := make([]string, 0, len(words))
+	for _, w := range words {
+		if w != "" {
+			kept = append(kept, w)
+		}
+	}
+	return strings.Join(kept, " ")
+}
+
 // orAnyName names a type or operation, or reports that any is accepted.
 func orAnyName(name string) string {
 	if name == "" {

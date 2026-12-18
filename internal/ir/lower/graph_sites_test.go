@@ -220,6 +220,60 @@ func TestTriggerWrittenNamesWhatAnAcceptSubsets(t *testing.T) {
 	}
 }
 
+// TestAwaitsStatesTheKindOfEventATriggerIs pins the kind, trace name and description a
+// transition and an accept carry of the event they wait for.
+func TestAwaitsStatesTheKindOfEventATriggerIs(t *testing.T) {
+	graph, err := ToStateGraph(stateDefinitionIn(t, `
+		state def Machine {
+			attribute delay; attribute hot; attribute def Ping;
+			entry; then a;
+			state a; state b; state c; state d; state e; state f; state g;
+			transition first a accept Ping then b;
+			transition first b accept after delay then c;
+			transition first c accept at delay then d;
+			transition first d accept when hot then e;
+			transition first e accept after 5 then f;
+			transition first f then g;
+		}
+	`), nil)
+	if err != nil {
+		t.Fatalf("ToStateGraph: %v", err)
+	}
+	want := map[string]Awaited{
+		"a": {TriggerAccept, "accept Ping", "accept Ping"},
+		"b": {TriggerAfter, "time", "accept after delay"},
+		"c": {TriggerAt, "time", "accept at delay"},
+		"d": {TriggerChange, "change", "accept when hot"},
+		"e": {TriggerAfter, "time", "accept after"},
+		"f": {},
+	}
+	for _, id := range graph.StateIDs() {
+		name := graph.Origins[id].Name
+		for _, trans := range graph.TransitionsOf(program.StateVertex(id)) {
+			if trans.Awaits != want[name] || (trans.Trigger == nil) != (trans.Awaits.Kind == TriggerNone) {
+				t.Errorf("out of %s the transition awaits %+v, want %+v", name, trans.Awaits, want[name])
+			}
+			delete(want, name)
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("no transition was checked out of %v", want)
+	}
+	if !TriggerAfter.Timed() || !TriggerAt.Timed() || TriggerChange.Timed() || TriggerNone.Timed() {
+		t.Error("Timed is of the two clock triggers alone")
+	}
+	flow := identityActionGraph(t, sitesSource)
+	for _, id := range flow.NodeIDs() {
+		if accept, ok := flow.AcceptOf(id); ok && flow.Origins[id].Name == "wait" {
+			if accept.Awaits != (Awaited{TriggerAfter, "time", "accept after n"}) {
+				t.Errorf("the timed accept awaits %+v", accept.Awaits)
+			}
+			return
+		}
+	}
+	t.Error("the flow has no timed accept wait")
+}
+
 // TestVertexSiteNamesTheVerticesOfAMachine pins what an export calls the states,
 // pseudostates and regions of a machine, by id.
 func TestVertexSiteNamesTheVerticesOfAMachine(t *testing.T) {

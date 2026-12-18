@@ -149,6 +149,8 @@ type Transition struct {
 	// OwnerID is Owner by id, 0 for the machine body.
 	OwnerID program.StateID
 	Trigger ast.Node // TimeEvent, ChangeEvent, SignalEvent, CallEvent, nil = completion
+	// Awaits is the kind of event Trigger is and how it is named.
+	Awaits Awaited
 	// TriggerExprID is the condition of a change trigger or the time of a timer, in
 	// the table of the machine; 0 for a trigger stating neither.
 	TriggerExprID program.ExprID
@@ -1629,6 +1631,7 @@ func lowerTransitionEdge(graph *StateGraph, edge *ast.TransitionEdge, owner ast.
 		target:    target,
 		owner:     graph.declaringState(owner),
 		Trigger:   edge.Trigger,
+		Awaits:    awaitedOf(edge.Trigger),
 		Accepted:  AcceptedNames(edge.Trigger),
 		guard:     edge.Guard,
 		Effect:    LowerBehaviors(edge.Effect, nil, scope, graph.resolver, graph.Exprs),
@@ -1689,6 +1692,7 @@ func lowerTransitionMember(graph *StateGraph, member *ast.TransitionMember, body
 		target:      target,
 		owner:       graph.declaringState(owner),
 		Trigger:     trigger,
+		Awaits:      awaitedOf(trigger),
 		Accepted:    AcceptedNames(trigger),
 		guard:       member.Guard,
 		Effect:      transitionEffects(member, bodyScope, graph.resolver, graph.Exprs),
