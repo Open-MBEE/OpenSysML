@@ -881,7 +881,7 @@ func (m *materializing) frameCells(
 			return m.dst.checkBodyDeclarationAs(state.scope, perf.describe, state.name, value)
 		}
 		var onDerived func(*Value) error
-		if perf.node == nil && perf.parent == nil {
+		if perf.decl() == nil && perf.parent == nil {
 			if owner, ok := perf.perfs.owner.(*ActionExecutor); ok {
 				cell := cells.cell(state.name)
 				onDerived = func(value *Value) error {

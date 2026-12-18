@@ -180,7 +180,7 @@ func (f *futureFootprints) tokenFuture(exec *ActionExecutor, t Token) lower.Foot
 	} else {
 		future = f.reach(graph, t.Location.ID)
 	}
-	for frame := t.frame; frame != nil && frame.node != nil; frame = frame.parent {
+	for frame := t.frame; frame != nil && frame.decl() != nil; frame = frame.parent {
 		flow := frame.flow
 		if flow == nil && frame.parent != nil {
 			flow = frame.parent.graph
@@ -188,7 +188,7 @@ func (f *futureFootprints) tokenFuture(exec *ActionExecutor, t Token) lower.Foot
 		if flow == nil {
 			flow = exec.graph
 		}
-		future = unionFootprints(future, f.reach(flow, refOf(flow, frame.node).ID))
+		future = unionFootprints(future, f.reach(flow, refOf(flow, frame.decl()).ID))
 	}
 	return future
 }

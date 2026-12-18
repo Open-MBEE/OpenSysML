@@ -799,6 +799,15 @@ rest, each a conversion over the id form in `debug_ids.go`) and three switches o
 declaration of any kind. A terminate action is still handed out as its usage, and the accessors
 of `state_graph_ids.go` still read the declaration behind an id inside `lower`.
 
+The action executor is part of the way. A performance (`actionFrame`) names what it performs by
+`NodeRef`, the flow and the id of its node in it, since a node belongs to its parent's flow or to
+the flow of a block under it and two flows number their nodes alike; the performance of a loop or
+branch body is of no node of any flow and keeps the body statement instead. A token's step asks
+its flow by id for what it does: the successions it may take and awaits, whether a pin is starved,
+whether it performs, how many times it repeats, where a flow starts. The declaration is still
+read for a node's features, callee, name and scope (`actionFrame.decl`), by the performances that
+are ongoing or pending under a terminate, and by the statements of a body.
+
 `docs/project/spec-compliance.md` does not move: no semantic rule changes. The documentation
 census (`make docs-counts`) is unaffected: step 8 does not rename the graph types, so
 `architecture.md` keeps naming `ActionGraph` and `StateGraph`. `design/action-executor.md` shows

@@ -82,7 +82,11 @@ type performanceOwner interface {
 
 // actionFrame is one performance: the action's own (node nil) or a nested node's.
 type actionFrame struct {
-	node  ast.Node
+	// at is the node of a flow the performance is of; block is the loop, branch or other
+	// body statement a block's performance is of, which no flow holds. Both are zero for
+	// the action's own.
+	at    NodeRef
+	block ast.Node
 	graph *lower.ActionGraph // the flow this performance runs, nil for a leaf node
 	// flow is the graph node is a node of: parent's own, or the flow of a block
 	// in a body parent runs (lower/block_graph.go). nil for the action's own.
@@ -204,7 +208,7 @@ type actionFrame struct {
 func (f *actionFrame) within() []NodeRef {
 	var chain []NodeRef
 	for ; f != nil; f = f.parent {
-		if f.node != nil && !f.body {
+		if f.decl() != nil && !f.body {
 			chain = append(chain, f.ref())
 		}
 	}
@@ -212,22 +216,19 @@ func (f *actionFrame) within() []NodeRef {
 	return chain
 }
 
-// flowOf is the flow the performance's node is a node of: its own flow field, else
-// the flow of the performance around it; nil for the action's own.
-func (f *actionFrame) flowOf() *lower.ActionGraph {
-	if f.flow != nil || f.parent == nil {
-		return f.flow
-	}
-	return f.parent.graph
-}
-
 // ref references the performance's node in the flow it is a node of; the zero
 // reference for the action's own.
 func (f *actionFrame) ref() NodeRef {
-	if f.node == nil {
-		return NodeRef{}
+	return f.at
+}
+
+// decl is the declaration the performance is of: its node's, or the body statement a
+// block's performance belongs to; nil for the action's own.
+func (f *actionFrame) decl() ast.Node {
+	if f.block != nil {
+		return f.block
 	}
-	return refOf(f.flowOf(), f.node)
+	return f.at.Node()
 }
 
 // refUnder references node among those a performance of f holds as its own (see
@@ -239,7 +240,7 @@ func (f *actionFrame) refUnder(node ast.Node) NodeRef {
 			return ref
 		}
 	case f.flow != nil:
-		if flow := lower.NestedFlow(f.flow, f.node, node); flow != nil {
+		if flow := lower.NestedFlow(f.flow, f.decl(), node); flow != nil {
 			return refOf(flow, node)
 		}
 	default:
@@ -533,7 +534,7 @@ func (e *performances) beginPerformance(
 	locals []map[string]Value, localCells []*bodyCells, localHeld []map[*symbols.Symbol]string, within *Instance,
 ) (*actionFrame, error) {
 	perf := &actionFrame{
-		node:        node,
+		at:          refOf(flow, node),
 		flow:        flow,
 		scope:       flow.ScopeOf(nodeID(flow, node)),
 		parent:      parent,
@@ -663,7 +664,7 @@ func (e *performances) seedPerformance(parent *actionFrame, flow *lower.ActionGr
 }
 
 func (e *performances) checkMergedTypedInputs(perf *actionFrame) error {
-	usage, ok := perf.node.(*ast.Usage)
+	usage, ok := perf.decl().(*ast.Usage)
 	if !ok || perf.step != nil {
 		return nil
 	}
@@ -692,7 +693,7 @@ func (e *performances) checkMergedTypedInputs(perf *actionFrame) error {
 // bindArguments writes the arguments a node passes its callee (`F(a = 3)`) to its pins,
 // evaluated in the caller's context: they stand over deliveries, bindings and defaults.
 func (e *performances) bindArguments(perf *actionFrame, activation int64) error {
-	usage, ok := perf.node.(*ast.Usage)
+	usage, ok := perf.decl().(*ast.Usage)
 	if !ok {
 		return nil
 	}
@@ -703,9 +704,9 @@ func (e *performances) bindArguments(perf *actionFrame, activation int64) error 
 	if !performs || inv.expr == nil || lower.IsCaseNode(usage) {
 		return nil
 	}
-	inv.step, _ = stepSymbol(perf.flow, perf.node)
+	inv.step, _ = stepSymbol(perf.flow, perf.decl())
 	inv.within = redefiningTypes(e.behavior, e.self)
-	scope := nodeScope(perf.flow, perf.node)
+	scope := nodeScope(perf.flow, perf.decl())
 	ec := e.evalContextAround(perf, scope)
 	ec.activation = activation
 	arguments, callee, err := invocationArguments(e.ctx, scope, inv, ec)
@@ -714,7 +715,7 @@ func (e *performances) bindArguments(perf *actionFrame, activation int64) error 
 	}
 	perf.callee = callee
 	// Settled, the node holds the pins of the action performed alone, its result among them.
-	pins, err := e.pinsOf(perf.flow, perf.node, inv, callee, []*symbols.Symbol{callee})
+	pins, err := e.pinsOf(perf.flow, perf.decl(), inv, callee, []*symbols.Symbol{callee})
 	if err != nil {
 		return err
 	}
@@ -770,7 +771,7 @@ func (e *performances) seedDeclaredValues(perf *actionFrame, exprs *lower.ExprTa
 			}
 		}
 		if err != nil {
-			return fmt.Errorf("eval %s of %s: %w", feature.Name, describeNode(perf.flow, perf.node), err)
+			return fmt.Errorf("eval %s of %s: %w", feature.Name, describeNode(perf.flow, perf.decl()), err)
 		}
 		if err := e.streamFrom(perf, perf.key(feature.Name), value); err != nil {
 			return err
@@ -805,8 +806,8 @@ func (e *performances) endPerformance(perf *actionFrame) error {
 	if err := e.bindOutputPins(perf); err != nil {
 		return err
 	}
-	if perf.node != nil {
-		e.markPerformance(perf.flow, perf.node, true)
+	if perf.decl() != nil {
+		e.markPerformance(perf.flow, perf.decl(), true)
 	}
 	e.endNodeOccurrence(perf)
 	return nil
@@ -940,18 +941,18 @@ func (f *actionFrame) describe() string {
 	switch {
 	case f.label != "":
 		return f.label
-	case f.node == nil:
+	case f.decl() == nil:
 		return "action"
 	}
-	return "action node " + ActionNodeName(f.node)
+	return "action node " + ActionNodeName(f.decl())
 }
 
 // path is the dotted path naming the performance from the action's own, "" for it.
 func (f *actionFrame) path() string {
-	if f.node == nil || f.parent == nil {
+	if f.decl() == nil || f.parent == nil {
 		return ""
 	}
-	name := ActionNodeName(f.node)
+	name := ActionNodeName(f.decl())
 	prefix := f.parent.path()
 	switch {
 	case name == "":
@@ -1009,7 +1010,7 @@ func (f *actionFrame) nodesNamed(name string) []NodeRef {
 	case f.graph != nil:
 		named = flowNodesNamed(f.graph, name)
 	case f.flow != nil:
-		named = usageRefsNamed(blockNodeRefs(f.flow.BodyOf(nodeID(f.flow, f.node))), name)
+		named = usageRefsNamed(blockNodeRefs(f.flow.BodyOf(f.at.ID)), name)
 	default:
 		named = usageRefsNamed(f.nodes, name)
 	}
@@ -1076,17 +1077,17 @@ func (f *actionFrame) repetitionSiblings() []*actionFrame {
 // repeatedStep reports whether the performance is one of a step declared to run
 // other than once: the shape a binding at its pins distributes over.
 func (f *actionFrame) repeatedStep() bool {
-	if f == nil || f.node == nil || f.flow == nil {
+	if f == nil || f.decl() == nil || f.flow == nil {
 		return false
 	}
 	var model *semantics.Model
 	if f.perfs != nil && f.perfs.ctx != nil {
 		model = f.perfs.ctx.Semantics()
 	}
-	if !f.flow.HasStepMultiplicity(f.node, model) {
+	if !f.flow.HasStepMultiplicity(f.decl(), model) {
 		return false
 	}
-	count, err := f.flow.StepCount(f.node, model)
+	count, err := f.flow.StepCount(f.decl(), model)
 	return err == nil && count != 1
 }
 
@@ -1118,7 +1119,7 @@ func (f *actionFrame) repeatedBindError(end boundEnd) error {
 	} else {
 		graph = &lower.ActionGraph{}
 	}
-	return fmt.Errorf("%w: %w", errActionStepMultiplicity, graph.StepError(f.node, model,
+	return fmt.Errorf("%w: %w", errActionStepMultiplicity, graph.StepError(f.decl(), model,
 		lower.StepMultiplicityUnsupportedCode,
 		"a binding distributes a multi-valued end over the performances in an assignment the model leaves open", end.Decl))
 }
@@ -1128,14 +1129,14 @@ func (f *actionFrame) repeatedBindError(end boundEnd) error {
 // ended is the error a read of a step not yet performed gives.
 func (f *actionFrame) repeatedPin(name string) (Value, error) {
 	siblings := f.repetitionSiblings()
-	if state := f.parent.repeats[f.repetitionGroup]; state != nil && state.node == f.node && state.remaining > 0 {
+	if state := f.parent.repeats[f.repetitionGroup]; state != nil && state.node == f.decl() && state.remaining > 0 {
 		return Value{}, fmt.Errorf("%w: action node %s has not been performed yet",
-			errNodeNotPerformed, ActionNodeName(f.node))
+			errNodeNotPerformed, ActionNodeName(f.decl()))
 	}
 	for _, perf := range siblings {
 		if !perf.ended {
 			return Value{}, fmt.Errorf("%w: action node %s has not been performed yet",
-				errNodeNotPerformed, ActionNodeName(f.node))
+				errNodeNotPerformed, ActionNodeName(f.decl()))
 		}
 	}
 	values := make([]Value, 0, len(siblings))
@@ -1297,7 +1298,7 @@ func (e *performances) takeDeliveries(f *actionFrame, node NodeRef, perf *action
 	nested := f.nested[node]
 	delete(f.nested, node)
 	for _, d := range nested {
-		if err := e.deliver(perf, lower.NestedFlow(perf.flow, perf.node, d.path[0]), d.path[0], d.path[1:], d.pin, d.value); err != nil {
+		if err := e.deliver(perf, lower.NestedFlow(perf.flow, perf.decl(), d.path[0]), d.path[0], d.path[1:], d.pin, d.value); err != nil {
 			return err
 		}
 	}
@@ -1375,7 +1376,7 @@ func (e *performances) streamFrom(f *actionFrame, pin string, value Value) error
 	}
 	e.ctx.streaming[key] = true
 	defer delete(e.ctx.streaming, key)
-	for _, flow := range f.flow.FlowsOf(nodeID(f.flow, f.node)) {
+	for _, flow := range f.flow.FlowsOf(f.at.ID) {
 		if flow.Kind != lower.FlowStreaming || f.key(flow.SourcePin) != pin {
 			continue
 		}
@@ -1383,7 +1384,7 @@ func (e *performances) streamFrom(f *actionFrame, pin string, value Value) error
 			f.streamed = make(map[string]bool)
 		}
 		f.streamed[flow.SourcePin] = true
-		if err := e.streamFlow(f.parent, f.flow, f.node, f, flow, value); err != nil {
+		if err := e.streamFlow(f.parent, f.flow, f.decl(), f, flow, value); err != nil {
 			return err
 		}
 	}
@@ -1956,11 +1957,11 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 	root := perf
 	for anc := perf; anc.parent != nil; anc = anc.parent {
 		for _, binding := range anc.flow.Bindings {
-			if binding.Node == anc.node && slices.Equal(binding.Path, path) {
+			if binding.Node == anc.decl() && slices.Equal(binding.Path, path) {
 				at = append(at, boundEnd{PinBinding: binding, at: anc, exprs: anc.flow.Exprs})
 			}
 		}
-		path = append([]ast.Node{anc.node}, path...)
+		path = append([]ast.Node{anc.decl()}, path...)
 		root = anc.parent
 	}
 	// The performer's bindings through the performed feature hold as the root's own.
@@ -1988,7 +1989,7 @@ func (e *performances) boundPin(perf *actionFrame, end boundEnd) (ast.FeatureDir
 // performance's own pin. The end runs down through the performances between end.at and
 // perf as far as it names their nodes, so it keeps to perf's own run of each, not the latest.
 func otherEnd(perf *actionFrame, end boundEnd) (holder *actionFrame, node ast.Node, path []ast.Node) {
-	if end.OtherNode != end.at.node {
+	if end.OtherNode != end.at.decl() {
 		if end.at.parent == nil {
 			return end.at, end.OtherNode, end.OtherPath // a performer's binding between two nodes of the root
 		}
@@ -1997,7 +1998,7 @@ func otherEnd(perf *actionFrame, end boundEnd) (holder *actionFrame, node ast.No
 	holder, path = end.at, end.OtherPath
 	for len(path) > 0 {
 		next := childToward(holder, perf)
-		if next == nil || next.node != path[0] {
+		if next == nil || next.decl() != path[0] {
 			break
 		}
 		holder, path = next, path[1:]
@@ -2050,7 +2051,7 @@ func (e *performances) writeOtherEnd(perf *actionFrame, end boundEnd, value Valu
 	if holder.parent == nil {
 		flow = holder.graph // the root's own nodes, named by a performer's binding
 	} else if holder != end.at.parent {
-		flow = lower.NestedFlow(holder.flow, holder.node, node)
+		flow = lower.NestedFlow(holder.flow, holder.decl(), node)
 		if flow == nil {
 			return fmt.Errorf("%w: %s holds no nested action %s", errNodePin, holder.describe(), ActionNodeName(node))
 		}
@@ -2206,7 +2207,7 @@ func (e *performances) performInvocation(perf *actionFrame, inv actionInvocation
 // beginInvocation starts the action a node names as a subperformance of perf,
 // its inputs bound from the node's pins, and returns it to be run to completion.
 func (e *performances) beginInvocation(perf *actionFrame, inv actionInvocation) (*calleeFrame, error) {
-	inv.step, _ = stepSymbol(perf.flow, perf.node)
+	inv.step, _ = stepSymbol(perf.flow, perf.decl())
 	inv.within = redefiningTypes(e.behavior, e.self)
 	sym := perf.step
 	if sym == nil {
@@ -2214,7 +2215,7 @@ func (e *performances) beginInvocation(perf *actionFrame, inv actionInvocation) 
 	}
 	if sym == nil {
 		var err error
-		if sym, err = resolveActionSymbol(e.ctx, nodeScope(perf.flow, perf.node), inv); err != nil {
+		if sym, err = resolveActionSymbol(e.ctx, nodeScope(perf.flow, perf.decl()), inv); err != nil {
 			return nil, err
 		}
 	}
@@ -2240,7 +2241,7 @@ func (e *performances) beginInvocation(perf *actionFrame, inv actionInvocation) 
 	}
 	performer := e.self
 	if inv.chain != nil {
-		ec := e.evalContextAround(perf, nodeScope(perf.flow, perf.node))
+		ec := e.evalContextAround(perf, nodeScope(perf.flow, perf.decl()))
 		defer ec.beginStep()()
 		if performer, err = e.ctx.performerOf(ec, inv, e.self); err != nil {
 			return nil, err
