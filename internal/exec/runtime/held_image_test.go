@@ -1041,7 +1041,7 @@ func TestHeldImageCarriesNestedUnorderedRepeatedActionBarriers(t *testing.T) {
 func repetitionsForNode(frame *actionFrame, node ast.Node) []*stepRepetition {
 	var found []*stepRepetition
 	for _, state := range frame.repeats {
-		if state.node == node {
+		if state.at.Node() == node {
 			found = append(found, state)
 		}
 	}

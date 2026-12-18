@@ -76,7 +76,7 @@ func (e *performances) performCase(perf *actionFrame) error {
 		f = &caseStepFrame{endStep: endStep}
 		if f.start, f.run, err = e.ctx.beginCalcUsage(reader, sym); err != nil {
 			endStep()
-			return fmt.Errorf("%s: %w", describeNode(perf.flow, perf.decl()), err)
+			return fmt.Errorf("%s: %w", perf.at.describe(), err)
 		}
 	}
 	if f.run == nil {
@@ -88,7 +88,7 @@ func (e *performances) performCase(perf *actionFrame) error {
 		}
 		if err != nil {
 			f.endStep()
-			return fmt.Errorf("%s: %w", describeNode(perf.flow, perf.decl()), err)
+			return fmt.Errorf("%s: %w", perf.at.describe(), err)
 		}
 		f.run = run
 	}
@@ -96,7 +96,7 @@ func (e *performances) performCase(perf *actionFrame) error {
 	run := f.run
 	outputs, err := run.outputValues(e.ctx)
 	if err != nil {
-		return fmt.Errorf("%s: %w", describeNode(perf.flow, perf.decl()), err)
+		return fmt.Errorf("%s: %w", perf.at.describe(), err)
 	}
 	for _, out := range outputs {
 		perf.features[out.Name] = ast.DirOut

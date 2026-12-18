@@ -5,7 +5,6 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 type stepMultiplicityKey struct {
@@ -21,7 +20,7 @@ type stepMultiplicityResult struct {
 type repetitionGroupID int64
 
 type stepRepetition struct {
-	node      ast.Node
+	at        NodeRef
 	remaining int64
 	live      []*actionFrame
 }
@@ -51,7 +50,7 @@ func (e *ActionExecutor) stepMultiplicity(graph *lower.ActionGraph, node program
 	return count, err
 }
 
-func (e *ActionExecutor) splitRepeatedStep(tokenIdx int, count int64, node ast.Node) error {
+func (e *ActionExecutor) splitRepeatedStep(tokenIdx int, count int64) error {
 	if count > e.ctx.maxActionSteps || count > int64(int(^uint(0)>>1)) {
 		return budgetExceeded(ErrActionStepLimitExceeded,
 			fmt.Sprintf("execution exceeded max steps (%d steps; raise %s to allow more), possible infinite loop",
@@ -67,7 +66,7 @@ func (e *ActionExecutor) splitRepeatedStep(tokenIdx int, count int64, node ast.N
 	if frame.repeats == nil {
 		frame.repeats = make(map[repetitionGroupID]*stepRepetition)
 	}
-	frame.repeats[group] = &stepRepetition{node: node, remaining: count}
+	frame.repeats[group] = &stepRepetition{at: token.Location, remaining: count}
 	for repetition := int64(1); repetition <= count; repetition++ {
 		if repetition == 1 {
 			e.tokens[tokenIdx].repetition = repetition

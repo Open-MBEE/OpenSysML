@@ -82,7 +82,7 @@ type imagedBodyCell struct {
 }
 
 type imagedRepetition struct {
-	node      ast.Node
+	at        NodeRef
 	remaining int64
 	live      []int
 }
@@ -294,7 +294,7 @@ func (t *imaging) frame(perf *actionFrame, at func(*actionFrame) int) (imagedFra
 	if perf.repeats != nil {
 		f.repeats = make(map[repetitionGroupID]imagedRepetition, len(perf.repeats))
 		for group, state := range perf.repeats {
-			repeated := imagedRepetition{node: state.node, remaining: state.remaining, live: make([]int, 0, len(state.live))}
+			repeated := imagedRepetition{at: state.at, remaining: state.remaining, live: make([]int, 0, len(state.live))}
 			for _, live := range state.live {
 				repeated.live = append(repeated.live, at(live))
 			}
@@ -739,7 +739,7 @@ func (m *materializing) frame(perf *actionFrame, img imagedFrame, frameAt func(i
 	if img.repeats != nil {
 		perf.repeats = make(map[repetitionGroupID]*stepRepetition, len(img.repeats))
 		for group, repeated := range img.repeats {
-			state := &stepRepetition{node: repeated.node, remaining: repeated.remaining, live: make([]*actionFrame, 0, len(repeated.live))}
+			state := &stepRepetition{at: repeated.at, remaining: repeated.remaining, live: make([]*actionFrame, 0, len(repeated.live))}
 			for _, at := range repeated.live {
 				state.live = append(state.live, frameAt(at))
 			}

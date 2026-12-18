@@ -229,8 +229,8 @@ func (s *stateSpeller) labelRepetitionGroups() map[repetitionGroupID]string {
 				}
 			}
 			sort.Strings(tokens)
-			base := s.frameLabel(owner) + " repeat " + s.node(owner.graph, state.node)
-			descriptor := nodeKey(state.node) + "|" + strconv.FormatInt(state.remaining, 10) +
+			base := s.frameLabel(owner) + " repeat " + s.node(owner.graph, state.at.Node())
+			descriptor := nodeKey(state.at.Node()) + "|" + strconv.FormatInt(state.remaining, 10) +
 				"|" + strings.Join(live, ",") + "|" + strings.Join(tokens, ",")
 			groups = append(groups, repetitionGroupSpelling{id: id, base: base, descriptor: descriptor})
 		}
