@@ -124,6 +124,13 @@ func TestActionFlowViewNamespaceSuccessionForms(t *testing.T) {
     }
     part rig : Rig;
     succession first rig.c then rig.a;
+    part def Host {
+        part inner : Rig;
+        action last;
+        then inner.a;
+        first inner.b then last;
+    }
+    view w : ActionFlowView { expose Rig::**; expose Host::last; }
     view v : ActionFlowView { expose Rig::**; }
 }
 `
@@ -131,5 +138,8 @@ func TestActionFlowViewNamespaceSuccessionForms(t *testing.T) {
 	rendering := renderSource(t, "M::v", model)
 	if got := successionsOf(t, rendering); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("successions = %q, want %q (notices %v)", got, want, rendering.Notices)
+	}
+	if got := successionsOf(t, renderSource(t, "M::w", model)); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Errorf("successions with chained ends exposed = %q, want %q", got, want)
 	}
 }

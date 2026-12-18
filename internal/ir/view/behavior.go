@@ -851,16 +851,28 @@ func (r *Renderer) namespaceSuccessionEdge(view, succession *symbols.Symbol, roo
 
 // chainedSuccessionEnd reports whether an end of the succession decl is written as a feature chain.
 func chainedSuccessionEnd(decl ast.Node) bool {
-	usage, ok := decl.(*ast.Usage)
-	if !ok {
-		return false
-	}
-	for _, end := range usage.ConnectorEnds {
-		if _, chain := end.AttachedTarget().(*ast.FeatureChainExpr); chain {
-			return true
+	switch n := decl.(type) {
+	case *ast.Usage:
+		for _, end := range n.ConnectorEnds {
+			switch target := end.AttachedTarget().(type) {
+			case *ast.FeatureChainExpr:
+				return true
+			case *ast.QualifiedName:
+				if ast.QualifiedNameHasChain(target) {
+					return true
+				}
+			}
 		}
+	case *ast.InitialNode:
+		return chainedName(n.First) || chainedName(n.Successor)
+	case *ast.SuccessionEdge:
+		return chainedName(n.Source) || chainedName(n.Target)
 	}
 	return false
+}
+
+func chainedName(name *ast.QualifiedName) bool {
+	return name != nil && ast.QualifiedNameHasChain(name)
 }
 
 // drawnActionUsage reports whether the kind is a usage an action rendering
