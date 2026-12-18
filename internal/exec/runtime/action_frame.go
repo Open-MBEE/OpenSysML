@@ -82,9 +82,8 @@ type performanceOwner interface {
 
 // actionFrame is one performance: the action's own (node nil) or a nested node's.
 type actionFrame struct {
-	// at is the node of a flow the performance is of; block is the loop, branch or other
-	// body statement a block's performance is of, which no flow holds. Both are zero for
-	// the action's own.
+	// at is the node of a flow the performance is of, block the body statement a block's
+	// performance is of, which no flow holds; both are zero for the action's own.
 	at    NodeRef
 	block ast.Node
 	graph *lower.ActionGraph // the flow this performance runs, nil for a leaf node
