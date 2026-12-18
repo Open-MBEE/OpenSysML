@@ -1,1 +1,0 @@
-- `go.mod` and `tools/go.mod` require `github.com/Open-MBEE/OpenSysML-Extensions-Library` at the tagged release `v1.1.0` in place of a commit pseudo-version. The bundled library text is unchanged.
