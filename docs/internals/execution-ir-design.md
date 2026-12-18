@@ -831,10 +831,13 @@ record's scope through one reference per record, which it builds and keeps
 (`Context.triggerType`). A
 sealed machine numbers its entry, do, exit and terminate behaviors and the effects of its
 transitions (`StateBehavior.ID`, a `program.BehaviorID`) and keeps their footprints by that
-number. The order a body's statements may run in is remembered per model under the lowered
-list itself (its first statement and length), not under the declarations of its owner and
-first statement: a model lowers a body once (`Model.actionGraph`, `stateGraph`, `nodeFlow`),
-so the list is a stable name for it. The
+number. The order a body's statements may run in is named by the lowered list itself (its
+first statement and length), not by the declarations of its owner and first statement: a model
+lowers a body once (`Model.actionGraph`, `stateGraph`, `nodeFlow`), so the list is a stable
+name for it. An action's flow holds the orders of the lists a node's performance runs
+(`ActionGraph.HostedOrder`): it walks the node's body once, through its blocks, branches and
+loops, and the interpreter asks the flow rather than working an order out. A state behavior's
+are still remembered per model (`Model.statementOrder`). The
 accessors of `lower` that answer from a handle (`ActionEdge.GuardAt`, `DeclScope`) and the
 symbols and scopes the records point to are the two steps after that.
 

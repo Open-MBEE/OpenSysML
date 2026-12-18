@@ -54,19 +54,6 @@ type throughBinding struct {
 	on *Instance
 }
 
-// statementOrder is the order of stmts, statements of node's body in graph or of a
-// block within it, computed once per model.
-func (e *performances) statementOrder(graph *lower.ActionGraph, node ast.Node, stmts []lower.Statement) *lower.StatementOrder {
-	return e.ctx.model.statementOrder(stmts, func() *lower.StatementOrder {
-		if graph != nil {
-			if order := graph.StatementOrderOf(nodeID(graph, node)); order != nil {
-				return order
-			}
-		}
-		return lower.BodyStatementOrder(graph, node, stmts)
-	})
-}
-
 // performanceOwner is the behavior whose nodes perform — an action executor or a state
 // behavior (state_statements.go): what its root holds, what is around it, how a node's flow runs.
 type performanceOwner interface {

@@ -110,9 +110,9 @@ type Model struct {
 	// footprints memoizes what an expression reads, by scope and expression: a
 	// loop re-reads its condition and a branch its guard on every pass.
 	footprints map[footprintKey]lower.Footprint
-	// orders memoizes the order of a body's or a block's statements by the lowered
-	// list they are, and stamped a statement's footprint stamped for one performed node
-	// (actionStmtHost.statementFootprint): every execution of a body reads both.
+	// orders memoizes the order of a state behavior's statements by the lowered list they
+	// are (an action's flow holds its own), and stamped a statement's footprint stamped for
+	// one performed node (actionStmtHost.statementFootprint): every execution reads both.
 	orders  map[orderKey]*lower.StatementOrder
 	stamped map[stampedFootprint]lower.Footprint
 
