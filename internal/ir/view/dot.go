@@ -2559,7 +2559,7 @@ func (w *dotWriter) clusterBox(node *Node) nodeBox {
 	box := nodeBox{low: corner, high: corner}
 	if members := w.membersBox(node); members != nil {
 		box = box.union(*members)
-		// The title is written from the stated corner, so the box grows away from it.
+		// The title is written from the stated corner, which stays put: the box grows away from it.
 		if width, _ := w.titleExtent(node); box.high.X-box.low.X < width {
 			box.high.X = box.low.X + width
 		}
@@ -2584,13 +2584,26 @@ func (w *dotWriter) spreadAlongSide(id string) bool {
 	return ok
 }
 
-// titledBox is the box of a cluster nothing places but its members: the box round them, widened
-// evenly to its title's width.
+// titledBox is the box of a cluster nothing places but its members: the box round them, with its title's
+// height above them as far as no node outside the cluster is drawn there, widened evenly to its title's width.
 func (w *dotWriter) titledBox(node *Node) *nodeBox {
 	box := w.membersBox(node)
 	if box == nil {
 		return nil
 	}
+	_, height := w.titleExtent(node)
+	top := box.low.Y - height
+	for id, other := range w.boxes {
+		drawn := w.nodes.nodes[id]
+		if drawn == nil || len(drawn.Children) > 0 && !w.tree || w.nodes.within(node.ID, id) ||
+			other.high.X <= box.low.X || other.low.X >= box.high.X {
+			continue
+		}
+		if other.low.Y < box.low.Y && other.high.Y > top {
+			top = min(other.high.Y, box.low.Y)
+		}
+	}
+	box.low.Y = top
 	if width, _ := w.titleExtent(node); box.high.X-box.low.X < width {
 		centre := box.centre().X
 		box.low.X, box.high.X = centre-width/2, centre+width/2
@@ -2598,17 +2611,16 @@ func (w *dotWriter) titledBox(node *Node) *nodeBox {
 	return box
 }
 
-// membersBox is the box a margin round a cluster's placed members, its title's height above them and
-// a member spread along a side on the border; nil while no member has a box with an extent.
+// membersBox is the box a margin round a cluster's placed members, a member spread along a side on
+// the border; nil while no member has a box with an extent.
 func (w *dotWriter) membersBox(node *Node) *nodeBox {
 	var box *nodeBox
-	_, titleHeight := w.titleExtent(node)
 	for _, child := range node.Children {
 		member, ok := w.boxes[child.ID]
 		if !ok || !w.placement.extent[child.ID] {
 			continue
 		}
-		grown := nodeBox{low: Point{X: member.low.X - dotClusterMargin, Y: member.low.Y - dotClusterMargin - titleHeight},
+		grown := nodeBox{low: Point{X: member.low.X - dotClusterMargin, Y: member.low.Y - dotClusterMargin},
 			high: Point{X: member.high.X + dotClusterMargin, Y: member.high.Y + dotClusterMargin}}
 		if side, ok := w.spread[child.ID]; ok {
 			switch side {

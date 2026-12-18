@@ -114,6 +114,38 @@ func TestDOTNestedPlacedClustersKeepTheirBoxes(t *testing.T) {
 	}
 }
 
+// A cluster boxed round its members takes no room for its title where a node outside it is drawn.
+func TestDOTClusterTitleRoomStopsAtANodeOutside(t *testing.T) {
+	sized := func(x, y, height float64) *Geometry {
+		return &Geometry{X: x, Y: y, Width: 80, Height: height, HasSize: true}
+	}
+	rendering := &Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{
+		{ID: "above", Kind: "part", Name: "above", Geometry: sized(100, 62, 30)},
+		{ID: "c", Kind: "part", Name: "c", Children: []*Node{{ID: "m", Kind: "part", Name: "m", Geometry: sized(100, 100, 40)}}},
+		{ID: "free", Kind: "part", Name: "free", Children: []*Node{{ID: "f", Kind: "part", Name: "f", Geometry: sized(400, 100, 40)}}},
+	}}
+	dot, err := rendering.DOT()
+	if err != nil {
+		t.Fatalf("DOT: %v", err)
+	}
+	tops, current := map[string]float64{}, ""
+	for _, line := range strings.Split(dot, "\n") {
+		if m := nestedCluster.FindStringSubmatch(line); m != nil {
+			current = m[2]
+		}
+		if m := nestedBB.FindStringSubmatch(line); m != nil {
+			tops[current] = -graphvizBox(t, m[1:]).high.Y
+		}
+	}
+	// The member's top less the cluster margin is the bottom of the node above.
+	if top, ok := tops["c"]; !ok || top != 92 {
+		t.Errorf("the cluster of c reaches up to %v, not to the node above it at 92:\n%s", top, dot)
+	}
+	if top, ok := tops["free"]; !ok || top > 92-24 {
+		t.Errorf("the cluster of free reaches up to %v, leaving its title less than 24 points:\n%s", top, dot)
+	}
+}
+
 // Graphviz draws every cluster of the nested drawing in its stated box, its title clear of what
 // is inside it, both under neato -n and as `dot -Tpng` runs it: layout=neato with no -n.
 func TestDOTNestedPlacedClustersWithInstalledDot(t *testing.T) {

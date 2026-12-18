@@ -737,9 +737,9 @@ digraph "Pinned::view" {
     label=<<font point-size="10"><i>«part def»</i></font><br/><b>Other</b>>;
     color=black;
     penwidth=0.5;
-    bb="300,45,372,127";
-    "n3" [shape=point, style=invis, width=0, height=0, label="", pos="336,86!", pin=true];
-    "n3:corner0" [shape=point, style=invis, width=0, height=0, label="", pos="300,127!", pin=true];
+    bb="300,45,372,100";
+    "n3" [shape=point, style=invis, width=0, height=0, label="", pos="336,72.5!", pin=true];
+    "n3:corner0" [shape=point, style=invis, width=0, height=0, label="", pos="300,100!", pin=true];
     "n3:corner1" [shape=point, style=invis, width=0, height=0, label="", pos="372,45!", pin=true];
     "n4" [style="rounded,filled", label=<<font point-size="10"><i>«port»</i></font><br/><b>p</b>>, pos="337,71.5!", pin=true, width=0.75, height=0.5138888888888888];
   }
