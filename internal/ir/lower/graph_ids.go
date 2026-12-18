@@ -51,6 +51,17 @@ func (g *ActionGraph) withBindingIDs(binding PinBinding) PinBinding {
 	return binding
 }
 
+// ends is the table of the graph's binding ends at a node's pin, nil for a graph with no table.
+func (g *ActionGraph) ends() *ExprTable {
+	if g.Exprs == nil {
+		return nil
+	}
+	if g.Ends == nil {
+		g.Ends = NewExprTable(g.resolver)
+	}
+	return g.Ends
+}
+
 // nodeIDs maps nodes of the graph to their ids, in order.
 func (g *ActionGraph) nodeIDs(nodes []ast.Node) []program.NodeID {
 	if len(nodes) == 0 {

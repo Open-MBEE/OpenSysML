@@ -1556,9 +1556,9 @@ func TestToActionGraphInheritedPinConnections(t *testing.T) {
 	}
 	for i, w := range want {
 		got := graph.Bindings[i]
-		if got.Node != w.node || got.Pin != w.pin || FeaturePath(got.Other) != w.other {
+		if got.Node != w.node || got.Pin != w.pin || FeaturePath(got.other) != w.other {
 			t.Errorf("binding %d = %s.%s = %s, want %s.%s = %s",
-				i, getNodeName(got.Node), got.Pin, FeaturePath(got.Other), getNodeName(w.node), w.pin, w.other)
+				i, getNodeName(got.Node), got.Pin, FeaturePath(got.other), getNodeName(w.node), w.pin, w.other)
 		}
 		if w.scope == nil || got.Scope != w.scope {
 			t.Errorf("binding %d is scoped to %s, want its declaring action's body", i, scopeName(got.Scope))
@@ -1665,7 +1665,7 @@ func TestToActionGraphInheritedPinConnectionsFollowDeclarationIdentity(t *testin
 		baseBody := scope.Parent().ChildFor(actionDefinition(t, root, "Base"))
 		src := actionMember(t, root, "Base", "src")
 		if len(graph.Bindings) != 3 || graph.Bindings[0].Node != redefining || graph.Bindings[0].Pin != "a" ||
-			FeaturePath(graph.Bindings[0].Other) != "x" || graph.Bindings[0].Scope != baseBody ||
+			FeaturePath(graph.Bindings[0].other) != "x" || graph.Bindings[0].Scope != baseBody ||
 			graph.Bindings[1].Node != fin || graph.Bindings[1].OtherNode != src ||
 			graph.Bindings[2].Node != src || graph.Bindings[2].OtherNode != fin {
 			t.Errorf("%s: bindings = %+v, want x at %s.a in Base's scope, then fin.n = src.n at both inherited ends", tc.action, graph.Bindings, tc.node)

@@ -289,10 +289,22 @@ type boundEnd struct {
 	lower.PinBinding
 	at *actionFrame
 	// exprs is the table the ids of the binding index: that of the flow it was lowered for.
-	exprs *lower.ExprTable
+	// ends is the table holding an other end at a node's pin.
+	exprs, ends *lower.ExprTable
 	// on is the object whose binding reaches through the performed feature to this
 	// pin, on which a name at the other end is read and written; nil for a flow's own.
 	on *Instance
+}
+
+// other is the other end as written, from the table the binding's ids index.
+func (b boundEnd) other() ast.Node { return otherEndTree(b.PinBinding, b.exprs, b.ends) }
+
+// otherEndTree is the other end of binding as written: in ends at a node's pin, else in exprs.
+func otherEndTree(binding lower.PinBinding, exprs, ends *lower.ExprTable) ast.Node {
+	if binding.OtherEndID != 0 {
+		return treeOf(ends, binding.OtherEndID)
+	}
+	return treeOf(exprs, binding.OtherID)
 }
 
 // pinText renders the bound end as written: the node path and the pin.
@@ -1764,8 +1776,8 @@ func (e *performances) bindInputPins(perf *actionFrame, activation int64) error 
 			if held := perf.data[perf.key(end.Pin)]; !e.ctx.equalValues(held, value) {
 				return &bindingConflictError{
 					Target:     end.pinText(),
-					Left:       bindingEndText(earlier.Other),
-					Right:      bindingEndText(end.Other),
+					Left:       bindingEndText(earlier.other()),
+					Right:      bindingEndText(end.other()),
 					LeftValue:  held,
 					RightValue: value,
 				}
@@ -1822,7 +1834,7 @@ func (e *performances) bindOutputPins(perf *actionFrame) error {
 				}
 				return &bindingConflictError{
 					Target:     end.pinText(),
-					Left:       bindingEndText(end.Other),
+					Left:       bindingEndText(end.other()),
 					Right:      end.pinText(),
 					LeftValue:  other,
 					RightValue: value,
@@ -1855,7 +1867,7 @@ func boundEndError(end boundEnd, err error) error {
 	if err == nil {
 		return nil
 	}
-	return fmt.Errorf("%w: %s is bound to %s: %w", errBindingEnd, end.pinText(), bindingEndText(end.Other), err)
+	return fmt.Errorf("%w: %s is bound to %s: %w", errBindingEnd, end.pinText(), bindingEndText(end.other()), err)
 }
 
 // outputPinValue is the value a pin of direction dir carries to the other end of
@@ -1870,7 +1882,7 @@ func (e *performances) outputPinValue(perf *actionFrame, end boundEnd, dir ast.F
 		if !ok {
 			if !perf.admitsNoValueAt(end.Pin) {
 				return Value{}, false, fmt.Errorf("%w: %s produced no value at %s to bind %s to",
-					errBindingEnd, perf.describe(), end.Pin, bindingEndText(end.Other))
+					errBindingEnd, perf.describe(), end.Pin, bindingEndText(end.other()))
 			}
 			value = sequenceOf(nil) // the binding holds the other end to the same absence
 		}
@@ -1915,13 +1927,13 @@ func (e *performances) writeQualifiedEnd(end boundEnd, value Value) error {
 // writeNamedEnd writes value to the feature the simple name at the other end
 // denotes on an enclosing action.
 func (e *performances) writeNamedEnd(end boundEnd, value Value) error {
-	name := simpleEndName(end.Other)
+	name := simpleEndName(end.other())
 	if name == "" {
 		if end.FromValue {
 			return nil // a qualified value (`Mode::idle`) initialized the pin, and holds nothing
 		}
 		return fmt.Errorf("%w: %s is bound to %s, which names no feature to hold its value",
-			errBindingEnd, end.pinText(), bindingEndText(end.Other))
+			errBindingEnd, end.pinText(), bindingEndText(end.other()))
 	}
 	if end.on != nil {
 		if err := end.on.BindFeatureValue(e.ctx, name, value); err != nil {
@@ -1957,7 +1969,7 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 	for anc := perf; anc.parent != nil; anc = anc.parent {
 		for _, binding := range anc.flow.Bindings {
 			if binding.Node == anc.decl() && slices.Equal(binding.Path, path) {
-				at = append(at, boundEnd{PinBinding: binding, at: anc, exprs: anc.flow.Exprs})
+				at = append(at, boundEnd{PinBinding: binding, at: anc, exprs: anc.flow.Exprs, ends: anc.flow.Ends})
 			}
 		}
 		path = append([]ast.Node{anc.decl()}, path...)
@@ -1966,7 +1978,7 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 	// The performer's bindings through the performed feature hold as the root's own.
 	for _, binding := range e.through {
 		if len(path) > 0 && binding.Node == path[0] && slices.Equal(binding.Path, path[1:]) {
-			at = append(at, boundEnd{PinBinding: binding.PinBinding, at: root, on: binding.on, exprs: e.ctx.model.exprs})
+			at = append(at, boundEnd{PinBinding: binding.PinBinding, at: root, on: binding.on, exprs: e.ctx.model.exprs, ends: e.ctx.model.exprs})
 		}
 	}
 	return at
@@ -2065,7 +2077,7 @@ func (e *performances) bindingOtherValue(perf *actionFrame, end boundEnd, activa
 		other, performed := e.otherPerformance(perf, end)
 		if !performed {
 			return Value{}, fmt.Errorf("%w: %s is bound to %s, which is read before it runs",
-				errNodeNotPerformed, end.pinText(), bindingEndText(end.Other))
+				errNodeNotPerformed, end.pinText(), bindingEndText(end.other()))
 		}
 		value, err := other.pin(end.OtherPin)
 		if err != nil {
@@ -2073,14 +2085,14 @@ func (e *performances) bindingOtherValue(perf *actionFrame, end boundEnd, activa
 		}
 		return value, nil
 	}
-	if name := simpleEndName(end.Other); name != "" && end.on != nil {
+	if name := simpleEndName(end.other()); name != "" && end.on != nil {
 		value, held, err := e.ctx.objectEndHeld(end.on, name)
 		if err == nil && !held {
 			err = &NoValueError{Feature: name}
 		}
 		if err != nil {
 			return Value{}, fmt.Errorf("%w: %s is bound to %s: %w",
-				errBindingEnd, end.pinText(), bindingEndText(end.Other), err)
+				errBindingEnd, end.pinText(), bindingEndText(end.other()), err)
 		}
 		return value, nil
 	}
@@ -2089,7 +2101,7 @@ func (e *performances) bindingOtherValue(perf *actionFrame, end boundEnd, activa
 	value, err := ec.evalPayload(end.OtherID)
 	if err != nil {
 		return Value{}, fmt.Errorf("%w: %s is bound to %s: %w",
-			errBindingEnd, end.pinText(), bindingEndText(end.Other), err)
+			errBindingEnd, end.pinText(), bindingEndText(end.other()), err)
 	}
 	return value, nil
 }
@@ -2104,7 +2116,7 @@ func (e *performances) otherEndHeld(perf *actionFrame, end boundEnd) (Value, boo
 		}
 		return e.ctx.readBodyValue(other.cells, other.data, other.key(end.OtherPin))
 	}
-	if name := simpleEndName(end.Other); name != "" {
+	if name := simpleEndName(end.other()); name != "" {
 		if end.on != nil {
 			return e.ctx.objectEndHeld(end.on, name)
 		}
@@ -2128,7 +2140,7 @@ func (e *performances) unheldEnd(end boundEnd, err error) bool {
 	if errors.Is(err, errNodeNotPerformed) || errors.As(err, &noValue) {
 		return true
 	}
-	name := simpleEndName(end.Other)
+	name := simpleEndName(end.other())
 	if end.OtherNode != nil || name == "" {
 		return false
 	}

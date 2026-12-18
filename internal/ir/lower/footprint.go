@@ -1493,7 +1493,7 @@ func (b *footprintBuilder) bindings() {
 	for _, binding := range b.graph.Bindings {
 		switch {
 		case binding.Node == b.node:
-			b.bindingEnd(binding, binding.OtherNode, binding.OtherPath, binding.OtherPin, binding.Other, binding.OtherChain, binding.OtherFeature)
+			b.bindingEnd(binding, binding.OtherNode, binding.OtherPath, binding.OtherPin, binding.other, binding.OtherChain, binding.OtherFeature)
 		case binding.OtherNode == b.node:
 			b.bindingEnd(binding, binding.Node, binding.Path, binding.Pin, nil, nil, "")
 		}

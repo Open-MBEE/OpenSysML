@@ -51,13 +51,17 @@ func withExprs(stmt Statement, exprs *ExprTable) Statement {
 	return stmt
 }
 
-// withBindingExprs is binding with the other end it states interned in exprs, in the
-// scope the binding was written in; an end at a node's pin is read from that pin.
-func withBindingExprs(binding PinBinding, exprs *ExprTable) PinBinding {
-	if exprs == nil || binding.OtherNode != nil {
+// withBindingExprs is binding with the other end it states interned in the scope the binding
+// was written in: in ends for an end at a node's pin, read from that pin, else in exprs.
+func withBindingExprs(binding PinBinding, exprs, ends *ExprTable) PinBinding {
+	if binding.OtherNode != nil {
+		binding.OtherEndID = ends.Intern(binding.other, binding.Scope)
 		return binding
 	}
-	binding.OtherID = exprs.Intern(binding.Other, binding.Scope)
+	if exprs == nil {
+		return binding
+	}
+	binding.OtherID = exprs.Intern(binding.other, binding.Scope)
 	if binding.OtherChain != nil {
 		chain := *binding.OtherChain
 		chain.BaseID = exprs.Intern(chain.base, binding.Scope)
