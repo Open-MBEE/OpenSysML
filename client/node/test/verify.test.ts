@@ -51,8 +51,8 @@ const SATISFACTION = `package P {
         subject vehicle : Thing;
         require constraint { vehicle.sub.inner.power > 0.0 }
     }
-    requirement r2 : R2 { subject vehicle = craft; }
-    requirement r3 : R3 { subject vehicle = craft; }
+    requirement r2 : R2 { subject vehicle default = craft; }
+    requirement r3 : R3 { subject vehicle default = craft; }
     part craft : Thing {
         part :>> sub {
             attribute :>> power = 5.0;
