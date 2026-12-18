@@ -798,7 +798,7 @@ func (r *Renderer) namespaceSuccessionEdges(view *symbols.Symbol, exposed []*sym
 	drawn := map[*symbols.Symbol]bool{}
 	visited := map[*symbols.Scope]bool{}
 	for _, elem := range exposed {
-		if roots[elem] == nil || !elem.Kind.IsActionUsage() {
+		if roots[elem] == nil || !drawnActionUsage(elem.Kind) {
 			continue
 		}
 		for scope := elem.OwnerScope; scope != nil && !visited[scope]; scope = scope.Parent() {
@@ -829,8 +829,12 @@ func (r *Renderer) namespaceSuccessionEdge(view, succession *symbols.Symbol, roo
 	if len(ends) != 1 {
 		return false
 	}
+	// An end reached through a feature chain (`first b.g then b.m`) orders b's actions, not the roots drawn.
+	if chainedSuccessionEnd(succession.Decl) {
+		return false
+	}
 	source, target := ends[0].Source.Symbol, ends[0].Target.Symbol
-	if source == nil || target == nil || !source.Kind.IsActionUsage() || !target.Kind.IsActionUsage() {
+	if source == nil || target == nil || !drawnActionUsage(source.Kind) || !drawnActionUsage(target.Kind) {
 		return false
 	}
 	from, to := roots[source], roots[target]
@@ -843,6 +847,26 @@ func (r *Renderer) namespaceSuccessionEdge(view, succession *symbols.Symbol, roo
 		Origin: nodeOrigin(doc, decl), Route: r.declaredRouteOf(view, succession, decl, out),
 		Style: r.declaredEdgeDress(view, succession, decl, from.ID, to.ID, out)})
 	return true
+}
+
+// chainedSuccessionEnd reports whether an end of the succession decl is written as a feature chain.
+func chainedSuccessionEnd(decl ast.Node) bool {
+	usage, ok := decl.(*ast.Usage)
+	if !ok {
+		return false
+	}
+	for _, end := range usage.ConnectorEnds {
+		if _, chain := end.AttachedTarget().(*ast.FeatureChainExpr); chain {
+			return true
+		}
+	}
+	return false
+}
+
+// drawnActionUsage reports whether the kind is a usage an action rendering
+// draws: an action usage, or a calculation usage, which is one (SysML v2 §7.19.2).
+func drawnActionUsage(kind symbols.SymbolKind) bool {
+	return kind == symbols.SymbolCalcUsage || kind.IsActionUsage()
 }
 
 // actionOwnerKind reports whether an element of the kind owns the successions of the actions

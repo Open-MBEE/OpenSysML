@@ -1616,6 +1616,12 @@ func DeclaredSuccession(decl ast.Node, scope *symbols.Scope, resolver *resolve.R
 			return ActionEdge{}, false, err
 		}
 		return ActionEdge{Guard: n.Guard, Decl: n, Probability: weight, TargetMultiplicity: n.TargetMultiplicity}, true, nil
+	case *ast.SuccessionEdge:
+		weight, err := weights.read(n.Members)
+		if err != nil {
+			return ActionEdge{}, false, err
+		}
+		return ActionEdge{Decl: n, Probability: weight, SourceMultiplicity: n.SourceMultiplicity, TargetMultiplicity: n.TargetMultiplicity}, true, nil
 	}
 	return ActionEdge{}, false, nil
 }
