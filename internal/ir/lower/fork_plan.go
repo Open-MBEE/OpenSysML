@@ -17,7 +17,7 @@ type ForkPlan struct {
 func (p *ForkPlan) Targets() map[*ast.StateRegion]*ast.StateNode {
 	targets := make(map[*ast.StateRegion]*ast.StateNode, len(p.branches))
 	for region, branch := range p.branches {
-		targets[region] = branch.Target.(*ast.StateNode)
+		targets[region] = branch.target.(*ast.StateNode)
 	}
 	return targets
 }
@@ -54,12 +54,12 @@ func (g *StateGraph) planFork(fork *ast.PseudostateNode) (*ForkPlan, error) {
 		if branch.Trigger != nil {
 			return nil, fmt.Errorf("fork %s: outgoing transitions cannot have triggers", fork.Name)
 		}
-		if branch.Guard != nil {
+		if branch.guard != nil {
 			return nil, fmt.Errorf("fork %s: outgoing transitions cannot be guarded", fork.Name)
 		}
-		target, ok := branch.Target.(*ast.StateNode)
+		target, ok := branch.target.(*ast.StateNode)
 		if !ok {
-			return nil, fmt.Errorf("fork %s: branch target must be a state, got %s", fork.Name, DescribeMember(branch.Target))
+			return nil, fmt.Errorf("fork %s: branch target must be a state, got %s", fork.Name, DescribeMember(branch.target))
 		}
 		if g.hiddenRegionOf(target) != nil {
 			return nil, fmt.Errorf("fork %s: branch target %s is an orthogonal region, not a state in one", fork.Name, target.Name)
@@ -82,7 +82,7 @@ func (g *StateGraph) planFork(fork *ast.PseudostateNode) (*ForkPlan, error) {
 			return nil, fmt.Errorf("fork %s: branch target %s is not in a region of %s", fork.Name, targets[i].Name, plan.owner.Name)
 		}
 		if existing, dup := plan.branches[region]; dup {
-			return nil, fmt.Errorf("fork %s: branches %s and %s are in the same region", fork.Name, existing.Target.(*ast.StateNode).Name, targets[i].Name)
+			return nil, fmt.Errorf("fork %s: branches %s and %s are in the same region", fork.Name, existing.target.(*ast.StateNode).Name, targets[i].Name)
 		}
 		plan.branches[region] = branch
 	}

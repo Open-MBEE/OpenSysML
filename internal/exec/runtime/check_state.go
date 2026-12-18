@@ -455,7 +455,7 @@ func sortedTransitions(e *StateExecutor, m map[program.TransID]bool) []*lower.Tr
 			transitions = append(transitions, e.transDecl(trans))
 		}
 	}
-	sort.Slice(transitions, func(i, j int) bool { return transitionKey(transitions[i]) < transitionKey(transitions[j]) })
+	sort.Slice(transitions, func(i, j int) bool { return e.transitionKey(transitions[i]) < e.transitionKey(transitions[j]) })
 	return transitions
 }
 
@@ -464,13 +464,13 @@ func sortedTransitionKeys(e *StateExecutor, m map[program.TransID]bool) []*lower
 	for trans := range m {
 		transitions = append(transitions, e.transDecl(trans))
 	}
-	sort.Slice(transitions, func(i, j int) bool { return transitionKey(transitions[i]) < transitionKey(transitions[j]) })
+	sort.Slice(transitions, func(i, j int) bool { return e.transitionKey(transitions[i]) < e.transitionKey(transitions[j]) })
 	return transitions
 }
 
 // transitionKey identifies a transition by its source, target and where it was written.
-func transitionKey(trans *lower.Transition) string {
-	key := nodeKey(trans.Source) + "->" + nodeKey(trans.Target)
+func (e *StateExecutor) transitionKey(trans *lower.Transition) string {
+	key := nodeKey(e.vertexDecl(trans.SourceRef)) + "->" + nodeKey(e.vertexDecl(trans.TargetRef))
 	if trans.Decl != nil {
 		key += "@" + nodeKey(trans.Decl)
 	}

@@ -25,7 +25,7 @@ func TestGuardedStartOfAStateNamesTheState(t *testing.T) {
 		t.Fatalf("newStateExecutor: %v", err)
 	}
 	outer := exec.stateID(stateNamed(t, exec, "outer"))
-	if starts := exec.startOf(stateBody(outer)); len(starts) == 0 || starts[0].Guard == nil {
+	if starts := exec.startOf(stateBody(outer)); len(starts) == 0 || !starts[0].Guarded() {
 		t.Fatalf("outer's first start is not guarded: %+v", starts)
 	}
 	head := exec.startHead(stateBody(outer), outer)

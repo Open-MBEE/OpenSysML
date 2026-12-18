@@ -74,8 +74,8 @@ func TestToStateGraph_ForkEntersRegionsWithoutInitial(t *testing.T) {
 		if branch == nil {
 			t.Fatalf("region %s has no branch in the plan", region.Name)
 		}
-		if graph.regionOf(branch.Target.(*ast.StateNode)) != region {
-			t.Errorf("branch into %s targets %s outside it", region.Name, getNodeName(branch.Target))
+		if graph.regionOf(branch.target.(*ast.StateNode)) != region {
+			t.Errorf("branch into %s targets %s outside it", region.Name, getNodeName(branch.target))
 		}
 	}
 	targets := plan.Targets()
@@ -120,7 +120,7 @@ func TestToStateGraph_ForkBranchEffectsOwnedByDeclaringState(t *testing.T) {
 	outer := stateNamed(graph, "outer")
 	for _, branch := range graph.forkPlan(forkNamed(graph, "split")).branches {
 		if got := branch.Effect[0].Owner; got != outer {
-			t.Errorf("branch into %s: effect owned by %v, want outer", getNodeName(branch.Target), got)
+			t.Errorf("branch into %s: effect owned by %v, want outer", getNodeName(branch.target), got)
 		}
 	}
 }

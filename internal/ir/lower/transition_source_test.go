@@ -54,8 +54,8 @@ func TestToStateGraph_SourcelessTransitionLeavesThePrecedingState(t *testing.T) 
 			t.Fatalf("%s leaves %d transitions, want %d (%v)", name, len(got), len(targets), targets)
 		}
 		for i, target := range targets {
-			if reached, ok := got[i].Target.(*ast.StateNode); !ok || reached.Name != target {
-				t.Errorf("%s transition %d reaches %v, want %s", name, i, got[i].Target, target)
+			if reached, ok := got[i].target.(*ast.StateNode); !ok || reached.Name != target {
+				t.Errorf("%s transition %d reaches %v, want %s", name, i, got[i].target, target)
 			}
 		}
 	}
@@ -91,11 +91,11 @@ func TestToStateGraph_InheritedSourcelessTransitionLeavesEachMaterialization(t *
 	if len(leaves) != 2 {
 		t.Fatalf("the inherited shorthand lowered into %d transitions, want one per usage", len(leaves))
 	}
-	if leaves[0].Source == leaves[1].Source || leaves[0].Target == leaves[1].Target {
+	if leaves[0].source == leaves[1].source || leaves[0].target == leaves[1].target {
 		t.Fatal("the two usages share a vertex")
 	}
 	for _, trans := range leaves {
-		source, target := trans.Source.(*ast.StateNode), trans.Target.(*ast.StateNode)
+		source, target := trans.source.(*ast.StateNode), trans.target.(*ast.StateNode)
 		if target.Name != "b" {
 			t.Errorf("transition reaches %s, want b", target.Name)
 		}
@@ -170,9 +170,9 @@ func TestToStateGraph_GuardedEntryTransitionsKeepDeclarationOrder(t *testing.T) 
 		t.Fatalf("got %d entry transitions, want %d", len(entries), len(want))
 	}
 	for i, w := range want {
-		if entries[i].Target.Name != w.target || (entries[i].Guard != nil) != w.guarded {
+		if entries[i].target.Name != w.target || (entries[i].guard != nil) != w.guarded {
 			t.Errorf("entry[%d] = %s (guarded %v), want %s (guarded %v)",
-				i, entries[i].Target.Name, entries[i].Guard != nil, w.target, w.guarded)
+				i, entries[i].target.Name, entries[i].guard != nil, w.target, w.guarded)
 		}
 	}
 }
@@ -262,8 +262,8 @@ func TestToStateGraph_EntryTransitionEffectAndRoute(t *testing.T) {
 		t.Fatalf("got %d entry transitions, want one", len(entries))
 	}
 	entry := entries[0]
-	if entry.Target != nil || entry.Via == nil || entry.Via.Name != "route" {
-		t.Fatalf("entry target = (%v, %v), want route pseudostate", entry.Target, entry.Via)
+	if entry.target != nil || entry.via == nil || entry.via.Name != "route" {
+		t.Fatalf("entry target = (%v, %v), want route pseudostate", entry.target, entry.via)
 	}
 	if len(entry.Effect) != 1 {
 		t.Fatalf("entry effect has %d behaviors, want one", len(entry.Effect))

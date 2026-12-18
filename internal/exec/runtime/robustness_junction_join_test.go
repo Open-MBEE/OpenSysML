@@ -199,7 +199,7 @@ func TestRuntimeRobustnessJunctionJoin(t *testing.T) {
 		}
 		var sync *ast.PseudostateNode
 		for _, transition := range exec.graph.TransitionList() {
-			join, ok := transition.Target.(*ast.PseudostateNode)
+			join, ok := exec.vertexDecl(transition.TargetRef).(*ast.PseudostateNode)
 			if ok && join.Kind == ast.PseudostateJoin && join.Name == "sync" {
 				sync = join
 			}

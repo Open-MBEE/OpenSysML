@@ -305,7 +305,8 @@ func TestCompositeCompletionQueuesItsTransitionsLikeALeaf(t *testing.T) {
 				out = append(out, "not a completion event")
 				continue
 			}
-			out = append(out, fmt.Sprintf("%s->%s@%g", StateVertexName(trans.Source), StateVertexName(trans.Target), event.Timestamp))
+			source, target := trans.EndNames()
+			out = append(out, fmt.Sprintf("%s->%s@%g", source, target, event.Timestamp))
 		}
 		return out
 	}

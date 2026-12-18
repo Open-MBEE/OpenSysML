@@ -69,7 +69,7 @@ func (g *StateGraph) lowerFootprints() {
 		g.transitionFootprints = make(map[*Transition]Footprint)
 		g.branchFootprints = make(map[*Transition]Footprint)
 		for _, trans := range g.TransitionList() {
-			if _, isState := trans.Source.(*ast.StateNode); isState {
+			if _, isState := trans.source.(*ast.StateNode); isState {
 				g.transitionFootprints[trans] = transitionFootprint(g, trans)
 			} else {
 				g.branchFootprints[trans] = branchFootprint(g, trans)
@@ -123,14 +123,14 @@ func (g *StateGraph) BranchFootprints() map[*Transition]Footprint {
 // pseudostate is not followed and leaves the footprint dynamic.
 func branchFootprint(graph *StateGraph, seg *Transition) Footprint {
 	b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: graph.resolver, sem: graph.Semantics()}, graph: graph, crossed: make(map[*ast.PseudostateNode]bool)}
-	b.reads(seg.BodyScope, seg.Guard)
+	b.reads(seg.BodyScope, seg.guard)
 	if seg.Probability != nil {
 		b.reads(seg.BodyScope, seg.Probability.expr)
 	}
 	for _, effect := range seg.Effect {
 		b.statements(effect.Body)
 	}
-	switch target := seg.Target.(type) {
+	switch target := seg.target.(type) {
 	case *ast.StateNode:
 		b.enters(target)
 		b.entersBelow(target)
@@ -180,7 +180,7 @@ func (g *StateGraph) BranchFootprintsFrom(origin *ast.StateNode, segs []*Transit
 func (g *StateGraph) sharedExitBoundary(origin *ast.StateNode, segs []*Transition) (upTo *ast.StateNode, shared bool) {
 	boundaries := make(map[*ast.StateNode]bool, len(segs))
 	for _, seg := range segs {
-		target, ok := seg.Target.(*ast.StateNode)
+		target, ok := seg.target.(*ast.StateNode)
 		if !ok {
 			return nil, false
 		}
@@ -235,7 +235,7 @@ func (g *StateGraph) JoinSegmentFootprints(join *ast.PseudostateNode, segs []*Tr
 	fps := make([]Footprint, len(segs))
 	for i, seg := range segs {
 		b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: g.resolver, sem: g.Semantics()}, graph: g, crossed: make(map[*ast.PseudostateNode]bool)}
-		source, fromState := seg.Source.(*ast.StateNode)
+		source, fromState := seg.source.(*ast.StateNode)
 		if plan == nil || !fromState {
 			b.footprint.Dynamic = true
 			fps[i] = b.footprint
@@ -243,7 +243,7 @@ func (g *StateGraph) JoinSegmentFootprints(join *ast.PseudostateNode, segs []*Tr
 		}
 		b.read(g.activity(source))
 		b.trigger(seg)
-		b.reads(seg.BodyScope, seg.Guard)
+		b.reads(seg.BodyScope, seg.guard)
 		for _, effect := range seg.Effect {
 			b.statements(effect.Body)
 		}
@@ -259,7 +259,7 @@ func (g *StateGraph) JoinSegmentFootprints(join *ast.PseudostateNode, segs []*Tr
 // behaviors of the states it enters when withoutDo is set.
 func transitionBuilder(graph *StateGraph, trans *Transition, withoutDo bool) *stateFootprintBuilder {
 	b := &stateFootprintBuilder{footprintBuilder: &footprintBuilder{resolver: graph.resolver, sem: graph.Semantics()}, graph: graph, crossed: make(map[*ast.PseudostateNode]bool), withoutDo: withoutDo}
-	source := trans.Source.(*ast.StateNode)
+	source := trans.source.(*ast.StateNode)
 	b.read(graph.activity(source))
 	b.trigger(trans)
 	b.segment(source, trans)
@@ -318,14 +318,14 @@ func (b *stateFootprintBuilder) trigger(trans *Transition) {
 // segment adds one segment of a compound transition, leaving source: its guard
 // and effects, then where it ends — a state, or on through a pseudostate.
 func (b *stateFootprintBuilder) segment(source *ast.StateNode, seg *Transition) {
-	b.reads(seg.BodyScope, seg.Guard)
+	b.reads(seg.BodyScope, seg.guard)
 	if seg.Probability != nil {
 		b.reads(seg.BodyScope, seg.Probability.expr)
 	}
 	for _, effect := range seg.Effect {
 		b.statements(effect.Body)
 	}
-	switch target := seg.Target.(type) {
+	switch target := seg.target.(type) {
 	case *ast.StateNode:
 		b.move(source, target)
 	case *ast.PseudostateNode:
@@ -396,11 +396,11 @@ func (b *stateFootprintBuilder) pseudostate(source *ast.StateNode, seg *Transiti
 // entered by default, and every child of the owner exited when reached from inside it.
 func (b *stateFootprintBuilder) fork(source *ast.StateNode, fork *ast.PseudostateNode) {
 	for _, branch := range b.graph.transitionsFrom(fork) {
-		b.reads(branch.BodyScope, branch.Guard)
+		b.reads(branch.BodyScope, branch.guard)
 		for _, effect := range branch.Effect {
 			b.statements(effect.Body)
 		}
-		if target, ok := branch.Target.(*ast.StateNode); ok {
+		if target, ok := branch.target.(*ast.StateNode); ok {
 			b.move(source, target)
 		} else {
 			b.footprint.Dynamic = true
@@ -434,11 +434,11 @@ func (b *stateFootprintBuilder) join(source *ast.StateNode, seg *Transition, joi
 		return
 	}
 	for _, incoming := range b.graph.incomingTo(join) {
-		incomingSource := incoming.Source.(*ast.StateNode)
+		incomingSource := incoming.source.(*ast.StateNode)
 		if incoming != seg {
 			b.read(b.graph.activity(incomingSource))
 			b.trigger(incoming)
-			b.reads(incoming.BodyScope, incoming.Guard)
+			b.reads(incoming.BodyScope, incoming.guard)
 			for _, effect := range incoming.Effect {
 				b.statements(effect.Body)
 			}
@@ -519,7 +519,7 @@ func (b *stateFootprintBuilder) enters(state *ast.StateNode) {
 	for _, trans := range b.graph.transitionsFrom(state) {
 		if trans.Trigger == nil {
 			b.footprint.Completion = true
-			b.reads(trans.BodyScope, trans.Guard)
+			b.reads(trans.BodyScope, trans.guard)
 		}
 	}
 }
@@ -586,7 +586,7 @@ func (g *StateGraph) incomingTo(ps *ast.PseudostateNode) []*Transition {
 	var incoming []*Transition
 	for _, state := range g.stateDecls() {
 		for _, trans := range g.transitionsFrom(state) {
-			if trans.Target == ast.Node(ps) {
+			if trans.target == ast.Node(ps) {
 				incoming = append(incoming, trans)
 			}
 		}

@@ -737,7 +737,7 @@ func TestSnapshotStepsReachAPendingCompositeCompletionAndAKeptSignal(t *testing.
 		reaches(t, "state_composite_completion_then_machine_done", func(exec *StateExecutor) bool {
 			for _, event := range exec.eventQueue.events {
 				trans, ok := event.Payload.(*lower.Transition)
-				if ok && trans.Trigger == nil && StateVertexName(trans.Source) == "s1" && exec.stateComplete(exec.stateID(trans.Source.(*ast.StateNode))) {
+				if ok && trans.Trigger == nil && exec.nameOfState(trans.SourceRef.State()) == "s1" && exec.stateComplete(trans.SourceRef.State()) {
 					return true
 				}
 			}

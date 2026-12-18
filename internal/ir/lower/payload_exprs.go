@@ -59,7 +59,7 @@ func (g *StateGraph) internExprs() {
 	}
 	entries := func(owner ast.Node) {
 		for _, entry := range g.entriesIn(owner) {
-			entry.GuardID = g.Exprs.Intern(entry.Guard, entry.Scope)
+			entry.GuardID = g.Exprs.Intern(entry.guard, entry.Scope)
 		}
 	}
 	attributes(g.Attributes)
@@ -80,7 +80,7 @@ func (g *StateGraph) internExprs() {
 		}
 	}
 	for _, trans := range g.transitionsInOrder() {
-		trans.GuardID = g.Exprs.Intern(trans.Guard, trans.BodyScope)
+		trans.GuardID = g.Exprs.Intern(trans.guard, trans.BodyScope)
 		trans.Probability.intern(g.Exprs, trans.BodyScope)
 		trans.TriggerExprID = g.Exprs.Intern(triggerExpr(trans.Trigger), trans.Scope)
 	}

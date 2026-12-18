@@ -135,16 +135,16 @@ func TestTransitionOwnerRecordsDeclaringBody(t *testing.T) {
 			}
 		}
 	}
-	if machineBody == nil || machineBody.Owner != nil {
+	if machineBody == nil || machineBody.owner != nil {
 		t.Fatalf("qualified machine-body transition owner = %v, want nil", machineBody)
 	}
-	if workBody == nil || workBody.Owner == nil || workBody.Owner.Name != "work" {
+	if workBody == nil || workBody.owner == nil || workBody.owner.Name != "work" {
 		t.Fatalf("work-body transition owner = %v, want work", workBody)
 	}
-	if regionBody == nil || regionBody.Owner == nil || regionBody.Owner.Name != "regionWork" {
+	if regionBody == nil || regionBody.owner == nil || regionBody.owner.Name != "regionWork" {
 		var ownerName string
-		if regionBody != nil && regionBody.Owner != nil {
-			ownerName = regionBody.Owner.Name
+		if regionBody != nil && regionBody.owner != nil {
+			ownerName = regionBody.owner.Name
 		}
 		t.Fatalf("region transition owner = %q, want regionWork", ownerName)
 	}

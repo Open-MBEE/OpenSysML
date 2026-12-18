@@ -14,7 +14,7 @@ import (
 func transitionBetween(t *testing.T, exec *StateExecutor, source, target string) *lower.Transition {
 	t.Helper()
 	for _, trans := range exec.graph.TransitionList() {
-		if StateVertexName(trans.Source) == source && StateVertexName(trans.Target) == target {
+		if StateVertexName(exec.vertexDecl(trans.SourceRef)) == source && StateVertexName(exec.vertexDecl(trans.TargetRef)) == target {
 			return trans
 		}
 	}

@@ -140,12 +140,12 @@ type Transition struct {
 	// Decl is the declaration the transition was written as, for a consumer that
 	// reports where it comes from.
 	Decl   ast.Node
-	Source ast.Node // *ast.StateNode or *ast.PseudostateNode
-	Target ast.Node // *ast.StateNode, *ast.PseudostateNode or a terminate action *ast.Usage
+	source ast.Node // *ast.StateNode or *ast.PseudostateNode
+	target ast.Node // *ast.StateNode, *ast.PseudostateNode or a terminate action *ast.Usage
 	// SourceRef and TargetRef are Source and Target by id.
 	SourceRef, TargetRef program.VertexRef
 	// Owner is the state whose body declares the transition, nil for the machine body.
-	Owner *ast.StateNode
+	owner *ast.StateNode
 	// OwnerID is Owner by id, 0 for the machine body.
 	OwnerID program.StateID
 	Trigger ast.Node // TimeEvent, ChangeEvent, SignalEvent, CallEvent, nil = completion
@@ -155,7 +155,7 @@ type Transition struct {
 	// Accepted names what the trigger binds when the transition fires — an accept's
 	// payload, a call's parameters — in declaration order; nil binds nothing.
 	Accepted []string
-	Guard    ast.Node // guard expression, nil = no guard
+	guard    ast.Node // guard expression, nil = no guard
 	// GuardID is Guard in the table of the machine.
 	GuardID program.ExprID
 	// Effect are the transition's effect behaviors, lowered the same way a state's
@@ -856,7 +856,7 @@ func (g *StateGraph) designateRouteInitials(pseudo *ast.PseudostateNode, seen ma
 	}
 	seen[pseudo] = true
 	for _, transition := range g.transitionsFrom(pseudo) {
-		switch target := transition.Target.(type) {
+		switch target := transition.target.(type) {
 		case *ast.StateNode:
 			g.draft.designatedInitials[target] = true
 		case *ast.PseudostateNode:
@@ -1455,7 +1455,7 @@ func (g *StateGraph) recordDeclaredIn(decl ast.Node, scope *symbols.Scope) {
 
 // addTransition records a lowered transition among those leaving its source.
 func (g *StateGraph) addTransition(trans *Transition) {
-	g.draft.Transitions[trans.Source] = append(g.transitionsFrom(trans.Source), trans)
+	g.draft.Transitions[trans.source] = append(g.transitionsFrom(trans.source), trans)
 	g.recordDeclaredIn(trans.Decl, trans.Scope)
 }
 
@@ -1625,12 +1625,12 @@ func lowerTransitionEdge(graph *StateGraph, edge *ast.TransitionEdge, owner ast.
 
 	trans := &Transition{
 		Decl:      edge,
-		Source:    source,
-		Target:    target,
-		Owner:     graph.declaringState(owner),
+		source:    source,
+		target:    target,
+		owner:     graph.declaringState(owner),
 		Trigger:   edge.Trigger,
 		Accepted:  AcceptedNames(edge.Trigger),
-		Guard:     edge.Guard,
+		guard:     edge.Guard,
 		Effect:    LowerBehaviors(edge.Effect, nil, scope, graph.resolver, graph.Exprs),
 		Scope:     scope,
 		BodyScope: scope,
@@ -1685,12 +1685,12 @@ func lowerTransitionMember(graph *StateGraph, member *ast.TransitionMember, body
 	trans := &Transition{
 		Name:        member.Name,
 		Decl:        member,
-		Source:      source,
-		Target:      target,
-		Owner:       graph.declaringState(owner),
+		source:      source,
+		target:      target,
+		owner:       graph.declaringState(owner),
 		Trigger:     trigger,
 		Accepted:    AcceptedNames(trigger),
-		Guard:       member.Guard,
+		guard:       member.Guard,
 		Effect:      transitionEffects(member, bodyScope, graph.resolver, graph.Exprs),
 		Via:         via,
 		ViaSelf:     viaSelf,
@@ -1741,7 +1741,7 @@ func (g *StateGraph) startsAt(decl, guard ast.Node, body transitionBody, source,
 	if err != nil || vertex == nil {
 		return false, err
 	}
-	entryTransition := &EntryTransition{Decl: decl, Guard: guard, Scope: body.scope}
+	entryTransition := &EntryTransition{Decl: decl, guard: guard, Scope: body.scope}
 	if effect != nil {
 		scope := symbols.TriggerScope(body.scope, effect)
 		if effects := transitionEffects(effect, scope, g.resolver, g.Exprs); len(effects) > 0 {
@@ -2019,11 +2019,11 @@ func (graph *StateGraph) addCompletion(decl, source, target, owner ast.Node, sco
 	}
 	graph.addTransition(&Transition{
 		Decl:        decl,
-		Source:      source,
-		Target:      target,
-		Owner:       graph.declaringState(owner),
+		source:      source,
+		target:      target,
+		owner:       graph.declaringState(owner),
 		Trigger:     nil, // Completion transition
-		Guard:       nil,
+		guard:       nil,
 		Effect:      nil,
 		Scope:       scope,
 		BodyScope:   scope,
@@ -2126,7 +2126,7 @@ func collectTransitionMember(graph *StateGraph, n *ast.TransitionMember, body tr
 			return err
 		}
 		entryScope := symbols.TriggerScope(scope, n)
-		entry := &EntryTransition{Decl: n, Guard: n.Guard, Effect: transitionEffects(n, entryScope, graph.resolver, graph.Exprs), Scope: entryScope}
+		entry := &EntryTransition{Decl: n, guard: n.Guard, Effect: transitionEffects(n, entryScope, graph.resolver, graph.Exprs), Scope: entryScope}
 		return addEntryTransitionTarget(graph, entry, target, entryOwner, scope)
 	}
 	// `transition initial then off;` out of the entry action names the
