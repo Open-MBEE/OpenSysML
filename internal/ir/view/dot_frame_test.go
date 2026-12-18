@@ -148,7 +148,7 @@ func TestDOTFrameCompartmentsClearOfNodes(t *testing.T) {
 			if width, _ := drawing.frame.size(); width < dotTextWidth(rendering.Frame.NameLine(), dotKeywordPointSize, false) {
 				t.Errorf("the frame is %v wide, narrower than its header %q", width, rendering.Frame.NameLine())
 			}
-			low, high := drawing.pins[dotFrameCorners[0]], drawing.pins[dotFrameCorners[1]]
+			low, high := drawing.pins[dotFrameCorner+"0"], drawing.pins[dotFrameCorner+"1"]
 			if pinned := (nodeBox{low: Point{X: low.X, Y: high.Y}, high: Point{X: high.X, Y: low.Y}}); pinned != drawing.frame {
 				t.Errorf("the frame is pinned at %v, not at its bb %v:\n%s", pinned, drawing.frame, dot)
 			}

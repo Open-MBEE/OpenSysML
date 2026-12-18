@@ -6,6 +6,7 @@ import (
 	"math"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -124,9 +125,16 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	}
 	depth := 1
 	framed := w.skin.cameo || r.Frame != nil || r.ExpansionFoldNotice != ""
+	// A positioned frame holds its own corners and compartments alone: a cluster of the drawing
+	// would be nested in it, and neato draws no nested cluster unless run with -n (writeNode).
+	around := framed && !w.placement.positioned()
 	if framed {
 		w.openFrame(r, edges)
-		depth = 2
+		if around {
+			depth = 2
+		} else {
+			w.closeFrame(r)
+		}
 	}
 	w.writePictures(depth, false)
 	under, over := w.noteLayers()
@@ -136,9 +144,8 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	}
 	w.writeNotes(over, depth, false)
 	w.writePictures(depth, true)
-	if framed {
-		w.writeFrameCompartments(r)
-		b.WriteString("  }\n")
+	if around {
+		w.closeFrame(r)
 	}
 	order := r.rankOrder()
 	for _, edge := range edges {
@@ -253,6 +260,14 @@ func (w *dotWriter) writeHeader(r *Rendering) {
 // is sized, else round everything placed.
 func (w *dotWriter) openFrame(r *Rendering, edges []Edge) {
 	fmt.Fprintf(&w.b, "  subgraph %s {\n", dotQuote(dotFrameCluster))
+	// What a cluster inside the frame takes from it: a positioned frame is written round none.
+	titles := []string{"labeljust=l"}
+	if w.skin.cameo {
+		titles = append(titles, dotFontSizeAttr(cameoFontSize))
+	}
+	if w.placement.positioned() {
+		w.titles = titles
+	}
 	attrs := []string{"labeljust=l", dotLabelTop}
 	header := w.viewFrameName(r.Frame)
 	if w.skin.cameo {
@@ -274,17 +289,29 @@ func (w *dotWriter) openFrame(r *Rendering, edges []Edge) {
 	if w.placement.positioned() {
 		w.frame = w.layoutFrame(r, edges, header)
 		fmt.Fprintf(&w.b, "    bb=%s;\n", dotQuote(w.dotBB(w.frame.box)))
-		if len(w.frame.cells) > 0 {
-			for i, corner := range [2]Point{w.frame.box.low, w.frame.box.high} {
-				fmt.Fprintf(&w.b, "    %s [%s, %s];\n", dotQuote(dotFrameCorners[i]), strings.Join(dotInvisibleAttributes, ", "), w.dotPin(corner))
-			}
-		}
+		w.writeCorners(dotFrameCorner, w.frame.box, "    ")
 	}
 }
 
-// dotFrameCorners are the sizeless points pinned at two corners of a positioned frame
-// with compartments: Graphviz draws a cluster round its nodes, whatever its `bb`.
-var dotFrameCorners = [2]string{"frame_0", "frame_1"}
+// closeFrame writes the frame's info compartments and closes its cluster.
+func (w *dotWriter) closeFrame(r *Rendering) {
+	w.writeFrameCompartments(r)
+	w.b.WriteString("  }\n")
+}
+
+// dotFrameCorner is the ID prefix of the sizeless points that hold a positioned frame to its box.
+const dotFrameCorner = "frame_"
+
+// dotClusterCorner is the ID prefix of the points that hold the cluster drawn for a node to its box.
+func dotClusterCorner(id string) string { return id + ":corner" }
+
+// writeCorners pins sizeless points round a positioned cluster's box, numbered after prefix: neato
+// run without -n reads no `bb` and draws a cluster round its nodes, so the points hold it to its box.
+func (w *dotWriter) writeCorners(prefix string, box nodeBox, indent string) {
+	for i, point := range w.holdingPoints(box) {
+		fmt.Fprintf(&w.b, "%s%s [%s, %s];\n", indent, dotQuote(prefix+strconv.Itoa(i)), strings.Join(dotInvisibleAttributes, ", "), w.dotPin(point))
+	}
+}
 
 // dotFrameLayout is where a positioned drawing's frame and its info compartments
 // are drawn, in pixels: the frame's box, and each compartment's by its corner.
@@ -468,9 +495,8 @@ func (w *dotWriter) frameHeader(r *Rendering) string {
 		if typ := cameoFrameType(root.Kind); typ != "" {
 			parts = append(parts, "["+dotEscape(typ)+"]")
 		}
-		if shown(root) != "" {
+		if root.ID == w.frameRoot {
 			parts = append(parts, dotEscape(DisplayText(w.labels.name(root))))
-			w.frameRoot = root.ID
 		}
 		break
 	}
@@ -478,6 +504,24 @@ func (w *dotWriter) frameHeader(r *Rendering) string {
 		parts = append(parts, "[ "+dotEscape(viewTitle(r.View))+" ]")
 	}
 	return strings.Join(parts, " ")
+}
+
+// framedRoot is the ID of the root a Cameo frame's header names, the first drawn root when
+// it shows a name; "" under the Pilot's skin, whose frame names the view alone.
+func (w *dotWriter) framedRoot(roots []*Node) string {
+	if !w.skin.cameo {
+		return ""
+	}
+	for _, root := range roots {
+		if !w.draws(root.ID) {
+			continue
+		}
+		if shown(root) != "" {
+			return root.ID
+		}
+		break
+	}
+	return ""
 }
 
 // viewTitle is the view's own name as a frame shows it, read from the view's
@@ -524,6 +568,7 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	w.labels = labelsOf(r.Roots, skin.cameo || w.placement.positioned() && !arranged, w.omitted, r.Shown)
 	w.labels.skin = skin
 	w.labels.nested = r.nestedFeatures()
+	w.frameRoot = w.framedRoot(r.Roots)
 	w.placeNodes(r.Roots, r.Edges)
 	w.edges = w.ledEdges(r.Edges)
 	w.collectPorts(r.Roots)
@@ -776,7 +821,8 @@ type dotWriter struct {
 	noteShown       []int        // note index -> the index of the note drawn for it, itself unless a twin at the same place is
 	pictures        []Picture    // the pictures drawn, each at its stated bounds
 	pictureRefusals []error
-	frameRoot       string // the root the Cameo frame header names, drawn untitled
+	frameRoot       string   // the root the Cameo frame header names, drawn untitled
+	titles          []string // the title attributes a positioned frame's clusters would take from it were they inside
 }
 
 // The Standard B&W style, after the sysmlbw PlantUML skin: Helvetica text,
@@ -1114,7 +1160,7 @@ func (w *dotWriter) reboxClusters(node *Node) {
 	case node.Geometry.placed() && !node.Geometry.HasSize:
 		w.boxes[node.ID] = w.clusterBox(node)
 	case !node.Geometry.placed():
-		if members := w.membersBox(node); members != nil {
+		if members := w.titledBox(node); members != nil {
 			w.boxes[node.ID] = *members
 		}
 	}
@@ -1139,7 +1185,7 @@ func (w *dotWriter) placeNode(node *Node, ends map[string][]routeEnd, derived *[
 	case node.Geometry.placed():
 		w.boxes[node.ID] = w.statedBox(node)
 	case cluster && w.membersBox(node) != nil:
-		w.boxes[node.ID] = *w.membersBox(node)
+		w.boxes[node.ID] = *w.titledBox(node)
 	case pinPlaced(node):
 		w.boxes[node.ID] = pinsBox(node)
 	default:
@@ -1523,11 +1569,30 @@ func (w *dotWriter) writeNode(node *Node, depth int) {
 		fmt.Fprintf(&w.b, "%s  %s;\n", indent, attr)
 	}
 	fmt.Fprintf(&w.b, "%s  %s [%s];\n", indent, dotQuote(node.ID), strings.Join(w.dotAnchorAttributes(node), ", "))
-	w.writePins(node, indent+"  ")
+	box, boxed := w.boxes[node.ID]
+	if boxed = boxed && box.low != box.high; boxed {
+		w.writeCorners(dotClusterCorner(node.ID), box, indent+"  ")
+	}
+	if !boxed {
+		w.writePins(node, indent+"  ")
+	}
+	// Without -n neato draws no nested cluster and draws a cluster round all it holds: the clusters
+	// under a boxed one, its border's pins and a node outside its box are written after it.
+	var beside []*Node
 	for _, child := range w.drawOrder(node.Children) {
+		if inner, ok := w.boxes[child.ID]; boxed && (w.clusters[child.ID] || !ok || !box.holds(inner.low) || !box.holds(inner.high)) {
+			beside = append(beside, child)
+			continue
+		}
 		w.writeNode(child, depth+1)
 	}
 	fmt.Fprintf(&w.b, "%s}\n", indent)
+	if boxed {
+		w.writePins(node, indent)
+	}
+	for _, child := range beside {
+		w.writeNode(child, depth)
+	}
 }
 
 // rowEdges folds the membership and typing edges of the children a tree draws
@@ -2433,7 +2498,7 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 		height, _ := w.headroom(node)
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))
 	}
-	attrs := []string{dotStyledLabel(label, node.Style)}
+	attrs := append([]string{dotStyledLabel(label, node.Style)}, w.titles...)
 	attrs = dotStyled(append(attrs, w.clusterStyle(node)...), node.Style)
 	if box, ok := w.boxes[node.ID]; ok && box.low != box.high {
 		attrs = append(attrs, "bb="+dotQuote(w.dotBB(box)))
@@ -2491,8 +2556,23 @@ func (w *dotWriter) clusterBox(node *Node) nodeBox {
 	box := nodeBox{low: corner, high: corner}
 	if members := w.membersBox(node); members != nil {
 		box = box.union(*members)
+		// The title is written from the stated corner, so the box grows away from it.
+		if width, _ := w.titleExtent(node); box.high.X-box.low.X < width {
+			box.high.X = box.low.X + width
+		}
 	}
 	return box
+}
+
+// titleExtent is the room a cluster's title takes at the top of its box, in points: the extent
+// of the label it is drawn with (dotClusterAttributes), which Graphviz writes inside the border.
+func (w *dotWriter) titleExtent(node *Node) (width, height float64) {
+	if node.ID == w.frameRoot {
+		width, height = w.labels.dotFramedExtent(node)
+	} else {
+		width, height = w.labels.dotLabelExtent(node)
+	}
+	return math.Ceil(width), math.Ceil(height)
 }
 
 // spreadAlongSide reports whether the node is a port member spread along its cluster's side.
@@ -2501,16 +2581,31 @@ func (w *dotWriter) spreadAlongSide(id string) bool {
 	return ok
 }
 
-// membersBox is the box round a cluster's placed members, a margin out from them except where a
-// member spread along a side touches the border; nil while no member has a box with an extent.
+// titledBox is the box of a cluster nothing places but its members: the box round them, widened
+// evenly to its title's width.
+func (w *dotWriter) titledBox(node *Node) *nodeBox {
+	box := w.membersBox(node)
+	if box == nil {
+		return nil
+	}
+	if width, _ := w.titleExtent(node); box.high.X-box.low.X < width {
+		centre := box.centre().X
+		box.low.X, box.high.X = centre-width/2, centre+width/2
+	}
+	return box
+}
+
+// membersBox is the box a margin round a cluster's placed members, its title's height above them and
+// a member spread along a side on the border; nil while no member has a box with an extent.
 func (w *dotWriter) membersBox(node *Node) *nodeBox {
 	var box *nodeBox
+	_, titleHeight := w.titleExtent(node)
 	for _, child := range node.Children {
 		member, ok := w.boxes[child.ID]
 		if !ok || !w.placement.extent[child.ID] {
 			continue
 		}
-		grown := nodeBox{low: Point{X: member.low.X - dotClusterMargin, Y: member.low.Y - dotClusterMargin},
+		grown := nodeBox{low: Point{X: member.low.X - dotClusterMargin, Y: member.low.Y - dotClusterMargin - titleHeight},
 			high: Point{X: member.high.X + dotClusterMargin, Y: member.high.Y + dotClusterMargin}}
 		if side, ok := w.spread[child.ID]; ok {
 			switch side {
@@ -3136,6 +3231,15 @@ func (l labeller) dotFramedLabel(node *Node) string {
 		return `label=""`
 	}
 	return dotLabelAttribute("<" + strings.Join(lines, "<br/>") + ">")
+}
+
+// dotFramedExtent is the text extent in points of the label dotFramedLabel writes.
+func (l labeller) dotFramedExtent(node *Node) (width, height float64) {
+	var lines []string
+	if node.Type != "" {
+		lines = append(lines, l.typeText(node))
+	}
+	return dotTextExtent(append(lines, l.details(node)...), l.sizeOf(node))
 }
 
 // dotLabelAttribute is the `label=` attribute holding a quoted or HTML-like label.
