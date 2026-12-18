@@ -97,8 +97,11 @@ func (rc *redefinitionConformanceChecker) check(sym *symbols.Symbol) {
 		if msg == "" || v.Ref == nil {
 			continue
 		}
-		if v.Kind == semantics.ViolationParameterType {
+		switch {
+		case v.Kind == semantics.ViolationParameterType:
 			msg = parameterTypeMessage(v)
+		case v.Kind == semantics.ViolationDirection && v.Position > 0:
+			msg = positionalDirectionMessage(v)
 		}
 		rc.diags = append(rc.diags, diag.Diagnostic{
 			Severity: diag.SeverityError,
@@ -143,4 +146,28 @@ func parameterTypeMessage(v semantics.ConformanceViolation) string {
 	}
 	return fmt.Sprintf("%s: %s is typed by %s, %s by %s", msgParameterTypeConflict,
 		feature, strings.Join(types, ", "), symbols.FQNOf(v.Target), v.TargetType.Name)
+}
+
+// positionalDirectionMessage names the parameter a positional redefinition conflicts with,
+// which no clause of the reported parameter names, and how to restate or reorder around it.
+func positionalDirectionMessage(v semantics.ConformanceViolation) string {
+	feature := "this parameter"
+	if v.Feature.Name != "" {
+		feature = v.Feature.Name
+	}
+	direction := "undirected"
+	if usage, ok := v.Feature.Decl.(*ast.Usage); ok && usage.Direction != ast.DirNone {
+		direction = usage.Direction.String()
+	}
+	target := symbols.FQNOf(v.Target)
+	restate := fmt.Sprintf("restate %s before it (`%s :>> %s;`)", v.Target.Name, v.TargetDirection, v.Target.Name)
+	if v.Target.Name == "" {
+		target = "a parameter"
+		if v.Target.OwnerScope != nil && v.Target.OwnerScope.Owner() != nil {
+			target += " of " + symbols.FQNOf(v.Target.OwnerScope.Owner())
+		}
+		restate = fmt.Sprintf("declare an `%s` parameter before it", v.TargetDirection)
+	}
+	return fmt.Sprintf("%s: %s %s is parameter %d, which redefines %s %s by position; %s, reorder the parameters, or match its direction",
+		msgDirectionConformance, direction, feature, v.Position, v.TargetDirection, target, restate)
 }

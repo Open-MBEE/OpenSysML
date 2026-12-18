@@ -42,6 +42,40 @@ func TestActionStepMultiplicityPassReportsLoweringErrors(t *testing.T) {
 	t.Fatal("diagnostics do not report the inherited action-graph lowering error")
 }
 
+// A step declared abstract or ref is performed only where a succession reaches it, so its
+// multiplicity is refused only there; a concrete step of an abstract definition is inherited.
+func TestActionStepMultiplicityPassSkipsStepsNoFlowPerforms(t *testing.T) {
+	tests := []struct {
+		name, model string
+		warns       bool
+	}{
+		{"abstract step", `action def A { abstract action subs[*]; }`, false},
+		{"ref step", `action def A { ref action subs[*]; }`, false},
+		{"abstract step a succession reaches", `action def A { abstract action subs[*]; first start then subs; }`, true},
+		{"ref step a succession reaches", `action def A { ref action subs[*]; first start then subs; }`, true},
+		{"ref step a succession leaves", `action def A { ref action subs[*]; action b; first subs then b; }`, true},
+		{"concrete step", `action def A { action subs[*]; }`, true},
+		{"concrete step of an abstract definition", `abstract action def A { action subs[*]; }`, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			warned := false
+			for _, diagnostic := range actionStepMultiplicityDiags(t, "package test { "+tt.model+" }") {
+				if diagnostic.Code != "action-step-multiplicity-not-fixed" {
+					continue
+				}
+				warned = true
+				if !strings.Contains(diagnostic.Message, "the model is valid") {
+					t.Errorf("message %q does not say the model is valid", diagnostic.Message)
+				}
+			}
+			if warned != tt.warns {
+				t.Errorf("warned = %v, want %v", warned, tt.warns)
+			}
+		})
+	}
+}
+
 func TestActionStepMultiplicityPassReportsRuntimeRefusals(t *testing.T) {
 	tests := []struct {
 		name, code, model, step, multiplicity, reason string

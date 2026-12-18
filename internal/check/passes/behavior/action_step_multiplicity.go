@@ -243,7 +243,7 @@ func (c *actionStepMultiplicityChecker) checkGraph(graph *lower.ActionGraph) {
 		if c.ctx.DownstreamOfFailure(graph.Provenance.Node(id)) {
 			continue
 		}
-		if !graph.HasStepMultiplicityOf(id, c.model) {
+		if !graph.HasStepMultiplicityOf(id, c.model) || !graph.PerformsStepOf(id) {
 			continue
 		}
 		if err := graph.CheckStepOf(id, c.model); err != nil {

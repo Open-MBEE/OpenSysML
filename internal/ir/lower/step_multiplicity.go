@@ -89,10 +89,14 @@ func (g *ActionGraph) StepCount(node ast.Node, model *semantics.Model) (int64, e
 	rangeIn, ok := evaluator.RangeIn(scope, multiplicity)
 	if !ok {
 		return 0, g.stepError(node, model, StepMultiplicityNotFixedCode,
-			"multiplicity is not a fixed count; the executor performs a step a fixed number of times", nil)
+			stepCountNotFixedReason, nil)
 	}
 	return g.fixedStepCount(node, rangeIn, model)
 }
+
+// stepCountNotFixedReason says the refusal is the executor's: the multiplicity is valid SysML.
+const stepCountNotFixedReason = "multiplicity is not a fixed count; the model is valid, " +
+	"but the executor performs a step a fixed number of times and cannot execute this one"
 
 func (g *ActionGraph) fixedStepCount(node ast.Node, rangeIn semantics.Range, model *semantics.Model) (int64, error) {
 	if !rangeIn.Lower.Known || !rangeIn.Upper.Known ||
@@ -100,7 +104,7 @@ func (g *ActionGraph) fixedStepCount(node ast.Node, rangeIn semantics.Range, mod
 		rangeIn.Lower.Value != rangeIn.Upper.Value ||
 		rangeIn.Lower.Value < 0 {
 		return 0, g.stepError(node, model, StepMultiplicityNotFixedCode,
-			"multiplicity is not a fixed count; the executor performs a step a fixed number of times", nil)
+			stepCountNotFixedReason, nil)
 	}
 	return rangeIn.Lower.Value, nil
 }

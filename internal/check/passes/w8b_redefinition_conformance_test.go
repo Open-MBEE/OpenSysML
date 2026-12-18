@@ -166,6 +166,39 @@ func TestW8BDirectionConformancePositionalParameterRedefinition(t *testing.T) {
 	}
 }
 
+// A parameter whose clause is correct but whose position meets another direction is told
+// which parameter it redefines by position and how to restate it; a written clause is not.
+func TestW8BDirectionConformancePositionalMessageNamesTheCounterpart(t *testing.T) {
+	const src = `package ParamOrder {
+		private import ScalarValues::*;
+		action def A { in x : Real; out y : Real; in z : Real; }
+		action ok : A { in :>> x = 1.0; out :>> y; in :>> z = 2.0; }
+		action bad : A { in :>> x = 1.0; in :>> z = 2.0; }
+		action written : A { out :>> x; }
+		action def Anon { in x : Real; out : Real; }
+		action unnamed : Anon { in :>> x; in w : Real; }
+	}`
+	diags := directionDiags(t, src)
+	want := []struct{ at, message string }{
+		{"in :>> z = 2.0;", msgDirectionConformance + ": in z is parameter 2, which redefines out ParamOrder::A::y by position; " +
+			"restate y before it (`out :>> y;`), reorder the parameters, or match its direction"},
+		{"x", msgDirectionConformance},
+		{"in w : Real;", msgDirectionConformance + ": in w is parameter 2, which redefines out a parameter of ParamOrder::Anon by position; " +
+			"declare an `out` parameter before it, reorder the parameters, or match its direction"},
+	}
+	if len(diags) != len(want) {
+		t.Fatalf("got %d direction diagnostics, want %d: %v", len(diags), len(want), diags)
+	}
+	for i, w := range want {
+		if got := spanText(src, diags[i]); got != w.at {
+			t.Errorf("diagnostic %d reported at %q, want %q", i, got, w.at)
+		}
+		if diags[i].Message != w.message {
+			t.Errorf("diagnostic %d message = %q, want %q", i, diags[i].Message, w.message)
+		}
+	}
+}
+
 func TestW8BDirectionConformanceRunsAlongsideTypeErrors(t *testing.T) {
 	root := parser.New(source.New("<t>.sysml", []byte(`
 		package P {
