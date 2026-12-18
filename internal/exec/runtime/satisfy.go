@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -694,8 +695,14 @@ func (ctx *Context) SatisfySubject(a *SatisfyAssertion) (*Instance, error) {
 	if a.SubjectChain != nil {
 		return ctx.chainSubject(a)
 	}
-	if isAttributeUsage(a.Subject) && ctx.denotesData(a) {
-		return nil, nil
+	if ctx.holdsDataValues(a.Subject) {
+		data, err := ctx.denotesData(a)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w: %w", a.Text(), errNoSubject, err)
+		}
+		if data {
+			return nil, nil
+		}
 	}
 	inst, err := ctx.Instantiate(a.Subject)
 	if err != nil {
@@ -754,7 +761,8 @@ func (ctx *Context) chainSubject(a *SatisfyAssertion) (*Instance, error) {
 	}
 	id, ok := value.Object()
 	if !ok {
-		if holdsAnyObject(value) {
+		// Nothing held is no object of a part, and no value yet of a data feature.
+		if holdsAnyObject(value) || (certainlyEmpty(value) && !ctx.holdsDataValues(a.Subject)) {
 			return nil, fmt.Errorf("%s: %w: %s does not denote one object", a.Text(), errNoSubject, a.SubjectRef)
 		}
 		return nil, nil
@@ -785,28 +793,41 @@ func holdsAnyObject(val Value) bool {
 }
 
 // denotesData previews the `by` operand: whether it denotes determined values, none an
-// object. An attribute holding none is instantiated, as a structured one must be.
-func (ctx *Context) denotesData(a *SatisfyAssertion) bool {
-	data := false
+// object. An attribute holding none is instantiated; a value failing to evaluate is the error.
+func (ctx *Context) denotesData(a *SatisfyAssertion) (data bool, err error) {
 	_ = ctx.Probe(func() error {
-		val, err := ctx.satisfierValue(a)
-		if err != nil {
-			return err
-		}
-		switch val.Kind {
-		case ValInvalid, ValNull, ValUndetermined:
-		default:
+		val, evalErr := ctx.satisfierValue(a)
+		switch {
+		case errors.Is(evalErr, ErrNoValue):
+		case evalErr != nil:
+			err = evalErr
+		case val.Kind != ValInvalid && val.Kind != ValNull && val.Kind != ValUndetermined:
 			data = !certainlyEmpty(val) && !holdsAnyObject(val)
 		}
-		return nil
+		return evalErr
 	})
-	return data
+	return data, err
 }
 
-// isAttributeUsage reports whether sym declares an attribute usage.
-func isAttributeUsage(sym *symbols.Symbol) bool {
-	usage, ok := sym.Decl.(*ast.Usage)
-	return ok && usage.Kind == ast.UsageAttribute
+// holdsDataValues reports whether sym is a feature whose values are data, never
+// objects: an attribute usage, or a feature (a `ref`) typed by a data type.
+func (ctx *Context) holdsDataValues(sym *symbols.Symbol) bool {
+	if usage, ok := sym.Decl.(*ast.Usage); ok && usage.Kind == ast.UsageAttribute {
+		return true
+	}
+	model := ctx.model.semantics
+	return slices.ContainsFunc(model.FeatureTypeSet(sym), model.IsDataType)
+}
+
+// CheckSatisfierBinding reports why the data values a's `by` denotes cannot be bound as
+// the requirement's subject on self, as a check of a would; nil when they can.
+func (ctx *Context) CheckSatisfierBinding(a *SatisfyAssertion, self *Instance) error {
+	defer ctx.beginRun()()
+	if a == nil || a.Symbol == nil {
+		return ErrNotASatisfaction
+	}
+	_, _, err := ctx.satisfactionBindings(a, a.Symbol, self, satisfier{data: true})
+	return err
 }
 
 // declaresConditions reports whether sym's own declaration states any condition,

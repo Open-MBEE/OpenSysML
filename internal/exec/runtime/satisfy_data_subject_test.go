@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"slices"
 	"testing"
 
@@ -18,7 +19,12 @@ const dataSubjectModel = `package test {
 	part def Bus {
 		attribute <pk> payloadKg : Real default = 4.0;
 		attribute mass : Mass { :>> kg = 11.4; }
+		attribute zero : Integer default = 0;
+		attribute broken : Real = 1 / zero;
+		ref budgetKg : Real = 9.5;
 		part engine : Engine;
+		satisfy light by broken;
+		satisfy light by budgetKg;
 		satisfy light by payloadKg;
 		satisfy light by engine.kg;
 		satisfy structured by mass;
@@ -36,6 +42,12 @@ func TestSatisfySubjectIsNoObjectForDataValues(t *testing.T) {
 	for _, a := range ctx.SatisfyAssertionsIn(idx.DocumentRoot("<test>")) {
 		before := len(ctx.LiveRoots())
 		inst, err := ctx.SatisfySubject(a)
+		if a.Text() == "satisfy light by broken" {
+			if !errors.Is(err, errNoSubject) {
+				t.Errorf("%s: err = %v, want the failed read", a.Text(), err)
+			}
+			continue
+		}
 		if err != nil {
 			t.Fatalf("%s: %v", a.Text(), err)
 		}
@@ -59,10 +71,11 @@ func TestValidateObjectChecksDataSubjectsOnTheirHolder(t *testing.T) {
 	}{
 		{"test::nominal", []string{
 			"satisfy light by payloadKg holds", "satisfy light by engine.kg holds", "satisfy structured by mass holds",
+			"satisfy light by broken undecided", "satisfy light by budgetKg holds",
 		}},
 		{"test::heavy", []string{
 			"satisfy light by payloadKg violated", "satisfy light by heavy.payloadKg violated",
-			"satisfy light by heavy.pk violated",
+			"satisfy light by heavy.pk violated", "satisfy light by broken undecided", "satisfy light by budgetKg holds",
 			"satisfy light by engine.kg violated", "satisfy structured by mass holds",
 		}},
 	}

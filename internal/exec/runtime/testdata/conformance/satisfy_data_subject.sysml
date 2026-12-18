@@ -1,6 +1,6 @@
 // A `by` operand denoting data values binds the requirement's subject to those
 // values (SysML v2 §8.3.21.10, the satisfying feature is any Feature): a chained
-// attribute, a plain attribute, an enumeration value and a multi-valued attribute.
+// attribute, a plain attribute, a data-typed `ref`, an enumeration value and a multi-valued attribute.
 package test {
     private import ScalarValues::*;
     enum def Readiness { ready; held; }
@@ -24,6 +24,7 @@ package test {
         }
     }
     attribute budgetKg : Real = 9.5;
+    ref reserveKg : Real = 9.0;
 
     satisfy light by site.lidar.massKg;
     satisfy tight by site.lidar.massKg;
@@ -33,4 +34,5 @@ package test {
     satisfy allSmall by site.lidar.loads;
     satisfy stated by site.lidar.massKg;
     satisfy tight by budgetKg;
+    satisfy tight by reserveKg;
 }

@@ -641,7 +641,7 @@ func (ctx *Context) satisfactionVerdicts(obj *validatedObject, assertions []*Sat
 // holdsSatisfier reports the feature of obj whose data values an assertion's `by` names:
 // an attribute of obj's type, or the last feature of a chain reaching obj from its root.
 func (ctx *Context) holdsSatisfier(a *SatisfyAssertion, obj *validatedObject) (string, bool) {
-	if a.Subject == nil || !isAttributeUsage(a.Subject) {
+	if a.Subject == nil || !ctx.holdsDataValues(a.Subject) {
 		return "", false
 	}
 	feature := a.Subject.Name
@@ -656,8 +656,8 @@ func (ctx *Context) holdsSatisfier(a *SatisfyAssertion, obj *validatedObject) (s
 			return "", false
 		}
 	}
-	fv, err := obj.inst.GetFeatureValue(ctx, feature)
-	if err != nil || holdsAnyObject(fv.HeldValue()) {
+	// A read that fails is the check's to report, on the holder.
+	if fv, err := obj.inst.GetFeatureValue(ctx, feature); err == nil && holdsAnyObject(fv.HeldValue()) {
 		return "", false
 	}
 	return feature, true

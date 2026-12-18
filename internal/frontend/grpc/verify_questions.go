@@ -2,6 +2,7 @@ package grpc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"math/big"
@@ -314,6 +315,15 @@ func (v *verifyContext) symbolicSatisfy(ctx context.Context, question string, a 
 		verdict.Question = question
 		v.associateRequirement(verdict, a)
 		return verdict, nil, nil
+	}
+	if byData {
+		// The subject must admit the values as an evaluation requires; one holding none stays free.
+		if err := v.runtime.CheckSatisfierBinding(a, resolved); err != nil && !errors.Is(err, runtime.ErrNoValue) {
+			verdict := v.verdict(verdictSatisfy, a.Symbol, a.Text(), nil, false, err, analysis.Plan{})
+			verdict.Question = question
+			v.associateRequirement(verdict, a)
+			return verdict, nil, nil
+		}
 	}
 	var objectType *symbols.Symbol
 	if resolved != nil {

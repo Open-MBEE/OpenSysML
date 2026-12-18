@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -16,8 +17,13 @@ const satisfyDataSubjectModel = `package test {
 		attribute label : String = "x";
 		attribute unset : Real;
 		attribute loads : Real[2] = (1.0, 2.0);
+		attribute zero : Integer default = 0;
+		attribute broken : Real = 1 / zero;
 		part optics[2];
+		part spares[0..*];
+		satisfy light by broken;
 	}
+	requirement stated { doc /* States no subject. */ }
 	%s
 }`
 
@@ -33,16 +39,25 @@ func TestRuntimeRobustnessSatisfyDataSubject(t *testing.T) {
 		{"more values than the subject admits", `satisfy light by lidar.loads;`, nil, "multiplicity violation"},
 		{"an attribute holding no value", `satisfy light by lidar.unset;`, ErrNoValue, "lidar.unset"},
 		{"several objects", `satisfy light by lidar.optics;`, errNoSubject, "does not denote one object"},
+		{"no object of a part", `satisfy stated by lidar.spares;`, errNoSubject, "does not denote one object"},
+		{"a value that fails to evaluate", `satisfy light by lidar.broken;`, errNoSubject, "division by zero"},
+		{"a plain value that fails to evaluate", ``, errNoSubject, "division by zero"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			src := fmt.Sprintf(satisfyDataSubjectModel, tc.satisfy)
 			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
 			assertions := ctx.SatisfyAssertionsIn(idx.DocumentRoot("<test>"))
-			if len(assertions) != 1 {
-				t.Fatalf("found %d satisfaction assertions, want 1", len(assertions))
+			// The model states `satisfy light by broken;` itself, which the last case checks.
+			want := strings.TrimSuffix(tc.satisfy, ";")
+			if want == "" {
+				want = "satisfy light by broken"
 			}
-			holds, err := ctx.EvaluateSatisfaction(assertions[0])
+			at := slices.IndexFunc(assertions, func(a *SatisfyAssertion) bool { return a.Text() == want })
+			if at < 0 {
+				t.Fatalf("no assertion %q", want)
+			}
+			holds, err := ctx.EvaluateSatisfaction(assertions[at])
 			if holds || err == nil || isViolation(err) {
 				t.Fatalf("holds = %v, err = %v, want a failure to evaluate", holds, err)
 			}

@@ -9,6 +9,7 @@
     "satisfy isReady by site.lidar.readiness": true,
     "satisfy allSmall by site.lidar.loads": true,
     "satisfy stated by site.lidar.massKg": true,
-    "satisfy tight by budgetKg": true
+    "satisfy tight by budgetKg": true,
+    "satisfy tight by reserveKg": true
   }
 }
