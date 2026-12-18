@@ -1634,7 +1634,7 @@ func (b *footprintBuilder) accept() {
 	switch t := accept.Trigger.(type) {
 	case nil:
 		b.footprint.Accepts = append(b.footprint.Accepts, channel)
-		b.reads(accept.Scope, accept.SubsetsEvent)
+		b.reads(accept.Scope, accept.subsets)
 	case *ast.ChangeEvent:
 		b.reads(accept.Scope, t.Condition)
 	case *ast.TimeEvent:

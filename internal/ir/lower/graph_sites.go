@@ -183,7 +183,7 @@ func (t *Transition) At() Extent { return extentOf(t.Decl) }
 func (t *EntryTransition) At() Extent { return extentOf(t.Decl) }
 
 // SubsetsAt is where the event the accept's payload subsets was written.
-func (a Accept) SubsetsAt() Extent { return extentOf(a.SubsetsEvent) }
+func (a Accept) SubsetsAt() Extent { return extentOf(a.subsets) }
 
 // SignalName is the signal type the accept names, as written.
 func (a Accept) SignalName() string { return a.SignalType.Text() }

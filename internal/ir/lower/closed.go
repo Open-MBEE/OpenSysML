@@ -862,7 +862,7 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 
 // acceptTrigger is an accept's trigger with the type and the event feature the record keeps beside it.
 func (c *closer) acceptTrigger(in closedBody, a *Accept) *bir.Trigger {
-	t := c.trigger(in, a.Trigger, a.TriggerExprID, a.SignalType, a.SubsetsEvent, a.Scope)
+	t := c.trigger(in, a.Trigger, a.TriggerExprID, a.SignalType, a.subsets, a.Scope)
 	if t == nil || t.Kind != "accept" {
 		return t
 	}
@@ -870,7 +870,7 @@ func (c *closer) acceptTrigger(in closedBody, a *Accept) *bir.Trigger {
 		t.Signal = a.SignalType.Notation()
 	}
 	if t.Subsets == nil {
-		t.Subsets = c.tree(a.SubsetsEvent, a.Scope)
+		t.Subsets = c.tree(a.subsets, a.Scope)
 	}
 	return t
 }
