@@ -232,7 +232,7 @@ func (w *Workspace) recordKeyLocked(name string, content []byte) (string, bool) 
 	if !ok {
 		return "", false
 	}
-	return w.records.InterfaceKey(name, content, identity, w.analysis.Conformance, w.analysis.UnusedDefinitions), true
+	return w.records.InterfaceKey(name, content, identity, w.analysis.Conformance, w.judgedLints()), true
 }
 
 // WriteRecord writes the named loaded document's interface record to the
