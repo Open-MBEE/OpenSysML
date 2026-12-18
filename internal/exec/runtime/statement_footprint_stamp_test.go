@@ -244,8 +244,8 @@ func TestPerformedStepStatingItsBodyIsLoweredOncePerModel(t *testing.T) {
 	}
 }
 
-// The order of every statement list an action's performance runs is one its flow
-// worked out from the node's body: the body's, a branch's and a loop's.
+// An action's flow orders the statement lists a node's performance runs (the body's, the
+// branch taken, the loop's), once each, and not the list of a branch no run takes.
 func TestActionStatementListsAreOrderedByTheirFlow(t *testing.T) {
 	src := `package T {
 		private import ScalarValues::*;
@@ -275,15 +275,17 @@ func TestActionStatementListsAreOrderedByTheirFlow(t *testing.T) {
 	}`
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
 	sym := oneSymbol(t, idx, "T::run")
-	if _, err := ctx.ExecuteAction(sym); err != nil {
-		t.Fatal(err)
-	}
 	graph, err := ctx.model.actionGraph(sym)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !graph.OrdersForeseen() {
-		t.Error("the run asked for the order of a statement list the walk of its node's body did not reach")
+	for run := 1; run <= 2; run++ {
+		if _, err := ctx.ExecuteAction(sym); err != nil {
+			t.Fatal(err)
+		}
+		if held := graph.HostedOrders(); held != 3 {
+			t.Fatalf("after run %d the flow has ordered %d statement lists, want the body's, the branch taken and the loop's", run, held)
+		}
 	}
 	var step program.NodeID
 	for _, id := range graph.NodeIDs() {
@@ -297,6 +299,9 @@ func TestActionStatementListsAreOrderedByTheirFlow(t *testing.T) {
 	}
 	if order := graph.HostedOrder(graph.DeclOf(step), body); order == nil || order != graph.HostedOrder(graph.DeclOf(step), body) || order.Len() != len(body) {
 		t.Errorf("the body's order is %v, asked twice", order)
+	}
+	if held := graph.HostedOrders(); held != 3 {
+		t.Errorf("asking for the body's order again left %d lists ordered, want 3", held)
 	}
 	if len(ctx.model.orders) != 0 {
 		t.Errorf("the model ordered %d statement lists of an action itself", len(ctx.model.orders))
