@@ -63,7 +63,7 @@ func TestFlowPayloadsCarryIDsOfTheirOwnTable(t *testing.T) {
 			for _, stmt := range g.BodyOf(nodeID(g, node)) {
 				if assign, ok := stmt.(lower.Assign); ok {
 					assigns++
-					stated(t, "assignment", g.Exprs, assign.ValueID, assign.Value)
+					stated(t, "assignment", g.Exprs, assign.ValueID, assign.Syntax())
 				}
 			}
 			if sub := g.SubflowOf(nodeID(g, node)); sub != nil && sub.Graph != nil {
@@ -360,7 +360,7 @@ func TestCaseDefaultBetweenStepsIsInTheTableOfItsFlow(t *testing.T) {
 			for _, run := range block.Graph.BodyOf(id) {
 				declared := run.(lower.Declare)
 				runs++
-				stated(t, "default "+declared.Name, block.Graph.Exprs, declared.ValueID, declared.Value)
+				stated(t, "default "+declared.Name, block.Graph.Exprs, declared.ValueID, declared.Syntax())
 			}
 		}
 	}

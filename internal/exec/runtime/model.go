@@ -357,6 +357,14 @@ func (m *Model) Semantics() *semantics.Model {
 	return m.semantics
 }
 
+// exprTable is the model's expression table, made on first use by a model built without one.
+func (m *Model) exprTable() *lower.ExprTable {
+	if m.exprs == nil {
+		m.exprs = lower.NewExprTable(m.Resolver())
+	}
+	return m.exprs
+}
+
 // Resolver returns the name resolver the Model resolves references with.
 func (m *Model) Resolver() *resolve.Resolver {
 	return m.resolver

@@ -240,22 +240,22 @@ func (a Assign) Sides() (target, value Extent, ok bool) {
 }
 
 // ConditionAt is where the loop's condition was written, the zero Extent for none.
-func (l Loop) ConditionAt() Extent { return extentOf(l.Condition) }
+func (l Loop) ConditionAt() Extent { return extentOf(l.condition) }
 
 // UntilAt is where a `while` loop's `until` condition was written, the zero Extent for none.
-func (l Loop) UntilAt() Extent { return extentOf(l.Until) }
+func (l Loop) UntilAt() Extent { return extentOf(l.until) }
 
 // CollectionAt is where the collection a `for` loop iterates was written.
-func (l Loop) CollectionAt() Extent { return extentOf(l.Collection) }
+func (l Loop) CollectionAt() Extent { return extentOf(l.collection) }
 
 // ConditionAt is where the conditional's condition was written.
-func (i If) ConditionAt() Extent { return extentOf(i.Condition) }
+func (i If) ConditionAt() Extent { return extentOf(i.condition) }
 
 // TargetAt is where the effect's target was written.
 func (e Effect) TargetAt() Extent { return extentOf(e.TargetExpr) }
 
 // ValueAt is where the returned value was written, the zero Extent for none.
-func (r Return) ValueAt() Extent { return extentOf(r.Value) }
+func (r Return) ValueAt() Extent { return extentOf(r.value) }
 
 // Flows reports whether the block's statements are a flow of their own.
 func (block Block) Flows() bool { return block.Graph != nil && len(block.Graph.decls()) > 0 }
@@ -273,16 +273,16 @@ func (a Assert) At() Extent {
 
 // Syntax is the returned expression as written, nil for a return of none; a
 // reader compiling the expression itself (a query plan) starts from it.
-func (r Return) Syntax() ast.Node { return r.Value }
+func (r Return) Syntax() ast.Node { return r.value }
 
 // Syntax is the end's expression as written.
 func (e BindingEnd) Syntax() ast.Node { return e.Expr }
 
 // Syntax is the assigned expression as written.
-func (a Assign) Syntax() ast.Node { return a.Value }
+func (a Assign) Syntax() ast.Node { return a.value }
 
 // Syntax is the declaration's value as written, nil for a declaration stating none.
-func (d Declare) Syntax() ast.Node { return d.Value }
+func (d Declare) Syntax() ast.Node { return d.value }
 
 // Declared is the declaration the body-local feature was lowered from.
 func (d Declare) Declared() ast.Node { return d.node }
@@ -293,7 +293,7 @@ func (d DeclareUsage) Declared() *ast.Usage { return d.node }
 // DeclareOf is the declaration of a feature a reader meets in a body it walks itself:
 // usage under name, with its value as written, resolving in scope.
 func DeclareOf(name string, usage *ast.Usage, scope *symbols.Scope) Declare {
-	return Declare{Name: name, Value: usage.Value, node: usage, Scope: scope}
+	return Declare{Name: name, value: usage.Value, node: usage, Scope: scope}
 }
 
 // Declared is the loop as written.
@@ -338,16 +338,28 @@ func (f Feature) DirectionWord() string {
 func (e ConnectionEnd) Indexed() bool { return e.Index != nil }
 
 // ConditionSyntax is the conditional's condition as written.
-func (i If) ConditionSyntax() ast.Node { return i.Condition }
+func (i If) ConditionSyntax() ast.Node { return i.condition }
 
 // ConditionSyntax is the loop's condition as written, nil for none.
-func (l Loop) ConditionSyntax() ast.Node { return l.Condition }
+func (l Loop) ConditionSyntax() ast.Node { return l.condition }
 
 // UntilSyntax is a `while` loop's `until` condition as written, nil for none.
-func (l Loop) UntilSyntax() ast.Node { return l.Until }
+func (l Loop) UntilSyntax() ast.Node { return l.until }
 
 // CollectionSyntax is the collection a `for` loop iterates, as written.
-func (l Loop) CollectionSyntax() ast.Node { return l.Collection }
+func (l Loop) CollectionSyntax() ast.Node { return l.collection }
+
+// Valued reports whether the return states a value.
+func (r Return) Valued() bool { return r.value != nil }
+
+// Valued reports whether the declaration states a value.
+func (d Declare) Valued() bool { return d.value != nil }
+
+// Conditioned reports whether the conditional states a condition.
+func (i If) Conditioned() bool { return i.condition != nil }
+
+// Conditioned reports whether the loop states a condition before or after its body.
+func (l Loop) Conditioned() bool { return l.condition != nil }
 
 // Guarded reports whether the succession states a guard.
 func (e ActionEdge) Guarded() bool { return e.guard != nil }

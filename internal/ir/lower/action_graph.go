@@ -339,7 +339,7 @@ type Assign struct {
 	// Chain is the chained target the assignment writes through (`s.reading`),
 	// nil when the target was a plain name the body's host binds.
 	Chain *AssignTarget
-	Value ast.Node
+	value ast.Node
 	// ValueID is Value in the table of the flow or body the statement was lowered for.
 	ValueID program.ExprID
 	Node    ast.Node       // the statement itself, for diagnostics
@@ -418,7 +418,7 @@ func flattenChain(chain *ast.FeatureChainExpr) (ast.Node, []string) {
 // when the block exits. Value is nil when the declaration carried none.
 type Declare struct {
 	Name  string
-	Value ast.Node
+	value ast.Node
 	// ValueID is Value in the table of the flow or body the statement was lowered for.
 	ValueID  program.ExprID
 	Binding  bool
@@ -488,19 +488,19 @@ func (Block) statement() { /* marker: closed Statement set */ }
 // budget, so a loop that never terminates fails the run rather than hanging it.
 type Loop struct {
 	Kind      ast.LoopKind
-	Condition ast.Node // nil for `for`, and for a `loop` written without `until`
+	condition ast.Node // nil for `for`, and for a `loop` written without `until`
 	// ConditionID is Condition in the table of the flow or body the statement was lowered for.
 	ConditionID program.ExprID
 	// Until is the condition a `while` loop's `until` clause tests after each
 	// iteration (`while c { … } until d;`), nil when it carries none.
-	Until ast.Node
+	until ast.Node
 	// UntilID is Until in the table of the flow or body the statement was lowered for.
 	UntilID  program.ExprID
 	Variable string // `for` only: the name each element is bound to
 	// VariableSymbol is the `for` variable's declaration, which its body reads by either name.
 	VariableSymbol *symbols.Symbol
 	Bound          bool     // `for` only: a variable is declared, the empty name included
-	Collection     ast.Node // `for` only: the collection iterated over
+	collection     ast.Node // `for` only: the collection iterated over
 	// CollectionID is Collection in the table of the flow or body the statement was lowered for.
 	CollectionID program.ExprID
 	Body         Block
@@ -551,7 +551,7 @@ func anonymousMemberOf(scope *symbols.Scope, decl ast.Node) *symbols.Symbol {
 // If is a lowered conditional. The condition is evaluated in the enclosing
 // body, outside both branches. Else is nil when the conditional declared none.
 type If struct {
-	Condition ast.Node
+	condition ast.Node
 	// ConditionID is Condition in the table of the flow or body the statement was lowered for.
 	ConditionID program.ExprID
 	Then        Block
@@ -565,7 +565,7 @@ func (If) statement() { /* marker: closed Statement set */ }
 // Return is a lowered `return`: the value the enclosing behavior computes,
 // possibly from inside a block. Value is nil when it named no expression.
 type Return struct {
-	Value ast.Node
+	value ast.Node
 	// ValueID is Value in the table of the flow or body the statement was lowered for.
 	ValueID program.ExprID
 	node    ast.Node       // the return itself, for diagnostics
@@ -2462,19 +2462,19 @@ func statementOf(member ast.Node, scope *symbols.Scope, resolver *resolve.Resolv
 		bodyScope := childScope(scope, m)
 		return Loop{
 			Kind:           m.Kind,
-			Condition:      m.Condition,
-			Until:          m.Until,
+			condition:      m.Condition,
+			until:          m.Until,
 			Variable:       variable,
 			VariableSymbol: bodyScope.MemberDeclaring(m),
 			Bound:          m.Variable.Declared(),
-			Collection:     m.Collection,
+			collection:     m.Collection,
 			Body:           lowerBlock(m, m.Body, bodyScope, resolver, exprs, ancestors),
 			BodyAction:     loopBodyAction(m, bodyScope),
 			Node:           m,
 			Scope:          scope,
 		}
 	case *ast.IfActionNode:
-		lowered := If{Condition: m.Condition, node: m, Scope: scope}
+		lowered := If{condition: m.Condition, node: m, Scope: scope}
 		if m.Then != nil {
 			lowered.Then = lowerBlock(m.Then, m.Then.Body, childScope(scope, m.Then), resolver, exprs, ancestors)
 		}
@@ -2560,7 +2560,7 @@ func lowerAssignment(m *ast.AssignmentActionNode, scope *symbols.Scope, resolver
 		if u, ok := actual.(*ast.Usage); ok && (u.Direction != ast.DirNone || u.IsResult) {
 			// A parameter of the assignment is a feature its steps may read, not a step or a result.
 			if name, _ := ast.EffectiveName(u); name != "" {
-				declare := Declare{Name: name, Value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), node: u, Scope: bodyScope, Symbol: bodyScope.MemberDeclaring(u)}
+				declare := Declare{Name: name, value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), node: u, Scope: bodyScope, Symbol: bodyScope.MemberDeclaring(u)}
 				steps = append(steps, withExprs(declare, exprs))
 			}
 			continue
@@ -2580,11 +2580,11 @@ func lowerAssignment(m *ast.AssignmentActionNode, scope *symbols.Scope, resolver
 // assignmentWrite is the write an assignment states, apart from what its body declares.
 func assignmentWrite(m *ast.AssignmentActionNode, scope *symbols.Scope) Statement {
 	if chain, feature, ok := assignTarget(m.Target); ok {
-		return Assign{Target: feature, Chain: chain, Value: m.Value, Node: m, Scope: scope}
+		return Assign{Target: feature, Chain: chain, value: m.Value, Node: m, Scope: scope}
 	}
 	if qname := ast.AsQualifiedName(m.Target); qname != nil && len(qname.Parts) > 1 {
 		if feature, owner, sym, ok := qualifiedEndFeature(m.Target, scope); ok {
-			return Assign{Target: feature, Qualified: true, Owner: owner, Feature: sym, Value: m.Value, Node: m, Scope: scope}
+			return Assign{Target: feature, Qualified: true, Owner: owner, Feature: sym, value: m.Value, Node: m, Scope: scope}
 		}
 		return Unsupported{
 			Description: "assignment to a qualified target",
@@ -2602,7 +2602,7 @@ func assignmentWrite(m *ast.AssignmentActionNode, scope *symbols.Scope) Statemen
 	}
 	return Assign{
 		Target: name,
-		Value:  m.Value,
+		value:  m.Value,
 		Node:   m,
 		Scope:  scope,
 	}

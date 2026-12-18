@@ -97,7 +97,7 @@ func (c *calcCompiler) compileStatements(stmts []lower.Statement, layout *frameL
 func (c *calcCompiler) compileStatement(stmt lower.Statement, layout *frameLayout, result *scalarCheck) (compiledStmt, bool, error) {
 	switch s := stmt.(type) {
 	case lower.Declare:
-		if s.Value == nil {
+		if !s.Valued() {
 			return nil, false, ineligible(fmt.Sprintf("local %q declares no value", s.Name))
 		}
 		if s.Restated {
@@ -108,7 +108,7 @@ func (c *calcCompiler) compileStatement(stmt lower.Statement, layout *frameLayou
 		}
 		// The initializer runs before the name is bound, so it reads what the
 		// name meant before this declaration.
-		value, err := c.compileNode(s.Value, s.Scope, layout)
+		value, err := c.compileNode(treeOf(&c.shape.Exprs, s.ValueID), s.Scope, layout)
 		if err != nil {
 			return nil, false, err
 		}
@@ -118,25 +118,25 @@ func (c *calcCompiler) compileStatement(stmt lower.Statement, layout *frameLayou
 		}
 		return declareStmt(s, layout.declare(s.Name), value.expr(), check), false, nil
 	case lower.Return:
-		if s.Value == nil {
+		if !s.Valued() {
 			return nil, false, ineligible("return without a value")
 		}
 		if err := plainScope(s.Scope); err != nil {
 			return nil, false, err
 		}
-		value, err := c.compileNode(s.Value, s.Scope, layout)
+		value, err := c.compileNode(treeOf(&c.shape.Exprs, s.ValueID), s.Scope, layout)
 		if err != nil {
 			return nil, false, err
 		}
 		return returnStmt(value.expr(), result), true, nil
 	case lower.If:
-		if s.Condition == nil {
+		if !s.Conditioned() {
 			return nil, false, ineligible("if without a condition")
 		}
 		if err := plainScope(s.Scope); err != nil {
 			return nil, false, err
 		}
-		cond, err := c.compileNode(s.Condition, s.Scope, layout)
+		cond, err := c.compileNode(treeOf(&c.shape.Exprs, s.ConditionID), s.Scope, layout)
 		if err != nil {
 			return nil, false, err
 		}

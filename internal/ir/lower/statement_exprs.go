@@ -19,25 +19,25 @@ func withExprs(stmt Statement, exprs *ExprTable) Statement {
 	}
 	switch s := stmt.(type) {
 	case Assign:
-		id(&s.ValueID, s.Value, s.Scope)
+		id(&s.ValueID, s.value, s.Scope)
 		if s.Chain != nil {
 			id(&s.Chain.BaseID, s.Chain.Base, s.Scope)
 		}
 		return s
 	case Declare:
-		id(&s.ValueID, s.Value, s.Scope)
+		id(&s.ValueID, s.value, s.Scope)
 		return s
 	case Return:
-		id(&s.ValueID, s.Value, s.Scope)
+		id(&s.ValueID, s.value, s.Scope)
 		return s
 	case If:
-		id(&s.ConditionID, s.Condition, s.Scope)
+		id(&s.ConditionID, s.condition, s.Scope)
 		return s
 	case Loop:
 		// A loop's conditions read what its body declares; its collection is read before it.
-		id(&s.ConditionID, s.Condition, s.Body.Scope.LoopGuard())
-		id(&s.UntilID, s.Until, s.Body.Scope.LoopGuard())
-		id(&s.CollectionID, s.Collection, s.Scope)
+		id(&s.ConditionID, s.condition, s.Body.Scope.LoopGuard())
+		id(&s.UntilID, s.until, s.Body.Scope.LoopGuard())
+		id(&s.CollectionID, s.collection, s.Scope)
 		return s
 	case Send:
 		id(&s.MessageID, s.Message, s.Scope)
