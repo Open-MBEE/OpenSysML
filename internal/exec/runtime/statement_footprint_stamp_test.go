@@ -200,3 +200,42 @@ func TestRunningAnActionAgainGrowsNoStatementMemo(t *testing.T) {
 		}
 	}
 }
+
+// A step that states the body of the behavior it names is lowered once per model: the
+// objects performing it share its flow, and a later one adds nothing to the order memo.
+func TestPerformedStepStatingItsBodyIsLoweredOncePerModel(t *testing.T) {
+	model, resolver, root := parseAndBuildLibraryModel(t, `
+		private import ScalarValues::*;
+		action def Tick;
+		part def Counter {
+			perform action tick : Tick {
+				attribute total : Integer = 0;
+				attribute seen : Integer = 0;
+				action step {
+					assign total := total + 1;
+					assign seen := seen + 1;
+				}
+				first start; then step; then done;
+			}
+		}
+	`)
+	ctx := NewContext(typedModel(model, resolver), 10000)
+	counter := resolveSymbol(t, root, "Counter")
+	var flows, orders int
+	for run := 1; run <= 3; run++ {
+		inst := mustInstantiate(t, ctx, counter)
+		if behavior, ok := inst.behavior("tick"); !ok || behavior.Action == nil {
+			t.Fatalf("object %d performs no tick action, behaviors: %v", run, inst.Behaviors())
+		}
+		if run == 1 {
+			flows, orders = len(ctx.model.nodeFlows), len(ctx.model.orders)
+			if flows != 1 || orders == 0 {
+				t.Fatalf("the first object lowered %d step flows and ordered %d statement lists, want 1 and some", flows, orders)
+			}
+			continue
+		}
+		if len(ctx.model.nodeFlows) != flows || len(ctx.model.orders) != orders {
+			t.Fatalf("object %d grew the memos: %d step flows (was %d), %d orders (was %d)", run, len(ctx.model.nodeFlows), flows, len(ctx.model.orders), orders)
+		}
+	}
+}
