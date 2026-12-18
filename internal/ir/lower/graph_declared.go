@@ -114,7 +114,7 @@ func (t *EntryTransition) Guarded() bool { return t.guard != nil }
 func (t *EntryTransition) GuardAt() Extent { return extentOf(t.guard) }
 
 // Signal is the last segment of the signal type the accept names, false for an accept naming none.
-func (a Accept) Signal() (string, bool) { return endSegment(a.SignalType), a.SignalType != nil }
+func (a Accept) Signal() (string, bool) { return a.SignalType.Last(), a.SignalType.Written() }
 
 // Declared is the declaration the succession is drawn from: the succession flow
 // gating it, else its own.

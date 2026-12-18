@@ -59,7 +59,7 @@ func TestActionBodyLowering(t *testing.T) {
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
-	if accept.ParamName != "payload" || ast.QualifiedText(accept.SignalType) != "Warning" {
+	if accept.ParamName != "payload" || accept.SignalType.Qualified() != "Warning" {
 		t.Errorf("reader accept = %+v, want {payload Warning}", accept)
 	}
 
@@ -85,7 +85,7 @@ func TestAcceptKeepsItsQualifiedSignalType(t *testing.T) {
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
-	if got := ast.QualifiedText(accept.SignalType); got != "Alerts::Warning" {
+	if got := accept.SignalType.Qualified(); got != "Alerts::Warning" {
 		t.Errorf("accept signal type = %q, want %q", got, "Alerts::Warning")
 	}
 }
@@ -109,7 +109,7 @@ func TestAcceptKeepsTheGlobalQualifier(t *testing.T) {
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
-	if !accept.SignalType.Global || ast.QualifiedText(accept.SignalType) != "$::Alerts::Warning" {
+	if !accept.SignalType.Global || accept.SignalType.Qualified() != "$::Alerts::Warning" {
 		t.Errorf("accept signal type = %+v, want global Alerts::Warning", accept.SignalType)
 	}
 

@@ -579,15 +579,18 @@ func (c *closer) effect(in closedBody, s Effect) bir.Statement {
 }
 
 // trigger is what an accept or a transition waits for, by the event its declaration states.
-func (c *closer) trigger(in closedBody, event ast.Node, id program.ExprID, signal *ast.QualifiedName, subsets ast.Node, scope *symbols.Scope) *bir.Trigger {
+func (c *closer) trigger(in closedBody, event ast.Node, id program.ExprID, signal TypeName, subsets ast.Node, scope *symbols.Scope) *bir.Trigger {
 	switch t := event.(type) {
 	case nil:
-		if signal == nil && subsets == nil {
+		if !signal.Written() && subsets == nil {
 			return nil
 		}
-		return &bir.Trigger{Kind: "accept", Signal: ast.QualifiedNameText(signal), Subsets: c.tree(subsets, scope)}
+		return &bir.Trigger{Kind: "accept", Signal: signal.Notation(), Subsets: c.tree(subsets, scope)}
 	case *ast.AcceptEvent:
-		rec := &bir.Trigger{Kind: "accept", Signal: ast.QualifiedNameText(t.SignalType), Subsets: c.tree(t.Subsets, scope)}
+		if !signal.Written() {
+			signal = typeNameOf(t.SignalType)
+		}
+		rec := &bir.Trigger{Kind: "accept", Signal: signal.Notation(), Subsets: c.tree(t.Subsets, scope)}
 		if t.Payload != nil {
 			rec.Payload, _ = ast.EffectiveName(t.Payload)
 		}
@@ -864,7 +867,7 @@ func (c *closer) acceptTrigger(in closedBody, a *Accept) *bir.Trigger {
 		return t
 	}
 	if t.Signal == "" {
-		t.Signal = ast.QualifiedNameText(a.SignalType)
+		t.Signal = a.SignalType.Notation()
 	}
 	if t.Subsets == nil {
 		t.Subsets = c.tree(a.SubsetsEvent, a.Scope)
@@ -1101,7 +1104,7 @@ func (m *machineCloser) transition(id int, t *Transition) bir.Transition {
 		Source:    closedVertex(t.SourceRef),
 		Target:    closedVertex(t.TargetRef),
 		Owner:     bir.StateID(t.OwnerID),
-		Trigger:   m.trigger(m.in, t.trigger, t.TriggerExprID, nil, nil, t.Scope),
+		Trigger:   m.trigger(m.in, t.trigger, t.TriggerExprID, t.SignalType, nil, t.Scope),
 		Accepted:  t.Accepted,
 		Guard:     m.expr(m.in, t.GuardID, t.guard, t.Scope),
 		Effect:    m.behaviors(t.Effect),

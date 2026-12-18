@@ -1317,7 +1317,7 @@ func (e *ActionExecutor) acceptMatch(frame *actionFrame, accept lower.Accept, us
 		if failed != nil {
 			return false
 		}
-		if accept.SignalType != nil {
+		if accept.SignalType.Written() {
 			if !e.ctx.messageMatches(m, accept.SignalType, accept.Scope) {
 				return false
 			}
@@ -3159,7 +3159,7 @@ func (e *ActionExecutor) awaitTrigger(token *Token, accept lower.Accept) (bool, 
 // The token parks on the node until one arrives; the payload taken is bound
 // to the parameter and returned.
 func (e *ActionExecutor) awaitSignal(token *Token, accept lower.Accept, usage *ast.Usage) (*Value, bool, error) {
-	want := ast.QualifiedText(accept.SignalType)
+	want := accept.SignalType.Qualified()
 	if want == "" {
 		want = lower.FeaturePath(accept.SubsetsEvent)
 	}

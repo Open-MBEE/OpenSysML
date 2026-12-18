@@ -111,7 +111,7 @@ func (f *futureFootprints) cannotFire(e *StateExecutor, trans *lower.Transition)
 		return false
 	}
 	want := trans.SignalType
-	if want == nil {
+	if !want.Written() {
 		return false
 	}
 	for _, m := range f.ctx.messages {

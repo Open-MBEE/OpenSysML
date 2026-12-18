@@ -745,7 +745,7 @@ type Assert struct {
 func (Assert) statement() { /* marker: closed Statement set */ }
 
 // Accept is a lowered accept parameter: `action r accept msg : Warning;`.
-// SignalType is the parameter's declared type name as written, nil when it was
+// SignalType is the parameter's declared type name as written, naming none when it was
 // declared without one, in which case the node accepts a message of any type.
 //
 // ViaPort is the port named by `accept msg : Warning via p`, empty when the
@@ -759,7 +759,7 @@ func (Assert) statement() { /* marker: closed Statement set */ }
 // `accept when c`, nil when the accept waits for a message instead.
 type Accept struct {
 	ParamName    string
-	SignalType   *ast.QualifiedName
+	SignalType   TypeName
 	ViaPort      string
 	ViaSelf      bool // ViaPort was written from `this`, as Send.ViaSelf
 	SubsetsEvent ast.Node
