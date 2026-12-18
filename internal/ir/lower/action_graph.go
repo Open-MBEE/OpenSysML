@@ -66,6 +66,10 @@ type ActionGraph struct {
 	incoming     [][]ActionEdge
 	incomingOnce sync.Once
 
+	// hosts is the order of each statement list a node's performance has run, computed
+	// on the first call of HostedOrder for the list.
+	hosts sync.Map
+
 	// Bindings are the bindings with an end at a node's pin (`bind add.a = x;`).
 	Bindings []PinBinding
 

@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
+
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -183,26 +185,26 @@ func TestRunningAnActionAgainGrowsNoStatementMemo(t *testing.T) {
 	if sym == nil {
 		t.Fatal("action run not found")
 	}
-	var orders, stamped int
+	var stamped int
 	for run := 1; run <= 3; run++ {
 		if _, err := ctx.ExecuteAction(sym); err != nil {
 			t.Fatal(err)
 		}
 		if run == 1 {
-			orders, stamped = len(ctx.model.orders), len(ctx.model.stamped)
+			stamped = len(ctx.model.stamped)
 			if stamped == 0 {
 				t.Fatal("the assignment's footprint was not stamped")
 			}
 			continue
 		}
-		if len(ctx.model.orders) != orders || len(ctx.model.stamped) != stamped {
-			t.Fatalf("run %d grew the memos: %d orders (was %d), %d stamped (was %d)", run, len(ctx.model.orders), orders, len(ctx.model.stamped), stamped)
+		if len(ctx.model.stamped) != stamped {
+			t.Fatalf("run %d grew the memo: %d stamped (was %d)", run, len(ctx.model.stamped), stamped)
 		}
 	}
 }
 
 // A step that states the body of the behavior it names is lowered once per model: the
-// objects performing it share its flow, and a later one adds nothing to the order memo.
+// objects performing it share its flow, which holds the orders of its statement lists.
 func TestPerformedStepStatingItsBodyIsLoweredOncePerModel(t *testing.T) {
 	model, resolver, root := parseAndBuildLibraryModel(t, `
 		private import ScalarValues::*;
@@ -221,22 +223,88 @@ func TestPerformedStepStatingItsBodyIsLoweredOncePerModel(t *testing.T) {
 	`)
 	ctx := NewContext(typedModel(model, resolver), 10000)
 	counter := resolveSymbol(t, root, "Counter")
-	var flows, orders int
+	var flows int
 	for run := 1; run <= 3; run++ {
 		inst := mustInstantiate(t, ctx, counter)
 		if behavior, ok := inst.behavior("tick"); !ok || behavior.Action == nil {
 			t.Fatalf("object %d performs no tick action, behaviors: %v", run, inst.Behaviors())
 		}
 		if run == 1 {
-			flows, orders = len(ctx.model.nodeFlows), len(ctx.model.orders)
-			if flows != 1 || orders == 0 {
-				t.Fatalf("the first object lowered %d step flows and ordered %d statement lists, want 1 and some", flows, orders)
+			if flows = len(ctx.model.nodeFlows); flows != 1 {
+				t.Fatalf("the first object lowered %d step flows, want 1", flows)
 			}
 			continue
 		}
-		if len(ctx.model.nodeFlows) != flows || len(ctx.model.orders) != orders {
-			t.Fatalf("object %d grew the memos: %d step flows (was %d), %d orders (was %d)", run, len(ctx.model.nodeFlows), flows, len(ctx.model.orders), orders)
+		if len(ctx.model.nodeFlows) != flows {
+			t.Fatalf("object %d grew the memo: %d step flows (was %d)", run, len(ctx.model.nodeFlows), flows)
 		}
+	}
+	if len(ctx.model.orders) != 0 {
+		t.Errorf("the model ordered %d statement lists of an action itself", len(ctx.model.orders))
+	}
+}
+
+// An action's flow orders the statement lists a node's performance runs (the body's, the
+// branch taken, the loop's), once each, and not the list of a branch no run takes.
+func TestActionStatementListsAreOrderedByTheirFlow(t *testing.T) {
+	src := `package T {
+		private import ScalarValues::*;
+		action run {
+			attribute total : Integer = 0;
+			attribute seen : Integer = 0;
+			first start;
+			action step {
+				assign total := total + 1;
+				assign seen := seen + 1;
+				if total > 0 {
+					assign seen := seen + 1;
+					assign total := total + 1;
+				} else {
+					assign seen := 0;
+					assign total := 0;
+				}
+				while seen < 5 {
+					assign seen := seen + 1;
+					assign total := total + 1;
+				}
+			}
+			done;
+			succession first start then step;
+			succession first step then done;
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	sym := oneSymbol(t, idx, "T::run")
+	graph, err := ctx.model.actionGraph(sym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for run := 1; run <= 2; run++ {
+		if _, err := ctx.ExecuteAction(sym); err != nil {
+			t.Fatal(err)
+		}
+		if held := graph.HostedOrders(); held != 3 {
+			t.Fatalf("after run %d the flow has ordered %d statement lists, want the body's, the branch taken and the loop's", run, held)
+		}
+	}
+	var step program.NodeID
+	for _, id := range graph.NodeIDs() {
+		if ActionNodeName(graph.DeclOf(id)) == "step" {
+			step = id
+		}
+	}
+	body := graph.BodyOf(step)
+	if len(body) < 2 {
+		t.Fatalf("step lowers to %d statements", len(body))
+	}
+	if order := graph.HostedOrder(graph.DeclOf(step), body); order == nil || order != graph.HostedOrder(graph.DeclOf(step), body) || order.Len() != len(body) {
+		t.Errorf("the body's order is %v, asked twice", order)
+	}
+	if held := graph.HostedOrders(); held != 3 {
+		t.Errorf("asking for the body's order again left %d lists ordered, want 3", held)
+	}
+	if len(ctx.model.orders) != 0 {
+		t.Errorf("the model ordered %d statement lists of an action itself", len(ctx.model.orders))
 	}
 }
 

@@ -170,7 +170,7 @@ func (h *actionStmtHost) statementOrder(stmts []lower.Statement) *lower.Statemen
 	if len(stmts) < 2 {
 		return nil
 	}
-	order := h.exec.statementOrder(h.graph, h.node, stmts)
+	order := h.graph.HostedOrder(h.node, stmts)
 	if h.exec.ctx.scheduling().ordersStatements() || order.HasReversePrecedence() || order.HasSkipped() {
 		return order
 	}
@@ -178,7 +178,7 @@ func (h *actionStmtHost) statementOrder(stmts []lower.Statement) *lower.Statemen
 }
 
 func (h *actionStmtHost) statementFootprint(stmts []lower.Statement, i int) lower.Footprint {
-	order := h.exec.statementOrder(h.graph, h.node, stmts)
+	order := h.graph.HostedOrder(h.node, stmts)
 	fp := order.Footprint(i)
 	if h.perf == nil || h.perf.decl() == nil {
 		return fp
