@@ -177,6 +177,8 @@ func TestW8BDirectionConformancePositionalMessageNamesTheCounterpart(t *testing.
 		action written : A { out :>> x; }
 		action def Anon { in x : Real; out : Real; }
 		action unnamed : Anon { in :>> x; in w : Real; }
+		action def Quoted { in x : Real; out 'output value' : Real; }
+		action quoted : Quoted { in :>> x; in v : Real; }
 	}`
 	diags := directionDiags(t, src)
 	want := []struct{ at, message string }{
@@ -185,6 +187,8 @@ func TestW8BDirectionConformancePositionalMessageNamesTheCounterpart(t *testing.
 		{"x", msgDirectionConformance},
 		{"in w : Real;", msgDirectionConformance + ": in w is parameter 2, which redefines out a parameter of ParamOrder::Anon by position; " +
 			"declare an `out` parameter before it, reorder the parameters, or match its direction"},
+		{"in v : Real;", msgDirectionConformance + ": in v is parameter 2, which redefines out ParamOrder::Quoted::output value by position; " +
+			"restate 'output value' before it (`out :>> 'output value';`), reorder the parameters, or match its direction"},
 	}
 	if len(diags) != len(want) {
 		t.Fatalf("got %d direction diagnostics, want %d: %v", len(diags), len(want), diags)

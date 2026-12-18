@@ -8,6 +8,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // Reference messages of the feature-conformance rules (KerML 8.3.3.3).
@@ -160,7 +161,8 @@ func positionalDirectionMessage(v semantics.ConformanceViolation) string {
 		direction = usage.Direction.String()
 	}
 	target := symbols.FQNOf(v.Target)
-	restate := fmt.Sprintf("restate %s before it (`%s :>> %s;`)", v.Target.Name, v.TargetDirection, v.Target.Name)
+	name := source.NameText(v.Target.Name)
+	restate := fmt.Sprintf("restate %s before it (`%s :>> %s;`)", name, v.TargetDirection, name)
 	if v.Target.Name == "" {
 		target = "a parameter"
 		if v.Target.OwnerScope != nil && v.Target.OwnerScope.Owner() != nil {
