@@ -642,7 +642,7 @@ func (s *stateSpeller) deliveries(b *strings.Builder, perf *actionFrame) {
 		pins := perf.held[node]
 		for _, pin := range slices.Sorted(maps.Keys(pins)) {
 			for _, h := range pins[pin] {
-				fmt.Fprintf(b, " held{%s.%s = %s by %s}", s.node(perf.graph, node.Node()), pin, s.value(h.value), nodeKey(h.flow))
+				fmt.Fprintf(b, " held{%s.%s = %s by %s}", s.node(perf.graph, node.Node()), pin, s.value(h.value), flowKey(h.flow))
 			}
 		}
 	}
@@ -677,6 +677,11 @@ func (s *stateSpeller) repeats(b *strings.Builder, perf *actionFrame) {
 func nodeKey(node ast.Node) string {
 	span := node.Span()
 	return fmt.Sprintf("%s@%d-%d", nodeIdentifier(node), span.Offset, span.End())
+}
+
+// flowKey spells an object flow by the position of the node it leaves and its own among that node's.
+func flowKey(flow lower.FlowKey) string {
+	return fmt.Sprintf("%d#%d", flow.Source-1, flow.Index)
 }
 
 // node spells a node of a flow by its position in it, its name beside; one the

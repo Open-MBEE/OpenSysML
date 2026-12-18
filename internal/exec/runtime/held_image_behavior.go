@@ -91,7 +91,7 @@ type imagedRepetition struct {
 type imagedStaged struct {
 	source int
 	pin    string
-	flow   ast.Node
+	flow   lower.FlowKey
 	at     int
 }
 

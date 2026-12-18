@@ -2253,8 +2253,8 @@ func (e *ActionExecutor) starvedPin(frame *actionFrame, node program.NodeID) boo
 		if !edge.Carries {
 			continue
 		}
-		for _, flow := range graph.FlowsOf(nodeID(graph, edge.Source)) {
-			if flow.Decl == edge.Decl && flow.TargetID == node {
+		for _, flow := range graph.FlowsOf(edge.SourceID) {
+			if edge.Carrying(flow) && flow.TargetID == node {
 				feeds[flow.TargetPin] = append(feeds[flow.TargetPin], edge)
 			}
 		}
@@ -2425,19 +2425,19 @@ func (e *ActionExecutor) enabledSuccessions(frame *actionFrame, node program.Nod
 // repeated step gives: its written target end counted every performance, which
 // a false guard leaves unordered with respect to the source.
 func (e *ActionExecutor) falseGuardLeavesRepeated(graph *lower.ActionGraph, edge lower.ActionEdge) error {
-	if edge.TargetMultiplicity == nil || !graph.HasStepMultiplicity(edge.Target, e.ctx.Semantics()) {
+	if !edge.CountsTarget() || !graph.HasStepMultiplicityOf(edge.TargetID, e.ctx.Semantics()) {
 		return nil
 	}
-	count, err := graph.StepCount(edge.Target, e.ctx.Semantics())
+	count, err := graph.StepCountOf(edge.TargetID, e.ctx.Semantics())
 	if err != nil {
 		return fmt.Errorf("%w: %w", errActionStepMultiplicity, err)
 	}
 	if count <= 1 {
 		return nil
 	}
-	return fmt.Errorf("%w: %w", errActionStepMultiplicity, graph.StepError(edge.Target, e.ctx.Semantics(),
+	return fmt.Errorf("%w: %w", errActionStepMultiplicity, graph.StepErrorOf(edge.TargetID, e.ctx.Semantics(),
 		lower.StepOrderOpenCode,
-		"a false guard leaves the performances of the repeated step unordered with respect to its source", edge.Decl))
+		"a false guard leaves the performances of the repeated step unordered with respect to its source", edge.Succession()))
 }
 
 // guardHolds evaluates the guard a succession out of node carries; none is unconditional, and
@@ -2899,7 +2899,7 @@ func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 	// are probed only to report the choice, which leaves the run as it was.
 	for i := range successors {
 		edge := &successors[i]
-		if edge.Guard == nil {
+		if !edge.Guarded() {
 			if weighted {
 				holding = append(holding, i)
 				continue
@@ -3599,7 +3599,7 @@ func (e *performances) applyDataFlows(
 		if flow.Kind == lower.FlowStreaming && streamed[flow.SourcePin] {
 			continue
 		}
-		if flow.Gate != nil && !slices.ContainsFunc(taken, func(edge lower.ActionEdge) bool { return edge.Decl == flow.Decl }) {
+		if flow.Gated() && !slices.ContainsFunc(taken, func(edge lower.ActionEdge) bool { return edge.Carrying(flow) }) {
 			continue
 		}
 		sourceData, ok := produced[flow.SourcePin]

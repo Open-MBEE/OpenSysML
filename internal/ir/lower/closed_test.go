@@ -301,3 +301,44 @@ func TestClosedMachineKeepsPerformsAndGroupsWithoutSpans(t *testing.T) {
 		t.Errorf("the effect performs %+v, want Bump", performs)
 	}
 }
+
+// A succession a succession flow states names that flow among those leaving its source.
+func TestClosedSuccessionNamesTheFlowItCarries(t *testing.T) {
+	t.Parallel()
+	art, err := identityActionGraph(t, `action Relay {
+		action make { out a : Integer = 1; out b : Integer = 2; }
+		action take { in a : Integer; in b : Integer; }
+		first start then make;
+		flow make.a to take.a;
+		succession flow make.b to take.b;
+		first take then done;
+	}
+`).Closed()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bir.Validate(art); err != nil {
+		t.Fatal(err)
+	}
+	carried := 0
+	for _, node := range art.Flows[art.Root-1].Nodes {
+		for _, edge := range node.Edges {
+			if !edge.Carries {
+				if edge.Flow != 0 {
+					t.Errorf("a succession that carries nothing names flow %d", edge.Flow)
+				}
+				continue
+			}
+			carried++
+			if edge.Flow == 0 || int(edge.Flow) > len(node.Flows) {
+				t.Fatalf("carrying succession names flow %d of %d", edge.Flow, len(node.Flows))
+			}
+			if flow := node.Flows[edge.Flow-1]; flow.Kind != "succession" || flow.TargetPin != "b" || flow.Target != edge.Target {
+				t.Errorf("carrying succession names %+v, want the succession flow to take.b", flow)
+			}
+		}
+	}
+	if carried != 1 {
+		t.Errorf("%d carrying successions, want 1", carried)
+	}
+}

@@ -806,7 +806,10 @@ branch body is of no node of any flow and keeps the body statement instead. A to
 its flow by id for what it does: the successions it may take and awaits, whether a pin is starved,
 whether it performs, how many times it repeats, where a flow starts. A repeated step's barrier,
 the performances ongoing or pending at a node (what a terminate ends, what a streaming flow
-reaches) and the target of an object flow are named by `NodeRef` too. The declaration is still
+reaches) and the target of an object flow are named by `NodeRef` too. An object flow is named
+by the node it leaves and its position among that node's (`lower.FlowKey`): a held or staged
+value remembers the flow that brought it by that, and the succession of a succession flow names
+the flow it carries the same way (`ActionEdge.Flow`). The declaration is still
 read for a node's features, callee, name and scope (`actionFrame.decl`), for the node a terminate
 names before it is found in a flow around it, and by the statements of a body.
 

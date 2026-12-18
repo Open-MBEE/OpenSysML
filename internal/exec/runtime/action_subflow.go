@@ -474,7 +474,7 @@ func (e *ActionExecutor) silentMove(t Token) bool {
 		return false
 	}
 	for _, edge := range graph.EdgesOf(t.Location.ID) {
-		if edge.Guard != nil || edge.Probability != nil {
+		if edge.Guarded() || edge.Probability != nil {
 			return false
 		}
 	}
