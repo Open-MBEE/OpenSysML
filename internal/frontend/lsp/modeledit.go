@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 
 	"go.lsp.dev/jsonrpc2"
@@ -42,6 +41,10 @@ const (
 	EditSetStyle      = "setStyle"
 	EditSetNote       = "setNote"
 	EditSetPicture    = "setPicture"
+	// EditExtractDefinition rewrites the usage Target as a definition, named NewName
+	// or after the usage, and the usage defined by it; EditInlineDefinition is its inverse.
+	EditExtractDefinition = "extractDefinition"
+	EditInlineDefinition  = "inlineDefinition"
 )
 
 // ApplyModelEditParams asks for the operations to be applied to the document as
@@ -301,28 +304,6 @@ func (s *Server) ApplyModelEdit(params *ApplyModelEditParams) (*ApplyModelEditRe
 	}, nil
 }
 
-// documentChange is the versioned edit turning one document into its rewrite,
-// computed from the content the rewrite was made of; no edits when the two are
-// the same. A document read from disk has no client version, which the null
-// version says.
-func documentChange(edited model.DocumentEdit) (protocol.TextDocumentEdit, error) {
-	change := protocol.TextDocumentEdit{
-		TextDocument: protocol.OptionalVersionedTextDocumentIdentifier{
-			TextDocumentIdentifier: protocol.TextDocumentIdentifier{URI: nameToURI(edited.Name)},
-		},
-		Edits: editElements(textEdits(edited.Original, edited.Content)),
-	}
-	if !edited.Open {
-		return change, nil
-	}
-	if edited.Version > math.MaxInt32 {
-		return protocol.TextDocumentEdit{}, fmt.Errorf("%s: document version %d exceeds int32", edited.Name, edited.Version)
-	}
-	v := int32(edited.Version) // #nosec G115 -- bounds checked above; the client sent it as int32.
-	change.TextDocument.Version = &v
-	return change, nil
-}
-
 // operation reads a wire operation of doc as the edit operation it names, its
 // target declared in the document DeclaredIn names: a Declaration a range of
 // that document's text, a Target a name it declares. Another document than doc
@@ -396,6 +377,10 @@ func (op ModelEditOperation) operation(content []byte) (modeledit.Operation, err
 		return op.sequenceOperation(content)
 	case EditDelete:
 		return modeledit.Delete(op.Target, op.Cascade), nil
+	case EditExtractDefinition:
+		return modeledit.ExtractDefinition(op.Target, op.NewName), nil
+	case EditInlineDefinition:
+		return modeledit.InlineDefinition(op.Target), nil
 	case EditMove:
 		return modeledit.Move(op.Target, op.Owner), nil
 	case EditSetCanvas:
@@ -408,7 +393,7 @@ func (op ModelEditOperation) operation(content []byte) (modeledit.Operation, err
 		return op.renderingOperation(content)
 	}
 	return modeledit.Operation{}, fmt.Errorf("kind %q is none of %s", op.Kind,
-		strings.Join([]string{EditSetValue, EditRename, EditAddMember, EditAddConnection, EditAddSequence, EditDelete, EditMove, EditSetLayout, EditSetRoute, EditSetCanvas, EditSetStyle, EditSetNote, EditSetPicture}, ", "))
+		strings.Join([]string{EditSetValue, EditRename, EditAddMember, EditAddConnection, EditAddSequence, EditDelete, EditMove, EditExtractDefinition, EditInlineDefinition, EditSetLayout, EditSetRoute, EditSetCanvas, EditSetStyle, EditSetNote, EditSetPicture}, ", "))
 }
 
 // sequenceOperation reads an addSequence with its nested bodies.
@@ -600,42 +585,6 @@ func (s *Server) refusal(e *modeledit.Error, content []byte) ModelEditRefusal {
 	return out
 }
 
-// textEdits returns the edits turning content into edited, one per run of
-// changed lines, so an insertion into a body is one edit at the body's end and
-// a rename is one edit per line it touched.
-func textEdits(content, edited []byte) []protocol.TextEdit {
-	oldLines, oldOffsets := cutLines(content)
-	newLines, _ := cutLines(edited)
-	table := newLineTable(content, oldOffsets)
-	ids := map[string]int{}
-	intern := func(lines []string) []int {
-		out := make([]int, len(lines))
-		for i, line := range lines {
-			id, ok := ids[line]
-			if !ok {
-				id = len(ids)
-				ids[line] = id
-			}
-			out[i] = id
-		}
-		return out
-	}
-	edits := []protocol.TextEdit{}
-	for _, h := range model.DiffLines(intern(oldLines), intern(newLines)) {
-		start, end := oldOffsets[h.OldStart], oldOffsets[h.OldEnd]
-		text := strings.Join(newLines[h.NewStart:h.NewEnd], "")
-		if h.OldEnd-h.OldStart == 1 && h.NewEnd-h.NewStart == 1 {
-			from, to, replacement, _ := trimCommon(oldLines[h.OldStart], newLines[h.NewStart])
-			start, end, text = start+from, start+to, replacement
-		}
-		edits = append(edits, protocol.TextEdit{
-			Range:   protocol.Range{Start: table.position(start), End: table.position(end)},
-			NewText: text,
-		})
-	}
-	return edits
-}
-
 // palette is what a diagram of kind offers to add in lang: the member and
 // connection kinds it draws. A table draws rows, not nodes, so it offers none.
 func palette(kind view.Kind, lang source.Kind) *EditPalette {
@@ -699,13 +648,4 @@ func nodeSymbol(doc *model.Document, o view.Origin) *symbols.Symbol {
 		return nil
 	}
 	return doc.Scope.DeclaredAt(o.Span)
-}
-
-// editElements lists plain text edits as the elements a TextDocumentEdit holds.
-func editElements(edits []protocol.TextEdit) []protocol.TextDocumentEditElement {
-	out := make([]protocol.TextDocumentEditElement, len(edits))
-	for i := range edits {
-		out[i] = &edits[i]
-	}
-	return out
 }

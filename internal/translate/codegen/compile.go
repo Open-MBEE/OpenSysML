@@ -3,6 +3,7 @@ package codegen
 import (
 	"errors"
 	"fmt"
+	"math/big"
 	"slices"
 	"strings"
 
@@ -68,6 +69,16 @@ type Compiler struct {
 	sets bool
 	// pass counts the passes, so a closure case met in an earlier one is known.
 	pass int
+	// quantities are the quantity types met, one per unit and shape.
+	quantities map[string]*Quantity
+	// quantityArgs is the type of the quantity each call passes a parameter
+	// declared by a quantity value type: a compiled calc takes one unit there.
+	quantityArgs map[slot]Type
+	// measure is the steps the interpreter spends reading a model-level object;
+	// readSteps keeps them and firstReads is the slot of each the program reads.
+	measure    ReadSteps
+	readSteps  map[*symbols.Symbol]int64
+	firstReads map[*symbols.Symbol]int
 }
 
 // slot is a Real-typed feature of one specialization: a parameter by name, a
@@ -83,6 +94,16 @@ func New(model *semantics.Model, resolver *resolve.Resolver) *Compiler {
 	return &Compiler{model: model, resolver: resolver, nums: map[slot]bool{}, unsets: map[slot]bool{}, records: map[*symbols.Symbol]*Record{}, fnSlots: map[slot]*FnSet{}, literals: map[*symbols.Symbol]enumLiteral{}}
 }
 
+// ReadSteps is the evaluation steps a run of the interpreter spends evaluating
+// node in scope (runtime.Context.StepsEvaluating over a context of its own).
+type ReadSteps func(node ast.Node, scope *symbols.Scope) (int64, error)
+
+// MeasuringWith is c charging the read of a model-level object what measure reports.
+func (c *Compiler) MeasuringWith(measure ReadSteps) *Compiler {
+	c.measure, c.readSteps = measure, map[*symbols.Symbol]int64{}
+	return c
+}
+
 // Compile compiles entry and every calc it invokes, transitively, for target.
 // A Real-typed feature that may be given an Integer keeps its kind, as the
 // interpreter's does, so compiling repeats until no further such feature is found.
@@ -91,7 +112,7 @@ func (c *Compiler) Compile(entry *symbols.Symbol, target Target) (*Program, erro
 	c.fns = newFnTables()
 	for {
 		c.funcs, c.order, c.keys, c.collections, c.widened = map[specKey]*Func{}, nil, map[*Func]specKey{}, false, false
-		c.recOrder = nil
+		c.recOrder, c.quantityArgs, c.firstReads = nil, map[slot]Type{}, map[*symbols.Symbol]int{}
 		c.pass++
 		fn, err := c.compileCalcWith(entry, nil)
 		if c.widened {
@@ -108,7 +129,10 @@ func (c *Compiler) Compile(entry *symbols.Symbol, target Target) (*Program, erro
 		if fn.Result.Elem().IsRec() {
 			return nil, &UnsupportedError{Calc: fn.Name, What: fmt.Sprintf("result: a %s, a record, which a program cannot print: the interpreter names a data value by an object number that a compiled run does not reproduce", fn.Result)}
 		}
-		return &Program{Funcs: c.order, Enums: c.enumOrder, Records: c.recOrder, FnCases: c.fns.order, Entry: fn, Collections: c.collections, Target: target}, nil
+		prog := &Program{Funcs: c.order, Enums: c.enumOrder, Records: c.recOrder, FnCases: c.fns.order, Entry: fn, Collections: c.collections, Target: target, FirstReads: len(c.firstReads)}
+		prog.Print = quantityPrint(fn.Result, fn.HeldResult)
+		prog.eraseUnits()
+		return prog, nil
 	}
 }
 
@@ -189,6 +213,9 @@ type binding struct {
 	sampled *sampledFn
 	// slot is the declaration a write widens, for a Real-typed binding.
 	slot *slot
+	// holds is the quantity value type the feature is declared by, which every
+	// quantity written to it is held as; t is then the type of what was written.
+	holds *symbols.Symbol
 }
 
 func (e *env) push()                    { e.frames = append(e.frames, map[string]binding{}) }
@@ -219,6 +246,8 @@ type funcCompiler struct {
 	temps  int
 	// exactTemps is how the interpreter holds each hoisted temporary's value.
 	exactTemps map[string]exactness
+	// constTemps is the exact value of each hoisted temporary that holds a literal.
+	constTemps map[string]*big.Rat
 	// outer is the body enclosing a closure; captured are the names the closure
 	// reads from it, captureErr the first it cannot, and selfCalls is set once
 	// the closure calls itself.
@@ -342,8 +371,16 @@ func (c *Compiler) compileFuncWith(fn *Func, key specKey, sym *symbols.Symbol, b
 			fc.env.bind(name, binding{t: f.dyn, m: MultOne, fn: &f})
 			continue
 		}
-		b, err := fc.declaredBinding(sym.Scope, u, name)
+		b, quantity, err := fc.quantityParam(sym.Scope, u, name)
 		if err != nil {
+			return nil, err
+		}
+		if quantity {
+			fn.Params = append(fn.Params, Param{Name: name, Type: b.t, Mult: MultOne, holds: b.holds})
+			fc.env.bind(name, b)
+			continue
+		}
+		if b, err = fc.declaredBinding(sym.Scope, u, name); err != nil {
 			return nil, err
 		}
 		if key == c.entry && b.t.Elem().IsRec() {
@@ -438,6 +475,9 @@ func (c *Compiler) compileInheriting(sym *symbols.Symbol, body []ast.Node, rels 
 	if specKeyOf(sym, fargs) == c.entry {
 		c.entry = specKeyOf(parent, fargs)
 	}
+	if err := c.inheritQuantities(specKeyOf(sym, fargs), specKeyOf(parent, fargs)); err != nil {
+		return nil, err
+	}
 	fn, err := c.compileCalcWith(parent, fargs)
 	if err != nil {
 		return nil, err
@@ -522,6 +562,14 @@ func (fc *funcCompiler) declaredResult(sym *symbols.Symbol, body []ast.Node) (bi
 				}
 			}
 			return b, nil
+		}
+		if holds, err := fc.holdsQuantity(sym.Scope, u, resultWhere); err != nil {
+			return binding{}, err
+		} else if holds != nil {
+			if fc.fn.HeldResult, err = fc.resultHeld(sym.Scope, u); err != nil {
+				return binding{}, err
+			}
+			return binding{m: MultOne, shaped: true, holds: holds}, nil
 		}
 		b, err := fc.declaredBinding(sym.Scope, u, name)
 		if err != nil {
@@ -754,8 +802,8 @@ func (fc *funcCompiler) valueType(typ *symbols.Symbol) (Type, Range, string) {
 	if !ok && collectionKinds[fc.c.name(typ)] {
 		return TypeInvalid, RangeAny, fmt.Sprintf("type %s holds elements of any type; a compiled collection is a definition specializing it that redefines `elements` with the type they have", fc.c.name(typ))
 	}
-	if !ok && fc.c.name(typ) == "Quantities::TensorQuantityValue" {
-		return TypeInvalid, RangeAny, fmt.Sprintf("type %s holds quantities, and a quantity with a unit has no native layout", fc.c.name(typ))
+	if !ok && fc.quantityDeclared(typ) {
+		return TypeInvalid, RangeAny, fmt.Sprintf("type %s holds quantities here; a quantity is compiled as a calc's `[1]` parameter, result or body-local attribute, whose value fixes its unit", fc.c.name(typ))
 	}
 	if !ok {
 		return TypeInvalid, RangeAny, fmt.Sprintf("type %s is not Integer, Real, Boolean, String or an enumeration", fc.c.name(typ))
@@ -898,6 +946,11 @@ func (fc *funcCompiler) compileStmt(s lower.Statement) (Stmt, error) {
 		if err != nil {
 			return nil, err
 		}
+		if fc.result.holds != nil {
+			if v, err = fc.heldAs(fc.need(v), fc.result.holds, resultWhere); err != nil {
+				return nil, err
+			}
+		}
 		if fc.result.t == TypeInvalid {
 			if v.Type() == TypeNull {
 				return nil, fc.unsupported("a return of null from a calc declaring no result type")
@@ -906,7 +959,7 @@ func (fc *funcCompiler) compileStmt(s lower.Statement) (Stmt, error) {
 			if fc.result.m == MultOne {
 				t = v.Type().Elem()
 			}
-			fc.result = fc.c.slotted(binding{t: t, m: fc.result.m, unique: fc.result.unique, shaped: fc.result.shaped}, slot{key: fc.key})
+			fc.result = fc.c.slotted(binding{t: t, m: fc.result.m, unique: fc.result.unique, shaped: fc.result.shaped, holds: fc.result.holds}, slot{key: fc.key})
 			fc.fn.Result = fc.result.t
 		}
 		v, err = fc.bind(v, fc.result, resultWhere, resultWhere)
@@ -966,6 +1019,9 @@ func (fc *funcCompiler) compileDeclare(s lower.Declare) ([]Stmt, error) {
 				return nil, fc.unsupported(fmt.Sprintf("attribute %s is typed by %s and has no value", s.Name, anythingType))
 			}
 		default:
+			if fc.quantityDeclared(typ) {
+				return fc.declareQuantity(s, u, typ)
+			}
 			b, err := fc.declaredBinding(s.Scope, u, s.Name)
 			if err != nil {
 				return nil, err
@@ -1340,6 +1396,12 @@ func (fc *funcCompiler) compileOperator(n *ast.OperatorExpr) (Expr, error) {
 		if err != nil {
 			return nil, err
 		}
+		if x, ok, err := fc.quantityOperator(n, l, r); ok {
+			if err != nil {
+				return nil, err
+			}
+			return wrap(x), nil
+		}
 		if l, err = fc.scalarOperand(l, r, n.Operator, true); err != nil {
 			return nil, err
 		}
@@ -1365,18 +1427,13 @@ func (fc *funcCompiler) compileOperator(n *ast.OperatorExpr) (Expr, error) {
 			}
 			return wrap(x), nil
 		}
-		l, r, t, err := fc.numericOperands(n.Operator, l, r)
-		if err != nil {
-			return nil, err
-		}
-		if t == TypeNum {
-			if fc.meetsExact(l, r) {
-				return wrap(fc.kindSplit(Binary{Op: n.Operator, L: l, R: r, T: TypeBool}, fc.exactCompare)), nil
+		if x, ok, err := fc.quantityOperator(n, l, r); ok {
+			if err != nil {
+				return nil, err
 			}
-			l, _ = fc.coerce(l, TypeNum, "")
-			r, _ = fc.coerce(r, TypeNum, "")
+			return wrap(x), nil
 		}
-		x, err := fc.rationalComparison(Binary{Op: n.Operator, L: l, R: r, T: TypeBool})
+		x, err := fc.ordering(n.Operator, l, r)
 		if err != nil {
 			return nil, err
 		}
@@ -1415,7 +1472,9 @@ func (fc *funcCompiler) compileOperator(n *ast.OperatorExpr) (Expr, error) {
 		if err != nil {
 			return nil, err
 		}
-		x = fc.need(x)
+		if x = fc.need(x); x.Type().k == kindQty {
+			return fc.quantitySign(n.Operator, x)
+		}
 		if x, err = fc.scalarOperandWith(x, fmt.Sprintf("type mismatch: unary '%s' requires numeric operand, got %%s", n.Operator), true, fmt.Sprintf("'%s'", n.Operator)); err != nil {
 			return nil, err
 		}
@@ -1478,6 +1537,22 @@ func (fc *funcCompiler) hoistedOperands(n *ast.OperatorExpr) (Expr, Expr, func(E
 		}
 	}
 	return l, r, wrap, nil
+}
+
+// ordering is the comparison op over the scalar numbers or Strings l and r.
+func (fc *funcCompiler) ordering(op ast.OperatorKind, l, r Expr) (Expr, error) {
+	l, r, t, err := fc.numericOperands(op, l, r)
+	if err != nil {
+		return nil, err
+	}
+	if t == TypeNum {
+		if fc.meetsExact(l, r) {
+			return fc.kindSplit(Binary{Op: op, L: l, R: r, T: TypeBool}, fc.exactCompare), nil
+		}
+		l, _ = fc.coerce(l, TypeNum, "")
+		r, _ = fc.coerce(r, TypeNum, "")
+	}
+	return fc.rationalComparison(Binary{Op: op, L: l, R: r, T: TypeBool})
 }
 
 // signOrArithmetic is op over the scalar l and the operand r; an empty r of `+`
@@ -1627,6 +1702,12 @@ func (fc *funcCompiler) hoist(v Expr, lets []Let) (Expr, []Let) {
 		fc.exactTemps = map[string]exactness{}
 	}
 	fc.exactTemps[name] = fc.classify(v, false)
+	if r, ok := constRat(v); ok && v.Type() == TypeReal {
+		if fc.constTemps == nil {
+			fc.constTemps = map[string]*big.Rat{}
+		}
+		fc.constTemps[name] = r
+	}
 	return Var{Name: name, T: v.Type()}, append(lets, Let{Name: name, Value: v})
 }
 
@@ -1763,6 +1844,9 @@ func (fc *funcCompiler) callCalc(sym *symbols.Symbol, n *ast.InvocationExpr) (Ex
 	if err != nil {
 		return nil, err
 	}
+	if err := fc.passQuantities(specKeyOf(sym, fargs), params, args); err != nil {
+		return nil, err
+	}
 	callee, err := fc.c.compileCalcWith(sym, fargs)
 	if err != nil {
 		return nil, err
@@ -1823,7 +1907,7 @@ func (fc *funcCompiler) finishCalcCall(callee *Func, args []Arg) (Expr, error) {
 	for i, a := range args {
 		p := callee.Params[a.Param]
 		// The callee checks multiplicity and range on entry; only the shape is bound here.
-		b := binding{t: p.Type, m: MultAny, slot: &slot{key: fc.c.keys[callee], name: p.Name}}
+		b := binding{t: p.Type, m: MultAny, slot: &slot{key: fc.c.keys[callee], name: p.Name}, holds: p.holds}
 		if args[i].Value, err = fc.bind(a.Value, b, paramWhere(p.Name), paramWhere(p.Name)); err != nil {
 			return nil, err
 		}
@@ -1845,6 +1929,8 @@ func (fc *funcCompiler) compileLibCall(n *ast.InvocationExpr, fqn string) (Expr,
 		return fc.compileSeqCall(n, op, realAgg, fqn)
 	}
 	switch fqn {
+	case tensorConstructor, tensorIsZero, tensorIsUnit:
+		return fc.compileTensorCall(n, fqn)
 	case sampleCalc:
 		return nil, fc.unsupported("Sample(…) where a value is expected; a SampledFunction is compiled only bound to an attribute, or read by Domain or Range right there")
 	case sampleDomain, sampleRange:

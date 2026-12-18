@@ -114,10 +114,10 @@ func (e Entry) Operation() string {
 var Tools = []Entry{
 	{Name: "tool_catalog", Scope: ScopeRead, Summary: "List the tools this server serves, each with the RPC or sysml flag it stands for."},
 
-	{Name: "apply_model_edit", Group: GroupLSP, Scope: ScopeWrite, Summary: "Edit a model by operations on its elements (setValue, rename, addMember, delete, move, ...) and answer the text edits; write them with apply."},
+	{Name: "apply_model_edit", Group: GroupLSP, Scope: ScopeWrite, Flags: []string{"extract-definition", "inline-definition"}, Summary: "Edit a model by operations on its elements (setValue, rename, addMember, delete, move, extractDefinition, inlineDefinition, ...) and answer the text edits; write them with apply."},
 	{Name: "check_text", Group: GroupLSP, Scope: ScopeRead, Summary: "Check proposed text for a document against the workspace in one call; nothing is written or left open."},
 	{Name: "close_document", Group: GroupLSP, Scope: ScopeWrite, Summary: "Release a document held open by open_document; the server reads the file on disk again."},
-	{Name: "code_actions", Group: GroupLSP, Scope: ScopeRead, Summary: "List the quick fixes and refactorings available for a range of a document, each with its edits."},
+	{Name: "code_actions", Group: GroupLSP, Scope: ScopeRead, Flags: []string{"fix"}, Summary: "List the quick fixes and refactorings available for a range of a document, and the fix-all of the document, each with its edits."},
 	{Name: "completion", Group: GroupLSP, Scope: ScopeRead, Summary: "Propose completions at a position: keywords, names in scope and members of the accessed type."},
 	{Name: "definition", Group: GroupLSP, Scope: ScopeRead, Summary: "Find where the name at a position is declared."},
 	{Name: "document_symbols", Group: GroupLSP, Scope: ScopeRead, Summary: "Outline a document: the elements it declares, nested as they are owned."},
@@ -128,7 +128,7 @@ var Tools = []Entry{
 	{Name: "inlay_hints", Group: GroupLSP, Scope: ScopeRead, Summary: "List the inferred types and values an editor would show inline for a document or range."},
 	{Name: "open_document", Group: GroupLSP, Scope: ScopeWrite, Summary: "Hold a document open with the given text, analyzed instead of the file on disk."},
 	{Name: "references", Group: GroupLSP, Scope: ScopeRead, Summary: "Find every place in the workspace that refers to the element at a position."},
-	{Name: "rename", Group: GroupLSP, Scope: ScopeWrite, Summary: "Rename the element at a position everywhere in the workspace; write the files with apply."},
+	{Name: "rename", Group: GroupLSP, Scope: ScopeWrite, Flags: []string{"rename"}, Summary: "Rename the element at a position everywhere in the workspace; write the files with apply."},
 	{Name: "render_document", Group: GroupLSP, Scope: ScopeRead, Summary: "Render a document definition of the workspace to Markdown, its queries evaluated and its diagrams embedded."},
 	{Name: "render_view", Group: GroupLSP, Scope: ScopeRead, Summary: "Render a declared view or pseudo-view of a workspace document as Mermaid, dot, PlantUML, D2, draw.io, text or a table."},
 	{Name: "signature_help", Group: GroupLSP, Scope: ScopeRead, Summary: "Describe the invocation enclosing a position: its parameters and the active one."},

@@ -407,7 +407,7 @@ func (h *calcStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", h.describe(), err)
 	}
-	_, outputs, err := invokeAction(h.ctx, s.Scope, inv, values, h.self)
+	_, outputs, err := invokeAction(h.ctx, s.Scope, inv, values, h.self, h.shape.Sym)
 	if err != nil {
 		return fmt.Errorf("%s: %w", h.describe(), err)
 	}

@@ -15,22 +15,31 @@ import (
 // CodeRedefinitionResolvesToNothing marks a `:>>` clause naming no member of the declaring type.
 const CodeRedefinitionResolvesToNothing = "redefinition-resolves-to-nothing"
 
-// StrictRedefinitionPass reports targetless redefinitions, in strict conformance only.
+// CodeRedefinitionOutsideInheritance is the lint, outside strict conformance, for the
+// redefinitions strict conformance refuses as CodeRedefinitionResolvesToNothing.
+const CodeRedefinitionOutsideInheritance = "redefinition-outside-inheritance"
+
+// StrictRedefinitionPass reports targetless redefinitions: an error in strict conformance, a lint otherwise.
 // It is an export-integrity check over members, not an extension to the grammar.
 type StrictRedefinitionPass struct{}
 
 func (StrictRedefinitionPass) Level() PassLevel { return LevelConstraint }
 
-// Run walks the document's features only when the caller asked for strict conformance.
+// Run walks the document's features in strict conformance, and a workspace
+// document's for the lint where the caller applies a lint selection.
 func (StrictRedefinitionPass) Run(ctx *Context, name string, root *ast.RootNamespace) []diag.Diagnostic {
-	if ctx == nil || !ctx.Options.Conformance.IsStrict() || ctx.Index == nil || root == nil {
+	if ctx == nil || ctx.Index == nil || root == nil {
+		return nil
+	}
+	lint := !ctx.Options.Conformance.IsStrict()
+	if lint && (!ctx.Options.ModelHygiene || ctx.Index.IsLibraryDocument(name)) {
 		return nil
 	}
 	rootScope := ctx.Index.DocumentRoot(name)
 	if rootScope == nil {
 		return nil
 	}
-	c := &strictRedefinitionChecker{model: ctx.Model(), resolver: ctx.Resolver(), seen: make(map[*symbols.Symbol]bool)}
+	c := &strictRedefinitionChecker{model: ctx.Model(), resolver: ctx.Resolver(), seen: make(map[*symbols.Symbol]bool), lint: lint}
 	c.walk(rootScope)
 	return c.diags
 }
@@ -39,7 +48,9 @@ type strictRedefinitionChecker struct {
 	model    *semantics.Model
 	resolver *resolve.Resolver
 	seen     map[*symbols.Symbol]bool
-	diags    []diag.Diagnostic
+	// lint reports a finding as the lint rather than the strict error.
+	lint  bool
+	diags []diag.Diagnostic
 }
 
 // walk visits each symbol once, deduping the two keys of a short/primary-name declaration.
@@ -78,6 +89,17 @@ func (c *strictRedefinitionChecker) check(sym *symbols.Symbol) {
 		written := ast.AsQualifiedName(rel.Target)
 		typ := c.resolvesToNothingIn(c.declaringOwner(sym), sym, target, member, written != nil && len(written.Parts) > 1)
 		if typ == nil {
+			continue
+		}
+		if c.lint {
+			c.diags = append(c.diags, diag.Diagnostic{
+				Severity: diag.SeverityWarning,
+				Span:     rel.Target.Span(),
+				Message: fmt.Sprintf("%s is no feature %s declares or inherits: the name reaches %s through an import or the enclosing namespace, which strict conformance refuses; redefine a feature of %s, or subset this one instead",
+					member, typ.Name, c.model.QualifiedNameOf(target), typ.Name),
+				Code:   CodeRedefinitionOutsideInheritance,
+				Source: lintSource,
+			})
 			continue
 		}
 		c.diags = append(c.diags, diag.Diagnostic{

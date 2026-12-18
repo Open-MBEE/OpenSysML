@@ -60,7 +60,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 84,
-        "digest": "sha256:7d6b8aa28f3d9226cc46900588ba7f4b3fc7909bb1958f83918605981b553715"
+        "digest": "sha256:456f9f043e03b536c4ddb58246719bf4be76a74868ae07097fcc9cd5b4499f31"
       },
       {
         "name": "probes",
@@ -1103,35 +1103,35 @@
       "pilotFailed": 0,
       "pilotLibraryElements": 127021,
       "elements": {
-        "matched": 270609,
-        "oursOnly": 44381,
-        "pilotOnly": 66606,
+        "matched": 270632,
+        "oursOnly": 44387,
+        "pilotOnly": 66612,
         "pilotOnlyImplied": 19200,
         "typeMismatch": 471
       },
       "properties": {
-        "presentEqual": 4285338,
-        "presentDifferent": 639063,
-        "oursMissing": 85473,
-        "pilotMissing": 36187,
-        "absentBoth": 4262478,
-        "indeterminate": 206991,
+        "presentEqual": 4285701,
+        "presentDifferent": 639120,
+        "oursMissing": 85479,
+        "pilotMissing": 36192,
+        "absentBoth": 4262878,
+        "indeterminate": 207004,
         "pilotNondeterministic": 681
       },
       "rows": 11871,
-      "unkeyedReferences": 412960,
-      "extensionProperties": 503651,
+      "unkeyedReferences": 412988,
+      "extensionProperties": 503708,
       "duplicateElements": {
         "ours": 1641,
-        "pilot": 277709
+        "pilot": 277733
       },
       "ambiguousKeys": {
         "ours": 423,
         "pilot": 750
       },
       "unkeyableElements": {
-        "ours": 309857,
-        "pilot": 543391
+        "ours": 309874,
+        "pilot": 543408
       }
     },
     "roots": [
@@ -1364,32 +1364,32 @@
         "oursColliding": 27,
         "pilotLibraryElements": 87201,
         "elements": {
-          "matched": 109504,
-          "oursOnly": 18899,
-          "pilotOnly": 31348,
+          "matched": 109527,
+          "oursOnly": 18905,
+          "pilotOnly": 31354,
           "pilotOnlyImplied": 8185,
           "typeMismatch": 43
         },
         "properties": {
-          "presentEqual": 1722473,
-          "presentDifferent": 268269,
-          "oursMissing": 32249,
-          "pilotMissing": 14715,
-          "absentBoth": 1758970,
-          "indeterminate": 100461,
+          "presentEqual": 1722836,
+          "presentDifferent": 268326,
+          "oursMissing": 32255,
+          "pilotMissing": 14720,
+          "absentBoth": 1759370,
+          "indeterminate": 100474,
           "pilotNondeterministic": 230
         },
         "duplicateElements": {
           "ours": 1369,
-          "pilot": 236909
+          "pilot": 236933
         },
         "ambiguousKeys": {
           "ours": 245,
           "pilot": 304
         },
         "unkeyableElements": {
-          "ours": 145707,
-          "pilot": 338703
+          "ours": 145724,
+          "pilot": 338720
         }
       },
       {

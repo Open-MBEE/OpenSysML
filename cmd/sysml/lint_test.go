@@ -79,3 +79,33 @@ func TestEnableLintReportsTheModelHygieneLints(t *testing.T) {
 		"warning[naming-convention]: part def wheel is named against the convention",
 		"warning[empty-enum]: Color declares no enumerated value")
 }
+
+// The usage, redefinition and unit lints are silent until -enable-lint names them.
+func TestEnableLintReportsTheUsageAndUnitLints(t *testing.T) {
+	const model = `package P {
+	private import SI::*;
+	part def Base { attribute mass = 1 / 15 [km]; }
+	part def Outer {
+		attribute speed : ScalarValues::Real;
+		part inner : Base { attribute :>> speed; }
+	}
+	calc def F { in a : ScalarValues::Real; in b : ScalarValues::Real; return r : ScalarValues::Real = a; }
+}`
+	binary := buildCLI(t)
+	quiet := check(t, binary, model, "-validate")
+	wantReport(t, quiet, 0)
+	if strings.Contains(quiet.output(), "warning") {
+		t.Fatalf("an opt-in lint reported by default:\n%s", quiet.output())
+	}
+	all := strings.Join([]string{passes.CodeUntypedUsage, passes.CodeUnusedParameter, passes.CodeRedefinitionOutsideInheritance, passes.CodeUnitPrecedence}, ",")
+	wantReport(t, check(t, binary, model, "-enable-lint", all, "-validate"), 0,
+		"warning[untyped-usage]: attribute mass states no type",
+		"warning[unit-precedence]: the unit [km] measures 15 alone",
+		"warning[redefinition-outside-inheritance]: speed is no feature Base declares or inherits",
+		"warning[unused-parameter]: in parameter b of calc def F is named nowhere in its body")
+	strict := check(t, binary, model, "-strict", "-enable-lint", all, "-validate")
+	wantReport(t, strict, 2, "error[redefinition-resolves-to-nothing]")
+	if strings.Contains(strict.output(), passes.CodeRedefinitionOutsideInheritance) {
+		t.Fatalf("strict conformance reported the lint beside its error:\n%s", strict.output())
+	}
+}

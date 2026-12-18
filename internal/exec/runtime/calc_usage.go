@@ -1633,18 +1633,27 @@ func (ec *EvalContext) redefiningCalcUsage(operand ast.Node, sym *symbols.Symbol
 	if ref, ok := operand.(*ast.FeatureReference); !ok || len(ref.Name.Parts) != 1 {
 		return sym, first
 	}
-	sem := ec.ctx.model.semantics
 	for _, typ := range []*symbols.Symbol{ec.runningBehavior(), ec.selfType()} {
-		if typ == nil || !sem.InheritanceMasked(typ, sym) {
-			continue
-		}
-		for _, member := range sem.MembersOf(typ) {
-			if lower.IsCalcUsageSymbol(member) && ec.ctx.redefinesTransitively(member, sym) {
-				return member, ec.redefiningMemberName(sym, member, first)
-			}
+		if member := ec.ctx.redefinerOfKind(typ, sym, lower.IsCalcUsageSymbol); member != nil {
+			return member, ec.redefiningMemberName(sym, member, first)
 		}
 	}
 	return sym, first
+}
+
+// redefinerOfKind is the member of the wanted kind typ has in place of the inherited sym
+// by redefining it under any name; nil when typ inherits sym or has no such member.
+func (ctx *Context) redefinerOfKind(typ, sym *symbols.Symbol, wanted func(*symbols.Symbol) bool) *symbols.Symbol {
+	sem := ctx.model.semantics
+	if typ == nil || !sem.InheritanceMasked(typ, sym) {
+		return nil
+	}
+	for _, member := range sem.MembersOf(typ) {
+		if wanted(member) && ctx.redefinesTransitively(member, sym) {
+			return member
+		}
+	}
+	return nil
 }
 
 // redefiningMemberName is the name redefining gives the member usage holds as name; a

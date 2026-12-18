@@ -798,6 +798,8 @@ jobs:
             translatestructure='^TestSymbolStructureMatchesGraphStructure$'
             # The Makefile's RACE_CORPUS_SWEEP; tests/hygiene keeps the two the same.
             corpussweep='^Test(ExamplesSweepCommitted|ExamplesSweepCorpora)$'
+            # internal/frontend/grpc's sweep over the bundled libraries; tests/hygiene keeps it the name of a test there.
+            grpclibrary='^TestRenderedLibraryElementIDsReadBack$'
             case "$shard" in
               # Its own shard and process: alone it nears 5 GB, the five suites together 9 GB under -race,
               # over this class's 8 GB. The Makefile's RACE_RUNTIME_EXPLORATION; tests/hygiene keeps the two the same.
@@ -820,9 +822,12 @@ jobs:
                 go test -json -race -pgo=off -timeout 55m $pkgs | stream
                 go test -C tools -json -race -pgo=off -timeout 55m ./... | stream
                 ;;
-              # internal/frontend/grpc was killed past this class's 8 GB with tests/grpc beside it and four
-              # tests in hand: one package at a time, two tests in hand and GOGC=50 keep it inside.
-              grpc) GOGC=50 go test -json -race -pgo=off -timeout 55m -p 1 -parallel 2 $pkgs | stream ;;
+              # internal/frontend/grpc reached 7.7 GiB of this class's 8 GB in one process: its library sweep runs
+              # alone (4.4 GiB) after the rest (4.6), one package at a time, two tests in hand, GOGC=25.
+              grpc)
+                GOGC=25 go test -json -race -pgo=off -timeout 55m -p 1 -parallel 2 -skip "$grpclibrary" $pkgs | stream
+                GOGC=25 go test -json -race -pgo=off -timeout 55m -parallel 2 -run "$grpclibrary" ./internal/frontend/grpc | stream
+                ;;
               *)
                 # tests/migrate ran 23-32 minutes under -race on this class, internal/workspace/model 26, and
                 # internal/frontend/lsp (rest) and internal/check/passes (cli) passed 30: the Makefile's timeout.

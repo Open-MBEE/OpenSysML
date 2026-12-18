@@ -238,7 +238,7 @@ func (s *Session) replaySnippets(d model.DocumentEdit) (map[int]string, error) {
 	for i, sn := range s.snippets {
 		starts[i+1] = starts[i] + len(sn.src) + 1
 	}
-	edited := map[int]bool{}
+	edited, emptied := map[int]bool{}, map[int]bool{}
 	for from := 0; from < len(d.Applied); {
 		to := from + 1
 		for to < len(d.Applied) && d.Applied[to].OperationIndex == d.Applied[from].OperationIndex {
@@ -252,8 +252,15 @@ func (s *Session) replaySnippets(d model.DocumentEdit) (map[int]string, error) {
 			}
 			i, _ := slices.BinarySearch(starts, r.Span.Offset+1)
 			i--
-			if sn := s.snippets[i]; r.Span.End() >= starts[i+1] || sn.origin != "" || sn.open {
+			// A declaration removed with its line takes the newline after it, which
+			// at the end of a submission is the one joining it to the next.
+			joint := r.Span.End() == starts[i+1] && i+1 < len(s.snippets) && r.NewText == "" && strings.HasSuffix(r.OldText, "\n") &&
+				(r.Span.Offset == starts[i] || text[r.Span.Offset-1] == '\n')
+			if sn := s.snippets[i]; (r.Span.End() >= starts[i+1] && !joint) || sn.origin != "" || sn.open {
 				return nil, outside
+			}
+			if joint && r.Span.Offset == starts[i] {
+				emptied[i] = true
 			}
 			edited[i] = true
 			text = text[:r.Span.Offset] + r.NewText + text[r.Span.End():]
@@ -268,6 +275,10 @@ func (s *Session) replaySnippets(d model.DocumentEdit) (map[int]string, error) {
 	}
 	texts := map[int]string{}
 	for i := range edited {
+		if emptied[i] {
+			texts[i] = ""
+			continue
+		}
 		texts[i] = text[starts[i] : starts[i+1]-1]
 	}
 	return texts, nil

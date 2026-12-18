@@ -14,6 +14,19 @@ import (
 
 const cAssign = "%s = %s;"
 
+// cFirstReads is the runtime of FirstRead over the program's slots.
+const cFirstReads = `
+/* Whether the run has read each model-level object. */
+static bool sysml_read[%d];
+
+/* Spends the n steps reading the object of slot takes, once a run. */
+static inline void sysml_first_read(int slot, sysml_int n) {
+	if (sysml_read[slot]) return;
+	sysml_step(n);
+	sysml_read[slot] = true;
+}
+`
+
 // cBudgetDefines are the interpreter's budget defaults the C runtime reads.
 func cBudgetDefines() string {
 	return fmt.Sprintf("#define SYSML_MAX_CALC_DEPTH %d\n#define SYSML_DEFAULT_MAX_STEPS %d\n#define SYSML_DEFAULT_MAX_INTEGER_BITS %d\n#define SYSML_MIN_MAX_INTEGER_BITS %d\n",
@@ -288,6 +301,14 @@ static inline const char *sysml_num_kind(sysml_num n) { return n.real ? "a Real"
 static inline sysml_real sysml_finite(sysml_real r) {
 	if (__builtin_expect(!isfinite(r), 0)) sysml_fail("arithmetic overflow: result is not a finite Real");
 	return r;
+}
+
+/* A magnitude over one unit scale expressed over another, the scales' ratio
+   num / den: one ratio, taken first only where the product overflows. */
+static inline sysml_real sysml_rescale(sysml_real m, sysml_real num, sysml_real den) {
+	sysml_real r = m * num / den;
+	if (__builtin_expect(isinf(r) && !isinf(m), 0)) r = m * (num / den);
+	return sysml_finite(r);
 }
 
 /* Library functions: a NaN result is a domain error, an infinity an overflow. */
@@ -639,10 +660,14 @@ static sysml_bool sysml_parse_bool(const char *s, const char *name) {
 // EmitC writes program as a self-contained C translation unit, with a main that
 // reads argv and prints the result when withMain is set (errors: status 1, stderr).
 func EmitC(w io.Writer, p *Program, withMain bool) error {
-	e := &cEmitter{w: w}
+	e := &cEmitter{w: w, print: p.Print}
 	e.collections = p.Collections
+	e.firstReads = p.FirstReads > 0
 	e.records = len(p.Records) > 0
 	e.raw(cScalarRuntime())
+	if p.FirstReads > 0 {
+		e.raw(fmt.Sprintf(cFirstReads, p.FirstReads))
+	}
 	e.raw(cEnumRuntime(p))
 	e.raw(cFnRuntime(p))
 	if len(p.Records) > 0 || len(p.FnCases) > 0 {
@@ -670,7 +695,9 @@ func EmitC(w io.Writer, p *Program, withMain bool) error {
 }
 
 type cEmitter struct {
-	w      io.Writer
+	w io.Writer
+	// print is how a result that is a quantity is printed.
+	print  *QuantityPrint
 	err    error
 	indent int
 	result string
@@ -679,6 +706,8 @@ type cEmitter struct {
 	temps       int
 	// collections brackets every statement with the element budget's release.
 	collections bool
+	// firstReads is whether the program has FirstRead slots to clear.
+	firstReads bool
 	// records frees the previous run's records when a run begins.
 	records bool
 }
@@ -691,6 +720,8 @@ func pure(x Expr) bool {
 	case ToReal:
 		return pure(x.X)
 	case ToNum:
+		return pure(x.X)
+	case AsQty:
 		return pure(x.X)
 	}
 	return false
@@ -1083,6 +1114,9 @@ func (e *cEmitter) expr(x Expr) string {
 		return e.refusal(x)
 	case Var:
 		return cLocal(x.Name)
+	case Rescale:
+		num, den := x.factor()
+		return fmt.Sprintf("sysml_rescale(%s, %s, %s)", e.expr(x.X), cReal(num), cReal(den))
 	case ToReal:
 		if x.X.Type().Many() {
 			return fmt.Sprintf("sysml_widen_%s(%s)", cSeqSuffix(x.X.Type()), e.expr(x.X))
@@ -1126,6 +1160,8 @@ func (e *cEmitter) expr(x Expr) string {
 		})
 	case Steps:
 		return fmt.Sprintf("(sysml_step(%d), %s)", x.N, e.expr(x.X))
+	case FirstRead:
+		return fmt.Sprintf("(sysml_first_read(%d, %d), %s)", x.Slot, x.N, e.expr(x.X))
 	}
 	if s, ok := e.seqExpr(x); ok {
 		return s
@@ -1200,6 +1236,15 @@ func (e *cEmitter) intLit(x IntLit) string {
 }
 
 // cReal renders a float64 so the C compiler reads back the identical value.
+// cStrings is ss as the elements of a C or Go string array.
+func cStrings(ss []string) string {
+	quoted := make([]string, len(ss))
+	for i, s := range ss {
+		quoted[i] = strconv.Quote(s)
+	}
+	return strings.Join(quoted, ", ")
+}
+
 func cReal(v float64) string {
 	s := strconv.FormatFloat(v, 'g', -1, 64)
 	if !strings.ContainsAny(s, ".eE") {
@@ -1382,6 +1427,9 @@ func (e *cEmitter) entry(fn *Func, withMain bool) {
 	e.indent++
 	e.linef("sysml_depth = 0;")
 	e.linef("sysml_steps = 0;")
+	if e.firstReads {
+		e.linef("memset(sysml_read, 0, sizeof sysml_read);")
+	}
 	e.linef("sysml_run_begin();")
 	if e.collections {
 		e.linef("sysml_elements = 0;")
@@ -1463,7 +1511,31 @@ func (e *cEmitter) entry(fn *Func, withMain bool) {
 	if held {
 		e.linef("fputc('[', stdout);")
 	}
-	switch {
+	printer := map[Type]string{TypeInt: "sysml_print_int_value", TypeReal: "sysml_print_real_value", TypeNum: "sysml_print_num_value"}[res.Elem()]
+	switch p := e.print; {
+	case p != nil && p.Seq:
+		unit := strconv.Quote(p.Close)
+		e.linef("if (%s.shape == SYSML_NULL) puts(\"null\");", result)
+		e.linef("else if (%s.shape == SYSML_ONE) { %s(%s.data[0]); puts(%s); }", result, printer, result, unit)
+		e.linef("else {")
+		e.linef("\tsysml_seq_open();")
+		e.linef("\tfor (sysml_int i = 0; i < %s.len; i++) { sysml_seq_sep(i); %s(%s.data[i]); fputs(%s, stdout); }", result, printer, result, unit)
+		e.linef("\tsysml_seq_close();")
+		e.linef("}")
+	case p != nil && !p.Each:
+		e.linef("fputs(%s, stdout);", strconv.Quote(p.Open))
+		e.linef("%s(%s);", printer, result)
+		e.linef("fputs(%s, stdout);", strconv.Quote(p.Close))
+	case p != nil:
+		e.linef("static const char *const units[] = {%s};", cStrings(p.Units))
+		e.linef("fputs(%s, stdout);", strconv.Quote(p.Open))
+		e.linef("for (sysml_int i = 0; i < %s.len; i++) {", result)
+		e.linef("\tif (i > 0) fputs(\", \", stdout);")
+		e.linef("\tsysml_print_num_value(%s.data[i]);", result)
+		e.linef("\tfputs(units[i], stdout);")
+		e.linef("}")
+		e.linef("fputs(%s, stdout);", strconv.Quote(p.Close))
+		res = TypeNum
 	case res.IsEnum() && !res.Many():
 		e.linef("sysml_print_enum_value(%s);", result)
 	case res.IsFn() && !res.Many():

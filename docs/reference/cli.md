@@ -243,8 +243,8 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-debug` | | Report every diagnostic over the whole session buffer, with the pass that produced it |
 | `-quiet` | | Report errors only, suppressing warnings |
 | `-strict` | | Judge the model as conforming SysML v2: notation no pinned production admits, a namespace whose memberships are indistinguishable (`Duplicate of … member name`), and a `:>>` redefinition naming no member of the declaring type (`redefinition-resolves-to-nothing`) are errors, not warnings (see [Strict conformance](../guide/03-command-line.md#strict-conformance)) |
-| `-disable-lint <code>` | | Leave the named [lint](diagnostics.md) out of the diagnostics: `undeclared-signal`, `deferred-keeper-unmarked`, `rounded-real-literal`, `unused-definition`, `missing-doc`, `naming-convention` or `empty-enum`; comma-separated or repeated. An unknown code is a usage error |
-| `-enable-lint <code>` | | Report the named opt-in [lint](diagnostics.md), off by default, in the diagnostics: `rounded-real-literal`, `unused-definition`, `missing-doc`, `naming-convention` or `empty-enum`; comma-separated or repeated. `-disable-lint` wins over it, and an unknown code is a usage error |
+| `-disable-lint <code>` | | Leave the named [lint](diagnostics.md) out of the diagnostics: `undeclared-signal`, `deferred-keeper-unmarked`, `rounded-real-literal`, `unused-definition`, `missing-doc`, `naming-convention`, `empty-enum`, `untyped-usage`, `unused-parameter`, `redefinition-outside-inheritance` or `unit-precedence`; comma-separated or repeated. An unknown code is a usage error |
+| `-enable-lint <code>` | | Report the named opt-in [lint](diagnostics.md), off by default, in the diagnostics: `rounded-real-literal`, `unused-definition`, `missing-doc`, `naming-convention`, `empty-enum`, `untyped-usage`, `unused-parameter`, `redefinition-outside-inheritance` or `unit-precedence`; comma-separated or repeated. `-disable-lint` wins over it, and an unknown code is a usage error |
 | `-library-root <dir>` | | Look for the installed projects a loaded file's project uses under this directory too, besides the project's own well-known library directories (`lib`, `.sysand/lib`); separated as `PATH` is or repeated, added to `OPENSYSML_LIBRARY_ROOTS`. A directory holding a `.project.json` is a project, and naming one loads its files and those of the projects its usages select; see the [guide](../guide/03-command-line.md#working-inside-a-package-manager-project). A project interchange archive (`.kpar`) is read as the project directory it zips, under a root or named as an input; see [Project interchange archives](../guide/03-command-line.md#project-interchange-archives) |
 | `-no-record-cache` | | Parse every file loaded and hold it loaded, reading no interface record from the record cache and writing none: what a run does where `OPENSYSML_RECORD_CACHE=0`. By default a file whose bytes, library, conformance mode and record format match a record in the cache is held as that record — its scopes and symbols without its tree, and the diagnostics its analysis found — and a file analyzed by `-validate`, `-satisfy` or another load writes its record for the next run; see [Interface records](../internals/interface-records.md) |
 | `-trace` | | Report each execution step: expression evaluation, calc invocation, action tokens, state transitions, each `choice` the executor made among alternatives the library leaves unordered, naming the alternatives and the one taken, and each `unevaluable guard` it read only to report one and could not evaluate ([Choice points](../guide/06-behavior.md)). Under `-schedule explore` the table is printed first, then the trace of one witness run per distinct outcome, each under a `trace of outcome <n>'s witness (run <r>):` heading ([Exploring every linearization](#exploring-every-linearization)) |
@@ -268,13 +268,17 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-layout <file>` | | With `-migrate`: read this MTIP export (HUDS XML) and write the diagram geometry it records as [DiagramLayout](../project/diagram-layout-annotations.md) annotations in the migrated views ([Layout from an MTIP export](sysml-v1-migration.md#layout-from-an-mtip-export)) |
 | `-image-base-url <url>` | | With `-migrate`: the absolute http(s) URL a comment's relative `<img src>` — a path the View Editor serves, such as `/projects/.../png` — is resolved against, so the migrated document's `Image` block points at the server instead of losing the image (see [SysML v1 migration](sysml-v1-migration.md)) |
 | `-portable` | | With `-migrate`: append the OpenSysML library packages the output refers to, so the one file loads in a tool that ships only the standard library; the report names them (see [Portable output with `-portable`](sysml-v1-migration.md#portable-output-with--portable)) |
+| `-fix` | | Rewrite the model files in place with the fix of every diagnostic that has one to apply unprompted — its preferred fix, or its only one — and analyze again until a round fixes nothing; the lints kept by `-enable-lint` and `-disable-lint` are the ones fixed (see [Refactoring the model](#refactoring-the-model)) |
+| `-rename <element>=<name>` | | Rename the element named by qualified name, and every reference to it in the files given, in place; refused when a reference would not survive. Repeatable, applied in order with `-extract-definition` and `-inline-definition` as one edit |
+| `-extract-definition <usage>[=<name>]` | | Extract the usage into a definition of its kind, in place: `part engine : A { … }` becomes `part def Engine :> A { … }` followed by `part engine : Engine;`. Without a name the definition takes the usage's with its initial in upper case. Refused when a reference would no longer reach what it does. Repeatable |
+| `-inline-definition <definition>` | | Inline the definition into the one usage it defines, in place, the inverse of `-extract-definition`; refused when anything else names the definition. Repeatable |
 | `-render <view>` | | Render this view of the model (every file named, loaded as one) instead of running it, in the form its `render` member states (see [Rendering a view](#rendering-a-view)) |
 | `-render-all <dir>` | | Render every declared view into the directory, one artifact per view |
 | `-import-diagram <file>` | | Import a diagrams.net (draw.io) file that `-render-form drawio` wrote and a user edited in draw.io: the view it names is rendered and exported again, and what differs — a node moved, resized or collapsed, an edge re-routed, a cell recoloured, the page resized, a note or picture moved — is written into the model as `DiagramLayout` metadata (`Layout`, `Route`, `Style`, `Canvas`, `Note`, `Picture`) in the view's body, through the model editor the diagram panel uses. Cells naming no element, elements the rendering lacks and deleted cells are reported, never created or deleted; so is a change no annotation carries yet. The annotations go in the view's body, those of a node a nested view draws in that nested view's body; the LSP request and MCP tool take `inline` to write them beside the elements instead (but for one the view's body already states about an element, which is rewritten there), the CLI does not. The model files are rewritten in place; the planned edits are listed on standard output (see [Round trip](../project/view-rendering-forms.md#round-trip)) |
 | `-view <view>` | | The view `-import-diagram` imports when the file has several pages, and the view `-import-structure` draws a page into that was drawn in draw.io from scratch and so records none; by default the one page's view |
 | `-drawio-library` | | Print the OpenSysML shape library for diagrams.net (draw.io) and exit: save it as a file and open it with *File > Open Library*; each shape is stamped with its kind, so `-import-structure` declares a shape of it under the name its label reads, a label of several words as one quoted name (`Front Wheel` is `'Front Wheel'`). The same file is committed as [`editors/drawio/OpenSysML.xml`](../../editors/drawio/OpenSysML.xml) |
 | `-import-structure` | | With `-import-diagram`, let the file author the model as well as lay it out: a shape drawn in draw.io labelled `«kind» name` or `kind name`, a named shape of the `-drawio-library` (or a copy of an exported shape retyped to a new name) declares that element in the element it is drawn inside, a line drawn between two elements declares a `connection` (a `transition` between states, a `succession` between actions, or the kind its label states as `«kind» name`), and an element or declared line whose cells were deleted is deleted from the model, never cascading — and only when the file records the render options this import renders with: a file written with `-render-depth` or by an earlier version has its missing cells reported instead. What the model editor refuses — an unknown kind, a taken name, an element something still refers to — is reported and the rest is imported. Without the flag these are reported and the model keeps its structure. The file is compared with the model as it is now, so import a file exported from this model, and read the `-dry-run` diff first |
-| `-dry-run` | | With `-import-diagram`, print the planned edits and a unified diff of each file they would change, and write nothing |
+| `-dry-run` | | With `-import-diagram`, `-fix`, `-rename`, `-extract-definition` or `-inline-definition`, print the planned edits and a unified diff of each file they would change, and write nothing |
 | `-graphs <subject>` | | Write the lowered graph of this action or state machine, and of every behavior it performs, as the canonical `graphs:1` JSON an external analysis engine is sent ([the `graphs:1` model form](external-engines.md#the-graphs1-model-form)) to stdout, or to `-output`. The subject is a qualified name, definition or usage; a name that is no behavior, or that nothing declares, is refused with exit status 2. Cannot be combined with checks, rendering, `-convert`, `-migrate`, `-query` or `-eval` |
 | `-render-form <form>` | | Form `-render` or `-render-all` writes: `text`, `mermaid`, `markdown`, `dot`, `plantuml`, `d2`, `drawio`, `csv` or `tsv` (default for `-render`: `text` when stdout is a terminal, otherwise the kind's machine-readable form — Mermaid for a graph-shaped kind, `markdown` for a table or matrix — whatever the extension of `-o`; for `-render-all`: each kind's machine-readable form). D2 writes `tree`, `interconnection`, `state`, `action`, `sequence`, `requirement`, `definition` and `package` renderings; case and mixed views refuse it with a typed error. `drawio` writes an uncompressed diagrams.net file for every graph-shaped kind but `sequence` |
 | `-render-palette <name>` | | Palette the `dot`, `mermaid`, `plantuml`, `d2` or `drawio` form of `-render` or `-render-all` fills nodes with, by keyword family: `okabe-ito`, `tol-bright`, `tol-muted`, `tol-light`, `brewer-set2`, `brewer-dark2`, `viridis` or `cividis`; black and white when absent. Mermaid sequence diagrams cannot fill individual participants; text and Markdown ignore palettes. An unknown name is refused with the names there are (see [Rendering a view](#rendering-a-view)) |
@@ -1958,6 +1962,72 @@ errors the model had before the run are not counted against the records, and
 a migrated SysML v1 model whose transitions declare `accept s3 : s3` parameters
 re-checks as clean as it loaded. See
 [Recording analysis runs](../manual/recording-analysis-runs.md).
+
+## Refactoring the model
+
+`-fix`, `-rename`, `-extract-definition` and `-inline-definition` rewrite the files named, in
+place. Only the text a change needs is touched, so comments, blank lines and indentation
+stay; `-dry-run` prints the change as a unified diff and writes nothing.
+
+```bash
+sysml model.sysml -fix                                   # apply the fixes analysis knows
+sysml model.sysml -extract-definition Vehicle::engine    # a usage becomes a definition and its usage
+sysml model.sysml -inline-definition Vehicle::Engine     # the inverse
+sysml model.sysml users.sysml -rename Vehicle::Engine=Motor
+```
+
+`-fix` applies the fix of every diagnostic that has one to apply unprompted: the fix marked
+preferred, or the only one the diagnostic has. These are the quick fixes an editor offers — a
+misspelt name with one candidate, `require <condition>;` written as `require constraint { … }`,
+the documentation stub of the `missing-doc` lint when that lint is enabled. Two fixes that touch
+the same text are not applied together; the files are analyzed again after each round, up to
+ten, until one fixes nothing, so a file that did not parse is analyzed further once it does.
+Each fix is reported on standard error as `<file>:<line>:<column>: <message>: fixed (<fix>)`.
+A `naming-convention` finding is not fixed by `-fix`, since its fix renames across files; use
+`-rename`.
+
+`-extract-definition <usage>` rewrites a usage declared by a kind keyword that has a definition
+(`part`, `item`, `attribute`, `port`, `action`, `state`, `constraint`, `requirement`, `calc`
+and the like) as a definition of that kind, in the same namespace, followed by the usage defined
+by it. The definition takes the usage's types as its generals and its body, visibility included;
+the usage keeps its name, multiplicity, subsettings, redefinitions and value:
+
+```sysml
+part engine : A [1] { attribute mass; }
+```
+
+becomes
+
+```sysml
+part def Engine :> A { attribute mass; }
+part engine : Engine [1];
+```
+
+`-inline-definition <definition>` is the inverse, for a definition that exactly one usage of its
+kind names, as its only type, and nothing else does.
+
+The refactorings of one run are applied in the order given as one edit: all are written, or
+none. The elements one run names are declared in one file; the references that follow
+a rename may be in any file given. A file that was loaded only because a file given refers to
+it is not rewritten: name it as well. Nor is a file in another format than the notation (Turtle,
+API JSON, a notebook): convert it with `-convert sysml` first. Each is refused, with the reason on standard error and exit status 2, when
+
+- a name anywhere in the files given would reach another element than it does, or none — a body
+  member that redefines a feature the usage inherits through a subsetting, a new definition name
+  that hides an imported one;
+- the declaration is not one the refactoring rewrites: a usage with no kind keyword of its own
+  (`ref x`, `perform action a`), a connector, a conjugated port type, an abstract definition;
+- the rewritten model would have an error the original had not.
+
+A usage's `doc` and metadata annotations are part of its body and move with it. The same
+operations are the editor's code actions, the prompt's `%refactor` and the `extractDefinition`
+and `inlineDefinition` operations of [`opensysml/applyModelEdit`](lsp.md).
+
+`-fix`, `-rename`, `-extract-definition` and `-inline-definition` are a feature group of the
+default build, which has every refactoring. The RE build ([`sysml_re`](wasm.md#building)),
+the browser REPL included, has none, to stay within its download budget: it refuses the four
+flags with exit 2, and its prompt has no `%refactor`. `-tags sysml_norewrite` leaves out this
+group alone.
 
 ## Importing data
 

@@ -83,12 +83,16 @@ to no OpenSysML library
 .BR \-disable\-lint " \fIcode\fP"
 Leave this lint out of the model's diagnostics: undeclared\-signal,
 deferred\-keeper\-unmarked, rounded\-real\-literal, unused\-definition,
-missing\-doc, naming\-convention or empty\-enum, comma\-separated or repeated
+missing\-doc, naming\-convention, empty\-enum, untyped\-usage,
+unused\-parameter, redefinition\-outside\-inheritance or unit\-precedence,
+comma\-separated or repeated
 .TP
 .BR \-enable\-lint " \fIcode\fP"
 Report this opt\-in lint, off by default, in the model's diagnostics:
-rounded\-real\-literal, unused\-definition, missing\-doc, naming\-convention
-or empty\-enum, comma\-separated or repeated; \-disable\-lint wins
+rounded\-real\-literal, unused\-definition, missing\-doc, naming\-convention,
+empty\-enum, untyped\-usage, unused\-parameter,
+redefinition\-outside\-inheritance or unit\-precedence, comma\-separated or
+repeated; \-disable\-lint wins
 .TP
 .BR \-library\-root " \fIdir\fP"
 Look for the installed projects a loaded file's project uses under this
@@ -486,6 +490,32 @@ Backend \-compile generates code for: c or go. The default is c.
 .TP
 .B \-source
 With \-compile, write the generated source to \-o instead of building it
+.SS Refactoring the model
+.TP
+.B \-fix
+Rewrite the model files in place with the fix of every diagnostic that has one
+to apply unprompted \(em its preferred fix, or its only one \(em and analyze
+again until none is left; the lints kept by \-enable\-lint and \-disable\-lint
+are the ones fixed, and \-dry\-run prints the first round as a diff instead
+.TP
+.BR \-rename " \fIelement\fP=\fIname\fP"
+Rename the element <element>=<name> names by qualified name, and every
+reference to it in the files given, in place; refused when a reference would
+not survive (repeatable, applied in order with \-extract\-definition and
+\-inline\-definition)
+.TP
+.BR \-extract\-definition " \fIusage\fP[=\fIname\fP]"
+Extract the usage <usage>[=<name>] names by qualified name into a definition
+of its kind, in place: `part engine : A { \&... }` becomes `part def Engine :>
+A { \&... }` followed by `part engine : Engine;`; without a name the
+definition takes the usage's, capitalized; refused when a reference would no
+longer reach what it does (repeatable)
+.TP
+.BR \-inline\-definition " \fIdefinition\fP"
+Inline the <definition> named by qualified name into the one usage it defines,
+in place, the inverse of \-extract\-definition: the usage takes the
+definition's generals as its types and its body, and the definition is
+removed; refused when anything else names the definition (repeatable)
 .SS Rendering views
 .TP
 .BR \-render " \fIview\fP"
@@ -535,8 +565,9 @@ kind, so \-import\-structure declares a named shape of it whatever its label
 reads
 .TP
 .B \-dry\-run
-With \-import\-diagram, print the planned edits and a unified diff of each
-file they change, writing nothing
+With \-import\-diagram, \-fix, \-rename, \-extract\-definition or
+\-inline\-definition, print the planned edits and a unified diff of each file
+they change, writing nothing
 .TP
 .BR \-graphs " \fIname\fP"
 Write the lowered graph of this action or state machine, and of every behavior
@@ -1228,6 +1259,37 @@ The last\-seen commit is tool state in <model>.sync.json (or \-sync\-state),
 never written into the notation. \-sync\-apply refuses a change set the dry
 run would have flagged, sends each update under its retained id, and records
 the resulting commit; the token comes from FLEXO_INTEROP_TOKEN.
+.SH REFACTORING THE MODEL
+.RS 2
+.nf
+# apply the fixes analysis knows
+sysml model.sysml \-fix
+# as a diff
+sysml model.sysml \-fix \-enable\-lint missing\-doc \-dry\-run
+sysml model.sysml \-extract\-definition Vehicle::engine
+sysml model.sysml \-extract\-definition Vehicle::engine=Motor \-dry\-run
+# the inverse
+sysml model.sysml \-inline\-definition Vehicle::Engine
+sysml model.sysml users.sysml \-rename Vehicle::Engine=Motor
+.fi
+.RE
+.PP
+\-extract\-definition rewrites part engine : A { \&... } as part def Engine :>
+A { \&... } followed by part engine : Engine; and \-inline\-definition is its
+inverse. \-dry\-run prints the change as a diff and writes nothing.
+.PP
+These rewrite the files named, in place, and touch only the text they change:
+comments, blank lines and indentation stay. The refactorings of one run are
+one edit, written whole or not at all, and each is refused, naming the
+reference, when a name anywhere in the files given would reach another element
+than it does, or when the rewritten model would have an error the original had
+not.
+.PP
+\-fix applies the fix of every diagnostic that has one to apply unprompted,
+its preferred fix or its only one, and analyzes again until a round fixes
+nothing: a file that did not parse is analyzed further once it does. A
+naming\-convention finding is fixed by \-rename, since its fix reaches other
+files.
 .SH RENDERING A VIEW
 .RS 2
 .nf

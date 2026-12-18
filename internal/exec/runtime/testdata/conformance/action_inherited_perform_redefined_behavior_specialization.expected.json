@@ -1,0 +1,8 @@
+{
+	"libraries": true,
+	"type": "action",
+	"evaluate": "test::Derived",
+	"outputs": {
+		"run.marked": {"type": "Integer", "value": 2}
+	}
+}

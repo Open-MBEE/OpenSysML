@@ -3,7 +3,8 @@
 A design for giving the lowered execution graphs their own identity, so that the runtime no
 longer depends on the lifetime or the shape of the syntax tree. Status: **in progress**; steps
 1–6 and 7a–7f are merged into `develop`, and the
-[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains: 8, 9 and 10.
+[migration stack](#migration-as-a-stack-of-pull-requests) lists what remains: the rest of 9,
+and 10.
 The change it describes is the
 [roadmap](../project/roadmap.md)'s "an execution-owned IR" item under package layering; the
 layering it completes is in [the architecture](architecture.md#architecture-layers), and the
@@ -761,6 +762,14 @@ record keeps for identity and diagnostics (93: `Node`, `Decl`), and tree value t
     The rename becomes possible once a sealed graph holds no declaration: its records keep an
     `Origin` in place of each tree node, and what lowering needs of the tree stays in the
     drafts (`flowDraft`, `machineDraft`).
+
+- **9**, in part. The canonical form and `GraphID` are written: `ActionGraph.Closed` and
+  `StateGraph.Closed` write a graph to the tables of `internal/ir/bir`, `bir.Encode` is the
+  encoder and `GraphID` its digest, and `TestCanonicalFormDeterministic` lowers every action
+  and state machine of the conformance corpus twice and compares the forms
+  ([the canonical form](design/behavior-ir-schema.md)). The form carries a symbol and a scope
+  as an index into its own tables, not as a handle. What remains of the row: `GraphID` on
+  snapshots and held images, with `ErrSnapshotGraphMismatch`.
 
 The forbidden `exec/runtime → syntax/ast` edge the row promises is not reached, and is not added.
 Removing the graph fields does not remove the import: after 8d, 124 of the runtime's 213

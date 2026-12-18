@@ -738,27 +738,13 @@ func performedInvocation(s lower.Effect) (actionInvocation, bool) {
 	return inv, ok
 }
 
-// statementInvocation reads the action a `perform` statement names.
+// statementInvocation reads the action a `perform` statement names (lower.StatementCall).
 func statementInvocation(node ast.Node) (actionInvocation, bool) {
-	switch n := node.(type) {
-	case *ast.PerformActionNode:
-		if inv := n.PerformedInvocation(); inv != nil {
-			return expressionInvocation(inv), true
-		}
-		switch ref := n.ActionRef.(type) {
-		case *ast.QualifiedName:
-			return actionInvocation{target: ref}, true
-		case *ast.FeatureChainExpr:
-			return chainedInvocation(ref, nil)
-		}
-	case *ast.Usage:
-		return nestedInvocation(n)
-	case *ast.ActionExecutionNode:
-		if n.ActionRef != nil {
-			return actionInvocation{target: n.ActionRef}, true
-		}
+	call, ok := lower.StatementCall(node)
+	if !ok {
+		return actionInvocation{}, false
 	}
-	return actionInvocation{}, false
+	return callInvocation(call), true
 }
 
 // declaredOutput reports no output features: a state behavior computes none.

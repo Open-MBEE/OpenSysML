@@ -23,6 +23,7 @@ const (
 	raceModelDir   = "../../tests/model"
 	raceTranslate  = "../../internal/translate/export"
 	raceCLIDir     = "../../cmd/sysml"
+	raceGRPCDir    = "../../internal/frontend/grpc"
 )
 
 var (
@@ -54,6 +55,7 @@ var (
 	circleCorpus       = regexp.MustCompile(`(?m)^\s*corpus='([^']+)'$`)
 	makefileExplore    = regexp.MustCompile(`(?m)^RACE_RUNTIME_EXPLORATION := (.+)$`)
 	circleExplore      = regexp.MustCompile(`(?m)^\s*exploration='([^']+)'$`)
+	circleGRPCLibrary  = regexp.MustCompile(`(?m)^\s*grpclibrary='([^']+)'$`)
 	workflowShards     = regexp.MustCompile(`go_shards=\[([^\]]+)\]`)
 	workflowQuoted     = regexp.MustCompile(`"([^"]+)"`)
 	workflowQuickGroup = regexp.MustCompile(`\s+`)
@@ -294,6 +296,22 @@ func TestGraphPatternPartitionsTheModelTests(t *testing.T) {
 // are internal/translate/export split the same way by RACE_TRANSLATE_STRUCTURE.
 func TestStructurePatternPartitionsTheTranslateTests(t *testing.T) {
 	corpusPatternPartitions(t, "RACE_TRANSLATE_STRUCTURE", makefileStructure, circleStructure, "translatestructure=", raceTranslate, 20)
+}
+
+// TestGRPCLibrarySweepRunsAsItsOwnProcess: CircleCI's grpc shard splits internal/frontend/grpc by -run and -skip
+// over one pattern, which must name one test of the package, or a renamed sweep would run beside the rest again.
+func TestGRPCLibrarySweepRunsAsItsOwnProcess(t *testing.T) {
+	config := readRepoFile(t, ".circleci/config.yml")
+	pattern := firstSubmatch(t, circleGRPCLibrary, config, ".circleci/config.yml grpclibrary=")
+	name := strings.TrimSuffix(strings.TrimPrefix(pattern, "^"), "$")
+	if "^"+name+"$" != pattern || !slices.Contains(topLevelTests(t, raceGRPCDir), name) {
+		t.Fatalf("grpclibrary %q is not an anchored name of one test of %s", pattern, raceGRPCDir)
+	}
+	for _, want := range []string{`-skip "$grpclibrary" $pkgs`, `-run "$grpclibrary" ./internal/frontend/grpc`} {
+		if strings.Count(config, want) != 1 {
+			t.Errorf(".circleci/config.yml: expected one go test with %s", want)
+		}
+	}
 }
 
 // TestCoverageOwnShardsPartitionTheirRaceShards: runtime-robustness, cli-exploration and cli-render are a race shard's packages

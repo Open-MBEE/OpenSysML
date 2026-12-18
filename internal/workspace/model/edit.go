@@ -7,8 +7,10 @@ import (
 	"sort"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/edit"
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -265,4 +267,36 @@ func editSource(sf *source.SourceFile) *source.SourceFile {
 		return sf
 	}
 	return source.NewWithKind(sf.Name(), sf.Bytes(), source.KindSysML)
+}
+
+// DeclaringDocument names the workspace document declaring the element an operation's
+// target names; an *edit.Error says why none or several do, or that a library does.
+func (w *Workspace) DeclaringDocument(target string) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	// An edit reads the trees, so a declaration held as its record is hydrated as ApplyEdit would.
+	w.hydrateAllLocked()
+	name, err := edit.DeclaredIn(w.index, target)
+	if err != nil {
+		return "", err
+	}
+	if w.docs[name] == nil {
+		return "", &edit.Error{Failure: edit.FailureUnknownTarget,
+			Message: fmt.Sprintf("%q is declared in a library, not in a document of this model", target)}
+	}
+	return name, nil
+}
+
+// Fixes plans the fixes of the named document's diagnostics that apply unprompted and
+// together (diag.Resolutions), changing nothing; an unknown document reports ok false.
+func (w *Workspace) Fixes(name string) (fixed DocumentEdit, resolved []diag.Resolution, ok bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	doc := w.docs[name]
+	if doc == nil {
+		return DocumentEdit{}, nil, false
+	}
+	diags := passes.WithoutLints(w.diagnosticsLocked(name, doc), w.disabledLints, w.enabledLints)
+	resolved = diag.Resolutions(doc.Content, diags)
+	return w.documentEditLocked(doc, diag.Resolve(doc.Content, resolved), nil), resolved, true
 }
