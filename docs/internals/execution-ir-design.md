@@ -818,7 +818,7 @@ A field that holds a node of the tree where the closed form writes what the node
 succession's declaration beside its ids, a statement's expression beside its `ExprID`) is a
 syntax handle. A handle nothing outside `lower` reads is unexported, so it is lowering's working
 state and the compiler refuses a new reader; one still read is listed in `treeHandlesRead`
-(`lower/closed_fields_test.go`), which only shrinks: 43 of the 90 handles are listed. A record
+(`lower/closed_fields_test.go`), which only shrinks: 38 of the 90 handles are listed. A record
 whose handles are all unexported is one the runtime runs from closed fields alone; a
 succession (`ActionEdge`) is the first, its guard and the scope it reads in found by `GuardID`
 in the flow's expression table. The

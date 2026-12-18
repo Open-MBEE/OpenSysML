@@ -180,7 +180,7 @@ func TestActionBindingAtANodePinThroughAChain(t *testing.T) {
 			}
 			continue
 		}
-		if got.OtherChain == nil || FeaturePath(got.OtherChain.Base) != w.base ||
+		if got.OtherChain == nil || FeaturePath(got.OtherChain.base) != w.base ||
 			!slices.Equal(got.OtherChain.Steps, w.steps) || got.OtherFeature != w.feature {
 			t.Errorf("binding %d = %s carries chain %+v.%s, want %s.%v.%s",
 				i, FeaturePath(got.Other), got.OtherChain, got.OtherFeature, w.base, w.steps, w.feature)
