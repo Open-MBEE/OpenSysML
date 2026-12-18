@@ -7,7 +7,9 @@ var runtimeCodes = []Entry{
 		Code: "action-step-multiplicity-not-fixed", Tier: TierRuntime, Severity: "warning",
 		Summary: "a repeated action step with no exact finite count",
 		Meaning: "A step with a multiplicity other than 1 is performed that many times; a bound of `*` or a range (`[1..3]`) fixes no count the executor can run. " +
-			"Write an exact multiplicity (`[3]`), or loop explicitly.",
+			"The warning is about execution only: the model is valid, and one that is never executed can leave it as it is. " +
+			"A step declared `abstract` or `ref` that no succession reaches is never performed and is not reported. " +
+			"To execute the action, write an exact multiplicity (`[3]`), or loop explicitly.",
 		Spec: "",
 	},
 	{
