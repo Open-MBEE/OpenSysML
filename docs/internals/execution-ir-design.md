@@ -788,6 +788,17 @@ The edge is reached when the first three rows are gone: a machine's accessors an
 `Origin` only, and instantiation reads a lowered description of a declaration. The value types
 of the last row are the ones the row lets `program` re-export.
 
+The first row is gone from the state executor: it names a state by `StateID`, a region by
+`RegionID`, a pseudostate by `PseudoID`, a transition's end by `VertexRef` and the body an entry
+transition is written in by state or region id, and asks the graph for a name, a span or a plan's
+owner by that id (`StateName`, `StateSpan`, `ForkOwner`, `JoinRegion`, `RegionVertices` and the
+other accessors of `lower/state_graph_ids.go`). Of the 576 references 17 remain, with 1,642
+references to the tree in 123 of 216 production files: the readers a caller holding the tree
+uses (`state_decls.go`: `CurrentState`, `ActiveStates`, `StatePath`, `SetBreakpointAt` and the
+rest, each a conversion over the id form in `debug_ids.go`) and three switches over a
+declaration of any kind. A terminate action is still handed out as its usage, and the accessors
+of `state_graph_ids.go` still read the declaration behind an id inside `lower`.
+
 `docs/project/spec-compliance.md` does not move: no semantic rule changes. The documentation
 census (`make docs-counts`) is unaffected: step 8 does not rename the graph types, so
 `architecture.md` keeps naming `ActionGraph` and `StateGraph`. `design/action-executor.md` shows

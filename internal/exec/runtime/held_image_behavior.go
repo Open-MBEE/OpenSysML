@@ -470,7 +470,7 @@ func (t *imaging) stateExecutor(e *StateExecutor) (*imagedState, error) {
 		cloned := maps.Clone(attrs)
 		img.stateAttrCells[node] = imageBodyCells(e.stateAttrCells[node], cloned)
 		if err := t.values(cloned); err != nil {
-			return nil, fmt.Errorf("state %s: %w", StateVertexName(e.stateDecl(node)), err)
+			return nil, fmt.Errorf("state %s: %w", e.nameOfState(node), err)
 		}
 		img.stateAttrs[node] = cloned
 	}
@@ -493,16 +493,16 @@ func (t *imaging) stateExecutor(e *StateExecutor) (*imagedState, error) {
 	for _, act := range e.doActions {
 		if act.run != nil {
 			return nil, fmt.Errorf("%w: do behavior of state %s of %s", ErrSnapshotPausedBody,
-				StateVertexName(e.stateDecl(act.state)), SymbolText(e.stateMachine))
+				e.nameOfState(act.state), SymbolText(e.stateMachine))
 		}
 		if err := t.firing(act.firing); err != nil {
-			return nil, fmt.Errorf("do behavior of state %s: %w", StateVertexName(e.stateDecl(act.state)), err)
+			return nil, fmt.Errorf("do behavior of state %s: %w", e.nameOfState(act.state), err)
 		}
 		img.doActions = append(img.doActions, doActionCapture{act: &doAction{state: act.state}, pending: slices.Clone(act.pending), firing: act.firing.snapshot()})
 	}
 	for _, item := range img.held {
 		if err := t.firing(item.firing); err != nil {
-			return nil, fmt.Errorf("held entry of %s: %w", StateVertexName(e.stateDecl(item.owner)), err)
+			return nil, fmt.Errorf("held entry of %s: %w", e.nameOfState(item.owner), err)
 		}
 	}
 	return img, nil
@@ -1013,16 +1013,15 @@ func (m *materializing) stateExecutor(e *StateExecutor, img *imagedState) error 
 			"state machine "+SymbolText(e.stateMachine), e.graph.Scope)
 	}
 	for id, attrs := range img.stateAttrs {
-		node := e.stateDecl(id)
 		if e.stateAttrs[id], err = m.values(attrs); err != nil {
-			return fmt.Errorf("state %s: %w", StateVertexName(node), err)
+			return fmt.Errorf("state %s: %w", e.nameOfState(id), err)
 		}
 		if image := img.stateAttrCells[id]; len(image) != 0 {
 			cells := newBodyCells(e.stateAttrs[id], func(scope *symbols.Scope) *EvalContext {
-				return e.stateAttributeContext(node, scope)
+				return e.stateAttributeContext(id, scope)
 			})
-			restoreStateBodyCells(m.dst, cells, e.graph.AttributesOf(e.stateID(node)), image,
-				"state "+node.Name, e.graph.Scope)
+			restoreStateBodyCells(m.dst, cells, e.graph.AttributesOf(id), image,
+				"state "+e.nameOfState(id), e.graph.Scope)
 			e.stateAttrCells[id] = cells
 		}
 	}
@@ -1056,7 +1055,7 @@ func (m *materializing) stateExecutor(e *StateExecutor, img *imagedState) error 
 	for _, act := range img.doActions {
 		carried, err := m.firing(act.firing)
 		if err != nil {
-			return fmt.Errorf("do behavior of state %s: %w", StateVertexName(e.stateDecl(act.act.state)), err)
+			return fmt.Errorf("do behavior of state %s: %w", e.nameOfState(act.act.state), err)
 		}
 		e.doActions = append(e.doActions, &doAction{state: act.act.state, pending: slices.Clone(act.pending), firing: carried})
 	}
@@ -1074,7 +1073,7 @@ func (m *materializing) stateExecutor(e *StateExecutor, img *imagedState) error 
 	e.held = cloneHeldEntries(img.held)
 	for i := range e.held {
 		if e.held[i].firing, err = m.firing(img.held[i].firing); err != nil {
-			return fmt.Errorf("held entry of %s: %w", StateVertexName(e.stateDecl(e.held[i].owner)), err)
+			return fmt.Errorf("held entry of %s: %w", e.nameOfState(e.held[i].owner), err)
 		}
 	}
 	clear(e.entering)

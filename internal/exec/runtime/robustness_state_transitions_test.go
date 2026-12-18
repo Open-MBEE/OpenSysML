@@ -651,7 +651,7 @@ func testHistoryOutsideCompositeState(t *testing.T) {
 	}
 	fire(t, exec, "init", "away")
 
-	_, err := exec.resolveAndFire(nil, transitionBetween(t, exec, "away", "H"), nil, nil)
+	_, err := exec.resolveAndFire(0, transitionBetween(t, exec, "away", "H"), nil, nil)
 	if err == nil {
 		t.Fatal("expected an error for a history outside any composite state")
 	}
@@ -687,7 +687,7 @@ func testHistoryWithoutRecordDefaultOrEntry(t *testing.T) {
 	}
 	fire(t, exec, "init", "away")
 
-	_, err := exec.resolveAndFire(nil, transitionBetween(t, exec, "away", "H"), nil, nil)
+	_, err := exec.resolveAndFire(0, transitionBetween(t, exec, "away", "H"), nil, nil)
 	if !errors.Is(err, errHistoryWithoutEntry) {
 		t.Fatalf("expected errHistoryWithoutEntry: nothing recorded, no default transition and outer has no entry transition; got %v", err)
 	}
@@ -696,7 +696,7 @@ func testHistoryWithoutRecordDefaultOrEntry(t *testing.T) {
 			t.Errorf("error should name %s, got: %v", name, err)
 		}
 	}
-	if current := exec.getCurrentState(); current == nil || current.Name != "away" {
+	if current := exec.getCurrentState(); exec.nameOfState(current) != "away" {
 		t.Errorf("a failed history transition leaves the machine where it was, got %v", current)
 	}
 }
@@ -737,7 +737,7 @@ func testRegionPseudostateWithoutSatisfiedGuard(t *testing.T) {
 			break
 		}
 	}
-	if a == nil || !exec.inActiveConfiguration(a) {
+	if a == nil || !exec.inActiveConfiguration(exec.stateID(a)) {
 		t.Fatalf("active states = %s, want a to remain active", activeStateNames(exec))
 	}
 }

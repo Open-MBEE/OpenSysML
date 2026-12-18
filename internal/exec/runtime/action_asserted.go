@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -187,8 +188,8 @@ func (e *StateExecutor) stateViolation() error {
 }
 
 // activeChains lists the active states and the states enclosing them, each once.
-func (e *StateExecutor) activeChains() []*ast.StateNode {
-	var states []*ast.StateNode
+func (e *StateExecutor) activeChains() []program.StateID {
+	var states []program.StateID
 	for _, active := range e.activeStates() {
 		for _, state := range e.getParentChain(active) {
 			if !slices.Contains(states, state) {
@@ -200,16 +201,16 @@ func (e *StateExecutor) activeChains() []*ast.StateNode {
 }
 
 // assertedIn lists the constraints state asserts of the time it is active.
-func (e *StateExecutor) assertedIn(state *ast.StateNode) []Asserted {
+func (e *StateExecutor) assertedIn(state program.StateID) []Asserted {
 	asserted, known := e.stateAsserted[state]
 	if known {
 		return asserted
 	}
-	if scope := e.graph.StateScope(e.stateID(state)); scope != nil && scope.Owner() != e.stateMachine {
+	if scope := e.graph.StateScope(state); scope != nil && scope.Owner() != e.stateMachine {
 		asserted = e.ctx.assertedBy(nil, scope.Owner())
 	}
 	if e.stateAsserted == nil {
-		e.stateAsserted = make(map[*ast.StateNode][]Asserted)
+		e.stateAsserted = make(map[program.StateID][]Asserted)
 	}
 	e.stateAsserted[state] = asserted
 	return asserted
@@ -218,16 +219,16 @@ func (e *StateExecutor) assertedIn(state *ast.StateNode) []Asserted {
 // entersAsserting reports a state outside the active ones that asserts a constraint
 // and that a transition of the machine may yet enter, itself or a state enclosing it.
 func (e *StateExecutor) entersAsserting() bool {
-	entered := make(map[ast.Node]bool)
+	entered := make(map[program.VertexRef]bool)
 	for _, t := range e.graph.TransitionList() {
-		entered[t.Target] = true
+		entered[t.TargetRef] = true
 	}
 	active := e.activeChains()
-	for _, state := range e.stateDecls(e.graph.EveryStateID()) {
+	for _, state := range e.graph.EveryStateID() {
 		if slices.Contains(active, state) || len(e.assertedIn(state)) == 0 {
 			continue
 		}
-		if slices.ContainsFunc(e.getParentChain(state), func(s *ast.StateNode) bool { return entered[s] }) {
+		if slices.ContainsFunc(e.getParentChain(state), func(s program.StateID) bool { return entered[program.StateVertex(s)] }) {
 			return true
 		}
 	}
@@ -356,7 +357,7 @@ func (ctx *Context) attachedViolation(started ...asserting) error {
 func (e *StateExecutor) writesLeaving() bool {
 	footprints := e.graph.TransitionFootprints()
 	for _, t := range e.graph.TransitionList() {
-		if _, state := t.Source.(*ast.StateNode); !state {
+		if t.SourceRef.State() == 0 {
 			continue
 		}
 		fp, known := footprints[t]
@@ -393,7 +394,7 @@ func (ctx *Context) AttachedAsserted(started *ActionExecutor) (asserted []Assert
 // object under way, asserts a constraint: one judged at every state, yet no property of inv.
 func (ctx *Context) assertsUnnamed(inv *Invocation) bool {
 	asserts := func(machine *StateExecutor) bool {
-		for _, state := range machine.stateDecls(machine.graph.EveryStateID()) {
+		for _, state := range machine.graph.EveryStateID() {
 			if len(machine.assertedIn(state)) > 0 {
 				return true
 			}

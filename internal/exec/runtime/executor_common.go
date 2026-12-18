@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -287,10 +288,10 @@ func (q *EventQueue) tied() []Event {
 
 // completionsOf lists the queued completion events carrying a transition out of
 // source, in arrival order.
-func (q *EventQueue) completionsOf(source ast.Node) []Event {
+func (q *EventQueue) completionsOf(source program.VertexRef) []Event {
 	var events []Event
 	for _, event := range q.events {
-		if trans, ok := event.Payload.(*lower.Transition); ok && isCompletionEvent(event) && trans.Source == source {
+		if trans, ok := event.Payload.(*lower.Transition); ok && isCompletionEvent(event) && trans.SourceRef == source {
 			events = append(events, event)
 		}
 	}
