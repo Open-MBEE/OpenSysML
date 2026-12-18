@@ -4,12 +4,13 @@ import (
 	"fmt"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 type stepMultiplicityKey struct {
 	graph *lower.ActionGraph
-	node  ast.Node
+	node  program.NodeID
 }
 
 type stepMultiplicityResult struct {
@@ -25,11 +26,11 @@ type stepRepetition struct {
 	live      []*actionFrame
 }
 
-func (e *ActionExecutor) stepMultiplicity(graph *lower.ActionGraph, node ast.Node) (int64, error) {
+func (e *ActionExecutor) stepMultiplicity(graph *lower.ActionGraph, node program.NodeID) (int64, error) {
 	if graph == nil {
 		return 1, nil
 	}
-	if !graph.HasStepMultiplicity(node, e.ctx.Semantics()) {
+	if !graph.HasStepMultiplicityOf(node, e.ctx.Semantics()) {
 		return 1, nil
 	}
 	if e.stepCounts == nil {
@@ -39,9 +40,9 @@ func (e *ActionExecutor) stepMultiplicity(graph *lower.ActionGraph, node ast.Nod
 	if result, ok := e.stepCounts[key]; ok {
 		return result.count, result.err
 	}
-	count, err := graph.StepCount(node, e.ctx.Semantics())
+	count, err := graph.StepCountOf(node, e.ctx.Semantics())
 	if err == nil {
-		err = graph.CheckStep(node, e.ctx.Semantics())
+		err = graph.CheckStepOf(node, e.ctx.Semantics())
 	}
 	if err != nil {
 		err = fmt.Errorf("%w: %w", errActionStepMultiplicity, err)
@@ -86,7 +87,7 @@ func (e *ActionExecutor) splitRepeatedStep(tokenIdx int, count int64, node ast.N
 	return nil
 }
 
-func (e *ActionExecutor) passZeroStep(tokenIdx int, node ast.Node) error {
+func (e *ActionExecutor) passZeroStep(tokenIdx int, node program.NodeID) error {
 	frame := e.tokens[tokenIdx].frame
 	successors, err := e.enabledSuccessions(frame, node)
 	if err != nil {

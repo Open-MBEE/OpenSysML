@@ -84,16 +84,16 @@ func assertedViolation(exec asserting) error {
 // performance, less those among the steps of its own flow; a body's flow performs
 // the action whose body it is.
 func (e *performances) nodeAsserted(perf *actionFrame) []Asserted {
-	if perf == nil || perf.parent == nil || perf.node == nil {
+	if perf == nil || perf.parent == nil || perf.decl() == nil {
 		return nil
 	}
-	if perf.body && (perf.scope == nil || perf.scope.Node() != perf.node) {
+	if perf.body && (perf.scope == nil || perf.scope.Node() != perf.decl()) {
 		return nil
 	}
-	if asserted, known := e.asserted[perf.node]; known {
+	if asserted, known := e.asserted[perf.decl()]; known {
 		return asserted
 	}
-	behavior := memberSymbol(perf.parent.scope, perf.node)
+	behavior := memberSymbol(perf.parent.scope, perf.decl())
 	if perf.body {
 		behavior = perf.scope.Owner()
 	}
@@ -101,7 +101,7 @@ func (e *performances) nodeAsserted(perf *actionFrame) []Asserted {
 	if e.asserted == nil {
 		e.asserted = make(map[ast.Node][]Asserted)
 	}
-	e.asserted[perf.node] = asserted
+	e.asserted[perf.decl()] = asserted
 	return asserted
 }
 

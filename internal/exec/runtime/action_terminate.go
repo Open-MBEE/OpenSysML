@@ -64,7 +64,7 @@ func (e *performances) endPerformances(perf *actionFrame, targets []*actionFrame
 		if target.ended {
 			return fmt.Errorf("%w: %s", errPerformanceEnded, target.describe())
 		}
-		if target.node == nil && !e.owner.endsOwn() {
+		if target.decl() == nil && !e.owner.endsOwn() {
 			return fmt.Errorf("%w: 'terminate' of %s is not executable", errStatementNotExecutable, target.describe())
 		}
 	}
@@ -85,7 +85,7 @@ func (e *performances) terminatedUsage(perf *actionFrame, graph *lower.ActionGra
 	if !terminates(err, perf) {
 		return err
 	}
-	s, ok := graph.TerminateUsage(perf.node)
+	s, ok := graph.TerminateUsage(perf.decl())
 	if !ok {
 		return err
 	}
@@ -120,7 +120,7 @@ func (e *performances) terminateTargets(perf *actionFrame, s lower.Effect) ([]*a
 		return []*actionFrame{perf.parent}, nil
 	case lower.TerminateNode:
 		for f := perf; f != nil; f = f.parent {
-			if f.node == s.Target && !f.body {
+			if f.decl() == s.Target && !f.body {
 				ongoing := e.ongoingWith(f, s.Target)
 				pending, err := e.flow.beginPending(f.parent, s.Target)
 				return append(ongoing, pending...), err
@@ -179,7 +179,7 @@ func (e *ActionExecutor) ongoing(parent *actionFrame, node ast.Node) []*actionFr
 	var found []*actionFrame
 	holder := make(map[*actionFrame]int64)
 	add := func(f *actionFrame, token int64) {
-		if f == nil || f.parent != parent || f.node != node || f.ended {
+		if f == nil || f.parent != parent || f.decl() != node || f.ended {
 			return
 		}
 		if held, ok := holder[f]; !ok || token < held {
@@ -424,7 +424,7 @@ func (e *ActionExecutor) leaveTerminated(tokenIdx int, perf *actionFrame) error 
 	token.repetition = perf.repetition
 	token.repetitionGroup = perf.repetitionGroup
 	if tr := e.trace(); tr != nil {
-		tr.recordActionNodeExit(ActionNodeName(perf.node))
+		tr.recordActionNodeExit(ActionNodeName(perf.decl()))
 	}
 	if err := e.endPerformance(perf); err != nil {
 		return err
