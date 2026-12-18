@@ -12,11 +12,16 @@ import (
 // written in — an inline action body, an assignment, a send, a performed action
 // — is lowered into the statements the runtime executes.
 type StateBehavior struct {
+	// ID names the behavior among those of the machine it was lowered for, 0 outside one.
+	ID program.BehaviorID
 	// Node is the behavior's declaration, unwrapped of the membership the parser
 	// puts it in, and is what a diagnostic about it names.
 	Node ast.Node
 	// Name is the name the behavior was declared with, "" for an anonymous one.
 	Name string
+	// Written names a usage as a diagnostic does: its name, else the whole path it
+	// references (`a.b`), "<anonymous>" for neither; "" for a behavior that is no usage.
+	Written string
 	// Body are the behavior's statements in declaration order. An inline action
 	// body is one block, since it is a namespace of its own; every other form
 	// lowers to the one statement it states.
@@ -71,6 +76,33 @@ func LowerBehaviors(actions []ast.Node, block ast.Node, scope *symbols.Scope, re
 	return behaviors
 }
 
+// writtenName is deliberately not ast.EffectiveName: a diagnostic names the whole
+// path written, `a.b`, where the effective name is just the feature named, `b`.
+func writtenName(u *ast.Usage) string {
+	if u.Ident.Name != "" {
+		return u.Ident.Name
+	}
+	for _, rel := range u.Relationships {
+		if rel.Kind != ast.RelReferences && rel.Kind != ast.RelTyping {
+			continue
+		}
+		switch target := rel.Target.(type) {
+		case *ast.QualifiedName:
+			return target.Text()
+		case *ast.FeatureChainExpr:
+			return "feature chain " + target.Member.Text()
+		}
+	}
+	return "<anonymous>"
+}
+
+// Step is a flow of the behavior as one step and the step's id in it, for asking the
+// step questions (DeclaredStep); no flow for a behavior that is no usage.
+func (b StateBehavior) Step() (*ActionGraph, program.NodeID) {
+	usage, _ := b.Node.(*ast.Usage)
+	return DeclaredStep(usage, b.Scope)
+}
+
 // lowerStateBehavior lowers one behavior into the statements it states: the
 // statements of an inline action body, or the one statement every other form is.
 func lowerStateBehavior(action, block ast.Node, scope *symbols.Scope, resolver *resolve.Resolver, exprs *ExprTable) StateBehavior {
@@ -78,6 +110,7 @@ func lowerStateBehavior(action, block ast.Node, scope *symbols.Scope, resolver *
 	switch node := action.(type) {
 	case *ast.Usage:
 		behavior.Name, _ = ast.EffectiveName(node)
+		behavior.Written = writtenName(node)
 		switch {
 		case node.Kind == ast.UsageAction && acceptsMessage(node):
 			// `entry accept a : Sig via p;` parks until the occurrence arrives, as the

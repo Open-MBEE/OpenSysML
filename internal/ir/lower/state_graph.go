@@ -101,13 +101,13 @@ type StateGraph struct {
 	Provenance Provenance
 
 	// transitionFootprints: transition out of a state → what firing it may touch;
-	// behaviorFootprints: entry, do or exit behavior (its Node) → what running it
-	// touches. Both are computed on the first call of their accessors.
+	// behaviorFootprints: a behavior's ID → what running it touches, behaviorCount
+	// the behaviors numbered. Both tables are computed on the first call of their accessors.
 	transitionFootprints map[*Transition]Footprint
 	branchFootprints     map[*Transition]Footprint
-	behaviorFootprints   map[ast.Node]Footprint
+	behaviorFootprints   []Footprint
+	behaviorCount        program.BehaviorID
 	footprintsOnce       sync.Once
-	effectFootprintsMu   sync.Mutex
 	branchFromMu         sync.Mutex
 	branchFrom           map[branchKey]Footprint
 	// transitionSteps: transition out of a state → its step short of do behaviors.

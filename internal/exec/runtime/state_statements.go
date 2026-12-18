@@ -149,8 +149,7 @@ func (h *stateStmtHost) runBehavior() error {
 
 func (e *StateExecutor) validateBehaviorMultiplicity(behavior lower.StateBehavior) error {
 	// Only a usage states or inherits a multiplicity.
-	usage, _ := behavior.Node.(*ast.Usage)
-	graph, step := lower.DeclaredStep(usage, behavior.Scope)
+	graph, step := behavior.Step()
 	if graph.HasStepMultiplicityOf(step, e.ctx.Semantics()) {
 		count, err := graph.StepCountOf(step, e.ctx.Semantics())
 		if err != nil {
@@ -440,8 +439,8 @@ func describeBehavior(behavior lower.StateBehavior) string {
 	if behavior.Name != "" {
 		return "state behavior " + behavior.Name
 	}
-	if usage, ok := behavior.Node.(*ast.Usage); ok {
-		return "state behavior " + stateActionName(usage)
+	if behavior.Written != "" {
+		return "state behavior " + behavior.Written
 	}
 	return "anonymous state behavior"
 }
