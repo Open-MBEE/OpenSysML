@@ -361,7 +361,7 @@ func (e *ActionExecutor) performanceFeatures() []lower.Attribute {
 		if scope == nil {
 			scope = e.graph.Scope
 		}
-		features[i].ValueID = e.ctx.model.exprs.Intern(features[i].Value, scope)
+		features[i].ValueID = features[i].InternedIn(e.ctx.model.exprs, scope)
 	}
 	return features
 }
@@ -373,8 +373,8 @@ func (e *ActionExecutor) refineDeclared(feature *lower.Attribute, member *symbol
 		if e.redefinesAttribute(member, *feature) {
 			*feature = e.redefinedAttribute(*feature, member, usage)
 		}
-	case feature.Value == nil && feature.Node == ast.Node(usage):
-		feature.Value, feature.Scope, feature.Binding = e.inheritedValue(member)
+	case !feature.Valued() && feature.Node == ast.Node(usage):
+		*feature = feature.WithValue(e.inheritedValue(member))
 	}
 	feature.Optional = e.ctx.admitsNoValue(member)
 }
@@ -385,9 +385,8 @@ func (e *ActionExecutor) inheritedAttribute(member *symbols.Symbol, usage *ast.U
 	value, scope, binding := e.inheritedValue(member)
 	return lower.Attribute{
 		Name: name, Direction: usage.Direction, IsResult: usage.IsResult, Type: lower.TypeText(usage),
-		Value: value, Node: usage, Scope: scope, Optional: e.ctx.admitsNoValue(member),
-		Binding: binding, Symbol: member, Shadowed: shadowed,
-	}
+		Node: usage, Optional: e.ctx.admitsNoValue(member), Symbol: member, Shadowed: shadowed,
+	}.WithValue(value, scope, binding)
 }
 
 // inheritedValue is the value member takes from the nearest declaration along its
@@ -447,7 +446,7 @@ func performerBinds(usage *ast.Usage) bool {
 // redefinedAttribute is attr as member, a parameter of the usage performed through, redefines
 // it (SysML v2.1 §7.17.2): member's own value, else the nearest it inherits; `this` is the performer's.
 func (e *ActionExecutor) redefinedAttribute(attr lower.Attribute, member *symbols.Symbol, usage *ast.Usage) lower.Attribute {
-	attr.Value, attr.Scope, attr.Binding = e.inheritedValue(member)
+	attr = attr.WithValue(e.inheritedValue(member))
 	if performerBinds(usage) {
 		attr.Binding = false
 	}
@@ -1507,7 +1506,7 @@ func (e *ActionExecutor) NodeNames() []string {
 
 // readsAtStart reports whether the performance evaluated an initial value at its start shot.
 func (e *ActionExecutor) readsAtStart() bool {
-	return slices.ContainsFunc(e.features, func(attr lower.Attribute) bool { return attr.Value != nil })
+	return slices.ContainsFunc(e.features, func(attr lower.Attribute) bool { return attr.Valued() })
 }
 
 // initializeAttributes fills the features no supplied input holds: from the occurrence's
@@ -1559,12 +1558,12 @@ func (e *ActionExecutor) initializeAttributes() error {
 				continue
 			}
 		}
-		if attr.Value == nil || e.performerBound(attr) {
+		if !attr.Valued() || e.performerBound(attr) {
 			if e.bindContextDefault(attr) {
 				continue
 			}
 		}
-		if attr.Value == nil {
+		if !attr.Valued() {
 			continue
 		}
 		var value Value
@@ -3976,7 +3975,7 @@ func (h Held) Value(name string) (Value, bool) {
 func (h Held) Unbound() []lower.Attribute {
 	var unbound []lower.Attribute
 	for _, attr := range h.features {
-		if attr.Output() || attr.Value != nil {
+		if attr.Output() || attr.Valued() {
 			continue
 		}
 		if _, bound := h.Value(attr.Name); !bound {

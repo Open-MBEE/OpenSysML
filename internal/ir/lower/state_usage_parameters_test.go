@@ -61,7 +61,7 @@ func TestToStateGraphUsageParameterRedefinesByPosition(t *testing.T) {
 	var names []string
 	for _, attr := range graph.Attributes {
 		names = append(names, attr.Name)
-		if attr.Name == "n" && (attr.Value == nil || attr.Shadowed) {
+		if attr.Name == "n" && (attr.value == nil || attr.Shadowed) {
 			t.Errorf("n = %+v, want the usage's valued parameter alone", attr)
 		}
 	}
@@ -81,7 +81,7 @@ func TestToStateGraphDiamondContributesOnce(t *testing.T) {
 	for _, attr := range graph.Attributes {
 		if attr.Name == "n" {
 			n++
-			if attr.Value == nil {
+			if attr.value == nil {
 				t.Errorf("n = %+v, want the subsetted usage's value", attr)
 			}
 		}

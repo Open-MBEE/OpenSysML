@@ -391,7 +391,7 @@ func newStateExecutorOn(
 	}
 	exec.driven.exec = exec
 	for _, attr := range graph.Attributes {
-		if !attr.Binding || attr.Value == nil {
+		if !attr.Binding || !attr.Valued() {
 			continue
 		}
 		scope := attr.Scope
@@ -407,7 +407,7 @@ func newStateExecutorOn(
 			*value = mirrored
 			return nil
 		}
-		cell = ctx.registerBodyBinding(exec.ensureStateCells(), attr.Name, attr.Value, scope, nil, onDerived)
+		cell = ctx.registerBodyBinding(exec.ensureStateCells(), attr.Name, treeOf(graph.Exprs, attr.ValueID), scope, nil, onDerived)
 		cell.binding.place = bindingPlace(attr.Symbol, attr.Name)
 	}
 	return exec
@@ -457,7 +457,7 @@ func (e *StateExecutor) initializeAttributes() error {
 				continue
 			}
 		}
-		if attr.Value == nil {
+		if !attr.Valued() {
 			if e.bindContextDefault(attr) {
 				continue
 			}
@@ -628,7 +628,7 @@ func (e *StateExecutor) initializeStateAttributes() error {
 			e.stateAttrIndex[state] = index
 		}
 		for _, attr := range attrs {
-			if attr.Binding && attr.Value != nil {
+			if attr.Binding && attr.Valued() {
 				if cells == nil {
 					cells = newBodyCells(data, func(scope *symbols.Scope) *EvalContext {
 						return e.stateAttributeContext(state, scope)
@@ -639,12 +639,12 @@ func (e *StateExecutor) initializeStateAttributes() error {
 				if scope == nil {
 					scope = e.graph.Scope
 				}
-				cell := e.ctx.registerBodyBinding(cells, attr.Name, attr.Value, scope, nil, nil)
+				cell := e.ctx.registerBodyBinding(cells, attr.Name, treeOf(e.graph.Exprs, attr.ValueID), scope, nil, nil)
 				cell.binding.place = bindingPlace(attr.Symbol, attr.Name)
 			}
 		}
 		for _, attr := range attrs {
-			if attr.Value == nil {
+			if !attr.Valued() {
 				continue
 			}
 			scope := attr.Scope

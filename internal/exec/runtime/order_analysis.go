@@ -199,11 +199,11 @@ func (ctx *Context) analyzeOrderGraph(graph *lower.ActionGraph, analysis *bodyOr
 		ctx.analyzeOrderStatements(graph.BodyOf(id), graph.Exprs, analysis)
 	}
 	for _, attribute := range graph.Attributes {
-		ctx.analyzeOrderExpression(attribute.Value, attribute.Scope, analysis)
+		ctx.analyzeOrderExpression(treeOf(graph.Exprs, attribute.ValueID), attribute.Scope, analysis)
 	}
 	for _, id := range ids {
 		for _, feature := range graph.FeaturesOf(id) {
-			ctx.analyzeOrderExpression(feature.Value, feature.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(graph.Exprs, feature.ValueID), feature.Scope, analysis)
 		}
 	}
 	for _, binding := range append(append([]lower.PinBinding(nil), graph.Bindings...), graph.ValueBindings...) {

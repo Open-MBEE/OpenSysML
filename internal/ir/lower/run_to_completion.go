@@ -130,7 +130,7 @@ type runToCompletionDecl struct {
 // RunToCompletion is the effective run-to-completion configuration of a body.
 type RunToCompletion struct {
 	// Value is the isRunToCompletion expression, nil for the default true.
-	Value ast.Node
+	value ast.Node
 	// ValueID is Value in the table of the machine.
 	ValueID program.ExprID
 	// ValueScope resolves names in Value.
@@ -216,7 +216,7 @@ func (g *StateGraph) resolveCompletionState(state *ast.StateNode, done map[*ast.
 		r = g.RunToCompletionOf(g.parentState(state))
 	}
 	if decl := g.draft.runToCompletionDecls[state][isRunToCompletionFeature]; decl.usage != nil {
-		r.Value = decl.usage.Value
+		r.value = decl.usage.Value
 		r.ValueScope = decl.scope
 		r.valueOwner = state
 	}

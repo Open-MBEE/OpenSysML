@@ -499,10 +499,10 @@ func TestActionAttributeLowering_KeepsValuelessAttributes(t *testing.T) {
 	if len(graph.Attributes) != 2 {
 		t.Fatalf("attributes = %#v, want scratch and n", graph.Attributes)
 	}
-	if got := graph.Attributes[0]; got.Name != "scratch" || got.Value == nil {
+	if got := graph.Attributes[0]; got.Name != "scratch" || got.value == nil {
 		t.Errorf("attribute 0 = %#v, want valued scratch", got)
 	}
-	if got := graph.Attributes[1]; got.Name != "n" || got.Value != nil {
+	if got := graph.Attributes[1]; got.Name != "n" || got.value != nil {
 		t.Errorf("attribute 1 = %#v, want valueless n", got)
 	}
 }

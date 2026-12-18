@@ -806,6 +806,7 @@ func imageBodyCells(cells *bodyCells, values map[string]Value) []imagedBodyCell 
 func restoreStateBodyCells(
 	ctx *Context,
 	cells *bodyCells,
+	exprs *lower.ExprTable,
 	attributes []lower.Attribute,
 	image []imagedBodyCell,
 	owner string,
@@ -817,7 +818,7 @@ func restoreStateBodyCells(
 	}
 	for _, state := range image {
 		attr, ok := features[state.name]
-		if !ok || !attr.Binding || attr.Value == nil {
+		if !ok || !attr.Binding || !attr.Valued() {
 			continue
 		}
 		if cell := cells.cells[state.name]; cell != nil && cell.binding != nil {
@@ -831,7 +832,7 @@ func restoreStateBodyCells(
 		check := func(value *Value) error {
 			return ctx.checkBodyDeclaration(scope, owner, state.name, value)
 		}
-		cell := ctx.registerBodyBinding(cells, state.name, attr.Value, scope, check, nil)
+		cell := ctx.registerBodyBinding(cells, state.name, treeOf(exprs, attr.ValueID), scope, check, nil)
 		cell.binding.place = state.place
 		cell.binding.visible = cloneBodyBindingVisibility(state.visible)
 		cell.binding.limitFrames = state.limitFrames
@@ -1009,7 +1010,7 @@ func (m *materializing) stateExecutor(e *StateExecutor, img *imagedState) error 
 	}
 	if e.stateCells != nil {
 		e.stateCells.vars = e.stateData
-		restoreStateBodyCells(m.dst, e.stateCells, e.graph.Attributes, img.stateCells,
+		restoreStateBodyCells(m.dst, e.stateCells, e.graph.Exprs, e.graph.Attributes, img.stateCells,
 			"state machine "+SymbolText(e.stateMachine), e.graph.Scope)
 	}
 	for id, attrs := range img.stateAttrs {
@@ -1020,7 +1021,7 @@ func (m *materializing) stateExecutor(e *StateExecutor, img *imagedState) error 
 			cells := newBodyCells(e.stateAttrs[id], func(scope *symbols.Scope) *EvalContext {
 				return e.stateAttributeContext(id, scope)
 			})
-			restoreStateBodyCells(m.dst, cells, e.graph.AttributesOf(id), image,
+			restoreStateBodyCells(m.dst, cells, e.graph.Exprs, e.graph.AttributesOf(id), image,
 				"state "+e.nameOfState(id), e.graph.Scope)
 			e.stateAttrCells[id] = cells
 		}

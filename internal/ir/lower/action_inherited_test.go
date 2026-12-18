@@ -65,9 +65,9 @@ func TestToActionGraphRedefinedInheritedActionNodeBodyBindings(t *testing.T) {
 	if len(bFeatures) != 1 {
 		t.Fatalf("add has %d features named b, want only its specialized binding", len(bFeatures))
 	}
-	binding, ok := bFeatures[0].Value.(*ast.LiteralInteger)
+	binding, ok := bFeatures[0].value.(*ast.LiteralInteger)
 	if !ok || binding.Value != "100" {
-		t.Fatalf("add.b value = %#v, want specialized binding 100", bFeatures[0].Value)
+		t.Fatalf("add.b value = %#v, want specialized binding 100", bFeatures[0].value)
 	}
 }
 
@@ -984,7 +984,7 @@ func TestToActionGraphBodyStatingTypedNodeIncludesTypedPins(t *testing.T) {
 			t.Errorf("typed feature %q = %#v, present %v; want direction %v", name, feature, ok, direction)
 		}
 	}
-	if features["factor"].Value == nil {
+	if features["factor"].value == nil {
 		t.Error("typed default for factor was not lowered")
 	}
 }

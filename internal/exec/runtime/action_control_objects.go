@@ -48,7 +48,7 @@ func (e *performances) carryObjects(frame *actionFrame, node ast.Node, via lower
 	}
 	produced := make(map[string]Value)
 	for _, f := range features {
-		if f.Direction != ast.DirOut || f.Value == nil {
+		if f.Direction != ast.DirOut || !f.Bound() {
 			continue
 		}
 		ec := e.evalContextFor(frame, f.Scope)

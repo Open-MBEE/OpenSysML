@@ -65,7 +65,7 @@ var closedFields = map[string]fieldDisposition{
 	"Attribute.Direction":               fieldClosed,
 	"Attribute.IsResult":                fieldClosed,
 	"Attribute.Type":                    fieldClosed,
-	"Attribute.Value":                   fieldTree,
+	"Attribute.value":                   fieldTree,
 	"Attribute.ValueID":                 fieldClosed,
 	"Attribute.Binding":                 fieldClosed,
 	"Attribute.Node":                    fieldTree,
@@ -77,7 +77,7 @@ var closedFields = map[string]fieldDisposition{
 	"Feature.Direction":                 fieldClosed,
 	"Feature.IsResult":                  fieldClosed,
 	"Feature.ValueID":                   fieldClosed,
-	"Feature.Value":                     fieldTree,
+	"Feature.value":                     fieldTree,
 	"Feature.Binding":                   fieldClosed,
 	"Feature.Node":                      fieldTree,
 	"Feature.Scope":                     fieldClosed,
@@ -393,7 +393,7 @@ var closedFields = map[string]fieldDisposition{
 	"StateGraph.inherited":              fieldClosed,
 	"StateGraph.declaredIn":             fieldClosed,
 	"StateGraph.attributeScope":         fieldClosed,
-	"RunToCompletion.Value":             fieldTree,
+	"RunToCompletion.value":             fieldTree,
 	"RunToCompletion.ValueID":           fieldClosed,
 	"RunToCompletion.ValueScope":        fieldClosed,
 	"RunToCompletion.valueOwner":        fieldTree,
@@ -467,9 +467,7 @@ var closedStatements = []reflect.Type{
 // treeHandlesRead are the syntax handles code outside lowering still reads; a handle
 // leaves the list, which only shrinks, when its last reader asks the closed fields.
 var treeHandlesRead = map[string]bool{
-	"Attribute.Value":              true,
 	"Attribute.Node":               true,
-	"Feature.Value":                true,
 	"Feature.Node":                 true,
 	"ObjectFlow.Target":            true,
 	"Assert.Node":                  true,
@@ -503,7 +501,6 @@ var treeHandlesRead = map[string]bool{
 	"Hop.Anonymous":                true,
 	"ConnectionEnd.Index":          true,
 	"ExprEntry.Tree":               true,
-	"RunToCompletion.Value":        true,
 	"EntryTransition.Decl":         true,
 }
 

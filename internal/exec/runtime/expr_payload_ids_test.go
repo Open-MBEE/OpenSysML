@@ -48,7 +48,7 @@ func TestFlowPayloadsCarryIDsOfTheirOwnTable(t *testing.T) {
 	if graph.Exprs == nil {
 		t.Fatal("the flow has no table")
 	}
-	stated(t, "attribute limit", graph.Exprs, graph.Attributes[0].ValueID, graph.Attributes[0].Value)
+	stated(t, "attribute limit", graph.Exprs, graph.Attributes[0].ValueID, graph.Attributes[0].Node.(*ast.Usage).Value)
 	guards, assigns := 0, 0
 	var visit func(g *lower.ActionGraph)
 	visit = func(g *lower.ActionGraph) {
@@ -234,7 +234,7 @@ func TestMachinePayloadsCarryIDsOfItsTable(t *testing.T) {
 	if graph.Exprs == nil {
 		t.Fatal("the machine has no table")
 	}
-	stated(t, "attribute level", graph.Exprs, graph.Attributes[0].ValueID, graph.Attributes[0].Value)
+	stated(t, "attribute level", graph.Exprs, graph.Attributes[0].ValueID, graph.Attributes[0].Node.(*ast.Usage).Value)
 	found := 0
 	for _, trans := range graph.TransitionList() {
 		change, ok := trans.Trigger.(*ast.ChangeEvent)
@@ -300,7 +300,7 @@ func TestRegionAndMachinePayloadsCarryIDs(t *testing.T) {
 	for _, id := range graph.EveryStateID() {
 		for _, attr := range graph.AttributesOf(id) {
 			attrs++
-			stated(t, "attribute "+attr.Name, graph.Exprs, attr.ValueID, attr.Value)
+			stated(t, "attribute "+attr.Name, graph.Exprs, attr.ValueID, attr.Node.(*ast.Usage).Value)
 		}
 	}
 	if attrs != 1 {
@@ -316,7 +316,9 @@ func TestRegionAndMachinePayloadsCarryIDs(t *testing.T) {
 	}
 	for _, state := range bodies {
 		config := graph.RunToCompletionOf(state)
-		stated(t, "run-to-completion value", graph.Exprs, config.ValueID, config.Value)
+		if !config.Valued() || graph.Exprs.Entry(config.ValueID) == nil {
+			t.Fatalf("run-to-completion value: id %d is not an expression in the table", config.ValueID)
+		}
 		if rtc, err := exec.rtcOf(exec.stateID(state)); err != nil || !rtc {
 			t.Fatalf("rtcOf = %v, %v; want true", rtc, err)
 		}

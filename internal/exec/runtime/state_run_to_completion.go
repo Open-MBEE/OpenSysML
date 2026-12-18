@@ -120,18 +120,19 @@ func (e *runToCompletionValueError) Unwrap() error { return e.Err }
 // rtcOf evaluates the effective isRunToCompletion value for state.
 func (e *StateExecutor) rtcOf(state program.StateID) (bool, error) {
 	config := e.graph.RunToCompletionAt(state)
-	if config.Value == nil {
+	if !config.Valued() {
 		return true, nil
 	}
-	if literal, ok := config.Value.(*ast.LiteralBool); ok {
+	stated := treeOf(e.graph.Exprs, config.ValueID)
+	if literal, ok := stated.(*ast.LiteralBool); ok {
 		return literal.Value, nil
 	}
 	value, err := e.evalStepOf(e.graph.RunToCompletionOwner(state), config.ValueID, config.ValueScope)
 	if err != nil {
-		return false, &runToCompletionValueError{State: state, Name: e.nameOfState(state), Value: config.Value, Err: err}
+		return false, &runToCompletionValueError{State: state, Name: e.nameOfState(state), Value: stated, Err: err}
 	}
 	if value.Kind != ValConst || value.Const.Kind != semantics.ValBool {
-		return false, &runToCompletionValueError{State: state, Name: e.nameOfState(state), Value: config.Value}
+		return false, &runToCompletionValueError{State: state, Name: e.nameOfState(state), Value: stated}
 	}
 	return value.Const.Bool, nil
 }

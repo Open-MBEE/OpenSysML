@@ -73,7 +73,7 @@ func (ctx *Context) occurrenceSupplies(attr lower.Attribute, fv *FeatureValue) b
 	if value.Kind == ValInvalid {
 		return false
 	}
-	if attr.Value == nil {
+	if !attr.Valued() {
 		return true
 	}
 	if ctx.HoldsNoValue(value) {

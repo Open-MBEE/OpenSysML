@@ -160,15 +160,15 @@ func (in Inherited) Declared() ast.Node { return in.decl }
 func (f Feature) Declared() ast.Node { return f.Node }
 
 // ValueAt is where the feature's value was written, the zero Extent for none.
-func (f Feature) ValueAt() Extent { return extentOf(f.Value) }
+func (f Feature) ValueAt() Extent { return extentOf(f.value) }
 
 // Bound reports whether the feature states a value.
-func (f Feature) Bound() bool { return f.Value != nil }
+func (f Feature) Bound() bool { return f.value != nil }
 
 // ValueName is the last segment of the name the feature's value references,
 // false for a value that is no reference.
 func (f Feature) ValueName() (string, bool) {
-	qn := ast.AsQualifiedName(f.Value)
+	qn := ast.AsQualifiedName(f.value)
 	if qn == nil || len(qn.Parts) == 0 {
 		return "", false
 	}
@@ -178,7 +178,7 @@ func (f Feature) ValueName() (string, bool) {
 // ValueLiteral is the feature's literal value as the notation writes it, ""
 // for a value that is no literal.
 func (f Feature) ValueLiteral() string {
-	switch e := f.Value.(type) {
+	switch e := f.value.(type) {
 	case *ast.LiteralBool:
 		return strconv.FormatBool(e.Value)
 	case *ast.LiteralString:
@@ -354,6 +354,31 @@ func (s Send) Addressed() bool { return s.targetExpr != nil }
 
 // Routed reports whether the send states the expression the `to` of its `via` is evaluated from.
 func (s Send) Routed() bool { return s.receiverExpr != nil }
+
+// Valued reports whether the attribute states or was given a value.
+func (a Attribute) Valued() bool { return a.value != nil }
+
+// InternedIn is the attribute's value in exprs as read in scope, 0 for none.
+func (a Attribute) InternedIn(exprs *ExprTable, scope *symbols.Scope) program.ExprID {
+	return exprs.Intern(a.value, scope)
+}
+
+// WithValue is the attribute valued by value as written in scope, bound live or once.
+func (a Attribute) WithValue(value ast.Node, scope *symbols.Scope, binding bool) Attribute {
+	a.value, a.Scope, a.Binding = value, scope, binding
+	return a
+}
+
+// FeatureIn is the attribute as a feature of a node, its value read in scope.
+func (a Attribute) FeatureIn(scope *symbols.Scope) Feature {
+	return Feature{
+		Name: a.Name, Direction: a.Direction, IsResult: a.IsResult, Binding: a.Binding,
+		value: a.value, ValueID: a.ValueID, Node: a.Node, Scope: scope,
+	}
+}
+
+// Valued reports whether the setting states a value.
+func (c RunToCompletion) Valued() bool { return c.value != nil }
 
 // Valued reports whether the return states a value.
 func (r Return) Valued() bool { return r.value != nil }

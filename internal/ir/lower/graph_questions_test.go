@@ -377,3 +377,57 @@ func TestSendAndChainIDsNameTheExpressionsTheyState(t *testing.T) {
 		t.Fatalf("%d sends and %d chained assignments, want 2 and 1", sends, chains)
 	}
 }
+
+// TestAttributeAndFeatureIDsNameTheValuesTheyState pins that the value id of an attribute and
+// of a node's feature names the value it holds, and what giving an attribute a value changes.
+func TestAttributeAndFeatureIDsNameTheValuesTheyState(t *testing.T) {
+	graph := actionGraphOf(t, `action outer {
+		attribute level : Integer = 1 + 2;
+		attribute bare : Integer;
+		action work { in amount : Integer = 4; in open : Integer; }
+		first start then work;
+	}`)
+	if len(graph.Attributes) != 2 {
+		t.Fatalf("%d attributes, want 2", len(graph.Attributes))
+	}
+	level, bare := graph.Attributes[0], graph.Attributes[1]
+	if entry := graph.Exprs.Entry(level.ValueID); !level.Valued() || entry == nil || entry.Tree != level.value {
+		t.Errorf("level: valued %t, id %d is not its value in the table", level.Valued(), level.ValueID)
+	}
+	if bare.Valued() || bare.ValueID != 0 {
+		t.Errorf("bare: valued %t with id %d", bare.Valued(), bare.ValueID)
+	}
+	other := NewExprTable(nil)
+	if id := level.InternedIn(other, graph.Scope); id == 0 || other.Entry(id).Tree != level.value {
+		t.Errorf("level interned in another table as %d is not its value", id)
+	}
+	if id := bare.InternedIn(other, graph.Scope); id != 0 {
+		t.Errorf("bare interned as %d, want none", id)
+	}
+	given := bare.WithValue(level.value, graph.Scope, true)
+	if !given.Valued() || !given.Binding || given.Scope != graph.Scope || bare.Valued() {
+		t.Errorf("bare given a value: valued %t, binding %t; the original valued %t", given.Valued(), given.Binding, bare.Valued())
+	}
+	if f := level.FeatureIn(graph.Scope); !f.Bound() || f.ValueID != level.ValueID || f.Name != "level" || f.Scope != graph.Scope {
+		t.Errorf("level as a feature: bound %t, id %d, name %q", f.Bound(), f.ValueID, f.Name)
+	}
+	bound, open := 0, 0
+	for _, id := range graph.NodeIDs() {
+		for _, feature := range graph.FeaturesOf(id) {
+			if !feature.Bound() {
+				open++
+				if feature.ValueID != 0 {
+					t.Errorf("feature %s states no value but has id %d", feature.Name, feature.ValueID)
+				}
+				continue
+			}
+			bound++
+			if entry := graph.Exprs.Entry(feature.ValueID); entry == nil || entry.Tree != feature.value {
+				t.Errorf("feature %s: id %d is not its value in the table", feature.Name, feature.ValueID)
+			}
+		}
+	}
+	if bound != 1 || open != 1 {
+		t.Fatalf("%d valued and %d unvalued features, want 1 and 1", bound, open)
+	}
+}
