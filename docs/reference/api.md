@@ -1025,6 +1025,7 @@ type LineReader interface {
 - `%requirement <name>` — Evaluate requirement
 - `%satisfy [name]` — Evaluate satisfaction assertions (`assert satisfy <requirement> by <part>;`), every one in the model or the ones a named element states
 - `%eval-all [name]` — Evaluate every attribute value the model states under each definition and usage holding it, or those under a named element
+- `%validate-all [name]` — Check every assertion about each usage a package declares and the objects it holds, or about a named usage or those a named package declares
 
 **Usage:**
 ```go

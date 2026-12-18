@@ -68,6 +68,7 @@ func doc() usage.Doc {
 				usage.Ex("sysml -self-check model.sysml", "Apply the SysMLValidation constraints"),
 				usage.Ex("sysml -self-check-package Acme::Rules m.sysml", "...plus a rule package's constraints"),
 				usage.Ex("sysml -validate=car m.sysml", "Check every assertion about a usage"),
+				usage.Ex("sysml -validate-all model.sysml", "...about every usage a package declares"),
 				usage.Ex(`sysml -calc "Fall(3, 4)" model.sysml`, "Invoke a calculation"),
 				usage.Ex("sysml -analysis shipCost model.sysml", "Run an analysis case"),
 				usage.Ex(`sysml -analysis "CostAnalysis ship" model.sysml`, "...on an object as its subject"),
@@ -101,6 +102,10 @@ func doc() usage.Doc {
 					"reports the verdict its body produced. -constraint and -requirement " +
 					"take arguments for the element's in parameters and a subject the " +
 					"same way, as -requirement \"Pkg::Under(limit = 5) Pkg::part\".",
+				"-validate-all checks every assertion, as -validate=<object> does for one " +
+					"object, about every usage a package declares, passing over one nothing " +
+					"is asserted about, and -validate-all=<name> about the named usage or " +
+					"those a named package declares; bare -validate reports diagnostics only.",
 			},
 		}, {
 			Title: "Running actions and state machines",
@@ -977,6 +982,7 @@ func optionGroups() []usage.OptionGroup {
 		Topic: "check",
 		Options: []usage.Option{
 			usage.Opt("validate", "[=<object>]"),
+			usage.Opt("validate-all", "[=<name>]"),
 			usage.Opt("explain", "[<code>]"),
 			usage.Opt("strict", ""),
 			usage.Opt("disable-lint", "<code>"),
