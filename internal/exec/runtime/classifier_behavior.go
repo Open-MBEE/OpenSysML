@@ -1792,10 +1792,11 @@ func statesBehaviorBody(sym *symbols.Symbol) bool {
 // object performing a behavior, and reports whether the object has one: a body
 // that assigns a feature of its object writes that object, not shared data.
 // The write is refused when the name does not resolve to that feature where the
-// statement was written.
-func assignPerformerFeature(ctx *Context, self *Instance, scope *symbols.Scope, name string, value Value) (bool, error) {
+// statement was written. written is the name the statement spelled, which name
+// binds the feature of: a short name, or one a nearer declaration re-uses.
+func assignPerformerFeature(ctx *Context, self *Instance, scope *symbols.Scope, name, written string, value Value) (bool, error) {
 	if self == nil {
-		err := ctx.needsPerformerFor(scope, name)
+		err := ctx.needsPerformerFor(scope, written)
 		return err != nil, err
 	}
 	if ctx.isClockTime(self, name) {

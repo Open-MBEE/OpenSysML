@@ -373,6 +373,23 @@ func testOwnedActionWritingItsOwnerFeatureOnNoObject(t *testing.T) {
 	} else if !strings.Contains(err.Error(), "water") {
 		t.Errorf("error = %v, want it to name the refused feature", err)
 	}
+	// The short name of the feature names it where a nearer alias takes its long one.
+	aliased := `
+	package test {
+		private import ScalarValues::*;
+		part def Bucket {
+			attribute <w> water : Integer := 0;
+			action fill {
+				attribute spare : Integer := 0;
+				alias water for spare;
+				action pour1 { assign w := w + 3; }
+			}
+		}
+	}`
+	aidx, _, actx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, aliased))
+	if _, err := actx.ExecuteAction(oneSymbol(t, aidx, "test::Bucket::fill")); !errors.Is(err, ErrNeedsObject) {
+		t.Fatalf("fill by short name on no object: error = %v, want ErrNeedsObject", err)
+	}
 	self, err := ctx.Instantiate(oneSymbol(t, idx, "test::bucket"))
 	if err != nil {
 		t.Fatalf("Instantiate bucket: %v", err)
