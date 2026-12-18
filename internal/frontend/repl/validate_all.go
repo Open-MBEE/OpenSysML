@@ -1,3 +1,5 @@
+//go:build !sysml_re && !sysml_novalidateall
+
 package repl
 
 import (
@@ -114,4 +116,18 @@ func (s *Session) usageVerdicts(ctx *runtime.Context, usage *symbols.Symbol) []V
 		return nil
 	}
 	return verdicts
+}
+
+func validateAllLinked() bool { return true }
+
+func (s *Session) doValidateAll(args []string) ([]string, bool, error) {
+	var name string
+	if len(args) > 0 {
+		name = args[0]
+	}
+	var out []string
+	for _, v := range s.validateModel(name) {
+		out = append(out, v.Lines...)
+	}
+	return out, false, nil
 }

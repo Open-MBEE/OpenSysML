@@ -791,6 +791,12 @@ Bare `-validate` is unchanged by the sweep: it reports diagnostics, evaluates no
 0 on the model above, so a pipeline gating on it keeps its exit status until `-validate-all` is
 added to it.
 
+`-validate-all` is a feature group of the default build. The RE build
+([`sysml_re`](wasm.md#building)), the browser REPL included, leaves it out to stay within its
+download budget: it refuses the flag with exit 2, its prompt has no `%validate-all`, and
+`-validate=<object>` and `%validate` still check one object. `-tags sysml_novalidateall` leaves out
+this group alone.
+
 ## Rendering a run
 
 `-render-run <kind>=<path>` writes the trace of a behavior run as a timeline or message sequence.

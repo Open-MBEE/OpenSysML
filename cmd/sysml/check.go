@@ -822,7 +822,7 @@ func runChecks(files, exprs []string, c checks) int {
 	}
 
 	for _, target := range c.validateAll.targets {
-		for _, v := range sess.ValidateModel(target) {
+		for _, v := range validateAllVerdicts(sess, target) {
 			rep.verdict(v)
 		}
 	}

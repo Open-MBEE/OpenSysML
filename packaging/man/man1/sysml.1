@@ -863,9 +863,6 @@ Check flags may be combined. \-validate=<object> checks every assertion about
 an object and the objects it holds: an object named, #<id>, or a path such as
 car.engine. A usage no object is held under is instantiated first, as
 \-satisfy creates its subjects; a definition still needs \-instantiate.
-\-validate\-all does so for every usage a package declares, passing over one
-nothing is asserted about, and \-validate\-all=<name> for the named usage or
-those a named package declares; bare \-validate reports diagnostics only.
 \-self\-check applies the OpenSysML SysMLValidation constraints to each
 reflectively classified element; underived reflective features are reported as
 unevaluated, not as violations. \-self\-check\-package adds the constraint
@@ -879,6 +876,11 @@ its subject, as \-analysis "Pkg::Case(3.0) Pkg::part"; a verification case
 also reports the verdict its body produced. \-constraint and \-requirement
 take arguments for the element's in parameters and a subject the same way, as
 \-requirement "Pkg::Under(limit = 5) Pkg::part".
+.PP
+\-validate\-all checks every assertion, as \-validate=<object> does for one
+object, about every usage a package declares, passing over one nothing is
+asserted about, and \-validate\-all=<name> about the named usage or those a
+named package declares; bare \-validate reports diagnostics only.
 .SH RUNNING ACTIONS AND STATE MACHINES
 .RS 2
 .nf

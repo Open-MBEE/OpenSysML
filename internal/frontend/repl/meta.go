@@ -294,7 +294,7 @@ var metaCommandTable = []metaCommand{
 	{name: "%satisfy", effect: Executes, group: groupBehavioral, args: "[name]", desc: "evaluate the satisfaction assertions of the model, or of one element"},
 	{name: "%eval-all", effect: Executes, group: groupBehavioral, args: "[name]", desc: "evaluate every attribute value the model states, under each definition and usage holding it, or those under one element; a value whose inputs nothing binds is reported undetermined"},
 	{name: "%validate", effect: Executes, group: groupBehavioral, args: "<object>", desc: "check every assertion about an object and the objects it holds: the asserted constraints of their types, the requirements they carry and the satisfactions they are subject of; an object is named, #<id>, or a path such as car.engine, and a usage no object is held under is instantiated first"},
-	{name: "%validate-all", effect: Executes, group: groupBehavioral, args: "[name]", desc: "check every assertion about each usage a namespace declares and the objects it holds, as %validate does for one, or about the named usage or those a named package declares; a usage nothing is asserted about is passed over, and one no object is held under is instantiated first"},
+	{name: "%validate-all", effect: Executes, group: groupBehavioral, args: "[name]", desc: "check every assertion about each usage a namespace declares and the objects it holds, as %validate does for one, or about the named usage or those a named package declares; a usage nothing is asserted about is passed over, and one no object is held under is instantiated first", linked: validateAllLinked},
 	{name: "%check", effect: Executes, group: groupBehavioral, args: argName, desc: "ask an SMT solver whether a constraint, requirement or satisfaction can be satisfied (experimental)"},
 	{name: "%explain", effect: Executes, group: groupBehavioral, args: argName, desc: "ask an SMT solver which conditions of an unsatisfiable element conflict (experimental)"},
 	{name: "%solve", effect: Executes, group: groupBehavioral, args: argName, desc: "ask an SMT solver for values satisfying an element, keeping what is already fixed (experimental)"},
@@ -2748,18 +2748,6 @@ func (s *Session) doSatisfy(args []string) ([]string, bool, error) {
 	}
 	var out []string
 	for _, v := range s.satisfyVerdicts(name) {
-		out = append(out, v.Lines...)
-	}
-	return out, false, nil
-}
-
-func (s *Session) doValidateAll(args []string) ([]string, bool, error) {
-	var name string
-	if len(args) > 0 {
-		name = args[0]
-	}
-	var out []string
-	for _, v := range s.validateModel(name) {
 		out = append(out, v.Lines...)
 	}
 	return out, false, nil

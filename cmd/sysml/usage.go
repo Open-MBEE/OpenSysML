@@ -87,10 +87,6 @@ func doc() usage.Doc {
 					"named, #<id>, or a path such as car.engine. A usage no object " +
 					"is held under is instantiated first, as -satisfy creates its " +
 					"subjects; a definition still needs -instantiate. " +
-					"-validate-all does so for every usage a package declares, passing " +
-					"over one nothing is asserted about, and -validate-all=<name> for " +
-					"the named usage or those a named package declares; bare -validate " +
-					"reports diagnostics only. " +
 					"-self-check applies the OpenSysML SysMLValidation constraints to " +
 					"each reflectively classified element; underived reflective features " +
 					"are reported as unevaluated, not as violations. " +
@@ -106,6 +102,10 @@ func doc() usage.Doc {
 					"reports the verdict its body produced. -constraint and -requirement " +
 					"take arguments for the element's in parameters and a subject the " +
 					"same way, as -requirement \"Pkg::Under(limit = 5) Pkg::part\".",
+				"-validate-all checks every assertion, as -validate=<object> does for one " +
+					"object, about every usage a package declares, passing over one nothing " +
+					"is asserted about, and -validate-all=<name> about the named usage or " +
+					"those a named package declares; bare -validate reports diagnostics only.",
 			},
 		}, {
 			Title: "Running actions and state machines",
@@ -773,7 +773,6 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.BoolVar(&modelChecks.selfCheck, "self-check", false, "Apply the SysMLValidation constraints to every reflectively classified model element and exit")
 	fs.Var(&modelChecks.selfCheckPackages, "self-check-package", "Apply this package's constraint defs with the SysMLValidation ones, as -self-check-package Acme::ModelingRules; implies -self-check (repeatable)")
 	fs.Var(&modelChecks.requirements, "requirement", "Evaluate this requirement, and every verification case verifying it, and exit; takes arguments and a subject as -constraint does (repeatable)")
-	fs.Var(&modelChecks.validateAll, "validate-all", "Check every assertion about each usage a package declares and the objects it holds, as -validate=<object> does for one, or with -validate-all=<name> about the named usage or those a named package declares, and exit: a usage nothing is asserted about is passed over, a failed assertion exits 1 and an undecided one 2 (repeatable)")
 	fs.Var(&modelChecks.satisfy, "satisfy", "Evaluate every satisfaction assertion, or with -satisfy=<name> those the named element states, and exit (repeatable)")
 	fs.Var(&modelChecks.evalAll, "eval-all", "Evaluate every attribute value the model states, under each definition and usage holding it, or with -eval-all=<name> those under the named element, and exit: a value whose inputs nothing binds is reported undetermined, one that cannot be evaluated fails the run (repeatable)")
 	fs.Var(&modelChecks.calcs, "calc", "Invoke this calculation and report its result, as -calc \"Fall(3, 4)\" (repeatable)")
