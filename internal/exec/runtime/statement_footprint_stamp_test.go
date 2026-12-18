@@ -239,3 +239,35 @@ func TestPerformedStepStatingItsBodyIsLoweredOncePerModel(t *testing.T) {
 		}
 	}
 }
+
+// The type an accept names resolves once per model: a later run of the action finds the
+// reference and the definition the first one left, and adds none.
+func TestRunningAnAcceptAgainGrowsNoTriggerTypeMemo(t *testing.T) {
+	src := `package T {
+		attribute def Ping;
+		action run {
+			first start;
+			action wait accept p : Ping;
+			done;
+			succession first start then wait;
+			succession first wait then done;
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	run := oneSymbol(t, idx, "T::run")
+	var types int
+	for pass := 1; pass <= 3; pass++ {
+		if _, _, err := ctx.ExecuteActionWithEvents(run, nil, map[string]Value{}, []Message{{SignalType: "Ping", TypedByAccept: true}}); err != nil {
+			t.Fatal(err)
+		}
+		if pass == 1 {
+			if types = len(ctx.model.triggerTypes); types == 0 {
+				t.Fatal("the accept's type was not resolved")
+			}
+			continue
+		}
+		if len(ctx.model.triggerTypes) != types {
+			t.Fatalf("run %d grew the memo: %d trigger types (was %d)", pass, len(ctx.model.triggerTypes), types)
+		}
+	}
+}
