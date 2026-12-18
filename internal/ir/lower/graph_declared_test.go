@@ -45,12 +45,12 @@ func TestActionRecordsAnswerForTheirDeclarations(t *testing.T) {
 	gated, plain := 0, 0
 	for _, id := range graph.NodeIDs() {
 		for _, edge := range graph.EdgesOf(id) {
-			if edge.Succession() != edge.Decl {
+			if edge.Succession() != edge.decl {
 				t.Error("Succession is not the succession's own declaration")
 			}
 			if !edge.Gated() {
 				plain++
-				if edge.Declared() != edge.Decl || edge.GuardAt() != (Extent{}) {
+				if edge.Declared() != edge.decl || edge.GuardAt() != (Extent{}) {
 					t.Errorf("ungated succession: Declared is not its own, or GuardAt = %+v", edge.GuardAt())
 				}
 				continue

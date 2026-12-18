@@ -729,13 +729,13 @@ func (s *stateSpeller) tokenCore(t Token) string {
 
 // edge spells a succession by its source and its position among the source's successions.
 func (s *stateSpeller) edge(graph *lower.ActionGraph, edge lower.ActionEdge) string {
-	source := s.node(graph, edge.Source)
+	source := s.node(graph, graph.DeclOf(edge.SourceID))
 	if graph != nil {
-		if i := slices.Index(graph.EdgesOf(nodeID(graph, edge.Source)), edge); i >= 0 {
+		if i := slices.Index(graph.EdgesOf(edge.SourceID), edge); i >= 0 {
 			return fmt.Sprintf("%s/%d", source, i)
 		}
 	}
-	return source + "->" + s.node(graph, edge.Target)
+	return source + "->" + s.node(graph, graph.DeclOf(edge.TargetID))
 }
 
 // wait spells what a token waits for; the step it parked at is a counter and is dropped.

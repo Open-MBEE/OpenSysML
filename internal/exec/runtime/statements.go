@@ -1326,7 +1326,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 		if len(successors) == 0 {
 			return flowNext, nil
 		}
-		f.node = successors[0].Target
+		f.node = graph.DeclOf(successors[0].TargetID)
 	}
 	return flowNext, nil
 }

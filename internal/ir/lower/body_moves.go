@@ -259,12 +259,12 @@ func selfConcurrent(graph *ActionGraph, node ast.Node) bool {
 		n := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
 		for _, edge := range graph.edgesAt(n) {
-			if edge.Target == node {
+			if edge.target == node {
 				return true
 			}
-			if !seen[edge.Target] {
-				seen[edge.Target] = true
-				stack = append(stack, edge.Target)
+			if !seen[edge.target] {
+				seen[edge.target] = true
+				stack = append(stack, edge.target)
 			}
 		}
 	}

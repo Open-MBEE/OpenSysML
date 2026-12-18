@@ -54,9 +54,10 @@ func TestFlowPayloadsCarryIDsOfTheirOwnTable(t *testing.T) {
 	visit = func(g *lower.ActionGraph) {
 		for _, node := range flowDecls(g) {
 			for _, edge := range g.EdgesOf(nodeID(g, node)) {
-				if edge.Guard != nil {
+				if edge.Guarded() {
 					guards++
-					stated(t, "guard", g.Exprs, edge.GuardID, edge.Guard)
+					guard, _ := guardOf(g, edge)
+					stated(t, "guard", g.Exprs, edge.GuardID, guard)
 				}
 			}
 			for _, stmt := range g.BodyOf(nodeID(g, node)) {
@@ -97,7 +98,7 @@ func TestFlowPayloadWithoutAnIDIsRefused(t *testing.T) {
 	for _, node := range flowDecls(graph) {
 		edges := graph.EdgesOf(nodeID(graph, node))
 		for i := range edges {
-			if edges[i].Guard != nil {
+			if edges[i].Guarded() {
 				edges[i].GuardID = 0
 				lost++
 			}

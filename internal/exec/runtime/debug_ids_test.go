@@ -209,7 +209,7 @@ func TestActionDebugByReference(t *testing.T) {
 		t.Fatal("the run kept no traversal")
 	}
 	for _, tr := range traversals {
-		if tr.Flow == nil || tr.Flow.Provenance.Node(tr.Edge.SourceID) != tr.Edge.Source || tr.Flow.Provenance.Node(tr.Edge.TargetID) != tr.Edge.Target {
+		if tr.Flow == nil || !slices.Contains(tr.Flow.EdgesOf(tr.Edge.SourceID), tr.Edge) {
 			t.Errorf("traversal %+v names a flow that does not hold its succession", tr.Edge)
 		}
 	}
@@ -245,7 +245,7 @@ func TestNestedTraversalNamesTheNestedFlow(t *testing.T) {
 			}
 			want = exec.Graph().SubflowOf(prep.ID).Graph
 		}
-		if tr.Flow != want || tr.Flow.Provenance.Node(tr.Edge.SourceID) != tr.Edge.Source || tr.Flow.Provenance.Node(tr.Edge.TargetID) != tr.Edge.Target {
+		if tr.Flow != want || !slices.Contains(tr.Flow.EdgesOf(tr.Edge.SourceID), tr.Edge) {
 			t.Errorf("traversal %+v within %d action(s) names a flow that is not its own", tr.Edge, len(tr.Within))
 		}
 	}

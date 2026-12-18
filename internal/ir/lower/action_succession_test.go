@@ -28,13 +28,13 @@ func TestToActionGraph_ExplicitSuccessionUsage(t *testing.T) {
 	if _, ok := done.(*ast.FinalNode); !ok {
 		t.Fatalf("done node = %T, want implied final node", done)
 	}
-	if edges := graph.at(start).edges; len(edges) != 1 || edges[0].Target != compute {
+	if edges := graph.at(start).edges; len(edges) != 1 || edges[0].target != compute {
 		t.Fatalf("start edges = %v, want [compute]", edges)
 	}
-	if edges := graph.at(compute).edges; len(edges) != 1 || edges[0].Target != done {
+	if edges := graph.at(compute).edges; len(edges) != 1 || edges[0].target != done {
 		t.Fatalf("compute edges = %v, want [done]", edges)
 	}
-	if _, ok := graph.at(start).edges[0].Decl.(*ast.Usage); !ok {
+	if _, ok := graph.at(start).edges[0].decl.(*ast.Usage); !ok {
 		t.Error("explicit succession was not recorded as its Usage declaration")
 	}
 }
@@ -58,28 +58,28 @@ func TestToActionGraph_ImpliedEndpointsOnControlFlow(t *testing.T) {
 	firstCheck := namedActionNode(t, graph, "firstCheck")
 	secondCheck := namedActionNode(t, graph, "secondCheck")
 
-	if edges := graph.at(firstCheck).edges; len(edges) != 2 || edges[0].Target != done || edges[1].Target != secondCheck {
+	if edges := graph.at(firstCheck).edges; len(edges) != 2 || edges[0].target != done || edges[1].target != secondCheck {
 		t.Fatalf("firstCheck edges = %v, want [done secondCheck]", edges)
 	}
-	if edges := graph.at(secondCheck).edges; len(edges) != 2 || edges[0].Target != done || edges[1].Target != done {
+	if edges := graph.at(secondCheck).edges; len(edges) != 2 || edges[0].target != done || edges[1].target != done {
 		t.Fatalf("secondCheck edges = %v, want [done done]", edges)
 	}
-	if graph.at(secondCheck).edges[0].Guard == nil {
+	if graph.at(secondCheck).edges[0].guard == nil {
 		t.Fatal("secondCheck guarded done edge lost its guard")
 	}
-	if graph.at(secondCheck).edges[1].Guard != nil {
+	if graph.at(secondCheck).edges[1].guard != nil {
 		t.Fatal("secondCheck else done edge unexpectedly gained a guard")
 	}
-	if graph.at(secondCheck).edges[0].Decl == nil || graph.at(secondCheck).edges[1].Decl == nil {
+	if graph.at(secondCheck).edges[0].decl == nil || graph.at(secondCheck).edges[1].decl == nil {
 		t.Fatal("secondCheck done edges lost their declarations")
 	}
-	if graph.at(secondCheck).edges[0].Decl == graph.at(secondCheck).edges[1].Decl {
+	if graph.at(secondCheck).edges[0].decl == graph.at(secondCheck).edges[1].decl {
 		t.Fatal("secondCheck done edges share a declaration")
 	}
 	if len(graph.declsOf(graph.finals)) != 1 || graph.declsOf(graph.finals)[0] != done {
 		t.Fatalf("final nodes = %v, want one shared implied done node", graph.declsOf(graph.finals))
 	}
-	if edges := graph.at(start).edges; len(edges) != 1 || edges[0].Target != firstCheck {
+	if edges := graph.at(start).edges; len(edges) != 1 || edges[0].target != firstCheck {
 		t.Fatalf("start edges = %v, want [firstCheck]", edges)
 	}
 }
@@ -93,7 +93,7 @@ func TestToActionGraph_ImpliedEndpointOnInitialSuccessor(t *testing.T) {
 
 	start := namedActionNode(t, graph, "start")
 	done := namedActionNode(t, graph, "done")
-	if edges := graph.at(start).edges; len(edges) != 1 || edges[0].Target != done {
+	if edges := graph.at(start).edges; len(edges) != 1 || edges[0].target != done {
 		t.Fatalf("start edges = %v, want [done]", edges)
 	}
 	if len(graph.declsOf(graph.finals)) != 1 || graph.declsOf(graph.finals)[0] != done {
@@ -114,7 +114,7 @@ func TestToActionGraph_ExplicitSuccessionFeatureChain(t *testing.T) {
 
 	source := nodeNamed(t, graph, "source")
 	target := nodeNamed(t, graph, "target")
-	if edges := graph.at(source).edges; len(edges) != 1 || edges[0].Target != target {
+	if edges := graph.at(source).edges; len(edges) != 1 || edges[0].target != target {
 		t.Fatalf("source edges = %v, want [target]", edges)
 	}
 }
@@ -224,7 +224,7 @@ func TestToActionGraph_ExplicitSuccessionBody(t *testing.T) {
 		t.Fatalf("ToActionGraphWith: %v", err)
 	}
 	alpha := nodeNamed(t, graph, "alpha")
-	if edges := graph.at(alpha).edges; len(edges) != 1 || edges[0].Target != nodeNamed(t, graph, "beta") {
+	if edges := graph.at(alpha).edges; len(edges) != 1 || edges[0].target != nodeNamed(t, graph, "beta") {
 		t.Fatalf("alpha edges = %v, want [beta]", edges)
 	}
 

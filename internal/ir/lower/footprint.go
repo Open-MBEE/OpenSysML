@@ -1676,7 +1676,7 @@ func acceptParamSymbol(scope *symbols.Scope, name string) *symbols.Symbol {
 // read: advancing the token evaluates them to pick the successor.
 func (b *footprintBuilder) successions() {
 	for _, edge := range b.graph.edgesAt(b.node) {
-		b.reads(b.graph.Scope, edge.Guard)
+		b.reads(b.graph.Scope, edge.guard)
 	}
 }
 
@@ -1687,8 +1687,8 @@ func (b *footprintBuilder) control() {
 		b.footprint.Control = append(b.footprint.Control, b.node)
 	}
 	for _, edge := range b.graph.edgesAt(b.node) {
-		if isConvergence(edge.Target) {
-			b.footprint.Control = append(b.footprint.Control, edge.Target)
+		if isConvergence(edge.target) {
+			b.footprint.Control = append(b.footprint.Control, edge.target)
 		}
 	}
 }

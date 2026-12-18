@@ -168,8 +168,6 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 			c.errorf("NodeIDOf(DeclOf(%d)) = %d, %t", id, got, ok)
 		}
 		for _, edge := range g.EdgesOf(id) {
-			c.node(g, "ActionEdge.Source", edge.Source, edge.SourceID)
-			c.node(g, "ActionEdge.Target", edge.Target, edge.TargetID)
 			if edge.SourceID != id || edge.TargetID == 0 {
 				c.errorf("edge %d -> %d listed under %d", edge.SourceID, edge.TargetID, id)
 			}

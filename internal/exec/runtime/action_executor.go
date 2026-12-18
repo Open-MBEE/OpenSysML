@@ -2406,7 +2406,7 @@ func (e *ActionExecutor) enabledSuccessions(frame *actionFrame, node program.Nod
 
 	enabled := make([]lower.ActionEdge, 0, len(declared))
 	for _, edge := range declared {
-		holds, err := e.guardHolds(ec.evalIn(graph.DeclScope(edge.Decl)), graph, graph.DeclOf(node), edge.Guard, edge.GuardID)
+		holds, err := e.guardHolds(ec, graph, graph.DeclOf(node), edge)
 		if err != nil {
 			return nil, err
 		}
@@ -2442,10 +2442,11 @@ func (e *ActionExecutor) falseGuardLeavesRepeated(graph *lower.ActionGraph, edge
 
 // guardHolds evaluates the guard a succession out of node carries; none is unconditional, and
 // one reading a feature with no value is not true, so it does not assert it (SysML v2 7.17.5).
-func (e *ActionExecutor) guardHolds(ec *EvalContext, graph *lower.ActionGraph, node, guard ast.Node, id program.ExprID) (bool, error) {
-	ec = ec.reading(graph.Exprs)
+func (e *ActionExecutor) guardHolds(ec *EvalContext, graph *lower.ActionGraph, node ast.Node, edge lower.ActionEdge) (bool, error) {
+	guard, scope := guardOf(graph, edge)
+	ec = ec.evalIn(scope).reading(graph.Exprs)
 	return e.ctx.guardUnderStatementOrders(guard, e.stepCount+1, ec.scope, func() (bool, error) {
-		result, err := guardResult(ec, guard, id)
+		result, err := guardResult(ec, edge)
 		if readsNoValue(err) {
 			return false, nil
 		}
@@ -2460,12 +2461,22 @@ func (e *ActionExecutor) guardHolds(ec *EvalContext, graph *lower.ActionGraph, n
 	})
 }
 
+// guardOf is the guard a succession of graph states and the scope its names resolve
+// in; no guard and the flow's own scope for a succession that states none.
+func guardOf(graph *lower.ActionGraph, edge lower.ActionEdge) (ast.Node, *symbols.Scope) {
+	entry := graph.Exprs.Entry(edge.GuardID)
+	if edge.GuardID == 0 || entry == nil {
+		return nil, graph.Scope
+	}
+	return written(entry), entry.Scope
+}
+
 // guardResult is what a guard evaluates to; no guard is true.
-func guardResult(ec *EvalContext, guard ast.Node, id program.ExprID) (Value, error) {
-	if guard == nil {
+func guardResult(ec *EvalContext, edge lower.ActionEdge) (Value, error) {
+	if !edge.Guarded() {
 		return boolValue(true), nil
 	}
-	result, err := ec.evalPayload(id)
+	result, err := ec.evalPayload(edge.GuardID)
 	return soleElement(result), err
 }
 
@@ -2474,8 +2485,7 @@ func guardResult(ec *EvalContext, guard ast.Node, id program.ExprID) (Value, err
 // read reports a choice and leaves the run as it was. A guard with no result is
 // noted and not selected.
 func (e *ActionExecutor) probeGuard(frame *actionFrame, node *ast.DecisionNode, successors []lower.ActionEdge, i int) (bool, error) {
-	guard := successors[i].Guard
-	scope := e.graphOf(frame).DeclScope(successors[i].Decl)
+	guard, scope := guardOf(e.graphOf(frame), successors[i])
 	var holds bool
 	var err error
 	func() {
@@ -2483,7 +2493,7 @@ func (e *ActionExecutor) probeGuard(frame *actionFrame, node *ast.DecisionNode, 
 		holds, err = e.ctx.guardUnderStatementOrders(guard, e.stepCount+1, scope, func() (bool, error) {
 			ec := e.evalContextFor(frame, scope).reading(e.graphOf(frame).Exprs)
 			defer ec.beginStep()()
-			result, err := guardResult(ec, guard, successors[i].GuardID)
+			result, err := guardResult(ec, successors[i])
 			if err != nil {
 				return false, err
 			}
@@ -2917,7 +2927,7 @@ func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 			}
 		} else {
 			var err error
-			if holds, err = e.guardHolds(ec.evalIn(graph.DeclScope(edge.Decl)), graph, decisionNode, edge.Guard, edge.GuardID); err != nil {
+			if holds, err = e.guardHolds(ec, graph, decisionNode, *edge); err != nil {
 				return err
 			}
 		}
@@ -2936,15 +2946,15 @@ func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 		}
 		// A branch picked past the first was only probed; its guard's final reading
 		// is the run's own, so the run holds what evaluating it did.
-		if pick > 0 && successors[holding[pick]].Guard != nil {
+		if pick > 0 && successors[holding[pick]].Guarded() {
 			picked := successors[holding[pick]]
-			holds, err := e.guardHolds(ec.evalIn(graph.DeclScope(picked.Decl)), graph, decisionNode, picked.Guard, picked.GuardID)
+			holds, err := e.guardHolds(ec, graph, decisionNode, picked)
 			if err != nil {
 				return err
 			}
 			if !holds {
 				return fmt.Errorf("%w: decision node %s: guard of %s held when probed and not when read",
-					errNoEnabledSuccession, decisionNode.Name, branchName(successors, holding[pick]))
+					errNoEnabledSuccession, decisionNode.Name, branchName(graph, successors, holding[pick]))
 			}
 		}
 		by := e.guardsStanding(graph, successors, holding[len(holding)-1])
@@ -2979,10 +2989,11 @@ func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 func (e *ActionExecutor) guardsStanding(graph *lower.ActionGraph, successors []lower.ActionEdge, last int) []int64 {
 	var by []int64
 	for i := 0; i <= last && i < len(successors); i++ {
-		if successors[i].Guard == nil {
+		if !successors[i].Guarded() {
 			continue
 		}
-		by = unionSerials(by, e.ctx.standingOf(e.ctx.model.expressionFootprint(graph.DeclScope(successors[i].Decl), successors[i].Guard), true))
+		guard, scope := guardOf(graph, successors[i])
+		by = unionSerials(by, e.ctx.standingOf(e.ctx.model.expressionFootprint(scope, guard), true))
 	}
 	return by
 }
@@ -4075,9 +4086,9 @@ func (e *ActionExecutor) recordDecide(token *Token, successors []lower.ActionEdg
 	}
 	alternatives := make([]string, len(successors))
 	for i := range successors {
-		alternatives[i] = branchName(successors, i)
+		alternatives[i] = branchName(e.graphOf(token.frame), successors, i)
 	}
-	tr.recordDecide(e.traceOrigin(), token.ID, e.stepCount+1, nodeIdentifier(token.Node()), alternatives, branchName(successors, pick))
+	tr.recordDecide(e.traceOrigin(), token.ID, e.stepCount+1, nodeIdentifier(token.Node()), alternatives, branchName(e.graphOf(token.frame), successors, pick))
 }
 
 // SetTrace sets the trace recorder for this executor and the context it

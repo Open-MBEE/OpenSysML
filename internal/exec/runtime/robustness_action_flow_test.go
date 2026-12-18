@@ -498,7 +498,7 @@ func testFirstBesideAnInitialNode(t *testing.T) {
 	if s1 == nil || s2 == nil {
 		t.Fatal("s1 and s2 are not both nodes of the graph")
 	}
-	if edges := exec.graph.EdgesOf(nodeID(exec.graph, s1)); len(edges) != 1 || edges[0].Target != s2 {
+	if edges := exec.graph.EdgesOf(nodeID(exec.graph, s1)); len(edges) != 1 || exec.graph.DeclOf(edges[0].TargetID) != s2 {
 		t.Fatalf("successions out of s1 = %d, want exactly s1 -> s2", len(edges))
 	}
 }
