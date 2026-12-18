@@ -210,6 +210,24 @@ class TestPrivateService:
             assert not [name for name in written if name.endswith(".pid")]
             assert not [name for name in written if name.endswith(".lock")]
 
+    def test_it_is_started_without_a_console_window_on_windows(
+        self, private_binary, monkeypatch
+    ):
+        """A client without a console (pythonw, a GUI) would otherwise give it a visible one."""
+        flags = []
+        real_popen = subprocess.Popen
+
+        def spy(command, *args, **kwargs):
+            if command[0] == private_binary:
+                flags.append(kwargs.get("creationflags", 0))
+            return real_popen(command, *args, **kwargs)
+
+        monkeypatch.setattr(subprocess, "Popen", spy)
+        with opensysml.connect() as conn:
+            assert conn.server_info() is not None
+        expected = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+        assert flags == [expected]
+
     def test_a_connection_refused_at_connect_time_leaves_nothing_running(
         self, private_binary
     ):
