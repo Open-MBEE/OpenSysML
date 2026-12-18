@@ -577,6 +577,12 @@ $ sysml -state MyModel::Monitor -advance 15 checks.sysml
   standing: value (observed: 1 run under reverse)
 ```
 
+An action a part definition owns that assigns a feature of the part (`assign water := water + 3;`)
+needs the part to write to. Create the object and name it after the action, as in
+`-instantiate MyModel::bucket -action "MyModel::Bucket::fill MyModel::bucket"` (`-engine check`
+builds the object itself); without one the run stops with `needs an object of MyModel::Bucket`
+instead of reporting values no part holds.
+
 A calculation's result and an action's parameters print in brackets because a feature holds a
 number of values bounded by its multiplicity (KerML 8.4.4.12.1), which these surfaces report as a
 sequence: `[80.0]` is the one-element sequence a result that states no multiplicity holds, and a

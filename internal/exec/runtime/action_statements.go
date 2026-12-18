@@ -84,7 +84,7 @@ func (h *actionStmtHost) assignOuter(env *stmtEnv, name string, value Value, s l
 	if written, err := h.exec.assignEnclosing(h.perf, name, value); written || err != nil {
 		return err
 	}
-	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, value); written || err != nil {
+	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, s.Target, value); written || err != nil {
 		return err
 	}
 	return storeBodyValue(h.exec.ctx, h, env, name, value, s)

@@ -167,7 +167,7 @@ func (h *calcStmtHost) assignOuter(env *stmtEnv, name string, value Value, s low
 		if written, err := h.assignEnclosing(env, name, value, s); written || err != nil {
 			return err
 		}
-		if written, err := assignPerformerFeature(h.ctx, h.self, s.Scope, name, value); written || err != nil {
+		if written, err := assignPerformerFeature(h.ctx, h.self, s.Scope, name, s.Target, value); written || err != nil {
 			return err
 		}
 		return storeBodyValue(h.ctx, h, env, name, value, s)
