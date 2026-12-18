@@ -408,6 +408,10 @@ func declaredTraits(decl ast.Node) (ast.FeatureDirection, symbols.Modifiers) {
 		set(d.BindingExpr != nil, symbols.ModValued)
 		set(d.ValueIsDefault, symbols.ModDefault)
 		return ast.DirNone, mods
+	case *ast.Relationship:
+		// A satisfy's `by x` gives its subject parameter the value x.
+		set(d.Kind == ast.RelSubject && d.Target != nil, symbols.ModValued)
+		return ast.DirNone, mods
 	}
 	if oc, ok := ast.OwnedConstraintOf(decl); ok {
 		set(oc.Value != nil, symbols.ModValued)
