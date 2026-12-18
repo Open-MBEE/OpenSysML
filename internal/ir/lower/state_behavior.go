@@ -21,13 +21,13 @@ type StateBehavior struct {
 	// body is one block, since it is a namespace of its own; every other form
 	// lowers to the one statement it states.
 	Body []Statement
-	// Nodes are the action nodes the blocks of Body declare, in declaration order,
+	// nodes are the action nodes the blocks of Body declare, in declaration order,
 	// each of which performs as a subperformance of the behavior's.
-	Nodes []ast.Node
+	nodes []ast.Node
 	// Multiplicities are the declared action-node multiplicities in Body.
 	Multiplicities map[ast.Node]*ast.Multiplicity
-	// Multiplicity is a declaration on the entry, do or exit behavior itself.
-	Multiplicity *ast.Multiplicity
+	// multiplicity is a declaration on the entry, do or exit behavior itself.
+	multiplicity *ast.Multiplicity
 	// Scope is the scope the behavior was declared in, which its own statements
 	// and the action name it performs resolve in.
 	Scope *symbols.Scope
@@ -126,13 +126,13 @@ func lowerStateBehavior(action, block ast.Node, scope *symbols.Scope, resolver *
 	default:
 		behavior.Body = []Statement{lowerStatement(action, scope, resolver, exprs, nil)}
 	}
-	behavior.Nodes = blockNodesOf(behavior.Body, nil)
+	behavior.nodes = blockNodesOf(behavior.Body, nil)
 	behavior.Multiplicities = make(map[ast.Node]*ast.Multiplicity)
 	for _, graph := range BlockFlows(behavior.Body) {
 		graph.statedMultiplicities(behavior.Multiplicities)
 	}
 	if usage, ok := action.(*ast.Usage); ok {
-		behavior.Multiplicity = usage.Multiplicity
+		behavior.multiplicity = usage.Multiplicity
 	}
 	return behavior
 }
@@ -149,7 +149,7 @@ func lowerBehaviorBody(node *ast.Usage, scope *symbols.Scope, resolver *resolve.
 	if err != nil {
 		return Unsupported{
 			Description: "the flow the body states: " + err.Error(),
-			Node:        node,
+			node:        node,
 			Scope:       scope,
 		}
 	}
@@ -162,7 +162,7 @@ func lowerBehaviorBody(node *ast.Usage, scope *symbols.Scope, resolver *resolve.
 func lowerActionExecution(node *ast.ActionExecutionNode, scope *symbols.Scope) []Statement {
 	switch {
 	case node.Expression != nil:
-		return []Statement{Declare{Name: node.Name, Value: node.Expression, BodyData: true, Node: node, Scope: scope, Symbol: scope.MemberDeclaring(node)}}
+		return []Statement{Declare{Name: node.Name, Value: node.Expression, BodyData: true, node: node, Scope: scope, Symbol: scope.MemberDeclaring(node)}}
 	case node.ActionRef != nil:
 		return []Statement{Effect{Kind: EffectPerform, Node: node, Scope: scope}}
 	default:
@@ -229,12 +229,12 @@ func terminateBehavior(usage *ast.Usage, scope *symbols.Scope, owner *ast.StateN
 		Name:           name,
 		Body:           append(body, withExprs(terminateUsageEffect(usage, scope), exprs)),
 		Multiplicities: make(map[ast.Node]*ast.Multiplicity),
-		Multiplicity:   usage.Multiplicity,
+		multiplicity:   usage.Multiplicity,
 		Scope:          scope,
 		Owner:          owner,
 		Ordered:        true,
 	}
-	behavior.Nodes = blockNodesOf(behavior.Body, nil)
+	behavior.nodes = blockNodesOf(behavior.Body, nil)
 	for _, graph := range BlockFlows(behavior.Body) {
 		graph.statedMultiplicities(behavior.Multiplicities)
 	}

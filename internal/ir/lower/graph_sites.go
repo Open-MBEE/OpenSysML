@@ -142,10 +142,10 @@ func (g *StateGraph) RegionSite(id program.RegionID) (Site, bool) {
 func (e ActionEdge) At() Extent { return extentOf(e.Decl) }
 
 // GateAt is where the succession guarding the flow's transfer was declared.
-func (e ActionEdge) GateAt() Extent { return extentOf(e.Gate) }
+func (e ActionEdge) GateAt() Extent { return extentOf(e.gate) }
 
 // GateAt is where the succession guarding the flow was declared.
-func (f ObjectFlow) GateAt() Extent { return extentOf(f.Gate) }
+func (f ObjectFlow) GateAt() Extent { return extentOf(f.gate) }
 
 // At is where the binding was declared.
 func (b PinBinding) At() Extent {
@@ -174,7 +174,7 @@ func (f Feature) At() Extent { return extentOf(f.Node) }
 func (b StateBehavior) At() Extent { return extentOf(b.Node) }
 
 // NodeNames are the names of the action nodes the behavior's blocks declare.
-func (b StateBehavior) NodeNames() []string { return siteNames(b.Nodes) }
+func (b StateBehavior) NodeNames() []string { return siteNames(b.nodes) }
 
 // At is where the transition was declared.
 func (t *Transition) At() Extent { return extentOf(t.Decl) }
@@ -197,24 +197,24 @@ func StatementAt(s Statement) Extent {
 	case Assign:
 		return extentOf(s.Node)
 	case Declare:
-		return extentOf(s.Node)
+		return extentOf(s.node)
 	case DeclareUsage:
-		if s.Node == nil {
+		if s.node == nil {
 			return Extent{}
 		}
-		return extentOf(s.Node)
+		return extentOf(s.node)
 	case Block:
 		return extentOf(s.Node)
 	case Loop:
 		return extentOf(s.Node)
 	case If:
-		return extentOf(s.Node)
+		return extentOf(s.node)
 	case Return:
-		return extentOf(s.Node)
+		return extentOf(s.node)
 	case Effect:
 		return extentOf(s.Node)
 	case Unsupported:
-		return extentOf(s.Node)
+		return extentOf(s.node)
 	}
 	return Extent{}
 }

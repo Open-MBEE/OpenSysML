@@ -41,18 +41,18 @@ func (g *StateGraph) PseudoKind(id program.PseudoID) ast.PseudostateKind {
 
 // ForkOwner is the parallel state whose regions the fork's branches enter.
 func (g *StateGraph) ForkOwner(plan *ForkPlan) program.StateID {
-	return g.StateIDOf(plan.Owner)
+	return g.StateIDOf(plan.owner)
 }
 
 // ForkBranch is the branch of the fork that enters region, nil for a region it leaves to its default.
 func (g *StateGraph) ForkBranch(plan *ForkPlan, region program.RegionID) *Transition {
-	return plan.Branches[g.Provenance.Region(region)]
+	return plan.branches[g.Provenance.Region(region)]
 }
 
 // ForkTargets is the state each region a branch of the fork enters starts in.
 func (g *StateGraph) ForkTargets(plan *ForkPlan) map[program.RegionID]program.StateID {
-	targets := make(map[program.RegionID]program.StateID, len(plan.Branches))
-	for region, branch := range plan.Branches {
+	targets := make(map[program.RegionID]program.StateID, len(plan.branches))
+	for region, branch := range plan.branches {
 		targets[g.RegionIDOf(region)] = branch.TargetRef.State()
 	}
 	return targets
@@ -60,7 +60,7 @@ func (g *StateGraph) ForkTargets(plan *ForkPlan) map[program.RegionID]program.St
 
 // JoinOwner is the parallel state whose regions the join's segments leave.
 func (g *StateGraph) JoinOwner(plan *JoinPlan) program.StateID {
-	return g.StateIDOf(plan.Owner)
+	return g.StateIDOf(plan.owner)
 }
 
 // JoinRegion is the region the segment of the join leaves, 0 for a transition that is none of its segments.
@@ -76,12 +76,12 @@ func (g *StateGraph) RunToCompletionAt(id program.StateID) RunToCompletion {
 // RunToCompletionScope is the state the configuration of the state under id names as its
 // scope, 0 for the machine and for a configuration naming none.
 func (g *StateGraph) RunToCompletionScope(id program.StateID) program.StateID {
-	return g.StateIDOf(g.RunToCompletionAt(id).Scope)
+	return g.StateIDOf(g.RunToCompletionAt(id).scope)
 }
 
 // RunToCompletionOwner is the state owning the data the configuration's value reads, 0 for the machine.
 func (g *StateGraph) RunToCompletionOwner(id program.StateID) program.StateID {
-	return g.StateIDOf(g.RunToCompletionAt(id).ValueOwner)
+	return g.StateIDOf(g.RunToCompletionAt(id).valueOwner)
 }
 
 // BranchFootprintsOut is BranchFootprintsFrom for the origin under id, 0 for none.

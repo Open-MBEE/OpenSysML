@@ -48,7 +48,7 @@ func mergeInheritedActionContent(graph *flowDraft, bodies []*symbols.Scope) ([]p
 		}
 		seenBodies[body] = true
 		if !hasInheritedBody(graph, body) {
-			graph.inherited = append(graph.inherited, Inherited{Decl: body.Node(), Body: body})
+			graph.inherited = append(graph.inherited, Inherited{decl: body.Node(), Body: body})
 		}
 		for _, member := range ast.DeclMembers(body.Node()) {
 			decl := unwrapMembership(member)

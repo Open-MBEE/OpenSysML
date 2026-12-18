@@ -599,7 +599,7 @@ func newStateGraph(scope *symbols.Scope, endpoints EndpointResolver) *StateGraph
 // Inherited is a declaration a graph took content from besides the one lowered
 // (a definition typing or specializing it or a state of it); Body is its body's scope.
 type Inherited struct {
-	Decl ast.Node
+	decl ast.Node
 	Body *symbols.Scope
 }
 

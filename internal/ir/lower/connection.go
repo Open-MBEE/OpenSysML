@@ -47,14 +47,14 @@ type Connection struct {
 // element, and the Target node the end attaches to, keeping the written name.
 type ConnectionEnd struct {
 	Path   string
-	Target ast.Node
+	target ast.Node
 	Index  ast.Node
 }
 
 // TargetAt is where the end's attached feature was written, the zero extent
 // for an end that names no feature.
 func (e ConnectionEnd) TargetAt() Extent {
-	return extentOf(e.Target)
+	return extentOf(e.target)
 }
 
 // IndexAt is where the selector was written, the zero extent for a whole
@@ -170,7 +170,7 @@ func lowerEnd(end *ast.ConnectorEnd) ConnectionEnd {
 		return ConnectionEnd{}
 	}
 	target := end.AttachedTarget()
-	return ConnectionEnd{Path: FeaturePath(target), Target: target, Index: end.AttachedIndex()}
+	return ConnectionEnd{Path: FeaturePath(target), target: target, Index: end.AttachedIndex()}
 }
 
 // SendTarget renders a send's target and reports whether it is a feature chain

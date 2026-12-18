@@ -65,7 +65,7 @@ func statementPrecedence(members []ast.Node, stmts []Statement) ([][]bool, map[*
 			continue
 		}
 		if unsupported, ok := stmt.(Unsupported); ok {
-			if _, succession := unsupported.Node.(*ast.SuccessionEdge); succession {
+			if _, succession := unsupported.node.(*ast.SuccessionEdge); succession {
 				continue
 			}
 		}
@@ -125,7 +125,7 @@ func discardMatchedSuccessions(members []ast.Node, stmts []Statement) []Statemen
 	filtered := make([]Statement, 0, len(stmts))
 	for _, stmt := range stmts {
 		unsupported, ok := stmt.(Unsupported)
-		edge, succession := unsupported.Node.(*ast.SuccessionEdge)
+		edge, succession := unsupported.node.(*ast.SuccessionEdge)
 		if ok && succession && matched[edge] {
 			continue
 		}
@@ -226,7 +226,7 @@ func (o *StatementOrder) skipSuccessions(stmts []Statement, matched map[*ast.Suc
 		if !ok {
 			continue
 		}
-		edge, ok := unsupported.Node.(*ast.SuccessionEdge)
+		edge, ok := unsupported.node.(*ast.SuccessionEdge)
 		o.skipped[i] = ok && matched[edge]
 	}
 }

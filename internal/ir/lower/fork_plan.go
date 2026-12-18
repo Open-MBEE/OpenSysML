@@ -9,14 +9,14 @@ import (
 // ForkPlan is where a fork's branches lead: one per orthogonal region of Owner,
 // each region starting at its branch's target after the branch's effect.
 type ForkPlan struct {
-	Owner    *ast.StateNode
-	Branches map[*ast.StateRegion]*Transition
+	owner    *ast.StateNode
+	branches map[*ast.StateRegion]*Transition
 }
 
 // Targets is the state each region starts in.
 func (p *ForkPlan) Targets() map[*ast.StateRegion]*ast.StateNode {
-	targets := make(map[*ast.StateRegion]*ast.StateNode, len(p.Branches))
-	for region, branch := range p.Branches {
+	targets := make(map[*ast.StateRegion]*ast.StateNode, len(p.branches))
+	for region, branch := range p.branches {
 		targets[region] = branch.Target.(*ast.StateNode)
 	}
 	return targets
@@ -34,7 +34,7 @@ func (g *StateGraph) planForks() error {
 			return err
 		}
 		g.draft.ForkPlans[ps] = plan
-		for region := range plan.Branches {
+		for region := range plan.branches {
 			g.draft.ForkEntered[region] = append(g.forksEntering(region), ps)
 		}
 	}
@@ -69,22 +69,22 @@ func (g *StateGraph) planFork(fork *ast.PseudostateNode) (*ForkPlan, error) {
 		}
 		targets = append(targets, target)
 	}
-	plan := &ForkPlan{Owner: g.forkOwner(targets), Branches: make(map[*ast.StateRegion]*Transition, len(branches))}
-	if plan.Owner == nil {
+	plan := &ForkPlan{owner: g.forkOwner(targets), branches: make(map[*ast.StateRegion]*Transition, len(branches))}
+	if plan.owner == nil {
 		if g.regionOwner(g.enclosingRegion(targets[0])) == nil {
 			return nil, fmt.Errorf("fork %s: branch target %s is in a top-level region and has no owning composite state", fork.Name, targets[0].Name)
 		}
 		return nil, fmt.Errorf("fork %s: branches span more than one composite state", fork.Name)
 	}
 	for i, branch := range branches {
-		region := g.regionUnder(plan.Owner, targets[i])
+		region := g.regionUnder(plan.owner, targets[i])
 		if region == nil {
-			return nil, fmt.Errorf("fork %s: branch target %s is not in a region of %s", fork.Name, targets[i].Name, plan.Owner.Name)
+			return nil, fmt.Errorf("fork %s: branch target %s is not in a region of %s", fork.Name, targets[i].Name, plan.owner.Name)
 		}
-		if existing, dup := plan.Branches[region]; dup {
+		if existing, dup := plan.branches[region]; dup {
 			return nil, fmt.Errorf("fork %s: branches %s and %s are in the same region", fork.Name, existing.Target.(*ast.StateNode).Name, targets[i].Name)
 		}
-		plan.Branches[region] = branch
+		plan.branches[region] = branch
 	}
 	return plan, nil
 }

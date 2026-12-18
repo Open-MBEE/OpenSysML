@@ -224,8 +224,8 @@ func (g *ActionGraph) Inherited() []Inherited {
 	var collect func(g *ActionGraph)
 	collect = func(g *ActionGraph) {
 		for _, in := range g.inherited {
-			if !seen[in.Decl] {
-				seen[in.Decl] = true
+			if !seen[in.decl] {
+				seen[in.decl] = true
 				out = append(out, in)
 			}
 		}
@@ -254,8 +254,8 @@ type ActionEdge struct {
 	Decl               ast.Node
 	Probability        *Probability
 	Name               string
-	SourceMultiplicity *ast.Multiplicity
-	TargetMultiplicity *ast.Multiplicity
+	sourceMultiplicity *ast.Multiplicity
+	targetMultiplicity *ast.Multiplicity
 	// DeclaredOrder marks the succession a block's declaration order synthesizes
 	// rather than the model states: the executor's order, not a written one.
 	DeclaredOrder bool
@@ -265,9 +265,9 @@ type ActionEdge struct {
 	// Flow is the position (ObjectFlow.Index) of that succession flow among those of
 	// the node the succession leaves; 0 for a succession that carries nothing.
 	Flow uint32
-	// Gate is the succession that leads to a succession flow, whose guard and name the
+	// gate is the succession that leads to a succession flow, whose guard and name the
 	// edge takes; nil when the flow follows its source unconditionally.
-	Gate ast.Node
+	gate ast.Node
 	// Else marks the `else <target>;` branch of a decision, taken when no guarded
 	// branch of the same decision is (ControlFlowEdge.IsElse).
 	Else bool
@@ -298,7 +298,7 @@ type Send struct {
 	MessageID program.ExprID
 	Target    string
 	TargetSym *symbols.Symbol
-	Node      ast.Node
+	node      ast.Node
 	// TargetPath records that Target is a feature chain (`a.b`) reaching through
 	// the sender's features, rather than a name in a namespace (`R`, `P::R`).
 	TargetPath bool
@@ -423,7 +423,7 @@ type Declare struct {
 	ValueID  program.ExprID
 	Binding  bool
 	BodyData bool           // expression-valued state action execution stored as state data
-	Node     ast.Node       // the declaration itself, for diagnostics
+	node     ast.Node       // the declaration itself, for diagnostics
 	Scope    *symbols.Scope // the scope the declaration was written in
 	// Symbol is the feature the declaration introduces, which the block's frame
 	// binds its value by; nil when no scope declares Node.
@@ -442,7 +442,7 @@ func (Declare) statement() { /* marker: closed Statement set */ }
 // execution of the block.
 type DeclareUsage struct {
 	Name  string
-	Node  *ast.Usage     // the declaration itself, for diagnostics
+	node  *ast.Usage     // the declaration itself, for diagnostics
 	Scope *symbols.Scope // the scope the usage was declared in
 }
 
@@ -556,7 +556,7 @@ type If struct {
 	ConditionID program.ExprID
 	Then        Block
 	Else        *Block
-	Node        ast.Node       // the conditional itself, for diagnostics
+	node        ast.Node       // the conditional itself, for diagnostics
 	Scope       *symbols.Scope // the scope the conditional, and so its condition, was declared in
 }
 
@@ -568,7 +568,7 @@ type Return struct {
 	Value ast.Node
 	// ValueID is Value in the table of the flow or body the statement was lowered for.
 	ValueID program.ExprID
-	Node    ast.Node       // the return itself, for diagnostics
+	node    ast.Node       // the return itself, for diagnostics
 	Scope   *symbols.Scope // the scope the returned expression was written in
 }
 
@@ -726,7 +726,7 @@ func (Effect) statement() { /* marker: closed Statement set */ }
 // producing a wrong answer. Description names the construct.
 type Unsupported struct {
 	Description string
-	Node        ast.Node
+	node        ast.Node
 	Scope       *symbols.Scope // the scope the member was declared in
 }
 
@@ -949,12 +949,12 @@ type ObjectFlow struct {
 	SourceID, TargetID program.NodeID
 	// Kind is how the flow carries its values, as its declaration designated.
 	Kind FlowKind
-	// Decl is the declaration the flow was written as, for a consumer that
+	// decl is the declaration the flow was written as, for a consumer that
 	// reports where it comes from.
-	Decl ast.Node
-	// Gate is the succession whose target is this succession flow
+	decl ast.Node
+	// gate is the succession whose target is this succession flow
 	// (`first a if g then f;`): the flow moves its value only when that succession is taken.
-	Gate ast.Node
+	gate ast.Node
 	// Index is the flow's 1-based position among the flows of the node it leaves,
 	// which with SourceID names it within the graph.
 	Index uint32
@@ -1155,7 +1155,7 @@ func (l *actionEdgeLowerer) initial(n *ast.InitialNode) error {
 	if err != nil {
 		return err
 	}
-	return l.succession(n.First, n.Successor, ActionEdge{Guard: n.Guard, Decl: n, Probability: weight, TargetMultiplicity: n.TargetMultiplicity})
+	return l.succession(n.First, n.Successor, ActionEdge{Guard: n.Guard, Decl: n, Probability: weight, targetMultiplicity: n.TargetMultiplicity})
 }
 
 func (l *actionEdgeLowerer) successionEdge(n *ast.SuccessionEdge) error {
@@ -1180,8 +1180,8 @@ func (l *actionEdgeLowerer) successionEdge(n *ast.SuccessionEdge) error {
 	l.addEdges(sources, targets, ActionEdge{
 		Decl:               n,
 		Probability:        weight,
-		SourceMultiplicity: n.SourceMultiplicity,
-		TargetMultiplicity: n.TargetMultiplicity,
+		sourceMultiplicity: n.SourceMultiplicity,
+		targetMultiplicity: n.TargetMultiplicity,
 	})
 	return nil
 }
@@ -1226,7 +1226,7 @@ func (l *actionEdgeLowerer) transition(n *ast.TransitionMember) error {
 		Decl:               n,
 		Probability:        weight,
 		Name:               n.Name,
-		TargetMultiplicity: n.TargetMultiplicity,
+		targetMultiplicity: n.TargetMultiplicity,
 	}
 	if targets == nil {
 		if n.Target != nil && ast.SimpleName(n.Target) != "" {
@@ -1254,7 +1254,7 @@ func (l *actionEdgeLowerer) addEdge(edge ActionEdge) {
 // unconditionalActionEdge reports whether edge states nothing but its ends, so
 // that a second edge between the same ends repeats it.
 func unconditionalActionEdge(edge ActionEdge) bool {
-	return edge.Guard == nil && edge.Probability == nil && edge.Name == "" && edge.Gate == nil && !edge.Carries
+	return edge.Guard == nil && edge.Probability == nil && edge.Name == "" && edge.gate == nil && !edge.Carries
 }
 
 // unconditionalEdges indexes the unconditional out-edges of one node by target.
@@ -1288,15 +1288,15 @@ func (l *actionEdgeLowerer) edgesTo(source, target ast.Node) []int {
 // sameMultiplicities reports whether two edges state the same crossing ranges
 // at both ends, evaluating them only when an end states one.
 func (l *actionEdgeLowerer) sameMultiplicities(existing, edge ActionEdge) bool {
-	if existing.SourceMultiplicity == nil && edge.SourceMultiplicity == nil &&
-		existing.TargetMultiplicity == nil && edge.TargetMultiplicity == nil {
+	if existing.sourceMultiplicity == nil && edge.sourceMultiplicity == nil &&
+		existing.targetMultiplicity == nil && edge.targetMultiplicity == nil {
 		return true
 	}
 	if l.model == nil {
 		l.model = semantics.NewModel(l.graph.resolver)
 	}
-	source := func(e ActionEdge) *ast.Multiplicity { return e.SourceMultiplicity }
-	target := func(e ActionEdge) *ast.Multiplicity { return e.TargetMultiplicity }
+	source := func(e ActionEdge) *ast.Multiplicity { return e.sourceMultiplicity }
+	target := func(e ActionEdge) *ast.Multiplicity { return e.targetMultiplicity }
 	return sameActionEdgeEndMultiplicity(l.graph.ActionGraph, l.model, existing, edge, source) &&
 		sameActionEdgeEndMultiplicity(l.graph.ActionGraph, l.model, existing, edge, target)
 }
@@ -1519,7 +1519,7 @@ func (l *actionEdgeLowerer) objectFlowEdge(n *ast.ObjectFlowEdge) error {
 		TargetPin: pinNamed(l.graph, l.scope, targetNode, targetPin, nil),
 		Target:    targetNode,
 		Kind:      FlowStreaming,
-		Decl:      n,
+		decl:      n,
 	})
 	return nil
 }
@@ -1587,8 +1587,8 @@ func (l *actionEdgeLowerer) successionUsage(n *ast.Usage) error {
 		Decl:               n,
 		Probability:        weight,
 		Name:               name,
-		SourceMultiplicity: n.ConnectorEnds[0].Multiplicity,
-		TargetMultiplicity: n.ConnectorEnds[1].Multiplicity,
+		sourceMultiplicity: n.ConnectorEnds[0].Multiplicity,
+		targetMultiplicity: n.ConnectorEnds[1].Multiplicity,
 	})
 }
 
@@ -1608,7 +1608,7 @@ func hasDeclaredNodeMultiplicity(graph *flowDraft, ends []*ast.ConnectorEnd) boo
 func lowerInheritedPinConnections(graph *flowDraft, bodies []*symbols.Scope) error {
 	for _, body := range bodies {
 		if !hasInheritedBody(graph, body) {
-			graph.inherited = append(graph.inherited, Inherited{Decl: body.Node(), Body: body})
+			graph.inherited = append(graph.inherited, Inherited{decl: body.Node(), Body: body})
 		}
 		nodes := inheritedNodeLookup(graph, body)
 		for _, member := range ast.DeclMembers(body.Node()) {
@@ -1747,7 +1747,7 @@ func (l *actionEdgeLowerer) resolveGates() error {
 				lookupFound = true
 				if symbol != nil {
 					at = slices.IndexFunc(l.graph.DataFlows[source], func(flow ObjectFlow) bool {
-						return flow.Decl == symbol.Decl
+						return flow.decl == symbol.Decl
 					})
 				}
 			}
@@ -1766,17 +1766,17 @@ func (l *actionEdgeLowerer) resolveGates() error {
 		switch {
 		case flow.Kind != FlowSuccession:
 			return fmt.Errorf("action succession leads to flow %s, which is no succession flow", name)
-		case flow.Gate != nil:
+		case flow.gate != nil:
 			return fmt.Errorf("succession flow %s follows more than one succession", name)
 		}
-		flow.Gate = gate.edge.Decl
+		flow.gate = gate.edge.Decl
 		edges := l.graph.Edges[source]
-		i := slices.IndexFunc(edges, func(e ActionEdge) bool { return e.Carries && e.Decl == flow.Decl })
+		i := slices.IndexFunc(edges, func(e ActionEdge) bool { return e.Carries && e.Decl == flow.decl })
 		if i < 0 {
 			return fmt.Errorf("succession flow %s states no succession to gate", name)
 		}
 		gated := gate.edge
-		gated.Target, gated.Decl, gated.Carries, gated.Gate = flow.Target, flow.Decl, true, gate.edge.Decl
+		gated.Target, gated.Decl, gated.Carries, gated.gate = flow.Target, flow.decl, true, gate.edge.Decl
 		edges[i] = gated
 	}
 	return nil
@@ -2474,7 +2474,7 @@ func statementOf(member ast.Node, scope *symbols.Scope, resolver *resolve.Resolv
 			Scope:          scope,
 		}
 	case *ast.IfActionNode:
-		lowered := If{Condition: m.Condition, Node: m, Scope: scope}
+		lowered := If{Condition: m.Condition, node: m, Scope: scope}
 		if m.Then != nil {
 			lowered.Then = lowerBlock(m.Then, m.Then.Body, childScope(scope, m.Then), resolver, exprs, ancestors)
 		}
@@ -2491,7 +2491,7 @@ func statementOf(member ast.Node, scope *symbols.Scope, resolver *resolve.Resolv
 	case *ast.Usage:
 		return lowerUsageStatement(m, scope, resolver, exprs, ancestors)
 	default:
-		return Unsupported{Description: statedFlowKeyword(member), Node: member, Scope: scope}
+		return Unsupported{Description: statedFlowKeyword(member), node: member, Scope: scope}
 	}
 }
 
@@ -2515,7 +2515,7 @@ func lowerSend(m *ast.SendStatement, scope *symbols.Scope) Statement {
 	if message == nil {
 		return Unsupported{
 			Description: "a send declaring no message",
-			Node:        m,
+			node:        m,
 			Scope:       scope,
 		}
 	}
@@ -2534,7 +2534,7 @@ func lowerSend(m *ast.SendStatement, scope *symbols.Scope) Statement {
 		Message:      message,
 		Target:       target,
 		TargetSym:    targetSym,
-		Node:         m,
+		node:         m,
 		TargetPath:   isPath,
 		TargetExpr:   targetExpr,
 		IsVia:        m.IsVia,
@@ -2560,7 +2560,7 @@ func lowerAssignment(m *ast.AssignmentActionNode, scope *symbols.Scope, resolver
 		if u, ok := actual.(*ast.Usage); ok && (u.Direction != ast.DirNone || u.IsResult) {
 			// A parameter of the assignment is a feature its steps may read, not a step or a result.
 			if name, _ := ast.EffectiveName(u); name != "" {
-				declare := Declare{Name: name, Value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), Node: u, Scope: bodyScope, Symbol: bodyScope.MemberDeclaring(u)}
+				declare := Declare{Name: name, Value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), node: u, Scope: bodyScope, Symbol: bodyScope.MemberDeclaring(u)}
 				steps = append(steps, withExprs(declare, exprs))
 			}
 			continue
@@ -2588,7 +2588,7 @@ func assignmentWrite(m *ast.AssignmentActionNode, scope *symbols.Scope) Statemen
 		}
 		return Unsupported{
 			Description: "assignment to a qualified target",
-			Node:        m,
+			node:        m,
 			Scope:       scope,
 		}
 	}
@@ -2596,7 +2596,7 @@ func assignmentWrite(m *ast.AssignmentActionNode, scope *symbols.Scope) Statemen
 	if name == "" {
 		return Unsupported{
 			Description: "assignment to a target naming no feature",
-			Node:        m,
+			node:        m,
 			Scope:       scope,
 		}
 	}
@@ -2627,7 +2627,7 @@ func lowerUsageStatement(m *ast.Usage, scope *symbols.Scope, resolver *resolve.R
 	if m.Kind.IsAction() && performsAction(m) {
 		return performEffect(m, scope)
 	}
-	return Unsupported{Description: usageDescription(m), Node: m, Scope: scope}
+	return Unsupported{Description: usageDescription(m), node: m, Scope: scope}
 }
 
 // terminateUsageEffect is the effect a terminate action usage declared in scope
@@ -3173,7 +3173,7 @@ func lowerFlow(graph *flowDraft, scope *symbols.Scope, nodes nodeLookup, flow *a
 		TargetPin: targetPin,
 		Target:    targetNode,
 		Kind:      kind,
-		Decl:      flow,
+		decl:      flow,
 	}, nil
 }
 
@@ -3250,7 +3250,7 @@ func succeedFlow(graph *flowDraft, source ast.Node, flow ObjectFlow) {
 	if flow.Kind != FlowSuccession {
 		return
 	}
-	graph.Edges[source] = append(graph.Edges[source], ActionEdge{Source: source, Target: flow.Target, Decl: flow.Decl, Carries: true})
+	graph.Edges[source] = append(graph.Edges[source], ActionEdge{Source: source, Target: flow.Target, Decl: flow.decl, Carries: true})
 }
 
 // flowEnd resolves one end of a flow to the node it belongs to and the pin it

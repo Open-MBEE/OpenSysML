@@ -514,12 +514,12 @@ func TestToActionGraphInheritsGatedSuccessionFlow(t *testing.T) {
 			break
 		}
 	}
-	if flow == nil || flow.Kind != FlowSuccession || flow.Gate == nil {
+	if flow == nil || flow.Kind != FlowSuccession || flow.gate == nil {
 		t.Fatalf("inherited succession flow = %+v, want gated succession flow f", flow)
 	}
 	for _, edge := range graph.at(a).edges {
-		if edge.Carries && edge.Decl == flow.Decl {
-			if edge.Guard == nil || edge.Gate != flow.Gate {
+		if edge.Carries && edge.Decl == flow.decl {
+			if edge.Guard == nil || edge.gate != flow.gate {
 				t.Fatalf("carrying edge = %+v, want the inherited gate and guard", edge)
 			}
 			return
@@ -565,7 +565,7 @@ func TestToActionGraphOwnFlowConnectsInheritedActionNodes(t *testing.T) {
 	flowDecl := actionMember(t, root, "S", "f2")
 	var ownFlow *ObjectFlow
 	for i := range graph.at(a).flows {
-		if graph.at(a).flows[i].Decl == flowDecl {
+		if graph.at(a).flows[i].decl == flowDecl {
 			ownFlow = &graph.at(a).flows[i]
 			break
 		}
@@ -684,7 +684,7 @@ func TestToActionGraphKeepsMultiplicityInheritedSuccession(t *testing.T) {
 	}
 	var written int
 	for _, edge := range edges {
-		if edge.SourceMultiplicity != nil && edge.TargetMultiplicity != nil {
+		if edge.sourceMultiplicity != nil && edge.targetMultiplicity != nil {
 			written++
 		}
 	}
@@ -786,7 +786,7 @@ func TestToActionGraphResolvesInheritedGateInDeclaringScope(t *testing.T) {
 	var generalFlow, specializedFlow *ObjectFlow
 	for i := range graph.at(a).flows {
 		flow := &graph.at(a).flows[i]
-		switch flow.Decl {
+		switch flow.decl {
 		case generalFlowDecl:
 			generalFlow = flow
 		case specializedFlowDecl:
@@ -794,14 +794,14 @@ func TestToActionGraphResolvesInheritedGateInDeclaringScope(t *testing.T) {
 		}
 	}
 	b, c := namedNode(graph, "b"), namedNode(graph, "c")
-	if generalFlow == nil || generalFlow.Target != b || generalFlow.Gate == nil {
+	if generalFlow == nil || generalFlow.Target != b || generalFlow.gate == nil {
 		t.Fatalf("G's flow = %+v, want gated flow to b", generalFlow)
 	}
 	if specializedFlow == nil || specializedFlow.Target != c {
 		t.Fatalf("S's flow = %+v, want flow to c", specializedFlow)
 	}
-	if specializedFlow.Gate != nil {
-		t.Fatalf("S's flow gate = %v, want nil", specializedFlow.Gate)
+	if specializedFlow.gate != nil {
+		t.Fatalf("S's flow gate = %v, want nil", specializedFlow.gate)
 	}
 
 	var gatedEdge, ownEdge *ActionEdge
@@ -818,10 +818,10 @@ func TestToActionGraphResolvesInheritedGateInDeclaringScope(t *testing.T) {
 			}
 		}
 	}
-	if gatedEdge == nil || gatedEdge.Guard == nil || gatedEdge.Gate != generalFlow.Gate {
+	if gatedEdge == nil || gatedEdge.Guard == nil || gatedEdge.gate != generalFlow.gate {
 		t.Fatalf("G's carrying edge = %+v, want its gate and guard", gatedEdge)
 	}
-	if ownEdge == nil || ownEdge.Guard != nil || ownEdge.Gate != nil {
+	if ownEdge == nil || ownEdge.Guard != nil || ownEdge.gate != nil {
 		t.Fatalf("S's carrying edge = %+v, want ungated", ownEdge)
 	}
 }
@@ -1334,7 +1334,7 @@ func TestToActionGraphPreservesInheritedSuccessionMultiplicitiesWhenRestated(t *
 						break
 					}
 				}
-				if inherited == nil || inherited.SourceMultiplicity == nil || inherited.TargetMultiplicity == nil {
+				if inherited == nil || inherited.sourceMultiplicity == nil || inherited.targetMultiplicity == nil {
 					t.Fatal("inherited p to a edge lost its endpoint multiplicities")
 				}
 			}

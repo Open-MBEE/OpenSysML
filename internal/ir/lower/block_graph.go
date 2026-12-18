@@ -501,7 +501,7 @@ func lowerBlockConnector(graph *flowDraft, blockNodes []ast.Node, u *ast.Usage, 
 func unsupportedConnector(u *ast.Usage, scope *symbols.Scope, err error) Statement {
 	return Unsupported{
 		Description: fmt.Sprintf("%s (%v)", usageDescription(u), err),
-		Node:        u,
+		node:        u,
 		Scope:       scope,
 	}
 }

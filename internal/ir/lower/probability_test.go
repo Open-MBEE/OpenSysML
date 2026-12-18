@@ -98,8 +98,8 @@ func TestProbability_NonConstantWeightIsKeptAsExpression(t *testing.T) {
 	if _, ok := edges[0].Probability.Constant(); ok {
 		t.Error("a weight naming a feature was folded to a constant")
 	}
-	if _, ok := edges[0].Probability.Expr.(*ast.FeatureReference); !ok {
-		t.Errorf("weight expression = %T, want the feature reference as written", edges[0].Probability.Expr)
+	if _, ok := edges[0].Probability.expr.(*ast.FeatureReference); !ok {
+		t.Errorf("weight expression = %T, want the feature reference as written", edges[0].Probability.expr)
 	}
 }
 

@@ -146,7 +146,7 @@ func (g *ActionGraph) CheckStep(node ast.Node, model *semantics.Model) error {
 	}
 	if count == 1 {
 		for _, edge := range g.Incoming(node) {
-			if edge.SourceMultiplicity == nil && edge.TargetMultiplicity == nil {
+			if edge.sourceMultiplicity == nil && edge.targetMultiplicity == nil {
 				continue
 			}
 			if err := g.checkRepeatedEdgeOrder(node, edge, count, model); err != nil {
@@ -154,7 +154,7 @@ func (g *ActionGraph) CheckStep(node ast.Node, model *semantics.Model) error {
 			}
 		}
 		for _, edge := range g.edgesAt(node) {
-			if edge.SourceMultiplicity == nil && edge.TargetMultiplicity == nil {
+			if edge.sourceMultiplicity == nil && edge.targetMultiplicity == nil {
 				continue
 			}
 			if err := g.checkRepeatedEdgeOrder(node, edge, count, model); err != nil {
@@ -280,7 +280,7 @@ func (g *ActionGraph) checkRepeatedEdge(node ast.Node, edge ActionEdge, count in
 		// A guard runs at the edge's source, which a written end on an edge out
 		// of the repeated step cannot constrain; into one it needs its written
 		// target end to count every performance.
-		if edge.Target != node || edge.TargetMultiplicity == nil {
+		if edge.Target != node || edge.targetMultiplicity == nil {
 			return g.stepError(node, model, StepMultiplicityUnsupportedCode,
 				"guarded successions cannot order every performance of the repeated step", edge.Decl)
 		}
@@ -307,10 +307,10 @@ func (g *ActionGraph) checkRepeatedEdge(node ast.Node, edge ActionEdge, count in
 func (g *ActionGraph) checkControlEdge(node ast.Node, edge ActionEdge, control ast.Node, count int64, model *semantics.Model) error {
 	into := edge.Target == control
 	sourceEnd, targetEnd := mandatedControlEnds(control, into)
-	if err := g.checkMandatedEnd(node, edge.SourceMultiplicity, sourceEnd, control, model, edge.Decl); err != nil {
+	if err := g.checkMandatedEnd(node, edge.sourceMultiplicity, sourceEnd, control, model, edge.Decl); err != nil {
 		return err
 	}
-	if err := g.checkMandatedEnd(node, edge.TargetMultiplicity, targetEnd, control, model, edge.Decl); err != nil {
+	if err := g.checkMandatedEnd(node, edge.targetMultiplicity, targetEnd, control, model, edge.Decl); err != nil {
 		return err
 	}
 	var derived bool
@@ -483,11 +483,11 @@ func (g *ActionGraph) checkEdgeOrder(node ast.Node, edge ActionEdge, count int64
 		}
 		return rangeIn, nil
 	}
-	sourceRange, err := endRange(edge.Source, edge.SourceMultiplicity, mandatedSource)
+	sourceRange, err := endRange(edge.Source, edge.sourceMultiplicity, mandatedSource)
 	if err != nil {
 		return err
 	}
-	targetRange, err := endRange(edge.Target, edge.TargetMultiplicity, mandatedTarget)
+	targetRange, err := endRange(edge.Target, edge.targetMultiplicity, mandatedTarget)
 	if err != nil {
 		return err
 	}
@@ -506,7 +506,7 @@ func (g *ActionGraph) checkEdgeOrder(node ast.Node, edge ActionEdge, count int64
 		forced := s.lower >= sourceCount || t.lower >= targetCount
 		if succession, ok := edge.Decl.(*ast.SuccessionEdge); ok &&
 			succession.SourceImplied && succession.TargetImplied &&
-			edge.SourceMultiplicity == nil && edge.TargetMultiplicity == nil &&
+			edge.sourceMultiplicity == nil && edge.targetMultiplicity == nil &&
 			mandatedSource == nil && mandatedTarget == nil {
 			forced = false
 		} else if edge.Decl == nil {
@@ -538,8 +538,8 @@ func CheckBehaviorOrderMultiplicity(scope *symbols.Scope, earlier, later ast.Nod
 		Source:             earlier,
 		Target:             later,
 		Decl:               decl,
-		SourceMultiplicity: earlierMultiplicity,
-		TargetMultiplicity: laterMultiplicity,
+		sourceMultiplicity: earlierMultiplicity,
+		targetMultiplicity: laterMultiplicity,
 	}, 1, model)
 }
 
@@ -613,7 +613,7 @@ func (g *ActionGraph) checkRepeatedPins(node ast.Node, model *semantics.Model) e
 				if source == node || flow.Target == node ||
 					connectionEndStartsAt(sourceEnd, path) || connectionEndStartsAt(targetEnd, path) {
 					return g.stepError(node, model, StepMultiplicityUnsupportedCode,
-						"object flows at pins of a repeated action step are unsupported", flow.Decl)
+						"object flows at pins of a repeated action step are unsupported", flow.decl)
 				}
 			}
 		}

@@ -31,7 +31,7 @@ func (g *ActionGraph) stampIDs() {
 			flows[i].SourceID, flows[i].TargetID = program.NodeID(tableIndex(id)), g.ids[flows[i].Target]
 			flows[i].Index = index
 			for e := range edges {
-				if edges[e].Carries && edges[e].Decl == flows[i].Decl && edges[e].Flow == 0 {
+				if edges[e].Carries && edges[e].Decl == flows[i].decl && edges[e].Flow == 0 {
 					edges[e].Flow = index
 					break
 				}

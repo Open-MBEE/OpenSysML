@@ -56,7 +56,7 @@ func TestActionRecordsAnswerForTheirDeclarations(t *testing.T) {
 				continue
 			}
 			gated++
-			if edge.Declared() != edge.Gate || edge.Declared() == edge.Succession() {
+			if edge.Declared() != edge.gate || edge.Declared() == edge.Succession() {
 				t.Error("gated succession: Declared is not the gating succession")
 			}
 			if got := textAt(declaredSource, edge.GuardAt()); got != "go" {
@@ -72,7 +72,7 @@ func TestActionRecordsAnswerForTheirDeclarations(t *testing.T) {
 	}
 
 	flows := graph.FlowsOf(named["produce"])
-	if len(flows) != 1 || flows[0].Declared() != flows[0].Decl || flows[0].Declared() == nil {
+	if len(flows) != 1 || flows[0].Declared() != flows[0].decl || flows[0].Declared() == nil {
 		t.Fatalf("FlowsOf(produce) = %d flows, want one answering for its declaration", len(flows))
 	}
 	if len(graph.Bindings) == 0 {
@@ -150,7 +150,7 @@ func TestActionRecordsAnswerForTheirDeclarations(t *testing.T) {
 		t.Errorf("if condition written %q", got)
 	}
 
-	if assign.Declared() != assign.Node || send.Declared() != send.Node || loop.Declared() != loop.Node || branch.Declared() != branch.Node {
+	if assign.Declared() != assign.Node || send.Declared() != send.node || loop.Declared() != loop.Node || branch.Declared() != branch.node {
 		t.Error("a statement's Declared is not the statement as written")
 	}
 	for _, stmt := range []interface{ Declared() ast.Node }{assign, send, loop, branch} {
@@ -215,7 +215,7 @@ func TestFeatureAnswersForItsValue(t *testing.T) {
 // TestRecordsAnswerWithoutAGraph pins what a behavior says of its multiplicity and
 // the declaration a reader builds for a feature of a body it walks itself.
 func TestRecordsAnswerWithoutAGraph(t *testing.T) {
-	if (StateBehavior{}).StatesMultiplicity() || !(StateBehavior{Multiplicity: &ast.Multiplicity{}}).StatesMultiplicity() {
+	if (StateBehavior{}).StatesMultiplicity() || !(StateBehavior{multiplicity: &ast.Multiplicity{}}).StatesMultiplicity() {
 		t.Error("StatesMultiplicity does not follow the multiplicity the behavior declares")
 	}
 	usage := &ast.Usage{Value: &ast.LiteralBool{}}

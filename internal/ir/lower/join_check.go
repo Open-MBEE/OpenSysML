@@ -10,7 +10,7 @@ import (
 // the orthogonal region of Owner it leaves, Owner being the innermost state all
 // the sources lie below, nil when only the machine's own regions do.
 type JoinPlan struct {
-	Owner   *ast.StateNode
+	owner   *ast.StateNode
 	Regions map[*Transition]*ast.StateRegion
 }
 
@@ -48,12 +48,12 @@ func (g *StateGraph) checkJoin(join *ast.PseudostateNode) error {
 			return fmt.Errorf("join %s: incoming transition leaves %s, which is not in an orthogonal region", join.Name, source.Name)
 		}
 	}
-	plan := &JoinPlan{Owner: g.forkOwner(sources), Regions: make(map[*Transition]*ast.StateRegion, len(segments))}
+	plan := &JoinPlan{owner: g.forkOwner(sources), Regions: make(map[*Transition]*ast.StateRegion, len(segments))}
 	seen := make(map[*ast.StateRegion]*ast.StateNode, len(sources))
 	for i, source := range sources {
 		// The region is one of the owner's own — the machine's, for a nil owner —
 		// not a region nested below it, which the owner's exit leaves as a whole.
-		region := g.regionUnder(plan.Owner, source)
+		region := g.regionUnder(plan.owner, source)
 		if region == nil {
 			return fmt.Errorf("join %s: incoming transitions leave regions of more than one orthogonal state", join.Name)
 		}

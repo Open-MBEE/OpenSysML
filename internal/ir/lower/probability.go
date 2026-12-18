@@ -33,20 +33,20 @@ const acceptPrefix = "accept "
 // Probability is the weight a succession's `@Probability { p = ...; }` states for
 // its branch: the expression bound to p, read where the succession's guard is.
 type Probability struct {
-	Expr ast.Node
+	expr ast.Node
 	// ExprID is Expr in the table of the flow or machine the weight was lowered for.
 	ExprID program.ExprID
-	// Node is the annotation, for the span a message about the weight points at.
-	Node ast.Node
+	// node is the annotation, for the span a message about the weight points at.
+	node ast.Node
 }
 
 // Span is where the annotation is written.
-func (p *Probability) Span() source.Span { return p.Node.Span() }
+func (p *Probability) Span() source.Span { return p.node.Span() }
 
 // Constant is the weight when its expression is a number computed from literals
 // alone (0.7, 1 - 0.3); a weight computed from features is known only when drawn.
 func (p *Probability) Constant() (float64, bool) {
-	v, ok := semantics.EvalConst(p.Expr)
+	v, ok := semantics.EvalConst(p.expr)
 	if !ok || !v.IsNumeric() {
 		return 0, false
 	}
@@ -56,7 +56,7 @@ func (p *Probability) Constant() (float64, bool) {
 // constantNonNumber reports a weight computed from literals alone that is no
 // number at all (true, *): a value the draw could never take as a probability.
 func (p *Probability) constantNonNumber() bool {
-	v, ok := semantics.EvalConst(p.Expr)
+	v, ok := semantics.EvalConst(p.expr)
 	return ok && !v.IsNumeric()
 }
 
@@ -217,7 +217,7 @@ func (r *probabilityReader) probabilityOf(annotation ast.Node, body []ast.Node) 
 		if p != nil {
 			return nil, &ProbabilityError{Node: usage, Reason: "p is bound twice"}
 		}
-		p = &Probability{Expr: usage.Value, Node: annotation}
+		p = &Probability{expr: usage.Value, node: annotation}
 	}
 	if p == nil {
 		return nil, &ProbabilityError{Node: annotation,
@@ -258,7 +258,7 @@ func checkProbabilities(graph *flowDraft) error {
 		if _, decision := node.(*ast.DecisionNode); !decision {
 			for _, edge := range edges {
 				if edge.Probability != nil {
-					return &ProbabilityError{Node: edge.Probability.Node, Reason: fmt.Sprintf(
+					return &ProbabilityError{Node: edge.Probability.node, Reason: fmt.Sprintf(
 						"the succession out of %s is weighted, but only a succession out of a decision node can be",
 						controlNodeName(node))}
 				}
@@ -286,8 +286,8 @@ func checkConstantWeights(node ast.Node, edges []ActionEdge) error {
 	sum, allConstant := 0.0, true
 	for _, edge := range edges {
 		if edge.Probability.constantNonNumber() {
-			return &ProbabilityError{Node: edge.Probability.Node, Reason: fmt.Sprintf(
-				"p = %s is not a number", writtenValue(edge.Probability.Expr))}
+			return &ProbabilityError{Node: edge.Probability.node, Reason: fmt.Sprintf(
+				"p = %s is not a number", writtenValue(edge.Probability.expr))}
 		}
 		w, ok := edge.Probability.Constant()
 		if !ok {
@@ -295,8 +295,8 @@ func checkConstantWeights(node ast.Node, edges []ActionEdge) error {
 			continue
 		}
 		if !WeightInRange(w) {
-			return &ProbabilityError{Node: edge.Probability.Node, Reason: fmt.Sprintf(
-				"p = %s lies outside 0.0..1.0", writtenValue(edge.Probability.Expr))}
+			return &ProbabilityError{Node: edge.Probability.node, Reason: fmt.Sprintf(
+				"p = %s lies outside 0.0..1.0", writtenValue(edge.Probability.expr))}
 		}
 		sum += w
 	}
@@ -710,7 +710,7 @@ func checkTransitionProbabilities(graph *StateGraph) error {
 			// A weight on a branch no pick draws among is refused outright.
 			for _, trans := range transitions {
 				if trans.Probability != nil {
-					return &ProbabilityError{Node: trans.Probability.Node, Reason: fmt.Sprintf(
+					return &ProbabilityError{Node: trans.Probability.node, Reason: fmt.Sprintf(
 						"a transition out of a %s cannot be weighted; Probability weights the branches of a choice or junction, a state's completion transitions, or the transitions on one trigger",
 						pseudo.Kind)}
 				}
@@ -759,9 +759,9 @@ func checkTransitionGroup(source ast.Node, transitions []*Transition, group []in
 	for _, pos := range group {
 		p := transitions[pos].Probability
 		if p.constantNonNumber() {
-			return &ProbabilityError{Node: p.Node, Reason: fmt.Sprintf(
+			return &ProbabilityError{Node: p.node, Reason: fmt.Sprintf(
 				"weight of %s out of %s: p = %s is not a number",
-				transitionLabel(transitions, pos), transitionVertexName(source), writtenValue(p.Expr))}
+				transitionLabel(transitions, pos), transitionVertexName(source), writtenValue(p.expr))}
 		}
 		w, ok := p.Constant()
 		if !ok {
@@ -769,9 +769,9 @@ func checkTransitionGroup(source ast.Node, transitions []*Transition, group []in
 			continue
 		}
 		if !WeightInRange(w) {
-			return &ProbabilityError{Node: p.Node, Reason: fmt.Sprintf(
+			return &ProbabilityError{Node: p.node, Reason: fmt.Sprintf(
 				"weight of %s out of %s: p = %s lies outside 0.0..1.0",
-				transitionLabel(transitions, pos), transitionVertexName(source), writtenValue(p.Expr))}
+				transitionLabel(transitions, pos), transitionVertexName(source), writtenValue(p.expr))}
 		}
 		sum += w
 	}

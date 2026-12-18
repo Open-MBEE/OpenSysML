@@ -247,9 +247,9 @@ func TestCalcNestedBlocksCarryTheirOwnPrecedence(t *testing.T) {
 		for i, stmt := range stmts {
 			switch nested := stmt.(type) {
 			case If:
-				node, ok := nested.Node.(*ast.IfActionNode)
+				node, ok := nested.node.(*ast.IfActionNode)
 				if !ok {
-					t.Fatalf("%s if has node %T", label, nested.Node)
+					t.Fatalf("%s if has node %T", label, nested.node)
 				}
 				if node.Then != nil {
 					walkBlock(fmt.Sprintf("%s if %d", label, i), nested.Then, node.Then.Body)

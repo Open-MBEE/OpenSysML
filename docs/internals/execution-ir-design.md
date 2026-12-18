@@ -813,6 +813,16 @@ the flow it carries the same way (`ActionEdge.Flow`). The declaration is still
 read for a node's features, callee, name and scope (`actionFrame.decl`), for the node a terminate
 names before it is found in a flow around it, and by the statements of a body.
 
+The lowered records themselves are being cleared of the tree the same way, a field at a time.
+A field that holds a node of the tree where the closed form writes what the node says (a
+succession's declaration beside its ids, a statement's expression beside its `ExprID`) is a
+syntax handle. A handle nothing outside `lower` reads is unexported, so it is lowering's working
+state and the compiler refuses a new reader; one still read is listed in `treeHandlesRead`
+(`lower/closed_fields_test.go`), which only shrinks: 61 of the 90 handles are listed. A record
+whose handles are all unexported is one the runtime runs from closed fields alone. The
+accessors of `lower` that answer from a handle (`ActionEdge.GuardAt`, `DeclScope`) and the
+symbols and scopes the records point to are the two steps after that.
+
 `docs/project/spec-compliance.md` does not move: no semantic rule changes. The documentation
 census (`make docs-counts`) is unaffected: step 8 does not rename the graph types, so
 `architecture.md` keeps naming `ActionGraph` and `StateGraph`. `design/action-executor.md` shows

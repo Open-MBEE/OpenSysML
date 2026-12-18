@@ -57,16 +57,16 @@ func TestRunToCompletionScopes(t *testing.T) {
 	inner := stateNamed(graph, "inner")
 	localSelf := stateNamed(graph, "localSelf")
 	sibling := stateNamed(graph, "sibling")
-	if got := graph.RunToCompletionOf(outer).Scope; got != outer {
+	if got := graph.RunToCompletionOf(outer).scope; got != outer {
 		t.Fatalf("outer self scope = %v, want outer", got)
 	}
-	if got := graph.RunToCompletionOf(inner).Scope; got != outer {
+	if got := graph.RunToCompletionOf(inner).scope; got != outer {
 		t.Fatalf("inherited outer scope = %v, want outer", got)
 	}
-	if got := graph.RunToCompletionOf(localSelf).Scope; got != localSelf {
+	if got := graph.RunToCompletionOf(localSelf).scope; got != localSelf {
 		t.Fatalf("substate self scope = %v, want localSelf", got)
 	}
-	if got := graph.RunToCompletionOf(sibling).Scope; got != outer {
+	if got := graph.RunToCompletionOf(sibling).scope; got != outer {
 		t.Fatalf("named ancestor scope = %v, want outer", got)
 	}
 }
@@ -81,7 +81,7 @@ func TestRunToCompletionMachineSelfScopeIsWholeMachine(t *testing.T) {
 			}
 		}
 	`, "Machine")
-	if got := graph.RunToCompletionOf(nil).Scope; got != nil {
+	if got := graph.RunToCompletionOf(nil).scope; got != nil {
 		t.Fatalf("machine self scope = %v, want nil", got)
 	}
 }

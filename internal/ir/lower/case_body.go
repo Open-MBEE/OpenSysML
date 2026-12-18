@@ -75,7 +75,7 @@ func caseSteps(owner ast.Node, body []ast.Node, scope *symbols.Scope, resolver *
 		if err != nil {
 			return append(append(locals, Unsupported{
 				Description: "the flow the steps of the body state: " + err.Error(),
-				Node:        owner,
+				node:        owner,
 				Scope:       scope,
 			}), results...)
 		}
@@ -124,7 +124,7 @@ func caseSteps(owner ast.Node, body []ast.Node, scope *symbols.Scope, resolver *
 	if err != nil {
 		unsupported := Unsupported{
 			Description: "the flow the steps of the body state: " + err.Error(),
-			Node:        owner,
+			node:        owner,
 			Scope:       scope,
 		}
 		return append(append(locals, unsupported), results...)
