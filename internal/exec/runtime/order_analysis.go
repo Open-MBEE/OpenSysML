@@ -63,7 +63,7 @@ func (ctx *Context) analyzeBodyOrderNode(sym *symbols.Symbol) *bodyOrderAnalysis
 			}
 			for _, binding := range shape.Bindings {
 				for _, end := range binding.Ends {
-					ctx.analyzeOrderExpression(treeOf(&shape.Exprs, end.ExprID), binding.Scope, analysis)
+					ctx.analyzeOrderExpression(treeOf(&shape.BindingExprs, end.ExprID), binding.Scope, analysis)
 				}
 			}
 			ctx.analyzeOrderExpression(shape.resultExpr(), shape.BodyScope(), analysis)

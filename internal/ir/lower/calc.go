@@ -52,6 +52,9 @@ type CalcTrees struct {
 	// Exprs is the table the calc's ExprIDs index: each expression lowered in the
 	// scope of the calc declaring it.
 	Exprs ExprTable
+	// BindingExprs is the table the ids of Bindings' ends index, apart from Exprs, whose
+	// entries are the expressions the calc's own body and defaults read.
+	BindingExprs ExprTable
 }
 
 // Expr is the syntax of the expression behind an id, nil for none.
@@ -290,7 +293,7 @@ func ToCalc(sym *symbols.Symbol, env CalcEnv) (*program.Calc, *CalcTrees) {
 		Label:  kind + " " + name,
 		Chain:  chain,
 	}
-	trees := &CalcTrees{Exprs: ExprTable{resolver: env.Resolver}}
+	trees := &CalcTrees{Exprs: ExprTable{resolver: env.Resolver}, BindingExprs: ExprTable{resolver: env.Resolver}}
 	trees.Body, trees.BodyOrder, calc.BodyOwner = calcBodyWithOrder(chain, env, &trees.Exprs)
 	trees.Steps = CalcSteps(trees.Body)
 	trees.Nodes = BlockNodes(trees.Steps)
@@ -306,7 +309,7 @@ func ToCalc(sym *symbols.Symbol, env CalcEnv) (*program.Calc, *CalcTrees) {
 	calc.BodyOutputs = assignedOutputs(trees.Steps, calc.Outputs, calc.Aliases)
 	trees.Bindings = calcBindings(chain)
 	for i := range trees.Bindings {
-		trees.Bindings[i].Intern(&trees.Exprs)
+		trees.Bindings[i].Intern(&trees.BindingExprs)
 	}
 	calc.Result = trees.intern(resultBindingExpr(trees.Bindings), sym)
 	calc.Returns = Returns(trees.Body)
