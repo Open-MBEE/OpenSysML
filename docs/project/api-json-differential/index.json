@@ -60,7 +60,7 @@
         "dir": "examples",
         "origin": "ours",
         "files": 84,
-        "digest": "sha256:456f9f043e03b536c4ddb58246719bf4be76a74868ae07097fcc9cd5b4499f31"
+        "digest": "sha256:6b1cf5064fe587d223ae48e209b6dd88927cb525b7105a2f751806a5f11942f5"
       },
       {
         "name": "probes",

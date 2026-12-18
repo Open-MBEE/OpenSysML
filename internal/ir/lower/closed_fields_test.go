@@ -401,6 +401,7 @@ var closedFields = map[string]fieldDisposition{
 	"StateGraph.behaviorFootprints":     fieldDerived,
 	"StateGraph.footprintsOnce":         fieldDerived,
 	"StateGraph.behaviorCount":          fieldDerived,
+	"StateGraph.behaviorOrders":         fieldDerived,
 	"StateGraph.branchFromMu":           fieldDerived,
 	"StateGraph.branchFrom":             fieldDerived,
 	"StateGraph.transitionSteps":        fieldDerived,

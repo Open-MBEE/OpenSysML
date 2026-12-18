@@ -837,7 +837,7 @@ lowers a body once (`Model.actionGraph`, `stateGraph`, `nodeFlow`), so the list 
 name for it. An action's flow holds the orders of the lists a node's performance runs
 (`ActionGraph.HostedOrder`): it orders a list the first time a run reaches it, so a branch no
 run takes costs nothing, and the interpreter asks the flow rather than working an order out. A
-state behavior's are still remembered per model (`Model.statementOrder`). The
+machine holds a behavior's the same way (`StateGraph.BehaviorOrder`). The
 accessors of `lower` that answer from a handle (`ActionEdge.GuardAt`, `DeclScope`) and the
 symbols and scopes the records point to are the two steps after that.
 

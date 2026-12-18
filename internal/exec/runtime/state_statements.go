@@ -579,11 +579,9 @@ func (h *stateStmtHost) statementOrder(stmts []lower.Statement) *lower.Statement
 	return h.bodyOrder(stmts)
 }
 
-// bodyOrder is the order of stmts, statements of the behavior, computed once per model.
+// bodyOrder is the order of stmts, statements of the behavior, which its machine holds.
 func (h *stateStmtHost) bodyOrder(stmts []lower.Statement) *lower.StatementOrder {
-	return h.exec.ctx.model.statementOrder(stmts, func() *lower.StatementOrder {
-		return h.behavior.BodyOrder(h.flow.graph, stmts)
-	})
+	return h.exec.graph.BehaviorOrder(h.behavior, stmts)
 }
 
 // ordered reports whether stmts is the behavior's own body and that body runs in

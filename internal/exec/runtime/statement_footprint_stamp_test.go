@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -239,9 +240,6 @@ func TestPerformedStepStatingItsBodyIsLoweredOncePerModel(t *testing.T) {
 			t.Fatalf("object %d grew the memo: %d step flows (was %d)", run, len(ctx.model.nodeFlows), flows)
 		}
 	}
-	if len(ctx.model.orders) != 0 {
-		t.Errorf("the model ordered %d statement lists of an action itself", len(ctx.model.orders))
-	}
 }
 
 // An action's flow orders the statement lists a node's performance runs (the body's, the
@@ -303,8 +301,60 @@ func TestActionStatementListsAreOrderedByTheirFlow(t *testing.T) {
 	if held := graph.HostedOrders(); held != 3 {
 		t.Errorf("asking for the body's order again left %d lists ordered, want 3", held)
 	}
-	if len(ctx.model.orders) != 0 {
-		t.Errorf("the model ordered %d statement lists of an action itself", len(ctx.model.orders))
+}
+
+// A sealed machine orders the statement lists a behavior's performance runs (the body's,
+// the branch taken, the loop's), once each, and not the list of a branch no run takes.
+func TestStateBehaviorStatementListsAreOrderedByTheirMachine(t *testing.T) {
+	src := `package T {
+		private import ScalarValues::*;
+		state def Machine {
+			attribute total : Integer = 0;
+			attribute seen : Integer = 0;
+			entry; then idle;
+			state idle {
+				entry action bump {
+					assign total := total + 1;
+					assign seen := seen + 1;
+					if total > 0 {
+						assign seen := seen + 1;
+						assign total := total + 1;
+					} else {
+						assign seen := 0;
+						assign total := 0;
+					}
+					while seen < 5 {
+						assign seen := seen + 1;
+						assign total := total + 1;
+					}
+				}
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	sym := oneSymbol(t, idx, "T::Machine")
+	data, err := ctx.ExecuteState(sym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantInteger(t, "seen after the entry behavior's branch and loop", data["seen"], "5")
+	graph, err := ctx.model.stateGraph(sym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held := graph.BehaviorOrders(); held != 3 {
+		t.Fatalf("the machine has ordered %d statement lists, want the body's, the branch taken and the loop's", held)
+	}
+	entry := graph.BehaviorsOf(graph.StateIDs()[0]).Entry
+	if len(entry) != 1 || len(entry[0].Body) != 1 {
+		t.Fatalf("idle lowers to %d entry behaviors", len(entry))
+	}
+	body := entry[0].Body[0].(lower.Block).Statements
+	if order := graph.BehaviorOrder(entry[0], body); order == nil || order != graph.BehaviorOrder(entry[0], body) || order.Len() != len(body) {
+		t.Errorf("the body's order is %v, asked twice", order)
+	}
+	if held := graph.BehaviorOrders(); held != 3 {
+		t.Errorf("asking for the body's order again left %d lists ordered, want 3", held)
 	}
 }
 

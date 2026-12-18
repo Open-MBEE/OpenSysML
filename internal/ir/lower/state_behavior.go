@@ -103,9 +103,21 @@ func (b StateBehavior) Step() (*ActionGraph, program.NodeID) {
 	return DeclaredStep(usage, b.Scope)
 }
 
-// BodyOrder is the order of stmts, statements of the behavior's body or of a block
-// within it: that of the behavior's node in flow, where its body states one.
-func (b StateBehavior) BodyOrder(flow *ActionGraph, stmts []Statement) *StatementOrder {
+// ownFlow is the flow the behavior's body states with its successions, which its
+// performance runs as its own; nil for a body stating none.
+func (b StateBehavior) ownFlow() *ActionGraph {
+	if len(b.Body) == 1 {
+		if block, ok := b.Body[0].(Block); ok && block.Stated && block.Own {
+			return block.Graph
+		}
+	}
+	return nil
+}
+
+// bodyOrder is the order of stmts, statements of the behavior's body or of a block
+// within it: that of the behavior's node in its own flow, where its body states one.
+func (b StateBehavior) bodyOrder(stmts []Statement) *StatementOrder {
+	flow := b.ownFlow()
 	if flow != nil {
 		id, _ := flow.NodeIDOf(b.Node)
 		if order := flow.StatementOrderOf(id); order != nil {

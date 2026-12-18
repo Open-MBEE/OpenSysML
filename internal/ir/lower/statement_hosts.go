@@ -35,3 +35,24 @@ func (g *ActionGraph) HostedOrders() int {
 	})
 	return held
 }
+
+// BehaviorOrder is the order of stmts, a non-empty list a performance of the machine's
+// behavior runs: its body or a block within it. The machine orders a list once, when first asked.
+func (g *StateGraph) BehaviorOrder(behavior StateBehavior, stmts []Statement) *StatementOrder {
+	key := statementList{first: &stmts[0], n: len(stmts)}
+	if held, ok := g.behaviorOrders.Load(key); ok {
+		return held.(*StatementOrder)
+	}
+	held, _ := g.behaviorOrders.LoadOrStore(key, behavior.bodyOrder(stmts))
+	return held.(*StatementOrder)
+}
+
+// BehaviorOrders is how many statement lists the machine has ordered.
+func (g *StateGraph) BehaviorOrders() int {
+	held := 0
+	g.behaviorOrders.Range(func(_, _ any) bool {
+		held++
+		return true
+	})
+	return held
+}
