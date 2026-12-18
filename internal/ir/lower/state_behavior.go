@@ -103,6 +103,20 @@ func (b StateBehavior) Step() (*ActionGraph, program.NodeID) {
 	return DeclaredStep(usage, b.Scope)
 }
 
+// BodyOrder is the order of stmts, statements of the behavior's body or of a block
+// within it: that of the behavior's node in flow, where its body states one.
+func (b StateBehavior) BodyOrder(flow *ActionGraph, stmts []Statement) *StatementOrder {
+	if flow != nil {
+		id, _ := flow.NodeIDOf(b.Node)
+		if order := flow.StatementOrderOf(id); order != nil {
+			return order
+		}
+	} else if b.Scope != nil {
+		flow = &ActionGraph{Scope: b.Scope}
+	}
+	return BodyStatementOrder(flow, b.Node, stmts)
+}
+
 // lowerStateBehavior lowers one behavior into the statements it states: the
 // statements of an inline action body, or the one statement every other form is.
 func lowerStateBehavior(action, block ast.Node, scope *symbols.Scope, resolver *resolve.Resolver, exprs *ExprTable) StateBehavior {

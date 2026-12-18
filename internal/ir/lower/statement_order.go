@@ -69,7 +69,7 @@ func statementPrecedence(members []ast.Node, stmts []Statement) ([][]bool, map[*
 				continue
 			}
 		}
-		if node := StatementNode(stmt); node != nil {
+		if node := statementNode(stmt); node != nil {
 			index[node] = i
 		}
 	}

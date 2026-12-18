@@ -828,7 +828,10 @@ states what its trigger names beside that (`Operation`, `Parameters`, `SubsetsID
 trigger is unexported; the type an accept trigger names (`SignalType`) is still a handle. A
 sealed machine numbers its entry, do, exit and terminate behaviors and the effects of its
 transitions (`StateBehavior.ID`, a `program.BehaviorID`) and keeps their footprints by that
-number; a behavior's declaration is still read to order its statements. The
+number. The order a body's statements may run in is remembered per model under the lowered
+list itself (its first statement and length), not under the declarations of its owner and
+first statement: a model lowers a body once (`Model.actionGraph`, `stateGraph`, `nodeFlow`),
+so the list is a stable name for it. The
 accessors of `lower` that answer from a handle (`ActionEdge.GuardAt`, `DeclScope`) and the
 symbols and scopes the records point to are the two steps after that.
 

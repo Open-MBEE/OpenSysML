@@ -1419,7 +1419,7 @@ func (ctx *Context) attachClassifierBehaviorWith(inst, self *Instance, decl clas
 		var graph *lower.ActionGraph
 		callee := behavior.callee()
 		if decl.behavior.StatesBody && decl.behavior.NamesBehavior {
-			graph = lower.ToActionNodeFlow(decl.member.Decl, DeclScope(decl.member), ctx.Resolver())
+			graph = ctx.model.nodeFlow(decl.member)
 			callee = sym
 		}
 		exec, err := newActionExecutorOfGraph(ctx, decl.member, callee, self, occurrence, graph)

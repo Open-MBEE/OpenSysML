@@ -170,7 +170,7 @@ func (h *actionStmtHost) statementOrder(stmts []lower.Statement) *lower.Statemen
 	if len(stmts) < 2 {
 		return nil
 	}
-	order := h.exec.statementOrder(h.graph, nil, h.node, stmts)
+	order := h.exec.statementOrder(h.graph, h.node, stmts)
 	if h.exec.ctx.scheduling().ordersStatements() || order.HasReversePrecedence() || order.HasSkipped() {
 		return order
 	}
@@ -178,17 +178,16 @@ func (h *actionStmtHost) statementOrder(stmts []lower.Statement) *lower.Statemen
 }
 
 func (h *actionStmtHost) statementFootprint(stmts []lower.Statement, i int) lower.Footprint {
-	order := h.exec.statementOrder(h.graph, nil, h.node, stmts)
+	order := h.exec.statementOrder(h.graph, h.node, stmts)
 	fp := order.Footprint(i)
 	if h.perf == nil || h.perf.decl() == nil {
 		return fp
 	}
 	// The stamped footprint depends only on the statement and the performed
 	// node, so each performance of a node computes it once, not per execution.
-	list, keyed := statementListKey(h.node, stmts)
-	key := stampedFootprint{list: list, i: i, node: h.perf.decl()}
+	key := stampedFootprint{list: statementListKey(stmts), i: i, node: h.perf.decl()}
 	model := h.exec.ctx.model
-	if stamped, done := model.stamped[key]; done && keyed {
+	if stamped, done := model.stamped[key]; done {
 		return stamped
 	}
 	// The node's own features are this performance's places, as its pins are;
@@ -198,9 +197,6 @@ func (h *actionStmtHost) statementFootprint(stmts []lower.Statement, i int) lowe
 		own[f.Node] = true
 	}
 	fp.Reads, fp.Writes = placesOf(fp.Reads, h.perf.decl(), own), placesOf(fp.Writes, h.perf.decl(), own)
-	if !keyed {
-		return fp
-	}
 	if model.stamped == nil {
 		model.stamped = make(map[stampedFootprint]lower.Footprint)
 	}

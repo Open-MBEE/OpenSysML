@@ -569,14 +569,21 @@ func (h *stateStmtHost) materializeOccurrence() (*Instance, error) {
 // statementOrder is how stmts may be ordered where the schedule picks it: an inline
 // body's statements are subactions of the behavior's performance no succession orders.
 func (h *stateStmtHost) statementFootprint(stmts []lower.Statement, i int) lower.Footprint {
-	return h.perfs.statementOrder(h.flow.graph, h.behavior.Scope, h.behavior.Node, stmts).Footprint(i)
+	return h.bodyOrder(stmts).Footprint(i)
 }
 
 func (h *stateStmtHost) statementOrder(stmts []lower.Statement) *lower.StatementOrder {
 	if len(stmts) < 2 || !h.exec.ctx.scheduling().ordersStatements() || h.ordered(stmts) {
 		return nil
 	}
-	return h.perfs.statementOrder(h.flow.graph, h.behavior.Scope, h.behavior.Node, stmts)
+	return h.bodyOrder(stmts)
+}
+
+// bodyOrder is the order of stmts, statements of the behavior, computed once per model.
+func (h *stateStmtHost) bodyOrder(stmts []lower.Statement) *lower.StatementOrder {
+	return h.exec.ctx.model.statementOrder(stmts, func() *lower.StatementOrder {
+		return h.behavior.BodyOrder(h.flow.graph, stmts)
+	})
 }
 
 // ordered reports whether stmts is the behavior's own body and that body runs in
