@@ -89,26 +89,29 @@ func (b StateBehavior) Declared() ast.Node { return b.Node }
 
 // EndNames are the names of the vertices the transition leaves and reaches, "" for an unnamed one.
 func (t *Transition) EndNames() (source, target string) {
-	return siteName(t.Source), siteName(t.Target)
+	return siteName(t.source), siteName(t.target)
 }
 
 // TargetVertex is the vertex the entry transition reaches first, its
 // pseudostate when it runs through one, and that vertex's name.
 func (t *EntryTransition) TargetVertex() (program.VertexRef, string) {
-	if t.Via != nil {
-		return program.PseudoVertex(t.ViaID), t.Via.Name
+	if t.via != nil {
+		return program.PseudoVertex(t.ViaID), t.via.Name
 	}
-	return program.StateVertex(t.TargetID), siteName(t.Target)
+	return program.StateVertex(t.TargetID), siteName(t.target)
 }
 
 // Guarded reports whether the transition states a guard.
-func (t *Transition) Guarded() bool { return t.Guard != nil }
+func (t *Transition) Guarded() bool { return t.guard != nil }
 
 // GuardAt is where the transition's guard was written, the zero Extent for none.
-func (t *Transition) GuardAt() Extent { return extentOf(t.Guard) }
+func (t *Transition) GuardAt() Extent { return extentOf(t.guard) }
+
+// Guarded reports whether the entry transition states a guard.
+func (t *EntryTransition) Guarded() bool { return t.guard != nil }
 
 // GuardAt is where the entry transition's guard was written, the zero Extent for none.
-func (t *EntryTransition) GuardAt() Extent { return extentOf(t.Guard) }
+func (t *EntryTransition) GuardAt() Extent { return extentOf(t.guard) }
 
 // Signal is the last segment of the signal type the accept names, false for an accept naming none.
 func (a Accept) Signal() (string, bool) { return endSegment(a.SignalType), a.SignalType != nil }

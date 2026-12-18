@@ -9,7 +9,7 @@ import (
 func transitionsBySource(g *StateGraph) map[ast.Node][]*Transition {
 	out := make(map[ast.Node][]*Transition)
 	for _, trans := range g.TransitionList() {
-		out[trans.Source] = append(out[trans.Source], trans)
+		out[trans.source] = append(out[trans.source], trans)
 	}
 	return out
 }

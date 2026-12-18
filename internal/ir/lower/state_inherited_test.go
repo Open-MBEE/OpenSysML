@@ -453,8 +453,8 @@ func inheritedTarget(t *testing.T, graph *StateGraph, usage *ast.StateNode, name
 				continue
 			}
 			for _, trans := range graph.transitionsFrom(source) {
-				if vertexName(trans.Target) == name {
-					return trans.Target
+				if vertexName(trans.target) == name {
+					return trans.target
 				}
 			}
 		}

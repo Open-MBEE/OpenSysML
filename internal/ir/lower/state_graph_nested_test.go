@@ -514,7 +514,7 @@ func transitionShape(graph *StateGraph) map[string][]string {
 	for source, transitions := range transitionsBySource(graph) {
 		for _, transition := range transitions {
 			sourceState, sourceOK := source.(*ast.StateNode)
-			targetState, targetOK := transition.Target.(*ast.StateNode)
+			targetState, targetOK := transition.target.(*ast.StateNode)
 			if !sourceOK || !targetOK {
 				continue
 			}
@@ -583,7 +583,7 @@ func TestToStateGraph_QualifiedEndpointReachesNestedState(t *testing.T) {
 			continue
 		}
 		for _, transition := range transitions {
-			if target, ok := transition.Target.(*ast.StateNode); ok && target.Name == "deep" {
+			if target, ok := transition.target.(*ast.StateNode); ok && target.Name == "deep" {
 				return
 			}
 		}
@@ -686,7 +686,7 @@ func TestSuccessionReachesAPseudostate(t *testing.T) {
 	if len(graph.transitionsFrom(route)) != 1 {
 		t.Fatalf("transitions out of route = %d, want the succession `route then done`", len(graph.transitionsFrom(route)))
 	}
-	if target := graph.transitionsFrom(route)[0].Target; target != ast.Node(stateNamed(graph, "done")) {
+	if target := graph.transitionsFrom(route)[0].target; target != ast.Node(stateNamed(graph, "done")) {
 		t.Fatalf("route leads to %v, want done", target)
 	}
 	if !leadsTo(graph, stateNamed(graph, "busy"), route) {
@@ -720,9 +720,9 @@ func TestSuccessionQualifiedTargetNamesTheVertexItQualifies(t *testing.T) {
 	if len(graph.transitionsFrom(alpha)) != 1 {
 		t.Fatalf("transitions out of alpha = %d, want the succession `alpha then beta::work`", len(graph.transitionsFrom(alpha)))
 	}
-	target, ok := graph.transitionsFrom(alpha)[0].Target.(*ast.StateNode)
+	target, ok := graph.transitionsFrom(alpha)[0].target.(*ast.StateNode)
 	if !ok {
-		t.Fatalf("alpha leads to %T, want a state", graph.transitionsFrom(alpha)[0].Target)
+		t.Fatalf("alpha leads to %T, want a state", graph.transitionsFrom(alpha)[0].target)
 	}
 	if owner := graph.parentState(target); owner == nil || owner.Name != "beta" {
 		t.Fatalf("alpha leads to the work of %v, want beta's", owner)
@@ -778,9 +778,9 @@ func TestSameNamedPseudostatesInSiblingRegionsAreBothCollected(t *testing.T) {
 		if len(graph.transitionsFrom(pick)) != 1 {
 			t.Fatalf("transitions out of a pick = %d, want its own region's", len(graph.transitionsFrom(pick)))
 		}
-		target, ok := graph.transitionsFrom(pick)[0].Target.(*ast.StateNode)
+		target, ok := graph.transitionsFrom(pick)[0].target.(*ast.StateNode)
 		if !ok {
-			t.Fatalf("a pick leads to %T, want a state", graph.transitionsFrom(pick)[0].Target)
+			t.Fatalf("a pick leads to %T, want a state", graph.transitionsFrom(pick)[0].target)
 		}
 		if graph.regionOf(target) != graph.regionOf(graph.pseudoOwner(pick)) &&
 			graph.regionOf(target) == nil {
@@ -827,10 +827,10 @@ func TestKeywordlessSuccessionLowersLikeTheSuccessionKeyword(t *testing.T) {
 		var edges []string
 		for source, transitions := range transitionsBySource(graph) {
 			for _, tr := range transitions {
-				if tr.Trigger != nil || tr.Guard != nil || tr.Effect != nil {
-					t.Errorf("%v -> %v carries a trigger, guard or effect, want a bare completion", source, tr.Target)
+				if tr.Trigger != nil || tr.guard != nil || tr.Effect != nil {
+					t.Errorf("%v -> %v carries a trigger, guard or effect, want a bare completion", source, tr.target)
 				}
-				edges = append(edges, vertexName(source)+"->"+vertexName(tr.Target)+"@"+regionName(graph, tr.Target))
+				edges = append(edges, vertexName(source)+"->"+vertexName(tr.target)+"@"+regionName(graph, tr.target))
 			}
 		}
 		sort.Strings(edges)
@@ -882,10 +882,10 @@ func TestSuccessionChainedEndpointsNameNestedVertices(t *testing.T) {
 		var edges []string
 		for source, transitions := range transitionsBySource(graph) {
 			for _, tr := range transitions {
-				if tr.Trigger != nil || tr.Guard != nil || tr.Effect != nil {
-					t.Errorf("%v -> %v carries a trigger, guard or effect, want a bare completion", source, tr.Target)
+				if tr.Trigger != nil || tr.guard != nil || tr.Effect != nil {
+					t.Errorf("%v -> %v carries a trigger, guard or effect, want a bare completion", source, tr.target)
 				}
-				edges = append(edges, vertexName(source)+"->"+vertexName(tr.Target))
+				edges = append(edges, vertexName(source)+"->"+vertexName(tr.target))
 			}
 		}
 		sort.Strings(edges)
@@ -943,7 +943,7 @@ func stateNamed(graph *StateGraph, name string) *ast.StateNode {
 // leadsTo reports whether a transition of the graph goes from source to target.
 func leadsTo(graph *StateGraph, source, target ast.Node) bool {
 	for _, trans := range graph.transitionsFrom(source) {
-		if trans.Target == target {
+		if trans.target == target {
 			return true
 		}
 	}
@@ -990,9 +990,9 @@ func TestScopelessLoweringNamesTheRegionLocalState(t *testing.T) {
 			if len(transitions) != 1 {
 				t.Fatalf("transitions out of %s's idle = %d, want its own", region.Name, len(transitions))
 			}
-			target, ok := transitions[0].Target.(*ast.StateNode)
+			target, ok := transitions[0].target.(*ast.StateNode)
 			if !ok || graph.regionOf(target) != region {
-				t.Fatalf("%s's idle leads outside its region, to %v", region.Name, transitions[0].Target)
+				t.Fatalf("%s's idle leads outside its region, to %v", region.Name, transitions[0].target)
 			}
 		}
 	}

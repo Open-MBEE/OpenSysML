@@ -809,7 +809,7 @@ func transitionLabel(transitions []*Transition, pos int) string {
 	if transitions[pos].Name != "" {
 		return "transition " + transitions[pos].Name
 	}
-	return fmt.Sprintf("%d->%s", pos+1, vertexNameOf(transitions[pos].Target))
+	return fmt.Sprintf("%d->%s", pos+1, vertexNameOf(transitions[pos].target))
 }
 
 // vertexNameOf names a transition's endpoint vertex, "" for anything else.

@@ -208,7 +208,7 @@ func (e *StateExecutor) enterRegion(w *regionEntry) error {
 // start transition has no guard, else the start itself, its state known once guards are read.
 func (e *StateExecutor) startHead(body bodyRef, above program.StateID) unitHead {
 	starts := e.startOf(body)
-	if len(starts) > 0 && starts[0].Guard == nil {
+	if len(starts) > 0 && !starts[0].Guarded() {
 		if len(starts[0].Effect) > 0 {
 			return e.entryTransitionEffectHead(body, starts[0])
 		}

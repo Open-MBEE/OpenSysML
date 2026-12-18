@@ -336,16 +336,16 @@ func (g *StateGraph) stampIDs() {
 	}
 	for _, transitions := range g.draft.Transitions {
 		for _, trans := range transitions {
-			trans.SourceRef, trans.TargetRef = g.VertexOf(trans.Source), g.VertexOf(trans.Target)
-			trans.OwnerID = g.StateIDOf(trans.Owner)
+			trans.SourceRef, trans.TargetRef = g.VertexOf(trans.source), g.VertexOf(trans.target)
+			trans.OwnerID = g.StateIDOf(trans.owner)
 			behaviors(trans.Effect)
 		}
 	}
 	for _, entries := range g.draft.EntryTransitions {
 		for _, entry := range entries {
-			entry.TargetID = g.StateIDOf(entry.Target)
-			if entry.Via != nil {
-				entry.ViaID = g.pseudoIDOf[entry.Via]
+			entry.TargetID = g.StateIDOf(entry.target)
+			if entry.via != nil {
+				entry.ViaID = g.pseudoIDOf[entry.via]
 			}
 			behaviors(entry.Effect)
 		}

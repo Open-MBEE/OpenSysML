@@ -190,3 +190,62 @@ func TestSuccessionIDsNameWhatItWasLoweredFrom(t *testing.T) {
 		t.Fatalf("%d guarded of %d successions, want 1 of at least 5", guarded, edges)
 	}
 }
+
+// TestTransitionIDsNameWhatItWasLoweredFrom pins that the ids of a transition and of an
+// entry transition say all their handles do: ends and owner by id, guard by expression id.
+func TestTransitionIDsNameWhatItWasLoweredFrom(t *testing.T) {
+	graph := stateGraphOf(t, `state def Machine {
+		attribute level : Integer = 1;
+		entry; then idle;
+		state idle;
+		state busy {
+			entry action boot;
+			transition boot if level > 1 then first;
+			transition boot then second;
+			state first;
+			state second;
+			transition first first if level > 2 then second;
+		}
+		transition first idle if level > 0 then pick;
+		junction pick;
+		transition first pick if level > 3 then busy;
+		transition first pick then stop;
+		action stop terminate;
+	}`, "Machine")
+	guarded := 0
+	for _, trans := range graph.TransitionList() {
+		if graph.VertexDecl(trans.SourceRef) != trans.source || graph.VertexDecl(trans.TargetRef) != trans.target {
+			t.Errorf("transition %v -> %v does not name its ends", trans.SourceRef, trans.TargetRef)
+		}
+		if (trans.owner != nil) != (trans.OwnerID != 0) || graph.Provenance.State(trans.OwnerID) != trans.owner {
+			t.Errorf("transition %v -> %v: owner id %d does not name its owner", trans.SourceRef, trans.TargetRef, trans.OwnerID)
+		}
+		if !trans.Guarded() {
+			if trans.GuardID != 0 {
+				t.Errorf("transition %v -> %v states no guard and has guard id %d", trans.SourceRef, trans.TargetRef, trans.GuardID)
+			}
+			continue
+		}
+		guarded++
+		if entry := graph.Exprs.Entry(trans.GuardID); trans.GuardID == 0 || entry == nil || entry.Tree != trans.guard {
+			t.Errorf("transition %v -> %v: guard id %d is not its guard", trans.SourceRef, trans.TargetRef, trans.GuardID)
+		}
+	}
+	entries, guardedEntries := 0, 0
+	for _, entry := range graph.EntryTransitionList() {
+		entries++
+		if graph.Provenance.State(entry.TargetID) != entry.target || graph.Provenance.Pseudostate(entry.ViaID) != entry.via {
+			t.Errorf("entry transition to %d via %d does not name its ends", entry.TargetID, entry.ViaID)
+		}
+		if !entry.Guarded() {
+			continue
+		}
+		guardedEntries++
+		if stated := graph.Exprs.Entry(entry.GuardID); entry.GuardID == 0 || stated == nil || stated.Tree != entry.guard {
+			t.Errorf("entry transition to %d: guard id %d is not its guard", entry.TargetID, entry.GuardID)
+		}
+	}
+	if guarded != 3 || entries != 3 || guardedEntries != 1 {
+		t.Fatalf("%d guarded transitions, %d entry transitions with %d guarded; want 3, 3 with 1", guarded, entries, guardedEntries)
+	}
+}

@@ -1977,7 +1977,7 @@ func (e *StateExecutor) fireFrom(source program.StateID, trans *lower.Transition
 func (e *StateExecutor) taking(trans *lower.Transition, notes []RunNote) taken {
 	t := taken{exec: e, trans: e.firingTrans, notes: e.firingNotes}
 	e.firingTrans, e.firingNotes = trans, notes
-	by := e.ctx.standingOf(e.ctx.model.expressionFootprint(trans.BodyScope, trans.Guard), true)
+	by := e.ctx.standingOf(e.ctx.model.expressionFootprint(trans.BodyScope, e.guardOf(trans.GuardID)), true)
 	for _, n := range notes {
 		if c, ok := n.(ChoicePoint); ok && !c.Independent && c.serial != 0 {
 			by = unionSerials(by, []int64{c.serial})
@@ -2412,8 +2412,8 @@ func (e *StateExecutor) weightWhere(source program.VertexRef, transitions []*low
 func (e *StateExecutor) unevaluableTransition(state program.StateID, transitions []*lower.Transition, pos int, err error) UnevaluableGuard {
 	trans := transitions[pos]
 	file, span := e.transitionLocation(program.StateVertex(state), trans)
-	if trans.Guard != nil {
-		span = trans.Guard.Span()
+	if trans.Guarded() {
+		span = trans.GuardAt().Span
 	}
 	return UnevaluableGuard{
 		Where:       e.transitionWhere(state, trans),
@@ -2544,7 +2544,7 @@ func sameTimerGroup(a, b *lower.Transition) bool {
 	if _, timed := b.Trigger.(*ast.TimeEvent); !timed {
 		return false
 	}
-	return a.Source == b.Source && lower.TriggerKey(a) == lower.TriggerKey(b)
+	return a.SourceRef == b.SourceRef && lower.TriggerKey(a) == lower.TriggerKey(b)
 }
 
 // matchesEvent checks if a transition matches the given event. Resolving the
@@ -3089,10 +3089,10 @@ func (e *StateExecutor) passesGuard(trans *lower.Transition) (bool, error) {
 // guardHolds is passesGuard with a guard that has no result told apart: a read of a
 // feature with no value is not true (SysML v2 7.18.2), returned as unvalued, not an error.
 func (e *StateExecutor) guardHolds(trans *lower.Transition) (holds bool, unvalued, err error) {
-	if trans == nil || trans.Guard == nil {
+	if trans == nil || !trans.Guarded() {
 		return true, nil, nil
 	}
-	holds, err = e.ctx.guardUnderStatementOrders(trans.Guard, e.ctx.enclosingExecutorStep(), trans.BodyScope, func() (bool, error) {
+	holds, err = e.ctx.guardUnderStatementOrders(e.guardOf(trans.GuardID), e.ctx.enclosingExecutorStep(), trans.BodyScope, func() (bool, error) {
 		val, err := e.evalTransitionStep(trans, trans.GuardID, trans.BodyScope)
 		if err != nil {
 			err = fmt.Errorf("eval guard of %s: %w", e.transitionDescription(trans), err)
@@ -3912,7 +3912,7 @@ func (e *StateExecutor) joinSources(join program.PseudoID) ([]program.StateID, e
 	for _, ps := range e.graph.PseudoIDs() {
 		for _, trans := range e.graph.TransitionsOf(program.PseudoVertex(ps)) {
 			if trans.TargetRef == program.PseudoVertex(join) {
-				return nil, fmt.Errorf("join %s: incoming source must be a state, got %T", e.pseudoName(join), trans.Source)
+				return nil, fmt.Errorf("join %s: incoming source must be a state, got %T", e.pseudoName(join), e.vertexDecl(trans.SourceRef))
 			}
 		}
 	}
@@ -5875,10 +5875,10 @@ func (e *StateExecutor) runEntryRouteEffects(effects []routeEffect) error {
 // entryGuardHolds evaluates an entry transition's guard in the body it is written in,
 // reading the owning state's attributes; as in guardHolds, a guard with no result does not hold.
 func (e *StateExecutor) entryGuardHolds(owner bodyRef, entry *lower.EntryTransition) (bool, error) {
-	if entry.Guard == nil {
+	if !entry.Guarded() {
 		return true, nil
 	}
-	return e.ctx.guardUnderStatementOrders(entry.Guard, e.ctx.enclosingExecutorStep(), entry.Scope, func() (bool, error) {
+	return e.ctx.guardUnderStatementOrders(e.guardOf(entry.GuardID), e.ctx.enclosingExecutorStep(), entry.Scope, func() (bool, error) {
 		val, err := e.evalStepOf(e.bodyState(owner), entry.GuardID, entry.Scope)
 		if readsNoValue(err) {
 			return false, nil

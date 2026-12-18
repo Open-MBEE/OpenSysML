@@ -34,7 +34,7 @@ func (g *StateGraph) checkJoin(join *ast.PseudostateNode) error {
 	var segments []*Transition
 	for _, state := range g.stateDecls() {
 		for _, trans := range g.transitionsFrom(state) {
-			if trans.Target == ast.Node(join) {
+			if trans.target == ast.Node(join) {
 				sources = append(sources, state)
 				segments = append(segments, trans)
 			}

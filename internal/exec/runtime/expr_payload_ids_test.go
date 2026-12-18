@@ -243,7 +243,9 @@ func TestMachinePayloadsCarryIDsOfItsTable(t *testing.T) {
 		}
 		found++
 		stated(t, "change condition", graph.Exprs, trans.TriggerExprID, change.Condition)
-		stated(t, "guard", graph.Exprs, trans.GuardID, trans.Guard)
+		if !trans.Guarded() || trans.GuardID == 0 {
+			t.Fatalf("guarded %t with guard id %d", trans.Guarded(), trans.GuardID)
+		}
 	}
 	if found != 1 {
 		t.Fatalf("found %d change transitions, want 1", found)

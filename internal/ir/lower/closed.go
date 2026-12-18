@@ -955,7 +955,7 @@ func (c *closer) machine(g *StateGraph) *bir.Machine {
 	for _, entry := range entries {
 		rec.EntryTransitions = append(rec.EntryTransitions, bir.EntryTransition{
 			Origin:     closedOrigin(entry.Origin),
-			Guard:      c.expr(in, entry.GuardID, entry.Guard, entry.Scope),
+			Guard:      c.expr(in, entry.GuardID, entry.guard, entry.Scope),
 			Target:     bir.StateID(entry.TargetID),
 			Via:        bir.PseudoID(entry.ViaID),
 			Effect:     m.behaviors(entry.Effect),
@@ -1103,7 +1103,7 @@ func (m *machineCloser) transition(id int, t *Transition) bir.Transition {
 		Owner:     bir.StateID(t.OwnerID),
 		Trigger:   m.trigger(m.in, t.Trigger, t.TriggerExprID, nil, nil, t.Scope),
 		Accepted:  t.Accepted,
-		Guard:     m.expr(m.in, t.GuardID, t.Guard, t.Scope),
+		Guard:     m.expr(m.in, t.GuardID, t.guard, t.Scope),
 		Effect:    m.behaviors(t.Effect),
 		Via:       t.Via,
 		ViaSelf:   t.ViaSelf,

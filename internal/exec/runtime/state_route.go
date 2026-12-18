@@ -154,7 +154,7 @@ func (e *StateExecutor) resolveRoute(trans *lower.Transition, event *Event) (rou
 			return e.terminateRoute(r, target), nil
 		}
 	}
-	return route{}, fmt.Errorf("transition target must be a state, pseudostate or terminate action, got %T", trans.Target)
+	return route{}, fmt.Errorf("transition target must be a state, pseudostate or terminate action, got %T", e.vertexDecl(trans.TargetRef))
 }
 
 // followOut goes on from a pseudostate the route has reached: a choice leaves the
@@ -320,7 +320,7 @@ func (e *StateExecutor) follow(from program.PseudoID, seg *lower.Transition, r r
 			return e.terminateRoute(r, target), nil
 		}
 	}
-	return r, fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", e.pseudoKind(from), e.pseudoName(from), seg.Target)
+	return r, fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", e.pseudoKind(from), e.pseudoName(from), e.vertexDecl(seg.TargetRef))
 }
 
 // resolveChoice reads the guards of the choice the route is open at against the
@@ -366,7 +366,7 @@ func (e *StateExecutor) enabledBranches(ps program.PseudoID, outgoing []*lower.T
 	var enabled, unguarded []int
 	var notes []RunNote
 	for i, trans := range outgoing {
-		if trans.Guard == nil {
+		if !trans.Guarded() {
 			unguarded = append(unguarded, i)
 			continue
 		}
@@ -447,7 +447,7 @@ func (e *StateExecutor) probeBranch(ps program.PseudoID, outgoing []*lower.Trans
 			Alternative: e.transitionName(outgoing, i),
 			Reason:      err.Error(),
 			File:        file,
-			Span:        outgoing[i].Guard.Span(),
+			Span:        outgoing[i].GuardAt().Span,
 		}, nil
 	}
 	return pass, nil, nil
@@ -549,11 +549,11 @@ func (s *reachSet) visit(ps program.PseudoID, branches []*lower.Transition) erro
 		case program.VertexTerminate:
 			target := s.exec.terminateDecl(ref)
 			if !lower.IsTerminateUsage(target) {
-				return fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", s.exec.pseudoKind(ps), s.exec.pseudoName(ps), branch.Target)
+				return fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", s.exec.pseudoKind(ps), s.exec.pseudoName(ps), s.exec.vertexDecl(branch.TargetRef))
 			}
 			s.stop(target)
 		default:
-			return fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", s.exec.pseudoKind(ps), s.exec.pseudoName(ps), branch.Target)
+			return fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", s.exec.pseudoKind(ps), s.exec.pseudoName(ps), s.exec.vertexDecl(branch.TargetRef))
 		}
 	}
 	return nil
