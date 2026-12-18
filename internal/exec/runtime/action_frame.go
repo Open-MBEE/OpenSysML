@@ -304,8 +304,8 @@ func otherEndTree(binding lower.PinBinding, exprs, ends *lower.ExprTable) ast.No
 // pinText renders the bound end as written: the node path and the pin.
 func (b boundEnd) pinText() string {
 	text := ActionNodeName(b.flow.Provenance.Node(b.NodeID))
-	for _, node := range b.Path {
-		text += "." + ActionNodeName(node)
+	for _, step := range b.PathNodes {
+		text += "." + ActionNodeName(NodeRef(step).Node())
 	}
 	return text + "." + b.Pin
 }
@@ -1630,11 +1630,11 @@ func pinSymbol(end boundEnd) *symbols.Symbol {
 	if node := end.flow.Provenance.Node(end.NodeID); holder.Node() != node {
 		holder = holder.ChildFor(node)
 	}
-	for _, node := range end.Path {
+	for _, step := range end.PathNodes {
 		if holder == nil {
 			return nil
 		}
-		holder = holder.ChildFor(node)
+		holder = holder.ChildFor(NodeRef(step).Node())
 	}
 	if holder == nil {
 		return nil
@@ -1962,7 +1962,7 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 	root := perf
 	for anc := perf; anc.parent != nil; anc = anc.parent {
 		for _, binding := range anc.flow.Bindings {
-			if anc.flow.Provenance.Node(binding.NodeID) == anc.decl() && slices.Equal(binding.Path, path) {
+			if anc.flow.Provenance.Node(binding.NodeID) == anc.decl() && pathIs(binding.PathNodes, path) {
 				at = append(at, boundEnd{PinBinding: binding, at: anc, flow: anc.flow, exprs: anc.flow.Exprs, ends: anc.flow.Ends})
 			}
 		}
@@ -1971,7 +1971,7 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 	}
 	// The performer's bindings through the performed feature hold as the root's own.
 	for _, binding := range e.through {
-		if len(path) > 0 && root.graph.Provenance.Node(binding.NodeID) == path[0] && slices.Equal(binding.Path, path[1:]) {
+		if len(path) > 0 && root.graph.Provenance.Node(binding.NodeID) == path[0] && pathIs(binding.PathNodes, path[1:]) {
 			at = append(at, boundEnd{PinBinding: binding.PinBinding, at: root, flow: root.graph, on: binding.on, exprs: e.ctx.model.exprs, ends: e.ctx.model.exprs})
 		}
 	}
@@ -1996,11 +1996,11 @@ func (e *performances) boundPin(perf *actionFrame, end boundEnd) (ast.FeatureDir
 func otherEnd(perf *actionFrame, end boundEnd) (holder *actionFrame, node ast.Node, path []ast.Node) {
 	if other := end.flow.Provenance.Node(end.OtherNodeID); other != end.at.decl() {
 		if end.at.parent == nil {
-			return end.at, other, end.OtherPath // a performer's binding between two nodes of the root
+			return end.at, other, pathDecls(end.OtherPathNodes) // a performer's binding between two nodes of the root
 		}
-		return end.at.parent, other, end.OtherPath
+		return end.at.parent, other, pathDecls(end.OtherPathNodes)
 	}
-	holder, path = end.at, end.OtherPath
+	holder, path = end.at, pathDecls(end.OtherPathNodes)
 	for len(path) > 0 {
 		next := childToward(holder, perf)
 		if next == nil || next.decl() != path[0] {
@@ -2012,6 +2012,31 @@ func otherEnd(perf *actionFrame, end boundEnd) (holder *actionFrame, node ast.No
 		return holder, nil, nil
 	}
 	return holder, path[0], path[1:]
+}
+
+// pathIs reports whether the nodes a path steps through are the declarations decls, in order.
+func pathIs(path []lower.FlowNode, decls []ast.Node) bool {
+	if len(path) != len(decls) {
+		return false
+	}
+	for i, step := range path {
+		if NodeRef(step).Node() != decls[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// pathDecls is the declarations of the nodes a path steps through, nil for none.
+func pathDecls(path []lower.FlowNode) []ast.Node {
+	if len(path) == 0 {
+		return nil
+	}
+	decls := make([]ast.Node, len(path))
+	for i, step := range path {
+		decls[i] = NodeRef(step).Node()
+	}
+	return decls
 }
 
 // childToward returns the performance under holder on the way to perf, nil at perf itself.

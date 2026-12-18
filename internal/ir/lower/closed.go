@@ -639,11 +639,11 @@ func (c *closer) pinBindings(in closedBody, bindings []PinBinding) []bir.PinBind
 	for _, b := range bindings {
 		rec := bir.PinBinding{
 			Node:            bir.NodeID(b.NodeID),
-			Path:            nodeNames(b.Path),
+			Path:            nodeNames(b.path),
 			Pin:             b.Pin,
 			Other:           c.expr(in, b.OtherID, b.other, b.Scope),
 			OtherNode:       bir.NodeID(b.OtherNodeID),
-			OtherPath:       nodeNames(b.OtherPath),
+			OtherPath:       nodeNames(b.otherPath),
 			OtherPin:        b.OtherPin,
 			OtherChain:      c.assignTarget(in, b.OtherChain, b.Scope),
 			OtherFeature:    b.OtherFeature,

@@ -1452,10 +1452,10 @@ func featureSymbol(scope *symbols.Scope, f Feature) *symbols.Symbol {
 // pinConnected reports whether a binding or a flow supplies the named pin of the node.
 func (b *footprintBuilder) pinConnected(pin string) bool {
 	for _, binding := range b.graph.Bindings {
-		if binding.node == b.node && len(binding.Path) == 0 && binding.Pin == pin {
+		if binding.node == b.node && len(binding.path) == 0 && binding.Pin == pin {
 			return true
 		}
-		if binding.otherNode == b.node && len(binding.OtherPath) == 0 && binding.OtherPin == pin {
+		if binding.otherNode == b.node && len(binding.otherPath) == 0 && binding.OtherPin == pin {
 			return true
 		}
 	}
@@ -1475,9 +1475,9 @@ func (b *footprintBuilder) bindings() {
 	for _, binding := range b.graph.Bindings {
 		switch {
 		case binding.node == b.node:
-			b.bindingEnd(binding, binding.otherNode, binding.OtherPath, binding.OtherPin, binding.other, binding.OtherChain, binding.OtherFeature)
+			b.bindingEnd(binding, binding.otherNode, binding.otherPath, binding.OtherPin, binding.other, binding.OtherChain, binding.OtherFeature)
 		case binding.otherNode == b.node:
-			b.bindingEnd(binding, binding.node, binding.Path, binding.Pin, nil, nil, "")
+			b.bindingEnd(binding, binding.node, binding.path, binding.Pin, nil, nil, "")
 		}
 	}
 }
