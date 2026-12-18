@@ -213,7 +213,7 @@ func (e *StateExecutor) startHead(body bodyRef, above program.StateID) unitHead 
 			return e.entryTransitionEffectHead(body, starts[0])
 		}
 		if starts[0].ViaID != 0 {
-			return unitHead{label: "start of " + e.describeBody(body), span: e.bodySpan(body), site: e.bodySite(body)}
+			return unitHead{label: "start of " + e.describeBody(body), at: body.state, span: e.bodySpan(body), site: e.bodySite(body)}
 		}
 		target := starts[0].TargetID
 		for _, state := range e.descendantChain(above, target) {
@@ -222,7 +222,7 @@ func (e *StateExecutor) startHead(body bodyRef, above program.StateID) unitHead 
 			}
 		}
 	}
-	return unitHead{label: "start of " + e.describeBody(body), span: e.bodySpan(body), site: e.bodySite(body)}
+	return unitHead{label: "start of " + e.describeBody(body), at: body.state, span: e.bodySpan(body), site: e.bodySite(body)}
 }
 
 // regionStart is the state a region starts in: the target it was given, the
