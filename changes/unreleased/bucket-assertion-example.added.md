@@ -1,0 +1,1 @@
+- Add a bucket example: a continuous fill (`dV/dt = inflow - leak * V`) run by the state-space integrator, whose asserted capacity limit `-engine check -check-property` finds violated at the first step past the crossing, with a lower-inflow control that holds.

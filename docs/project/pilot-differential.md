@@ -255,7 +255,7 @@ nor double-counted as two independent disagreements.
 
 ---
 
-## Results (pilot `2026-10`, 956 files)
+## Results (pilot `2026-10`, 957 files)
 
 | Root | Files | Fully agreeing | Ours | Pilot | Agreed | Severity-only | Only ours | Only pilot |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -265,9 +265,9 @@ nor double-counted as two independent disagreements.
 | `examples/pilot-corpora/kerml-examples` | 58 | 55 | 12 | 0 | 0 | 0 | 12 | 0 |
 | `examples/spec-examples` | 511 | 152 | 1093 | 3391 | 1042 | 4 | 47 | 2345 |
 | `tests/testdata` | 44 | 30 | 88 | 113 | 73 | 4 | 11 | 36 |
-| `examples` | 84 | 72 | 38 | 97 | 4 | 0 | 34 | 93 |
+| `examples` | 85 | 73 | 38 | 97 | 4 | 0 | 34 | 93 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
-| **Total** | **956** | **556** | **1275** | **3601** | **1119** | **8** | **148** | **2474** |
+| **Total** | **957** | **557** | **1275** | **3601** | **1119** | **8** | **148** | **2474** |
 
 **Read the `only ours` total by root, never as one number.** Step 2 removes nine resolver false
 positives from the reference's **own** corpora: `pilot-examples` 16 → **7** and
@@ -1530,7 +1530,7 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 
 | Count | Now |
 |---|---:|
-| overall: fully agreeing / only ours / our diagnostics | **556 / 148 / 1275** |
+| overall: fully agreeing / only ours / our diagnostics | **557 / 148 / 1275** |
 | only pilot | **2474** |
 | pilot diagnostics | **3601** |
 | severity-only | **8** |
