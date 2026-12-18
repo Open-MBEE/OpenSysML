@@ -340,8 +340,8 @@ func (ctx *Context) collectReturnedParameters(shape *loadedCalc, passed, params 
 	w.walk(shape.Body, &shape.Exprs)
 	for _, binding := range shape.Bindings {
 		for i := range binding.Ends {
-			if binding.Ends[i].Path == "result" && binding.Ends[1-i].Expr != nil {
-				w.returns = append(w.returns, valueSource{scope: binding.Scope, expr: binding.Ends[1-i].Expr})
+			if binding.Ends[i].Path == "result" && binding.Ends[1-i].Stated() {
+				w.returns = append(w.returns, valueSource{scope: binding.Scope, expr: treeOf(&shape.Exprs, binding.Ends[1-i].ExprID)})
 			}
 		}
 	}

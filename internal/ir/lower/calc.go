@@ -305,6 +305,9 @@ func ToCalc(sym *symbols.Symbol, env CalcEnv) (*program.Calc, *CalcTrees) {
 	calc.DefaultOrder = defaultOrder(calc.Params, calc.Aliases, trees)
 	calc.BodyOutputs = assignedOutputs(trees.Steps, calc.Outputs, calc.Aliases)
 	trees.Bindings = calcBindings(chain)
+	for i := range trees.Bindings {
+		trees.Bindings[i].Intern(&trees.Exprs)
+	}
 	calc.Result = trees.intern(resultBindingExpr(trees.Bindings), sym)
 	calc.Returns = Returns(trees.Body)
 	calc.StepsReturn = Returns(trees.Steps)
@@ -1221,8 +1224,8 @@ func resultBindingExpr(bindings []Binding) ast.Node {
 				continue
 			}
 			other := binding.Ends[1-i]
-			if other.Expr != nil {
-				result = other.Expr
+			if other.expr != nil {
+				result = other.expr
 			}
 		}
 	}

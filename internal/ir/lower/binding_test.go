@@ -151,12 +151,12 @@ func TestToBindingsKeepsTheFeatureAnIndexedEndSelectsFrom(t *testing.T) {
 	for i, binding := range bindings {
 		for end, want := range wants[i] {
 			got := binding.Ends[end]
-			if got.Path != want.path || (got.Index != nil) != want.indexed {
+			if got.Path != want.path || (got.index != nil) != want.indexed {
 				t.Errorf("binding %d end %d = path %q indexed %v, want path %q indexed %v",
-					i, end, got.Path, got.Index != nil, want.path, want.indexed)
+					i, end, got.Path, got.index != nil, want.path, want.indexed)
 			}
-			if _, isIndex := got.Expr.(*ast.IndexExpr); isIndex != want.indexed {
-				t.Errorf("binding %d end %d expr = %T, want the end as written", i, end, got.Expr)
+			if _, isIndex := got.expr.(*ast.IndexExpr); isIndex != want.indexed {
+				t.Errorf("binding %d end %d expr = %T, want the end as written", i, end, got.expr)
 			}
 		}
 	}
@@ -212,7 +212,7 @@ func TestBindingThroughEndsReRootsEndPaths(t *testing.T) {
 		t.Errorf("bind a = b through the ends = %q = %q (%v), want s.src = k.dst", through.Ends[0].Path, through.Ends[1].Path, ok)
 	}
 	expression := bindings[0]
-	expression.Ends[1] = BindingEnd{Expr: expression.Ends[1].Expr}
+	expression.Ends[1] = BindingEnd{expr: expression.Ends[1].expr}
 	if _, ok := expression.ThroughEnds(attachments, nil, Hop{}); ok {
 		t.Errorf("an expression end of an anonymous connector was rewritten, though nothing reaches the connector")
 	}
@@ -268,11 +268,11 @@ func TestEndValueBindingsLowerEndBodyValues(t *testing.T) {
 	}{{"b.voltage", false}, {"b.current", true}}
 	for i, want := range wants {
 		got := bindings[i]
-		if got.Ends[0].Path != want.path || got.Ends[1].Path != "" || got.Ends[1].Expr == nil || got.Ends[1].Default != want.defaults {
+		if got.Ends[0].Path != want.path || got.Ends[1].Path != "" || got.Ends[1].expr == nil || got.Ends[1].Default != want.defaults {
 			t.Errorf("binding %d = %q = expr %T default %v, want %q = its value expression, default %v",
-				i, got.Ends[0].Path, got.Ends[1].Expr, got.Ends[1].Default, want.path, want.defaults)
+				i, got.Ends[0].Path, got.Ends[1].expr, got.Ends[1].Default, want.path, want.defaults)
 		}
-		if got.Decl == nil || got.Decl.Value != got.Ends[1].Expr {
+		if got.Decl == nil || got.Decl.Value != got.Ends[1].expr {
 			t.Errorf("binding %d is declared by %v, want the end's attribute", i, got.Decl)
 		}
 		if got.Origin.Doc != "ends.sysml" || got.Origin.Span != got.Decl.Span() || got.Origin.Kind != "binding" {

@@ -11,18 +11,18 @@ func PerformedPinBindings(graph *ActionGraph, prefix []string, bindings []Bindin
 	var out []PinBinding
 	for _, binding := range bindings {
 		for i, end := range binding.Ends {
-			segments, ok := throughPrefix(endSegments(end.Expr), prefix)
+			segments, ok := throughPrefix(endSegments(end.expr), prefix)
 			if !ok || len(segments) < 2 {
 				continue
 			}
-			node, path, pin, err := pinPathOf(graph, nodes, end.Expr, segments)
+			node, path, pin, err := pinPathOf(graph, nodes, end.expr, segments)
 			if err != nil {
 				return nil, err
 			}
 			if node == nil {
 				continue
 			}
-			other := binding.Ends[1-i].Expr
+			other := binding.Ends[1-i].expr
 			pinBinding := PinBinding{
 				Node: node, Path: path, Pin: pin, Other: other, Scope: binding.Scope, Decl: binding.Decl,
 			}

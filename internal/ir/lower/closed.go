@@ -667,8 +667,8 @@ func (c *closer) binding(in closedBody, b Binding) bir.Binding {
 	for i, end := range b.Ends {
 		out := bir.BindingEnd{
 			Path:         end.Path,
-			Expr:         c.expr(in, end.ExprID, end.Expr, b.Scope),
-			Index:        c.expr(in, end.IndexID, end.Index, b.Scope),
+			Expr:         c.expr(in, end.ExprID, end.expr, b.Scope),
+			Index:        c.expr(in, end.IndexID, end.index, b.Scope),
 			Multiplicity: c.multiplicity(end.Multiplicity, b.Scope),
 			Default:      end.Default,
 		}

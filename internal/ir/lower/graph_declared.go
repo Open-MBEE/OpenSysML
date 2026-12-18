@@ -276,7 +276,7 @@ func (a Assert) At() Extent {
 func (r Return) Syntax() ast.Node { return r.value }
 
 // Syntax is the end's expression as written.
-func (e BindingEnd) Syntax() ast.Node { return e.Expr }
+func (e BindingEnd) Syntax() ast.Node { return e.expr }
 
 // Syntax is the assigned expression as written.
 func (a Assign) Syntax() ast.Node { return a.value }
