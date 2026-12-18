@@ -309,6 +309,7 @@ func dotClusterCorner(id string) string { return id + ":corner" }
 // run without -n reads no `bb` and draws a cluster round its nodes, so the points hold it to its box.
 func (w *dotWriter) writeCorners(prefix string, box nodeBox, indent string) {
 	for i, point := range w.holdingPoints(box) {
+		w.held = append(w.held, point)
 		fmt.Fprintf(&w.b, "%s%s [%s, %s];\n", indent, dotQuote(prefix+strconv.Itoa(i)), strings.Join(dotInvisibleAttributes, ", "), w.dotPin(point))
 	}
 }
@@ -806,6 +807,7 @@ type dotWriter struct {
 	ported          map[string]*Node        // port ID -> the node it is a port of
 	ports           portView                // the ports drawn of each node, and how they are named
 	stated          map[string]bool         // node IDs the drawing itself boxes, once a strip adds boxes of its own
+	held            []Point                 // the sizeless points pinned so far to hold the canvas, the frame and the clusters to their boxes
 	omitted         map[string]bool         // node IDs left undrawn for want of a box
 	edges           []Edge                  // the rendering's edges, each route led on to the ends it stopped short of
 	routed          int                     // edges with a route to write
@@ -1498,6 +1500,7 @@ func (w *dotWriter) writeCanvas() {
 		return
 	}
 	for i, corner := range [2]Point{{}, {X: c.Width, Y: c.Height}} {
+		w.held = append(w.held, corner)
 		fmt.Fprintf(&w.b, "  %s [%s, %s];\n", dotQuote(dotCanvasCorners[i]), strings.Join(dotInvisibleAttributes, ", "), w.dotPin(corner))
 	}
 }

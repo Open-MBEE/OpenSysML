@@ -197,14 +197,17 @@ func (w *dotWriter) anchorObstacles(node *Node, box nodeBox) []nodeBox {
 	return obstacles
 }
 
-// holdingPoints are the points whose pins span a cluster's box: two opposite corners, or, for a corner on a
-// node under the orthogonal routing, a point clear of the nodes on each of its two sides that has one.
+// holdingPoints are the points whose pins span a cluster's box: two opposite corners, or, for a corner on a node
+// or a point already pinned under the orthogonal routing, a point clear of them on each of its two sides that has one.
 func (w *dotWriter) holdingPoints(box nodeBox) []Point {
 	corners := [2]Point{box.low, box.high}
 	if w.lines != LinesOrtho {
 		return corners[:]
 	}
 	obstacles := w.drawnBoxes()
+	for _, point := range w.held {
+		obstacles = append(obstacles, nodeBox{low: point, high: point})
+	}
 	var points []Point
 	for i, corner := range corners {
 		if clearOf(obstacles, corner) {
