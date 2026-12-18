@@ -827,7 +827,7 @@ func TestKeywordlessSuccessionLowersLikeTheSuccessionKeyword(t *testing.T) {
 		var edges []string
 		for source, transitions := range transitionsBySource(graph) {
 			for _, tr := range transitions {
-				if tr.Trigger != nil || tr.guard != nil || tr.Effect != nil {
+				if tr.trigger != nil || tr.guard != nil || tr.Effect != nil {
 					t.Errorf("%v -> %v carries a trigger, guard or effect, want a bare completion", source, tr.target)
 				}
 				edges = append(edges, vertexName(source)+"->"+vertexName(tr.target)+"@"+regionName(graph, tr.target))
@@ -882,7 +882,7 @@ func TestSuccessionChainedEndpointsNameNestedVertices(t *testing.T) {
 		var edges []string
 		for source, transitions := range transitionsBySource(graph) {
 			for _, tr := range transitions {
-				if tr.Trigger != nil || tr.guard != nil || tr.Effect != nil {
+				if tr.trigger != nil || tr.guard != nil || tr.Effect != nil {
 					t.Errorf("%v -> %v carries a trigger, guard or effect, want a bare completion", source, tr.target)
 				}
 				edges = append(edges, vertexName(source)+"->"+vertexName(tr.target))

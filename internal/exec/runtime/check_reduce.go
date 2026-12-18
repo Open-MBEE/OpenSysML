@@ -100,14 +100,14 @@ func withDrop(e *StateExecutor, fp lower.Footprint) lower.Footprint {
 // triggerChannel is the bus channel a transition's trigger takes its occurrence
 // from, for an accept or call trigger; none for a completion, time or change one.
 func triggerChannel(trans *lower.Transition) (lower.Channel, bool) {
-	switch t := trans.Trigger.(type) {
-	case *ast.AcceptEvent:
+	switch trans.Awaits.Kind {
+	case lower.TriggerAccept:
 		channel := lower.Channel{Port: trans.Via}
-		if typed := ast.AsQualifiedName(t.SignalType); typed != nil {
+		if typed := trans.SignalType; typed != nil {
 			channel.Signal, channel.Type, channel.Scope = lower.FeaturePath(typed), typed, trans.Scope
 		}
 		return channel, true
-	case *ast.CallEvent:
+	case lower.TriggerCall:
 		return lower.Channel{Port: trans.Via}, true
 	}
 	return lower.Channel{}, false

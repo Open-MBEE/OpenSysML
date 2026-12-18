@@ -51,7 +51,7 @@ func (g *StateGraph) planFork(fork *ast.PseudostateNode) (*ForkPlan, error) {
 	}
 	targets := make([]*ast.StateNode, 0, len(branches))
 	for _, branch := range branches {
-		if branch.Trigger != nil {
+		if branch.trigger != nil {
 			return nil, fmt.Errorf("fork %s: outgoing transitions cannot have triggers", fork.Name)
 		}
 		if branch.guard != nil {

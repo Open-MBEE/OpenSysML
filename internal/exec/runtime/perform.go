@@ -6,6 +6,7 @@ import (
 	"maps"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -144,11 +145,11 @@ func (e *StateExecutor) callOwner() *symbols.Symbol {
 // UML call event names one: the owner's behavior members of the trigger's name
 // declaring an input for each trigger parameter — those declaring exactly the
 // trigger's parameters when any does — memoized per trigger.
-func (e *StateExecutor) callTriggerOperations(trigger *ast.CallEvent) []*symbols.Symbol {
+func (e *StateExecutor) callTriggerOperations(trigger *lower.Transition) []*symbols.Symbol {
 	if named, memoized := e.callTriggers[trigger]; memoized {
 		return named
 	}
-	name := ast.SimpleName(trigger.Operation)
+	name := trigger.Operation
 	var loose, exact []*symbols.Symbol
 	for _, member := range e.ctx.model.semantics.MembersOf(e.callOwner()) {
 		if member.Name != name || !isActionSymbol(member) && !isCalcSymbol(member) && !isConstraintSymbol(member) {
@@ -160,7 +161,7 @@ func (e *StateExecutor) callTriggerOperations(trigger *ast.CallEvent) []*symbols
 		}
 		declared := 0
 		for _, param := range trigger.Parameters {
-			if inputs[param.Text] {
+			if inputs[param] {
 				declared++
 			}
 		}
@@ -177,7 +178,7 @@ func (e *StateExecutor) callTriggerOperations(trigger *ast.CallEvent) []*symbols
 		named = exact
 	}
 	if e.callTriggers == nil {
-		e.callTriggers = make(map[*ast.CallEvent][]*symbols.Symbol)
+		e.callTriggers = make(map[*lower.Transition][]*symbols.Symbol)
 	}
 	e.callTriggers[trigger] = named
 	return named

@@ -440,8 +440,8 @@ func triggerKey(trans *Transition, resolver *resolve.Resolver) string {
 		}
 		return exprKeyOrUnique(node)
 	}
-	key := TriggerName(trans.Trigger)
-	switch t := trans.Trigger.(type) {
+	key := TriggerName(trans.trigger)
+	switch t := trans.trigger.(type) {
 	case nil:
 		return ""
 	case *ast.AcceptEvent:
@@ -474,8 +474,8 @@ func triggerKey(trans *Transition, resolver *resolve.Resolver) string {
 // triggerSpelling is the trigger's human spelling, for diagnostics — the
 // resolved group key would name symbols a reader does not write.
 func triggerSpelling(trans *Transition) string {
-	key := TriggerName(trans.Trigger)
-	switch t := trans.Trigger.(type) {
+	key := TriggerName(trans.trigger)
+	switch t := trans.trigger.(type) {
 	case *ast.AcceptEvent:
 		if t.Subsets != nil {
 			key = "accept :> " + triggerOperand(t.Subsets)

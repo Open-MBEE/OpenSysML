@@ -304,7 +304,7 @@ type stateFootprintBuilder struct {
 // accept or call trigger takes its event from the machine's own queue, where the
 // send that queued it already touched the bus, so it is not an Accept here.
 func (b *stateFootprintBuilder) trigger(trans *Transition) {
-	switch t := trans.Trigger.(type) {
+	switch t := trans.trigger.(type) {
 	case nil, *ast.AcceptEvent, *ast.CallEvent:
 	case *ast.ChangeEvent:
 		b.reads(trans.Scope, t.Condition)
@@ -517,7 +517,7 @@ func (b *stateFootprintBuilder) enters(state *ast.StateNode) {
 		b.footprint.Completion = true
 	}
 	for _, trans := range b.graph.transitionsFrom(state) {
-		if trans.Trigger == nil {
+		if trans.trigger == nil {
 			b.footprint.Completion = true
 			b.reads(trans.BodyScope, trans.guard)
 		}

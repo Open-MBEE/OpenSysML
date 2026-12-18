@@ -498,7 +498,7 @@ func (s *stateSpeller) event(e *StateExecutor, event Event) string {
 	case Call:
 		fmt.Fprintf(&b, "call %s args{%s}", orAny(payload.Operation), s.values(payload.Args))
 	case *lower.Transition:
-		if payload.Trigger == nil {
+		if payload.Awaits.Kind == lower.TriggerNone {
 			b.WriteString("completion ")
 		}
 		b.WriteString(s.transition(e, payload))

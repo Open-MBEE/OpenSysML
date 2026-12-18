@@ -301,7 +301,7 @@ func TestCompositeCompletionQueuesItsTransitionsLikeALeaf(t *testing.T) {
 		var out []string
 		for _, event := range events {
 			trans, ok := event.Payload.(*lower.Transition)
-			if !ok || trans.Trigger != nil {
+			if !ok || trans.Awaits.Kind != lower.TriggerNone {
 				out = append(out, "not a completion event")
 				continue
 			}

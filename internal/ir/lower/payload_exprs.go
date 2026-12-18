@@ -82,7 +82,8 @@ func (g *StateGraph) internExprs() {
 	for _, trans := range g.transitionsInOrder() {
 		trans.GuardID = g.Exprs.Intern(trans.guard, trans.BodyScope)
 		trans.Probability.intern(g.Exprs, trans.BodyScope)
-		trans.TriggerExprID = g.Exprs.Intern(triggerExpr(trans.Trigger), trans.Scope)
+		trans.TriggerExprID = g.Exprs.Intern(triggerExpr(trans.trigger), trans.Scope)
+		trans.SubsetsID = g.Exprs.Intern(trans.subsets, trans.Scope)
 	}
 	entries(nil)
 	for _, state := range states {

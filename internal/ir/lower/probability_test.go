@@ -476,9 +476,9 @@ func TestBareAcceptPayloadLowersResolvedSignal(t *testing.T) {
 	if len(transitions) != 1 {
 		t.Fatalf("got %d transitions from idle, want 1", len(transitions))
 	}
-	event, ok := transitions[0].Trigger.(*ast.AcceptEvent)
+	event, ok := transitions[0].trigger.(*ast.AcceptEvent)
 	if !ok {
-		t.Fatalf("trigger = %T, want *ast.AcceptEvent", transitions[0].Trigger)
+		t.Fatalf("trigger = %T, want *ast.AcceptEvent", transitions[0].trigger)
 	}
 	sym, ok := resolver.ResolveQualified(transitions[0].Scope, event.SignalType)
 	if !ok || sym == nil {

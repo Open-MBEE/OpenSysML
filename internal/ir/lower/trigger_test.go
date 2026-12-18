@@ -95,9 +95,9 @@ func TestTriggerClassification_SignalTrigger(t *testing.T) {
 	}
 
 	// Trigger should be classified as AcceptEvent
-	acceptEvent, ok := transition.Trigger.(*ast.AcceptEvent)
+	acceptEvent, ok := transition.trigger.(*ast.AcceptEvent)
 	if !ok {
-		t.Fatalf("expected AcceptEvent, got %T", transition.Trigger)
+		t.Fatalf("expected AcceptEvent, got %T", transition.trigger)
 	}
 
 	// SignalType should be QualifiedName with "powerOn"
@@ -174,9 +174,9 @@ func TestTriggerClassification_ChangeEvent(t *testing.T) {
 	}
 
 	// Trigger should be classified as ChangeEvent
-	changeEvent, ok := transition.Trigger.(*ast.ChangeEvent)
+	changeEvent, ok := transition.trigger.(*ast.ChangeEvent)
 	if !ok {
-		t.Fatalf("expected ChangeEvent, got %T", transition.Trigger)
+		t.Fatalf("expected ChangeEvent, got %T", transition.trigger)
 	}
 
 	// Condition should be the expression
@@ -249,8 +249,8 @@ func TestTriggerClassification_NilCompletion(t *testing.T) {
 	}
 
 	// Trigger should be nil (completion transition)
-	if transition.Trigger != nil {
-		t.Fatalf("expected nil trigger, got %T", transition.Trigger)
+	if transition.trigger != nil {
+		t.Fatalf("expected nil trigger, got %T", transition.trigger)
 	}
 }
 
@@ -293,9 +293,9 @@ func TestTriggerClassification_CallTrigger(t *testing.T) {
 			if !ok || source.Name != "waiting" {
 				continue
 			}
-			callEvent, ok := tr.Trigger.(*ast.CallEvent)
+			callEvent, ok := tr.trigger.(*ast.CallEvent)
 			if !ok {
-				t.Fatalf("expected CallEvent, got %T", tr.Trigger)
+				t.Fatalf("expected CallEvent, got %T", tr.trigger)
 			}
 			trigger = callEvent
 		}
