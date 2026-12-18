@@ -24,6 +24,9 @@ const (
 	raceTranslate  = "../../internal/translate/export"
 	raceCLIDir     = "../../cmd/sysml"
 	raceGRPCDir    = "../../internal/frontend/grpc"
+
+	// The go-race-test node that runs the grpc shard's library sweep alone.
+	circleGRPCLibraryNode = "grpc-library"
 )
 
 var (
@@ -91,11 +94,14 @@ func TestCircleCIShardArraysMatchTheRaceShards(t *testing.T) {
 	raceNodes := shardArrayEntries(arrays[0][1])
 	coverage := strings.Fields(arrays[1][1])
 
-	// A race node runs one shard, or the shards of one quoted entry in turn; with the sweep
-	// job's shards they run every shard once, in whatever order.
+	// A race node runs one shard, or the shards of one quoted entry in turn; with the sweep job's
+	// shards they run every shard once, in whatever order. grpc-library is no shard but a node of this job.
 	sweepNodes := strings.Fields(firstSubmatch(t, circleSweepJob, config, ".circleci/config.yml go-race-sweep"))
 	race := slices.Clone(sweepNodes)
 	for _, node := range raceNodes {
+		if node == circleGRPCLibraryNode {
+			continue
+		}
 		race = append(race, strings.Fields(node)...)
 	}
 	slices.Sort(race)
@@ -298,9 +304,9 @@ func TestStructurePatternPartitionsTheTranslateTests(t *testing.T) {
 	corpusPatternPartitions(t, "RACE_TRANSLATE_STRUCTURE", makefileStructure, circleStructure, "translatestructure=", raceTranslate, 20)
 }
 
-// TestGRPCLibrarySweepRunsAsItsOwnProcess: CircleCI's grpc shard splits internal/frontend/grpc by -run and -skip
-// over one pattern, which must name one test of the package, or a renamed sweep would run beside the rest again.
-func TestGRPCLibrarySweepRunsAsItsOwnProcess(t *testing.T) {
+// TestGRPCLibrarySweepRunsOnItsOwnNode: CircleCI splits internal/frontend/grpc by -run and -skip over one pattern, which must name
+// one test of the package (a renamed sweep would run beside the rest again), and runs the sweep as a node of its own, not after the rest.
+func TestGRPCLibrarySweepRunsOnItsOwnNode(t *testing.T) {
 	config := readRepoFile(t, ".circleci/config.yml")
 	pattern := firstSubmatch(t, circleGRPCLibrary, config, ".circleci/config.yml grpclibrary=")
 	name := strings.TrimSuffix(strings.TrimPrefix(pattern, "^"), "$")
@@ -310,6 +316,22 @@ func TestGRPCLibrarySweepRunsAsItsOwnProcess(t *testing.T) {
 	for _, want := range []string{`-skip "$grpclibrary" $pkgs`, `-run "$grpclibrary" ./internal/frontend/grpc`} {
 		if strings.Count(config, want) != 1 {
 			t.Errorf(".circleci/config.yml: expected one go test with %s", want)
+		}
+	}
+	nodes := shardArrayEntries(firstSubmatch(t, circleShardArrays, config, ".circleci/config.yml go-race-test shards="))
+	if !slices.Contains(nodes, "grpc") || !slices.Contains(nodes, circleGRPCLibraryNode) {
+		t.Errorf("go-race-test nodes %q: want grpc and %s as entries of their own", nodes, circleGRPCLibraryNode)
+	}
+	if slices.Contains(raceShards(t), circleGRPCLibraryNode) {
+		t.Errorf("scripts/race-shard.sh names %s, which is a CircleCI node of the grpc shard, not a shard", circleGRPCLibraryNode)
+	}
+	for _, want := range []string{
+		`grpc) GOGC=25 go test -json -race -pgo=off -timeout 55m -p 1 -parallel 2 -skip "$grpclibrary" $pkgs | stream ;;`,
+		circleGRPCLibraryNode + `) GOGC=25 go test -json -race -pgo=off -timeout 55m -parallel 2 -run "$grpclibrary" ./internal/frontend/grpc | stream ;;`,
+		circleGRPCLibraryNode + `) pkgs=./internal/frontend/grpc ;;`,
+	} {
+		if strings.Count(config, want) != 1 {
+			t.Errorf(".circleci/config.yml: expected one line %q", want)
 		}
 	}
 }
