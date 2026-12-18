@@ -746,9 +746,10 @@ func (r *Renderer) renderActions(view *symbols.Symbol, exposed []*symbols.Symbol
 		}
 	}
 	r.rootSuccessionEdges(view, roots, out)
+	sequenced := r.namespaceSuccessionEdges(view, exposed, roots, out)
 	used := r.exposedRelationships(view, exposed, ids, drawn, out)
 	for _, elem := range others {
-		if !used[elem] {
+		if !used[elem] && !sequenced[elem] {
 			out.Notices = append(out.Notices, notShown(r, elem, "action", "action"))
 		}
 	}
@@ -788,6 +789,60 @@ func (r *Renderer) rootSuccessionEdges(view *symbols.Symbol, roots map[*symbols.
 			}
 		}
 	}
+}
+
+// namespaceSuccessionEdges draws, as rootSuccessionEdges does, the successions a package, part
+// or other non-action namespace declares between root action usages; it returns those drawn.
+func (r *Renderer) namespaceSuccessionEdges(view *symbols.Symbol, exposed []*symbols.Symbol, roots map[*symbols.Symbol]*Node,
+	out *Rendering) map[*symbols.Symbol]bool {
+	drawn := map[*symbols.Symbol]bool{}
+	visited := map[*symbols.Scope]bool{}
+	for _, elem := range exposed {
+		if roots[elem] == nil || !elem.Kind.IsActionUsage() {
+			continue
+		}
+		for scope := elem.OwnerScope; scope != nil && !visited[scope]; scope = scope.Parent() {
+			visited[scope] = true
+			if owner := scope.Owner(); owner != nil && actionOwnerKind(owner.Kind) {
+				continue
+			}
+			scope.ForEachMember(func(succession *symbols.Symbol) bool {
+				if succession.Kind == symbols.SymbolSuccessionUsage && !drawn[succession] {
+					drawn[succession] = r.namespaceSuccessionEdge(view, succession, roots, out)
+				}
+				return true
+			})
+		}
+	}
+	return drawn
+}
+
+// namespaceSuccessionEdge draws one succession declared outside any action
+// between the roots its two ends name, and reports whether both are drawn.
+func (r *Renderer) namespaceSuccessionEdge(view, succession *symbols.Symbol, roots map[*symbols.Symbol]*Node, out *Rendering) bool {
+	scope := succession.OwnerScope
+	edge, ok, err := lower.DeclaredSuccession(succession.Decl, scope, r.resolver)
+	if err != nil || !ok {
+		return false
+	}
+	ends := r.model.DeclaredSuccessions(scope, scope.Owner(), []ast.Node{succession.Decl})
+	if len(ends) != 1 {
+		return false
+	}
+	source, target := ends[0].Source.Symbol, ends[0].Target.Symbol
+	if source == nil || target == nil || !source.Kind.IsActionUsage() || !target.Kind.IsActionUsage() {
+		return false
+	}
+	from, to := roots[source], roots[target]
+	if from == nil || to == nil || from == to {
+		return false
+	}
+	decl, doc := edge.Declared(), succession.DocName
+	out.Edges = append(out.Edges, Edge{From: from.ID, To: to.ID, Kind: EdgeSuccession, ElementID: r.declarationID(decl),
+		Label:  r.successionLabel(edge, doc, doc, r.model.NameSynthesized(succession)),
+		Origin: nodeOrigin(doc, decl), Route: r.declaredRouteOf(view, succession, decl, out),
+		Style: r.declaredEdgeDress(view, succession, decl, from.ID, to.ID, out)})
+	return true
 }
 
 // actionOwnerKind reports whether an element of the kind owns the successions of the actions
