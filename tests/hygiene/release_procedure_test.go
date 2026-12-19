@@ -206,11 +206,11 @@ func TestRelease0140RecordViolations(t *testing.T) {
 	want := []string{
 		"conduct.startsNoCIRun",
 		"develop.developRunHasNoStaleBaseline",
-		"pullRequest.checksGreen",
 		"pullRequest.noLateFinding",
 		"pullRequest.openedAgainstMain",
 		"pullRequest.reviewSettled",
 		"rehearsal.greenAtFirstRun",
+		"rehearsalOnHead",
 	}
 	if !slices.Equal(violated, want) {
 		t.Errorf("the 0.14.0 record violates\n  %v\nwant\n  %v", violated, want)

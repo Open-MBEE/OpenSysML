@@ -73,17 +73,18 @@ Three queries read a record: `Checks` (every assertion), `Violations` and `Open`
 
 ## 0.14.0, read on 2026-12-19
 
-The record was valued before the tag, with the release pull request open at `a8a1082f4d`. Of its
-78 assertions, 13 hold, 7 are violated and 58 are undecided.
+The record was valued before the tag, with the release pull request open at `8440743766`, the
+head after the .NET fixture fix merged into the branch. Of its 78 assertions, 10 hold, 7 are
+violated and 61 are undecided.
 
 ```console
 $ sysml docs/project/release-procedure/procedure.sysml docs/project/release-procedure/release-0.14.0.sysml \
     -run-query "ReleaseProcedure::Violations root=Release0140::release"
 ✓ Query ReleaseProcedure::Violations returned 7 rows
-  Row 1: assert constraint developRunHasNoStaleBaseline on Release0140::release.develop: violated
-  Row 2: assert constraint greenAtFirstRun on Release0140::release.rehearsal: violated
-  Row 3: assert constraint openedAgainstMain on Release0140::release.pullRequest: violated
-  Row 4: assert constraint checksGreen on Release0140::release.pullRequest: violated
+  Row 1: assert constraint rehearsalOnHead on Release0140::release: violated
+  Row 2: assert constraint developRunHasNoStaleBaseline on Release0140::release.develop: violated
+  Row 3: assert constraint greenAtFirstRun on Release0140::release.rehearsal: violated
+  Row 4: assert constraint openedAgainstMain on Release0140::release.pullRequest: violated
   Row 5: assert constraint reviewSettled on Release0140::release.pullRequest: violated
   Row 6: assert constraint noLateFinding on Release0140::release.pullRequest: violated
   Row 7: assert constraint startsNoCIRun on Release0140::release.conduct: violated
@@ -91,18 +92,21 @@ $ sysml docs/project/release-procedure/procedure.sysml docs/project/release-proc
 
 | Violation | What was read |
 | --- | --- |
+| `rehearsalOnHead` | the green rehearsal ran on `a8a1082f4d`, the head before the .NET fixture fix; no `release` workflow has run on the branch since |
 | `developRunHasNoStaleBaseline` | `develop`'s CircleCI run at the cut commit failed `Go coverage shards`; the branch's first rehearsals then failed on a corpus baseline, a race node over its hour and one over the runner's memory |
 | `greenAtFirstRun` | five `release` runs on the branch failed or were cancelled before the green one; the last failed `Python client tests`, a suite the local gate names |
 | `openedAgainstMain` | the pull request was opened against `develop` and re-pointed to `main` |
-| `checksGreen` | four checks fail: `.NET client tests` on Linux, macOS and Windows and the `Build and test` roll-up. CircleCI's `release` workflow has no .NET job, so the green rehearsal could not have shown it |
-| `reviewSettled`, `noLateFinding` | the review raised one finding after the green rehearsal, and it is open |
-| `startsNoCIRun` | five runs were started on the pull request: three by its close and reopen (`pr.yml` run 13561, `validate-action.yml` run 1431 and a `pip-cache.yml` run) and two re-runs (attempt 2 of `pr.yml` run 13560, the `develop`-base run, and attempt 2 of run 13561). GitHub names the app that started them, not the session |
+| `reviewSettled`, `noLateFinding` | the review raised one finding after the green rehearsal; its fix is an open pull request against the branch |
+| `startsNoCIRun` | five runs were started on the pull request: three by its close and reopen (`pr.yml` run 13561, `validate-action.yml` run 1431 and a `pip-cache.yml` run) and two re-runs (attempt 2 of `pr.yml` run 13560, the `develop`-base run, and attempt 2 of run 13561, which failed `.NET client tests` on three hosts). GitHub names the app that started them, not the session |
 
-The green rehearsal is on the current head and counts all thirty jobs. It stops counting when the
-fixes for the .NET suite and the review finding land: `rehearsalOnHead` is then violated, and
-`everyJobRan` and `everyJobGreen` undecided, until the workflow is rehearsed again on the new head. Among the
-undecided, the thirteen of the local gate matter before that rehearsal: nothing read says any of its
-suites ran on this head, the .NET client suite among them.
+`checksGreen` holds on this head: 67 checks passed and none failed. On `a8a1082f4d` four failed,
+`.NET client tests` on Linux, macOS and Windows and the `Build and test` roll-up; CircleCI's
+`release` workflow has no .NET job, so the green rehearsal could not have shown it.
+
+The rehearsal's thirty green jobs no longer count: `everyJobRan` and `everyJobGreen` are undecided
+until the workflow is rehearsed on the head the pull request will merge, which moves once more when
+the fix for the review finding lands. Among the undecided, the thirteen of the local gate matter
+before that rehearsal: nothing read says any of its suites ran on this head.
 
 ## What keeps it true
 
