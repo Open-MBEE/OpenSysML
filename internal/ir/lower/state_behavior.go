@@ -29,8 +29,8 @@ type StateBehavior struct {
 	// nodes are the action nodes the blocks of Body declare, in declaration order,
 	// each of which performs as a subperformance of the behavior's.
 	nodes []ast.Node
-	// Multiplicities are the declared action-node multiplicities in Body.
-	Multiplicities map[ast.Node]*ast.Multiplicity
+	// multiplicities are the declared action-node multiplicities in Body.
+	multiplicities map[ast.Node]*ast.Multiplicity
 	// multiplicity is a declaration on the entry, do or exit behavior itself.
 	multiplicity *ast.Multiplicity
 	// Scope is the scope the behavior was declared in, which its own statements
@@ -186,9 +186,9 @@ func lowerStateBehavior(action, block ast.Node, scope *symbols.Scope, resolver *
 		behavior.Body = []Statement{lowerStatement(action, scope, resolver, exprs, nil)}
 	}
 	behavior.nodes = blockNodesOf(behavior.Body, nil)
-	behavior.Multiplicities = make(map[ast.Node]*ast.Multiplicity)
+	behavior.multiplicities = make(map[ast.Node]*ast.Multiplicity)
 	for _, graph := range BlockFlows(behavior.Body) {
-		graph.statedMultiplicities(behavior.Multiplicities)
+		graph.statedMultiplicities(behavior.multiplicities)
 	}
 	if usage, ok := action.(*ast.Usage); ok {
 		behavior.multiplicity = usage.Multiplicity
@@ -287,7 +287,7 @@ func terminateBehavior(usage *ast.Usage, scope *symbols.Scope, owner *ast.StateN
 		Node:           usage,
 		Name:           name,
 		Body:           append(body, withExprs(terminateUsageEffect(usage, scope), exprs)),
-		Multiplicities: make(map[ast.Node]*ast.Multiplicity),
+		multiplicities: make(map[ast.Node]*ast.Multiplicity),
 		multiplicity:   usage.Multiplicity,
 		Scope:          scope,
 		Owner:          owner,
@@ -295,7 +295,7 @@ func terminateBehavior(usage *ast.Usage, scope *symbols.Scope, owner *ast.StateN
 	}
 	behavior.nodes = blockNodesOf(behavior.Body, nil)
 	for _, graph := range BlockFlows(behavior.Body) {
-		graph.statedMultiplicities(behavior.Multiplicities)
+		graph.statedMultiplicities(behavior.multiplicities)
 	}
 	return behavior
 }
