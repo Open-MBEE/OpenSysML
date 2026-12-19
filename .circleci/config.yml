@@ -792,6 +792,8 @@ jobs:
             # The Makefile's RACE_RUNTIME_CORPUS; tests/hygiene keeps the two the same.
             exploration='^TestExploreWithIsExploreOverTheConformanceCorpus$'
             corpus='^Test(ExploreWithIsExploreOverTheConformanceCorpus|CheckAgreesWithExploreOverTheConformanceCorpus|CheckWitnessesReplayOverTheConformanceCorpus|ExecutionConformance|ExecutionConformanceUnderPolicies)$'
+            # The Makefile's COVERAGE_RUNTIME_ROBUSTNESS; tests/hygiene keeps the two the same.
+            robustness='^TestRuntimeRobustness'
             exportcorpus='^TestAPIJSONWritersNeverEmitNameReferences$'
             exportlibrary='^TestLibraryFilesComeBackFromTheGraphAlone$'
             exportexamples='^TestExamplesCorpusInvariants$'
@@ -808,7 +810,12 @@ jobs:
               # over this class's 8 GB. The Makefile's RACE_RUNTIME_EXPLORATION; tests/hygiene keeps the two the same.
               runtime-exploration) go test -json -race -pgo=off -timeout 30m -run "$exploration" $pkgs | stream ;;
               runtime-corpus) go test -json -race -pgo=off -timeout 30m -run "$corpus" -skip "$exploration" $pkgs | stream ;;
-              runtime) go test -json -race -pgo=off -timeout 30m -skip "$corpus" $pkgs | stream ;;
+              # Two processes in turn: in one, the robustness suite beside the rest reached 7.9 GiB of this class's 8 GB;
+              # apart they peak at 5.1 and 4.1 GiB in the same time. GOGC=25 with two tests in hand still reached 6.4, half as slow again.
+              runtime)
+                go test -json -race -pgo=off -timeout 30m -run "$robustness" $pkgs | stream
+                go test -json -race -pgo=off -timeout 30m -skip "$corpus|$robustness" $pkgs | stream
+                ;;
               # The Makefile's RACE_EXPORT_CORPUS, RACE_EXPORT_LIBRARY and RACE_EXPORT_EXAMPLES; tests/hygiene
               # keeps them the same. tests/export whole passed 55 minutes under -race; its remainder ran 37, so four shards.
               export-corpus) go test -json -race -pgo=off -timeout 55m -run "$exportcorpus" $pkgs | stream ;;
@@ -857,6 +864,9 @@ jobs:
             # Same for the Reference-FMUs and fmpy, fetched and installed above:
             # the FMI gate runs rather than skips (tests/fmi).
             OPENSYSML_REQUIRE_REFERENCE_FMUS: "1"
+            # A soft ceiling on every shard's Go heap, under this class's 8 GB: the collector works harder only as a
+            # process nears it. It does not count the race detector's shadow memory, so a shard that needs more is bounded above.
+            GOMEMLIMIT: 6GiB
 
   # tests/corpus's two sweeps alone, a node each: -parallel models in hand at once, a whole corpus directory as one model among them.
   # Under -race on four CPUs four peaked at 7.6 GiB; three with GOGC=50 peak at 5.4 GiB in 29 minutes, inside large's 8 GB.
