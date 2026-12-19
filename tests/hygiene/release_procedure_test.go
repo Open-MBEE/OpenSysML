@@ -208,7 +208,6 @@ func TestRelease0140RecordViolations(t *testing.T) {
 		"develop.developRunHasNoStaleBaseline",
 		"pullRequest.noLateFinding",
 		"pullRequest.openedAgainstMain",
-		"pullRequest.reviewSettled",
 		"rehearsal.greenAtFirstRun",
 		"rehearsalOnHead",
 	}

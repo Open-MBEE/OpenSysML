@@ -73,40 +73,40 @@ Three queries read a record: `Checks` (every assertion), `Violations` and `Open`
 
 ## 0.14.0, read on 2026-12-19
 
-The record was valued before the tag, with the release pull request open at `8440743766`, the
-head after the .NET fixture fix merged into the branch. Of its 78 assertions, 10 hold, 7 are
-violated and 61 are undecided.
+The record was valued before the tag, with the release pull request open at `3a973e38f2`, the
+head after the .NET fixture fix and the fix for the review finding merged into the branch. Of its
+78 assertions, 10 hold, 6 are violated and 62 are undecided.
 
 ```console
 $ sysml docs/project/release-procedure/procedure.sysml docs/project/release-procedure/release-0.14.0.sysml \
     -run-query "ReleaseProcedure::Violations root=Release0140::release"
-✓ Query ReleaseProcedure::Violations returned 7 rows
+✓ Query ReleaseProcedure::Violations returned 6 rows
   Row 1: assert constraint rehearsalOnHead on Release0140::release: violated
   Row 2: assert constraint developRunHasNoStaleBaseline on Release0140::release.develop: violated
   Row 3: assert constraint greenAtFirstRun on Release0140::release.rehearsal: violated
   Row 4: assert constraint openedAgainstMain on Release0140::release.pullRequest: violated
-  Row 5: assert constraint reviewSettled on Release0140::release.pullRequest: violated
-  Row 6: assert constraint noLateFinding on Release0140::release.pullRequest: violated
-  Row 7: assert constraint startsNoCIRun on Release0140::release.conduct: violated
+  Row 5: assert constraint noLateFinding on Release0140::release.pullRequest: violated
+  Row 6: assert constraint startsNoCIRun on Release0140::release.conduct: violated
 ```
 
 | Violation | What was read |
 | --- | --- |
-| `rehearsalOnHead` | the green rehearsal ran on `a8a1082f4d`, the head before the .NET fixture fix; no `release` workflow has run on the branch since |
+| `rehearsalOnHead` | the green rehearsal ran on `a8a1082f4d`, the head before the two fixes merged; no `release` workflow has run on the branch since |
 | `developRunHasNoStaleBaseline` | `develop`'s CircleCI run at the cut commit failed `Go coverage shards`; the branch's first rehearsals then failed on a corpus baseline, a race node over its hour and one over the runner's memory |
 | `greenAtFirstRun` | five `release` runs on the branch failed or were cancelled before the green one; the last failed `Python client tests`, a suite the local gate names |
 | `openedAgainstMain` | the pull request was opened against `develop` and re-pointed to `main` |
-| `reviewSettled`, `noLateFinding` | the review raised one finding after the green rehearsal; its fix is an open pull request against the branch |
+| `noLateFinding` | the review raised one finding after the green rehearsal; its fix has since merged into the branch, so `reviewSettled` holds |
 | `startsNoCIRun` | five runs were started on the pull request: three by its close and reopen (`pr.yml` run 13561, `validate-action.yml` run 1431 and a `pip-cache.yml` run) and two re-runs (attempt 2 of `pr.yml` run 13560, the `develop`-base run, and attempt 2 of run 13561, which failed `.NET client tests` on three hosts). GitHub names the app that started them, not the session |
 
-`checksGreen` holds on this head: 67 checks passed and none failed. On `a8a1082f4d` four failed,
-`.NET client tests` on Linux, macOS and Windows and the `Build and test` roll-up; CircleCI's
+`checksGreen` is undecided on this head: the pull request's run on it was cancelled within a minute,
+so no check was read. On `8440743766` 67 passed and none failed; on `a8a1082f4d` four failed,
+`.NET client tests` on Linux, macOS and Windows and the `Build and test` roll-up. CircleCI's
 `release` workflow has no .NET job, so the green rehearsal could not have shown it.
 
 The rehearsal's thirty green jobs no longer count: `everyJobRan` and `everyJobGreen` are undecided
-until the workflow is rehearsed on the head the pull request will merge, which moves once more when
-the fix for the review finding lands. Among the undecided, the thirteen of the local gate matter
-before that rehearsal: nothing read says any of its suites ran on this head.
+until the workflow is rehearsed on the head the pull request will merge. Among the undecided, the
+thirteen of the local gate matter before that rehearsal: nothing read says any of its suites ran
+on this head.
 
 ## What keeps it true
 
@@ -117,7 +117,7 @@ before that rehearsal: nothing read says any of its suites ran on this head.
 - the `githubActions` steps are the workflows under `.github/workflows` that run on a `v*` tag;
 - `Release` runs to its end, and a record with no evidence violates nothing and decides nothing;
 - evidence read on a commit before the head decides nothing;
-- the 0.14.0 record violates exactly the seven assertions above and decides nothing after the tag.
+- the 0.14.0 record violates exactly the six assertions above and decides nothing after the tag.
 
 The steps before the tag are not derived from anything: a gate added to
 [Releasing](releasing.md) is added to `procedure.sysml` by hand in the same change.

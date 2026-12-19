@@ -5,8 +5,8 @@ package Release0140 {
 
 	part release : ReleaseRecord {
 		attribute :>> version = "0.14.0";
-		// origin/release/0.14.0, after #3212 merged into it.
-		attribute :>> head = "8440743766";
+		// origin/release/0.14.0, after #3212 and #3213 merged into it.
+		attribute :>> head = "3a973e38f2";
 
 		part :>> develop {
 			doc /* develop's CircleCI build-test at the cut commit 3726b9e4a7 (workflow 03ac1066) failed `Go coverage shards`, as it had on the three commits before. The branch's rehearsals then failed on a corpus baseline (#3189), a race node over the one-hour limit (#3191) and one over the runner's memory (#3202). */
@@ -25,7 +25,7 @@ package Release0140 {
 
 		part :>> rehearsal {
 			// CircleCI workflow 63963632-68fb-4f50-bf02-fd93b6ddd1f0: 30 of 30, on the head
-			// before #3212. No `release` workflow has run on the branch since.
+			// before #3212 and #3213. No `release` workflow has run on the branch since.
 			attribute :>> rehearsedHead = "a8a1082f4d";
 			attribute :>> onReleaseBranch = true;
 			attribute :>> jobsRun = 30;
@@ -36,16 +36,15 @@ package Release0140 {
 		}
 
 		part :>> pullRequest {
-			attribute :>> pullRequestHead = "8440743766";
+			attribute :>> pullRequestHead = "3a973e38f2";
 			// Opened against develop; re-pointed to main at 04:53:17Z on 2026-12-19.
 			attribute :>> baseAtOpen = "develop";
 			attribute :>> openedAsDraft = false;
-			// 67 passed, 2 skipped. At a8a1082f4d four failed: `.NET client tests` on Linux,
-			// macOS and Windows and the `Build and test` roll-up, which #3212 fixed.
-			attribute :>> checksFailed = 0;
+			// `checksFailed` is not valued: pr.yml run 13582 (50495932557) on this head was
+			// cancelled within a minute. At 8440743766 67 passed; at a8a1082f4d four failed.
 			// An action output with no binding aborts a state run: raised by the
-			// review after the green rehearsal; its fix, #3213, is open and not merged.
-			attribute :>> reviewFindingsOpen = 1;
+			// review after the green rehearsal and fixed by #3213, merged as this head.
+			attribute :>> reviewFindingsOpen = 0;
 			attribute :>> reviewFindingsAfterRehearsal = 1;
 		}
 
