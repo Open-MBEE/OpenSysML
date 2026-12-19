@@ -96,7 +96,7 @@ func BranchLabelOf(pos int, graph *lower.ActionGraph, target program.NodeID) str
 	return BranchLabel(pos, graph.Provenance.Node(target))
 }
 
-// DecisionPlaceOf is DecisionPlace of the decision behind node in graph.
+// DecisionPlaceOf is where a choice line places the branch choice of the decision behind node in graph.
 func DecisionPlaceOf(graph *lower.ActionGraph, node program.NodeID) string {
-	return DecisionPlace(graph.Provenance.Node(node))
+	return "decision " + graph.TraceLabel(node)
 }

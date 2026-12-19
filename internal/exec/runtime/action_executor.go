@@ -2470,7 +2470,7 @@ func guardResult(ec *EvalContext, edge lower.ActionEdge) (Value, error) {
 // node whose branch is already decided, as a probe the context undoes whole: the
 // read reports a choice and leaves the run as it was. A guard with no result is
 // noted and not selected.
-func (e *ActionExecutor) probeGuard(frame *actionFrame, node *ast.DecisionNode, successors []lower.ActionEdge, i int) (bool, error) {
+func (e *ActionExecutor) probeGuard(frame *actionFrame, node program.NodeID, successors []lower.ActionEdge, i int) (bool, error) {
 	guard, scope := guardOf(e.graphOf(frame), successors[i])
 	var holds bool
 	var err error
@@ -2851,19 +2851,16 @@ func (e *ActionExecutor) stepMergeNode(tokenIdx int) error {
 // stepDecisionNode evaluates guards and routes token to matching branch.
 func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 	token := &e.tokens[tokenIdx]
-	decisionNode, ok := token.Node().(*ast.DecisionNode)
-	if !ok {
-		return fmt.Errorf("expected DecisionNode, got %T", token.Node())
-	}
+	at := token.Location.ID
 
 	// Get successors (outgoing edges from decision)
 	graph := e.graphOf(token.frame)
-	successors := graph.EdgesOf(nodeID(graph, decisionNode))
+	successors := graph.EdgesOf(at)
 	if len(successors) == 0 {
 		return fmt.Errorf("%w: decision node %s has no successors",
-			errInvalidActionFlow, decisionNode.Name)
+			errInvalidActionFlow, graph.NodeName(at))
 	}
-	if err := e.runNodeBody(token.frame, token.Location.ID); err != nil {
+	if err := e.runNodeBody(token.frame, at); err != nil {
 		return err
 	}
 
@@ -2901,12 +2898,12 @@ func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 		var holds bool
 		if len(holding) > 0 {
 			var err error
-			if holds, err = e.probeGuard(token.frame, decisionNode, successors, i); err != nil {
+			if holds, err = e.probeGuard(token.frame, at, successors, i); err != nil {
 				return err
 			}
 		} else {
 			var err error
-			if holds, err = e.guardHolds(ec, graph, token.Location.ID, *edge); err != nil {
+			if holds, err = e.guardHolds(ec, graph, at, *edge); err != nil {
 				return err
 			}
 		}
@@ -2915,7 +2912,7 @@ func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 		}
 	}
 	if len(holding) > 0 {
-		choice, pick, err := e.chooseBranch(ec, token.frame, decisionNode, successors, holding)
+		choice, pick, err := e.chooseBranch(ec, token.frame, at, successors, holding)
 		if err != nil {
 			return err
 		}
@@ -2927,13 +2924,13 @@ func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 		// is the run's own, so the run holds what evaluating it did.
 		if pick > 0 && successors[holding[pick]].Guarded() {
 			picked := successors[holding[pick]]
-			holds, err := e.guardHolds(ec, graph, token.Location.ID, picked)
+			holds, err := e.guardHolds(ec, graph, at, picked)
 			if err != nil {
 				return err
 			}
 			if !holds {
 				return fmt.Errorf("%w: decision node %s: guard of %s held when probed and not when read",
-					errNoEnabledSuccession, decisionNode.Name, branchName(graph, successors, holding[pick]))
+					errNoEnabledSuccession, graph.NodeName(at), branchName(graph, successors, holding[pick]))
 			}
 		}
 		by := e.guardsStanding(graph, successors, holding[len(holding)-1])
@@ -2959,7 +2956,7 @@ func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 	}
 
 	return fmt.Errorf("%w: decision node %s has no true guard",
-		errNoEnabledSuccession, decisionNode.Name)
+		errNoEnabledSuccession, graph.NodeName(at))
 }
 
 // guardsStanding is what the guards of successors up to and including index last
