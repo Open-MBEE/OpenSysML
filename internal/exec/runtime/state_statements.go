@@ -686,6 +686,14 @@ func (h *stateStmtHost) setFeature(name string, value Value) error {
 // assignAround writes what a node's performance returns to the state's attribute,
 // the machine's attribute or the state datum of that name, whichever exists.
 func (h *stateStmtHost) assignAround(name string, value Value) (bool, error) {
+	if written, err := h.assignHeld(name, value); written || err != nil {
+		return written, err
+	}
+	return assignPerformerFeature(h.exec.ctx, h.exec.self, h.behavior.Scope, name, name, value)
+}
+
+// assignHeld writes name where the machine itself holds it: no performer is asked.
+func (h *stateStmtHost) assignHeld(name string, value Value) (bool, error) {
 	if written, err := h.assignStateAttribute(name, value); written || err != nil {
 		return written, err
 	}
@@ -697,10 +705,19 @@ func (h *stateStmtHost) assignAround(name string, value Value) (bool, error) {
 		h.exec.ctx.noteStateDataWrite()
 		return true, nil
 	}
-	return assignPerformerFeature(h.exec.ctx, h.exec.self, h.behavior.Scope, name, name, value)
+	return false, nil
 }
 
-// returnAround writes a returned output as assignAround does and keeps it for the
+// forwardAround is assignAround for an output no assignment names: with no performer,
+// a same-named feature of the owning type is not its target, so the output stays unforwarded.
+func (h *stateStmtHost) forwardAround(name string, value Value) (bool, error) {
+	if h.exec.self == nil {
+		return h.assignHeld(name, value)
+	}
+	return h.assignAround(name, value)
+}
+
+// returnAround writes a returned output as forwardAround does and keeps it for the
 // caller when a call event's transition is firing.
 func (h *stateStmtHost) returnAround(name string, value Value) (bool, error) {
 	if _, scope, _, ok := h.exec.stateAttributeValues(h.behavior.Owner, name); ok {
@@ -710,7 +727,7 @@ func (h *stateStmtHost) returnAround(name string, value Value) (bool, error) {
 		}
 	}
 	h.exec.recordCallOutput(name, value)
-	return h.assignAround(name, value)
+	return h.forwardAround(name, value)
 }
 
 // pauseAt sets no breakpoint: a state behavior's nodes are not stepped.
