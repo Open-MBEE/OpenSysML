@@ -254,7 +254,7 @@ func (e *ActionExecutor) keeps(t Token) bool {
 // this step, so the keeping accept does not yield to it.
 func (e *ActionExecutor) yieldsKeeping(k Token, pending []Message, unready map[int64]bool) bool {
 	accept, _ := e.messageAccept(k)
-	keeps, _ := e.acceptMatch(k.frame, accept, k.Node().(*ast.Usage))
+	keeps, _ := e.acceptMatch(k.frame, accept, k.Location)
 	for _, m := range pending {
 		if !keeps(m) {
 			continue
@@ -264,7 +264,7 @@ func (e *ActionExecutor) yieldsKeeping(k Token, pending []Message, unready map[i
 				continue
 			}
 			if other, ok := e.messageAccept(t); ok {
-				matches, _ := e.acceptMatch(t.frame, other, t.Node().(*ast.Usage))
+				matches, _ := e.acceptMatch(t.frame, other, t.Location)
 				if matches(m) {
 					return true
 				}
@@ -287,7 +287,7 @@ func (e *ActionExecutor) offeredMessage(t Token, pending []Message) bool {
 	if !ok {
 		return false
 	}
-	matches, _ := e.acceptMatch(t.frame, accept, t.Node().(*ast.Usage))
+	matches, _ := e.acceptMatch(t.frame, accept, t.Location)
 	return slices.ContainsFunc(pending, matches)
 }
 

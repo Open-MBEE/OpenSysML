@@ -1289,15 +1289,14 @@ func (e *ActionExecutor) parkedAcceptTakes(perf *actionFrame, takes func(token T
 		if token.Wait == nil || token.Wait.Timed || !token.inFlowOf(perf) {
 			continue
 		}
-		usage, ok := token.Node().(*ast.Usage)
-		if !ok {
+		if token.form() != lower.FormUsage {
 			continue
 		}
 		accept, isAccept := e.graphOf(token.frame).AcceptOf(token.Location.ID)
 		if !isAccept || accept.Awaits.Kind != lower.TriggerNone {
 			continue
 		}
-		matches, failed := e.acceptMatch(token.frame, accept, usage)
+		matches, failed := e.acceptMatch(token.frame, accept, token.Location)
 		if takes(token, matches, failed) {
 			return true
 		}
@@ -1310,7 +1309,7 @@ func (e *ActionExecutor) parkedAcceptTakes(perf *actionFrame, takes func(token T
 // subsets, read over the performance's data. The signal is tested first, so only a
 // message of the accept's own signal resolves the `via` port; if that fails the
 // predicate matches nothing and the failure is left in the returned error slot.
-func (e *ActionExecutor) acceptMatch(frame *actionFrame, accept lower.Accept, usage *ast.Usage) (func(Message) bool, *error) {
+func (e *ActionExecutor) acceptMatch(frame *actionFrame, accept lower.Accept, at NodeRef) (func(Message) bool, *error) {
 	var failed error
 	ec := e.evalContextFor(frame, accept.Scope)
 	return func(m Message) bool {
@@ -1329,7 +1328,7 @@ func (e *ActionExecutor) acceptMatch(frame *actionFrame, accept lower.Accept, us
 			failed = err
 			return false
 		}
-		reaches, err := e.ctx.messageReaches(m, ActionNodeName(usage), port, holder)
+		reaches, err := e.ctx.messageReaches(m, at.Name(), port, holder)
 		if err != nil {
 			failed = err
 		}
@@ -2207,7 +2206,7 @@ func (e *ActionExecutor) synchronize(tokenIdx int) (int, bool) {
 // the earliest per awaited succession, or nil while one has yet to deliver; held is false
 // for a token no synchronization holds.
 func (e *ActionExecutor) arrivals(token Token) (consumed []int, held bool) {
-	if token.Via == (lower.ActionEdge{}) || token.body != nil || !synchronizes(token.Node()) {
+	if token.Via == (lower.ActionEdge{}) || token.body != nil || !synchronizes(token.form()) {
 		return nil, false
 	}
 	if e.starvedPin(token.frame, token.Location.ID) {
@@ -2276,11 +2275,10 @@ func (e *ActionExecutor) starvedPin(frame *actionFrame, node program.NodeID) boo
 	return false
 }
 
-// synchronizes reports whether a node waits for all its incoming successions: every node
-// does but a merge, the one multi-incoming node that fires per arrival (Actions::MergeAction).
-func synchronizes(node ast.Node) bool {
-	_, merge := node.(*ast.MergeNode)
-	return !merge
+// synchronizes reports whether a node of this form waits for all its incoming successions: every
+// node does but a merge, the one multi-incoming node that fires per arrival (Actions::MergeAction).
+func synchronizes(form lower.NodeForm) bool {
+	return form != lower.FormMerge
 }
 
 // arrival returns the earliest token of frame held at node that arrived over edge; settled
@@ -2364,7 +2362,7 @@ func (e *ActionExecutor) leaves(frame *actionFrame, node program.NodeID, reached
 // Awaiting returns the successions into the node token is held at that no token has
 // arrived over yet, nil for a token not held there.
 func (e *ActionExecutor) Awaiting(token Token) []lower.ActionEdge {
-	if token.Via == (lower.ActionEdge{}) || token.body != nil || !synchronizes(token.Node()) {
+	if token.Via == (lower.ActionEdge{}) || token.body != nil || !synchronizes(token.form()) {
 		return nil
 	}
 	var awaited []lower.ActionEdge
@@ -2566,8 +2564,7 @@ func (e *ActionExecutor) readiness(id int64, eligible func(Token) bool) (ready b
 	if e.dynamics != nil {
 		return e.dynamicsDue(t) && !e.awaitsSource(), nil
 	}
-	usage, ok := t.Node().(*ast.Usage)
-	if !ok || t.body != nil {
+	if t.form() != lower.FormUsage || t.body != nil {
 		return true, nil
 	}
 	accept, isAccept := e.graphOf(t.frame).AcceptOf(t.Location.ID)
@@ -2584,7 +2581,7 @@ func (e *ActionExecutor) readiness(id int64, eligible func(Token) bool) (ready b
 	if len(pending) == 0 {
 		return false, nil
 	}
-	matches, failed := e.acceptMatch(t.frame, accept, usage)
+	matches, failed := e.acceptMatch(t.frame, accept, t.Location)
 	return slices.ContainsFunc(pending, matches) || *failed != nil, *failed
 }
 
@@ -3066,14 +3063,14 @@ func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 		}
 		return e.splitRepeatedStep(tokenIdx, count)
 	}
-	accept, isAccept := graph.AcceptOf(nodeID(graph, usage))
+	accept, isAccept := graph.AcceptOf(at)
 	var payload *Value
 	if isAccept {
 		var ready bool
 		if accept.Awaits.Kind != lower.TriggerNone {
 			ready, err = e.awaitTrigger(token, accept)
 		} else {
-			payload, ready, err = e.awaitSignal(token, accept, usage)
+			payload, ready, err = e.awaitSignal(token, accept)
 		}
 		if err != nil || !ready {
 			return err
@@ -3090,7 +3087,7 @@ func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 		if err := e.setFrameFeature(perf, accept.ParamName, *payload); err != nil {
 			return err
 		}
-		fp, _ := graph.FootprintOf(nodeID(graph, usage))
+		fp, _ := graph.FootprintOf(at)
 		e.ctx.acceptMarks(fp.Writes, token.accepted)
 	}
 
@@ -3135,12 +3132,12 @@ func (e *ActionExecutor) awaitTrigger(token *Token, accept lower.Accept) (bool, 
 // queue: a message of the type it was typed with, or of the event it subsets.
 // The token parks on the node until one arrives; the payload taken is bound
 // to the parameter and returned.
-func (e *ActionExecutor) awaitSignal(token *Token, accept lower.Accept, usage *ast.Usage) (*Value, bool, error) {
+func (e *ActionExecutor) awaitSignal(token *Token, accept lower.Accept) (*Value, bool, error) {
 	want := accept.SignalType.Qualified()
 	if want == "" {
 		want = lower.FeaturePath(treeOf(token.frame.graph.Exprs, accept.SubsetsID))
 	}
-	matches, failed := e.acceptMatch(token.frame, accept, usage)
+	matches, failed := e.acceptMatch(token.frame, accept, token.Location)
 	msg, taken := e.ctx.takeAcceptable(matches)
 	if *failed != nil {
 		return nil, false, *failed
