@@ -612,7 +612,7 @@ func (s *Session) acceptParsed(origin, key, of, src string, pre parsed, kind sou
 		return declared, append(drops, s.reopenedNamespaces(key, root)...)
 	}
 	if len(p.Diagnostics) > 0 {
-		if ns, ok := nsmerge.SoleNamespace(src, root, nil); ok && len(ns.Members) == 0 &&
+		if ns, ok := nsmerge.SoleNamespace(src, root, nil); ok &&
 			slices.ContainsFunc(s.snippets, func(sn snippet) bool {
 				return sn.gen != s.version && slices.Contains(sn.names, ns.Name)
 			}) {
@@ -1041,8 +1041,7 @@ func intersects(names []string, set map[string]bool) bool {
 // is still accumulated, so its diagnostics are reported against the live session
 // context; one that leaves a brace, comment or quoted name open is masked out of
 // the buffer instead, since it would otherwise absorb the next submission. A
-// later redeclaration of the same name replaces the prior snippet (see accept),
-// but a malformed namespace body is not accepted as a request to clear one;
+// later redeclaration of the same name replaces the prior snippet (see accept);
 // one that declares no name to redeclare is dropped once its errors are reported.
 func (s *Session) Submit(src string) Result {
 	defer s.enter()()

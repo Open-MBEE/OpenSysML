@@ -119,6 +119,21 @@ func TestLexicallyMalformedEmptyBodyDoesNotClearNamespace(t *testing.T) {
 	}
 }
 
+func TestTrailingLexerErrorInMergedBodyIsReported(t *testing.T) {
+	s := NewSession()
+	s.Submit("package P { part def A; }")
+	res := s.Submit("package P {\n  part def B;\n  !\n}")
+
+	wants(t, strings.Join(renderResult(res, VerbosityNormal), "\n"), "3:3: error[syntax]: unexpected character U+0021")
+	if !res.Rejected() {
+		t.Errorf("malformed merge was not rejected: %v", res.Diagnostics)
+	}
+	if _, _, err := s.lookupSymbol("P::A"); err != nil {
+		t.Errorf("P::A should still be declared: %v", err)
+	}
+	rejects(t, strings.Join(s.List(), "\n"), "part def B;")
+}
+
 // A merge absorbs the whole snippet the namespace sat in, so the declarations
 // that shared it stay replaceable by name instead of being duplicated.
 func TestMergeKeepsTrackingTheAbsorbedSnippetsNames(t *testing.T) {
