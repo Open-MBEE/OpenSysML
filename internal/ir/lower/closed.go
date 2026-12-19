@@ -372,7 +372,7 @@ func (c *closer) connections(list []Connection) []bir.Connection {
 			rec.Ends = append(rec.Ends, bir.ConnectionEnd{
 				Path:   end.Path,
 				Target: c.tree(end.target, conn.Scope),
-				Index:  c.tree(end.Index, conn.Scope),
+				Index:  c.tree(end.index, conn.Scope),
 			})
 		}
 		out = append(out, rec)

@@ -335,7 +335,7 @@ func (f Feature) DirectionWord() string {
 }
 
 // Indexed reports whether the end selects one element of its feature.
-func (e ConnectionEnd) Indexed() bool { return e.Index != nil }
+func (e ConnectionEnd) Indexed() bool { return e.index != nil }
 
 // ConditionSyntax is the conditional's condition as written.
 func (i If) ConditionSyntax() ast.Node { return i.condition }
