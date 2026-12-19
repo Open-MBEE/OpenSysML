@@ -12,6 +12,7 @@ func TestRuntimeRobustnessForwardedOutputs(t *testing.T) {
 	t.Run("unbound_node_output_on_no_object", testUnboundNodeOutputOnNoObject)
 	t.Run("unbound_performed_output_on_no_object", testUnboundPerformedOutputOnNoObject)
 	t.Run("nested_write_of_the_owner_feature_on_no_object", testNestedWriteOfTheOwnerFeatureOnNoObject)
+	t.Run("write_after_an_unbound_performed_output_on_no_object", testWriteAfterAnUnboundPerformedOutputOnNoObject)
 	t.Run("unbound_node_output_on_its_object", testUnboundNodeOutputOnItsObject)
 }
 
@@ -67,6 +68,22 @@ func testNestedWriteOfTheOwnerFeatureOnNoObject(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "level") {
 		t.Errorf("error = %v, want it to name the refused feature", err)
+	}
+}
+
+// testWriteAfterAnUnboundPerformedOutputOnNoObject: the output left unforwarded is not
+// held under the feature's name either, so an assignment after the perform still
+// names the owning part's feature, in a state behavior and in an action alike.
+func testWriteAfterAnUnboundPerformedOutputOnNoObject(t *testing.T) {
+	err := runDetachedTankModes(t,
+		`state modes { entry; then filling; state filling { entry action { action a { perform action measure : Measure; assign level := 9; } } } }`)
+	if !errors.Is(err, ErrNeedsObject) {
+		t.Errorf("modes on no object: error = %v, want ErrNeedsObject", err)
+	}
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, forwardedOutputModel(
+		`action fill { action a { perform action measure : Measure; assign level := 9; } }`)))
+	if _, err := ctx.ExecuteAction(oneSymbol(t, idx, "test::Tank::fill")); !errors.Is(err, ErrNeedsObject) {
+		t.Errorf("fill on no object: error = %v, want ErrNeedsObject", err)
 	}
 }
 

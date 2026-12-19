@@ -291,6 +291,11 @@ func (h *actionStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 			}
 			continue
 		}
+		// With no performing object a name of its type's feature still denotes that
+		// feature, so the body does not hold the output under it.
+		if h.exec.self == nil && h.exec.ctx.needsPerformerFor(s.Scope, name) != nil {
+			continue
+		}
 		env.data.setBody(h.exec.ctx, name, outputs[name])
 	}
 	return nil
