@@ -104,6 +104,21 @@ func TestEmptyBodyReplacesNamespaceWithANotice(t *testing.T) {
 	}
 }
 
+func TestLexicallyMalformedEmptyBodyDoesNotClearNamespace(t *testing.T) {
+	s := NewSession()
+	s.Submit("package P { part def A; }")
+	res := s.Submit("package P { \u00a0 }")
+
+	wants(t, strings.Join(renderResult(res, VerbosityNormal), "\n"), "1:13: error[syntax]: unexpected character U+00A0")
+	wants(t, strings.Join(s.List(), "\n"), "part def A;")
+	if _, _, err := s.lookupSymbol("P::A"); err != nil {
+		t.Errorf("P::A should still be declared: %v", err)
+	}
+	if !res.Rejected() {
+		t.Errorf("malformed clear was not rejected: %v", res.Diagnostics)
+	}
+}
+
 // A merge absorbs the whole snippet the namespace sat in, so the declarations
 // that shared it stay replaceable by name instead of being duplicated.
 func TestMergeKeepsTrackingTheAbsorbedSnippetsNames(t *testing.T) {

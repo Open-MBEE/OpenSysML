@@ -25,6 +25,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/nsmerge"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
@@ -71,14 +72,10 @@ type snippet struct {
 	// own locates, within src, the text a merge added to a namespace already in
 	// the buffer. It is empty for a snippet that is wholly its submission's.
 	own []source.Span
-	// open marks a submission that left a brace, comment or quoted name open, so
-	// it absorbs the text after it. Such a snippet is kept for %list and %save but
-	// masked out of the analyzed buffer, and diags carries what its own parse
-	// found, mapped as the workspace maps a document's.
+	// open marks a submission masked out of analysis; diags is its own parse report.
 	open  bool
 	diags []diag.Diagnostic
-	// rejected marks a typed submission that declares nothing and does not parse:
-	// it is reported once, against the buffer it was typed into, then dropped.
+	// rejected marks a submission reported once and then dropped.
 	rejected bool
 	// onDemand marks a file the session loaded for a name a submission left
 	// unresolved, which nobody asked for: %save leaves it out, since the file
@@ -614,6 +611,18 @@ func (s *Session) acceptParsed(origin, key, of, src string, pre parsed, kind sou
 		s.snippets = append(kept, snippet{src: src, names: names, origin: origin, key: key, of: of, kind: kind, gen: s.version})
 		return declared, append(drops, s.reopenedNamespaces(key, root)...)
 	}
+	if len(p.Diagnostics) > 0 {
+		if ns, ok := nsmerge.SoleNamespace(src, root, nil); ok && len(ns.Members) == 0 &&
+			slices.ContainsFunc(s.snippets, func(sn snippet) bool {
+				return sn.gen != s.version && slices.Contains(sn.names, ns.Name)
+			}) {
+			s.snippets = append(s.snippets, snippet{
+				src: src, kind: kind, gen: s.version, open: true, rejected: true,
+				diags: parser.AsDiagnostics(p.Diagnostics, p.Warnings),
+			})
+			return nil, nil
+		}
+	}
 	if len(names) > 0 {
 		set := nameSet(names)
 		comments = s.takeLeadingComments()
@@ -1032,7 +1041,8 @@ func intersects(names []string, set map[string]bool) bool {
 // is still accumulated, so its diagnostics are reported against the live session
 // context; one that leaves a brace, comment or quoted name open is masked out of
 // the buffer instead, since it would otherwise absorb the next submission. A
-// later redeclaration of the same name replaces the prior snippet (see accept);
+// later redeclaration of the same name replaces the prior snippet (see accept),
+// but a malformed namespace body is not accepted as a request to clear one;
 // one that declares no name to redeclare is dropped once its errors are reported.
 func (s *Session) Submit(src string) Result {
 	defer s.enter()()
