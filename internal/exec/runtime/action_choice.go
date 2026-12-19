@@ -8,7 +8,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -93,10 +92,10 @@ func (e *performances) beginTokenStep(id int64, step int) func() {
 
 // recordAssign records the token whose step is running writing value to feature
 // from the body of node.
-func (e *performances) recordAssign(node ast.Node, feature string, value Value) {
+func (e *performances) recordAssign(node, feature string, value Value) {
 	if tr := e.ctx.trace; tr != nil {
 		tr.recordAssign(TraceOrigin{At: e.ctx.clock.now, Object: e.self, Behavior: e.behavior},
-			e.stepping, e.step, lower.NodeLabel(node), feature, value)
+			e.stepping, e.step, node, feature, value)
 	}
 }
 

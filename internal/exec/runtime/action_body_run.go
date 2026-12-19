@@ -446,7 +446,7 @@ func (w *usageWork) perform() error {
 			}
 			return e.enterSubflow(idx, w.perf)
 		}
-		if err := e.executeBody(w.perf, w.graph, w.usage); err != nil {
+		if err := e.executeBody(w.perf, w.perf.at); err != nil {
 			err = e.terminatedUsage(w.perf, w.graph, err)
 			if ended = unwound(err); ended == nil {
 				return err
@@ -496,7 +496,7 @@ func (w *statementWork) clone() bodyWork { c := *w; return &c }
 func (w *statementWork) perform() error {
 	e := w.exec
 	if !w.done {
-		if err := e.executeStatementBody(w.step, w.frame.graph); err != nil {
+		if err := e.executeStatementBody(w.step); err != nil {
 			return err
 		}
 		w.step.ended = true

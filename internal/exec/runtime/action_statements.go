@@ -14,35 +14,33 @@ import (
 // connections, and an assignment to an undeclared name reaches the enclosing performances.
 type actionStmtHost struct {
 	exec *performances
-	node ast.Node // the action node whose body is running, for diagnostics
+	at   NodeRef // the action node whose body is running, in the flow it is a node of
 	// perf is the performance the body runs in, whose features it declares into.
 	perf *actionFrame
-	// graph is the flow node is a node of.
-	graph *lower.ActionGraph
 	// step is the performance of a statement node's step, owning what its body performs.
 	step *actionFrame
 }
 
-// executeBody runs the lowered statements graph records for node in perf, the
+// executeBody runs the lowered statements its flow records for the node at in perf, the
 // performance they belong to, with the performances around it in lexical reach.
-func (e *performances) executeBody(perf *actionFrame, graph *lower.ActionGraph, node ast.Node) error {
+func (e *performances) executeBody(perf *actionFrame, at NodeRef) error {
 	_, err := e.ctx.runStatements(func() *stmtEngine {
-		host := &actionStmtHost{exec: e, node: node, perf: perf, graph: graph}
+		host := &actionStmtHost{exec: e, at: at, perf: perf}
 		lexical := perf.lexicalFrames()
 		return newStmtEngineIn(e.ctx, host, lexical[len(lexical)-1], lexical[:len(lexical)-1])
-	}, graph.Exprs, graph.BodyOf(nodeID(graph, node)))
+	}, at.Graph.Exprs, at.Graph.BodyOf(at.ID))
 	return err
 }
 
 // executeStatementBody runs the statements of the statement node step performs, in the
 // performance around it, with what they perform owned by step.
-func (e *performances) executeStatementBody(step *actionFrame, graph *lower.ActionGraph) error {
-	perf := step.parent
+func (e *performances) executeStatementBody(step *actionFrame) error {
+	perf, at := step.parent, step.at
 	_, err := e.ctx.runStatements(func() *stmtEngine {
-		host := &actionStmtHost{exec: e, node: step.decl(), perf: perf, graph: graph, step: step}
+		host := &actionStmtHost{exec: e, at: at, perf: perf, step: step}
 		lexical := perf.lexicalFrames()
 		return newStmtEngineIn(e.ctx, host, lexical[len(lexical)-1], lexical[:len(lexical)-1])
-	}, graph.Exprs, graph.BodyOf(nodeID(graph, step.decl())))
+	}, at.Graph.Exprs, at.Graph.BodyOf(at.ID))
 	return err
 }
 
@@ -60,15 +58,15 @@ func (e *ActionExecutor) runNodeBody(frame *actionFrame, node program.NodeID) er
 	if len(frame.graph.BodyOf(node)) == 0 {
 		return nil
 	}
-	return e.executeBody(frame, frame.graph, frame.graph.DeclOf(node))
+	return e.executeBody(frame, NodeRef{Graph: frame.graph, ID: node})
 }
 
 func (h *actionStmtHost) describe() string {
-	return "action node " + ActionNodeName(h.node)
+	return "action node " + h.at.Name()
 }
 
 func (h *actionStmtHost) recordAssign(feature string, value Value) {
-	h.exec.recordAssign(h.node, feature, value)
+	h.exec.recordAssign(h.at.Graph.TraceLabel(h.at.ID), feature, value)
 }
 
 func (h *actionStmtHost) send(ec *EvalContext, s lower.Send) error {
@@ -170,7 +168,7 @@ func (h *actionStmtHost) statementOrder(stmts []lower.Statement) *lower.Statemen
 	if len(stmts) < 2 {
 		return nil
 	}
-	order := h.graph.HostedOrder(h.node, stmts)
+	order := h.at.Graph.HostedOrder(h.at.ID, stmts)
 	if h.exec.ctx.scheduling().ordersStatements() || order.HasReversePrecedence() || order.HasSkipped() {
 		return order
 	}
@@ -178,7 +176,7 @@ func (h *actionStmtHost) statementOrder(stmts []lower.Statement) *lower.Statemen
 }
 
 func (h *actionStmtHost) statementFootprint(stmts []lower.Statement, i int) lower.Footprint {
-	order := h.graph.HostedOrder(h.node, stmts)
+	order := h.at.Graph.HostedOrder(h.at.ID, stmts)
 	fp := order.Footprint(i)
 	if h.perf == nil || h.perf.decl() == nil {
 		return fp
@@ -193,7 +191,7 @@ func (h *actionStmtHost) statementFootprint(stmts []lower.Statement, i int) lowe
 	// The node's own features are this performance's places, as its pins are;
 	// another node's pin the body reads stays that node's.
 	own := make(map[ast.Node]bool)
-	for _, f := range h.graph.FeaturesOf(nodeID(h.graph, h.perf.decl())) {
+	for _, f := range h.at.Graph.FeaturesOf(nodeID(h.at.Graph, h.perf.decl())) {
 		own[f.Node] = true
 	}
 	fp.Reads, fp.Writes = placesOf(fp.Reads, h.perf.decl(), own), placesOf(fp.Writes, h.perf.decl(), own)
@@ -547,7 +545,7 @@ func (e *performances) performNodeBody(f *performFrame, graph *lower.ActionGraph
 	if perf.graph != nil {
 		return e.owner.runOwnFlow(perf)
 	}
-	return e.executeBody(perf, graph, node)
+	return e.executeBody(perf, perf.at)
 }
 
 // declaredOutput reports no output features: an action node's parameters live
