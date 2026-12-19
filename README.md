@@ -1,8 +1,6 @@
 <p align="center">
-  <a href="https://opensysml.org">
-    <img src="docs/assets/opensysml-badge-light.svg#gh-light-mode-only" alt="OpenSysML" width="160">
-    <img src="docs/assets/opensysml-badge-dark.svg#gh-dark-mode-only" alt="OpenSysML" width="160">
-  </a>
+  <a href="https://opensysml.org#gh-light-mode-only"><img src="docs/assets/opensysml-badge-light.svg" alt="OpenSysML" width="160"></a>
+  <a href="https://opensysml.org#gh-dark-mode-only"><img src="docs/assets/opensysml-badge-dark.svg" alt="OpenSysML" width="160"></a>
 </p>
 
 # OpenSysML MDK — Runtime Environment and Development Kit
