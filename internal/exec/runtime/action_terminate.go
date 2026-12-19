@@ -428,7 +428,7 @@ func (e *ActionExecutor) leaveTerminated(tokenIdx int, perf *actionFrame) error 
 	token.repetition = perf.repetition
 	token.repetitionGroup = perf.repetitionGroup
 	if tr := e.trace(); tr != nil {
-		tr.recordActionNodeExit(ActionNodeName(perf.decl()))
+		tr.recordActionNodeExit(perf.name())
 	}
 	if err := e.endPerformance(perf); err != nil {
 		return err

@@ -820,13 +820,13 @@ func (e *ActionExecutor) describePausedWait(token Token, seen map[waitToken]bool
 		descriptions, blocked = wait.exec.describeWaitsIn(wait.perf, seen)
 		performance = wait.exec.performanceName()
 		if wait.perf != nil && wait.perf.decl() != nil {
-			performance = ActionNodeName(wait.perf.decl())
+			performance = wait.perf.name()
 		}
 	}
 	if len(descriptions) == 0 {
 		return nil, blocked
 	}
-	caller := ActionNodeName(token.Node())
+	caller := token.NodeName()
 	for i := range descriptions {
 		context := make([]string, 0, 2)
 		if performance != "" {
@@ -1250,7 +1250,7 @@ func (e *ActionExecutor) acceptTaking(m Message) ([]TakingAccept, error) {
 		if matches(m) {
 			taking = append(taking, TakingAccept{
 				Param:  token.Wait.ParamName,
-				Node:   ActionNodeName(token.Node()),
+				Node:   token.NodeName(),
 				Within: token.frame.path(),
 			})
 		}
@@ -3213,7 +3213,7 @@ func (e *ActionExecutor) completeNode(tokenIdx int, perf *actionFrame) error {
 		group := e.tokens[tokenIdx].repetitionGroup
 		state := frame.repeats[group]
 		if state == nil || state.at != perf.at || state.remaining <= 0 {
-			return fmt.Errorf("action node %s completed without its repetition barrier", ActionNodeName(node))
+			return fmt.Errorf("action node %s completed without its repetition barrier", perf.name())
 		}
 		state.remaining--
 		state.live = slices.DeleteFunc(state.live, func(live *actionFrame) bool { return live == perf })

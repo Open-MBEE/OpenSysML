@@ -213,6 +213,14 @@ func (f *actionFrame) ref() NodeRef {
 	return f.at
 }
 
+// name is the name of the node the performance is of, or of its block's body statement.
+func (f *actionFrame) name() string {
+	if f.block != nil {
+		return ActionNodeName(f.block)
+	}
+	return f.at.Name()
+}
+
 // decl is the declaration the performance is of: its node's, or the body statement a
 // block's performance belongs to; nil for the action's own.
 func (f *actionFrame) decl() ast.Node {
@@ -303,9 +311,9 @@ func otherEndTree(binding lower.PinBinding, exprs, ends *lower.ExprTable) ast.No
 
 // pinText renders the bound end as written: the node path and the pin.
 func (b boundEnd) pinText() string {
-	text := ActionNodeName(b.flow.Provenance.Node(b.NodeID))
+	text := b.flow.NodeName(b.NodeID)
 	for _, step := range b.PathNodes {
-		text += "." + ActionNodeName(NodeRef(step).Node())
+		text += "." + NodeRef(step).Name()
 	}
 	return text + "." + b.Pin
 }
@@ -949,7 +957,7 @@ func (f *actionFrame) describe() string {
 	case f.decl() == nil:
 		return "action"
 	}
-	return "action node " + ActionNodeName(f.decl())
+	return "action node " + f.name()
 }
 
 // path is the dotted path naming the performance from the action's own, "" for it.
@@ -957,7 +965,7 @@ func (f *actionFrame) path() string {
 	if f.decl() == nil || f.parent == nil {
 		return ""
 	}
-	name := ActionNodeName(f.decl())
+	name := f.name()
 	prefix := f.parent.path()
 	switch {
 	case name == "":
@@ -1065,7 +1073,7 @@ func (f *actionFrame) subaction(name string, decl ast.Node) (perf *actionFrame, 
 	perf, performed := f.subactions[node]
 	if !performed {
 		return nil, true, fmt.Errorf("%w: action node %s has not been performed yet",
-			errNodeNotPerformed, ActionNodeName(node.Node()))
+			errNodeNotPerformed, node.Name())
 	}
 	return perf, true, nil
 }
@@ -1136,12 +1144,12 @@ func (f *actionFrame) repeatedPin(name string) (Value, error) {
 	siblings := f.repetitionSiblings()
 	if state := f.parent.repeats[f.repetitionGroup]; state != nil && state.at == f.at && state.remaining > 0 {
 		return Value{}, fmt.Errorf("%w: action node %s has not been performed yet",
-			errNodeNotPerformed, ActionNodeName(f.decl()))
+			errNodeNotPerformed, f.name())
 	}
 	for _, perf := range siblings {
 		if !perf.ended {
 			return Value{}, fmt.Errorf("%w: action node %s has not been performed yet",
-				errNodeNotPerformed, ActionNodeName(f.decl()))
+				errNodeNotPerformed, f.name())
 		}
 	}
 	values := make([]Value, 0, len(siblings))
@@ -1691,7 +1699,7 @@ func (f *actionFrame) collect(prefix string, into map[string]Value) error {
 func (f *actionFrame) latestSubactions() map[string]*actionFrame {
 	latest := make(map[string]*actionFrame)
 	for node, sub := range f.subactions {
-		name := ActionNodeName(node.Node())
+		name := node.Name()
 		if name == "" {
 			continue
 		}
