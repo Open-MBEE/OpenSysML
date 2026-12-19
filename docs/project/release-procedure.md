@@ -64,9 +64,9 @@ part def PullRequestEvidence {
 
 An attribute nobody has valued leaves its constraint `undecided`, so a step not yet taken does not
 read as passed. The local gate, the rehearsal and the pull request each name the commit they were
-read on, and their constraints hold only while that commit is the release head: once the branch
-moves, a suite that passed, a job count or a check read on the commit before is `violated`, not a
-pass carried over. An audit constraint counts the advisories not yet settled, where settled is fixed
+read on, and what they read decides only that commit: once the branch moves, a suite, a job count
+or a check read on the commit before is `undecided` again, whether it passed there or failed, and
+the constraint holding that part to the head is `violated`. An audit constraint counts the advisories not yet settled, where settled is fixed
 or, for one with no fixed release and no CISA KEV listing, recorded in the release pull request.
 
 Three queries read a record: `Checks` (every assertion), `Violations` and `Open` (the undecided).
@@ -99,8 +99,8 @@ $ sysml docs/project/release-procedure/procedure.sysml docs/project/release-proc
 | `startsNoCIRun` | five runs were started on the pull request: three by its close and reopen (`pr.yml` run 13561, `validate-action.yml` run 1431 and a `pip-cache.yml` run) and two re-runs (attempt 2 of `pr.yml` run 13560, the `develop`-base run, and attempt 2 of run 13561). GitHub names the app that started them, not the session |
 
 The green rehearsal is on the current head and counts all thirty jobs. It stops counting when the
-fixes for the .NET suite and the review finding land: `rehearsalOnHead`, `everyJobRan` and
-`everyJobGreen` are then violated until the workflow is rehearsed again on the new head. Among the
+fixes for the .NET suite and the review finding land: `rehearsalOnHead` is then violated, and
+`everyJobRan` and `everyJobGreen` undecided, until the workflow is rehearsed again on the new head. Among the
 undecided, the thirteen of the local gate matter before that rehearsal: nothing read says any of its
 suites ran on this head, the .NET client suite among them.
 
@@ -112,7 +112,7 @@ suites ran on this head, the .NET client suite among them.
   rehearsal's job count is theirs;
 - the `githubActions` steps are the workflows under `.github/workflows` that run on a `v*` tag;
 - `Release` runs to its end, and a record with no evidence violates nothing and decides nothing;
-- evidence read on a commit before the head does not hold;
+- evidence read on a commit before the head decides nothing;
 - the 0.14.0 record violates exactly the seven assertions above and decides nothing after the tag.
 
 The steps before the tag are not derived from anything: a gate added to

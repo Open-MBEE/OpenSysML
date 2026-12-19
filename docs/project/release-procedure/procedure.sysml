@@ -344,11 +344,14 @@ package ReleaseProcedure {
 		assert constraint onlyReleaseWork { featuresLandedAfterCut == 0 }
 	}
 
-	// Every suite here ran on `checkedHead`, and counts only while that is the release head.
+	// Every suite here ran on `checkedHead`. Once that is not the release head, what was read
+	// there decides nothing: each constraint is undecided again, whatever it was.
+	// `readOnHead` is what such a constraint then asks for; no record values it.
 	part def LocalGateEvidence {
 		attribute releaseHead : String;
 		attribute checkedHead : String;
 		attribute onHead : Boolean = checkedHead == releaseHead;
+		attribute readOnHead : Boolean;
 		attribute formatBuildVetClean : Boolean;
 		attribute lintClean : Boolean;
 		attribute unsettledAdvisories : Integer;
@@ -362,33 +365,34 @@ package ReleaseProcedure {
 		attribute dotnetClientSuiteGreen : Boolean;
 		attribute selfReviewFindingsOpen : Integer;
 
-		assert constraint formatBuildVet { onHead and formatBuildVetClean }
-		assert constraint lint { onHead and lintClean }
-		assert constraint auditClean { onHead and unsettledAdvisories == 0 }
-		assert constraint raceSuite { onHead and raceSuiteGreen }
-		assert constraint stdlibConformance { onHead and stdlibConformanceGreen }
-		assert constraint trainingCorpus { onHead and trainingCorpusClean }
-		assert constraint corporaSweep { onHead and corporaSweepGreen }
-		assert constraint structureBaseline { onHead and structureBaselineGreen }
-		assert constraint wasmGate { onHead and wasmGateGreen }
-		assert constraint pythonClientSuite { onHead and pythonClientSuiteGreen }
-		assert constraint dotnetClientSuite { onHead and dotnetClientSuiteGreen }
-		assert constraint selfReviewed { onHead and selfReviewFindingsOpen == 0 }
+		assert constraint formatBuildVet { if onHead ? formatBuildVetClean else readOnHead }
+		assert constraint lint { if onHead ? lintClean else readOnHead }
+		assert constraint auditClean { if onHead ? unsettledAdvisories == 0 else readOnHead }
+		assert constraint raceSuite { if onHead ? raceSuiteGreen else readOnHead }
+		assert constraint stdlibConformance { if onHead ? stdlibConformanceGreen else readOnHead }
+		assert constraint trainingCorpus { if onHead ? trainingCorpusClean else readOnHead }
+		assert constraint corporaSweep { if onHead ? corporaSweepGreen else readOnHead }
+		assert constraint structureBaseline { if onHead ? structureBaselineGreen else readOnHead }
+		assert constraint wasmGate { if onHead ? wasmGateGreen else readOnHead }
+		assert constraint pythonClientSuite { if onHead ? pythonClientSuiteGreen else readOnHead }
+		assert constraint dotnetClientSuite { if onHead ? dotnetClientSuiteGreen else readOnHead }
+		assert constraint selfReviewed { if onHead ? selfReviewFindingsOpen == 0 else readOnHead }
 	}
 
 	part def RehearsalEvidence {
 		attribute releaseHead : String;
 		attribute rehearsedHead : String;
 		attribute onHead : Boolean = rehearsedHead == releaseHead;
+		attribute readOnHead : Boolean;
 		attribute onReleaseBranch : Boolean;
 		attribute jobsRun : Integer;
 		attribute jobsFailed : Integer;
 		attribute runsBeforeGreen : Integer;
 		attribute unprovenNamed : Boolean;
 
-		assert constraint ranOnReleaseBranch { onHead and onReleaseBranch }
-		assert constraint everyJobRan { onHead and jobsRun == 30 }
-		assert constraint everyJobGreen { onHead and jobsFailed == 0 }
+		assert constraint ranOnReleaseBranch { if onHead ? onReleaseBranch else readOnHead }
+		assert constraint everyJobRan { if onHead ? jobsRun == 30 else readOnHead }
+		assert constraint everyJobGreen { if onHead ? jobsFailed == 0 else readOnHead }
 		// A rehearsal that fails on a suite the local gate names means the gate was not run.
 		assert constraint greenAtFirstRun { runsBeforeGreen == 0 }
 		assert constraint limitsNamed { unprovenNamed }
@@ -398,6 +402,7 @@ package ReleaseProcedure {
 		attribute releaseHead : String;
 		attribute pullRequestHead : String;
 		attribute onHead : Boolean = pullRequestHead == releaseHead;
+		attribute readOnHead : Boolean;
 		attribute baseAtOpen : String;
 		attribute openedAsDraft : Boolean;
 		attribute checksFailed : Integer;
@@ -408,7 +413,7 @@ package ReleaseProcedure {
 
 		assert constraint openedAgainstMain { baseAtOpen == "main" }
 		assert constraint openedReady { not openedAsDraft }
-		assert constraint checksGreen { onHead and checksFailed == 0 }
+		assert constraint checksGreen { if onHead ? checksFailed == 0 else readOnHead }
 		assert constraint reviewSettled { reviewFindingsOpen == 0 }
 		// A finding the review raises after the rehearsal is one the self-review should have raised before it.
 		assert constraint noLateFinding { reviewFindingsAfterRehearsal == 0 }
@@ -513,8 +518,8 @@ package ReleaseProcedure {
 		part closing : ClosingEvidence;
 		part conduct : Conduct;
 
-		// Evidence is about a commit: once the branch moves, a suite, a job count or a
-		// check read on the commit before it no longer holds.
+		// Evidence is about a commit: once the branch moves, these three are violated and
+		// a suite, a job count or a check read on the commit before it is undecided again.
 		assert constraint localGateOnHead { localGate.checkedHead == head }
 		assert constraint rehearsalOnHead { rehearsal.rehearsedHead == head }
 		assert constraint pullRequestOnHead { pullRequest.pullRequestHead == head }

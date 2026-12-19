@@ -80,7 +80,7 @@ func TestReleaseProcedureNamesEveryReleaseJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rehearsed := regexp.MustCompile(`assert constraint everyJobRan \{ onHead and jobsRun == (\d+) \}`).FindSubmatch(source)
+	rehearsed := regexp.MustCompile(`assert constraint everyJobRan \{ if onHead \? jobsRun == (\d+) else readOnHead \}`).FindSubmatch(source)
 	if rehearsed == nil || string(rehearsed[1]) != strconv.Itoa(len(jobs)) {
 		t.Errorf("procedure.sysml holds a rehearsal to %s jobs, the release workflow has %d", rehearsed, len(jobs))
 	}
@@ -224,14 +224,14 @@ func TestRelease0140RecordViolations(t *testing.T) {
 	}
 }
 
-// Evidence read on an earlier commit decides nothing for the head: a rehearsal that
-// was green there no longer holds, and neither does a suite or a pull-request check.
+// Evidence read on an earlier commit decides nothing for the head: a suite, a rehearsal
+// or a pull-request check is undecided again whether it passed there, failed or was never read.
 func TestReleaseProcedureEvidenceOffTheHeadDoesNotHold(t *testing.T) {
 	const moved = `package Moved {
 	private import ReleaseProcedure::*;
 	part release : ReleaseRecord {
 		attribute :>> head = "new";
-		part :>> localGate { attribute :>> checkedHead = "old"; attribute :>> raceSuiteGreen = true; }
+		part :>> localGate { attribute :>> checkedHead = "old"; attribute :>> raceSuiteGreen = true; attribute :>> lintClean = false; }
 		part :>> rehearsal { attribute :>> rehearsedHead = "old"; attribute :>> jobsRun = 30; attribute :>> jobsFailed = 0; }
 		part :>> pullRequest { attribute :>> pullRequestHead = "old"; attribute :>> checksFailed = 0; }
 	}
@@ -241,12 +241,17 @@ func TestReleaseProcedureEvidenceOffTheHeadDoesNotHold(t *testing.T) {
 		t.Fatal(err)
 	}
 	verdicts := releaseVerdicts(t, "Moved::release", releaseProcedureModel, path)
-	for _, name := range []string{
-		"localGate.raceSuite", "rehearsal.everyJobRan", "rehearsal.everyJobGreen", "pullRequest.checksGreen",
-		"localGateOnHead", "rehearsalOnHead", "pullRequestOnHead",
-	} {
+	for _, name := range []string{"localGateOnHead", "rehearsalOnHead", "pullRequestOnHead"} {
 		if verdicts[name] != "violated" {
-			t.Errorf("%s is %q on evidence read before the head moved, want violated", name, verdicts[name])
+			t.Errorf("%s is %q with the evidence read before the head moved, want violated", name, verdicts[name])
+		}
+	}
+	for _, name := range []string{
+		"localGate.raceSuite", "localGate.lint", "localGate.wasmGate",
+		"rehearsal.everyJobRan", "rehearsal.everyJobGreen", "pullRequest.checksGreen",
+	} {
+		if verdicts[name] != "undecided" {
+			t.Errorf("%s is %q on evidence read before the head moved, want undecided", name, verdicts[name])
 		}
 	}
 }
