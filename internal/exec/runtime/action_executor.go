@@ -1321,7 +1321,7 @@ func (e *ActionExecutor) acceptMatch(frame *actionFrame, accept lower.Accept, us
 			if !e.ctx.messageMatches(m, accept.SignalType, accept.Scope) {
 				return false
 			}
-		} else if !ec.carriesEvent(m, accept.SubsetsEvent) {
+		} else if !ec.carriesEvent(m, treeOf(frame.graph.Exprs, accept.SubsetsID)) {
 			return false
 		}
 		holder, port, err := ec.viaHolder(accept.ViaPort, accept.ViaSelf, e.self)
@@ -3161,7 +3161,7 @@ func (e *ActionExecutor) awaitTrigger(token *Token, accept lower.Accept) (bool, 
 func (e *ActionExecutor) awaitSignal(token *Token, accept lower.Accept, usage *ast.Usage) (*Value, bool, error) {
 	want := accept.SignalType.Qualified()
 	if want == "" {
-		want = lower.FeaturePath(accept.SubsetsEvent)
+		want = lower.FeaturePath(treeOf(token.frame.graph.Exprs, accept.SubsetsID))
 	}
 	matches, failed := e.acceptMatch(token.frame, accept, usage)
 	msg, taken := e.ctx.takeAcceptable(matches)
