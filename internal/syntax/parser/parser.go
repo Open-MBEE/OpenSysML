@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"unicode/utf8"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 
@@ -43,6 +44,10 @@ type Parser struct {
 	// intended but is not well-formed SysML, such as a reserved keyword written
 	// as a declaration name.
 	Warnings []Diagnostic
+
+	// lexerErrors found during lookahead survive backtracking but do not count
+	// as grammar failures for the active speculative parses.
+	lexerErrors []Diagnostic
 
 	// undefinedOps are the `~` operator expressions the parse built, in source
 	// order; ParseFile hands them to the root.
@@ -216,15 +221,19 @@ func New(sf *source.SourceFile) *Parser {
 	return &Parser{src: sf, lx: NewScanner(sf), buf: make([]lexer.Token, 0, min(sf.Len()/5+1, 2*tokenWindow))}
 }
 
-// fill ensures buf holds the token n positions ahead of the cursor (pulling
-// from the lexer, skipping trivia and recording the notes and comments among
-// it). The final EOF token is sticky (re-returned).
+// fill buffers the token n positions ahead, skipping trivia and lexer errors
+// while recording notes, comments, and diagnostics. The final EOF is sticky.
 func (p *Parser) fill(n int) {
 	p.compact()
 	for len(p.buf) <= p.pos-p.base+n && !p.halted {
 		tok := p.lx.Next()
 		var comments []source.Span
-		for tok.IsTrivia() || tok.Kind == lexer.RegularComment {
+		for tok.IsTrivia() || tok.Kind == lexer.RegularComment || tok.Kind == lexer.Error {
+			if tok.Kind == lexer.Error {
+				p.reportLexerError(tok.Span)
+				tok = p.lx.Next()
+				continue
+			}
 			if tr, ok := triviaOf(tok); ok {
 				p.triv = append(p.triv, tr)
 				if p.checkpoints > 0 {
@@ -257,6 +266,24 @@ func (p *Parser) fill(n int) {
 			return
 		}
 	}
+}
+
+// reportLexerError names the first character of a coalesced error token.
+func (p *Parser) reportLexerError(sp source.Span) {
+	raw := p.src.Bytes()[sp.Offset:sp.End()]
+	r, size := utf8.DecodeRune(raw)
+	var msg string
+	if r == utf8.RuneError && size == 1 {
+		msg = fmt.Sprintf("invalid UTF-8 byte 0x%02X", raw[0])
+	} else {
+		msg = fmt.Sprintf("unexpected character %U", r)
+	}
+	d := Diagnostic{Span: sp, Message: msg}
+	if p.checkpoints > 0 {
+		p.lexerErrors = append(p.lexerErrors, d)
+		return
+	}
+	p.Diagnostics = append(p.Diagnostics, d)
 }
 
 // reportUnterminated reports a string or unrestricted name the file never
@@ -921,5 +948,7 @@ func (p *Parser) release() {
 	p.checkpoints--
 	if p.checkpoints == 0 {
 		p.trivLog = p.trivLog[:0]
+		p.Diagnostics = append(p.Diagnostics, p.lexerErrors...)
+		p.lexerErrors = nil
 	}
 }

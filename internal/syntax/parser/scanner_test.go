@@ -99,6 +99,7 @@ func TestOtherLanguageKeywordReadsAsName(t *testing.T) {
 		keyword     bool // the word is read as a keyword
 	}{
 		{"a.sysml", "step s;", true},
+		{"a.sysml", "step\u00a0s;", true},
 		{"a.sysml", "step <s> step;", true},
 		{"a.sysml", "step <s>;", true},
 		{"a.sysml", "step <s> x := 1;", true},

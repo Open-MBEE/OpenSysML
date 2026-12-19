@@ -1,0 +1,1 @@
+- **Report unexpected characters by Unicode code point.** The parser still rejects characters such as a no-break space (`U+00A0`), but skips them during recovery so they do not cause misleading declaration or transition errors.
