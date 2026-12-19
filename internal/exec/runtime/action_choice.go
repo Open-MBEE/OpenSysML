@@ -367,7 +367,7 @@ func (e *ActionExecutor) noteTokenOrder(step int, order stepOrder, schedule *tok
 		alts = make([]string, len(tokens))
 		fps = make([]lower.Footprint, len(tokens))
 		for i, t := range tokens {
-			alts[i] = TokenLabel(t.ID, t.Node())
+			alts[i] = tokenLabel(t.ID, t.label())
 			fps[i] = standing(e, t)
 			if t.ID == first {
 				taken = i
@@ -395,7 +395,7 @@ func (e *ActionExecutor) labeledFootprints(labels []string, able []Token) []lowe
 	for i, label := range labels {
 		fps[i] = unknownFootprint()
 		for _, t := range able {
-			if TokenLabel(t.ID, t.Node()) == label {
+			if tokenLabel(t.ID, t.label()) == label {
 				fps[i] = standing(e, t)
 				break
 			}
@@ -485,15 +485,15 @@ func branchName(graph *lower.ActionGraph, successors []lower.ActionEdge, pos int
 	return BranchLabelOf(pos, graph, successors[pos].TargetID)
 }
 
-// TokenLabel names a token as a choice line does: its ID at the node it sits at.
-func TokenLabel(id int64, node ast.Node) string {
-	return fmt.Sprintf("%d@%s", id, lower.NodeLabel(node))
+// tokenLabel names a token as a choice line does: its ID at the label of the node it sits at.
+func tokenLabel(id int64, label string) string {
+	return fmt.Sprintf("%d@%s", id, label)
 }
 
-// BranchLabel names a decision's succession as a choice line does: its declared
-// position, counted from 1, and its target.
-func BranchLabel(pos int, target ast.Node) string {
-	return fmt.Sprintf("%d->%s", pos+1, lower.NodeLabel(target))
+// BranchLabelOf names a decision's succession as a choice line does: its declared
+// position, counted from 1, and the label of the target behind target in graph.
+func BranchLabelOf(pos int, graph *lower.ActionGraph, target program.NodeID) string {
+	return fmt.Sprintf("%d->%s", pos+1, graph.TraceLabel(target))
 }
 
 // decisionFile is the file the flow frame performs was declared in.
