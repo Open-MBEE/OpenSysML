@@ -303,7 +303,7 @@ func otherEndTree(binding lower.PinBinding, exprs, ends *lower.ExprTable) ast.No
 
 // pinText renders the bound end as written: the node path and the pin.
 func (b boundEnd) pinText() string {
-	text := ActionNodeName(b.Node)
+	text := ActionNodeName(b.flow.Provenance.Node(b.NodeID))
 	for _, node := range b.Path {
 		text += "." + ActionNodeName(node)
 	}
@@ -1627,8 +1627,8 @@ func pinSymbol(end boundEnd) *symbols.Symbol {
 			return sym
 		}
 	}
-	if holder.Node() != end.Node {
-		holder = holder.ChildFor(end.Node)
+	if node := end.flow.Provenance.Node(end.NodeID); holder.Node() != node {
+		holder = holder.ChildFor(node)
 	}
 	for _, node := range end.Path {
 		if holder == nil {
@@ -1962,7 +1962,7 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 	root := perf
 	for anc := perf; anc.parent != nil; anc = anc.parent {
 		for _, binding := range anc.flow.Bindings {
-			if binding.Node == anc.decl() && slices.Equal(binding.Path, path) {
+			if anc.flow.Provenance.Node(binding.NodeID) == anc.decl() && slices.Equal(binding.Path, path) {
 				at = append(at, boundEnd{PinBinding: binding, at: anc, flow: anc.flow, exprs: anc.flow.Exprs, ends: anc.flow.Ends})
 			}
 		}
@@ -1971,7 +1971,7 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 	}
 	// The performer's bindings through the performed feature hold as the root's own.
 	for _, binding := range e.through {
-		if len(path) > 0 && binding.Node == path[0] && slices.Equal(binding.Path, path[1:]) {
+		if len(path) > 0 && root.graph.Provenance.Node(binding.NodeID) == path[0] && slices.Equal(binding.Path, path[1:]) {
 			at = append(at, boundEnd{PinBinding: binding.PinBinding, at: root, flow: root.graph, on: binding.on, exprs: e.ctx.model.exprs, ends: e.ctx.model.exprs})
 		}
 	}

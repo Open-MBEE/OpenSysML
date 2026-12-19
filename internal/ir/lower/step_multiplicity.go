@@ -645,7 +645,7 @@ func (g *ActionGraph) checkRepeatedPins(node ast.Node, model *semantics.Model) e
 }
 
 func bindingTouchesNode(binding PinBinding, node ast.Node) bool {
-	if binding.Node == node || binding.otherNode == node {
+	if binding.node == node || binding.otherNode == node {
 		return true
 	}
 	for _, path := range [][]ast.Node{binding.Path, binding.OtherPath} {
@@ -662,7 +662,7 @@ func bindingTouchesNode(binding PinBinding, node ast.Node) bool {
 // executor honors per performance: `pin = e` written at the node itself with the
 // other end an expression rather than another node's pin.
 func (g *ActionGraph) supportedRepeatedBinding(node ast.Node, binding PinBinding) bool {
-	if binding.Node != node || len(binding.Path) != 0 || binding.otherNode != nil {
+	if binding.node != node || len(binding.Path) != 0 || binding.otherNode != nil {
 		return false
 	}
 	for _, step := range binding.OtherPath {

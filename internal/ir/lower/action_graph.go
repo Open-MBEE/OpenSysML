@@ -891,7 +891,7 @@ func (f Feature) Output() bool {
 // PinBinding is a binding connector with an end at a pin of a node, or of the node its path
 // reaches under that one (`leg.inner.v`: node leg, path [inner], pin v); the Other fields are its other end.
 type PinBinding struct {
-	Node  ast.Node
+	node  ast.Node
 	Path  []ast.Node
 	Pin   string
 	other ast.Node
@@ -1827,7 +1827,7 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 			return nil, err
 		}
 		binding := PinBinding{
-			Node:      node,
+			node:      node,
 			Path:      path,
 			Pin:       pin,
 			other:     other,
@@ -2330,7 +2330,7 @@ func valueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) (PinB
 	if pin.Direction == ast.DirNone && !pin.IsResult || pin.Value == nil || len(endSegments(pin.Value)) == 0 {
 		return PinBinding{}, false
 	}
-	binding := PinBinding{Node: node, Pin: name, other: pin.Value, Scope: scope, Decl: pin, FromValue: true}
+	binding := PinBinding{node: node, Pin: name, other: pin.Value, Scope: scope, Decl: pin, FromValue: true}
 	if chain, feature, ok := assignTarget(pin.Value); ok {
 		binding.OtherChain, binding.OtherFeature = chain, feature
 		return binding, true

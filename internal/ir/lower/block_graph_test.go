@@ -381,7 +381,7 @@ func TestBlockBindingsAndFlowsAtItsNodesPinsAreLoweredIntoItsFlow(t *testing.T) 
 		t.Fatalf("block flow holds %d action nodes, want dbl and acc: %#v", len(actions), actions)
 	}
 	dbl, acc := actions[0], actions[1]
-	if len(flow.Bindings) != 1 || flow.Bindings[0].Node != dbl || flow.Bindings[0].Pin != "a" {
+	if len(flow.Bindings) != 1 || flow.Bindings[0].node != dbl || flow.Bindings[0].Pin != "a" {
 		t.Errorf("block flow lowered bindings %#v, want the one at dbl.a", flow.Bindings)
 	}
 	flows := flow.at(dbl).flows

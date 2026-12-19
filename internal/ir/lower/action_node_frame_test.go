@@ -121,10 +121,10 @@ func TestActionBindingAtANodePin(t *testing.T) {
 	}
 	for i, w := range want {
 		got := graph.Bindings[i]
-		if got.Node != w.node || got.Pin != w.pin || FeaturePath(got.other) != w.other ||
+		if got.node != w.node || got.Pin != w.pin || FeaturePath(got.other) != w.other ||
 			got.otherNode != w.otherNode || got.OtherPin != w.otherPin {
 			t.Errorf("binding %d = %s.%s = %s (other node %v.%s), want %s = %s (other node %v.%s)",
-				i, getNodeName(got.Node), got.Pin, FeaturePath(got.other), got.otherNode, got.OtherPin,
+				i, getNodeName(got.node), got.Pin, FeaturePath(got.other), got.otherNode, got.OtherPin,
 				w.pin, w.other, w.otherNode, w.otherPin)
 		}
 		if got.Decl == nil {
@@ -258,9 +258,9 @@ func TestActionBindingAtANestedNodePin(t *testing.T) {
 	}
 	for i, w := range want {
 		got := graph.Bindings[i]
-		if got.Node != leg || !slices.Equal(got.Path, w.path) || got.Pin != w.pin || FeaturePath(got.other) != w.other {
+		if got.node != leg || !slices.Equal(got.Path, w.path) || got.Pin != w.pin || FeaturePath(got.other) != w.other {
 			t.Errorf("binding %d = %s.%v.%s = %s, want leg.%v.%s = %s",
-				i, getNodeName(got.Node), got.Path, got.Pin, FeaturePath(got.other), w.path, w.pin, w.other)
+				i, getNodeName(got.node), got.Path, got.Pin, FeaturePath(got.other), w.path, w.pin, w.other)
 		}
 		if w.otherPath == nil {
 			if got.otherNode != nil {
