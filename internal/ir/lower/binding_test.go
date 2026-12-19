@@ -194,7 +194,7 @@ func TestBindingThroughEndsReRootsEndPaths(t *testing.T) {
 	if !ok || through.Ends[0].Path != "s.src.voltage" || through.Ends[1].Path != "k.dst.voltage" {
 		t.Errorf("bind a.voltage = b.voltage through the ends = %q = %q (%v), want s.src.voltage = k.dst.voltage", through.Ends[0].Path, through.Ends[1].Path, ok)
 	}
-	if through.Decl != bindings[0].Decl || through.Scope != bindings[0].Scope {
+	if through.decl != bindings[0].decl || through.Scope != bindings[0].Scope {
 		t.Errorf("the rewritten binding lost its declaration or scope")
 	}
 	if bindings[0].Ends[0].Path != "a.voltage" {
@@ -272,10 +272,10 @@ func TestEndValueBindingsLowerEndBodyValues(t *testing.T) {
 			t.Errorf("binding %d = %q = expr %T default %v, want %q = its value expression, default %v",
 				i, got.Ends[0].Path, got.Ends[1].expr, got.Ends[1].Default, want.path, want.defaults)
 		}
-		if got.Decl == nil || got.Decl.Value != got.Ends[1].expr {
-			t.Errorf("binding %d is declared by %v, want the end's attribute", i, got.Decl)
+		if got.decl == nil || got.decl.Value != got.Ends[1].expr {
+			t.Errorf("binding %d is declared by %v, want the end's attribute", i, got.decl)
 		}
-		if got.Origin.Doc != "ends.sysml" || got.Origin.Span != got.Decl.Span() || got.Origin.Kind != "binding" {
+		if got.Origin.Doc != "ends.sysml" || got.Origin.Span != got.decl.Span() || got.Origin.Kind != "binding" {
 			t.Errorf("binding %d origin = %#v, want the end attribute's document, span and kind binding", i, got.Origin)
 		}
 	}

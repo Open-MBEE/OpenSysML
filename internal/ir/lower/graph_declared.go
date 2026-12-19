@@ -402,4 +402,4 @@ func (e ActionEdge) GuardedFalse() bool {
 }
 
 // Declared is the connector the binding was lowered from.
-func (b Binding) Declared() ast.Node { return b.Decl }
+func (b Binding) Declared() *ast.Usage { return b.decl }

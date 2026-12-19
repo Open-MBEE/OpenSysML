@@ -449,7 +449,7 @@ func boundEndsOf(binding lower.Binding) boundEnds {
 		}
 		paths[i] += end.Path
 	}
-	return boundEnds{decl: binding.Decl, ends: strings.Join(paths, "\x00")}
+	return boundEnds{decl: binding.Declared(), ends: strings.Join(paths, "\x00")}
 }
 
 // bindingVerdicts checks every constraining binding the object's types carry: one the
@@ -459,7 +459,7 @@ func (ctx *Context) bindingVerdicts(obj *validatedObject) []ObjectVerdict {
 	seen := map[boundEnds]bool{}
 	for _, typ := range obj.inst.types() {
 		for _, binding := range ctx.objectBindings(typ) {
-			if binding.Decl == nil || ctx.bindingLinksNothing(binding) {
+			if binding.Declared() == nil || ctx.bindingLinksNothing(binding) {
 				continue
 			}
 			key := boundEndsOf(binding)
@@ -467,7 +467,7 @@ func (ctx *Context) bindingVerdicts(obj *validatedObject) []ObjectVerdict {
 				continue
 			}
 			seen[key] = true
-			sym := memberSymbol(binding.Scope, binding.Decl)
+			sym := memberSymbol(binding.Scope, binding.Declared())
 			// The library spells a check's assertion `binding result = trueValue`
 			// (Performances::trueEvaluations); the verdict on the check itself decides it.
 			if ctx.libraryDeclared(binding.Scope.Owner()) && bindsResult(binding) {

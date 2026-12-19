@@ -14,7 +14,7 @@ import (
 type Binding struct {
 	Ends  [2]BindingEnd
 	Scope *symbols.Scope
-	Decl  *ast.Usage
+	decl  *ast.Usage
 	// Origin is where the connector was written, Kind "binding"; it has no Path.
 	Origin program.Origin
 	// Multiplicity is the connector's own as written (`binding [1] bind …`), nil when none.
@@ -143,7 +143,7 @@ func lowerBinding(u *ast.Usage, scope *symbols.Scope) (Binding, bool) {
 			ends[i].expr, ends[i].index = end.AttachedSelection(), index
 		}
 	}
-	return Binding{Ends: ends, Scope: scope, Decl: u, Origin: bindingOrigin(u, scope), Multiplicity: u.Multiplicity}, true
+	return Binding{Ends: ends, Scope: scope, decl: u, Origin: bindingOrigin(u, scope), Multiplicity: u.Multiplicity}, true
 }
 
 // LinksNothing reports a binding with an end or connector multiplicity of [0],
@@ -192,7 +192,7 @@ func EndValueBindings(decl ast.Node, scope *symbols.Scope) []Binding {
 					{Path: endName + "." + name, expr: u.Value},
 					{expr: u.Value, Default: u.ValueIsDefault},
 				},
-				Scope: endScope, Decl: u, Origin: bindingOrigin(u, endScope),
+				Scope: endScope, decl: u, Origin: bindingOrigin(u, endScope),
 			})
 		}
 	}
