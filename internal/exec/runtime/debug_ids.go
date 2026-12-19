@@ -68,9 +68,9 @@ func (e *StateExecutor) FiredEntry(f FiredTransition) *lower.EntryTransition {
 	return nil
 }
 
-// Name is ActionNodeName of the node the reference names.
+// Name is the name a message calls the node the reference names by, as its flow records it.
 func (r NodeRef) Name() string {
-	return ActionNodeName(r.Node())
+	return r.Graph.NodeName(r.ID)
 }
 
 // FlowNode is the reference as the lowered graphs name a node.
@@ -101,6 +101,9 @@ func (t Token) At() NodeRef {
 
 // NodeName is ActionNodeName of the declaration the token stands at.
 func (t Token) NodeName() string {
+	if at := t.At(); at.Graph != nil {
+		return at.Name()
+	}
 	return ActionNodeName(t.Node())
 }
 

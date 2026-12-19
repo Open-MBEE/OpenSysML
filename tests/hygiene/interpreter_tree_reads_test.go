@@ -30,11 +30,13 @@ type interpreterTreeReads struct {
 	Files int
 	// Lookups are the reads of a field or method of lowering that hand out a tree node.
 	Lookups int
+	// Held are the expressions whose value is, or directly holds, a tree node.
+	Held int
 }
 
 // pinnedInterpreterTreeReads is the measure at this commit; it may only fall, and the
 // document below states it.
-var pinnedInterpreterTreeReads = interpreterTreeReads{References: 1502, Files: 121, Lookups: 202}
+var pinnedInterpreterTreeReads = interpreterTreeReads{References: 1502, Files: 121, Lookups: 200, Held: 3991}
 
 const interpreterTreeReadsDocument = "docs/internals/execution-ir-design.md"
 
@@ -43,15 +45,15 @@ const interpreterTreeReadsDocument = "docs/internals/execution-ir-design.md"
 func TestInterpreterTreeReadsOnlyFall(t *testing.T) {
 	got := measureInterpreterTreeReads(t)
 	want := pinnedInterpreterTreeReads
-	if got.References > want.References || got.Files > want.Files || got.Lookups > want.Lookups {
+	if got.References > want.References || got.Files > want.Files || got.Lookups > want.Lookups || got.Held > want.Held {
 		t.Fatalf("the interpreter reads more of the syntax tree: %+v, pinned %+v; read the lowered record's closed fields instead", got, want)
 	}
 	if got != want {
 		t.Fatalf("the interpreter reads less of the syntax tree: %+v, pinned %+v; lower pinnedInterpreterTreeReads and the figures in %s",
 			got, want, interpreterTreeReadsDocument)
 	}
-	sentence := fmt.Sprintf("%s references to the tree in %d production files and %d reads of a tree node from lowering",
-		thousands(want.References), want.Files, want.Lookups)
+	sentence := fmt.Sprintf("%s references to the tree in %d production files, %d reads of a tree node from lowering and %s expressions holding one",
+		thousands(want.References), want.Files, want.Lookups, thousands(want.Held))
 	if !strings.Contains(strings.Join(strings.Fields(readRepoFile(t, interpreterTreeReadsDocument)), " "), sentence) {
 		t.Errorf("%s does not state the pinned measure: %q", interpreterTreeReadsDocument, sentence)
 	}
@@ -87,7 +89,11 @@ func measureInterpreterTreeReads(t *testing.T) interpreterTreeReads {
 		}
 		return os.Open(export)
 	}
-	info := &types.Info{Uses: map[*ast.Ident]types.Object{}, Selections: map[*ast.SelectorExpr]*types.Selection{}}
+	info := &types.Info{
+		Uses:       map[*ast.Ident]types.Object{},
+		Selections: map[*ast.SelectorExpr]*types.Selection{},
+		Types:      map[ast.Expr]types.TypeAndValue{},
+	}
 	config := types.Config{Importer: importer.ForCompiler(fset, "gc", lookup)}
 	if _, err := config.Check(interpreterPackage, fset, files, info); err != nil {
 		t.Fatalf("type-check %s: %v", interpreterPackage, err)
@@ -114,6 +120,11 @@ func measureInterpreterTreeReads(t *testing.T) interpreterTreeReads {
 		}
 		if handsOutTree(handed) {
 			reads.Lookups++
+		}
+	}
+	for _, expression := range info.Types {
+		if expression.IsValue() && handsOutTree(expression.Type) {
+			reads.Held++
 		}
 	}
 	return reads

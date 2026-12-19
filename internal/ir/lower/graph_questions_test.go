@@ -60,6 +60,9 @@ func TestGraphQuestionsAnswerByID(t *testing.T) {
 			continue
 		}
 		seen[label] = true
+		if name := graph.NodeName(id); name != label {
+			t.Errorf("%s: named %q", label, name)
+		}
 		if got := (answer{graph.FormOf(id), graph.StepOf(id), graph.Invokes(id)}); got != w {
 			t.Errorf("%s: %+v, want %+v", label, got, w)
 		}
@@ -73,6 +76,9 @@ func TestGraphQuestionsAnswerByID(t *testing.T) {
 	var none program.NodeID
 	if graph.FormOf(none) != FormOther || graph.Invokes(none) || graph.TraceLabel(none) != "nil" || graph.ExpressionOf(none) != 0 {
 		t.Errorf("the zero id answers for a node")
+	}
+	if graph.NodeName(none) != "" || graph.NodeName(program.NodeID(len(graph.Origins))) != "" {
+		t.Errorf("an id of no node has a name")
 	}
 	if graph.StepOf(none) != StepRefused || graph.StepRefusal(none) != "unsupported node type: <nil>" {
 		t.Errorf("the zero id has step %d, refused as %q", graph.StepOf(none), graph.StepRefusal(none))

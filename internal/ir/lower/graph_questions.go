@@ -169,6 +169,14 @@ func (g *ActionGraph) ExpressionOf(id program.NodeID) program.ExprID {
 	return 0
 }
 
+// NodeName is the name a message calls the node behind id by, "" when it has none.
+func (g *ActionGraph) NodeName(id program.NodeID) string {
+	if g == nil || int(id) >= len(g.Origins) {
+		return ""
+	}
+	return g.Origins[id].Name
+}
+
 // TraceLabel names the node behind id as a trace names it: by its name, else by what it does.
 func (g *ActionGraph) TraceLabel(id program.NodeID) string {
 	return traceLabel(g.Provenance.Node(id))
