@@ -208,7 +208,7 @@ to move into lowering.
 
 | reference | need | class | replacement |
 |---|---|---|---|
-| `ActionGraph.Nodes/Initial/Finals`, `ActionEdge.Source/Target`, `ObjectFlow.Target`, `Effect.Target`, `Subflows`, `BlockNodes`, `PinBinding.Path/OtherPath` | traverse, compare, key | id | `NodeID`; paths become `[]NodeID` |
+| `ActionGraph.Nodes/Initial/Finals`, `ActionEdge.Source/Target`, `ObjectFlow.Target`, `Effect.Target`, `Subflows`, `BlockNodes`, `PinBinding.Path/OtherPath` | traverse, compare, key | id | `NodeID`; a path becomes `[]FlowNode`, each step named in the nested flow it is a node of |
 | `StateGraph.States/Pseudostates/Terminates/TopRegions/Machine/Initial`, every `map[*ast.StateNode]`, `map[*ast.StateRegion]`, `map[*ast.PseudostateNode]` | traverse, compare, key | id | `StateID`, `RegionID`, `PseudoID`, dense slices indexed by id |
 | `Transition.Source/Target`, `EntryTransition.Target`, `ForkPlan.Branches`, `JoinPlan.Regions` | route between vertices | id | `VertexRef{Kind, Index}` |
 | node kind checks (`node.(*ast.InitialNode)`, `*ast.DecisionNode`, `*ast.ForkNode`, …) in runtime, smt, grpc, lsp | dispatch on kind | id | `NodeKind` enum on the node record |
@@ -819,7 +819,7 @@ A field that holds a node of the tree where the closed form writes what the node
 succession's declaration beside its ids, a statement's expression beside its `ExprID`) is a
 syntax handle. A handle nothing outside `lower` reads is unexported, so it is lowering's working
 state and the compiler refuses a new reader; one still read is listed in `treeHandlesRead`
-(`lower/closed_fields_test.go`), which only shrinks: 24 of the 90 handles are listed. A record
+(`lower/closed_fields_test.go`), which only shrinks: 22 of the 90 handles are listed. A record
 whose handles are all unexported is one the runtime runs from closed fields alone; a
 succession (`ActionEdge`) is the first, its guard and the scope it reads in found by `GuardID`
 in the flow's expression table. Where a handle is asked only what kind of

@@ -133,10 +133,10 @@ func (b PinBinding) Declared() *ast.Usage { return b.Decl }
 
 // PathDecls are the declarations Path steps through into nested flows, which
 // this graph does not number.
-func (b PinBinding) PathDecls() []ast.Node { return b.Path }
+func (b PinBinding) PathDecls() []ast.Node { return b.path }
 
 // OtherPathDecls are the declarations OtherPath steps through into nested flows.
-func (b PinBinding) OtherPathDecls() []ast.Node { return b.OtherPath }
+func (b PinBinding) OtherPathDecls() []ast.Node { return b.otherPath }
 
 // Gated reports whether a succession flow gates the succession.
 func (e ActionEdge) Gated() bool { return e.gate != nil }

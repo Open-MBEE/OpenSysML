@@ -48,7 +48,28 @@ func (g *ActionGraph) stampIDs() {
 // withBindingIDs returns binding with the ids of the nodes its two ends name.
 func (g *ActionGraph) withBindingIDs(binding PinBinding) PinBinding {
 	binding.NodeID, binding.OtherNodeID = g.ids[binding.node], g.ids[binding.otherNode]
+	binding.PathNodes = g.pathNodes(binding.node, binding.path)
+	binding.OtherPathNodes = g.pathNodes(binding.otherNode, binding.otherPath)
 	return binding
+}
+
+// pathNodes names the steps of a path under node, a node of the graph, each in the nested
+// flow it is a node of; a step no nested flow holds, and those after it, name none.
+func (g *ActionGraph) pathNodes(node ast.Node, path []ast.Node) []FlowNode {
+	if len(path) == 0 {
+		return nil
+	}
+	out := make([]FlowNode, len(path))
+	current, in := node, g
+	for i, step := range path {
+		next, flow := in.nestedNode(current, func(candidate ast.Node) bool { return candidate == step })
+		if flow == nil {
+			break
+		}
+		out[i] = FlowNode{Graph: flow, ID: flow.ids[step]}
+		current, in = next, flow
+	}
+	return out
 }
 
 // ends is the table of the graph's binding ends at a node's pin, nil for a graph with no table.

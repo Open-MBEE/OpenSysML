@@ -258,9 +258,23 @@ func TestActionBindingAtANestedNodePin(t *testing.T) {
 	}
 	for i, w := range want {
 		got := graph.Bindings[i]
-		if got.node != leg || !slices.Equal(got.Path, w.path) || got.Pin != w.pin || FeaturePath(got.other) != w.other {
+		if got.node != leg || !slices.Equal(got.path, w.path) || got.Pin != w.pin || FeaturePath(got.other) != w.other {
 			t.Errorf("binding %d = %s.%v.%s = %s, want leg.%v.%s = %s",
-				i, getNodeName(got.node), got.Path, got.Pin, FeaturePath(got.other), w.path, w.pin, w.other)
+				i, getNodeName(got.node), got.path, got.Pin, FeaturePath(got.other), w.path, w.pin, w.other)
+		}
+		// Each step of a path is named in the flow leg owns, where it is a node.
+		inLeg := func(path []ast.Node) []FlowNode {
+			var nodes []FlowNode
+			for _, step := range path {
+				nodes = append(nodes, FlowNode{Graph: sub.Graph, ID: sub.Graph.ids[step]})
+			}
+			return nodes
+		}
+		if !slices.Equal(got.PathNodes, inLeg(w.path)) || got.PathNodes[0].ID == 0 {
+			t.Errorf("binding %d steps through %v, want %v", i, got.PathNodes, inLeg(w.path))
+		}
+		if !slices.Equal(got.OtherPathNodes, inLeg(w.otherPath)) {
+			t.Errorf("binding %d other end steps through %v, want %v", i, got.OtherPathNodes, inLeg(w.otherPath))
 		}
 		if w.otherPath == nil {
 			if got.otherNode != nil {
@@ -268,8 +282,11 @@ func TestActionBindingAtANestedNodePin(t *testing.T) {
 			}
 			continue
 		}
-		if got.otherNode != leg || !slices.Equal(got.OtherPath, w.otherPath) || got.OtherPin != w.otherPin {
-			t.Errorf("binding %d other end = %v.%v.%s, want leg.%v.%s", i, got.otherNode, got.OtherPath, got.OtherPin, w.otherPath, w.otherPin)
+		if got.otherNode != leg || !slices.Equal(got.otherPath, w.otherPath) || got.OtherPin != w.otherPin {
+			t.Errorf("binding %d other end = %v.%v.%s, want leg.%v.%s", i, got.otherNode, got.otherPath, got.OtherPin, w.otherPath, w.otherPin)
+		}
+		if got.OtherPathNodes[0].ID == 0 {
+			t.Errorf("binding %d other end steps through a node its flow does not number", i)
 		}
 	}
 }

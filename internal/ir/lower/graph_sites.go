@@ -159,10 +159,10 @@ func (b PinBinding) At() Extent {
 func (b PinBinding) OtherAt() Extent { return extentOf(b.other) }
 
 // PathNames are the names of the nodes the binding's own end steps through.
-func (b PinBinding) PathNames() []string { return siteNames(b.Path) }
+func (b PinBinding) PathNames() []string { return siteNames(b.path) }
 
 // OtherPathNames are the names of the nodes the binding's other end steps through.
-func (b PinBinding) OtherPathNames() []string { return siteNames(b.OtherPath) }
+func (b PinBinding) OtherPathNames() []string { return siteNames(b.otherPath) }
 
 // At is where the attribute was declared.
 func (a Attribute) At() Extent { return extentOf(a.Node) }

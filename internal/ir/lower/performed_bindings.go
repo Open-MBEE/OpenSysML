@@ -25,10 +25,10 @@ func PerformedPinBindings(graph *ActionGraph, prefix []string, bindings []Bindin
 			}
 			other := binding.Ends[1-i].expr
 			pinBinding := PinBinding{
-				node: node, Path: path, Pin: pin, other: other, Scope: binding.Scope, Decl: binding.Decl,
+				node: node, path: path, Pin: pin, other: other, Scope: binding.Scope, Decl: binding.Decl,
 			}
 			if otherSegments, ok := throughPrefix(endSegments(other), prefix); ok && len(otherSegments) >= 2 {
-				pinBinding.otherNode, pinBinding.OtherPath, pinBinding.OtherPin, err = pinPathOf(graph, nodes, other, otherSegments)
+				pinBinding.otherNode, pinBinding.otherPath, pinBinding.OtherPin, err = pinPathOf(graph, nodes, other, otherSegments)
 				if err != nil {
 					return nil, err
 				}
