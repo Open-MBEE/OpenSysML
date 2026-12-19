@@ -1416,7 +1416,7 @@ func (e *performances) streamFlow(
 	}
 	ongoing := e.flow.ongoing(frame, target)
 	if len(ongoing) == 0 {
-		pins, err := e.nodePins(graph, flow.Target)
+		pins, err := e.nodePins(graph, graph.Provenance.Node(flow.TargetID))
 		if err != nil {
 			return fmt.Errorf("%s: %w", flowDescription(flow), err)
 		}
