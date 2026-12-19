@@ -344,9 +344,8 @@ package ReleaseProcedure {
 		assert constraint onlyReleaseWork { featuresLandedAfterCut == 0 }
 	}
 
-	// Every suite here ran on `checkedHead`. Once that is not the release head, what was read
-	// there decides nothing: each constraint is undecided again, whatever it was.
-	// `readOnHead` is what such a constraint then asks for; no record values it.
+	// Every suite here ran on `checkedHead`. Off the release head each constraint is undecided
+	// again: it then asks for `readOnHead`, which no record values.
 	part def LocalGateEvidence {
 		attribute releaseHead : String;
 		attribute checkedHead : String;
