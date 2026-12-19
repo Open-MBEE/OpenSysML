@@ -697,18 +697,24 @@ func effectName(kind lower.EffectKind) string {
 }
 
 // uniqueLabels labels the nodes as traces do, suffixing a repeated name with the
-// node's position so every constructor of the node sort is distinct.
+// node's position, again where a name spells such a suffix, so every constructor is distinct.
 func uniqueLabels(nodes []Node) []string {
 	labels := make([]string, len(nodes))
-	count := make(map[string]int, len(nodes))
 	for i, node := range nodes {
 		labels[i] = nodeLabel(node)
-		count[labels[i]]++
 	}
-	for i, label := range labels {
-		if count[label] > 1 {
-			labels[i] = fmt.Sprintf("%s#%d", label, i)
+	for {
+		count := make(map[string]int, len(labels))
+		for _, label := range labels {
+			count[label]++
+		}
+		if len(count) == len(labels) {
+			return labels
+		}
+		for i, label := range labels {
+			if count[label] > 1 {
+				labels[i] = fmt.Sprintf("%s#%d", label, i)
+			}
 		}
 	}
-	return labels
 }
