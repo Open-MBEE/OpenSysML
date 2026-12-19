@@ -43,7 +43,7 @@ func (g *StateGraph) RegionDoc(id program.RegionID) string {
 func (g *StateGraph) TransitionDoc(t *Transition) string { return g.DocOf(t.Decl) }
 
 // EntryDoc is the document the entry transition was written in, the general's where inherited.
-func (g *StateGraph) EntryDoc(t *EntryTransition) string { return g.DocOf(t.Decl) }
+func (g *StateGraph) EntryDoc(t *EntryTransition) string { return g.DocOf(t.decl) }
 
 // Completing reports whether the state is the `done` vertex of the body naming it.
 func (g *StateGraph) Completing(id program.StateID) bool {
@@ -82,7 +82,7 @@ func (g *StateGraph) StartsBody(id program.StateID) bool {
 func (t *Transition) Declared() ast.Node { return t.Decl }
 
 // Declared is the declaration the entry transition was lowered from.
-func (t *EntryTransition) Declared() ast.Node { return t.Decl }
+func (t *EntryTransition) Declared() ast.Node { return t.decl }
 
 // Declared is the declaration the behavior was lowered from.
 func (b StateBehavior) Declared() ast.Node { return b.Node }

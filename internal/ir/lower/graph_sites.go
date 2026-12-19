@@ -180,7 +180,7 @@ func (b StateBehavior) NodeNames() []string { return siteNames(b.nodes) }
 func (t *Transition) At() Extent { return extentOf(t.Decl) }
 
 // At is where the entry transition was declared.
-func (t *EntryTransition) At() Extent { return extentOf(t.Decl) }
+func (t *EntryTransition) At() Extent { return extentOf(t.decl) }
 
 // SubsetsAt is where the event the accept's payload subsets was written.
 func (a Accept) SubsetsAt() Extent { return extentOf(a.subsets) }

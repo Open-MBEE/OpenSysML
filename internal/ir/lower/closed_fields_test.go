@@ -422,7 +422,7 @@ var closedFields = map[string]fieldDisposition{
 	"StateBehaviors.Entry":              fieldClosed,
 	"StateBehaviors.Do":                 fieldClosed,
 	"StateBehaviors.Exit":               fieldClosed,
-	"EntryTransition.Decl":              fieldTree,
+	"EntryTransition.decl":              fieldTree,
 	"EntryTransition.guard":             fieldTree,
 	"EntryTransition.GuardID":           fieldClosed,
 	"EntryTransition.target":            fieldTree,
@@ -508,7 +508,6 @@ var treeHandlesRead = map[string]bool{
 	"BindingEnd.Multiplicity": true,
 	"Hop.Anonymous":           true,
 	"ExprEntry.Tree":          true,
-	"EntryTransition.Decl":    true,
 }
 
 // A syntax handle is lowering's own: nothing outside the package may read one that

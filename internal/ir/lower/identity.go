@@ -211,8 +211,8 @@ func (g *StateGraph) assignIDs() {
 func (g *StateGraph) assignEntryOrigins() {
 	for _, transitions := range g.draft.EntryTransitions {
 		for _, entry := range transitions {
-			entry.Origin = program.Origin{Doc: g.DocOf(entry.Decl), Span: entry.Decl.Span(), Kind: "entry transition"}
-			if member, ok := entry.Decl.(*ast.TransitionMember); ok && member.Source != nil {
+			entry.Origin = program.Origin{Doc: g.DocOf(entry.decl), Span: entry.decl.Span(), Kind: "entry transition"}
+			if member, ok := entry.decl.(*ast.TransitionMember); ok && member.Source != nil {
 				entry.SourceText = EndpointText(member.Source)
 			}
 		}

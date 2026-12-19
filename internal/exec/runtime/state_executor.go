@@ -1393,7 +1393,7 @@ func (e *StateExecutor) FiredNodes(f FiredTransition) (decl, source, target, own
 		owner = e.graph.StateOf(f.Entry.Owner)
 	}
 	if i := f.Entry.Index - 1; i >= 0 && i < len(entries) {
-		decl = entries[i].Decl
+		decl = entries[i].Declared()
 	}
 	return decl, nil, e.vertexDecl(f.Target), owner
 }
@@ -5735,7 +5735,7 @@ func (e *StateExecutor) startIn(owner bodyRef) (program.StateID, error) {
 			if e.state == StateTerminated {
 				return 0, nil
 			}
-			if entry.Decl != nil {
+			if entry.Declared() != nil {
 				e.fired = append(e.fired, e.firedEntry(owner, i+1, entry))
 			}
 			return target, nil

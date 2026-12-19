@@ -11,9 +11,9 @@ import (
 // EntryTransition is a transition out of a body's entry action. Alternatives
 // are kept in declaration order, the order the guards are tried in.
 type EntryTransition struct {
-	// Decl is the member as written: a TransitionMember, a SuccessionEdge, a
+	// decl is the member as written: a TransitionMember, a SuccessionEdge, a
 	// succession usage or a `first start then s;` marker.
-	Decl ast.Node
+	decl ast.Node
 	// Guard is nil for an unconditional entry transition.
 	guard ast.Node
 	// GuardID is Guard in the table of the machine.
@@ -130,7 +130,7 @@ func (g *StateGraph) unconditionalEntryTarget(target ast.Node, seen map[*ast.Pse
 // addEntryTransition records a transition out of a body's entry action.
 func (g *StateGraph) addEntryTransition(owner ast.Node, transition *EntryTransition) {
 	g.draft.EntryTransitions[owner] = append(g.entriesIn(owner), transition)
-	g.recordDeclaredIn(transition.Decl, transition.Scope)
+	g.recordDeclaredIn(transition.decl, transition.Scope)
 	g.designateInitial(entryTransitionTarget(transition))
 }
 
@@ -201,7 +201,7 @@ func lowerEntryTransition(graph *StateGraph, member *ast.TransitionMember, owner
 		return err
 	}
 	entryScope := symbols.TriggerScope(scope, member)
-	entry := &EntryTransition{Decl: member, guard: member.Guard, Scope: entryScope}
+	entry := &EntryTransition{decl: member, guard: member.Guard, Scope: entryScope}
 	return addEntryTransitionTarget(graph, entry, target, entryOwner, scope)
 }
 

@@ -1753,7 +1753,7 @@ func (g *StateGraph) startsAt(decl, guard ast.Node, body transitionBody, source,
 	if err != nil || vertex == nil {
 		return false, err
 	}
-	entryTransition := &EntryTransition{Decl: decl, guard: guard, Scope: body.scope}
+	entryTransition := &EntryTransition{decl: decl, guard: guard, Scope: body.scope}
 	if effect != nil {
 		scope := symbols.TriggerScope(body.scope, effect)
 		if effects := transitionEffects(effect, scope, g.resolver, g.Exprs); len(effects) > 0 {
@@ -2120,7 +2120,7 @@ func collectSuccessionEdge(graph *StateGraph, n *ast.SuccessionEdge, body transi
 	// subaction names the state it starts in (SysML 7.19.3), the same as
 	// a named entry action with a succession out of it does.
 	if sourceVertex == nil && isEntrySubaction(n.SourceMember) && targetVertex != nil {
-		return addEntryTransitionTarget(graph, &EntryTransition{Decl: n, Scope: scope}, targetVertex, entryOwner, scope)
+		return addEntryTransitionTarget(graph, &EntryTransition{decl: n, Scope: scope}, targetVertex, entryOwner, scope)
 	}
 
 	if sourceVertex == nil {
@@ -2152,7 +2152,7 @@ func collectTransitionMember(graph *StateGraph, n *ast.TransitionMember, body tr
 			return err
 		}
 		entryScope := symbols.TriggerScope(scope, n)
-		entry := &EntryTransition{Decl: n, guard: n.Guard, Effect: transitionEffects(n, entryScope, graph.resolver, graph.Exprs), Scope: entryScope}
+		entry := &EntryTransition{decl: n, guard: n.Guard, Effect: transitionEffects(n, entryScope, graph.resolver, graph.Exprs), Scope: entryScope}
 		return addEntryTransitionTarget(graph, entry, target, entryOwner, scope)
 	}
 	// `transition initial then off;` out of the entry action names the
