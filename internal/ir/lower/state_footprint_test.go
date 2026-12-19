@@ -729,3 +729,40 @@ func TestTransitionFootprintsFollowInheritedBindings(t *testing.T) {
 		t.Fatalf("guard reads %v, want y and the x its inherited value is computed from", placeNames(fp.Reads))
 	}
 }
+
+// The steps of a transition's body name the body by the ID of its first step, a body of
+// another transition by its own, and a behavior that is no step of a body names none.
+func TestBodyStepsNameTheirBodyByItsFirstStep(t *testing.T) {
+	graph, err := ToStateGraph(stateUsageIn(t, `
+		package test {
+			state Machine {
+				attribute n : Integer = 0;
+				entry; then s;
+				state s { entry action { assign n := 1; } }
+				state u;
+				state v;
+				transition first s do action { assign n := 2; } then u {
+					assign n := 3;
+					assign n := 4;
+				}
+				transition first u then v {
+					assign n := 5;
+				}
+			}
+		}
+	`), nil)
+	if err != nil {
+		t.Fatalf("ToStateGraph: %v", err)
+	}
+	var got []program.BehaviorID
+	graph.eachBehavior(func(behavior *StateBehavior) {
+		if (behavior.block != nil) != (behavior.StepOf != 0) {
+			t.Errorf("behavior %d names body %d, a step of a body: %t", behavior.ID, behavior.StepOf, behavior.block != nil)
+		}
+		got = append(got, behavior.StepOf)
+	})
+	// The entry of s, the `do` effect, the two steps of the first body, the step of the second.
+	if want := []program.BehaviorID{0, 0, 3, 3, 5}; !slices.Equal(got, want) {
+		t.Errorf("the behaviors name the bodies %v, want %v", got, want)
+	}
+}

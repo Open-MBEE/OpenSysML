@@ -1140,7 +1140,7 @@ func (m *machineCloser) behavior(b StateBehavior) bir.Behavior {
 		Scope:        m.scope(b.Scope),
 		Owner:        bir.StateID(b.OwnerID),
 		Features:     m.features(m.in, m.g.BehaviorFeatures(b)),
-		Stepped:      b.Block != nil,
+		Stepped:      b.block != nil,
 		Ordered:      b.Ordered,
 	}
 	for i, node := range b.nodes {
@@ -1148,6 +1148,6 @@ func (m *machineCloser) behavior(b StateBehavior) bir.Behavior {
 			rec.NodeCounts = append(rec.NodeCounts, bir.NodeCount{Node: tableIndex(i + 1), Multiplicity: *m.multiplicity(mult, b.Scope)})
 		}
 	}
-	rec.Block = m.declared[b.Block]
+	rec.Block = m.declared[b.block]
 	return rec
 }

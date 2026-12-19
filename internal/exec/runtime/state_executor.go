@@ -5826,7 +5826,7 @@ func (e *StateExecutor) continueEntryRoute(fromName string, via program.PseudoID
 }
 
 func (e *StateExecutor) runEntryRouteEffects(effects []routeEffect) error {
-	var ended []ast.Node
+	var ended []program.BehaviorID
 	for i, effect := range effects {
 		if e.endedBefore(ended, effect.behavior) {
 			continue
@@ -5841,7 +5841,7 @@ func (e *StateExecutor) runEntryRouteEffects(effects []routeEffect) error {
 			return fmt.Errorf("entry route transition effect: %w", err)
 		}
 		if terminated {
-			ended = append(ended, effect.behavior.Block)
+			ended = append(ended, effect.behavior.StepOf)
 		}
 	}
 	return nil

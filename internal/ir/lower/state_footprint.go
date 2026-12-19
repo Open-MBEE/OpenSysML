@@ -3,6 +3,7 @@ package lower
 import (
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -91,12 +92,22 @@ func (g *StateGraph) eachBehavior(visit func(*StateBehavior)) {
 	}
 }
 
-// numberBehaviors gives each behavior of the sealed machine its ID, in eachBehavior's order.
+// numberBehaviors gives each behavior of the sealed machine its ID, in eachBehavior's
+// order, and each step of a transition's body the ID of that body's first step.
 func (g *StateGraph) numberBehaviors() {
+	// The steps of one body follow each other in a transition's effects.
+	var body ast.Node
+	var first program.BehaviorID
 	g.eachBehavior(func(behavior *StateBehavior) {
 		if behavior.ID == 0 {
 			g.behaviorCount++
 			behavior.ID = g.behaviorCount
+		}
+		if behavior.block != body {
+			body, first = behavior.block, behavior.ID
+		}
+		if body != nil {
+			behavior.StepOf = first
 		}
 	})
 }
