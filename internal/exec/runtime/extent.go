@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -22,11 +23,11 @@ func (ec *EvalContext) evalExtent(x lowered) (Value, error) {
 	sem := ec.ctx.model.semantics
 	target, ok := ec.ctx.extentOperand(ec.scope, qn)
 	if !ok {
-		return Value{}, fmt.Errorf("%w: %s", errUnresolvedType, qualifiedNameToString(qn))
+		return Value{}, fmt.Errorf("%w: %s", errUnresolvedType, lower.NameText(qn))
 	}
 	if !semantics.IsType(target) {
 		return Value{}, fmt.Errorf("%w: 'all' requires a type, %s is a %s",
-			ErrTypeMismatch, qualifiedNameToString(qn), target.Notation())
+			ErrTypeMismatch, lower.NameText(qn), target.Notation())
 	}
 	if semantics.IsEnumeration(target) {
 		return ec.literalValues(sem.LiteralsOf(target))
@@ -39,7 +40,7 @@ func (ec *EvalContext) evalExtent(x lowered) (Value, error) {
 	case sem.IsDataType(target):
 		// A data value is not created by a run, so what a run's attributes hold is not the extent.
 		return Value{}, fmt.Errorf("%w: %s is a data type, whose values are not enumerated (only an enumeration's literals are)",
-			errUnboundedExtent, qualifiedNameToString(qn))
+			errUnboundedExtent, lower.NameText(qn))
 	}
 	// The extent is the objects there are, alive: what derives it reads the lives.
 	ec.ctx.readsLives()

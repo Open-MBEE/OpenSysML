@@ -1639,7 +1639,7 @@ Expect **both** `[trace] step N: token 1@accumulate` **and** `[trace] eval featu
 signature. Then `%trace off` must silence output in that same session.
 
 Control nodes are named by what they do, not by Go type: an unnamed fork/join/final reports
-`token 1@fork` / `@join` / `@final` (`nodeIdentifier` in `internal/exec/runtime/trace.go`). A `*ast.`
+`token 1@fork` / `@join` / `@final` (`NodeLabel` in `internal/ir/lower/trace_label.go`). A `*ast.`
 type name in trace output means a node kind is missing from that switch.
 
 ## Spot-checking the docs against the binary
@@ -2508,7 +2508,7 @@ fixed from broken, each with a visible A/B against `main`:
 - **Step ordering** — `action redefines bump { … }` ordered by `then start bump; then bump end;`.
   A lost name fails at lowering: `succession edge references undefined target node`.
 - **Trace naming** — `%trace on` then `%continue`; the step must print `token 1@bump`. A generic
-  `token 1@usage_action` (the `nodeIdentifier` fallback in `runtime/trace.go`) is the bug signature,
+  `token 1@usage_action` (the `NodeLabel` fallback in `internal/ir/lower/trace_label.go`) is the bug signature,
   and it also reproduces with any unnamed step such as `perform worker;`.
 - **Calc parameter** — `in redefines factor = 3;` overriding an inherited `in factor = 2`. The
   giveaway is a *wrong number*, not an error: the invocation silently uses the inherited default

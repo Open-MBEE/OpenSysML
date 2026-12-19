@@ -96,7 +96,7 @@ func (e *performances) beginTokenStep(id int64, step int) func() {
 func (e *performances) recordAssign(node ast.Node, feature string, value Value) {
 	if tr := e.ctx.trace; tr != nil {
 		tr.recordAssign(TraceOrigin{At: e.ctx.clock.now, Object: e.self, Behavior: e.behavior},
-			e.stepping, e.step, nodeIdentifier(node), feature, value)
+			e.stepping, e.step, lower.NodeLabel(node), feature, value)
 	}
 }
 
@@ -487,13 +487,13 @@ func branchName(graph *lower.ActionGraph, successors []lower.ActionEdge, pos int
 
 // TokenLabel names a token as a choice line does: its ID at the node it sits at.
 func TokenLabel(id int64, node ast.Node) string {
-	return fmt.Sprintf("%d@%s", id, nodeIdentifier(node))
+	return fmt.Sprintf("%d@%s", id, lower.NodeLabel(node))
 }
 
 // BranchLabel names a decision's succession as a choice line does: its declared
 // position, counted from 1, and its target.
 func BranchLabel(pos int, target ast.Node) string {
-	return fmt.Sprintf("%d->%s", pos+1, nodeIdentifier(target))
+	return fmt.Sprintf("%d->%s", pos+1, lower.NodeLabel(target))
 }
 
 // decisionFile is the file the flow frame performs was declared in.

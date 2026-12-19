@@ -1712,7 +1712,7 @@ func stmtLabel(stmt lower.Statement) string {
 	case lower.If:
 		return "if"
 	case lower.Loop:
-		return loopLabel(s.Kind, s.Variable, s.Conditioned())
+		return lower.LoopLabel(s.Kind, s.Variable, s.Conditioned())
 	case lower.Effect:
 		return s.Kind.String()
 	case lower.Assert:

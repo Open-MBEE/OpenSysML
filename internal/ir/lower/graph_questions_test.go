@@ -444,3 +444,35 @@ func TestAttributeAndFeatureIDsNameTheValuesTheyState(t *testing.T) {
 		t.Fatalf("%d valued and %d unvalued features, want 1 and 1", bound, open)
 	}
 }
+
+// TestTraceLabelNamesAStatementNodeByWhatItDoes pins the label of each node written
+// as a statement: what it does, never the type of its syntax node.
+func TestTraceLabelNamesAStatementNodeByWhatItDoes(t *testing.T) {
+	graph := actionGraphOf(t, `action outer {
+		assign x := 1;
+		while x < 3 { assign x := x + 1; }
+		if x > 2 { assign x := 0; }
+		send new Ping() to target;
+		terminate;
+	}`)
+	want := map[NodeForm]string{
+		FormAssign:    "assign x",
+		FormLoop:      "while",
+		FormIf:        "if",
+		FormSend:      "send",
+		FormTerminate: "terminate",
+	}
+	got := map[string]bool{}
+	for _, id := range graph.NodeIDs() {
+		label := graph.TraceLabel(id)
+		got[label] = true
+		if w, ok := want[graph.FormOf(id)]; ok && label != w {
+			t.Errorf("form %d is labelled %q, want %q", graph.FormOf(id), label, w)
+		}
+	}
+	for _, label := range []string{"assign x", "while", "if", "send", "terminate"} {
+		if !got[label] {
+			t.Errorf("no node is labelled %q among %v", label, got)
+		}
+	}
+}
