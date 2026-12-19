@@ -2391,7 +2391,7 @@ func (e *ActionExecutor) enabledSuccessions(frame *actionFrame, node program.Nod
 
 	enabled := make([]lower.ActionEdge, 0, len(declared))
 	for _, edge := range declared {
-		holds, err := e.guardHolds(ec, graph, graph.DeclOf(node), edge)
+		holds, err := e.guardHolds(ec, graph, node, edge)
 		if err != nil {
 			return nil, err
 		}
@@ -2427,7 +2427,8 @@ func (e *ActionExecutor) falseGuardLeavesRepeated(graph *lower.ActionGraph, edge
 
 // guardHolds evaluates the guard a succession out of node carries; none is unconditional, and
 // one reading a feature with no value is not true, so it does not assert it (SysML v2 7.17.5).
-func (e *ActionExecutor) guardHolds(ec *EvalContext, graph *lower.ActionGraph, node ast.Node, edge lower.ActionEdge) (bool, error) {
+func (e *ActionExecutor) guardHolds(ec *EvalContext, graph *lower.ActionGraph, node program.NodeID, edge lower.ActionEdge) (bool, error) {
+	at := NodeRef{Graph: graph, ID: node}
 	guard, scope := guardOf(graph, edge)
 	ec = ec.evalIn(scope).reading(graph.Exprs)
 	return e.ctx.guardUnderStatementOrders(guard, e.stepCount+1, ec.scope, func() (bool, error) {
@@ -2436,11 +2437,11 @@ func (e *ActionExecutor) guardHolds(ec *EvalContext, graph *lower.ActionGraph, n
 			return false, nil
 		}
 		if err != nil {
-			return false, fmt.Errorf("eval guard of %s: %w", describeNode(graph, node), err)
+			return false, fmt.Errorf("eval guard of %s: %w", at.describe(), err)
 		}
 		if !result.isBool() {
 			return false, fmt.Errorf("%w: %s: guard must evaluate to boolean, got %v",
-				ErrTypeMismatch, describeNode(graph, node), result.Kind)
+				ErrTypeMismatch, at.describe(), result.Kind)
 		}
 		return result.Const.Bool, nil
 	})
@@ -2709,18 +2710,17 @@ func (e *ActionExecutor) retireToken(tokenIdx int) error {
 func (e *ActionExecutor) stepForkNode(tokenIdx int) error {
 	token := &e.tokens[tokenIdx]
 	at := token.Location.ID
-	node := token.Node().(*ast.ForkNode)
 	frame := token.frame
 	graph := e.graphOf(frame)
 
-	if len(graph.EdgesOf(nodeID(graph, node))) == 0 {
+	if len(graph.EdgesOf(at)) == 0 {
 		return fmt.Errorf("%w: fork node %s has no successors",
-			errInvalidActionFlow, node.Name)
+			errInvalidActionFlow, graph.NodeName(at))
 	}
 	if err := e.runNodeBody(frame, at); err != nil {
 		return err
 	}
-	if err := e.carryObjects(frame, node, e.tokens[tokenIdx].Via); err != nil {
+	if err := e.carryObjects(frame, at, e.tokens[tokenIdx].Via); err != nil {
 		return err
 	}
 
@@ -2780,26 +2780,25 @@ func (e *ActionExecutor) split(tokenIdx int, successors []lower.ActionEdge) {
 func (e *ActionExecutor) stepJoinNode(tokenIdx int) error {
 	token := &e.tokens[tokenIdx]
 	at := token.Location.ID
-	node := token.Node().(*ast.JoinNode)
 	frame := token.frame
 	graph := e.graphOf(frame)
 
 	if err := e.runNodeBody(frame, at); err != nil {
 		return err
 	}
-	if err := e.carryObjects(frame, node, token.Via); err != nil {
+	if err := e.carryObjects(frame, at, token.Via); err != nil {
 		return err
 	}
 
 	// Get successor
-	declared := graph.EdgesOf(nodeID(graph, node))
+	declared := graph.EdgesOf(at)
 	if len(declared) == 0 {
 		return fmt.Errorf("%w: join node %s has no successors",
-			errInvalidActionFlow, node.Name)
+			errInvalidActionFlow, graph.NodeName(at))
 	}
 	if len(declared) > 1 {
 		return fmt.Errorf("%w: join node %s has multiple successors",
-			errInvalidActionFlow, node.Name)
+			errInvalidActionFlow, graph.NodeName(at))
 	}
 	successors, err := e.enabledSuccessions(frame, at)
 	if err != nil {
@@ -2819,25 +2818,20 @@ func (e *ActionExecutor) stepJoinNode(tokenIdx int) error {
 func (e *ActionExecutor) stepMergeNode(tokenIdx int) error {
 	token := &e.tokens[tokenIdx]
 	at := token.Location.ID
-	mergeNode, ok := token.Node().(*ast.MergeNode)
-	if !ok {
-		return fmt.Errorf("expected MergeNode, got %T", token.Node())
-	}
-
 	graph := e.graphOf(token.frame)
-	declared := graph.EdgesOf(nodeID(graph, mergeNode))
+	declared := graph.EdgesOf(at)
 	if len(declared) == 0 {
 		return fmt.Errorf("%w: merge node %s has no successors",
-			errInvalidActionFlow, mergeNode.Name)
+			errInvalidActionFlow, graph.NodeName(at))
 	}
 	if len(declared) > 1 {
 		return fmt.Errorf("%w: merge node %s has multiple successors (not yet supported)",
-			errInvalidActionFlow, mergeNode.Name)
+			errInvalidActionFlow, graph.NodeName(at))
 	}
 	if err := e.runNodeBody(token.frame, at); err != nil {
 		return err
 	}
-	if err := e.carryObjects(token.frame, mergeNode, token.Via); err != nil {
+	if err := e.carryObjects(token.frame, at, token.Via); err != nil {
 		return err
 	}
 
@@ -2912,7 +2906,7 @@ func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 			}
 		} else {
 			var err error
-			if holds, err = e.guardHolds(ec, graph, decisionNode, *edge); err != nil {
+			if holds, err = e.guardHolds(ec, graph, token.Location.ID, *edge); err != nil {
 				return err
 			}
 		}
@@ -2933,7 +2927,7 @@ func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 		// is the run's own, so the run holds what evaluating it did.
 		if pick > 0 && successors[holding[pick]].Guarded() {
 			picked := successors[holding[pick]]
-			holds, err := e.guardHolds(ec, graph, decisionNode, picked)
+			holds, err := e.guardHolds(ec, graph, token.Location.ID, picked)
 			if err != nil {
 				return err
 			}
