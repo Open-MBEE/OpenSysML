@@ -830,10 +830,15 @@ where a record gives an id and the id is turned back into the declaration (`Decl
 the list does not cover (`Place`, `Footprint`, `Transfer`, `FeatureFlow`, `BehaviorOrder`), so
 a handle leaving the list does not mean a decoded document could serve its reader. What the
 runtime reads is measured over its type-checked production files and may only fall
-(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,527 references to the tree in 121
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,502 references to the tree in 121
 production files and 202 reads of a tree node from lowering. `develop` before the
 state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
-Progress is stated in those three figures, with the handle count beside them. Where a handle is asked only what kind of
+Progress is stated in those three figures, with the handle count beside them.
+
+Where the runtime asked a declaration only what it is, it asks the flow by id instead: a
+token's step is chosen by `StepOf` (with `StepRefusal` for the message refusing a node that
+has no step), and a routing or accept test by `FormOf`. Lowering still answers both from the
+declaration; the runtime no longer holds it for the question. Where a handle is asked only what kind of
 thing it is, the record states the kind beside it: `Awaits` on a transition and an accept is the
 kind of event its trigger is, with the names a trace and a diagnostic give it. A transition
 states what its trigger names beside that (`Operation`, `Parameters`, `SubsetsID`), so its

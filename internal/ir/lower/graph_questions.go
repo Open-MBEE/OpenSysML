@@ -68,6 +68,66 @@ func (g *ActionGraph) FormOf(id program.NodeID) NodeForm {
 	return FormOther
 }
 
+// NodeStep is how the interpreter performs a node when a token reaches it.
+type NodeStep uint8
+
+const (
+	// StepRefused is a node the interpreter cannot perform; StepRefusal says why.
+	StepRefused NodeStep = iota
+	StepInitial
+	StepFinal
+	StepFork
+	StepJoin
+	StepMerge
+	StepDecision
+	// StepAction is an action node written with the `action` keyword in a flow.
+	StepAction
+	// StepNested is a usage performed as a nested action, or a nested case.
+	StepNested
+	// StepStatement is a node that runs the one statement, or the run of them, it stands for.
+	StepStatement
+)
+
+// StepOf is how the interpreter performs the node behind id.
+func (g *ActionGraph) StepOf(id program.NodeID) NodeStep {
+	switch n := g.Provenance.Node(id).(type) {
+	case *ast.InitialNode:
+		return StepInitial
+	case *ast.FinalNode:
+		return StepFinal
+	case *ast.ForkNode:
+		return StepFork
+	case *ast.JoinNode:
+		return StepJoin
+	case *ast.MergeNode:
+		return StepMerge
+	case *ast.DecisionNode:
+		return StepDecision
+	case *ast.ActionExecutionNode:
+		return StepAction
+	case *ast.Usage:
+		if n.Kind.IsAction() || IsCaseNode(n) {
+			return StepNested
+		}
+		if g.StatementRun(id) || n.Kind == ast.UsageConstraint {
+			return StepStatement
+		}
+	case *ast.PerformActionNode, *ast.WhileLoopActionNode, *ast.IfActionNode,
+		*ast.AssignmentActionNode, *ast.SendStatement, *ast.TerminateStatement:
+		return StepStatement
+	}
+	return StepRefused
+}
+
+// StepRefusal is the message refusing the node behind id, which StepOf answers StepRefused for.
+func (g *ActionGraph) StepRefusal(id program.NodeID) string {
+	node := g.Provenance.Node(id)
+	if usage, ok := node.(*ast.Usage); ok {
+		return fmt.Sprintf("unsupported usage kind in action: %v", usage.Kind)
+	}
+	return fmt.Sprintf("unsupported node type: %T", node)
+}
+
 // FormName names the form of the node behind id for a message refusing it.
 func (g *ActionGraph) FormName(id program.NodeID) string {
 	return fmt.Sprintf("%T", g.Provenance.Node(id))
