@@ -1153,17 +1153,37 @@ func (s *Session) submitEach(files []SourceFile) (res Result, byFile [][]string,
 		drops = append(drops, dropped...)
 	}
 	s.recordDrops = drops
-	joined := s.joined()
-	offset := s.genOffset(joined)
-	// A merge rewrote a snippet that was already accepted, so only the text the
-	// merge added belongs to this submission; anything else is the buffer.
-	own := s.ownSpans()
-	if at, ok := firstText(own); ok {
-		offset = at
+	var maskedRejections []snippet
+	s.snippets = slices.DeleteFunc(s.snippets, func(sn snippet) bool {
+		if sn.open && sn.rejected {
+			maskedRejections = append(maskedRejections, sn)
+			return true
+		}
+		return false
+	})
+	result := func(notices []string) Result {
+		// Report masked rejections after the live buffer without moving its offsets.
+		n := len(s.snippets)
+		s.snippets = append(s.snippets, maskedRejections...)
+		own := s.ownSpans()
+		offset := s.genOffset(s.joined())
+		if at, ok := firstText(own); ok {
+			offset = at
+		}
+		r := s.submissionResult(declared, offset, own, notices)
+		if len(maskedRejections) > 0 {
+			r.buffer = s.bufferParts()
+			if len(r.Origins) > 0 {
+				r.Origins = append(r.Origins, Origin{Offset: r.buffer[n].start})
+			}
+			clear(s.snippets[n:])
+			s.snippets = s.snippets[:n]
+		}
+		return r
 	}
 	whole = s.rebuildOver(drops)
 	notices := append(dropNotices(drops), whole...)
-	res = s.submissionResult(declared, offset, own, notices)
+	res = result(notices)
 	// A root namespace the submission leaves unresolved may be declared by a
 	// file beside a loaded one or under the workspace; it joins the submission.
 	search := s.searchFor(load, files)
@@ -1171,24 +1191,19 @@ func (s *Session) submitEach(files []SourceFile) (res Result, byFile [][]string,
 	if ws, more := s.pullReferences(s.resolveReferences(res, roots, search), roots, search); ws.loaded || len(ws.notices) > 0 {
 		if ws.loaded {
 			whole = append(whole, more...)
-			// A loaded file may have replaced an earlier snippet, moving the
-			// submission's text within the buffer.
-			own = s.ownSpans()
-			offset = s.genOffset(s.joined())
-			if at, ok := firstText(own); ok {
-				offset = at
-			}
 			declared = append(declared, ws.declared...)
 		}
 		notices = append(notices, ws.notices...)
-		res = s.submissionResult(declared, offset, own, notices)
+		res = result(notices)
 		res.pulled = ws.files
 	}
 	res.Blocked = s.blockedBy(res, load)
 	// A rejected submission was reported against the buffer it was typed into;
 	// nothing declared it, so nothing replaces it, and it leaves the buffer now.
 	if before := s.dropRejected(); before != nil {
-		res.buffer = before
+		if res.buffer == nil {
+			res.buffer = before
+		}
 		// The index still holds that buffer: it is rebuilt before the objects
 		// the session holds are rebound, so they resolve against the cleaned one.
 		s.idxVersion = 0
