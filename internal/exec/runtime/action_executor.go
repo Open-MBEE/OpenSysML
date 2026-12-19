@@ -1105,7 +1105,7 @@ func (e *ActionExecutor) changeWaitHoldsIn(perf *actionFrame, seen map[waitTarge
 			continue
 		}
 		if token.Wait != nil && !token.Wait.Timed && token.Wait.Trigger != "" {
-			if _, ok := token.Node().(*ast.Usage); ok {
+			if token.form() == lower.FormUsage {
 				accept, ok := e.graphOf(token.frame).AcceptOf(token.Location.ID)
 				if ok && accept.Awaits.Kind == lower.TriggerChange {
 					if holds, err := e.triggerHolds(token, accept); err != nil || holds {
@@ -2144,45 +2144,31 @@ func (e *ActionExecutor) stepTokenAt(tokenIdx int) error {
 	if e.tokens[tokenIdx].body != nil {
 		return e.resumeBody(tokenIdx)
 	}
-	token := &e.tokens[tokenIdx]
-	at := token.Location.ID
+	at := e.tokens[tokenIdx].Location.ID
 
-	switch node := token.Node().(type) {
-	case *ast.InitialNode:
+	// A statement step is a step a succession end implies by chaining to an action
+	// through an object, or an action node member written as a statement.
+	switch graph := e.tokenGraph(tokenIdx); graph.StepOf(at) {
+	case lower.StepInitial:
 		return e.stepInitialNode(tokenIdx)
-	case *ast.FinalNode:
+	case lower.StepFinal:
 		return e.stepFinalNode(tokenIdx)
-	case *ast.ForkNode:
+	case lower.StepFork:
 		return e.stepForkNode(tokenIdx)
-	case *ast.JoinNode:
+	case lower.StepJoin:
 		return e.stepJoinNode(tokenIdx)
-	case *ast.MergeNode:
+	case lower.StepMerge:
 		return e.stepMergeNode(tokenIdx)
-	case *ast.DecisionNode:
+	case lower.StepDecision:
 		return e.stepDecisionNode(tokenIdx)
-	case *ast.ActionExecutionNode:
+	case lower.StepAction:
 		return e.stepActionExecutionNode(tokenIdx)
-	case *ast.Usage:
-		// Nested action invocation, or a nested case performed as a step
-		if node.Kind.IsAction() || lower.IsCaseNode(node) {
-			return e.stepNestedAction(tokenIdx)
-		}
-		if e.tokenGraph(tokenIdx).StatementRun(at) || node.Kind == ast.UsageConstraint {
-			return e.stepStatementNode(tokenIdx)
-		}
-		return fmt.Errorf("unsupported usage kind in action: %v", node.Kind)
-	case *ast.PerformActionNode:
-		// A step a succession end implies by chaining to an action through an
-		// object, or a `perform` of an unstated case flow: its one statement.
-		return e.stepStatementNode(tokenIdx)
-	case *ast.WhileLoopActionNode, *ast.IfActionNode, *ast.AssignmentActionNode,
-		*ast.SendStatement, *ast.TerminateStatement:
-		// An action node member written as a statement (`then send x via p;`,
-		// `then loop action { … } until c;`): lowering gave it the one statement
-		// it was written as for a body, and a succession put it in the flow.
+	case lower.StepNested:
+		return e.stepNestedAction(tokenIdx)
+	case lower.StepStatement:
 		return e.stepStatementNode(tokenIdx)
 	default:
-		return fmt.Errorf("unsupported node type: %T", node)
+		return errors.New(graph.StepRefusal(at))
 	}
 }
 
@@ -2227,7 +2213,7 @@ func (e *ActionExecutor) arrivals(token Token) (consumed []int, held bool) {
 	if e.starvedPin(token.frame, token.Location.ID) {
 		return nil, true
 	}
-	_, join := token.Node().(*ast.JoinNode)
+	join := token.form() == lower.FormJoin
 	incoming := e.awaitedSuccessions(token.frame, token.Location.ID)
 	if len(incoming) < 2 && !join {
 		return nil, false

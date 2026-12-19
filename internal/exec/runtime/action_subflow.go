@@ -464,8 +464,8 @@ func (e *ActionExecutor) silentMove(t Token) bool {
 	if t.body != nil {
 		return false
 	}
-	switch t.Node().(type) {
-	case *ast.InitialNode, *ast.ForkNode, *ast.JoinNode, *ast.MergeNode:
+	switch t.form() {
+	case lower.FormInitial, lower.FormFork, lower.FormJoin, lower.FormMerge:
 	default:
 		return false
 	}

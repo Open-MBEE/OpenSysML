@@ -293,7 +293,7 @@ func (e *ActionExecutor) offeredMessage(t Token, pending []Message) bool {
 // messageAccept returns the accept the token sits at when it is one a message,
 // not a trigger, answers.
 func (e *ActionExecutor) messageAccept(t Token) (lower.Accept, bool) {
-	if _, ok := t.Node().(*ast.Usage); !ok || t.body != nil {
+	if t.form() != lower.FormUsage || t.body != nil {
 		return lower.Accept{}, false
 	}
 	accept, isAccept := e.graphOf(t.frame).AcceptOf(t.Location.ID)

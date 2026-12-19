@@ -113,6 +113,13 @@ func (t Token) Form() (lower.NodeForm, bool) {
 	return lower.FormOther, t.Node() != nil
 }
 
+// form is Form for a caller that takes a token standing nowhere, or at the action of
+// a state-space run, as written in no form.
+func (t Token) form() lower.NodeForm {
+	form, _ := t.Form()
+	return form
+}
+
 // BreakpointOn is BreakpointAt by reference: within and node as the lowered graphs name them.
 func (e *ActionExecutor) BreakpointOn(within []lower.FlowNode, node lower.FlowNode) (NodeBreakpoint, bool) {
 	path := make([]NodeRef, len(within))
