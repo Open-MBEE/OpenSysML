@@ -264,7 +264,7 @@ func TestStateGraphAnswersForItsDeclarationsByID(t *testing.T) {
 	if ref != program.StateVertex(named["idle"]) || name != "idle" {
 		t.Errorf("TargetVertex = %+v, %q; want idle", ref, name)
 	}
-	if start[0].Declared() != start[0].Decl || start[0].GuardAt() != (Extent{}) || graph.EntryDoc(start[0]) != graph.DocOf(start[0].Decl) {
+	if start[0].Declared() != start[0].decl || start[0].GuardAt() != (Extent{}) || graph.EntryDoc(start[0]) != graph.DocOf(start[0].decl) {
 		t.Error("the machine's entry transition does not answer for its declaration")
 	}
 
