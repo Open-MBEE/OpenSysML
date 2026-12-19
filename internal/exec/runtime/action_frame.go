@@ -280,6 +280,8 @@ type nestedDelivery struct {
 type boundEnd struct {
 	lower.PinBinding
 	at *actionFrame
+	// flow is the flow whose ids name the binding's nodes: the one it was lowered for.
+	flow *lower.ActionGraph
 	// exprs is the table the ids of the binding index: that of the flow it was lowered for.
 	// ends is the table holding an other end at a node's pin.
 	exprs, ends *lower.ExprTable
@@ -1787,7 +1789,7 @@ func (e *performances) bindInputPins(perf *actionFrame, activation int64) error 
 // seedOutputPin gives an out pin the value the performer's feature bound to it through
 // the performed feature holds: a fact of the object, standing before the performance.
 func (e *performances) seedOutputPin(perf *actionFrame, end boundEnd) error {
-	if end.on == nil || end.OtherNode != nil {
+	if end.on == nil || end.OtherNodeID != 0 {
 		return nil
 	}
 	if _, held := perf.data[perf.key(end.Pin)]; held {
@@ -1817,7 +1819,7 @@ func (e *performances) bindOutputPins(perf *actionFrame) error {
 		}
 		// Over the performances of a repeated step the values bound at an out pin
 		// must agree: the binding's other end takes the one value they all share.
-		if perf.repeatedStep() && !end.FromValue && end.OtherNode == nil {
+		if perf.repeatedStep() && !end.FromValue && end.OtherNodeID == 0 {
 			if other, held, err := e.otherEndHeld(perf, end); err != nil {
 				return err
 			} else if held {
@@ -1834,7 +1836,7 @@ func (e *performances) bindOutputPins(perf *actionFrame) error {
 			}
 		}
 		switch {
-		case end.OtherNode != nil:
+		case end.OtherNodeID != 0:
 			if holder, node, _ := otherEnd(perf, end); node != nil && holder == perf {
 				continue // a node of perf's own flow carried its value here as it ended
 			}
@@ -1961,7 +1963,7 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 	for anc := perf; anc.parent != nil; anc = anc.parent {
 		for _, binding := range anc.flow.Bindings {
 			if binding.Node == anc.decl() && slices.Equal(binding.Path, path) {
-				at = append(at, boundEnd{PinBinding: binding, at: anc, exprs: anc.flow.Exprs, ends: anc.flow.Ends})
+				at = append(at, boundEnd{PinBinding: binding, at: anc, flow: anc.flow, exprs: anc.flow.Exprs, ends: anc.flow.Ends})
 			}
 		}
 		path = append([]ast.Node{anc.decl()}, path...)
@@ -1970,7 +1972,7 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 	// The performer's bindings through the performed feature hold as the root's own.
 	for _, binding := range e.through {
 		if len(path) > 0 && binding.Node == path[0] && slices.Equal(binding.Path, path[1:]) {
-			at = append(at, boundEnd{PinBinding: binding.PinBinding, at: root, on: binding.on, exprs: e.ctx.model.exprs, ends: e.ctx.model.exprs})
+			at = append(at, boundEnd{PinBinding: binding.PinBinding, at: root, flow: root.graph, on: binding.on, exprs: e.ctx.model.exprs, ends: e.ctx.model.exprs})
 		}
 	}
 	return at
@@ -1992,11 +1994,11 @@ func (e *performances) boundPin(perf *actionFrame, end boundEnd) (ast.FeatureDir
 // performance's own pin. The end runs down through the performances between end.at and
 // perf as far as it names their nodes, so it keeps to perf's own run of each, not the latest.
 func otherEnd(perf *actionFrame, end boundEnd) (holder *actionFrame, node ast.Node, path []ast.Node) {
-	if end.OtherNode != end.at.decl() {
+	if other := end.flow.Provenance.Node(end.OtherNodeID); other != end.at.decl() {
 		if end.at.parent == nil {
-			return end.at, end.OtherNode, end.OtherPath // a performer's binding between two nodes of the root
+			return end.at, other, end.OtherPath // a performer's binding between two nodes of the root
 		}
-		return end.at.parent, end.OtherNode, end.OtherPath
+		return end.at.parent, other, end.OtherPath
 	}
 	holder, path = end.at, end.OtherPath
 	for len(path) > 0 {
@@ -2065,7 +2067,7 @@ func (e *performances) writeOtherEnd(perf *actionFrame, end boundEnd, value Valu
 // bindingOtherValue reads the value the other end of a binding at a performance's pin
 // holds: another node's pin, or an expression over the enclosing performances.
 func (e *performances) bindingOtherValue(perf *actionFrame, end boundEnd, activation int64) (Value, error) {
-	if end.OtherNode != nil {
+	if end.OtherNodeID != 0 {
 		other, performed := e.otherPerformance(perf, end)
 		if !performed {
 			return Value{}, fmt.Errorf("%w: %s is bound to %s, which is read before it runs",
@@ -2101,7 +2103,7 @@ func (e *performances) bindingOtherValue(perf *actionFrame, end boundEnd, activa
 // otherEndHeld reads what the other end of a binding holds now: a performed node's
 // pin, an enclosing feature named outright, or the feature a chain reaches.
 func (e *performances) otherEndHeld(perf *actionFrame, end boundEnd) (Value, bool, error) {
-	if end.OtherNode != nil {
+	if end.OtherNodeID != 0 {
 		other, performed := e.otherPerformance(perf, end)
 		if !performed {
 			return Value{}, false, nil
@@ -2133,7 +2135,7 @@ func (e *performances) unheldEnd(end boundEnd, err error) bool {
 		return true
 	}
 	name := simpleEndName(end.other())
-	if end.OtherNode != nil || name == "" {
+	if end.OtherNodeID != 0 || name == "" {
 		return false
 	}
 	_, valued, lookupErr := e.bindingEndContext(end).Lookup(name)

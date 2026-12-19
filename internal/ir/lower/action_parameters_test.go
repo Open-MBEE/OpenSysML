@@ -70,8 +70,8 @@ func TestActionGraphValueBindings(t *testing.T) {
 	}
 	for i, w := range want {
 		got := graph.ValueBindings[i]
-		if got.Node != w.node || got.Pin != w.pin || got.OtherNode != w.otherNode || got.OtherPin != w.otherPin || got.OtherParameter != w.parameter || !got.FromValue {
-			t.Errorf("value binding %d = node %s pin %s other %v.%s parameter %q, want %+v", i, getNodeName(got.Node), got.Pin, got.OtherNode, got.OtherPin, got.OtherParameter, w)
+		if got.Node != w.node || got.Pin != w.pin || got.otherNode != w.otherNode || got.OtherPin != w.otherPin || got.OtherParameter != w.parameter || !got.FromValue {
+			t.Errorf("value binding %d = node %s pin %s other %v.%s parameter %q, want %+v", i, getNodeName(got.Node), got.Pin, got.otherNode, got.OtherPin, got.OtherParameter, w)
 		}
 	}
 	if len(graph.Bindings) != 1 || graph.Bindings[0].Node != pack || graph.Bindings[0].Pin != "boxed" || graph.Bindings[0].OtherParameter != "toast" {

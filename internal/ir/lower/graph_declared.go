@@ -145,7 +145,7 @@ func (e ActionEdge) Gated() bool { return e.gate != nil }
 func (b PinBinding) AtNode() bool { return b.Node != nil }
 
 // OtherAtNode reports whether the binding's other end is at a node.
-func (b PinBinding) OtherAtNode() bool { return b.OtherNode != nil }
+func (b PinBinding) OtherAtNode() bool { return b.otherNode != nil }
 
 // Succession is the succession's own declaration, whether or not a flow gates it.
 func (e ActionEdge) Succession() ast.Node { return e.decl }

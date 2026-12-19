@@ -210,7 +210,7 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 	for _, bindings := range [][]lower.PinBinding{g.Bindings, g.ValueBindings} {
 		for _, b := range bindings {
 			c.node(g, "PinBinding.Node", b.Node, b.NodeID)
-			c.node(g, "PinBinding.OtherNode", b.OtherNode, b.OtherNodeID)
+			c.id(g, "PinBinding.OtherNodeID", b.OtherNodeID, !b.OtherAtNode())
 		}
 	}
 }
@@ -350,8 +350,8 @@ func TestPerformedPinBindingIDs(t *testing.T) {
 	between := 0
 	for _, b := range bindings {
 		check.node(graph, "PinBinding.Node", b.Node, b.NodeID)
-		check.node(graph, "PinBinding.OtherNode", b.OtherNode, b.OtherNodeID)
-		if b.OtherNode != nil {
+		check.id(graph, "PinBinding.OtherNodeID", b.OtherNodeID, !b.OtherAtNode())
+		if b.OtherAtNode() {
 			between++
 		}
 	}
