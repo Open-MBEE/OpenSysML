@@ -756,9 +756,6 @@ func (Assert) statement() { /* marker: closed Statement set */ }
 // accept named none. A port-routed message is only offered to an accept on the
 // port it arrived at, so the two forms do not consume each other's messages.
 //
-// SubsetsID is the event feature the payload subsets (`accept :> shutDown`), as
-// written, in the table of the flow; 0 for none: the accept waits for that one event.
-//
 // Trigger is the time or change event of `accept at t` / `accept after d` /
 // `accept when c`, nil when the accept waits for a message instead.
 type Accept struct {
@@ -767,8 +764,10 @@ type Accept struct {
 	ViaPort    string
 	ViaSelf    bool // ViaPort was written from `this`, as Send.ViaSelf
 	subsets    ast.Node
-	SubsetsID  program.ExprID
-	Trigger    ast.Node
+	// SubsetsID is the event feature the payload subsets (`accept :> shutDown`), as written,
+	// in the table of the flow; 0 for none. The accept waits for that one event.
+	SubsetsID program.ExprID
+	Trigger   ast.Node
 	// Awaits is the kind of event Trigger is and how it is named.
 	Awaits Awaited
 	// TriggerExprID is the condition of a change Trigger or the time of a timed one in
