@@ -1,9 +1,7 @@
 <p align="center">
   <a href="https://opensysml.org">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/opensysml-badge-dark.svg">
-      <img src="docs/assets/opensysml-badge-light.svg" alt="OpenSysML" width="160">
-    </picture>
+    <img src="docs/assets/opensysml-badge-light.svg#gh-light-mode-only" alt="OpenSysML" width="160">
+    <img src="docs/assets/opensysml-badge-dark.svg#gh-dark-mode-only" alt="OpenSysML" width="160">
   </a>
 </p>
 
