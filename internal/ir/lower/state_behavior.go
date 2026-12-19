@@ -41,9 +41,8 @@ type StateBehavior struct {
 	Owner *ast.StateNode
 	// OwnerID is Owner by id in the machine the behavior was lowered for.
 	OwnerID program.StateID
-	// block is the transition whose body the behavior is one step of, shared by
-	// the steps of that body and by no other: a `terminate` in one ends them all.
-	// Every other behavior is a performance of its own and has none (nil).
+	// block is the transition whose body the behavior is one step of, nil for a performance
+	// of its own. The steps of that body share it: a `terminate` in one ends them all.
 	block ast.Node
 	// StepOf names that body in the sealed machine by the ID of its first step, the
 	// behavior's own where it is the first; 0 for a performance of its own.
