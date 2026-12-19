@@ -820,9 +820,20 @@ succession's declaration beside its ids, a statement's expression beside its `Ex
 syntax handle. A handle nothing outside `lower` reads is unexported, so it is lowering's working
 state and the compiler refuses a new reader; one still read is listed in `treeHandlesRead`
 (`lower/closed_fields_test.go`), which only shrinks: 21 of the 90 handles are listed. A record
-whose handles are all unexported is one the runtime runs from closed fields alone; a
+whose handles are all unexported holds closed fields alone; a
 succession (`ActionEdge`) is the first, its guard and the scope it reads in found by `GuardID`
-in the flow's expression table. Where a handle is asked only what kind of
+in the flow's expression table.
+
+That list counts fields, not what the runtime reads. The runtime still reads a declaration
+where a record gives an id and the id is turned back into the declaration (`DeclOf`,
+`Provenance.Node`, `StateOf`), where a method hands the declaration out, and from the records
+the list does not cover (`Place`, `Footprint`, `Transfer`, `FeatureFlow`, `BehaviorOrder`), so
+a handle leaving the list does not mean a decoded document could serve its reader. What the
+runtime reads is measured over its type-checked production files and may only fall
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,527 references to the tree in 121
+production files and 202 reads of a tree node from lowering. `develop` before the
+state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
+Progress is stated in those three figures, with the handle count beside them. Where a handle is asked only what kind of
 thing it is, the record states the kind beside it: `Awaits` on a transition and an accept is the
 kind of event its trigger is, with the names a trace and a diagnostic give it. A transition
 states what its trigger names beside that (`Operation`, `Parameters`, `SubsetsID`), so its
