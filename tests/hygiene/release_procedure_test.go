@@ -29,7 +29,7 @@ func releaseProcedureSteps(t *testing.T, action string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, body, found := strings.Cut(string(source), "then action "+action+" {")
+	_, body, found := strings.Cut(string(source), "\taction "+action+" {")
 	if !found {
 		t.Fatalf("%s declares no action %s", releaseProcedureModel, action)
 	}
@@ -80,7 +80,7 @@ func TestReleaseProcedureNamesEveryReleaseJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rehearsed := regexp.MustCompile(`assert constraint everyJobRan \{ jobsRun == (\d+) \}`).FindSubmatch(source)
+	rehearsed := regexp.MustCompile(`assert constraint everyJobRan \{ onHead and jobsRun == (\d+) \}`).FindSubmatch(source)
 	if rehearsed == nil || string(rehearsed[1]) != strconv.Itoa(len(jobs)) {
 		t.Errorf("procedure.sysml holds a rehearsal to %s jobs, the release workflow has %d", rehearsed, len(jobs))
 	}
@@ -206,7 +206,6 @@ func TestRelease0140RecordViolations(t *testing.T) {
 	want := []string{
 		"conduct.startsNoCIRun",
 		"develop.developRunHasNoStaleBaseline",
-		"localGate.dotnetClientSuite",
 		"pullRequest.checksGreen",
 		"pullRequest.noLateFinding",
 		"pullRequest.openedAgainstMain",
@@ -221,6 +220,33 @@ func TestRelease0140RecordViolations(t *testing.T) {
 			if strings.HasPrefix(name, phase+".") && verdict != "undecided" {
 				t.Errorf("%s is %s before the tag, want undecided", name, verdict)
 			}
+		}
+	}
+}
+
+// Evidence read on an earlier commit decides nothing for the head: a rehearsal that
+// was green there no longer holds, and neither does a suite or a pull-request check.
+func TestReleaseProcedureEvidenceOffTheHeadDoesNotHold(t *testing.T) {
+	const moved = `package Moved {
+	private import ReleaseProcedure::*;
+	part release : ReleaseRecord {
+		attribute :>> head = "new";
+		part :>> localGate { attribute :>> checkedHead = "old"; attribute :>> raceSuiteGreen = true; }
+		part :>> rehearsal { attribute :>> rehearsedHead = "old"; attribute :>> jobsRun = 30; attribute :>> jobsFailed = 0; }
+		part :>> pullRequest { attribute :>> pullRequestHead = "old"; attribute :>> checksFailed = 0; }
+	}
+}`
+	path := filepath.Join(t.TempDir(), "moved.sysml")
+	if err := os.WriteFile(path, []byte(moved), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	verdicts := releaseVerdicts(t, "Moved::release", releaseProcedureModel, path)
+	for _, name := range []string{
+		"localGate.raceSuite", "rehearsal.everyJobRan", "rehearsal.everyJobGreen", "pullRequest.checksGreen",
+		"localGateOnHead", "rehearsalOnHead", "pullRequestOnHead",
+	} {
+		if verdicts[name] != "violated" {
+			t.Errorf("%s is %q on evidence read before the head moved, want violated", name, verdicts[name])
 		}
 	}
 }

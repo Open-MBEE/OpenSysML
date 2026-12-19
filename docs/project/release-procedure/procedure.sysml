@@ -193,8 +193,7 @@ package ReleaseProcedure {
 	// tests/hygiene/release_procedure_test.go holds the two lists to each other.
 	action def Publish {
 		doc /* What the tag starts. Nothing is published from a laptop. */
-		first start;
-		then action circleci {
+		action circleci {
 			first start;
 			then action 'verify-tree';
 			then action 'go-static';
@@ -228,7 +227,8 @@ package ReleaseProcedure {
 			then action 'pin-release-digests';
 			then done;
 		}
-		then action githubActions {
+		fork gated;
+		action githubActions {
 			doc /* The workflows under .github/workflows the same tag starts; each waits for the CircleCI release. */
 			first start;
 			then action 'release-pypi.yml';
@@ -237,11 +237,22 @@ package ReleaseProcedure {
 			then action 'mcp-registry.yml';
 			then done;
 		}
-		then done;
+		action approveWindowsSigning {
+			doc /* Step 8 after the release: release-windows.yml parks its request in SignPath and waits for an Approver, so the approval is given while it runs. */
+		}
+		join published;
+
+		succession first start then circleci;
+		succession first circleci then gated;
+		succession first gated then githubActions;
+		succession first gated then approveWindowsSigning;
+		succession first githubActions then published;
+		succession first approveWindowsSigning then published;
+		succession first published then done;
 	}
 
 	action def Verify {
-		doc /* After the release, steps 1 to 11 of docs/project/releasing.md. */
+		doc /* After the release, steps 1 to 11 of docs/project/releasing.md but step 8, which Publish takes. */
 		first start;
 		then action verifyDownload {
 			doc /* Checksums, sysml --version, the signed manifest, the provenance, the SBOM, the Python client against the release's sysml-grpc. */
@@ -256,7 +267,6 @@ package ReleaseProcedure {
 		}
 		then action watchHomebrewTap;
 		then action sayWhatIsNotSigned;
-		then action approveWindowsSigning;
 		then action checkWindowsInstaller;
 		then action checkPyPI {
 			doc /* opensysml and jupyter-opensysml-kernel at the version, with attestations. */
@@ -282,10 +292,12 @@ package ReleaseProcedure {
 	// The record. Each attribute is evidence read from a run, a pull request or a registry;
 	// one nobody has valued leaves its constraint undecided, as a step not yet taken reads.
 
+	// An advisory is settled once fixed or, with no fixed release and no CISA KEV listing,
+	// recorded in the release pull request with that check and a tracking issue.
 	part def DevelopEvidence {
 		attribute versionDecidedByCompatibility : Boolean;
 		attribute developRunClean : Boolean;
-		attribute auditFindings : Integer;
+		attribute unsettledAdvisories : Integer;
 		attribute extensionsLibraryPinnedAtTag : Boolean;
 		attribute performanceRecorded : Boolean;
 		attribute sonarRead : Boolean;
@@ -296,7 +308,7 @@ package ReleaseProcedure {
 
 		assert constraint versionDecided { versionDecidedByCompatibility }
 		assert constraint developRunHasNoStaleBaseline { developRunClean }
-		assert constraint developAuditClean { auditFindings == 0 }
+		assert constraint developAuditClean { unsettledAdvisories == 0 }
 		assert constraint extensionsLibraryTagged { extensionsLibraryPinnedAtTag }
 		assert constraint performanceOnRecord { performanceRecorded }
 		assert constraint sonarReported { sonarRead }
@@ -332,12 +344,14 @@ package ReleaseProcedure {
 		assert constraint onlyReleaseWork { featuresLandedAfterCut == 0 }
 	}
 
-	// Every suite here ran on `checkedHead`; ReleaseRecord holds that to the head.
+	// Every suite here ran on `checkedHead`, and counts only while that is the release head.
 	part def LocalGateEvidence {
+		attribute releaseHead : String;
 		attribute checkedHead : String;
+		attribute onHead : Boolean = checkedHead == releaseHead;
 		attribute formatBuildVetClean : Boolean;
 		attribute lintClean : Boolean;
-		attribute auditFindings : Integer;
+		attribute unsettledAdvisories : Integer;
 		attribute raceSuiteGreen : Boolean;
 		attribute stdlibConformanceGreen : Boolean;
 		attribute trainingCorpusClean : Boolean;
@@ -348,38 +362,42 @@ package ReleaseProcedure {
 		attribute dotnetClientSuiteGreen : Boolean;
 		attribute selfReviewFindingsOpen : Integer;
 
-		assert constraint formatBuildVet { formatBuildVetClean }
-		assert constraint lint { lintClean }
-		assert constraint auditClean { auditFindings == 0 }
-		assert constraint raceSuite { raceSuiteGreen }
-		assert constraint stdlibConformance { stdlibConformanceGreen }
-		assert constraint trainingCorpus { trainingCorpusClean }
-		assert constraint corporaSweep { corporaSweepGreen }
-		assert constraint structureBaseline { structureBaselineGreen }
-		assert constraint wasmGate { wasmGateGreen }
-		assert constraint pythonClientSuite { pythonClientSuiteGreen }
-		assert constraint dotnetClientSuite { dotnetClientSuiteGreen }
-		assert constraint selfReviewed { selfReviewFindingsOpen == 0 }
+		assert constraint formatBuildVet { onHead and formatBuildVetClean }
+		assert constraint lint { onHead and lintClean }
+		assert constraint auditClean { onHead and unsettledAdvisories == 0 }
+		assert constraint raceSuite { onHead and raceSuiteGreen }
+		assert constraint stdlibConformance { onHead and stdlibConformanceGreen }
+		assert constraint trainingCorpus { onHead and trainingCorpusClean }
+		assert constraint corporaSweep { onHead and corporaSweepGreen }
+		assert constraint structureBaseline { onHead and structureBaselineGreen }
+		assert constraint wasmGate { onHead and wasmGateGreen }
+		assert constraint pythonClientSuite { onHead and pythonClientSuiteGreen }
+		assert constraint dotnetClientSuite { onHead and dotnetClientSuiteGreen }
+		assert constraint selfReviewed { onHead and selfReviewFindingsOpen == 0 }
 	}
 
 	part def RehearsalEvidence {
+		attribute releaseHead : String;
 		attribute rehearsedHead : String;
+		attribute onHead : Boolean = rehearsedHead == releaseHead;
 		attribute onReleaseBranch : Boolean;
 		attribute jobsRun : Integer;
 		attribute jobsFailed : Integer;
 		attribute runsBeforeGreen : Integer;
 		attribute unprovenNamed : Boolean;
 
-		assert constraint ranOnReleaseBranch { onReleaseBranch }
-		assert constraint everyJobRan { jobsRun == 30 }
-		assert constraint everyJobGreen { jobsFailed == 0 }
+		assert constraint ranOnReleaseBranch { onHead and onReleaseBranch }
+		assert constraint everyJobRan { onHead and jobsRun == 30 }
+		assert constraint everyJobGreen { onHead and jobsFailed == 0 }
 		// A rehearsal that fails on a suite the local gate names means the gate was not run.
 		assert constraint greenAtFirstRun { runsBeforeGreen == 0 }
 		assert constraint limitsNamed { unprovenNamed }
 	}
 
 	part def PullRequestEvidence {
+		attribute releaseHead : String;
 		attribute pullRequestHead : String;
+		attribute onHead : Boolean = pullRequestHead == releaseHead;
 		attribute baseAtOpen : String;
 		attribute openedAsDraft : Boolean;
 		attribute checksFailed : Integer;
@@ -390,7 +408,7 @@ package ReleaseProcedure {
 
 		assert constraint openedAgainstMain { baseAtOpen == "main" }
 		assert constraint openedReady { not openedAsDraft }
-		assert constraint checksGreen { checksFailed == 0 }
+		assert constraint checksGreen { onHead and checksFailed == 0 }
 		assert constraint reviewSettled { reviewFindingsOpen == 0 }
 		// A finding the review raises after the rehearsal is one the self-review should have raised before it.
 		assert constraint noLateFinding { reviewFindingsAfterRehearsal == 0 }
@@ -401,14 +419,14 @@ package ReleaseProcedure {
 	part def TagEvidence {
 		attribute maintainerApproved : Boolean;
 		attribute mainBuildGreen : Boolean;
-		attribute auditFindings : Integer;
+		attribute unsettledAdvisories : Integer;
 		attribute onCanonicalMain : Boolean;
 		attribute releaseCreatedBeforeUpload : Boolean;
 		attribute caveatsInNotes : Boolean;
 
 		assert constraint approved { maintainerApproved }
 		assert constraint mainBuildTestGreen { mainBuildGreen }
-		assert constraint auditCleanAtTag { auditFindings == 0 }
+		assert constraint auditCleanAtTag { unsettledAdvisories == 0 }
 		assert constraint tagOnCanonicalMain { onCanonicalMain }
 		assert constraint notesBeforeAssets { releaseCreatedBeforeUpload }
 		assert constraint platformCaveatsStated { caveatsInNotes }
@@ -486,17 +504,17 @@ package ReleaseProcedure {
 
 		part develop : DevelopEvidence;
 		part branch : BranchEvidence;
-		part localGate : LocalGateEvidence;
-		part rehearsal : RehearsalEvidence;
-		part pullRequest : PullRequestEvidence;
+		part localGate : LocalGateEvidence { attribute :>> releaseHead = head; }
+		part rehearsal : RehearsalEvidence { attribute :>> releaseHead = head; }
+		part pullRequest : PullRequestEvidence { attribute :>> releaseHead = head; }
 		part tag : TagEvidence;
 		part publication : PublicationEvidence;
 		part postRelease : VerificationEvidence;
 		part closing : ClosingEvidence;
 		part conduct : Conduct;
 
-		// Evidence is about a commit. A commit added to the branch voids what
-		// was gathered on the one before it.
+		// Evidence is about a commit: once the branch moves, a suite, a job count or a
+		// check read on the commit before it no longer holds.
 		assert constraint localGateOnHead { localGate.checkedHead == head }
 		assert constraint rehearsalOnHead { rehearsal.rehearsedHead == head }
 		assert constraint pullRequestOnHead { pullRequest.pullRequestHead == head }
