@@ -159,6 +159,11 @@ func (e *executor) reflectiveValues(expression queryplan.Expression, sym *symbol
 		values, err := e.reflectiveFeatureValues(expression, feature, sym)
 		return values, true, err
 	}
+	if _, declared := e.metaclassPropertyOf(sym, feature); declared {
+		if read, ok := e.readProperty(sym, feature); ok {
+			return read, true, nil
+		}
+	}
 	return nil, false, nil
 }
 
@@ -347,8 +352,8 @@ func (e *executor) bindable(value Value, binds string) bool {
 // metaclassSpecializes tells whether the metaclass named meta is general
 // itself or specializes it.
 func (e *executor) metaclassSpecializes(meta, general string) bool {
-	for _, target := range e.context.Index.LookupQualified(general) {
-		for _, sym := range e.context.Index.LookupQualified(meta) {
+	for _, target := range e.context.Index.LookupLibrary(general) {
+		for _, sym := range e.context.Index.LookupLibrary(meta) {
 			if symbols.SameElement(sym, target) || e.context.Model.Conforms(sym, target) {
 				return true
 			}
@@ -446,8 +451,8 @@ func valuesEqual(left, right Value) bool {
 		return ok && l == r
 	}
 	if arithmeticKind(left.Kind()) && arithmeticKind(right.Kind()) {
-		if left.Kind() == ValueInteger && right.Kind() == ValueInteger {
-			return left.integer.Equal(right.integer)
+		if left.exactNumber() && right.exactNumber() {
+			return compareNumeric(left, right) == 0
 		}
 		return realOperand(left) == realOperand(right)
 	}
@@ -460,9 +465,19 @@ func valuesEqual(left, right Value) bool {
 	case ValueBoolean:
 		return left.boolean == right.boolean
 	case ValueQuantity:
-		return left.quantity != nil && right.quantity != nil &&
-			left.quantity.Unit.Term.Commensurable(right.quantity.Unit.Term) &&
-			left.quantity.BaseMagnitude() == right.quantity.BaseMagnitude()
+		a, b := left.quantity, right.quantity
+		if a == nil || b == nil || !a.Unit.Term.Commensurable(b.Unit.Term) {
+			return false
+		}
+		// Widen in the shared unit before any conversion can round again.
+		l, r := a.Num, b.Num
+		if !a.Unit.Term.Same(b.Unit.Term) {
+			l, r = baseMagnitude(a), baseMagnitude(b)
+		}
+		if l.IsExact() && r.IsExact() {
+			return semantics.CompareRat(l, r) == 0
+		}
+		return l.AsReal() == r.AsReal()
 	case ValueInfinity:
 		return true
 	}

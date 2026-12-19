@@ -17,8 +17,8 @@ type differSide struct {
 	byKey  map[keyBucket][]int
 }
 
-// keyBucket is the comparable coarsening of a key value under which two values equal by
-// valuesEqual share a bucket: rows by identity, numbers by value, quantities by base magnitude.
+// Values equal under valuesEqual must have a bucket in common.
+// A candidate in that bucket still has to pass the equality check.
 type keyBucket struct {
 	kind     string
 	row      setKey
@@ -38,8 +38,8 @@ func keyBucketOf(value Value) keyBucket {
 	if arithmeticKind(value.Kind()) {
 		return keyBucket{kind: "number", number: realOperand(value)}
 	}
-	if quantity, ok := value.Quantity(); ok {
-		return keyBucket{kind: "quantity", number: quantity.BaseMagnitude()}
+	if value.quantity != nil {
+		return keyBucket{kind: "quantity", number: baseMagnitude(value.quantity).AsReal()}
 	}
 	if text, ok := value.String(); ok {
 		return keyBucket{kind: "string", text: text}
@@ -50,11 +50,23 @@ func keyBucketOf(value Value) keyBucket {
 	return keyBucket{kind: string(value.Kind())}
 }
 
+// Quantities can compare in their shared unit or in base units.
+// Either conversion order can round differently for a supplied Real.
+func keyBuckets(value Value) []keyBucket {
+	key := keyBucketOf(value)
+	if q := value.quantity; q != nil && q.Num.AsReal() != key.number {
+		return []keyBucket{key, {kind: "quantity", number: q.Num.AsReal()}}
+	}
+	return []keyBucket{key}
+}
+
 // find is the row of the side whose key equals value under valuesEqual, if any.
 func (s differSide) find(value Value) (int, bool) {
-	for _, row := range s.byKey[keyBucketOf(value)] {
-		if valuesEqual(s.cell(row, s.key)[0], value) {
-			return row, true
+	for _, bucket := range keyBuckets(value) {
+		for _, row := range s.byKey[bucket] {
+			if valuesEqual(s.cell(row, s.key)[0], value) {
+				return row, true
+			}
 		}
 	}
 	return 0, false
@@ -120,8 +132,9 @@ func (e *executor) evaluateDiffer(expression queryplan.Expression) (sequence, er
 				})
 				continue
 			}
-			bucket := keyBucketOf(cell[0])
-			side.byKey[bucket] = append(side.byKey[bucket], row)
+			for _, bucket := range keyBuckets(cell[0]) {
+				side.byKey[bucket] = append(side.byKey[bucket], row)
+			}
 		}
 	}
 	if len(findings) > 0 {
@@ -138,6 +151,9 @@ func (e *executor) evaluateDiffer(expression queryplan.Expression) (sequence, er
 	origin := expression.Origin()
 	result := sequence{columns: []Column{{name: key, origin: origin}, {name: "left", origin: origin}, {name: "right", origin: origin}}}
 	for row := range left.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		cell := sides[0].cell(row, sides[0].key)
 		other, both := sides[1].find(cell[0])
 		if !both {
@@ -150,9 +166,21 @@ func (e *executor) evaluateDiffer(expression queryplan.Expression) (sequence, er
 		// appendSelected keeps the left row's Tree depth; its cells are then the three of Differ.
 		appendSelected(&result, left, row)
 		result.cells[len(result.values)-1] = []Cell{
-			{values: append([]Value(nil), cell...), origin: left.cells[row][sides[0].key].origin},
-			{values: append([]Value(nil), leftValues...), origin: left.cells[row][sides[0].column].origin},
-			{values: append([]Value(nil), rightValues...), origin: right.cells[other][sides[1].column].origin},
+			{
+				values:  append([]Value(nil), cell...),
+				sources: append([]valueSource(nil), left.cells[row][sides[0].key].sources...),
+				origin:  left.cells[row][sides[0].key].origin,
+			},
+			{
+				values:  append([]Value(nil), leftValues...),
+				sources: append([]valueSource(nil), left.cells[row][sides[0].column].sources...),
+				origin:  left.cells[row][sides[0].column].origin,
+			},
+			{
+				values:  append([]Value(nil), rightValues...),
+				sources: append([]valueSource(nil), right.cells[other][sides[1].column].sources...),
+				origin:  right.cells[other][sides[1].column].origin,
+			},
 		}
 	}
 	return result, nil

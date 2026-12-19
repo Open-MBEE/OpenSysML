@@ -1,0 +1,9 @@
+package M {
+ item def Fuel;
+ part def Base;
+ part def Hull { item inh : Fuel; }
+ part def P :> Hull {
+  item sib : Fuel; item <sn> shortsib; part a { out o : Fuel; } part b { in i : Fuel; }
+  part n : Hull { item y :>> |; }
+ }
+}

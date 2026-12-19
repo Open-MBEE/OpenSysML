@@ -3,10 +3,12 @@ package derived
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -14,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/baseline"
+	"github.com/Open-MBEE/OpenSysML/tools/oracle/cellmerge"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/exporter"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
 	"github.com/Open-MBEE/OpenSysML/tools/referee/diff"
@@ -28,6 +31,7 @@ type options struct {
 	requireExporter     bool
 	// recordedPilot reuses the recorded pilot column though the exporter is present.
 	recordedPilot bool
+	restate       bool
 	libraries     string
 	log           io.Writer
 }
@@ -40,10 +44,11 @@ func Main(args []string, stdout, stderr io.Writer) int {
 	launcherFlag := flags.String("exporter", "", "pilot JSON exporter launcher (default: <repo>/build/pilot-json-exporter/export-json)")
 	outFlag := flags.String("out", "", "output directory (default: <repo>/build/"+toolName+")")
 	rootsFlag := flags.String("roots", "", "comma-separated subset of the corpus roots to measure (default: all)")
-	timeoutFlag := flags.Duration("timeout", 30*time.Minute, "time allowed for the pilot's export of one root")
+	timeoutFlag := flags.Duration("timeout", 30*time.Minute, "time allowed for the pilot's export of one root (0 means no limit)")
 	updateFlag := flags.Bool("update", false, "re-record "+CommittedBaseline+" from this run")
 	checkFlag := flags.Bool("check", false, "fail unless this run reproduces "+CommittedBaseline+" and no served rule is newly silent where the pilot answers")
 	requireFlag := flags.Bool("require-exporter", false, "fail rather than reuse the recorded pilot column when the exporter is absent")
+	restateFlag := flags.Bool("restate", false, "restate the pilotRecords digests "+CommittedBaseline+" holds in the scheme before "+cellmerge.SumScheme+", each once its recorded pilot column verifies it, and in a merge in progress state the merged digests over the ancestor restated the same way; measures nothing")
 	recordedFlag := flags.Bool("recorded-pilot", false, "measure our side alone and take the pilot column "+CommittedBaseline+" records, though the exporter is present")
 	if err := flags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -60,7 +65,11 @@ func Main(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "%s: %v\n", toolName, err)
 		return 1
 	}
-	opts := options{repo: root, timeout: *timeoutFlag, update: *updateFlag, check: *checkFlag, requireExporter: *requireFlag, recordedPilot: *recordedFlag, log: stdout}
+	opts := options{repo: root, timeout: *timeoutFlag, update: *updateFlag, check: *checkFlag, requireExporter: *requireFlag, recordedPilot: *recordedFlag, restate: *restateFlag, log: stdout}
+	if opts.restate && (opts.update || opts.check || opts.requireExporter || opts.recordedPilot || *rootsFlag != "") {
+		fmt.Fprintf(stderr, "%s: -restate runs alone\n", toolName)
+		return 2
+	}
 	if opts.requireExporter && opts.recordedPilot {
 		fmt.Fprintf(stderr, "%s: -require-exporter and -recorded-pilot are exclusive\n", toolName)
 		return 2
@@ -102,12 +111,14 @@ func Main(args []string, stdout, stderr io.Writer) int {
 }
 
 func run(opts options) error {
-	record, err := provenance(opts.repo, opts.libraries)
+	record, inputs, err := provenance(opts.repo, opts.libraries)
 	if err != nil {
 		return err
 	}
-	record.Recorded = baseline.Today()
 	committed := filepath.Join(opts.repo, filepath.FromSlash(CommittedBaseline))
+	if opts.restate {
+		return restate(opts, committed, record, inputs)
+	}
 	present, err := exporterPresent(opts)
 	if err != nil {
 		return err
@@ -119,12 +130,12 @@ func run(opts options) error {
 		}
 	}
 	if !present {
-		if recorded, err = recordedColumn(opts, committed, &record); err != nil {
+		if recorded, err = recordedColumn(opts, committed, record, inputs); err != nil {
 			return err
 		}
 	}
 	classes := newMetaclasses()
-	report := &Report{Provenance: record}
+	report := &Report{Provenance: record, inputs: inputs}
 	for _, root := range roots() {
 		if len(opts.roots) > 0 && !slices.Contains(opts.roots, root.Name) {
 			continue
@@ -139,7 +150,7 @@ func run(opts options) error {
 		report.Roots = append(report.Roots, *entry)
 	}
 	report.finish()
-	if _, err := writeReports(opts.out, report, opts.log); err != nil {
+	if _, err := writeReports(opts.out, report, measuredInputs(report.inputs, opts.roots), opts.log); err != nil {
 		return err
 	}
 	if opts.update || opts.check {
@@ -157,18 +168,15 @@ func run(opts options) error {
 }
 
 // recordedColumn reads the pilot column the committed baseline records, for a run without the pilot
-// exporter, holding an update to the provenance that column was recorded under.
-func recordedColumn(opts options, committed string, record *baseline.Record) (*Report, error) {
+// exporter, holding an update to the provenance and the inputs that column was recorded under.
+func recordedColumn(opts options, committed string, record baseline.Record, inputs []inputFile) (*Report, error) {
 	recorded, err := readCommitted(committed)
 	if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
 	if opts.update {
-		if err := reusable(recorded, *record); err != nil {
+		if err := reusable(recorded, record, inputs); err != nil {
 			return nil, err
-		}
-		if recorded != nil {
-			record.Recorded = recorded.Provenance.Recorded
 		}
 	}
 	if opts.recordedPilot {
@@ -241,6 +249,10 @@ func recordBaseline(opts options, committed string, report *Report) error {
 		return err
 	}
 	fmt.Fprintf(opts.log, "recorded %s\n", recordsPath(committed))
+	if err := os.WriteFile(inputsPath(committed), encodeInputs(report.inputs), 0o600); err != nil {
+		return err
+	}
+	fmt.Fprintf(opts.log, "recorded %s\n", inputsPath(committed))
 	return nil
 }
 
@@ -250,11 +262,20 @@ func checkBaseline(committed string, record baseline.Record, recorded, report *R
 	if err := baseline.CheckCommitted(committed, refreshCommand, record); err != nil {
 		return err
 	}
+	inputs, err := readInputs(committed)
+	if err != nil {
+		return err
+	}
+	if err := inputsCurrent(inputs, report.inputs); err != nil {
+		return err
+	}
 	if recorded == nil {
-		var err error
 		if recorded, err = readCommitted(committed); err != nil {
 			return err
 		}
+	}
+	if err := inSumScheme(recorded); err != nil {
+		return err
 	}
 	if newly := newlySilent(recorded, report); len(newly) > 0 {
 		return fmt.Errorf("served rules answer nothing on every element where the pilot answers, and %s does not record them as silent:\n  %s",
@@ -289,12 +310,32 @@ func underDeclaredJVM(opts options, declared string) error {
 	return nil
 }
 
+// restateCommand rewrites the digests of a baseline recorded before SumScheme, without the pilot.
+const restateCommand = "go run -C tools ./cmd/derived-census -restate"
+
 // reusable refuses to re-record around a pilot column recorded under an undeclared JVM, over a pin,
-// bridge or input other than the checkout's, or moved since its export; a reused column keeps its date.
-func reusable(recorded *Report, current baseline.Record) error {
+// bridge or input other than the checkout's, or moved since its export.
+func reusable(recorded *Report, current baseline.Record, inputs []inputFile) error {
 	if recorded == nil {
 		return nil
 	}
+	if err := exportedHere(recorded, current, inputs); err != nil {
+		return err
+	}
+	if err := inSumScheme(recorded); err != nil {
+		return err
+	}
+	for _, root := range recorded.Roots {
+		if digest := pilotRecordsDigest(root); digest != root.pilotRecords {
+			return moved(root, digest)
+		}
+	}
+	return nil
+}
+
+// exportedHere refuses a pilot column recorded under an undeclared JVM or over a pin, bridge or
+// input other than the checkout's.
+func exportedHere(recorded *Report, current baseline.Record, inputs []inputFile) error {
 	if recorded.Provenance.PilotJava != current.PilotJava {
 		return fmt.Errorf("%s holds a pilot column recorded under Java %q and %s declares Java %s: provision the exporter and re-record under that Java",
 			CommittedBaseline, recorded.Provenance.PilotJava, baseline.PinPath, current.PilotJava)
@@ -303,11 +344,158 @@ func reusable(recorded *Report, current baseline.Record) error {
 		return fmt.Errorf("the recorded pilot column was not exported from this checkout's inputs, so it cannot be reused:\n%s",
 			baseline.Explain(CommittedBaseline, refreshCommand, mismatches))
 	}
-	if digest := pilotRecordsDigest(recorded); digest != recorded.pilotRecords {
-		return fmt.Errorf("the recorded pilot column digests to %s and %s states pilotRecords %q: a merge or an edit moved the column, which only a re-export re-records (%s with the exporter provisioned)",
-			digest, CommittedBaseline, recorded.pilotRecords, refreshCommand)
+	if mismatches := inputMismatches(recorded.inputs, inputs); len(mismatches) > 0 {
+		return fmt.Errorf("the recorded pilot column was not exported from this checkout's inputs, so it cannot be reused:\n%s",
+			baseline.Explain(CommittedInputs, refreshCommand, mismatches))
 	}
 	return nil
+}
+
+// moved is the refusal of a root whose pilot column is not the one its stated digest was taken over.
+func moved(root RootReport, digest string) error {
+	return fmt.Errorf("the recorded pilot column of %s digests to %s and %s states pilotRecords %q: a merge or an edit moved the column, which only a re-export re-records (%s with the exporter provisioned)",
+		root.Name, digest, CommittedBaseline, root.pilotRecords, refreshCommand)
+}
+
+// inSumScheme refuses a baseline that states a root's digest in the scheme before SumScheme.
+func inSumScheme(recorded *Report) error {
+	for _, root := range recorded.Roots {
+		if !strings.HasPrefix(root.pilotRecords, cellmerge.SumScheme) {
+			return fmt.Errorf("%s states pilotRecords %q of %s in the scheme before %s, which no merge restates: restate it with %s before merging a branch that states the new one",
+				CommittedBaseline, root.pilotRecords, root.Name, cellmerge.SumScheme, restateCommand)
+		}
+	}
+	return nil
+}
+
+// restate rewrites each digest the baseline states in the scheme before SumScheme, once the recorded
+// pilot column verifies it and was exported from the checkout's inputs; the pilot is not run.
+func restate(opts options, committed string, current baseline.Record, inputs []inputFile) error {
+	if theirs, merging := revision(opts.repo, "MERGE_HEAD"); merging {
+		// A baseline the merge or the developer already resolved is restated as it stands.
+		if unmerged, err := git(opts.repo, "ls-files", "--unmerged", "--", CommittedBaseline); err != nil {
+			return err
+		} else if len(unmerged) > 0 {
+			return restateMerge(opts, committed, theirs)
+		}
+	}
+	recorded, err := readCommitted(committed)
+	if err != nil {
+		return err
+	}
+	if err := exportedHere(recorded, current, inputs); err != nil {
+		return err
+	}
+	restated := 0
+	for _, root := range recorded.Roots {
+		digest := pilotRecordsDigest(root)
+		if strings.HasPrefix(root.pilotRecords, cellmerge.SumScheme) {
+			if digest != root.pilotRecords {
+				return moved(root, digest)
+			}
+			continue
+		}
+		if former := formerPilotRecordsDigest(root); former != root.pilotRecords {
+			return moved(root, former)
+		}
+		restated++
+	}
+	head, err := committedHeader(recorded)
+	if err != nil {
+		return err
+	}
+	if err := baseline.Write(committed, head, opts.log); err != nil {
+		return err
+	}
+	fmt.Fprintf(opts.log, "restated the pilotRecords digest of %d of %d roots in %s\n", restated, len(recorded.Roots), CommittedBaseline)
+	return nil
+}
+
+// restateMerge states the baseline a merge in progress left in conflict because its ancestor, or either side, states its
+// digests in the scheme before SumScheme: it restates each of the
+// three as restate does, over that commit's own records, and writes the driver's merge of them.
+func restateMerge(opts options, committed, theirs string) error {
+	ours, ok := revision(opts.repo, "HEAD")
+	if !ok {
+		return fmt.Errorf("the merge in progress in %s has no HEAD", opts.repo)
+	}
+	bases, err := git(opts.repo, "merge-base", "--all", ours, theirs)
+	if err != nil {
+		return err
+	}
+	ancestors := strings.Fields(string(bases))
+	if len(ancestors) != 1 {
+		return fmt.Errorf("the merge in progress has %d merge bases and the digests merge over one: re-export with %s", len(ancestors), refreshCommand)
+	}
+	var versions [3][]byte
+	for i, commit := range []string{ancestors[0], ours, theirs} {
+		if versions[i], err = restatedAt(opts.repo, commit); err != nil {
+			return err
+		}
+	}
+	merged, err := cellmerge.Merge(versions[0], versions[1], versions[2])
+	var conflict *cellmerge.Conflict
+	if errors.As(err, &conflict) {
+		return fmt.Errorf("%s of the merge in progress: %s; re-record it after the merge", CommittedBaseline, conflict.Reason)
+	}
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(committed, merged.Content, 0o600); err != nil {
+		return err
+	}
+	fmt.Fprintf(opts.log, "restated %s of the merge of %s into %s over their ancestor %s; it is the measurement only once -check -recorded-pilot reproduces it\n",
+		CommittedBaseline, theirs, ours, ancestors[0])
+	return nil
+}
+
+// restatedAt is the baseline a commit holds with each digest of the scheme before SumScheme
+// restated, and every digest verified by the pilot column the commit records.
+func restatedAt(repo, commit string) ([]byte, error) {
+	content, err := git(repo, "show", commit+":"+CommittedBaseline)
+	if err != nil {
+		return nil, err
+	}
+	records, err := git(repo, "show", commit+":"+CommittedRecords)
+	if err != nil {
+		return nil, err
+	}
+	recorded, err := decodeCommitted(commit+":"+CommittedBaseline, content, records)
+	if err != nil {
+		return nil, err
+	}
+	for _, root := range recorded.Roots {
+		digest := pilotRecordsDigest(root)
+		if strings.HasPrefix(root.pilotRecords, cellmerge.SumScheme) {
+			if digest != root.pilotRecords {
+				return nil, fmt.Errorf("at %s: %w", commit, moved(root, digest))
+			}
+			continue
+		}
+		if former := formerPilotRecordsDigest(root); former != root.pilotRecords {
+			return nil, fmt.Errorf("at %s: %w", commit, moved(root, former))
+		}
+		content = bytes.ReplaceAll(content, []byte(`"`+root.pilotRecords+`"`), []byte(`"`+digest+`"`))
+	}
+	return content, nil
+}
+
+// revision resolves a name to the commit it names in the checkout, if it names one.
+func revision(repo, name string) (string, bool) {
+	out, err := git(repo, "rev-parse", "--quiet", "--verify", name+"^{commit}")
+	return strings.TrimSpace(string(out)), err == nil
+}
+
+// git runs a git command over the checkout and returns what it printed.
+func git(repo string, args ...string) ([]byte, error) {
+	cmd := exec.Command("git", append([]string{"-C", repo}, args...)...) // #nosec G204 -- fixed git subcommands over this checkout
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+	}
+	return out, nil
 }
 
 // exporterPresent reports whether the pilot's exporter is provisioned; its
@@ -366,23 +554,41 @@ func readCommitted(path string) (*Report, error) {
 		}
 		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
-	var report Report
-	var head headerView
-	if err := json.Unmarshal(content, &report); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
-	}
-	if err := json.Unmarshal(content, &head); err != nil {
-		return nil, fmt.Errorf("parse %s: %w", path, err)
-	}
-	report.pilotRecords = head.PilotRecords
 	records, err := os.ReadFile(recordsPath(path)) // #nosec G304 -- the committed records beside the baseline
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", recordsPath(path), err)
 	}
-	if err := decodeRecords(records, &report); err != nil {
+	report, err := decodeCommitted(path, content, records)
+	if err != nil {
+		return nil, err
+	}
+	if report.inputs, err = readInputs(path); err != nil {
 		return nil, err
 	}
 	report.finish()
+	return report, nil
+}
+
+// decodeCommitted reads a recorded census from its header and its records, named for the errors.
+func decodeCommitted(name string, content, records []byte) (*Report, error) {
+	var report Report
+	var head headerView
+	if err := json.Unmarshal(content, &report); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", name, err)
+	}
+	if err := json.Unmarshal(content, &head); err != nil {
+		return nil, fmt.Errorf("parse %s: %w", name, err)
+	}
+	stated := make(map[string]string, len(head.Roots))
+	for _, root := range head.Roots {
+		stated[root.Name] = root.PilotRecords
+	}
+	if err := decodeRecords(records, &report); err != nil {
+		return nil, err
+	}
+	for i := range report.Roots {
+		report.Roots[i].pilotRecords = stated[report.Roots[i].Name]
+	}
 	return &report, nil
 }
 
@@ -422,6 +628,9 @@ func recordsReproduce(path string, fresh []byte) error {
 		if _, ok := now[key]; !ok {
 			moved = append(moved, "  gone: "+line)
 		}
+	}
+	if len(moved) == 0 {
+		return fmt.Errorf("%s holds the run's records in another order or layout; re-record with %s", path, refreshCommand)
 	}
 	sort.Strings(moved)
 	return fmt.Errorf("%s does not reproduce; records moved:\n%s\nadjudicate the movement, then re-record with %s", path, strings.Join(moved, "\n"), refreshCommand)
@@ -465,9 +674,24 @@ func newlySilent(recorded, fresh *Report) []string {
 	return out
 }
 
-// writeReports writes the JSON report and a text summary under out and
-// returns the JSON bytes.
-func writeReports(out string, report *Report, log io.Writer) ([]byte, error) {
+// measuredInputs keeps the files a run restricted to the named roots read: those roots' and the
+// libraries'. A run of every root read them all.
+func measuredInputs(inputs []inputFile, roots []string) []inputFile {
+	if len(roots) == 0 {
+		return inputs
+	}
+	var out []inputFile
+	for _, file := range inputs {
+		if file.Input == diff.LibrariesInput || slices.Contains(roots, file.Input) {
+			out = append(out, file)
+		}
+	}
+	return out
+}
+
+// writeReports writes the JSON report, the digests of the owned inputs the run measured and a text
+// summary under out and returns the JSON bytes.
+func writeReports(out string, report *Report, measured []inputFile, log io.Writer) ([]byte, error) {
 	if err := os.MkdirAll(out, 0o750); err != nil {
 		return nil, err
 	}
@@ -481,13 +705,17 @@ func writeReports(out string, report *Report, log io.Writer) ([]byte, error) {
 	if err := os.WriteFile(jsonPath, buffer.Bytes(), 0o600); err != nil {
 		return nil, err
 	}
+	inputsPath := filepath.Join(out, toolName+"-inputs.tsv")
+	if err := os.WriteFile(inputsPath, encodeInputs(measured), 0o600); err != nil {
+		return nil, err
+	}
 	text := summarize(report)
 	textPath := filepath.Join(out, toolName+".txt")
 	if err := os.WriteFile(textPath, []byte(text), 0o600); err != nil {
 		return nil, err
 	}
 	fmt.Fprint(log, text)
-	fmt.Fprintf(log, "wrote %s and %s\n", jsonPath, textPath)
+	fmt.Fprintf(log, "wrote %s, %s and %s\n", jsonPath, inputsPath, textPath)
 	return buffer.Bytes(), nil
 }
 

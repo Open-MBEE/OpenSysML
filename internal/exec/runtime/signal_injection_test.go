@@ -739,7 +739,7 @@ func TestDecideLeavesNoValueVariantSelectionAGuardMakes(t *testing.T) {
 			if err != nil {
 				t.Fatalf("SignalMessage(Poke): %v", err)
 			}
-			selection := variantSelection{owner: car.ID, variation: "power"}
+			selection := variantSelection{owner: car.ID, variation: oneSymbol(t, idx, "Car::power")}
 			if chosen, ok := ctx.selectedVariants[selection]; ok {
 				t.Fatalf("power selected %q before anything read it", chosen)
 			}

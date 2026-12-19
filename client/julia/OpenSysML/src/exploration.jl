@@ -64,7 +64,7 @@ raise_for_incomplete(exploration::Exploration) =
     exploration.complete ? exploration : throw(ExecutionFailure(status(exploration), Diagnostic[]))
 Base.show(io::IO, exploration::Exploration) = print(io, status(exploration))
 
-function _explore_action_request(model::Model, action_id, inputs, schedule, performer)
+function _explore_action_request(model::Model, action_id, inputs, schedule, performer, unit_system)
     _is_exploring(schedule) || throw(ArgumentError("schedule must be 'explore' or 'explore:runs=<n>,depth=<d>'"))
     conn = model.connection
     _schedule_preflight(conn, schedule)
@@ -72,20 +72,25 @@ function _explore_action_request(model::Model, action_id, inputs, schedule, perf
     encoded = _encoded_inputs(model, inputs)
     needed = String[_schedule_capabilities(schedule)...]
     performer !== nothing && push!(needed, CAPABILITY_PERFORMER)
+    request = _unit_system!(conn, Dict{String,Any}("modelHash" => model.hash,
+        "actionSymbolId" => String(action_id), "inputs" => encoded,
+        "schedule" => String(schedule),
+        "performerSymbolId" => performer === nothing ? "" : String(performer)), unit_system)
     answer = _translate(; capabilities=Tuple(needed), connection=conn) do
-        call(conn, "ExecuteAction", Dict{String,Any}("modelHash" => model.hash,
-            "actionSymbolId" => String(action_id), "inputs" => encoded,
-            "schedule" => String(schedule),
-            "performerSymbolId" => performer === nothing ? "" : String(performer)))
+        call(conn, "ExecuteAction", request)
     end
     _raise_answer_error(answer)
     Exploration(answer)
 end
 
-"""Explore every distinct outcome of an action run."""
+"""
+Explore every distinct outcome of an action run. `unit_system` (`"si"` or `"us-customary"`)
+reports computed quantities in that unit system.
+"""
 function explore_action(model::Model, action_id::AbstractString;
-                        inputs=Dict(), schedule="explore", performer=nothing)
-    _explore_action_request(model, action_id, inputs, schedule, performer)
+                        inputs=Dict(), schedule="explore", performer=nothing,
+                        unit_system=nothing)
+    _explore_action_request(model, action_id, inputs, schedule, performer, unit_system)
 end
 
 function _explore_state_request(model::Model, state_id, events, schedule, performer)
@@ -111,12 +116,17 @@ function explore_state(model::Model, state_id::AbstractString;
     _explore_state_request(model, state_id, events, schedule, performer)
 end
 
-"""Explore every distinct outcome of an analysis run."""
+"""
+Explore every distinct outcome of an analysis run. `unit_system` (`"si"` or `"us-customary"`)
+reports computed quantities in that unit system.
+"""
 function explore_analysis(model::Model, symbol_id::AbstractString; subject=nothing,
-                          arguments=Any[], named_arguments=Dict(), schedule="explore")
+                          arguments=Any[], named_arguments=Dict(), schedule="explore",
+                          unit_system=nothing)
     _is_exploring(schedule) || throw(ArgumentError("schedule must be 'explore' or 'explore:runs=<n>,depth=<d>'"))
     answer = _analysis_request(model, symbol_id; subject=subject, arguments=arguments,
-        named_arguments=named_arguments, schedule=schedule, allow_exploration=true)
+        named_arguments=named_arguments, schedule=schedule, allow_exploration=true,
+        unit_system=unit_system)
     _raise_answer_error(answer)
     Exploration(answer)
 end

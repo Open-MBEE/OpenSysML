@@ -12,6 +12,13 @@ var syntaxCodes = []Entry{
 		Spec: "KerML 1.0 §8.2 and SysML v2 §8.2, the textual notation grammars",
 	},
 	{
+		Code: "nesting-too-deep", Tier: TierSyntax, Severity: "error",
+		Summary: "members or expressions nested deeper than the parser admits",
+		Meaning: "The parser reads nested members and expressions to a fixed depth of 2048 levels, far beyond what a model written by hand or by a tool reaches, so that no input can exhaust its stack. " +
+			"A file nested past that depth is read up to the point the bound is reached and no further, so this is the last syntax finding reported for it. Flatten the nesting, or split the expression into named features.",
+		Spec: "an implementation limit; KerML 1.0 §8.2 and SysML v2 §8.2 set no nesting depth",
+	},
+	{
 		Code: "defer-notation-removed", Tier: TierSyntax, Severity: "error",
 		Summary: "`defer <event>;` in a state body, a removed extension",
 		Meaning: "The state body member `defer <event>;` was an OpenSysML extension that SysML v2 has no notation for, and it was removed. " +
@@ -200,9 +207,10 @@ var nameResolutionCodes = []Entry{
 	{
 		Code: "library-root-name", Tier: TierNameRes, Severity: "warning",
 		Summary: "a root namespace named like a standard library package",
-		Meaning: "A top-level package of the model has the name of a standard library package (`Base`, `ScalarValues` …), so qualified names starting with it may resolve to the library rather than to the model, depending on which is imported. " +
-			"Rename the package, or qualify the references that are meant for the model's package.",
-		Spec: "",
+		Meaning: "A top-level package of the model has the name of a standard library package (`Base`, `ScalarValues` …), which the global namespace always holds too. Here the loaded declaration is the one a name starting with it resolves to wherever no nearer name (declared, imported or inherited) answers first, as for any top-level name, so a reference meant for the library's package no longer reaches it. Where two loaded documents declare the name, the first registered is the one read, and the warning on the other names it. " +
+			"The specification allows the two declarations but does not recommend them, and leaves which one a name resolves to undetermined, so another tool may read the library's. " +
+			"Rename the package unless it is meant to take the library's place; for a package, the `library-replaced` notice names the library file it replaces.",
+		Spec: "KerML 1.0 §8.2.3.5.4 (more than one global membership of a name), §10.3 (same-named top-level elements are allowed, not recommended) and SysML v2 §7.5.5 (the global namespace always holds the model libraries)",
 	},
 	{
 		Code: "library-package", Tier: TierNameRes, Severity: "warning",

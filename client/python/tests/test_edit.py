@@ -38,6 +38,7 @@ from opensysml.capabilities import (
     CAPABILITY_IMPORT_AUTHORING,
     CAPABILITY_EDIT_DOCUMENTS,
     CAPABILITY_INLINE_LANGUAGE,
+    CAPABILITY_PARSE_GRAPH_FORMATS,
     MissingCapabilityError,
 )
 from opensysml.connection import Connection
@@ -153,6 +154,7 @@ class FakeService(sysml_pb2_grpc.SysMLServiceServicer):
         self._documents = list(documents) or [("<content>", content)]
         self._content = content
         self.requests = []
+        self.parses = []
 
     def GetServerInfo(self, request, context):
         return sysml_pb2.ServerInfoResponse(
@@ -163,6 +165,7 @@ class FakeService(sysml_pb2_grpc.SysMLServiceServicer):
         context.abort(grpc.StatusCode.NOT_FOUND, "model not found")
 
     def ParseFile(self, request, context):
+        self.parses.append(request)
         root = sysml_pb2.SymbolInfo(id="Demo", name="Demo", kind="Package")
         return sysml_pb2.ParseFileResponse(model_hash="fake-hash", root=root)
 
@@ -1532,6 +1535,37 @@ def test_inline_language_capability_and_loads(monkeypatch, fake_service):
     monkeypatch.setattr(opensysml, "_get_default_connection", lambda: conn)
     model = opensysml.loads("namespace N;", language="kerml")
     assert model.root.name == "Demo"
+
+
+def test_a_graph_load_requires_its_capability(fake_service):
+    """Inline API JSON or Turtle, and a Turtle path, are refused before the call
+    by a service that would read them as notation."""
+    port, service = fake_service(capabilities=(CAPABILITY_INLINE_LANGUAGE,))
+    with Connection(port=port, auto_start=False) as conn:
+        for load in (
+            lambda: conn.load_from_content("[]", language="api-json"),
+            lambda: conn.load_from_content("", language="ttl"),
+            lambda: conn.load("model.ttl"),
+            lambda: conn.load("MODEL.TURTLE"),
+        ):
+            with pytest.raises(MissingCapabilityError) as excinfo:
+                load()
+            assert excinfo.value.capability == CAPABILITY_PARSE_GRAPH_FORMATS
+        with pytest.raises(ValueError, match="'api-json' or 'ttl'"):
+            conn.load_from_content("[]", language="json")
+    assert service.parses == []
+
+
+def test_a_graph_load_reaches_the_service_in_its_language(fake_service):
+    port, service = fake_service(
+        capabilities=(CAPABILITY_INLINE_LANGUAGE, CAPABILITY_PARSE_GRAPH_FORMATS)
+    )
+    with Connection(port=port, auto_start=False) as conn:
+        conn.load_from_content("[]", language="api-json")
+        conn.load("model.ttl")
+    assert [(r.content, r.language, r.file_path) for r in service.parses] == [
+        ("[]", "api-json", ""), ("", "", "model.ttl"),
+    ]
 
 
 def test_a_symbol_names_its_own_target(fake_service):

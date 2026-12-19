@@ -58,7 +58,6 @@ elmt:Values__Total
 elmt:Values__Total_om
     a sysml:OwningMembership ;
     sysml:elementId "Values__Total_om" ;
-    sysml:owner elmt:Values ;
     sysml:memberElement elmt:Values__Total ;
     sysml:ownedMemberElement elmt:Values__Total ;
     sysml:ownedRelatedElement elmt:Values__Total ;
@@ -99,7 +98,6 @@ elmt:Values__Total__x
 elmt:Values__Total__x_om
     a sysml:FeatureMembership ;
     sysml:elementId "Values__Total__x_om" ;
-    sysml:owner elmt:Values__Total ;
     sysml:memberElement elmt:Values__Total__x ;
     sysml:ownedMemberElement elmt:Values__Total__x ;
     sysml:ownedRelatedElement elmt:Values__Total__x ;
@@ -142,7 +140,6 @@ elmt:Values__Total__y
 elmt:Values__Total__y_om
     a sysml:FeatureMembership ;
     sysml:elementId "Values__Total__y_om" ;
-    sysml:owner elmt:Values__Total ;
     sysml:memberElement elmt:Values__Total__y ;
     sysml:ownedMemberElement elmt:Values__Total__y ;
     sysml:ownedRelatedElement elmt:Values__Total__y ;
@@ -186,7 +183,6 @@ elmt:Values__Total__result
 elmt:Values__Total__result_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Values__Total__result_om" ;
-    sysml:owner elmt:Values__Total ;
     sysml:memberElement elmt:Values__Total__result ;
     sysml:ownedMemberElement elmt:Values__Total__result ;
     sysml:ownedRelatedElement elmt:Values__Total__result ;
@@ -232,7 +228,6 @@ elmt:Values__Sized
 elmt:Values__Sized_om
     a sysml:OwningMembership ;
     sysml:elementId "Values__Sized_om" ;
-    sysml:owner elmt:Values ;
     sysml:memberElement elmt:Values__Sized ;
     sysml:ownedMemberElement elmt:Values__Sized ;
     sysml:ownedRelatedElement elmt:Values__Sized ;
@@ -277,7 +272,6 @@ elmt:Values__Sized__size
 elmt:Values__Sized__size_om
     a sysml:FeatureMembership ;
     sysml:elementId "Values__Sized__size_om" ;
-    sysml:owner elmt:Values__Sized ;
     sysml:memberElement elmt:Values__Sized__size ;
     sysml:ownedMemberElement elmt:Values__Sized__size ;
     sysml:ownedRelatedElement elmt:Values__Sized__size ;
@@ -304,7 +298,6 @@ expr:Values__Sized__size_pvalue
 expr:Values__Sized__size_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "Values__Sized__size_pvalue_om" ;
-    sysml:owner elmt:Values__Sized__size ;
     sysml:memberElement expr:Values__Sized__size_pvalue ;
     sysml:ownedMemberElement expr:Values__Sized__size_pvalue ;
     sysml:ownedRelatedElement expr:Values__Sized__size_pvalue ;
@@ -328,7 +321,6 @@ expr:Values__Sized__size_pmultiplicity
 expr:Values__Sized__size_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Values__Sized__size_pmultiplicity_om" ;
-    sysml:owner elmt:Values__Sized__size ;
     sysml:memberElement expr:Values__Sized__size_pmultiplicity ;
     sysml:ownedMemberElement expr:Values__Sized__size_pmultiplicity ;
     sysml:ownedRelatedElement expr:Values__Sized__size_pmultiplicity ;
@@ -372,7 +364,6 @@ elmt:Values__Sized__label
 elmt:Values__Sized__label_om
     a sysml:FeatureMembership ;
     sysml:elementId "Values__Sized__label_om" ;
-    sysml:owner elmt:Values__Sized ;
     sysml:memberElement elmt:Values__Sized__label ;
     sysml:ownedMemberElement elmt:Values__Sized__label ;
     sysml:ownedRelatedElement elmt:Values__Sized__label ;
@@ -399,7 +390,6 @@ expr:Values__Sized__label_pvalue
 expr:Values__Sized__label_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "Values__Sized__label_pvalue_om" ;
-    sysml:owner elmt:Values__Sized__label ;
     sysml:memberElement expr:Values__Sized__label_pvalue ;
     sysml:ownedMemberElement expr:Values__Sized__label_pvalue ;
     sysml:ownedRelatedElement expr:Values__Sized__label_pvalue ;
@@ -423,7 +413,6 @@ expr:Values__Sized__label_pmultiplicity
 expr:Values__Sized__label_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Values__Sized__label_pmultiplicity_om" ;
-    sysml:owner elmt:Values__Sized__label ;
     sysml:memberElement expr:Values__Sized__label_pmultiplicity ;
     sysml:ownedMemberElement expr:Values__Sized__label_pmultiplicity ;
     sysml:ownedRelatedElement expr:Values__Sized__label_pmultiplicity ;
@@ -467,7 +456,6 @@ elmt:Values__Sized__total
 elmt:Values__Sized__total_om
     a sysml:FeatureMembership ;
     sysml:elementId "Values__Sized__total_om" ;
-    sysml:owner elmt:Values__Sized ;
     sysml:memberElement elmt:Values__Sized__total ;
     sysml:ownedMemberElement elmt:Values__Sized__total ;
     sysml:ownedRelatedElement elmt:Values__Sized__total ;
@@ -525,12 +513,12 @@ expr:Values__Sized__total_pvalue_pin0
     sysml:owningRelationship expr:Values__Sized__total_pvalue_pin0_om ;
     sysml:owningMembership expr:Values__Sized__total_pvalue_pin0_om ;
     sysml:ownedRelationship expr:Values__Sized__total_pvalue_pa0_om ;
-    sysml:ownedMembership expr:Values__Sized__total_pvalue_pa0_om .
+    sysml:ownedMembership expr:Values__Sized__total_pvalue_pa0_om ;
+    sysml:name "x" .
 
 expr:Values__Sized__total_pvalue_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Values__Sized__total_pvalue_pin0_om" ;
-    sysml:owner expr:Values__Sized__total_pvalue ;
     sysml:memberElement expr:Values__Sized__total_pvalue_pin0 ;
     sysml:ownedMemberElement expr:Values__Sized__total_pvalue_pin0 ;
     sysml:ownedRelatedElement expr:Values__Sized__total_pvalue_pin0 ;
@@ -542,12 +530,12 @@ expr:Values__Sized__total_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Values__Sized__total_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:Values__Sized__total_pvalue_pin0 ;
+    sysml:memberName "x" ;
     json:relatedElement "[{\"@id\":\"Values__Sized__total_pvalue\"},{\"@id\":\"Values__Sized__total_pvalue_pin0\"}]" .
 
 expr:Values__Sized__total_pvalue_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Values__Sized__total_pvalue_pa0_om" ;
-    sysml:owner expr:Values__Sized__total_pvalue_pin0 ;
     sysml:memberElement expr:Values__Sized__total_pvalue_pa0 ;
     sysml:ownedMemberElement expr:Values__Sized__total_pvalue_pa0 ;
     sysml:ownedRelatedElement expr:Values__Sized__total_pvalue_pa0 ;
@@ -579,12 +567,12 @@ expr:Values__Sized__total_pvalue_pin1
     sysml:owningRelationship expr:Values__Sized__total_pvalue_pin1_om ;
     sysml:owningMembership expr:Values__Sized__total_pvalue_pin1_om ;
     sysml:ownedRelationship expr:Values__Sized__total_pvalue_pa1_om ;
-    sysml:ownedMembership expr:Values__Sized__total_pvalue_pa1_om .
+    sysml:ownedMembership expr:Values__Sized__total_pvalue_pa1_om ;
+    sysml:name "y" .
 
 expr:Values__Sized__total_pvalue_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "Values__Sized__total_pvalue_pin1_om" ;
-    sysml:owner expr:Values__Sized__total_pvalue ;
     sysml:memberElement expr:Values__Sized__total_pvalue_pin1 ;
     sysml:ownedMemberElement expr:Values__Sized__total_pvalue_pin1 ;
     sysml:ownedRelatedElement expr:Values__Sized__total_pvalue_pin1 ;
@@ -596,12 +584,12 @@ expr:Values__Sized__total_pvalue_pin1_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Values__Sized__total_pvalue_pin1 ;
     sysml:ownedMemberParameter expr:Values__Sized__total_pvalue_pin1 ;
+    sysml:memberName "y" ;
     json:relatedElement "[{\"@id\":\"Values__Sized__total_pvalue\"},{\"@id\":\"Values__Sized__total_pvalue_pin1\"}]" .
 
 expr:Values__Sized__total_pvalue_pa1_om
     a sysml:FeatureValue ;
     sysml:elementId "Values__Sized__total_pvalue_pa1_om" ;
-    sysml:owner expr:Values__Sized__total_pvalue_pin1 ;
     sysml:memberElement expr:Values__Sized__total_pvalue_pa1 ;
     sysml:ownedMemberElement expr:Values__Sized__total_pvalue_pa1 ;
     sysml:ownedRelatedElement expr:Values__Sized__total_pvalue_pa1 ;
@@ -621,12 +609,12 @@ expr:Values__Sized__total_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Values__Sized__total_pvalue ;
     sysml:owningRelationship expr:Values__Sized__total_pvalue_pout_om ;
-    sysml:owningMembership expr:Values__Sized__total_pvalue_pout_om .
+    sysml:owningMembership expr:Values__Sized__total_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Values__Sized__total_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Values__Sized__total_pvalue_pout_om" ;
-    sysml:owner expr:Values__Sized__total_pvalue ;
     sysml:memberElement expr:Values__Sized__total_pvalue_pout ;
     sysml:ownedMemberElement expr:Values__Sized__total_pvalue_pout ;
     sysml:ownedRelatedElement expr:Values__Sized__total_pvalue_pout ;
@@ -637,12 +625,12 @@ expr:Values__Sized__total_pvalue_pout_om
     sysml:relatedElement expr:Values__Sized__total_pvalue, expr:Values__Sized__total_pvalue_pout ;
     sysml:ownedMemberFeature expr:Values__Sized__total_pvalue_pout ;
     sysml:ownedMemberParameter expr:Values__Sized__total_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Values__Sized__total_pvalue\"},{\"@id\":\"Values__Sized__total_pvalue_pout\"}]" .
 
 expr:Values__Sized__total_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "Values__Sized__total_pvalue_om" ;
-    sysml:owner elmt:Values__Sized__total ;
     sysml:memberElement expr:Values__Sized__total_pvalue ;
     sysml:ownedMemberElement expr:Values__Sized__total_pvalue ;
     sysml:ownedRelatedElement expr:Values__Sized__total_pvalue ;
@@ -666,7 +654,6 @@ expr:Values__Sized__total_pmultiplicity
 expr:Values__Sized__total_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Values__Sized__total_pmultiplicity_om" ;
-    sysml:owner elmt:Values__Sized__total ;
     sysml:memberElement expr:Values__Sized__total_pmultiplicity ;
     sysml:ownedMemberElement expr:Values__Sized__total_pmultiplicity ;
     sysml:ownedRelatedElement expr:Values__Sized__total_pmultiplicity ;
@@ -688,7 +675,6 @@ elmt:Values__Total__x_ft0
     sysml:type "Real" ;
     sysml:general "Real" ;
     sysml:target "Real" ;
-    sysml:owner elmt:Values__Total__x ;
     sysml:relatedElement elmt:Values__Total__x, "Real" ;
     json:relatedElement "[{\"@id\":\"Values__Total__x\"},\"Real\"]" .
 
@@ -703,7 +689,6 @@ elmt:Values__Total__y_ft0
     sysml:type "Real" ;
     sysml:general "Real" ;
     sysml:target "Real" ;
-    sysml:owner elmt:Values__Total__y ;
     sysml:relatedElement elmt:Values__Total__y, "Real" ;
     json:relatedElement "[{\"@id\":\"Values__Total__y\"},\"Real\"]" .
 
@@ -718,7 +703,6 @@ elmt:Values__Total__result_ft0
     sysml:type "Real" ;
     sysml:general "Real" ;
     sysml:target "Real" ;
-    sysml:owner elmt:Values__Total__result ;
     sysml:relatedElement elmt:Values__Total__result, "Real" ;
     json:relatedElement "[{\"@id\":\"Values__Total__result\"},\"Real\"]" .
 
@@ -733,7 +717,6 @@ elmt:Values__Sized__size_ft0
     sysml:type "Real" ;
     sysml:general "Real" ;
     sysml:target "Real" ;
-    sysml:owner elmt:Values__Sized__size ;
     sysml:relatedElement elmt:Values__Sized__size, "Real" ;
     json:relatedElement "[{\"@id\":\"Values__Sized__size\"},\"Real\"]" .
 
@@ -748,7 +731,6 @@ elmt:Values__Sized__label_ft0
     sysml:type "String" ;
     sysml:general "String" ;
     sysml:target "String" ;
-    sysml:owner elmt:Values__Sized__label ;
     sysml:relatedElement elmt:Values__Sized__label, "String" ;
     json:relatedElement "[{\"@id\":\"Values__Sized__label\"},\"String\"]" .
 
@@ -763,7 +745,6 @@ elmt:Values__Sized__total_ft0
     sysml:type "Real" ;
     sysml:general "Real" ;
     sysml:target "Real" ;
-    sysml:owner elmt:Values__Sized__total ;
     sysml:relatedElement elmt:Values__Sized__total, "Real" ;
     json:relatedElement "[{\"@id\":\"Values__Sized__total\"},\"Real\"]" .
 

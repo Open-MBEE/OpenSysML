@@ -41,7 +41,7 @@ func (m *Model) OwnedMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 		m.memberships[sym] = out
 		return out
 	}
-	statements := append(m.statementOperands(sym), m.statementNodes(sym)...)
+	statements := append(m.statementParts(sym), m.statementNodes(sym)...)
 	parts := m.transitionMembers(sym)
 	ends := m.synthesizedSuccessionEnds(sym)
 	synthesized := m.synthesizedMembersOf(sym)
@@ -64,7 +64,7 @@ func (m *Model) OwnedMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 	}
 	// A statement's membership stands where the statement is written among the
 	// body's declared members (mergeMemberships), as the conversion orders them.
-	statementMemberships := statementMembershipsOf(sym, statements)
+	statementMemberships := m.withAssignmentTarget(sym, statementMembershipsOf(sym, statements))
 	if sym.Scope == nil {
 		out = mergeMemberships(out, statementMemberships)
 		if len(parts) > 0 {
@@ -107,18 +107,28 @@ func (m *Model) OwnedMemberships(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
+// BodyScope is the scope holding the members sym's body declares: its own, or its statement's for
+// a node written as its statement (`action a while c { … }`).
+func BodyScope(sym *symbols.Symbol) *symbols.Scope {
+	if sym == nil || sym.Scope == nil {
+		return nil
+	}
+	if child := sym.Scope.ChildFor(nodeStatementOf(sym.Decl)); child != nil {
+		return child
+	}
+	return sym.Scope
+}
+
 // withBodyMemberships appends the membership of each member sym's body declares that is not yet in
 // seen, numbered from ordinal.
 func (m *Model) withBodyMemberships(sym *symbols.Symbol, out []*symbols.Symbol, ordinal int, seen map[*symbols.Symbol]bool) []*symbols.Symbol {
-	scope := sym.Scope
-	if statement := nodeStatementOf(sym.Decl); statement != nil {
-		// A node written as its statement (`action a while c { … }`) owns the
-		// members its statement's body declares.
-		if child := scope.ChildFor(statement); child != nil {
-			scope = child
-		}
-	}
+	scope := BodyScope(sym)
+	loop, body := loopStatementOf(sym) != nil, isLoopBody(sym)
 	scope.ForEachMember(func(member *symbols.Symbol) bool {
+		if (loop || body) && IsLoopVariable(member) == body && !isWrittenLoopBody(member) {
+			// A loop owns its variable; its body owns what the body declares.
+			return true
+		}
 		if member == nil || seen[member] || member.Chain != nil || ownedThroughAnnotation(sym, member) || m.isTriggerPayload(sym, member) {
 			return true
 		}
@@ -260,6 +270,28 @@ func statementMembershipsOf(sym *symbols.Symbol, statements []*symbols.Symbol) [
 	return statementMemberships
 }
 
+// withAssignmentTarget places the Membership through which the assignment sym names the feature
+// its target writes after its target parameter's, as the conversion writes it (assignmentTargetMember).
+func (m *Model) withAssignmentTarget(sym *symbols.Symbol, memberships []*symbols.Symbol) []*symbols.Symbol {
+	parts := m.controlPartsOf(sym)
+	if parts == nil || parts.targetMembership == nil {
+		return memberships
+	}
+	membership := parts.targetMembership
+	if membership.Implicit.Member == nil {
+		membership.Implicit.Member = m.assignedFeature(parts)
+	}
+	target := parts.startingAt.Expr.Owner
+	out := make([]*symbols.Symbol, 0, len(memberships)+1)
+	for _, existing := range memberships {
+		out = append(out, existing)
+		if existing.Implicit.Member == target {
+			out = append(out, membership)
+		}
+	}
+	return out
+}
+
 // withBodyPrefixMemberships appends the OwningMemberships of the `#M` prefixes of a namespace not
 // yet in seen, written before its body's (SysML.xtext PrefixMetadataMember).
 func (m *Model) withBodyPrefixMemberships(sym *symbols.Symbol, out []*symbols.Symbol, ordinal int, seen map[*symbols.Symbol]bool) ([]*symbols.Symbol, int) {
@@ -340,6 +372,10 @@ func (m *Model) synthesizedMembersOf(sym *symbols.Symbol) []*symbols.Symbol {
 // own (FlowEnds, synthesized conditions and results) among its declared ones, by clause.
 func (m *Model) withSynthesizedMembers(sym *symbols.Symbol, members []*symbols.Symbol) []*symbols.Symbol {
 	for _, member := range slices.Concat(m.FlowEndMembers(sym), m.synthesizedMembersOf(sym)) {
+		// An end named by the library end it redefines is a member already, and is one once.
+		if at := slices.Index(members, member); at >= 0 {
+			members = slices.Delete(slices.Clone(members), at, at+1)
+		}
 		members = slices.Insert(members, ownedClausePosition(sym, members, member.DeclSpan.Offset), member)
 	}
 	return members
@@ -569,6 +605,9 @@ func (m *Model) OwningMembership(sym *symbols.Symbol) *symbols.Symbol {
 	if m == nil || sym == nil || sym.Implicit != nil || sym.Chain != nil || sym.Kind == symbols.SymbolAlias {
 		return nil
 	}
+	if sym.Inclusion != nil {
+		return m.ImpliedMembershipOwning(sym)
+	}
 	if sym.Expr != nil && IsFilterMembership(sym.Expr.Owner) && sym.Expr.Owner.Implicit.Member == sym {
 		// A filter package's condition is held by the package's filter membership.
 		return sym.Expr.Owner
@@ -604,6 +643,9 @@ func (m *Model) OwningRelationship(sym *symbols.Symbol) *symbols.Symbol {
 	if imp := m.FilterPackageImport(sym); imp != nil {
 		return imp
 	}
+	if rel := m.ImpliedRelationshipOwning(sym); rel != nil {
+		return rel
+	}
 	if membership := m.OwningMembership(sym); membership != nil {
 		return membership
 	}
@@ -620,6 +662,10 @@ func (m *Model) OwnedImports(sym *symbols.Symbol) []*symbols.Symbol {
 		return []*symbols.Symbol{m.filterPackagePartsOf(sym).inner}
 	}
 	if sym.Scope == nil {
+		return nil
+	}
+	if loop := loopStatementOf(sym); loop != nil && loop.BodyParameter() == nil {
+		// A `{ … }` body's imports are its own: the loop shares the scope the body declares into.
 		return nil
 	}
 	defer m.own(sym).LeaveDoc()
@@ -677,7 +723,9 @@ func (m *Model) OwnedRelationships(sym *symbols.Symbol) []*symbols.Symbol {
 	body = append(body, memberships...)
 	body = append(body, m.AnnotatingRelationships(sym)...)
 	sort.SliceStable(body, func(i, j int) bool { return body[i].DeclSpan.Offset < body[j].DeclSpan.Offset })
-	return append(out, body...)
+	// Implied relationships follow every written one, so no written relationship changes position.
+	out = append(append(out, body...), m.includedImpliedRelationships(sym)...)
+	return append(out, m.includedImpliedMemberships(sym)...)
 }
 
 // isPrefixAnnotation reports whether an owned Annotation is one a `#M` prefix
@@ -708,7 +756,51 @@ func (m *Model) MembershipMetaclassOf(owner, member *symbols.Symbol) string {
 	return m.membershipMetaclassName(owner, member)
 }
 
+// MembershipMetaclassesOf is MembershipMetaclassOf for the members of one owner,
+// which reads what only the owner fixes once however many members are asked about.
+func (m *Model) MembershipMetaclassesOf(owner *symbols.Symbol) func(member *symbols.Symbol) string {
+	of := &membershipOwner{model: m, owner: owner}
+	return func(member *symbols.Symbol) string { return m.membershipMetaclassNameOf(of, member) }
+}
+
 func (m *Model) membershipMetaclassName(owner, member *symbols.Symbol) string {
+	return m.membershipMetaclassNameOf(&membershipOwner{model: m, owner: owner}, member)
+}
+
+// membershipOwner is what an owner alone fixes about its memberships, each read on first use.
+type membershipOwner struct {
+	model *Model
+	owner *symbols.Symbol
+
+	typed, isType bool
+	resulted      bool
+	results       []*symbols.Symbol
+}
+
+// conformsToType reports whether the owner is a Type.
+func (o *membershipOwner) conformsToType() bool {
+	if !o.typed {
+		o.typed, o.isType = true, o.model.reflectiveMetaclassConforms(o.owner, "Type")
+	}
+	return o.isType
+}
+
+// returns reports whether member is a result parameter of the owner.
+func (o *membershipOwner) returns(member *symbols.Symbol) bool {
+	if !o.resulted {
+		o.resulted = true
+		for _, parameter := range o.model.BehaviorParametersOf(o.owner) {
+			if parameter.IsResult {
+				o.results = append(o.results, parameter.Symbol)
+			}
+		}
+	}
+	return slices.Contains(o.results, member)
+}
+
+// membershipMetaclassNameOf is membershipMetaclassName for the owner of describes.
+func (m *Model) membershipMetaclassNameOf(of *membershipOwner, member *symbols.Symbol) string {
+	owner := of.owner
 	if isValueExpressionSymbol(member) {
 		return "FeatureValue"
 	}
@@ -718,6 +810,10 @@ func (m *Model) membershipMetaclassName(owner, member *symbols.Symbol) string {
 	}
 	if member != nil && member.Chain != nil {
 		// A chain Feature is owned through an OwningMembership (KerML 8.3.3.3.9).
+		return "OwningMembership"
+	}
+	if isTypeFeatureMemberOf(owner, member) {
+		// A type owns a `member` feature through an OwningMembership (KerML.xtext TypeFeatureMember).
 		return "OwningMembership"
 	}
 	if member != nil && member.Kind == symbols.SymbolCrossFeature {
@@ -744,8 +840,8 @@ func (m *Model) membershipMetaclassName(owner, member *symbols.Symbol) string {
 		// OwningMembership (SysML.xtext PrefixMetadataMember, AnnotatingMember).
 		return "OwningMembership"
 	}
-	if _, ok := member.Decl.(*ast.IfBranchNode); ok {
-		// A branch of `if` is an ActionUsage parameter the conditional owns
+	if _, ok := member.Decl.(*ast.IfBranchNode); ok || isWrittenLoopBody(member) || isWrittenBranch(member) {
+		// A branch of `if` or a loop's written body is an ActionUsage parameter its node owns
 		// (SysML.xtext ActionBodyParameterMember).
 		return "ParameterMembership"
 	}
@@ -763,7 +859,7 @@ func (m *Model) membershipMetaclassName(owner, member *symbols.Symbol) string {
 	if name := m.sysmlMembershipMetaclassName(owner, member); name != "" {
 		return name
 	}
-	if !member.IsFeature() || !m.reflectiveMetaclassConforms(owner, "Type") {
+	if !member.IsFeature() || !of.conformsToType() {
 		return "OwningMembership"
 	}
 	if IsMessageEnd(member) {
@@ -783,10 +879,8 @@ func (m *Model) membershipMetaclassName(owner, member *symbols.Symbol) string {
 	// A body's directed feature is a FeatureMembership carrying a direction
 	// (SysML.xtext UsageMember, as the pilot exports it); only `return` is a
 	// ReturnParameterMembership.
-	for _, parameter := range m.BehaviorParametersOf(owner) {
-		if parameter.Symbol == member && parameter.IsResult {
-			return "ReturnParameterMembership"
-		}
+	if of.returns(member) {
+		return "ReturnParameterMembership"
 	}
 	return "FeatureMembership"
 }
@@ -820,14 +914,18 @@ func expressionMembershipMetaclassName(member *symbols.Symbol) string {
 		return "EndFeatureMembership"
 	case symbols.ExpressionOperand:
 		switch member.Expr.Slot {
-		case "condition":
+		case "condition", "whileCondition", "untilCondition":
+			// An `if` or loop owns its test as a parameter (SysML.xtext ExpressionParameterMember).
 			return "ParameterMembership"
 		case "value":
 			return "FeatureValue"
 		}
 		return "OwningMembership"
-	case symbols.ExpressionTransitionLinkParameter:
+	case symbols.ExpressionTransitionLinkParameter, symbols.ExpressionLoopBody:
 		return "ParameterMembership"
+	case symbols.ExpressionAccess:
+		// An assignment's target parameter nests its features (SysML.xtext TargetFeatureMember).
+		return "FeatureMembership"
 	case symbols.ExpressionTransitionLink:
 		return "FeatureMembership"
 	}
@@ -982,7 +1080,9 @@ func (m *Model) membershipElements(sym *symbols.Symbol, feature string) ([]*symb
 	member := []*symbols.Symbol{rel.Member}
 	empty := []*symbols.Symbol{}
 	switch feature {
-	case "source", "membershipOwningNamespace", "owningRelatedElement", "owner", "owningType", "type":
+	case "owner":
+		return noRelationshipOwner()
+	case "source", "membershipOwningNamespace", "owningRelatedElement", "owningType", "type":
 		if feature == "owningType" || feature == "type" {
 			if !m.reflectiveMetaclassConforms(sym, "FeatureMembership") {
 				return nil, false
@@ -1242,7 +1342,9 @@ func (m *Model) importElements(sym *symbols.Symbol, feature string) ([]*symbols.
 	empty := []*symbols.Symbol{}
 	pkg := m.filterPackageOf(sym)
 	switch feature {
-	case "source", "importOwningNamespace", "owningRelatedElement", "owner":
+	case "owner":
+		return noRelationshipOwner()
+	case "source", "importOwningNamespace", "owningRelatedElement":
 		return owner, true
 	case "ownedRelatedElement", "ownedElement":
 		if pkg != nil {
@@ -1453,7 +1555,7 @@ func (m *Model) namespaceRelationshipElements(sym *symbols.Symbol, feature strin
 		if !m.reflectiveMetaclassConforms(sym, "Namespace") {
 			return nil, false
 		}
-		return m.OwnedMemberships(sym), true
+		return slices.Concat(m.OwnedMemberships(sym), m.includedImpliedMemberships(sym)), true
 	case "ownedImport":
 		if !m.reflectiveMetaclassConforms(sym, "Namespace") {
 			return nil, false
@@ -1463,7 +1565,7 @@ func (m *Model) namespaceRelationshipElements(sym *symbols.Symbol, feature strin
 		if !m.reflectiveMetaclassConforms(sym, "Type") {
 			return nil, false
 		}
-		return m.featureMembershipsOf(m.OwnedMemberships(sym)), true
+		return m.featureMembershipsOf(slices.Concat(m.OwnedMemberships(sym), m.includedImpliedMemberships(sym))), true
 	case "inheritedMembership":
 		if !m.reflectiveMetaclassConforms(sym, "Type") {
 			return nil, false
@@ -1498,7 +1600,9 @@ func (m *Model) aliasMembershipElements(sym *symbols.Symbol, feature string) ([]
 	}
 	empty := []*symbols.Symbol{}
 	switch feature {
-	case "source", "membershipOwningNamespace", "owningRelatedElement", "owner":
+	case "owner":
+		return noRelationshipOwner()
+	case "source", "membershipOwningNamespace", "owningRelatedElement":
 		return owners, true
 	case "target", "memberElement":
 		if target := m.aliasMemberElement(sym); target != nil {

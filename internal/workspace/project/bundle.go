@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -32,6 +33,24 @@ const (
 	MetamodelSysML = "https://www.omg.org/spec/SysML/20250201"
 )
 
+// checkProjectDir reports a dir that does not exist, is not a directory or
+// holds no project interchange file; other failures are left to the read.
+func checkProjectDir(dir string) error {
+	info, err := os.Stat(dir)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return errors.New("no such directory")
+	case errors.Is(err, syscall.ENOTDIR), err == nil && !info.IsDir():
+		return errors.New("not a directory")
+	case err != nil:
+		return nil
+	}
+	if _, err := os.Stat(filepath.Join(dir, ProjectFile)); errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("the directory holds no %s, so it is not a project", ProjectFile)
+	}
+	return nil
+}
+
 // Bundle archives the project directory dir as a project interchange archive
 // (KerML 1.0 §10.3) and returns its bytes with the project they hold. A
 // .meta.json the directory has is kept and decides the members: the two
@@ -42,6 +61,9 @@ const (
 // them. The archive is deterministic: members sorted, each with the same
 // fixed time.
 func Bundle(dir string) ([]byte, *Interchange, error) {
+	if err := checkProjectDir(dir); err != nil {
+		return nil, nil, err
+	}
 	project, err := ReadInterchange(dir)
 	if err != nil {
 		return nil, nil, err
@@ -194,7 +216,14 @@ func generateMeta(members map[string][]byte) ([]byte, error) {
 			meta.Metamodel = MetamodelSysML
 		}
 		if IsModelFile(name) {
-			root := parser.New(source.New(name, content)).ParseFile()
+			p := parser.New(source.New(name, content))
+			root := p.ParseFile()
+			// A file cut at the nesting bound was not read to its end, so its index would be partial.
+			for _, d := range p.Diagnostics {
+				if d.Code == parser.CodeNestingTooDeep {
+					return nil, fmt.Errorf("%s nests deeper than the parser reads (%d levels), so its namespaces cannot be indexed", name, parser.MaxNestingDepth)
+				}
+			}
 			for _, declared := range declaredNames(root.Members) {
 				if other, dup := meta.Index[declared]; dup && other != name {
 					return nil, fmt.Errorf("%s and %s both declare %s; a project's namespace is flat (KerML 1.0 §10.3)", other, name, declared)

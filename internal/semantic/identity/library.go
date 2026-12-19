@@ -4,7 +4,9 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"sync"
 )
 
 // LibraryLanguage is the library a bundled tier's ids are fixed under: Kernel
@@ -58,9 +60,13 @@ func (q *qualifier) language(sym *symbols.Symbol) (Language, bool) {
 // its namespace; an unnamed or shadowed element, and anything below one, has no id.
 // A parameter named by the one its position redefines is named (KerML 8.2.4).
 func (q *qualifier) qualified(sym *symbols.Symbol) bool {
+	if sym == nil {
+		return false
+	}
 	if known, seen := q.memo[sym]; seen {
 		return known
 	}
+	q.memo[sym] = false // an owner chain that comes back to sym, a cycle, has no id
 	ok := sym.Kind != symbols.SymbolAlias && (sym.Named() && firstSoNamed(sym) || q.model.PositionallyNamed(sym))
 	if ok && sym.OwnerScope != nil {
 		if owner := sym.OwnerScope.Owner(); owner != nil {
@@ -195,6 +201,12 @@ func LibraryCatalogWithOpenSysML(idx *symbols.Index) *Catalog {
 	return key.Derived(combinedCatalogKey{}, func() any {
 		return mergeCatalogs(LibraryCatalog(key), OpenSysMLLibraryCatalog(key))
 	}).(*Catalog)
+}
+
+// SharedLibraryCatalog is LibraryCatalogWithOpenSysML of idx, derived on first need and once
+// for everything read from one analysis of idx, which leaves the index as it is.
+func SharedLibraryCatalog(idx *symbols.Index) func() *Catalog {
+	return sync.OnceValue(func() *Catalog { return LibraryCatalogWithOpenSysML(idx) })
 }
 
 func libraryCatalogIndex(idx *symbols.Index) *symbols.Index {
@@ -370,7 +382,7 @@ func buildCatalogWithLanguage(
 			c.kinds[name] = idx.DocumentKind(name)
 		}
 	}
-	for _, sym := range collectSymbols(roots) {
+	for _, sym := range symbols.CollectSymbols(roots...) {
 		lang, ok := language(sym)
 		if !ok {
 			continue
@@ -392,6 +404,22 @@ func buildCatalogWithLanguage(
 		c.names[el.FQN] = el
 		c.order = append(c.order, el)
 	}
+	for fqn, sym := range rootPackages(idx, roots) {
+		if sym == nil {
+			c.roots[fqn] = nil // declared at the top of two documents: neither's
+		} else if el, ok := c.names[fqn]; ok && el.Symbol == sym {
+			c.roots[fqn] = el
+		} else {
+			c.roots[fqn] = &LibraryElement{Symbol: sym, FQN: fqn}
+		}
+	}
+	return c
+}
+
+// rootPackages are the top-level packages of the library documents rooted at roots by
+// qualified name, nil for a name more than one of them declares.
+func rootPackages(idx libraryView, roots []*symbols.Scope) map[string]*symbols.Symbol {
+	named := map[string]*symbols.Symbol{}
 	for _, root := range roots {
 		for _, sym := range root.Members() {
 			if sym.Kind != symbols.SymbolPackage || !firstSoNamed(sym) {
@@ -401,14 +429,47 @@ func buildCatalogWithLanguage(
 			if fqn == "" {
 				continue
 			}
-			if _, seen := c.roots[fqn]; seen {
-				c.roots[fqn] = nil // declared at the top of two documents: neither's
-			} else if el, ok := c.names[fqn]; ok && el.Symbol == sym {
-				c.roots[fqn] = el
+			if _, seen := named[fqn]; seen {
+				named[fqn] = nil
 			} else {
-				c.roots[fqn] = &LibraryElement{Symbol: sym, FQN: fqn}
+				named[fqn] = sym
 			}
 		}
 	}
-	return c
+	return named
+}
+
+// libraryRoots are the root scopes of idx's library documents, in document order.
+func libraryRoots(idx libraryView) []*symbols.Scope {
+	var roots []*symbols.Scope
+	for _, name := range idx.Documents() {
+		if !idx.IsLibraryDocument(name) {
+			continue
+		}
+		if root := idx.DocumentRoot(name); root != nil {
+			roots = append(roots, root)
+		}
+	}
+	return roots
+}
+
+type rootPackagesKey struct{}
+
+// LibraryNamesEveryRoot is LibraryCatalog(idx).NamesEveryRoot(root) read from the library's
+// top-level packages alone, so a document that is no library's has no catalog built for it.
+func LibraryNamesEveryRoot(idx *symbols.Index, root *ast.RootNamespace) bool {
+	names, ok := RootPackageNames(root)
+	if !ok || idx == nil {
+		return false
+	}
+	key := libraryCatalogIndex(idx)
+	packages := key.Derived(rootPackagesKey{}, func() any {
+		return rootPackages(key, libraryRoots(key))
+	}).(map[string]*symbols.Symbol)
+	for _, name := range names {
+		if packages[name] == nil {
+			return false
+		}
+	}
+	return true
 }

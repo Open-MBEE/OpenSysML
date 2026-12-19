@@ -11,7 +11,7 @@ With options, save it first (a piped script takes none; the environment
 variables below configure it instead):
 
     irm https://opensysml.org/install.ps1 -OutFile install.ps1
-    .\install.ps1 -Version v0.9.1 -Tools sysml
+    .\install.ps1 -Version v0.13.0 -Tools sysml
 
 The release's bundle archive (opensysml-windows-amd64.zip; the tar.gz on Linux
 and macOS under PowerShell 7) is downloaded with its SHA256SUMS.txt manifest,
@@ -28,7 +28,11 @@ user; this script installs for the current user and touches only the user PATH.
 Needs: PowerShell 5.1+ (Windows) or PowerShell 7 (elsewhere, with tar).
 
 .PARAMETER Version
-Release tag (v0.9.1), `latest` (default) or `nightly`. [OPENSYSML_VERSION]
+Release tag (v0.13.0), `latest` (default) or `nightly`. [OPENSYSML_VERSION]
+A release is marked latest before its assets are uploaded; until they are, `latest`
+installs the newest earlier release that has them, found through GitHub's releases
+API (a mirror names its own copy of that list in OPENSYSML_RELEASES_API; GITHUB_TOKEN
+or GH_TOKEN, when set, authenticates the request to api.github.com).
 
 .PARAMETER Tools
 Subset of sysml, sysml-lsp, sysml-grpc, sysml-jupyter-kernel, sysml-mcp (an array, or
@@ -100,7 +104,7 @@ switch -Regex ($Version) {
     '^(latest|nightly)$' { break }
     '^v\d+\.\d+\.\d+' { break }
     '^\d+\.\d+\.\d+' { $Version = "v$Version"; break }
-    default { Fail "-Version must be a release tag like v0.9.1, 'latest' or 'nightly', not '$Version'" }
+    default { Fail "-Version must be a release tag like v0.13.0, 'latest' or 'nightly', not '$Version'" }
 }
 
 # `all` is resolved against the release's manifest once that is downloaded: a
@@ -204,6 +208,85 @@ function Get-AssetUrl([string]$Asset) { "$AssetDir/$Asset" }
 
 $ReleaseName = if ($Version -eq 'nightly') { 'the nightly snapshot' } elseif ($Tag) { $Tag } else { 'the latest release' }
 
+# Where the list of releases is, for the fallback below: GitHub's releases API
+# for a GitHub release tree, and nowhere for a mirror that names none.
+$ReleasesApi = $env:OPENSYSML_RELEASES_API
+if (-not $ReleasesApi -and $BaseUrl -match '^https://github\.com/([^/]+/[^/]+)/releases$') {
+    $ReleasesApi = "https://api.github.com/repos/$($Matches[1])/releases?per_page=100"
+}
+
+function Get-StableVersion($Release) {
+    # The version of one entry of the releases list when it is a stable release
+    # tagged vX.Y.Z; nothing for a pre-release, a draft or anything else.
+    if ($Release -isnot [System.Management.Automation.PSCustomObject]) { return }
+    if ($Release.PSObject.Properties['prerelease'] -and $Release.prerelease) { return }
+    if ($Release.PSObject.Properties['draft'] -and $Release.draft) { return }
+    if ($Release.PSObject.Properties['tag_name'] -and "$($Release.tag_name)" -match '^v(\d+\.\d+\.\d+)$') { [version]$Matches[1] }
+}
+
+function Get-EarlierRelease([string]$Latest) {
+    # The stable release tags the releases API lists below $Latest, newest version
+    # first; $null when they cannot be listed. Pre-releases and nightlies are never a fallback.
+    if (-not $ReleasesApi -or $Latest -notmatch '^v(\d+)\.(\d+)\.(\d+)') { return $null }
+    $ceiling = [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])"
+    $headers = @{}
+    $token = if ($env:GITHUB_TOKEN) { $env:GITHUB_TOKEN } else { $env:GH_TOKEN }
+    if ($token -and $ReleasesApi -like 'https://api.github.com/*') { $headers['Authorization'] = "Bearer $token" }
+    try {
+        $content = "$((Invoke-WebRequest -UseBasicParsing -Uri $ReleasesApi -Headers $headers).Content)"
+        # An answer that is not a list, such as an error object, lists no releases.
+        if (-not $content.TrimStart().StartsWith('[')) { return $null }
+        $releases = $content | ConvertFrom-Json
+    } catch {
+        return $null
+    }
+    $versions = @(foreach ($release in @($releases)) { Get-StableVersion $release })
+    # The comma keeps an empty list an empty list: listed, with nothing earlier in it.
+    return , @($versions | Where-Object { $_ -lt $ceiling } | Sort-Object -Descending -Unique | ForEach-Object { "v$_" })
+}
+
+function Get-HttpStatus([string]$Url, [string]$Destination) {
+    # Downloads to $Destination and returns 200, or the status the server refused
+    # with, 0 when there was no answer; the file is kept only on 200.
+    try {
+        Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Destination
+        return 200
+    } catch {
+        if (Test-Path -LiteralPath $Destination) { Remove-Item -LiteralPath $Destination -Force }
+        $response = $_.Exception.PSObject.Properties['Response']
+        if ($response -and $response.Value) { return [int]$response.Value.StatusCode }
+        return 0
+    }
+}
+
+function Select-InstallableRelease {
+    # A release is marked latest when it is published, which is before the release
+    # pipeline has built and uploaded its assets. Until its manifest is there,
+    # `latest` is the newest earlier release that has one: its tag, or $null to keep the latest.
+    # Only a manifest the server says is not there means the assets are not
+    # uploaded; any other failure is reported by the download that follows.
+    $manifest = Join-Path $Work 'SHA256SUMS.txt'
+    if ((Get-HttpStatus (Get-AssetUrl 'SHA256SUMS.txt') $manifest) -ne 404) { return $null }
+    $latest = $Tag
+    $missing = "$latest is the latest release, but its assets are not uploaded yet ($(Get-AssetUrl 'SHA256SUMS.txt') is missing)"
+    $candidates = Get-EarlierRelease $latest
+    if ($null -eq $candidates) {
+        $from = if ($ReleasesApi) { " from $ReleasesApi" } else { '' }
+        Fail "$missing and the earlier releases could not be listed$from; pass -Version <tag> for an earlier release, or retry once $latest has its assets. See $BaseUrl"
+    }
+    foreach ($candidate in $candidates) {
+        $status = Get-HttpStatus "$BaseUrl/download/$candidate/SHA256SUMS.txt" $manifest
+        if ($status -eq 200) {
+            Write-Warning "$latest is the latest release, but its assets are not uploaded yet; installing $candidate, the newest release that has them. Run again later, or pass -Version $latest, for $latest."
+            return $candidate
+        }
+        if ($status -ne 404) {
+            Fail "$missing and $BaseUrl/download/$candidate/SHA256SUMS.txt could not be downloaded; retry, or pass -Version <tag> for an earlier release. See $BaseUrl"
+        }
+    }
+    Fail "$missing and no earlier release has a SHA256SUMS.txt; retry once $latest has its assets. See $BaseUrl"
+}
+
 # --- download and verify ----------------------------------------------------
 
 $Work = Join-Path ([System.IO.Path]::GetTempPath()) ("opensysml-install-" + [System.IO.Path]::GetRandomFileName())
@@ -272,6 +355,12 @@ function Test-Authenticode([string]$Path, [string]$Name) {
 # installation needs anyway), so a dry run previews the same choice.
 New-Item -ItemType Directory -Path $Work -Force | Out-Null
 try {
+    $fallback = if ($Version -eq 'latest' -and $Tag) { Select-InstallableRelease } else { $null }
+    if ($fallback) {
+        $Tag = $fallback
+        $AssetDir = "$BaseUrl/download/$Tag"
+        $ReleaseName = $Tag
+    }
     # The release's own manifest lists everything it published; the signed
     # Windows build's manifest covers only the signed subset.
     $ReleaseManifest = 'SHA256SUMS.txt'

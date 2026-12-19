@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"math"
-	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -283,7 +282,7 @@ func checkLabelsOutsideStates(t *testing.T, rendering *Rendering, source string)
 // without it.
 func graphvizPath(t *testing.T) string {
 	t.Helper()
-	dot := os.Getenv("OPENSYSML_DOT")
+	dot := hostDot
 	if dot == "" {
 		t.Skip("OPENSYSML_DOT not set")
 	}

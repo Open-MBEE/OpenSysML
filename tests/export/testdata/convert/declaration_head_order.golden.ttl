@@ -39,7 +39,6 @@ elmt:HeadOrder___400
     sysml:elementId "HeadOrder___400" ;
     sysx:memberIndex "0"^^xsd:integer ;
     sysml:owningNamespace elmt:HeadOrder ;
-    sysml:owner elmt:HeadOrder ;
     sysml:owningRelatedElement elmt:HeadOrder ;
     sysml:importOwningNamespace elmt:HeadOrder ;
     sysml:visibility "private" ;
@@ -68,7 +67,6 @@ elmt:HeadOrder__Tag
 elmt:HeadOrder__Tag_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Tag_om" ;
-    sysml:owner elmt:HeadOrder ;
     sysml:memberElement elmt:HeadOrder__Tag ;
     sysml:ownedMemberElement elmt:HeadOrder__Tag ;
     sysml:ownedRelatedElement elmt:HeadOrder__Tag ;
@@ -100,7 +98,6 @@ elmt:HeadOrder__Mass
 elmt:HeadOrder__Mass_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Mass_om" ;
-    sysml:owner elmt:HeadOrder ;
     sysml:memberElement elmt:HeadOrder__Mass ;
     sysml:ownedMemberElement elmt:HeadOrder__Mass ;
     sysml:ownedRelatedElement elmt:HeadOrder__Mass ;
@@ -143,7 +140,6 @@ elmt:HeadOrder__Base
 elmt:HeadOrder__Base_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Base_om" ;
-    sysml:owner elmt:HeadOrder ;
     sysml:memberElement elmt:HeadOrder__Base ;
     sysml:ownedMemberElement elmt:HeadOrder__Base ;
     sysml:ownedRelatedElement elmt:HeadOrder__Base ;
@@ -186,7 +182,6 @@ elmt:HeadOrder__Base__m
 elmt:HeadOrder__Base__m_om
     a sysml:FeatureMembership ;
     sysml:elementId "HeadOrder__Base__m_om" ;
-    sysml:owner elmt:HeadOrder__Base ;
     sysml:memberElement elmt:HeadOrder__Base__m ;
     sysml:ownedMemberElement elmt:HeadOrder__Base__m ;
     sysml:ownedRelatedElement elmt:HeadOrder__Base__m ;
@@ -211,7 +206,6 @@ expr:HeadOrder__Base__m_pmultiplicity
 expr:HeadOrder__Base__m_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Base__m_pmultiplicity_om" ;
-    sysml:owner elmt:HeadOrder__Base__m ;
     sysml:memberElement expr:HeadOrder__Base__m_pmultiplicity ;
     sysml:ownedMemberElement expr:HeadOrder__Base__m_pmultiplicity ;
     sysml:ownedRelatedElement expr:HeadOrder__Base__m_pmultiplicity ;
@@ -253,7 +247,6 @@ elmt:HeadOrder__Base__n
 elmt:HeadOrder__Base__n_om
     a sysml:FeatureMembership ;
     sysml:elementId "HeadOrder__Base__n_om" ;
-    sysml:owner elmt:HeadOrder__Base ;
     sysml:memberElement elmt:HeadOrder__Base__n ;
     sysml:ownedMemberElement elmt:HeadOrder__Base__n ;
     sysml:ownedRelatedElement elmt:HeadOrder__Base__n ;
@@ -278,7 +271,6 @@ expr:HeadOrder__Base__n_pmultiplicity
 expr:HeadOrder__Base__n_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Base__n_pmultiplicity_om" ;
-    sysml:owner elmt:HeadOrder__Base__n ;
     sysml:memberElement expr:HeadOrder__Base__n_pmultiplicity ;
     sysml:ownedMemberElement expr:HeadOrder__Base__n_pmultiplicity ;
     sysml:ownedRelatedElement expr:HeadOrder__Base__n_pmultiplicity ;
@@ -320,7 +312,6 @@ elmt:HeadOrder__Base__p
 elmt:HeadOrder__Base__p_om
     a sysml:FeatureMembership ;
     sysml:elementId "HeadOrder__Base__p_om" ;
-    sysml:owner elmt:HeadOrder__Base ;
     sysml:memberElement elmt:HeadOrder__Base__p ;
     sysml:ownedMemberElement elmt:HeadOrder__Base__p ;
     sysml:ownedRelatedElement elmt:HeadOrder__Base__p ;
@@ -345,7 +336,6 @@ expr:HeadOrder__Base__p_pmultiplicity
 expr:HeadOrder__Base__p_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Base__p_pmultiplicity_om" ;
-    sysml:owner elmt:HeadOrder__Base__p ;
     sysml:memberElement expr:HeadOrder__Base__p_pmultiplicity ;
     sysml:ownedMemberElement expr:HeadOrder__Base__p_pmultiplicity ;
     sysml:ownedRelatedElement expr:HeadOrder__Base__p_pmultiplicity ;
@@ -390,7 +380,6 @@ elmt:HeadOrder__Derived
 elmt:HeadOrder__Derived_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Derived_om" ;
-    sysml:owner elmt:HeadOrder ;
     sysml:memberElement elmt:HeadOrder__Derived ;
     sysml:ownedMemberElement elmt:HeadOrder__Derived ;
     sysml:ownedRelatedElement elmt:HeadOrder__Derived ;
@@ -433,7 +422,6 @@ elmt:HeadOrder__Derived__m
 elmt:HeadOrder__Derived__m_om
     a sysml:FeatureMembership ;
     sysml:elementId "HeadOrder__Derived__m_om" ;
-    sysml:owner elmt:HeadOrder__Derived ;
     sysml:memberElement elmt:HeadOrder__Derived__m ;
     sysml:ownedMemberElement elmt:HeadOrder__Derived__m ;
     sysml:ownedRelatedElement elmt:HeadOrder__Derived__m ;
@@ -460,7 +448,6 @@ expr:HeadOrder__Derived__m_pvalue
 expr:HeadOrder__Derived__m_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "HeadOrder__Derived__m_pvalue_om" ;
-    sysml:owner elmt:HeadOrder__Derived__m ;
     sysml:memberElement expr:HeadOrder__Derived__m_pvalue ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__m_pvalue ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__m_pvalue ;
@@ -507,7 +494,6 @@ elmt:HeadOrder__Derived__n
 elmt:HeadOrder__Derived__n_om
     a sysml:FeatureMembership ;
     sysml:elementId "HeadOrder__Derived__n_om" ;
-    sysml:owner elmt:HeadOrder__Derived ;
     sysml:memberElement elmt:HeadOrder__Derived__n ;
     sysml:ownedMemberElement elmt:HeadOrder__Derived__n ;
     sysml:ownedRelatedElement elmt:HeadOrder__Derived__n ;
@@ -534,7 +520,6 @@ expr:HeadOrder__Derived__n_pvalue
 expr:HeadOrder__Derived__n_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "HeadOrder__Derived__n_pvalue_om" ;
-    sysml:owner elmt:HeadOrder__Derived__n ;
     sysml:memberElement expr:HeadOrder__Derived__n_pvalue ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__n_pvalue ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__n_pvalue ;
@@ -578,7 +563,6 @@ elmt:HeadOrder__Derived__q
 elmt:HeadOrder__Derived__q_om
     a sysml:FeatureMembership ;
     sysml:elementId "HeadOrder__Derived__q_om" ;
-    sysml:owner elmt:HeadOrder__Derived ;
     sysml:memberElement elmt:HeadOrder__Derived__q ;
     sysml:ownedMemberElement elmt:HeadOrder__Derived__q ;
     sysml:ownedRelatedElement elmt:HeadOrder__Derived__q ;
@@ -625,7 +609,6 @@ elmt:HeadOrder__Derived__r
 elmt:HeadOrder__Derived__r_om
     a sysml:FeatureMembership ;
     sysml:elementId "HeadOrder__Derived__r_om" ;
-    sysml:owner elmt:HeadOrder__Derived ;
     sysml:memberElement elmt:HeadOrder__Derived__r ;
     sysml:ownedMemberElement elmt:HeadOrder__Derived__r ;
     sysml:ownedRelatedElement elmt:HeadOrder__Derived__r ;
@@ -652,7 +635,6 @@ expr:HeadOrder__Derived__r_pvalue
 expr:HeadOrder__Derived__r_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "HeadOrder__Derived__r_pvalue_om" ;
-    sysml:owner elmt:HeadOrder__Derived__r ;
     sysml:memberElement expr:HeadOrder__Derived__r_pvalue ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__r_pvalue ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__r_pvalue ;
@@ -676,7 +658,6 @@ expr:HeadOrder__Derived__r_pmultiplicity
 expr:HeadOrder__Derived__r_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Derived__r_pmultiplicity_om" ;
-    sysml:owner elmt:HeadOrder__Derived__r ;
     sysml:memberElement expr:HeadOrder__Derived__r_pmultiplicity ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__r_pmultiplicity ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__r_pmultiplicity ;
@@ -719,7 +700,6 @@ elmt:HeadOrder__Derived__p
 elmt:HeadOrder__Derived__p_om
     a sysml:FeatureMembership ;
     sysml:elementId "HeadOrder__Derived__p_om" ;
-    sysml:owner elmt:HeadOrder__Derived ;
     sysml:memberElement elmt:HeadOrder__Derived__p ;
     sysml:ownedMemberElement elmt:HeadOrder__Derived__p ;
     sysml:ownedRelatedElement elmt:HeadOrder__Derived__p ;
@@ -746,7 +726,6 @@ expr:HeadOrder__Derived__p_pvalue
 expr:HeadOrder__Derived__p_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "HeadOrder__Derived__p_pvalue_om" ;
-    sysml:owner elmt:HeadOrder__Derived__p ;
     sysml:memberElement expr:HeadOrder__Derived__p_pvalue ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__p_pvalue ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__p_pvalue ;
@@ -795,7 +774,6 @@ elmt:HeadOrder__Derived__s
 elmt:HeadOrder__Derived__s_om
     a sysml:FeatureMembership ;
     sysml:elementId "HeadOrder__Derived__s_om" ;
-    sysml:owner elmt:HeadOrder__Derived ;
     sysml:memberElement elmt:HeadOrder__Derived__s ;
     sysml:ownedMemberElement elmt:HeadOrder__Derived__s ;
     sysml:ownedRelatedElement elmt:HeadOrder__Derived__s ;
@@ -823,7 +801,6 @@ expr:HeadOrder__Derived__s_pmultiplicity
 expr:HeadOrder__Derived__s_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Derived__s_pmultiplicity_om" ;
-    sysml:owner elmt:HeadOrder__Derived__s ;
     sysml:memberElement expr:HeadOrder__Derived__s_pmultiplicity ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__s_pmultiplicity ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__s_pmultiplicity ;
@@ -847,7 +824,6 @@ expr:HeadOrder__Derived__s_pupperBound
 expr:HeadOrder__Derived__s_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Derived__s_pupperBound_om" ;
-    sysml:owner expr:HeadOrder__Derived__s_pmultiplicity ;
     sysml:memberElement expr:HeadOrder__Derived__s_pupperBound ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__s_pupperBound ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__s_pupperBound ;
@@ -894,7 +870,6 @@ elmt:HeadOrder__Derived__t
 elmt:HeadOrder__Derived__t_om
     a sysml:FeatureMembership ;
     sysml:elementId "HeadOrder__Derived__t_om" ;
-    sysml:owner elmt:HeadOrder__Derived ;
     sysml:memberElement elmt:HeadOrder__Derived__t ;
     sysml:ownedMemberElement elmt:HeadOrder__Derived__t ;
     sysml:ownedRelatedElement elmt:HeadOrder__Derived__t ;
@@ -925,7 +900,6 @@ expr:HeadOrder__Derived__t_pmultiplicity
 expr:HeadOrder__Derived__t_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Derived__t_pmultiplicity_om" ;
-    sysml:owner elmt:HeadOrder__Derived__t ;
     sysml:memberElement expr:HeadOrder__Derived__t_pmultiplicity ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__t_pmultiplicity ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__t_pmultiplicity ;
@@ -949,7 +923,6 @@ expr:HeadOrder__Derived__t_plowerBound
 expr:HeadOrder__Derived__t_plowerBound_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Derived__t_plowerBound_om" ;
-    sysml:owner expr:HeadOrder__Derived__t_pmultiplicity ;
     sysml:memberElement expr:HeadOrder__Derived__t_plowerBound ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__t_plowerBound ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__t_plowerBound ;
@@ -973,7 +946,6 @@ expr:HeadOrder__Derived__t_pupperBound
 expr:HeadOrder__Derived__t_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Derived__t_pupperBound_om" ;
-    sysml:owner expr:HeadOrder__Derived__t_pmultiplicity ;
     sysml:memberElement expr:HeadOrder__Derived__t_pupperBound ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__t_pupperBound ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__t_pupperBound ;
@@ -1020,7 +992,6 @@ elmt:HeadOrder__Derived__u
 elmt:HeadOrder__Derived__u_om
     a sysml:FeatureMembership ;
     sysml:elementId "HeadOrder__Derived__u_om" ;
-    sysml:owner elmt:HeadOrder__Derived ;
     sysml:memberElement elmt:HeadOrder__Derived__u ;
     sysml:ownedMemberElement elmt:HeadOrder__Derived__u ;
     sysml:ownedRelatedElement elmt:HeadOrder__Derived__u ;
@@ -1058,7 +1029,6 @@ elmt:HeadOrder__Derived__u___401
 elmt:HeadOrder__Derived__u___401_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Derived__u___401_om" ;
-    sysml:owner elmt:HeadOrder__Derived__u ;
     sysml:memberElement elmt:HeadOrder__Derived__u___401 ;
     sysml:ownedMemberElement elmt:HeadOrder__Derived__u___401 ;
     sysml:ownedRelatedElement elmt:HeadOrder__Derived__u___401 ;
@@ -1083,7 +1053,6 @@ expr:HeadOrder__Derived__u_pmultiplicity
 expr:HeadOrder__Derived__u_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Derived__u_pmultiplicity_om" ;
-    sysml:owner elmt:HeadOrder__Derived__u ;
     sysml:memberElement expr:HeadOrder__Derived__u_pmultiplicity ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__u_pmultiplicity ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__u_pmultiplicity ;
@@ -1107,7 +1076,6 @@ expr:HeadOrder__Derived__u_pupperBound
 expr:HeadOrder__Derived__u_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Derived__u_pupperBound_om" ;
-    sysml:owner expr:HeadOrder__Derived__u_pmultiplicity ;
     sysml:memberElement expr:HeadOrder__Derived__u_pupperBound ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__u_pupperBound ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__u_pupperBound ;
@@ -1131,7 +1099,6 @@ expr:HeadOrder__Derived__u_pvalue
 expr:HeadOrder__Derived__u_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "HeadOrder__Derived__u_pvalue_om" ;
-    sysml:owner elmt:HeadOrder__Derived__u ;
     sysml:memberElement expr:HeadOrder__Derived__u_pvalue ;
     sysml:ownedMemberElement expr:HeadOrder__Derived__u_pvalue ;
     sysml:ownedRelatedElement expr:HeadOrder__Derived__u_pvalue ;
@@ -1163,7 +1130,6 @@ elmt:HeadOrder__Derived__u___400
 elmt:HeadOrder__Derived__u___400_om
     a sysml:OwningMembership ;
     sysml:elementId "HeadOrder__Derived__u___400_om" ;
-    sysml:owner elmt:HeadOrder__Derived__u ;
     sysml:memberElement elmt:HeadOrder__Derived__u___400 ;
     sysml:ownedMemberElement elmt:HeadOrder__Derived__u___400 ;
     sysml:ownedRelatedElement elmt:HeadOrder__Derived__u___400 ;
@@ -1185,7 +1151,6 @@ elmt:HeadOrder__Base__m_ft0
     sysml:type elmt:HeadOrder__Mass ;
     sysml:general elmt:HeadOrder__Mass ;
     sysml:target elmt:HeadOrder__Mass ;
-    sysml:owner elmt:HeadOrder__Base__m ;
     sysml:relatedElement elmt:HeadOrder__Base__m, elmt:HeadOrder__Mass ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Base__m\"},{\"@id\":\"HeadOrder__Mass\"}]" .
 
@@ -1200,7 +1165,6 @@ elmt:HeadOrder__Base__n_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:HeadOrder__Base__n ;
     sysml:relatedElement elmt:HeadOrder__Base__n, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Base__n\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -1215,7 +1179,6 @@ elmt:HeadOrder__Base__p_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:HeadOrder__Base__p ;
     sysml:relatedElement elmt:HeadOrder__Base__p, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Base__p\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -1230,7 +1193,6 @@ elmt:HeadOrder__Derived_sc0
     sysml:superclassifier elmt:HeadOrder__Base ;
     sysml:general elmt:HeadOrder__Base ;
     sysml:target elmt:HeadOrder__Base ;
-    sysml:owner elmt:HeadOrder__Derived ;
     sysml:relatedElement elmt:HeadOrder__Derived, elmt:HeadOrder__Base ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived\"},{\"@id\":\"HeadOrder__Base\"}]" .
 
@@ -1247,7 +1209,6 @@ elmt:HeadOrder__Derived__m_rd0
     sysml:subsettedFeature elmt:HeadOrder__Base__m ;
     sysml:general elmt:HeadOrder__Base__m ;
     sysml:target elmt:HeadOrder__Base__m ;
-    sysml:owner elmt:HeadOrder__Derived__m ;
     sysml:relatedElement elmt:HeadOrder__Derived__m, elmt:HeadOrder__Base__m ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__m\"},{\"@id\":\"HeadOrder__Base__m\"}]" .
 
@@ -1264,7 +1225,6 @@ elmt:HeadOrder__Derived__n_rd0
     sysml:subsettedFeature elmt:HeadOrder__Base__n ;
     sysml:general elmt:HeadOrder__Base__n ;
     sysml:target elmt:HeadOrder__Base__n ;
-    sysml:owner elmt:HeadOrder__Derived__n ;
     sysml:relatedElement elmt:HeadOrder__Derived__n, elmt:HeadOrder__Base__n ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__n\"},{\"@id\":\"HeadOrder__Base__n\"}]" .
 
@@ -1279,7 +1239,6 @@ elmt:HeadOrder__Derived__n_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:HeadOrder__Derived__n ;
     sysml:relatedElement elmt:HeadOrder__Derived__n, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__n\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -1294,7 +1253,6 @@ elmt:HeadOrder__Derived__q_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:HeadOrder__Derived__q ;
     sysml:relatedElement elmt:HeadOrder__Derived__q, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__q\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -1309,7 +1267,6 @@ elmt:HeadOrder__Derived__q_ss0
     sysml:subsettedFeature elmt:HeadOrder__Derived__p ;
     sysml:general elmt:HeadOrder__Derived__p ;
     sysml:target elmt:HeadOrder__Derived__p ;
-    sysml:owner elmt:HeadOrder__Derived__q ;
     sysml:relatedElement elmt:HeadOrder__Derived__q, elmt:HeadOrder__Derived__p ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__q\"},{\"@id\":\"HeadOrder__Derived__p\"}]" .
 
@@ -1324,7 +1281,6 @@ elmt:HeadOrder__Derived__r_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:HeadOrder__Derived__r ;
     sysml:relatedElement elmt:HeadOrder__Derived__r, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__r\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -1341,7 +1297,6 @@ elmt:HeadOrder__Derived__p_rd0
     sysml:subsettedFeature elmt:HeadOrder__Base__p ;
     sysml:general elmt:HeadOrder__Base__p ;
     sysml:target elmt:HeadOrder__Base__p ;
-    sysml:owner elmt:HeadOrder__Derived__p ;
     sysml:relatedElement elmt:HeadOrder__Derived__p, elmt:HeadOrder__Base__p ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__p\"},{\"@id\":\"HeadOrder__Base__p\"}]" .
 
@@ -1356,7 +1311,6 @@ elmt:HeadOrder__Derived__s_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:HeadOrder__Derived__s ;
     sysml:relatedElement elmt:HeadOrder__Derived__s, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__s\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -1371,7 +1325,6 @@ elmt:HeadOrder__Derived__s_ss0
     sysml:subsettedFeature elmt:HeadOrder__Derived__p ;
     sysml:general elmt:HeadOrder__Derived__p ;
     sysml:target elmt:HeadOrder__Derived__p ;
-    sysml:owner elmt:HeadOrder__Derived__s ;
     sysml:relatedElement elmt:HeadOrder__Derived__s, elmt:HeadOrder__Derived__p ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__s\"},{\"@id\":\"HeadOrder__Derived__p\"}]" .
 
@@ -1386,7 +1339,6 @@ elmt:HeadOrder__Derived__t_ss0
     sysml:subsettedFeature elmt:HeadOrder__Derived__p ;
     sysml:general elmt:HeadOrder__Derived__p ;
     sysml:target elmt:HeadOrder__Derived__p ;
-    sysml:owner elmt:HeadOrder__Derived__t ;
     sysml:relatedElement elmt:HeadOrder__Derived__t, elmt:HeadOrder__Derived__p ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__t\"},{\"@id\":\"HeadOrder__Derived__p\"}]" .
 
@@ -1401,7 +1353,6 @@ elmt:HeadOrder__Derived__t_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:HeadOrder__Derived__t ;
     sysml:relatedElement elmt:HeadOrder__Derived__t, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__t\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -1416,7 +1367,6 @@ elmt:HeadOrder__Derived__u_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:HeadOrder__Derived__u ;
     sysml:relatedElement elmt:HeadOrder__Derived__u, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__u\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -1431,7 +1381,6 @@ elmt:HeadOrder__Derived__u___401_ft0
     sysml:type elmt:HeadOrder__Tag ;
     sysml:general elmt:HeadOrder__Tag ;
     sysml:target elmt:HeadOrder__Tag ;
-    sysml:owner elmt:HeadOrder__Derived__u___401 ;
     sysml:relatedElement elmt:HeadOrder__Derived__u___401, elmt:HeadOrder__Tag ;
     json:relatedElement "[{\"@id\":\"HeadOrder__Derived__u___401\"},{\"@id\":\"HeadOrder__Tag\"}]" .
 

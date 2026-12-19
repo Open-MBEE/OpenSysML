@@ -34,20 +34,20 @@ func constraintStepOf(member ast.Node, scope *symbols.Scope, resolver *resolve.R
 		*ast.JoinNode, *ast.MergeNode, *ast.DecisionNode, *ast.FinalNode:
 		return Unsupported{Description: statedFlowKeyword(member), Node: member, Scope: scope}, true
 	case *ast.WhileLoopActionNode:
-		variable, alias := loopVariableNames(m)
+		variable, _ := m.Variable.DeclaredName()
 		bodyScope := childScope(scope, m)
 		return Loop{
-			Kind:       m.Kind,
-			Condition:  m.Condition,
-			Until:      m.Until,
-			Variable:   variable,
-			Alias:      alias,
-			Bound:      m.Variable.Declared(),
-			Collection: m.Collection,
-			Body:       constraintLowerBlock(m, m.Body, bodyScope, resolver, exprs),
-			BodyAction: loopBodyAction(m, bodyScope),
-			Node:       m,
-			Scope:      scope,
+			Kind:           m.Kind,
+			Condition:      m.Condition,
+			Until:          m.Until,
+			Variable:       variable,
+			VariableSymbol: bodyScope.MemberDeclaring(m),
+			Bound:          m.Variable.Declared(),
+			Collection:     m.Collection,
+			Body:           constraintLowerBlock(m, m.Body, bodyScope, resolver, exprs),
+			BodyAction:     loopBodyAction(m, bodyScope),
+			Node:           m,
+			Scope:          scope,
 		}, true
 	case *ast.IfActionNode:
 		lowered := If{Condition: m.Condition, Node: m, Scope: scope}
@@ -201,33 +201,34 @@ func constraintGraphStatementOrders(graph *ActionGraph) {
 	if graph == nil {
 		return
 	}
-	if graph.StatementOrders == nil {
-		graph.StatementOrders = make(map[ast.Node]*StatementOrder)
-	}
-	for _, node := range graph.Nodes {
-		stmts := graph.Bodies[node]
+	for id, node := range graph.Provenance.nodes {
+		if id == 0 {
+			continue
+		}
+		rec := &graph.nodes[id]
+		stmts := rec.body
 		nodeMembers := ast.NodeBodyMembers(node)
 		if usage, ok := node.(*ast.Usage); ok {
 			nodeMembers = usage.Members
 		}
-		scope := graph.Scopes[node]
+		scope := rec.scope
 		if scope == nil {
 			scope = graph.Scope
 		}
 		if len(stmts) > 0 {
 			stmts = discardMatchedSuccessions(nodeMembers, stmts)
-			graph.Bodies[node] = stmts
-			graph.StatementOrders[node] = constraintStatementOrder(scope, nodeMembers, stmts)
+			rec.body = stmts
+			rec.order = constraintStatementOrder(scope, nodeMembers, stmts)
 			constraintNestedOrders(stmts)
 		}
-		if subflow := graph.Subflows[node]; subflow != nil && subflow.Graph != nil {
+		if subflow := rec.subflow; subflow != nil && subflow.Graph != nil {
 			if steps, ok := subflow.Graph.StatementList(); ok {
-				graph.StatementOrders[node] = constraintStatementOrder(scope, nodeMembers, steps)
+				rec.order = constraintStatementOrder(scope, nodeMembers, steps)
 			}
 		}
 	}
-	for _, subflow := range graph.Subflows {
-		if subflow != nil {
+	for id := range graph.nodes {
+		if subflow := graph.nodes[id].subflow; subflow != nil {
 			constraintGraphStatementOrders(subflow.Graph)
 		}
 	}

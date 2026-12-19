@@ -64,7 +64,7 @@ and is started without `$OPENSYSML_GRPC_TOKEN` in its environment.
 | `model_by_hash(&hash)` | adopts a model the service already holds |
 | `server_info()`, `capabilities()` | what `GetServerInfo` reported, asked once at connect |
 | `private_service_pid()` | the child's pid, or `None` for an external service |
-| `parse_sources(&[SourceDocument], &SourcesOptions)` | parses files and named inline content as one model; `SourcesOptions::base_model_hash` relates the parse to a previous model and the `Model`'s `affected()` names the documents whose results may differ from it (needs `parse_sources_affected`) |
+| `parse_sources(&[SourceDocument], &SourcesOptions)` | parses files and named inline content as one model; `SourcesOptions::base_model_hash` relates the parse to a previous model and the `Model`'s `affected()` names the documents whose results may differ from it (needs `parse_sources_affected`); `SourcesOptions::keep` set to `Some(false)` answers a transient parse without evicting or promoting a cached model (needs `parse_sources_keep`) |
 | `convert(to_format, &ConvertSource, &ConvertOptions)` | converts a file, content or held model; `IdForm` spells derived ids, `include_library_stubs` restores the pre-0.11.0 library stubs in API JSON (needs `convert_library_stubs`), `inherited_members` also writes there the derived lists that repeat each Namespace's and Type's inherited and imported members (needs `convert_inherited_members`), `compact` writes the `api-json-compact/1` document with `omit_derived`/`keep_derived` trimming its derived properties (needs `convert_compact`), `include_check_diagnostics` reports the semantic check's diagnostics with their severities beside the output (needs `convert_check_diagnostics`), and a `Conversion` lists the `library_references` API JSON names beside its elements; a SysML v1 model is refused with `InvalidRequest` — it is migrated |
 | `migrate(to_format, &MigrateSource, &MigrateOptions)` | migrates a SysML v1 model (`.mdzip`, `.xmi`, `.uml`, as a file or inline bytes) to notation or Turtle, answering a `Migration` whose `report` gives every element's verdict and whose `write(path)` puts the image files beside the model |
 | `query(hash, &Query)`, `query_oslc(hash, text)` | selects elements, structured or as OSLC Query 3.0 text |
@@ -75,6 +75,12 @@ and is started without `$OPENSYSML_GRPC_TOKEN` in its environment.
 | `apply_edits(hash, document, operations)` | one atomic batch of source-preserving edits |
 | `call(method, request)` | sends any `opensysml::wire` request message, for a field not yet wrapped |
 
+`unit_system` (`Some("si".into())` or `Some("us-customary".into())`) on `EvalOptions`,
+`RunOptions`, `CalcRunOptions` (`Model::calc_with`) and `AnalysisOptions` reports every
+computed quantity in that system. It is `None` by default, changes no value or verdict,
+and is refused before the call by a service without the `unit_system` capability
+(`CAPABILITY_UNIT_SYSTEM`).
+
 `Model::render_view(name, RenderViewPorts::Minimal)` returns a typed
 `RenderedView`; use `RenderViewPorts::Full` to include every declared port.
 `Model::render_view_showing(name, ports, &["edge-labels", "typings"])` also names
@@ -84,6 +90,16 @@ to draw besides those the view's rendering shows (`"all"` for every one); the
 is refused as `Error::InvalidArgument`.
 Unset geometry, style and canvas are represented as absent optionals. The RPC
 requires the `render_view` capability.
+
+`Model::import_diagram(drawio, &DiagramImportOptions::default())` imports an
+edited draw.io file of one of the model's views, as `sysml -import-diagram` does.
+`DiagramImportOptions` sets `view`, `inline`, `dry_run`, `accept_documents` and `structure`,
+which lets the file author the model as `sysml -import-structure` does, its `add`, `connect` and
+`delete` edits leading `edits`, and requires the `import_diagram_structure` capability;
+the `DiagramImportResult` holds the `edits` (each a `DiagramEdit`), the
+`unmatched`, `unknown` and `deleted` cells left alone, the `notices`, the edited
+`content` or `documents`, and the `model_hash` of the imported model, empty on a
+dry run, which imports none. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
 
 A private child is started with `-port 0 -health-port 0 -report-address
 -exit-with-parent` and its address read from its first stdout line, so no port is
@@ -106,7 +122,12 @@ let car = model.symbol("Demo::Car")?;
 for child in car.children()? { }       // one call per level
 car.members();                         // own then inherited, each with inherited_from and library
 car.withheld_library_members();        // standard-library members left out, until:
-model.symbol_with("Demo::Car", &SymbolOptions { include_library_members: true })?;
+model.symbol_with("Demo::Car", &SymbolOptions { include_library_members: true, ..Default::default() })?;
+car.short_name(); car.owner_id(); car.metaclass();   // written facts, with no extra call
+let derived = model.symbol_with("Demo::Car", &SymbolOptions {
+    properties: vec!["ownedElement".into()], all_supertypes: true, ..Default::default()
+})?;
+derived.property("ownedElement");      // derived only because it was named
 model.symbol_by_name("Demo::Car")?;            // only as a qualified name
 model.symbol_by_element_id("Demo::Car::@3")?;  // only as an id the service reported
 
@@ -121,6 +142,8 @@ for instance in built.instances() {
 A qualified name and an element id can be spelled alike (`package Col__V__c_pend0` beside the
 unnamed connector end reported under that id), so `symbol_by_name` and `symbol_by_element_id`, or
 `SymbolOptions::lookup` and `element_properties_of` with a `Lookup`, state which the string is;
+`element_properties_read` takes an `ElementRead`, whose `include_implied` reads the implied
+relationships as elements too (`element_properties_implied`);
 `Lookup::Either`, the default, is the legacy form that reads a name first. Navigation over
 children, members and specialization targets asks by element id, and a service without
 `symbol_lookup_kind` is asked in the legacy form.
@@ -129,7 +152,16 @@ children, members and specialization targets asks by element id, and a service w
 `inherited_members()`, `withheld_library_members()`, `annotating_metadata_ids()` and
 `annotating_metadata()`, the metadata usages annotating it, `about` ones written elsewhere
 included (`symbol_with` and `include_library_members` need the `symbol_members` capability,
-`annotating_metadata()` needs `symbol_annotating_metadata`); `Instance` exposes
+`annotating_metadata()` needs `symbol_annotating_metadata`). Under `symbol_written_facts` it
+also reads what the declaration writes: `short_name()`, `owner_id()`, `metaclass()`,
+`is_individual()`, `is_composite()`, `is_reference()`, `is_end()` (`None` where the metaclass has
+no such feature), `declared_value()`, `documentation()`, `comments()`, `textual_representations()`,
+`annotated_element_ids()` and `annotating()`. `SymbolOptions::properties`, `include_implied` and
+`all_supertypes` (`symbol_derived_reads`; `include_implied` with `properties` also needs
+`element_properties_implied`) derive the named metamodel properties on the symbol,
+read with `properties()`, `property(name)`, `all_supertypes()` and `excluded_documents()`;
+nothing is derived unless asked. `Instance` exposes
+`Instance` exposes
 `id()`, `type_symbol_id()`, `feature_values()` and `feature(name)`; `FeatureValue`
 exposes `name()`, `value()`, `values()`, `materialized()` and `error()`, which is
 how a feature the service could not compute is told apart from one it computed as
@@ -279,7 +311,8 @@ model failure.
 
 The advertised capability names are the negotiation surface, never the version
 string, and the client checks request-side requirements before it calls:
-`strict_conformance` for a strict parse, `inline_language` for inline KerML,
+`strict_conformance` for a strict parse, `inline_language` for inline KerML, `parse_graph_formats` for an inline API JSON or Turtle
+graph and a `.ttl` or `.turtle` path,
 `evaluate_subject` when an evaluation names a subject, and for every other call the
 capability of its RPC, of each option it is given and of the kind of every argument
 value, nested ones included. That turns a round trip that

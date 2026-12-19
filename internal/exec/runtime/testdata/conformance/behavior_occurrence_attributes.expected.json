@@ -7,7 +7,7 @@
     "modes.enCount": {"type": "Integer", "value": 1},
     "modes.doCount": {"type": "Integer", "value": 1},
     "modes.exitCount": {"type": "Integer", "value": 1},
-    "modes.subactionCount": {"type": "Integer", "value": 1},
+    "modes.subactionCount": {"type": "Integer", "value": 0},
     "subperformancesAgree": {"type": "Boolean", "value": true},
     "enclosedAgree": {"type": "Boolean", "value": true},
     "work.subactionCount": {"type": "Integer", "value": 2}

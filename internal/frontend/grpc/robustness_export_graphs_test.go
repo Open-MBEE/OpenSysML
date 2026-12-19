@@ -16,8 +16,9 @@ import (
 // of a parallel state definition, asked for as the definition and as a state
 // usage exhibiting it. Each answers the form, never a panic.
 func TestGRPCRobustnessExportGraphs(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "exec", "analysis", "modelform", "testdata", "parallel_machine.sysml"))
 	if err != nil {
 		t.Fatal(err)

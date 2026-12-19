@@ -81,6 +81,9 @@ car.withheldLibraryMembers;                  // standard-library members counted
 await car.withLibraryMembers();              // ... the symbol is fetched again with them
 await model.symbolByName("Demo::Car", { includeLibraryMembers: true }); // a qualified name, never an id
 await model.symbolByElementId(car.childIds[0]);                     // a reported id, never a name
+const derived = await model.symbolByName("Demo::Car", { properties: ["owner"], allSupertypes: true });
+derived.property("owner")?.elements;         // ElementProperty, as elementProperties answers it
+derived.allSupertypes;                       // every direct and indirect supertype (TypeRef)
 await model.elementProperties({ name: "Demo::Car" }, "inheritedFeature"); // metamodel properties by spec name
 await model.elementProperties({ id: car.id });                            // ... of the element an id names
 for await (const symbol of model.walk()) {}  // breadth-first from the root
@@ -97,9 +100,20 @@ await model.instancePaths(wheel);            // InstancePaths: every root-relati
 await model.instancePaths("Demo::Car.wheels[2]"); // by path, or by id
 ```
 
+`memberSymbols()` fetches every member in `members` as a symbol, and `children()` the owned
+ones. Each is read as a feature of the symbol that lists it, so its `metadata.direction` is the
+direction relative to that symbol: `cmd`, declared `out` in `port def CmdPort`, reads `in` among
+the members of `port pIn : ~CmdPort`. `model.symbolByName(name, { memberOf: typeId })` asks the same
+of one symbol. Both need the `symbol_member_direction` capability: a listing from an older
+service states the declared direction, and `memberOf` is refused before asking.
+
 Members need the `symbol_members` capability (a symbol from an older service enumerates none,
-and `includeLibraryMembers` is refused before asking), `elementProperties` needs
-`element_properties` and `instancePaths` needs `instance_paths`; each refusal is a
+and `includeLibraryMembers` is refused before asking), a lookup's `properties` and `allSupertypes`
+need `symbol_derived_reads` (and `includeImplied: true` beside `properties` needs
+`element_properties_implied`), `elementProperties` needs
+`element_properties` (and `element_properties_implied` for `includeImplied: true` beside
+`{ name }`, `{ id }` or `{ element }`, which reads the implied relationships as elements) and
+`instancePaths` needs `instance_paths`; each refusal is a
 `MissingCapabilityError` naming the capability.
 
 `annotatingMetadataIds` names the metadata usages annotating a symbol: its own `#M` prefixes and
@@ -122,8 +136,9 @@ string for either kind, where a declaration shadows the element an id of its
 spelling was reported for; a service without `symbol_lookup_kind` is asked in
 that form whichever call is made.
 
-`ParseOptions` are `language` (`"sysml"` or `"kerml"`, for inline content) and
-`strictConformance`; both are capability-gated, and the client checks before it
+`ParseOptions` are `language` (`"sysml"` or `"kerml"` notation, or a graph of the model as
+`"api-json"` or `"ttl"`, for inline content; a graph and a `.ttl` or `.turtle` path need
+`parse_graph_formats`) and `strictConformance`; both are capability-gated, and the client checks before it
 calls. The `strict` alias of `strictConformance` was removed in 0.12.0. To raise
 on parse errors, call `model.raiseForErrors()` on the returned model.
 
@@ -298,6 +313,14 @@ Beside the model reads above, the client covers every RPC the service offers:
   `ElementRef`/`ObjectRef` bindings, **`model.renderDocument`** to Markdown or
   HTML, and **`model.renderView`** for typed view data with minimal or full ports
   and the optional notation elements to `show` (its `shown` lists those drawn);
+- **`model.importDiagram(drawio, { view, inline, dryRun, acceptDocuments, structure })`** to
+  import an edited draw.io file of one of the model's views, as
+  `sysml -import-diagram` does: the `DiagramImportResult` holds the `edits` (each
+  a `DiagramEdit`), the `unmatched`, `unknown` and `deleted` cells left alone, the
+  `notices`, the edited `content` or `documents`, and the `modelHash` of the
+  imported model, empty on a dry run, which imports none. `structure` lets the file
+  author the model as `sysml -import-structure` does, its `add`, `connect` and
+  `delete` edits leading `edits`, and requires the `import_diagram_structure` capability;
 - **`model.executeAction`/`executeState`** for runs and
   **`exploreAction`/`exploreState`/`exploreAnalysis`** for explorations of every
   schedule — the two families refuse each other's `schedule`, as the wire does.
@@ -311,6 +334,10 @@ Beside the model reads above, the client covers every RPC the service offers:
   back in `finalTime`), `seed`, `draws` (`"random"`, `"min"`, `"max"` or
   `"average"`) and `clockStep` — and `runAnalysis` takes `toolDryRun` to preview
   the first external tool call instead of making it;
+- **`unitSystem`** (`"si"` or `"us-customary"`) on `evaluate`, `calc`, `executeAction`,
+  `exploreAction`, `runAnalysis` and `exploreAnalysis` reports every computed quantity in
+  that system; it is off by default, changes no value or verdict, and is refused before
+  the call by a service without the `unit_system` capability;
 - **`model.verifyConstraint`/`verifyRequirement`/`verifySatisfaction`/`satisfied`,
   `validateInstance`, `calc`, `runAnalysis`, `runSweep`** (ranges as
   `parameter → [from, to]` or `[from, to, step]`), all taking `engine`,
@@ -369,6 +396,14 @@ others are kept. Every document is named when the service cannot compare the two
 as for a set it has not seen before; a base the service no longer holds is not an error.
 Needs the `parse_sources_affected` capability, refused as `MissingCapabilityError` before
 the call.
+
+### Transient parses
+
+`connection.parseSources(documents, { keep: false })` answers the parse without keeping the
+model in the service's cache, so a derived union read for its results neither evicts nor
+promotes a model the caller holds. The answer is otherwise the one a kept parse gives. An
+omitted `keep` keeps the model; stating either value needs the `parse_sources_keep` capability,
+refused as `MissingCapabilityError` before the call when absent.
 
 ## Conformance
 

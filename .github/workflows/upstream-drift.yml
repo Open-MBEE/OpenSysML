@@ -14,8 +14,8 @@ name: Upstream drift
 # goes stale the same way.
 on:
   schedule:
-    # 05:11 UTC on Mondays, off the hour to avoid the scheduler's busiest minute.
-    - cron: '11 5 * * 1'
+    # 11:11 UTC (03:11 PST) on Mondays: overnight Pacific time, off the hour to avoid the scheduler's busiest minute.
+    - cron: '11 11 * * 1'
   workflow_dispatch:
 
 permissions:

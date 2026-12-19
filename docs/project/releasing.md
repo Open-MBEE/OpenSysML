@@ -21,7 +21,9 @@ the Java client to Maven Central as `org.openmbee:opensysml` — see
 [Releasing the Java client to Maven Central](#releasing-the-java-client-to-maven-central) —
 and the Rust client to crates.io as `opensysml`, all at the same version — see
 [Releasing the Rust client to crates.io](#releasing-the-rust-client-to-cratesio).
-No client keeps a tag of its own any more.
+No client keeps a tag of its own any more. The same tag publishes the .NET client, its
+generator and the `sysml-grpc` binaries to nuget.org, at the same version — see
+[Releasing the .NET client to NuGet](#releasing-the-net-client-to-nuget).
 
 A second tag, `pysysml-v*`, publishes the one-off final release of the client's
 pre-rename PyPI name — see [The final `pysysml` release](#the-final-pysysml-release).
@@ -246,8 +248,13 @@ branch that moves the integration state onto `main`:
    spelling as package.json. `client/rust/opensysml/Cargo.toml` follows too:
    set `[package] version` to the same spelling and run
    `cargo update -p opensysml` in `client/rust` so the lockfile
-   agrees. The editors carry the same spelling too (the release publishes the VS Code
-   extension and the Cameo and SysON plugins, see below):
+   agrees. `client/dotnet/Directory.Build.props` follows too: set `<Version>` to the same
+   spelling, and promote the .NET client's public API with
+   `python3 client/dotnet/scripts/dotnet-gates.py promote-api`, committing both
+   `PublicAPI.*.txt` files (see
+   [Releasing the .NET client to NuGet](#releasing-the-net-client-to-nuget));
+   `build-python-package` fails the release early on either. The editors carry the same spelling
+   too (the release publishes the VS Code extension and the Cameo and SysON plugins, see below):
    `"version"` in `editors/vscode/package.json`, `editors/jupyterlab/package.json` and
    `editors/syson/frontend/package.json`, each lock regenerated with
    `npm install --package-lock-only` in that directory; `<version>` in
@@ -292,24 +299,32 @@ branch that moves the integration state onto `main`:
    that `npm install` then rewrites — so run that on the `hotfix/pin-vx.y.z`
    branch (and in `packaging/npm/sysml-mcp`, whose lockfile pins the runner's
    platform packages the same way) once the packages answer on npm, and
-   commit both lockfiles. The `develop` one is cut from a tree that still
-   declares the previous version, so there is nothing to lock there. Then merge
+   commit both lockfiles. The `develop` one needs the same commit whenever
+   `develop` already declares the released version — it does when the version
+   bump was merged there before the release branch was cut — because its
+   `VS Code extension` job then fails on the same rewritten lockfile; while
+   `develop` still declares the previous version there is nothing to lock
+   there. Then merge
    `main` back into `develop` — a plain merge, no rebase — so the folded
    changelog, the pin and the lockfiles, and any hotfix that landed on `main`
    in the meantime, flow down.
    When the release was a `hotfix/` branch, `develop`'s lockfile still locks
    the platform packages of the previous release: run the same
    `npm install --package-lock-only` on the back-merge branch so they lock the
-   release's:
+   release's. `develop` takes no direct push — its ruleset requires a pull
+   request and the merge queue — so the merge is made on a branch and opened
+   as a pull request against `develop`; the queue merges with a merge commit,
+   which keeps `main` an ancestor of `develop`:
 
    ```bash
-   git checkout develop && git pull
-   git merge main
+   git fetch origin
+   git checkout -b chore/back-merge-main-x.y.z origin/develop
+   git merge origin/main
    git rm -q docs/project/spec-compliance.md   # the release's combined page; develop builds it
    (cd client/node && npm install --package-lock-only --ignore-scripts)   # after a hotfix
    (cd packaging/npm/sysml-mcp && npm install --package-lock-only --ignore-scripts)
    git commit -am "chore(docs): drop the released compliance page from develop"
-   git push origin develop
+   git push -u origin chore/back-merge-main-x.y.z   # then open the pull request against develop
    ```
 
 A `hotfix/` branch follows the same path from `main`: cut from `main`, pull
@@ -419,7 +434,8 @@ so that `dist/` holds:
 - `wasm/sysml-wasm.wasm`, `wasm/sysml-prod.wasm.gz` and `wasm/wasm_exec.js`, the
   combined WebAssembly module, the gzip-compressed browser build of the `sysml` REPL
   (`-tags sysml_re`, what the site's REPL page runs) and the matching Go runtime,
-  each with a `.sha256` sidecar;
+  with `wasm/sysml-wasm.wasm.br` and `wasm/sysml-prod.wasm.br`, the Brotli forms of
+  the two modules, each with a `.sha256` sidecar;
 - the Python client's distribution, `opensysml-<x.y.z>-py3-none-any.whl` and
   `opensysml-<x.y.z>.tar.gz`, built by `build-python-package` from those
   `sysml-grpc` binaries' digests and the same files `release-pypi.yml` uploads to PyPI (see
@@ -1043,11 +1059,13 @@ exercise the SignPath round trip, which creates a real signing request an
 Approver has to approve or deny.
 
 **Every release needs an approval.** On a `v*` tag the workflow first waits
-(up to 90 minutes) for `publish-github-release` to put `SHA256SUMS.txt.bundle`
-on the release and checks that the tag still resolves to the commit it built —
-CircleCI publishes only after the suite and `build-release` passed on the tag,
-so a tag CircleCI rejected is never signed. It then submits the artifact and
-waits (up to about four hours) for the request to complete.
+(up to three hours, `RELEASE_GATE_TIMEOUT`) for `publish-github-release` to put
+`SHA256SUMS.txt.bundle` on the release and checks that the tag still resolves to
+the commit it built — CircleCI publishes only after the suite and `build-release`
+passed on the tag, so a tag CircleCI rejected is never signed. It then submits
+the artifact and waits (up to about four hours) for the request to complete; the
+two waits share the job's six-hour limit, so a release published later than two
+hours after the tag leaves the Approver correspondingly less time.
 An Approver — a member of the Approvers team listed in the README, with MFA on
 their SignPath account — opens the request in SignPath, checks that it points at
 the expected commit and workflow run, and approves it. The job then downloads
@@ -1277,7 +1295,7 @@ supplies `SONAR_TOKEN` (the same context `Open-MBEE/flexo-mms-layer1-service`
 uses, so no new credential is provisioned). It reads
 `sonar-project.properties` at the repository root and four coverage reports
 persisted to the workspace — `coverage.txt` from `go-coverage-merge`, which joins
-`go-coverage`'s eleven shards,
+`go-coverage`'s shards,
 `coverage-python.xml` from `python-test`, `coverage-node.lcov` from
 `node-test`, and JaCoCo's `jacoco.xml` per Java module — and it un-shallows the
 clone because SonarCloud needs full history for blame and new-code detection.
@@ -2370,6 +2388,166 @@ Once published the version is immutable — it cannot be replaced or deleted,
 and the availability check makes a re-run fail by design. A mistake is yanked
 (`cargo yank --version <version>`, which stops new resolutions while existing
 lockfiles keep working) and fixed in the next core patch release.
+
+## Releasing the .NET client to NuGet
+
+The `v*` tag publishes nine packages to [nuget.org](https://www.nuget.org/), all at the core's
+version, through [`release-nuget.yml`](../../.github/workflows/release-nuget.yml):
+
+| Package | What it is |
+|---|---|
+| `OpenMBEE.OpenSysML` | The client library, with its symbols (`.snupkg`) and Source Link |
+| `OpenMBEE.OpenSysML.Metamodel` | The metamodel library, likewise |
+| `OpenMBEE.OpenSysML.Generate` | The typed-code generator, a .NET tool: `opensysml-generate` |
+| `OpenMBEE.OpenSysML.Service.<rid>` | The release's `sysml-grpc` for `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` or `win-x64`, under `runtimes/<rid>/native/` |
+| `OpenMBEE.OpenSysML.Service` | Depends on all five at exactly its own version |
+
+The Service packages are opt-in: the client does not depend on them, since each is about 20 MB,
+and without one it downloads the release as before. With one, the client starts the packaged
+binary and fetches nothing (see the
+[client README](../../client/dotnet/README.md#installing-from-nuget)). The packages carry
+`sysml-grpc` alone; `sysml`, `sysml-lsp` and `sysml-mcp` are not on NuGet, and neither is Z3,
+which the service finds on `PATH`.
+
+### What the publication needs
+
+The push is made with [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing):
+nuget.org exchanges the workflow's short-lived OIDC token for an API key that lives an hour, so
+there is no key to store. A maintainer does this once:
+
+- **nuget.org** — with the account or organization that will own the packages, add a
+  [trusted publishing policy](https://www.nuget.org/account/trustedpublishing) with repository
+  owner `Open-MBEE`, repository `OpenSysML`, workflow file `release-nuget.yml` and environment
+  `nuget`. The first push of each package id creates it under that owner. Reserving the
+  `OpenMBEE.` [ID prefix](https://learn.microsoft.com/nuget/nuget-org/id-prefix-reservation)
+  afterwards keeps anyone else from publishing under it.
+- **GitHub** — set the repository variable `NUGET_USER` to the nuget.org profile name of the
+  policy's owner (the user who created it, not an organization's name), which the token
+  exchange requires. The `nuget` environment is created on the workflow's first run; required
+  reviewers on it gate the push without affecting the GitHub release.
+
+Until the policy and the variable exist, the publishing job fails at the token exchange; the
+release is already published by then and nothing is half done.
+
+### What the jobs do, in order
+
+`pack` has no identity to publish with and runs the tag's build; `nuget` holds the identity and
+runs none of the tag's code.
+
+1. **`pack`** checks out the tag, resolves the version (`pack-nuget.py version`, which fails
+   unless the tag names `Version`), and refuses an unshipped public API (`promote-api --check`).
+2. It waits for the gated release (`scripts/wait-for-release-gate.sh`), downloads the five
+   `sysml-grpc` binaries, `SHA256SUMS.txt` and its bundle, and verifies the manifest's signature
+   under the CircleCI pipeline's identity, as `release-pypi.yml` does.
+3. `client/dotnet/scripts/pack-nuget.py pack` refuses a binary whose digest is not the
+   manifest's, stamps the client's `release-digests.json` from the manifest in the working copy
+   (`pin_release_checksums.py --table`), packs the nine packages and fails unless each holds
+   exactly what it should: the Service packages the release's bytes, the client assembly the
+   five pins of its own release, the libraries a Source Link commit, every package the license,
+   the README and the tag's version.
+4. `pack-nuget.py smoke` builds an application on the packed client and Service packages and
+   opens a connection from it with an empty home, no binary named and no network: the client
+   must start the packaged binary and report the release's version. It also installs the
+   generator as a tool from its package and runs it.
+5. **`nuget`**, in the `nuget` environment with `id-token: write`, asks nuget.org for each of
+   the nine. All present fails the run: a nuget.org version is immutable, so a re-run of a
+   published release is expected to fail there and needs no action. Otherwise it logs in
+   (`NuGet/login`) and pushes the missing ones, dependencies first; each library's `.snupkg`
+   goes with its `.nupkg`.
+
+A pre-release tag publishes a NuGet pre-release (`0.9.0-rc.1`), which nuget.org lists apart
+from stable versions; there is no separate test index.
+
+The [nightly snapshot](nightly.md) dispatches the same workflow with its night's tag,
+`nightly-<yyyymmdd>-<commit>`, so a snapshot and a release name one publisher and the
+trusted-publishing policy above covers both. For such a tag `pack` takes the core version from
+the wheel on the night's release and packs `<core>-nightly.<yyyymmdd>.g<commit>`
+(`pack-nuget.py --core`), skips the unshipped-API check, since `develop` holds API a release
+has yet to ship, and verifies the manifest under the nightly workflow's GitHub identity instead
+of CircleCI's. `nuget` publishes nothing, and passes, when nuget.org already has all nine, so
+re-running a night's failed jobs succeeds.
+
+### Rehearsing and retrying
+
+*Actions → Release to NuGet → Run workflow* with an existing tag and **dry run** ticked runs
+`pack` in full and has `nuget` report what a tag push would publish, pushing nothing and minting
+no key. The same dispatch without the tick finishes a publication that failed part-way: it
+pushes only the packages the index lacks. Locally, the same packing and smoke run against any
+published release:
+
+```bash
+gh release download vX.Y.Z --dir /tmp/release --pattern 'sysml-grpc-*' --pattern SHA256SUMS.txt
+python3 client/dotnet/scripts/pack-nuget.py pack --tag vX.Y.Z --binaries /tmp/release \
+    --manifest /tmp/release/SHA256SUMS.txt --output /tmp/nupkg
+python3 client/dotnet/scripts/pack-nuget.py smoke --packages /tmp/nupkg --version X.Y.Z
+git checkout client/dotnet/src/OpenMBEE.OpenSysML/release-digests.json   # undo the stamp
+```
+
+A package pushed in error cannot be deleted or replaced, only
+[unlisted](https://learn.microsoft.com/nuget/nuget-org/policies/deleting-packages); the fix is
+the next core patch release.
+
+### The version
+
+`Version` in `client/dotnet/Directory.Build.props` follows
+`client/python/opensysml/_version.py`, at the SemVer spelling package.json, the pom and
+Cargo.toml use (`0.9.1`; `0.9.0-rc.1` for `0.9.0rc1`). `check_version.py --dotnet` in
+`build-python-package` fails the release before anything is built when the tag names another
+version, and the pytest gate in `test_check_version.py` holds the two files together on every
+commit; the Python client's job runs whenever `Directory.Build.props` changes. The version also
+names the release a private service downloads when none is asked for: `v<Version>`.
+
+### The public API
+
+The library tracks its public API in `PublicAPI.Shipped.txt` and `PublicAPI.Unshipped.txt`
+beside its project, and a public symbol missing from them fails the build. Pull requests add to
+the unshipped file; the release moves it into the shipped one. On the release branch:
+
+```bash
+python3 client/dotnet/scripts/dotnet-gates.py promote-api   # every unshipped entry into Shipped
+make dotnet-test                                            # the build still holds the API to it
+```
+
+Commit both files. `promote-api` adds each entry, deletes the shipped entry each `*REMOVED*` line
+names, writes the shipped file in ordinal order and leaves the unshipped file with its
+`#nullable enable` header alone; it refuses, writing nothing, an entry listed twice or already
+shipped and a removal of something never shipped. `build-python-package` runs
+`promote-api --check`, which fails the release before anything is built while anything is
+unshipped; a [rehearsal](#rehearsing-the-release) catches a missed promotion before the tag. A
+later removal from the shipped API is a `*REMOVED*` line in the unshipped file and a breaking
+change for the changelog. While the library and the metamodel are marked
+`[Experimental("OSML0001")]`, which a consumer suppresses to use them at all, a promotion records
+what the release had without promising it to the next; declaring the client stable removes the
+attribute and the `[OSML0001]` prefix of every entry.
+
+### Release digests
+
+The client verifies a download, and a packaged binary, against
+`src/OpenMBEE.OpenSysML/release-digests.json`, a committed copy of `client/release-digests.json`
+that `sync-release-digests.py` keeps byte for byte, embedded in the assembly. The tag's own
+digests exist only once its binaries are built, so the checkout of the tag does not pin its own
+release, but the package does: `pack-nuget.py` stamps the copy from the signed manifest before
+it packs, as the wheel, the npm package, the crate and the jar are stamped, and fails unless the
+packed assembly carries the five pins. That pin is what lets the packaged client start the
+binary a Service package put beside the application, and download `v<Version>` when there is
+none.
+
+A checkout is not stamped. Until the `chore/pin-vX.Y.Z` pull request the tag opens (see
+[Pinned release digests](#pinned-release-digests)) lands on `develop`, a default private service
+opened from the tag's checkout refuses `v<Version>` as unpinned and falls back to the cache or
+`PATH`, as its README says; a caller asks for a pinned release with `DownloadVersion` or
+`OPENSYSML_GRPC_VERSION`, names a binary, or opts into same-origin trust with
+`OPENSYSML_ALLOW_UNPINNED_DOWNLOAD`. The pin pull request rewrites the .NET copy with every
+other, so its `.NET client tests` job checks the embedded table.
+
+### What the release relies on
+
+The client is held to its contract by the suite, not at the tag: CircleCI's `build-test`
+workflow and the pull-request workflow run `make dotnet-test` and
+`make conformance-dotnet-check` on Linux, and the pull-request
+workflow's full tier runs the whole suite natively on macOS and Windows. The commit tagged has
+passed them on its way to `main`; the release workflow adds only the packing checks and the
+smoke above. `tests/hygiene/release_nuget_workflow_test.go` holds the workflow to this section.
 
 ## Releasing the container image to Docker Hub
 

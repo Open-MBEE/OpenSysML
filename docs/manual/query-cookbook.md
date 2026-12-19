@@ -563,14 +563,15 @@ are always projectable:
 | `isIndividual` | Boolean: whether a definition or usage carries the `individual` modifier |
 | `multiplicityLower`, `multiplicityUpper` | Integers, `*` as unbounded |
 | `satisfiedRequirement` | The requirement a satisfy usage names, or the usage itself when it declares the requirement |
-| `satisfyingFeature` | The feature named by a satisfy usage's `by` clause; a feature chain (`by v.heater`) reports the feature the chain ends at |
+| `satisfyingFeature` | The feature a satisfy usage's subject is bound to: the one its `by` clause names (a feature chain, `by v.heater`, reports the feature the chain ends at), else the one a `bind` of the subject in its body names, else `Base::things::that` |
 | `valuation` | What the row's own feature value binds (KerML `Feature::valuation`): the value an attribute or other usage is declared with (`attribute mass : MassValue = 5 [kg]`), the one a redefinition binds (`attribute :>> open = 7.5`), or an expression's result evaluated as [derived values](#derived-values) are; a quantity keeps its unit and an enumeration literal or other named element is held as `general` holds one. Absent on a usage bound to nothing and on a row that is not a feature |
 
 For example, the model's `satisfy massRequirement by telescope;` reports
 `satisfyingFeature = Cookbook::telescope` and
 `satisfiedRequirement = Cookbook::massRequirement`. Selecting these properties
 on `SatisfyRequirementUsage` elements shows which parts satisfy which
-requirements. A satisfy with no `by` clause has no `satisfyingFeature`.
+requirements. A satisfy with no `by` clause and no `bind` of its subject reports
+`Base::things::that`, the instance that features it (SysML 8.4.17.3).
 
 ```sysml
 calc def MassTable :> Query {
@@ -889,6 +890,23 @@ $ sysml cookbook.sysml -run-query "Cookbook::MassBudget root=Cookbook::telescope
   ...
 ```
 
+In both `expression` and `cell`, dividing two Integers gives an exact Rational.
+For example, if `row.count` is `2`, then `row.count / 3` is `2/3` and
+`row.count / 3 == 0` is false. Equality compares Integers, Rationals and
+decimal literals exactly, so `2 / 3 == 0.6666666666666666` is also false.
+Decimal literals retain their exact value through arithmetic, collection
+bindings and nested comparisons. For example, `exists` and `includes`
+agree on membership. A supplied Real still widens the comparison to Real.
+Scaling an exact quantity also keeps the decimal exact. For a mass of
+`3 [kg]`, `(row.mass * 0.1) / row.mass == 0.1` is true.
+A decimal column projects as Real, rounding once at the output. `Differ`
+compares those projected values, including when they are keys. A decimal
+outside the Real range fails at projection or on entering Real arithmetic.
+
+A traversal's `maxDepth` requires an Integer. Even when `row.count` is `4`,
+`row.count / 2` is a Rational. Supply an Integer depth such as `maxDepth = 2`
+or pass the depth as an Integer query parameter.
+
 Feature references name the declaring definition (`Subsystem::mass`,
 `Element::name`); a row element that lacks the feature makes the expression
 fail with a typed error naming the query, column and row — unless a `??`
@@ -1036,7 +1054,7 @@ RelatedElements(
 	relationshipKind = "<kind>",   // specialization, subsetting, redefinition,
 	                                // typing, connection, allocation,
 	                                // satisfaction, verification,
-	                                // derivation or refinement
+	                                // derivation, refinement or dependency
 	direction = "<direction>",     // outgoing or incoming
 	maxDepth = <n>                 // omit, or null, for no bound
 )

@@ -3,12 +3,12 @@
   "file": "sysml/8.4.14.3/2.kerml",
   "summary": {
     "oursRefused": true,
-    "pilotLibraryElements": 11,
+    "pilotLibraryElements": 22,
     "elements": {
       "matched": 0,
       "oursOnly": 0,
-      "pilotOnly": 88,
-      "pilotOnlyImplied": 0,
+      "pilotOnly": 153,
+      "pilotOnlyImplied": 51,
       "typeMismatch": 0
     },
     "properties": {
@@ -32,7 +32,7 @@
     },
     "unkeyableElements": {
       "ours": 0,
-      "pilot": 6
+      "pilot": 121
     }
   },
   "rows": {}

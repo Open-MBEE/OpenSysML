@@ -2,6 +2,8 @@ package codegen
 
 import (
 	"fmt"
+	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -45,8 +47,29 @@ func goEnumTables(p *Program) string {
 			qualified = append(qualified, fmt.Sprintf("%q", enum.Name+"::"+lit))
 		}
 	}
-	return fmt.Sprintf("\nvar sysmlLiterals = []string{%s}\n\nvar sysmlLiteralNames = []string{%s}\n",
-		strings.Join(printed, ", "), strings.Join(qualified, ", "))
+	return fmt.Sprintf("\nvar sysmlLiterals = []string{%s}\n\nvar sysmlLiteralNames = []string{%s}\n\nvar sysmlLiteralRank = []int32{%s}\n",
+		strings.Join(printed, ", "), strings.Join(qualified, ", "), strings.Join(literalRanks(p), ", "))
+}
+
+// literalRanks is the place of every literal in the canonical order of a set,
+// which orders enumeration literals by qualified name.
+func literalRanks(p *Program) []string {
+	var names []string
+	for _, enum := range p.Enums {
+		for _, lit := range enum.Literals {
+			names = append(names, enum.Name+"::"+lit)
+		}
+	}
+	order := make([]int, len(names))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(i, j int) bool { return names[order[i]] < names[order[j]] })
+	ranks := make([]string, len(names))
+	for rank, i := range order {
+		ranks[i] = strconv.Itoa(rank)
+	}
+	return ranks
 }
 
 // goEnumParser is the argument parser of a parameter of enumeration type t.
@@ -91,6 +114,7 @@ func cEnumRuntime(p *Program) string {
 		}
 	}
 	printed, qualified = append(printed, "NULL"), append(qualified, "NULL")
+	ranks := append(literalRanks(p), "0")
 	var b strings.Builder
 	fmt.Fprintf(&b, `
 /* An enumeration literal, identified by its index in sysml_literals. */
@@ -98,6 +122,9 @@ typedef int32_t sysml_enum;
 static const char *const sysml_literals[] = {%s};
 static const char *const sysml_literal_names[] = {%s};
 
+/* The place of each literal in the canonical order of a set: by qualified name. */
+static const int32_t sysml_literal_rank[] = {%s};
+static inline int sysml_enum_cmp(sysml_enum a, sysml_enum b) { return (sysml_literal_rank[a] > sysml_literal_rank[b]) - (sysml_literal_rank[a] < sysml_literal_rank[b]); }
 static void sysml_print_enum_value(sysml_enum v) { fputs(sysml_literals[v], stdout); }
 static void sysml_print_enum(sysml_enum v) { puts(sysml_literals[v]); }
 static const char *sysml_show_enum(sysml_enum v) { return sysml_literals[v]; }
@@ -109,7 +136,7 @@ static sysml_enum sysml_parse_literal(const char *s, const char *name, int base,
 	fprintf(stderr, "argument %%s: %%s is not a literal of %%s\n", name, s, enumeration);
 	exit(2);
 }
-`, strings.Join(printed, ", "), strings.Join(qualified, ", "))
+`, strings.Join(printed, ", "), strings.Join(qualified, ", "), strings.Join(ranks, ", "))
 	for _, enum := range p.Enums {
 		fmt.Fprintf(&b, "static sysml_enum sysml_parse_%s(const char *s, const char *name) { return sysml_parse_literal(s, name, %d, %d, %s); }\n",
 			cSeqSuffix(EnumType(enum)), enum.Base, len(enum.Literals), cString(enum.Name))
@@ -124,7 +151,7 @@ func cEnumSeqRuntime(p *Program) string {
 	b.WriteString("#define SYSML_KIND_ENUM(v) \"enumeration literal\"\n")
 	for _, enum := range p.Enums {
 		sfx := cSeqSuffix(EnumType(enum))
-		r := strings.NewReplacer("ELEMNAME", sfx, "ELEM", "sysml_enum", "SFX", sfx, "PRINT", "sysml_print_enum_value", "KINDOF", "SYSML_KIND_ENUM", "KEY", "(uint64_t)", "SKIP", "SYSML_NEVER",
+		r := strings.NewReplacer("ELEMNAME", sfx, "ELEM", "sysml_enum", "SFX", sfx, "PRINT", "sysml_print_enum_value", "KINDOF", "SYSML_KIND_ENUM", "KEY", "(uint64_t)", "SKIP", "SYSML_NEVER", "CANON", "sysml_enum_cmp",
 			"EQ", "SYSML_SCALAR_EQ", "SHOW", "sysml_show_enum", "SAVEELEMS", "SYSML_NO_ELEMS", "RESTOREELEMS", "SYSML_NO_ELEMS", "KEEPELEMS", "SYSML_NO_ELEMS",
 			"KOPEN", `" ("`, "KCLOSE", `")"`)
 		b.WriteString(r.Replace(cSeqTemplate))

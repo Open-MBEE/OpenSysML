@@ -14,6 +14,7 @@ import (
 )
 
 func TestAPIJSONUnnamedUsageWritesOwnedAbsences(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "anonymous_features.kerml")
 	source, err := os.ReadFile(path)
 	if err != nil {
@@ -105,6 +106,7 @@ func TestAPIJSONKeysStayWithinMetaclassPropertySets(t *testing.T) {
 }
 
 func TestAPIJSONPropertiesWithPositiveLowerBoundsAreNeverNullForConvertFixtures(t *testing.T) {
+	t.Parallel()
 	for _, path := range modelFiles(t) {
 		name, _ := fixtureName(path)
 		t.Run(name, func(t *testing.T) {

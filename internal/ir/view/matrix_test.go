@@ -330,7 +330,7 @@ func TestMatrixOutputIsUnchangedWithSourceLinksEnabled(t *testing.T) {
 	if len(rendering.RowOrigins) == 0 {
 		t.Fatal("matrix has no row origins")
 	}
-	if got, ok := links.URL(rendering.RowOrigins[0]); !ok || got != "https://source.example/model.sysml#L17" {
+	if got, ok := links.URL(rendering.RowOrigins[0], ""); !ok || got != "https://source.example/model.sysml#L17" {
 		t.Fatalf("row origin link = %q, %t; want a source URL", got, ok)
 	}
 	for _, form := range []Form{FormText, FormMarkdown, FormCSV, FormTSV} {

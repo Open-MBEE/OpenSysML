@@ -7,7 +7,7 @@ import (
 const nodeOccurrenceFixture = `package test {
 	private import ScalarValues::*;
 	action def Callee { in a : Integer[1]; out r : Integer[1]; assign r := a + 1; }
-	part ordered {
+	part 'ordered' {
 		perform action run {
 			action one { out v : Integer[1]; assign v := 1; }
 			action two { out v : Integer[1]; assign v := one.v + 1; }

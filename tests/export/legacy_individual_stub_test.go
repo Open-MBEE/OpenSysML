@@ -12,6 +12,7 @@ import (
 // sysml:IndividualUsage, the shape earlier releases wrote: written as a stub it is an
 // OccurrenceUsage stating isIndividual, and read back it states the flag.
 func TestLegacyIndividualLibraryStubKeepsItsFlag(t *testing.T) {
+	t.Parallel()
 	turtle := `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix elmt: <urn:sysmlv2:element:> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .

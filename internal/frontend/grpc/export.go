@@ -38,7 +38,7 @@ func (s *Service) Convert(ctx context.Context, req *pb.ConvertRequest) (*pb.Conv
 		refused := &convert.NotMigratedError{Name: name, Remedy: "call Migrate with the same source"}
 		return nil, statusError(connect.CodeInvalidArgument, refused.Error())
 	}
-	name, data, err := s.convertSource(req)
+	name, data, grammar, err := s.convertSource(req)
 	if err != nil {
 		return nil, err
 	}
@@ -57,6 +57,7 @@ func (s *Service) Convert(ctx context.Context, req *pb.ConvertRequest) (*pb.Conv
 	if err := s.checkConvertCheckDiagnostics(req, from); err != nil {
 		return nil, err
 	}
+	opts.Grammar = grammar
 
 	resp := &pb.ConvertResponse{FromFormat: from.String(), ToFormat: to.String()}
 	opts.LibraryReferences = s.libraryReferencesReceiver(resp)
@@ -68,6 +69,9 @@ func (s *Service) Convert(ctx context.Context, req *pb.ConvertRequest) (*pb.Conv
 	}
 	out, syntax, err := convertModel(name, data, from, to, req.TolerateSyntaxErrors, opts)
 	if err != nil {
+		if bad := projectionArgumentError(err); bad != nil {
+			return nil, bad
+		}
 		resp.Error = err.Error()
 		var broken *convert.SyntaxError
 		if errors.As(err, &broken) {
@@ -217,6 +221,11 @@ func (s *Service) convertOptions(req *pb.ConvertRequest, from, to convert.Format
 		}
 	}
 	opts := convert.Options{IncludeLibraryStubs: req.IncludeLibraryStubs, InheritedMembers: req.InheritedMembers}
+	projection, err := s.projectionOptions(req, to)
+	if err != nil {
+		return opts, err
+	}
+	opts.Projection = projection
 	if req.IdForm != "" {
 		if from != convert.FormatSysML || (to != convert.FormatTurtle && to != convert.FormatAPIJSON) {
 			return opts, statusError(connect.CodeInvalidArgument, "id_form applies to notation converted to ttl or api-json")
@@ -244,6 +253,36 @@ func (s *Service) libraryReferencesReceiver(resp *pb.ConvertResponse) func([]exp
 			resp.LibraryReferences = append(resp.LibraryReferences, &pb.LibraryReference{Id: ref.ID, QualifiedName: ref.QualifiedName, Type: ref.Type, LibraryPath: ref.LibraryPath})
 		}
 	}
+}
+
+// projectionOptions reads the api-json projection, refusing it for any other
+// target. An empty projection is the whole corpus, as before.
+func (s *Service) projectionOptions(req *pb.ConvertRequest, to convert.Format) (*export.APIJSONProjection, error) {
+	p := req.GetProjection()
+	if p == nil || (len(p.QualifiedNames) == 0 && len(p.Metaclasses) == 0 && len(p.AnnotationTypes) == 0) {
+		return nil, nil
+	}
+	if err := s.requireCapability(CapabilityConvertProjection); err != nil {
+		return nil, err
+	}
+	if to != convert.FormatAPIJSON {
+		return nil, statusError(connect.CodeInvalidArgument, "projection applies to api-json output")
+	}
+	return &export.APIJSONProjection{
+		QualifiedNames:  slices.Clone(p.QualifiedNames),
+		Metaclasses:     slices.Clone(p.Metaclasses),
+		AnnotationTypes: slices.Clone(p.AnnotationTypes),
+	}, nil
+}
+
+// projectionArgumentError maps an unmatched selector name to INVALID_ARGUMENT,
+// so a misspelled name does not return a plausible empty reply.
+func projectionArgumentError(err error) error {
+	var unknown *export.APIJSONProjectionError
+	if errors.As(err, &unknown) {
+		return statusError(connect.CodeInvalidArgument, unknown.Error())
+	}
+	return nil
 }
 
 // compactOptions reads compact, omit_derived and keep_derived: nil when the
@@ -275,31 +314,31 @@ func (s *Service) compactOptions(req *pb.ConvertRequest, from, to convert.Format
 // convertSource reads the model the request names, and the name to report it by.
 // A model_hash converts the source that parse read rather than the file as it
 // stands now, so a model is written back out as the client inspected it.
-func (s *Service) convertSource(req *pb.ConvertRequest) (string, []byte, error) {
+func (s *Service) convertSource(req *pb.ConvertRequest) (string, []byte, source.Kind, error) {
 	switch src := req.Source.(type) {
 	case *pb.ConvertRequest_Content:
-		return "<content>", []byte(src.Content), nil
+		return "<content>", []byte(src.Content), source.KindUnknown, nil
 	case *pb.ConvertRequest_ModelHash:
 		cached, ok := s.cache.Get(src.ModelHash)
 		if !ok {
-			return "", nil, statusErrorf(connect.CodeNotFound,
+			return "", nil, source.KindUnknown, statusErrorf(connect.CodeNotFound,
 				"model %s is no longer cached: parse it again, or convert its file_path or content",
 				src.ModelHash)
 		}
 		// A model of several documents is converted whole (convertModelOfDocuments).
 		doc, err := cached.SoleDocument()
 		if err != nil {
-			return "", nil, err
+			return "", nil, source.KindUnknown, err
 		}
-		return doc.Source.Name(), doc.Source.Bytes(), nil
+		return doc.Source.Name(), doc.Source.Bytes(), doc.Source.Kind(), nil
 	case *pb.ConvertRequest_FilePath:
 		data, err := s.readNamedFile(src.FilePath)
 		if err != nil {
-			return "", nil, err
+			return "", nil, source.KindUnknown, err
 		}
-		return s.namedFilePath(src.FilePath), data, nil
+		return s.namedFilePath(src.FilePath), data, source.KindUnknown, nil
 	default:
-		return "", nil, statusError(connect.CodeInvalidArgument, "source must be model_hash, file_path or content")
+		return "", nil, source.KindUnknown, statusError(connect.CodeInvalidArgument, "source must be model_hash, file_path or content")
 	}
 }
 
@@ -460,10 +499,24 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 		return nil, true, err
 	}
 	graph, err := toGraph(ctx, req.Documents, opts.ID)
+	unselected := slices.ContainsFunc(documents, func(doc export.ModelDocument) bool { return doc.Referenced })
+	if err == nil && unselected && !opts.Projection.Empty() {
+		// Resolve against the whole model with this request's id form; the
+		// document-filtered output still decides what is written.
+		full, fullErr := cached.exportModel.ElementGraph(ctx, nil, opts.ID)
+		if fullErr != nil {
+			err = fullErr
+		} else {
+			opts.ProjectionGraph = full
+		}
+	}
 	if gone := callerGone(ctx, err); gone != nil {
 		return nil, true, gone
 	}
 	if err != nil {
+		if bad := projectionArgumentError(err); bad != nil {
+			return nil, true, bad
+		}
 		resp.Error = err.Error()
 		return resp, true, nil
 	}
@@ -473,6 +526,9 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 		return nil, true, gone
 	}
 	if err != nil {
+		if bad := projectionArgumentError(err); bad != nil {
+			return nil, true, bad
+		}
 		resp.Error = err.Error()
 		return resp, true, nil
 	}

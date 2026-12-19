@@ -167,7 +167,7 @@ func (h *calcStmtHost) assignOuter(env *stmtEnv, name string, value Value, s low
 		if written, err := h.assignEnclosing(env, name, value, s); written || err != nil {
 			return err
 		}
-		if written, err := assignPerformerFeature(h.ctx, h.self, s.Scope, name, value); written || err != nil {
+		if written, err := assignPerformerFeature(h.ctx, h.self, s.Scope, name, s.Target, value); written || err != nil {
 			return err
 		}
 		return storeBodyValue(h.ctx, h, env, name, value, s)
@@ -407,7 +407,7 @@ func (h *calcStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", h.describe(), err)
 	}
-	_, outputs, err := invokeAction(h.ctx, s.Scope, inv, values, h.self)
+	_, outputs, err := invokeAction(h.ctx, s.Scope, inv, values, h.self, h.shape.Sym)
 	if err != nil {
 		return fmt.Errorf("%s: %w", h.describe(), err)
 	}
@@ -548,15 +548,6 @@ func connectsPins(graph *lower.ActionGraph, node ast.Node) bool {
 			return true
 		}
 	}
-	if len(graph.DataFlows[node]) > 0 {
-		return true
-	}
-	for _, flows := range graph.DataFlows {
-		for _, flow := range flows {
-			if flow.Target == node {
-				return true
-			}
-		}
-	}
-	return false
+	id := nodeID(graph, node)
+	return len(graph.FlowsOf(id)) > 0 || graph.ReceivesFlow(id)
 }

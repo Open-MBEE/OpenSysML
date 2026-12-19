@@ -70,12 +70,17 @@ func (m *Model) CoherentSpelling(q Quantity, declared *symbols.Symbol) Quantity 
 		return q
 	}
 	coherent.Product.Identity = q.Unit.Product.Identity
-	return Quantity{Num: q.Num, Unit: coherent}
+	return Quantity{Num: q.Num, Unit: coherent, Computed: q.Computed}
 }
 
 // coherentUnitOf is the coherent unit a unit is re-expressed in: a declared
 // synonym, else the base-unit product when baseFallback says so.
 func (m *Model) coherentUnitOf(unit Unit, declared *symbols.Symbol, baseFallback bool) (Unit, bool) {
+	return m.coherentUnitAmong(unit, func(sym *symbols.Symbol) bool { return m.measuredBy(sym, declared) }, baseFallback)
+}
+
+// coherentUnitAmong is coherentUnitOf over the declared synonyms admits keeps.
+func (m *Model) coherentUnitAmong(unit Unit, admits func(*symbols.Symbol) bool, baseFallback bool) (Unit, bool) {
 	if m == nil || len(unit.Product.Powers) == 0 || unit.Term.Dimensionless() {
 		return Unit{}, false
 	}
@@ -94,7 +99,7 @@ func (m *Model) coherentUnitOf(unit Unit, declared *symbols.Symbol, baseFallback
 	if !ok || !coherent.Term.Commensurable(unit.Term) {
 		return Unit{}, false
 	}
-	if synonym, ok := m.coherentSynonym(coherent.Term, declared); ok {
+	if synonym, ok := m.coherentSynonymAmong(coherent.Term, admits); ok {
 		return synonym, true
 	}
 	return coherent, baseFallback
@@ -103,9 +108,14 @@ func (m *Model) coherentUnitOf(unit Unit, declared *symbols.Symbol, baseFallback
 // coherentSynonym is the declared unit spelling the coherent term: library over model,
 // then shortest; where candidates measure different kinds (`J`, `'N⋅m'`), the base-unit-defined ones decide.
 func (m *Model) coherentSynonym(coherent UnitTerm, declared *symbols.Symbol) (Unit, bool) {
+	return m.coherentSynonymAmong(coherent, func(sym *symbols.Symbol) bool { return m.measuredBy(sym, declared) })
+}
+
+// coherentSynonymAmong is coherentSynonym over the declared units admits keeps.
+func (m *Model) coherentSynonymAmong(coherent UnitTerm, admits func(*symbols.Symbol) bool) (Unit, bool) {
 	var candidates []coherentUnit
 	for _, candidate := range m.coherentUnitsFor(coherent) {
-		if !m.measuredBy(candidate.sym, declared) {
+		if !admits(candidate.sym) {
 			continue
 		}
 		if len(candidates) > 0 && candidate.rank != candidates[0].rank {
@@ -248,8 +258,20 @@ func rootScopeOf(scope *symbols.Scope) *symbols.Scope {
 // measuredBy reports whether the declared type's measurement reference admits the
 // unit; a type declaring none, or one typed by no unit definition, admits every unit.
 func (m *Model) measuredBy(unit, declared *symbols.Symbol) bool {
+	types := m.admittedUnitTypes(declared)
+	for _, ref := range types {
+		if m.Conforms(unit, ref) {
+			return true
+		}
+	}
+	return len(types) == 0
+}
+
+// admittedUnitTypes are the unit definitions a declared quantity type's measurement
+// reference is typed by; none for a type that declares no reference.
+func (m *Model) admittedUnitTypes(declared *symbols.Symbol) []*symbols.Symbol {
 	if declared == nil {
-		return true
+		return nil
 	}
 	if m.resolver != nil {
 		if alias, ok := m.resolver.ResolveAliasTarget(declared); ok {
@@ -258,23 +280,13 @@ func (m *Model) measuredBy(unit, declared *symbols.Symbol) bool {
 	}
 	typ := m.quantityValueTypeIn(append([]*symbols.Symbol{declared}, m.AllSupertypes(declared)...))
 	if typ == nil {
-		return true
+		return nil
 	}
 	mRef, ok := m.LookupMember(typ, memberMRef)
 	if !ok {
-		return true
+		return nil
 	}
-	typed := false
-	for _, ref := range m.DirectSupertypes(mRef) {
-		if ref.Kind != symbols.SymbolAttributeDef {
-			continue
-		}
-		typed = true
-		if m.Conforms(unit, ref) {
-			return true
-		}
-	}
-	return !typed
+	return m.unitTypesOf(mRef)
 }
 
 // shareUnitType reports whether every candidate is declared by one unit definition

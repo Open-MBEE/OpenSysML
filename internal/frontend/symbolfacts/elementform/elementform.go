@@ -4,6 +4,8 @@ package elementform
 
 import (
 	"fmt"
+	"strings"
+
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -12,9 +14,12 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 )
 
-// New is the exporter's element form read from reader, for a symbol context of
-// a frontend that links the exporter.
+// New is the exporter's element form read from reader; nil for a model the exporter refuses
+// over a syntax error, which keeps the ids the symbol facts compose without a form.
 func New(reader *export.ElementIDReader) symbolfacts.ElementForm {
+	if reader.Refused() {
+		return nil
+	}
 	return elementForm{reader}
 }
 
@@ -60,14 +65,18 @@ func (f elementForm) ID(sc *symbolfacts.Context, sym *symbols.Symbol) string {
 	return id
 }
 
-// impliedEndSlot is the flow or `then` succession and the slot (end0, end1; end0.ff, end1.ff) the
-// conversion mints the end feature sym implies under, or the ReferenceUsage a flow's end owns.
+// impliedEndSlot is the flow, `then` succession or transition and the slot (end0, end1; succession.end0;
+// end0.ff) the conversion mints the end feature sym implies under, or the ReferenceUsage a flow's end owns.
 func impliedEndSlot(sym *symbols.Symbol) (ast.Node, string, bool) {
 	decl, ok := symbols.ImpliedDeclOf(sym)
-	if !ok || symbols.ImpliedTransitionSuccessionEnd(sym) {
+	if !ok {
 		return nil, "", false
 	}
 	if i, ok := symbols.ImpliedConnectorEndIndex(sym); ok {
+		if symbols.ImpliedTransitionSuccessionEnd(sym) {
+			// A transition's succession mints its ends under itself, filed under the transition.
+			return decl.Of, fmt.Sprintf("succession.end%d", i), true
+		}
 		return decl.Of, fmt.Sprintf("end%d", i), true
 	}
 	if i, ok := symbols.ImpliedFlowEndFeatureIndex(sym); ok {
@@ -99,8 +108,17 @@ func (elementForm) Owner(id string) (owner string, depth int, ok bool) {
 	if owner, ok = rdf.DecodeElementID(id); ok {
 		return owner, 0, true
 	}
-	owner, ok = export.SynthesizedElementOwner(id)
-	return owner, 1, ok
+	if owner, ok = export.SynthesizedElementOwner(id); ok {
+		return owner, 1, true
+	}
+	// A position under an element minted with a suffix: an end of a transition's succession (`_succession_pend0`).
+	minted := func(prefix string) bool { _, ok := export.SynthesizedElementOwner(prefix); return ok }
+	base, ok := rdf.ExpressionNodeOwner(id, minted)
+	if !ok {
+		return "", 0, false
+	}
+	owner, _ = export.SynthesizedElementOwner(base)
+	return owner, 1 + 2*strings.Count(id[len(base):], "_p"), true
 }
 
 // constraintResultMember is the ConstraintMember stating the closing bare condition
@@ -116,6 +134,6 @@ func constraintResultMember(sym *symbols.Symbol) ast.Node {
 }
 
 // LibraryName is the qualified name of the library element whose normative id is id.
-func (elementForm) LibraryName(id string) (string, bool) {
+func LibraryName(id string) (string, bool) {
 	return export.LibraryElementName(id)
 }

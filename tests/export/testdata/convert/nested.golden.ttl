@@ -50,7 +50,6 @@ elmt:Outer__Inner
 elmt:Outer__Inner_om
     a sysml:OwningMembership ;
     sysml:elementId "Outer__Inner_om" ;
-    sysml:owner elmt:Outer ;
     sysml:memberElement elmt:Outer__Inner ;
     sysml:ownedMemberElement elmt:Outer__Inner ;
     sysml:ownedRelatedElement elmt:Outer__Inner ;
@@ -82,7 +81,6 @@ elmt:Outer__Inner__Widget
 elmt:Outer__Inner__Widget_om
     a sysml:OwningMembership ;
     sysml:elementId "Outer__Inner__Widget_om" ;
-    sysml:owner elmt:Outer__Inner ;
     sysml:memberElement elmt:Outer__Inner__Widget ;
     sysml:ownedMemberElement elmt:Outer__Inner__Widget ;
     sysml:ownedRelatedElement elmt:Outer__Inner__Widget ;
@@ -118,7 +116,6 @@ elmt:Outer__Inner__Sub
 elmt:Outer__Inner__Sub_om
     a sysml:OwningMembership ;
     sysml:elementId "Outer__Inner__Sub_om" ;
-    sysml:owner elmt:Outer__Inner ;
     sysml:memberElement elmt:Outer__Inner__Sub ;
     sysml:ownedMemberElement elmt:Outer__Inner__Sub ;
     sysml:ownedRelatedElement elmt:Outer__Inner__Sub ;
@@ -150,7 +147,6 @@ elmt:Outer__Inner__Sub__Gear
 elmt:Outer__Inner__Sub__Gear_om
     a sysml:OwningMembership ;
     sysml:elementId "Outer__Inner__Sub__Gear_om" ;
-    sysml:owner elmt:Outer__Inner__Sub ;
     sysml:memberElement elmt:Outer__Inner__Sub__Gear ;
     sysml:ownedMemberElement elmt:Outer__Inner__Sub__Gear ;
     sysml:ownedRelatedElement elmt:Outer__Inner__Sub__Gear ;

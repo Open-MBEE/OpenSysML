@@ -7,6 +7,7 @@ import (
 )
 
 func TestNewServerWrapsWorkspace(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	if s == nil {

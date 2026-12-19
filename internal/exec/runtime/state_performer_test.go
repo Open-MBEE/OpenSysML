@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"strings"
 	"testing"
 )
@@ -55,6 +56,7 @@ package Road {
 // exhibiting part's features by name, a definition reads them through the `in ref`
 // parameter the performer binds, and the outcome reports them under `this.`.
 func TestStateMachineRunsOnItsPerformersFeatureValues(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		machine, performer, final, feature string
 		want                               int64
@@ -159,8 +161,8 @@ func TestActionRunReportsItsPerformersAttributesAsItsOutcomeDoes(t *testing.T) {
 
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, statePerformerFixture))
 	_, performer, err := ctx.ExecuteActionReportingPerformer(oneSymbol(t, idx, "Road::Car::rate"), nil, nil)
-	if err != nil {
-		t.Fatalf("rate alone: %v", err)
+	if !errors.Is(err, ErrNeedsObject) {
+		t.Fatalf("rate alone: error = %v, want ErrNeedsObject: it writes a car's logged", err)
 	}
 	if len(performer) != 0 {
 		t.Errorf("rate alone reports %v: no object performs it", performer)

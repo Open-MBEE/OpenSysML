@@ -2,6 +2,7 @@ package passes
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -1152,4 +1153,20 @@ func TestInvocationRedefinedSubjectInheritsDefault(t *testing.T) {
 		requirement lightEnough : Light { subject :>> w; in :>> limit = 0.5; }
 		attribute ok : Boolean = lightEnough();
 	}`)
+}
+
+// A model's definition under a model package of the library scalar package's name is not the
+// library's scalar type, so a literal bound to a feature it types is refused as under any other name.
+func TestModelDefinitionOfALibraryScalarsNameIsNotTheScalar(t *testing.T) {
+	for _, name := range []string{"ScalarValues", "MyValues"} {
+		var refused []string
+		for _, d := range libraryDiags(t, fmt.Sprintf("package %[1]s { attribute def Integer; }\nattribute n : %[1]s::Integer = 4;", name)) {
+			if d.Severity == diag.SeverityError {
+				refused = append(refused, d.Code+": "+d.Message)
+			}
+		}
+		if want := "binding-connector-type-conformance: cannot bind Natural value to a feature typed by Integer"; !slices.Equal(refused, []string{want}) {
+			t.Errorf("%s::Integer = 4 reports the errors %q, want %q", name, refused, want)
+		}
+	}
 }

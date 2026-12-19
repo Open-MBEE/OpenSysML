@@ -64,6 +64,7 @@ func checkSpelling(t *testing.T, notation string, want, forbade []string) {
 // back in the grammar of the root that states them: KerML's `const` and `portion`,
 // SysML's `constant`, with the source lines stripped so only the predicates carry them.
 func TestFeaturePrefixesSurviveTheMappingAlone(t *testing.T) {
+	t.Parallel()
 	fixture, err := os.ReadFile(filepath.Join("testdata", "convert", "feature_prefixes.kerml"))
 	if err != nil {
 		t.Fatal(err)
@@ -144,6 +145,7 @@ func TestFeaturePrefixesSurviveTheMappingAlone(t *testing.T) {
 }
 
 func TestLibraryPackageMetadataPrefixSurvivesTheMappingAlone(t *testing.T) {
+	t.Parallel()
 	src := []byte("metadata def M;\nlibrary #M package Q;\n")
 	back := mappingAloneRoundTrip(t, "library_metadata_prefix.sysml", src)
 	checkSpelling(t, back, []string{"library #M package Q;"}, nil)
@@ -152,6 +154,7 @@ func TestLibraryPackageMetadataPrefixSurvivesTheMappingAlone(t *testing.T) {
 // TestPortionFlagIsCarriedOrRefused corrupts the portion facts: the decoder refuses a
 // graph whose isPortion the root's grammar cannot spell rather than respelling it.
 func TestPortionFlagIsCarriedOrRefused(t *testing.T) {
+	t.Parallel()
 	kerml := []byte(`package FeatureMods {
     class A;
     class B {
@@ -257,6 +260,7 @@ func TestPortionFlagIsCarriedOrRefused(t *testing.T) {
 // mapping mints for an expression's parameters, a connector's ends and an
 // implied parameter included: none has a prefix, so each states false.
 func TestMintedFeaturesStateIsComposite(t *testing.T) {
+	t.Parallel()
 	src := []byte(`package Minted {
     part def Car {
         attribute total = 1 + 2;
@@ -296,6 +300,7 @@ func TestMintedFeaturesStateIsComposite(t *testing.T) {
 // A SysML head written `ref composite` states both authored facts; the graph
 // alone writes both words back, as `ref` beside a part would otherwise deny the composite.
 func TestRefCompositeReadsBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	src := []byte("package Spare {\n    part def Car {\n        ref composite part spare;\n    }\n}\n")
 	graph, err := convert.Convert("m.sysml", src, convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {

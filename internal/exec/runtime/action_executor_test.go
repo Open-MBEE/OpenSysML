@@ -127,12 +127,12 @@ func TestActionExecutor_GraphExtraction(t *testing.T) {
 
 	exec := mustActionExecutor(t, ctx, action)
 
-	if len(exec.graph.Nodes) != 2 {
-		t.Errorf("expected 2 nodes, got %d", len(exec.graph.Nodes))
+	if len(exec.graph.NodeIDs()) != 2 {
+		t.Errorf("expected 2 nodes, got %d", len(exec.graph.NodeIDs()))
 	}
 
-	successors, ok := exec.graph.Edges[initial]
-	if !ok || len(successors) != 1 || successors[0].Target != final {
+	successors := exec.graph.EdgesOf(nodeID(exec.graph, initial))
+	if len(successors) != 1 || successors[0].Target != final {
 		t.Error("expected edge from initial to final")
 	}
 }
@@ -995,11 +995,7 @@ func TestActionExecutor_ObjectFlow(t *testing.T) {
 	exec := mustActionExecutor(t, ctx, action)
 
 	// Verify ObjectFlowEdge extracted
-	if len(exec.graph.DataFlows) == 0 {
-		t.Fatal("expected dataFlows map to be populated")
-	}
-
-	flows := exec.graph.DataFlows[action1]
+	flows := exec.graph.FlowsOf(nodeID(exec.graph, action1))
 	if len(flows) != 1 {
 		t.Fatalf("expected 1 object flow from action1, got %d", len(flows))
 	}

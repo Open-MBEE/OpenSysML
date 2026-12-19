@@ -115,7 +115,7 @@ func (m *Model) scalarTable() map[*symbols.Symbol]PrimType {
 		if m.resolver != nil && m.resolver.Index() != nil {
 			idx := m.resolver.Index()
 			for fqn, prim := range scalarFQNs {
-				for _, sym := range idx.LookupQualified(fqn) {
+				for _, sym := range idx.LookupLibrary(fqn) {
 					if sym != nil {
 						table[sym] = prim
 					}
@@ -150,7 +150,7 @@ func (m *Model) ScalarSymbol(prim PrimType) *symbols.Symbol {
 	if !ok || m == nil || m.resolver == nil || m.resolver.Index() == nil {
 		return nil
 	}
-	for _, sym := range m.resolver.Index().LookupQualified(fqn) {
+	for _, sym := range m.resolver.Index().LookupLibrary(fqn) {
 		if sym != nil {
 			return sym
 		}

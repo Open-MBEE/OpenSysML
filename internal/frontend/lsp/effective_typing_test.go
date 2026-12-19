@@ -73,6 +73,7 @@ func typeHints(t *testing.T, src string) map[string][2]string {
 }
 
 func TestInlayHintStatesInheritedTypingOverTheValueType(t *testing.T) {
+	t.Parallel()
 	got := typeHints(t, effectiveTypingModel)
 	want := map[string][2]string{
 		`attribute redefines name = "example";`:         {": Label", "inherited type Typing::Label"},
@@ -99,6 +100,7 @@ func TestInlayHintStatesInheritedTypingOverTheValueType(t *testing.T) {
 
 // The issue's model as reported: a library type named by its qualified name.
 func TestInlayHintOnRedefinitionOfACustomScalarSubtype(t *testing.T) {
+	t.Parallel()
 	src := `package Example {
     attribute def Label :> ScalarValues::String;
     attribute def Record {
@@ -117,6 +119,7 @@ func TestInlayHintOnRedefinitionOfACustomScalarSubtype(t *testing.T) {
 }
 
 func TestHoverOnADeclarationStatesItsInheritedTyping(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/typing_hover.sysml").FsPath()
@@ -141,6 +144,7 @@ func TestHoverOnADeclarationStatesItsInheritedTyping(t *testing.T) {
 }
 
 func TestCompletionDetailStatesInheritedTyping(t *testing.T) {
+	t.Parallel()
 	src := strings.Replace(effectiveTypingModel, `attribute wide : String :> name;`, `attribute wide : String :> name;
         attribute last = `, 1)
 	items := completionAt(t, src, "attribute last = ")
@@ -159,6 +163,7 @@ func TestCompletionDetailStatesInheritedTyping(t *testing.T) {
 // A document held as its record keeps no declarations, so the completion detail of
 // its features reads their typing, written or inherited, from the model.
 func TestCompletionDetailOfARecordedFeatureStatesItsTyping(t *testing.T) {
+	t.Parallel()
 	cache, err := libs.NewCacheIn(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

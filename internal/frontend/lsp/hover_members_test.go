@@ -76,6 +76,7 @@ const recordOwnedMembers = "Members:\n\n```sysml\n" +
 // A definition's hover lists each member it owns after its documentation, by
 // kind, name, type and multiplicity; a reference to it shows the same.
 func TestHoverSummarizesOwnedMembers(t *testing.T) {
+	t.Parallel()
 	s, name := hoverMembersServer(t, nil)
 	want := "```sysml\npart def Record\n```\n\nA record.\n\n" + recordOwnedMembers
 	for _, at := range []string{"Record :> Base", "Record { attribute extra", "RR;"} {
@@ -86,6 +87,7 @@ func TestHoverSummarizesOwnedMembers(t *testing.T) {
 }
 
 func TestHoverMemberSummaryCases(t *testing.T) {
+	t.Parallel()
 	s, name := hoverMembersServer(t, nil)
 	for _, tc := range []struct{ at, want string }{
 		{"Empty;", "```sysml\npart def Empty\n```"},
@@ -104,6 +106,7 @@ func TestHoverMemberSummaryCases(t *testing.T) {
 // The limit caps the listed members and says how many it left out; 0 leaves
 // the summary out altogether.
 func TestHoverMemberLimit(t *testing.T) {
+	t.Parallel()
 	s, name := hoverMembersServer(t, map[string]any{"hoverMemberLimit": 2})
 	want := "```sysml\npart def Record\n```\n\nA record.\n\nMembers:\n\n```sysml\n" +
 		"attribute name : ScalarValues::String\npart items : Base[0..*]\n```\n\n… 7 more members"
@@ -127,6 +130,7 @@ func TestHoverMemberLimit(t *testing.T) {
 // Inherited members follow the owned ones under the type each comes from: a
 // redefined one and a private one are not inherited, a protected one is.
 func TestHoverListsInheritedMembersByOrigin(t *testing.T) {
+	t.Parallel()
 	s, name := hoverMembersServer(t, map[string]any{"hoverInheritedMembers": true, "hoverMemberLimit": 11})
 	want := "```sysml\npart def Record\n```\n\nA record.\n\n" + recordOwnedMembers +
 		"\n\nInherited from `P::Base`:\n\n```sysml\nattribute id : ScalarValues::String\nprotected part sub[2]\n```"
@@ -153,6 +157,7 @@ func TestHoverListsInheritedMembersByOrigin(t *testing.T) {
 
 // A client without Markdown gets the same summary as plain text.
 func TestHoverMemberSummaryAsPlainText(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	changeConfiguration(t, s, map[string]any{"hoverInheritedMembers": true, "hoverMemberLimit": 10})
@@ -168,6 +173,7 @@ func TestHoverMemberSummaryAsPlainText(t *testing.T) {
 }
 
 func TestHoverMemberSettings(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	if s.hoverMemberLimit != defaultHoverMemberLimit || s.hoverInheritedMembers {
 		t.Fatalf("defaults: limit %d, inherited %v", s.hoverMemberLimit, s.hoverInheritedMembers)
@@ -257,6 +263,7 @@ const hoverMemberKindsSrc = `package Q {
 // A summary lists every typing a member writes, the owner's own type on a member that takes it
 // from a subsetted feature, and the members a requirement or a state declares by their own keywords.
 func TestHoverMemberSummaryKinds(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)

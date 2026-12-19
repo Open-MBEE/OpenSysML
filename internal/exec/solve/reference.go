@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -349,7 +350,7 @@ func (t *translator) declare(name string, sort Sort, sym *symbols.Symbol, dimens
 			Term: Binary(OpGe, Bool, VarTerm(v), IntTerm(0)),
 			From: Provenance{
 				Kind:      "declaration",
-				Element:   source.QualifiedNameText(name),
+				Element:   NameText(name),
 				Condition: "a Natural is not negative",
 				Role:      RoleDomain,
 				Declared:  sym,
@@ -394,13 +395,38 @@ func featureDecl(sym *symbols.Symbol) bool { return semantics.DeclaresFeature(sy
 func subjectDecl(sym *symbols.Symbol) bool { return semantics.DeclaresSubject(sym) }
 
 // fqn names a symbol as its qualified name, falling back to its own name for one
-// no scope chain qualifies.
+// no scope chain qualifies. A name holding `::` is one quoted segment
+// (naming.DeclaredNames), so it is not the name of the path spelled alike.
 func (t *translator) fqn(sym *symbols.Symbol) string {
 	if sym == nil {
 		return ""
 	}
 	if name := symbols.FQNOf(sym); name != "" {
-		return name
+		return naming.DeclaredNames(name, symbols.NameChain(sym))
 	}
 	return sym.Name
+}
+
+// NameSegments are the names a name the solver reports joins, outermost first.
+func NameSegments(name string) []string {
+	segments := naming.Segments(name)
+	for i, segment := range segments {
+		segments[i] = naming.Unquote(segment)
+	}
+	return segments
+}
+
+// NameText writes a name the solver reports as the notation does, each of the
+// names it joins quoted on its own where it needs quoting.
+func NameText(name string) string {
+	if name == "" {
+		return name
+	}
+	return source.QualifiedNameOf(NameSegments(name))
+}
+
+// lastName is the last of the names a name the solver reports joins.
+func lastName(name string) string {
+	segments := NameSegments(name)
+	return segments[len(segments)-1]
 }

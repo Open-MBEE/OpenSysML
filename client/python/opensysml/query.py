@@ -296,7 +296,7 @@ class QueryElements(list):
     """The elements a query selected, a list of :class:`QueryElement`.
 
     Attributes:
-        result_view: The selection as a ``QVTS::QueryResult`` view, SysML text
+        result_view: The selection as a ``QVTSView::QueryResult`` view, SysML text
             exposing each element; ``""`` unless the call asked ``as_view``.
     """
 

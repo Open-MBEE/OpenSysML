@@ -1,9 +1,11 @@
 package view
 
 import (
+	"context"
 	"fmt"
 	"math"
 	"slices"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/route"
@@ -37,9 +39,9 @@ func (r *Rendering) arranged(options Options, direction Direction) (*Rendering, 
 		return dotPinSize + width + 2*dotMarginWidth
 	}
 	var notices []string
-	positions, notice := r.layered(&a, direction)
-	if notice != "" {
-		notices = append(notices, notice)
+	positions, err := r.layered(&a, direction, false)
+	if err != nil {
+		notices = append(notices, fmt.Sprintf("lines ortho laid out on a grid, not layered: %v", err))
 	}
 	a.positions = positions
 	a.layout(r)
@@ -81,29 +83,55 @@ func dotPortSide(port Port, sources map[string]bool) route.Side {
 	return route.North
 }
 
-// layered is the box Graphviz's layered layout settles every node in, or the
-// notice saying why the grid lays the drawing out instead.
-func (r *Rendering) layered(a *arranger, direction Direction) (map[string]drawioBox, string) {
+// layeredTimeout is how long Graphviz is given to place a rendering before the grid lays it out instead.
+var layeredTimeout = 15 * time.Second
+
+// layered is the box Graphviz's layered layout settles every node in, or why the grid lays the
+// drawing out instead; wrapped, the siblings no edge reaches fill rows and containers keep a router's room apart and about their members.
+func (r *Rendering) layered(a *arranger, direction Direction, wrapped bool) (map[string]drawioBox, error) {
 	path, err := layout.Locate()
 	if err != nil {
-		return nil, fmt.Sprintf("lines ortho laid out on a grid, not layered: %v", err)
+		return nil, err
 	}
 	g := layout.Graph{Direction: string(direction), Gap: drawioGridGap, Pad: drawioNestedPad}
 	for _, root := range r.Roots {
 		g.Nodes = append(g.Nodes, a.layoutNode(root))
 	}
-	for _, edge := range r.Edges {
-		g.Edges = append(g.Edges, layout.Edge{From: edge.From, To: edge.To})
+	g.Edges = r.layeredEdges()
+	if wrapped {
+		g.Room, g.Pad = drawioGridGap, drawioNestedGap
+		g.Edges = append(g.Edges, r.wrapLinks(g.Edges)...)
 	}
-	placed, err := layout.Place(path, g)
+	ctx, cancel := context.WithTimeout(context.Background(), layeredTimeout)
+	defer cancel()
+	placed, err := layout.PlaceContext(ctx, path, g)
 	if err != nil {
-		return nil, fmt.Sprintf("lines ortho laid out on a grid, not layered: %v", err)
+		return nil, err
 	}
 	boxes := make(map[string]drawioBox, len(placed))
 	for id, box := range placed {
 		boxes[id] = drawioBox(box)
 	}
-	return boxes, ""
+	return boxes, nil
+}
+
+// layeredEdges are the edges the layered layout ranks the nodes by: the rendering's own, one against
+// the rank order turned round, then the unseen links keeping ranked siblings in order.
+func (r *Rendering) layeredEdges() []layout.Edge {
+	var edges []layout.Edge
+	order := r.rankOrder()
+	for _, edge := range r.Edges {
+		from, to := edge.From, edge.To
+		if order.against(from, to) {
+			// Laid out with the ranks it runs against; the edge is drawn as it reads.
+			from, to = to, from
+		}
+		edges = append(edges, layout.Edge{From: from, To: to})
+	}
+	for _, link := range r.rankLinks() {
+		edges = append(edges, layout.Edge{From: link.From, To: link.To})
+	}
+	return edges
 }
 
 // layoutNode is a node as the layered layout sizes it: a leaf at its fitted

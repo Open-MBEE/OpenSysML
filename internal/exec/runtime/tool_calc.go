@@ -91,7 +91,7 @@ func (ctx *Context) addToolCallParameter(call *ToolCall, shape *loadedCalc, para
 		// An optional input bound to null is omitted: nothing is sent for it,
 		// as an action's unbound optional sends none.
 		if bound && (value.Kind != ValNull || !optional) {
-			sent, err := toolInput(tool, param.Symbol, value)
+			sent, err := ctx.toolInput(tool, param.Symbol, value)
 			if err != nil {
 				return err
 			}

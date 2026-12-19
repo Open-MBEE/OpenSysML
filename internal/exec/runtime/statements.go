@@ -20,6 +20,9 @@ type stmtEnv struct {
 	// enclosing are the frames the behavior's data shadows but its statements
 	// still reach, outermost first: the performances around an action node.
 	enclosing []frame
+	// restating is where the calc a body is inherited by is read or invoked, whose
+	// values the declarations that calc restates read and the inherited body does not.
+	restating statingSite
 	// outer are value maps the body reads but does not declare into, innermost
 	// last: the attributes the states enclosing the behavior own.
 	outer []frame
@@ -151,19 +154,6 @@ func (env *stmtEnv) rootDeclares(name string) bool {
 	return env.unvaluedLocal[name]
 }
 
-// rootLocal reports whether name belongs to the behavior root rather than a block.
-func (env *stmtEnv) rootLocal(name string) bool {
-	if !env.rootDeclares(name) {
-		return false
-	}
-	for i := len(env.frames) - 1; i >= 0; i-- {
-		if env.frameDeclares(i, name) {
-			return false
-		}
-	}
-	return true
-}
-
 // assignRootLocal writes a name declared in the behavior's root scope.
 func (env *stmtEnv) assignRootLocal(ctx *Context, name string, value Value) bool {
 	if !env.rootDeclares(name) {
@@ -178,14 +168,54 @@ func (env *stmtEnv) assignRootLocal(ctx *Context, name string, value Value) bool
 	return true
 }
 
-// holdsLocal reports whether an entered block declares name.
-func (env *stmtEnv) holdsLocal(name string) bool {
+// heldLocal finds the innermost entered block declaring the feature sym, or else the
+// behavior's own locals at depth 0, and the name it is bound under there.
+func (env *stmtEnv) heldLocal(sym *symbols.Symbol) (depth int, name string, ok bool) {
+	for i := len(env.held) - 1; i >= 0; i-- {
+		if name, ok := env.held[i][sym]; ok && env.frameDeclares(i, name) {
+			return i + 1, name, true
+		}
+	}
+	if name, ok := env.localHeld[sym]; ok && env.rootDeclares(name) {
+		return 0, name, true
+	}
+	return 0, "", false
+}
+
+// namedLocal finds the innermost declaration of name, an entered block's or else the
+// behavior's own at depth 0, passing over one holding name as a feature other than sym.
+func (env *stmtEnv) namedLocal(name string, sym *symbols.Symbol) (depth int, ok bool) {
 	for i := len(env.frames) - 1; i >= 0; i-- {
-		if env.frameDeclares(i, name) {
+		if env.frameDeclares(i, name) && !holdsAnother(env.held[i], name, sym) {
+			return i + 1, true
+		}
+	}
+	return 0, env.rootDeclares(name) && !holdsAnother(env.localHeld, name, sym)
+}
+
+// holdsAnother reports whether held binds name as a feature other than sym, nil for any.
+func holdsAnother(held map[*symbols.Symbol]string, name string, sym *symbols.Symbol) bool {
+	if sym == nil {
+		return false
+	}
+	if _, ok := held[sym]; ok {
+		return false
+	}
+	for _, bound := range held {
+		if bound == name {
 			return true
 		}
 	}
-	return env.rootDeclares(name)
+	return false
+}
+
+// boundName is the name a binding of the feature sym is kept under where written is
+// read as it: the feature's own name for its short name.
+func boundName(sym *symbols.Symbol, written string) string {
+	if sym.Name != "" && sym.HasShortName() && written == sym.ShortName {
+		return sym.Name
+	}
+	return written
 }
 
 // assignLocal writes to the innermost local declaration of name and reports
@@ -193,25 +223,30 @@ func (env *stmtEnv) holdsLocal(name string) bool {
 func (env *stmtEnv) assignLocal(ctx *Context, name string, value Value) bool {
 	for i := len(env.frames) - 1; i >= 0; i-- {
 		if env.frameDeclares(i, name) {
-			delete(env.unvalued[i], name)
-			if cells := env.cells[i]; cells != nil {
-				ctx.writeBodyCell(cells, name, value)
-			} else {
-				env.frames[i][name] = value
-			}
+			env.writeLocal(ctx, i+1, name, value)
 			return true
 		}
 	}
 	if env.rootDeclares(name) {
-		delete(env.unvaluedLocal, name)
-		if env.localCells != nil {
-			ctx.writeBodyCell(env.localCells, name, value)
-		} else {
-			env.locals[name] = value
-		}
+		env.writeLocal(ctx, 0, name, value)
 		return true
 	}
 	return false
+}
+
+// writeLocal writes name where it is declared: the entered block at depth, or the
+// behavior's own locals at depth 0.
+func (env *stmtEnv) writeLocal(ctx *Context, depth int, name string, value Value) {
+	locals, cells, unvalued := env.locals, env.localCells, env.unvaluedLocal
+	if depth > 0 {
+		locals, cells, unvalued = env.frames[depth-1], env.cells[depth-1], env.unvalued[depth-1]
+	}
+	delete(unvalued, name)
+	if cells != nil {
+		ctx.writeBodyCell(cells, name, value)
+	} else {
+		locals[name] = value
+	}
 }
 
 // values is the values a statement reads, with locals overriding behavior data.
@@ -264,6 +299,14 @@ func (env *stmtEnv) constraintResult(ctx *Context) (frame, error) {
 		cells = &localCells
 	}
 	result.vars, result.cells, result.ensureCells = values, cells, nil
+	if len(env.localHeld) > 0 {
+		// The conditions read a local as the feature it is, under either of its names.
+		result.held = maps.Clone(env.data.held)
+		if result.held == nil {
+			result.held = make(map[*symbols.Symbol]string, len(env.localHeld))
+		}
+		maps.Copy(result.held, env.localHeld)
+	}
 	return result, nil
 }
 
@@ -429,6 +472,8 @@ type stmtEngine struct {
 	// exprs is the table the ids of the statements now running index: that of the
 	// flow or body they were lowered for.
 	exprs *lower.ExprTable
+	// modelRead marks the body of a calc a model-level expression invokes (EvalContext.modelRead).
+	modelRead bool
 }
 
 // newStmtEngineOver returns an engine running statements against data, which also
@@ -520,6 +565,7 @@ func (e *stmtEngine) evalIn(scope *symbols.Scope) *EvalContext {
 		trace:          e.ctx.trace,
 		features:       e.features,
 		inBehaviorBody: true,
+		modelRead:      e.modelRead,
 		activation:     e.activation,
 	}
 	return ec
@@ -550,7 +596,7 @@ func (e *stmtEngine) evalInDepth(scope *symbols.Scope, depth int) *EvalContext {
 	return &EvalContext{
 		ctx: e.ctx, scope: scope, self: e.host.performer(), exprs: e.exprs,
 		occurrence: e.host.occurrence(), thisOccurrence: e.thisOccurrence,
-		frames: frames, trace: e.ctx.trace, inBehaviorBody: true, activation: e.activation,
+		frames: frames, trace: e.ctx.trace, inBehaviorBody: true, modelRead: e.modelRead, activation: e.activation,
 	}
 }
 
@@ -936,9 +982,9 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 				cells = e.ensureRootCells()
 			}
 			check := func(value *Value) error {
-				return e.checkBodyDeclaration(s.Scope, name, value)
+				return e.checkDeclared(s, value)
 			}
-			bindingContext := e.evalIn(s.Scope)
+			bindingContext := e.declaredIn(s)
 			visible := make([]map[string]bool, len(bindingContext.frames))
 			for i, frame := range bindingContext.frames {
 				visible[i] = frame.visibleNames()
@@ -953,6 +999,9 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 				}
 			}
 			cell = e.ctx.registerBodyBinding(cells, name, s.Value, s.Scope, check, onDerived)
+			if s.Restated {
+				cell.binding.context = func(*symbols.Scope) *EvalContext { return e.declaredIn(s) }
+			}
 			cell.binding.place = bindingPlace(s.Symbol, name)
 			cell.binding.visible = visible
 			cell.binding.limitFrames = true
@@ -963,16 +1012,17 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 				}
 				return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
 			}
+			e.env.hold(e.ctx, s.Symbol, s.Name)
 			return flowNext, nil
 		}
 		if s.BodyData {
 			value := Value{Kind: ValNull}
 			if s.Value != nil {
-				evaluated, err := e.eval(s.ValueID, s.Scope)
+				evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 				if err != nil {
 					return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
 				}
-				if err := e.checkBodyDeclaration(s.Scope, s.Name, &evaluated); err != nil {
+				if err := e.checkDeclared(s, &evaluated); err != nil {
 					return flowNext, err
 				}
 				value = evaluated
@@ -980,14 +1030,15 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 			e.env.data.setBody(e.ctx, s.Name, value)
 			return flowNext, nil
 		}
-		if e.host.declaredOutput(s.Name) {
+		// A block's declaration is the block's own feature, whatever output shares its name.
+		if len(e.env.frames) == 0 && e.host.declaredOutput(s.Name) {
 			value := Value{Kind: ValNull}
 			if s.Value != nil {
-				evaluated, err := e.eval(s.ValueID, s.Scope)
+				evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 				if err != nil {
 					return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
 				}
-				if err := e.checkBodyDeclaration(s.Scope, s.Name, &evaluated); err != nil {
+				if err := e.checkDeclared(s, &evaluated); err != nil {
 					return flowNext, err
 				}
 				value = evaluated
@@ -996,11 +1047,11 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 			return flowNext, nil
 		}
 		if s.Value != nil {
-			evaluated, err := e.eval(s.ValueID, s.Scope)
+			evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 			if err != nil {
 				return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
 			}
-			if err := e.checkBodyDeclaration(s.Scope, s.Name, &evaluated); err != nil {
+			if err := e.checkDeclared(s, &evaluated); err != nil {
 				return flowNext, err
 			}
 			e.env.declare(e.ctx, s.Name, evaluated)
@@ -1209,6 +1260,8 @@ func (e *stmtEngine) block(block lower.Block) (stmtFlow, error) {
 // states its successions, else its nodes one after another.
 func (e *stmtEngine) runBlock(block lower.Block) (stmtFlow, error) {
 	switch {
+	case block.Graph == nil && block.Order.Sequenced():
+		return e.runWithOrder(block.Statements, block.Order)
 	case block.Graph == nil:
 		return e.run(block.Statements)
 	case block.Stated && block.Own:
@@ -1243,7 +1296,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 		return flowNext, err
 	}
 	if !resumed {
-		f = &flowNodeFrame{node: graph.Initial}
+		f = &flowNodeFrame{node: graph.DeclOf(graph.InitialID())}
 	}
 	resumed = resumed && !e.ctx.yieldedHere()
 	for f.node != nil {
@@ -1269,7 +1322,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 			}
 			e.bodyPerformed()
 		}
-		successors := graph.Edges[f.node]
+		successors := graph.EdgesOf(nodeID(graph, f.node))
 		if len(successors) == 0 {
 			return flowNext, nil
 		}
@@ -1282,7 +1335,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 // declaration-order flow owes this pass: its declared count, checked by the same
 // rules an executor's flow applies.
 func (e *stmtEngine) blockStepCount(graph *lower.ActionGraph, node ast.Node) (int64, error) {
-	if graph.Multiplicities[node] == nil {
+	if !graph.StatesMultiplicity(nodeID(graph, node)) {
 		return 1, nil
 	}
 	count, err := graph.StepCount(node, e.ctx.Semantics())
@@ -1312,8 +1365,8 @@ func (e *stmtEngine) bodyPerformed() {
 // a frame of its own; a run of statements runs in the frame the block entered.
 // A node resumed keeps the trace level it opened.
 func (e *stmtEngine) blockNode(graph *lower.ActionGraph, node ast.Node, resumed bool) (stmtFlow, error) {
-	if graph.StatementRuns[node] {
-		return e.runOf(graph.Exprs, graph.Bodies[node])
+	if graph.StatementRun(nodeID(graph, node)) {
+		return e.runOf(graph.Exprs, graph.BodyOf(nodeID(graph, node)))
 	}
 	traced := false
 	if tr := e.ctx.trace; tr != nil {
@@ -1329,7 +1382,7 @@ func (e *stmtEngine) blockNode(graph *lower.ActionGraph, node ast.Node, resumed 
 	if usage, ok := node.(*ast.Usage); ok {
 		flow, err = e.host.performNode(e, graph, usage)
 	} else {
-		flow, err = e.runOf(graph.Exprs, graph.Bodies[node])
+		flow, err = e.runOf(graph.Exprs, graph.BodyOf(nodeID(graph, node)))
 	}
 	if traced && !paused(err) {
 		e.ctx.trace.endStatement()
@@ -1517,14 +1570,14 @@ func (e *stmtEngine) iteration(stmt lower.Loop, f *loopFrame, resumed bool) (flo
 
 	if !resumed {
 		if stmt.Kind == ast.LoopWhile {
-			holds, err := e.condition(stmt.ConditionID, stmt.Body.Scope, "condition of 'while'")
+			holds, err := e.loopCondition(stmt.ConditionID, stmt.Body.Scope, "condition of 'while'")
 			if err != nil {
 				return flowNext, true, err
 			}
 			if !holds {
 				return flowNext, true, nil
 			}
-			f.control = e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Body.Scope, stmt.Condition), true)
+			f.control = e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Body.Scope.LoopGuard(), stmt.Condition), true)
 		}
 		if err := e.beginIterationBody(stmt, f); err != nil {
 			return flowNext, true, err
@@ -1548,11 +1601,11 @@ func (e *stmtEngine) iteration(stmt lower.Loop, f *loopFrame, resumed bool) (flo
 		until, untilID = stmt.Condition, stmt.ConditionID
 	}
 	if untilID != 0 {
-		holds, err := e.condition(untilID, stmt.Body.Scope, "condition of 'until'")
+		holds, err := e.loopCondition(untilID, stmt.Body.Scope, "condition of 'until'")
 		if err != nil {
 			return flowNext, true, err
 		}
-		f.control = unionSerials(f.control, e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Body.Scope, until), true))
+		f.control = unionSerials(f.control, e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Body.Scope.LoopGuard(), until), true))
 		return flowNext, holds, nil
 	}
 	return flowNext, false, nil
@@ -1628,9 +1681,7 @@ func (e *stmtEngine) forIteration(stmt lower.Loop, f *loopFrame, resumed bool) (
 		e.syncLoopCells(f)
 		e.ctx.resetBodyCells(f.cells)
 		f.locals[stmt.Variable] = f.elements[f.iteration-1]
-		if stmt.Alias != "" {
-			f.locals[stmt.Alias] = f.elements[f.iteration-1]
-		}
+		e.env.hold(e.ctx, stmt.VariableSymbol, stmt.Variable)
 	}
 	control := e.ctx.underControl(f.control)
 	flow, err = e.runBlock(stmt.Body)
@@ -1717,9 +1768,26 @@ func (e *stmtEngine) condition(id program.ExprID, scope *symbols.Scope, what str
 	value = soleElement(value)
 	if value.Kind != ValConst || value.Const.Kind != semantics.ValBool {
 		return false, fmt.Errorf("%s: %s must evaluate to a Boolean, got %s",
-			e.host.describe(), what, value.Kind)
+			e.host.describe(), what, describeOperand(value))
 	}
 	return value.Const.Bool, nil
+}
+
+// loopCondition evaluates a condition of the loop whose body is entered innermost, outside
+// the frame of a `{ … }` body: the condition names nothing declared there (Scope.LoopGuard).
+func (e *stmtEngine) loopCondition(id program.ExprID, body *symbols.Scope, what string) (bool, error) {
+	guard := body.LoopGuard()
+	if guard == body || len(e.env.frames) == 0 {
+		return e.condition(id, guard, what)
+	}
+	env, top := e.env, len(e.env.frames)-1
+	locals, cells, held, unvalued := env.frames[top], env.cells[top], env.held[top], env.unvalued[top]
+	env.frames, env.cells, env.held, env.unvalued = env.frames[:top], env.cells[:top], env.held[:top], env.unvalued[:top]
+	defer func() {
+		env.frames, env.cells = append(env.frames, locals), append(env.cells, cells)
+		env.held, env.unvalued = append(env.held, held), append(env.unvalued, unvalued)
+	}()
+	return e.condition(id, guard, what)
 }
 
 // checkBodyDeclaration checks a body-local declaration's value against its declaration,
@@ -1728,6 +1796,118 @@ func (e *stmtEngine) condition(id program.ExprID, scope *symbols.Scope, what str
 func (e *stmtEngine) checkBodyDeclaration(scope *symbols.Scope, name string, value *Value) error {
 	_, calc := e.host.(*calcStmtHost)
 	return e.ctx.checkBodyDeclarationHeld(scope, e.host.describe, name, value, !calc)
+}
+
+// checkDeclared checks the value a declaration binds against the feature it declares:
+// the one named in its scope, or the redefining feature of a restated declaration.
+func (e *stmtEngine) checkDeclared(s lower.Declare, value *Value) error {
+	if !s.Restated {
+		return e.checkBodyDeclaration(s.Scope, s.Name, value)
+	}
+	return e.ctx.checkRestatedDeclaration(s, e.host.describe, value)
+}
+
+// declaredIn is the context a declaration's value is evaluated in: evalIn its scope. A
+// restated one also reads, of the values held where the calc runs, those its expression
+// names where it is written: the features of the behaviors the calc stating it is nested in.
+func (e *stmtEngine) declaredIn(s lower.Declare) *EvalContext {
+	ec := e.evalIn(s.Scope)
+	site := e.env.restating
+	if !s.Restated || len(e.env.enclosing) > 0 || site.empty() {
+		return ec
+	}
+	stating := enclosingBehavior(s.Symbol)
+	if len(site.frames) > 0 {
+		frames := make([]frame, 0, len(site.frames)+len(ec.frames))
+		for _, f := range site.frames {
+			visible := f.visibleNames()
+			for name := range visible {
+				if !e.ctx.boundAround(f, s.Scope, name, stating) {
+					delete(visible, name)
+				}
+			}
+			f.visible = visible
+			frames = append(frames, f)
+		}
+		ec.frames = append(frames, ec.frames...)
+	}
+	if ec.features == nil {
+		for name, feature := range site.features {
+			if e.ctx.statedAround(s.Scope, name, stating) != nil {
+				if ec.features == nil {
+					ec.features = make(map[string]scopedExpr)
+				}
+				ec.features[name] = feature
+			}
+		}
+	}
+	return ec
+}
+
+// statingSite is the values held where a calc is read or invoked: the frames of the
+// evaluation reading it and the features of the element that evaluation is of.
+type statingSite struct {
+	frames   []frame
+	features map[string]scopedExpr
+}
+
+func (site statingSite) empty() bool { return len(site.frames) == 0 && len(site.features) == 0 }
+
+// statingSite is the site of a calc read or invoked here, the frames copied since
+// the evaluation reuses their storage.
+func (ec *EvalContext) statingSite() statingSite {
+	return statingSite{frames: slices.Clone(wholeFrames(ec.frames)), features: ec.features}
+}
+
+// boundAround reports whether f binds, under name, a feature of a behavior around the calc
+// stating that f holds a run of: name as written in scope, or a name written there that f
+// binds under name.
+func (ctx *Context) boundAround(f frame, scope *symbols.Scope, name string, stating *symbols.Symbol) bool {
+	if ctx.heldAround(f, scope, name, stating) {
+		return true
+	}
+	for written, bound := range f.aliases {
+		if bound == name && ctx.heldAround(f, scope, written, stating) {
+			return true
+		}
+	}
+	return false
+}
+
+// heldAround reports whether name, written in scope, denotes a feature of a behavior the
+// calc stating is nested in, of which f holds a run or plain bindings.
+func (ctx *Context) heldAround(f frame, scope *symbols.Scope, name string, stating *symbols.Symbol) bool {
+	owner := ctx.statedAround(scope, name, stating)
+	return owner != nil && (f.running() == nil && len(f.merged) == 0 || f.runs(ctx, owner))
+}
+
+// statedAround is the behavior the calc stating is nested in that name, written in scope,
+// denotes a feature of: one its expressions read from that behavior's run. nil for none.
+func (ctx *Context) statedAround(scope *symbols.Scope, name string, stating *symbols.Symbol) *symbols.Symbol {
+	sym, ok := ctx.model.resolvedName(scope, name, nil)
+	if !ok {
+		return nil
+	}
+	return ctx.behaviorAround(sym, stating)
+}
+
+// behaviorAround is the behavior sym is a feature of when stating is nested in it or in one
+// specializing it, nil otherwise.
+func (ctx *Context) behaviorAround(sym, stating *symbols.Symbol) *symbols.Symbol {
+	if sym == nil {
+		return nil
+	}
+	owner := enclosingBehavior(sym)
+	if owner == nil {
+		return nil
+	}
+	// A part or a package around the calc is no run: its features are read as declared.
+	for around := enclosingBehavior(stating); holdsRunningValues(around) || isConstraintSymbol(around); around = enclosingBehavior(around) {
+		if ctx.isOrSpecializes(around, owner) {
+			return owner
+		}
+	}
+	return nil
 }
 
 // assign runs an assignment statement and returns the value it wrote.
@@ -1752,41 +1932,79 @@ func (e *stmtEngine) assign(s lower.Assign) (value Value, err error) {
 	// count), else the performing object (`Scope::azimuth` on a Scope), as a
 	// name shadowed by a nearer declaration still reaches it.
 	if s.Qualified {
-		ec := e.evalIn(s.Scope)
-		// The qualifier denoting this body's own run makes the write the
-		// unqualified one: the host writes and streams it as `assign n := 3`.
-		if e.env.data.runs(ec.ctx, s.Owner) {
-			if !e.host.declaredOutput(s.Target) && e.env.rootDeclares(s.Target) {
-				return value, e.host.assignOuter(e.env, s.Target, value, s)
-			}
-			if !e.host.declaredOutput(s.Target) && e.env.data.has(s.Target) {
-				return value, e.host.assignData(e.env, s.Target, value, s)
-			}
-			return value, e.host.assignOuter(e.env, s.Target, value, s)
+		return value, e.assignQualified(s, value)
+	}
+	target := s.Target
+	feature := e.targetFeature(s)
+	depth, local, resolved := 0, false, false
+	if feature != nil {
+		// The feature decides the binding written, under the one name it is bound
+		// by: neither a nearer redeclaration nor its short name is another binding.
+		if depth, target, local = e.env.heldLocal(feature); local {
+			resolved = true
+		} else if target, resolved = e.env.data.heldName(feature); !resolved {
+			target = boundName(feature, s.Target)
 		}
-		return value, e.host.assignForeign(ec, s, value)
+	}
+	if !resolved {
+		depth, local = e.env.namedLocal(target, feature)
+	}
+	// A constraint's performance writes no run around it, so its host refuses the name.
+	_, verdict := e.host.(*constraintStmtHost)
+	if !resolved && !local && target != s.Target && !verdict {
+		// A declaration between this run and the one holding the feature may take its
+		// name, so that run is written as holding the feature, not by the name.
+		if written, err := e.evalIn(s.Scope).writeHeld(feature, value); written || err != nil {
+			return value, err
+		}
+	}
+	if local {
+		return e.assignLocal(s, depth, target, value)
 	}
 	// An output is bound by the host even when the body's data holds it, so a
 	// second binding is reported; a block-local of the name shadows it.
-	if e.env.holdsLocal(s.Target) {
-		if err := e.ctx.checkBodyWrite(e.host, s, &value); err != nil {
-			return value, err
-		}
-		rootLocal := e.env.rootLocal(s.Target)
-		e.env.assignLocal(e.ctx, s.Target, value)
-		if rootLocal {
-			if mirror, ok := e.host.(rootLocalMirror); ok {
-				return value, mirror.mirrorRootLocal(s.Target, value)
-			}
-		}
-		return value, nil
-	}
-	if !e.host.declaredOutput(s.Target) {
-		if e.env.data.has(s.Target) {
-			return value, e.host.assignData(e.env, s.Target, value, s)
+	if !e.host.declaredOutput(target) {
+		if e.env.data.has(target) {
+			return value, e.host.assignData(e.env, target, value, s)
 		}
 	}
-	return value, e.host.assignOuter(e.env, s.Target, value, s)
+	return value, e.host.assignOuter(e.env, target, value, s)
+}
+
+// assignQualified writes value to the feature a qualified target names on the object
+// its qualifier denotes.
+func (e *stmtEngine) assignQualified(s lower.Assign, value Value) error {
+	ec := e.evalIn(s.Scope)
+	if !e.env.data.runs(ec.ctx, s.Owner) {
+		return e.host.assignForeign(ec, s, value)
+	}
+	// The qualifier denoting this body's own run makes the write the
+	// unqualified one: the host writes and streams it as `assign n := 3`.
+	if !e.host.declaredOutput(s.Target) && !e.env.rootDeclares(s.Target) && e.env.data.has(s.Target) {
+		return e.host.assignData(e.env, s.Target, value, s)
+	}
+	return e.host.assignOuter(e.env, s.Target, value, s)
+}
+
+// assignLocal writes value to the block-local target held depth blocks out.
+func (e *stmtEngine) assignLocal(s lower.Assign, depth int, target string, value Value) (Value, error) {
+	if err := e.ctx.checkBodyWrite(e.host, s, &value); err != nil {
+		return value, err
+	}
+	e.env.writeLocal(e.ctx, depth, target, value)
+	if mirror, ok := e.host.(rootLocalMirror); ok && depth == 0 {
+		return value, mirror.mirrorRootLocal(target, value)
+	}
+	return value, nil
+}
+
+// targetFeature is the feature a plain assignment's target resolves to where it was
+// written, nil for a name declaring none there.
+func (e *stmtEngine) targetFeature(s lower.Assign) *symbols.Symbol {
+	if target, ok := e.ctx.writeTargetIn(s.Scope, s.Target); ok {
+		return target.feature
+	}
+	return nil
 }
 
 // assignRecorder records assignments made while stepping an action token.

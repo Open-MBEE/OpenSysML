@@ -8,6 +8,7 @@ import (
 // The element form ends a transition written after a state without a source at the closest state usage
 // before it (SysML v2 7.18.3), as the reader does, and its succession at that state and the target.
 func TestAPIJSONTriggeredTargetTransitionLeavesThePreviousState(t *testing.T) {
+	t.Parallel()
 	elements := apiJSONOf(t, `package Q {
 	attribute def Sig;
 	state def SD {

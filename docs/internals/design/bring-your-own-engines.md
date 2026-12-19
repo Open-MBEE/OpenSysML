@@ -221,7 +221,8 @@ the host, which has no portable means to bound another process's memory; the sit
 hard limit puts one in `command` (`["/usr/bin/prlimit", "--as=…", "/opt/…/spin-bridge"]`,
 `systemd-run`, a container), and the reference says so. Time is enforced by the host: at the
 deadline it sends `cancel`, waits the grace `OPENSYSML_TOOL_TIMEOUT` allows, then ends the
-process and its children.
+process and its children: the engine runs in a process group of its own on Unix and in a job
+object of its own on Windows, and the host ends that.
 
 ### What a run carries
 

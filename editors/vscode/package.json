@@ -2,7 +2,7 @@
   "name": "opensysml",
   "displayName": "SysML v2 (OpenSysML)",
   "description": "SysML v2 and KerML syntax highlighting and language support backed by the OpenSysML language server.",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "publisher": "open-mbee",
   "license": "Apache-2.0",
   "repository": {
@@ -105,6 +105,26 @@
           "type": "boolean",
           "default": false,
           "markdownDescription": "Also list inherited members in a hover's member summary, grouped under the type each is inherited from. They count toward `#opensysml.hover.memberLimit#`."
+        },
+        "opensysml.lints.enabled": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["rounded-real-literal", "unused-definition", "missing-doc", "naming-convention", "empty-enum", "untyped-usage", "unused-parameter", "redefinition-outside-inheritance", "unit-precedence"]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "markdownDescription": "The opt-in lints to report, by code. `unused-definition`, `missing-doc`, `naming-convention`, `empty-enum`, `untyped-usage` and `unused-parameter` report model hygiene; `redefinition-outside-inheritance` and `unit-precedence` report likely slips. `missing-doc`, `naming-convention`, `empty-enum` and `unit-precedence` offer a quick fix."
+        },
+        "opensysml.lints.disabled": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["undeclared-signal", "deferred-keeper-unmarked", "rounded-real-literal", "unused-definition", "missing-doc", "naming-convention", "empty-enum", "untyped-usage", "unused-parameter", "redefinition-outside-inheritance", "unit-precedence"]
+          },
+          "uniqueItems": true,
+          "default": [],
+          "markdownDescription": "The lints to leave out of the diagnostics, by code. A lint named here and in `#opensysml.lints.enabled#` is off."
         },
         "opensysml.trace.server": {
           "type": "string",
@@ -211,6 +231,19 @@
           ],
           "markdownDescription": "Whose routes the diagram panel draws its edges along. This is a drawing setting of the panel only: `sysml -render-lines` and the diagram exports keep drawing the stated routes."
         },
+        "opensysml.diagram.importInto": {
+          "type": "string",
+          "default": "view",
+          "enum": [
+            "view",
+            "elements"
+          ],
+          "enumDescriptions": [
+            "Write the annotations in the body of the view the page was exported from, so they apply in that view alone.",
+            "Write the annotations beside the elements, so they apply in every view: inline on a declaration, and in the body of the definition inheriting a member for one drawn there. An element the view's body already annotates is rewritten there."
+          ],
+          "markdownDescription": "Where **SysML: Import from draw.io…** writes the `DiagramLayout` metadata it imports."
+        },
         "opensysml.diagram.hideRelations": {
           "type": "array",
           "default": [],
@@ -298,7 +331,7 @@
       {
         "command": "opensysml.importDiagram",
         "category": "SysML",
-        "title": "Import layout from draw.io…"
+        "title": "Import from draw.io…"
       },
       {
         "command": "opensysml.diagram.popOut",
@@ -386,7 +419,7 @@
     }
   },
   "scripts": {
-    "grammar": "go run ./tools/gengrammar -out syntaxes",
+    "grammar": "go run ./tools/gengrammar -out syntaxes -reserved-out src/reserved.json",
     "build": "node esbuild.mjs",
     "build:landing": "node tools/build-landing.mjs",
     "watch": "node esbuild.mjs --watch",
@@ -401,9 +434,9 @@
     "vscode-languageclient": "9.0.1"
   },
   "devDependencies": {
-    "@types/node": "22.20.5",
+    "@types/node": "22.20.8",
     "@types/vscode": "1.86.0",
-    "@vscode/vsce": "3.9.2",
+    "@vscode/vsce": "4.1.1",
     "c8": "12.0.0",
     "esbuild": "0.28.2",
     "jsdom": "26.1.0",
@@ -412,7 +445,7 @@
   },
   "overrides": {
     "@azure/msal-node": "^7.1.0",
-    "minimatch": "11.0.1",
-    "glob": "^14.0.3"
+    "minimatch": "11.0.10",
+    "glob": "14.0.6"
   }
 }

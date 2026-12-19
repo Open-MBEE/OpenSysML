@@ -79,7 +79,7 @@ type StatusError struct {
 	Code Code
 	// Message is the service's own wording.
 	Message string
-	// ResultView is a failed query as a QVTS::QueryResult view, its outcome the
+	// ResultView is a failed query as a QVTSView::QueryResult view, its outcome the
 	// path or model error; empty unless the call asked for the view.
 	ResultView string
 }

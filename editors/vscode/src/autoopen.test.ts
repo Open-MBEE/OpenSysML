@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ActiveEditor, AutoOpenContext, Dismissals, DISMISSED_KEY, Lifecycle, renamedUri, shouldAutoOpen, Store } from "./autoopen";
+import { ActiveEditor, AutoOpenContext, Dismissals, DISMISSED_KEY, Lifecycle, renamedUri, shouldAutoOpen, Shown, Store } from "./autoopen";
 
 const car: ActiveEditor = { uri: "file:///ws/car.sysml", languageId: "sysml", scheme: "file", inGroup: true, tab: "text" };
 const ready: AutoOpenContext = { enabled: true, available: true, hasPanel: false, dismissed: false, editor: car };
@@ -137,4 +137,13 @@ test("a panel the extension disposes is not a dismissal; one the user closes is"
   assert.equal(theirs.closed(), true, "onDidDispose with no dispose before it is the user's");
   assert.equal(theirs.disposed, true);
   assert.equal(theirs.dispose(), false, "disposing after the user closed does nothing");
+});
+
+test("a panel is redrawn when it comes back from hidden, not when it only gains or loses focus", () => {
+  const shown = new Shown(true);
+  assert.equal(shown.cameBack(true), false, "a click into the visible panel changes its focus alone");
+  assert.equal(shown.cameBack(false), false, "hidden behind another tab");
+  assert.equal(shown.cameBack(true), true, "back from hidden");
+  assert.equal(shown.cameBack(true), false, "focus moving back to the editor beside it");
+  assert.equal(new Shown(false).cameBack(true), true, "a panel restored hidden is drawn when first shown");
 });

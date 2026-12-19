@@ -1,5 +1,5 @@
 package DoubleMassValueResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view doubleMassValue : QueryResult {
 		expose Duplicates::doubleMass;

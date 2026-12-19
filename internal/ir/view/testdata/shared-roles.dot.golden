@@ -1,0 +1,34 @@
+// view: UseCasePkg::caseView
+// kind: tree
+// stated: view def GeneralView
+// layout: dot
+digraph "UseCasePkg::caseView" {
+  graph [fontname="Helvetica"];
+  node [shape=box, style=filled, fillcolor=white, color="#181818", fontname="Helvetica", fontsize=14, penwidth=0.5];
+  edge [color="#181818", fontname="Helvetica", fontsize=13, penwidth=1];
+  subgraph "cluster_frame" {
+    label=<<font point-size="10"><i>«view»</i></font> <b>UseCasePkg::caseView</b> : CaseView>;
+    labeljust=l;
+    labelloc=t;
+    penwidth=0.5;
+    margin=8;
+    "n0" [label=<<font point-size="10"><i>«use case def»</i></font><br/><b>UseCase1</b>>];
+    "n1" [style="rounded,filled", label=<<font point-size="10"><i>«subject»</i></font><br/><b>myMachine</b>>];
+    "n2" [style="rounded,filled", label=<<font point-size="10"><i>«actor»</i></font><br/><b>actor1</b>>];
+    "n3" [style="rounded,filled", label=<<font point-size="10"><i>«actor»</i></font><br/><b>actor4</b>>];
+    "n4" [label=<<font point-size="10"><i>«use case def»</i></font><br/><b>UseCase2</b>>];
+    "n6" [style="rounded,filled", label=<<font point-size="10"><i>«actor»</i></font><br/><b>actor3</b>>];
+    "n7" [label=<<font point-size="10"><i>«use case def»</i></font><br/><b>UseCase3</b>>];
+    "n10" [style="rounded,filled", label=<<font point-size="10"><i>«subject»</i></font><br/><b>Requirement3::myMachine</b>>];
+    "n11" [style="rounded,filled", label=<<font point-size="10"><i>«actor»</i></font><br/><b>Requirement3::actor1</b>>];
+    { rank=min; "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose DataPkg**</font>>]; }
+    { rank=max; "frame_bl" [shape=none, margin=0, label=<<font point-size="10">filter not @SysML::Package<br/>filter not @SysML::AttributeUsage<br/>filter not @SysML::AttributeDefinition<br/>filter not @SysML::PartDefinition<br/>filter not @SysML::VerificationCaseDefinition<br/>filter not @SysML::RequirementDefinition</font>>]; }
+  }
+  "n0" -> "n1" [dir=back, arrowtail=odiamond];
+  "n0" -> "n2" [dir=back, arrowtail=odiamond];
+  "n0" -> "n3" [dir=back, arrowtail=odiamond];
+  "n4" -> "n1" [dir=back, arrowtail=odiamond];
+  "n4" -> "n6" [dir=back, arrowtail=odiamond];
+  "n7" -> "n1" [dir=back, arrowtail=odiamond];
+  "n7" -> "n3" [dir=back, arrowtail=odiamond];
+}

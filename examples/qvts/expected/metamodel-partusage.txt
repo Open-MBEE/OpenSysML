@@ -3,5 +3,6 @@
       "abstract": false,
       "parents": [
         "ItemUsage"
-      ]
+      ],
+      "qualifiedName": "SysML::Systems::PartUsage"
     }

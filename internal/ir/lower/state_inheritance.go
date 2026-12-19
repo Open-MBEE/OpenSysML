@@ -62,70 +62,57 @@ type stateInstance struct {
 // push makes inst the innermost materialization, so vertices collected under it
 // are recorded as this usage's own.
 func (g *StateGraph) push(inst *stateInstance) {
-	inst.outer = g.cur
-	g.cur = inst
+	inst.outer = g.draft.cur
+	g.draft.cur = inst
 }
 
 // pop leaves the innermost materialization.
 func (g *StateGraph) pop() {
-	if g.cur != nil {
-		g.cur = g.cur.outer
+	if g.draft.cur != nil {
+		g.draft.cur = g.draft.cur.outer
 	}
 }
 
 // putVertex records the graph node a declaration lowered into, in the
 // materialization being collected.
 func (g *StateGraph) putVertex(decl, node ast.Node) {
-	if g.cur != nil {
-		g.cur.vertexOf[decl] = node
+	if g.draft.cur != nil {
+		g.draft.cur.vertexOf[decl] = node
 		return
 	}
-	g.vertexOf[decl] = node
-}
-
-// findVertex is the graph node a declaration lowered into, searched from the
-// innermost materialization outwards: a definition's own member resolves to
-// this usage's copy of it, an outer name to the machine's.
-func (g *StateGraph) findVertex(decl ast.Node) (ast.Node, bool) {
-	for inst := g.cur; inst != nil; inst = inst.outer {
-		if node, ok := inst.vertexOf[decl]; ok {
-			return node, true
-		}
-	}
-	node, ok := g.vertexOf[decl]
-	return node, ok
+	g.draft.vertexOf[decl] = node
 }
 
 func (g *StateGraph) putStateDecl(decl ast.Node, state *ast.StateNode) {
-	if g.cur != nil {
-		g.cur.stateByDecl[decl] = state
+	if g.draft.cur != nil {
+		g.draft.cur.stateByDecl[decl] = state
 		return
 	}
-	g.stateByDecl[decl] = state
+	g.draft.stateByDecl[decl] = state
 }
 
 func (g *StateGraph) findStateDecl(decl ast.Node) *ast.StateNode {
-	for inst := g.cur; inst != nil; inst = inst.outer {
+	for inst := g.draft.cur; inst != nil; inst = inst.outer {
 		if state, ok := inst.stateByDecl[decl]; ok {
 			return state
 		}
 	}
-	return g.stateByDecl[decl]
+	return g.draft.stateByDecl[decl]
 }
 
 func (g *StateGraph) findCompletion(owner ast.Node) *ast.StateNode {
-	if g.cur != nil {
-		return g.cur.completionOf[owner]
+	if g.draft.cur != nil {
+		return g.draft.cur.completionOf[owner]
 	}
-	return g.completionOf[owner]
+	return g.draft.completionOf[owner]
 }
 
 func (g *StateGraph) putCompletion(owner ast.Node, vertex *ast.StateNode) {
-	if g.cur != nil {
-		g.cur.completionOf[owner] = vertex
+	if g.draft.cur != nil {
+		g.draft.cur.completionOf[owner] = vertex
 		return
 	}
-	g.completionOf[owner] = vertex
+	g.draft.completionOf[owner] = vertex
 }
 
 // stateType resolves what a type name reaches: through the name-resolution tier
@@ -222,13 +209,13 @@ func (g *StateGraph) inheritedContentOnce(decl ast.Node, declScope *symbols.Scop
 		if !ok || def == nil || !isStateDecl(def) || def == decl || reached[def] {
 			continue
 		}
-		if g.materializing[def] {
+		if g.draft.materializing[def] {
 			return nil, nil, fmt.Errorf("%w: state %s is typed by %s, whose content contains it",
 				ErrRecursiveStateTyping, declName(decl), declName(def))
 		}
-		g.materializing[def] = true
+		g.draft.materializing[def] = true
 		superMembers, superOwners, err := g.inheritedContentOnce(def, outerScope(body, def), reached)
-		g.materializing[def] = false
+		g.draft.materializing[def] = false
 		reached[def] = true
 		if err != nil {
 			return nil, nil, err
@@ -287,11 +274,11 @@ func (g *StateGraph) newInstance(state *ast.StateNode, members []inheritedMember
 	// declared reaches the usage's replacement of it.
 	for dropped, replacement := range replaced {
 		decl := dropped
-		if node, ok := g.declOf[stateNodeOf(dropped)]; ok {
+		if node, ok := g.draft.declOf[stateNodeOf(dropped)]; ok {
 			decl = node
 		}
 		inst.vertexOf[decl] = replacement
-		if origin, ok := g.copiedFrom[dropped]; ok {
+		if origin, ok := g.draft.copiedFrom[dropped]; ok {
 			// An inherited transition names the usage a pseudostate was
 			// synthesized from, not the synthesized node.
 			inst.vertexOf[origin] = replacement
@@ -300,7 +287,7 @@ func (g *StateGraph) newInstance(state *ast.StateNode, members []inheritedMember
 			inst.stateByDecl[decl] = node
 		}
 	}
-	g.instanceOf[state] = inst
+	g.draft.instanceOf[state] = inst
 	return inst
 }
 
@@ -332,10 +319,10 @@ func (g *StateGraph) addMember(content *stateContent, member ast.Node, parallel 
 	// declares inside an inherited body, is copied, so two usages of one
 	// definition own two vertices.
 	inherited := from.owner != nil
-	copied := inherited || g.copying > 0
+	copied := inherited || g.draft.copying > 0
 	if inherited {
-		g.copying++
-		defer func() { g.copying-- }()
+		g.draft.copying++
+		defer func() { g.draft.copying-- }()
 	}
 	switch m := member.(type) {
 	case *ast.EntryMember:
@@ -350,7 +337,7 @@ func (g *StateGraph) addMember(content *stateContent, member ast.Node, parallel 
 			return nil
 		}
 		region := &ast.StateRegion{NodeBase: ast.NodeBase{NodeSpan: m.NodeSpan}, Name: m.Name, States: m.States}
-		g.regionScopeOf[region] = childScope(scope, m)
+		g.draft.regionScopeOf[region] = childScope(scope, m)
 		state.Regions = append(state.Regions, region)
 	case *ast.StateNode:
 		if parallel {
@@ -375,8 +362,8 @@ func (g *StateGraph) addMember(content *stateContent, member ast.Node, parallel 
 		}
 		child := &ast.StateNode{Name: m.Name}
 		child.NodeSpan = m.NodeSpan
-		g.declOf[child] = m
-		g.scopeOf[child] = childScope(scope, m)
+		g.draft.declOf[child] = m
+		g.draft.scopeOf[child] = childScope(scope, m)
 		state.Substates = append(state.Substates, child)
 	case *ast.Usage:
 		pseudostateKind, isPseudostate := g.pseudostateKindOf(m, scope)
@@ -452,7 +439,7 @@ func loweredElsewhere(member ast.Node) bool {
 func (g *StateGraph) behaviorsIn(actions []ast.Node, scope *symbols.Scope) []ast.Node {
 	for _, action := range actions {
 		if actual := unwrapMembership(action); actual != nil {
-			g.behaviorScope[actual] = scope
+			g.draft.behaviorScope[actual] = scope
 		}
 	}
 	return actions
@@ -468,22 +455,22 @@ func cloneStateNode(g *StateGraph, node *ast.StateNode, scope *symbols.Scope) *a
 		Do:       g.behaviorsIn(node.Do, childScope(scope, node)),
 		Exit:     g.behaviorsIn(node.Exit, childScope(scope, node)),
 	}
-	g.declOf[clone] = node
-	g.scopeOf[clone] = childScope(scope, node)
+	g.draft.declOf[clone] = node
+	g.draft.scopeOf[clone] = childScope(scope, node)
 	for _, substate := range node.Substates {
 		switch child := unwrapMembership(substate).(type) {
 		case *ast.StateNode:
-			clone.Substates = append(clone.Substates, cloneStateNode(g, child, g.scopeOf[clone]))
+			clone.Substates = append(clone.Substates, cloneStateNode(g, child, g.draft.scopeOf[clone]))
 		case *ast.PseudostateNode:
 			ps := *child
 			decl := ast.Node(child)
-			if origin, ok := g.copiedFrom[child]; ok {
+			if origin, ok := g.draft.copiedFrom[child]; ok {
 				// A pseudostate synthesized from a metadata-annotated usage keeps
 				// the usage as its declaration, so an endpoint naming it reaches
 				// this copy.
 				decl = origin
 			}
-			g.copyInherited(&ps, decl, g.scopeOf[clone])
+			g.copyInherited(&ps, decl, g.draft.scopeOf[clone])
 			clone.Substates = append(clone.Substates, &ps)
 		case *ast.Usage:
 			if !IsTerminateUsage(child) {
@@ -491,7 +478,7 @@ func cloneStateNode(g *StateGraph, node *ast.StateNode, scope *symbols.Scope) *a
 				continue
 			}
 			stop := *child
-			g.copyInherited(&stop, child, g.scopeOf[clone])
+			g.copyInherited(&stop, child, g.draft.scopeOf[clone])
 			clone.Substates = append(clone.Substates, &stop)
 		default:
 			clone.Substates = append(clone.Substates, substate)
@@ -499,7 +486,7 @@ func cloneStateNode(g *StateGraph, node *ast.StateNode, scope *symbols.Scope) *a
 	}
 	for _, region := range node.Regions {
 		copied := &ast.StateRegion{NodeBase: ast.NodeBase{NodeSpan: region.NodeSpan}, Name: region.Name, States: region.States}
-		g.regionScopeOf[copied] = childScope(g.scopeOf[clone], region)
+		g.draft.regionScopeOf[copied] = childScope(g.draft.scopeOf[clone], region)
 		clone.Regions = append(clone.Regions, copied)
 	}
 	return clone

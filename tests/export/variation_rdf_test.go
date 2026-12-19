@@ -43,6 +43,7 @@ func wantObject(t *testing.T, g *rdf.Graph, subject rdf.Term, property string, o
 // `variation` keyword, so the graph states sysml:isVariation for it as it does
 // for a declared variation.
 func TestEnumerationDefinitionIsAVariationInRDF(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "enum-variation", enumVariationModel)
 	for _, def := range []string{"V::Level", "V::Engine"} {
 		wantLexical(t, g, rdf.ElementIRI(def).Value, rdf.SysML+"isVariation", "true")
@@ -56,6 +57,7 @@ func TestEnumerationDefinitionIsAVariationInRDF(t *testing.T) {
 // a VariantMembership, listed among the definition's variants, and flagged
 // sysml:isVariant, exactly as a declared `variant` is.
 func TestEnumeratedValueIsAVariantInRDF(t *testing.T) {
+	t.Parallel()
 	g := turtleOf(t, "enum-variant", enumVariationModel)
 	for _, tc := range []struct{ owner, member string }{
 		{"V::Level", "V::Level::low"},
@@ -83,6 +85,7 @@ func TestEnumeratedValueIsAVariantInRDF(t *testing.T) {
 // keywords — while a declared variation and its variants keep theirs; the
 // structure alone, source text stripped, carries the same notation.
 func TestEnumerationVariationComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	checkRoundTrip(t, enumVariationModel)
 	turtle, err := convert.Convert("m.sysml", []byte(enumVariationModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -110,6 +113,7 @@ func TestEnumerationVariationComesBackFromTheGraphAlone(t *testing.T) {
 }
 
 func TestForeignEnumerationAbstractFlagWritesNoKeyword(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("enum.sysml", []byte(enumVariationModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -136,6 +140,7 @@ func TestForeignEnumerationAbstractFlagWritesNoKeyword(t *testing.T) {
 // A graph from another tool may flag an enumerated value sysml:isVariant under
 // a plain OwningMembership; the flag is still not written back as `variant`.
 func TestForeignEnumeratedValueFlagWritesNoKeyword(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(enumVariationModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -159,6 +164,7 @@ func TestForeignEnumeratedValueFlagWritesNoKeyword(t *testing.T) {
 // An enumeration definition that specializes, nests inside a package or another
 // definition, or carries metadata is still read back as an enumeration.
 func TestNestedEnumerationVariationRoundTrips(t *testing.T) {
+	t.Parallel()
 	checkRoundTrip(t, `package N {
     metadata def Tag;
     part def Box {
@@ -182,6 +188,7 @@ const variantReferenceModel = "package P {\n    part def E;\n    part def B {\n 
 // ReferenceUsage whose owned ReferenceSubsetting references the feature x names
 // outside the variation, or the chain of features, declaring no name of its own.
 func TestVariantReferenceOwnsAReferenceSubsetting(t *testing.T) {
+	t.Parallel()
 	if diagnostics := diagnosticMessages("m.sysml", []byte(variantReferenceModel)); len(diagnostics) > 0 {
 		t.Fatalf("the model should analyse clean:\n%s", strings.Join(diagnostics, "\n"))
 	}
@@ -282,6 +289,7 @@ func TestVariantReferenceOwnsAReferenceSubsetting(t *testing.T) {
 // to nothing keeps x as the name it references, the way an unresolved
 // reference is kept, rather than becoming a part usage declaring x.
 func TestUnresolvedVariantReferenceKeepsItsName(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    variation part def V {\n        variant missing;\n    }\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -314,6 +322,7 @@ func TestUnresolvedVariantReferenceKeepsItsName(t *testing.T) {
 // name it links to nothing, is refused: `variant e2;` would be a variant named
 // e2, which it is not, and a single name has no reference form.
 func TestAnonymousVariantWithASingleNameLiteralIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(variantReferenceModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -345,6 +354,7 @@ func TestAnonymousVariantWithASingleNameLiteralIsRefused(t *testing.T) {
 // reference usage x (SysML-textual-bnf VariantUsageElement → ReferenceUsage),
 // keeping its name and its `ref`.
 func TestPrefixedVariantDeclaresItsName(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def E;\n    part x : E;\n    variation part def V {\n        variant ref x;\n    }\n}\n"
 	if diagnostics := diagnosticMessages("m.sysml", []byte(src)); len(diagnostics) > 0 {
 		t.Fatalf("the model should analyse clean:\n%s", strings.Join(diagnostics, "\n"))
@@ -369,6 +379,7 @@ func TestPrefixedVariantDeclaresItsName(t *testing.T) {
 // A variant named by an unrestricted name keeps it one name, resolved or not:
 // `variant 'a::b';` is not the qualified reference `variant a::b;`.
 func TestQuotedVariantNamesStayOneName(t *testing.T) {
+	t.Parallel()
 	for _, src := range []string{
 		"package P {\n    variation part def V {\n        variant 'a::b';\n    }\n}\n",
 		"package P {\n    part 'a::b';\n    part 'it\\'s';\n    variation part def V {\n        variant 'a::b';\n        variant 'it\\'s';\n    }\n}\n",
@@ -392,6 +403,7 @@ func TestQuotedVariantNamesStayOneName(t *testing.T) {
 // definition, a variation usage and an enumeration definition, and the notation read back
 // from it carries `variation` alone, never `abstract`.
 func TestVariationIsAbstractInRDF(t *testing.T) {
+	t.Parallel()
 	const src = enumVariationModel + `package U {
     part def E;
     part def Car {

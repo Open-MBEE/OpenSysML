@@ -109,19 +109,19 @@ func (h *constraintStmtHost) performNode(engine *stmtEngine, graph *lower.Action
 	var nestedSteps []lower.Statement
 	var nestedOrder *lower.StatementOrder
 	var nestedExprs *lower.ExprTable
-	if sub, owns := graph.Subflows[node]; owns && sub != nil {
+	if sub := graph.SubflowOf(nodeID(graph, node)); sub != nil {
 		var simple bool
 		nestedSteps, simple = sub.Graph.StatementList()
 		if !simple {
 			return flowNext, fmt.Errorf("%w: %s: the flow %s states of its own in a body is not executable",
 				errStatementNotExecutable, h.describe(), describeNode(graph, node))
 		}
-		nestedOrder, nestedExprs = graph.StatementOrders[node], sub.Graph.Exprs
+		nestedOrder, nestedExprs = graph.StatementOrderOf(nodeID(graph, node)), sub.Graph.Exprs
 	}
 	engine.env.enter()
 	defer engine.env.leave(engine.ctx, true)
 	defer engine.enterActivation()()
-	for _, feature := range graph.Features[node] {
+	for _, feature := range graph.FeaturesOf(nodeID(graph, node)) {
 		if feature.Value == nil {
 			engine.env.declareUnvalued(feature.Name)
 			continue
@@ -136,7 +136,7 @@ func (h *constraintStmtHost) performNode(engine *stmtEngine, graph *lower.Action
 		defer engine.under(nestedExprs)()
 		return engine.runWithOrder(nestedSteps, nestedOrder)
 	}
-	return engine.runOf(graph.Exprs, graph.Bodies[node])
+	return engine.runOf(graph.Exprs, graph.BodyOf(nodeID(graph, node)))
 }
 
 // runBlockFlow refuses the flow a loop or branch body states: a verdict orders
@@ -270,18 +270,20 @@ func indexConstraintGraphOrders(orders *sync.Map, graph *lower.ActionGraph) {
 	if graph == nil {
 		return
 	}
-	for node, order := range graph.StatementOrders {
-		stmts := graph.Bodies[node]
-		if order != nil {
-			orders.Store(node, order)
+	ids := graph.NodeIDs()
+	for _, id := range ids {
+		order, stmts := graph.StatementOrderOf(id), graph.BodyOf(id)
+		if order == nil {
+			continue
 		}
-		if len(stmts) > 0 && order != nil {
+		orders.Store(graph.DeclOf(id), order)
+		if len(stmts) > 0 {
 			orders.Store(&stmts[0], order)
 		}
 		indexConstraintStatementOrders(orders, stmts)
 	}
-	for _, subflow := range graph.Subflows {
-		if subflow != nil {
+	for _, id := range ids {
+		if subflow := graph.SubflowOf(id); subflow != nil {
 			indexConstraintGraphOrders(orders, subflow.Graph)
 		}
 	}

@@ -46,6 +46,7 @@ func lineOf(t *testing.T, text, sub string) uint32 {
 }
 
 func TestLibraryURIRoundTrip(t *testing.T) {
+	t.Parallel()
 	u := libraryURI(baseName)
 	want := uri.URI("sysml-stdlib:/Kernel%20Libraries/Kernel%20Semantic%20Library/Base.kerml")
 	if u != want {
@@ -83,6 +84,7 @@ func TestLibraryURIRoundTrip(t *testing.T) {
 // Definition on a standard-library name lands in the library's own document,
 // on the line the bundled text declares it.
 func TestDefinitionOfLibrarySymbolOpensVirtualDocument(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/stdlib_def.sysml").FsPath()
@@ -116,6 +118,7 @@ func TestDefinitionOfLibrarySymbolOpensVirtualDocument(t *testing.T) {
 // Navigation within the library: a reference in one library document resolves
 // to the declaration in another.
 func TestDefinitionWithinLibraryDocuments(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	text := libraryText(t, occurrencesName)
 	off := strings.Index(text, "Base::Anything")
@@ -146,6 +149,7 @@ func TestDefinitionWithinLibraryDocuments(t *testing.T) {
 // Hover, document symbols and semantic tokens answer against a library URI from
 // the bundled text.
 func TestRequestsAgainstLibraryURI(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	s := NewServer(model.NewWorkspace())
 	text := libraryText(t, baseName)
@@ -200,6 +204,7 @@ func TestRequestsAgainstLibraryURI(t *testing.T) {
 // References with the declaration included locate a library declaration in its
 // library document, next to the workspace uses.
 func TestReferencesLocateLibraryDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/stdlib_refs.sysml").FsPath()
@@ -237,6 +242,7 @@ func TestReferencesLocateLibraryDeclaration(t *testing.T) {
 }
 
 func TestStdlibContentServesBundledText(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	res, err := s.StdlibContent(&StdlibContentParams{URI: libraryURI(baseName)})
 	if err != nil {
@@ -262,6 +268,7 @@ func TestStdlibContentServesBundledText(t *testing.T) {
 // A client may open and close a library document; the bundled text stays what
 // is served, and a change is refused rather than applied.
 func TestLibraryDocumentIsReadOnly(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
@@ -329,6 +336,7 @@ func (m mapSource) Read(name string) ([]byte, error) {
 // A library position is reported in UTF-16 code units of the library text, as
 // a workspace position is.
 func TestLibraryLocationsUseUTF16Positions(t *testing.T) {
+	t.Parallel()
 	const libName = "Test Library/Fake.kerml"
 	src := mapSource{libName: "package Fake {\n\t/* 😀 */ datatype Thing;\n}\n"}
 	idx := symbols.NewIndex()

@@ -37,6 +37,51 @@ func (m *Model) MembersOfDeclaring(sym, declaring *symbols.Symbol) []*symbols.Sy
 	return m.membersOf(sym, memberViewDeclaring, declaring)
 }
 
+// RestatesDirection reports whether declaring (nil when it declares no name), redefining general as sym
+// sees it, states its direction: an `in` or `out` the same, an `inout` some direction (KerML 8.3.3.3.8).
+func (m *Model) RestatesDirection(sym, declaring, general *symbols.Symbol) bool {
+	direction := ast.DirNone
+	if declaring != nil {
+		direction = declaredDirection(declaring)
+	}
+	of := m.directionThrough(sym, general)
+	return of == ast.DirNone || of == direction || of == ast.DirInOut && direction != ast.DirNone
+}
+
+// RedefinableIn reports whether declaring, no end feature and being written in sym (nil when it declares
+// no name), may redefine general: no end, of its direction, none another feature of sym then names in vain.
+func (m *Model) RedefinableIn(sym, declaring, general *symbols.Symbol) bool {
+	if sym == nil || general == nil || declaresEnd(general) {
+		return false
+	}
+	if !m.RestatesDirection(sym, declaring, general) {
+		return false
+	}
+	// A redefinition under another name hides general's from what subsets or references it by name.
+	if declaring == nil || sym.Scope == nil || symbols.LastSegment(declaring.Name) == symbols.LastSegment(general.Name) {
+		return true
+	}
+	redefinable := true
+	sym.Scope.ForEachMember(func(member *symbols.Symbol) bool {
+		if member == declaring {
+			return true
+		}
+		for _, rel := range RelationshipsOf(member) {
+			if rel.Kind != ast.RelRedefines && m.GeneralizationTargetOf(member, rel) == general {
+				redefinable = false
+			}
+		}
+		return redefinable
+	})
+	return redefinable
+}
+
+// MembersOfSubsettable returns what declaring, being written in sym, may subset: sym's members,
+// declaring absent and what it redefines masked as by any other feature of sym.
+func (m *Model) MembersOfSubsettable(sym, declaring *symbols.Symbol) []*symbols.Symbol {
+	return m.membersOf(sym, memberViewSubsettable, declaring)
+}
+
 // memberView selects which of a type's members MembersOf reports.
 type memberView int
 
@@ -49,7 +94,14 @@ const (
 	// memberViewDeclaring is the view a declaration being written in the type
 	// has: itself absent, and the mask it causes suspended.
 	memberViewDeclaring
+	// memberViewSubsettable is the effective view with the declaration being written absent.
+	memberViewSubsettable
 )
+
+// pending reports whether the view leaves the declaration being written out of its owner's members.
+func (v memberView) pending() bool {
+	return v == memberViewDeclaring || v == memberViewSubsettable
+}
 
 // memberKey keys a memoized members answer: the declaring view is asked per
 // declaration and never memoized.
@@ -69,7 +121,7 @@ func (m *Model) membersOf(sym *symbols.Symbol, view memberView, declaring *symbo
 	}
 	defer m.own(sym).LeaveDoc()
 	key := memberKey{sym: sym, view: view}
-	if view != memberViewDeclaring {
+	if !view.pending() {
 		if cached, ok := m.members[key]; ok {
 			return cached
 		}
@@ -77,7 +129,7 @@ func (m *Model) membersOf(sym *symbols.Symbol, view memberView, declaring *symbo
 	out := m.collectMembers(sym, view, declaring)
 	// Memoized once the sources are complete and no redefinition is mid-resolution,
 	// the same condition MemberSources and the constructor slots memoize under.
-	if view != memberViewDeclaring && m.MemberSourcesStable(sym) && m.computingRedefinedFeatures == 0 {
+	if !view.pending() && m.MemberSourcesStable(sym) && m.computingRedefinedFeatures == 0 {
 		journal(m, m.members, key, sym.Decl)
 		m.members[key] = out
 	}
@@ -135,7 +187,7 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 				if !m.resolver.BindsName(s) {
 					continue // a derived name its target does not supply
 				}
-				if !inherited && view == memberViewDeclaring && NotYetMember(s, declaring) {
+				if !inherited && view.pending() && NotYetMember(s, declaring) {
 					continue // a feature being declared is not yet a member
 				}
 				if inherited && m.maskedBy(mask, s) {
@@ -158,7 +210,7 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 			if seenName[name] || seenSym[s] {
 				continue
 			}
-			if !inherited && view == memberViewDeclaring && NotYetMember(s, declaring) {
+			if !inherited && view.pending() && NotYetMember(s, declaring) {
 				continue
 			}
 			if inherited && m.maskedBy(mask, s) {
@@ -171,6 +223,27 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 				return
 			}
 		}
+		// So is a feature the owner's notation implies, named by the library feature it redefines (KerML 8.3.3.3.4).
+		for _, s := range m.impliedNamedMembers(scope.Owner()) {
+			name := m.EffectiveNameOf(s)
+			if seenName[name] {
+				continue
+			}
+			if !inherited && view.pending() && NotYetMember(s, declaring) {
+				continue
+			}
+			if !seenSym[s] {
+				if inherited && m.maskedBy(mask, s) {
+					continue
+				}
+				seenSym[s] = true
+				if !yield(s) {
+					stopped = true
+					return
+				}
+			}
+			positional = append(positional, name)
+		}
 		// Mark this scope's names only after processing it, so a short+primary
 		// pair in the same scope does not mask its own second key. A name no
 		// kept member binds masks nothing.
@@ -179,7 +252,8 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 		}
 		for _, key := range scope.MemberNames() {
 			for _, s := range scope.LookupLocalAll(key) {
-				if seenSym[s] {
+				// A `first x;` marker is a Membership of x and hides no x.
+				if seenSym[s] && !isStartMarker(s) {
 					seenName[key] = true
 					break
 				}
@@ -188,6 +262,15 @@ func (m *Model) eachMember(sym *symbols.Symbol, view memberView, declaring *symb
 	}
 
 	collect(sym.Scope, false)
+	if sym.Scope == nil {
+		// A flow's end declares no body, and the feature it owns is its member all the same.
+		for _, s := range m.impliedNamedMembers(sym) {
+			seenSym[s], seenName[m.EffectiveNameOf(s)] = true, true
+			if !yield(s) {
+				return
+			}
+		}
+	}
 	for _, src := range m.MemberSources(sym) {
 		if stopped {
 			return
@@ -210,6 +293,9 @@ func (m *Model) LookupMember(sym *symbols.Symbol, name string) (*symbols.Symbol,
 	if s, ok := m.resolver.LocalBinding(sym.Scope, name); ok {
 		return s, true
 	}
+	if s := m.ImpliedMemberNamed(sym, name); s != nil {
+		return s, true
+	}
 	// If no scope (cached stdlib symbol), query index for direct children
 	if sym.Scope == nil {
 		for _, child := range m.resolver.Index().LookupDirectChildrenNamed(sym.Name, name) {
@@ -228,6 +314,16 @@ func (m *Model) LookupMember(sym *symbols.Symbol, name string) (*symbols.Symbol,
 		return found == nil
 	})
 	return found, found != nil
+}
+
+// LookupNamedMember is LookupMember for a name read as a reference: a `first x;` start marker bears
+// the name of the member it starts at and is no member of it, so that member as sym has it answers.
+func (m *Model) LookupNamedMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	member, ok := m.LookupMember(sym, name)
+	if !ok {
+		return nil, false
+	}
+	return m.resolver.NamedMember(m.resolver.AliasedElement(sym), member, name)
 }
 
 // LookupContributedMember is LookupMember without sym's own declarations: only
@@ -268,21 +364,7 @@ func (m *Model) eachContributedMember(sym *symbols.Symbol, name string, yield fu
 	}
 	for _, sup := range m.lookupSources(sym) {
 		if sup.Scope != nil {
-			for _, s := range m.resolver.LocalBindings(sup.Scope, name) {
-				// An expanded import an owned or inherited name of sup hides is no member of sup.
-				if s.OwnerScope != sup.Scope && m.resolver.HidesImportedName(sup.Scope, name) {
-					continue
-				}
-				if m.passedOnTo(sym, s) && !yield(s) {
-					return
-				}
-			}
-			stop := false
-			m.eachPositionallyNamedMember(sup, name, func(s *symbols.Symbol) bool {
-				stop = m.passedOnTo(sym, s) && !yield(s)
-				return !stop
-			})
-			if stop {
+			if !m.eachScopedContribution(sym, sup, name, yield) {
 				return
 			}
 			continue
@@ -294,6 +376,33 @@ func (m *Model) eachContributedMember(sym *symbols.Symbol, name string, yield fu
 			}
 		}
 	}
+}
+
+// eachScopedContribution yields the members sup's scope holds under name and passes
+// on to sym, and answers false once yield does.
+func (m *Model) eachScopedContribution(sym, sup *symbols.Symbol, name string, yield func(*symbols.Symbol) bool) bool {
+	for _, s := range m.resolver.LocalBindings(sup.Scope, name) {
+		// An expanded import an owned or inherited name of sup hides is no member of sup.
+		if s.OwnerScope != sup.Scope && m.resolver.HidesImportedName(sup.Scope, name) {
+			continue
+		}
+		if m.passedOnTo(sym, s) && !yield(s) {
+			return false
+		}
+	}
+	stop := false
+	m.eachPositionallyNamedMember(sup, name, func(s *symbols.Symbol) bool {
+		stop = m.passedOnTo(sym, s) && !yield(s)
+		return !stop
+	})
+	if stop {
+		return false
+	}
+	// So is the feature sup's notation implies under the name (KerML 8.3.3.3.4).
+	if s := m.ImpliedMemberNamed(sup, name); s != nil && m.passedOnTo(sym, s) && !yield(s) {
+		return false
+	}
+	return true
 }
 
 // eachPositionallyNamedMember yields the parameters sup declares without a name of
@@ -319,7 +428,64 @@ func (m *Model) positionallyNamedParameters(owner *symbols.Symbol) []*symbols.Sy
 			out = append(out, param.sym)
 		}
 	}
+	// A message's `from` and `to` events are parameters of it too.
+	if flowKind(owner) {
+		for _, event := range messageOwnedParameters(owner) {
+			if _, ok := MessageEventIndex(event); ok && m.positionallyNamed(event) && !slices.Contains(out, event) {
+				out = append(out, event)
+			}
+		}
+	}
 	return out
+}
+
+// impliedNamedMembers are the features owner owns under a name no scope binds for them, the one of the
+// library feature each redefines (KerML 8.3.3.3.4 effectiveName): a flow's payload stated by its type
+// (8.3.4.9.5) and the ends its `from` and `to` imply, the feature such an end owns, and a transition's
+// transitionLinkSource and transitionLink (SysML 8.3.17.9).
+func (m *Model) impliedNamedMembers(owner *symbols.Symbol) []*symbols.Symbol {
+	if m == nil || owner == nil || owner.Implicit != nil || owner.Recorded() {
+		return nil
+	}
+	var out []*symbols.Symbol
+	add := func(member *symbols.Symbol) {
+		if member == nil || member.Named() {
+			return
+		}
+		if _, named := m.EffectiveNamed(member); named {
+			out = append(out, member)
+		}
+	}
+	if flowKind(owner) && owner.Scope != nil {
+		owner.Scope.ForEachMember(func(member *symbols.Symbol) bool {
+			if member.OwnerScope == owner.Scope && IsFlowPayload(member) {
+				add(member)
+			}
+			return true
+		})
+		for _, end := range m.FlowEndMembers(owner) {
+			add(end)
+		}
+	}
+	add(m.FlowEndFeatureMember(owner))
+	if parts := m.transitionPartsOf(owner); parts != nil {
+		if len(parts.linkParameters) > 0 {
+			add(parts.linkParameters[0])
+		}
+		add(parts.transitionLink)
+	}
+	return out
+}
+
+// ImpliedMemberNamed is the feature owner's notation implies that takes name from the library feature it
+// redefines, which owner has in place of that feature (KerML 8.3.3.1.10); nil when it implies none under name.
+func (m *Model) ImpliedMemberNamed(owner *symbols.Symbol, name string) *symbols.Symbol {
+	for _, member := range m.impliedNamedMembers(owner) {
+		if m.EffectiveNameOf(member) == name {
+			return member
+		}
+	}
+	return nil
 }
 
 // PositionallyNamed reports whether sym is a parameter declared without a name of

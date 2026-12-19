@@ -1,6 +1,7 @@
 package markup
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"strings"
@@ -14,7 +15,7 @@ func parse(t *testing.T, body string) []Block {
 	if !ok {
 		t.Fatal("no Markdown parser")
 	}
-	blocks, err := p.Parse(body)
+	blocks, err := p.Parse(context.Background(), body)
 	if err != nil {
 		t.Fatalf("parse %q: %v", body, err)
 	}
@@ -47,7 +48,7 @@ func TestMarkdownInlineRuns(t *testing.T) {
 	}
 	got := make([]Run, len(blocks[0].Runs))
 	for i, run := range blocks[0].Runs {
-		run.Span = Span{}
+		run.Span, run.Written = Span{}, Span{}
 		got[i] = run
 	}
 	want := []Run{
@@ -166,7 +167,7 @@ func TestMarkdownLists(t *testing.T) {
 func TestMarkdownHeadings(t *testing.T) {
 	body := "Intro.\n\n# Top *one*\n\nText.\n\n## The `sysml` tool ##\n\nSetext\n======\n\nLower\n-----\n\n###### Six"
 	p, _ := For("markdown")
-	blocks, err := p.Parse(body)
+	blocks, err := p.Parse(context.Background(), body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +227,7 @@ func TestMarkdownRefusedConstructs(t *testing.T) {
 		"a\n\n| a | b |\n|---|---|\n| 1 | 2 |": "",
 	} {
 		p, _ := For("markdown")
-		_, err := p.Parse(body)
+		_, err := p.Parse(context.Background(), body)
 		if want == "" {
 			if err != nil {
 				t.Errorf("%q: refused as %v, want a paragraph (no GFM)", body, err)
@@ -237,5 +238,50 @@ func TestMarkdownRefusedConstructs(t *testing.T) {
 		if !errors.As(err, &unsupported) || unsupported.Error() != "unsupported "+want {
 			t.Errorf("%q: got %v, want unsupported %s", body, err, want)
 		}
+	}
+}
+
+// A model link's destination is found where the body writes it, between the angle
+// brackets of one that has them, and what WriteDestination writes reads back.
+func TestMarkdownDestinationsRoundTrip(t *testing.T) {
+	for _, target := range []string{
+		"a.b", "a.'b c'", "a.'b)'", "a.'(b'", "a.'b>c'", "a.'<b>'", `a.'b\\c'`, `a.'it\'s'`, "a.'‹b›'", "a.'b) \"c\" (d'",
+	} {
+		for _, angle := range []bool{false, true} {
+			written := WriteDestination(RefScheme+target, angle)
+			if angle {
+				written = "<" + written + ">"
+			}
+			body := "See [one](" + written + ") and [two](" + written + ")."
+			blocks := parse(t, body)
+			var found int
+			for _, run := range blocks[0].Runs {
+				if run.Kind != RunRef {
+					continue
+				}
+				found++
+				at := body[run.Written.Start:run.Written.Stop]
+				if text, _ := ReadDestination(at); run.Destination != target || text != RefScheme+target || !strings.Contains(written, at) {
+					t.Errorf("%s: read %q written as %q, want %q", body, run.Destination, at, target)
+				}
+			}
+			if found != 2 {
+				t.Errorf("%s: %d model links, want 2", body, found)
+			}
+		}
+	}
+}
+
+// TestMarkdownDestinationHoldsABareAngleBracket pins that a destination between angle
+// brackets is placed though it holds an opening one, which Markdown reads as the character.
+func TestMarkdownDestinationHoldsABareAngleBracket(t *testing.T) {
+	body := "[a](<sysml:x.'a<b' >) z"
+	blocks, err := Markdown{}.Parse(context.Background(), body)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	run := blocks[0].Runs[0]
+	if got := body[run.Written.Start:run.Written.Stop]; run.Kind != RunRef || got != "sysml:x.'a<b' " {
+		t.Errorf("run = %s written %q, want the reference placed over its whole destination", run.Kind, got)
 	}
 }

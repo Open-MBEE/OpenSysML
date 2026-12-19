@@ -125,10 +125,10 @@ func (e *frameEncoder) frame(f *runtime.CoordinateFrame, within *runtime.Coordin
 		out.Dimensions = append(out.Dimensions, I64(dimension))
 	}
 	for _, axis := range f.Axes {
-		out.Axes = append(out.Axes, measurementRefToProto(&runtime.MeasurementRef{Unit: axis}))
+		out.Axes = append(out.Axes, measurementRefToProto(&runtime.MeasurementRef{Unit: axis}, e.idx))
 	}
 	if f.Scale != nil {
-		out.Scale = &JMeasurementScale{Unit: measurementRefToProto(&runtime.MeasurementRef{Unit: f.Scale.Unit})}
+		out.Scale = &JMeasurementScale{Unit: measurementRefToProto(&runtime.MeasurementRef{Unit: f.Scale.Unit}, e.idx)}
 		if m := f.Scale.Mapping; m != nil {
 			out.Scale.Mapping = &JQuantityValueMapping{Mapped: e.quantity(&m.Mapped), Reference: e.quantity(&m.Reference)}
 		}
@@ -238,7 +238,7 @@ func (e *frameEncoder) value(val runtime.Value) *JValue {
 }
 
 func (e *frameEncoder) quantity(q *runtime.Quantity) *JQuantity {
-	out := quantityToProto(q)
+	out := quantityToProto(q, e.idx)
 	if out == nil && e.unsupported == "" {
 		e.unsupported = "quantity with a non-numeric magnitude"
 	}

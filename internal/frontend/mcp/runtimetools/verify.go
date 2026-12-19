@@ -41,9 +41,10 @@ type ValidateInstanceInput struct {
 // EvaluateCalcInput invokes a calculation.
 type EvaluateCalcInput struct {
 	ModelInput
-	SymbolID  string           `json:"symbolId" jsonschema:"qualified name of the calc definition or usage"`
-	Arguments []map[string]any `json:"arguments,omitempty" jsonschema:"positional arguments, each a protojson Value; a calc usage given none binds its inputs from its own members and answers every output. Example arms: {\"intValue\":\"7\"}, {\"realValue\":1.5}, {\"boolValue\":true}, {\"stringValue\":\"x\"}, {\"quantity\":{\"realMagnitude\":5.0,\"unit\":\"m\"}}, {\"enumLiteral\":{\"literalId\":\"Colors::red\"}}"`
-	Engine    string           `json:"engine,omitempty" jsonschema:"the analysis engine asked; empty is auto"`
+	SymbolID   string           `json:"symbolId" jsonschema:"qualified name of the calc definition or usage"`
+	Arguments  []map[string]any `json:"arguments,omitempty" jsonschema:"positional arguments, each a protojson Value; a calc usage given none binds its inputs from its own members and answers every output. Example arms: {\"intValue\":\"7\"}, {\"realValue\":1.5}, {\"boolValue\":true}, {\"stringValue\":\"x\"}, {\"quantity\":{\"realMagnitude\":5.0,\"unit\":\"m\"}}, {\"enumLiteral\":{\"literalId\":\"Colors::red\"}}"`
+	Engine     string           `json:"engine,omitempty" jsonschema:"the analysis engine asked; empty is auto"`
+	UnitSystem string           `json:"unitSystem,omitempty" jsonschema:"the unit system every computed quantity is reported in (sysml -unit-system): si or us-customary; empty leaves each result in the unit its operation gives"`
 }
 
 // RunAnalysisInput runs an analysis case.
@@ -56,6 +57,7 @@ type RunAnalysisInput struct {
 	Schedule        string                    `json:"schedule,omitempty" jsonschema:"scheduling policy for choice points: declared, reverse (the default), seed:<n>, or explore[:runs=<n>,depth=<d>]"`
 	Engine          string                    `json:"engine,omitempty" jsonschema:"the analysis engine asked; empty is auto"`
 	ToolDryRun      bool                      `json:"toolDryRun,omitempty" jsonschema:"run the case only to the first external tool call its ToolExecution names and answer what the tool would be given in toolDryRun, without starting it (sysml -tool-dry-run); refused under explore"`
+	UnitSystem      string                    `json:"unitSystem,omitempty" jsonschema:"the unit system every computed quantity is reported in (sysml -unit-system): si or us-customary; empty leaves each result in the unit its operation gives"`
 }
 
 // RunSweepInput runs a case or calc once per row of a parameter sweep.
@@ -268,7 +270,8 @@ func (g *group) registerVerification(s *mcp.Server) {
 		Name: "evaluate_calc",
 		Description: "Invoke a calculation (the EvaluateCalc RPC, the REPL's %calc): a calc definition with positional arguments " +
 			"answers its `result`; a calc usage named with no arguments binds its inputs from its own members and answers every output " +
-			"feature in `outputs`. The result is the EvaluateCalcResponse as protojson writes it.",
+			"feature in `outputs`. `unitSystem` reports every computed quantity in one unit system, si or us-customary, and the " +
+			"answer names it. The result is the EvaluateCalcResponse as protojson writes it.",
 		Annotations: toolkit.ReadOnly("Evaluate calc"),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in EvaluateCalcInput) (*mcp.CallToolResult, Result, error) {
 		req := &pb.EvaluateCalcRequest{}
@@ -292,7 +295,8 @@ func (g *group) registerVerification(s *mcp.Server) {
 			"arguments and its own declarations, its body run, every declared output answered with the verdict of its objective and of " +
 			"each assertion in its body; a verification case also answers its own verdict. A trade study's evaluations of each " +
 			"alternative are in `evaluations`. Under an explore schedule the answer is the set of distinct `outcomes`. Bounded by the " +
-			"service's OPENSYSML_MAX_* budgets. The result is the RunAnalysisResponse as protojson writes it.",
+			"service's OPENSYSML_MAX_* budgets. `unitSystem` reports every computed quantity in one unit system, si or us-customary, " +
+			"and the answer names it. The result is the RunAnalysisResponse as protojson writes it.",
 		Annotations: toolkit.ReadOnly("Run analysis"),
 	}, func(ctx context.Context, call *mcp.CallToolRequest, in RunAnalysisInput) (*mcp.CallToolResult, Result, error) {
 		req := &pb.RunAnalysisRequest{}

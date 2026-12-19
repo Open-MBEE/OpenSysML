@@ -48,8 +48,8 @@ is_answered(property::ElementProperty) = isempty(property.unsupported)
 """
     ExcludedDocument
 
-A document a read left out of the model: one the parser could not read whole, or one
-declaring an element another document already declares. `error` says why.
+A document a read left out of the model: one the parser could not read whole, one the element
+form cannot write, or one declaring an element an earlier document declares. `error` says why.
 """
 struct ExcludedDocument
     document::String
@@ -110,15 +110,23 @@ spells them. `element` is a qualified name, the positional id of an unnamed memb
 the element form carries is read. `lookup` states what `element` is, as `get_symbol`
 takes it: `:qualified_name`, `:element_id` (an element form id or a symbol's id), or
 `:either`, the legacy form. Requires the `element_properties` capability.
+`include_implied=true` reads the model with its implied relationships included as
+elements, which requires `element_properties_implied` too.
 """
 function element_properties(model::Model, element::AbstractString, properties::AbstractString...;
-                            lookup::Symbol=:either)
+                            lookup::Symbol=:either, include_implied::Bool=false)
     require_capability(model.connection, CAPABILITY_ELEMENT_PROPERTIES)
     request = Dict{String,Any}("modelHash" => model.hash, "elementId" => String(element))
+    capabilities = include_implied ? (CAPABILITY_ELEMENT_PROPERTIES, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED) :
+                   (CAPABILITY_ELEMENT_PROPERTIES,)
+    if include_implied
+        require_capability(model.connection, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED)
+        request["includeImplied"] = true
+    end
     stated = lookup_kind(model, lookup)
     stated === nothing || (request["lookup"] = stated)
     isempty(properties) || (request["properties"] = String[String(p) for p in properties])
-    answer = _translate(; capabilities=(CAPABILITY_ELEMENT_PROPERTIES,), connection=model.connection) do
+    answer = _translate(; capabilities=capabilities, connection=model.connection) do
         call(model.connection, "GetElementProperties", request)
     end
     _check_error(answer, "GetElementProperties")

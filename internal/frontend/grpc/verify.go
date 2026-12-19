@@ -11,7 +11,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/objref"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
-	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -674,6 +673,19 @@ func subjectOf(result runtime.CheckResult, fallback *runtime.Instance) *runtime.
 // output feature it computes (SysML 7.17); anything else is invoked with the
 // arguments given, bound positionally.
 func (s *Service) EvaluateCalc(ctx context.Context, req *pb.EvaluateCalcRequest) (*pb.EvaluateCalcResponse, error) {
+	unitSystem, err := s.unitSystemOf(req.UnitSystem)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.evaluateCalc(ctx, req, unitSystem)
+	if resp != nil {
+		resp.UnitSystem = string(unitSystem)
+	}
+	return resp, err
+}
+
+// evaluateCalc answers EvaluateCalc, reporting computed quantities in unitSystem.
+func (s *Service) evaluateCalc(ctx context.Context, req *pb.EvaluateCalcRequest, unitSystem semantics.UnitSystem) (*pb.EvaluateCalcResponse, error) {
 	if err := s.requireCapability(CapabilityVerification); err != nil {
 		return nil, err
 	}
@@ -682,6 +694,7 @@ func (s *Service) EvaluateCalc(ctx context.Context, req *pb.EvaluateCalcRequest)
 		return nil, err
 	}
 	defer v.release()
+	defer reportIn(v.runtime, unitSystem)()
 	sym, err := v.lookup(req.SymbolId)
 	if err != nil {
 		return &pb.EvaluateCalcResponse{Error: err.Error()}, nil
@@ -710,7 +723,7 @@ func (s *Service) EvaluateCalc(ctx context.Context, req *pb.EvaluateCalcRequest)
 		if err := s.requireValueCapabilities(arg); err != nil {
 			return nil, err
 		}
-		val, cerr := protoconv.ProtoToRuntimeValueWith(v.runtime, arg, v.cached.Index, v.sem(), v.cached.SymbolContext())
+		val, cerr := v.cached.protoToRuntimeValue(v.runtime, arg, v.sem())
 		if cerr != nil {
 			return &pb.EvaluateCalcResponse{
 				Error:         fmt.Sprintf("calc argument could not be read: %v", cerr),

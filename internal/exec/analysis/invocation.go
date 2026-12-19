@@ -324,8 +324,16 @@ func (sc scope) fill(h *hole) (string, error) {
 	return valueText(sc.tool, h.name, v)
 }
 
-// valueText is a value as one argument spells it: the JSON number or truth, or a string's text.
+// valueText is a value as one argument spells it: the JSON number or truth, a string's
+// text, or an enumeration literal's name.
 func valueText(tool, variable string, v runtime.ToolValue) (string, error) {
+	if v.Enum != nil {
+		return v.Enum.Name, nil
+	}
+	if v.Instance != nil {
+		return "", &runtime.ToolError{Tool: tool, Kind: runtime.ToolUnsentInput,
+			Detail: fmt.Sprintf("%s holds an object, which only JSON standard input carries", variable)}
+	}
 	if v.Value.Kind == semantics.ValInvalid {
 		return v.Text, nil
 	}

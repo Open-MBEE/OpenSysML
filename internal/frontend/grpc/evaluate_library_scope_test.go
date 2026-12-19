@@ -12,6 +12,7 @@ import (
 // Without a context an expression evaluates at the document root, where a
 // package's import does not reach: library functions need their qualified name.
 func TestEvaluateResolvesLibraryFunctionsInTheRequestedScope(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 4)
 	parsed, err := srv.ParseFile(ctx, &pb.ParseFileRequest{

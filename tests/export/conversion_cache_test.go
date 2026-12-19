@@ -192,6 +192,7 @@ func writeAPIJSONForm(graph *rdf.Graph, form string) ([]byte, error) {
 }
 
 func TestCachedAPIJSONSeparatesSourceContentsAtSamePath(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "cache-content-key.sysml")
 	firstSource := []byte("package P { part def A; }")
 	secondSource := []byte("package P { part def B; }")
@@ -222,6 +223,7 @@ func TestCachedAPIJSONSeparatesSourceContentsAtSamePath(t *testing.T) {
 }
 
 func TestConversionCacheReleasesAFileWithItsGraphAndDocuments(t *testing.T) {
+	t.Parallel()
 	cache := newConversionCache()
 	first := filepath.Join("testdata", "cache-release-first.sysml")
 	second := filepath.Join("testdata", "cache-release-second.sysml")

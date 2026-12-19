@@ -173,12 +173,12 @@ func (f *futureFootprints) tokenFuture(exec *ActionExecutor, t Token) lower.Foot
 		if t.Wait.Due > f.ctx.clock.now {
 			return standing(exec, t)
 		}
-		future = graph.Footprints()[t.Node()]
-		for _, edge := range graph.Edges[t.Node()] {
-			future = unionFootprints(future, f.reach(graph, edge.Target))
+		future, _ = graph.FootprintOf(t.Location.ID)
+		for _, edge := range graph.EdgesOf(t.Location.ID) {
+			future = unionFootprints(future, f.reach(graph, edge.TargetID))
 		}
 	} else {
-		future = f.reach(graph, t.Node())
+		future = f.reach(graph, t.Location.ID)
 	}
 	for frame := t.frame; frame != nil && frame.node != nil; frame = frame.parent {
 		flow := frame.flow
@@ -188,7 +188,7 @@ func (f *futureFootprints) tokenFuture(exec *ActionExecutor, t Token) lower.Foot
 		if flow == nil {
 			flow = exec.graph
 		}
-		future = unionFootprints(future, f.reach(flow, frame.node))
+		future = unionFootprints(future, f.reach(flow, refOf(flow, frame.node).ID))
 	}
 	return future
 }
@@ -203,14 +203,14 @@ func tokenGraphOf(exec *ActionExecutor, t Token) *lower.ActionGraph {
 // reach is the union of the footprints of every node reachable from node in
 // graph over its successions, the flows those nodes own included, going on past
 // no accept whose delay ends the instant; memoized for the instant.
-func (f *futureFootprints) reach(graph *lower.ActionGraph, node ast.Node) lower.Footprint {
-	key := futureKey{graph: graph, node: graph.ID[node]}
+func (f *futureFootprints) reach(graph *lower.ActionGraph, node program.NodeID) lower.Footprint {
+	key := futureKey{graph: graph, node: node}
 	if fp, ok := f.nodes[key]; ok {
 		return fp
 	}
 	var future lower.Footprint
-	seen := make(map[ast.Node]bool)
-	work := []ast.Node{node}
+	seen := make(map[program.NodeID]bool)
+	work := []program.NodeID{node}
 	for len(work) > 0 {
 		n := work[len(work)-1]
 		work = work[:len(work)-1]
@@ -218,12 +218,14 @@ func (f *futureFootprints) reach(graph *lower.ActionGraph, node ast.Node) lower.
 			continue
 		}
 		seen[n] = true
-		addFootprint(&future, graph.Footprints()[n])
-		if sub, owns := graph.Subflows[n]; owns {
-			if sub == nil || sub.Graph == nil {
+		if fp, ok := graph.FootprintOf(n); ok {
+			addFootprint(&future, fp)
+		}
+		if sub := graph.SubflowOf(n); sub != nil {
+			if sub.Graph == nil {
 				future.Dynamic = true
 			} else {
-				for _, start := range sub.Graph.Starts() {
+				for _, start := range sub.Graph.StartIDs() {
 					addFootprint(&future, f.reach(sub.Graph, start))
 				}
 			}
@@ -231,8 +233,8 @@ func (f *futureFootprints) reach(graph *lower.ActionGraph, node ast.Node) lower.
 		if f.waitEndsInstant(graph, n) {
 			continue
 		}
-		for _, edge := range graph.Edges[n] {
-			work = append(work, edge.Target)
+		for _, edge := range graph.EdgesOf(n) {
+			work = append(work, edge.TargetID)
 		}
 	}
 	f.nodes[key] = future
@@ -240,8 +242,8 @@ func (f *futureFootprints) reach(graph *lower.ActionGraph, node ast.Node) lower.
 }
 
 // waitEndsInstant reports whether a token reaching n waits there past this instant.
-func (f *futureFootprints) waitEndsInstant(graph *lower.ActionGraph, n ast.Node) bool {
-	accept, ok := graph.Accepts[n]
+func (f *futureFootprints) waitEndsInstant(graph *lower.ActionGraph, n program.NodeID) bool {
+	accept, ok := graph.AcceptOf(n)
 	if !ok {
 		return false
 	}
@@ -293,7 +295,7 @@ func (f *futureFootprints) machineParts(e *StateExecutor, parts []lower.Footprin
 			continue
 		}
 		seen[state] = true
-		for _, trans := range e.graph.Transitions[state] {
+		for _, trans := range e.transitionsFrom(state) {
 			if !(active[state] && timerDue) && f.endsInstant(trans.Trigger, trans.Scope) || f.cannotFire(e, trans) {
 				continue
 			}
@@ -361,7 +363,7 @@ func (f *futureFootprints) doFuture(e *StateExecutor, act *doAction) lower.Footp
 // startedDo is what the do behaviors entering state starts may do at this instant.
 func (f *futureFootprints) startedDo(e *StateExecutor, state *ast.StateNode) lower.Footprint {
 	var future lower.Footprint
-	if behaviors := e.graph.Behaviors[state]; behaviors != nil {
+	if behaviors := e.graph.BehaviorsOf(e.stateID(state)); behaviors != nil {
 		for _, behavior := range behaviors.Do {
 			addFootprint(&future, f.behaviorFuture(e, behavior))
 		}
@@ -380,7 +382,7 @@ func (f *futureFootprints) behaviorFuture(e *StateExecutor, behavior lower.State
 	if behavior.Owner != nil {
 		future.Reads = []lower.Place{{Name: behavior.Owner.Name, State: behavior.Owner}}
 	}
-	for _, start := range graph.Starts() {
+	for _, start := range graph.StartIDs() {
 		addFootprint(&future, f.reach(graph, start))
 	}
 	return future

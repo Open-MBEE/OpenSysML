@@ -11,17 +11,19 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
-	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
 	"github.com/Open-MBEE/OpenSysML/internal/doc/queryexec"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	engineset "github.com/Open-MBEE/OpenSysML/internal/exec/engines"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast/astcodec"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -124,10 +126,26 @@ const CapabilityExportGraphs = "export_graphs"
 // a CSV, TSV, JSON or JSON Lines file assigns, one row per element.
 const CapabilityImportData = "import_data"
 
+// CapabilityImportDiagram names the ImportDiagram RPC, which imports an edited
+// draw.io file of a view as DiagramLayout annotations and renames.
+const CapabilityImportDiagram = "import_diagram"
+
+// CapabilityImportDiagramStructure names the capability of honouring ImportDiagramRequest.structure:
+// the file authoring the model, its drawn shapes and lines declared and its deleted cells' elements deleted.
+const CapabilityImportDiagramStructure = "import_diagram_structure"
+
+// CapabilityGraphCutoffWarnings names the capability of reporting an instance graph
+// cut short as `graph-*` warnings; without it an InstantiateResponse says nothing of it.
+const CapabilityGraphCutoffWarnings = "graph_cutoff_warnings"
+
 // CapabilityInstancePaths names the InstancePaths RPC, which lists every
 // root-relative path reaching an object, and the `reached_by` of an Instance
 // in an instantiated graph, which says how the traversal reached it.
 const CapabilityInstancePaths = "instance_paths"
+
+// CapabilityInstanceFetch names the GetInstance RPC, which answers the graph
+// of an object the service already holds, by id or by path.
+const CapabilityInstanceFetch = "instance_fetch"
 
 // CapabilityCompareResults names the CompareResults RPC, which runs the
 // configurations a tool's results sidecar indexes and tables the tool's
@@ -173,6 +191,14 @@ const CapabilitySymbolLookupKind = "symbol_lookup_kind"
 // CapabilitySymbolMemberDirection names the capability of honouring
 // GetSymbolRequest.member_of, reporting a feature's direction relative to that type.
 const CapabilitySymbolMemberDirection = "symbol_member_direction"
+
+// CapabilitySymbolWrittenFacts names the capability of reporting what a declaration writes of itself on
+// SymbolInfo: short name, owner, metaclass, the feature flags, the value part and the owned annotations.
+const CapabilitySymbolWrittenFacts = "symbol_written_facts"
+
+// CapabilitySymbolDerivedReads names the capability of honouring GetSymbolRequest.properties and
+// all_supertypes: derived reads answered on SymbolInfo only when the request names them.
+const CapabilitySymbolDerivedReads = "symbol_derived_reads"
 
 // CapabilityUnsetValue names the capability of reporting a valueless feature of
 // a value type as Value.unset, rather than as the empty object it materializes.
@@ -255,6 +281,10 @@ const CapabilityStrictConformance = "strict_conformance"
 // Instance.feature_values, which replaced the pre-0.1.0 Instance.slots.
 const CapabilityFeatureValues = "feature_values"
 
+// CapabilityParseGraphFormats names reading a model in a graph format through ParseFile and
+// ParseSources: inline content whose language is api-json or ttl, and a .ttl or .turtle path.
+const CapabilityParseGraphFormats = "parse_graph_formats"
+
 // CapabilityParseSources names the ParseSources RPC, which parses several
 // documents as one model so a name one declares resolves in another.
 const CapabilityParseSources = "parse_sources"
@@ -283,10 +313,18 @@ const CapabilityConvertLibraryStubs = "convert_library_stubs"
 // the converted output.
 const CapabilityConvertCheckDiagnostics = "convert_check_diagnostics"
 
+// CapabilityConvertProjection names ConvertRequest.projection: writing only the
+// api-json elements named by qualified name, metaclass or annotation type.
+const CapabilityConvertProjection = "convert_projection"
+
 // CapabilityParseSourcesAffected names ParseSourcesRequest.base_model_hash and
 // ParseSourcesResponse.affected: the documents whose results may differ from
 // the base model's, so a client re-reads only those after an edit.
 const CapabilityParseSourcesAffected = "parse_sources_affected"
+
+// CapabilityParseSourcesKeep names ParseSourcesRequest.keep: a parse the service
+// answers without keeping the model, so it cannot evict a model the caller holds.
+const CapabilityParseSourcesKeep = "parse_sources_keep"
 
 // CapabilityRenderDocumentFileName names RenderDocumentResponse.file_name:
 // the file a rendered set writes the document to, which the other
@@ -396,9 +434,25 @@ const CapabilityUndeterminedValue = "undetermined_value"
 // and a coordinate transformation on their own Value arms rather than as unsupported nulls.
 const CapabilityCoordinateFrameValues = "coordinate_frame_values"
 
+// CapabilityRenderNodeShape names the capability of carrying a node's notation
+// shape on RenderNode, so a canvas draws notation without parsing a written form.
+const CapabilityRenderNodeShape = "render_node_shape"
+
+// CapabilityRenderViewRoles names the capability of RenderViewRequest's roles:
+// the actors and subjects cases have alike drawn as one node on request.
+const CapabilityRenderViewRoles = "render_view_roles"
+
 // CapabilityElementProperties names the GetElementProperties RPC, which reads
 // the metamodel properties of one element by their specification names.
 const CapabilityElementProperties = "element_properties"
+
+// CapabilityElementPropertiesImplied names the capability of honouring
+// GetElementPropertiesRequest.include_implied: the model read with its implied relationships included.
+const CapabilityElementPropertiesImplied = "element_properties_implied"
+
+// CapabilityUnitSystem names the capability of honouring unit_system on Evaluate, EvaluateCalc,
+// ExecuteAction and RunAnalysis: every computed quantity reported in the unit system the request names.
+const CapabilityUnitSystem = "unit_system"
 
 // capabilities is what this build supports, in report order. A capability is
 // only ever added: renaming or dropping one breaks clients that require it.
@@ -450,8 +504,10 @@ var capabilities = []string{
 	CapabilityRenderView,
 	CapabilityExportGraphs,
 	CapabilityImportData,
+	CapabilityImportDiagram,
 	CapabilityCompareResults,
 	CapabilityInstancePaths,
+	CapabilityInstanceFetch,
 	CapabilityCheck,
 	CapabilityConvertDocuments,
 	CapabilityConvertCompact,
@@ -459,7 +515,9 @@ var capabilities = []string{
 	CapabilityConvertLibraryStubs,
 	CapabilityConvertInheritedMembers,
 	CapabilityConvertCheckDiagnostics,
+	CapabilityConvertProjection,
 	CapabilityParseSourcesAffected,
+	CapabilityParseSourcesKeep,
 	CapabilityRenderDocumentFileName,
 	CapabilityOrderDependence,
 	CapabilityVerdictNotes,
@@ -472,6 +530,15 @@ var capabilities = []string{
 	CapabilitySymbolMemberDirection,
 	CapabilityCoordinateFrameValues,
 	CapabilityQueryResultView,
+	CapabilityRenderNodeShape,
+	CapabilityElementPropertiesImplied,
+	CapabilityGraphCutoffWarnings,
+	CapabilityUnitSystem,
+	CapabilitySymbolWrittenFacts,
+	CapabilitySymbolDerivedReads,
+	CapabilityImportDiagramStructure,
+	CapabilityRenderViewRoles,
+	CapabilityParseGraphFormats,
 }
 
 type capabilityAvailability struct {
@@ -556,6 +623,9 @@ type Service struct {
 	// records persists what the analysis of a model reported, for the next process
 	// that parses it (modelrecord.go); nil holds nothing across processes.
 	records *libs.Cache
+	// parseSource is the single seam to the parser (parsecache.go). Tests
+	// replace it to count the parses a request makes.
+	parseSource func(*source.SourceFile) parsedSource
 }
 
 // Option adjusts how NewService builds a service.
@@ -575,8 +645,8 @@ func ConfineFilesTo(dir string) Option {
 	return func(o *serviceOptions) { o.fileRoot, o.confined = dir, true }
 }
 
-// WithRecordCache has the service read a parsed model's analysis from cache when one is
-// recorded there, and record what it analyzes itself; a nil cache is none.
+// WithRecordCache has the service restore parsed trees and analysis from cache
+// when recorded there, and record what it parses; a nil cache is none.
 func WithRecordCache(cache *libs.Cache) Option {
 	return func(o *serviceOptions) { o.records = cache }
 }
@@ -688,7 +758,22 @@ func newService(cacheSize int, version string, opts []Option) (*Service, error) 
 		version:        version,
 		capabilities:   availability,
 		records:        options.records,
+		parseSource:    parseSourceFile,
 	}, nil
+}
+
+// Isolated is a service that answers as s does but holds its own models: its
+// cache, held objects and lineages are no other service's. It reads the library
+// index s holds, so only s is closed.
+func (s *Service) Isolated() (*Service, error) {
+	cache, err := NewCache(s.cache.maxSize)
+	if err != nil {
+		return nil, err
+	}
+	own := *s
+	own.cache = cache
+	own.lineages = newLineages(maxLineages)
+	return &own, nil
 }
 
 // Prewarm starts building the service's standard library index in the
@@ -887,7 +972,7 @@ func (s *Service) ParseFile(ctx context.Context, req *pb.ParseFileRequest) (*pb.
 	var err error
 	switch src := req.Source.(type) {
 	case *pb.ParseFileRequest_Content:
-		input, err = inlineInput("<content>", req.Language, src.Content)
+		input, err = s.inlineInput("<content>", req.Language, src.Content)
 	case *pb.ParseFileRequest_FilePath:
 		input, err = s.fileInput(src.FilePath)
 	default:
@@ -924,6 +1009,13 @@ func (s *Service) ParseSources(ctx context.Context, req *pb.ParseSourcesRequest)
 			return nil, err
 		}
 	}
+	// A service that predates the field would keep the model, which is exactly
+	// what a transient caller asked it not to do: refuse rather than evict.
+	if req.Keep != nil {
+		if err := s.requireCapability(CapabilityParseSourcesKeep); err != nil {
+			return nil, err
+		}
+	}
 
 	inputs := make([]sourceInput, 0, len(req.Documents))
 	named := make(map[string]int, len(req.Documents))
@@ -944,7 +1036,9 @@ func (s *Service) ParseSources(ctx context.Context, req *pb.ParseSourcesRequest)
 		inputs = append(inputs, input)
 	}
 
-	modelHash, model, err := s.parseModel(ctx, inputs, diag.ConformanceModeOf(req.StrictConformance), true)
+	keep := req.Keep == nil || req.GetKeep()
+	modelHash, model, err := s.parseModelKeeping(ctx, inputs, diag.ConformanceModeOf(req.StrictConformance),
+		true, keep)
 	if err != nil {
 		return nil, err
 	}
@@ -954,7 +1048,11 @@ func (s *Service) ParseSources(ctx context.Context, req *pb.ParseSourcesRequest)
 	}
 	var base *CachedModel
 	if req.BaseModelHash != "" {
-		base, _ = s.cache.Get(req.BaseModelHash)
+		if keep {
+			base, _ = s.cache.Get(req.BaseModelHash)
+		} else {
+			base, _ = s.cache.Peek(req.BaseModelHash)
+		}
 	}
 	resp := &pb.ParseSourcesResponse{
 		ModelHash:   modelHash,
@@ -981,7 +1079,7 @@ func (s *Service) documentInput(doc *pb.SourceDocument, position int) (sourceInp
 		if name == "" {
 			name = fmt.Sprintf("<content-%d>", position)
 		}
-		return inlineInput(name, doc.Language, src.Content)
+		return s.inlineInput(name, doc.Language, src.Content)
 	case *pb.SourceDocument_FilePath:
 		return s.fileInput(src.FilePath)
 	default:
@@ -990,19 +1088,44 @@ func (s *Service) documentInput(doc *pb.SourceDocument, position int) (sourceInp
 	}
 }
 
-// inlineInput is inline content as a document of the language named, SysML when
-// the request named none.
-func inlineInput(name, language, content string) (sourceInput, error) {
-	kind := source.KindSysML
+// inlineInput is inline content as a document of the language named, SysML when the request
+// named none. Content in a graph format (api-json, ttl) is read as the notation of its model.
+func (s *Service) inlineInput(name, language, content string) (sourceInput, error) {
 	switch language {
 	case "", "sysml":
+		return sourceInput{name: name, language: language, content: content, kind: source.KindSysML}, nil
 	case "kerml":
-		kind = source.KindKerML
+		return sourceInput{name: name, language: language, content: content, kind: source.KindKerML}, nil
+	case convert.FormatAPIJSON.String(), convert.FormatTurtle.String():
 	default:
 		return sourceInput{}, statusErrorf(connect.CodeInvalidArgument,
-			"language must be sysml or kerml, got %q", language)
+			"language must be sysml, kerml, api-json or ttl, got %q", language)
 	}
-	return sourceInput{name: name, language: language, content: content, kind: kind}, nil
+	if err := s.requireCapability(CapabilityParseGraphFormats); err != nil {
+		return sourceInput{}, err
+	}
+	from := convert.FormatAPIJSON
+	if language == convert.FormatTurtle.String() {
+		from = convert.FormatTurtle
+	}
+	var warnings []string
+	text, written, err := convert.ModelNotation(name, []byte(content), from, func(message string) {
+		warnings = append(warnings, message)
+	})
+	if err != nil {
+		return sourceInput{}, statusError(connect.CodeInvalidArgument, err.Error())
+	}
+	return sourceInput{
+		name: name, language: language, content: string(text), kind: notationKind(written), warnings: warnings,
+	}, nil
+}
+
+// notationKind is the grammar convert.ModelNotation named for the notation it wrote.
+func notationKind(language string) source.Kind {
+	if language == "kerml" {
+		return source.KindKerML
+	}
+	return source.KindSysML
 }
 
 // readNamedFile reads the file a request names by path: any path when the service
@@ -1027,22 +1150,28 @@ func (s *Service) namedFilePath(path string) string {
 	return path
 }
 
-// fileInput reads a document from the path the client named.
+// fileInput reads a document from the path the client named; a .json, .ttl or .turtle file is
+// read as the notation of the model it holds.
 func (s *Service) fileInput(path string) (sourceInput, error) {
 	data, err := s.readNamedFile(path)
 	if err != nil {
 		return sourceInput{}, err
 	}
+	if from, err := convert.FormatOfPath(path); err == nil && from == convert.FormatTurtle {
+		if err := s.requireCapability(CapabilityParseGraphFormats); err != nil {
+			return sourceInput{}, err
+		}
+	}
 	var warnings []string
-	text, converted, err := convert.ModelSource(path, data, func(message string) {
+	text, written, err := convert.ModelSource(path, data, func(message string) {
 		warnings = append(warnings, message)
 	})
 	if err != nil {
 		return sourceInput{}, statusError(connect.CodeInvalidArgument, err.Error())
 	}
 	kind := source.KindOf(path)
-	if converted {
-		kind = source.KindSysML
+	if written != "" {
+		kind = notationKind(written)
 	}
 	return sourceInput{
 		name: path, content: string(text), kind: kind, warnings: warnings,
@@ -1065,8 +1194,30 @@ func (s *Service) parseModel(ctx context.Context, inputs []sourceInput, mode dia
 	return s.parseModelKeeping(ctx, inputs, mode, incremental, true)
 }
 
-// parseModelKeeping is parseModel, caching the model only when keep is set: a
-// model staged on the way to another is not kept, so it evicts nothing.
+// modelHashOf is the cache key of the model of inputs under mode.
+func modelHashOf(mode diag.ConformanceMode, inputs []sourceInput) string {
+	key := newModelKey()
+	key.format("%s\x00%d", mode.String(), len(inputs))
+	for _, input := range inputs {
+		for _, field := range []string{input.name, input.language, input.content} {
+			key.field(field)
+		}
+		// A graph names no grammar in its language, so the one its notation was written in is keyed.
+		if input.language == convert.FormatAPIJSON.String() || input.language == convert.FormatTurtle.String() {
+			key.field(input.kind.String())
+		}
+		if len(input.warnings) > 0 {
+			key.format("\x00%d", len(input.warnings))
+			for _, warning := range input.warnings {
+				key.field(warning)
+			}
+		}
+	}
+	return key.sum()
+}
+
+// parseModelKeeping is parseModel, but when keep is unset it neither inserts
+// into the parsed-model cache nor looks up an entry there.
 func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, mode diag.ConformanceMode, incremental, keep bool) (string, *CachedModel, error) {
 	store := func(hash string, model *CachedModel) *CachedModel {
 		if !keep {
@@ -1081,21 +1232,14 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 	// different question in each mode, so one mode's diagnostics may not serve
 	// the other. Every field is length-delimited, so no document set can spell
 	// the key of another whose names or contents carry the delimiter.
-	key := newModelKey()
-	key.format("%s\x00%d", mode.String(), len(inputs))
-	for _, input := range inputs {
-		for _, field := range []string{input.name, input.language, input.content} {
-			key.field(field)
-		}
-		if len(input.warnings) > 0 {
-			key.format("\x00%d", len(input.warnings))
-			for _, warning := range input.warnings {
-				key.field(warning)
-			}
-		}
+	modelHash := modelHashOf(mode, inputs)
+	// A transient undo compares against the kept answer's analysis stamps;
+	// Peek reuses it without promoting the entry or inserting a new one.
+	lookup := s.cache.Get
+	if !keep {
+		lookup = s.cache.Peek
 	}
-	modelHash := key.sum()
-	if cached, ok := s.cache.Get(modelHash); ok {
+	if cached, ok := lookup(modelHash); ok {
 		return modelHash, cached, nil
 	}
 	// A done ctx stops the parse at its next document or analysis pass, as its
@@ -1104,8 +1248,8 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		return "", nil, err
 	}
 
-	// A document set parsed before is answered from its lineage: only what
-	// changed is parsed and analyzed again (lineage.go).
+	// A set parsed before is answered from its lineage: only changed documents
+	// are parsed again (lineage.go), which a restored set still primes.
 	if incremental {
 		model, ok, err := s.parseFromLineage(ctx, inputs, mode)
 		if err != nil {
@@ -1114,6 +1258,14 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		if ok {
 			return modelHash, store(modelHash, model), nil
 		}
+	}
+
+	// Records another process wrote answer a set the lineage did not, without a
+	// parse and without running the passes; a miss falls through.
+	if model, ok, err := s.restoreFromDisk(ctx, inputs, mode, modelHash); err != nil {
+		return "", nil, err
+	} else if ok {
+		return modelHash, store(modelHash, model), nil
 	}
 
 	// Take an index carrying the standard library, which type resolution needs:
@@ -1128,15 +1280,14 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		if err := ctx.Err(); err != nil {
 			return "", nil, err
 		}
-		srcFile := source.NewWithKind(input.name, []byte(input.content), input.kind)
-		p := parser.New(srcFile)
-		root := p.ParseFile()
-		idx.AddDocumentWithKind(input.name, root, input.kind)
-		if len(p.Diagnostics) > 0 {
+		// A document whose bytes a record holds is decoded here, so an edit
+		// to one document in a set parses only that one (parsecache.go).
+		doc, _ := s.parseDocument(input)
+		idx.AddDocumentWithKind(input.name, doc.Root, input.kind)
+		if len(doc.ParseDiags) > 0 {
 			parsedClean = false
 		}
-		documents = append(documents, newCachedDocument(root, srcFile, p.Diagnostics,
-			parser.AsDiagnostics(p.Diagnostics, p.Warnings), input.warnings))
+		documents = append(documents, doc)
 	}
 
 	// Registers what a wildcard import re-exports, so a qualified name reaches a
@@ -1154,22 +1305,30 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 		for i, input := range inputs {
 			names[i] = input.name
 		}
-		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers()}
+		// The documents' text goes with the batch: a document's prose bodies are
+		// planned from it, and without it every such body is an error.
+		batch := &passes.Batch{
+			Documents: names, Gathers: passes.NewGathers(), Record: s.records != nil,
+			Source: documentSourceText(documents, library),
+		}
 		passes.PrepareBatch(idx, batch)
-		if !s.analysisFromRecord(modelHash, idx, documents) {
+		if _, ok := s.analysisFromRecord(modelHash, idx, documents); !ok {
+			reads := make(map[string]*resolve.Reads, len(documents))
 			for i, doc := range documents {
 				if err := ctx.Err(); err != nil {
 					return "", nil, err
 				}
-				doc.Unfiltered, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
-					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx}, batch)
+				var runReads *resolve.Reads
+				doc.Unfiltered, runReads, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
+					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx, ModelHygiene: true, UnusedDefinitions: true, RedefinitionsOutsideInheritance: true}, batch)
+				reads[inputs[i].name] = runReads
 			}
 			// An analysis its context stopped between passes holds part of a report,
 			// which is neither recorded nor answered.
 			if err := ctx.Err(); err != nil {
 				return "", nil, err
 			}
-			s.recordAnalysis(modelHash, idx, documents)
+			s.recordAnalysis(modelHash, idx, documents, reads)
 		}
 		for _, doc := range documents {
 			doc.Diagnostics = passes.WithoutLints(doc.Unfiltered, nil, nil)
@@ -1178,7 +1337,7 @@ func (s *Service) parseModelKeeping(ctx context.Context, inputs []sourceInput, m
 
 	// A parse racing another of the same model keeps the entry already cached,
 	// so the objects held on it stay reachable under the hash.
-	model := &CachedModel{Documents: documents, Index: idx, Library: library, Mode: mode, Findings: checkws.DuplicateLibraries(idx)}
+	model := &CachedModel{Documents: documents, Index: idx, Library: library, Mode: mode, Findings: modelFindings(idx, documents)}
 	return modelHash, store(modelHash, model), nil
 }
 
@@ -1191,28 +1350,99 @@ func (s *Service) GetSymbol(ctx context.Context, req *pb.GetSymbolRequest) (*pb.
 		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
 	}
 
+	for _, name := range req.Properties {
+		if strings.TrimSpace(name) == "" {
+			return nil, statusError(connect.CodeInvalidArgument, "a property name is empty")
+		}
+	}
+	derived := s.capabilities.has(CapabilitySymbolDerivedReads)
+	var reader *elementReader
+	if derived && len(req.Properties) > 0 {
+		reader = cached.elementReader()
+		if req.IncludeImplied && s.capabilities.has(CapabilityElementPropertiesImplied) {
+			reader = cached.impliedElementReader()
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
 	syms := s.lookupSymbol(cached, req)
+	// An element that is no member of any scope is held by its id alone, which a name does not read.
+	byIDAlone := len(syms) == 0 && derived && !s.looksUpSymbolByName(req)
+	heldByID := false
+	if byIDAlone {
+		if reader == nil {
+			reader = cached.elementReader()
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
+		if reader.idsRefusal == nil {
+			if sym, ok := reader.ids.Symbol(req.SymbolId); ok {
+				syms, heldByID = []*symbols.Symbol{sym}, true
+			}
+		}
+	}
 	if len(syms) == 0 {
-		return &pb.SymbolResponse{
-			Error: fmt.Sprintf("symbol not found: %s", req.SymbolId),
-		}, nil
+		return s.symbolNotFound(cached, req, reader, byIDAlone), nil
 	}
 
 	opts := symbolfacts.Options{IncludeLibraryMembers: req.IncludeLibraryMembers}
 	if req.MemberOf != "" && s.capabilities.has(CapabilitySymbolMemberDirection) {
 		owners := cached.LookupElementID(req.MemberOf)
 		if len(owners) == 0 {
-			return &pb.SymbolResponse{
-				Error: fmt.Sprintf("symbol not found: %s", req.MemberOf),
-			}, nil
+			return unknownSymbolID(cached, req.MemberOf), nil
 		}
 		opts.MemberOf = owners[0]
 	}
+	opts.AllSupertypes = derived && req.AllSupertypes
 
 	// Convert first match to proto
-	return &pb.SymbolResponse{
-		Symbol: s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts),
-	}, nil
+	info := s.symbolToProtoWith(syms[0], cached.SymbolContext(), opts)
+	resp := &pb.SymbolResponse{Symbol: info}
+	if reader != nil {
+		reader.completeSymbol(info, syms[0], req, heldByID && !slices.Contains(cached.LookupSymbol(info.Id), syms[0]), heldByID)
+		resp.ExcludedDocuments = reader.exclusions
+	}
+	return resp, nil
+}
+
+// symbolNotFound answers a GetSymbol that read no symbol: the library element the
+// reader holds under the id alone when there is one, else why nothing is read.
+func (s *Service) symbolNotFound(cached *CachedModel, req *pb.GetSymbolRequest, reader *elementReader, byIDAlone bool) *pb.SymbolResponse {
+	if req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID && s.capabilities.has(CapabilitySymbolLookupKind) {
+		if err := cached.UnrecordedID(req.SymbolId); err != nil {
+			return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}
+		}
+	}
+	if byIDAlone && reader.idsRefusal == nil {
+		if info := reader.libraryElementSymbol(req.SymbolId, req.Properties, s.looksUpSymbolByID(req)); info != nil {
+			return &pb.SymbolResponse{Symbol: s.filterSymbolInfo(info), ExcludedDocuments: reader.exclusions}
+		}
+	}
+	return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %s", req.SymbolId)}
+}
+
+// unknownSymbolID answers an id that reads no symbol, with why when the model records it.
+func unknownSymbolID(cached *CachedModel, id string) *pb.SymbolResponse {
+	if err := cached.UnrecordedID(id); err != nil {
+		return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)}
+	}
+	return &pb.SymbolResponse{Error: fmt.Sprintf("symbol not found: %s", id)}
+}
+
+// completeSymbol fills what the reader knows of sym into info: the properties asked for,
+// and the id and owner of one held by the reader's id alone (unread: no id of its own reads it).
+func (r *elementReader) completeSymbol(info *pb.SymbolInfo, sym *symbols.Symbol, req *pb.GetSymbolRequest, unread, heldByID bool) {
+	if info.Id == "" || unread {
+		info.Id = req.SymbolId
+	}
+	if heldByID && info.OwnerId == "" {
+		info.OwnerId = r.ownerID(sym)
+	}
+	if len(req.Properties) > 0 {
+		info.Properties = r.symbolProperties(sym, info.Id, req.Properties)
+	}
 }
 
 // GetDiagnostics retrieves all diagnostics for a parsed model (parser + semantic passes)
@@ -1331,6 +1561,10 @@ func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.Ev
 			return nil, err
 		}
 	}
+	unitSystem, err := s.unitSystemOf(req.UnitSystem)
+	if err != nil {
+		return nil, err
+	}
 
 	// Lookup cached model
 	cached, ok := s.cache.Get(req.ModelHash)
@@ -1397,6 +1631,7 @@ func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.Ev
 
 	runtimeCtx, release := s.newRuntime(ctx, cached)
 	defer release()
+	reportIn(runtimeCtx, unitSystem)
 
 	var self *runtime.Instance
 	if subject != nil {
@@ -1413,17 +1648,46 @@ func (s *Service) Evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.Ev
 	// resolved of the model, not what it memoized about the expression's nodes.
 	evalCtx := runtime.NewEvalContextIn(runtimeCtx, scope, self)
 	var result runtime.Value
-	var err error
 	runtimeCtx.Resolver().Scratch(astcodec.Reachable(exprNode), func() { result, err = evalCtx.Eval(exprNode) })
 	if err != nil {
 		return &pb.EvaluateResponse{
-			Error: fmt.Sprintf("evaluation failed: %v", err),
+			Error:      fmt.Sprintf("evaluation failed: %v", err),
+			UnitSystem: string(unitSystem),
 		}, nil
 	}
 
 	return &pb.EvaluateResponse{
-		Result: s.valueToProto(runtimeCtx, result, cached),
+		Result:     s.valueToProto(runtimeCtx, result, cached),
+		UnitSystem: string(unitSystem),
 	}, nil
+}
+
+// unitSystemOf reads a request's unit_system field. Empty is no system; anything else
+// needs the unit-system capability and must name a system.
+func (s *Service) unitSystemOf(name string) (semantics.UnitSystem, error) {
+	if name == "" {
+		return semantics.UnitSystemNone, nil
+	}
+	if err := s.requireCapability(CapabilityUnitSystem); err != nil {
+		return semantics.UnitSystemNone, err
+	}
+	system, err := semantics.ParseUnitSystem(name)
+	if err != nil {
+		return semantics.UnitSystemNone, statusErrorf(connect.CodeInvalidArgument, "%v", err)
+	}
+	if system == semantics.UnitSystemNone {
+		return semantics.UnitSystemNone, statusErrorf(connect.CodeInvalidArgument, "unknown unit system %q: expected %s or %s", name, semantics.UnitSystemSI, semantics.UnitSystemUSCustomary)
+	}
+	return system, nil
+}
+
+// reportIn has rt report computed quantities in system, which unitSystemOf read, and
+// returns what restores the system rt reported in before.
+func reportIn(rt *runtime.Context, system semantics.UnitSystem) func() {
+	was := rt.UnitSystem()
+	// Both are systems a context was already given or unitSystemOf parsed.
+	_ = rt.SetUnitSystem(system)
+	return func() { _ = rt.SetUnitSystem(was) }
 }
 
 // evalScope is the namespace a subject's features are named in: its own scope,
@@ -1450,6 +1714,10 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
 	}
 
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	// Lookup symbol
 	syms := cached.LookupSymbol(req.SymbolId)
 	if len(syms) == 0 {
@@ -1465,19 +1733,35 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 	defer held.lock(ctx)()
 	runtimeCtx := held.rt
 
+	// A caller that goes away raises the runtime's interrupt, so no further object is made.
+	var gone atomic.Bool
+	defer context.AfterFunc(ctx, func() { gone.Store(true) })()
+	runtimeCtx.SetInterrupt(&gone)
+	defer runtimeCtx.SetInterrupt(nil)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+
 	// Serializing the graph materializes the objects under the root, so it is
 	// part of the creation: past the held-objects bound, none of them stays.
 	var graph protoconv.InstanceGraph
-	inst, err := runtimeCtx.InstantiateRead(sym, func(inst *runtime.Instance) error {
+	inst, err := runtimeCtx.InstantiateWhole(sym, func(inst *runtime.Instance) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		graph = s.instanceGraphToProto(runtimeCtx, inst, cached)
 		for _, err := range graph.Errors {
 			if errors.Is(err, runtime.ErrInstanceLimitExceeded) {
 				return err
 			}
 		}
-		return nil
+		// A context done by now fails the read, which abandons the objects just made.
+		return ctx.Err()
 	})
 	if err != nil {
+		if stopped := ctx.Err(); stopped != nil {
+			return nil, stopped
+		}
 		if status := held.exhausted(err); status != nil {
 			return nil, status
 		}
@@ -1487,15 +1771,33 @@ func (s *Service) Instantiate(ctx context.Context, req *pb.InstantiateRequest) (
 	}
 	held.hold(sym, inst)
 
+	// A graph cut short says so: the response then names ids it does not hold.
+	diagnostics := RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached)
+	if s.capabilities.has(CapabilityGraphCutoffWarnings) {
+		diagnostics = append(diagnostics, graph.CutoffDiagnostics(nil)...)
+	}
 	return &pb.InstantiateResponse{
 		Instance:    graph.Root,
 		Instances:   graph.All,
-		Diagnostics: RunNoteDiagnosticsToProto(runtimeCtx.StartFailureNotes(inst), cached),
+		Diagnostics: diagnostics,
 	}, nil
 }
 
 // ExecuteAction executes an action definition
 func (s *Service) ExecuteAction(ctx context.Context, req *pb.ExecuteActionRequest) (*pb.ExecuteActionResponse, error) {
+	unitSystem, err := s.unitSystemOf(req.UnitSystem)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := s.executeAction(ctx, req, unitSystem)
+	if resp != nil {
+		resp.UnitSystem = string(unitSystem)
+	}
+	return resp, err
+}
+
+// executeAction answers ExecuteAction, reporting computed quantities in unitSystem.
+func (s *Service) executeAction(ctx context.Context, req *pb.ExecuteActionRequest, unitSystem semantics.UnitSystem) (*pb.ExecuteActionResponse, error) {
 	schedule, err := s.schedulePolicy(req.Schedule)
 	if err != nil {
 		return nil, err
@@ -1542,6 +1844,7 @@ func (s *Service) ExecuteAction(ctx context.Context, req *pb.ExecuteActionReques
 
 	runtimeCtx, release := s.newRuntime(ctx, cached)
 	defer release()
+	reportIn(runtimeCtx, unitSystem)
 	opts.apply(runtimeCtx)
 	var traceRecorder *runtime.TraceRecorder
 	if req.Trace {
@@ -1560,7 +1863,7 @@ func (s *Service) ExecuteAction(ctx context.Context, req *pb.ExecuteActionReques
 			if err := s.requireValueCapabilities(pv); err != nil {
 				return nil, nil, err
 			}
-			val, cerr := protoconv.ProtoToRuntimeValueWith(ctx, pv, cached.Index, ctx.Semantics(), cached.SymbolContext())
+			val, cerr := cached.protoToRuntimeValue(ctx, pv, ctx.Semantics())
 			if cerr != nil {
 				return nil, &pb.ExecuteActionResponse{
 					Error: fmt.Sprintf("input %q could not be read: %v", name, cerr),
@@ -1579,6 +1882,7 @@ func (s *Service) ExecuteAction(ctx context.Context, req *pb.ExecuteActionReques
 		// Inputs are read and the performer made again on each run's own context,
 		// so an object among them belongs to the run that binds it.
 		x, err := s.exploreWith(ctx, req.ActionSymbolId, schedule, analysis.Auto(), cached, opts, func(rt *runtime.Context) (runtime.Outcome, error) {
+			reportIn(rt, unitSystem)
 			inputs, resp, err := readInputs(rt)
 			if err != nil {
 				return runtime.Outcome{}, err
@@ -1903,6 +2207,17 @@ func resolveEvent(lookup func(string) []*symbols.Symbol, action *symbols.Symbol,
 		}
 	}
 	return nil
+}
+
+// looksUpSymbolByName reports whether the request reads its symbol as a qualified name alone, which no element id
+// answers; one stating no kind reads a name first and then an id, with resolve_name or without.
+func (s *Service) looksUpSymbolByName(req *pb.GetSymbolRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_QUALIFIED_NAME
+}
+
+// looksUpSymbolByID reports whether req reads its symbol_id as an element id alone.
+func (s *Service) looksUpSymbolByID(req *pb.GetSymbolRequest) bool {
+	return s.capabilities.has(CapabilitySymbolLookupKind) && req.Lookup == pb.LookupKind_LOOKUP_KIND_ELEMENT_ID
 }
 
 // lookupSymbol finds what a GetSymbol request names, as the kind it states or name first.

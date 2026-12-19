@@ -39,7 +39,7 @@ package SendSameNameDistinct {
 		private import Beta::*;
 
 		port p : ~PingPort;
-		attribute accepted : Integer = 0;
+		attribute tally : Integer = 0;
 
 		exhibit state duty {
 			entry; then standingBy;
@@ -48,7 +48,7 @@ package SendSameNameDistinct {
 
 			state working {
 				entry action count {
-					assign accepted := accepted + 1;
+					assign tally := tally + 1;
 				}
 			}
 

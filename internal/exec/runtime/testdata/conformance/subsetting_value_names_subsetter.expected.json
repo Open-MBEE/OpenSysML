@@ -1,0 +1,20 @@
+{
+  "type": "instance",
+  "instantiate": "test::system",
+  "slots": {
+    "components": {"type": "Sequence", "elements": [{"type": "Instance"}]},
+    "myComponent": {"type": "Instance"},
+    "members": {"type": "Sequence", "elements": [{"type": "Instance"}, {"type": "Instance"}]},
+    "extra": {"type": "Instance"},
+    "chosen": {"type": "Sequence", "elements": [{"type": "Instance"}]},
+    "sel": {"type": "Instance"}
+  },
+  "identical": [
+    ["components.1", "myComponent"],
+    ["members.1", "x"],
+    ["members.2", "extra"],
+    ["chosen.1", "y"],
+    ["sel", "y"]
+  ],
+  "materialization": {}
+}

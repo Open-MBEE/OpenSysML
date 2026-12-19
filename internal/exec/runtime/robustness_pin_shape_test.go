@@ -103,7 +103,7 @@ func testPinShapeUndeterminedSurvives(t *testing.T) {
 
 func testPinShapeToolInputSendsElement(t *testing.T) {
 	one := sequenceOf([]Value{integerValue(7)})
-	sent, err := toolInput("probe", &symbols.Symbol{Name: "xs"}, one)
+	sent, err := (*Context)(nil).toolInput("probe", &symbols.Symbol{Name: "xs"}, one)
 	if err != nil {
 		t.Fatalf("one-element input: %v", err)
 	}
@@ -111,7 +111,7 @@ func testPinShapeToolInputSendsElement(t *testing.T) {
 		t.Fatalf("a parameter holding [7] sends %+v, want the scalar 7", sent)
 	}
 	two := sequenceOf([]Value{integerValue(7), integerValue(8)})
-	sent, err = toolInput("probe", &symbols.Symbol{Name: "xs"}, two)
+	sent, err = (*Context)(nil).toolInput("probe", &symbols.Symbol{Name: "xs"}, two)
 	if err != nil {
 		t.Fatalf("two-element input: %v", err)
 	}

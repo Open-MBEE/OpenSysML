@@ -300,7 +300,11 @@ func (ctx *Context) vectorResult(name string, axes []Value) (Value, error) {
 	if !withUnit {
 		return ctx.vectorValue(num)
 	}
-	return ctx.vectorQuantityValue(num, units)
+	val, err := ctx.vectorQuantityValue(num, units)
+	if err == nil {
+		val.VectorQuantity().Computed = true
+	}
+	return val, err
 }
 
 // checkedNumeric screens a computed numeric value, so an arithmetic result that

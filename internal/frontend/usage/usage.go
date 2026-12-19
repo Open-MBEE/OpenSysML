@@ -29,14 +29,45 @@ type Doc struct {
 	Options []OptionGroup
 	// Sections are the blocks printed after the options, in order.
 	Sections []Section
+	// Topics divide the help into the parts the short help lists and prints one
+	// at a time. Empty, the terminal help is always the whole of it.
+	Topics []Topic
+	// Common are the flags the short help lists, each with a one-line description.
+	Common []Brief
 	// SeeAlso names related pages as "name(section)", plus any URLs.
 	SeeAlso []string
+}
+
+// Topic is one part of the help a reader can ask for by name.
+type Topic struct {
+	// Name is what the reader writes: "check", "render".
+	Name string
+	// Summary says in one line what the topic covers.
+	Summary string
+	// Also are the parts of the summary that stand on one flag each.
+	Also []Aspect
+}
+
+// Aspect is a part of a topic's summary, said only while its flag is documented.
+type Aspect struct {
+	Flag string
+	Text string
+}
+
+// Brief is a flag as the short help lists it.
+type Brief struct {
+	// Name is the flag as declared, without its dash.
+	Name string
+	// Text is the one-line description, short enough not to wrap.
+	Text string
 }
 
 // OptionGroup is one titled block of the option list.
 type OptionGroup struct {
 	// Title heads the block: "Checking a model", "General".
-	Title   string
+	Title string
+	// Topic names the topic the block is printed under.
+	Topic   string
 	Options []Option
 }
 
@@ -57,6 +88,8 @@ type Option struct {
 type Section struct {
 	// Title heads the block: "Examples", "Conversion".
 	Title string
+	// Topic names the topic the block is printed under.
+	Topic string
 	// Lead is the prose introducing what the block lists.
 	Lead []string
 	// Examples are commands with the comment explaining each.
@@ -136,6 +169,84 @@ func (d Doc) CheckOptions(fs *flag.FlagSet) error {
 		}
 	})
 	return err
+}
+
+// CheckTopics reports a block of the terminal help no topic prints, a topic
+// that prints nothing or is named twice, and a common flag no group documents.
+func (d Doc) CheckTopics() error {
+	if len(d.Topics) == 0 {
+		return nil
+	}
+	seen := map[string]bool{}
+	for _, t := range d.Topics {
+		if t.Name == "" || t.Name == AllTopics || seen[t.Name] {
+			return fmt.Errorf("topic %q is unnamed, reserved or declared twice", t.Name)
+		}
+		seen[t.Name] = true
+		if !d.hasTopic(t.Name) {
+			return fmt.Errorf("topic %q has no option group and no section", t.Name)
+		}
+	}
+	for _, g := range d.Options {
+		if !seen[g.Topic] {
+			return fmt.Errorf("option group %q is under no declared topic", g.Title)
+		}
+	}
+	for _, sec := range d.Sections {
+		if !sec.ManOnly && !sec.BeforeOptions && !seen[sec.Topic] {
+			return fmt.Errorf("section %q is under no declared topic", sec.Title)
+		}
+	}
+	for _, b := range d.Common {
+		if _, ok := d.option(b.Name); !ok {
+			return fmt.Errorf("common option -%s is in no option group", b.Name)
+		}
+	}
+	return nil
+}
+
+// hasTopic reports whether the terminal help prints anything under the topic.
+func (d Doc) hasTopic(name string) bool {
+	for _, g := range d.Options {
+		if g.Topic == name {
+			return true
+		}
+	}
+	for _, sec := range d.Sections {
+		if sec.Topic == name && !sec.ManOnly && !sec.BeforeOptions {
+			return true
+		}
+	}
+	return false
+}
+
+// Documents reports whether an option group lists the flag name.
+func (d Doc) Documents(name string) bool {
+	_, ok := d.option(name)
+	return ok
+}
+
+// summaryOf is the topic's summary with the parts whose flag d documents.
+func (d Doc) summaryOf(t Topic) string {
+	parts := []string{t.Summary}
+	for _, a := range t.Also {
+		if d.Documents(a.Flag) {
+			parts = append(parts, a.Text)
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// option finds the option list entry of the flag name.
+func (d Doc) option(name string) (Option, bool) {
+	for _, g := range d.Options {
+		for _, o := range g.Options {
+			if o.Name == name {
+				return o, true
+			}
+		}
+	}
+	return Option{}, false
 }
 
 // names lists the option's spellings, shorthand first: -e, -eval.

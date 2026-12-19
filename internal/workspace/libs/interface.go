@@ -19,7 +19,7 @@ import (
 // interfaceFormatVersion is the on-disk format version of an interface record.
 // Bump it whenever InterfaceRecord, symbols.DocumentRecord or
 // symbols.LibraryFacts changes shape or meaning.
-const interfaceFormatVersion = 26
+const interfaceFormatVersion = 32
 
 // ErrUnrecordable reports a document whose interface cannot be written without
 // its tree: a fact a reader needs has no name to restore it by. The document is
@@ -37,6 +37,10 @@ type InterfaceRecord struct {
 	Scope       *symbols.DocumentRecord
 	Diagnostics []diag.Diagnostic
 	Mode        diag.ConformanceMode // the diagnostics answer this mode's question
+	// UnusedDefinitions reports whether the diagnostics judged unused-definition.
+	UnusedDefinitions bool
+	// RedefinitionsOutsideInheritance reports whether they judged redefinition-outside-inheritance.
+	RedefinitionsOutsideInheritance bool
 	// Provenance is where the analysis got its answers (see Provenance); the
 	// record holds only where it is valid.
 	Provenance *Provenance
@@ -45,16 +49,24 @@ type InterfaceRecord struct {
 	Members []TopMember
 }
 
+// JudgedLints are the lints an analysis judges only where its caller asks, because judging
+// them costs every analysis: a record holds their findings only when it was written with them judged.
+type JudgedLints struct {
+	UnusedDefinitions               bool
+	RedefinitionsOutsideInheritance bool
+}
+
 // InterfaceKey derives the cache key of a document's interface record from its
 // name and content, the digest of the library it was analyzed against, the
-// conformance mode, the build and the record format version: a record written
+// conformance mode, the lints judged only on request, the build and the
+// record format version: a record written
 // under any other is never found. The name is part of the key because the
 // record names its document (two files of equal content are two documents).
-func (c *Cache) InterfaceKey(name string, content []byte, libraryDigest string, mode diag.ConformanceMode) string {
+func (c *Cache) InterfaceKey(name string, content []byte, libraryDigest string, mode diag.ConformanceMode, judged JudgedLints) string {
 	sum := sha256.Sum256(content)
 	nameSum := sha256.Sum256([]byte(name))
 	return hex.EncodeToString(sum[:]) + "-n" + hex.EncodeToString(nameSum[:8]) + "-l" + libraryDigest +
-		"-c" + strconv.Itoa(int(mode)) + "-b" + buildID() + "-i" + strconv.Itoa(interfaceFormatVersion)
+		"-c" + strconv.Itoa(int(mode)) + "-u" + strconv.FormatBool(judged.UnusedDefinitions) + "-r" + strconv.FormatBool(judged.RedefinitionsOutsideInheritance) + "-b" + buildID() + "-i" + strconv.Itoa(interfaceFormatVersion)
 }
 
 // LoadInterface returns the interface record stored under key, or (nil, false)
@@ -152,6 +164,20 @@ func (w *interfaceWriter) refs(of *symbols.Symbol, syms []*symbols.Symbol, what 
 	return out
 }
 
+// positions is ref over several targets keeping every position: zero for a nil one.
+func (w *interfaceWriter) positions(of *symbols.Symbol, syms []*symbols.Symbol, what string) []symbols.ElementRef {
+	if len(syms) == 0 {
+		return nil
+	}
+	out := make([]symbols.ElementRef, len(syms))
+	for i, sym := range syms {
+		if sym != nil {
+			out[i] = w.ref(of, sym, what)
+		}
+	}
+	return out
+}
+
 // facts states what sym's declaration yields, as its record carries it.
 func (w *interfaceWriter) facts(sym *symbols.Symbol) symbols.LibraryFacts {
 	m := w.model
@@ -171,6 +197,7 @@ func (w *interfaceWriter) facts(sym *symbols.Symbol) symbols.LibraryFacts {
 	}
 	if related := m.ConnectorRelatedFeaturesByEnd(sym); len(related) > 0 {
 		facts.RelatedFeatures = w.relatedFeatureRefs(sym, related)
+		facts.RelatedChains = w.relatedChainRefs(sym, related)
 	}
 	if paths := m.ConnectorEndFeaturePaths(sym); len(paths) > 0 {
 		facts.EndPaths = make([][]symbols.ElementRef, len(paths))
@@ -276,10 +303,13 @@ func (w *interfaceWriter) facts(sym *symbols.Symbol) symbols.LibraryFacts {
 		rf := symbols.RelationshipFacts{Kind: rel.Kind, Conjugated: rel.Conjugated}
 		rf.Echo = semantics.IncludeUseCaseEcho(rels, i)
 		rf.Chain = ast.IsFeatureChain(rel.Target)
-		if target := m.RelationshipTarget(sym, rel); target != nil {
+		target, path := m.RecordedRelationshipTarget(sym, rel)
+		if target != nil {
 			rf.Target = w.ref(sym, target, rel.Kind.String()+" target")
 		}
-		if path := m.ChainTargetPath(sym, rel.Kind, rel.Target); len(path) > 0 {
+		if rel.Kind == ast.RelChains {
+			rf.Path = w.positions(sym, path, "chains clause")
+		} else if len(path) > 0 {
 			rf.Path = w.refs(sym, path, rel.Kind.String()+" chain")
 		}
 		facts.Relationships = append(facts.Relationships, rf)
@@ -387,6 +417,10 @@ func declaredTraits(decl ast.Node) (ast.FeatureDirection, symbols.Modifiers) {
 		set(d.BindingExpr != nil, symbols.ModValued)
 		set(d.ValueIsDefault, symbols.ModDefault)
 		return ast.DirNone, mods
+	case *ast.Relationship:
+		// A satisfy's `by x` gives its subject parameter the value x.
+		set(d.Kind == ast.RelSubject && d.Target != nil, symbols.ModValued)
+		return ast.DirNone, mods
 	}
 	if oc, ok := ast.OwnedConstraintOf(decl); ok {
 		set(oc.Value != nil, symbols.ModValued)
@@ -395,10 +429,8 @@ func declaredTraits(decl ast.Node) (ast.FeatureDirection, symbols.Modifiers) {
 	return ast.DirNone, mods
 }
 
-// relatedFeatureRefs names a connector's related features by end position, zero
-// for an end referencing none. A record carries no chain Feature, so a chained end
-// names the feature its chain reaches; a recorded end with a symbol of its own
-// derives the chain Feature from its recorded reference subsetting instead.
+// relatedFeatureRefs names a connector's related features by end position, zero for an end referencing none; a
+// chained end (a connector's, a `then b.c;` or a `first a then b.c;` succession's) names the feature its chain reaches.
 func (w *interfaceWriter) relatedFeatureRefs(of *symbols.Symbol, related []*symbols.Symbol) []symbols.ElementRef {
 	out := make([]symbols.ElementRef, len(related))
 	for i, feature := range related {
@@ -411,6 +443,28 @@ func (w *interfaceWriter) relatedFeatureRefs(of *symbols.Symbol, related []*symb
 			}
 		}
 		out[i] = w.ref(of, feature, "related feature")
+	}
+	return out
+}
+
+// relatedChainRefs names the chain each chained end of a connector references as its chain Feature, by end
+// position: the features it is written as, zero from the first resolving to nothing. Nil when no end is chained.
+func (w *interfaceWriter) relatedChainRefs(of *symbols.Symbol, related []*symbols.Symbol) [][]symbols.ElementRef {
+	var out [][]symbols.ElementRef
+	for i, feature := range related {
+		if feature == nil || feature.Chain == nil {
+			continue
+		}
+		if out == nil {
+			out = make([][]symbols.ElementRef, len(related))
+		}
+		out[i] = make([]symbols.ElementRef, w.model.WrittenChainLength(feature))
+		chain, _ := w.model.ReflectiveElements(feature, "chainingFeature")
+		for j, link := range chain {
+			if j < len(out[i]) {
+				out[i][j] = w.ref(of, link, "related feature chain")
+			}
+		}
 	}
 	return out
 }

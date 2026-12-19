@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/catalog"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/reference"
 )
 
 const mcpCommand = "sysml-mcp"
@@ -73,7 +74,7 @@ func registerFlags(fs *flag.FlagSet) *options {
 	fs.BoolVar(&o.stdio, "stdio", false, "Serve over stdin/stdout (the default transport; accepted for hosts that name it; not with -http)")
 	fs.StringVar(&o.http, "http", "",
 		"Serve over Streamable HTTP at the path /mcp of this address instead of stdin/stdout, as host:port or a port alone, which binds loopback; "+
-			"every client shares the one workspace, runtime cache and set of REPL sessions. An address other machines reach is served only with a credential: a bearer token (-token-file, -token or "+mcp.TokenEnv+"), API keys (-api-keys) or both")
+			"every client shares the workspace, runtime cache and REPL sessions of its principal. An address other machines reach is served only with a credential: a bearer token (-token-file, -token or "+mcp.TokenEnv+"), API keys (-api-keys) or both")
 	fs.StringVar(&o.allowOrigin, "allow-origin", "",
 		"Origins, comma-separated as scheme://host[:port], granted cross-origin access to the HTTP transport (the CORS headers and preflight answer a browser needs); "+
 			"loopback origins and requests with no Origin header are admitted without a grant, any other origin is refused")
@@ -169,7 +170,8 @@ func doc() usage.Doc {
 					"Streamable HTTP transport, at the path /mcp, until it is told to " +
 					"stop with SIGINT or SIGTERM; stopping closes the sessions and " +
 					"waits up to -shutdown-timeout (30 seconds) for the connections to " +
-					"drain. The clients share one workspace and one runtime cache; " +
+					"drain. The clients of one principal share one workspace and one " +
+					"runtime cache, which no other principal reads; " +
 					"REPL sessions belong to the principal that opened them (see " +
 					"Scopes), so a session_* name opened by one client is the session " +
 					"every other client of the same principal sees under that name, " +
@@ -235,9 +237,8 @@ func doc() usage.Doc {
 					"address, outside the origin check and the token, for the probes " +
 					"a deployment makes: GET /health answers 200 as soon as the address " +
 					"is bound, naming the service and its version, and says the process " +
-					"is alive; GET /ready answers 503 while the workspace is being " +
-					"indexed and the runtime's standard library prepared, 200 once a " +
-					"client's first call would be answered in full, and 503 again while " +
+					"is alive; GET /ready answers 503 while the server is being " +
+					"built, 200 once it serves the protocol, and 503 again while " +
 					"a stopping server drains. A protocol request arriving before the " +
 					"server is ready is answered 503 with Retry-After rather than served " +
 					"partially. A request body over -max-body-bytes is refused with 413.",
@@ -255,7 +256,7 @@ func doc() usage.Doc {
 			},
 			Examples: []usage.Example{
 				usage.Ex("curl -s http://localhost:8765/health", "Ask whether the process is alive"),
-				usage.Ex("curl -s -o /dev/null -w '%{http_code}' http://localhost:8765/ready", "200 once the server is ready for its first call"),
+				usage.Ex("curl -s -o /dev/null -w '%{http_code}' http://localhost:8765/ready", "200 once the server serves the protocol"),
 				usage.Ex(usage.EnvName(envPrefix, "http")+"=0.0.0.0:8765 "+usage.EnvName(envPrefix, "token-file")+"=/run/secrets/mcp.token sysml-mcp", "Configure the transport from the environment"),
 			},
 		}, {
@@ -300,7 +301,10 @@ func doc() usage.Doc {
 					"line leaves it unset, as the Running as a service section says. " +
 					"The run bounds every binary reads are:",
 			},
-			Items:      usage.BudgetEnvironment(),
+			Items: append(usage.BudgetEnvironment(), usage.Item{
+				Label: reference.RemoteEnvVar,
+				Text:  "Set to 1 or true to let the reference_lookup and reference_search tools answer about a SysML v2 / KerML release other than the bundled one, downloading it by its tag from the pilot implementation repository on GitHub and caching it under the user cache directory. Unset, the tools use no network.",
+			}),
 			Paragraphs: []string{usage.LegacyPrefixNote, usage.BudgetScopeNote},
 		}, {
 			Title:   "Reporting bugs",

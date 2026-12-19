@@ -57,7 +57,7 @@ func runRender(files []string) error {
 	if err != nil {
 		return err
 	}
-	reportRenderNotices(rendering)
+	reportRenderNotices(rendering, form, options)
 	return writeArtifact(artifact, form)
 }
 
@@ -122,6 +122,9 @@ func runRenderAll(files []string) error {
 			writtenForm = rendering.Kind.MachineForm()
 		}
 		reportRenderNoticesFrom(rendering, info.Name)
+		for _, notice := range slices.Concat(rendering.LaneNotices(options), omissionNotices(rendering, writtenForm, options)) {
+			fmt.Fprintf(os.Stderr, "%s: note: %s\n", info.Name, notice)
+		}
 		artifact, err := rendering.WriteWith(writtenForm, options)
 		if err != nil {
 			if errors.Is(err, view.ErrWrongForm) {
@@ -212,6 +215,11 @@ func renderOptions(width int) (view.Options, error) {
 		return view.Options{}, err
 	}
 	options.Compartments = compartments
+	roles, err := rolesOption()
+	if err != nil {
+		return view.Options{}, err
+	}
+	options.Roles = roles
 	style, err := styleOption()
 	if err != nil {
 		return view.Options{}, err
@@ -279,6 +287,19 @@ func compartmentsOption() (view.Compartments, error) {
 		return "", fmt.Errorf("-render-compartments: %w", &view.UnknownCompartmentsError{Name: renderCompartments})
 	}
 	return compartments, nil
+}
+
+// rolesOption is the role drawing -render-roles names for the actors and subjects of cases, which must be
+// one there is; none named is the default, a node for each role of each case.
+func rolesOption() (view.Roles, error) {
+	if renderRoles == "" {
+		return "", nil
+	}
+	roles, ok := view.ParseRoles(renderRoles)
+	if !ok {
+		return "", fmt.Errorf("-render-roles: %w", &view.UnknownRolesError{Name: renderRoles})
+	}
+	return roles, nil
 }
 
 // loadRenderingModel loads and reports a model whose stdout is reserved for
@@ -413,15 +434,25 @@ func atStdoutTerminal() bool { return isTerminal(int(os.Stdout.Fd())) }
 // formList names the forms -render-form takes, as its help and errors spell them.
 func formList() string { return view.FormNames(view.ViewForms()) }
 
-// reportRenderNotices reports on stderr what the rendering says about itself: an
-// empty artifact, and every element it could not represent.
-func reportRenderNotices(rendering *view.Rendering) {
+// reportRenderNotices reports on stderr what the rendering says about itself: an empty
+// artifact, every element it could not represent, and the nodes form leaves undrawn.
+func reportRenderNotices(rendering *view.Rendering, form view.Form, options view.Options) {
 	if rendering.Empty() {
 		fmt.Fprintf(os.Stderr, "note: %s renders empty\n", rendering.View)
 	}
-	for _, notice := range rendering.Notices {
+	for _, notice := range slices.Concat(rendering.Notices, rendering.LaneNotices(options), omissionNotices(rendering, form, options)) {
 		fmt.Fprintf(os.Stderr, "note: %s\n", notice)
 	}
+}
+
+// omissionNotices are the notices of the nodes form leaves undrawn, each naming
+// the flag that draws them; none when every node is drawn.
+func omissionNotices(rendering *view.Rendering, form view.Form, options view.Options) []string {
+	notices := rendering.OmissionNotices(form, options)
+	for i, notice := range notices {
+		notices[i] = notice + "; -render-unplaced strip draws them"
+	}
+	return notices
 }
 
 func reportRenderNoticesFrom(rendering *view.Rendering, name string) {

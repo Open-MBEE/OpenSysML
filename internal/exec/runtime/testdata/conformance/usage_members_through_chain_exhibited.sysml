@@ -15,7 +15,7 @@ package test {
 	part def Bench {
 		part p : P;
 		part q : Q;
-		attribute exhibitedEntry = p.sm.e;
+		ref exhibitedEntry = p.sm.e;
 		attribute declaredEntryK = q.sm.e.k;
 	}
 }

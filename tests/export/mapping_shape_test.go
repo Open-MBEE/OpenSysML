@@ -42,6 +42,7 @@ func mappingShapeAgreesWithForwardMapping() corpusCheck {
 }
 
 func TestMappingShapeAgreesWithForwardMappingForNestedExpressionBodies(t *testing.T) {
+	t.Parallel()
 	const nestedExpressionBody = `package Edge {
     attribute def Real;
     calc def Nested {

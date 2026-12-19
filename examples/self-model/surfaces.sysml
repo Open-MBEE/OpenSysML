@@ -84,8 +84,8 @@ package OpenSysMLSurfaces {
         attribute :>> goPackage = "api/proto";
         attribute schemaFile : String = "api/proto/sysml.proto";
         attribute service : String = "SysMLService";
-        attribute rpcCount : Integer = 33;
-        attribute rpcs : String = "GetServerInfo, ParseFile, ParseSources, GetSymbol, GetDiagnostics, Evaluate, Instantiate, InstancePaths, ExecuteAction, ExecuteState, Convert, Migrate, ApplyEdits, VerifyConstraint, VerifyRequirement, VerifySatisfaction, ValidateInstance, EvaluateCalc, RunAnalysis, CheckBehavior, RunSweep, RunRuns, SelfCheck, RecordRun, ListEngines, Query, GetElementProperties, RunDocumentQuery, RenderDocument, RenderView, ExportGraphs, ImportData, CompareResults";
+        attribute rpcCount : Integer = 35;
+        attribute rpcs : String = "GetServerInfo, ParseFile, ParseSources, GetSymbol, GetDiagnostics, Evaluate, Instantiate, InstancePaths, GetInstance, ExecuteAction, ExecuteState, Convert, Migrate, ApplyEdits, VerifyConstraint, VerifyRequirement, VerifySatisfaction, ValidateInstance, EvaluateCalc, RunAnalysis, CheckBehavior, RunSweep, RunRuns, SelfCheck, RecordRun, ListEngines, Query, GetElementProperties, RunDocumentQuery, RenderDocument, RenderView, ExportGraphs, ImportData, ImportDiagram, CompareResults";
         attribute generatedGo : String = "api/proto/sysml.pb.go, api/proto/sysml_grpc.pb.go, api/proto/protoconnect/sysml.connect.go";
         attribute generator : String = "buf";
     }
@@ -259,6 +259,16 @@ package OpenSysMLSurfaces {
         attribute :>> generatedStubs = "client/java/opensysml-client/pom.xml";
         attribute :>> connectionCode = "client/java/opensysml-client/src/main/java/org/openmbee/opensysml/ConnectionOptions.java";
         attribute :>> tokenOption = "token";
+    }
+
+    // Asynchronous over gRPC by default or Connect with protobuf or JSON bodies,
+    // referenced from a checkout; the buf-generated messages are committed.
+    part def DotnetClient :> Client {
+        attribute :>> goPackage = "client/dotnet";
+        attribute :>> implementationLanguage = "csharp";
+        attribute :>> generatedStubs = "client/dotnet/src/OpenMBEE.OpenSysML/Wire";
+        attribute :>> connectionCode = "client/dotnet/src/OpenMBEE.OpenSysML/ConnectionOptions.cs";
+        attribute :>> tokenOption = "Token";
     }
 
     part def JuliaClient :> Client {
@@ -538,7 +548,7 @@ package OpenSysMLSurfaces {
     part def DocumentPlanner :> CodeUnit {
         attribute :>> goPackage = "internal/ir/docplan";
         attribute libraryFile : String =
-            "internal/workspace/libs/stdlib/OpenSysML Libraries/DocumentQueries.sysml";
+            "OpenSysML Libraries/DocumentQueries.sysml";
         attribute immutablePlans : Boolean = true;
         attribute contentKinds : String = "section, paragraph, table, list, definitions, formula, diagram, image";
         attribute runKinds : String = "span, link, ref";
@@ -969,6 +979,7 @@ package OpenSysMLSurfaces {
         part node : NodeClient;
         part rust : RustClient;
         part java : JavaClient;
+        part dotnet : DotnetClient;
         part julia : JuliaClient;
         part matlab : MatlabClient;
         part vscode : VsCodeExtension;
@@ -1029,6 +1040,7 @@ package OpenSysMLSurfaces {
         connection nodeCalls : ArtifactChannel connect node.service to service.pipeline;
         connection rustCalls : ArtifactChannel connect rust.service to service.pipeline;
         connection javaCalls : ArtifactChannel connect java.service to service.pipeline;
+        connection dotnetCalls : ArtifactChannel connect dotnet.service to service.pipeline;
         connection juliaCalls : ArtifactChannel connect julia.service to service.pipeline;
         connection matlabCalls : ArtifactChannel connect matlab.service to service.pipeline;
         connection editorSpeaksLsp : ArtifactChannel connect vscode.languageClient to lsp.pipeline;

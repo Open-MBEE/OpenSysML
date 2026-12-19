@@ -79,14 +79,6 @@ func Replay(
 	if err := stop.Err(); err != nil {
 		return nil, err
 	}
-	var property *CheckProperty
-	if w.Property != "" {
-		at := slices.IndexFunc(props, func(p CheckProperty) bool { return p.Name == w.Property })
-		if at < 0 {
-			return nil, &ReplayDisagreement{Reason: "the witness names a property the replay was not given: " + w.Property, Witness: w.Trace}
-		}
-		property = &props[at]
-	}
 	ctx, err := fresh()
 	if err != nil {
 		return nil, err
@@ -109,6 +101,15 @@ func Replay(
 		return nil, err
 	}
 	r.Inv = run.inv
+	var property *CheckProperty
+	if w.Property != "" {
+		props = slices.Concat(assertedProperties(run.inv), props)
+		at := slices.IndexFunc(props, func(p CheckProperty) bool { return p.Name == w.Property })
+		if at < 0 {
+			return r, &ReplayDisagreement{Reason: "the witness names a property the replay was not given: " + w.Property, Witness: w.Trace}
+		}
+		property = &props[at]
+	}
 	for {
 		if err := stop.Err(); err != nil {
 			return r, err

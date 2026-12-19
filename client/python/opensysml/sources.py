@@ -20,7 +20,21 @@ from typing import Iterable, List, Optional, Tuple, Union
 from opensysml.proto import sysml_pb2
 
 #: Languages inline content may be declared in.
-LANGUAGES = ("sysml", "kerml")
+LANGUAGES = ("sysml", "kerml", "api-json", "ttl")
+
+#: The languages of ``LANGUAGES`` that are a graph of the model rather than its
+#: notation: the Systems Modeling API's JSON element form and RDF Turtle.
+GRAPH_LANGUAGES = ("api-json", "ttl")
+
+
+def language_error() -> ValueError:
+    """The refusal of a language inline content cannot be declared in."""
+    return ValueError("language must be 'sysml', 'kerml', 'api-json' or 'ttl'")
+
+
+def is_graph_path(path: str) -> bool:
+    """Whether the service reads the file at ``path`` as a Turtle graph."""
+    return os.path.splitext(path)[1].lower() in (".ttl", ".turtle")
 
 
 @dataclass(frozen=True)
@@ -37,9 +51,10 @@ class SourceDocument:
         name (str): What diagnostics call inline content and what the model
             indexes it under; two documents of one model may not share a name.
             A file is named by its path, so this is empty for one.
-        language (str, optional): Notation of inline content, ``"sysml"`` (the
-            default when None) or ``"kerml"``. Needs the ``inline_language``
-            capability when set.
+        language (str, optional): Language of inline content: ``"sysml"`` (the
+            default when None) or ``"kerml"`` notation, or a graph of the model
+            as ``"api-json"`` or ``"ttl"``. Needs the ``inline_language``
+            capability when set, and ``parse_graph_formats`` for a graph.
     """
 
     path: Optional[str] = None
@@ -77,15 +92,16 @@ class SourceDocument:
                     "inline content needs a name; diagnostics report it under that name"
                 )
             if self.language is not None and self.language not in LANGUAGES:
-                raise ValueError("language must be 'sysml' or 'kerml'")
+                raise language_error()
 
     @classmethod
     def file(cls, path: "Union[str, os.PathLike[str]]") -> "SourceDocument":
         """A file the service reads, named by its path.
 
         Args:
-            path (str or os.PathLike): Path to the .sysml or .kerml file, on the
-                machine the service runs on
+            path (str or os.PathLike): Path to the .sysml, .kerml, .json
+                (API JSON), .ttl or .turtle file, on the machine the service
+                runs on
         """
         return cls(path=os.fspath(path))
 
@@ -99,10 +115,19 @@ class SourceDocument:
             name (str): Name diagnostics report the content under, such as
                 ``"lib.sysml"``
             content (str): The model source
-            language (str, optional): ``"sysml"`` or ``"kerml"``; SysML when
-                omitted
+            language (str, optional): ``"sysml"``, ``"kerml"``, ``"api-json"``
+                or ``"ttl"``; SysML when omitted
         """
         return cls(content=content, name=name, language=language)
+
+    @property
+    def is_graph(self) -> bool:
+        """Whether the service reads this document as a graph of the model, which
+        needs the ``parse_graph_formats`` capability: inline API JSON or Turtle,
+        or a ``.ttl`` or ``.turtle`` file."""
+        if self.path is not None:
+            return is_graph_path(self.path)
+        return self.language in GRAPH_LANGUAGES
 
     @property
     def document_name(self) -> str:
@@ -177,4 +202,4 @@ def _is_named_content(document: object) -> bool:
     )
 
 
-__all__ = ["LANGUAGES", "Source", "SourceDocument", "source_documents"]
+__all__ = ["GRAPH_LANGUAGES", "LANGUAGES", "Source", "SourceDocument", "source_documents"]

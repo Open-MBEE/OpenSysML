@@ -7,6 +7,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis/modelform"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // runGraphs writes the lowered graph of the action or state machine -graphs
@@ -19,7 +20,7 @@ func runGraphs(files []string) error {
 	}
 	raw, err := sess.Graphs(graphsSubject)
 	if err != nil {
-		return fmt.Errorf("-graphs %s: %w", graphsSubject, err)
+		return fmt.Errorf("-graphs: %w", err)
 	}
 	if outputPath == "" {
 		_, err := os.Stdout.Write(raw)
@@ -39,9 +40,10 @@ func writeMetaclassGraph() error {
 	return writeOutputFile(outputPath, out, "metaclass hierarchy")
 }
 
-// writeMetamodelTable writes the generated metamodel table as JSON to stdout or to -output.
+// writeMetamodelTable writes the generated metamodel table as JSON to stdout or to -output, each
+// class and enumeration under the qualified name the bundled reflective library declares it with.
 func writeMetamodelTable() error {
-	out, err := ontology.MarshalTable()
+	out, err := ontology.MarshalTable(libs.ReflectiveDeclarations())
 	if err != nil {
 		return err
 	}

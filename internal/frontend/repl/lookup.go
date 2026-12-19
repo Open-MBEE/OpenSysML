@@ -10,6 +10,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/objref"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/suggest"
@@ -41,13 +42,26 @@ func (s *Session) lookupSymbol(name string) (*symbols.Symbol, string, error) {
 // suggestions offered when nothing resolves to the kinds the command can act
 // on, and decides nothing about what a resolved name denotes.
 func (s *Session) lookupSymbolOfKinds(name string, want ...symbols.SymbolKind) (*symbols.Symbol, string, error) {
+	sym, fqn, err := s.resolveNamed(name, want...)
+	if err != nil {
+		return nil, "", err
+	}
+	return sym, heldName(sym, fqn), nil
+}
+
+// resolveNamed is lookupSymbolOfKinds with the name the index registers the symbol under.
+func (s *Session) resolveNamed(name string, want ...symbols.SymbolKind) (*symbols.Symbol, string, error) {
 	// A name the notation reads is resolved by the text it names; anything else is
 	// looked up as typed, so the failure reported is about what was typed.
-	qualified := strings.Contains(name, "::")
+	// read names what was read, the names apart; nil for text reported as typed.
+	var read []string
+	qualified, segments := strings.Contains(name, "::"), strings.Split(name, "::")
 	if p := s.parseName(name); p.ok {
-		name, qualified = p.name, p.qualified
+		name, qualified, segments, read = p.name, p.qualified, p.segments, p.segments
+	} else if held := heldSegments(name); !slices.Contains(held, "") && strings.Join(held, "::") != name {
+		// A held name (My Pkg::'a::b') quotes only what holds `::`.
+		name, qualified, segments, read = strings.Join(held, "::"), len(held) > 1, held, held
 	}
-	docScopes := s.docScopes()
 	// The library is searched even from an empty session, so a qualified
 	// library name is not answered with "no declarations loaded".
 	idx := s.browseIndex()
@@ -56,35 +70,54 @@ func (s *Session) lookupSymbolOfKinds(name string, want ...symbols.SymbolKind) (
 	}
 
 	if qualified {
-		matches := idx.LookupQualified(name)
-		switch len(matches) {
-		case 0:
-			// A name may reach through a declared feature into its type
-			// (Outer::inner::b), which no declaration is registered under.
-			if sym, fqn := s.featureChainSymbol(name); sym != nil {
-				if local := scopeSymbolForAny(docScopes, sym.Decl); local != nil {
-					sym = local
-				}
-				return sym, fqn, nil
-			}
-			return nil, "", s.notFoundError(name, want...)
-		case 1:
-			// The index owns its own scope tree; map the hit back onto the
-			// document's tree so every command sees one symbol per declaration.
-			sym := matches[0]
-			fqn := idx.GetFQN(sym)
-			if fqn == "" {
-				fqn = name
-			}
-			if local := scopeSymbolForAny(docScopes, sym.Decl); local != nil {
-				sym = local
-			}
-			return sym, fqn, nil
-		default:
-			return nil, "", ambiguousError(name, matches)
-		}
+		return s.resolveQualified(idx, name, segments, read, want...)
 	}
+	return s.resolveSimple(idx, name, read, want...)
+}
 
+// resolveQualified resolves a name of several segments, which the index registers whole.
+func (s *Session) resolveQualified(idx *symbols.Index, name string, segments, read []string, want ...symbols.SymbolKind) (*symbols.Symbol, string, error) {
+	docScopes := s.docScopes()
+	// The index owns its own scope tree; a hit is mapped back onto the
+	// document's tree so every command sees one symbol per declaration.
+	local := func(sym *symbols.Symbol) *symbols.Symbol {
+		if own := scopeSymbolForAny(docScopes, sym.Decl); own != nil {
+			return own
+		}
+		return sym
+	}
+	matches := symbolfacts.SpelledBy(idx.LookupQualified(name), segments)
+	switch len(matches) {
+	case 0:
+		// The index registers no import under a name holding `::`, which
+		// read flat is a path; name lookup reads it segment by segment.
+		if sym := s.memberBySegments(segments); sym != nil {
+			sym = local(sym)
+			return sym, idx.GetFQN(sym), nil
+		}
+		// A name may reach through a declared feature into its type
+		// (Outer::inner::b), which no declaration is registered under.
+		if sym, fqn := s.featureChainSymbol(segments); sym != nil {
+			return local(sym), fqn, nil
+		}
+		if sym := s.startedBySegments(idx.LookupQualified(name), segments); sym != nil {
+			sym = local(sym)
+			return sym, idx.GetFQN(sym), nil
+		}
+		return nil, "", s.notFoundError(name, read, want...)
+	case 1:
+		fqn := idx.GetFQN(matches[0])
+		if fqn == "" {
+			fqn = name
+		}
+		return local(matches[0]), fqn, nil
+	default:
+		return nil, "", ambiguousError(name, matches)
+	}
+}
+
+// resolveSimple resolves a name of one segment against the session's declarations, then the prompt's scope and the library.
+func (s *Session) resolveSimple(idx *symbols.Index, name string, read []string, want ...symbols.SymbolKind) (*symbols.Symbol, string, error) {
 	matches := s.nameTable().lookup(name)
 	switch len(matches) {
 	case 0:
@@ -94,11 +127,11 @@ func (s *Session) lookupSymbolOfKinds(name string, want ...symbols.SymbolKind) (
 			return sym, idx.GetFQN(sym), nil
 		}
 		// A top-level library name (ISQ) is qualified by nothing, so the index
-		// registers it under the name itself.
-		if matches := idx.LookupQualified(name); len(matches) == 1 {
+		// registers it under the name itself; one name, so `'P::a'` is no path.
+		if matches := symbolfacts.SpelledBy(idx.LookupQualified(name), []string{name}); len(matches) == 1 {
 			return matches[0], idx.GetFQN(matches[0]), nil
 		}
-		return nil, "", s.notFoundError(name, want...)
+		return nil, "", s.notFoundError(name, read, want...)
 	case 1:
 		return matches[0], idx.GetFQN(matches[0]), nil
 	default:
@@ -115,11 +148,11 @@ func (s *Session) lookupSymbolOfKinds(name string, want ...symbols.SymbolKind) (
 // object its qualifier names, since the last segment is the feature read from
 // it. The second result is the found object's FQN, for reporting.
 func (s *Session) owningInstance(fqn string) (*runtime.Instance, string) {
-	segments := strings.Split(fqn, "::")
-	if len(segments) < 2 {
+	owner, ok := heldOwner(fqn)
+	if !ok {
 		return nil, ""
 	}
-	return s.objectNamed(strings.Join(segments[:len(segments)-1], "::"))
+	return s.objectNamed(owner)
 }
 
 // objectNamed returns the object a fully-qualified name denotes: the one
@@ -140,30 +173,69 @@ func (s *Session) heldRoot(fqn string) (*runtime.Instance, string, []string) {
 	if fqn == "" {
 		return nil, "", nil
 	}
-	segments := strings.Split(fqn, "::")
+	segments := naming.Segments(fqn)
 	for i := len(segments); i > 0; i-- {
 		key := strings.Join(segments[:i], "::")
 		if inst, ok := s.instances[key]; ok {
-			return inst, key, segments[i:]
+			rest := segments[i:]
+			for j, segment := range rest {
+				rest[j] = naming.Unquote(segment)
+			}
+			return inst, key, rest
 		}
 	}
 	return nil, "", nil
 }
 
-// featureChainSymbol resolves a qualified name whose later segments are members
-// of the type of the segment before them — one a subtype inherits
+// featureChainSymbol resolves a qualified name, cut into its segments, whose
+// later segments are members of the type of the segment before them — one a subtype inherits
 // (Sub::inherited) or one reached through a feature's type (Outer::inner::b) —
 // which the index registers no declaration under, through the model's member
 // lookup, so typing, specialization and redefinition are followed as the
 // notation resolves them. The second result is the fully-qualified name the
 // symbol is declared under.
-func (s *Session) featureChainSymbol(name string) (*symbols.Symbol, string) {
+func (s *Session) featureChainSymbol(segments []string) (*symbols.Symbol, string) {
 	idx := s.browseIndex()
 	ctx, err := s.getOrCreateRuntime()
 	if idx == nil || err != nil {
 		return nil, ""
 	}
-	return symbolfacts.MemberChain(idx, ctx.Semantics(), name)
+	return symbolfacts.MemberChainSegments(idx, ctx.Semantics(), segments)
+}
+
+// memberBySegments resolves segments from the root as name lookup does, where one of
+// them is a name holding `::`; any other name the index answers itself.
+func (s *Session) memberBySegments(segments []string) *symbols.Symbol {
+	if !slices.ContainsFunc(segments, func(segment string) bool { return strings.Contains(segment, "::") }) {
+		return nil
+	}
+	ctx, err := s.getOrCreateRuntime()
+	if err != nil {
+		return nil
+	}
+	found := ctx.Resolver().ResolveGlobalMembers(segments)
+	if len(found) != 1 {
+		return nil
+	}
+	return found[0]
+}
+
+// startedBySegments resolves segments from the root as name lookup does, where found, what the
+// index answers for them, is a `first x;` start marker reached through an import: the marker
+// bears the name of the member it starts at, which is what the name reads.
+func (s *Session) startedBySegments(found []*symbols.Symbol, segments []string) *symbols.Symbol {
+	if !slices.ContainsFunc(found, symbols.IsFirstMarker) {
+		return nil
+	}
+	ctx, err := s.getOrCreateRuntime()
+	if err != nil {
+		return nil
+	}
+	started := ctx.Resolver().ResolveGlobal(segments)
+	if len(started) != 1 {
+		return nil
+	}
+	return started[0]
 }
 
 // carrierLimit bounds the object graph a subject is searched through, so a
@@ -614,6 +686,9 @@ type NotInstantiatedError struct {
 	// UsageAsked reports that Name is a usage, so Objects are of its definition
 	// rather than of the usage; otherwise Name is a definition Objects are typed by.
 	UsageAsked bool
+	// sym declares Name and fqn is the name its object would be held under.
+	sym *symbols.Symbol
+	fqn string
 }
 
 // RelatedObject names an object the session holds, by id and by the label it is
@@ -662,7 +737,7 @@ func (e *NotInstantiatedError) Error() string {
 // sym, and — when objects of the definition the name is typed by, or typed by
 // the definition it names, exist — what to instantiate instead.
 func (s *Session) notInstantiated(sym *symbols.Symbol, fqn string) error {
-	e := &NotInstantiatedError{Name: s.declaredName(fqn)}
+	e := &NotInstantiatedError{Name: s.declaredName(fqn), sym: sym, fqn: fqn}
 	if sym == nil || sym.Decl == nil || s.heldObjects() == 0 {
 		return e
 	}
@@ -782,6 +857,7 @@ func (s *Session) namedRoot(ref objectRef) (*runtime.Instance, string, []objectS
 		noInstance    string
 		noInstanceSym *symbols.Symbol
 		unresolved    error
+		enclosed      bool
 	)
 	for i := head; i > 0; i-- {
 		name := objref.JoinTyped(ref.Segments[:i])
@@ -803,7 +879,10 @@ func (s *Session) namedRoot(ref objectRef) (*runtime.Instance, string, []objectS
 			shown := declarationNotation(sym)
 			return nil, "", nil, &ObjectRefError{Ref: ref.Text, Detail: fmt.Sprintf("%s is a %s, not an object: its member is written %s::%s", shown, objref.NamespaceKind(sym), shown, ref.Segments[head].Text)}
 		}
-		if noInstance == "" {
+		// A namespace short of the whole name only encloses what failed to resolve:
+		// past it a held object is still walked from, but nothing lacks an instance.
+		enclosed = enclosed || i < head && objref.IsNamespace(sym)
+		if noInstance == "" && !enclosed {
 			noInstance, noInstanceSym = fqn, sym
 		}
 	}

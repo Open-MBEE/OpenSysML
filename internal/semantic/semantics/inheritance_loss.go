@@ -85,9 +85,31 @@ func (m *Model) redefinesAny(feature *symbols.Symbol, targets map[*symbols.Symbo
 	return false
 }
 
+// statedRedefinitions returns, of the targets payload masks, those its declaration states and what
+// they reach: the library payload its `of` clause has it redefine (KerML 8.3.4.9.5) is left out.
+func (m *Model) statedRedefinitions(payload *symbols.Symbol, targets []*symbols.Symbol) ([]*symbols.Symbol, map[*symbols.Symbol]bool) {
+	implied := m.flowFeatureRedefinitions(payload)
+	var stated []*symbols.Symbol
+	reach := make(map[*symbols.Symbol]bool)
+	for _, target := range targets {
+		if target == nil || slices.Contains(implied, target) {
+			continue
+		}
+		stated = append(stated, target)
+		if !redefinesSibling(payload, target) {
+			reach[target] = true
+		}
+		for reached := range m.redefinitionReach(target) {
+			reach[reached] = true
+		}
+	}
+	return stated, reach
+}
+
 // ownRedefinitions returns what the features sym declares redefine, less exclude,
-// a declaration being written (KerML 8.3.3.3.6). Memoized for a nil exclude.
-func (m *Model) ownRedefinitions(sym, exclude *symbols.Symbol) *ownRedefinitions {
+// a declaration being written (KerML 8.3.3.3.6): all of what it redefines, or with
+// statedKept only what it redefines without stating it. Memoized for a nil exclude.
+func (m *Model) ownRedefinitions(sym, exclude *symbols.Symbol, statedKept bool) *ownRedefinitions {
 	if m == nil || sym == nil || sym.Scope == nil {
 		return nil
 	}
@@ -102,26 +124,22 @@ func (m *Model) ownRedefinitions(sym, exclude *symbols.Symbol) *ownRedefinitions
 	}
 	m.resolver.Enter()
 	own := &ownRedefinitions{owner: sym}
-	sym.Scope.ForEachMember(func(feature *symbols.Symbol) bool {
-		if feature == exclude {
-			return true
-		}
-		for _, target := range m.maskingRedefinedFeatures(feature) {
-			if target != nil && !redefinesSibling(feature, target) {
-				if own.direct == nil {
-					own.direct = make(map[*symbols.Symbol]bool)
-				}
-				own.direct[target] = true
-			}
-		}
-		for target := range m.redefinitionReach(feature) {
-			if own.closure == nil {
-				own.closure = make(map[*symbols.Symbol]bool)
-			}
-			own.closure[target] = true
-		}
+	add := func(feature *symbols.Symbol) bool {
+		m.addOwnRedefinitions(own, feature, exclude, statedKept)
 		return true
-	})
+	}
+	sym.Scope.ForEachMember(add)
+	// The parameters an action node's notation implies redefine the ones of its kind (SysML 8.4.12).
+	for _, parameter := range m.nodeParameters(sym) {
+		add(parameter)
+	}
+	// So do the ends a flow's notation implies and the link features a transition's does.
+	for _, member := range m.impliedNamedMembers(sym) {
+		// The payload is a member of the flow's scope, added above.
+		if !IsFlowPayload(member) {
+			add(member)
+		}
+	}
 	keepOwnMembers(sym, own.direct, own.closure)
 	// A redefinition mid-resolution contributes nothing yet, so the answer is not final.
 	settled := m.resolver.Leave() && m.computingRedefinedFeatures == 0
@@ -133,6 +151,32 @@ func (m *Model) ownRedefinitions(sym, exclude *symbols.Symbol) *ownRedefinitions
 		}
 	}
 	return own
+}
+
+// addOwnRedefinitions adds to own what feature redefines: nothing for an exclude
+// whose stated redefinitions are not kept, else only what it redefines without stating it.
+func (m *Model) addOwnRedefinitions(own *ownRedefinitions, feature, exclude *symbols.Symbol, statedKept bool) {
+	if feature == exclude && !statedKept {
+		return
+	}
+	targets, reach := m.maskingRedefinedFeatures(feature), m.redefinitionReach(feature)
+	if feature == exclude {
+		targets, reach = m.statedRedefinitions(feature, targets)
+	}
+	for _, target := range targets {
+		if target != nil && !redefinesSibling(feature, target) {
+			if own.direct == nil {
+				own.direct = make(map[*symbols.Symbol]bool)
+			}
+			own.direct[target] = true
+		}
+	}
+	for target := range reach {
+		if own.closure == nil {
+			own.closure = make(map[*symbols.Symbol]bool)
+		}
+		own.closure[target] = true
+	}
 }
 
 // keepOwnMembers drops sym and the members it declares from sets: a local
@@ -212,8 +256,28 @@ func (m *Model) walkInheritanceLoss(sym *symbols.Symbol, walked map[*symbols.Sym
 	}
 	unoffered := lossSet{from: m.unofferedBy(contributors, losses)}
 	// Condition 1: a feature another inheritable membership redefines is removed.
+	reached := m.offerRedefiners(loss, contributors, losses)
+	unoffered.dropOwnMembers(sym)
+	inherited := lossSet{from: unoffered.set()}
+	for _, reach := range reached {
+		for target := range reach {
+			inherited.add(target)
+		}
+	}
+	m.loseLibraryEnds(&inherited, loss.redefiners, reached)
+	inherited.dropOwnMembers(sym)
+	loss.unoffered, loss.inherited = unoffered.set(), inherited.set()
+	// What sym inherits is known before its own features are read: resolving
+	// the features they redefine asks for it.
+	m.redefLoss[sym] = loss
+	loss.full = m.lossWithOwn(sym, loss, m.ownRedefinitions(sym, nil, false))
+	return loss
+}
+
+// offerRedefiners lists on loss the features the contributors offer, their own inheritable
+// members and those they pass on, that redefine something, each once, and returns what each reaches.
+func (m *Model) offerRedefiners(loss *inheritanceLoss, contributors []*symbols.Symbol, losses []*inheritanceLoss) (reached []map[*symbols.Symbol]bool) {
 	offered := make(map[*symbols.Symbol]bool)
-	var reached []map[*symbols.Symbol]bool
 	offer := func(feature *symbols.Symbol) {
 		if offered[feature] {
 			return
@@ -239,20 +303,21 @@ func (m *Model) walkInheritanceLoss(sym *symbols.Symbol, walked map[*symbols.Sym
 			offer(feature)
 		}
 	}
-	unoffered.dropOwnMembers(sym)
-	inherited := lossSet{from: unoffered.set()}
-	for _, reach := range reached {
-		for target := range reach {
-			inherited.add(target)
+	return reached
+}
+
+// loseLibraryEnds adds to inherited each library end among redefiners that redefines
+// what a declared end redefines by position: it is lost with it.
+func (m *Model) loseLibraryEnds(inherited *lossSet, redefiners []*symbols.Symbol, reached []map[*symbols.Symbol]bool) {
+	for _, end := range redefiners {
+		for _, target := range m.declaredEndRedefinitions(end) {
+			for i, other := range redefiners {
+				if reached[i][target] && declaresEnd(other) && m.resolver.Index().Library(other) {
+					inherited.add(other)
+				}
+			}
 		}
 	}
-	inherited.dropOwnMembers(sym)
-	loss.unoffered, loss.inherited = unoffered.set(), inherited.set()
-	// What sym inherits is known before its own features are read: resolving
-	// the features they redefine asks for it.
-	m.redefLoss[sym] = loss
-	loss.full = m.lossWithOwn(sym, loss, m.ownRedefinitions(sym, nil))
-	return loss
 }
 
 // cutShortLoss records that a reader was answered by a loss still being walked.
@@ -437,7 +502,18 @@ func (m *Model) redefinitionMaskExcluding(sym, exclude *symbols.Symbol) map[*sym
 	if loss == nil {
 		return nil
 	}
-	return m.lossWithOwn(sym, loss, m.ownRedefinitions(sym, exclude))
+	return m.lossWithOwn(sym, loss, m.ownRedefinitions(sym, exclude, false))
+}
+
+// redefinitionMaskOfPayloadTargets is the mask on flow as the targets of payload, being declared in
+// it, see it: the library payload it redefines by being one (KerML 8.3.4.9.5) is still inherited there,
+// what it states it redefines is not (KerML 8.3.3.3.6). Not memoized: asked per reference.
+func (m *Model) redefinitionMaskOfPayloadTargets(flow, payload *symbols.Symbol) map[*symbols.Symbol]bool {
+	loss := m.inheritanceLoss(flow)
+	if loss == nil {
+		return nil
+	}
+	return m.lossWithOwn(flow, loss, m.ownRedefinitions(flow, payload, true))
 }
 
 // passedOnTo reports whether a supertype of sym passes member on to it: no type

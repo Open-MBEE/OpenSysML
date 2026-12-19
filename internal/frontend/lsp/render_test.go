@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -170,10 +172,10 @@ func initializedServer(t *testing.T, experimental map[string]any) *Server {
 // handler chain, and returns the raw result the client would receive.
 func call(t *testing.T, s *Server, method string, params any) (json.RawMessage, error) {
 	t.Helper()
-	d := newDispatcher(t, s.renderHandler(s.modelEditHandler(func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
+	d := newDispatcher(t, s.debugHandler(s.renderHandler(s.relatedHandler(s.importDiagramHandler(s.modelEditHandler(func(ctx context.Context, req *jsonrpc2.Request) (any, error) {
 		t.Errorf("%s was not handled: it fell through to the next handler", req.Method())
 		return nil, jsonrpc2.ErrMethodNotFound
-	})))
+	}))))))
 	return d.call(context.Background(), method, params)
 }
 
@@ -207,6 +209,7 @@ func renderShowing(t *testing.T, s *Server, docURI uri.URI, viewName, template s
 }
 
 func TestRenderWritesSourceLinks(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	template := "https://example.test/src/{file}#L{line}:{col}"
 	params, err := json.Marshal(RenderParams{
@@ -234,6 +237,7 @@ func TestRenderWritesSourceLinks(t *testing.T) {
 // Every rendering kind this package produces is served over the protocol, with
 // the artifact a client draws and the nodes it is made of.
 func TestRenderServesEverySupportedKind(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	cases := []struct {
 		view string
@@ -312,6 +316,7 @@ func TestRenderServesEverySupportedKind(t *testing.T) {
 }
 
 func TestRenderMatrixPseudoView(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	raw, err := call(t, s, MethodRender, &RenderParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
@@ -333,6 +338,7 @@ func TestRenderMatrixPseudoView(t *testing.T) {
 // A node's origin is the range of the declaration it was built from, so clicking
 // it lands on that declaration.
 func TestRenderOriginsLocateTheDeclaration(t *testing.T) {
+	t.Parallel()
 	src := "package Kit {\n\tpart def Widget {\n\t\tpart cog : Cog;\n\t}\n\tpart def Cog;\n}\n"
 	s, docURI := renderServer(t, "kit.sysml", src)
 	out := render(t, s, docURI, "#tree")
@@ -368,6 +374,7 @@ func TestRenderOriginsLocateTheDeclaration(t *testing.T) {
 // the specializing definition, no member of its own, so it carries neither an
 // FQN nor a declaration range, and the client routes it itself.
 func TestRenderTreeCarriesRelationshipEdges(t *testing.T) {
+	t.Parallel()
 	src := "package Kit {\n\tpart def Widget {\n\t\tpart cogs[2] : Cog;\n\t}\n\tpart def Cog;\n\tpart def Gear :> Cog;\n}\n"
 	s, docURI := renderServer(t, "kit.sysml", src)
 	out := renderShowing(t, s, docURI, "#tree", "", []string{"typings", "multiplicities"})
@@ -408,6 +415,7 @@ func TestRenderTreeCarriesRelationshipEdges(t *testing.T) {
 // A node carries its declared type as a field of its own, so a client never
 // parses the detail — which holds only the notes — to recover it.
 func TestRenderNodesCarryTheTypeApartFromTheDetail(t *testing.T) {
+	t.Parallel()
 	src := "package Kit {\n\tpart def Widget {\n\t\tpart cog : Cog;\n\t\tpart gear;\n\t}\n\tpart def Cog;\n}\n"
 	s, docURI := renderServer(t, "kit.sysml", src)
 	out := renderShowing(t, s, docURI, "#tree", "", []string{"typings", "multiplicities"})
@@ -444,6 +452,7 @@ func TestRenderNodesCarryTheTypeApartFromTheDetail(t *testing.T) {
 // TestRenderNodesCarryTheAbstractKeyword pins the diagram payload's kind as the
 // notation writes it: `abstract part def`, `abstract part`, `variation part def`.
 func TestRenderNodesCarryTheAbstractKeyword(t *testing.T) {
+	t.Parallel()
 	src := "package Kit {\n\tabstract part def Widget {\n\t\tabstract part cog : Cog;\n\t\tpart gear;\n\t}\n\tpart def Cog;\n\tvariation part def Cogs :> Cog;\n}\n"
 	s, docURI := renderServer(t, "kit.sysml", src)
 	out := renderShowing(t, s, docURI, "#tree", "", []string{"typings"})
@@ -472,6 +481,7 @@ func TestRenderNodesCarryTheAbstractKeyword(t *testing.T) {
 // A behavior rendering serves the type of a typed action or state usage the same
 // way, apart from the notes the detail holds.
 func TestRenderBehaviorNodesCarryTheTypeApartFromTheDetail(t *testing.T) {
+	t.Parallel()
 	src := "package Ops {\n" +
 		"\taction def Warm;\n" +
 		"\taction run {\n\t\tfirst start;\n\t\taction warm : Warm;\n\t\tsuccession first start then warm;\n\t}\n" +
@@ -513,7 +523,26 @@ func TestRenderBehaviorNodesCarryTheTypeApartFromTheDetail(t *testing.T) {
 }
 
 // A pseudo-view renders a document that declares no view, and says so.
+// A model begun from its diagram is a package declaring nothing yet: the tree draws
+// it, so that the first member can be added to its node.
+func TestRenderPseudoViewDrawsAPackageDeclaringNothing(t *testing.T) {
+	t.Parallel()
+	s, docURI := renderServer(t, "begun.sysml", "package Vehicle;\npackage Parts {\n\tpart def Car;\n}\n")
+	out := render(t, s, docURI, "#tree")
+	var drawn []string
+	for _, node := range out.Nodes {
+		drawn = append(drawn, node.FQN)
+		if !node.DeclaredHere {
+			t.Errorf("%s is not marked declared here, so no edit reaches it", node.FQN)
+		}
+	}
+	if want := []string{"Vehicle", "Parts::Car"}; !slices.Equal(drawn, want) {
+		t.Errorf("drawn = %v, want %v: an empty package stands for itself, any other for its members", drawn, want)
+	}
+}
+
 func TestRenderPseudoViewOfADocumentWithNoViews(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "plain.sysml", "package Kit {\n\tpart def Widget {\n\t\tpart cog : Cog;\n\t}\n\tpart def Cog;\n}\n")
 	out := render(t, s, docURI, "#tree")
 	if out.Kind != string(view.KindTree) {
@@ -537,6 +566,7 @@ func TestRenderPseudoViewOfADocumentWithNoViews(t *testing.T) {
 // A view name no longer in the document is refused with a message naming it,
 // which is what a panel holding a stale pick receives.
 func TestRenderRefusesAStaleViewName(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	if _, err := call(t, s, MethodRender, &RenderParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
@@ -554,6 +584,7 @@ func TestRenderRefusesAStaleViewName(t *testing.T) {
 // An unsupported rendering kind is refused with the reason, and the view stays
 // in the listing so a panel can say why it cannot be drawn.
 func TestRenderAndViewsReportAnUnsupportedKind(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	_, err := call(t, s, MethodRender, &RenderParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
@@ -619,6 +650,7 @@ func TestRenderAndViewsReportAnUnsupportedKind(t *testing.T) {
 // Each listed view carries the range of its declaration and of its name in the
 // document, in LSP positions, so a client can tell which view the cursor is in.
 func TestViewsLocateEachDeclaration(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	raw, err := call(t, s, MethodViews, &ViewsParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
@@ -667,6 +699,7 @@ func TestViewsLocateEachDeclaration(t *testing.T) {
 // A form the writer does not know is refused rather than silently replaced, and
 // a known one is honored.
 func TestRenderHonorsTheFormAsked(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	raw, err := call(t, s, MethodRender, &RenderParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
@@ -702,6 +735,7 @@ func TestRenderHonorsTheFormAsked(t *testing.T) {
 // Every form the server advertises in initialize is answered in that form when
 // asked for by a view that has it, and the advertised list is the writer's own.
 func TestRenderAnswersEveryAdvertisedForm(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	res, err := s.Initialize(context.Background(), &protocol.InitializeParams{})
 	if err != nil {
@@ -745,6 +779,7 @@ func TestRenderAnswersEveryAdvertisedForm(t *testing.T) {
 }
 
 func TestRenderRefusesD2ForCaseAndMixed(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	for _, tc := range []struct {
 		name, kind string
@@ -766,6 +801,7 @@ func TestRenderRefusesD2ForCaseAndMixed(t *testing.T) {
 // The DOT form is honored for a graph-shaped view, is the same rendering as a
 // digraph, and is refused for a kind that has none with the forms it has.
 func TestRenderWritesDotWhenAskedFor(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	for _, name := range []string{"KitViews::widgetTree", "KitViews::widgetParts", "KitViews::widgetStates", "KitViews::widgetActions"} {
 		raw, err := call(t, s, MethodRender, &RenderParams{
@@ -807,6 +843,7 @@ func TestRenderWritesDotWhenAskedFor(t *testing.T) {
 // The PlantUML form is honored for every graph-shaped view, the sequence
 // included, and is refused for a table with the forms it has.
 func TestRenderWritesPlantUMLWhenAskedFor(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	for _, name := range []string{"KitViews::widgetTree", "KitViews::widgetParts", "KitViews::widgetStates", "KitViews::widgetActions", "KitViews::widgetSequence"} {
 		raw, err := call(t, s, MethodRender, &RenderParams{
@@ -871,6 +908,7 @@ func TestRenderWritesPlantUMLWhenAskedFor(t *testing.T) {
 // represented in a Mermaid artifact, and an unknown one is refused by name
 // with the palettes there are.
 func TestRenderFillsFromThePaletteAsked(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	raw, err := call(t, s, MethodRender, &RenderParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
@@ -919,6 +957,7 @@ func TestRenderFillsFromThePaletteAsked(t *testing.T) {
 // does, hex for hex, whatever form is asked for; a control node stays uncoloured,
 // and no node is coloured when no palette is asked for.
 func TestRenderNodesCarryThePaletteFills(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	fillLine := regexp.MustCompile(`^\s*"([^"]+)" \[.*fillcolor="(#[0-9A-F]{6})", color="(#[0-9A-F]{6})"`)
 	for _, form := range []view.Form{view.FormDot, view.FormMermaid} {
@@ -974,6 +1013,7 @@ func TestRenderNodesCarryThePaletteFills(t *testing.T) {
 // A sequence participant carries the fill alone, as PlantUML colours no
 // participant border; the border key is absent from the wire, not empty.
 func TestRenderSequenceParticipantsFillWithoutBorder(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	raw, err := call(t, s, MethodRender, &RenderParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
@@ -1009,6 +1049,7 @@ func TestRenderSequenceParticipantsFillWithoutBorder(t *testing.T) {
 }
 
 func TestRenderMermaidSequenceReturnsParticipantFills(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "kit.sysml", renderModel)
 	raw, err := call(t, s, MethodRender, &RenderParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: docURI},
@@ -1046,6 +1087,7 @@ func TestRenderMermaidSequenceReturnsParticipantFills(t *testing.T) {
 // A view's layout annotations reach the client as geometry on nodes and edges
 // and a canvas on the result; a rendering without any carries none of the fields.
 func TestRenderCarriesLayoutGeometry(t *testing.T) {
+	t.Parallel()
 	const src = `package Kit {
 	private import DiagramLayout::*;
 	part def Widget {
@@ -1214,6 +1256,7 @@ func countOf(sent []string, what string) int {
 // The server tells a client it speaks the render methods, so an old server and a
 // new client degrade instead of erroring.
 func TestInitializeAdvertisesTheRenderCapability(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	res, err := s.Initialize(context.Background(), &protocol.InitializeParams{})
 	if err != nil {
@@ -1235,6 +1278,7 @@ func TestInitializeAdvertisesTheRenderCapability(t *testing.T) {
 // snapshot, however the document changes while renders are in flight: a node
 // built from one revision is never named through the scope of another.
 func TestRenderSnapshotsOneDocumentRevision(t *testing.T) {
+	t.Parallel()
 	// Both names are five letters, so the declarations share a span across
 	// revisions and a scope of the wrong revision would still find a symbol.
 	revisions := []string{"package P {\n    part def Alpha;\n}\n", "package P {\n    part def Bravo;\n}\n"}
@@ -1281,6 +1325,7 @@ func TestRenderSnapshotsOneDocumentRevision(t *testing.T) {
 // none of is refused by name. A node's own Style annotation reaches the client
 // and wins over the palette's fill and border.
 func TestRenderDrawsInTheStyleAsked(t *testing.T) {
+	t.Parallel()
 	const styled = renderModel + `
 package StyledViews {
 	private import Views::*;
@@ -1361,6 +1406,7 @@ package StyledViews {
 // besides its own; the capability lists the names, the result the elements
 // drawn, and a name none has is refused with the names there are.
 func TestRenderShowsOptionalNotationElements(t *testing.T) {
+	t.Parallel()
 	const ported = `package Demo {
     port def Signal;
     part def Sender { port out1 : Signal; }
@@ -1425,6 +1471,7 @@ func TestRenderShowsOptionalNotationElements(t *testing.T) {
 
 // A GeneralView filtered on a case metaclass is answered as a case rendering.
 func TestRenderGeneralViewCaseRoute(t *testing.T) {
+	t.Parallel()
 	src, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "general-views-demo", "use-cases.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -1451,6 +1498,7 @@ func TestRenderGeneralViewCaseRoute(t *testing.T) {
 // A render request's `overlay` draws a requirement rendering's verdicts, each
 // node carrying its worst; it is refused when unknown or on another kind.
 func TestRenderDrawsVerdictsWhenAsked(t *testing.T) {
+	t.Parallel()
 	src, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "general-views-demo", "vehicle.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -1507,6 +1555,8 @@ func TestRenderDrawsVerdictsWhenAsked(t *testing.T) {
 	}
 }
 
+// assertEngineRenderMatchesLSP holds the engine to the LSP rendering less its element ids, which
+// the engine, linking no converter, reports none of.
 func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderResult, ports string, show []string) {
 	t.Helper()
 	eng, err := engine.New()
@@ -1546,9 +1596,10 @@ func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderRes
 		converted := engine.JRenderNode{
 			ID: node.ID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized,
 			Type: node.Type, Detail: node.Detail, Parent: node.Parent, Inherited: node.Inherited,
+			Shape: node.Shape,
 		}
 		if node.X != nil && node.Y != nil {
-			converted.Geometry = &engine.JRenderGeometry{X: *node.X, Y: *node.Y, Collapsed: node.Collapsed}
+			converted.Geometry = &engine.JRenderGeometry{X: *node.X, Y: *node.Y, Collapsed: node.Collapsed, KeywordHidden: node.KeywordHidden}
 			if node.Width != nil && node.Height != nil {
 				converted.Geometry.Width, converted.Geometry.Height, converted.Geometry.HasSize = *node.Width, *node.Height, true
 			}
@@ -1557,6 +1608,7 @@ func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderRes
 			converted.Style = &engine.JRenderStyle{
 				Fill: node.Style.Fill, Line: node.Style.Line, Text: node.Style.Text, Font: node.Style.Font,
 				FontSize: node.Style.FontSize, Bold: node.Style.Bold, Italic: node.Style.Italic,
+				LineWidth: node.Style.LineWidth,
 			}
 		}
 		for _, port := range node.Ports {
@@ -1582,6 +1634,7 @@ func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderRes
 			converted.Style = &engine.JRenderStyle{
 				Fill: edge.Style.Fill, Line: edge.Style.Line, Text: edge.Style.Text, Font: edge.Style.Font,
 				FontSize: edge.Style.FontSize, Bold: edge.Style.Bold, Italic: edge.Style.Italic,
+				LineWidth: edge.Style.LineWidth,
 			}
 		}
 		for _, point := range edge.Route {
@@ -1598,6 +1651,7 @@ func assertEngineRenderMatchesLSP(t *testing.T, src string, lspResult *RenderRes
 }
 
 func TestRenderKeepsActionPinsForEveryPortDisplay(t *testing.T) {
+	t.Parallel()
 	const src = `package Pins {
 	item def Bread;
 	item def Toast;
@@ -1738,6 +1792,7 @@ func TestRenderLines(t *testing.T) {
 // A request's depth bounds how many levels are drawn below each exposed
 // element; a negative one is refused.
 func TestRenderDepthParam(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "deep.sysml", `package Deep {
     private import Views::*;
     part vehicle {

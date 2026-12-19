@@ -29,6 +29,7 @@ DEFAULTS = {
     "known_flakes": [],
     "job_timeout_minutes": 59,
     "starve_grace_seconds": 180,
+    "own_runner_label_prefix": None,
     "gh_token_file": None,
 }
 # Commands that change GitHub state; a freeze file or a dry run blocks every one of them.

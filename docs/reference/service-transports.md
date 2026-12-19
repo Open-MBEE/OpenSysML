@@ -11,9 +11,9 @@ measurements and the reasoning behind the choices are in
 
 | Protocol | Content type | Who speaks it |
 |----------|--------------|---------------|
-| gRPC | `application/grpc` | `grpc-go`, `grpc-java`, `tonic`, `grpcio` (the Python client), `grpcurl` |
+| gRPC | `application/grpc` | `grpc-go`, `grpc-java`, `tonic`, `grpcio` (the Python client), `Grpc.Net.Client` (the .NET client's default), `grpcurl` |
 | gRPC-Web | `application/grpc-web`, `application/grpc-web+json` | browser clients using `fetch` |
-| Connect protocol | `application/proto`, `application/json` | `connect-go`, `@connectrpc/connect-web`, and any HTTP client at all |
+| Connect protocol | `application/proto`, `application/json` | `connect-go`, `@connectrpc/connect-web`, the .NET client when asked, and any HTTP client at all |
 | gRPC server reflection | — | `grpcurl`, `grpcui` |
 
 Plus `GET /health`, described below. A Connect unary call is an ordinary POST to
@@ -42,8 +42,9 @@ canonical gRPC status codes, so every transport answers with the same code and m
 `scripts/check-grpc-imports.sh` fails CI if production code imports `grpc-go` again.
 
 The clients this repository ships are described on [client libraries](clients.md): the Python
-client speaks gRPC, the Node, Java and Rust clients speak Connect with protobuf bodies, and the
-public Go API answers in process without a transport at all.
+client speaks gRPC, the Node, Java and Rust clients speak Connect with protobuf bodies, the .NET
+client speaks gRPC by default and Connect with protobuf or JSON bodies when its connection asks for
+it, and the public Go API answers in process without a transport at all.
 
 ## Capabilities, and what an absent one does
 
@@ -56,8 +57,8 @@ capability's definition rather than something a client has to guess:
 
 | The capability describes | A request that needs it | What a client should do |
 |---|---|---|
-| what the service can be *asked*: `strict_conformance`, `inline_language`, `parse_sources`, `evaluate_subject`, `verification`, `convert`, `convert_library_stubs`, `convert_inherited_members`, `element_properties`, `apply_edits`, `authoring`, `connection_authoring`, `edit_documents`, `query`, `query_order_by`, `runs`, `self_check`, `record_run`, `oslc_query`, `document_query`, `inline_document_query`, `render_document`, `render_document_html`, `render_document_asciidoc`, `render_view`, `render_view_form`, `export_graphs`, `import_data`, `compare_results`, `schedule`, `performer`, `state_trace`, `action_trace`, `satisfy_authoring`, `requirement_constraint_authoring`, `member_modifiers`, `transition_authoring`, `verification_objective_authoring`, `metadata_authoring`, `metadata_prefix_authoring`, `sequence_authoring`, `implicit_parameters`, `action_body_statement_authoring`, `constraint_body_authoring`, `state_action_authoring`, `import_authoring`, `documentation_authoring`, `comment_authoring`, `migrate`, `convert_documents`, `convert_compact`, `convert_check_diagnostics`, `parse_sources_affected`, `schedule_explore`, `verification_questions`, `verification_arguments`, `engines_external`, `check`, `set_values`, `tensor_values` | is **refused** with `UNIMPLEMENTED`, naming the capability | check the advertised list first, and report the missing capability locally rather than spending a round trip |
-| how a response is *populated*: `type_facts`, `convert_library_references`, `symbol_attributes`, `symbol_members`, `symbol_name_resolution`, `symbol_annotating_metadata`, `symbol_lookup_kind`, `feature_values`, `enum_values`, `unset_value`, `undetermined_value`, `coordinate_frame_values`, `complex_values`, `structured_values`, `measurement_refs`, `function_values`, `metaobject_values`, `set_values`, `tensor_values`, `big_int_values`, `rational_values`, `verification_verdicts`, `case_evaluations`, `infinity_value`, `diagnostic_codes`, `final_time`, `order_dependence`, `engines`, `edit_documents`, `render_document_file_name`, `verdict_notes` | is answered with those fields **omitted** | check before reading the fields; an omitted field is not an error |
+| what the service can be *asked*: `strict_conformance`, `inline_language`, `parse_graph_formats`, `parse_sources`, `evaluate_subject`, `unit_system`, `verification`, `convert`, `convert_library_stubs`, `convert_inherited_members`, `element_properties`, `apply_edits`, `authoring`, `connection_authoring`, `edit_documents`, `query`, `query_order_by`, `runs`, `self_check`, `record_run`, `oslc_query`, `document_query`, `inline_document_query`, `render_document`, `render_document_html`, `render_document_asciidoc`, `render_view`, `render_view_form`, `render_view_roles`, `export_graphs`, `import_data`, `import_diagram`, `import_diagram_structure`, `compare_results`, `schedule`, `performer`, `state_trace`, `action_trace`, `satisfy_authoring`, `requirement_constraint_authoring`, `member_modifiers`, `transition_authoring`, `verification_objective_authoring`, `metadata_authoring`, `metadata_prefix_authoring`, `sequence_authoring`, `implicit_parameters`, `action_body_statement_authoring`, `constraint_body_authoring`, `state_action_authoring`, `import_authoring`, `documentation_authoring`, `comment_authoring`, `migrate`, `convert_documents`, `convert_compact`, `convert_check_diagnostics`, `convert_projection`, `parse_sources_affected`, `parse_sources_keep`, `schedule_explore`, `verification_questions`, `verification_arguments`, `engines_external`, `check`, `set_values`, `tensor_values` | is **refused** with `UNIMPLEMENTED`, naming the capability | check the advertised list first, and report the missing capability locally rather than spending a round trip |
+| how a response is *populated*: `type_facts`, `convert_library_references`, `symbol_attributes`, `symbol_members`, `symbol_name_resolution`, `symbol_annotating_metadata`, `symbol_lookup_kind`, `feature_values`, `enum_values`, `unset_value`, `undetermined_value`, `coordinate_frame_values`, `complex_values`, `structured_values`, `measurement_refs`, `function_values`, `metaobject_values`, `set_values`, `tensor_values`, `big_int_values`, `rational_values`, `verification_verdicts`, `case_evaluations`, `infinity_value`, `diagnostic_codes`, `final_time`, `order_dependence`, `engines`, `edit_documents`, `render_document_file_name`, `verdict_notes`, `render_node_shape`, `symbol_written_facts` | is answered with those fields **omitted** | check before reading the fields; an omitted field is not an error |
 
 `edit_documents` sits in both rows: without it `ApplyEdits` still edits a model of one document
 and answers `content`, but omits `documents`, `referrers` and each applied edit's `document`;
@@ -77,7 +78,7 @@ built against the three structured arms keeps reading a bare reference as the un
 it read before). In the other direction, a client built
 before an arm existed parses a newer service's answer as an unknown field — a `Value` with no
 kind set — and no client this repository ships reads that as a plain null or crashes: Python
-raises `UnsupportedValueError`, Rust returns `Error::Decode`, Go reads an `unsupported` null
+raises `UnsupportedValueError`, Rust returns `Error::Decode`, .NET raises `UnsupportedValueException`, Go reads an `unsupported` null
 naming the case, Java reports a top-level result as `Optional.empty()` and refuses one nested
 in a sequence, feature or array with `TransportException`, and Node reports the `absent`
 kind, which `encodeValue` refuses to send back (`MalformedValueError`) and whose vector
@@ -93,7 +94,7 @@ follow SysML.xtext:878, 887, 1607 ActionBodyParameter, 1442 AcceptNode, 1499 Sen
 So a client cannot treat "the call succeeded" as "the field was computed", and cannot treat
 "no refusal" as "the capability is there". Every client this repository ships checks the list
 before making a capability-gated call, and maps the service's refusal onto the same error it
-raises itself: `MissingCapabilityError` in Python, `CapabilityException` in Java,
+raises itself: `MissingCapabilityError` in Python, `CapabilityException` in Java and .NET,
 `CodeUnimplemented` in Go. The conformance suite runs against the default service and against
 a test-only configuration with capabilities withheld, so both columns of that table are
 exercised, not just described.
@@ -207,6 +208,13 @@ peer. The token itself is never logged. The private child a client starts for it
 it without `OPENSYSML_GRPC_TOKEN` in its environment, so a token set for a remote service is
 never one the child demands.
 
+**Request size.** On `-transport connect` a call is admitted or refused on its headers, before
+any of its body is read, so a caller without a valid credential cannot make the service buffer
+one. No request message may be larger than `-max-request-bytes` (128 MiB by default), counted
+after decompression as well as on the wire: a larger one is refused `resource_exhausted`
+(HTTP 429 on Connect) without being read in full. `-transport grpc` keeps grpc-go's 4 MiB
+bound, and naming the flag for it or for `stdio` is refused at startup.
+
 **Files named by path.** A request may name a file for the service to read (`file_path` on
 `ParseFile`, `ParseSources`, `Convert` and `Migrate`, and `layout_path` on `Migrate`). By default
 the service reads any path its own privileges reach, which is what the private child a client
@@ -254,8 +262,8 @@ is its `GetServerInfo` handshake over gRPC, not an HTTP GET, so it is unaffected
 that table.
 
 [`sysml-mcp -http`](sysml-mcp.md#transports) takes the same stance on its own port: `GET /health`
-answers open, naming `sysml-mcp` and the build, and `GET /ready` answers 200 only once the
-workspace is indexed and the runtime prewarmed, both outside the token and the origin check that
+answers open, naming `sysml-mcp` and the build, and `GET /ready` answers 200 once the
+server is built, both outside the token and the origin check that
 guard `/mcp`. [Running sysml-mcp as a service](../guide/sysml-mcp-service.md) has the details.
 
 ## `-transport stdio`, and why not to build on it

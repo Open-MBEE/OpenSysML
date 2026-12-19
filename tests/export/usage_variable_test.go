@@ -11,6 +11,7 @@ import (
 // redefines Feature::isVariable): stated by the graph as the reflective read
 // answers it, and derivable on the way back, so no `var` keyword appears.
 func TestUsageIsVariableIsItsDerivedMayTimeVary(t *testing.T) {
+	t.Parallel()
 	src := `package Vary {
 	part def P {
 		part q : P;
@@ -75,6 +76,7 @@ func TestUsageIsVariableIsItsDerivedMayTimeVary(t *testing.T) {
 // feature — varies in time when its owning type is an Occurrence
 // (deriveUsageMayTimeVary): a connection or action yes, a succession (a Link) no.
 func TestMintedUsagesStateTheirDerivedMayTimeVary(t *testing.T) {
+	t.Parallel()
 	src := `package Minted {
 	item def Fuel;
 	part def Tank { out port fuelOut; }
@@ -175,6 +177,7 @@ func wantNoProperty(t *testing.T, g *rdf.Graph, subject rdf.Term, predicate stri
 // An expression body's parameter is owned by the Expression, an Occurrence, so
 // a SysML one varies in time (deriveUsageMayTimeVary); a KerML one is a Feature.
 func TestBodyParameterStatesItsDerivedMayTimeVary(t *testing.T) {
+	t.Parallel()
 	src := `package Vary {
 	attribute values : Real[*];
 	attribute positives = values->select { in v : Real; v > 0 };

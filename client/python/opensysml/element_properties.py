@@ -88,8 +88,8 @@ class ElementProperty:
 
 @dataclass(frozen=True)
 class ExcludedDocument:
-    """A document the read left out of the model: one the parser could not read
-    whole, or one declaring a top-level name another document already declares."""
+    """A document the read left out of the model: one the parser could not read whole, one the
+    element form cannot write, or one declaring an element an earlier document declares."""
 
     document: str
     error: str
@@ -162,9 +162,9 @@ def property_value_of(pb: sysml_pb2.ElementPropertyValue) -> PropertyValue:
     raise ValueError(f"an ElementPropertyValue with no value ({pb})")
 
 
-def element_properties_of(response: sysml_pb2.GetElementPropertiesResponse) -> ElementProperties:
-    """Decode a ``GetElementPropertiesResponse`` the service answered without error."""
-    properties = [
+def element_property_list(properties) -> List[ElementProperty]:
+    """Decode the ``ElementProperty`` messages of an answer."""
+    return [
         ElementProperty(
             name=p.name,
             defining_class=p.defining_class,
@@ -173,8 +173,13 @@ def element_properties_of(response: sysml_pb2.GetElementPropertiesResponse) -> E
             values=[property_value_of(v) for v in p.values],
             unsupported=p.unsupported,
         )
-        for p in response.properties
+        for p in properties
     ]
+
+
+def element_properties_of(response: sysml_pb2.GetElementPropertiesResponse) -> ElementProperties:
+    """Decode a ``GetElementPropertiesResponse`` the service answered without error."""
+    properties = element_property_list(response.properties)
     excluded = [
         ExcludedDocument(document=d.document, error=d.error) for d in response.excluded_documents
     ]

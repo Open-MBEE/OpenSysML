@@ -248,9 +248,13 @@ func newDispatcher(t testing.TB, handler jsonrpc2.Handler) *dispatcher {
 	})
 	d.client = jsonrpc2.NewConn(jsonrpc2.NewStream(clientEnd), jsonrpc2.WithCodec(lspCodec{}))
 	d.client.Go(context.Background(), jsonrpc2.MethodNotFoundHandler)
+	// A parallel test's cleanups stay reachable until the whole run ends, so this one lets go of
+	// the connections, and through them of the handler's server and its workspace.
+	client := d.client
 	t.Cleanup(func() {
-		_ = d.client.Close()
+		_ = client.Close()
 		_ = server.Close()
+		client, server = nil, nil
 	})
 	return d
 }

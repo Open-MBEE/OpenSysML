@@ -18,6 +18,7 @@ import (
 // accepts such memberships, so the message must still find its `from` and `to`
 // through them, in the order the graph states them.
 func TestMessageEndsComeBackFromStandaloneMemberships(t *testing.T) {
+	t.Parallel()
 	const model = `package M {
     part a;
     part b;
@@ -118,6 +119,7 @@ func partlyLinkedMessage(t *testing.T) *rdf.Graph {
 }
 
 func TestMessageEndsComeBackOrderedWhenPartlyLinked(t *testing.T) {
+	t.Parallel()
 	back, err := convert.Convert("m.ttl", rdf.WriteTurtle(partlyLinkedMessage(t)), convert.FormatTurtle, convert.FormatSysML)
 	if err != nil {
 		t.Fatalf("back to notation: %v", err)
@@ -149,6 +151,7 @@ func withoutFlowTriples(graph *rdf.Graph, flow rdf.Term, properties ...string) *
 func messageFlow(g *rdf.Graph) rdf.Term { return rdf.IRI(rdf.Element + "M__Talk__m") }
 
 func TestPartlyLinkedMessageEndsWithoutAnOrderAreRefused(t *testing.T) {
+	t.Parallel()
 	graph := partlyLinkedMessage(t)
 	stripped := withoutFlowTriples(graph, messageFlow(graph), "sourceFeature", "targetFeature", "relatedFeature")
 	_, err := convert.Convert("m.ttl", rdf.WriteTurtle(stripped), convert.FormatTurtle, convert.FormatSysML)
@@ -162,6 +165,7 @@ func TestPartlyLinkedMessageEndsWithoutAnOrderAreRefused(t *testing.T) {
 }
 
 func TestPartlyLinkedMessageEndsOrderByMemberIndex(t *testing.T) {
+	t.Parallel()
 	graph := partlyLinkedMessage(t)
 	stripped := withoutFlowTriples(graph, messageFlow(graph), "sourceFeature", "targetFeature", "relatedFeature")
 	stripped.AddTriple(rdf.Triple{
@@ -184,6 +188,7 @@ func TestPartlyLinkedMessageEndsOrderByMemberIndex(t *testing.T) {
 }
 
 func TestPartlyLinkedMessageEndsRefuseADisagreeingOrder(t *testing.T) {
+	t.Parallel()
 	graph := partlyLinkedMessage(t)
 	stripped := rdf.NewGraph()
 	stripped.Prefixes = graph.Prefixes
@@ -228,6 +233,7 @@ func messageIndexes(graph *rdf.Graph, indexes ...int) *rdf.Graph {
 }
 
 func TestPartlyLinkedMessageEndsRefuseDuplicateIndexes(t *testing.T) {
+	t.Parallel()
 	graph := partlyLinkedMessage(t)
 	stripped := withoutFlowTriples(graph, messageFlow(graph), "sourceFeature", "targetFeature", "relatedFeature")
 	stripped = messageIndexes(stripped, 0, 0)
@@ -239,6 +245,7 @@ func TestPartlyLinkedMessageEndsRefuseDuplicateIndexes(t *testing.T) {
 }
 
 func TestPartlyLinkedMessageEndsRefuseAMalformedIndex(t *testing.T) {
+	t.Parallel()
 	graph := partlyLinkedMessage(t)
 	stripped := withoutFlowTriples(graph, messageFlow(graph), "sourceFeature", "targetFeature", "relatedFeature")
 	stripped = messageIndexes(stripped, 0)
@@ -255,6 +262,7 @@ func TestPartlyLinkedMessageEndsRefuseAMalformedIndex(t *testing.T) {
 }
 
 func TestPartlyLinkedMessageEndsFallBackToSourceAndTarget(t *testing.T) {
+	t.Parallel()
 	graph := partlyLinkedMessage(t)
 	stripped := messageIndexes(graph, 0, 0)
 	back, err := convert.Convert("m.ttl", rdf.WriteTurtle(stripped), convert.FormatTurtle, convert.FormatSysML)

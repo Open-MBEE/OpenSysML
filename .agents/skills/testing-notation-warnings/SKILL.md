@@ -105,7 +105,7 @@ alike.
 ## Surface names in this repo (do not trust a brief's shorthand)
 
 There is **no `-check` flag** and **no `%run` REPL command**, though both get referred to that way.
-Verify with `sysml -h` and `%help` before building a plan around them:
+Verify with `sysml -help=all` and `%help` before building a plan around them:
 
 - the "check" surface is the *check flags* — `-instantiate`, `-constraint`, `-satisfy`,
   `-requirement`, `-calc`, `-action`, `-state`, `-eval`, `-query` — whose refusal message is
@@ -414,7 +414,7 @@ grep -n "Code[A-Za-z]* =" internal/check/passes/nonstandard_notation.go
 
 - The CLI strict flag is **`-strict`**, not `-conformance strict`. The latter is a flag-parse error:
   it dumps usage and exits 2, which looks exactly like a legitimate refusal and will silently fake
-  a "strict refuses" pass. Confirm with `sysml -h | grep -i strict`. (`tools/referee/reject` *does*
+  a "strict refuses" pass. Confirm with `sysml -help=check | grep -i strict`. (`tools/referee/reject` *does*
   take `-conformance default|strict` — the two binaries differ.)
 - There is no `-check` flag and no `%run` command. Use the check flags
   (`-instantiate`, `-constraint`, `-satisfy`, `-query`, ...) and `%strict on|off`.

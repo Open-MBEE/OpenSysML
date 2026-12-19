@@ -1,7 +1,6 @@
-// `.metadata` answers an element's annotations in textual order whichever
-// form states them: a `metadata … about` usage written before the element
-// comes before its inline `@` annotations, and one written after comes last;
-// the element's reflective metaobject follows every annotation (KerML 8.3.4.8.15).
+// `.metadata` answers the annotations an element owns in textual order, then its
+// reflective metaobject; a `metadata … about` usage written before or after the
+// element is owned where it is written and is not among them (KerML 8.3.4.8.15).
 package early {
     metadata test::Review about test::seatBelt {
         reviewer = "ops";
@@ -30,10 +29,8 @@ package test {
 
     part def Report {
         attribute annotations [*] = seatBelt.metadata;
-        attribute firstReviewer = seatBelt.metadata#(1).reviewer;
-        attribute level = seatBelt.metadata#(2).level;
-        attribute inlineReviewer = seatBelt.metadata#(3).reviewer;
-        attribute lastReviewer = seatBelt.metadata#(4).reviewer;
+        attribute level = seatBelt.metadata#(1).level;
+        attribute inlineReviewer = seatBelt.metadata#(2).reviewer;
     }
 }
 

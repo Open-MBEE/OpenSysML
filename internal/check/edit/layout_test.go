@@ -1,6 +1,8 @@
 package edit
 
 import (
+	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -81,6 +83,129 @@ func TestSetLayoutInViewBody(t *testing.T) {
 		"        render asInterconnectionDiagram;\n    }\n",
 		"        render asInterconnectionDiagram;\n        metadata DiagramLayout::Layout about Plant::Loop::pump { x = 40; y = 60; }\n    }\n",
 		got)
+}
+
+const swimlaneModel = `package Line {
+    action run {
+        action load;
+        action ship;
+        first load then ship;
+    }
+    part line {
+        part robot {
+            perform run.load;
+        }
+    }
+}
+package LineViews {
+    private import StandardViewDefinitions::*;
+    view runView : ActionFlowView {
+        expose Line::run;
+    }
+}
+`
+
+// A swimlane is the node an action flow draws for a performer the view does not expose.
+func TestSetLayoutOfSwimlanePerformerInViewBody(t *testing.T) {
+	got := applyLayout(t, swimlaneModel, SetLayout("Line::line::robot", "LineViews::runView", at(320, 120)))
+	requireReplaced(t, swimlaneModel,
+		"        expose Line::run;\n    }\n",
+		"        expose Line::run;\n        metadata DiagramLayout::Layout about Line::line::robot { x = 320; y = 120; }\n    }\n",
+		got)
+}
+
+// One performer with a swimlane in each of two flows: its Layout places the first.
+const twoLaneModel = `package Line {
+    action runA { action load; }
+    action runB { action pack; }
+    part line {
+        part robot {
+            perform runA.load;
+            perform runB.pack;
+        }
+    }
+}
+package LineViews {
+    private import StandardViewDefinitions::*;
+    view bothView : ActionFlowView {
+        expose Line::runA;
+        expose Line::runB;
+    }
+    view foldedView : ActionFlowView {
+        expose Line::runA;
+        expose Line::runB;
+        metadata DiagramLayout::Layout about Line::runA { collapsed = true; }
+    }
+}
+`
+
+// Of several lanes of one performer, only the operation naming the first one's action places it.
+func TestSetLayoutOfASwimlanePerformerNamesItsLane(t *testing.T) {
+	for _, viewName := range []string{"LineViews::bothView", "LineViews::foldedView"} {
+		m := loadContent(t, "plant.sysml", twoLaneModel)
+		for _, within := range []string{"", "Line::runB"} {
+			_, err := Apply(m, []Operation{SetLayout("Line::line::robot", viewName, at(1, 2)).InLane(strings.Fields(within)...)})
+			var refused *Error
+			if !errors.As(err, &refused) || refused.Failure != FailureNotDrawn {
+				t.Errorf("%s within %q: %v, want a %s refusal", viewName, within, err, FailureNotDrawn)
+			}
+		}
+		got := applyLayout(t, twoLaneModel, SetLayout("Line::line::robot", viewName, at(1, 2)).InLane("Line::runA"))
+		if !strings.Contains(got, "metadata DiagramLayout::Layout about Line::line::robot { x = 1; y = 2; }") {
+			t.Errorf("%s: the first lane was not placed:\n%s", viewName, got)
+		}
+	}
+}
+
+// An inline Layout about such a performer names the rendering its lane was moved in, a view
+// or a pseudo-view of the edited document, and is held to that rendering's lanes.
+func TestSetInlineLayoutOfASwimlanePerformerNamesItsRendering(t *testing.T) {
+	inline := SetLayout("Line::line::robot", "", at(1, 2))
+	m := loadContent(t, "plant.sysml", twoLaneModel)
+	for name, op := range map[string]Operation{
+		"no rendering":             inline.InLane("Line::runA"),
+		"no lane":                  inline.MovedIn("LineViews::bothView"),
+		"another lane":             inline.InLane("Line::runB").MovedIn("LineViews::foldedView"),
+		"another lane of a pseudo": inline.InLane("Line::runB").MovedIn("#action"),
+	} {
+		_, err := Apply(m, []Operation{op})
+		var refused *Error
+		if !errors.As(err, &refused) || refused.Failure != FailureNotDrawn {
+			t.Errorf("%s: %v, want a %s refusal", name, err, FailureNotDrawn)
+		}
+	}
+	for name, op := range map[string]Operation{
+		"the first lane of a view":   inline.InLane("Line::runA").MovedIn("LineViews::foldedView"),
+		"the first lane of a pseudo": inline.InLane("Line::runA").MovedIn("#action"),
+		"the only lane of a pseudo":  inline.InLane("Line::runB").MovedIn("#action:Line::runB"),
+	} {
+		if got := applyLayout(t, twoLaneModel, op); !strings.Contains(got, "@DiagramLayout::Layout { x = 1; y = 2; }") {
+			t.Errorf("%s: the lane was not placed inline:\n%s", name, got)
+		}
+	}
+}
+
+// An action declared by its short name alone is named by it.
+func TestSetInlineLayoutOfASwimlaneInAShortNamedAction(t *testing.T) {
+	const model = `package Line {
+    action <s> { action load; }
+    action second { action pack; }
+    part robot { perform s.load; perform second.pack; }
+}
+`
+	got := applyLayout(t, model, SetLayout("Line::robot", "", at(1, 2)).InLane("Line::s").MovedIn("#action"))
+	if !strings.Contains(got, "@DiagramLayout::Layout { x = 1; y = 2; }") {
+		t.Errorf("the lane was not placed inline:\n%s", got)
+	}
+}
+
+func TestSetLayoutRefusesAPartNoSwimlaneIsDrawnFor(t *testing.T) {
+	m := loadContent(t, "plant.sysml", swimlaneModel)
+	_, err := Apply(m, []Operation{SetLayout("Line::line", "LineViews::runView", at(1, 2))})
+	var refused *Error
+	if !errors.As(err, &refused) || refused.Failure != FailureNotExposed {
+		t.Fatalf("Apply: %v, want a %s refusal", err, FailureNotExposed)
+	}
 }
 
 func TestSetLayoutWithSizeAndCollapsed(t *testing.T) {
@@ -384,14 +509,14 @@ func TestSetCanvas(t *testing.T) {
 }
 
 func TestSetStyle(t *testing.T) {
-	style := &semantics.Style{Fill: "#ffe8bd", Line: "#336699", Font: "Arial", FontSize: 11, Bold: true}
+	style := &semantics.Style{Fill: "#ffe8bd", Line: "#336699", LineWidth: 2.5, Font: "Arial", FontSize: 11, Bold: true}
 	got := applyLayout(t, plantModel, SetStyle("Plant::Loop::pump", "", style))
 	requireReplaced(t, plantModel, "        part pump : Pump;\n",
-		"        part pump : Pump {\n            @DiagramLayout::Style { fill = \"#FFE8BD\"; line = \"#336699\"; font = \"Arial\"; fontSize = 11; bold = true; }\n        }\n", got)
+		"        part pump : Pump {\n            @DiagramLayout::Style { fill = \"#FFE8BD\"; line = \"#336699\"; lineWidth = 2.5; font = \"Arial\"; fontSize = 11; bold = true; }\n        }\n", got)
 	styled := got
 	got = applyLayout(t, styled, SetStyle("Plant::Loop::pump", "", &semantics.Style{Fill: "#FFFFFF", Italic: true}))
 	requireReplaced(t, styled,
-		`{ fill = "#FFE8BD"; line = "#336699"; font = "Arial"; fontSize = 11; bold = true; }`,
+		`{ fill = "#FFE8BD"; line = "#336699"; lineWidth = 2.5; font = "Arial"; fontSize = 11; bold = true; }`,
 		`{ fill = "#FFFFFF"; italic = true; }`, got)
 	got = applyLayout(t, styled, SetStyle("Plant::Loop::pump", "", nil))
 	if got != plantModel {
@@ -413,6 +538,9 @@ func TestSetStyleRefusals(t *testing.T) {
 	}{
 		{"malformed colour", SetStyle("Plant::Loop::pump", "", &semantics.Style{Fill: "orange"}), FailureInvalidValue, "not a colour written #RRGGBB"},
 		{"negative size", SetStyle("Plant::Loop::pump", "", &semantics.Style{FontSize: -1}), FailureInvalidValue, "negative"},
+		{"negative line width", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: -1}), FailureInvalidValue, "lineWidth"},
+		{"infinite line width", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: math.Inf(1)}), FailureInvalidValue, "not a finite number"},
+		{"line width that is no number", SetStyle("Plant::Loop::pump", "", &semantics.Style{LineWidth: math.NaN()}), FailureInvalidValue, "not a finite number"},
 		{"empty style", SetStyle("Plant::Loop::pump", "", &semantics.Style{}), FailureInvalidValue, "states nothing"},
 	}
 	for _, tc := range cases {
@@ -928,12 +1056,21 @@ func TestSetLayoutAboutAnInheritedStart(t *testing.T) {
 	if got != motorModel {
 		t.Fatalf("clearing the start's Layout did not restore the model:\n%s", got)
 	}
+	// In no view the Layout is stated in the body of Motor, which inherits the start.
+	got = applyLayout(t, motorModel, SetLayout("Plant::Motor::start", "", at(1, 2)))
+	requireReplaced(t, motorModel, "        transition t first off then on;\n",
+		"        transition t first off then on;\n        metadata DiagramLayout::Layout about start { x = 1; y = 2; }\n", got)
+	inOwner := got
+	got = applyLayout(t, inOwner, SetLayout("Plant::Motor::start", "", at(3, 4)))
+	requireReplaced(t, inOwner, "{ x = 1; y = 2; }", "{ x = 3; y = 4; }", got)
+	if got = applyLayout(t, inOwner, SetLayout("Plant::Motor::start", "", nil)); got != motorModel {
+		t.Fatalf("clearing the start's Layout in no view did not restore the model:\n%s", got)
+	}
 	for _, tc := range []struct {
 		op      Operation
 		failure Failure
 		message string
 	}{
-		{SetLayout("Plant::Motor::start", "", at(1, 2)), FailureReferencedElsewhere, "a member Plant::Motor inherits"},
 		{SetLayout("Plant::Motor::finish", "PlantViews::motorView", at(1, 2)), FailureUnknownTarget, "no element named"},
 		{SetRoute("Plant::Motor::start", "PlantViews::motorView", &semantics.Route{Points: []semantics.Waypoint{{X: 1, Y: 2}}}), FailureUnknownTarget, "no element named"},
 	} {
@@ -1025,4 +1162,47 @@ func TestSetRouteAtOfAttachedThenIsRefused(t *testing.T) {
 	if e := editError(t, err); e.Failure != FailureNotNamed || !strings.Contains(e.Message, "no body is written") {
 		t.Fatalf("inline route of then done: got %v", err)
 	}
+}
+
+// A rendering that draws a performer of several actions as an ordinary node, with no
+// swimlane, places it inline as it does any node.
+func TestSetInlineLayoutOfAPerformerDrawnAsANode(t *testing.T) {
+	for _, pseudo := range []string{"#tree", "#interconnection"} {
+		got := applyLayout(t, twoLaneModel, SetLayout("Line::line::robot", "", at(1, 2)).MovedIn(pseudo))
+		if !strings.Contains(got, "@DiagramLayout::Layout { x = 1; y = 2; }") {
+			t.Errorf("%s: the part was not placed inline:\n%s", pseudo, got)
+		}
+	}
+}
+
+// A Route names a member through an owner inheriting it only where the view draws that owner
+// an edge of its own: an inherited transition is drawn once, so that name stays no element's.
+func TestSetRouteThroughAnInheritingOwnerOfAnEdgeDrawnOnce(t *testing.T) {
+	const model = `package Plant {
+    state def Motor {
+        entry; then off;
+        state off;
+        state on;
+        transition t first off then on;
+    }
+    state def Drive :> Motor;
+}
+package PlantViews {
+    private import StandardViewDefinitions::*;
+    view driveView : StateTransitionView {
+        expose Plant::Drive;
+    }
+}
+`
+	route := &semantics.Route{Points: []semantics.Waypoint{{X: 1, Y: 2}}}
+	for _, viewName := range []string{"PlantViews::driveView", ""} {
+		m := loadContent(t, "plant.sysml", model)
+		_, err := Apply(m, []Operation{SetRoute("Plant::Drive::t", viewName, route)})
+		if e := editError(t, err); e.Failure != FailureUnknownTarget || !strings.Contains(e.Message, "no element named") {
+			t.Errorf("in view %q: err = %v, want unknown-target", viewName, err)
+		}
+	}
+	got := applyLayout(t, model, SetRoute("Plant::Motor::t", "PlantViews::driveView", route))
+	requireReplaced(t, model, "        expose Plant::Drive;\n    }\n",
+		"        expose Plant::Drive;\n        metadata DiagramLayout::Route about Plant::Motor::t { points = (1, 2); }\n    }\n", got)
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
+	"github.com/Open-MBEE/OpenSysML/tools/referee/diff"
 )
 
 func TestCensusRootCountsEveryServedRuleOverTheProbe(t *testing.T) {
@@ -163,8 +164,11 @@ func TestProvenanceNamesTheBridgeAndTheRoots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	libraries := filepath.Join(root, "internal", "workspace", "libs", "stdlib", "OpenSysML Libraries")
-	record, err := provenance(root, libraries)
+	libraries, err := diff.BundledLibraries(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, files, err := provenance(root, libraries)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,9 +183,16 @@ func TestProvenanceNamesTheBridgeAndTheRoots(t *testing.T) {
 	for _, input := range record.Inputs {
 		inputs = append(inputs, input.Name)
 	}
+	var digested []string
+	for _, file := range files {
+		digested = append(digested, file.Input)
+	}
 	for _, want := range []string{"examples", "testdata", "manual-examples"} {
 		if !contains(inputs, want) {
 			t.Errorf("inputs %v lack %s", inputs, want)
+		}
+		if !contains(digested, want) {
+			t.Errorf("no file of %s is digested", want)
 		}
 	}
 }

@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"context"
+	"fmt"
 	"sort"
 	"strings"
 	"testing"
@@ -92,6 +93,7 @@ func openRenameDoc(t *testing.T, ws *model.Workspace, path, src string) string {
 }
 
 func TestRenameDeclarationAndReferences(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/rename_decl.sysml", "package P { namespace N; }\nimport P::N;\nimport P::N;\n")
 
@@ -106,6 +108,7 @@ func TestRenameDeclarationAndReferences(t *testing.T) {
 }
 
 func TestRenameFromReferenceRenamesDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/rename_ref.sysml", "package P { namespace N; }\nimport P::N;\n")
 
@@ -121,6 +124,7 @@ func TestRenameFromReferenceRenamesDeclaration(t *testing.T) {
 }
 
 func TestRenameEditsQualifierSegments(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/rename_qual.sysml", "package P { namespace N; }\nimport P::N;\n")
 
@@ -136,6 +140,7 @@ func TestRenameEditsQualifierSegments(t *testing.T) {
 // References inside definition and usage bodies — typings, specializations and
 // value expressions — must be renamed too, or the model stops resolving.
 func TestRenameEditsReferencesInsideDeclarations(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	src := `package P {
 	part def Car;
@@ -172,6 +177,7 @@ func TestRenameEditsReferencesInsideDeclarations(t *testing.T) {
 }
 
 func TestRenameRejectsKeywordAndInvalidNames(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/rename_bad.sysml", "package P { namespace N; }\n")
 
@@ -183,6 +189,7 @@ func TestRenameRejectsKeywordAndInvalidNames(t *testing.T) {
 }
 
 func TestRenameRejectsLibrarySymbols(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/rename_lib.sysml", "package P { attribute x : ScalarValues::Integer; }\n")
 
@@ -192,6 +199,7 @@ func TestRenameRejectsLibrarySymbols(t *testing.T) {
 }
 
 func TestPrepareRenameReportsIdentifierRange(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	src := "package P { namespace N; }\n"
@@ -226,6 +234,7 @@ func TestPrepareRenameReportsIdentifierRange(t *testing.T) {
 }
 
 func TestRenameAcrossDocuments(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	declName := openRenameDoc(t, ws, "/tmp/rename_decl_a.sysml", "package P { namespace N; }\n")
 	refName := openRenameDoc(t, ws, "/tmp/rename_ref_b.sysml", "import P::N;\n")
@@ -246,6 +255,7 @@ func TestRenameAcrossDocuments(t *testing.T) {
 // relationship target sharing the declaration's identifier span, so the
 // declaration and reference edits land on the same range.
 func TestRenameShorthandRedefinitionEditsOnce(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	src := `package P {
 	part def Base { part x [1]; }
@@ -282,6 +292,7 @@ const bodyParamSrc = `package P {
 // A body expression's parameters are declarations like any other, so renaming
 // with the cursor on the parameter itself must rewrite it and its uses.
 func TestRenameBodyExpressionParameterFromDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/rename_bodyparam_decl.sysml", bodyParamSrc)
 
@@ -303,6 +314,7 @@ func TestRenameBodyExpressionParameterFromDeclaration(t *testing.T) {
 // Renaming from a use of the parameter must produce the same edits as renaming
 // from its declaration.
 func TestRenameBodyExpressionParameterFromUseMatchesDeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/rename_bodyparam_use.sysml", bodyParamSrc)
 
@@ -322,6 +334,7 @@ func TestRenameBodyExpressionParameterFromUseMatchesDeclaration(t *testing.T) {
 // PrepareRename must accept the parameter's own identifier, so the client
 // offers the parameter name for editing rather than refusing the position.
 func TestPrepareRenameAcceptsBodyExpressionParameter(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := openRenameDoc(t, ws, "/tmp/prepare_bodyparam.sysml", bodyParamSrc)
@@ -359,6 +372,7 @@ func assertNoOverlap(t *testing.T, edits []protocol.TextEdit) {
 // the chain that reaches it through the binding and leaves the referenced
 // feature alone; renaming that feature rewrites the end's `::>` target.
 func TestRenameBindingConnectorEnd(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tpart def V {\n\t\tattribute a;\n\t\tattribute b;\n\t\tbinding bb bind e1 ::> a = e2 references b;\n\t\tattribute viaEnd :> bb.e1;\n\t}\n}\n"
 	ws := model.NewWorkspace()
 	name := openRenameDoc(t, ws, "/tmp/rename_binding_end.sysml", src)
@@ -380,5 +394,113 @@ func TestRenameBindingConnectorEnd(t *testing.T) {
 	want = strings.NewReplacer("attribute a;", "attribute alpha;", "e1 ::> a =", "e1 ::> alpha =").Replace(src)
 	if got[name] != want {
 		t.Fatalf("got:\n%s\nwant:\n%s", got[name], want)
+	}
+}
+
+// A body expression in a loop's `until` condition keeps its parameter in the document's
+// scope tree when the loop's body states an import, so the parameter is still renamed.
+func TestRenameLoopGuardBodyParameterBesideBodyImport(t *testing.T) {
+	t.Parallel()
+	ws := model.NewWorkspace()
+	src := `package Q { attribute other : ScalarValues::Integer; }
+package P {
+	action def A {
+		attribute xs : ScalarValues::Integer[*];
+		loop { private import Q::*; } until xs->exists { in x : ScalarValues::Integer; x > 1 };
+	}
+}
+`
+	name := openRenameDoc(t, ws, "/tmp/rename_loop_guard.sysml", src)
+
+	got, err := applyRename(t, ws, name, "x > 1", "y")
+	if err != nil {
+		t.Fatalf("Rename err = %v", err)
+	}
+	if want := strings.Replace(src, "in x : ScalarValues::Integer; x > 1", "in y : ScalarValues::Integer; y > 1", 1); got[name] != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got[name], want)
+	}
+}
+
+// A constraint asserted by name in a constraint body is renamed from its declaration.
+func TestRenameNestedAssertedConstraint(t *testing.T) {
+	t.Parallel()
+	ws := model.NewWorkspace()
+	const src = "package P {\n\tconstraint outer {\n\t\tassert constraint inner { true }\n\t}\n\tconstraint other :> outer::inner;\n}\n"
+	name := openRenameDoc(t, ws, "/tmp/rename_nested_assert.sysml", src)
+
+	for _, cursor := range []string{"inner { true }", "inner;"} {
+		got, err := applyRename(t, ws, name, cursor, "core")
+		if err != nil {
+			t.Fatalf("Rename at %q err = %v", cursor, err)
+		}
+		if want := strings.ReplaceAll(src, "inner", "core"); got[name] != want {
+			t.Errorf("rename at %q got:\n%s\nwant:\n%s", cursor, got[name], want)
+		}
+	}
+}
+
+// A nested asserted constraint is described and outlined as one a part definition asserts.
+func TestNestedAssertedConstraintHoverAndOutline(t *testing.T) {
+	t.Parallel()
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	initMarkdownHover(t, s)
+	const src = "package P {\n\tpart def D {\n\t\tassert constraint top { true }\n\t}\n" +
+		"\tconstraint outer {\n\t\tassert constraint inner { true }\n\t}\n}\n"
+	name := openRenameDoc(t, ws, "/tmp/nested_assert_hover.sysml", src)
+
+	if got := hoverMarkup(t, hoverOf(t, s, name, src, "inner")).Value; !strings.Contains(got, "assert constraint inner") {
+		t.Errorf("hover = %q, want it to describe `assert constraint inner`", got)
+	}
+	syms, err := documentSymbols(t, s, context.Background(), &protocol.DocumentSymbolParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File(name)},
+	})
+	if err != nil {
+		t.Fatalf("DocumentSymbol err = %v", err)
+	}
+	// Each is selected by the same part of its declaration, so the offsets differ as the declarations do.
+	start := map[string]int{}
+	var walk func([]protocol.DocumentSymbol)
+	walk = func(list []protocol.DocumentSymbol) {
+		for _, sym := range list {
+			start[sym.Name] = positionToOffset([]byte(src), sym.SelectionRange.Start)
+			walk(sym.Children)
+		}
+	}
+	walk(syms)
+	top, inner := strings.Index(src, "assert constraint top"), strings.Index(src, "assert constraint inner")
+	if start["top"] != top || start["inner"] != inner {
+		t.Errorf("outline selects top at %d and inner at %d, want %d and %d", start["top"], start["inner"], top, inner)
+	}
+}
+
+// A bundled library file is not the workspace's to rename in: a position in
+// one is refused as a document the workspace does not hold.
+func TestPrepareRenameRefusesABundledLibraryFile(t *testing.T) {
+	t.Parallel()
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	got, err := s.PrepareRename(context.Background(), &protocol.PrepareRenameParams{
+		TextDocumentPositionParams: libraryPosition(t, ws, scalarValuesName, "ScalarValue specializes"),
+	})
+	if want := fmt.Sprintf("no document %q", scalarValuesName); err == nil || err.Error() != want {
+		t.Fatalf("PrepareRename in a bundled library file answers %+v, %v; want the error %s", got, err, want)
+	}
+}
+
+// libraryPosition is the position of anchor in the named bundled library file.
+func libraryPosition(t *testing.T, ws *model.Workspace, name, anchor string) protocol.TextDocumentPositionParams {
+	t.Helper()
+	lib := ws.LibraryDocument(name)
+	if lib == nil {
+		t.Fatalf("no bundled %s", name)
+	}
+	offset := strings.Index(string(lib.Content), anchor)
+	if offset < 0 {
+		t.Fatalf("no %q in %s", anchor, name)
+	}
+	return protocol.TextDocumentPositionParams{
+		TextDocument: protocol.TextDocumentIdentifier{URI: libraryURI(name)},
+		Position:     positionsFor(lib.Content).position(offset),
 	}
 }

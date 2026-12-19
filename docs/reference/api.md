@@ -28,7 +28,10 @@ intended shape. `ParseFile` and `ParseSource` each parse one document; `ParseFil
 `ParseDocuments` parse several as one model, each keeping its own name, so an import between them
 resolves and a diagnostic locates itself in the file it came from. `ParseDocuments` given
 `WithBaseModel(previous)` fills the model's `Affected` with the documents whose results may differ
-from the base model's, under the `parse_sources_affected` capability.
+from the base model's, under the `parse_sources_affected` capability. `WithKeep(false)` answers a
+transient parse — a derived union read for its results — without evicting or promoting a model the
+caller holds, under the `parse_sources_keep` capability; its answer is otherwise the one a kept
+parse gives.
 
 `ExecuteAction`, `ExecuteState` and `RunAnalysis` answer one run, under the scheduling policy
 `WithSchedule`/`Schedule` names (`declared`, `reverse`, `seed:<n>`), on the object
@@ -127,7 +130,8 @@ notation of every document the batch reached, each under the name the parse gave
 model of one document, that one. (`EditResult.Content`, the sole-document notation the contract
 answered first, was deprecated in 0.9.0 and removed in 0.12.0.) The operations name elements declared
 in the model's first document; `ApplyDocumentEdits` names another. A rename or cascade delete
-follows its references into the model's other documents, every touched document is re-parsed
+follows its references into the model's other documents, a rename the names the links of a
+document's prose body write as well, every touched document is re-parsed
 and re-analysed together, and either all of them are answered or the refusal — an `*EditError`
 whose `Referrers` name each referrer with its document — carries none. The client sets the
 request's `accept_documents`, which is what lets a model of several documents be edited: a
@@ -710,6 +714,8 @@ Execution runtime (Tiers 1-5: instances, expressions, behaviors).
     back
   - `ReplaySpelling(spelling string) bool` — Whether a spelling asks for a replay, for a surface
     with no files of the caller's to refuse before parsing
+  - `ReplayFile(spelling string) (string, bool)` — The witness file a `replay:<file>` spelling names,
+    for a surface that confines its files to check before `ParseSchedulePolicy` reads it
   - `ParseChoices(text string) ([]ChoiceTaken, error)` — Read a witness header: choices as
     `ChoiceTaken.String` spells them, one per line or joined by `; `, up to the first blank line
     after them (what follows, such as a trace body, is ignored); a line spelling no choice is a
@@ -1018,6 +1024,7 @@ type LineReader interface {
 - `%constraint <name>` — Evaluate constraint
 - `%requirement <name>` — Evaluate requirement
 - `%satisfy [name]` — Evaluate satisfaction assertions (`assert satisfy <requirement> by <part>;`), every one in the model or the ones a named element states
+- `%eval-all [name]` — Evaluate every attribute value the model states under each definition and usage holding it, or those under a named element
 
 **Usage:**
 ```go
@@ -1116,9 +1123,9 @@ declarations plus the evaluator-derived properties below), so a property the
 metamodel declares for some metaclass — `body`, `satisfiedRequirement`,
 `general`, `elementType` — is queryable by its KerML/SysML name even when it is
 not in this table of the commonly asked-for ones, and is absent on the elements
-whose metaclass lacks it, even when no answered element carries it; one the
-metamodel declares but OpenSysML does not derive yet (an accept's
-`payloadArgument`) is absent too. A property no metaclass
+whose metaclass lacks it, even when no answered element carries it; one whose
+value no element of the model stands for (the `importedMembership` of a package
+that imports a library) is absent too. A property no metaclass
 declares is an `INVALID_ARGUMENT` error naming the nearest spelling, carrying the
 [query outcome](../internals/design/query-outcomes.md) as a `QueryOutcome` status
 detail — never a silently empty answer. The detail is bounded to fit a status
@@ -1162,7 +1169,7 @@ with no `@id`, reported as written (`a.p`); `sourceFeature.featureTarget` and
 | `isIndividual` | `true`/`false` for a definition or usage (the `individual` modifier); absent for anything else, and present for a standard-library element as `isAbstract` is | |
 | `type` | Qualified name of the resolved type of a typed feature; absent when untyped or unresolved | |
 | `satisfiedRequirement` | The requirement a non-verification satisfy usage references, or the satisfy usage itself when it declares the requirement; absent when unresolved or not a satisfy usage | |
-| `satisfyingFeature` | The feature named by a satisfy usage's `by` clause; a feature chain (`by v.heater`) reports the feature the chain ends at; absent when there is no `by` clause or it is unresolved | |
+| `satisfyingFeature` | The feature a satisfy usage's subject is bound to: the one its `by` clause names (a feature chain, `by v.heater`, reports the feature the chain ends at), else the one a `bind` of the subject in its body names, else `Base::things::that`; absent when the `by` clause is unresolved | |
 | `verifiedRequirement` | On a `verify` in an objective, the requirement it references, or the `verify` itself when it declares the requirement; on a verification case, the first requirement its objective verifies; absent when unresolved or on any other element | |
 | `verifyingCase` | The verification case whose objective holds a `verify`; absent for a `verify` no verification case's objective holds and for any other element | |
 | `elementId` | The `elementId` `Convert` writes for the element (qualified id form), read from a conversion of the model made once: a declared id as declared, a bundled library element's fixed id — a standard-library element's normative id, an OpenSysML extension's extension id (a library file's copy included) — any other the encoding of its qualified or positional name. It is the API JSON `@id` too, except in a model of several identity scopes, whose `@id` the scope qualifies. Absent for a library element a model gives an id of its own, which `Convert` references by name. A query reading it of a model `Convert` refuses is `FAILED_PRECONDITION`. Reported only when a query selects or constrains it, never by an empty `select`, since reading it converts the model | |
@@ -1170,6 +1177,9 @@ with no `@id`, reported as written (`a.p`); `sourceFeature.featureTarget` and
 | `multiplicityUpper` | Declared upper bound, `*` when unbounded | ✅ |
 | `symbolKind` | The symbol kind `GetSymbol` reports as `SymbolInfo.kind` (`partDef`, `stateUsage`, `actionUsage`), present on every row, one with a positional `@id` included. It tells apart rows no `LookupSymbol` reaches; a transition is an `actionUsage` here and a `TransitionUsage` by `@type` | |
 | `text` | `RequirementDefinition::text` / `RequirementUsage::text`: the body of the requirement's `doc`, as `documentation` reads it; absent for a requirement that states none. This single-valued record reports the first body. On any other element `text` names a feature of the model, as every name outside this table does | |
+| `isActive` | On a `StateUsage`, `true` when the state is part of an active configuration of a state machine the query's session runs, `false` when it has never been entered or no session is supplied; absent for any other element. A declared or held feature of the same name is read first; `@isActive` always reads the evaluator's property. This single-valued record reports the first value | |
+| `annotations` | The metadata annotations of the row as `<metadata>::<feature>=<value>` strings: the values the annotation bodies bind, including nested bindings reported by their path (`inner.label`), read for the whole row set in one pass rather than one symbol lookup per element; absent for an element no annotation binds. A declared or held feature of the same name is read first; `@annotations` always reads the evaluator's property. This single-valued record reports the first binding — a document query's `Project` carries every one | |
+| `boundSubject` | On a case usage, the qualified name of the declaration its subject binds as a value (`subject :>> s = Structure::boilerAsMaintained;`, `subject s = Declaration;`, or a feature chain such as `config.target`) — the bound declaration, not the subject parameter itself and not the case's runtime object. Absent when no subject in its redefinition chain states a binding or names a declaration. A `subjectParameter` property (when the metaclass declares it) reports the parameter element; `boundSubject` reports what that parameter is bound to. OSLC text writes it `sysx:boundSubject` | |
 
 ### `@type` — symbol kind → metamodel type
 
@@ -1319,6 +1329,7 @@ rpc RunRuns(RunRunsRequest) returns (RunRunsResponse);
 rpc SelfCheck(SelfCheckRequest) returns (SelfCheckResponse);
 rpc RecordRun(RecordRunRequest) returns (RecordRunResponse);
 rpc ImportData(ImportDataRequest) returns (ImportDataResponse);
+rpc ImportDiagram(ImportDiagramRequest) returns (ImportDiagramResponse);
 rpc CompareResults(CompareResultsRequest) returns (CompareResultsResponse);
 rpc CheckBehavior(CheckBehaviorRequest) returns (CheckBehaviorResponse);
 ```
@@ -1332,17 +1343,26 @@ for a query written in the request. Python:
 result table, captured, is on [the wire contract](wire-contract.md#rundocumentquery).
 
 `RunDocumentQueryRequest.as_view` and `QueryRequest.as_view` ask for the answer written as a
-`QVTS::QueryResult` view as well ([QVTS guide](../guide/qvts.md#write-the-answer-as-a-view)):
+`QVTSView::QueryResult` view as well ([QVTS guide](../guide/qvts.md#write-the-answer-as-a-view)):
 the response's `result_view` is the SysML text declaring it, a string that is empty when the
 request did not ask, and a query that fails with a `QueryOutcome` detail carries a
 `QueryResultView` detail beside it, whose `text` is the view. `RenderViewResponse.header` holds such a view's
 four attributes as `RenderHeaderField`s, and `RenderViewRequest.form` writes it into
 `RenderViewResponse.text` as a document of that header and its rows in `markdown`, `html` or
-`asciidoc`, besides the forms every view takes: `markdown` on a `QVTS::QueryResult` view is the
+`asciidoc`, besides the forms every view takes: `markdown` on a `QVTSView::QueryResult` view is the
 header-and-rows document, and `html` or `asciidoc` on a view of another definition is refused
 with `INVALID_ARGUMENT` as any form its kind is not written in. All of it is advertised as
 `query_result_view`, and the document forms need `render_view_form` as well; a service without
 the capability does not know the fields, so a client checks the capability before asking.
+
+Every `RenderNode` carries a `shape` naming the notation outline derived from the element's
+metaclass and the rendering kind: `rectangle` (a definition), `rounded` (a usage), `stadium`
+(a case), `actor`, `note`, `diamond`, `circle`, `ring`, `cross`, `bar`, `history` or `item`.
+A canvas can draw a use case, requirement or actor without parsing a written diagram form. The
+field is additive — written forms are byte-for-byte unchanged — and gated by `render_node_shape`:
+a service without it leaves `shape` empty. The same field is carried by the JSON-RPC engine's
+`RenderViewResponse`, by `opensysml/render` in the language server, by the typed Go, Python,
+Node, Java and Rust clients, and as a declared capability in Julia and MATLAB.
 
 Both name a loaded model by its hash and a definition by qualified name, and
 compose the engine packages the REPL and CLI compose — `queryplan` →
@@ -1373,9 +1393,10 @@ query's does, with the same `QueryOutcome` detail, so a path or model fault is
 never an empty table. The clients spell it `Client.RunInlineDocumentQuery` (Go),
 `Model.run_document_query(inline_query=…)` (Python),
 `Model.runInlineDocumentQuery` (Node, Java), `Model::run_inline_document_query`
-(Rust), `run_document_query(model; inline_query=…)` (Julia) and
-`runDocumentQuery(model, '', 'inlineQuery', …)` (MATLAB), each checking the
-capability before sending.
+(Rust), `run_document_query(model; inline_query=…)` (Julia),
+`runDocumentQuery(model, '', 'inlineQuery', …)` (MATLAB) and
+`Model.RunInlineDocumentQueryAsync` (.NET), each checking the capability before
+sending.
 `RenderDocument` takes no bindings, because a document binds its queries'
 parameters in the model; it answers the rendered CommonMark Markdown,
 byte-identical to `-render-document` on the same model. Its `form` field
@@ -1392,7 +1413,12 @@ with `model.render_document(id, form="html")`; each checks the form's capability
 
 `RenderView` answers a named view or targeted pseudo-view as ordered nodes,
 edges, table and matrix rows, notes, source spans and optional canvas/geometry/style data,
-using the engine renderer's `view.Data` rather than diagram pictures. Its
+using the engine renderer's `view.Data` rather than diagram pictures. Every node, port and edge
+also carries `element_id`: the id the API element form writes for the element it stands for, a
+relationship edge's own relationship element included, which `GetElementProperties` reads back
+and the written forms link to through `{id}`. It is distinct from the render-local `id` that
+names a node within one rendering, so a canvas can address an element by `element_id` without
+resolving its identity again. The WebAssembly engine's answer carries none. Its
 `ports` field is empty or `minimal` by default; `full` includes all declared
 ports. Its `show` field names the
 [optional notation elements](../project/view-rendering-forms.md#optional-notation-elements)
@@ -1419,6 +1445,20 @@ returning a typed `RenderedView` whose `shown` lists the elements drawn; Rust as
 `RenderView(ctx, model, name, opensysml.WithShow("edge-labels"), opensysml.WithDepth(1),
 opensysml.WithCompartments("most"))`
 with the result's `Shown`; Node as `model.renderView(name, { compartments: "most" })`.
+
+Its `roles` field says how the actors and subjects of cases are drawn, as `sysml -render-roles`
+does: `""` or `"separate"` (the default) each role of each case as a node of its own, as the
+notation draws them; `"shared"` the actors, and the subjects, that have the same name and type in
+several cases as one node, every case keeping its own edge to it; another name is refused as
+`INVALID_ARGUMENT` naming the two. The nodes, the edges and the `text` of a written form are drawn
+alike. `shared` is advertised by `render_view_roles`: a service without it refuses it with
+`UNIMPLEMENTED`, and one older than the field would draw the roles separate, so the clients check
+the capability before sending. Python exposes it as `model.render_view(name, roles="shared")`,
+Go as `opensysml.WithRoles("shared")`, Node as `model.renderView(name, { roles: "shared" })`, Rust as
+`Model::render_view_with_roles(name, ports, &[], 0, compartments, RenderViewRoles::Shared)`, Java as
+`model.renderView(name, ports, show, depth, compartments, RenderViewRoles.SHARED)`, .NET as
+`RenderViewOptions.Roles`, Julia as `render_view(model, name; roles="shared")` and MATLAB as
+`renderView(model, name, 'roles', 'shared')`.
 
 Its `form` field also writes the rendering as diagram or table source, answered in the
 response's `text` beside the data: `text`, `mermaid`, `dot`, `plantuml`, `d2` and `drawio` for a
@@ -1619,6 +1659,7 @@ unchanged), is answered in band through `error`. The service advertises this
 method as the `record_run` capability.
 
 **Implementation:** `internal/frontend/grpc/importdata.go` (`Service.ImportData`),
+`internal/frontend/grpc/importdiagram.go` (`Service.ImportDiagram`),
 `internal/frontend/grpc/compare.go` (`Service.CompareResults`).
 
 `ImportData` sets the feature values tabular or JSON data assigns, as
@@ -1641,6 +1682,34 @@ value the feature cannot take, a library element, or an edit that would leave
 the model with new errors is answered in band through `error` with nothing
 changed — on a dry run too, which validates each file's edited model as an
 import does. The service advertises this method as the `import_data` capability.
+
+`ImportDiagram` reads a draw.io file back into the model, as
+`sysml -import-diagram`, the LSP's `opensysml/importDiagram` and the REPL's
+`%import-diagram` do, through the same reader and model editor
+(`view.ReadDrawio`, `Rendering.ImportDrawio`, `edit.ImportDrawio`). `content`
+is the text of a file `RenderView` wrote with `form` `drawio` and a user
+edited in draw.io; the service renders the view the page names again, diffs
+the file against that rendering and applies what differs as one edit: a moved,
+resized, restyled or rerouted cell becomes the view's `DiagramLayout`
+metadata, a retyped label a rename, a note or picture its text or location.
+`view` picks the page of a file with several, `inline` writes each placement
+on its element so it holds in every view, `dry_run` plans without changing the
+model, and `accept_documents` accepts a multi-document model's edited
+documents as `ApplyEdits` does. `structure` lets the file author the model as
+`sysml -import-structure` does (`view.ReadDrawioAuthoring`,
+`Rendering.AuthorDrawio`): a shape or line drawn in draw.io is declared and an
+element whose cells were deleted is deleted, each answered first among the
+edits with `kind` `add`, `connect` or `delete`. The answer names the `view`, lists every
+`DiagramEdit` applied (`kind`, `target`, `new_name`, `label`, `cell`), the
+`unmatched`, `unknown` and `deleted` cells it left alone, its `notices`, the
+edited `content` or `documents`, the `model_hash` of the imported model the
+service now holds (unset on a dry run and when nothing differs) and
+`diagnostics`. A rename the model refuses — the name is taken, a reference
+would be captured — is reported in `notices` and holds none of the other
+edits back; any other refusal is answered in band through `error` with
+nothing changed. The service advertises this method as the `import_diagram`
+capability and `structure` as `import_diagram_structure`; without the latter a
+request that sets the field is refused with `UNIMPLEMENTED`.
 
 `CompareResults` runs the configurations a SysML v1 tool's results index
 names and tables the tool's distributions beside the runs', as
@@ -1806,4 +1875,4 @@ Test fixtures in `testdata/*.sysml`.
 - **[ARCHITECTURE.md](../internals/architecture.md)** — System architecture and design decisions
 - **[the guide](../guide/)** — Getting started guide
 - **[Wire contract](wire-contract.md)** — Connect + JSON field by field, for a client with no generated library
-- **[OMG SysML v2.1 Beta 1 Spec](https://www.omg.org/spec/SysML/2.0)** — Language specification (2026-09.1 release)
+- **[OMG SysML v2.1 Beta 1 Spec](https://www.omg.org/spec/SysML/2.0)** — Language specification (2026-10 release)

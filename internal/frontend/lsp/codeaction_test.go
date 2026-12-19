@@ -60,6 +60,7 @@ func apply(t *testing.T, src string, e protocol.TextEdit) string {
 }
 
 func TestCodeActionFixesNearMissName(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/act_nearmiss.sysml"
 	const src = "package P {\n    part def Wheel;\n    part w : Wheeel;\n}\n"
 	acts := actionsFor(t, file, src, wholeFile)
@@ -78,6 +79,7 @@ func TestCodeActionFixesNearMissName(t *testing.T) {
 }
 
 func TestCodeActionImportsResolvableFQN(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/act_import.sysml"
 	const src = "package P {\n    attribute x : Integer;\n}\n"
 	acts := actionsFor(t, file, src, wholeFile)
@@ -104,6 +106,7 @@ func TestCodeActionImportsResolvableFQN(t *testing.T) {
 }
 
 func TestCodeActionInsertsMissingSemicolon(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/act_semi.sysml"
 	const src = "package P {\n    action def A {\n        first start\n    }\n}\n"
 	acts := actionsFor(t, file, src, wholeFile)
@@ -121,6 +124,7 @@ func TestCodeActionInsertsMissingSemicolon(t *testing.T) {
 // A syntax error the parser cannot narrow to one repair — a declaration that may
 // want either a body or a semicolon — carries no fix rather than a guess.
 func TestCodeActionSkipsAmbiguousSyntaxError(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/act_ambiguous.sysml"
 	const src = "package P {\n    part def Wheel { attribute pressure }\n}\n"
 	if acts := actionsFor(t, file, src, wholeFile); len(acts) != 0 {
@@ -130,6 +134,7 @@ func TestCodeActionSkipsAmbiguousSyntaxError(t *testing.T) {
 
 // A request is answered for the diagnostics its range touches only.
 func TestCodeActionFiltersByRange(t *testing.T) {
+	t.Parallel()
 	const file = "/tmp/act_range.sysml"
 	const src = "package P {\n    part def Wheel;\n    part a : Wheeel;\n    part b : Whel;\n}\n"
 	all := actionsFor(t, file, src, wholeFile)
@@ -157,6 +162,7 @@ func TestCodeActionFiltersByRange(t *testing.T) {
 
 // A client asking only for kinds the server does not support gets nothing.
 func TestCodeActionHonoursOnlyFilter(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/act_only.sysml").FsPath()
@@ -185,6 +191,7 @@ func TestCodeActionHonoursOnlyFilter(t *testing.T) {
 
 // An unknown document has no actions rather than an error.
 func TestCodeActionUnknownDocument(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	acts, err := codeActions(t, s, context.Background(), &protocol.CodeActionParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/tmp/missing.sysml")},

@@ -3,6 +3,7 @@
 package export_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -17,11 +18,12 @@ import (
 // TestConvertFromXMI checks the XMI entry into the conversion paths: v1 XMI migrates to
 // notation and to Turtle, the report comes back from Migrate, and nothing writes XMI.
 func TestConvertFromXMI(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("..", "migrate", "testdata", "xmi", "vehicle.xmi"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	migrated, err := convert.Migrate("vehicle.xmi", data, convert.FormatSysML, migrate.Options{})
+	migrated, err := convert.Migrate(context.Background(), "vehicle.xmi", data, convert.FormatSysML, migrate.Options{})
 	if err != nil {
 		t.Fatalf("Migrate to notation: %v", err)
 	}
@@ -39,7 +41,7 @@ func TestConvertFromXMI(t *testing.T) {
 		t.Errorf("Convert from XMI differs from Migrate: %v", err)
 	}
 
-	asTurtle, err := convert.Migrate("vehicle.xmi", data, convert.FormatTurtle, migrate.Options{})
+	asTurtle, err := convert.Migrate(context.Background(), "vehicle.xmi", data, convert.FormatTurtle, migrate.Options{})
 	if err != nil {
 		t.Fatalf("Migrate to Turtle: %v", err)
 	}
@@ -55,7 +57,7 @@ func TestConvertFromXMI(t *testing.T) {
 	if _, err := convert.Convert("model.sysml", []byte("package P;"), convert.FormatSysML, convert.FormatXMI); !errors.As(err, &notWritable) {
 		t.Errorf("writing XMI: got %v, want a NotWritableError", err)
 	}
-	if _, err := convert.Migrate("vehicle.xmi", data, convert.FormatXMI, migrate.Options{}); !errors.As(err, &notWritable) {
+	if _, err := convert.Migrate(context.Background(), "vehicle.xmi", data, convert.FormatXMI, migrate.Options{}); !errors.As(err, &notWritable) {
 		t.Errorf("migrating to XMI: got %v, want a NotWritableError", err)
 	}
 	if _, err := convert.Convert("model.sysml", []byte("package P;"), convert.FormatXMI, convert.FormatSysML); err == nil {

@@ -56,6 +56,7 @@ func withoutSourceTextKeepingNotes(t *testing.T, turtle []byte) []byte {
 }
 
 func TestNotesAreNodesOfTheirElement(t *testing.T) {
+	t.Parallel()
 	turtle := string(idTurtle(t, noted))
 	for _, want := range []string{
 		// A leading note on its own line, ahead of the root's first token.
@@ -89,6 +90,7 @@ func TestNotesAreNodesOfTheirElement(t *testing.T) {
 // Without source text the notation is rebuilt from the graph, notes included,
 // and states the same graph again, notes included.
 func TestNotesComeBackWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, noted)
 	stripped := withoutSourceTextKeepingNotes(t, turtle)
 	back := toNotation(t, stripped)
@@ -103,6 +105,7 @@ func TestNotesComeBackWithoutSourceText(t *testing.T) {
 // An element rebuilt after a graph edit keeps the notes of its own lines where
 // they were; its neighbours stay as written.
 func TestEditedElementKeepsItsNotes(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, noted)
 	edited := editTurtle(t, turtle, "elmt:Rover__Wheel\n    a sysml:PartDefinition ;\n", "elmt:Rover__Wheel\n    a sysml:ItemDefinition ;\n")
 	want := strings.Replace(noted, "    part def Wheel :> Part; // a synonym the printer would spell out\n",
@@ -121,6 +124,7 @@ func TestEditedElementKeepsItsNotes(t *testing.T) {
 // The graph is authoritative over the text: a note edited or added there demotes
 // the element's text, and the element is rebuilt with the graph's notes.
 func TestNoteEditedInTheGraphIsWritten(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, noted)
 	edited := editTurtle(t, turtle, `sysx:noteText "// four of them"`, `sysx:noteText "// all four"`)
 	want := strings.Replace(noted, "// four of them", "// all four", 1)
@@ -143,6 +147,7 @@ func TestNoteEditedInTheGraphIsWritten(t *testing.T) {
 // API JSON carries each note as a sysx:Note object of its own, addressable by
 // id, and the element's sysx:note references in order.
 func TestNotesSurviveAPIJSON(t *testing.T) {
+	t.Parallel()
 	document, err := convert.Convert("m.sysml", []byte(noted), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatalf("to api-json: %v", err)
@@ -219,6 +224,7 @@ func withoutProperty(t *testing.T, turtle []byte, property string) []byte {
 // A note inside an expression is held by the expression's text, which a rebuilt
 // declaration keeps: it is not written a second time from the sysx:Note.
 func TestNoteInsideAnExpressionIsWrittenOnce(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, noted)
 	edited := editTurtle(t, turtle, `sysml:declaredName "x"`, `sysml:declaredName "y"`)
 	edited = editTurtle(t, edited, `sysml:qualifiedName "Rover::Vehicle::x"`, `sysml:qualifiedName "Rover::Vehicle::y"`)
@@ -236,6 +242,7 @@ func TestNoteInsideAnExpressionIsWrittenOnce(t *testing.T) {
 // A note the graph names without a text cannot be written back, and is refused
 // rather than dropped.
 func TestNoteWithoutTextIsRefused(t *testing.T) {
+	t.Parallel()
 	broken := withoutProperty(t, idTurtle(t, noted), "sysx:noteText")
 	_, err := convert.Convert("m.ttl", broken, convert.FormatTurtle, convert.FormatSysML)
 	if err == nil || !strings.Contains(err.Error(), "sysx:noteText") {
@@ -274,6 +281,7 @@ func positionEdited(t *testing.T, old, replacement, want string) {
 // A note's position edited alone (token, trailing, line, head or tail) demotes the
 // element's text, which is rebuilt with the note where the graph puts it; neighbours stand.
 func TestNotePositionEditedInTheGraphIsWritten(t *testing.T) {
+	t.Parallel()
 	const axle = "expr:Fleet__Axle_pnote0\n    a sysx:Note ;\n    sysx:noteText \"/* the shaft */\" ;\n    sysx:noteToken \"3\"^^xsd:integer ;"
 	const axles = "expr:Fleet__Truck__axles_pnote0\n    a sysx:Note ;\n    sysx:noteText \"// two of them\" ;\n    sysx:noteTrailing \"true\"^^xsd:boolean ;\n    sysx:noteOwnLine \"false\"^^xsd:boolean ."
 	const closing = "expr:Fleet__Truck_pnote0\n    a sysx:Note ;\n    sysx:noteText \"// closing\" ;\n    sysx:noteToken \"0\"^^xsd:integer ;\n    sysx:noteOwnLine \"true\"^^xsd:boolean ;\n    sysx:noteTail \"true\"^^xsd:boolean ."
@@ -308,6 +316,7 @@ func TestNotePositionEditedInTheGraphIsWritten(t *testing.T) {
 // Two notes at one token are told apart by their order alone, so their texts swapped
 // in the graph demote the text as any other edit does, and both are written swapped.
 func TestNotesAtOneTokenSwappedInTheGraphAreWritten(t *testing.T) {
+	t.Parallel()
 	const twice = `package Fleet {
     part def Truck {
         // first
@@ -329,6 +338,7 @@ func TestNotesAtOneTokenSwappedInTheGraphAreWritten(t *testing.T) {
 // A note inside an expression moved in the graph is written where the graph puts
 // it: the expression's text, which would hold it where it was, is rebuilt too.
 func TestNoteInsideAnExpressionMovedInTheGraphIsWritten(t *testing.T) {
+	t.Parallel()
 	const one = "    sysx:noteText \"/* one */\" ;\n    sysx:noteToken \"4\"^^xsd:integer ;"
 	edited := editTurtle(t, idTurtle(t, noted), one, strings.Replace(one, `"4"`, `"3"`, 1))
 	want := strings.Replace(noted, "        attribute x = 1 /* one */ + 2; // sum\n", "        attribute x = /* one */ 1 + 2; // sum\n", 1)
@@ -344,6 +354,7 @@ func TestNoteInsideAnExpressionMovedInTheGraphIsWritten(t *testing.T) {
 // A note's text edited in the graph is written in the expression that held the
 // note, in place of the text it had; the old text is not kept beside it.
 func TestNoteInsideAnExpressionReworded(t *testing.T) {
+	t.Parallel()
 	edited := editTurtle(t, idTurtle(t, noted), `sysx:noteText "/* one */"`, `sysx:noteText "/* uno */"`)
 	want := strings.Replace(noted, "        attribute x = 1 /* one */ + 2; // sum\n", "        attribute x = 1 /* uno */ + 2; // sum\n", 1)
 	if back := toNotation(t, edited); back != want {
@@ -354,6 +365,7 @@ func TestNoteInsideAnExpressionReworded(t *testing.T) {
 // A rebuilt declaration holds the graph's notes and no other, in its expressions as
 // in its head: a note dropped from the graph goes when another's edit rebuilds it.
 func TestNoteDroppedFromTheGraphGoesWithTheRebuiltExpression(t *testing.T) {
+	t.Parallel()
 	turtle := string(idTurtle(t, noted))
 	const one = "expr:Rover__Vehicle__x_pnote0\n    a sysx:Note ;\n    sysx:noteText \"/* one */\" ;\n    sysx:noteToken \"4\"^^xsd:integer ;\n    sysx:noteOwnLine \"false\"^^xsd:boolean .\n\n"
 	if !strings.Contains(turtle, one) || !strings.Contains(turtle, "sysx:note expr:Rover__Vehicle__x_pnote0, expr:Rover__Vehicle__x_pnote1") {
@@ -372,6 +384,7 @@ func TestNoteDroppedFromTheGraphGoesWithTheRebuiltExpression(t *testing.T) {
 // A `//` note the graph puts inline ahead of a declaration's first token would run
 // on over the declaration, so it takes its own line, where it reads as the note it is.
 func TestLineNoteAheadOfTheDeclarationKeepsItsLine(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, noted)
 	const hub = "    sysx:noteText \"// connected at the hub\" ;\n    sysx:noteToken \"0\"^^xsd:integer ;\n    sysx:noteOwnLine \"true\"^^xsd:boolean ."
 	edited := editTurtle(t, turtle, hub, strings.Replace(hub, `"true"`, `"false"`, 1))
@@ -383,6 +396,7 @@ func TestLineNoteAheadOfTheDeclarationKeepsItsLine(t *testing.T) {
 // A graph whose notes state what the text holds, position included, writes the
 // text byte for byte; one edited elsewhere rebuilds that element alone.
 func TestAgreeingNotesKeepTheText(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, positioned)
 	if back := toNotation(t, turtle); back != positioned {
 		t.Errorf("the unchanged graph did not write the text as it was:\n--- want ---\n%s--- got ---\n%s", positioned, back)
@@ -424,6 +438,7 @@ const notedTogether = `package Fleet {
 // Several notes after one token are written together where they stood, and the rest
 // of the line moves below them once; the rebuilt notation states the same graph.
 func TestNotesAfterOneTokenComeBackWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	stripped := withoutSourceTextKeepingNotes(t, idTurtle(t, notedTogether))
 	back := toNotation(t, stripped)
 	if back != notedTogether {
@@ -437,6 +452,7 @@ func TestNotesAfterOneTokenComeBackWithoutSourceText(t *testing.T) {
 // A note the graph puts inline after a `//` note at the same token cannot share its
 // line: it is written on the next, so neither note nor the code after them is lost.
 func TestNoteInlineAfterALineNoteTakesTheNextLine(t *testing.T) {
+	t.Parallel()
 	const driver = "    sysx:noteText \"// and the driver\" ;\n    sysx:noteToken \"3\"^^xsd:integer ;\n    sysx:noteOwnLine \"true\"^^xsd:boolean ."
 	stripped := withoutSourceTextKeepingNotes(t, idTurtle(t, notedTogether))
 	edited := editTurtle(t, stripped, driver, strings.Replace(driver, `"true"`, `"false"`, 1))
@@ -448,6 +464,7 @@ func TestNoteInlineAfterALineNoteTakesTheNextLine(t *testing.T) {
 // Notes ahead of an element's first token keep the order the graph states, an inline
 // one first included, whether or not the element is indented.
 func TestNotesAheadOfTheFirstTokenKeepTheirOrder(t *testing.T) {
+	t.Parallel()
 	const written = `package P {
     part def A;
     // one

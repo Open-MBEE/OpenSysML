@@ -361,13 +361,23 @@ It restores the ownerless library stubs written before 0.11.0, with `@id`, `@typ
 `declaredName`, `elementId`, `isLibraryElement: true` and `qualifiedName`.
 An OMG API reader treats these as roots, so prefer the separate table for new clients.
 
+A library element whose id the bundled standard library does not have — the stub an older
+element-form document names it by — keeps its stub without the option, in the default form and
+with `-interchange` alike, unless the document's names go to a library-reference table
+(`-library-references`, or the compact form's own): the stated `qualifiedName` is all a reader
+can resolve it by, or refuse it for.
+A stub stated with several `rdf:type`s is written with the most specific of them, as the notation
+reader takes it, and refused where none specializes all the others.
+
 An element of the array carries its owned structure. The seven derived lists that repeat a
 Namespace's or Type's inherited and imported members — `membership`, `member`,
 `inheritedMembership`, `importedMembership`, `featureMembership`, `feature` and
 `inheritedFeature` — are written
 only with `-inherited-members` (or `ConvertRequest.inherited_members`, advertised as
 `convert_inherited_members`): they follow from `ownedMembership`, the specializations and the
-imports, and repeating them on every element is most of a large model's document. Element ids
+imports, and repeating them on every element is most of a large model's document. A type annotated
+with semantic metadata inherits through the `baseType` it implicitly specializes (SysML v2
+§7.27.3) in these lists, though no specialization element is written for it. Element ids
 and every other property are the same with or without them. The library members a model only
 inherits are referenced by those lists alone, so without them the library-reference table and
 a graph read back from the document name only the library elements the owned structure
@@ -451,7 +461,21 @@ property existed, or from another tool) falls back to the encoding of its
 qualified name, which is what its IRIs carry. The notation writer re-materializes an
 `@ElementId` annotation wherever the graph marks `sysx:declaredId` true **or**
 the id differs from the encoding of the qualified name, and one `@ProjectRef`
-per root carrying provenance. Subjects are classified by their `rdf:type`,
+per root carrying provenance. `sysx:declaredIdAbout` records that the
+annotation was an `about`-form one, stated away from the element, whether or
+not the element has a body. A member whose id was declared so is written back
+so: its annotation is written beside it, at the head of the body it is a
+member of (`metadata : IdentityMetadata::ElementId about n { id = "…"; }`), not
+in its own body, so one declared without a body (`sysx:hasBody` false) keeps
+none. That holds for a state's `entry`, `do` or `exit` action, a named
+transition's own id and an unnamed redefinition, which `about` says by the
+name it inherits, as for any other member; a named transition's
+effect is said by the transition's name (`about t::e`), and of members
+sharing a name only the first is said `about`, which names it alone: a later
+one keeps its id in a body of its own, or is refused where it has none. Where
+`sysx:declaredIdAbout` is absent, as in a graph written before the property
+existed or for an id minted since, the annotation is written in the element's
+body. Subjects are classified by their `rdf:type`,
 never by parsing the id — a declared id may legitimately end in `_om` or embed
 `_p` without being a membership or expression node. A subject stating several
 classes is read as the one that is a subclass of all the others in the SysML
@@ -552,7 +576,9 @@ triples come); a set of classes with no such member is refused, naming the subje
   metamodel's `OccurrenceUsage::portionKind`, so no flag spells them. Such a
   usage also carries `sysml:isPortion`, the fact its kind implies; a graph
   stating the kind alone reads back by its kind, and gains the flag when
-  re-exported
+  re-exported. Only an occurrence usage states either: `snapshot attribute stamp;` is an
+  `AttributeUsage`, which has no `portionKind`, so its graph carries neither
+  and it is rebuilt as `attribute stamp;` where no source text remains
 - Declaration-head relationships, as element IRIs where the target resolves
   to an element with an identity — by name resolution, so a name reached through
   an import, an alias, an inherited member or a nested package qualification
@@ -583,10 +609,11 @@ triples come); a set of classes with no such member is refused, naming the subje
   usage implies — omitted only when that link does not resolve; the arguments
   alone as `in` parameters, no `operand` — and the reflective read owns the same
   Feature,
-  chainings and ids. `p.a.b` stays nested chain expressions with one-segment
-  members, one `FeatureChainExpression` per link, so no `targetFeature` chain
-  Feature arises from the notation
-  (`TestDottedExpressionNamesOwnAChainFeatureOnlyForAReceiverCallee`). A
+  chainings and ids. `p.a.b` is one `FeatureChainExpression` applied to `p`,
+  whose `targetFeature` is a chain Feature of `a` and `b` it owns the same way
+  (KerML 8.2.5.8.2); `p.a` targets `a` through a plain `Membership`, and
+  `(p.a).b` is a chain expression applied to a chain expression
+  (`TestDottedExpressionNamesOwnAChainFeature`). A
   receiver that is not a pure chain of names (`(a + b).f(1)`, `x[1].f()`) keeps
   its `operand` form. A literal carries the name itself,
   without the quotes an unrestricted name is written with; a target that is an
@@ -721,17 +748,27 @@ The `sysx:` properties:
 | `sysx:endForm` | The notation an end-binding head writes its ends in — `to`, `nary`, `equals`, `firstThen`, `fromTo`, `flowTo`, `satisfy`, `then` — so the head is rebuilt from the graph rather than read back from its text. See [End-binding heads](#end-binding-heads). |
 | `sysx:endVerb` | The verb a head writes ahead of its ends when its own keyword is the noun form (`connection c connect a to b`, `connector c from a to b`). Without it the verb would be missing or doubled. |
 | `sysx:endReferencesKeyword` | On a named end, the ReferencesKeyword written between the name and the feature when it is the word `references` (`bind e1 references a = …`). Absent, the end is written with `::>`; a value other than the two spellings is refused. |
-| `sysx:endElement` | On an indexed connector end (`connect s.y#(1) to k.u`, an OpenSysML extension), the expression node of the index the end selects one element of its feature with, encoded as any other expression. The end's `ReferenceSubsetting` reaches the whole feature as a standard end's does, so a reader of the standard vocabulary sees `s.y` connected; the index is what the decoder writes back as `#( … )`, and without it the end comes back attaching the whole feature. |
+| `sysx:endElement` | On an indexed connector end (`connect s.y#(1) to k.u`, an OpenSysML extension), the expression node of the index the end selects one element of its feature with, encoded as any other expression. The end's `ReferenceSubsetting` reaches the whole feature as a standard end's does, so a reader of the standard vocabulary sees `s.y` connected; the index is what the decoder writes back as `#( … )`, and without it the end comes back attaching the whole feature. The connector's derived `sysml:relatedFeature`, `sysml:sourceFeature`, `sysml:targetFeature`, `sysml:source` and `sysml:target` keep naming the referenced feature, as metamodel reflection derives it; the selector is found from the ordered `sysml:connectorEnd` links, whose end elements carry `sysx:endElement`. The lower IR keeps the selector beside the port path routing addresses, and the analysis model form writes the end from its source extent, including quoted names and body indices. |
 | `sysx:sourceMember`, `sysx:targetMember` | The member a succession sequences from or to where the notation names no end (`then b;`, or a `then` beside an unnamed member), or where the name the notation supplies for an end links no element (a `then` after `action redefines walk;` whose `walk` is inherited). The end is the element itself rather than only a name, so a same-named member elsewhere cannot be mistaken for it. |
 | `sysx:condition` | The condition a condition member states, as its notation. |
 | `sysx:resultExpression` | The expression an expression body (`{ in y : Real; y + x }`) ends in, after its parameters. The bare expression a calculation or case body computes is not an extension: it is the Expression its `sysml:ResultExpressionMembership` owns. See [Result expressions](#result-expressions). |
 | `sysx:bodyParameter`, `sysx:bodyMember` | The `in` parameters an expression body declares, each a node carrying its name, type, bounds and value, and the other declarations it makes ahead of its result, each a node typed by its own metaclass and carrying what a member declaration carries. Both share one `sysx:memberIndex` sequence, the order they were written in. |
 | `sysx:declaredId` | The element's id came from an explicit `@IdentityMetadata::ElementId` annotation, see [Element identity](#element-identity). |
+| `sysx:declaredIdAbout` | That annotation was an `about`-form one (`metadata : IdentityMetadata::ElementId about n { … }`), which is written back beside the element and not in its body, so an element declared without a body keeps none; absent, the id is declared in the element's body. Provenance, as `sysx:declaredId` is: a repository sync neither diffs nor applies it. See [Element identity](#element-identity). |
 | `sysx:projectId`, `sysx:branch`, `sysx:org` | The `@IdentityMetadata::ProjectRef` provenance of a scope root, see [Element identity](#element-identity). |
 | `sysx:isRedefinitionImplicit` | A metadata body's bare `name = …` owns a Redefinition of the metadata definition's feature of that name (SysML.xtext `MetadataBodyUsage`): the name is no declared name but the redefinition's target, flagged implicit so the graph writes the bare form back rather than `:>> name` or a declared name. A body name resolving to no feature of the metadata type keeps its `sysml:declaredName` and owns none. |
 | `sysx:isKindImplicit` | The declaration wrote no kind keyword (`in x : Real;`), which takes its kind from its owner. Without it the canonical keyword would come back written out, declaring what the author did not. A kind named in a comment in the head (`in /* attribute */ x : Real;`) is trivia, not a keyword the declaration wrote. |
+| `sysx:isPayloadDeclared` | The flow declares its payload with no name (`of : Fuel`, `of [1] : Fuel`), where `of Fuel` only states the payload's type. Both own an unnamed PayloadFeature with one typing, and a producer may state the derived name `payload` for either, so the flag alone tells the writer to bring the `:` back. |
 | `sysx:headClause` | On a Subsetting or ReferenceSubsetting of a target the head also relates under the other clause kind that materializes as the same class (`feature f subsets x specializes x;` owns two Subsettings of `x`): the keyword this element stands for, `specializes`, `subsets` or `references`, so the reader keeps the clauses apart — and in their written order — where the collapsed properties alone cannot tell them apart. Absent elsewhere. |
 | the behavioral properties | `sysx:guard`, `sysx:expression`, `sysx:payload`, … — the parts of a behavioral node the vocabulary has no predicate for, listed under [Behavior](#behavior). |
+
+In a model converted from several documents every document counts the positions of its roots from
+zero, so an unnamed root — a comment, an import, an unnamed package — is addressed under a segment
+naming its document: `@@a.sysml::@0`, and `@@a.sysml::@0::x` for a member of it. The segment is `@@`
+and the document's name, with `%` written `%25` and `:` written `%3A`; no declared name or position
+spells it. Both id forms derive the root's id from that address, and a single document keeps the bare
+`@0`. Read back to notation, which is one document, each document's roots are written together, the
+documents in order.
 
 A KerML type declaration is typed by the metaclass its keyword builds (KerML.xtext
 `Type`, `Classifier`, `DataType`, `Class`, `Structure`, `Association`,
@@ -764,6 +801,7 @@ no property; they are annotations, not replacements for the standard shape:
 | `sourceText`, `sourceTail` | Preserve source spelling, trivia and closing text when present; both are optional annotations and the decoder does not need them for the structural expression or end shapes. |
 | `argumentName` | Preserve a named argument's spelling; the metamodel has parameter ownership but no notation-level name on an argument occurrence. |
 | `typeArgument`, `isConstructor` | Preserve constructor syntax and a type argument on expression nodes where the metamodel has no corresponding notation flags. |
+| `isSequenceTail` | Mark the second argument of a `,` as the rest of one written sequence: `(a, b, c)` is the binary `,` of `a` and the `,` of `b` and `c` (KerML 8.2.5.8.2), and the mark tells it from the written `(a, (b, c))`. |
 | `hasBody` | Distinguish an explicitly empty expression body from one with no body; the metamodel does not preserve that source distinction. |
 | `resultExpression` | Identify the expression ending a body; the result expression's membership is structural, but the metamodel has no notation-level result marker for rebuilding the body form. |
 | `bodyParameter`, `bodyMember` | Preserve expression-body parameter/member roles and their source placement, which are not represented by a single standard predicate in this mapping. |
@@ -954,7 +992,9 @@ grammar the roots record as `sysx:sourceLanguage`, since KerML text can read
 clean as SysML and mean something else (`binding [1] a = b` names the binding
 `a` there); a root recording no language was read as a buffer with no
 extension, and its text is read as one again, `all` as a prefix rather than a
-name. Roots recording different languages are not read at all, and the graph
+name. A graph whose roots record neither a language nor text (the `-interchange`
+element form) is written as SysML and, where that notation does not parse, as
+KerML: a nameless `feature chains a.b;` reads back as written. Roots recording different languages are not read at all, and the graph
 is written canonically. `sysx:memberIndex` is set aside too:
 the notation lists members in index order whatever the numbers, so a member
 removed from the middle of a body leaves those after it standing as written,
@@ -1104,7 +1144,6 @@ elmt:Demo
 elmt:Demo__Vehicle_om
     a sysml:OwningMembership ;
     sysml:elementId "Demo__Vehicle_om" ;
-    sysml:owner elmt:Demo ;
     sysml:memberElement elmt:Demo__Vehicle ;
     sysml:ownedMemberElement elmt:Demo__Vehicle ;
     sysml:ownedRelatedElement elmt:Demo__Vehicle ;
@@ -1160,6 +1199,14 @@ ownership edges above and are checked through them, not as references of their o
   entry membership — is owned directly, with `sysml:owningRelatedElement` on it
   and `sysml:ownedRelationship` on the owner, and no membership between. An
   import also states `sysml:importOwningNamespace` and `sysml:ownedImport`.
+- **A relationship owned directly states no `sysml:owner`.** `Element::owner` is
+  `owningRelationship.owningRelatedElement` (KerML 8.3.2.1, `deriveElementOwner`), so a
+  membership, an import, a `FeatureTyping`, a specialization, a `FeatureValue`, an
+  `Annotation` or a `FeatureChaining` that its related element owns has no
+  `sysml:owningRelationship` and so no owner; `sysml:owningRelatedElement` names that
+  element. The same holds in the API element form and for `owner` read reflectively or
+  over gRPC. A graph written by an earlier release, which stated `sysml:owner` there
+  too, still reads.
 - An element a **relationship** owns — the action of an entry membership — states
   the relationship in `sysml:owner` and `sysml:owningMembership`, and the
   relationship states it in `sysml:memberElement`.
@@ -1373,7 +1420,10 @@ The rules the tree follows:
   `ownedFeatureMembership`, and a `FeatureValue` membership whose `value` is
   the operand expression. An operator's operand membership states
   `sysml:visibility "private"`, an invocation's argument membership none (public),
-  as the pilot writes them. `sysml:parameter`/`sysml:input` identify the
+  as the pilot writes them. A graph stating a name invoked with one
+  `private` body argument and no receiver is written back `F({ in i; i })`, braces after a
+  name being its declaration's body, and reads back with the public membership of an
+  argument list. `sysml:parameter`/`sysml:input` identify the
   parameters, while the JSON annotation preserves their RDF order. An
   invocation also lists under `parameter` the invoked behavior's parameters no
   argument binds — `Time::DurationOf::clock` for `DurationOf(o)`, an `out`, a
@@ -1591,27 +1641,27 @@ the node, that name is used; the rest are `sysx:` terms, marked below.
 | written | metaclass | carries |
 |---|---|---|
 | `first x;` in an action body | `sysml:Membership` with `sysx:declaredKeyword "first"` | `sysml:memberElement` and `sysml:sourceFeature` (the member the flow starts at — a reference, not a name it declares), `sysx:hasBody` and the members of its body. Read, a `sysx:InitialNode` from an older graph is the same member |
-| `first x then y { … }` in an action body (the succession x → y, which marks no start) | `sysml:SuccessionAsUsage` with `sysx:declaredKeyword "first"` | its two ends, each a `ReferenceUsage` under an `EndFeatureMembership` whose `ReferenceSubsetting` references x or y (SysML-textual-bnf `SuccessionAsUsage`, `ConnectorEndMember`), listed by `sysml:connectorEnd`; `sysml:sourceFeature` (x, a reference) and `sysml:targetFeature` (y), which the ends derive; `sysx:guard`, `sysx:hasBody` and the members of its body. A guarded `first x if g then y` is a transition and owns no ends of its own: a `sysml:TransitionUsage`, as `succession first x if g then y` is (SysML.xtext `GuardedSuccession`, whose `succession` is optional). A transition in an action body is written back in that keyword-less spelling, unless the graph states `sysx:declaredKeyword "succession"` or the transition declares a name, which needs the keyword; `transition`, which an action body does not admit, is written only in a state body. A written target-end multiplicity (`then [m] y`) is carried on the target connector end. Reading back, an end whose referenced feature differs from `sysml:sourceFeature` or `sysml:targetFeature`, or that declares a name or bounds other than the target end's, is refused, since the notation states each end once, as the bare feature it names |
+| `first x then y { … }` in an action body (the succession x → y, which marks no start) | `sysml:SuccessionAsUsage` with `sysx:declaredKeyword "first"` | its two ends, each a `ReferenceUsage` under an `EndFeatureMembership` whose `ReferenceSubsetting` references x or y (SysML-textual-bnf `SuccessionAsUsage`, `ConnectorEndMember`), listed by `sysml:connectorEnd`; `sysml:sourceFeature` (x, a reference) and `sysml:targetFeature` (y, the chain `Feature` its end owns for a chained `y.z`), which the ends derive; `sysx:guard`, `sysx:hasBody` and the members of its body. A guarded `first x if g then y` is a transition and owns no ends of its own: a `sysml:TransitionUsage`, as `succession first x if g then y` is (SysML.xtext `GuardedSuccession`, whose `succession` is optional). A transition in an action body is written back in that keyword-less spelling, unless the graph states `sysx:declaredKeyword "succession"` or the transition declares a name, which needs the keyword; `transition`, which an action body does not admit, is written only in a state body. A written target-end multiplicity (`then [m] y`) is carried on the target connector end. Reading back, the ends are what is written; a `sysml:sourceFeature` or `sysml:targetFeature` that is not the feature the ends reference at that position, or an end that declares a name or bounds other than the target end's, is refused, since the notation states each end once, as the bare feature it names |
 | `done;` written on its own | `sysml:Membership` with `sysx:declaredKeyword "done"` | `sysml:memberElement`, the library's `Actions::Action::done`. Read, a `sysx:FinalNode` from an older graph is the same member |
 | `then done;`, `[m] then done;`, `then [m] done;` | `sysml:SuccessionAsUsage` with `sysx:endForm "then"` | its target end's `ReferenceSubsetting` reaches the library's `Actions::Action::done` — `sysml:targetFeature` states the same — and no member is declared for the node. A source-end multiplicity (`[m] then`) is carried on the empty source connector end; a target-end crossing multiplicity (`then [m] done`) on the target connector end, as `succession first a then [m] done;` carries it. Read, an older graph's `done` Membership targeted through `sysx:targetMember` writes back as `then done;` |
 | `action a;`, `action a { x + 1 }` | `sysx:ActionExecutionNode` | `sysml:references` or `sysx:expression` |
 | `perform a;` | `sysml:PerformActionUsage` | `sysx:expression` (the action performed) |
-| `assign x := 1;`, `action a assign x := 1;` | `sysml:AssignmentActionUsage` (a named node is the one element, carrying the name) | `sysx:target`, `sysml:value`, `sysx:assignmentOperator` when it is not `:=` |
-| `send M(x) to p;`, `… via p;`, `action s send M(x) to p;` | `sysml:SendActionUsage` (a named node is the one element, carrying the name) | none: the payload, `via` sender and `to` receiver are `in` `sysml:ReferenceUsage` parameters the send owns through `sysml:ParameterMembership`s, in that order, each valued by its expression through a `sysml:FeatureValue`; the send names the values as `sysml:payloadArgument`, `sysml:senderArgument` and `sysml:receiverArgument` (SysML v2 §8.3.17.15). A `to` with no `via` leaves an empty sender parameter between the payload and the receiver, and `send via p` an empty payload parameter, as the pilot writes them. |
+| `assign x := 1;`, `action a assign x := 1;` | `sysml:AssignmentActionUsage` (a named node is the one element, carrying the name) | `sysx:target`, `sysx:assignedValue`, `sysx:assignmentOperator` when it is not `:=`. It owns through `sysml:ParameterMembership`s the target's `sysml:ReferenceUsage` (which nests the assigned feature's and the accessed feature's, each through a `sysml:FeatureMembership`) and, after the target, the value's `sysml:ReferenceUsage`, which owns the value through a `sysml:FeatureValue` (SysML.xtext `AssignmentTargetMember`, `NodeParameterMember`). The members of the body an assignment ends in (`assign x := 1 { … }`, SysML.xtext `AssignmentNode`) are the assignment's own, after its parameters, with `sysx:hasBody` saying a body was written; an unnamed assignment whose id is not the one its position implies states it there as `@IdentityMetadata::ElementId`. `sysx:target` is what the assignment owns for the feature written (SysML.xtext `FeatureChainMember`), as the pilot implementation exports it: a `sysml:Membership` whose `sysml:memberElement` is the feature (`x`), or, for several features, a `sysml:Feature` owned through a `sysml:OwningMembership` with one `sysml:FeatureChaining` per link. A chained target (`assign a.b.c := 1;`) also states `sysx:targetBase`: the expression the chain starts from (`a`), which the target's `sysml:ReferenceUsage` owns through a `sysml:FeatureValue` (SysML.xtext `TargetBinding`), while `sysx:target` names what follows it (the Membership to `b`, or the chain `b.c`); the base is not owned a second time under the target. A graph stating the value as `sysml:value` still reads |
+| `send M(x) to p;`, `… via p;`, `action s send M(x) to p;` | `sysml:SendActionUsage` (a named node is the one element, carrying the name) | none: the payload, `via` sender and `to` receiver are `in` `sysml:ReferenceUsage` parameters the send owns through `sysml:ParameterMembership`s, in that order, each valued by its expression through a `sysml:FeatureValue`; the send names the values as `sysml:payloadArgument`, `sysml:senderArgument` and `sysml:receiverArgument` (SysML v2 §8.3.17.15). A `to` with no `via` leaves an empty sender parameter between the payload and the receiver, and `send via p` an empty payload parameter, as the pilot writes them. The members of the send's body follow the parameters, so an unnamed one is identified by a position after them. |
 | `terminate;`, `terminate x;` | `sysml:TerminateActionUsage` | `sysx:expression` |
-| `action stop terminate;` (a declared terminate action usage) | `sysml:TerminateActionUsage` | the usage's own properties, `sysx:hasBody` among them — which is what tells a declaration from the statement above, since a statement never states it |
-| `accept sig : Signal;`, `accept when c;` | `sysml:AcceptActionUsage` (SysML.xtext `AcceptNode`) | the payload is the action's `sysml:payloadParameter`, owned through a `sysml:ParameterMembership` and flagged `sysml:isAccept`; `via p` is the action's `sysml:receiverArgument`, the `sysml:FeatureReferenceExpression` to `p` a second parameter binds, as a transition's trigger has it (a graph stating `sysml:via` instead still reads); and `sysx:declaredKeyword "accept"` where the optional `action` was not written; an `after`, `at` or `when` event is the payload's value, a `sysml:TriggerInvocationExpression` whose `sysml:kind` is the keyword |
+| `action stop terminate;`, `action stop terminate x;` (a declared terminate action usage) | `sysml:TerminateActionUsage` | the usage's own properties, `sysx:hasBody` among them — which is what tells a declaration from the statement above, since a statement never states it — and `sysx:expression` for the occurrence it names |
+| `accept sig : Signal;`, `accept when c;` | `sysml:AcceptActionUsage` (SysML.xtext `AcceptNode`) | the payload is the action's `sysml:payloadParameter`, owned through a `sysml:ParameterMembership`, flagged `sysml:isAccept` and stated with `sysml:direction "inout"`, as the `Actions::AcceptAction::payload` it redefines is (SysML v2 §8.4.13.6); `via p` is the action's `sysml:receiverArgument`, the `sysml:FeatureReferenceExpression` to `p` a second parameter binds, as a transition's trigger has it (a graph stating `sysml:via` instead still reads); and `sysx:declaredKeyword "accept"` where the optional `action` was not written; an `after`, `at` or `when` event is the payload's value, a `sysml:TriggerInvocationExpression` whose `sysml:kind` is the keyword |
 | `fork`, `join`, `merge`, `decide` | `sysml:ForkNode`, `JoinNode`, `MergeNode`, `DecisionNode` | `sysml:declaredName` |
 | `succession first a then b;`, and a state body's keyword-less `first a then b;` (a succession between two vertices, no initial node) | `sysml:SuccessionAsUsage` | `sysml:sourceFeature`, `sysml:targetFeature`, `sysx:declaredKeyword`; the keyword-less spelling comes back as `succession first a then b;` from the graph alone, the same succession |
 | `if g then b;`, `else b;` after a decision in an action body | `sysml:TransitionUsage` (SysML.xtext `GuardedTargetSuccession`, `DefaultTargetSuccession`) | its guard owned through a `sysml:TransitionFeatureMembership` of `sysml:kind "guard"` (none for `else`, which `sysx:isElse` marks), the `then` succession it owns as any transition does, `sysml:source` the decision ahead of it and `sysml:target`, and `sysx:transitionSyntax "target"`. A branch whose target is bound by position rather than named stays a `sysml:SuccessionAsUsage` with `sysx:guard`; graphs written with that form for every branch still read. Reading back, a branch the notation cannot state — one stating a source (`sysml:source` or `sysml:sourceFeature`) that is not the member before it, one stating a trigger, an effect or a body, or one with neither a guard nor `sysx:isElse`, which `then` alone would write as a succession — is refused rather than written as a different branch |
 | `public succession S first a if g then b;` (a guarded succession, which is a transition) | `sysml:TransitionUsage` | as a transition, with `sysx:declaredKeyword "succession"` for the keyword written; `sysx:transitionSyntax` is derived from where the AST places the source, not from the words ahead of it, so a visibility or a name does not change it. Written back, a named form always writes `first` (`succession S first a …`, `transition T first a …`), since only a nameless `transition` may state a bare source |
-| `while c { … }`, `loop { … } until c;` | `sysml:WhileLoopActionUsage` | `sysx:whileCondition`, `sysx:untilCondition` |
-| `for x : T in c { … }` | `sysml:ForLoopActionUsage` | `sysml:loopVariable`, the `sysml:ReferenceUsage` the loop owns first through a `sysml:FeatureMembership`, carrying the variable's name and typing (a graph stating the name alone as `sysx:loopVariable` still reads); `sysx:collection` |
+| `while c { … }`, `loop { … } until c;` | `sysml:WhileLoopActionUsage` | `sysx:whileCondition`, `sysx:untilCondition`, each owned through a `sysml:ParameterMembership`, as is the body between them: a `sysml:ActionUsage` stating `sysx:isLoopBody`, which owns what the braces declare (SysML.xtext `ActionBodyParameterMember`). A body written as an action (`while c action a { … }`) is that `sysml:ActionUsage` itself, owned through the `sysml:ParameterMembership` and stating no `sysx:isLoopBody`. A `loop` owns an undeclared `sysml:ReferenceUsage` where the while condition would be (`EmptyParameterMember`). A graph whose loop owns the body's members itself still reads |
+| `for x : T in c { … }` | `sysml:ForLoopActionUsage` | `sysml:loopVariable`, the `sysml:ReferenceUsage` the loop owns first through a `sysml:FeatureMembership`, carrying the variable's name and typing (a graph stating the name alone as `sysx:loopVariable` still reads); `sysx:collection`, the expression bound through a `sysml:FeatureValue` to the `sysml:ReferenceUsage` the loop owns through a `sysml:ParameterMembership` (`NodeParameterMember`); then the body, as a while loop's |
 | `if c { … } else { … }` | `sysml:IfActionUsage`, owning through `sysml:ParameterMembership`s its condition and then a `sysml:ActionUsage` per branch | `sysx:condition`, and `sysx:branchKind` and `sysx:hasBody` on each branch; a `sysx:IfBranch` from an older graph reads as the same branch |
 | `state s { … }`, `state s parallel { … }`, `entry; then s; state s;` | `sysml:StateUsage` | `sysml:declaredName`, `sysx:declaredKeyword`, `sysml:isParallel`, its members |
 | `entry`/`do`/`exit`, `entry do { … }` (whatever separates the `do` from the body) | `sysml:StateSubactionMembership` | `sysml:kind` (`entry`, `do`, `exit`) beside `sysx:subactionKind`, `sysx:declaredKeyword`, the one action it performs, which a `perform a;` states as a `sysml:PerformActionUsage` and an empty `entry;` as an anonymous `sysml:ActionUsage` with no name and no body; a braced block `entry { … }` is an anonymous `sysml:ActionUsage` with `sysx:isKindImplicit` (no `action` keyword was written) whose `sysx:hasBody` is the braces. A graph from an older mapping that wrote a braced block as its statements under the membership, `sysx:hasBody` on the membership itself, is refused as unsupported: it holds no anonymous action to read the block back as |
 | `choice`, `junction`, `fork`, `join`, `shallow`/`deep history` | `sysx:Pseudostate` | `sysx:pseudostateKind`, `sysx:declaredKeyword` |
-| `transition [n] [first] s [accept t] [if g] [do e] then t;`, `… then t { … }` | `sysml:TransitionUsage` | `sysml:source`, `sysml:target`; ahead of everything else it owns, the `FeatureChainMember` naming the source of a `first` transition — a `sysml:Membership` whose member is the state, or for `first a.b` a `sysml:OwningMembership` owning the chain `sysml:Feature` — then an `EmptyParameterMember` (a `sysml:ParameterMembership` owning an undeclared `sysml:ReferenceUsage`, direction `in`), and a second one ahead of a trigger (SysML-textual-bnf `TransitionUsage`, `TargetTransitionUsage`); and the `then` succession it owns through a `sysml:OwningMembership` — a `sysml:SuccessionAsUsage` (SysML.xtext `TransitionSuccessionMember`) stated as `sysml:succession`, whose first end is the empty source end and whose second end's `ReferenceSubsetting` names the target, or for `then b.c` owns the chain it references, and which states `sysml:relatedFeature`, `sysml:relatedElement`, `sysml:sourceFeature`/`sysml:source` and `sysml:targetFeature`/`sysml:target` as the transition's source and target; the source member, parameters and succession are implied — never written back, a chained source or target written as its chain — and one that disagrees with the head's `sysml:source`/`sysml:target`, a chain by its last link, is refused — plus its trigger as metamodel structure (below), its guard from a `TransitionFeatureMembership` with `sysml:kind "guard"` and `sysml:transitionFeature` (checked against `sysx:guard` when both are stated), `sysml:transitionSyntax`, its effect and body as members: the effect is owned through a `sysml:TransitionFeatureMembership` with `sysml:kind "effect"` and `sysml:transitionFeature` (SysML v2 1.0 § 8.3.18.8), the transition stating it as `sysml:effectAction`, and the collapsed `sysx:effectMember`, `sysx:bodyMember` links are written beside; a graph carrying either form alone reads, and one whose `TransitionFeatureMembership` and `sysx:effectMember` name different members is refused. A `ParameterMembership` is never read as a transition effect. `sysx:hasEffect` is written on every transition written with `do` (its braced effect `do { … }` is an anonymous action as for a state's `entry { … }`, so an empty `do { }` survives as that action's `sysx:hasBody`) and `sysx:hasBody` for a trailing body; a graph with members linked by neither owns an effect alone, `sysx:hasBody` its braces. A graph from an older mapping that wrote a braced effect as its statements (`sysx:bracedEffect`, or `sysx:hasBody` on an unlinked effect) is refused as unsupported: it holds no anonymous action to read the block back as. The trigger is the transition's `sysml:triggerAction`, a `sysml:AcceptActionUsage` owned through a `sysml:TransitionFeatureMembership` with `sysml:kind "trigger"` and `sysml:transitionFeature` (formal/2026-03-02 § 8.3.17.9, SysML.xtext `TriggerActionMember`), as the pinned pilot builds it: its payload is a `sysml:ParameterMembership`-owned `sysml:payloadParameter` (`sysml:isAccept`, direction `in`), named as written and typed through a `sysml:FeatureTyping` (`accept Sig` is an unnamed payload typed `Sig`, `accept c : Cmd` a payload `c`); `via p` is the accept action's `sysml:receiverArgument`, the `sysml:FeatureReferenceExpression` to `p` a second parameter binds; `after d`, `at t` and `when c` are the payload's value and the accept action's `sysml:payloadArgument`, a `sysml:TriggerInvocationExpression` with `sysml:kind` `"after"`, `"at"` or `"when"` and its one argument (a `when` condition through a `sysml:FeatureReferenceExpression`, as the pilot writes it). `sysx:triggerKeyword "when"` is written beside that structure only for the change trigger spelled without `accept` (`transition first s1 when c then s2`), a notation choice. The OpenSysML-only `when <name>`, which names a signal the runtime injects rather than a Boolean condition, has no metamodel form and keeps the extension predicates `sysx:trigger` (the name) and `sysx:triggerKeyword "when"`. A graph an earlier mapping wrote, with the trigger as `sysx:trigger` text, `sysx:triggerKeyword` and the port as `sysml:via`, still reads; a `sysx:trigger` or `sysml:via` stated beside the structure must name the same payload, types and port (each name compared by the element it reaches from the transition through its enclosing namespaces or the standard library, so `T::Sig` and `Sig`, `T::'Stop Signal'` and `'Stop Signal'`, or a global `$::T::Sig` agree; a name only an import or inheritance brings into scope, such as `Real` under `import ScalarValues::*`, agrees when it ends the qualified name the other reaches), or the graph is refused rather than one of them dropped. Likewise a `sysml:triggerAction` naming an action other than the one the trigger membership owns, a `sysml:payloadParameter` naming another parameter than the one flagged `sysml:isAccept`, a `sysml:payloadArgument` other than the payload parameter's value, more than one valued receiver parameter, and a valued receiver parameter no `sysml:receiverArgument` names (or one it disagrees with) are refused |
+| `transition [n] [first] s [accept t] [if g] [do e] then t;`, `… then t { … }` | `sysml:TransitionUsage` | `sysml:source`, `sysml:target`; ahead of everything else it owns, the `FeatureChainMember` naming the source of a `first` transition — a `sysml:Membership` whose member is the state, or for `first a.b` a `sysml:OwningMembership` owning the chain `sysml:Feature` — then an `EmptyParameterMember` (a `sysml:ParameterMembership` owning an undeclared `sysml:ReferenceUsage`, direction `in`), and a second one ahead of a trigger (SysML-textual-bnf `TransitionUsage`, `TargetTransitionUsage`); and the `then` succession it owns through a `sysml:OwningMembership` — a `sysml:SuccessionAsUsage` (SysML.xtext `TransitionSuccessionMember`) stated as `sysml:succession`, whose first end is the empty source end and whose second end's `ReferenceSubsetting` names the target, or for `then b.c` owns the chain it references, and which states `sysml:relatedFeature`, `sysml:relatedElement`, `sysml:sourceFeature`/`sysml:source` and `sysml:targetFeature`/`sysml:target` as the transition's source and target; the source member, parameters and succession are implied — never written back, a chained source or target written as its chain — and one that disagrees with the head's `sysml:source`/`sysml:target`, a chain by its last link, is refused — plus its trigger as metamodel structure (below), its guard from a `TransitionFeatureMembership` with `sysml:kind "guard"` and `sysml:transitionFeature` (checked against `sysx:guard` when both are stated), `sysml:transitionSyntax`, its effect and body as members: the effect is the node it is written as (a `sysml:PerformActionUsage` for `do action e`, a `sysml:AssignmentActionUsage` or `sysml:SendActionUsage` for `do action e assign x := 1` and `do action e send m to r`, named or not; SysML.xtext `EffectBehaviorUsage`), owned through a `sysml:TransitionFeatureMembership` with `sysml:kind "effect"` and `sysml:transitionFeature` (SysML v2 1.0 § 8.3.18.8), the transition stating it as `sysml:effectAction`, and the collapsed `sysx:effectMember`, `sysx:bodyMember` links are written beside; a graph carrying either form alone reads, and one whose `TransitionFeatureMembership` and `sysx:effectMember` name different members is refused. A `ParameterMembership` is never read as a transition effect. `sysx:hasEffect` is written on every transition written with `do` (its braced effect `do { … }` is an anonymous action as for a state's `entry { … }`, so an empty `do { }` survives as that action's `sysx:hasBody`; a bare `do` owns the empty `sysml:ActionUsage` it performs, SysML.xtext `EmptyActionUsage`) and `sysx:hasBody` for a trailing body; a graph with members linked by neither owns an effect alone, `sysx:hasBody` its braces. A graph from an older mapping that wrote a braced effect as its statements (`sysx:bracedEffect`, or `sysx:hasBody` on an unlinked effect) is refused as unsupported: it holds no anonymous action to read the block back as. The trigger is the transition's `sysml:triggerAction`, a `sysml:AcceptActionUsage` owned through a `sysml:TransitionFeatureMembership` with `sysml:kind "trigger"` and `sysml:transitionFeature` (formal/2026-03-02 § 8.3.17.9, SysML.xtext `TriggerActionMember`), as the pinned pilot builds it: its payload is a `sysml:ParameterMembership`-owned `sysml:payloadParameter` (`sysml:isAccept`, direction `in`), named as written and typed through a `sysml:FeatureTyping` (`accept Sig` is an unnamed payload typed `Sig`, `accept c : Cmd` a payload `c`); `via p` is the accept action's `sysml:receiverArgument`, the `sysml:FeatureReferenceExpression` to `p` a second parameter binds; `after d`, `at t` and `when c` are the payload's value and the accept action's `sysml:payloadArgument`, a `sysml:TriggerInvocationExpression` with `sysml:kind` `"after"`, `"at"` or `"when"` and its one argument (a `when` condition through a `sysml:FeatureReferenceExpression`, as the pilot writes it). `sysx:triggerKeyword "when"` is written beside that structure only for the change trigger spelled without `accept` (`transition first s1 when c then s2`), a notation choice. The OpenSysML-only `when <name>`, which names a signal the runtime injects rather than a Boolean condition, has no metamodel form and keeps the extension predicates `sysx:trigger` (the name) and `sysx:triggerKeyword "when"`. A graph an earlier mapping wrote, with the trigger as `sysx:trigger` text, `sysx:triggerKeyword` and the port as `sysml:via`, still reads; a `sysx:trigger` or `sysml:via` stated beside the structure must name the same payload, types and port (each name compared by the element it reaches from the transition through its enclosing namespaces or the standard library, so `T::Sig` and `Sig`, `T::'Stop Signal'` and `'Stop Signal'`, or a global `$::T::Sig` agree; a name only an import or inheritance brings into scope, such as `Real` under `import ScalarValues::*`, agrees when it ends the qualified name the other reaches), or the graph is refused rather than one of them dropped. Likewise a `sysml:triggerAction` naming an action other than the one the trigger membership owns, a `sysml:payloadParameter` naming another parameter than the one flagged `sysml:isAccept`, a `sysml:payloadArgument` other than the payload parameter's value, more than one valued receiver parameter, and a valued receiver parameter no `sysml:receiverArgument` names (or one it disagrees with) are refused |
 
 The two `sysx:` node classes, `sysx:Pseudostate` and `sysx:ActionExecutionNode`,
 are elements of the model — owned through an `OwningMembership`, the source or
@@ -1650,6 +1700,75 @@ members it sequences, as `sysx:sourceMember` and `sysx:targetMember`
 ([End-binding heads](#end-binding-heads)). Nothing under `examples/` is refused
 today; the per-file verdicts are in
 [rdf-corpus-roundtrip.md](../project/rdf-corpus-roundtrip.md).
+
+## Verbatim equation mapping annotations
+
+A model can carry an equation that the engine has no expression form for — a
+Modelica medium-state call, a stream value, or an event-regularising conditional
+— as the String value of a metadata annotation on the element that states it.
+The annotation is an ordinary user-defined metadata definition; the engine adds
+no reserved vocabulary. A minimal definition and a constraint body that uses it
+are:
+
+```sysml
+package ModelicaMapping {
+    private import ScalarValues::*;
+    metadata def EquationMapping {
+        attribute body : String;
+    }
+}
+
+package Steam {
+    private import ScalarValues::*;
+    private import ModelicaMapping::*;
+    part def SteamGenerator {
+        attribute state_a;
+        attribute m_flow : Real = 2.0;
+        port port_a;
+        port port_b;
+        constraint steamEquations {
+            @EquationMapping { body = "Medium.temperature(state_a)"; }
+            @EquationMapping { body = "inStream(port_a.h_outflow)"; }
+            @EquationMapping { body = "noEvent(if abs(m_flow) > 1.0 then m_flow else 1.0)"; }
+            m_flow > 0.0
+        }
+    }
+}
+```
+
+The `body` binding is text. Its `Medium`, `inStream`, `noEvent` and `then` are
+not resolved, typed or evaluated as SysML expressions, so the model analyses
+cleanly even though none of those names is declared. They are the payload a
+downstream generator consumes. The constraint's own condition (`m_flow > 0.0`)
+is an ordinary expression and decides the constraint, exactly as a constraint
+body with no annotations does.
+
+Reading the equations back uses the ordinary metadata access expression:
+`SteamGenerator::steamEquations.metadata#(1).body` evaluates to the String
+`"Medium.temperature(state_a)"`, and the annotations are answered in the order
+they were stated. An annotation that states no `body`, or a constraint body
+whose only members are annotations, is not a condition: evaluating it fails with
+the typed no-value error, never a vacuous verdict.
+
+In the graph each binding is a `sysml:ReferenceUsage` whose `sysml:value` is a
+literal holding the equation verbatim; in the API element form the same literal
+is the `value` property of that element (`"value": "inStream(port_a.h_outflow)"`).
+Neither writer rewrites the equation: quotes, backslashes, ampersands, angle
+brackets, newlines and non-ASCII characters survive both formats and the
+graph-to-notation reader. The API element form HTML-escapes `<`, `>` and `&` as
+`\u003c`, `\u003e` and `\u0026`; the Turtle writer emits those three characters
+as ordinary literal characters. Both decode to the same string.
+
+What this surface does **not** do is give those three Modelica forms a SysML
+expression spelling. The engine's conditional expression is
+`if c ? a else b`, not Modelica's `if c then a else b`; there is no `inStream`
+or `noEvent` builtin and no thermodynamic-state package call form. That route
+would need new grammar, evaluation and export and is a known limitation,
+recorded by a skipped test in `internal/translate/export/verbatim_equation_test.go`.
+Generating a class body from these annotations, and the `omc` differential
+against a hand-written golden, belong to the consuming generator, not to the
+engine. The rationale and the acceptance mapping are recorded in
+[constraint-body metadata equations](../project/constraint-body-metadata-equations.md).
 
 ## Limitations
 
@@ -1847,7 +1966,12 @@ A flow's `of` clause is a `sysml:PayloadFeature` the flow owns through a
 is that feature, named `p`, so `m.p` reaches it; `of T` and `of T[1]` state
 only its `FeatureTyping` and multiplicity, and the feature takes the flow's next
 position as its name (`…::@0` in a flow with no body members). Read back, the
-feature is written after `of`, not in the flow's body. The 202407 metamodel
+feature is written after `of`, not in the flow's body: a type alone as `of T`, and
+any other payload as the declaration it is, named or not, with its specializations
+in the order it owns them, its multiplicity where it is placed, `ordered` and
+`nonunique`, and its value (`of redefines payload : T`, `of p subsets q : T[1]`,
+`of [1] redefines payload`). A payload stating no typing, no other specialization
+and no value has no declaration to be written as and is refused. The 202407 metamodel
 named the metaclass `ItemFeature`. A graph written before this states the payload as the
 expression `sysx:payload` and still reads back with it; a flow stating both, or
 a `PayloadFeature` owned by anything but a flow, is refused.
@@ -1870,7 +1994,13 @@ by the memberships' side (`sysml:membershipOwningNamespace`); when both shapes
 appear for one message, `sysx:memberIndex` on the memberships orders the ends,
 or the flow's `sysml:sourceFeature`/`sysml:targetFeature` does, and a message
 whose ends neither source can order is refused rather than reversed. Named ends carry `sysml:declaredName` and `sysml:name`; multiplicity
-bounds are on the end. A qualified target such as `rover.telemetry` is an
+bounds are on the end. An indexed end (`s.y#(1)`) states its selector as
+`sysx:endElement` on the end element the ordered `sysml:connectorEnd` links
+reach, and keeps its `ReferenceSubsetting` to the whole port; the connector's
+derived `sysml:sourceFeature`, `sysml:targetFeature`,
+`sysml:relatedFeature`, `sysml:source` and `sysml:target` keep naming that
+referenced port, as metamodel reflection derives them. A qualified
+target such as `rover.telemetry` is an
 owned `sysml:Feature` — a *chain feature* — that owns one `sysml:FeatureChaining`
 relationship per link, in order, and keeps the derived `sysml:chainingFeature`
 list beside it; the end's `ReferenceSubsetting` owns the chain as its
@@ -1934,14 +2064,27 @@ and both together — where the ordered links disagree, the graph is refused
 rather than read one way. A graph holds each triple once, so a repeated link
 (`n.next.next`) appears once in the derived `sysml:chainingFeature` list, in
 first-occurrence order; the ordered `FeatureChaining` elements carry the full
-chain and are the list the reader takes. A chain reached in an expression
-(`attribute x = a.b.c;`) is the nested `sysml:FeatureChainExpression` tree, and
-the chain a `a.b()` invocation reaches is a chain feature an `sysml:OwningMembership`
-owns (KerML `OwnedFeatureChainMember`), the same element an end's carries.
+chain and are the list the reader takes. A declared feature's own `chains a.b`
+clause makes that feature the chain: beside its `sysml:chains` it owns one
+`FeatureChaining` element per link (`<feature>_pfc0`, …), and where the element
+form states the clause by those alone (`-interchange`) the clause is read from
+them. A chain reached in an expression
+(`attribute x = a.b.c;`) is one `sysml:FeatureChainExpression` applied to `a`,
+and its `b.c`, like the chain a `a.b()` invocation reaches, is a chain feature
+an `sysml:OwningMembership` owns (KerML `OwnedFeatureChainMember`), the same
+element an end's carries.
 
 For a binary connector, `sysml:sourceFeature` and `sysml:targetFeature`
 identify the two related features; `sysml:relatedFeature` remains the
-collection-valued relation for every arity. These two predicates are not
+collection-valued relation for every arity. A chained end is
+the chain `Feature` its end owns in all three. An end whose name does resolve,
+to a feature the graph links no element for, keeps its position: the feature
+is left unstated and the other end stays the target. So does an end whose name
+resolves to nothing: `connect missing to b;` states `b` as its `relatedFeature`,
+`targetFeature` and `target` and no source, and `connect a to missing;` states `a`
+as its `relatedFeature`, `sourceFeature` and `source` (KerML 1.1 §8.3.4.5.3 is
+silent on such a name; keeping each resolved end at its position is this
+mapping's reading). These two predicates are not
 written for n-ary connectors. A flow's payload is its `PayloadFeature`, not an
 additional connector end. Transitions use
 `sysml:source` and `sysml:target`; `sourceFeature` and `targetFeature` remain
@@ -1952,7 +2095,9 @@ the legacy transition spelling accepted on import.
 Graphs written by earlier releases still import, including direct
 `sysml:references` on an end, `sysx:relatedFeature` with `sysx:endIndex`,
 `sysx:endRole` and `sysx:endName`, and transitions using
-`sysml:sourceFeature`/`sysml:targetFeature`. When both a
+`sysml:sourceFeature`/`sysml:targetFeature`, and successions stating the
+name of an end that links no element as a literal `sysml:sourceFeature` or
+`sysml:targetFeature`, which is read by the position it was written at. When both a
 `ReferenceSubsetting` and interim `sysml:references` are present, or when both
 standard and legacy end shapes are present, the decoder refuses a graph whose
 targets disagree. Non-name end targets
@@ -2398,7 +2543,19 @@ and definition's owning, defining and nested/owned usage collections, the
 requirement, case, state, send/accept and flow properties their §8.4
 constraints derive — and lists the keys it completed on the element in
 `"sysx:completedProperties": [...]`; a property the graph states is written as
-stated and not listed. A membership's and an import's `visibility` the graph
+stated and not listed. A feature's `featuringType` reads the standalone
+`featuring` declarations of the written documents too: a featuring type a
+document that is not written declares is written by its id, after the feature's
+own `featured by` types, and a declaration in a document that is not written
+adds nothing, as a comment `about` the element in one adds none. A nested
+feature keeps its owning type after such a type, stated inline or standalone;
+a featuring type whose name does not resolve is left out, as its TypeFeaturing
+leaves it out, and the owning type is still written. A
+standard-library element is not written with a model, so the model's
+`featuring` of a library feature is written as its TypeFeaturing alone;
+`GetElementProperties` answers the library feature from its library document's
+form and adds the types the model's `featuring` declarations give it
+(KerML 8.3.3.3.4). A membership's and an import's `visibility` the graph
 leaves at the metamodel default is completed at it (`public`, 8.3.2.4.3;
 `private`, 8.3.2.4.2) and listed the same way. The inherited-member family
 (`inheritedMembership`, `feature`, `featureMembership`, `inheritedFeature`,
@@ -2542,9 +2699,7 @@ conjugate of an unnamed one is addressed as `<owner>::@conjugated`. The
 per-`@type` element
 counts of the two still differ where the toolkit's own JSON is sparser than
 the metamodel: it writes no `ReturnParameterMembership` for an expression
-whose result is unused, spells a chained target (`p.a.b`) as `FeatureChaining`s
-on one feature where this mapping owns a `FeatureChainExpression` per link (a
-chained callee, `q.p.f(1)`, both spell as one chain feature), and
+whose result is unused, and
 writes a `sysml:CaseDefinition` where an `analysis def` is an
 `AnalysisCaseDefinition`. What the toolkit does not
 read are the `sysx:` extension metaclasses listed above, and one place where
@@ -2621,6 +2776,228 @@ model notation → `api-json` → notation → `api-json` and pins the verdict i
 are the Turtle gate's for every file but two, whose `.1` reals JSON respells as
 `0.1` (`graph-diff`).
 
+### Implied relationships
+
+By default the output holds the relationships a model writes. The semantic
+constraints of KerML 8.4 and SysML 8.4 imply more (the specialization of
+`Parts::Part` by every part definition, the binding connector of a feature
+value), and KerML 8.3.2.1 lets a model include them as elements:
+`Relationship::isImplied` is true of each, and `Element::isImpliedIncluded` says
+of an element that its implied relationships are present. `sysml -convert ttl
+-include-implied` (and `api-json`; `convert.Options.IncludeImplied` in process)
+writes a model in the notation that way:
+
+- every implied specialization (Subclassification, FeatureTyping, Subsetting,
+  ReferenceSubsetting, CrossSubsetting), Redefinition and TypeFeaturing is an
+  element owned by the element it is implied of, after its written
+  relationships, stating `isImplied true`;
+- an implied binding connector, its two ends, the chains the ends reference and
+  the memberships that own them are elements too, each relationship among them
+  (the memberships, the ends' ReferenceSubsettings, a chain's FeatureChainings)
+  stating `isImplied true`;
+- every element of the model states `isImpliedIncluded true`, and in Turtle
+  `sysx:statedDefaults true` beside it, so the graph reads as this mapping's and
+  not as an external writer's element form (§ The API element form).
+
+The relationships are the ones name resolution, inheritance, the derived
+properties and reflection already use (`Model.ImpliedRelationships`,
+`Model.ImpliedMemberships`); nothing is computed for the output alone. A set is
+never partial: an implied relationship of an element the output does not write
+fails the conversion, naming the element's position. That happens where
+reflection holds an element the default output has no form for: seen at some
+filter conditions (`[@T]`, `filter @T and …`), bare action parameters (`in a;`)
+and successions to control nodes (`first a then join1;`).
+An `@ElementId` or `@ProjectRef` annotation is written as an id or a project
+scope and not as an element, so nothing is included for it; in a graph of more
+than one project scope an included element carries the scope qualifier of the
+element it belongs to.
+
+An included element's id extends the id of the element it belongs to:
+`_impliedspecialization<n>`, `_impliedtyping<n>`, `_impliedsubsetting<n>`,
+`_impliedreference<n>`, `_impliedcrossing<n>`, `_impliedredefinition<n>`,
+`_impliedfeaturing<n>` and `_impliedchaining<n>` for the n-th implied
+relationship of that kind, `_heldbinding<n>`, `_heldend<n>`, `_heldchain<n>`,
+`_heldtarget<n>` and `_heldsnapshots<n>` for an element held for one, and the
+usual `_om` for its owning membership. With `-id uuid` the id is the UUIDv5 of
+that extended name under the owner's namespace, like every other minted id. A
+written element keeps the id it has without the option. For
+
+```sysml
+package P {
+    part def A;
+    part a : A;
+}
+```
+
+the Turtle gains, among the elements for `a`:
+
+```turtle
+elmt:P__A
+    sysml:ownedRelationship elmt:P__A_impliedspecialization0 ;
+    sysml:ownedSpecialization elmt:P__A_impliedspecialization0 ;
+    sysml:ownedSubclassification elmt:P__A_impliedspecialization0 ;
+    sysml:isImpliedIncluded "true"^^xsd:boolean ;
+    sysx:statedDefaults "true"^^xsd:boolean .
+
+elmt:P__A_impliedspecialization0
+    a sysml:Subclassification ;
+    sysml:elementId "P__A_impliedspecialization0" ;
+    sysml:isImplied "true"^^xsd:boolean ;
+    sysml:isImpliedIncluded "true"^^xsd:boolean ;
+    sysml:owningRelatedElement elmt:P__A ;
+    sysml:subclassifier elmt:P__A ;
+    sysml:superclassifier <urn:sysmlv2:element:0774a545-39e3-5bc1-9607-63beabc6bf65> ;
+    sysx:statedDefaults "true"^^xsd:boolean .
+```
+
+(`0774a545-…` is `Parts::Part`), and the API element form the same two elements
+with `"isImplied": true` and `"isImpliedIncluded": true`.
+
+Reading such output back, Turtle or API JSON, gives the model as written: the
+textual notation has no form for an implied relationship, and one written as
+`:>` would read back as authored, so the implied relationships and the elements
+held for them are left out and a notice says so. `-convert sysml
+-include-implied` gives the same notice. Converting the result again with the
+option reproduces the included output. Converting to the notation a graph in
+which an element owns a relationship stating `isImplied` without stating
+`isImpliedIncluded` is refused (`validateElementIsImpliedIncluded`, KerML
+8.3.2.1.2); a conversion between Turtle and API JSON does not check it and
+writes such a graph as it stands.
+
+#### The inclusion record
+
+Nothing in an included relationship says why it is there, and the metamodel has
+no property for it. With `-o` naming a file, the run therefore writes a second
+file beside it, `<output>.prov.ttl` (`convert.Options.InclusionRecord` in
+process): a [PROV-O](https://www.w3.org/TR/prov-o/) document in Turtle that
+describes the run and is bound to the output by digest. Its terms beyond PROV-O
+and Dublin Core are `osprov:` (`urn:opensysml:provenance:`).
+
+| Subject | States |
+|---------|--------|
+| the run (`prov:Activity`, `osprov:ImpliedInclusion`), one per record | `prov:used` the written model, the standard library and the two specifications; `prov:wasAssociatedWith` the tool |
+| the tool (`prov:SoftwareAgent`) | `rdfs:label`, `osprov:version` |
+| the written model (`osprov:WrittenModel`) | `osprov:digest`; `prov:wasDerivedFrom` each source document (`osprov:SourceDocument`: `rdfs:label` its name, `osprov:digest` of its bytes) |
+| the standard library (`osprov:StandardLibrary`) | `osprov:version`, the digest of the bundled library set |
+| KerML and SysML (`osprov:Specification`) | `rdfs:label`, `osprov:version`, `osprov:pilotTag` (the pilot release the constraint tables were read at) |
+| the output (`osprov:IncludingExport`) | `osprov:digest` of its bytes, `osprov:format` (`ttl` or `api-json`), `prov:wasGeneratedBy` the run, `prov:wasDerivedFrom` the written model |
+| the relationship set (`prov:Collection`, `osprov:ImpliedRelationshipSet`) | `osprov:digest`, `prov:wasGeneratedBy` the run, `prov:wasDerivedFrom` the written model, `prov:hadMember` each included relationship |
+| each included relationship, under the IRI the output reads back with | `dcterms:identifier` (its `elementId`), `osprov:semanticConstraint` (the `check…` constraint of KerML 8.4 or SysML 8.4 that requires it) or `osprov:specificationClause` (the clause that requires it, where the specification names no constraint), exactly one of the two, `osprov:specification`, `osprov:constrainedElement` (the written element the constraint is stated of) |
+
+Every implied relationship has an entry, and so does every relationship among
+the elements held for one (a membership, the reference subsetting of a connector
+end), under the constraint that requires the relationship it is held for. A
+relationship neither a constraint nor a clause accounts for fails the conversion
+instead of being recorded without a reason.
+
+One relationship is required by prose alone. The source end of a `then`
+succession refers to the occurrence usage before it through an implied
+`ReferenceSubsetting`, which SysML requires in 7.17.4 (Succession Shorthands)
+and names no constraint for; its entry states that clause, of the succession.
+The same reference under a `TransitionUsage` is recorded under
+`checkTransitionUsageSuccessionSourceSpecialization`, of the transition. A
+record whose entry states neither a constraint nor a clause, or both, does not
+parse or verify.
+
+The digests are `sha256:` and hexadecimal. That of the output is over its bytes.
+The other two are over the statements the output reads back as, each as a
+canonical N-Triples line, sorted: the written model is what remains when the
+included relationships, the elements held for them and the inclusion markers
+are left out (the same statements the reader keeps), and the relationship set is
+the rest. A reader can therefore tell a re-serialized output (the output digest
+differs, the other two hold) from one whose model or whose included set changed.
+`export.ParseInclusionRecord` reads a record and `InclusionRecord.Verify` checks
+an output against it, naming the part that differs. The record carries no
+timestamp and no signature: the same model, library and tool write the same
+record. What a reader does with a record that no longer matches is under
+[Reading an included export](#reading-an-included-export). Output to stdout or to something that is not a file has nothing to write
+the record beside; a notice says the record was not written.
+
+The record and the `-library-references` table are staged while the output is
+and put in place once the output is: a run that cannot write one of them writes
+no output, and a run that cannot write its output leaves both as they were. A
+later conversion to the same `-o` file that includes no implied relationship
+removes the record the earlier one left beside it and says so, since the record
+would describe an output that is no longer there. It keeps the record where the
+new output still passes `InclusionRecord.VerifyModel`: an included Turtle
+output converted to Turtle again is the same model. The digests of the written
+model and of the relationship set are the identity of what a record describes;
+the digest of the output's bytes, which `Verify` checks as well, is advisory,
+and reading does not check it, so a kept record may state a bytes digest
+the output written again no longer has. A file of that name that
+does not parse as an inclusion record is left alone, and one larger than 64 MiB
+refuses the conversion rather than being read, or being written over by a
+conversion that includes implied relationships; a link of that name counts as
+the file it leads to, for the size and for what a conversion that includes them
+writes over. A record or a table that is a
+writable file in a directory taking no new file is written in place once the
+output is, as the output itself is there. `-stdlib -include-implied` writes the
+library's record beside its `-o` file the same way.
+
+#### Reading an included export
+
+`sysml -convert` of a Turtle or API JSON file that includes implied
+relationships reads the record beside it, `<input>.prov.ttl`
+(`convert.Options.Inclusion` in process), and accepts the input without a word
+where the record vouches for it (`InclusionRecord.Current`):
+
+| The record states | The input is accepted when |
+|-------------------|----------------------------|
+| `osprov:format` | it is the form the input is read as |
+| the digest of the written model, the digest of the relationship set, and its members | the input reads back as the same statements (`VerifyModel`) |
+| the standard library's version | it is the bundled library's |
+| the pilot release, and each entry's specification version | they are the ones this build reads its constraint tables at |
+| the tool and its version | they are the tool reading |
+
+The digest of the output's bytes is not checked, so a re-serialized export
+keeps its record. The record of an input reached through a link is beside the
+file the link leads to, where writing put it. An input with no record (a file
+with none beside it, or standard input), a record that cannot be read (no
+permission, larger than 64 MiB) or does not parse, or one that fails a row
+above is unverified; none of these touches an input that includes no implied
+relationship. By default the model is then analyzed again: the input is converted
+to the notation, which leaves the included relationships out, the notation is
+converted back with them included, in the id form the written model reads back
+in, and the statements inclusion added are compared with the input's, element
+by element: those of each added element and those a written element makes of
+one (the owner's `ownedRelationship`, its `isImpliedIncluded`). A warning names
+why the input is unverified and says either that the model implies the same
+relationships or which elements differ: one the model implies statements of and
+the input makes none, one the input includes statements of and the model implies
+none, one both state differently. The first 20 are listed and the rest counted.
+The output is written from the input as it stands either way; the comparison
+reports and does not repair. A model that cannot be analyzed again, because it
+does not convert to the notation, is reported as not compared, and the
+conversion goes on.
+
+`-refuse-unverified-implied` refuses an unverified input instead, before
+anything is written. It applies to a Turtle or API JSON input file or standard
+input, and is refused for a notation input and for a repository branch, which
+has no file to keep a record beside. An input that includes no implied
+relationship is read as before with or without the option. An export another
+writer made is checked the same way: any element stating `isImpliedIncluded`
+true, or relationship stating `isImplied` true, makes the input one that
+includes them, with or without this mapping's `sysx:statedDefaults` marker, and
+with no record it is analyzed again or refused. The service, the REPL and the
+MCP tools ask for no check.
+
+`-interchange` refuses the option, and a graph written with it (Turtle or API
+JSON converted again). Its document leaves out the `sysx:` keys, the
+marker of this mapping among them, so it would read back as an external writer's
+element form with the implied relationships kept as authored. How such a
+document is to be read is a later step.
+
+Two things to know about agreement with reflection. In the default output,
+reflection answers derived values that rest on implied relationships (a part
+usage's `type` through its implied subsetting) while the output leaves the
+completion out; KerML and SysML §8.3.1 allow the difference: "the computed
+values of derived properties may depend on whether implied relationships are
+included in the model or not". With the option on, reflection and the output
+are meant to agree in full, and that agreement is measured
+(`OPENSYSML_STRUCTURE_DIFFERENTIAL_INCLUDE_IMPLIED=1 go test ./internal/translate/export -run TestSymbolStructureMatchesGraphStructure`)
+but not yet gated: differences remain. The option applies to a model in the
+notation; the service and the client libraries do not take it yet.
+
 ## Metaclass hierarchy graph
 
 A converted model states one `rdf:type` per element, its concrete metaclass
@@ -2631,7 +3008,7 @@ as an RDF vocabulary graph a store loads beside its models:
 ```bash
 sysml -metaclass-graph                          # Turtle to stdout; no model is read
 sysml -metaclass-graph -o sysml-metaclasses.ttl
-sysml -metamodel-table -o metamodel.json         # the whole table as JSON: classes, properties, enumerations
+sysml -metamodel-table -o metamodel.json         # the whole table as JSON: classes and enumerations with their qualified names, properties
 ```
 
 The graph is written from the metamodel table of

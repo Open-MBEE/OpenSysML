@@ -44,6 +44,7 @@ func compareResults(t *testing.T, srv *Service, req *pb.CompareResultsRequest) *
 }
 
 func TestCompareResultsTablesTheToolBesideTheRuns(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, compareModelSource)
 	seed := uint64(7)
@@ -74,6 +75,7 @@ func TestCompareResultsTablesTheToolBesideTheRuns(t *testing.T) {
 }
 
 func TestCompareResultsReportsFailuresAndUnresolvedConfigurations(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, compareModelSource)
 	seed := uint64(1)
@@ -109,6 +111,7 @@ func TestCompareResultsReportsFailuresAndUnresolvedConfigurations(t *testing.T) 
 }
 
 func TestGRPCRobustnessCompareResults(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, compareModelSource)
 	bad := -1.0

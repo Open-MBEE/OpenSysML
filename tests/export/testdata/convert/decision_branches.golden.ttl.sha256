@@ -1,4 +1,4 @@
-sha256 b9aa604ff279039cc541811ac2359a3116bf3dfa4def118f672f137075344c21 bytes 223326 lines 4167
+sha256 fe9e72e867048e3da83fc247aad27bafe7edbbae04ce55b48b269b41ab50209e bytes 220844 lines 4125
 @prefix elmt: <urn:sysmlv2:element:> .
 @prefix expr: <urn:opensysml:expr:> .
 @prefix json: <urn:sysmlv2:annotation:json:> .
@@ -38,4 +38,4 @@ elmt:Branches___400
     sysml:elementId "Branches___400" ;
     sysx:memberIndex "0"^^xsd:integer ;
     sysml:owningNamespace elmt:Branches ;
-    sysml:owner elmt:Branches ;
+    sysml:owningRelatedElement elmt:Branches ;

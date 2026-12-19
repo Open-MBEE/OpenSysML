@@ -21,7 +21,7 @@ package test {
         attribute negated = -*;
         attribute restored = -(-*);
         attribute declared : Real = -*;
-        attribute ordered : Boolean = declared < -1.0e308 and declared < *;
+        attribute 'ordered' : Boolean = declared < -1.0e308 and declared < *;
         attribute functionForm = NaturalFunctions::'+'(*, 1);
         attribute naturalQuotient = NaturalFunctions::'/'(*, 2);
         attribute total = IntegerFunctions::sum((1, *));

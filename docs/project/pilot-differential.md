@@ -2,7 +2,7 @@
 
 ## Overview
 
-**Reference:** [SysML v2 Pilot Implementation](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation), release `2026-09` (`jupyter-sysml-kernel` 0.63.0) — the same release the training corpus is pinned to
+**Reference:** [SysML v2 Pilot Implementation](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation), release `2026-10` (`jupyter-sysml-kernel` 0.64.0) — the same release the training corpus is pinned to
 **Bridges:** two pinned plain-Java programs over the pilot's own validators — `scripts/pilot-sysml-validator/ValidateSysML.java` and `scripts/pilot-kerml-validator/ValidateKerML.java` — built against the shaded jar the [DeciSym/sysmlv2-validator](https://github.com/DeciSym/sysmlv2-validator) build (commit `63abbd9fbc7851dc437d01b2dc07836b919770b8`) provisions
 **Provision:** `./scripts/download-pilot-sysml-validator.sh` and `./scripts/download-pilot-kerml-validator.sh` (each needs Java 21+, and calls `download-pilot-validator.sh` for the pinned jar when it is absent; they write `build/pilot-sysml-validator/` and `build/pilot-kerml-validator/`)
 **Run:** `go run -C tools ./cmd/pilot-diff` (writes `build/pilot-diff/pilot-diff.txt` and `build/pilot-diff/pilot-diff.json`, plus two CI-consumable renderings of the same run: `pilot-diff.xml`, JUnit XML with one suite per corpus root and one case per file that drew a diagnostic, and `pilot-diff.sarif`, SARIF 2.1.0 with one result per disagreeing diagnostic group located on the compared model file)
@@ -98,19 +98,19 @@ as `Couldn't resolve reference to Element 'RandomFunctions::uniform'` plus `Must
 behavior or a behavioral feature`. Both bridges take `--extension-library DIR` (repeatable),
 which loads a directory's `.kerml` and `.sysml` files the way `sysml.library` is loaded —
 resolved against, never validated — and the harness hands the OpenSysML libraries over that
-way on every batch (`internal/workspace/libs/stdlib/OpenSysML Libraries`, the copy this
-implementation compiles against — or the same directory under `OPENSYSML_LIBRARY_PATH` when that
+way on every batch (`build/extension-libraries/OpenSysML Libraries`, which the harness writes
+from the libraries this implementation bundles — or the same directory under `OPENSYSML_LIBRARY_PATH` when that
 names another library root, so an override moves both sides of the comparison together; see the
 [supplied-libraries round](#supplied-libraries-round)). To ask the reference the same question
 by hand:
 
 ```bash
 build/pilot-sysml-validator/validate-sysml-batch \
-    --extension-library "internal/workspace/libs/stdlib/OpenSysML Libraries" model.sysml
+    --extension-library "build/extension-libraries/OpenSysML Libraries" model.sysml
 ```
 
 The extensions under it are maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and
-vendored here pinned by `scripts/extension-libraries-pin.sh`.
+bundled from its Go module at the version `go.mod` requires.
 
 This harness still hands each language to its own bridge (a `.kerml` file of a root goes to
 `validate-kerml`, with the same libraries).
@@ -138,7 +138,7 @@ repeated runs are byte-identical.
 own `.kerml` fixtures out of the comparison (see the known limitation below).
 
 Beside the roots, every batch hands the reference the OpenSysML libraries
-(`internal/workspace/libs/stdlib/OpenSysML Libraries`, 15 files), loaded like the standard
+(`build/extension-libraries/OpenSysML Libraries`, 15 files), loaded like the standard
 library: resolved against, never validated. They are not a compared root — library files report
 nothing — but they are part of what a run measured, so the baseline's provenance records them as
 the `opensysml-libraries` input, and a changed library is a movement to adjudicate like a changed
@@ -157,8 +157,8 @@ for a release that was downloaded and inspected by hand.
 The OMG corpora are not vendored, for the same licensing reason as the training corpus, and the
 pilot release they are fetched at is pinned once in `scripts/pilot-pin.sh` — the same pin the
 validator build reads, so corpus and reference can never come from different releases. The pin
-is a release tag *and* the commit it names (`PILOT_TAG=2026-09`,
-`PILOT_COMMIT=38665073bbf02849bd309b106eba79cbb3a1ee1d`): the tag is the human-readable release
+is a release tag *and* the commit it names (`PILOT_TAG=2026-10`,
+`PILOT_COMMIT=82d26f18a72569263f1971e1156c0f5f100e0b05`): the tag is the human-readable release
 and what the clone asks for, the commit is what makes the pin immutable, and every fetch fails
 if the tag no longer resolves to that commit. A tag alone is a mutable name, so the baselines
 below record `pilotCommit` alongside `pilotTag`: a baseline then identifies the bytes it
@@ -255,7 +255,7 @@ nor double-counted as two independent disagreements.
 
 ---
 
-## Results (pilot `2026-09.1`, 939 files)
+## Results (pilot `2026-10`, 956 files)
 
 | Root | Files | Fully agreeing | Ours | Pilot | Agreed | Severity-only | Only ours | Only pilot |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -263,11 +263,11 @@ nor double-counted as two independent disagreements.
 | `examples/pilot-corpora/sysml-examples` | 99 | 92 | 34 | 0 | 0 | 0 | 34 | 0 |
 | `examples/pilot-corpora/sysml-validation` | 56 | 55 | 3 | 0 | 0 | 0 | 3 | 0 |
 | `examples/pilot-corpora/kerml-examples` | 58 | 55 | 12 | 0 | 0 | 0 | 12 | 0 |
-| `examples/spec-examples` | 511 | 151 | 1092 | 3391 | 1042 | 4 | 46 | 2345 |
-| `tests/testdata` | 42 | 28 | 88 | 113 | 73 | 4 | 11 | 36 |
-| `examples` | 69 | 61 | 18 | 77 | 4 | 0 | 14 | 73 |
+| `examples/spec-examples` | 511 | 152 | 1093 | 3391 | 1042 | 4 | 47 | 2345 |
+| `tests/testdata` | 44 | 30 | 88 | 113 | 73 | 4 | 11 | 36 |
+| `examples` | 84 | 72 | 38 | 97 | 4 | 0 | 34 | 93 |
 | `tools/referee/diff/testdata` (probes) | 4 | 1 | 6 | 0 | 0 | 0 | 6 | 0 |
-| **Total** | **939** | **542** | **1254** | **3581** | **1119** | **8** | **127** | **2454** |
+| **Total** | **956** | **556** | **1275** | **3601** | **1119** | **8** | **148** | **2474** |
 
 **Read the `only ours` total by root, never as one number.** Step 2 removes nine resolver false
 positives from the reference's **own** corpora: `pilot-examples` 16 → **7** and
@@ -313,16 +313,176 @@ errors — the pair sits in severity-only rather than either side changing what 
 
 Per category, the only-ours totals are: `training` 1 `multiplicity`; `pilot-examples` 4
 `unmapped`, 26 `unresolved-reference`, 2 `units`, 1 `kind-mismatch`, 1 `multiplicity`; `pilot-validation`
-3 `unresolved-reference`; `kerml-examples` 9 `unmapped`, 3 `unresolved-reference`; `testdata` 8 `unmapped`,
-1 `unresolved-reference`, 2 `multiplicity`; `examples` 10
-`unmapped`, 1 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 6 `syntax`,
-39 `unresolved-reference`, 1 `unmapped`. Only-pilot: `testdata` 14 `kind-mismatch`, 17 `unmapped`,
-3 `syntax`, 2 `unresolved-reference`; `examples` 24 `unmapped`, 49 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
+3 `unresolved-reference`; `kerml-examples` 7 `unmapped`, 2 `kind-mismatch`, 3 `unresolved-reference`; `testdata` 8 `unmapped`,
+1 `unresolved-reference`, 2 `multiplicity`; `examples` 29
+`unmapped`, 2 `kind-mismatch`, 2 `multiplicity`, 1 `unresolved-reference`; `probes` 6 `unmapped`; `spec-examples` 5 `syntax`,
+39 `unresolved-reference`, 3 `unmapped`. Only-pilot: `testdata` 14 `kind-mismatch`, 17 `unmapped`,
+3 `syntax`, 2 `unresolved-reference`; `examples` 27 `unmapped`, 66 `kind-mismatch`; `spec-examples` 1359 `unmapped`,
 584 `kind-mismatch`, 196 `syntax`, 152 `unresolved-reference`, 50 `multiplicity`, 4 `units`.
 
 The `spec-examples` figures are dominated by fragments: the specification's examples leave
 cross-example names undeclared, and the pilot's typing and EMF cascade follows each one; every
 file is adjudicated in [spec-examples.md](spec-examples.md).
+
+### Release `2026-10` round
+
+The pin moved from `2026-09.1` (`0.63.1`) to `2026-10` (`0.64.0`). The corpora, the metamodel and
+the specification PDFs are byte-identical between the two tags, and the library differs only in its
+project version stamps (`20260901` → `20261001`), so the 954 files are the same files; the
+`spec-examples` input digest moves only because each fixture's header names the release.
+
+The pilot's movement is three warnings on one file, `examples/hdbk1009-demo/hdbk1009-demo.sysml`
+lines 167–169, all only-pilot: `Duplicate of inherited member name 'verifyMethod' from
+VVRequirement`, and the same for `successCriteria` and `closureStatus`. Each line is a redefinition
+(`:>> verifyMethod = …;`) in the body of `#verificationRequirement requirement <'ver-1'> rangeTest`,
+whose type `HDBK1009::VerificationRequirement` the semantic metadata keyword supplies. Each
+redefines the attribute the warning names, which is what a redefinition is for: a redefined
+feature is not an inherited member, so we stay silent on those lines. The warning is not new with
+`0.64.0` as such. Reduced to the keyword-declared requirement, its three redefinitions and a
+`satisfy r by rpt;`, the model already draws the three warnings at `0.63.1`; at both `0.63.1` and
+`0.64.0` it draws none once the `satisfy` is removed, and none under the explicit typing
+`requirement r : VerificationRequirement`. What `0.64.0` changes is that the full
+`hdbk1009-demo` file, which satisfies `rangeTest` on line 199, now reaches the same state (0 → 3);
+which of that release's changes does so was not isolated. No other file's entry moves.
+
+| Count | Before | Now |
+|---|---:|---:|
+| files | 954 | **954** |
+| overall: fully agreeing | 554 | **554** |
+| only pilot | 2470 | **2473** |
+| pilot diagnostics | 3597 | **3600** |
+| `examples`: only pilot | 89 | **92** |
+
+### Collection specification-typing round
+
+A finding that rests only on a type OpenSysML infers for a collection operation, where the
+specification's own typing violates nothing, is a warning rather than an error. The rule reaches
+one file of the reference corpora, `kerml-examples/Simple Tests/Expressions.kerml`, lines 15 and
+16: `c = x->collect {in xx; xx + 1};` and `c1 = x.{in xx; xx + 1};`. `xx` is declared without a
+type, so by the specification it is typed `Anything` and `xx + 1` is well formed; that `xx` is the
+`String` of `x` is the inference of the
+[collection-body element typing round](#collection-body-element-typing-round). Both reports stay,
+at the same lines, as warnings that name the inferred type. The pilot's `validate-kerml` reports
+nothing on either line, as before, so the two rows remain only ours and one-sided by design; they
+no longer contradict the pilot's acceptance of the file. Line 12's `-x` is unchanged: `x` is typed
+by declaration, so it stays an error.
+
+The two rows move category as well as severity, `unmapped` to `kind-mismatch`, because the warning
+names the inferred type and the category is read from the message. The message table loses its
+`operator '+' is not defined for String and Natural` entry (count 2) for the same reason: it lists
+`unmapped` messages only. No count of files, agreements or one-sided diagnostics moves, and no
+other file's entry changes.
+
+| Count | Before | Now |
+|---|---:|---:|
+| `kerml-examples` only-ours `unmapped` | 9 | **7** |
+| `kerml-examples` only-ours `kind-mismatch` | 0 | **2** |
+| `Expressions.kerml` lines 15, 16 severity | error | **warning** |
+| unmapped, our side | 90 | **88** |
+| distinct `unmapped` messages | 1377 | **1376** |
+
+The Xpect harness moves three rows with it, recorded in
+[pilot-xpect.md](pilot-xpect.md#noerrors--273-of-277-agree).
+
+### Accept node usage declaration round
+
+`sysml/8.4.13.6/8.sysml:9` reads `action subsets Actions::Action::acceptSubactions accept after 30 [SI::s];`.
+An accept node states a full usage declaration before `accept` (`AcceptNodeDeclaration`,
+SysML.xtext), and the parser read only a name there, so the subsetting was our one syntax error
+on the file. The declaration now parses, the reference reports nothing on the file, and it becomes
+fully agreeing. No other file's entry moves.
+
+| Count | Before | Now |
+|---|---:|---:|
+| fully agreeing | 545 | **546** |
+| only ours | 147 | **146** |
+| our diagnostics | 1274 | **1273** |
+| `spec-examples`: fully agreeing | 151 | **152** |
+| `spec-examples`: only ours / our diagnostics | 46 / 1092 | **45 / 1091** |
+| `spec-examples` only-ours `syntax` | 6 | **5** |
+
+### NPR7150 library round
+
+`examples/npr7150-demo/npr7150-demo.sysml` is one file added to the `examples` root, and
+`NPR7150.sysml` one library added to the supplied `OpenSysML Libraries` (18 → **19** files). Our
+diagnostics rise by the five warnings the demo draws on purpose from the warning-only NPR 7150.2D
+checks, all only-ours: the reference has no such rules. The pilot adds three
+`Bound features should have conforming types` warnings, on the demo's lines 186, 194 and 202, where
+`in :>> root = mappingEntries;`, `in :>> root = assuranceTasks;` and
+`in :>> root = softwareInventory;` bind a part to a query parameter typed by the metaclass
+`KerML::Root::Element` — the same one-sided warning the `in :>> root = complianceEntries;` of
+`npr7123-demo.sysml` draws, a reflective binding the document queries are built on.
+`fully agreeing` and `agreed` do not move, and no other file's entry moves.
+
+| Count | Before | Now |
+|---|---:|---:|
+| files | 939 | **940** |
+| overall: fully agreeing | 542 | **542** |
+| overall: our diagnostics | 1254 | **1259** |
+| overall: only ours | 127 | **132** |
+| only pilot | 2454 | **2457** |
+| pilot diagnostics | 3581 | **3584** |
+| `examples`: only ours | 14 | **19** |
+| `examples`: only pilot | 73 | **76** |
+
+### NPR7150 register queries round
+
+The `NPR7150` library's `RequirementMappingEntries` and `SoftwareClassificationRegister` queries now
+keep usages only (a `WhereType` on `RequirementUsage` and on `PartUsage`), so a reusable definition
+is no row of a project's register. This moves **no row**: 945 files, 545 fully agreeing, 1119
+agreed, 147 only ours, 2469 only the pilot's, before and after. Both sides read the two nested query
+invocations as they read the ones they replace, so the baseline is re-recorded for the
+`opensysml-libraries` digest alone.
+
+### Connection context round
+
+The `OpenSysMLRenderings` library gains the `ConnectionContext` metadata definition and
+`DiagramLayout` its arrangement and rank vocabulary, declarations no file of a corpus root states.
+This moves **no row**: 945 files, 546 fully agreeing, 1119 agreed, 146 only ours, 2469 only the
+pilot's, before and after. The pilot validates both libraries clean, as this repository does, so
+the baseline is re-recorded for the `opensysml-libraries` digest alone.
+
+### HDBK1009 library round
+
+`examples/hdbk1009-demo/hdbk1009-demo.sysml` is one file added to the `examples` root, and
+`HDBK1009.sysml` one library added to the supplied `OpenSysML Libraries` (19 → **20** files). Our
+diagnostics rise by the eight warnings the demo draws on purpose from the warning-only
+NASA-HDBK-1009A checks (lines 53, 78, 109 and 172), all only-ours: the reference has no such rules.
+The pilot adds seven `Bound features should have conforming types` warnings, on the demo's lines
+232, 239, 251, 258, 270, 277 and 289, where each product table's `in :>> root = pathfinder;` binds
+a part to a query parameter typed by the metaclass `KerML::Root::Element` — the same one-sided
+warning the `in :>> root = complianceEntries;` of `npr7123-demo.sysml` draws, a reflective binding
+the document queries are built on. `fully agreeing` and `agreed` do not move, and no other file's
+entry moves.
+
+| Count | Before | Now |
+|---|---:|---:|
+| files | 940 | **941** |
+| overall: fully agreeing | 542 | **542** |
+| overall: our diagnostics | 1259 | **1267** |
+| overall: only ours | 132 | **140** |
+| only pilot | 2457 | **2464** |
+| pilot diagnostics | 3584 | **3591** |
+| `examples`: only ours | 19 | **27** |
+| `examples`: only pilot | 76 | **83** |
+
+### NPR7120 demo round
+
+`examples/npr7120-demo/npr7120-demo.sysml` is one file added to the `examples` root; the `NPR7120`
+library it uses was already among the supplied `OpenSysML Libraries`. The demo draws no diagnostic
+of ours. The pilot adds one `Bound features should have conforming types` warning, on the demo's
+line 202, where `in :>> root = complianceEntries;` binds a part to a query parameter typed by the
+metaclass `KerML::Root::Element` — the same one-sided warning the same binding of
+`npr7123-demo.sysml` draws, a reflective binding the document queries are built on.
+`fully agreeing`, `agreed` and our diagnostics do not move, and no other file's entry moves.
+
+| Count | Before | Now |
+|---|---:|---:|
+| files | 945 | **946** |
+| overall: fully agreeing | 546 | **546** |
+| only pilot | 2469 | **2470** |
+| pilot diagnostics | 3596 | **3597** |
+| `examples`: only pilot | 88 | **89** |
 
 ### Keyword named by a SysML usage round
 
@@ -424,8 +584,8 @@ warnings read in the round below, nothing else.
 The reference validators are now handed the OpenSysML libraries beside the standard library on
 every batch: both bridges take `--extension-library DIR`, which loads a directory the way
 `sysml.library` is loaded — resolved against, never validated — and the harness passes
-`internal/workspace/libs/stdlib/OpenSysML Libraries` (15 files, the copy this implementation
-compiles against) through it. The directory is not an option of the harness: it is the
+`build/extension-libraries/OpenSysML Libraries` (15 files, written from the libraries this
+implementation bundles) through it. The directory is not an option of the harness: it is the
 `OpenSysML Libraries` directory of the standard-library root this implementation itself loads
 (the bundled tree, or `OPENSYSML_LIBRARY_PATH` when set), so both validators always resolve the
 same library text, and the provenance records the one used as the `opensysml-libraries` input. Until now a model that imported
@@ -635,6 +795,14 @@ diagnostics, agreed and severity-only do not move, and no per-file ratchet count
 | only pilot | 1126 | **1185** |
 | pilot diagnostics | 1167 | **1226** |
 | `examples`: only pilot | 1106 | **1165** |
+
+### Layer-table self-model round
+
+`examples/self-model/layers.sysml` is one file added to the `examples` root: files 82 → **83** on
+the root, 954 → **955** overall. It names every Go package under `internal/` and `cmd/` in its
+layer, and it is fully agreeing on landing (70 → **71** on the root, 554 → **555** overall):
+neither implementation reports a row on it. `self-model/views.sysml` gains one view exposing it
+and keeps its rows.
 
 ### Instance-layer self-model round
 
@@ -996,7 +1164,7 @@ so the expression has no value. It is **ours, one-sided by design**: the operand
 unchanged, and the round only lets it see a parameter it could not type before. Recorded in the
 pilot-corpora ratchet (`Expressions.kerml` 0 → 2) and here; the Xpect harness moves one row, the
 file's `noErrors` (1268 agree / 57 disagree → 1267 / 58), recorded in
-[pilot-xpect.md](pilot-xpect.md#noerrors--266-of-277-agree).
+[pilot-xpect.md](pilot-xpect.md#noerrors--273-of-277-agree).
 
 | Count | Before | Now |
 |---|---:|---:|
@@ -1116,8 +1284,8 @@ cascades through the rest of the file. The movement is entirely one file,
 
 | Count | Before the initializer rewrite | Now |
 |---|---:|---:|
-| only pilot | 82 | **2454** |
-| pilot diagnostics | 123 | **3581** |
+| only pilot | 82 | **2474** |
+| pilot diagnostics | 123 | **3601** |
 | severity-only | 9 | **8** |
 
 The rewrite itself took only-pilot to 61 and pilot diagnostics to 101; the `Now` column states
@@ -1204,7 +1372,7 @@ baseline is re-recorded for the `examples` digest alone.
 ### QVTS library and result-view examples round
 
 Vendoring the `QVTS` library (`OpenSysML Libraries` 17 → 18 files) and adding eleven files under
-`examples/qvts` — nine recorded `QVTS::QueryResult` views under `expected/views/` and the QVTS
+`examples/qvts` — nine recorded `QVTSView::QueryResult` views under `expected/views/` and the QVTS
 repository's `observatory.sysml` and `result.sysml` — moves **no existing row**: the `examples` root
 goes from 57 files, 49 fully agreeing to 68 and 60, the totals from 925 and 528 to 936 and 539, and
 every diagnostic count stays as recorded (1107 agreed, 126 only ours, 2451 only the pilot's). The
@@ -1362,14 +1530,14 @@ overall count 2451 → **2458**, with no movement in any other root or column.
 
 | Count | Now |
 |---|---:|
-| overall: fully agreeing / only ours / our diagnostics | **542 / 127 / 1254** |
-| only pilot | **2454** |
-| pilot diagnostics | **3581** |
+| overall: fully agreeing / only ours / our diagnostics | **556 / 148 / 1275** |
+| only pilot | **2474** |
+| pilot diagnostics | **3601** |
 | severity-only | **8** |
-| unmapped, our side | **71** |
+| unmapped, our side | **90** |
 | kerml-examples: only ours | **12** |
 | pilot-examples: only ours | **34** |
-| examples: only pilot | **73** |
+| examples: only pilot | **93** |
 
 The KerML root is now the *cleanest* of the three OMG roots in proportion: **9** only-ours against 6
 only-pilot, with 56 of 58 files fully agreeing (439 / 6 and 10 / 58 when the root was added, and
@@ -2978,6 +3146,33 @@ one-sided, and none of the five coarse categories describes a cycle in the speci
 bounds, units or syntax. Inventing a sixth category for a single check would empty the bucket
 without adding a comparison, since the pilot has nothing to put in it.
 
+### A model package of a library package's name — deviation by decision
+
+Not a corpus row: no file under the measured roots declares a root package of a library package's
+name. Recorded here because the reference implementation and this one differ on it by decision.
+
+Which package a qualified name reads below a model package of a library package's name
+(`package ScalarValues { attribute def Integer; }`, which has `Integer` and lacks `Real`), at pilot
+`2026-09.1`:
+
+| Layout of the reference | Ours | Pilot |
+|---|---|---|
+| Nested in a package of the declaring file (`package P { attribute r : ScalarValues::Real; }`) | the model's (`unresolved reference: ScalarValues::Real`) | the model's (`Couldn't resolve reference to Type 'ScalarValues::Real'`) |
+| At the root of the declaring file | the model's | inconsistent: `ScalarValues::Real` is unresolved (the model's), while `part q : ScalarValues::Mine` for a `part def Mine` the model's package declares is unresolved too (the library's) |
+| In another file | the model's | the library's: `ScalarValues::Real` draws no diagnostic, and `Parts::Wheel` for a model `package Parts { part def Wheel; }` is `Couldn't resolve reference to Type 'Parts::Wheel'` |
+
+We read the model's package in all three layouts, so a project's own package is usable from its
+other files whatever the library names. KerML 8.2.3.5.4 leaves the choice among several global
+memberships of one name undetermined, so neither reading is a non-conformance.
+
+Severity differs on one binding. For `attribute n : ScalarValues::Integer = 4` at the root of the
+declaring file both implementations read the model's `Integer`. The pilot reports the warning
+`Bound features should have conforming types`; we report the error
+`binding-connector-type-conformance` (`cannot bind Natural value to a feature typed by Integer`),
+as we do for the same model under any other package name. A model definition is not the library's
+scalar type for standing under its qualified name, and a literal bound to a feature a non-scalar
+definition types is an error of ours throughout.
+
 ### Specialization cycles (F4)
 
 The question was whether the pilot is silent because it has no cycle check or because our
@@ -3004,14 +3199,20 @@ harness never got the question asked. Evidence, in the pinned release `2026-05`
 
 | Probe | Pilot `2026-05` | OpenSysML |
 |---|---|---|
-| [`specialization-cycle-self.sysml`](../../tools/referee/diff/testdata/specialization-cycle-self.sysml) (`part def A specializes A;`) | no diagnostics, exit 0 | 1 error, `constraint/specialization-cycle` |
-| [`specialization-cycle-pair.sysml`](../../tools/referee/diff/testdata/specialization-cycle-pair.sysml) (`B1` ↔ `B2`) | no diagnostics, exit 0 | 2 errors |
-| [`specialization-cycle-three.sysml`](../../tools/referee/diff/testdata/specialization-cycle-three.sysml) (`C1` → `C2` → `C3` → `C1`) | no diagnostics, exit 0 | 3 errors |
+| [`specialization-cycle-self.sysml`](../../tools/referee/diff/testdata/specialization-cycle-self.sysml) (`part def A specializes A;`) | no diagnostics, exit 0 | 1 warning, `constraint/specialization-cycle` |
+| [`specialization-cycle-pair.sysml`](../../tools/referee/diff/testdata/specialization-cycle-pair.sysml) (`B1` ↔ `B2`) | no diagnostics, exit 0 | 2 warnings |
+| [`specialization-cycle-three.sysml`](../../tools/referee/diff/testdata/specialization-cycle-three.sysml) (`C1` → `C2` → `C3` → `C1`) | no diagnostics, exit 0 | 3 warnings |
 
 That the pilot reports *something* in such a file when there is something to report was checked
 the same way: adding `part p : Nowhere;` to the pair probe makes it emit
 `Couldn't resolve reference to Type 'Nowhere'.` and exit 1. Silence on the cycle is therefore a
 result, not an unreached validation stage.
+
+The pilot's silence is also what the specification asks for: KerML 7.3.2.3 says specialization
+relationships can form cycles, whose types then have the same instances. Our report was an error when
+this section was written and is a warning now, so these rows stay only-ours and `unmapped` but no
+longer reject a model; the adjudication is in
+[adjudications.md](adjudications.md#a-specialization-cycle-is-a-warning-and-the-pilot-has-no-such-check).
 
 The probes are part of the `probes` root, so their six only-ours diagnostics are in the results
 table and the refreshed baseline above.
@@ -3136,7 +3337,7 @@ about parsing and static checking on these corpora, not about behavioral conform
 ## Re-running and diffing
 
 ```sh
-./scripts/download-training-examples.sh   # the OMG training corpus (pinned 2026-09.1)
+./scripts/download-training-examples.sh   # the OMG training corpus (pinned 2026-10)
 ./scripts/download-pilot-corpora.sh       # the other OMG corpora, same pin
 ./scripts/download-pilot-validator.sh     # the pilot validator (pinned wrapper, built at the same pin)
 ./scripts/download-pilot-kerml-validator.sh  # the KerML oracle, same pin

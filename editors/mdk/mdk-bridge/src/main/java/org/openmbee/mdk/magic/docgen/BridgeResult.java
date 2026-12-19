@@ -52,7 +52,7 @@ public record BridgeResult(
   }
 
   /**
-   * A query's answer as a {@code QVTS::QueryResult} view: its qualified name and SysML text, and,
+   * A query's answer as a {@code QVTSView::QueryResult} view: its qualified name and SysML text, and,
    * when the plugin rendered it, the four attributes it binds and the rows it exposes.
    */
   public record View(

@@ -11,6 +11,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/solve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // SolveValues asks a solver for values satisfying the named constraint,
@@ -176,7 +177,7 @@ func conflictingFixed(q *solve.Query, core *solve.Core) []string {
 	for _, i := range core.Indices {
 		for _, pinned := range q.Pinned {
 			if pinned.Index == i {
-				conflicting = append(conflicting, notationName(pinned.Var.Name)+" = "+solve.ValueText(pinned.Var, pinned.Value))
+				conflicting = append(conflicting, solve.NameText(pinned.Var.Name)+" = "+solve.ValueText(pinned.Var, pinned.Value))
 			}
 		}
 	}
@@ -201,7 +202,7 @@ func conflictingConditions(core *solve.Core) []string {
 		}
 		line := fmt.Sprintf("  Against: %s %s", m.From.Role, m.From.Condition)
 		if m.From.Declared != nil && m.From.Declared.Named() {
-			line += " of " + notationName(m.From.Declared.Name)
+			line += " of " + source.NameText(m.From.Declared.Name)
 		}
 		if m.From.Location != "" {
 			line += " at " + m.From.Location
@@ -218,7 +219,7 @@ func fixedLines(q *solve.Query) []string {
 	}
 	lines := []string{"  Already fixed:"}
 	for _, p := range q.Pinned {
-		lines = append(lines, fmt.Sprintf("    %s = %s  (%s)", notationName(p.Var.Name), solve.ValueText(p.Var, p.Value), fixedFrom(p)))
+		lines = append(lines, fmt.Sprintf("    %s = %s  (%s)", solve.NameText(p.Var.Name), solve.ValueText(p.Var, p.Value), fixedFrom(p)))
 	}
 	return lines
 }
@@ -232,7 +233,7 @@ func derivedLines(q *solve.Query) []string {
 	}
 	lines := []string{"  Defined by the model:"}
 	for _, d := range q.Derived {
-		lines = append(lines, fmt.Sprintf("    %s = %s", notationName(d.Var.Name), d.Expression))
+		lines = append(lines, fmt.Sprintf("    %s = %s", solve.NameText(d.Var.Name), d.Expression))
 	}
 	return lines
 }
@@ -276,7 +277,7 @@ func unfixedLines(q *solve.Query, unfixed []solve.Unfixed) []string {
 	}
 	lines := []string{"  Left free, since their declared value could not be read:"}
 	for _, u := range unfixed {
-		lines = append(lines, fmt.Sprintf("    %s: %s", notationName(u.Name), u.Reason))
+		lines = append(lines, fmt.Sprintf("    %s: %s", solve.NameText(u.Name), u.Reason))
 	}
 	return lines
 }
@@ -302,7 +303,7 @@ func unreadLines(q *solve.Query) []string {
 			// A declared value the conditions do not read says nothing about them.
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("  %s was not used: %s", notationName(u.Pin.Name), u.Reason))
+		lines = append(lines, fmt.Sprintf("  %s was not used: %s", solve.NameText(u.Pin.Name), u.Reason))
 	}
 	return lines
 }
@@ -506,36 +507,41 @@ func matchVariant(v *solve.Var, written string) (string, error) {
 		return matched[0], nil
 	case 0:
 		return "", fmt.Errorf("%s is not a variant of %s (%s)",
-			written, notationName(v.Name), strings.Join(notationNames(v.Sort.Values), ", "))
+			written, solve.NameText(v.Name), strings.Join(solverNames(v.Sort.Values), ", "))
 	default:
 		return "", fmt.Errorf("%s names more than one variant of %s (%s): write the qualified name",
-			written, notationName(v.Name), strings.Join(notationNames(matched), ", "))
+			written, solve.NameText(v.Name), strings.Join(solverNames(matched), ", "))
 	}
 }
 
-// namesFeature reports whether a written name denotes a qualified name: the whole
-// of it, or its trailing segments, as any name the prompt takes may be written.
-// Segments are compared whole, so a name ending part of one does not name it.
+// namesFeature reports whether a written name denotes a name the solver reports:
+// the whole of it, or its trailing names, as any name the prompt takes may be
+// written. Names are compared whole, a quoted one as the one name it is, so
+// `'a::b'` is not the path `a::b` and a name ending part of one does not name it.
 func namesFeature(qualified, written string) bool {
-	segments := strings.Split(written, "::")
-	return trailingSegments(qualified, segments) || trailingSegments(notationName(qualified), segments)
-}
-
-// trailingSegments reports whether the segments written are a qualified name's
-// last ones, each segment matching in full.
-func trailingSegments(qualified string, written []string) bool {
-	have := strings.Split(qualified, "::")
-	if len(written) == 0 || len(written) > len(have) {
-		return false
+	names, ok := source.QualifiedNameSegments(written)
+	if !ok {
+		// Not a qualified name (a feature chain `a.b`): compared as typed.
+		names = strings.Split(written, "::")
 	}
-	return slices.Equal(have[len(have)-len(written):], written)
+	have := solve.NameSegments(qualified)
+	return len(names) <= len(have) && slices.Equal(have[len(have)-len(names):], names)
 }
 
 // featureNames names variables as the notation writes them.
 func featureNames(vars []*solve.Var) []string {
 	out := make([]string, 0, len(vars))
 	for _, v := range vars {
-		out = append(out, notationName(v.Name))
+		out = append(out, solve.NameText(v.Name))
+	}
+	return out
+}
+
+// solverNames writes the names the solver reports as the notation does.
+func solverNames(names []string) []string {
+	out := make([]string, 0, len(names))
+	for _, name := range names {
+		out = append(out, solve.NameText(name))
 	}
 	return out
 }
@@ -695,7 +701,7 @@ func selectionLines(selection []solve.Assignment) []string {
 		if a.Dead {
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("  %s = %s", notationName(a.Var.Name), solve.ValueText(a.Var, a.Value)))
+		lines = append(lines, fmt.Sprintf("  %s = %s", solve.NameText(a.Var.Name), solve.ValueText(a.Var, a.Value)))
 	}
 	return lines
 }
@@ -713,7 +719,7 @@ func (s *Session) doSolve(name string) ([]string, bool, error) {
 func (s *Session) doConfigure(args []string) ([]string, bool, error) {
 	args, asJSON := solveJSONFlag(args)
 	if len(args) == 0 {
-		return []string{configureUsage}, false, nil
+		return s.usage(configureUsage), false, nil
 	}
 	return solveOutput("configure", s.configureVariants(args[0], args[1:]), asJSON)
 }

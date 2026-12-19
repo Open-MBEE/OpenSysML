@@ -26,11 +26,12 @@ func availableService(t *testing.T, capability string) *Service {
 }
 
 func TestCapabilityAvailabilityDrivesAdvertisementAndRefusal(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	for _, capability := range Capabilities() {
 		t.Run(capability, func(t *testing.T) {
 			available := availableService(t, capability)
-			t.Cleanup(available.Close)
+			closeAtEnd(t, available)
 			info, err := available.GetServerInfo(ctx, &pb.ServerInfoRequest{})
 			if err != nil {
 				t.Fatalf("GetServerInfo available: %v", err)
@@ -59,12 +60,14 @@ func TestCapabilityAvailabilityDrivesAdvertisementAndRefusal(t *testing.T) {
 }
 
 func TestUnavailableCapabilityMustBeKnown(t *testing.T) {
+	t.Parallel()
 	if _, err := NewServiceWithUnavailableCapabilitiesForTesting(10, "test", []string{"not-a-capability"}); err == nil {
 		t.Fatal("unknown unavailable capability was accepted")
 	}
 }
 
 func TestCapabilityGatedRequestsAreRefused(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	tests := []struct {
 		name       string
@@ -248,6 +251,14 @@ func TestCapabilityGatedRequestsAreRefused(t *testing.T) {
 			})
 			return err
 		}},
+		{"parse sources keep", CapabilityParseSourcesKeep, func(s *Service) error {
+			keep := false
+			_, err := s.ParseSources(ctx, &pb.ParseSourcesRequest{
+				Documents: inlineDocuments("p.sysml", "package P;"),
+				Keep:      &keep,
+			})
+			return err
+		}},
 		{"inline language", CapabilityInlineLanguage, func(s *Service) error {
 			_, err := s.ParseFile(ctx, &pb.ParseFileRequest{
 				Source:   &pb.ParseFileRequest_Content{Content: "package P;"},
@@ -334,6 +345,10 @@ func TestCapabilityGatedRequestsAreRefused(t *testing.T) {
 			_, err := s.RenderView(ctx, &pb.RenderViewRequest{ModelHash: "any", View: "Any", Form: "dot"})
 			return err
 		}},
+		{"render view roles", CapabilityRenderViewRoles, func(s *Service) error {
+			_, err := s.RenderView(ctx, &pb.RenderViewRequest{ModelHash: "any", View: "Any", Roles: "shared"})
+			return err
+		}},
 		{"render view writer option", CapabilityRenderViewForm, func(s *Service) error {
 			_, err := s.RenderView(ctx, &pb.RenderViewRequest{ModelHash: "any", View: "Any", Palette: "okabe-ito"})
 			return err
@@ -353,6 +368,7 @@ func TestCapabilityGatedRequestsAreRefused(t *testing.T) {
 }
 
 func TestUnsetCapabilityGatedFieldsKeepWorking(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	source := &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: "package P;"},
@@ -395,6 +411,7 @@ func TestUnsetCapabilityGatedFieldsKeepWorking(t *testing.T) {
 }
 
 func TestResponseCapabilitiesControlPopulationWithoutRefusing(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewServiceWithout(t,
 		CapabilityTypeFacts,
@@ -439,6 +456,7 @@ part def P {
 }
 
 func TestRenderDocumentFileNameIsWithheldWithoutItsCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityRenderDocumentFileName)
 	hash := parseTelescope(t, srv)
 	resp, err := srv.RenderDocument(context.Background(), &pb.RenderDocumentRequest{
@@ -454,12 +472,18 @@ func TestRenderDocumentFileNameIsWithheldWithoutItsCapability(t *testing.T) {
 
 // A capability is appended after every one before it: the newest ends the
 // list, directly after the ones that were newest before it.
-func TestQueryResultViewCapabilityIsTheNewest(t *testing.T) {
+func TestParseGraphFormatsCapabilityIsTheNewest(t *testing.T) {
+	t.Parallel()
 	all := Capabilities()
 	want := []string{
 		CapabilityInlineDocumentQuery, CapabilitySymbolNameResolution, CapabilityRenderViewForm,
 		CapabilitySymbolAnnotatingMetadata, CapabilitySymbolLookupKind, CapabilitySymbolMemberDirection,
-		CapabilityCoordinateFrameValues, CapabilityQueryResultView,
+		CapabilityCoordinateFrameValues, CapabilityQueryResultView, CapabilityRenderNodeShape,
+		CapabilityElementPropertiesImplied, CapabilityGraphCutoffWarnings, CapabilityUnitSystem,
+		CapabilitySymbolWrittenFacts, CapabilitySymbolDerivedReads,
+		CapabilityImportDiagramStructure,
+		CapabilityRenderViewRoles,
+		CapabilityParseGraphFormats,
 	}
 	if len(all) < len(want) || !slices.Equal(all[len(all)-len(want):], want) {
 		t.Errorf("capabilities %v do not end with %q, the newest last", all, want)
@@ -467,6 +491,7 @@ func TestQueryResultViewCapabilityIsTheNewest(t *testing.T) {
 }
 
 func TestUnavailableValueCapabilitiesUseUnsupportedNull(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityEnumValues, CapabilityUnsetValue)
 	enumValue := &pb.Value{Kind: &pb.Value_EnumLiteral{EnumLiteral: &pb.EnumLiteral{Name: "red"}}}
 	unsetValue := &pb.Value{Kind: &pb.Value_Unset{Unset: true}}

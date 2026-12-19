@@ -25,6 +25,14 @@ func (j stubJudge) SatisfiesElementFilter(_ symbols.ElementFilter, cand *symbols
 	return cand != nil && strings.Contains(cand.Name, j.marker)
 }
 
+// markedJudge is a stubJudge that admits what a package called Marked declares,
+// for elements that share their own name with rejected ones.
+type markedJudge struct{ stubJudge }
+
+func (markedJudge) SatisfiesElementFilter(_ symbols.ElementFilter, cand *symbols.Symbol) bool {
+	return cand != nil && strings.HasPrefix(symbols.FQNOf(cand), "Marked::")
+}
+
 // expandedIndexOf indexes docs and expands their wildcard imports, so the names
 // an import surfaces are registered the way a workspace registers them.
 func expandedIndexOf(t *testing.T, docs map[string]string) *symbols.Index {

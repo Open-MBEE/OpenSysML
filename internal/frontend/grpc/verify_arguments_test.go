@@ -34,6 +34,7 @@ func integerArg(n int64) *pb.Value {
 }
 
 func TestVerifyRequirementBindsArguments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyArgumentsModel, "verify-arguments")
 
@@ -65,6 +66,7 @@ func TestVerifyRequirementBindsArguments(t *testing.T) {
 }
 
 func TestVerifyConstraintBindsArguments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyArgumentsModel, "verify-constraint-arguments")
 
@@ -95,6 +97,7 @@ func TestVerifyConstraintBindsArguments(t *testing.T) {
 }
 
 func TestVerifyArgumentsRefusedWithoutCapabilityOrForProofs(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, verifyArgumentsModel, "verify-arguments-proof")
 

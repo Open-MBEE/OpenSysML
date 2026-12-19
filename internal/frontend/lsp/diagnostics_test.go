@@ -39,6 +39,7 @@ func (c *fakeClient) all() []*protocol.PublishDiagnosticsParams {
 }
 
 func TestPublishDiagnosticsReportsSyntaxError(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	fc := &fakeClient{}
@@ -79,6 +80,7 @@ func TestPublishDiagnosticsReportsSyntaxError(t *testing.T) {
 // A bare import reaches the editor as an error on the `import` keyword: the
 // visibility indicator is mandatory in ImportPrefix (D2).
 func TestPublishDiagnosticsReportsBareImportAsError(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	fc := &fakeClient{}
@@ -115,6 +117,7 @@ func TestPublishDiagnosticsReportsBareImportAsError(t *testing.T) {
 // carrying the parser's stable code, in either conformance mode, and the rest
 // of the state body is still analysed.
 func TestPublishDiagnosticsReportsRemovedDeferNotation(t *testing.T) {
+	t.Parallel()
 	for _, mode := range []diag.ConformanceMode{diag.ConformanceDefault, diag.ConformanceStrict} {
 		ws := model.NewWorkspace(model.WithConformanceMode(mode))
 		s := NewServer(ws)
@@ -148,6 +151,7 @@ func TestPublishDiagnosticsReportsRemovedDeferNotation(t *testing.T) {
 }
 
 func TestPublishDiagnosticsClearsWhenClean(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	fc := &fakeClient{}
@@ -167,6 +171,7 @@ func TestPublishDiagnosticsClearsWhenClean(t *testing.T) {
 }
 
 func TestPublishDiagnosticsNilClientNoPanic(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	ws.Open("ok.sysml", []byte("package P;"), 1)
@@ -175,6 +180,7 @@ func TestPublishDiagnosticsNilClientNoPanic(t *testing.T) {
 }
 
 func TestPublishDiagnosticsKeepsQueryDependencyErrorsInTheirDocument(t *testing.T) {
+	t.Parallel()
 	const dependency = `package Shared {
 	private import DocumentQueries::*;
 	private import KerML::Root::Element;

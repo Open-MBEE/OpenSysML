@@ -54,7 +54,6 @@ elmt:Mult__exactlyOne
 elmt:Mult__exactlyOne_om
     a sysml:OwningMembership ;
     sysml:elementId "Mult__exactlyOne_om" ;
-    sysml:owner elmt:Mult ;
     sysml:memberElement elmt:Mult__exactlyOne ;
     sysml:ownedMemberElement elmt:Mult__exactlyOne ;
     sysml:ownedRelatedElement elmt:Mult__exactlyOne ;
@@ -79,7 +78,6 @@ elmt:Mult__exactlyOne_om
 <urn:opensysml:expr:Mult__exactlyOne_plowerBound_om>
     a sysml:OwningMembership ;
     sysml:elementId "Mult__exactlyOne_plowerBound_om" ;
-    sysml:owner elmt:Mult__exactlyOne ;
     sysml:memberElement <urn:opensysml:expr:Mult__exactlyOne_plowerBound> ;
     sysml:ownedMemberElement <urn:opensysml:expr:Mult__exactlyOne_plowerBound> ;
     sysml:ownedRelatedElement <urn:opensysml:expr:Mult__exactlyOne_plowerBound> ;
@@ -103,7 +101,6 @@ elmt:Mult__exactlyOne_om
 <urn:opensysml:expr:Mult__exactlyOne_pupperBound_om>
     a sysml:OwningMembership ;
     sysml:elementId "Mult__exactlyOne_pupperBound_om" ;
-    sysml:owner elmt:Mult__exactlyOne ;
     sysml:memberElement <urn:opensysml:expr:Mult__exactlyOne_pupperBound> ;
     sysml:ownedMemberElement <urn:opensysml:expr:Mult__exactlyOne_pupperBound> ;
     sysml:ownedRelatedElement <urn:opensysml:expr:Mult__exactlyOne_pupperBound> ;
@@ -142,7 +139,6 @@ elmt:Mult__optional
 elmt:Mult__optional_om
     a sysml:OwningMembership ;
     sysml:elementId "Mult__optional_om" ;
-    sysml:owner elmt:Mult ;
     sysml:memberElement elmt:Mult__optional ;
     sysml:ownedMemberElement elmt:Mult__optional ;
     sysml:ownedRelatedElement elmt:Mult__optional ;
@@ -167,7 +163,6 @@ elmt:Mult__optional_om
 <urn:opensysml:expr:Mult__optional_plowerBound_om>
     a sysml:OwningMembership ;
     sysml:elementId "Mult__optional_plowerBound_om" ;
-    sysml:owner elmt:Mult__optional ;
     sysml:memberElement <urn:opensysml:expr:Mult__optional_plowerBound> ;
     sysml:ownedMemberElement <urn:opensysml:expr:Mult__optional_plowerBound> ;
     sysml:ownedRelatedElement <urn:opensysml:expr:Mult__optional_plowerBound> ;
@@ -191,7 +186,6 @@ elmt:Mult__optional_om
 <urn:opensysml:expr:Mult__optional_pupperBound_om>
     a sysml:OwningMembership ;
     sysml:elementId "Mult__optional_pupperBound_om" ;
-    sysml:owner elmt:Mult__optional ;
     sysml:memberElement <urn:opensysml:expr:Mult__optional_pupperBound> ;
     sysml:ownedMemberElement <urn:opensysml:expr:Mult__optional_pupperBound> ;
     sysml:ownedRelatedElement <urn:opensysml:expr:Mult__optional_pupperBound> ;
@@ -228,7 +222,6 @@ elmt:Mult__single
 elmt:Mult__single_om
     a sysml:OwningMembership ;
     sysml:elementId "Mult__single_om" ;
-    sysml:owner elmt:Mult ;
     sysml:memberElement elmt:Mult__single ;
     sysml:ownedMemberElement elmt:Mult__single ;
     sysml:ownedRelatedElement elmt:Mult__single ;
@@ -251,7 +244,6 @@ elmt:Mult__single_ss0
     sysml:subsettedFeature elmt:Mult__exactlyOne ;
     sysml:general elmt:Mult__exactlyOne ;
     sysml:target elmt:Mult__exactlyOne ;
-    sysml:owner elmt:Mult__single ;
     sysml:relatedElement elmt:Mult__single, elmt:Mult__exactlyOne ;
     json:relatedElement "[{\"@id\":\"Mult__single\"},{\"@id\":\"Mult__exactlyOne\"}]" .
 

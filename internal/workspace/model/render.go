@@ -13,6 +13,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
@@ -215,8 +216,7 @@ func (w *Workspace) RenderViewLinked(doc, fqn string) (*view.Rendering, *Snapsho
 // linkSitesLocked freezes into snapshot the source sites of rendering's nodes,
 // ports and edges, so they can be read after the lock is released.
 func (w *Workspace) linkSitesLocked(rendering *view.Rendering, snapshot *Snapshot) {
-	resolver, sem := w.semanticsLocked()
-	renderer := view.NewRenderer(sem, resolver, w.sourceText())
+	renderer, sem := w.newRendererLocked()
 	sites := renderer.Sites(view.FileLocator(sem, func(name string) *source.LineIndex {
 		if doc := snapshot.docs[name]; doc != nil {
 			return doc.Lines()
@@ -369,17 +369,13 @@ func (w *Workspace) renderPseudoLocked(doc, spec string, renderer *view.Renderer
 		return nil, fmt.Errorf("%s is no pseudo-view: write %s", spec, strings.Join(view.PseudoViewSpecs(), ", "))
 	}
 
-	exposed := []*symbols.Symbol{}
+	exposed := view.PseudoViewExposed(w.index, doc, target)
 	stated := fmt.Sprintf("no view declared; rendering %s directly", doc)
 	if target != "" {
-		sym := w.declaredInLocked(doc, target)
-		if sym == nil {
+		if exposed == nil {
 			return nil, fmt.Errorf("%s: %s names nothing in this document", spec, target)
 		}
-		exposed = append(exposed, sym)
-		stated = fmt.Sprintf("no view declared; rendering %s directly", notationFQN(w.index, sym))
-	} else {
-		exposed = append(exposed, TopLevelDeclarations(w.index.DocumentRoot(doc))...)
+		stated = fmt.Sprintf("no view declared; rendering %s directly", notationFQN(w.index, exposed[0]))
 	}
 	return renderer.RenderExposed(exposed, kind, stated)
 }
@@ -392,8 +388,40 @@ func (w *Workspace) rendererLocked(doc string) *view.Renderer {
 	if w.docs[doc] == nil {
 		return nil
 	}
+	renderer, _ := w.newRendererLocked()
+	return renderer
+}
+
+// newRendererLocked is a renderer over the workspace's semantics, with its element ids.
+func (w *Workspace) newRendererLocked() (*view.Renderer, *semantics.Model) {
 	resolver, sem := w.semanticsLocked()
-	return view.NewRenderer(sem, resolver, w.sourceText())
+	renderer := view.NewRenderer(sem, resolver, w.sourceText())
+	renderer.SetElementIDs(w.elementIDsLocked())
+	return renderer, sem
+}
+
+// elementIDsLocked is the table renderings of the workspace read element ids from, opened through
+// the registered converter once per change to the documents; nil when the binary links none.
+func (w *Workspace) elementIDsLocked() view.ElementIDs {
+	if w.elementIDsKnown && w.elementIDsGen == w.generation {
+		return w.elementIDs
+	}
+	names := make([]string, 0, len(w.docs))
+	for name := range w.docs {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	docs := make([]view.ElementIDDocument, 0, len(names))
+	for _, name := range names {
+		doc := w.docs[name]
+		entry := view.ElementIDDocument{File: doc.SourceFile(), Root: doc.AST}
+		if syntax := parser.SyntaxErrorOf(name, entry.File, doc.ParseDiagnostics); syntax != nil {
+			entry.Unreadable = syntax
+		}
+		docs = append(docs, entry)
+	}
+	w.elementIDs, w.elementIDsGen, w.elementIDsKnown = view.OpenElementIDs(w.index, docs, w.sourceText()), w.generation, true
+	return w.elementIDs
 }
 
 // sourceText reads notation from whichever document the workspace currently
@@ -437,21 +465,7 @@ func (w *Workspace) declaredInLocked(doc, fqn string) *symbols.Symbol {
 
 // declaredIn is declaredInLocked over any index.
 func declaredIn(idx *symbols.Index, doc, fqn string) *symbols.Symbol {
-	for _, sym := range idx.LookupQualified(fqn) {
-		if sym.DocName == doc {
-			return sym
-		}
-	}
-	var found *symbols.Symbol
-	idx.DocumentRoot(doc).WalkDeclarations(func(sym *symbols.Symbol) {
-		if found != nil {
-			return
-		}
-		if idx.GetFQN(sym) == fqn || sym.Name == fqn {
-			found = sym
-		}
-	})
-	return found
+	return view.DeclaredIn(idx, doc, fqn)
 }
 
 // namedFrom is the element fqn names from doc: declaredIn, else the one held

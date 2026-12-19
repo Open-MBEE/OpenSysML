@@ -61,7 +61,7 @@ func solveValues(model []solve.Assignment) []SolveValue {
 		if a.Dead {
 			continue
 		}
-		value := SolveValue{Name: notationName(a.Var.Name), Value: a.Value, Raw: !a.Rendered}
+		value := SolveValue{Name: solve.NameText(a.Var.Name), Value: a.Value, Raw: !a.Rendered}
 		if a.Rendered {
 			value.Value = solve.ValueText(a.Var, a.Value)
 			if a.Var.Sort.Kind == solve.SortReal {

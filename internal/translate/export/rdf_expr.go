@@ -20,6 +20,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
@@ -70,6 +71,9 @@ const (
 	xTypeArgument     = "typeArgument"
 	xBodyParameter    = "bodyParameter"
 	xResultExpression = "resultExpression"
+	// xIsSequenceTail marks the `,` of the elements after the first, which the notation
+	// writes in the same parentheses: `(a, b, c)`, where `(a, (b, c))` nests a sequence.
+	xIsSequenceTail = "isSequenceTail"
 )
 
 // Operator spellings whose notation is not the plain infix form; `[` is the
@@ -157,6 +161,13 @@ func (e *encoder) expressionStructure(subject rdf.Term, owner string, node ast.N
 	}
 	if resultBearing[expressionMetaclass(node)] {
 		result := e.resultParameter(subject)
+		if typeResult := ast.ExpressionTypeResult(node); typeResult != nil {
+			// A cast or extent types its result by the type it names (KerML.xtext TypeResultMember).
+			if target := e.reference(typeResult); target.IsIRI() {
+				spec, _ := e.relationshipSpec(result, ast.RelTyping, 1, 0)
+				e.emitRelationship(result, target, spec)
+			}
+		}
 		if n, ok := node.(*ast.ConstructorExpr); ok {
 			if err := e.constructorArguments(subject, result, owner, n); err != nil {
 				return err
@@ -259,10 +270,18 @@ func (e *encoder) expressionOperands(subject rdf.Term, owner string, node ast.No
 
 	case *ast.OperatorExpr:
 		e.graph.Add(subject, e.sysml(pOperator), rdf.String(n.Operator.String()))
-		if err := e.arguments(subject, owner, n.Operands, true); err != nil {
+		operands := n.Operands
+		typeResult := ast.ExpressionTypeResult(n)
+		if typeResult != nil && n.Operator == ast.OpAll {
+			// `all T` has no operand: T types its result (KerML.xtext ExtentExpression).
+			operands = nil
+		}
+		if err := e.arguments(subject, owner, operands, true); err != nil {
 			return err
 		}
-		if n.TypeRef != nil {
+		if typeResult != nil {
+			e.graph.Add(subject, e.sysx(xTypeArgument), e.reference(typeResult))
+		} else if n.TypeRef != nil {
 			e.typeArgument(subject, n.TypeRef, len(n.Operands))
 		}
 
@@ -270,22 +289,27 @@ func (e *encoder) expressionOperands(subject rdf.Term, owner string, node ast.No
 		// `(as T[m])` is the classification operator with a type argument only,
 		// its multiplicity written as bounds the way a usage's is.
 		e.graph.Add(subject, e.sysml(pOperator), rdf.String(ast.OpAs.String()))
-		e.typeArgument(subject, n.TargetType, 0)
+		e.graph.Add(subject, e.sysx(xTypeArgument), e.reference(n.TargetType))
 		return e.multiplicity(subject, owner, n.Multiplicity)
 
 	case *ast.FeatureChainExpr:
 		// A feature chain expression is the `.` operator applied (KerML 1.0 § 8.3.4.8.4).
 		e.graph.Add(subject, e.sysml(pOperator), rdf.String("."))
-		if err := e.arguments(subject, owner, []ast.Node{n.Operand}, true); err != nil {
+		source, links := ast.FeatureChainLinks(n)
+		if err := e.arguments(subject, owner, []ast.Node{source}, true); err != nil {
 			return err
 		}
-		if qualifiedNameHasChain(n.Member) {
-			// A chained member is the chain feature the expression owns through
-			// an OwningMembership (OwnedFeatureChainMember).
+		if len(links) > 1 || qualifiedNameHasChain(n.Member) {
+			// The names chained after the first are the chain feature the expression
+			// owns through an OwningMembership (KerML 8.2.5.8.2 OwnedFeatureChainMember).
 			chain := e.ids.mintedNode(rdf.ExpressionIRI(subject, "targetFeature"), subject, "targetFeature")
 			e.typed(chain, mFeature)
 			e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
-			e.featureChainings(chain, e.qualifiedChainReferences(n.Member))
+			if len(links) > 1 {
+				e.featureChainings(chain, e.writtenChainReferences(links))
+			} else {
+				e.featureChainings(chain, e.qualifiedChainReferences(n.Member))
+			}
 			membership := e.ids.minted(rdf.OwningMembershipIRIOf(chain), chain, rdf.OwningMembershipSuffix)
 			e.emitMembershipCore(membership, chain, subject, mOwningMembership, true)
 			e.graph.Add(subject, e.sysml(pOwnedRelationship), membership)
@@ -322,6 +346,12 @@ func (e *encoder) expressionOperands(subject rdf.Term, owner string, node ast.No
 
 	case *ast.SequenceExpr:
 		e.graph.Add(subject, e.sysml(pOperator), rdf.String(opSequence))
+		if tail := ast.SequenceTail(n); tail != nil {
+			// `,` is binary: `a, b, c` applies it to a and to the `,` of the rest (KerML 8.2.5.8.2).
+			rest := e.ids.mintedNode(rdf.ExpressionIRI(subject, "a1"), subject, "a1")
+			e.graph.Add(rest, e.sysx(xIsSequenceTail), rdf.Bool(true))
+			return e.arguments(subject, owner, []ast.Node{n.Elements[0], tail}, true)
+		}
 		return e.arguments(subject, owner, n.Elements, true)
 
 	case *ast.MetadataAccessExpr:
@@ -585,6 +615,10 @@ func (e *encoder) bodyParameter(subject, base rdf.Term, owner string, body *ast.
 	if err := e.expression(node, e.sysml(pValue), pValue, owner, param.Value); err != nil {
 		return err
 	}
+	if param.HasBody && len(param.Members) == 0 {
+		// Members state a body; an empty one is stated, so `in k {}` is written back as it was.
+		e.graph.Add(node, e.sysx(xHasBody), rdf.Bool(true))
+	}
 	return e.bodyDeclarations(node, node, owner, nil, nil, param.Members)
 }
 
@@ -643,9 +677,9 @@ func (e *encoder) argumentsFrom(subject rdf.Term, owner string, args []ast.Node,
 	return nil
 }
 
-// typeArgument states the type a classification operator tests or casts to:
-// collapsed as sysx:typeArgument and, as the pilot writes it (SysML.xtext
-// TypeReferenceMember), as an in parameter typed by that type with no value.
+// typeArgument states the type a classification operator tests: collapsed as
+// sysx:typeArgument and, as the pilot writes it (SysML.xtext TypeReferenceMember),
+// as an in parameter typed by that type with no value.
 func (e *encoder) typeArgument(subject rdf.Term, typeRef *ast.QualifiedName, index int) {
 	target := e.reference(typeRef)
 	e.graph.Add(subject, e.sysx(xTypeArgument), target)
@@ -834,7 +868,7 @@ func (e *encoder) receiverChainFunction(links []*ast.QualifiedName) *symbols.Sym
 	if !ok || final == nil {
 		return nil
 	}
-	if ontology.IsAncestorOrSelf(declaredMetaclass(final.Decl), "Function") {
+	if ontology.IsAncestorOrSelf(declaredMetaclass(final.Decl, kermlSymbol(final)), "Function") {
 		return final
 	}
 	if functions := e.ids.model.FunctionTypes(final); len(functions) == 1 {
@@ -879,14 +913,11 @@ func (e *encoder) receiverChainCallee(subject rdf.Term, links []*ast.QualifiedNa
 	chain := e.ids.mintedNode(rdf.ExpressionIRI(subject, "function"), subject, "function")
 	e.typed(chain, mFeature)
 	e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
-	terms := make([]rdf.Term, len(links))
-	var final *symbols.Symbol
-	for i, link := range links {
-		sym, ok := e.res.PartSymbol(link, len(link.Parts)-1)
-		terms[i] = e.linkOrText(link, sym, ok)
-		if ok && i == len(links)-1 {
-			final = sym
-		}
+	terms := e.writtenChainReferences(links)
+	last := links[len(links)-1]
+	final, ok := e.res.PartSymbol(last, len(last.Parts)-1)
+	if !ok {
+		final = nil
 	}
 	e.featureChainings(chain, terms)
 	membership := e.ids.minted(rdf.OwningMembershipIRIOf(chain), chain, rdf.OwningMembershipSuffix)
@@ -898,13 +929,23 @@ func (e *encoder) receiverChainCallee(subject rdf.Term, links []*ast.QualifiedNa
 	}
 }
 
+// writtenChainReferences are the features the links of a written chain name, in order.
+func (e *encoder) writtenChainReferences(links []*ast.QualifiedName) []rdf.Term {
+	terms := make([]rdf.Term, len(links))
+	for i, link := range links {
+		sym, ok := e.res.PartSymbol(link, len(link.Parts)-1)
+		terms[i] = e.linkOrText(link, sym, ok)
+	}
+	return terms
+}
+
 // typingFunctions: the Functions among a feature's effective types (Model.FunctionTypes), as the
 // reflective `function` answers them; a Function itself types the expression directly.
 func (e *encoder) typingFunctions(sym *symbols.Symbol, term rdf.Term) []rdf.Term {
 	if sym == nil {
 		return nil
 	}
-	if ontology.IsAncestorOrSelf(declaredMetaclass(sym.Decl), "Function") {
+	if ontology.IsAncestorOrSelf(declaredMetaclass(sym.Decl, kermlSymbol(sym)), "Function") {
 		return []rdf.Term{term}
 	}
 	if e.ids.model == nil {
@@ -979,7 +1020,6 @@ func (e *encoder) referenceMembershipAt(subject, target, membership rdf.Term) {
 	e.typed(membership, mMembership)
 	e.graph.Add(membership, e.sysml(pElementID), rdf.String(rdf.LocalName(membership.Value)))
 	e.graph.Add(membership, e.sysml(pMemberElement), target)
-	e.graph.Add(membership, e.sysml(pOwner), subject)
 	e.graph.Add(membership, e.sysml(pOwningRelatedElement), subject)
 	if target.IsIRI() {
 		e.membershipEnds(membership, subject, target)
@@ -1091,7 +1131,7 @@ func (d *decoder) isExpressionNode(subject rdf.Term) bool {
 	if !subject.IsIRI() || d.isNote(subject) {
 		return false
 	}
-	if mappingExpressionBodyMemberSubject(d.graph, subject) {
+	if mappingExpressionBodyMemberSubject(d.graph, subject) || d.bodyMemberRelationship(subject) {
 		d.expressionNodes[subject.Value] = false
 		return false
 	}
@@ -1106,9 +1146,29 @@ func (d *decoder) isExpressionNode(subject rdf.Term) bool {
 		d.nodeMemberships[subject.Value].member == subject.Value ||
 		expressionMetaclasses[d.metaclass(subject)] && !hasAddress(d.graph, subject) &&
 			!d.declaredMembership(subject) && !LibraryReference(d.graph, subject) ||
-		d.nodeRelationship(subject)
+		d.nodeRelationship(subject) || d.nodeChain(subject)
 	d.expressionNodes[subject.Value] = known
 	return known
+}
+
+// nodeChain reports the unnamed chain Feature a node's relationship owns: the `a.p` a message
+// end's ReferenceSubsetting refers to is part of the head that writes the end, not an element.
+func (d *decoder) nodeChain(subject rdf.Term) bool {
+	if d.metaclass(subject) != mFeature || d.graph.HasProperty(subject, rdf.SysML+pDeclaredName) {
+		return false
+	}
+	relationship := firstIRI(d.graph, subject, pOwningRelationship)
+	return relationship.IsIRI() && d.nodeRelationship(relationship)
+}
+
+// bodyMemberRelationship reports whether subject is a relationship element an expression body's
+// member owns, which is checked against the member's collapsed properties as any member's is.
+func (d *decoder) bodyMemberRelationship(subject rdf.Term) bool {
+	if !impliedRelationshipMetaclasses[d.metaclass(subject)] {
+		return false
+	}
+	owner := firstIRI(d.graph, subject, pOwningRelatedElement)
+	return owner.IsIRI() && mappingExpressionBodyMemberSubject(d.graph, owner)
 }
 
 // declaredMembership reports whether a Membership is owned by a declared
@@ -1118,6 +1178,10 @@ func (d *decoder) declaredMembership(subject rdf.Term) bool {
 		return false
 	}
 	owner := firstIRI(d.graph, subject, pOwningRelatedElement, pMembershipOwningNamespace, pOwner)
+	// The Membership an assignment states as its written target is part of its head (assignmentTargetMember).
+	if d.graph.Has(rdf.Triple{Subject: owner, Predicate: rdf.OpenSysMLTerm(xTarget), Object: subject}) {
+		return false
+	}
 	if owner.Value == "" {
 		return false
 	}
@@ -1228,33 +1292,43 @@ func (d *decoder) derivedConnectorFeature(triple rdf.Triple) bool {
 	return false
 }
 
+// statementPart reports whether a node is structure a statement's head writes: a flow's end, a
+// parameter an assignment owns, the variable or collection parameter of a `for` loop, or a
+// feature nested in one of them.
+func (d *decoder) statementPart(node rdf.Term) bool {
+	// An assignment's target parameter nests its feature and the feature accessed: three levels at most.
+	for range 3 {
+		if d.metaclass(node) == mFlowEnd {
+			return true
+		}
+		if d.metaclass(node) == mEventOccurrenceUsage {
+			membership, owner := d.ownership(node)
+			return messageParameterEnd(d.metaclass(owner), d.metaclass(membership), mEventOccurrenceUsage)
+		}
+		if d.metaclass(node) != mReferenceUsage {
+			return false
+		}
+		_, owner := d.ownership(node)
+		if m := d.metaclass(owner); m == mAssignment || m == mForLoop || m == mWhileLoop {
+			// A `for` loop's variable and collection parameter and a `loop`'s empty one are its head, as an assignment's are.
+			return true
+		}
+		node = owner
+	}
+	return false
+}
+
+// ownedConnectorEnd reports a derived property (ownedElement, feature, member) restating an end the
+// connector states as its connectorEnd: a structural edge the head reads, never an expression.
+func (d *decoder) ownedConnectorEnd(triple rdf.Triple) bool {
+	return triple.Object.IsIRI() && d.graph.BoolValue(triple.Object, rdf.SysML+pIsEnd) &&
+		slices.Contains(d.graph.Objects(triple.Subject, rdf.SysML+pConnectorEnd), triple.Object)
+}
+
 // resolveExpression renders one triple's expression-valued property as notation
 // on the element it belongs to.
 func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.Term, valueTargets map[string]string, directValues map[string]rdf.Term) error {
-	if ownershipPredicates[triple.Predicate.Value] || d.nodeMembership[triple.Object.Value] {
-		return nil
-	}
-	if el, ok := d.byIRI[triple.Subject.Value]; ok && expressionMetaclasses[el.metaclass] {
-		// An expression element's predicates are its structure, which its own
-		// head renders whole; the collapsed head properties still resolve.
-		switch triple.Predicate.Value {
-		case rdf.SysML + pLowerBound, rdf.SysML + pUpperBound, rdf.SysML + pValue, rdf.SysML + pMultiplicity:
-		default:
-			return nil
-		}
-	}
-	if triple.Predicate.Value == rdf.SysML+pReferences &&
-		d.graph.BoolValue(triple.Subject, rdf.SysML+pIsEnd) {
-		return nil
-	}
-	if d.derivedConnectorFeature(triple) {
-		return nil
-	}
-	if triple.Predicate.Value == rdf.SysML+pLoopVariable {
-		// A `for` loop's variable is the feature its head declares, not an expression.
-		return nil
-	}
-	if !d.isExpressionNode(triple.Object) {
+	if !d.statesExpression(triple) {
 		return nil
 	}
 	isChain, err := d.chainFeatureTerm(triple.Object)
@@ -1265,7 +1339,7 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 		// A chain feature is written as its `a.b.c` reference wherever the
 		// property that names it is written, not as an expression.
 		parents[triple.Object.Value] = append(parents[triple.Object.Value], triple.Subject)
-		return nil
+		return d.resolveChainTarget(triple)
 	}
 	featureValueOwner, skip, err := d.valueOwner(triple, valueTargets, directValues)
 	if err != nil || skip {
@@ -1273,15 +1347,11 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 	}
 	parents[triple.Object.Value] = append(parents[triple.Object.Value], triple.Subject)
 	el, ok := d.byIRI[triple.Subject.Value]
+	if !ok && featureValueOwner.Value != "" {
+		el, ok = d.byIRI[featureValueOwner.Value]
+	}
 	if !ok {
-		if featureValueOwner.Value != "" {
-			el, ok = d.byIRI[featureValueOwner.Value]
-			if !ok {
-				return nil
-			}
-		} else {
-			return nil
-		}
+		return nil
 	}
 	if d.isResultExpression(el) {
 		// The subject is an expression node; its parts are written with it.
@@ -1301,9 +1371,6 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 	if err != nil {
 		return err
 	}
-	if el.expressions == nil {
-		el.expressions = map[string]string{}
-	}
 	if triple.Predicate.Value == rdf.SysML+pValue {
 		owner := rdf.IRI(el.iri)
 		if featureValueOwner.Value != "" {
@@ -1313,8 +1380,89 @@ func (d *decoder) resolveExpression(triple rdf.Triple, parents map[string][]rdf.
 			return err
 		}
 	}
-	el.expressions[triple.Predicate.Value] = text
+	el.setExpression(triple.Predicate.Value, text)
 	return nil
+}
+
+// statesExpression reports whether a triple's object is an expression its subject's notation
+// spells, rather than structure another form of the model writes.
+func (d *decoder) statesExpression(triple rdf.Triple) bool {
+	if ownershipPredicates[triple.Predicate.Value] || d.nodeMembership[triple.Object.Value] {
+		return false
+	}
+	if el, ok := d.byIRI[triple.Subject.Value]; ok && expressionMetaclasses[el.metaclass] {
+		// An expression element's predicates are its structure, which its own
+		// head renders whole; the collapsed head properties still resolve.
+		switch triple.Predicate.Value {
+		case rdf.SysML + pLowerBound, rdf.SysML + pUpperBound, rdf.SysML + pValue, rdf.SysML + pMultiplicity:
+		default:
+			return false
+		}
+	}
+	if triple.Predicate.Value == rdf.SysML+pReferences &&
+		d.graph.BoolValue(triple.Subject, rdf.SysML+pIsEnd) {
+		return false
+	}
+	if d.derivedConnectorFeature(triple) {
+		return false
+	}
+	if d.ownedConnectorEnd(triple) {
+		return false
+	}
+	if triple.Predicate.Value == rdf.SysML+pLoopVariable {
+		// A `for` loop's variable is the feature its head declares, not an expression.
+		return false
+	}
+	if el, ok := d.byIRI[triple.Subject.Value]; ok && el.inExpression && triple.Predicate.Value == rdf.OpenSysML+xBodyMember {
+		// What an expression body's member declares in its own body is written with the member.
+		return false
+	}
+	if !d.isExpressionNode(triple.Object) {
+		return false
+	}
+	if ontology.IsAncestorOrSelf(d.metaclass(triple.Object), mMembership) && triple.Predicate.Value != rdf.OpenSysML+xTarget {
+		// A membership is an ownership edge under every derived list restating it, never a value:
+		// only the one an assignment states as its written target is text (assignmentTargetMember).
+		return false
+	}
+	if triple.Predicate.Value == rdf.SysML+pPayloadArgument && d.metaclass(triple.Subject) == mAcceptAction {
+		if accepter, ok := d.byIRI[triple.Subject.Value]; ok && d.restatesPayloadValue(accepter, triple.Object) {
+			// The payload parameter writes the trigger an accept's derived payloadArgument restates.
+			return false
+		}
+	}
+	if d.statementPart(triple.Object) {
+		// An assignment's parameter and a flow's end are the statement's structure, which the
+		// lists deriving them restate: no property holding one is an expression to render.
+		return false
+	}
+	return true
+}
+
+// resolveChainTarget records the chain an assignment owns as its written target: the text
+// after its base. A chain any other property names is written as its reference there.
+func (d *decoder) resolveChainTarget(triple rdf.Triple) error {
+	el, ok := d.byIRI[triple.Subject.Value]
+	if !ok || triple.Predicate.Value != rdf.OpenSysML+xTarget {
+		return nil
+	}
+	text, kept := d.expressionText(triple.Object)
+	if !kept {
+		var err error
+		if text, err = d.referenceName(triple.Object, el); err != nil {
+			return err
+		}
+	}
+	el.setExpression(triple.Predicate.Value, text)
+	return nil
+}
+
+// setExpression records the notation of the expression el states under predicate.
+func (el *element) setExpression(predicate, text string) {
+	if el.expressions == nil {
+		el.expressions = map[string]string{}
+	}
+	el.expressions[predicate] = text
 }
 
 // noteSegments records in wanted the element every feature chain reaches, kept
@@ -1334,11 +1482,19 @@ func (d *decoder) noteSegment(node rdf.Term, parents map[string][]rdf.Term) erro
 	if d.metaclass(node) == mFlowEnd {
 		return d.noteFlowEnd(node)
 	}
+	if d.metaclass(node) == mFeatureChaining {
+		// One link of a chain, which is noted whole from the feature owning it.
+		return nil
+	}
 	segments, err := d.chainSegments(node)
 	if err != nil {
 		return err
 	}
-	if d.metaclass(node) != mFeatureChain && len(segments) == 0 {
+	if d.assignmentTargetLink(node) {
+		return nil
+	}
+	member, written := d.assignmentTargetMember(node)
+	if d.metaclass(node) != mFeatureChain && !written && len(segments) == 0 {
 		return nil
 	}
 	owners := d.segmentOwners(node, parents, segments)
@@ -1346,7 +1502,18 @@ func (d *decoder) noteSegment(node rdf.Term, parents map[string][]rdf.Term) erro
 		return nil
 	}
 	object, ok := d.graph.Object(node, rdf.SysML+pTargetFeature)
+	if written {
+		object, ok = member, true
+	}
 	if ok && object.IsIRI() {
+		if chained, err := d.chainFeatureTerm(object); err != nil || chained {
+			// The chain a feature chain expression owns is noted as the chain it is.
+			return err
+		}
+		if _, implied := d.impliedMemberName(object); implied {
+			// A member its owner's notation implies is written by its name alone.
+			return nil
+		}
 		target, name, err := d.namedMember(object)
 		if err != nil {
 			return err
@@ -1354,13 +1521,16 @@ func (d *decoder) noteSegment(node rdf.Term, parents map[string][]rdf.Term) erro
 		d.recordSegment(d.operandElement(node), name, target.qname, owners)
 		return nil
 	}
-	operand := ""
+	operand := d.chainSourceElement(node)
+	if operand == "" {
+		operand = d.chainOperand(node)
+	}
 	for _, segment := range segments {
 		if segment.IsLiteral() {
 			operand = ""
 			continue
 		}
-		if local, ok := d.bodyLocalName(segment); ok {
+		if local, ok := d.localName(segment); ok {
 			// A feature a body or loop head declares is written by its name alone.
 			operand = local
 			continue
@@ -1396,7 +1566,7 @@ func (d *decoder) noteFlowEnd(end rdf.Term) error {
 			operand = ""
 			continue
 		}
-		if local, ok := d.bodyLocalName(segment); ok {
+		if local, ok := d.localName(segment); ok {
 			// A feature a body or loop head declares is written by its name alone.
 			operand = local
 			continue
@@ -1467,17 +1637,105 @@ func (d *decoder) segmentName(chain, term rdf.Term, in *element) (string, error)
 		}
 		return qualifiedNameText(term.Value), nil
 	}
+	operand := d.operandElement(chain)
+	if chained, err := d.chainFeatureTerm(term); err != nil {
+		return "", err
+	} else if chained {
+		return d.chainSegmentNames(operand, term, in)
+	}
+	text, _, err := d.segmentNameAfter(operand, term, in)
+	return text, err
+}
+
+// segmentNameAfter is segmentName for a segment read after the element operand names, with
+// the element the segment reaches, which the segment after it is read in.
+func (d *decoder) segmentNameAfter(operand string, term rdf.Term, in *element) (text, reached string, err error) {
+	if implied, ok, err := d.impliedSegmentName(operand, term, in); ok || err != nil {
+		return implied, "", err
+	}
 	target, name, err := d.namedMember(term)
+	if err != nil {
+		return "", "", err
+	}
+	if d.names != nil {
+		key := segmentKey{member: d.writtenQName(in), operand: operand, name: name, target: target.qname}
+		if spelling, ok := d.names.segments[key]; ok {
+			return qualifiedNameText(spelling), target.qname, nil
+		}
+	}
+	return nameText(name), target.qname, nil
+}
+
+// impliedSegmentName writes a segment naming a member its owner's notation implies: as in reads
+// it at a chain's root, and after an operand by the spelling chosen to read as it there.
+func (d *decoder) impliedSegmentName(operand string, term rdf.Term, in *element) (string, bool, error) {
+	name, ok := d.impliedMemberName(term)
+	if !ok {
+		return "", false, nil
+	}
+	if d.flowEndFeature(term) {
+		return nameText(name), true, nil
+	}
+	if operand == "" {
+		text, err := d.impliedReferenceName(term, name, in)
+		return text, err == nil, err
+	}
+	target, err := d.impliedMemberKey(term, name)
+	if err != nil {
+		return "", false, err
+	}
+	d.recordSegment(operand, name, target, []*element{in})
+	if d.names != nil {
+		key := segmentKey{member: d.writtenQName(in), operand: operand, name: name, target: target}
+		if spelling, ok := d.names.segments[key]; ok {
+			return qualifiedNameText(spelling), true, nil
+		}
+	}
+	return nameText(name), true, nil
+}
+
+// impliedMemberKey names the implied member term as its owner's member of that name, which is what
+// the spelling chosen for a segment is checked to read as (encoder.impliedMemberKey).
+func (d *decoder) impliedMemberKey(term rdf.Term, name string) (string, error) {
+	_, ownerTerm := d.ownership(term)
+	owner, err := d.referencedElement(ownerTerm.Value)
 	if err != nil {
 		return "", err
 	}
-	if d.names != nil {
-		key := segmentKey{member: d.writtenQName(in), operand: d.operandElement(chain), name: name, target: target.qname}
-		if spelling, ok := d.names.segments[key]; ok {
-			return qualifiedNameText(spelling), nil
+	return owner.qname + "::" + naming.Segment(name), nil
+}
+
+// chainSegmentNames writes the links of the chain a feature chain expression owns (`c.n` of
+// `d.c.n`, KerML 8.2.5.8.2), the first read after the element operand names.
+func (d *decoder) chainSegmentNames(operand string, chain rdf.Term, in *element) (string, error) {
+	segments, err := d.chainSegments(chain)
+	if err != nil {
+		return "", err
+	}
+	names := make([]string, len(segments))
+	for i, segment := range segments {
+		if segment.IsLiteral() {
+			names[i], operand = qualifiedNameText(segment.Value), ""
+			continue
+		}
+		if names[i], operand, err = d.segmentNameAfter(operand, segment, in); err != nil {
+			return "", err
 		}
 	}
-	return nameText(name), nil
+	return strings.Join(names, "."), nil
+}
+
+// chainSourceElement is the element the first link of chain is read in: what the operand of the
+// feature chain expression owning chain as its target names, else "".
+func (d *decoder) chainSourceElement(chain rdf.Term) string {
+	owner, ok := d.graph.Object(chain, rdf.SysML+pOwner)
+	if !ok || d.metaclass(owner) != mFeatureChain {
+		return ""
+	}
+	if target, ok := d.graph.Object(owner, rdf.SysML+pTargetFeature); !ok || target != chain {
+		return ""
+	}
+	return d.operandElement(owner)
 }
 
 // operandElement is the qualified name of the element a chain's operand links
@@ -1485,6 +1743,9 @@ func (d *decoder) segmentName(chain, term rdf.Term, in *element) (string, error)
 // written where the graph keeps only that, else "".
 func (d *decoder) operandElement(chain rdf.Term) string {
 	operands := d.graph.Objects(chain, rdf.SysML+pArgument)
+	if base, ok := d.assignmentTargetBase(chain); ok && len(operands) == 0 {
+		operands = []rdf.Term{base}
+	}
 	if len(operands) != 1 {
 		return ""
 	}
@@ -1507,7 +1768,14 @@ func (d *decoder) operandElement(chain rdf.Term) string {
 	if !object.IsIRI() {
 		return ""
 	}
-	if local, ok := d.bodyLocalName(object); ok {
+	if segments, err := d.chainSegments(object); err == nil && len(segments) > 0 && property == pTargetFeature {
+		// A chain applied to `(d.c.n)` reads after the last link of the chain that one owns.
+		object = segments[len(segments)-1]
+		if !object.IsIRI() {
+			return ""
+		}
+	}
+	if local, ok := d.localName(object); ok {
 		return local
 	}
 	el, err := d.referencedElement(object.Value)
@@ -1515,6 +1783,56 @@ func (d *decoder) operandElement(chain rdf.Term) string {
 		return ""
 	}
 	return el.qname
+}
+
+// assignmentTargetBase is the base of the chain an assignment writes node as the rest of:
+// the value of its target parameter (assignmentTarget).
+func (d *decoder) assignmentTargetBase(node rdf.Term) (rdf.Term, bool) {
+	// The assignment owns a one-name target's Membership directly, and a chain Feature through a membership.
+	owner := firstIRI(d.graph, node, pOwningRelatedElement, pOwner)
+	if owner.Value == "" {
+		return rdf.Term{}, false
+	}
+	if written, ok := d.graph.Object(owner, rdf.OpenSysML+xTarget); !ok || written != node {
+		return rdf.Term{}, false
+	}
+	return d.graph.Object(owner, rdf.OpenSysML+xTargetBase)
+}
+
+// chainOperand is the element the first segment of chain is written after: the base of the
+// chain an assignment's target references, else "" for a chain written from its own root.
+func (d *decoder) chainOperand(chain rdf.Term) string {
+	if _, chained := d.assignmentTargetBase(chain); !chained {
+		return ""
+	}
+	return d.operandElement(chain)
+}
+
+// assignmentTargetMember is the one feature an assignment's written target reaches from its
+// base, a segment of the chain; a chain Feature of several is written by its own links.
+func (d *decoder) assignmentTargetMember(node rdf.Term) (rdf.Term, bool) {
+	if _, ok := d.assignmentTargetBase(node); !ok {
+		return rdf.Term{}, false
+	}
+	if d.metaclass(node) != mMembership {
+		return rdf.Term{}, false
+	}
+	member, ok := d.graph.Object(node, rdf.SysML+pMemberElement)
+	return member, ok && member.IsIRI()
+}
+
+// assignmentTargetLink reports a FeatureChaining of the chain an assignment's target
+// references, whose segments that chain records after the base.
+func (d *decoder) assignmentTargetLink(node rdf.Term) bool {
+	if d.metaclass(node) != mFeatureChaining {
+		return false
+	}
+	chain, ok := d.graph.Object(node, rdf.SysML+pOwningRelatedElement)
+	if !ok {
+		return false
+	}
+	_, chained := d.assignmentTargetBase(chain)
+	return chained
 }
 
 // expressionOwners are the elements whose declarations an expression node is
@@ -1624,6 +1942,13 @@ func (d *decoder) expressionForm(node rdf.Term, in *element) (operand, error) {
 		return primary("*", nil)
 	case mNullExpression:
 		return primary("null", nil)
+	case mMembership:
+		// The written target of an assignment: the feature it names, after its base where it has one.
+		if member, ok := d.assignmentTargetMember(node); ok {
+			return primary(d.segmentName(node, member, in))
+		}
+		return primary(d.expressionReference(node, rdf.SysML+pMemberElement, in,
+			"an assignment's target names the feature it assigns"))
 	case mFeatureReference:
 		return primary(d.expressionReference(node, rdf.SysML+pReferent, in,
 			"a feature reference names the feature it reads"))
@@ -1634,22 +1959,7 @@ func (d *decoder) expressionForm(node rdf.Term, in *element) (operand, error) {
 		}
 		return primary(name+".metadata", nil)
 	case mFeatureChain:
-		operands, err := d.expressionArguments(node, in, bindPrimary)
-		if err != nil {
-			return primary("", err)
-		}
-		object, ok := d.graph.Object(node, rdf.SysML+pTargetFeature)
-		if !ok {
-			return primary("", unsupported("a feature chain names the feature it reaches"))
-		}
-		member, err := d.segmentName(node, object, in)
-		if err != nil {
-			return primary("", err)
-		}
-		if len(operands) != 1 {
-			return primary("", unsupported("a feature chain applies to exactly one operand"))
-		}
-		return primary(operands[0]+"."+member, nil)
+		return primary(d.featureChainText(node, in, false))
 	case mCollect, mSelect:
 		operands, err := d.expressionArguments(node, in, bindPrimary)
 		if err != nil {
@@ -1870,7 +2180,7 @@ func sameBodyDeclarations(collapsed, owned []bodyDeclaration) bool {
 // expressionBodyText rebuilds an expression body: its declarations and its
 // result, in the order the graph records.
 func (d *decoder) expressionBodyText(node rdf.Term, in *element) (string, error) {
-	parts, err := d.bodyDeclarationsText(node, in)
+	parts, err := d.bodyDeclarationsText(node, in, true)
 	if err != nil {
 		return "", err
 	}
@@ -1947,11 +2257,14 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 	if value, ok := d.stringOf(el, rdf.SysML+pValue); ok {
 		head += " = " + value
 	}
-	members, err := d.bodyDeclarationsText(param, in)
+	members, err := d.bodyDeclarationsText(param, in, false)
 	if err != nil {
 		return "", err
 	}
 	if len(members) == 0 {
+		if d.boolOf(el, rdf.OpenSysML+xHasBody) {
+			return head + " {}", nil
+		}
 		return head + ";", nil
 	}
 	return head + " { " + strings.Join(members, " ") + " }", nil
@@ -1960,7 +2273,8 @@ func (d *decoder) bodyParameterText(param rdf.Term, in *element) (string, error)
 // expressionElement stands for an expression node written inside element in:
 // the node's own properties, read where in's references are.
 func (d *decoder) expressionElement(node rdf.Term, in *element) *element {
-	return &element{iri: node.Value, qname: in.qname, scope: in.scope, expressions: map[string]string{}}
+	// What the element form of an expression body's member declares is written by the expression.
+	return &element{iri: node.Value, qname: in.qname, scope: in.scope, inExpression: in.inExpression, expressions: map[string]string{}}
 }
 
 func typeDescription(metaclass string) string {
@@ -1970,14 +2284,15 @@ func typeDescription(metaclass string) string {
 	return "a " + curie(rdf.SysML+metaclass)
 }
 
-// bodyDeclarationsText writes what an expression body declares, parameters and
-// members merged by the one sysx:memberIndex they were written in.
-func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element) ([]string, error) {
+// bodyDeclarationsText writes a body's parameters and members in sysx:memberIndex order;
+// expressionBody is false for a declaration's body, which takes no shorthand parameter.
+func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element, expressionBody bool) ([]string, error) {
 	declarations, _, _, err := d.bodyParts(node)
 	if err != nil {
 		return nil, err
 	}
 	var out []string
+	opening := expressionBody
 	for _, decl := range declarations {
 		var (
 			text string
@@ -1987,18 +2302,46 @@ func (d *decoder) bodyDeclarationsText(node rdf.Term, in *element) ([]string, er
 			text, err = d.bodyParameterText(decl.term, in)
 		} else {
 			text, err = d.bodyMemberText(decl.term, in)
+			// `a : T;` opening a body reads back as its shorthand parameter, so the member spells its typing out.
+			if err == nil && opening && readsAsShorthandParameter(text) {
+				d.spelledOutTyping = decl.term.Value
+				text, err = d.bodyMemberText(decl.term, in)
+				d.spelledOutTyping = ""
+			}
 		}
 		if err != nil {
 			return nil, err
 		}
+		opening = opening && !decl.param && annotationMetaclasses[d.metaclass(decl.term)]
 		out = append(out, text)
 	}
 	return out, nil
 }
 
+// readsAsShorthandParameter reports whether member, opening an expression body, parses as
+// the body's shorthand parameter (`{ p : T; … }`) rather than as a member of it.
+func readsAsShorthandParameter(member string) bool {
+	const open = "{ "
+	body, ok := parser.New(source.New("<member>", []byte(open+member+" 0 }"))).ParseExpression().(*ast.BodyExpr)
+	// The shorthand parameter is the one whose name opens the body; `in p;` is a parameter spelled as one.
+	return ok && len(body.Params) != 0 && body.Params[0].Span.Offset == len(open)
+}
+
 // bodyMemberText writes one declaration of an expression body from its structure,
 // as a member of a namespace is written: its head, then the body it declares.
 func (d *decoder) bodyMemberText(member rdf.Term, in *element) (string, error) {
+	// A graph may state an edge from a body member back to the expression that owns it.
+	if d.openBodyMembers[member.Value] {
+		return "", &UnsupportedError{
+			What: fmt.Sprintf("the body member <%s>", member.Value),
+			Note: "an expression inside it leads back to it, so there is no finite notation to write; " + rdfLimitationsNote,
+		}
+	}
+	if d.openBodyMembers == nil {
+		d.openBodyMembers = map[string]bool{}
+	}
+	d.openBodyMembers[member.Value] = true
+	defer delete(d.openBodyMembers, member.Value)
 	el, err := d.localElement(member, in)
 	if err != nil {
 		return "", err
@@ -2016,7 +2359,7 @@ func (d *decoder) bodyMemberText(member rdf.Term, in *element) (string, error) {
 	if annotationMetaclasses[el.metaclass] {
 		return head, nil
 	}
-	members, err := d.bodyDeclarationsText(member, in)
+	members, err := d.bodyDeclarationsText(member, in, false)
 	if err != nil {
 		return "", err
 	}
@@ -2096,6 +2439,10 @@ func (d *decoder) operatorForm(node rdf.Term, in *element) (operand, error) {
 	switch {
 	case operator == opSequence:
 		elements := joinOperands(args, bindConditional)
+		if terms, _, err := d.expressionOperandTerms(node); err == nil && len(args) == 2 && len(terms) == 2 &&
+			args[1].elements != "" && d.graph.BoolValue(terms[1].term, rdf.OpenSysML+xIsSequenceTail) {
+			elements = joinOperands(args[:1], bindConditional) + ", " + args[1].elements
+		}
 		return operand{text: "(" + elements + ")", binding: bindPrimary, elements: elements}, nil
 	case operator == opIf && len(args) == 3:
 		// The condition is read below the conditional form; either branch may be one.
@@ -2107,6 +2454,8 @@ func (d *decoder) operatorForm(node rdf.Term, in *element) (operand, error) {
 		return primary(args[0].at(bindPrimary) + "#(" + indexText(args[1]) + ")")
 	case hasType && len(args) == 1 && isInfix:
 		return operand{text: args[0].at(infix) + " " + operator + " " + typeArgument, binding: infix}, nil
+	case hasType && len(args) == 0 && operator == "all":
+		return operand{text: "all " + typeArgument, binding: bindUnary}, nil
 	case hasType && len(args) == 0 && operator == "@":
 		// `@T` alone tests the implicit self, as a filter condition writes it.
 		return operand{text: "@" + typeArgument, binding: bindUnary}, nil
@@ -2142,6 +2491,60 @@ func indexText(index operand) string {
 	return index.text
 }
 
+// chainStartsAtName reports whether the feature chain expressions nested from node end at a
+// feature reference, so that the whole spells one chain of names.
+func (d *decoder) chainStartsAtName(node rdf.Term) bool {
+	for seen := map[rdf.Term]bool{}; d.metaclass(node) == mFeatureChain && !seen[node]; {
+		seen[node] = true
+		arguments := d.graph.Objects(node, rdf.SysML+pArgument)
+		if len(arguments) != 1 {
+			return false
+		}
+		node = arguments[0]
+	}
+	return d.metaclass(node) == mFeatureReference
+}
+
+// featureChainText writes a feature chain expression: its operand, then what it targets. A chain
+// applied to a chain is parenthesized (`(d.c).n`), but for a callee whose nesting starts at a name.
+func (d *decoder) featureChainText(node rdf.Term, in *element, callee bool) (string, error) {
+	unsupported := func(note string) error {
+		return &UnsupportedError{What: fmt.Sprintf("the expression <%s>", node.Value), Note: note}
+	}
+	arguments := d.graph.Objects(node, rdf.SysML+pArgument)
+	nested := len(arguments) == 1 && d.metaclass(arguments[0]) == mFeatureChain
+	var operand string
+	if nested && callee && d.chainStartsAtName(arguments[0]) {
+		// `q.p.f(1)` of an older graph: a call reached through names is one chain however it nests.
+		text, err := d.featureChainText(arguments[0], in, true)
+		if err != nil {
+			return "", err
+		}
+		operand = text
+	} else {
+		operands, err := d.expressionArguments(node, in, bindPrimary)
+		if err != nil {
+			return "", err
+		}
+		if len(operands) != 1 {
+			return "", unsupported("a feature chain applies to exactly one operand")
+		}
+		operand = operands[0]
+		if nested {
+			operand = "(" + operand + ")"
+		}
+	}
+	object, ok := d.graph.Object(node, rdf.SysML+pTargetFeature)
+	if !ok {
+		return "", unsupported("a feature chain names the feature it reaches")
+	}
+	member, err := d.segmentName(node, object, in)
+	if err != nil {
+		return "", err
+	}
+	return operand + "." + member, nil
+}
+
 func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 	terms, normative, err := d.expressionOperandTerms(node)
 	if err != nil {
@@ -2172,9 +2575,9 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 		return "", err
 	}
 	arguments := "(" + joinOperands(operands, bindConditional) + ")"
-	if hasFunction && len(terms) == 1 && terms[0].private && terms[0].name == "" {
-		// `xs->forAll {…}`, `xs->reduce '+'`, `F {…}`: the one operand written
-		// without parentheses is private, unlike an argument list's.
+	if hasFunction && hasReceiver && len(terms) == 1 && terms[0].private && terms[0].name == "" {
+		// `xs->forAll {…}`, `xs->reduce '+'`: the one operand written without parentheses is private. With no receiver
+		// `F({…})` is written: braces after a name are its declaration's body, not the name's.
 		arguments = " " + operands[0].text
 	}
 	if !hasFunction {
@@ -2185,7 +2588,7 @@ func (d *decoder) invocationText(node rdf.Term, in *element) (string, error) {
 				Note: "an invocation names the function it invokes, by name or as the feature chain it applies to",
 			}
 		}
-		text, err := d.expressionOperand(receiver, in, bindPrimary)
+		text, err := d.featureChainText(receiver, in, true)
 		if err != nil {
 			return "", err
 		}
@@ -2268,6 +2671,9 @@ func (d *decoder) chainLinkName(term rdf.Term, operand string, in *element) (str
 			return term.Value, "", nil
 		}
 		return qualifiedNameText(term.Value), "", nil
+	}
+	if implied, ok, err := d.impliedSegmentName(operand, term, in); ok || err != nil {
+		return implied, "", err
 	}
 	target, name, err := d.namedMember(term)
 	if err != nil {
@@ -2649,6 +3055,9 @@ func (d *decoder) expressionMultiplicityText(node rdf.Term, in *element) (string
 	return d.multiplicityText(el), nil
 }
 
+// typeResultOperators are the operators whose type is their result's (KerML.xtext TypeResultMember).
+var typeResultOperators = map[string]bool{"as": true, "meta": true, "all": true}
+
 // typeArgumentParameter reports whether an in parameter is a classification
 // operator's type argument: typed, and with no value bound to it.
 func (d *decoder) typeArgumentParameter(parameter rdf.Term) bool {
@@ -2661,7 +3070,7 @@ func (d *decoder) typeArgumentParameter(parameter rdf.Term) bool {
 
 // typeArgumentOf is the type a type-argument parameter is typed by.
 func (d *decoder) typeArgumentOf(parameter rdf.Term) (rdf.Term, bool) {
-	for _, typing := range d.graph.Objects(parameter, rdf.SysML+"ownedTyping") {
+	for _, typing := range d.graph.Objects(parameter, rdf.SysML+pOwnedRelationship) {
 		if d.metaclass(typing) == mFeatureTyping {
 			return d.graph.Object(typing, rdf.SysML+"type")
 		}
@@ -2670,13 +3079,16 @@ func (d *decoder) typeArgumentOf(parameter rdf.Term) (rdf.Term, bool) {
 }
 
 // expressionTypeArgument names the type a classification operator applies:
-// the collapsed sysx:typeArgument, the typed in parameter that states it, or
+// the collapsed sysx:typeArgument, the typed parameter that states it, or
 // both when they agree.
 func (d *decoder) expressionTypeArgument(node rdf.Term, in *element) (string, bool, error) {
 	collapsed, hasCollapsed := d.graph.Object(node, rdf.OpenSysML+xTypeArgument)
 	var typed []rdf.Term
-	for _, membership := range d.graph.Objects(node, rdf.SysML+pOwnedFeatureMembership) {
-		if d.metaclass(membership) != mParameterMembership {
+	operator, _ := d.graph.Lexical(node, rdf.SysML+pOperator)
+	for _, membership := range d.graph.Objects(node, rdf.SysML+pOwnedRelationship) {
+		// A cast or extent states its type on its result; a test, on an in parameter.
+		if metaclass := d.metaclass(membership); metaclass != mParameterMembership &&
+			(metaclass != mReturnParameterMembership || !typeResultOperators[operator]) {
 			continue
 		}
 		parameter, ok := d.graph.Object(membership, rdf.SysML+pOwnedMemberParameter)

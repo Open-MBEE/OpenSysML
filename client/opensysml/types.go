@@ -2,7 +2,9 @@ package opensysml
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
+	"strings"
 
 	sysmlgrpc "github.com/Open-MBEE/OpenSysML/internal/frontend/grpc"
 )
@@ -27,14 +29,21 @@ const (
 	CapabilityRenderDocument                 = sysmlgrpc.CapabilityRenderDocument
 	CapabilityRenderView                     = sysmlgrpc.CapabilityRenderView
 	CapabilityRenderViewForm                 = sysmlgrpc.CapabilityRenderViewForm
+	CapabilityRenderNodeShape                = sysmlgrpc.CapabilityRenderNodeShape
+	CapabilityRenderViewRoles                = sysmlgrpc.CapabilityRenderViewRoles
 	CapabilityExportGraphs                   = sysmlgrpc.CapabilityExportGraphs
 	CapabilityInstancePaths                  = sysmlgrpc.CapabilityInstancePaths
+	CapabilityInstanceFetch                  = sysmlgrpc.CapabilityInstanceFetch
 	CapabilitySymbolMembers                  = sysmlgrpc.CapabilitySymbolMembers
 	CapabilitySymbolNameResolution           = sysmlgrpc.CapabilitySymbolNameResolution
 	CapabilitySymbolAnnotatingMetadata       = sysmlgrpc.CapabilitySymbolAnnotatingMetadata
 	CapabilitySymbolLookupKind               = sysmlgrpc.CapabilitySymbolLookupKind
 	CapabilitySymbolMemberDirection          = sysmlgrpc.CapabilitySymbolMemberDirection
+	CapabilitySymbolWrittenFacts             = sysmlgrpc.CapabilitySymbolWrittenFacts
+	CapabilitySymbolDerivedReads             = sysmlgrpc.CapabilitySymbolDerivedReads
 	CapabilityImportData                     = sysmlgrpc.CapabilityImportData
+	CapabilityImportDiagram                  = sysmlgrpc.CapabilityImportDiagram
+	CapabilityImportDiagramStructure         = sysmlgrpc.CapabilityImportDiagramStructure
 	CapabilityCompareResults                 = sysmlgrpc.CapabilityCompareResults
 	CapabilityCheck                          = sysmlgrpc.CapabilityCheck
 	CapabilityEnumValues                     = sysmlgrpc.CapabilityEnumValues
@@ -62,6 +71,7 @@ const (
 	CapabilityCommentAuthoring               = sysmlgrpc.CapabilityCommentAuthoring
 	CapabilityEditDocuments                  = sysmlgrpc.CapabilityEditDocuments
 	CapabilityInlineLanguage                 = sysmlgrpc.CapabilityInlineLanguage
+	CapabilityParseGraphFormats              = sysmlgrpc.CapabilityParseGraphFormats
 	CapabilityStrictConformance              = sysmlgrpc.CapabilityStrictConformance
 	CapabilityParseSources                   = sysmlgrpc.CapabilityParseSources
 	CapabilityComplexValues                  = sysmlgrpc.CapabilityComplexValues
@@ -84,6 +94,9 @@ const (
 	CapabilityStateTrace                     = sysmlgrpc.CapabilityStateTrace
 	CapabilityActionTrace                    = sysmlgrpc.CapabilityActionTrace
 	CapabilityElementProperties              = sysmlgrpc.CapabilityElementProperties
+	CapabilityElementPropertiesImplied       = sysmlgrpc.CapabilityElementPropertiesImplied
+	CapabilityUnitSystem                     = sysmlgrpc.CapabilityUnitSystem
+	CapabilityGraphCutoffWarnings            = sysmlgrpc.CapabilityGraphCutoffWarnings
 	CapabilityEngines                        = sysmlgrpc.CapabilityEngines
 	CapabilityUndeterminedValue              = sysmlgrpc.CapabilityUndeterminedValue
 	CapabilityCoordinateFrameValues          = sysmlgrpc.CapabilityCoordinateFrameValues
@@ -95,7 +108,9 @@ const (
 	CapabilityConvertLibraryReferences       = sysmlgrpc.CapabilityConvertLibraryReferences
 	CapabilityConvertLibraryStubs            = sysmlgrpc.CapabilityConvertLibraryStubs
 	CapabilityConvertInheritedMembers        = sysmlgrpc.CapabilityConvertInheritedMembers
+	CapabilityConvertProjection              = sysmlgrpc.CapabilityConvertProjection
 	CapabilityParseSourcesAffected           = sysmlgrpc.CapabilityParseSourcesAffected
+	CapabilityParseSourcesKeep               = sysmlgrpc.CapabilityParseSourcesKeep
 	CapabilityRenderDocumentFileName         = sysmlgrpc.CapabilityRenderDocumentFileName
 	CapabilityRenderDocumentHTML             = sysmlgrpc.CapabilityRenderDocumentHTML
 	CapabilityRenderDocumentAsciiDoc         = sysmlgrpc.CapabilityRenderDocumentAsciiDoc
@@ -172,8 +187,8 @@ type Symbol struct {
 	// the direction written on the feature (the derived Feature::direction is
 	// ElementProperties' "direction"), plus "multiplicity", "abstract", ….
 	Metadata map[string]string
-	// ChildIDs are the ids of the element's owned members, each one LookupSymbol
-	// takes: a qualified name, a positional id, or an unnamed connector end's element id.
+	// ChildIDs are the ids of the element's owned members, each one LookupSymbol takes: a qualified
+	// name, a positional id, or the element id of an unnamed end or of a part a transition owns.
 	ChildIDs []string
 	// Attributes of the element, absent without the symbol_attributes
 	// capability.
@@ -200,6 +215,66 @@ type Symbol struct {
 	// AnnotatingMetadataIDs name the metadata usages annotating the element: its
 	// own prefix and body ones, then those naming it with `about` elsewhere.
 	AnnotatingMetadataIDs []string
+	// ShortName, OwnerID and Metaclass are the element's short name, the id of its owner (empty for a
+	// document's top-level element) and its metaclass. These and the fields down to Annotating are what
+	// the declaration writes, absent without the symbol_written_facts capability.
+	ShortName string
+	OwnerID   string
+	Metaclass string
+	// IsIndividual, IsComposite, IsReference and IsEnd are nil for an element whose metaclass has no such feature.
+	IsIndividual *bool
+	IsComposite  *bool
+	IsReference  *bool
+	IsEnd        *bool
+	// Value is the value the feature's declaration writes, nil when it writes none.
+	Value *DeclaredValue
+	// Documentation, Comments and TextualRepresentations are the annotating elements the element owns
+	// about itself, in declaration order.
+	Documentation          []Annotation
+	Comments               []Annotation
+	TextualRepresentations []Annotation
+	// AnnotatedElementIDs is what a comment, documentation, textual representation or metadata usage
+	// annotates; Annotating tells an annotating element that annotates nothing from any other element.
+	AnnotatedElementIDs []string
+	Annotating          bool
+	// Properties are the metamodel properties WithProperties asked for, in that order.
+	Properties []ElementProperty
+	// ExcludedDocuments are the model's documents Properties leave out, each with why.
+	ExcludedDocuments []ExcludedDocument
+	// AllSupertypes is every direct and indirect supertype, asked for with WithAllSupertypes.
+	AllSupertypes []TypeRef
+}
+
+// Property returns the derived property with the given name, nil when WithProperties did not ask for it.
+func (s *Symbol) Property(name string) *ElementProperty {
+	if s == nil {
+		return nil
+	}
+	for i := range s.Properties {
+		if s.Properties[i].Name == name {
+			return &s.Properties[i]
+		}
+	}
+	return nil
+}
+
+// DeclaredValue is the value part of a feature's declaration (KerML FeatureValue).
+type DeclaredValue struct {
+	// IsDefault is set for a value written with `default`; unset, the value is bound.
+	IsDefault bool
+	// IsInitial is set for a value written with `:=`.
+	IsInitial bool
+	// ExpressionID is the value expression's element id, which LookupSymbol reads with ByElementID.
+	ExpressionID string
+}
+
+// Annotation is one comment, documentation or textual representation an element owns.
+type Annotation struct {
+	ID   string
+	Body string
+	// Locale is the comment's or documentation's locale, Language the textual representation's.
+	Locale   string
+	Language string
 }
 
 // SymbolMember is one member of a symbol, own or inherited.
@@ -443,11 +518,27 @@ func (i *Instantiation) Instance(id InstanceID) *Instance {
 	return nil
 }
 
-// Language selects the notation of inline content.
+// Language selects what inline content is written in: a notation, or a graph of the model.
 type Language string
 
-// The languages ParseSource accepts.
+// The languages ParseSource accepts. LanguageAPIJSON and LanguageTurtle are a graph of the
+// model, which the service reads as its notation; they require the parse_graph_formats capability.
 const (
-	LanguageSysML Language = "sysml"
-	LanguageKerML Language = "kerml"
+	LanguageSysML   Language = "sysml"
+	LanguageKerML   Language = "kerml"
+	LanguageAPIJSON Language = "api-json"
+	LanguageTurtle  Language = "ttl"
 )
+
+// isGraph reports whether the language is a graph of the model rather than its notation.
+func (l Language) isGraph() bool { return l == LanguageAPIJSON || l == LanguageTurtle }
+
+// isGraphPath reports whether the service reads the file at path as a Turtle graph. A .json
+// path is a graph too, but one every service with ParseFile reads, so it needs no capability.
+func isGraphPath(path string) bool {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".ttl", ".turtle":
+		return true
+	}
+	return false
+}

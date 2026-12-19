@@ -42,11 +42,12 @@ func (r *Rendering) MermaidWith(options Options) string {
 	if r.Run && r.Kind == KindTimeline {
 		return r.runTimelineMermaid(options)
 	}
-	r = r.showing(options.Show).settleUnplaced(options.Unplaced, options.Compartments, FormMermaid)
-	direction := options.Direction
+	r = r.sharingRoles(options.Roles).showing(options.Show).settleUnplaced(options.Unplaced, options.Compartments, FormMermaid)
+	direction := r.flow(options.Direction)
 	var b strings.Builder
 	labels := labelsOf(r.Roots, false, nil, r.Shown)
 	labels.pinLines = r.Kind == KindTree
+	labels.nested = r.nestedFeatures()
 	labels.skin = skinOf(options.Style)
 	ports := r.portView(options.Ports)
 	used := r.usedPorts(ports)
@@ -82,7 +83,7 @@ func (r *Rendering) MermaidWith(options Options) string {
 	r.writeGeometryComments(&b, "%%")
 	if r.Kind != KindState && r.Kind != KindSequence {
 		for i, picture := range r.Pictures {
-			if _, _, ok := mermaidPictureSource(picture); !ok {
+			if _, _, ok := r.mermaidPictureSource(picture); !ok {
 				continue
 			}
 			fmt.Fprintf(&b, "%%%% layout: picture%d x=%s y=%s w=%s h=%s", i,
@@ -142,7 +143,25 @@ func (r *Rendering) mermaidNotices(options Options, labels labeller) []string {
 	if options.Lines.routed() {
 		notices = append(notices, linesNotice(options.Lines, FormMermaid))
 	}
+	if count := r.arrowsAgainstRank(); count > 0 {
+		notices = append(notices, fmt.Sprintf("the rank order of the ends of %d arrow(s) pointing from a later rank to an earlier one; a flowchart lays an arrow out the way it points", count))
+	}
 	return notices
+}
+
+// arrowsAgainstRank counts the edges a flowchart draws with a head that run
+// against the rank order: Mermaid has no head at the start of a link alone.
+func (r *Rendering) arrowsAgainstRank() int {
+	if r.Kind != KindInterconnection && r.Kind != KindMixed {
+		return 0
+	}
+	order, count := r.rankOrder(), 0
+	for _, edge := range r.Edges {
+		if strings.HasSuffix(mermaidArrow(edge.Kind), ">") && order.against(edge.From, edge.To) {
+			count++
+		}
+	}
+	return count
 }
 
 // mermaidStyleNotices reports the styles the Mermaid form leaves undrawn.
@@ -272,7 +291,7 @@ func (r *Rendering) mermaidPictureNotices() []string {
 			undrawn[reason] = append(undrawn[reason], picture)
 			continue
 		}
-		if _, reason, ok := mermaidPictureSource(picture); !ok {
+		if _, reason, ok := r.mermaidPictureSource(picture); !ok {
 			if _, seen := undrawn[reason]; !seen {
 				reasons = append(reasons, reason)
 			}
@@ -309,14 +328,17 @@ func mermaidFontStyle(style *Style) bool {
 	return style.Font != "" || style.FontSize > 0 || style.Bold || style.Italic
 }
 
-// mermaidUnsupportedColors counts the colours a style sets that the state and
-// sequence diagrams cannot carry.
+// mermaidUnsupportedColors counts the colours and the line width a style sets
+// that the state and sequence diagrams cannot carry.
 func mermaidUnsupportedColors(style *Style) int {
 	count := 0
 	for _, value := range []string{style.Fill, style.Line, style.Text} {
 		if value != "" {
 			count++
 		}
+	}
+	if style.LineWidth > 0 {
+		count++
 	}
 	return count
 }
@@ -637,7 +659,7 @@ func (w *mermaidFlowWriter) edge(from, arrow, label, to string, style *Style, ki
 	if label == "" {
 		fmt.Fprintf(w.b, "  %s %s %s\n", from, arrow, to)
 	} else {
-		fmt.Fprintf(w.b, "  %s %s|\"%s\"| %s\n", from, arrow, mermaidText(label), to)
+		fmt.Fprintf(w.b, "  %s %s|%s| %s\n", from, arrow, mermaidQuoted(mermaidText(label)), to)
 	}
 	var props []string
 	if style != nil {
@@ -660,7 +682,10 @@ func (w *mermaidFlowWriter) edge(from, arrow, label, to string, style *Style, ki
 			props = append(props, "font-style:italic")
 		}
 	}
-	if kind == EdgeConnection && !w.cameo {
+	switch {
+	case style != nil && style.LineWidth > 0:
+		props = append(props, mermaidStrokeWidth(style.LineWidth))
+	case kind == EdgeConnection && !w.cameo:
 		props = append(props, "stroke-width:3px")
 	}
 	if len(props) > 0 {
@@ -697,7 +722,7 @@ func (r *Rendering) writeFlowchart(b *strings.Builder, direction Direction, labe
 	nesting, nested := r.nestingEdges(), r.nestedInSubgraphs(used)
 	w.clusterAnchors = flowchart.flowchartClusterAnchors(portEnds, used, noteOwners, nested)
 	if r.blank() && len(r.Pictures) == 0 && len(flowchart.Notes) == 0 {
-		fmt.Fprintf(b, "  empty[\"%s\"]\n", mermaidText(r.blankReason(FormMermaid)))
+		fmt.Fprintf(b, "  empty[%s]\n", mermaidQuoted(mermaidText(r.blankReason(FormMermaid))))
 	} else {
 		ctx := flowchartContext{kind: r.Kind, flow: flow, labels: labels, options: options, ports: portDisplay, used: used, noteOwners: noteOwners}
 		for _, root := range r.Roots {
@@ -710,6 +735,7 @@ func (r *Rendering) writeFlowchart(b *strings.Builder, direction Direction, labe
 	}
 	flowchart.writeNotes(b, noteOwners, "", "  ")
 	r.writePictures(b)
+	order := r.rankOrder()
 	for i, edge := range r.Edges {
 		if nested[i] {
 			continue
@@ -717,7 +743,16 @@ func (r *Rendering) writeFlowchart(b *strings.Builder, direction Direction, labe
 		from, to := r.edgeEnds(edge, portEnds)
 		from = flowchartEndpoint(from, w.clusterAnchors)
 		to = flowchartEndpoint(to, w.clusterAnchors)
-		w.edge(from, mermaidArrow(edge.Kind), mermaidEdgeLabel(r.Kind, edge), to, edge.Style, edge.Kind)
+		arrow := mermaidArrow(edge.Kind)
+		if !strings.HasSuffix(arrow, ">") && order.against(edge.From, edge.To) {
+			// A line with no head reads alike from either end; written with the ranks, it keeps them.
+			from, to = to, from
+		}
+		w.edge(from, arrow, mermaidEdgeLabel(r.Kind, edge), to, edge.Style, edge.Kind)
+	}
+	for _, link := range r.rankLinks() {
+		// An unseen link is one of the links `linkStyle` numbers.
+		w.edge(flowchartEndpoint(link.From, w.clusterAnchors), "~~~", "", flowchartEndpoint(link.To, w.clusterAnchors), nil, EdgeTransition)
 	}
 	flowchart.writeFlowchartNoteEdges(w, noteOwners, used)
 	r.writeMermaidStyles(b, fills, options, false)
@@ -731,7 +766,7 @@ func (r *Rendering) writeFlowchartLinks(b *strings.Builder, options Options, use
 	}
 	var walk func(*Node)
 	walk = func(node *Node) {
-		if url, ok := options.Links.URL(node.Origin); ok {
+		if url, ok := options.Links.URL(node.Origin, node.ElementID); ok {
 			// A subgraph takes no click; the anchor node drawn inside one does.
 			id, linked := node.ID, true
 			if r.Kind != KindTree && r.flowchartSubgraph(node, used) {
@@ -920,6 +955,10 @@ func (r *Rendering) flowchartClusterAnchors(portEnds map[string]string, used map
 		from, to := r.edgeEnds(edge, portEnds)
 		mark(from)
 		mark(to)
+	}
+	for _, link := range r.rankLinks() {
+		mark(link.From)
+		mark(link.To)
 	}
 	for i, note := range r.Notes {
 		anchor := noteAnchor(note)
@@ -1148,6 +1187,9 @@ func mermaidStyleCSS(style *Style) string {
 	if style.Line != "" {
 		props = append(props, "stroke:"+style.Line)
 	}
+	if style.LineWidth > 0 {
+		props = append(props, mermaidStrokeWidth(style.LineWidth))
+	}
 	if style.Text != "" {
 		props = append(props, "color:"+style.Text)
 	}
@@ -1165,6 +1207,9 @@ func mermaidStyleCSS(style *Style) string {
 	}
 	return strings.Join(props, ",")
 }
+
+// mermaidStrokeWidth is a line width as Mermaid's CSS.
+func mermaidStrokeWidth(width float64) string { return "stroke-width:" + formatCoord(width) + "px" }
 
 func mermaidFontFamily(font string) bool {
 	if strings.TrimSpace(font) == "" {
@@ -1192,7 +1237,7 @@ func (r *Rendering) writeFlowchartNode(w *mermaidFlowWriter, node *Node, depth i
 	}
 	for _, port := range ctx.ports.of(node) {
 		if ctx.used[node.ID][port.ID] {
-			fmt.Fprintf(w.b, "%s  %s[\"%s\"]\n", indent, flowchartPinID(node, port, ctx.ports), mermaidPinLabel(ctx.ports, port))
+			fmt.Fprintf(w.b, "%s  %s[%s]\n", indent, flowchartPinID(node, port, ctx.ports), mermaidQuoted(mermaidPinLabel(ctx.ports, port)))
 		}
 	}
 	for _, child := range node.Children {
@@ -1223,13 +1268,13 @@ func mermaidNodeShape(kind Kind, node *Node, labels labeller, options Options) s
 		case "actor", "subject":
 			return "[" + mermaidNodeLabel(node, labels) + "]"
 		case "objective":
-			return "@{ shape: notch-rect, label: \"" + labels.mermaid(node) + "\" }"
+			return mermaidCard(labels.mermaid(node))
 		}
 	}
 	switch node.Kind {
 	case commentKind, docKind, repKind:
 		// Mermaid's card is the nearest to the note's folded corner.
-		return "@{ shape: notch-rect, label: \"" + labels.mermaid(node) + "\" }"
+		return mermaidCard(labels.mermaid(node))
 	case startKind, "initial":
 		return `@{ shape: f-circ, label: "" }`
 	case "final":
@@ -1261,7 +1306,8 @@ func mermaidNodeShape(kind Kind, node *Node, labels labeller, options Options) s
 		return `(("H*"))`
 	}
 	if itemBox(node) {
-		return `@{ shape: text, label: ` + mermaidNodeLabel(node, labels) + ` }`
+		// A shape data label is not read as markdown (mermaid-js/mermaid#7012); a bracket label is.
+		return "[" + mermaidNodeLabel(node, labels) + "]@{ shape: text }"
 	}
 	var rounded bool
 	if options.Style == StyleCameo {
@@ -1287,9 +1333,9 @@ func mermaidLabel(node *Node, labels labeller, lines []string, title bool) strin
 	for _, line := range lines {
 		if !mermaidMarkdownSafe(line) {
 			if title {
-				return `"` + labels.mermaidTitle(node) + `"`
+				return mermaidQuoted(labels.mermaidTitle(node))
 			}
-			return `"` + labels.mermaid(node) + `"`
+			return mermaidQuoted(labels.mermaid(node))
 		}
 	}
 	markdown := make([]string, 0, len(lines))
@@ -1317,7 +1363,30 @@ func mermaidLabel(node *Node, labels labeller, lines []string, title bool) strin
 		}
 		markdown = append(markdown, entry.Text)
 	}
+	if len(markdown) == 0 {
+		// Mermaid rejects an empty markdown string in brackets.
+		return `" "`
+	}
 	return `"` + "`" + strings.Join(markdown, "\n") + "`" + `"`
+}
+
+// mermaidQuoted quotes a flowchart's bracket or edge label. Only a leading backtick is escaped: it
+// would open a markdown string, and SVG text labels draw an entity as written.
+func mermaidQuoted(label string) string {
+	if label == "" {
+		// Mermaid rejects an empty quoted label in brackets.
+		return `" "`
+	}
+	if rest, found := strings.CutPrefix(label, "`"); found {
+		label = "#96;" + rest
+	}
+	return `"` + label + `"`
+}
+
+// mermaidCard is a note's folded-corner card. Its label goes in brackets: under SVG text labels
+// Mermaid reads a shape data label as markdown and drops a backticked span (mermaid-js/mermaid#7013).
+func mermaidCard(label string) string {
+	return "[" + mermaidQuoted(label) + "]@{ shape: notch-rect }"
 }
 
 var mermaidMultiplicity = regexp.MustCompile(`\[[0-9.*]*\]`)
@@ -1463,7 +1532,7 @@ func (r *Rendering) writeNotes(b *strings.Builder, owners map[int]string, owner,
 				}
 			}
 		}
-		fmt.Fprintf(b, "%snote%d@{ shape: notch-rect, label: \"%s\" }\n", indent, i, strings.Join(lines, "<br>"))
+		fmt.Fprintf(b, "%snote%d%s\n", indent, i, mermaidCard(strings.Join(lines, "<br>")))
 	}
 }
 
@@ -1523,16 +1592,29 @@ func (r *Rendering) hasNode(id string) bool {
 
 func (r *Rendering) writePictures(b *strings.Builder) {
 	for i, picture := range r.Pictures {
-		src, _, ok := mermaidPictureSource(picture)
+		src, _, ok := r.mermaidPictureSource(picture)
 		if !ok {
 			continue
 		}
-		fmt.Fprintf(b, "  picture%d@{ img: \"%s\", label: \"%s\", w: %s, h: %s }\n",
-			i, mermaidText(src), mermaidText(picture.Alt), formatCoord(picture.Width), formatCoord(picture.Height))
+		// A shape data label drops a backticked span under SVG text labels (mermaid-js/mermaid#7013).
+		id := fmt.Sprintf("picture%d", i)
+		label := ""
+		if mermaidTrimmed(picture.Alt) == id {
+			// Mermaid blanks an image node's bracket label that reads as its own id; one in the shape data stays.
+			label = ", label: \"" + id + "\""
+		}
+		fmt.Fprintf(b, "  %s[%s]@{ img: \"%s\"%s, w: %s, h: %s }\n",
+			id, mermaidQuoted(mermaidText(picture.Alt)), src, label, formatCoord(picture.Width), formatCoord(picture.Height))
 	}
 }
 
-func mermaidPictureSource(picture Picture) (string, string, bool) {
+// mermaidTrimmed is text as Mermaid compares a bracket label with a node id: without the
+// whitespace JavaScript's trim removes: the byte order mark too, the next-line control not.
+func mermaidTrimmed(text string) string {
+	return strings.TrimFunc(text, func(r rune) bool { return r == '\ufeff' || unicode.IsSpace(r) && r != '\u0085' })
+}
+
+func (r *Rendering) mermaidPictureSource(picture Picture) (string, string, bool) {
 	src := picture.Location
 	if RemotePictureLocation(src) || strings.HasPrefix(strings.ToLower(strings.TrimSpace(src)), "data:") {
 		if err := CheckPicture(src, nil); err != nil {
@@ -1542,6 +1624,9 @@ func mermaidPictureSource(picture Picture) (string, string, bool) {
 			return "", "the source cannot be represented", false
 		}
 		return src, "", true
+	}
+	if r.PictureGuard != nil && r.PictureGuard(picture.Path()) != nil {
+		return "", ErrGuardedPicture.Error(), false
 	}
 	if picture.outside() {
 		return "", ErrOutsidePicture.Error(), false
@@ -1642,7 +1727,7 @@ func (r *Rendering) writeStateLinks(b *strings.Builder, options Options, chart *
 	var walk func(*Node)
 	walk = func(node *Node) {
 		if len(node.Children) == 0 && node.Kind != startKind && !chart.convertedFinals[node.ID] {
-			if url, ok := options.Links.URL(node.Origin); ok {
+			if url, ok := options.Links.URL(node.Origin, node.ElementID); ok {
 				fmt.Fprintf(b, "  click %s href \"%s\"\n", node.ID, url)
 			}
 		}
@@ -1748,7 +1833,7 @@ func (r *Rendering) writeSequenceDiagram(b *strings.Builder, labels labeller, op
 			label = mermaidText(runParticipantLabel(node))
 		}
 		fmt.Fprintf(b, "  participant %s as %s\n", node.ID, label)
-		if url, ok := options.Links.URL(node.Origin); ok {
+		if url, ok := options.Links.URL(node.Origin, node.ElementID); ok {
 			fmt.Fprintf(b, "  link %s: Source @ %s\n", node.ID, url)
 		}
 	}
@@ -1911,7 +1996,7 @@ func (r *Rendering) writeSequenceNote(b *strings.Builder, note Note, participant
 	}
 }
 
-var mermaidImagePattern = regexp.MustCompile(`^\s*picture[0-9]+@\{[^}\r\n]*img:\s*"([^"\r\n]*)"`)
+var mermaidImagePattern = regexp.MustCompile(`^\s*picture[0-9]+\["[^"\r\n]*"\]@\{[^}\r\n]*img:\s*"([^"\r\n]*)"`)
 
 // InlineMermaidImages embeds each readable local flowchart image in source.
 // base is the working directory used to resolve relative image paths.
@@ -2087,7 +2172,7 @@ func mermaidEdgeLabel(kind Kind, edge Edge) string {
 // ends a statement, which an unquoted label — a sequence participant or a
 // message — would be cut short by.
 func mermaidText(text string) string {
-	replacer := strings.NewReplacer("#", "#35;", "\"", "#quot;", "\n", " ", "<", "#lt;", ">", "#gt;", ";", "#59;")
+	replacer := strings.NewReplacer("#", "#35;", "\"", "#quot;", "\r\n", " ", "\n", " ", "\r", " ", "<", "#lt;", ">", "#gt;", ";", "#59;")
 	return replacer.Replace(text)
 }
 
@@ -2137,13 +2222,13 @@ func mermaidEdges(source string) int {
 }
 
 // declaresEdge reports whether a statement without its labels draws an arrow:
-// a flowchart's or state diagram's between spaces or before its label's bar, or
-// a sequence message's.
+// a flowchart's or state diagram's between spaces or before its label's bar, an
+// unseen link, which Mermaid counts too, or a sequence message's.
 func declaresEdge(statement string) bool {
 	if strings.Contains(statement, "->>") || strings.Contains(statement, "-)") {
 		return true
 	}
-	for _, arrow := range []string{"-->", "---", "-.->", "-.-", "==="} {
+	for _, arrow := range []string{"-->", "---", "-.->", "-.-", "===", "~~~"} {
 		if strings.Contains(statement, " "+arrow+" ") || strings.Contains(statement, " "+arrow+"|") {
 			return true
 		}

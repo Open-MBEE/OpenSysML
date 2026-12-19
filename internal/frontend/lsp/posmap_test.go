@@ -11,6 +11,7 @@ import (
 )
 
 func TestOffsetToPositionASCII(t *testing.T) {
+	t.Parallel()
 	content := []byte("package P;\nnamespace N;\n")
 	// offset of 'N' in "namespace N" — line 1 (0-based), after "namespace "
 	nOffset := 11 + len("namespace ")
@@ -24,6 +25,7 @@ func TestOffsetToPositionASCII(t *testing.T) {
 }
 
 func TestOffsetToPositionUTF16Astral(t *testing.T) {
+	t.Parallel()
 	// "x = 😀;" — the emoji is 4 UTF-8 bytes and 2 UTF-16 code units.
 	content := []byte("x = 😀;")
 	semicolonByteOffset := len("x = 😀") // byte offset of ';'
@@ -38,6 +40,7 @@ func TestOffsetToPositionUTF16Astral(t *testing.T) {
 }
 
 func TestPositionToOffsetRoundTrip(t *testing.T) {
+	t.Parallel()
 	content := []byte("alpha\nbéta 😀 x\n")
 	for _, off := range []int{0, 3, 6, 7, 11, 12} {
 		pos := offsetToPosition(content, off)
@@ -49,6 +52,7 @@ func TestPositionToOffsetRoundTrip(t *testing.T) {
 }
 
 func TestOffsetToPositionEdgeCases(t *testing.T) {
+	t.Parallel()
 	content := []byte("ab\ncd")
 	tests := []struct {
 		name          string
@@ -72,6 +76,7 @@ func TestOffsetToPositionEdgeCases(t *testing.T) {
 }
 
 func TestPositionToOffsetEdgeCases(t *testing.T) {
+	t.Parallel()
 	content := []byte("ab\ncd")
 	tests := []struct {
 		name string
@@ -92,6 +97,7 @@ func TestPositionToOffsetEdgeCases(t *testing.T) {
 }
 
 func TestPositionToOffsetInvalidUTF8NoPanic(t *testing.T) {
+	t.Parallel()
 	content := []byte{0xff, 0xfe, '\n', 0xe4}
 	// Must not panic or loop; each bad byte advances by one.
 	_ = positionToOffset(content, protocol.Position{Line: 0, Character: 5})
@@ -99,6 +105,7 @@ func TestPositionToOffsetInvalidUTF8NoPanic(t *testing.T) {
 }
 
 func TestSpanToRange(t *testing.T) {
+	t.Parallel()
 	content := []byte("package P;\nnamespace N;\n")
 	sp := source.Span{Offset: 8, Len: 1} // 'P'
 	r := spanToRange(content, sp)
@@ -155,6 +162,7 @@ func linearPositionToOffset(content []byte, pos protocol.Position) int {
 }
 
 func TestPositionsAgreesWithLinearScan(t *testing.T) {
+	t.Parallel()
 	contents := map[string][]byte{
 		"ascii multi-line": []byte("package P;\nnamespace N;\npart x;"),
 		"crlf":             []byte("a\r\nb\r\nc"),

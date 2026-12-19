@@ -53,7 +53,11 @@ func (s *Server) formattingEdits(docURI uri.URI, opts protocol.FormattingOptions
 	s.mu.Lock()
 	keep := s.keepLineBreaks
 	s.mu.Unlock()
-	out, err := formatSource(name, doc.Content, formatOptions(opts, keep))
+	fopts := formatOptions(opts, keep)
+	if w != allLines {
+		fopts.KeptLines = w.has
+	}
+	out, err := formatSource(name, doc.Content, fopts)
 	if errors.Is(err, format.ErrNotIdempotent) {
 		// The formatter declined to rewrite the file. That is its bug, not the
 		// author's, so leave the document alone rather than raise it in the editor.

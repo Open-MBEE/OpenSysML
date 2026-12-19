@@ -14,6 +14,7 @@ import (
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docset"
 	"github.com/Open-MBEE/OpenSysML/internal/doc/queryexec"
+	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 )
 
 // telescopeFixture is the document pipeline's own telescope-domain fixture, so
@@ -85,6 +86,7 @@ func stringCell(t *testing.T, cell *pb.DocumentQueryCell) string {
 }
 
 func TestRunDocumentQueryAnswersTypedRows(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 
@@ -139,6 +141,7 @@ func TestRunDocumentQueryAnswersTypedRows(t *testing.T) {
 // TestRunDocumentQueryAnswersQuantities: a quantity-valued attribute is answered
 // as a quantity value keeping its magnitude and the unit the model spelt.
 func TestRunDocumentQueryAnswersQuantities(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, quantityFixture)
 
@@ -192,6 +195,7 @@ func TestRunDocumentQueryAnswersQuantities(t *testing.T) {
 // alone is a verdict value: the assertion checked on the car as declared, its
 // path, status and reason, while its projected cells read the same properties.
 func TestRunDocumentQueryAnswersVerdicts(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, verdictFixture)
 
@@ -250,6 +254,7 @@ func TestRunDocumentQueryAnswersVerdicts(t *testing.T) {
 // TestRunDocumentQueryBindsQuantities: a quantity a query answered binds back
 // into a parameter of its dimension; bound to a String parameter it is refused.
 func TestRunDocumentQueryBindsQuantities(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, quantityFixture)
 	root := binding("root", element("Launcher::rocket"))
@@ -303,6 +308,7 @@ func TestRunDocumentQueryBindsQuantities(t *testing.T) {
 }
 
 func TestRunDocumentQueryBindsScalars(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 
@@ -327,6 +333,7 @@ func TestRunDocumentQueryBindsScalars(t *testing.T) {
 }
 
 func TestRunDocumentQueryUsesParameterDefaults(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, defaultedFixture)
 
@@ -360,6 +367,7 @@ func TestRunDocumentQueryUsesParameterDefaults(t *testing.T) {
 }
 
 func TestRunDocumentQueryAnswersEmptyRows(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 
@@ -380,6 +388,7 @@ func TestRunDocumentQueryAnswersEmptyRows(t *testing.T) {
 }
 
 func TestRunDocumentQueryIsDeterministic(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 
@@ -402,6 +411,7 @@ func TestRunDocumentQueryIsDeterministic(t *testing.T) {
 }
 
 func TestRunDocumentQueryFailures(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 	root := binding("root", element("Observatory::telescope"))
@@ -471,6 +481,7 @@ func TestRunDocumentQueryFailures(t *testing.T) {
 }
 
 func TestRunDocumentQueryRequiresCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityDocumentQuery)
 	_, err := srv.RunDocumentQuery(context.Background(), &pb.RunDocumentQueryRequest{
 		ModelHash: "any", QueryId: "Any",
@@ -483,6 +494,7 @@ func TestRunDocumentQueryRequiresCapability(t *testing.T) {
 // A query that names no element fails the call with the QVTS record as a
 // QueryOutcome detail, so a client reads the frontier and not just the message.
 func TestRunDocumentQueryAttachesTheOutcomeDetail(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, `package Observatory {
 	private import DocumentQueries::*;
@@ -517,6 +529,7 @@ func TestRunDocumentQueryAttachesTheOutcomeDetail(t *testing.T) {
 }
 
 func TestDocumentStatusMapsBudgetExhaustion(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		kind queryexec.ErrorKind
 		code connect.Code
@@ -536,7 +549,32 @@ func TestDocumentStatusMapsBudgetExhaustion(t *testing.T) {
 	}
 }
 
+// A query that spent a runtime budget collecting evidence is reported as
+// RESOURCE_EXHAUSTED over RunDocumentQuery, not as a model fault or an argument.
+func TestDocumentStatusMapsEvidenceBudgetToResourceExhausted(t *testing.T) {
+	t.Parallel()
+	for name, budget := range map[string]error{
+		"steps":    runtime.ErrStepLimitExceeded,
+		"elements": runtime.ErrElementLimitExceeded,
+	} {
+		read := &queryexec.Error{Kind: queryexec.ErrorUnevaluableFeature,
+			Cause: fmt.Errorf("evidence probe: %w", budget)}
+		if code := connect.CodeOf(documentStatus(read)); code != connect.CodeResourceExhausted {
+			t.Errorf("%s: code = %v, want %v: %v", name, code, connect.CodeResourceExhausted, read)
+		}
+	}
+	read := &queryexec.Error{Kind: queryexec.ErrorUnevaluableFeature, Cause: errors.New("bad value")}
+	if code := connect.CodeOf(documentStatus(read)); code != connect.CodeFailedPrecondition {
+		t.Errorf("a model's feature read: code = %v, want %v", code, connect.CodeFailedPrecondition)
+	}
+	argument := &queryexec.Error{Kind: queryexec.ErrorUnknownBinding}
+	if code := connect.CodeOf(documentStatus(argument)); code != connect.CodeInvalidArgument {
+		t.Errorf("an argument: code = %v, want %v", code, connect.CodeInvalidArgument)
+	}
+}
+
 func TestRenderDocumentMatchesTheRendererGolden(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 
@@ -562,6 +600,7 @@ func TestRenderDocumentMatchesTheRendererGolden(t *testing.T) {
 // the AsciiDoc backend's document in asciidoc, the other forms left empty,
 // under the .adoc file name a rendered set writes.
 func TestRenderDocumentAsciiDocMatchesTheRendererGolden(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 
@@ -596,6 +635,7 @@ func TestRenderDocumentAsciiDocMatchesTheRendererGolden(t *testing.T) {
 // backend's standalone page in html and leaves markdown empty; the explicit
 // "markdown" form answers what the empty form does.
 func TestRenderDocumentHTMLMatchesTheRendererGolden(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 
@@ -635,6 +675,7 @@ func TestRenderDocumentHTMLMatchesTheRendererGolden(t *testing.T) {
 }
 
 func TestRenderDocumentUsesParameterDefaults(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, defaultedFixture)
 
@@ -658,6 +699,7 @@ func TestRenderDocumentUsesParameterDefaults(t *testing.T) {
 // A document rendered on its own links a sibling by the file a set of the same
 // form writes it to, tag included, in Markdown and in HTML alike.
 func TestRenderDocumentLinksSiblingsByPlannedFiles(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: `package Reports {
@@ -711,6 +753,7 @@ func TestRenderDocumentLinksSiblingsByPlannedFiles(t *testing.T) {
 }
 
 func TestRenderDocumentFailures(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseTelescope(t, srv)
 
@@ -746,6 +789,7 @@ func TestRenderDocumentFailures(t *testing.T) {
 }
 
 func TestRenderDocumentRequiresCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityRenderDocument)
 	_, err := srv.RenderDocument(context.Background(), &pb.RenderDocumentRequest{
 		ModelHash: "any", DocumentId: "Any",

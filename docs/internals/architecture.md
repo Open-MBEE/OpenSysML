@@ -129,7 +129,7 @@ github.com/Open-MBEE/OpenSysML
 │       ├── report/         # JUnit and SARIF report writers
 │       ├── buildinfo/      # What a binary reports about its own build
 │       └── usage/          # Command-line usage and manual pages
-├── client/                 # Client libraries: python/, node/, java/, rust/, julia/, matlab/, jupyter-kernel/, and opensysml/ (the public Go API)
+├── client/                 # Client libraries: python/, node/, java/, rust/, dotnet/, julia/, matlab/, jupyter-kernel/, and opensysml/ (the public Go API)
 ├── editors/                # VS Code extension, JupyterLab extension, Magic MDK, SysON MDK
 ├── api/proto/              # Protobuf service definitions
 ├── tests/                  # Black-box suites, benchmarks, shared fixtures (tests/parser, tests/grpc, tests/testdata, …)
@@ -138,7 +138,7 @@ github.com/Open-MBEE/OpenSysML
 └── docs/                   # Documentation
 ```
 
-The layering test (`tests/hygiene/layering_test.go`) checks the directory order against `go list -f '{{.Imports}}'`:
+The layering test (`tests/hygiene/layering_test.go`) reads the layer table from the self-model (`examples/self-model/layers.sysml`, the only copy of it) and checks it against `go list -f '{{.Imports}}'`:
 
 | layer | may import |
 |---|---|
@@ -277,7 +277,7 @@ source → lexer → parser → AST → symbol index → resolve → passes
 
 ### 8. Standard library (`internal/workspace/libs`)
 
-- **Source of truth:** the 112 library files under `internal/workspace/libs/stdlib/`, embedded in
+- **Source of truth:** the 116 library files under `internal/workspace/libs/stdlib/`, embedded in
   the binary; `OPENSYSML_LIBRARY_PATH` substitutes a directory of files for them.
 - **Shared base:** `libs.SharedBase()` builds one frozen `symbols.Index` of the library per
   process; every model is an overlay over it (`NewOverlay`), reading the library without copying
@@ -285,12 +285,15 @@ source → lexer → parser → AST → symbol index → resolve → passes
 - **Snapshot:** `internal/workspace/libs/stdlib.snapshot` is that frozen index — syntax
   trees, scopes, symbols, wildcard-import expansion, facts — serialized at build time
   (`make stdlib-snapshot`, which is `go generate ./internal/workspace/libs` and a prerequisite of
-  every Makefile build and test target) and embedded by `snapshot_embedded.go`, a generated,
-  gitignored file written beside it whose `init` hands the bytes to `stdlibSnapshot`. A
-  process decodes it instead of parsing, when its recorded digest of the library files and its
-  format version match the files in hand and its CRC-32C over the stream holds; otherwise (an
-  edited file, a library-path override, a stale or damaged blob) it parses the files as before.
-  Both files are generated artifacts, gitignored rather than committed: a tree without them — a
+  every Makefile build and test target). The generator compresses it to `stdlib.snapshot.gz` and
+  writes two generated, gitignored embed files whose `init` hands the snapshot to
+  `stdlibSnapshot`: `snapshot_embedded_native.go` embeds the plain form so startup stays fast,
+  and `snapshot_embedded_wasm.go` embeds the compressed form so a WebAssembly module carries
+  1.2 MB instead of the 5.5 MB stream. A process decodes it instead of parsing, when the
+  recorded digest of the library files, the format version and the CRC-32C over the stream all
+  hold; otherwise (an edited file, a library-path override, a stale or damaged blob) it parses
+  the files as before. The four files are generated artifacts, gitignored rather than committed:
+  a tree without them — a
   `go install` from the module proxy — still compiles, and its binaries load the files, noted at
   debug level only; a snapshot that fails to decode is a build defect and is warned about.
   `TestEmbeddedSnapshotIsCurrent` fails when the snapshot a test build embeds lags the files.
@@ -325,7 +328,7 @@ source → lexer → parser → AST → symbol index → resolve → passes
 
 ### 10. Queries and documents (`internal/ir/queryplan`, `internal/doc/queryexec`, `internal/ir/docplan`)
 
-- **QVTS:** a document table, a `-run-query`, a REPL `%run-query` and the `RunDocumentQuery` RPC all run the same thing — a calc def over the non-normative `DocumentQueries` library, named or written inline as the body of one (`-run-inline-query`, `%run-query inline`, the request's `inline_query` under the `inline_document_query` capability) (`internal/workspace/libs/stdlib/OpenSysML Libraries/DocumentQueries.sysml`), OpenSysML's implementation of QVTS (Query, View, Transformation for SysML v2; [the guide](../guide/qvts.md))
+- **QVTS:** a document table, a `-run-query`, a REPL `%run-query` and the `RunDocumentQuery` RPC all run the same thing — a calc def over the non-normative `DocumentQueries` library, named or written inline as the body of one (`-run-inline-query`, `%run-query inline`, the request's `inline_query` under the `inline_document_query` capability) (`OpenSysML Libraries/DocumentQueries.sysml`), OpenSysML's implementation of QVTS (Query, View, Transformation for SysML v2; [the guide](../guide/qvts.md))
 - **Plan:** `queryplan` compiles the calc def once into an immutable plan of `Operation`s — the library's calc defs bound by name, the expressions between them as parameters, literals, columns and lambdas; a document's plan (`docplan`) holds its tables' query plans beside its sections and prose
 - **Outcome:** `queryexec` runs a plan step by step. A step answers a value — an empty collection is a value — or fails as a *path error* (the model lacks the name or feature asked for; the record carries the frontier it stopped at: the element reached, its members, features, kinds and nearest names) or a *model error* (the model breaks a constraint the step relies on — an ambiguous name, a multiplicity, a type, a unit, a duplicate key; the record carries the finding). One failing element fails a fan-out and every failing element is kept; only `Project` and `WhereFeature` may `tolerate`. The CLI exits 2 and writes the record at `checks[].outcome` under `-json`, the REPL prints it, the service fails the call with a `QueryOutcome` detail bounded for the wire — at most eight failures or findings and eight entries per frontier list, each with its whole count ([design note](design/query-outcomes.md))
 - **Oracle:** the worked examples under `examples/qvts` record every command's output and exit status under `examples/qvts/expected`, and `tests/qvts` pins the recordings against the guide. The architecture self-model ([`examples/self-model`](../../examples/self-model/README.md)) models this path in `queries.sysml` and its own document's tables are such queries
@@ -441,6 +444,7 @@ Parse + model all behavioral bodies with unified fallback grammar:
 - `eval.go` — Expression evaluation (binary/unary operators, literals, feature references, qualified names, type coercion)
 - Lowering to execution IR lives in `internal/ir/lower/` (`ToActionGraph`, `ToStateGraph`)
 - Graph-local record identity (`NodeID`, `StateID`, …, `Origin`, `GraphID`) is declared in `internal/ir/program/`, which reads no syntax; `lower` assigns it
+- The closed form of a lowered graph (`ActionGraph.Closed`, `StateGraph.Closed`) is tables in `internal/ir/bir/`, which imports no other package of the module; its [canonical form](design/behavior-ir-schema.md) is what `GraphID` digests
 
 **Testing:**
 - **Golden ASTs**: `tests/parser/testdata/parse/` — count in [the measured counts](../project/spec-compliance.md)
@@ -501,8 +505,11 @@ Parse + model all behavioral bodies with unified fallback grammar:
 
 **Lifecycle:**
 - `initialize` — Advertise server capabilities, record the session's folders
-- `initialized` — Scan those folders and index every `.sysml`/`.kerml` file they
-  hold, so cross-file names resolve without the editor opening each file
+- `initialized` — Register `workspace/didChangeWatchedFiles` for the model sources,
+  archives and `.project.json` when the client accepts dynamic registration and
+  does not advertise `openSysmlWatchesFiles` (watching them itself), then
+  scan the folders and index every `.sysml`/`.kerml` file they hold, so cross-file
+  names resolve without the editor opening each file
 - `shutdown` / `exit` — Graceful termination
 
 **Document Synchronization:**
@@ -635,6 +642,7 @@ See [the guide](../guide/) for VS Code configuration.
 - `%constraint <name>` — Evaluate constraint, check assert/assume satisfaction
 - `%requirement <name>` — Evaluate requirement, validate subject/require/actor conditions
 - `%satisfy [name]` — Evaluate satisfaction assertions, with the requirement's subject bound to the object `by` names
+- `%eval-all [name]` — Evaluate every attribute value the model states, under each definition and namespace-level usage holding it
 - `%schedule [policy]` — Show or set the policy the next run resolves its choice points under (`reverse`, `declared`, `seed:<n>`, `replay:<file>`); `explore` is refused, since a debugging session steps one run
 
 **Action debugging:**
@@ -700,7 +708,7 @@ See [the guide](../guide/) for VS Code configuration.
 
 | Component | Status |
 |-----------|--------|
-| Lexer/Parser (structural + behavioral) | ✅ Operational (112/112 stdlib clean - see [conformance gate](../../internal/workspace/libs/stdlib_conformance_test.go)) |
+| Lexer/Parser (structural + behavioral) | ✅ Operational (116/116 stdlib clean - see [conformance gate](../../internal/workspace/libs/stdlib_conformance_test.go)) |
 | Symbol resolution & type system | ✅ Complete |
 | Validation passes (syntax → constraints) | ✅ Complete |
 | Expression evaluator & instance model (Tiers 1-3) | ✅ Complete |
@@ -714,7 +722,7 @@ See [the guide](../guide/) for VS Code configuration.
 | Standard library bundling | ✅ Complete |
 | LSP server implementation | ✅ Complete |
 
-**Parser coverage:** 112/112 bundled library files parse cleanly — the 94 official SysML v2 standard library files and the 18 non-normative OpenSysML extensions: `OpenSysML Libraries/AnalysisRecords.sysml`, `DiagramLayout.sysml`, `DocumentQueries.sysml`, `IdentityMetadata.sysml`, `MOSA.sysml`, `MigrationMetadata.sysml`, `NPR7123.sysml`, `OOSEM.sysml`, `OpenSysMLMathFunctions.kerml`, `OpenSysMLRenderings.sysml`, `QVTS.sysml`, `RandomFunctions.kerml`, `Simulation.sysml`, `StateActivity.kerml`, `StateMachines.sysml`, `StateSpaceIntegration.sysml`, `Stochastic.sysml` and `SysMLValidation.sysml`. The extensions are maintained upstream at [Open-MBEE/OpenSysML-Extensions-Library](https://github.com/Open-MBEE/OpenSysML-Extensions-Library) and vendored here pinned by `scripts/extension-libraries-pin.sh`; `engine-contract.json` beside them records the names the engine binds. Conformance verified by [stdlib_conformance_test.go](../../internal/workspace/libs/stdlib_conformance_test.go). Grammar reference available at [OMG Xtext grammar](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/tree/master/org.omg.kerml.xtext/src/org/omg/kerml/xtext).
+**Parser coverage:** 116/116 bundled library files parse cleanly — the 94 official SysML v2 standard library files and the 22 non-normative OpenSysML extensions: `OpenSysML Libraries/AnalysisRecords.sysml`, `DiagramLayout.sysml`, `DocumentQueries.sysml`, `HDBK1009.sysml`, `IdentityMetadata.sysml`, `MOSA.sysml`, `MigrationMetadata.sysml`, `NASASTD7009.sysml`, `NPR7120.sysml`, `NPR7123.sysml`, `NPR7150.sysml`, `OOSEM.sysml`, `OpenSysMLMathFunctions.kerml`, `OpenSysMLRenderings.sysml`, `QVTSView.sysml`, `RandomFunctions.kerml`, `Simulation.sysml`, `StateActivity.kerml`, `StateMachines.sysml`, `StateSpaceIntegration.sysml`, `Stochastic.sysml` and `SysMLValidation.sysml`. The extensions are maintained upstream at [Open-MBEE/OpenSysML-Extensions-Library](https://github.com/Open-MBEE/OpenSysML-Extensions-Library) and bundled here from its Go module at the version `go.mod` requires; its `engine-contract.json` records the names the engine binds. Conformance verified by [stdlib_conformance_test.go](../../internal/workspace/libs/stdlib_conformance_test.go). Grammar reference available at [OMG Xtext grammar](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/tree/master/org.omg.kerml.xtext/src/org/omg/kerml/xtext).
 
 ---
 
@@ -727,8 +735,8 @@ New grammar features require a **four-layer test contract** to ensure correctnes
 #### 1. Conformance Gate
 - **Purpose:** Ensure stdlib continues to parse cleanly
 - **Location:** `internal/workspace/libs/stdlib_conformance_test.go`
-- **Test:** `TestStdlibConformance` loads all 112 bundled library files
-- **Acceptance:** 112/112 files parse without errors
+- **Test:** `TestStdlibConformance` loads all 116 bundled library files
+- **Acceptance:** 116/116 files parse without errors
 - **Allowlist:** `testdata/stdlib_known_failures.txt` (currently empty)
 - **Failure mode:** Regression breaks previously-working stdlib files
 
@@ -889,13 +897,13 @@ Every behavioral feature must have:
 - Status: ✅ Faithful / ⚠️ Approximate / ❌ Not Yet Implemented / ⛔ Deliberate Divergence / 🚧 Known Failure
 
 <!-- doc-counts:begin refereed-figures -->
-**Measured against the pinned reference** (`PILOT_TAG=2026-09.1`, artifact `0.63.1`). Every number below is generated by `make docs-counts` from the committed baselines and gated; none of them is typed in by hand.
+**Measured against the pinned reference** (`PILOT_TAG=2026-10`, artifact `0.64.0`). Every number below is generated by `make docs-counts` from the committed baselines and gated; none of them is typed in by hand.
 
-- **Corpus agreement:** 542 of 939 files agree diagnostic-by-diagnostic; 127 diagnostics are ours alone and 2454 the reference's alone, and the first number must be read by root: the aggregate includes candidate conformance differences, intentional execution-scope warnings on reference corpora and diagnostics from our own examples ([differential](../project/pilot-differential.md), `go run -C tools ./cmd/pilot-diff`).
+- **Corpus agreement:** 556 of 956 files agree diagnostic-by-diagnostic; 148 diagnostics are ours alone and 2474 the reference's alone, and the first number must be read by root: the aggregate includes candidate conformance differences, intentional execution-scope warnings on reference corpora and diagnostics from our own examples ([differential](../project/pilot-differential.md), `go run -C tools ./cmd/pilot-diff`).
 - **Declared-diagnostic silence:** of the 514 declared `errors` rows in the reference's own Xpect suites, we report nothing for 0. 247 we report word-for-word; 248 wording-only and 7 location-only differences are agreement in substance and are not counted as gaps; 0 more we report as a warning and 2 elsewhere in the file ([Xpect oracle](../project/pilot-xpect.md), `go run -C tools ./cmd/pilot-xpect`).
 - **Scope agreement:** 230 of 230 declared scope assertions match exactly (same source).
-- **Permissiveness gaps:** of 356 invalid models we wrote ourselves, the reference rejects 2 that we accept by default, and 344 both reject; 2 further cases agree only when we are asked strictly. We authored every one of these cases ourselves, so the denominator measures the reach of our own corpus and not our conformance; agreement reached only under an opt-in strict mode is weaker evidence than agreement by default ([rejection oracle](../project/pilot-rejection.md), `go run -C tools ./cmd/pilot-reject`).
-- **Declared errata:** the registry declares 13 defect(s) in the published reference material — 6 with a specification-derived correction, 7 documented without one, since no intended reading can be inferred ([OMG issues](../project/omg-issues.md), `tools/oracle/errata`). Every figure above is as published and stays the conformance statement; running the same oracles over the corrected text instead reports 543 of 939 files agreeing, 126 diagnostics ours alone and 2454 the reference's alone, 0 declared rows we are silent on, and 0 of 356 authored cases the reference alone rejects. The corrected figures are diagnostic only: an erratum never reclassifies a divergence category, and the published corpus is never edited.
+- **Permissiveness gaps:** of 366 invalid models we wrote ourselves, the reference rejects 2 that we accept by default, and 348 both reject; 2 further cases agree only when we are asked strictly. We authored every one of these cases ourselves, so the denominator measures the reach of our own corpus and not our conformance; agreement reached only under an opt-in strict mode is weaker evidence than agreement by default ([rejection oracle](../project/pilot-rejection.md), `go run -C tools ./cmd/pilot-reject`).
+- **Declared errata:** the registry declares 13 defect(s) in the published reference material — 6 with a specification-derived correction, 7 documented without one, since no intended reading can be inferred ([OMG issues](../project/omg-issues.md), `tools/oracle/errata`). Every figure above is as published and stays the conformance statement; running the same oracles over the corrected text instead reports 557 of 956 files agreeing, 147 diagnostics ours alone and 2474 the reference's alone, 0 declared rows we are silent on, and 0 of 366 authored cases the reference alone rejects. The corrected figures are diagnostic only: an erratum never reclassifies a divergence category, and the published corpus is never edited.
 - **Self-assessed surface:** the action, state-machine and classifier-behavior rows have no external referee at all — the four refereed figures above cannot see them, because the pinned artifact evaluates expressions but executes neither actions nor state machines. [Spec compliance](../project/spec-compliance.md) counts them.
 
 What these numbers cannot show: the OMG corpora are demonstrations rather than an official conformance suite; the differential is one-directional, comparing the diagnostics the two implementations report on the same files; the Xpect suites are the pilot authors' test intent rather than a certification oracle; and none of these is a percentage of the specification — no global compliance figure is claimed anywhere.
@@ -941,8 +949,8 @@ See [CONTRIBUTING.md](../../CONTRIBUTING.md) for full contribution guidelines.
 
 ## References
 
-- **OMG SysML v2.1 Beta 1 Spec:** [https://www.omg.org/spec/SysML/2.0](https://www.omg.org/spec/SysML/2.0) (2026-09.1 release)
-- **Pilot Implementation:** [SysML-v2-Pilot-Implementation 2026-09.1](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/releases/tag/2026-09.1)
+- **OMG SysML v2.1 Beta 1 Spec:** [https://www.omg.org/spec/SysML/2.0](https://www.omg.org/spec/SysML/2.0) (2026-10 release)
+- **Pilot Implementation:** [SysML-v2-Pilot-Implementation 2026-10](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/releases/tag/2026-10)
 - **Pilot Xtext Grammar:** `SysML.xtext` + `KerMLExpressions` (OMG reference implementation)
 - **Metamodel:** OMG SysML v2 metamodel (semantic foundation)
 - **Precedents:** gopls (Go LSP), rust-analyzer (Rust LSP), IPython/Jupyter (REPL design)

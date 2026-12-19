@@ -1,6 +1,7 @@
 package markup
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -31,7 +32,7 @@ var markdown = goldmark.New(goldmark.WithParserOptions(
 ))
 
 // Parse implements Parser.
-func (Markdown) Parse(body string) ([]Block, error) {
+func (Markdown) Parse(_ context.Context, body string) ([]Block, error) {
 	source := []byte(body)
 	root := markdown.Parser().Parse(text.NewReader(source))
 	m := &markdownMapper{body: body, source: source}
@@ -196,14 +197,15 @@ func (m *markdownMapper) inline(node gmast.Node, style Style) ([]Run, error) {
 			return nil, err
 		}
 		destination := string(n.Destination)
-		span := m.inlineSpan(n)
+		span, written := m.linkSpans(n)
 		if target, ok := strings.CutPrefix(destination, RefScheme); ok {
+			target, _ = ReadDestination(target)
 			if feature, isValue := strings.CutPrefix(target, ValuePrefix); isValue {
-				return []Run{{Kind: RunValue, Text: label, Destination: feature, Span: span}}, nil
+				return []Run{{Kind: RunValue, Text: label, Destination: feature, Span: span, Written: written}}, nil
 			}
-			return []Run{{Kind: RunRef, Text: label, Destination: target, Span: span}}, nil
+			return []Run{{Kind: RunRef, Text: label, Destination: target, Span: span, Written: written}}, nil
 		}
-		return []Run{{Kind: RunLink, Text: label, Destination: destination, Span: span}}, nil
+		return []Run{{Kind: RunLink, Text: label, Destination: destination, Span: span, Written: written}}, nil
 	case *gmast.AutoLink:
 		if style != StylePlain {
 			return nil, m.refuse("link inside emphasis", m.inlineSpan(n))
@@ -356,8 +358,15 @@ func (m *markdownMapper) inlineSpan(node gmast.Node) Span {
 }
 
 // linkSpan is the byte range of a link or image from its opening bracket to
-// the parenthesis closing its destination.
+// the parenthesis closing it.
 func (m *markdownMapper) linkSpan(node gmast.Node) Span {
+	span, _ := m.linkSpans(node)
+	return span
+}
+
+// linkSpans is linkSpan and where the link writes its destination; a link that is
+// not written inline spans its label alone.
+func (m *markdownMapper) linkSpans(node gmast.Node) (span, written Span) {
 	from := 0
 	if prev := node.PreviousSibling(); prev != nil {
 		from = m.inlineSpan(prev).Stop
@@ -368,7 +377,7 @@ func (m *markdownMapper) linkSpan(node gmast.Node) Span {
 	}
 	start := strings.IndexByte(m.body[from:], '[')
 	if start < 0 {
-		return Span{from, from}
+		return Span{from, from}, Span{}
 	}
 	start += from
 	if node.Kind() == gmast.KindImage && start > 0 && m.body[start-1] == '!' {
@@ -378,22 +387,146 @@ func (m *markdownMapper) linkSpan(node gmast.Node) Span {
 	if label := m.descendantSpan(node); label.Stop > stop {
 		stop = label.Stop
 	}
-	depth := 0
-	for stop < len(m.body) {
-		switch m.body[stop] {
+	for ; stop+1 < len(m.body); stop++ {
+		if m.body[stop] == '\\' {
+			stop++
+			continue
+		}
+		if m.body[stop] == ']' && m.body[stop+1] == '(' {
+			if written, end, ok := inlineDestination(m.body, stop+2); ok {
+				return Span{start, end}, written
+			}
+			break
+		}
+	}
+	return Span{start, stop}, Span{}
+}
+
+// inlineDestination reads an inline link from after its opening parenthesis (CommonMark
+// 0.31 §6.3): where its destination is written, inside any angle brackets, and its end.
+func inlineDestination(body string, at int) (written Span, end int, ok bool) {
+	at = skipLinkSpace(body, at)
+	if at < len(body) && body[at] == '<' {
+		if written, at, ok = bracketedDestination(body, at); !ok {
+			return Span{}, 0, false
+		}
+	} else {
+		written, at = bareDestination(body, at)
+	}
+	at = skipLinkTitle(body, skipLinkSpace(body, at))
+	if at >= len(body) || body[at] != ')' {
+		return Span{}, 0, false
+	}
+	return written, at + 1, true
+}
+
+// bracketedDestination reads a destination in angle brackets from its opening one: what
+// is written between them and the offset after the closing one, which one line must hold.
+func bracketedDestination(body string, at int) (written Span, after int, ok bool) {
+	written.Start = at + 1
+	for at++; at < len(body) && body[at] != '>'; at++ {
+		if body[at] == '\n' {
+			return Span{}, 0, false
+		}
+		if body[at] == '\\' {
+			at++
+		}
+	}
+	if at >= len(body) {
+		return Span{}, 0, false
+	}
+	written.Stop = at
+	return written, at + 1, true
+}
+
+// bareDestination reads a destination written without angle brackets: it runs to the
+// first space or control character, or the parenthesis that closes the link.
+func bareDestination(body string, at int) (written Span, after int) {
+	written.Start = at
+	for depth := 0; at < len(body) && body[at] > ' ' && (body[at] != ')' || depth > 0); at++ {
+		switch body[at] {
 		case '(':
 			depth++
 		case ')':
 			depth--
-			if depth == 0 {
-				return Span{start, stop + 1}
-			}
 		case '\\':
-			stop++
+			at++
 		}
-		stop++
 	}
-	return Span{start, len(m.body)}
+	written.Stop = min(at, len(body))
+	return written, at
+}
+
+// skipLinkTitle is the offset after a link title at at and the space following it, at
+// itself when no title is written there.
+func skipLinkTitle(body string, at int) int {
+	if at >= len(body) || strings.IndexByte(`"'(`, body[at]) < 0 {
+		return at
+	}
+	closing := body[at]
+	if closing == '(' {
+		closing = ')'
+	}
+	for at++; at < len(body) && body[at] != closing; at++ {
+		if body[at] == '\\' {
+			at++
+		}
+	}
+	return skipLinkSpace(body, at+1)
+}
+
+func skipLinkSpace(body string, at int) int {
+	for at < len(body) && strings.IndexByte(" \t\n", body[at]) >= 0 {
+		at++
+	}
+	return at
+}
+
+// destinationEscapes are the characters a model link's destination writes after a
+// backslash and reads without it; every other backslash pair is the target's own.
+const destinationEscapes = "<>()"
+
+// WriteDestination is a model link's destination as ReadDestination reads it back: bare
+// when it can be, else between angle brackets, which angle says are already written.
+func WriteDestination(destination string, angle bool) string {
+	if !angle && !strings.ContainsAny(destination, destinationEscapes+" \t") {
+		return destination
+	}
+	var b strings.Builder
+	for i := 0; i < len(destination); i++ {
+		switch destination[i] {
+		case '<', '>':
+			b.WriteByte('\\')
+		case '\\':
+			if i+1 < len(destination) {
+				b.WriteByte('\\')
+				i++
+			}
+		}
+		b.WriteByte(destination[i])
+	}
+	if angle {
+		return b.String()
+	}
+	return "<" + b.String() + ">"
+}
+
+// ReadDestination is the model target a link's written destination spells, with for
+// each of its bytes, and for its end, the offset in written it is read from.
+func ReadDestination(written string) (destination string, at []int) {
+	var b strings.Builder
+	for i := 0; i < len(written); i++ {
+		if written[i] == '\\' && i+1 < len(written) {
+			if strings.IndexByte(destinationEscapes, written[i+1]) < 0 {
+				at = append(at, i)
+				b.WriteByte(written[i])
+			}
+			i++
+		}
+		at = append(at, i)
+		b.WriteByte(written[i])
+	}
+	return b.String(), append(at, len(written))
 }
 
 // unsupported refuses a node by the construct it is.

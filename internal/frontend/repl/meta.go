@@ -18,6 +18,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -33,12 +34,13 @@ const (
 	requirementCommand = "%requirement"
 	depthOption        = "depth="
 	compartmentsOption = "compartments="
+	rolesOption        = "roles="
 )
 
 // renderUsage is how %render is written: a view, the form to write it in, text
 // when none is named, then a palette, style and port display the form draws.
 const (
-	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [show=<elements>] [depth=<levels>] [link=<template>]"
+	renderUsage    = "usage: %render <name> [text|mermaid|markdown|dot|plantuml|d2|drawio|csv|tsv] [palette] [pilot|cameo] [minimal|full] [splines|ortho|polyline] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]"
 	renderRunUsage = "usage: %render-run <timeline|sequence> [text|mermaid|plantuml|svg|svg-animated|dot] [link=<template>] [limit=<count>]"
 )
 
@@ -140,6 +142,8 @@ const (
 	cmdAnalysis       = "%analysis"
 	cmdRecord         = "%record"
 	cmdImport         = "%import"
+	cmdImportDiagram  = "%import-diagram"
+	cmdRefactor       = "%refactor"
 	cmdInvoke         = "%invoke"
 	cmdSweep          = "%sweep"
 	cmdSamples        = "%samples"
@@ -172,14 +176,18 @@ const (
 	// Reads prints or inspects: the session, the model, the library, a run's
 	// state, what a command would do. Nothing changes.
 	Reads Effect = iota + 1
-	// Shapes changes the session itself: its model, its settings, the
-	// repository it addresses. Nothing outside the session changes.
+	// Shapes changes the session itself: its model and its settings. Nothing
+	// outside the session changes.
 	Shapes
 	// Writes writes beyond the session: a file, the repository.
 	Writes
 	// Executes runs the model: instantiation, evaluation, invocation,
 	// behaviors, analyses, solving, debugging.
 	Executes
+	// Redirects names the server the repository commands address, which the
+	// bearer token the environment holds follows: the right of whoever holds
+	// that token, not of a caller the host serves the prompt to.
+	Redirects
 )
 
 // metaCommand is one prompt command. The table below is what the help text,
@@ -230,7 +238,7 @@ var metaCommandTable = []metaCommand{
 	{name: "%quit", effect: Reads, group: groupSession, desc: "exit the REPL (also %exit)"},
 	{name: "%exit", effect: Reads, group: groupSession, desc: "exit the REPL", alias: true},
 
-	{name: "%repo", effect: Shapes, group: groupRepository, args: "[<base path>]", desc: "show or set the base URL of the SysML v2 API server the repository commands address, seeded from FLEXO_SYSMLV2_URL; a bearer token, when the server wants one, is read from FLEXO_INTEROP_TOKEN", linked: repositoryLinked},
+	{name: "%repo", effect: Redirects, group: groupRepository, args: "[<base path>]", desc: "show or set the base URL of the SysML v2 API server the repository commands address, seeded from FLEXO_SYSMLV2_URL; a bearer token, when the server wants one, is read from FLEXO_INTEROP_TOKEN", linked: repositoryLinked},
 	{name: "%projects", effect: Reads, group: groupRepository, desc: "list the repository's projects, name and id", linked: repositoryLinked},
 	{name: "%publish", effect: Writes, group: groupRepository, args: "[-d] [--project=<project name>] [--branch=<branch name>] <name>", desc: "publish the elements rooted in <name> to the repository: a new project named after it (or --project) when none is, else a new commit on the branch holding what changed; -d includes the derived properties", linked: repositoryLinked},
 
@@ -238,7 +246,7 @@ var metaCommandTable = []metaCommand{
 	{name: "%trace", effect: Shapes, group: groupSettings, args: "[on|off|record]", desc: "show or set execution tracing (evaluation, calc, action and state steps); record keeps the trace for %render-run without printing it"},
 	{name: "%strict", effect: Shapes, group: groupSettings, args: "[on|off]", desc: "show or set strict conformance: report notation no SysML v2 production admits as an error"},
 	{name: "%explain-code", effect: Reads, group: groupSettings, args: "[<code>...]", desc: "explain a diagnostic code — what it means, how to resolve it and the clause or constraint behind it — or, bare, list every code with a one-line summary"},
-	{name: "%lint", effect: Shapes, group: groupSettings, args: "[<code> on|off]", desc: "list the lints — warnings about models the specification accepts — each on or off, or switch one by its code: undeclared-signal, deferred-keeper-unmarked, rounded-real-literal (opt-in, off by default)"},
+	{name: "%lint", effect: Shapes, group: groupSettings, args: "[<code> on|off]", desc: "list the lints — warnings about models the specification accepts — each on or off, or switch one by its code: undeclared-signal, deferred-keeper-unmarked, and the opt-in ones, off by default: rounded-real-literal, unused-definition, missing-doc, naming-convention, empty-enum, untyped-usage, unused-parameter, redefinition-outside-inheritance or unit-precedence"},
 	{name: "%schedule", effect: Shapes, group: groupSettings, args: "[<policy>]", desc: "show or set the scheduling policy runs started from here on resolve choice points under: declared, reverse or seed:<n>"},
 	{name: "%seed", effect: Shapes, group: groupSettings, args: "[<n>|off]", desc: "show or set the seed runs started from here on draw their modeled randomness from — Probability-weighted decisions, RandomFunctions — whatever the schedule; off leaves it to the schedule's seed:<n>"},
 	{name: "%draws", effect: Shapes, group: groupSettings, args: "[<policy>]", desc: "show or set how runs started from here on resolve RandomFunctions draws: random (from the seed), min, max or average of each call's distribution; min, max and average need no seed"},
@@ -262,7 +270,7 @@ var metaCommandTable = []metaCommand{
 	{name: "%builtins", effect: Reads, group: groupLibrary, desc: "list the library functions this build implements directly"},
 	{name: "%view", effect: Reads, group: groupLibrary, args: argName, desc: "show what a view exposes, and the views nested in it"},
 	{name: "%graphs", effect: Reads, group: groupLibrary, args: argName, desc: "export the lowered graph of an action or state machine, and of every behavior it performs, as the canonical graphs:1 JSON an external engine is sent"},
-	{name: "%render", effect: Reads, group: groupLibrary, args: "<name> [form [palette] [style] [ports] [lines] [verdicts] [compartments=<folding>] [show=<elements>] [depth=<levels>] [link=<template>]]", desc: "render a view as the rendering it states — as text, as a Mermaid diagram, a Markdown table or relationship matrix, or as Graphviz DOT, PlantUML or D2, filled from a named palette, drawn in a style (pilot or cameo) with its lines routed as splines, ortho or polyline, overlaid with verdicts, a tree's owned members folded into compartment rows as compartments= says (positioned, most or ports), limited to the elements show= names and the depth= levels, and optionally linking elements to their source with a link template"},
+	{name: "%render", effect: Reads, group: groupLibrary, args: "<name> [form [palette] [style] [ports] [lines] [verdicts] [compartments=<folding>] [roles=<drawing>] [show=<elements>] [depth=<levels>] [link=<template>]]", desc: "render a view as the rendering it states — as text, as a Mermaid diagram, a Markdown table or relationship matrix, or as Graphviz DOT, PlantUML or D2, filled from a named palette, drawn in a style (pilot or cameo) with its lines routed as splines, ortho or polyline, overlaid with verdicts, a tree's owned members folded into compartment rows as compartments= says (positioned, most or ports), limited to the elements show= names and the depth= levels, and optionally linking elements to their source with a link template"},
 	{name: "%viz", effect: Reads, group: groupLibrary, args: "[--view=<VIEW>] [--style=<STYLE>...] [form] <name> [<name>...]", desc: "draw the named elements on demand, with no view declared, as the pilot kernel's %viz does: VIEW is DEFAULT, TREE, INTERCONNECTION, STATE, ACTION, SEQUENCE, MIXED or CASE in any letter case, DEFAULT (the view when none is named) choosing the kind from what the names resolve to; each --style is a direction (TB, LR, RL, BT), a drawing style (pilot or cameo), a palette, a port display, or a pilot style that is accepted and noted as not drawn; the form is any %render form, text when none is named"},
 
 	{name: "%instantiate", effect: Executes, group: groupRuntime, args: argName, desc: "create an instance of a part def"},
@@ -277,6 +285,8 @@ var metaCommandTable = []metaCommand{
 	{name: cmdAnalysis, effect: Executes, group: groupBehavioral, args: argInvocation, desc: "run an analysis case and report its outputs and the verdict of its objective; arguments bind its inputs and an object is its subject"},
 	{name: cmdRecord, effect: Executes, group: groupBehavioral, args: "<name>[(<args>)] [<object>] [into <package>]", desc: "run an analysis case as %analysis does and record the run into the model as AnalysisRecords elements, into the package named or a Records package beside the case's"},
 	{name: cmdImport, effect: Shapes, group: groupBehavioral, args: "<file> [map <file>] [format csv|tsv|json|jsonl] [dry-run]", desc: "set feature values from a CSV, TSV, JSON or JSON Lines file, one row per element: an element column names it and each other column a feature, `mass [kg]` with its unit; a feature the element inherits is redefined in its body, and a value the model refuses imports nothing"},
+	{name: cmdImportDiagram, effect: Shapes, group: groupBehavioral, args: "<file> [view <name>] [inline] [dry-run]", desc: "write the edits of a draw.io file back into the model: a file `%render <view> drawio` wrote and draw.io edited, whose moved, resized, restyled, rerouted and renamed cells become the view's layout metadata and the elements' names; `view` picks the page of a file with several, `inline` puts each placement on its element, and `dry-run` lists the edits and leaves the model as it was"},
+	{name: cmdRefactor, effect: Shapes, group: groupBehavioral, args: "rename <element> <name> | extract <usage> [as <name>] | inline <definition> [dry-run]", desc: "rewrite the model by one refactoring and show what changed: `rename` an element and every reference to it; `extract` a usage into a definition of its kind that carries its types and body, followed by the usage defined by it, named `as` given or as the usage with its initial in upper case; `inline` a definition into the one usage it defines, the inverse; each is refused when a reference would no longer reach what it does, and `dry-run` shows the change and leaves the model as it was", linked: refactorLinked},
 	{name: cmdSweep, effect: Executes, group: groupBehavioral, args: "<name>[(<args>)] [<object>] <p>=<from>..<to>[:<step>]...", desc: "run an analysis case or calc once per value of each range, one run per row of the cartesian product, and print the table"},
 	{name: cmdSamples, effect: Executes, group: groupBehavioral, args: "<n> <seed> <name>[(<args>)] [<object>] <p>=<from>..<to>...", desc: "run an analysis case or calc over <n> values drawn uniformly from each range with the given seed, and print the table"},
 	{name: cmdRuns, effect: Executes, group: groupBehavioral, args: "<n> [<seed>] <action> [<observable>...]", desc: "run an action <n> times, each run's modeled randomness seeded from the given seed — left out under %draws min, max or average — and print the table of the observables with each one's distribution"},
@@ -286,7 +296,8 @@ var metaCommandTable = []metaCommand{
 	{name: constraintCommand, effect: Executes, group: groupBehavioral, args: argInvocation, desc: "evaluate a constraint definition, with arguments for its parameters and an object as its subject"},
 	{name: requirementCommand, effect: Executes, group: groupBehavioral, args: argInvocation, desc: "evaluate a requirement definition, with arguments for its parameters and an object as its subject"},
 	{name: "%satisfy", effect: Executes, group: groupBehavioral, args: "[name]", desc: "evaluate the satisfaction assertions of the model, or of one element"},
-	{name: "%validate", effect: Executes, group: groupBehavioral, args: "<object>", desc: "check every assertion about an object and the objects it holds: the asserted constraints of their types, the requirements they carry and the satisfactions they are subject of; an object is named, #<id>, or a path such as car.engine"},
+	{name: "%eval-all", effect: Executes, group: groupBehavioral, args: "[name]", desc: "evaluate every attribute value the model states, under each definition and usage holding it, or those under one element; a value whose inputs nothing binds is reported undetermined"},
+	{name: "%validate", effect: Executes, group: groupBehavioral, args: "<object>", desc: "check every assertion about an object and the objects it holds: the asserted constraints of their types, the requirements they carry and the satisfactions they are subject of; an object is named, #<id>, or a path such as car.engine, and a usage no object is held under is instantiated first"},
 	{name: "%check", effect: Executes, group: groupBehavioral, args: argName, desc: "ask an SMT solver whether a constraint, requirement or satisfaction can be satisfied (experimental)"},
 	{name: "%explain", effect: Executes, group: groupBehavioral, args: argName, desc: "ask an SMT solver which conditions of an unsatisfiable element conflict (experimental)"},
 	{name: "%solve", effect: Executes, group: groupBehavioral, args: argName, desc: "ask an SMT solver for values satisfying an element, keeping what is already fixed (experimental)"},
@@ -388,7 +399,27 @@ func (s *Session) RunMeta(line string) (out []string, quit bool, err error) {
 	return append(s.drainTrace(), out...), quit, err
 }
 
+// RunCommand is RunMeta for a caller that reports whether the command ran: one
+// answered with its usage fails with a *UsageError holding the answer's lines.
+func (s *Session) RunCommand(line string) (out []string, quit bool, err error) {
+	defer s.enter()()
+	out, quit, err = s.runMeta(line)
+	out = append(s.drainTrace(), out...)
+	if err == nil && s.usageAnswered {
+		return nil, quit, &UsageError{Lines: out}
+	}
+	return out, quit, err
+}
+
+// usage answers the running command with its usage instead of running it. An
+// answer that reports an error beside its usage is not one: it fails as an error.
+func (s *Session) usage(lines ...string) []string {
+	s.usageAnswered = true
+	return lines
+}
+
 func (s *Session) runMeta(line string) (out []string, quit bool, err error) {
+	s.usageAnswered = false
 	fields := parseArgs(strings.TrimSpace(line))
 	if len(fields) == 0 {
 		return nil, false, nil
@@ -450,7 +481,7 @@ func (s *Session) metaSessionCommand(fields []string, line string) (metaResult, 
 			return metaOut(nil, false, perr), true
 		}
 		if len(paths) == 0 {
-			return metaOut([]string{usageLoadPath}, false, nil), true
+			return metaOut(s.usage(usageLoadPath), false, nil), true
 		}
 		lines, lerr := s.loadPaths(paths, opts)
 		if lerr != nil {
@@ -458,16 +489,22 @@ func (s *Session) metaSessionCommand(fields []string, line string) (metaResult, 
 		}
 		return metaOut(lines, false, nil), true
 	case "%print":
+		if len(fields) > 2 {
+			return metaOut(s.usage("usage: %print [name]"), false, nil), true
+		}
 		if len(fields) < 2 {
 			return metaOut(s.doPrint("")), true
 		}
 		return metaOut(s.doPrint(fields[1])), true
 	case "%save":
-		if len(fields) < 2 {
-			return metaOut([]string{"usage: %save <file.sysml|file.ttl|file.json>"}, false, nil), true
+		if len(fields) != 2 {
+			return metaOut(s.usage("usage: %save <file.sysml|file.ttl|file.json>"), false, nil), true
 		}
 		return metaOut(s.doSave(nameText(fields[1]))), true
 	case "%verbosity":
+		if len(fields) > 2 {
+			return metaOut(s.usage("usage: %verbosity [quiet|normal|debug]"), false, nil), true
+		}
 		if len(fields) < 2 {
 			return metaOut([]string{fmt.Sprintf("verbosity: %s", s.verbosity)}, false, nil), true
 		}
@@ -506,8 +543,8 @@ func (s *Session) metaSessionCommand(fields []string, line string) (metaResult, 
 	case "%replay":
 		return metaOut(s.doReplay(fields[1:]), false, nil), true
 	case "%search":
-		if len(fields) < 2 {
-			return metaOut([]string{"usage: %search <substring>"}, false, nil), true
+		if len(fields) != 2 {
+			return metaOut(s.usage("usage: %search <substring>"), false, nil), true
 		}
 		return metaOut(s.doSearch(nameText(fields[1]))), true
 	case "%builtins":
@@ -523,13 +560,13 @@ func (s *Session) metaSessionCommand(fields []string, line string) (metaResult, 
 func (s *Session) metaViewCommand(fields []string) (metaResult, bool) {
 	switch fields[0] {
 	case "%view":
-		if len(fields) < 2 {
-			return metaOut([]string{"usage: %view <name>"}, false, nil), true
+		if len(fields) != 2 {
+			return metaOut(s.usage("usage: %view <name>"), false, nil), true
 		}
 		return metaOut(s.doView(fields[1])), true
 	case "%graphs":
-		if len(fields) < 2 {
-			return metaOut([]string{"usage: %graphs <name>"}, false, nil), true
+		if len(fields) != 2 {
+			return metaOut(s.usage("usage: %graphs <name>"), false, nil), true
 		}
 		return metaOut(s.doGraphs(fields[1])), true
 	case "%render":
@@ -583,7 +620,7 @@ func (s *Session) doTrace(args []string) []string {
 func (s *Session) metaRender(args []string) ([]string, bool, error) {
 	name, form, opts, overlay, depth, usage := parseRenderArgs(args)
 	if usage != nil {
-		return usage, false, nil
+		return s.usage(usage...), false, nil
 	}
 	return s.doRender(name, form, opts, overlay, depth)
 }
@@ -591,7 +628,7 @@ func (s *Session) metaRender(args []string) ([]string, bool, error) {
 // renderOptionWord reports whether word is a rendering option rather than a
 // form, so the text form is understood before it.
 func renderOptionWord(word string) bool {
-	if strings.HasPrefix(word, "show=") || strings.HasPrefix(word, "link=") || strings.HasPrefix(word, depthOption) || strings.HasPrefix(word, compartmentsOption) {
+	if strings.HasPrefix(word, "show=") || strings.HasPrefix(word, "link=") || strings.HasPrefix(word, depthOption) || strings.HasPrefix(word, compartmentsOption) || strings.HasPrefix(word, rolesOption) {
 		return true
 	}
 	if o, ok := view.ParseOverlay(word); ok && o != "" {
@@ -666,6 +703,9 @@ func (r *renderArgs) read(word string) string {
 	if strings.HasPrefix(word, compartmentsOption) {
 		return r.readCompartments(strings.TrimPrefix(word, compartmentsOption))
 	}
+	if strings.HasPrefix(word, rolesOption) {
+		return r.readRoles(strings.TrimPrefix(word, rolesOption))
+	}
 	if style, ok := view.ParseDrawingStyle(word); ok {
 		return setOnce(&r.opts.Style, style)
 	}
@@ -708,6 +748,18 @@ func (r *renderArgs) readCompartments(name string) string {
 		return fmt.Sprintf("compartments= names the folding of a tree's owned members into compartment rows, %s; %s", view.CompartmentsNames(), renderUsage)
 	}
 	r.opts.Compartments = compartments
+	return ""
+}
+
+func (r *renderArgs) readRoles(name string) string {
+	if r.opts.Roles != "" {
+		return renderUsage
+	}
+	roles, ok := view.ParseRoles(name)
+	if !ok {
+		return fmt.Sprintf("roles= names how the actors and subjects of cases are drawn, %s; %s", view.RolesNames(), renderUsage)
+	}
+	r.opts.Roles = roles
 	return ""
 }
 
@@ -754,19 +806,19 @@ func (r *renderArgs) readPalette(word string) string {
 func (s *Session) metaModelCommand(fields []string, line string) (metaResult, bool) {
 	switch fields[0] {
 	case "%instantiate":
-		if len(fields) < 2 {
-			return metaOut([]string{"usage: %instantiate <name>"}, false, nil), true
+		if len(fields) != 2 {
+			return metaOut(s.usage("usage: %instantiate <name>"), false, nil), true
 		}
 		return metaOut(s.doInstantiate(fields[1])), true
 	case "%eval":
 		if len(fields) < 2 {
-			return metaOut([]string{evalUsage}, false, nil), true
+			return metaOut(s.usage(evalUsage), false, nil), true
 		}
 		tail := strings.TrimPrefix(strings.TrimSpace(line), "%eval")
 		return metaOut(s.doEvalLine(strings.TrimSpace(tail))), true
 	case "%features":
 		if len(fields) < 2 {
-			return metaOut([]string{featuresUsageLine()}, false, nil), true
+			return metaOut(s.usage(featuresUsageLine()), false, nil), true
 		}
 		listing, perr := parseFeatureListing(fields[2:])
 		if perr != nil {
@@ -775,84 +827,90 @@ func (s *Session) metaModelCommand(fields []string, line string) (metaResult, bo
 		return metaOut(s.doFeatures(fields[1], listing)), true
 	case "%metadata":
 		if len(fields) != 2 {
-			return metaOut([]string{metadataUsage}, false, nil), true
+			return metaOut(s.usage(metadataUsage), false, nil), true
 		}
 		return metaOut(s.doMetadata(fields[1])), true
 	case "%instances":
 		return metaOut(s.doInstances()), true
 	case "%calc":
 		if len(fields) < 2 {
-			return metaOut([]string{"usage: %calc <name> [args...]"}, false, nil), true
+			return metaOut(s.usage("usage: %calc <name> [args...]"), false, nil), true
 		}
 		name, argText := splitCalcArgs(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), "%calc")))
 		return metaOut(s.doCalc(name, argText)), true
 	case cmdAnalysis:
 		if len(fields) < 2 {
-			return metaOut([]string{analysisUsage}, false, nil), true
+			return metaOut(s.usage(analysisUsage), false, nil), true
 		}
 		return metaOut(s.doAnalysis(strings.TrimPrefix(strings.TrimSpace(line), cmdAnalysis))), true
 	case cmdRecord:
 		if len(fields) < 2 {
-			return metaOut([]string{recordUsage}, false, nil), true
+			return metaOut(s.usage(recordUsage), false, nil), true
 		}
 		return metaOut(s.doRecord(strings.TrimPrefix(strings.TrimSpace(line), cmdRecord))), true
 	case cmdImport:
 		return metaOut(s.doImport(strings.TrimPrefix(strings.TrimSpace(line), cmdImport))), true
+	case cmdImportDiagram:
+		return metaOut(s.doImportDiagram(strings.TrimPrefix(strings.TrimSpace(line), cmdImportDiagram))), true
+	case cmdRefactor:
+		return metaOut(s.doRefactor(strings.TrimPrefix(strings.TrimSpace(line), cmdRefactor))), true
 	case cmdSweep:
 		if len(fields) < 2 {
-			return metaOut([]string{sweepUsage}, false, nil), true
+			return metaOut(s.usage(sweepUsage), false, nil), true
 		}
 		return metaOut(s.doSweep(strings.TrimPrefix(strings.TrimSpace(line), cmdSweep))), true
 	case cmdSamples:
 		if len(fields) < 2 {
-			return metaOut([]string{samplesUsage}, false, nil), true
+			return metaOut(s.usage(samplesUsage), false, nil), true
 		}
 		return metaOut(s.doSamples(strings.TrimPrefix(strings.TrimSpace(line), cmdSamples))), true
 	case cmdRuns:
 		if len(fields) < 2 {
-			return metaOut([]string{runsUsage}, false, nil), true
+			return metaOut(s.usage(runsUsage), false, nil), true
 		}
 		return metaOut(s.doRuns(strings.TrimPrefix(strings.TrimSpace(line), cmdRuns))), true
 	case cmdRunQuery:
 		if len(fields) < 2 {
-			return metaOut([]string{runQueryUsage}, false, nil), true
+			return metaOut(s.usage(runQueryUsage), false, nil), true
 		}
 		return metaOut(s.doRunQuery(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), cmdRunQuery)))), true
 	case cmdRenderDocument:
 		if len(fields) < 2 {
-			return metaOut([]string{renderDocumentUsage}, false, nil), true
+			return metaOut(s.usage(renderDocumentUsage), false, nil), true
 		}
 		return metaOut(s.doRenderDocument(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), cmdRenderDocument)))), true
 	case constraintCommand:
 		if len(fields) < 2 {
-			return metaOut([]string{constraintUsage}, false, nil), true
+			return metaOut(s.usage(constraintUsage), false, nil), true
 		}
 		return metaOut(s.doConstraint(strings.TrimPrefix(strings.TrimSpace(line), constraintCommand))), true
 	case requirementCommand:
 		if len(fields) < 2 {
-			return metaOut([]string{requirementUsage}, false, nil), true
+			return metaOut(s.usage(requirementUsage), false, nil), true
 		}
 		return metaOut(s.doRequirement(strings.TrimPrefix(strings.TrimSpace(line), requirementCommand))), true
 	case "%satisfy":
 		return metaOut(s.doSatisfy(fields[1:])), true
+	case "%eval-all":
+		return metaOut(s.doEvalAll(fields[1:])), true
 	case "%validate":
 		if len(fields) != 2 {
-			return metaOut([]string{"usage: %validate <object>"}, false, nil), true
+			return metaOut(s.usage("usage: %validate <object>"), false, nil), true
 		}
 		return metaOut(s.doValidate(fields[1])), true
 	case "%check":
-		if len(fields) < 2 {
-			return metaOut([]string{"usage: %check <name>"}, false, nil), true
+		if len(fields) != 2 {
+			return metaOut(s.usage("usage: %check <name>"), false, nil), true
 		}
 		return metaOut(s.doCheck(fields[1])), true
 	case "%explain":
-		if len(fields) < 2 {
-			return metaOut([]string{"usage: %explain <name>"}, false, nil), true
+		if len(fields) != 2 {
+			return metaOut(s.usage("usage: %explain <name>"), false, nil), true
 		}
 		return metaOut(s.doExplain(fields[1])), true
 	case "%solve":
-		if len(fields) < 2 {
-			return metaOut([]string{"usage: %solve <name>"}, false, nil), true
+		if len(fields) != 2 {
+			return metaOut(s.usage("usage: %solve <name>"), false, nil), true
 		}
 		return metaOut(s.doSolve(fields[1])), true
 	case "%configure":
@@ -870,7 +928,7 @@ func (s *Session) metaDebugCommand(fields []string, line string) (metaResult, bo
 	switch fields[0] {
 	case "%action":
 		if len(fields) < 2 {
-			return metaOut([]string{"usage: %action <name> [<object>]"}, false, nil), true
+			return metaOut(s.usage("usage: %action <name> [<object>]"), false, nil), true
 		}
 		return metaOut(s.doAction(fields[1], fields[2:])), true
 	case "%step":
@@ -880,36 +938,36 @@ func (s *Session) metaDebugCommand(fields []string, line string) (metaResult, bo
 	case "%tokens":
 		return metaOut(s.doTokens()), true
 	case "%break":
-		if len(fields) < 2 {
-			return metaOut([]string{"usage: %break <node>"}, false, nil), true
+		if len(fields) != 2 {
+			return metaOut(s.usage("usage: %break <node>"), false, nil), true
 		}
 		return metaOut(s.doBreak(nameText(fields[1]))), true
 	case "%stop":
 		return metaOut(s.doStop()), true
 	case "%occurrence":
-		if len(fields) < 2 {
-			return metaOut([]string{"usage: %occurrence <name>"}, false, nil), true
+		if len(fields) != 2 {
+			return metaOut(s.usage("usage: %occurrence <name>"), false, nil), true
 		}
 		return metaOut(s.withTrace(s.runOccurrence(nameText(fields[1]))).Lines, false, nil), true
 	// State machine debugging
 	case "%state":
 		if len(fields) < 2 {
-			return metaOut([]string{"usage: %state <name> [<object>]"}, false, nil), true
+			return metaOut(s.usage("usage: %state <name> [<object>]"), false, nil), true
 		}
 		return metaOut(s.doStateMachine(fields[1], fields[2:])), true
 	case cmdInvoke:
 		if len(fields) < 3 {
-			return metaOut([]string{"usage: %invoke <object> <operation> [<expression> ... | <parameter>=<expression> ...]"}, false, nil), true
+			return metaOut(s.usage("usage: %invoke <object> <operation> [<expression> ... | <parameter>=<expression> ...]"), false, nil), true
 		}
 		object, operation, args := splitInvokeLine(strings.TrimPrefix(strings.TrimSpace(line), cmdInvoke))
 		return metaOut(s.doInvoke(object, operation, args)), true
 	case cmdQuery:
 		if len(fields) < 2 {
-			return metaOut([]string{queryUsage}, false, nil), true
+			return metaOut(s.usage(queryUsage), false, nil), true
 		}
 		text, asView := cutAsView(strings.TrimPrefix(strings.TrimSpace(line), cmdQuery))
 		if text == "" {
-			return metaOut([]string{queryUsage}, false, nil), true
+			return metaOut(s.usage(queryUsage), false, nil), true
 		}
 		if asView {
 			defer s.writingResultViews()()
@@ -933,9 +991,9 @@ func (s *Session) metaDebugCommand(fields []string, line string) (metaResult, bo
 		return metaOut(s.doCurrent()), true
 	case "%advance":
 		if len(fields) < 2 {
-			return metaOut([]string{"usage: %advance <time>"}, false, nil), true
+			return metaOut(s.usage("usage: %advance <time>"), false, nil), true
 		}
-		return metaOut(s.doAdvance(fields[1])), true
+		return metaOut(s.doAdvance(strings.Join(fields[1:], " "))), true
 	}
 	return metaResult{}, false
 }
@@ -965,7 +1023,7 @@ func (s *Session) doEvalLine(tail string) ([]string, bool, error) {
 	if !pinned {
 		// `in` alone is the pinned form with everything it needs left out.
 		if strings.TrimSpace(tail) == "in" {
-			return []string{evalUsage}, false, nil
+			return s.usage(evalUsage), false, nil
 		}
 		return s.doEval(tail)
 	}
@@ -973,7 +1031,7 @@ func (s *Session) doEvalLine(tail string) ([]string, bool, error) {
 	// it is the pinned form, malformed or not.
 	name, expr, ok := splitPinnedContext(rest)
 	if !ok {
-		return []string{evalUsage}, false, nil
+		return s.usage(evalUsage), false, nil
 	}
 	lines, err := s.evalIn(name, expr)
 	if err != nil {
@@ -1220,6 +1278,9 @@ func (s *Session) evalSymbol(ctx *runtime.Context, expr, fqn string, sym *symbol
 		if _, ok := inst.FeatureValues[sym.Name]; ok {
 			return heldValue(ctx, expr, inst, owner, sym)
 		}
+	} else if ev, ok, err := s.modelRead(ctx, expr); ok {
+		// A member of a definition or usage is read as that context holds it.
+		return ev, err
 	}
 	// An enumeration literal is a value even though it declares none.
 	if val, isLiteral, err := ctx.EnumerationLiteralValue(sym); isLiteral {
@@ -1234,7 +1295,8 @@ func (s *Session) evalSymbol(ctx *runtime.Context, expr, fqn string, sym *symbol
 		return declaredAnswer(ctx, expr, val, err)
 	}
 	// A valueless usage may still name a value its own features shape.
-	if _, isUsage := sym.Decl.(*ast.Usage); !isUsage && !declaresValue(sym) {
+	// So may a usage its owner's notation implies, which declares no node of its own.
+	if _, isUsage := sym.Decl.(*ast.Usage); !isUsage && !impliedUsage(sym) && !declaresValue(sym) {
 		return evaluated{}, fmt.Errorf("%q has no value to evaluate", expr)
 	}
 	// Read as the declaration is read: in its own scope, against its declared type.
@@ -1337,6 +1399,12 @@ func declaresValue(sym *symbols.Symbol) bool {
 	return ok && usage.Value != nil
 }
 
+// impliedUsage reports a usage the notation of its owner implies: a flow's end or the feature it owns.
+func impliedUsage(sym *symbols.Symbol) bool {
+	_, implied := symbols.ImpliedDeclOf(sym)
+	return implied && sym.Kind.IsFeature()
+}
+
 // exprPrefix wraps an expression as a declaration of its own, so parsing it
 // alone reports positions the typed expression explains.
 const exprPrefix = "attribute __lit__ = "
@@ -1375,7 +1443,7 @@ func (s *Session) errWithoutDeclarations(expr string) error {
 		return exprError(expr, diags[0].Message, diags[0].Span, len(exprPrefix))
 	}
 	if value != nil {
-		if ctx, err := emptyRuntime(s.budgets); err == nil {
+		if ctx, err := emptyRuntime(s.budgets, s.unitSystem); err == nil {
 			_, evalErr := ctx.Eval(value)
 			if evalErr != nil && !declarationsWouldAnswer(evalErr) {
 				return evalError(expr, evalErr, len(exprPrefix))
@@ -1451,13 +1519,16 @@ func mismatchInExpr(expr string, operand *runtime.OperandTypeError, base int) bo
 }
 
 // emptyRuntime is a context over an empty model, which answers an expression of
-// literals alone and nothing a session declares.
-func emptyRuntime(budgets runtime.Budgets) (*runtime.Context, error) {
+// literals alone and nothing a session declares, in the unit system given.
+func emptyRuntime(budgets runtime.Budgets, unitSystem semantics.UnitSystem) (*runtime.Context, error) {
 	resolver := resolve.New(libs.NewModelIndex())
 	model := runtime.NewModel(passes.NewTypedModel(resolver), resolver)
 	model.SetExpressionParser(lower.ExpressionReader(parser.ParseOneExpression, model.Resolver()))
 	ctx := runtime.NewContext(model, budgets.MaxSteps)
 	if err := ctx.SetBudgets(budgets); err != nil {
+		return nil, err
+	}
+	if err := ctx.SetUnitSystem(unitSystem); err != nil {
 		return nil, err
 	}
 	return ctx, nil
@@ -1480,8 +1551,14 @@ func (s *Session) tryEvalLiteral(expr string) (evaluated, bool, error) {
 		return evaluated{}, false, nil
 	}
 
+	// What an element reflects reads the session's declarations about it, a `featuring` or an
+	// `about` annotation of a library element included, so the empty model does not answer it.
+	if s.hasDeclarations() && reflectsOnAnElement(value) {
+		return evaluated{}, false, nil
+	}
+
 	// Use runtime context with empty model (no symbols needed for literals)
-	ctx, err := emptyRuntime(s.budgets)
+	ctx, err := emptyRuntime(s.budgets, s.unitSystem)
 	if err != nil {
 		return evaluated{}, false, nil
 	}
@@ -1506,6 +1583,22 @@ func (s *Session) tryEvalLiteral(expr string) (evaluated, bool, error) {
 	}
 
 	return answered(expr, ctx, val, formatValue(ctx, val)), true, nil
+}
+
+// reflectsOnAnElement reports whether the expression reads an element's metaobject, by
+// `x meta T` or `x.metadata`.
+func reflectsOnAnElement(expr ast.Node) bool {
+	reflects := false
+	ast.Inspect(expr, func(n ast.Node) bool {
+		switch v := n.(type) {
+		case *ast.MetadataAccessExpr:
+			reflects = true
+		case *ast.OperatorExpr:
+			reflects = reflects || v.Operator == ast.OpMeta
+		}
+		return !reflects
+	})
+	return reflects
 }
 
 // doBudget lists the bounds one run of this session may spend, each with the
@@ -1568,6 +1661,7 @@ func isLiteralAnswerError(err error) bool {
 		runtime.ErrTypeMismatch,
 		runtime.ErrDivisionByZero,
 		runtime.ErrMultiplicityViolation,
+		runtime.ErrSubsettingViolation,
 		runtime.ErrStepLimitExceeded,
 		runtime.ErrElementLimitExceeded,
 	} {
@@ -2187,7 +2281,7 @@ func formatValue(ctx *runtime.Context, val runtime.Value) string {
 	case runtime.ValArray:
 		return val.Array().Format(func(element runtime.Value) string { return formatValue(ctx, element) })
 	}
-	return runtime.FormatValue(val)
+	return runtime.FormatValue(ctx.Reported(val))
 }
 
 // doCalc invokes a calculation with the arguments the command line states.
@@ -2657,6 +2751,18 @@ func (s *Session) doSatisfy(args []string) ([]string, bool, error) {
 	return out, false, nil
 }
 
+func (s *Session) doEvalAll(args []string) ([]string, bool, error) {
+	var name string
+	if len(args) > 0 {
+		name = args[0]
+	}
+	var out []string
+	for _, v := range s.modelValues(name) {
+		out = append(out, v.Lines...)
+	}
+	return out, false, nil
+}
+
 func (s *Session) doValidate(ref string) ([]string, bool, error) {
 	var out []string
 	for _, v := range s.validateObject(ref) {
@@ -2751,8 +2857,8 @@ func (s *Session) objectLabel(inst *runtime.Instance) string {
 // where it has one, else by its own name.
 func (s *Session) objectLabelOf(sym *symbols.Symbol) string {
 	if idx := s.symbolIndex(); idx != nil {
-		if fqn := idx.GetFQN(sym); fqn != "" {
-			return s.declaredName(fqn)
+		if idx.GetFQN(sym) != "" {
+			return declarationNotation(sym)
 		}
 	}
 	return notationName(sym.Name)
@@ -2810,7 +2916,7 @@ func satisfactionVerdict(a *runtime.SatisfyAssertion, result runtime.CheckResult
 // the chain starts from.
 func (s *Session) subjectInstance(a *runtime.SatisfyAssertion) (*runtime.Instance, string) {
 	name := s.subjectName(a)
-	if a.SubjectChain != nil {
+	if a.SubjectChainID != 0 {
 		if inst, label := s.objectNamed(name); inst != nil {
 			return inst, label
 		}
@@ -2829,7 +2935,7 @@ func (s *Session) subjectInstance(a *runtime.SatisfyAssertion) (*runtime.Instanc
 // the rest.
 func (s *Session) keepSubject(a *runtime.SatisfyAssertion, inst *runtime.Instance) string {
 	name := s.subjectName(a)
-	if a.SubjectChain == nil {
+	if a.SubjectChainID == 0 {
 		s.instances[name] = inst
 		return s.declaredName(name)
 	}
@@ -2859,20 +2965,27 @@ func (s *Session) subjectName(a *runtime.SatisfyAssertion) string {
 	if typ := a.StatingType(); typ != nil {
 		if idx := s.symbolIndex(); idx != nil {
 			if fqn := idx.GetFQN(typ); fqn != "" {
-				return fqn
+				return heldName(typ, fqn)
 			}
 		}
 		return typ.Name
 	}
-	if a.SubjectChain != nil {
+	if a.SubjectChainID != 0 {
 		if root := s.rootName(a); root != "" {
-			return strings.Join(append([]string{root}, a.SubjectPath...), "::")
+			held := []string{root}
+			for _, name := range a.SubjectPath {
+				if strings.Contains(name, "::") {
+					name = naming.Segment(name)
+				}
+				held = append(held, name)
+			}
+			return strings.Join(held, "::")
 		}
 		return a.SubjectRef
 	}
 	if idx := s.symbolIndex(); idx != nil && a.Subject != nil {
 		if fqn := idx.GetFQN(a.Subject); fqn != "" {
-			return fqn
+			return heldName(a.Subject, fqn)
 		}
 	}
 	return a.SubjectRef
@@ -2882,7 +2995,7 @@ func (s *Session) subjectName(a *runtime.SatisfyAssertion) string {
 // from, "" when it resolves to nothing.
 func (s *Session) rootName(a *runtime.SatisfyAssertion) string {
 	if idx := s.symbolIndex(); idx != nil && a.SubjectRoot != nil {
-		return idx.GetFQN(a.SubjectRoot)
+		return heldName(a.SubjectRoot, idx.GetFQN(a.SubjectRoot))
 	}
 	return ""
 }
@@ -3111,7 +3224,7 @@ func (s *Session) doStep() ([]string, bool, error) {
 
 	exec := a.executor
 
-	if exec.State().Ended() {
+	if exec.State().Ended() && exec.Failure() == nil {
 		return []string{"✓ Action already " + strings.ToLower(exec.State().String())}, false, nil
 	}
 
@@ -3162,7 +3275,7 @@ func (s *Session) continueAction() ([]string, []NamedValue, error) {
 
 	exec := s.actionExec.executor
 
-	if exec.State().Ended() {
+	if exec.State().Ended() && exec.Failure() == nil {
 		out := []string{"✓ Action already " + strings.ToLower(exec.State().String())}
 		out = append(out, renderResults(s.actionExec.contextOf(), exec.Results())...)
 		return out, namedValues(s.actionExec.contextOf(), exec.Results()), nil
@@ -3225,9 +3338,9 @@ func (s *Session) doTokens() ([]string, bool, error) {
 
 	out := []string{fmt.Sprintf("Active tokens (%d):", len(tokens))}
 	for _, tok := range tokens {
-		line := fmt.Sprintf("  Token %d @ %s", tok.ID, nodeLabel(tok.Node()))
+		line := fmt.Sprintf("  Token %d @ %s", tok.ID, tokenLabel(tok))
 		if awaiting := exec.Awaiting(tok); len(awaiting) > 0 {
-			line += fmt.Sprintf(" (arrived from %s; awaiting %s)", nodeLabel(tok.Via.Source), sourceLabels(awaiting))
+			line += fmt.Sprintf(" (arrived from %s; awaiting %s)", sourceLabel(tok, tok.Via), sourceLabels(tok, awaiting))
 		}
 		out = append(out, line)
 	}
@@ -3244,42 +3357,59 @@ func (s *Session) doTokens() ([]string, bool, error) {
 	return out, false, nil
 }
 
-// nodeLabel names a node, or describes one that declares no name by kind.
-func nodeLabel(node ast.Node) string {
-	if name := runtime.ActionNodeName(node); name != "" {
+// noneLabel stands where there is no node, state or name to show.
+const noneLabel = "<none>"
+
+// tokenLabel names the node a token stands at, or describes one that declares no name by kind.
+func tokenLabel(tok runtime.Token) string {
+	if name := tok.NodeName(); name != "" {
 		return name
 	}
-	return anonymousNodeLabel(node)
+	form, stands := tok.Form()
+	if !stands {
+		return noneLabel
+	}
+	return anonymousNodeLabel(form)
+}
+
+// sourceLabel names the node the succession leaves in the flow tok runs in, as tokenLabel does.
+func sourceLabel(tok runtime.Token, edge lower.ActionEdge) string {
+	source := runtime.NodeRef{Graph: tok.Location.Graph, ID: edge.SourceID}
+	if name := source.Name(); name != "" {
+		return name
+	}
+	if source.Graph == nil || source.ID == 0 {
+		return noneLabel
+	}
+	return anonymousNodeLabel(source.Graph.FormOf(source.ID))
 }
 
 // sourceLabels lists the nodes the successions leave, comma-separated.
-func sourceLabels(edges []lower.ActionEdge) string {
+func sourceLabels(tok runtime.Token, edges []lower.ActionEdge) string {
 	labels := make([]string, len(edges))
 	for i, edge := range edges {
-		labels[i] = nodeLabel(edge.Source)
+		labels[i] = sourceLabel(tok, edge)
 	}
 	return strings.Join(labels, ", ")
 }
 
-// anonymousNodeLabel describes a node that declares no name, by kind.
-func anonymousNodeLabel(node ast.Node) string {
-	switch node.(type) {
-	case *ast.InitialNode:
+// anonymousNodeLabel describes a node that declares no name, by how it was written.
+func anonymousNodeLabel(form lower.NodeForm) string {
+	switch form {
+	case lower.FormInitial:
 		return "<initial>"
-	case *ast.FinalNode:
+	case lower.FormFinal:
 		return "<final>"
-	case *ast.ForkNode:
+	case lower.FormFork:
 		return "<fork>"
-	case *ast.JoinNode:
+	case lower.FormJoin:
 		return "<join>"
-	case *ast.MergeNode:
+	case lower.FormMerge:
 		return "<merge>"
-	case *ast.DecisionNode:
+	case lower.FormDecision:
 		return "<decision>"
-	case *ast.ActionExecutionNode:
+	case lower.FormAction:
 		return "<action>"
-	case nil:
-		return "<none>"
 	default:
 		return "<anonymous>"
 	}
@@ -4023,7 +4153,7 @@ func (s *Session) doCurrent() ([]string, bool, error) {
 	}
 
 	exec := s.stateExec.executor
-	stateStack := exec.StateStack()
+	stateStack := exec.StateStackIDs()
 	stateData := exec.StateData()
 
 	out := []string{
@@ -4039,9 +4169,9 @@ func (s *Session) doCurrent() ([]string, bool, error) {
 
 	if len(stateStack) > 1 {
 		out = append(out, "", "State stack (active configuration):")
-		for i, stateNode := range stateStack {
-			if stateNode.Name != "" {
-				out = append(out, fmt.Sprintf("  %d. %s", i, stateNode.Name))
+		for i, state := range stateStack {
+			if name := exec.StateName(state); name != "" {
+				out = append(out, fmt.Sprintf("  %d. %s", i, name))
 			}
 		}
 	}
@@ -4059,14 +4189,14 @@ func (s *Session) doCurrent() ([]string, bool, error) {
 // currentStateName renders the machine's active configuration: the active
 // state's name, or one name per orthogonal region.
 func currentStateName(exec *runtime.StateExecutor) string {
-	active := exec.ActiveStates()
+	active := exec.ActiveStateIDs()
 	if len(active) == 0 {
-		return "<none>"
+		return noneLabel
 	}
 	names := make([]string, 0, len(active))
 	for _, state := range active {
-		if state.Name != "" {
-			names = append(names, state.Name)
+		if name := exec.StateName(state); name != "" {
+			names = append(names, name)
 		} else {
 			names = append(names, "<anonymous>")
 		}
@@ -4075,9 +4205,16 @@ func currentStateName(exec *runtime.StateExecutor) string {
 }
 
 // parseDuration reads the argument of %advance: a number of time units, with
-// an optional trailing "s".
+// an optional trailing "s", "[s]" or "[SI::s]", the clock's unit as a model
+// writes it.
 func parseDuration(arg string) (float64, error) {
-	text := strings.TrimSuffix(strings.TrimSpace(arg), "s")
+	text := strings.TrimSpace(arg)
+	for _, unit := range []string{"[SI::s]", "[s]", "s"} {
+		if number, ok := strings.CutSuffix(text, unit); ok {
+			text = strings.TrimSpace(number)
+			break
+		}
+	}
 	d, err := strconv.ParseFloat(text, 64)
 	if err != nil {
 		return 0, fmt.Errorf("invalid time %q (expected a number of time units, e.g. 30 or 30s)", arg)

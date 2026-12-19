@@ -29,7 +29,10 @@ type Parser struct {
 	// connector, binding or flow parse: an OpenSysML extension selecting one
 	// element of a collection-valued feature (see parseEndIndex).
 	indexedEnds bool
-	triv        []ast.Trivia // trivia pending attachment to the next node
+	// acceptEndsDecl is set while an accept node's declaration parses: `accept`
+	// ends it, so no name in it (a clause target, a chain step) is that keyword.
+	acceptEndsDecl bool
+	triv           []ast.Trivia // trivia pending attachment to the next node
 	// trivLog logs every trivia appended to triv while a checkpoint is open,
 	// so restore can replay what the abandoned attempt consumed.
 	trivLog []ast.Trivia
@@ -100,6 +103,13 @@ type Parser struct {
 	// while effectDepth > 0, and distinguishes that statement from the ones
 	// nested inside its body, which end with their own ';'.
 	effectStmtStart int
+
+	// depth counts the nested productions being parsed, which maxNestingDepth
+	// bounds; halted is set once that bound has ended the parse.
+	depth  int
+	halted bool
+	// nestingDiag indexes the nesting diagnostic in Diagnostics while halted.
+	nestingDiag int
 
 	// bodyCtx is the stack of enclosing body notations; only the innermost
 	// matters (see bodyContext).
@@ -211,7 +221,7 @@ func New(sf *source.SourceFile) *Parser {
 // it). The final EOF token is sticky (re-returned).
 func (p *Parser) fill(n int) {
 	p.compact()
-	for len(p.buf) <= p.pos-p.base+n {
+	for len(p.buf) <= p.pos-p.base+n && !p.halted {
 		tok := p.lx.Next()
 		var comments []source.Span
 		for tok.IsTrivia() || tok.Kind == lexer.RegularComment {
@@ -542,20 +552,73 @@ func (p *Parser) lastEnd() int {
 	return p.peek().Span.Offset
 }
 
-// error records a diagnostic that makes the parse ill-formed.
+// MaxNestingDepth bounds how deep members and expressions may nest, so that no
+// input can exhaust the stack; real models nest a small fraction of it.
+const MaxNestingDepth = 2048
+
+// descend enters one more nested production, or ends the parse and reports
+// false when that would pass MaxNestingDepth.
+func (p *Parser) descend() bool {
+	if p.depth >= MaxNestingDepth {
+		p.halt()
+		return false
+	}
+	p.depth++
+	return true
+}
+
+// ascend leaves the production the matching descend entered.
+func (p *Parser) ascend() { p.depth-- }
+
+// halt reports the nesting bound once and ends the token stream at the cursor,
+// so every production still open unwinds as at end of file.
+func (p *Parser) halt() {
+	if p.halted {
+		return
+	}
+	tok := p.peek()
+	p.Diagnostics = append(p.Diagnostics, Diagnostic{
+		Span:    tok.Span,
+		Message: fmt.Sprintf("nesting is deeper than the parser admits (%d levels); the rest of the file is not read", MaxNestingDepth),
+		Code:    CodeNestingTooDeep,
+	})
+	p.nestingDiag = len(p.Diagnostics) - 1
+	p.halted = true
+	p.buf = append(p.buf[:p.pos-p.base], lexer.Token{Kind: lexer.EOF, Span: source.Span{Offset: tok.Span.Offset}})
+}
+
+// nestingErrorNode is the empty node a production past the nesting bound yields.
+func (p *Parser) nestingErrorNode() ast.Node {
+	return &ast.ErrorNode{
+		NodeBase: ast.NodeBase{NodeSpan: source.Span{Offset: p.peek().Span.Offset}},
+		Message:  "nesting too deep",
+	}
+}
+
+// error records a diagnostic that makes the parse ill-formed. A halted parse
+// reports nothing further: what follows is the missing closers of the cut.
 func (p *Parser) error(sp source.Span, msg string) {
+	if p.halted {
+		return
+	}
 	p.Diagnostics = append(p.Diagnostics, Diagnostic{Span: sp, Message: msg})
 }
 
 // errorWithCode records an ill-formed-parse diagnostic under a code of its
 // own, for a consumer to report it by instead of the general syntax code.
 func (p *Parser) errorWithCode(sp source.Span, msg, code string) {
+	if p.halted {
+		return
+	}
 	p.Diagnostics = append(p.Diagnostics, Diagnostic{Span: sp, Message: msg, Code: code})
 }
 
 // errorWithFixes records an ill-formed-parse diagnostic that unambiguous edits
 // resolve.
 func (p *Parser) errorWithFixes(sp source.Span, msg string, fixes ...diag.Fix) {
+	if p.halted {
+		return
+	}
 	p.Diagnostics = append(p.Diagnostics, Diagnostic{Span: sp, Message: msg, Fixes: fixes})
 }
 
@@ -830,6 +893,12 @@ func (p *Parser) checkpoint() parseCheckpoint {
 // the lexer yields each trivia once, so it must be replayed, not dropped.
 func (p *Parser) restore(cp parseCheckpoint) {
 	p.pos = cp.pos
+	if p.halted && p.nestingDiag >= cp.diagnosticLen {
+		// The abandoned attempt hit the nesting bound; the stream stays cut, so keep its report.
+		p.Diagnostics[cp.diagnosticLen] = p.Diagnostics[p.nestingDiag]
+		p.nestingDiag = cp.diagnosticLen
+		cp.diagnosticLen++
+	}
 	p.Diagnostics = p.Diagnostics[:cp.diagnosticLen]
 	p.Warnings = p.Warnings[:cp.warningLen]
 	p.undefinedOps = p.undefinedOps[:cp.undefinedOpLen]

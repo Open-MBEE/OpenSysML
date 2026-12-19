@@ -18,6 +18,7 @@ import (
 // made on one, and GOOS=<target> go vet — which tests/wasm runs over both
 // WebAssembly targets — compiles every test binary it vets.
 func TestWriteFileWritesThroughAPipe(t *testing.T) {
+	t.Parallel()
 	fifo := filepath.Join(t.TempDir(), "pipe.sysml")
 	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
 		t.Skipf("mkfifo: %v", err)

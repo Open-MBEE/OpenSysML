@@ -1,6 +1,7 @@
 package program
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -24,6 +25,9 @@ type Calc struct {
 	Params []CalcParam
 	// ParamNames are the Params' names by position: the slots an invocation binds.
 	ParamNames []string
+	// DefaultOrder is the Params' indexes in the order the inputs no argument supplies take
+	// their defaults: a default after the inputs it reads, else by position.
+	DefaultOrder []int
 	// Aliases map the name of a parameter or output redeclared under a new name
 	// (`in g :>> x`) to that name, which an inherited body reads it by.
 	Aliases map[string]string
@@ -72,6 +76,15 @@ type CalcParam struct {
 	IsActor bool
 	// IsCalc marks a calc usage parameter (`in calc f`), which a function value binds.
 	IsCalc bool
+	// Unnamed marks a parameter with no effective name, keyed by UnnamedParamName: an
+	// argument binds it by position, and no feature of the performance answers to its key.
+	Unnamed bool
+}
+
+// UnnamedParamName is what a parameter with no effective name is keyed by, unless a
+// declared name spells the same: its zero-based position in the signature of the calc declaring it.
+func UnnamedParamName(position int) string {
+	return fmt.Sprintf("<input %d>", position+1)
 }
 
 // CalcOutput is one output feature of a calc — an `out` parameter, or the result
@@ -179,7 +192,7 @@ func (c *Calc) SubjectParameter() (*CalcParam, bool) {
 }
 
 // PositionalIndexes are the indexes in Params a positional argument can bind, in
-// declaration order: every parameter but the actors, which bind by name only.
+// signature order: every parameter but the actors, which bind by name only.
 func (c *Calc) PositionalIndexes() []int {
 	indexes := make([]int, 0, len(c.Params))
 	for i := range c.Params {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // scalar is an Integer, Rational, Real or Boolean constant packed into three
@@ -76,7 +77,7 @@ type compiledExpr func(ctx *Context, args []scalar) (scalar, error)
 // chargeSteps spends n evaluation steps at once, for a subtree of nodes none of
 // which can fail. It leaves the counter where the evaluator's would stop.
 func (ctx *Context) chargeSteps(n int64) error {
-	if n > ctx.maxSteps-ctx.run.steps {
+	if n > ctx.stepBudget()-ctx.run.steps {
 		return ctx.stepsExhausted()
 	}
 	ctx.run.steps += n
@@ -88,7 +89,7 @@ func (ctx *Context) chargeSteps(n int64) error {
 //
 //go:noinline
 func (ctx *Context) stepsExhausted() error {
-	ctx.run.steps = ctx.maxSteps
+	ctx.run.steps = ctx.stepBudget()
 	if ctx.run.steps < math.MaxInt64 {
 		ctx.run.steps++
 	}
@@ -128,9 +129,9 @@ func subScalars(ctx *Context, l, r scalar) (scalar, error) {
 	return arithScalars(ctx, program.OpSub, l, r)
 }
 
-// arithScalars is constArithmetic over scalars.
+// arithScalars is constArithmetic over scalars; a compiled node keeps no span.
 func arithScalars(ctx *Context, op program.Operator, l, r scalar) (scalar, error) {
-	res, err := constArithmetic(op, l.semantic(), r.semantic(), ctx.maxIntegerBits)
+	res, err := constArithmetic(op, l.semantic(), r.semantic(), ctx.maxIntegerBits, source.Span{})
 	if err != nil {
 		return scalar{}, err
 	}

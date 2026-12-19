@@ -1,12 +1,14 @@
 package export
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -29,11 +31,10 @@ type apiJSONGraphStructure struct {
 	owningRelatedByRelationship [][]rdf.Term
 	metaclassByPosition         []apiJSONMetaclass
 	ownedRelationshipsCache     []*apiJSONOwnedRelationships
-	annotationsOnce             sync.Once
-	annotationsByAnnotated      map[int][]metamodel.Element
-	annotationsByLibrary        map[*symbols.Symbol][]metamodel.Element
-	annotationsOutside          bool
-	annotationsComplete         bool
+	featuringsOnce              sync.Once
+	featuringsByFeature         map[int][]metamodel.Element
+	featuringsOutside           bool
+	featuringsComplete          bool
 	catalogOnce                 sync.Once
 	catalog                     *identity.Catalog
 }
@@ -53,61 +54,58 @@ func (s *apiJSONGraphStructure) libraryCatalog() *identity.Catalog {
 	return s.catalog
 }
 
-// Annotations lists the Annotation relationships whose annotatedElement is element, in
-// graph order; nothing is answered when an annotation's annotated element is not placed.
-func (s *apiJSONGraphStructure) Annotations(element metamodel.Element) ([]metamodel.Element, bool) {
+// StandaloneTypeFeaturings lists the TypeFeaturing relationships that feature element without
+// being owned by it, in graph order; nothing is answered when a featured feature is not placed.
+func (s *apiJSONGraphStructure) StandaloneTypeFeaturings(element metamodel.Element) ([]metamodel.Element, bool) {
 	position, placed := s.position(element)
-	if !placed && element.Symbol == nil {
-		return nil, false
-	}
-	s.annotationsOnce.Do(s.indexAnnotations)
-	if !s.annotationsComplete {
+	s.featuringsOnce.Do(s.indexStandaloneTypeFeaturings)
+	if !s.featuringsComplete {
 		return nil, false
 	}
 	if !placed {
-		// A library element the evaluator reached through the library, not the graph.
-		return s.annotationsByLibrary[element.Symbol], !s.annotationsOutside
+		// A library element reached through the library: a declaration naming one by a name
+		// the graph does not resolve may feature it.
+		return nil, !s.featuringsOutside
 	}
-	if s.annotationsOutside && LibraryReference(s.graph, s.index.subjects[position]) {
-		return nil, false
-	}
-	return s.annotationsByAnnotated[position], true
+	return s.featuringsByFeature[position], true
 }
 
-func (s *apiJSONGraphStructure) indexAnnotations() {
-	s.annotationsByAnnotated = make(map[int][]metamodel.Element)
-	s.annotationsByLibrary = make(map[*symbols.Symbol][]metamodel.Element)
+func (s *apiJSONGraphStructure) indexStandaloneTypeFeaturings() {
+	s.featuringsByFeature = make(map[int][]metamodel.Element)
 	for _, subject := range s.index.subjects {
 		class, ok := s.metaclass(subject)
-		if !ok || !s.Specializes(class, "Annotation") {
+		if !ok || !s.Specializes(class, "TypeFeaturing") {
 			continue
 		}
-		annotation, ok := s.element(subject)
+		featuring, ok := s.element(subject)
 		if !ok {
 			return
 		}
-		for _, object := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate("annotatedElement")) {
+		owners := s.graph.ObjectsView(subject, apiJSONSysMLPredicate("owningFeatureOfType"))
+		for _, object := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate("featureOfType")) {
 			if object.IsLiteral() {
-				// A name the graph does not resolve is no element of the graph, so the
-				// annotation is about an element outside it.
-				s.annotationsOutside = true
+				// A name the graph does not resolve is a feature outside it.
+				s.featuringsOutside = true
 				continue
 			}
-			target, ok := s.element(object)
+			if slices.Contains(owners, object) {
+				continue
+			}
+			feature, ok := s.element(object)
+			if !ok {
+				// A feature another document declares is not written, so only an element
+				// outside the graph can be the one featured.
+				s.featuringsOutside = true
+				continue
+			}
+			position, ok := s.position(feature)
 			if !ok {
 				return
 			}
-			position, ok := s.position(target)
-			if !ok {
-				return
-			}
-			s.annotationsByAnnotated[position] = append(s.annotationsByAnnotated[position], annotation)
-			if symbol, ok := s.LibrarySymbol(target); ok {
-				s.annotationsByLibrary[symbol] = append(s.annotationsByLibrary[symbol], annotation)
-			}
+			s.featuringsByFeature[position] = append(s.featuringsByFeature[position], featuring)
 		}
 	}
-	s.annotationsComplete = true
+	s.featuringsComplete = true
 }
 
 // LibraryMember is the library symbol whose membership a library reference names: the member
@@ -162,6 +160,10 @@ func newAPIJSONEvaluationWithIndex(index *apiJSONGraphIndex) *apiJSONEvaluation 
 	structure := newAPIJSONGraphStructure(index)
 	resolver := resolve.New(libs.SharedBase())
 	model := semantics.NewModel(resolver)
+	if includesImplied(index.graph) {
+		// The library features the graph only names are then typed through what their kinds imply too.
+		model.IncludeImpliedRelationships()
+	}
 	return &apiJSONEvaluation{
 		structure: structure,
 		evaluator: metamodel.New(resolver, model, metamodel.Options{Structure: structure}),
@@ -206,7 +208,7 @@ func apiJSONEvaluationGraph(graph *rdf.Graph) *rdf.Graph {
 		if !ok {
 			continue
 		}
-		metaclass := declaredMetaclass(library.Symbol.Decl)
+		metaclass := declaredMetaclass(library.Symbol.Decl, kermlSymbol(library.Symbol))
 		if metaclass == "" {
 			continue
 		}
@@ -507,8 +509,6 @@ func (s *apiJSONGraphStructure) OwningRelatedElement(element metamodel.Element) 
 	switch {
 	case ontology.IsAncestorOrSelf(class, "Membership"):
 		property = "membershipOwningNamespace"
-	case class == "FeatureChaining":
-		property = "owner"
 	case class == "Annotation":
 		property = "annotatedElement"
 	}
@@ -578,6 +578,9 @@ func (s *apiJSONGraphStructure) related(subject rdf.Term, property string) ([]me
 	objects := s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property))
 	values := make([]metamodel.Element, 0, len(objects))
 	for _, object := range objects {
+		if s.namedAlone(subject, object) {
+			continue
+		}
 		element, ok := s.element(object)
 		if !ok {
 			return nil, false
@@ -738,8 +741,10 @@ func (s *apiJSONGraphStructure) HasStatedRelatedElement(element metamodel.Elemen
 		return false
 	}
 	definition, ok := ontology.PropertyOf(class, property)
-	return ok && definition.Kind == ontology.ObjectProperty &&
-		!definition.Derived && len(s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property))) > 0
+	return ok && definition.Kind == ontology.ObjectProperty && !definition.Derived &&
+		slices.ContainsFunc(s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property)), func(object rdf.Term) bool {
+			return !s.namedAlone(subject, object)
+		})
 }
 
 func (s *apiJSONGraphStructure) HasUnresolvedRelatedElement(element metamodel.Element, property string) bool {
@@ -747,9 +752,35 @@ func (s *apiJSONGraphStructure) HasUnresolvedRelatedElement(element metamodel.El
 	if !ok {
 		return false
 	}
+	class, _ := s.metaclass(subject)
+	// The conversion writes a specialization's or a chaining's name it could not resolve as a literal in the element's place.
+	named := ontology.IsAncestorOrSelf(class, "Specialization") || ontology.IsAncestorOrSelf(class, "FeatureChaining")
 	for _, object := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate(property)) {
-		if object.IsIRI() {
-			if _, ok := s.element(object); !ok {
+		if !object.IsIRI() {
+			if named {
+				return true
+			}
+			continue
+		}
+		if s.namedAlone(subject, object) {
+			continue
+		}
+		if _, ok := s.element(object); !ok {
+			return true
+		}
+	}
+	return false
+}
+
+// namedAlone reports a reference the interchange form minted for a name subject states alone,
+// which names no element to resolve: the derivations leave it out as they do the name.
+func (s *apiJSONGraphStructure) namedAlone(subject, object rdf.Term) bool {
+	for _, membership := range s.graph.ObjectsView(subject, apiJSONSysMLPredicate("ownedRelationship")) {
+		for _, text := range s.graph.ObjectsView(membership, apiJSONSysMLPredicate(pOwnedRelatedElement)) {
+			language, _ := s.graph.Lexical(text, rdf.SysML+"language")
+			body, _ := s.graph.Lexical(text, rdf.SysML+"body")
+			if language == unresolvedReferenceLanguage &&
+				object == rdf.ReferenceIRI(subject, identity.UnresolvedElementID(body)) {
 				return true
 			}
 		}
@@ -757,12 +788,20 @@ func (s *apiJSONGraphStructure) HasUnresolvedRelatedElement(element metamodel.El
 	return false
 }
 
+// ElementIdentity is a graph subject's id, or the normative id of a library element the semantic
+// model supplies, so a member the graph references and the same member inherited count once.
 func (s *apiJSONGraphStructure) ElementIdentity(element metamodel.Element) (string, bool) {
-	subject, ok := s.subject(element)
-	if !ok {
+	if subject, ok := s.subject(element); ok {
+		return rdf.SubjectID(subject)
+	}
+	if element.IsMembership || element.Symbol == nil {
 		return "", false
 	}
-	return rdf.SubjectID(subject)
+	library, ok := s.libraryCatalog().ElementForSymbol(element.Symbol)
+	if !ok || library == nil || library.ID == "" {
+		return "", false
+	}
+	return library.ID, true
 }
 
 func (s *apiJSONGraphStructure) QualifiedName(element metamodel.Element) (string, bool) {
@@ -770,5 +809,7 @@ func (s *apiJSONGraphStructure) QualifiedName(element metamodel.Element) (string
 	if !ok || !LibraryReference(s.graph, subject) {
 		return "", false
 	}
-	return addressOf(s.graph, subject)
+	address, ok := addressOf(s.graph, subject)
+	// Element::qualifiedName spells each segment as an escapedName (KerML 8.3.2.1.2).
+	return naming.Escaped(address), ok
 }

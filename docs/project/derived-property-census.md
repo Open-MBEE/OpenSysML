@@ -19,7 +19,14 @@ measured. The graph-versus-symbol differential
 remains the correctness check between the two projections; the census measures what the served
 one answers.
 
-The pinned pilot is `2026-09.1` (`jupyter-sysml-kernel 0.63.1`), the artifact the reference
+One recorded difference between the two is a known gap, not a defect of the served projection: the
+symbol-backed structure answers `Feature::type` as the union KerML 1.1 §8.3.3.3.4
+`deriveFeatureType` states (typings plus the types of the features subsetted, written or implied,
+redundant supertypes removed), while the graph-backed one, and the `api-json` export it serves,
+state the typings alone. The differential records that as `different` rows under `Feature::type`,
+`Usage::definition` and the properties that subset them.
+
+The pinned pilot is `2026-10` (`jupyter-sysml-kernel 0.64.0`), the artifact the reference
 validators use (`scripts/pilot-pin.sh`); the exporter is the bridge the
 [API-JSON differential](api-json-differential.md) builds.
 
@@ -35,7 +42,9 @@ go run -C tools ./cmd/derived-census -update   # re-records internal/semantic/me
 
 `-roots examples,testdata` restricts a run to named roots (never with `-update`); `-exporter`,
 `-out` and `-timeout` override the launcher, the output directory and the per-root time allowed to
-the pilot. A run writes `derived-census.json` (the baseline's shape) and `derived-census.txt` (the
+the pilot (`-timeout 0` sets no limit). A run writes `derived-census.json` (the baseline's shape),
+`derived-census-inputs.tsv` (the digest of each owned input file it measured: under `-roots` the named roots' and
+the libraries' files only, where the JSON's `provenance.inputs` still names every input) and `derived-census.txt` (the
 roots, the classes and every silent rule with its counts).
 
 **Without the exporter.** Our side needs no Java, and the pilot's column changes only when the
@@ -52,9 +61,18 @@ not run (status 78, or status 1 with an `Error:` line or no document written), a
 `./scripts/download-pilot-json-exporter.sh`.
 
 **Re-recording.** The baseline moves whenever a rule, a fixture under a root, the standard library,
-the pin or the bridge does. Its `provenance` block records the inputs the pilot's column depends on
-by digest — the pin, the bridge, each root, the libraries — and `-check` names the one that moved
-before holding the counts to it; this repository's own rules are not digested (a branch would move
+the pin or the bridge does. It records the inputs the pilot's column depends on by digest, and
+`-check` digests the checkout's and names the one that moved before holding the counts to it. The
+`provenance` block states the pin, the bridge and one digest for each pinned root, which move only
+with the pin. The inputs this repository owns (`tests/testdata`, `examples/`, the probes, the
+handbook's examples and the libraries) are recorded file by file in `derived_census_inputs.tsv`
+beside the baseline, and the baseline carries no recording date: two branches that each edit a
+model of ours and re-record move different lines, where one digest per input and the date were
+lines both rewrote, so the second to land had to merge and re-record. `pilotRecords` is stated per
+root for the same reason: two branches whose edits move the pilot's column in different roots
+rewrite different lines, and two that move the pilot's column of one root rewrite one line the
+merge driver merges (below). Two branches that edit the same file or files on neighbouring lines
+still meet there. This repository's own rules are not digested (a branch would move
 the baseline without moving a count), so a rule change is caught where it moves a count or the
 `silent` list, and nowhere else. To re-record:
 
@@ -80,22 +98,52 @@ go run -C tools ./cmd/derived-census -update -recorded-pilot   # re-records our 
 ```
 
 Every cell stays pinned. Our four columns are compared record by record; the pilot's five are held
-with each root's pilot totals by the baseline's `pilotRecords` digest, so one moved by anything but
+with each root's pilot totals by that root's `pilotRecords` digest in the baseline, so one moved by anything but
 a re-export (an edit, a bad merge) no longer reproduces; the provenance still names a moved pin, bridge, root or library, which
 `-recorded-pilot` cannot answer and refuses, as it refuses a rule the recorded column does not
 hold. The nightly oracle-reproduction workflow runs `-check -require-exporter`, which re-exports
 the pilot's column and holds the committed records to it.
 
-The records and the baseline merge cell by cell rather than line by line (`.gitattributes`,
+The records are written root by root, each root's under a line naming it, so two branches that
+each edit a model under a different root rewrite no neighbouring lines and merge as plain text, which
+is how GitHub's merge queue merges them; two that move the same root's counts on neighbouring lines
+need the driver. The records and the baseline merge cell by cell rather than line by line (`.gitattributes`,
 `tools/oracle/cellmerge`; run `./scripts/install-baseline-merge-driver.sh` once per clone): a count
 one branch moved takes that branch's value and one both moved takes the sum of the two movements.
 A merged file is the measurement only once `-check -recorded-pilot` reproduces it; when it does
-not, `-update -recorded-pilot` re-records it without the pilot. Such a re-record keeps the
-baseline's `recorded` date, which is the date of the pilot's export, so two branches that each
-re-record our side do not meet on it; a date or digest two branches did rewrite differently is a
-conflict, not a merge. It re-records our columns only: where the pilot's column no longer matches
-`pilotRecords`, because a merge summed a pilot cell or took one side's digest, it refuses, and the
-column is re-recorded by `-update` with the exporter.
+not, `-update -recorded-pilot` re-records it without the pilot; a digest two branches did rewrite
+differently is a conflict, not a merge, unless it is a `pilotRecords`. It re-records our columns only: where a root's pilot column no longer matches
+its `pilotRecords`, it refuses, and the column is re-recorded by `-update` with the exporter.
+
+**The `pilotRecords` digest merges.** It is written `xor-sha256:` and is the XOR of one SHA-256 per
+line of the root's pilot column (its pilot totals, and each rule's five pilot counts), so the driver
+states the column two branches wrote apart as base ^ ours ^ theirs with no access to the records:
+two pull requests that each add rules to a root, or move different rules' pilot counts, merge and
+`-check -recorded-pilot` reproduces the result with no re-record. The merged digest reproduces only
+when every line of the merged column is a line one side's export wrote: where both branches moved
+one pilot cell (the merge sums the movements, which no export measured), or wrote one line alike
+beside lines they wrote apart (both digests hold it and the XOR drops it), or an edit moved a cell
+or a total, `-check -recorded-pilot` and `-update -recorded-pilot` refuse the column and `-update`
+with the exporter re-records it.
+
+The digest pins the lines, not the files they were exported over; those are held by
+`derived_census_inputs.tsv`, which merges file by file. A line one branch exported therefore merges
+with the other branch's edit to a model of the same root, and is held to the merged inputs by the
+nightly `-check -require-exporter`, not by the pull request's check.
+
+A baseline recorded before this scheme states `sha256:` digests, one hash over the whole column,
+which no merge restates. `go run -C tools ./cmd/derived-census -restate` rewrites them in place
+without the pilot, each only once the recorded column verifies the digest it replaces and the
+recorded inputs are the checkout's, and `-check` and `-update -recorded-pilot` refuse an
+unrestated baseline by naming it.
+
+A branch cut before the scheme that re-exported no root takes `develop`'s digests in the merge. One
+that re-exported a root shares with `develop` an ancestor that states the former scheme, so the
+driver leaves that root's digest in conflict, whether the branch restated first or not. Run in that
+merge while the baseline is still unmerged, `-restate` reads the baseline and records of the ancestor and of both sides from git,
+restates each digest of the former scheme once that commit's own column verifies it, and writes the
+driver's merge of the three: `git add` the baseline, and `-check -recorded-pilot` reproduces it with
+no re-export, under the same conditions as any merged digest.
 
 `TestDerivedCensusBaselineKeysServedRules` (`internal/semantic/metamodel`) holds the committed
 baseline to `rules.go` without corpora or Java: every rule it counts is served and its served total
@@ -140,20 +188,29 @@ is recorded under (`PILOT_JAVA`, the one the workflows install) and the baseline
 whose `pilotJava` is not the declared one, and a run that only compares under another JVM says so
 before it exports, so an undeclared JVM dependence is named where it appears.
 
-**Implied relationships — a deliberate difference, not a failure.** The pilot materializes the
-relationships it implies (the implicit specializations, typings and subsettings
-`isImpliedIncluded` controls) as elements only when asked to; the bridge runs its transformation
-without adding them, so the pilot's column holds no implied relationship (`isImplied` is false on
-every element it writes). The semantic model synthesizes the relationships it implies and our walk
-visits them like the stated ones, because the rules apply to them too and a reader of
-`GetElementProperties` is handed them. Our carriers therefore include implied relationships and
-their memberships that the pilot's do not: each root's `implied` count records how many, no detector
+**Implied relationships — carriers on both sides.** The pilot materializes the relationships it
+implies (the implicit specializations, typings and subsettings `isImpliedIncluded` controls) as
+elements only when asked to, and the bridge asks: it runs the transformation adding them, as the
+[API-JSON differential](api-json-differential.md) needs to compare them, so the pilot's column
+holds them and the features and memberships the pilot keeps for them. The semantic model
+synthesizes the relationships it implies and our walk visits them like the stated ones, because the
+rules apply to them too and a reader of `GetElementProperties` is handed them. Each root's `implied`
+and `pilotImplied` counts record how many each side flags `isImplied`; the pilot leaves some of the
+relationships its transformation generates unflagged, so its count is a lower bound. No detector
 compares the two populations, and the gate reads only whether a rule answers anywhere, which a
 population difference cannot turn into a failure. The census the gate grew out of excluded implied
-relationships from its walk; this one keeps and counts them.
+relationships from its walk, and the bridge left the pilot's out until the differential compared
+them; this one keeps and counts them on both sides.
+
+Re-recording with the bridge adding them moved the pilot's column alone: none of our figures
+changed, no rule began or stopped answering on either side, the pilot's elements roughly tripled
+or quadrupled in every root, and 23 rule-and-root lines appeared for metaclasses only the pilot's
+implied relationships carry there (`TypeFeaturing::owningFeatureOfType`, `CrossSubsetting`'s two
+rules and, in `probes`, the `Connector`, `FeatureTyping`, `ReferenceSubsetting` and
+`FeatureChaining` rules).
 
 **What the counts are not.** Carriers are not matched element to element across the two sides —
-the two populations differ by the implied relationships and by what each side represents — so a
+the two populations differ by which relationships each side implies and by what each side represents — so a
 rule's `ours` and `pilot` rows are two scorecards over two populations of the same files, and the
 gate compares only *answers somewhere* against *answers nowhere*. Property-by-property agreement is
 the [API-JSON differential](api-json-differential.md)'s measurement.
@@ -163,8 +220,10 @@ the [API-JSON differential](api-json-differential.md)'s measurement.
 The baseline recorded on the pinned pilot over 935 files, every root present (38 of the
 `spec-examples` files are rejected). The figures below are that recording, not the current baseline —
 `internal/semantic/metamodel/derived_census_baseline.json` (the provenance and each root's figures)
-with `derived_census_records.tsv` beside it (one line per rule and root, so two branches moving
-different rules merge without a conflict; the totals are derived on read) is, and
+with `derived_census_records.tsv` beside it (one line per rule and root, root by root and by rule
+within a root, so two branches moving different rules or different roots merge without a conflict;
+the totals are derived on read) and
+`derived_census_inputs.tsv` (one line per file of our own inputs) is, and
 `build/derived-census/derived-census.txt` renders a run.
 
 | Root | Files | Elements (implied) | Pilot elements (copies dropped, files failed) |
@@ -236,3 +295,15 @@ pilot element counts rise to 40861 (10940 copies dropped), 15900 (40) and 2448 (
 six roots are unchanged. In `derived_census_records.tsv` the pilot's figures move on 608 rule-root
 lines, all in those three roots; ours move on none, the set of silent rules is the same, and the
 rules answering a value on each side are the same 276 and 289.
+
+## Movement at pilot `2026-10`
+
+The re-pin from `2026-09.1` to `2026-10` moves only the pilot's columns, by implied `Subsetting`
+relationships: the pilot's export holds one fewer on `kerml-examples` (23089 elements, 9384
+implied) and on `spec-examples` (43553, 17040), and three more on `examples` (278533, 118241). The
+other six roots are unchanged and the exporter still fails on no file. In
+`derived_census_records.tsv` the pilot's figures move on 66 rule-root lines, the 22 `Element`,
+`Relationship`, `Specialization::owningType` and `Subsetting::owningFeature` rules of each of
+those three roots, each by the same one or three carriers; ours move on none, the set of silent
+rules is the same four, and the served rules answering a value are 317 for us and 316 for the pilot
+as before.

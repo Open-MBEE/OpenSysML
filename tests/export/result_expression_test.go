@@ -34,6 +34,7 @@ func convertFixture(t *testing.T, name string) []byte {
 // ResultExpressionMembership whose member it is, and it keeps its place among
 // the body's other members.
 func TestResultExpressionIsAResultExpressionMembership(t *testing.T) {
+	t.Parallel()
 	turtle := string(convertFixture(t, "result_expressions"))
 	for _, want := range []string{
 		"elmt:Results__AfterMembers___403\n    a sysml:OperatorExpression ;",
@@ -69,6 +70,7 @@ func TestResultExpressionIsAResultExpressionMembership(t *testing.T) {
 // bodies with their parameters, nested bodies and `in expr` parameters — so the
 // notation comes back the same with no sysx:sourceText in the graph at all.
 func TestResultExpressionsComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	turtle := convertFixture(t, "result_expressions")
 	withText, err := convert.Convert("m.ttl", turtle, convert.FormatTurtle, convert.FormatSysML)
 	if err != nil {
@@ -136,6 +138,7 @@ func withoutResultMembers(t *testing.T, turtle []byte) []byte {
 // A graph another tool wrote states the result only the metamodel's way, as the
 // membership's ownedResultExpression; that is enough to write the body back.
 func TestResultExpressionComesBackFromItsMembershipAlone(t *testing.T) {
+	t.Parallel()
 	turtle := convertFixture(t, "result_expressions")
 	stripped := withoutResultMembers(t, withoutSourceText(t, turtle))
 	if !strings.Contains(string(stripped), "sysml:owningType elmt:Results__AfterMembers ;\n    sysml:ownedResultExpression elmt:Results__AfterMembers___403 ;") {
@@ -163,6 +166,7 @@ func TestResultExpressionComesBackFromItsMembershipAlone(t *testing.T) {
 // is a literal, or whose member another membership also owns would drop an
 // edge; each is refused, naming the membership.
 func TestMalformedMembershipEndsAreRefused(t *testing.T) {
+	t.Parallel()
 	turtle := string(withoutTriples(t, convertFixture(t, "result_expressions"), "sysx:sourceText"))
 	for _, tc := range []struct{ from, to, extra, want string }{
 		{
@@ -246,6 +250,7 @@ func TestMalformedMembershipEndsAreRefused(t *testing.T) {
 // cannot be written as a bare expression; it is refused by name rather than
 // dropped.
 func TestResultExpressionWithoutAnExpressionIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle := string(withoutTriples(t, convertFixture(t, "result_expressions"), "sysx:sourceText"))
 	const argument = "    sysml:argument expr:Results__AfterMembers___403_pa0, expr:Results__AfterMembers___403_pa1 ;"
 	const annotation = "    json:argument \"[{\\\"@id\\\":\\\"Results__AfterMembers___403_pa0\\\"},{\\\"@id\\\":\\\"Results__AfterMembers___403_pa1\\\"}]\" ;"
@@ -272,6 +277,7 @@ func TestResultExpressionWithoutAnExpressionIsRefused(t *testing.T) {
 // alone — an Expression with no qualified name, no sysx: property and no
 // notation, reached from its ResultExpressionMembership — and is written back.
 func TestResultExpressionOwnedTheStandardWayIsRead(t *testing.T) {
+	t.Parallel()
 	const turtle = `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix ex: <urn:example:> .
@@ -330,6 +336,7 @@ ex:r_b a sysml:LiteralInteger ; sysml:value "2"^^xsd:integer .
 // A standard graph states no sysx:memberIndex, and a graph is unordered: its
 // result expression comes last in the body however its subjects are listed.
 func TestUnindexedResultExpressionIsWrittenLast(t *testing.T) {
+	t.Parallel()
 	const turtle = `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix ex: <urn:example:> .
@@ -373,6 +380,7 @@ ex:y_m a sysml:FeatureMembership ; sysml:membershipOwningNamespace ex:C ; sysml:
 // owl:real for a LiteralRational, xsd:string for a name — are the ones a
 // conforming tool writes, and are read alongside this tool's own.
 func TestOntologyDatatypesAreRead(t *testing.T) {
+	t.Parallel()
 	const turtle = `@prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
@@ -397,6 +405,7 @@ ex:r_b a sysml:LiteralRational ; sysml:value "0.5"^^owl:real .
 
 // The bounds of xsd:int are values, and xsd:integer is unbounded.
 func TestIntegerLiteralsAtTheBoundsAreRead(t *testing.T) {
+	t.Parallel()
 	turtle := string(withoutTriples(t, convertFixture(t, "result_expressions"), "sysx:sourceText"))
 	const from = `sysml:value "2"^^xsd:integer ;`
 	for to, want := range map[string]string{
@@ -426,6 +435,7 @@ func TestIntegerLiteralsAtTheBoundsAreRead(t *testing.T) {
 // the member sorts by it; one int cannot hold, or a negative one, is refused
 // rather than read as 0 and moved to the front.
 func TestIndexesOutsideIntAreRefused(t *testing.T) {
+	t.Parallel()
 	turtle := string(convertFixture(t, "result_expressions"))
 	const from = `sysx:memberIndex "0"^^xsd:integer ;
     sysml:owningNamespace elmt:Results ;
@@ -458,6 +468,7 @@ func TestIndexesOutsideIntAreRefused(t *testing.T) {
 // import one kind flag, so a graph stating a second is refused by name rather
 // than one being dropped.
 func TestRepeatedSingleValuedPropertiesAreRefused(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct{ fixture, from, to, want string }{
 		{
 			"result_expressions",
@@ -564,6 +575,7 @@ func TestLiteralValuesAreSpelledAsTokens(t *testing.T) {
 // A rational literal's sysml:value denotes exactly the Rational its token does:
 // an exponent token no double holds is written as the xsd:decimal it denotes.
 func TestRationalLiteralValuesAreExact(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    attribute a : Real = 1E-1;\n    attribute b : Real = 1.5E3;\n    attribute c : Real = 0.1;\n    attribute d : Real = 25E-3;\n}\n"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -598,6 +610,7 @@ func TestRationalLiteralValuesAreExact(t *testing.T) {
 // A declaration inside an expression body is a subject with the declaration's
 // metaclass and properties, so the graph alone writes it back; untyped, it is refused.
 func TestExpressionBodyDeclarationIsStructure(t *testing.T) {
+	t.Parallel()
 	turtle := string(withoutTriples(t, convertFixture(t, "expression_body_members"), "sysx:sourceText"))
 	const member = "expr:Bodies__Scaled___401_pm1\n    a sysml:AttributeUsage ;\n"
 	if !strings.Contains(turtle, member) {
@@ -637,6 +650,7 @@ func TestExpressionBodyDeclarationIsStructure(t *testing.T) {
 // Parameters and declarations share one index, so a body written as parameter,
 // declaration, parameter comes back in that order from the graph alone.
 func TestExpressionBodyKeepsTheOrderOfItsDeclarations(t *testing.T) {
+	t.Parallel()
 	turtle := withoutTriples(t, convertFixture(t, "expression_body_order"), "sysx:sourceText")
 	back, err := convert.Convert("m.ttl", turtle, convert.FormatTurtle, convert.FormatSysML)
 	if err != nil {
@@ -655,6 +669,7 @@ func TestExpressionBodyKeepsTheOrderOfItsDeclarations(t *testing.T) {
 // A body declaration may declare a body of its own, carried the same way, nested;
 // a reference from one body declaration to another reads as written.
 func TestExpressionBodyDeclarationsNest(t *testing.T) {
+	t.Parallel()
 	const src = `package Edge {
     attribute def Real;
     calc def Nested {
@@ -673,6 +688,7 @@ func TestExpressionBodyDeclarationsNest(t *testing.T) {
 // An identity annotation is not mapped inside an expression body: refused on the
 // way in, and a graph declaring an id for a body declaration is refused on the way out.
 func TestExpressionBodyDeclarationIDsAreRefused(t *testing.T) {
+	t.Parallel()
 	_, err := convert.Convert("m.sysml", []byte(`package Edge {
     attribute def Real;
     calc def Ident {
@@ -712,6 +728,7 @@ func TestExpressionBodyDeclarationIDsAreRefused(t *testing.T) {
 // A graph written before parameters became nodes states each one as a name
 // literal; an unrestricted name among them comes back quoted.
 func TestExpressionBodyParameterLiteralIsQuoted(t *testing.T) {
+	t.Parallel()
 	turtle := string(withoutTriples(t, convertFixture(t, "result_expressions"), "sysx:sourceText"))
 	const node = "sysx:bodyParameter expr:Results__Quoted___401_pin0 ;"
 	if !strings.Contains(turtle, node) {
@@ -734,6 +751,7 @@ func TestExpressionBodyParameterLiteralIsQuoted(t *testing.T) {
 // a different term, so a graph stating one as a parameter is refused with the
 // literal and the subject that states it named.
 func TestNonStringLiteralsAreRefused(t *testing.T) {
+	t.Parallel()
 	turtle := string(withoutTriples(t, convertFixture(t, "result_expressions"), "sysx:sourceText"))
 	const node = "sysx:bodyParameter expr:Results__Quoted___401_pin0 ;"
 	if !strings.Contains(turtle, node) {
@@ -817,6 +835,7 @@ func TestMistypedLiteralsAreRefusedEverywhere(t *testing.T) {
 // A body parameter is named; a graph stating one without a name is refused,
 // naming the parameter, since `in ;` declares nothing the result could read.
 func TestExpressionBodyParameterNeedsItsName(t *testing.T) {
+	t.Parallel()
 	stripped := string(withoutTriples(t, convertFixture(t, "result_expressions"), "sysx:sourceText"))
 	const name = "    sysml:declaredName \"y\" ;\n"
 	if strings.Count(stripped, name) != 4 {
@@ -836,6 +855,7 @@ func TestExpressionBodyParameterNeedsItsName(t *testing.T) {
 // A body parameter is written `in name`, so a node of another direction or of a
 // metaclass that is no Feature is refused by name rather than rewritten as one.
 func TestExpressionBodyParameterOfAnotherShapeIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle := string(withoutTriples(t, convertFixture(t, "result_expressions"), "sysx:sourceText"))
 	const node = "expr:Results__Quoted___401_pin0\n    a sysml:ReferenceUsage ;"
 	start := strings.Index(turtle, node)
@@ -889,6 +909,7 @@ func TestExpressionBodyParameterOfAnotherShapeIsRefused(t *testing.T) {
 // A class of another vocabulary names no metaclass, whatever its local name: a
 // body parameter or an element typed with one is refused, not read by the name.
 func TestForeignClassWithAKnownLocalNameIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle := string(withoutTriples(t, convertFixture(t, "result_expressions"), "sysx:sourceText"))
 	turtle = "@prefix foreign: <urn:example:vocab#> .\n" + turtle
 	cases := []struct{ name, from, to, subject, class string }{
@@ -920,6 +941,7 @@ func TestForeignClassWithAKnownLocalNameIsRefused(t *testing.T) {
 // after its superclasses — as an inferencing store or a producer spelling out
 // the hierarchy does — reads as the most specific class, whatever comes first.
 func TestSuperclassesStatedFirstStillClassify(t *testing.T) {
+	t.Parallel()
 	turtle := string(withoutSourceText(t, convertFixture(t, "result_expressions")))
 	widened := turtle
 	for _, tc := range []struct{ from, to string }{
@@ -966,6 +988,7 @@ func TestSuperclassesStatedFirstStillClassify(t *testing.T) {
 // metaclass to write; the subject is refused by name rather than read as the
 // class that happens to be stated first.
 func TestUnrelatedClassesAreRefused(t *testing.T) {
+	t.Parallel()
 	turtle := string(convertFixture(t, "result_expressions"))
 	for _, tc := range []struct{ from, to, want string }{
 		{
@@ -1007,6 +1030,7 @@ func TestUnrelatedClassesAreRefused(t *testing.T) {
 // A feature's value the graph states as text, the form earlier releases wrote,
 // still reads in the datatypes that stand for notation.
 func TestFeatureValueTextStillDecodes(t *testing.T) {
+	t.Parallel()
 	turtle := string(withoutSourceText(t, convertFixture(t, "result_expressions")))
 	const from = "    sysml:value expr:Results__AfterMembers__y_pvalue ;"
 	if !strings.Contains(turtle, from) {
@@ -1031,6 +1055,7 @@ func TestFeatureValueTextStillDecodes(t *testing.T) {
 // written, not inside it: a parameter named like the outer feature or type it
 // is declared from links to that declaration, not to itself.
 func TestExpressionBodyParameterIsDeclaredOutsideTheBody(t *testing.T) {
+	t.Parallel()
 	src := []byte(`package Params {
     attribute def Gauge;
     attribute limit : Gauge;
@@ -1076,6 +1101,7 @@ func TestExpressionBodyParameterIsDeclaredOutsideTheBody(t *testing.T) {
 // otherwise is a contradiction and is refused; the legacy fixture shows the
 // plain FeatureMembership an older graph used, which states nothing.
 func TestReturnParameterKindDisagreementIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("calls.kerml", []byte(namedInvocations), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)

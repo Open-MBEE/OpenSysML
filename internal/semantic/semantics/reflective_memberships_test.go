@@ -242,7 +242,8 @@ func TestOwnedAnnotationsAndAnnotatingElements(t *testing.T) {
 		assertRelFeature(t, model, anns[0], "owningAnnotatingElement", c)
 		assertRelFeature(t, model, anns[0], "owningAnnotatedElement")
 		assertRelFeature(t, model, anns[0], "ownedAnnotatingElement")
-		assertRelFeature(t, model, anns[0], "owner", c)
+		assertRelFeature(t, model, anns[0], "owningRelatedElement", c)
+		assertRelFeature(t, model, anns[0], "owner")
 		assertRelFeature(t, model, c, "ownedRelationship", anns...)
 
 		// A doc in a dependency's body is owned through an Annotation of the dependency.
@@ -510,7 +511,13 @@ func TestVerifiedRequirementsAndSatisfaction(t *testing.T) {
 		assertRelFeature(t, model, byRover, "satisfyingFeature", rover)
 		plain := satisfies[1].Implicit.Member
 		assertRelFeature(t, model, plain, "satisfiedRequirement", unverified)
-		assertRelFeature(t, model, plain, "satisfyingFeature")
+		if plain.Recorded() {
+			assertRelFeature(t, model, plain, "satisfyingFeature")
+		} else {
+			// A satisfaction naming no satisfying feature is bound to Base::things::that (SysML 8.4.17.3).
+			that, _ := model.LookupMember(model.libSymbol(baseThingsFQN), "that")
+			assertRelFeature(t, model, plain, "satisfyingFeature", that)
+		}
 		assertRelUnsupported(t, model, satisfies[2].Implicit.Member, "satisfiedRequirement")
 	}
 }

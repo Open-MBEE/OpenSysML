@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 )
 
@@ -417,7 +417,7 @@ func TestActionDebuggerRunsAUseCase(t *testing.T) {
 	wants(t, run(t, s, "%continue"), "✓ Action completed", "charge.charge = 1", "weigh.m = [3.5]", "total = [4.5]")
 	run(t, s, "%stop")
 
-	wants(t, run(t, s, "%analysis Drones::chargeDrone"), "error: not an analysis case: Drones::chargeDrone is an use case usage")
+	wants(t, run(t, s, "%analysis Drones::chargeDrone"), "error: not an analysis case: Drones::chargeDrone is a use case usage")
 }
 
 // A perform usage states no flow of its own: the debugger runs the flow of the
@@ -821,23 +821,28 @@ func TestParseDuration(t *testing.T) {
 
 func TestAnonymousNodeLabel(t *testing.T) {
 	cases := []struct {
-		node ast.Node
+		form lower.NodeForm
 		want string
 	}{
-		{&ast.InitialNode{}, "<initial>"},
-		{&ast.FinalNode{}, "<final>"},
-		{&ast.ForkNode{}, "<fork>"},
-		{&ast.JoinNode{}, "<join>"},
-		{&ast.MergeNode{}, "<merge>"},
-		{&ast.DecisionNode{}, "<decision>"},
-		{&ast.ActionExecutionNode{}, "<action>"},
-		{nil, "<none>"},
-		{&ast.Usage{}, "<anonymous>"},
+		{lower.FormInitial, "<initial>"},
+		{lower.FormFinal, "<final>"},
+		{lower.FormFork, "<fork>"},
+		{lower.FormJoin, "<join>"},
+		{lower.FormMerge, "<merge>"},
+		{lower.FormDecision, "<decision>"},
+		{lower.FormAction, "<action>"},
+		{lower.FormUsage, "<anonymous>"},
 	}
 	for _, tc := range cases {
-		if got := anonymousNodeLabel(tc.node); got != tc.want {
-			t.Errorf("anonymousNodeLabel(%T) = %q, want %q", tc.node, got, tc.want)
+		if got := anonymousNodeLabel(tc.form); got != tc.want {
+			t.Errorf("anonymousNodeLabel(%v) = %q, want %q", tc.form, got, tc.want)
 		}
+	}
+	if got := sourceLabel(runtime.Token{}, lower.ActionEdge{}); got != "<none>" {
+		t.Errorf("sourceLabel(no succession) = %q, want <none>", got)
+	}
+	if got := tokenLabel(runtime.Token{}); got != "<none>" {
+		t.Errorf("tokenLabel(a token standing nowhere) = %q, want <none>", got)
 	}
 }
 

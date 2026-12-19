@@ -6,9 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	_ "github.com/Open-MBEE/OpenSysML/internal/doc/queryexec/elementids" // queries report the elementId the conversion writes
 	"io"
-	"net"
 	"os"
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/buildinfo"
@@ -122,5 +120,5 @@ func serve(stderr io.Writer, mode diag.ConformanceMode, keepLineBreaks bool, cac
 // endedWithTheStream reports whether err is only the client's end of the stream:
 // a client that closes it rather than exiting has still been served to its end.
 func endedWithTheStream(err error) bool {
-	return errors.Is(err, io.EOF) || errors.Is(err, os.ErrClosed) || errors.Is(err, net.ErrClosed)
+	return errors.Is(err, io.EOF) || errors.Is(err, os.ErrClosed)
 }

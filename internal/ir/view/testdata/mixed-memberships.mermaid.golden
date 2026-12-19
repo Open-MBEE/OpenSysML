@@ -43,7 +43,7 @@ flowchart TD
 **outlet**`")
       n12("`*«part»*
 **impeller**`")
-      n13("`*«part»*
+      n13("`*«ref part»*
 **spare**`")
       n19("`*«action»*
 **prime**

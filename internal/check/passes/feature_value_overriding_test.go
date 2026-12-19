@@ -190,6 +190,45 @@ func TestFeatureValueOverridingSubjectOfEveryGeneral(t *testing.T) {
 	}
 }
 
+// A satisfy's `by x` is a value on its subject parameter, which redefines the subject of the
+// satisfied requirement (SysML 2.0 §8.2.2.21.2 SatisfactionFeatureValue; KerML §8.3.4.10.2).
+func TestFeatureValueOverridingSatisfyBySubject(t *testing.T) {
+	const src = `package Sat {
+		private import ScalarValues::*;
+		part def Pod { attribute cpu : Integer; }
+		part worker { part a : Pod; }
+		requirement def Covers { subject pod : Pod; require constraint { pod.cpu >= 1 } }
+		requirement <'R1'> r1 : Covers { subject pod = worker.a; }
+		satisfy r1 by worker.a;
+		part ctx { requirement r2 : Covers { subject pod = worker.a; } }
+		satisfy ctx.r2 by worker.a;
+		requirement def Fixed { subject pod : Pod = worker.a; }
+		satisfy requirement s : Fixed by worker.a;
+	}`
+	diags := overridingDiags(t, src, "worker.a", "worker.a", "worker.a")
+	if want := "cannot override the binding value of Sat::r1::pod"; !strings.Contains(diags[0].Message, want) {
+		t.Errorf("message %q does not mention %q", diags[0].Message, want)
+	}
+}
+
+// A satisfy may give the subject when the requirement left it unbound or bound it by `default`,
+// and a satisfy without `by` gives no value.
+func TestFeatureValueOverridingSatisfyByDefaultSubjectIsClean(t *testing.T) {
+	const src = `package Sat {
+		private import ScalarValues::*;
+		part def Pod { attribute cpu : Integer; }
+		part worker { part a : Pod; }
+		requirement def Covers { subject pod : Pod; require constraint { pod.cpu >= 1 } }
+		requirement <'R1'> r1 : Covers { subject pod default = worker.a; }
+		satisfy r1 by worker.a;
+		requirement r2 : Covers;
+		satisfy r2 by worker.a;
+		requirement r3 : Covers { subject pod = worker.a; }
+		part w { satisfy r3; }
+	}`
+	overridingDiags(t, src)
+}
+
 // A named constraint a requirement owns through `require`/`assume constraint` is
 // a feature of the requirement, so rebinding it in a specialization or a usage
 // overrides its binding, whether the redefinition is named or borrows the name;

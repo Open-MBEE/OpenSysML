@@ -6,6 +6,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/behavior"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -811,11 +812,9 @@ func TestStateMachineEndpointAgreesWithLowering(t *testing.T) {
 		t.Fatalf("lowering the machine: %v", err)
 	}
 	var found bool
-	for _, transitions := range graph.Transitions {
-		for _, trans := range transitions {
-			if state, ok := trans.Target.(*ast.StateNode); ok && state.Name == "work" {
-				found = true
-			}
+	for _, trans := range graph.TransitionList() {
+		if _, target := trans.EndNames(); target == "work" && trans.TargetRef.Kind == program.VertexState {
+			found = true
 		}
 	}
 	if !found {

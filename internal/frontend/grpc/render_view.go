@@ -22,6 +22,11 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 			return nil, err
 		}
 	}
+	if req.Roles != "" && req.Roles != string(view.RolesSeparate) {
+		if err := s.requireCapability(CapabilityRenderViewRoles); err != nil {
+			return nil, err
+		}
+	}
 	cached, ok := s.cache.Get(req.ModelHash)
 	if !ok {
 		return nil, statusErrorf(connect.CodeNotFound, msgModelNotFound, req.ModelHash)
@@ -45,7 +50,18 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 	defer release()
 	renderer := view.NewRenderer(worker.Model.Semantics(), worker.Model.Resolver(), cachedSourceText(cached))
 	renderer.SetDepth(int(req.Depth))
+	renderer.SetPictureGuard(pictureGuardOf(ctx))
+	if ids := cached.renderElementIDs(); ids != nil {
+		renderer.SetElementIDs(ids)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	rendering, err := view.RenderNamed(renderer, req.View, cached.LookupDeclared)
+	// A caller gone during the rendering gets no answer, and nothing is written for it.
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		var selectionErr *view.SelectionError
 		if errors.As(err, &selectionErr) && selectionErr.Kind == view.SelectionNotFound {
@@ -54,14 +70,26 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		return nil, statusError(connect.CodeInvalidArgument, err.Error())
 	}
 	response := renderViewData(cached, rendering.DataWith(options))
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if !s.capabilities.has(CapabilityQueryResultView) {
 		response.Header = nil
+	}
+	if !s.capabilities.has(CapabilityRenderNodeShape) {
+		for _, node := range response.Nodes {
+			node.Shape = ""
+		}
 	}
 	if documentAsked && len(rendering.Header) > 0 {
 		if err := s.requireCapability(CapabilityQueryResultView); err != nil {
 			return nil, err
 		}
-		if response.Text, err = queryResultDocument(rendering, document); err != nil {
+		response.Text, err = queryResultDocument(rendering, document)
+		if gone := ctx.Err(); gone != nil {
+			return nil, gone
+		}
+		if err != nil {
 			return nil, documentStatus(err)
 		}
 		return response, nil
@@ -76,14 +104,22 @@ func (s *Service) RenderView(ctx context.Context, req *pb.RenderViewRequest) (*p
 		return response, nil
 	}
 	if options.NeedsSites(form) {
-		options.Links.Sites = renderer.Sites(view.FileLocator(worker.Model.Semantics(), func(doc string) *source.LineIndex {
+		locate := view.FileLocator(worker.Model.Semantics(), func(doc string) *source.LineIndex {
 			if sf := cached.document(doc); sf != nil {
 				return sf.Lines()
 			}
 			return nil
-		}))
+		})
+		if form == view.FormDrawio {
+			// ImportDiagram reads the file against this export, so both name a declaration the same way.
+			locate = documentLocator(cached, worker.Model.Semantics())
+		}
+		options.Links.Sites = renderer.Sites(locate)
 	}
 	written, err := rendering.WriteViewWith(form, options)
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		return nil, statusError(connect.CodeInvalidArgument, err.Error())
 	}
@@ -96,7 +132,7 @@ func renderViewRequest(req *pb.RenderViewRequest) view.Request {
 	return view.Request{
 		Form: req.Form, Palette: req.Palette, Style: req.Style, Lines: req.Lines,
 		Direction: req.Direction, Link: req.Link, Unplaced: req.Unplaced,
-		Ports: req.Ports, Compartments: req.Compartments, Show: req.Show,
+		Ports: req.Ports, Compartments: req.Compartments, Roles: req.Roles, Show: req.Show,
 	}
 }
 
@@ -156,20 +192,21 @@ func renderViewData(model *CachedModel, data view.Data) *pb.RenderViewResponse {
 	}
 	for _, node := range data.Nodes {
 		item := &pb.RenderNode{
-			Id: node.ID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized,
+			Id: node.ID, ElementId: node.ElementID, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized,
 			Type: node.Type, Detail: node.Detail, Text: node.Text, StandIn: node.StandIn,
 			Parent: node.Parent, Compartment: node.Compartment, Origin: origins.span(node.Origin), Inherited: node.Inherited,
-			Arrow: node.Arrow, Parallel: node.Parallel,
+			Arrow: node.Arrow, Parallel: node.Parallel, Shape: string(node.Shape),
 		}
 		for _, port := range node.Ports {
 			item.Ports = append(item.Ports, &pb.RenderPort{
-				Id: port.ID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
+				Id: port.ID, ElementId: port.ElementID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
 			})
 		}
 		if node.Geometry != nil {
 			item.Geometry = &pb.RenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed, Unplaced: node.Geometry.Unplaced,
+				KeywordHidden: node.Geometry.Hidden.Keyword,
 			}
 		}
 		if node.Style != nil {
@@ -180,7 +217,7 @@ func renderViewData(model *CachedModel, data view.Data) *pb.RenderViewResponse {
 	for _, edge := range data.Edges {
 		item := &pb.RenderEdge{
 			From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort,
-			Label: edge.Text(), Name: edge.Name, Kind: edge.Kind.String(), Origin: origins.span(edge.Origin),
+			Label: edge.Text(), Name: edge.Name, Kind: edge.Kind.String(), Origin: origins.span(edge.Origin), ElementId: edge.ElementID,
 		}
 		for _, point := range edge.Route {
 			item.Route = append(item.Route, &pb.RenderPoint{X: point.X, Y: point.Y})
@@ -215,7 +252,7 @@ func renderStyleData(style *view.Style) *pb.RenderStyle {
 		return nil
 	}
 	return &pb.RenderStyle{
-		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
+		Fill: style.Fill, Line: style.Line, LineWidth: style.LineWidth, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
 		Bold: style.Bold, Italic: style.Italic,
 	}
 }

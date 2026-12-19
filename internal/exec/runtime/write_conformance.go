@@ -327,6 +327,19 @@ func (ctx *Context) checkBodyDeclarationHeld(scope *symbols.Scope, where func() 
 	return ctx.checkTargetHeld(scope, what, &declared, value, admitDeclared, shaped)
 }
 
+// checkRestatedDeclaration holds the value a restated declaration binds to the redefining
+// feature that states it, as computed: only a calculation body is restated.
+func (ctx *Context) checkRestatedDeclaration(s lower.Declare, where func() string, value *Value) error {
+	if s.Symbol == nil || !semantics.IsShapeFeature(s.Symbol) {
+		return nil
+	}
+	declared := *ctx.writeTargetOf(s.Symbol, s.Symbol.Name)
+	declared.unique = declared.unique && multiValued(declared.mult)
+	declared.countJudged = declared.stated
+	what := func() string { return fmt.Sprintf("%s: declaration of %s", where(), s.Symbol.Name) }
+	return ctx.checkTargetHeld(s.Scope, what, &declared, value, admitDeclared, false)
+}
+
 // storeBodyValue writes a value into the behavior's own data once it conforms
 // to the declaration of the name written.
 func storeBodyValue(ctx *Context, host stmtHost, env *stmtEnv, name string, value Value, s lower.Assign) error {
@@ -561,7 +574,7 @@ func (ctx *Context) valueConforms(scope *symbols.Scope, value *Value, declared *
 	case ValQuantity:
 		return ctx.quantityConforms(scope, *value, declared)
 	case ValArray, ValVector, ValVectorQuantity, ValTensorQuantity:
-		return ctx.structuredConforms(scope, *value, declared, how)
+		return ctx.structuredConformsComposed(scope, *value, declared, how, nil)
 	case ValMeasurementRef:
 		return ctx.measurementRefConforms(value.MeasurementRef(), declared)
 	case ValCoordinateFrame:
@@ -607,6 +620,52 @@ func isStructuredValue(value *Value) bool {
 		return true
 	}
 	return false
+}
+
+// structuredConformsComposed judges a structured value against a declared type and,
+// where that refuses it, against a union as its composition classifies (KerML 1.1 §7.3.2.7,
+// §8.4.3): any type it unions and every type it intersects must hold the value, and of the
+// types it differences only the first. A value the declared type holds must still be held
+// by every type it intersects, whose shape the intersection does not restate.
+// composing holds the types being read, so a composition naming itself does not recur.
+func (ctx *Context) structuredConformsComposed(
+	scope *symbols.Scope, value Value, declared *symbols.Symbol, how admission, composing map[*symbols.Symbol]bool,
+) (bool, string, error) {
+	ok, refusal, err := ctx.structuredConforms(scope, value, declared, how)
+	unions, intersects := ctx.model.semantics.UnioningTypes(declared), ctx.model.semantics.IntersectingTypes(declared)
+	if err != nil || composing[declared] || (ok && len(intersects) == 0) || (!ok && len(unions) == 0) {
+		return ok, refusal, err
+	}
+	if composing == nil {
+		composing = make(map[*symbols.Symbol]bool)
+	}
+	composing[declared] = true
+	defer delete(composing, declared)
+	// An intersection conforms to each type it intersects, so each must hold the value itself.
+	for _, required := range intersects {
+		if held, operandRefusal, err := ctx.structuredConformsComposed(scope, value, required, how, composing); !held || err != nil {
+			if refusal == "" {
+				refusal = operandRefusal
+			}
+			return false, refusal, err
+		}
+	}
+	if ok {
+		return true, "", nil
+	}
+	for i, operand := range ctx.model.semantics.DifferencingTypes(declared) {
+		// The first differenced type must hold the value and none of the rest may.
+		if held, _, err := ctx.structuredConformsComposed(scope, value, operand, how, composing); held != (i == 0) || err != nil {
+			return false, refusal, err
+		}
+	}
+	for _, operand := range unions {
+		held, _, err := ctx.structuredConformsComposed(scope, value, operand, how, composing)
+		if held || err != nil {
+			return held, "", err
+		}
+	}
+	return false, refusal, nil
 }
 
 // structuredConforms judges a written array, vector or vector/tensor quantity: its type's

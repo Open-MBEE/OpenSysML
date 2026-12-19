@@ -8,11 +8,11 @@
     "busMass": {"error": "unresolved reference: bus has no member mass: test::bus::dry redefines it"},
     "survivingNamesake": {"type": "Boolean", "value": true},
     "subjectName": {"type": "Integer", "value": 3},
-    "subjectRole": {"error": "unresolved reference: u has no member subj: test::U::s redefines it"},
+    "subjectRole": {"type": "Integer", "value": 3},
     "subjectCount": {"type": "Integer", "value": 1},
     "objectiveRole": {"type": "Boolean", "value": true},
-    "namedSubjectRole": {"error": "unresolved reference: named has no member subj: test::Named::s redefines it"},
-    "namedObjectiveRole": {"error": "unresolved reference: named has no member obj: test::Named::o redefines it"},
+    "namedSubjectRole": {"type": "Integer", "value": 5},
+    "namedObjectiveRole": {"type": "Boolean", "value": true},
     "namedObjective": {"type": "Boolean", "value": true}
   }
 }

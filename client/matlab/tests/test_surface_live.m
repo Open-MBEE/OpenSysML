@@ -202,6 +202,42 @@ function test_surface_live()
     assert_equal(isstruct(walked.byName('owner').values{1}), true, 'an answered id reads back');
     assert_equal(~isempty(pairModel.elementProperties('Demo::Pair', 'connectorEnd').byName('connectorEnd').unsupported), ...
         true, 'undeclared property says why');
+    assert_equal(conn.hasCapability('element_properties_implied'), true, 'element_properties_implied advertised');
+    assert_equal(conn.hasCapability('unit_system'), true, 'unit_system advertised');
+    units = opensysml.parseSource(conn, ['package U { private import SI::*; private import ISQ::*; ' ...
+        'calc def Total { return : LengthValue = 1 [m] + 1 [m]; } ' ...
+        'action def Sum { out total : LengthValue = 1 [m] + 1 [m]; } ' ...
+        'analysis def Reach { out reach : LengthValue = 1 [m] + 1 [m]; } }']);
+    reported = {'', 'm'; 'si', 'm'; 'us-customary', 'ft'};
+    for i = 1:size(reported, 1)
+        system = reported{i, 1};
+        label = sprintf('unitSystem ''%s'' ', system);
+        assert_equal(unitOf(units.evaluate('1 [m] + 1 [m]', 'context', 'U::Total', 'unitSystem', system)), ...
+            reported{i, 2}, [label 'evaluate']);
+        assert_equal(unitOf(units.calc('U::Total', 'unitSystem', system).value), reported{i, 2}, [label 'calc']);
+        assert_equal(unitOf(units.executeAction('U::Sum', 'unitSystem', system).outputs.total), ...
+            reported{i, 2}, [label 'executeAction']);
+        assert_equal(unitOf(units.runAnalysis('U::Reach', 'unitSystem', system).outputs.reach), ...
+            reported{i, 2}, [label 'runAnalysis']);
+    end
+    assert_equal(unitOf(units.calc('U::Total').value), 'm', 'calc reports as computed by default');
+    shorthand = opensysml.parseSource(conn, ...
+        'package P { action def Shorthand { action a1; action a2; first a1; then a2; } }');
+    members = shorthand.elementProperties('P::Shorthand', 'ownedMember').byName('ownedMember').values;
+    succession = members{cellfun(@(v) strcmp(v.metaclass, 'SuccessionAsUsage'), members)};
+    byId = struct('lookup', 'element_id');
+    ends = shorthand.elementProperties(succession.id, 'connectorEnd', byId).byName('connectorEnd').values;
+    assert_equal(numel(ends), 2, 'a succession has two ends');
+    asWritten = shorthand.elementProperties(ends{1}.id, 'ownedReferenceSubsetting', byId);
+    assert_equal(isempty(asWritten.byName('ownedReferenceSubsetting').values), true, ...
+        'the model as written leaves the first end''s reference implied');
+    withImplied = struct('lookup', 'element_id', 'includeImplied', true);
+    implied = shorthand.elementProperties(ends{1}.id, 'ownedReferenceSubsetting', withImplied);
+    implied = implied.byName('ownedReferenceSubsetting').values;
+    assert_equal(numel(implied), 1, 'the implied reference is read as an element');
+    referenced = shorthand.elementProperties(implied{1}.id, 'referencedFeature', withImplied);
+    assert_equal(referenced.byName('referencedFeature').values{1}.qualifiedName, 'P::Shorthand::a1', ...
+        'the implied reference names the first action');
     assert_equal(iscell(structuredRows), true, 'structured Model.query');
     assert_equal(~isempty(optionRows), true, 'structured query where rows');
     optionIds = cellfun(@(item) item.id, optionRows, 'UniformOutput', false);
@@ -328,6 +364,17 @@ function test_surface_live()
     assert_equal(numel(foldedNodes) < numel(boxNodes), true, 'folding draws fewer nodes');
     expect_identifier(@() opensysml.renderView(viewModel, '#tree:RenderViewDemo::Assembly', ...
         'compartments', 'rows'), 'opensysml:connect:invalidRequest', 'unknown compartments');
+    expect_identifier(@() opensysml.renderView(viewModel, '#tree:RenderViewDemo::Assembly', ...
+        'roles', 'merged'), 'opensysml:argument', 'unknown roles');
+    roleModel = opensysml.parseSource(conn, ['package Shared { part def Machine; part def User; ' ...
+        'use case def Start { subject machine : Machine; actor user : User; } ' ...
+        'use case def Stop { subject machine : Machine; actor user : User; } }'], ...
+        'name', 'roles.sysml');
+    separateRoles = opensysml.renderView(roleModel, '#case:Shared');
+    sharedRoles = opensysml.renderView(roleModel, '#case:Shared', 'roles', 'shared');
+    assert_equal(sum(strcmp({separateRoles.nodes.name}, 'user')), 2, 'each case draws its own actor');
+    assert_equal(sum(strcmp({sharedRoles.nodes.name}, 'user')), 1, 'shared roles draw the actor once');
+    assert_equal(numel(sharedRoles.edges), numel(separateRoles.edges), 'every case keeps its associations');
     fullView = opensysml.renderView(viewModel, 'RenderViewDemo::connections', 'ports', 'full');
     allPortNames = {};
     for n = 1:numel(fullView.nodes)
@@ -362,6 +409,48 @@ function test_surface_live()
     expect_identifier(@() opensysml.importData(importModel, ...
         {struct('name', 'fleet.csv', 'content', sprintf('element,count\nV::car,9\nV::Nowhere,1\n'))}), 'opensysml:', 'ImportData unknown element');
     expect_identifier(@() opensysml.importData(importModel, {}), 'opensysml:', 'ImportData nothing');
+    plant = opensysml.parseSource(conn, fileread(fullfile(fixtures, 'import_diagram.sysml')), ...
+        'name', 'import_diagram.sysml');
+    drawn = fileread(fullfile(fixtures, 'import_diagram.drawio'));
+    untouched = opensysml.importDiagram(plant, drawn);
+    assert_equal(untouched.view, 'PlantViews::loopView', 'ImportDiagram view');
+    assert_equal(numel(untouched.edits), 0, 'ImportDiagram untouched edits');
+    assert_equal(untouched.modelHash, plant.hash, 'ImportDiagram untouched model');
+    pumpLabel = ['label="', char([194 171]), 'part', char([194 187]), '&#xA;pump"'];
+    assert_equal(isempty(strfind(drawn, pumpLabel)), false, 'ImportDiagram fixture label');
+    renamed = strrep(drawn, pumpLabel, strrep(pumpLabel, 'pump', 'feedPump'));
+    dryRename = plant.importDiagram(renamed, 'view', 'PlantViews::loopView', 'dryRun', true);
+    assert_equal(numel(dryRename.edits), 1, 'ImportDiagram dry run edits');
+    assert_equal(dryRename.edits{1}.kind, 'Rename', 'ImportDiagram edit kind');
+    assert_equal(dryRename.edits{1}.target, 'Plant::Loop::pump', 'ImportDiagram edit target');
+    assert_equal(dryRename.edits{1}.newName, 'feedPump', 'ImportDiagram edit new name');
+    assert_equal(isempty(dryRename.edits{1}.cell), false, 'ImportDiagram edit cell');
+    assert_equal(isempty(dryRename.modelHash), true, 'ImportDiagram dry run makes no model');
+    assert_equal(isempty(strfind(dryRename.content, 'part feedPump : Pump;')), false, 'ImportDiagram dry run content');
+    madeRename = opensysml.importDiagram(plant, renamed);
+    assert_equal(madeRename.content, dryRename.content, 'ImportDiagram content');
+    assert_equal(numel(madeRename.documents), 1, 'ImportDiagram documents');
+    assert_equal(isempty(madeRename.modelHash) || strcmp(madeRename.modelHash, plant.hash), false, 'ImportDiagram new model');
+    taken = opensysml.importDiagram(plant, strrep(drawn, pumpLabel, strrep(pumpLabel, 'pump', 'tank')), 'inline', true);
+    assert_equal(numel(taken.edits), 0, 'ImportDiagram refused rename edits');
+    assert_equal(numel(taken.notices), 1, 'ImportDiagram refused rename notice');
+    assert_equal(isempty(strfind(taken.notices{1}, 'not renamed to "tank"')), false, 'ImportDiagram notice text');
+    expect_identifier(@() opensysml.importDiagram(plant, drawn, 'view', 'PlantViews::other'), ...
+        'opensysml:connect:invalidRequest', 'ImportDiagram unknown page');
+    expect_identifier(@() opensysml.importDiagram(plant, ''), ...
+        'opensysml:connect:invalidRequest', 'ImportDiagram empty file');
+    assert_equal(isempty(strfind(drawn, '<object id="n0" label=')), false, 'ImportDiagram fixture owner cell');
+    valve = strrep(drawn, '</root>', ['<mxCell id="u1" value="', char([194 171]), 'part', char([194 187]), ...
+        ' valve" style="rounded=1;html=1;" vertex="1" parent="n0">', ...
+        '<mxGeometry x="300" y="90" width="80" height="40" as="geometry"/></mxCell></root>']);
+    reported = opensysml.importDiagram(plant, valve);
+    assert_equal(numel(reported.edits), 0, 'ImportDiagram drawn shape left alone');
+    assert_equal(reported.unknown, {'u1'}, 'ImportDiagram drawn shape reported');
+    authored = plant.importDiagram(valve, 'structure', true);
+    assert_equal(authored.edits{1}.kind, 'add', 'ImportDiagram structure edit kind');
+    assert_equal(authored.edits{1}.target, 'add part valve to Plant::Loop', 'ImportDiagram structure edit target');
+    assert_equal(authored.edits{1}.cell, 'u1', 'ImportDiagram structure edit cell');
+    assert_equal(isempty(strfind(authored.content, 'part valve;')), false, 'ImportDiagram structure content');
 
     probeModel = opensysml.parseSource(conn, fileread(fullfile(fixtures, 'probe.sysml')), ...
         'name', 'probe.sysml');
@@ -700,4 +789,10 @@ function codes = diagnosticCodes(diags)
         d = diags{i};
         if isstruct(d) && isfield(d, 'code'), codes{i} = char(d.code); else, codes{i} = ''; end
     end
+end
+
+function unit = unitOf(value)
+    while iscell(value), value = value{1}; end
+    parts = strsplit(value.unit, '::');
+    unit = parts{end};
 end

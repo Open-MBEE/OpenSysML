@@ -39,7 +39,6 @@ elmt:ShadowBody___400
     sysml:elementId "ShadowBody___400" ;
     sysx:memberIndex "0"^^xsd:integer ;
     sysml:owningNamespace elmt:ShadowBody ;
-    sysml:owner elmt:ShadowBody ;
     sysml:owningRelatedElement elmt:ShadowBody ;
     sysml:importOwningNamespace elmt:ShadowBody ;
     sysml:visibility "private" ;
@@ -68,7 +67,6 @@ elmt:ShadowBody__Speed
 elmt:ShadowBody__Speed_om
     a sysml:OwningMembership ;
     sysml:elementId "ShadowBody__Speed_om" ;
-    sysml:owner elmt:ShadowBody ;
     sysml:memberElement elmt:ShadowBody__Speed ;
     sysml:ownedMemberElement elmt:ShadowBody__Speed ;
     sysml:ownedRelatedElement elmt:ShadowBody__Speed ;
@@ -111,7 +109,6 @@ elmt:ShadowBody__Sensor
 elmt:ShadowBody__Sensor_om
     a sysml:OwningMembership ;
     sysml:elementId "ShadowBody__Sensor_om" ;
-    sysml:owner elmt:ShadowBody ;
     sysml:memberElement elmt:ShadowBody__Sensor ;
     sysml:ownedMemberElement elmt:ShadowBody__Sensor ;
     sysml:ownedRelatedElement elmt:ShadowBody__Sensor ;
@@ -154,7 +151,6 @@ elmt:ShadowBody__Sensor__value
 elmt:ShadowBody__Sensor__value_om
     a sysml:FeatureMembership ;
     sysml:elementId "ShadowBody__Sensor__value_om" ;
-    sysml:owner elmt:ShadowBody__Sensor ;
     sysml:memberElement elmt:ShadowBody__Sensor__value ;
     sysml:ownedMemberElement elmt:ShadowBody__Sensor__value ;
     sysml:ownedRelatedElement elmt:ShadowBody__Sensor__value ;
@@ -179,7 +175,6 @@ expr:ShadowBody__Sensor__value_pmultiplicity
 expr:ShadowBody__Sensor__value_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "ShadowBody__Sensor__value_pmultiplicity_om" ;
-    sysml:owner elmt:ShadowBody__Sensor__value ;
     sysml:memberElement expr:ShadowBody__Sensor__value_pmultiplicity ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__value_pmultiplicity ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__value_pmultiplicity ;
@@ -222,7 +217,6 @@ elmt:ShadowBody__Sensor__readings
 elmt:ShadowBody__Sensor__readings_om
     a sysml:FeatureMembership ;
     sysml:elementId "ShadowBody__Sensor__readings_om" ;
-    sysml:owner elmt:ShadowBody__Sensor ;
     sysml:memberElement elmt:ShadowBody__Sensor__readings ;
     sysml:ownedMemberElement elmt:ShadowBody__Sensor__readings ;
     sysml:ownedRelatedElement elmt:ShadowBody__Sensor__readings ;
@@ -250,7 +244,6 @@ expr:ShadowBody__Sensor__readings_pmultiplicity
 expr:ShadowBody__Sensor__readings_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "ShadowBody__Sensor__readings_pmultiplicity_om" ;
-    sysml:owner elmt:ShadowBody__Sensor__readings ;
     sysml:memberElement expr:ShadowBody__Sensor__readings_pmultiplicity ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__readings_pmultiplicity ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__readings_pmultiplicity ;
@@ -273,7 +266,6 @@ expr:ShadowBody__Sensor__readings_pupperBound
 expr:ShadowBody__Sensor__readings_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "ShadowBody__Sensor__readings_pupperBound_om" ;
-    sysml:owner expr:ShadowBody__Sensor__readings_pmultiplicity ;
     sysml:memberElement expr:ShadowBody__Sensor__readings_pupperBound ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__readings_pupperBound ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__readings_pupperBound ;
@@ -314,7 +306,6 @@ elmt:ShadowBody__Sensor__highs
 elmt:ShadowBody__Sensor__highs_om
     a sysml:FeatureMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_om" ;
-    sysml:owner elmt:ShadowBody__Sensor ;
     sysml:memberElement elmt:ShadowBody__Sensor__highs ;
     sysml:ownedMemberElement elmt:ShadowBody__Sensor__highs ;
     sysml:ownedRelatedElement elmt:ShadowBody__Sensor__highs ;
@@ -358,7 +349,6 @@ expr:ShadowBody__Sensor__highs_pvalue_pfunction
     a sysml:Membership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pfunction" ;
     sysml:memberElement elmt:d2b84130-4d51-5e96-9ce6-150b5bd9ff56 ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue ;
     sysml:owningRelatedElement expr:ShadowBody__Sensor__highs_pvalue ;
     sysml:source expr:ShadowBody__Sensor__highs_pvalue ;
     sysml:target elmt:d2b84130-4d51-5e96-9ce6-150b5bd9ff56 ;
@@ -387,7 +377,6 @@ expr:ShadowBody__Sensor__highs_pvalue_poperand_preferent
     a sysml:Membership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_poperand_preferent" ;
     sysml:memberElement elmt:ShadowBody__Sensor__readings ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_poperand ;
     sysml:owningRelatedElement expr:ShadowBody__Sensor__highs_pvalue_poperand ;
     sysml:source expr:ShadowBody__Sensor__highs_pvalue_poperand ;
     sysml:target elmt:ShadowBody__Sensor__readings ;
@@ -401,12 +390,12 @@ expr:ShadowBody__Sensor__highs_pvalue_poperand_pout
     sysml:direction "out" ;
     sysml:owner expr:ShadowBody__Sensor__highs_pvalue_poperand ;
     sysml:owningRelationship expr:ShadowBody__Sensor__highs_pvalue_poperand_pout_om ;
-    sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_poperand_pout_om .
+    sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_poperand_pout_om ;
+    sysml:name "result" .
 
 expr:ShadowBody__Sensor__highs_pvalue_poperand_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_poperand_pout_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_poperand ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_poperand_pout ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_poperand_pout ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_poperand_pout ;
@@ -417,6 +406,7 @@ expr:ShadowBody__Sensor__highs_pvalue_poperand_pout_om
     sysml:relatedElement expr:ShadowBody__Sensor__highs_pvalue_poperand, expr:ShadowBody__Sensor__highs_pvalue_poperand_pout ;
     sysml:ownedMemberFeature expr:ShadowBody__Sensor__highs_pvalue_poperand_pout ;
     sysml:ownedMemberParameter expr:ShadowBody__Sensor__highs_pvalue_poperand_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"ShadowBody__Sensor__highs_pvalue_poperand\"},{\"@id\":\"ShadowBody__Sensor__highs_pvalue_poperand_pout\"}]" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pin0
@@ -428,12 +418,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pin0
     sysml:owningRelationship expr:ShadowBody__Sensor__highs_pvalue_pin0_om ;
     sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pin0_om ;
     sysml:ownedRelationship expr:ShadowBody__Sensor__highs_pvalue_poperand_om ;
-    sysml:ownedMembership expr:ShadowBody__Sensor__highs_pvalue_poperand_om .
+    sysml:ownedMembership expr:ShadowBody__Sensor__highs_pvalue_poperand_om ;
+    sysml:name "collection" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pin0_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pin0 ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pin0 ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pin0 ;
@@ -445,12 +435,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:ShadowBody__Sensor__highs_pvalue_pin0 ;
     sysml:ownedMemberParameter expr:ShadowBody__Sensor__highs_pvalue_pin0 ;
+    sysml:memberName "collection" ;
     json:relatedElement "[{\"@id\":\"ShadowBody__Sensor__highs_pvalue\"},{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pin0\"}]" .
 
 expr:ShadowBody__Sensor__highs_pvalue_poperand_om
     a sysml:FeatureValue ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_poperand_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pin0 ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_poperand ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_poperand ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_poperand ;
@@ -505,7 +495,6 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_pbody
 expr:ShadowBody__Sensor__highs_pvalue_pa0_pbody_om
     a sysml:FeatureMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_pbody_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0 ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_pbody ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_pbody ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_pbody ;
@@ -533,7 +522,6 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_pin0
 expr:ShadowBody__Sensor__highs_pvalue_pa0_pin0_om
     a sysml:FeatureMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_pin0_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0_pbody ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_pin0 ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_pin0 ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_pin0 ;
@@ -592,7 +580,6 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_preferent" ;
     sysml:memberElement "value" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0 ;
     sysml:owningRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0 .
 
 expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout
@@ -602,12 +589,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0 ;
     sysml:owningRelationship expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout_om ;
-    sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout_om .
+    sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0 ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout ;
@@ -618,6 +605,7 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout_om
     sysml:relatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0, expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout ;
     sysml:ownedMemberFeature expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout ;
     sysml:ownedMemberParameter expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0\"},{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_pout\"}]" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0
@@ -629,12 +617,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0
     sysml:owningRelationship expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0_om ;
     sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0_om ;
     sysml:ownedRelationship expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_om ;
-    sysml:ownedMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_om .
+    sysml:ownedMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_om ;
+    sysml:name "x" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0_presult ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0 ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0 ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0 ;
@@ -646,12 +634,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0 ;
     sysml:ownedMemberParameter expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0 ;
+    sysml:memberName "x" ;
     json:relatedElement "[{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pa0_presult\"},{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0\"}]" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin0 ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0 ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0 ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa0 ;
@@ -683,12 +671,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1
     sysml:owningRelationship expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1_om ;
     sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1_om ;
     sysml:ownedRelationship expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa1_om ;
-    sysml:ownedMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa1_om .
+    sysml:ownedMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa1_om ;
+    sysml:name "y" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0_presult ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1 ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1 ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1 ;
@@ -700,12 +688,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1 ;
     sysml:ownedMemberParameter expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1 ;
+    sysml:memberName "y" ;
     json:relatedElement "[{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pa0_presult\"},{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1\"}]" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa1_om
     a sysml:FeatureValue ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_presult_pa1_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pin1 ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa1 ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa1 ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pa1 ;
@@ -725,12 +713,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout
     sysml:direction "out" ;
     sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0_presult ;
     sysml:owningRelationship expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout_om ;
-    sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout_om .
+    sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout_om ;
+    sysml:name "result" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_presult_pout_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0_presult ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout ;
@@ -741,12 +729,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout_om
     sysml:relatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult, expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout ;
     sysml:ownedMemberFeature expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout ;
     sysml:ownedMemberParameter expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pa0_presult\"},{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pa0_presult_pout\"}]" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pa0_presult_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_presult_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0_pbody ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_presult ;
@@ -766,12 +754,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0 ;
     sysml:owningRelationship expr:ShadowBody__Sensor__highs_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_pout_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pa0 ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_pout ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pa0_pout ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0_pout ;
@@ -782,6 +770,7 @@ expr:ShadowBody__Sensor__highs_pvalue_pa0_pout_om
     sysml:relatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0, expr:ShadowBody__Sensor__highs_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:ShadowBody__Sensor__highs_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:ShadowBody__Sensor__highs_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pa0\"},{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pa0_pout\"}]" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pin1
@@ -793,12 +782,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pin1
     sysml:owningRelationship expr:ShadowBody__Sensor__highs_pvalue_pin1_om ;
     sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pin1_om ;
     sysml:ownedRelationship expr:ShadowBody__Sensor__highs_pvalue_pa0_om ;
-    sysml:ownedMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_om .
+    sysml:ownedMembership expr:ShadowBody__Sensor__highs_pvalue_pa0_om ;
+    sysml:name "selector" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pin1_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pin1 ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pin1 ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pin1 ;
@@ -810,12 +799,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pin1_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:ShadowBody__Sensor__highs_pvalue_pin1 ;
     sysml:ownedMemberParameter expr:ShadowBody__Sensor__highs_pvalue_pin1 ;
+    sysml:memberName "selector" ;
     json:relatedElement "[{\"@id\":\"ShadowBody__Sensor__highs_pvalue\"},{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pin1\"}]" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pa0_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue_pin1 ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pa0 ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pa0 ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pa0 ;
@@ -835,12 +824,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:ShadowBody__Sensor__highs_pvalue ;
     sysml:owningRelationship expr:ShadowBody__Sensor__highs_pvalue_pout_om ;
-    sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pout_om .
+    sysml:owningMembership expr:ShadowBody__Sensor__highs_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:ShadowBody__Sensor__highs_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_pout_om" ;
-    sysml:owner expr:ShadowBody__Sensor__highs_pvalue ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue_pout ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue_pout ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue_pout ;
@@ -851,12 +840,12 @@ expr:ShadowBody__Sensor__highs_pvalue_pout_om
     sysml:relatedElement expr:ShadowBody__Sensor__highs_pvalue, expr:ShadowBody__Sensor__highs_pvalue_pout ;
     sysml:ownedMemberFeature expr:ShadowBody__Sensor__highs_pvalue_pout ;
     sysml:ownedMemberParameter expr:ShadowBody__Sensor__highs_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"ShadowBody__Sensor__highs_pvalue\"},{\"@id\":\"ShadowBody__Sensor__highs_pvalue_pout\"}]" .
 
 expr:ShadowBody__Sensor__highs_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "ShadowBody__Sensor__highs_pvalue_om" ;
-    sysml:owner elmt:ShadowBody__Sensor__highs ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pvalue ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pvalue ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pvalue ;
@@ -880,7 +869,6 @@ expr:ShadowBody__Sensor__highs_pmultiplicity
 expr:ShadowBody__Sensor__highs_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "ShadowBody__Sensor__highs_pmultiplicity_om" ;
-    sysml:owner elmt:ShadowBody__Sensor__highs ;
     sysml:memberElement expr:ShadowBody__Sensor__highs_pmultiplicity ;
     sysml:ownedMemberElement expr:ShadowBody__Sensor__highs_pmultiplicity ;
     sysml:ownedRelatedElement expr:ShadowBody__Sensor__highs_pmultiplicity ;
@@ -902,7 +890,6 @@ elmt:ShadowBody__Sensor__value_ft0
     sysml:type elmt:ShadowBody__Speed ;
     sysml:general elmt:ShadowBody__Speed ;
     sysml:target elmt:ShadowBody__Speed ;
-    sysml:owner elmt:ShadowBody__Sensor__value ;
     sysml:relatedElement elmt:ShadowBody__Sensor__value, elmt:ShadowBody__Speed ;
     json:relatedElement "[{\"@id\":\"ShadowBody__Sensor__value\"},{\"@id\":\"ShadowBody__Speed\"}]" .
 
@@ -917,7 +904,6 @@ elmt:ShadowBody__Sensor__readings_ft0
     sysml:type elmt:ShadowBody__Speed ;
     sysml:general elmt:ShadowBody__Speed ;
     sysml:target elmt:ShadowBody__Speed ;
-    sysml:owner elmt:ShadowBody__Sensor__readings ;
     sysml:relatedElement elmt:ShadowBody__Sensor__readings, elmt:ShadowBody__Speed ;
     json:relatedElement "[{\"@id\":\"ShadowBody__Sensor__readings\"},{\"@id\":\"ShadowBody__Speed\"}]" .
 

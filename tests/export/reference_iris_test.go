@@ -67,6 +67,7 @@ func link(property, id string) string {
 // to an element of this graph or of the standard library is linked by IRI, and
 // only a name resolving to neither is carried as written.
 func TestReferencePropertiesLinkElements(t *testing.T) {
+	t.Parallel()
 	graph, err := convert.Convert("refs.sysml", []byte(referenceFixture), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -124,6 +125,7 @@ func TestReferencePropertiesLinkElements(t *testing.T) {
 // references as name literals and imports and exposes as an abstract
 // sysml:Import whose kind is a flag. All read back as the notation that produced them.
 func TestLegacyReferenceGraphsStillRead(t *testing.T) {
+	t.Parallel()
 	graph, err := convert.Convert("refs.sysml", []byte(referenceFixture), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -183,6 +185,7 @@ func TestLegacyReferenceGraphsStillRead(t *testing.T) {
 // TestLegacyConnectorAsUsageStillReads covers the abstract metaclass older graphs
 // typed a KerML `connector` with; it reads back as the connector it typed.
 func TestLegacyConnectorAsUsageStillReads(t *testing.T) {
+	t.Parallel()
 	const src = `package Links {
     class Tank;
     feature main : Tank;
@@ -209,6 +212,7 @@ func TestLegacyConnectorAsUsageStillReads(t *testing.T) {
 // A metadata usage in a dependency's body links its type like any other, and
 // the structure alone carries it back: the name must resolve from the body.
 func TestDependencyBodyMetadataLinksItsType(t *testing.T) {
+	t.Parallel()
 	const src = `package Deps {
     part def A;
     part def B;
@@ -233,6 +237,7 @@ func TestDependencyBodyMetadataLinksItsType(t *testing.T) {
 // TestImportNamingTwoElementsIsRefused pins that an import stating both an
 // importedMembership and an importedNamespace is refused, not read as one of them.
 func TestImportNamingTwoElementsIsRefused(t *testing.T) {
+	t.Parallel()
 	graph, err := convert.Convert("refs.sysml", []byte(referenceFixture), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -251,6 +256,7 @@ func TestImportNamingTwoElementsIsRefused(t *testing.T) {
 // TestImportContradictingItsClassIsRefused pins that a concrete import class
 // stating the other kind's target property is refused, not written as either kind.
 func TestImportContradictingItsClassIsRefused(t *testing.T) {
+	t.Parallel()
 	graph, err := convert.Convert("refs.sysml", []byte(referenceFixture), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -278,6 +284,7 @@ func TestImportContradictingItsClassIsRefused(t *testing.T) {
 // TestLibraryIDCollisionIsRefused pins that an element declaring the id the
 // norm fixes for a library element it refers to is refused, not merged with it.
 func TestLibraryIDCollisionIsRefused(t *testing.T) {
+	t.Parallel()
 	const src = `package Clash {
     private import ScalarValues::Real;
     part def Impostor { @IdentityMetadata::ElementId { id = "` + realID + `"; } }

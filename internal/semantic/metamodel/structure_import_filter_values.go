@@ -1,6 +1,8 @@
 package metamodel
 
 import (
+	"sync"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -38,7 +40,7 @@ func filterBoolean(value bool) filterValue {
 
 // structureFilterBoolean evaluates an operand a condition or Boolean operator needs: a
 // Boolean, or nothing at all.
-func (e *Evaluator) structureFilterBoolean(condition, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterBoolean(condition, element Element, metadata candidateMetadata) (filterValue, bool) {
 	value, ok := e.structureFilterValue(condition, element, metadata)
 	if !ok || (value.kind != filterValueBoolean && value.kind != filterValueEmpty) {
 		return filterValue{}, false
@@ -48,7 +50,7 @@ func (e *Evaluator) structureFilterBoolean(condition, element Element, metadata 
 
 // structureFilterValue evaluates condition for element (KerML 8.3.4.12.2 includeAsMember).
 // A form it does not cover is unknown, not false, so the filtered import is withheld.
-func (e *Evaluator) structureFilterValue(condition, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterValue(condition, element Element, metadata candidateMetadata) (filterValue, bool) {
 	class, known := e.options.Structure.Metaclass(condition)
 	if !known {
 		return filterValue{}, false
@@ -89,9 +91,107 @@ func (e *Evaluator) structureLiteralValue(literal Element) (filterValue, bool) {
 	return filterValue{}, false
 }
 
+// structureIsSelfReference reports whether expression refers to Base::Anything::self or a
+// redefinition of it. The name alone does not decide: a package gives `self` no referent.
+func (e *Evaluator) structureIsSelfReference(expression Element) (bool, bool) {
+	if class, known := e.options.Structure.Metaclass(expression); !known || class != "FeatureReferenceExpression" {
+		return false, known
+	}
+	referent, handled, ok := e.structureFeatureReferenceReferent(expression)
+	if !handled || !ok || referent.Kind != ElementValue {
+		return false, false
+	}
+	return e.structureConformsToSelf(referent.Element, map[ElementKey]bool{})
+}
+
+// structureReferentClassified evaluates `x @ T` and `x @@ T` for an operand that is not the
+// candidate's `self`, one answer for every candidate. `x @@ T` is `x.metadata @ T`, a
+// metadata access, which is always model-level evaluable and reads the named element's own
+// metadata (KerML 8.3.4.8.15, 8.4.4.9.8 rule 4). `x @ T` holds a feature reference, which
+// must be model-level evaluable (8.3.4.8); x evaluates to its value when it has one and
+// otherwise to itself, an element no type classifies (8.4.4.9.8 rule 3, 7.4.9.2).
+func (e *Evaluator) structureReferentClassified(condition Element, operator string, operand Element) (filterValue, bool) {
+	if class, known := e.options.Structure.Metaclass(operand); !known || class != "FeatureReferenceExpression" {
+		return filterValue{}, false
+	}
+	referent, handled, ok := e.structureFeatureReferenceReferent(operand)
+	if !handled || !ok || referent.Kind != ElementValue {
+		return filterValue{}, false
+	}
+	named := referent.Element
+	if operator == "@@" {
+		metadata := candidateMetadata(sync.OnceValues(func() ([]Element, bool) {
+			return e.structureMetadataFeatures(named)
+		}))
+		classified, ok := e.structureMetadataClassified(condition, named, metadata)
+		return filterBoolean(classified), ok
+	}
+	if isFeature, known := e.isMetaclass(named, "Feature"); !known || !isFeature {
+		return filterValue{}, false
+	}
+	walk := &modelLevelWalk{visited: map[ElementKey]*modelLevelFrame{}, read: map[ElementKey]modelLevelRead{}, clear: map[*modelLevelAnswer]int{}}
+	if evaluable, ok := e.structureReferenceModelLevelEvaluable(operand, walk); !ok || !evaluable {
+		return filterValue{}, false
+	}
+	values, ok := e.structureFeatureValueExpressions(named)
+	if !ok {
+		return filterValue{}, false
+	}
+	tested, ok := e.structureTypeArgument(condition)
+	if !ok {
+		return filterValue{}, false
+	}
+	for _, value := range values {
+		if value.Kind != ElementValue {
+			return filterValue{}, false
+		}
+		if classified, ok := e.structureLiteralClassified(value.Element, tested); !ok || classified {
+			return filterBoolean(classified), ok
+		}
+	}
+	return filterBoolean(false), true
+}
+
+// literalValueTypes are the library types of the literal expressions a feature value states.
+var literalValueTypes = map[string]string{
+	"LiteralBoolean":  "ScalarValues::Boolean",
+	"LiteralInteger":  "ScalarValues::Integer",
+	"LiteralRational": "ScalarValues::Rational",
+	"LiteralString":   "ScalarValues::String",
+}
+
+// structureLiteralClassified reports whether tested classifies the value of a literal
+// expression: the supertypes of its library type do. ok is false for an expression that is
+// no literal, and for a scalar type outside those supertypes, which may classify the value
+// by its magnitude (`Natural`).
+func (e *Evaluator) structureLiteralClassified(expression, tested Element) (classified, ok bool) {
+	class, known := e.options.Structure.Metaclass(expression)
+	if !known || e.model == nil {
+		return false, false
+	}
+	if class == "NullExpression" {
+		return false, true
+	}
+	scalar, root := e.librarySymbol(literalValueTypes[class]), e.librarySymbol("ScalarValues::ScalarValue")
+	typ := e.structureLibrarySymbol(tested)
+	if scalar == nil || root == nil {
+		return false, false
+	}
+	if typ == nil {
+		// A type of the model is no supertype of a library scalar; one specializing a
+		// scalar type may classify the value by its magnitude.
+		conforms, ok := e.structureConformsTo(tested, e.structureFeatureKey(ElementOf(root)), map[ElementKey]bool{})
+		return false, ok && !conforms
+	}
+	if scalar == typ || e.model.Conforms(scalar, typ) {
+		return true, true
+	}
+	return false, typ != root && !e.model.Conforms(typ, root)
+}
+
 // structureFilterOperator evaluates the classification operator, a Boolean operator or
 // a comparison.
-func (e *Evaluator) structureFilterOperator(condition, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterOperator(condition, element Element, metadata candidateMetadata) (filterValue, bool) {
 	operator, ok := e.options.Structure.Attribute(condition, "operator")
 	if !ok || operator.Kind != StringValue {
 		return filterValue{}, false
@@ -101,9 +201,20 @@ func (e *Evaluator) structureFilterOperator(condition, element Element, metadata
 		return filterValue{}, false
 	}
 	switch operator.String {
-	case "@":
-		if len(arguments) != 0 {
+	case "@", "@@":
+		// `@@T` tests the metadata `@T` tests: its operand is the candidate's metadata (KerML 7.4.9.2).
+		// With no first operand it is `self`, the candidate, which a condition may also state.
+		if len(arguments) > 1 {
 			return filterValue{}, false
+		}
+		if len(arguments) == 1 {
+			self, ok := e.structureIsSelfReference(arguments[0])
+			if !ok {
+				return filterValue{}, false
+			}
+			if !self {
+				return e.structureReferentClassified(condition, operator.String, arguments[0])
+			}
 		}
 		classified, ok := e.structureMetadataClassified(condition, element, metadata)
 		return filterBoolean(classified), ok
@@ -139,7 +250,7 @@ func (e *Evaluator) structureFilterOperator(condition, element Element, metadata
 
 // structureFilterConnective applies a binary Boolean operator, settled by its left operand
 // where that decides it; an operand with no value leaves the result with none.
-func (e *Evaluator) structureFilterConnective(operator string, arguments []Element, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterConnective(operator string, arguments []Element, element Element, metadata candidateMetadata) (filterValue, bool) {
 	left, ok := e.structureFilterBoolean(arguments[0], element, metadata)
 	if !ok || left.kind == filterValueEmpty {
 		return left, ok
@@ -222,7 +333,9 @@ func compareFilterValues(operator string, left, right filterValue) (filterValue,
 }
 
 // structureTypeArgument is the one type a classification or cast operator names, which
-// the element form states as the typing of the operator's parameter.
+// the element form states as the typing of the operator's parameter. What a parameter
+// redefines or subsets is not the argument: with the implied relationships included, each
+// parameter also redefines the one of the operator's function.
 func (e *Evaluator) structureTypeArgument(operator Element) (Element, bool) {
 	parameters, handled, ok := e.structureOwnedFeatures(operator)
 	if !handled || !ok {
@@ -233,11 +346,25 @@ func (e *Evaluator) structureTypeArgument(operator Element) (Element, bool) {
 		if parameter.Kind != ElementValue {
 			return Element{}, false
 		}
-		types, ok := e.structureSpecializedGeneralTypes(parameter.Element)
-		if !ok {
+		typings, handled, ok := e.structureOwnedFilter(parameter.Element, "FeatureTyping", false)
+		if !handled || !ok {
 			return Element{}, false
 		}
-		tested = append(tested, types...)
+		for _, typing := range typings.Values {
+			if typing.Kind != ElementValue {
+				return Element{}, false
+			}
+			types, ok := e.relationshipEndpoints(typing.Element, "type")
+			if !ok {
+				return Element{}, false
+			}
+			for _, typ := range types {
+				if typ.Kind != ElementValue {
+					return Element{}, false
+				}
+				tested = append(tested, typ.Element)
+			}
+		}
 	}
 	if len(tested) != 1 {
 		return Element{}, false
@@ -284,7 +411,7 @@ func (e *Evaluator) structureFilterOwningType(feature Element) (Element, bool) {
 
 // structureFilterReference evaluates a name used as a value: an enumeration literal, by
 // identity, or a feature of a metadata type or metaclass, read from the candidate.
-func (e *Evaluator) structureFilterReference(referent, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterReference(referent, element Element, metadata candidateMetadata) (filterValue, bool) {
 	if isLiteral, known := e.isMetaclass(referent, "EnumerationUsage"); !known {
 		return filterValue{}, false
 	} else if isLiteral {
@@ -302,7 +429,7 @@ func (e *Evaluator) structureFilterReference(referent, element Element, metadata
 
 // structureFilterCastRead evaluates `(as T).f`: f read from the candidate's metadata of
 // type T, the form KerML 7.4.9.2 gives for reading an annotation's feature.
-func (e *Evaluator) structureFilterCastRead(chain, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterCastRead(chain, element Element, metadata candidateMetadata) (filterValue, bool) {
 	operands, ok := e.structureOperandExpressions(chain)
 	if !ok || len(operands) != 1 {
 		return filterValue{}, false
@@ -339,7 +466,7 @@ func (e *Evaluator) structureFilterCastRead(chain, element Element, metadata []E
 
 // structureFilterRead reads feature of typ from the candidate's metadata typed by typ, else
 // from the candidate itself when typ is a metaclass it instantiates; else it has no value.
-func (e *Evaluator) structureFilterRead(typ, feature, element Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureFilterRead(typ, feature, element Element, metadata candidateMetadata) (filterValue, bool) {
 	value, ok := e.structureAnnotationValue(typ, feature, metadata)
 	if !ok || value.kind != filterValueEmpty {
 		return value, ok
@@ -396,10 +523,14 @@ func propertyFilterValue(property Value) (filterValue, bool) {
 
 // structureAnnotationValue reads feature from the first metadata conforming to typ that
 // gives it a value: the one its redefinition is bound to, else its declared default.
-func (e *Evaluator) structureAnnotationValue(typ, feature Element, metadata []Element) (filterValue, bool) {
+func (e *Evaluator) structureAnnotationValue(typ, feature Element, metadata candidateMetadata) (filterValue, bool) {
+	features, ok := metadata()
+	if !ok {
+		return filterValue{}, false
+	}
 	typeKey := e.structureFeatureKey(typ)
 	target := e.structureFeatureKey(feature)
-	for _, annotation := range metadata {
+	for _, annotation := range features {
 		conforms, ok := e.structureMetadataConforms(annotation, typeKey)
 		if !ok {
 			return filterValue{}, false

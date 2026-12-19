@@ -18,9 +18,6 @@ type ElementForm interface {
 	// Owner decodes an `@id` into the qualified name it is written under and how
 	// many elements deep below that the element can lie; false for no `@id`.
 	Owner(id string) (owner string, depth int, ok bool)
-	// LibraryName is the qualified name of the standard-library element the form references
-	// under id, the normative id no name can be decoded from.
-	LibraryName(id string) (name string, ok bool)
 }
 
 // ElementIdentity is the id a client keeps for any element sym, a metaobject's
@@ -89,7 +86,31 @@ func (sc *Context) ResolveElement(id string, sem *semantics.Model) []*symbols.Sy
 		}
 		owner, depth = owner[:cut], depth+1
 	}
+	for _, root := range sc.formRoots(owner) {
+		found = sc.ownedElementNamed(sem, root, id, depth, seen, found)
+	}
 	return found
+}
+
+// formRoots are the root declarations the form writes under the id of name rather than under their
+// own name: a package declared twice is written by its position (`@2`), which no lookup names.
+func (sc *Context) formRoots(name string) []*symbols.Symbol {
+	if name == "" || sc.Positional == nil || sc.Positional.docs == nil {
+		return nil
+	}
+	id := rdf.EncodeElementID(name)
+	var roots []*symbols.Symbol
+	for _, doc := range sc.Positional.docs() {
+		if doc.Scope == nil {
+			continue
+		}
+		for _, sym := range doc.Scope.Declarations() {
+			if sc.FormID(sym) == id {
+				roots = append(roots, sym)
+			}
+		}
+	}
+	return roots
 }
 
 // ownedElementNamed collects the elements owned at most depth levels below root, root included, whose
@@ -114,7 +135,8 @@ func (sc *Context) ownedElements(sem *semantics.Model, root *symbols.Symbol, dep
 	if depth == 0 || sem == nil {
 		return found
 	}
-	for _, feature := range []string{"ownedElement", "ownedRelationship"} {
+	// ownedMember reaches the ends a `then` succession mints, which its ownedElement leaves out.
+	for _, feature := range []string{"ownedElement", "ownedMember", "ownedRelationship"} {
 		owned, _ := sem.ReflectiveElements(root, feature)
 		for _, element := range owned {
 			found = sc.ownedElements(sem, element, depth-1, seen, found, keep)
@@ -157,8 +179,7 @@ func (sc *Context) composedEndID(end *symbols.Symbol) string {
 	if ownerID == "" {
 		return ""
 	}
-	ends, _ := sc.Semantics.OwnedConnectorEnds(owner)
-	at := slices.Index(ends, end)
+	at := slices.Index(sc.ownedEnds(owner), end)
 	if at < 0 {
 		return ""
 	}
@@ -174,8 +195,7 @@ func (sc *Context) composedEnds(id string) []*symbols.Symbol {
 	var found []*symbols.Symbol
 	// The owner is stated by the id it is reported under, which escapedID may have encoded.
 	for _, connector := range append(sc.Lookup(owner), sc.escapedRoots(owner)...) {
-		ends, _ := sc.Semantics.OwnedConnectorEnds(connector)
-		for _, end := range ends {
+		for _, end := range sc.ownedEnds(connector) {
 			if sc.Identity(end) == "" && sc.composedEndID(end) == id {
 				found = append(found, end)
 			}
@@ -187,19 +207,42 @@ func (sc *Context) composedEnds(id string) []*symbols.Symbol {
 // formElements is the elements the element form writes or references under the `@id` id: a
 // library element by name, else found below the nearest owner the id's decoded name states.
 func (sc *Context) formElements(id string) []*symbols.Symbol {
+	sc.formMu.Lock()
+	found, ok := sc.formFound[id]
+	sc.formMu.Unlock()
+	if ok {
+		return slices.Clone(found)
+	}
+	found = sc.findFormElements(id)
+	// Only an id that names elements is kept, so the ids asked for cannot grow the table past the model.
+	if len(found) > 0 {
+		sc.formMu.Lock()
+		if sc.formFound == nil {
+			sc.formFound = map[string][]*symbols.Symbol{}
+		}
+		sc.formFound[id] = slices.Clone(found)
+		sc.formMu.Unlock()
+	}
+	return found
+}
+
+func (sc *Context) findFormElements(id string) []*symbols.Symbol {
+	// A library id is read whether or not the model has a form: the library's catalog states it.
+	if sc.LibraryName != nil {
+		if name, ok := sc.LibraryName(id); ok {
+			// A model declaration named like the library element is not what its normative id names.
+			var library []*symbols.Symbol
+			for _, sym := range SpelledBy(sc.Index.LookupLibrary(name), NameSegments(name)) {
+				if sc.Index.Library(sym) {
+					library = append(library, sym)
+				}
+			}
+			return library
+		}
+	}
 	form := sc.elementForm()
 	if form == nil {
 		return nil
-	}
-	if name, ok := form.LibraryName(id); ok {
-		// A model declaration named like the library element is not what its normative id names.
-		var library []*symbols.Symbol
-		for _, sym := range LookupNamed(sc.Index, name) {
-			if sc.Index.Library(sym) {
-				library = append(library, sym)
-			}
-		}
-		return library
 	}
 	owner, depth, ok := form.Owner(id)
 	if !ok {
@@ -221,7 +264,12 @@ func (sc *Context) formElements(id string) []*symbols.Symbol {
 		}
 		owner, depth = owner[:cut], depth+1
 	}
-	return nil
+	var found []*symbols.Symbol
+	seen := map[*symbols.Symbol]bool{}
+	for _, root := range sc.formRoots(owner) {
+		found = sc.ownedElements(sc.Semantics, root, depth, seen, found, is)
+	}
+	return found
 }
 
 // generatedSpells reports whether an element other than sym has the generated `@id` identity

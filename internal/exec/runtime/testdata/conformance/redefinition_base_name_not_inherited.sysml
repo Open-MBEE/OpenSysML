@@ -1,11 +1,11 @@
-// A redefined feature is not inherited under its name by the type owning the
-// redefinition, nor by what specializes that type (KerML 1.0 §7.3.4.5,
-// §8.3.3.1.10 removeRedefinedFeatures): a chain reading the removed name is
-// unresolved on the evaluator as it is for the static read, whether the
-// redefinition is written (`own :>> mass`) or a case role's (`subject s`
-// redefining `Cases::Case::subj`), while the redefining name and a name an
-// unnamed redefinition takes (`objective { … }` as `obj`) read the one value, and a
-// namesake inherited along another path (`A2::a` beside `b :>> A1::a`) keeps the name.
+// A redefined feature is not a member, under its name, of the type owning the redefinition or of
+// what specializes it (KerML 1.0 §7.3.4.5, §8.3.3.1.10 removeRedefinedFeatures): a chain reading
+// the removed name is unresolved on the evaluator as it is for the static read (`bus.own`,
+// `bus.mass`), while the redefining name and a name an unnamed redefinition takes (`objective { … }`
+// as `obj`) read the one value, and a namesake inherited along another path (`A2::a` beside
+// `b :>> A1::a`) keeps the name. A chain also reads a name another general passes on, as the pilot
+// resolves it: `u.subj` and `named.obj` through the library's `useCases`, with the redefining
+// role's value.
 package test {
     private import ScalarValues::*;
     private import SequenceFunctions::size;

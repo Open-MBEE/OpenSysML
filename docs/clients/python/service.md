@@ -126,6 +126,46 @@ The shared child avoids repeated startup and parsing. Model instances also
 carry their model hash, so calls on a loaded `Model` do not need to reload the
 source merely to address that model.
 
+## Call deadlines
+
+Every call carries a deadline: ten minutes (`opensysml.connection.DEFAULT_CALL_TIMEOUT`)
+unless the connection names another, and the handshake a `Connection` makes when it
+is built is bound by the same one. A call the service has not answered by then is
+cancelled, which the service is told, and raises `ServiceTimeoutError`.
+
+```python
+connection = opensysml.Connection(timeout=120)   # seconds; None sets no deadline
+
+with connection.call_timeout(3600):              # a sweep that runs long on purpose
+    table = connection.run_sweep(...)
+```
+
+`call_timeout` applies to every call the calling thread makes on that connection
+inside the block, whether through the connection or through a model or symbol
+it loaded, and other threads keep the connection's own deadline.
+
+## A private service that is lost or stuck
+
+When the private child a connection holds has exited, the connection's next call
+goes to its replacement: the service a new `Connection` would join, started if
+there is none yet. The replacement has loaded none of the old service's models,
+so a call on one of them raises `ModelNotFoundError`; load the model again. Its
+objects are gone with it: the replacement numbers the objects it instantiates
+anew, so an `Instance` taken from the old service is refused with `ValueError`
+wherever it would name an object (`get_instance`, `instance_paths`,
+`Instance.paths()`, an argument of a call), even once the same model is loaded
+again; instantiate again. An object named by number or by path (`2`, `"#2"`,
+an `InstanceRef`) is looked up in what the service holds now. A call that was
+in flight when the child exited raises `ConnectionError`. A call made while
+another thread is still moving the connection to the replacement waits for it
+no longer than its own deadline, and then raises `ServiceTimeoutError`.
+
+A child that is alive but does not answer is not replaced on its own, since a
+slow call and a stuck service look alike. After a `ServiceTimeoutError`,
+`Connection.restart_service()` stops the child and starts a new one. The child
+is shared, so this fails the calls other connections of the process have in
+flight on it, and each of them moves to the new service at its next call.
+
 ## Latency and real-time behavior
 
 The repository benchmark uses an 8-core x86-64 Linux machine, loopback gRPC,
@@ -151,8 +191,16 @@ python client/python/scripts/bench_latency.py --iterations 200
 Parsing costs more than querying a parsed result because parsing loads the
 standard library into a fresh symbol index and runs semantic passes. Reuse a
 `Connection`, parse once, query through the returned model, and batch related
-requests. The service cache holds 100 models and evicts the least-recently
+requests: one [document query](queries.md#reading-many-values-in-one-call)
+reads many values in a single request, where `eval` takes one request per
+value. The service cache holds 100 models and evicts the least-recently
 used; converting reparses its input rather than using the `load` cache.
+
+Each cached model holds memory until it is evicted, so a long-running process
+that parses many distinct models bounds the cache of its private service with
+`OPENSYSML_GRPC_CACHE_SIZE`, set before its first connection: the child reads it
+when it starts, as a service started by hand reads `-cache-size`. A call on a
+model that has left the cache raises `ModelNotFoundError`.
 
 This is a request/response service, not a hard real-time engine. Runtime step
 and time budgets cap execution duration but do not promise a deadline. Latency

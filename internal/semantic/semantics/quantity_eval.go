@@ -255,7 +255,9 @@ func NegateQuantity(q Quantity) (Quantity, error) {
 	if !ok {
 		return Quantity{}, ErrQuantityOperand
 	}
-	return InUnit(num, q.Unit)
+	negated, err := InUnit(num, q.Unit)
+	negated.Computed = q.Computed
+	return negated, err
 }
 
 // CompareMagnitudes orders two commensurable quantities: -1, 0 or 1. Integer
@@ -355,8 +357,20 @@ func EqualQuantities(op ast.OperatorKind, left, right Quantity) (bool, error) {
 // ComposedQuantity is a result in the canonical form of its composed unit; a
 // unit that cancels leaves a number unless it names a dimension-one unit (`rad`)
 // or absorbed the identity (`one`), which is the unit again once the rest cancels.
+// Dimension-one factors survive dimensional factors that cancel by conversion as
+// well as by symbol, with the canceled scale applied once.
 func ComposedQuantity(num Value, product UnitProduct, term UnitTerm) (Quantity, error) {
 	if term.Dimensionless() && !product.NamesDimensionOne() {
+		if kept, scale := product.dimensionOnePart(); kept.NamesDimensionOne() {
+			// Fold only the cancelled ratio into the magnitude. The named
+			// factors still carry their own scale (e.g. percent).
+			q, err := product.cancelledQuantity(num, term.Scale, scale)
+			if err != nil {
+				return Quantity{}, err
+			}
+			q.Unit = Unit{Text: kept.String(), Product: kept, Term: UnitTerm{Scale: scale}}
+			return q, nil
+		}
 		bare, err := dimensionlessQuantity(num, term)
 		if err != nil || product.Identity == nil {
 			return bare, err
@@ -365,6 +379,37 @@ func ComposedQuantity(num Value, product UnitProduct, term UnitTerm) (Quantity, 
 		return Quantity{Num: bare.Num, Unit: Unit{Text: identity.String(), Product: identity, Term: UnitTerm{Scale: UnitScale(1)}}}, nil
 	}
 	return Quantity{Num: num, Unit: Unit{Text: product.String(), Product: product, Term: term}}, nil
+}
+
+// cancelledQuantity keeps dimensional powers rational until they cancel.
+// Even (ft/in)**5 fits an exact Scale while the separate powers do not.
+func (p UnitProduct) cancelledQuantity(num Value, total, named Scale) (Quantity, error) {
+	ratio := IntValue(1)
+	for _, f := range p.Powers {
+		if f.DimensionOne {
+			continue
+		}
+		if f.Reduces == nil || !isWhole(f.Exponent) || math.Abs(f.Exponent) > maxExactScalePower {
+			return dimensionlessQuantity(num, UnitTerm{Scale: total.DividedBy(named)})
+		}
+		scale, ok := f.Reduces.Scale.Exact()
+		if !ok {
+			return dimensionlessQuantity(num, UnitTerm{Scale: total.DividedBy(named)})
+		}
+		power, err := RatPow(RatValue(scale), IntValue(int64(f.Exponent)), DefaultMaxIntegerBits)
+		if err != nil {
+			return Quantity{}, err
+		}
+		ratio, err = RatArith(ast.OpMul, ratio, power, DefaultMaxIntegerBits)
+		if err != nil {
+			return Quantity{}, err
+		}
+	}
+	if !num.IsExact() || CompareRat(ratio, IntValue(1)) == 0 {
+		return dimensionlessQuantity(num, UnitTerm{Scale: ScaleOfRat(ratio.ratView())})
+	}
+	scaled, err := RatArith(ast.OpMul, num, ratio, DefaultMaxIntegerBits)
+	return Quantity{Num: scaled, Unit: UnitOne()}, err
 }
 
 // InUnit is a magnitude in an operand's unit; no unit leaves a bare number.

@@ -55,7 +55,6 @@ elmt:Empty_20Names__Pt
 elmt:Empty_20Names__Pt_om
     a sysml:OwningMembership ;
     sysml:elementId "Empty_20Names__Pt_om" ;
-    sysml:owner elmt:Empty_20Names ;
     sysml:memberElement elmt:Empty_20Names__Pt ;
     sysml:ownedMemberElement elmt:Empty_20Names__Pt ;
     sysml:ownedRelatedElement elmt:Empty_20Names__Pt ;
@@ -95,7 +94,6 @@ elmt:Empty_20Names__Pt__x
 elmt:Empty_20Names__Pt__x_om
     a sysml:FeatureMembership ;
     sysml:elementId "Empty_20Names__Pt__x_om" ;
-    sysml:owner elmt:Empty_20Names__Pt ;
     sysml:memberElement elmt:Empty_20Names__Pt__x ;
     sysml:ownedMemberElement elmt:Empty_20Names__Pt__x ;
     sysml:ownedRelatedElement elmt:Empty_20Names__Pt__x ;
@@ -120,7 +118,6 @@ expr:Empty_20Names__Pt__x_pmultiplicity
 expr:Empty_20Names__Pt__x_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Empty_20Names__Pt__x_pmultiplicity_om" ;
-    sysml:owner elmt:Empty_20Names__Pt__x ;
     sysml:memberElement expr:Empty_20Names__Pt__x_pmultiplicity ;
     sysml:ownedMemberElement expr:Empty_20Names__Pt__x_pmultiplicity ;
     sysml:ownedRelatedElement expr:Empty_20Names__Pt__x_pmultiplicity ;
@@ -157,7 +154,6 @@ elmt:Empty_20Names___27_27
 elmt:Empty_20Names___27_27_om
     a sysml:OwningMembership ;
     sysml:elementId "Empty_20Names___27_27_om" ;
-    sysml:owner elmt:Empty_20Names ;
     sysml:memberElement elmt:Empty_20Names___27_27 ;
     sysml:ownedMemberElement elmt:Empty_20Names___27_27 ;
     sysml:ownedRelatedElement elmt:Empty_20Names___27_27 ;
@@ -195,7 +191,6 @@ elmt:Empty_20Names___20_20_20
 elmt:Empty_20Names___20_20_20_om
     a sysml:OwningMembership ;
     sysml:elementId "Empty_20Names___20_20_20_om" ;
-    sysml:owner elmt:Empty_20Names ;
     sysml:memberElement elmt:Empty_20Names___20_20_20 ;
     sysml:ownedMemberElement elmt:Empty_20Names___20_20_20 ;
     sysml:ownedRelatedElement elmt:Empty_20Names___20_20_20 ;
@@ -231,7 +226,6 @@ elmt:Empty_20Names___403
 elmt:Empty_20Names___403_om
     a sysml:OwningMembership ;
     sysml:elementId "Empty_20Names___403_om" ;
-    sysml:owner elmt:Empty_20Names ;
     sysml:memberElement elmt:Empty_20Names___403 ;
     sysml:ownedMemberElement elmt:Empty_20Names___403 ;
     sysml:ownedRelatedElement elmt:Empty_20Names___403 ;
@@ -268,7 +262,6 @@ elmt:Empty_20Names__r
 elmt:Empty_20Names__r_om
     a sysml:OwningMembership ;
     sysml:elementId "Empty_20Names__r_om" ;
-    sysml:owner elmt:Empty_20Names ;
     sysml:memberElement elmt:Empty_20Names__r ;
     sysml:ownedMemberElement elmt:Empty_20Names__r ;
     sysml:ownedRelatedElement elmt:Empty_20Names__r ;
@@ -306,7 +299,6 @@ elmt:Empty_20Names__s
 elmt:Empty_20Names__s_om
     a sysml:OwningMembership ;
     sysml:elementId "Empty_20Names__s_om" ;
-    sysml:owner elmt:Empty_20Names ;
     sysml:memberElement elmt:Empty_20Names__s ;
     sysml:ownedMemberElement elmt:Empty_20Names__s ;
     sysml:ownedRelatedElement elmt:Empty_20Names__s ;
@@ -339,7 +331,6 @@ expr:Empty_20Names__s_pchain0_pfc0
     sysml:owningRelatedElement expr:Empty_20Names__s_pchain0 ;
     sysml:chainingFeature elmt:Empty_20Names___27_27 ;
     sysml:target elmt:Empty_20Names___27_27 ;
-    sysml:owner expr:Empty_20Names__s_pchain0 ;
     sysml:relatedElement expr:Empty_20Names__s_pchain0, elmt:Empty_20Names___27_27 ;
     json:relatedElement "[{\"@id\":\"Empty_20Names__s_pchain0\"},{\"@id\":\"Empty_20Names___27_27\"}]" .
 
@@ -351,7 +342,6 @@ expr:Empty_20Names__s_pchain0_pfc1
     sysml:owningRelatedElement expr:Empty_20Names__s_pchain0 ;
     sysml:chainingFeature elmt:Empty_20Names__Pt__x ;
     sysml:target elmt:Empty_20Names__Pt__x ;
-    sysml:owner expr:Empty_20Names__s_pchain0 ;
     sysml:relatedElement expr:Empty_20Names__s_pchain0, elmt:Empty_20Names__Pt__x ;
     json:relatedElement "[{\"@id\":\"Empty_20Names__s_pchain0\"},{\"@id\":\"Empty_20Names__Pt__x\"}]" .
 
@@ -383,7 +373,6 @@ elmt:Empty_20Names__Inner
 elmt:Empty_20Names__Inner_om
     a sysml:OwningMembership ;
     sysml:elementId "Empty_20Names__Inner_om" ;
-    sysml:owner elmt:Empty_20Names ;
     sysml:memberElement elmt:Empty_20Names__Inner ;
     sysml:ownedMemberElement elmt:Empty_20Names__Inner ;
     sysml:ownedRelatedElement elmt:Empty_20Names__Inner ;
@@ -420,7 +409,6 @@ elmt:Empty_20Names__Inner___27_27
 elmt:Empty_20Names__Inner___27_27_om
     a sysml:OwningMembership ;
     sysml:elementId "Empty_20Names__Inner___27_27_om" ;
-    sysml:owner elmt:Empty_20Names__Inner ;
     sysml:memberElement elmt:Empty_20Names__Inner___27_27 ;
     sysml:ownedMemberElement elmt:Empty_20Names__Inner___27_27 ;
     sysml:ownedRelatedElement elmt:Empty_20Names__Inner___27_27 ;
@@ -453,7 +441,6 @@ elmt:Empty_20Names__Inner___27_27__Q
 elmt:Empty_20Names__Inner___27_27__Q_om
     a sysml:OwningMembership ;
     sysml:elementId "Empty_20Names__Inner___27_27__Q_om" ;
-    sysml:owner elmt:Empty_20Names__Inner___27_27 ;
     sysml:memberElement elmt:Empty_20Names__Inner___27_27__Q ;
     sysml:ownedMemberElement elmt:Empty_20Names__Inner___27_27__Q ;
     sysml:ownedRelatedElement elmt:Empty_20Names__Inner___27_27__Q ;
@@ -491,7 +478,6 @@ elmt:Empty_20Names__Inner__q
 elmt:Empty_20Names__Inner__q_om
     a sysml:OwningMembership ;
     sysml:elementId "Empty_20Names__Inner__q_om" ;
-    sysml:owner elmt:Empty_20Names__Inner ;
     sysml:memberElement elmt:Empty_20Names__Inner__q ;
     sysml:ownedMemberElement elmt:Empty_20Names__Inner__q ;
     sysml:ownedRelatedElement elmt:Empty_20Names__Inner__q ;
@@ -514,7 +500,6 @@ elmt:Empty_20Names__Al
     sysml:elementId "Empty_20Names__Al" ;
     sysx:memberIndex "7"^^xsd:integer ;
     sysml:owningNamespace elmt:Empty_20Names ;
-    sysml:owner elmt:Empty_20Names ;
     sysml:owningRelatedElement elmt:Empty_20Names ;
     sysml:membershipOwningNamespace elmt:Empty_20Names ;
     sysx:declaredKeyword "alias" ;
@@ -558,7 +543,6 @@ elmt:Consumer___400
     sysml:elementId "Consumer___400" ;
     sysx:memberIndex "0"^^xsd:integer ;
     sysml:owningNamespace elmt:Consumer ;
-    sysml:owner elmt:Consumer ;
     sysml:owningRelatedElement elmt:Consumer ;
     sysml:importOwningNamespace elmt:Consumer ;
     sysml:visibility "private" ;
@@ -592,7 +576,6 @@ elmt:Consumer__t
 elmt:Consumer__t_om
     a sysml:OwningMembership ;
     sysml:elementId "Consumer__t_om" ;
-    sysml:owner elmt:Consumer ;
     sysml:memberElement elmt:Consumer__t ;
     sysml:ownedMemberElement elmt:Consumer__t ;
     sysml:ownedRelatedElement elmt:Consumer__t ;
@@ -646,7 +629,6 @@ elmt:Shorts__Short
 elmt:Shorts__Short_om
     a sysml:OwningMembership ;
     sysml:elementId "Shorts__Short_om" ;
-    sysml:owner elmt:Shorts ;
     sysml:memberElement elmt:Shorts__Short ;
     sysml:ownedMemberElement elmt:Shorts__Short ;
     sysml:ownedRelatedElement elmt:Shorts__Short ;
@@ -684,7 +666,6 @@ elmt:Shorts__u
 elmt:Shorts__u_om
     a sysml:OwningMembership ;
     sysml:elementId "Shorts__u_om" ;
-    sysml:owner elmt:Shorts ;
     sysml:memberElement elmt:Shorts__u ;
     sysml:ownedMemberElement elmt:Shorts__u ;
     sysml:ownedRelatedElement elmt:Shorts__u ;
@@ -707,7 +688,6 @@ elmt:Empty_20Names___27_27_ft0
     sysml:type elmt:Empty_20Names__Pt ;
     sysml:general elmt:Empty_20Names__Pt ;
     sysml:target elmt:Empty_20Names__Pt ;
-    sysml:owner elmt:Empty_20Names___27_27 ;
     sysml:relatedElement elmt:Empty_20Names___27_27, elmt:Empty_20Names__Pt ;
     json:relatedElement "[{\"@id\":\"Empty_20Names___27_27\"},{\"@id\":\"Empty_20Names__Pt\"}]" .
 
@@ -722,7 +702,6 @@ elmt:Empty_20Names___20_20_20_ft0
     sysml:type elmt:Empty_20Names__Pt ;
     sysml:general elmt:Empty_20Names__Pt ;
     sysml:target elmt:Empty_20Names__Pt ;
-    sysml:owner elmt:Empty_20Names___20_20_20 ;
     sysml:relatedElement elmt:Empty_20Names___20_20_20, elmt:Empty_20Names__Pt ;
     json:relatedElement "[{\"@id\":\"Empty_20Names___20_20_20\"},{\"@id\":\"Empty_20Names__Pt\"}]" .
 
@@ -737,7 +716,6 @@ elmt:Empty_20Names___403_ft0
     sysml:type elmt:Empty_20Names__Pt ;
     sysml:general elmt:Empty_20Names__Pt ;
     sysml:target elmt:Empty_20Names__Pt ;
-    sysml:owner elmt:Empty_20Names___403 ;
     sysml:relatedElement elmt:Empty_20Names___403, elmt:Empty_20Names__Pt ;
     json:relatedElement "[{\"@id\":\"Empty_20Names___403\"},{\"@id\":\"Empty_20Names__Pt\"}]" .
 
@@ -752,7 +730,6 @@ elmt:Empty_20Names__r_ss0
     sysml:subsettedFeature elmt:Empty_20Names___27_27 ;
     sysml:general elmt:Empty_20Names___27_27 ;
     sysml:target elmt:Empty_20Names___27_27 ;
-    sysml:owner elmt:Empty_20Names__r ;
     sysml:relatedElement elmt:Empty_20Names__r, elmt:Empty_20Names___27_27 ;
     json:relatedElement "[{\"@id\":\"Empty_20Names__r\"},{\"@id\":\"Empty_20Names___27_27\"}]" .
 
@@ -767,7 +744,6 @@ elmt:Empty_20Names__s_ss0
     sysml:subsettedFeature expr:Empty_20Names__s_pchain0 ;
     sysml:general expr:Empty_20Names__s_pchain0 ;
     sysml:target expr:Empty_20Names__s_pchain0 ;
-    sysml:owner elmt:Empty_20Names__s ;
     sysml:relatedElement elmt:Empty_20Names__s, expr:Empty_20Names__s_pchain0 ;
     sysml:ownedRelatedElement expr:Empty_20Names__s_pchain0 ;
     json:relatedElement "[{\"@id\":\"Empty_20Names__s\"},{\"@id\":\"Empty_20Names__s_pchain0\"}]" .
@@ -783,7 +759,6 @@ elmt:Empty_20Names__Inner__q_ft0
     sysml:type elmt:Empty_20Names__Inner___27_27__Q ;
     sysml:general elmt:Empty_20Names__Inner___27_27__Q ;
     sysml:target elmt:Empty_20Names__Inner___27_27__Q ;
-    sysml:owner elmt:Empty_20Names__Inner__q ;
     sysml:relatedElement elmt:Empty_20Names__Inner__q, elmt:Empty_20Names__Inner___27_27__Q ;
     json:relatedElement "[{\"@id\":\"Empty_20Names__Inner__q\"},{\"@id\":\"Empty_20Names__Inner___27_27__Q\"}]" .
 
@@ -798,7 +773,6 @@ elmt:Consumer__t_ss0
     sysml:subsettedFeature elmt:Empty_20Names___27_27 ;
     sysml:general elmt:Empty_20Names___27_27 ;
     sysml:target elmt:Empty_20Names___27_27 ;
-    sysml:owner elmt:Consumer__t ;
     sysml:relatedElement elmt:Consumer__t, elmt:Empty_20Names___27_27 ;
     json:relatedElement "[{\"@id\":\"Consumer__t\"},{\"@id\":\"Empty_20Names___27_27\"}]" .
 
@@ -813,7 +787,6 @@ elmt:Shorts__u_ft0
     sysml:type elmt:Shorts__Short ;
     sysml:general elmt:Shorts__Short ;
     sysml:target elmt:Shorts__Short ;
-    sysml:owner elmt:Shorts__u ;
     sysml:relatedElement elmt:Shorts__u, elmt:Shorts__Short ;
     json:relatedElement "[{\"@id\":\"Shorts__u\"},{\"@id\":\"Shorts__Short\"}]" .
 

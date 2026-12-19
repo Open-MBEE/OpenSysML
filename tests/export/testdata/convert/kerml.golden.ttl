@@ -47,7 +47,6 @@ elmt:Structural__Frame
 elmt:Structural__Frame_om
     a sysml:OwningMembership ;
     sysml:elementId "Structural__Frame_om" ;
-    sysml:owner elmt:Structural ;
     sysml:memberElement elmt:Structural__Frame ;
     sysml:ownedMemberElement elmt:Structural__Frame ;
     sysml:ownedRelatedElement elmt:Structural__Frame ;
@@ -80,7 +79,6 @@ elmt:Structural__Move
 elmt:Structural__Move_om
     a sysml:OwningMembership ;
     sysml:elementId "Structural__Move_om" ;
-    sysml:owner elmt:Structural ;
     sysml:memberElement elmt:Structural__Move ;
     sysml:ownedMemberElement elmt:Structural__Move ;
     sysml:ownedRelatedElement elmt:Structural__Move ;
@@ -113,7 +111,6 @@ elmt:Structural__Thing
 elmt:Structural__Thing_om
     a sysml:OwningMembership ;
     sysml:elementId "Structural__Thing_om" ;
-    sysml:owner elmt:Structural ;
     sysml:memberElement elmt:Structural__Thing ;
     sysml:ownedMemberElement elmt:Structural__Thing ;
     sysml:ownedRelatedElement elmt:Structural__Thing ;
@@ -146,7 +143,6 @@ elmt:Structural__Link
 elmt:Structural__Link_om
     a sysml:OwningMembership ;
     sysml:elementId "Structural__Link_om" ;
-    sysml:owner elmt:Structural ;
     sysml:memberElement elmt:Structural__Link ;
     sysml:ownedMemberElement elmt:Structural__Link ;
     sysml:ownedRelatedElement elmt:Structural__Link ;

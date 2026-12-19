@@ -19,9 +19,12 @@ func CollectFiles(repo string, root Root) ([]string, error) { return collectFile
 const LibrariesInput = librariesInput
 
 // LibrariesHandedOver is the OpenSysML library directory a reference is handed
-// beside the standard library, as an absolute path: the one inside the
-// standard-library root OpenSysML itself loads (see librariesHandedOver).
+// beside the standard library, as an absolute path (see librariesHandedOver).
 func LibrariesHandedOver(repo string) (string, error) { return librariesHandedOver(repo) }
+
+// BundledLibraries writes the OpenSysML libraries this build bundles under
+// repo and returns their directory, for a reference tool that reads one.
+func BundledLibraries(repo string) (string, error) { return writeBundledLibraries(repo) }
 
 // RelativeTo spells path relative to repo with forward slashes, or unchanged
 // when it lies outside.

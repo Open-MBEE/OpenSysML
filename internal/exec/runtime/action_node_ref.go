@@ -21,16 +21,8 @@ func refOf(graph *lower.ActionGraph, node ast.Node) NodeRef {
 	if graph == nil {
 		return NodeRef{}
 	}
-	return NodeRef{Graph: graph, ID: graph.ID[node]}
-}
-
-// refsOf references each of nodes in graph, in order.
-func refsOf(graph *lower.ActionGraph, nodes []ast.Node) []NodeRef {
-	refs := make([]NodeRef, len(nodes))
-	for i, node := range nodes {
-		refs[i] = refOf(graph, node)
-	}
-	return refs
+	id, _ := graph.NodeIDOf(node)
+	return NodeRef{Graph: graph, ID: id}
 }
 
 // Origin is where the node the reference names was written; the zero Origin for none.
@@ -84,7 +76,7 @@ func (e *ActionExecutor) BreakpointAt(within []ast.Node, node ast.Node) (NodeBre
 // nestedRef references node among those a performance of owner, a node of flow, holds as
 // its own: the nodes of the flow owner owns (a deferred one unfolded), or of its body's block flows.
 func nestedRef(flow *lower.ActionGraph, owner, node ast.Node) (NodeRef, bool) {
-	if sub := flow.Subflows[owner]; sub != nil {
+	if sub := flow.SubflowOf(nodeID(flow, owner)); sub != nil {
 		if graph, err := sub.Unfold(); err == nil {
 			if ref, ok := locateNode(graph, node); ok {
 				return ref, true
@@ -103,15 +95,16 @@ func locateNode(flow *lower.ActionGraph, node ast.Node) (NodeRef, bool) {
 	if flow == nil {
 		return NodeRef{}, false
 	}
-	if id, ok := flow.ID[node]; ok {
+	if id, ok := flow.NodeIDOf(node); ok {
 		return NodeRef{Graph: flow, ID: id}, true
 	}
-	for _, owner := range flow.Nodes {
-		if _, isUsage := owner.(*ast.Usage); isUsage || !slices.Contains(flow.BlockNodes[owner], node) {
+	for _, id := range flow.NodeIDs() {
+		owner := flow.DeclOf(id)
+		if _, isUsage := owner.(*ast.Usage); isUsage {
 			continue
 		}
-		if block := lower.NestedFlow(flow, owner, node); block != nil {
-			return refOf(block, node), true
+		if under, ok := flow.BlockNodeOf(id, node); ok {
+			return NodeRef(under), true
 		}
 	}
 	return NodeRef{}, false
@@ -122,26 +115,45 @@ func locateNode(flow *lower.ActionGraph, node ast.Node) (NodeRef, bool) {
 func blockNodeRefs(stmts []lower.Statement) []NodeRef {
 	var refs []NodeRef
 	for _, flow := range lower.BlockFlows(stmts) {
-		for _, node := range flow.Nodes {
-			if _, isUsage := node.(*ast.Usage); isUsage && !flow.StatementRuns[node] {
+		for _, id := range flow.NodeIDs() {
+			node := flow.DeclOf(id)
+			if _, isUsage := node.(*ast.Usage); isUsage && !flow.StatementRun(id) {
 				refs = append(refs, refOf(flow, node))
 				continue
 			}
-			refs = append(refs, blockNodeRefs(flow.Bodies[node])...)
+			refs = append(refs, blockNodeRefs(flow.BodyOf(id))...)
 		}
 	}
 	return refs
 }
 
+// blockNodeDecls are the declarations of the action nodes the blocks of node's body declare.
+func blockNodeDecls(graph *lower.ActionGraph, node ast.Node) []ast.Node {
+	under := graph.BlockNodesOf(nodeID(graph, node))
+	if len(under) == 0 {
+		return nil
+	}
+	decls := make([]ast.Node, len(under))
+	for i, ref := range under {
+		decls[i] = ref.Graph.DeclOf(ref.ID)
+	}
+	return decls
+}
+
 // flowNodeRefs references the nodes of graph: its own, then those the blocks of its
 // statement nodes declare.
 func flowNodeRefs(graph *lower.ActionGraph) []NodeRef {
-	refs := refsOf(graph, graph.Nodes)
-	for _, node := range graph.Nodes {
+	ids := graph.NodeIDs()
+	refs := make([]NodeRef, len(ids))
+	for i, id := range ids {
+		refs[i] = NodeRef{Graph: graph, ID: id}
+	}
+	for _, id := range ids {
+		node := graph.DeclOf(id)
 		if _, isUsage := node.(*ast.Usage); isUsage {
 			continue
 		}
-		refs = append(refs, blockNodeRefs(graph.Bodies[node])...)
+		refs = append(refs, blockNodeRefs(graph.BodyOf(id))...)
 	}
 	return refs
 }
@@ -165,4 +177,9 @@ func sortedRefs[V any](m map[NodeRef]V) []NodeRef {
 	}
 	slices.SortFunc(refs, func(a, b NodeRef) int { return strings.Compare(nodeKey(a.Node()), nodeKey(b.Node())) })
 	return refs
+}
+
+// nodeID is the id graph gives the declaration node; 0 where it is no node of graph.
+func nodeID(graph *lower.ActionGraph, node ast.Node) program.NodeID {
+	return refOf(graph, node).ID
 }

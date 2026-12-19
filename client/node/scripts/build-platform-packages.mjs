@@ -220,7 +220,13 @@ function buildMCPAlias(args) {
 }
 
 function buildWasmPackage(args) {
-  const assets = ["sysml-wasm.wasm", "sysml-prod.wasm.gz", "wasm_exec.js"];
+  const assets = [
+    "sysml-wasm.wasm",
+    "sysml-wasm.wasm.br",
+    "sysml-prod.wasm.gz",
+    "sysml-prod.wasm.br",
+    "wasm_exec.js",
+  ];
   const digests = Object.fromEntries(
     assets.map((asset) => {
       const source = join(args.wasm, asset);
@@ -246,10 +252,12 @@ function buildWasmPackage(args) {
       url: "git+https://github.com/Open-MBEE/OpenSysML.git",
       directory: "client/node",
     },
-    files: ["sysml-wasm.wasm", "sysml-prod.wasm.gz", "wasm_exec.js", "README.md"],
+    files: [...assets, "README.md"],
     exports: {
       "./sysml-wasm.wasm": "./sysml-wasm.wasm",
+      "./sysml-wasm.wasm.br": "./sysml-wasm.wasm.br",
       "./sysml-prod.wasm.gz": "./sysml-prod.wasm.gz",
+      "./sysml-prod.wasm.br": "./sysml-prod.wasm.br",
       "./wasm_exec.js": "./wasm_exec.js",
       "./package.json": "./package.json",
     },
@@ -263,8 +271,12 @@ function buildWasmPackage(args) {
       "`sysml-prod.wasm.gz` is the browser build of the `sysml` REPL (`-tags sysml_re`), " +
       "gzip-compressed; a page inflates it with `DecompressionStream` and runs it under `wasm_exec.js` " +
       "with an emulated file system and stdin, the way the OpenSysML site's REPL page does.\n\n" +
+      "`sysml-wasm.wasm.br` and `sysml-prod.wasm.br` are the Brotli forms of the two modules; a " +
+      "server that serves `Content-Encoding: br` uses them.\n\n" +
       `SHA-256 of \`sysml-wasm.wasm\`: \`${digests["sysml-wasm.wasm"]}\`\n\n` +
+      `SHA-256 of \`sysml-wasm.wasm.br\`: \`${digests["sysml-wasm.wasm.br"]}\`\n\n` +
       `SHA-256 of \`sysml-prod.wasm.gz\`: \`${digests["sysml-prod.wasm.gz"]}\`\n\n` +
+      `SHA-256 of \`sysml-prod.wasm.br\`: \`${digests["sysml-prod.wasm.br"]}\`\n\n` +
       `SHA-256 of \`wasm_exec.js\`: \`${digests["wasm_exec.js"]}\`\n`,
   );
   return { name, directory, digest: digests["sysml-wasm.wasm"], digests };

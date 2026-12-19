@@ -143,6 +143,15 @@ func Stage(path string, data []byte) (*Staged, error) {
 	return stage(path, target, info.Mode().Perm(), bytesWriter(data))
 }
 
+// StageMode is Stage for a path that is absent, written with mode: the permissions of the file it stood for.
+func StageMode(path string, data []byte, mode os.FileMode) (*Staged, error) {
+	target, info, err := Destination(path)
+	if err != nil || info != nil {
+		return Stage(path, data)
+	}
+	return stage(path, target, mode, bytesWriter(data))
+}
+
 // stage writes what write produces, flushed and with mode, to a temporary file beside target.
 func stage(path, target string, mode os.FileMode, write func(io.Writer) error) (s *Staged, err error) {
 	dir := filepath.Dir(target)

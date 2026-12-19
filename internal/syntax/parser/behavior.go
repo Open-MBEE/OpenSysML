@@ -57,7 +57,7 @@ func (p *Parser) parseCalcBody() []ast.Node {
 		// `return` declares the result parameter (SysML.xtext ReturnParameterMember).
 		if p.isResultKeyword() {
 			body.add(p.parseResultMember())
-		} else if p.atCalcBodyItem() {
+		} else if p.atCalcBodyItem() || (p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true)) {
 			body.add(p.parseActionMember())
 		} else {
 			// An expression start that does not declare a member is the body's
@@ -121,6 +121,10 @@ func (p *Parser) parseActionBodyMixed() []ast.Node {
 // parseMixedBody parses the member list the action-, state- and node-body
 // productions share; the caller's bodyContext says which members it admits.
 func (p *Parser) parseMixedBody() []ast.Node {
+	if !p.descend() {
+		return nil
+	}
+	defer p.ascend()
 	body := p.newBodyBuilder()
 
 	for !p.at(lexer.RBrace) && !p.atEOF() {
@@ -156,7 +160,7 @@ func (p *Parser) parseMixedBody() []ast.Node {
 			continue
 		}
 
-		if p.isBehavioralKeyword() {
+		if p.isBehavioralKeyword() || (p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true)) {
 			body.add(p.parseActionMember())
 			continue
 		}
@@ -318,6 +322,10 @@ func (p *Parser) isDirectionKeyword() bool {
 }
 
 func (p *Parser) parseDirectionOrMember() ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	hasRefPrefix := false
 	highestRank := 0
 	highestKeyword := ""
@@ -531,7 +539,16 @@ func (p *Parser) parseDirectionParameter() ast.Node {
 
 // parseActionMember parses one action member: node, edge, or nested declaration.
 func (p *Parser) parseActionMember() ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := p.peek().Span.Offset
+	if p.at(lexer.Hash) && !p.leadingPrefixIsActionNode(true) {
+		// User keywords leading no action node are a member's own (`#M action a;`, `#M private ref r;`),
+		// which the body member parser keeps.
+		return p.parseBodyMember()
+	}
 	prefixes := p.parsePrefixMetadata()
 
 	// A `return` reached in a statement position of a calculation body declares
@@ -578,6 +595,12 @@ func (p *Parser) parseActionMember() ast.Node {
 		return node
 	}
 
+	// A visibility prefix, an Import and an AliasMember open a NonBehaviorBodyItem (SysML.xtext),
+	// which the body member parser reads; a loop or branch body reaches them here.
+	if len(prefixes) == 0 && (p.atVisibility() || p.atKeyword("import") || p.atKeyword("alias")) {
+		return p.parseBodyMember()
+	}
+
 	// A member only some body kind owns is read by the body member parser,
 	// which reports it when this body is not that kind.
 	if _, owned := ownedMembers[p.peek().KeywordID]; owned && p.at(lexer.Keyword) {
@@ -608,23 +631,23 @@ func (p *Parser) parseActionMember() ast.Node {
 		case "then":
 			return p.parseSuccessionEdge(tok, true)
 		case "assign":
-			return p.parseAssignmentAction(tok)
+			return p.prefixControlNode(p.parseAssignmentAction(tok), prefixes, start)
 		case "perform":
 			return p.parsePerformAction(tok)
 		case "while":
-			return p.parseWhileLoopAction(tok)
+			return p.prefixControlNode(p.parseWhileLoopAction(tok), prefixes, start)
 		case "loop":
-			return p.parseLoopAction(tok)
+			return p.prefixControlNode(p.parseLoopAction(tok), prefixes, start)
 		case "for":
-			return p.parseForAction(tok)
+			return p.prefixControlNode(p.parseForAction(tok), prefixes, start)
 		case "if":
-			return p.parseIfAction(tok)
+			return p.prefixControlNode(p.parseIfAction(tok), prefixes, start)
 		case "else":
 			return p.parseDefaultTargetSuccession(tok)
 		case "send":
-			return p.parseSendStatement(tok)
+			return p.prefixControlNode(p.parseSendStatement(tok), prefixes, start)
 		case "terminate":
-			return p.parseTerminateStatement(tok)
+			return p.prefixControlNode(p.parseTerminateStatement(tok), prefixes, start)
 		default:
 			// Unknown keyword - try as general body member
 			// Restore checkpoint since we consumed keyword
@@ -715,7 +738,29 @@ func (p *Parser) parseInitialNode(tok lexer.Token) ast.Node {
 		en.NodeSpan = node.NodeSpan
 		return en
 	}
+	if successor == nil {
+		p.checkInitialNodeBody(members)
+	}
 	return node
+}
+
+// checkInitialNodeBody reports each member of a one-ended `first` body that is
+// no annotation: InitialNodeMember ends in a RelationshipBody (SysML v2
+// 8.2.2.17.1), which owns annotations alone (8.2.2.2), so a statement or a
+// declaration written there belongs to nothing.
+func (p *Parser) checkInitialNodeBody(members []ast.Node) {
+	for _, member := range members {
+		switch n := memberNode(member).(type) {
+		case *ast.Comment, *ast.Documentation, *ast.TextualRepresentation, *ast.PrefixMetadata,
+			*ast.ErrorNode: // already reported where it was read
+			continue
+		case *ast.Usage:
+			if n.Kind == ast.UsageMetadata {
+				continue
+			}
+		}
+		p.error(member.Span(), "the body of a one-ended `first <node>` holds only annotations (comments, documentation, textual representations, metadata); write this member in the action body instead")
+	}
 }
 
 func (p *Parser) parseFinalNode(tok lexer.Token) ast.Node {
@@ -1115,6 +1160,21 @@ func (p *Parser) prefixControlNode(node ast.Node, prefixes []*ast.PrefixMetadata
 	case *ast.DecisionNode:
 		n.Prefixes = prefixes
 		n.NodeSpan = p.spanFrom(start)
+	case *ast.AssignmentActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.WhileLoopActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.IfActionNode:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.SendStatement:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
+	case *ast.TerminateStatement:
+		n.Prefixes = prefixes
+		n.NodeSpan = p.spanFrom(start)
 	}
 	return node
 }
@@ -1149,7 +1209,7 @@ func (p *Parser) enterTransitionEffect() func() {
 	return func() { p.effectDepth, p.effectStmtStart = savedDepth, savedStart }
 }
 
-// parseAssignmentAction parses: assign target := value;
+// parseAssignmentAction parses: assign target := value, ending in ';' or a body.
 func (p *Parser) parseAssignmentAction(tok lexer.Token) ast.Node {
 	start := tok.Span.Offset
 
@@ -1175,14 +1235,20 @@ func (p *Parser) parseAssignmentAction(tok lexer.Token) ast.Node {
 	}
 	p.advance() // consume ':='
 
-	// Parse value expression
 	value := p.ParseExpression()
 
-	p.expectStatementEnd(start, "assignment")
+	// A transition's `do` effect is ended by the transition, whose ';' is not the assignment's.
+	var members []ast.Node
+	hasBody := false
+	if !p.atEffectStatementEnd(start) {
+		members, hasBody = p.parseNodeBody(start, "assignment")
+	}
 
 	node := &ast.AssignmentActionNode{
-		Target: target,
-		Value:  value,
+		Target:  target,
+		Value:   value,
+		Members: members,
+		HasBody: hasBody,
 	}
 	node.NodeSpan = p.spanFrom(start)
 	return node
@@ -1234,9 +1300,11 @@ func (p *Parser) parseWhileLoopAction(tok lexer.Token) ast.Node {
 	condition := p.ParseExpression()
 
 	var body []ast.Node
+	var block source.Span
 	if p.atKeyword("action") {
 		body = p.parseActionBodyParameter()
 	} else {
+		open := p.peek().Span.Offset
 		if !p.at(lexer.LBrace) {
 			p.error(p.peek().Span, "expected '{' after while condition")
 			return &ast.ErrorNode{
@@ -1265,6 +1333,7 @@ func (p *Parser) parseWhileLoopAction(tok lexer.Token) ast.Node {
 		body = parsed.finish()
 
 		p.expect(lexer.RBrace, "expected '}' after while body")
+		block = p.spanFrom(open)
 	}
 
 	// A `while` loop may also carry an `until` clause, tested after each
@@ -1280,6 +1349,7 @@ func (p *Parser) parseWhileLoopAction(tok lexer.Token) ast.Node {
 		Condition: condition,
 		Until:     until,
 		Body:      body,
+		Block:     block,
 	}
 	node.NodeSpan = p.spanFrom(start)
 	return node
@@ -1293,8 +1363,10 @@ func (p *Parser) parseLoopAction(tok lexer.Token) ast.Node {
 	// '}', so the members following the loop stay with the enclosing body.
 	// Body can contain action declarations, succession, etc.
 	// Parse body as mixed content (declarations + behavioral statements)
+	open := p.peek().Span.Offset
 	_, braced := p.accept(lexer.LBrace)
 	var body []ast.Node
+	var block source.Span
 
 	// The unbraced body is an ActionBodyParameter: `loop action [<name>] { … }`.
 	bodyParameter := !braced && p.atKeyword("action")
@@ -1357,6 +1429,7 @@ func (p *Parser) parseLoopAction(tok lexer.Token) ast.Node {
 
 	if braced {
 		p.expect(lexer.RBrace, "expected '}' after loop body")
+		block = p.spanFrom(open)
 	}
 
 	// Parse optional 'until' condition
@@ -1379,6 +1452,7 @@ func (p *Parser) parseLoopAction(tok lexer.Token) ast.Node {
 		Kind:      ast.LoopUntil,
 		Condition: condition,
 		Body:      body,
+		Block:     block,
 	}
 	node.NodeSpan = p.spanFrom(start)
 	return node
@@ -1425,6 +1499,7 @@ func (p *Parser) parseForAction(tok lexer.Token) ast.Node {
 		node.NodeSpan = p.spanFrom(start)
 		return node
 	}
+	open := p.peek().Span.Offset
 	if _, ok := p.expect(lexer.LBrace, "expected '{' for for-loop body"); !ok {
 		en := &ast.ErrorNode{Message: "expected '{'"}
 		en.NodeSpan = p.spanFrom(start)
@@ -1478,12 +1553,14 @@ func (p *Parser) parseForAction(tok lexer.Token) ast.Node {
 	body = parsed.finish()
 
 	p.expect(lexer.RBrace, "expected '}'")
+	block := p.spanFrom(open)
 
 	// A `for` loop has no condition: iteration is driven by the collection, and
 	// the variable it binds each element to is a member of the loop's body scope.
 	node := &ast.WhileLoopActionNode{
 		Kind:                  ast.LoopFor,
 		Body:                  body,
+		Block:                 block,
 		Variable:              variable,
 		VariableRelationships: variableRels,
 		Collection:            collection,
@@ -1513,6 +1590,10 @@ func (p *Parser) parseDefaultTargetSuccession(tok lexer.Token) ast.Node {
 
 // parseIfAction parses: if condition { thenBody } [else { elseBody }]
 func (p *Parser) parseIfAction(tok lexer.Token) ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := tok.Span.Offset
 
 	// Parse condition expression
@@ -1562,7 +1643,7 @@ func (p *Parser) parseIfAction(tok lexer.Token) ast.Node {
 		case p.atKeyword("if"):
 			// `else if …` is an if node in the else parameter (SysML.xtext
 			// IfNodeParameterMember), so the nested node is the branch's body.
-			elseBranch = &ast.IfBranchNode{Kind: ast.IfBranchElse, Body: []ast.Node{p.parseIfAction(p.advance())}}
+			elseBranch = &ast.IfBranchNode{Kind: ast.IfBranchElse, IsElseIf: true, Body: []ast.Node{p.parseIfAction(p.advance())}}
 			elseBranch.NodeSpan = p.spanFrom(elseStart)
 		case p.at(lexer.LBrace):
 			p.advance() // consume '{'
@@ -1863,7 +1944,6 @@ func (p *Parser) parseConstraintBody() []ast.Node {
 // closing brace. A constraint body is a calculation body (SysML.xtext
 // CalculationBody), so beside its conditions it carries declarations, statements,
 // action nodes and successions; the owning-type rule rejects the nodes later.
-// A nested body keeps no documentation and no condition that failed to parse.
 func (p *Parser) parseConstraintMembers(nested bool) []ast.Node {
 	body := p.newBodyBuilder()
 
@@ -1880,11 +1960,15 @@ func (p *Parser) parseConstraintMembers(nested bool) []ast.Node {
 		var member ast.Node
 		switch {
 		case p.atKeyword("doc"):
-			if doc := p.parseDocumentation(before); !nested {
-				member = doc
-			}
+			member = p.parseDocumentation(before)
+		case p.atKeyword("comment"):
+			member = p.parseComment(before)
+		case p.atNamedAssertedConstraint():
+			member = p.parseBodyMember()
 		case p.atKeyword("assert") || p.atKeyword("assume"):
 			member = p.parseConstraintMember()
+		case p.at(lexer.Hash) && p.leadingPrefixIsActionNode(true):
+			member = p.parseActionMember()
 		case p.atConstraintBodyDeclaration():
 			member = p.parseBodyMember()
 		case p.atCalcBodyItem():
@@ -1977,6 +2061,22 @@ func isNameToken(k lexer.Kind) bool {
 	return k == lexer.Identifier || k == lexer.UnrestrictedName
 }
 
+// atNamedAssertedConstraint reports `assert [not] constraint <name>`, an assert constraint
+// usage the body declares as a feature (SysML v2 §7.20.5, 8.2.2.20.2).
+func (p *Parser) atNamedAssertedConstraint() bool {
+	if !p.atKeyword("assert") {
+		return false
+	}
+	n := 1
+	if t := p.peekN(n); t.Kind == lexer.Keyword && t.KeywordID == "not" {
+		n++
+	}
+	if t := p.peekN(n); t.Kind != lexer.Keyword || t.KeywordID != "constraint" {
+		return false
+	}
+	return isNameToken(p.peekN(n+1).Kind) || p.peekN(n+1).Kind == lexer.Lt
+}
+
 // atConstraintCondition reports whether an `assert`/`assume` condition follows,
 // as against a named constraint usage (`assert constraint { … }`).
 func (p *Parser) atConstraintCondition() bool {
@@ -2009,6 +2109,10 @@ var exprStartKeywords = map[string]bool{
 // parseConstraintMember parses one constraint member: a bare condition, an
 // asserted reference (`assert c;`) or a nested constraint (`assert constraint { … }`).
 func (p *Parser) parseConstraintMember() ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := p.peek().Span.Offset
 	keywordSpan := p.peek().Span
 
@@ -2162,6 +2266,10 @@ func (p *Parser) parseRequirementBody() []ast.Node {
 
 // parseRequirementMember parses one requirement member: subject/assume/require/actor/doc or general body members
 func (p *Parser) parseRequirementMember() ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := p.peek().Span.Offset
 
 	// Check for requirement-specific keywords FIRST (before tryParseDeclaration)
@@ -2570,6 +2678,7 @@ func (p *Parser) parseNestedConstraintConditions() []ast.Node {
 // Expects '{' already consumed, returns list of state members.
 func (p *Parser) parseStateBody() []ast.Node {
 	body := p.newBodyBuilder()
+	body.stateBody = true
 	allowBody := true
 
 	for !p.at(lexer.RBrace) && !p.atEOF() {
@@ -2584,11 +2693,22 @@ func (p *Parser) parseStateBody() []ast.Node {
 		member := p.parseStateMember(allowBody)
 		allowBody = successionBodyAllowed(member, allowBody)
 		body.add(member)
+		body.stateBody = !isDoOrExitMember(member)
 	}
 
 	body.close()
 	p.expect(lexer.RBrace, "expected '}' after state body")
 	return body.finish()
+}
+
+// isDoOrExitMember reports a state's `do` or `exit` action, which StateBodyItem (SysML.xtext:1768-1769) admits no
+// transition after: a `then done;` there is our extension and keeps the reading it had.
+func isDoOrExitMember(member ast.Node) bool {
+	switch member.(type) {
+	case *ast.DoMember, *ast.ExitMember:
+		return true
+	}
+	return false
 }
 
 // successionBodyAllowed is ast.ThenBodyAllowedAfter: whether a `then` after member may carry a body.
@@ -2599,6 +2719,10 @@ func successionBodyAllowed(member ast.Node, allowed bool) bool {
 // parseStateMember parses one state member: entry/do/exit/state/transition, or general body member.
 // allowBody admits a body on a `then`, which only a TargetTransitionUsage takes.
 func (p *Parser) parseStateMember(allowBody bool) ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := p.peek().Span.Offset
 
 	// Handle doc keyword specially (parseDocumentation consumes it)
@@ -2741,9 +2865,8 @@ func (p *Parser) parseMemberLeadingSuccession(start int) ast.Node {
 	return en
 }
 
-// atAcceptNode reports whether the parser is at an accept node declaration
-// (SysML.xtext `AcceptNode`): the `accept` keyword, optionally preceded by the
-// `action` keyword and the node's own name.
+// atAcceptNode reports whether the parser is at an accept node (SysML.xtext
+// `AcceptNode`): `accept`, optionally after `action` and a usage declaration.
 func (p *Parser) atAcceptNode() bool {
 	return p.atAcceptNodeAt(0)
 }
@@ -2757,51 +2880,66 @@ func (p *Parser) atAcceptNodeAt(i int) bool {
 	if tok := p.peekN(i); tok.Kind != lexer.Keyword || tok.KeywordID != "action" {
 		return false
 	}
-	if p.peekN(i+1).Kind == lexer.Keyword && p.peekN(i+1).KeywordID == "accept" {
-		return true
-	}
-	switch p.peekN(i + 1).Kind {
-	case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt:
-	default:
-		return false
-	}
-	// `action <name> accept …`, and `action <shortName> name accept …`, whose
-	// identification spends four tokens before the keyword.
-	for j := i + 1; j <= i+5; j++ {
+	// `action <UsageDeclaration>? accept …`: `accept` comes before whatever
+	// ends a plain action declaration (its `;`, body or value).
+	depth := 0
+	for j := i + 1; ; j++ {
 		tok := p.peekN(j)
-		if tok.Kind == lexer.Keyword {
-			return tok.KeywordID == "accept"
-		}
 		switch tok.Kind {
-		case lexer.Identifier, lexer.UnrestrictedName, lexer.Lt, lexer.Gt:
-			continue
-		default:
+		case lexer.EOF:
 			return false
+		case lexer.LBracket, lexer.LParen:
+			depth++
+		case lexer.RBracket, lexer.RParen:
+			if depth == 0 {
+				return false
+			}
+			depth--
+		case lexer.Semicolon, lexer.LBrace, lexer.RBrace, lexer.Eq, lexer.ColonEq:
+			if depth == 0 {
+				return false
+			}
+		case lexer.Keyword:
+			if depth > 0 {
+				continue
+			}
+			switch tok.KeywordID {
+			case "accept":
+				return true
+			case "default", "then":
+				return false
+			}
 		}
 	}
-	return false
 }
 
-// parseAcceptNode parses an accept node: an action that waits for the occurrence
-// its payload parameter describes, optionally at a port (`via`), and may carry a
-// body like any other action node.
-//
-//	('action' <name>?)? accept <payload> ('via' <port>)? (';' | '{' … '}')
+// parseAcceptNode parses an accept node, an action waiting for its payload:
+// ('action' <declaration>?)? accept <payload> ('via' <port>)? (';' | '{' … '}')
 func (p *Parser) parseAcceptNode(start int, vis ast.Visibility, trivia []ast.Trivia, prefixes []*ast.PrefixMetadata) ast.Node {
-	var ident ast.Identification
-	// `action accept …` names no node of its own, so the keyword must not be read
-	// as the declaration's name.
-	if p.acceptKeyword("action") && !p.atKeyword("accept") {
-		ident = p.parseIdentification()
-	}
-	p.advance() // consume 'accept'
-
 	action := &ast.Usage{
 		Prefixes: prefixes,
 		Kind:     ast.UsageAction,
 		Keyword:  "action",
-		Ident:    ident,
 	}
+	// `action accept …` declares nothing of its own, so the keyword must not be
+	// read as the declaration's name.
+	if p.acceptKeyword("action") && !p.atKeyword("accept") {
+		p.acceptEndsDecl = true
+		if p.atName() || p.at(lexer.Lt) {
+			action.Ident = p.parseIdentificationStopping("accept", "ordered", "nonunique")
+		}
+		p.parseFeatureSpecializationPart(action)
+		p.acceptEndsDecl = false
+	}
+	if !p.atKeyword("accept") {
+		// atAcceptNodeAt saw `accept` ahead, so what stands before it is not part
+		// of the declaration: it is reported once and the node is still read.
+		p.error(p.peek().Span, "expected 'accept' after the accept node's declaration")
+		for !p.atKeyword("accept") && !p.at(lexer.EOF) {
+			p.advance()
+		}
+	}
+	p.acceptKeyword("accept")
 
 	param := p.parsePayloadParameter()
 	member := &ast.Membership{Member: param}
@@ -2823,7 +2961,8 @@ func (p *Parser) parseAcceptNode(start int, vis ast.Visibility, trivia []ast.Tri
 		action.Members = append(action.Members, p.parseActionBodyMixed()...)
 		leave()
 		action.HasBody = true
-	} else if !p.atKeyword("then") {
+	} else if !p.atKeyword("then") && !p.atTransitionEffectStatement(start) {
+		// A transition ends its effect: `do accept S; then b;` is no EffectBehaviorUsage.
 		p.expectSemicolon("accept action")
 	}
 
@@ -3416,31 +3555,79 @@ func (p *Parser) parseTransitionTail(start int, name ast.NameSegment, source *as
 	return node
 }
 
-// parseTransitionEffect parses the effect of a transition, whose `do` is already
-// consumed: a single action (`do action alarm send Alert() to op`, `do assign
-// x := 1`) as SysML.xtext `TransitionUsage` states it, or the braced body of
-// an anonymous action (`do { … }`, EffectBehaviorUsage's `'{' ActionBodyItem* '}'`).
+// parseTransitionEffect parses a transition's effect after its `do` (SysML.xtext
+// EffectBehaviorUsage); a bare `do { … }` parses as an anonymous action.
 func (p *Parser) parseTransitionEffect(start int) ([]ast.Node, ast.Node) {
 	if p.at(lexer.LBrace) {
 		leave := p.enterTransitionEffect()
 		defer leave()
 		return []ast.Node{p.parseBracedActionUsage("")}, nil
 	}
+	if p.atKeyword("then") {
+		// EmptyActionUsage: the `do` performs an anonymous action that states nothing.
+		empty := &ast.Usage{Kind: ast.UsageAction}
+		empty.NodeSpan = source.Span{Offset: p.peek().Span.Offset}
+		member := &ast.Membership{Member: empty}
+		member.NodeSpan = empty.NodeSpan
+		return []ast.Node{member}, nil
+	}
+	effectTok := p.peek()
+	if p.atKeyword("accept") {
+		leave := p.enterTransitionEffect()
+		defer leave()
+		return []ast.Node{p.parseAcceptNode(effectTok.Span.Offset, ast.VisibilityDefault, nil, nil)}, nil
+	}
+	if p.atName() || p.at(lexer.Dollar) && p.peekN(1).Kind == lexer.ColonColon {
+		// PerformActionUsageDeclaration's reference form: `do notify then idle;`.
+		leave := p.enterTransitionEffect()
+		defer leave()
+		// The usage is a perform whose keyword the `do` stands for.
+		return []ast.Node{p.parsePerformedActionReference(effectTok.Span.Offset, featureMods{}, "perform")}, nil
+	}
 	if p.atKeyword("action") || p.atKeyword("perform") {
 		leave := p.enterTransitionEffect()
 		defer leave()
-		return []ast.Node{p.parseBodyMember()}, nil
+		effect := p.parseBodyMember()
+		p.rejectTerminateEffect(effectTok, effect)
+		return []ast.Node{effect}, nil
 	}
 	if p.isBehavioralKeyword() {
 		leave := p.enterTransitionEffect()
 		defer leave()
-		return []ast.Node{p.parseActionMember()}, nil
+		effect := p.parseActionMember()
+		p.rejectTerminateEffect(effectTok, effect)
+		switch effectTok.KeywordID {
+		case "assign", "send", "terminate":
+		default:
+			// EffectBehaviorUsage admits a perform, accept, send or assignment
+			// declaration (SysML.xtext PerformedActionUsage), no control node.
+			p.error(effectTok.Span, fmt.Sprintf("a transition's effect cannot be `%s`: write it in the effect's body (`do action { %s … }`)", effectTok.KeywordID, effectTok.KeywordID))
+		}
+		return []ast.Node{effect}, nil
 	}
 	msg := "expected an action after 'do': an action declaration (`do action alarm send Alert() to operator`), a behavioral statement or '{'"
 	p.error(p.peek().Span, msg)
 	en := &ast.ErrorNode{Message: msg}
 	en.NodeSpan = p.spanFrom(start)
 	return nil, en
+}
+
+// rejectTerminateEffect reports a terminate action as a transition effect:
+// TerminateNode is not a PerformedActionUsage (SysML.xtext EffectBehaviorUsage).
+func (p *Parser) rejectTerminateEffect(tok lexer.Token, effect ast.Node) {
+	if m, ok := effect.(*ast.Membership); ok {
+		effect = m.Member
+	}
+	switch n := effect.(type) {
+	case *ast.TerminateStatement:
+	case *ast.Usage:
+		if !n.IsTerminate {
+			return
+		}
+	default:
+		return
+	}
+	p.error(tok.Span, "a transition's effect cannot be a terminate action: write it in the effect's body (`do action { terminate; }`)")
 }
 
 // parseSendStatement parses: send [<message>] [to <receiver> | via <port>]

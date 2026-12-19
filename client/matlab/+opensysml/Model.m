@@ -121,7 +121,7 @@ classdef Model < handle
                 end
                 if any(strcmp(args{i}, {'tolerateSyntaxErrors', 'idForm', 'includeLibraryStubs', ...
                         'compact', 'omitDerived', 'keepDerived', 'includeCheckDiagnostics', ...
-                        'inheritedMembers'}))
+                        'inheritedMembers', 'projection'}))
                     options(end+1:end+2) = args(i:i+1);
                 else
                     opensysml.internal.raise('opensysml:argument', ...
@@ -185,6 +185,10 @@ classdef Model < handle
 
         function result = importData(m, imports, varargin)
             result = opensysml.importData(m, imports, varargin{:});
+        end
+
+        function result = importDiagram(m, drawio, varargin)
+            result = opensysml.importDiagram(m, drawio, varargin{:});
         end
 
         function result = compareResults(m, results, varargin)

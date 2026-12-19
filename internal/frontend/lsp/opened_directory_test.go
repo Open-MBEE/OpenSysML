@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -16,6 +18,7 @@ import (
 // A document opened under no folder has its own directory indexed and nothing
 // above it: a model file in the parent directory stays out of the workspace.
 func TestOpenedDocumentIndexesOnlyItsOwnDirectory(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	stray := filepath.Join(root, "stray.sysml")
 	if err := os.WriteFile(stray, []byte("package Stray;\n"), 0o600); err != nil {

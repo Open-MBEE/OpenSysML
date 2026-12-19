@@ -139,8 +139,9 @@ func buildNamespaceDecl(scope *Scope, decl ast.Node, vis ast.Visibility, trivia 
 		buildCrossFeature(child, d)
 		buildSatisfySubjects(child, d)
 		buildMembers(child, d.Members)
-		buildConnectorEnds(child, d)
+		// A message's payload is declared ahead of its events (`message of T from a to b`).
 		buildImpliedPayload(child, d)
+		buildConnectorEnds(child, d)
 		return true
 	case *ast.SubstateMember:
 		// SubstateMember represents simple state declaration: state <name>;
@@ -194,17 +195,19 @@ func buildBehaviorDecl(scope *Scope, decl ast.Node, vis ast.Visibility, trivia [
 	case *ast.SendStatement:
 		// The send is the action usage it was written on (`action a send x { in x; }`),
 		// whose body declares the parameters; anywhere else it is a node of its own.
-		if usage, ok := scope.Node().(*ast.Usage); ok && usage.IsActionNode {
+		if usage, ok := scope.Node().(*ast.Usage); ok && ActionNodeStatementOf(usage) == ast.Node(d) {
 			buildMembers(scope, d.Members)
 			return true
 		}
 		buildAnonymousNode(scope, d, SymbolSendActionUsage, d.Members, vis, trivia)
 		return true
 	case *ast.AssignmentActionNode, *ast.TerminateStatement, *ast.PerformActionNode:
-		// A bare `assign x := v;`, `terminate;` or `perform a;` is the action usage its owner owns
-		// (SysML.xtext AssignmentNode, TerminateNode, PerformActionUsage), as a bare `send` is.
+		// A bare `assign x := v;`, `terminate;` or `perform a;` is the action usage its owner owns, as a
+		// bare `send` is; written on an action usage (`action a assign x := v { … }`), its body is that usage's.
 		if kind := statementNodeKind(scope, d); kind != SymbolUnknown {
-			buildAnonymousNode(scope, d, kind, nil, vis, trivia)
+			buildAnonymousNode(scope, d, kind, ast.NodeBodyMembers(d), vis, trivia)
+		} else {
+			buildMembers(scope, ast.NodeBodyMembers(d))
 		}
 		return true
 	case *ast.SuccessionEdge:
@@ -332,8 +335,8 @@ func buildInitialNode(scope *Scope, d *ast.InitialNode, vis ast.Visibility, triv
 		child.markBodyLocal()
 	} else {
 		id := ast.Identification{Name: d.Name()}
-		// Use attribute usage kind (control flow nodes are structural members)
-		sym := newSymbol(id, SymbolAttributeUsage, d, vis, child, scope, trivia)
+		// `first x;` is a Membership of the member it names (SysML.xtext InitialNodeMember), a relationship and no feature.
+		sym := newSymbol(id, SymbolRelationship, d, vis, child, scope, trivia)
 		defineIdent(scope, id, sym)
 	}
 	scope.AddChild(child)
@@ -362,7 +365,7 @@ func buildStateNode(scope *Scope, d *ast.StateNode, vis ast.Visibility, trivia [
 // buildLoopNode gives a loop its anonymous action namespace, declaring a `for` loop's iteration variable in it.
 func buildLoopNode(scope *Scope, d *ast.WhileLoopActionNode) {
 	// A loop is an anonymous action namespace: its body's declarations (and a
-	// `for` iteration variable) are members visible to the body and condition.
+	// `for` iteration variable) are members visible to the body; its conditions read LoopGuard.
 	child := NewScope(scope, d)
 	child.markBodyLocal()
 	scope.AddChild(child)
@@ -382,6 +385,18 @@ func prefixMetadataOf(decl ast.Node) []*ast.PrefixMetadata {
 	return prefixes
 }
 
+// DeclaredMetadataOf is ast.DeclaredMetadata of the declaration sym is, so nothing for a `for`
+// loop's variable, which shares the loop's node and none of what is written on the loop.
+func DeclaredMetadataOf(sym *Symbol) (prefixes []*ast.PrefixMetadata, body []ast.Node, ok bool) {
+	if sym == nil {
+		return nil, nil, false
+	}
+	if _, loop := sym.Decl.(*ast.WhileLoopActionNode); loop && sym.Kind == SymbolReferenceUsage {
+		return nil, nil, false
+	}
+	return ast.DeclaredMetadata(sym.Decl)
+}
+
 // buildPrefixMetadata registers each `#M` prefix of decl as a metadata usage the
 // annotated element owns (PrefixMetadataMember), after its body members.
 func buildPrefixMetadata(scope *Scope, decl ast.Node) {
@@ -392,6 +407,12 @@ func buildPrefixMetadata(scope *Scope, decl ast.Node) {
 	var owned *Scope
 	if annotated := scope.MemberDeclaring(decl); annotated != nil {
 		owned = annotated.Scope
+	} else if len(ast.ActionNodePrefixes(decl)) > 0 {
+		// A bare loop or conditional declares no member: its own scope owns its user keywords.
+		if owned = scope.ChildFor(decl); owned == nil {
+			owned = NewScope(scope, decl)
+			scope.AddChild(owned)
+		}
 	}
 	for _, prefix := range prefixes {
 		if prefix == nil {

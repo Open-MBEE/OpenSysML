@@ -1027,7 +1027,7 @@ func (m *migration) libraryMember(fqn, n string, chain bool) string {
 // library records for fqn.
 func librarySupers(idx *symbols.Index, fqn string) []string {
 	var out []string
-	for _, sym := range idx.LookupQualified(fqn) {
+	for _, sym := range idx.LookupLibrary(fqn) {
 		if sym.Facts != nil {
 			for _, super := range sym.Facts.Supers {
 				out = append(out, super.FQN)

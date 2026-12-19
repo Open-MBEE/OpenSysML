@@ -1,51 +1,30 @@
 package main
 
 import (
-	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
-	"sync"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
-	"github.com/Open-MBEE/OpenSysML/tests/testutil/gobuild"
-)
-
-var (
-	toolCalcOnce sync.Once
-	toolCalcPath string
-	toolCalcErr  error
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // toolCalcStandin builds the tool stand-in of the analysis package's tests once per
 // test binary.
 func toolCalcStandin(t *testing.T) string {
 	t.Helper()
-	toolCalcOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "toolcalc")
-		if err != nil {
-			toolCalcErr = err
-			return
-		}
-		toolCalcPath = filepath.Join(dir, "toolcalc")
-		build := exec.Command("go", gobuild.Args(toolCalcPath)...)
-		build.Dir = filepath.Join("..", "..", "internal", "exec", "analysis", "testdata", "toolcalc")
-		if out, err := build.CombinedOutput(); err != nil {
-			toolCalcErr = fmt.Errorf("go build: %v\n%s", err, out)
-		}
-	})
-	if toolCalcErr != nil {
-		t.Fatalf("building the tool stand-in: %v", toolCalcErr)
+	path, err := testBuilds.Build("toolcalc", filepath.Join("..", "..", "internal", "exec", "analysis", "testdata", "toolcalc"))
+	if err != nil {
+		t.Fatalf("building the tool stand-in: %v", err)
 	}
-	return toolCalcPath
+	return path
 }
 
 // toolCalcManifest writes a manifest naming Thermo and points OPENSYSML_TOOLS at it.
 func toolCalcManifest(t *testing.T) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	entry := `{"kind":"tool","toolName":"Thermo","version":"1.0.0",` +
 		`"executable":` + strconv.Quote(toolCalcStandin(t)) + `,` +
 		`"variables":["mass","power","warn","Tmax"]}`
@@ -121,7 +100,7 @@ func TestCLIToolCalcAnswersFromTheTool(t *testing.T) {
 // Without a manifest entry the same invocation fails as not registered.
 func TestCLIToolCalcRefusesAnUnregisteredTool(t *testing.T) {
 	binary := buildCLI(t)
-	t.Setenv(analysis.ToolsEnv, t.TempDir())
+	t.Setenv(analysis.ToolsEnv, privatedir.New(t))
 
 	wantReport(t, check(t, binary, toolCalcModel,
 		"-calc", "thermo::Thermal(2 [SI::kg], 10 [SI::W])"), 2,

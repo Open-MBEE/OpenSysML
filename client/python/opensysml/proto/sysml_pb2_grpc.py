@@ -75,6 +75,11 @@ class SysMLServiceStub:
                 request_serializer=sysml__pb2.InstancePathsRequest.SerializeToString,
                 response_deserializer=sysml__pb2.InstancePathsResponse.FromString,
                 _registered_method=True)
+        self.GetInstance = channel.unary_unary(
+                '/sysml.SysMLService/GetInstance',
+                request_serializer=sysml__pb2.GetInstanceRequest.SerializeToString,
+                response_deserializer=sysml__pb2.GetInstanceResponse.FromString,
+                _registered_method=True)
         self.ExecuteAction = channel.unary_unary(
                 '/sysml.SysMLService/ExecuteAction',
                 request_serializer=sysml__pb2.ExecuteActionRequest.SerializeToString,
@@ -195,6 +200,11 @@ class SysMLServiceStub:
                 request_serializer=sysml__pb2.ImportDataRequest.SerializeToString,
                 response_deserializer=sysml__pb2.ImportDataResponse.FromString,
                 _registered_method=True)
+        self.ImportDiagram = channel.unary_unary(
+                '/sysml.SysMLService/ImportDiagram',
+                request_serializer=sysml__pb2.ImportDiagramRequest.SerializeToString,
+                response_deserializer=sysml__pb2.ImportDiagramResponse.FromString,
+                _registered_method=True)
         self.CompareResults = channel.unary_unary(
                 '/sysml.SysMLService/CompareResults',
                 request_serializer=sysml__pb2.CompareResultsRequest.SerializeToString,
@@ -262,6 +272,14 @@ class SysMLServiceServicer:
         """List every root-relative usage path that reaches one object the model's
         population holds, aliases through connector ends and references included.
         Reported as the "instance_paths" capability.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def GetInstance(self, request, context):
+        """The graph of an object the service already holds, by id or by path; it
+        creates no root. Reported as the "instance_fetch" capability.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -484,6 +502,14 @@ class SysMLServiceServicer:
         context.set_details('Method not implemented!')
         raise NotImplementedError('Method not implemented!')
 
+    def ImportDiagram(self, request, context):
+        """Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+        dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
     def CompareResults(self, request, context):
         """Run every configuration a SysML v1 tool's results sidecar indexes, as
         `sysml -compare-results` does, and table the tool's and OpenSysML's min,
@@ -536,6 +562,11 @@ def add_SysMLServiceServicer_to_server(servicer, server):
                     servicer.InstancePaths,
                     request_deserializer=sysml__pb2.InstancePathsRequest.FromString,
                     response_serializer=sysml__pb2.InstancePathsResponse.SerializeToString,
+            ),
+            'GetInstance': grpc.unary_unary_rpc_method_handler(
+                    servicer.GetInstance,
+                    request_deserializer=sysml__pb2.GetInstanceRequest.FromString,
+                    response_serializer=sysml__pb2.GetInstanceResponse.SerializeToString,
             ),
             'ExecuteAction': grpc.unary_unary_rpc_method_handler(
                     servicer.ExecuteAction,
@@ -656,6 +687,11 @@ def add_SysMLServiceServicer_to_server(servicer, server):
                     servicer.ImportData,
                     request_deserializer=sysml__pb2.ImportDataRequest.FromString,
                     response_serializer=sysml__pb2.ImportDataResponse.SerializeToString,
+            ),
+            'ImportDiagram': grpc.unary_unary_rpc_method_handler(
+                    servicer.ImportDiagram,
+                    request_deserializer=sysml__pb2.ImportDiagramRequest.FromString,
+                    response_serializer=sysml__pb2.ImportDiagramResponse.SerializeToString,
             ),
             'CompareResults': grpc.unary_unary_rpc_method_handler(
                     servicer.CompareResults,
@@ -880,6 +916,33 @@ class SysMLService:
             '/sysml.SysMLService/InstancePaths',
             sysml__pb2.InstancePathsRequest.SerializeToString,
             sysml__pb2.InstancePathsResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def GetInstance(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/sysml.SysMLService/GetInstance',
+            sysml__pb2.GetInstanceRequest.SerializeToString,
+            sysml__pb2.GetInstanceResponse.FromString,
             options,
             channel_credentials,
             insecure,
@@ -1528,6 +1591,33 @@ class SysMLService:
             '/sysml.SysMLService/ImportData',
             sysml__pb2.ImportDataRequest.SerializeToString,
             sysml__pb2.ImportDataResponse.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def ImportDiagram(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/sysml.SysMLService/ImportDiagram',
+            sysml__pb2.ImportDiagramRequest.SerializeToString,
+            sysml__pb2.ImportDiagramResponse.FromString,
             options,
             channel_credentials,
             insecure,

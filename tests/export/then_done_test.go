@@ -10,6 +10,7 @@ import (
 // `then done;` is written only for the `done` the succession's owner inherits; a library `done` of
 // another kind, which that notation would not reach, is written back by name.
 func TestThenDoneIsWrittenOnlyForTheInheritedDone(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n" +
 		"    action def A {\n        action a;\n        first start then a;\n        then States::StateAction::done;\n    }\n" +
 		"    action def B {\n        action a;\n        first start then a;\n        then done;\n    }\n" +

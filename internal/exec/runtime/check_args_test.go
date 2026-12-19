@@ -24,6 +24,7 @@ const checkArgsModel = `package test {
 }`
 
 func TestCheckRequirementWithBindsArguments(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, checkArgsModel)
 	ctx, _ := m.fresh()
 	under := m.idx.LookupQualified("test::Under")[0]
@@ -65,6 +66,7 @@ func TestCheckRequirementWithBindsArguments(t *testing.T) {
 }
 
 func TestCheckConstraintWithBindsArguments(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, checkArgsModel)
 	ctx, _ := m.fresh()
 	between := m.idx.LookupQualified("test::Between")[0]
@@ -106,6 +108,7 @@ const renamedCheckArgsModel = `package test {
 }`
 
 func TestCheckArgsRenamedParameterKeepsSlotAndDefault(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, renamedCheckArgsModel)
 	ctx, _ := m.fresh()
 	derived := m.idx.LookupQualified("test::Derived")[0]
@@ -138,6 +141,7 @@ func TestCheckArgsRenamedParameterKeepsSlotAndDefault(t *testing.T) {
 // different arguments are each decided: an argument is not something the first
 // check read from the object, so its verdict cannot stand for the next.
 func TestCheckArgsAreNotSharedAcrossVerdicts(t *testing.T) {
+	t.Parallel()
 	m := parseLibraryModel(t, renamedCheckArgsModel)
 	ctx, _ := m.fresh()
 	ctx.setSharedDefaults(true)

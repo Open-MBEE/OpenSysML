@@ -492,6 +492,8 @@ it ([the details](../project/view-rendering-forms.md#limiting-what-a-view-draws)
   folds (or only hides compartments with its `show…` switches) needs no `x` and `y`; the form
   still lays the diagram out itself. Give it a position too and the diagram becomes a positioned
   one, in which nodes without a position are left undrawn.
+  A start or final node, or a step with no name (which no `about` can name), is still drawn when
+  the nodes its edges reach are placed: beside them, or between the steps before and after it.
 - Above 10,000 expanded occurrence nodes, repeated definition expansions fold automatically.
   An earlier equivalent occurrence must have been expanded in full with at least as much depth
   available. Later occurrences keep their own and redefined features, positioned elements and

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -89,6 +90,27 @@ func (m *Model) SatisfiesElementFilter(f symbols.ElementFilter, cand *symbols.Sy
 	return ok
 }
 
+// filterSubject is the memberElement a condition is judged on: what an alias names
+// (KerML 8.3.4.13.4). A miss is not kept, so the alias's own reference still reports.
+func (m *Model) filterSubject(cand *symbols.Symbol) *symbols.Symbol {
+	if cand.Kind != symbols.SymbolAlias || m.resolver == nil {
+		return cand
+	}
+	seen := map[*symbols.Symbol]bool{}
+	for cur := cand; cur != nil && !seen[cur]; {
+		if cur.Kind != symbols.SymbolAlias {
+			return cur
+		}
+		seen[cur] = true
+		next, ok := m.resolver.AliasTarget(cur)
+		if !ok {
+			break
+		}
+		cur = next
+	}
+	return cand
+}
+
 // EvalElementFilter evaluates a filter condition for one candidate element,
 // returning whether the candidate is selected, or a *FilterError saying why no
 // verdict is possible.
@@ -100,6 +122,7 @@ func (m *Model) EvalElementFilter(f symbols.ElementFilter, cand *symbols.Symbol)
 	if pred == nil {
 		return true, &FilterError{Err: ErrFilterUnevaluable, Reason: "the condition is empty", Span: f.Span}
 	}
+	cand = m.filterSubject(cand)
 	defer m.own(cand).LeaveDoc()
 	key := filterKey{pred: pred, cand: cand}
 	if v, ok := m.filterVerdicts[key]; ok {
@@ -139,10 +162,61 @@ func (m *Model) CompileElementFilter(f symbols.ElementFilter) *symbols.FilterPre
 	// The names a condition uses are not subject to the condition itself, so
 	// they resolve through the namespace's imports unfiltered.
 	var pred *symbols.FilterPredicate
-	m.resolver.InCondition(func() { pred = m.compileCondition(f.Scope, f.Expr) })
+	if FilterNestsTooDeep(f.Expr) {
+		pred = evaluatorUnsupported(spanOf(f.Expr), filterDepthLimitation, nil)
+	} else {
+		m.resolver.InCondition(func() { pred = m.compileCondition(f.Scope, f.Expr) })
+	}
 	journal(m, m.filterPreds, f.Expr, f.Expr)
 	m.filterPreds[f.Expr] = pred
 	return pred
+}
+
+// MaxFilterDepth bounds how deep a filter condition nests the expressions compiling it
+// descends into: compiling and evaluating recurse per level, on a depth the document chooses.
+const MaxFilterDepth = 256
+
+const filterDepthLimitation = "the condition nests its operators too deeply"
+
+// FilterNestsTooDeep reports whether a condition nests operators, sequences, constructor
+// arguments and feature chains past MaxFilterDepth, at no call depth of its own.
+func FilterNestsTooDeep(expr ast.Node) bool {
+	type level struct {
+		node  ast.Node
+		depth int
+	}
+	pending := []level{{expr, 1}}
+	for len(pending) > 0 {
+		at := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		operands, nests := nestedOperands(at.node)
+		if !nests {
+			continue
+		}
+		if at.depth > MaxFilterDepth {
+			return true
+		}
+		for _, o := range operands {
+			pending = append(pending, level{o, at.depth + 1})
+		}
+	}
+	return false
+}
+
+// nestedOperands is the expressions one level below an expression that nests others,
+// and false for one that nests none.
+func nestedOperands(n ast.Node) ([]ast.Node, bool) {
+	switch e := n.(type) {
+	case *ast.OperatorExpr:
+		return e.Operands, true
+	case *ast.SequenceExpr:
+		return e.Elements, true
+	case *ast.ConstructorExpr:
+		return constructorArgs(e), true
+	case *ast.FeatureChainExpr:
+		return []ast.Node{e.Operand}, true
+	}
+	return nil, false
 }
 
 // compileCondition compiles one filter expression, resolving every element it
@@ -182,13 +256,9 @@ func (m *Model) compileCondition(scope *symbols.Scope, n ast.Node) *symbols.Filt
 // compileConstructor compiles `new T(…)`: model-level evaluable when its
 // arguments are (KerML 7.4.9), and yielding an instance, never a truth value.
 func (m *Model) compileConstructor(scope *symbols.Scope, e *ast.ConstructorExpr) *symbols.FilterPredicate {
-	span := spanOf(e)
-	if e.Type == nil {
-		return unsupported(span, "the constructor names no type")
-	}
-	_, typeFQN, ok := m.resolveType(scope, e.Type)
-	if !ok {
-		return unsupported(span, fmt.Sprintf("the constructed type %s does not resolve", e.Type.Text()))
+	instance, fault := m.constructedInstance(scope, e)
+	if fault != nil {
+		return fault
 	}
 	for _, arg := range constructorArgs(e) {
 		if p := m.compileCondition(scope, arg); p.Op == symbols.FilterUnsupported {
@@ -200,11 +270,25 @@ func (m *Model) compileConstructor(scope *symbols.Scope, e *ast.ConstructorExpr)
 			return p
 		}
 	}
+	return instance
+}
+
+// constructedInstance is the instance `new T(…)` yields before its arguments are looked
+// at, or the reason its type cannot be constructed.
+func (m *Model) constructedInstance(scope *symbols.Scope, e *ast.ConstructorExpr) (instance, fault *symbols.FilterPredicate) {
+	span := spanOf(e)
+	if e.Type == nil {
+		return nil, unsupported(span, "the constructor names no type")
+	}
+	_, typeFQN, ok := m.resolveType(scope, e.Type)
+	if !ok {
+		return nil, unsupported(span, fmt.Sprintf("the constructed type %s does not resolve", e.Type.Text()))
+	}
 	return &symbols.FilterPredicate{
 		Op:    symbols.FilterConst,
 		Value: symbols.FilterValue{Kind: symbols.FilterValueInstance, RefFQN: typeFQN},
 		Span:  span,
-	}
+	}, nil
 }
 
 // compileOperator compiles the operators a filter condition is written with:
@@ -224,10 +308,8 @@ func (m *Model) compileOperator(scope *symbols.Scope, e *ast.OperatorExpr) *symb
 			Operands: []*symbols.FilterPredicate{m.compileCondition(scope, e.Operands[0])},
 			Span:     span,
 		}
-
-	case ast.OpAnd, ast.OpConditionalAnd, ast.OpOr, ast.OpConditionalOr,
-		ast.OpXor, ast.OpImplies, ast.OpEq, ast.OpNeq, ast.OpLt, ast.OpLe,
-		ast.OpGt, ast.OpGe:
+	}
+	if composesFilterOperands(e.Operator) {
 		if len(e.Operands) != 2 {
 			return unsupported(span, fmt.Sprintf("`%s` needs two operands", e.Operator))
 		}
@@ -243,15 +325,121 @@ func (m *Model) compileOperator(scope *symbols.Scope, e *ast.OperatorExpr) *symb
 	return unsupported(span, fmt.Sprintf("the `%s` operator is not supported in a filter condition", e.Operator))
 }
 
+// composesFilterOperands reports whether compileOperator compiles op from its two
+// operands: Boolean composition and comparison.
+func composesFilterOperands(op ast.OperatorKind) bool {
+	switch op {
+	case ast.OpAnd, ast.OpConditionalAnd, ast.OpOr, ast.OpConditionalOr,
+		ast.OpXor, ast.OpImplies, ast.OpEq, ast.OpNeq, ast.OpLt, ast.OpLe,
+		ast.OpGt, ast.OpGe:
+		return true
+	}
+	return false
+}
+
 // compileClassification compiles `@T` and `@@T`. The operand is the element the
 // condition is evaluated for, which the syntax leaves out; an explicit `self`
-// says the same thing, and anything else names another element, which a filter
-// condition cannot reach.
+// says the same thing, and any other operand is a reference judged by its referent.
 func (m *Model) compileClassification(scope *symbols.Scope, e *ast.OperatorExpr) *symbols.FilterPredicate {
-	if len(e.Operands) > 1 || (len(e.Operands) == 1 && !isSelfReference(e.Operands[0])) {
-		return unsupported(spanOf(e), fmt.Sprintf("`%s` in a filter condition classifies the element being filtered, so it takes no left operand", e.Operator))
+	if len(e.Operands) == 0 {
+		return m.classificationPredicate(scope, e)
 	}
-	return m.classificationPredicate(scope, e)
+	reference, ok := e.Operands[0].(*ast.FeatureReference)
+	if len(e.Operands) > 1 || !ok || reference.Name == nil {
+		return unsupported(spanOf(e), fmt.Sprintf("`%s` in a filter condition classifies the element being filtered or one it names", e.Operator))
+	}
+	referent, ok := m.resolver.ResolveQualified(scope, reference.Name)
+	if !ok || referent == nil {
+		if isSelfReference(reference) {
+			// Unresolved where nothing has a `self`, which name resolution reports.
+			return m.classificationPredicate(scope, e)
+		}
+		return unresolvedReference(spanOf(reference), fmt.Sprintf("%s does not resolve", reference.Name.Text()))
+	}
+	if m.IsSelf(referent) {
+		return m.classificationPredicate(scope, e)
+	}
+	return m.compileReferentClassification(scope, e, referent)
+}
+
+// compileReferentClassification compiles `x @ T` and `x @@ T` for a referent that is not the
+// candidate's `self`: one answer for every candidate. `x @@ T` is `x.metadata @ T`, a
+// metadata access, which is always model-level evaluable and reads the named element's own
+// metadata, whatever kind of element it is (KerML 8.3.4.8.15, 8.4.4.9.8 rule 4). `x @ T`
+// holds a feature reference, so x is a feature (8.3.4.8) that evaluates to its value when it
+// has one and otherwise to itself, an element no type classifies (8.4.4.9.8 rule 3, 7.4.9.2).
+func (m *Model) compileReferentClassification(scope *symbols.Scope, e *ast.OperatorExpr, referent *symbols.Symbol) *symbols.FilterPredicate {
+	span := spanOf(e)
+	if resolved, ok := m.resolver.ResolveAliasTarget(referent); ok && resolved != nil {
+		referent = resolved
+	}
+	if e.Operator == ast.OpMetaAt {
+		test := m.classificationPredicate(scope, e)
+		if test.Op != symbols.FilterUnsupported {
+			// The referent's metadata is read per evaluation: the `about` index it comes
+			// from may be partial while a condition is compiled.
+			test.Subject = referent
+		}
+		return test
+	}
+	if !referent.IsFeature() {
+		return unsupported(span, fmt.Sprintf("%s is not a feature, so `@` has no value of it to classify", m.fqnOf(referent)))
+	}
+	if reason, notEvaluable := m.referenceNotEvaluable(referent); notEvaluable {
+		return unsupported(span, reason)
+	}
+	test := m.classificationPredicate(scope, e)
+	if test.Op == symbols.FilterUnsupported {
+		return test
+	}
+	holds := false
+	if usage, ok := referent.Decl.(*ast.Usage); ok && usage.Value != nil {
+		if reason, refused := m.valueNotClassifiable(referent); refused {
+			return unsupported(span, reason)
+		}
+		if holds, ok = m.constantClassifiedBy(m.operandValue(referent, usage.Value), m.predicateType(test)); !ok {
+			return evaluatorUnsupported(span, operandValueLimitation, nil)
+		}
+	} else if referent.Recorded() && referent.Facts.Modifiers.Has(symbols.ModValued) {
+		// A record keeps that the feature has a value, not the value.
+		return evaluatorUnsupported(span, operandValueLimitation, nil)
+	}
+	return &symbols.FilterPredicate{Op: symbols.FilterConst, Value: boolValue(holds), Span: span}
+}
+
+// operandValueLimitation is the reason `x @ T` reports for a feature whose value is not a
+// literal constant, or is one that T may classify by its magnitude.
+const operandValueLimitation = "the operand of `@` has a value that OpenSysML does not classify in a filter condition"
+
+// scalarValueTypes are the library types of the constants a filter condition folds.
+var scalarValueTypes = map[symbols.FilterValueKind]string{
+	symbols.FilterValueBool:     "ScalarValues::Boolean",
+	symbols.FilterValueInt:      "ScalarValues::Integer",
+	symbols.FilterValueRational: "ScalarValues::Rational",
+	symbols.FilterValueReal:     "ScalarValues::Real",
+	symbols.FilterValueString:   "ScalarValues::String",
+}
+
+// constantClassifiedBy reports whether typ classifies the constant value compiles to: the
+// empty sequence has no value to classify, and a scalar is classified by the supertypes of
+// its library type. ok is false for a value that is no such constant, and for a scalar type
+// outside those supertypes, which may classify the constant by its magnitude (`Natural`).
+func (m *Model) constantClassifiedBy(value *symbols.FilterPredicate, typ *symbols.Symbol) (holds, ok bool) {
+	if value == nil || value.Op != symbols.FilterConst || typ == nil {
+		return false, false
+	}
+	if value.Value.Kind == symbols.FilterValueEmpty {
+		return false, true
+	}
+	scalar := m.libraryTypeByFQN(scalarValueTypes[value.Value.Kind])
+	root := m.libraryTypeByFQN("ScalarValues::ScalarValue")
+	if scalar == nil || root == nil {
+		return false, false
+	}
+	if scalar == typ || m.Conforms(scalar, typ) {
+		return true, true
+	}
+	return false, typ != root && !m.Conforms(typ, root)
 }
 
 // classificationPredicate compiles the test `@T`/`@@T` states, leaving the
@@ -494,21 +682,19 @@ func (m *Model) filterMemberType(typ *symbols.Symbol, feature string) *symbols.S
 // chainHops is the member names a chain reads, root outward, so `a.b.c` and
 // `(a.b).c` are the same hop list.
 func chainHops(e *ast.FeatureChainExpr) []string {
+	// A chain is written as deep as it is long, so its links are walked in a loop.
+	var links []*ast.FeatureChainExpr
+	for chain := e; chain != nil; chain, _ = chain.Operand.(*ast.FeatureChainExpr) {
+		links = append(links, chain)
+	}
 	var hops []string
-	var walk func(n ast.Node)
-	walk = func(n ast.Node) {
-		chain, isChain := n.(*ast.FeatureChainExpr)
-		if !isChain {
-			return
-		}
-		walk(chain.Operand)
+	for _, chain := range slices.Backward(links) {
 		if chain.Member != nil {
 			for _, p := range chain.Member.Parts {
 				hops = append(hops, p.Text)
 			}
 		}
 	}
-	walk(e)
 	return hops
 }
 
@@ -520,6 +706,83 @@ func chainRoot(n ast.Node) ast.Node {
 		}
 		n = chain.Operand
 	}
+}
+
+// operandValue compiles the value of a feature `@` classifies, once for every classification
+// that names the feature.
+func (m *Model) operandValue(feature *symbols.Symbol, value ast.Node) *symbols.FilterPredicate {
+	defer m.own(feature).LeaveDoc()
+	if cached, ok := m.operandValues[feature]; ok {
+		return cached
+	}
+	m.resolver.Enter()
+	out := m.compileCondition(feature.OwnerScope, value)
+	if m.resolver.Leave() {
+		journal(m, m.operandValues, feature, feature.Decl)
+		m.operandValues[feature] = out
+	}
+	return out
+}
+
+// valueNotClassifiable reports why the value of a feature `@` classifies cannot be compiled:
+// it classifies, directly or through the values it classifies in turn, a feature whose value
+// is still being compiled, or it does so through more values than MaxFilterDepth.
+func (m *Model) valueNotClassifiable(feature *symbols.Symbol) (string, bool) {
+	// heights holds, for a feature already followed, how many values its longest chain compiles.
+	compiling, heights := map[*symbols.Symbol]bool{}, map[*symbols.Symbol]int{}
+	reason := ""
+	tooMany := func() {
+		reason = fmt.Sprintf("the value of %s classifies values through too many features", m.fqnOf(feature))
+	}
+	var visit func(sym *symbols.Symbol) int
+	visit = func(sym *symbols.Symbol) int {
+		usage, ok := sym.Decl.(*ast.Usage)
+		if !ok || usage.Value == nil {
+			return 0
+		}
+		if height, followed := heights[sym]; followed {
+			if len(compiling)+height > MaxFilterDepth {
+				tooMany()
+			}
+			return height
+		}
+		if len(compiling) >= MaxFilterDepth {
+			tooMany()
+			return 0
+		}
+		compiling[sym] = true
+		height := 1
+		ast.Inspect(usage.Value, func(n ast.Node) bool {
+			if reason != "" {
+				return false
+			}
+			// Only `x @ T` compiles the value of x; `x @@ T` reads its metadata.
+			op, ok := n.(*ast.OperatorExpr)
+			if !ok || op.Operator != ast.OpAt || len(op.Operands) != 1 {
+				return true
+			}
+			ref, ok := op.Operands[0].(*ast.FeatureReference)
+			if !ok {
+				return true
+			}
+			target, ok := m.resolveExprTarget(sym.OwnerScope, ref.Name)
+			switch {
+			case !ok:
+			case compiling[target]:
+				reason = fmt.Sprintf("the value of %s classifies %s again and is not model-level evaluable", m.fqnOf(target), m.fqnOf(target))
+			default:
+				height = max(height, 1+visit(target))
+			}
+			return reason == ""
+		})
+		delete(compiling, sym)
+		if reason == "" {
+			heights[sym] = height
+		}
+		return height
+	}
+	visit(feature)
+	return reason, reason != ""
 }
 
 func (m *Model) referenceNotEvaluable(sym *symbols.Symbol) (string, bool) {
@@ -538,8 +801,20 @@ func (m *Model) referenceNotEvaluable(sym *symbols.Symbol) (string, bool) {
 			"%s is featured within type %s and is not model-level evaluable",
 			m.fqnOf(sym), m.fqnOf(owner)), true
 	}
+	featuredBy := fmt.Sprintf("%s is featured by a type and is not model-level evaluable", m.fqnOf(sym))
+	if sym.Recorded() && len(sym.RecordedRelationships(ast.RelFeaturedBy)) != 0 {
+		return featuredBy, true
+	}
 	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok || usage.Value == nil {
+	if !ok {
+		return "", false
+	}
+	for _, rel := range usage.Relationships {
+		if rel.Kind == ast.RelFeaturedBy {
+			return featuredBy, true
+		}
+	}
+	if usage.Value == nil {
 		return "", false
 	}
 	if !m.ModelLevelEvaluable(sym.OwnerScope, usage.Value) {
@@ -614,7 +889,10 @@ func (m *Model) evalPredicate(p *symbols.FilterPredicate, cand *symbols.Symbol) 
 		return p.Value, nil
 
 	case symbols.FilterClassify, symbols.FilterMetaClassify:
-		return boolValue(m.annotatedByType(cand, m.predicateType(p), p.TypeFQN)), nil
+		if p.Subject != nil {
+			cand = m.indexedElement(p.Subject)
+		}
+		return boolValue(m.classifiedByType(cand, m.predicateType(p), p.TypeFQN)), nil
 
 	case symbols.FilterFeature:
 		return m.featureValue(cand, p)
@@ -888,7 +1166,7 @@ func candidateName(cand *symbols.Symbol) string {
 func (m *Model) annotationFeatureValue(cand *symbols.Symbol, p *symbols.FilterPredicate) (symbols.FilterValue, error) {
 	typ := m.predicateType(p)
 	for _, a := range m.annotationsOf(cand) {
-		if !m.annotationConforms(a, typ, p.TypeFQN) {
+		if !a.ownedBy(cand) || !m.annotationConforms(a, typ, p.TypeFQN) {
 			continue
 		}
 		v, ok := a.value(p.Feature)
@@ -908,20 +1186,28 @@ func (m *Model) annotationFeatureValue(cand *symbols.Symbol, p *symbols.FilterPr
 }
 
 // annotatedBy reports whether the candidate is annotated by metadata conforming
-// to the named type: `@Safety` holds for an element annotated with a metadata
-// type specializing Safety as well as with Safety itself. The candidate's own
-// metaclass counts as such an annotation, which is what makes `@SysML::PartUsage`
-// select the part usages among the candidates. `@@T` tests the same metadata
-// (KerML 1.0 §7.4.9.2: its operand is `x.metadata`, annotations then metaobject).
+// to the named type, however the annotation is stated, or is of that metaclass.
 func (m *Model) annotatedBy(cand *symbols.Symbol, typeFQN string) bool {
-	return m.annotatedByType(cand, m.typeByFQN(typeFQN), typeFQN)
-}
-
-// annotatedByType is annotatedBy for a type already resolved to its element,
-// which a compiled condition carries; typ is nil when the name resolved to none.
-func (m *Model) annotatedByType(cand, typ *symbols.Symbol, typeFQN string) bool {
+	typ := m.typeByFQN(typeFQN)
 	for _, a := range m.annotationsOf(cand) {
 		if m.annotationConforms(a, typ, typeFQN) {
+			return true
+		}
+	}
+	return m.metaclassConformsTo(cand, typ, typeFQN)
+}
+
+// classifiedByType reports whether `@T` holds for the candidate: `@Safety` holds for an
+// element owning metadata of a type specializing Safety as well as of Safety itself. The
+// candidate's own metaclass counts as such metadata, which is what makes `@SysML::PartUsage`
+// select the part usages among the candidates. `@@T` tests the same metadata
+// (KerML 1.0 §7.4.9.2: its operand is `x.metadata`, annotations then metaobject).
+// The metadata read is the candidate's own (KerML 8.3.4.13.4 ownedAnnotation, 8.3.4.8.15
+// ownedElement): an annotation stated `about` it from elsewhere is not among it.
+// typ is nil when the name resolved to none.
+func (m *Model) classifiedByType(cand, typ *symbols.Symbol, typeFQN string) bool {
+	for _, a := range m.annotationsOf(cand) {
+		if a.ownedBy(cand) && m.annotationConforms(a, typ, typeFQN) {
 			return true
 		}
 	}
@@ -1001,7 +1287,12 @@ func (m *Model) indexedElement(sym *symbols.Symbol) *symbols.Symbol {
 	if sym == nil || bodyLocalSymbol(sym) {
 		return sym
 	}
-	if indexed := m.symbolByFQN(m.fqnOf(sym)); indexed != nil && indexed.Kind == sym.Kind {
+	// A library element is the library's under its name, whatever a model namespace reads there.
+	byFQN := m.symbolByFQN
+	if m.isLibraryElement(sym) {
+		byFQN = m.libraryElementByFQN
+	}
+	if indexed := byFQN(m.fqnOf(sym)); indexed != nil && indexed.Kind == sym.Kind {
 		return indexed
 	}
 	return sym
@@ -1083,6 +1374,19 @@ func (m *Model) symbolByFQN(fqn string) *symbols.Symbol {
 	return found
 }
 
+// libraryElementByFQN is symbolByFQN for a name that addresses a library element,
+// which a workspace namespace of the library package's name does not answer for.
+func (m *Model) libraryElementByFQN(fqn string) *symbols.Symbol {
+	if fqn == "" || m.resolver == nil || m.resolver.Index() == nil {
+		return nil
+	}
+	m.resolver.ReadName(fqn)
+	if syms := m.resolver.Index().LookupLibrary(fqn); len(syms) == 1 {
+		return syms[0]
+	}
+	return nil
+}
+
 // typeByFQN is the type a filter or classification names: the first element
 // under the qualified name, since copies of one library conform by name.
 func (m *Model) typeByFQN(fqn string) *symbols.Symbol {
@@ -1099,6 +1403,25 @@ func (m *Model) typeByFQN(fqn string) *symbols.Symbol {
 	}
 	journal(m, m.typeElements, fqn, nil)
 	m.typeElements[fqn] = found
+	return found
+}
+
+// libraryTypeByFQN is typeByFQN for a name that addresses a library element, which a
+// workspace namespace of the library package's name does not answer for.
+func (m *Model) libraryTypeByFQN(fqn string) *symbols.Symbol {
+	if fqn == "" || m.resolver == nil || m.resolver.Index() == nil {
+		return nil
+	}
+	m.resolver.ReadName(fqn)
+	if sym, ok := m.libraryTypes[fqn]; ok {
+		return sym
+	}
+	var found *symbols.Symbol
+	if syms := m.resolver.Index().LookupLibrary(fqn); len(syms) > 0 {
+		found = syms[0]
+	}
+	journal(m, m.libraryTypes, fqn, nil)
+	m.libraryTypes[fqn] = found
 	return found
 }
 
@@ -1138,9 +1461,17 @@ func (m *Model) CheckElementFilter(f symbols.ElementFilter) []FilterProblem {
 	}
 	// The constraints are on the membership stating the condition (KerML 8.2.4),
 	// so each fault is reported there, once.
+	found := m.appendFilterProblems(nil, pred, true)
+	if FilterNestsTooDeep(f.Expr) {
+		// A condition that is in error is not also reported as merely not evaluated.
+		faults := m.appendDeepFilterProblems(nil, f)
+		if slices.ContainsFunc(faults, func(p FilterProblem) bool { return p.Kind != FilterProblemUnsupported }) {
+			found = faults
+		}
+	}
 	var out []FilterProblem
 	seen := map[FilterProblemKind]bool{}
-	for _, p := range m.appendFilterProblems(nil, pred, true) {
+	for _, p := range found {
 		if seen[p.Kind] {
 			continue
 		}
@@ -1155,6 +1486,110 @@ func (m *Model) CheckElementFilter(f symbols.ElementFilter) []FilterProblem {
 		return dropUnsupportedProblems(out)
 	}
 	return out
+}
+
+// appendDeepFilterProblems collects the faults of a condition nested past MaxFilterDepth:
+// those compiling it would find, reached with a stack of its own instead of by recursion.
+func (m *Model) appendDeepFilterProblems(out []FilterProblem, f symbols.ElementFilter) []FilterProblem {
+	type operand struct {
+		node     ast.Node
+		wantBool bool
+	}
+	folds := constFolds{}
+	m.resolver.InCondition(func() {
+		pending := []operand{{f.Expr, true}}
+		for len(pending) > 0 {
+			at := pending[len(pending)-1]
+			pending = pending[:len(pending)-1]
+			pred, operandsWantBool := m.compileUnnested(f.Scope, at.node, folds)
+			if pred != nil {
+				out = m.appendFilterProblems(out, pred, at.wantBool)
+				continue
+			}
+			operands := at.node.(*ast.OperatorExpr).Operands
+			for i := len(operands) - 1; i >= 0; i-- {
+				pending = append(pending, operand{operands[i], operandsWantBool})
+			}
+		}
+	})
+	return out
+}
+
+// compileUnnested is the predicate compileCondition gives n, or nil for an operator past
+// MaxFilterDepth that composes its operands, with whether each must yield a truth value.
+func (m *Model) compileUnnested(scope *symbols.Scope, n ast.Node, folds constFolds) (pred *symbols.FilterPredicate, operandsWantBool bool) {
+	if !FilterNestsTooDeep(n) {
+		return m.compileCondition(scope, n), false
+	}
+	switch e := n.(type) {
+	case *ast.OperatorExpr:
+		if kind, ok := folds.of(e); ok {
+			return &symbols.FilterPredicate{Op: symbols.FilterConst, Value: kind, Span: spanOf(n)}, false
+		}
+		switch {
+		case e.Operator == ast.OpNot && len(e.Operands) == 1:
+			return nil, true
+		case composesFilterOperands(e.Operator) && len(e.Operands) == 2:
+			return nil, isFilterBoolOp(binaryFilterOp(e.Operator))
+		}
+		// Every other operator compiles without a look at its operands.
+		return m.compileOperator(scope, e), false
+	case *ast.ConstructorExpr:
+		return m.compileUnnestedConstructor(scope, e, folds), false
+	}
+	// Nothing else compiles by way of what it nests.
+	return m.compileCondition(scope, n), false
+}
+
+// constFolds remembers which operator expressions of one condition fold to a constant,
+// and of what kind: all a fault is found from, so that no folded value is kept.
+type constFolds map[*ast.OperatorExpr]*symbols.FilterValue
+
+// of is the kind of constant e folds to, as a value of that kind, and whether it folds.
+// Each expression is evaluated once however many of those around it are asked for.
+func (c constFolds) of(e *ast.OperatorExpr) (symbols.FilterValue, bool) {
+	kind, known := c[e]
+	if !known {
+		evalConstUnnested(e, DefaultMaxIntegerBits, func(e *ast.OperatorExpr, v Value, ok bool) {
+			c[e] = nil
+			if ok {
+				c[e] = &symbols.FilterValue{Kind: constValueKind(v), Bool: v.Kind == ValBool && v.Bool}
+			}
+		})
+		kind = c[e]
+	}
+	if kind == nil {
+		return symbols.FilterValue{}, false
+	}
+	return *kind, true
+}
+
+// compileUnnestedConstructor is compileConstructor for a constructor nested past
+// MaxFilterDepth: the first argument in written order that is no predicate decides.
+func (m *Model) compileUnnestedConstructor(scope *symbols.Scope, e *ast.ConstructorExpr, folds constFolds) *symbols.FilterPredicate {
+	instance, fault := m.constructedInstance(scope, e)
+	if fault != nil {
+		return fault
+	}
+	pending := constructorArgs(e)
+	slices.Reverse(pending)
+	for len(pending) > 0 {
+		arg := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		if c, ok := arg.(*ast.ConstructorExpr); ok && FilterNestsTooDeep(arg) {
+			if _, fault := m.constructedInstance(scope, c); fault != nil {
+				return fault
+			}
+			args := constructorArgs(c)
+			slices.Reverse(args)
+			pending = append(pending, args...)
+			continue
+		}
+		if p, _ := m.compileUnnested(scope, arg, folds); p != nil && p.Op == symbols.FilterUnsupported {
+			return p
+		}
+	}
+	return instance
 }
 
 // appendFilterProblems collects the faults of a compiled condition. wantBool
@@ -1352,21 +1787,37 @@ func filterOrderOp(op symbols.FilterOp) ast.OperatorKind {
 
 // constValue converts a folded constant to the form a filter predicate holds.
 func constValue(v Value) symbols.FilterValue {
+	out := symbols.FilterValue{Kind: constValueKind(v)}
 	switch v.Kind {
 	case ValInt:
 		if v.IsBigInt() {
-			return symbols.FilterValue{Kind: symbols.FilterValueInt, BigInt: v.BigInt()}
+			out.BigInt = v.BigInt()
+		} else {
+			out.Int = v.Int
 		}
-		return symbols.FilterValue{Kind: symbols.FilterValueInt, Int: v.Int}
 	case ValReal:
-		return symbols.FilterValue{Kind: symbols.FilterValueReal, Real: v.Real}
+		out.Real = v.Real
 	case ValRational:
-		return symbols.FilterValue{Kind: symbols.FilterValueRational, Rat: v.Rat()}
+		out.Rat = v.Rat()
 	case ValBool:
-		return symbols.FilterValue{Kind: symbols.FilterValueBool, Bool: v.Bool}
-	default:
-		return symbols.FilterValue{}
+		out.Bool = v.Bool
 	}
+	return out
+}
+
+// constValueKind is the kind constValue gives a folded constant, at no copy of its value.
+func constValueKind(v Value) symbols.FilterValueKind {
+	switch v.Kind {
+	case ValInt:
+		return symbols.FilterValueInt
+	case ValReal:
+		return symbols.FilterValueReal
+	case ValRational:
+		return symbols.FilterValueRational
+	case ValBool:
+		return symbols.FilterValueBool
+	}
+	return symbols.FilterValueUnknown
 }
 
 // quantityValue converts a folded quantity to the form a filter predicate
@@ -1525,13 +1976,13 @@ func spanOf(n ast.Node) source.Span {
 	return n.Span()
 }
 
-// SimpleSymbolName is a symbol's own name, without the qualification an indexed
-// symbol's name may carry.
+// SimpleSymbolName is a symbol's own name (symbols.MemberName), without the
+// qualification the name of one restored without its scope may carry.
 func SimpleSymbolName(sym *symbols.Symbol) string {
 	if sym == nil {
 		return ""
 	}
-	return symbols.LastSegment(sym.Name)
+	return symbols.MemberName(sym)
 }
 
 // ownerSymbol returns the element a symbol is a member of.
@@ -1554,6 +2005,9 @@ func ownerSymbol(sym *symbols.Symbol) *symbols.Symbol {
 // symbol restored from a cache record, which carries no scope — the namespace its
 // indexed name names.
 func (m *Model) ownerOf(sym *symbols.Symbol) *symbols.Symbol {
+	if sym != nil && sym.Inclusion != nil {
+		return sym.Inclusion.Owner
+	}
 	if parts := m.namedTriggerPayloadParts(sym); parts != nil {
 		// A named trigger payload is declared in the transition's scope and owned by the trigger's accept.
 		return parts.accepter
@@ -1578,7 +2032,12 @@ func (m *Model) ownerOf(sym *symbols.Symbol) *symbols.Symbol {
 	if i < 0 {
 		return nil
 	}
-	if owners := m.resolver.Index().LookupQualified(fqn[:i]); len(owners) == 1 {
+	// A library element's owner is the library's, whatever a model namespace reads under its name.
+	lookup := m.resolver.Index().LookupQualified
+	if m.isLibraryElement(sym) {
+		lookup = m.resolver.Index().LookupLibrary
+	}
+	if owners := lookup(fqn[:i]); len(owners) == 1 {
 		return owners[0]
 	}
 	return nil

@@ -8,6 +8,7 @@ import (
 // A connection, interface and allocation definition state isSufficient = true in the graph, which no
 // keyword notates (SysML v2.1 §8.3.13.3); no other definition or usage does, and the notation round-trips.
 func TestConnectionDefinitionSufficiencyIsStatedByTheGraph(t *testing.T) {
+	t.Parallel()
 	const src = `package Links {
     part def D;
     port def P;

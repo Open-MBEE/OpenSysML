@@ -15,7 +15,7 @@ import (
 
 const resultViewSource = documentSource + `
 package Answers {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view mount : QueryResult {
 		expose Observatory::telescope::mount;
@@ -84,7 +84,7 @@ func TestRenderViewRendersAResultViewAsADocument(t *testing.T) {
 	}
 }
 
-// Only a QVTS::QueryResult view is written in html or asciidoc, so the client asks no service that cannot write one.
+// Only a QVTSView::QueryResult view is written in html or asciidoc, so the client asks no service that cannot write one.
 func TestRenderViewDocumentFormNeedsTheResultViewCapability(t *testing.T) {
 	svc, err := sysmlgrpc.NewServiceWithUnavailableCapabilitiesForTesting(16, "test", []string{opensysml.CapabilityQueryResultView})
 	if err != nil {

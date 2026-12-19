@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -109,9 +110,9 @@ func TestOMGArchivesIndexTheBundledLibrary(t *testing.T) {
 		}
 	}
 	for doc, want := range map[string]symbols.LibraryTier{
-		"Kernel_Semantic_Library-1.1.0-dev.20260901.kpar/Base.kerml":          symbols.TierKernelSemantic,
-		"SysML_Systems_Library-2.1.0-dev.20260901.kpar/Items.sysml":           symbols.TierSystems,
-		"SysML_Quantities_and_Units_Library-2.1.0-dev.20260901.kpar/SI.sysml": symbols.TierDomain,
+		"Kernel_Semantic_Library-1.1.0-dev.20261001.kpar/Base.kerml":          symbols.TierKernelSemantic,
+		"SysML_Systems_Library-2.1.0-dev.20261001.kpar/Items.sysml":           symbols.TierSystems,
+		"SysML_Quantities_and_Units_Library-2.1.0-dev.20261001.kpar/SI.sysml": symbols.TierDomain,
 	} {
 		if got := fromArchives.DocumentLibraryTier(filepath.FromSlash(doc)); got != want {
 			t.Errorf("%s: tier %v, want %v", doc, got, want)
@@ -304,8 +305,9 @@ func TestMalformedArchiveUnderLibraryRootIsAWarning(t *testing.T) {
 	if report.Errors {
 		t.Errorf("errors:\n%s", strings.Join(report.Found, "\n"))
 	}
-	if !containsSubstring(report.Found, bad+": not a project interchange archive") {
-		t.Errorf("found %q, want a warning on %s", report.Found, bad)
+	want := bad + ": not a project interchange archive: the file is not a ZIP archive"
+	if !slices.ContainsFunc(report.Found, func(line string) bool { return strings.HasSuffix(strings.TrimSpace(line), want) }) {
+		t.Errorf("found %q, want a warning ending %q", report.Found, want)
 	}
 }
 

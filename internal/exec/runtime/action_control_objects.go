@@ -21,7 +21,7 @@ type nodeObject struct {
 // flows out of it, each output valued over the inputs; a merge takes the arriving one only.
 func (e *performances) carryObjects(frame *actionFrame, node ast.Node, via lower.ActionEdge) error {
 	graph := frame.graph
-	features := graph.Features[node]
+	features := graph.FeaturesOf(nodeID(graph, node))
 	if len(features) == 0 {
 		return nil
 	}
@@ -61,7 +61,7 @@ func (e *performances) carryObjects(frame *actionFrame, node ast.Node, via lower
 			produced[f.Name] = soleElement(value)
 		}
 	}
-	for _, flow := range graph.DataFlows[node] {
+	for _, flow := range graph.FlowsOf(nodeID(graph, node)) {
 		value, ok := produced[flow.SourcePin]
 		if !ok {
 			continue
@@ -79,7 +79,7 @@ func (e *performances) carryObjects(frame *actionFrame, node ast.Node, via lower
 // at is -1 where there is none.
 func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node ast.Node, via lower.ActionEdge) (pin string, at int, err error) {
 	var from []lower.ObjectFlow
-	for _, flow := range graph.DataFlows[via.Source] {
+	for _, flow := range graph.FlowsOf(nodeID(graph, via.Source)) {
 		if flow.Target != node {
 			continue
 		}
@@ -115,7 +115,7 @@ func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node ast.Node,
 	case len(from) > 0 || via.Carries:
 		return "", -1, nil
 	}
-	for _, f := range graph.Features[node] {
+	for _, f := range graph.FeaturesOf(nodeID(graph, node)) {
 		if f.Direction == ast.DirIn && slices.ContainsFunc(frame.held[refOf(graph, node)][f.Name], func(h nodeObject) bool { return !h.carried }) {
 			held = append(held, f.Name)
 		}
@@ -132,9 +132,9 @@ func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node ast.Node,
 // queueControlObject holds a value an object flow delivers at an input of a fork, join
 // or merge until a token passes the node.
 func (e *performances) queueControlObject(frame *actionFrame, graph *lower.ActionGraph, flow lower.ObjectFlow, value Value) error {
-	for _, f := range graph.Features[flow.Target] {
+	for _, f := range graph.FeaturesOf(nodeID(graph, flow.Target)) {
 		if f.Name == flow.TargetPin && f.Direction == ast.DirIn {
-			if err := e.ctx.checkNamedWriteAs(graph.Scopes[flow.Target], func() string { return describeNode(graph, flow.Target) }, f.Name, &value); err != nil {
+			if err := e.ctx.checkNamedWriteAs(graph.ScopeOf(nodeID(graph, flow.Target)), func() string { return describeNode(graph, flow.Target) }, f.Name, &value); err != nil {
 				return fmt.Errorf("%s: %w", flowDescription(flow), err)
 			}
 			frame.hold(refOf(graph, flow.Target), f.Name, nodeObject{value: value, flow: flow.Decl, carried: flow.Kind == lower.FlowSuccession})

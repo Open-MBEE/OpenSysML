@@ -40,10 +40,9 @@ type NotationWriter interface {
 type GraphWriter interface {
 	// DefaultInstances is how many objects a listing not asked for whole holds.
 	DefaultInstances() int
-	// Write is the JSON of inst's graph within depth and instances; warning, when
-	// the instance bound cut the graph short, is the diagnostic it carries.
-	// failures are the feature values the graph could not answer.
-	Write(ctx *runtime.Context, inst *runtime.Instance, index *symbols.Index, depth, instances int, warning func() string) (out []byte, failures []error, err error)
+	// Write is the JSON of inst's graph within depth and instances; a cut graph
+	// carries a warning per reason ending with hint's text. failures are unanswered values.
+	Write(ctx *runtime.Context, inst *runtime.Instance, index *symbols.Index, depth, instances int, hint func(runtime.CutoffReason) string) (out []byte, failures []error, err error)
 }
 
 // PositionalDocument pairs a session document's source and tree with the

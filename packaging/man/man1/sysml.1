@@ -14,8 +14,9 @@ exits on the verdict, which is what lets a run gate a build.
 .SH OPTIONS
 .SS General
 .TP
-.BR \-h ", " \-help
-Show this help and exit
+.BR \-h ", " \-help "[=\fItopic\fP]"
+Show the short help and exit; \-help=<topic> shows the options and notes of
+one topic it lists, \-help=all every one
 .TP
 .BR \-v ", " \-version
 Show the version and exit
@@ -30,12 +31,37 @@ Evaluate this expression, against the model when one is loaded, and exit
 .TP
 .BR \-query " \fItext\fP"
 Evaluate this OSLC Query text against the model and exit
+.SS Reading the language reference
+.TP
+.B \-reference\-releases
+Name the SysML v2 / KerML release this build carries and whether another can
+be fetched, and exit; reads no model
+.TP
+.BR \-reference\-lookup " \fIname\fP"
+Look up a metaclass, an enumeration, a metamodel property as Class::property
+or a standard library declaration by qualified name in a release, with its
+source, and exit; reads no model
+.TP
+.BR \-reference\-search " \fItext\fP"
+Search a release's metamodel and standard library names for this text and
+exit; reads no model
+.TP
+.BR \-reference\-release " \fItag\fP"
+Release \-reference\-lookup or \-reference\-search answers about, by its tag
+(2025\-12); default the bundled one. Another is fetched and cached only with
+OPENSYSML_REFERENCE_REMOTE=1
+.TP
+.BR \-reference\-limit " \fIn\fP"
+Most hits \-reference\-search writes; default 50, at most 500
+.TP
+.BR \-reference\-form " text|json"
+Form a reference answer is written in: text (default) or json
 .SS Checking a model
 .TP
 .BR \-validate "[=\fIobject\fP]"
 Report the model's diagnostics and exit, nonzero on an error;
-\-validate=<object> checks instead every assertion about that object
-(repeatable)
+\-validate=<object> checks instead every assertion about that object,
+instantiating a usage no object is held under (repeatable)
 .TP
 .BR \-explain "[\fIcode\fP]"
 Explain a diagnostic code: what it means, how to resolve it and the clause or
@@ -49,12 +75,17 @@ to no OpenSysML library
 .TP
 .BR \-disable\-lint " \fIcode\fP"
 Leave this lint out of the model's diagnostics: undeclared\-signal,
-deferred\-keeper\-unmarked or rounded\-real\-literal, comma\-separated or
-repeated
+deferred\-keeper\-unmarked, rounded\-real\-literal, unused\-definition,
+missing\-doc, naming\-convention, empty\-enum, untyped\-usage,
+unused\-parameter, redefinition\-outside\-inheritance or unit\-precedence,
+comma\-separated or repeated
 .TP
 .BR \-enable\-lint " \fIcode\fP"
 Report this opt\-in lint, off by default, in the model's diagnostics:
-rounded\-real\-literal, comma\-separated or repeated; \-disable\-lint wins
+rounded\-real\-literal, unused\-definition, missing\-doc, naming\-convention,
+empty\-enum, untyped\-usage, unused\-parameter,
+redefinition\-outside\-inheritance or unit\-precedence, comma\-separated or
+repeated; \-disable\-lint wins
 .TP
 .BR \-library\-root " \fIdir\fP"
 Look for the installed projects a loaded file's project uses under this
@@ -84,6 +115,16 @@ takes arguments and a subject as \-constraint does (repeatable)
 .BR \-satisfy "[=\fIname\fP]"
 Evaluate every satisfaction assertion, or with \-satisfy=<name> those the
 named element states, and exit (repeatable)
+.TP
+.BR \-eval\-all "[=\fIname\fP]"
+Evaluate every attribute value the model states, under each definition and
+usage holding it, or with \-eval\-all=<name> those under the named element,
+and exit: a value whose inputs nothing binds is reported undetermined, one
+that cannot be evaluated fails the run (repeatable)
+.TP
+.BR \-check\-trace " \fIfile\fP"
+Check a recorded JSON Lines trace against one untimed machine named with
+\-state; compare observations after each signal settles
 .TP
 .BR \-calc " \fIcall\fP"
 Invoke this calculation and report its result, as \-calc "Fall(3, 4)"
@@ -120,7 +161,7 @@ place \(em and report its rows, as \-run\-inline\-query
 .TP
 .BR \-as\-view " \fIfile\fP"
 Write the answer of each \-run\-query, \-run\-inline\-query or \-query into
-this file as a QVTS::QueryResult view, or with \- print it in place of the
+this file as a QVTSView::QueryResult view, or with \- print it in place of the
 rows: the selected elements exposed, or a path or model error's frontier and
 finding elements, with the query, source, outcome and provenance
 .TP
@@ -200,6 +241,19 @@ Runs of one check that may go concurrently, each on a worker of its own, and
 files of one load that are parsed and validated at once; the result is the
 same at any count. Default OPENSYSML_JOBS, else one per CPU, fewer where the
 memory available leaves less than 512 MiB per worker
+.TP
+.BR \-unit\-system " \fIsystem\fP"
+Report every computed quantity in one unit system, si or `us\-customary`:
+sums, products, quotients and powers are reported in the system's unit for
+their dimension, where the default leaves a sum in its left operand's unit and
+reduces the others to coherent SI units. Only the report changes: the model
+evaluates as without the flag, so no value read bare and no verdict depends on
+it. Under us\-customary a result is reported in the US customary unit
+preferred for its quantity kind (ft, lb, lbf, ft\[u00B2], ft/s, lbf/in\[u00B2]
+and the like; a declared EnergyValue or MomentOfForceValue decides between
+ft\[u22C5]lbf and lbf\[u22C5]ft) and in the coherent SI unit where there is
+none. Literals keep the unit they are written in, and ConvertQuantity still
+chooses a unit for one result
 .SS Analysis engines
 .TP
 .B \-engines
@@ -237,18 +291,20 @@ directory, for \-schedule replay:<file> and %replay to follow
 .TP
 .BR \-check\-depth " \fIn\fP"
 The most moves one schedule may make before the search backtracks, or the
-moves smt unrolls the action to (default 10000 for check, 40 for smt)
+moves smt unrolls the action to (default 10000 for check, 40 for smt, 512 for
+\-check\-trace)
 .TP
 .BR \-check\-states " \fIn\fP"
-Under check, the most distinct states the search may visit (default 1000000)
+Under check, the most distinct states the search may visit (default 1000000);
+with \-check\-trace, the most state visits (default 10000)
 .TP
 .BR \-check\-unroll " \fIn\fP"
 Under smt, the most iterations of one loop the solver unrolls before it stops
 (default 4)
 .TP
 .BR \-check\-timeout " \fIduration\fP"
-The time the check's plan may run for, as 30s or 2m, and the time each smt
-solver query may take in place of OPENSYSML_SMT_TIMEOUT
+The time the check plan may run for, as 30s or 2m, and each smt query may take
+in place of OPENSYSML_SMT_TIMEOUT; \-check\-trace search defaults to 30s
 .SS Converting and migrating
 .TP
 .BR \-convert " \fIformat\fP"
@@ -272,10 +328,52 @@ lists that repeat its inherited and imported members (membership, member,
 inheritedMembership, importedMembership, featureMembership, feature,
 inheritedFeature); off, an element carries its owned structure (default off)
 .TP
+.B \-interchange
+With \-convert api\-json, write each element as the normative OMG SysML.json
+describes it (KerML 10.4): only the properties of its metaclass, every derived
+one stated (an empty one as [] or null), the inherited members included, and
+uuid ids for a model in the notation unless \-id says otherwise (a graph read
+from Turtle, API JSON or a repository branch keeps its ids); the mapping's own
+sysx: keys are left out, a source note (sysx:Note) is not written, and a
+pseudostate, which the mapping types outside the metamodel as
+sysx:Pseudostate, is written as the default form writes it, so the document is
+for exchange, not for reading back as written. A graph read in an external
+writer's element form gets its derived properties from the statements it
+carries: one resting on an implied element the graph omits is written empty,
+and a property the graph owns but does not state stays absent. A property this
+implementation does not derive stays absent (default off)
+.TP
 .B \-keep\-line\-breaks
 With \-convert sysml or kerml, keep the author's line breaks and fix
 indentation and spacing only, instead of laying statements out one per line
 (default off)
+.TP
+.B \-include\-implied
+With \-convert ttl or api\-json of a model in the notation, include the
+model's implied relationships (KerML 8.3.2.1): each implied specialization,
+redefinition, type featuring and binding connector is written as an element
+stating isImplied, with the elements held for it, and every element states
+isImpliedIncluded. With \-o naming a file, a provenance record is written
+beside it as <output>.prov.ttl: a PROV\-O document naming, for each included
+relationship, the semantic constraint that requires it, its specification and
+the constrained element, bound to the output by digest; a later conversion to
+that file without the option removes the record unless the output is still the
+model it describes; output to stdout gets a notice instead. With \-convert
+sysml or kerml they are left out, which a notice says: the notation has no
+form for an implied relationship. Not with \-interchange, whose document
+carries no marker to read them back by; \-interchange likewise refuses a graph
+written with this option (default off)
+.TP
+.B \-refuse\-unverified\-implied
+With \-convert of a ttl or api\-json input that includes implied
+relationships, refuse the input unless the provenance record beside it,
+<input>.prov.ttl, vouches for it: the record describes this written model and
+these implied relationships by digest, and was written against this standard
+library, these specification versions and by this version of the tool. Without
+the option such an input whose record is missing or stale is analyzed again,
+and a warning says why it is not verified and which included elements differ
+from those the model implies; the output keeps what the input states (default
+off)
 .TP
 .B \-stdlib
 With \-convert ttl or api\-json, convert the bundled standard library \(em
@@ -290,9 +388,10 @@ model, and exit
 .TP
 .B \-metamodel\-table
 Write the pinned pilot metamodel's table as JSON \(em every metaclass with its
-parents, every property with its defining class, kind, range, bounds and
-flags, every enumeration, and the pilot tag, commit and metamodel date \(em to
-stdout or \-o, without a model, and exit
+parents and the qualified name the bundled reflective library declares it
+under, every property with its defining class, kind, range, bounds and flags,
+every enumeration with its qualified name, and the pilot tag, commit and
+metamodel date \(em to stdout or \-o, without a model, and exit
 .TP
 .BR \-migrate " \fIformat\fP"
 Migrate the SysML v1 model (.xmi, .uml or .mdzip; \-from names the format when
@@ -384,6 +483,32 @@ Backend \-compile generates code for: c or go. The default is c.
 .TP
 .B \-source
 With \-compile, write the generated source to \-o instead of building it
+.SS Refactoring the model
+.TP
+.B \-fix
+Rewrite the model files in place with the fix of every diagnostic that has one
+to apply unprompted \(em its preferred fix, or its only one \(em and analyze
+again until none is left; the lints kept by \-enable\-lint and \-disable\-lint
+are the ones fixed, and \-dry\-run prints the first round as a diff instead
+.TP
+.BR \-rename " \fIelement\fP=\fIname\fP"
+Rename the element <element>=<name> names by qualified name, and every
+reference to it in the files given, in place; refused when a reference would
+not survive (repeatable, applied in order with \-extract\-definition and
+\-inline\-definition)
+.TP
+.BR \-extract\-definition " \fIusage\fP[=\fIname\fP]"
+Extract the usage <usage>[=<name>] names by qualified name into a definition
+of its kind, in place: `part engine : A { \&... }` becomes `part def Engine :>
+A { \&... }` followed by `part engine : Engine;`; without a name the
+definition takes the usage's, capitalized; refused when a reference would no
+longer reach what it does (repeatable)
+.TP
+.BR \-inline\-definition " \fIdefinition\fP"
+Inline the <definition> named by qualified name into the one usage it defines,
+in place, the inverse of \-extract\-definition: the usage takes the
+definition's generals as its types and its body, and the definition is
+removed; refused when anything else names the definition (repeatable)
 .SS Rendering views
 .TP
 .BR \-render " \fIview\fP"
@@ -404,15 +529,38 @@ retyped note or a picture pointed at another file updates the annotation, all
 written through the model editor; cells the rendering lacks, a label edited
 beyond its name, an invalid or conflicting name, an emptied note and a picture
 source no file under the view's directory carries are reported, never created,
-deleted or guessed
+deleted or guessed unless \-import\-structure is given
 .TP
 .BR \-view " \fIview\fP"
-The view \-import\-diagram imports, when the file has several pages; default
-the one page's view
+The view \-import\-diagram imports, when the file has several pages, and the
+view \-import\-structure draws a page into that was drawn in draw.io from
+scratch; default the one page's view
+.TP
+.B \-import\-structure
+With \-import\-diagram, let the file author the model as well: a shape drawn
+in draw.io labelled \[u00AB]kind\[u00BB] name or `kind name`, a named shape of
+the \-drawio\-library (or a copy of an exported shape retyped to a new name)
+declares that element in the element it is drawn inside, a line drawn between
+two elements declares a connection (a transition between states, a succession
+between actions, or the kind its label states as `\[u00AB]kind\[u00BB] name`),
+and an element or declared line whose cells were deleted is deleted from the
+model, never cascading: what the model editor refuses is reported and the rest
+is imported. Nothing is deleted from a file that does not record the render
+options this import renders with \(em one written with \-render\-depth or by
+an earlier version \(em whose missing cells are reported instead. The file is
+read against the model as it is now, so import a file exported from this
+model; check the result first with \-dry\-run
+.TP
+.B \-drawio\-library
+Print the OpenSysML shape library for diagrams.net (draw.io) and exit: save it
+as a file and open it with File > Open Library; each shape is stamped with its
+kind, so \-import\-structure declares a named shape of it whatever its label
+reads
 .TP
 .B \-dry\-run
-With \-import\-diagram, print the planned edits and a unified diff of each
-file they change, writing nothing
+With \-import\-diagram, \-fix, \-rename, \-extract\-definition or
+\-inline\-definition, print the planned edits and a unified diff of each file
+they change, writing nothing
 .TP
 .BR \-graphs " \fIname\fP"
 Write the lowered graph of this action or state machine, and of every behavior
@@ -453,6 +601,13 @@ folds every owned usage that no Layout, nested definition or package keeps a
 node (the pilot's COMPMOST), ports folds the port usages with the ports nested
 under them (COMPTREE)
 .TP
+.BR \-render\-roles " \fIdrawing\fP"
+How \-render, \-render\-all or a document diagram draws the actors and
+subjects of cases: separate (default) draws each role of each case as a node
+of its own, as the notation does; shared draws the actors, and the subjects,
+that have the same name and type in several cases as one node associated with
+each of them
+.TP
 .BR \-render\-style " \fIstyle\fP"
 Drawing style of the dot or mermaid form: pilot (default), the Pilot
 visualizer's black and white, or cameo, the look of Cameo Systems Modeler;
@@ -461,8 +616,9 @@ applies to \-render, \-render\-all and document diagrams
 .BR \-render\-ports " \fIdisplay\fP"
 How much of a part's ports \-render or \-render\-all draws on an
 interconnection or mixed rendering: minimal (default), the ports its
-interconnection edges end at, each a small square on the part's border named
-beside it, or full, every port, labelled name : Type
+interconnection edges end at and the ports a part usage declares itself, each
+a small square on the part's border named beside it, or full, every port,
+labelled name : Type
 .TP
 .BR \-render\-lines " \fIrouting\fP"
 How the dot or plantuml form of \-render or \-render\-all routes its edges:
@@ -476,7 +632,8 @@ Mermaid and D2 note the routing as not represented
 Direction a graph\-shaped form of \-render or \-render\-all flows in: TB, top
 to bottom, LR, left to right, RL or BT; unset leaves each kind's default.
 Mermaid, DOT and D2 draw all four, PlantUML notes RL and BT as not
-represented, draw.io keeps its positions, text and the tables ignore it
+represented, draw.io follows it where Graphviz lays an unplaced view out and
+otherwise keeps its positions, text and the tables ignore it
 .TP
 .BR \-render\-show " \fIelements\fP"
 Optional notation elements \-render, \-render\-all and document diagrams draw
@@ -653,6 +810,8 @@ sysml \-requirement PowerMargin model.sysml
 sysml \-satisfy model.sysml
 # \&...only the ones Ctx states
 sysml \-satisfy=Ctx model.sysml
+# Evaluate every attribute value stated
+sysml \-eval\-all model.sysml
 # Check C against an object of p
 sysml \-instantiate p \-constraint C model.sysml
 # Report diagnostics only
@@ -663,8 +822,8 @@ sysml \-validate \-strict model.sysml
 sysml \-self\-check model.sysml
 # \&...plus a rule package's constraints
 sysml \-self\-check\-package Acme::Rules m.sysml
-# Check every assertion about an object
-sysml \-instantiate car \-validate=car m.sysml
+# Check every assertion about a usage
+sysml \-validate=car m.sysml
 # Invoke a calculation
 sysml \-calc "Fall(3, 4)" model.sysml
 # Run an analysis case
@@ -692,27 +851,41 @@ sysml \-satisfy \-json model.sysml
 .RE
 .PP
 Check flags may be combined. \-validate=<object> checks every assertion about
-an object \-instantiate created and the objects it holds: an object named,
-#<id>, or a path such as car.engine. \-self\-check applies the OpenSysML
-SysMLValidation constraints to each reflectively classified element; underived
-reflective features are reported as unevaluated, not as violations.
-\-self\-check\-package adds the constraint defs of a package the loaded files
-declare to the same walk, as \-self\-check\-package Acme::ModelingRules: a
-rule is a constraint def whose first in parameter is typed by a SysML or KerML
-metaclass, and it applies to every element that metaclass conforms to.
-\-requirement and \-satisfy report beside each verdict the verdict of every
-verification case verifying the requirement. \-analysis takes arguments for
-the case's inputs and an object as its subject, as \-analysis "Pkg::Case(3.0)
-Pkg::part"; a verification case also reports the verdict its body produced.
-\-constraint and \-requirement take arguments for the element's in parameters
-and a subject the same way, as \-requirement "Pkg::Under(limit = 5)
-Pkg::part".
+an object and the objects it holds: an object named, #<id>, or a path such as
+car.engine. A usage no object is held under is instantiated first, as
+\-satisfy creates its subjects; a definition still needs \-instantiate.
+\-self\-check applies the OpenSysML SysMLValidation constraints to each
+reflectively classified element; underived reflective features are reported as
+unevaluated, not as violations. \-self\-check\-package adds the constraint
+defs of a package the loaded files declare to the same walk, as
+\-self\-check\-package Acme::ModelingRules: a rule is a constraint def whose
+first in parameter is typed by a SysML or KerML metaclass, and it applies to
+every element that metaclass conforms to. \-requirement and \-satisfy report
+beside each verdict the verdict of every verification case verifying the
+requirement. \-analysis takes arguments for the case's inputs and an object as
+its subject, as \-analysis "Pkg::Case(3.0) Pkg::part"; a verification case
+also reports the verdict its body produced. \-constraint and \-requirement
+take arguments for the element's in parameters and a subject the same way, as
+\-requirement "Pkg::Under(limit = 5) Pkg::part".
 .SH RUNNING ACTIONS AND STATE MACHINES
+.RS 2
+.nf
+# Check an observed trace
+sysml \-state "Mission rover1" \-check\-trace trace.jsonl m.sysml
+.fi
+.RE
+.PP
 \-action runs an action to completion and \-state a state machine, both on one
 shared clock that \-advance runs for the given simulated time units; without
 \-advance a state machine takes only its initial transition. Either names a
 definition or usage, or one followed by the object to perform it on, as
 \-action "Drive rover1".
+.PP
+\-check\-trace compares an external JSON Lines trace to one untimed state
+machine: an initial observation and then signals with observations after each
+settles. Exit 0 if a model execution matches, 1 if none can match, 2 if the
+input is invalid or the search is inconclusive. \-check\-depth,
+\-check\-states and \-check\-timeout bound the search.
 .PP
 \-schedule is the policy every run resolves its choice points under \(em
 concurrent tokens, overlapping guards, competing transitions: declared,
@@ -1074,6 +1247,37 @@ The last\-seen commit is tool state in <model>.sync.json (or \-sync\-state),
 never written into the notation. \-sync\-apply refuses a change set the dry
 run would have flagged, sends each update under its retained id, and records
 the resulting commit; the token comes from FLEXO_INTEROP_TOKEN.
+.SH REFACTORING THE MODEL
+.RS 2
+.nf
+# apply the fixes analysis knows
+sysml model.sysml \-fix
+# as a diff
+sysml model.sysml \-fix \-enable\-lint missing\-doc \-dry\-run
+sysml model.sysml \-extract\-definition Vehicle::engine
+sysml model.sysml \-extract\-definition Vehicle::engine=Motor \-dry\-run
+# the inverse
+sysml model.sysml \-inline\-definition Vehicle::Engine
+sysml model.sysml users.sysml \-rename Vehicle::Engine=Motor
+.fi
+.RE
+.PP
+\-extract\-definition rewrites part engine : A { \&... } as part def Engine :>
+A { \&... } followed by part engine : Engine; and \-inline\-definition is its
+inverse. \-dry\-run prints the change as a diff and writes nothing.
+.PP
+These rewrite the files named, in place, and touch only the text they change:
+comments, blank lines and indentation stay. The refactorings of one run are
+one edit, written whole or not at all, and each is refused, naming the
+reference, when a name anywhere in the files given would reach another element
+than it does, or when the rewritten model would have an error the original had
+not.
+.PP
+\-fix applies the fix of every diagnostic that has one to apply unprompted,
+its preferred fix or its only one, and analyzes again until a round fixes
+nothing: a file that did not parse is analyzed further once it does. A
+naming\-convention finding is fixed by \-rename, since its fix reaches other
+files.
 .SH RENDERING A VIEW
 .RS 2
 .nf
@@ -1129,23 +1333,24 @@ interconnection, state, action, sequence, requirement, definition and package
 renderings; case and mixed renderings refuse D2 with a typed error. drawio
 writes the kinds DOT writes as an uncompressed diagrams.net file that draw.io
 desktop, diagrams.net and the VS Code draw.io extension open and edit; a view
-with unplaced members sits on a grid there until Arrange \[u203A] Layout, or
-the drawio command line's \-\-normalize \-\-layout elkLayered, arranges it.
-Table and matrix renderings refuse graph forms with a typed error. Neither
-Graphviz, PlantUML, D2 nor draw.io is needed to write graph forms. A table or
-matrix is written as a Markdown table by default, and as comma\- or
-tab\-separated values with \-render\-form csv or tsv: a header record of the
-columns, then a record per row, quoted as RFC 4180 quotes a field. Graph forms
-are drawn in the black\-and\-white style of the SysML v2 Pilot visualizer;
-\-render\-palette fills the DOT, Mermaid, PlantUML, D2 and drawio nodes by
-keyword family from a colourblind\-safe palette (okabe\-ito, tol\-bright,
-tol\-muted, tol\-light, brewer\-set2, brewer\-dark2, viridis or cividis),
-keeping black text legible on every fill. \-render\-style names the look the
-DOT and Mermaid forms draw in: pilot (default), the Pilot visualizer's, or
-cameo, the look of Cameo Systems Modeler \(em a diagram frame with a header
-tab, Arial text, gradient fills, compartments and the UML pseudo\-state
-symbols \(em for a diagram migrated from Cameo to keep its look. An
-interconnection or mixed rendering draws on each part the ports its
+that states no layout is laid out there in layers by Graphviz's dot
+(OPENSYSML_DOT, else PATH), and without one sits on a grid until Arrange
+\[u203A] Layout, or the drawio command line's \-\-normalize \-\-layout
+\&'[{"layout":"elkLayered"}]', arranges it. Table and matrix renderings refuse
+graph forms with a typed error. Neither Graphviz, PlantUML, D2 nor draw.io is
+needed to write graph forms. A table or matrix is written as a Markdown table
+by default, and as comma\- or tab\-separated values with \-render\-form csv or
+tsv: a header record of the columns, then a record per row, quoted as RFC 4180
+quotes a field. Graph forms are drawn in the black\-and\-white style of the
+SysML v2 Pilot visualizer; \-render\-palette fills the DOT, Mermaid, PlantUML,
+D2 and drawio nodes by keyword family from a colourblind\-safe palette
+(okabe\-ito, tol\-bright, tol\-muted, tol\-light, brewer\-set2, brewer\-dark2,
+viridis or cividis), keeping black text legible on every fill. \-render\-style
+names the look the DOT and Mermaid forms draw in: pilot (default), the Pilot
+visualizer's, or cameo, the look of Cameo Systems Modeler \(em a diagram frame
+with a header tab, Arial text, gradient fills, compartments and the UML
+pseudo\-state symbols \(em for a diagram migrated from Cameo to keep its look.
+An interconnection or mixed rendering draws on each part the ports its
 interconnection edges end at, each a small square on the part's border named
 beside it; \-render\-ports full draws every port a part has, labelled name :
 Type. \-render\-lines routes the edges of the DOT and PlantUML forms: splines
@@ -1315,7 +1520,8 @@ The model answered false for a check.
 .TP
 .B 2
 What was asked could not be carried out at all \(em an unreadable file, a
-model that did not analyse cleanly, an unresolved name, a failed conversion.
+model that did not analyse cleanly, an unresolved name, a failed conversion,
+or an inconclusive \-check\-trace search.
 .TP
 .B 3
 Part of what was asked was carried out: a \-render\-documents set in which
@@ -1323,6 +1529,14 @@ some document could not be rendered. The others were written, a page stating
 the error stands in for each that was not, and each failure is reported with
 the document's qualified name. Or a \-migrate that wrote the output and report
 but nothing of the model, none of its elements being mapped or approximated.
+.TP
+.B 130, 143
+SIGINT or SIGTERM ended the run, at a prompt too: the command under way was
+stopped and the external engines it started were ended with their children
+first. A command that has not ended 5 seconds after the signal is left, and
+every engine still running is ended with its children. On Windows a console
+close, a logoff or a shutdown, which arrive as SIGTERM, waits 2 seconds
+instead. A second signal exits at once and leaves them running.
 .SH OUTPUT STREAMS
 What was asked for is reported on stdout and what went wrong on stderr,
 prefixed "sysml: " unless it locates a finding in the source.
@@ -1339,7 +1553,7 @@ the project's own well\-known library directory (.sysand/lib).
 .TP
 .B OPENSYSML_MAX_STEPS
 Expression evaluations one run may spend before it is reported as a runaway.
-Default 10000000.
+Default 650000.
 .TP
 .B OPENSYSML_MAX_ACTION_STEPS
 Token\-flow steps one action run may perform. Default 1000000.
@@ -1385,10 +1599,22 @@ registers no tool, and such an action or calc is refused.
 How long one tool invocation may take, as a Go duration. Default 10s, after
 which the performance or calculation fails.
 .TP
+.B OPENSYSML_REFERENCE_REMOTE
+Set to 1 or true to let \-reference\-release name a SysML v2 / KerML release
+other than the bundled one: it is downloaded by its tag from the pilot
+implementation repository on GitHub and cached under the user cache directory.
+Unset, only the bundled release is answered and no network is used.
+.TP
 .B OPENSYSML_SMT
 Executable the %check, %explain, %solve, %configure and %optimize commands
 drive as their SMT solver, speaking SMT\-LIB2 on standard input
 (experimental). Unset looks for z3, then cvc5, on PATH.
+.TP
+.B OPENSYSML_SMT_DIALECT
+How the solver is started to read SMT\-LIB2 from standard input: z3, cvc5, or
+stdin for an executable that needs no arguments. Unset, an executable whose
+name contains z3 or cvc5 is started as that solver and any other with no
+arguments; another value is refused.
 .TP
 .B OPENSYSML_SMT_TIMEOUT
 How long one solver query may take, as a Go duration. Default 10s, after which

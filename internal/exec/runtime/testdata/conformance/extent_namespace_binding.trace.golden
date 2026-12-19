@@ -3,8 +3,8 @@ enter calc test::extents
           enter calc SequenceFunctions::size
 materialize: a #1
 materialize: d #2
-materialize: Car #3
-              eval chain w2 -> instance#3
+              eval chain w2 -> undetermined(d.w2 has no value in the model)
+materialize: c #3
 materialize: x #4
             eval operator all -> (instance#1, instance#3, instance#2, instance#4)
             bind seq = (instance#1, instance#3, instance#2, instance#4) [argument]

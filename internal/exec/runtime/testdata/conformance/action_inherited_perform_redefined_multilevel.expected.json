@@ -1,0 +1,10 @@
+{
+	"libraries": true,
+	"type": "action",
+	"evaluate": "test::Base::run",
+	"performers": [
+		{"object": "test::leaf", "slots": {"label": {"type": "String", "value": "leaf"}}},
+		{"object": "test::passing", "slots": {"label": {"type": "String", "value": "middle"}}},
+		{"object": "test::usage", "slots": {"label": {"type": "String", "value": "usage"}}}
+	]
+}

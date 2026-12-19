@@ -1138,6 +1138,33 @@ row lands here only when it is established from the pilot's own artifacts — it
 grammar, its `.ecore`, or its loaded object graph probed through its own API —
 and not from a disagreement alone.
 
+### Where each entry stands
+
+Each open row below was run again through the pinned validators at `2026-09.1` (0.63.1), and the
+source it cites was read at tag `2026-10`. The evaluator row and the two rows fixed before `2026-09`
+were not run again and stand on their recorded transcripts. *Owner* says where a fix belongs: the
+pilot's code, the specification text, or neither because the entry is a question whose answer is
+that nothing is wrong. *Effort* is the size of the change in the pilot.
+
+| Entry | Still reproduces | Owner | Effort in the pilot |
+|---|---|---|---|
+| `Type::ownedDisjoining` (#790) | no, fixed in `2026-08` | pilot | done |
+| `validateFeatureOwnedCrossSubsetting` throws (#794) | no, fixed in `2026-08` | pilot | done |
+| `Type::multiplicity` through aliases (#802) | no, fixed in `2026-09` | pilot | done |
+| Bound naming a package-level feature (#803) | yes | neither: the maintainer ruled the pilot correct | none |
+| Members of unrelated kinds indistinguishable | yes | pilot, with an erratum in the operation's OCL (KerML 1.0 §8.3.2.4.3) | small: the metaclass clause in one delegate, and the expectations it moves |
+| Eight control-node succession constraints | yes | pilot; the four multiplicity constraints also need the specification to say how an unwritten end multiplicity is read | small for the four count constraints, blocked on that reading for the other four |
+| Connector inheriting a third end | yes | pilot | small: count `connectorEnd` and `associationEnd` in the two adapters and the association check |
+| Succession with qualified-name ends | yes | pilot | medium: the cause in the accessibility check is not located |
+| Repeated anonymous `perform a;` | yes | pilot | medium: the order in which effective names are computed during linking |
+| Trigger time arithmetic by operator | yes | pilot for accepting `d * d`; specification for the quotient, which `validateTriggerInvocationExpressionAfterArgument` cannot admit by type alone | small for the operator list; a check by dimension is large |
+| Quantity value as a unit | yes | pilot | small: `[` in `resultConformsTo` |
+| Conjugated classifier default bases | yes | pilot; the specification does not say which implied specializations a conjugated type takes | small to medium |
+| Non-Boolean transition guard | yes | specification: the constraint holds for every guard (below) | none required; small if the pilot chooses to be stricter |
+| Invocation leaving an input unbound | yes | neither: the specification states no constraint | none |
+| `queryx/failing` fixtures | not run again | neither: the fixtures sit under `failing` and record notation the grammar does not admit | none |
+| `OccurrenceFunctions` evaluation | not run again | pilot evaluator | medium |
+
 | Component | Pinned version | Symptom | Adjudication | Status |
 |---|---|---|---|---|
 | `org.omg.sysml` — `Type::ownedDisjoining` setting delegate | `2026-05` (`jupyter-sysml-kernel` 0.60.1) | every `disjoint from` clause in a type declaration draws EMF's `The opposite features 'owningType' … and 'ownedDisjoining' … do not refer to each other` | [one cause for all six corpus diagnostics](pilot-differential.md#k6-diagnostic-by-diagnostic-f33), reproduced in three lines and probed through the pilot's API | filed upstream as [Systems-Modeling/SysML-v2-Pilot-Implementation#790](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/issues/790), **fixed** by [#791](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/pull/791) (`basicGet` compared `getTypeDisjoined()` against the delegate rather than the owner) and shipped in `2026-08`, where all six corpus diagnostics are gone; body below |
@@ -1146,7 +1173,7 @@ and not from a disagreement alone.
 | `org.omg.sysml.xtext` — `SysMLValidator.checkControlNode`, `checkDecisionNode`, `checkForkNode`, `checkJoinNode`, `checkMergeNode` | `2026-07` (`jupyter-sysml-kernel` 0.61.0) | a fork or decision node with two incoming successions, a join or merge node with two outgoing, and a succession end whose written multiplicity is not the one SysML v2 §7.17.3 requires all validate clean; only `validateControlNodeOwningType` is reported | established from the pilot's source: eight of the nine constraints are `// TODO: Check validate… (?)` comments in the check methods (`SysMLValidator.xtend:857–888` at `c7fc737`); the reproducers are `tools/referee/reject/testdata/negative/semantic/cn01`–`cn04`, `cn06`–`cn09`, run through the pinned batch validator | **not filed** — drafted below, awaiting maintainer authorisation |
 | `org.omg.kerml.xtext` — `KerMLValidator.checkFeature`, the `validateFeatureOwnedCrossSubsetting` check | `2026-07` (`jupyter-sysml-kernel` 0.61.0) | a feature with two `crosses` clauses reports `Error executing EValidator` instead of `At most one cross subsetting is allowed`: the loop indexes `refSubsettings` (the reference subsettings, collected for the check above it) with the cross-subsetting index, and throws | established from the pinned `KerMLValidator.xtend` line 649 and reproduced with `tools/referee/reject/testdata/negative/semantic/k42-two-cross-subsettings.kerml`; [pilot-rejection.md](pilot-rejection.md#permissiveness-gaps) records the case as a gap of ours | filed upstream as [Systems-Modeling/SysML-v2-Pilot-Implementation#794](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/issues/794), **fixed** upstream (ST6RI-966, commit `241aea55`, 2026-09-05: the loop now indexes `crossSubsettings`) and shipped in `2026-08`, where the pinned validator reports `At most one cross subsetting is allowed`; body below |
 | `org.omg.kerml.xtext` — `KerMLValidator.checkMultiplicityRange`, the `validateMultiplicityRangeResultTypes` check | `2026-07` (`jupyter-sysml-kernel` 0.61.0) | a multiplicity bound naming a package-level feature typed by `ScalarValues::Natural` or `Integer` (`feature k : Natural; feature d [k];`, both owned by a package) reports `Must have a Natural value`; the same bound inside a type (`class T { feature k : Natural; feature d [k]; }`) is accepted | established from the pinned `KerMLValidator.xtend` lines 1333–1339, `FeatureReferenceExpression_modelLevelEvaluable_InvocationDelegate` and `MultiplicityRange_valueOf_InvocationDelegate`: a reference to a feature with no featuring type and no value is deemed model-level evaluable, its evaluation yields the feature rather than a `LiteralInteger`, `valueOf` returns the `-2` null marker and the check reports it; a reference to a type's member is not evaluable and is judged by its type through `isInteger`. The method carries `// TODO: Correct validateMultiplicityBoundResults OCL from KERML-199`. Reproduced with the model below through `validate-kerml` at `2026-07` and again at `2026-08` (0.62.0); the lines are unchanged on `master` at `5cca16d8` (2026-09-12). [pilot-differential.md](pilot-differential.md#multiplicity-bound-result-types-round) records the maintainer ruling and the behavior OpenSysML now follows | filed upstream as [Systems-Modeling/SysML-v2-Pilot-Implementation#803](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/issues/803), **maintainer ruling:** the pilot is correct, not buggy, and OpenSysML follows the prose; body below is what was submitted |
-| `org.omg.sysml.logic` — `Type_multiplicity_SettingDelegate`, behind `KerMLValidator.checkFeature`'s `validateFeatureMultiplicityDomain` check and `checkClassifier`'s `validateClassifierMultiplicityDomain` check | `2026-07` (`jupyter-sysml-kernel` 0.61.0) | a feature whose body holds an `alias` for a `multiplicity` member of the enclosing class, or whose value references one (`class E { multiplicity em [1..4]; feature k : Integer { alias a for em; } }`), reports `Multiplicity must have same featuring types as it feature`, and a classifier holding an alias for a feature's multiplicity (`class C { alias m for K::f::m; }`) reports `Multiplicity must not have a featuring type`, although neither type owns a multiplicity; the spec-genuine violation, a standalone `featuring of C::k::m by D;` on a feature's owned multiplicity, is accepted | established from the pinned `Type_multiplicity_SettingDelegate.getMultiplicityOf` (lines 43–48 at `c7fc737`), which takes the first `Multiplicity` among the members of every `ownedMembership` — aliases and reference memberships included — where KerML 1.1 8.3.3.1.10 `deriveTypeMultiplicity` reads `ownedMember->selectByKind(Multiplicity)`; and from `Feature_featuringType_SettingDelegate.basicGet` (lines 39–51), which reads `ownedTypeFeaturing` where 8.3.3.3.4 `deriveFeatureFeaturingType` reads every `typeFeaturing`. Reproduced with the models below through `validate-kerml` at `2026-07` and again at `2026-08` (0.62.0). The upstream ST6RI-975 change to `Type_multiplicity_SettingDelegate` (commit `1563e068`, 2026-10-02) validates the reproduction and its subclass and struct variants clean when loaded ahead of the pinned jar; it is not yet included in a release. Upstream [#708](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/issues/708) fixed the same alias-membership mistake in `TypeUtil.addMultiplicityTo`. [validation-constraints.md](validation-constraints.md) records both census rows | filed upstream as [Systems-Modeling/SysML-v2-Pilot-Implementation#802](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/issues/802), **fixed** upstream (ST6RI-975, commit `1563e068`, 2026-10-02; not yet included in a release); body below is what was submitted |
+| `org.omg.sysml.logic` — `Type_multiplicity_SettingDelegate`, behind `KerMLValidator.checkFeature`'s `validateFeatureMultiplicityDomain` check and `checkClassifier`'s `validateClassifierMultiplicityDomain` check | `2026-07` (`jupyter-sysml-kernel` 0.61.0) | a feature whose body holds an `alias` for a `multiplicity` member of the enclosing class, or whose value references one (`class E { multiplicity em [1..4]; feature k : Integer { alias a for em; } }`), reports `Multiplicity must have same featuring types as it feature`, and a classifier holding an alias for a feature's multiplicity (`class C { alias m for K::f::m; }`) reports `Multiplicity must not have a featuring type`, although neither type owns a multiplicity; the spec-genuine violation, a standalone `featuring of C::k::m by D;` on a feature's owned multiplicity, is accepted | established from the pinned `Type_multiplicity_SettingDelegate.getMultiplicityOf` (lines 43–48 at `c7fc737`), which takes the first `Multiplicity` among the members of every `ownedMembership` — aliases and reference memberships included — where KerML 1.1 8.3.3.1.10 `deriveTypeMultiplicity` reads `ownedMember->selectByKind(Multiplicity)`; and from `Feature_featuringType_SettingDelegate.basicGet` (lines 39–51), which reads `ownedTypeFeaturing` where 8.3.3.3.4 `deriveFeatureFeaturingType` reads every `typeFeaturing`. Reproduced with the models below through `validate-kerml` at `2026-07` and again at `2026-08` (0.62.0). The upstream ST6RI-975 change to `Type_multiplicity_SettingDelegate` (commit `1563e068`, 2026-10-02) validates the reproduction and its subclass and struct variants clean when loaded ahead of the pinned jar; it is not yet included in a release. Upstream [#708](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/issues/708) fixed the same alias-membership mistake in `TypeUtil.addMultiplicityTo`. [validation-constraints.md](validation-constraints.md) records both census rows | filed upstream as [Systems-Modeling/SysML-v2-Pilot-Implementation#802](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/issues/802), **fixed** upstream (ST6RI-975, commit `1563e068`, 2026-10-02) and shipped in `2026-09`, where the pinned validator reports nothing on the reproduction; body below is what was submitted |
 | `org.omg.sysml.logic` — `ConnectorAdapter.getDefaultSupertype`, with `KerMLValidator.checkConnectorBinarySpecialization` | `2026-07` (`jupyter-sysml-kernel` 0.61.0) | a connector owning two ends that redefine two ends of a three-ended general (`connector m : N { end redefines a references x; end redefines b references y; }`) reports `Cannot have more than two ends`, while the same shape spelled as an association (`assoc B specializes N { end redefines a : T; end redefines b : T; }`) is accepted | established from the pinned `ConnectorAdapter.xtend` (`getDefaultSupertype` counts `TypeUtil.getOwnedEndFeaturesOf(target)`, two here, so the connector is given `Links::binaryLinks`) and `KerMLValidator.xtend` (`checkConnectorBinarySpecialization` then counts three `connectorEnd`s), reproduced with the model below through `validate-kerml`; KerML 1.1 8.3.4.5.3 implies `Links::binaryLinks` only for `connectorEnd->size() = 2`, which counts the inherited end. [pilot-differential.md](pilot-differential.md#binary-link-specialization-round) records how OpenSysML counts effective ends for the base | **not filed** — question drafted below, awaiting maintainer authorisation |
 | `org.omg.sysml.xtext` — `SysMLValidator`/`KerMLValidator`, invocation argument count | `2026-07` (`jupyter-sysml-kernel` 0.61.0) | an invocation that leaves a default-less `in` parameter unbound validates clean in every form: positional (`F(1.0)`, `F()` against `calc def F { in x : Real; in y : Real; … }`), named (`F(x = 1.0)`, `F(y = 2.0)`), with the omitted parameter declared `[1]` or `[1..*]`, on a calc, a behavior (`Act(1.0).r`, `Act()`), a constructor (`new P()`, `new P(1.0).q`) and an invocation heading a feature chain; only an argument past the last parameter is reported, `Must correspond to one input parameter of the invoked type` (`arity.sysml:38:32` for `F(1.0, 2.0, 3.0)`; `arity.kerml:30:30` for the KerML twin). The pinned evaluator forms and evaluates the same calls: `F(1.0)`, `F(x = 1.0)`, `F(y = 2.0)` and `F()` answer the unreduced `OperatorExpression +`, `F(1.0, 2.0)` `LiteralRational 3.0`, `D(1.0)` (`in y default 1.0`) `2.0`, `Opt(1.0)` (`in y [0..1]`) `1.0` | established by running the pinned `validate-sysml-batch` and `validate-kerml` over a 20-form probe of the above and `build/pilot-evaluator/eval-sysml --cases` over its evaluable rows (transcript below); earlier, `2026-05` (0.60.1) over the whole `airbus/apollo-11-sysml-v2` model at `6e9c93f` was silent on `ln(m0 / mf)` and `calculateDeltaV(isp, initialMass, finalMass)` ([performance.md](../internals/performance.md#a-real-model-apollo-11)), and the pilot's own `kerml-examples/Simple Tests/Behaviors.kerml:14` (`A().y` against `behavior A { in x; … }`) is silent under `validate-kerml` with `ParsingTests_Behaviors.kerml.xt` declaring the file error-free. **Adjudicated as the specification's reading, not a pilot defect:** KerML 1.0 §8.3.4.8.8 lists no `InvocationExpression` constraint on the count of arguments — `validateInvocationExpressionParameterRedefinition` and `…NoDuplicateParameterRedefinition` bound each argument *written* to one input, and the pinned validator's `Must correspond to one input parameter`, `Parameter already bound` and `Must be an in parameter` are those — so the unbound parameter is a property of the instance the call describes, not of the expression. OpenSysML therefore reports the omission as the advisory `unbound-parameter` (a warning in every conformance mode) identically at a bare call and at a chain head, and refuses the evaluation at run time with `errUnboundParameter` | **not filed** — a question, not a defect report, drafted below; a maintainer may still want to confirm the reading |
 | `org.omg.sysml.xtext` — `SysMLValidator.isDuration`/`isTime`, behind `validateTriggerInvocationActionAfterArgument` and `…AtArgument` | `2026-07` (`jupyter-sysml-kernel` 0.61.0) | with `d : DurationValue` and `t : TimeInstantValue`, `accept after d * d` and `accept at t * t` validate clean although the product has dimension T², while `accept after 10 [m] / 2 [m/s]`, whose quotient has dimension T, is refused | established from the pinned `SysMLValidator` class: an operator argument is a duration or an instant when its operator is one of `-`, `+`, `*`, `%`, `^`, `**` (`isQuantityOperator`) and every operand is itself one — `/` is not in the list and no dimension is computed; reproduced with the pinned batch validator, transcript below | **not filed** — question drafted below, awaiting maintainer authorisation |
@@ -1436,6 +1463,15 @@ fixture suggests it should, currently disagrees with the release's validator on
 the same text.
 ````
 
+The silence follows the constraint as SysML v2.0 §8.3.17 writes it, so the defect is the
+specification's. `validateTransitionFeatureMembershipGuardExpression` requires
+`guard.result.specializesFromLibrary('ScalarValues::Boolean')`, and
+`checkTransitionUsageTransitionFeatureSpecialization` requires every guard expression to
+specialize `Actions::TransitionAction::guard`, whose result is Boolean. A guard that meets the
+second has a result that specializes `Boolean` whatever else types it, so the first cannot fail.
+A question to the pilot is still worth asking, because its own fixture expects the error; a
+correction would be an OMG issue against the constraint.
+
 ---
 
 ### A trigger's time arithmetic is judged by its operator, not its dimension (pilot `2026-07`)
@@ -1681,13 +1717,13 @@ than that it lacks a Natural value.
 Filed as
 [Systems-Modeling/SysML-v2-Pilot-Implementation#802](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/issues/802);
 the maintainer confirmed the bug and fixed it upstream on ST6RI-975 (commit
-`1563e068`, 2026-10-02); the fix is not yet included in a release. The body below
+`1563e068`, 2026-10-02), and release `2026-09` carries the fix: the reproduction below
+validates clean with the pinned `validate-kerml` at `2026-09.1` (0.63.1). The body below
 is what was submitted. It covers both symptoms of the one delegate — the
 feature-side `validateFeatureMultiplicityDomain` and the classifier-side
 `validateClassifierMultiplicityDomain` — in one report.
 Reproduced with `validate-kerml` at `2026-07` (0.61.0) and again at `2026-08`
-(0.62.0). With the ST6RI-975 delegate compiled ahead of the pinned jar, the
-reproduction and its subclass and struct variants validate clean.
+(0.62.0).
 OpenSysML derives a type's multiplicity from its owned members only, so neither
 model below draws a diagnostic; the census rows for both constraints in
 [validation-constraints.md](validation-constraints.md) record the difference
@@ -2126,6 +2162,10 @@ distinguish.kerml:1:31: warning: Duplicate of other owned member name
 `// TODO: Add member element metaclass check` and compares `memberName` and `memberShortName`
 only.
 ````
+
+The operation's OCL body in KerML 1.0 §8.3.2.4.3 is itself an erratum, apart from the pilot: its
+parentheses do not balance, and it names `shortMemberName` where the property is
+`memberShortName`. The prose above it is unambiguous and is what the reading here follows.
 
 The `// TODO: Add validateOperatorExpressionCastConformance` in
 `KerMLValidator.checkOperatorExpression` has no entry here: the check follows the comment and
@@ -2656,6 +2696,69 @@ apply `checkMetadataUsageSpecialization` when the declared metaclass does not sp
 `MetadataItem`). If it may not, state it in SysML, for example by typing
 `MetadataUsage::metadataDefinition` by `MetadataDefinition` rather than `Metaclass`.
 ````
+
+## Proposed specification issue: which imported memberships of one name are hidden
+
+**Not filed — awaiting maintainer authorisation.** Against **KerML 1.1 Beta 2** (Release 2026-07)
+§7.2.5.4, §8.3.2.4.3 and §8.3.2.4.5. The reading OpenSysML takes meanwhile is
+[adjudications.md](adjudications.md#two-imported-members-of-one-name-hide-each-other-only-when-their-metaclasses-conform),
+and the pilot's behaviour is
+[spec-pilot-gap-register.md §13](spec-pilot-gap-register.md#13-indistinguishable-memberships-severity-and-anonymous-performed-actions).
+
+````markdown
+**Title:** The prose, the operation description and the operation body disagree on which imported memberships of one name a Namespace keeps
+
+**Nature:** clarification. **Severity:** significant.
+
+In
+
+```sysml
+package N4 { attribute def C; package Inner { part def C; } }
+package N3 { public import N4::**; }
+package P { attribute a : N3::C; }
+```
+
+the recursive import brings `N3` two memberships named `C`, `N4::C` (an `AttributeDefinition`)
+and `N4::Inner::C` (a `PartDefinition`). Two imports, `import A::*; import B::*;`, bringing the
+same pair pose the same question. The specification answers it three ways.
+
+1. §7.2.5.4 (Imports) hides by name: "If the member name or member short name of any imported
+   membership conflicts with the name of any owned member, or with the name of any visible
+   membership from any other imported namespace, then the conflicting membership is hidden and is
+   not included in the set of imported memberships of the importing namespace. As a result of
+   this rule and the distinguishability rule for owned members (see 7.2.5.2), the names of all
+   owned and imported members will always be distinct from each other." Both memberships are
+   hidden and `N3::C` does not resolve.
+2. §8.3.2.4.5 describes `Namespace::importedMemberships(excluded)` as "excluding Memberships that
+   have distinguisibility collisions with each other or with any ownedMembership". By §8.3.2.4.3
+   `Membership::isDistinguishableFrom`, two memberships are distinguishable when "neither of the
+   metaclasses of the memberElement of this Membership and the memberElement of the other
+   Membership conform to the other". `AttributeDefinition` and `PartDefinition` conform in
+   neither direction, so neither membership is excluded, `N3` has two members named `C`, and
+   `validateNamespaceDistinguishibility` holds.
+3. The body of the same operation is `ownedImport.importedMemberships(excluded->including(self))`,
+   which excludes no collision of either kind, so two `part def C` are both imported and
+   `validateNamespaceDistinguishibility` fails for a namespace whose only fault is its imports.
+   `Namespace::resolveVisible` then selects the memberships of the name and returns
+   `memberships->first()`, so `N3::C` is `N4::C` under readings 2 and 3 alike.
+
+Readings 1 and 2 differ on every pair of unrelated metaclasses; reading 3 differs from both on
+every pair of related ones. The closing sentence of the §7.2.5.4 paragraph ("the names of all
+owned and imported members will always be distinct") holds under reading 1 only, while
+`isDistinguishableFrom` lets one namespace own `part def C; attribute def C;`.
+
+**Proposal:** state one rule in all three places. If imported memberships are hidden by
+distinguishability, reword §7.2.5.4 to say that an imported membership is hidden when it is not
+distinguishable (§8.3.2.4.3) from an owned membership or from a membership another import
+brings, drop or qualify "the names … will always be distinct", and give
+`Namespace::importedMemberships` a body that performs the exclusion its description states. If
+they are hidden by name alone, say so in the description of `importedMemberships`, give it a
+body that excludes by `memberName` and `memberShortName`, and state whether the same holds for
+an owned membership hiding an imported one of an unrelated metaclass.
+````
+
+Not yet submitted; the text above is the draft a maintainer would file through the
+[OMG issue reporting form](https://issues.omg.org/issues/create-new-issue).
 
 ## Specification issues already filed that the pilot's source cites
 

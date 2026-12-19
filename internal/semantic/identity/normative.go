@@ -225,6 +225,28 @@ func (u uuid) String() string {
 	return string(b[:])
 }
 
+// IsCanonicalID reports whether s is spelled as String spells a UUID, the only
+// spelling ElementID and OwningMembershipID give an id.
+func IsCanonicalID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			if (c < '0' || c > '9') && (c < 'a' || c > 'f') {
+				return false
+			}
+		}
+	}
+	return true
+}
+
 // mustParse reads a canonical UUID; it is only applied to constants.
 func mustParse(s string) uuid {
 	var u uuid

@@ -27,6 +27,7 @@ can assign `differs-by-design`. The tool's `-h` opens with that sentence.
 | Document | OMG `ptc/18-11-06`, *PSSM Test Suite*, version 1.0 — the machine-readable part of PSSM 1.0, published beside the specification at <https://www.omg.org/spec/PSSM/1.0> |
 | File | `PSSM_TestSuite.xmi`, a UML 2.5 XMI file of 103 tests, each a UML class specializing the suite's abstract `SemanticTest` with a `Tester` that sends `Start` to a `Target` whose classifier behavior is the state machine under test |
 | URL | `https://www.omg.org/spec/PSSM/20181101/PSSM_TestSuite.xmi` |
+| Mirror | asset `ptc-18-11-06.xmi` of the `omg-pinned-files-v1` release of this repository (`scripts/omg-mirror.sh`), read first because omg.org refuses some networks; the same SHA-256 is verified whichever source answers, and the weekly upstream drift check compares both with it |
 | SHA-256 | `c355b249c356774377a46b60345019d827af1ce417bde88e533aa5f39206ae07` |
 | Pin | `scripts/pssm-pin.sh` (`PSSM_DOCUMENT`, `PSSM_VERSION`, `PSSM_URL`, `PSSM_SHA256`) |
 | Download | `./scripts/download-pssm-suite.sh`, into the git-ignored `build/pssm/`, idempotently; a file whose digest is not the pinned one is discarded, and the referee refuses to read a suite whose digest is not the pinned one |
@@ -191,7 +192,7 @@ runtime never reaches is a failure naming it. A run that ends in a typed runtime
 exhausts the exploration budget, is a failure whose reason names the error. Each run is bounded
 by the runtime's budgets and their environment overrides (`OPENSYSML_MAX_STEPS` and the others
 the `sysml` command honors), except that the step budget defaults to 100 000 rather than the
-runtime's ten million: a translated test that needs more is looping, and the smaller bound
+runtime's 650 000: a translated test that needs more is looping, and the smaller bound
 reports the runaway in a second rather than minutes, and that the exploration runs 4096
 linearizations rather than the runtime's default 1024 (`tools/referee/pssm/run.go:DefaultBudget`):
 the most a test draws once region entry, exit and firing units are choice points is

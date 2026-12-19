@@ -8,8 +8,9 @@ use std::env;
 use opensysml::{
     AnalysisOptions, Connection, Constraint, ConvertOptions, ConvertSource, DocumentForm,
     DocumentValue, ElementRef, Error, FailureReason, IdForm, MemberOptions, MigrateOptions,
-    MigrateSource, Model, Query, RenderViewCompartments, RenderViewPorts, RunOptions,
-    SourceDocument, SourcesOptions, Status, SweepOptions, SweepRange, Value, VerifyOptions,
+    MigrateSource, Model, Query, RenderViewCompartments, RenderViewPorts, RenderViewRoles,
+    RunOptions, SourceDocument, SourcesOptions, Status, SweepOptions, SweepRange, Value,
+    VerifyOptions,
 };
 
 const DEMO: &str = r#"
@@ -631,6 +632,43 @@ fn rendered_views_fold_members_into_compartment_rows_on_request() {
 }
 
 #[test]
+fn rendered_views_share_case_roles_on_request() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = parsed(&connection, SHARED_ROLES_MODEL);
+    let users = |rendered: &opensysml::RenderedView| {
+        rendered
+            .nodes
+            .iter()
+            .filter(|node| node.kind == "actor" && node.name == "user")
+            .count()
+    };
+    let separate = model.render_view("#case:Shared").unwrap();
+    assert_eq!(users(&separate), 2);
+    let shared = model
+        .render_view_with_roles(
+            "#case:Shared",
+            RenderViewPorts::Minimal,
+            &[],
+            0,
+            RenderViewCompartments::Positioned,
+            RenderViewRoles::Shared,
+        )
+        .unwrap();
+    assert_eq!(users(&shared), 1);
+    assert_eq!(shared.edges.len(), separate.edges.len());
+}
+
+const SHARED_ROLES_MODEL: &str = "package Shared {
+    part def Machine;
+    part def User;
+    use case def Start { subject machine : Machine; actor user : User; }
+    use case def Stop { subject machine : Machine; actor user : User; }
+}
+";
+
+#[test]
 fn exported_graphs_are_the_canonical_form_of_a_behavior() {
     let Some(connection) = service_or_skip() else {
         return;
@@ -1013,6 +1051,153 @@ const PROBE_RESULTS: &str = r#"{"source":"probe.xmi","configurations":[
  {"id":"_c1","name":"Cfg::'Group 1'","runs":2,"target":"target","behavior":"run","observables":["total"],
   "snapshots":[{"id":"_r1","values":{"total":4.0}},{"id":"_r2","values":{"total":6.0}}]},
  {"id":"_cn","name":"Cfg::Nothing","observables":[],"snapshots":[]}]}"#;
+
+fn import_diagram_fixture(name: &str) -> String {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../conformance/fixtures")
+        .join(name);
+    std::fs::read_to_string(&path).unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+}
+
+const PUMP_LABEL: &str = "label=\"«part»&#xA;pump\"";
+
+#[test]
+fn import_diagram_renames_a_retyped_element_and_a_dry_run_makes_no_model() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = parsed(&connection, &import_diagram_fixture("import_diagram.sysml"));
+    let export = import_diagram_fixture("import_diagram.drawio");
+    let options = opensysml::DiagramImportOptions::default();
+
+    let untouched = model.import_diagram(&export, &options).expect("untouched");
+    assert_eq!(untouched.view, "PlantViews::loopView");
+    assert!(untouched.edits.is_empty(), "{:?}", untouched.edits);
+    assert_eq!(untouched.content, "");
+    assert_eq!(untouched.model_hash, model.hash());
+
+    assert!(export.contains(PUMP_LABEL), "{export}");
+    let renamed = export.replacen(PUMP_LABEL, "label=\"«part»&#xA;feedPump\"", 1);
+    let dry = model
+        .import_diagram(
+            &renamed,
+            &opensysml::DiagramImportOptions {
+                view: Some("PlantViews::loopView".to_owned()),
+                dry_run: true,
+                ..Default::default()
+            },
+        )
+        .expect("dry run");
+    assert_eq!(dry.edits.len(), 1, "{:?}", dry.edits);
+    assert_eq!(dry.edits[0].kind, "Rename");
+    assert_eq!(dry.edits[0].target, "Plant::Loop::pump");
+    assert_eq!(dry.edits[0].new_name, "feedPump");
+    assert!(!dry.edits[0].cell.is_empty());
+    assert_eq!(dry.model_hash, "");
+    assert!(
+        dry.content.contains("part feedPump : Pump;"),
+        "{}",
+        dry.content
+    );
+
+    let made = model.import_diagram(&renamed, &options).expect("import");
+    assert_eq!(made.content, dry.content);
+    assert_eq!(made.documents.len(), 1);
+    assert!(!made.model_hash.is_empty() && made.model_hash != model.hash());
+    assert_eq!(made.wire().model_hash, made.model_hash);
+}
+
+/// The export with a part drawn inside Plant::Loop, as a user adds one in draw.io.
+fn import_diagram_with_a_drawn_valve() -> String {
+    let export = import_diagram_fixture("import_diagram.drawio");
+    assert!(
+        export.contains("<object id=\"n0\" label=\"«part def»&#xA;Loop\" fqn=\"Plant::Loop\""),
+        "{export}"
+    );
+    export.replacen(
+        "</root>",
+        "<mxCell id=\"u1\" value=\"«part» valve\" style=\"rounded=1;html=1;\" vertex=\"1\" parent=\"n0\">\
+         <mxGeometry x=\"300\" y=\"90\" width=\"80\" height=\"40\" as=\"geometry\"/></mxCell></root>",
+        1,
+    )
+}
+
+#[test]
+fn import_diagram_declares_a_drawn_shape_only_with_structure() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = parsed(&connection, &import_diagram_fixture("import_diagram.sysml"));
+    let drawn = import_diagram_with_a_drawn_valve();
+
+    let plain = model
+        .import_diagram(&drawn, &Default::default())
+        .expect("layout-only import");
+    assert!(plain.edits.is_empty(), "{:?}", plain.edits);
+    assert_eq!(plain.unknown, ["u1"]);
+
+    let made = model
+        .import_diagram(
+            &drawn,
+            &opensysml::DiagramImportOptions {
+                structure: true,
+                ..Default::default()
+            },
+        )
+        .expect("import with structure");
+    assert_eq!(made.edits[0].kind, "add");
+    assert_eq!(made.edits[0].target, "add part valve to Plant::Loop");
+    assert_eq!(made.edits[0].cell, "u1");
+    assert!(made.unknown.is_empty(), "{:?}", made.unknown);
+    assert!(made.content.contains("part valve;"), "{}", made.content);
+    assert_ne!(made.model_hash, model.hash());
+}
+
+#[test]
+fn import_diagram_reports_a_refused_rename_and_refuses_a_bad_request() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = parsed(&connection, &import_diagram_fixture("import_diagram.sysml"));
+    let export = import_diagram_fixture("import_diagram.drawio");
+
+    let clash = export.replacen(PUMP_LABEL, "label=\"«part»&#xA;tank\"", 1);
+    let noticed = model
+        .import_diagram(
+            &clash,
+            &opensysml::DiagramImportOptions {
+                inline: true,
+                ..Default::default()
+            },
+        )
+        .expect("refused rename");
+    assert!(noticed.edits.is_empty(), "{:?}", noticed.edits);
+    assert_eq!(noticed.notices.len(), 1, "{:?}", noticed.notices);
+    assert!(noticed.notices[0].contains("not renamed to \"tank\""));
+
+    let other = model.import_diagram(
+        &export,
+        &opensysml::DiagramImportOptions {
+            view: Some("PlantViews::other".to_owned()),
+            ..Default::default()
+        },
+    );
+    assert!(
+        matches!(&other, Err(Error::Service { status: opensysml::Status::InvalidArgument, message }) if message.contains("PlantViews::other")),
+        "{other:?}"
+    );
+    let empty = model.import_diagram("", &Default::default());
+    assert!(
+        matches!(
+            empty,
+            Err(Error::Service {
+                status: opensysml::Status::InvalidArgument,
+                ..
+            })
+        ),
+        "{empty:?}"
+    );
+}
 
 #[test]
 fn import_data_sets_the_values_and_answers_the_edited_model() {

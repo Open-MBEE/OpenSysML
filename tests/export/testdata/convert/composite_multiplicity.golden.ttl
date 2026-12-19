@@ -47,7 +47,6 @@ elmt:CompositeMultiplicity__Wheel
 elmt:CompositeMultiplicity__Wheel_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Wheel_om" ;
-    sysml:owner elmt:CompositeMultiplicity ;
     sysml:memberElement elmt:CompositeMultiplicity__Wheel ;
     sysml:ownedMemberElement elmt:CompositeMultiplicity__Wheel ;
     sysml:ownedRelatedElement elmt:CompositeMultiplicity__Wheel ;
@@ -79,7 +78,6 @@ elmt:CompositeMultiplicity__Lugbolt
 elmt:CompositeMultiplicity__Lugbolt_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Lugbolt_om" ;
-    sysml:owner elmt:CompositeMultiplicity ;
     sysml:memberElement elmt:CompositeMultiplicity__Lugbolt ;
     sysml:ownedMemberElement elmt:CompositeMultiplicity__Lugbolt ;
     sysml:ownedRelatedElement elmt:CompositeMultiplicity__Lugbolt ;
@@ -117,7 +115,6 @@ elmt:CompositeMultiplicity__Vehicle
 elmt:CompositeMultiplicity__Vehicle_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Vehicle_om" ;
-    sysml:owner elmt:CompositeMultiplicity ;
     sysml:memberElement elmt:CompositeMultiplicity__Vehicle ;
     sysml:ownedMemberElement elmt:CompositeMultiplicity__Vehicle ;
     sysml:ownedRelatedElement elmt:CompositeMultiplicity__Vehicle ;
@@ -130,7 +127,7 @@ elmt:CompositeMultiplicity__Vehicle_om
     json:relatedElement "[{\"@id\":\"CompositeMultiplicity\"},{\"@id\":\"CompositeMultiplicity__Vehicle\"}]" .
 
 elmt:CompositeMultiplicity__Vehicle__w
-    a sysml:AttributeUsage ;
+    a sysml:Feature ;
     sysml:qualifiedName "CompositeMultiplicity::Vehicle::w" ;
     sysx:sourceLine "5"^^xsd:integer ;
     sysx:sourceColumn "9"^^xsd:integer ;
@@ -165,7 +162,6 @@ elmt:CompositeMultiplicity__Vehicle__w
 elmt:CompositeMultiplicity__Vehicle__w_om
     a sysml:FeatureMembership ;
     sysml:elementId "CompositeMultiplicity__Vehicle__w_om" ;
-    sysml:owner elmt:CompositeMultiplicity__Vehicle ;
     sysml:memberElement elmt:CompositeMultiplicity__Vehicle__w ;
     sysml:ownedMemberElement elmt:CompositeMultiplicity__Vehicle__w ;
     sysml:ownedRelatedElement elmt:CompositeMultiplicity__Vehicle__w ;
@@ -193,7 +189,6 @@ expr:CompositeMultiplicity__Vehicle__w_pmultiplicity
 expr:CompositeMultiplicity__Vehicle__w_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Vehicle__w_pmultiplicity_om" ;
-    sysml:owner elmt:CompositeMultiplicity__Vehicle__w ;
     sysml:memberElement expr:CompositeMultiplicity__Vehicle__w_pmultiplicity ;
     sysml:ownedMemberElement expr:CompositeMultiplicity__Vehicle__w_pmultiplicity ;
     sysml:ownedRelatedElement expr:CompositeMultiplicity__Vehicle__w_pmultiplicity ;
@@ -217,7 +212,6 @@ expr:CompositeMultiplicity__Vehicle__w_pupperBound
 expr:CompositeMultiplicity__Vehicle__w_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Vehicle__w_pupperBound_om" ;
-    sysml:owner expr:CompositeMultiplicity__Vehicle__w_pmultiplicity ;
     sysml:memberElement expr:CompositeMultiplicity__Vehicle__w_pupperBound ;
     sysml:ownedMemberElement expr:CompositeMultiplicity__Vehicle__w_pupperBound ;
     sysml:ownedRelatedElement expr:CompositeMultiplicity__Vehicle__w_pupperBound ;
@@ -260,7 +254,6 @@ elmt:CompositeMultiplicity__Vehicle__w__lugbolt
 elmt:CompositeMultiplicity__Vehicle__w__lugbolt_om
     a sysml:FeatureMembership ;
     sysml:elementId "CompositeMultiplicity__Vehicle__w__lugbolt_om" ;
-    sysml:owner elmt:CompositeMultiplicity__Vehicle__w ;
     sysml:memberElement elmt:CompositeMultiplicity__Vehicle__w__lugbolt ;
     sysml:ownedMemberElement elmt:CompositeMultiplicity__Vehicle__w__lugbolt ;
     sysml:ownedRelatedElement elmt:CompositeMultiplicity__Vehicle__w__lugbolt ;
@@ -291,7 +284,6 @@ expr:CompositeMultiplicity__Vehicle__w__lugbolt_pmultiplicity
 expr:CompositeMultiplicity__Vehicle__w__lugbolt_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Vehicle__w__lugbolt_pmultiplicity_om" ;
-    sysml:owner elmt:CompositeMultiplicity__Vehicle__w__lugbolt ;
     sysml:memberElement expr:CompositeMultiplicity__Vehicle__w__lugbolt_pmultiplicity ;
     sysml:ownedMemberElement expr:CompositeMultiplicity__Vehicle__w__lugbolt_pmultiplicity ;
     sysml:ownedRelatedElement expr:CompositeMultiplicity__Vehicle__w__lugbolt_pmultiplicity ;
@@ -315,7 +307,6 @@ expr:CompositeMultiplicity__Vehicle__w__lugbolt_plowerBound
 expr:CompositeMultiplicity__Vehicle__w__lugbolt_plowerBound_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Vehicle__w__lugbolt_plowerBound_om" ;
-    sysml:owner expr:CompositeMultiplicity__Vehicle__w__lugbolt_pmultiplicity ;
     sysml:memberElement expr:CompositeMultiplicity__Vehicle__w__lugbolt_plowerBound ;
     sysml:ownedMemberElement expr:CompositeMultiplicity__Vehicle__w__lugbolt_plowerBound ;
     sysml:ownedRelatedElement expr:CompositeMultiplicity__Vehicle__w__lugbolt_plowerBound ;
@@ -339,7 +330,6 @@ expr:CompositeMultiplicity__Vehicle__w__lugbolt_pupperBound
 expr:CompositeMultiplicity__Vehicle__w__lugbolt_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Vehicle__w__lugbolt_pupperBound_om" ;
-    sysml:owner expr:CompositeMultiplicity__Vehicle__w__lugbolt_pmultiplicity ;
     sysml:memberElement expr:CompositeMultiplicity__Vehicle__w__lugbolt_pupperBound ;
     sysml:ownedMemberElement expr:CompositeMultiplicity__Vehicle__w__lugbolt_pupperBound ;
     sysml:ownedRelatedElement expr:CompositeMultiplicity__Vehicle__w__lugbolt_pupperBound ;
@@ -384,7 +374,6 @@ elmt:CompositeMultiplicity__Car
 elmt:CompositeMultiplicity__Car_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Car_om" ;
-    sysml:owner elmt:CompositeMultiplicity ;
     sysml:memberElement elmt:CompositeMultiplicity__Car ;
     sysml:ownedMemberElement elmt:CompositeMultiplicity__Car ;
     sysml:ownedRelatedElement elmt:CompositeMultiplicity__Car ;
@@ -433,7 +422,6 @@ elmt:CompositeMultiplicity__Car__frontWheel
 elmt:CompositeMultiplicity__Car__frontWheel_om
     a sysml:FeatureMembership ;
     sysml:elementId "CompositeMultiplicity__Car__frontWheel_om" ;
-    sysml:owner elmt:CompositeMultiplicity__Car ;
     sysml:memberElement elmt:CompositeMultiplicity__Car__frontWheel ;
     sysml:ownedMemberElement elmt:CompositeMultiplicity__Car__frontWheel ;
     sysml:ownedRelatedElement elmt:CompositeMultiplicity__Car__frontWheel ;
@@ -461,7 +449,6 @@ expr:CompositeMultiplicity__Car__frontWheel_pmultiplicity
 expr:CompositeMultiplicity__Car__frontWheel_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Car__frontWheel_pmultiplicity_om" ;
-    sysml:owner elmt:CompositeMultiplicity__Car__frontWheel ;
     sysml:memberElement expr:CompositeMultiplicity__Car__frontWheel_pmultiplicity ;
     sysml:ownedMemberElement expr:CompositeMultiplicity__Car__frontWheel_pmultiplicity ;
     sysml:ownedRelatedElement expr:CompositeMultiplicity__Car__frontWheel_pmultiplicity ;
@@ -485,7 +472,6 @@ expr:CompositeMultiplicity__Car__frontWheel_pupperBound
 expr:CompositeMultiplicity__Car__frontWheel_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Car__frontWheel_pupperBound_om" ;
-    sysml:owner expr:CompositeMultiplicity__Car__frontWheel_pmultiplicity ;
     sysml:memberElement expr:CompositeMultiplicity__Car__frontWheel_pupperBound ;
     sysml:ownedMemberElement expr:CompositeMultiplicity__Car__frontWheel_pupperBound ;
     sysml:ownedRelatedElement expr:CompositeMultiplicity__Car__frontWheel_pupperBound ;
@@ -528,7 +514,6 @@ elmt:CompositeMultiplicity__Car__frontWheel__lugbolt
 elmt:CompositeMultiplicity__Car__frontWheel__lugbolt_om
     a sysml:FeatureMembership ;
     sysml:elementId "CompositeMultiplicity__Car__frontWheel__lugbolt_om" ;
-    sysml:owner elmt:CompositeMultiplicity__Car__frontWheel ;
     sysml:memberElement elmt:CompositeMultiplicity__Car__frontWheel__lugbolt ;
     sysml:ownedMemberElement elmt:CompositeMultiplicity__Car__frontWheel__lugbolt ;
     sysml:ownedRelatedElement elmt:CompositeMultiplicity__Car__frontWheel__lugbolt ;
@@ -556,7 +541,6 @@ expr:CompositeMultiplicity__Car__frontWheel__lugbolt_pmultiplicity
 expr:CompositeMultiplicity__Car__frontWheel__lugbolt_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Car__frontWheel__lugbolt_pmultiplicity_om" ;
-    sysml:owner elmt:CompositeMultiplicity__Car__frontWheel__lugbolt ;
     sysml:memberElement expr:CompositeMultiplicity__Car__frontWheel__lugbolt_pmultiplicity ;
     sysml:ownedMemberElement expr:CompositeMultiplicity__Car__frontWheel__lugbolt_pmultiplicity ;
     sysml:ownedRelatedElement expr:CompositeMultiplicity__Car__frontWheel__lugbolt_pmultiplicity ;
@@ -580,7 +564,6 @@ expr:CompositeMultiplicity__Car__frontWheel__lugbolt_pupperBound
 expr:CompositeMultiplicity__Car__frontWheel__lugbolt_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Car__frontWheel__lugbolt_pupperBound_om" ;
-    sysml:owner expr:CompositeMultiplicity__Car__frontWheel__lugbolt_pmultiplicity ;
     sysml:memberElement expr:CompositeMultiplicity__Car__frontWheel__lugbolt_pupperBound ;
     sysml:ownedMemberElement expr:CompositeMultiplicity__Car__frontWheel__lugbolt_pupperBound ;
     sysml:ownedRelatedElement expr:CompositeMultiplicity__Car__frontWheel__lugbolt_pupperBound ;
@@ -624,7 +607,6 @@ elmt:CompositeMultiplicity__Car__rearWheel
 elmt:CompositeMultiplicity__Car__rearWheel_om
     a sysml:FeatureMembership ;
     sysml:elementId "CompositeMultiplicity__Car__rearWheel_om" ;
-    sysml:owner elmt:CompositeMultiplicity__Car ;
     sysml:memberElement elmt:CompositeMultiplicity__Car__rearWheel ;
     sysml:ownedMemberElement elmt:CompositeMultiplicity__Car__rearWheel ;
     sysml:ownedRelatedElement elmt:CompositeMultiplicity__Car__rearWheel ;
@@ -652,7 +634,6 @@ expr:CompositeMultiplicity__Car__rearWheel_pmultiplicity
 expr:CompositeMultiplicity__Car__rearWheel_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Car__rearWheel_pmultiplicity_om" ;
-    sysml:owner elmt:CompositeMultiplicity__Car__rearWheel ;
     sysml:memberElement expr:CompositeMultiplicity__Car__rearWheel_pmultiplicity ;
     sysml:ownedMemberElement expr:CompositeMultiplicity__Car__rearWheel_pmultiplicity ;
     sysml:ownedRelatedElement expr:CompositeMultiplicity__Car__rearWheel_pmultiplicity ;
@@ -676,7 +657,6 @@ expr:CompositeMultiplicity__Car__rearWheel_pupperBound
 expr:CompositeMultiplicity__Car__rearWheel_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "CompositeMultiplicity__Car__rearWheel_pupperBound_om" ;
-    sysml:owner expr:CompositeMultiplicity__Car__rearWheel_pmultiplicity ;
     sysml:memberElement expr:CompositeMultiplicity__Car__rearWheel_pupperBound ;
     sysml:ownedMemberElement expr:CompositeMultiplicity__Car__rearWheel_pupperBound ;
     sysml:ownedRelatedElement expr:CompositeMultiplicity__Car__rearWheel_pupperBound ;
@@ -698,7 +678,6 @@ elmt:CompositeMultiplicity__Vehicle__w_ft0
     sysml:type elmt:CompositeMultiplicity__Wheel ;
     sysml:general elmt:CompositeMultiplicity__Wheel ;
     sysml:target elmt:CompositeMultiplicity__Wheel ;
-    sysml:owner elmt:CompositeMultiplicity__Vehicle__w ;
     sysml:relatedElement elmt:CompositeMultiplicity__Vehicle__w, elmt:CompositeMultiplicity__Wheel ;
     json:relatedElement "[{\"@id\":\"CompositeMultiplicity__Vehicle__w\"},{\"@id\":\"CompositeMultiplicity__Wheel\"}]" .
 
@@ -713,7 +692,6 @@ elmt:CompositeMultiplicity__Vehicle__w__lugbolt_ft0
     sysml:type elmt:CompositeMultiplicity__Lugbolt ;
     sysml:general elmt:CompositeMultiplicity__Lugbolt ;
     sysml:target elmt:CompositeMultiplicity__Lugbolt ;
-    sysml:owner elmt:CompositeMultiplicity__Vehicle__w__lugbolt ;
     sysml:relatedElement elmt:CompositeMultiplicity__Vehicle__w__lugbolt, elmt:CompositeMultiplicity__Lugbolt ;
     json:relatedElement "[{\"@id\":\"CompositeMultiplicity__Vehicle__w__lugbolt\"},{\"@id\":\"CompositeMultiplicity__Lugbolt\"}]" .
 
@@ -728,7 +706,6 @@ elmt:CompositeMultiplicity__Car_sc0
     sysml:superclassifier elmt:CompositeMultiplicity__Vehicle ;
     sysml:general elmt:CompositeMultiplicity__Vehicle ;
     sysml:target elmt:CompositeMultiplicity__Vehicle ;
-    sysml:owner elmt:CompositeMultiplicity__Car ;
     sysml:relatedElement elmt:CompositeMultiplicity__Car, elmt:CompositeMultiplicity__Vehicle ;
     json:relatedElement "[{\"@id\":\"CompositeMultiplicity__Car\"},{\"@id\":\"CompositeMultiplicity__Vehicle\"}]" .
 
@@ -745,7 +722,6 @@ elmt:CompositeMultiplicity__Car__frontWheel_rd0
     sysml:subsettedFeature elmt:CompositeMultiplicity__Vehicle__w ;
     sysml:general elmt:CompositeMultiplicity__Vehicle__w ;
     sysml:target elmt:CompositeMultiplicity__Vehicle__w ;
-    sysml:owner elmt:CompositeMultiplicity__Car__frontWheel ;
     sysml:relatedElement elmt:CompositeMultiplicity__Car__frontWheel, elmt:CompositeMultiplicity__Vehicle__w ;
     json:relatedElement "[{\"@id\":\"CompositeMultiplicity__Car__frontWheel\"},{\"@id\":\"CompositeMultiplicity__Vehicle__w\"}]" .
 
@@ -762,7 +738,6 @@ elmt:CompositeMultiplicity__Car__frontWheel__lugbolt_rd0
     sysml:subsettedFeature elmt:CompositeMultiplicity__Vehicle__w__lugbolt ;
     sysml:general elmt:CompositeMultiplicity__Vehicle__w__lugbolt ;
     sysml:target elmt:CompositeMultiplicity__Vehicle__w__lugbolt ;
-    sysml:owner elmt:CompositeMultiplicity__Car__frontWheel__lugbolt ;
     sysml:relatedElement elmt:CompositeMultiplicity__Car__frontWheel__lugbolt, elmt:CompositeMultiplicity__Vehicle__w__lugbolt ;
     json:relatedElement "[{\"@id\":\"CompositeMultiplicity__Car__frontWheel__lugbolt\"},{\"@id\":\"CompositeMultiplicity__Vehicle__w__lugbolt\"}]" .
 
@@ -779,7 +754,6 @@ elmt:CompositeMultiplicity__Car__rearWheel_rd0
     sysml:subsettedFeature elmt:CompositeMultiplicity__Vehicle__w ;
     sysml:general elmt:CompositeMultiplicity__Vehicle__w ;
     sysml:target elmt:CompositeMultiplicity__Vehicle__w ;
-    sysml:owner elmt:CompositeMultiplicity__Car__rearWheel ;
     sysml:relatedElement elmt:CompositeMultiplicity__Car__rearWheel, elmt:CompositeMultiplicity__Vehicle__w ;
     json:relatedElement "[{\"@id\":\"CompositeMultiplicity__Car__rearWheel\"},{\"@id\":\"CompositeMultiplicity__Vehicle__w\"}]" .
 
@@ -1631,12 +1605,6 @@ elmt:cdbc7853-3c7e-5c48-9817-2dd245e50317
     sysml:memberElement elmt:cdbc7853-3c7e-5c48-9817-2dd245e50317 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
-<urn:sysmlv2:element:8759f0c4-6a7b-5b71-976a-6ec7bae04677>
-    a sysml:MultiplicityRange ;
-    sysml:elementId "8759f0c4-6a7b-5b71-976a-6ec7bae04677" ;
-    sysx:libraryPath "Base::dataValues/MultiplicityRange[0]" ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
 <urn:sysmlv2:element:875a7dea-6931-5c8e-88b5-e7000b21e1f9>
     a sysml:Invariant ;
     sysml:elementId "875a7dea-6931-5c8e-88b5-e7000b21e1f9" ;
@@ -1802,12 +1770,6 @@ elmt:a173a06d-5e95-5ebb-b5a5-2a2834fba603
     a sysml:FeatureMembership ;
     sysml:elementId "a173a06d-5e95-5ebb-b5a5-2a2834fba603" ;
     sysml:memberElement <urn:sysmlv2:element:2012913c-a576-5118-9dcb-5b26a927b16a> ;
-    sysml:isLibraryElement "true"^^xsd:boolean .
-
-elmt:a39cdcce-f264-52a4-9c36-e060d502466f
-    a sysml:OwningMembership ;
-    sysml:elementId "a39cdcce-f264-52a4-9c36-e060d502466f" ;
-    sysml:memberElement <urn:sysmlv2:element:8759f0c4-6a7b-5b71-976a-6ec7bae04677> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:a711ceb6-3a34-539d-bdbd-381c5bf61411

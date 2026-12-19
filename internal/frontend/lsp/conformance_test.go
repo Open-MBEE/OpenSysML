@@ -15,6 +15,7 @@ import (
 const lspExtension = "package P { state def S { state idle; state on; choice evaluate; transition first idle then evaluate; transition first evaluate then on; } }"
 
 func TestInitializeReadsTheStrictConformanceOption(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		options any
@@ -45,6 +46,7 @@ func TestInitializeReadsTheStrictConformanceOption(t *testing.T) {
 // A malformed setting must not be read as a request to answer the other
 // question.
 func TestStrictConformanceIgnoresANonBooleanSetting(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace(model.WithConformanceMode(diag.ConformanceStrict))
 	s := NewServer(ws)
 	if _, err := s.Initialize(context.Background(), &protocol.InitializeParams{
@@ -60,6 +62,7 @@ func TestStrictConformanceIgnoresANonBooleanSetting(t *testing.T) {
 // Changing the setting mid-session republishes what is open, so the editor is
 // not left showing the other mode's verdict.
 func TestDidChangeConfigurationRepublishesUnderTheNewMode(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	fc := &fakeClient{}
@@ -89,6 +92,7 @@ func TestDidChangeConfigurationRepublishesUnderTheNewMode(t *testing.T) {
 const lspIndistinguishable = "package P { part def A; part def A; }"
 
 func TestStrictConformanceSettingEscalatesIndistinguishableMemberships(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	fc := &fakeClient{}
@@ -119,6 +123,7 @@ func TestStrictConformanceSettingEscalatesIndistinguishableMemberships(t *testin
 
 // A payload that says nothing about the mode publishes nothing new.
 func TestDidChangeConfigurationIgnoresUnrelatedSettings(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	fc := &fakeClient{}

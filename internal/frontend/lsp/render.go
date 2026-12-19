@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -11,9 +13,9 @@ import (
 
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
-	"go.lsp.dev/uri"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/modelrt"
@@ -30,11 +32,6 @@ const (
 	// date. It carries no artifact: the client pulls a fresh one.
 	MethodRenderChanged = "opensysml/renderChanged"
 )
-
-// CrossDocumentCapability is the experimental capability a client and the server
-// each advertise when they speak the cross-document diagram contract: renderings
-// naming other documents' declarations and layouts pinned with declaredIn.
-const CrossDocumentCapability = "openSysmlCrossDocumentLayout"
 
 // RenderPaletteCapability is the experimental capability the server advertises
 // when a render request's palette colours the result's nodes with fill and border.
@@ -80,6 +77,10 @@ const RenderDepthCapability = "openSysmlRenderDepth"
 // each node drawn that way `included`.
 const RenderIncludeCapability = "openSysmlRenderInclude"
 
+// RenderNodeShapeCapability is advertised when the render result carries each
+// node's notation shape, so a canvas needs no written form to draw its glyph.
+const RenderNodeShapeCapability = "openSysmlRenderNodeShape"
+
 // renderElementNames lists the optional notation elements, then "all".
 func renderElementNames() []string {
 	names := make([]string, 0, len(view.Elements())+1)
@@ -98,6 +99,19 @@ func renderOverlayNames() []string {
 	names := make([]string, 0, len(view.Overlays()))
 	for _, overlay := range view.Overlays() {
 		names = append(names, string(overlay))
+	}
+	return names
+}
+
+// RenderRolesCapability is the experimental capability listing the drawings a render request's `roles` takes,
+// the default first; a server without it draws a node for each role of each case.
+const RenderRolesCapability = "openSysmlRenderRoles"
+
+// renderRolesNames lists the role drawings in the order the writer defines them.
+func renderRolesNames() []string {
+	names := make([]string, 0, len(view.RolesChoices()))
+	for _, roles := range view.RolesChoices() {
+		names = append(names, string(roles))
 	}
 	return names
 }
@@ -167,6 +181,7 @@ type RenderParams struct {
 	Ports        string                          `json:"ports,omitempty"`
 	Lines        string                          `json:"lines,omitempty"`
 	Compartments string                          `json:"compartments,omitempty"`
+	Roles        string                          `json:"roles,omitempty"`
 	Show         []string                        `json:"show,omitempty"`
 	Depth        int                             `json:"depth,omitzero"`
 	// Include names elements drawn besides what the view exposes, each by
@@ -180,13 +195,17 @@ type RenderParams struct {
 // edges it is made of, each located in the source it was declared in. Style is
 // the drawing style the artifact was drawn in, the default named.
 type RenderResult struct {
-	View     string        `json:"view"`
-	Kind     string        `json:"kind"`
-	Style    string        `json:"style"`
-	Stated   string        `json:"stated"`
-	Shown    []string      `json:"shown"`
-	Form     string        `json:"form"`
-	Artifact string        `json:"artifact"`
+	View   string `json:"view"`
+	Kind   string `json:"kind"`
+	Style  string `json:"style"`
+	Stated string `json:"stated"`
+	// Direction is the flow direction the view's Arrangement states, absent when it states none.
+	Direction string   `json:"direction,omitempty"`
+	Shown     []string `json:"shown"`
+	Form      string   `json:"form"`
+	Artifact  string   `json:"artifact"`
+	// TextTree is the lines of a text artifact's node tree, absent when it writes none.
+	TextTree *RenderLines  `json:"textTree,omitzero"`
 	Nodes    []RenderNode  `json:"nodes"`
 	Edges    []RenderEdge  `json:"edges"`
 	Rows     []RenderRow   `json:"rows,omitempty"`
@@ -211,7 +230,10 @@ type RenderResult struct {
 // for a node left black and white, and for every node when no palette is asked for.
 // Style is the node's own Style annotation, which wins over the palette and the drawing style.
 type RenderNode struct {
-	ID              string          `json:"id"`
+	ID string `json:"id"`
+	// ElementID is the declared element's EffectiveID, the same id a written
+	// form's {id} link anchor carries; empty for one drawn from no element.
+	ElementID       string          `json:"elementId,omitempty"`
 	Kind            string          `json:"kind"`
 	Name            string          `json:"name"`
 	NameSynthesized bool            `json:"nameSynthesized,omitzero"`
@@ -223,6 +245,7 @@ type RenderNode struct {
 	Arrow           string          `json:"arrow,omitempty"`
 	Parent          string          `json:"parent,omitempty"`
 	Compartment     string          `json:"compartment,omitempty"`
+	Shape           string          `json:"shape,omitempty"`
 	Fill            string          `json:"fill,omitempty"`
 	Border          string          `json:"border,omitempty"`
 	Style           *RenderStyle    `json:"style,omitzero"`
@@ -233,25 +256,41 @@ type RenderNode struct {
 	Owners          []RenderOwner   `json:"owners,omitempty"`
 	Declaration     *protocol.Range `json:"declaration,omitempty"`
 	Origin          *RenderOrigin   `json:"origin,omitzero"`
+	PlacedAs        *RenderMember   `json:"placedAs,omitzero"`
 	X               *float64        `json:"x,omitzero"`
 	Y               *float64        `json:"y,omitzero"`
 	Width           *float64        `json:"width,omitzero"`
 	Height          *float64        `json:"height,omitzero"`
 	Collapsed       bool            `json:"collapsed,omitzero"`
-	Verdict         string          `json:"verdict,omitempty"`
+	// Visibility is `private` or `protected` on a node with an FQN declared so: only
+	// its own namespace names it, so no path from outside may chain to it.
+	Visibility string `json:"visibility,omitempty"`
+	// KeywordHidden marks a node whose Layout hides its keyword line (showKeyword = false).
+	KeywordHidden bool `json:"keywordHidden,omitzero"`
+	// Fitted marks a swimlane the Layout about its performer does not place, being another lane's.
+	Fitted  bool   `json:"fitted,omitzero"`
+	Verdict string `json:"verdict,omitempty"`
 	// Included marks a node the request's `include` drew rather than the view.
 	Included bool `json:"included,omitzero"`
+	// Rank is the node's place among the siblings a Rank annotation of the view
+	// orders, from 1; absent for a node it does not rank.
+	Rank int `json:"rank,omitzero"`
+}
+
+// RenderMember names an inherited node or edge as a member of the owner it is drawn for: Target
+// is what an operation targets in place of FQN, Origin where that owner is declared, to pin.
+type RenderMember struct {
+	Target string        `json:"target"`
+	Origin *RenderOrigin `json:"origin,omitzero"`
 }
 
 // RenderOwner is a namespace declaring a node: its qualified name, and whether
 // it is a feature, which an end path chains through with `.` rather than `::`.
-type RenderOwner struct {
-	FQN     string `json:"fqn"`
-	Feature bool   `json:"feature"`
-}
 
 type RenderPort struct {
-	ID        string `json:"id"`
+	ID string `json:"id"`
+	// ElementID is the declared feature's EffectiveID; empty when none declares it.
+	ElementID string `json:"elementId,omitempty"`
 	Name      string `json:"name"`
 	Type      string `json:"type,omitempty"`
 	Direction string `json:"direction,omitempty"`
@@ -263,6 +302,8 @@ type RenderPort struct {
 // FQN and Declaration identify that declaration to a setRoute as a node's do.
 // Style is the edge's own Style annotation.
 type RenderEdge struct {
+	// ElementID is the connection's EffectiveID; empty when none declares it.
+	ElementID   string          `json:"elementId,omitempty"`
 	From        string          `json:"from"`
 	To          string          `json:"to"`
 	Label       string          `json:"label"`
@@ -273,7 +314,14 @@ type RenderEdge struct {
 	FQN         string          `json:"fqn,omitempty"`
 	Declaration *protocol.Range `json:"declaration,omitempty"`
 	Origin      *RenderOrigin   `json:"origin,omitzero"`
+	PlacedAs    *RenderMember   `json:"placedAs,omitzero"`
 	Route       []RenderPoint   `json:"route,omitempty"`
+}
+
+// RenderLines is a range of an artifact's lines, counted from zero, End excluded.
+type RenderLines struct {
+	Start int `json:"start"`
+	End   int `json:"end"`
 }
 
 // RenderPoint is one waypoint of an edge, in the canvas's pixels, y down.
@@ -300,8 +348,7 @@ type RenderCanvas struct {
 }
 
 // RenderStyle is how a node or edge is drawn where a Style annotation says so:
-// `#RRGGBB` colours of fill, line and text, and the face, size in points and
-// weight of its text; each empty or zero when unstated.
+// `#RRGGBB` colours, a line width and the text's face, size and weight.
 type RenderStyle struct {
 	Fill     string  `json:"fill,omitempty"`
 	Line     string  `json:"line,omitempty"`
@@ -310,24 +357,14 @@ type RenderStyle struct {
 	FontSize float64 `json:"fontSize,omitzero"`
 	Bold     bool    `json:"bold,omitzero"`
 	Italic   bool    `json:"italic,omitzero"`
+	// LineWidth is the thickness of the outline, or of an edge's line, in points.
+	LineWidth float64 `json:"lineWidth,omitzero"`
 }
 
 // RenderRow is one row of a table rendering, located at the element it reports.
 type RenderRow struct {
 	Cells  []string      `json:"cells"`
 	Origin *RenderOrigin `json:"origin,omitzero"`
-}
-
-// RenderOrigin is where an element was declared: Range is the whole declaration,
-// SelectionRange the declared identifier alone, which is where a client goes.
-// Digest fingerprints the text the ranges are of; an operation naming a range
-// of another document hands it back, so a range of text since changed is
-// refused rather than misread.
-type RenderOrigin struct {
-	URI            uri.URI         `json:"uri"`
-	Range          protocol.Range  `json:"range"`
-	SelectionRange *protocol.Range `json:"selectionRange,omitempty"`
-	Digest         string          `json:"digest"`
 }
 
 // ViewsParams asks for the views a document declares.
@@ -377,14 +414,14 @@ func (s *Server) renderHandler(inner jsonrpc2.Handler) jsonrpc2.Handler {
 				return nil, err
 			}
 			return s.Views(params), nil
-		case MethodRelatedElements:
-			params, err := decodeParams[RelatedElementsParams](req)
+		case MethodDocuments:
+			return s.Documents(), nil
+		case MethodLayout:
+			params, err := decodeParams[LayoutParams](req)
 			if err != nil {
 				return nil, err
 			}
-			return s.RelatedElements(params)
-		case MethodDocuments:
-			return s.Documents(), nil
+			return s.Layout(ctx, params)
 		case MethodRenderDocument:
 			params, err := decodeParams[RenderDocumentParams](req)
 			if err != nil {
@@ -479,6 +516,10 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	roles, err := renderRoles(params.Roles)
+	if err != nil {
+		return nil, err
+	}
 	shown, err := renderShown(params.Show)
 	if err != nil {
 		return nil, err
@@ -486,10 +527,17 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if params.Depth < 0 {
 		return nil, &view.DepthError{Value: fmt.Sprint(params.Depth)}
 	}
-	artifact, err := rendering.WriteWith(form, view.Options{
-		Palette: colors, Style: style, Ports: ports, Lines: lines, Compartments: compartments, Show: shown,
+	written := view.Options{
+		Palette: colors, Style: style, Ports: ports, Lines: lines, Compartments: compartments, Roles: roles, Show: shown,
 		Links: view.Links{Template: params.LinkTemplate, Sites: snapshot.Sites()},
-	})
+	}
+	var artifact string
+	var tree view.TextLines
+	if form == view.FormText {
+		artifact, tree, err = rendering.TextTree(written)
+	} else {
+		artifact, err = rendering.WriteWith(form, written)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -497,24 +545,29 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	data := rendering.DataWith(view.Options{Ports: ports, Compartments: compartments, Show: shown})
+	options := view.Options{Ports: ports, Compartments: compartments, Roles: roles, Show: shown}
+	data := rendering.DataWith(options)
 	out := &RenderResult{
-		View:     data.View,
-		Kind:     string(data.Kind),
-		Style:    string(style),
-		Stated:   data.Stated,
-		Shown:    data.Shown,
-		Form:     string(form),
-		Artifact: artifact,
-		Nodes:    make([]RenderNode, 0, len(data.Nodes)),
-		Edges:    make([]RenderEdge, 0, len(data.Edges)),
-		Columns:  data.Columns,
-		Notices:  data.Notices,
-		Palette:  palette(data.Kind, source.KindOf(name)),
-		Version:  doc.Version,
+		View:      data.View,
+		Kind:      string(data.Kind),
+		Style:     string(style),
+		Stated:    data.Stated,
+		Direction: string(data.Direction),
+		Shown:     data.Shown,
+		Form:      string(form),
+		Artifact:  artifact,
+		Nodes:     make([]RenderNode, 0, len(data.Nodes)),
+		Edges:     make([]RenderEdge, 0, len(data.Edges)),
+		Columns:   data.Columns,
+		Notices:   slices.Concat(data.Notices, rendering.LaneNotices(options)),
+		Palette:   palette(data.Kind, source.KindOf(name)),
+		Version:   doc.Version,
 	}
 	if out.Notices == nil {
 		out.Notices = []string{}
+	}
+	if tree.End > tree.Start {
+		out.TextTree = &RenderLines{Start: tree.Start, End: tree.End}
 	}
 	if c := data.Canvas; c != nil {
 		out.Canvas = &RenderCanvas{Unit: c.Unit}
@@ -526,7 +579,8 @@ func (s *Server) Render(params *RenderParams) (*RenderResult, error) {
 	if f := data.Frame; f != nil {
 		out.Frame = &RenderFrame{Name: f.Name, Type: f.Type, Exposes: f.Exposes, Filters: f.Filters, Annotations: f.Annotations}
 	}
-	s.renderNodes(out, snapshot, data.Nodes, fills, rendering.Included)
+	declaredPortNodes(&data)
+	s.renderNodes(out, snapshot, data.Nodes, fills, rendering.Included, rendering.IncludedPastFilters)
 	s.renderEdges(out, snapshot, data.Edges)
 	for _, row := range data.Rows {
 		out.Rows = append(out.Rows, RenderRow{Cells: row.Cells, Origin: origin(row.Origin)})
@@ -557,53 +611,193 @@ func analysisNotice(name string, doc *model.Document, d diag.Diagnostic) string 
 		filepath.Base(name), at.Line+1, at.Character+1, d.Message)
 }
 
+// heldNode is a node drawn, as the members drawn in it are named through it: its symbol, the
+// name it is placed by, and the origin that name is pinned to.
+type heldNode struct {
+	sym    *symbols.Symbol
+	path   string
+	origin *RenderOrigin
+	// through is set for a node placed by another name than its declaration's.
+	through bool
+}
+
+// declaredPortNodes gives each port a node declares a node of its own under it, in place of
+// the pin the rendering draws it as, with the edges ending at the pin ending at that node. The
+// panel draws a port node on its owner's border as it draws a pin, and reaches the port's
+// declaration by the node: it is renamed, moved, deleted and placed as any other node is.
+// A mixed rendering's membership edge to the port, which no pin has, is drawn to the node.
+func declaredPortNodes(data *view.Data) {
+	declared := map[string]bool{}
+	var members []*view.PortEdge
+	// ports are the nodes of the ports each node declares, in the order it pins them.
+	ports := map[string][]portNode{}
+	for i := range data.Nodes {
+		node := &data.Nodes[i]
+		pins := node.Ports
+		node.Ports = nil
+		for _, pin := range pins {
+			if pin.Kind == "" {
+				node.Ports = append(node.Ports, pin)
+				continue
+			}
+			declared[pin.ID] = true
+			if pin.Membership != nil {
+				members = append(members, pin.Membership)
+			}
+			members = append(members, pin.Relationships...)
+			port := view.NodeData{ID: pin.ID, ElementID: pin.ElementID, Kind: pin.Kind, Name: pin.Name, NameSynthesized: pin.NameSynthesized,
+				Type: pin.Type, Parent: node.ID, Origin: pin.Origin, Geometry: pin.Geometry}
+			port.Shape = view.NodeShape(data.Kind, port)
+			ports[node.ID] = append(ports[node.ID], portNode{node: port, after: pin.AfterChild})
+		}
+	}
+	if len(declared) > 0 {
+		data.Nodes = withPortNodes(data.Nodes, ports)
+	}
+	data.Edges = withPortEdges(data.Edges, members)
+	for i := range data.Edges {
+		edge := &data.Edges[i]
+		if declared[edge.FromPort] {
+			edge.From, edge.FromPort = edge.FromPort, ""
+		}
+		if declared[edge.ToPort] {
+			edge.To, edge.ToPort = edge.ToPort, ""
+		}
+	}
+}
+
+// portNode is the node of a port its owner declares, and the child of the owner the port
+// is declared after, "" for one declared before every child.
+type portNode struct {
+	node  view.NodeData
+	after string
+}
+
+// withPortNodes is nodes, each followed by its subtree, with the nodes of the ports a node
+// declares placed among its children where each port is declared: after the child it names,
+// and before every child when it names none or one the node does not have. The rows of a
+// node's compartments stay before its children.
+func withPortNodes(nodes []view.NodeData, ports map[string][]portNode) []view.NodeData {
+	ids := map[string]bool{}
+	for _, node := range nodes {
+		ids[node.ID] = true
+	}
+	children := map[string][]int{}
+	var roots []int
+	for i, node := range nodes {
+		if node.Parent != "" && ids[node.Parent] {
+			children[node.Parent] = append(children[node.Parent], i)
+		} else {
+			roots = append(roots, i)
+		}
+	}
+	out := make([]view.NodeData, 0, len(nodes)+len(ports))
+	var emit func(i int)
+	emit = func(i int) {
+		node := nodes[i]
+		out = append(out, node)
+		own, drawn := ports[node.ID], map[string]bool{}
+		for _, child := range children[node.ID] {
+			if nodes[child].Compartment != "" {
+				out = append(out, nodes[child])
+			} else {
+				drawn[nodes[child].ID] = true
+			}
+		}
+		for _, port := range own {
+			if !drawn[port.after] {
+				out = append(out, port.node)
+			}
+		}
+		for _, child := range children[node.ID] {
+			if nodes[child].Compartment != "" {
+				continue
+			}
+			emit(child)
+			for _, port := range own {
+				if port.after == nodes[child].ID {
+					out = append(out, port.node)
+				}
+			}
+		}
+	}
+	for _, root := range roots {
+		emit(root)
+	}
+	return out
+}
+
+// withPortEdges is edges with the edges of the ports nodes declare, members, each placed
+// where the rendering orders it: after the edge it follows, one of edges or of members, and
+// first when no edge comes before it. One whose edge is not among them comes last.
+func withPortEdges(edges []view.EdgeData, members []*view.PortEdge) []view.EdgeData {
+	if len(members) == 0 {
+		return edges
+	}
+	out := make([]view.EdgeData, 0, len(edges)+len(members))
+	placed := make([]bool, len(members))
+	// follow appends the memberships that come after edge, and those after each of them.
+	var follow func(edge view.EdgeData)
+	follow = func(edge view.EdgeData) {
+		out = append(out, edge)
+		for i, member := range members {
+			if !placed[i] && member.Follows(edge) {
+				placed[i] = true
+				follow(member.Edge)
+			}
+		}
+	}
+	for i, member := range members {
+		if member.After == nil {
+			placed[i] = true
+			follow(member.Edge)
+		}
+	}
+	for _, edge := range edges {
+		follow(edge)
+	}
+	for i, member := range members {
+		if !placed[i] {
+			out = append(out, member.Edge)
+		}
+	}
+	return out
+}
+
 // renderNodes converts the rendering's nodes into out, each coloured as fills
 // says; a node the document declares confines the palette to its notation and
 // is admitted once all are known.
-func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes []view.NodeData, fills map[string]view.Fill, included []view.Origin) {
+func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes []view.NodeData, fills map[string]view.Fill, included, pastFilters []view.Origin) {
+	holders := map[string]heldNode{}
 	name := snapshot.Rendered.Name
 	var declared []declaredNode
 	for _, node := range nodes {
-		n := RenderNode{
-			ID:              node.ID,
-			Kind:            node.Kind,
-			Name:            node.Name,
-			NameSynthesized: node.NameSynthesized,
-			Inherited:       node.Inherited,
-			Type:            node.Type,
-			Parallel:        node.Parallel,
-			Detail:          node.Detail,
-			Text:            view.DisplayText(node.Text),
-			Arrow:           node.Arrow,
-			Parent:          node.Parent,
-			Compartment:     node.Compartment,
-			Fill:            fills[node.ID].Fill,
-			Border:          fills[node.ID].Border,
-			Style:           wireStyle(node.Style),
-			Verdict:         node.Verdict,
-			Included:        node.Parent == "" && slices.Contains(included, node.Origin),
-		}
-		for _, port := range node.Ports {
-			n.Ports = append(n.Ports, RenderPort{
-				ID: port.ID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
-			})
-		}
-		if node.Style != nil {
-			if node.Style.Fill != "" {
-				n.Fill = node.Style.Fill
-			}
-			if node.Style.Line != "" {
-				n.Border = node.Style.Line
-			}
-		}
+		n := renderNode(node, fills[node.ID], included, pastFilters)
 		declaring := s.declaring(snapshot, node.Origin)
 		n.Origin = s.originOf(declaring, node.Origin)
 		if sym := nodeSymbol(s.targetable(snapshot, declaring), node.Origin); sym != nil {
 			if owners, ok := nodeOwners(sym); ok {
 				n.FQN = notationName(sym)
 				n.Notation = sym.Notation()
+				n.Visibility = renderVisibility(sym.Visibility)
 				n.Owners = owners
 				n.DeclaredHere = declaring.Name == name
+				n.PlacedAs = s.placedAs(snapshot, node.InheritedBy, sym)
+				held := holders[node.Parent]
+				if n.PlacedAs == nil && !node.DrawnForPerformer() && held.sym != nil && sym.Owner() != nil &&
+					(held.through || !held.sym.Kind.IsDefinition() && sym.Owner().Decl != held.sym.Decl) {
+					// A member drawn in a usage inheriting it, or in one placed so, is that usage's, not every usage's.
+					n.PlacedAs = &RenderMember{Target: held.path + "::" + source.QualifiedNameOf([]string{sym.Name}), Origin: held.origin}
+				}
+				switch {
+				case node.DrawnForPerformer():
+					// A performer is no owner of what its lane holds: that is named through what holds the lane.
+					holders[node.ID] = held
+				case n.PlacedAs != nil:
+					holders[node.ID] = heldNode{sym: sym, path: n.PlacedAs.Target, origin: n.PlacedAs.Origin, through: true}
+				default:
+					holders[node.ID] = heldNode{sym: sym, path: n.FQN, origin: n.Origin}
+				}
 				if out.Palette != nil && n.DeclaredHere {
 					out.Palette.confine(n.Notation)
 					declared = append(declared, declaredNode{node.ID, sym.Decl})
@@ -613,17 +807,6 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 				n.Declaration = &decl
 			}
 		}
-		if g := node.Geometry; g != nil {
-			n.Collapsed = g.Collapsed
-		}
-		if g := node.Geometry; g != nil && !g.Unplaced {
-			x, y := g.X, g.Y
-			n.X, n.Y = &x, &y
-			if g.HasSize {
-				w, h := g.Width, g.Height
-				n.Width, n.Height = &w, &h
-			}
-		}
 		out.Nodes = append(out.Nodes, n)
 	}
 	for _, d := range declared {
@@ -631,12 +814,65 @@ func (s *Server) renderNodes(out *RenderResult, snapshot *model.Snapshot, nodes 
 	}
 }
 
+// renderNode converts what a node carries of itself: its text, colours, ports and geometry.
+func renderNode(node view.NodeData, fill view.Fill, included, pastFilters []view.Origin) RenderNode {
+	n := RenderNode{
+		ID:              node.ID,
+		ElementID:       node.ElementID,
+		Kind:            node.Kind,
+		Name:            node.Name,
+		NameSynthesized: node.NameSynthesized,
+		Inherited:       node.Inherited,
+		Type:            node.Type,
+		Parallel:        node.Parallel,
+		Detail:          node.Detail,
+		Text:            view.DisplayText(node.Text),
+		Arrow:           node.Arrow,
+		Parent:          node.Parent,
+		Compartment:     node.Compartment,
+		Shape:           string(node.Shape),
+		Fill:            fill.Fill,
+		Border:          fill.Border,
+		Style:           wireStyle(node.Style),
+		Verdict:         node.Verdict,
+		Fitted:          node.Fitted,
+		Rank:            node.Rank,
+		Included:        node.Parent == "" && slices.Contains(included, node.Origin) || slices.Contains(pastFilters, node.Origin),
+	}
+	for _, port := range node.Ports {
+		n.Ports = append(n.Ports, RenderPort{
+			ID: port.ID, ElementID: port.ElementID, Name: port.Name, Type: port.Type, Direction: port.Direction.String(), Inherited: port.Inherited,
+		})
+	}
+	if node.Style != nil {
+		if node.Style.Fill != "" {
+			n.Fill = node.Style.Fill
+		}
+		if node.Style.Line != "" {
+			n.Border = node.Style.Line
+		}
+	}
+	if g := node.Geometry; g != nil {
+		n.Collapsed = g.Collapsed
+		n.KeywordHidden = g.Hidden.Keyword
+	}
+	if g := node.Geometry; g != nil && !g.Unplaced {
+		x, y := g.X, g.Y
+		n.X, n.Y = &x, &y
+		if g.HasSize {
+			w, h := g.Width, g.Height
+			n.Width, n.Height = &w, &h
+		}
+	}
+	return n
+}
+
 // renderEdges converts the rendering's edges into out, each with its route and
 // the FQN or declaration range of the element it comes from.
 func (s *Server) renderEdges(out *RenderResult, snapshot *model.Snapshot, edges []view.EdgeData) {
 	for _, edge := range edges {
 		e := RenderEdge{
-			From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort,
+			From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort, ElementID: edge.ElementID,
 			Label: edge.Text(), Kind: edge.Kind.String(), Style: wireStyle(edge.Style),
 		}
 		declaring := s.declaring(snapshot, edge.Origin)
@@ -644,6 +880,7 @@ func (s *Server) renderEdges(out *RenderResult, snapshot *model.Snapshot, edges 
 		if sym := nodeSymbol(s.targetable(snapshot, declaring), edge.Origin); sym != nil {
 			if _, ok := nodeOwners(sym); ok {
 				e.FQN = notationName(sym)
+				e.PlacedAs = s.placedAs(snapshot, edge.InheritedBy, sym)
 			} else {
 				decl := positionsOf(declaring).rangeOf(sym.DeclSpan)
 				e.Declaration = &decl
@@ -707,6 +944,16 @@ func renderPorts(asked string) (view.Ports, error) {
 	return ports, nil
 }
 
+// renderRoles is the role drawing a request names, the default when it names
+// none, and an error listing the drawings when it names something else.
+func renderRoles(asked string) (view.Roles, error) {
+	roles, ok := view.ParseRoles(asked)
+	if !ok {
+		return "", &view.UnknownRolesError{Name: asked}
+	}
+	return roles, nil
+}
+
 // renderCompartments is the compartment folding a request names, the default
 // when it names none, and an error listing the foldings when it names something else.
 func renderCompartments(asked string) (view.Compartments, error) {
@@ -738,23 +985,28 @@ func wireStyle(style *view.Style) *RenderStyle {
 	if style == nil {
 		return nil
 	}
-	return &RenderStyle{Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic}
+	return &RenderStyle{Fill: style.Fill, Line: style.Line, LineWidth: style.LineWidth, Text: style.Text, Font: style.Font, FontSize: style.FontSize, Bold: style.Bold, Italic: style.Italic}
+}
+
+// placedAs names a node or edge drawn for the owner at inheritedBy as that owner's member
+// sym, nil for one of its declaring owner's or an owner no operation may target by name.
+func (s *Server) placedAs(snapshot *model.Snapshot, inheritedBy view.Origin, sym *symbols.Symbol) *RenderMember {
+	declaring := s.targetable(snapshot, s.declaring(snapshot, inheritedBy))
+	owner := nodeSymbol(declaring, inheritedBy)
+	if owner == nil {
+		return nil
+	}
+	if _, ok := nodeOwners(owner); !ok {
+		return nil
+	}
+	return &RenderMember{Target: notationName(owner) + "::" + source.QualifiedNameOf([]string{sym.Name}),
+		Origin: s.originOf(declaring, inheritedBy)}
 }
 
 // declaring is the document an origin is located in, as the rendering read it:
 // the snapshot's document of that name, else the bundled library file of that
 // name, which is never rewritten; nil for an origin with no locatable
 // declaration or in a document the session does not hold.
-func (s *Server) declaring(snapshot *model.Snapshot, o view.Origin) *model.Document {
-	if !o.Located() {
-		return nil
-	}
-	if doc := snapshot.Document(o.Doc); doc != nil {
-		return doc
-	}
-	return s.ws.LibraryDocument(o.Doc)
-}
-
 // targetable is declaring when the client may target its declarations: not a
 // bundled library file, and not another document than the rendered one for a
 // client that would place its declarations by name alone, unpinned.
@@ -766,27 +1018,6 @@ func (s *Server) targetable(snapshot *model.Snapshot, declaring *model.Document)
 		return nil
 	}
 	return declaring
-}
-
-// originIn is a core origin as a client navigates to it, placed in the text of
-// the document declaring it as the rendering read it.
-func (s *Server) originIn(snapshot *model.Snapshot, o view.Origin) *RenderOrigin {
-	return s.originOf(s.declaring(snapshot, o), o)
-}
-
-// originOf places o in doc, the document declaring it; a standard library
-// declaration is located in its sysml-stdlib document. Nil for no document.
-func (s *Server) originOf(doc *model.Document, o view.Origin) *RenderOrigin {
-	if doc == nil {
-		return nil
-	}
-	pos := positionsOf(doc)
-	out := &RenderOrigin{URI: s.documentURI(o.Doc), Range: pos.rangeOf(o.Span), Digest: doc.Digest()}
-	if o.Name.Len > 0 {
-		name := pos.rangeOf(o.Name)
-		out.SelectionRange = &name
-	}
-	return out
 }
 
 // queueRenderChanged tells the client the renderings of a document are stale,

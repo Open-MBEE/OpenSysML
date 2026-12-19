@@ -56,6 +56,7 @@ func pathTexts(resp *pb.InstancePathsResponse) []string {
 // the holder, the feature, its index within a multi-valued one and the path
 // from the root, in the documented order.
 func TestInstantiate_InstancesSayHowTheyWereReached(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	_, resp := parseAndInstantiate(t, srv, instancePathsModel, "Fuel::vehicle")
 	if resp.Instance.ReachedBy != nil {
@@ -88,6 +89,7 @@ func TestInstantiate_InstancesSayHowTheyWereReached(t *testing.T) {
 // InstancePaths lists every path to an object from every root the population
 // holds, by id or by path; the root is reached by the empty path alone.
 func TestInstancePaths_ListsEveryAlias(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash, resp := parseAndInstantiate(t, srv, instancePathsModel, "Fuel::vehicle")
 	var port int64
@@ -137,6 +139,7 @@ func TestInstancePaths_ListsEveryAlias(t *testing.T) {
 // A second root reaches an object by its own paths too, listed after the
 // first root's in id order.
 func TestInstancePaths_ListsEveryRoot(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash, resp := parseAndInstantiate(t, srv, instancePathsModel, "Fuel::vehicle")
 	if again, err := srv.Instantiate(context.Background(), &pb.InstantiateRequest{ModelHash: hash, SymbolId: "Fuel::vehicle"}); err != nil || again.Error != "" {
@@ -156,6 +159,7 @@ func TestInstancePaths_ListsEveryRoot(t *testing.T) {
 // answer truncated, never longer; one that reaches the object no more leaves
 // a full answer complete.
 func TestInstancePaths_OneLimitOverEveryRoot(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash, resp := parseAndInstantiate(t, srv, instancePathsModel, "Fuel::vehicle")
 	cached, _ := srv.cache.Get(hash)
@@ -170,17 +174,17 @@ func TestInstancePaths_OneLimitOverEveryRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 	depth := protoconv.DefaultGraphBounds().Depth
-	if paths, truncated := pathsFromRoots(held.rt, []*runtime.Instance{root}, port, depth, 3); len(paths) != 3 || truncated {
+	if paths, truncated, _ := pathsFromRoots(context.Background(), held.rt, []*runtime.Instance{root}, port, depth, 3); len(paths) != 3 || truncated {
 		t.Errorf("three allowed from one root: %d paths, truncated %v", len(paths), truncated)
 	}
-	if paths, truncated := pathsFromRoots(held.rt, []*runtime.Instance{root, root}, port, depth, 3); len(paths) != 3 || !truncated {
+	if paths, truncated, _ := pathsFromRoots(context.Background(), held.rt, []*runtime.Instance{root, root}, port, depth, 3); len(paths) != 3 || !truncated {
 		t.Errorf("three allowed from two roots: %d paths, truncated %v", len(paths), truncated)
 	}
 	wheel, _, err := held.resolve("object", &pb.DocumentObject{Path: "Fuel::vehicle.wheels[1]"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if paths, truncated := pathsFromRoots(held.rt, []*runtime.Instance{root, wheel}, port, depth, 3); len(paths) != 3 || truncated {
+	if paths, truncated, _ := pathsFromRoots(context.Background(), held.rt, []*runtime.Instance{root, wheel}, port, depth, 3); len(paths) != 3 || truncated {
 		t.Errorf("a root past the limit that reaches the object no more: %d paths, truncated %v", len(paths), truncated)
 	}
 }
@@ -188,6 +192,7 @@ func TestInstancePaths_OneLimitOverEveryRoot(t *testing.T) {
 // An object nothing names is not found, an empty request is invalid, and a
 // service without the capability refuses the call.
 func TestInstancePaths_Errors(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash, _ := parseAndInstantiate(t, srv, instancePathsModel, "Fuel::vehicle")
 	_, err := srv.InstancePaths(context.Background(), &pb.InstancePathsRequest{ModelHash: hash, Object: &pb.DocumentObject{InstanceId: 999}})

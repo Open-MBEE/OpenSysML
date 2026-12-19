@@ -55,6 +55,7 @@ func roundTripsExactly(t *testing.T, src string) []byte {
 }
 
 func TestAnnotatedIDRoundTrips(t *testing.T) {
+	t.Parallel()
 	turtle := roundTripsExactly(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; branch = "main"; org = "acme"; }
 	part def Vehicle {
@@ -85,6 +86,7 @@ func TestAnnotatedIDRoundTrips(t *testing.T) {
 }
 
 func TestDerivedIDRoundTrips(t *testing.T) {
+	t.Parallel()
 	turtle := roundTripsExactly(t, `package P {
 	part def Vehicle;
 }
@@ -99,6 +101,7 @@ func TestDerivedIDRoundTrips(t *testing.T) {
 }
 
 func TestQuotedIdentityNameEscapesRoundTrip(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	part def 'a\'::b' {
 		part x;
@@ -212,6 +215,7 @@ func TestQuotedIdentityNameEscapesRoundTrip(t *testing.T) {
 // the annotation equals the current encoding, and dropping it would turn the
 // next rename into a delete plus create.
 func TestExplicitIDEqualToDerivedIDSurvives(t *testing.T) {
+	t.Parallel()
 	turtle := roundTripsExactly(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; }
 	part def Vehicle {
@@ -227,6 +231,7 @@ func TestExplicitIDEqualToDerivedIDSurvives(t *testing.T) {
 // TestRenameCorrelatesByID renames an annotated element between round trips:
 // both graphs must address it by the same subject IRI.
 func TestRenameCorrelatesByID(t *testing.T) {
+	t.Parallel()
 	before := idTurtle(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; }
 	part def Vehicle {
@@ -254,6 +259,7 @@ func TestRenameCorrelatesByID(t *testing.T) {
 // ids this mapping derives for memberships and expression nodes: suffix
 // parsing would misclassify them, rdf:type must not.
 func TestAdversarialIDsClassifyByType(t *testing.T) {
+	t.Parallel()
 	roundTripsExactly(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; }
 	part def A {
@@ -269,6 +275,7 @@ func TestAdversarialIDsClassifyByType(t *testing.T) {
 // TestOldGraphStillReads strips the identity triples this change added: a
 // graph from before it must read exactly as it did.
 func TestOldGraphStillReads(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     part def Vehicle;
     part v : Vehicle;
@@ -286,6 +293,7 @@ func TestOldGraphStillReads(t *testing.T) {
 }
 
 func TestDanglingIDReferenceIsReported(t *testing.T) {
+	t.Parallel()
 	turtle := `@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix sysml: <https://www.omg.org/spec/SysML#> .
 @prefix elmt: <urn:sysmlv2:element:> .
@@ -309,6 +317,7 @@ elmt:P
 // each scope's elements are qualified by its provenance, so ids repeated
 // across scopes stay distinct subjects.
 func TestMixedScopeQualifiesIRIs(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; org = "acme"; }
 	part def A {
@@ -340,6 +349,7 @@ package Q {
 // document with one id: their IRIs coincide, and merging two elements into
 // one subject must be refused rather than silent.
 func TestMixedScopeCollisionIsRefused(t *testing.T) {
+	t.Parallel()
 	_, err := convert.Convert("m.sysml", []byte(`package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; branch = "a"; }
 	part def A {
@@ -367,6 +377,7 @@ package R {
 // TestExpressionNodesInheritAnnotatedID checks that a value expression under
 // an annotated element derives its node ids from the annotated id.
 func TestExpressionNodesInheritAnnotatedID(t *testing.T) {
+	t.Parallel()
 	turtle := roundTripsExactly(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; }
 	part def A {
@@ -389,6 +400,7 @@ func TestExpressionNodesInheritAnnotatedID(t *testing.T) {
 // TestUnevaluatedElementIDIsRefused rejects an annotation whose id the graph
 // could not carry back, rather than silently dropping it.
 func TestUnevaluatedElementIDIsRefused(t *testing.T) {
+	t.Parallel()
 	_, err := convert.Convert("m.sysml", []byte(`package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; }
 	attribute origin = "el-";
@@ -408,6 +420,7 @@ func TestUnevaluatedElementIDIsRefused(t *testing.T) {
 // TestScopedGraphReadsBack reads a mixed-scope graph back to notation: the
 // references resolve by id even though the IRIs carry scope qualifiers.
 func TestScopedGraphReadsBack(t *testing.T) {
+	t.Parallel()
 	roundTripsExactly(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; org = "acme"; }
 	part def A {
@@ -428,6 +441,7 @@ package Q {
 // graph states an id differing from the name's encoding but omits declaredId,
 // as a foreign writer may.
 func TestElementIDDiffersWithoutDeclaredID(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; }
 	part def A {
@@ -446,6 +460,7 @@ func TestElementIDDiffersWithoutDeclaredID(t *testing.T) {
 // Real's owning membership — keeps it as an annotation: the id is the norm's
 // only on the library element it names.
 func TestUserElementWithLibraryIDKeepsItWithoutDeclaredID(t *testing.T) {
+	t.Parallel()
 	for _, id := range []string{
 		"14c0aa22-5489-59b5-b438-ded26e83ba31", // ScalarValues::Real
 		"ab72a695-5fe9-58a3-9d48-9e9a8711862d", // ScalarValues::Real's owning membership
@@ -468,6 +483,7 @@ func TestUserElementWithLibraryIDKeepsItWithoutDeclaredID(t *testing.T) {
 // graph whose reference IRIs match only by element id, not byte-for-byte by
 // IRI, still resolves.
 func TestQualifiedNameKeyedGraphStillLinks(t *testing.T) {
+	t.Parallel()
 	turtle := `@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix sysml: <https://www.omg.org/spec/SysML#> .
 
@@ -496,6 +512,7 @@ func TestQualifiedNameKeyedGraphStillLinks(t *testing.T) {
 // annotated identity survives export: the table names it by symbol while the
 // encoder positions it, and the two must still join.
 func TestUnnamedElementKeepsAnnotatedID(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; }
 	part def A;
@@ -528,6 +545,7 @@ func TestUnnamedElementKeepsAnnotatedID(t *testing.T) {
 // TestAnnotatedUnnamedSuccessionEndRoundTrips checks the positional source of a state body's `then` (a TransitionUsage)
 // bound to an unnamed annotated member points at the member's declared identity, so the link does not dangle when read back.
 func TestAnnotatedUnnamedSuccessionEndRoundTrips(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; }
 	state def S;
@@ -552,11 +570,10 @@ func TestAnnotatedUnnamedSuccessionEndRoundTrips(t *testing.T) {
 	}
 }
 
-// TestAboutFormElementIDRoundTrips checks an `about`-form ElementId is
-// consumed into identity like an inline one: the target's subject carries the
-// declared id, and the notation built from the graph alone has the annotation
-// inline, while the source text keeps the form it was written in.
+// TestAboutFormElementIDRoundTrips checks an `about`-form ElementId is consumed into identity like an inline one, and
+// that the notation built from the graph alone states it `about` the element again, which keeps no body.
 func TestAboutFormElementIDRoundTrips(t *testing.T) {
+	t.Parallel()
 	src := `package P {
     @IdentityMetadata::ProjectRef { projectId = "proj-1"; }
     part def A;
@@ -575,21 +592,22 @@ func TestAboutFormElementIDRoundTrips(t *testing.T) {
 	if back := toNotation(t, turtle); back != src {
 		t.Errorf("the about-form annotation did not come back as written:\n%s", back)
 	}
-	back := toNotation(t, withoutTriples(t, turtle, "sysx:sourceText"))
-	if !strings.Contains(back, `@IdentityMetadata::ElementId { id = "stable-a"; }`) {
-		t.Errorf("about-form id was not re-materialized:\n%s", back)
+	structural := func(turtle []byte) []byte {
+		return withoutTriples(t, withoutTriples(t, turtle, "sysx:sourceText"), "sysx:sourceTail")
 	}
-	if strings.Contains(back, "about") {
-		t.Errorf("consumed about-form annotation leaked back into the notation:\n%s", back)
+	back := toNotation(t, structural(turtle))
+	for _, want := range []string{"part def A;\n", `metadata : IdentityMetadata::ElementId about A { id = "stable-a"; }`} {
+		if !strings.Contains(back, want) {
+			t.Errorf("the notation written from the graph does not hold %q:\n%s", want, back)
+		}
 	}
-	// Inlining the annotation gives the element a body, so the notation —
-	// not the first graph — is the fixed point the second hop must reach.
+	// The element keeps the body it was declared with, none, so the second hop gives the first graph.
 	second, err := convert.Convert("m.sysml", []byte(back), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("second hop to turtle: %v", err)
 	}
-	if again := toNotation(t, second); again != back {
-		t.Errorf("second hop is not idempotent:\n--- first ---\n%s--- second ---\n%s", back, again)
+	if got, want := string(structural(second)), string(structural(turtle)); got != want {
+		t.Errorf("the graph of the notation written back differs:\n%s", linesOnlyIn(want, got))
 	}
 }
 
@@ -597,6 +615,7 @@ func TestAboutFormElementIDRoundTrips(t *testing.T) {
 // membership id minted for another element: both live in the element
 // namespace, and merging them would corrupt the graph.
 func TestDeclaredIDCollidingWithMembershipIsRefused(t *testing.T) {
+	t.Parallel()
 	_, err := convert.Convert("m.sysml", []byte(`package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; }
 	part def A {
@@ -619,6 +638,7 @@ func TestDeclaredIDCollidingWithMembershipIsRefused(t *testing.T) {
 // another element's expression-node id: expression nodes live in their own
 // namespace, so both round-trip without merging.
 func TestDeclaredIDLikeExpressionNodeStaysDisjoint(t *testing.T) {
+	t.Parallel()
 	turtle := roundTripsExactly(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; }
 	attribute a = 1 {
@@ -645,6 +665,7 @@ func TestDeclaredIDLikeExpressionNodeStaysDisjoint(t *testing.T) {
 // foreign-looking id produces still separates the element from the membership
 // minted for it.
 func TestMembershipIDsAreDisjointFromAdversarialElements(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, `package P {
 	@IdentityMetadata::ProjectRef { projectId = "proj-1"; }
 	part def A {
@@ -749,6 +770,7 @@ func TestLibraryElementsCarryNormativeIDs(t *testing.T) {
 // in a graph without source text: here a graph of that shape whose transition
 // carries the id the library file gives it.
 func TestBehavioralLibraryMemberKeepsNormativeIDWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	const qname = "Actions::AcceptAction::aState::aTransition"
 	want := identity.ElementID(identity.SysML, qname)
 	turtle := idTurtle(t, `package Actions {
@@ -779,6 +801,7 @@ func TestBehavioralLibraryMemberKeepsNormativeIDWithoutSourceText(t *testing.T) 
 // with no body of its own to hold the annotation is refused rather than written
 // under a new id.
 func TestBehavioralDeclaredIDsWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, `package P {
 	state def S {
 		state a;
@@ -858,6 +881,7 @@ func elementIDs(t *testing.T, turtle []byte) map[string]string {
 // is: by its effective name, which the encoder writes a member named by its
 // naming feature under too, never by a position.
 func TestNormativeSubjectNamesTheLibraryElementExactly(t *testing.T) {
+	t.Parallel()
 	const (
 		realID         = "14c0aa22-5489-59b5-b438-ded26e83ba31" // ScalarValues::Real
 		realMembership = "ab72a695-5fe9-58a3-9d48-9e9a8711862d"
@@ -901,6 +925,7 @@ func TestNormativeSubjectNamesTheLibraryElementExactly(t *testing.T) {
 // redefines is catalogued under that name (KerML 8.3.3.3), so no positional id
 // is it; another position, another owner's member or a named element is not it.
 func TestNormativeSubjectPlacesAnonymousLibraryMembers(t *testing.T) {
+	t.Parallel()
 	base := libs.SharedBase()
 	catalog := identity.LibraryCatalogWithOpenSysML(base)
 	part, _ := catalog.ElementNamed("Parts::Part")
@@ -1062,6 +1087,7 @@ func TestLibraryCopiesConvertAsTheLibrary(t *testing.T) {
 // element stating a catalogued uuid under another qualified name keeps that
 // declared id while its members' ids stay its own.
 func TestUserPackagesUnderLibraryNamesKeepTheirOwnIdentity(t *testing.T) {
+	t.Parallel()
 	turtle := idTurtle(t, "package Actions {\n\tpart def X;\n}\n")
 	text := string(turtle)
 	for _, want := range []string{

@@ -31,6 +31,7 @@ const transitionSuccessionModel = `package T {
 `
 
 func TestTransitionOwnsItsSuccession(t *testing.T) {
+	t.Parallel()
 	turtle, back := graphOnlyRoundTrip(t, "t.sysml", []byte(transitionSuccessionModel))
 	graph := string(turtle)
 	for _, want := range []string{
@@ -83,6 +84,7 @@ func TestTransitionOwnsItsSuccession(t *testing.T) {
 // TransitionUsage): the ownedRelationship list states it in that order, after
 // the FeatureChainMember naming the source and the EmptyParameterMember.
 func TestTransitionSuccessionFollowsEffectAndPrecedesBody(t *testing.T) {
+	t.Parallel()
 	src := `package T {
     attribute g : Boolean;
     state def S {
@@ -112,6 +114,7 @@ func TestTransitionSuccessionFollowsEffectAndPrecedesBody(t *testing.T) {
 // A transition body's bare `ref;` is a written member with a positional address, not the
 // transitionLink the conversion mints, so the import keeps it.
 func TestTransitionBodyBareReferenceSurvivesBesideTheTransitionLink(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    state def S {\n        state a;\n        state b;\n        transition t first a then b {\n            ref;\n        }\n    }\n}\n"
 	turtle, back := graphOnlyRoundTrip(t, "t.sysml", []byte(src))
 	if !strings.Contains(string(turtle), "elmt:P__S__t_transitionlink_om") {
@@ -169,6 +172,7 @@ func TestTransitionBodyBareReferenceSurvivesBesideTheTransitionLink(t *testing.T
 // A succession whose target disagrees with the transition's sysml:target is no
 // restatement of the head: the conversion refuses it rather than dropping one.
 func TestTransitionSuccessionDisagreementIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("t.sysml", []byte(transitionSuccessionModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -197,6 +201,7 @@ func TestTransitionSuccessionDisagreementIsRefused(t *testing.T) {
 // chained source or target is an owned feature chain (FeatureChainMember
 // :1111-1116, OwnedReferenceSubsetting :463-466), not the feature it reaches.
 func TestTransitionOwnsItsSourceParameterAndChainedEnds(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    item def Sig;\n    state def S {\n        entry;\n        then a;\n        state a;\n        state b {\n            entry;\n            then c;\n            state c;\n        }\n" +
 		"        transition t first a then b.c;\n        transition u first a accept Sig then b;\n        transition v first b.c then a;\n    }\n}\n"
 	if diagnostics := diagnosticMessages("m.sysml", []byte(src)); len(diagnostics) > 0 {
@@ -330,6 +335,7 @@ func TestTransitionOwnsItsSourceParameterAndChainedEnds(t *testing.T) {
 // FeatureChaining elements, reaches the same features. (A transition with a
 // trigger does not yet read from the element form.)
 func TestTransitionStructureAloneReadsBack(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    state def S {\n        state a;\n        state b {\n            state c;\n        }\n" +
 		"        transition t first a then b.c;\n        transition v first b.c then a;\n        transition w first a then b;\n    }\n}\n"
 	doc, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
@@ -410,6 +416,7 @@ func TestTransitionStructureAloneReadsBack(t *testing.T) {
 // against `a2.c`, both `T::c`) is refused, not written in its place. The head's
 // own chain, or the feature it reaches, agrees.
 func TestTransitionChainEndpointsCompareByTheirLinks(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    state def T {\n        state c;\n    }\n    state def S {\n        state a1 : T;\n        state a2 : T;\n        state b;\n" +
 		"        transition v first a1.c then b;\n        transition w first a2.c then b;\n        transition x first b then a1.c;\n        transition y first b then a2.c;\n    }\n}\n"
 	if diagnostics := diagnosticMessages("m.sysml", []byte(src)); len(diagnostics) > 0 {

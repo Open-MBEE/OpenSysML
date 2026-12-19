@@ -1,6 +1,7 @@
 package lsp
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 // A project's lib/ is not scanned as the workspace's own files; what it holds
 // reaches the index only through the project's usages (walkWorkspace).
 func TestWalkFolderPassesOverTheProjectLibraryDirectory(t *testing.T) {
+	t.Parallel()
 	folder := t.TempDir()
 	files := map[string]string{
 		".project.json":                      `{"name": "demo", "publisher": "example", "version": "0.1.0", "usage": [{"resource": "pkg:registry/acme/gears@1.0.0"}]}`,
@@ -29,7 +31,7 @@ func TestWalkFolderPassesOverTheProjectLibraryDirectory(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	paths, _ := walkFolder(folder, -1, nil)
+	paths, _ := walkFolder(context.Background(), folder, -1, nil)
 	var got []string
 	for _, p := range paths {
 		rel, _ := filepath.Rel(folder, p)

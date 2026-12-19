@@ -39,6 +39,9 @@ type ActionExecutor struct {
 	// declared is the usage whose body action states, when it states another's: its
 	// members value the parameters they redefine. Nil for an action performing its own body.
 	declared *symbols.Symbol
+	// asserted are the constraints the action asserts of its performance, once listed.
+	asserted      []Asserted
+	assertedKnown bool
 	// tool is the ToolExecution annotating performed, whose tool performs the action in
 	// place of its body; nil for an action performed by its body.
 	tool *toolExecution
@@ -101,6 +104,9 @@ type ActionExecutor struct {
 	// moved is set once a token acted — a failed step included — or the body wrote a
 	// feature, and cleared when the start that attached the execution to its object settles.
 	moved bool
+	// failure is the binding conflict a move left or what the run's last step failed
+	// on: the run has failed and stays so.
+	failure error
 	// awaiting is the subflow whose parked tokens a run waits on the clock for,
 	// nil for the action's own.
 	awaiting *actionFrame
@@ -495,11 +501,45 @@ func (e *ActionExecutor) holdVisible(held map[*symbols.Symbol]bool, attr lower.A
 // Returns an error if a deadlock unrelated to accepts is detected (no progress
 // made and nothing is waiting for a message).
 func (e *ActionExecutor) Step() error {
+	if e.state == StateRunning || e.state == StateWaiting || e.state == StateSuspended {
+		if err := assertedViolation(e); err != nil {
+			e.endPausedBodies()
+			return err
+		}
+	}
+	if err := e.step(); err != nil {
+		return e.failedEnding(err)
+	}
+	if err := assertedViolation(e); err != nil {
+		e.endPausedBodies()
+		return e.failedEnding(err)
+	}
+	return nil
+}
+
+// failedEnding keeps err as the run's failure where the step it failed ended the run,
+// which no later step would otherwise judge again.
+func (e *ActionExecutor) failedEnding(err error) error {
+	if e.state.Ended() && e.failure == nil {
+		e.failure = err
+	}
+	return err
+}
+
+// Failure is what the run failed on for good, nil while it has not.
+func (e *ActionExecutor) Failure() error { return e.failure }
+
+// step is Step less the constraints the action asserts, which a check judges as properties.
+func (e *ActionExecutor) step() error {
 	defer e.ctx.beginExecutorRun(&e.driven)()
 	defer e.ctx.performingNode(e.performedAt.Node(), e.performedParams())()
 
 	if e.released {
 		return fmt.Errorf("%w: its run ended when it was let go of", ErrExecutorReleased)
+	}
+
+	if e.failure != nil {
+		return e.failure
 	}
 
 	if e.state.Ended() {
@@ -855,6 +895,10 @@ func (e *ActionExecutor) runSteps(atCurrentTime, single bool) error {
 		return fmt.Errorf("%w: its run ended when it was let go of", ErrExecutorReleased)
 	}
 
+	if e.failure != nil {
+		return e.failure
+	}
+
 	if !e.held {
 		e.steps = 0
 	}
@@ -1062,9 +1106,8 @@ func (e *ActionExecutor) changeWaitHoldsIn(perf *actionFrame, seen map[waitTarge
 			continue
 		}
 		if token.Wait != nil && !token.Wait.Timed && token.Wait.Trigger != "" {
-			usage, ok := token.Node().(*ast.Usage)
-			if ok {
-				accept, ok := e.graphOf(token.frame).Accepts[usage]
+			if _, ok := token.Node().(*ast.Usage); ok {
+				accept, ok := e.graphOf(token.frame).AcceptOf(token.Location.ID)
 				if _, isChange := accept.Trigger.(*ast.ChangeEvent); ok && isChange {
 					if holds, err := e.triggerHolds(token, accept); err != nil || holds {
 						return true
@@ -1251,7 +1294,7 @@ func (e *ActionExecutor) parkedAcceptTakes(perf *actionFrame, takes func(token T
 		if !ok {
 			continue
 		}
-		accept, isAccept := e.graphOf(token.frame).Accepts[usage]
+		accept, isAccept := e.graphOf(token.frame).AcceptOf(token.Location.ID)
 		if !isAccept || accept.Trigger != nil {
 			continue
 		}
@@ -1454,8 +1497,9 @@ func actionNodeNames(node ast.Node) []string {
 // the block flows their bodies state. Anonymous nodes are omitted; a debugger
 // uses it to check that a breakpoint names a node that exists.
 func (e *ActionExecutor) NodeNames() []string {
-	names := make([]string, 0, len(e.graph.Nodes))
-	for _, node := range e.graph.Nodes {
+	names := make([]string, 0, len(e.graph.NodeIDs()))
+	for _, id := range e.graph.NodeIDs() {
+		node := e.graph.DeclOf(id)
 		names = append(names, actionNodeNames(node)...)
 	}
 	return append(names, e.subflowNodeNames(e.graph)...)
@@ -1858,7 +1902,7 @@ func (e *ActionExecutor) bindCaseMembers() error {
 // hasFlow reports whether the action states a flow to start: an action with no
 // step performs none, while one whose steps give no start fails to initialize.
 func (e *ActionExecutor) hasFlow() bool {
-	return e.graph != nil && (len(e.graph.Starts()) > 0 || lower.FlowStartError(e.graph) != nil ||
+	return e.graph != nil && (len(e.graph.StartIDs()) > 0 || lower.FlowStartError(e.graph) != nil ||
 		e.dynamicsKind != lower.NotStateSpace)
 }
 
@@ -2123,7 +2167,7 @@ func (e *ActionExecutor) stepTokenAt(tokenIdx int) error {
 		if node.Kind.IsAction() || lower.IsCaseNode(node) {
 			return e.stepNestedAction(tokenIdx)
 		}
-		if e.tokenGraph(tokenIdx).StatementRuns[node] || node.Kind == ast.UsageConstraint {
+		if e.tokenGraph(tokenIdx).StatementRun(token.Location.ID) || node.Kind == ast.UsageConstraint {
 			return e.stepStatementNode(tokenIdx)
 		}
 		return fmt.Errorf("unsupported usage kind in action: %v", node.Kind)
@@ -2204,11 +2248,11 @@ func (e *ActionExecutor) arrivals(token Token) (consumed []int, held bool) {
 func (e *ActionExecutor) starvedPin(frame *actionFrame, node ast.Node) bool {
 	graph := e.graphOf(frame)
 	feeds := make(map[string][]lower.ActionEdge)
-	for _, edge := range graph.Incoming(node) {
+	for _, edge := range graph.IncomingOf(nodeID(graph, node)) {
 		if !edge.Carries {
 			continue
 		}
-		for _, flow := range graph.DataFlows[edge.Source] {
+		for _, flow := range graph.FlowsOf(nodeID(graph, edge.Source)) {
 			if flow.Decl == edge.Decl && flow.Target == node {
 				feeds[flow.TargetPin] = append(feeds[flow.TargetPin], edge)
 			}
@@ -2217,15 +2261,15 @@ func (e *ActionExecutor) starvedPin(frame *actionFrame, node ast.Node) bool {
 	if len(feeds) == 0 {
 		return false
 	}
-	for _, source := range graph.Nodes {
-		for _, flow := range graph.DataFlows[source] {
+	for _, id := range graph.NodeIDs() {
+		for _, flow := range graph.FlowsOf(id) {
 			if flow.Target == node && flow.Kind != lower.FlowSuccession {
 				delete(feeds, flow.TargetPin)
 			}
 		}
 	}
 	var live map[ast.Node]bool
-	for _, feature := range graph.Features[node] {
+	for _, feature := range graph.FeaturesOf(nodeID(graph, node)) {
 		edges := feeds[feature.Name]
 		if feature.Direction != ast.DirIn || len(edges) == 0 || len(frame.pending[refOf(graph, node)][feature.Name]) > 0 {
 			continue
@@ -2274,7 +2318,7 @@ func (e *ActionExecutor) moving(t Token) bool {
 // of a join (its sources are 1..1), else those delivered or whose source a token may still perform.
 func (e *ActionExecutor) awaitedSuccessions(frame *actionFrame, node ast.Node) []lower.ActionEdge {
 	graph := e.graphOf(frame)
-	incoming := graph.Incoming(node)
+	incoming := graph.IncomingOf(nodeID(graph, node))
 	if _, join := node.(*ast.JoinNode); join || len(incoming) < 2 {
 		return incoming
 	}
@@ -2304,7 +2348,7 @@ func (e *ActionExecutor) reachableFrom(frame *actionFrame, node ast.Node) map[as
 			if current == node || !e.leaves(frame, current, reached) {
 				continue
 			}
-			for _, edge := range graph.Edges[current] {
+			for _, edge := range graph.EdgesOf(nodeID(graph, current)) {
 				if !reached[edge.Target] {
 					reached[edge.Target] = true
 					changed = true
@@ -2321,7 +2365,7 @@ func (e *ActionExecutor) leaves(frame *actionFrame, node ast.Node, reached map[a
 	if _, join := node.(*ast.JoinNode); !join {
 		return true
 	}
-	for _, edge := range e.graphOf(frame).Incoming(node) {
+	for _, edge := range e.graphOf(frame).IncomingOf(nodeID(e.graphOf(frame), node)) {
 		if _, delivered := e.arrival(frame, node, edge, false); !delivered && !reached[edge.Source] {
 			return false
 		}
@@ -2349,7 +2393,7 @@ func (e *ActionExecutor) Awaiting(token Token) []lower.ActionEdge {
 // (TransitionPerformance::transitionLink is HappensBefore[0..1]), so it is pruned.
 func (e *ActionExecutor) enabledSuccessions(frame *actionFrame, node ast.Node) ([]lower.ActionEdge, error) {
 	graph := frame.graph
-	declared := graph.Edges[node]
+	declared := graph.EdgesOf(nodeID(graph, node))
 	if len(declared) == 0 {
 		return declared, nil
 	}
@@ -2527,7 +2571,7 @@ func (e *ActionExecutor) readiness(id int64, eligible func(Token) bool) (ready b
 	if !ok || t.body != nil {
 		return true, nil
 	}
-	accept, isAccept := e.graphOf(t.frame).Accepts[usage]
+	accept, isAccept := e.graphOf(t.frame).AcceptOf(t.Location.ID)
 	if !isAccept {
 		return true, nil
 	}
@@ -2580,6 +2624,9 @@ func (e *ActionExecutor) stepTokens(schedule *tokenSchedule, paused []int64, ord
 		did, err := e.stepTokenNoting(i, order)
 		schedule.Acted(id, did)
 		acted = acted || did
+		if err == nil && did {
+			err = e.movedViolation()
+		}
 		if err != nil {
 			return acted, err
 		}
@@ -2591,6 +2638,9 @@ func (e *ActionExecutor) stepTokens(schedule *tokenSchedule, paused []int64, ord
 		if i := e.tokenIndex(id); i >= 0 {
 			did, err := e.stepTokenNoting(i, order)
 			acted = acted || did
+			if err == nil && did {
+				err = e.movedViolation()
+			}
 			if err != nil {
 				return acted, err
 			}
@@ -2603,7 +2653,7 @@ func (e *ActionExecutor) stepTokens(schedule *tokenSchedule, paused []int64, ord
 func (e *ActionExecutor) stepInitialNode(tokenIdx int) error {
 	token := &e.tokens[tokenIdx]
 	graph := e.tokenGraph(tokenIdx)
-	if len(graph.Edges[token.Node()]) == 0 {
+	if len(graph.EdgesOf(token.Location.ID)) == 0 {
 		return fmt.Errorf("%w: initial node has no successors", errInvalidActionFlow)
 	}
 	if err := e.runNodeBody(token.frame, token.Node()); err != nil {
@@ -2663,7 +2713,7 @@ func (e *ActionExecutor) stepForkNode(tokenIdx int) error {
 	frame := token.frame
 	graph := e.graphOf(frame)
 
-	if len(graph.Edges[node]) == 0 {
+	if len(graph.EdgesOf(nodeID(graph, node))) == 0 {
 		return fmt.Errorf("%w: fork node %s has no successors",
 			errInvalidActionFlow, node.Name)
 	}
@@ -2709,7 +2759,7 @@ func (e *ActionExecutor) split(tokenIdx int, successors []lower.ActionEdge) {
 	for _, edge := range successors {
 		newToken := Token{
 			ID:       e.nextTokenID,
-			Location: refOf(e.graphOf(frame), edge.Target),
+			Location: NodeRef{Graph: e.graphOf(frame), ID: edge.TargetID},
 			Via:      edge,
 			moved:    e.sweep,
 			frame:    frame,
@@ -2741,7 +2791,7 @@ func (e *ActionExecutor) stepJoinNode(tokenIdx int) error {
 	}
 
 	// Get successor
-	declared := graph.Edges[node]
+	declared := graph.EdgesOf(nodeID(graph, node))
 	if len(declared) == 0 {
 		return fmt.Errorf("%w: join node %s has no successors",
 			errInvalidActionFlow, node.Name)
@@ -2773,7 +2823,7 @@ func (e *ActionExecutor) stepMergeNode(tokenIdx int) error {
 	}
 
 	graph := e.graphOf(token.frame)
-	declared := graph.Edges[mergeNode]
+	declared := graph.EdgesOf(nodeID(graph, mergeNode))
 	if len(declared) == 0 {
 		return fmt.Errorf("%w: merge node %s has no successors",
 			errInvalidActionFlow, mergeNode.Name)
@@ -2812,7 +2862,7 @@ func (e *ActionExecutor) stepDecisionNode(tokenIdx int) error {
 
 	// Get successors (outgoing edges from decision)
 	graph := e.graphOf(token.frame)
-	successors := graph.Edges[decisionNode]
+	successors := graph.EdgesOf(nodeID(graph, decisionNode))
 	if len(successors) == 0 {
 		return fmt.Errorf("%w: decision node %s has no successors",
 			errInvalidActionFlow, decisionNode.Name)
@@ -2966,7 +3016,7 @@ func (e *ActionExecutor) stepActionExecutionNode(tokenIdx int) error {
 
 		// Store result: check if dataFlows specify output pin, else use "result"
 		outputPin := "result"
-		if flows, ok := graph.DataFlows[node]; ok && len(flows) > 0 {
+		if flows := graph.FlowsOf(token.Location.ID); len(flows) > 0 {
 			// Use source pin from first data flow as output pin
 			if flows[0].SourcePin != "" {
 				outputPin = flows[0].SourcePin
@@ -3020,7 +3070,7 @@ func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 		}
 		return e.splitRepeatedStep(tokenIdx, count, usage)
 	}
-	accept, isAccept := graph.Accepts[usage]
+	accept, isAccept := graph.AcceptOf(nodeID(graph, usage))
 	var payload *Value
 	if isAccept {
 		var ready bool
@@ -3044,7 +3094,8 @@ func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 		if err := e.setFrameFeature(perf, accept.ParamName, *payload); err != nil {
 			return err
 		}
-		e.ctx.acceptMarks(graph.Footprints()[usage].Writes, token.accepted)
+		fp, _ := graph.FootprintOf(nodeID(graph, usage))
+		e.ctx.acceptMarks(fp.Writes, token.accepted)
 	}
 
 	// A node owning no flow, performing no action, is done in this step: a case
@@ -3494,7 +3545,7 @@ func (e *ActionExecutor) stepStatementNode(tokenIdx int) error {
 // beginStatementStep is a token's step of a statement node in frame: a transparent performance
 // owning what the step's body performs, so a `terminate` there names the step's own.
 func (e *ActionExecutor) beginStatementStep(frame *actionFrame, node ast.Node) *actionFrame {
-	scope := frame.graph.Scopes[node]
+	scope := frame.graph.ScopeOf(nodeID(frame.graph, node))
 	if scope == nil {
 		scope = frame.scope
 	}
@@ -3535,7 +3586,7 @@ func (e *performances) applyDataFlows(
 	frame *actionFrame, graph *lower.ActionGraph, sourceNode ast.Node, perf *actionFrame, produced map[string]Value, streamed map[string]bool,
 	taken []lower.ActionEdge,
 ) error {
-	for _, flow := range graph.DataFlows[sourceNode] {
+	for _, flow := range graph.FlowsOf(nodeID(graph, sourceNode)) {
 		if flow.Kind == lower.FlowStreaming && streamed[flow.SourcePin] {
 			continue
 		}
@@ -3570,7 +3621,7 @@ func (e *performances) applyDataFlows(
 func (e *performances) checkFlowTarget(frame *actionFrame, graph *lower.ActionGraph, flow lower.ObjectFlow) error {
 	scope := frame.scope
 	if _, performs := flow.Target.(*ast.Usage); performs {
-		scope = graph.Scopes[flow.Target]
+		scope = graph.ScopeOf(nodeID(graph, flow.Target))
 	}
 	return e.ctx.checkMutable(scope, func() string { return flowDescription(flow) }, flow.TargetPin)
 }
@@ -3635,8 +3686,10 @@ func (e *ActionExecutor) Tokens() []Token {
 // Traversal is one succession a token took: which token, the edge, and the
 // nested action nodes whose own flows it was running in (see Token.Within).
 type Traversal struct {
-	Token  int64
-	Edge   lower.ActionEdge
+	Token int64
+	Edge  lower.ActionEdge
+	// Flow is the graph Edge is a succession of, which its ids are read in.
+	Flow   *lower.ActionGraph
 	Within []NodeRef
 }
 
@@ -3647,7 +3700,7 @@ func cloneTraversals(ts []Traversal) []Traversal {
 	}
 	out := make([]Traversal, len(ts))
 	for i, t := range ts {
-		out[i] = Traversal{Token: t.Token, Edge: t.Edge, Within: slices.Clone(t.Within)}
+		out[i] = Traversal{Token: t.Token, Edge: t.Edge, Flow: t.Flow, Within: slices.Clone(t.Within)}
 	}
 	return out
 }
@@ -3698,7 +3751,7 @@ func (e *ActionExecutor) noteTraversal(token *Token, edge lower.ActionEdge) {
 		e.traversalBase++
 		return
 	}
-	e.traversals = append(e.traversals, Traversal{Token: token.ID, Edge: edge, Within: token.Within()})
+	e.traversals = append(e.traversals, Traversal{Token: token.ID, Edge: edge, Flow: token.Location.Graph, Within: token.Within()})
 }
 
 // move travels token along edge, recording the traversal.
@@ -3743,7 +3796,29 @@ func (e *ActionExecutor) ResultsWithError() (map[string]Value, error) {
 		}
 	}
 	e.collectPartsHeld(results)
+	e.reportAsDeclared(results)
 	return results, err
+}
+
+// reportAsDeclared marks the quantities the action's own features hold as reported under
+// the types those features declare, which a default or a binding does not hold them as.
+func (e *ActionExecutor) reportAsDeclared(results map[string]Value) {
+	if e.ctx.unitSystem == semantics.UnitSystemNone {
+		return
+	}
+	for _, attr := range e.features {
+		value, held := results[attr.Name]
+		if !held {
+			continue
+		}
+		scope := attr.Scope
+		if scope == nil {
+			scope = e.graph.Scope
+		}
+		if sym, ok := resolve.FeatureSymbolInScope(scope, []string{attr.Name}); ok {
+			results[attr.Name] = e.ctx.reportAsDeclared(value, e.ctx.extractType(sym))
+		}
+	}
 }
 
 // collectPartsHeld adds the attributes held by the object each part or item usage the
@@ -3775,21 +3850,90 @@ func (e *ActionExecutor) Data() map[string]Value {
 	return e.root.data
 }
 
-// Held is a copy of what a performance holds at one moment: the features it
-// holds, and their values looked up under the names the performance keys them by.
+// Held is a copy of what a performance holds at one moment: its features and their
+// values by the names it keys them by, and the attributes of the object it performs on.
 type Held struct {
-	features []lower.Attribute
-	data     map[string]Value
-	aliases  map[string]string
+	features  []lower.Attribute
+	data      map[string]Value
+	aliases   map[string]string
+	performer map[*symbols.Symbol]performerValue
+}
+
+// performerValue is what the performing object holds for one of its attributes.
+type performerValue struct {
+	value Value
+	held  bool
+	// binding is the expression a `=` binding values the attribute by, in scope.
+	binding *lower.ExprEntry
+	scope   *symbols.Scope
+	// connected marks an attribute a binding connector of the object ends at.
+	connected bool
+	// readOnly marks one declared constant or derived, which a write to is refused.
+	readOnly bool
 }
 
 // Held copies what the action's own performance holds now.
 func (e *ActionExecutor) Held() Held {
 	return Held{
-		features: slices.Clone(e.features),
-		data:     maps.Clone(e.root.data),
-		aliases:  maps.Clone(e.root.aliases),
+		features:  slices.Clone(e.features),
+		data:      maps.Clone(e.root.data),
+		aliases:   maps.Clone(e.root.aliases),
+		performer: e.performerHeld(),
 	}
+}
+
+// performerHeld reads each attribute of the performing object as an outcome reports
+// it, a default derived when not yet read; nil without a performing object.
+func (e *ActionExecutor) performerHeld() map[*symbols.Symbol]performerValue {
+	if e.self == nil {
+		return nil
+	}
+	values := e.ctx.attributesHeld(e.self)
+	held := make(map[*symbols.Symbol]performerValue)
+	for name, fv := range e.self.FeatureValues {
+		if of := fv.Feature; of != nil && of.Symbol != nil && of.Symbol.Kind.IsAttributeLike() {
+			value, ok := values[name]
+			pv := performerValue{value: value, held: ok, connected: len(e.ctx.bindingsOf(e.self, name)) > 0,
+				readOnly: e.ctx.model.semantics.FeatureReadOnly(of.Symbol).Kind != semantics.Writable}
+			if of.DefaultValueID != 0 && of.Binds() {
+				pv.binding, pv.scope = e.ctx.ExprEntry(of.DefaultValueID), of.DefaultScope()
+			}
+			held[of.Symbol] = pv
+			// A behavior of a general type names the feature this one redefines.
+			for _, redefined := range e.ctx.model.semantics.AllRedefinedFeatures(of.Symbol) {
+				if _, own := held[redefined]; !own {
+					held[redefined] = pv
+				}
+			}
+		}
+	}
+	return held
+}
+
+// PerformerValue is the value the performing object holds for its attribute sym:
+// owned reports whether sym is one of its attributes, held whether it holds a value.
+func (h Held) PerformerValue(sym *symbols.Symbol) (value Value, held, owned bool) {
+	v, owned := h.performer[sym]
+	return v.value, v.held, owned
+}
+
+// PerformerBinding is the expression binding the performing object's attribute sym
+// (`twice = n * 2`), with the scope it is written in; nil for one holding a value.
+func (h Held) PerformerBinding(sym *symbols.Symbol) (*lower.ExprEntry, *symbols.Scope) {
+	v := h.performer[sym]
+	return v.binding, v.scope
+}
+
+// PerformerConnected reports a binding connector of the performing object ending at
+// its attribute sym (`bind a = b`), which holds the attribute equal to the other end.
+func (h Held) PerformerConnected(sym *symbols.Symbol) bool {
+	return h.performer[sym].connected
+}
+
+// PerformerReadOnly reports the performing object's attribute sym as constant or
+// derived there, so that the run refuses a write to it.
+func (h Held) PerformerReadOnly(sym *symbols.Symbol) bool {
+	return h.performer[sym].readOnly
 }
 
 // Features are the attributes and parameters the performance holds, the graph's
@@ -3901,7 +4045,7 @@ func (e *ActionExecutor) recordTokenAt(token *Token, edge *lower.ActionEdge) {
 	}
 	from := ""
 	if edge != nil {
-		from = nodeIdentifier(edge.Source)
+		from = nodeIdentifier(token.Location.Graph.DeclOf(edge.SourceID))
 	}
 	tr.recordTokenStep(e.traceOrigin(), token.ID, e.stepCount+1, from, nodeIdentifier(token.Node()))
 }

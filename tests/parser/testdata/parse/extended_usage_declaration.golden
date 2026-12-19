@@ -1,0 +1,176 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="ExtendedUsageDeclarations" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="metadata" abstract=false variation=false name="M"))
+      (Membership visibility="default"
+        (Definition kind="part" abstract=false variation=false name="T"))
+      (Membership visibility="default"
+        (Usage kind="part" name="x" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (Relationship kind="typing" target=T
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="<s> n" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (PrefixMetadata type="M")))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="<t>" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (PrefixMetadata type="M")))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="<u> typed" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (PrefixMetadata type="M")
+          (Relationship kind="typing" target=T
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="<v> twice" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (PrefixMetadata type="M")
+          (PrefixMetadata type="M")))
+      (Membership visibility="private"
+        (Usage kind="attribute" name="<w> hidden" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (PrefixMetadata type="M")))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (PrefixMetadata type="M")))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (PrefixMetadata type="M")))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (PrefixMetadata type="M")
+          (Relationship kind="typing" target=T
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (PrefixMetadata type="M")
+          (Relationship kind="subsets" target=x
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (PrefixMetadata type="M")
+          (Relationship kind="typing" target=T
+            (*ast.QualifiedName))
+          (Multiplicity range=false
+            (LiteralInteger value="1"))))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+          (PrefixMetadata type="M")
+          (LiteralInteger value="1")))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=true))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+          (Relationship kind="typing" target=T
+            (*ast.QualifiedName))))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+          (Relationship kind="typing" target=T
+            (*ast.QualifiedName))
+          (Multiplicity range=false
+            (LiteralInteger value="2"))))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=true direction="none" composite=false derived=false ordered=true nonunique=false))
+      (Membership visibility="default"
+        (Usage kind="part" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+          (PrefixMetadata type="M")))
+      (Membership visibility="default"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+          (PrefixMetadata type="M")))
+      (Membership visibility="private"
+        (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true))
+      (Membership visibility="default"
+        (Definition kind="enum" abstract=false variation=false name="E"
+          (Membership visibility="default"
+            (Usage kind="enum" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false))
+          (Membership visibility="private"
+            (Usage kind="enum" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true))
+          (Membership visibility="default"
+            (Usage kind="enum" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=true
+              (PrefixMetadata type="M")))))
+      (Membership visibility="default"
+        (Definition kind="part" abstract=false variation=false name="D"
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+              (PrefixMetadata type="M")))
+          (Membership visibility="private"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false))
+          (Membership visibility="private"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=true))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=true))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=true))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="2"))))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=true direction="none" composite=false derived=false ordered=true nonunique=false))
+          (Membership visibility="default"
+            (Usage kind="part" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+              (PrefixMetadata type="M")))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="<s> n" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (PrefixMetadata type="M")))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (PrefixMetadata type="M")))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (PrefixMetadata type="M")))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (PrefixMetadata type="M")
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (PrefixMetadata type="M")
+              (LiteralInteger value="1")))))
+      (Membership visibility="default"
+        (Definition kind="part" abstract=false variation=false name="Owner"
+          (Membership visibility="default"
+            (Package name="Nested" library=false standard=false
+              (PrefixMetadata type="M")))))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="Nodes"
+          (Membership visibility="default"
+            (Usage kind="attribute" name="v" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (LiteralInteger value="0")))
+          (SendStatement via=false
+            (PrefixMetadata type="M")
+            (FeatureReference name="x"))
+          (AssignmentActionNode body=false
+            (PrefixMetadata type="M"))
+          (TerminateStatement
+            (PrefixMetadata type="M"))
+          (IfActionNode
+            (PrefixMetadata type="M")
+            (LiteralBool value=true)
+            (IfBranchNode kind="then"))
+          (WhileLoopActionNode kind="while" variable=""
+            (PrefixMetadata type="M")
+            (LiteralBool value=true))
+          (WhileLoopActionNode kind="for" variable="i"
+            (PrefixMetadata type="M")
+            (SequenceExpr
+              (LiteralInteger value="1")
+              (LiteralInteger value="2")))
+          (WhileLoopActionNode kind="loop" variable=""
+            (PrefixMetadata type="M")))))))

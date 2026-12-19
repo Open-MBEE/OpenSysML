@@ -67,17 +67,17 @@ func identityActionGraph(t *testing.T, src string) *ActionGraph {
 
 func TestAssignIDs_ActionDenseInDeclarationOrder(t *testing.T) {
 	graph := identityActionGraph(t, identityActionSrc)
-	if len(graph.Nodes) < 6 {
-		t.Fatalf("fixture lowers %d nodes, want several", len(graph.Nodes))
+	if len(graph.decls()) < 6 {
+		t.Fatalf("fixture lowers %d nodes, want several", len(graph.decls()))
 	}
-	if got := len(graph.Origins); got != len(graph.Nodes)+1 {
-		t.Fatalf("len(Origins) = %d, want %d", got, len(graph.Nodes)+1)
+	if got := len(graph.Origins); got != len(graph.decls())+1 {
+		t.Fatalf("len(Origins) = %d, want %d", got, len(graph.decls())+1)
 	}
-	if len(graph.Kinds) != len(graph.Origins) || len(graph.ID) != len(graph.Nodes) {
-		t.Fatalf("Kinds %d, ID %d, Nodes %d", len(graph.Kinds), len(graph.ID), len(graph.Nodes))
+	if len(graph.Kinds) != len(graph.Origins) || len(graph.ids) != len(graph.decls()) {
+		t.Fatalf("Kinds %d, ID %d, Nodes %d", len(graph.Kinds), len(graph.ids), len(graph.decls()))
 	}
-	for i, node := range graph.Nodes {
-		id := graph.ID[node]
+	for i, node := range graph.decls() {
+		id := graph.ids[node]
 		if id != program.NodeID(i+1) {
 			t.Errorf("node %d has id %d, want %d", i, id, i+1)
 		}
@@ -91,7 +91,7 @@ func TestAssignIDs_ActionDenseInDeclarationOrder(t *testing.T) {
 			t.Errorf("node %d origin = %#v", id, origin)
 		}
 	}
-	if graph.Provenance.Node(0) != nil || graph.Provenance.Node(program.NodeID(len(graph.Nodes)+1)) != nil {
+	if graph.Provenance.Node(0) != nil || graph.Provenance.Node(program.NodeID(len(graph.decls())+1)) != nil {
 		t.Error("ids outside the table must map to nil")
 	}
 }
@@ -99,8 +99,8 @@ func TestAssignIDs_ActionDenseInDeclarationOrder(t *testing.T) {
 func TestAssignIDs_ActionOriginsNameWhatMessagesName(t *testing.T) {
 	graph := identityActionGraph(t, identityActionSrc)
 	byName := make(map[string]program.NodeID)
-	for _, node := range graph.Nodes {
-		byName[graph.Origins[graph.ID[node]].Name] = graph.ID[node]
+	for _, node := range graph.decls() {
+		byName[graph.Origins[graph.ids[node]].Name] = graph.ids[node]
 	}
 	grind := graph.Origins[byName["grind"]]
 	if grind.String() != "node grind" || grind.Kind != program.NodeExecution.Word() || grind.Path != "brew::grind" || grind.Doc != "test.sysml" {
@@ -156,9 +156,9 @@ func TestAssignIDs_ActionDeterministicAcrossLowerings(t *testing.T) {
 	if !reflect.DeepEqual(first.Kinds, second.Kinds) {
 		t.Errorf("kinds differ: %v vs %v", first.Kinds, second.Kinds)
 	}
-	for i := range first.Nodes {
-		if first.ID[first.Nodes[i]] != second.ID[second.Nodes[i]] {
-			t.Errorf("node %d: ids %d and %d", i, first.ID[first.Nodes[i]], second.ID[second.Nodes[i]])
+	for i := range first.decls() {
+		if first.ids[first.decls()[i]] != second.ids[second.decls()[i]] {
+			t.Errorf("node %d: ids %d and %d", i, first.ids[first.decls()[i]], second.ids[second.decls()[i]])
 		}
 	}
 }
@@ -180,16 +180,16 @@ func identityStateGraph(t *testing.T) *StateGraph {
 
 func TestAssignIDs_StateTablesDenseInDeclarationOrder(t *testing.T) {
 	graph := identityStateGraph(t)
-	if len(graph.States) < 4 || len(graph.Pseudostates) < 1 || len(graph.RegionID) < 2 || len(graph.TransID) < 3 {
+	if len(graph.stateDecls()) < 4 || len(graph.pseudoDecls()) < 1 || len(graph.regionIDOf) < 2 || len(graph.TransID) < 3 {
 		t.Fatalf("fixture lowers %d states, %d pseudostates, %d regions, %d transitions",
-			len(graph.States), len(graph.Pseudostates), len(graph.RegionID), len(graph.TransID))
+			len(graph.stateDecls()), len(graph.pseudoDecls()), len(graph.regionIDOf), len(graph.TransID))
 	}
-	if len(graph.Origins) != len(graph.ID)+1 || len(graph.PseudoOrigins) != len(graph.Pseudostates)+1 ||
-		len(graph.RegionOrigins) != len(graph.RegionID)+1 || len(graph.TransOrigins) != len(graph.TransID)+1 {
+	if len(graph.Origins) != len(graph.idOf)+1 || len(graph.PseudoOrigins) != len(graph.pseudoDecls())+1 ||
+		len(graph.RegionOrigins) != len(graph.regionIDOf)+1 || len(graph.TransOrigins) != len(graph.TransID)+1 {
 		t.Fatal("every origin table is one longer than its records")
 	}
-	for i, state := range graph.States {
-		id := graph.ID[state]
+	for i, state := range graph.stateDecls() {
+		id := graph.StateIDOf(state)
 		if id != program.StateID(i+1) || graph.Provenance.State(id) != state {
 			t.Errorf("state %s: id %d at %d", state.Name, id, i)
 		}
@@ -197,25 +197,25 @@ func TestAssignIDs_StateTablesDenseInDeclarationOrder(t *testing.T) {
 			t.Errorf("state %s origin = %+v", state.Name, origin)
 		}
 	}
-	for i, ps := range graph.Pseudostates {
-		id := graph.PseudoID[ps]
+	for i, ps := range graph.pseudoDecls() {
+		id := graph.PseudoIDOf(ps)
 		if id != program.PseudoID(i+1) || graph.Provenance.Pseudostate(id) != ps {
 			t.Errorf("pseudostate %s: id %d at %d", ps.Name, id, i)
 		}
 	}
-	for region, id := range graph.RegionID {
+	for region, id := range graph.regionIDOf {
 		if graph.Provenance.Region(id) != region || graph.RegionOrigins[id].Kind != "region" {
 			t.Errorf("region %s: id %d", region.Name, id)
 		}
 	}
-	for i, region := range graph.TopRegions {
-		if graph.RegionID[region] != program.RegionID(i+1) {
-			t.Errorf("top region %d has id %d", i, graph.RegionID[region])
+	for i, region := range graph.topRegionDecls() {
+		if graph.RegionIDOf(region) != program.RegionID(i+1) {
+			t.Errorf("top region %d has id %d", i, graph.RegionIDOf(region))
 		}
 	}
 	seen := 0
-	for _, state := range graph.States {
-		for _, tr := range graph.Transitions[state] {
+	for _, state := range graph.stateDecls() {
+		for _, tr := range graph.transitionsFrom(state) {
 			seen++
 			id := graph.TransID[tr]
 			if id != program.TransID(seen) || graph.Provenance.Transition(id) != tr {
@@ -223,7 +223,7 @@ func TestAssignIDs_StateTablesDenseInDeclarationOrder(t *testing.T) {
 			}
 		}
 	}
-	if origin := graph.TransOrigins[graph.TransID[graph.Transitions[stateNamed(graph, "a")][0]]]; origin.Name != "maintain" || origin.Kind != "transition" {
+	if origin := graph.TransOrigins[graph.TransID[graph.transitionsFrom(stateNamed(graph, "a"))[0]]]; origin.Name != "maintain" || origin.Kind != "transition" {
 		t.Errorf("named transition origin = %+v", origin)
 	}
 }
@@ -341,26 +341,30 @@ func TestAssignIDs_StateHiddenRegionOwnersNumbered(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	if len(graph.Origins) != len(graph.ID)+1 || len(graph.ID) != len(graph.States)+2 {
-		t.Fatalf("%d ids for %d states and two hidden region owners, %d origins", len(graph.ID), len(graph.States), len(graph.Origins))
+	if len(graph.Origins) != len(graph.idOf)+1 || len(graph.idOf) != len(graph.stateDecls())+2 {
+		t.Fatalf("%d ids for %d states and two hidden region owners, %d origins", len(graph.idOf), len(graph.stateDecls()), len(graph.Origins))
 	}
-	for i, state := range graph.States {
-		if graph.ID[state] != program.StateID(i+1) {
-			t.Errorf("state %s: id %d at %d; want States numbered first", state.Name, graph.ID[state], i)
+	for i, state := range graph.stateDecls() {
+		if graph.StateIDOf(state) != program.StateID(i+1) {
+			t.Errorf("state %s: id %d at %d; want States numbered first", state.Name, graph.StateIDOf(state), i)
 		}
 	}
 	for _, name := range []string{"a1", "b1"} {
-		parent := graph.ParentState[stateNamed(graph, name)]
-		if parent == nil || !graph.HiddenStates[parent] {
+		parent := graph.parentState(stateNamed(graph, name))
+		if parent == nil || !graph.hiddenState(parent) {
 			t.Fatalf("%s parent = %v, want hidden region owner", name, parent)
 		}
-		id := graph.ID[parent]
+		id := graph.StateIDOf(parent)
 		if id == 0 || graph.Provenance.State(id) != parent || graph.Origins[id].Name != parent.Name {
 			t.Errorf("hidden %s: id %d, provenance %v, origin %+v", parent.Name, id, graph.Provenance.State(id), graph.Origins[id])
 		}
 	}
-	for region, owner := range graph.RegionState {
-		if graph.ID[owner] == 0 {
+	for region := range graph.regionIDOf {
+		owner := graph.regionState(region)
+		if owner == nil {
+			continue
+		}
+		if graph.StateIDOf(owner) == 0 {
 			t.Errorf("region %s owner %s has no id", region.Name, owner.Name)
 		}
 	}
@@ -379,16 +383,16 @@ func TestAssignIDs_CaseFlowCoversNodesAddedAfterLowering(t *testing.T) {
 		}
 	`)
 	flow, ok := body[0].(Block)
-	if !ok || flow.Graph == nil || len(flow.Graph.Nodes) != 2 {
+	if !ok || flow.Graph == nil || len(flow.Graph.decls()) != 2 {
 		t.Fatalf("body[0] = %#v, want the case flow of two nodes", body[0])
 	}
 	graph := flow.Graph
-	if len(graph.ID) != len(graph.Nodes) || len(graph.Origins) != len(graph.Nodes)+1 {
-		t.Fatalf("%d ids and %d origins for %d nodes", len(graph.ID), len(graph.Origins), len(graph.Nodes))
+	if len(graph.ids) != len(graph.decls()) || len(graph.Origins) != len(graph.decls())+1 {
+		t.Fatalf("%d ids and %d origins for %d nodes", len(graph.ids), len(graph.Origins), len(graph.decls()))
 	}
-	for i, node := range graph.Nodes {
-		if graph.ID[node] != program.NodeID(i+1) {
-			t.Errorf("node %d has id %d", i, graph.ID[node])
+	for i, node := range graph.decls() {
+		if graph.ids[node] != program.NodeID(i+1) {
+			t.Errorf("node %d has id %d", i, graph.ids[node])
 		}
 	}
 	if graph.Kinds[1] != program.NodeIf || graph.Kinds[2] != program.NodeExecution {
@@ -428,25 +432,19 @@ func TestAssignIDs_RegionOriginsCarryDocumentAndOwner(t *testing.T) {
 func TestTransitionsInOrder_GraphOnlySourcesFollowRegionOrder(t *testing.T) {
 	const regions = 8
 	parent := &ast.StateNode{Name: "outer"}
-	graph := &StateGraph{
-		States:          []*ast.StateNode{parent},
-		HiddenStates:    map[*ast.StateNode]bool{},
-		RegionState:     map[*ast.StateRegion]*ast.StateNode{},
-		ParentState:     map[*ast.StateNode]*ast.StateNode{},
-		CompositeStates: map[*ast.StateNode][]*ast.StateRegion{},
-		Transitions:     map[ast.Node][]*Transition{},
-	}
+	graph := newStateGraph(nil, nil)
+	graph.draft.States = []*ast.StateNode{parent}
 	var want []*Transition
 	for i := 0; i < regions; i++ {
 		// One span for all: nothing but the region table orders them.
 		owner := &ast.StateNode{Name: fmt.Sprintf("r%d", i)}
 		region := &ast.StateRegion{Name: owner.Name}
-		graph.HiddenStates[owner] = true
-		graph.RegionState[region] = owner
-		graph.ParentState[owner] = parent
-		graph.CompositeStates[parent] = append(graph.CompositeStates[parent], region)
+		graph.draft.HiddenStates[owner] = true
+		graph.draft.RegionState[region] = owner
+		graph.draft.ParentState[owner] = parent
+		graph.draft.CompositeStates[parent] = append(graph.regionsAt(parent), region)
 		trans := &Transition{}
-		graph.Transitions[owner] = []*Transition{trans}
+		graph.draft.Transitions[owner] = []*Transition{trans}
 		want = append(want, trans)
 	}
 	for run := 0; run < 20; run++ {
@@ -490,7 +488,7 @@ func TestChildren_HiddenRegionOwnersInDeclarationOrder(t *testing.T) {
 	for run := 0; run < 20; run++ {
 		var names []string
 		for _, child := range graph.children(outer) {
-			if !graph.HiddenStates[child] {
+			if !graph.hiddenState(child) {
 				t.Fatalf("child %s of the parallel state is not a region owner", child.Name)
 			}
 			names = append(names, child.Name)

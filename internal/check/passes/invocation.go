@@ -81,14 +81,15 @@ type typingKey struct {
 }
 
 // typings memoizes a call's argument types and scalar type for the muted checkers that share
-// it; a reporting checker never answers from it, so what it reports is what it typed.
+// it; a reporting checker never answers from it. values is each feature's type read from its value.
 type typings struct {
-	args  memo[argumentTypes]
-	prims memo[semantics.PrimType]
+	args   memo[argumentTypes]
+	prims  memo[semantics.PrimType]
+	values map[*symbols.Symbol]semantics.PrimType
 }
 
 func newTypings() *typings {
-	return &typings{args: newMemo[argumentTypes](), prims: newMemo[semantics.PrimType]()}
+	return &typings{args: newMemo[argumentTypes](), prims: newMemo[semantics.PrimType](), values: make(map[*symbols.Symbol]semantics.PrimType)}
 }
 
 // typings is the memo ec and its silent checkers share, made on first use.
@@ -113,7 +114,7 @@ func newMemo[V any]() memo[V] {
 // usable reports whether ec may read m: only a muted checker, and only outside a chain
 // being typed, whose guard would make the value provisional.
 func (m *memo[V]) usable(ec *exprChecker) bool {
-	return ec.muted && len(ec.chaining) == 0
+	return ec.muted && !ec.chaining.reading()
 }
 
 // lookup is the value kept for key, if ec may read it.

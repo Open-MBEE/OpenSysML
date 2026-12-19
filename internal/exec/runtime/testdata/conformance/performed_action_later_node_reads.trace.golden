@@ -2,10 +2,11 @@ materialize: Adder #1
 start: performed action sum of #1
 materialize: Accumulate #2
 run: performed action sum of #1
+materialize: first_step #3
 stmt assign total
   eval literal 5 -> 5
 step 1: token 1@second_step
-materialize: second_step #3
+materialize: second_step #4
 stmt assign doubled
     eval feature total -> 5
     eval literal 2 -> 2

@@ -8,7 +8,8 @@ use std::thread;
 use std::time::Duration;
 
 use opensysml::{
-    wire, Complex, Connection, Error, EvalOptions, Function, Magnitude, Value, Vector,
+    wire, Complex, Connection, ElementRead, Error, EvalOptions, Function, Lookup, Magnitude,
+    Symbol, SymbolOptions, Value, Vector,
 };
 
 fn service_or_skip() -> Option<Connection> {
@@ -223,6 +224,98 @@ fn children_leave_out_a_child_the_service_cannot_resolve() {
         .is_none());
 }
 
+const PORTS: &str = "package P {
+    port def CmdPort { out attribute cmd; in attribute ack; }
+    part def Device { port pOut : CmdPort; port pIn : ~CmdPort; }
+}";
+
+/// The direction each of the port definition's two features states, in `cmd`, `ack` order.
+fn cmd_and_ack(symbols: &[Symbol]) -> Vec<(&str, &str)> {
+    let mut directions: Vec<(&str, &str)> = symbols
+        .iter()
+        .filter(|symbol| matches!(symbol.name(), "cmd" | "ack"))
+        .map(|symbol| (symbol.name(), symbol.direction()))
+        .collect();
+    directions.sort_by(|a, b| b.0.cmp(a.0));
+    directions
+}
+
+#[test]
+fn a_conjugated_ports_members_state_their_direction_relative_to_the_port() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    assert!(connection
+        .capabilities()
+        .has(opensysml::CAPABILITY_SYMBOL_MEMBER_DIRECTION));
+    let model = connection
+        .parse_content(PORTS, &Default::default())
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let members = |name: &str| {
+        model
+            .symbol_by_name(name)
+            .unwrap_or_else(|error| panic!("lookup of {name} failed: {error}"))
+            .member_symbols()
+            .unwrap_or_else(|error| panic!("members of {name} failed: {error}"))
+    };
+    assert_eq!(
+        cmd_and_ack(&members("P::Device::pIn")),
+        [("cmd", "in"), ("ack", "out")]
+    );
+    assert_eq!(
+        cmd_and_ack(&members("P::Device::pOut")),
+        [("cmd", "out"), ("ack", "in")]
+    );
+    // The declaring definition's own listing keeps the directions as written.
+    assert_eq!(
+        cmd_and_ack(&members("P::CmdPort")),
+        [("cmd", "out"), ("ack", "in")]
+    );
+    let children = model
+        .symbol_by_name("P::CmdPort")
+        .and_then(|definition| definition.children())
+        .unwrap_or_else(|error| panic!("children failed: {error}"));
+    assert_eq!(cmd_and_ack(&children), [("cmd", "out"), ("ack", "in")]);
+    // A document root lists no members of its own: its declarations are its children.
+    let root = model
+        .root()
+        .unwrap_or_else(|| panic!("the parse has no root"));
+    assert!(root.members().is_empty());
+    let declared: Vec<String> = root
+        .member_symbols()
+        .unwrap_or_else(|error| panic!("members of the root failed: {error}"))
+        .iter()
+        .map(|symbol| symbol.name().to_owned())
+        .collect();
+    assert_eq!(declared, ["P"]);
+}
+
+#[test]
+fn a_lookup_naming_the_type_it_reads_a_member_of_reports_the_relative_direction() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = connection
+        .parse_content(PORTS, &Default::default())
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let direction = |id: &str, member_of: &str| {
+        let options = SymbolOptions {
+            lookup: Lookup::QualifiedName,
+            member_of: member_of.to_owned(),
+            ..SymbolOptions::default()
+        };
+        model
+            .symbol_with(id, &options)
+            .unwrap_or_else(|error| panic!("lookup of {id} in {member_of} failed: {error}"))
+            .direction()
+            .to_owned()
+    };
+    assert_eq!(direction("P::CmdPort::cmd", ""), "out");
+    assert_eq!(direction("P::CmdPort::cmd", "P::Device::pIn"), "in");
+    assert_eq!(direction("P::CmdPort::ack", "P::Device::pIn"), "out");
+    assert_eq!(direction("P::CmdPort::cmd", "P::Device::pOut"), "out");
+}
+
 #[test]
 fn a_value_the_service_cannot_send_is_unsupported_not_null() {
     let Some(connection) = service_or_skip() else {
@@ -288,6 +381,7 @@ fn a_complex_number_is_one_value_with_both_parts() {
     let options = EvalOptions {
         context: Some("C::Signal".to_owned()),
         subject: None,
+        ..EvalOptions::default()
     };
     let evaluated = match model.evaluate("z", &options) {
         Ok(evaluation) => evaluation.result,
@@ -702,7 +796,7 @@ fn a_calc_held_as_a_value_arrives_as_the_function_it_names() {
                 calc scale { in x : Real; return : Real[1] = x * k; }
             }
             part holder : Scaler;
-            attribute scaler = holder.scale;
+            ref scaler = holder.scale;
         }",
         &Default::default(),
     ) {
@@ -879,4 +973,42 @@ fn killing_the_parent_leaves_no_private_service() {
         thread::sleep(Duration::from_millis(100));
     }
     panic!("private service {pid} survived parent SIGKILL");
+}
+
+#[test]
+fn implied_relationships_are_read_as_elements_only_when_asked_for() {
+    let Some(connection) = service_or_skip() else {
+        return;
+    };
+    let model = connection
+        .parse_content(
+            "package P { action def Shorthand { action a1; action a2; first a1; then a2; } }",
+            &Default::default(),
+        )
+        .unwrap_or_else(|error| panic!("parse failed: {error}"));
+    let elements = |element: &str, lookup: Lookup, include_implied: bool, property: &str| {
+        let read = ElementRead {
+            lookup,
+            include_implied,
+        };
+        let answer = model
+            .element_properties_read(element, read, &[property])
+            .unwrap_or_else(|error| panic!("reading {property} of {element} failed: {error}"));
+        let property = answer.get(property).expect("the property is answered");
+        property.elements().into_iter().cloned().collect::<Vec<_>>()
+    };
+    let members = elements("P::Shorthand", Lookup::QualifiedName, false, "ownedMember");
+    let succession = members
+        .iter()
+        .find(|member| member.metaclass == "SuccessionAsUsage")
+        .expect("the shorthand declares a succession");
+    let ends = elements(&succession.id, Lookup::ElementId, false, "connectorEnd");
+    assert_eq!(ends.len(), 2);
+    let property = "ownedReferenceSubsetting";
+    assert!(elements(&ends[0].id, Lookup::ElementId, false, property).is_empty());
+    let implied = elements(&ends[0].id, Lookup::ElementId, true, property);
+    assert_eq!(implied.len(), 1);
+    let referenced = elements(&implied[0].id, Lookup::ElementId, true, "referencedFeature");
+    assert_eq!(referenced.len(), 1);
+    assert_eq!(referenced[0].qualified_name, "P::Shorthand::a1");
 }

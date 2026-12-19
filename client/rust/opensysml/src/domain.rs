@@ -3,20 +3,30 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::capabilities::{upgrade_remedy, CAPABILITY_SYMBOL_ANNOTATING_METADATA};
+use crate::capabilities::{
+    upgrade_remedy, CAPABILITY_SYMBOL_ANNOTATING_METADATA, CAPABILITY_SYMBOL_MEMBERS,
+    CAPABILITY_SYMBOL_MEMBER_DIRECTION,
+};
+use crate::element_properties::{element_property_of, ElementProperty, ExcludedDocument};
 use crate::frame::{
     frame_from_wire, transformation_from_wire, CoordinateFrame, CoordinateTransformation,
 };
 use crate::rational::Rational;
+use crate::typefacts::TypeRef;
 use crate::{error::Error, wire, Connection};
 
-/// Language accepted by the parser.
+/// What inline content is written in: a notation, or a graph of the model, which the service
+/// reads as its notation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Language {
     /// SysML v2 notation.
     Sysml,
     /// KerML notation.
     Kerml,
+    /// The Systems Modeling API's JSON element form, a graph of the model.
+    ApiJson,
+    /// RDF Turtle, a graph of the model.
+    Turtle,
 }
 
 impl Language {
@@ -24,8 +34,26 @@ impl Language {
         match self {
             Self::Sysml => "sysml",
             Self::Kerml => "kerml",
+            Self::ApiJson => "api-json",
+            Self::Turtle => "ttl",
         }
     }
+
+    /// Whether content in this language is a graph of the model rather than its notation,
+    /// which needs the `parse_graph_formats` capability.
+    pub fn is_graph(self) -> bool {
+        matches!(self, Self::ApiJson | Self::Turtle)
+    }
+}
+
+/// Whether the service reads the file at `path` as a Turtle graph, which needs the
+/// `parse_graph_formats` capability. A `.json` path is a graph every service reads.
+pub(crate) fn is_graph_path(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(std::ffi::OsStr::to_str)
+        .is_some_and(|extension| {
+            extension.eq_ignore_ascii_case("ttl") || extension.eq_ignore_ascii_case("turtle")
+        })
 }
 
 /// Options controlling a parse operation.
@@ -254,7 +282,8 @@ pub struct UnitTerm {
 /// One base unit raised to an exponent.
 #[derive(Clone, Debug, PartialEq)]
 pub struct UnitFactor {
-    /// Fully qualified base-unit identifier.
+    /// Identity of the base unit: its qualified name, or a library unit's element id where the
+    /// model declares a unit under that name.
     pub unit_id: String,
     /// Exponent of the base unit.
     pub exponent: f64,
@@ -1201,6 +1230,21 @@ pub struct SymbolOptions {
     pub by_reported_id: bool,
     /// What the string names. [`Lookup::Either`], the default, is the legacy form.
     pub lookup: Lookup,
+    /// The metamodel properties to derive on the symbol, by specification name (`ownedElement`),
+    /// read back with [`Symbol::properties`]. None is derived when this is empty, which keeps a
+    /// plain lookup cheap. Needs the `symbol_derived_reads` capability.
+    pub properties: Vec<String>,
+    /// Include the relationships the metamodel implies in the derived properties. Needs the
+    /// `symbol_derived_reads` capability and, with `properties` named, `element_properties_implied`.
+    pub include_implied: bool,
+    /// Report every direct and indirect supertype in [`Symbol::all_supertypes`]. Needs the
+    /// `symbol_derived_reads` capability.
+    pub all_supertypes: bool,
+    /// The id of the type the symbol is read as a member of; empty asks for none. A feature
+    /// then states its direction ([`Symbol::direction`]) relative to that
+    /// type, as KerML `Type::directionOf` gives it: reversed where a conjugated port typing
+    /// lies between. Needs the `symbol_member_direction` capability.
+    pub member_of: String,
 }
 
 impl SymbolOptions {
@@ -1239,6 +1283,16 @@ impl Lookup {
     }
 }
 
+/// How an element's properties are read: what the string names, and over which model.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ElementRead {
+    /// What the element string names.
+    pub lookup: Lookup,
+    /// Read the model with its implied relationships included as elements; needs
+    /// `element_properties_implied`.
+    pub include_implied: bool,
+}
+
 /// One member of a symbol, own or inherited.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Member {
@@ -1269,10 +1323,46 @@ impl Member {
     }
 }
 
+/// The value part of a feature's declaration (KerML `FeatureValue`).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DeclaredValue {
+    /// Whether the value is written with `default`; otherwise it is bound.
+    pub is_default: bool,
+    /// Whether the value is written with `:=`.
+    pub is_initial: bool,
+    /// The value expression's element id.
+    pub expression_id: String,
+}
+
+/// One comment, documentation or textual representation an element owns about itself.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Annotation {
+    /// The annotating element's id.
+    pub id: String,
+    /// The body text.
+    pub body: String,
+    /// The locale of a comment or documentation; empty when none is written.
+    pub locale: String,
+    /// The language of a textual representation; empty otherwise.
+    pub language: String,
+}
+
+impl Annotation {
+    fn from_wire(annotation: &wire::AnnotationInfo) -> Self {
+        Self {
+            id: annotation.id.clone(),
+            body: annotation.body.clone(),
+            locale: annotation.locale.clone(),
+            language: annotation.language.clone(),
+        }
+    }
+}
+
 /// A symbol in a parsed model.
 #[derive(Clone, Debug)]
 pub struct Symbol {
     wire: wire::SymbolInfo,
+    excluded_documents: Vec<ExcludedDocument>,
     connection: Arc<crate::connection::ConnectionInner>,
     model_hash: String,
 }
@@ -1285,9 +1375,20 @@ impl Symbol {
     ) -> Self {
         Self {
             wire,
+            excluded_documents: Vec::new(),
             connection,
             model_hash,
         }
+    }
+    pub(crate) fn with_excluded_documents(mut self, excluded: Vec<wire::ExcludedDocument>) -> Self {
+        self.excluded_documents = excluded
+            .into_iter()
+            .map(|d| ExcludedDocument {
+                document: d.document,
+                error: d.error,
+            })
+            .collect();
+        self
     }
 
     /// The response this was built from; for conformance tooling and debugging.
@@ -1309,6 +1410,16 @@ impl Symbol {
     /// Hash of the model the symbol belongs to.
     pub fn model_hash(&self) -> &str {
         &self.model_hash
+    }
+    /// The direction a feature states (`in`, `out`, `inout`); empty when it states none. It is
+    /// the direction as written, unless the symbol was read as a member of a type
+    /// ([`SymbolOptions::member_of`], [`Self::member_symbols`]), which gives it relative to
+    /// that type.
+    pub fn direction(&self) -> &str {
+        self.wire
+            .metadata
+            .get("direction")
+            .map_or("", String::as_str)
     }
     pub(crate) fn connection(&self) -> Connection {
         Connection {
@@ -1335,9 +1446,135 @@ impl Symbol {
     pub fn withheld_library_members(&self) -> i32 {
         self.wire.withheld_library_members
     }
+    /// The short name the declaration writes; empty when it writes none. This and the other
+    /// written facts are filled under the `symbol_written_facts` capability.
+    pub fn short_name(&self) -> &str {
+        &self.wire.short_name
+    }
+    /// The id of the owning element; empty for a document's top-level element.
+    pub fn owner_id(&self) -> &str {
+        &self.wire.owner_id
+    }
+    /// The element's metaclass, as `PartUsage`.
+    pub fn metaclass(&self) -> &str {
+        &self.wire.metaclass
+    }
+    /// Whether the element is an individual; `None` where its metaclass has no such feature.
+    pub fn is_individual(&self) -> Option<bool> {
+        self.wire.is_individual
+    }
+    /// Whether the feature is composite; `None` where the metaclass has no such feature.
+    pub fn is_composite(&self) -> Option<bool> {
+        self.wire.is_composite
+    }
+    /// Whether the usage is referential; `None` where the metaclass has no such feature.
+    pub fn is_reference(&self) -> Option<bool> {
+        self.wire.is_reference
+    }
+    /// Whether the feature is an end; `None` where the metaclass has no such feature.
+    pub fn is_end(&self) -> Option<bool> {
+        self.wire.is_end
+    }
+    /// The value the feature's declaration writes, when it writes one.
+    pub fn declared_value(&self) -> Option<DeclaredValue> {
+        self.wire.value.as_ref().map(|v| DeclaredValue {
+            is_default: v.is_default,
+            is_initial: v.is_initial,
+            expression_id: v.expression_id.clone(),
+        })
+    }
+    /// The documentation the element owns, in declaration order.
+    pub fn documentation(&self) -> Vec<Annotation> {
+        self.wire
+            .documentation
+            .iter()
+            .map(Annotation::from_wire)
+            .collect()
+    }
+    /// The comments the element owns about itself, in declaration order.
+    pub fn comments(&self) -> Vec<Annotation> {
+        self.wire
+            .comments
+            .iter()
+            .map(Annotation::from_wire)
+            .collect()
+    }
+    /// The textual representations the element owns, in declaration order.
+    pub fn textual_representations(&self) -> Vec<Annotation> {
+        self.wire
+            .textual_representations
+            .iter()
+            .map(Annotation::from_wire)
+            .collect()
+    }
+    /// What a comment, documentation, textual representation or metadata usage annotates.
+    pub fn annotated_element_ids(&self) -> &[String] {
+        &self.wire.annotated_element_ids
+    }
+    /// Whether the element is an annotating element.
+    pub fn annotating(&self) -> bool {
+        self.wire.annotating
+    }
+    /// The metamodel properties [`SymbolOptions::properties`] named, in the order asked;
+    /// empty when the lookup named none.
+    pub fn properties(&self) -> Vec<ElementProperty> {
+        self.wire
+            .properties
+            .iter()
+            .cloned()
+            .map(element_property_of)
+            .collect()
+    }
+    /// The entry for the named property, when the lookup asked for it.
+    pub fn property(&self, name: &str) -> Option<ElementProperty> {
+        self.wire
+            .properties
+            .iter()
+            .find(|p| p.name == name)
+            .cloned()
+            .map(element_property_of)
+    }
+    /// Every direct and indirect supertype, when [`SymbolOptions::all_supertypes`] asked.
+    pub fn all_supertypes(&self) -> Vec<TypeRef> {
+        self.wire
+            .all_supertypes
+            .iter()
+            .cloned()
+            .map(TypeRef::from)
+            .collect()
+    }
+    /// The documents [`Self::properties`] were derived without, each with why.
+    pub fn excluded_documents(&self) -> &[ExcludedDocument] {
+        &self.excluded_documents
+    }
     /// Child symbols, fetched lazily from the service; one it cannot resolve is left out.
+    /// Each is read as this symbol's member, as [`Self::member_symbols`] describes.
     pub fn children(&self) -> Result<Vec<Symbol>, Error> {
         self.fetch_symbols(&self.wire.child_ids)
+    }
+    /// Every member the service listed, own then inherited, fetched lazily; the children where
+    /// it lists none: a service without `symbol_members`, or the root of a document, whose
+    /// declarations are its children. One it cannot resolve is
+    /// left out. Each is read as this symbol's member, so a feature states its direction
+    /// relative to this symbol: reversed where a conjugated port typing lies between
+    /// (`port p : ~P` reads `P`'s `out` feature as `in`). A service without
+    /// `symbol_member_direction` states the declared direction.
+    pub fn member_symbols(&self) -> Result<Vec<Symbol>, Error> {
+        if self.wire.members.is_empty()
+            || !self
+                .connection()
+                .capabilities()
+                .has(CAPABILITY_SYMBOL_MEMBERS)
+        {
+            return self.children();
+        }
+        let ids: Vec<String> = self
+            .wire
+            .members
+            .iter()
+            .map(|member| member.id.clone())
+            .collect();
+        self.fetch_symbols(&ids)
     }
     /// Ids of the metadata usages annotating the symbol: its own prefix and body ones, then
     /// the `about` ones written elsewhere, which [`Self::children`] leaves out.
@@ -1354,12 +1591,17 @@ impl Symbol {
         self.fetch_symbols(&self.wire.annotating_metadata_ids)
     }
     fn fetch_symbols(&self, ids: &[String]) -> Result<Vec<Symbol>, Error> {
+        let mut options = SymbolOptions::element_id();
+        if self
+            .connection()
+            .capabilities()
+            .has(CAPABILITY_SYMBOL_MEMBER_DIRECTION)
+        {
+            options.member_of = self.wire.id.clone();
+        }
         let mut children = Vec::with_capacity(ids.len());
         for id in ids {
-            match self
-                .connection()
-                .get_symbol(&self.model_hash, id, &SymbolOptions::element_id())
-            {
+            match self.connection().get_symbol(&self.model_hash, id, &options) {
                 Ok(child) => children.push(child),
                 Err(Error::Model(_)) => {}
                 Err(error) => return Err(error),
@@ -1483,6 +1725,9 @@ pub struct EvalOptions {
     pub context: Option<String>,
     /// Optional subject symbol identifier.
     pub subject: Option<String>,
+    /// The unit system computed quantities are reported in (`sysml -unit-system`): `si` or
+    /// `us-customary`; `None` reports them as computed. Needs the `unit_system` capability.
+    pub unit_system: Option<String>,
 }
 
 /// An evaluated expression and its wire response.
@@ -2575,6 +2820,16 @@ mod tests {
                 true,
             ),
             (m(1), cm(1), false),
+            // A library unit named by element id is not the model's unit of its name.
+            (
+                m(1),
+                quantity(
+                    Magnitude::Integer(1),
+                    "m",
+                    term(1.0, 1.0, &[("9b6ca5f3-2a51-5f0c-9d0e-6f4a6d2e8a11", 1.0)]),
+                ),
+                false,
+            ),
             (m(1000), km(1), true),
             (m(1001), km(1), false),
             (m(1000 * huge), km(huge), true),

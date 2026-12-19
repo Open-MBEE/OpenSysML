@@ -15,6 +15,7 @@ func TestRuntimeRobustnessOccurrenceMembers(t *testing.T) {
 	t.Run("restore_takes_back_shots_and_durations", testOccurrenceRestoreTakesBackShots)
 	t.Run("image_of_a_receiver_keeps_the_sender_of_a_message_in_flight", testOccurrenceImageKeepsSender)
 	t.Run("abandoned_creation_leaves_no_shot_record", testOccurrenceAbandonedCreationShots)
+	t.Run("restore_reopens_a_transfer_ended_since", testOccurrenceRestoreReopensTransfer)
 }
 
 const occurrenceWaitSrc = `package Probe {
@@ -264,5 +265,33 @@ func testOccurrenceAbandonedCreationShots(t *testing.T) {
 	}
 	if again.Instance == first.Instance {
 		t.Errorf("base.start is the abandoned object #%d again", first.Instance)
+	}
+}
+
+// testOccurrenceRestoreReopensTransfer: a message in flight before a snapshot and taken
+// after it is in flight again once the snapshot is restored, so its transfer has not ended.
+func testOccurrenceRestoreReopensTransfer(t *testing.T) {
+	ctx, idx := libraryShapeContext(t, occurrenceInFlightSrc)
+	s := mustInstantiate(t, ctx, oneSymbol(t, idx, "Probe::Sender"))
+	r := mustEvalOn(t, ctx, s, "r")
+	if len(ctx.messages) != 1 || ctx.messages[0].Transfer == 0 {
+		t.Fatalf("messages = %+v, want the one Ping in flight with its transfer", ctx.messages)
+	}
+	msg := ctx.messages[0]
+	before := ctx.lives[msg.Transfer]
+	snapshot, err := ctx.Snapshot()
+	if err != nil {
+		t.Fatalf("Snapshot: %v", err)
+	}
+	defer snapshot.Release()
+	if err := ctx.recordTransfer(msg, nil, ctx.instances[r.Instance]); err != nil {
+		t.Fatalf("recordTransfer: %v", err)
+	}
+	if ctx.lives[msg.Transfer] == before {
+		t.Fatal("the transfer taken did not end")
+	}
+	snapshot.Restore()
+	if got := ctx.lives[msg.Transfer]; got != before {
+		t.Errorf("transfer's life after the restore = %+v, want %+v: it is in flight again", got, before)
 	}
 }

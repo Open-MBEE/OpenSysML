@@ -56,6 +56,10 @@ func TestReadDrawioRejectsMalformedFiles(t *testing.T) {
 		"no page":         `<mxfile></mxfile>`,
 		"bad compressed":  `<mxfile><diagram name="x">not base64 at all!</diagram></mxfile>`,
 		"bad geometry":    `<mxfile><diagram name="x"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="a" vertex="1" parent="1"><mxGeometry x="wide" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>`,
+		"no geometry":     `<mxfile><diagram name="x"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><object id="a" fqn="P::a"><mxCell vertex="1" parent="1"></mxCell></object></root></mxGraphModel></diagram></mxfile>`,
+		"no extent":       `<mxfile><diagram name="x"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><object id="a" fqn="P::a"><mxCell vertex="1" parent="1"><mxGeometry x="1" y="1" width="0" height="20" as="geometry"/></mxCell></object></root></mxGraphModel></diagram></mxfile>`,
+		"far geometry":    `<mxfile><diagram name="x"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><object id="a" fqn="P::a"><mxCell vertex="1" parent="1"><mxGeometry x="-1e300" y="1" width="20" height="20" as="geometry"/></mxCell></object></root></mxGraphModel></diagram></mxfile>`,
+		"nan geometry":    `<mxfile><diagram name="x"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><object id="a" fqn="P::a"><mxCell vertex="1" parent="1"><mxGeometry x="NaN" y="1" width="20" height="20" as="geometry"/></mxCell></object></root></mxGraphModel></diagram></mxfile>`,
 		"duplicate id":    `<mxfile><diagram name="x"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="a" vertex="1" parent="1"/><mxCell id="a" vertex="1" parent="1"/></root></mxGraphModel></diagram></mxfile>`,
 		"parent cycle":    `<mxfile><diagram name="x"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="a" vertex="1" parent="b"><mxGeometry x="1" as="geometry"/></mxCell><mxCell id="b" vertex="1" parent="a"><mxGeometry x="1" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>`,
 		"parent not cell": `<mxfile><diagram name="x"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="a" vertex="1" parent="zz"><mxGeometry x="1" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>`,
@@ -200,5 +204,61 @@ func TestReadDrawioCompressedDesktopRenameAndNote(t *testing.T) {
 	}
 	if len(imp.Unmatched)+len(imp.Unknown)+len(imp.Deleted)+len(imp.Notices) != 0 {
 		t.Errorf("reported %v %d %v %v, want nothing", imp.Unmatched, len(imp.Unknown), imp.Deleted, imp.Notices)
+	}
+}
+
+func TestReadDrawioRefusesPagesInflatingPastTheLimitTogether(t *testing.T) {
+	var deflated bytes.Buffer
+	w, err := flate.NewWriter(&deflated, flate.BestCompression)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Write(bytes.Repeat([]byte("<"), drawioInflateLimit/2+1)); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	page := `<diagram name="x">` + base64.StdEncoding.EncodeToString(deflated.Bytes()) + `</diagram>`
+	_, err = ReadDrawio([]byte(`<mxfile>`+page+page+`</mxfile>`), "")
+	var fileErr *DrawioFileError
+	if !errors.As(err, &fileErr) || !strings.Contains(err.Error(), "inflate past 64 MiB together") {
+		t.Fatalf("err = %v, want the file's inflate limit", err)
+	}
+}
+
+func TestLoadDrawioRefusesAFilePastTheLimit(t *testing.T) {
+	_, err := readLimited(strings.NewReader("<mxfile/>"), 8)
+	var fileErr *DrawioFileError
+	if !errors.As(err, &fileErr) || !strings.Contains(err.Error(), "larger than") {
+		t.Fatalf("err = %v, want the file's size limit", err)
+	}
+	path := filepath.Join(t.TempDir(), "v.drawio")
+	if err := os.WriteFile(path, []byte("<mxfile/>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := LoadDrawio(path); err != nil || string(data) != "<mxfile/>" {
+		t.Fatalf("LoadDrawio = %q, %v", data, err)
+	}
+}
+
+// A geometry with several attributes that are no numbers names the same one on every run.
+func TestDrawioBoxNamesTheFirstBadAttributeOnEveryRun(t *testing.T) {
+	for range 64 {
+		_, err := drawioBoxOf(map[string]string{"x": "left", "y": "top", "width": "wide", "height": "tall"})
+		if err == nil || err.Error() != `x="left" is no number` {
+			t.Fatalf("got %v, want the x attribute named", err)
+		}
+	}
+}
+
+// The v1 migrator writes negative heights and the exporter draws them, so a file that keeps one still reads.
+func TestReadDrawioTakesTheNegativeExtentAnExportWrites(t *testing.T) {
+	file, err := ReadDrawio([]byte(`<mxfile><diagram name="x"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/><object id="a" fqn="P::a"><mxCell vertex="1" parent="1"><mxGeometry x="10" y="20" width="80" height="-40" as="geometry"/></mxCell></object></root></mxGraphModel></diagram></mxfile>`), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := file.Cell("a").Geometry.Height; got != -40 {
+		t.Errorf("height = %v, want the -40 the file states", got)
 	}
 }

@@ -49,7 +49,8 @@ func TestBatchSharesImportCollisionsWithTheirReads(t *testing.T) {
 		if first != "" {
 			AnalyzeInBatch(first, source.KindSysML, roots[first], nil, idx, Options{}, batch)
 		}
-		return AnalyzeInBatch(user, source.KindSysML, roots[user], nil, idx, Options{}, batch)
+		diags, reads, _ := AnalyzeInBatch(user, source.KindSysML, roots[user], nil, idx, Options{}, batch)
+		return diags, reads
 	}
 	idx, roots := indexedBatch(t, docs)
 	diags, settled := analyze(idx, roots, &Batch{Documents: names, Record: true}, "")

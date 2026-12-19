@@ -289,6 +289,11 @@ class PublicTypesTest {
     Value km = new Value.QuantityValue(reduced(1L, "km", 1000.0, 1.0, metre));
     long huge = (1L << 53) + 1;
 
+    // A library unit named by element id is not the model's unit of its name.
+    Quantity.UnitFactor libraryMetre =
+        new Quantity.UnitFactor("9b6ca5f3-2a51-5f0c-9d0e-6f4a6d2e8a11", 1.0);
+    assertFalse(m.sameValue(new Value.QuantityValue(reduced(1L, "m", 1.0, 1.0, libraryMetre))));
+
     // 1 m is 100 cm however the scale is written, exactly for integers over whole scales.
     assertTrue(m.sameValue(cm));
     assertTrue(cm.sameValue(m));
@@ -564,6 +569,23 @@ class PublicTypesTest {
     assertEquals(
         Optional.of(engine), instantiation.resolve(new Value.InstanceReference(2)));
     assertEquals(Optional.empty(), instantiation.resolve(new Value.InstanceReference(3)));
+  }
+
+  @Test
+  void languageReadsTheWireNameAndKnowsAGraph() {
+    for (Language language : Language.values()) {
+      assertEquals(language, Language.fromWireName(language.wireName()));
+    }
+    assertEquals(Language.SYSML, Language.fromWireName(""));
+    assertThrows(IllegalArgumentException.class, () -> Language.fromWireName("json"));
+    assertTrue(Language.API_JSON.isGraph());
+    assertTrue(Language.TURTLE.isGraph());
+    assertFalse(Language.SYSML.isGraph());
+    assertFalse(Language.KERML.isGraph());
+    assertTrue(Language.isGraphPath("models/Vehicle.TTL"));
+    assertTrue(Language.isGraphPath("vehicle.turtle"));
+    assertFalse(Language.isGraphPath("vehicle.json"));
+    assertFalse(Language.isGraphPath("vehicle.sysml"));
   }
 
   @Test
@@ -1219,6 +1241,27 @@ class PublicTypesTest {
       assertThrows(IllegalArgumentException.class, () -> limited.parse("package A;", related));
       ParseOptions defaults = ParseOptions.defaults();
       assertThrows(IllegalArgumentException.class, () -> defaults.withBaseModelHash(""));
+    }
+  }
+
+  @Test
+  void aTransientParseNeedsParseSourcesKeepAndSeveralDocuments() {
+    try (Connection limited =
+        new Connection(
+            new ConnectTransport(
+                "127.0.0.1:1", Encoding.PROTOBUF, Duration.ofSeconds(1), Optional.empty()),
+            new Capabilities("dev", java.util.Set.of(Capabilities.PARSE_SOURCES)))) {
+      ParseOptions transientParse = ParseOptions.defaults().withKeep(false);
+      assertEquals(Optional.of(false), transientParse.keep());
+      assertEquals(Optional.empty(), ParseOptions.defaults().keep());
+      ParseOptions threeArguments = new ParseOptions(Language.SYSML, true, Optional.of("base-hash"));
+      assertEquals(Optional.of("base-hash"), threeArguments.baseModelHash());
+      assertEquals(Optional.empty(), threeArguments.keep());
+      List<SourceDocument> documents = List.of(SourceDocument.inline("a.sysml", "package A;"));
+      CapabilityException refused =
+          assertThrows(CapabilityException.class, () -> limited.parseSources(documents, transientParse));
+      assertEquals(Capabilities.PARSE_SOURCES_KEEP, refused.capability());
+      assertThrows(IllegalArgumentException.class, () -> limited.parse("package A;", transientParse));
     }
   }
 

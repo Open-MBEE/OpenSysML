@@ -28,6 +28,19 @@ func wantOneDimensionError(t *testing.T, body, want string) {
 	}
 }
 
+// wantOneInferredDimensionWarning wants the one finding a warning, as one judged by the
+// element type inferred for a collection operation is.
+func wantOneInferredDimensionWarning(t *testing.T, body, want string) {
+	t.Helper()
+	diags := dimensionDiags(t, body)
+	if len(diags) != 1 {
+		t.Fatalf("want exactly one type diagnostic, got %v", diags)
+	}
+	if diags[0].Severity != diag.SeverityWarning || diags[0].Message != want+noteInferredTyping {
+		t.Errorf("got %v %q, want a warning %q", diags[0].Severity, diags[0].Message, want+noteInferredTyping)
+	}
+}
+
 func wantNoDimensionDiags(t *testing.T, body string) {
 	t.Helper()
 	if diags := dimensionDiags(t, body); len(diags) != 0 {
@@ -55,17 +68,17 @@ func TestBoundNestedCollectionQuantityOfAnotherDimension(t *testing.T) {
 // body produces, or keeps, so a unit written in the body is measured against the target too.
 func TestBoundCollectionQuantityOfAnotherDimension(t *testing.T) {
 	const parts = `private import ControlFunctions::*; part def Part; part parts : Part[*];`
-	wantOneDimensionError(t, parts+`attribute t : DurationValue = parts.{ in p : Part; 5 [m] };`,
+	wantOneInferredDimensionWarning(t, parts+`attribute t : DurationValue = parts.{ in p : Part; 5 [m] };`,
 		"cannot bind m (dimension L) to a feature typed by DurationValue (dimension T)")
-	wantOneDimensionError(t, parts+`attribute t : DurationValue = parts->collect { in p : Part; 5 [m] };`,
+	wantOneInferredDimensionWarning(t, parts+`attribute t : DurationValue = parts->collect { in p : Part; 5 [m] };`,
 		"cannot bind m (dimension L) to a feature typed by DurationValue (dimension T)")
-	wantOneDimensionError(t, parts+`attribute t : DurationValue = parts.{ in p : Part; (5 [s], 5 [m]) };`,
+	wantOneInferredDimensionWarning(t, parts+`attribute t : DurationValue = parts.{ in p : Part; (5 [s], 5 [m]) };`,
 		"cannot bind m (dimension L) to a feature typed by DurationValue (dimension T)")
 	wantOneDimensionError(t, parts+`attribute t : DurationValue = (5 [m], 6 [s]).?{ in l : LengthValue; true };`,
 		"cannot bind m (dimension L) to a feature typed by DurationValue (dimension T)")
-	wantOneDimensionError(t, parts+`attribute t : DurationValue = (5 [s], 6 [m])->select { in l : LengthValue; true };`,
+	wantOneInferredDimensionWarning(t, parts+`attribute t : DurationValue = (5 [s], 6 [m])->select { in l : LengthValue; true };`,
 		"cannot bind m (dimension L) to a feature typed by DurationValue (dimension T)")
-	wantOneDimensionError(t, parts+`attribute t : DurationValue = (5 [m])->reduce { in a : LengthValue; in b : LengthValue; 1 [s] };`,
+	wantOneInferredDimensionWarning(t, parts+`attribute t : DurationValue = (5 [m])->reduce { in a : LengthValue; in b : LengthValue; 1 [s] };`,
 		"cannot bind m (dimension L) to a feature typed by DurationValue (dimension T)")
 	wantNoDimensionDiags(t, parts+`
 		attribute t : DurationValue = parts.{ in p : Part; 5 [min] };
@@ -85,7 +98,7 @@ func TestBoundCollectionQuantityOfNothing(t *testing.T) {
 		attribute t3 : DurationValue = (parts.{ in p : Part; p.none }).{ in l : LengthValue; 5 [m] };
 		attribute t4 : DurationValue = (parts.{ in p : Part; p.none }).?{ in l : LengthValue; true };
 		attribute t5 : DurationValue = (parts.{ in p : Part; p.none })->reduce { in a : LengthValue; in b : LengthValue; 1 [m] };`)
-	wantOneDimensionError(t, parts+`attribute t : DurationValue = parts.{ in p : Part; (p.none, 5 [m]) };`,
+	wantOneInferredDimensionWarning(t, parts+`attribute t : DurationValue = parts.{ in p : Part; (p.none, 5 [m]) };`,
 		"cannot bind m (dimension L) to a feature typed by DurationValue (dimension T)")
 }
 

@@ -9,6 +9,7 @@ import (
 )
 
 func TestInitializeReadsTheKeepLineBreaksOption(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name    string
 		options any
@@ -38,6 +39,7 @@ func TestInitializeReadsTheKeepLineBreaksOption(t *testing.T) {
 // The flag starts the server keeping line breaks; a client's explicit false
 // then switches the layout back on, as the setting always wins once set.
 func TestKeepLineBreaksFlagIsTheStartingValue(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace(), WithKeepLineBreaks(true))
 	if _, err := s.Initialize(context.Background(), &protocol.InitializeParams{
 		InitializationOptions: mustLSPAny(t, map[string]any{"other": true}),
@@ -54,6 +56,7 @@ func TestKeepLineBreaksFlagIsTheStartingValue(t *testing.T) {
 }
 
 func TestKeepLineBreaksIgnoresANonBooleanSetting(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	if _, err := s.Initialize(context.Background(), &protocol.InitializeParams{
 		InitializationOptions: mustLSPAny(t, map[string]any{"keepLineBreaks": "true"}),
@@ -71,6 +74,7 @@ func TestKeepLineBreaksIgnoresANonBooleanSetting(t *testing.T) {
 }
 
 func TestDidChangeConfigurationTogglesKeepLineBreaks(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	for _, step := range []struct {
 		settings map[string]any

@@ -160,9 +160,9 @@ repository's final path segment and its `publisher` one equal to the owner's —
 Extensions Library" slugs to `opensysml-extensions-library`, the repository's. A project whose
 name does not (say "OpenSysML Extension Libraries") is still installable: the usage is linked to
 it by elimination when it is the one unclaimed candidate, with the warning §3 describes, and
-stays unresolved with the ambiguity warning when it is not. OpenSysML vendors the published
-manifests beside its bundled copy of the units and holds the two to each other
-(`internal/workspace/libs/extensions_project_test.go`); see
+stays unresolved with the ambiguity warning when it is not. OpenSysML bundles the units from the
+project's Go module, which carries the published manifests beside them, and holds the two to each
+other (`internal/workspace/libs/extensions_project_test.go`); see
 [extension-libraries.md](../../project/extension-libraries.md).
 
 ## 5. Decisions

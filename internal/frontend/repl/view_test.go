@@ -483,3 +483,50 @@ func TestViewReportsAFailedCheckThatCarriesNoError(t *testing.T) {
 		t.Errorf("a failed check with no error reads %q, want the reason the model gives", text)
 	}
 }
+
+// A name holding `::` and the path spelled alike are two elements, each with the
+// object the session holds for it: the verdict on each is about its own object.
+func TestViewTellsTheObjectOfAQuotedNameFromThePathsObject(t *testing.T) {
+	s := conformanceSession(t)
+	res := s.Submit(`package Spelled {
+    private import Demo::*;
+    part 'a::b' : Vehicle;
+    part def Holder { part b : Vehicle; }
+    part a : Holder;
+    view named : StructureView { expose Spelled::'a::b'; }
+}`)
+	for _, d := range res.Diagnostics {
+		if d.Severity == diag.SeverityError {
+			t.Fatalf("the view did not load: %v", res.Diagnostics)
+		}
+	}
+	for _, name := range []string{"Spelled::'a::b'", "Spelled::a"} {
+		if out, _, err := s.RunMeta("%instantiate " + name); err != nil {
+			t.Fatalf("%%instantiate %s: %v (%v)", name, err, out)
+		}
+	}
+	created, ok := s.instances["Spelled::'a::b'"]
+	if !ok {
+		t.Fatalf("%%instantiate created no object of the quoted name: %v", s.instances)
+	}
+	created.FeatureValues["mass"].Value = runtime.Value{
+		Kind:  runtime.ValConst,
+		Const: semantics.Value{Kind: semantics.ValReal, Real: 0.5},
+	}
+	out, err := s.View("Spelled::named")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := strings.Join(out, "\n"); !strings.Contains(text, "concern modularity: violated") {
+		t.Errorf("%%view of the edited object of 'a::b' = %q, want the verdict to be about that object", text)
+	}
+	text := strings.Join(out, "\n")
+	for _, want := range []string{"Spelled::'a::b' (part)", "satisfy Modularity by Spelled::'a::b'"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("%%view names the element as the path it spells, want %q in:\n%s", want, text)
+		}
+	}
+	if got := s.instances["Spelled::'a::b'"]; got != created {
+		t.Errorf("%%view replaced the session object %d with %v", created.ID, got)
+	}
+}

@@ -153,10 +153,10 @@ type LibraryMembershipResolver interface {
 	LibraryMember(membership Element) (*symbols.Symbol, bool)
 }
 
-// AnnotationStructure lists the Annotation relationships whose annotatedElement is the
-// element: the inverse an element filter needs to find metadata stated `about` it.
-type AnnotationStructure interface {
-	Annotations(Element) ([]Element, bool)
+// TypeFeaturingStructure lists the TypeFeaturing relationships whose featureOfType is the
+// element and that it does not own, each a `featuring f by T;` declaration of its own.
+type TypeFeaturingStructure interface {
+	StandaloneTypeFeaturings(Element) ([]Element, bool)
 }
 
 // ElementIdentityStructure optionally supplies stable API identities for
@@ -252,8 +252,7 @@ func membershipKind(sym *symbols.Symbol) string {
 		return "EndFeatureMembership"
 	}
 	owner := sym.Owner()
-	// A type owns its multiplicity through an OwningMembership (KerML 8.3.3.1.10 Type::multiplicity).
-	if sym.IsFeature() && isType(owner) && !semantics.IsImpliedMultiplicity(sym) {
+	if isFeatureMembership(sym, owner) {
 		if ownerUsage, ok := owner.Decl.(*ast.Usage); ok && ownerUsage.IsVariant {
 			return "VariantMembership"
 		}
@@ -262,8 +261,14 @@ func membershipKind(sym *symbols.Symbol) string {
 	return "OwningMembership"
 }
 
+// isFeatureMembership reports whether owner holds sym as a feature: a type owns its multiplicity
+// (KerML 8.3.3.1.10) and an annotation (SysML.xtext AnnotatingMember) through an OwningMembership.
 func isFeatureMembership(sym, owner *symbols.Symbol) bool {
-	if sym == nil || !sym.IsFeature() || !isType(owner) || semantics.IsImpliedMultiplicity(sym) {
+	if sym == nil || !sym.IsFeature() || !isType(owner) || semantics.IsImpliedMultiplicity(sym) ||
+		semantics.IsDeclaredTypeFeatureMember(sym) {
+		return false
+	}
+	if sym.Kind == symbols.SymbolMetadataUsage {
 		return false
 	}
 	// A variant, an enumerated value included, is held by a VariantMembership (SysML 8.3.6.5).

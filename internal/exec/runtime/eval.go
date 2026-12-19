@@ -47,6 +47,9 @@ type EvalContext struct {
 	// inBehaviorBody marks a statement of a behavior body, which reaches the
 	// object performing it only through names that resolve to its features.
 	inBehaviorBody bool
+	// modelRead marks the body of a calc a model-level expression invokes, which is
+	// evaluated for that expression rather than performed (see modelReads).
+	modelRead bool
 	// openInputs marks a member read of a condition, where a declared `in` nothing binds
 	// reads undetermined rather than falling back to the object's same-named feature.
 	openInputs bool
@@ -110,7 +113,7 @@ func (ec *EvalContext) evalIn(scope *symbols.Scope) *EvalContext {
 		ctx: ec.ctx, scope: scope, self: ec.self, frames: ec.frames, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
-		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, valuing: ec.valuing,
+		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
 		openInputs: ec.openInputs, exprs: ec.exprs,
 	}
 }
@@ -176,9 +179,30 @@ func (ec *EvalContext) inEnv(env *conditionEnv) *EvalContext {
 // environment, for a declaration nested in the body being evaluated: its
 // bindings stay in force under whatever frame the nested declaration pushes.
 func (ec *EvalContext) nestedEnv(scope *symbols.Scope) *EvalContext {
-	frames := make([]frame, len(ec.frames))
-	copy(frames, ec.frames)
-	return ec.over(scope, frames)
+	return ec.over(scope, slices.Clone(wholeFrames(ec.frames)))
+}
+
+// writtenEnv is nestedEnv for what stating, a usage declared in the body being evaluated,
+// binds in scope: it reads what its names denote around the usage (`in n = n` the outer n).
+func (ec *EvalContext) writtenEnv(scope *symbols.Scope, stating *symbols.Symbol) *EvalContext {
+	out := ec.nestedEnv(scope)
+	around := stating.OwnerScope
+	if around == nil || lexicalRuns(out.frames, around) {
+		return out
+	}
+	for i := range out.frames {
+		out.frames[i] = viewOf(out.frames[i], ec.ctx.namedWhereWritten(out.frames[i], around, stating, nil))
+	}
+	if len(out.features) > 0 {
+		features := make(map[string]scopedExpr, len(out.features))
+		for name, feature := range out.features {
+			if ec.ctx.statedAround(around, name, stating) != nil {
+				features[name] = feature
+			}
+		}
+		out.features = features
+	}
+	return out
 }
 
 // closure snapshots the environment for an expression evaluated later; bindings
@@ -208,7 +232,7 @@ func (ec *EvalContext) over(scope *symbols.Scope, frames []frame) *EvalContext {
 		ctx: ec.ctx, scope: scope, self: ec.self, frames: frames, trace: ec.trace,
 		occurrence: ec.occurrence, thisOccurrence: ec.thisOccurrence,
 		features: ec.features, resolving: ec.resolving, calcRun: ec.calcRun,
-		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, valuing: ec.valuing,
+		activation: ec.activation, inBehaviorBody: ec.inBehaviorBody, modelRead: ec.modelRead, valuing: ec.valuing,
 		openInputs: ec.openInputs, exprs: ec.exprs,
 	}
 }
@@ -408,6 +432,7 @@ func (ec *EvalContext) eval(x lowered) (Value, error) {
 // the declaration does: in its own scope, and answering to its declared type. A
 // usage binding none but shaped as an Array by its own features is that Array.
 func (ctx *Context) EvalDeclaredValue(sym *symbols.Symbol) (Value, error) {
+	sym = ctx.readFeature(sym)
 	value := ctx.extractDefaultValue(sym)
 	if value == nil {
 		defer ctx.beginRun()()
@@ -442,6 +467,23 @@ func (ctx *Context) EvalDeclaredValue(sym *symbols.Symbol) (Value, error) {
 	defer ctx.beginRun()()
 
 	return newEvalContext(ctx, sym.OwnerScope).declaredValue(sym, value)
+}
+
+// readFeature is the feature a read of sym reads: sym, or for a feature its owner's notation implies
+// (a flow's end, a transition's link), the library feature it redefines (KerML 8.3.3.3.4).
+func (ctx *Context) readFeature(sym *symbols.Symbol) *symbols.Symbol {
+	if sym == nil || sym.Named() || ctx.model.semantics == nil {
+		return sym
+	}
+	if _, implied := symbols.ImpliedDeclOf(sym); !implied {
+		if sym.Expr == nil || sym.Expr.Role != symbols.ExpressionTransitionLink && sym.Expr.Role != symbols.ExpressionTransitionLinkParameter {
+			return sym
+		}
+	}
+	if redefined := ctx.model.semantics.NamingFeature(sym); redefined != nil {
+		return redefined
+	}
+	return sym
 }
 
 // ArgumentError reports the argument of an argument list, by position, whose
@@ -1001,6 +1043,10 @@ func (ctx *Context) shapeMember(sym *symbols.Symbol, name string) (feat *symbols
 	// `b :>> A1::a` still has `A2::a`), so the namespace decides.
 	if surviving, ok := ctx.model.semantics.LookupMember(sym, name); ok && surviving != nil {
 		return surviving, false
+	}
+	// A chain still reads the name through a general that does not redefine it, as the static read does.
+	if read, ok := ctx.model.resolver.ReadMember(sym, name); ok && read != nil {
+		return read, false
 	}
 	return hidden, true
 }
@@ -1659,7 +1705,7 @@ func (ctx *Context) arithmeticValues(op program.Operator, left, right Value, spa
 		}
 	}
 
-	res, err := constArithmetic(op, left.Const, right.Const, ctx.maxIntegerBits)
+	res, err := constArithmetic(op, left.Const, right.Const, ctx.maxIntegerBits, span)
 	if err != nil {
 		return Value{}, err
 	}
@@ -1688,14 +1734,19 @@ func definiteArithmeticError(op program.Operator, left, right Value) error {
 // evaluator and the compiled calc tier share so both report the same results
 // and the same errors. An Integer result is exact, refused only when it would
 // need more than maxBits.
-func constArithmetic(op program.Operator, left, right semantics.Value, maxBits int64) (semantics.Value, error) {
+func constArithmetic(op program.Operator, left, right semantics.Value, maxBits int64, span source.Span) (semantics.Value, error) {
+	// A Boolean is no number: the mismatch the type check reports in a model.
+	if !left.IsExtendedNumeric() || !right.IsExtendedNumeric() {
+		return semantics.Value{}, &OperandTypeError{
+			Op:    op.String(),
+			Left:  DescribeValue(Value{Kind: ValConst, Const: left}),
+			Right: DescribeValue(Value{Kind: ValConst, Const: right}),
+			Span:  span,
+		}
+	}
 	// An infinity is a Real (KerML 9.3.2.2.9): the extended reals answer what
 	// the limit determines and report an indeterminate form.
 	if left.IsInfinite() || right.IsInfinite() {
-		if !left.IsExtendedNumeric() || !right.IsExtendedNumeric() {
-			return semantics.Value{}, fmt.Errorf("%w: operator '%s' requires numeric operands, got %s and %s",
-				ErrTypeMismatch, op, semantics.FormatConst(left), semantics.FormatConst(right))
-		}
 		return semantics.InfinityArith(lower.OperatorKindOf(op), left, right)
 	}
 
@@ -2138,7 +2189,7 @@ func (ec *EvalContext) valueOperandExpr(x lowered) (Value, error) {
 func boolOperand(what string, v Value) (bool, error) {
 	v = soleElement(v)
 	if v.Kind != ValConst || v.Const.Kind != semantics.ValBool {
-		return false, fmt.Errorf("%w: %s must be Boolean, got %s", ErrTypeMismatch, what, v.Kind)
+		return false, fmt.Errorf("%w: %s must be Boolean, got %s", ErrTypeMismatch, what, describeOperand(v))
 	}
 	return v.Const.Bool, nil
 }
@@ -2188,7 +2239,7 @@ func (ctx *Context) unaryValue(op program.Operator, operand Value) (Value, error
 	switch op {
 	case program.OpNot:
 		if operand.Kind != ValConst {
-			return Value{}, fmt.Errorf("%w: logical not requires bool operand, got %v", ErrTypeMismatch, operand.Kind)
+			return Value{}, fmt.Errorf("%w: logical not requires bool operand, got %s", ErrTypeMismatch, describeOperand(operand))
 		}
 	case program.OpNeg, program.OpPos:
 		if operand.Kind == ValQuantity {
@@ -2223,7 +2274,7 @@ func constUnary(op program.Operator, operand semantics.Value) (semantics.Value, 
 	if op == program.OpNot {
 		// Logical not: not bool
 		if operand.Kind != semantics.ValBool {
-			return semantics.Value{}, fmt.Errorf("%w: logical not requires bool operand, got %s", ErrTypeMismatch, semantics.FormatConst(operand))
+			return semantics.Value{}, fmt.Errorf("%w: logical not requires bool operand, got %s", ErrTypeMismatch, DescribeValue(Value{Kind: ValConst, Const: operand}))
 		}
 		return semantics.Value{Kind: semantics.ValBool, Bool: !operand.Bool}, nil
 	}
@@ -2529,13 +2580,33 @@ func (ec *EvalContext) applyInvocation(target *invocationTarget, callArgs calcAr
 	if target.shape == nil {
 		return ec.ctx.invokeCalcWithSelf(target.calc, callArgs, ec.scope, ec.self)
 	}
-	return ec.ctx.invokeCalcShapeIn(target.shape, callArgs, ec.scope, ec.self, ec.enclosingRun(target.shape))
+	return ec.ctx.invokeCalcShapeIn(target.shape, ec.atSite(target.shape, callArgs), ec.scope, ec.self, ec.enclosingRun(target.shape))
+}
+
+// atSite is args with the site of the invocation, for a calc whose body holds a
+// restated declaration, whose value reads what is held where the calc is invoked,
+// and for a usage declared in a constraint's body, whose own bindings do.
+func (ec *EvalContext) atSite(shape *loadedCalc, args calcArgs) calcArgs {
+	if shape.restated {
+		args.site = ec.statingSite()
+	}
+	args.modelRead = ec.readsModel()
+	if shape.hosted {
+		args.written = ec.writtenEnv(ec.ctx.calcScope(shape.Sym, shape.Sym, ec.scope), shape.Sym)
+		args.hosting = ec.hostFeatures(enclosingBehavior(shape.Sym))
+	}
+	return args
 }
 
 // enclosingRun is the environment a nested calc closes over here: the frames through
 // the innermost run of the behavior it is declared in, none when no such run is active.
 func (ec *EvalContext) enclosingRun(shape *loadedCalc) []frame {
-	return runOf(ec.ctx, ec.frames, enclosingBehavior(shape.Sym))
+	if shape.hosted {
+		// A constraint's check is no run, but a usage declared in its body is evaluated
+		// within that check, whose bindings an expression written there reads.
+		return checkOf(ec.ctx, wholeFrames(ec.frames), enclosingBehavior(shape.Sym))
+	}
+	return runOf(ec.ctx, wholeFrames(ec.frames), enclosingBehavior(shape.Sym))
 }
 
 // evalChainInvocation applies the function value a feature chain denotes to the
@@ -2906,7 +2977,7 @@ func (ec *EvalContext) invokeCalcShapeStacked(shape *loadedCalc, exprs operands,
 	}
 	top := len(ctx.argStack)
 	args := ctx.argStack[base:top:top]
-	result, err := ctx.invokeCalcShapeIn(shape, calcArgs{positional: args}, ec.scope, ec.self, enclosing)
+	result, err := ctx.invokeCalcShapeIn(shape, ec.atSite(shape, calcArgs{positional: args}), ec.scope, ec.self, enclosing)
 	ctx.popArgs(base)
 	return result, err
 }

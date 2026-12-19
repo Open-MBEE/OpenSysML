@@ -46,7 +46,6 @@ elmt:Deps__A
 elmt:Deps__A_om
     a sysml:OwningMembership ;
     sysml:elementId "Deps__A_om" ;
-    sysml:owner elmt:Deps ;
     sysml:memberElement elmt:Deps__A ;
     sysml:ownedMemberElement elmt:Deps__A ;
     sysml:ownedRelatedElement elmt:Deps__A ;
@@ -78,7 +77,6 @@ elmt:Deps__B
 elmt:Deps__B_om
     a sysml:OwningMembership ;
     sysml:elementId "Deps__B_om" ;
-    sysml:owner elmt:Deps ;
     sysml:memberElement elmt:Deps__B ;
     sysml:ownedMemberElement elmt:Deps__B ;
     sysml:ownedRelatedElement elmt:Deps__B ;
@@ -111,7 +109,6 @@ elmt:Deps___402
 elmt:Deps___402_om
     a sysml:OwningMembership ;
     sysml:elementId "Deps___402_om" ;
-    sysml:owner elmt:Deps ;
     sysml:memberElement elmt:Deps___402 ;
     sysml:ownedMemberElement elmt:Deps___402 ;
     sysml:ownedRelatedElement elmt:Deps___402 ;
@@ -144,7 +141,6 @@ elmt:Deps__named
 elmt:Deps__named_om
     a sysml:OwningMembership ;
     sysml:elementId "Deps__named_om" ;
-    sysml:owner elmt:Deps ;
     sysml:memberElement elmt:Deps__named ;
     sysml:ownedMemberElement elmt:Deps__named ;
     sysml:ownedRelatedElement elmt:Deps__named ;

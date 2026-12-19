@@ -30,6 +30,7 @@ const positionalTransitionHeadModel = `package P {
 `
 
 func TestPositionalTransitionOwnsItsSourceMembershipAndLinkParameter(t *testing.T) {
+	t.Parallel()
 	turtle, back := graphOnlyRoundTrip(t, "p.sysml", []byte(positionalTransitionHeadModel))
 	graph := string(turtle)
 	for _, want := range []string{

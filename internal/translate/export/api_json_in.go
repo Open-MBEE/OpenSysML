@@ -388,6 +388,18 @@ func apiJSONCompactObjectOf(decoder *json.Decoder) (apiJSONObject, error) {
 			return nil, fmt.Errorf("compact API element has an invalid or duplicate key %v", token)
 		}
 		seen[key] = true
+		if key == apiJSONMappingValuesKey {
+			// The overrides are written in their stated order, which a map would lose.
+			if token, err := decoder.Token(); err != nil || token != json.Delim('{') {
+				return nil, fmt.Errorf("compact API property %q must be an object", key)
+			}
+			values, err := apiJSONCompactObjectOf(decoder)
+			if err != nil {
+				return nil, err
+			}
+			object = append(object, apiJSONMember{key: key, value: values})
+			continue
+		}
 		var value any
 		if err := decoder.Decode(&value); err != nil {
 			return nil, fmt.Errorf("cannot read compact API property %q: %w", key, err)
@@ -419,6 +431,16 @@ func expandAPIJSONCompactValue(value any, bareReference bool, ids []string) (any
 				return nil, err
 			}
 			expanded[i] = item
+		}
+		return expanded, nil
+	case apiJSONObject:
+		expanded := make(apiJSONObject, len(value))
+		for i, member := range value {
+			item, err := expandAPIJSONCompactValue(member.value, false, ids)
+			if err != nil {
+				return nil, err
+			}
+			expanded[i] = apiJSONMember{key: member.key, value: item}
 		}
 		return expanded, nil
 	case map[string]any:
@@ -1068,7 +1090,8 @@ func (index *apiJSONIndex) expression(object *apiJSONElementData) bool {
 	}
 	if owner := index.nodeOwner[object.id]; owner != "" {
 		return expressionIDs[owner] || expressionMetaclasses[types[owner]] ||
-			messageParameterEnd(types[owner], index.nodeOwnerMeta[object.id], object.typ)
+			messageParameterEnd(types[owner], index.nodeOwnerMeta[object.id], object.typ) ||
+			assignmentParameter(types[owner], index.nodeOwnerMeta[object.id], object.typ)
 	}
 	if owner := index.relationshipOwner[object.id]; owner != "" && expressionIDs[owner] {
 		// A referent Membership is a node; other owned relationships are
@@ -1085,6 +1108,12 @@ func (index *apiJSONIndex) expression(object *apiJSONElementData) bool {
 // FlowUsage, so the metaclass alone decides nothing here.
 func messageParameterEnd(ownerType, membershipType, memberType string) bool {
 	return flowMetaclasses[ownerType] && membershipType == mParameterMembership && memberType == mEventOccurrenceUsage
+}
+
+// assignmentParameter reports whether an element is a ReferenceUsage an assignment owns through a
+// ParameterMembership (SysML.xtext TargetParameterMember): a part of the statement, never a body member.
+func assignmentParameter(ownerType, membershipType, memberType string) bool {
+	return ownerType == mAssignment && membershipType == mParameterMembership && memberType == mReferenceUsage
 }
 
 // nodeMembershipMetaclass reports whether an element of this metaclass can
@@ -1639,6 +1668,15 @@ func apiJSONPropertyScalar(
 				}
 			}
 			return rdf.String(text), nil
+		}
+	}
+	// JSON has one number type, so a real that happens to be whole (899.0) reaches a
+	// reader that lacks the stated text as 899.
+	if number, ok := value.(json.Number); ok && apiJSONInteger.MatchString(number.String()) {
+		if property, known := ontology.PropertyOf(p.metaclass, p.sysmlKey); known &&
+			property.Kind == ontology.DatatypeProperty &&
+			(property.Range == rdf.XSD+"decimal" || property.Range == "http://www.w3.org/2002/07/owl#real") {
+			return rdf.TypedLiteral(cache.literal(number.String()), rdf.XSD+"decimal"), nil
 		}
 	}
 	return apiJSONScalarOf(p.subject, p.predicate, p.sysmlKey, value, expressionIDs, cache)

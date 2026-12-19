@@ -406,7 +406,7 @@ package OpenSysMLBehavior {
     // Eight budgets, each exhausted on its own: the first to run out ends the run
     // with the error that names it, and the others are not consulted.
     state def BudgetExhaustion {
-        attribute stepsLeft : Integer = 10000000;
+        attribute stepsLeft : Integer = 650000;
         attribute actionStepsLeft : Integer = 1000000;
         attribute stateEventsLeft : Integer = 1000000;
         attribute doStepsLeft : Integer = 5000000;

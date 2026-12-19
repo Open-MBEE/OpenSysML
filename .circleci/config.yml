@@ -15,7 +15,7 @@ executors:
       # The -node variant of the same image: the WebAssembly gate runs the wasm
       # binaries under Node, and an absent runtime would make it skip.
       # It carries Node LTS, 24 or later, which the gate needs.
-      - image: cimg/go:1.27.4-node
+      - image: cimg/go:1.27.5-node
     resource_class: medium
 
   python-executor:
@@ -33,6 +33,12 @@ executors:
   rust-executor:
     docker:
       - image: cimg/rust:1.85
+    resource_class: medium
+
+  # The .NET SDK root global.json pins, by digest: mcr.microsoft.com/dotnet/sdk:10.0.402-noble.
+  dotnet-executor:
+    docker:
+      - image: mcr.microsoft.com/dotnet/sdk@sha256:0d99ebf1ccad15037b5c98c9fe8979d6b8dbac23812feae2277a0b277b5c5ffa
     resource_class: medium
 
   # JDK 17, the client's compile target, with Maven 3.9 preinstalled. Testing on
@@ -136,11 +142,11 @@ commands:
     parameters:
       version:
         type: string
-        default: "1.27.4"
+        default: "1.27.5"
       sha256:
         type: string
         description: SHA-256 of go<version>.linux-amd64.tar.gz, from https://go.dev/dl/?mode=json&include=all
-        default: "7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840"
+        default: "174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
     steps:
       # The cache is restored as the container's user, so the directory is
       # theirs before it is restored into.
@@ -206,15 +212,43 @@ commands:
 
   # The FMI gate runs `python3` over FMPy; the executor's python3 has no pip and is
   # externally managed, so FMPy goes in a venv that later steps put first on PATH.
+  # The venv and the .deb set python3-venv installed from are cached, so a node that restores
+  # them asks no Ubuntu mirror, and one that must rebuild the venv seeds apt from the set.
   install-fmpy:
+    parameters:
+      version:
+        type: string
+        default: "0.3.32"
     steps:
+      - run:
+          name: Name the fmpy venv
+          command: |
+            # The venv runs the executor's python3, so the key carries its version beside the pin.
+            { python3 --version; echo "fmpy==<< parameters.version >>"; } > /tmp/fmpy-venv.key
+
+      - restore_cache:
+          keys:
+            - fmpy-venv-v1-{{ arch }}-{{ checksum "/tmp/fmpy-venv.key" }}
+            - fmpy-venv-v1-{{ arch }}-
+
       - run:
           name: Install fmpy
           command: |
-            scripts/ci-apt-install.sh --no-install-recommends python3-venv
-            python3 -m venv "$HOME/fmpy-venv"
-            "$HOME/fmpy-venv/bin/pip" install --only-binary ":all:" fmpy==0.3.32
+            venv="$HOME/fmpy-venv"
+            # A venv restored under the fallback key may hold another FMPy or need another python3.
+            if ! "$venv/bin/python" -c 'import fmpy, sys; sys.exit(fmpy.__version__ != "<< parameters.version >>")' 2>/dev/null; then
+              rm -rf "$venv"
+              CI_APT_ARCHIVES="$HOME/fmpy-apt-archives" scripts/ci-apt-install.sh --no-install-recommends python3-venv
+              python3 -m venv "$venv"
+              "$venv/bin/pip" install --only-binary ":all:" "fmpy==<< parameters.version >>"
+            fi
             echo 'export PATH="$HOME/fmpy-venv/bin:$PATH"' >> "$BASH_ENV"
+
+      - save_cache:
+          key: fmpy-venv-v1-{{ arch }}-{{ checksum "/tmp/fmpy-venv.key" }}
+          paths:
+            - ~/fmpy-venv
+            - ~/fmpy-apt-archives
 
   # The corpora are not vendored and the gates skip while they are absent, so a
   # release tag could be cut over a corpus regression without them.
@@ -227,14 +261,14 @@ commands:
 
       - restore_cache:
           keys:
-            - training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the OMG training corpus
           command: ./scripts/download-training-examples.sh
 
       - save_cache:
-          key: training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: training-corpus-v1-{{ checksum "scripts/download-training-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - examples/sysml-v2-training
 
@@ -243,14 +277,14 @@ commands:
       # (tools/referee/diff) needs Java validators and is not run in CI.
       - restore_cache:
           keys:
-            - pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the OMG pilot corpora
           command: ./scripts/download-pilot-corpora.sh
 
       - save_cache:
-          key: pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: pilot-corpora-v1-{{ checksum "scripts/download-pilot-corpora.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - examples/pilot-corpora
 
@@ -258,7 +292,7 @@ commands:
       # the PDFs are cached and the extraction reruns from them.
       - restore_cache:
           keys:
-            - spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Extract the OMG specification examples
@@ -267,7 +301,7 @@ commands:
             ./scripts/download-spec-examples.sh
 
       - save_cache:
-          key: spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: spec-docs-v1-{{ checksum "scripts/download-spec-examples.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - build/spec-docs/pdf
 
@@ -318,28 +352,28 @@ commands:
       # The pilot's XMI of the standard library, gated by tests/identity.
       - restore_cache:
           keys:
-            - pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the pilot library XMI
           command: ./scripts/download-pilot-library-xmi.sh
 
       - save_cache:
-          key: pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: pilot-library-xmi-v1-{{ checksum "scripts/download-pilot-library-xmi.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - build/pilot-library-xmi
 
       # The normative SysML.json, measured against by tests/export.
       - restore_cache:
           keys:
-            - omg-json-schema-v1-{{ checksum "scripts/download-omg-json-schema.sh" }}
+            - omg-json-schema-v1-{{ checksum "scripts/download-omg-json-schema.sh" }}-{{ checksum "scripts/omg-json-schema-pin.sh" }}
 
       - run:
           name: Download the OMG JSON schema
           command: ./scripts/download-omg-json-schema.sh
 
       - save_cache:
-          key: omg-json-schema-v1-{{ checksum "scripts/download-omg-json-schema.sh" }}
+          key: omg-json-schema-v1-{{ checksum "scripts/download-omg-json-schema.sh" }}-{{ checksum "scripts/omg-json-schema-pin.sh" }}
           paths:
             - build/omg-json-schema
 
@@ -392,8 +426,9 @@ jobs:
   # CircleCI auto-cancels redundant runs only off the default branch, so every
   # merge into develop queued behind the pipelines it superseded. This cancels
   # the branch's older build-test workflows. The Go jobs require it so that it
-  # runs before they take containers, which is why it never fails: without a
-  # token, or with one the API rejects, it says so and the pipeline goes on.
+  # runs before they take containers. Without a token, or with one the API
+  # rejects, it fails: a pipeline that cannot cancel must not look as if it did.
+  # An API outage is not a misconfiguration, so that one is reported and passed.
   # CIRCLE_TOKEN is taken (the release jobs read it as a GitHub token).
   cancel-superseded:
     docker:
@@ -414,10 +449,10 @@ jobs:
               *) echo "Branch ${CIRCLE_BRANCH:-?} is not an integration branch: nothing to cancel."; exit 0 ;;
             esac
             if [ -z "${CIRCLECI_API_TOKEN:-}" ]; then
-              echo "CIRCLECI_API_TOKEN is not set, so older pipelines on ${CIRCLE_BRANCH} keep running."
-              echo "A maintainer enables cancellation by adding a CircleCI personal API token as the"
-              echo "project environment variable CIRCLECI_API_TOKEN (Project Settings > Environment Variables)."
-              exit 0
+              echo "error: CIRCLECI_API_TOKEN is not set, so older pipelines on ${CIRCLE_BRANCH} cannot be cancelled." >&2
+              echo "A maintainer adds a CircleCI personal API token as the project environment variable" >&2
+              echo "CIRCLECI_API_TOKEN (Project Settings > Environment Variables)." >&2
+              exit 1
             fi
             python3 - \<<'PY'
             import datetime, json, os, sys, time, urllib.error, urllib.request
@@ -436,9 +471,9 @@ jobs:
                             return json.load(response)
                     except urllib.error.HTTPError as err:
                         if err.code in (401, 403):
-                            print(f"error: the CircleCI API rejected CIRCLECI_API_TOKEN ({err.code}); older pipelines keep running")
-                            print("The project variable needs a valid CircleCI personal API token.")
-                            sys.exit(0)
+                            print(f"error: the CircleCI API rejected CIRCLECI_API_TOKEN ({err.code}); older pipelines keep running", file=sys.stderr)
+                            print("The project variable needs a valid CircleCI personal API token.", file=sys.stderr)
+                            sys.exit(1)
                         failure = f"HTTP {err.code}"
                     except (urllib.error.URLError, TimeoutError) as err:
                         failure = str(err)
@@ -586,11 +621,14 @@ jobs:
               exit 1
             fi
 
+      # no_output_timeout: go vet prints nothing while it passes, and the two runs take 8 to 10 minutes,
+      # which is CircleCI's 10m default.
       - run:
           name: Run Go vet
           command: |
             go vet ./...
             go vet -C tools ./...
+          no_output_timeout: 30m
 
       - run:
           name: Check documentation links
@@ -709,12 +747,12 @@ jobs:
           name: Check Go dependencies for known vulnerabilities
           command: make vulncheck
 
-  # The race-enabled suite, the pipeline's longest step: the larger class and seventeen executors of one
+  # The race-enabled suite, the pipeline's longest step: the larger class and eighteen executors of one
   # or two scripts/race-shard.sh shards each, sized so that no node runs much over 25 minutes.
   go-race-test:
     executor: go-executor
     resource_class: large
-    parallelism: 17
+    parallelism: 18
     steps:
       - checkout
       - rehearsal-checkout-tag
@@ -735,15 +773,18 @@ jobs:
           name: Run Go race tests
           command: |
             set -o pipefail
-            # One entry per node; a quoted entry runs its shards in turn (tests/hygiene keeps
-            # the entries the shard list of scripts/race-shard.sh).
-            shards=(runtime runtime-corpus model smt "corpus codegen" export export-library export-examples export-corpus "graph graph-corpora" "translate translate-structure" grpc tools internal rest "migrate runtime-exploration" cli)
+            # One entry per node; a quoted entry runs its shards in turn (tests/hygiene keeps the entries
+            # the shard list of scripts/race-shard.sh, and grpc-library, which is a node of this job alone).
+            shards=(runtime runtime-corpus model smt "corpus codegen" export export-library export-examples export-corpus "graph graph-corpora" "translate translate-structure" grpc grpc-library tools internal rest "migrate runtime-exploration" cli)
             if [ "$CIRCLE_NODE_TOTAL" != "${#shards[@]}" ]; then
               echo "error: parallelism is $CIRCLE_NODE_TOTAL, but the shard array has ${#shards[@]} nodes" >&2
               exit 1
             fi
             for shard in ${shards[$CIRCLE_NODE_INDEX]}; do
-            pkgs=$(scripts/race-shard.sh "$shard")
+            case "$shard" in
+              grpc-library) pkgs=./internal/frontend/grpc ;;
+              *) pkgs=$(scripts/race-shard.sh "$shard") ;;
+            esac
             echo "shard $shard:"; echo "$pkgs"
             # -v over several packages is held back until each finishes, which the
             # no_output_timeout below reads as a hang; -json streams, the script re-emits -v.
@@ -751,6 +792,8 @@ jobs:
             # The Makefile's RACE_RUNTIME_CORPUS; tests/hygiene keeps the two the same.
             exploration='^TestExploreWithIsExploreOverTheConformanceCorpus$'
             corpus='^Test(ExploreWithIsExploreOverTheConformanceCorpus|CheckAgreesWithExploreOverTheConformanceCorpus|CheckWitnessesReplayOverTheConformanceCorpus|ExecutionConformance|ExecutionConformanceUnderPolicies)$'
+            # The Makefile's COVERAGE_RUNTIME_ROBUSTNESS; tests/hygiene keeps the two the same.
+            robustness='^TestRuntimeRobustness'
             exportcorpus='^TestAPIJSONWritersNeverEmitNameReferences$'
             exportlibrary='^TestLibraryFilesComeBackFromTheGraphAlone$'
             exportexamples='^TestExamplesCorpusInvariants$'
@@ -760,12 +803,19 @@ jobs:
             translatestructure='^TestSymbolStructureMatchesGraphStructure$'
             # The Makefile's RACE_CORPUS_SWEEP; tests/hygiene keeps the two the same.
             corpussweep='^Test(ExamplesSweepCommitted|ExamplesSweepCorpora)$'
+            # internal/frontend/grpc's sweep over the bundled libraries; tests/hygiene keeps it the name of a test there.
+            grpclibrary='^TestRenderedLibraryElementIDsReadBack$'
             case "$shard" in
               # Its own shard and process: alone it nears 5 GB, the five suites together 9 GB under -race,
               # over this class's 8 GB. The Makefile's RACE_RUNTIME_EXPLORATION; tests/hygiene keeps the two the same.
               runtime-exploration) go test -json -race -pgo=off -timeout 30m -run "$exploration" $pkgs | stream ;;
               runtime-corpus) go test -json -race -pgo=off -timeout 30m -run "$corpus" -skip "$exploration" $pkgs | stream ;;
-              runtime) go test -json -race -pgo=off -timeout 30m -skip "$corpus" $pkgs | stream ;;
+              # Two processes in turn: in one, the robustness suite beside the rest reached 7.9 GiB of this class's 8 GB;
+              # apart they peak at 5.1 and 4.1 GiB in the same time. GOGC=25 with two tests in hand still reached 6.4, half as slow again.
+              runtime)
+                go test -json -race -pgo=off -timeout 30m -run "$robustness" $pkgs | stream
+                go test -json -race -pgo=off -timeout 30m -skip "$corpus|$robustness" $pkgs | stream
+                ;;
               # The Makefile's RACE_EXPORT_CORPUS, RACE_EXPORT_LIBRARY and RACE_EXPORT_EXAMPLES; tests/hygiene
               # keeps them the same. tests/export whole passed 55 minutes under -race; its remainder ran 37, so four shards.
               export-corpus) go test -json -race -pgo=off -timeout 55m -run "$exportcorpus" $pkgs | stream ;;
@@ -777,14 +827,19 @@ jobs:
               graph) go test -json -race -pgo=off -timeout 55m -skip "$graphcorpora" $pkgs | stream ;;
               translate-structure) go test -json -race -pgo=off -timeout 55m -run "$translatestructure" $pkgs | stream ;;
               translate) go test -json -race -pgo=off -timeout 30m -skip "$translatestructure" $pkgs | stream ;;
+              # tests/wasm passed 30 minutes under -race on this class: the Makefile's timeout.
               tools)
-                go test -json -race -pgo=off -timeout 30m $pkgs | stream
-                go test -C tools -json -race -pgo=off -timeout 30m ./... | stream
+                go test -json -race -pgo=off -timeout 55m $pkgs | stream
+                go test -C tools -json -race -pgo=off -timeout 55m ./... | stream
                 ;;
+              # internal/frontend/grpc reached 7.7 GiB of this class's 8 GB in one process, and its library sweep (4.4 GiB)
+              # after the rest (4.6, 36 minutes) overran the job's hour: each is a node, two tests in hand, GOGC=25.
+              grpc) GOGC=25 go test -json -race -pgo=off -timeout 55m -p 1 -parallel 2 -skip "$grpclibrary" $pkgs | stream ;;
+              grpc-library) GOGC=25 go test -json -race -pgo=off -timeout 55m -parallel 2 -run "$grpclibrary" ./internal/frontend/grpc | stream ;;
               *)
-                # tests/migrate ran 23-32 minutes under -race on this class and internal/workspace/model
-                # 26 while sharing a node: those shards get the Makefile's timeout.
-                timeout=30m; case "$shard" in migrate|model|grpc) timeout=55m ;; esac
+                # tests/migrate ran 23-32 minutes under -race on this class, internal/workspace/model 26, and
+                # internal/frontend/lsp (rest) and internal/check/passes (cli) passed 30: the Makefile's timeout.
+                timeout=30m; case "$shard" in migrate|model|rest|cli) timeout=55m ;; esac
                 go test -json -race -pgo=off -timeout "$timeout" $pkgs | stream
                 ;;
             esac
@@ -809,6 +864,9 @@ jobs:
             # Same for the Reference-FMUs and fmpy, fetched and installed above:
             # the FMI gate runs rather than skips (tests/fmi).
             OPENSYSML_REQUIRE_REFERENCE_FMUS: "1"
+            # A soft ceiling on every shard's Go heap, under this class's 8 GB: the collector works harder only as a
+            # process nears it. It does not count the race detector's shadow memory, so a shard that needs more is bounded above.
+            GOMEMLIMIT: 6GiB
 
   # tests/corpus's two sweeps alone, a node each: -parallel models in hand at once, a whole corpus directory as one model among them.
   # Under -race on four CPUs four peaked at 7.6 GiB; three with GOGC=50 peak at 5.4 GiB in 29 minutes, inside large's 8 GB.
@@ -865,8 +923,8 @@ jobs:
         description: Halt on a verified tree; set only where nothing downstream reads this job's output.
     executor: go-executor
     resource_class: large
-    # The race test's shards but the runtime's corpus ones: without -race the runtime runs whole in about 19 minutes.
-    parallelism: 21
+    # One node per race shard and three of coverage's own (the Makefile's COVERAGE_SHARDS): the runtime and cmd/sysml whole each passed this job's 30 minutes.
+    parallelism: 26
     steps:
       - checkout
       - rehearsal-checkout-tag
@@ -887,9 +945,9 @@ jobs:
       - run:
           name: Write this shard's coverage profile
           command: |
-            # tests/export and tests/corpus whole overran 30 minutes, so make coverage-shard splits them by test name.
-            # cmd/sysml has its own node: its exploration budgets took 23-30 minutes on the rest node.
-            shards=(runtime model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli)
+            # internal/exec/runtime, cmd/sysml, tests/export and tests/corpus whole overran 30 minutes, so make coverage-shard splits them by test name:
+            # runtime-robustness, cli-exploration and cli-render, which only this job has, run the first two's robustness, exploration and rendering tests.
+            shards=(runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration cli-render)
             if [ "$CIRCLE_NODE_TOTAL" != "${#shards[@]}" ]; then
               echo "error: parallelism is $CIRCLE_NODE_TOTAL, but the Makefile's COVERAGE_SHARDS has ${#shards[@]} shards" >&2
               exit 1
@@ -1018,14 +1076,14 @@ jobs:
       # a pin bump without regenerating it fails here.
       - restore_cache:
           keys:
-            - pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+            - pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
 
       - run:
           name: Download the pilot metamodel
           command: ./scripts/download-pilot-metamodel.sh
 
       - save_cache:
-          key: pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}
+          key: pilot-metamodel-v1-{{ checksum "scripts/download-pilot-metamodel.sh" }}-{{ checksum "scripts/pilot-pin.sh" }}-{{ checksum "scripts/pilot-manifests.sha256" }}
           paths:
             - build/pilot-metamodel
 
@@ -1033,9 +1091,19 @@ jobs:
           name: Check the metamodel table matches the pinned SysML.ecore
           command: make ontology-table-check
 
+      # The index of the library's element ids is committed: a change to the library
+      # files or to how the conversion mints ids without regenerating it fails here.
+      - run:
+          name: Check the library element id index is current
+          command: make stdlib-element-ids-check
+
       - run:
           name: Check generated Python metaclasses are current
           command: make python-metamodel-check
+
+      - run:
+          name: Check generated .NET metamodel types are current
+          command: make dotnet-metamodel-check
 
       # The corpora gate alone, so its per-root verdict lines are legible in the
       # log and a skip cannot hide behind a green suite.
@@ -1301,7 +1369,7 @@ jobs:
   # SonarCloud analysis. The `SonarCloud` context supplies SONAR_TOKEN.
   scan:
     docker:
-      - image: cimg/go:1.27.4
+      - image: cimg/go:1.27.5
     # The Go sensor holds a whole directory's parse in memory; internal/exec/runtime
     # (168 files) overflows the default heap. The 8 GB container, the largest
     # class in the plan, carries: 4.8 GB analysis heap + Node capped at 1 GB
@@ -1713,6 +1781,85 @@ jobs:
       - store_artifacts:
           path: bin/conformance-report-rust.json
           destination: conformance-report-rust.json
+
+  # The .NET client: locked restore, format, build and tests against a service
+  # built here (install-go adds Go, as for the Rust job), then coverage.
+  dotnet-test:
+    executor: dotnet-executor
+    environment:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      # The SDK image runs as root and carries neither make nor an SSH client for checkout,
+      # nor the solver the verdict-notes test asks the service a question with, nor the
+      # Python the gates and the cache lock interop tests run, nor the version parser
+      # check_version.py reads a release tag with.
+      - run:
+          name: Install build prerequisites
+          command: |
+            apt-get update
+            apt-get install -y --no-install-recommends ca-certificates curl git make openssh-client python3 python3-packaging z3
+            z3 --version
+
+      - checkout
+
+      - attach_workspace:
+          at: .
+      - halt-if-verified
+
+      # The release binary: this image has no Go toolchain yet for `go run`.
+      - run:
+          name: Install buf
+          command: scripts/ci-install-buf.sh
+
+      # Committed stubs must be what buf generates, or the checked-in client and
+      # the schema can drift apart silently.
+      - run:
+          name: Verify the committed C# stubs are current
+          command: |
+            make proto-csharp BUF=buf
+            git add -N client/dotnet/src/OpenMBEE.OpenSysML/Wire
+            git diff --exit-code client/dotnet/src/OpenMBEE.OpenSysML/Wire
+
+      - run:
+          name: Show the SDK and runtime
+          command: |
+            dotnet --version
+            dotnet --list-runtimes
+
+      - install-go
+
+      - run:
+          name: Build sysml-grpc
+          command: make build-grpc
+
+      # A test that needs the service, a solver or Python fails rather than skips without it.
+      # Root gives up its override of file permissions, which the tests of what they refuse need.
+      - run:
+          name: Run .NET client tests
+          command: |
+            OPENSYSML_GRPC_BINARY="$PWD/bin/sysml-grpc" \
+            OPENSYSML_REQUIRE_SERVICE=1 \
+            OPENSYSML_REQUIRE_INTEROP=1 \
+            OPENSYSML_REQUIRE_SMT=1 \
+              setpriv --bounding-set -dac_override,-dac_read_search make dotnet-test
+
+      - run:
+          name: Compare the .NET conformance run with the reference runner
+          command: make conformance-dotnet-check
+
+      - store_test_results:
+          path: bin/dotnet/test
+
+      - store_artifacts:
+          path: bin/dotnet
+          destination: dotnet-reports
+
+      # The reports matter most when the gate failed and halted the job.
+      - store_artifacts:
+          path: bin/conformance-dotnet-check
+          destination: conformance-dotnet-check
+          when: always
 
   # The Julia client: Pkg.test plus the conformance suite, against a service
   # binary built here (this executor has no Go toolchain, so the orb installs
@@ -2200,6 +2347,9 @@ jobs:
             NPM_VERSION="$(python client/python/scripts/check_version.py --node)"
             JAVA_VERSION="$(python client/python/scripts/check_version.py --java)"
             RUST_VERSION="$(python client/python/scripts/check_version.py --rust)"
+            # Nothing publishes the .NET client either: it is released as the
+            # checkout of this tag, which must declare the tag's version.
+            DOTNET_VERSION="$(python client/python/scripts/check_version.py --dotnet)"
             # Nothing publishes the editors, but their manifests carry the same
             # version, so a tag fails here when one disagrees; no export needed.
             python client/python/scripts/check_version.py --editors > /dev/null
@@ -2210,7 +2360,13 @@ jobs:
             echo "export NPM_VERSION=${NPM_VERSION}" >> "$BASH_ENV"
             echo "export JAVA_VERSION=${JAVA_VERSION}" >> "$BASH_ENV"
             echo "export RUST_VERSION=${RUST_VERSION}" >> "$BASH_ENV"
-            echo "Building opensysml ${VERSION} (pre-release: ${PRE_RELEASE}, npm ${NPM_VERSION}, maven ${JAVA_VERSION}, crates ${RUST_VERSION})"
+            echo "Building opensysml ${VERSION} (pre-release: ${PRE_RELEASE}, npm ${NPM_VERSION}, maven ${JAVA_VERSION}, crates ${RUST_VERSION}, .NET checkout ${DOTNET_VERSION})"
+
+      # The checkout of the tag is the .NET client's release, so the public API it
+      # ships must be the shipped baseline, promoted on the release branch.
+      - run:
+          name: Check the .NET client's public API is promoted to shipped
+          command: python client/dotnet/scripts/dotnet-gates.py promote-api --check
 
       # The committed table pins the releases that existed when it was last
       # back-filled, never the one being cut, so the wheel would otherwise rely
@@ -2811,7 +2967,7 @@ jobs:
             # The Node client ships this combined WebAssembly module and matching Go runtime.
             mkdir -p dist/wasm
             make build-release-wasm VERSION="$VERSION" COMMIT="$COMMIT" BUILD_TIME="$BUILD_TIME" GO_VERSION="$GO_VERSION"
-            mv bin/wasm/release/sysml-wasm.wasm bin/wasm/release/sysml-prod.wasm.gz bin/wasm/release/wasm_exec.js dist/wasm/
+            mv bin/wasm/release/sysml-wasm.wasm bin/wasm/release/sysml-wasm.wasm.br bin/wasm/release/sysml-prod.wasm.gz bin/wasm/release/sysml-prod.wasm.br bin/wasm/release/wasm_exec.js dist/wasm/
 
             # Create tarballs
             cd dist
@@ -2995,8 +3151,8 @@ jobs:
             # And the raw kernel binaries, the only checksum jupyter-opensysml-kernel reads.
             (cd jupyter && sha256sum --check --strict sysml-jupyter-kernel-*.sha256 && cat sysml-jupyter-kernel-*.sha256 >> ../SHA256SUMS.txt)
             (cd mcp && sha256sum --check --strict sysml-mcp-*.sha256)
-            (cd wasm && sha256sum sysml-wasm.wasm sysml-prod.wasm.gz wasm_exec.js >> ../SHA256SUMS.txt)
-            (cd wasm && for f in sysml-wasm.wasm sysml-prod.wasm.gz wasm_exec.js; do sha256sum "$f" > "$f.sha256"; done)
+            (cd wasm && sha256sum sysml-wasm.wasm sysml-wasm.wasm.br sysml-prod.wasm.gz sysml-prod.wasm.br wasm_exec.js >> ../SHA256SUMS.txt)
+            (cd wasm && for f in sysml-wasm.wasm sysml-wasm.wasm.br sysml-prod.wasm.gz sysml-prod.wasm.br wasm_exec.js; do sha256sum "$f" > "$f.sha256"; done)
             # The npm tarballs, so publish-npm publishes bytes the signed manifest lists.
             (cd npm && sha256sum ./*.tgz | sed 's|\./||' >> ../SHA256SUMS.txt)
             # The VS Code extension build-vscode-extension packed at the tag's version.
@@ -3097,8 +3253,8 @@ jobs:
             - run:
                 name: Sign the checksum manifest with cosign keyless
                 command: |
-                  go install github.com/sigstore/cosign/v3/cmd/cosign@v3.1.4
-                  export PATH="$(go env GOPATH)/bin:$PATH"
+                  # The release binary, held to the digest scripts/ci-install-cosign.sh pins.
+                  scripts/ci-install-cosign.sh
 
                   # Fulcio requires the 'sigstore' audience, which the ambient
                   # $CIRCLE_OIDC_TOKEN_V2 does not carry.
@@ -3117,7 +3273,6 @@ jobs:
             - run:
                 name: Verify the signature against the identity clients pin
                 command: |
-                  export PATH="$(go env GOPATH)/bin:$PATH"
                   cd dist
                   cosign verify-blob SHA256SUMS.txt \
                     --bundle SHA256SUMS.txt.bundle \
@@ -3133,7 +3288,6 @@ jobs:
             - run:
                 name: Attest the release's SLSA provenance with cosign keyless
                 command: |
-                  export PATH="$(go env GOPATH)/bin:$PATH"
                   python3 scripts/release-provenance.py \
                     --manifest dist/SHA256SUMS.txt --out dist/provenance.intoto.json
                   SIGSTORE_ID_TOKEN="$(circleci run oidc get --claims '{"aud": "sigstore"}')"
@@ -3153,7 +3307,6 @@ jobs:
             - run:
                 name: Verify the provenance names the artifacts under the identity clients pin
                 command: |
-                  export PATH="$(go env GOPATH)/bin:$PATH"
                   cd dist
                   for artifact in opensysml-linux-amd64.tar.gz grpc/sysml-grpc-linux-amd64 jupyter/sysml-jupyter-kernel-linux-amd64 wasm/sysml-wasm.wasm opensysml-*-py3-none-any.whl jupyter_opensysml_kernel-*-py3-none-*.whl npm/openmbee-opensysml-[0-9]*.tgz sbom/opensysml-linux-amd64.tar.gz.spdx.json sbom/opensysml-*-py3-none-any.whl.spdx.json sbom/sysml-wasm.wasm.spdx.json; do
                     cosign verify-blob-attestation "$artifact" \
@@ -3637,8 +3790,8 @@ jobs:
             # Proves the workspace carries the release binaries and sidecars.
             ls -l dist/grpc/sysml-grpc-*
             ls -l dist/mcp/sysml-mcp-*
-            ls -l dist/wasm/sysml-wasm.wasm dist/wasm/sysml-prod.wasm.gz dist/wasm/wasm_exec.js \
-              dist/wasm/sysml-wasm.wasm.sha256 dist/wasm/sysml-prod.wasm.gz.sha256 dist/wasm/wasm_exec.js.sha256
+            ls -l dist/wasm/sysml-wasm.wasm dist/wasm/sysml-wasm.wasm.br dist/wasm/sysml-prod.wasm.gz dist/wasm/sysml-prod.wasm.br dist/wasm/wasm_exec.js \
+              dist/wasm/sysml-wasm.wasm.sha256 dist/wasm/sysml-wasm.wasm.br.sha256 dist/wasm/sysml-prod.wasm.gz.sha256 dist/wasm/sysml-prod.wasm.br.sha256 dist/wasm/wasm_exec.js.sha256
 
       # The package's own copy of the table is the only pin the published
       # client carries; stamping it here, from build-release's binaries, is
@@ -4575,7 +4728,7 @@ jobs:
                 name: "REHEARSAL: check the release assets and the GitHub token"
                 command: |
                   ls dist/SHA256SUMS.txt > /dev/null
-                  ls dist/wasm/sysml-wasm.wasm dist/wasm/sysml-prod.wasm.gz dist/wasm/wasm_exec.js > /dev/null
+                  ls dist/wasm/sysml-wasm.wasm dist/wasm/sysml-wasm.wasm.br dist/wasm/sysml-prod.wasm.gz dist/wasm/sysml-prod.wasm.br dist/wasm/wasm_exec.js > /dev/null
                   set -- dist/npm/openmbee-*.tgz
                   if [ $# -ne 3 ]; then
                     echo "Error: expected the three npm tarballs dist/npm/openmbee-*.tgz"
@@ -4869,6 +5022,10 @@ workflows:
           name: Rust client tests
           requires: &client-inputs
             - Go binaries
+          filters: *integration-branches
+      - dotnet-test:
+          name: .NET client tests
+          requires: *client-inputs
           filters: *integration-branches
       - julia-client:
           name: Julia client tests

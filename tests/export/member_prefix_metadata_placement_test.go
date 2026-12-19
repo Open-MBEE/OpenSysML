@@ -12,6 +12,7 @@ import (
 // assume or require keyword — and ahead of `assert` — round-trips through the
 // graph, and comes back in the same place without the source text.
 func TestMemberPrefixMetadataPlacementRoundTrips(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	metadata def M;
 	metadata def B;
@@ -77,6 +78,7 @@ func TestMemberPrefixMetadataPlacementRoundTrips(t *testing.T) {
 // Prefix metadata ahead of one of those keywords is a syntax error, so the
 // conversion refuses it rather than writing the member in the accepted spelling.
 func TestMemberPrefixMetadataBeforeKeywordDoesNotConvert(t *testing.T) {
+	t.Parallel()
 	for _, member := range []string{
 		"#M subject s : T;",
 		"#M assume constraint a : C;",

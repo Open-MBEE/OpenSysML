@@ -1,6 +1,7 @@
 package resolve
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -30,60 +31,148 @@ func (r *Resolver) LookupName(scope *symbols.Scope, name string) (*symbols.Symbo
 // imports are still consulted, so a perform statement's borrowed name does not
 // hide the action its owner inherits from its type.
 func (r *Resolver) walkUnqualifiedHiding(scope *symbols.Scope, name string, hide *refFilter) resolution {
+	return r.walkUnqualifiedReading(scope, name, hide, false)
+}
+
+// walkUnqualifiedReading is walkUnqualifiedHiding which, with started, reads a start marker as the
+// member it starts at as the namespace bearing it has it; one that has none does not bind the name.
+func (r *Resolver) walkUnqualifiedReading(scope *symbols.Scope, name string, hide *refFilter, started bool) resolution {
+	// Each namespace answers with all its memberships, inherited and imported ones
+	// too, before the one around it is asked (KerML 8.2.3.5.4).
 	for s := scope; s != nil; s = s.Parent() {
-		if sym, ok := r.localBinding(s, name, hide); ok {
-			return resolution{sym: sym, ok: true}
-		}
-
-		if sym, ok := r.acceptPayload(s, name); ok && !hide.hides(sym) {
-			return resolution{sym: sym, ok: true}
-		}
-
-		if sym, ok := r.implicitlyNamedMember(s, name, hide); ok {
-			return resolution{sym: sym, ok: true}
-		}
-
-		if sym, ok := r.visibleMember(r.scopeOwner(s), name, hide); ok {
-			return resolution{sym: sym, ok: true}
-		}
-
-		if sym, ok := r.lookupInheritedImports(s, name); ok && !hide.hides(sym) {
-			return resolution{sym: sym, ok: true}
-		}
-
-		if sym, ok := r.enclosingLocal(s.Parent(), name, hide); ok {
-			return resolution{sym: sym, ok: true}
-		}
-
-		if sym, ok := r.lookupImports(s, name); ok && !hide.hides(sym) {
+		if sym, ok := r.unqualifiedIn(s, name, hide, started); ok {
 			return resolution{sym: sym, ok: true}
 		}
 	}
 	if root := rootOf(scope); root != nil {
 		if sym, ok := r.localBinding(root, name, hide); ok {
-			return resolution{sym: sym, ok: true}
+			if sym, ok = r.readStarted(nil, sym, started); ok {
+				return resolution{sym: sym, ok: true}
+			}
 		}
 	}
-	if sym, ok := r.nestedInRedefined(scope, name, hide); ok {
+	if sym, ok := r.nestedInRedefinedReading(scope, name, hide, started); ok {
 		return resolution{sym: sym, ok: true}
 	}
 	// Final fallback: check global index (cross-document top-level names)
 	if sym := r.lookupGlobalTop(scope, name); sym != nil && !hide.hides(sym) {
-		return resolution{sym: sym, ok: true}
+		if sym, ok := r.readStarted(nil, sym, started); ok {
+			return resolution{sym: sym, ok: true}
+		}
 	}
 	return resolution{}
 }
 
-// enclosingLocal finds name among the bindings the enclosing scopes declare, an
-// accept payload counting as one of its body's, before any import is consulted.
-func (r *Resolver) enclosingLocal(scope *symbols.Scope, name string, hide *refFilter) (*symbols.Symbol, bool) {
-	for ; scope != nil; scope = scope.Parent() {
-		if sym, ok := r.localBinding(scope, name, hide); ok {
+// readStarted is sym as walkUnqualifiedReading reads it: itself, or with started the
+// member a start marker starts at as ns has it.
+func (r *Resolver) readStarted(ns, sym *symbols.Symbol, started bool) (*symbols.Symbol, bool) {
+	if !started {
+		return sym, true
+	}
+	return r.startedMember(ns, sym, nil)
+}
+
+// unqualifiedIn is what the namespace of s answers for name with all its memberships:
+// its own, then inherited, then imported.
+func (r *Resolver) unqualifiedIn(s *symbols.Scope, name string, hide *refFilter, started bool) (*symbols.Symbol, bool) {
+	// marked: a start marker answered for name where s has no member it starts at.
+	marked := false
+	if sym, ok := r.localBinding(s, name, hide); ok {
+		if sym, ok = r.readStarted(r.scopeOwner(s), sym, started); ok {
 			return sym, true
 		}
-		if sym, ok := r.acceptPayload(scope, name); ok && !hide.hides(sym) {
+		marked = true
+	}
+
+	// An accept's payload and an implicitly named parameter are features, never a marker.
+	if sym, ok := r.acceptPayload(s, name); ok && !hide.hides(sym) {
+		return sym, true
+	}
+
+	if sym, ok := r.implicitlyNamedMember(s, name, hide); ok {
+		return sym, true
+	}
+
+	owner := r.scopeOwner(s)
+	// A feature the notation of owner implies is its member in place of the library feature
+	// that names it (KerML 8.3.3.1.10), so the name read inside owner is that feature.
+	if owner != nil && owner.Scope == s {
+		if sym, ok := r.impliedMember(owner, name, hide); ok {
 			return sym, true
 		}
+	}
+	sym, ok, missed := r.visibleMemberReading(owner, name, hide)
+	if ok {
+		if sym, ok = r.readStarted(owner, sym, started); ok {
+			return sym, true
+		}
+		marked = true
+	}
+	if marked {
+		if sym, ok := r.memberBesideMarker(owner, name, hide); ok {
+			return sym, true
+		}
+	}
+	// Only the imports of s itself were read: an owner may hold another namespace.
+	missed = missed && owner != nil && owner.Scope == s
+
+	if sym, ok := r.importedName(s, name, hide, missed); ok {
+		if sym, ok = r.readStarted(nil, sym, started); ok {
+			return sym, true
+		}
+	}
+	return nil, false
+}
+
+// memberReadingMarker is sym, which ns answered for name, as an alias or a subsetting target reads
+// it: a start marker is the member it starts at as ns has it, and one that starts at nothing ns has
+// binds no name there, so the member another source of ns contributes under name answers instead.
+// With outside, the name was read through ns from outside it, which names only a visible member.
+func (r *Resolver) memberReadingMarker(ns, sym *symbols.Symbol, name string, hide *refFilter, outside bool) (*symbols.Symbol, bool) {
+	if !symbols.IsFirstMarker(sym) {
+		return sym, sym != nil
+	}
+	if started, ok := r.startedMember(ns, sym, hide); ok {
+		return started, true
+	}
+	beside, ok := r.memberBesideMarker(ns, name, hide)
+	if !ok || (outside && !r.namedThroughNamespace(beside)) {
+		return nil, false
+	}
+	return beside, true
+}
+
+// memberBesideMarker is the member owner inherits under name from another source than the start
+// marker that answered for it.
+func (r *Resolver) memberBesideMarker(owner *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	all, ok := r.model.(contributedMembersLookuper)
+	if !ok || owner == nil {
+		return nil, false
+	}
+	for _, found := range hide.without(all.LookupContributedMembers(owner, name)) {
+		if !visibleAsInheritedMember(owner, found) {
+			continue
+		}
+		if symbols.IsFirstMarker(found) {
+			found, ok = r.startedMember(owner, found, nil)
+		} else {
+			found, ok = r.inheritedAsFrom(owner, found, hide)
+		}
+		if ok {
+			return found, true
+		}
+	}
+	return nil, false
+}
+
+// importedName finds name among the imports scope inherits, then its own.
+// With missed, its own were just read for name and none held it.
+func (r *Resolver) importedName(scope *symbols.Scope, name string, hide *refFilter, missed bool) (*symbols.Symbol, bool) {
+	if sym, ok := r.lookupInheritedImports(scope, name); ok && !hide.hides(sym) {
+		return sym, true
+	}
+	if sym, ok := r.lookupImports(scope, name, missed); ok && !hide.hides(sym) {
+		return sym, true
 	}
 	return nil, false
 }
@@ -178,6 +267,59 @@ type shortNaming struct {
 	dependent []*symbols.Symbol          // complete derivations that met such an answer
 }
 
+// namingMode is a feature named in one resolution mode: a filter condition and
+// an `import all` resolve unfiltered, so what they derive is theirs alone.
+type namingMode struct {
+	sym                   *symbols.Symbol
+	condition, allVisible bool
+}
+
+// waitingNames are the naming answers a guard cut short for one enclosing
+// lookup: each holds while that lookup is under way and is dropped as it ends.
+// Unkept, every namespace walked under the lookup derived its siblings' names
+// anew, each walking the others': factorial in the views exposing one package.
+type waitingNames struct {
+	binds  map[namingMode]bool
+	shorts map[namingMode]string
+}
+
+func (r *Resolver) namingMode(sym *symbols.Symbol) namingMode {
+	return namingMode{sym: sym, condition: r.inCondition > 0, allVisible: r.allVisible > 0}
+}
+
+// waitingOn returns the answers waiting on the lookup at depth.
+func (r *Resolver) waitingOn(depth int) *waitingNames {
+	w := r.waiting[depth]
+	if w == nil {
+		w = &waitingNames{binds: map[namingMode]bool{}, shorts: map[namingMode]string{}}
+		r.waiting[depth] = w
+	}
+	return w
+}
+
+// waitingBinds is the answer BindsName gave for mode under a lookup still under
+// way, which the caller's lookup then waits on as that answer did.
+func (r *Resolver) waitingBinds(mode namingMode) (named, ok bool) {
+	for depth, w := range r.waiting {
+		if named, ok = w.binds[mode]; ok {
+			r.CutShort(depth)
+			return named, true
+		}
+	}
+	return false, false
+}
+
+// waitingShortName is waitingBinds for derivedShortName.
+func (r *Resolver) waitingShortName(mode namingMode) (short string, ok bool) {
+	for depth, w := range r.waiting {
+		if short, ok = w.shorts[mode]; ok {
+			r.CutShort(depth)
+			return short, true
+		}
+	}
+	return "", false
+}
+
 // derivedShortName is the short name sym takes from its naming feature (KerML
 // 8.3.3.3 effectiveShortName): none past a declared name or a naming under way.
 // Memoized, as deriving each sibling anew per sibling was exponential in them.
@@ -207,6 +349,10 @@ func (r *Resolver) derivedShortName(sym *symbols.Symbol) string {
 			}
 		}
 	}
+	mode := r.namingMode(sym)
+	if short, waits := r.waitingShortName(mode); waits {
+		return short
+	}
 	if r.naming[sym] != 0 {
 		if run != nil {
 			run.guarded[sym] = true
@@ -226,7 +372,11 @@ func (r *Resolver) derivedShortName(sym *symbols.Symbol) string {
 	delete(r.naming, sym)
 	// A settled lookup that finds no naming feature is final too: re-deriving it
 	// per sibling lookup re-ran the failed lookup each time.
-	complete := r.Leave()
+	waits := r.leaveWaiting()
+	complete := waits == 0
+	if !complete {
+		r.waitingOn(waits).shorts[mode] = short
+	}
 	if ordinary {
 		run.derived[sym] = short
 		switch {
@@ -347,6 +497,10 @@ func (r *Resolver) BindsName(sym *symbols.Symbol) bool {
 	if r.naming[sym] != 0 {
 		return true
 	}
+	mode := r.namingMode(sym)
+	if named, waits := r.waitingBinds(mode); waits {
+		return named
+	}
 	r.naming[sym] = r.Enter()
 	defer delete(r.naming, sym)
 	named := true
@@ -358,9 +512,11 @@ func (r *Resolver) BindsName(sym *symbols.Symbol) bool {
 		}
 	})
 	// A lookup cut short by a guard answered for an enclosing one, not for good.
-	if r.Leave() {
+	if waits := r.leaveWaiting(); waits == 0 {
 		journalNew(r, r.effNames, sym, sym.Decl)
 		r.effNames[sym] = named
+	} else {
+		r.waitingOn(waits).binds[mode] = named
 	}
 	return named
 }
@@ -394,6 +550,13 @@ func (r *Resolver) namesVisibleFeature(scope *symbols.Scope, decl, target ast.No
 // visibleMember resolves name as a member of sym, skipping what hide covers, so
 // that a feature which borrowed a name does not mask the one it took it from.
 func (r *Resolver) visibleMember(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	found, ok, _ := r.visibleMemberReading(sym, name, hide)
+	return found, ok
+}
+
+// visibleMemberReading is visibleMember, reporting as well whether it read
+// every import of sym for name and none held it.
+func (r *Resolver) visibleMemberReading(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool, bool) {
 	// What a feature of sym redefines, sym does not inherit, so no name of it
 	// resolves here (KerML 8.3.3.3.6); only a redefinition of it is exempt.
 	admits := func(found *symbols.Symbol) (*symbols.Symbol, bool) {
@@ -405,27 +568,30 @@ func (r *Resolver) visibleMember(sym *symbols.Symbol, name string, hide *refFilt
 	if hide.contributedOnly() {
 		// The owner's own declarations are the local bindings already filtered
 		// by the caller, so only contributed ones remain.
-		found, ok := r.lookupContributedMember(sym, name, hide)
-		if !ok {
-			return nil, false
+		// The first source may hold a feature a later one redefines; that one is the member.
+		for _, found := range r.contributedMembers(sym, name, hide) {
+			if found, ok := admits(found); ok {
+				return found, true, false
+			}
 		}
-		return admits(found)
+		return nil, false, false
 	}
-	found, ok := r.lookupMember(sym, name, hide)
+	found, ok, missed := r.memberThrough(sym, name, hide, nil)
 	if !ok {
-		return nil, false
+		return nil, false, missed
 	}
 	if found, ok = admits(found); !ok {
-		return nil, false
+		return nil, false, false
 	}
 	if !hide.hides(found) {
-		return found, true
+		return found, true, false
 	}
 	found, ok = r.lookupContributedMember(sym, name, hide)
 	if !ok {
-		return nil, false
+		return nil, false, false
 	}
-	return admits(found)
+	found, ok = admits(found)
+	return found, ok, false
 }
 
 // implicitlyNamedMember returns the anonymous member of scope that binds name by
@@ -458,7 +624,7 @@ func (r *Resolver) implicitlyNamedMember(scope *symbols.Scope, name string, hide
 		r.Leave()
 		// One redefinition names the feature; several need not agree on a
 		// name, so the feature stays anonymous (KerML 7.3.4.5).
-		if count == 1 && simpleName(redefined) == name {
+		if count == 1 && symbols.MemberName(redefined) == name {
 			found = sym
 			break
 		}
@@ -524,23 +690,16 @@ func isParameter(sym *symbols.Symbol) bool {
 	return false
 }
 
-// simpleName is sym's own name without the qualification an indexed symbol
-// carries.
-func simpleName(sym *symbols.Symbol) string {
-	if i := strings.LastIndex(sym.Name, "::"); i >= 0 {
-		return sym.Name[i+2:]
-	}
-	return sym.Name
-}
-
 // lookupImports checks every import declared directly in scope for a member
-// matching name.
-func (r *Resolver) lookupImports(scope *symbols.Scope, name string) (*symbols.Symbol, bool) {
+// matching name. With missed they were just read for it and none held it, so
+// only the imports being resolved are passed over.
+func (r *Resolver) lookupImports(scope *symbols.Scope, name string, missed bool) (*symbols.Symbol, bool) {
 	for _, imp := range r.scopeImports(scope) {
 		if r.resolvingImports[imp] {
+			r.passOver(imp, name)
 			continue
 		}
-		if !r.importPrefixAvailable(scope, imp, name) {
+		if missed || !r.importPrefixAvailable(scope, imp, name) {
 			continue
 		}
 		if sym, ok := r.matchImport(scope, imp, name); ok {
@@ -673,6 +832,10 @@ func importsOf(node ast.Node) []*ast.Import {
 		members = n.Members
 	case *ast.Usage:
 		members = n.Members
+	case *ast.WhileLoopActionNode:
+		members = n.Body
+	case *ast.IfBranchNode:
+		members = n.Body
 	default:
 		return nil
 	}
@@ -740,7 +903,7 @@ func (r *Resolver) eachMatchOfImport(into, scope *symbols.Scope, imp *ast.Import
 		return
 	}
 	target, ok := r.importTargetOf(scope, imp)
-	if !ok {
+	if !ok || r.leadsInCycle(imp, name) {
 		return
 	}
 	// A membership the import brings under a name another import of scope
@@ -757,7 +920,16 @@ func (r *Resolver) eachMatchOfImport(into, scope *symbols.Scope, imp *ast.Import
 	if !r.entersNamespace(target.Scope) {
 		return
 	}
-	if !r.eachScopeMatchOfImport(target, scope, imp, name, admit, yield) || !r.eachIndexedMatchOfImport(target, imp, name, admit, yield) {
+	// An owned member of the target hides what its imports bring under its name
+	// (KerML 7.2.5.4), visible through this import or not.
+	owned, more := r.eachOwnedMatchOfImport(target, imp, name, admit, yield)
+	if !more {
+		return
+	}
+	if !owned && (!r.eachImportedMatchOfImport(target, scope, imp, name, admit, yield) || !r.eachIndexedMatchOfImport(target, imp, name, admit, yield)) {
+		return
+	}
+	if owned && !r.eachReimportedMatchOfImport(target, scope, imp, name, admit, yield) {
 		return
 	}
 	if imp.IsRecursive {
@@ -772,13 +944,8 @@ func (r *Resolver) eachMatchOfMembershipImport(target *symbols.Symbol, imp *ast.
 	if alias, isAlias := r.PartAlias(imp.Imported, len(imp.Imported.Parts)-1); isAlias {
 		target = alias
 	}
-	// The imported member itself (last segment) is visible by its own name.
-	// For FQN-indexed symbols (stdlib), target.Name may be the full FQN, so extract last segment.
-	targetName := target.Name
-	if idx := strings.LastIndex(targetName, "::"); idx >= 0 {
-		targetName = targetName[idx+2:]
-	}
-	if (targetName == name || r.shortNameOf(target) == name) && admit(target) {
+	// The imported member is visible by its own name.
+	if (symbols.MemberName(target) == name || r.shortNameOf(target) == name) && admit(target) {
 		if !yield(target) {
 			return
 		}
@@ -789,23 +956,41 @@ func (r *Resolver) eachMatchOfMembershipImport(target *symbols.Symbol, imp *ast.
 	}
 }
 
-// eachScopeMatchOfImport yields the members of the target's scope a namespace import surfaces under
-// name; it reports false once yield stops the iteration.
-func (r *Resolver) eachScopeMatchOfImport(
+// eachOwnedMatchOfImport yields the members the target's scope declares that a namespace import
+// surfaces under name. It reports whether the scope declares a member of that name, surfaced
+// or not, and false for more once yield stops the iteration.
+func (r *Resolver) eachOwnedMatchOfImport(target *symbols.Symbol, imp *ast.Import, name string, admit, yield func(*symbols.Symbol) bool) (owned, more bool) {
+	if target.Scope == nil {
+		return false, true
+	}
+	for _, sym := range symbols.PreferDeclared(target.Scope.LookupLocalAll(name)) {
+		owned = owned || r.declaresName(sym)
+		if visibleThroughImport(imp, sym) && admit(sym) && !yield(sym) {
+			return owned, false
+		}
+	}
+	for _, sym := range r.shortNamedMembers(target.Scope, name, nil) {
+		owned = owned || r.declaresName(sym)
+		if visibleThroughImport(imp, sym) && admit(sym) && !yield(sym) {
+			return owned, false
+		}
+	}
+	return owned, true
+}
+
+// declaresName reports whether sym, a member its namespace declares, is one of the
+// distinguishable members whose names hide an import's (as ownsName counts them).
+func (r *Resolver) declaresName(sym *symbols.Symbol) bool {
+	return contributesName(sym) && r.BindsName(sym)
+}
+
+// eachImportedMatchOfImport yields what the target's own imports bring it under name that a
+// namespace import surfaces; it reports false once yield stops the iteration.
+func (r *Resolver) eachImportedMatchOfImport(
 	target *symbols.Symbol, scope *symbols.Scope, imp *ast.Import, name string, admit, yield func(*symbols.Symbol) bool,
 ) bool {
 	if target.Scope == nil {
 		return true
-	}
-	for _, sym := range symbols.PreferDeclared(target.Scope.LookupLocalAll(name)) {
-		if visibleThroughImport(imp, sym) && admit(sym) && !yield(sym) {
-			return false
-		}
-	}
-	for _, sym := range r.shortNamedMembers(target.Scope, name, nil) {
-		if visibleThroughImport(imp, sym) && admit(sym) && !yield(sym) {
-			return false
-		}
 	}
 	if sym, ok := r.lookupImportedMember(target, target.Scope, importReader(imp, scope), name, importAllowsPrivate(imp)); ok && admit(sym) {
 		if !yield(sym) {
@@ -813,6 +998,27 @@ func (r *Resolver) eachScopeMatchOfImport(
 		}
 	}
 	return true
+}
+
+// eachReimportedMatchOfImport yields a member the target declares under name that this import does
+// not surface but an import of the target brings on: the same element, visible by that import.
+func (r *Resolver) eachReimportedMatchOfImport(
+	target *symbols.Symbol, scope *symbols.Scope, imp *ast.Import, name string, admit, yield func(*symbols.Symbol) bool,
+) bool {
+	if target.Scope == nil {
+		return true
+	}
+	var hidden []*symbols.Symbol
+	for _, sym := range target.Scope.LookupLocalAll(name) {
+		if !visibleThroughImport(imp, sym) {
+			hidden = append(hidden, sym)
+		}
+	}
+	if len(hidden) == 0 {
+		return true
+	}
+	own := func(sym *symbols.Symbol) bool { return slices.Contains(hidden, sym) && admit(sym) }
+	return r.eachImportedMatchOfImport(target, scope, imp, name, own, yield)
 }
 
 // eachIndexedMatchOfImport yields the symbols the index registers under the target that a namespace
@@ -831,7 +1037,7 @@ func (r *Resolver) eachIndexedMatchOfImport(target *symbols.Symbol, imp *ast.Imp
 	children := r.idx.LookupDirectChildrenNamedFrom(targetFQN, from, name)
 	// The import names one namespace, so a same-named other namespace's
 	// members registered under the same path are not what it surfaces.
-	children = notConflatedWith(target, children)
+	children = r.notConflatedWith(target, children)
 	// An entry re-exported under the target through a namespace that hides
 	// it is no member of the target, so the import does not bring it on.
 	children = r.withoutHiddenReexports(target.Scope, targetFQN, name, children)
@@ -864,28 +1070,141 @@ func (r *Resolver) importTargetOf(scope *symbols.Scope, imp *ast.Import) (*symbo
 		}
 		return res.sym, res.ok
 	}
+	if imp.Imported == nil {
+		return nil, false
+	}
+	if target, done := r.passedTargets[imp]; done && remember {
+		r.Depend(target.DocName)
+		return target, true
+	}
 	var target *symbols.Symbol
-	var ok bool
-	r.resolvingImports[imp] = true
+	var ok, passed bool
+	r.aliasLed = false
+	r.suspend(imp)
 	// The target is read on its own, apart from the lookup that needs it.
-	r.aside(func() { target, ok = r.resolveImportTarget(scope, imp) })
-	delete(r.resolvingImports, imp)
-	if ok && remember {
+	r.aside(func() { target, passed, ok = r.importName(scope, imp.Imported, imp) })
+	r.resume(imp)
+	if ok && target != nil && imp.Kind == ast.ImportNamespace {
+		// A namespace import reads the members of the element its target names.
+		// An alias whose own target is still resolving names none yet.
+		// Its target is read aside too: a miss past a suspended import is not its answer.
+		r.aside(func() { target = r.AliasedElement(target) })
+		if target.Kind == symbols.SymbolAlias {
+			r.aliasLed = r.aliasPending(target)
+			return nil, false
+		}
+	}
+	switch {
+	case !ok || !remember || r.aliasPending(target):
+	case !passed:
 		journalNew(r, r.importTargets, imp, imp)
 		r.importTargets[imp] = resolution{sym: target, ok: true}
+	case len(r.resolvingImports) != 0:
+		r.passedTargets[imp] = target
 	}
 	return target, ok
+}
+
+// suspend begins the read of imp's target: imp surfaces no member until resume.
+// An alias that missed under the imports read so far may resolve under these.
+func (r *Resolver) suspend(imp *ast.Import) {
+	r.resolvingImports[imp] = true
+	r.forgetAliasMisses()
+}
+
+// resume ends the read of imp's target that suspend began. A target read past a
+// suspended import stands only until the outermost of them has resolved.
+func (r *Resolver) resume(imp *ast.Import) {
+	delete(r.resolvingImports, imp)
+	r.forgetAliasMisses()
+	if len(r.resolvingImports) == 0 {
+		clear(r.passedTargets)
+	}
+}
+
+// leadsInCycle reports whether name leads both the import whose target is
+// resolving and imp, whose own target was read past a suspended import: neither binds it.
+func (r *Resolver) leadsInCycle(imp *ast.Import, name string) bool {
+	lead := r.leadOf
+	if lead == nil || lead == imp || !r.resolvingImports[lead] {
+		return false
+	}
+	if _, passed := r.passedTargets[imp]; !passed {
+		return false
+	}
+	return lead.Imported != nil && len(lead.Imported.Parts) > 0 &&
+		lead.Imported.Parts[0].Text == name && imp.Imported.Parts[0].Text == name
+}
+
+// passOver notes that a lookup of name skipped imp, whose target is resolving,
+// when name leads the target of another import, beside imp or nested below it.
+func (r *Resolver) passOver(imp *ast.Import, name string) {
+	lead := r.leadOf
+	if lead == nil || lead == imp {
+		return
+	}
+	if lead.Imported == nil || len(lead.Imported.Parts) == 0 || lead.Imported.Parts[0].Text != name {
+		return
+	}
+	// Only another element of that name could be what imp binds it to.
+	if r.importMayName(imp, name) && r.idx.NamesSeveral(name) {
+		r.leadPassed = true
+	}
+}
+
+// importMayName reports whether imp could bring name: a membership import names
+// only its last segment or the target's short name.
+func (r *Resolver) importMayName(imp *ast.Import, name string) bool {
+	if imp.Kind != ast.ImportMembership || imp.IsRecursive || imp.Imported == nil || len(imp.Imported.Parts) == 0 {
+		return true
+	}
+	last := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text
+	return last == name || r.idx == nil || r.idx.ShortNamed(name) || r.idx.ShortNamed(last)
+}
+
+// aliasPending reports whether sym is an alias standing for itself that is not
+// yet known to name nothing: its target was read while this import was suspended.
+func (r *Resolver) aliasPending(sym *symbols.Symbol) bool {
+	if sym == nil || sym.Kind != symbols.SymbolAlias {
+		return false
+	}
+	_, known := r.aliasTargets[sym]
+	return !known
+}
+
+// aliasUnread reports whether sym is an alias whose own target reference has
+// no answer yet, so whether it names nothing (AliasNamesNothing) is not known.
+func (r *Resolver) aliasUnread(sym *symbols.Symbol) bool {
+	if sym == nil || sym.Kind != symbols.SymbolAlias || sym.Recorded() {
+		return false
+	}
+	al, ok := sym.Decl.(*ast.Alias)
+	if !ok || al.For == nil {
+		return false
+	}
+	_, done := r.memo[al.For]
+	return !done
+}
+
+// aliasMissed reports whether sym is an alias standing for itself that named
+// nothing when its target was last read.
+func (r *Resolver) aliasMissed(sym *symbols.Symbol) bool {
+	if sym == nil || sym.Kind != symbols.SymbolAlias {
+		return false
+	}
+	if _, missed := r.aliasMisses[sym]; missed {
+		return true
+	}
+	target, known := r.aliasTargets[sym]
+	return known && !target.ok
 }
 
 // importPrefixAvailable reports whether imp can surface name from scope: a
 // membership import names only its last segment or the target's short name, and
 // a prefix unbound while sibling imports resolve cannot name the target.
 func (r *Resolver) importPrefixAvailable(scope *symbols.Scope, imp *ast.Import, name string) bool {
-	if imp.Kind == ast.ImportMembership && !imp.IsRecursive && imp.Imported != nil && len(imp.Imported.Parts) > 0 {
-		last := imp.Imported.Parts[len(imp.Imported.Parts)-1].Text
-		if last != name && r.idx != nil && !r.idx.ShortNamed(name) && !r.idx.ShortNamed(last) {
-			return false
-		}
+	if !r.importMayName(imp, name) {
+		return false
 	}
 	if len(r.resolvingImports) == 0 || imp.Imported == nil || len(imp.Imported.Parts) == 0 {
 		return true
@@ -900,7 +1219,7 @@ func (r *Resolver) importPrefixAvailable(scope *symbols.Scope, imp *ast.Import, 
 			return true
 		}
 	}
-	if r.idx != nil && len(r.idx.LookupQualified(prefix)) > 0 {
+	if r.idx != nil && len(spelled(r.idx.LookupQualifiedFrom(prefix, ""), prefix)) > 0 {
 		return true
 	}
 	return false

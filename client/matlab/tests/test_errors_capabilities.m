@@ -9,6 +9,8 @@ function test_errors_capabilities()
     assert_equal(caps.convertCompact, 'convert_compact', 'compact convert capability');
     assert_equal(caps.convertCheckDiagnostics, 'convert_check_diagnostics', 'check diagnostics capability');
     assert_equal(caps.parseSourcesAffected, 'parse_sources_affected', 'affected documents capability');
+    assert_equal(caps.parseSourcesKeep, 'parse_sources_keep', 'non-keeping parse capability');
+    assert_equal(caps.parseGraphFormats, 'parse_graph_formats', 'graph formats capability');
     assert_equal(numel(fieldnames(caps)) >= 50, true, 'exhaustive capability list');
 
     conn = opensysml.external('127.0.0.1:1');
@@ -19,6 +21,26 @@ function test_errors_capabilities()
     text = conn.describe();
     assert_equal(~isempty(strfind(text, '127.0.0.1:1 (version v1, capabilities: parse_sources, query)')), ...
         true, 'sorted service description');
+
+    graphless = opensysml.external('127.0.0.1:1');
+    graphless.primeServerInfo(struct('version', 'v1', ...
+        'capabilities', {{'parse_sources', 'inline_language'}}));
+    graphs = { ...
+        @() opensysml.parseSource(graphless, '[]', 'language', 'api-json'), ...
+        @() opensysml.parseSource(graphless, '', 'language', 'ttl'), ...
+        @() opensysml.parseFile(graphless, 'model.ttl'), ...
+        @() opensysml.parseFile(graphless, 'MODEL.Turtle'), ...
+        @() opensysml.parseSources(graphless, {'lib.sysml', 'model.ttl'}), ...
+        @() opensysml.parseSources(graphless, ...
+            {opensysml.SourceDocument.inline('lib', '[]', 'api-json')})};
+    for i = 1:numel(graphs)
+        expect_error(graphs{i}, 'opensysml:missingCapability');
+        err = opensysml.lastError();
+        assert_equal(err.details.capability, 'parse_graph_formats', ...
+            sprintf('graph input %d needs parse_graph_formats', i));
+    end
+    assert_equal(opensysml.internal.isGraphPath('model.json'), false, ...
+        'a .json path needs no capability');
 
     expect_error(@() conn.require('convert'), 'opensysml:missingCapability');
     err = opensysml.lastError();
@@ -37,6 +59,42 @@ function test_errors_capabilities()
     err = opensysml.lastError();
     assert_equal(err.details.capability, 'element_properties', 'elementProperties capability gate');
     expect_error(@() opensysml.elementProperties(queryOnly, ''), 'opensysml:argument');
+    assert_equal(caps.elementPropertiesImplied, 'element_properties_implied', 'implied relationships capability');
+    written = opensysml.external('127.0.0.1:1');
+    written.primeServerInfo(struct('version', 'v1', 'capabilities', {{'element_properties'}}));
+    writtenOnly = opensysml.Model(written, 'offline-hash', {}, {}, {}, '', {});
+    expect_error(@() writtenOnly.elementProperties('Demo::Pair', struct('includeImplied', true)), ...
+        'opensysml:missingCapability');
+    err = opensysml.lastError();
+    assert_equal(err.details.capability, 'element_properties_implied', 'implied relationships capability gate');
+    expect_error(@() writtenOnly.elementProperties('Demo::Pair', struct('includeImplied', 'yes')), ...
+        'opensysml:argument');
+    assert_equal(caps.unitSystem, 'unit_system', 'unit system capability');
+    unitless = opensysml.external('127.0.0.1:1');
+    unitless.primeServerInfo(struct('version', 'v1', ...
+        'capabilities', {{'verification', 'schedule', 'schedule_explore'}}));
+    asComputed = opensysml.Model(unitless, 'offline-hash', {}, {}, {}, '', {});
+    named = {'unitSystem', 'us-customary'};
+    refusedCalls = { ...
+        @() asComputed.evaluate('1 + 1', named{:}), ...
+        @() asComputed.calc('U::Total', named{:}), ...
+        @() asComputed.executeAction('U::Sum', named{:}), ...
+        @() asComputed.exploreAction('U::Sum', named{:}), ...
+        @() asComputed.runAnalysis('U::Reach', named{:}), ...
+        @() asComputed.exploreAnalysis('U::Reach', named{:})};
+    for i = 1:numel(refusedCalls)
+        expect_error(refusedCalls{i}, 'opensysml:missingCapability');
+        err = opensysml.lastError();
+        assert_equal(err.details.capability, 'unit_system', sprintf('unit system capability gate %d', i));
+    end
+    expect_error(@() asComputed.calc('U::Total', 'unitSystem', 1), 'opensysml:argument');
+    assert_equal(caps.importDiagramStructure, 'import_diagram_structure', 'diagram structure capability');
+    layoutOnly = opensysml.external('127.0.0.1:1');
+    layoutOnly.primeServerInfo(struct('version', 'v1', 'capabilities', {{'import_diagram'}}));
+    drawnOn = opensysml.Model(layoutOnly, 'offline-hash', {}, {}, {}, '', {});
+    expect_error(@() drawnOn.importDiagram('<mxfile/>', 'structure', true), 'opensysml:missingCapability');
+    err = opensysml.lastError();
+    assert_equal(err.details.capability, 'import_diagram_structure', 'diagram structure capability gate');
     assert_equal(caps.symbolLookupKind, 'symbol_lookup_kind', 'lookup kind capability');
     asked = struct('symbolId', 'P::@2');
     assert_equal(isfield(opensysml.internal.lookupKind(conn, asked, 'element_id'), 'lookup'), false, ...
@@ -72,6 +130,14 @@ function test_errors_capabilities()
     err = opensysml.lastError();
     assert_equal(err.details.capability, 'parse_sources_affected', ...
         'baseModelHash needs parse_sources_affected');
+    stated = {false, true};
+    for i = 1:numel(stated)
+        expect_error(@() opensysml.parseSources(converting, {{'a.sysml', 'package A;'}}, ...
+            'keep', stated{i}), 'opensysml:missingCapability');
+        err = opensysml.lastError();
+        assert_equal(err.details.capability, 'parse_sources_keep', ...
+            'a stated keep needs parse_sources_keep');
+    end
 
     expect_error(@() opensysml.internal.connectError('invalid_argument', ...
         'bad request', 400, 'ParseSources', conn, {}, struct()), ...

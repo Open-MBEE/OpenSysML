@@ -15,10 +15,12 @@
     "nodes": [
       {
         "id": "n0",
+        "elementId": "FoldedPorts__Vehicle",
         "kind": "part def",
         "name": "FoldedPorts::Vehicle",
         "type": "",
         "detail": "",
+        "shape": "rectangle",
         "fqn": "FoldedPorts::Vehicle",
         "declaredHere": true,
         "notation": "part def",
@@ -55,11 +57,13 @@
       },
       {
         "id": "n1",
+        "elementId": "FoldedPorts__Vehicle__engine",
         "kind": "part",
         "name": "engine",
         "type": "",
         "detail": "",
         "parent": "n0",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::engine",
         "declaredHere": true,
         "notation": "part",
@@ -101,11 +105,13 @@
       },
       {
         "id": "n2",
+        "elementId": "FoldedPorts__Vehicle__engine__fuelIn",
         "kind": "port",
         "name": "fuelIn",
         "type": "",
         "detail": "",
         "parent": "n1",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::engine::fuelIn",
         "declaredHere": true,
         "notation": "port",
@@ -150,11 +156,13 @@
       },
       {
         "id": "n3",
+        "elementId": "FoldedPorts__Vehicle__engine__shaftOut",
         "kind": "port",
         "name": "shaftOut",
         "type": "",
         "detail": "",
         "parent": "n1",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::engine::shaftOut",
         "declaredHere": true,
         "notation": "port",
@@ -199,11 +207,13 @@
       },
       {
         "id": "n4",
+        "elementId": "FoldedPorts__Vehicle__tank",
         "kind": "part",
         "name": "tank",
         "type": "",
         "detail": "",
         "parent": "n0",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::tank",
         "declaredHere": true,
         "notation": "part",
@@ -244,11 +254,13 @@
       },
       {
         "id": "n5",
+        "elementId": "FoldedPorts__Vehicle__tank__fuelOut",
         "kind": "port",
         "name": "fuelOut",
         "type": "",
         "detail": "",
         "parent": "n4",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::tank::fuelOut",
         "declaredHere": true,
         "notation": "port",
@@ -293,11 +305,13 @@
       },
       {
         "id": "n6",
+        "elementId": "FoldedPorts__Vehicle__wheel",
         "kind": "part",
         "name": "wheel",
         "type": "",
         "detail": "",
         "parent": "n0",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::wheel",
         "declaredHere": true,
         "notation": "part",
@@ -338,11 +352,13 @@
       },
       {
         "id": "n7",
+        "elementId": "FoldedPorts__Vehicle__wheel__hub",
         "kind": "port",
         "name": "hub",
         "type": "",
         "detail": "",
         "parent": "n6",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::wheel::hub",
         "declaredHere": true,
         "notation": "port",
@@ -387,11 +403,13 @@
       },
       {
         "id": "n8",
+        "elementId": "FoldedPorts__Vehicle___403",
         "kind": "connect",
         "name": "",
         "type": "",
         "detail": "",
         "parent": "n0",
+        "shape": "rounded",
         "declaration": {
           "start": {
             "line": 22,
@@ -419,11 +437,13 @@
       },
       {
         "id": "n9",
+        "elementId": "FoldedPorts__Vehicle___404",
         "kind": "connect",
         "name": "",
         "type": "",
         "detail": "",
         "parent": "n0",
+        "shape": "rounded",
         "declaration": {
           "start": {
             "line": 23,
@@ -451,11 +471,13 @@
       },
       {
         "id": "n10",
+        "elementId": "FoldedPorts__Vehicle___405",
         "kind": "connect",
         "name": "",
         "type": "",
         "detail": "",
         "parent": "n0",
+        "shape": "rounded",
         "declaration": {
           "start": {
             "line": 24,
@@ -484,6 +506,7 @@
     ],
     "edges": [
       {
+        "elementId": "FoldedPorts__Vehicle__engine",
         "from": "n0",
         "to": "n1",
         "label": "",
@@ -515,6 +538,7 @@
         }
       },
       {
+        "elementId": "FoldedPorts__Vehicle__tank",
         "from": "n0",
         "to": "n4",
         "label": "",
@@ -546,6 +570,7 @@
         }
       },
       {
+        "elementId": "FoldedPorts__Vehicle__wheel",
         "from": "n0",
         "to": "n6",
         "label": "",
@@ -577,6 +602,7 @@
         }
       },
       {
+        "elementId": "FoldedPorts__Vehicle__engine__fuelIn",
         "from": "n1",
         "to": "n2",
         "label": "",
@@ -608,6 +634,7 @@
         }
       },
       {
+        "elementId": "FoldedPorts__Vehicle__engine__shaftOut",
         "from": "n1",
         "to": "n3",
         "label": "",
@@ -639,6 +666,7 @@
         }
       },
       {
+        "elementId": "FoldedPorts__Vehicle__tank__fuelOut",
         "from": "n4",
         "to": "n5",
         "label": "",
@@ -670,6 +698,7 @@
         }
       },
       {
+        "elementId": "FoldedPorts__Vehicle__wheel__hub",
         "from": "n6",
         "to": "n7",
         "label": "",
@@ -846,14 +875,16 @@
       "annotations"
     ],
     "form": "mermaid",
-    "artifact": "---\nconfig:\n  fontFamily: \"Helvetica, Arial, sans-serif\"\n  theme: base\n  themeCSS: \".edgeLabel rect { opacity: 1 !important; } .cluster-label .nodeLabel { text-align: center; }\"\n  themeVariables:\n    fontFamily: \"Helvetica, Arial, sans-serif\"\n    fontSize: \"14px\"\n    primaryColor: \"#FFFFFF\"\n    secondaryColor: \"#FFFFFF\"\n    tertiaryColor: \"#FFFFFF\"\n    background: \"#FFFFFF\"\n    primaryBorderColor: \"#181818\"\n    primaryTextColor: \"#000000\"\n    lineColor: \"#181818\"\n    textColor: \"#000000\"\n    noteBkgColor: \"#FEFFDD\"\n    noteBorderColor: \"#181818\"\n    noteTextColor: \"#000000\"\n    clusterBkg: \"#FFFFFF\"\n    clusterBorder: \"#181818\"\n    edgeLabelBackground: \"#FFFFFF\"\ntitle: \"«view» FoldedPorts::wiring\"\n---\n%% FoldedPorts::wiring — interconnection rendering (render asInterconnectionDiagram)\n%% layout: n1 collapsed\nflowchart LR\n  subgraph n0 [\"`*«part def»* **Vehicle**`\"]\n    direction LR\n    subgraph n1 [\"`*«part»* **engine**`\"]\n      direction LR\n      n1_anchor[\" \"]\n      n2(\"`*«port»*\n**fuelIn**`\")\n      n3(\"`*«port»*\n**shaftOut**`\")\n    end\n    subgraph n4 [\"`*«part»* **tank**`\"]\n      direction LR\n      n5(\"`*«port»*\n**fuelOut**`\")\n    end\n    subgraph n6 [\"`*«part»* **wheel**`\"]\n      direction LR\n      n7(\"`*«port»*\n**hub**`\")\n    end\n  end\n  n5 === n2\n  n3 === n7\n  n1_anchor === n5\n  classDef anchor fill:none,stroke:none\n  class n1_anchor anchor\n  linkStyle 0 stroke-width:3px\n  linkStyle 1 stroke-width:3px\n  linkStyle 2 stroke-width:3px\n",
+    "artifact": "---\nconfig:\n  fontFamily: \"Helvetica, Arial, sans-serif\"\n  theme: base\n  themeCSS: \".edgeLabel rect { opacity: 1 !important; } .cluster-label .nodeLabel { text-align: center; }\"\n  themeVariables:\n    fontFamily: \"Helvetica, Arial, sans-serif\"\n    fontSize: \"14px\"\n    primaryColor: \"#FFFFFF\"\n    secondaryColor: \"#FFFFFF\"\n    tertiaryColor: \"#FFFFFF\"\n    background: \"#FFFFFF\"\n    primaryBorderColor: \"#181818\"\n    primaryTextColor: \"#000000\"\n    lineColor: \"#181818\"\n    textColor: \"#000000\"\n    noteBkgColor: \"#FEFFDD\"\n    noteBorderColor: \"#181818\"\n    noteTextColor: \"#000000\"\n    clusterBkg: \"#FFFFFF\"\n    clusterBorder: \"#181818\"\n    edgeLabelBackground: \"#FFFFFF\"\ntitle: \"«view» FoldedPorts::wiring\"\n---\n%% FoldedPorts::wiring — interconnection rendering (render asInterconnectionDiagram)\n%% layout: n1 collapsed\nflowchart LR\n  subgraph n0 [\"`*«part def»* **Vehicle**`\"]\n    direction LR\n    subgraph n1 [\"`*«part»* **engine**`\"]\n      direction LR\n      n1_anchor[\" \"]\n      n1.0[\"fuelIn\"]\n      n1.1[\"shaftOut\"]\n    end\n    subgraph n2 [\"`*«part»* **tank**`\"]\n      direction LR\n      n2.0[\"fuelOut\"]\n    end\n    subgraph n3 [\"`*«part»* **wheel**`\"]\n      direction LR\n      n3.0[\"hub\"]\n    end\n  end\n  n2.0 === n1.0\n  n1.1 === n3.0\n  n1_anchor === n2.0\n  classDef anchor fill:none,stroke:none\n  class n1_anchor anchor\n  linkStyle 0 stroke-width:3px\n  linkStyle 1 stroke-width:3px\n  linkStyle 2 stroke-width:3px\n",
     "nodes": [
       {
         "id": "n0",
+        "elementId": "FoldedPorts__Vehicle",
         "kind": "part def",
         "name": "FoldedPorts::Vehicle",
         "type": "",
         "detail": "",
+        "shape": "rectangle",
         "fqn": "FoldedPorts::Vehicle",
         "declaredHere": true,
         "notation": "part def",
@@ -890,11 +921,13 @@
       },
       {
         "id": "n1",
+        "elementId": "FoldedPorts__Vehicle__engine",
         "kind": "part",
         "name": "engine",
         "type": "",
         "detail": "",
         "parent": "n0",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::engine",
         "declaredHere": true,
         "notation": "part",
@@ -935,12 +968,14 @@
         "collapsed": true
       },
       {
-        "id": "n2",
+        "id": "n1.0",
+        "elementId": "FoldedPorts__Vehicle__engine__fuelIn",
         "kind": "port",
         "name": "fuelIn",
         "type": "",
         "detail": "",
         "parent": "n1",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::engine::fuelIn",
         "declaredHere": true,
         "notation": "port",
@@ -984,12 +1019,14 @@
         }
       },
       {
-        "id": "n3",
+        "id": "n1.1",
+        "elementId": "FoldedPorts__Vehicle__engine__shaftOut",
         "kind": "port",
         "name": "shaftOut",
         "type": "",
         "detail": "",
         "parent": "n1",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::engine::shaftOut",
         "declaredHere": true,
         "notation": "port",
@@ -1033,12 +1070,14 @@
         }
       },
       {
-        "id": "n4",
+        "id": "n2",
+        "elementId": "FoldedPorts__Vehicle__tank",
         "kind": "part",
         "name": "tank",
         "type": "",
         "detail": "",
         "parent": "n0",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::tank",
         "declaredHere": true,
         "notation": "part",
@@ -1078,12 +1117,14 @@
         }
       },
       {
-        "id": "n5",
+        "id": "n2.0",
+        "elementId": "FoldedPorts__Vehicle__tank__fuelOut",
         "kind": "port",
         "name": "fuelOut",
         "type": "",
         "detail": "",
-        "parent": "n4",
+        "parent": "n2",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::tank::fuelOut",
         "declaredHere": true,
         "notation": "port",
@@ -1127,12 +1168,14 @@
         }
       },
       {
-        "id": "n6",
+        "id": "n3",
+        "elementId": "FoldedPorts__Vehicle__wheel",
         "kind": "part",
         "name": "wheel",
         "type": "",
         "detail": "",
         "parent": "n0",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::wheel",
         "declaredHere": true,
         "notation": "part",
@@ -1172,12 +1215,14 @@
         }
       },
       {
-        "id": "n7",
+        "id": "n3.0",
+        "elementId": "FoldedPorts__Vehicle__wheel__hub",
         "kind": "port",
         "name": "hub",
         "type": "",
         "detail": "",
-        "parent": "n6",
+        "parent": "n3",
+        "shape": "rounded",
         "fqn": "FoldedPorts::Vehicle::wheel::hub",
         "declaredHere": true,
         "notation": "port",
@@ -1223,8 +1268,9 @@
     ],
     "edges": [
       {
-        "from": "n5",
-        "to": "n2",
+        "elementId": "FoldedPorts__Vehicle___403",
+        "from": "n2.0",
+        "to": "n1.0",
         "label": "",
         "kind": "connection",
         "declaration": {
@@ -1253,8 +1299,9 @@
         }
       },
       {
-        "from": "n3",
-        "to": "n7",
+        "elementId": "FoldedPorts__Vehicle___404",
+        "from": "n1.1",
+        "to": "n3.0",
         "label": "",
         "kind": "connection",
         "declaration": {
@@ -1283,8 +1330,9 @@
         }
       },
       {
+        "elementId": "FoldedPorts__Vehicle___405",
         "from": "n1",
-        "to": "n5",
+        "to": "n2.0",
         "label": "",
         "kind": "connection",
         "declaration": {

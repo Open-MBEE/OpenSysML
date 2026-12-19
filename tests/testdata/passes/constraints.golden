@@ -1,4 +1,4 @@
-2:25 error [constraint/specialization-cycle] A participates in a specialization cycle
-3:25 error [constraint/specialization-cycle] B participates in a specialization cycle
+2:25 warning [constraint/specialization-cycle] A participates in a specialization cycle
+3:25 warning [constraint/specialization-cycle] B participates in a specialization cycle
 6:20 warning [constraint/subsetting-multiplicity] Subsetting/redefining feature should not have larger multiplicity upper bound
 9:11 error [constraint/multiplicity-range] multiplicity lower bound exceeds upper bound on lo

@@ -17,6 +17,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
 	"github.com/Open-MBEE/OpenSysML/internal/doc/queryexec"
 	sysmlgrpc "github.com/Open-MBEE/OpenSysML/internal/frontend/grpc"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/modeldoc"
 )
@@ -32,7 +33,7 @@ func TestSelfModelQueryLibraryMatchesImplementation(t *testing.T) {
 	if !ok {
 		t.Fatal("queries.sysml names no library file")
 	}
-	libraryText, err := os.ReadFile(filepath.Join("..", file))
+	libraryText, err := libs.EmbeddedSource().Read(file)
 	if err != nil {
 		t.Fatalf("read the library file: %v", err)
 	}
@@ -214,7 +215,7 @@ func executorLibrary(t *testing.T) string {
 	if !ok {
 		t.Fatal("queries.sysml names no library file")
 	}
-	content, err := os.ReadFile(filepath.Join("..", file))
+	content, err := libs.EmbeddedSource().Read(file)
 	if err != nil {
 		t.Fatalf("read the library file: %v", err)
 	}

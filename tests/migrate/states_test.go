@@ -2,12 +2,12 @@ package migrate_test
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/translate/migrate"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // testdata/xmi/plant_states.xmi: cross-region transitions, junction, fork/join, histories, entry/exit
@@ -1745,14 +1745,10 @@ func TestStateMachinesPackageShadowsTheLibrary(t *testing.T) {
 // standard's, which a strict migration must not refer to.
 func openSysMLLibraries(t *testing.T) []string {
 	t.Helper()
-	entries, err := os.ReadDir(filepath.Join("..", "..", "internal", "workspace", "libs", "stdlib", "OpenSysML Libraries"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	var names []string
-	for _, e := range entries {
-		if name := strings.TrimSuffix(strings.TrimSuffix(e.Name(), ".sysml"), ".kerml"); name != e.Name() {
-			names = append(names, name)
+	for _, file := range libs.EmbeddedSource().List() {
+		if unit, ok := strings.CutPrefix(file, libs.ExtensionsDir+"/"); ok {
+			names = append(names, strings.TrimSuffix(strings.TrimSuffix(unit, ".sysml"), ".kerml"))
 		}
 	}
 	if len(names) == 0 {
@@ -1766,12 +1762,12 @@ func openSysMLLibraries(t *testing.T) []string {
 // standard notation the runtime reads them to schedule.
 func noOpenSysMLLibrary(t *testing.T, notation []byte) {
 	t.Helper()
-	libs := openSysMLLibraries(t)
+	names := openSysMLLibraries(t)
 	for _, line := range strings.Split(string(notation), "\n") {
 		if strings.Contains(line, "MigrationMetadata::DeferredEvent") || strings.Contains(line, "MigrationMetadata::DeferredKeeper") {
 			continue
 		}
-		for _, lib := range libs {
+		for _, lib := range names {
 			if strings.Contains(line, lib+"::") || strings.Contains(line, "import "+lib+";") {
 				t.Errorf("strict notation refers to the OpenSysML library %s:\n%s", lib, line)
 			}

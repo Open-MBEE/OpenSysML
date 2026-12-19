@@ -23,6 +23,7 @@ const extensionLibraryModel = `package Radios {
 // fixed extension id — never a {"@ref": name} — and the Turtle names the
 // element under that id as it names a standard library element.
 func TestReferencesIntoOpenSysMLLibrariesLinkByFixedID(t *testing.T) {
+	t.Parallel()
 	catalog := identity.LibraryCatalog(libs.NewModelIndex())
 	idOf := func(fqn string) string {
 		t.Helper()

@@ -130,6 +130,8 @@ type normativeRelationship struct {
 type declarationHead struct {
 	anchor int
 	items  []headItem
+	// chainings are the FeatureChainings each `chains` clause states, clause by clause.
+	chainings [][]rdf.Term
 }
 
 // headItem is one head clause: a specialization clause by its kind and the
@@ -185,9 +187,15 @@ func (e *encoder) materializeRelationships(subject rdf.Term) {
 	}
 	head := e.heads[subject]
 	if head != nil {
+		chained := 0
 		for _, item := range head.spelled() {
 			if item.multiplicity {
 				block = append(block, item.element)
+				continue
+			}
+			if item.kind == ast.RelChains && chained < len(head.chainings) {
+				block = append(block, head.chainings[chained]...)
+				chained++
 				continue
 			}
 			if at, ok := pendingAt(item, position); ok {
@@ -577,7 +585,9 @@ func (e *encoder) emitRelationshipAt(subject, target rdf.Term, spec normativeRel
 	for _, property := range spec.targetEnds {
 		e.graph.Add(relation, e.sysml(property), target)
 	}
-	e.graph.Add(relation, e.sysml(pOwner), subject)
+	// The subject owns the relationship directly: it is the owningRelatedElement, and the
+	// relationship has no owner (KerML 8.3.2.1 deriveElementOwner).
+	e.graph.Add(relation, e.sysml(pOwningRelatedElement), subject)
 	e.graph.Add(relation, e.sysml(pRelatedElement), subject)
 	e.graph.Add(relation, e.sysml(pRelatedElement), target)
 	for _, property := range spec.ownedProps {
@@ -612,18 +622,35 @@ func (e *encoder) hasFeatureChaining(subject rdf.Term) bool {
 // featureChainings relates a chain feature to its ordered links: one
 // FeatureChaining per link, beside the derived chainingFeature list.
 func (e *encoder) featureChainings(chain rdf.Term, links []rdf.Term) {
+	e.chainings(chain, links, func(position string) rdf.Term {
+		return e.ids.mintedNode(rdf.ExpressionIRI(chain, position), chain, position)
+	})
+}
+
+// declaredChainings is featureChainings for a declared feature's `chains` clauses, whose
+// FeatureChainings are elements it owns as it owns its other relationships.
+func (e *encoder) declaredChainings(feature rdf.Term, links []rdf.Term) []rdf.Term {
+	return e.chainings(feature, links, func(position string) rdf.Term {
+		suffix := rdf.ExpressionNodeID("", position)
+		return e.ids.minted(rdf.RelationshipIRI(feature, suffix), feature, suffix)
+	})
+}
+
+func (e *encoder) chainings(chain rdf.Term, links []rdf.Term, mint func(position string) rdf.Term) []rdf.Term {
 	spec := normativeRelationship{
 		metaclass:  mFeatureChaining,
 		sourceEnds: []string{"featureChained", pSource, pOwningRelatedElement},
 		targetEnds: []string{pChainingFeature, pTarget},
 		ownedProps: []string{"ownedFeatureChaining", pOwnedRelationship},
 	}
+	relations := make([]rdf.Term, 0, len(links))
 	for i, link := range links {
-		position := fmt.Sprintf("fc%d", i)
-		e.emitRelationshipAt(chain, link, spec,
-			e.ids.mintedNode(rdf.ExpressionIRI(chain, position), chain, position))
+		relation := mint(fmt.Sprintf("fc%d", i))
+		e.emitRelationshipAt(chain, link, spec, relation)
 		e.graph.Add(chain, e.sysml(pChainingFeature), link)
+		relations = append(relations, relation)
 	}
+	return relations
 }
 
 // conjugateSegment addresses an unnamed implied conjugate under its owner.
@@ -672,7 +699,6 @@ func (e *encoder) conjugatedPortDefinition(subject rdf.Term, fqn string, n *ast.
 	e.graph.Add(conjugation, e.sysml(pConjugatedType), conjugated)
 	e.graph.Add(conjugation, e.sysml(pOriginalType), subject)
 	e.graph.Add(conjugation, e.sysml(pOriginalPortDefinition), subject)
-	e.graph.Add(conjugation, e.sysml(pOwner), conjugated)
 	e.graph.Add(conjugation, e.sysml(pOwningRelatedElement), conjugated)
 	e.graph.Add(conjugation, e.sysml(pRelatedElement), conjugated)
 	e.graph.Add(conjugation, e.sysml(pRelatedElement), subject)
@@ -688,7 +714,7 @@ func (e *encoder) conjugatedPortDefinition(subject rdf.Term, fqn string, n *ast.
 // has, since a satisfy's `by` is the subject it evaluates the requirement for.
 func (e *encoder) subjectParameter(subject rdf.Term, owner string, ownerSym *symbols.Symbol, rel *ast.Relationship) error {
 	target := rel.Target
-	usage := e.ids.minted(rdf.RelationshipIRI(subject, "_subject"), subject, "_subject")
+	usage := e.ids.minted(rdf.RelationshipIRI(subject, rdf.SubjectParameterSuffix), subject, rdf.SubjectParameterSuffix)
 	membership := e.ids.minted(rdf.OwningMembershipIRIOf(usage), usage, rdf.OwningMembershipSuffix)
 	for _, c := range []struct{ iri, standsFor string }{
 		{usage.Value, "the subject parameter of " + rdf.LocalName(subject.Value)},
@@ -730,23 +756,11 @@ func (e *encoder) subjectFeatureChainValue(usage rdf.Term, target ast.Node, chai
 	e.graph.Add(expression, e.sysml(pElementID), rdf.String(rdf.LocalName(expression.Value)))
 	e.typed(expression, mFeatureReference)
 
-	chain := e.ids.mintedNode(rdf.ExpressionIRI(expression, "referent"), expression, "referent")
-	e.typed(chain, mFeature)
-	e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
 	var links []rdf.Term
 	for _, segment := range featureChainSegments(chainExpr) {
-		if qualifiedNameHasChain(segment) {
-			links = append(links, e.qualifiedChainReferences(segment)...)
-		} else {
-			links = append(links, e.reference(segment))
-		}
+		links = append(links, e.chainLinkReferences(segment)...)
 	}
-	e.featureChainings(chain, links)
-	membership := e.ids.minted(rdf.OwningMembershipIRIOf(chain), chain, rdf.OwningMembershipSuffix)
-	e.emitMembershipCore(membership, chain, expression, mOwningMembership, true)
-	e.graph.Add(expression, e.sysml(pOwnedRelationship), membership)
-	e.graph.Add(expression, e.sysml(pOwnedMembership), membership)
-	e.graph.Add(expression, e.sysml(pReferent), chain)
+	e.referentChain(expression, links)
 	e.resultParameter(expression)
 	return e.expressionOwnership(expression, usage, mFeatureValue)
 }
@@ -788,4 +802,26 @@ func (e *encoder) subjectParameters(subject rdf.Term, owner string, ownerSym *sy
 		}
 	}
 	return nil
+}
+
+// chainLinkReferences are the features one link of a feature chain names: one per dotted segment.
+func (e *encoder) chainLinkReferences(link *ast.QualifiedName) []rdf.Term {
+	if qualifiedNameHasChain(link) {
+		return e.qualifiedChainReferences(link)
+	}
+	return []rdf.Term{e.reference(link)}
+}
+
+// referentChain emits the chain Feature a FeatureReferenceExpression owns at `referent`,
+// chaining links in order.
+func (e *encoder) referentChain(expression rdf.Term, links []rdf.Term) {
+	chain := e.ids.mintedNode(rdf.ExpressionIRI(expression, "referent"), expression, "referent")
+	e.typed(chain, mFeature)
+	e.graph.Add(chain, e.sysml(pElementID), rdf.String(rdf.LocalName(chain.Value)))
+	e.featureChainings(chain, links)
+	membership := e.ids.minted(rdf.OwningMembershipIRIOf(chain), chain, rdf.OwningMembershipSuffix)
+	e.emitMembershipCore(membership, chain, expression, mOwningMembership, true)
+	e.graph.Add(expression, e.sysml(pOwnedRelationship), membership)
+	e.graph.Add(expression, e.sysml(pOwnedMembership), membership)
+	e.graph.Add(expression, e.sysml(pReferent), chain)
 }

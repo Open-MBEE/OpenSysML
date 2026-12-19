@@ -50,7 +50,7 @@ func TestProbability_ReadOnEverySuccessionForm(t *testing.T) {
 		t.Fatalf("ToActionGraphWith: %v", err)
 	}
 	d := namedActionNode(t, graph, "d")
-	edges := graph.Edges[d]
+	edges := graph.at(d).edges
 	if len(edges) != 3 {
 		t.Fatalf("decision has %d edges, want 3", len(edges))
 	}
@@ -76,7 +76,7 @@ func TestProbability_ArithmeticOverLiteralsIsAConstantWeight(t *testing.T) {
 		t.Fatalf("ToActionGraphWith: %v", err)
 	}
 	for i, want := range []float64{0.7, 0.3} {
-		got, ok := graph.Edges[namedActionNode(t, graph, "d")][i].Probability.Constant()
+		got, ok := graph.at(namedActionNode(t, graph, "d")).edges[i].Probability.Constant()
 		if !ok || math.Abs(got-want) > ProbabilityTolerance {
 			t.Errorf("edge %d weight = %v, %v; want the arithmetic folded to %v", i, got, ok, want)
 		}
@@ -94,7 +94,7 @@ func TestProbability_NonConstantWeightIsKeptAsExpression(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToActionGraphWith: %v", err)
 	}
-	edges := graph.Edges[namedActionNode(t, graph, "d")]
+	edges := graph.at(namedActionNode(t, graph, "d")).edges
 	if _, ok := edges[0].Probability.Constant(); ok {
 		t.Error("a weight naming a feature was folded to a constant")
 	}
@@ -103,19 +103,20 @@ func TestProbability_NonConstantWeightIsKeptAsExpression(t *testing.T) {
 	}
 }
 
-func TestProbability_WithoutResolverReadsNone(t *testing.T) {
-	graph := actionGraphFor(t, `
+// A lowering with no resolver cannot tell a Probability from other metadata, so it
+// refuses an annotated succession rather than lower it without its weight.
+func TestProbability_WithoutResolverRefusesAnAnnotatedSuccession(t *testing.T) {
+	_, err := ToActionGraph(actionUsageOf(t, `
 		action a {
 			decide d;
 			first d then fast { @Probability { p = 0.7; } }
 			first d then slow { @Probability { p = 0.3; } }
 			action fast; action slow;
 		}
-	`)
-	for _, edge := range graph.Edges[namedActionNode(t, graph, "d")] {
-		if edge.Probability != nil {
-			t.Fatal("a lowering with no resolver read a Probability annotation")
-		}
+	`), nil)
+	var refusal *ProbabilityError
+	if !errors.Is(err, ErrProbability) || !errors.As(err, &refusal) || refusal.Node == nil {
+		t.Fatalf("ToActionGraph = %v, want a ProbabilityError at the annotation", err)
 	}
 }
 
@@ -227,7 +228,7 @@ func TestTriggerKeyDistinguishesInvocations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	transitions := graph.Transitions[stateNamed(graph, "a")]
+	transitions := graph.transitionsFrom(stateNamed(graph, "a"))
 	if len(transitions) != 3 {
 		t.Fatalf("a has %d transitions, want 3", len(transitions))
 	}
@@ -253,7 +254,7 @@ func TestTriggerKeyDistinguishesInvocations(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph(via): %v", err)
 	}
-	viaTransitions := viaGraph.Transitions[stateNamed(viaGraph, "a")]
+	viaTransitions := viaGraph.transitionsFrom(stateNamed(viaGraph, "a"))
 	if len(viaTransitions) != 2 || TriggerKey(viaTransitions[0]) == TriggerKey(viaTransitions[1]) {
 		t.Errorf("via p and via this.p keyed alike: %v", viaTransitions)
 	}
@@ -276,7 +277,7 @@ func TestTriggerKeyCastAndUnrenderableFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
-	transitions := graph.Transitions[stateNamed(graph, "a")]
+	transitions := graph.transitionsFrom(stateNamed(graph, "a"))
 	if len(transitions) != 2 || TriggerKey(transitions[0]) == TriggerKey(transitions[1]) {
 		t.Errorf("casts of different operands keyed alike: %v", transitions)
 	}
@@ -292,7 +293,7 @@ func TestTriggerKeyCastAndUnrenderableFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraph(unkeyed): %v", err)
 	}
-	unkeyedTransitions := unkeyed.Transitions[stateNamed(unkeyed, "a")]
+	unkeyedTransitions := unkeyed.transitionsFrom(stateNamed(unkeyed, "a"))
 	if len(unkeyedTransitions) != 2 ||
 		TriggerKey(unkeyedTransitions[0]) == TriggerKey(unkeyedTransitions[1]) {
 		t.Errorf("unrenderable named-arg values keyed alike: %v", unkeyedTransitions)
@@ -419,7 +420,7 @@ func TestTriggerKeyResolvesSignalDefinitions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("A::Go weighted, B::Go not — different groups, so accepted: %v", err)
 	}
-	transitions := apart.Transitions[stateNamed(apart, "a")]
+	transitions := apart.transitionsFrom(stateNamed(apart, "a"))
 	if len(transitions) != 2 || TriggerKey(transitions[0]) == TriggerKey(transitions[1]) {
 		t.Fatalf("A::Go and B::Go keyed alike: %v", transitions)
 	}
@@ -471,7 +472,7 @@ func TestBareAcceptPayloadLowersResolvedSignal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ToStateGraphWithEndpoints failed: %v", err)
 	}
-	transitions := graph.Transitions[stateNamed(graph, "idle")]
+	transitions := graph.transitionsFrom(stateNamed(graph, "idle"))
 	if len(transitions) != 1 {
 		t.Fatalf("got %d transitions from idle, want 1", len(transitions))
 	}

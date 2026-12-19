@@ -140,6 +140,7 @@ func applyOrderedEdits(t *testing.T, content string, edits []protocol.TextEdit) 
 }
 
 func TestFormattingReindentsDocument(t *testing.T) {
+	t.Parallel()
 	edits, got := formatDoc(t, "package P {\npart def Car;\n}\n", spaces4)
 	if want := "package P {\n    part def Car;\n}\n"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
@@ -151,6 +152,7 @@ func TestFormattingReindentsDocument(t *testing.T) {
 }
 
 func TestFormattingHonoursClientIndentSettings(t *testing.T) {
+	t.Parallel()
 	if _, got := formatDoc(t, "package P {\npart def Car;\n}\n", protocol.FormattingOptions{TabSize: 2, InsertSpaces: true}); got != "package P {\n  part def Car;\n}\n" {
 		t.Errorf("two-space indent: got %q", got)
 	}
@@ -160,6 +162,7 @@ func TestFormattingHonoursClientIndentSettings(t *testing.T) {
 }
 
 func TestFormattingReturnsNoEditsForFormattedDocument(t *testing.T) {
+	t.Parallel()
 	if edits, _ := formatDoc(t, "package P {\n    part def Car;\n}\n", spaces4); len(edits) != 0 {
 		t.Fatalf("edits = %v, want none", edits)
 	}
@@ -167,6 +170,7 @@ func TestFormattingReturnsNoEditsForFormattedDocument(t *testing.T) {
 
 // A file whose last line is a comment with no newline after it still formats.
 func TestFormattingDocumentEndingInUnterminatedComment(t *testing.T) {
+	t.Parallel()
 	_, got := formatDoc(t, "package P {\npart def Car;\n}\n// note", spaces4)
 	if want := "package P {\n    part def Car;\n}\n// note\n"; got != want {
 		t.Fatalf("got %q, want %q", got, want)
@@ -174,6 +178,7 @@ func TestFormattingDocumentEndingInUnterminatedComment(t *testing.T) {
 }
 
 func TestFormattingSkipsDocumentThatDoesNotParse(t *testing.T) {
+	t.Parallel()
 	// Brace depth is meaningless here, so the file must be left untouched.
 	if edits, _ := formatDoc(t, "package P { part def\n", spaces4); len(edits) != 0 {
 		t.Fatalf("edits = %v, want none for an unparseable document", edits)
@@ -181,6 +186,7 @@ func TestFormattingSkipsDocumentThatDoesNotParse(t *testing.T) {
 }
 
 func TestFormattingUnknownDocument(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	edits, err := s.Formatting(context.Background(), &protocol.DocumentFormattingParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/tmp/missing.sysml")},
@@ -194,6 +200,7 @@ func TestFormattingUnknownDocument(t *testing.T) {
 // Only the lines the formatter changes are edited, and only the characters
 // that differ, so the editor can keep its undo history, cursor and folds.
 func TestFormattingEditsOnlyChangedLines(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def Car;\n  part def Bus;\n    part def Van;   \n}\n"
 	edits, got := formatDoc(t, src, spaces4)
 	if want := "package P {\n    part def Car;\n    part def Bus;\n    part def Van;\n}\n"; got != want {
@@ -211,6 +218,7 @@ func TestFormattingEditsOnlyChangedLines(t *testing.T) {
 // Blank lines the formatter collapses become one deletion, not a rewrite of
 // the surrounding lines.
 func TestFormattingDeletesCollapsedBlankLines(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def Car;\n\n\n\n    part def Bus;\n}\n"
 	edits, got := formatDoc(t, src, spaces4)
 	want, err := format.Source("fmt.sysml", []byte(src), formatOptions(spaces4, false))
@@ -230,6 +238,7 @@ func TestFormattingDeletesCollapsedBlankLines(t *testing.T) {
 // With keepLineBreaks the reporter's one-liner is already formatted: no edits,
 // whatever the indentation settings.
 func TestKeepLineBreaksLeavesAOneLinerAlone(t *testing.T) {
+	t.Parallel()
 	src := "package P { part def A; }\n"
 	for _, tc := range []struct {
 		name string
@@ -254,6 +263,7 @@ func TestKeepLineBreaksLeavesAOneLinerAlone(t *testing.T) {
 // With keepLineBreaks the formatter only trims and re-indents: the line with the
 // emoji keeps its statement and loses its trailing blanks.
 func TestKeepLineBreaksPositionsAreUTF16(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    /* 😀 */ part def Car;   \n  attribute s = \"🚗\";\n}\n"
 	edits := formatEditsKeeping(t, src, spaces4, true)
 	got := applyOrderedEdits(t, src, edits)
@@ -279,6 +289,7 @@ func TestKeepLineBreaksPositionsAreUTF16(t *testing.T) {
 }
 
 func TestFormattingPositionsAreUTF16(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    /* 😀 */ part def Car;   \n  attribute s = \"🚗\";\n}\n"
 	edits, got := formatDoc(t, src, spaces4)
 	want, err := format.Source("fmt.sysml", []byte(src), formatOptions(spaces4, false))
@@ -304,6 +315,7 @@ func TestFormattingPositionsAreUTF16(t *testing.T) {
 
 // A CRLF document keeps its line endings, and each edit stays within its line.
 func TestFormattingKeepsCRLF(t *testing.T) {
+	t.Parallel()
 	src := "package P {\r\npart def Car;\r\n}\r\n"
 	edits, got := formatDoc(t, src, spaces4)
 	if want := "package P {\r\n    part def Car;\r\n}\r\n"; got != want {
@@ -318,6 +330,7 @@ func TestFormattingKeepsCRLF(t *testing.T) {
 // cannot sit between a CR and its LF, so the edit that drops or adds the CR
 // replaces the whole terminator, running to the start of the next line.
 func TestFormattingNormalisesMixedLineEndings(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, src, want string
 		edits           []protocol.TextEdit
@@ -383,6 +396,7 @@ func TestFormattingNormalisesMixedLineEndings(t *testing.T) {
 
 // trimCommon never cuts between a CR and its LF, whichever side has the CR.
 func TestTrimCommonKeepsCRLFWhole(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		old, new   string
 		start, end int
@@ -567,6 +581,7 @@ func TestFormattingDiffIsOnePassOverTheDocument(t *testing.T) {
 // Lines whose non-blank ones pair off differ only in their blank runs: a longer
 // old run is one hunk over the whole run, a longer new one an insertion after it.
 func TestBlankRunHunks(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name     string
 		old, new []string
@@ -638,6 +653,7 @@ const rangeSource = "package P {\n    part def Car;\n  part def Bus;\n    part d
 
 // A range over one mis-indented line yields exactly that line's edit.
 func TestRangeFormattingSingleBadLine(t *testing.T) {
+	t.Parallel()
 	edits := rangeEditsFor(t, rangeSource, lines(2, 3))
 	want := protocol.TextEdit{Range: protocol.Range{Start: pos(2, 2), End: pos(2, 2)}, NewText: "  "}
 	if len(edits) != 1 || edits[0] != want {
@@ -648,6 +664,7 @@ func TestRangeFormattingSingleBadLine(t *testing.T) {
 // A range over well-formatted lines yields nothing, even when the rest of the
 // file needs work.
 func TestRangeFormattingCleanRegion(t *testing.T) {
+	t.Parallel()
 	if edits := rangeEditsFor(t, rangeSource, lines(3, 5)); len(edits) != 0 {
 		t.Fatalf("edits = %+v, want none", edits)
 	}
@@ -658,6 +675,7 @@ func TestRangeFormattingCleanRegion(t *testing.T) {
 
 // A range spanning the whole file yields the same edits as Formatting.
 func TestRangeFormattingWholeFileMatchesFormatting(t *testing.T) {
+	t.Parallel()
 	src := mangleIndentation(rangeSource)
 	full := formatEditsFor(t, src, spaces4)
 	if len(full) < 2 {
@@ -679,6 +697,7 @@ func TestRangeFormattingWholeFileMatchesFormatting(t *testing.T) {
 // of the bad line still fixes it, and a selection ending at column 0 of the
 // next line does not reach into that line.
 func TestRangeFormattingWidensToWholeLines(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n  part def Car;\n  part def Bus;\n}\n"
 	edits := rangeEditsFor(t, src, protocol.Range{Start: pos(1, 5), End: pos(1, 5)})
 	if len(edits) != 1 || edits[0].Range.Start.Line != 1 {
@@ -697,6 +716,7 @@ func TestRangeFormattingWidensToWholeLines(t *testing.T) {
 // Indentation inside the range follows the whole file's structure, so a
 // selection deep in a nested block is indented to its real depth.
 func TestRangeFormattingUsesWholeFileStructure(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def Car {\n        part def Wheel {\nattribute n;\n        }\n    }\n}\n"
 	edits := rangeEditsFor(t, src, lines(3, 4))
 	want := protocol.TextEdit{Range: protocol.Range{Start: pos(3, 0), End: pos(3, 0)}, NewText: "            "}
@@ -708,6 +728,7 @@ func TestRangeFormattingUsesWholeFileStructure(t *testing.T) {
 // A blank run the formatter collapses is only trimmed within the selection:
 // selected surplus blanks go, lines outside the selection are never touched.
 func TestRangeFormattingTrimsBlankRunWithinSelectionOnly(t *testing.T) {
+	t.Parallel()
 	// Lines 2-4 are blank; the formatter keeps one of them.
 	src := "package P {\n    part def Car;\n\n\n\n    part def Bus;\n}\n"
 	full := formatEditsFor(t, src, spaces4)
@@ -756,6 +777,7 @@ func TestRangeFormattingTrimsBlankRunWithinSelectionOnly(t *testing.T) {
 // Each run of surplus blank lines is trimmed as far as the selection reaches into it,
 // whichever run of the document it is.
 func TestRangeFormattingTrimsEachBlankRunAlike(t *testing.T) {
+	t.Parallel()
 	// Blank runs at lines 3-5, 8-10 and 13-15; the formatter keeps one line of each.
 	src := "package P {\n    part def A {\n    }\n\n\n\n    part def B {\n    }\n\n\n\n    part def C {\n    }\n\n\n\n    part def D;\n}\n"
 	for _, first := range []int{3, 8, 13} {
@@ -769,6 +791,7 @@ func TestRangeFormattingTrimsEachBlankRunAlike(t *testing.T) {
 // Every edit RangeFormatting returns lies on the selected lines (a split line
 // included), whatever the selection; selecting everything reproduces the formatter's output.
 func TestRangeFormattingNeverLeavesSelection(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\n\n  part def Car;   \n\n\n\n\tpart def Bus {\n  \n\n  attribute n;\n\n  }\n\n part def Van { part def Wheel; part def Door; }\n\n}\n\n\n"
 	want, err := format.Source("fmt.sysml", []byte(src), formatOptions(spaces4, false))
 	if err != nil {
@@ -793,12 +816,14 @@ func TestRangeFormattingNeverLeavesSelection(t *testing.T) {
 }
 
 func TestRangeFormattingSkipsDocumentThatDoesNotParse(t *testing.T) {
+	t.Parallel()
 	if edits := rangeEditsFor(t, "package P { part def\n", lines(0, 1)); len(edits) != 0 {
 		t.Fatalf("edits = %v, want none for an unparseable document", edits)
 	}
 }
 
 func TestRangeFormattingUnknownDocument(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	edits, err := s.RangeFormatting(context.Background(), &protocol.DocumentRangeFormattingParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File("/tmp/missing.sysml")},
@@ -844,6 +869,7 @@ func TestFormattingHonoursNotIdempotentGuard(t *testing.T) {
 // A one-line model is laid out one statement per line by one edit within the
 // line, with tabs when the client sends no options.
 func TestFormattingLaysStatementsOutOnePerLine(t *testing.T) {
+	t.Parallel()
 	src := "package P { part def A; }\n"
 	cases := []struct {
 		name string
@@ -872,6 +898,7 @@ func TestFormattingLaysStatementsOutOnePerLine(t *testing.T) {
 // Bodies the layout keeps on their line stay as written, and a one-liner body
 // among them is expanded as -convert sysml expands it.
 func TestFormattingLeavesSingleLineBodiesAlone(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def E {}\n    assert constraint { x > 0 }\n    attribute all = items->forAll { in x; x > 0 };\n    part def Q; // note\n    enum def Color { red; green; blue; }\n}\n"
 	edits, got := formatDoc(t, src, spaces4)
 	want := "package P {\n    part def E {}\n    assert constraint { x > 0 }\n    attribute all = items->forAll { in x; x > 0 };\n    part def Q; // note\n    enum def Color {\n        red;\n        green;\n        blue;\n    }\n}\n"
@@ -886,6 +913,7 @@ func TestFormattingLeavesSingleLineBodiesAlone(t *testing.T) {
 // Selecting one line of a file whose lines each hold several statements lays
 // that line out and leaves the others as they are.
 func TestRangeFormattingSplitsSelectedLineOnly(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n    part def A; part def B;\n    part def C; part def D;\n}\n"
 	edits := rangeEditsFor(t, src, lines(1, 2))
 	if len(edits) == 0 {
@@ -905,9 +933,30 @@ func TestRangeFormattingSplitsSelectedLineOnly(t *testing.T) {
 	}
 }
 
+// A selected comment line re-indents against its first line as the selection
+// leaves it, so formatting the same selection again changes nothing.
+func TestRangeFormattingCommentLineAgainstUnselectedOpener(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ name, src, want string }{
+		{"text line", "package P {\ndoc /* body\n       more */\n}\n", "package P {\ndoc /* body\n       more */\n}\n"},
+		{"starred line", "package P {\ndoc /* body\n        * more */\n}\n", "package P {\ndoc /* body\n * more */\n}\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := applyOrderedEdits(t, tc.src, rangeEditsFor(t, tc.src, lines(2, 3)))
+			if got != tc.want {
+				t.Fatalf("applied = %q, want %q", got, tc.want)
+			}
+			if edits := rangeEditsFor(t, got, lines(2, 3)); len(edits) != 0 {
+				t.Fatalf("second pass edits = %+v, want none", edits)
+			}
+		})
+	}
+}
+
 // regroupLines joins the formatted lines of one original line and passes
 // blank lines through; lines it cannot account for are left ungrouped.
 func TestRegroupLines(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name          string
 		old, new, out []string

@@ -21,12 +21,12 @@ func TestObjectFlowKindFollowsTheSpelling(t *testing.T) {
 					`+tc.spelling+` src.v to dst.v;
 				}
 			`)
-			var src, dst = graph.Nodes[0], graph.Nodes[1]
-			flows := graph.DataFlows[src]
+			var src, dst = graph.decls()[0], graph.decls()[1]
+			flows := graph.at(src).flows
 			if len(flows) != 1 || flows[0].Kind != tc.kind || flows[0].Target != dst {
 				t.Fatalf("DataFlows[src] = %#v, want one %s to dst", flows, tc.kind)
 			}
-			if got := len(graph.Edges[src]); got != tc.edges {
+			if got := len(graph.at(src).edges); got != tc.edges {
 				t.Errorf("src has %d successions, want %d for a %s", got, tc.edges, tc.kind)
 			}
 		})

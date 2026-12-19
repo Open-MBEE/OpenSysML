@@ -34,6 +34,7 @@ const forLoopVariableModel = `package Loops {
 // A `for` variable is an element of the graph, so its name, short name and head
 // survive a conversion that keeps no source text.
 func TestForLoopVariableRoundTripsFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	first, err := convert.Convert("loops.sysml", []byte(forLoopVariableModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
@@ -55,6 +56,7 @@ func TestForLoopVariableRoundTripsFromTheGraphAlone(t *testing.T) {
 
 // A graph written before the variable was an element states its name alone, and still reads.
 func TestForLoopVariableReadsTheNameAnOlderGraphStates(t *testing.T) {
+	t.Parallel()
 	first, err := convert.Convert("loops.sysml", []byte(forLoopVariableModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)

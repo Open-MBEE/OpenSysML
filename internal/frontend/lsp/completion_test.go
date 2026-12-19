@@ -13,6 +13,7 @@ import (
 )
 
 func TestCompletionIncludesMembersAndKeywords(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	// Use an absolute name so uri.File(name).FsPath() round-trips to the
@@ -52,6 +53,7 @@ func TestCompletionIncludesMembersAndKeywords(t *testing.T) {
 }
 
 func TestCompletionUnknownDocStillReturnsKeywords(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	list, err := completions(t, s, context.Background(), &protocol.CompletionParams{
@@ -103,6 +105,12 @@ func completionAt(t *testing.T, src, marker string) map[string]protocol.Completi
 // Markdown in completion item documentation.
 func completionAtFor(t *testing.T, src, marker string, markdown bool) map[string]protocol.CompletionItem {
 	t.Helper()
+	return completionInFile(t, "/tmp/completion.sysml", src, marker, markdown)
+}
+
+// completionInFile is completionAtFor for a document of the given path, whose extension picks the language.
+func completionInFile(t *testing.T, path, src, marker string, markdown bool) map[string]protocol.CompletionItem {
+	t.Helper()
 	cut := strings.Index(src, marker)
 	if cut < 0 {
 		t.Fatalf("marker %q not found in source", marker)
@@ -112,7 +120,7 @@ func completionAtFor(t *testing.T, src, marker string, markdown bool) map[string
 	if markdown {
 		initMarkdownCompletion(t, s)
 	}
-	name := uri.File("/tmp/completion.sysml").FsPath()
+	name := uri.File(path).FsPath()
 	ws.Open(name, []byte(src), 1)
 
 	list, err := completions(t, s, context.Background(), &protocol.CompletionParams{
@@ -135,6 +143,7 @@ func completionAtFor(t *testing.T, src, marker string, markdown bool) map[string
 }
 
 func TestCompletionCarriesKindDetailAndDocumentation(t *testing.T) {
+	t.Parallel()
 	items := completionAt(t, completionSrc, "part v : Vehicle;")
 
 	def, ok := items["Vehicle"]
@@ -164,6 +173,7 @@ func TestCompletionCarriesKindDetailAndDocumentation(t *testing.T) {
 }
 
 func TestCompletionOnDotOffersMembersOfType(t *testing.T) {
+	t.Parallel()
 	items := completionAt(t, completionSrc, "\t\tv.")
 
 	wheel, ok := items["wheel"]
@@ -187,6 +197,7 @@ func TestCompletionOnDotOffersMembersOfType(t *testing.T) {
 }
 
 func TestCompletionOnDotOffersNestedMembers(t *testing.T) {
+	t.Parallel()
 	src := strings.Replace(completionSrc, "\t\tv.\n", "\t\tv.wheel.\n", 1)
 	items := completionAt(t, src, "v.wheel.")
 	if _, ok := items["pressure"]; !ok {
@@ -194,7 +205,54 @@ func TestCompletionOnDotOffersNestedMembers(t *testing.T) {
 	}
 }
 
+// A collection body's parameter is in scope inside the body, so a member read through it
+// completes by the parameter's declared type or, when it declares none, the collection's.
+func TestCompletionOnDotOffersMembersOfABodyParameter(t *testing.T) {
+	t.Parallel()
+	for _, body := range []string{"in v : Vehicle; v.", "in u; u."} {
+		src := "package P {\n" +
+			"\tpart def Vehicle { attribute mass : ScalarValues::Real; }\n" +
+			"\tpart vs : Vehicle[*];\n" +
+			"\tattribute m = vs.{ " + body + " };\n" +
+			"}\n"
+		items := completionAt(t, src, body)
+		mass, ok := items["mass"]
+		if !ok {
+			t.Errorf("completion after %q missing 'mass'; got %v", body, labelsOf(items))
+			continue
+		}
+		if mass.Kind != protocol.CompletionItemKindProperty {
+			t.Errorf("'mass' kind after %q = %v, want Property", body, mass.Kind)
+		}
+	}
+}
+
+func TestCompletionOnDotOutsideABodyKeepsTheOuterName(t *testing.T) {
+	t.Parallel()
+	const decls = "\tpart def Vehicle { attribute mass : ScalarValues::Real; }\n" +
+		"\tpart def Engine { attribute power : ScalarValues::Real; }\n"
+	for _, tc := range []struct{ name, model, marker string }{
+		{"parameter value", "\tpart vs : Vehicle[*];\n\tpart v : Engine;\n" +
+			"\tattribute m = vs.{ in v : Vehicle = v.; v.mass };\n", "= v."},
+		{"for collection", "\taction def A {\n\t\tpart x : Engine;\n" +
+			"\t\tfor x : Vehicle in x.p { }\n\t}\n", "in x.p"},
+		{"while condition", "\taction def A {\n\t\tpart x : Engine;\n" +
+			"\t\twhile x.p { part x : Vehicle; }\n\t}\n", "while x.p"},
+		{"until condition", "\taction def A {\n\t\tpart x : Engine;\n" +
+			"\t\tloop { part x : Vehicle; } until x.p;\n\t}\n", "until x.p"},
+	} {
+		items := completionAt(t, "package P {\n"+decls+tc.model+"}\n", tc.marker)
+		if _, ok := items["power"]; !ok {
+			t.Errorf("%s: completion after %q missing the outer 'power'; got %v", tc.name, tc.marker, labelsOf(items))
+		}
+		if _, ok := items["mass"]; ok {
+			t.Errorf("%s: completion after %q offers the body's 'mass'", tc.name, tc.marker)
+		}
+	}
+}
+
 func TestCompletionOnDotStillFiltersOnTheTypedPrefix(t *testing.T) {
+	t.Parallel()
 	src := strings.Replace(completionSrc, "\t\tv.\n", "\t\tv.whe\n", 1)
 	items := completionAt(t, src, "v.whe")
 	if _, ok := items["wheel"]; !ok {
@@ -203,6 +261,7 @@ func TestCompletionOnDotStillFiltersOnTheTypedPrefix(t *testing.T) {
 }
 
 func TestCompletionOffersLibrarySymbols(t *testing.T) {
+	t.Parallel()
 	items := completionAt(t, completionSrc, "part v : Vehicle;")
 	if _, ok := items["ScalarValues"]; !ok {
 		t.Errorf("completion missing library package 'ScalarValues'; got %v", labelsOf(items))
@@ -210,6 +269,7 @@ func TestCompletionOffersLibrarySymbols(t *testing.T) {
 }
 
 func TestCompletionOnQualifiedNameOffersLibraryMembers(t *testing.T) {
+	t.Parallel()
 	src := strings.Replace(completionSrc, "\t\tv.\n", "\t\tattribute x : ScalarValues::\n", 1)
 	items := completionAt(t, src, "ScalarValues::")
 	realItem, ok := items["Real"]
@@ -222,6 +282,7 @@ func TestCompletionOnQualifiedNameOffersLibraryMembers(t *testing.T) {
 }
 
 func TestCompletionUnresolvedPathOffersNothing(t *testing.T) {
+	t.Parallel()
 	src := strings.Replace(completionSrc, "\t\tv.\n", "\t\tnosuch.\n", 1)
 	if items := completionAt(t, src, "nosuch."); len(items) != 0 {
 		t.Errorf("completion after an unresolved path offered %v", labelsOf(items))
@@ -231,6 +292,7 @@ func TestCompletionUnresolvedPathOffersNothing(t *testing.T) {
 // A private import surfaces names at the root of the index; KerML 8.2.3.3 keeps
 // them out of every other document, so completion must not offer them there.
 func TestCompletionHidesAnotherDocumentsPrivateImport(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	importer := uri.File("/tmp/importer.sysml").FsPath()
@@ -259,6 +321,7 @@ func TestCompletionHidesAnotherDocumentsPrivateImport(t *testing.T) {
 // A private import is visible inside the document that wrote it, so completion
 // there must offer the names it brought in.
 func TestCompletionOffersTheDocumentsOwnPrivateImport(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/importer.sysml").FsPath()
@@ -285,6 +348,7 @@ func TestCompletionOffersTheDocumentsOwnPrivateImport(t *testing.T) {
 // A name a package's own private import brought in is a member of it only from
 // within (KerML 8.2.3.3), so `Mid::` offers it inside Mid and nowhere else.
 func TestCompletionOnQualifiedNameHidesPrivateImports(t *testing.T) {
+	t.Parallel()
 	src := "package Mid {\n\tprivate import ScalarValues::*;\n\tpart def Own;\n\tpackage Inner {\n\t\tpart p : Mid::\n\t}\n}\npackage Out {\n\tpart q : Mid::\n}\n"
 
 	inside := completionAt(t, src, "part p : Mid::")
@@ -304,6 +368,7 @@ func TestCompletionOnQualifiedNameHidesPrivateImports(t *testing.T) {
 // The dot in a numeric literal is not a member access, so completion there must
 // still offer the ordinary scope and keyword list.
 func TestCompletionAfterNumericLiteralOffersTheScopeList(t *testing.T) {
+	t.Parallel()
 	src := strings.Replace(completionSrc, "\t\tv.\n", "\t\tattribute mass = 1.\n", 1)
 	items := completionAt(t, src, "= 1.")
 	if _, ok := items["package"]; !ok {
@@ -315,6 +380,7 @@ func TestCompletionAfterNumericLiteralOffersTheScopeList(t *testing.T) {
 }
 
 func TestMemberPathBefore(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		text string
 		want []string
@@ -353,6 +419,7 @@ func TestMemberPathBefore(t *testing.T) {
 // A short name is a name the element is referable by, so completion must offer
 // it alongside the long name, both in scope and as a member.
 func TestCompletionOffersShortNames(t *testing.T) {
+	t.Parallel()
 	src := strings.Replace(completionSrc, "part def Vehicle {", "part def <veh> Vehicle {", 1)
 	src = strings.Replace(src, "part wheel : Wheel;", "part <w> wheel : Wheel;", 1)
 
@@ -416,6 +483,7 @@ const documentedSrc = `package P {
 // Markdown documentation reads as prose: each owned doc is an undelimited paragraph,
 // a note keeps its line breaks, and the namespace's bare comment is not shown.
 func TestCompletionDocumentationIsProseWhenTheClientRendersMarkdown(t *testing.T) {
+	t.Parallel()
 	items := completionAtFor(t, documentedSrc, "part v : Vehicle;", true)
 
 	wheel, ok := items["Wheel"]
@@ -445,6 +513,7 @@ func TestCompletionDocumentationIsProseWhenTheClientRendersMarkdown(t *testing.T
 
 // A client that never advertised Markdown keeps the plain text it can render.
 func TestCompletionDocumentationStaysPlainTextWithoutMarkdown(t *testing.T) {
+	t.Parallel()
 	items := completionAtFor(t, documentedSrc, "part v : Vehicle;", false)
 	doc, _ := items["Wheel"].Documentation.(*protocol.MarkupContent)
 	if doc.Kind != protocol.MarkupKindPlainText {
@@ -458,6 +527,7 @@ func TestCompletionDocumentationStaysPlainTextWithoutMarkdown(t *testing.T) {
 // A root-level name two imports bring as distinct elements is hidden from the
 // document's root namespace, so completion does not offer it there.
 func TestCompletionOmitsHiddenRootImports(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/hidden.sysml").FsPath()
@@ -492,6 +562,7 @@ func TestCompletionOmitsHiddenRootImports(t *testing.T) {
 // a qualified name under it does not offer the name; the namespaces that own
 // the elements still do.
 func TestCompletionOmitsHiddenQualifiedMembers(t *testing.T) {
+	t.Parallel()
 	src := "package Left { part def Engine; part def Wheel; }\npackage Right { part def Engine; }\npackage Both { public import Left::*; public import Right::*; }\npart b : Both::\npart l : Left::\n"
 	both := completionAt(t, src, "part b : Both::")
 	if _, ok := both["Engine"]; ok {
@@ -509,6 +580,7 @@ func TestCompletionOmitsHiddenQualifiedMembers(t *testing.T) {
 // An element a hiding re-export cannot bring is still offered where a direct
 // import of its own namespace brings it.
 func TestCompletionOffersDirectImportBesideHidingReexport(t *testing.T) {
+	t.Parallel()
 	src := "package Left { part def Engine; }\npackage Right { part def Engine; }\npackage Both { public import Left::*; public import Right::*; }\nprivate import Both::*;\nprivate import Left::*;\npart e : Eng"
 	items := completionAt(t, src, "part e : Eng")
 	if _, ok := items["Engine"]; !ok {
@@ -519,6 +591,7 @@ func TestCompletionOffersDirectImportBesideHidingReexport(t *testing.T) {
 // An unrelated recursive import beside a hiding re-export brings nothing under
 // the hidden name, so qualified completion into the importer still omits it.
 func TestCompletionIgnoresUnrelatedRecursiveImportRoute(t *testing.T) {
+	t.Parallel()
 	src := "package Left { part def Engine; }\npackage Right { part def Engine; }\npackage Both { public import Left::*; public import Right::*; }\npackage Other { part def Wheel; package Inner { part def Axle; } }\npackage Use { public import Both::*; public import Other::**; }\npart u : Use::\npart o : Other::\n"
 	use := completionAt(t, src, "part u : Use::")
 	if _, ok := use["Engine"]; ok {
@@ -535,6 +608,7 @@ func TestCompletionIgnoresUnrelatedRecursiveImportRoute(t *testing.T) {
 // Feature::effectiveShortName), not only under the name, and the redefined
 // feature itself is not offered beside it.
 func TestCompletionOnDotOffersTheDerivedShortName(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	part def TMS { attribute mass; }
 	part def ADS { part <tms> t : TMS; }
@@ -556,6 +630,7 @@ func TestCompletionOnDotOffersTheDerivedShortName(t *testing.T) {
 // TestCompletionDetailWritesTheAbstractKeyword pins the completion detail as
 // the notation writes an abstract or variation declaration.
 func TestCompletionDetailWritesTheAbstractKeyword(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tabstract part def Vehicle;\n\tvariation part def Models :> Vehicle;\n\tabstract part fleet : Vehicle;\n\tpart v : Vehicle;\n}\n"
 	items := completionAt(t, src, "part v : Vehicle;")
 	for label, want := range map[string]string{"Vehicle": "abstract part def", "Models": "variation part def", "fleet": "abstract part : Vehicle"} {
@@ -570,10 +645,11 @@ func TestCompletionDetailWritesTheAbstractKeyword(t *testing.T) {
 	}
 }
 
-// A redefined feature is not inherited under its name (KerML §7.3.4.5), so after
-// `u.` the subject is offered as the role the case declares, not as the library's
-// `subj`.
-func TestCompletionOnDotOmitsRedefinedRoleNames(t *testing.T) {
+// After `u.` the subject is offered as the role the case declares and as the library's
+// `subj`, which the chain still reads through the library usage `u` subsets; the pilot
+// accepts both `u.s` and `u.subj`.
+func TestCompletionOnDotOffersARoleUnderBothItsNames(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	use case def U {
 		subject s : ScalarValues::Integer;
@@ -588,14 +664,15 @@ func TestCompletionOnDotOmitsRedefinedRoleNames(t *testing.T) {
 	if _, ok := items["s"]; !ok {
 		t.Errorf("completion after 'u.' missing the declared subject 's'; got %v", labelsOf(items))
 	}
-	if _, ok := items["subj"]; ok {
-		t.Error("completion after 'u.' offered 'subj', which the subject 's' redefines")
+	if _, ok := items["subj"]; !ok {
+		t.Errorf("completion after 'u.' missing 'subj', which the chain u.subj reads; got %v", labelsOf(items))
 	}
 }
 
 // A standard-library candidate carries its own doc, read from the bundled
 // library text, as hover shows it.
 func TestCompletionDocumentsAStandardLibraryCandidate(t *testing.T) {
+	t.Parallel()
 	src := "package Q {\n\tattribute a : Base::Anyth;\n}\n"
 	items := completionAtFor(t, src, "Base::Anyth", true)
 	item, ok := items["Anything"]
@@ -608,5 +685,184 @@ func TestCompletionDocumentsAStandardLibraryCandidate(t *testing.T) {
 	}
 	if !strings.Contains(doc.Value, "Anything is the top level generalized type in the language.") || strings.Contains(doc.Value, "Base package") {
 		t.Errorf("Anything documentation = %q, want its own doc only", doc.Value)
+	}
+}
+
+// Where a filter decides which namespace a wildcard import's target names, the
+// index registers nothing under the importer for name lookup to read, so completion
+// asks name lookup for the names the import may bring: it offers the one the
+// import does bring, and not the one of the namespace the filter rejects.
+func TestCompletionOffersWhatAnImportBelowAFilteredNameBrings(t *testing.T) {
+	t.Parallel()
+	src := "package Meta { metadata def Mark; }\n" +
+		"package R { package X { part def Rejected; } }\n" +
+		"package P {\n\tpackage X { part def Brought; }\n" +
+		"\tpackage K {\n\t\tprivate import R::X;\n\t\tfilter @Meta::Mark;\n" +
+		"\t\tpackage N { public import X::*; }\n\t}\n" +
+		"\tpart p : K::N::\n}\n"
+	items := completionAt(t, src, "part p : K::N::")
+	if _, ok := items["Brought"]; !ok {
+		t.Errorf("completion missing 'Brought', which N's import brings; got %v", labelsOf(items))
+	}
+	if _, ok := items["Rejected"]; ok {
+		t.Error("completion offered 'Rejected', a member of the namespace K's filter rejects")
+	}
+}
+
+// The index registers nothing a recursive import brings, so completion asks name
+// lookup for the names of what the imports bring below a namespace one reaches: it
+// offers a member nested below the imported namespace, and not a name two imports
+// bring different elements under.
+func TestCompletionOffersWhatARecursiveImportBrings(t *testing.T) {
+	t.Parallel()
+	src := "package A { part def Twice; part def Only; }\n" +
+		"package X { part def Twice; package Inner { part def Nested; } }\n" +
+		"package App { public import A::*; public import X::**; }\n" +
+		"package Far { public import App::*; }\n" +
+		"package P {\n\tpart p : App::\n\tpart q : Far::\n}\n"
+	for _, at := range []string{"part p : App::", "part q : Far::"} {
+		items := completionAt(t, src, at)
+		for _, name := range []string{"Only", "Inner", "Nested"} {
+			if _, ok := items[name]; !ok {
+				t.Errorf("%s: completion missing %q, which the imports bring; got %v", at, name, labelsOf(items))
+			}
+		}
+		if _, ok := items["Twice"]; ok {
+			t.Errorf("%s: completion offered 'Twice', which A and X each declare", at)
+		}
+	}
+}
+
+func TestCompletionOffersWhatANamedImportOfARecursivelyImportedMemberBrings(t *testing.T) {
+	t.Parallel()
+	src := "package X { part def Top; package Inner { part def Nested; } }\n" +
+		"package M { public import X::**; }\n" +
+		"package A { part def Only; }\n" +
+		"package Both { public import M::Nested; public import A::*; }\n" +
+		"package P {\n\tpart p : Both::\n}\n"
+	items := completionAt(t, src, "part p : Both::")
+	for _, name := range []string{"Only", "Nested"} {
+		if _, ok := items[name]; !ok {
+			t.Errorf("completion missing %q, which the imports bring; got %v", name, labelsOf(items))
+		}
+	}
+	if _, ok := items["Top"]; ok {
+		t.Errorf("completion offered 'Top', which no import of Both brings")
+	}
+}
+
+// Below a model package of a library package's name, completion offers what a name
+// reads as there: the element the model imports, not the library's member of the name.
+func TestCompletionOffersAModelImportOverALibraryMemberOfItsName(t *testing.T) {
+	t.Parallel()
+	src := "package Other { part def Real { attribute mine = 1; } }\n" +
+		"package ScalarValues { public import Other::Real; }\n" +
+		"package P {\n\tpart p : ScalarValues::\n}\n"
+	items := completionAt(t, src, "part p : ScalarValues::")
+	item, ok := items["Real"]
+	if !ok {
+		t.Fatalf("completion missing 'Real'; got %v", labelsOf(items))
+	}
+	if detail := optString(item.Detail); detail != "part def" {
+		t.Errorf("completion offers Real as a %q, want the part def the model imports", detail)
+	}
+	// A reference by ScalarValues::Integer does not resolve there (KerML 8.2.3.5), so it is not offered.
+	if _, ok := items["Integer"]; ok {
+		t.Errorf("completion offers 'Integer', which the model package has no member under; got %v", labelsOf(items))
+	}
+}
+
+// Below such a model package, completion offers an alias under the alias's name and not its
+// target's, which the package has no member under, and a request keeps nothing in the resolver.
+func TestCompletionBelowAModelPackageOfALibraryNameOffersAnAliasAsItself(t *testing.T) {
+	t.Parallel()
+	src := "package Other { part def Custom; }\n" +
+		"package ScalarValues { alias Real for Other::Custom; }\n" +
+		"package P {\n\tpart p : ScalarValues::\n}\n"
+	items := completionAt(t, src, "part p : ScalarValues::")
+	if item, ok := items["Real"]; !ok || optString(item.Detail) != "alias" {
+		t.Errorf("completion offers Real as %q (offered: %t), want the alias; got %v", optString(item.Detail), ok, labelsOf(items))
+	}
+	if _, ok := items["Custom"]; ok {
+		t.Errorf("completion offers 'Custom', which ScalarValues::Custom does not resolve to; got %v", labelsOf(items))
+	}
+}
+
+// A quoted name that spells `::` is offered whole, and under its short name: the part
+// after its last `::` is no name of it.
+func TestCompletionOffersAQuotedNameSpellingASeparatorWhole(t *testing.T) {
+	t.Parallel()
+	src := "package Lib { part def <Spare> 'pkg::T'; }\n" +
+		"package Far { public import Lib::*; }\n" +
+		"package P {\n\tpart p : Far::\n}\n"
+	items := completionAt(t, src, "part p : Far::")
+	for _, name := range []string{"pkg::T", "Spare"} {
+		if _, ok := items[name]; !ok {
+			t.Errorf("completion missing %q; got %v", name, labelsOf(items))
+		}
+	}
+	if _, ok := items["T"]; ok {
+		t.Errorf("completion offers 'T', which Far::T does not resolve to; got %v", labelsOf(items))
+	}
+}
+
+// A name that is no basic name is inserted quoted, so what is completed reads as that
+// one name: `Far::pkg::T` would name the T of a pkg, and `a b` is no name at all.
+func TestCompletionInsertsANameNeedingQuotesQuoted(t *testing.T) {
+	t.Parallel()
+	src := "package Lib { part def <Spare> 'pkg::T'; part def 'a b'; part def Plain; part def <'s n'> Short; }\n" +
+		"package Far { public import Lib::*; alias 'an alias' for Lib::Plain; package pkg { part def T; } }\n" +
+		"package P {\n\tpart p : Far::\n}\n"
+	items := completionAt(t, src, "part p : Far::")
+	for label, want := range map[string]string{
+		"pkg::T": "'pkg::T'", "a b": "'a b'", "s n": "'s n'", "an alias": "'an alias'",
+		"Plain": "", "Spare": "", "Short": "", "pkg": "",
+	} {
+		item, ok := items[label]
+		if !ok {
+			t.Errorf("completion missing %q; got %v", label, labelsOf(items))
+			continue
+		}
+		if got, _ := item.InsertText.Get(); got != want {
+			t.Errorf("%q inserts %q, want %q", label, got, want)
+		}
+	}
+}
+
+// A name spelling a keyword is another word than the keyword: `'part'` is offered
+// quoted beside `part`, which stays offered.
+func TestCompletionOffersAKeywordBesideANameSpellingIt(t *testing.T) {
+	t.Parallel()
+	src := "package P {\n\tpart def 'part';\n\tpart def Plain;\n\t\n}\n"
+	cut := strings.Index(src, "\t\n") + 1
+	ws := model.NewWorkspace()
+	s := NewServer(ws)
+	name := uri.File("/tmp/completion.sysml").FsPath()
+	ws.Open(name, []byte(src), 1)
+	list, err := completions(t, s, context.Background(), &protocol.CompletionParams{
+		TextDocumentPositionParams: protocol.TextDocumentPositionParams{
+			TextDocument: protocol.TextDocumentIdentifier{URI: uri.File(name)},
+			Position:     offsetToPosition([]byte(src), cut),
+		},
+	})
+	if err != nil || list == nil {
+		t.Fatalf("Completion = %v, %v", list, err)
+	}
+	var keyword, named int
+	for _, item := range list.Items {
+		if item.Label != "part" {
+			continue
+		}
+		switch inserted, _ := item.InsertText.Get(); {
+		case item.Kind == protocol.CompletionItemKindKeyword && inserted == "":
+			keyword++
+		case inserted == "'part'":
+			named++
+		default:
+			t.Errorf("part is offered as %v inserting %q", item.Kind, inserted)
+		}
+	}
+	if keyword != 1 || named != 1 {
+		t.Errorf("part is offered %d times as the keyword and %d as the name, want once each", keyword, named)
 	}
 }

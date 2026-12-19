@@ -7,6 +7,7 @@ package workspace
 import (
 	"fmt"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 
@@ -31,8 +32,10 @@ type Finding struct {
 	// loaded from the library path) rather than one of the workspace's own,
 	// whose text the workspace does not hold.
 	Library bool
-	// Used is the document whose declarations references resolve to.
+	// Used is the document whose declarations references resolve to, or would but for Replaced.
 	Used string
+	// Replaced reports that a loaded package of each name replaces both copies, so neither is read.
+	Replaced bool
 	// Packages are the duplicated library packages, sorted.
 	Packages   []string
 	Diagnostic diag.Diagnostic
@@ -43,6 +46,7 @@ type duplicate struct {
 	name     string
 	used     *symbols.Symbol
 	shadowed []*symbols.Symbol // the declarations references do not reach, by document
+	replaced bool              // a loaded package of the name replaces these copies: none is read
 }
 
 // DuplicateLibraries reports the library packages the index holds more than one
@@ -53,49 +57,94 @@ type duplicate struct {
 // are grouped by the pair of trees the copies lie in, so two copies of the whole
 // standard library are one warning, not one per file.
 func DuplicateLibraries(idx *symbols.Index) []Finding {
-	// Nearly every library package is declared once, so only the first
-	// declaration of a name is kept until a second is met.
-	first := map[string]*symbols.Symbol{}
-	byName := map[string][]*symbols.Symbol{}
-	var order []string
+	return duplicateLibraries(idx, nil, nil)
+}
+
+// duplicateLibraries is DuplicateLibraries with the displaced library documents left out and
+// each document of standsFor read as a library document, which is what it stands in for.
+func duplicateLibraries(idx *symbols.Index, displaced map[string]bool, standsFor map[string]string) []Finding {
+	byName, order := repeatedLibraryPackages(idx, displaced, standsFor)
+	var dups []duplicate
+	for _, name := range order {
+		library, loaded := apartFromReplaced(idx, name, byName[name], standsFor)
+		for i, syms := range [][]*symbols.Symbol{library, loaded} {
+			if len(syms) < 2 {
+				continue
+			}
+			if d := duplicateOf(idx, name, syms, i == 0 && loaded != nil); len(d.shadowed) > 0 {
+				dups = append(dups, d)
+			}
+		}
+	}
+	return group(idx, dups)
+}
+
+// repeatedLibraryPackages gathers the declarations of each root library package name declared
+// more than once, and the names in the order their second declaration is met.
+func repeatedLibraryPackages(idx *symbols.Index, displaced map[string]bool, standsFor map[string]string) (map[string][]*symbols.Symbol, []string) {
+	repeated := repeatedPackages{first: map[string]*symbols.Symbol{}, byName: map[string][]*symbols.Symbol{}}
 	for _, doc := range idx.Documents() {
 		root := idx.DocumentRoot(doc)
-		if root == nil {
+		if root == nil || displaced[doc] {
 			continue
 		}
-		library := idx.IsLibraryDocument(doc)
+		library := idx.IsLibraryDocument(doc) || standsFor[doc] != ""
 		root.ForEachMember(func(sym *symbols.Symbol) bool {
-			if !sym.Named() || sym.Kind != symbols.SymbolPackage || !(library || symbols.IsLibraryPackage(sym)) {
-				return true
-			}
-			if before, seen := first[sym.Name]; !seen {
-				first[sym.Name] = sym
-			} else if syms := byName[sym.Name]; syms == nil {
-				order = append(order, sym.Name)
-				byName[sym.Name] = []*symbols.Symbol{before, sym}
-			} else {
-				byName[sym.Name] = append(syms, sym)
+			if sym.Named() && sym.Kind == symbols.SymbolPackage && (library || symbols.IsLibraryPackage(sym)) {
+				repeated.note(sym)
 			}
 			return true
 		})
 	}
-	var dups []duplicate
-	for _, name := range order {
-		syms := byName[name]
-		used := usedDeclaration(idx, name, syms)
-		d := duplicate{name: name, used: used}
-		seen := map[string]bool{used.DocName: true}
-		for _, sym := range syms {
-			if !seen[sym.DocName] {
-				seen[sym.DocName] = true
-				d.shadowed = append(d.shadowed, sym)
-			}
-		}
-		if len(d.shadowed) > 0 {
-			dups = append(dups, d)
+	return repeated.byName, repeated.order
+}
+
+// repeatedPackages keeps the declarations of each package name declared more than once. Nearly
+// every library package is declared once, so only the first declaration of a name is kept until
+// a second is met.
+type repeatedPackages struct {
+	first  map[string]*symbols.Symbol
+	byName map[string][]*symbols.Symbol
+	order  []string
+}
+
+func (r *repeatedPackages) note(sym *symbols.Symbol) {
+	if before, seen := r.first[sym.Name]; !seen {
+		r.first[sym.Name] = sym
+	} else if syms := r.byName[sym.Name]; syms == nil {
+		r.order = append(r.order, sym.Name)
+		r.byName[sym.Name] = []*symbols.Symbol{before, sym}
+	} else {
+		r.byName[sym.Name] = append(syms, sym)
+	}
+}
+
+// duplicateOf is the duplication the declarations syms of name make: the one used, and one
+// shadowed declaration for each other document declaring it.
+func duplicateOf(idx *symbols.Index, name string, syms []*symbols.Symbol, replaced bool) duplicate {
+	used := usedDeclaration(idx, name, syms)
+	d := duplicate{name: name, used: used, replaced: replaced}
+	seen := map[string]bool{used.DocName: true}
+	for _, sym := range syms {
+		if !seen[sym.DocName] {
+			seen[sym.DocName] = true
+			d.shadowed = append(d.shadowed, sym)
 		}
 	}
-	return group(idx, dups)
+	return d
+}
+
+// apartFromReplaced splits the library's declarations of name from the loaded ones where a loaded
+// document declares the root too: the replacement is the notice's to report, each side's copies are not.
+func apartFromReplaced(idx *symbols.Index, name string, syms []*symbols.Symbol, standsFor map[string]string) (library, loadedOnes []*symbols.Symbol) {
+	bundled := func(sym *symbols.Symbol) bool {
+		return idx.IsLibraryDocument(sym.DocName) && !idx.LibraryDocumentOf(sym.DocName).StandIn && standsFor[sym.DocName] == ""
+	}
+	loaded := func(sym *symbols.Symbol) bool { return !bundled(sym) }
+	if !slices.ContainsFunc(idx.LookupQualified(name), loaded) {
+		return syms, nil
+	}
+	return slices.DeleteFunc(slices.Clone(syms), loaded), slices.DeleteFunc(slices.Clone(syms), bundled)
 }
 
 // usedDeclaration is the declaration of name a qualified reference resolves to:
@@ -114,7 +163,10 @@ func usedDeclaration(idx *symbols.Index, name string, syms []*symbols.Symbol) *s
 
 // treePair names the two trees a duplication lies in: what is left of each
 // document's path once the path the copies share is stripped.
-type treePair struct{ used, shadowed string }
+type treePair struct {
+	used, shadowed string
+	replaced       bool // the copies a loaded package replaces are a finding of their own
+}
 
 // grouped is one finding in the making: the duplicated packages of one tree pair.
 type grouped struct {
@@ -131,6 +183,7 @@ func group(idx *symbols.Index, dups []duplicate) []Finding {
 	for _, d := range dups {
 		for _, sh := range d.shadowed {
 			pair := treesOf(d.used.DocName, sh.DocName)
+			pair.replaced = d.replaced
 			g := groups[pair]
 			if g == nil {
 				g = &grouped{pair: pair, used: d.used.DocName, shadowed: sh}
@@ -162,6 +215,7 @@ func group(idx *symbols.Index, dups []duplicate) []Finding {
 			Document: g.shadowed.DocName,
 			Library:  idx.IsLibraryDocument(g.shadowed.DocName),
 			Used:     g.used,
+			Replaced: pair.replaced,
 			Packages: g.names,
 			Diagnostic: diag.Diagnostic{
 				Severity: diag.SeverityWarning,
@@ -192,8 +246,16 @@ func treesOf(used, shadowed string) treePair {
 }
 
 // message words the finding: what is declared twice, where both copies lie and
-// which one references resolve to.
+// which one references resolve to, or that a loaded package replaces both.
 func message(g *grouped) string {
+	if g.pair.replaced {
+		if len(g.names) == 1 {
+			return fmt.Sprintf("library package %s is declared both here and in %s; a loaded package %s replaces both, and neither is read",
+				g.names[0], g.used, g.names[0])
+		}
+		return fmt.Sprintf("%s declared both under %s and under %s; loaded packages of those names replace them, and neither copy is read",
+			packagesPhrase(g.names), treeName(g.pair.shadowed), treeName(g.pair.used))
+	}
 	if len(g.names) == 1 {
 		return fmt.Sprintf("library package %s is declared both here and in %s; references resolve to the declaration in %s, and this one is unused",
 			g.names[0], g.used, g.used)

@@ -19,7 +19,7 @@ func TestLibraryReferencesDoNotEncodeTheCandidateTwice(t *testing.T) {
 	if len(p.Diagnostics) != 0 {
 		t.Fatalf("fixture does not parse: %v", p.Diagnostics)
 	}
-	bare, err := encodeDocument(file, root, "", IDQualifiedName)
+	bare, err := encodeDocument(file, root, "", IDQualifiedName, false)
 	if err != nil {
 		t.Fatal(err)
 	}

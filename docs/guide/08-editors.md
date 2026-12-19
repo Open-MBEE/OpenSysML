@@ -87,6 +87,18 @@ type each comes from. Both reach the running server with no restart, as `sysml.h
 and `sysml.hoverInheritedMembers` ([LSP extensions](../reference/lsp.md#hover-member-summary-settings)),
 which another editor sets directly. Notebook cells show the same summary.
 
+### Lints
+
+The extension's `opensysml.lints.enabled` setting lists the opt-in
+[lints](../reference/diagnostics.md#lints) to report, among them the six
+[model hygiene lints](../reference/diagnostics.md#model-hygiene-lints-in-detail), and
+`opensysml.lints.disabled` the lints to leave out. Both reach the running server with no
+restart, as `sysml.enabledLints` and `sysml.disabledLints`
+([LSP extensions](../reference/lsp.md)), which another editor sets directly. With
+`missing-doc`, `naming-convention`, `empty-enum` or `unit-precedence` enabled, the light bulb on
+a finding offers its quick fix: a documentation stub, a rename across the workspace, a
+placeholder enumerated value, or the parentheses that measure a whole result in its unit.
+
 ### Working inside a package-manager project
 
 A workspace folder that is a project — a directory holding a `.project.json`, as a SysML v2
@@ -131,8 +143,11 @@ REPL's `%render` command prints, as an SVG canvas of its own, and redraws as you
   until <kbd>Esc</kbd> or a click on empty canvas. The toolbar's **Relations** list names the
   relationship kinds the diagram draws, with a count of each (and, while a node is selected, how
   many are at it), and hides or shows each kind for that panel alone; the setting
-  `opensysml.diagram.hideRelations` lists the kinds every panel starts with hidden. None of this
-  touches the model or the exports.
+  `opensysml.diagram.hideRelations` lists the kinds every panel starts with hidden. A member drawn
+  inside its owner's box has no edge to the owner, since the nesting already shows the membership,
+  and the list does not count one; such a member that is referential, of a kind that could be
+  composite, is headed `«ref part»`, and its multiplicity follows its name when multiplicities are
+  shown. None of this touches the model or the exports.
 - **Behavior while editing.** A keystroke that leaves the model unparseable dims the last valid
   diagram and reports the error in the status line beneath it; the panel is never blanked.
   Anything the rendering could not represent is listed below the diagram. A rendering with
@@ -153,24 +168,37 @@ REPL's `%render` command prints, as an SVG canvas of its own, and redraws as you
   burst of editing has settled. The panel draws its own SVG, so nothing is fetched from the
   network.
 
-The model is the only thing edited, and new elements are written in the text: the panel
-creates nothing. A node's right-click menu (**Go to declaration**, **Rename…**, **Move to…**,
-**Delete…**) and a drag on the canvas each become a source-preserving edit of the `.sysml`
-file, applied to the editor's buffer like typed text, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it
-and the diagram redraws from what the file now says.
+A model can be begun and grown from the diagram. Right-click a node to add to it: the menu
+names the few kinds most often declared in a node of its kind (**Add part…**, **Add port…**,
+**Add attribute…**, **Add item…** on a part), **Add other…** searches every kind the
+node may hold, and **Connect to…** joins it to another node. Right-click the empty canvas, or
+press **Add…** in the toolbar, to add beside what is drawn; a document that declares nothing
+yet shows the same choices as buttons where the drawing would be. Whatever is offered is what
+the diagram's kind and the element can hold, so a state diagram offers states and transitions
+and an interconnection diagram parts, ports and connections.
+
+The model is the only thing edited. Those additions, the rest of a node's right-click menu
+(**Go to declaration**, **Rename…**, **Move to…**, **Delete…**) and a drag on the canvas each
+become a source-preserving edit of the `.sysml` file, applied to the editor's buffer like
+typed text, so <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it and the diagram redraws from what the
+file now says.
 
 Where a diagram's boxes go is the model's decision when it states one: a view whose body places
 its elements with the bundled `DiagramLayout` library (`metadata Layout about engine { x = 120;
 y = 80; }`, and `Route` for an edge's waypoints) is drawn exactly so, and a node the model does
-not place is laid out in layers under its owner by the ELK layered algorithm, its edges
-running orthogonally around the boxes (a rendering of more than 600 nodes falls back to a
-square grid). The toolbar's **Auto layout** button lays the whole diagram out that way for the
+not place is laid out in layers under its owner by Graphviz, the layout the orthogonal `dot` form
+and an unplaced `drawio` export are placed with, its edges routed at right angles around the boxes by the panel's bundled
+libavoid router. That needs Graphviz's `dot` on the language server's `PATH` (or named by
+`OPENSYSML_DOT`); without it, and in the browser, the ELK layered algorithm lays the nodes out
+and routes the edges instead. A view's stated direction is followed; otherwise an
+interconnection and a case diagram run left to right and the rest top to bottom. A rendering of
+more than 600 nodes falls back to a square grid. The toolbar's **Auto layout** button lays the whole diagram out that way for the
 panel alone, the model's `Layout` and `Route` annotations set aside until the next rendering or
 **Reset to model**; nothing is written unless you then drag a node, which writes that node's
 `Layout` as a drag always does. Dragging a node writes that annotation — into
 the view's body when a view is drawn, into the element's own when the document is drawn
 directly — as one edit when the pointer is released; dragging the handle on an edge bends it
-through a `Route` waypoint. An edge at a node the model places, which ELK's route no longer
+through a `Route` waypoint. An edge at a node the model places, which an ELK route no longer
 fits, is routed at right angles around the other boxes — out of every container except the
 ones its ends lie inside — by the panel's bundled libavoid router once the node is dropped,
 and drawn straight until the router has loaded, while it is dragged, or when the router finds
@@ -180,7 +208,7 @@ The geometry is on every node and edge the server sends (`x`, `y`,
 `width`, `height`, `route`) and in the Mermaid the REPL and the document pipeline write as
 `%% layout:` comments, so other clients can honor it; see
 [Diagram layout annotations](../project/diagram-layout-annotations.md). A drag applies to the
-tree, interconnection, state and action diagrams, which read the annotations back.
+tree, interconnection, state, action and case diagrams, which read the annotations back.
 
 The `opensysml.diagram.routing` setting decides whose routes the edges follow. Under `model`,
 the default, a stated `Route` is drawn through its waypoints exactly as above, so a diagonal
@@ -211,7 +239,8 @@ the drawn view in a form you pick from a list: Mermaid (`.mmd`) with the model's
 `// layout:` header naming the engine that keeps them, PlantUML (`.puml`) in the Pilot
 visualizer's style, D2 (`.d2`) in the same look, a diagrams.net file (`.drawio`) that draw.io desktop,
 the diagrams.net editor and the VS Code draw.io extension open — stated positions kept, an unplaced view
-on a grid for *Arrange › Layout* or `drawio --normalize --layout elkLayered` to arrange —, Markdown (`.md`), comma-separated (`.csv`) or tab-separated (`.tsv`) values
+laid out in layers by Graphviz where its `dot` is found and otherwise on a grid for *Arrange › Layout* or
+`drawio --normalize --layout '[{"layout":"elkLayered"}]'` to arrange —, Markdown (`.md`), comma-separated (`.csv`) or tab-separated (`.tsv`) values
 for a table, or the text form (`.txt`). The list is the
 one the connected server advertises, so it matches what that server writes; the pick is sent
 as the request's `form`, the server writes that form, and the save dialog opens on the matching
@@ -240,13 +269,21 @@ navigation continues from one library file to the next (from `Occurrences.kerml`
 say). The editor is read-only and the server refuses an edit to it — the library is what the
 server validates the model against, and changing it would change what every diagnostic means.
 
+In Emacs, `M-.` on a library name (and a reference found in the library) opens a read-only
+buffer of the bundled text on the declaring line, under lsp-mode and Eglot alike. That buffer
+is not a document of the server's, so navigation does not continue from inside it.
+
 A workspace that holds the library twice — a `sysml.library` copy under the folder beside the
 bundled one, or an `OPENSYSML_LIBRARY_PATH` tree with two copies — gets the
 [`library-declared-twice`](../reference/diagnostics.md#library-declared-twice) warning once, on
 the first file of the copy references do not resolve to, naming both locations and the one in
 use. A copy of one library file beside the bundled library stands in for the bundled file and is
 not a duplication; two such copies are, as is a user `library package` declared by two files. The
-same warning reaches `sysml -validate`, the prompt, gRPC/Connect validation and the MCP server.
+copy that stands in, like any loaded root package under a library package's name, is the one every
+name and query resolves to, and gets the
+[`library-replaced`](../reference/diagnostics.md#library-replaced) notice, which says whether its
+text is identical to the library file's. The
+same warning and notice reach `sysml -validate`, the prompt, gRPC/Connect validation and the MCP server.
 
 Other clients get the locations too, but need to know how to show the file behind the URI: the
 server serves its text through the `opensysml/stdlibContent` request, and a client registers a
@@ -281,8 +318,8 @@ and the constant a value evaluates to from the model alone (<kbd>Ctrl</kbd>+<kbd
 
 #### Importing a layout from draw.io
 
-`SysML: Import layout from draw.io…` (beside *Export Diagram* in the title bar's `…` menu and the
-right-click menu) reads a `.drawio` file that *Export Diagram* wrote and you edited in draw.io
+`SysML: Import from draw.io…` (beside *Export Diagram* in the title bar's `…` menu and the
+right-click menu), asked for the *Layout*, reads a `.drawio` file that *Export Diagram* wrote and you edited in draw.io
 desktop, the diagrams.net editor or the VS Code draw.io extension, and writes what you moved,
 resized, collapsed, re-routed or recoloured — and a changed page size, a moved or retyped note, a
 picture pointed at another image file — back into the model as `DiagramLayout` metadata in the
@@ -291,18 +328,59 @@ port or edge whose text you retyped with only its name changed renames the eleme
 reference to it. Cells that name no element, elements the rendering no longer has and cells you
 deleted are reported, not created or deleted, as are a label edited beyond its name, a name that
 is not valid or already taken, an emptied note and a picture given embedded data or a file outside
-the view's directory. The same import is
+the view's directory. The `opensysml.diagram.importInto` setting says where the metadata goes:
+`view`, the default, writes it in the view's body, so it holds in that view alone; `elements`
+writes it beside the elements, so it holds in every view — inline on a declaration, and in the
+body of the definition inheriting a member for one drawn there. An element the view's body
+already places, routes or colours keeps being drawn by that statement, so its edit rewrites the
+statement in the view. The same import is
 `sysml model.sysml -import-diagram view.drawio -dry-run` on the command line, which prints the
-planned edits and a diff first.
+planned edits and a diff first; `%import-diagram view.drawio dry-run` at the REPL prompt and in a
+Jupyter cell, and the `ImportDiagram` call of `sysml-grpc` that every client library wraps. Each
+takes `structure` (`-import-structure` on the command line) to let the file author the model too.
+
+#### Starting a model from a draw.io drawing
+
+Asked for *Model and layout* instead, `SysML: Import from draw.io…` is that authoring import: a shape labelled `«part» engine` or `part def Engine` becomes a declaration,
+owned by the shape it is drawn inside, a line between two shapes a `connection` (or the kind its
+label states, as `«interface» fuel`), and an element whose cells you deleted from an exported file
+is deleted. Nothing is written straight away: each file the import would change opens as a diff
+against what it would become, and one prompt applies the whole import or discards it. The file can be one *Export Diagram* wrote,
+or one drawn in draw.io from scratch. A drawing from scratch records no view, so it is drawn into
+the document's one drawable view, or the one you pick among several, and deletes nothing; into an
+empty document the import also writes a package you name and a `structure` view exposing
+everything in it (the file and its tab are not touched until you apply the import), so a new `.sysml` file and a sketch are enough to start.
+The package is suggested from the file's name, quoted when that is a reserved word (`'part'` for `part.sysml`), and the file has to be
+a `.sysml` file saved once first: an untitled buffer has no file for the server to import into, and an empty `.kerml` file is refused, since a view is SysML notation. Leaving the view pick or the name prompt with Escape
+imports nothing. A page of cells copied out of one exported view still records that view and is read as an export of it; cells copied
+from several views are refused. On the command line the
+same is `sysml model.sysml -import-diagram sketch.drawio -import-structure -view Rover::structure -dry-run`.
+
+The kind need not be typed. [`editors/drawio/OpenSysML.xml`](../../editors/drawio/OpenSysML.xml) is a
+draw.io shape library (also printed by `sysml -drawio-library`): open it with *File > Open Library*
+and it lists the declarations (`part def`, `part`, `port`, `item`, `action`, `state`, `requirement`, …)
+and the lines (`connection`, `interface`, `flow`, `binding`, `allocation`, `succession`, `transition`),
+each drawn as *Export Diagram* draws its kind. A shape dragged from it is stamped with its kind, so the
+import declares it under whatever name its label is retyped to — `Wheel` alone is enough — and a line
+from it declares its kind between the two shapes it joins. A port is dropped inside the part that owns
+it, a state inside its state definition. The whole label is the name: `Front Wheel` declares
+`part def 'Front Wheel'`, one name written in quotes. A label that states a kind of its own, as
+`«item» cargo` or with leading keywords as `item cargo`, is still taken at its word; the keywords of
+KerML count too, so `class Wheel` asks for a class. Only keywords that declare an element state a kind:
+`inverse kinematics` and `end stop` are names. A label that writes more than a name
+(`engine : Engine`, `engine redefines base`) and a shape whose label is emptied are reported, not
+imported: a type, multiplicity, relationship or value is written in the model. A shape drawn inside
+one that is not imported is reported with it, not declared one level up.
 
 ## Emacs
 
 The Emacs package in [editors/emacs](../../editors/emacs) has three parts, each
 usable without the next: `sysml-mode` and `kerml-mode` (highlighting, indentation,
-comments, imenu; Emacs 29.1+), `sysml-lsp` (an
-[lsp-mode](https://emacs-lsp.github.io/lsp-mode/) client for `sysml-lsp`), and
-`sysml-diagram` (a buffer showing a view of the model). It is loaded from the
-checkout rather than installed from MELPA:
+comments, imenu; Emacs 29.1+), a client for `sysml-lsp` — `sysml-lsp` through
+[lsp-mode](https://emacs-lsp.github.io/lsp-mode/) or `sysml-eglot` through
+[Eglot](https://github.com/joaotavora/eglot) 1.20+ — and `sysml-diagram` (a buffer
+showing a view of the model, through either client). It is loaded from the
+checkout rather than installed from MELPA; with lsp-mode:
 
 ```elisp
 (use-package sysml-mode
@@ -318,12 +396,20 @@ checkout rather than installed from MELPA:
 
 (use-package sysml-diagram
   :load-path "~/src/OpenSysML/editors/emacs"
-  :after sysml-lsp
   :bind (:map sysml-base-mode-map ("C-c C-v" . sysml-diagram-show)))
 ```
 
-The server is found as the VS Code extension finds it: `sysml-lsp-server-path`,
-then `bin/sysml-lsp` in the project root, then `sysml-lsp` on `exec-path`.
+With Eglot, `sysml-eglot` takes the place of the `sysml-lsp` block, hooking
+`eglot-ensure` instead of `lsp-deferred`; `editors/emacs/README.md` shows it.
+
+Under either client the server is found as the VS Code extension finds it:
+`sysml-lsp-server-path`, then `bin/sysml-lsp` in the project root, then
+`sysml-lsp` on `exec-path`. Emacs asks once per checkout before it runs the
+`sysml-lsp` or `sysml` built in that checkout's `bin/`, and saves the answer in
+`sysml-project-builds-file`, a file of its own beside your init file, not your
+Custom file. List a root in `sysml-project-builds` to decide yourself; that
+stands before a saved answer, and is checked again at every server start. A
+server you name in `sysml-lsp-server-path` is never asked about.
 
 - **Highlighting** colours each keyword group — declarations, behaviour,
   modifiers, relationships, word operators — with its own customizable face, plus
@@ -335,7 +421,11 @@ then `bin/sysml-lsp` in the project root, then `sysml-lsp` on `exec-path`.
   the statement above.
 - **Strict conformance** is `sysml-lsp-strict-conformance`, sent as
   `sysml.strictConformance`; setting it republishes every open document's
-  diagnostics without a restart.
+  diagnostics without a restart. Under Eglot it is `(:sysml (:strictConformance t))`
+  in `eglot-workspace-configuration`, sent again by
+  `M-x eglot-signal-didChangeConfiguration`. The code lenses are lsp-mode's only;
+  under Eglot, `M-x sysml-eglot-run-element` runs or evaluates the element at
+  point as a Run or Evaluate lens does.
 - **`M-x sysml-diagram-show`** is the counterpart of [the diagram
   panel](#the-diagram-panel): the same renderings, drawn as a tree of elements
   with their edges and what could not be represented. `RET` on an element visits
@@ -481,6 +571,11 @@ same way, so its imports of sibling files resolve rather than being reported unr
 - ✅ Standard library documents, as the custom `opensysml/stdlibContent` request,
   announced as `experimental: { openSysmlStdlibContent: true }` — what opens a
   `sysml-stdlib:` location, documented in [LSP extensions](../reference/lsp.md)
+- ✅ Refactorings (`textDocument/codeAction`, kinds `refactor.extract`, `refactor.inline` and
+  `source.fixAll`): *Extract into a definition* on a usage, *Inline into the usage it defines*
+  on a definition, and one action applying every fix that needs no choosing, which an editor
+  can run on save; see [LSP extensions](../reference/lsp.md#refactorings-and-fix-all-code-actions).
+  The language server built for a browser has the fix-all only, for now
 - ✅ Code actions (`textDocument/codeAction`): quick fixes for the spelling of an
   unresolved name, importing the namespace that declares it, inserting a missing
   semicolon the parser located exactly; and the `refactor.rewrite` actions on a
@@ -523,6 +618,14 @@ same way, so its imports of sibling files resolve rather than being reported unr
   is a package-level `10.0`). A value that reads an instance's feature gets no hint, since
   the model alone does not fix it. Only the declarations in the requested range are read, so
   the hints cost nothing until an editor asks for them
+- ✅ Folding ranges (`textDocument/foldingRange`): every `{ }` body, every `/* */` comment and
+  `//* */` note, each run of `//` notes on adjacent lines of their own, and each run of
+  consecutive `import` statements (kind `imports`; comments and notes are kind `comment`),
+  where it spans more than one line. They are read from the tokens, so a file that does not
+  parse still folds: an unclosed body has no fold and an unopened `}` is ignored. A client that
+  declares `lineFoldingOnly` gets line numbers alone, a body ending on the line above its `}`
+  so the brace stays visible; a client's `rangeLimit` is honoured by dropping the most deeply
+  nested folds first
 
 **Not implemented:** semantic token deltas (`semanticTokens/full/delta`; the server keeps no
 previous result to diff against, so clients re-request the full set). A client that requests

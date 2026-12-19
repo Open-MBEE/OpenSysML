@@ -12,6 +12,7 @@
 stable	action-executor-demo.sysml
 stable	analysis-demo/lander.sysml
 stable	analysis-results-demo/lander-results.sysml
+stable	charging-interlock-design/station.sysml
 stable	combined-behavioral-demo.sysml
 stable	data-import-demo/rover.sysml
 stable	disposal-robot-demo/robot.sysml
@@ -21,8 +22,12 @@ stable	external-tool-demo/thermal.sysml
 stable	general-views-demo/use-cases.sysml
 stable	general-views-demo/vehicle.sysml
 stable	gridview-relationship-matrix.sysml
+stable	hdbk1009-demo/hdbk1009-demo.sysml
 stable	mosa-demo/mosa-demo.sysml
+stable	nasa-std-7009-demo/nasa-std-7009-demo.sysml
+stable	npr7120-demo/npr7120-demo.sysml
 stable	npr7123-demo/npr7123-demo.sysml
+stable	npr7150-demo/npr7150-demo.sysml
 stable	oosem-demo/oosem-demo.sysml
 stable	orthogonal-regions-demo.sysml
 stable	parser_features_demo_action_semantics.sysml
@@ -266,6 +271,14 @@ stable	qvts/observatory/observatory.sysml
 stable	qvts/observatory/result.sysml
 stable	qvts/queries.sysml
 stable	rdf-interop-demo.sysml
+stable	refinery-flare-relief/behavior.sysml
+stable	refinery-flare-relief/components.sysml
+stable	refinery-flare-relief/requirements.sysml
+stable	refinery-flare-relief/sequence.sysml
+stable	refinery-flare-relief/system.sysml
+stable	refinery-flare-relief/types.sysml
+stable	refinery-flare-relief/use-cases.sysml
+stable	refinery-flare-relief/views.sysml
 stable	relay-probe-demo/mission.sysml
 stable	repl-behavioral-demo.sysml
 stable	run-timeline/run-timeline.sysml
@@ -281,10 +294,12 @@ stable	self-model/behavior.sysml
 stable	self-model/document.sysml
 stable	self-model/execution.sysml
 stable	self-model/identity.sysml
+stable	self-model/layers.sysml
 stable	self-model/pipeline.sysml
 stable	self-model/quality.sysml
 stable	self-model/queries.sysml
 stable	self-model/surfaces.sysml
+stable	self-model/units.sysml
 stable	self-model/views.sysml
 stable	semantic-layer/demo.sysml
 stable	solver-demo.sysml
@@ -713,7 +728,7 @@ stable	spec-examples/sysml/8.4.13.6/4.sysml
 stable	spec-examples/sysml/8.4.13.6/5.sysml
 stable	spec-examples/sysml/8.4.13.6/6.sysml
 stable	spec-examples/sysml/8.4.13.6/7.sysml
-refused:syntax	spec-examples/sysml/8.4.13.6/8.sysml
+stable	spec-examples/sysml/8.4.13.6/8.sysml
 stable	spec-examples/sysml/8.4.13.7/1.sysml
 stable	spec-examples/sysml/8.4.13.7/2.sysml
 stable	spec-examples/sysml/8.4.13.8/1.sysml

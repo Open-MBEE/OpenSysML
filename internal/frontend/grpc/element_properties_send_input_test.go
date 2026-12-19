@@ -34,6 +34,7 @@ func answeredElements(t *testing.T, r *elementPropertiesReader, id, property str
 // Type::input is every in or inout feature of the type (KerML 8.3.3.1.10): a send action's payload and
 // sender parameters, then the receiver it inherits, not the argument expressions valuing them.
 func TestGetElementPropertiesListsASendActionsInputParameters(t *testing.T) {
+	t.Parallel()
 	// Sig declares no feature for the argument, which the reader answers over all the same.
 	r := parseForElementPropertiesWithErrors(t, `package P {
 		attribute def Sig;
@@ -45,7 +46,8 @@ func TestGetElementPropertiesListsASendActionsInputParameters(t *testing.T) {
 		}
 	}`)
 	parameters := answeredElements(t, r, "P__T__sendRef", "parameter")
-	if want := []string{"P__T__sendRef___400:ReferenceUsage", "P__T__sendRef___401:ReferenceUsage"}; !slices.Equal(parameters, want) {
+	// Each is named by the SendAction parameter it redefines (SysML 8.4.12.4), and keeps its positional id.
+	if want := []string{"P::T::sendRef::payload", "P::T::sendRef::sender"}; !slices.Equal(parameters, want) {
 		t.Fatalf("parameter = %v, want %v", parameters, want)
 	}
 	for _, parameter := range []string{"P__T__sendRef___400", "P__T__sendRef___401"} {

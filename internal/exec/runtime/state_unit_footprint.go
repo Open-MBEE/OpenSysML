@@ -32,7 +32,7 @@ func (e *StateExecutor) behaviorsFootprint(behaviors []lower.StateBehavior) lowe
 func (e *StateExecutor) exitFootprint(states []*ast.StateNode) lower.Footprint {
 	var fp lower.Footprint
 	for _, state := range states {
-		if behaviors := e.graph.Behaviors[state]; behaviors != nil {
+		if behaviors := e.graph.BehaviorsOf(e.stateID(state)); behaviors != nil {
 			fp = unionFootprints(fp, e.behaviorsFootprint(behaviors.Exit))
 		}
 	}
@@ -41,7 +41,7 @@ func (e *StateExecutor) exitFootprint(states []*ast.StateNode) lower.Footprint {
 
 // enterFootprint is what entering state and starting what it does touches.
 func (e *StateExecutor) enterFootprint(state *ast.StateNode) lower.Footprint {
-	behaviors := e.graph.Behaviors[state]
+	behaviors := e.graph.BehaviorsOf(e.stateID(state))
 	if behaviors == nil {
 		return lower.Footprint{}
 	}
@@ -62,7 +62,7 @@ func (e *StateExecutor) regionEntryFootprint(entry *regionEntry) lower.Footprint
 	for regions = append(regions, e.regionDecl(entry.region)); len(regions) > 0; {
 		region := regions[len(regions)-1]
 		regions = regions[:len(regions)-1]
-		if owner := e.graph.RegionState[region]; owner != nil {
+		if owner := e.regionState(region); owner != nil {
 			fp = unionFootprints(fp, e.enterFootprint(owner))
 		}
 		for _, start := range e.graph.StartOf(region) {
@@ -75,9 +75,9 @@ func (e *StateExecutor) regionEntryFootprint(entry *regionEntry) lower.Footprint
 				for _, start := range e.graph.StartOf(v) {
 					fp = unionFootprints(fp, e.behaviorsFootprint(start.Effect))
 				}
-				regions = append(regions, e.graph.CompositeStates[v]...)
+				regions = append(regions, e.regionsOf(v)...)
 			case *ast.PseudostateNode:
-				for _, trans := range e.graph.Transitions[v] {
+				for _, trans := range e.transitionsFrom(v) {
 					fp = unionFootprints(fp, transitions[trans])
 				}
 			}
@@ -124,7 +124,7 @@ func (e *StateExecutor) eventFootprint(event Event) lower.Footprint {
 				continue
 			}
 			seen[state] = true
-			for _, trans := range e.graph.Transitions[state] {
+			for _, trans := range e.transitionsFrom(state) {
 				matches, err := e.matchesEvent(trans, &event)
 				if err != nil {
 					return unknownFootprint()

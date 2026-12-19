@@ -1,9 +1,11 @@
 package export
 
 import (
+	"cmp"
 	"fmt"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -17,6 +19,22 @@ import (
 // the qualified names of the declaring member and of the element referenced.
 type nameKey struct {
 	member, target string
+}
+
+// firstUnreadReference is the wanted reference no occurrence was read for, the first in
+// member then target order, so that the one reported does not vary between runs.
+func firstUnreadReference(wanted map[nameKey]wantedReference, occurrences map[nameKey][]resolve.Reference) (nameKey, bool) {
+	var first nameKey
+	found := false
+	for key := range wanted {
+		if _, read := occurrences[key]; read {
+			continue
+		}
+		if !found || key.member < first.member || key.member == first.member && key.target < first.target {
+			first, found = key, true
+		}
+	}
+	return first, found
 }
 
 // nameChoices is the spelling chosen for each reference and chain segment: one
@@ -98,8 +116,9 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 	file, root, ok := readNotation(name, text)
 	if !ok {
 		return nil, false, &UnsupportedError{
-			What: "the references the graph links",
-			Note: "the notation written for them does not parse, so no spelling can be checked to reach its element\n" + string(text),
+			What:     "the references the graph links",
+			Note:     "the notation written for them does not parse, so no spelling can be checked to reach its element\n" + string(text),
+			unparsed: true,
 		}
 	}
 	e, err := newEncoder(file, root, library, IDQualifiedName)
@@ -232,14 +251,12 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 			}
 		}
 	}
-	for key := range want.references {
-		if _, ok := occurrences[key]; !ok {
-			// A reference written but never read back cannot be checked to reach
-			// its element, so it is not spelled by guess.
-			return nil, false, &UnsupportedError{
-				What: fmt.Sprintf("the reference to %s from %s", key.target, key.member),
-				Note: "the notation written for it does not read back as a reference, so the spelling cannot be checked",
-			}
+	if key, unread := firstUnreadReference(want.references, occurrences); unread {
+		// A reference written but never read back cannot be checked to reach
+		// its element, so it is not spelled by guess.
+		return nil, false, &UnsupportedError{
+			What: fmt.Sprintf("the reference to %s from %s", key.target, key.member),
+			Note: "the notation written for it does not read back as a reference, so the spelling cannot be checked",
 		}
 	}
 	chosen := map[*ast.QualifiedName]string{}
@@ -291,18 +308,47 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 		for _, operand := range e.operandKeys(read) {
 			as.operand = operand
 			if _, ok := writtenAs[as]; ok {
-				segments[as] = append(segments[as], read)
+				segments[as] = append(segments[as], ref)
 				break
 			}
 		}
 	}
-	for as, refs := range segments {
+	unsettled := map[*ast.QualifiedName]bool{}
+	// A segment reads from the segments before it, so the nearer the root the sooner it is spelled.
+	for _, as := range slices.SortedFunc(maps.Keys(segments), func(a, b segmentKey) int {
+		return cmp.Or(cmp.Compare(chainDepth(segments[a][0].Chain), chainDepth(segments[b][0].Chain)),
+			cmp.Compare(a.member, b.member), cmp.Compare(a.operand, b.operand), cmp.Compare(a.name, b.name))
+	}) {
+		refs := slices.Clone(segments[as])
+		// Segments written alike for several elements are told apart only once respelled, so what
+		// is read after them waits for the next rendering.
+		if slices.ContainsFunc(refs, func(ref resolve.Reference) bool { return readsAfter(ref.Chain.Operand, unsettled) }) {
+			for _, ref := range refs {
+				unsettled[ref.QN] = true
+			}
+			changed = true
+			continue
+		}
+		if len(writtenAs[as]) > 1 {
+			for _, ref := range refs {
+				unsettled[ref.QN] = true
+			}
+		}
+		for i, ref := range refs {
+			refs[i].Chain = respelled(ref.Chain, chosen)
+			refs[i].QN = refs[i].Chain.Member
+		}
 		for _, key := range writtenAs[as] {
 			segmentChanged, err := e.chooseSegment(key, as.name, refs, previous, names.segments)
 			if err != nil {
 				return nil, false, err
 			}
 			changed = changed || segmentChanged
+			if spelling, ok := names.segments[key]; ok && len(writtenAs[as]) == 1 {
+				for _, ref := range segments[as] {
+					chosen[ref.QN] = spelling
+				}
+			}
 		}
 	}
 	return names, changed, nil
@@ -330,6 +376,10 @@ func addParserAlias(aliases map[string]string, parsed, identity string) {
 // declaration itself, or the one whose expression body declares that declaration.
 func (e *encoder) memberOf(ref resolve.Reference) string {
 	if ref.Within != nil {
+		// A named node's statement is keyed as the node, inside a body as outside one.
+		if member := e.triggerMembers[ref.Within]; member != "" {
+			return member
+		}
 		return e.names.FQN[ref.Within]
 	}
 	if member := e.triggerMembers[ref.Member]; member != "" {
@@ -348,6 +398,9 @@ func (e *encoder) memberOf(ref resolve.Reference) string {
 
 func (e *encoder) memberOfCandidates(ref resolve.Reference) [][]string {
 	if ref.Within != nil {
+		if member := e.triggerMembers[ref.Within]; member != "" {
+			return [][]string{{member}}
+		}
 		return [][]string{e.memberNameCandidates(ref.Within)}
 	}
 	if member := e.triggerMembers[ref.Member]; member != "" {
@@ -378,12 +431,15 @@ func writtenKeys(references map[nameKey]wantedReference) map[nameKey]nameKey {
 	written := map[nameKey]nameKey{}
 	shared := map[nameKey]bool{}
 	for key, ref := range references {
-		as := nameKey{member: key.member, target: ref.written}
-		if _, dup := written[as]; dup {
-			shared[as] = true
-			continue
+		// A spelling through an anonymous member reads back with that member's place quoted.
+		for _, spelling := range slices.Compact([]string{ref.written, mappingQualifiedNameFromSpec(ref.written)}) {
+			as := nameKey{member: key.member, target: spelling}
+			if _, dup := written[as]; dup {
+				shared[as] = true
+				continue
+			}
+			written[as] = key
 		}
-		written[as] = key
 	}
 	for as := range shared {
 		delete(written, as)
@@ -535,6 +591,10 @@ const maxSkippedQualifiers = 8
 func segmentSpellings(name, target string) []string {
 	spellings := []string{name}
 	parts := naming.Segments(target)
+	if last := len(parts) - 1; last >= 0 && naming.PositionalSegment(parts[last]) {
+		// An unnamed element is named through its namespaces by the name it answers to (`f::payload`).
+		parts = append(slices.Clone(parts[:last]), naming.Segment(name))
+	}
 	for _, spelling := range qualifications(parts) {
 		if spelling != name {
 			spellings = append(spellings, spelling)
@@ -585,7 +645,35 @@ func (e *encoder) operandKeys(ref resolve.Reference) []string {
 // reads is the element a reference reads as where it is written.
 func (e *encoder) reads(ref resolve.Reference) (ast.Node, string, bool) {
 	sym, ok := e.res.ProbeReference(ref)
+	if fqn, implied := e.impliedMemberKey(sym, ok); implied {
+		return sym.Decl, fqn, true
+	}
 	return e.linkedElement(ref.QN, sym, ok)
+}
+
+// impliedMemberKey names the feature its owner's notation implies (a flow's end, a transition's
+// link) as the owner's member of the name it answers to, which is how a rendering notes it.
+func (e *encoder) impliedMemberKey(sym *symbols.Symbol, ok bool) (string, bool) {
+	if !ok || sym == nil || sym.Named() {
+		return "", false
+	}
+	var owner ast.Node
+	if implied, ok := symbols.ImpliedDeclOf(sym); ok {
+		if _, end := symbols.ImpliedFlowEndIndex(sym); !end {
+			return "", false
+		}
+		owner = implied.Of
+	} else if sym.Expr != nil && sym.Expr.Owner != nil && (sym.Expr.Role == symbols.ExpressionTransitionLink ||
+		sym.Expr.Role == symbols.ExpressionTransitionLinkParameter && sym.Expr.Index == 0) {
+		owner = sym.Expr.Owner.Decl
+	}
+	in := e.declaringEncoderOf(owner)
+	if in == nil {
+		return "", false
+	}
+	name := e.ids.model.EffectiveNameOf(sym)
+	fqn, declared := in.names.FQN[owner]
+	return fqn + "::" + naming.Segment(name), declared && name != ""
 }
 
 // respelled is chain with its root written as chosen, on fresh nodes so the
@@ -598,10 +686,33 @@ func respelled(chain *ast.FeatureChainExpr, chosen map[*ast.QualifiedName]string
 	return &ast.FeatureChainExpr{Operand: operand, Member: spelledName(qualifiedText(chain.Member))}
 }
 
+// readsAfter reports whether the operand node is read through a segment in segments.
+func readsAfter(node ast.Node, segments map[*ast.QualifiedName]bool) bool {
+	switch n := node.(type) {
+	case *ast.FeatureChainExpr:
+		return segments[n.Member] || readsAfter(n.Operand, segments)
+	case *ast.IndexExpr:
+		return readsAfter(n.Operand, segments)
+	}
+	return false
+}
+
+// chainDepth is how many segments chain's last one is read after.
+func chainDepth(chain *ast.FeatureChainExpr) int {
+	depth := 1
+	for inner, ok := chain.Operand.(*ast.FeatureChainExpr); ok; inner, ok = inner.Operand.(*ast.FeatureChainExpr) {
+		depth++
+	}
+	return depth
+}
+
 func respelledOperand(node ast.Node, chosen map[*ast.QualifiedName]string) (ast.Node, bool) {
 	switch n := node.(type) {
 	case *ast.FeatureChainExpr:
 		inner := respelled(n, chosen)
+		if spelling, ok := chosen[n.Member]; ok {
+			return &ast.FeatureChainExpr{Operand: inner.Operand, Member: spelledName(spelling)}, true
+		}
 		return inner, inner != n
 	case *ast.IndexExpr:
 		operand, changed := respelledOperand(n.Operand, chosen)

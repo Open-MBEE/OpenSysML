@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -273,6 +274,34 @@ func TestAssignmentReferentWithoutOccurrenceOwnerFails(t *testing.T) {
 		got := assignmentReferentFindings(t, src, warm)
 		if len(got) != 1 || got[0].Span.Offset != strings.Index(src, "fixed := null") {
 			t.Fatalf("warm=%v: got %v, want the package-owned referent diagnostic", warm, got)
+		}
+	}
+}
+
+// A name is resolved among the memberships a namespace inherits, those of its kind's
+// base included, before the namespace around it is asked (KerML 8.2.3.5.3, 8.2.3.5.4):
+// in a state, `accepted` is StatePerformance::accepted and not the attribute further
+// out, and the assignment is reported rather than silently rebound, as the pilot does.
+func TestAssignmentToANameAStateInheritsIsReported(t *testing.T) {
+	const shape = `package ImplicitShape {
+	private import ScalarValues::Integer;
+	part def X {
+		attribute %[1]s : Integer;
+		exhibit state duty {
+			state working {
+				entry action count { assign %[1]s := %[1]s + 1; }
+			}
+		}
+	}
+}`
+	for _, warm := range []bool{false, true} {
+		src := fmt.Sprintf(shape, "accepted")
+		got := assignmentReferentFindings(t, src, warm)
+		if len(got) != 1 || got[0].Message != msgAssignmentReferentTimeVarying || got[0].Span.Offset != strings.Index(src, "accepted :=") {
+			t.Errorf("warm=%v: got %v, want the referent reported as not time varying", warm, got)
+		}
+		if got := w9cLibraryDiags(t, fmt.Sprintf(shape, "tally"), warm); len(got) != 0 {
+			t.Errorf("warm=%v: a name no state inherits is reported: %v", warm, got)
 		}
 	}
 }

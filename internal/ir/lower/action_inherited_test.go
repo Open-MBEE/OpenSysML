@@ -27,7 +27,7 @@ func TestToActionGraphInheritedActionNode(t *testing.T) {
 	if inherited == nil {
 		t.Fatal("inherited action node was not collected")
 	}
-	if edges := graph.Edges[graph.Initial]; len(edges) != 1 || edges[0].Target != inherited {
+	if edges := graph.at(graph.DeclOf(graph.initial)).edges; len(edges) != 1 || edges[0].Target != inherited {
 		t.Fatalf("initial edges = %v, want one edge to inherited a", edges)
 	}
 }
@@ -57,7 +57,7 @@ func TestToActionGraphRedefinedInheritedActionNodeBodyBindings(t *testing.T) {
 		t.Fatal("redefined inherited action node was not collected")
 	}
 	var bFeatures []Feature
-	for _, feature := range graph.Features[add] {
+	for _, feature := range graph.at(add).features {
 		if feature.Name == "b" {
 			bFeatures = append(bFeatures, feature)
 		}
@@ -96,7 +96,7 @@ func TestToActionGraphInheritsTerminateUsageBodyFlow(t *testing.T) {
 	if namedNode(graph, "stop") != stop {
 		t.Fatalf("stop node = %p, want inherited terminate usage %p", namedNode(graph, "stop"), stop)
 	}
-	body := graph.Bodies[stop]
+	body := graph.at(stop).body
 	if len(body) != 2 {
 		t.Fatalf("stop body has %d statements, want stated flow and terminate effect", len(body))
 	}
@@ -136,10 +136,10 @@ func TestToActionGraphInheritsCaseAsCaseStep(t *testing.T) {
 	if namedNode(graph, "nested") != nested {
 		t.Fatalf("nested node = %p, want inherited case %p", namedNode(graph, "nested"), nested)
 	}
-	if scope := graph.Scopes[nested]; scope == nil || scope.Node() != nested {
+	if scope := graph.at(nested).scope; scope == nil || scope.Node() != nested {
 		t.Fatalf("inherited case scope = %v, want its declaring case scope", scope)
 	}
-	if _, owns := graph.Subflows[nested]; owns {
+	if _, owns := flowSubflows(graph)[nested]; owns {
 		t.Fatal("inherited case has an action subflow; its body belongs to case lowering")
 	}
 }
@@ -179,7 +179,7 @@ func TestToActionGraphInheritsAssertionOrderedByIntermediateGeneral(t *testing.T
 		t.Fatalf("check node = %p, want inherited assertion %p", got, assertion)
 	}
 	count := 0
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if node == assertion {
 			count++
 		}
@@ -203,7 +203,7 @@ func TestToActionGraphQualifiedInheritedActionNode(t *testing.T) {
 	if inherited == nil {
 		t.Fatal("qualified inherited action node was not collected")
 	}
-	if edges := graph.Edges[graph.Initial]; len(edges) != 1 || edges[0].Target != inherited {
+	if edges := graph.at(graph.DeclOf(graph.initial)).edges; len(edges) != 1 || edges[0].Target != inherited {
 		t.Fatalf("initial edges = %v, want one edge to qualified inherited a", edges)
 	}
 }
@@ -245,7 +245,7 @@ func TestToActionGraphDoesNotAdoptInheritedInitialOrFinal(t *testing.T) {
 	for _, node := range base.Members {
 		switch n := unwrapMembership(node).(type) {
 		case *ast.InitialNode, *ast.FinalNode:
-			for _, graphNode := range graph.Nodes {
+			for _, graphNode := range graph.decls() {
 				if graphNode == n {
 					t.Fatalf("inherited %T became a node of the derived graph", n)
 				}
@@ -255,8 +255,8 @@ func TestToActionGraphDoesNotAdoptInheritedInitialOrFinal(t *testing.T) {
 			}
 		}
 	}
-	if _, ok := graph.Initial.(*ast.InitialNode); !ok {
-		t.Fatalf("derived initial = %T, want synthesized initial", graph.Initial)
+	if _, ok := graph.DeclOf(graph.initial).(*ast.InitialNode); !ok {
+		t.Fatalf("derived initial = %T, want synthesized initial", graph.DeclOf(graph.initial))
 	}
 }
 
@@ -271,8 +271,8 @@ func TestToActionGraphInheritedActionNodeCycleTerminates(t *testing.T) {
 	if !errors.Is(err, ErrCyclicSpecialization) {
 		t.Fatalf("ToActionGraph error = %v, want ErrCyclicSpecialization", err)
 	}
-	if graph != nil && (graph.ID == nil || len(graph.Origins) != len(graph.Nodes)+1) {
-		t.Errorf("graph returned with the error has no ids: ID %v, %d origins for %d nodes", graph.ID, len(graph.Origins), len(graph.Nodes))
+	if graph != nil && (graph.ids == nil || len(graph.Origins) != len(graph.decls())+1) {
+		t.Errorf("graph returned with the error has no ids: ID %v, %d origins for %d nodes", graph.ids, len(graph.Origins), len(graph.decls()))
 	}
 }
 
@@ -334,7 +334,7 @@ func actionMember(t *testing.T, root *ast.RootNamespace, action, member string) 
 }
 
 func namedNode(graph *ActionGraph, name string) ast.Node {
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if nodeAnswersTo(node, name) {
 			return node
 		}
@@ -354,7 +354,7 @@ func TestToActionGraphInheritedActionContentAndMultiplicity(t *testing.T) {
 		t.Fatal("Keep graph has no action node answering to a")
 	}
 	var count int
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if nodeAnswersTo(node, "a") {
 			count++
 		}
@@ -367,7 +367,7 @@ func TestToActionGraphInheritedActionContentAndMultiplicity(t *testing.T) {
 		t.Fatal("Base has no action node a")
 	}
 	var inheritedEdge ast.Node
-	for _, edges := range graph.Edges {
+	for _, edges := range flowEdges(graph) {
 		for _, edge := range edges {
 			if edge.Target == replacement && edge.Decl != nil && graph.declaredIn[edge.Decl] == base.Scope {
 				inheritedEdge = edge.Decl
@@ -413,8 +413,8 @@ func TestToActionGraphInheritedActionContentAndMultiplicity(t *testing.T) {
 	}
 	narrowStep := namedNode(narrowGraph, "a")
 	multiplicity, scope = narrowGraph.StepMultiplicity(narrowStep, model)
-	if multiplicity == nil || scope != narrowGraph.Scopes[narrowStep] {
-		t.Fatalf("Narrow::a multiplicity = %v in %p, want its own node scope %p", multiplicity, scope, narrowGraph.Scopes[narrowStep])
+	if multiplicity == nil || scope != narrowGraph.at(narrowStep).scope {
+		t.Fatalf("Narrow::a multiplicity = %v in %p, want its own node scope %p", multiplicity, scope, narrowGraph.at(narrowStep).scope)
 	}
 	if got, err := narrowGraph.StepCount(narrowStep, model); err != nil || got != 2 {
 		t.Fatalf("Narrow::a StepCount = %d, %v; want 2", got, err)
@@ -434,7 +434,7 @@ func TestToActionGraphInheritsPerformStatements(t *testing.T) {
 	}
 	base := actionDefinition(t, root, "Base")
 	baseScope := scope.Parent().ChildFor(base)
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		usage, ok := node.(*ast.Usage)
 		if !ok || !IsPerformedActionUsage(usage) {
 			continue
@@ -466,18 +466,18 @@ func TestToActionGraphInheritedFlowStartsAlongsideUnorderedLocalNode(t *testing.
 		t.Fatalf("lower P3: %v", err)
 	}
 	StartFlow(graph)
-	if graph.Initial == nil || getNodeName(graph.Initial) != "start" {
-		t.Fatalf("P3 initial = %v, want the inherited start marker", graph.Initial)
+	if graph.DeclOf(graph.initial) == nil || getNodeName(graph.DeclOf(graph.initial)) != "start" {
+		t.Fatalf("P3 initial = %v, want the inherited start marker", graph.DeclOf(graph.initial))
 	}
 	a, b := namedNode(graph, "a"), namedNode(graph, "b")
 	if a == nil || b == nil {
 		t.Fatalf("P3 nodes: inherited a = %v, local b = %v", a, b)
 	}
-	if edges := graph.Edges[graph.Initial]; len(edges) != 1 || edges[0].Target != a {
+	if edges := graph.at(graph.DeclOf(graph.initial)).edges; len(edges) != 1 || edges[0].Target != a {
 		t.Fatalf("inherited start edges = %v, want one edge to a", edges)
 	}
-	if len(graph.Concurrent) != 1 || graph.Concurrent[0] != b {
-		t.Fatalf("concurrent starts = %d, want only local b", len(graph.Concurrent))
+	if len(graph.declsOf(graph.concurrent)) != 1 || graph.declsOf(graph.concurrent)[0] != b {
+		t.Fatalf("concurrent starts = %d, want only local b", len(graph.declsOf(graph.concurrent)))
 	}
 }
 
@@ -508,16 +508,16 @@ func TestToActionGraphInheritsGatedSuccessionFlow(t *testing.T) {
 		t.Fatal("S graph has no inherited action a")
 	}
 	var flow *ObjectFlow
-	for i := range graph.DataFlows[a] {
-		if graph.DataFlows[a][i].Name == "f" {
-			flow = &graph.DataFlows[a][i]
+	for i := range graph.at(a).flows {
+		if graph.at(a).flows[i].Name == "f" {
+			flow = &graph.at(a).flows[i]
 			break
 		}
 	}
 	if flow == nil || flow.Kind != FlowSuccession || flow.Gate == nil {
 		t.Fatalf("inherited succession flow = %+v, want gated succession flow f", flow)
 	}
-	for _, edge := range graph.Edges[a] {
+	for _, edge := range graph.at(a).edges {
 		if edge.Carries && edge.Decl == flow.Decl {
 			if edge.Guard == nil || edge.Gate != flow.Gate {
 				t.Fatalf("carrying edge = %+v, want the inherited gate and guard", edge)
@@ -552,21 +552,21 @@ func TestToActionGraphOwnFlowConnectsInheritedActionNodes(t *testing.T) {
 	if a == nil || b == nil {
 		t.Fatalf("inherited action nodes: a = %v, b = %v", a, b)
 	}
-	if edges := graph.Edges[graph.Initial]; len(edges) != 1 || edges[0].Target != a {
+	if edges := graph.at(graph.DeclOf(graph.initial)).edges; len(edges) != 1 || edges[0].Target != a {
 		t.Fatalf("initial edges = %v, want one edge to a", edges)
 	}
-	if edges := graph.Edges[a]; len(edges) != 1 || edges[0].Target != b {
+	if edges := graph.at(a).edges; len(edges) != 1 || edges[0].Target != b {
 		t.Fatalf("a edges = %v, want one edge to b", edges)
 	}
 	done := namedNode(graph, "done")
-	if edges := graph.Edges[b]; len(edges) != 1 || edges[0].Target != done {
+	if edges := graph.at(b).edges; len(edges) != 1 || edges[0].Target != done {
 		t.Fatalf("b edges = %v, want one edge to done", edges)
 	}
 	flowDecl := actionMember(t, root, "S", "f2")
 	var ownFlow *ObjectFlow
-	for i := range graph.DataFlows[a] {
-		if graph.DataFlows[a][i].Decl == flowDecl {
-			ownFlow = &graph.DataFlows[a][i]
+	for i := range graph.at(a).flows {
+		if graph.at(a).flows[i].Decl == flowDecl {
+			ownFlow = &graph.at(a).flows[i]
 			break
 		}
 	}
@@ -575,7 +575,7 @@ func TestToActionGraphOwnFlowConnectsInheritedActionNodes(t *testing.T) {
 	}
 	for _, inherited := range []ast.Node{a, b} {
 		count := 0
-		for _, node := range graph.Nodes {
+		for _, node := range graph.decls() {
 			if node == inherited {
 				count++
 			}
@@ -609,7 +609,7 @@ func TestToActionGraphKeepsDifferentlyGuardedInheritedSuccession(t *testing.T) {
 		t.Fatal("S graph is missing inherited action nodes a or b")
 	}
 	var edges []ActionEdge
-	for _, edge := range graph.Edges[a] {
+	for _, edge := range graph.at(a).edges {
 		if edge.Source == a && edge.Target == b {
 			edges = append(edges, edge)
 		}
@@ -643,7 +643,7 @@ func TestToActionGraphDeduplicatesRestatedUnguardedSuccession(t *testing.T) {
 		t.Fatal("S graph is missing action nodes a or b")
 	}
 	var edges int
-	for _, edge := range graph.Edges[a] {
+	for _, edge := range graph.at(a).edges {
 		if edge.Source == a && edge.Target == b {
 			edges++
 		}
@@ -674,7 +674,7 @@ func TestToActionGraphKeepsMultiplicityInheritedSuccession(t *testing.T) {
 		t.Fatal("S graph is missing inherited action nodes a or b")
 	}
 	var edges []ActionEdge
-	for _, edge := range graph.Edges[a] {
+	for _, edge := range graph.at(a).edges {
 		if edge.Source == a && edge.Target == b {
 			edges = append(edges, edge)
 		}
@@ -714,7 +714,7 @@ func TestToActionGraphDeduplicatesRestatedMultiplicitySuccession(t *testing.T) {
 		t.Fatal("S graph is missing action nodes a or b")
 	}
 	var edges int
-	for _, edge := range graph.Edges[a] {
+	for _, edge := range graph.at(a).edges {
 		if edge.Source == a && edge.Target == b {
 			edges++
 		}
@@ -745,7 +745,7 @@ func TestToActionGraphKeepsDifferingMultiplicityInheritedSuccession(t *testing.T
 		t.Fatal("S graph is missing action nodes a or b")
 	}
 	var edges int
-	for _, edge := range graph.Edges[a] {
+	for _, edge := range graph.at(a).edges {
 		if edge.Source == a && edge.Target == b {
 			edges++
 		}
@@ -784,8 +784,8 @@ func TestToActionGraphResolvesInheritedGateInDeclaringScope(t *testing.T) {
 	generalFlowDecl := actionMember(t, root, "G", "f")
 	specializedFlowDecl := actionMember(t, root, "S", "f")
 	var generalFlow, specializedFlow *ObjectFlow
-	for i := range graph.DataFlows[a] {
-		flow := &graph.DataFlows[a][i]
+	for i := range graph.at(a).flows {
+		flow := &graph.at(a).flows[i]
 		switch flow.Decl {
 		case generalFlowDecl:
 			generalFlow = flow
@@ -805,8 +805,8 @@ func TestToActionGraphResolvesInheritedGateInDeclaringScope(t *testing.T) {
 	}
 
 	var gatedEdge, ownEdge *ActionEdge
-	for i := range graph.Edges[a] {
-		edge := &graph.Edges[a][i]
+	for i := range graph.at(a).edges {
+		edge := &graph.at(a).edges[i]
 		switch edge.Decl {
 		case generalFlowDecl:
 			if edge.Carries {
@@ -867,7 +867,7 @@ func TestToActionGraphCompositeRedefinitionMergesInheritedContent(t *testing.T) 
 			if a == nil {
 				t.Fatal("Derived graph has no redefined action a")
 			}
-			subflow := graph.Subflows[a]
+			subflow := graph.at(a).subflow
 			if subflow == nil || subflow.Graph == nil {
 				t.Fatal("redefined action a has no composite subflow")
 			}
@@ -883,14 +883,14 @@ func TestToActionGraphCompositeRedefinitionMergesInheritedContent(t *testing.T) 
 				}
 				seen[current] = true
 				count := 0
-				for _, body := range current.Bodies {
+				for _, body := range flowBodies(current) {
 					for _, statement := range body {
 						if assign, ok := statement.(Assign); ok && assign.Target == "c" {
 							count++
 						}
 					}
 				}
-				for _, nested := range current.Subflows {
+				for _, nested := range flowSubflows(current) {
 					if nested != nil {
 						count += assignmentCount(nested.Graph)
 					}
@@ -925,22 +925,22 @@ func TestToActionGraphMergesBodyStatingTypedActionNode(t *testing.T) {
 	if !ok {
 		t.Fatalf("y node = %T, want *ast.Usage", namedNode(graph, "y"))
 	}
-	subflow := graph.Subflows[y]
+	subflow := graph.at(y).subflow
 	if subflow == nil || subflow.Graph == nil {
 		t.Fatalf("y subflow = %#v, want a merged typed graph", subflow)
 	}
-	if _, ok := graph.MergedTypedSubflows[y]; !ok {
+	if _, ok := graph.MergedTypeOf(graph.ids[y]); !ok {
 		t.Fatal("typed subflow was not marked as already merged")
 	}
 	a, b := namedNode(subflow.Graph, "a"), namedNode(subflow.Graph, "b")
 	if a == nil || b == nil {
 		t.Fatalf("typed subflow nodes: inherited a = %v, local b = %v", a, b)
 	}
-	if edges := subflow.Graph.Edges[subflow.Graph.Initial]; len(edges) != 1 || edges[0].Target != a {
+	if edges := subflow.Graph.at(subflow.Graph.DeclOf(subflow.Graph.initial)).edges; len(edges) != 1 || edges[0].Target != a {
 		t.Fatalf("typed start edges = %v, want one edge to inherited a", edges)
 	}
-	if len(subflow.Graph.Concurrent) != 1 || subflow.Graph.Concurrent[0] != b {
-		t.Fatalf("typed concurrent starts = %v, want local b", subflow.Graph.Concurrent)
+	if len(subflow.Graph.declsOf(subflow.Graph.concurrent)) != 1 || subflow.Graph.declsOf(subflow.Graph.concurrent)[0] != b {
+		t.Fatalf("typed concurrent starts = %v, want local b", subflow.Graph.declsOf(subflow.Graph.concurrent))
 	}
 }
 
@@ -970,8 +970,8 @@ func TestToActionGraphBodyStatingTypedNodeIncludesTypedPins(t *testing.T) {
 	if !ok {
 		t.Fatalf("scaled node = %T, want *ast.Usage", namedNode(graph, "scaled"))
 	}
-	features := make(map[string]Feature, len(graph.Features[node]))
-	for _, feature := range graph.Features[node] {
+	features := make(map[string]Feature, len(graph.at(node).features))
+	for _, feature := range graph.at(node).features {
 		features[feature.Name] = feature
 	}
 	for name, direction := range map[string]ast.FeatureDirection{
@@ -1009,7 +1009,7 @@ func TestToActionGraphTypedBodyPreservesInheritedPinBinding(t *testing.T) {
 	if !ok {
 		t.Fatalf("m node = %T, want *ast.Usage", namedNode(graph, "m"))
 	}
-	for _, feature := range graph.Features[node] {
+	for _, feature := range graph.at(node).features {
 		if feature.Name == "y" {
 			if !feature.Binding {
 				t.Fatal("inherited y pin is not a binding")
@@ -1068,7 +1068,7 @@ func TestToActionGraphPinOnlyTypedUsageKeepsInvocation(t *testing.T) {
 	if inherited := namedNode(graph, "a"); inherited != nil {
 		t.Fatalf("pin-only typed usage adopted type body node %v", inherited)
 	}
-	if _, merged := graph.MergedTypedSubflows[usage]; merged {
+	if _, merged := graph.MergedTypeOf(graph.ids[usage]); merged {
 		t.Fatal("pin-only typed usage with metadata was marked as a merged subflow")
 	}
 }
@@ -1091,10 +1091,10 @@ func TestToActionGraphFeatureOnlySelfTypedNodeKeepsInvocation(t *testing.T) {
 	if !ok {
 		t.Fatalf("x node = %T, want *ast.Usage", namedNode(graph, "x"))
 	}
-	if subflow := graph.Subflows[node]; subflow != nil {
+	if subflow := graph.at(node).subflow; subflow != nil {
 		t.Fatalf("x subflow = %#v, want no merged typed subflow", subflow)
 	}
-	if _, merged := graph.MergedTypedSubflows[node]; merged {
+	if _, merged := graph.MergedTypeOf(graph.ids[node]); merged {
 		t.Fatal("feature-only self-typed x was marked as a merged typed subflow")
 	}
 }
@@ -1104,11 +1104,11 @@ func TestToActionGraphFeatureOnlySelfTypedNodeKeepsInvocation(t *testing.T) {
 func unfoldedDeferred(t *testing.T, graph *ActionGraph, name string) *ActionGraph {
 	t.Helper()
 	node := namedNode(graph, name)
-	subflow := graph.Subflows[node]
+	subflow := graph.at(node).subflow
 	if subflow == nil || subflow.Deferred == nil || subflow.Graph != nil || subflow.Err != nil {
 		t.Fatalf("%s subflow = %#v, want a deferred typed subflow", name, subflow)
 	}
-	if _, merged := graph.MergedTypedSubflows[node]; !merged {
+	if _, merged := graph.MergedTypeOf(graph.ids[node]); !merged {
 		t.Fatalf("%s was not marked as a merged typed subflow", name)
 	}
 	unfolded, err := subflow.Unfold()
@@ -1119,7 +1119,7 @@ func unfoldedDeferred(t *testing.T, graph *ActionGraph, name string) *ActionGrap
 		t.Fatalf("second Unfold %s = %v, %v, want the memoized flow", name, again, err)
 	}
 	inner := namedNode(unfolded, name)
-	innerSubflow := unfolded.Subflows[inner]
+	innerSubflow := unfolded.at(inner).subflow
 	if innerSubflow == nil || innerSubflow.Deferred == nil {
 		t.Fatalf("inner %s subflow = %#v, want deferred", name, innerSubflow)
 	}
@@ -1168,11 +1168,11 @@ func TestToActionGraphBodyStatingTypedNodeMergesFiniteGeneral(t *testing.T) {
 		t.Fatalf("lower P: %v", err)
 	}
 	node := namedNode(graph, "x")
-	subflow := graph.Subflows[node]
+	subflow := graph.at(node).subflow
 	if subflow == nil || subflow.Graph == nil || subflow.Err != nil {
 		t.Fatalf("x subflow = %#v, want a successfully merged typed subflow", subflow)
 	}
-	if _, merged := graph.MergedTypedSubflows[node]; !merged {
+	if _, merged := graph.MergedTypeOf(graph.ids[node]); !merged {
 		t.Fatal("x was not marked as a merged typed subflow")
 	}
 }
@@ -1193,7 +1193,7 @@ func TestToActionGraphInheritedTypedBodyRecursionIsDeferred(t *testing.T) {
 		t.Fatalf("lower Base: %v", err)
 	}
 	outer := namedNode(graph, "x")
-	outerSubflow := graph.Subflows[outer]
+	outerSubflow := graph.at(outer).subflow
 	if outerSubflow == nil || outerSubflow.Graph == nil || outerSubflow.Err != nil {
 		t.Fatalf("outer x subflow = %#v, want P's graph", outerSubflow)
 	}
@@ -1221,12 +1221,12 @@ func TestToActionGraphExecutableMutuallyTypedNodesDeferRecursiveMerge(t *testing
 		t.Fatalf("lower A: %v", err)
 	}
 	y := namedNode(graph, "y")
-	subflow := graph.Subflows[y]
+	subflow := graph.at(y).subflow
 	if subflow == nil || subflow.Graph == nil {
 		t.Fatalf("y subflow = %#v, want B's graph", subflow)
 	}
 	z := namedNode(subflow.Graph, "z")
-	recursive := subflow.Graph.Subflows[z]
+	recursive := subflow.Graph.at(z).subflow
 	if recursive == nil || recursive.Deferred == nil {
 		t.Fatalf("z subflow = %#v, want deferred", recursive)
 	}
@@ -1234,7 +1234,7 @@ func TestToActionGraphExecutableMutuallyTypedNodesDeferRecursiveMerge(t *testing
 	if err != nil || unfolded == nil {
 		t.Fatalf("Unfold z = %v, %v, want A's flow", unfolded, err)
 	}
-	inner := unfolded.Subflows[namedNode(unfolded, "y")]
+	inner := unfolded.at(namedNode(unfolded, "y")).subflow
 	if inner == nil || inner.Deferred == nil {
 		t.Fatalf("inner y subflow = %#v, want deferred", inner)
 	}
@@ -1242,7 +1242,7 @@ func TestToActionGraphExecutableMutuallyTypedNodesDeferRecursiveMerge(t *testing
 	if err != nil || innerB == nil {
 		t.Fatalf("inner Unfold y = %v, %v, want B's flow", innerB, err)
 	}
-	innerZ := innerB.Subflows[namedNode(innerB, "z")]
+	innerZ := innerB.at(namedNode(innerB, "z")).subflow
 	if innerZ == nil || innerZ.Deferred == nil {
 		t.Fatalf("inner z subflow = %#v, want deferred", innerZ)
 	}
@@ -1281,7 +1281,7 @@ func TestToActionGraphTypedUsageOverridesMatchingInheritedSuccession(t *testing.
 		t.Fatalf("lower typed usage: %v", err)
 	}
 	var edges int
-	for _, outgoing := range graph.Edges {
+	for _, outgoing := range flowEdges(graph) {
 		edges += len(outgoing)
 	}
 	if edges != 1 {
@@ -1318,7 +1318,7 @@ func TestToActionGraphPreservesInheritedSuccessionMultiplicitiesWhenRestated(t *
 			}[test.name])
 			p, a := namedNode(graph, "p"), namedNode(graph, "a")
 			var edges []ActionEdge
-			for _, edge := range graph.Edges[p] {
+			for _, edge := range graph.at(p).edges {
 				if edge.Target == a {
 					edges = append(edges, edge)
 				}
@@ -1395,30 +1395,30 @@ func TestToActionGraphInheritedActionNodeFeaturesKeepDeclarationScope(t *testing
 	if !ok {
 		t.Fatal("Base::a not found")
 	}
-	performed, ok := graph.Performs[node]
+	performed, ok := graph.PerformedOf(graph.ids[node])
 	if !ok || performed.Target == nil || performed.Target.Text() != "Foo" || performed.Scope != base[0].Scope {
 		t.Fatalf("Derived::a performed type = %+v, want Foo from Base's scope", performed)
 	}
-	subflow := graph.Subflows[node]
+	subflow := graph.at(node).subflow
 	if subflow == nil || subflow.Graph == nil {
 		t.Fatal("Derived::a has no inherited accept subflow")
 	}
 	var acceptNode ast.Node
-	for _, candidate := range subflow.Graph.Nodes {
+	for _, candidate := range subflow.Graph.decls() {
 		usage, ok := candidate.(*ast.Usage)
 		if ok && acceptsMessage(usage) {
 			acceptNode = candidate
 			break
 		}
 	}
-	accept, ok := subflow.Graph.Accepts[acceptNode]
+	accept, ok := subflow.Graph.AcceptOf(subflow.Graph.ids[acceptNode])
 	if acceptNode == nil || !ok || accept.ParamName != "payload" ||
-		accept.Scope != subflow.Graph.Scopes[acceptNode] {
+		accept.Scope != subflow.Graph.at(acceptNode).scope {
 		t.Fatalf("Derived::a inherited accept = %+v on %v, want payload in the inherited accept node's scope",
 			accept, acceptNode)
 	}
 	var inheritedPin *ast.Usage
-	for _, feature := range graph.Features[node] {
+	for _, feature := range graph.at(node).features {
 		if feature.Name == "context" {
 			inheritedPin, _ = feature.Node.(*ast.Usage)
 			if feature.Scope == nil || feature.Scope.Node() == nil {
@@ -1454,7 +1454,7 @@ func TestToActionGraphInheritsTypingAcrossTwoRedefinitions(t *testing.T) {
 	if node == nil {
 		t.Fatal("Narrow graph has no action node answering to a")
 	}
-	performed, ok := graph.Performs[node]
+	performed, ok := graph.PerformedOf(graph.ids[node])
 	baseScope := scope.Parent().ChildFor(actionDefinition(t, root, "Base"))
 	if !ok || performed.Target == nil || performed.Target.Text() != "Foo" || performed.Scope != baseScope {
 		t.Fatalf("Narrow::a performed type = %s in %p, want Foo from Base's scope %p",
@@ -1565,7 +1565,7 @@ func TestToActionGraphInheritedPinConnections(t *testing.T) {
 		}
 	}
 
-	flows := graph.DataFlows[add]
+	flows := graph.at(add).flows
 	if len(flows) != 2 {
 		t.Fatalf("data flows out of add = %+v, want inherited flows to fin and idle", flows)
 	}
@@ -1631,7 +1631,7 @@ func TestToActionGraphInheritedPinConnectionsFollowDeclarationIdentity(t *testin
 	if len(graph.Bindings) != 0 {
 		t.Errorf("a base binding was lowered at a local node taking its node's name: %+v", graph.Bindings)
 	}
-	for source, flows := range graph.DataFlows {
+	for source, flows := range flowDataFlows(graph) {
 		t.Errorf("a base flow out of %s was lowered at local nodes taking its nodes' names: %+v", getNodeName(source), flows)
 	}
 
@@ -1647,7 +1647,7 @@ func TestToActionGraphInheritedPinConnectionsFollowDeclarationIdentity(t *testin
 	if len(graph.Bindings) != 1 || graph.Bindings[0].Node != inheritedAdd || graph.Bindings[0].Pin != "a" {
 		t.Errorf("HalfReplaced: bindings = %+v, want only x at add.a; a binding at src.n, whose src the action replaced, must not reach fin.n", graph.Bindings)
 	}
-	if flows := graph.DataFlows[inheritedAdd]; len(flows) != 1 || flows[0].Target != inheritedFin {
+	if flows := graph.at(inheritedAdd).flows; len(flows) != 1 || flows[0].Target != inheritedFin {
 		t.Errorf("HalfReplaced: data flows out of add = %+v, want one flow to the inherited fin", flows)
 	}
 
@@ -1670,7 +1670,7 @@ func TestToActionGraphInheritedPinConnectionsFollowDeclarationIdentity(t *testin
 			graph.Bindings[2].Node != src || graph.Bindings[2].OtherNode != fin {
 			t.Errorf("%s: bindings = %+v, want x at %s.a in Base's scope, then fin.n = src.n at both inherited ends", tc.action, graph.Bindings, tc.node)
 		}
-		flows := graph.DataFlows[redefining]
+		flows := graph.at(redefining).flows
 		if len(flows) != 1 || flows[0].Target != fin || flows[0].SourcePin != "sum" || flows[0].TargetPin != "n" {
 			t.Errorf("%s: data flows out of %s = %+v, want one flow to fin.n", tc.action, tc.node, flows)
 		}

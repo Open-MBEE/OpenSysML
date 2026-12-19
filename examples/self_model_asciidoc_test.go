@@ -1,6 +1,7 @@
 package examples
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -36,7 +37,7 @@ func readAsciiDocNote(t *testing.T) string {
 // the environment claims the PDF toolchain is installed, when absence is a failure.
 func requireAsciiDocConverter(t *testing.T) {
 	t.Helper()
-	_, err := markup.AsciiDoc{}.Parse("A probe.\n")
+	_, err := markup.AsciiDoc{}.Parse(context.Background(), "A probe.\n")
 	var tool *markup.ToolError
 	if errors.As(err, &tool) && tool.Missing {
 		if required := os.Getenv(pdfToolchainRequired); required != "" {

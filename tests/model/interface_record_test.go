@@ -91,7 +91,7 @@ func recordDifferential(t *testing.T, docs map[string][]byte) (recorded int) {
 		if err != nil {
 			t.Fatalf("%s: %v", target, err)
 		}
-		key := cache.InterfaceKey(target, docs[target], digest, diag.ConformanceDefault)
+		key := cache.InterfaceKey(target, docs[target], digest, diag.ConformanceDefault, libs.JudgedLints{})
 		if err := cache.StoreInterface(key, written); err != nil {
 			t.Fatalf("%s: %v", target, err)
 		}

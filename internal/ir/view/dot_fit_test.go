@@ -2,7 +2,6 @@ package view
 
 import (
 	"bytes"
-	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -451,7 +450,7 @@ func TestDOTCameoCompartmentFitsItsChrome(t *testing.T) {
 	if want := `label=<<b>OFF</b>>, margin=0`; !strings.Contains(source, want) {
 		t.Errorf("snug box's DOT lacks %q:\n%s", want, source)
 	}
-	dot := os.Getenv("OPENSYSML_DOT")
+	dot := hostDot
 	if dot == "" {
 		t.Skip("OPENSYSML_DOT not set")
 	}
@@ -497,7 +496,7 @@ func TestDOTFitsLinesAtTheFontsHeight(t *testing.T) {
 	if want := `margin=0, label=<<font point-size="8">&lt;html&gt;</font>>`; !strings.Contains(noted, want) {
 		t.Errorf("noted DOT lacks %q:\n%s", want, noted)
 	}
-	dot := os.Getenv("OPENSYSML_DOT")
+	dot := hostDot
 	if dot == "" {
 		t.Skip("OPENSYSML_DOT not set")
 	}
@@ -535,7 +534,7 @@ func TestDOTFittedLabelStartsFromTheStyledSize(t *testing.T) {
 	if w, _ := (labeller{skin: skinOf(StyleCameo)}).dotLabelExtent(loose); w != 20*14*dotBoldGlyphEm {
 		t.Errorf("styled extent width = %g, want %g", w, 20*14*dotBoldGlyphEm)
 	}
-	dot := os.Getenv("OPENSYSML_DOT")
+	dot := hostDot
 	if dot == "" {
 		t.Skip("OPENSYSML_DOT not set")
 	}
@@ -589,7 +588,7 @@ func TestDOTMeasuresWideGlyphsAnEm(t *testing.T) {
 	if want := `label=<<font point-size="8"><b>…</b></font>>, margin=0`; !strings.Contains(narrow, want) {
 		t.Errorf("narrow box's DOT lacks %q:\n%s", want, narrow)
 	}
-	dot := os.Getenv("OPENSYSML_DOT")
+	dot := hostDot
 	if dot == "" {
 		t.Skip("OPENSYSML_DOT not set")
 	}

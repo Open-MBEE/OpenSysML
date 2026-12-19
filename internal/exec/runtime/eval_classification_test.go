@@ -39,8 +39,9 @@ func constraintVerdict(t *testing.T, src, name string) (bool, error) {
 	return ctx.EvaluateConstraint(resolveSymbol(t, root, name), root)
 }
 
-// A classification with an explicit subject holds for the element the subject
-// names, in each form the annotation can be written in.
+// A classification with an explicit subject holds for the element the subject names, in
+// each form in which the element owns the annotation; one stated `about` it from elsewhere
+// is not among its metadata (KerML 8.3.4.8.15 MetadataAccessExpression::evaluate).
 func TestEvalClassificationOverNamedSubjects(t *testing.T) {
 	for _, tc := range []struct {
 		cond string
@@ -49,7 +50,7 @@ func TestEvalClassificationOverNamedSubjects(t *testing.T) {
 		{"Belt @ Safety", true},
 		{"seatBelt @ Safety", true},
 		{"airBag @ Safety", true},
-		{"radio @ Comfort", true},
+		{"radio @ Comfort", false},
 		{"radio @ Safety", false},
 		{"keylessEntry @ Safety", false},
 		{"SeatBeltKind @ Safety", false},
@@ -68,8 +69,8 @@ func TestEvalClassificationOverNamedSubjects(t *testing.T) {
 	}
 }
 
-// `@@` classifies the element's metadata as `@` does: an annotation stated about
-// it and its own metaclass both satisfy it, another metadata type does not.
+// `@@` classifies the element's metadata as `@` does: an annotation the element owns
+// and its own metaclass both satisfy it, another metadata type does not.
 func TestEvalClassificationMetaVersusAnnotation(t *testing.T) {
 	const src = `
 		metadata def Safety;

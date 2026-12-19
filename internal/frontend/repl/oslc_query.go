@@ -23,7 +23,7 @@ func (s *Session) Query(text string) ([]string, error) {
 	return lines, err
 }
 
-// QueryAsView is Query with the answer also written as a QVTS::QueryResult
+// QueryAsView is Query with the answer also written as a QVTSView::QueryResult
 // view, which a path or model error has too; empty when the run has no outcome.
 func (s *Session) QueryAsView(text string) (lines []string, view string, err error) {
 	defer s.enter()()
@@ -76,6 +76,8 @@ func (s *Session) query(text string) ([]string, string, error) {
 		}
 		bindings[querytranslate.SourceParameter] = values
 	}
+	context.Features = plan.Features
+	context.Builtins = plan.Builtins
 	result, err := queryexec.Execute(plan.Program, context, bindings, queryexec.Options{})
 	written := s.resultView(queryexec.DefaultResultViewName, text, context, result, err)
 	if err != nil {
@@ -188,7 +190,7 @@ func (m *replQueryModel) collectQuerySymbol(sym *symbols.Symbol, out *[]*symbols
 
 func (m *replQueryModel) Identity(sym *symbols.Symbol) string {
 	if identity := corequery.QualifiedIdentity(m.index, sym); identity != "" {
-		return naming.Declared(identity)
+		return naming.DeclaredNames(identity, symbols.NameChain(sym))
 	}
 	m.positionalNames()
 	return m.positional[sym]

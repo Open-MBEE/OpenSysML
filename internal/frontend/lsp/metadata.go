@@ -6,16 +6,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// isAnnotationBodyScope reports whether scope is the anonymous scope built for
-// the members of a `@A { ... }` annotation body.
-func isAnnotationBodyScope(scope *symbols.Scope) bool {
-	if scope == nil || !scope.BodyLocal() {
-		return false
-	}
-	_, ok := scope.Node().(*ast.PrefixMetadata)
-	return ok
-}
-
 // usageNameAt returns the usage declaration whose own name contains offset, or
 // nil when the cursor is elsewhere.
 func usageNameAt(scope *symbols.Scope, offset int) *symbols.Symbol {

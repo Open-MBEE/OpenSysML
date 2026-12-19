@@ -33,8 +33,8 @@ func TestAboutAnnotationsMustCoverEveryAnnotatedElement(t *testing.T) {
 			if !errors.As(err, &unsupported) {
 				t.Fatalf("want an UnsupportedError, got %v; notation:\n%s", err, out)
 			}
-			if !strings.Contains(err.Error(), rdf.Element+"P__B") {
-				t.Errorf("error %q should name the uncovered <%sP__B>", err, rdf.Element)
+			if !strings.Contains(err.Error(), "they state P::B,") {
+				t.Errorf("error %q should name the uncovered P::B", err)
 			}
 		})
 	}

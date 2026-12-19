@@ -1,0 +1,9 @@
+{
+	"type": "state",
+	"finalState": "done",
+	"stateVisits": ["init", "active", "done"],
+	"outputs": {
+		"counter": {"type": "Integer", "value": 8},
+		"other": {"type": "Integer", "value": 7}
+	}
+}

@@ -34,19 +34,16 @@ flowchart LR
 nested deeper than 1 level; not shown`"]
       direction LR
       n1_anchor[" "]
-      n2("`*«port»*
-**status**`")
+      n1.0["status"]
     end
-    subgraph n3 ["`*«part»* **controller**`"]
+    subgraph n2 ["`*«part»* **controller**`"]
       direction LR
-      n4("`*«port»*
-**cmd**`")
-      n5("`*«port»*
-**monitor**`")
+      n2.0["cmd"]
+      n2.1["monitor"]
     end
   end
-  n4 === n1_anchor
-  n5 === n2
+  n2.0 === n1_anchor
+  n2.1 === n1.0
   classDef anchor fill:none,stroke:none
   class n1_anchor anchor
   linkStyle 0 stroke-width:3px

@@ -22,6 +22,7 @@ func sysandFixture(t *testing.T) string {
 }
 
 func TestWorkspaceIndexesTheMembersOfAnInstalledArchive(t *testing.T) {
+	t.Parallel()
 	proj := sysandFixture(t)
 	s, fc := projectWorkspace(t, proj, nil)
 	archive := filepath.Join(proj, ".sysand", "lib", "mbse4u-sysmod_5.1.4"+project.ArchiveExt)
@@ -47,6 +48,7 @@ func TestWorkspaceIndexesTheMembersOfAnInstalledArchive(t *testing.T) {
 // A malformed archive under a library root is passed over; the projects
 // beside it are still indexed.
 func TestWorkspaceSkipsAMalformedArchiveUnderALibraryRoot(t *testing.T) {
+	t.Parallel()
 	proj, store := interchangeFixture(t)
 	broken := t.TempDir()
 	if err := os.WriteFile(filepath.Join(broken, "broken"+project.ArchiveExt), []byte("not a zip"), 0o600); err != nil {

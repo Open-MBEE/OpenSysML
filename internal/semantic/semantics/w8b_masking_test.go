@@ -113,7 +113,7 @@ func TestTransitiveMaskStopsAtSiblingEdge(t *testing.T) {
 	if reach := m.redefinitionReach(c); !reach[ab] || reach[aa] {
 		t.Fatalf("c's redefinitions reach %v, want {b}", reach)
 	}
-	if own := m.ownRedefinitions(b, nil); !own.direct[ab] || !own.masks(m, ab) || own.masks(m, aa) {
+	if own := m.ownRedefinitions(b, nil, false); !own.direct[ab] || !own.masks(m, ab) || own.masks(m, aa) {
 		t.Fatalf("B's own redefinitions = %+v, want b alone", own)
 	}
 }
@@ -124,7 +124,7 @@ func TestRedefinitionMaskFallsBackWhenClosureReachesOwner(t *testing.T) {
 	candidate := &symbols.Symbol{Name: "candidate", OwnerScope: owner.Scope}
 	owner.Scope.Define("candidate", candidate)
 	m.redefined[candidate] = []*symbols.Symbol{owner}
-	if own := m.ownRedefinitions(owner, nil); len(own.direct) != 0 || len(own.closure) != 0 {
+	if own := m.ownRedefinitions(owner, nil, false); len(own.direct) != 0 || len(own.closure) != 0 {
 		t.Fatalf("a type redefined by its own feature loses %+v, want nothing", own)
 	}
 	if mask := m.redefinitionMask(owner, true); len(mask) != 0 {

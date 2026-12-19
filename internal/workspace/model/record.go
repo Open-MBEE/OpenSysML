@@ -113,6 +113,8 @@ func (w *Workspace) interfaceRecordLocked(name string, doc *Document, src libs.S
 	}
 	rec.Digest = doc.digest
 	rec.Mode = w.analysis.Conformance
+	rec.UnusedDefinitions = w.analysis.UnusedDefinitions
+	rec.RedefinitionsOutsideInheritance = w.analysis.RedefinitionsOutsideInheritance
 	rec.Members = libs.TopMembers(doc.AST)
 	return rec, nil
 }
@@ -191,10 +193,17 @@ func (w *Workspace) OpenRecorded(rec *libs.InterfaceRecord, content []byte) erro
 }
 
 // recordAcceptedLocked reports whether rec answers this workspace's question:
-// ErrRecordMismatch when it was written under another conformance mode.
+// ErrRecordMismatch when it was written under another conformance mode, or
+// judged a lint judged only on request where the workspace does not, or the reverse.
 func (w *Workspace) recordAcceptedLocked(rec *libs.InterfaceRecord) error {
 	if rec.Mode != w.analysis.Conformance {
 		return fmt.Errorf("%w: %s was recorded under conformance mode %s, the workspace asks %s", ErrRecordMismatch, rec.Name, rec.Mode, w.analysis.Conformance)
+	}
+	if rec.UnusedDefinitions != w.analysis.UnusedDefinitions {
+		return fmt.Errorf("%w: %s was recorded with unused-definition judged=%t, the workspace asks %t", ErrRecordMismatch, rec.Name, rec.UnusedDefinitions, w.analysis.UnusedDefinitions)
+	}
+	if rec.RedefinitionsOutsideInheritance != w.analysis.RedefinitionsOutsideInheritance {
+		return fmt.Errorf("%w: %s was recorded with redefinition-outside-inheritance judged=%t, the workspace asks %t", ErrRecordMismatch, rec.Name, rec.RedefinitionsOutsideInheritance, w.analysis.RedefinitionsOutsideInheritance)
 	}
 	return nil
 }

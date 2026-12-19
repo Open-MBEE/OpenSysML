@@ -1,0 +1,11 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"number": {"type": "Integer", "value": 3},
+		"other": {"type": "Integer", "value": 2},
+		"third": {"type": "Integer", "value": 5},
+		"fourth": {"type": "Integer", "value": 4},
+		"fifth": {"type": "Integer", "value": 3}
+	}
+}

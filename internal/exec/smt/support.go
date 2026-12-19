@@ -151,6 +151,13 @@ func Analyze(graph *lower.ActionGraph, model *semantics.Model, k int) (*Flow, er
 		return nil, err
 	}
 	for _, fr := range f.Frames {
+		for _, own := range fr.Graph.OwnBindings {
+			if own.LinksNothing(model) {
+				continue
+			}
+			return nil, &UnsupportedError{Node: nodeLabel(initialOf(fr.Graph)), Construct: "binding of " + own.Ends[0],
+				Reason: "a binding connector between two features of the action is not encoded; the encoding does not carry the equality it holds"}
+		}
 		if len(fr.Graph.Bindings) > 0 {
 			return nil, &UnsupportedError{Node: nodeLabel(Node{Graph: fr.Graph, ID: fr.Graph.Bindings[0].NodeID}), Construct: "pin binding",
 				Reason: "a binding connector at a pin is not encoded; object flows are"}

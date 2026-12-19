@@ -30,6 +30,7 @@ var libraryUnitsReferences = []export.APIJSONLibraryReference{
 }
 
 func TestAPIJSONLibraryReferencesAndLegacyStubs(t *testing.T) {
+	t.Parallel()
 	graph, err := convert.SysMLToRDF("units.sysml", []byte(libraryUnitsModel))
 	if err != nil {
 		t.Fatal(err)
@@ -134,6 +135,7 @@ func TestAPIJSONLibraryReferencesAndLegacyStubs(t *testing.T) {
 // A malformed stub is refused wherever it would be written: every one with the inherited members,
 // and one the owned structure references without them.
 func TestAPIJSONLibraryStubRejectsIncompleteGraph(t *testing.T) {
+	t.Parallel()
 	for _, typeTriple := range []string{"", ` a <https://example.org/Wrong> ;`, ` a sysml:Class, sysml:Feature ;`} {
 		stub := `@prefix sysml: <` + rdf.SysML + `> . <urn:sysmlv2:element:L>` + typeTriple + ` sysml:isLibraryElement "true"^^<` + rdf.XSD + `boolean> .`
 		user := ` <urn:sysmlv2:element:P> a sysml:PartUsage ; sysml:elementId "P" ; sysml:type <urn:sysmlv2:element:L> .`
@@ -155,6 +157,7 @@ func TestAPIJSONLibraryStubRejectsIncompleteGraph(t *testing.T) {
 }
 
 func TestAPIJSONCompactLibraryTableIsLiteralMetadata(t *testing.T) {
+	t.Parallel()
 	graph, err := convert.SysMLToRDF("units.sysml", []byte(libraryUnitsModel))
 	if err != nil {
 		t.Fatal(err)
@@ -192,6 +195,7 @@ func TestAPIJSONCompactLibraryTableIsLiteralMetadata(t *testing.T) {
 }
 
 func TestAPIJSONCompactLibraryMetadataPreservesLiteralIDsAndNames(t *testing.T) {
+	t.Parallel()
 	data := []byte(`{"format":"api-json-compact/1","ids":["root","0"],"elementCount":1,"referenceKeys":["superclassifier","qualifiedName"],"elements":[{"@type":"Class","superclassifier":[1]}],"libraryReferences":[{"@id":"0","@type":"Class","qualifiedName":"0"}]}`)
 	graph, err := export.ReadAPIJSON(data)
 	if err != nil {
@@ -209,6 +213,7 @@ func TestAPIJSONCompactLibraryMetadataPreservesLiteralIDsAndNames(t *testing.T) 
 }
 
 func TestAPIJSONCompactLibraryMetadataRejectsElementConflicts(t *testing.T) {
+	t.Parallel()
 	for _, element := range []string{
 		`{"@type":"Class"}`,
 		`{"@type":"Feature","isLibraryElement":true,"qualifiedName":"L"}`,
@@ -222,6 +227,7 @@ func TestAPIJSONCompactLibraryMetadataRejectsElementConflicts(t *testing.T) {
 }
 
 func TestAPIJSONLibraryReferencesAcrossScopes(t *testing.T) {
+	t.Parallel()
 	const libraryID = "14c0aa22-5489-59b5-b438-ded26e83ba31"
 	graph := rdf.NewGraph()
 	root, library := rdf.ElementIRIForID("root"), rdf.ElementIRIForID(libraryID)
@@ -279,6 +285,7 @@ func TestAPIJSONLibraryReferencesAcrossScopes(t *testing.T) {
 }
 
 func TestAPIJSONUnnamedLibraryMembership(t *testing.T) {
+	t.Parallel()
 	graph, err := convert.SysMLToRDF("import.sysml", []byte(`package P { private import ScalarValues::Real; }`))
 	if err != nil {
 		t.Fatal(err)

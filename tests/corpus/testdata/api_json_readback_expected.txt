@@ -1,0 +1,919 @@
+# Read-back verdict for every model under examples/, as "<verdict>	<path>":
+# notation -> the API's JSON in the interchange form, which holds no sysx: key
+# (hop 1) -> notation -> the interchange form (hop 2). The reader has only what
+# the normative schema states, as it has for JSON another tool wrote.
+# Verdicts: stable (hop 2 is byte-identical), graph-diff (the model read back
+# states something else), unwritable (the reader refused hop 1), unparseable
+# (the notation it wrote no longer converts) and refused:<class> (notation ->
+# the interchange form refused).
+# This is a per-file ratchet, not a claim that any verdict is right;
+# see docs/project/rdf-corpus-roundtrip.md. Regenerate with:
+#   go test ./tests/corpus -run TestExamplesSweep -update-api-json-readback
+graph-diff	action-executor-demo.sysml
+unwritable	analysis-demo/lander.sysml
+unwritable	analysis-results-demo/lander-results.sysml
+unwritable	charging-interlock-design/station.sysml
+stable	combined-behavioral-demo.sysml
+unwritable	data-import-demo/rover.sysml
+unwritable	disposal-robot-demo/robot.sysml
+unwritable	disposal-team-demo/team.sysml
+unwritable	expressions-demo.sysml
+unwritable	external-tool-demo/thermal.sysml
+unwritable	general-views-demo/use-cases.sysml
+unwritable	general-views-demo/vehicle.sysml
+unwritable	gridview-relationship-matrix.sysml
+unwritable	hdbk1009-demo/hdbk1009-demo.sysml
+unwritable	mosa-demo/mosa-demo.sysml
+unwritable	nasa-std-7009-demo/nasa-std-7009-demo.sysml
+unwritable	npr7120-demo/npr7120-demo.sysml
+unwritable	npr7123-demo/npr7123-demo.sysml
+unwritable	npr7150-demo/npr7150-demo.sysml
+unwritable	oosem-demo/oosem-demo.sysml
+stable	orthogonal-regions-demo.sysml
+stable	parser_features_demo_action_semantics.sysml
+unwritable	parser_features_demo_advanced_bodies.kerml
+unwritable	parser_features_demo_advanced_connectors.kerml
+graph-diff	parser_features_demo_binding.kerml
+unwritable	parser_features_demo_connectors.sysml
+unwritable	parser_features_demo_declarations.kerml
+graph-diff	parser_features_demo_defaults.kerml
+graph-diff	parser_features_demo_edge_cases.kerml
+graph-diff	parser_features_demo_messages_events.sysml
+graph-diff	parser_features_demo_modifiers.kerml
+graph-diff	parser_features_demo_relationships.kerml
+stable	phase-c-behavioral-bodies.sysml
+stable	pilot-corpora/kerml-examples/Address Book Example/AddressBookModel.kerml
+unwritable	pilot-corpora/kerml-examples/Association Examples/ProductSelection_N_ary.kerml
+unwritable	pilot-corpora/kerml-examples/Association Examples/ProductSelection_OwnedEnds.kerml
+unwritable	pilot-corpora/kerml-examples/Association Examples/ProductSelection_UnownedEnds.kerml
+unwritable	pilot-corpora/kerml-examples/Behavior Examples/Camera.kerml
+unwritable	pilot-corpora/kerml-examples/Behavior Examples/TakePicture.kerml
+graph-diff	pilot-corpora/kerml-examples/Individuals Examples/JohnIndividualExample.kerml
+graph-diff	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-2-Atoms.kerml
+unwritable	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-2-ModelingInstances.kerml
+unwritable	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-3-2-WithoutConnectors.kerml
+unwritable	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-3-3-OneToOneConnectors.kerml
+unwritable	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-3-4-OneToUnrestrictedConnectors.kerml
+unwritable	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-3-5-TimingForStructures.kerml
+unwritable	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-3-6-Sequences.kerml
+unwritable	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-3-7-DecisionsAndMerges.kerml
+unwritable	pilot-corpora/kerml-examples/KerML Spec Annex A Examples/A-3-8-ChangingFeatureValues.kerml
+graph-diff	pilot-corpora/kerml-examples/Mass Roll-up Example/MassRollup_1.kerml
+graph-diff	pilot-corpora/kerml-examples/Mass Roll-up Example/MassRollup_2.kerml
+unwritable	pilot-corpora/kerml-examples/Mass Roll-up Example/Vehicles_1.kerml
+unwritable	pilot-corpora/kerml-examples/Mass Roll-up Example/Vehicles_2.kerml
+unwritable	pilot-corpora/kerml-examples/Mass Roll-up Example/Vehicles_3.kerml
+unwritable	pilot-corpora/kerml-examples/Massed Thing Example/MassedThings.kerml
+graph-diff	pilot-corpora/kerml-examples/Named Collection Members Example/VehicleTanks.kerml
+unwritable	pilot-corpora/kerml-examples/Packet Example/PacketUsage.kerml
+graph-diff	pilot-corpora/kerml-examples/Packet Example/Packets.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/ArgumentResolution.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Associations.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Behaviors.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Circular.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Classes.kerml
+stable	pilot-corpora/kerml-examples/Simple Tests/Classifications.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Classifiers.kerml
+stable	pilot-corpora/kerml-examples/Simple Tests/Comments.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Conjugation.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Connectors.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Dependencies.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Expansion.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Expressions.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/FeatureChains.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/FeatureInheritance.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Features.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Filtering.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Imports.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Inheritance.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Inverses.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/MetadataTest.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Redefinition.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/Scoping.kerml
+graph-diff	pilot-corpora/kerml-examples/Simple Tests/TextualRepresentation.kerml
+unwritable	pilot-corpora/kerml-examples/Simple Tests/Types.kerml
+unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/ExtendedOccurrences.kerml
+graph-diff	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/Moments.kerml
+unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/TimeVaryingFeaturesEnhanced.kerml
+unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/Enhancements/TimeVaryingSteps.kerml
+unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/TimeVaryingCarDriver.kerml
+unwritable	pilot-corpora/kerml-examples/Variable Feature Examples/TimeVaryingFeatures.kerml
+graph-diff	pilot-corpora/kerml-examples/Vehicle Example/VehicleDefinitions.kerml
+unwritable	pilot-corpora/kerml-examples/Vehicle Example/VehicleUsages.kerml
+unwritable	pilot-corpora/sysml-examples/Analysis Examples/AnalysisAnnotation.sysml
+stable	pilot-corpora/sysml-examples/Analysis Examples/Dynamics.sysml
+stable	pilot-corpora/sysml-examples/Analysis Examples/Turbojet Stage Analysis.sysml
+unwritable	pilot-corpora/sysml-examples/Analysis Examples/Vehicle Analysis Demo.sysml
+unwritable	pilot-corpora/sysml-examples/Arrowhead Framework Example/AHFCoreLib.sysml
+unwritable	pilot-corpora/sysml-examples/Arrowhead Framework Example/AHFNorwayTopics.sysml
+stable	pilot-corpora/sysml-examples/Arrowhead Framework Example/AHFProfileLib.sysml
+unwritable	pilot-corpora/sysml-examples/Arrowhead Framework Example/AHFSequences.sysml
+stable	pilot-corpora/sysml-examples/Association Examples/ProductSelection_N_ary.sysml
+stable	pilot-corpora/sysml-examples/Association Examples/ProductSelection_OwnedEnds.sysml
+stable	pilot-corpora/sysml-examples/Association Examples/ProductSelection_UnownedEnds.sysml
+unwritable	pilot-corpora/sysml-examples/Camera Example/Camera.sysml
+stable	pilot-corpora/sysml-examples/Camera Example/PictureTaking.sysml
+unwritable	pilot-corpora/sysml-examples/Cause and Effect Examples/CauseAndEffectExample.sysml
+graph-diff	pilot-corpora/sysml-examples/Cause and Effect Examples/MedicalDeviceFailure.sysml
+stable	pilot-corpora/sysml-examples/Comment Examples/Comments.sysml
+stable	pilot-corpora/sysml-examples/Flashlight Example/Flashlight Example.sysml
+stable	pilot-corpora/sysml-examples/Geometry Examples/CarWithEnvelopingShape.sysml
+unwritable	pilot-corpora/sysml-examples/Geometry Examples/CarWithShapeAndCSG.sysml
+unwritable	pilot-corpora/sysml-examples/Geometry Examples/ExternalShapeRefExample.sysml
+unwritable	pilot-corpora/sysml-examples/Geometry Examples/SimpleQuadcopter.sysml
+unwritable	pilot-corpora/sysml-examples/Geometry Examples/VehicleGeometryAndCoordinateFrames.sysml
+unwritable	pilot-corpora/sysml-examples/Import Tests/AliasImport.sysml
+graph-diff	pilot-corpora/sysml-examples/Import Tests/CircularImport.sysml
+graph-diff	pilot-corpora/sysml-examples/Import Tests/PrivateImportTest.sysml
+graph-diff	pilot-corpora/sysml-examples/Import Tests/QualifiedNameImportTest.sysml
+graph-diff	pilot-corpora/sysml-examples/Individuals Examples/AnalysisIndividualExample.sysml
+graph-diff	pilot-corpora/sysml-examples/Individuals Examples/JohnIndividualExample.sysml
+graph-diff	pilot-corpora/sysml-examples/Interaction Sequencing Examples/ServerSequenceModel.sysml
+unwritable	pilot-corpora/sysml-examples/Interaction Sequencing Examples/ServerSequenceModelOutside.sysml
+unwritable	pilot-corpora/sysml-examples/Interaction Sequencing Examples/ServerSequenceOutsideRealization-2.sysml
+unwritable	pilot-corpora/sysml-examples/Interaction Sequencing Examples/ServerSequenceOutsideRealization-3.sysml
+unwritable	pilot-corpora/sysml-examples/Interaction Sequencing Examples/ServerSequenceRealization-2.sysml
+unwritable	pilot-corpora/sysml-examples/Interaction Sequencing Examples/ServerSequenceRealization-3.sysml
+stable	pilot-corpora/sysml-examples/Interaction Sequencing Examples/SwimlaneExample.sysml
+stable	pilot-corpora/sysml-examples/Mass Roll-up Example/MassConstraintExample.sysml
+unwritable	pilot-corpora/sysml-examples/Mass Roll-up Example/MassRollup.sysml
+unwritable	pilot-corpora/sysml-examples/Mass Roll-up Example/Vehicles.sysml
+unwritable	pilot-corpora/sysml-examples/Metadata Examples/IssueMetadataExample.sysml
+unwritable	pilot-corpora/sysml-examples/Metadata Examples/RationaleMetadataExample.sysml
+unwritable	pilot-corpora/sysml-examples/Metadata Examples/RequirementMetadataExample.sysml
+unwritable	pilot-corpora/sysml-examples/Metadata Examples/RiskMetadataExample.sysml
+graph-diff	pilot-corpora/sysml-examples/Metadata Examples/VerificationMetadataExample.sysml
+unwritable	pilot-corpora/sysml-examples/Packet Example/PacketUsage.sysml
+stable	pilot-corpora/sysml-examples/Packet Example/Packets.sysml
+stable	pilot-corpora/sysml-examples/Requirements Examples/HSUVRequirements.sysml
+graph-diff	pilot-corpora/sysml-examples/Requirements Examples/RequirementDerivationExample.sysml
+graph-diff	pilot-corpora/sysml-examples/Requirements Examples/VehicleRequirementDerivation.sysml
+unwritable	pilot-corpora/sysml-examples/Room Model/RoomModel.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/ActionTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/AliasTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/AllocationTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/AnalysisTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/AssignmentTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/CalculationTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/CommentTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/ConjugationTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/ConnectionTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/ConstraintTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/ControlNodeTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/DecisionTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/DefaultValueTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/DependencyTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/EnumerationTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/FeaturePathTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/ImportTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/IndividualTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/InterfaceTest.sysml
+graph-diff	pilot-corpora/sysml-examples/Simple Tests/ItemTest.sysml
+graph-diff	pilot-corpora/sysml-examples/Simple Tests/MetadataTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/MultiplicityTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/OccurrenceTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/ParameterTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/PartTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/RequirementTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/RootPackageTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/StateTest.sysml
+graph-diff	pilot-corpora/sysml-examples/Simple Tests/StructuredControlTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/TextualRepresentationTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/TradeStudyTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/UseCaseTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/VariabilityTest.sysml
+stable	pilot-corpora/sysml-examples/Simple Tests/VerificationTest.sysml
+unwritable	pilot-corpora/sysml-examples/Simple Tests/ViewTest.sysml
+unwritable	pilot-corpora/sysml-examples/State Space Representation Examples/CartSample.sysml
+unwritable	pilot-corpora/sysml-examples/State Space Representation Examples/EVSample.sysml
+unwritable	pilot-corpora/sysml-examples/State Space Representation Examples/EVSample1.sysml
+stable	pilot-corpora/sysml-examples/Timeslice and Snapshot Examples/TimeVaryingAttribute.sysml
+unwritable	pilot-corpora/sysml-examples/Variability Examples/VehicleVariabilityModel.sysml
+unwritable	pilot-corpora/sysml-examples/Vehicle Example/Annex_A_VehicleViews.sysml
+unwritable	pilot-corpora/sysml-examples/Vehicle Example/SysML v2 Spec Annex A SimpleVehicleModel.sysml
+stable	pilot-corpora/sysml-examples/Vehicle Example/VehicleDefinitions.sysml
+unwritable	pilot-corpora/sysml-examples/Vehicle Example/VehicleIndividuals.sysml
+unwritable	pilot-corpora/sysml-examples/Vehicle Example/VehicleUsages.sysml
+graph-diff	pilot-corpora/sysml-examples/v1 Spec Examples/8.4.1 Wheel Hub Assembly/Wheel Package - Updated.sysml
+graph-diff	pilot-corpora/sysml-examples/v1 Spec Examples/8.4.1 Wheel Hub Assembly/Wheel Package.sysml
+graph-diff	pilot-corpora/sysml-examples/v1 Spec Examples/8.4.5 Constraining Decomposition/Vehicle Decomposition - Updated.sysml
+graph-diff	pilot-corpora/sysml-examples/v1 Spec Examples/8.4.5 Constraining Decomposition/Vehicle Decomposition.sysml
+unwritable	pilot-corpora/sysml-examples/v1 Spec Examples/D.4.7.8 Dynamics/HSUVDynamics.sysml
+stable	pilot-corpora/sysml-validation/01-Parts Tree/1a-Parts Tree.sysml
+stable	pilot-corpora/sysml-validation/01-Parts Tree/1c-Parts Tree Redefinition.sysml
+graph-diff	pilot-corpora/sysml-validation/01-Parts Tree/1d-Parts Tree with Reference.sysml
+graph-diff	pilot-corpora/sysml-validation/02-Parts Interconnection/2a-Parts Interconnection.sysml
+unwritable	pilot-corpora/sysml-validation/02-Parts Interconnection/2c-Parts Interconnection-Multiple Decompositions.sysml
+unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-1.sysml
+unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-2.sysml
+unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3a-Function-based Behavior-3.sysml
+unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3c-Function-based Behavior-structure mod-1.sysml
+unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3c-Function-based Behavior-structure mod-2.sysml
+stable	pilot-corpora/sysml-validation/03-Function-based Behavior/3c-Function-based Behavior-structure mod-3.sysml
+unwritable	pilot-corpora/sysml-validation/03-Function-based Behavior/3d-Function-based Behavior-item.sysml
+graph-diff	pilot-corpora/sysml-validation/03-Function-based Behavior/3e-Function-based Behavior-item.sysml
+unwritable	pilot-corpora/sysml-validation/04-Functional Allocation/4a-Functional Allocation.sysml
+unwritable	pilot-corpora/sysml-validation/05-State-based Behavior/5-State-based Behavior-1.sysml
+unwritable	pilot-corpora/sysml-validation/05-State-based Behavior/5-State-based Behavior-1a.sysml
+unwritable	pilot-corpora/sysml-validation/05-State-based Behavior/5-State-based Behavior-2.sysml
+stable	pilot-corpora/sysml-validation/06-Individual and Snapshots/6-Individual and Snapshots.sysml
+graph-diff	pilot-corpora/sysml-validation/07-Variant Configuration/7a-Variant Configuration - General Concept.sysml
+unwritable	pilot-corpora/sysml-validation/07-Variant Configuration/7a1-Variant Configuration - General Concept-a.sysml
+unwritable	pilot-corpora/sysml-validation/07-Variant Configuration/7b-Variant Configurations.sysml
+unwritable	pilot-corpora/sysml-validation/08-Requirements/8-Requirements.sysml
+unwritable	pilot-corpora/sysml-validation/09-Verification/9-Verification-simplified.sysml
+graph-diff	pilot-corpora/sysml-validation/10-Analysis and Trades/10a-Analysis.sysml
+unwritable	pilot-corpora/sysml-validation/10-Analysis and Trades/10b-Trade-off Among Alternative Configurations.sysml
+stable	pilot-corpora/sysml-validation/10-Analysis and Trades/10c-Fuel Economy Analysis.sysml
+graph-diff	pilot-corpora/sysml-validation/10-Analysis and Trades/10d-Dynamics Analysis.sysml
+unwritable	pilot-corpora/sysml-validation/11-View and Viewpoint/11a-View-Viewpoint.sysml
+unwritable	pilot-corpora/sysml-validation/11-View and Viewpoint/11b-Safety and Security Feature Views.sysml
+stable	pilot-corpora/sysml-validation/12-Dependency Relationships/12a-Dependency.sysml
+unwritable	pilot-corpora/sysml-validation/12-Dependency Relationships/12b-Allocation-1.sysml
+unwritable	pilot-corpora/sysml-validation/12-Dependency Relationships/12b-Allocation.sysml
+unwritable	pilot-corpora/sysml-validation/13-Model Containment/13a-Model Containment.sysml
+unwritable	pilot-corpora/sysml-validation/13-Model Containment/13b-Safety and Security Features Element Group-1.sysml
+unwritable	pilot-corpora/sysml-validation/13-Model Containment/13b-Safety and Security Features Element Group-2.sysml
+graph-diff	pilot-corpora/sysml-validation/13-Model Containment/13b-Safety and Security Features Element Group.sysml
+graph-diff	pilot-corpora/sysml-validation/14-Language Extensions/14a-Language Extensions.sysml
+stable	pilot-corpora/sysml-validation/14-Language Extensions/14b-Language Extensions.sysml
+unwritable	pilot-corpora/sysml-validation/14-Language Extensions/14c-Language Extensions.sysml
+stable	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_01-Constants.sysml
+stable	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_02-Basic Value Properties.sysml
+stable	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_03-Value Expression.sysml
+stable	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_04-Logical Expressions.sysml
+unwritable	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_05-Unification of Expression and Constraint Definition.sysml
+stable	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_06-System of Quantities.sysml
+stable	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_07-System of Units and Scales.sysml
+unwritable	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_08-Range Restriction.sysml
+stable	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_10-Primitive Data Types.sysml
+graph-diff	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_11-Variable Length Collection Types.sysml
+stable	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_12-Compound Value Type.sysml
+graph-diff	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_13-Discretely Sampled Function Value.sysml
+graph-diff	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_19-Materials with Properties.sysml
+graph-diff	pilot-corpora/sysml-validation/15-Properties-Values-Expressions/15_19a-Materials with Properties.sysml
+graph-diff	pilot-corpora/sysml-validation/17-Sequence Modeling/17a-Sequence-Modeling.sysml
+graph-diff	pilot-corpora/sysml-validation/17-Sequence Modeling/17b-Sequence-Modeling.sysml
+unwritable	pilot-corpora/sysml-validation/18-Use Case/18-Use Case.sysml
+graph-diff	pseudostates-demo.sysml
+stable	qvts/duplicates.sysml
+unwritable	qvts/expected/views/ambiguous-part.sysml
+unwritable	qvts/expected/views/cabin-mass.sysml
+unwritable	qvts/expected/views/double-mass-value.sysml
+stable	qvts/expected/views/empty-selection.sysml
+unwritable	qvts/expected/views/inline-mass.sysml
+unwritable	qvts/expected/views/missing-mass-project.sysml
+unwritable	qvts/expected/views/misspelled-name.sysml
+unwritable	qvts/expected/views/oslc-cabin.sysml
+stable	qvts/expected/views/oslc-unknown-property.sysml
+stable	qvts/lander.sysml
+unwritable	qvts/observatory/observatory.sysml
+unwritable	qvts/observatory/result.sysml
+unwritable	qvts/queries.sysml
+stable	rdf-interop-demo.sysml
+unwritable	refinery-flare-relief/behavior.sysml
+unwritable	refinery-flare-relief/components.sysml
+unwritable	refinery-flare-relief/requirements.sysml
+stable	refinery-flare-relief/sequence.sysml
+unwritable	refinery-flare-relief/system.sysml
+stable	refinery-flare-relief/types.sysml
+unwritable	refinery-flare-relief/use-cases.sysml
+unwritable	refinery-flare-relief/views.sysml
+unwritable	relay-probe-demo/mission.sysml
+stable	repl-behavioral-demo.sysml
+unwritable	run-timeline/run-timeline.sysml
+stable	runtime-showcase/delta-v-budget.sysml
+graph-diff	runtime-showcase/mass-rollup.sysml
+graph-diff	runtime-showcase/mission-sequence.sysml
+unwritable	runtime-showcase/reliability.sysml
+unwritable	runtime-showcase/spacecraft-comms.sysml
+stable	self-check-rules/rover.sysml
+graph-diff	self-check-rules/rules.sysml
+unwritable	self-model/asciidoc/markup.sysml
+unwritable	self-model/behavior.sysml
+unwritable	self-model/document.sysml
+unwritable	self-model/execution.sysml
+unwritable	self-model/identity.sysml
+stable	self-model/layers.sysml
+unwritable	self-model/pipeline.sysml
+unwritable	self-model/quality.sysml
+unwritable	self-model/queries.sysml
+unwritable	self-model/surfaces.sysml
+unwritable	self-model/units.sysml
+unwritable	self-model/views.sysml
+graph-diff	semantic-layer/demo.sysml
+graph-diff	solver-demo.sysml
+graph-diff	spec-examples/kerml/7.2.2.2/1.kerml
+graph-diff	spec-examples/kerml/7.2.2.2/2.kerml
+unwritable	spec-examples/kerml/7.2.3.2/1.kerml
+unwritable	spec-examples/kerml/7.2.3.2/2.kerml
+unwritable	spec-examples/kerml/7.2.3.2/3.kerml
+stable	spec-examples/kerml/7.2.4.2/1.kerml
+stable	spec-examples/kerml/7.2.4.2/2.kerml
+stable	spec-examples/kerml/7.2.4.2/3.kerml
+unwritable	spec-examples/kerml/7.2.4.2/4.kerml
+stable	spec-examples/kerml/7.2.4.2/5.kerml
+refused:syntax	spec-examples/kerml/7.2.4.3/1.kerml
+graph-diff	spec-examples/kerml/7.2.5.2/1.kerml
+graph-diff	spec-examples/kerml/7.2.5.2/2.kerml
+unwritable	spec-examples/kerml/7.2.5.2/3.kerml
+stable	spec-examples/kerml/7.2.5.2/4.kerml
+graph-diff	spec-examples/kerml/7.2.5.3/1.kerml
+unwritable	spec-examples/kerml/7.2.5.4/1.kerml
+unwritable	spec-examples/kerml/7.2.5.4/2.kerml
+stable	spec-examples/kerml/7.2.5.4/3.kerml
+unwritable	spec-examples/kerml/7.2.5.4/4.kerml
+unwritable	spec-examples/kerml/7.2.5.4/5.kerml
+unwritable	spec-examples/kerml/7.3.2.2/1.kerml
+stable	spec-examples/kerml/7.3.2.2/2.kerml
+stable	spec-examples/kerml/7.3.2.2/3.kerml
+unwritable	spec-examples/kerml/7.3.2.2/4.kerml
+unwritable	spec-examples/kerml/7.3.2.2/5.kerml
+unwritable	spec-examples/kerml/7.3.2.3/1.kerml
+unwritable	spec-examples/kerml/7.3.2.3/2.kerml
+unwritable	spec-examples/kerml/7.3.2.3/3.kerml
+stable	spec-examples/kerml/7.3.2.3/4.kerml
+unwritable	spec-examples/kerml/7.3.2.4/1.kerml
+unwritable	spec-examples/kerml/7.3.2.4/2.kerml
+unwritable	spec-examples/kerml/7.3.2.4/3.kerml
+unwritable	spec-examples/kerml/7.3.2.5/1.kerml
+unwritable	spec-examples/kerml/7.3.2.5/2.kerml
+unwritable	spec-examples/kerml/7.3.2.5/3.kerml
+unwritable	spec-examples/kerml/7.3.2.6/1.kerml
+unwritable	spec-examples/kerml/7.3.2.6/2.kerml
+stable	spec-examples/kerml/7.3.2.7/1.kerml
+unwritable	spec-examples/kerml/7.3.2.7/2.kerml
+unwritable	spec-examples/kerml/7.3.2.7/3.kerml
+unwritable	spec-examples/kerml/7.3.2.7/4.kerml
+graph-diff	spec-examples/kerml/7.3.3.2/1.kerml
+unwritable	spec-examples/kerml/7.3.3.2/2.kerml
+unwritable	spec-examples/kerml/7.3.3.3/1.kerml
+unwritable	spec-examples/kerml/7.3.3.3/2.kerml
+unwritable	spec-examples/kerml/7.3.3.3/3.kerml
+unwritable	spec-examples/kerml/7.3.4.2/1.kerml
+unwritable	spec-examples/kerml/7.3.4.2/2.kerml
+unwritable	spec-examples/kerml/7.3.4.2/3.kerml
+unwritable	spec-examples/kerml/7.3.4.2/4.kerml
+unwritable	spec-examples/kerml/7.3.4.2/5.kerml
+graph-diff	spec-examples/kerml/7.3.4.2/6.kerml
+unwritable	spec-examples/kerml/7.3.4.2/7.kerml
+unwritable	spec-examples/kerml/7.3.4.2/8.kerml
+unwritable	spec-examples/kerml/7.3.4.2/9.kerml
+unwritable	spec-examples/kerml/7.3.4.3/1.kerml
+unwritable	spec-examples/kerml/7.3.4.3/2.kerml
+unwritable	spec-examples/kerml/7.3.4.3/3.kerml
+unwritable	spec-examples/kerml/7.3.4.4/1.kerml
+unwritable	spec-examples/kerml/7.3.4.4/2.kerml
+unwritable	spec-examples/kerml/7.3.4.4/3.kerml
+graph-diff	spec-examples/kerml/7.3.4.4/4.kerml
+unwritable	spec-examples/kerml/7.3.4.4/5.kerml
+unwritable	spec-examples/kerml/7.3.4.4/6.kerml
+unwritable	spec-examples/kerml/7.3.4.4/7.kerml
+unwritable	spec-examples/kerml/7.3.4.5/1.kerml
+unwritable	spec-examples/kerml/7.3.4.5/2.kerml
+unwritable	spec-examples/kerml/7.3.4.5/3.kerml
+refused:syntax	spec-examples/kerml/7.3.4.5/4.kerml
+unwritable	spec-examples/kerml/7.3.4.5/5.kerml
+graph-diff	spec-examples/kerml/7.3.4.6/1.kerml
+graph-diff	spec-examples/kerml/7.3.4.6/2.kerml
+unwritable	spec-examples/kerml/7.3.4.7/1.kerml
+unwritable	spec-examples/kerml/7.3.4.7/2.kerml
+graph-diff	spec-examples/kerml/7.3.4.7/3.kerml
+unwritable	spec-examples/kerml/7.3.4.7/4.kerml
+refused:syntax	spec-examples/kerml/7.3.4.8/1.kerml
+unwritable	spec-examples/kerml/7.3.4.8/2.kerml
+unwritable	spec-examples/kerml/7.4.10.2/1.kerml
+unwritable	spec-examples/kerml/7.4.10.3/1.kerml
+unwritable	spec-examples/kerml/7.4.10.3/2.kerml
+unwritable	spec-examples/kerml/7.4.10.3/3.kerml
+unwritable	spec-examples/kerml/7.4.10.3/4.kerml
+unwritable	spec-examples/kerml/7.4.10.3/5.kerml
+unwritable	spec-examples/kerml/7.4.10.3/6.kerml
+graph-diff	spec-examples/kerml/7.4.11/1.kerml
+graph-diff	spec-examples/kerml/7.4.11/2.kerml
+unwritable	spec-examples/kerml/7.4.11/3.kerml
+unwritable	spec-examples/kerml/7.4.11/4.kerml
+unwritable	spec-examples/kerml/7.4.12/1.kerml
+stable	spec-examples/kerml/7.4.12/2.kerml
+unwritable	spec-examples/kerml/7.4.12/3.kerml
+stable	spec-examples/kerml/7.4.13/1.kerml
+graph-diff	spec-examples/kerml/7.4.13/10.kerml
+unwritable	spec-examples/kerml/7.4.13/11.kerml
+unwritable	spec-examples/kerml/7.4.13/12.kerml
+graph-diff	spec-examples/kerml/7.4.13/13.kerml
+unwritable	spec-examples/kerml/7.4.13/14.kerml
+unwritable	spec-examples/kerml/7.4.13/15.kerml
+graph-diff	spec-examples/kerml/7.4.13/2.kerml
+unwritable	spec-examples/kerml/7.4.13/3.kerml
+unwritable	spec-examples/kerml/7.4.13/4.kerml
+unwritable	spec-examples/kerml/7.4.13/5.kerml
+unwritable	spec-examples/kerml/7.4.13/6.kerml
+graph-diff	spec-examples/kerml/7.4.13/7.kerml
+refused:syntax	spec-examples/kerml/7.4.13/8.kerml
+stable	spec-examples/kerml/7.4.13/9.kerml
+graph-diff	spec-examples/kerml/7.4.14/1.kerml
+unwritable	spec-examples/kerml/7.4.14/2.kerml
+unwritable	spec-examples/kerml/7.4.14/3.kerml
+unwritable	spec-examples/kerml/7.4.14/4.kerml
+graph-diff	spec-examples/kerml/7.4.2/1.kerml
+unwritable	spec-examples/kerml/7.4.3/1.kerml
+unwritable	spec-examples/kerml/7.4.3/2.kerml
+unwritable	spec-examples/kerml/7.4.5.2/1.kerml
+unwritable	spec-examples/kerml/7.4.5.2/2.kerml
+unwritable	spec-examples/kerml/7.4.5.2/3.kerml
+unwritable	spec-examples/kerml/7.4.5.2/4.kerml
+unwritable	spec-examples/kerml/7.4.5.2/5.kerml
+unwritable	spec-examples/kerml/7.4.5.2/6.kerml
+unwritable	spec-examples/kerml/7.4.5.2/7.kerml
+unwritable	spec-examples/kerml/7.4.5.2/8.kerml
+unwritable	spec-examples/kerml/7.4.5.3/1.kerml
+unwritable	spec-examples/kerml/7.4.5.3/2.kerml
+unwritable	spec-examples/kerml/7.4.6.2/1.kerml
+unwritable	spec-examples/kerml/7.4.6.2/10.kerml
+unwritable	spec-examples/kerml/7.4.6.2/2.kerml
+unwritable	spec-examples/kerml/7.4.6.2/3.kerml
+unwritable	spec-examples/kerml/7.4.6.2/4.kerml
+unwritable	spec-examples/kerml/7.4.6.2/5.kerml
+unwritable	spec-examples/kerml/7.4.6.2/6.kerml
+unwritable	spec-examples/kerml/7.4.6.2/7.kerml
+unwritable	spec-examples/kerml/7.4.6.2/8.kerml
+unwritable	spec-examples/kerml/7.4.6.2/9.kerml
+unwritable	spec-examples/kerml/7.4.6.3/1.kerml
+unwritable	spec-examples/kerml/7.4.6.3/2.kerml
+unwritable	spec-examples/kerml/7.4.6.4/1.kerml
+unwritable	spec-examples/kerml/7.4.6.4/2.kerml
+unwritable	spec-examples/kerml/7.4.6.4/3.kerml
+unwritable	spec-examples/kerml/7.4.7.2/1.kerml
+stable	spec-examples/kerml/7.4.7.2/2.kerml
+unwritable	spec-examples/kerml/7.4.7.2/3.kerml
+unwritable	spec-examples/kerml/7.4.7.2/4.kerml
+unwritable	spec-examples/kerml/7.4.7.2/5.kerml
+unwritable	spec-examples/kerml/7.4.7.3/1.kerml
+unwritable	spec-examples/kerml/7.4.7.3/2.kerml
+unwritable	spec-examples/kerml/7.4.7.3/3.kerml
+unwritable	spec-examples/kerml/7.4.8.2/1.kerml
+unwritable	spec-examples/kerml/7.4.8.2/2.kerml
+graph-diff	spec-examples/kerml/7.4.8.2/3.kerml
+graph-diff	spec-examples/kerml/7.4.8.2/4.kerml
+unwritable	spec-examples/kerml/7.4.8.3/1.kerml
+graph-diff	spec-examples/kerml/7.4.8.3/2.kerml
+graph-diff	spec-examples/kerml/7.4.8.3/3.kerml
+unwritable	spec-examples/kerml/7.4.8.4/1.kerml
+unwritable	spec-examples/kerml/7.4.8.4/2.kerml
+graph-diff	spec-examples/kerml/7.4.8.5/1.kerml
+refused:syntax	spec-examples/kerml/7.4.8.5/2.kerml
+refused:syntax	spec-examples/kerml/7.4.8.5/3.kerml
+refused:syntax	spec-examples/kerml/7.4.9.3/1.kerml
+refused:syntax	spec-examples/kerml/7.4.9.3/2.kerml
+refused:syntax	spec-examples/kerml/7.4.9.3/3.kerml
+unwritable	spec-examples/kerml/7.4.9.4/1.kerml
+graph-diff	spec-examples/kerml/7.4.9.4/2.kerml
+graph-diff	spec-examples/kerml/7.4.9.4/3.kerml
+unwritable	spec-examples/kerml/7.4.9.4/4.kerml
+unwritable	spec-examples/kerml/7.4.9.4/5.kerml
+unwritable	spec-examples/kerml/7.4.9.4/6.kerml
+unwritable	spec-examples/kerml/7.4.9.4/7.kerml
+unwritable	spec-examples/sysml/7.10.2/1.sysml
+unwritable	spec-examples/sysml/7.11.2/1.sysml
+unwritable	spec-examples/sysml/7.12.2/1.sysml
+unwritable	spec-examples/sysml/7.12.3/1.sysml
+unwritable	spec-examples/sysml/7.12.3/2.sysml
+unwritable	spec-examples/sysml/7.13.2/1.sysml
+unwritable	spec-examples/sysml/7.13.2/10.sysml
+unwritable	spec-examples/sysml/7.13.2/11.sysml
+unwritable	spec-examples/sysml/7.13.2/12.sysml
+unwritable	spec-examples/sysml/7.13.2/13.sysml
+unwritable	spec-examples/sysml/7.13.2/2.sysml
+stable	spec-examples/sysml/7.13.2/3.sysml
+unwritable	spec-examples/sysml/7.13.2/4.sysml
+unwritable	spec-examples/sysml/7.13.2/5.sysml
+unwritable	spec-examples/sysml/7.13.2/6.sysml
+unwritable	spec-examples/sysml/7.13.2/7.sysml
+refused:syntax	spec-examples/sysml/7.13.2/8.sysml
+unwritable	spec-examples/sysml/7.13.2/9.sysml
+unwritable	spec-examples/sysml/7.13.3/1.sysml
+stable	spec-examples/sysml/7.13.4/1.sysml
+stable	spec-examples/sysml/7.13.4/2.sysml
+unwritable	spec-examples/sysml/7.13.4/3.sysml
+unwritable	spec-examples/sysml/7.13.4/4.sysml
+unwritable	spec-examples/sysml/7.13.5/1.sysml
+stable	spec-examples/sysml/7.13.5/2.sysml
+stable	spec-examples/sysml/7.13.5/3.sysml
+unwritable	spec-examples/sysml/7.14.2/1.sysml
+unwritable	spec-examples/sysml/7.14.2/2.sysml
+unwritable	spec-examples/sysml/7.15.2/1.sysml
+unwritable	spec-examples/sysml/7.16.2/1.sysml
+stable	spec-examples/sysml/7.16.2/2.sysml
+unwritable	spec-examples/sysml/7.16.2/3.sysml
+unwritable	spec-examples/sysml/7.16.2/4.sysml
+unwritable	spec-examples/sysml/7.17.10/1.sysml
+unwritable	spec-examples/sysml/7.17.10/2.sysml
+unwritable	spec-examples/sysml/7.17.10/3.sysml
+unwritable	spec-examples/sysml/7.17.11/1.sysml
+stable	spec-examples/sysml/7.17.11/2.sysml
+unwritable	spec-examples/sysml/7.17.11/3.sysml
+unwritable	spec-examples/sysml/7.17.12/1.sysml
+stable	spec-examples/sysml/7.17.12/2.sysml
+stable	spec-examples/sysml/7.17.12/3.sysml
+unwritable	spec-examples/sysml/7.17.12/4.sysml
+unwritable	spec-examples/sysml/7.17.12/5.sysml
+graph-diff	spec-examples/sysml/7.17.12/6.sysml
+unwritable	spec-examples/sysml/7.17.2/1.sysml
+stable	spec-examples/sysml/7.17.2/2.sysml
+unwritable	spec-examples/sysml/7.17.2/3.sysml
+unwritable	spec-examples/sysml/7.17.2/4.sysml
+unwritable	spec-examples/sysml/7.17.2/5.sysml
+graph-diff	spec-examples/sysml/7.17.3/1.sysml
+unwritable	spec-examples/sysml/7.17.3/2.sysml
+stable	spec-examples/sysml/7.17.3/3.sysml
+unwritable	spec-examples/sysml/7.17.3/4.sysml
+unwritable	spec-examples/sysml/7.17.3/5.sysml
+unwritable	spec-examples/sysml/7.17.3/6.sysml
+stable	spec-examples/sysml/7.17.3/7.sysml
+unwritable	spec-examples/sysml/7.17.3/8.sysml
+unwritable	spec-examples/sysml/7.17.4/1.sysml
+refused:syntax	spec-examples/sysml/7.17.4/10.sysml
+unwritable	spec-examples/sysml/7.17.4/11.sysml
+unwritable	spec-examples/sysml/7.17.4/12.sysml
+stable	spec-examples/sysml/7.17.4/13.sysml
+unwritable	spec-examples/sysml/7.17.4/2.sysml
+stable	spec-examples/sysml/7.17.4/3.sysml
+unwritable	spec-examples/sysml/7.17.4/4.sysml
+stable	spec-examples/sysml/7.17.4/5.sysml
+unwritable	spec-examples/sysml/7.17.4/6.sysml
+unwritable	spec-examples/sysml/7.17.4/7.sysml
+unwritable	spec-examples/sysml/7.17.4/8.sysml
+stable	spec-examples/sysml/7.17.4/9.sysml
+unparseable	spec-examples/sysml/7.17.5/1.sysml
+stable	spec-examples/sysml/7.17.5/2.sysml
+unwritable	spec-examples/sysml/7.17.5/3.sysml
+unwritable	spec-examples/sysml/7.17.5/4.sysml
+unwritable	spec-examples/sysml/7.17.5/5.sysml
+stable	spec-examples/sysml/7.17.5/6.sysml
+unwritable	spec-examples/sysml/7.17.6/1.sysml
+unwritable	spec-examples/sysml/7.17.6/2.sysml
+unwritable	spec-examples/sysml/7.17.7/1.sysml
+unwritable	spec-examples/sysml/7.17.7/2.sysml
+unwritable	spec-examples/sysml/7.17.7/3.sysml
+unwritable	spec-examples/sysml/7.17.7/4.sysml
+unwritable	spec-examples/sysml/7.17.7/5.sysml
+unwritable	spec-examples/sysml/7.17.8/1.sysml
+unwritable	spec-examples/sysml/7.17.8/2.sysml
+unwritable	spec-examples/sysml/7.17.8/3.sysml
+unwritable	spec-examples/sysml/7.17.8/4.sysml
+unwritable	spec-examples/sysml/7.17.8/5.sysml
+unwritable	spec-examples/sysml/7.17.9/1.sysml
+unwritable	spec-examples/sysml/7.17.9/2.sysml
+stable	spec-examples/sysml/7.17.9/3.sysml
+unwritable	spec-examples/sysml/7.18.2/1.sysml
+unwritable	spec-examples/sysml/7.18.2/2.sysml
+stable	spec-examples/sysml/7.18.2/3.sysml
+graph-diff	spec-examples/sysml/7.18.2/4.sysml
+unwritable	spec-examples/sysml/7.18.2/5.sysml
+stable	spec-examples/sysml/7.18.2/6.sysml
+stable	spec-examples/sysml/7.18.3/1.sysml
+stable	spec-examples/sysml/7.18.3/2.sysml
+unwritable	spec-examples/sysml/7.18.3/3.sysml
+refused:syntax	spec-examples/sysml/7.18.3/4.sysml
+unwritable	spec-examples/sysml/7.18.3/5.sysml
+unwritable	spec-examples/sysml/7.18.3/6.sysml
+unwritable	spec-examples/sysml/7.18.4/1.sysml
+unwritable	spec-examples/sysml/7.18.4/2.sysml
+unwritable	spec-examples/sysml/7.19.2/1.sysml
+unwritable	spec-examples/sysml/7.19.2/2.sysml
+unwritable	spec-examples/sysml/7.19.2/3.sysml
+stable	spec-examples/sysml/7.19.2/4.sysml
+stable	spec-examples/sysml/7.19.2/5.sysml
+stable	spec-examples/sysml/7.2.2/1.sysml
+unwritable	spec-examples/sysml/7.20.2/1.sysml
+stable	spec-examples/sysml/7.20.3/1.sysml
+stable	spec-examples/sysml/7.20.3/2.sysml
+stable	spec-examples/sysml/7.21.2/1.sysml
+stable	spec-examples/sysml/7.21.2/2.sysml
+unwritable	spec-examples/sysml/7.21.2/3.sysml
+unwritable	spec-examples/sysml/7.21.2/4.sysml
+unwritable	spec-examples/sysml/7.21.2/5.sysml
+unwritable	spec-examples/sysml/7.21.3/1.sysml
+unwritable	spec-examples/sysml/7.21.3/2.sysml
+unwritable	spec-examples/sysml/7.21.4/1.sysml
+unwritable	spec-examples/sysml/7.21.4/2.sysml
+unwritable	spec-examples/sysml/7.21.4/3.sysml
+unwritable	spec-examples/sysml/7.21.4/4.sysml
+unwritable	spec-examples/sysml/7.22.2/1.sysml
+unwritable	spec-examples/sysml/7.23.2/1.sysml
+unwritable	spec-examples/sysml/7.23.3/1.sysml
+unwritable	spec-examples/sysml/7.24.2/1.sysml
+unwritable	spec-examples/sysml/7.25.2/1.sysml
+unwritable	spec-examples/sysml/7.25.3/1.sysml
+unwritable	spec-examples/sysml/7.26.2/1.sysml
+unwritable	spec-examples/sysml/7.26.2/2.sysml
+unwritable	spec-examples/sysml/7.26.2/3.sysml
+unwritable	spec-examples/sysml/7.26.3/1.sysml
+unwritable	spec-examples/sysml/7.26.3/2.sysml
+unwritable	spec-examples/sysml/7.26.3/3.sysml
+unwritable	spec-examples/sysml/7.26.3/4.sysml
+stable	spec-examples/sysml/7.27.2/1.sysml
+stable	spec-examples/sysml/7.27.2/2.sysml
+unwritable	spec-examples/sysml/7.27.2/3.sysml
+unwritable	spec-examples/sysml/7.27.2/4.sysml
+unwritable	spec-examples/sysml/7.27.2/5.sysml
+unwritable	spec-examples/sysml/7.27.2/6.sysml
+unwritable	spec-examples/sysml/7.27.2/7.sysml
+stable	spec-examples/sysml/7.27.2/8.sysml
+refused:syntax	spec-examples/sysml/7.27.2/9.sysml
+stable	spec-examples/sysml/7.27.3/1.sysml
+stable	spec-examples/sysml/7.27.3/2.sysml
+unwritable	spec-examples/sysml/7.27.3/3.sysml
+unwritable	spec-examples/sysml/7.27.3/4.sysml
+stable	spec-examples/sysml/7.27.4/1.sysml
+stable	spec-examples/sysml/7.27.4/2.sysml
+unwritable	spec-examples/sysml/7.27.4/3.sysml
+unwritable	spec-examples/sysml/7.27.4/4.sysml
+unwritable	spec-examples/sysml/7.27.4/5.sysml
+unwritable	spec-examples/sysml/7.27.4/6.sysml
+unwritable	spec-examples/sysml/7.27.4/7.sysml
+unwritable	spec-examples/sysml/7.3.2/1.sysml
+unwritable	spec-examples/sysml/7.3.2/2.sysml
+unwritable	spec-examples/sysml/7.3.2/3.sysml
+stable	spec-examples/sysml/7.4.2/1.sysml
+stable	spec-examples/sysml/7.4.2/2.sysml
+stable	spec-examples/sysml/7.4.2/3.sysml
+stable	spec-examples/sysml/7.4.2/4.sysml
+refused:syntax	spec-examples/sysml/7.4.3/1.sysml
+stable	spec-examples/sysml/7.5.2/1.sysml
+graph-diff	spec-examples/sysml/7.5.2/2.sysml
+unwritable	spec-examples/sysml/7.5.2/3.sysml
+stable	spec-examples/sysml/7.5.2/4.sysml
+unwritable	spec-examples/sysml/7.5.3/1.sysml
+unwritable	spec-examples/sysml/7.5.3/2.sysml
+stable	spec-examples/sysml/7.5.3/3.sysml
+unwritable	spec-examples/sysml/7.5.4/1.sysml
+unwritable	spec-examples/sysml/7.5.4/2.sysml
+unwritable	spec-examples/sysml/7.5.4/3.sysml
+stable	spec-examples/sysml/7.5.5/1.sysml
+stable	spec-examples/sysml/7.6.2/1.sysml
+stable	spec-examples/sysml/7.6.2/2.sysml
+unwritable	spec-examples/sysml/7.6.3/1.sysml
+unwritable	spec-examples/sysml/7.6.3/2.sysml
+stable	spec-examples/sysml/7.6.3/3.sysml
+unwritable	spec-examples/sysml/7.6.3/4.sysml
+unwritable	spec-examples/sysml/7.6.3/5.sysml
+graph-diff	spec-examples/sysml/7.6.4/1.sysml
+stable	spec-examples/sysml/7.6.5/1.sysml
+stable	spec-examples/sysml/7.6.6/1.sysml
+unwritable	spec-examples/sysml/7.6.7/1.sysml
+unwritable	spec-examples/sysml/7.6.7/2.sysml
+unwritable	spec-examples/sysml/7.6.7/3.sysml
+graph-diff	spec-examples/sysml/7.6.8/1.sysml
+unwritable	spec-examples/sysml/7.7.2/1.sysml
+stable	spec-examples/sysml/7.8.2/1.sysml
+stable	spec-examples/sysml/7.8.2/2.sysml
+unwritable	spec-examples/sysml/7.9.2/1.sysml
+unwritable	spec-examples/sysml/7.9.2/2.sysml
+unwritable	spec-examples/sysml/7.9.2/3.sysml
+unwritable	spec-examples/sysml/7.9.3/1.sysml
+unwritable	spec-examples/sysml/7.9.3/2.sysml
+unwritable	spec-examples/sysml/7.9.4/1.sysml
+unwritable	spec-examples/sysml/7.9.4/2.sysml
+stable	spec-examples/sysml/7.9.5/1.sysml
+stable	spec-examples/sysml/7.9.5/2.sysml
+stable	spec-examples/sysml/8.4.10.1/1.sysml
+unwritable	spec-examples/sysml/8.4.10.2/1.sysml
+refused:syntax	spec-examples/sysml/8.4.10.2/2.sysml
+stable	spec-examples/sysml/8.4.11.1/1.sysml
+unwritable	spec-examples/sysml/8.4.11.2/1.sysml
+graph-diff	spec-examples/sysml/8.4.12.1/1.sysml
+unwritable	spec-examples/sysml/8.4.12.1/2.sysml
+unwritable	spec-examples/sysml/8.4.12.1/3.sysml
+unwritable	spec-examples/sysml/8.4.12.2/1.sysml
+unwritable	spec-examples/sysml/8.4.12.2/2.sysml
+unwritable	spec-examples/sysml/8.4.12.2/3.sysml
+unwritable	spec-examples/sysml/8.4.12.2/4.sysml
+unwritable	spec-examples/sysml/8.4.12.2/5.sysml
+unwritable	spec-examples/sysml/8.4.12.3/1.sysml
+unwritable	spec-examples/sysml/8.4.12.3/2.sysml
+graph-diff	spec-examples/sysml/8.4.13.1/1.sysml
+stable	spec-examples/sysml/8.4.13.10/1.sysml
+stable	spec-examples/sysml/8.4.13.10/2.sysml
+graph-diff	spec-examples/sysml/8.4.13.10/3.sysml
+graph-diff	spec-examples/sysml/8.4.13.10/4.sysml
+stable	spec-examples/sysml/8.4.13.11/1.sysml
+unwritable	spec-examples/sysml/8.4.13.11/2.sysml
+unwritable	spec-examples/sysml/8.4.13.11/3.sysml
+unwritable	spec-examples/sysml/8.4.13.2/1.sysml
+unwritable	spec-examples/sysml/8.4.13.2/2.sysml
+refused:syntax	spec-examples/sysml/8.4.13.2/3.sysml
+unwritable	spec-examples/sysml/8.4.13.2/4.sysml
+unwritable	spec-examples/sysml/8.4.13.2/5.sysml
+graph-diff	spec-examples/sysml/8.4.13.3/1.sysml
+unwritable	spec-examples/sysml/8.4.13.3/2.kerml
+refused:syntax	spec-examples/sysml/8.4.13.4/1.sysml
+refused:syntax	spec-examples/sysml/8.4.13.4/2.sysml
+refused:syntax	spec-examples/sysml/8.4.13.4/3.sysml
+refused:syntax	spec-examples/sysml/8.4.13.4/4.sysml
+refused:syntax	spec-examples/sysml/8.4.13.4/5.sysml
+refused:syntax	spec-examples/sysml/8.4.13.4/6.sysml
+refused:syntax	spec-examples/sysml/8.4.13.4/7.sysml
+refused:syntax	spec-examples/sysml/8.4.13.4/8.sysml
+refused:syntax	spec-examples/sysml/8.4.13.4/9.sysml
+stable	spec-examples/sysml/8.4.13.5/1.sysml
+graph-diff	spec-examples/sysml/8.4.13.5/2.sysml
+stable	spec-examples/sysml/8.4.13.5/3.sysml
+graph-diff	spec-examples/sysml/8.4.13.5/4.sysml
+unwritable	spec-examples/sysml/8.4.13.5/5.sysml
+refused:syntax	spec-examples/sysml/8.4.13.6/1.sysml
+graph-diff	spec-examples/sysml/8.4.13.6/2.sysml
+graph-diff	spec-examples/sysml/8.4.13.6/3.sysml
+graph-diff	spec-examples/sysml/8.4.13.6/4.sysml
+unwritable	spec-examples/sysml/8.4.13.6/5.sysml
+stable	spec-examples/sysml/8.4.13.6/6.sysml
+graph-diff	spec-examples/sysml/8.4.13.6/7.sysml
+unwritable	spec-examples/sysml/8.4.13.6/8.sysml
+stable	spec-examples/sysml/8.4.13.7/1.sysml
+unwritable	spec-examples/sysml/8.4.13.7/2.sysml
+stable	spec-examples/sysml/8.4.13.8/1.sysml
+graph-diff	spec-examples/sysml/8.4.13.8/2.sysml
+refused:syntax	spec-examples/sysml/8.4.13.9/1.sysml
+stable	spec-examples/sysml/8.4.14.1/1.sysml
+stable	spec-examples/sysml/8.4.14.1/2.sysml
+unwritable	spec-examples/sysml/8.4.14.2/1.sysml
+stable	spec-examples/sysml/8.4.14.2/2.sysml
+refused:syntax	spec-examples/sysml/8.4.14.2/3.sysml
+stable	spec-examples/sysml/8.4.14.2/4.sysml
+refused:syntax	spec-examples/sysml/8.4.14.3/1.sysml
+refused:syntax	spec-examples/sysml/8.4.14.3/2.kerml
+stable	spec-examples/sysml/8.4.14.4/1.sysml
+unwritable	spec-examples/sysml/8.4.14.4/2.sysml
+unwritable	spec-examples/sysml/8.4.14.4/3.sysml
+graph-diff	spec-examples/sysml/8.4.15.1/1.sysml
+stable	spec-examples/sysml/8.4.15.1/2.sysml
+unwritable	spec-examples/sysml/8.4.15.2/1.sysml
+refused:syntax	spec-examples/sysml/8.4.15.2/2.sysml
+stable	spec-examples/sysml/8.4.15.2/3.sysml
+stable	spec-examples/sysml/8.4.16.1/1.sysml
+unwritable	spec-examples/sysml/8.4.16.2/1.sysml
+unwritable	spec-examples/sysml/8.4.16.2/2.sysml
+unwritable	spec-examples/sysml/8.4.16.3/1.sysml
+stable	spec-examples/sysml/8.4.17.1/1.sysml
+unwritable	spec-examples/sysml/8.4.17.1/2.sysml
+stable	spec-examples/sysml/8.4.17.1/3.sysml
+unwritable	spec-examples/sysml/8.4.17.2/1.sysml
+unwritable	spec-examples/sysml/8.4.17.2/2.sysml
+unwritable	spec-examples/sysml/8.4.17.2/3.sysml
+unwritable	spec-examples/sysml/8.4.17.3/1.sysml
+unwritable	spec-examples/sysml/8.4.17.3/2.sysml
+unwritable	spec-examples/sysml/8.4.17.3/3.sysml
+unwritable	spec-examples/sysml/8.4.17.3/4.sysml
+stable	spec-examples/sysml/8.4.17.4/1.sysml
+unwritable	spec-examples/sysml/8.4.17.5/1.sysml
+refused:syntax	spec-examples/sysml/8.4.17.5/2.sysml
+refused:syntax	spec-examples/sysml/8.4.18.1/1.sysml
+graph-diff	spec-examples/sysml/8.4.18.1/2.sysml
+unwritable	spec-examples/sysml/8.4.18.2/1.sysml
+refused:syntax	spec-examples/sysml/8.4.18.2/2.sysml
+graph-diff	spec-examples/sysml/8.4.18.2/3.sysml
+unwritable	spec-examples/sysml/8.4.19.1/1.sysml
+unwritable	spec-examples/sysml/8.4.19.2/1.sysml
+unwritable	spec-examples/sysml/8.4.20.1/1.sysml
+unwritable	spec-examples/sysml/8.4.20.2/1.sysml
+stable	spec-examples/sysml/8.4.21.1/1.sysml
+unwritable	spec-examples/sysml/8.4.21.2/1.sysml
+stable	spec-examples/sysml/8.4.21.3/1.sysml
+stable	spec-examples/sysml/8.4.21.3/2.sysml
+unwritable	spec-examples/sysml/8.4.21.3/3.sysml
+stable	spec-examples/sysml/8.4.22.2/1.sysml
+unwritable	spec-examples/sysml/8.4.22.3/1.sysml
+unwritable	spec-examples/sysml/8.4.22.4/1.sysml
+refused:syntax	spec-examples/sysml/8.4.22.4/2.sysml
+unwritable	spec-examples/sysml/8.4.22.6/1.sysml
+refused:syntax	spec-examples/sysml/8.4.22.6/2.sysml
+graph-diff	spec-examples/sysml/8.4.3.1/1.sysml
+unwritable	spec-examples/sysml/8.4.3.2/1.sysml
+stable	spec-examples/sysml/8.4.5.1/1.sysml
+stable	spec-examples/sysml/8.4.5.1/2.kerml
+stable	spec-examples/sysml/8.4.5.2/1.sysml
+stable	spec-examples/sysml/8.4.5.2/2.sysml
+unwritable	spec-examples/sysml/8.4.5.2/3.kerml
+stable	spec-examples/sysml/8.4.5.3/1.sysml
+stable	spec-examples/sysml/8.4.5.3/2.sysml
+stable	spec-examples/sysml/8.4.6.2/1.sysml
+stable	spec-examples/sysml/8.4.7.2/1.sysml
+graph-diff	spec-examples/sysml/8.4.8.1/1.sysml
+unwritable	spec-examples/sysml/8.4.8.2/1.sysml
+unwritable	spec-examples/sysml/8.4.8.2/2.sysml
+unwritable	spec-examples/sysml/8.4.8.2/3.sysml
+unwritable	spec-examples/sysml/8.4.8.2/4.sysml
+graph-diff	spec-examples/sysml/8.4.9.1/1.sysml
+unwritable	spec-examples/sysml/8.4.9.1/2.sysml
+graph-diff	spec-examples/sysml/8.4.9.1/3.sysml
+unwritable	spec-examples/sysml/8.4.9.1/4.sysml
+unwritable	spec-examples/sysml/8.4.9.2/1.sysml
+unwritable	spec-examples/sysml/8.4.9.2/2.sysml
+refused:syntax	spec-examples/sysml/8.4.9.2/3.sysml
+unwritable	spec-examples/sysml/8.4.9.3/1.sysml
+unwritable	spec-examples/sysml/8.4.9.3/2.kerml
+unwritable	spec-examples/sysml/8.4.9.4/1.sysml
+unwritable	spec-examples/sysml/8.4.9.4/2.kerml
+stable	state-machine-demo.sysml
+unwritable	sysml-v2-training/01. Packages/Comment Example.sysml
+unwritable	sysml-v2-training/01. Packages/Documentation Example.sysml
+unwritable	sysml-v2-training/01. Packages/Package Example.sysml
+stable	sysml-v2-training/02. Part Definitions/Part Definition Example.sysml
+stable	sysml-v2-training/03. Generalization/Generalization Example.sysml
+stable	sysml-v2-training/04. Subsetting/Subsetting Example.sysml
+stable	sysml-v2-training/05. Redefinition/Redefinition Example.sysml
+stable	sysml-v2-training/06. Enumeration Definitions/Enumeration Definitions-1.sysml
+unwritable	sysml-v2-training/06. Enumeration Definitions/Enumeration Definitions-2.sysml
+stable	sysml-v2-training/07. Parts/Parts Example-1.sysml
+stable	sysml-v2-training/07. Parts/Parts Example-2.sysml
+stable	sysml-v2-training/08. Items/Items Example.sysml
+stable	sysml-v2-training/09. Connections/Connections Example.sysml
+stable	sysml-v2-training/10. Ports/Port Conjugation Example.sysml
+stable	sysml-v2-training/10. Ports/Port Example.sysml
+stable	sysml-v2-training/11. Interfaces/Interface Decomposition Example.sysml
+unwritable	sysml-v2-training/11. Interfaces/Interface Example.sysml
+unwritable	sysml-v2-training/12. Binding Connectors/Binding Connectors Example-1.sysml
+unwritable	sysml-v2-training/12. Binding Connectors/Binding Connectors Example-2.sysml
+unwritable	sysml-v2-training/13. Flows/Flow Definition Example.sysml
+unwritable	sysml-v2-training/13. Flows/Flow Interface Example.sysml
+unwritable	sysml-v2-training/13. Flows/Flow Usage Example.sysml
+stable	sysml-v2-training/14. Action Definitions/Action Definition Example.sysml
+unwritable	sysml-v2-training/14. Action Definitions/Action Shorthand Example.sysml
+stable	sysml-v2-training/14. Action Definitions/Action Succession Example-1.sysml
+stable	sysml-v2-training/14. Action Definitions/Action Succession Example-2.sysml
+unwritable	sysml-v2-training/15. Actions/Action Decomposition.sysml
+unwritable	sysml-v2-training/16. Conditional Succession/Conditional Succession Example-1.sysml
+graph-diff	sysml-v2-training/16. Conditional Succession/Conditional Succession Example-2.sysml
+unwritable	sysml-v2-training/17. Control/Camera.sysml
+stable	sysml-v2-training/17. Control/Control Structures Example.sysml
+unwritable	sysml-v2-training/17. Control/Decision Example.sysml
+stable	sysml-v2-training/17. Control/Fork Join Example.sysml
+stable	sysml-v2-training/17. Control/Merge Example.sysml
+unwritable	sysml-v2-training/18. Action Performance/Action Performance Example.sysml
+stable	sysml-v2-training/19. Terminate Actions/Terminate Actions Example-1.sysml
+stable	sysml-v2-training/19. Terminate Actions/Terminate Actions Example-2.sysml
+graph-diff	sysml-v2-training/20. Assignment Actions/Assignment Example.sysml
+unwritable	sysml-v2-training/21. Asynchronous Messaging/Messaging Example.sysml
+unwritable	sysml-v2-training/21. Asynchronous Messaging/Messaging with Ports.sysml
+stable	sysml-v2-training/22. Opaque Actions/Opaque Action Example.sysml
+stable	sysml-v2-training/23. State Definitions/State Definition Example-1.sysml
+stable	sysml-v2-training/23. State Definitions/State Definition Example-2.sysml
+stable	sysml-v2-training/24. States/State Actions.sysml
+stable	sysml-v2-training/24. States/State Decomposition-1.sysml
+stable	sysml-v2-training/24. States/State Decomposition-2.sysml
+unwritable	sysml-v2-training/25. Transitions/Change and Time Triggers.sysml
+unwritable	sysml-v2-training/25. Transitions/Local Clock Example.sysml
+unwritable	sysml-v2-training/25. Transitions/Transition Actions.sysml
+unwritable	sysml-v2-training/26. State Exhibition/State Exhibition Example.sysml
+stable	sysml-v2-training/27. Occurrences/Event Occurrence Example.sysml
+unwritable	sysml-v2-training/27. Occurrences/Interaction Example-1.sysml
+unwritable	sysml-v2-training/27. Occurrences/Interaction Example-2.sysml
+unwritable	sysml-v2-training/27. Occurrences/Interaction Realization-1.sysml
+unwritable	sysml-v2-training/27. Occurrences/Interaction Realization-2.sysml
+unwritable	sysml-v2-training/27. Occurrences/Message Payload Example.sysml
+stable	sysml-v2-training/27. Occurrences/Time Slice and Snapshot Example.sysml
+unwritable	sysml-v2-training/28. Individuals/Individuals and Roles-1.sysml
+unwritable	sysml-v2-training/28. Individuals/Individuals and Snapshots Example.sysml
+unwritable	sysml-v2-training/28. Individuals/Individuals and Time Slices.sysml
+unwritable	sysml-v2-training/29. Expressions/Car Mass Rollup Example 1.sysml
+unwritable	sysml-v2-training/29. Expressions/Car Mass Rollup Example 2.sysml
+stable	sysml-v2-training/29. Expressions/MassRollup1.sysml
+unwritable	sysml-v2-training/29. Expressions/MassRollup2.sysml
+stable	sysml-v2-training/30. Calculations/Calculation Definitions.sysml
+unwritable	sysml-v2-training/30. Calculations/Calculation Usages-1.sysml
+unwritable	sysml-v2-training/30. Calculations/Calculation Usages-2.sysml
+unwritable	sysml-v2-training/31. Constraints/Analytical Constraints.sysml
+graph-diff	sysml-v2-training/31. Constraints/Constraint Assertions-1.sysml
+graph-diff	sysml-v2-training/31. Constraints/Constraint Assertions-2.sysml
+graph-diff	sysml-v2-training/31. Constraints/Constraints Example-1.sysml
+graph-diff	sysml-v2-training/31. Constraints/Constraints Example-2.sysml
+unwritable	sysml-v2-training/31. Constraints/Derivation Constraints.sysml
+stable	sysml-v2-training/31. Constraints/Time Constraints.sysml
+stable	sysml-v2-training/32. Requirements/Requirement Definitions.sysml
+unwritable	sysml-v2-training/32. Requirements/Requirement Groups.sysml
+unwritable	sysml-v2-training/32. Requirements/Requirement Satisfaction.sysml
+unwritable	sysml-v2-training/32. Requirements/Requirement Usages.sysml
+unwritable	sysml-v2-training/33. Analysis/Analysis Case Definition Example.sysml
+unwritable	sysml-v2-training/33. Analysis/Analysis Case Usage Example.sysml
+stable	sysml-v2-training/33. Analysis/Trade Study Analysis Example.sysml
+graph-diff	sysml-v2-training/34. Verification/Verification Case Definition Example.sysml
+unwritable	sysml-v2-training/34. Verification/Verification Case Usage Example.sysml
+stable	sysml-v2-training/35. Use Cases/Use Case Definition Example.sysml
+unwritable	sysml-v2-training/35. Use Cases/Use Case Usage Example.sysml
+unwritable	sysml-v2-training/36. Variability/Variation Configuration.sysml
+graph-diff	sysml-v2-training/36. Variability/Variation Definitions.sysml
+unwritable	sysml-v2-training/36. Variability/Variation Usages.sysml
+stable	sysml-v2-training/37. Dependencies/Dependency Example.sysml
+stable	sysml-v2-training/38. Allocation/Allocation Definition Example.sysml
+unwritable	sysml-v2-training/38. Allocation/Allocation Usage Example.sysml
+unwritable	sysml-v2-training/39. Metadata/Metadata Example-1.sysml
+unwritable	sysml-v2-training/39. Metadata/Metadata Example-2.sysml
+unwritable	sysml-v2-training/40. Filtering/Filtering Example-1.sysml
+graph-diff	sysml-v2-training/40. Filtering/Filtering Example-2.sysml
+unwritable	sysml-v2-training/41. Language Extension/Model Library Example.sysml
+unwritable	sysml-v2-training/41. Language Extension/Semantic Metadata Example.sysml
+unwritable	sysml-v2-training/41. Language Extension/User Keyword Example.sysml
+stable	sysml-v2-training/42. Views/Viewpoint Example.sysml
+unwritable	sysml-v2-training/42. Views/Views Example.sysml
+graph-diff	verdicts-demo/rover.sysml
+unwritable	views-demo.sysml

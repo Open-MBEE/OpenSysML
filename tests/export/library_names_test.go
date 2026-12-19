@@ -24,6 +24,7 @@ const libraryNamesModel = `package L {
 // as the OMG API JSON shape has it, since an ownerless element there is a root
 // a reader would declare anew. The graph (Turtle) still names each one (#731).
 func TestAPIJSONCarriesNoLibraryElements(t *testing.T) {
+	t.Parallel()
 	out, err := convert.ConvertWith("l.sysml", []byte(libraryNamesModel), convert.FormatSysML, convert.FormatAPIJSON, convert.Options{InheritedMembers: true})
 	if err != nil {
 		t.Fatal(err)
@@ -39,7 +40,12 @@ func TestAPIJSONCarriesNoLibraryElements(t *testing.T) {
 		if e["isLibraryElement"] == true {
 			t.Errorf("the element form holds the library element %v", e["qualifiedName"])
 		}
-		if _, owned := e["owner"]; !owned && e["@type"] != "Namespace" {
+		_, owned := e["owner"]
+		if !owned {
+			// A relationship its related element owns directly has no owner (KerML deriveElementOwner).
+			owned = e["owningRelatedElement"] != nil
+		}
+		if !owned && e["@type"] != "Namespace" {
 			t.Errorf("the element form holds an ownerless %v %v, which a reader takes for a root", e["@type"], id)
 		}
 	}
@@ -104,6 +110,7 @@ func TestAPIJSONCarriesNoLibraryElements(t *testing.T) {
 // An older element form that named its library elements as ownerless
 // isLibraryElement stubs still reads: the stubs are references, not declarations.
 func TestAPIJSONWithLibraryStubsStillReads(t *testing.T) {
+	t.Parallel()
 	out, err := convert.Convert("l.sysml", []byte(libraryNamesModel), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatal(err)
@@ -134,6 +141,7 @@ func TestAPIJSONWithLibraryStubsStillReads(t *testing.T) {
 // The names are a record, not declarations: the graph reads back, source text
 // stripped, as the notation that produced it, in Turtle and in the API's JSON.
 func TestLibraryNamesReadBackAsReferences(t *testing.T) {
+	t.Parallel()
 	_, back := graphOnlyRoundTrip(t, "l.sysml", []byte(libraryNamesModel))
 	if string(back) != libraryNamesModel {
 		t.Errorf("the notation read back changed:\n%s", back)
@@ -159,6 +167,7 @@ func TestLibraryNamesReadBackAsReferences(t *testing.T) {
 // A library element named otherwise than the bundled library names its id is
 // refused rather than trusted.
 func TestLibraryNameThatDisagreesIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("l.sysml", []byte(libraryNamesModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
@@ -179,6 +188,7 @@ func TestLibraryNameThatDisagreesIsRefused(t *testing.T) {
 // whose memberElement is another library element is refused, not read as an
 // import of either.
 func TestLibraryMembershipOwningAnotherElementIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("l.sysml", []byte(libraryNamesModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)
@@ -204,6 +214,7 @@ func TestLibraryMembershipOwningAnotherElementIsRefused(t *testing.T) {
 // isLibraryElement is an xsd:boolean, so "1" marks a library element as
 // "true" does: the element is still a reference, not a declaration.
 func TestLibraryMarkerReadsEitherBooleanSpelling(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("l.sysml", []byte(libraryNamesModel), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatal(err)

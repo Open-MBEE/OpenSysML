@@ -8,8 +8,8 @@ part system
     port monitor
 
 connections:
-  cmd -- plant
-  monitor -- status
+  controller.cmd -- plant
+  controller.monitor -- plant.status
 
 not represented:
   - 2 elements nested deeper than 1 level not shown

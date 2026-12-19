@@ -25,6 +25,14 @@ type APIJSONOptions struct {
 	// InheritedMembers completes the derived families that repeat inherited members
 	// on every Namespace and Type (apiJSONInheritedFamilies); off, an element carries its owned structure.
 	InheritedMembers bool
+	// Projection writes only the elements the caller names. Nil or empty writes the whole model.
+	Projection *APIJSONProjection
+	// ProjectionGraph supplies names missing from a document-filtered graph;
+	// the output graph still decides which selected subjects are emitted.
+	ProjectionGraph *rdf.Graph
+	// Interchange writes each element as the normative SysML.json requires (KerML 10.4.1, 10.4.5):
+	// see apiJSONElementWriter.interchangeElement. It implies InheritedMembers.
+	Interchange bool
 }
 
 const (
@@ -116,12 +124,46 @@ func apiJSONElementsWithOptions(graph *rdf.Graph, options APIJSONOptions) ([]api
 	return elements, nil
 }
 
-// apiJSONEachElement hands visit the element object of every subject in order;
-// the object is visit's to keep, and nothing here holds it afterwards.
-func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(apiJSONObject) error) error {
-	wrapped, err := withRootNamespace(graph)
+// libraryStubsOfOneType states each library stub of several rdf:types as the most specific of
+// them, the metaclass the notation reader takes it for; one with no such type is left as it is.
+func libraryStubsOfOneType(graph *rdf.Graph) *rdf.Graph {
+	specific := map[rdf.Term]string{}
+	for _, subject := range graph.SubjectsView() {
+		types := graph.ObjectsView(subject, rdf.RDFType)
+		if len(types) < 2 || !LibraryReference(graph, subject) {
+			continue
+		}
+		classes := make([]string, len(types))
+		for i, class := range types {
+			classes[i] = class.Value
+		}
+		if class, ok := ontology.MostSpecific(classes); ok {
+			specific[subject] = class
+		}
+	}
+	if len(specific) == 0 {
+		return graph
+	}
+	triples := make([]rdf.Triple, 0, graph.Len())
+	for _, triple := range graph.Triples() {
+		class, stub := specific[triple.Subject]
+		if stub && triple.Predicate.Value == rdf.RDFType && triple.Object.Value != class {
+			continue
+		}
+		triples = append(triples, triple)
+	}
+	return rdf.NewGraphOf(triples, graph.Prefixes)
+}
+
+// apiJSONSettledWriter settles a graph for the element writer and returns both:
+// the collections the writer reads and the indexes it derives names with.
+func apiJSONSettledWriter(graph *rdf.Graph, options APIJSONOptions) (*rdf.Graph, *apiJSONElementWriter, error) {
+	if options.Interchange {
+		graph = withUnresolvedReferenceCarriers(graph)
+	}
+	wrapped, err := withRootNamespace(libraryStubsOfOneType(graph))
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
 	settled, err := rdf.ReconcileCollectionsWithPolicy(wrapped, func(subject rdf.Term, key string) bool {
 		metaclass := apiJSONOntologyMetaclass(strings.TrimPrefix(wrapped.Type(subject), rdf.SysML))
@@ -129,12 +171,7 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 		return ok && property.Nonunique
 	})
 	if err != nil {
-		return err
-	}
-	subjects := settled.SubjectsView()
-	var referenced map[string]bool
-	if options.LibraryReferences != nil {
-		referenced = map[string]bool{}
+		return nil, nil, err
 	}
 	index := newAPIJSONWriteIndex(settled)
 	evaluation := newAPIJSONEvaluationWithIndex(index)
@@ -150,6 +187,28 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 		options:            options,
 		scratch:            &apiJSONWriteScratch{},
 	}
+	return settled, writer, nil
+}
+
+// apiJSONEachElement hands visit the element object of every subject in order;
+// the object is visit's to keep, and nothing here holds it afterwards.
+func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(apiJSONObject) error) error {
+	if options.Interchange {
+		options.InheritedMembers = true
+	}
+	settled, writer, err := apiJSONSettledWriter(graph, options)
+	if err != nil {
+		return err
+	}
+	subjects := settled.SubjectsView()
+	var referenced map[string]bool
+	if options.LibraryReferences != nil {
+		referenced = map[string]bool{}
+	}
+	projection, err := apiJSONProjectionOf(settled, writer, options)
+	if err != nil {
+		return err
+	}
 	var reached map[string]bool
 	if options.IncludeLibraryStubs && !options.InheritedMembers {
 		if reached, err = apiJSONOwnedStubIDs(settled, subjects, *writer); err != nil {
@@ -157,29 +216,15 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 		}
 	}
 	for _, subject := range subjects {
-		// The element form holds the model's own elements only; a library element
-		// stays a bare reference, as an ownerless element there is a root (the OMG API JSON shape).
-		library := LibraryReference(settled, subject)
-		if library && !options.IncludeLibraryStubs {
+		if projection != nil && !projection.Matches(subject) {
 			continue
 		}
-		if id, _ := rdf.SubjectID(subject); library && reached != nil && !reached[id] {
-			continue
-		}
-		element, err := writer.element(subject)
+		element, written, err := apiJSONWrittenElement(settled, writer, options, reached, subject)
 		if err != nil {
 			return err
 		}
-		if library {
-			// Legacy stubs carry stated properties, not metamodel defaults; a stub typed
-			// IndividualDefinition/IndividualUsage states isIndividual by that type.
-			_, legacyIndividual := legacyMetaclasses[rdf.LocalName(settled.Type(subject))]
-			element = slices.DeleteFunc(element, func(member apiJSONMember) bool {
-				if member.key == "@id" || member.key == "@type" || (legacyIndividual && member.key == "isIndividual") {
-					return false
-				}
-				return !settled.HasProperty(subject, rdf.SysML+member.key)
-			})
+		if !written {
+			continue
 		}
 		if referenced != nil {
 			apiJSONNoteReferencedIDs(referenced, element)
@@ -196,6 +241,61 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 		options.LibraryReferences(refs)
 	}
 	return nil
+}
+
+// apiJSONProjectionOf indexes the projection options ask for, nil when they ask for none. It
+// projects over written names: the full graph supplies names a document filter omitted, and
+// the output graph limits which subjects are written.
+func apiJSONProjectionOf(settled *rdf.Graph, writer *apiJSONElementWriter, options APIJSONOptions) (*apiJSONProjectionIndex, error) {
+	if options.Projection.Empty() {
+		return nil, nil
+	}
+	projectionGraph, projectionWriter := settled, writer
+	if options.ProjectionGraph != nil {
+		var err error
+		projectionGraph, projectionWriter, err = apiJSONSettledWriter(options.ProjectionGraph, options)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return newAPIJSONProjectionIndex(projectionGraph, projectionWriter, options.Projection)
+}
+
+// apiJSONWrittenElement is the element form of subject, and whether the output states it;
+// reached, when set, is the library stubs the model's own elements reach.
+func apiJSONWrittenElement(settled *rdf.Graph, writer *apiJSONElementWriter, options APIJSONOptions, reached map[string]bool, subject rdf.Term) (apiJSONObject, bool, error) {
+	// The element form holds the model's own elements only. A library element stays a bare
+	// reference unless nothing else names it: no bundled id, and no table receiving its name.
+	library := LibraryReference(settled, subject)
+	if library && !options.IncludeLibraryStubs && (options.LibraryReferences != nil || bundledLibraryID(subject)) {
+		return nil, false, nil
+	}
+	if id, _ := rdf.SubjectID(subject); library && reached != nil && !reached[id] {
+		return nil, false, nil
+	}
+	// A note is source layout, not an element of the model the interchange form states.
+	if options.Interchange && settled.Type(subject) == rdf.OpenSysML+mNote {
+		return nil, false, nil
+	}
+	element, err := writer.element(subject)
+	if err != nil {
+		return nil, false, err
+	}
+	if library {
+		// Legacy stubs carry stated properties, not metamodel defaults; a stub typed
+		// IndividualDefinition/IndividualUsage states isIndividual by that type.
+		_, legacyIndividual := legacyMetaclasses[rdf.LocalName(settled.Type(subject))]
+		element = slices.DeleteFunc(element, func(member apiJSONMember) bool {
+			if member.key == "@id" || member.key == "@type" || (legacyIndividual && member.key == "isIndividual") {
+				return false
+			}
+			return !settled.HasProperty(subject, rdf.SysML+member.key)
+		})
+	}
+	if library && options.Interchange && !options.IncludeLibraryStubs {
+		element = interchangeLibraryStub(settled.Type(subject), element)
+	}
+	return element, true, nil
 }
 
 // apiJSONWriter writes element objects compact into one buffer. Strings keep
@@ -358,6 +458,50 @@ type apiJSONElementWriter struct {
 	scratch            *apiJSONWriteScratch
 }
 
+// apiJSONMetaclassNames resolves the metaclass names an element is written with:
+// the ontology metaclass, the @type on the element, and the type for absence checks.
+func apiJSONMetaclassNames(graph *rdf.Graph, subject, typ rdf.Term) (string, string, rdf.Term) {
+	var metaclass string
+	if strings.HasPrefix(typ.Value, rdf.SysML) {
+		metaclass = strings.TrimPrefix(typ.Value, rdf.SysML)
+	}
+	typeName := apiJSONType(typ)
+	if standard, legacy := legacyMetaclasses[metaclass]; legacy {
+		metaclass, typeName = standard, standard
+	}
+	absenceType := typ
+	if _, legacy := legacyKerMLTypeMetaclasses[metaclass]; legacy {
+		keyword, _ := graph.Lexical(subject, rdf.OpenSysML+xDeclaredKeyword)
+		metaclass = legacyKerMLTypeMetaclass(metaclass, keyword)
+		typeName, absenceType = metaclass, rdf.SysMLTerm(metaclass)
+	}
+	return metaclass, typeName, absenceType
+}
+
+// writtenQualifiedName is the qualifiedName the writer emits, derived by the
+// metamodel evaluator; it is the name a projection by qualified name matches.
+func (w *apiJSONElementWriter) writtenQualifiedName(subject rdf.Term) (string, error) {
+	if w.evaluation == nil || w.evaluation.evaluator == nil || w.evaluation.structure == nil {
+		return "", nil
+	}
+	element, ok := w.evaluation.structure.element(subject)
+	if !ok {
+		return "", nil
+	}
+	value, supported := w.evaluation.evaluator.PropertyReadOnlyUncached(element, "Element", "qualifiedName")
+	if !supported {
+		return "", nil
+	}
+	switch value.Kind {
+	case metamodel.NullValue:
+		return "", nil
+	case metamodel.StringValue:
+		return value.String, nil
+	default:
+		return "", fmt.Errorf("qualifiedName has unsupported evaluator value kind %d", value.Kind)
+	}
+}
+
 func (w *apiJSONElementWriter) element(subject rdf.Term) (apiJSONObject, error) {
 	types := w.graph.ObjectsView(subject, rdf.RDFType)
 	if len(types) != 1 {
@@ -379,24 +523,8 @@ func (w *apiJSONElementWriter) element(subject rdf.Term) (apiJSONObject, error) 
 			Note: "an element's metaclass is a sysml: or sysx: term",
 		}
 	}
-	// The metaclass name for the ontology's multiplicity lookup, empty for a
-	// sysx: element the metamodel does not declare.
-	var metaclass string
-	if strings.HasPrefix(types[0].Value, rdf.SysML) {
-		metaclass = strings.TrimPrefix(types[0].Value, rdf.SysML)
-	}
-	typeName := apiJSONType(types[0])
-	standard, legacyIndividual := legacyMetaclasses[metaclass]
-	if legacyIndividual {
-		metaclass, typeName = standard, standard
-	}
-	// A legacy KerML type name is none of the metamodel's: the element is its metaclass.
-	absenceType := types[0]
-	if _, legacy := legacyKerMLTypeMetaclasses[metaclass]; legacy {
-		keyword, _ := w.graph.Lexical(subject, rdf.OpenSysML+xDeclaredKeyword)
-		metaclass = legacyKerMLTypeMetaclass(metaclass, keyword)
-		typeName, absenceType = metaclass, rdf.SysMLTerm(metaclass)
-	}
+	metaclass, typeName, absenceType := apiJSONMetaclassNames(w.graph, subject, types[0])
+	_, legacyIndividual := legacyMetaclasses[rdf.LocalName(types[0].Value)]
 	predicates := w.graph.PredicatesView(subject)
 	element := make(apiJSONObject, 0, len(predicates)+5)
 	element = append(element,
@@ -405,20 +533,13 @@ func (w *apiJSONElementWriter) element(subject rdf.Term) (apiJSONObject, error) 
 	)
 	var mappingValues apiJSONObject
 	mappingValuesPosition := -1
+	derivedName, err := w.writtenQualifiedName(subject)
+	if err != nil {
+		return nil, err
+	}
 	var specName any
-	if w.evaluation != nil && w.evaluation.evaluator != nil && w.evaluation.structure != nil {
-		if semanticElement, ok := w.evaluation.structure.element(subject); ok {
-			value, supported := w.evaluation.evaluator.PropertyReadOnlyUncached(semanticElement, "Element", "qualifiedName")
-			if supported {
-				switch value.Kind {
-				case metamodel.NullValue:
-				case metamodel.StringValue:
-					specName = value.String
-				default:
-					return nil, fmt.Errorf("qualifiedName has unsupported evaluator value kind %d", value.Kind)
-				}
-			}
-		}
+	if derivedName != "" {
+		specName = derivedName
 	}
 	mappingName, hasMappingName, err := apiJSONMappingQualifiedName(w.graph, subject, w.mappingNames, specName)
 	if err != nil {
@@ -544,6 +665,9 @@ func (w *apiJSONElementWriter) element(subject rdf.Term) (apiJSONObject, error) 
 				value: graphOrder,
 			})
 		}
+	}
+	if w.options.Interchange {
+		element = w.interchangeElement(subject, metaclass, element)
 	}
 	return element, nil
 }
@@ -1161,6 +1285,59 @@ func apiJSONType(typ rdf.Term) string {
 	return strings.TrimPrefix(typ.Value, rdf.SysML)
 }
 
+// apiJSONSettledCollection reads a collection's members from its typed triples, which state them in the
+// annotation's order (see rdf.Graph.MarkCollectionsSettled), not from the annotation's JSON spelling the same.
+func apiJSONSettledCollection(subject rdf.Term, key string, objects []rdf.Term, objectProperty bool) (any, error) {
+	values := make([]any, 0, len(objects))
+	for _, object := range objects {
+		if object.IsIRI() {
+			values = append(values, APIJSONReference{ID: rdf.ReferenceID(subject, object)})
+			continue
+		}
+		value, err := apiJSONScalar(subject, key, object, objectProperty)
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, value)
+	}
+	return values, nil
+}
+
+// apiJSONAnnotatedCollection reads a collection's members in the order its json:
+// annotation states them: a reference its {"@id"}, a literal its triple's scalar.
+func apiJSONAnnotatedCollection(graph *rdf.Graph, cache *apiJSONTermCache, subject rdf.Term, key string, annotation rdf.Term, objects []rdf.Term, objectProperty bool) (any, error) {
+	if !annotation.IsLiteral() {
+		return nil, &UnsupportedError{
+			What: fmt.Sprintf("the annotation json:%s of <%s>", key, subject.Value),
+			Note: fmt.Sprintf("its object %s is not the JSON literal a collection is stated by", annotation),
+		}
+	}
+	members, err := cache.collectionMembers(graph, subject, key)
+	if err != nil {
+		return nil, &UnsupportedError{
+			What: fmt.Sprintf("the annotation json:%s of <%s>", key, subject.Value),
+			Note: err.Error(),
+		}
+	}
+	values := make([]any, 0, len(members))
+	for _, member := range members {
+		if member.ID != "" {
+			values = append(values, APIJSONReference{ID: member.ID})
+			continue
+		}
+		object, err := collectionObject(subject, objects, member)
+		if err != nil {
+			return nil, err
+		}
+		value, err := apiJSONScalar(subject, key, object, objectProperty)
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, value)
+	}
+	return values, nil
+}
+
 // apiJSONSysMLValue is the value a sysml: key carries: the collection its
 // json: annotation states, an array when the metamodel declares the property
 // multi-valued, or its single object as a scalar.
@@ -1176,70 +1353,37 @@ func apiJSONSysMLValue(
 	if key == "chainingFeature" {
 		ordered := apiJSONOrderedFeatureChain(graph, nameIndex, subject)
 		if len(ordered) > 0 {
-			return apiJSONValues(subject, key, ordered, objectProperty)
+			value, err := apiJSONValues(subject, key, ordered, objectProperty)
+			if _, list := value.([]any); err == nil && !list && propertyKnown && property.Many {
+				// A one-link chain is still the list Feature::chainingFeature is.
+				value = []any{value}
+			}
+			return value, err
 		}
 	}
 	objects := graph.ObjectsView(subject, predicate)
 	nonunique := propertyKnown && property.Nonunique
 	if _, ok := graph.Object(subject, rdf.AnnotationJSON+key); ok && graph.CollectionsSettled() && !nonunique {
-		// The typed triples state the collection in the annotation's order (see
-		// rdf.Graph.MarkCollectionsSettled), so its members are read from them
-		// rather than from the annotation's JSON, which spells the same members.
-		values := make([]any, 0, len(objects))
-		for _, object := range objects {
-			if object.IsIRI() {
-				values = append(values, APIJSONReference{ID: rdf.ReferenceID(subject, object)})
-				continue
-			}
-			value, err := apiJSONScalar(subject, key, object, objectProperty)
-			if err != nil {
-				return nil, err
-			}
-			values = append(values, value)
-		}
-		return values, nil
+		return apiJSONSettledCollection(subject, key, objects, objectProperty)
 	}
 	if annotation, ok := graph.Object(subject, rdf.AnnotationJSON+key); ok {
-		if !annotation.IsLiteral() {
-			return nil, &UnsupportedError{
-				What: fmt.Sprintf("the annotation json:%s of <%s>", key, subject.Value),
-				Note: fmt.Sprintf("its object %s is not the JSON literal a collection is stated by", annotation),
-			}
-		}
-		members, err := cache.collectionMembers(graph, subject, key)
-		if err != nil {
-			return nil, &UnsupportedError{
-				What: fmt.Sprintf("the annotation json:%s of <%s>", key, subject.Value),
-				Note: err.Error(),
-			}
-		}
-		// The members emit in the annotation's order: a reference its {"@id"},
-		// a literal its triple's scalar, which is resolved or omitted below.
-		values := make([]any, 0, len(members))
-		for _, member := range members {
-			if member.ID != "" {
-				values = append(values, APIJSONReference{ID: member.ID})
-				continue
-			}
-			object, err := collectionObject(subject, objects, member)
-			if err != nil {
-				return nil, err
-			}
-			value, err := apiJSONScalar(subject, key, object, objectProperty)
-			if err != nil {
-				return nil, err
-			}
-			values = append(values, value)
-		}
-		return values, nil
+		return apiJSONAnnotatedCollection(graph, cache, subject, key, annotation, objects, objectProperty)
 	}
 	// An unbounded property is always an array, in triple order; a sysx:
-	// element has no metaclass, so the name's declarations must agree.
+	// element has no metaclass, so the name's declarations must agree, and one
+	// they disagree on is refused rather than written as either form.
 	many := false
 	if metaclass != "" {
 		many = propertyKnown && property.Many
 	} else {
-		many, _ = ontology.ManyAgreed(key)
+		agreed := false
+		many, agreed = ontology.ManyAgreed(key)
+		if !agreed && len(ontology.LookupProperty(key)) > 0 {
+			return nil, &UnsupportedError{
+				What: fmt.Sprintf("sysml:%s of <%s>", key, subject.Value),
+				Note: "the element has no metaclass and the metaclasses declaring the property disagree on whether it is multi-valued, so neither an array nor a scalar is its stated form",
+			}
+		}
 	}
 	if many {
 		values := make([]any, 0, len(objects))

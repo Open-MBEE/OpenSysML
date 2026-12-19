@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>OpenMBEE.OpenSysML.Generate</AssemblyName>
+    <RootNamespace>OpenMBEE.OpenSysML.Generate</RootNamespace>
+    <!-- Run from a checkout with dotnet run (make dotnet-generate wraps it), or installed as the opensysml-generate tool. -->
+    <OutputType>Exe</OutputType>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>opensysml-generate</ToolCommandName>
+    <Description>Generates typed C# interfaces and classes over a SysML model's definitions, read through a sysml-grpc service.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)../../packaging/README.md" Pack="true" PackagePath="/" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../OpenMBEE.OpenSysML/OpenMBEE.OpenSysML.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OpenMBEE.OpenSysML.Generate.Tests" />
+  </ItemGroup>
+</Project>

@@ -135,6 +135,7 @@ func actionRun(t *testing.T, idx *symbols.Index, path, name string) func(*Contex
 
 // Every conformance case with an admissible set explores the same on eight jobs as on one.
 func TestExploreWithIsExploreOverTheConformanceCorpus(t *testing.T) {
+	t.Parallel()
 	conformanceDir := filepath.Join("testdata", "conformance")
 	knownFailures := loadKnownFailures(t, conformanceDir)
 	entries, err := os.ReadDir(conformanceDir)
@@ -324,6 +325,43 @@ func TestExploreWithPutsNoMoreJobsToWorkThanRuns(t *testing.T) {
 		if job < 0 || job >= 2 {
 			t.Errorf("fresh built a context for job %d, want 0 or 1", job)
 		}
+	}
+}
+
+// A vast count under a vast runs budget still starts a bounded fleet, and explores the same.
+func TestExploreWithPutsNoMoreJobsToWorkThanTheBound(t *testing.T) {
+	budget := ExploreBudget{Runs: 1 << 30, Depth: 64}
+	if q := newExploreQueue(mustPolicy(t, "explore"), budget, 1<<30); q.jobs != MaxExploreJobs {
+		t.Fatalf("%d jobs, want the bound of %d", q.jobs, MaxExploreJobs)
+	}
+	idx, path := parseIndex(t, threeWritersModel)
+	policy, err := ExplorePolicy(budget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	most := 0
+	workers := newExploreWorkers(idx)
+	fresh := func(job int) (*Context, error) {
+		mu.Lock()
+		most = max(most, job)
+		mu.Unlock()
+		return workers.fresh(job)
+	}
+	run := actionRun(t, idx, path, "race")
+	bounded, err := ExploreWith(context.Background(), policy, 1<<30, fresh, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if most >= MaxExploreJobs {
+		t.Errorf("fresh built a context for job %d, want one under %d", most, MaxExploreJobs)
+	}
+	single, err := ExploreWith(context.Background(), policy, 1, newExploreWorkers(idx).fresh, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bounded.Runs != single.Runs || len(bounded.Outcomes) != len(single.Outcomes) {
+		t.Errorf("%d runs and %d outcomes at the bound, want the %d and %d of one job", bounded.Runs, len(bounded.Outcomes), single.Runs, len(single.Outcomes))
 	}
 }
 

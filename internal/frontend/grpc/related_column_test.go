@@ -25,6 +25,7 @@ func elementIDs(cell *pb.DocumentQueryCell) []string {
 // every related element in traversal order, an empty list as an empty cell,
 // and the count and any aggregates as an integer and a Boolean.
 func TestRunDocumentQueryCarriesRelatedColumns(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, traceMatrixFixture)
 

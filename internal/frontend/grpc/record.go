@@ -297,7 +297,7 @@ func (s *Service) mergeRecord(ctx context.Context, cached *CachedModel, src stri
 	}
 	var edited *pb.EditedDocument
 	if target >= 0 {
-		edits, lost, gone := nsmerge.MergeEdits(inputs[target].content, oldDecl, src, newDecl, newDecl.Name, describe)
+		edits, lost, gone := nsmerge.MergeEdits(inputs[target].content, oldDecl, src, newDecl, nsmerge.PathSegment(newDecl.Name), describe)
 		if drops := append(append([]string{}, lost...), gone...); len(drops) > 0 {
 			return fmt.Errorf("the model was left unchanged: recording would drop %s", strings.Join(drops, ", "))
 		}

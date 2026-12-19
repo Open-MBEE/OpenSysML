@@ -17,22 +17,22 @@ func TestActionNodeCarriesItsOwnFlow(t *testing.T) {
 	`)
 
 	leg := nodeNamed(t, graph, "leg")
-	sub, owns := graph.Subflows[leg]
+	sub, owns := flowSubflows(graph)[leg]
 	if !owns {
-		t.Fatalf("leg carries no subflow: %#v", graph.Subflows)
+		t.Fatalf("leg carries no subflow: %#v", flowSubflows(graph))
 	}
 	if sub.Err != nil {
 		t.Fatalf("leg subflow: %v", sub.Err)
 	}
-	if len(graph.Bodies[leg]) != 0 {
-		t.Errorf("leg lowered %d body statements, want none", len(graph.Bodies[leg]))
+	if len(graph.at(leg).body) != 0 {
+		t.Errorf("leg lowered %d body statements, want none", len(graph.at(leg).body))
 	}
 	step := nodeNamed(t, sub.Graph, "step")
-	if sub.Graph.Initial != step {
-		t.Errorf("subflow initial = %v, want step", sub.Graph.Initial)
+	if sub.Graph.DeclOf(sub.Graph.initial) != step {
+		t.Errorf("subflow initial = %v, want step", sub.Graph.DeclOf(sub.Graph.initial))
 	}
-	if len(sub.Graph.Bodies[step]) != 1 {
-		t.Errorf("step lowered %d statements, want 1", len(sub.Graph.Bodies[step]))
+	if len(sub.Graph.at(step).body) != 1 {
+		t.Errorf("step lowered %d statements, want 1", len(sub.Graph.at(step).body))
 	}
 }
 
@@ -54,7 +54,7 @@ func TestActionNodeSubflowsNest(t *testing.T) {
 
 	outer := subflowOf(t, graph, "outerLeg")
 	inner := subflowOf(t, outer, "innerLeg")
-	if inner.Initial == nil {
+	if inner.DeclOf(inner.initial) == nil {
 		t.Error("innermost flow has no initial node")
 	}
 }
@@ -74,8 +74,8 @@ func TestActionNodeSubflowStartsAtItsOneUnprecededStep(t *testing.T) {
 	`)
 
 	sub := subflowOf(t, graph, "leg")
-	if sub.Initial != nodeNamed(t, sub, "a") {
-		t.Errorf("subflow initial = %v, want a", sub.Initial)
+	if sub.DeclOf(sub.initial) != nodeNamed(t, sub, "a") {
+		t.Errorf("subflow initial = %v, want a", sub.DeclOf(sub.initial))
 	}
 }
 
@@ -92,8 +92,8 @@ func TestActionNodeSubflowWithoutOneStartKeepsNoInitial(t *testing.T) {
 				action leg { `+leg+` }
 			}
 		`)
-		if sub := subflowOf(t, graph, "leg"); sub.Initial != nil {
-			t.Errorf("%s: subflow initial = %v, want none", name, sub.Initial)
+		if sub := subflowOf(t, graph, "leg"); sub.DeclOf(sub.initial) != nil {
+			t.Errorf("%s: subflow initial = %v, want none", name, sub.DeclOf(sub.initial))
 		}
 	}
 }
@@ -109,11 +109,11 @@ func TestActionNodeWithoutFlowStaysALeaf(t *testing.T) {
 	`)
 
 	leg := nodeNamed(t, graph, "leg")
-	if _, owns := graph.Subflows[leg]; owns {
+	if _, owns := flowSubflows(graph)[leg]; owns {
 		t.Error("leaf node carries a subflow")
 	}
-	if len(graph.Bodies[leg]) != 1 {
-		t.Errorf("leaf node lowered %d statements, want 1", len(graph.Bodies[leg]))
+	if len(graph.at(leg).body) != 1 {
+		t.Errorf("leaf node lowered %d statements, want 1", len(graph.at(leg).body))
 	}
 }
 
@@ -131,7 +131,7 @@ func TestActionNodeSubflowCarriesItsFailure(t *testing.T) {
 	`)
 
 	leg := nodeNamed(t, graph, "leg")
-	sub, owns := graph.Subflows[leg]
+	sub, owns := flowSubflows(graph)[leg]
 	if !owns {
 		t.Fatal("leg carries no subflow")
 	}
@@ -143,7 +143,7 @@ func TestActionNodeSubflowCarriesItsFailure(t *testing.T) {
 func subflowOf(t *testing.T, graph *ActionGraph, name string) *ActionGraph {
 	t.Helper()
 	node := nodeNamed(t, graph, name)
-	sub, owns := graph.Subflows[node]
+	sub, owns := flowSubflows(graph)[node]
 	if !owns {
 		t.Fatalf("node %s carries no subflow", name)
 	}

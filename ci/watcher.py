@@ -934,6 +934,27 @@ def merge_queue_entries(fields):
     return (((d.get("data") or {}).get("repository") or {}).get("mergeQueue") or {}).get("entries", {}).get("nodes") or []
 
 
+def mq_run_waiting(r):
+    """Why one merge_group run holds the ordinary slots, or None: it is queued, or has jobs waiting for shared runners."""
+    own = CFG["own_runner_label_prefix"]
+    queued = r["status"] == "queued"
+    if queued and not own:
+        return f"merge_group run {r['databaseId']} queued"
+    own = json.dumps(own or "")
+    held = '[.jobs[] | select(.status == "queued" or .status == "waiting")]'
+    shared = f'[.[] | select({own} == "" or ([.labels[]? | startswith({own})] | any | not))] | length'
+    # A queued run counts unless every job it has waiting is for the project's own runners.
+    flt = f'{held} | if length == 0 then 1 else {shared} end' if queued else f'{held} | {shared}'
+    n = gh_json(["api", f"repos/{REPO}/actions/runs/{r['databaseId']}/jobs?per_page=100", "--jq", flt], ok_fail=True)
+    if n is None:
+        return f"merge_group run {r['databaseId']} jobs unreadable"
+    if n and queued:
+        return f"merge_group run {r['databaseId']} queued"
+    if n:
+        return f"merge_group run {r['databaseId']} has {n} job(s) waiting for runners"
+    return None
+
+
 def mq_waiting():
     """Release authority: the merge queue never waits for runners; no ordinary slot is granted while a merge_group run has jobs waiting."""
     seen = False
@@ -943,14 +964,9 @@ def mq_waiting():
             return "merge_group runs unreadable"
         seen = seen or bool(out)
         for r in out:
-            if r["status"] == "queued":
-                return f"merge_group run {r['databaseId']} queued"
-            n = gh_json(["api", f"repos/{REPO}/actions/runs/{r['databaseId']}/jobs?per_page=100", "--jq",
-                         '[.jobs[] | select(.status == "queued" or .status == "waiting")] | length'], ok_fail=True)
-            if n is None:
-                return f"merge_group run {r['databaseId']} jobs unreadable"
-            if n:
-                return f"merge_group run {r['databaseId']} has {n} job(s) waiting for runners"
+            why = mq_run_waiting(r)
+            if why:
+                return why
     if not seen:
         ns = merge_queue_entries("pullRequest{number}")
         if ns is None:

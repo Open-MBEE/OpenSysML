@@ -322,11 +322,19 @@ class SymbolNotFoundError(OpenSysMLError, KeyError):
     Attributes:
         name (str): Name that was looked up
         suggestions (list[str]): Names in the model close enough to be typos of it
+
+    Args:
+        message (str, optional): What to say in place of "no symbol named ...",
+            for a lookup of something other than a symbol (an object by id or path)
     """
 
-    def __init__(self, name, suggestions=None):
+    def __init__(self, name, suggestions=None, message=None):
         self.name = name
         self.suggestions = list(suggestions or [])
+        if message is not None:
+            # The service's own sentence, for a lookup that names no symbol (an object's).
+            super().__init__(message)
+            return
         message = f"no symbol named {name!r} in this model"
         if self.suggestions:
             message += "; did you mean " + ", ".join(
@@ -647,7 +655,7 @@ _RESULT_VIEW_TYPE = "type.googleapis.com/sysml.QueryResultView"
 
 
 def result_view_of(exc):
-    """The ``QVTS::QueryResult`` view a refused query carries, or ``""``.
+    """The ``QVTSView::QueryResult`` view a refused query carries, or ``""``.
 
     The service attaches it as a ``QueryResultView`` status detail when the
     call asked for the view and the query ended in a path or model error.

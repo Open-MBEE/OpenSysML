@@ -335,6 +335,8 @@ func (d *JSourceDocument) UnmarshalJSON(data []byte) error {
 type JParseSourcesRequest struct {
 	Documents         []*JSourceDocument `json:"documents,omitempty"`
 	StrictConformance bool               `json:"strictConformance,omitempty"`
+	// Keep is refused when stated: sysml-engine keeps every model it parses.
+	Keep *bool `json:"keep,omitempty"`
 }
 
 type JParseSourcesResponse struct {
@@ -351,6 +353,9 @@ type JRenderViewRequest struct {
 	// Compartments is the folding of a tree's owned members into compartment rows:
 	// "" or "positioned" (the default), "most" or "ports".
 	Compartments string `json:"compartments,omitempty"`
+	// Roles is how the actors and subjects of cases are drawn: "" or "separate"
+	// (the default, a node for each role of each case) or "shared".
+	Roles string `json:"roles,omitempty"`
 	// Form is the form to write into the reply's text beside its data, one of
 	// view.ViewForms; the rest are the options that form is written with.
 	Form      string `json:"form,omitempty"`
@@ -417,7 +422,9 @@ type JRenderCanvas struct {
 }
 
 type JRenderNode struct {
-	ID              string           `json:"id,omitempty"`
+	ID string `json:"id,omitempty"`
+	// ElementID is the declared element's EffectiveID, as protojson writes elementId.
+	ElementID       string           `json:"elementId,omitempty"`
 	Kind            string           `json:"kind,omitempty"`
 	Name            string           `json:"name,omitempty"`
 	NameSynthesized bool             `json:"nameSynthesized,omitempty"`
@@ -433,10 +440,13 @@ type JRenderNode struct {
 	Style           *JRenderStyle    `json:"style,omitempty"`
 	Inherited       bool             `json:"inherited,omitempty"`
 	Arrow           string           `json:"arrow,omitempty"`
+	Shape           string           `json:"shape,omitempty"`
 }
 
 type JRenderPort struct {
-	ID        string `json:"id,omitempty"`
+	ID string `json:"id,omitempty"`
+	// ElementID is the declared feature's EffectiveID, as protojson writes elementId.
+	ElementID string `json:"elementId,omitempty"`
 	Name      string `json:"name,omitempty"`
 	Type      string `json:"type,omitempty"`
 	Direction string `json:"direction,omitempty"`
@@ -452,6 +462,8 @@ type JRenderGeometry struct {
 	Collapsed bool    `json:"collapsed,omitempty"`
 	// Unplaced marks a layout that only folds or hides: x and y carry no position.
 	Unplaced bool `json:"unplaced,omitempty"`
+	// KeywordHidden marks a node whose Layout hides its keyword line.
+	KeywordHidden bool `json:"keywordHidden,omitempty"`
 }
 
 type JRenderStyle struct {
@@ -462,19 +474,23 @@ type JRenderStyle struct {
 	FontSize float64 `json:"fontSize,omitempty"`
 	Bold     bool    `json:"bold,omitempty"`
 	Italic   bool    `json:"italic,omitempty"`
+	// LineWidth is the outline's or line's thickness in points.
+	LineWidth float64 `json:"lineWidth,omitempty"`
 }
 
 type JRenderEdge struct {
-	From     string         `json:"from,omitempty"`
-	To       string         `json:"to,omitempty"`
-	FromPort string         `json:"fromPort,omitempty"`
-	ToPort   string         `json:"toPort,omitempty"`
-	Label    string         `json:"label,omitempty"`
-	Name     string         `json:"name,omitempty"`
-	Kind     string         `json:"kind,omitempty"`
-	Origin   *JSpan         `json:"origin,omitempty"`
-	Route    []JRenderPoint `json:"route,omitempty"`
-	Style    *JRenderStyle  `json:"style,omitempty"`
+	// ElementID is the connection's EffectiveID, as protojson writes elementId.
+	ElementID string         `json:"elementId,omitempty"`
+	From      string         `json:"from,omitempty"`
+	To        string         `json:"to,omitempty"`
+	FromPort  string         `json:"fromPort,omitempty"`
+	ToPort    string         `json:"toPort,omitempty"`
+	Label     string         `json:"label,omitempty"`
+	Name      string         `json:"name,omitempty"`
+	Kind      string         `json:"kind,omitempty"`
+	Origin    *JSpan         `json:"origin,omitempty"`
+	Route     []JRenderPoint `json:"route,omitempty"`
+	Style     *JRenderStyle  `json:"style,omitempty"`
 }
 
 type JRenderPoint struct {

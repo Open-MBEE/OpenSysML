@@ -26,7 +26,7 @@ func (m Model) addMetadataPrefixSplice(i int, op Operation) (splice, error) {
 	if err != nil {
 		return splice{}, err
 	}
-	prefixes, _, ok := ast.DeclaredMetadata(sym.Decl)
+	prefixes, _, ok := symbols.DeclaredMetadataOf(sym)
 	if !ok {
 		return splice{}, &Error{
 			Failure: FailureIllegalKind, OperationIndex: i,
@@ -138,7 +138,7 @@ func (m Model) checkMetadataPrefix(i int, target string, offset int) error {
 			Message: fmt.Sprintf("%q is a %s, not a metadata definition", name, metadataType.Kind),
 		}
 	}
-	prefixes, _, _ := ast.DeclaredMetadata(sym.Decl)
+	prefixes, _, _ := symbols.DeclaredMetadataOf(sym)
 	for _, other := range prefixes {
 		if other == nil || other == prefix || other.Type == nil {
 			continue

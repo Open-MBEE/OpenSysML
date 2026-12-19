@@ -3,14 +3,12 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
-	"github.com/Open-MBEE/OpenSysML/tests/testutil/gobuild"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // toolCaseModel is a tool-computed action and the case performing it.
@@ -29,39 +27,21 @@ const toolCaseModel = `package Tools {
 }
 `
 
-var (
-	toolOnce sync.Once
-	toolPath string
-	toolErr  error
-)
-
 // dryRunStandin builds the analysis package's tool stand-in once per test binary.
 func dryRunStandin(t *testing.T) string {
 	t.Helper()
-	toolOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "toolstandin")
-		if err != nil {
-			toolErr = err
-			return
-		}
-		toolPath = filepath.Join(dir, "toolstandin")
-		build := exec.Command("go", gobuild.Args(toolPath)...)
-		build.Dir = filepath.Join("..", "..", "internal", "exec", "analysis", "testdata", "toolstandin")
-		if out, err := build.CombinedOutput(); err != nil {
-			toolErr = fmt.Errorf("go build: %v\n%s", err, out)
-		}
-	})
-	if toolErr != nil {
-		t.Fatalf("building the stand-in tool: %v", toolErr)
+	path, err := testBuilds.Build("toolstandin", filepath.Join("..", "..", "internal", "exec", "analysis", "testdata", "toolstandin"))
+	if err != nil {
+		t.Fatalf("building the stand-in tool: %v", err)
 	}
-	return toolPath
+	return path
 }
 
 // dryRunManifest writes the tool entries into a manifest directory of the test's
 // own and points OPENSYSML_TOOLS at it.
 func dryRunManifest(t *testing.T, entries ...string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	for i, entry := range entries {
 		name := fmt.Sprintf("%02d%s", i, analysis.ManifestExt)
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(entry), 0o600); err != nil {
@@ -126,7 +106,7 @@ func TestToolDryRunRefusesAnUnsentInput(t *testing.T) {
 // -help documents -tool-dry-run beside -analysis.
 func TestToolDryRunIsInTheHelp(t *testing.T) {
 	binary := buildCLI(t)
-	out := run(t, binary, "-h")
+	out := run(t, binary, "-help=check")
 	if !strings.Contains(out, "-tool-dry-run") {
 		t.Fatalf("-help does not name -tool-dry-run:\n%s", out)
 	}

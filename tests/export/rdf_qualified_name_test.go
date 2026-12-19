@@ -13,6 +13,7 @@ import (
 // sysml:qualifiedName has the escapedName() spelling (KerML §8.3.2.1.2), the address
 // the IRI encodes is stated beside it, and the graph reads back from either.
 func TestQualifiedNameIsEscapedBesideTheAddress(t *testing.T) {
+	t.Parallel()
 	tests := []struct {
 		written   string // the name as the notation writes it
 		name      string // the declared name

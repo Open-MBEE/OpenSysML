@@ -17,9 +17,9 @@ be put to the specification authors. Items are ranked by modeler impact:
 **silent wrong results > spurious errors > missed diagnostics > cosmetic**.
 
 **Pilot:** [SysML v2 Pilot Implementation](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation)
-release `2026-09.1`, commit `d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896` — the pin in
+release `2026-10`, commit `82d26f18a72569263f1971e1156c0f5f100e0b05` — the pin in
 `scripts/pilot-pin.sh`. Where a source record observed an earlier release (`2026-05`, `2026-07`),
-the item says so; those observations have not been re-run against `2026-09.1` for this register
+the item says so; those observations have not been re-run against `2026-10` for this register
 unless stated.
 
 **Specification text:** the clause numbers and quotations below were taken from the OMG
@@ -353,7 +353,7 @@ the classifier is reached through an alias or reference membership (observation,
 in [validation-constraints.md](validation-constraints.md) and
 [omg-issues.md](omg-issues.md#a-multiplicity-is-found-through-aliases-and-references-pilot-2026-07);
 filed as Systems-Modeling/SysML-v2-Pilot-Implementation#802 and fixed upstream
-on ST6RI-975 (commit `1563e068`, 2026-10-02; not yet included in a release).
+on ST6RI-975 (commit `1563e068`, 2026-10-02; shipped in release `2026-09`).
 
 **OpenSysML:** does not report it; the multiplicity is owned by `C`, which has no featuring type.
 
@@ -736,13 +736,20 @@ Namespace, including (at least) the union of `ownedMemberships` and `importedMem
 as above. §8.3.2.4.4 `Import::importedMemberships`, `Namespace::importedMemberships(excluded)`
 ("excluding … a Membership whose … name is the same as an ownedMembership's").
 
-**Assessment:** spec clear, OpenSysML follows it, the pilot does not: §7.2.5.4 hides a name
-two imports bring, so the reference does not resolve; OpenSysML hides the name without reporting
-the collision and leaves the reference unresolved with the hint; the pilot binds the first import's
+**Assessment:** spec clear for two members whose metaclasses conform, OpenSysML follows it, the
+pilot does not: §7.2.5.4 hides a name two imports bring, so the reference does not resolve;
+OpenSysML hides the name without reporting the collision and leaves the reference unresolved with the hint; the pilot binds the first import's
 member in declaration order and reports nothing. The toolkit's use-site error has the spec's outcome (the name is
 unresolved) but reports it as an ambiguity at the reference rather than a hidden name at the
 namespace. The exclusions listed above — one element reached twice, the inherited reading, the
 library, the overload set a call gathers — are the adjudicated readings.
+
+For two members of unrelated metaclasses the specification is not of one mind: the prose of
+§7.2.5.4 hides by name, the description of `Namespace::importedMemberships` by
+distinguishability, and its body not at all. OpenSysML follows the description
+([adjudications.md](adjudications.md#two-imported-members-of-one-name-hide-each-other-only-when-their-metaclasses-conform));
+the three texts are drafted for the OMG in
+[omg-issues.md](omg-issues.md#proposed-specification-issue-which-imported-memberships-of-one-name-are-hidden).
 
 **Questions for the authors:** two memberships of one element — an alias beside the element, or a
 membership import beside a wildcard that surfaces it — are indistinguishable by the letter of
@@ -1600,6 +1607,44 @@ neither direction; `distinguishable_by_metaclass_clean.sysml`), the `'this' from
 subperformances` note of item 13 (§8.4.16.2 example 2) and `'subparts' from Item` on the
 `Items::Items::subparts` typo of §8.4.9.2 example 3 and §8.4.10.2 example 2, collateral of the
 unresolved reference.
+
+### 34. Feature::type of a usage whose kind's base the pilot does not subset
+
+**Model text**
+
+```sysml
+package T7 {
+    action def AW {
+        action loop1 subsets Actions::Action::whileLoops {
+            in calc redefines Actions::WhileLoopAction::whileTest { true }
+        }
+    }
+    connection def AB { end a; end b; }
+    part def P { part a; part b; binding ab1 : AB bind a = b; }
+}
+```
+
+**Pilot:** `Feature::type` of the `calc` is `Performances::BooleanEvaluation` alone, and of `ab1`
+is `AB` alone (`2026-09.1`; §8.4.13.10 example 2 `whileTest` and `untilTest`, and
+`Simple Tests/ConnectionTest.sysml` `ab1`).
+
+**OpenSysML:** `BooleanEvaluation` with `Calculations::Calculation`, and `AB` with
+`Links::SelfLink`. `CalculationUsage::calculationDefinition` and `Expression::function`, each
+single-valued, are the first of the ordered types, the `calc`'s own `BooleanEvaluation`, as in the
+pilot.
+
+**Specification:** SysML §8.3.19.3 `checkCalculationUsageSpecialization`: "A CalculationUsage must
+specialize directly or indirectly the CalculationUsage Calculations::calculations from the Systems
+Model Library." KerML §8.3.4.5.2 `checkBindingConnectorSpecialization`: "A BindingConnector must
+directly or indirectly specialize the base BindingConnector Links::selfLinks from the Kernel
+Semantic Library." Neither `WhileLoopAction::whileTest` nor `AB` specializes its base, so each
+subsetting is implied. KerML §8.3.3.3.4 `deriveFeatureType`: "The types of a Feature are the union
+of the types of its typings and the types of the Features it subsets, with all redundant supertypes
+removed." `BooleanEvaluation` and `Calculation` both specialize `Evaluation` and neither the other;
+`AB` and `SelfLink` likewise, so both stay in the union.
+
+**Assessment:** spec clear; the pilot's type leaves out a subsetting the constraint requires.
+Nothing to change.
 
 ## Inventory A — `spec-compliance.md` rows justified by the pilot or by nothing
 

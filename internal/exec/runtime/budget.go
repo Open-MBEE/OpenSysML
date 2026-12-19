@@ -13,12 +13,10 @@ import (
 // Default bounds on one run. Each one stops a different kind of runaway, so each
 // counts a different thing and has its own variable.
 //
-// The step and event bounds are sized by how long a runaway takes to report
-// rather than by memory: those steps allocate nothing that outlives them, and
-// the only thing they make grow is a %trace, at 34-83 bytes an entry. Measured
-// rates are ~13.6M evaluation steps/s and ~1.9M events/s, so each default
-// reports a runaway within about a second, and a fully traced run at those four
-// ceilings holds ~320MB.
+// The event bounds are sized by how long a runaway takes to report: ~1.9M events/s
+// reports one within about a second. The step bound is sized by memory, since a
+// loop keeps records for each pass: a search of a looping action that spends the
+// default holds about 1.6GB, where ten million steps exhausted the machine.
 //
 // Collection elements are the exception, and MaxElements is the bound that reads
 // as memory: a materialized element is a 104-byte Value living as long as the
@@ -28,7 +26,7 @@ import (
 // the steps before it.
 const (
 	// DefaultMaxSteps bounds expression evaluations.
-	DefaultMaxSteps int64 = 10000000
+	DefaultMaxSteps int64 = 650000
 	// DefaultMaxActionSteps bounds the token-flow steps one action run performs.
 	DefaultMaxActionSteps int64 = 1000000
 	// DefaultMaxStateEvents bounds the events one state machine run dispatches.

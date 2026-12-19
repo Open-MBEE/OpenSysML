@@ -17,7 +17,8 @@ func TestMetamodelTableIsItsOwnRun(t *testing.T) {
 	binary := buildCLI(t)
 
 	run := runCommand(t, exec.Command(binary, "-metamodel-table"))
-	wantReport(t, run, 0, `"pilotTag"`, `"definingClass": "Element"`, `"name": "PartUsage"`)
+	wantReport(t, run, 0, `"pilotTag"`, `"definingClass": "Element"`, `"name": "PartUsage"`,
+		`"qualifiedName": "SysML::Systems::PartUsage"`, `"qualifiedName": "KerML::Root::Comment"`, `"qualifiedName": "KerML::Core::FeatureDirectionKind"`)
 	var table ontology.Table
 	if err := json.Unmarshal([]byte(run.stdout), &table); err != nil {
 		t.Fatalf("the output is not the table's JSON: %v", err)
@@ -47,6 +48,13 @@ func TestMetamodelTableIsItsOwnRun(t *testing.T) {
 		2, "the input, repository and document options do not apply")
 	if got, err := os.ReadFile(model); err != nil || string(got) != source {
 		t.Fatalf("the model file changed: %q, %v", got, err)
+	}
+
+	// The qualified names are the bundled library's, whatever library the environment names.
+	override := exec.Command(binary, "-metamodel-table")
+	override.Env = append(os.Environ(), "OPENSYSML_LIBRARY_PATH="+dir)
+	if overridden := runCommand(t, override); overridden.status != 0 || overridden.stdout != run.stdout {
+		t.Errorf("a library path changes the table: status %d\n%s", overridden.status, overridden.stderr)
 	}
 
 	out := filepath.Join(dir, "metamodel.json")

@@ -83,7 +83,7 @@ func TestEffectiveParameterRangeSubsets(t *testing.T) {
 		package test {
 			part def Stock { part item : Item[1..*]; }
 			part def Item { }
-			action def Load { in item it subsets Stock::item : Item; }
+			action def Load { in item it subsets Stock::'item' : Item; }
 		}`
 	m, root := buildModelNamedWithKind(t, "<t>", source.KindSysML, src)
 	sym := paramIn(t, root, "Load", "it")

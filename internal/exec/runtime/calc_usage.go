@@ -3,6 +3,7 @@ package runtime
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -163,6 +164,13 @@ func (ctx *Context) calcMemberNames(shape *loadedCalc) map[*symbols.Symbol]strin
 	for feature, name := range redefined {
 		if _, declared := members[feature]; !declared {
 			members[feature] = name
+		}
+	}
+	// An input answers to the name of the parameter its declaration lowered into, which for
+	// one redeclared under another name beside a like-named input of an unrelated general is not its own.
+	for _, param := range shape.Params {
+		for _, declared := range param.Declarations {
+			members[declared.Feature] = param.Name
 		}
 	}
 	return members
@@ -547,48 +555,9 @@ func (ctx *Context) startCalcUsage(shape *loadedCalc, key calcUsageKey, reader *
 	// occurrenceOf caches under the symbol, which every run would share.
 	start.occurrence = &calcOccurrence{}
 	if shape.Sym.Kind.IsBehaviorDef() {
-		start.occurrence.materialize = func() (*Instance, error) {
-			if start.occurrence.inst != nil {
-				return start.occurrence.inst, nil
-			}
-			inst, err := ctx.materialize(shape.Sym, 0, nil, "")
-			if err != nil {
-				return nil, err
-			}
-			for _, name := range shape.ParamNames {
-				if value, held := start.occurrence.params.lookup(name); held {
-					if err := inst.BindFeatureValue(ctx, name, value); err != nil {
-						return nil, fmt.Errorf("%w: seed %s of object #%d: %w",
-							errActionPerformanceOccurrence, name, inst.ID, err)
-					}
-				}
-			}
-			activation := reader.activation
-			if start.engine != nil {
-				activation = start.engine.activation
-			}
-			ctx.beginPerformanceLife(inst, activation)
-			start.occurrence.inst = inst
-			return inst, nil
-		}
+		start.occurrence.materialize = func() (*Instance, error) { return ctx.definitionRunOccurrence(start) }
 	} else {
-		start.occurrence.materialize = func() (*Instance, error) {
-			if start.occurrence.inst != nil {
-				return start.occurrence.inst, nil
-			}
-			var inst *Instance
-			var err error
-			if reader.self != nil {
-				inst, err = ctx.usageOccurrenceOf(start.key, reader.self)
-			} else {
-				inst, err = ctx.occurrenceOf(start.key.sym)
-			}
-			if err != nil {
-				return nil, err
-			}
-			start.occurrence.inst = inst
-			return inst, nil
-		}
+		start.occurrence.materialize = func() (*Instance, error) { return ctx.usageRunOccurrence(start) }
 	}
 	start.ec, start.nested, start.env, start.unsupplied, err = ctx.bindCalcUsage(shape, reader, args, start.occurrence)
 	if err != nil {
@@ -607,12 +576,69 @@ func (ctx *Context) startCalcUsage(shape *loadedCalc, key calcUsageKey, reader *
 	// an invocation of it does.
 	var enclosing []frame
 	if start.nested != nil {
-		enclosing = shape.bodyEnclosing(start.nested.enclosingRun(shape))
+		enclosing = ctx.bodyEnclosing(shape, start.nested.enclosingRun(shape))
 	}
 	start.engine = newStmtEngineIn(ctx, start.host, start.env, enclosing)
+	if shape.hosted && start.nested != nil {
+		start.engine.features = ctx.bodyHosting(shape, start.nested.hostFeatures(enclosingBehavior(shape.Sym)))
+	}
+	if shape.restated {
+		start.engine.env.restating = reader.statingSite()
+	}
 	start.engine.exprs = &shape.Exprs
 	start.host.attachPerformances(start.engine)
 	return start, nil
+}
+
+// definitionRunOccurrence is the occurrence a definition's run itself is, made on
+// the first read of `this` and seeded with the parameters bound so far.
+func (ctx *Context) definitionRunOccurrence(start *calcUsageStart) (*Instance, error) {
+	if start.occurrence.inst != nil {
+		return start.occurrence.inst, nil
+	}
+	shape := start.shape
+	inst, err := ctx.materialize(shape.Sym, 0, nil, "")
+	if err != nil {
+		return nil, err
+	}
+	for i, name := range shape.ParamNames {
+		if shape.Params[i].Unnamed {
+			continue
+		}
+		if value, held := start.occurrence.params.lookup(name); held {
+			if err := inst.BindFeatureValue(ctx, name, value); err != nil {
+				return nil, fmt.Errorf("%w: seed %s of object #%d: %w",
+					errActionPerformanceOccurrence, name, inst.ID, err)
+			}
+		}
+	}
+	activation := start.reader.activation
+	if start.engine != nil {
+		activation = start.engine.activation
+	}
+	ctx.beginPerformanceLife(inst, activation)
+	start.occurrence.inst = inst
+	return inst, nil
+}
+
+// usageRunOccurrence is the occurrence the usage itself is, made on the first
+// read of `this` as every other usage's occurrence is.
+func (ctx *Context) usageRunOccurrence(start *calcUsageStart) (*Instance, error) {
+	if start.occurrence.inst != nil {
+		return start.occurrence.inst, nil
+	}
+	var inst *Instance
+	var err error
+	if start.reader.self != nil {
+		inst, err = ctx.usageOccurrenceOf(start.key, start.reader.self)
+	} else {
+		inst, err = ctx.occurrenceOf(start.key.sym)
+	}
+	if err != nil {
+		return nil, err
+	}
+	start.occurrence.inst = inst
+	return inst, nil
 }
 
 // enterCalcUsageRun spends the calc depth on the usage and marks it running for the
@@ -732,8 +758,8 @@ func (ctx *Context) bindCalcUsage(shape *loadedCalc, reader *EvalContext, args c
 	// inputs being bound here, so every input resolves names in the enclosing
 	// environment alike.
 	var nested *EvalContext
-	if enclosedByBehaviorBody(shape.Sym) {
-		nested = reader.nestedEnv(ctx.calcScope(shape.Sym, shape.Sym, reader.scope))
+	if writtenInBody(shape.Sym) {
+		nested = reader.writtenEnv(ctx.calcScope(shape.Sym, shape.Sym, reader.scope), shape.Sym)
 	}
 
 	// Read as a feature, a usage passes no arguments: every input binds from the value
@@ -760,6 +786,12 @@ func enclosedByBehaviorBody(sym *symbols.Symbol) bool {
 	return holdsRunningValues(enclosingBehavior(sym))
 }
 
+// writtenInBody reports whether sym is declared in a body whose evaluation holds the
+// values sym's own bindings read: a behavior holding running values, or a constraint.
+func writtenInBody(sym *symbols.Symbol) bool {
+	return enclosedByBehaviorBody(sym) || isConstraintSymbol(enclosingBehavior(sym))
+}
+
 // holdsRunningValues reports a behavior whose runs bind values: a calc, an action
 // or a state machine.
 func holdsRunningValues(sym *symbols.Symbol) bool {
@@ -767,13 +799,100 @@ func holdsRunningValues(sym *symbols.Symbol) bool {
 }
 
 // bodyEnclosing is the part of enclosing, the bindings of the behavior body the
-// calc is declared in, its body reads: all of it for a body written inside that
-// behavior, none for a body inherited from a calc declared elsewhere.
-func (shape *loadedCalc) bodyEnclosing(enclosing []frame) []frame {
-	if len(enclosing) == 0 || !declaredWithin(shape.BodyOwner, enclosingBehavior(shape.Sym)) {
+// calc is declared in, shape's body reads.
+func (ctx *Context) bodyEnclosing(shape *loadedCalc, enclosing []frame) []frame {
+	return ctx.writtenFrames(shape, shape.BodyOwner, ctx.calcScope(shape.BodyOwner, shape.Sym, nil), enclosing)
+}
+
+// writtenFrames is what a body or default of shape written in owner, in scope, reads of
+// enclosing: nothing when owner is declared elsewhere, else the names it denotes there.
+func (ctx *Context) writtenFrames(shape *loadedCalc, owner *symbols.Symbol, scope *symbols.Scope, enclosing []frame) []frame {
+	if len(enclosing) == 0 || !ctx.writtenAround(shape, owner) {
 		return nil
 	}
-	return enclosing
+	if owner == shape.Sym && owner.OwnerScope != nil {
+		// What the usage itself binds names what is around it: `in n = n` the outer n.
+		scope = owner.OwnerScope
+	}
+	if scope == nil || lexicalRuns(enclosing, scope) {
+		return enclosing
+	}
+	read := slices.Clone(enclosing)
+	for i := range read {
+		read[i] = viewOf(read[i], ctx.namedWhereWritten(read[i], scope, shape.Sym, nil))
+	}
+	return read
+}
+
+// namedWhereWritten is the names of f an expression written in scope, within stating,
+// reads: keep, and those denoting there a feature of a behavior stating is nested in.
+func (ctx *Context) namedWhereWritten(f frame, scope *symbols.Scope, stating *symbols.Symbol, keep map[string]bool) map[string]bool {
+	visible := f.visibleNames()
+	for name := range visible {
+		if !keep[name] && !ctx.boundAround(f, scope, name, stating) {
+			delete(visible, name)
+		}
+	}
+	return visible
+}
+
+// lexicalRuns reports whether every run frames hold is of a behavior scope is written
+// in, whose features are then the ones the names written in scope denote.
+func lexicalRuns(frames []frame, scope *symbols.Scope) bool {
+	lexical := func(run *symbols.Symbol) bool {
+		for behavior := scopeBehavior(scope); behavior != nil; behavior = enclosingBehavior(behavior) {
+			if behavior == run {
+				return true
+			}
+		}
+		return false
+	}
+	for _, f := range frames {
+		if run := f.running(); run != nil && !lexical(run) {
+			return false
+		}
+		for _, run := range f.merged {
+			if !lexical(run) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// bodyHosting is the part of hosting, the features of the constraint the calc is
+// declared in, shape's body reads, chosen as bodyEnclosing chooses the bindings.
+func (ctx *Context) bodyHosting(shape *loadedCalc, hosting map[string]scopedExpr) map[string]scopedExpr {
+	if len(hosting) == 0 || !ctx.writtenAround(shape, shape.BodyOwner) {
+		return nil
+	}
+	scope := ctx.calcScope(shape.BodyOwner, shape.Sym, nil)
+	if scope == nil {
+		return hosting
+	}
+	read := make(map[string]scopedExpr, len(hosting))
+	for name, feature := range hosting {
+		if ctx.statedAround(scope, name, shape.Sym) != nil {
+			read[name] = feature
+		}
+	}
+	return read
+}
+
+// writtenAround reports whether owner, the calc a body or a parameter default of shape
+// is written in, is declared in a behavior shape is declared in or in one that behavior
+// specializes, whose values what is written there then reads.
+func (ctx *Context) writtenAround(shape *loadedCalc, owner *symbols.Symbol) bool {
+	// A part or a package around a calc is no run: its features are read as declared.
+	bindsValues := func(sym *symbols.Symbol) bool { return holdsRunningValues(sym) || isConstraintSymbol(sym) }
+	for written := enclosingBehavior(owner); bindsValues(written); written = enclosingBehavior(written) {
+		for around := enclosingBehavior(shape.Sym); bindsValues(around); around = enclosingBehavior(around) {
+			if ctx.isOrSpecializes(around, written) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // runOf is the environment of the innermost run of behavior among frames: the
@@ -791,21 +910,90 @@ func runOf(ctx *Context, frames []frame, behavior *symbols.Symbol) []frame {
 }
 
 // closesOverBody reports the calc reading the bindings of the behavior body it is
-// declared in: through a body written there, or a default it declares there.
-func (shape *loadedCalc) closesOverBody() bool {
-	if !enclosedByBehaviorBody(shape.Sym) {
+// declared in: its body or a default names one of them.
+func (ctx *Context) closesOverBody(shape *loadedCalc) bool {
+	shape.closesOnce.Do(func() { shape.closes = ctx.namesBodyAround(shape) })
+	return shape.closes
+}
+
+// namesBodyAround reports shape's body or a default naming a value of the behavior body
+// shape is declared in, where that body's values reach what names it (writtenAround).
+func (ctx *Context) namesBodyAround(shape *loadedCalc) bool {
+	if !writtenInBody(shape.Sym) {
 		return false
 	}
-	behavior := enclosingBehavior(shape.Sym)
-	if declaredWithin(shape.BodyOwner, behavior) {
+	// The table also holds a bracket's content as an expression of its own: told by its node.
+	brackets := map[*ast.QualifiedName]ast.Node{}
+	shape.Exprs.Each(func(entry *lower.ExprEntry) bool {
+		entry.Mentions(func(name *ast.QualifiedName, bracket ast.Node) bool {
+			if bracket != nil {
+				brackets[name] = bracket
+			}
+			return true
+		})
 		return true
-	}
+	})
 	for i := range shape.Params {
-		if param := &shape.Params[i]; param.Default != 0 && declaredWithin(param.Owner, behavior) {
+		param := &shape.Params[i]
+		if param.Default == 0 || !ctx.writtenAround(shape, param.Owner) {
+			continue
+		}
+		entry := shape.Exprs.Entry(param.Default)
+		scope := entry.Scope
+		if param.Owner == shape.Sym && param.Owner.OwnerScope != nil {
+			// What the usage itself binds names what is around it: `in n = n` the outer n.
+			scope = param.Owner.OwnerScope
+		}
+		if ctx.namesAround(shape, entry, scope, brackets) {
 			return true
 		}
 	}
-	return false
+	if !ctx.writtenAround(shape, shape.BodyOwner) {
+		return false
+	}
+	closes := false
+	shape.Exprs.Each(func(entry *lower.ExprEntry) bool {
+		closes = ctx.namesAround(shape, entry, entry.Scope, brackets)
+		return !closes
+	})
+	return closes
+}
+
+// namesAround reports entry, whose first names are read in scope, naming a feature of a
+// behavior shape is nested in, or a behavior declared in shape's own bodies, which may name
+// one in turn. A node resolves where it is written: the resolver remembers its answer.
+func (ctx *Context) namesAround(shape *loadedCalc, entry *lower.ExprEntry, scope *symbols.Scope, brackets map[*ast.QualifiedName]ast.Node) bool {
+	found := false
+	entry.Mentions(func(name *ast.QualifiedName, bracket ast.Node) bool {
+		// A unit is read as declared; a frame in its place is evaluated, whatever it names.
+		if bracket == nil {
+			bracket = brackets[name]
+		}
+		if bracket != nil && !ctx.writesFrame(entry.Scope, bracket, false) {
+			return true
+		}
+		// A qualified name reads what it denotes, reached through what its first name does.
+		syms := make([]*symbols.Symbol, 0, 2)
+		if sym, ok := ctx.model.resolvedName(scope, name.Parts[0].Text, nil); ok {
+			syms = append(syms, sym)
+		}
+		if len(name.Parts) > 1 || name.Global {
+			if sym, ok := ctx.model.resolver.ResolveQualified(entry.Scope, name); ok {
+				syms = append(syms, sym)
+			}
+		}
+		for _, sym := range syms {
+			if sym == nil {
+				continue
+			}
+			if ctx.behaviorAround(sym, shape.Sym) != nil ||
+				(holdsRunningValues(sym) || isConstraintSymbol(sym)) && slices.Contains(shape.Chain, enclosingBehavior(sym)) {
+				found = true
+			}
+		}
+		return !found
+	})
+	return found
 }
 
 // declaredWithin reports sym declared in the body of behavior, directly or in a
@@ -1158,18 +1346,25 @@ func (ec *EvalContext) evalCalcUsageMembers(sym *symbols.Symbol, parts []ast.Nam
 	if len(parts) == 0 {
 		return Value{}, fmt.Errorf("empty member chain")
 	}
+	return ec.evalCalcUsageMembersAs(sym, parts[0].Text, parts)
+}
+
+// evalCalcUsageMembersAs is evalCalcUsageMembers reading the first of parts under the
+// name first, which the usage gives the member an inherited path wrote under another.
+func (ec *EvalContext) evalCalcUsageMembersAs(sym *symbols.Symbol, first string, parts []ast.NameSegment) (Value, error) {
 	start, run, err := ec.ctx.beginCalcUsage(ec, sym)
 	if err == nil && run == nil {
 		run, err = ec.ctx.finishCalcUsageRun(start)
 	}
 	if err != nil {
-		if value, ok := ec.ctx.unboundSubjectRead(sym, parts[0].Text, err); ok {
-			return ec.chainMemberValue(value, parts[1:], parts[0].Text)
+		if value, ok := ec.ctx.unboundSubjectRead(sym, first, err); ok {
+			return ec.chainMemberValue(value, parts[1:], first)
 		}
 		return Value{}, err
 	}
+	name := first
 	for {
-		nested, ok, err := run.nestedUsage(ec.ctx, parts[0].Text)
+		nested, ok, err := run.nestedUsage(ec.ctx, name)
 		if err != nil {
 			return Value{}, err
 		}
@@ -1186,8 +1381,8 @@ func (ec *EvalContext) evalCalcUsageMembers(sym *symbols.Symbol, parts []ast.Nam
 				ErrNoValue, run.shape.Label, run.shape.OutputNames(),
 			)
 		}
+		name = parts[0].Text
 	}
-	name := parts[0].Text
 	if value, ok, err := run.memberValue(ec.ctx, name); ok {
 		if err != nil {
 			return Value{}, err
@@ -1196,7 +1391,7 @@ func (ec *EvalContext) evalCalcUsageMembers(sym *symbols.Symbol, parts []ast.Nam
 	}
 	value, err := run.output(ec.ctx, name)
 	if errors.Is(err, errUnknownOutput) {
-		if value, ok, readErr := ec.occurrenceMember(run, parts); ok {
+		if value, ok, readErr := ec.occurrenceMember(run, name, parts[1:]); ok {
 			return value, readErr
 		}
 	}
@@ -1214,7 +1409,7 @@ func (run *calcRun) memberValue(ctx *Context, name string) (Value, bool, error) 
 	}
 	param := run.shape.Parameter(name)
 	if param == nil && !run.shape.declaresUsage(name) {
-		if value, ok := run.lookupBody(name); ok {
+		if value, ok := run.lookupBody(ctx, name); ok {
 			return value, true, nil
 		}
 		if run.open != "" && run.shape.declaresLocal(name) {
@@ -1313,10 +1508,21 @@ func (shape *loadedCalc) unsuppliedParameters(args calcArgs) map[string]bool {
 	return out
 }
 
-// lookupBody answers a local the run's body statements left bound, never a parameter.
-func (run *calcRun) lookupBody(name string) (Value, bool) {
+// lookupBody answers a local the run's body statements left bound, never a parameter:
+// the feature name denotes in the usage, not another one the body binds under that name.
+func (run *calcRun) lookupBody(ctx *Context, name string) (Value, bool) {
+	feature, resolved := ctx.model.semantics.LookupMember(run.shape.Sym, name)
 	for i := len(run.bodyFrames) - 1; i >= 0; i-- {
-		if value, ok := run.bodyFrames[i].lookup(name); ok {
+		f := &run.bodyFrames[i]
+		bound := name
+		if resolved {
+			if held, ok := f.heldName(feature); ok {
+				bound = held
+			} else if f.holdsAnother(name, feature) {
+				continue
+			}
+		}
+		if value, ok := f.lookup(bound); ok {
 			return value, true
 		}
 	}
@@ -1366,8 +1572,7 @@ func (ctx *Context) usageOccurrenceOf(key calcUsageKey, owner *Instance) (*Insta
 
 // occurrenceMember reads a feature the run holds no binding for — the objective, a
 // requirement or part the usage declares — from the usage's occurrence, as on any object.
-func (ec *EvalContext) occurrenceMember(run *calcRun, parts []ast.NameSegment) (Value, bool, error) {
-	name := parts[0].Text
+func (ec *EvalContext) occurrenceMember(run *calcRun, name string, rest []ast.NameSegment) (Value, bool, error) {
 	sym, found := ec.ctx.model.semantics.LookupMember(run.shape.Sym, name)
 	if !found || declaresType(sym) || run.occurrence == nil || run.occurrence.materialize == nil {
 		return Value{}, false, nil
@@ -1379,7 +1584,7 @@ func (ec *EvalContext) occurrenceMember(run *calcRun, parts []ast.NameSegment) (
 	if _, carried := inst.FeatureValues[name]; !carried {
 		return Value{}, false, nil
 	}
-	value, err := ec.chainFeatureValue(inst, name, parts[1:], name)
+	value, err := ec.chainFeatureValue(inst, name, rest, name)
 	return value, true, err
 }
 
@@ -1428,6 +1633,65 @@ func (ec *EvalContext) calcUsageOperand(operand ast.Node) (*symbols.Symbol, bool
 		return nil, false, nil
 	}
 	return sym, true, nil
+}
+
+// redefiningCalcUsage is the calc usage the running behavior, else the type of the object
+// being evaluated, has in place of the inherited sym by redefining it under any name, and
+// the name that usage gives the member an inherited expression wrote after sym as first.
+func (ec *EvalContext) redefiningCalcUsage(operand ast.Node, sym *symbols.Symbol, first string) (*symbols.Symbol, string) {
+	if ref, ok := operand.(*ast.FeatureReference); !ok || len(ref.Name.Parts) != 1 {
+		return sym, first
+	}
+	for _, typ := range []*symbols.Symbol{ec.runningBehavior(), ec.selfType()} {
+		if member := ec.ctx.redefinerOfKind(typ, sym, lower.IsCalcUsageSymbol); member != nil {
+			return member, ec.redefiningMemberName(sym, member, first)
+		}
+	}
+	return sym, first
+}
+
+// redefinerOfKind is the member of the wanted kind typ has in place of the inherited sym
+// by redefining it under any name; nil when typ inherits sym or has no such member.
+func (ctx *Context) redefinerOfKind(typ, sym *symbols.Symbol, wanted func(*symbols.Symbol) bool) *symbols.Symbol {
+	sem := ctx.model.semantics
+	if typ == nil || !sem.InheritanceMasked(typ, sym) {
+		return nil
+	}
+	for _, member := range sem.MembersOf(typ) {
+		if wanted(member) && ctx.redefinesTransitively(member, sym) {
+			return member
+		}
+	}
+	return nil
+}
+
+// redefiningMemberName is the name redefining gives the member usage holds as name; a
+// member it declares anew under name is another feature and does not stand for that one.
+func (ec *EvalContext) redefiningMemberName(usage, redefining *symbols.Symbol, name string) string {
+	sem := ec.ctx.model.semantics
+	written, found := sem.LookupMember(usage, name)
+	if !found {
+		return name
+	}
+	for _, member := range sem.MembersOf(redefining) {
+		if !ec.ctx.redefinesTransitively(member, written) {
+			continue
+		}
+		// An unnamed redefining member answers to the name of the one it redefines.
+		if effective := sem.EffectiveNameOf(member); effective != "" {
+			return effective
+		}
+		return name
+	}
+	return name
+}
+
+// selfType is the type of the object the expression is bound to, nil when it is bound to none.
+func (ec *EvalContext) selfType() *symbols.Symbol {
+	if ec.self == nil {
+		return nil
+	}
+	return ec.self.Type
 }
 
 // namesValue reports whether name is a local binding or a valued feature of the

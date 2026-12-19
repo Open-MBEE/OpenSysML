@@ -78,6 +78,10 @@ func TestCommitRequestSpellsEveryChangeKind(t *testing.T) {
 func TestCommitRequestRefusesWhatTheServiceCannotHold(t *testing.T) {
 	x := rdf.Element + "X1"
 	typed := triple(x, rdf.RDFType, rdf.IRI(rdf.SysML+"PartDefinition"))
+	tagged, err := rdf.LangString("a", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
 	cases := []struct {
 		name    string
 		content []rdf.Triple
@@ -86,7 +90,7 @@ func TestCommitRequestRefusesWhatTheServiceCannotHold(t *testing.T) {
 		{"untyped", []rdf.Triple{triple(x, rdf.SysML+"declaredName", rdf.String("a"))}, ErrUntyped},
 		{"two types", []rdf.Triple{typed, triple(x, rdf.RDFType, rdf.IRI(rdf.SysML+"Package"))}, ErrUntyped},
 		{"foreign property", []rdf.Triple{typed, triple(x, "urn:opensysml:sysml:memberIndex", rdf.String("0"))}, &UnrepresentableError{}},
-		{"language tag", []rdf.Triple{typed, triple(x, rdf.SysML+"declaredName", rdf.LangString("a", "en"))}, &UnrepresentableError{}},
+		{"language tag", []rdf.Triple{typed, triple(x, rdf.SysML+"declaredName", tagged)}, &UnrepresentableError{}},
 		{"foreign IRI", []rdf.Triple{typed, triple(x, rdf.SysML+"owner", rdf.IRI("http://example.org/x"))}, &UnrepresentableError{}},
 		{"odd datatype", []rdf.Triple{typed, triple(x, rdf.SysML+"when", rdf.TypedLiteral("2020-01-01", rdf.XSD+"date"))}, &UnrepresentableError{}},
 		{"non-numeric integer", []rdf.Triple{typed, triple(x, rdf.SysML+"n", rdf.TypedLiteral("+07", rdf.XSD+"integer"))}, &UnrepresentableError{}},

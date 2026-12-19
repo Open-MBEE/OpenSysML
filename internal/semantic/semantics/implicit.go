@@ -8,6 +8,10 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
+// MessagesFQN is the base a flow usage owning no ends subsets, a message included
+// (SysML v2 §8.4.12.2 checkFlowUsageSpecialization).
+const MessagesFQN = "Flows::messages"
+
 // Standard-library names the implicit-base tables state more than once.
 const (
 	partFQN          = "Parts::Part"
@@ -17,6 +21,7 @@ const (
 	renderingFQN     = "Views::Rendering"
 	concernCheckFQN  = "Requirements::ConcernCheck"
 	linksFQN         = "Links::links"
+	linkObjectsFQN   = "Objects::linkObjects"
 	linkFQN          = "Links::Link"
 	partsFQN         = "Parts::parts"
 	dataValuesFQN    = "Base::dataValues"
@@ -163,6 +168,19 @@ func (m *Model) flowDeclaresEnds(sym *symbols.Symbol, d *ast.Usage) bool {
 	return len(m.ownedEnds(sym)) > 0
 }
 
+// FlowOwnsNoEnds reports whether sym is a flow usage owning no ends, a message included: the kind
+// that subsets Flows::messages alone (SysML v2 §8.4 checkFlowUsageSpecialization).
+func (m *Model) FlowOwnsNoEnds(sym *symbols.Symbol) bool {
+	if sym == nil {
+		return false
+	}
+	d, ok := sym.Decl.(*ast.Usage)
+	if !ok || d.Kind != ast.UsageFlow || d.IsSuccessionFlow() {
+		return false
+	}
+	return d.Keyword == "message" || !m.flowDeclaresEnds(sym, d)
+}
+
 // implicitKerMLBehaviorBases is the behavior base a kind that is also an
 // association specializes: an interaction is a Performance and a Link (KerML 1.1 §7.4.10.2).
 var implicitKerMLBehaviorBases = map[string]string{
@@ -185,6 +203,37 @@ var implicitKerMLBases = map[string]string{
 	"type":        anythingFQN,
 }
 
+// impliedKerMLClassifierKeywords maps a KerML classifier metaclass to the keyword
+// implicitKerMLBases records its base under.
+var impliedKerMLClassifierKeywords = map[string]string{
+	"Type":                 "type",
+	"Classifier":           "classifier",
+	"Class":                "class",
+	"Structure":            "struct",
+	"Association":          "assoc",
+	"AssociationStructure": assocStructKw,
+	"Behavior":             "behavior",
+	"Function":             "function",
+	"Predicate":            "predicate",
+	"Interaction":          "interaction",
+	"Metaclass":            "metaclass",
+	"DataType":             "datatype",
+}
+
+// KerMLClassifierConformanceBaseFQNs names the library types a KerML type of the metaclass conforms to
+// by its kind (KerML 1.1 §8.4.2 checkTypeSpecialization); conformance, not the implied Subclassification.
+func (m *Model) KerMLClassifierConformanceBaseFQNs(metaclass string) []string {
+	keyword, ok := impliedKerMLClassifierKeywords[metaclass]
+	if !ok {
+		return nil
+	}
+	bases := []string{implicitKerMLBases[keyword]}
+	if base, ok := implicitKerMLBehaviorBases[keyword]; ok {
+		bases = append(bases, base)
+	}
+	return bases
+}
+
 // implicitKerMLFeatureBases maps a KerML feature keyword to the base feature
 // every feature of that kind subsets (KerML 1.1 §8.4.2).
 var implicitKerMLFeatureBases = map[string]string{
@@ -197,7 +246,7 @@ var implicitKerMLFeatureBases = map[string]string{
 	"datatype":    dataValuesFQN,
 	"assoc":       linksFQN,
 	"association": linksFQN,
-	assocStructKw: "Objects::linkObjects",
+	assocStructKw: linkObjectsFQN,
 	"connector":   linksFQN,
 	"binding":     "Links::selfLinks",
 	"bind":        "Links::selfLinks",
@@ -391,11 +440,10 @@ func (m *Model) DeclaresKerMLClassifier(sym *symbols.Symbol) bool {
 	if sym == nil || !m.isKerMLDoc(sym) {
 		return false
 	}
-	usage, ok := sym.Decl.(*ast.Usage)
-	if !ok {
+	if _, usage := sym.UsageKind(); !usage {
 		return false
 	}
-	_, ok = implicitKerMLBases[usage.Keyword]
+	_, ok := implicitKerMLBases[sym.Keyword()]
 	return ok
 }
 
@@ -469,7 +517,7 @@ func (m *Model) kindBaseDefinitionFQNs(sym *symbols.Symbol, isKerML bool) []stri
 	var out []string
 	for _, fqn := range names {
 		found := false
-		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 			if base == nil {
 				continue
 			}
@@ -497,48 +545,19 @@ func (m *Model) kindBaseDefinitionFQNs(sym *symbols.Symbol, isKerML bool) []stri
 // A KerML association is binary by its effective ends, a SysML connection,
 // interface or flow by its owned ones (KerML 1.1 §7.4.8, SysML v2 §7.13.2, §7.14.2).
 func (m *Model) kindBaseFQN(sym *symbols.Symbol, isKerML bool) (string, bool) {
+	if transitionSuccessionPart(sym) {
+		// The succession a transition owns shares its declaration and is a succession all the same.
+		fqn, ok := implicitUsageBases[ast.UsageSuccession]
+		return fqn, ok
+	}
 	if sym == nil {
 		return "", false
 	}
 	switch d := sym.Decl.(type) {
 	case *ast.Usage:
-		if isKerML {
-			if fqn, ok := implicitKerMLBinaryBases[d.Keyword]; ok && m.declaredEndCount(sym) == 2 {
-				return fqn, true
-			}
-			fqn, ok := implicitKerMLBases[d.Keyword]
-			return fqn, ok
-		}
-		// A usage with no kind keyword (`ref x`, `x;`, `#M x`) is a reference or plain
-		// usage typed by Anything, not an attribute's DataValue (SysML v2 §7.6.2).
-		if d.Keyword == "" && d.Kind == ast.UsageAttribute {
-			return anythingFQN, true
-		}
-		if fqn, ok := m.usageBaseFeatureFQN(sym); ok {
-			return fqn, true
-		}
-		fqn, ok := implicitUsageBases[d.Kind]
-		return fqn, ok
+		return m.usageKindBaseFQN(sym, d, isKerML)
 	case *ast.Definition:
-		if isKerML {
-			if fqn, ok := implicitKerMLBinaryBases[d.Keyword]; ok && m.declaredEndCount(sym) == 2 {
-				return fqn, true
-			}
-			fqn, ok := implicitKerMLBases[d.Keyword]
-			return fqn, ok
-		}
-		if len(m.ownedEnds(sym)) == 2 {
-			switch d.Kind {
-			case ast.DefConnection:
-				return "Connections::BinaryConnection", true
-			case ast.DefInterface:
-				return "Interfaces::BinaryInterface", true
-			case ast.DefFlow:
-				return "Flows::Message", true
-			}
-		}
-		fqn, ok := implicitDefinitionBases[d.Kind]
-		return fqn, ok
+		return m.definitionKindBaseFQN(sym, d, isKerML)
 	case *ast.SubstateMember:
 		// `state s;` in a state body: a bodyless, always-untyped state usage.
 		fqn, ok := implicitUsageBases[ast.UsageState]
@@ -571,12 +590,65 @@ func (m *Model) kindBaseFQN(sym *symbols.Symbol, isKerML bool) (string, bool) {
 	case *ast.SendStatement:
 		return sendActionsFQN, true
 	}
-	if sym.Expr != nil && sym.Kind == symbols.SymbolExpression {
+	if sym.Expr != nil && sym.Kind == symbols.SymbolExpression && assignmentTargetLinks(sym) == nil {
 		fqn, ok := impliedExpressionBases[expressionMetaclassName(sym.Decl)]
 		return fqn, ok
 	}
 	return "", false
 }
+
+// kerMLKindBaseFQN is the base of a KerML declaration written with keyword: the
+// binary one when sym declares two ends.
+func (m *Model) kerMLKindBaseFQN(sym *symbols.Symbol, keyword string) (string, bool) {
+	if fqn, ok := implicitKerMLBinaryBases[keyword]; ok && m.declaredEndCount(sym) == 2 {
+		return fqn, true
+	}
+	fqn, ok := implicitKerMLBases[keyword]
+	return fqn, ok
+}
+
+// usageKindBaseFQN is kindBaseFQN for a usage.
+func (m *Model) usageKindBaseFQN(sym *symbols.Symbol, d *ast.Usage, isKerML bool) (string, bool) {
+	if isKerML {
+		return m.kerMLKindBaseFQN(sym, d.Keyword)
+	}
+	// A usage with no kind keyword (`ref x`, `x;`, `#M x`) is a reference or plain
+	// usage typed by Anything, not an attribute's DataValue (SysML v2 §7.6.2).
+	if d.Keyword == "" && d.Kind == ast.UsageAttribute {
+		return anythingFQN, true
+	}
+	// A bare `variant x;` is a ReferenceUsage of what it refers to, of no kind of its own.
+	if d.IsVariantReference() {
+		return "", false
+	}
+	if fqn, ok := m.usageBaseFeatureFQN(sym); ok {
+		return fqn, true
+	}
+	fqn, ok := implicitUsageBases[d.Kind]
+	return fqn, ok
+}
+
+// definitionKindBaseFQN is kindBaseFQN for a definition.
+func (m *Model) definitionKindBaseFQN(sym *symbols.Symbol, d *ast.Definition, isKerML bool) (string, bool) {
+	if isKerML {
+		return m.kerMLKindBaseFQN(sym, d.Keyword)
+	}
+	if len(m.ownedEnds(sym)) == 2 {
+		switch d.Kind {
+		case ast.DefConnection:
+			return "Connections::BinaryConnection", true
+		case ast.DefInterface:
+			return "Interfaces::BinaryInterface", true
+		case ast.DefFlow:
+			return "Flows::Message", true
+		}
+	}
+	fqn, ok := implicitDefinitionBases[d.Kind]
+	return fqn, ok
+}
+
+// TransitionAccepterFQN is the feature the accept a transition's trigger declares subsets (SysML 8.3.17.2).
+const TransitionAccepterFQN = "Actions::TransitionAction::accepter"
 
 // usageBaseFeatureFQN returns the SysML base feature selected by a usage kind,
 // or false when the kind has no feature base or names a definition instead.
@@ -584,11 +656,23 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 	if sym == nil || m.isKerMLDoc(sym) {
 		return "", false
 	}
+	if transitionSuccessionPart(sym) {
+		fqn, ok := implicitUsageBases[ast.UsageSuccession]
+		return fqn, ok
+	}
+	if sym.Expr != nil && sym.Expr.Role == symbols.ExpressionTriggerAction {
+		// checkAcceptActionUsageTriggerActionSpecialization (SysML 8.3.17.2).
+		return TransitionAccepterFQN, true
+	}
 	switch d := sym.Decl.(type) {
 	case *ast.Usage:
 		// A usage with no kind keyword is a reference or plain usage, subsetting
 		// only Base::things, not an attribute's dataValues (SysML v2 §7.6.2).
 		if d.Keyword == "" && d.Kind == ast.UsageAttribute {
+			return "", false
+		}
+		// A bare `variant x;` is a ReferenceUsage, which no kind's specialization constraint holds of.
+		if d.IsVariantReference() {
 			return "", false
 		}
 		if len(m.ownedEnds(sym)) == 2 {
@@ -605,10 +689,10 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 			switch {
 			case d.IsSuccessionFlow():
 				return "Flows::successionFlows", true
-			case d.Keyword != "message" && m.flowDeclaresEnds(sym, d):
-				return flowsFQN, true
+			case m.FlowOwnsNoEnds(sym):
+				return MessagesFQN, true
 			}
-			return "Flows::messages", true
+			return flowsFQN, true
 		}
 		if fqn, ok := usageRoleBaseFQN(d); ok {
 			return fqn, true
@@ -623,6 +707,10 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 			return implicitUsageBases[ast.UsageOccurrence], true
 		}
 		return fqn, true
+	case *ast.PrefixMetadata:
+		// A prefix is a MetadataUsage like the keyword form (SysML 8.3.25 checkMetadataUsageSpecialization).
+		fqn, ok := implicitUsageBases[ast.UsageMetadata]
+		return fqn, ok
 	case *ast.SubstateMember:
 		fqn, ok := implicitUsageBases[ast.UsageState]
 		return fqn, ok
@@ -634,6 +722,12 @@ func (m *Model) usageBaseFeatureFQN(sym *symbols.Symbol) (string, bool) {
 		return fqn, ok
 	case *ast.SendStatement:
 		return sendActionsFQN, true
+	case *ast.AssignmentActionNode, *ast.IfActionNode, *ast.WhileLoopActionNode:
+		if IsLoopVariable(sym) || isLoopBody(sym) {
+			return "", false
+		}
+		fqn := controlBaseFQNs[controlFormOf(d)]
+		return fqn, fqn != ""
 	case *ast.ForkNode:
 		return forksFQN, true
 	case *ast.JoinNode:
@@ -666,8 +760,11 @@ func usageRoleBaseFQN(d *ast.Usage) (string, bool) {
 		case isSendNode(d):
 			return sendActionsFQN, true
 		}
+		if fqn := controlBaseFQNs[controlFormOf(d)]; fqn != "" {
+			return fqn, true
+		}
 	case ast.UsageConstraint:
-		if d.PrefixKeyword == "assert" {
+		if d.PrefixKeyword == "assert" || d.Keyword == "assert" {
 			if d.IsNegated {
 				return "Constraints::negatedConstraintChecks", true
 			}
@@ -778,6 +875,23 @@ func (m *Model) ImplicitBases(sym *symbols.Symbol) []*symbols.Symbol {
 	return m.implicitBases(sym)
 }
 
+// KindBases returns the stdlib definitions sym's kind types it by where no declared chain reaches them.
+func (m *Model) KindBases(sym *symbols.Symbol) []*symbols.Symbol {
+	if m == nil || sym == nil || m.resolver == nil || m.resolver.Index() == nil || declaresConjugation(sym) {
+		return nil
+	}
+	var out []*symbols.Symbol
+	for _, fqn := range m.kindBaseDefinitionFQNs(sym, m.isKerMLDoc(sym)) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
+			if base != nil && base != sym {
+				out = append(out, base)
+				break
+			}
+		}
+	}
+	return out
+}
+
 // computeImplicitBases derives implicitBases' answer.
 func (m *Model) computeImplicitBases(sym *symbols.Symbol) []*symbols.Symbol {
 	// A conjugated type takes its supertypes from what it conjugates rather than
@@ -792,7 +906,7 @@ func (m *Model) computeImplicitBases(sym *symbols.Symbol) []*symbols.Symbol {
 		if m.declaredGeneralizationReaches(sym, fqn, nil) {
 			continue
 		}
-		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 			if base != nil && base != sym {
 				out = append(out, base)
 				break
@@ -1037,12 +1151,16 @@ func (m *Model) implicitKerMLFeatureBase(sym *symbols.Symbol) *symbols.Symbol {
 // computeImplicitKerMLFeatureBase derives implicitKerMLFeatureBase for a KerML feature.
 func (m *Model) computeImplicitKerMLFeatureBase(sym *symbols.Symbol, usage *ast.Usage) *symbols.Symbol {
 	fqn, ok := implicitKerMLFeatureBases[usage.Keyword]
-	// A typed feature subsets the base feature of its type's kind, not of its own
-	// keyword: `feature f : C` with C a class subsets Occurrences::occurrences.
-	if typed, tok := m.declaredTypeFeatureBase(sym); tok {
+	// A typed feature subsets the base of its type's kind unless its own kind's base reaches it:
+	// a step typed by a class is still a performance (KerML 8.3.4.6.3 checkStepSpecialization).
+	if typed, tok := m.declaredTypeFeatureBase(sym); tok && !(ok && m.libraryFeatureReaches(fqn, typed)) {
 		fqn, ok = typed, true
 	}
 	if binary, bok := implicitKerMLBinaryFeatureBases[usage.Keyword]; bok && m.declaredEndCount(sym) == 2 {
+		if fqn == linkObjectsFQN {
+			// A binary connector for an association structure is a binary link object (KerML 1.1 §8.4.4.6).
+			binary = "Objects::binaryLinkObjects"
+		}
 		fqn, ok = binary, true
 	}
 	switch {
@@ -1051,16 +1169,54 @@ func (m *Model) computeImplicitKerMLFeatureBase(sym *symbols.Symbol, usage *ast.
 	case usage.Keyword == "flow" && m.flowDeclaresEnds(sym, usage):
 		fqn, ok = "Transfers::flowTransfers", true
 	}
-	if !ok || m.declaredGeneralizationReaches(sym, fqn, nil) {
+	if !ok {
 		return nil
 	}
-	for _, base := range m.resolver.Index().LookupQualified(fqn) {
+	return m.undeclaredLibraryBase(sym, fqn)
+}
+
+// implicitKerMLStepBase returns Performances::performances for a KerML step whose type's base is
+// apart from it: one typed by a structure is an object and a performance (KerML 8.3.4.6.3).
+func (m *Model) implicitKerMLStepBase(sym *symbols.Symbol) *symbols.Symbol {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Keyword != "step" || m.resolver == nil || m.resolver.Index() == nil || !m.isKerMLDoc(sym) {
+		return nil
+	}
+	return m.kindBaseSymbol(m.kermlStepBase, sym, func() *symbols.Symbol {
+		typed, tok := m.declaredTypeFeatureBase(sym)
+		if !tok || typed == performancesFQN || m.libraryFeatureReaches(performancesFQN, typed) || m.libraryFeatureReaches(typed, performancesFQN) {
+			return nil
+		}
+		return m.undeclaredLibraryBase(sym, performancesFQN)
+	})
+}
+
+// undeclaredLibraryBase is the library feature fqn names, nil when sym's declared chain reaches it.
+func (m *Model) undeclaredLibraryBase(sym *symbols.Symbol, fqn string) *symbols.Symbol {
+	if m.declaredGeneralizationReaches(sym, fqn, nil) {
+		return nil
+	}
+	for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 		if base == nil || base == sym || enclosedBy(sym, base) {
 			continue
 		}
 		return base
 	}
 	return nil
+}
+
+// libraryFeatureReaches reports whether the library feature from is, or its declared chain
+// reaches, the library feature to.
+func (m *Model) libraryFeatureReaches(from, to string) bool {
+	if from == to {
+		return true
+	}
+	for _, base := range m.resolver.Index().LookupLibrary(from) {
+		if base != nil && m.declaredGeneralizationReaches(base, to, nil) {
+			return true
+		}
+	}
+	return false
 }
 
 // implicitUsageBaseFeature returns the standard-library base usage a SysML usage
@@ -1105,7 +1261,7 @@ func (m *Model) computeImplicitUsageBaseFeature(sym *symbols.Symbol) *symbols.Sy
 	if fqn == "" || m.declaredGeneralizationReaches(sym, fqn, nil) {
 		return nil
 	}
-	for _, base := range m.resolver.Index().LookupQualified(fqn) {
+	for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 		if base != nil && base != sym && !enclosedBy(sym, base) {
 			return base
 		}
@@ -1113,13 +1269,14 @@ func (m *Model) computeImplicitUsageBaseFeature(sym *symbols.Symbol) *symbols.Sy
 	return nil
 }
 
-// declaredTypeFeatureBase returns the base feature implied by the kind of the
-// type sym is declared to have, if it declares one that is a KerML type.
+// declaredTypeFeatureBase returns the base feature implied by the kind of the types sym is declared
+// to have, the most specific of them wherever its type stands, if it declares one that is a KerML type.
 func (m *Model) declaredTypeFeatureBase(sym *symbols.Symbol) (string, bool) {
 	// A metadata feature subsets metaobjects whatever its type's kind (KerML 1.1 §8.4).
 	if keywordOf(sym) == "metadata" {
 		return "", false
 	}
+	base, found := "", false
 	for _, rel := range RelationshipsOf(sym) {
 		if rel == nil || rel.Kind != ast.RelTyping {
 			continue
@@ -1128,11 +1285,15 @@ func (m *Model) declaredTypeFeatureBase(sym *symbols.Symbol) (string, bool) {
 		if target == nil || !isKerMLTypeDecl(target) {
 			continue
 		}
-		if fqn, ok := implicitKerMLFeatureBases[keywordOf(target)]; ok {
-			return fqn, true
+		fqn, ok := implicitKerMLFeatureBases[keywordOf(target)]
+		if !ok {
+			continue
+		}
+		if !found || (fqn != base && m.resolver != nil && m.resolver.Index() != nil && m.libraryFeatureReaches(fqn, base)) {
+			base, found = fqn, true
 		}
 	}
-	return "", false
+	return base, found
 }
 
 // keywordOf returns the declaration keyword sym was written with.
@@ -1168,7 +1329,7 @@ func (m *Model) computeImplicitBaseUsage(sym *symbols.Symbol) *symbols.Symbol {
 	if typed, ok := m.declaredTypeFeatureBase(sym); ok && typed != baseUsageFQN && m.isKerMLDoc(sym) {
 		return nil
 	}
-	for _, base := range m.resolver.Index().LookupQualified(baseUsageFQN) {
+	for _, base := range m.resolver.Index().LookupLibrary(baseUsageFQN) {
 		if base == nil || base == sym || enclosedBy(sym, base) {
 			continue
 		}
@@ -1201,7 +1362,7 @@ func (m *Model) implicitBaseFeatures(sym *symbols.Symbol, declared []*symbols.Sy
 		return nil
 	}
 	var out []*symbols.Symbol
-	bases := append([]*symbols.Symbol{m.implicitUsageBaseFeature(sym), m.implicitKerMLFeatureBase(sym), m.implicitMultiplicityBase(sym), m.implicitExpressionBase(sym)}, m.implicitTypedReferenceBases(sym)...)
+	bases := append([]*symbols.Symbol{m.implicitUsageBaseFeature(sym), m.implicitKerMLFeatureBase(sym), m.implicitKerMLStepBase(sym), m.implicitMultiplicityBase(sym), m.implicitExpressionBase(sym)}, m.implicitTypedReferenceBases(sym)...)
 	for _, base := range bases {
 		if base != nil && base != sym && !slices.Contains(declared, base) {
 			out = append(out, base)
@@ -1219,14 +1380,15 @@ func (m *Model) implicitBaseFeatures(sym *symbols.Symbol, declared []*symbols.Sy
 // implicitExpressionBase returns the evaluations feature an expression element subsets
 // (KerML checkExpressionSpecialization and the rows of its subclasses), or nil.
 func (m *Model) implicitExpressionBase(sym *symbols.Symbol) *symbols.Symbol {
-	if !isExpressionSymbol(sym) || sym.Kind != symbols.SymbolExpression {
+	if !isExpressionSymbol(sym) || sym.Kind != symbols.SymbolExpression || assignmentTargetLinks(sym) != nil {
+		// The chain Feature an assignment owns as its written target is no expression.
 		return nil
 	}
 	fqn, ok := impliedExpressionBases[expressionMetaclassName(sym.Decl)]
 	if !ok {
 		return nil
 	}
-	return m.typeByFQN(fqn)
+	return m.libraryTypeByFQN(fqn)
 }
 
 // ImpliedBaseFeatures returns the implied generals of sym that are features:
@@ -1361,7 +1523,7 @@ func (m *Model) implicitTypedReferenceBases(sym *symbols.Symbol) []*symbols.Symb
 			{"Class", occurrencesFQN},
 		} {
 			if m.reflectiveMetaclassConforms(target, base.metaclass) {
-				if feature := m.typeByFQN(base.fqn); feature != nil && !slices.Contains(out, feature) {
+				if feature := m.libraryTypeByFQN(base.fqn); feature != nil && !slices.Contains(out, feature) {
 					out = append(out, feature)
 				}
 				break

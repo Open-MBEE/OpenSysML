@@ -51,7 +51,7 @@ func TestW12DNestedParallelState(t *testing.T) {
 				state b;
 				transition first a then b;
 			}
-			state ordered {
+			state 'ordered' {
 				state c;
 				state d;
 				transition first c then d;

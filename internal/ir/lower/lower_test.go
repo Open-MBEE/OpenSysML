@@ -46,20 +46,20 @@ func TestToActionGraph_Simple(t *testing.T) {
 	}
 
 	// Validate graph structure
-	if graph.Initial == nil {
+	if graph.DeclOf(graph.initial) == nil {
 		t.Error("graph has no initial node")
 	}
 
-	if len(graph.Finals) == 0 {
+	if len(graph.declsOf(graph.finals)) == 0 {
 		t.Error("graph has no final nodes")
 	}
 
-	if len(graph.Nodes) != 2 {
-		t.Errorf("expected 2 nodes (initial + final), got %d", len(graph.Nodes))
+	if len(graph.decls()) != 2 {
+		t.Errorf("expected 2 nodes (initial + final), got %d", len(graph.decls()))
 	}
 
 	// Validate edges: initial → final
-	edges := graph.Edges[graph.Initial]
+	edges := graph.at(graph.DeclOf(graph.initial)).edges
 	if len(edges) != 1 {
 		t.Errorf("initial node should have 1 edge, got %d", len(edges))
 	}
@@ -117,17 +117,17 @@ func TestToStateGraph_Simple(t *testing.T) {
 	}
 
 	// Validate graph structure
-	if graph.Initial == nil {
+	if graph.initialDecl() == nil {
 		t.Error("graph has no initial state")
 	}
 
-	if len(graph.States) < 2 {
-		t.Errorf("expected at least 2 states, got %d", len(graph.States))
+	if len(graph.stateDecls()) < 2 {
+		t.Errorf("expected at least 2 states, got %d", len(graph.stateDecls()))
 	}
 
 	// Find initial state
 	initialFound := false
-	for _, state := range graph.States {
+	for _, state := range graph.stateDecls() {
 		if graph.IsInitial(state) {
 			initialFound = true
 			t.Logf("Found initial state: %s", state.Name)
@@ -182,13 +182,13 @@ func TestToActionGraph_ForkJoinMergeDecision(t *testing.T) {
 	}
 
 	// Should have: initial, fork, 2 actions, join, final = 6 nodes
-	if len(graph.Nodes) < 6 {
-		t.Errorf("expected at least 6 nodes, got %d", len(graph.Nodes))
+	if len(graph.decls()) < 6 {
+		t.Errorf("expected at least 6 nodes, got %d", len(graph.decls()))
 	}
 
 	// Fork should have 2 outgoing edges
 	var forkNode ast.Node
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if fn, ok := node.(*ast.ForkNode); ok {
 			forkNode = fn
 			break
@@ -199,8 +199,8 @@ func TestToActionGraph_ForkJoinMergeDecision(t *testing.T) {
 		t.Fatal("no fork node found")
 	}
 
-	if len(graph.Edges[forkNode]) != 2 {
-		t.Errorf("fork should have 2 outgoing edges, got %d", len(graph.Edges[forkNode]))
+	if len(graph.at(forkNode).edges) != 2 {
+		t.Errorf("fork should have 2 outgoing edges, got %d", len(graph.at(forkNode).edges))
 	}
 }
 
@@ -259,20 +259,20 @@ func TestToStateGraph_Regions(t *testing.T) {
 	}
 
 	// Should have 2 regions with initial states
-	if len(graph.RegionInitials) != 2 {
-		t.Errorf("expected 2 region initials, got %d", len(graph.RegionInitials))
+	if len(regionInitials(graph)) != 2 {
+		t.Errorf("expected 2 region initials, got %d", len(regionInitials(graph)))
 	}
 
 	// Should have 4 states (Red, Green, Walk, DontWalk) + 2 initials = 6
-	if len(graph.States) < 6 {
-		t.Errorf("expected at least 6 states, got %d", len(graph.States))
+	if len(graph.stateDecls()) < 6 {
+		t.Errorf("expected at least 6 states, got %d", len(graph.stateDecls()))
 	}
 }
 
 // pseudostateNamed is the graph's pseudostate with that simple name, or nil. The
 // graph keys none by name, since two regions may declare same-named ones.
 func pseudostateNamed(graph *StateGraph, name string) *ast.PseudostateNode {
-	for _, ps := range graph.Pseudostates {
+	for _, ps := range graph.pseudoDecls() {
 		if ps.Name == name {
 			return ps
 		}
@@ -325,8 +325,8 @@ func TestToStateGraph_Pseudostates(t *testing.T) {
 	}
 
 	// Should have 1 choice pseudostate
-	if len(graph.Pseudostates) != 1 {
-		t.Errorf("expected 1 pseudostate, got %d", len(graph.Pseudostates))
+	if len(graph.pseudoDecls()) != 1 {
+		t.Errorf("expected 1 pseudostate, got %d", len(graph.pseudoDecls()))
 	}
 
 	choiceNode := pseudostateNamed(graph, "c")

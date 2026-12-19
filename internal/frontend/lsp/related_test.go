@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -34,6 +36,7 @@ func relatedElements(t *testing.T, s *Server, docURI uri.URI, element string) (*
 // element with the qualified name a render request includes it by, located
 // in its document; its own groups' kinds are the ones the capability lists.
 func TestRelatedElementsGroupsByRelationshipKind(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "rel.sysml", includeModel)
 	out, err := relatedElements(t, s, docURI, "Rel::Vehicle")
 	if err != nil {
@@ -77,6 +80,7 @@ func TestRelatedElementsGroupsByRelationshipKind(t *testing.T) {
 
 // An element no held document declares, or none named, is refused.
 func TestRelatedElementsRefusesAnUnknownElement(t *testing.T) {
+	t.Parallel()
 	s, docURI := renderServer(t, "rel.sysml", includeModel)
 	if _, err := relatedElements(t, s, docURI, "Rel::Nothing"); err == nil || !strings.Contains(err.Error(), "no element named Rel::Nothing") {
 		t.Errorf("unknown element: err = %v, want it refused", err)
@@ -87,6 +91,7 @@ func TestRelatedElementsRefusesAnUnknownElement(t *testing.T) {
 }
 
 func TestInitializeAdvertisesTheRelatedElementsCapability(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	res, err := s.Initialize(context.Background(), &protocol.InitializeParams{})
 	if err != nil {

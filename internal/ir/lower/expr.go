@@ -67,6 +67,18 @@ func (t *ExprTable) Entry(id program.ExprID) *ExprEntry {
 	return t.entries[id]
 }
 
+// Each visits the table's expressions in id order; it stops where visit answers false.
+func (t *ExprTable) Each(visit func(*ExprEntry) bool) {
+	if t == nil {
+		return
+	}
+	for _, entry := range t.entries {
+		if entry != nil && !visit(entry) {
+			return
+		}
+	}
+}
+
 // At is the lowered expression behind an id, nil for none.
 func (t *ExprTable) At(id program.ExprID) *program.Expr {
 	if entry := t.Entry(id); entry != nil {

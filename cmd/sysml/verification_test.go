@@ -17,7 +17,7 @@ const verificationModel = `package Ver {
     part slow : Lander;
     part fast : Lander { attribute :>> speed = 2.4; }
     requirement def Touchdown { subject l : Lander; require constraint { l.speed <= 1.5 } }
-    requirement touchdown : Touchdown { subject l = slow; }
+    requirement touchdown : Touchdown { subject l default = slow; }
     verification def SpeedCheck {
         subject l : Lander;
         objective { verify touchdown; require constraint { l.speed <= 1.5 } }
@@ -170,7 +170,7 @@ const objectiveSubjectModel = `package Ver {
         in attribute limit : Real default = 1.5;
         require constraint { lander.touchdownSpeed <= limit }
     }
-    requirement softLanding : SoftLanding { subject lander = scout; }
+    requirement softLanding : SoftLanding { subject lander default = scout; }
     verification def TouchdownCheck {
         subject lander : Lander;
         in attribute limit : Real = 1.5;

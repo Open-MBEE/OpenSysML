@@ -8,6 +8,7 @@ import (
 // Expression::function is the Function typing the expression (KerML 8.3.4.7.3): Performances::Evaluation.
 // The instantiated type P::Sig the reader once answered is an AttributeDefinition and no Function: not restored.
 func TestGetElementPropertiesAnswersAConstructorExpressionsFunction(t *testing.T) {
+	t.Parallel()
 	// Sig declares no feature for the argument, which the reader answers over all the same.
 	r := parseForElementPropertiesWithErrors(t, `package P {
 		attribute def Sig;

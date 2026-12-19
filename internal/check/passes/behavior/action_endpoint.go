@@ -95,6 +95,8 @@ func (c *actionEndpointChecker) walkNode(scope *symbols.Scope, decl ast.Node) {
 		c.walk(child, n.Members)
 	case *ast.SendStatement:
 		c.walk(child, n.Members)
+	case *ast.AssignmentActionNode:
+		c.walk(child, n.Members)
 	case *ast.SuccessionEdge:
 		c.walk(child, n.Members)
 	case *ast.WhileLoopActionNode:

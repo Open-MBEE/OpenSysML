@@ -108,6 +108,7 @@ spaceSlices: [act]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [act]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: [act, object of Running::nested_action_completed::Root::act, object of Running::nested_action_completed::Root::act]  [populated pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::nested_action_completed::Root::act  [static-only pilot=decl]
 suboccurrences: [object of Running::nested_action_completed::Root::act::s1, object of Running::nested_action_completed::Root::act::s2]  [static-only pilot=decl]
 subperformances: [object of Running::nested_action_completed::Root::act::s1, object of Running::nested_action_completed::Root::act::s2]  [static-only pilot=decl]
 successors: empty  [populated pilot=decl]
@@ -148,5 +149,5 @@ act.timeEnclosedOccurrences->SequenceFunctions::includes(self): constant false  
 ## buckets
 populated: 27
 refused: 6
-static-only: 81
+static-only: 82
 undetermined: 25

@@ -9,6 +9,16 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
 )
 
+// The flags the command names where it does not define them: a definition and its usage entry
+// spell the name out, as the tests that read the source for them require.
+const (
+	renderDocumentFlag   = "render-document"
+	referenceLookupFlag  = "reference-lookup"
+	referenceSearchFlag  = "reference-search"
+	referenceReleaseFlag = "reference-release"
+	referenceLimitFlag   = "reference-limit"
+)
+
 // feature is a group the RE build (sysml_re) or sysml_no<name> leaves out; its
 // files link it from init, and without them its flags are hidden and refused.
 type feature struct {
@@ -89,10 +99,20 @@ var (
 	replextFeature = &feature{
 		name: "replext",
 	}
+	rewriteFeature = &feature{
+		name:     "rewrite",
+		flags:    append(boolFlags("fix"), flags("rename", "extract-definition", "inline-definition")...),
+		sections: []string{"Refactoring the model"},
+	}
+	referenceFeature = &feature{
+		name: "reference",
+		flags: append(boolFlags("reference-releases"),
+			flags(referenceLookupFlag, referenceSearchFlag, referenceReleaseFlag, referenceLimitFlag, "reference-form")...),
+	}
 )
 
 // features lists every group, in the order their flags are declared.
-var features = []*feature{v1Feature, syncFeature, codegenFeature, docpdfFeature, fmiFeature, profileFeature, replextFeature}
+var features = []*feature{v1Feature, syncFeature, codegenFeature, docpdfFeature, fmiFeature, profileFeature, replextFeature, rewriteFeature, referenceFeature}
 
 // link records the feature's files are in the build; declare is nil for a group owning no flag.
 func (f *feature) link(declare func(*flag.FlagSet)) {
@@ -188,6 +208,8 @@ func withoutOmitted(d usage.Doc) usage.Doc {
 	}
 	d.Options = omitted.pruneOptions(d.Options)
 	d.Sections = omitted.pruneSections(d.Sections)
+	d.Topics = d.PrintedTopics()
+	d.Common = slices.DeleteFunc(slices.Clone(d.Common), func(b usage.Brief) bool { return omitted.ownsFlag(b.Name) })
 	return d
 }
 
@@ -315,6 +337,15 @@ func fromUsage() string {
 		text += "; for -migrate: xmi, uml or mdzip, the forms of a SysML v1 model"
 	}
 	return text + "; default the input's extension"
+}
+
+// dryRunUsage is -dry-run's usage, naming the flags of this build that plan edits.
+func dryRunUsage() string {
+	with := "-import-diagram"
+	if rewriteFeature.linked {
+		with += ", -fix, -rename, -extract-definition or -inline-definition"
+	}
+	return "With " + with + ", print the planned edits and a unified diff of each file they change, writing nothing"
 }
 
 // outputUsage is -output's usage, naming the modes this build writes.

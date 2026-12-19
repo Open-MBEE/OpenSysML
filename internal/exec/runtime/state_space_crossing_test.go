@@ -69,6 +69,7 @@ func expectInstants(t *testing.T, got, want []float64, within float64) {
 // TestZeroCrossingLocatedWithinStep runs dynamics whose guards cross zero inside
 // a step and checks each event's instant against the root, not the step's end.
 func TestZeroCrossingLocatedWithinStep(t *testing.T) {
+	t.Parallel()
 	const fixed = "ContinuousStateSpaceDynamics, FixedStepDynamics"
 
 	t.Run("sign_change_inside_a_step", func(t *testing.T) {
@@ -370,6 +371,28 @@ func TestZeroCrossingOfFedDynamicsIsIndependentOfDeclarationOrder(t *testing.T) 
 			if !slices.Equal(got, want) {
 				t.Errorf("the integrator sampled\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 			}
+		})
+	}
+}
+
+// TestZeroCrossingRaisedOnceAcrossArrivingAtAndLeavingZero has a guard land on zero exactly
+// at a sample and leave it on the far side by the next: one crossing, raised at the arrival.
+func TestZeroCrossingRaisedOnceAcrossArrivingAtAndLeavingZero(t *testing.T) {
+	const fixed = "ContinuousStateSpaceDynamics, FixedStepDynamics"
+	for name, guard := range map[string]string{
+		"through_zero":  "stateSpace.elements#(1) - 1.0",
+		"touching_zero": "(stateSpace.elements#(1) - 1.0) * (stateSpace.elements#(1) - 1.0)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, _ := crossingInstants(t, stateSpaceSource(fixed, `
+				:>> stateSpace = VectorOf((0.0));
+				:>> timeStep = 1 [s];
+				:>> stopTime = 3 [s];
+				event occurrence once : ZeroCrossing {
+					:>> guard = `+guard+`;
+				}
+			`+rampCalcs))
+			expectInstants(t, got, []float64{1}, 1e-12)
 		})
 	}
 }

@@ -54,6 +54,9 @@ const (
 	// SysMLServiceInstancePathsProcedure is the fully-qualified name of the SysMLService's
 	// InstancePaths RPC.
 	SysMLServiceInstancePathsProcedure = "/sysml.SysMLService/InstancePaths"
+	// SysMLServiceGetInstanceProcedure is the fully-qualified name of the SysMLService's GetInstance
+	// RPC.
+	SysMLServiceGetInstanceProcedure = "/sysml.SysMLService/GetInstance"
 	// SysMLServiceExecuteActionProcedure is the fully-qualified name of the SysMLService's
 	// ExecuteAction RPC.
 	SysMLServiceExecuteActionProcedure = "/sysml.SysMLService/ExecuteAction"
@@ -116,6 +119,9 @@ const (
 	SysMLServiceExportGraphsProcedure = "/sysml.SysMLService/ExportGraphs"
 	// SysMLServiceImportDataProcedure is the fully-qualified name of the SysMLService's ImportData RPC.
 	SysMLServiceImportDataProcedure = "/sysml.SysMLService/ImportData"
+	// SysMLServiceImportDiagramProcedure is the fully-qualified name of the SysMLService's
+	// ImportDiagram RPC.
+	SysMLServiceImportDiagramProcedure = "/sysml.SysMLService/ImportDiagram"
 	// SysMLServiceCompareResultsProcedure is the fully-qualified name of the SysMLService's
 	// CompareResults RPC.
 	SysMLServiceCompareResultsProcedure = "/sysml.SysMLService/CompareResults"
@@ -144,6 +150,9 @@ type SysMLServiceClient interface {
 	// population holds, aliases through connector ends and references included.
 	// Reported as the "instance_paths" capability.
 	InstancePaths(context.Context, *connect.Request[proto.InstancePathsRequest]) (*connect.Response[proto.InstancePathsResponse], error)
+	// The graph of an object the service already holds, by id or by path; it
+	// creates no root. Reported as the "instance_fetch" capability.
+	GetInstance(context.Context, *connect.Request[proto.GetInstanceRequest]) (*connect.Response[proto.GetInstanceResponse], error)
 	ExecuteAction(context.Context, *connect.Request[proto.ExecuteActionRequest]) (*connect.Response[proto.ExecuteActionResponse], error)
 	ExecuteState(context.Context, *connect.Request[proto.ExecuteStateRequest]) (*connect.Response[proto.ExecuteStateResponse], error)
 	// Convert a model between the representations OpenSysML writes — SysML
@@ -241,6 +250,9 @@ type SysMLServiceClient interface {
 	// value set, one it inherits is redefined with the value; a dry run reports the
 	// values without changing the model. Reported as the "import_data" capability.
 	ImportData(context.Context, *connect.Request[proto.ImportDataRequest]) (*connect.Response[proto.ImportDataResponse], error)
+	// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+	// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+	ImportDiagram(context.Context, *connect.Request[proto.ImportDiagramRequest]) (*connect.Response[proto.ImportDiagramResponse], error)
 	// Run every configuration a SysML v1 tool's results sidecar indexes, as
 	// `sysml -compare-results` does, and table the tool's and OpenSysML's min,
 	// mean, p50, p90 and max of each observable with their relative difference.
@@ -305,6 +317,12 @@ func NewSysMLServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			httpClient,
 			baseURL+SysMLServiceInstancePathsProcedure,
 			connect.WithSchema(sysMLServiceMethods.ByName("InstancePaths")),
+			connect.WithClientOptions(opts...),
+		),
+		getInstance: connect.NewClient[proto.GetInstanceRequest, proto.GetInstanceResponse](
+			httpClient,
+			baseURL+SysMLServiceGetInstanceProcedure,
+			connect.WithSchema(sysMLServiceMethods.ByName("GetInstance")),
 			connect.WithClientOptions(opts...),
 		),
 		executeAction: connect.NewClient[proto.ExecuteActionRequest, proto.ExecuteActionResponse](
@@ -451,6 +469,12 @@ func NewSysMLServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(sysMLServiceMethods.ByName("ImportData")),
 			connect.WithClientOptions(opts...),
 		),
+		importDiagram: connect.NewClient[proto.ImportDiagramRequest, proto.ImportDiagramResponse](
+			httpClient,
+			baseURL+SysMLServiceImportDiagramProcedure,
+			connect.WithSchema(sysMLServiceMethods.ByName("ImportDiagram")),
+			connect.WithClientOptions(opts...),
+		),
 		compareResults: connect.NewClient[proto.CompareResultsRequest, proto.CompareResultsResponse](
 			httpClient,
 			baseURL+SysMLServiceCompareResultsProcedure,
@@ -470,6 +494,7 @@ type sysMLServiceClient struct {
 	evaluate             *connect.Client[proto.EvaluateRequest, proto.EvaluateResponse]
 	instantiate          *connect.Client[proto.InstantiateRequest, proto.InstantiateResponse]
 	instancePaths        *connect.Client[proto.InstancePathsRequest, proto.InstancePathsResponse]
+	getInstance          *connect.Client[proto.GetInstanceRequest, proto.GetInstanceResponse]
 	executeAction        *connect.Client[proto.ExecuteActionRequest, proto.ExecuteActionResponse]
 	executeState         *connect.Client[proto.ExecuteStateRequest, proto.ExecuteStateResponse]
 	convert              *connect.Client[proto.ConvertRequest, proto.ConvertResponse]
@@ -494,6 +519,7 @@ type sysMLServiceClient struct {
 	renderView           *connect.Client[proto.RenderViewRequest, proto.RenderViewResponse]
 	exportGraphs         *connect.Client[proto.ExportGraphsRequest, proto.ExportGraphsResponse]
 	importData           *connect.Client[proto.ImportDataRequest, proto.ImportDataResponse]
+	importDiagram        *connect.Client[proto.ImportDiagramRequest, proto.ImportDiagramResponse]
 	compareResults       *connect.Client[proto.CompareResultsRequest, proto.CompareResultsResponse]
 }
 
@@ -535,6 +561,11 @@ func (c *sysMLServiceClient) Instantiate(ctx context.Context, req *connect.Reque
 // InstancePaths calls sysml.SysMLService.InstancePaths.
 func (c *sysMLServiceClient) InstancePaths(ctx context.Context, req *connect.Request[proto.InstancePathsRequest]) (*connect.Response[proto.InstancePathsResponse], error) {
 	return c.instancePaths.CallUnary(ctx, req)
+}
+
+// GetInstance calls sysml.SysMLService.GetInstance.
+func (c *sysMLServiceClient) GetInstance(ctx context.Context, req *connect.Request[proto.GetInstanceRequest]) (*connect.Response[proto.GetInstanceResponse], error) {
+	return c.getInstance.CallUnary(ctx, req)
 }
 
 // ExecuteAction calls sysml.SysMLService.ExecuteAction.
@@ -657,6 +688,11 @@ func (c *sysMLServiceClient) ImportData(ctx context.Context, req *connect.Reques
 	return c.importData.CallUnary(ctx, req)
 }
 
+// ImportDiagram calls sysml.SysMLService.ImportDiagram.
+func (c *sysMLServiceClient) ImportDiagram(ctx context.Context, req *connect.Request[proto.ImportDiagramRequest]) (*connect.Response[proto.ImportDiagramResponse], error) {
+	return c.importDiagram.CallUnary(ctx, req)
+}
+
 // CompareResults calls sysml.SysMLService.CompareResults.
 func (c *sysMLServiceClient) CompareResults(ctx context.Context, req *connect.Request[proto.CompareResultsRequest]) (*connect.Response[proto.CompareResultsResponse], error) {
 	return c.compareResults.CallUnary(ctx, req)
@@ -685,6 +721,9 @@ type SysMLServiceHandler interface {
 	// population holds, aliases through connector ends and references included.
 	// Reported as the "instance_paths" capability.
 	InstancePaths(context.Context, *connect.Request[proto.InstancePathsRequest]) (*connect.Response[proto.InstancePathsResponse], error)
+	// The graph of an object the service already holds, by id or by path; it
+	// creates no root. Reported as the "instance_fetch" capability.
+	GetInstance(context.Context, *connect.Request[proto.GetInstanceRequest]) (*connect.Response[proto.GetInstanceResponse], error)
 	ExecuteAction(context.Context, *connect.Request[proto.ExecuteActionRequest]) (*connect.Response[proto.ExecuteActionResponse], error)
 	ExecuteState(context.Context, *connect.Request[proto.ExecuteStateRequest]) (*connect.Response[proto.ExecuteStateResponse], error)
 	// Convert a model between the representations OpenSysML writes — SysML
@@ -782,6 +821,9 @@ type SysMLServiceHandler interface {
 	// value set, one it inherits is redefined with the value; a dry run reports the
 	// values without changing the model. Reported as the "import_data" capability.
 	ImportData(context.Context, *connect.Request[proto.ImportDataRequest]) (*connect.Response[proto.ImportDataResponse], error)
+	// Import a draw.io file RenderView drew and a user edited, as `sysml -import-diagram` does;
+	// dry_run reports the edits and changes nothing. Reported as the "import_diagram" capability.
+	ImportDiagram(context.Context, *connect.Request[proto.ImportDiagramRequest]) (*connect.Response[proto.ImportDiagramResponse], error)
 	// Run every configuration a SysML v1 tool's results sidecar indexes, as
 	// `sysml -compare-results` does, and table the tool's and OpenSysML's min,
 	// mean, p50, p90 and max of each observable with their relative difference.
@@ -842,6 +884,12 @@ func NewSysMLServiceHandler(svc SysMLServiceHandler, opts ...connect.HandlerOpti
 		SysMLServiceInstancePathsProcedure,
 		svc.InstancePaths,
 		connect.WithSchema(sysMLServiceMethods.ByName("InstancePaths")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sysMLServiceGetInstanceHandler := connect.NewUnaryHandler(
+		SysMLServiceGetInstanceProcedure,
+		svc.GetInstance,
+		connect.WithSchema(sysMLServiceMethods.ByName("GetInstance")),
 		connect.WithHandlerOptions(opts...),
 	)
 	sysMLServiceExecuteActionHandler := connect.NewUnaryHandler(
@@ -988,6 +1036,12 @@ func NewSysMLServiceHandler(svc SysMLServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(sysMLServiceMethods.ByName("ImportData")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sysMLServiceImportDiagramHandler := connect.NewUnaryHandler(
+		SysMLServiceImportDiagramProcedure,
+		svc.ImportDiagram,
+		connect.WithSchema(sysMLServiceMethods.ByName("ImportDiagram")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sysMLServiceCompareResultsHandler := connect.NewUnaryHandler(
 		SysMLServiceCompareResultsProcedure,
 		svc.CompareResults,
@@ -1012,6 +1066,8 @@ func NewSysMLServiceHandler(svc SysMLServiceHandler, opts ...connect.HandlerOpti
 			sysMLServiceInstantiateHandler.ServeHTTP(w, r)
 		case SysMLServiceInstancePathsProcedure:
 			sysMLServiceInstancePathsHandler.ServeHTTP(w, r)
+		case SysMLServiceGetInstanceProcedure:
+			sysMLServiceGetInstanceHandler.ServeHTTP(w, r)
 		case SysMLServiceExecuteActionProcedure:
 			sysMLServiceExecuteActionHandler.ServeHTTP(w, r)
 		case SysMLServiceExecuteStateProcedure:
@@ -1060,6 +1116,8 @@ func NewSysMLServiceHandler(svc SysMLServiceHandler, opts ...connect.HandlerOpti
 			sysMLServiceExportGraphsHandler.ServeHTTP(w, r)
 		case SysMLServiceImportDataProcedure:
 			sysMLServiceImportDataHandler.ServeHTTP(w, r)
+		case SysMLServiceImportDiagramProcedure:
+			sysMLServiceImportDiagramHandler.ServeHTTP(w, r)
 		case SysMLServiceCompareResultsProcedure:
 			sysMLServiceCompareResultsHandler.ServeHTTP(w, r)
 		default:
@@ -1101,6 +1159,10 @@ func (UnimplementedSysMLServiceHandler) Instantiate(context.Context, *connect.Re
 
 func (UnimplementedSysMLServiceHandler) InstancePaths(context.Context, *connect.Request[proto.InstancePathsRequest]) (*connect.Response[proto.InstancePathsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sysml.SysMLService.InstancePaths is not implemented"))
+}
+
+func (UnimplementedSysMLServiceHandler) GetInstance(context.Context, *connect.Request[proto.GetInstanceRequest]) (*connect.Response[proto.GetInstanceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sysml.SysMLService.GetInstance is not implemented"))
 }
 
 func (UnimplementedSysMLServiceHandler) ExecuteAction(context.Context, *connect.Request[proto.ExecuteActionRequest]) (*connect.Response[proto.ExecuteActionResponse], error) {
@@ -1197,6 +1259,10 @@ func (UnimplementedSysMLServiceHandler) ExportGraphs(context.Context, *connect.R
 
 func (UnimplementedSysMLServiceHandler) ImportData(context.Context, *connect.Request[proto.ImportDataRequest]) (*connect.Response[proto.ImportDataResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sysml.SysMLService.ImportData is not implemented"))
+}
+
+func (UnimplementedSysMLServiceHandler) ImportDiagram(context.Context, *connect.Request[proto.ImportDiagramRequest]) (*connect.Response[proto.ImportDiagramResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("sysml.SysMLService.ImportDiagram is not implemented"))
 }
 
 func (UnimplementedSysMLServiceHandler) CompareResults(context.Context, *connect.Request[proto.CompareResultsRequest]) (*connect.Response[proto.CompareResultsResponse], error) {

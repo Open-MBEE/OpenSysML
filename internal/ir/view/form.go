@@ -221,6 +221,9 @@ type Options struct {
 	// their owner; empty folds the unplaced members of a positioned tree alone,
 	// as CompartmentsPositioned does.
 	Compartments Compartments
+	// Roles is how the actors and subjects of cases are drawn; empty draws each
+	// role of each case as a node of its own, as RolesSeparate does.
+	Roles Roles
 	// Width is the width the text form is written to fit; WidthUnbounded
 	// writes every column as wide as its widest cell.
 	Width int
@@ -233,6 +236,8 @@ type Options struct {
 	// AnimationStep is how long the animated SVG form spends on each step of a
 	// run; zero is DefaultAnimationStep.
 	AnimationStep time.Duration
+	// placing is the layout the draw.io form places unplaced nodes with; an import sets it to the file's.
+	placing placing
 }
 
 // Write is the rendering in form, with the default options: no particular
@@ -277,7 +282,10 @@ func (o Options) check() error {
 	if err := o.Lines.check(); err != nil {
 		return err
 	}
-	return o.Compartments.check()
+	if err := o.Compartments.check(); err != nil {
+		return err
+	}
+	return o.Roles.check()
 }
 
 func (r *Rendering) writeView(form Form, options Options, known []Form) (string, error) {

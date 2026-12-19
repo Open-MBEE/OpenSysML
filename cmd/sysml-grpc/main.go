@@ -12,6 +12,7 @@ import (
 	_ "github.com/Open-MBEE/OpenSysML/internal/doc/queryexec/elementids" // queries report the elementId the conversion writes
 	"io"
 	"log/slog"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -96,6 +97,17 @@ func main() {
 		fmt.Printf("commit: %s\n", info.Commit)
 		fmt.Printf("built: %s\n", info.BuildTime)
 		os.Exit(0)
+	}
+	// Read after the help, the page and the version are answered, so a bad
+	// variable never hides them.
+	if err := applyEnvironment(flag.CommandLine); err != nil {
+		fmt.Fprintf(os.Stderr, "sysml-grpc: %v\n", err)
+		os.Exit(2)
+	}
+
+	if msg := maxRequestBytesRefusal(flag.CommandLine, opts); msg != "" {
+		fmt.Fprintln(os.Stderr, msg)
+		os.Exit(2)
 	}
 
 	// Refused before the service is built and before anything listens, so a build
@@ -206,7 +218,7 @@ func main() {
 		serveCtx, cancelServe := context.WithCancel(context.Background())
 		served := make(chan error, 1)
 		go func() {
-			served <- serveConnect(serveCtx, lis, svc, info.Version, origins, auth, certificateFiles{opts.tlsCert, opts.tlsKey})
+			served <- serveConnect(serveCtx, lis, svc, info.Version, origins, auth, certificateFiles{opts.tlsCert, opts.tlsKey}, opts.maxRequestBytes)
 		}()
 
 		select {
@@ -254,6 +266,25 @@ func stdioRefusal(opts *options) string {
 	case opts.reportAddress:
 		return "sysml-grpc: -report-address is not for -transport stdio, which binds no " +
 			"address and speaks the protocol itself on stdout"
+	}
+	return ""
+}
+
+// maxRequestBytesRefusal says why -max-request-bytes cannot be acted on, if it
+// cannot: it bounds the Connect transport alone and needs room for a message.
+func maxRequestBytesRefusal(fs *flag.FlagSet, opts *options) string {
+	given := false
+	fs.Visit(func(f *flag.Flag) { given = given || f.Name == maxRequestBytesFlag })
+	if !given {
+		return ""
+	}
+	if opts.transport != transportConnect {
+		return fmt.Sprintf("sysml-grpc: -%s is not for -transport %s; it bounds -transport connect", maxRequestBytesFlag, opts.transport)
+	}
+	// The bound on the whole request adds the envelope prefix, so the limit
+	// leaves room for it in an int64.
+	if opts.maxRequestBytes < 1 || int64(opts.maxRequestBytes) > math.MaxInt64-envelopePrefixBytes {
+		return fmt.Sprintf("sysml-grpc: -%s %d: a request needs room for at least one byte", maxRequestBytesFlag, opts.maxRequestBytes)
 	}
 	return ""
 }

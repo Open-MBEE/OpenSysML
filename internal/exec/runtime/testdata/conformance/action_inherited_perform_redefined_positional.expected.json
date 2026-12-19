@@ -1,0 +1,10 @@
+{
+	"libraries": true,
+	"type": "action",
+	"evaluate": "test::Base::run",
+	"performers": [
+		{"object": "test::redefining", "slots": {"r": {"type": "Integer", "value": 12}}},
+		{"object": "test::renaming", "slots": {"r": {"type": "Integer", "value": 12}}},
+		{"object": "test::inheriting", "slots": {"r": {"type": "Integer", "value": 12}}}
+	]
+}

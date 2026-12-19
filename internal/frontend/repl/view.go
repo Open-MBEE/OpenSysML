@@ -3,6 +3,7 @@ package repl
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
@@ -171,15 +173,16 @@ func (s *Session) renderLines(name string, form view.Form, opts view.Options, ov
 }
 
 // artifact writes a rendering in form at the session's width, linking elements
-// to their source when a link template is set.
+// to their source when a link template is set or the form records each one's site.
 func (s *Session) artifact(rendering *view.Rendering, form view.Form, opts view.Options) ([]string, error) {
 	opts.Width = s.renderWidth
-	if opts.Links.Template != "" {
+	if opts.NeedsSites(form) {
 		renderer, err := s.viewRenderer()
 		if err != nil {
 			return nil, err
 		}
-		opts.Links.Sites = renderer.Sites(s.sessionLocator())
+		// %import-diagram reads a draw.io file against this export, so both place what was typed too.
+		opts.Links.Sites = renderer.Sites(s.sessionLocator(form == view.FormDrawio))
 	}
 	return artifactLines(rendering, form, opts)
 }
@@ -191,16 +194,26 @@ func (s *Session) ViewSites() (view.Sites, error) {
 	if err != nil {
 		return nil, err
 	}
-	return renderer.Sites(s.sessionLocator()), nil
+	return renderer.Sites(s.sessionLocator(false)), nil
 }
 
-func (s *Session) sessionLocator() view.Locator {
+// sessionLocator places an origin in the file it was loaded from; with typed, what was
+// typed at the prompt is placed in the session itself, which no file names.
+func (s *Session) sessionLocator(typed bool) view.Locator {
 	indexes := map[int]*source.LineIndex{}
+	var session *source.LineIndex
 	return func(origin view.Origin) (string, source.Pos, bool) {
 		if !origin.Located() {
 			return "", source.Pos{}, false
 		}
 		file := s.sessionSourceFile(origin.Doc, origin.Span)
+		if file == "" && typed && origin.Doc == docName {
+			// What was typed is one document of every submission, so its line counts from the first.
+			if session == nil {
+				session = source.NewLineIndex([]byte(s.joined()))
+			}
+			return docName, session.PosAt(origin.Span.Offset), true
+		}
 		if file == "" {
 			return "", source.Pos{}, false
 		}
@@ -352,7 +365,7 @@ func (s *Session) renderExposed(kind view.Kind, targets []string, overlay view.O
 		}
 		stated = fmt.Sprintf("no view declared; rendering %s directly", strings.Join(names, ", "))
 	} else {
-		exposed = s.symbolsInLoadOrder(model.TopLevelDeclarations)
+		exposed = s.symbolsInLoadOrder(view.TopLevelDeclarations)
 	}
 	if kind == "" {
 		kind = renderer.DefaultKind(exposed)
@@ -421,7 +434,28 @@ func (s *Session) viewRenderer() (*view.Renderer, error) {
 	model.SetSourceText(s.sessionSourceText())
 	model.SetSourceFile(s.sessionSourceFile)
 	resolver.SetModel(model)
-	return view.NewRenderer(model, resolver, s.sessionSourceText()), nil
+	renderer := view.NewRenderer(model, resolver, s.sessionSourceText())
+	renderer.SetElementIDs(s.renderedElementIDs(idx))
+	return renderer, nil
+}
+
+// renderedElementIDs opens the table a rendering of the session's documents reads element ids
+// from, through the registered converter; nil when the binary links none.
+func (s *Session) renderedElementIDs(idx *symbols.Index) view.ElementIDs {
+	docs := s.sessionDocs()
+	roots := make([]*ast.RootNamespace, len(docs))
+	documents := make([]view.ElementIDDocument, len(docs))
+	for i, doc := range docs {
+		roots[i] = doc.AST
+		documents[i] = view.ElementIDDocument{File: doc.SourceFile(), Root: doc.AST}
+		if syntax := parser.SyntaxErrorOf(documents[i].File.Name(), documents[i].File, doc.ParseDiagnostics); syntax != nil {
+			documents[i].Unreadable = syntax
+		}
+	}
+	if opened := s.renderedIDs; opened.index != idx || !slices.Equal(opened.docs, docs) || !slices.Equal(opened.roots, roots) {
+		s.renderedIDs = sessionRenderedIDs{index: idx, docs: docs, roots: roots, ids: view.OpenElementIDs(idx, documents, s.sessionSourceText())}
+	}
+	return s.renderedIDs.ids
 }
 
 // sessionSourceFile locates the file a span of a session document was loaded from:
@@ -512,7 +546,7 @@ func withReason(line, reason string) string {
 // quoted renders a name the notation reads, so a name needing quotes keeps them.
 func quoted(name string) string {
 	if name == "" {
-		return "<none>"
+		return noneLabel
 	}
 	return notationName(name)
 }
@@ -555,7 +589,7 @@ func (e concernEvaluator) EvaluateConcern(concern, element *symbols.Symbol) (boo
 // the object the session holds for that element, else one the report materializes
 // in a runtime of its own, so a report leaves the session holding nothing new.
 func (e concernEvaluator) viewSubject(element *symbols.Symbol) (*runtime.Context, *runtime.Instance, error) {
-	name := e.session.viewElementFQN(element)
+	name := heldName(element, e.session.viewElementFQN(element))
 	if inst, ok := e.session.instances[name]; ok {
 		return e.ctx, inst, nil
 	}
@@ -608,6 +642,9 @@ func (r *reportRuntime) runtime() (*runtime.Context, error) {
 	if err := ctx.SetBudgets(r.session.budgets); err != nil {
 		return nil, err
 	}
+	if err := ctx.SetUnitSystem(r.session.unitSystem); err != nil {
+		return nil, err
+	}
 	ctx.SetInterrupt(r.session.interrupt)
 	// Recorded like the session's own evaluation, so a trace does not depend on
 	// which objects the report had to materialize.
@@ -635,9 +672,10 @@ func (s *Session) viewElementLine(sym *symbols.Symbol) string {
 	return fmt.Sprintf("%s (%s)", s.viewElementName(sym), sym.Notation())
 }
 
-// viewElementName names an element as the notation writes it, for reporting.
+// viewElementName names an element as the notation writes it, for reporting: a
+// name holding `::` is quoted whole, so it does not read as the path it spells.
 func (s *Session) viewElementName(sym *symbols.Symbol) string {
-	return notationName(s.viewElementFQN(sym))
+	return source.QualifiedNameOf(heldSegments(heldName(sym, s.viewElementFQN(sym))))
 }
 
 // viewElementFQN is an element's qualified name as the index spells it, which is

@@ -284,6 +284,7 @@ func TestFeaturesOf_StatedTypeStandsWhenNotSpecialized(t *testing.T) {
 // TestFeaturesOf_ParameterKeepsItsStatedType: a parameter's positional redefinition of a
 // general parameter contributes a type only when the parameter states none.
 func TestFeaturesOf_ParameterKeepsItsStatedType(t *testing.T) {
+	t.Parallel()
 	code := `
 		private import ScalarValues::*;
 		action def Base { out n : Natural; out m : Natural; }

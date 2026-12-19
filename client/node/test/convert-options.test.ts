@@ -4,8 +4,12 @@
 import assert from "node:assert/strict";
 import { before, test } from "node:test";
 import { MissingCapabilityError, connect } from "../src/node/index.js";
-import { CAPABILITY_CONVERT_CHECK_DIAGNOSTICS, CAPABILITY_CONVERT_COMPACT } from "../src/core/capabilities.js";
-import { ALL_CAPABILITIES, fakeConnection } from "./support/fake.js";
+import {
+  CAPABILITY_CONVERT_CHECK_DIAGNOSTICS,
+  CAPABILITY_CONVERT_COMPACT,
+  CAPABILITY_CONVERT_PROJECTION,
+} from "../src/core/capabilities.js";
+import { ALL_CAPABILITIES, capabilitiesWithout, fakeConnection } from "./support/fake.js";
 import { useServiceBinary } from "./support/service.js";
 
 before(() => {
@@ -42,10 +46,7 @@ function recordingConvert(): { requests: Record<string, unknown>[]; answer: (met
 
 test("compact, omitDerived, keepDerived and includeCheckDiagnostics reach the wire", async () => {
   const { requests, answer } = recordingConvert();
-  await using connection = await fakeConnection(
-    [...ALL_CAPABILITIES, CAPABILITY_CONVERT_COMPACT, CAPABILITY_CONVERT_CHECK_DIAGNOSTICS],
-    answer,
-  );
+  await using connection = await fakeConnection(ALL_CAPABILITIES, answer);
   const asked = await connection.convert("api-json", { content: SOURCE }, {
     compact: true,
     omitDerived: true,
@@ -70,6 +71,35 @@ test("compact, omitDerived, keepDerived and includeCheckDiagnostics reach the wi
   );
 });
 
+test("the three projection selectors reach the wire", async () => {
+  const { requests, answer } = recordingConvert();
+  await using connection = await fakeConnection(ALL_CAPABILITIES, answer);
+  await connection.convert("api-json", { content: SOURCE }, {
+    projection: {
+      qualifiedNames: ["P::a"],
+      metaclasses: ["AttributeUsage"],
+      annotationTypes: ["P::Facet"],
+    },
+  });
+  await connection.convert("api-json", { content: SOURCE });
+  const [wanted, defaulted] = requests as [Record<string, unknown>, Record<string, unknown>];
+  const projection = wanted.projection as Record<string, string[]>;
+  assert.deepEqual(projection.qualifiedNames, ["P::a"]);
+  assert.deepEqual(projection.metaclasses, ["AttributeUsage"]);
+  assert.deepEqual(projection.annotationTypes, ["P::Facet"]);
+  assert.equal(defaulted.projection, undefined);
+});
+
+test("projection is refused before the call when convert_projection is absent", async () => {
+  const { requests, answer } = recordingConvert();
+  await using connection = await fakeConnection(capabilitiesWithout(CAPABILITY_CONVERT_PROJECTION), answer);
+  await assert.rejects(
+    connection.convert("api-json", { content: SOURCE }, { projection: { qualifiedNames: ["P::a"] } }),
+    (error: unknown) => error instanceof MissingCapabilityError && error.capability === CAPABILITY_CONVERT_PROJECTION,
+  );
+  assert.equal(requests.length, 0);
+});
+
 for (const [name, options] of [
   ["compact", { compact: true }],
   ["omitDerived", { omitDerived: true }],
@@ -77,7 +107,7 @@ for (const [name, options] of [
 ] as const) {
   test(`${name} is refused before the call when convert_compact is absent`, async () => {
     const { requests, answer } = recordingConvert();
-    await using connection = await fakeConnection([...ALL_CAPABILITIES, CAPABILITY_CONVERT_CHECK_DIAGNOSTICS], answer);
+    await using connection = await fakeConnection(capabilitiesWithout(CAPABILITY_CONVERT_COMPACT), answer);
     await assert.rejects(
       connection.convert("api-json", { content: SOURCE }, options),
       (error: unknown) => error instanceof MissingCapabilityError && error.capability === CAPABILITY_CONVERT_COMPACT,
@@ -88,7 +118,7 @@ for (const [name, options] of [
 
 test("includeCheckDiagnostics is refused before the call when convert_check_diagnostics is absent", async () => {
   const { requests, answer } = recordingConvert();
-  await using connection = await fakeConnection([...ALL_CAPABILITIES, CAPABILITY_CONVERT_COMPACT], answer);
+  await using connection = await fakeConnection(capabilitiesWithout(CAPABILITY_CONVERT_CHECK_DIAGNOSTICS), answer);
   await assert.rejects(
     connection.convert("api-json", { content: SOURCE }, { includeCheckDiagnostics: true }),
     (error: unknown) =>

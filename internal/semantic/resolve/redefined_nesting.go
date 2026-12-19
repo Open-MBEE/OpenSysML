@@ -17,6 +17,12 @@ type endRedefinitionLookup interface {
 // a feature that an enclosing feature redefines (KerML 8.3.4.4). Reached only
 // once ordinary lookup fails, so it shadows nothing.
 func (r *Resolver) nestedInRedefined(scope *symbols.Scope, name string, hide *refFilter) (*symbols.Symbol, bool) {
+	return r.nestedInRedefinedReading(scope, name, hide, false)
+}
+
+// nestedInRedefinedReading is nestedInRedefined which, with started, reads each feature's member
+// as an alias or a subsetting target does (memberReadingMarker).
+func (r *Resolver) nestedInRedefinedReading(scope *symbols.Scope, name string, hide *refFilter, started bool) (*symbols.Symbol, bool) {
 	if name == "" {
 		return nil, false
 	}
@@ -26,7 +32,7 @@ func (r *Resolver) nestedInRedefined(scope *symbols.Scope, name string, hide *re
 			continue
 		}
 		for _, redefined := range r.redefinedFeatures(owner) {
-			if sym, ok := r.nestedMember(redefined, name, hide); ok {
+			if sym, ok := r.nestedMember(redefined, name, hide, started); ok {
 				return sym, true
 			}
 		}
@@ -94,8 +100,15 @@ func (r *Resolver) explicitRedefinitions(sym *symbols.Symbol) []*symbols.Symbol 
 }
 
 // nestedMember resolves name among the features nested under sym, at any depth,
-// skipping what hide covers.
-func (r *Resolver) nestedMember(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
+// skipping what hide covers. With started, a feature whose member under name is a start marker
+// answers with the member it has past the marker, and the search goes on where it has none.
+func (r *Resolver) nestedMember(sym *symbols.Symbol, name string, hide *refFilter, started bool) (*symbols.Symbol, bool) {
+	read := func(in, member *symbols.Symbol) (*symbols.Symbol, bool) {
+		if !started {
+			return member, true
+		}
+		return r.memberReadingMarker(in, member, name, hide, false)
+	}
 	seen := map[*symbols.Symbol]bool{}
 	queue := []*symbols.Symbol{sym}
 	for len(queue) > 0 {
@@ -106,7 +119,9 @@ func (r *Resolver) nestedMember(sym *symbols.Symbol, name string, hide *refFilte
 		}
 		seen[cur] = true
 		if member, ok := r.lookupMember(cur, name, hide); ok && !hide.hides(member) {
-			return member, true
+			if member, ok = read(cur, member); ok {
+				return member, true
+			}
 		}
 		var members []*symbols.Symbol
 		if cur.Scope != nil {
@@ -117,7 +132,9 @@ func (r *Resolver) nestedMember(sym *symbols.Symbol, name string, hide *refFilte
 		}
 		for _, member := range members {
 			if member.Name == name && !hide.hides(member) {
-				return member, true
+				if member, ok := read(cur, member); ok {
+					return member, true
+				}
 			}
 			queue = append(queue, member)
 		}

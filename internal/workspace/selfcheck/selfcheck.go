@@ -6,6 +6,7 @@ package selfcheck
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -271,8 +272,9 @@ func ResolvePackages(idx *symbols.Index, pkgs []string) ([]RulePackage, error) {
 
 func selfCheckConstraints(idx *symbols.Index, sem *semantics.Model, pkg string, includeWorkspacePackages bool) ([]selfCheckConstraint, error) {
 	var packageSymbols []*symbols.Symbol
-	for _, sym := range idx.LookupQualified(pkg) {
-		if sym.Kind == symbols.SymbolPackage && sym.Scope != nil &&
+	// The library's package is checked beside a workspace package of its name, which names read instead.
+	for _, sym := range slices.Concat(idx.LookupLibrary(pkg), idx.LookupQualified(pkg)) {
+		if sym.Kind == symbols.SymbolPackage && sym.Scope != nil && !slices.Contains(packageSymbols, sym) &&
 			(includeWorkspacePackages || idx.IsLibraryDocument(sym.DocName)) {
 			packageSymbols = append(packageSymbols, sym)
 		}

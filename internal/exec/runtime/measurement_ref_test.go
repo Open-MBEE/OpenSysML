@@ -486,3 +486,54 @@ func TestMeasurementRefDescribed(t *testing.T) {
 		t.Error("nil reference equality is not identity")
 	}
 }
+
+// TestMeasurementRefSetIdentity exercises aliases and independently spelled
+// products at the equality and collection boundaries.
+func TestMeasurementRefSetIdentity(t *testing.T) {
+	ctx, scope := dimensionOneContext(t)
+
+	for _, tc := range []struct {
+		left, right string
+		equal       bool
+	}{
+		{"(1 [rad]).mRef", "(1 [SI::rad]).mRef", true},
+		{"(1 [rad]).mRef", "(1 [SI::radian]).mRef", true},
+		{"(1 [sr]).mRef", "(1 [SI::steradian]).mRef", true},
+		{"(1 [one]).mRef", "(1 [MeasurementReferences::one]).mRef", true},
+		{"(1 [one]).mRef", "(1 [unity]).mRef", true},
+		{"(1 [rad*sr]).mRef", "(1 [SI::rad*sr]).mRef", true},
+		{"(1 [rad]).mRef", "(1 [sr]).mRef", false},
+		{"(1 [one]).mRef", "(1 [rad]).mRef", false},
+		{"(1 [rad*sr]).mRef", "(1 [rad*rad]).mRef", false},
+	} {
+		t.Run(tc.left+" == "+tc.right, func(t *testing.T) {
+			left, err := evalIn(t, ctx, scope, tc.left)
+			if err != nil {
+				t.Fatal(err)
+			}
+			right, err := evalIn(t, ctx, scope, tc.right)
+			if err != nil {
+				t.Fatal(err)
+			}
+			left, right = soleElement(left), soleElement(right)
+			if valueEqual(left, right) != tc.equal {
+				t.Fatalf("reference equality differs from %v", tc.equal)
+			}
+			for _, pair := range [][2]Value{{left, right}, {right, left}} {
+				s := NewSetIn(ctx)
+				s.Add(pair[0])
+				if s.Contains(pair[1]) != tc.equal {
+					t.Errorf("singleton membership differs from equality %v", tc.equal)
+				}
+				s.Add(pair[1])
+				want := 2
+				if tc.equal {
+					want = 1
+				}
+				if s.Size() != want {
+					t.Errorf("size = %d, want %d", s.Size(), want)
+				}
+			}
+		})
+	}
+}

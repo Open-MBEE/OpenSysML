@@ -41,6 +41,7 @@ func getSymbol(t *testing.T, srv *Service, hash, id string) *pb.SymbolInfo {
 // An unnamed member is listed in child_ids under the positional id the query
 // API reports, and GetSymbol resolves it, so children agree with the query.
 func TestChildIDsNameUnnamedMembersPositionally(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, unnamedChildrenModel)
 	controller := getSymbol(t, srv, hash, "UnnamedChildren::Controller")
@@ -99,6 +100,7 @@ func TestChildIDsNameUnnamedMembersPositionally(t *testing.T) {
 // A `#M` prefix is a member of the annotated element, listed and resolvable
 // like the body spelling.
 func TestChildIDsListPrefixMetadata(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, unnamedChildrenModel)
 	tagged := getSymbol(t, srv, hash, "UnnamedChildren::Tagged")
@@ -113,6 +115,7 @@ func TestChildIDsListPrefixMetadata(t *testing.T) {
 
 // The root's child_ids and an Evaluate context name an unnamed element the same way.
 func TestPositionalIDsReachTheRootAndEvaluate(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, "part def P { attribute x = 2; } part : P { attribute y = 3; }")
 	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: "part def P { attribute x = 2; } part : P { attribute y = 3; }"}})
@@ -137,6 +140,7 @@ func TestPositionalIDsReachTheRootAndEvaluate(t *testing.T) {
 // The annotated element owns its `#M` prefix, so its type resolves in that
 // element's own scope as the pilot resolves it: a nested namesake shadows.
 func TestPrefixMetadataTypeResolvesInTheAnnotatedElement(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, `package Shadow {
 	metadata def Tag;
@@ -155,6 +159,7 @@ func TestPrefixMetadataTypeResolvesInTheAnnotatedElement(t *testing.T) {
 // The members a symbol enumerates with provenance name unnamed members and a
 // `#M` prefix by the same ids child_ids does, then the inherited ones.
 func TestMembersListPositionalAndPrefixIdsWithProvenance(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, unnamedChildrenModel)
 	for _, id := range []string{"UnnamedChildren::Controller", "UnnamedChildren::Tagged"} {

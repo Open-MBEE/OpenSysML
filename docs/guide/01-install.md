@@ -42,12 +42,18 @@ environment variable for unattended installs:
 
 | Choice | `install.sh` | `install.ps1` | Environment |
 |---|---|---|---|
-| Release: a tag, `latest` or `nightly` | `--version v0.9.1` | `-Version v0.9.1` | `OPENSYSML_VERSION` |
+| Release: a tag, `latest` or `nightly` | `--version v0.14.0` | `-Version v0.14.0` | `OPENSYSML_VERSION` |
 | Tools: `sysml`, `sysml-lsp`, `sysml-grpc`, `sysml-jupyter-kernel`, `sysml-mcp`, or `all` for every tool the chosen release published | `--tools sysml` | `-Tools sysml` | `OPENSYSML_TOOLS` |
 | Where to install | `--prefix ~/opt` or `--bin-dir ~/bin` | `-InstallDir D:\Tools\OpenSysML` | `OPENSYSML_PREFIX`, `OPENSYSML_BIN_DIR`, `OPENSYSML_INSTALL_DIR` |
 | A mirror of the GitHub release tree | `--base-url URL` | `-BaseUrl URL` | `OPENSYSML_DOWNLOAD_BASE` |
 | Show the choice, install nothing | `--dry-run` | `-DryRun` | |
 | Also verify the manifest's cosign signature | `--verify-signature` | | |
+
+A release is marked `latest` when it is published, a few minutes before its assets are uploaded. Until
+they are, `latest` installs the newest earlier release that has a `SHA256SUMS.txt`, and says so; a release
+named with `--version` is never substituted. The earlier releases are read from GitHub's releases API
+(`GITHUB_TOKEN` or `GH_TOKEN`, when set, authenticates that request); a mirror names its own copy of the
+list in `OPENSYSML_RELEASES_API`.
 
 Only the assets the named tools come from are downloaded and verified: `sysml` and `sysml-lsp` from the
 `opensysml-<platform>` bundle, `sysml-grpc` and `sysml-jupyter-kernel` from their own per-platform binaries.
@@ -61,7 +67,7 @@ curl -fsSL https://opensysml.org/install.sh | sh -s -- --tools all --verify-sign
 ```
 ```powershell
 # the REPL alone, pinned to a release
-& ([scriptblock]::Create((irm https://opensysml.org/install.ps1))) -Tools sysml -Version v0.9.1
+& ([scriptblock]::Create((irm https://opensysml.org/install.ps1))) -Tools sysml -Version v0.14.0
 ```
 
 `all` is resolved against the chosen release's `SHA256SUMS.txt`: it installs the tools that
@@ -371,6 +377,9 @@ sysml> %check P::C
 The solver is found in this order: `OPENSYSML_SMT` first (an executable name or a path; if it
 names something that does not exist, that is an error, not a silent fallback), then `z3` on
 `PATH`, then `cvc5`. When both are installed, z3 wins regardless of where they sit in `PATH`.
+An executable whose name contains `z3` or `cvc5` is started with that solver's arguments and any
+other with none; `OPENSYSML_SMT_DIALECT` (`z3`, `cvc5` or `stdin`) states it for a wrapper or a
+renamed binary whose name does not.
 `OPENSYSML_SMT_TIMEOUT` (default `10s`) limits a single query; when it expires the verdict is
 `unknown` rather than an error. See [reference/environment.md](../reference/environment.md).
 
@@ -385,7 +394,7 @@ error: no SMT solver found: install z3 (`apt install z3`, `brew install z3`) or 
 ## Container image
 
 Every release publishes `openmbee/opensysml` to Docker Hub for `linux/amd64`
-and `linux/arm64`, tagged with the release version (`openmbee/opensysml:0.13.0`)
+and `linux/arm64`, tagged with the release version (`openmbee/opensysml:0.14.0`)
 and, for the newest release that is not a pre-release, `latest`. The image runs
 `sysml-grpc` as its entrypoint, and carries `sysml` and `sysml-lsp` beside it in
 `/usr/local/bin`, so a service that talks to `sysml-grpc` as a sidecar and then
@@ -400,7 +409,7 @@ docker run --rm -p 50051:50051 -p 8081:8081 \
   -host 0.0.0.0 -port 50051 -health-port 8081 \
   -tls-cert /run/tls/server.crt -tls-key /run/tls/server.key
 curl -fsS http://localhost:8081/health
-# {"service":"sysml-grpc","status":"ok","version":"v0.13.0"}
+# {"service":"sysml-grpc","status":"ok","version":"v0.14.0"}
 ```
 
 Port 50051 serves gRPC, Connect and gRPC-Web (see

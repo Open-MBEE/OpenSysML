@@ -108,8 +108,8 @@ func (ctx *Context) slotHolder(w clockWaiter, sym *symbols.Symbol) any {
 				return e
 			}
 		}
-		for _, attrs := range e.graph.StateAttributes {
-			for _, attr := range attrs {
+		for _, state := range e.graph.EveryStateID() {
+			for _, attr := range e.graph.AttributesOf(state) {
 				if attr.Node == sym.Decl {
 					return e
 				}

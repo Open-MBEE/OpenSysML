@@ -140,3 +140,33 @@ func SetDocName(scope *Scope, name string) {
 		SetDocName(child, name)
 	}
 }
+
+// CollectSymbols is every symbol of the scope subtrees under roots, each once, in declaration order.
+func CollectSymbols(roots ...*Scope) []*Symbol {
+	seenSyms := make(map[*Symbol]bool)
+	seenScopes := make(map[*Scope]bool)
+	var out []*Symbol
+	var walk func(*Scope)
+	walk = func(scope *Scope) {
+		if scope == nil || seenScopes[scope] {
+			return
+		}
+		seenScopes[scope] = true
+		scope.ForEachMember(func(sym *Symbol) bool {
+			if sym == nil || seenSyms[sym] {
+				return true
+			}
+			seenSyms[sym] = true
+			out = append(out, sym)
+			walk(sym.Scope)
+			return true
+		})
+		for _, child := range scope.Children() {
+			walk(child)
+		}
+	}
+	for _, root := range roots {
+		walk(root)
+	}
+	return out
+}

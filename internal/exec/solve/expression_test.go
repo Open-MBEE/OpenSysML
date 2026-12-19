@@ -22,8 +22,8 @@ func actionBody(t *testing.T, src, name string) (*Translator, *lower.ActionGraph
 		t.Fatalf("lower %s: %v", name, err)
 	}
 	var body []lower.Statement
-	for _, node := range graph.Nodes {
-		body = append(body, graph.Bodies[node]...)
+	for _, id := range graph.NodeIDs() {
+		body = append(body, graph.BodyOf(id)...)
 	}
 	x, err := NewTranslator(ctx, Subject{Kind: "action", Name: name, Symbol: sym})
 	if err != nil {
@@ -550,9 +550,9 @@ func TestTranslatorConditionsJudgeTheSetAsTheEvaluatorDoes(t *testing.T) {
 	}
 }
 
-// TestTranslatorConditionsStopAtTheFirstFailure: the evaluator reads the
-// conditions in order and stops at a required one that fails, so a later one is
-// defined only where those before it hold; an assumption stops nothing.
+// TestTranslatorConditionsStopAtTheFirstFailure: the evaluator reads a requirement's
+// assumptions first, then its required conditions in order, and stops at the first that
+// fails, so a later one is defined only where those before it, assumptions included, hold.
 func TestTranslatorConditionsStopAtTheFirstFailure(t *testing.T) {
 	ctx, idx := fixture(t, "<test>", `
 		package test {
@@ -560,7 +560,7 @@ func TestTranslatorConditionsStopAtTheFirstFailure(t *testing.T) {
 			part def P {
 				attribute a : Integer;
 				attribute b : Integer;
-				requirement ordered { require b > 0; assume a > 0; require a / b > 1; require 10 / a > 1; }
+				requirement 'ordered' { require b > 0; assume a > 0; require a / b > 1; require 10 / a > 1; }
 			}
 		}`)
 	sym := symbolNamed(t, idx, "test::P::ordered")
@@ -573,8 +573,8 @@ func TestTranslatorConditionsStopAtTheFirstFailure(t *testing.T) {
 		t.Fatalf("translate: %v", err)
 	}
 	want := []string{
-		"(or (not (> |test::P::b| 0)) (distinct |test::P::b| 0))",
-		"(or (not (and (> |test::P::b| 0) (> (/ (to_real |test::P::a|) (to_real |test::P::b|)) 1.0))) (distinct |test::P::a| 0))",
+		"(or (not (and (> |test::P::a| 0) (> |test::P::b| 0))) (distinct |test::P::b| 0))",
+		"(or (not (and (> |test::P::a| 0) (> |test::P::b| 0) (> (/ (to_real |test::P::a|) (to_real |test::P::b|)) 1.0))) (distinct |test::P::a| 0))",
 	}
 	got := make([]string, len(expr.Defined))
 	for i, d := range expr.Defined {

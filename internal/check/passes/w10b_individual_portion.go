@@ -60,7 +60,7 @@ func (W10BIndividualTypingPass) Run(ctx *Context, name string, root *ast.RootNam
 // sym, declared on it or inherited from a feature it subsets or redefines.
 func w10bIndividualDefTypings(resolver *resolve.Resolver, sym *symbols.Symbol) int {
 	seen := make(map[*symbols.Symbol]bool)
-	for _, typ := range usageTypesOf(resolver, sym, true, make(map[*symbols.Symbol]bool)) {
+	for _, typ := range usageTypesOf(nil, resolver, sym, true, make(map[*symbols.Symbol]bool)) {
 		if w10bIsIndividualDef(typ.sym) {
 			seen[typ.sym] = true
 		}

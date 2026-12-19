@@ -95,6 +95,85 @@ function import_data(model::Model, imports; import_as::AbstractString="values",
         !isempty(model_hash) && model_hash != model.hash)
 end
 
+"""
+One edit a draw.io import makes: `kind` is `Layout`, `Route`, `Style`, `Canvas`, `Note`,
+`Picture` or `Rename`, and with `structure` what the file authors, `add`, `connect` or
+`delete`; `target` the element or connection it is about (empty for the page), or what an
+authoring edit does; `new_name` the name a rename gives; `label` and `cell` the label and id of the file's cell.
+"""
+struct DiagramEdit
+    kind::String
+    target::String
+    new_name::String
+    label::String
+    cell::String
+end
+
+"""
+What `import_diagram` answers: the view imported, its edits in the order they are written,
+the elements the file no longer names (`unmatched`), the cells that name nothing the view
+draws (`unknown`), the elements whose cells are gone and the model keeps (`deleted`), what the import declined (`notices`), and the edited model, whose hash the service
+holds as a new model (empty on a dry run).
+"""
+struct DiagramImportResult
+    view::String
+    edits::Vector{DiagramEdit}
+    unmatched::Vector{String}
+    unknown::Vector{String}
+    deleted::Vector{String}
+    notices::Vector{String}
+    documents::Vector{EditedDocument}
+    content::String
+    model_hash::String
+    changed::Bool
+end
+
+"""
+Whether the import changed the model. False on a dry run, and for a file that is the view
+as the model draws it, which the service answers under the original hash.
+"""
+applied(result::DiagramImportResult) = result.changed
+
+"""
+Import an edited draw.io file of one of the model's views, as `sysml -import-diagram` does:
+a moved, resized, rerouted or restyled cell, a note or a picture becomes a layout annotation,
+and a retyped label renames the element with every reference to it. `view` names the page by
+the view it was drawn from (the file's only page when empty); `inline` writes each annotation
+beside its element rather than in the view's body; `dry_run` reports the edits and the
+notation they amount to without making a model; `accept_documents` accepts a multi-document
+model's edited documents; `structure` lets the file author the model as well, as
+`sysml -import-structure` does, declaring the shapes and lines drawn in it and deleting the
+elements whose cells were deleted, and needs `CAPABILITY_IMPORT_DIAGRAM_STRUCTURE`. A rename the model refuses is a notice, and the other edits are
+still made; edits that make the model invalid raise an `ExecutionError` and change nothing.
+"""
+function import_diagram(model::Model, drawio::AbstractString; view::AbstractString="",
+                        inline::Bool=false, dry_run::Bool=false, accept_documents::Bool=false,
+                        structure::Bool=false)
+    conn = model.connection
+    capabilities = structure ? (CAPABILITY_IMPORT_DIAGRAM, CAPABILITY_IMPORT_DIAGRAM_STRUCTURE) :
+                   (CAPABILITY_IMPORT_DIAGRAM,)
+    foreach(capability -> require_capability(conn, capability), capabilities)
+    request = Dict{String,Any}("modelHash" => model.hash, "content" => String(drawio),
+        "view" => String(view), "inline" => inline, "dryRun" => dry_run,
+        "acceptDocuments" => accept_documents)
+    structure && (request["structure"] = true)
+    answer = _translate(; capabilities=capabilities, connection=conn) do
+        call(conn, "ImportDiagram", request)
+    end
+    _raise_answer_error(answer; diagnostics=_diagnostics(answer))
+    edits = DiagramEdit[DiagramEdit(_render_string(e, "kind"), _render_string(e, "target"),
+        _render_string(e, "newName"), _render_string(e, "label"), _render_string(e, "cell"))
+                        for e in get(answer, "edits", Any[])]
+    names(field) = String[String(n) for n in get(answer, field, Any[])]
+    documents = EditedDocument[EditedDocument(_render_string(d, "name"), _render_string(d, "content"))
+                               for d in get(answer, "documents", Any[])]
+    model_hash = _render_string(answer, "modelHash")
+    DiagramImportResult(_render_string(answer, "view"), edits, names("unmatched"),
+        names("unknown"), names("deleted"), names("notices"), documents,
+        _render_string(answer, "content"), model_hash,
+        !isempty(model_hash) && model_hash != model.hash)
+end
+
 """The statistics of one observable's values, from a tool's results or from runs."""
 struct ComparedDistribution
     count::Int

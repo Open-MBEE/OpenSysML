@@ -79,3 +79,110 @@ func TestCheckOptionsFindsStrayFlags(t *testing.T) {
 		t.Errorf("undeclared option not reported: %v", err)
 	}
 }
+
+func topicDoc() (Doc, *flag.FlagSet) {
+	d, fs := groupedDoc()
+	d.Summary = "do things"
+	d.Options[0].Topic = "general"
+	d.Topics = []Topic{{Name: "general", Summary: "Help and targets"}, {Name: "notes", Summary: "Notes"}}
+	d.Common = []Brief{{Name: "target", Text: "Pick the language"}}
+	d.Sections = []Section{{Title: "Notes", Topic: "notes", Lead: []string{"A long note."}}}
+	return d, fs
+}
+
+func TestSummaryListsCommonOptionsAndTopicsOnly(t *testing.T) {
+	d, fs := topicDoc()
+	var out bytes.Buffer
+	d.WriteSummary(&out, fs)
+	text := out.String()
+	for _, want := range []string{"Usage: t [options]\n", "  -target <language>  Pick the language\n", "  general  Help and targets\n", "  t -help=<topic>", "  t -help=all"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("short help lacks %q:\n%s", want, text)
+		}
+	}
+	for _, reject := range []string{"A long note.", "and more", "-h, -help"} {
+		if strings.Contains(text, reject) {
+			t.Errorf("short help carries %q:\n%s", reject, text)
+		}
+	}
+}
+
+// A part of a topic's summary is said only while its flag is documented.
+func TestTopicSummaryFollowsTheDocumentedFlags(t *testing.T) {
+	d, fs := topicDoc()
+	d.Topics[0].Also = []Aspect{{Flag: "target", Text: "languages"}, {Flag: "gone", Text: "ghosts"}}
+	var short, topic bytes.Buffer
+	d.WriteSummary(&short, fs)
+	if err := d.WriteTopic(&topic, fs, "general"); err != nil {
+		t.Fatal(err)
+	}
+	if text := short.String(); !strings.Contains(text, "  general  Help and targets, languages\n") {
+		t.Errorf("short help:\n%s", text)
+	}
+	if text := topic.String(); !strings.HasPrefix(text, "t -help=general: Help and targets, languages\n") {
+		t.Errorf("general topic:\n%s", text)
+	}
+}
+
+func TestSummaryWithoutTopicsIsTheWholeHelp(t *testing.T) {
+	d, fs := groupedDoc()
+	var short, whole bytes.Buffer
+	d.WriteSummary(&short, fs)
+	d.WriteText(&whole, fs)
+	if short.String() != whole.String() {
+		t.Errorf("short help differs from the whole help:\n%s", short.String())
+	}
+}
+
+func TestTopicWritesItsGroupsAndSections(t *testing.T) {
+	d, fs := topicDoc()
+	var general, notes, all, whole bytes.Buffer
+	if err := d.WriteTopic(&general, fs, "general"); err != nil {
+		t.Fatal(err)
+	}
+	if text := general.String(); !strings.Contains(text, "\nGeneral:\n  -h, -help") || strings.Contains(text, "A long note.") {
+		t.Errorf("general topic:\n%s", text)
+	}
+	if err := d.WriteTopic(&notes, fs, "notes"); err != nil {
+		t.Fatal(err)
+	}
+	if text := notes.String(); !strings.Contains(text, "A long note.") || strings.Contains(text, "-target") {
+		t.Errorf("notes topic:\n%s", text)
+	}
+	if err := d.WriteTopic(&all, fs, AllTopics); err != nil {
+		t.Fatal(err)
+	}
+	d.WriteText(&whole, fs)
+	if all.String() != whole.String() {
+		t.Errorf("-help=all differs from the whole help:\n%s", all.String())
+	}
+	var none bytes.Buffer
+	err := d.WriteTopic(&none, fs, "nope")
+	if err == nil || none.Len() != 0 || !strings.Contains(err.Error(), `no help topic "nope": the topics are general, notes and all`) {
+		t.Errorf("unknown topic: wrote %q, error %v", none.String(), err)
+	}
+}
+
+func TestCheckTopicsFindsWhatNoTopicPrints(t *testing.T) {
+	d, _ := topicDoc()
+	if err := d.CheckTopics(); err != nil {
+		t.Fatalf("complete topics: %v", err)
+	}
+	for name, tc := range map[string]struct {
+		change func(*Doc)
+		want   string
+	}{
+		"group":    {func(d *Doc) { d.Options = append(d.Options, OptionGroup{Title: "Loose"}) }, `option group "Loose"`},
+		"section":  {func(d *Doc) { d.Sections[0].Topic = "other" }, `topic "notes" has no`},
+		"stray":    {func(d *Doc) { d.Sections = append(d.Sections, Section{Title: "Stray"}) }, `section "Stray"`},
+		"twice":    {func(d *Doc) { d.Topics = append(d.Topics, d.Topics[0]) }, "declared twice"},
+		"reserved": {func(d *Doc) { d.Topics = append(d.Topics, Topic{Name: AllTopics}) }, "reserved"},
+		"common":   {func(d *Doc) { d.Common = append(d.Common, Brief{Name: "missing"}) }, "-missing"},
+	} {
+		d, _ := topicDoc()
+		tc.change(&d)
+		if err := d.CheckTopics(); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: error %v, want one naming %q", name, err, tc.want)
+		}
+	}
+}

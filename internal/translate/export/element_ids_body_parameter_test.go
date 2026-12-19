@@ -27,7 +27,7 @@ func TestElementIDsOfBodyParameterIsTheWrittenParameter(t *testing.T) {
 	if len(p.Diagnostics) > 0 {
 		t.Fatalf("parse: %v", p.Diagnostics)
 	}
-	graph, res, encoders, err := modelToRDF([]ModelDocument{{File: sf, Root: root}}, IDQualifiedName)
+	graph, res, encoders, err := modelToRDF([]ModelDocument{{File: sf, Root: root}}, IDQualifiedName, false)
 	if err != nil || len(encoders) == 0 {
 		t.Fatalf("modelToRDF: %v", err)
 	}

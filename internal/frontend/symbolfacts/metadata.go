@@ -12,6 +12,10 @@ import (
 // Extracts: multiplicity, type, direction, abstract, variation, variant.
 func extractMetadata(sym *symbols.Symbol, meta map[string]string) {
 	extractVariability(sym, meta)
+	if semantics.IsEndFeature(sym) {
+		// Feature::isEnd: an end of a `connect` clause, a body feature declared `end`, a minted end.
+		meta["end"] = "true"
+	}
 	if sym.Decl == nil {
 		return
 	}

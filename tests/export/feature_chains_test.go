@@ -102,6 +102,7 @@ func featureChainingsOf(t *testing.T, byID map[string]map[string]any, chain map[
 // it belongs to, and keeps the derived chainingFeature list beside it; an end
 // of an interface is a PortUsage, of a connection a ReferenceUsage.
 func TestFeatureChainingEmission(t *testing.T) {
+	t.Parallel()
 	elements := apiJSON(t, filepath.Join("testdata", "convert", "feature_chains.sysml"))
 	byID := elementsByID(elements)
 	chains := chainFeatures(elements)
@@ -130,8 +131,9 @@ func TestFeatureChainingEmission(t *testing.T) {
 			if got := refID(fc["owningRelatedElement"]); got != id {
 				t.Errorf("FeatureChaining %v: owningRelatedElement is %v, not the chain %s", fc["@id"], got, id)
 			}
-			if got := refID(fc["owner"]); got != id {
-				t.Errorf("FeatureChaining %v: owner is %v, not the chain %s", fc["@id"], got, id)
+			// The chain owns the link directly, so it has no owner (KerML 8.3.2.1 deriveElementOwner).
+			if got, stated := fc["owner"]; stated && got != nil {
+				t.Errorf("FeatureChaining %v: owner is %v, want none without an owningRelationship", fc["@id"], got)
 			}
 			for _, property := range []string{"source", "target", "relatedElement"} {
 				if len(refIDs(fc[property])) == 0 {
@@ -184,6 +186,7 @@ func TestFeatureChainingEmission(t *testing.T) {
 
 // An unresolved link omits the whole chain and reports why.
 func TestFeatureChainUnresolvedLinkIsOmitted(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "feature_chains_unresolved.sysml")
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -342,6 +345,7 @@ func TestFeatureChainReaderForms(t *testing.T) {
 // The same graph as Turtle round-trips the chains byte-identically once the
 // source text is gone.
 func TestFeatureChainTurtleRoundTrip(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "feature_chains.sysml")
 	src, err := os.ReadFile(path)
 	if err != nil {
@@ -363,6 +367,7 @@ func TestFeatureChainTurtleRoundTrip(t *testing.T) {
 // The toolkit's compact element form of the same model decodes to the chains
 // written as `a.b.c`.
 func TestToolkitFeatureChainsDecode(t *testing.T) {
+	t.Parallel()
 	toolkit, err := os.ReadFile(filepath.Join("testdata", "interchange", "feature_chains.toolkit.compact.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -372,8 +377,8 @@ func TestToolkitFeatureChainsDecode(t *testing.T) {
 		t.Fatalf("toolkit compact decode: %v", err)
 	}
 	for _, want := range []string{
-		"connection launchVehicle.instrumentUnit.pip to supplier.pip;",
-		"connect launchVehicle.instrumentUnit.pip to supplier.pip;",
+		"\n        connect launchVehicle.instrumentUnit.pip to supplier.pip;",
+		"interface ic : II connect launchVehicle.instrumentUnit.pip to supplier.pip;",
 		"= launchVehicle.instrumentUnit.pip;",
 		"redefines launchVehicle.instrumentUnit",
 	} {
@@ -386,6 +391,7 @@ func TestToolkitFeatureChainsDecode(t *testing.T) {
 // A FeatureChaining owned by a chain feature but stating no chainingFeature
 // link is malformed, not a shorter chain: the read refuses it by name.
 func TestFeatureChainMissingLinkRefused(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "feature_chains.sysml")
 	elements := apiJSON(t, path)
 	victim := ""
@@ -419,6 +425,7 @@ func TestFeatureChainMissingLinkRefused(t *testing.T) {
 // A graph deduplicates derived triples, so the ordered FeatureChaining
 // relationships are the source of repeated chainingFeature values.
 func TestFeatureChainRepeatedLink(t *testing.T) {
+	t.Parallel()
 	path := filepath.Join("testdata", "convert", "feature_chains_repeated.sysml")
 	src, err := os.ReadFile(path)
 	if err != nil {

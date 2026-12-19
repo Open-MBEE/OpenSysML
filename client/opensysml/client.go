@@ -71,6 +71,10 @@ type Client interface {
 	// instance_paths capability.
 	InstancePaths(ctx context.Context, model *Model, ref ObjectRef) (*InstancePaths, error)
 
+	// GetInstance fetches a held object by id or path with what it reaches, creating none;
+	// CodeNotFound when nothing has the name. Requires the instance_fetch capability.
+	GetInstance(ctx context.Context, model *Model, ref ObjectRef) (*Instantiation, error)
+
 	// ExecuteAction executes the named action with the inputs given, bound by
 	// parameter name, and reports the outputs it produced. A Complex input
 	// requires the complex_values capability, an Array, Vector or
@@ -176,7 +180,7 @@ type Client interface {
 	// the oslc_query capability.
 	QueryOSLC(ctx context.Context, model *Model, oslc string) ([]QueryElement, error)
 
-	// QueryAsView is Query answering the selection with its QVTS::QueryResult view; a path error
+	// QueryAsView is Query answering the selection with its QVTSView::QueryResult view; a path error
 	// carries its view in the StatusError. Requires query_result_view.
 	QueryAsView(ctx context.Context, model *Model, query Query) (*QueryAnswer, error)
 
@@ -192,6 +196,17 @@ type Client interface {
 	// ElementPropertiesByID is ElementProperties of the element carrying an element form
 	// id or a symbol id, the id never read as a name.
 	ElementPropertiesByID(ctx context.Context, model *Model, id string, properties ...string) (*ElementProperties, error)
+	// ElementPropertiesIncludingImplied is ElementProperties of the model with its implied relationships
+	// included (KerML 8.3.2.1), as Convert's include-implied form writes it: every element states
+	// isImpliedIncluded and owns the relationships the semantic constraints imply, so a succession's
+	// unwritten source end has its ReferenceSubsetting. Needs CapabilityElementPropertiesImplied.
+	ElementPropertiesIncludingImplied(ctx context.Context, model *Model, element string, properties ...string) (*ElementProperties, error)
+	// ElementPropertiesByNameIncludingImplied is ElementPropertiesIncludingImplied of the element a
+	// qualified name resolves to, the name never read as an id.
+	ElementPropertiesByNameIncludingImplied(ctx context.Context, model *Model, name string, properties ...string) (*ElementProperties, error)
+	// ElementPropertiesByIDIncludingImplied is ElementPropertiesIncludingImplied of the element carrying
+	// an element form id or a symbol id, the id never read as a name.
+	ElementPropertiesByIDIncludingImplied(ctx context.Context, model *Model, id string, properties ...string) (*ElementProperties, error)
 
 	// RunDocumentQuery runs the named document query, binding its entry
 	// parameters — to elements, scalars, or objects the service holds for the
@@ -203,7 +218,7 @@ type Client interface {
 	// query, as RunDocumentQuery runs one. Requires inline_document_query.
 	RunInlineDocumentQuery(ctx context.Context, model *Model, expression string, bindings ...Binding) (*Rows, error)
 
-	// RunDocumentQueryAsView is RunDocumentQuery whose Rows also carry the answer as a QVTS::QueryResult
+	// RunDocumentQueryAsView is RunDocumentQuery whose Rows also carry the answer as a QVTSView::QueryResult
 	// view; a path or model error carries its view in the StatusError. Requires query_result_view.
 	RunDocumentQueryAsView(ctx context.Context, model *Model, queryID string, bindings ...Binding) (*Rows, error)
 
@@ -226,6 +241,10 @@ type Client interface {
 	// ImportData sets the feature values data files assign, one edit of the
 	// model per file (import_data capability).
 	ImportData(ctx context.Context, model *Model, imports []DataImport, opts ...ImportOption) (*ImportResult, error)
+	// ImportDiagram imports an edited draw.io file of one of the model's views
+	// as layout annotations and renames (import_diagram capability), and with
+	// ImportDiagramStructure as declarations and deletions too (import_diagram_structure).
+	ImportDiagram(ctx context.Context, model *Model, drawio string, opts ...ImportDiagramOption) (*DiagramImportResult, error)
 	// CompareResults runs the configurations a tool's results sidecar indexes
 	// and tables the tool's distributions beside the runs' (compare_results capability).
 	CompareResults(ctx context.Context, model *Model, results string, opts ...CompareOption) (*Comparison, error)
@@ -281,9 +300,9 @@ type Client interface {
 	// edit_documents capabilities.
 	ApplyDocumentEdits(ctx context.Context, model *Model, document string, edits ...Edit) (*EditResult, error)
 
-	// Close releases what the implementation holds. The Client answers no
-	// further calls: each is refused with CodeUnavailable. Closing twice is
-	// not an error.
+	// Close waits for the calls in flight, then releases what the
+	// implementation holds. The Client answers no further calls: each is
+	// refused with CodeUnavailable. Closing twice is not an error.
 	Close() error
 
 	sealed()
@@ -292,8 +311,9 @@ type Client interface {
 // Document is one document of a multi-document parse: a file to read, or inline
 // content under a name of the caller's choosing.
 type Document struct {
-	// Path is the file to read. Its extension says which notation it is, and
-	// Content, Name and Language are ignored when it is set.
+	// Path is the file to read. Its extension says which notation it is, or that
+	// it is a graph of the model (.json, or .ttl and .turtle, which require the
+	// parse_graph_formats capability). Content, Name and Language are ignored when it is set.
 	Path string
 	// Content is inline model source, parsed when Path is empty.
 	Content string
@@ -301,8 +321,8 @@ type Document struct {
 	// under. Two documents of one model may not share a name. Empty names it by
 	// its position in the parse.
 	Name string
-	// Language is the notation of inline content, SysML when empty. Requires the
-	// inline_language capability when set.
+	// Language is what inline content is written in, SysML when empty. Requires the
+	// inline_language capability when set, and parse_graph_formats for a graph.
 	Language Language
 }
 
@@ -321,6 +341,7 @@ type parseOptions struct {
 	language string
 	strict   bool
 	base     string
+	keep     *bool
 }
 
 // WithBaseModel relates ParseDocuments to a previous model of the same documents, so
@@ -333,9 +354,15 @@ func WithBaseModel(base *Model) ParseOption {
 	return func(o *parseOptions) { o.base = hash }
 }
 
-// WithLanguage names the notation of inline content: LanguageSysML (the
-// default) or LanguageKerML. File parsing infers the notation from the file
-// extension instead.
+// WithKeep(false) answers a transient parse without evicting or promoting a cached
+// model; omitting it keeps the model. Requires parse_sources_keep.
+func WithKeep(keep bool) ParseOption {
+	return func(o *parseOptions) { o.keep = &keep }
+}
+
+// WithLanguage names what inline content is written in: LanguageSysML (the
+// default) or LanguageKerML notation, or a graph of the model as LanguageAPIJSON
+// or LanguageTurtle. File parsing infers it from the file extension instead.
 func WithLanguage(language Language) ParseOption {
 	return func(o *parseOptions) { o.language = string(language) }
 }
@@ -353,6 +380,13 @@ type EvaluateOption func(*evaluateOptions)
 type evaluateOptions struct {
 	contextSymbolID string
 	subjectSymbolID string
+	unitSystem      string
+}
+
+// WithUnitSystem reports every computed quantity in one unit system, "si" or
+// "us-customary"; no value or verdict depends on it. Needs CapabilityUnitSystem.
+func WithUnitSystem(system string) EvaluateOption {
+	return func(o *evaluateOptions) { o.unitSystem = system }
 }
 
 // WithContextSymbol names the symbol whose scope the expression's names are
@@ -381,6 +415,7 @@ type caller interface {
 	evaluate(ctx context.Context, req *pb.EvaluateRequest) (*pb.EvaluateResponse, error)
 	instantiate(ctx context.Context, req *pb.InstantiateRequest) (*pb.InstantiateResponse, error)
 	instancePaths(ctx context.Context, req *pb.InstancePathsRequest) (*pb.InstancePathsResponse, error)
+	getInstance(ctx context.Context, req *pb.GetInstanceRequest) (*pb.GetInstanceResponse, error)
 	executeAction(ctx context.Context, req *pb.ExecuteActionRequest) (*pb.ExecuteActionResponse, error)
 	executeState(ctx context.Context, req *pb.ExecuteStateRequest) (*pb.ExecuteStateResponse, error)
 	verifyConstraint(ctx context.Context, req *pb.VerifyConstraintRequest) (*pb.VerifyConstraintResponse, error)
@@ -400,6 +435,7 @@ type caller interface {
 	renderView(ctx context.Context, req *pb.RenderViewRequest) (*pb.RenderViewResponse, error)
 	exportGraphs(ctx context.Context, req *pb.ExportGraphsRequest) (*pb.ExportGraphsResponse, error)
 	importData(ctx context.Context, req *pb.ImportDataRequest) (*pb.ImportDataResponse, error)
+	importDiagram(ctx context.Context, req *pb.ImportDiagramRequest) (*pb.ImportDiagramResponse, error)
 	compareResults(ctx context.Context, req *pb.CompareResultsRequest) (*pb.CompareResultsResponse, error)
 	checkBehavior(ctx context.Context, req *pb.CheckBehaviorRequest) (*pb.CheckBehaviorResponse, error)
 	convert(ctx context.Context, req *pb.ConvertRequest) (*pb.ConvertResponse, error)
@@ -414,6 +450,12 @@ type client struct {
 
 	mu     sync.Mutex
 	closed bool
+	// calls counts the calls admitted that are not over yet, and idle closes
+	// once a closed client has none left.
+	calls int
+	idle  chan struct{}
+	// released closes once Close has released the implementation.
+	released chan struct{}
 	// info is the service's answer to ServerInfo, kept once a preflight asks
 	// for it: a service does not change build while a client is open to it.
 	info *ServerInfo
@@ -421,21 +463,49 @@ type client struct {
 
 func (c *client) sealed() { /* marker: Client is closed to outside implementations */ }
 
-// live refuses a call on a closed Client, the way a closed connection refuses
-// one.
-func (c *client) live() error {
+// begin admits a call on an open Client and refuses one on a closed Client,
+// the way a closed connection refuses one. The caller runs the returned func
+// when the call is over: Close waits for every call it admitted.
+func (c *client) begin() (done func(), err error) {
+	return c.admit(false)
+}
+
+// within admits a step of a call already admitted, such as its preflight's
+// ServerInfo: a closing Client refuses it only once no call is left in flight.
+func (c *client) within() (done func(), err error) {
+	return c.admit(true)
+}
+
+func (c *client) admit(inCall bool) (done func(), err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed {
-		return &StatusError{Code: CodeUnavailable, Message: "the client is closed"}
+	if c.closed && (!inCall || c.calls == 0) {
+		return nil, &StatusError{Code: CodeUnavailable, Message: "the client is closed"}
 	}
-	return nil
+	c.calls++
+	return c.end, nil
+}
+
+func (c *client) end() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.calls--
+	if c.closed && c.calls == 0 {
+		close(c.idle)
+	}
 }
 
 func (c *client) ServerInfo(ctx context.Context) (*ServerInfo, error) {
-	if err := c.live(); err != nil {
+	return c.askServerInfo(ctx, c.begin)
+}
+
+// askServerInfo asks the service for its ServerInfo as a call admit lets in.
+func (c *client) askServerInfo(ctx context.Context, admit func() (func(), error)) (*ServerInfo, error) {
+	done, err := admit()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	resp, err := c.caller.serverInfo(ctx)
 	if err != nil {
 		return nil, err
@@ -447,9 +517,11 @@ func (c *client) ServerInfo(ctx context.Context) (*ServerInfo, error) {
 }
 
 func (c *client) ParseFile(ctx context.Context, path string, opts ...ParseOption) (*Model, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	req, err := parseRequest(opts)
 	if err != nil {
 		return nil, err
@@ -459,9 +531,11 @@ func (c *client) ParseFile(ctx context.Context, path string, opts ...ParseOption
 }
 
 func (c *client) ParseSource(ctx context.Context, content string, opts ...ParseOption) (*Model, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	req, err := parseRequest(opts)
 	if err != nil {
 		return nil, err
@@ -479,9 +553,11 @@ func (c *client) ParseFiles(ctx context.Context, paths []string, opts ...ParseOp
 }
 
 func (c *client) ParseDocuments(ctx context.Context, documents []Document, opts ...ParseOption) (*Model, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	if len(documents) == 0 {
 		return nil, &StatusError{Code: CodeInvalidArgument, Message: "parse needs at least one document"}
 	}
@@ -494,10 +570,16 @@ func (c *client) ParseDocuments(ctx context.Context, documents []Document, opts 
 			return nil, err
 		}
 	}
+	if options.keep != nil {
+		if err := c.requireCapabilities(ctx, CapabilityParseSourcesKeep); err != nil {
+			return nil, err
+		}
+	}
 	req := &pb.ParseSourcesRequest{
 		Documents:         make([]*pb.SourceDocument, 0, len(documents)),
 		StrictConformance: options.strict,
 		BaseModelHash:     options.base,
+		Keep:              options.keep,
 	}
 	for _, doc := range documents {
 		pbDoc := &pb.SourceDocument{}
@@ -520,6 +602,11 @@ func (c *client) ParseDocuments(ctx context.Context, documents []Document, opts 
 	}
 	if slices.ContainsFunc(req.Documents, func(doc *pb.SourceDocument) bool { return doc.Language != "" }) {
 		needed = append(needed, CapabilityInlineLanguage)
+	}
+	if slices.ContainsFunc(req.Documents, func(doc *pb.SourceDocument) bool {
+		return isGraphPath(doc.GetFilePath()) || Language(doc.Language).isGraph()
+	}) {
+		needed = append(needed, CapabilityParseGraphFormats)
 	}
 	if err := c.requireCapabilities(ctx, needed...); err != nil {
 		return nil, err
@@ -554,6 +641,12 @@ func parseRequest(opts []ParseOption) (*pb.ParseFileRequest, error) {
 			Message: "WithBaseModel applies to ParseDocuments: a model of one document has no documents to relate",
 		}
 	}
+	if options.keep != nil {
+		return nil, &StatusError{
+			Code:    CodeInvalidArgument,
+			Message: "WithKeep applies to ParseDocuments: a model of one document is always kept",
+		}
+	}
 	return &pb.ParseFileRequest{
 		Language:          options.language,
 		StrictConformance: options.strict,
@@ -567,6 +660,12 @@ func (c *client) parse(ctx context.Context, req *pb.ParseFileRequest) (*Model, e
 	}
 	if _, inline := req.Source.(*pb.ParseFileRequest_Content); inline && req.Language != "" {
 		needed = append(needed, CapabilityInlineLanguage)
+		if Language(req.Language).isGraph() {
+			needed = append(needed, CapabilityParseGraphFormats)
+		}
+	}
+	if isGraphPath(req.GetFilePath()) {
+		needed = append(needed, CapabilityParseGraphFormats)
 	}
 	if len(needed) > 0 {
 		if err := c.requireCapabilities(ctx, needed...); err != nil {
@@ -589,7 +688,8 @@ func (c *client) parse(ctx context.Context, req *pb.ParseFileRequest) (*Model, e
 	}, nil
 }
 
-// DiagnosticsOption selects the lints Diagnostics reports.
+// DiagnosticsOption selects the lints Diagnostics reports. Options run in order over the request sent, after
+// ModelHash is set, so one written outside this package can overwrite it and ask about another model.
 type DiagnosticsOption func(*pb.DiagnosticsRequest)
 
 // DisableLint leaves the named lint codes out, as sysml -disable-lint does.
@@ -603,9 +703,11 @@ func EnableLint(codes ...string) DiagnosticsOption {
 }
 
 func (c *client) Diagnostics(ctx context.Context, model *Model, opts ...DiagnosticsOption) ([]Diagnostic, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	hash, err := modelHash(model)
 	if err != nil {
 		return nil, err
@@ -624,7 +726,8 @@ func (c *client) Diagnostics(ctx context.Context, model *Model, opts ...Diagnost
 	return diagnosticsFromProto(resp.Diagnostics), nil
 }
 
-// SymbolOption widens what LookupSymbol asks the service to report.
+// SymbolOption widens what LookupSymbol asks the service to report. Options run in order over the request sent, after
+// ModelHash, SymbolId and ResolveName are set, so one written outside this package can overwrite them (README, Stability).
 type SymbolOption func(*pb.GetSymbolRequest)
 
 // WithLibraryMembers lists the members inherited from standard-library content
@@ -657,10 +760,30 @@ func AsMemberOf(typeID string) SymbolOption {
 	return func(req *pb.GetSymbolRequest) { req.MemberOf = typeID }
 }
 
+// WithProperties derives the named metamodel properties ("sourceFeature", "ownedMember") for the
+// symbol into Symbol.Properties, as ElementProperties answers them; it needs "symbol_derived_reads".
+func WithProperties(names ...string) SymbolOption {
+	return func(req *pb.GetSymbolRequest) { req.Properties = append(req.Properties, names...) }
+}
+
+// WithImpliedProperties derives WithProperties' answers over the model with its implied
+// relationships included; it needs the "element_properties_implied" capability.
+func WithImpliedProperties() SymbolOption {
+	return func(req *pb.GetSymbolRequest) { req.IncludeImplied = true }
+}
+
+// WithAllSupertypes lists every direct and indirect supertype in Symbol.AllSupertypes; it needs
+// the "symbol_derived_reads" capability.
+func WithAllSupertypes() SymbolOption {
+	return func(req *pb.GetSymbolRequest) { req.AllSupertypes = true }
+}
+
 func (c *client) LookupSymbol(ctx context.Context, model *Model, symbolID string, opts ...SymbolOption) (*Symbol, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	hash, err := modelHash(model)
 	if err != nil {
 		return nil, err
@@ -692,6 +815,15 @@ func (c *client) LookupSymbol(ctx context.Context, model *Model, symbolID string
 			return nil, err
 		}
 	}
+	if len(req.Properties) > 0 || req.AllSupertypes {
+		needed := []string{CapabilitySymbolDerivedReads}
+		if req.IncludeImplied && len(req.Properties) > 0 {
+			needed = append(needed, CapabilityElementPropertiesImplied)
+		}
+		if err := c.requireCapabilities(ctx, needed...); err != nil {
+			return nil, err
+		}
+	}
 	resp, err := c.caller.getSymbol(ctx, req)
 	if err != nil {
 		return nil, err
@@ -699,13 +831,28 @@ func (c *client) LookupSymbol(ctx context.Context, model *Model, symbolID string
 	if resp.Error != "" {
 		return nil, &FailureError{Op: "LookupSymbol", Message: resp.Error}
 	}
-	return symbolFromProto(resp.Symbol), nil
+	symbol := symbolFromProto(resp.Symbol)
+	for _, excluded := range resp.ExcludedDocuments {
+		symbol.ExcludedDocuments = append(symbol.ExcludedDocuments, ExcludedDocument{Document: excluded.Document, Error: excluded.Error})
+	}
+	return symbol, nil
+}
+
+// requireUnitSystem refuses to send a unit system to a service without the unit_system
+// capability, which would answer in the default units as if they were the system asked for.
+func (c *client) requireUnitSystem(ctx context.Context, system string) error {
+	if system == "" {
+		return nil
+	}
+	return c.requireCapabilities(ctx, CapabilityUnitSystem)
 }
 
 func (c *client) Evaluate(ctx context.Context, model *Model, expression string, opts ...EvaluateOption) (Value, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	hash, err := modelHash(model)
 	if err != nil {
 		return nil, err
@@ -719,11 +866,15 @@ func (c *client) Evaluate(ctx context.Context, model *Model, expression string, 
 			return nil, err
 		}
 	}
+	if err := c.requireUnitSystem(ctx, options.unitSystem); err != nil {
+		return nil, err
+	}
 	resp, err := c.caller.evaluate(ctx, &pb.EvaluateRequest{
 		ModelHash:       hash,
 		Expression:      expression,
 		ContextSymbolId: options.contextSymbolID,
 		SubjectSymbolId: options.subjectSymbolID,
+		UnitSystem:      options.unitSystem,
 	})
 	if err != nil {
 		return nil, err
@@ -735,9 +886,11 @@ func (c *client) Evaluate(ctx context.Context, model *Model, expression string, 
 }
 
 func (c *client) Instantiate(ctx context.Context, model *Model, symbolID string) (*Instantiation, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	hash, err := modelHash(model)
 	if err != nil {
 		return nil, err
@@ -749,21 +902,41 @@ func (c *client) Instantiate(ctx context.Context, model *Model, symbolID string)
 	if resp.Error != "" {
 		return nil, &FailureError{Op: "Instantiate", Message: resp.Error, Diagnostics: diagnosticsFromProto(resp.Diagnostics)}
 	}
-	instances := make([]*Instance, 0, len(resp.Instances))
-	for _, inst := range resp.Instances {
-		instances = append(instances, instanceFromProto(inst))
+	return instantiationFromProto(resp.Instance, resp.Instances, resp.Diagnostics), nil
+}
+
+func (c *client) GetInstance(ctx context.Context, model *Model, ref ObjectRef) (*Instantiation, error) {
+	done, err := c.begin()
+	if err != nil {
+		return nil, err
 	}
-	return &Instantiation{
-		Root:        instanceFromProto(resp.Instance),
-		Instances:   instances,
-		Diagnostics: diagnosticsFromProto(resp.Diagnostics),
-	}, nil
+	defer done()
+	hash, err := modelHash(model)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.requireCapabilities(ctx, CapabilityInstanceFetch); err != nil {
+		return nil, err
+	}
+	resp, err := c.caller.getInstance(ctx, &pb.GetInstanceRequest{
+		ModelHash: hash,
+		Object:    &pb.DocumentObject{InstanceId: ref.InstanceID, Path: ref.Path},
+	})
+	if err != nil {
+		return nil, err
+	}
+	if resp.Error != "" {
+		return nil, &FailureError{Op: "GetInstance", Message: resp.Error, Diagnostics: diagnosticsFromProto(resp.Diagnostics)}
+	}
+	return instantiationFromProto(resp.Instance, resp.Instances, resp.Diagnostics), nil
 }
 
 func (c *client) InstancePaths(ctx context.Context, model *Model, ref ObjectRef) (*InstancePaths, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	hash, err := modelHash(model)
 	if err != nil {
 		return nil, err
@@ -785,14 +958,24 @@ func (c *client) InstancePaths(ctx context.Context, model *Model, ref ObjectRef)
 }
 
 // Close releases the implementation once: a second call is a no-op, so a
-// deferred Close beside an explicit one is safe.
+// deferred Close beside an explicit one is safe. A call that began before Close
+// runs to its end first; one that begins after it is refused.
 func (c *client) Close() error {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if c.closed {
+		released := c.released
+		c.mu.Unlock()
+		<-released
 		return nil
 	}
 	c.closed = true
+	c.idle, c.released = make(chan struct{}), make(chan struct{})
+	if c.calls == 0 {
+		close(c.idle)
+	}
+	c.mu.Unlock()
+	<-c.idle
+	defer close(c.released)
 	return c.caller.close()
 }
 
@@ -808,13 +991,19 @@ func modelHash(model *Model) (string, error) {
 	return model.Hash, nil
 }
 
-// call is the shared preamble of every model operation: a live client and the
-// hash the model is named by.
-func (c *client) call(model *Model) (string, error) {
-	if err := c.live(); err != nil {
-		return "", err
+// call is the shared preamble of every model operation: a live client, whose
+// done the caller runs when the call is over, and the hash the model is named by.
+func (c *client) call(model *Model) (hash string, done func(), err error) {
+	done, err = c.begin()
+	if err != nil {
+		return "", nil, err
 	}
-	return modelHash(model)
+	hash, err = modelHash(model)
+	if err != nil {
+		done()
+		return "", nil, err
+	}
+	return hash, done, nil
 }
 
 // requireValueCapabilities refuses to send a value of a kind whose capability
@@ -864,7 +1053,7 @@ func (c *client) serverInfo(ctx context.Context) (*ServerInfo, error) {
 	if info != nil {
 		return info, nil
 	}
-	info, err := c.ServerInfo(ctx)
+	info, err := c.askServerInfo(ctx, c.within)
 	var status *StatusError
 	if errors.As(err, &status) && status.Code == CodeUnimplemented {
 		info, err = &ServerInfo{}, nil

@@ -1,5 +1,5 @@
 package MissingMassProjectResult {
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	view missingMassProject : QueryResult {
 		expose Lander::lander::cabinEngine;

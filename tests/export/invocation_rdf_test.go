@@ -52,6 +52,7 @@ func invocationTurtle(t *testing.T) []byte {
 // alone: by name, positionally and by argument name, through `->`, as a
 // constructor, and as the feature chain it applies to.
 func TestNamedFunctionInvocationsComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	stripped := invocationTurtle(t)
 	back, err := convert.Convert("calls.ttl", stripped, convert.FormatTurtle, convert.FormatSysML)
 	if err != nil {
@@ -72,6 +73,7 @@ func TestNamedFunctionInvocationsComeBackFromTheGraphAlone(t *testing.T) {
 // An invocation whose function the graph does not define is refused, never
 // written under a guessed name.
 func TestInvocationOfAnUndefinedFunctionIsRefused(t *testing.T) {
+	t.Parallel()
 	stripped := string(invocationTurtle(t))
 	if !strings.Contains(stripped, "sysml:function elmt:Calls__twice ;") {
 		t.Fatalf("the graph does not link the invoked function:\n%s", stripped)
@@ -96,6 +98,7 @@ func TestInvocationOfAnUndefinedFunctionIsRefused(t *testing.T) {
 // The callee is stated twice, by the collapsed sysml:function and by the owned
 // Membership the pilot writes; when the two disagree the graph is refused, not guessed at.
 func TestInvocationCalleeDisagreementIsRefused(t *testing.T) {
+	t.Parallel()
 	stripped := string(invocationTurtle(t))
 	const membership = "expr:Calls__doubled_pvalue_pfunction\n    a sysml:Membership ;\n    sysml:elementId \"Calls__doubled_pvalue_pfunction\" ;\n    sysml:memberElement elmt:Calls__twice ;"
 	if !strings.Contains(stripped, membership) {
@@ -115,6 +118,7 @@ func TestInvocationCalleeDisagreementIsRefused(t *testing.T) {
 // The pilot's shape alone, an owned Membership whose member is the function
 // and no collapsed sysml:function, names the callee.
 func TestInvocationCalleeMembershipAloneIsRead(t *testing.T) {
+	t.Parallel()
 	stripped := string(invocationTurtle(t))
 	normative := withoutTriples(t, []byte(stripped), "sysml:function")
 	back, err := convert.Convert("calls.ttl", normative, convert.FormatTurtle, convert.FormatSysML)
@@ -129,6 +133,7 @@ func TestInvocationCalleeMembershipAloneIsRead(t *testing.T) {
 // An invocation that names no function and applies to no feature chain has
 // nothing to write ahead of its arguments, so it is refused.
 func TestInvocationWithoutAFunctionIsRefused(t *testing.T) {
+	t.Parallel()
 	stripped := string(invocationTurtle(t))
 	if !strings.Contains(stripped, "sysml:function elmt:Calls__twice ;\n") {
 		t.Fatalf("the graph does not link the invoked function:\n%s", stripped)
@@ -151,6 +156,7 @@ func TestInvocationWithoutAFunctionIsRefused(t *testing.T) {
 // and a `return` parameter under a plain FeatureMembership. That graph still
 // reads back, source text stripped, as the notation that produced it.
 func TestLegacyInvocationGraphStillReads(t *testing.T) {
+	t.Parallel()
 	legacy, err := os.ReadFile(filepath.Join("testdata", "legacy_invocations.ttl"))
 	if err != nil {
 		t.Fatal(err)
@@ -191,6 +197,7 @@ func TestLegacyInvocationGraphStillReads(t *testing.T) {
 // contradiction, not an older shape, and is refused even with no legacy
 // argument list to disagree with.
 func TestInvocationReceiverMisplacedIsRefused(t *testing.T) {
+	t.Parallel()
 	turtle := string(withoutTriples(t, withoutTriples(t, invocationTurtle(t), "sysml:argument"), "json:argument"))
 	receiver, argument := "Calls__chosen2_pvalue_pin0_om", "Calls__chosen2_pvalue_pin1_om"
 	var lines []string

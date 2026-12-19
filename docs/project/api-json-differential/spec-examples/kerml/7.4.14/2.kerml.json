@@ -2,19 +2,20 @@
   "root": "spec-examples",
   "file": "kerml/7.4.14/2.kerml",
   "summary": {
-    "pilotLibraryElements": 0,
+    "oursWithoutImplied": true,
+    "pilotLibraryElements": 22,
     "elements": {
       "matched": 7,
       "oursOnly": 5,
-      "pilotOnly": 56,
-      "pilotOnlyImplied": 0,
+      "pilotOnly": 135,
+      "pilotOnlyImplied": 67,
       "typeMismatch": 0
     },
     "properties": {
       "presentEqual": 83,
       "presentDifferent": 10,
       "oursMissing": 6,
-      "pilotMissing": 6,
+      "pilotMissing": 2,
       "absentBoth": 64,
       "indeterminate": 0,
       "pilotNondeterministic": 0
@@ -31,7 +32,7 @@
     },
     "unkeyableElements": {
       "ours": 39,
-      "pilot": 4
+      "pilot": 186
     }
   },
   "rows": {
@@ -54,7 +55,6 @@
     "ElementFilterMembership.ownedMemberElementId": [0,1,0,0,0,0,0],
     "ElementFilterMembership.ownedRelatedElement": [0,1,0,0,0,0,0],
     "ElementFilterMembership.ownedRelationship": [0,0,0,0,1,0,0],
-    "ElementFilterMembership.owner": [0,0,0,1,0,0,0],
     "ElementFilterMembership.owningNamespace": [0,0,0,1,0,0,0],
     "ElementFilterMembership.owningRelatedElement": [1,0,0,0,0,0,0],
     "ElementFilterMembership.owningRelationship": [0,0,0,0,1,0,0],
@@ -78,7 +78,6 @@
     "MembershipImport.ownedElement": [0,0,0,0,1,0,0],
     "MembershipImport.ownedRelatedElement": [0,0,0,0,1,0,0],
     "MembershipImport.ownedRelationship": [0,0,0,0,1,0,0],
-    "MembershipImport.owner": [0,0,0,1,0,0,0],
     "MembershipImport.owningNamespace": [0,0,0,1,0,0,0],
     "MembershipImport.owningRelatedElement": [1,0,0,0,0,0,0],
     "MembershipImport.owningRelationship": [0,0,0,0,1,0,0],
@@ -123,7 +122,6 @@
     "OwningMembership.ownedMemberName": [2,0,0,0,0,0,0],
     "OwningMembership.ownedRelatedElement": [2,0,0,0,0,0,0],
     "OwningMembership.ownedRelationship": [0,0,0,0,2,0,0],
-    "OwningMembership.owner": [0,0,0,2,0,0,0],
     "OwningMembership.owningRelatedElement": [2,0,0,0,0,0,0],
     "OwningMembership.owningRelationship": [0,0,0,0,2,0,0],
     "OwningMembership.relatedElement": [2,0,0,0,0,0,0],

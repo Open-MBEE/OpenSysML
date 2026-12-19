@@ -2,13 +2,18 @@
 // instantiates. Everything here is built on Connection.rpc.
 
 import {
+  CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
   CAPABILITY_EVALUATE_SUBJECT,
   CAPABILITY_INLINE_LANGUAGE,
+  CAPABILITY_PARSE_GRAPH_FORMATS,
   CAPABILITY_STRICT_CONFORMANCE,
   CAPABILITY_SYMBOL_ANNOTATING_METADATA,
+  CAPABILITY_SYMBOL_DERIVED_READS,
   CAPABILITY_SYMBOL_LOOKUP_KIND,
+  CAPABILITY_SYMBOL_MEMBER_DIRECTION,
   CAPABILITY_SYMBOL_MEMBERS,
   CAPABILITY_SYMBOL_NAME_RESOLUTION,
+  CAPABILITY_UNIT_SYSTEM,
   type ServerInfo,
   requireCapability,
   upgradeRemedy,
@@ -16,10 +21,11 @@ import {
 import type { Connection, VerifyOptions } from "./connection.js";
 import { requireString, requireSourceText } from "./arguments.js";
 import { EvaluationError, OpenSysMLError, ParseError, SymbolNotFoundError } from "./errors.js";
-import { requireLanguage } from "./sources.js";
+import { isGraphLanguage, isGraphPath, requireLanguage } from "./sources.js";
 import type { ModelDiagnostic } from "./errors.js";
 import type { Conversion, ConvertOptions } from "./conversion.js";
-import type { ElementLookup, ElementProperties } from "./element-properties.js";
+import { ExcludedDocument, elementPropertyOf } from "./element-properties.js";
+import type { ElementLookup, ElementProperties, ElementProperty } from "./element-properties.js";
 import type { InstancePaths } from "./instance-paths.js";
 import type { QueryForm, QueryElement, QueryPayload } from "./query.js";
 import type { BindingValues, DocumentQueryResult } from "./document.js";
@@ -37,6 +43,7 @@ import type {
   RunsResult,
   SelfCheckResult,
   Recording,
+  DiagramImportResult,
   ImportResult,
   Comparison,
 } from "./verdict.js";
@@ -94,6 +101,25 @@ export interface SymbolLookupOptions {
    * Requires `symbol_members`.
    */
   includeLibraryMembers?: boolean;
+  /**
+   * The id of the type the symbol is read as a member of. A feature then states its direction
+   * (`metadata.direction`) relative to that type, as KerML `Type::directionOf` gives it:
+   * reversed where a conjugated port typing lies between. Requires `symbol_member_direction`.
+   */
+  memberOf?: string;
+  /**
+   * Metamodel properties to derive for the symbol, by specification name (`owner`), answered in
+   * `ModelSymbol.properties` as `elementProperties` answers them. None is derived unless named.
+   * Requires `symbol_derived_reads`.
+   */
+  properties?: readonly string[];
+  /**
+   * Derive `properties` over the model with its implied relationships included. Requires
+   * `element_properties_implied` when a property is named.
+   */
+  includeImplied?: boolean;
+  /** Report every direct and indirect supertype in `ModelSymbol.allSupertypes`. Requires `symbol_derived_reads`. */
+  allSupertypes?: boolean;
 }
 
 /** What the legacy one-string lookup, `symbolById`, takes. */
@@ -104,7 +130,8 @@ export interface SymbolOptions extends SymbolLookupOptions {
 
 /** How a source is parsed. */
 export interface ParseOptions {
-  /** Language of inline content ("sysml" or "kerml"); requires `inline_language`. */
+  /** Language of inline content ("sysml", "kerml", or a graph of the model as "api-json" or "ttl");
+   * requires `inline_language`, and `parse_graph_formats` for a graph. */
   language?: string;
   /** Reject the OpenSysML notation extensions; requires `strict_conformance`. */
   strictConformance?: boolean;
@@ -119,6 +146,12 @@ export interface ParseSourcesOptions extends ParseOptions {
    * `parse_sources_affected`.
    */
   baseModelHash?: string;
+  /**
+   * Whether the service keeps the model in its cache; omitted, it does. `false`
+   * answers a transient parse without evicting or promoting a model the caller
+   * holds. Stating either value requires `parse_sources_keep`.
+   */
+  keep?: boolean;
 }
 
 /** Where an expression is evaluated. */
@@ -127,6 +160,8 @@ export interface EvalOptions {
   context?: string;
   /** FQN of a usage to instantiate and evaluate against; requires `evaluate_subject`. */
   subject?: string;
+  /** Reports every computed quantity in this unit system (`"si"` or `"us-customary"`); requires `unit_system`. */
+  unitSystem?: string;
 }
 
 /** A declared multiplicity range. A bound the service could not evaluate is empty. */
@@ -304,6 +339,16 @@ export class Model {
       requireLanguage(options.language);
       requireCapability(connection.info, CAPABILITY_INLINE_LANGUAGE, upgradeRemedy(CAPABILITY_INLINE_LANGUAGE));
     }
+    if (
+      (source.source.case === "content" && isGraphLanguage(options.language)) ||
+      (source.source.case === "filePath" && isGraphPath(source.source.value))
+    ) {
+      requireCapability(
+        connection.info,
+        CAPABILITY_PARSE_GRAPH_FORMATS,
+        upgradeRemedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+      );
+    }
     const { strictConformance } = options;
     if (strictConformance === true) {
       requireCapability(
@@ -357,6 +402,10 @@ export class Model {
         upgradeRemedy(CAPABILITY_EVALUATE_SUBJECT),
       );
     }
+    const unitSystem = options.unitSystem ?? "";
+    if (unitSystem !== "") {
+      requireCapability(this.connection.info, CAPABILITY_UNIT_SYSTEM, upgradeRemedy(CAPABILITY_UNIT_SYSTEM));
+    }
     const response = await callRpc(
       this.connection.rpc.evaluate(
         {
@@ -364,6 +413,7 @@ export class Model {
           expression,
           ...(options.context === undefined ? {} : { contextSymbolId: options.context }),
           ...(options.subject === undefined ? {} : { subjectSymbolId: options.subject }),
+          unitSystem,
         },
         this.connection.callOptions(),
       ),
@@ -443,6 +493,8 @@ export class Model {
   /**
    * Reads the metamodel properties of one element by their specification names. The element
    * is `{ name }` or `{ id }`; one string is the legacy form, read as an id first, then a name.
+   * `includeImplied: true` beside either, or beside `{ element }` for the legacy form, reads the
+   * implied relationships as elements too.
    */
   elementProperties(element: string | ElementLookup, ...properties: string[]): Promise<ElementProperties> {
     return this.connection.elementProperties(this.hash, element, properties);
@@ -499,6 +551,7 @@ export class Model {
       ports?: "minimal" | "full";
       show?: readonly string[];
       compartments?: "positioned" | "most" | "ports";
+      roles?: "separate" | "shared";
     } = {},
   ): Promise<RenderedView> {
     return this.connection.renderView(this.hash, viewName, options);
@@ -530,6 +583,14 @@ export class Model {
     return this.connection.importData(this.hash, imports, options);
   }
 
+  /** Imports an edited draw.io file of one of this model's views. */
+  importDiagram(
+    drawio: string,
+    options: Parameters<Connection["importDiagram"]>[2] = {},
+  ): Promise<DiagramImportResult> {
+    return this.connection.importDiagram(this.hash, drawio, options);
+  }
+
   /** Runs the configurations a results sidecar indexes against this model and compares the runs with the tool's. */
   compareResults(results: string, options: Parameters<Connection["compareResults"]>[2] = {}): Promise<Comparison> {
     return this.connection.compareResults(this.hash, results, options);
@@ -559,6 +620,8 @@ export class Model {
       trace?: boolean;
       /** Signals to post to the performer in order as the run waits; needs `performer`. */
       events?: readonly string[];
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ) {
     return this.connection.executeAction(this.hash, actionSymbolId, options);
@@ -571,6 +634,8 @@ export class Model {
       inputs?: Readonly<Record<string, ValueInput>>;
       schedule?: string;
       performer?: string;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ): Promise<Exploration> {
     return this.connection.exploreAction(this.hash, actionSymbolId, options);
@@ -640,7 +705,12 @@ export class Model {
   /** Invokes a calculation of this model. */
   calc(
     symbolId: string,
-    options: { arguments?: readonly ValueInput[]; engine?: string } = {},
+    options: {
+      arguments?: readonly ValueInput[];
+      engine?: string;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
+    } = {},
   ): Promise<CalcResult> {
     return this.connection.calc(this.hash, symbolId, options);
   }
@@ -656,6 +726,8 @@ export class Model {
       engine?: string;
       /** Preview the external tool call the case would make instead of running it. */
       toolDryRun?: boolean;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ): Promise<AnalysisResult> {
     return this.connection.runAnalysis(this.hash, symbolId, options);
@@ -669,6 +741,8 @@ export class Model {
       arguments?: readonly ValueInput[];
       namedArguments?: Readonly<Record<string, ValueInput>>;
       schedule?: string;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ): Promise<Exploration> {
     return this.connection.exploreAnalysis(this.hash, symbolId, options);
@@ -767,9 +841,45 @@ export class Model {
     if (options.includeLibraryMembers === true) {
       requireCapability(this.connection.info, CAPABILITY_SYMBOL_MEMBERS, upgradeRemedy(CAPABILITY_SYMBOL_MEMBERS));
     }
+    const memberOf = options.memberOf ?? "";
+    if (memberOf !== "") {
+      requireCapability(
+        this.connection.info,
+        CAPABILITY_SYMBOL_MEMBER_DIRECTION,
+        upgradeRemedy(CAPABILITY_SYMBOL_MEMBER_DIRECTION),
+      );
+    }
+    const properties = [...(options.properties ?? [])];
+    if (properties.length > 0 || options.allSupertypes === true) {
+      requireCapability(
+        this.connection.info,
+        CAPABILITY_SYMBOL_DERIVED_READS,
+        upgradeRemedy(CAPABILITY_SYMBOL_DERIVED_READS),
+      );
+    }
+    if (properties.length > 0 && options.includeImplied === true) {
+      requireCapability(
+        this.connection.info,
+        CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+        upgradeRemedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+      );
+    }
     const response = await callRpc(
       this.connection.rpc.getSymbol(
-        symbolRequest(this.connection.info, this.hash, asked, lookup, resolveName, options.includeLibraryMembers === true),
+        {
+          ...symbolRequest(
+            this.connection.info,
+            this.hash,
+            asked,
+            lookup,
+            resolveName,
+            options.includeLibraryMembers === true,
+          ),
+          memberOf,
+          properties,
+          includeImplied: options.includeImplied === true,
+          allSupertypes: options.allSupertypes === true,
+        },
         this.connection.callOptions(),
       ),
     );
@@ -777,7 +887,15 @@ export class Model {
       // A single call: near names are symbol()'s to compute.
       throw new SymbolNotFoundError(asked);
     }
-    return new ModelSymbol(this.connection, this.hash, response.symbol);
+    return new ModelSymbol(
+      this.connection,
+      this.hash,
+      response.symbol,
+      response.excludedDocuments.map(
+        (excluded) => new ExcludedDocument({ document: excluded.document, error: excluded.error }),
+      ),
+      memberOf,
+    );
   }
 
   /** Looks a symbol up by short name, FQN or id, breadth-first from the root. */
@@ -954,11 +1072,26 @@ export class ModelSymbol {
   readonly specializations: readonly SpecializationFacts[];
   /** Library attributes the service did not send, when it withheld any. */
   readonly withheldLibraryAttributes: number;
+  /** The metamodel properties the lookup named, in the order asked for; empty when it named none. */
+  readonly properties: readonly ElementProperty[];
+  /** Every direct and indirect supertype, when the lookup asked for `allSupertypes`; empty otherwise. */
+  readonly allSupertypes: readonly TypeRef[];
+  /** The documents the lookup read the model without, when it derived `properties` or read an element that has no symbol; empty otherwise. */
+  readonly excludedDocuments: readonly ExcludedDocument[];
 
   private readonly connection: Connection;
   private readonly modelHash: string;
+  /** The symbol this one was read as a member of, which a refetch names again; empty for none. */
+  private readonly memberOf: string;
 
-  constructor(connection: Connection, modelHash: string, info: SymbolInfo) {
+  constructor(
+    connection: Connection,
+    modelHash: string,
+    info: SymbolInfo,
+    excludedDocuments: readonly ExcludedDocument[] = [],
+    memberOf = "",
+  ) {
+    this.memberOf = memberOf;
     this.connection = connection;
     this.modelHash = modelHash;
     this.id = info.id;
@@ -1008,11 +1141,38 @@ export class ModelSymbol {
       targetKind: specialization.targetKind,
     }));
     this.withheldLibraryAttributes = info.withheldLibraryAttributes;
+    this.properties = info.properties.map(elementPropertyOf);
+    this.allSupertypes = info.allSupertypes.map((ref) => ({ id: ref.id, kind: ref.kind }));
+    this.excludedDocuments = excludedDocuments;
   }
 
-  /** The symbols this one owns, fetched one call each. */
+  /** The entry for a property the lookup named, `undefined` when it did not ask for it. */
+  property(name: string): ElementProperty | undefined {
+    return this.properties.find((property) => property.name === name);
+  }
+
+  /**
+   * The symbols this one owns, fetched one call each. Each is read as this symbol's member
+   * (`memberSymbols` says what that means for a direction).
+   */
   async children(): Promise<ModelSymbol[]> {
     return this.fetchSymbols(this.childIds);
+  }
+
+  /**
+   * Every member in `members`, own then inherited, fetched one call each; the owned ones
+   * (`childIds`) where the service lists no members: one without `symbol_members`, or the
+   * root of a document, whose declarations are its children. Each is
+   * read as this symbol's member, so a feature states its direction relative to this symbol:
+   * reversed where a conjugated port typing lies between (`port p : ~P` reads `P`'s `out`
+   * feature as `in`). A service without `symbol_member_direction` states the declared direction.
+   */
+  async memberSymbols(): Promise<ModelSymbol[]> {
+    return this.fetchSymbols(
+      this.connection.info.has(CAPABILITY_SYMBOL_MEMBERS) && this.members.length > 0
+        ? this.members.map((member) => member.id)
+        : this.childIds,
+    );
   }
 
   /**
@@ -1031,11 +1191,15 @@ export class ModelSymbol {
   }
 
   private async fetchSymbols(ids: readonly string[]): Promise<ModelSymbol[]> {
+    const memberOf = this.connection.info.has(CAPABILITY_SYMBOL_MEMBER_DIRECTION) ? this.id : "";
     const responses = await Promise.all(
       ids.map((id) =>
         callRpc(
           this.connection.rpc.getSymbol(
-            symbolRequest(this.connection.info, this.modelHash, id, LookupKind.ELEMENT_ID, false, false),
+            {
+              ...symbolRequest(this.connection.info, this.modelHash, id, LookupKind.ELEMENT_ID, false, false),
+              memberOf,
+            },
             this.connection.callOptions(),
           ),
         ),
@@ -1044,7 +1208,7 @@ export class ModelSymbol {
     const symbols: ModelSymbol[] = [];
     for (const response of responses) {
       if (response.symbol !== undefined) {
-        symbols.push(new ModelSymbol(this.connection, this.modelHash, response.symbol));
+        symbols.push(new ModelSymbol(this.connection, this.modelHash, response.symbol, [], memberOf));
       }
     }
     return symbols;
@@ -1078,14 +1242,17 @@ export class ModelSymbol {
     requireCapability(this.connection.info, CAPABILITY_SYMBOL_MEMBERS, upgradeRemedy(CAPABILITY_SYMBOL_MEMBERS));
     const response = await callRpc(
       this.connection.rpc.getSymbol(
-        symbolRequest(this.connection.info, this.modelHash, this.id, LookupKind.ELEMENT_ID, false, true),
+        {
+          ...symbolRequest(this.connection.info, this.modelHash, this.id, LookupKind.ELEMENT_ID, false, true),
+          memberOf: this.memberOf,
+        },
         this.connection.callOptions(),
       ),
     );
     if (response.symbol === undefined) {
       throw new SymbolNotFoundError(this.id);
     }
-    return new ModelSymbol(this.connection, this.modelHash, response.symbol);
+    return new ModelSymbol(this.connection, this.modelHash, response.symbol, [], this.memberOf);
   }
 }
 

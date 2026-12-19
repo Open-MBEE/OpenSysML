@@ -20,8 +20,8 @@ name: Oracle reproduction
 # fork's baselines go stale the same way.
 on:
   schedule:
-    # 04:17 UTC daily, off the hour to avoid the scheduler's busiest minute.
-    - cron: '17 4 * * *'
+    # 09:17 UTC (01:17 PST) daily: overnight Pacific time, off the hour to avoid the scheduler's busiest minute.
+    - cron: '17 9 * * *'
   workflow_dispatch:
 
 permissions:
@@ -104,6 +104,11 @@ jobs:
       # pilot's JSON export, see docs/project/api-json-differential.md.
       - name: Derived-property differential reproduces its baseline and records the pilot's export
         if: ${{ !cancelled() }}
+        # The same bound the pull-request job runs under: unbounded, the examples root with its
+        # implied relationships included peaks near 14 GB beside the pilot's JVM.
+        env:
+          GOMEMLIMIT: 9GiB
+          GOGC: '50'
         run: |
           rm -rf build/pilot-apijson-record
           go run -C tools ./cmd/pilot-apijson-diff -check -pilot-record build/pilot-apijson-record
@@ -201,6 +206,12 @@ jobs:
         env:
           OPENSYSML_REQUIRE_HIDEO_SUITE: "1"
         run: go run -C tools ./cmd/hideo-suite -check
+
+      # A pin behind the suite's head leaves the cases and reads it has since
+      # gained unmeasured; this names what moved and runs no reader.
+      - name: The pin measures what the suite's head does
+        if: ${{ !cancelled() }}
+        run: go run -C tools ./cmd/hideo-suite -pin-current
 
       - name: Upload the suite's results and logs
         if: ${{ !cancelled() }}

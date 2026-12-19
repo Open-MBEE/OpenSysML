@@ -8,6 +8,7 @@ import (
 // The element form gives a named constructor argument's result feature the Redefinition of the feature
 // it names and orders argument by the instantiated type's features (KerML 8.3.4.8.3), library or not.
 func TestAPIJSONConstructorArgumentsFollowTheInstantiatedTypesFeatures(t *testing.T) {
+	t.Parallel()
 	elements := apiJSONOf(t, `package R {
 	private import ShapeItems::*;
 	private import SI::*;

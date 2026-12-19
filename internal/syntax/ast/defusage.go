@@ -318,6 +318,26 @@ const (
 	RelDifferences // 'differences'
 )
 
+// relationshipKeywords maps a spelled-out relationship keyword to its kind.
+var relationshipKeywords = map[string]RelationshipKind{
+	"specializes": RelSpecializes,
+	"subsets":     RelSubsets,
+	"redefines":   RelRedefines,
+	"references":  RelReferences,
+	"crosses":     RelCrosses,
+	"intersects":  RelIntersects,
+	"disjoint":    RelDisjoint, // followed by 'from' keyword
+	"unions":      RelUnions,
+	"differences": RelDifferences,
+	"chains":      RelChains,
+}
+
+// RelationshipKeyword is the kind of relationship a keyword spells out after a declaration's name.
+func RelationshipKeyword(kw string) (RelationshipKind, bool) {
+	k, ok := relationshipKeywords[kw]
+	return k, ok
+}
+
 // ReferenceSubsets reports whether k is a ReferenceSubsetting: `::>` or a use
 // case inclusion, an OwnedReferenceSubsetting in SysML.xtext IncludeUseCaseUsage.
 func (k RelationshipKind) ReferenceSubsets() bool {
@@ -548,6 +568,22 @@ func (u *Usage) IsSuccessionFlow() bool {
 	return u.Kind == UsageFlow && u.PrefixKeyword == "succession"
 }
 
+// IsEmptyAction reports the action a transition's bare `do` performs, which
+// states nothing (SysML.xtext EmptyActionUsage).
+func (u *Usage) IsEmptyAction() bool {
+	return u.Kind == UsageAction && u.Keyword == "" && u.NodeSpan.Len == 0
+}
+
+// PerformKeywordImplied reports whether the usage is a perform that wrote no
+// `perform`: a transition's `do notify`, which starts at the action it references.
+func (u *Usage) PerformKeywordImplied() bool {
+	if u.Kind != UsageAction || u.Keyword != "perform" || u.PrefixKeyword != "" || len(u.Relationships) == 0 {
+		return false
+	}
+	rel := u.Relationships[0]
+	return rel.Kind == RelReferences && rel.Target != nil && rel.Target.Span().Offset == u.Span().Offset
+}
+
 // IsPerformedAction reports whether the usage is a `perform action a : A;` or a
 // `perform a;`: an action the owner performs (SysML v2 PerformActionUsage).
 func (u *Usage) IsPerformedAction() bool {
@@ -727,9 +763,8 @@ type FlowEnds struct {
 	From    Node // Flow source (qualified name or feature chain)
 	To      Node // Flow target (qualified name or feature chain)
 	Payload Node // optional; from the `of` clause (qualified name or feature chain)
-	// PayloadDecl is set when the `of` clause declares the payload feature
-	// (`of name : Type`) instead of referring to an existing one. That usage is
-	// also a member of the owning flow, and Payload names it.
+	// PayloadDecl is the payload feature an `of` clause declares (`of p : T`), a member of the flow.
+	// Payload names it, and is nil where the declaration states no name (`of :>> payload : T`).
 	PayloadDecl *Usage
 	// PayloadMultiplicity is the multiplicity stated with a payload type that
 	// declares no feature of its own (`of Publish[1]`, `of [1] Publish`). Where

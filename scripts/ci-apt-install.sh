@@ -68,6 +68,41 @@ only_unneeded_indexes_failed() {
   repositories dists <<<"$failed" | sed 's/^/  /' >&2
 }
 
+# CI_APT_ARCHIVES holds the .deb set an earlier run installed from. Seeding apt's cache with it
+# spares the mirror, which re-fetches only an archive whose hash no longer matches the index.
+seeded=()
+if [[ -n ${CI_APT_ARCHIVES:-} ]]; then
+  mkdir -p "$CI_APT_ARCHIVES"
+  mapfile -t seeded < <(find "$CI_APT_ARCHIVES" -maxdepth 1 -name '*.deb' | sort)
+fi
+# A container image empties apt's cache after every update and every dpkg run (docker-clean), so
+# the cache is seeded after each update and the set is kept before dpkg runs.
+seed_cache() {
+  ((${#seeded[@]} == 0)) || sudo cp "${seeded[@]}" "$archives"/
+}
+seed_cache
+
+# A fetch answered 404 when the lists name an archive the mirror asked does not hold: the index moved
+# on, or security.ubuntu.com's round-robin answered from a host behind the one the lists came from.
+archive_missing() { grep -q ' 404  Not Found' "$update_log"; }
+
+# Refetches the lists within what is left of the deadline, so the next fetch does not ask for the
+# same URLs; a refresh that fails leaves the lists as they were for that attempt.
+refresh_lists() {
+  local left=$((deadline - SECONDS))
+  ((left > 0)) || return 0
+  echo "a mirror answered 404; refreshing the package lists before the next attempt" >&2
+  # The archives the failed attempt did fetch are held aside, out of reach of docker-clean.
+  local held fetched=()
+  held=$(mktemp -d)
+  mapfile -t fetched < <(find "$archives" -maxdepth 1 -name '*.deb' -printf '%f\n')
+  ((${#fetched[@]} == 0)) || sudo cp "${fetched[@]/#/$archives/}" "$held"/
+  sudo timeout --kill-after=10s $((left < budget ? left : budget)) env LC_ALL=C apt-get "${acquire[@]}" "${cache[@]}" \
+    update -o APT::Update::Error-Mode=any || echo "apt-get update failed; retrying against the lists as they are" >&2
+  ((${#fetched[@]} == 0)) || sudo cp "${fetched[@]/#/$held/}" "$archives"/
+  sudo rm -rf "$held"
+}
+
 # run_apt <per-attempt bound in seconds> <apt-get arguments>...
 run_apt() {
   local bound=$1 verb=$2 attempt left status
@@ -81,6 +116,7 @@ run_apt() {
     status=0
     sudo timeout --kill-after=10s $((left < bound ? left : bound)) env LC_ALL=C apt-get "${acquire[@]}" "${cache[@]}" "$@" 2>&1 |
       tee "$update_log" || status=$?
+    [[ $verb != update ]] || seed_cache
     ((status == 0)) && return 0
     echo "apt-get $verb failed (attempt $attempt of 3)" >&2
     # apt's own exit, not a timeout: the lists it could fetch are complete, so the failure can be judged.
@@ -88,21 +124,14 @@ run_apt() {
       return 0
     fi
     demote_mirror
-    [[ $attempt -lt 3 ]] && sleep 15
+    [[ $attempt -lt 3 ]] || break
+    sleep 15
+    if [[ $verb == install ]] && archive_missing; then
+      refresh_lists
+    fi
   done
   return 1
 }
-
-# CI_APT_ARCHIVES holds the .deb set an earlier run installed from. Seeding apt's cache with it
-# spares the mirror, which re-fetches only an archive whose hash no longer matches the index.
-seeded=()
-if [[ -n ${CI_APT_ARCHIVES:-} ]]; then
-  mkdir -p "$CI_APT_ARCHIVES"
-  mapfile -t seeded < <(find "$CI_APT_ARCHIVES" -maxdepth 1 -name '*.deb' | sort)
-  if ((${#seeded[@]} > 0)); then
-    sudo cp "${seeded[@]}" "$archives"/
-  fi
-fi
 
 # Without Error-Mode=any a failed index fetch is a warning and update exits 0,
 # so the stall would only surface later, in install, against stale lists.
@@ -150,7 +179,6 @@ if [[ -n ${CI_APT_ARCHIVES:-} ]]; then
     "${options[@]}" "${packages[@]}")
   mapfile -t kept < <(sed -n "s/^'[^']*' \([^ ]*\) .*/\1/p" <<<"$uris")
 fi
-sudo apt-get "${acquire[@]}" "${cache[@]}" install -y "${options[@]}" "${packages[@]}"
 if [[ -n ${CI_APT_ARCHIVES:-} ]]; then
   find "$CI_APT_ARCHIVES" -maxdepth 1 -name '*.deb' -delete
   if ((${#kept[@]} > 0)); then
@@ -159,3 +187,4 @@ if [[ -n ${CI_APT_ARCHIVES:-} ]]; then
   fi
   echo "kept the ${#kept[@]} archives ${packages[*]} installs from under $CI_APT_ARCHIVES" >&2
 fi
+sudo apt-get "${acquire[@]}" "${cache[@]}" install -y "${options[@]}" "${packages[@]}"

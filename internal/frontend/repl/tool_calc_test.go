@@ -1,45 +1,24 @@
 package repl
 
 import (
-	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
-	"sync"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
-	"github.com/Open-MBEE/OpenSysML/tests/testutil/gobuild"
-)
-
-var (
-	toolCalcOnce sync.Once
-	toolCalcPath string
-	toolCalcErr  error
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // toolCalcBinary builds the tool stand-in of the analysis package's tests once per
 // test binary.
 func toolCalcBinary(t *testing.T) string {
 	t.Helper()
-	toolCalcOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "toolcalc")
-		if err != nil {
-			toolCalcErr = err
-			return
-		}
-		toolCalcPath = filepath.Join(dir, "toolcalc")
-		build := exec.Command("go", gobuild.Args(toolCalcPath)...)
-		build.Dir = filepath.Join("..", "..", "exec", "analysis", "testdata", "toolcalc")
-		if out, err := build.CombinedOutput(); err != nil {
-			toolCalcErr = fmt.Errorf("go build: %v\n%s", err, out)
-		}
-	})
-	if toolCalcErr != nil {
-		t.Fatalf("building the tool stand-in: %v", toolCalcErr)
+	path, err := testBuilds.Build("toolcalc", filepath.Join("..", "..", "exec", "analysis", "testdata", "toolcalc"))
+	if err != nil {
+		t.Fatalf("building the tool stand-in: %v", err)
 	}
-	return toolCalcPath
+	return path
 }
 
 // toolCalcModel is a calc the prompt computes through the tool its ToolExecution names.
@@ -62,7 +41,7 @@ package thermo {
 // toolCalcManifest writes a manifest naming Thermo and returns its directory.
 func toolCalcManifest(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	entry := `{"kind":"tool","toolName":"Thermo","version":"1.0.0",` +
 		`"executable":` + strconv.Quote(toolCalcBinary(t)) + `,` +
 		`"variables":["mass","power","warn","Tmax"]}`
@@ -90,7 +69,7 @@ func TestToolCalcAtThePrompt(t *testing.T) {
 // Without a manifest the same %calc fails as not registered, never evaluating a body.
 func TestToolCalcUnregisteredAtThePrompt(t *testing.T) {
 	s := loadSource(t, toolCalcModel)
-	t.Setenv(analysis.ToolsEnv, t.TempDir())
+	t.Setenv(analysis.ToolsEnv, privatedir.New(t))
 	engines, err := analysis.DefaultFromEnv()
 	if err != nil {
 		t.Fatalf("DefaultFromEnv: %v", err)

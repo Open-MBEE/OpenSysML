@@ -1,0 +1,21 @@
+{
+	"libraries": true,
+	"type": "action",
+	"evaluate": "test::Base::run",
+	"performers": [
+		{
+			"object": "test::redefining",
+			"slots": {
+				"baseRuns": {"type": "Integer", "value": 1},
+				"ownRuns": {"type": "Integer", "value": 1}
+			}
+		},
+		{
+			"object": "test::inheriting",
+			"slots": {
+				"baseRuns": {"type": "Integer", "value": 1},
+				"ownRuns": {"type": "Integer", "value": 0}
+			}
+		}
+	]
+}

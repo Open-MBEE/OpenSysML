@@ -11,6 +11,7 @@ import (
 // typing and ahead of its body, as KerML 8.3.2.3.2 (ownedAnnotatingRelationship) and the
 // pilot state it; the collapsed annotatedElement stays beside them.
 func TestAboutAnnotationsAreOwnedByTheAnnotatingElement(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tmetadata def Heritage { attribute level : ScalarValues::Integer; }\n\tpart def Telescope;\n\tpart telescope : Telescope;\n\tpart camera : Telescope;\n\t@Heritage about telescope, camera { level = 2; }\n\tcomment about telescope, camera /* both */\n\tcomment note about camera /* one */\n\tmetadata m : Heritage about camera;\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -59,6 +60,7 @@ func TestAboutAnnotationsAreOwnedByTheAnnotatingElement(t *testing.T) {
 
 // A repeated `about` name states one Annotation per name on the API notation round trip too.
 func TestRepeatedAboutNamesRoundTrip(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\tpart x;\n\tcomment about x, x /* twice */\n}"
 	turtle, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {

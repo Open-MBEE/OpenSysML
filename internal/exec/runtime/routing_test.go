@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // executePerformedAction executes the action named by action, performed by an
@@ -505,15 +507,74 @@ func TestInheritedBehaviorPortShadowsThePerformersConnectedPort(t *testing.T) {
 	}
 }
 
+// Routing addresses the port an indexed end selects from, not the selected
+// element: carrying the selector in the lowering must not change delivery.
+func TestIndexedEndStillRoutesToItsPort(t *testing.T) {
+	_, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, `package P { }`))
+	conns := []lower.Connection{{Ends: []lower.ConnectionEnd{
+		{Path: "a", Index: &ast.LiteralInteger{Value: "1"}},
+		{Path: "b"},
+	}}}
+	receiving, outbound := ctx.receivingEnds(conns, "a", nil)
+	if len(receiving) != 1 || receiving[0] != "b" || len(outbound) != 0 {
+		t.Errorf("from the indexed end: receiving = %v, outbound = %v, want [b] and none", receiving, outbound)
+	}
+	if !hasConnectionEnd(conns[0], "a") {
+		t.Errorf("the indexed end should still join the port a")
+	}
+	if hasConnectionEnd(conns[0], "a#(1)") {
+		t.Errorf("routing should not match the selector as a port path")
+	}
+}
+
 // A port declaring no flow features constrains no direction, so it receives
 // whatever reaches it in either direction (see also TestSendViaPortRoutesInEitherDirection).
 func TestUndirectedPortsReceiveInEitherDirection(t *testing.T) {
 	_, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, `package P { }`))
-	conns := []lower.Connection{{Ends: []string{"a", "b"}}}
+	conns := []lower.Connection{{Ends: []lower.ConnectionEnd{{Path: "a"}, {Path: "b"}}}}
 	for _, from := range []string{"a", "b"} {
 		receiving, outbound := ctx.receivingEnds(conns, from, nil)
 		if len(receiving) != 1 || len(outbound) != 0 {
 			t.Errorf("from %s: receiving = %v, outbound = %v, want one receiving end", from, receiving, outbound)
+		}
+	}
+}
+
+// A message sent through a port reaches the ports the selected `variant interface` joins it to
+// (SysML v2 §7.20); a connection belonging to no variation always routes.
+func TestRoutingHonorsTheSelectedVariantConnection(t *testing.T) {
+	link := &symbols.Symbol{Name: "link"}
+	conns := []lower.Connection{
+		{Ends: []lower.ConnectionEnd{{Path: "outPort"}, {Path: "inPort"}}, Variation: "link", Variant: "direct", VariationDecl: link},
+		{Ends: []lower.ConnectionEnd{{Path: "outPort"}, {Path: "bypass"}}, Variation: "link", Variant: "indirect", VariationDecl: link},
+		{Ends: []lower.ConnectionEnd{{Path: "outPort"}, {Path: "always"}}},
+	}
+	for _, tt := range []struct {
+		selected string
+		want     []string
+	}{
+		{"", []string{"always"}},
+		{"direct", []string{"inPort", "always"}},
+		{"indirect", []string{"bypass", "always"}},
+	} {
+		_, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, `package test { }`))
+		if tt.selected != "" {
+			ctx.selectedVariants[variantSelection{variation: link}] = tt.selected
+		}
+		if err := ctx.postVia(nil, conns, Message{SignalType: "Ping"}, lower.Send{Target: "outPort", IsVia: true}, nil, nil, nil); err != nil {
+			t.Fatalf("selection %q: %v", tt.selected, err)
+		}
+		var got []string
+		for _, msg := range ctx.PendingMessages() {
+			got = append(got, msg.Port)
+		}
+		if len(got) != len(tt.want) {
+			t.Fatalf("selection %q routed to %v, want %v", tt.selected, got, tt.want)
+		}
+		for i, port := range tt.want {
+			if got[i] != port {
+				t.Fatalf("selection %q routed to %v, want %v", tt.selected, got, tt.want)
+			}
 		}
 	}
 }

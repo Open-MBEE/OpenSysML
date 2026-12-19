@@ -192,6 +192,7 @@ func AssertedOn(ctx *runtime.Context, sym *symbols.Symbol, scope *symbols.Scope,
 	assertions := ctx.AssertionsOf(sym, scope)
 	var conds []runtime.Condition
 	var bound []map[*symbols.Symbol][]*symbols.Symbol
+	var frames []frame
 	for _, a := range assertions {
 		group, negated, subjects, err := assertedConditions(ctx, a)
 		if err != nil {
@@ -200,6 +201,7 @@ func AssertedOn(ctx *runtime.Context, sym *symbols.Symbol, scope *symbols.Scope,
 		if cond, states := assertedCondition(group, negated, a.Kind != runtime.AssertionConstraint); states {
 			conds = append(conds, cond)
 			bound = append(bound, subjects)
+			frames = append(frames, frame{requirement: a.Kind != runtime.AssertionConstraint})
 		}
 	}
 	subject := Subject{Kind: sym.Notation(), Name: source.NameText(sym.Name), Symbol: sym}
@@ -215,7 +217,7 @@ func AssertedOn(ctx *runtime.Context, sym *symbols.Symbol, scope *symbols.Scope,
 	}
 	translate := func(pins []Pin) (*Query, error) {
 		t := newTranslator(ctx, subject)
-		t.bound = bound
+		t.bound, t.frames = bound, frames
 		if err := t.translate(conds); err != nil {
 			return nil, err
 		}
@@ -530,6 +532,10 @@ type translator struct {
 	// where a definedness assertion over the whole query would not be equivalent.
 	branched int
 
+	// perExpression marks a translation whose consumer judges definedness itself,
+	// state by state: a guard then holds where the evaluator reaches the read.
+	perExpression bool
+
 	// path is the condition under which the evaluator evaluates the expression
 	// being translated — the operands a connective decided before reaching it,
 	// the branch a conditional selected, the required conditions before this
@@ -562,6 +568,10 @@ type translator struct {
 	// one per top-level condition; the zero frame is the element itself.
 	frame  frame
 	frames []frame
+	// requirement holds while the condition being translated is read as a requirement's
+	// check reads it, its assumptions implying what it requires: the subject's own
+	// reading, or that of a requirement the subject asserts or nests.
+	requirement bool
 	// touched are the variables the condition being translated has read.
 	touched map[*Var]bool
 
@@ -575,15 +585,16 @@ type translator struct {
 // newTranslator starts a translation of what subject states.
 func newTranslator(ctx *runtime.Context, subject Subject) *translator {
 	return &translator{
-		ctx:       ctx,
-		model:     ctx.Semantics(),
-		subject:   subject,
-		features:  effectiveFeatures(ctx, subject.Symbol),
-		vars:      map[string]*Var{},
-		sorts:     map[string]Sort{},
-		origins:   map[string]*symbols.Symbol{},
-		guarded:   map[string]bool{},
-		baseUnits: map[string]string{},
+		ctx:         ctx,
+		model:       ctx.Semantics(),
+		subject:     subject,
+		requirement: requirementSubject(subject),
+		features:    effectiveFeatures(ctx, subject.Symbol),
+		vars:        map[string]*Var{},
+		sorts:       map[string]Sort{},
+		origins:     map[string]*symbols.Symbol{},
+		guarded:     map[string]bool{},
+		baseUnits:   map[string]string{},
 	}
 }
 
@@ -637,6 +648,7 @@ func (t *translator) translate(conds []runtime.Condition) error {
 		if i < len(t.frames) {
 			t.frame = t.frames[i]
 		}
+		t.requirement = requirementSubject(t.subject) || t.frame.requirement
 		if vacuous {
 			continue
 		}
@@ -801,14 +813,11 @@ func (t *translator) condition(cond runtime.Condition) (*Term, error) {
 	if cond.Bound != nil {
 		return nil, t.refuse(t.ctx.ExprEntry(cond.Bound.DefaultValueID), "bound subrequirement "+cond.Subrequirement.Name, "not covered: the solver does not encode the values a bound subrequirement's binding yields, which its container's check ranges over")
 	}
-	if cond.Subrequirement != nil {
-		// A subrequirement is its own check, its assumptions implying its required
-		// conditions (SysML v2 §7.21.2), as the evaluator reads it; true over none.
-		claim, ok := assertedCondition(cond.Group, cond.Negated, true)
-		if !ok {
-			return BoolTerm(true), nil
-		}
-		return t.condition(claim)
+	if cond.Body && !t.requirement {
+		return t.constraintBody(cond)
+	}
+	if cond.Subrequirement != nil || cond.Body {
+		return t.requirementBody(cond)
 	}
 	if cond.Negated {
 		t.branched++
@@ -837,6 +846,100 @@ func (t *translator) condition(cond runtime.Condition) (*Term, error) {
 		return nil, t.refuse(written, "condition", "it yields "+term.Sort.Name+" rather than a boolean")
 	}
 	return negate(term, cond.Negated), nil
+}
+
+// requirementBody translates a subrequirement, or a body judged whole inside a
+// requirement, as the evaluator reads it: its own check, its assumptions implying its
+// required conditions (SysML v2 §7.21.2), true over none without reading them. The
+// check reads the assumptions first and stops at the first condition that fails, so a
+// later one is evaluated only where those before it hold; a body `assert not` denies
+// reads every required condition once its assumptions hold.
+func (t *translator) requirementBody(cond runtime.Condition) (*Term, error) {
+	if !requiresAny(cond.Group) {
+		return negate(BoolTerm(true), cond.Negated), nil
+	}
+	if cond.Negated {
+		t.branched++
+		defer func() { t.branched-- }()
+	}
+	outer := t.requirement
+	t.requirement = true
+	defer func() { t.requirement = outer }()
+	var assumed, required []*Term
+	for _, role := range []bool{false, true} {
+		for _, sub := range cond.Group {
+			if sub.Required != role {
+				continue
+			}
+			before := assumed
+			if !cond.Negated || cond.Subrequirement != nil {
+				before = slices.Concat(assumed, required)
+			}
+			term, err := t.reached(conjunction(before), sub)
+			if err != nil {
+				return nil, err
+			}
+			if role {
+				required = append(required, term)
+			} else {
+				assumed = append(assumed, term)
+			}
+		}
+	}
+	claim := And(required...)
+	if len(assumed) > 0 {
+		claim = Or(Not(And(assumed...)), claim)
+	}
+	return negate(claim, cond.Negated), nil
+}
+
+// constraintBody translates a body judged whole inside a constraint as the evaluator
+// reads it there: its conditions in turn until a required one fails, or to its end where
+// `assert not` denies it, the required ones its verdict. An assumption binds no result, yet
+// is evaluated where it is reached, so what it needs to be evaluated at all still guards the body.
+func (t *translator) constraintBody(cond runtime.Condition) (*Term, error) {
+	if cond.Negated {
+		t.branched++
+		defer func() { t.branched-- }()
+	}
+	var required []*Term
+	for _, sub := range cond.Group {
+		var before *Term
+		if !cond.Negated {
+			before = conjunction(required)
+		}
+		term, err := t.reached(before, sub)
+		if err != nil {
+			return nil, err
+		}
+		if sub.Required {
+			required = append(required, term)
+		}
+	}
+	return negate(And(required...), cond.Negated), nil
+}
+
+// reached translates a condition of a body the evaluator reads only where the conditions
+// before it left reach true. One so reached is not always evaluated, so nothing it needs to
+// be defined is asserted over the whole query (hoistable). Where reach itself reads a
+// variable only some path reads, the condition is translated as always reached instead: a
+// variable's reads may not be conditional on its own value.
+func (t *translator) reached(reach *Term, cond runtime.Condition) (*Term, error) {
+	if reach == nil {
+		return t.condition(cond)
+	}
+	t.branched++
+	defer func() { t.branched-- }()
+	conditional := false
+	reach.walk(func(term *Term) {
+		if term.Op == OpVar && !t.always[term.Var] {
+			conditional = true
+		}
+	})
+	if conditional {
+		return t.condition(cond)
+	}
+	return t.under(reach, func() (*Term, error) { return t.condition(cond) })
 }
 
 // negate applies a written negation.
@@ -1235,13 +1338,22 @@ func (t *translator) divisor(n *lower.ExprEntry, divisor *Term) error {
 		}
 		return nil
 	}
+	nonZero := Binary(OpNe, Bool, divisor, zeroOf(divisor.Sort))
+	if t.perExpression {
+		t.nonlinear = true
+		if t.path != nil {
+			nonZero = Or(Not(t.path), nonZero)
+		}
+		t.guard(nonZero, n)
+		return nil
+	}
 	if !t.hoistable() {
 		return t.refuse(n, msgOperatorPrefix+operatorText(n.Op)+"` by a computed divisor",
 			"asserting the divisor non-zero would deny assignments the evaluator accepts, "+
 				"as this division may go unevaluated")
 	}
 	t.nonlinear = true
-	t.guard(Binary(OpNe, Bool, divisor, zeroOf(divisor.Sort)), n)
+	t.guard(nonZero, n)
 	return nil
 }
 

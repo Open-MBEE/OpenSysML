@@ -234,10 +234,10 @@ sysml> %eval * - *
 error: evaluation failed: arithmetic domain error: * - * is undefined in the extended reals
 ```
 
-**Metadata:** `elem.metadata` is the sequence of metadata annotating `elem`, one object per
-annotation in the order written — an inline `@` annotation and an `about elem`
-usage declared elsewhere (`metadata m : M about elem;` or `@M about elem;`) take their places by source position, across files in document
-order — each carrying the values its body binds over the defaults its
+**Metadata:** `elem.metadata` is the sequence of metadata `elem` owns, one object per
+annotation in the order written — a prefix or inline `@` annotation, and not an `about elem`
+usage declared in another element (`metadata m : M about elem;` or `@M about elem;`), which is owned
+where it is written — each carrying the values its body binds over the defaults its
 `metadata def` declares — followed by one *reflective metaobject* of the element's own
 metaclass (KerML §8.3.4.8.15), so the metadata of an element nothing annotates is that one
 metaobject, not the empty sequence. The library types the sequence as `Metaobject`, so cast an
@@ -369,7 +369,9 @@ efficiency declared `attribute :>> efficiency = 0.7 [one];` reads `67200.0 [SI::
 `power * duration * efficiency` bound to an `EnergyValue`, the same as `0.7` with no unit. The
 identity a product absorbed is the unit again once every other unit cancels, however the
 operations are grouped: `(2 [one] * 3 [m]) / 3 [m]` and `2 [one] * (3 [m] / 3 [m])` are both
-`2.0 [one]`, where `3 [m] / 3 [m]` alone is the plain number `1.0`. The identity is recognised
+`2.0 [one]`, where `3 [m] / 3 [m]` alone is the plain number `1.0`. When only the length units cancel,
+`(3 [rad] * 1 [km]) / 1 [m]` keeps the radian and reads `3000.0 [rad]`, just like
+`3 [rad] * (1 [km] / 1 [m])`. The identity is recognised
 by the unit's structure — a plain `DimensionOneUnit` at scale one — not by its name, so a
 dimension-one unit of another kind (`rad`, `sr`) or one that scales `one` by a `unitConversion`
 (a percent) is kept in the product like `rad` is, while a unit a model declares as
@@ -383,6 +385,53 @@ parameter it fills, and that binding is judged like an explicit `bind`: `sum(rob
 handing `MassValue`s to `RealFunctions::sum`, declared over `Real`, draws the validation warning
 `Bound features should have conforming types` at the argument, as the SysML v2 pilot reports it;
 `QuantityCalculations::sum` is the sum declared over quantities, and takes them silently.
+
+### Choosing a unit system
+
+A sum or difference is in its left operand's unit, so `1 ['in'] + 25.4 [mm]` is `2.0 ['in']`
+and `25.4 [mm] + 1 ['in']` is `50.8 [mm]`, while a product, quotient or power is in the coherent
+SI unit. `sysml -unit-system si` or `-unit-system us-customary` reports every computed quantity
+in one system instead, whatever the expression's shape; it is off unless asked for, and the
+output without it is unchanged. It is a reporting setting: the model evaluates exactly as it does
+without it, and the conversion is made when a result is shown, so no value and no verdict
+depends on the system. `QuantityCalculations::ToInteger(1 [ft] + 1 [ft])` and
+`(1 [ft] + 1 [ft]).num` are `2` under either system, as they are without the flag, and a
+constraint that reads them holds or fails the same way.
+
+| Expression | No flag | `-unit-system si` | `-unit-system us-customary` |
+|---|---|---|---|
+| `1 ['in'] + 25.4 [mm]` | `2.0 ['in']` | `0.0508 [SI::m]` | `1/6 [USCustomaryUnits::ft]` |
+| `25.4 [mm] + 1 ['in']` | `50.8 [mm]` | `0.0508 [SI::m]` | `1/6 [USCustomaryUnits::ft]` |
+| `(3 [ft]) ** 2` | `0.83612736 [SI::'m²']` | `0.83612736 [SI::'m²']` | `9.0 [USCustomaryUnits::'ft²']` |
+| `20 ['°C'] + 5 [K]` | `25 ['°C']` | `25 ['°C']` | `45.0 [USCustomaryUnits::'°R']` |
+| `1 [ft] + 1 [ft]` | `2 [ft]` | `0.6096 [SI::m]` | `2 [ft]` |
+| `2 [A] * 3 [s]` | `6 [SI::C]` | `6 [SI::C]` | `6 [SI::C]` |
+
+A result already in a unit of the system's scale keeps the unit it has: a temperature difference
+in `°C` is a kelvin by another name, and a sum of feet is already in feet. Under `us-customary` a
+result is reported in the unit of `USCustomaryUnits` preferred for its quantity
+kind: `ft`, `lb`, `lbf`, `°R`, `ft²`, `ft³`, `ft/s`, `ft/s²`, `ft⋅lbf`, `lbf⋅ft`, `ft⋅lbf/s`,
+`lbf/in²`, `lb/ft³`, `ft³/s`, `lb/s` and `lbf⋅s/ft²`. The conversion factors are the library's
+own. A dimension the system has no preferred unit for, electric charge above, stays in the
+coherent SI unit. Where two units share a dimension the declared type of the feature holding the
+result decides: `attribute e : EnergyValue = 10 [lbf] * 2 [ft]` is `20.0 [USCustomaryUnits::'ft⋅lbf']`
+and the same product held as a `MomentOfForceValue` is `20.0 [USCustomaryUnits::'lbf⋅ft']`. A
+bare `10 [lbf] * 2 [ft]` states no kind, so the system does not guess one: it stays
+`27.116361312 [SI::'kg⋅m²⋅s⁻²']`, as without the flag. A result in one named unit states its kind
+by that unit: `1 ['ft⋅lbf'] + 1 ['ft⋅lbf']` is an energy, reported as `2 ['ft⋅lbf']` under
+`us-customary` and `2.7116361312 [SI::J]` under `si`, and `1 [J] + 1 [J]` is `2 [J]` under `si`.
+
+The system reports computed magnitudes only. A literal keeps the unit it is written in, so
+`attribute len : LengthValue = 1 [SI::m]` reads `1 [SI::m]` under either system.
+`QuantityCalculations::ConvertQuantity(x, mm)` answers in `mm`: it is the local override when
+the system's unit is not the one wanted. A point on a scale (`20 ['°C_abs']`), a cyclic value, a
+vector measured in a coordinate frame, a tensor built over a measurement reference and a number
+of dimension one keep their own references; a computed vector or tensor that states none is
+reported component by component. A magnitude the system's unit cannot hold within the run's
+integer bound is reported as evaluated. The service takes the same setting as `unit_system` on
+`Evaluate`, `EvaluateCalc`, `ExecuteAction` and `RunAnalysis`, and the MCP `evaluate`,
+`evaluate_calc`, `execute_action` and `run_analysis` tools as `unitSystem`; each names the system
+in its answer.
 
 ## Arrays, sets and tensors
 
@@ -610,6 +659,17 @@ reported before anything runs. A body parameter that declares no type (`{ in i; 
 the type of the collection's elements, so a member it does not have is reported as an
 `unresolved member` at validation, not left for the run to discover.
 
+Typing a `collect` or a `reduce` by its body, and an untyped body parameter by the elements, is an
+OpenSysML extension: the specification types each `Anything`. A mismatch found only through such an
+inferred type is therefore a warning, and a model that is accepted only because of one — a member
+read through an untyped parameter, a `when` condition that is a `collect` — draws a warning with a
+quick fix that writes the type (`in i : Instrument`), which is an error under
+[`-strict`](03-command-line.md#strict-conformance). A mismatch the specification's typing confirms
+stays an error, and so does one it cannot judge yet because an untyped parameter in the same
+document leaves a member unresolved under it; typing that parameter makes it a warning. A selection
+(`xs.?{…}`) and an indexed element (`xs#(1)`) keep the collection's type by the specification itself
+and are checked as before.
+
 ```sysml
 sysml> package Rollup {
   ...>     private import ScalarValues::*;
@@ -673,11 +733,21 @@ a violation naming the assumption, since the result it denies is true. A plain c
 **An object as a whole:**
 
 `%constraint` and `%requirement` answer one named condition. `%validate <object>` answers every
-assertion about an object the session holds and the objects it holds in turn — each `assert
+assertion about an object and the objects it holds in turn, the structured
+values of their attributes included — each `assert
 constraint` the carrier's type declares or inherits, each requirement usage it carries, and each
 `satisfy` assertion whose subject is in the tree — one verdict per assertion per object, then
 one about the object itself. The object is an [object reference](04-repl.md#addressing-an-object):
-the name it was instantiated under, an id, or a path into what it holds.
+the name it was instantiated under, an id, or a path into what it holds. A usage no object is held
+under yet is instantiated first, as `%satisfy` creates the subjects of its assertions, so
+`%validate car` needs no `%instantiate` before it; a definition names no one object and still does.
+
+The sweep also follows references. An object a `ref` usage is bound to is validated though the
+object does not hold it, and so is what that object holds and references in turn. Each object is
+checked once, under the first path that reaches it, so two references to one object, or references
+that form a cycle, add no second verdict. A reference that is unbound, or bound to a value rather
+than an object, adds nothing. A subject or a parameter is not followed: it is bound when its
+requirement or behavior is evaluated, not by the object.
 
 ```sysml
 sysml> package Fleet {
@@ -696,11 +766,6 @@ sysml> package Fleet {
   ...>     part car : Car;
   ...> }
 ✓ package Fleet
-
-sysml> %instantiate Fleet::car
-✓ Created instance of Fleet::car
-  ID: 1
-  Use %features Fleet::car to inspect
 
 sysml> %validate car
 ✓ assert constraint massOk holds (on Fleet::car ID: 1)

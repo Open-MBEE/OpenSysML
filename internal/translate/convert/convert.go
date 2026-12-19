@@ -13,7 +13,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/format"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
@@ -177,18 +176,35 @@ func FormatOfPath(path string) (Format, error) {
 	}
 }
 
-// ModelSource converts an explicitly named API-JSON source to SysML notation.
-// Other formats are returned unchanged.
-func ModelSource(name string, data []byte, warn func(string)) (text []byte, converted bool, err error) {
+// ModelSource is the notation of a model file whose name says it holds a graph: a .json
+// (API JSON) or .ttl/.turtle (Turtle) file as ModelNotation reads it. Any other file is
+// returned unchanged, with no language.
+func ModelSource(name string, data []byte, warn func(string)) (text []byte, language string, err error) {
 	from, err := FormatOfPath(name)
-	if err != nil || from != FormatAPIJSON {
-		return data, false, nil
+	if err != nil || (from != FormatAPIJSON && from != FormatTurtle) {
+		return data, "", nil
 	}
-	text, err = ConvertWith(name, data, FormatAPIJSON, FormatSysML, Options{Warn: warn})
+	return ModelNotation(name, data, from, warn)
+}
+
+// ModelNotation reads data, a model in a graph format (FormatAPIJSON or FormatTurtle), as
+// the notation the parser takes, and names the grammar of that notation: "sysml" or "kerml".
+func ModelNotation(name string, data []byte, from Format, warn func(string)) (text []byte, language string, err error) {
+	var graph *rdf.Graph
+	switch from {
+	case FormatAPIJSON:
+		graph, err = readAPIJSON(name, data)
+	case FormatTurtle:
+		if graph, err = rdf.ParseTurtle(data); err != nil {
+			err = &SyntaxError{Name: name, Messages: []string{err.Error()}}
+		}
+	default:
+		err = fmt.Errorf("%s is %s, which is not a graph format: expected api-json or ttl", name, from)
+	}
 	if err != nil {
-		return nil, false, err
+		return nil, "", err
 	}
-	return text, true, nil
+	return export.ToNotation(graph, warn)
 }
 
 // SyntaxError reports that the input could not be read as its format. It lists
@@ -213,9 +229,40 @@ type Options struct {
 	// InheritedMembers has the API JSON output repeat each Namespace's and Type's inherited
 	// members (export.APIJSONOptions.InheritedMembers); off, it holds the owned structure.
 	InheritedMembers bool
+	// Projection writes only the api-json elements the caller names; nil writes the whole model.
+	Projection *export.APIJSONProjection
+	// ProjectionGraph is the full model the projection selects against when the
+	// written graph is document-filtered.
+	ProjectionGraph *rdf.Graph
+	// Interchange has the API JSON output hold each element as the normative SysML.json
+	// describes it (export.APIJSONOptions.Interchange).
+	Interchange bool
+	// IncludeImplied writes each implied relationship as an element stating isImplied (KerML 8.3.2.1);
+	// output in the notation, which has no form for one, leaves them out (ImpliedOmittedNotice).
+	IncludeImplied bool
+	// InclusionRecord receives the provenance record of a Turtle or API JSON output written with
+	// IncludeImplied, after the output: a PROV-O document bound to it by digest (export.InclusionRecord).
+	InclusionRecord func(record []byte) error
+	// Tool and ToolVersion identify the program converting, for the inclusion record.
+	Tool, ToolVersion string
+	// Inclusion checks a Turtle or API JSON input that includes implied relationships against its
+	// inclusion record; nil reads the input as it is.
+	Inclusion *InclusionInput
 	// KeepLineBreaks keeps the input's line breaks on notation → notation (a
 	// save or echo); otherwise each statement of a body gets its own line.
 	KeepLineBreaks bool
+	// Grammar is the grammar notation input is read in when its name's extension does not say,
+	// as for a model parsed from a graph (export.ElementIDReader reads its ids the same way).
+	Grammar source.Kind
+}
+
+// notationFile is notation input as a source file: in the grammar its name gives it, or the
+// one the options name when the name gives none.
+func (opts Options) notationFile(name string, data []byte) *source.SourceFile {
+	if source.KindOf(name) == source.KindUnknown {
+		return source.NewWithKind(name, data, opts.Grammar)
+	}
+	return source.New(name, data)
 }
 
 // Convert reads data in the from format and writes it in the to format. name is
@@ -247,28 +294,76 @@ func ConvertModel(inputs []Input, to Format, opts Options) ([]byte, error) {
 	return out.Bytes(), nil
 }
 
+// ErrInterchangeIncludesImplied refuses the interchange form with implied relationships included:
+// it carries no marker, so the document would read back as an external writer's, not as written.
+var ErrInterchangeIncludesImplied = errors.New("-interchange does not combine with -include-implied: the interchange form leaves out " +
+	"the marker that tells included implied relationships from authored ones, so the document would not read back as the model as written")
+
 // ConvertModelTo is ConvertModel writing to out; the API's JSON element array is
 // written an element at a time rather than built whole.
 func ConvertModelTo(out io.Writer, inputs []Input, to Format, opts Options) error {
 	if to != FormatTurtle && to != FormatAPIJSON {
 		return fmt.Errorf("a model of several documents converts to %s or %s, not %s", FormatTurtle, FormatAPIJSON, to)
 	}
-	var graph *rdf.Graph
-	if to == FormatTurtle || opts.WritesLibraryStubs() {
-		var err error
-		if graph, err = ModelGraph(inputs, opts); err != nil {
-			return err
-		}
-	} else {
-		documents, err := modelDocuments(inputs)
-		if err != nil {
-			return err
-		}
-		if graph, err = export.ModelElementGraphWith(documents, opts.ID); err != nil {
-			return err
-		}
+	if opts.IncludeImplied && opts.Interchange {
+		return ErrInterchangeIncludesImplied
 	}
-	return FromGraphTo(out, graph, to, opts)
+	return opts.modelTo(out, inputs, to, to == FormatTurtle || opts.WritesLibraryStubs())
+}
+
+// modelTo writes the model of inputs: whole, or for the API's JSON form the elements alone.
+func (opts Options) modelTo(out io.Writer, inputs []Input, to Format, whole bool) error {
+	documents, err := modelDocuments(inputs)
+	if err != nil {
+		return err
+	}
+	var graph *rdf.Graph
+	var records []export.ImpliedRecord
+	switch {
+	case whole && opts.IncludeImplied:
+		graph, records, err = export.ModelToRDFIncludingImplied(documents, opts.ID)
+	case whole:
+		graph, err = export.ModelToRDFWith(documents, opts.ID)
+	case opts.IncludeImplied:
+		graph, records, err = export.ModelElementGraphIncludingImplied(documents, opts.ID)
+	default:
+		graph, err = export.ModelElementGraphWith(documents, opts.ID)
+	}
+	if err != nil {
+		return err
+	}
+	return opts.writeIncluding(out, graph, to, records, inputs)
+}
+
+// writeIncluding writes graph as FromGraphTo does and, for an output including implied relationships
+// whose record is asked for, hands the record of what records attribute to opts.InclusionRecord.
+func (opts Options) writeIncluding(out io.Writer, graph *rdf.Graph, to Format, records []export.ImpliedRecord, inputs []Input) error {
+	if !opts.IncludeImplied || opts.InclusionRecord == nil {
+		return FromGraphTo(out, graph, to, opts)
+	}
+	// The record's digests are of the output as it reads back, so the output is whole before it is written.
+	var exported bytes.Buffer
+	if err := FromGraphTo(&exported, graph, to, opts); err != nil {
+		return err
+	}
+	run := export.InclusionRun{Tool: opts.Tool, ToolVersion: opts.ToolVersion, Format: to.String()}
+	for _, input := range inputs {
+		run.Sources = append(run.Sources, export.InclusionSource{Name: filepath.ToSlash(input.Name), Digest: export.SourceDigest(input.Data)})
+	}
+	record, err := export.NewInclusionRecord(exported.Bytes(), records, run)
+	if err != nil {
+		return err
+	}
+	if _, err := out.Write(exported.Bytes()); err != nil {
+		return err
+	}
+	return opts.InclusionRecord(record.Turtle())
+}
+
+// WholeModelTo writes the graph ModelGraph returns, every element of the model in either form,
+// and reports the record of the implied relationships it includes as ConvertModelTo does.
+func WholeModelTo(out io.Writer, inputs []Input, to Format, opts Options) error {
+	return opts.modelTo(out, inputs, to, true)
 }
 
 // ModelGraph parses several documents as one model and returns its RDF graph,
@@ -277,6 +372,10 @@ func ModelGraph(inputs []Input, opts Options) (*rdf.Graph, error) {
 	documents, err := modelDocuments(inputs)
 	if err != nil {
 		return nil, err
+	}
+	if opts.IncludeImplied {
+		graph, _, err := export.ModelToRDFIncludingImplied(documents, opts.ID)
+		return graph, err
 	}
 	return export.ModelToRDFWith(documents, opts.ID)
 }
@@ -400,7 +499,7 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 	case from == FormatSysML && to == FormatSysML:
 		// Notation to notation: keep every lexeme, fix the indentation and,
 		// unless the caller keeps the input's line breaks, lay the statements out.
-		syntax := checkSyntax(name, data)
+		syntax := checkSyntax(opts.notationFile(name, data))
 		if syntax != nil && !tolerateSyntaxErrors {
 			return nil, syntax
 		}
@@ -414,25 +513,32 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		return syntax, nil
 
 	case from == FormatSysML && to == FormatTurtle:
-		graph, err := sysmlToRDFWith(name, data, opts.ID)
+		graph, records, err := sysmlToGraph(name, data, opts, true)
 		if err != nil {
 			return nil, err
 		}
-		return written(rdf.WriteTurtle(graph), nil)
+		return nil, opts.writeIncluding(out, graph, to, records, []Input{{Name: name, Data: data}})
 
 	case from == FormatSysML && to == FormatAPIJSON:
-		toGraph := export.ElementGraphWith
-		if opts.WritesLibraryStubs() {
-			toGraph = export.ToRDFWith
+		if opts.IncludeImplied && opts.Interchange {
+			return nil, ErrInterchangeIncludesImplied
 		}
-		graph, err := sysmlToGraph(name, data, opts.ID, toGraph)
+		graph, records, err := sysmlToGraph(name, data, opts, opts.WritesLibraryStubs())
 		if err != nil {
 			return nil, err
 		}
-		return nil, FromGraphTo(out, graph, to, opts)
+		return nil, opts.writeIncluding(out, graph, to, records, []Input{{Name: name, Data: data}})
 
 	case from == FormatAPIJSON:
 		if to == FormatSysML {
+			if opts.Inclusion != nil {
+				// A document that does not read is reported by the conversion below.
+				if graph, err := export.ReadAPIJSON(data); err == nil {
+					if err := opts.checkInclusion(name, data, graph, from); err != nil {
+						return nil, err
+					}
+				}
+			}
 			notation, err := export.APIJSONToSysML(data, opts.Warn)
 			var readErr *export.APIJSONReadError
 			if errors.As(err, &readErr) {
@@ -444,6 +550,9 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		// as Turtle to Turtle does.
 		graph, err := readAPIJSON(name, data)
 		if err != nil {
+			return nil, err
+		}
+		if err := opts.checkInclusion(name, data, graph, from); err != nil {
 			return nil, err
 		}
 		return nil, FromGraphTo(out, graph, to, opts)
@@ -464,6 +573,9 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		graph, err := rdf.ParseTurtle(data)
 		if err != nil {
 			return nil, &SyntaxError{Name: name, Messages: []string{err.Error()}}
+		}
+		if err := opts.checkInclusion(name, data, graph, from); err != nil {
+			return nil, err
 		}
 		return nil, FromGraphTo(out, graph, to, opts)
 	}
@@ -486,6 +598,9 @@ func FromGraphWith(graph *rdf.Graph, to Format, opts Options) ([]byte, error) {
 
 // FromGraphTo is FromGraphWith writing to out.
 func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error {
+	if to == FormatAPIJSON && opts.Interchange && export.IncludesImplied(graph) {
+		return ErrInterchangeIncludesImplied
+	}
 	var data []byte
 	var err error
 	switch {
@@ -497,6 +612,8 @@ func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error
 		compact := *opts.Compact
 		compact.IncludeLibraryStubs = compact.IncludeLibraryStubs || opts.IncludeLibraryStubs
 		compact.InheritedMembers = compact.InheritedMembers || opts.InheritedMembers
+		compact.Projection = opts.Projection
+		compact.ProjectionGraph = opts.ProjectionGraph
 		if opts.LibraryReferences != nil {
 			inner := compact.LibraryReferences
 			compact.LibraryReferences = func(refs []export.APIJSONLibraryReference) {
@@ -510,7 +627,8 @@ func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error
 	case to == FormatAPIJSON:
 		return export.WriteAPIJSONTo(out, graph, export.APIJSONOptions{
 			IncludeLibraryStubs: opts.IncludeLibraryStubs, LibraryReferences: opts.LibraryReferences,
-			InheritedMembers: opts.InheritedMembers,
+			InheritedMembers: opts.InheritedMembers, Interchange: opts.Interchange,
+			Projection: opts.Projection, ProjectionGraph: opts.ProjectionGraph,
 		})
 	default:
 		return &NotWritableError{Format: to}
@@ -539,25 +657,40 @@ func SysMLToRDF(name string, data []byte) (*rdf.Graph, error) {
 
 // sysmlToRDFWith is SysMLToRDF under a non-default id form.
 func sysmlToRDFWith(name string, data []byte, form export.IDForm) (*rdf.Graph, error) {
-	return sysmlToGraph(name, data, form, export.ToRDFWith)
+	graph, _, err := sysmlToGraph(name, data, Options{ID: form}, true)
+	return graph, err
 }
 
-func sysmlToGraph(name string, data []byte, form export.IDForm, toGraph func(*source.SourceFile, *ast.RootNamespace, export.IDForm) (*rdf.Graph, error)) (*rdf.Graph, error) {
-	file := source.New(name, data)
+// sysmlToGraph parses notation and returns its graph, whole or the one only the element form is written
+// from, with what requires each implied relationship opts includes.
+func sysmlToGraph(name string, data []byte, opts Options, whole bool) (*rdf.Graph, []export.ImpliedRecord, error) {
+	file := opts.notationFile(name, data)
 	p := parser.New(file)
 	root := p.ParseFile()
 	if err := syntaxError(name, file, p); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return toGraph(file, root, form)
+	var graph *rdf.Graph
+	var records []export.ImpliedRecord
+	var err error
+	switch {
+	case whole && opts.IncludeImplied:
+		graph, records, err = export.ToRDFIncludingImplied(file, root, opts.ID)
+	case whole:
+		graph, err = export.ToRDFWith(file, root, opts.ID)
+	case opts.IncludeImplied:
+		graph, records, err = export.ElementGraphIncludingImplied(file, root, opts.ID)
+	default:
+		graph, err = export.ElementGraphWith(file, root, opts.ID)
+	}
+	return graph, records, err
 }
 
 // checkSyntax reports the notation's syntax errors, if any.
-func checkSyntax(name string, data []byte) *SyntaxError {
-	file := source.New(name, data)
+func checkSyntax(file *source.SourceFile) *SyntaxError {
 	p := parser.New(file)
 	p.ParseFile()
-	return syntaxError(name, file, p)
+	return syntaxError(file.Name(), file, p)
 }
 
 // syntaxError turns a parse's diagnostics into a SyntaxError, or nil when the

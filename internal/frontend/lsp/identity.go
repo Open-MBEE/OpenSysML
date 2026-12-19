@@ -13,7 +13,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
-	"github.com/Open-MBEE/OpenSysML/internal/translate/interop/reposync"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
@@ -49,7 +48,7 @@ func (s *Server) identityActions(name string, doc *model.Document, want source.S
 	if info.Annotated || info.Fixed() {
 		return out, nil
 	}
-	id, err := reposync.MintUUID()
+	id, err := identity.RandomUUID()
 	if err != nil {
 		return nil, err
 	}

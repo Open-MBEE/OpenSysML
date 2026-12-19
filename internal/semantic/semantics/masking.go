@@ -160,18 +160,41 @@ func (m *Model) MaskingRedefinedFeatures(sym *symbols.Symbol) []*symbols.Symbol 
 	return m.maskingRedefinedFeatures(sym)
 }
 
-// maskingRedefinedFeatures returns the features sym redefines by clause, by parameter
-// position (KerML 8.4.4.6) or by case role, which its owner does not inherit. A library role (a view's `render`,
-// a state's `entry` action) leaves the library name reachable, as in the pilot.
+// maskingRedefinedFeatures returns the features sym redefines by clause, parameter position (KerML 8.4.4.6), case
+// role or node parameter, which its owner does not inherit. A library role (a view's `render`) stays reachable.
 func (m *Model) maskingRedefinedFeatures(sym *symbols.Symbol) []*symbols.Symbol {
 	explicit := m.RedefinedFeatures(sym)
-	parameters := m.MaskedParameterRedefinitions(sym)
-	roles := m.caseRoleRedefinitions(sym)
+	parameters := append(m.MaskedParameterRedefinitions(sym), m.messageEventRedefinitions(sym)...)
+	roles := append(m.caseRoleRedefinitions(sym), m.controlParameterRedefinitions(sym)...)
+	roles = append(roles, m.declaredEndRedefinitions(sym)...)
+	// A flow's payload and the ends its `from` and `to` imply redefine the library's (KerML 8.3.4.9.5, 8.3.3.3.4).
+	roles = append(roles, m.flowFeatureRedefinitions(sym)...)
+	if _, ok := symbols.ImpliedFlowEndIndex(sym); ok {
+		roles = append(roles, m.implicitEndRedefinitions(sym)...)
+	}
 	if len(parameters) == 0 && len(roles) == 0 {
 		return explicit
 	}
 	out := make([]*symbols.Symbol, 0, len(explicit)+len(parameters)+len(roles))
 	return append(append(append(out, explicit...), parameters...), roles...)
+}
+
+// declaredEndRedefinitions returns the ends a model's declared end masks by its position; a `connect` or
+// `from`/`to` end masks none, a library end those its clauses name, an interface's or allocation's none.
+func (m *Model) declaredEndRedefinitions(sym *symbols.Symbol) []*symbols.Symbol {
+	declared := sym.Recorded() && sym.Kind != symbols.SymbolConnectorEnd && sym.Facts.Modifiers.Has(symbols.ModEnd)
+	if u, ok := sym.Decl.(*ast.Usage); ok && !sym.Recorded() {
+		declared = u.IsEnd
+	}
+	if !declared || m.resolver.Index().Library(sym) || sym.OwnerScope == nil {
+		return nil
+	}
+	// The pilot keeps `source` and `target` on an interface and an allocation declaring their ends.
+	if owner := sym.OwnerScope.Owner(); m.conformsByLibraryName(owner, "Interfaces::Interface") ||
+		m.conformsByLibraryName(owner, "Allocations::Allocation") {
+		return nil
+	}
+	return m.implicitEndRedefinitions(sym)
 }
 
 // EffectiveNameOf is Element::effectiveName: the declared name, or the one of
@@ -338,7 +361,7 @@ func (m *Model) redefinitionTarget(sym *symbols.Symbol, target ast.Node) *symbol
 		return nil
 	}
 	if resolved, aliasOK := m.resolver.ResolveAliasTarget(found); aliasOK {
-		return resolved
+		return m.statedMessageEvent(sym, target, resolved)
 	}
 	return nil
 }
@@ -409,6 +432,17 @@ func (m *Model) forEachMaskCandidate(sym *symbols.Symbol, declared bool, yield f
 		if stopped {
 			return
 		}
+		// The parameters an action node's notation implies redefine the ones of its kind.
+		for _, parameter := range m.nodeParameters(sym) {
+			if !yield(parameter) {
+				return
+			}
+		}
+		for _, member := range m.impliedNamedMembers(sym) {
+			if !IsFlowPayload(member) && !yield(member) {
+				return
+			}
+		}
 	}
 	for _, src := range m.MemberSources(sym) {
 		if src == nil || src.Scope == nil {
@@ -444,6 +478,15 @@ func (m *Model) InheritanceMaskedRedefining(sym, candidate *symbols.Symbol) bool
 	return m.maskedBy(m.redefinitionMask(sym, false), candidate)
 }
 
+// InheritanceMaskedDeclaring is InheritanceMasked as the targets of declaring, a feature being written
+// in sym, see it: a payload does not yet mask the library payload its `of` clause has it redefine.
+func (m *Model) InheritanceMaskedDeclaring(sym, declaring, candidate *symbols.Symbol) bool {
+	if len(m.flowFeatureRedefinitions(declaring)) == 0 {
+		return m.InheritanceMasked(sym, candidate)
+	}
+	return m.maskedBy(m.redefinitionMaskOfPayloadTargets(sym, declaring), candidate)
+}
+
 // NamingRedefiner returns the feature sym has in place of masked, which it does
 // not inherit: the feature, own or inherited, named by redefining masked, and so
 // answering to masked's identifiers (KerML 8.2.4). Nil when there is none.
@@ -460,7 +503,36 @@ func (m *Model) NamingRedefinerRedefining(sym, masked *symbols.Symbol) *symbols.
 // OwnRedefinitionMasked reports whether sym's own features keep its
 // specializations from inheriting candidate through sym (KerML 8.3.3.1.10, condition 2).
 func (m *Model) OwnRedefinitionMasked(sym, candidate *symbols.Symbol) bool {
-	return m.ownRedefinitions(sym, nil).masks(m, m.aliased(candidate))
+	return m.ownRedefinitions(sym, nil, false).masks(m, m.aliased(candidate))
+}
+
+// OwnDirectlyRedefined reports whether a feature sym declares redefines candidate itself, by clause
+// or by position, which keeps a member read off sym from reaching candidate through sym; what
+// candidate redefines in turn is still read through a general that passes it on, as the pilot
+// resolves it. A usage's end or result parameter redefines the one of each of its generals.
+func (m *Model) OwnDirectlyRedefined(sym, candidate *symbols.Symbol) bool {
+	own := m.ownRedefinitions(sym, nil, false)
+	candidate = m.aliased(candidate)
+	if own == nil || candidate == nil || candidate.OwnerScope == sym.Scope {
+		return false
+	}
+	if own.direct[candidate] {
+		return true
+	}
+	if !sym.IsFeature() {
+		return false
+	}
+	for _, end := range m.ownedEnds(sym) {
+		if end != nil && slices.Contains(m.endRedefinitionsOver(end, m.DirectSupertypes(sym)), candidate) {
+			return true
+		}
+	}
+	if result := m.parametersOf(sym).result.sym; result == nil || result.OwnerScope != sym.Scope {
+		return false
+	}
+	return slices.ContainsFunc(m.DirectSupertypes(sym), func(general *symbols.Symbol) bool {
+		return behaviorLike(general) && m.parametersOf(general).result.sym == candidate
+	})
 }
 
 // OwnNamingRedefiner returns the feature sym declares in place of masked, named
@@ -469,10 +541,24 @@ func (m *Model) OwnNamingRedefiner(sym, masked *symbols.Symbol) *symbols.Symbol 
 	if m == nil || sym == nil || sym.Scope == nil {
 		return nil
 	}
-	own := m.ownRedefinitions(sym, nil)
+	own := m.ownRedefinitions(sym, nil, false)
 	return m.namingRedefinerAmong(masked, func(candidate *symbols.Symbol) bool {
 		return own.masks(m, m.aliased(candidate))
-	}, sym.Scope.ForEachMember)
+	}, func(yield func(*symbols.Symbol) bool) {
+		stopped := false
+		sym.Scope.ForEachMember(func(candidate *symbols.Symbol) bool {
+			stopped = !yield(candidate)
+			return !stopped
+		})
+		if stopped {
+			return
+		}
+		for _, member := range m.impliedNamedMembers(sym) {
+			if !IsFlowPayload(member) && !yield(member) {
+				return
+			}
+		}
+	})
 }
 
 func (m *Model) namingRedefiner(sym, masked *symbols.Symbol, declared bool) *symbols.Symbol {
@@ -516,7 +602,8 @@ func (m *Model) namedThrough(sym, target *symbols.Symbol) bool {
 			return true
 		}
 		seen[cur] = true
-		if cur.Naming == symbols.NamedByDeclaration {
+		// A feature its owner's notation implies declares no name: it passes on the one it takes.
+		if cur.Naming == symbols.NamedByDeclaration && cur.Named() {
 			return false
 		}
 	}
@@ -532,6 +619,8 @@ func (m *Model) viewMask(sym *symbols.Symbol, view memberView, declaring *symbol
 		return m.redefinitionMask(sym, false)
 	case view == memberViewDeclaring:
 		return m.redefinitionMaskExcluding(sym, declaring)
+	case view == memberViewSubsettable && len(m.flowFeatureRedefinitions(declaring)) > 0:
+		return m.redefinitionMaskOfPayloadTargets(sym, declaring)
 	}
 	return m.redefinitionMask(sym, true)
 }

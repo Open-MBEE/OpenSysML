@@ -428,7 +428,7 @@ func (ctx *Context) specializesLibraryType(typ *symbols.Symbol, fqn string) bool
 		return false
 	}
 	stated := make(map[*symbols.Symbol]bool, 1)
-	for _, sym := range ctx.model.resolver.Index().LookupQualified(fqn) {
+	for _, sym := range ctx.model.resolver.Index().LookupLibrary(fqn) {
 		if sym != nil {
 			stated[sym] = true
 		}
@@ -457,7 +457,7 @@ func (ctx *Context) objectiveDirection(typ *symbols.Symbol) ObjectiveDirection {
 		minimizeObjectiveFQN: Minimize,
 		maximizeObjectiveFQN: Maximize,
 	} {
-		for _, sym := range idx.LookupQualified(fqn) {
+		for _, sym := range idx.LookupLibrary(fqn) {
 			if sym != nil {
 				directions[sym] = direction
 			}
@@ -531,8 +531,11 @@ func (ctx *Context) caseMemberConditions(member scopedMember) []Condition {
 	if _, step := statementKeyword(member.node); step {
 		return nil
 	}
-	out := ctx.appendConditions(nil, member.node, member.scope, true, false, nil)
-	return ctx.appendCheckedConstraint(out, member)
+	// A constraint usage the case checks states what it holds once, as that check.
+	if _, _, ok := checkedConstraint(member); ok {
+		return ctx.appendCheckedConstraint(nil, member)
+	}
+	return ctx.appendConditions(nil, member.node, member.scope, true, false, nil)
 }
 
 // checkedConstraint is the nested constraint usage member is when the case requires, assumes,

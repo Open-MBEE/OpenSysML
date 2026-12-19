@@ -1,0 +1,100 @@
+name: Pilot export record
+
+# pr.yml reuses the pilot's export of a corpus root only under the record key these paths feed, and can restore
+# only a record saved on develop: each push here that moves one records it again, as the nightly does.
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'internal/workspace/libs/stdlib/**'
+      - 'examples/**'
+      - 'tests/testdata/**'
+      - 'tools/referee/diff/testdata/**'
+      - 'docs/manual/examples/**'
+      - 'tools/oracle/errata/**'
+      - 'internal/workspace/libs/errata/**'
+      # The pinned roots are downloaded, and the specification examples extracted, by these.
+      - scripts/download-training-examples.sh
+      - scripts/download-pilot-corpora.sh
+      - scripts/download-spec-examples.sh
+      - 'tools/cmd/spec-examples/**'
+      - 'tools/oracle/specexamples/**'
+      - scripts/pilot-pin.sh
+      - 'scripts/pilot-json-exporter/**'
+      - scripts/download-pilot-json-exporter.sh
+      - .github/workflows/pilot-export-record.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pilot-export-record
+  cancel-in-progress: true
+
+jobs:
+  record:
+    name: Record the pilot export
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The pinned pilot implementation is a Java artifact; the bridge is compiled against it.
+      - name: Set up Java
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Provision the pinned pilot validator
+        uses: ./.github/actions/pilot-validator
+        with:
+          save: 'true'
+
+      - name: Download the pinned pilot JSON exporter
+        run: ./scripts/download-pilot-json-exporter.sh
+
+      - name: Provision the pinned corpora
+        uses: ./.github/actions/corpora
+
+      # A root whose key did not move keeps its recorded export, so only the roots this push moved are exported.
+      - name: Restore the recorded pilot export
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/pilot-apijson-record
+          key: pilot-apijson-record-${{ hashFiles('scripts/pilot-pin.sh', 'scripts/pilot-json-exporter/**', 'scripts/download-pilot-json-exporter.sh') }}-${{ github.run_id }}
+          restore-keys: |
+            pilot-apijson-record-${{ hashFiles('scripts/pilot-pin.sh', 'scripts/pilot-json-exporter/**', 'scripts/download-pilot-json-exporter.sh') }}-
+
+      # The record is complete once every root was exported, whether or not the figures still match the baseline.
+      - name: Derived-property differential records the pilot's export
+        id: record
+        # The same bound the pull-request job runs under: unbounded, the examples root with its
+        # implied relationships included peaks near 14 GB beside the pilot's JVM.
+        env:
+          GOMEMLIMIT: 9GiB
+          GOGC: '50'
+        run: go run -C tools ./cmd/pilot-apijson-diff -check -pilot-record build/pilot-apijson-record
+
+      - name: Save the recorded pilot export
+        if: ${{ !cancelled() && steps.record.outcome != 'skipped' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/pilot-apijson-record
+          key: pilot-apijson-record-${{ hashFiles('scripts/pilot-pin.sh', 'scripts/pilot-json-exporter/**', 'scripts/download-pilot-json-exporter.sh') }}-${{ github.run_id }}
+
+      - name: Upload the fresh report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pilot-apijson-diff
+          path: build/pilot-apijson-diff/
+          if-no-files-found: warn

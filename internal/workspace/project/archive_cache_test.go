@@ -44,3 +44,41 @@ func TestArchiveCacheEvictsTheLeastRecentlyRead(t *testing.T) {
 		t.Error("the archive being read was evicted")
 	}
 }
+
+// TestArchiveCacheDropsAnOverBudgetArchiveOnceAnotherIsRead pins that an archive larger than
+// the bound is cached only while it is the one being read, as the WebAssembly bound relies on.
+func TestArchiveCacheDropsAnOverBudgetArchiveOnceAnotherIsRead(t *testing.T) {
+	dir := t.TempDir()
+	members := [][2]string{{"Probe.sysml", probeModel}, {".project.json", probeProject}, {".meta.json", probeMeta}}
+	big := writeArchive(t, filepath.Join(dir, "big.kpar"), members...)
+	next := writeArchive(t, filepath.Join(dir, "next.kpar"), members...)
+	cached := func(path string) bool {
+		archives.mu.Lock()
+		defer archives.mu.Unlock()
+		_, ok := archives.open[path]
+		return ok
+	}
+	const budget = 1 // every archive is over the bound
+	for range 2 {
+		if _, err := openCachedWithin(big, budget); err != nil {
+			t.Fatal(err)
+		}
+		if !cached(big) {
+			t.Fatal("the over-budget archive being read was not kept")
+		}
+	}
+	if _, err := openCachedWithin(next, budget); err != nil {
+		t.Fatal(err)
+	}
+	if cached(big) {
+		t.Error("the over-budget archive stayed cached after another archive was read")
+	}
+	if !cached(next) {
+		t.Error("the archive being read was evicted")
+	}
+	archives.mu.Lock()
+	defer archives.mu.Unlock()
+	if want := archives.open[next].bytes; archives.bytes != want {
+		t.Errorf("the cache accounts for %d bytes, want the %d of the archive being read", archives.bytes, want)
+	}
+}

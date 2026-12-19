@@ -8,6 +8,7 @@ import (
 // A root may be configured by a name on one drive that leads to a directory on
 // another, so a path is matched against each name on that name's own drive.
 func TestElementsBelowARootOnItsOwnDrive(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		root, path string
 		rest       []string

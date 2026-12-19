@@ -5,6 +5,7 @@ package libs
 
 import (
 	"embed"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -12,12 +13,35 @@ import (
 	"sort"
 	"strings"
 
+	extensionslibrary "github.com/Open-MBEE/OpenSysML-Extensions-Library"
+
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/envvar"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs/errata"
 )
 
 //go:embed stdlib
 var stdlibFS embed.FS
+
+// ExtensionsDir is the directory the Extensions Library module's files are
+// served under, beside the OMG library embedded from stdlib/.
+const ExtensionsDir = "OpenSysML Libraries"
+
+// extensionsContract is the one module file served under ExtensionsDir that
+// the module keeps outside its libraries/ directory.
+const extensionsContract = "engine-contract.json"
+
+// extensionsPath maps a Source name to its path in the Extensions Library
+// module, false for a name outside ExtensionsDir.
+func extensionsPath(name string) (string, bool) {
+	rel, ok := strings.CutPrefix(name, ExtensionsDir+"/")
+	if !ok {
+		return "", false
+	}
+	if rel == extensionsContract {
+		return rel, true
+	}
+	return "libraries/" + rel, true
+}
 
 // Source yields standard-library file contents by relative path
 // (e.g. "Kernel Libraries/Kernel Data Type Library/ScalarValues.kerml").
@@ -87,6 +111,11 @@ func NewDirSource(dir string) Source {
 	return &dirSource{dir: dir}
 }
 
+// isModelFile reports whether a library path names a KerML or SysML file.
+func isModelFile(path string) bool {
+	return strings.HasSuffix(path, ".kerml") || strings.HasSuffix(path, ".sysml")
+}
+
 type embedSource struct{}
 
 func (s *embedSource) List() []string {
@@ -98,18 +127,27 @@ func (s *embedSource) List() []string {
 			return err
 		}
 		// Only include .kerml and .sysml files, skip LICENSE/NOTICE
-		if strings.HasSuffix(path, ".kerml") || strings.HasSuffix(path, ".sysml") {
+		if isModelFile(path) {
 			// Strip "stdlib/" prefix to get relative path
 			relPath := strings.TrimPrefix(path, "stdlib/")
 			out = append(out, relPath)
 		}
 		return nil
 	})
+	units, _ := fs.ReadDir(extensionslibrary.FS(), "libraries")
+	for _, unit := range units {
+		if name := unit.Name(); isModelFile(name) {
+			out = append(out, ExtensionsDir+"/"+name)
+		}
+	}
 	sort.Strings(out)
 	return out
 }
 
 func (s *embedSource) Read(name string) ([]byte, error) {
+	if path, ok := extensionsPath(name); ok {
+		return fs.ReadFile(extensionslibrary.FS(), path)
+	}
 	return stdlibFS.ReadFile("stdlib/" + name)
 }
 
@@ -124,7 +162,7 @@ func (s *dirSource) List() []string {
 			return err
 		}
 		// Only include .kerml and .sysml files
-		if strings.HasSuffix(path, ".kerml") || strings.HasSuffix(path, ".sysml") {
+		if isModelFile(path) {
 			// Get relative path from base dir
 			relPath, err := filepath.Rel(s.dir, path)
 			if err == nil {
@@ -170,8 +208,14 @@ func (s *dirSource) Read(name string) ([]byte, error) {
 	if !filepath.IsLocal(name) {
 		return nil, fmt.Errorf("libs: invalid library file path %q", name)
 	}
-	// The directory and the file are both resolved first, so a link that stays
-	// inside the directory reads whether its target is relative or absolute.
+	// A root confines the read by itself, and opens the directory as the system
+	// resolves it, so the common file is read without resolving any path here.
+	data, err := readInRoot(s.dir, name)
+	if err == nil || errors.Is(err, fs.ErrNotExist) {
+		return data, err
+	}
+	// A root also refuses a link that stays inside it by an absolute target or a
+	// "..": resolving the directory and the file first reads through those.
 	dir, err := resolvedDir(s.dir)
 	if err != nil {
 		return nil, err
@@ -184,10 +228,15 @@ func (s *dirSource) Read(name string) ([]byte, error) {
 	if err != nil || !filepath.IsLocal(rel) {
 		return nil, fmt.Errorf("libs: library file %q is outside the library directory", name)
 	}
+	return readInRoot(dir, rel)
+}
+
+// readInRoot reads the file a local name names under dir, following no link out of dir.
+func readInRoot(dir, name string) ([]byte, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = root.Close() }()
-	return root.ReadFile(rel)
+	return root.ReadFile(name)
 }

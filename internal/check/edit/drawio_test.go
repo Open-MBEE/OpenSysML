@@ -184,10 +184,26 @@ func drawioSameCell(edited *view.DrawioFile, content string, cell *view.DrawioCe
 	}
 	declared := drawioLinkLine(content, cell.Link)
 	if !cell.Edge {
+		// A node of a loop body has no qualified name: its declaration tells it apart.
+		sameNode := func(f *view.DrawioFile, c *view.DrawioCell, source string) bool {
+			sameDecl := cell.FQN != "" || cell.Link == "" || drawioLinkLine(source, c.Link) == declared
+			return !c.Edge && c.Kind == cell.Kind && c.FQN == cell.FQN && fqnOf(f, c.Parent) == fqnOf(edited, cell.Parent) && sameDecl
+		}
+		// A member drawn under one inherited part in two owners is told apart by rank.
+		rank := 0
+		for i := range edited.Cells {
+			if c := &edited.Cells[i]; c == cell {
+				break
+			} else if sameNode(edited, c, content) {
+				rank++
+			}
+		}
 		return drawioFirst(re, func(c *view.DrawioCell) bool {
-			// A node of a loop body has no qualified name: its declaration tells it apart.
-			sameDecl := cell.FQN != "" || cell.Link == "" || drawioLinkLine(recontent, c.Link) == declared
-			return !c.Edge && c.Kind == cell.Kind && c.FQN == cell.FQN && fqnOf(re, c.Parent) == fqnOf(edited, cell.Parent) && sameDecl
+			if !sameNode(re, c, recontent) {
+				return false
+			}
+			rank--
+			return rank < 0
 		})
 	}
 	same := func(f *view.DrawioFile, c *view.DrawioCell, source string) bool {
@@ -471,6 +487,7 @@ func drawioImport(t *testing.T, importer *view.DrawioImporter, viewName, documen
 // applies through the model-edit path, and the re-export of the edited model
 // draws the mutated cell as the file had it, after which the file imports clean.
 func TestDrawioRoundTrip(t *testing.T) {
+	t.Parallel()
 	cases := drawioCases(t)
 	if len(cases) < 30 {
 		t.Fatalf("%d golden cases found, want the draw.io goldens", len(cases))

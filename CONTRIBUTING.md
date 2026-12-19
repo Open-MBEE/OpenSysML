@@ -68,7 +68,7 @@ make build-wasm
 make install
 
 # Protobuf schema (api/proto/sysml.proto), all codegen driven by buf
-make proto           # regenerate the Go, Python, TypeScript and Rust stubs
+make proto           # regenerate the Go, Python, TypeScript, Rust and C# stubs
 make proto-buf       # Go stubs only (the Java client generates its classes at Maven build time)
 make python-proto    # Python stubs only (needs grpcio-tools; PYTHON=... picks the interpreter)
 make proto-lint      # lint the schema, as CI does
@@ -322,10 +322,10 @@ syntactic construct the whole corpus does; unset, they walk the whole corpus.
 
 **The quick tier** is what every push to a pull request gets, draft or ready, in about half the
 runner time of the full tier and a third of its wall time: the binaries, the same Go suite without
-`-race` in nine groups of the race shards (`make test-quick`), the download-free static checks
-(gofmt, vet, the production build, grpc imports, proto lint and breaking), the WebAssembly, Xpect
-and conformance gates, and only the clients, editors and docs whose own paths changed. The lint,
-the corpus and solver gates, the PDF toolchain and the fan-out from a service change to every
+`-race` in nine groups of the race shards (`make test-quick`), the cheap static checks
+(gofmt, vet, `make lint`, the production build, grpc imports, proto lint and breaking), the WebAssembly, Xpect
+and conformance gates, and only the clients, editors and docs whose own paths changed. The
+corpus and solver gates, the PDF toolchain and the fan-out from a service change to every
 client wait for the full tier. Only a push touching a path no area claims escalates itself to
 the full tier (`scripts/ci-changed-areas.sh`, and its test pins it).
 
@@ -368,6 +368,8 @@ while the variable is set, so an expectation file is never recorded from a parti
 [docs/project/construct-cover-subset.md](docs/project/construct-cover-subset.md) records the
 measured subset size and feature count and says what the switch does to each sweep.
 
+**Running the whole gate locally.** Several worktrees on one host should not each run `go test ./...` with a private build cache: the recompilations, temporary files and concurrent test processes contend for CPU and RAM and make wall-clock deadlines unreliable. Use the bounded, shard-aware runner (`go run -C tools ./cmd/gate-runner`), sharing one warm cache where several lanes compete; see [test gate throughput](docs/project/test-gate-throughput.md). The opt-in `OPENSYSML_TEST_BUDGET_SCALE` stretches only wall-clock deadlines on a contended host. CI leaves it unset.
+
 Open a pull request ready for review rather than as a draft: both run the same tier, and a draft
 is not considered until it is marked ready. The queue tier is what a pull request has to pass to
 merge, and `ci:full` runs the full tier early when a change warrants it (a new goroutine, a
@@ -385,6 +387,14 @@ test jobs are named by tier — `Go tests (…)`, `Go queue tests (…)`, `Go ra
 the suite over a commit with a queue-tier or full-tier run, while `build-test` on `main` and a
 tag's `release` workflow accept only a full-tier run (a tag also a green `build-test` of `main`
 on the same commit); see [releasing](docs/project/releasing.md).
+
+A merge-queue Go shard whose runner died under it (GitHub fails the job with no failed step and the
+annotation "runner lost communication with the server") says nothing about the commit, so the
+build gives it one more run: `Go shards that lost their runner` (`scripts/ci-lost-runner-shards.py`)
+names such shards once all have finished, `Go queue tests (…) retry` runs them, and `Build and test`
+accepts a pass there in place of the lost job. A shard that failed a step, was cancelled or timed
+out is never retried, and neither is a lost one beside it; a retry that fails or is lost again
+fails the build. The workflow run itself still ends as failed, because the lost job did.
 
 The first job, `Changed areas`, runs `scripts/ci-changed-areas.sh`, which decides the tier from
 the event, the label `ci:full` and the paths (`CI_TIER=quick|queue|full` forces it), and the
@@ -406,7 +416,11 @@ Maven is held to the same policy. Each Maven tree (`client/java`, `editors/mdk`,
 carries a `.mvn/maven.config` that raises the resolver's retries on a 429 or 503 from three to
 eight, about three minutes of backoff, or as long as the server's `Retry-After` asks. It names the
 count twice because Maven 3.9 (Wagon) reads only `aether.connector.http.retryHandler.count` and
-Maven 3.10 (the Apache transport) only `aether.transport.http.retryHandler.count`. Run `mvn` with
+Maven 3.10 (the Apache transport) only `aether.transport.http.retryHandler.count`. A third line,
+`aether.remoteRepositoryFilter.prefixes.resolvePrefixFiles=false`, stops Maven 3.10 asking each
+remote repository for its prefix file (`.meta/prefixes.txt`) in every run: it asks for that file
+even when the cache holds every artifact, and a 429 to it costs each `mvn` call the whole backoff
+per repository. Run `mvn` with
 `-f <tree>/pom.xml` so the file applies. `.github/workflows/maven-cache.yml` resolves the three
 trees on every push to `develop` that changes a `pom.xml`, and daily, and saves `~/.m2/repository`
 keyed on the hash of every `pom.xml` and of that workflow. It runs the tests and ignores their
@@ -422,11 +436,12 @@ holds a single tree's dependencies. A pull request that changes a `pom.xml` rest
 earlier entry.
 
 The cache holds what the builds resolve, which leaves out the CycloneDX plugin `make audit-java`
-runs, so the audit is the one Maven step that asks Maven Central in every job. It runs the plugin
+runs, so the audit is the one Maven step that fetches from a remote repository in every job. It runs the plugin
 through `scripts/maven-sbom.sh`, which makes up to four attempts (`MAVEN_SBOM_ATTEMPTS`) when Maven
-reports an artifact it could not fetch: the second and fourth read
+reports an artifact it could not fetch: the first and third read
 `scripts/maven-central-mirror-settings.xml` as Maven's global settings (`-gs`, so a user's own
-`settings.xml` and its proxy still apply), which sends `central` to Google's mirror of it, and
+`settings.xml` and its proxy still apply), which sends `central` to Google's mirror of it, so the
+audit asks Maven Central only when the mirror refuses, and
 every attempt after the first passes `-U` so that Maven asks again for what it was just refused.
 Any other Maven failure fails the audit on the first attempt, and osv-scanner scans only an SBOM
 Maven wrote. Each attempt runs under GNU `timeout` for 90 seconds (`MAVEN_SBOM_TIMEOUT_SECONDS`),
@@ -446,7 +461,17 @@ exact key was absent. `.github/workflows/pilot-validator-cache.yml` saves it on 
 and `rebaseline.yml` can restore only an entry saved on `develop` (or their own ref). A run whose
 pin moved restores the newest earlier entry by the `pilot-validator-` prefix; the script rebuilds
 the stale copy, but from the Maven repository that entry holds rather than from Maven Central.
-`rebaseline.yml` never saves, since it runs a pull request's scripts in `develop`'s cache scope.
+`rebaseline.yml` never saves it, since it runs a pull request's recorders in `develop`'s cache scope,
+and for the same reason provisions the corpora with `save: 'false'`, which restores their caches
+and the apt archives of `poppler-utils` without saving one, and sets up Go with `cache: false` and Node with `package-manager-cache: false`. `tests/hygiene`
+walks every local action that job reaches and fails on a step that can save a cache.
+
+The derived-property differential's recorded pilot export (`build/pilot-apijson-record`, restored by
+the `pilot-apijson-record-` prefix) is saved on `develop` the same way: by the nightly oracle
+reproduction, which exports every root afresh, and by `.github/workflows/pilot-export-record.yml` on
+each push to `develop` that changes an input of a root's record key (the libraries, a corpus root or
+the script that provisions it, the errata, the pin or the bridge), which exports only the roots that push moved. Without the second
+a pull request exported every such root itself until the next night.
 
 Python packages are held to the same policy. No workflow or action runs `pip install` against PyPI:
 each names its pins to `.github/actions/pip-install` (`packages`, a pinned `requirements` file, or
@@ -529,6 +554,9 @@ by hand. A security update Dependabot opens outside the weekly schedule follows 
 The one dependency it leaves alone is `editors/vscode`'s `@types/vscode`, pinned at the
 extension's `engines.vscode` floor because `vsce package` refuses a newer typing: raise the two
 together, and `tests/hygiene` fails when the typing exceeds the floor or the ignore rule is gone.
+`editors/vscode`'s `libavoid-js` gets patch updates only: its 0.5 changes the router API the
+diagram's edge routing is written against and generates JavaScript at load, which the webview's
+content security policy refuses, so that minor is taken by hand together with the routing adapter.
 The npm entry updates with `versioning-strategy: increase-if-necessary`, so a `package.json`
 requirement is rewritten only when the new version falls outside it: the exact pins of
 `client/node`, `editors/vscode`, `editors/syson/frontend` and `scripts/asciidoc` still move with
@@ -592,6 +620,7 @@ github.com/Open-MBEE/OpenSysML
 │   └── frontend/          # protoconv, grpc, lsp, repl, stdiorpc, usage
 ├── client/python/         # Python client bindings (opensysml)
 ├── client/rust/           # Rust client (opensysml) and its conformance runner
+├── client/dotnet/         # .NET client (OpenMBEE.OpenSysML) and its conformance runner
 ├── docs/                  # Documentation
 │   ├── guide/             # The handbook, in reading order
 │   ├── reference/         # CLI, REPL, environment, APIs, RDF mapping
@@ -667,7 +696,9 @@ When a change needs documenting:
   label to the pull request. [.github/workflows/rebaseline.yml](.github/workflows/rebaseline.yml)
   merges `origin/develop` into the branch — the count baselines cell by cell
   (`tools/oracle/cellmerge`, the merge driver `./scripts/install-baseline-merge-driver.sh` configures
-  in a clone), taking `develop`'s side of the remaining conflicts confined to the
+  in a clone; the element-property agreement ratchets under
+  `tests/corpus/testdata/element_properties_agreement/` merge that way too, but are not a generated
+  path: a conflict in them fails the run, and `-update-agreement-ratchet` re-records them by hand), taking `develop`'s side of the remaining conflicts confined to the
   generated paths it lists (a conflict anywhere else fails the run) — keeps a merged api-json
   differential or derived census that its check reproduces against the recorded pilot side and
   re-records one that does not, re-runs every other recorder on the merged tree, refuses a movement the merge does not explain
@@ -683,6 +714,21 @@ When a change needs documenting:
   from the branch's head, merging and re-recording once more, and stops if the branch moves again.
   The push is the `REBASELINE_TOKEN` secret's when it is set; without it the push is the Actions
   token's and CI on the pushed head waits for a maintainer's approval, which the comment says. Only a branch of this repository can be re-recorded, not a fork's.
+  The recorders are the labelled branch's code, so the jobs that run them hold a read-only token and
+  no secret: they hand what they recorded to a second job as a patch. That job alone holds the token
+  that pushes. It checks out `develop`, runs `develop`'s scripts and nothing of the branch's tree,
+  fetches the patch with `scripts/rebaseline-fetch.sh` (which refuses an artifact or a file of it
+  over 256 MiB and extracts nothing it was not asked for),
+  makes the same merge again, refuses one whose tree is not the one the recorders ran over, and applies the patch as data (`scripts/rebaseline-apply.sh`), refusing
+  one that changes a file outside the generated paths or adds anything but a regular file; a third
+  job removes the label, comments and sets the status. The scripts and local actions the recording
+  job provisions its corpora and tools with are `develop`'s too: after the merge
+  `scripts/rebaseline-scripts.sh` makes
+  `scripts/` and `.github/actions` in the working tree those of the `develop` merged, and puts the
+  branch's back for the commit once the last of them has run. A branch that changes a download
+  script, a pin under `scripts/` or one of those actions is therefore re-recorded with `develop`'s
+  copy; re-record such a branch by hand. The recorders themselves (the `make` targets, the Go tests
+  and tools) are the merged tree's, since the branch's behavior is what they record.
 - **Changelog entries are fragments, not edits to `CHANGELOG.md`.** A change that a user
   should read about adds one file, `changes/unreleased/<slug>.<section>.md`, holding the list
   item(s) for that section (`added`, `changed`, `fixed`, …); see the README there. Two branches

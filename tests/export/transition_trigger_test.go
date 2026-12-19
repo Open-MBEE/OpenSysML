@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -56,6 +57,7 @@ func element(name string) rdf.Term { return rdf.IRI(rdf.Element + name) }
 // (formal/2026-03-02 § 8.3.17.9), whose payloadParameter carries the typing and
 // whose receiverArgument is the `via` port, as the pinned pilot builds it.
 func TestTransitionTriggerIsMetamodelStructure(t *testing.T) {
+	t.Parallel()
 	_, g := triggerGraph(t)
 	accepter := func(name string) rdf.Term {
 		t.Helper()
@@ -99,6 +101,10 @@ func TestTransitionTriggerIsMetamodelStructure(t *testing.T) {
 		}
 		if !g.HasProperty(payload(action), rdf.SysML+"isAccept") {
 			t.Errorf("%s's payload parameter is not flagged isAccept", name)
+		}
+		// The payload is inout, as the payload of Actions::AcceptAction it redefines is (SysML 8.4.13.6).
+		if direction, _ := g.Lexical(payload(action), rdf.SysML+"direction"); direction != "inout" {
+			t.Errorf("%s's payload parameter has direction %q, want inout", name, direction)
 		}
 	}
 	if typ, _ := g.Object(payload(accepter("t1")), rdf.SysML+"type"); typ != element("T__Sig") {
@@ -165,6 +171,7 @@ func TestTransitionTriggerIsMetamodelStructure(t *testing.T) {
 
 // The trigger structure alone, source text stripped, writes each transition back.
 func TestTransitionTriggerReadsFromStructureAlone(t *testing.T) {
+	t.Parallel()
 	turtle, _ := triggerGraph(t)
 	back := backFromTheGraphAlone(t, turtle)
 	for _, line := range strings.Split(triggerModel, "\n") {
@@ -177,6 +184,7 @@ func TestTransitionTriggerReadsFromStructureAlone(t *testing.T) {
 // Negative controls: without the predicates that carry them, the trigger's
 // receiver and the trigger action itself are lost.
 func TestTransitionTriggerStructureIsLoadBearing(t *testing.T) {
+	t.Parallel()
 	turtle, _ := triggerGraph(t)
 	stripped := withoutSourceText(t, []byte(turtle))
 
@@ -197,6 +205,7 @@ func TestTransitionTriggerStructureIsLoadBearing(t *testing.T) {
 
 // A sysx:trigger stated beside the structure must agree with it.
 func TestTransitionTriggerStructureAndLegacyTextAgree(t *testing.T) {
+	t.Parallel()
 	turtle, _ := triggerGraph(t)
 	stripped := string(withoutSourceText(t, []byte(turtle)))
 	marker := "    sysml:triggerAction elmt:T__S__t2___40trigger ;"
@@ -238,6 +247,7 @@ func TestTransitionTriggerStructureAndLegacyTextAgree(t *testing.T) {
 // A sysx:trigger beside the structure agrees with it when its name reaches the
 // same type from the transition, however each spelling qualifies or quotes it.
 func TestLegacyTransitionTriggerNamesResolve(t *testing.T) {
+	t.Parallel()
 	models := map[string]string{
 		// A name with a space is one unrestricted name (KerML § 8.2.2).
 		"quoted": `package T {
@@ -314,6 +324,7 @@ func TestLegacyTransitionTriggerNamesResolve(t *testing.T) {
 // Links the structure states twice must agree with each other, or the graph
 // is refused rather than one of them dropped.
 func TestTransitionTriggerLinksAgree(t *testing.T) {
+	t.Parallel()
 	turtle, _ := triggerGraph(t)
 	stripped := string(withoutSourceText(t, []byte(turtle)))
 	refused := func(name, from, to, want string) {
@@ -372,6 +383,7 @@ func TestTransitionTriggerLinksAgree(t *testing.T) {
 
 // A comment between `accept` and the payload does not hide the trigger form.
 func TestCommentedTransitionTriggerIsStructure(t *testing.T) {
+	t.Parallel()
 	model := `package T {
     attribute def Sig;
     state def S {
@@ -415,6 +427,7 @@ func TestCommentedTransitionTriggerIsStructure(t *testing.T) {
 // sysx:triggerKeyword and sysml:via; that graph still reads back, source text
 // stripped, and writes today's structure again.
 func TestLegacyTransitionTriggerGraphStillReads(t *testing.T) {
+	t.Parallel()
 	legacy, err := os.ReadFile(filepath.Join("testdata", "legacy_transition_triggers.ttl"))
 	if err != nil {
 		t.Fatal(err)
@@ -446,6 +459,7 @@ func TestLegacyTransitionTriggerGraphStillReads(t *testing.T) {
 // The API element form carries the same trigger structure, and reads back
 // from it with the source text dropped.
 func TestTransitionTriggerAPIJSON(t *testing.T) {
+	t.Parallel()
 	_, g := triggerGraph(t)
 	document, err := export.WriteAPIJSON(g)
 	if err != nil {
@@ -485,5 +499,142 @@ func TestTransitionTriggerAPIJSON(t *testing.T) {
 		if strings.Contains(line, "transition ") && !strings.Contains(string(back), strings.TrimSpace(line)) {
 			t.Errorf("the element form alone did not write %q\n--- notation ---\n%s", strings.TrimSpace(line), back)
 		}
+	}
+}
+
+// A trigger's accept subsets TransitionAction::accepter, an AcceptMessageAction, so it inherits none of
+// the features of the AcceptAction a standalone accept is (SysML 8.3.17.2).
+func TestTransitionTriggerInheritsFromTheAccepter(t *testing.T) {
+	t.Parallel()
+	graph, err := convert.ModelGraph(
+		[]convert.Input{{Name: "t.sysml", Data: []byte(triggerModel)}}, convert.Options{ID: export.IDUUID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	libraryNames := map[string]string{}
+	document, err := export.WriteAPIJSONWithOptions(graph, export.APIJSONOptions{
+		InheritedMembers: true,
+		LibraryReferences: func(references []export.APIJSONLibraryReference) {
+			for _, reference := range references {
+				libraryNames[reference.ID] = reference.QualifiedName
+			}
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []struct {
+		Type      string `json:"@type"`
+		Inherited []struct {
+			ID string `json:"@id"`
+		} `json:"inheritedFeature"`
+	}
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatal(err)
+	}
+	triggers := 0
+	for _, element := range elements {
+		if element.Type != "AcceptActionUsage" {
+			continue
+		}
+		triggers++
+		inherited := map[string]bool{}
+		for _, feature := range element.Inherited {
+			inherited[libraryNames[feature.ID]] = true
+		}
+		// The accepter is a subaction of its TransitionAction, so `this` reaches the trigger as subactions' own.
+		for _, name := range []string{"Actions::AcceptMessageAction::acceptedMessage", "Actions::Action::subactions::this"} {
+			if !inherited[name] {
+				t.Errorf("trigger %d does not inherit %s", triggers, name)
+			}
+		}
+		for name := range inherited {
+			if strings.HasPrefix(name, "Actions::AcceptAction::") {
+				t.Errorf("trigger %d inherits %s, a feature of a standalone accept", triggers, name)
+			}
+		}
+	}
+	if triggers != 8 {
+		t.Fatalf("the model holds %d trigger accepts, want 8", triggers)
+	}
+}
+
+// A usage inherits through the feature a library usage it specializes subsets by position (SysML
+// 8.3.6.4): `this` reaches it as subactions redefines it, where a usage nested in no action reads Occurrence's.
+func TestUsageInheritsThroughALibraryUsagesPosition(t *testing.T) {
+	t.Parallel()
+	const model = `package P {
+	action def TA { action accepter : Actions::AcceptMessageAction; }
+	action x :> TA::accepter;
+	action y :> Actions::TransitionAction::accepter;
+	action z :> Actions::TransitionAction::effect;
+	action top;
+	state def SA {
+		entry action en redefines States::StateAction::entryAction;
+		do action during redefines States::StateAction::doAction;
+		exit action ex redefines States::StateAction::exitAction;
+	}
+}`
+	graph, err := convert.ModelGraph(
+		[]convert.Input{{Name: "p.sysml", Data: []byte(model)}}, convert.Options{ID: export.IDUUID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	libraryNames := map[string]string{}
+	document, err := export.WriteAPIJSONWithOptions(graph, export.APIJSONOptions{
+		InheritedMembers: true,
+		LibraryReferences: func(references []export.APIJSONLibraryReference) {
+			for _, reference := range references {
+				libraryNames[reference.ID] = reference.QualifiedName
+			}
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var elements []struct {
+		Name      string `json:"declaredName"`
+		Inherited []struct {
+			ID string `json:"@id"`
+		} `json:"inheritedFeature"`
+	}
+	if err := json.Unmarshal(document, &elements); err != nil {
+		t.Fatal(err)
+	}
+	nested := []string{
+		"Actions::Action::subactions::this",
+		"Occurrences::Occurrence::suboccurrences::incomingTransferSort",
+		"Occurrences::Occurrence::suboccurrences::localClock",
+		"Performances::Performance::subperformances::thisPerformance",
+	}
+	plain := []string{
+		"Occurrences::Occurrence::incomingTransferSort",
+		"Occurrences::Occurrence::localClock",
+		"Occurrences::Occurrence::this",
+		"Performances::Performance::thisPerformance",
+	}
+	// A state's entry, do and exit actions are referential, so they take no place in the state.
+	want := map[string][]string{
+		"x": nested, "y": nested, "z": nested, "top": plain, "en": plain, "during": plain, "ex": plain,
+	}
+	for _, element := range elements {
+		expected, ok := want[element.Name]
+		if !ok {
+			continue
+		}
+		delete(want, element.Name)
+		var got []string
+		for _, feature := range element.Inherited {
+			if name := libraryNames[feature.ID]; slices.Contains(nested, name) || slices.Contains(plain, name) {
+				got = append(got, name)
+			}
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, expected) {
+			t.Errorf("%s inherits %v, want %v", element.Name, got, expected)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("the document does not hold %v", want)
 	}
 }

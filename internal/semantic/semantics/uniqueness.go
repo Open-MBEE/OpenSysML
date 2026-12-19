@@ -129,7 +129,7 @@ func (m *Model) librarySymbol(fqn string) *symbols.Symbol {
 	if m.resolver == nil || m.resolver.Index() == nil {
 		return nil
 	}
-	for _, sym := range m.resolver.Index().LookupQualified(fqn) {
+	for _, sym := range m.resolver.Index().LookupLibrary(fqn) {
 		if m.libraryDeclared(sym) {
 			return sym
 		}

@@ -31,7 +31,8 @@
           "startCol": 5,
           "endLine": 44,
           "endCol": 6
-        }
+        },
+        "shape": "rectangle"
       },
       {
         "id": "n1",
@@ -45,7 +46,8 @@
           "startCol": 9,
           "endLine": 28,
           "endCol": 21
-        }
+        },
+        "shape": "circle"
       },
       {
         "id": "n2",
@@ -59,7 +61,8 @@
           "startCol": 14,
           "endLine": 29,
           "endCol": 86
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n3",
@@ -73,7 +76,8 @@
           "startCol": 14,
           "endLine": 30,
           "endCol": 85
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n4",
@@ -86,7 +90,8 @@
           "startCol": 14,
           "endLine": 31,
           "endCol": 31
-        }
+        },
+        "shape": "diamond"
       },
       {
         "id": "n5",
@@ -113,7 +118,8 @@
           "startCol": 9,
           "endLine": 35,
           "endCol": 49
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n6",
@@ -127,7 +133,8 @@
           "startCol": 14,
           "endLine": 36,
           "endCol": 74
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n7",
@@ -141,7 +148,8 @@
           "startCol": 14,
           "endLine": 37,
           "endCol": 61
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n8",
@@ -155,7 +163,8 @@
           "startCol": 14,
           "endLine": 38,
           "endCol": 73
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n9",
@@ -169,7 +178,8 @@
           "startCol": 9,
           "endLine": 41,
           "endCol": 81
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n10",
@@ -183,7 +193,8 @@
           "startCol": 14,
           "endLine": 42,
           "endCol": 56
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n11",
@@ -197,7 +208,8 @@
           "startCol": 14,
           "endLine": 43,
           "endCol": 19
-        }
+        },
+        "shape": "ring"
       }
     ],
     "edges": [
@@ -468,6 +480,29 @@
         },
         "assignments": {
           "featureName": "assignments",
+          "values": [
+            {
+              "instanceId": "3"
+            },
+            {
+              "instanceId": "4"
+            },
+            {
+              "instanceId": "7"
+            },
+            {
+              "instanceId": "8"
+            },
+            {
+              "instanceId": "6"
+            },
+            {
+              "instanceId": "9"
+            },
+            {
+              "instanceId": "10"
+            }
+          ],
           "materialized": true
         },
         "awaitGo": {
@@ -607,20 +642,16 @@
         "splashdown": {
           "featureName": "splashdown",
           "value": {
-            "instanceId": "8"
-          },
-          "materialized": true
-        },
-        "start": {
-          "featureName": "start",
-          "value": {
-            "instanceId": "9"
+            "instanceId": "10"
           },
           "materialized": true
         },
         "subactions": {
           "featureName": "subactions",
           "values": [
+            {
+              "instanceId": "5"
+            },
             {
               "instanceId": "3"
             },
@@ -631,19 +662,16 @@
               "instanceId": "7"
             },
             {
-              "instanceId": "10"
+              "instanceId": "8"
             },
             {
               "instanceId": "6"
             },
             {
-              "instanceId": "11"
+              "instanceId": "9"
             },
             {
-              "instanceId": "8"
-            },
-            {
-              "instanceId": "5"
+              "instanceId": "10"
             }
           ],
           "materialized": true
@@ -651,7 +679,7 @@
         "surfaceOperations": {
           "featureName": "surfaceOperations",
           "value": {
-            "instanceId": "10"
+            "instanceId": "8"
           },
           "materialized": true
         },
@@ -662,7 +690,7 @@
         "transEarthInjection": {
           "featureName": "transEarthInjection",
           "value": {
-            "instanceId": "11"
+            "instanceId": "9"
           },
           "materialized": true
         },
@@ -772,7 +800,7 @@
         "aState": {
           "featureName": "aState",
           "value": {
-            "instanceId": "12"
+            "instanceId": "11"
           },
           "materialized": true
         },
@@ -831,7 +859,7 @@
           "featureName": "subactions",
           "values": [
             {
-              "instanceId": "12"
+              "instanceId": "11"
             }
           ],
           "materialized": true
@@ -857,7 +885,7 @@
       }
     },
     {
-      "id": "12",
+      "id": "11",
       "typeSymbolId": "Actions::AcceptAction::aState",
       "featureValues": {
         "aTransition": {
@@ -886,14 +914,14 @@
         "doAction": {
           "featureName": "doAction",
           "value": {
-            "instanceId": "13"
+            "instanceId": "12"
           },
           "materialized": true
         },
         "entryAction": {
           "featureName": "entryAction",
           "value": {
-            "instanceId": "14"
+            "instanceId": "13"
           },
           "materialized": true
         },
@@ -904,7 +932,7 @@
         "exitAction": {
           "featureName": "exitAction",
           "value": {
-            "instanceId": "15"
+            "instanceId": "14"
           },
           "materialized": true
         },
@@ -949,11 +977,6 @@
         },
         "subactions": {
           "featureName": "subactions",
-          "values": [
-            {
-              "instanceId": "13"
-            }
-          ],
           "materialized": true
         },
         "substates": {
@@ -981,7 +1004,7 @@
       }
     },
     {
-      "id": "13",
+      "id": "12",
       "typeSymbolId": "Actions::Action",
       "featureValues": {
         "acceptSubactions": {
@@ -1050,14 +1073,14 @@
         }
       },
       "reachedBy": {
-        "instanceId": "12",
+        "instanceId": "11",
         "featureName": "doAction",
         "featureSymbolId": "States::StateAction::doAction",
         "path": "mission.awaitGo.aState.doAction"
       }
     },
     {
-      "id": "14",
+      "id": "13",
       "typeSymbolId": "States::StateAction::entryAction",
       "featureValues": {
         "acceptSubactions": {
@@ -1126,14 +1149,14 @@
         }
       },
       "reachedBy": {
-        "instanceId": "12",
+        "instanceId": "11",
         "featureName": "entryAction",
         "featureSymbolId": "States::StateAction::entryAction",
         "path": "mission.awaitGo.aState.entryAction"
       }
     },
     {
-      "id": "15",
+      "id": "14",
       "typeSymbolId": "Actions::Action",
       "featureValues": {
         "acceptSubactions": {
@@ -1202,7 +1225,7 @@
         }
       },
       "reachedBy": {
-        "instanceId": "12",
+        "instanceId": "11",
         "featureName": "exitAction",
         "featureSymbolId": "States::StateAction::exitAction",
         "path": "mission.awaitGo.aState.exitAction"
@@ -1361,7 +1384,7 @@
       }
     },
     {
-      "id": "8",
+      "id": "10",
       "typeSymbolId": "MissionSequence::LunarMission::splashdown",
       "featureValues": {
         "acceptSubactions": {
@@ -1437,7 +1460,7 @@
       }
     },
     {
-      "id": "10",
+      "id": "8",
       "typeSymbolId": "MissionSequence::LunarMission::surfaceOperations",
       "featureValues": {
         "acceptSubactions": {
@@ -1513,7 +1536,7 @@
       }
     },
     {
-      "id": "11",
+      "id": "9",
       "typeSymbolId": "MissionSequence::LunarMission::transEarthInjection",
       "featureValues": {
         "acceptSubactions": {

@@ -731,7 +731,7 @@ func testRegionPseudostateWithoutSatisfiedGuard(t *testing.T) {
 		t.Fatalf("run to completion: %v", err)
 	}
 	var a *ast.StateNode
-	for _, state := range exec.graph.States {
+	for _, state := range exec.stateDecls(exec.graph.StateIDs()) {
 		if state.Name == "a" {
 			a = state
 			break

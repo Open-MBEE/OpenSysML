@@ -20,13 +20,11 @@ type writer struct{}
 // DefaultInstances is the count the API serializes for one object.
 func (writer) DefaultInstances() int { return protoconv.DefaultGraphBounds().Instances }
 
-func (writer) Write(ctx *runtime.Context, inst *runtime.Instance, index *symbols.Index, depth, instances int, warning func() string) ([]byte, []error, error) {
+func (writer) Write(ctx *runtime.Context, inst *runtime.Instance, index *symbols.Index, depth, instances int, hint func(runtime.CutoffReason) string) ([]byte, []error, error) {
 	bounds := protoconv.GraphBounds{Depth: depth, Instances: instances}
 	graph := protoconv.InstanceGraphToProtoWithin(ctx, inst, index, bounds, nil)
 	resp := &pb.InstantiateResponse{Instance: graph.Root, Instances: graph.All}
-	if graph.Truncated {
-		resp.Diagnostics = append(resp.Diagnostics, &pb.Diagnostic{Severity: "warning", Message: warning()})
-	}
+	resp.Diagnostics = graph.CutoffDiagnostics(hint)
 	out, err := protojson.MarshalOptions{Multiline: true, Indent: "  "}.Marshal(resp)
 	return out, graph.Errors, err
 }

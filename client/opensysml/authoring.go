@@ -73,6 +73,19 @@ type convertOptions struct {
 	omitDerived  bool
 	keepDerived  []string
 	checked      bool
+	projection   *Projection
+}
+
+// Projection names the api-json elements a caller reads.
+// Its selectors are unioned; all empty writes the whole model.
+type Projection struct {
+	// QualifiedNames selects elements by their written qualifiedName.
+	QualifiedNames []string
+	// Metaclasses selects elements by their written @type.
+	Metaclasses []string
+	// AnnotationTypes selects annotations whose annotating element's metaclass
+	// or metadata-definition name is named, and the elements they annotate.
+	AnnotationTypes []string
 }
 
 // IDForm is how a graph notation (Turtle, API JSON) spells the ids of elements
@@ -120,6 +133,12 @@ func WithCompact() ConvertOption {
 // names as the element form does ("owner", "qualifiedName"). Refused without WithCompact; requires convert_compact.
 func WithOmitDerived(keep ...string) ConvertOption {
 	return func(o *convertOptions) { o.omitDerived, o.keepDerived = true, slices.Clone(keep) }
+}
+
+// WithProjection writes only the named api-json elements, byte-identical
+// to a whole-corpus conversion. Requires convert_projection.
+func WithProjection(p Projection) ConvertOption {
+	return func(o *convertOptions) { o.projection = &p }
 }
 
 // WithCheckDiagnostics adds the semantic check's diagnostics to Conversion.Diagnostics, each with its severity
@@ -175,10 +194,11 @@ type Conversion struct {
 }
 
 func (c *client) Convert(ctx context.Context, model *Model, to Format, opts ...ConvertOption) (*Conversion, error) {
-	hash, err := c.call(model)
+	hash, done, err := c.call(model)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	req := convertRequest(to, opts)
 	if req.FromFormat != "" {
 		return nil, &StatusError{
@@ -191,9 +211,11 @@ func (c *client) Convert(ctx context.Context, model *Model, to Format, opts ...C
 }
 
 func (c *client) ConvertFile(ctx context.Context, path string, to Format, opts ...ConvertOption) (*Conversion, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	req := convertRequest(to, opts)
 	if Format(req.FromFormat).isV1() || (req.FromFormat == "" && pathIsV1(path)) {
 		return nil, notMigrated(path, "call MigrateFile with the same path")
@@ -215,9 +237,11 @@ func (c *client) ConvertSource(
 	to Format,
 	opts ...ConvertOption,
 ) (*Conversion, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	req := convertRequest(to, opts)
 	if Format(req.FromFormat).isV1() {
 		return nil, notMigrated("inline content", "call MigrateSource with the same content")
@@ -242,8 +266,22 @@ func convertRequest(to Format, opts []ConvertOption) *pb.ConvertRequest {
 		Compact:              options.compact,
 		OmitDerived:          options.omitDerived,
 		KeepDerived:          options.keepDerived,
+		Projection:           projectionOf(options.projection),
 
 		IncludeCheckDiagnostics: options.checked,
+	}
+}
+
+// projectionOf copies the option into the wire message, so a caller reusing or
+// changing its Projection after building the request cannot alter the request.
+func projectionOf(p *Projection) *pb.ConvertProjection {
+	if p == nil {
+		return nil
+	}
+	return &pb.ConvertProjection{
+		QualifiedNames:  slices.Clone(p.QualifiedNames),
+		Metaclasses:     slices.Clone(p.Metaclasses),
+		AnnotationTypes: slices.Clone(p.AnnotationTypes),
 	}
 }
 
@@ -264,6 +302,10 @@ func convertCapabilities(req *pb.ConvertRequest) []string {
 	}
 	if req.IncludeCheckDiagnostics {
 		needed = append(needed, CapabilityConvertCheckDiagnostics)
+	}
+	if req.GetProjection() != nil && (len(req.GetProjection().GetQualifiedNames()) > 0 ||
+		len(req.GetProjection().GetMetaclasses()) > 0 || len(req.GetProjection().GetAnnotationTypes()) > 0) {
+		needed = append(needed, CapabilityConvertProjection)
 	}
 	return append(needed, CapabilityConvert)
 }
@@ -428,9 +470,11 @@ type MigrationEntry struct {
 }
 
 func (c *client) MigrateFile(ctx context.Context, path string, to Format, opts ...MigrateOption) (*Migration, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	req := migrateRequest(to, opts)
 	req.Source = &pb.MigrateRequest_FilePath{FilePath: path}
 	return c.migrate(ctx, req)
@@ -442,9 +486,11 @@ func (c *client) MigrateSource(
 	to Format,
 	opts ...MigrateOption,
 ) (*Migration, error) {
-	if err := c.live(); err != nil {
+	done, err := c.begin()
+	if err != nil {
 		return nil, err
 	}
+	defer done()
 	req := migrateRequest(to, opts)
 	req.Source = &pb.MigrateRequest_Content{Content: content}
 	return c.migrate(ctx, req)
@@ -920,10 +966,11 @@ func (c *client) requireCapabilities(ctx context.Context, capabilities ...string
 }
 
 func (c *client) ApplyDocumentEdits(ctx context.Context, model *Model, document string, edits ...Edit) (*EditResult, error) {
-	hash, err := c.call(model)
+	hash, done, err := c.call(model)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	// The notation is read from Documents, which only a service with the
 	// edit_documents capability answers (one without it ignores a document name).
 	if err := c.requireCapabilities(ctx, append(requiredCapabilities(edits), CapabilityEditDocuments)...); err != nil {

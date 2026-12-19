@@ -47,7 +47,6 @@ elmt:EndPrefixMetadata__original
 elmt:EndPrefixMetadata__original_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__original_om" ;
-    sysml:owner elmt:EndPrefixMetadata ;
     sysml:memberElement elmt:EndPrefixMetadata__original ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__original ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__original ;
@@ -79,7 +78,6 @@ elmt:EndPrefixMetadata__derive
 elmt:EndPrefixMetadata__derive_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__derive_om" ;
-    sysml:owner elmt:EndPrefixMetadata ;
     sysml:memberElement elmt:EndPrefixMetadata__derive ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__derive ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__derive ;
@@ -111,7 +109,6 @@ elmt:EndPrefixMetadata__Req1
 elmt:EndPrefixMetadata__Req1_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Req1_om" ;
-    sysml:owner elmt:EndPrefixMetadata ;
     sysml:memberElement elmt:EndPrefixMetadata__Req1 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Req1 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Req1 ;
@@ -143,7 +140,6 @@ elmt:EndPrefixMetadata__Req1_5f1
 elmt:EndPrefixMetadata__Req1_5f1_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Req1_5f1_om" ;
-    sysml:owner elmt:EndPrefixMetadata ;
     sysml:memberElement elmt:EndPrefixMetadata__Req1_5f1 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Req1_5f1 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Req1_5f1 ;
@@ -192,7 +188,6 @@ elmt:EndPrefixMetadata__Derivation
 elmt:EndPrefixMetadata__Derivation_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation_om" ;
-    sysml:owner elmt:EndPrefixMetadata ;
     sysml:memberElement elmt:EndPrefixMetadata__Derivation ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Derivation ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Derivation ;
@@ -228,7 +223,6 @@ elmt:EndPrefixMetadata__Derivation___405
 elmt:EndPrefixMetadata__Derivation___405_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation___405_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation ;
     sysml:memberElement elmt:EndPrefixMetadata__Derivation___405 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Derivation___405 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Derivation___405 ;
@@ -275,7 +269,6 @@ elmt:EndPrefixMetadata__Derivation__r1
 elmt:EndPrefixMetadata__Derivation__r1_om
     a sysml:FeatureMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__r1_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation ;
     sysml:memberElement elmt:EndPrefixMetadata__Derivation__r1 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Derivation__r1 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Derivation__r1 ;
@@ -313,7 +306,6 @@ elmt:EndPrefixMetadata__Derivation__r1___400
 elmt:EndPrefixMetadata__Derivation__r1___400_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__r1___400_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1 ;
     sysml:memberElement elmt:EndPrefixMetadata__Derivation__r1___400 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Derivation__r1___400 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Derivation__r1___400 ;
@@ -335,7 +327,6 @@ expr:EndPrefixMetadata__Derivation__r1_pmultiplicity
 expr:EndPrefixMetadata__Derivation__r1_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__r1_pmultiplicity_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1 ;
     sysml:memberElement expr:EndPrefixMetadata__Derivation__r1_pmultiplicity ;
     sysml:ownedMemberElement expr:EndPrefixMetadata__Derivation__r1_pmultiplicity ;
     sysml:ownedRelatedElement expr:EndPrefixMetadata__Derivation__r1_pmultiplicity ;
@@ -382,7 +373,6 @@ elmt:EndPrefixMetadata__Derivation__r1_5f1
 elmt:EndPrefixMetadata__Derivation__r1_5f1_om
     a sysml:FeatureMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__r1_5f1_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation ;
     sysml:memberElement elmt:EndPrefixMetadata__Derivation__r1_5f1 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Derivation__r1_5f1 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Derivation__r1_5f1 ;
@@ -420,7 +410,6 @@ elmt:EndPrefixMetadata__Derivation__r1_5f1___400
 elmt:EndPrefixMetadata__Derivation__r1_5f1___400_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__r1_5f1___400_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1_5f1 ;
     sysml:memberElement elmt:EndPrefixMetadata__Derivation__r1_5f1___400 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Derivation__r1_5f1___400 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Derivation__r1_5f1___400 ;
@@ -442,7 +431,6 @@ expr:EndPrefixMetadata__Derivation__r1_5f1_pmultiplicity
 expr:EndPrefixMetadata__Derivation__r1_5f1_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__r1_5f1_pmultiplicity_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1_5f1 ;
     sysml:memberElement expr:EndPrefixMetadata__Derivation__r1_5f1_pmultiplicity ;
     sysml:ownedMemberElement expr:EndPrefixMetadata__Derivation__r1_5f1_pmultiplicity ;
     sysml:ownedRelatedElement expr:EndPrefixMetadata__Derivation__r1_5f1_pmultiplicity ;
@@ -489,7 +477,6 @@ elmt:EndPrefixMetadata__Derivation__r1_5f2
 elmt:EndPrefixMetadata__Derivation__r1_5f2_om
     a sysml:FeatureMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__r1_5f2_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation ;
     sysml:memberElement elmt:EndPrefixMetadata__Derivation__r1_5f2 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Derivation__r1_5f2 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Derivation__r1_5f2 ;
@@ -527,7 +514,6 @@ elmt:EndPrefixMetadata__Derivation__r1_5f2___400
 elmt:EndPrefixMetadata__Derivation__r1_5f2___400_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__r1_5f2___400_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1_5f2 ;
     sysml:memberElement elmt:EndPrefixMetadata__Derivation__r1_5f2___400 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Derivation__r1_5f2___400 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Derivation__r1_5f2___400 ;
@@ -549,7 +535,6 @@ expr:EndPrefixMetadata__Derivation__r1_5f2_pmultiplicity
 expr:EndPrefixMetadata__Derivation__r1_5f2_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__r1_5f2_pmultiplicity_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1_5f2 ;
     sysml:memberElement expr:EndPrefixMetadata__Derivation__r1_5f2_pmultiplicity ;
     sysml:ownedMemberElement expr:EndPrefixMetadata__Derivation__r1_5f2_pmultiplicity ;
     sysml:ownedRelatedElement expr:EndPrefixMetadata__Derivation__r1_5f2_pmultiplicity ;
@@ -597,7 +582,6 @@ elmt:EndPrefixMetadata__Derivation__cause
 elmt:EndPrefixMetadata__Derivation__cause_om
     a sysml:FeatureMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__cause_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation ;
     sysml:memberElement elmt:EndPrefixMetadata__Derivation__cause ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Derivation__cause ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Derivation__cause ;
@@ -634,7 +618,6 @@ elmt:EndPrefixMetadata__Derivation__cause___400
 elmt:EndPrefixMetadata__Derivation__cause___400_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__cause___400_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__cause ;
     sysml:memberElement elmt:EndPrefixMetadata__Derivation__cause___400 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Derivation__cause___400 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Derivation__cause___400 ;
@@ -659,7 +642,6 @@ expr:EndPrefixMetadata__Derivation__cause___400_pmultiplicity
 expr:EndPrefixMetadata__Derivation__cause___400_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__cause___400_pmultiplicity_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__cause___400 ;
     sysml:memberElement expr:EndPrefixMetadata__Derivation__cause___400_pmultiplicity ;
     sysml:ownedMemberElement expr:EndPrefixMetadata__Derivation__cause___400_pmultiplicity ;
     sysml:ownedRelatedElement expr:EndPrefixMetadata__Derivation__cause___400_pmultiplicity ;
@@ -682,7 +664,6 @@ expr:EndPrefixMetadata__Derivation__cause___400_pupperBound
 expr:EndPrefixMetadata__Derivation__cause___400_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__cause___400_pupperBound_om" ;
-    sysml:owner expr:EndPrefixMetadata__Derivation__cause___400_pmultiplicity ;
     sysml:memberElement expr:EndPrefixMetadata__Derivation__cause___400_pupperBound ;
     sysml:ownedMemberElement expr:EndPrefixMetadata__Derivation__cause___400_pupperBound ;
     sysml:ownedRelatedElement expr:EndPrefixMetadata__Derivation__cause___400_pupperBound ;
@@ -704,7 +685,6 @@ expr:EndPrefixMetadata__Derivation__cause_pmultiplicity
 expr:EndPrefixMetadata__Derivation__cause_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__cause_pmultiplicity_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__cause ;
     sysml:memberElement expr:EndPrefixMetadata__Derivation__cause_pmultiplicity ;
     sysml:ownedMemberElement expr:EndPrefixMetadata__Derivation__cause_pmultiplicity ;
     sysml:ownedRelatedElement expr:EndPrefixMetadata__Derivation__cause_pmultiplicity ;
@@ -750,7 +730,6 @@ elmt:EndPrefixMetadata__Derivation__effect
 elmt:EndPrefixMetadata__Derivation__effect_om
     a sysml:FeatureMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__effect_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation ;
     sysml:memberElement elmt:EndPrefixMetadata__Derivation__effect ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__Derivation__effect ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__Derivation__effect ;
@@ -778,7 +757,6 @@ expr:EndPrefixMetadata__Derivation__effect_pmultiplicity
 expr:EndPrefixMetadata__Derivation__effect_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__effect_pmultiplicity_om" ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__effect ;
     sysml:memberElement expr:EndPrefixMetadata__Derivation__effect_pmultiplicity ;
     sysml:ownedMemberElement expr:EndPrefixMetadata__Derivation__effect_pmultiplicity ;
     sysml:ownedRelatedElement expr:EndPrefixMetadata__Derivation__effect_pmultiplicity ;
@@ -801,7 +779,6 @@ expr:EndPrefixMetadata__Derivation__effect_pupperBound
 expr:EndPrefixMetadata__Derivation__effect_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__Derivation__effect_pupperBound_om" ;
-    sysml:owner expr:EndPrefixMetadata__Derivation__effect_pmultiplicity ;
     sysml:memberElement expr:EndPrefixMetadata__Derivation__effect_pupperBound ;
     sysml:ownedMemberElement expr:EndPrefixMetadata__Derivation__effect_pupperBound ;
     sysml:ownedRelatedElement expr:EndPrefixMetadata__Derivation__effect_pupperBound ;
@@ -844,7 +821,6 @@ elmt:EndPrefixMetadata__context
 elmt:EndPrefixMetadata__context_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__context_om" ;
-    sysml:owner elmt:EndPrefixMetadata ;
     sysml:memberElement elmt:EndPrefixMetadata__context ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__context ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__context ;
@@ -883,7 +859,6 @@ elmt:EndPrefixMetadata__context__req1
 elmt:EndPrefixMetadata__context__req1_om
     a sysml:FeatureMembership ;
     sysml:elementId "EndPrefixMetadata__context__req1_om" ;
-    sysml:owner elmt:EndPrefixMetadata__context ;
     sysml:memberElement elmt:EndPrefixMetadata__context__req1 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__context__req1 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__context__req1 ;
@@ -924,7 +899,6 @@ elmt:EndPrefixMetadata__context__req1_5f1
 elmt:EndPrefixMetadata__context__req1_5f1_om
     a sysml:FeatureMembership ;
     sysml:elementId "EndPrefixMetadata__context__req1_5f1_om" ;
-    sysml:owner elmt:EndPrefixMetadata__context ;
     sysml:memberElement elmt:EndPrefixMetadata__context__req1_5f1 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__context__req1_5f1 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__context__req1_5f1 ;
@@ -974,7 +948,6 @@ elmt:EndPrefixMetadata__context___402
 elmt:EndPrefixMetadata__context___402_om
     a sysml:FeatureMembership ;
     sysml:elementId "EndPrefixMetadata__context___402_om" ;
-    sysml:owner elmt:EndPrefixMetadata__context ;
     sysml:memberElement elmt:EndPrefixMetadata__context___402 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__context___402 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__context___402 ;
@@ -1011,7 +984,6 @@ elmt:EndPrefixMetadata__context___402___402
 elmt:EndPrefixMetadata__context___402___402_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__context___402___402_om" ;
-    sysml:owner elmt:EndPrefixMetadata__context___402 ;
     sysml:memberElement elmt:EndPrefixMetadata__context___402___402 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__context___402___402 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__context___402___402 ;
@@ -1056,7 +1028,6 @@ elmt:EndPrefixMetadata__context___402__r1
 elmt:EndPrefixMetadata__context___402__r1_om
     a sysml:FeatureMembership ;
     sysml:elementId "EndPrefixMetadata__context___402__r1_om" ;
-    sysml:owner elmt:EndPrefixMetadata__context___402 ;
     sysml:memberElement elmt:EndPrefixMetadata__context___402__r1 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__context___402__r1 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__context___402__r1 ;
@@ -1084,7 +1055,6 @@ expr:EndPrefixMetadata__context___402__r1_prs
     sysml:general elmt:EndPrefixMetadata__context__req1 ;
     sysml:target elmt:EndPrefixMetadata__context__req1 ;
     sysml:relatedElement elmt:EndPrefixMetadata__context___402__r1, elmt:EndPrefixMetadata__context__req1 ;
-    sysml:owner elmt:EndPrefixMetadata__context___402__r1 ;
     sysml:owningRelatedElement elmt:EndPrefixMetadata__context___402__r1 ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__context___402__r1\"},{\"@id\":\"EndPrefixMetadata__context__req1\"}]" .
 
@@ -1099,7 +1069,6 @@ expr:EndPrefixMetadata__context___402__r1_pmultiplicity
 expr:EndPrefixMetadata__context___402__r1_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__context___402__r1_pmultiplicity_om" ;
-    sysml:owner elmt:EndPrefixMetadata__context___402__r1 ;
     sysml:memberElement expr:EndPrefixMetadata__context___402__r1_pmultiplicity ;
     sysml:ownedMemberElement expr:EndPrefixMetadata__context___402__r1_pmultiplicity ;
     sysml:ownedRelatedElement expr:EndPrefixMetadata__context___402__r1_pmultiplicity ;
@@ -1144,7 +1113,6 @@ elmt:EndPrefixMetadata__context___402__r1_5f1
 elmt:EndPrefixMetadata__context___402__r1_5f1_om
     a sysml:FeatureMembership ;
     sysml:elementId "EndPrefixMetadata__context___402__r1_5f1_om" ;
-    sysml:owner elmt:EndPrefixMetadata__context___402 ;
     sysml:memberElement elmt:EndPrefixMetadata__context___402__r1_5f1 ;
     sysml:ownedMemberElement elmt:EndPrefixMetadata__context___402__r1_5f1 ;
     sysml:ownedRelatedElement elmt:EndPrefixMetadata__context___402__r1_5f1 ;
@@ -1172,7 +1140,6 @@ expr:EndPrefixMetadata__context___402__r1_5f1_prs
     sysml:general elmt:EndPrefixMetadata__context__req1_5f1 ;
     sysml:target elmt:EndPrefixMetadata__context__req1_5f1 ;
     sysml:relatedElement elmt:EndPrefixMetadata__context___402__r1_5f1, elmt:EndPrefixMetadata__context__req1_5f1 ;
-    sysml:owner elmt:EndPrefixMetadata__context___402__r1_5f1 ;
     sysml:owningRelatedElement elmt:EndPrefixMetadata__context___402__r1_5f1 ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__context___402__r1_5f1\"},{\"@id\":\"EndPrefixMetadata__context__req1_5f1\"}]" .
 
@@ -1187,7 +1154,6 @@ expr:EndPrefixMetadata__context___402__r1_5f1_pmultiplicity
 expr:EndPrefixMetadata__context___402__r1_5f1_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "EndPrefixMetadata__context___402__r1_5f1_pmultiplicity_om" ;
-    sysml:owner elmt:EndPrefixMetadata__context___402__r1_5f1 ;
     sysml:memberElement expr:EndPrefixMetadata__context___402__r1_5f1_pmultiplicity ;
     sysml:ownedMemberElement expr:EndPrefixMetadata__context___402__r1_5f1_pmultiplicity ;
     sysml:ownedRelatedElement expr:EndPrefixMetadata__context___402__r1_5f1_pmultiplicity ;
@@ -1209,7 +1175,6 @@ elmt:EndPrefixMetadata__Derivation___405_ft0
     sysml:type elmt:EndPrefixMetadata__derive ;
     sysml:general elmt:EndPrefixMetadata__derive ;
     sysml:target elmt:EndPrefixMetadata__derive ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation___405 ;
     sysml:relatedElement elmt:EndPrefixMetadata__Derivation___405, elmt:EndPrefixMetadata__derive ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__Derivation___405\"},{\"@id\":\"EndPrefixMetadata__derive\"}]" .
 
@@ -1224,7 +1189,6 @@ elmt:EndPrefixMetadata__Derivation__r1_ft0
     sysml:type elmt:EndPrefixMetadata__Req1 ;
     sysml:general elmt:EndPrefixMetadata__Req1 ;
     sysml:target elmt:EndPrefixMetadata__Req1 ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1 ;
     sysml:relatedElement elmt:EndPrefixMetadata__Derivation__r1, elmt:EndPrefixMetadata__Req1 ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__Derivation__r1\"},{\"@id\":\"EndPrefixMetadata__Req1\"}]" .
 
@@ -1239,7 +1203,6 @@ elmt:EndPrefixMetadata__Derivation__r1___400_ft0
     sysml:type elmt:EndPrefixMetadata__original ;
     sysml:general elmt:EndPrefixMetadata__original ;
     sysml:target elmt:EndPrefixMetadata__original ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1___400 ;
     sysml:relatedElement elmt:EndPrefixMetadata__Derivation__r1___400, elmt:EndPrefixMetadata__original ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__Derivation__r1___400\"},{\"@id\":\"EndPrefixMetadata__original\"}]" .
 
@@ -1254,7 +1217,6 @@ elmt:EndPrefixMetadata__Derivation__r1_5f1_ft0
     sysml:type elmt:EndPrefixMetadata__Req1_5f1 ;
     sysml:general elmt:EndPrefixMetadata__Req1_5f1 ;
     sysml:target elmt:EndPrefixMetadata__Req1_5f1 ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1_5f1 ;
     sysml:relatedElement elmt:EndPrefixMetadata__Derivation__r1_5f1, elmt:EndPrefixMetadata__Req1_5f1 ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__Derivation__r1_5f1\"},{\"@id\":\"EndPrefixMetadata__Req1_5f1\"}]" .
 
@@ -1269,7 +1231,6 @@ elmt:EndPrefixMetadata__Derivation__r1_5f1___400_ft0
     sysml:type elmt:EndPrefixMetadata__derive ;
     sysml:general elmt:EndPrefixMetadata__derive ;
     sysml:target elmt:EndPrefixMetadata__derive ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1_5f1___400 ;
     sysml:relatedElement elmt:EndPrefixMetadata__Derivation__r1_5f1___400, elmt:EndPrefixMetadata__derive ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__Derivation__r1_5f1___400\"},{\"@id\":\"EndPrefixMetadata__derive\"}]" .
 
@@ -1284,7 +1245,6 @@ elmt:EndPrefixMetadata__Derivation__r1_5f2_ft0
     sysml:type elmt:EndPrefixMetadata__Req1_5f1 ;
     sysml:general elmt:EndPrefixMetadata__Req1_5f1 ;
     sysml:target elmt:EndPrefixMetadata__Req1_5f1 ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1_5f2 ;
     sysml:relatedElement elmt:EndPrefixMetadata__Derivation__r1_5f2, elmt:EndPrefixMetadata__Req1_5f1 ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__Derivation__r1_5f2\"},{\"@id\":\"EndPrefixMetadata__Req1_5f1\"}]" .
 
@@ -1299,7 +1259,6 @@ elmt:EndPrefixMetadata__Derivation__r1_5f2___400_ft0
     sysml:type elmt:EndPrefixMetadata__derive ;
     sysml:general elmt:EndPrefixMetadata__derive ;
     sysml:target elmt:EndPrefixMetadata__derive ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__r1_5f2___400 ;
     sysml:relatedElement elmt:EndPrefixMetadata__Derivation__r1_5f2___400, elmt:EndPrefixMetadata__derive ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__Derivation__r1_5f2___400\"},{\"@id\":\"EndPrefixMetadata__derive\"}]" .
 
@@ -1314,7 +1273,6 @@ elmt:EndPrefixMetadata__Derivation__cause_ft0
     sysml:type elmt:EndPrefixMetadata__Req1 ;
     sysml:general elmt:EndPrefixMetadata__Req1 ;
     sysml:target elmt:EndPrefixMetadata__Req1 ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__cause ;
     sysml:relatedElement elmt:EndPrefixMetadata__Derivation__cause, elmt:EndPrefixMetadata__Req1 ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__Derivation__cause\"},{\"@id\":\"EndPrefixMetadata__Req1\"}]" .
 
@@ -1329,7 +1287,6 @@ elmt:EndPrefixMetadata__Derivation__effect_ft0
     sysml:type elmt:EndPrefixMetadata__Req1_5f1 ;
     sysml:general elmt:EndPrefixMetadata__Req1_5f1 ;
     sysml:target elmt:EndPrefixMetadata__Req1_5f1 ;
-    sysml:owner elmt:EndPrefixMetadata__Derivation__effect ;
     sysml:relatedElement elmt:EndPrefixMetadata__Derivation__effect, elmt:EndPrefixMetadata__Req1_5f1 ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__Derivation__effect\"},{\"@id\":\"EndPrefixMetadata__Req1_5f1\"}]" .
 
@@ -1344,7 +1301,6 @@ elmt:EndPrefixMetadata__context__req1_ft0
     sysml:type elmt:EndPrefixMetadata__Req1 ;
     sysml:general elmt:EndPrefixMetadata__Req1 ;
     sysml:target elmt:EndPrefixMetadata__Req1 ;
-    sysml:owner elmt:EndPrefixMetadata__context__req1 ;
     sysml:relatedElement elmt:EndPrefixMetadata__context__req1, elmt:EndPrefixMetadata__Req1 ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__context__req1\"},{\"@id\":\"EndPrefixMetadata__Req1\"}]" .
 
@@ -1359,7 +1315,6 @@ elmt:EndPrefixMetadata__context__req1_5f1_ft0
     sysml:type elmt:EndPrefixMetadata__Req1_5f1 ;
     sysml:general elmt:EndPrefixMetadata__Req1_5f1 ;
     sysml:target elmt:EndPrefixMetadata__Req1_5f1 ;
-    sysml:owner elmt:EndPrefixMetadata__context__req1_5f1 ;
     sysml:relatedElement elmt:EndPrefixMetadata__context__req1_5f1, elmt:EndPrefixMetadata__Req1_5f1 ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__context__req1_5f1\"},{\"@id\":\"EndPrefixMetadata__Req1_5f1\"}]" .
 
@@ -1374,7 +1329,6 @@ elmt:EndPrefixMetadata__context___402_ft0
     sysml:type elmt:EndPrefixMetadata__Derivation ;
     sysml:general elmt:EndPrefixMetadata__Derivation ;
     sysml:target elmt:EndPrefixMetadata__Derivation ;
-    sysml:owner elmt:EndPrefixMetadata__context___402 ;
     sysml:relatedElement elmt:EndPrefixMetadata__context___402, elmt:EndPrefixMetadata__Derivation ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__context___402\"},{\"@id\":\"EndPrefixMetadata__Derivation\"}]" .
 
@@ -1389,7 +1343,6 @@ elmt:EndPrefixMetadata__context___402___402_ft0
     sysml:type elmt:EndPrefixMetadata__derive ;
     sysml:general elmt:EndPrefixMetadata__derive ;
     sysml:target elmt:EndPrefixMetadata__derive ;
-    sysml:owner elmt:EndPrefixMetadata__context___402___402 ;
     sysml:relatedElement elmt:EndPrefixMetadata__context___402___402, elmt:EndPrefixMetadata__derive ;
     json:relatedElement "[{\"@id\":\"EndPrefixMetadata__context___402___402\"},{\"@id\":\"EndPrefixMetadata__derive\"}]" .
 

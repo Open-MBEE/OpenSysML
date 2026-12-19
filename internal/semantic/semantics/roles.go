@@ -133,7 +133,7 @@ func (m *Model) libraryRoleRedefinition(sym *symbols.Symbol, fqn string) []*symb
 		return nil
 	}
 	explicit := m.explicitRedefinitions(sym)
-	for _, lib := range m.resolver.Index().LookupQualified(fqn) {
+	for _, lib := range m.resolver.Index().LookupLibrary(fqn) {
 		if lib != nil && lib != sym && !explicit[lib] {
 			return []*symbols.Symbol{lib}
 		}

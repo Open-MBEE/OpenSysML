@@ -65,6 +65,7 @@ func wantLevelHigh(t *testing.T, what string, pv *pb.Value) {
 // enumeration that specializes Integer leaves the API as the literal it is, the
 // scalar it equals alongside, whether named, held by a feature or cast to.
 func TestScalarValuedEnumLiteralCrossesAsLiteral(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	for _, expr := range []string{"Level::high", "3 as Level", "Rover::named", "Rover::cast"} {
 		wantLevelHigh(t, expr, evaluateValued(t, srv, expr))
@@ -86,6 +87,7 @@ func TestScalarValuedEnumLiteralCrossesAsLiteral(t *testing.T) {
 // TestScalarValuedEnumLiteralInstanceFeature verifies the literal reaches a
 // client as a feature value of an instantiated object too.
 func TestScalarValuedEnumLiteralInstanceFeature(t *testing.T) {
+	t.Parallel()
 	resp := instantiate(t, valuedEnumModel, "valued-enum-instance", "D::Rover")
 	for _, name := range []string{"named", "cast"} {
 		fv := resp.Instance.FeatureValues[name]
@@ -100,6 +102,7 @@ func TestScalarValuedEnumLiteralInstanceFeature(t *testing.T) {
 // same literal computing as the same scalar, from the model when a runtime is at
 // hand and from the wire's value when none is.
 func TestScalarValuedEnumLiteralRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parseResp, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
 		Source: &pb.ParseFileRequest_Content{Content: valuedEnumModel},

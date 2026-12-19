@@ -220,7 +220,9 @@ func (ctx *Context) addOnReferences(op ast.OperatorKind, left, right *Quantity) 
 	}
 	switch {
 	case !lpoint && !rpoint:
-		return quantityResult(semantics.AddQuantities(op, *left, *right, ctx.maxIntegerBits))
+		sum, err := semantics.AddQuantities(op, *left, *right, ctx.maxIntegerBits)
+		sum.Computed = true
+		return quantityResult(sum, err)
 	case lpoint && rpoint:
 		if op == ast.OpAdd && !ctx.isIntervalScale(lscale) {
 			return Value{}, ctx.notIntervalError(operatorText(op), lscale)
@@ -276,7 +278,9 @@ func (ctx *Context) subtractPoints(left *Quantity, lscale *CoordinateFrame, righ
 	if err != nil {
 		return Value{}, err
 	}
-	return quantityResult(semantics.InUnit(num, lscale.Scale.Unit))
+	difference, err := semantics.InUnit(num, lscale.Scale.Unit)
+	difference.Computed = true
+	return quantityResult(difference, err)
 }
 
 // alignForComparison carries right onto left's reference so their magnitudes compare;

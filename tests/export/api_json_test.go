@@ -256,6 +256,7 @@ func firstDifferentByte(got, want []byte) int {
 }
 
 func TestAPIJSONWritersNeverEmitNameReferences(t *testing.T) {
+	t.Parallel()
 	paths, examplesRoot := apiJSONQualifiedNamePaths(t)
 	conversions := corpusConversions(t)
 	filesWithMappingValues := 0
@@ -481,6 +482,7 @@ func assertAPIJSONUnresolvedValuesOmitted(
 }
 
 func TestAPIJSONUnresolvedSingleObjectPropertyUsesOntologyLowerBound(t *testing.T) {
+	t.Parallel()
 	type testCase struct {
 		subject   rdf.Term
 		metaclass string
@@ -620,6 +622,7 @@ func TestAPIJSONUnresolvedSingleObjectPropertyUsesOntologyLowerBound(t *testing.
 }
 
 func TestAPIJSONMappingValuesRestoreExactObjectsAndStripToIRI(t *testing.T) {
+	t.Parallel()
 	subject := rdf.ElementIRIForID("feature-typing")
 	iriSubject := rdf.ElementIRIForID("feature-typing-iri")
 	real := rdf.ElementIRIForID("14c0aa22-5489-59b5-b438-ded26e83ba31")
@@ -726,6 +729,7 @@ func TestAPIJSONMappingValuesRestoreExactObjectsAndStripToIRI(t *testing.T) {
 }
 
 func TestAPIJSONMappingValuesRestoreNumericRange(t *testing.T) {
+	t.Parallel()
 	document := []byte(`[{
 		"@type": "LiteralRational",
 		"@id": "literal-rational",
@@ -832,6 +836,7 @@ func apiJSONElement(t *testing.T, elements []map[string]json.RawMessage, id stri
 // The interop model's element objects carry the shape the API serves: keywords,
 // scalar properties, {"@id": …} references and arrays for collections.
 func TestAPIJSONShapeOnTheInteropModel(t *testing.T) {
+	t.Parallel()
 	elements := apiJSONDocument(t)
 	pkg := apiJSONElement(t, elements, "Interop")
 	var typ string
@@ -886,6 +891,7 @@ func TestAPIJSONShapeOnTheInteropModel(t *testing.T) {
 
 // The reader reports malformed documents and objects that are not elements.
 func TestReadAPIJSONRejectsNonElements(t *testing.T) {
+	t.Parallel()
 	for name, data := range map[string]string{
 		"malformed":                        `{`,
 		"top-level string":                 `"hello"`,
@@ -929,6 +935,7 @@ func TestReadAPIJSONRejectsNonElements(t *testing.T) {
 
 // Each JSON value form lands as the triple the mapping states it as.
 func TestReadAPIJSONValueForms(t *testing.T) {
+	t.Parallel()
 	document := `[{
 		"@type": "Package", "@id": "P",
 		"integer": 42, "decimal": 0.0, "double": 1.5e3, "tenth": 1e-1, "flag": true,
@@ -984,6 +991,7 @@ func TestReadAPIJSONValueForms(t *testing.T) {
 // A scoped @id writes a scoped element IRI, which does not collide with the
 // bare id it spells.
 func TestReadAPIJSONScopedAndSingle(t *testing.T) {
+	t.Parallel()
 	graph, err := export.ReadAPIJSON([]byte(`[{"@type": "Package", "@id": "org.proj:X"}, {"@type": "PartUsage", "@id": "X"}]`))
 	if err != nil {
 		t.Fatalf("ReadAPIJSON: %v", err)
@@ -1002,6 +1010,7 @@ func TestReadAPIJSONScopedAndSingle(t *testing.T) {
 // one the mapping mints under a declaration or its parent is an expr: node; a
 // membership follows the node it owns, and every other shape is an element.
 func TestReadAPIJSONExpressionClassification(t *testing.T) {
+	t.Parallel()
 	document := `[
 		{"@type": "OwningMembership", "@id": "X_pvalue_pa0_om", "memberElement": {"@id": "X_pvalue_pa0"}},
 		{"@type": "LiteralInteger", "@id": "X_pvalue_pa0", "value": 3},
@@ -1051,6 +1060,7 @@ func TestReadAPIJSONExpressionClassification(t *testing.T) {
 // A real's JSON spelling is its XSD lexical, respelled only where JSON cannot
 // carry it; the exponent letter is kept so the Turtle round trip does not move.
 func TestWriteAPIJSONRealLexicals(t *testing.T) {
+	t.Parallel()
 	subject := rdf.ElementIRIForID("X")
 	for _, test := range []struct {
 		lexical  string
@@ -1082,6 +1092,7 @@ func TestWriteAPIJSONRealLexicals(t *testing.T) {
 
 // The writer refuses what the element form cannot say rather than dropping it.
 func TestWriteAPIJSONRefuses(t *testing.T) {
+	t.Parallel()
 	element := rdf.ElementIRIForID("X")
 	typed := func(objects ...rdf.Term) *rdf.Graph {
 		g := rdf.NewGraph()
@@ -1106,7 +1117,11 @@ func TestWriteAPIJSONRefuses(t *testing.T) {
 		},
 		"language tag": func() *rdf.Graph {
 			g := typed(rdf.SysMLTerm("Package"))
-			g.Add(element, rdf.SysMLTerm("declaredName"), rdf.LangString("x", "en"))
+			tagged, err := rdf.LangString("x", "en")
+			if err != nil {
+				t.Fatal(err)
+			}
+			g.Add(element, rdf.SysMLTerm("declaredName"), tagged)
 			return g
 		},
 		"foreign subject": func() *rdf.Graph {
@@ -1168,6 +1183,7 @@ func TestWriteAPIJSONRefuses(t *testing.T) {
 // member — the shape the API serves and other readers require — while a
 // single-valued property stays an object.
 func TestWriteAPIJSONManyIsAlwaysAnArray(t *testing.T) {
+	t.Parallel()
 	text := []byte("package P { part def V; }")
 	graph, err := convert.SysMLToRDF("p.sysml", text)
 	if err != nil {
@@ -1207,6 +1223,7 @@ func TestWriteAPIJSONManyIsAlwaysAnArray(t *testing.T) {
 // A one-member array states the triple without a json: annotation — the same
 // graph the Turtle form reads, where the annotation marks two members or more.
 func TestReadAPIJSONOneMemberArray(t *testing.T) {
+	t.Parallel()
 	graph, err := export.ReadAPIJSON([]byte(`[{"@type": "Package", "@id": "P", "ownedMember": [{"@id": "Q"}]}]`))
 	if err != nil {
 		t.Fatalf("ReadAPIJSON: %v", err)
@@ -1224,6 +1241,7 @@ func TestReadAPIJSONOneMemberArray(t *testing.T) {
 // the element form as through Turtle — neither direction invents or drops a
 // statement.
 func TestAPIJSONRoundTripSingleMemberCollections(t *testing.T) {
+	t.Parallel()
 	text := []byte("package P {\n\tpart def V;\n\tpart car : V;\n}")
 	graph, err := convert.SysMLToRDF("p.sysml", text)
 	if err != nil {
@@ -1245,6 +1263,7 @@ func TestAPIJSONRoundTripSingleMemberCollections(t *testing.T) {
 
 // A chain with an unresolved member is omitted and reports typed reasons.
 func TestAPIJSONAnnotationMembers(t *testing.T) {
+	t.Parallel()
 	graph, err := convert.SysMLToRDF("p.sysml", []byte("package P { part def V; }"))
 	if err != nil {
 		t.Fatalf("SysMLToRDF: %v", err)
@@ -1324,6 +1343,7 @@ func TestAPIJSONAnnotationMembers(t *testing.T) {
 // the shape `succession first x then done;` writes — not a Membership the end
 // would reference, which ReferenceSubsetting cannot target.
 func TestAPIJSONThenDoneTargetsLibraryDone(t *testing.T) {
+	t.Parallel()
 	graph, err := convert.SysMLToRDF("p.sysml", []byte(
 		"package P { action def Step; action def A { first start; then action a : Step; then done; } }"))
 	if err != nil {

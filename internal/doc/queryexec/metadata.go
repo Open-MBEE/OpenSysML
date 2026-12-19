@@ -53,6 +53,41 @@ func (e *executor) annotationFeatureValues(sym *symbols.Symbol, declaring, featu
 	return result, present, nil
 }
 
+// annotationValues reports bound values as `<metadata>::<feature>=<value>`
+// strings, ordered by annotation site and then by binding.
+func (e *executor) annotationValues(sym *symbols.Symbol) ([]Value, bool, error) {
+	if sym == nil {
+		return nil, false, nil
+	}
+	origin := ElementValue(sym).Origin()
+	var out []Value
+	emit := func(typeFQN string, bounds []symbols.AnnotationValueFacts) {
+		for _, bound := range bounds {
+			if !bound.Bound {
+				continue
+			}
+			for _, value := range bound.Values {
+				converted, ok := e.filterValue(value, sym)
+				if !ok {
+					// A bulk read reports the bindings it can read; one binding
+					// the model cannot evaluate must not fail every row.
+					continue
+				}
+				text, ok := e.context.PropertyText(converted)
+				if !ok {
+					continue
+				}
+				out = append(out, valueAt(StringValue(typeFQN+"::"+bound.Feature+"="+text), origin))
+			}
+		}
+	}
+	for _, site := range e.context.Model.AnnotationValueSitesOf(sym) {
+		emit(site.TypeFQN, site.Values)
+		emit(site.TypeFQN, site.Nested)
+	}
+	return out, len(out) > 0, nil
+}
+
 // metadataConforms reports whether the metadata type named actual is the one
 // named declaring, or specializes it.
 func (e *executor) metadataConforms(actual, declaring string) bool {

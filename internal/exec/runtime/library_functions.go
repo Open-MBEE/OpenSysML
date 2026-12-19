@@ -127,7 +127,7 @@ func init() {
 	registerUnevaluableDeclarations()
 
 	// OpenSysMLMathFunctions is the non-normative OpenSysML extension library
-	// (internal/workspace/libs/stdlib/OpenSysML Libraries/OpenSysMLMathFunctions.kerml),
+	// (OpenSysML Libraries/OpenSysMLMathFunctions.kerml),
 	// which declares the exponential, logarithmic and two-argument arctangent
 	// functions, the ceiling and the Integer quotient the OMG Kernel Function Library omits.
 	registerLibraryFunction("OpenSysMLMathFunctions::exp", []string{"x"}, realUnary(math.Exp))
@@ -562,7 +562,7 @@ func (ctx *Context) librarySymbol(fqn string) *symbols.Symbol {
 		return sym
 	}
 	var found *symbols.Symbol
-	for _, sym := range ctx.model.resolver.Index().LookupQualified(fqn) {
+	for _, sym := range ctx.model.resolver.Index().LookupLibrary(fqn) {
 		if ctx.libraryDeclared(sym) {
 			found = sym
 			break

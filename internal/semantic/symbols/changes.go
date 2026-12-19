@@ -231,6 +231,22 @@ type ReadRecorder interface {
 	ReadSegment(name string)
 }
 
+// An IdleReadRecorder is a ReadRecorder that can tell it keeps nothing of what
+// it is told now, as a resolver does between the analyses it records for.
+type IdleReadRecorder interface {
+	ReadRecorder
+	Idle() bool
+}
+
+// readsKept reports whether a recorder keeps what the index reads now.
+func (idx *Index) readsKept() bool {
+	if idx.reads == nil {
+		return false
+	}
+	idle, ok := idx.reads.(IdleReadRecorder)
+	return !ok || !idle.Idle()
+}
+
 // SetReadRecorder installs the recorder the index's reads report to, or none.
 func (idx *Index) SetReadRecorder(r ReadRecorder) {
 	idx.reads = r
@@ -247,12 +263,18 @@ func (idx *Index) Recording(r ReadRecorder) *Index {
 }
 
 func (idx *Index) readName(fqn string) {
+	if idx.looking != nil {
+		idx.looking.names[fqn] = true
+	}
 	if idx.reads != nil {
 		idx.reads.ReadName(fqn)
 	}
 }
 
 func (idx *Index) readNamespace(fqn string) {
+	if idx.looking != nil {
+		idx.looking.namespaces[fqn] = true
+	}
 	if idx.reads != nil {
 		idx.reads.ReadNamespace(fqn)
 	}
@@ -265,13 +287,37 @@ func (idx *Index) readDocument(name string) {
 }
 
 func (idx *Index) readAllNames() {
+	if idx.looking != nil {
+		idx.looking.all = true
+	}
 	if idx.reads != nil {
 		idx.reads.ReadAllNames()
 	}
 }
 
 func (idx *Index) readSegment(name string) {
+	if idx.looking != nil {
+		idx.looking.segments[name] = true
+	}
 	if idx.reads != nil {
 		idx.reads.ReadSegment(name)
 	}
+}
+
+// lookReads is what the target lookups of one reading read of the index: a write
+// to none of it leaves what the reading keeps standing.
+type lookReads struct {
+	names, namespaces, segments map[string]bool
+	all                         bool
+}
+
+func newLookReads() *lookReads {
+	return &lookReads{names: map[string]bool{}, namespaces: map[string]bool{}, segments: map[string]bool{}}
+}
+
+// read reports whether the name registered under fqn was read: by itself, with the
+// members of its namespace, or among the names ending in its last segment.
+func (r *lookReads) read(fqn string) bool {
+	parent, last := splitFQN(fqn)
+	return r.all || r.names[fqn] || r.namespaces[parent] || r.segments[last]
 }

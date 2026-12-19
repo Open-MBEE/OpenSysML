@@ -47,6 +47,7 @@ func definitionOf(t *testing.T, s *Server, name, src, needle string) []protocol.
 // Go-to-definition on an overloaded call lands on the overload its argument
 // selects, not the first declaration of the name.
 func TestDefinitionFollowsSelectedOverload(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/overload_nav.sysml").FsPath()
@@ -85,6 +86,7 @@ func TestDefinitionFollowsSelectedOverload(t *testing.T) {
 // Find-references from an overload's declaration reports only the calls that
 // select it.
 func TestReferencesDistinguishOverloads(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/overload_refs.sysml").FsPath()
@@ -114,6 +116,7 @@ func TestReferencesDistinguishOverloads(t *testing.T) {
 // Go-to-definition on an imported library call opens the bundled declaration the checker
 // and runtime bind it to; unimported, the call resolves to nothing.
 func TestDefinitionReachesImportedLibraryFunction(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/unimported_nav.sysml").FsPath()
@@ -144,6 +147,7 @@ func TestDefinitionReachesImportedLibraryFunction(t *testing.T) {
 // Go-to-definition through a qualifier that both inherits and imports the name
 // opens the inherited declaration, which hides the import, for a call and a plain reference.
 func TestDefinitionQualifiedInheritedHidesImported(t *testing.T) {
+	t.Parallel()
 	const src = `package P {
 	private import ScalarValues::*;
 	package Lib { calc def pick { in x : Integer; return : Integer = 1; } }
