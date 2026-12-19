@@ -71,9 +71,8 @@ func testNestedWriteOfTheOwnerFeatureOnNoObject(t *testing.T) {
 	}
 }
 
-// testWriteAfterAnUnboundPerformedOutputOnNoObject: the output left unforwarded is not
-// held under the feature's name either, so an assignment after the perform still
-// names the owning part's feature, in a state behavior and in an action alike.
+// testWriteAfterAnUnboundPerformedOutputOnNoObject: no body holds the unforwarded output
+// under the feature's name, so a later assignment still names the owning part's feature.
 func testWriteAfterAnUnboundPerformedOutputOnNoObject(t *testing.T) {
 	err := runDetachedTankModes(t,
 		`state modes { entry; then filling; state filling { entry action { action a { perform action measure : Measure; assign level := 9; } } } }`)
