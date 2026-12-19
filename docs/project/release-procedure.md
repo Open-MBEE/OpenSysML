@@ -99,7 +99,7 @@ $ sysml docs/project/release-procedure/procedure.sysml docs/project/release-proc
 | `startsNoCIRun` | five runs were started on the pull request: three by its close and reopen (`pr.yml` run 13561, `validate-action.yml` run 1431 and a `pip-cache.yml` run) and two re-runs (attempt 2 of `pr.yml` run 13560, the `develop`-base run, and attempt 2 of run 13561, which failed `.NET client tests` on three hosts). GitHub names the app that started them, not the session |
 
 `checksGreen` is undecided on this head: the pull request's run on it was cancelled within a minute,
-so no check was read. On `8440743766` 67 passed and none failed; on `a8a1082f4d` four failed,
+so no check was read; its `Build and test` roll-up shows failed, from the cancel. On `8440743766` 67 passed and none failed; on `a8a1082f4d` four failed,
 `.NET client tests` on Linux, macOS and Windows and the `Build and test` roll-up. CircleCI's
 `release` workflow has no .NET job, so the green rehearsal could not have shown it.
 

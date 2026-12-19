@@ -40,8 +40,7 @@ package Release0140 {
 			// Opened against develop; re-pointed to main at 04:53:17Z on 2026-12-19.
 			attribute :>> baseAtOpen = "develop";
 			attribute :>> openedAsDraft = false;
-			// `checksFailed` is not valued: pr.yml run 13582 (50495932557) on this head was
-			// cancelled within a minute. At 8440743766 67 passed; at a8a1082f4d four failed.
+			doc /* `checksFailed` is not valued. pr.yml run 13582 (50495932557) on this head was cancelled within a minute: every job is cancelled, and GitHub shows the `Build and test` roll-up failed for it, from the cancel. At 8440743766 67 checks passed and none failed; at a8a1082f4d four failed. */
 			// An action output with no binding aborts a state run: raised by the
 			// review after the green rehearsal and fixed by #3213, merged as this head.
 			attribute :>> reviewFindingsOpen = 0;
