@@ -285,10 +285,15 @@ func (h *actionStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 		if env.assign(h.exec.ctx, name, outputs[name]) {
 			continue
 		}
-		if written, err := h.exec.returnEnclosing(h.perf, name, outputs[name], h.exec.owner.assignAround); written || err != nil {
+		if written, err := h.exec.returnEnclosing(h.perf, name, outputs[name], h.exec.owner.forwardAround); written || err != nil {
 			if err != nil {
 				return fmt.Errorf("%s: %w", h.describe(), err)
 			}
+			continue
+		}
+		// With no performing object a name of its type's feature still denotes that
+		// feature, so the body does not hold the output under it.
+		if h.exec.self == nil && h.exec.ctx.needsPerformerFor(s.Scope, name) != nil {
 			continue
 		}
 		env.data.setBody(h.exec.ctx, name, outputs[name])

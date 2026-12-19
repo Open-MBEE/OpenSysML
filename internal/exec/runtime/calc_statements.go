@@ -478,6 +478,11 @@ func (h *calcStmtHost) assignAround(name string, value Value) (bool, error) {
 	return false, nil
 }
 
+// forwardAround writes a forwarded output as assignAround does: a case asks no performer.
+func (h *calcStmtHost) forwardAround(name string, value Value) (bool, error) {
+	return h.assignAround(name, value)
+}
+
 // returnAround writes a returned output as assignAround does: a case has no caller to keep it for.
 func (h *calcStmtHost) returnAround(name string, value Value) (bool, error) {
 	if h.declaredOutput(name) || h.env.data.has(name) {

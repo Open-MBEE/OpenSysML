@@ -1748,6 +1748,11 @@ func (e *ActionExecutor) materializeOccurrence() (*Instance, error) {
 	return inst, e.holdNodeOccurrences(e.root)
 }
 
+// forwardAround holds nothing either.
+func (e *ActionExecutor) forwardAround(string, Value) (bool, error) {
+	return false, nil
+}
+
 // returnAround holds nothing either.
 func (e *ActionExecutor) returnAround(string, Value) (bool, error) {
 	return false, nil
