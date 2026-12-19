@@ -59,6 +59,7 @@ var (
 	makefileExplore    = regexp.MustCompile(`(?m)^RACE_RUNTIME_EXPLORATION := (.+)$`)
 	circleExplore      = regexp.MustCompile(`(?m)^\s*exploration='([^']+)'$`)
 	circleGRPCLibrary  = regexp.MustCompile(`(?m)^\s*grpclibrary='([^']+)'$`)
+	circleRobustness   = regexp.MustCompile(`(?m)^\s*robustness='([^']+)'$`)
 	workflowShards     = regexp.MustCompile(`go_shards=\[([^\]]+)\]`)
 	workflowQuoted     = regexp.MustCompile(`"([^"]+)"`)
 	workflowQuickGroup = regexp.MustCompile(`\s+`)
@@ -332,6 +333,31 @@ func TestGRPCLibrarySweepRunsOnItsOwnNode(t *testing.T) {
 	} {
 		if strings.Count(config, want) != 1 {
 			t.Errorf(".circleci/config.yml: expected one line %q", want)
+		}
+	}
+}
+
+// TestRuntimeRaceNodeBoundsItsMemory: CircleCI gives every go-race-test process a soft heap ceiling under its class's
+// 8 GB and runs the runtime shard as two processes, the robustness suite then the rest, split by the pattern coverage splits it by.
+func TestRuntimeRaceNodeBoundsItsMemory(t *testing.T) {
+	config := readRepoFile(t, ".circleci/config.yml")
+	robustness := firstSubmatch(t, regexp.MustCompile(`(?m)^COVERAGE_RUNTIME_ROBUSTNESS := (.+)$`), readRepoFile(t, "Makefile"), "Makefile COVERAGE_RUNTIME_ROBUSTNESS")
+	if circle := firstSubmatch(t, circleRobustness, config, ".circleci/config.yml robustness="); circle != robustness {
+		t.Errorf(".circleci/config.yml robustness pattern %q, Makefile COVERAGE_RUNTIME_ROBUSTNESS %q", circle, robustness)
+	}
+	_, job, found := strings.Cut(config, "\n  go-race-test:\n")
+	if job, _, _ = strings.Cut(job, "\n  go-race-sweep:\n"); !found {
+		t.Fatal(".circleci/config.yml: no go-race-test job")
+	}
+	for _, want := range []string{
+		"\n            GOMEMLIMIT: 6GiB\n",
+		"\n              runtime)\n" +
+			`                go test -json -race -pgo=off -timeout 30m -run "$robustness" $pkgs | stream` + "\n" +
+			`                go test -json -race -pgo=off -timeout 30m -skip "$corpus|$robustness" $pkgs | stream` + "\n" +
+			"                ;;\n",
+	} {
+		if strings.Count(job, want) != 1 {
+			t.Errorf(".circleci/config.yml go-race-test: expected once %q", want)
 		}
 	}
 }
