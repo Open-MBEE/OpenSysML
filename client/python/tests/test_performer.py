@@ -212,6 +212,12 @@ package Road {
             then action read { assign rated := speed * 2; assign logged := speed + 1; }
             then done;
         }
+        action glance {
+            out glanced : Integer;
+            first start;
+            then action read assign glanced := speed * 2;
+            then done;
+        }
     }
     part slowCar : Car { attribute :>> speed = 2; }
     part fastCar : Car { attribute :>> speed = 9; }
@@ -290,9 +296,16 @@ class TestPerformerAgainstTheService:
 
     def test_an_action_run_alone_reports_no_performer(self):
         road = self.conn.load_from_content(ROAD_MODEL)
-        outputs = road.execute_action("Road::Car::rate")
+        outputs = road.execute_action("Road::Car::glance")
+        assert outputs["glanced"] == [0]  # no car: speed is the default a Vehicle declares
         assert outputs.performer == {}
         assert not [name for name in outputs if name.startswith("this.")]
+
+    def test_an_action_writing_its_owners_feature_is_refused_alone(self):
+        """``rate`` assigns a car's ``logged``, and a run on behalf of no object has no car to write to."""
+        road = self.conn.load_from_content(ROAD_MODEL)
+        with pytest.raises(ExecutionError, match="needs an object of Road::Vehicle"):
+            road.execute_action("Road::Car::rate")
 
     def test_an_explored_outcome_reports_the_performer_as_the_run_does(self):
         road = self.conn.load_from_content(ROAD_MODEL)
