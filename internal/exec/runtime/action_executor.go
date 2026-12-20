@@ -3044,15 +3044,14 @@ func (e *ActionExecutor) leaveExecutionNode(tokenIdx int, frame *actionFrame, no
 func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 	token := &e.tokens[tokenIdx]
 	at := token.Location.ID
-	usage, ok := token.Node().(*ast.Usage)
-	if !ok {
+	graph := e.graphOf(token.frame)
+	if graph.FormOf(at) != lower.FormUsage {
 		return fmt.Errorf("expected Usage, got %T", token.Node())
 	}
 
 	// An accept node waits for a message of its parameter's type. Until one
 	// arrives the token parks here: the action is suspended, not failed, and
 	// the next step retries the match.
-	graph := e.graphOf(token.frame)
 	count, err := e.stepMultiplicity(graph, at)
 	if err != nil {
 		return err
@@ -3094,9 +3093,9 @@ func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 	// A node owning no flow, performing no action, is done in this step: a case
 	// runs to completion, a body runs its statements, and the token goes on.
 	work := &usageWork{exec: e, token: token.ID, perf: perf}
-	if isCaseStep(usage) {
+	if graph.CaseNode(at) {
 		work.isCase = true
-	} else if inv, ok := nodeInvocation(graph, perf, usage); ok {
+	} else if inv, ok := nodeInvocation(perf); ok {
 		work.inv, work.performs = inv, true
 	}
 	return e.runBody(tokenIdx, work)

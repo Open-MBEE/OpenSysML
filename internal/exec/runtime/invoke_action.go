@@ -123,14 +123,14 @@ func mergedTypedInvocationAt(graph *lower.ActionGraph, id program.NodeID) (actio
 
 // nodeInvocation is the action a node's performance invokes: the one it names, or
 // the step it performs as itself (performedStep) in place of its merged body.
-func nodeInvocation(graph *lower.ActionGraph, perf *actionFrame, usage *ast.Usage) (actionInvocation, bool) {
-	if inv, ok := nestedInvocationInGraph(graph, usage); ok {
+func nodeInvocation(perf *actionFrame) (actionInvocation, bool) {
+	if inv, ok := nestedInvocationInGraph(perf.at.Graph, perf.decl().(*ast.Usage)); ok {
 		return inv, true
 	}
 	if perf.step == nil {
 		return actionInvocation{}, false
 	}
-	return mergedTypedSubflowInvocation(graph, usage)
+	return mergedTypedInvocationAt(perf.at.Graph, perf.at.ID)
 }
 
 // performedStep is the usage a merged typed node performs as the action it is, as

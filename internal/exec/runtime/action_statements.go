@@ -350,7 +350,7 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 	// One ended while the body was paused (endPerformed) has only the node to complete.
 	var ended *terminated
 	if !f.ended {
-		if err := e.performNodeBody(f, graph, node); err != nil {
+		if err := e.performNodeBody(f); err != nil {
 			err = e.terminatedUsage(f.perf, graph, err)
 			if ended = unwound(err); ended == nil {
 				return flowNext, e.ctx.pausing(f, err)
@@ -530,13 +530,13 @@ const (
 
 // performNodeBody performs the case the node is or the action it performs, then
 // the flow it owns or the statements of its body.
-func (e *performances) performNodeBody(f *performFrame, graph *lower.ActionGraph, node *ast.Usage) error {
+func (e *performances) performNodeBody(f *performFrame) error {
 	perf := f.perf
-	if isCaseStep(node) {
+	if perf.at.Graph.CaseNode(perf.at.ID) {
 		return e.performCase(perf)
 	}
 	if f.phase == performInvoking {
-		if inv, ok := nodeInvocation(graph, perf, node); ok {
+		if inv, ok := nodeInvocation(perf); ok {
 			if err := e.performInvocation(perf, inv); err != nil {
 				return err
 			}
