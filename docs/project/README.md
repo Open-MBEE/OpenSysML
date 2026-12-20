@@ -154,6 +154,8 @@ within these records and means nothing outside this repository.
 - **[Nightly snapshots](nightly.md)** — the prerelease built from `develop` every night: where it
   is, what it contains, and how to verify one
 - **[Releasing](releasing.md)** — the pre-tag gate, tagging, artifacts, Homebrew
+- **[The release procedure as a model](release-procedure.md)** — the same procedure in SysML:
+  its steps as actions, a release's evidence as constraints, and the 0.14.0 record read against it
 - **[macOS distribution](macos-distribution.md)** — Gatekeeper and the signing decision
 - **[Bugs in the OMG materials](omg-issues.md)** — defects in the vendored specification
   libraries
