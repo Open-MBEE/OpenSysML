@@ -12,6 +12,8 @@ import (
 	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/pack"
 )
@@ -71,6 +73,7 @@ func frozenNamed(loader *Loader, src Source) (*symbols.Index, error) {
 	if err := loader.LoadAll(idx); err != nil {
 		return nil, err
 	}
+	linkLibraryMetadataBodies(idx)
 	idx.Freeze()
 	positional, err := naming.LibraryPositional(idx, src.Read)
 	if err != nil {
@@ -78,6 +81,15 @@ func frozenNamed(loader *Loader, src Source) (*symbols.Index, error) {
 	}
 	idx.RecordPositional(positional)
 	return idx, nil
+}
+
+func linkLibraryMetadataBodies(idx *symbols.Index) {
+	linker := resolve.New(idx)
+	linker.Unhinted = true
+	linker.SetModel(semantics.NewModel(linker))
+	for _, name := range idx.Documents() {
+		linker.LinkMetadataBodies(name)
+	}
 }
 
 // DecodeSnapshot rebuilds the frozen index a snapshot holds, provided it was

@@ -61,6 +61,7 @@ func MutableLibrary() (*symbols.Index, Source, error) {
 	if err := NewLoader(src, nil).LoadAll(idx); err != nil {
 		return nil, nil, err
 	}
+	linkLibraryMetadataBodies(idx)
 	src.seal()
 	return idx, src, nil
 }
@@ -106,6 +107,7 @@ func frozenLibraryFrom(data []byte, src Source) *symbols.Index {
 	}
 	idx = symbols.NewIndex()
 	loadInto(idx, src)
+	linkLibraryMetadataBodies(idx)
 	idx.Freeze()
 	return idx
 }
