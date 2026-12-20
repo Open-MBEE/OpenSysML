@@ -96,3 +96,20 @@ func TestTextReadsAnySourceOnce(t *testing.T) {
 		t.Errorf("Text of a missing file = %q, want none", got)
 	}
 }
+
+func TestMutableLibraryPreservesStandardSourceForLazyComparison(t *testing.T) {
+	dir := writeLibrary(t, documentedLibrary)
+	t.Setenv(LibraryPathEnvVar, dir)
+	idx, src, err := MutableLibrary()
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, span := docBodySpan(t, idx)
+	if err := os.WriteFile(filepath.Join(dir, doc), []byte("package Replacement;"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	original, source := FrozenLibraryFrom(src)
+	if gotDoc, gotSpan := docBodySpan(t, original); gotDoc != doc || gotSpan != span || Text(source)(doc, span) != "/* A Rig holds the instruments. */" {
+		t.Fatal("comparison index must use the library loaded at startup")
+	}
+}

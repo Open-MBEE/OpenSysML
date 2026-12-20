@@ -266,6 +266,8 @@ impl Connection {
                 model_hash: model_hash.to_owned(),
                 disable_lint: disabled.iter().map(|c| (*c).to_owned()).collect(),
                 enable_lint: enabled.iter().map(|c| (*c).to_owned()).collect(),
+                user_library: false,
+                strict_conformance: false,
             },
         )?;
         if !response.error.is_empty() {

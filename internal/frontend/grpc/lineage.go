@@ -97,7 +97,7 @@ func newLineages(limit int) *lineages {
 func lineageKey(inputs []sourceInput, mode diag.ConformanceMode) string {
 	parts := make([]string, len(inputs))
 	for i, input := range inputs {
-		parts[i] = input.name + "\x00" + input.language
+		parts[i] = input.name + "\x00" + input.cacheLanguage()
 	}
 	sort.Strings(parts)
 	return mode.String() + "\x01" + strings.Join(parts, "\x01")

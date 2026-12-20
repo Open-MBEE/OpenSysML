@@ -79,6 +79,8 @@ type Config struct {
 	// CacheSize bounds the runtime service's parsed-model cache; 0 is the
 	// service's default of 100.
 	CacheSize int
+	// UserLibraryPath supplies shared user definitions to the runtime group.
+	UserLibraryPath string
 	// Records is the record cache the runtime service keeps the analysis of the
 	// models it parses in; nil keeps none.
 	Records *libs.Cache
@@ -152,11 +154,15 @@ func New(ctx context.Context, cfg Config) (*Server, error) {
 			}
 			var svc *sysmlgrpc.Service
 			var err error
+			options := []sysmlgrpc.Option{sysmlgrpc.WithRecordCache(cfg.Records)}
+			if cfg.UserLibraryPath != "" {
+				options = append(options, sysmlgrpc.WithUserLibraryPath(cfg.UserLibraryPath))
+			}
 			if len(cfg.UnavailableCapabilities) == 0 {
-				svc, err = sysmlgrpc.NewService(size, cfg.Version, sysmlgrpc.WithRecordCache(cfg.Records))
+				svc, err = sysmlgrpc.NewService(size, cfg.Version, options...)
 			} else {
 				svc, err = sysmlgrpc.NewServiceWithUnavailableCapabilitiesForTesting(size, cfg.Version, cfg.UnavailableCapabilities,
-					sysmlgrpc.WithRecordCache(cfg.Records))
+					options...)
 			}
 			if err != nil {
 				s.Close(ctx)

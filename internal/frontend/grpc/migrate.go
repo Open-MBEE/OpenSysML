@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/mtip"
 )
 
@@ -50,7 +51,13 @@ func (s *Service) Migrate(ctx context.Context, req *pb.MigrateRequest) (*pb.Migr
 		Experimental:       true,
 		ExperimentalNotice: convert.Notice(from, to),
 	}
-	migrated, err := convert.Migrate(ctx, name, data, to, opts)
+	idx, src := s.libIndexes.get()
+	opts.Library = idx.Base()
+	var output convert.Options
+	if to != convert.FormatSysML {
+		output.Library = export.LibraryOf(opts.Library, src)
+	}
+	migrated, err := convert.MigrateWithConversion(ctx, name, data, to, opts, output)
 	if gone := ctx.Err(); gone != nil {
 		return nil, gone
 	}

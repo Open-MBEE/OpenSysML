@@ -13,6 +13,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/tests/fixtures"
@@ -181,7 +182,8 @@ func TestCanonicalFormDeterministic(t *testing.T) {
 
 // checkRelationsAnswerAsTheModel checks the decoded model answers, of each type and feature
 // it relates, what the semantic model answers of the element the record was written for:
-// all it specializes, all it redefines, and its member under each name it has one.
+// all it specializes, all it redefines, its member under each name it has one, and what it
+// is declared or classified as.
 func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Model, elements []*symbols.Symbol) {
 	t.Helper()
 	sem := ctx.model.semantics
@@ -211,6 +213,34 @@ func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Mod
 		}
 		if got, want := reader.Redefined(rec.Element), refsOf(sem.AllRedefinedFeatures(sym)); !slices.Equal(got, want) {
 			fail("%s redefines %v, the model answers %v", name, got, want)
+		}
+		traits := reader.Traits(rec.Element)
+		if got, want := traits.Variants, refsOf(sem.VariantsOf(sym)); !slices.Equal(got, want) || slices.Contains(got, 0) {
+			fail("%s offers the variants %v, the model answers %v", name, got, want)
+		}
+		if got, want := traits.Literals, refsOf(sem.EnumeratedValuesOf(sym)); !slices.Equal(got, want) || slices.Contains(got, 0) {
+			fail("%s has the literals %v, the model answers %v", name, got, want)
+		}
+		if declared := traits.LiteralOf != 0 && semantics.LiteralValue(sym) != nil; (traits.LiteralValue != nil) != declared {
+			fail("%s states a literal's value: %t, the model answers %t", name, traits.LiteralValue != nil, declared)
+		}
+		if traits.VariantOf != refs[sem.VariationPointOwning(sym)] || traits.LiteralOf != refs[semantics.EnumerationOwning(sym)] {
+			fail("%s is a variant of %v and a literal of %v, which the model does not answer", name, traits.VariantOf, traits.LiteralOf)
+		}
+		if traits.Abstract != symbols.IsAbstract(sym) || traits.Variation != sem.IsVariationFeature(sym) ||
+			traits.ConnectorObject != sem.IsConnectorObjectUsage(sym) {
+			fail("%s has the traits %+v, which the model does not answer", name, traits)
+		}
+		if sym.IsFeature() {
+			if got, want := traits.Types, refsOf(sem.FeatureTypes(sym)); !slices.Equal(got, want) || slices.Contains(got, 0) {
+				fail("%s has the types %v, the model answers %v", name, got, want)
+			}
+			direction := sem.EffectiveDirection(sym.Owner(), sym)
+			if (direction == ast.DirNone) != (traits.Direction == "") || direction != ast.DirNone && traits.Direction != direction.String() {
+				fail("%s has the direction %q, the model answers %v", name, traits.Direction, direction)
+			}
+		} else if traits.Direction != "" || traits.Types != nil || traits.Held || traits.Parameter {
+			fail("%s is no feature and has the traits %+v", name, traits)
 		}
 		// The names of its own members, and those of its generals' it may not inherit.
 		named := append(slices.Clip(sem.MembersOf(sym)), sem.MembersOfIncludingRedefined(sym)...)

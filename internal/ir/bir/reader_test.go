@@ -11,6 +11,7 @@ func readerModel() *Model {
 	return &Model{
 		Version:  Version,
 		Elements: make([]Element, 6),
+		Traits:   []Traits{{Element: 2, Abstract: true, Types: []ElementRef{4}}},
 		Relations: []Relations{
 			{Element: 1, Specializes: []ElementRef{2, 3}, Members: []Member{{Name: "own", Element: 6}, {Name: "hidden"}}},
 			{Element: 2, Specializes: []ElementRef{4}, Members: []Member{{Name: "left", Element: 6}}},
@@ -63,5 +64,17 @@ func TestReaderFindsAMemberStatedOrInherited(t *testing.T) {
 	}
 	if r.Relations(5).References != 1 || r.Relations(6) != nil || r.Shape(1) != nil {
 		t.Error("a record is read by its element")
+	}
+}
+
+func TestReaderAnswersTheTraitsOfAnElement(t *testing.T) {
+	t.Parallel()
+	r := NewReader(readerModel())
+	if got := r.Traits(2); !got.Abstract || !slices.Equal(got.Types, []ElementRef{4}) {
+		t.Errorf("2 has the traits %+v, want abstract and typed by 4", got)
+	}
+	// An element the model states no trait of has none, and the record still names it.
+	if got := r.Traits(1); !got.Empty() || got.Element != 1 {
+		t.Errorf("1 has the traits %+v, want none", got)
 	}
 }

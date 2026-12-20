@@ -11,6 +11,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/objref"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -162,6 +163,11 @@ func (v *verifyContext) performer(symbolID string) (*runtime.Instance, error) {
 func (v *verifyContext) named(role, symbolID string) (*runtime.Instance, error) {
 	if symbolID == "" {
 		return nil, nil
+	}
+	if naming.IsPositionalIdentity(symbolID) {
+		if sym, err := v.lookup(symbolID); err == nil {
+			return v.instantiate(role, symbolID, sym)
+		}
 	}
 	if ref, err := objref.Parse(symbolID); objref.LooksLikePath(symbolID) || err == nil && len(ref.Segments) > 1 {
 		return v.objectAt(role, symbolID)

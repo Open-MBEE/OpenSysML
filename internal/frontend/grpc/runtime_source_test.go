@@ -5,8 +5,33 @@ import (
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis/modelform"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 )
+
+func TestUserLibraryRuntimeExportsBothSources(t *testing.T) {
+	const library = "package Shared { part def Vehicle; }"
+	const project = "package Project { part car : Shared::Vehicle; }"
+	srv := userLibraryService(t, "library.sysml", library)
+	hash := mustParsedSources(t, srv, "project.sysml", project)
+	cached, ok := srv.cache.Get(hash)
+	if !ok {
+		t.Fatal("parsed model not cached")
+	}
+	model, err := cached.Semantics()
+	if err != nil {
+		t.Fatal(err)
+	}
+	form, err := modelform.SourcesOf(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := form.Documents; len(got) != 2 ||
+		got[0] != (modelform.Document{Path: "library.sysml", Text: library}) ||
+		got[1] != (modelform.Document{Path: "project.sysml", Text: project}) {
+		t.Fatalf("engine sources = %+v, want both library and project sources", got)
+	}
+}
 
 // Every worker's semantic model reads documentation through the cached model's own
 // source lookup, so a request's runtime answers the same as the next request's.

@@ -7,6 +7,7 @@ from contextlib import contextmanager
 import grpc
 import os
 import queue
+import secrets
 import signal
 import subprocess
 import threading
@@ -55,6 +56,7 @@ from opensysml.capabilities import (
     CAPABILITY_PARSE_SOURCES,
     CAPABILITY_PARSE_SOURCES_AFFECTED,
     CAPABILITY_PARSE_SOURCES_KEEP,
+    CAPABILITY_USER_LIBRARY,
     CAPABILITY_STRICT_CONFORMANCE,
     CAPABILITY_COMPLEX_VALUES,
     CAPABILITY_CONVERT,
@@ -277,6 +279,8 @@ CHANNEL_OPTIONS = (
 
 #: Seconds a private child is given to report the address it bound.
 START_TIMEOUT = 2.5
+# A configured child analyzes its library before announcing the listener.
+USER_LIBRARY_START_TIMEOUT = 60.0
 
 #: Seconds a private child is given to exit on its own before it is killed,
 #: whether asked to stop or on its way out after closing stdout at startup.
@@ -337,7 +341,7 @@ class _DeadlineStub:
 #: them, each counting the connections holding it. One child per interpreter per
 #: requirement: its connections share the parse cache they would otherwise each
 #: pay for, and no other process can reach it, so none can stop it either.
-_private_services: Dict[Optional[str], '_PrivateService'] = {}
+_private_services: Dict[tuple[Optional[str], Optional[str]], '_PrivateService'] = {}
 
 #: Held to start, join or release a private service, since connections of one
 #: interpreter share them and may be opened and closed by different threads.
@@ -607,10 +611,11 @@ class _PrivateService:
     nothing outside this process may use or stop it.
     """
 
-    def __init__(self, process, binary_path, key):
+    def __init__(self, process, binary_path, key, token=None):
         self.process = process
         self.binary_path = binary_path
         self.key = key
+        self.token = token
         self.address = ''
         #: Connections in this process holding it; the last one released stops it.
         self.refs = 0
@@ -637,7 +642,7 @@ class _PrivateService:
         return not self._ended.is_set() and self.process.poll() is None
 
     @classmethod
-    def start(cls, version, key):
+    def start(cls, version, key, user_library_path=None):
         """Start a private child and wait for the address it bound.
 
         Args:
@@ -655,19 +660,28 @@ class _PrivateService:
             raise ConnectionError(f"Binary not found after download: {binary_path}")
         # The child serves loopback for this process alone: the token meant for a
         # remote service must not become one the child demands.
-        environment = {name: value for name, value in os.environ.items() if name != TOKEN_ENV}
+        environment = os.environ.copy()
+        environment.pop(TOKEN_ENV, None)
+        # Only the path selected for this child's reuse key may load a library.
+        environment.pop("OPENSYSML_USER_LIBRARY_PATH", None)
+        token = secrets.token_urlsafe(32) if user_library_path is not None else None
+        if token is not None:
+            environment[TOKEN_ENV] = token
+        command = [binary_path, '-port', '0', '-health-port', '0',
+                   '-report-address', '-exit-with-parent']
+        if user_library_path is not None:
+            command.extend(['--user-library-path', os.fspath(user_library_path)])
         process = subprocess.Popen(
-            [binary_path, '-port', '0', '-health-port', '0',
-             '-report-address', '-exit-with-parent'],
+            command,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             start_new_session=True,
             env=environment,
         )
-        service = cls(process, binary_path, key)
+        service = cls(process, binary_path, key, token)
         try:
-            service.address = service._await_address()
+            service.address = service._await_address(USER_LIBRARY_START_TIMEOUT if user_library_path else START_TIMEOUT)
         except BaseException:
             service.stop()
             raise
@@ -711,21 +725,21 @@ class _PrivateService:
         except OSError:
             pass
 
-    def _await_address(self):
+    def _await_address(self, timeout):
         """The address the child reports once its listener is bound.
 
         Returns:
             str: The ``host:port`` to dial
 
         Raises:
-            ConnectionError: If it exits, or reports nothing in START_TIMEOUT
+            ConnectionError: If it exits, or reports nothing within the startup timeout
         """
         try:
-            reported = self._reported.get(timeout=START_TIMEOUT)
+            reported = self._reported.get(timeout=timeout)
         except queue.Empty:
             raise ConnectionError(
                 f"{self.binary_path} did not report a listening address within "
-                f"{START_TIMEOUT}s{self._stderr_tail()}"
+                f"{timeout}s{self._stderr_tail()}"
             )
         if reported is None:
             raise ConnectionError(
@@ -816,7 +830,7 @@ class _PrivateService:
         return "; it logged: " + " | ".join(logged)
 
 
-def _join_private_service(version, required_release):
+def _join_private_service(version, required_release, user_library_path=None):
     """Hold this interpreter's private service for a release requirement.
 
     One is started when there is none, or when the last one died: a service that
@@ -827,16 +841,19 @@ def _join_private_service(version, required_release):
         version (str, optional): Release to start, as ensure_binary reads it
         required_release (str, optional): Release required of it, which services
             are keyed by, so a connection never joins one of another release
+        user_library_path (str, optional): User library passed to the child;
+            services with different library paths are kept separate
 
     Returns:
         _PrivateService: A running child with a reference taken on it, which the
             caller releases exactly once
     """
+    service_key = (required_release, user_library_path)
     with _private_services_lock:
-        service = _private_services.get(required_release)
+        service = _private_services.get(service_key)
         if service is None or not service.alive():
-            service = _PrivateService.start(version, required_release)
-            _private_services[required_release] = service
+            service = _PrivateService.start(version, service_key, user_library_path)
+            _private_services[service_key] = service
         service.refs += 1
         return service
 
@@ -1260,7 +1277,7 @@ class Connection:
     
     def __init__(self, host='localhost', port=None, auto_start=True,
                  version=None, require_capabilities=None, token=None,
-                 timeout=DEFAULT_CALL_TIMEOUT):
+                 timeout=DEFAULT_CALL_TIMEOUT, user_library_path=None):
         """Initialize connection to sysml-grpc service.
         
         Args:
@@ -1288,13 +1305,16 @@ class Connection:
                 when the first call needing one is made
             token (str, optional): Bearer token every call carries, for a
                 service that requires one (one serving an address other
-                machines reach). Defaults to $OPENSYSML_GRPC_TOKEN; a private
-                child needs none
+                machines reach). Defaults to $OPENSYSML_GRPC_TOKEN. A private
+                child with a user library uses its own generated token.
             timeout (float, optional): Seconds any one call may take, the
                 handshake made here included, before it is cancelled and
                 raises ServiceTimeoutError (default: DEFAULT_CALL_TIMEOUT, ten
                 minutes). None sets no deadline. call_timeout() overrides it
                 for the calls of a block
+            user_library_path (str or os.PathLike, optional): Directory passed
+                to a private child as ``--user-library-path``; unavailable for
+                externally managed services
 
         Raises:
             ValueError: If host names a port that is unreadable or disagrees
@@ -1326,13 +1346,26 @@ class Connection:
         self._private = None
         self._version = version or os.environ.get('OPENSYSML_GRPC_VERSION') or None
         self._required_capabilities = frozenset(require_capabilities or ())
+        named = named_target(host, port)
+        configured_library_path = (
+            user_library_path
+            if user_library_path is not None
+            else os.environ.get("OPENSYSML_USER_LIBRARY_PATH") if named is None and auto_start else None
+        )
+        self._user_library_path = (
+            os.path.abspath(os.fspath(configured_library_path))
+            if configured_library_path else None
+        )
         self._resolved_release = _UNRESOLVED
         self._token = token if token is not None else (os.environ.get(TOKEN_ENV) or None)
         # An externally managed service that was not listening yet is checked at
         # the first handshake, so connecting stays free of eager I/O.
         self._check_release_on_handshake = False
 
-        named = named_target(host, port)
+        if self._user_library_path is not None and (named is not None or not auto_start):
+            raise ValueError(
+                "user_library_path applies only when this connection starts a private service"
+            )
         if named is None and auto_start:
             self._ensure_service()
         else:
@@ -1411,10 +1444,11 @@ class Connection:
 
         The way out of a private service that is alive but does not answer,
         after a call on it timed out. The service is shared by every connection
-        of this process that requires the same release: their calls in flight
-        fail with ConnectionError, and each moves to the new service at its next
-        call. The new service holds none of the models the old one had loaded,
-        so a call on one of those raises ModelNotFoundError: load it again.
+        of this process that requires the same release and user library: their
+        calls in flight fail with ConnectionError, and each moves to the new
+        service at its next call. The new service holds none of the models the
+        old one had loaded, so a call on one of those raises ModelNotFoundError:
+        load it again.
 
         Raises:
             ConnectionError: If this connection holds no private service (it
@@ -1512,7 +1546,9 @@ class Connection:
         """
         # Owed from before the swap, so no other thread calls the replacement unchecked.
         self._handshake_owed = True
-        replacement = _join_private_service(self._version, self._required_release())
+        replacement = _join_private_service(
+            self._version, self._required_release(), self._user_library_path
+        )
         # close() gives up the hold under the same lock, so exactly one of the two is held.
         with _private_services_lock:
             service, channel = self._private, self._channel
@@ -1654,6 +1690,7 @@ class Connection:
                     capabilities=frozenset(),
                     answered=False,
                     origin=self._origin,
+                    user_library_configured=False,
                 )
             else:
                 self._server_info = ServerInfo(
@@ -1661,6 +1698,7 @@ class Connection:
                     capabilities=frozenset(response.capabilities),
                     answered=True,
                     origin=self._origin,
+                    user_library_configured=response.user_library_configured,
                 )
         # Cleared only once the check passes, so a mismatch keeps being reported
         # instead of the connection turning usable after one error.
@@ -2579,7 +2617,8 @@ class Connection:
             return response.asciidoc
         return response.markdown
 
-    def diagnostics(self, model_hash, disable_lint=(), enable_lint=()):
+    def diagnostics(self, model_hash='', disable_lint=(), enable_lint=(),
+                    user_library=False, strict_conformance=False):
         """Ask the service for a model's diagnostics now, under a lint selection.
 
         Args:
@@ -2588,6 +2627,8 @@ class Connection:
                 ``sysml -disable-lint`` does
             enable_lint (Iterable[str]): Opt-in lint codes to keep, as
                 ``sysml -enable-lint`` does
+            user_library (bool): Request diagnostics for the configured user library.
+            strict_conformance (bool): Check the library against strict conformance.
 
         Returns:
             list[Diagnostic]: The diagnostics the model has under that selection
@@ -2601,7 +2642,14 @@ class Connection:
             model_hash=model_hash,
             disable_lint=list(disable_lint),
             enable_lint=list(enable_lint),
+            user_library=user_library,
+            strict_conformance=strict_conformance,
         )
+        if user_library:
+            require(self.server_info(), CAPABILITY_USER_LIBRARY,
+                    "connect to a sysml-grpc service with user-library support")
+            if not self.server_info().user_library_configured:
+                raise ValueError("The connected sysml-grpc service has no configured user library")
         with translate_rpc_errors():
             response = self._stub.GetDiagnostics(request)
         if response.error:
@@ -4719,6 +4767,7 @@ class Connection:
                 capabilities=frozenset(),
                 answered=False,
                 origin=self._origin,
+                user_library_configured=False,
             )
         finally:
             channel.close()
@@ -4727,6 +4776,7 @@ class Connection:
             capabilities=frozenset(response.capabilities),
             answered=True,
             origin=self._origin,
+            user_library_configured=response.user_library_configured,
         )
 
     def _required_release(self):
@@ -4756,12 +4806,16 @@ class Connection:
         Raises:
             ConnectionError: If a child cannot be started, or does not serve
         """
-        self._adopt(_join_private_service(self._version, self._required_release()))
+        self._adopt(_join_private_service(
+            self._version, self._required_release(), self._user_library_path
+        ))
         atexit.register(self._cleanup_service)
 
     def _adopt(self, service):
         """Take a private service, already held, as the one this connection calls."""
         self._private = service
+        if service.token is not None:
+            self._token = service.token
         self.host, self.port = split_target(service.address)
         self._address = service.address
         self._origin = f"{service.binary_path}, started by this client"

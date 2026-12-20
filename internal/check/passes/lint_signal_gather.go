@@ -36,7 +36,6 @@ func signalUnionOf(ctx *Context) *signalUnion {
 // Regather replaces doc's sent names with a fresh gather — none when doc is no
 // workspace document — naming what the union now answers differently.
 func (u *signalUnion) Regather(ctx *Context, g *Gathers, doc string, changed map[string]bool) {
-	old := u.perDoc[doc]
 	var cur map[string]bool
 	if g.Gathered(doc) {
 		cur = map[string]bool{}
@@ -50,6 +49,20 @@ func (u *signalUnion) Regather(ctx *Context, g *Gathers, doc string, changed map
 			}
 		})
 	}
+	u.replaceDocument(doc, cur, changed)
+}
+
+// ReuseDocument counts the frozen document's facts in this model's own union.
+func (u *signalUnion) ReuseDocument(base kit.Regatherer, doc string) bool {
+	cur, ok := base.(*signalUnion).perDoc[doc]
+	if ok {
+		u.replaceDocument(doc, cur, nil)
+	}
+	return ok
+}
+
+func (u *signalUnion) replaceDocument(doc string, cur map[string]bool, changed map[string]bool) {
+	old := u.perDoc[doc]
 	moved := map[string]bool{}
 	kit.Move(u.sent, old, cur, signalSentName, moved)
 	if changed != nil {

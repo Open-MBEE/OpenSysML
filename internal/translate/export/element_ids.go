@@ -62,7 +62,12 @@ type ElementIDs struct {
 // written — refusing what the declarations' identity claims refuse in Convert:
 // ids colliding within a document (mintDeclarations) or across documents.
 func NewElementIDs(documents []ModelDocument) (*ElementIDs, error) {
-	res, encoders, err := modelEncodersOf(documents, IDQualifiedName)
+	return newElementIDs(documents, nil)
+}
+
+func newElementIDs(documents []ModelDocument, library *Library) (*ElementIDs, error) {
+	res, model := analyzeModel(documents, library)
+	res, encoders, err := modelEncodersOver(documents, IDQualifiedName, res, model)
 	if err != nil {
 		return nil, err
 	}
@@ -82,7 +87,13 @@ type ExcludedDocument struct {
 // ReadableElementIDs is NewElementIDs without the documents unreadable names and those whose ids cannot be minted
 // or an earlier document declares; each stays analyzed, and they are returned in document order.
 func ReadableElementIDs(documents []ModelDocument, unreadable map[string]error) (*ElementIDs, []ExcludedDocument, error) {
-	res, encoders, err := modelEncodersOf(documents, IDQualifiedName)
+	return ReadableElementIDsWithLibrary(documents, unreadable, nil)
+}
+
+// ReadableElementIDsWithLibrary mints readable IDs over the supplied library snapshot.
+func ReadableElementIDsWithLibrary(documents []ModelDocument, unreadable map[string]error, library *Library) (*ElementIDs, []ExcludedDocument, error) {
+	res, model := analyzeModel(documents, library)
+	res, encoders, err := modelEncodersOver(documents, IDQualifiedName, res, model)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -1318,6 +1329,7 @@ type ElementIDDocument struct {
 // refuses has no ids: the refusal is kept and every read reports it.
 type ElementIDReader struct {
 	documents []ElementIDDocument
+	library   *Library
 	once      sync.Once
 	ids       *ElementIDs
 	err       error
@@ -1326,7 +1338,12 @@ type ElementIDReader struct {
 // NewElementIDReader reads the elementIds of the model documents make; a
 // document without text is not written. Nothing is converted until Read.
 func NewElementIDReader(documents []ElementIDDocument) *ElementIDReader {
-	return &ElementIDReader{documents: documents}
+	return NewElementIDReaderWithLibrary(documents, nil)
+}
+
+// NewElementIDReaderWithLibrary reads model IDs over the supplied library snapshot.
+func NewElementIDReaderWithLibrary(documents []ElementIDDocument, library *Library) *ElementIDReader {
+	return &ElementIDReader{documents: documents, library: library}
 }
 
 // Refused reports whether a parse the reader was given has a syntax error, which
@@ -1444,7 +1461,7 @@ func (r *ElementIDReader) convert() {
 			r.err = syntax
 			return
 		}
-		e, err := newEncoder(file, root, "", IDQualifiedName)
+		e, err := newEncoderWithLibrary(file, root, "", IDQualifiedName, r.library)
 		if err != nil {
 			r.err = err
 			return
@@ -1452,7 +1469,7 @@ func (r *ElementIDReader) convert() {
 		r.ids, r.err = identityIDsOf(e.res, []*encoder{e}, []bool{false})
 		return
 	}
-	r.ids, r.err = NewElementIDs(documents)
+	r.ids, r.err = newElementIDs(documents, r.library)
 }
 
 // writtenSatisfySubjects are the `by` clauses of a satisfy usage the writer emits a

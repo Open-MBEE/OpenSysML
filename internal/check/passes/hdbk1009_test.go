@@ -393,3 +393,21 @@ func TestHDBK1009ReadsRelationshipsAcrossDocuments(t *testing.T) {
 		}
 	}
 }
+
+func TestHDBK1009ReusedFactsKeepPeerCountsLocal(t *testing.T) {
+	base, project := newHDBKUnion(), newHDBKUnion()
+	facts := newHDBKFacts()
+	facts.present[hdbkGoal] = true
+	base.replaceDocument("library", facts, nil)
+	if !project.ReuseDocument(base, "library") || project.ReuseDocument(base, "missing") {
+		t.Fatal("only recorded documents can be reused")
+	}
+	project.replaceDocument("model", facts, nil)
+	if !project.hasPeers(hdbkGoal) || base.hasPeers(hdbkGoal) {
+		t.Fatal("the additional goal should count only in the project")
+	}
+	project.replaceDocument("model", nil, nil)
+	if project.hasPeers(hdbkGoal) || !project.present.Has(hdbkGoal) {
+		t.Fatal("removing the project document should leave the library goal")
+	}
+}

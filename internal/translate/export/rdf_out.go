@@ -286,12 +286,7 @@ func ToRDFIncludingImplied(file *source.SourceFile, root *ast.RootNamespace, for
 
 // toRDFRecording is toRDF with what requires each implied relationship the graph includes.
 func toRDFRecording(file *source.SourceFile, root *ast.RootNamespace, form IDForm, implied bool) (*rdf.Graph, []ImpliedRecord, error) {
-	e, err := encodeDocument(file, root, "", form, implied)
-	if err != nil {
-		return nil, nil, err
-	}
-	e.inheritedLibraryNames()
-	return e.graph, e.impliedRecords, nil
+	return DocumentGraph(file, root, form, true, implied, nil)
 }
 
 // ElementGraphWith is ToRDFWith for a graph only the element form is written from: it
@@ -308,12 +303,19 @@ func ElementGraphIncludingImplied(file *source.SourceFile, root *ast.RootNamespa
 
 // elementGraphRecording is elementGraph with what requires each implied relationship the graph includes.
 func elementGraphRecording(file *source.SourceFile, root *ast.RootNamespace, form IDForm, implied bool) (*rdf.Graph, []ImpliedRecord, error) {
-	e, err := encodeDocument(file, root, "", form, implied)
+	return DocumentGraph(file, root, form, false, implied, nil)
+}
+
+// DocumentGraph writes a single document over a library snapshot.
+func DocumentGraph(file *source.SourceFile, root *ast.RootNamespace, form IDForm, whole, implied bool, snapshot *Library) (*rdf.Graph, []ImpliedRecord, error) {
+	e, err := encodeDocumentOver(file, root, "", form, implied, snapshot)
 	if err != nil {
 		return nil, nil, err
 	}
-	if e.ids.model != nil {
-		addReferencedLibraryStubs(e.graph, nil)
+	if whole && e.ids.model != nil {
+		_ = nameInheritedLibraryMembers(context.Background(), e.graph, snapshot)
+	} else if e.ids.model != nil {
+		addReferencedLibraryStubs(e.graph, nil, snapshot)
 	}
 	return e.graph, e.impliedRecords, nil
 }
@@ -417,16 +419,16 @@ func modelElementGraphRecording(documents []ModelDocument, form IDForm, implied 
 	if err != nil {
 		return nil, nil, err
 	}
-	out, err := encodeModelDocuments(context.Background(), documents, encoders, addLinkedLibraryStubs)
+	out, err := encodeModelDocuments(context.Background(), documents, encoders, addLinkedLibraryStubs, nil)
 	return out, impliedRecordsOf(encoders), err
 }
 
 // libraryNamer states the library stubs of a written graph; a done ctx is its error.
-type libraryNamer func(ctx context.Context, graph *rdf.Graph) error
+type libraryNamer func(ctx context.Context, graph *rdf.Graph, library *Library) error
 
 // addLinkedLibraryStubs names the library elements the graph's triples link to.
-func addLinkedLibraryStubs(_ context.Context, graph *rdf.Graph) error {
-	addReferencedLibraryStubs(graph, nil)
+func addLinkedLibraryStubs(_ context.Context, graph *rdf.Graph, library *Library) error {
+	addReferencedLibraryStubs(graph, nil, library)
 	return nil
 }
 
@@ -438,7 +440,7 @@ func modelToRDF(documents []ModelDocument, form IDForm, implied bool) (*rdf.Grap
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	out, err := encodeModelDocuments(context.Background(), documents, encoders, nameInheritedLibraryMembers)
+	out, err := encodeModelDocuments(context.Background(), documents, encoders, nameInheritedLibraryMembers, nil)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -447,7 +449,7 @@ func modelToRDF(documents []ModelDocument, form IDForm, implied bool) (*rdf.Grap
 
 // encodeModelDocuments merges the documents' graphs; nameLibrary states the library stubs of the merged one.
 // It returns the graph alone, so a caller done with the encoders holds no document's graph beside it.
-func encodeModelDocuments(ctx context.Context, documents []ModelDocument, encoders []*encoder, nameLibrary libraryNamer) (*rdf.Graph, error) {
+func encodeModelDocuments(ctx context.Context, documents []ModelDocument, encoders []*encoder, nameLibrary libraryNamer, library *Library) (*rdf.Graph, error) {
 	// declaredIn is the document and declaration each subject was minted for:
 	// two documents declaring one subject would merge two elements into one.
 	declaredIn := map[string]mintedSubject{}
@@ -475,7 +477,7 @@ func encodeModelDocuments(ctx context.Context, documents []ModelDocument, encode
 		return nil, err
 	}
 	out := mergeDocumentGraphs(encoders, documents)
-	if err := nameLibrary(ctx, out); err != nil {
+	if err := nameLibrary(ctx, out, library); err != nil {
 		return nil, err
 	}
 	// Each document's encoder annotated its collections from its own triples,
@@ -492,7 +494,7 @@ func modelEncodersOf(documents []ModelDocument, form IDForm) (*resolve.Resolver,
 
 // modelEncodersIncluding is modelEncodersOf, the model including its implied relationships when implied.
 func modelEncodersIncluding(documents []ModelDocument, form IDForm, implied bool) (*resolve.Resolver, []*encoder, error) {
-	res, model := analyzeModel(documents)
+	res, model := analyzeModel(documents, nil)
 	res, encoders, err := modelEncodersOver(documents, form, res, model)
 	if err == nil && implied {
 		includeImplied(model, encoders)
@@ -629,10 +631,14 @@ func (e *encoder) declaredSubjects() []mintedSubject {
 // encodeDocument converts a parsed document, returning the encoder that holds
 // the graph and where in file each element was written; library is as for analyzeDocument.
 func encodeDocument(file *source.SourceFile, root *ast.RootNamespace, library string, form IDForm, implied bool) (*encoder, error) {
+	return encodeDocumentOver(file, root, library, form, implied, nil)
+}
+
+func encodeDocumentOver(file *source.SourceFile, root *ast.RootNamespace, library string, form IDForm, implied bool, snapshot *Library) (*encoder, error) {
 	if file == nil || root == nil {
 		return nil, &UnsupportedError{What: "an empty document", Note: "nothing to convert"}
 	}
-	e, err := newEncoder(file, root, library, form)
+	e, err := newEncoderWithLibrary(file, root, library, form, snapshot)
 	if err != nil {
 		return nil, err
 	}
@@ -724,7 +730,11 @@ func (e *encoder) sourceText() {
 // newEncoder resolves a parsed document, builds its identity side table and
 // records each member's qualified name, so references can be told from names.
 func newEncoder(file *source.SourceFile, root *ast.RootNamespace, library string, form IDForm) (*encoder, error) {
-	res, model := analyzeDocument(file, root, library)
+	return newEncoderWithLibrary(file, root, library, form, nil)
+}
+
+func newEncoderWithLibrary(file *source.SourceFile, root *ast.RootNamespace, library string, form IDForm, snapshot *Library) (*encoder, error) {
+	res, model := analyzeDocument(file, root, library, snapshot)
 	return newEncoderOver(file, root, form, res, model, identity.SharedLibraryCatalog(res.Index()))
 }
 
@@ -1128,30 +1138,15 @@ func (e *encoder) nameLibraryMembership(ref libraryRef, metaclass string) {
 	e.graph.Add(ref.membership, e.sysml(pIsLibraryElement), rdf.Bool(true))
 }
 
-// inheritedLibraryNames names the library members the document's types inherit,
-// which the element form's completed inherited lists reference and the graph does
-// not otherwise link to: named ones as libraryNames does, unnamed ones (documentation,
-// invariants, unnamed features) by metaclass, elementId and the positional path
-// (sysx:libraryPath, owner/Metaclass[i]) that stands in for the qualified name an
-// unnamed element lacks; the owning membership of each likewise.
-func (e *encoder) inheritedLibraryNames() {
-	if e.ids.model == nil {
-		return
-	}
-	// A background context is never done, so there is no error to report.
-	_ = nameInheritedLibraryMembers(context.Background(), e.graph)
-}
-
-// nameInheritedLibraryMembers is inheritedLibraryNames for a written graph, of
-// one document or a model's merged ones.
-func nameInheritedLibraryMembers(ctx context.Context, graph *rdf.Graph) error {
+// nameInheritedLibraryMembers names library elements referenced by the graph or completed properties.
+func nameInheritedLibraryMembers(ctx context.Context, graph *rdf.Graph, library *Library) error {
 	// The completed properties are evaluated, not written: their ids name every stub.
-	ids, err := apiJSONMembershipReferenceIDs(ctx, graph)
+	ids, err := apiJSONMembershipReferenceIDs(ctx, graph, library)
 	if err != nil {
 		// A graph the evaluator cannot read names no inherited member; a caller gone is an error.
 		return ctx.Err()
 	}
-	addReferencedLibraryStubs(graph, ids)
+	addReferencedLibraryStubs(graph, ids, library)
 	return nil
 }
 

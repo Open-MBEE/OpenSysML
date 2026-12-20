@@ -143,6 +143,7 @@ class TestModuleLevelAPI:
             MockConnection.assert_called_once_with(
                 'localhost', None, auto_start=True, version=None,
                 require_capabilities=None, token=None, timeout=600.0,
+                user_library_path=None,
             )
             
             assert result == mock_conn
@@ -160,6 +161,7 @@ class TestModuleLevelAPI:
             MockConnection.assert_called_once_with(
                 'example.com', 9999, auto_start=False, version=None,
                 require_capabilities=None, token=None, timeout=600.0,
+                user_library_path=None,
             )
             
             assert result == mock_conn

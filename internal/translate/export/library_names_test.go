@@ -38,7 +38,7 @@ func TestLibraryDocumentRequiresTopLevelPackageRoots(t *testing.T) {
 		{"user package under a library id", []*element{{metaclass: "Package", qname: "Mine", elementID: byFQN["ScalarValues"].ID}}, ""},
 	}
 	for _, tc := range cases {
-		if got := libraryDocument(tc.roots); got != tc.want {
+		if got := libraryDocument(tc.roots, nil); got != tc.want {
 			t.Errorf("%s: libraryDocument = %q, want %q", tc.name, got, tc.want)
 		}
 	}
