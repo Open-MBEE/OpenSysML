@@ -545,7 +545,7 @@ func (e *performances) beginPerformance(
 	parent *actionFrame, at NodeRef,
 	locals []map[string]Value, localCells []*bodyCells, localHeld []map[*symbols.Symbol]string, within *Instance,
 ) (*actionFrame, error) {
-	flow, node := at.Graph, at.Node()
+	flow := at.Graph
 	perf := &actionFrame{
 		at:          at,
 		flow:        flow,
@@ -581,7 +581,7 @@ func (e *performances) beginPerformance(
 			perf.subactions = make(map[NodeRef]*actionFrame)
 		}
 	}
-	pins, err := e.nodePins(flow, node)
+	pins, err := e.nodePinsAt(at)
 	if err != nil {
 		return nil, err
 	}
@@ -861,6 +861,11 @@ func (p nodePins) declares(name string) bool {
 // flow out of it then carries nothing when the performance wrote it none.
 func (perf *actionFrame) admitsNoValueAt(pin string) bool {
 	return perf != nil && perf.optional[program.Canonical(perf.aliases, pin)]
+}
+
+// nodePinsAt returns the pins a performance of the node at holds.
+func (e *performances) nodePinsAt(at NodeRef) (nodePins, error) {
+	return e.nodePins(at.Graph, at.Node())
 }
 
 // nodePins returns the pins a performance of node holds. A call its arguments' values
@@ -1426,7 +1431,7 @@ func (e *performances) streamFlow(
 	}
 	ongoing := e.flow.ongoing(frame, target)
 	if len(ongoing) == 0 {
-		pins, err := e.nodePins(graph, graph.Provenance.Node(flow.TargetID))
+		pins, err := e.nodePinsAt(target)
 		if err != nil {
 			return fmt.Errorf("%s: %w", flowDescription(flow), err)
 		}
