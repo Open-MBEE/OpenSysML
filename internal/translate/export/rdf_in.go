@@ -103,7 +103,12 @@ func ToSysML(graph *rdf.Graph) ([]byte, error) {
 
 // ToSysMLWarn converts a graph to notation and reports non-fatal resolutions.
 func ToSysMLWarn(graph *rdf.Graph, warn func(string)) ([]byte, error) {
-	return toSysML(graph, warn, false)
+	return ToSysMLWithLibrary(graph, warn, nil)
+}
+
+// ToSysMLWithLibrary reads graph references over a library snapshot.
+func ToSysMLWithLibrary(graph *rdf.Graph, warn func(string), library *Library) ([]byte, error) {
+	return toSysML(graph, warn, false, library)
 }
 
 // APIJSONToSysML reads an API element document and converts its owned graph.
@@ -117,22 +122,22 @@ func APIJSONToSysMLWithLibrary(data []byte, warn func(string), library *Library)
 	if err != nil {
 		return nil, &APIJSONReadError{err: err}
 	}
-	return toSysML(graph, warn, true)
+	return toSysML(graph, warn, true, library)
 }
 
 // ToNotation converts a graph to notation as ToSysMLWarn does, and names the grammar the notation
 // is written in, "sysml" or "kerml": the one the graph records, else the one it reads as.
 func ToNotation(graph *rdf.Graph, warn func(string)) (notation []byte, language string, err error) {
-	return toNotation(graph, warn, false)
+	return toNotation(graph, warn, false, nil)
 }
 
-func toSysML(graph *rdf.Graph, warn func(string), owned bool) ([]byte, error) {
-	notation, _, err := toNotation(graph, warn, owned)
+func toSysML(graph *rdf.Graph, warn func(string), owned bool, library *Library) ([]byte, error) {
+	notation, _, err := toNotation(graph, warn, owned, library)
 	return notation, err
 }
 
-func toNotation(graph *rdf.Graph, warn func(string), owned bool) ([]byte, string, error) {
-	text, language, err := spellChecked(graph, warn, owned)
+func toNotation(graph *rdf.Graph, warn func(string), owned bool, library *Library) ([]byte, string, error) {
+	text, language, err := spellChecked(graph, warn, owned, library)
 	if language == "" {
 		language = "sysml"
 	}
@@ -140,7 +145,7 @@ func toNotation(graph *rdf.Graph, warn func(string), owned bool) ([]byte, string
 }
 
 // spellChecked is the notation of graph and the grammar it records or reads as; "" is a buffer read as SysML.
-func spellChecked(graph *rdf.Graph, warn func(string), owned bool) ([]byte, string, error) {
+func spellChecked(graph *rdf.Graph, warn func(string), owned bool, library *Library) ([]byte, string, error) {
 	if graph == nil || graph.Len() == 0 {
 		return nil, "", &UnsupportedError{What: "an empty graph", Note: "nothing to convert"}
 	}
@@ -212,11 +217,11 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool) ([]byte, stri
 			warn(message)
 		}
 	}
-	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, report, "")
+	text, language, unrecorded, err := spellNotation(graph, metaclasses, statedNames, report, "", library)
 	var unparsed *UnsupportedError
 	if unrecorded && errors.As(err, &unparsed) && unparsed.unparsed {
 		// Notation no grammar is recorded for, which does not read as SysML, is KerML if it reads as that.
-		if kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml"); kermlErr == nil {
+		if kerml, _, _, kermlErr := spellNotation(graph, metaclasses, statedNames, report, "kerml", library); kermlErr == nil {
 			return kerml, "kerml", nil
 		}
 	}
@@ -226,9 +231,9 @@ func spellChecked(graph *rdf.Graph, warn func(string), owned bool) ([]byte, stri
 // spellNotation renders graph in the grammar it records, else in the one named, and reports
 // that grammar ("" for a buffer read with no extension) and whether the graph records none. Each fully qualified reference is then shortened while it still resolves.
 func spellNotation(
-	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, report func(string), language string,
+	graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, report func(string), language string, library *Library,
 ) (notation []byte, written string, unrecorded bool, err error) {
-	first := newDecoder(graph, metaclasses, statedNames, nil, report)
+	first := newDecoder(graph, metaclasses, statedNames, nil, report, library)
 	first.unrecordedLanguage = language
 	text, roots, err := first.notation()
 	if err != nil {
@@ -240,17 +245,17 @@ func spellNotation(
 	}
 	unrecorded = name == convertedName && language == ""
 	written = strings.TrimPrefix(strings.TrimPrefix(name, convertedName), ".")
-	names, _, err := chooseNames(name, first.library, text, first.wanted, nil)
+	names, _, err := chooseNames(name, first.library, text, first.wanted, nil, library)
 	if err != nil {
 		return nil, "", unrecorded, err
 	}
 	for {
-		d := newDecoder(graph, metaclasses, statedNames, names, report)
+		d := newDecoder(graph, metaclasses, statedNames, names, report, library)
 		d.unrecordedLanguage = language
 		if text, _, err = d.notation(); err != nil {
 			return nil, "", unrecorded, err
 		}
-		revised, changed, err := chooseNames(name, d.library, text, d.wanted, names)
+		revised, changed, err := chooseNames(name, d.library, text, d.wanted, names, library)
 		if err != nil {
 			return nil, "", unrecorded, err
 		}
@@ -261,7 +266,7 @@ func spellNotation(
 	}
 }
 
-func newDecoder(graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, names *nameChoices, warn func(string)) *decoder {
+func newDecoder(graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames map[string]bool, names *nameChoices, warn func(string), library *Library) *decoder {
 	subjects := graph.Subjects()
 	meta := func(term rdf.Term) string { return rdf.LocalName(metaclasses[term]) }
 	d := &decoder{
@@ -286,7 +291,8 @@ func newDecoder(graph *rdf.Graph, metaclasses map[rdf.Term]string, statedNames m
 		demoted:              map[*element]bool{},
 		demotedExpr:          map[string]bool{},
 		folded:               map[*element]*element{},
-		libraryCatalog:       sharedLibraryIndex().catalog,
+		librarySnapshot:      library,
+		libraryCatalog:       library.orShared().catalog,
 		libraryRefs:          map[string]*element{},
 		importedMemberships:  map[string]*identity.LibraryElement{},
 		ambiguousImports:     map[string]bool{},
@@ -301,7 +307,7 @@ func (d *decoder) notation() ([]byte, []*element, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	d.library = libraryDocument(roots)
+	d.library = libraryDocument(roots, d.librarySnapshot)
 	d.nl = d.newline()
 	text, err := d.render(roots)
 	if err != nil {
@@ -824,7 +830,8 @@ type decoder struct {
 	explicit bool
 	// library is the bundled library document the graph is a version of, if any;
 	// its notation is read in that document's place.
-	library string
+	library         string
+	librarySnapshot *Library
 	// libraryRefs holds the library elements references reached by normative id.
 	libraryRefs         map[string]*element
 	libraryCatalog      *identity.Catalog
@@ -2001,8 +2008,8 @@ func (d *decoder) libraryStubs() (map[string]bool, error) {
 			catalog := d.libraryCatalog
 			owned, ok := catalog.OwningMembership(id)
 			member := members[0]
-			if alias, found := sharedLibraryIndex().anonymous.AliasMembership(id); !ok && found {
-				target, resolved := sharedLibraryIndex().aliasTarget(alias)
+			if alias, found := d.librarySnapshot.orShared().anonymous.AliasMembership(id); !ok && found {
+				target, resolved := d.librarySnapshot.orShared().aliasTarget(alias)
 				if !resolved || len(members) != 1 || !member.IsIRI() || rdf.LocalName(member.Value) != target.ID {
 					return nil, &UnsupportedError{
 						What: fmt.Sprintf("the library membership <%s>", subject.Value),
@@ -2022,7 +2029,7 @@ func (d *decoder) libraryStubs() (map[string]bool, error) {
 					}
 				}
 			}
-			if anonymous, found := sharedLibraryIndex().anonymous.OwningMembership(id); !ok && found {
+			if anonymous, found := d.librarySnapshot.orShared().anonymous.OwningMembership(id); !ok && found {
 				if len(members) != 1 || !member.IsIRI() || rdf.LocalName(member.Value) != anonymous.ID {
 					return nil, &UnsupportedError{
 						What: fmt.Sprintf("the library membership <%s>", subject.Value),
@@ -2062,7 +2069,7 @@ func (d *decoder) libraryStubs() (map[string]bool, error) {
 			continue
 		}
 		lib, ok := d.libraryElement(subject.Value, id)
-		if anonymous, found := sharedLibraryIndex().anonymous.Element(id); !ok && found {
+		if anonymous, found := d.librarySnapshot.orShared().anonymous.Element(id); !ok && found {
 			if stated, has := d.graph.Lexical(subject, rdf.OpenSysML+xLibraryPath); has && stated != anonymous.Path {
 				return nil, &UnsupportedError{
 					What: fmt.Sprintf("the library element <%s>", subject.Value),
@@ -2197,7 +2204,7 @@ func (d *decoder) libraryMetaclassCompatible(subject rdf.Term, lib *identity.Lib
 	if lib.Symbol == nil {
 		return false
 	}
-	for _, expected := range []string{sharedLibraryIndex().stubMetaclass(lib.Symbol), declaredMetaclass(lib.Symbol.Decl, kermlSymbol(lib.Symbol))} {
+	for _, expected := range []string{d.librarySnapshot.orShared().stubMetaclass(lib.Symbol), declaredMetaclass(lib.Symbol.Decl, kermlSymbol(lib.Symbol))} {
 		if expected != "" && ontology.IsAncestorOrSelf(stated, expected) {
 			return true
 		}
@@ -2788,7 +2795,7 @@ func (d *decoder) identityOf(el *element) []identityAnnotation {
 	}
 	if el.declaredID || (!el.local && el.elementID != "" && el.elementID != rdf.EncodeElementID(el.address) &&
 		!d.modeDerivedUUID(el.elementID, el.address, d.rootOf(el).address) && !d.subactionMembershipID(el)) {
-		if !d.explicit && NormativeSubject(el.elementID, el.qname) {
+		if !d.explicit && normativeSubject(el.elementID, el.qname, d.librarySnapshot) {
 			d.implied++
 			return out
 		}
@@ -2827,7 +2834,7 @@ func (d *decoder) identityPackageHidden() bool {
 		}
 		id, _ := d.graph.Lexical(t.Subject, rdf.SysML+pElementID)
 		qname, _ := d.graph.Lexical(t.Subject, rdf.SysML+pQualifiedName)
-		if !NormativeSubject(id, qname) {
+		if !normativeSubject(id, qname, d.librarySnapshot) {
 			d.identityHidden = true
 			break
 		}
@@ -4408,11 +4415,11 @@ func (d *decoder) importedName(el *element) (string, error) {
 	if root, ok := d.rootOfMembership(term); ok {
 		return d.referenceName(root, el)
 	}
-	if lib, ok := sharedLibraryIndex().catalog.OwningMembership(rdf.LocalName(term.Value)); ok {
+	if lib, ok := d.libraryCatalog.OwningMembership(rdf.LocalName(term.Value)); ok {
 		return d.referenceName(rdf.ElementIRIForID(lib.ID), el)
 	}
 	// A library alias is imported under the name its Membership gives the member.
-	if alias, ok := sharedLibraryIndex().anonymous.AliasMembership(rdf.LocalName(term.Value)); ok {
+	if alias, ok := d.librarySnapshot.orShared().anonymous.AliasMembership(rdf.LocalName(term.Value)); ok {
 		return d.referenceName(rdf.String(alias.Owner.FQN+"::"+alias.Symbol.Name), el)
 	}
 	return d.referenceName(term, el)

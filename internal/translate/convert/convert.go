@@ -606,7 +606,7 @@ func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error
 	var err error
 	switch {
 	case to == FormatSysML:
-		data, err = export.ToSysMLWarn(graph, opts.Warn)
+		data, err = export.ToSysMLWithLibrary(graph, opts.Warn, opts.Library)
 	case to == FormatTurtle:
 		data = rdf.WriteTurtle(graph)
 	case to == FormatAPIJSON && opts.Compact != nil:

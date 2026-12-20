@@ -10,14 +10,15 @@ import (
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 func TestConvertTurtleKeepsStartupLibrarySnapshot(t *testing.T) {
-	const model = "package P { part def Vehicle :> Parts::Part; }"
+	const model = "package P { part def Vehicle :> Parts::Part { port :>> ownedPorts; } }"
 	const doc = "Systems Library/Parts.sysml"
 	ctx := context.Background()
-	convert := func(srv *Service, req *pb.ConvertRequest) string {
+	convert := func(t *testing.T, srv *Service, req *pb.ConvertRequest) string {
 		t.Helper()
 		resp, err := srv.Convert(ctx, req)
 		if err != nil || resp.GetError() != "" {
@@ -28,10 +29,10 @@ func TestConvertTurtleKeepsStartupLibrarySnapshot(t *testing.T) {
 	t.Setenv(libs.LibraryPathEnvVar, "")
 	control := mustNewService(t, 4)
 	t.Cleanup(control.Close)
-	ttl := convert(control, &pb.ConvertRequest{
+	ttl := convert(t, control, &pb.ConvertRequest{
 		Source: &pb.ConvertRequest_Content{Content: model}, FromFormat: "sysml", ToFormat: "ttl",
 	})
-	apiJSON := convert(control, &pb.ConvertRequest{
+	apiJSON := convert(t, control, &pb.ConvertRequest{
 		Source: &pb.ConvertRequest_Content{Content: model}, FromFormat: "sysml", ToFormat: "api-json", InheritedMembers: true,
 	})
 	root := t.TempDir()
@@ -95,10 +96,10 @@ func TestConvertTurtleKeepsStartupLibrarySnapshot(t *testing.T) {
 		return nil
 	}
 	t.Setenv(libs.LibraryPathEnvVar, "")
-	want := inherited(convert(control, turtleReq))
+	want := inherited(convert(t, control, turtleReq))
 	t.Setenv(libs.LibraryPathEnvVar, root)
-	got := inherited(convert(srv, turtleReq))
-	direct := inherited(convert(srv, directReq))
+	got := inherited(convert(t, srv, turtleReq))
+	direct := inherited(convert(t, srv, directReq))
 	if !slices.Equal(direct, want) {
 		t.Error("direct model export no longer reports the startup inherited features")
 	}
@@ -110,14 +111,35 @@ func TestConvertTurtleKeepsStartupLibrarySnapshot(t *testing.T) {
 			Source: &pb.ConvertRequest_Content{Content: apiJSON}, FromFormat: "api-json", ToFormat: "ttl",
 		}
 		const member = `sysml:qualifiedName "Parts::Part::ownedPorts"`
-		direct := convert(srv, &pb.ConvertRequest{
+		direct := convert(t, srv, &pb.ConvertRequest{
 			Source: &pb.ConvertRequest_ModelHash{ModelHash: hash}, ToFormat: "ttl",
 		})
 		if !strings.Contains(direct, member) {
 			t.Fatal("direct export did not name the startup library member")
 		}
-		if got := convert(srv, req); !strings.Contains(got, member) {
+		if got := convert(t, srv, req); !strings.Contains(got, member) {
 			t.Error("API-JSON decoding did not restore the startup library member")
+		}
+	})
+	t.Run("graph name readback", func(t *testing.T) {
+		graph, err := rdf.ParseTurtle([]byte(ttl))
+		if err != nil {
+			t.Fatal(err)
+		}
+		graph.RewriteTriples(func(triple *rdf.Triple) bool {
+			return triple.Predicate != rdf.OpenSysMLTerm("sourceText") && triple.Predicate != rdf.OpenSysMLTerm("sourceTail")
+		})
+		notation := convert(t, srv, &pb.ConvertRequest{
+			Source: &pb.ConvertRequest_Content{Content: string(rdf.WriteTurtle(graph))}, FromFormat: "ttl", ToFormat: "sysml",
+		})
+		if !strings.Contains(notation, "port redefines ownedPorts;") {
+			t.Errorf("graph readback did not resolve the startup name: %s", notation)
+		}
+		roundTrip := convert(t, srv, &pb.ConvertRequest{
+			Source: &pb.ConvertRequest_Content{Content: notation}, FromFormat: "sysml", ToFormat: "api-json", InheritedMembers: true,
+		})
+		if !slices.Equal(inherited(roundTrip), direct) {
+			t.Error("graph readback changed the inherited features from direct export")
 		}
 	})
 }

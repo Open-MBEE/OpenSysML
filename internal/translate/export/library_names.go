@@ -20,23 +20,27 @@ import (
 // name, or its owning membership, which names nothing. A user element that
 // carries a library uuid is not the library element, so its id stays its own.
 func NormativeSubject(id, qualifiedName string) bool {
-	catalog := identity.LibraryCatalog(libs.NewModelIndex())
+	return normativeSubject(id, qualifiedName, nil)
+}
+
+func normativeSubject(id, qualifiedName string, library *Library) bool {
+	catalog := identity.LibraryCatalog(library.base())
 	el, ok := catalog.Element(id)
 	if !ok {
-		return anonymousSubject(id, qualifiedName)
+		return anonymousSubject(id, qualifiedName, library)
 	}
 	if el.FQN == qualifiedName {
 		return true
 	}
-	written, err := libraryGraphName(el)
+	written, err := writtenLibraryName(el.Symbol.DocName, el.ID, library)
 	return err == nil && written == qualifiedName
 }
 
 // anonymousSubject reports whether id is a library owning membership's, which names
 // nothing, or an unnamed library member's, which the graph names under its catalogued
 // owner by its position (`Owner::@3`) or its effective name, or not at all.
-func anonymousSubject(id, qualifiedName string) bool {
-	index := sharedLibraryIndex()
+func anonymousSubject(id, qualifiedName string, library *Library) bool {
+	index := library.orShared()
 	if _, om := index.catalog.OwningMembership(id); om {
 		return qualifiedName == ""
 	}
@@ -50,7 +54,7 @@ func anonymousSubject(id, qualifiedName string) bool {
 	if qualifiedName == "" {
 		return true
 	}
-	written, err := writtenLibraryName(member.Symbol.DocName, id)
+	written, err := writtenLibraryName(member.Symbol.DocName, id, library)
 	return err == nil && written == qualifiedName
 }
 
@@ -58,12 +62,12 @@ func anonymousSubject(id, qualifiedName string) bool {
 // one declaring every root, each a top-level package the norm names and ids as
 // the graph does. A graph rooted anywhere else — in a nested library element,
 // or in several documents — is none, and is read beside the library.
-func libraryDocument(roots []*element) string {
+func libraryDocument(roots []*element, library *Library) string {
 	var read []identity.LibraryRoot
 	for _, root := range roots {
 		read = append(read, identity.LibraryRoot{QName: root.qname, ID: root.elementID, Pkg: root.metaclass == mPackage || root.metaclass == mLibraryPackage})
 	}
-	return identity.LibraryCatalog(libs.NewModelIndex()).DocumentRootedAt(read)
+	return identity.LibraryCatalog(library.base()).DocumentRootedAt(read)
 }
 
 // documentLibrary is the bundled library document a parsed file is a version of,
@@ -89,18 +93,18 @@ func documentLibraryOver(file *source.SourceFile, root *ast.RootNamespace, base 
 // the encoder writes for each element the norm fixes an id for, keyed by that id.
 var libraryGraphNames sync.Map // document name → map[string]string, or error
 
-// libraryGraphName is the qualified name the encoder writes el under, which
-// positions an effectively named member (`@n`) where the symbol table names it.
-func libraryGraphName(el *identity.LibraryElement) (string, error) {
-	return writtenLibraryName(el.Symbol.DocName, el.ID)
-}
-
 // writtenLibraryName is the qualified name the encoder writes the element of a
 // bundled library document with the fixed id under: a declared or effective name, or `Owner::@n`.
-func writtenLibraryName(doc, id string) (string, error) {
-	cached, ok := libraryGraphNames.Load(doc)
-	if !ok {
-		cached, _ = libraryGraphNames.LoadOrStore(doc, encodeLibraryNames(doc))
+func writtenLibraryName(doc, id string, library *Library) (string, error) {
+	var cached any
+	if library == nil {
+		var ok bool
+		cached, ok = libraryGraphNames.Load(doc)
+		if !ok {
+			cached, _ = libraryGraphNames.LoadOrStore(doc, encodeLibraryNames(doc, nil))
+		}
+	} else {
+		cached = encodeLibraryNames(doc, library)
 	}
 	switch names := cached.(type) {
 	case map[string]string:
@@ -116,8 +120,12 @@ func writtenLibraryName(doc, id string) (string, error) {
 
 // encodeLibraryNames runs the encoder's naming over one bundled library
 // document, so the names it answers with are the ones it writes.
-func encodeLibraryNames(doc string) any {
-	data, err := libs.BundledSource().Read(doc)
+func encodeLibraryNames(doc string, library *Library) any {
+	src := libs.BundledSource()
+	if library != nil {
+		src = library.source
+	}
+	data, err := src.Read(doc)
 	if err != nil {
 		return err
 	}
@@ -133,7 +141,7 @@ func encodeLibraryNames(doc string) any {
 		}
 		return fmt.Errorf("%s: %d syntax error(s):\n  %s", doc, len(messages), strings.Join(messages, "\n  "))
 	}
-	e, err := newEncoder(file, root, doc, IDQualifiedName)
+	e, err := newEncoderWithLibrary(file, root, doc, IDQualifiedName, library)
 	if err != nil {
 		return err
 	}
