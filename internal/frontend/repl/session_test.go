@@ -104,6 +104,64 @@ func TestEmptyBodyReplacesNamespaceWithANotice(t *testing.T) {
 	}
 }
 
+func TestLexicallyMalformedEmptyBodyDoesNotClearNamespace(t *testing.T) {
+	s := NewSession()
+	s.Submit("package P { part def A; }")
+	res := s.Submit("package P { \u00a0 }")
+
+	wants(t, strings.Join(renderResult(res, VerbosityNormal), "\n"), "1:13: error[syntax]: unexpected character U+00A0")
+	wants(t, strings.Join(s.List(), "\n"), "part def A;")
+	if _, _, err := s.lookupSymbol("P::A"); err != nil {
+		t.Errorf("P::A should still be declared: %v", err)
+	}
+	if !res.Rejected() {
+		t.Errorf("malformed clear was not rejected: %v", res.Diagnostics)
+	}
+}
+
+func TestTrailingLexerErrorInMergedBodyIsReported(t *testing.T) {
+	s := NewSession()
+	s.Submit("package P { part def A; }")
+	res := s.Submit("package P {\n  part def B;\n  !\n}")
+
+	wants(t, strings.Join(renderResult(res, VerbosityNormal), "\n"), "3:3: error[syntax]: unexpected character U+0021")
+	if !res.Rejected() {
+		t.Errorf("malformed merge was not rejected: %v", res.Diagnostics)
+	}
+	if _, _, err := s.lookupSymbol("P::A"); err != nil {
+		t.Errorf("P::A should still be declared: %v", err)
+	}
+	rejects(t, strings.Join(s.List(), "\n"), "part def B;")
+}
+
+func TestRejectedNamespaceEditKeepsSiblingDiagnosticLocations(t *testing.T) {
+	s := NewSession()
+	s.Submit("package P { part def A; }")
+	res := s.SubmitAll([]string{"package P { ! }", "part def B :> Missing;"})
+
+	for _, d := range s.Locate(res, res.Diagnostics) {
+		switch d.Message {
+		case "unexpected character U+0021":
+			if d.Line != 1 || d.Column != 13 {
+				t.Errorf("lexer error location = %d:%d, want 1:13", d.Line, d.Column)
+			}
+		case "unresolved reference: Missing":
+			if d.Line != 1 || d.Column != 15 {
+				t.Errorf("unresolved reference location = %d:%d, want 1:15", d.Line, d.Column)
+			}
+		default:
+			t.Errorf("unexpected diagnostic: %+v", d)
+		}
+	}
+	if len(res.Diagnostics) != 2 {
+		t.Errorf("diagnostics = %v, want the lexer error and the unresolved reference", res.Diagnostics)
+	}
+	next := s.Submit("part def Missing;")
+	if len(next.Diagnostics) != 0 {
+		t.Errorf("diagnostics after defining Missing = %v, want none", next.Diagnostics)
+	}
+}
+
 // A merge absorbs the whole snippet the namespace sat in, so the declarations
 // that shared it stay replaceable by name instead of being duplicated.
 func TestMergeKeepsTrackingTheAbsorbedSnippetsNames(t *testing.T) {

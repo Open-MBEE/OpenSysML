@@ -50,8 +50,8 @@ func (s *Scanner) take() lexer.Token {
 	return s.lx.Next()
 }
 
-// ahead returns the n-th token after the one being returned, trivia and
-// comments skipped, scanning further into the queue as needed.
+// ahead returns the n-th token after the one being returned, skipping trivia,
+// comments and lexer errors while scanning further into the queue as needed.
 func (s *Scanner) ahead(n int) lexer.Token {
 	seen := 0
 	for i := s.head; ; i++ {
@@ -59,7 +59,7 @@ func (s *Scanner) ahead(n int) lexer.Token {
 			s.pending = append(s.pending, s.lx.Next())
 		}
 		t := s.pending[i]
-		if t.IsTrivia() || t.Kind == lexer.RegularComment {
+		if t.IsTrivia() || t.Kind == lexer.RegularComment || t.Kind == lexer.Error {
 			continue
 		}
 		if seen == n || t.Kind == lexer.EOF {
