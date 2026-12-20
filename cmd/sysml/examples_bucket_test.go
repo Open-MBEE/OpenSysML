@@ -7,9 +7,8 @@ import (
 	"testing"
 )
 
-// TestBucketExample runs the bucket demo's commands: the model validates, the
-// capacity assertion is violated as the volume is integrated past it, the plain
-// run stops at that sample, and the lower-inflow control holds throughout.
+// TestBucketExample runs the bucket demo's commands: the capacity assertion is
+// violated as the volume is integrated past it, and the lower-inflow control holds.
 func TestBucketExample(t *testing.T) {
 	binary := buildCLI(t)
 	source := filepath.Join("..", "..", "examples", "bucket-demo", "bucket.sysml")
