@@ -17,7 +17,8 @@ import (
 // gzip budget is pinned this way, measured develop plus 500 KB, and re-pinned at each release.
 // Raised on 2026-12-13 for the message event redefinitions: 15,557,395 at develop 1515e1ba5b, 15,592,953 with them.
 // Raised on 2026-12-15 with develop at the budget: 15,650,771 at develop ed4921ccd8, 15,652,493 in the merge queue with the next runtime change on top.
-const replGzipBudget = 15750000 // raised 2026-12-16: 15,699,207 at develop e44ad7b5d6, 15,704,725 with the parser's nesting bound
+// Raised on 2026-12-16: 15,699,207 at develop e44ad7b5d6, 15,704,725 with the parser's nesting bound.
+const replGzipBudget = 15800000 // raised 2026-12-20: 15,743,854 at develop 29b9023caf, 15,750,069 with exact numeric bindings (15,752,300 merged with develop)
 
 // linkBrowserREPL links the RE js sysml with the Makefile's REPL_WASM_GCFLAGS, which every
 // Makefile recipe building that module for a page (-trimpath -tags sysml_re) must pass too.
