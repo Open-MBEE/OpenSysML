@@ -517,7 +517,8 @@ func restep(m int64, x Expr) Expr {
 // operand evaluates per branch after the left; a left evaluates once before it.
 func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (Expr, bool) {
 	l, r := fc.exactness(b.L), fc.exactness(b.R)
-	condSplit := l == exactRational || r == exactRational
+	condSplit := (l == exactRational || r == exactRational) &&
+		condLeaves(b.L)*condLeaves(b.R) <= maxCondSplitLeaves
 	if b.T != TypeBool && (l == binary64 || r == binary64) {
 		return nil, false
 	}
@@ -549,6 +550,21 @@ func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (
 		x = Let{Name: lets[i].Name, Value: lets[i].Value, In: x}
 	}
 	return x, true
+}
+
+const maxCondSplitLeaves = 16
+
+// condLeaves counts conditional leaves of x, capped above maxCondSplitLeaves.
+func condLeaves(x Expr) int {
+	switch w := x.(type) {
+	case Steps:
+		return condLeaves(w.X)
+	case Let:
+		return condLeaves(w.In)
+	case Cond:
+		return min(condLeaves(w.Then)+condLeaves(w.Else), maxCondSplitLeaves+1)
+	}
+	return 1
 }
 
 // hasSplit is whether x, past its steps and bindings, is a split (NumSplit, or
@@ -650,7 +666,8 @@ func (fc *funcCompiler) kindSplit(b Binary, exact func(Binary) (Expr, string)) E
 		}
 	}
 	// Split an exact-rational Cond number operand before hoisting it to TypeNum.
-	if hasCond(num) && fc.exactness(num) == exactRational {
+	if hasCond(num) && fc.exactness(num) == exactRational &&
+		condLeaves(num)*condLeaves(other) <= maxCondSplitLeaves {
 		var m int64
 		var lets []Let
 		if left {
@@ -831,6 +848,9 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg) (Expr, bool) {
 	if other.Type() != TypeInt && (other.Type() != TypeReal || fc.exactness(other) == exactRational) {
 		return nil, false
 	}
+	if other.Type() == TypeReal && fc.exactness(other) != binary64 {
+		other = exactWiden(other)
+	}
 	var lets []Let
 	v, lets := fc.hoist(other, lets)
 	k, _ := leading(args[constIdx].Value)
@@ -843,16 +863,12 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg) (Expr, bool) {
 		cond = fc.intAgainst(cmpOp, v, k, c)
 		then = ToReal{X: v, Exact: true}
 	} else {
-		w := v
-		if fc.exactness(other) != binary64 {
-			w = exactWiden(v)
-		}
 		negOp := ast.OpLe
 		if op == LibMinReal {
 			negOp = ast.OpGe
 		}
-		cond = Unary{Op: ast.OpNot, X: fc.againstRational(negOp, w, k, c), T: TypeBool}
-		then = w
+		cond = Unary{Op: ast.OpNot, X: fc.againstRational(negOp, v, k, c), T: TypeBool}
+		then = v
 	}
 	var out Expr = Cond{C: cond, Then: then, Else: lit, T: TypeReal}
 	for i := len(lets) - 1; i >= 0; i-- {

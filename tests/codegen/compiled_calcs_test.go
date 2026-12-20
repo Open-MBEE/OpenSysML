@@ -1426,6 +1426,10 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in x : Integer;
 			return : Boolean = NumericalFunctions::min(x, 0.99999999999999999) == 1;
 		}
+		calc def IntMaxNearOne {
+			in x : Integer;
+			return : Boolean = NumericalFunctions::max(x, 1.0000000000000001) == 1;
+		}
 		calc def CondExactDecAbsAdd {
 			in flag : Boolean;
 			return : Boolean = NumericalFunctions::abs(if flag ? 0.1 else 1) + 0.2 == 0.3;
@@ -1434,6 +1438,26 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in a : Boolean;
 			in b : Boolean;
 			return : Boolean = NumericalFunctions::max(if a ? 0.1 else 1, if b ? 0.2 else 2) == 0.2;
+		}
+		calc def CondMaxDecFirst {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::max(0.3, if flag ? 0.1 else 1) > 0;
+		}
+		calc def CondMaxDecSecond {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::max(if flag ? 0.1 else 1, 0.3) > 0;
+		}
+		calc def CondMinDecFirst {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::min(0.3, if flag ? 0.1 else 1) > 0;
+		}
+		calc def CondMinDecSecond {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::min(if flag ? 0.1 else 1, 0.3) > 0;
+		}
+		calc def MaxSumNearLimit {
+			in x : Integer;
+			return : Boolean = NumericalFunctions::max(x + 1.0, 9007199254740992.5) == 9007199254740992.5;
 		}
 	}`)
 	for _, target := range codegen.Targets() {
@@ -1473,6 +1497,7 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"CondExactDecRealAbs", []string{"true", "0.1"}}, false},
 				{compiledCase{"IntMaxDec", []string{"0"}}, false},
 				{compiledCase{"IntMaxDec", []string{"1"}}, false},
+				{compiledCase{"IntMaxDec", []string{"9007199254740993"}}, true},
 				{compiledCase{"IntMinDec", []string{"0"}}, false},
 				{compiledCase{"IntMinDec", []string{"1"}}, false},
 				{compiledCase{"RealMaxZeroBound", []string{"0.3"}}, false},
@@ -1483,11 +1508,23 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"ConstAbsNegDec", nil}, false},
 				{compiledCase{"IntMinNearOne", []string{"2"}}, false},
 				{compiledCase{"IntMinNearOne", []string{"0"}}, false},
+				{compiledCase{"IntMaxNearOne", []string{"0"}}, false},
+				{compiledCase{"IntMaxNearOne", []string{"2"}}, false},
 				{compiledCase{"CondExactDecAbsAdd", []string{"true"}}, false},
 				{compiledCase{"TwoCondMax", []string{"true", "true"}}, false},
 				{compiledCase{"TwoCondMax", []string{"true", "false"}}, false},
 				{compiledCase{"TwoCondMax", []string{"false", "true"}}, false},
 				{compiledCase{"TwoCondMax", []string{"false", "false"}}, false},
+				{compiledCase{"CondMaxDecFirst", []string{"true"}}, false},
+				{compiledCase{"CondMaxDecFirst", []string{"false"}}, false},
+				{compiledCase{"CondMaxDecSecond", []string{"true"}}, false},
+				{compiledCase{"CondMaxDecSecond", []string{"false"}}, false},
+				{compiledCase{"CondMinDecFirst", []string{"true"}}, false},
+				{compiledCase{"CondMinDecFirst", []string{"false"}}, false},
+				{compiledCase{"CondMinDecSecond", []string{"true"}}, false},
+				{compiledCase{"CondMinDecSecond", []string{"false"}}, false},
+				{compiledCase{"MaxSumNearLimit", []string{"9007199254740990"}}, false},
+				{compiledCase{"MaxSumNearLimit", []string{"9007199254740992"}}, true},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)
@@ -1496,7 +1533,7 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 					t.Fatalf("%v: interpreter failure %s", tc.c, wantErr)
 				}
 				if tc.refuse {
-					if !strings.Contains(gotErr, "binary64 does not hold exactly") {
+					if !strings.Contains(gotErr, "binary64 does not hold") {
 						t.Errorf("%v: got (%q, %q), want explicit refusal (interpreter %q)", tc.c, got, gotErr, want)
 					}
 				} else if gotErr != "" || got != want {

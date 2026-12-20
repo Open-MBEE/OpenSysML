@@ -1997,7 +1997,8 @@ func isExactLibFn(fqn string) bool {
 func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Arg) (Expr, bool, error) {
 	idx := -1
 	for i, a := range args {
-		if fc.exactness(a.Value) == exactRational && hasCond(a.Value) {
+		if fc.exactness(a.Value) == exactRational && hasCond(a.Value) &&
+			condLeaves(a.Value) <= maxCondSplitLeaves {
 			idx = i
 			break
 		}
