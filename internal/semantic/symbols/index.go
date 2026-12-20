@@ -178,6 +178,7 @@ type Index struct {
 	// its first write since the last TakeChanges (noteBefore).
 	changesBefore map[string]registration
 	reads         ReadRecorder
+	segmentUses   SegmentUses
 	// registeredOnly marks the view name lookup reads on behalf of LookupQualified,
 	// which answers with registered names alone.
 	registeredOnly bool
@@ -377,6 +378,11 @@ type derivedMemo struct{ values sync.Map }
 
 // Frozen reports whether the index has been frozen.
 func (idx *Index) Frozen() bool { return idx.frozen }
+
+// FrozenDocument reports whether a scope tree is shared read-only by models.
+func (idx *Index) FrozenDocument(name string) bool {
+	return idx.frozen || (idx.base != nil && !idx.docRoots.owns(name) && idx.base.DocumentRoot(name) != nil)
+}
 
 // Derived returns build's value for key, computed once per frozen index and
 // released with it; on an index still writable it calls build every time.
@@ -1399,7 +1405,7 @@ func (idx *Index) namedByShort(stated *statedNames, name string) bool {
 	if len(stated.named) == 0 {
 		return false
 	}
-	idx.readSegment(name)
+	idx.readSegmentFor(name, alternateName)
 	short := func(fqn string) bool {
 		return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool {
 			_, ok := shortNamed(sym)
@@ -1422,7 +1428,7 @@ func (idx *Index) namedByShort(stated *statedNames, name string) bool {
 func (walk *lookupWalk) aliased(idx *Index) bool {
 	if walk.aliases == 0 {
 		walk.aliases = -1
-		idx.readSegment(walk.name)
+		idx.readSegmentFor(walk.name, alternateName)
 		if idx.anySegmentName(walk.name, func(fqn string) bool {
 			return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool { return sym.Kind == SymbolAlias })
 		}) {
@@ -2966,7 +2972,7 @@ func (idx *Index) ShortNamed(name string) bool {
 	if name == "" {
 		return false
 	}
-	idx.readSegment(name)
+	idx.readSegmentFor(name, alternateName)
 	generation := idx.generation.get()
 	if v, ok := cachedAt(idx, generation, func() (bool, bool) {
 		v, ok := idx.members.shortNamed[name]
@@ -3005,6 +3011,9 @@ func (idx *Index) shortNamedScan(name string) bool {
 // NamesSeveral reports whether name may name more than one element: several are
 // registered under it as a last segment, or one may carry it as a short name.
 func (idx *Index) NamesSeveral(name string) bool {
+	if idx.segmentUses != nil {
+		idx.segmentUses[name] |= multipleNames
+	}
 	if idx.ShortNamed(name) {
 		return true
 	}
@@ -3056,6 +3065,7 @@ func (idx *Index) fqnsEndingInKey(key string) []string {
 	// A name ending in "::"+key is filed under the segment that suffix ends in,
 	// which is not key's own where key starts with a colon.
 	_, last := splitFQN(fqnSeparator + key)
+	idx.readSegment(last)
 	var out []string
 	for _, fqn := range idx.segmentNames(last) {
 		if fqn == key || strings.HasSuffix(fqn, fqnSeparator+key) {
@@ -3134,6 +3144,7 @@ func (idx *Index) FQNsEndingIn(name string, limit int) []string {
 	if name == "" || limit <= 0 {
 		return nil
 	}
+	idx.readSegment(name)
 	out := idx.segmentNames(name)
 	if len(out) > limit {
 		out = out[:limit]
@@ -3148,6 +3159,7 @@ func (idx *Index) DeclaredFQNsEndingIn(name string, limit int) []string {
 	if name == "" || limit <= 0 {
 		return nil
 	}
+	idx.readSegment(name)
 	var out []string
 	for _, fqn := range idx.segmentNames(name) {
 		prefix, _ := splitFQN(fqn)

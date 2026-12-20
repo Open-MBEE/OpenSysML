@@ -18,7 +18,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
-	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 const (
@@ -2979,7 +2978,7 @@ func (d *decoder) declaredName(qname string) (string, bool) {
 	if found, ok := d.byQName[canonicalQName(qname)]; ok {
 		return found, true
 	}
-	if lib, ok := identity.LibraryCatalog(libs.NewModelIndex()).ElementNamed(qname); ok {
+	if lib, ok := identity.LibraryCatalog(d.librarySnapshot.base()).ElementNamed(qname); ok {
 		return lib.FQN, true
 	}
 	return "", false

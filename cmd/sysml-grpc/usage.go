@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"flag"
+	"os"
 
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/guard/flags"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/usage"
@@ -52,6 +53,7 @@ type options struct {
 	tlsKey               string
 	serveExternal        string
 	fileRoot             string
+	userLibraryPath      string
 	maxRequestBytes      int
 }
 
@@ -81,6 +83,8 @@ func registerFlags(fs *flag.FlagSet) *options {
 	fs.BoolVar(&o.noRecordCache, "no-record-cache", false,
 		"Analyze every model parsed, reading no model record from the record cache and writing none; default off, or OPENSYSML_RECORD_CACHE=0")
 	fs.StringVar(&o.logLevel, "log-level", "info", "Log level (debug, info, warn, error)")
+	fs.StringVar(&o.userLibraryPath, "user-library-path", os.Getenv("OPENSYSML_USER_LIBRARY_PATH"),
+		"Directory of additional SysML/KerML library documents shared by this service; restart to reload (or OPENSYSML_USER_LIBRARY_PATH)")
 	fs.BoolVar(&o.showVersion, "version", false, "Show version and exit")
 	fs.BoolVar(&o.showMan, "man", false, "Write this command's manual page, in roff, to stdout and exit")
 	fs.BoolVar(&o.reportAddress, "report-address", false,
@@ -143,6 +147,10 @@ func doc() usage.Doc {
 				"OPENSYSML_LIBRARY_PATH names another, and it is indexed in the " +
 				"background at startup so the first model to arrive does not wait " +
 				"for it.",
+			"An optional user library is added to the selected standard library with " +
+				"-user-library-path (or OPENSYSML_USER_LIBRARY_PATH); the flag takes " +
+				"precedence, and changing the directory requires a service restart. " +
+				"Only regular .sysml and .kerml files are accepted, up to 16 MiB per file and 64 MiB in total.",
 		},
 		Sections: []usage.Section{{
 			Title: "Serving",

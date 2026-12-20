@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
@@ -25,30 +26,37 @@ func occurrenceNames() map[string]bool {
 	cached, ok := occurrenceNameCache.Load(idx)
 	if !ok {
 		cached, _ = occurrenceNameCache.LoadOrStore(idx, sync.OnceValue(func() map[string]bool {
-			names, seen := map[string]bool{}, map[string]bool{}
-			queue := []string{"Occurrences::Occurrence"}
-			for len(queue) > 0 {
-				t := queue[0]
-				queue = queue[1:]
-				if seen[t] {
-					continue
-				}
-				seen[t] = true
-				for _, member := range idx.LookupDirectChildrenFrom(t, "") {
-					if member.Named() {
-						names[member.Name] = true
-					}
-				}
-				queue = append(queue, librarySupers(idx, t)...)
-			}
-			return names
+			return occurrenceNamesIn(idx)
 		}))
 	}
 	return cached.(func() map[string]bool)()
 }
 
-// inheritedOccurrenceNames returns a mutable copy of the cached inherited occurrence names.
-func inheritedOccurrenceNames() map[string]bool {
+func occurrenceNamesIn(idx *symbols.Index) map[string]bool {
+	names, seen := map[string]bool{}, map[string]bool{}
+	queue := []string{"Occurrences::Occurrence"}
+	for len(queue) > 0 {
+		t := queue[0]
+		queue = queue[1:]
+		if seen[t] {
+			continue
+		}
+		seen[t] = true
+		for _, member := range idx.LookupDirectChildrenFrom(t, "") {
+			if member.Named() {
+				names[member.Name] = true
+			}
+		}
+		queue = append(queue, librarySupers(idx, t)...)
+	}
+	return names
+}
+
+// inheritedOccurrenceNames returns the names the scenario may not reuse.
+func (m *migration) inheritedOccurrenceNames() map[string]bool {
+	if m.library != nil {
+		return occurrenceNamesIn(m.library)
+	}
 	return maps.Clone(occurrenceNames())
 }
 
@@ -208,7 +216,7 @@ func (m *migration) scenario(e *sysmlv1.Element, self string) (*scenario, string
 		m: m, e: e, context: context, self: self,
 		order:      map[*sysmlv1.Element]int{},
 		lines:      map[*sysmlv1.Element]*lifelineRef{},
-		used:       inheritedOccurrenceNames(),
+		used:       m.inheritedOccurrenceNames(),
 		placed:     map[*sysmlv1.Element]bool{},
 		unwritten:  map[*sysmlv1.Element]string{},
 		uses:       map[*sysmlv1.Element]*scenarioStep{},

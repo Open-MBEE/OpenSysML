@@ -49,6 +49,10 @@ type Model struct {
 // guards; a document without a tree is not addressed. It walks the model's ownership once, so it is
 // called before anything shares sem.
 func Open(mu sync.Locker, index *symbols.Index, resolver *resolve.Resolver, sem *semantics.Model, documents []Document, fallback func(*symbols.Symbol) string) *Model {
+	return open(mu, index, resolver, sem, documents, fallback, nil)
+}
+
+func open(mu sync.Locker, index *symbols.Index, resolver *resolve.Resolver, sem *semantics.Model, documents []Document, fallback func(*symbols.Symbol) string, library *export.Library) *Model {
 	model := &Model{Structure: metamodel.NewSymbolStructure(resolver, sem)}
 	unreadable := map[string]error{}
 	written := make([]export.ModelDocument, 0, len(documents))
@@ -62,7 +66,7 @@ func Open(mu sync.Locker, index *symbols.Index, resolver *resolve.Resolver, sem 
 		written = append(written, export.ModelDocument{File: doc.File, Root: doc.Root})
 	}
 	if len(written) > 0 {
-		ids, excluded, err := export.ReadableElementIDs(written, unreadable)
+		ids, excluded, err := export.ReadableElementIDsWithLibrary(written, unreadable, library)
 		if model.Refusal = err; err == nil {
 			model.Excluded = excluded
 			model.IDs = export.NewSymbolIDs(ids, resolver, sem)
@@ -72,5 +76,6 @@ func Open(mu sync.Locker, index *symbols.Index, resolver *resolve.Resolver, sem 
 		}
 	}
 	model.Book = New(mu, index, sem, model.Structure, model.IDs, fallback)
+	model.Book.librarySnapshot = library
 	return model
 }

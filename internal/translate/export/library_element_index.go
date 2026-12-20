@@ -353,11 +353,21 @@ func uuidString(id []byte) string {
 // LibraryRelationshipID is the id the library document doc's own form writes for the
 // relationship its notation states at span; none where the index names no such relationship.
 func LibraryRelationshipID(doc string, span source.Span) (string, bool) {
-	return sharedLibraryIndex().elementIndex().relationship(doc, span)
+	return (*Library)(nil).RelationshipID(doc, span)
+}
+
+// RelationshipID looks up a written relationship in this library's generated index.
+func (index *libraryIndex) RelationshipID(doc string, span source.Span) (string, bool) {
+	return index.orShared().elementIndex().relationship(doc, span)
 }
 
 // LibraryDeclarationID is the id the library document doc's own form writes for the element its
 // notation declares at span, when no catalog derives it; none where the index names no such one.
 func LibraryDeclarationID(doc string, span source.Span) (string, bool) {
-	return sharedLibraryIndex().elementIndex().declaration(doc, span)
+	return (*Library)(nil).DeclarationID(doc, span)
+}
+
+// DeclarationID looks up a written declaration in this library's generated index.
+func (index *libraryIndex) DeclarationID(doc string, span source.Span) (string, bool) {
+	return index.orShared().elementIndex().declaration(doc, span)
 }

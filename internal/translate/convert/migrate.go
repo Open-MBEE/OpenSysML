@@ -48,6 +48,11 @@ const (
 // lay out the views the migration writes. A done ctx stops it between its
 // phases; it then fails with the context's own error, unwrapped.
 func Migrate(ctx context.Context, name string, data []byte, to Format, opts MigrateOptions) (*Migration, error) {
+	return MigrateWithConversion(ctx, name, data, to, opts, Options{})
+}
+
+// MigrateWithConversion applies conversion options to the resulting v2 notation.
+func MigrateWithConversion(ctx context.Context, name string, data []byte, to Format, opts MigrateOptions, output Options) (*Migration, error) {
 	if !to.Writable() {
 		return nil, &NotWritableError{Format: to, Migrating: true}
 	}
@@ -58,7 +63,7 @@ func Migrate(ctx context.Context, name string, data []byte, to Format, opts Migr
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
-	out, _, err := convert(name+sysmlExt, result.Notation, FormatSysML, to, false, Options{})
+	out, _, err := convert(name+sysmlExt, result.Notation, FormatSysML, to, false, output)
 	if gone := ctx.Err(); gone != nil {
 		return nil, gone
 	}

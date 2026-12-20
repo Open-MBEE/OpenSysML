@@ -322,3 +322,15 @@ func TestUndeclaredSignalLintRuntimeSignalType(t *testing.T) {
 		}
 	}
 }
+
+func TestUndeclaredSignalLintReusesFrozenSenders(t *testing.T) {
+	base, project := newSignalUnion(), newSignalUnion()
+	base.replaceDocument("library", map[string]bool{"Remote": true}, nil)
+	if !project.ReuseDocument(base, "library") || project.ReuseDocument(base, "missing") || !project.sent.Has("Remote") {
+		t.Fatal("expected only the library sender to be available for reuse")
+	}
+	project.replaceDocument("model", map[string]bool{"Remote": true, "Local": true}, nil)
+	if project.sent["Remote"] != 2 || base.sent["Remote"] != 1 || base.sent.Has("Local") {
+		t.Fatal("project senders must not change the library")
+	}
+}

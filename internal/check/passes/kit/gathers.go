@@ -21,6 +21,7 @@ type AboutUnion interface {
 
 // Gathers holds workspace-wide audit state and the unions built from documents.
 type Gathers struct {
+	base   *Gathers
 	mu     sync.Mutex
 	docs   map[string]bool
 	unions map[string]Regatherer
@@ -28,6 +29,10 @@ type Gathers struct {
 
 // NewGathers returns gathers with nothing gathered yet.
 func NewGathers() *Gathers { return &Gathers{} }
+
+// Overlay creates private audit unions that can reuse immutable contributions
+// from this completed library analysis. Only frozen documents are eligible.
+func (g *Gathers) Overlay() *Gathers { return &Gathers{base: g} }
 
 // Reset forgets every gathered document and union.
 func (g *Gathers) Reset() {
@@ -131,7 +136,15 @@ func (g *Gathers) UnionOf(ctx *Context, key string, build func() Regatherer) Reg
 		return u
 	}
 	u := build()
+	reuse, canReuse := u.(interface{ ReuseDocument(Regatherer, string) bool })
+	var base Regatherer
+	if canReuse && g.base != nil {
+		base = g.base.Union(key)
+	}
 	for _, doc := range g.documents(ctx) {
+		if base != nil && ctx.Index.FrozenDocument(doc) && reuse.ReuseDocument(base, doc) {
+			continue
+		}
 		u.Regather(ctx, g, doc, nil)
 	}
 	if a, ok := u.(AboutUnion); ok {

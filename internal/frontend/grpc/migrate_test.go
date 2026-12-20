@@ -17,7 +17,98 @@ import (
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/convert"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
+
+func TestMigrateTranslationKeepsStartupLibrarySnapshot(t *testing.T) {
+	root := copySnapshotTestLibrary(t)
+	t.Setenv(libs.LibraryPathEnvVar, root)
+	srv := mustNewService(t, 4)
+	t.Cleanup(srv.Close)
+	mustParsedSources(t, srv, "startup.sysml", "package Startup;")
+	path := filepath.Join(root, "Kernel Libraries", "Kernel Semantic Library", "Occurrences.kerml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(data), "feature self: Occurrence[1]", "feature ping: Occurrence[1]", 1)
+	if edited == string(data) {
+		t.Fatal("standard library fixture no longer declares Occurrence::self")
+	}
+	if err := os.WriteFile(path, []byte(edited), 0600); err != nil {
+		t.Fatal(err)
+	}
+	req := &pb.MigrateRequest{
+		Source:   &pb.MigrateRequest_FilePath{FilePath: filepath.Join("..", "..", "..", "tests", "migrate", "testdata", "xmi", "interaction_context.xmi")},
+		ToFormat: "sysml",
+	}
+	migrate := func(s *Service) string {
+		t.Helper()
+		resp, err := s.Migrate(context.Background(), req)
+		if err != nil || resp.GetError() != "" {
+			t.Fatalf("Migrate: %v / %s", err, resp.GetError())
+		}
+		return resp.Content
+	}
+	got := migrate(srv)
+	t.Setenv(libs.LibraryPathEnvVar, "")
+	control := mustNewService(t, 4)
+	t.Cleanup(control.Close)
+	want := migrate(control)
+	if !strings.Contains(want, "message ping of Ping") {
+		t.Fatal("control migration did not declare message ping")
+	}
+	if got != want {
+		t.Errorf("migration changed after the library rename:\n%s", got)
+	}
+}
+
+func TestMigrateKeepsStartupLibrarySnapshot(t *testing.T) {
+	ctx := context.Background()
+	root := copySnapshotTestLibrary(t)
+	t.Setenv(libs.LibraryPathEnvVar, root)
+	srv := mustNewService(t, 4)
+	t.Cleanup(srv.Close)
+	file := filepath.Join("..", "..", "..", "tests", "migrate", "testdata", "xmi", "vehicle.xmi")
+	migrate := func(to string) string {
+		t.Helper()
+		resp, err := srv.Migrate(ctx, &pb.MigrateRequest{
+			Source:   &pb.MigrateRequest_FilePath{FilePath: file},
+			ToFormat: to,
+		})
+		if err != nil || resp.GetError() != "" {
+			t.Fatalf("Migrate: %v / %s", err, resp.GetError())
+		}
+		return resp.Content
+	}
+	mustParsedSources(t, srv, "startup.sysml", "package Startup;")
+	path := filepath.Join(root, "Kernel Libraries", "Kernel Data Type Library", "ScalarValues.kerml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(data), "datatype Integer specializes Rational", "datatype Renamed specializes Rational", 1)
+	if edited == string(data) {
+		t.Fatal("standard library fixture no longer declares Integer")
+	}
+	if err := os.WriteFile(path, []byte(edited), 0600); err != nil {
+		t.Fatal(err)
+	}
+	hash := mustParsedSources(t, srv, filepath.Base(file)+".sysml", migrate("sysml"))
+	direct, err := srv.Convert(ctx, &pb.ConvertRequest{
+		Source: &pb.ConvertRequest_ModelHash{ModelHash: hash}, ToFormat: "ttl",
+	})
+	if err != nil || direct.GetError() != "" {
+		t.Fatalf("Convert: %v / %s", err, direct.GetError())
+	}
+	const member = `sysml:qualifiedName "ScalarValues::Integer"`
+	if !strings.Contains(direct.Content, member) {
+		t.Fatal("direct export did not resolve the startup Integer type")
+	}
+	if got := migrate("ttl"); !strings.Contains(got, member) {
+		t.Error("migration did not resolve the startup Integer type")
+	}
+}
 
 // TestMigrateMigratesXMI verifies Migrate reads inline xmi bytes and a .xmi file of inferred
 // form, reporting summary and counts always, element verdicts and text only when asked.

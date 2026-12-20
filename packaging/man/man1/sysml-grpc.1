@@ -14,6 +14,12 @@ Connect on one port by default, and caches the files it has parsed.
 The standard library is the copy embedded in this binary unless
 OPENSYSML_LIBRARY_PATH names another, and it is indexed in the background at
 startup so the first model to arrive does not wait for it.
+.PP
+An optional user library is added to the selected standard library with
+\-user\-library\-path (or OPENSYSML_USER_LIBRARY_PATH); the flag takes
+precedence, and changing the directory requires a service restart. Only
+regular .sysml and .kerml files are accepted, up to 16 MiB per file and 64 MiB
+in total.
 .SH OPTIONS
 .TP
 .B \-allow\-insecure\-token\-transport
@@ -130,6 +136,10 @@ process list
 Transport to serve: connect (default; gRPC, gRPC\-Web and Connect on one
 port), grpc (grpc\-go only), or stdio (an evaluation prototype over
 stdin/stdout). The default is connect.
+.TP
+.BI \-user\-library\-path " string"
+Directory of additional SysML/KerML library documents shared by this service;
+restart to reload (or OPENSYSML_USER_LIBRARY_PATH)
 .TP
 .B \-version
 Show version and exit
