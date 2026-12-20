@@ -219,6 +219,15 @@ func testBindingEndLiteralInitializers(t *testing.T) {
 			}
 			then done;
 		}
+		action importedEnum {
+			private import Labels::Mode::idle;
+			first start;
+			then action fill {
+				inout result : Mode = idle;
+				assign result := Mode::busy;
+			}
+			then done;
+		}
 		action aliased {
 			first start;
 			then action fill {
@@ -251,6 +260,7 @@ func testBindingEndLiteralInitializers(t *testing.T) {
 	}{
 		{"qualified", "measure.result", "Demo::Choice::truck", Value.Variant},
 		{"imported", "measure.result", "Demo::Choice::truck", Value.Variant},
+		{"importedEnum", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
 		{"aliased", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
 		{"indirectAlias", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
 		{"typeAlias", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
