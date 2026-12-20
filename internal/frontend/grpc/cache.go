@@ -186,7 +186,7 @@ func (m *CachedModel) Semantics() (*runtime.Model, error) {
 	sem.SetSourceText(cachedSourceText(m))
 	model := runtime.NewModel(sem, resolver)
 	model.SetExpressionParser(lower.ExpressionReader(parser.ParseOneExpression, model.Resolver()))
-	for _, doc := range m.Documents {
+	for _, doc := range m.graphDocuments() {
 		model.RegisterSource(doc.Source)
 	}
 	return model, nil
