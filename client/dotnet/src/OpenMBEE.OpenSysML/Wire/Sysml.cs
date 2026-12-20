@@ -56971,7 +56971,6 @@ namespace OpenMBEE.OpenSysML.Wire {
     /// require. Capabilities are only ever added, never renamed or removed with
     /// their behaviour intact, so requiring one is stable across releases.
     /// Currently defined:
-    ///   "user_library" - GetDiagnostics accepts the user_library target.
     ///   "type_facts" - SymbolInfo carries type_info, multiplicity and
     ///                  specializations, which typed code generation needs.
     ///   "convert"    - the Convert RPC writes a model back out as SysML notation

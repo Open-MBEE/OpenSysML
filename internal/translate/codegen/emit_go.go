@@ -61,6 +61,21 @@ func sysmlStep(n int64) struct{} {
 	return struct{}{}
 }
 
+// sysmlRead is whether the run has read each model-level object.
+var sysmlRead []bool
+
+// sysmlFirstRead spends the n steps reading the object of slot takes, once a run.
+func sysmlFirstRead(slot int, n int64) struct{} {
+	for len(sysmlRead) <= slot {
+		sysmlRead = append(sysmlRead, false)
+	}
+	if !sysmlRead[slot] {
+		sysmlStep(n)
+		sysmlRead[slot] = true
+	}
+	return struct{}{}
+}
+
 // sysmlStepFail leaves the counter one past the limit, saturating at the int64 maximum.
 func sysmlStepFail() {
 	sysmlSteps = sysmlMaxSteps
@@ -374,6 +389,16 @@ func sysmlFinite(r float64) float64 {
 		sysmlFail("arithmetic overflow: result is not a finite Real")
 	}
 	return r
+}
+
+// sysmlRescale is a magnitude over one unit scale expressed over another, the
+// scales' ratio num / den: one ratio, taken first only where the product overflows.
+func sysmlRescale(m, num, den float64) float64 {
+	r := float64(m*num) / den
+	if math.IsInf(r, 0) && !math.IsInf(m, 0) {
+		r = m * float64(num/den)
+	}
+	return sysmlFinite(r)
 }
 
 // Library functions: a NaN result is a domain error, an infinity an overflow.
@@ -790,7 +815,7 @@ func sysmlFormat(v any) string {
 
 // sysmlRun invokes fn, converting a failed check into an error.
 func sysmlRun(fn func()) (err error) {
-	sysmlDepth, sysmlSteps = 0, 0
+	sysmlDepth, sysmlSteps, sysmlRead = 0, 0, nil
 	defer func() {
 		if r := recover(); r != nil {
 			if e, ok := r.(sysmlError); ok {
@@ -808,7 +833,7 @@ func sysmlRun(fn func()) (err error) {
 // EmitGo writes program as a self-contained Go main package whose command line
 // and output match the C program's.
 func EmitGo(w io.Writer, p *Program) error {
-	e := &goEmitter{w: w, collections: p.Collections}
+	e := &goEmitter{w: w, collections: p.Collections, print: p.Print}
 	e.raw(goPrelude)
 	e.raw(goEnumPrelude)
 	e.raw(goEnumTables(p))
@@ -829,7 +854,9 @@ func EmitGo(w io.Writer, p *Program) error {
 }
 
 type goEmitter struct {
-	w      io.Writer
+	w io.Writer
+	// print is how a result that is a quantity is printed.
+	print  *QuantityPrint
 	err    error
 	indent int
 	// resultRange is checked on each return of the function being emitted.
@@ -1042,6 +1069,9 @@ func (e *goEmitter) expr(x Expr) string {
 		return e.refusal(x)
 	case Var:
 		return goLocal(x.Name)
+	case Rescale:
+		num, den := x.factor()
+		return fmt.Sprintf("sysmlRescale(%s, %s, %s)", e.expr(x.X), cReal(num), cReal(den))
 	case ToReal:
 		if x.X.Type().Many() {
 			return "sysmlWiden(" + e.expr(x.X) + ")"
@@ -1097,6 +1127,8 @@ func (e *goEmitter) expr(x Expr) string {
 		return e.call(x.Args, len(x.Op.Operands()), goType(x.Op.Result()), x.Op.goExpr)
 	case Steps:
 		return fmt.Sprintf("sysmlAfter(sysmlStep(%d), %s)", x.N, e.expr(x.X))
+	case FirstRead:
+		return fmt.Sprintf("sysmlAfter(sysmlFirstRead(%d, %d), %s)", x.Slot, x.N, e.expr(x.X))
 	}
 	if s, ok := e.seqExpr(x); ok {
 		return s
@@ -1246,7 +1278,7 @@ func (e *goEmitter) main(fn *Func) {
 	e.linef("\targs = args[2:]")
 	e.linef("}")
 	e.linef("if badRepeat || len(args) != %d {", len(fn.Params))
-	e.linef("\tfmt.Fprintf(os.Stderr, \"usage: %%s [--repeat N]%s\\n\", os.Args[0])", cUsage(fn))
+	e.linef("\tfmt.Fprintf(os.Stderr, \"usage: %%s [--repeat N]%%s\\n\", os.Args[0], %s)", strconv.Quote(usage(fn)))
 	e.linef("\tos.Exit(2)")
 	e.linef("}")
 	e.linef("sysmlReadMaxIntegerBits()")
@@ -1282,11 +1314,37 @@ func (e *goEmitter) main(fn *Func) {
 	}
 	e.linef("for i := 0; i < repeat; i++ {")
 	e.linef("\tif err := sysmlRun(func() { %sresult = %s(%s) }); err != nil {", reset, fn.Ident, strings.Join(args, ", "))
-	e.linef("\t\tfmt.Fprintf(os.Stderr, \"%s: %%s\\n\", err)", fn.Name)
+	e.linef("\t\tfmt.Fprintf(os.Stderr, \"%%s: %%s\\n\", %s, err)", strconv.Quote(fn.Name))
 	e.linef("\t\tos.Exit(1)")
 	e.linef("\t}")
 	e.linef("}")
-	switch {
+	open, shut := "", ""
+	if fn.HeldResult {
+		open, shut = "[", "]"
+	}
+	switch p := e.print; {
+	case p != nil && p.Seq:
+		e.linef("parts := make([]string, len(result.data))")
+		e.linef("for i, v := range result.data {")
+		e.linef("\tparts[i] = sysmlFormat(v) + %s", strconv.Quote(p.Close))
+		e.linef("}")
+		e.linef("switch result.shape {")
+		e.linef("case sysmlNull:")
+		e.linef("\tfmt.Println(\"null\")")
+		e.linef("case sysmlOne:")
+		e.linef("\tfmt.Println(parts[0])")
+		e.linef("default:")
+		e.linef("\tfmt.Println(\"[\" + strings.Join(parts, \", \") + \"]\")")
+		e.linef("}")
+	case p != nil && !p.Each:
+		e.linef("fmt.Println(%s + sysmlFormat(result) + %s)", strconv.Quote(open+p.Open), strconv.Quote(p.Close+shut))
+	case p != nil:
+		e.linef("units := []string{%s}", cStrings(p.Units))
+		e.linef("parts := make([]string, len(result.data))")
+		e.linef("for i, v := range result.data {")
+		e.linef("\tparts[i] = sysmlFormat(v) + units[i]")
+		e.linef("}")
+		e.linef("fmt.Println(%s + strings.Join(parts, \", \") + %s)", strconv.Quote(p.Open), strconv.Quote(p.Close))
 	case fn.Result.Many():
 		e.linef("fmt.Println(sysmlFormatSeq(result))")
 	case fn.HeldResult:

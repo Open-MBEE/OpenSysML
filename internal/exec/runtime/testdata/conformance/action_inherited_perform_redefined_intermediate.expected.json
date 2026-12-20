@@ -1,0 +1,9 @@
+{
+	"libraries": true,
+	"type": "action",
+	"evaluate": "test::Middle::run",
+	"performers": [
+		{"object": "test::leaf", "slots": {"label": {"type": "String", "value": "leaf"}}},
+		{"object": "test::mid", "slots": {"label": {"type": "String", "value": "middle"}}}
+	]
+}

@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -644,11 +645,11 @@ func TestCompiledCalcsAgreeWithInterpreter(t *testing.T) {
 				}
 			}
 			s := loadCompileFixture(t)
-			for _, c := range compiledCases {
+			for _, c := range slices.Concat(compiledCases, quantityCases) {
 				exe, program := fixtureCalc(t, s, c.calc, target)
 				wantValue, wantFailure := interpreted(t, s, c)
 				gotValue, gotFailure := compiledRun(t, exe, c)
-				if heldIntegerRefused(program, c, gotFailure, wantFailure) {
+				if heldIntegerRefused(program, c, gotFailure, wantFailure) || heldQuantityRefused(c, gotFailure, wantFailure) {
 					continue
 				}
 				if gotFailure == wantFailure && gotValue != wantValue && target == codegen.TargetC && transcendental[c.calc] && withinUlps(gotValue, wantValue, 2) {
@@ -930,7 +931,7 @@ func TestCompiledStepBudgetMatchesInterpreter(t *testing.T) {
 			}
 			s := loadCompileFixture(t)
 			checked := 0
-			for _, c := range compiledCases {
+			for _, c := range slices.Concat(compiledCases, quantityCases) {
 				exe, program := fixtureCalc(t, s, c.calc, target)
 				steps, ok := stepsTaken(t, s, c, limit)
 				if !ok {
@@ -953,7 +954,7 @@ func TestCompiledStepBudgetMatchesInterpreter(t *testing.T) {
 						continue
 					}
 					gotValue, gotFailure := compiledRun(t, exe, c)
-					if heldIntegerRefused(program, c, gotFailure, wantFailure) {
+					if heldIntegerRefused(program, c, gotFailure, wantFailure) || heldQuantityRefused(c, gotFailure, wantFailure) {
 						continue
 					}
 					if gotFailure == wantFailure && gotValue != wantValue && target == codegen.TargetC && transcendental[c.calc] && withinUlps(gotValue, wantValue, 2) {
@@ -1079,8 +1080,6 @@ func TestCompileRefusesWhatItCannotCompile(t *testing.T) {
 		{"SetResult", "result: a Refused::IntSet, a record, which a program cannot print"},
 		{"CollectionIndex", "library function CollectionFunctions::# is not compiled"},
 		{"SubsetLocal", "attribute ys redefines or subsets a feature, inheriting a shape it does not state"},
-		{"TensorParam", "type Quantities::TensorQuantityValue holds quantities, and a quantity with a unit has no native layout"},
-		{"TensorBuilt", "type Quantities::TensorQuantityValue holds quantities, and a quantity with a unit has no native layout"},
 		{"MetaCast", "a `meta` cast, whose metaobject reflects a model element and has no native representation"},
 	} {
 		_, err := compileCalc(s, "Refused::"+tc.calc, codegen.TargetGo)

@@ -180,6 +180,31 @@ and warnings, go to standard error. So
 `sysml -satisfy checks.sysml > verdicts.txt` records the results in the file and leaves any
 problems visible on the terminal.
 
+## Evaluating every value
+
+`-e` evaluates the expressions it is given. `-eval-all` asks the model which values it states and
+evaluates them all: every attribute with a value under each structure definition and each usage a
+package declares, read with the redefinitions that context states, through the parts it composes.
+
+```bash
+$ sysml -eval-all gearing.sysml
+✓ package Gearing
+✓ Gearing::Stage
+  Gearing::Stage::ratio = <undetermined>: teethOut has no value in the model
+✓ Gearing::Reduction
+  Gearing::Reduction::teethIn = 10
+  Gearing::Reduction::teethOut = 25
+  Gearing::Reduction::ratio = 2.5
+```
+
+A formula whose inputs its context does not bind — `ratio` on the general `Stage` — is reported
+`<undetermined>` and does not fail the run; under `Reduction`, which redefines the inputs, it has
+its value. A value that cannot be evaluated at all, such as a division by zero or quantities of
+units that do not combine, is reported `?` and the run exits 2, so the flag gates every formula
+of a model in CI without a list of expressions to keep current. Each name printed is the
+expression `-e` reads the same value by. See
+[Evaluating every value](../reference/cli.md#evaluating-every-value) for the full account.
+
 ## Checking as a gate
 
 `-validate` does not evaluate any of the model's conditions. It loads the model and reports
@@ -327,9 +352,30 @@ only hold rounded, is almost always a slip or a surprise. `-strict` leaves them 
 `-disable-lint <code>` switches one off (`%lint <code> off` at the prompt,
 `disabledLints` in an editor). `rounded-real-literal` is opt-in, since most decimals written
 to a `Real` round: `-enable-lint rounded-real-literal` switches it on (`%lint
-rounded-real-literal on`, `enabledLints`). Four more opt-in lints report model hygiene rather
-than slips: `unused-definition`, `missing-doc`, `naming-convention` and `empty-enum`.
+rounded-real-literal on`, `enabledLints`). Two more opt-in lints report likely slips:
+`redefinition-outside-inheritance`, a `:>>` whose name reaches a feature its owner does not
+inherit, and `unit-precedence`, a unit that measures only the right operand of a division
+(`1 / 15 [km]`). Six report model hygiene rather than slips: `unused-definition`, `missing-doc`,
+`naming-convention`, `empty-enum`, `untyped-usage` and `unused-parameter`.
 [The diagnostics reference](../reference/diagnostics.md) states exactly what each reports.
+
+## Fixing and refactoring in place
+
+A diagnostic that knows its own repair carries a fix, and `-fix` applies them: every fix that
+needs no choosing is written into the files, which are analyzed again until nothing is left to
+fix. `-dry-run` shows the change as a diff instead.
+
+```bash
+sysml model.sysml -fix -dry-run
+sysml model.sysml -fix
+```
+
+Three refactorings rewrite the model the same way, touching only the text they change:
+`-rename <element>=<name>` renames an element and every reference to it, `-extract-definition
+<usage>` turns a usage into a definition and the usage defined by it, and `-inline-definition
+<definition>` does the reverse. Each is refused rather than written when a reference would end up
+reaching something else. [Refactoring the model](../reference/cli.md#refactoring-the-model) has
+the rules.
 
 ## Working inside a package-manager project
 

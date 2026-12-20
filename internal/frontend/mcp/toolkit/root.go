@@ -129,6 +129,12 @@ func (r Root) Resolve(path string, opts ...Option) (Resolved, error) {
 // when the server started, a relative path taken from the working directory. The path is read as
 // the system reads it: a `..` after a link leaves the link's target, so nothing is cleaned first.
 func (r Root) Opens(path string) error {
+	return r.OpensUnder(path, nil)
+}
+
+// OpensUnder is Opens for a file that may also lie, links followed, under one of
+// the exempt directories, as Exempt lets it for Resolve.
+func (r Root) OpensUnder(path string, exempt []string) error {
 	if !filepath.IsAbs(path) {
 		cwd, err := os.Getwd()
 		if err != nil {
@@ -139,6 +145,11 @@ func (r Root) Opens(path string) error {
 	opened, err := openedPath(path)
 	if err != nil {
 		return fmt.Errorf("resolving %s: %w", path, err)
+	}
+	for _, dir := range exempt {
+		if realDir, err := filepath.EvalSymlinks(dir); err == nil && Under(realDir, opened) {
+			return nil
+		}
 	}
 	if !Under(r.Real, opened) {
 		return fmt.Errorf("%s is %s, outside the workspace root %s", path, opened, r.Dir)

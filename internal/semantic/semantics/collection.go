@@ -211,7 +211,9 @@ func (m *Model) invocationSources(scope *symbols.Scope, e *ast.InvocationExpr, f
 		return nil, false
 	}
 	srcs, ok := m.inferredInvocationSources(scope, e, fn)
-	m.inferredTyping = m.inferredTyping || ok
+	if ok {
+		m.inferredAnswers++
+	}
 	return srcs, ok
 }
 
@@ -546,7 +548,7 @@ func (m *Model) collectSources(scope *symbols.Scope, e *ast.CollectExpr) ([]coll
 	if !ok || m.bySpecification {
 		return nil, false
 	}
-	m.inferredTyping = true
+	m.inferredAnswers++
 	return m.bodySources(scope, body)
 }
 

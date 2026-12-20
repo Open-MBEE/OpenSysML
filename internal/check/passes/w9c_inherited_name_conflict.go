@@ -169,9 +169,9 @@ func NewUsageTargets(model *semantics.Model, idx *symbols.Index, resolver *resol
 		if general == nil {
 			continue
 		}
-		// So is the target written at the offset, which the one chosen replaces.
-		_, span := ast.TargetName(rel.Target)
-		if !general.IsFeature() || rel.Target != nil && span.Offset <= at && at <= span.End() {
+		// So is the target written at the offset, which the one chosen replaces: the offset may be
+		// that of any segment of it, a chain's being judged from where its path starts.
+		if !general.IsFeature() || rel.Target != nil && rel.Target.Span().Offset <= at && at <= rel.Target.Span().End() {
 			t.unwritten = append(t.unwritten, general)
 		}
 	}

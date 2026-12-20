@@ -91,6 +91,13 @@ func ReplaySpelling(spelling string) bool {
 	return spelling == "replay" || strings.HasPrefix(spelling, replayPrefix)
 }
 
+// ReplayFile returns the witness file a `replay:<file>` spelling names, so a
+// surface that confines its files can check it before ParseSchedulePolicy reads it.
+func ReplayFile(spelling string) (string, bool) {
+	file, found := strings.CutPrefix(spelling, replayPrefix)
+	return file, found && file != ""
+}
+
 // exploreOptionsPrefix opens the `explore` spelling that carries options.
 const exploreOptionsPrefix = "explore:"
 

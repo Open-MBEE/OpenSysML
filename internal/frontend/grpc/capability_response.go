@@ -53,7 +53,7 @@ func (s *Service) filterSymbolInfo(info *pb.SymbolInfo) *pb.SymbolInfo {
 // valueToProto converts a value of cached's model, naming a metaobject's
 // element by the id the model's symbol context gives it.
 func (s *Service) valueToProto(rt *runtime.Context, value runtime.Value, cached *CachedModel) *pb.Value {
-	out := protoconv.ValueToProtoWith(rt, value, cached.Index, cached.SymbolContext())
+	out := cached.valueToProto(rt, value)
 	s.filterValueCapabilities(out)
 	return out
 }
@@ -67,7 +67,7 @@ func (s *Service) valuesToProto(rt *runtime.Context, values map[string]runtime.V
 }
 
 func (s *Service) instanceGraphToProto(rt *runtime.Context, inst *runtime.Instance, cached *CachedModel) protoconv.InstanceGraph {
-	graph := protoconv.InstanceGraphToProtoWithin(rt, inst, cached.Index, protoconv.DefaultGraphBounds(), cached.SymbolContext())
+	graph := cached.instanceGraphToProto(rt, inst)
 	for _, instance := range graph.All {
 		s.filterInstanceCapabilities(instance)
 	}

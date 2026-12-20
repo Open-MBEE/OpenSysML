@@ -347,6 +347,11 @@ func (ec *EvalContext) evalQualifiedName(qn *ast.QualifiedName, at *program.Expr
 		return val, err
 	}
 
+	// A member of a definition or a namespace-level usage is read as that context holds it.
+	if val, ok, err := ec.modelMemberValue(at, qn, nil); ok {
+		return val, err
+	}
+
 	// Evaluate the final symbol's declaration
 	if decl, ok := currentSym.Decl.(*ast.Usage); ok {
 		if val, ok, err := ec.usageValue(currentSym, decl, qn); ok {

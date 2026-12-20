@@ -232,7 +232,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 		Root:                    root,
 		Groups:                  groups,
 		Version:                 info.Version,
-		Workspace:               newWorkspace(),
 		NewWorkspace:            newWorkspace,
 		CacheSize:               opts.cacheSize,
 		UserLibraryPath:         opts.userLibraryPath,

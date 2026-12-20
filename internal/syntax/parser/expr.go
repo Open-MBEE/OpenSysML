@@ -27,6 +27,10 @@ func (p *Parser) ParseMultiplicity() *ast.Multiplicity {
 // parseConditional parses `if cond ? then else else` or falls through.
 func (p *Parser) parseConditional() ast.Node {
 	if p.atKeyword("if") {
+		if !p.descend() {
+			return p.nestingErrorNode()
+		}
+		defer p.ascend()
 		start := p.peek().Span.Offset
 		p.advance() // if
 		cond := p.parseBinary(precNullCoalesce)
@@ -158,7 +162,11 @@ func (p *Parser) parseBinary(minPrec int) ast.Node {
 			if bop.rightAssoc {
 				nextMin = bop.prec
 			}
-			right := p.parseBinary(nextMin)
+			right := p.nestingErrorNode()
+			if p.descend() {
+				right = p.parseBinary(nextMin)
+				p.ascend()
+			}
 			e.Operands = []ast.Node{left, right}
 		}
 		e.NodeSpan = p.spanFrom(start)
@@ -169,6 +177,10 @@ func (p *Parser) parseBinary(minPrec int) ast.Node {
 
 // parseUnary parses prefix operators and the `all` extent, then a primary.
 func (p *Parser) parseUnary() ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := p.peek().Span.Offset
 	var op ast.OperatorKind
 	switch {

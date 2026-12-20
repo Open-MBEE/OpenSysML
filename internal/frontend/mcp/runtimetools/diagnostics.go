@@ -15,8 +15,8 @@ import (
 type DiagnosticsInput struct {
 	ModelInput
 	UserLibrary bool     `json:"userLibrary,omitempty" jsonschema:"report diagnostics of the configured user library instead of a project, optionally in strictConformance mode"`
-	DisableLint []string `json:"disableLint,omitempty" jsonschema:"lints left out of the diagnostics, by code (sysml -disable-lint): undeclared-signal, deferred-keeper-unmarked, rounded-real-literal, unused-definition, missing-doc, naming-convention or empty-enum"`
-	EnableLint  []string `json:"enableLint,omitempty" jsonschema:"opt-in lints kept in the diagnostics, by code (sysml -enable-lint): rounded-real-literal, unused-definition, missing-doc, naming-convention or empty-enum; off unless named, disableLint wins"`
+	DisableLint []string `json:"disableLint,omitempty" jsonschema:"lints left out of the diagnostics, by code (sysml -disable-lint): undeclared-signal, deferred-keeper-unmarked, rounded-real-literal, unused-definition, missing-doc, naming-convention, empty-enum, untyped-usage, unused-parameter, redefinition-outside-inheritance or unit-precedence"`
+	EnableLint  []string `json:"enableLint,omitempty" jsonschema:"opt-in lints kept in the diagnostics, by code (sysml -enable-lint): rounded-real-literal, unused-definition, missing-doc, naming-convention, empty-enum, untyped-usage, unused-parameter, redefinition-outside-inheritance or unit-precedence; off unless named, disableLint wins"`
 }
 
 func (g *group) registerDiagnostics(s *mcp.Server) {

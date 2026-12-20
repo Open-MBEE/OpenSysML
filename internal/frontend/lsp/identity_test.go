@@ -456,8 +456,15 @@ func TestIdentityActionHonorsKindFilter(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(acts) != tc.want {
-			t.Errorf("only=%v: actions = %+v, want %d", tc.only, acts, tc.want)
+		// A `refactor` filter asks for the declaration's refactorings as well.
+		identity := 0
+		for _, act := range acts {
+			if actionKind(act) == identityActionKind {
+				identity++
+			}
+		}
+		if identity != tc.want {
+			t.Errorf("only=%v: actions = %+v, want %d identity rewrites", tc.only, acts, tc.want)
 		}
 	}
 }

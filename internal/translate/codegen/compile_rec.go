@@ -427,6 +427,12 @@ func (fc *funcCompiler) compileChain(n *ast.FeatureChainExpr) (Expr, error) {
 		return nil, err
 	}
 	for _, part := range parts {
+		if x.Type().IsTensor() {
+			if x, err = fc.tensorFeature(x, part.Text, chainText(n)); err != nil {
+				return nil, err
+			}
+			continue
+		}
 		if x, err = fc.member(x, part.Text, chainText(n)); err != nil {
 			return nil, err
 		}

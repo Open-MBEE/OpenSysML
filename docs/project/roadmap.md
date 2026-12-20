@@ -598,8 +598,9 @@ constraints and requirements, documents, actions, state machines, embedding. Pha
    functions over quantities and units, an enumeration that specializes another type, and the
    interpreter's `Array`/`NumericalVector`/`VectorQuantity` kinds (#883) until they have a native
    layout. A collection object compiles once its definition types its `elements`, a `Set`'s as a
-   native set (X7). Quantities with units are what stands between "a calc compiles" and "an analysis
-   case compiles" (A1).
+   native set, a quantity with a unit as its magnitude and a tensor as its row-major components
+   (X7). A quantity across the program's own boundary — a parameter of the compiled calc — is what
+   still stands between "a calc compiles" and "an analysis case compiles" (A1).
 2. **The step budget (landed).** A compiled program carries the interpreter's counter: the typed
    IR's `Steps` node spends, on each compiled node, the steps the interpreter spends on its source
    node, at the point the interpreter spends them relative to anything that can fail; the C and Go
@@ -1816,8 +1817,8 @@ evaluator refused outright — the unary `~` — was adjudicated abstract-only r
 value, KerML 1.0 §8.2.5.8.1 marking it undefined and the checker now warning on its use
 ([bitwise-complement.md](bitwise-complement.md)). What follows is
 measured against `runtime/eval.go` and `bin/sysml` at this baseline: each landed item is stated
-with what it leaves, and what is still open in the track is X7's native tensor layout, which
-waits on N2.1's quantities.
+with what it leaves. X7's native tensor layout landed with N2.1's quantities and units, which
+closes the track.
 
 ## X1 — constructors: `new Pt(1, 2)` as a value (landed)
 
@@ -1919,7 +1920,7 @@ compilation refuses a calc that binds or applies a function value with a typed e
 against `bin/sysml -compile` at this baseline). It is not an arbitrary closure over statements,
 and was not meant to be.
 
-## X7 — tensors and set-producing expressions (values, RDF and the native set landed; the native tensor waits on quantities)
+## X7 — tensors and set-producing expressions (landed: values, RDF, the native set and the native tensor)
 
 The representation decisions are all taken. Since #883 a `Collections::Array` is a `ValArray`
 with its dimensions and row-major elements, a `NumericalVectorValue` a `ValVector`, and a
@@ -1952,10 +1953,13 @@ and components, and no `sysx:` term beyond what every other expression already u
 `Set`'s and a `UniqueCollection`'s `elements` as a third shape of the compiled collection value
 that holds each member once in the interpreter's canonical order, with membership, size, equality
 by members and the set-to-sequence conversions at bindings agreeing with the interpreter on both
-backends ([native-compilation.md](native-compilation.md), *Collections*). **What remains open** is
-the native tensor: its components are quantities, and no quantity with a unit has a native layout
-yet, so `sysml -compile` refuses a `TensorQuantityValue` with a typed error saying so. That is not
-separable work — it follows N2.1's quantities and units, and is recorded there. Also still
+backends ([native-compilation.md](native-compilation.md), *Collections*). **The native tensor landed** with
+N2.1's quantities and units: a quantity compiles to its magnitude with the unit fixed where the
+calc is compiled, and a vector or tensor of any rank to its row-major components, each in its own
+unit, agreeing with the interpreter on values, errors and steps on both backends
+([native-compilation.md](native-compilation.md), *Quantities and tensors*, which also names what
+is refused: a quantity as the compiled calc's own parameter, exact Rational magnitudes, tensor
+products and non-literal indexes among them — N2.1's remainder). Also still
 refused, each by name: a library collection type used directly or a specialization that leaves
 `elements` untyped, a set of records, and `Map`/`Array` specializations.
 
@@ -2424,25 +2428,19 @@ subsetting's conformance a checked rule. The 5 *approximate* rows (a check under
 that covers the pilot's constraint without matching it) are honest as they stand and become
 faithful one at a time as their wording is aligned.
 
-**What remains is the second denominator**, and it is the whole of the track:
+**The second denominator is closed too**:
 [validation-constraints.md](validation-constraints.md) counts the 449 constraints the pinned
-documents state that no pilot validator names — 401 implemented, 6 deliberate and **42 not
-implemented**, 8 of them KerML's and 34 SysML's (the manifest as #2965 corrected it, each row
-read against the code: it had recorded 136, most of them implied relationships and derived
-properties the tree already computes). Each of the 42 is a rule the specification states and
-nothing here computes: 9 are `check*` constraints, an implied specialization or binding the
-side tables do not give — `checkConnectorBinaryObjectSpecialization`,
-`checkControlNodeSpecialization`, `checkDecisionNodeOutgoingSuccessionSpecialization`,
-`checkLiteralExpressionSpecialization`, `checkMergeNodeIncomingSuccessionSpecialization`,
-`checkMetadataFeatureSemanticSpecialization`, `checkSatisfyRequirementUsageBindingConnector`,
-`checkTransitionUsagePayloadSpecialization` and
-`checkTransitionUsageTransitionFeatureSpecialization` — and 33 are `derive*` constraints, a
-derived property not computed; none is a `validate*`. **Not started** as an ordered item. Work
-them a clause at a time, the 9 `check*` constraints first, then the 33 `derive*` ones; write
-the negative case first, implement the rule in the tier its subject belongs to, and let each
-change move exactly its row, `make docs-counts` regenerating the summary. A row whose
-constraint the notation cannot violate is recorded *deliberate* with its reason rather than
-implemented.
+documents state that no pilot validator names — 443 implemented, 6 deliberate and **none not
+implemented** (42 at the `v0.13.0` refresh, 9 `check*` and 33 `derive*`, after #2965 corrected
+the manifest from the 136 it had recorded). The 9 `check*` constraints, implied specializations
+and bindings, are now given by the side tables, and the 33 `derive*` ones are served by the
+metamodel evaluator, each probed over a model under `tools/census/validation/testdata/formal/`;
+the last two were `deriveAllocationDefinitionAllocation` and
+`deriveRenderingDefinitionRendering`. The 6 *deliberate* rows each state their reason and stay
+as recorded. Of the 443, 228 are *faithful* and 215 *approximate*: an approximate `derive*` row
+is served but was not compared with the document's OCL or the pinned pilot, and moves to
+faithful when that comparison is recorded. Nothing in this track is open; a constraint a later
+pin of the documents adds enters the manifest as a row and is worked there.
 
 ---
 
@@ -2933,6 +2931,15 @@ documented schemas (`behavior-ir-schema.md`, proposed, beside the design record)
 Go — the Lean decoder of M1L is the first such consumer — so byte-stability alone is not the exit
 criterion: every fixture's IR and trace validate against the schema. This item gates everything
 else in the track.
+
+**Landed so far:** the tables (`internal/ir/bir`), the canonical form at version 1 with its
+encoder, decoder and digest, and the lowering of an action or state machine graph to it,
+byte-stable over the execution conformance corpus
+([the canonical form](../internals/design/behavior-ir-schema.md)). **Remaining:** the content of
+the elements a record names, so that the form is enough to run from; the interpreter entry that
+runs from a decoded artifact, with the corpus and its golden traces through it; calculation
+bodies; the machine-readable schemas of the form, the trace record and the trace map; and the
+written semantics with its rule-to-case table.
 
 ## M1L — a Lean model of the IR, and the replay checker
 
@@ -3818,18 +3825,19 @@ against `develop` has merged and shipped, but #1477, closed for #1502.
   client's first NuGet publication, which the next tag
   makes (I9, #2852); and the cells [client-parity.md](../reference/client-parity.md) states *not
   bound*, worked per client as a program needs them. Client parity itself is closed.
-- **Track X** — X7's native tensor layout, which follows N2.1's quantities and units. X7's
-  native set and collection layout landed, and X8 is closed: both harness halves are in place,
-  the RDF expression-tree round trip in #2967.
-- **Track N** — N2.1's remainder (a record as a compiled calc's parameter or result, quantities
-  and units, the collection and tensor kinds), N2.3 (the rest of the library), N2.4 (the C ABI),
+- **Track X** — closed. X7's native set, collection and tensor layouts landed, the tensor with
+  N2.1's quantities and units, and X8 is closed: both harness halves are in place, the RDF
+  expression-tree round trip in #2967.
+- **Track N** — N2.1's remainder (a record or a quantity as a compiled calc's parameter or a
+  record as its result, exact Rational magnitudes, the quantity and tensor forms
+  [native-compilation.md](native-compilation.md) refuses, the remaining collection kinds), N2.3 (the rest of the library), N2.4 (the C ABI),
   N2.5 (packaging) and the whole-model phases.
 - **Track D** — D8's instance-graph profile and ontology modules, D10's write-through, D13's
   items 1, 3 and 4 (units, re-migration identity, the measurement that lifts the notice).
   Nothing moved in the three since the previous refresh.
-- **Track V** — the 42 constraints the specifications state, no pilot validator names and
-  nothing here computes, 9 `check*` and 33 `derive*` (not started). The census's 46 *unknown*
-  rows are closed by record.
+- **Track V** — nothing open: the 42 constraints the specifications state, no pilot validator
+  names and nothing computed at `v0.13.0` are all implemented (443 of 449, 6 deliberate). The
+  census's 46 *unknown* rows are closed by record.
 - **Track T** — nothing open: T1's `0.13.0` performance record landed in #2974.
 - **Track P** — P7's remaining steps, 8 through 10 of its design record (#451); the earlier
   steps are merged. Last in its track and behind every other open item.
@@ -3856,8 +3864,8 @@ in the six steps has started, so the order stands with that step shortened.
 1. **Track I: I3's R package, then I4's client** — the R package first, replaying `conformance/`
    as Julia and MATLAB do; then the C client over `libcurl`. The C *ABI* half of I4 is not
    here — it is step 6.
-2. **X7's native layout** — the tensor's native layout with N2.1's quantities (the set's
-   landed). X8's round trip over every RDF expression-tree form landed (#2967), so every later
+2. **X7's native layout (landed)** — the tensor's native layout with N2.1's quantities, after
+   the set's. X8's round trip over every RDF expression-tree form landed (#2967), so every later
    expression item is measured.
 3. **D13's items 1, 3 and 4, then D8's instance profile** — the migration's units (L5's symbol
    table is in place), stable re-migration identity over the element identity annotations, then
@@ -3878,8 +3886,7 @@ in the six steps has started, so the order stands with that step shortened.
    point looks like (N2.2, the budget, has landed and no longer gates it), so a stable
    native/embedded calling contract exists to design against rather than three.
 
-Beside the order, whenever a session has room: Track V's 42 unimplemented constraints (T1's
-`0.13.0` record landed in #2974), N2.1's remainder, the large-model design's fourth
+Beside the order, whenever a session has room: N2.1's remainder, the large-model design's fourth
 step, behavioral editing's in-place rewriting, and the open pull requests above to review. The
 next release cuts from
 `develop`, which carries 309 fragments under `changes/unreleased/` past `v0.13.0` (62 added, 34
@@ -3897,8 +3904,8 @@ which segment it bumps is the release checklist's decision, recorded there (`CON
   macOS half on an Apple Developer account. None gates the others or anything below.
 - **Track L.** L3–L8 landed and #1244 gates them. Nothing remains in the track; its census moves
   with the runtime, adjudicated per change.
-- **Track N.** N2.1's remainder first — quantities and units, then a record across the compiled
-  calc's boundary — since compiling an analysis case and the differential's record and
+- **Track N.** N2.1's remainder first — a quantity and a record across the compiled calc's
+  boundary, quantities and units having landed with X7's tensor — since compiling an analysis case and the differential's record and
   constructor coverage both need it; N2.2 (the budget) landed, so N2.4 waits only on M1; N2.3
   tracks L4 package by package; N2.6's actions and states are Track M's M1/M2.
 - **Track D.** Both ratchets read 853 of 897 stable with 7 whitespace-only and 37 refused at the
@@ -3909,13 +3916,12 @@ which segment it bumps is the release checklist's decision, recorded there (`CON
 - **Track F, S, E.** Closed. `known_failures.txt` has no line; the region-order choice points
   are recorded; E3 and E5 are closed by record and no work follows them.
 - **Track X.** X2–X6, X7's values and X8 whole landed: its typing, the pilot differential and
-  the round trip over every RDF expression-tree form (#2967). What is left is X7's native
-  tensor layout once quantities have one — step 2 above.
+  the round trip over every RDF expression-tree form (#2967), and X7's native tensor layout
+  with the quantities it needs. Nothing remains in the track.
 - **Track A, Q.** Closed: A7, A4 and A8 and Q2's query side, Q3 and Q5 all landed, Q5 whole in
   `v0.12.0`.
-- **Track V.** Work the 42 specification-stated constraints that are not implemented, a clause
-  at a time, the 9 `check*` first, negative case first, each change moving its row. The
-  census's 46 *unknown* rows are closed by record.
+- **Track V.** Closed: none of the 449 specification-stated constraints is not implemented,
+  and the census's 46 *unknown* rows are closed by record.
 - **Track I.** The R package, then the C client — step 1 above. Client parity
   and I6–I8 are closed, I2's Python remainder and I5 are withdrawn, and I9 waits only on the
   next tag's NuGet publication.

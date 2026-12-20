@@ -4,6 +4,7 @@
 from opensysml._version import VERSION as _declared_version
 from opensysml.connection import (
     Connection,
+    DEFAULT_CALL_TIMEOUT,
     DEFAULT_PORT,
     named_target,
     split_target,
@@ -202,7 +203,7 @@ __all__ = [
     "WrongKindError",
     "load", "loads", "parse_sources", "connect", "convert", "migrate", "read_json",
     "evaluate", "instantiate",
-    "DEFAULT_PORT", "split_target",
+    "DEFAULT_PORT", "DEFAULT_CALL_TIMEOUT", "split_target",
     "__version__"
 ]
 
@@ -343,7 +344,8 @@ def load(file_path, host='localhost', port=None, strict=False,
 
 
 def connect(host='localhost', port=None, auto_start=True, version=None,
-            require_capabilities=None, token=None, user_library_path=None):
+            require_capabilities=None, token=None, timeout=DEFAULT_CALL_TIMEOUT,
+            user_library_path=None):
     """Create a new connection to sysml-grpc service.
     
     Convenience function that creates a new Connection instance.
@@ -364,6 +366,9 @@ def connect(host='localhost', port=None, auto_start=True, version=None,
             must report, checked at connect time
         token (str, optional): Bearer token every call carries, for a service
             that requires one; defaults to $OPENSYSML_GRPC_TOKEN
+        timeout (float, optional): Seconds any one call may take, the connect
+            handshake included, before it raises ServiceTimeoutError (default:
+            ten minutes); None sets no deadline
         user_library_path (str or os.PathLike, optional): Directory supplied
             only when this connection starts a private service
     
@@ -383,7 +388,7 @@ def connect(host='localhost', port=None, auto_start=True, version=None,
     """
     return Connection(
         host, port, auto_start=auto_start, version=version,
-        require_capabilities=require_capabilities, token=token,
+        require_capabilities=require_capabilities, token=token, timeout=timeout,
         user_library_path=user_library_path,
     )
 
@@ -633,4 +638,3 @@ def instantiate(symbol_id, file_path=None, model_hash=None, host='localhost',
         model_hash = model.hash
     
     return conn.instantiate(symbol_id, model_hash)
-

@@ -99,6 +99,11 @@ var (
 	replextFeature = &feature{
 		name: "replext",
 	}
+	rewriteFeature = &feature{
+		name:     "rewrite",
+		flags:    append(boolFlags("fix"), flags("rename", "extract-definition", "inline-definition")...),
+		sections: []string{"Refactoring the model"},
+	}
 	referenceFeature = &feature{
 		name: "reference",
 		flags: append(boolFlags("reference-releases"),
@@ -107,7 +112,7 @@ var (
 )
 
 // features lists every group, in the order their flags are declared.
-var features = []*feature{v1Feature, syncFeature, codegenFeature, docpdfFeature, fmiFeature, profileFeature, replextFeature, referenceFeature}
+var features = []*feature{v1Feature, syncFeature, codegenFeature, docpdfFeature, fmiFeature, profileFeature, replextFeature, rewriteFeature, referenceFeature}
 
 // link records the feature's files are in the build; declare is nil for a group owning no flag.
 func (f *feature) link(declare func(*flag.FlagSet)) {
@@ -332,6 +337,15 @@ func fromUsage() string {
 		text += "; for -migrate: xmi, uml or mdzip, the forms of a SysML v1 model"
 	}
 	return text + "; default the input's extension"
+}
+
+// dryRunUsage is -dry-run's usage, naming the flags of this build that plan edits.
+func dryRunUsage() string {
+	with := "-import-diagram"
+	if rewriteFeature.linked {
+		with += ", -fix, -rename, -extract-definition or -inline-definition"
+	}
+	return "With " + with + ", print the planned edits and a unified diff of each file they change, writing nothing"
 }
 
 // outputUsage is -output's usage, naming the modes this build writes.

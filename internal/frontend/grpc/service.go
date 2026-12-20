@@ -771,6 +771,20 @@ func newService(cacheSize int, version string, opts []Option) (*Service, error) 
 	return service, nil
 }
 
+// Isolated is a service that answers as s does but holds its own models: its
+// cache, held objects and lineages are no other service's. It reads the library
+// index s holds, so only s is closed.
+func (s *Service) Isolated() (*Service, error) {
+	cache, err := NewCache(s.cache.maxSize)
+	if err != nil {
+		return nil, err
+	}
+	own := *s
+	own.cache = cache
+	own.lineages = newLineages(maxLineages)
+	return &own, nil
+}
+
 // Prewarm starts building the service's standard library index in the
 // background, so the first model to arrive is not the one that pays for the
 // library. It returns immediately and is safe to call more than once.
@@ -1893,7 +1907,7 @@ func (s *Service) executeAction(ctx context.Context, req *pb.ExecuteActionReques
 			if err := s.requireValueCapabilities(pv); err != nil {
 				return nil, nil, err
 			}
-			val, cerr := protoconv.ProtoToRuntimeValueWith(ctx, pv, cached.Index, ctx.Semantics(), cached.SymbolContext())
+			val, cerr := cached.protoToRuntimeValue(ctx, pv, ctx.Semantics())
 			if cerr != nil {
 				return nil, &pb.ExecuteActionResponse{
 					Error: fmt.Sprintf("input %q could not be read: %v", name, cerr),

@@ -40,7 +40,8 @@ holding the SHA\-256 of a key with its subject, scopes, expiry and whether it
 is disabled; re\-read when it changes
 .TP
 .BI \-cache\-size " int"
-Maximum number of cached parsed files. The default is 100.
+Maximum number of cached parsed files, which OPENSYSML_GRPC_CACHE_SIZE sets
+when this flag is not given. The default is 100.
 .TP
 .BI \-cors\-allowed\-origins " string"
 Comma\-separated exact origins allowed for browser CORS
@@ -68,6 +69,12 @@ Log level (debug, info, warn, error). The default is info.
 .TP
 .B \-man
 Write this command's manual page, in roff, to stdout and exit
+.TP
+.BI \-max\-request\-bytes " int"
+Largest request message \-transport connect reads, in bytes, before or after
+decompression; a larger one is refused with the resource\-exhausted status
+instead of being buffered. \-transport grpc keeps grpc\-go's 4 MiB. The
+default is 134217728.
 .TP
 .B \-no\-record\-cache
 Analyze every model parsed, reading no model record from the record cache and
@@ -175,6 +182,12 @@ trusted network whose proxy authenticates. Neither opt\-out is ever implied.
 /health answers without a token, so probes need none, and \-transport stdio
 binds nothing, so none of this applies to it.
 .PP
+Under \-transport connect a call is admitted or refused on its headers, before
+any of its body is read, and a request message larger than
+\-max\-request\-bytes (default 134217728, 128 MiB), on the wire or once
+decompressed, is refused with the resource\-exhausted status rather than
+buffered.
+.PP
 Every call is logged at the info level with the peer address, method,
 protocol, status code, duration and whether it was authenticated; a refused
 call is logged at the warning level with the peer. The token itself is never
@@ -256,6 +269,11 @@ registers no tool, and such an action or calc is refused.
 .B OPENSYSML_TOOL_TIMEOUT
 How long one tool invocation may take, as a Go duration. Default 10s, after
 which the performance or calculation fails.
+.TP
+.B OPENSYSML_GRPC_CACHE_SIZE
+Models the service keeps cached when \-cache\-size is not given, the least
+recently used leaving first. A client's private service inherits it. Default
+100.
 .PP
 Each variable above also answers to its legacy SYSML_\-prefixed name
 (SYSML_MAX_STEPS for OPENSYSML_MAX_STEPS, and so on), which remains accepted.

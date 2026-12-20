@@ -5,6 +5,7 @@ import io
 import os
 import pytest
 import subprocess
+import threading
 import time
 from unittest.mock import Mock, patch
 from opensysml.connection import (
@@ -301,13 +302,35 @@ def test_connection_context_manager():
 # --- Private service tests, against a child that is only mocked ---
 
 
+class _OpenPipe:
+    """The stdout of a child that wrote its lines and has not exited.
+
+    A running child keeps its end open, so a read past what it wrote waits for
+    its exit instead of finding the end of file that only an exit leaves.
+    """
+
+    def __init__(self, written):
+        self._lines = io.BytesIO(written)
+        self.closed = threading.Event()
+
+    def readline(self):
+        line = self._lines.readline()
+        if not line:
+            self.closed.wait()
+        return line
+
+    def __iter__(self):
+        return iter(self.readline, b"")
+
+
 class _FakeChild:
     """A Popen stand-in that has bound an address and is still running."""
 
     def __init__(self, stdout=b"", stderr=b"", code=None):
         self.pid = os.getpid()
         self.stdin = Mock()
-        self.stdout = io.BytesIO(stdout)
+        # One that reported an address is serving it, so its stdout stays open.
+        self.stdout = _OpenPipe(stdout) if stdout else io.BytesIO(stdout)
         self.stderr = io.BytesIO(stderr)
         self.args = []
         self._code = code
@@ -320,12 +343,18 @@ class _FakeChild:
     def terminate(self):
         self.terminated = True
         self._code = -15
+        self._close_stdout()
 
     def kill(self):
         self.killed = True
         self.terminated = True
         if self._code is None:
             self._code = -9
+        self._close_stdout()
+
+    def _close_stdout(self):
+        if isinstance(self.stdout, _OpenPipe):
+            self.stdout.closed.set()
 
     def wait(self, timeout=None):
         if self._code is None:
@@ -465,6 +494,26 @@ def test_distinct_private_library_services_get_distinct_tokens(
         assert first._private.token != second._private.token
 
     assert len(calls) == 2
+
+
+def test_a_restarted_private_child_keeps_its_user_library(private_child, tmp_path):
+    from opensysml.connection import TOKEN_ENV
+
+    calls = private_child([_reporting_child(), _reporting_child(b"127.0.0.1:34568\n")])
+    library = tmp_path / "library"
+    library.mkdir()
+
+    with patch("opensysml.connection.open_channel") as open_channel, Connection(
+        user_library_path=library,
+    ) as conn:
+        old_token = conn._private.token
+        conn.restart_service()
+
+        args, kwargs = calls[1]
+        assert args[-2:] == ["--user-library-path", os.fspath(library)]
+        token = kwargs["env"][TOKEN_ENV]
+        assert token != old_token
+        open_channel.assert_called_with("127.0.0.1:34568", token)
 
 
 def test_a_private_child_without_a_user_library_keeps_legacy_token_handling(

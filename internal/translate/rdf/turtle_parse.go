@@ -392,7 +392,10 @@ func (p *parser) readLiteral() (Term, error) {
 		lang := p.readWhile(func(r rune) bool {
 			return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-'
 		})
-		return LangString(b.String(), lang), nil
+		if !ValidLangTag(lang) {
+			return Term{}, p.errf("malformed language tag %q", lang)
+		}
+		return LangString(b.String(), lang)
 	}
 	if strings.HasPrefix(p.src[p.pos:], "^^") {
 		p.next()

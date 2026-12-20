@@ -61,12 +61,13 @@ func doc() usage.Doc {
 				usage.Ex("sysml -requirement PowerMargin model.sysml", "Evaluate one requirement and exit"),
 				usage.Ex("sysml -satisfy model.sysml", "Evaluate every satisfaction assertion"),
 				usage.Ex("sysml -satisfy=Ctx model.sysml", "...only the ones Ctx states"),
+				usage.Ex("sysml -eval-all model.sysml", "Evaluate every attribute value stated"),
 				usage.Ex("sysml -instantiate p -constraint C model.sysml", "Check C against an object of p"),
 				usage.Ex("sysml -validate model.sysml", "Report diagnostics only"),
 				usage.Ex("sysml -validate -strict model.sysml", "...asking whether it is conforming SysML v2"),
 				usage.Ex("sysml -self-check model.sysml", "Apply the SysMLValidation constraints"),
 				usage.Ex("sysml -self-check-package Acme::Rules m.sysml", "...plus a rule package's constraints"),
-				usage.Ex("sysml -instantiate car -validate=car m.sysml", "Check every assertion about an object"),
+				usage.Ex("sysml -validate=car m.sysml", "Check every assertion about a usage"),
 				usage.Ex(`sysml -calc "Fall(3, 4)" model.sysml`, "Invoke a calculation"),
 				usage.Ex("sysml -analysis shipCost model.sysml", "Run an analysis case"),
 				usage.Ex(`sysml -analysis "CostAnalysis ship" model.sysml`, "...on an object as its subject"),
@@ -81,8 +82,10 @@ func doc() usage.Doc {
 			},
 			Paragraphs: []string{
 				"Check flags may be combined. -validate=<object> checks every " +
-					"assertion about an object -instantiate created and the objects it " +
-					"holds: an object named, #<id>, or a path such as car.engine. " +
+					"assertion about an object and the objects it holds: an object " +
+					"named, #<id>, or a path such as car.engine. A usage no object " +
+					"is held under is instantiated first, as -satisfy creates its " +
+					"subjects; a definition still needs -instantiate. " +
 					"-self-check applies the OpenSysML SysMLValidation constraints to " +
 					"each reflectively classified element; underived reflective features " +
 					"are reported as unevaluated, not as violations. " +
@@ -436,6 +439,35 @@ func doc() usage.Doc {
 					"the token comes from " + syncTokenEnv + ".",
 			},
 		}, {
+			Title: "Refactoring the model",
+			Topic: "refactor",
+			Examples: []usage.Example{
+				usage.Ex("sysml model.sysml -fix", "apply the fixes analysis knows"),
+				usage.Ex("sysml model.sysml -fix -enable-lint missing-doc -dry-run", "as a diff"),
+				usage.Ex("sysml model.sysml -extract-definition Vehicle::engine", ""),
+				usage.Ex("sysml model.sysml -extract-definition Vehicle::engine=Motor -dry-run", ""),
+				usage.Ex("sysml model.sysml -inline-definition Vehicle::Engine", "the inverse"),
+				usage.Ex("sysml model.sysml users.sysml -rename Vehicle::Engine=Motor", ""),
+			},
+			Paragraphs: []string{
+				"-extract-definition rewrites part engine : A { … } as part def " +
+					"Engine :> A { … } followed by part engine : Engine; and " +
+					"-inline-definition is its inverse. -dry-run prints the change " +
+					"as a diff and writes nothing.",
+				"These rewrite the files named, in place, and touch only the " +
+					"text they change: comments, blank lines and indentation stay. " +
+					"The refactorings of one run are one edit, written whole or not " +
+					"at all, and each is refused, naming the reference, when a " +
+					"name anywhere in the files given would reach another element " +
+					"than it does, or when the rewritten model would have an error " +
+					"the original had not.",
+				"-fix applies the fix of every diagnostic that has one to apply " +
+					"unprompted, its preferred fix or its only one, and analyzes " +
+					"again until a round fixes nothing: a file that did not parse " +
+					"is analyzed further once it does. A naming-convention finding " +
+					"is fixed by -rename, since its fix reaches other files.",
+			},
+		}, {
 			Title: "Rendering a view",
 			Topic: "render",
 			Examples: []usage.Example{
@@ -726,9 +758,9 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.StringVar(&queryText, "query", "", "Evaluate this OSLC Query text against the model and exit")
 
 	fs.Var(&explainCodes, "explain", "Explain a diagnostic code: what it means, how to resolve it and the clause or constraint behind it; bare, list every code with a one-line summary; a code may also follow the flag (repeatable)")
-	fs.Var(&modelChecks.validate, "validate", "Report the model's diagnostics and exit, nonzero on an error; -validate=<object> checks instead every assertion about that object (repeatable)")
-	fs.Var(&disabledLints, "disable-lint", "Leave this lint out of the model's diagnostics: undeclared-signal, deferred-keeper-unmarked, rounded-real-literal, unused-definition, missing-doc, naming-convention or empty-enum, comma-separated or repeated")
-	fs.Var(&enabledLints, "enable-lint", "Report this opt-in lint, off by default, in the model's diagnostics: rounded-real-literal, unused-definition, missing-doc, naming-convention or empty-enum, comma-separated or repeated; -disable-lint wins")
+	fs.Var(&modelChecks.validate, "validate", "Report the model's diagnostics and exit, nonzero on an error; -validate=<object> checks instead every assertion about that object, instantiating a usage no object is held under (repeatable)")
+	fs.Var(&disabledLints, "disable-lint", "Leave this lint out of the model's diagnostics: undeclared-signal, deferred-keeper-unmarked, rounded-real-literal, unused-definition, missing-doc, naming-convention, empty-enum, untyped-usage, unused-parameter, redefinition-outside-inheritance or unit-precedence, comma-separated or repeated")
+	fs.Var(&enabledLints, "enable-lint", "Report this opt-in lint, off by default, in the model's diagnostics: rounded-real-literal, unused-definition, missing-doc, naming-convention, empty-enum, untyped-usage, unused-parameter, redefinition-outside-inheritance or unit-precedence, comma-separated or repeated; -disable-lint wins")
 	fs.Var(&libraryRoots, "library-root", "Look for the installed projects a loaded file's project uses under this directory too, besides the well-known ones in the project (.sysand/lib); separated as PATH is or repeated, added to OPENSYSML_LIBRARY_ROOTS")
 	fs.BoolVar(&noRecordCache, "no-record-cache", false, "Parse every file loaded and hold it loaded, reading no interface record from the record cache and writing none; default off, or OPENSYSML_RECORD_CACHE=0")
 	fs.BoolVar(&strictMode, "strict", false, "Judge the model as conforming SysML v2: notation no pinned production admits is an error, not a warning; a SysML v1 migration writes none of it and refers to no OpenSysML library")
@@ -737,6 +769,7 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.Var(&modelChecks.selfCheckPackages, "self-check-package", "Apply this package's constraint defs with the SysMLValidation ones, as -self-check-package Acme::ModelingRules; implies -self-check (repeatable)")
 	fs.Var(&modelChecks.requirements, "requirement", "Evaluate this requirement, and every verification case verifying it, and exit; takes arguments and a subject as -constraint does (repeatable)")
 	fs.Var(&modelChecks.satisfy, "satisfy", "Evaluate every satisfaction assertion, or with -satisfy=<name> those the named element states, and exit (repeatable)")
+	fs.Var(&modelChecks.evalAll, "eval-all", "Evaluate every attribute value the model states, under each definition and usage holding it, or with -eval-all=<name> those under the named element, and exit: a value whose inputs nothing binds is reported undetermined, one that cannot be evaluated fails the run (repeatable)")
 	fs.Var(&modelChecks.calcs, "calc", "Invoke this calculation and report its result, as -calc \"Fall(3, 4)\" (repeatable)")
 	fs.Var(&modelChecks.analyses, "analysis", "Run this analysis or verification case and report its outputs and verdict, as -analysis \"Pkg::Case(3.0) Pkg::part\" (repeatable)")
 	fs.Var(&modelChecks.toolDryRuns, "tool-dry-run", "Show what the external tool the case's or action's ToolExecution names would be given — manifest, executable, argv, environment, standard input and reply mapping — without starting it, and discards what the run did; repeatable")
@@ -811,7 +844,7 @@ func registerFlags(fs *flag.FlagSet) {
 	fs.StringVar(&importView, "view", "", "The view -import-diagram imports, when the file has several pages, and the view -import-structure draws a page into that was drawn in draw.io from scratch; default the one page's view")
 	fs.BoolVar(&drawioLibrary, "drawio-library", false, "Print the OpenSysML shape library for diagrams.net (draw.io) and exit: save it as a file and open it with File > Open Library; each shape is stamped with its kind, so -import-structure declares a named shape of it whatever its label reads")
 	fs.BoolVar(&importStructure, "import-structure", false, "With -import-diagram, let the file author the model as well: a shape drawn in draw.io labelled `«kind» name` or `kind name`, a named shape of the -drawio-library (or a copy of an exported shape retyped to a new name) declares that element in the element it is drawn inside, a line drawn between two elements declares a connection (a transition between states, a succession between actions, or the kind its label states as `«kind» name`), and an element or declared line whose cells were deleted is deleted from the model, never cascading: what the model editor refuses is reported and the rest is imported. Nothing is deleted from a file that does not record the render options this import renders with — one written with -render-depth or by an earlier version — whose missing cells are reported instead. The file is read against the model as it is now, so import a file exported from this model; check the result first with -dry-run")
-	fs.BoolVar(&dryRun, "dry-run", false, "With -import-diagram, print the planned edits and a unified diff of each file they change, writing nothing")
+	fs.BoolVar(&dryRun, "dry-run", false, dryRunUsage())
 	fs.StringVar(&graphsSubject, "graphs", "", "Write the lowered graph of this action or state machine, and of every behavior it performs, as the canonical graphs:1 JSON an external analysis engine is sent, to stdout or -output")
 	fs.StringVar(&renderForm, "render-form", "", "Form -render, -render-all or -render-run writes: text, mermaid, markdown, dot, plantuml, d2, drawio, csv or tsv (csv and tsv for a table or matrix; svg and svg-animated for -render-run); D2 writes tree, interconnection, state, action, sequence, requirement, definition and package renderings, not case or mixed; drawio writes the graph-shaped kinds but sequence as a diagrams.net file; default for -render: text on a terminal, else the kind's machine form whatever the -o extension; for -render-all: each kind's machine form")
 	fs.StringVar(&renderPalette, "render-palette", "", "Palette the dot, mermaid, plantuml, d2 or drawio form fills nodes from, by keyword family: okabe-ito, tol-bright, tol-muted, tol-light, brewer-set2, brewer-dark2, viridis or cividis; default black and white")
@@ -860,6 +893,7 @@ func helpTopics() []usage.Topic {
 		{Name: "documents", Summary: "Listing views and documents, rendering documents",
 			Also: []usage.Aspect{{Flag: "html-theme", Text: "HTML styling"}}},
 		{Name: "sync", Summary: "Syncing a model against a repository"},
+		{Name: "refactor", Summary: "Rewriting the model files in place: fixes, rename, extract and inline"},
 		{Name: "reference", Summary: "Looking up the SysML v2 and KerML language reference"},
 	}
 }
@@ -954,6 +988,7 @@ func optionGroups() []usage.OptionGroup {
 			usage.Opt("self-check-package", "<package>"),
 			usage.Opt("requirement", nameArg),
 			usage.Opt("satisfy", "[=<name>]"),
+			usage.Opt("eval-all", "[=<name>]"),
 			usage.Opt(checkTraceFlag, fileArg),
 			usage.Opt("calc", callArg),
 			usage.Opt("analysis", callArg),
@@ -1049,6 +1084,15 @@ func optionGroups() []usage.OptionGroup {
 			usage.Opt("compile", "<calc>"),
 			usage.Opt("target", "<backend>"),
 			usage.Opt("source", ""),
+		},
+	}, {
+		Title: "Refactoring the model",
+		Topic: "refactor",
+		Options: []usage.Option{
+			usage.Opt("fix", ""),
+			usage.Opt("rename", "<element>=<name>"),
+			usage.Opt("extract-definition", "<usage>[=<name>]"),
+			usage.Opt("inline-definition", "<definition>"),
 		},
 	}, {
 		Title: "Rendering views",

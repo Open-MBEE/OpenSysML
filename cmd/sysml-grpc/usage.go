@@ -11,6 +11,27 @@ import (
 
 const grpcCommand = "sysml-grpc"
 
+const (
+	envPrefix           = "OPENSYSML_GRPC_"
+	cacheSizeFlag       = "cache-size"
+	maxRequestBytesFlag = "max-request-bytes"
+	// cacheSizeEnv bounds the model cache of a service whose command line is
+	// not the caller's to write: a client's private child inherits it.
+	cacheSizeEnv = envPrefix + "CACHE_SIZE"
+)
+
+// applyEnvironment sets -cache-size from cacheSizeEnv when the command line
+// left it out. No other flag is read from the environment.
+func applyEnvironment(fs *flag.FlagSet) error {
+	var others []string
+	fs.VisitAll(func(f *flag.Flag) {
+		if f.Name != cacheSizeFlag {
+			others = append(others, f.Name)
+		}
+	})
+	return usage.ApplyEnvironment(fs, envPrefix, others...)
+}
+
 // options is what the command line resolves to.
 type options struct {
 	host                 string
@@ -33,6 +54,7 @@ type options struct {
 	serveExternal        string
 	fileRoot             string
 	userLibraryPath      string
+	maxRequestBytes      int
 }
 
 // registerFlags declares the command's flags on fs, so a run, the help and the
@@ -56,7 +78,8 @@ func registerFlags(fs *flag.FlagSet) *options {
 		"Serve a bearer token on an address other machines reach without -tls-cert and "+
 			"-tls-key: the token crosses the network in clear, so anyone observing it can "+
 			"replay it. Only behind a TLS-terminating proxy on a trusted network; never implied")
-	fs.IntVar(&o.cacheSize, "cache-size", 100, "Maximum number of cached parsed files")
+	fs.IntVar(&o.cacheSize, cacheSizeFlag, 100,
+		"Maximum number of cached parsed files, which "+cacheSizeEnv+" sets when this flag is not given")
 	fs.BoolVar(&o.noRecordCache, "no-record-cache", false,
 		"Analyze every model parsed, reading no model record from the record cache and writing none; default off, or OPENSYSML_RECORD_CACHE=0")
 	fs.StringVar(&o.logLevel, "log-level", "info", "Log level (debug, info, warn, error)")
@@ -73,6 +96,10 @@ func registerFlags(fs *flag.FlagSet) *options {
 	fs.StringVar(&o.transport, "transport", transportConnect,
 		"Transport to serve: connect (default; gRPC, gRPC-Web and Connect on one port), "+
 			"grpc (grpc-go only), or stdio (an evaluation prototype over stdin/stdout)")
+	fs.IntVar(&o.maxRequestBytes, maxRequestBytesFlag, defaultMaxRequestBytes,
+		"Largest request message -transport connect reads, in bytes, before or after "+
+			"decompression; a larger one is refused with the resource-exhausted status "+
+			"instead of being buffered. -transport grpc keeps grpc-go's 4 MiB")
 	fs.StringVar(&o.corsOrigins, "cors-allowed-origins", "", "Comma-separated exact origins allowed for browser CORS")
 	fs.StringVar(&o.tlsCert, "tls-cert", "", "TLS certificate file for the main server")
 	fs.StringVar(&o.tlsKey, "tls-key", "", "TLS private key file for the main server")
@@ -154,6 +181,11 @@ func doc() usage.Doc {
 					"opt-out is ever implied. /health answers without a token, so probes " +
 					"need none, and -transport stdio binds nothing, so none of this " +
 					"applies to it.",
+				"Under -transport connect a call is admitted or refused on its headers, " +
+					"before any of its body is read, and a request message larger than " +
+					"-max-request-bytes (default 134217728, 128 MiB), on the wire or once " +
+					"decompressed, is refused with the resource-exhausted status rather " +
+					"than buffered.",
 				"Every call is logged at the info level with the peer address, " +
 					"method, protocol, status code, duration and whether it was " +
 					"authenticated; a refused call is logged at the warning level " +
@@ -178,9 +210,10 @@ func doc() usage.Doc {
 				usage.Entry("2", "The command line could not be acted on."),
 			},
 		}, {
-			Title:      "Environment",
-			ManOnly:    true,
-			Items:      append(append(usage.BudgetEnvironment(), usage.JobsEnvironment()...), usage.ToolEnvironment()...),
+			Title:   "Environment",
+			ManOnly: true,
+			Items: append(append(append(usage.BudgetEnvironment(), usage.JobsEnvironment()...), usage.ToolEnvironment()...),
+				usage.Entry(cacheSizeEnv, "Models the service keeps cached when -cache-size is not given, the least recently used leaving first. A client's private service inherits it. Default 100.")),
 			Paragraphs: []string{usage.LegacyPrefixNote, usage.BudgetScopeNote},
 		}, {
 			Title:   "Reporting bugs",

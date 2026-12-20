@@ -577,7 +577,13 @@ func certainlyEmpty(val Value) bool {
 // value a member binds on any object — reading an object only the model stands
 // behind. A running behavior reads what its objects hold.
 func (ec *EvalContext) modelReads(inst *Instance) bool {
-	return !ec.inBehaviorBody && !ec.hasPerformanceFrame() && ec.ctx.readThrough(rootObject(inst))
+	return ec.readsModel() && ec.ctx.readThrough(rootObject(inst))
+}
+
+// readsModel reports an evaluation that is no performance: an expression outside a
+// behavior body, or the body of a calc such an expression invokes.
+func (ec *EvalContext) readsModel() bool {
+	return (!ec.inBehaviorBody || ec.modelRead) && !ec.hasPerformanceFrame()
 }
 
 // memberFeatureValue reads the named feature value of inst: through the model,

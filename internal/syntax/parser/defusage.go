@@ -3085,6 +3085,10 @@ func (p *Parser) parseTypeFeatureMember(start int, vis ast.Visibility, trivia []
 // carry their own visibility and are returned directly; other declarations are
 // wrapped in a Membership. Mirrors parseMember.
 func (p *Parser) parseBodyMember() ast.Node {
+	if !p.descend() {
+		return p.nestingErrorNode()
+	}
+	defer p.ascend()
 	start := p.peek().Span.Offset
 	trivia := p.takeTrivia()
 	visTok := p.peek()

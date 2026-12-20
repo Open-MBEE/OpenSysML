@@ -90,14 +90,14 @@ which another editor sets directly. Notebook cells show the same summary.
 ### Lints
 
 The extension's `opensysml.lints.enabled` setting lists the opt-in
-[lints](../reference/diagnostics.md#lints) to report, among them the four
+[lints](../reference/diagnostics.md#lints) to report, among them the six
 [model hygiene lints](../reference/diagnostics.md#model-hygiene-lints-in-detail), and
 `opensysml.lints.disabled` the lints to leave out. Both reach the running server with no
 restart, as `sysml.enabledLints` and `sysml.disabledLints`
 ([LSP extensions](../reference/lsp.md)), which another editor sets directly. With
-`missing-doc`, `naming-convention` or `empty-enum` enabled, the light bulb on a finding offers
-its quick fix: a documentation stub, a rename across the workspace, or a placeholder
-enumerated value.
+`missing-doc`, `naming-convention`, `empty-enum` or `unit-precedence` enabled, the light bulb on
+a finding offers its quick fix: a documentation stub, a rename across the workspace, a
+placeholder enumerated value, or the parentheses that measure a whole result in its unit.
 
 ### Working inside a package-manager project
 
@@ -571,6 +571,11 @@ same way, so its imports of sibling files resolve rather than being reported unr
 - ✅ Standard library documents, as the custom `opensysml/stdlibContent` request,
   announced as `experimental: { openSysmlStdlibContent: true }` — what opens a
   `sysml-stdlib:` location, documented in [LSP extensions](../reference/lsp.md)
+- ✅ Refactorings (`textDocument/codeAction`, kinds `refactor.extract`, `refactor.inline` and
+  `source.fixAll`): *Extract into a definition* on a usage, *Inline into the usage it defines*
+  on a definition, and one action applying every fix that needs no choosing, which an editor
+  can run on save; see [LSP extensions](../reference/lsp.md#refactorings-and-fix-all-code-actions).
+  The language server built for a browser has the fix-all only, for now
 - ✅ Code actions (`textDocument/codeAction`): quick fixes for the spelling of an
   unresolved name, importing the namespace that declares it, inserting a missing
   semicolon the parser located exactly; and the `refactor.rewrite` actions on a

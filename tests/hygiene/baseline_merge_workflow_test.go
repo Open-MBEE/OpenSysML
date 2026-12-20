@@ -165,7 +165,7 @@ func TestDevelopPushesRecordThePilotExportTheirInputsMoved(t *testing.T) {
 
 // The rebaseline merge uses develop's driver, and a merged census is kept only if it reproduces.
 func TestRebaselineMergesCellWiseAndAcceptsOnlyWhatReproduces(t *testing.T) {
-	_, job := loadRebaselineWorkflow(t)
+	workflow, job := loadRebaselineWorkflow(t)
 	driver, merge := -1, -1
 	for i, step := range job.Steps {
 		if strings.Contains(step.Run, "git config merge.opensysml-cells.driver") && strings.Contains(step.Run, "./cmd/baseline-merge") {
@@ -178,12 +178,12 @@ func TestRebaselineMergesCellWiseAndAcceptsOnlyWhatReproduces(t *testing.T) {
 	if driver < 0 || merge < 0 || driver > merge {
 		t.Fatalf("the merge driver is configured at step %d and the merge runs at step %d; want the driver first", driver, merge)
 	}
-	runs := rebaselineRuns(t, job)
+	runs := rebaselineRuns(t, workflow)
 	for _, want := range []string{
 		censusOursOnly + " ||",
 		apijsonWholeCheck + " ||",
 		"grep 'merge=opensysml-cells'",
-		"git merge --no-ff --no-commit origin/develop",
+		`git merge --no-ff --no-commit "$develop"`,
 	} {
 		if !strings.Contains(runs, want) {
 			t.Errorf("no step runs %q", want)

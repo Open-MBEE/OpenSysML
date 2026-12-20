@@ -160,6 +160,7 @@ type CodeAction struct {
 	IsPreferred bool        `json:"isPreferred,omitempty"`
 	Diagnostics []string    `json:"diagnostics,omitempty" jsonschema:"messages of the diagnostics the action addresses"`
 	Changes     []FileEdits `json:"changes" jsonschema:"the edits the action makes, per document"`
+	Disabled    string      `json:"disabled,omitempty" jsonschema:"why a refactoring of the declaration is not available; it then makes no edits"`
 }
 
 // CodeActionsResult lists actions.
@@ -414,21 +415,26 @@ func registerAnnotationTools(s *mcp.Server, h *Host) {
 	}))
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "code_actions",
-		Description: "List the quick fixes and refactorings available for a range of a document, each with the edits it would make. Nothing is applied; write the edits with your own file tools or use the rename/format/apply_model_edit tools with apply=true.",
+		Description: "List the quick fixes and refactorings available for a range of a document, and the one action applying every fix of the document that needs no choosing (kind source.fixAll), each with the edits it would make; a refactoring that is not available says why in disabled. Nothing is applied; write the edits with your own file tools or use the rename/format/apply_model_edit tools with apply=true.",
 		Annotations: toolkit.ReadOnly("Code actions"),
 	}, reading(h, func(ctx context.Context, _ *mcp.CallToolRequest, in RangeInput) (*mcp.CallToolResult, CodeActionsResult, error) {
 		ref, content, r, err := h.span(ctx, in.Path, in.Range)
 		if err != nil {
 			return nil, CodeActionsResult{}, err
 		}
-		actions, err := h.Server.CodeAction(ctx, &protocol.CodeActionParams{
-			TextDocument: protocol.TextDocumentIdentifier{URI: ref.uri()},
-			Range:        r,
-			Context:      protocol.CodeActionContext{Diagnostics: h.diagnosticsWithin(ref, content, r)},
-		})
+		id := protocol.TextDocumentIdentifier{URI: ref.uri()}
+		// Asked for, not sent as a cursor moves: the refactorings of the declaration are planned too.
+		actions, err := h.Server.CodeAction(ctx, &protocol.CodeActionParams{TextDocument: id, Range: r,
+			Context: protocol.CodeActionContext{Diagnostics: h.diagnosticsWithin(ref, content, r), TriggerKind: protocol.CodeActionTriggerKindInvoked}})
 		if err != nil {
 			return nil, CodeActionsResult{}, err
 		}
+		fixAll, err := h.Server.CodeAction(ctx, &protocol.CodeActionParams{TextDocument: id, Range: r,
+			Context: protocol.CodeActionContext{Only: []protocol.CodeActionKind{protocol.CodeActionKindSourceFixAll}}})
+		if err != nil {
+			return nil, CodeActionsResult{}, err
+		}
+		actions = append(actions, fixAll...)
 		res := CodeActionsResult{Actions: []CodeAction{}}
 		var b strings.Builder
 		for _, item := range actions {
@@ -453,7 +459,12 @@ func registerAnnotationTools(s *mcp.Server, h *Host) {
 				}
 				ca.Changes = edited.Changes
 			}
+			ca.Disabled = a.Disabled.Reason
 			res.Actions = append(res.Actions, ca)
+			if ca.Disabled != "" {
+				fmt.Fprintf(&b, "%s (%s) — not available: %s\n", a.Title, ca.Kind, ca.Disabled)
+				continue
+			}
 			fmt.Fprintf(&b, "%s (%s)\n", a.Title, ca.Kind)
 		}
 		return text(strings.TrimSpace(b.String())), res, nil

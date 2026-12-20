@@ -97,7 +97,7 @@ func TestStreamsAndStatus(t *testing.T) {
 		model:  warningModel,
 		args:   []string{"-satisfy"},
 		status: exitUnevaluable,
-		stderr: []string{"no satisfaction assertion in the session"},
+		stderr: []string{"no satisfaction assertion in the session (an assert constraint is checked by %validate <usage>, -validate=<usage> on the command line)"},
 	}, {
 		name:   "a check the model decided false stays status 1",
 		model:  checkModel,

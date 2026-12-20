@@ -221,13 +221,38 @@ read the same way and corresponding to the CLI's `-enable-lint`:
 { "sysml": { "enabledLints": ["rounded-real-literal"] } }
 ```
 
-The opt-in lints are `rounded-real-literal` and the four
+The opt-in lints are `rounded-real-literal`, `redefinition-outside-inheritance`,
+`unit-precedence` and the six
 [model hygiene lints](diagnostics.md#model-hygiene-lints-in-detail): `unused-definition`,
-`missing-doc`, `naming-convention` and `empty-enum`. Once enabled, the last three offer a quick
+`missing-doc`, `naming-convention`, `empty-enum`, `untyped-usage` and `unused-parameter`. Once
+enabled, `missing-doc`, `naming-convention`, `empty-enum` and `unit-precedence` offer a quick
 fix as a code action: a documentation stub, a rename of the declaration and every name reaching
-it across the workspace, and a placeholder enumerated value.
+it across the workspace, a placeholder enumerated value, and the parentheses that measure a
+whole result in its unit.
 
 A lint named by both settings is off.
+
+## Refactorings and fix-all (code actions)
+
+Besides the quick fixes of the diagnostics in range, `textDocument/codeAction` answers three
+kinds that are planned only when asked for, since planning one reads the whole workspace:
+
+| Kind | Offered on | Edit |
+| --- | --- | --- |
+| `refactor.extract` | The header of a usage | *Extract into a definition*: the usage becomes a definition of its kind carrying its types and body, followed by the usage defined by it, as the CLI's [`-extract-definition`](cli.md#refactoring-the-model) writes it |
+| `refactor.inline` | The header of a definition | *Inline into the usage it defines*: the inverse, for a definition only one usage names |
+| `source.fixAll` | The document | The fixes of the document's diagnostics that apply unprompted — each diagnostic's preferred fix, or its only one — less any that touch the text of another; what one analysis found, so a client that runs it on save converges as `sysml -fix` does |
+
+A refactoring is answered when the request's `only` names its kind or `refactor`, or when its
+`triggerKind` is `Invoked` (the user opened the menu); a request sent as the cursor moves plans
+none. `source.fixAll` is answered when `only` names it or `source`. A refactoring the model
+editor refuses — a reference would no longer reach what it does, the declaration is not one it
+rewrites — is answered `disabled`, with the refusal as its `reason`. The edit of a refactoring
+is a `documentChanges` pinned to the version it was computed against.
+
+The [WebAssembly language server](wasm.md#the-language-server) serves `source.fixAll` but
+neither refactoring yet, and does not advertise their kinds: they run the model editor, which
+the lean build leaves out to stay inside its size budget.
 
 ## Library roots (setting)
 
@@ -709,6 +734,8 @@ operation and its fields beside it:
 | --- | --- | --- |
 | `setValue` | `target`, `value` | A new value expression for an attribute, replacing the old one's bytes alone. |
 | `rename` | `target`, `newName` | A new name at the declaration and at every reference that writes it, in the document and in every other document of the workspace — respelled as the editor's rename (`textDocument/rename`) respells them: a shorthand redefinition is declaration and reference at one span, a use of an alias keeps the alias. A name a document's prose body links (`[](sysml:telescope.mount)`, the document of `[](sysml:Report::budget)`) is rewritten in the body as well. Refused as `referenced-elsewhere` while the name is written by a document the server cannot rewrite: a bundled library file, or one the index holds without the workspace holding its source. |
+| `extractDefinition` | `target`, `newName?` | The usage `target` rewritten as a definition of its kind carrying its types and body, followed by the usage defined by it; `newName` names the definition, by default the usage's name with its initial in upper case. Refused (`move-referenced`) when a name of the workspace would no longer reach what it does, and (`illegal-kind`) for a usage the refactoring does not rewrite. |
+| `inlineDefinition` | `target` | The inverse: the one usage the definition `target` defines takes its generals as its types and its body, and the definition is removed. Refused (`illegal-kind`) when anything else names the definition. |
 | `addMember` | `owner`, `memberKind`, `name`, `type?`, `multiplicity?`, `value?`, `specializes?` | A member at the end of the owner's body, indented like its neighbors; an owner declared without a body gets one. `memberKind` is a keyword the language declares members with (`part`, `port def`, `state`, `fork`, KerML `feature`); `type` is legal only for a usage, `specializes` only for a definition. A connector definition (`connection def`, `interface def`, `flow def`, KerML `assoc`, `interaction`) is not a member kind: declared by name alone it lacks the ends the analyzer requires, so the request is refused as `illegal-kind`. |
 | `addConnection` | `owner`, `memberKind`, `from`, `to`, `name?`, `type?` | A `connection`, `interface`, `allocation`, `binding`, `flow`, `succession` or `transition` (KerML: `connector`, `binding`, `flow`, `succession`) in the owner's body, with `from` and `to` written as they resolve from the owner's scope (`tank.fuelOut`). |
 | `delete` | `target`, `cascade?` | The declaration and the trivia that belongs to it — its own line, a line comment after it and the comment block above it. Refused as `delete-referenced` when something still refers to it, in the document or in another of the workspace, unless `cascade` is set, in which case the referring declarations go too — an import of the target, the usage typed by it, whatever refers to those, in whichever workspace document declares them — until nothing left behind refers to anything removed. Refused as `referenced-elsewhere`, cascade or not, while a document the server cannot rewrite (a bundled library file, or one indexed without its source held) refers to anything the delete would remove. |

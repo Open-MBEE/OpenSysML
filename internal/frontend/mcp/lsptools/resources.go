@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // mimeOf is the media type of a model document, by file extension.
@@ -19,9 +21,14 @@ func mimeOf(name string) string {
 }
 
 // registerResources serves the bundled standard library as one resource per
-// document and the workspace's documents through a URI template.
+// document and the workspace's documents through a URI template. A host not
+// started yet lists the library from the source its workspace will load.
 func registerResources(s *mcp.Server, h *Host) {
-	for _, name := range h.Workspace.LibraryNames() {
+	names := libs.DefaultSource().List()
+	if h.Workspace != nil {
+		names = h.Workspace.LibraryNames()
+	}
+	for _, name := range names {
 		name := name
 		s.AddResource(&mcp.Resource{
 			URI:         stdlibResourceURI(name),
@@ -30,6 +37,9 @@ func registerResources(s *mcp.Server, h *Host) {
 			Description: "The text of the bundled SysML v2 standard library document " + name + ".",
 			MIMEType:    mimeOf(name),
 		}, func(ctx context.Context, req *mcp.ReadResourceRequest) (*mcp.ReadResourceResult, error) {
+			if err := h.Start(ctx); err != nil {
+				return nil, err
+			}
 			return h.readStdlib(req.Params.URI, name)
 		})
 	}
@@ -47,6 +57,9 @@ func registerResources(s *mcp.Server, h *Host) {
 		rel, err := url.PathUnescape(rest)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", req.Params.URI, err)
+		}
+		if err := h.Start(ctx); err != nil {
+			return nil, err
 		}
 		h.mu.RLock()
 		defer h.mu.RUnlock()

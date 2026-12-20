@@ -714,6 +714,8 @@ Execution runtime (Tiers 1-5: instances, expressions, behaviors).
     back
   - `ReplaySpelling(spelling string) bool` — Whether a spelling asks for a replay, for a surface
     with no files of the caller's to refuse before parsing
+  - `ReplayFile(spelling string) (string, bool)` — The witness file a `replay:<file>` spelling names,
+    for a surface that confines its files to check before `ParseSchedulePolicy` reads it
   - `ParseChoices(text string) ([]ChoiceTaken, error)` — Read a witness header: choices as
     `ChoiceTaken.String` spells them, one per line or joined by `; `, up to the first blank line
     after them (what follows, such as a trace body, is ignored); a line spelling no choice is a
@@ -1022,6 +1024,7 @@ type LineReader interface {
 - `%constraint <name>` — Evaluate constraint
 - `%requirement <name>` — Evaluate requirement
 - `%satisfy [name]` — Evaluate satisfaction assertions (`assert satisfy <requirement> by <part>;`), every one in the model or the ones a named element states
+- `%eval-all [name]` — Evaluate every attribute value the model states under each definition and usage holding it, or those under a named element
 
 **Usage:**
 ```go

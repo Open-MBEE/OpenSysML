@@ -3,6 +3,7 @@ package lsp
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"go.lsp.dev/jsonrpc2"
 	"go.lsp.dev/protocol"
@@ -69,7 +70,11 @@ func (s *Server) Initialize(ctx context.Context, params *protocol.InitializePara
 			InlayHintProvider:    &protocol.InlayHintOptions{ResolveProvider: new(false)},
 			FoldingRangeProvider: protocol.Boolean(true),
 			CodeActionProvider: &protocol.CodeActionOptions{
-				CodeActionKinds: []protocol.CodeActionKind{protocol.CodeActionKindQuickFix, identityActionKind},
+				CodeActionKinds: slices.Concat(
+					[]protocol.CodeActionKind{protocol.CodeActionKindQuickFix, identityActionKind},
+					refactoringKinds(),
+					[]protocol.CodeActionKind{protocol.CodeActionKindSourceFixAll},
+				),
 			},
 			Experimental: experimental,
 			// Folders added mid-session are only indexed if the client reports them.

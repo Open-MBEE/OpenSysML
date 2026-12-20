@@ -44,7 +44,7 @@ test("serverSettings forwards the lint selections", () => {
 
 test("the lint settings offer the codes the server takes and default to none", () => {
   const properties = manifest.contributes.configuration.properties;
-  const optIn = ["rounded-real-literal", "unused-definition", "missing-doc", "naming-convention", "empty-enum"];
+  const optIn = ["rounded-real-literal", "unused-definition", "missing-doc", "naming-convention", "empty-enum", "untyped-usage", "unused-parameter", "redefinition-outside-inheritance", "unit-precedence"];
   assert.deepEqual(properties["opensysml.lints.enabled"].items.enum, optIn);
   assert.deepEqual(properties["opensysml.lints.disabled"].items.enum, [
     "undeclared-signal",
