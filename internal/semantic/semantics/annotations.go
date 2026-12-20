@@ -998,8 +998,8 @@ func (m *Model) ConstantFeatureValues(sym *symbols.Symbol, feature string) ([]sy
 	return m.constantFeatureValues(member, make(map[*symbols.Symbol]bool))
 }
 
-// ValuelessMemberYields reports whether feature names a member that states no value anywhere along its
-// redefinitions and that sym only inherits (a library's connector end) or declares as an end (`end source : P;`).
+// ValuelessMemberYields reports whether feature names an inherited member or an owned connector end
+// that states no value anywhere along its redefinitions.
 func (m *Model) ValuelessMemberYields(sym *symbols.Symbol, feature string) bool {
 	if m == nil || sym == nil || feature == "" {
 		return false
@@ -1017,7 +1017,10 @@ func (m *Model) ValuelessMemberYields(sym *symbols.Symbol, feature string) bool 
 // statesNoValue mirrors constantFeatureValues' valueless path: member writes no value, and
 // neither does any feature it redefines.
 func (m *Model) statesNoValue(member *symbols.Symbol, seen map[*symbols.Symbol]bool) bool {
-	if member == nil || seen[member] || !member.DeclaresUsage() {
+	if member == nil || seen[member] {
+		return false
+	}
+	if _, implied := symbols.ImpliedFlowEndIndex(member); !implied && !member.DeclaresUsage() {
 		return false
 	}
 	seen[member] = true
