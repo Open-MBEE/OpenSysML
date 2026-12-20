@@ -2005,10 +2005,16 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 	if idx < 0 {
 		return nil, false, nil
 	}
+	var m int64
 	var lets []Let
 	prefix := slices.Clone(args)
 	for i := 0; i < idx; i++ {
-		prefix[i].Value, lets = fc.hoist(prefix[i].Value, lets)
+		if k, v := leading(prefix[i].Value); pure(v) {
+			m += k
+			prefix[i].Value = v
+		} else {
+			prefix[i].Value, lets = fc.hoist(prefix[i].Value, lets)
+		}
 	}
 	var split func(Expr) (Expr, error)
 	split = func(x Expr) (Expr, error) {
@@ -2061,6 +2067,7 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 	if err != nil {
 		return nil, true, err
 	}
+	out = restep(m, out)
 	for i := len(lets) - 1; i >= 0; i-- {
 		out = Let{Name: lets[i].Name, Value: lets[i].Value, In: out}
 	}

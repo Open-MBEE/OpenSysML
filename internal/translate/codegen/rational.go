@@ -649,6 +649,40 @@ func (fc *funcCompiler) kindSplit(b Binary, exact func(Binary) (Expr, string)) E
 			return b
 		}
 	}
+	// Split an exact-rational Cond number operand before hoisting it to TypeNum.
+	if hasCond(num) && fc.exactness(num) == exactRational {
+		var m int64
+		var lets []Let
+		if left {
+			if k, x := leading(other); pure(x) {
+				m, other = k, x
+			} else {
+				other, lets = fc.hoist(other, lets)
+			}
+		}
+		x := restep(m, mapSplit(num, b.T, true, func(v Expr) Expr {
+			if k, inner := leading(v); inner != nil {
+				if n, ok := inner.(ToNum); ok {
+					v = restep(k, n.X)
+				}
+			}
+			c := b
+			if left {
+				c.L, c.R = other, v
+			} else {
+				c.L, c.R = v, other
+			}
+			if v.Type() == TypeNum {
+				return fc.kindSplit(c, exact)
+			}
+			c.L, c.R = asReal(c.L), asReal(c.R)
+			return fc.settle(c, exact)
+		}))
+		for i := len(lets) - 1; i >= 0; i-- {
+			x = Let{Name: lets[i].Name, Value: lets[i].Value, In: x}
+		}
+		return x
+	}
 	var m int64
 	var lets []Let
 	if left {

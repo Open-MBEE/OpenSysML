@@ -429,8 +429,16 @@ func (fc *funcCompiler) equality(n *ast.OperatorExpr, l, r Expr) (Expr, error) {
 		}
 		if lt != rt || lt == TypeNum {
 			// Numbers compare by value under `==`, and by kind too under `===`.
-			l, _ = fc.coerce(l, TypeNum, "")
-			r, _ = fc.coerce(r, TypeNum, "")
+			if lt != TypeNum && fc.canBoundNum(l) {
+				l = toBoundNum(l)
+			} else {
+				l, _ = fc.coerce(l, TypeNum, "")
+			}
+			if rt != TypeNum && fc.canBoundNum(r) {
+				r = toBoundNum(r)
+			} else {
+				r, _ = fc.coerce(r, TypeNum, "")
+			}
 			if ident {
 				op = n.Operator
 			}
