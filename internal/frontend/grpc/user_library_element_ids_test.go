@@ -6,7 +6,40 @@ import (
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
+
+func TestUserLibraryPositionalIDsUseTheWholeModel(t *testing.T) {
+	const content = "part : Parts::Part;"
+	srv := userLibraryService(t, "library.sysml", content)
+	hash := mustParsedSources(t, srv, "project.sysml", content)
+	cached, ok := srv.cache.Get(hash)
+	if !ok {
+		t.Fatal("parsed model not cached")
+	}
+	positions := cached.SymbolContext().Positional
+	for _, doc := range []string{"library.sysml", "project.sysml"} {
+		var usage *symbols.Symbol
+		for _, sym := range cached.Index.DocumentRoot(doc).AllMembers() {
+			if _, ok := sym.Decl.(*ast.Usage); ok {
+				usage = sym
+				break
+			}
+		}
+		if usage == nil {
+			t.Fatalf("%s has no unnamed part", doc)
+		}
+		id := positions.Of(usage)
+		if want := naming.DocumentSegment(doc) + "::@0"; id != want {
+			t.Errorf("%s positional id = %q, want %q", doc, id, want)
+		}
+		if got := positions.Symbol(id); got != usage {
+			t.Errorf("%s positional id %q resolved to a different symbol: %v", doc, id, got)
+		}
+	}
+}
 
 func TestUserLibraryExplicitElementIDs(t *testing.T) {
 	const explicitID = "explicit-user-library-base"

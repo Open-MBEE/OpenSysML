@@ -260,9 +260,6 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 		m.symCtx.Positional = symbolfacts.NewPositional(m.Index, m.positionalDocuments)
 		if m.Library != nil {
 			m.symCtx.Positional.WithLibrary(m.Library.Read)
-			if combined, ok := m.Library.(*userLibrarySource); ok {
-				m.symCtx.Positional.WithShared(combined.positions)
-			}
 		}
 		m.symCtx.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
 		m.symCtx.LibraryName = elementform.LibraryName
@@ -273,8 +270,9 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 // positionalDocuments pairs each document of the model with its root scope,
 // for the positional identities of its unnamed declarations.
 func (m *CachedModel) positionalDocuments() []symbolfacts.PositionalDocument {
-	docs := make([]symbolfacts.PositionalDocument, 0, len(m.Documents))
-	for _, doc := range m.Documents {
+	sources := m.graphDocuments()
+	docs := make([]symbolfacts.PositionalDocument, 0, len(sources))
+	for _, doc := range sources {
 		if doc == nil || doc.Source == nil {
 			continue
 		}

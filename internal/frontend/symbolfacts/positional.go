@@ -25,7 +25,6 @@ type PositionalDocument struct {
 // Positional lazily derives the positional identities (`Owner::@N`) of the
 // declarations no qualified identity names, the way the export names them.
 type Positional struct {
-	shared  *Positional
 	mu      sync.Mutex
 	derived bool
 	index   *symbols.Index
@@ -46,13 +45,6 @@ type Positional struct {
 // lists; nothing is derived until an identity is asked for.
 func NewPositional(idx *symbols.Index, docs func() []PositionalDocument) *Positional {
 	return &Positional{index: idx, docs: docs}
-}
-
-// WithShared resolves unnamed declarations in the immutable user documents
-// through their common naming table. Project declarations take precedence.
-func (p *Positional) WithShared(shared *Positional) *Positional {
-	p.shared = shared
-	return p
 }
 
 // WithLibrary also names the unnamed declarations of the index's library
@@ -187,9 +179,6 @@ func (p *Positional) Of(sym *symbols.Symbol) string {
 	if id, ok := p.bySym[sym]; ok {
 		return id
 	}
-	if p.shared != nil && !p.index.IsLibraryDocument(sym.DocName) {
-		return p.shared.Of(sym)
-	}
 	p.deriveLibrary(sym.DocName)
 	return p.bySym[sym]
 }
@@ -204,11 +193,6 @@ func (p *Positional) Symbol(id string) *symbols.Symbol {
 	p.derive()
 	if sym := p.byName[id]; sym != nil {
 		return sym
-	}
-	if p.shared != nil {
-		if sym := p.shared.Symbol(id); sym != nil {
-			return sym
-		}
 	}
 	if !naming.IsPositionalIdentity(id) {
 		return nil

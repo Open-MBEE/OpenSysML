@@ -10,7 +10,6 @@ import (
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/buildinfo"
-	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -38,7 +37,6 @@ type userLibraryAnalysis struct {
 }
 
 type userLibrarySource struct {
-	positions *symbolfacts.Positional
 	documents []*CachedDocument
 	libs.Source
 	files map[string][]byte
@@ -101,8 +99,6 @@ func (s *Service) loadUserLibrary(path string) error {
 	user.identity = key.sum()
 	idx.ExpandWildcardImports()
 	combined := &userLibrarySource{Source: src, files: user.files, documents: docs}
-	baseModel := &CachedModel{Index: idx, Documents: docs}
-	combined.positions = symbolfacts.NewPositional(idx, baseModel.positionalDocuments)
 	for _, strict := range []bool{false, true} {
 		mode := diag.ConformanceModeOf(strict)
 		user.analyses[mode] = analyzeUserLibrary(standard, idx, combined, docs, mode)
