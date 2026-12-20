@@ -63,17 +63,19 @@ A calc compiles when everything it reaches is in this subset:
 | String literals, `+`, `<` `<=` `>` `>=`, `==` `!=` `===` `!==`; `StringFunctions::Length`, `Substring`, `ToString`; `ToString` of `IntegerFunctions`, `NaturalFunctions`, `RealFunctions`, `BooleanFunctions` and `BaseFunctions` | the interpreter's String operations: concatenation, ordering by code point, `Length` and one-based `Substring` counted in characters, each number formatted as the interpreter formats it |
 | Enumeration literals (`Color::red`), `==` `!=` `===` `!==` between them, `BaseFunctions::ToString` of one | the literal's identity; equal only to itself, never to a literal of another enumeration, a number or a String |
 | A function value — a calc def, a calc usage with an unsupplied input, a compiled library function, or a calc declared in the body being compiled — read where a value is expected: returned, bound to an attribute, assigned, compared with `==`/`===`, chosen by `if`, held in a sequence, passed to an `in calc` parameter from any of these, and invoked (`Apply(g, a)`, `f(a)`) | a function value of the program ([Function values](#function-values)): the calc it denotes and, for a closure, the run that read it and what it captured; invoked by dispatch over the calcs it may denote |
+| A definition specializing `Collections::Collection`, `OrderedCollection`, `UniqueCollection`, `Bag`, `Set`, `OrderedSet` or `List` that redefines `elements` with a compiled element type (`attribute def IntSet :> Set { :>> elements : Integer[0..*]; }`): `new IntSet(elements = …)`, `.elements`, `==`/`!=` between two, `CollectionFunctions::size`/`isEmpty`/`notEmpty`/`contains`/`containsAll` | a record whose `elements` field is a sequence, or a set where the interpreter holds one ([Collections](#collections)) |
+| A quantity: `x [m]` over any unit of the model, `+ - * / **` with a literal exponent, unary `-`, `== != < <= > >=`, a quantity-typed attribute (`: LengthValue`), `if c ? a else b` between two in one unit, a quantity passed to another calc | its magnitude as a number, with the unit, quantity kind and exactness fixed where the calc is compiled ([Quantities and tensors](#quantities-and-tensors)) |
+| A vector or tensor: `TensorCalculations::'['((a, b, …), ref)` on a `TensorMeasurementReference` of any rank, `s#(i, j)` with literal indexes, `.num .dimensions .order .flattenedSize .isBound`, `+ -` and `== !=` between two, a number or a scalar quantity times one, a vector negated or divided by a scalar quantity, `isZeroTensorQuantity`, `isUnitTensorQuantity` | the row-major sequence of its components' magnitudes, each in its own unit ([Quantities and tensors](#quantities-and-tensors)) |
 | Scalar library functions: `RealFunctions`/`RationalFunctions`/`NumericalFunctions` `sqrt floor round abs max min isZero isUnit`, `IntegerFunctions`/`NaturalFunctions` `abs max min`, `TrigFunctions` (`sin cos tan cot arcsin arccos arctan deg rad pi`), `OpenSysMLMathFunctions` (`exp ln log atan2`) | `libm` / Go `math` with the interpreter's domain, overflow and `Natural` errors |
 
 Everything else refuses: a record (an `attribute def` with features) as the program's result or
 as a parameter of the calc being compiled (`a record, which a program cannot print` /
 `which a program cannot take on its command line`), a record type the compiler does not lay out
-(see [Records](#records)), a `Collections::Set` (or any collection object) and a
-`TensorQuantityValue` wherever they appear (a set has no native layout and a tensor's components
-are quantities), an enumeration that specializes another type, has an unnamed literal, inherits a
+(see [Records](#records)), a collection the compiler does not lay out (see
+[Collections](#collections)), a quantity or tensor outside what [Quantities and tensors](#quantities-and-tensors) lays out, an enumeration that specializes another type, has an unnamed literal, inherits a
 literal or gives one a value, parameter defaults, a calc that `:>`/`:>>`/`redefines` another *and*
 declares members (redefining inherited parameters or body is not compiled), a `collect` body that
-yields null, a `select` body that is not Boolean, library functions over quantities and units, and
+yields null, a `select` body that is not Boolean, library functions over quantities and units other than the two tensor predicates, and
 `Integer ** <non-literal Integer>` (whether the result is an Integer depends on the exponent's sign
 at run time, which a static type cannot express; write the exponent as a literal or make the base
 Real). Of function values: an `in calc` parameter of the calc being compiled itself (`which a
@@ -206,7 +208,7 @@ Inside a compiled calc a record is a reference to its feature values:
 
 | Construct | Compiled as |
 |---|---|
-| `new T(…)` of an `attribute def T` that declares its own attributes, positional or by label | the arguments evaluated in source order, bound in `semantics.Model.ConstructibleFeatures` order (a label through `ConstructibleFeatureFor`), each checked against the feature's type, multiplicity, uniqueness and range as the interpreter checks it; a feature no argument binds takes its constant default; one step per construction, as the interpreter charges |
+| `new T(…)` of an `attribute def T` that declares its own attributes, positional or by label | the arguments evaluated in source order, bound in `semantics.Model.ConstructibleFeatures` order (a label through `ConstructibleFeatureFor`), each checked against the feature's type, multiplicity, uniqueness and range as the interpreter checks it; a positional argument past the attributes binds a feature the type inherits from a library (`self`), which a record does not hold, and is refused; a feature no argument binds takes its constant default; one step per construction, as the interpreter charges |
 | `p.x`, `s.a.x`, `new T(…).xs` | the feature value, scalar or sequence, read off the record; a nested chain reads each feature in turn |
 | `p == q`, `p === q`, `!=`, `!==` | the identity of the two records; a record is never equal to a number, String or null |
 | a record held in a local, a sequence, an argument or an internal result | the same reference, so an alias stays the same object |
@@ -246,9 +248,81 @@ the rendering `<unset>` is the tool's own. Refused with a typed error: an unset 
 of a collection (the interpreter keeps it as one element, which a compiled sequence cannot hold)
 and a feature read off an unset record.
 
+## Collections
+
+A definition that specializes a library collection and redefines `elements` with the type they
+have compiles as a record ([Records](#records)) with that one inherited feature, plus whatever
+attributes it declares itself. What `elements` holds follows the interpreter
+(`semantics.Model.HoldsSet`): the Kernel Data Type Library declares the `elements` of a `Set` and
+a `UniqueCollection` unique and unordered, so they are a **set**; those of an `OrderedSet` are a
+unique sequence, whose repeated element is the interpreter's uniqueness violation; those of a
+`Bag`, a `List`, a `Collection` and an `OrderedCollection` are a sequence.
+
+A set is a third shape of the compiled collection value, beside the scalar and the sequence. It
+holds each member once and in the interpreter's one canonical order (`runtime/set_order.go`):
+Booleans `false` before `true`, numbers by value with an Integer and a Real that are equal being
+one member, Strings by code point, enumeration literals by qualified name. Building one sorts and
+deduplicates, so every later operation reads it as it stands:
+
+- `==` between two sets compares members, whatever order they were written in; a set never equals
+  a sequence or a scalar, and a set of one member is not that member (`s.elements + 1` is the
+  interpreter's `operator '+' is not defined for a set and an Integer`).
+- An ordered operation (`#`, `for`, `select`, `collect`, `reduce`, `including`, `excluding`,
+  `union`, a sequence constructor) consumes the canonical enumeration and yields a sequence.
+- A set stays one where the interpreter keeps it: read off the collection, bound to a body-local
+  attribute, chosen by `if`. Bound to a parameter, a record feature or the result it becomes the
+  sequence of its members, as the interpreter's binding makes it.
+- `==` between two collection objects compares their `elements`, so two `Set`s with the same
+  members are equal and a `Set` never equals an `OrderedSet`; `===` is identity, as for any record.
+
+Refused with a typed error: the library's own `Collections::Set` (or any library collection) as a
+type, and a specialization that leaves `elements` untyped — the compiler needs the element type
+statically; a set, or a unique collection, of records, which the interpreter orders and reports by
+object number; a definition that specializes `Map` or `Array`; one that also specializes a
+definition that is not a collection; a collection as the compiled calc's own parameter or result,
+as for any record; and `CollectionFunctions::'#'` and `CollectionFunctions::'=='` called by name
+(`c.elements#(i)` and `==` compile).
+
+## Quantities and tensors
+
+A quantity compiles to its magnitude alone: a number that is an Integer or a binary64 at run time,
+as a Real-typed value is ([Numbers](#numbers)). Its unit, its declared quantity kind and whether
+the magnitude is exact are properties of the expression, read from the semantic model
+(`semantics.Unit`, the unit algebra the checker and the interpreter share) and carried on the
+value's static type (`codegen.Quantity`), so a compiled program holds no unit table and spends
+nothing on units at run time. Every conversion is a factor the compiler computes exactly from the
+two units' scales and writes into the program: `x [m] + 2 [km]` adds `2000`, in the left
+operand's unit as the interpreter does; a product or quotient composes the unit (`N·m`, `km/h`)
+and reads it back in the coherent unit a declared kind names; a comparison reads the right
+operand in the left one's unit. Units that do not agree are known where the calc is compiled, and
+the program fails there at run time with the interpreter's error, after the steps and the
+operand failures the interpreter meets first. A quantity result prints as the interpreter prints
+it, `[2004 [m]]`.
+
+A vector or tensor is the flat row-major sequence of its components' magnitudes
+(`codegen.Tensor`): the dimensions, one unit per component, the measurement reference's name and
+whether it is bound are static. Every operation is therefore compiled component by component —
+`s + t` converts each component of `t` to the unit of the matching component of `s`, `s#(1, 2)`
+is one element with that component's unit — and a shape or index that does not fit fails with the
+interpreter's error. Reading the measurement reference costs the steps the interpreter spends
+materializing it, once a run; the compiler measures them by evaluating the reference
+(`runtime.Context.StepsEvaluating`) and the program charges them at its first read.
+
+Magnitudes follow the compiled subset's rule for Rationals ([Numbers](#numbers)): the interpreter
+holds `x [km] / 2 [h]` of an Integer `x` as an exact Rational, compiled code holds Rationals as
+binary64, so a magnitude that would be an exact Rational binary64 does not hold is refused where
+the calc is compiled rather than printed differently. The same expression over a Real compiles.
+Where only the run decides it, the program fails with the same `unsupported:` error instead of
+rounding: a whole magnitude that reaches 2^53 (`x [m] + 2 [km]`), or arithmetic over a tensor
+component the interpreter holds as an exact Rational (`v#(1) * 3` where the component is `0.1`).
+
+Still refused, each by name: a quantity or tensor as a parameter of the calc being compiled (no command-line argument states its unit), an exact Rational magnitude binary64 does not hold, a quantity collection bound to a `[*]` feature, a quantity raised to a non-literal exponent, tensor times tensor, a rank-2-or-higher tensor negated or divided, a tensor index or element list that is not written out, a tensor as an element of a sequence, `.num` of a tensor with an exact Rational component, and whether a computed tensor is bound. `TestCompiledCalcsAgreeWithInterpreter` and
+`TestCompiledStepBudgetMatchesInterpreter` run every quantity and tensor case on both backends
+against the interpreter, and `TestCompileRefusesQuantitiesItCannotHold` pins each refusal.
+
 ## Step budget
 
-The interpreter bounds every evaluation by a step budget (`runtime.DefaultMaxSteps`, 10,000,000,
+The interpreter bounds every evaluation by a step budget (`runtime.DefaultMaxSteps`, 650,000,
 raised by `OPENSYSML_MAX_STEPS`), charging one step per expression node it evaluates and per loop
 pass and flow node it reaches, and stops with `ErrStepLimitExceeded`: `evaluation step limit exceeded (N steps;
 raise OPENSYSML_MAX_STEPS to allow more)`. KerML and SysML are silent on any such bound; it is a

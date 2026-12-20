@@ -1,0 +1,50 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="TerminateAfterSpecialization" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="T"))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="B"
+          (Usage kind="action" name="base" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="A"
+          (Relationship kind="specializes" target=B
+            (*ast.QualifiedName))
+          (Membership visibility="default"
+            (Usage kind="action" name="process" ref=true direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n1" ref=false direction="none" composite=false derived=false ordered=false nonunique=false terminate=true
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))))
+          (Usage kind="action" name="n2" ref=false direction="none" composite=false derived=false ordered=false nonunique=false terminate=true
+            (Multiplicity range=false
+              (LiteralInteger value="1")))
+          (Usage kind="action" name="n3" ref=false direction="none" composite=false derived=false ordered=false nonunique=false terminate=true
+            (Relationship kind="typing" target=T
+              (*ast.QualifiedName))
+            (Multiplicity range=false
+              (LiteralInteger value="1")))
+          (Usage kind="action" name="n4" ref=false direction="none" composite=false derived=false ordered=false nonunique=false terminate=true
+            (Relationship kind="subsets" target=base
+              (*ast.QualifiedName))
+            (Multiplicity range=false
+              (LiteralInteger value="1")))
+          (Membership visibility="default"
+            (Usage kind="action" name="n5" ref=false direction="none" composite=false derived=false ordered=false nonunique=false terminate=true
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Relationship kind="subsets" target=base
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))))
+          (Usage kind="action" name="n6" ref=false direction="none" composite=false derived=false ordered=true nonunique=false terminate=true
+            (Relationship kind="typing" target=T
+              (*ast.QualifiedName))
+            (Multiplicity range=false
+              (LiteralInteger value="1"))
+            (TerminateStatement
+              (FeatureReference name="process"))
+            (Membership visibility="default"
+              (Documentation locale=""))))))))

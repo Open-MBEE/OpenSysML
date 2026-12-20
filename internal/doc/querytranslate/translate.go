@@ -37,6 +37,10 @@ type Plan struct {
 	// Objects reports a query over the session's held objects, whose root is
 	// Objects rather than the bound source.
 	Objects bool
+	// Features and Builtins record which side of a shared property name the
+	// request named, so the evaluator reads the right one.
+	Features map[string]bool
+	Builtins map[string]bool
 }
 
 // Translate compiles a query to a plan named name, refusing before any element
@@ -47,7 +51,7 @@ func Translate(q Query, ctx Context, name string) (*Plan, error) {
 	if table == nil {
 		table = NewTable(ctx.Index, ctx.Model)
 	}
-	t := &translator{ctx: ctx, table: table, features: q.Features}
+	t := &translator{ctx: ctx, table: table, features: q.Features, builtins: q.Builtins}
 	root, where, objects, err := t.root(q.Where)
 	if err != nil {
 		return nil, err
@@ -119,9 +123,11 @@ func Translate(q Query, ctx Context, name string) (*Plan, error) {
 	parameters := []queryplan.Parameter{{Name: SourceParameter, Type: "Element", Multiplicity: elements}}
 	result := queryplan.Parameter{Name: "result", Type: "Element", Multiplicity: elements}
 	return &Plan{
-		Program: queryplan.NewProgram(name, parameters, result, expression, origin),
-		Columns: columns,
-		Objects: objects,
+		Program:  queryplan.NewProgram(name, parameters, result, expression, origin),
+		Columns:  columns,
+		Objects:  objects,
+		Features: q.Features,
+		Builtins: q.Builtins,
 	}, nil
 }
 
@@ -131,7 +137,22 @@ type translator struct {
 	ctx      Context
 	table    *Table
 	features map[string]bool
+	builtins map[string]bool
 	objects  bool
+}
+
+// kind is the type of a property as named. An explicit evaluator property
+// keeps its kind; a bare name a feature shadows defers to the row.
+func (t *translator) kind(name string) valueKind {
+	segment := name
+	if i := strings.LastIndexByte(name, '.'); i >= 0 {
+		segment = name[i+1:]
+	}
+	if canonical, ok := query.BuiltinProperty(segment); ok &&
+		!query.IsBuiltinAlias(segment) && t.builtins[canonical] && !t.features[canonical] {
+		return t.table.builtinKind(canonical)
+	}
+	return t.table.kind(name)
 }
 
 // columns expands the selection to the properties to project: dotted paths
@@ -160,7 +181,7 @@ func (t *translator) columns(selections []Selection) ([]string, error) {
 				return err
 			}
 			if len(selection.Nested) > 0 {
-				if t.table.kind(selection.Property) != kindElement && t.table.kind(selection.Property) != kindUnknown {
+				if kind := t.kind(selection.Property); kind != kindElement && kind != kindUnknown {
 					return errorf(ErrUnorderedProperty,
 						"%s holds no elements: only an element-valued property can be selected into", prefix+selection.Property)
 				}
@@ -281,7 +302,7 @@ func (t *translator) validate(c Constraint, prefix string) error {
 		if err := t.knownProperty(prefix+c.Property, "a scoped term"); err != nil {
 			return err
 		}
-		if kind := t.table.kind(c.Property); kind != kindElement && kind != kindUnknown {
+		if kind := t.kind(c.Property); kind != kindElement && kind != kindUnknown {
 			return errorf(ErrUnorderedProperty,
 				"%s holds no elements: only an element-valued property can scope a term", prefix+c.Property)
 		}
@@ -323,7 +344,7 @@ func (t *translator) validateComparison(c Comparison, prefix string) error {
 	if err := t.knownProperty(property, "a comparison"); err != nil {
 		return err
 	}
-	kind := t.table.kind(property)
+	kind := t.kind(property)
 	switch c.Operator {
 	case Equal, NotEqual, In:
 		if len(c.Values) == 0 {

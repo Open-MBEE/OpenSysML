@@ -39,7 +39,6 @@ elmt:ClauseOrder___400
     sysml:elementId "ClauseOrder___400" ;
     sysx:memberIndex "0"^^xsd:integer ;
     sysml:owningNamespace elmt:ClauseOrder ;
-    sysml:owner elmt:ClauseOrder ;
     sysml:owningRelatedElement elmt:ClauseOrder ;
     sysml:importOwningNamespace elmt:ClauseOrder ;
     sysml:visibility "private" ;
@@ -73,7 +72,6 @@ elmt:ClauseOrder__Quantity
 elmt:ClauseOrder__Quantity_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Quantity_om" ;
-    sysml:owner elmt:ClauseOrder ;
     sysml:memberElement elmt:ClauseOrder__Quantity ;
     sysml:ownedMemberElement elmt:ClauseOrder__Quantity ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Quantity ;
@@ -115,7 +113,6 @@ elmt:ClauseOrder__Quantity__num
 elmt:ClauseOrder__Quantity__num_om
     a sysml:FeatureMembership ;
     sysml:elementId "ClauseOrder__Quantity__num_om" ;
-    sysml:owner elmt:ClauseOrder__Quantity ;
     sysml:memberElement elmt:ClauseOrder__Quantity__num ;
     sysml:ownedMemberElement elmt:ClauseOrder__Quantity__num ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Quantity__num ;
@@ -140,7 +137,6 @@ expr:ClauseOrder__Quantity__num_pmultiplicity
 expr:ClauseOrder__Quantity__num_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Quantity__num_pmultiplicity_om" ;
-    sysml:owner elmt:ClauseOrder__Quantity__num ;
     sysml:memberElement expr:ClauseOrder__Quantity__num_pmultiplicity ;
     sysml:ownedMemberElement expr:ClauseOrder__Quantity__num_pmultiplicity ;
     sysml:ownedRelatedElement expr:ClauseOrder__Quantity__num_pmultiplicity ;
@@ -180,7 +176,6 @@ elmt:ClauseOrder__Ratio
 elmt:ClauseOrder__Ratio_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Ratio_om" ;
-    sysml:owner elmt:ClauseOrder ;
     sysml:memberElement elmt:ClauseOrder__Ratio ;
     sysml:ownedMemberElement elmt:ClauseOrder__Ratio ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Ratio ;
@@ -223,7 +218,6 @@ elmt:ClauseOrder__Ratio__num
 elmt:ClauseOrder__Ratio__num_om
     a sysml:FeatureMembership ;
     sysml:elementId "ClauseOrder__Ratio__num_om" ;
-    sysml:owner elmt:ClauseOrder__Ratio ;
     sysml:memberElement elmt:ClauseOrder__Ratio__num ;
     sysml:ownedMemberElement elmt:ClauseOrder__Ratio__num ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Ratio__num ;
@@ -257,7 +251,6 @@ elmt:ClauseOrder__Ctx
 elmt:ClauseOrder__Ctx_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Ctx_om" ;
-    sysml:owner elmt:ClauseOrder ;
     sysml:memberElement elmt:ClauseOrder__Ctx ;
     sysml:ownedMemberElement elmt:ClauseOrder__Ctx ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Ctx ;
@@ -300,7 +293,6 @@ elmt:ClauseOrder__Mission
 elmt:ClauseOrder__Mission_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Mission_om" ;
-    sysml:owner elmt:ClauseOrder ;
     sysml:memberElement elmt:ClauseOrder__Mission ;
     sysml:ownedMemberElement elmt:ClauseOrder__Mission ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Mission ;
@@ -343,7 +335,6 @@ elmt:ClauseOrder__Mission__context
 elmt:ClauseOrder__Mission__context_om
     a sysml:FeatureMembership ;
     sysml:elementId "ClauseOrder__Mission__context_om" ;
-    sysml:owner elmt:ClauseOrder__Mission ;
     sysml:memberElement elmt:ClauseOrder__Mission__context ;
     sysml:ownedMemberElement elmt:ClauseOrder__Mission__context ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Mission__context ;
@@ -368,7 +359,6 @@ expr:ClauseOrder__Mission__context_pmultiplicity
 expr:ClauseOrder__Mission__context_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "ClauseOrder__Mission__context_pmultiplicity_om" ;
-    sysml:owner elmt:ClauseOrder__Mission__context ;
     sysml:memberElement expr:ClauseOrder__Mission__context_pmultiplicity ;
     sysml:ownedMemberElement expr:ClauseOrder__Mission__context_pmultiplicity ;
     sysml:ownedRelatedElement expr:ClauseOrder__Mission__context_pmultiplicity ;
@@ -411,7 +401,6 @@ elmt:ClauseOrder__Mission__groundSystemAtIngress
 elmt:ClauseOrder__Mission__groundSystemAtIngress_om
     a sysml:FeatureMembership ;
     sysml:elementId "ClauseOrder__Mission__groundSystemAtIngress_om" ;
-    sysml:owner elmt:ClauseOrder__Mission ;
     sysml:memberElement elmt:ClauseOrder__Mission__groundSystemAtIngress ;
     sysml:ownedMemberElement elmt:ClauseOrder__Mission__groundSystemAtIngress ;
     sysml:ownedRelatedElement elmt:ClauseOrder__Mission__groundSystemAtIngress ;
@@ -436,7 +425,6 @@ elmt:ClauseOrder__Quantity__num_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:ClauseOrder__Quantity__num ;
     sysml:relatedElement elmt:ClauseOrder__Quantity__num, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Quantity__num\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -451,7 +439,6 @@ elmt:ClauseOrder__Ratio_sc0
     sysml:superclassifier elmt:ClauseOrder__Quantity ;
     sysml:general elmt:ClauseOrder__Quantity ;
     sysml:target elmt:ClauseOrder__Quantity ;
-    sysml:owner elmt:ClauseOrder__Ratio ;
     sysml:relatedElement elmt:ClauseOrder__Ratio, elmt:ClauseOrder__Quantity ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Ratio\"},{\"@id\":\"ClauseOrder__Quantity\"}]" .
 
@@ -468,7 +455,6 @@ elmt:ClauseOrder__Ratio__num_rd0
     sysml:subsettedFeature elmt:ClauseOrder__Quantity__num ;
     sysml:general elmt:ClauseOrder__Quantity__num ;
     sysml:target elmt:ClauseOrder__Quantity__num ;
-    sysml:owner elmt:ClauseOrder__Ratio__num ;
     sysml:relatedElement elmt:ClauseOrder__Ratio__num, elmt:ClauseOrder__Quantity__num ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Ratio__num\"},{\"@id\":\"ClauseOrder__Quantity__num\"}]" .
 
@@ -483,7 +469,6 @@ elmt:ClauseOrder__Ratio__num_ft0
     sysml:type <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:general <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     sysml:target <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
-    sysml:owner elmt:ClauseOrder__Ratio__num ;
     sysml:relatedElement elmt:ClauseOrder__Ratio__num, <urn:sysmlv2:element:14c0aa22-5489-59b5-b438-ded26e83ba31> ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Ratio__num\"},{\"@id\":\"14c0aa22-5489-59b5-b438-ded26e83ba31\"}]" .
 
@@ -498,7 +483,6 @@ elmt:ClauseOrder__Mission__context_ft0
     sysml:type elmt:ClauseOrder__Ctx ;
     sysml:general elmt:ClauseOrder__Ctx ;
     sysml:target elmt:ClauseOrder__Ctx ;
-    sysml:owner elmt:ClauseOrder__Mission__context ;
     sysml:relatedElement elmt:ClauseOrder__Mission__context, elmt:ClauseOrder__Ctx ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Mission__context\"},{\"@id\":\"ClauseOrder__Ctx\"}]" .
 
@@ -513,7 +497,6 @@ elmt:ClauseOrder__Mission__groundSystemAtIngress_ss0
     sysml:subsettedFeature elmt:ClauseOrder__Mission__context ;
     sysml:general elmt:ClauseOrder__Mission__context ;
     sysml:target elmt:ClauseOrder__Mission__context ;
-    sysml:owner elmt:ClauseOrder__Mission__groundSystemAtIngress ;
     sysml:relatedElement elmt:ClauseOrder__Mission__groundSystemAtIngress, elmt:ClauseOrder__Mission__context ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Mission__groundSystemAtIngress\"},{\"@id\":\"ClauseOrder__Mission__context\"}]" .
 
@@ -528,7 +511,6 @@ elmt:ClauseOrder__Mission__groundSystemAtIngress_ft0
     sysml:type elmt:ClauseOrder__Ctx ;
     sysml:general elmt:ClauseOrder__Ctx ;
     sysml:target elmt:ClauseOrder__Ctx ;
-    sysml:owner elmt:ClauseOrder__Mission__groundSystemAtIngress ;
     sysml:relatedElement elmt:ClauseOrder__Mission__groundSystemAtIngress, elmt:ClauseOrder__Ctx ;
     json:relatedElement "[{\"@id\":\"ClauseOrder__Mission__groundSystemAtIngress\"},{\"@id\":\"ClauseOrder__Ctx\"}]" .
 
@@ -910,6 +892,12 @@ elmt:b4fe98b7-dae4-5828-9747-517a04275b2a
     sysml:elementId "2012913c-a576-5118-9dcb-5b26a927b16a" ;
     sysml:qualifiedName "Occurrences::Occurrence::timeSliceOf" ;
     sysml:declaredName "timeSliceOf" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:224b35b6-a0a8-529a-85e8-59597b197ac1>
+    a sysml:Feature ;
+    sysml:elementId "224b35b6-a0a8-529a-85e8-59597b197ac1" ;
+    sysml:qualifiedName "Occurrences::Occurrence::suboccurrences::incomingTransferSort" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:f6f04e9e-c8f9-5a8e-8e4b-a4504ca2bf85
@@ -1423,6 +1411,12 @@ elmt:ee33d7cc-1719-5123-a34a-c40f275f9f1b
     sysml:memberElement <urn:sysmlv2:element:89aed288-e14b-5b63-bcfe-a5fb2098c176> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:57d1fe0d-424e-55cd-b260-8ed99a963cea>
+    a sysml:FeatureMembership ;
+    sysml:elementId "57d1fe0d-424e-55cd-b260-8ed99a963cea" ;
+    sysml:memberElement <urn:sysmlv2:element:224b35b6-a0a8-529a-85e8-59597b197ac1> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:9f15f4ff-e883-5ee3-a73f-15730b50b155>
     a sysml:Feature ;
     sysml:elementId "9f15f4ff-e883-5ee3-a73f-15730b50b155" ;
@@ -1557,6 +1551,12 @@ elmt:e24b4cdf-0f1e-5b60-a62a-b09e0d1e6956
     a sysml:FeatureMembership ;
     sysml:elementId "688621fb-aa68-590b-be82-870a8823f90f" ;
     sysml:memberElement <urn:sysmlv2:element:0536eca0-9fdc-5208-87c8-2dcc8356081a> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:691a7ef9-072e-5388-a213-4c6f27273100>
+    a sysml:MultiplicityRange ;
+    sysml:elementId "691a7ef9-072e-5388-a213-4c6f27273100" ;
+    sysx:libraryPath "Occurrences::Occurrence::suboccurrences/MultiplicityRange[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:8808307a-b40c-5388-8603-81e975d11070>
@@ -2158,6 +2158,12 @@ elmt:c74423e6-fd81-575a-be65-6af18a0925af
     a sysml:FeatureMembership ;
     sysml:elementId "c74423e6-fd81-575a-be65-6af18a0925af" ;
     sysml:memberElement elmt:bffacdad-6769-575f-be46-e30433a5af4d ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:c83bf042-f45d-5698-a7fd-41126ae3ea62
+    a sysml:OwningMembership ;
+    sysml:elementId "c83bf042-f45d-5698-a7fd-41126ae3ea62" ;
+    sysml:memberElement <urn:sysmlv2:element:691a7ef9-072e-5388-a213-4c6f27273100> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:faf13619-5fb6-5a19-871e-e14767f89a28

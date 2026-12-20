@@ -43,12 +43,9 @@ func (sc *Context) membersOf(sym *symbols.Symbol, includeLibrary bool) ([]*Membe
 		own[member] = true
 		out = append(out, &Member{Id: id, Name: sc.Semantics.EffectiveNameOf(member), Kind: member.Kind.String(), Library: sc.libraryDeclared(sym)})
 	}
+	membership := sc.Semantics.MembershipMetaclassesOf(sym)
 	for _, member := range sc.Semantics.Members(sym) {
 		if !member.Inherited || own[member.Symbol] {
-			continue
-		}
-		id := sc.Identity(member.Symbol)
-		if id == "" {
 			continue
 		}
 		// Provenance is the declaring type's: an unnamed member has no
@@ -57,10 +54,21 @@ func (sc *Context) membersOf(sym *symbols.Symbol, includeLibrary bool) ([]*Membe
 		if source == nil {
 			source = sym
 		}
-		// A parameter the library gives a behavior (`result`, `verdict`) is part
-		// of its signature, so it is listed as a declared `return r` is.
-		if sc.libraryDeclared(source) && !includeLibrary && !parameterMemberships[sc.Semantics.MembershipMetaclassOf(sym, member.Symbol)] {
-			withheld++
+		library := sc.libraryDeclared(source)
+		if library && !includeLibrary {
+			// A withheld member is counted, not listed, so its id is not spelled.
+			if !sc.identified(member.Symbol) {
+				continue
+			}
+			// A parameter the library gives a behavior (`result`, `verdict`) is part
+			// of its signature, so it is listed as a declared `return r` is.
+			if !parameterMemberships[membership(member.Symbol)] {
+				withheld++
+				continue
+			}
+		}
+		id := sc.Identity(member.Symbol)
+		if id == "" {
 			continue
 		}
 		info := &Member{
@@ -69,7 +77,7 @@ func (sc *Context) membersOf(sym *symbols.Symbol, includeLibrary bool) ([]*Membe
 			Kind:          member.Symbol.Kind.String(),
 			Inherited:     true,
 			InheritedFrom: sc.Index.GetFQN(source),
-			Library:       sc.libraryDeclared(source),
+			Library:       library,
 		}
 		out = append(out, info)
 	}

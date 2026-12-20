@@ -11,7 +11,7 @@ elmt:Loops
     sysml:qualifiedName "Loops" ;
     sysx:sourceLine "1"^^xsd:integer ;
     sysx:sourceColumn "1"^^xsd:integer ;
-    sysx:sourceEndLine "11"^^xsd:integer ;
+    sysx:sourceEndLine "14"^^xsd:integer ;
     sysx:sourceEndColumn "2"^^xsd:integer ;
     sysml:elementId "Loops" ;
     sysx:memberIndex "0"^^xsd:integer ;
@@ -29,7 +29,7 @@ elmt:Loops__Charge
     sysml:qualifiedName "Loops::Charge" ;
     sysx:sourceLine "2"^^xsd:integer ;
     sysx:sourceColumn "5"^^xsd:integer ;
-    sysx:sourceEndLine "10"^^xsd:integer ;
+    sysx:sourceEndLine "13"^^xsd:integer ;
     sysx:sourceEndColumn "6"^^xsd:integer ;
     sysml:elementId "Loops__Charge" ;
     sysx:memberIndex "0"^^xsd:integer ;
@@ -39,23 +39,22 @@ elmt:Loops__Charge
     sysml:owningMembership elmt:Loops__Charge_om ;
     sysml:declaredName "Charge" ;
     sysx:hasBody "true"^^xsd:boolean ;
-    sysml:ownedMember elmt:Loops__Charge__prep, elmt:Loops__Charge___401, elmt:Loops__Charge___402 ;
-    sysml:ownedMembership elmt:Loops__Charge__prep_om, elmt:Loops__Charge___401_om, elmt:Loops__Charge___402_om ;
-    sysml:ownedRelationship elmt:Loops__Charge__prep_om, elmt:Loops__Charge___401_om, elmt:Loops__Charge___402_om ;
-    sysml:ownedFeature elmt:Loops__Charge__prep, elmt:Loops__Charge___401, elmt:Loops__Charge___402 ;
-    sysml:ownedFeatureMembership elmt:Loops__Charge__prep_om, elmt:Loops__Charge___401_om, elmt:Loops__Charge___402_om ;
+    sysml:ownedMember elmt:Loops__Charge__prep, elmt:Loops__Charge___401, elmt:Loops__Charge___402, elmt:Loops__Charge___403 ;
+    sysml:ownedMembership elmt:Loops__Charge__prep_om, elmt:Loops__Charge___401_om, elmt:Loops__Charge___402_om, elmt:Loops__Charge___403_om ;
+    sysml:ownedRelationship elmt:Loops__Charge__prep_om, elmt:Loops__Charge___401_om, elmt:Loops__Charge___402_om, elmt:Loops__Charge___403_om ;
+    sysml:ownedFeature elmt:Loops__Charge__prep, elmt:Loops__Charge___401, elmt:Loops__Charge___402, elmt:Loops__Charge___403 ;
+    sysml:ownedFeatureMembership elmt:Loops__Charge__prep_om, elmt:Loops__Charge___401_om, elmt:Loops__Charge___402_om, elmt:Loops__Charge___403_om ;
     sysx:sourceText "    action def Charge {\n" ;
     sysx:sourceTail "    }\n" ;
-    json:ownedMember "[{\"@id\":\"Loops__Charge__prep\"},{\"@id\":\"Loops__Charge___401\"},{\"@id\":\"Loops__Charge___402\"}]" ;
-    json:ownedMembership "[{\"@id\":\"Loops__Charge__prep_om\"},{\"@id\":\"Loops__Charge___401_om\"},{\"@id\":\"Loops__Charge___402_om\"}]" ;
-    json:ownedRelationship "[{\"@id\":\"Loops__Charge__prep_om\"},{\"@id\":\"Loops__Charge___401_om\"},{\"@id\":\"Loops__Charge___402_om\"}]" ;
-    json:ownedFeature "[{\"@id\":\"Loops__Charge__prep\"},{\"@id\":\"Loops__Charge___401\"},{\"@id\":\"Loops__Charge___402\"}]" ;
-    json:ownedFeatureMembership "[{\"@id\":\"Loops__Charge__prep_om\"},{\"@id\":\"Loops__Charge___401_om\"},{\"@id\":\"Loops__Charge___402_om\"}]" .
+    json:ownedMember "[{\"@id\":\"Loops__Charge__prep\"},{\"@id\":\"Loops__Charge___401\"},{\"@id\":\"Loops__Charge___402\"},{\"@id\":\"Loops__Charge___403\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Loops__Charge__prep_om\"},{\"@id\":\"Loops__Charge___401_om\"},{\"@id\":\"Loops__Charge___402_om\"},{\"@id\":\"Loops__Charge___403_om\"}]" ;
+    json:ownedRelationship "[{\"@id\":\"Loops__Charge__prep_om\"},{\"@id\":\"Loops__Charge___401_om\"},{\"@id\":\"Loops__Charge___402_om\"},{\"@id\":\"Loops__Charge___403_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Loops__Charge__prep\"},{\"@id\":\"Loops__Charge___401\"},{\"@id\":\"Loops__Charge___402\"},{\"@id\":\"Loops__Charge___403\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Loops__Charge__prep_om\"},{\"@id\":\"Loops__Charge___401_om\"},{\"@id\":\"Loops__Charge___402_om\"},{\"@id\":\"Loops__Charge___403_om\"}]" .
 
 elmt:Loops__Charge_om
     a sysml:OwningMembership ;
     sysml:elementId "Loops__Charge_om" ;
-    sysml:owner elmt:Loops ;
     sysml:memberElement elmt:Loops__Charge ;
     sysml:ownedMemberElement elmt:Loops__Charge ;
     sysml:ownedRelatedElement elmt:Loops__Charge ;
@@ -88,7 +87,6 @@ elmt:Loops__Charge__prep
 elmt:Loops__Charge__prep_om
     a sysml:FeatureMembership ;
     sysml:elementId "Loops__Charge__prep_om" ;
-    sysml:owner elmt:Loops__Charge ;
     sysml:memberElement elmt:Loops__Charge__prep ;
     sysml:ownedMemberElement elmt:Loops__Charge__prep ;
     sysml:ownedRelatedElement elmt:Loops__Charge__prep ;
@@ -109,29 +107,28 @@ elmt:Loops__Charge___401
     sysx:sourceLine "4"^^xsd:integer ;
     sysx:sourceColumn "9"^^xsd:integer ;
     sysx:sourceEndLine "6"^^xsd:integer ;
-    sysx:sourceEndColumn "31"^^xsd:integer ;
+    sysx:sourceEndColumn "27"^^xsd:integer ;
     sysml:elementId "Loops__Charge___401" ;
     sysx:memberIndex "1"^^xsd:integer ;
     sysml:owningNamespace elmt:Loops__Charge ;
     sysml:owner elmt:Loops__Charge ;
     sysml:owningRelationship elmt:Loops__Charge___401_om ;
     sysml:owningMembership elmt:Loops__Charge___401_om ;
-    sysx:untilCondition expr:Loops__Charge___401_puntilCondition ;
-    sysml:ownedRelationship expr:Loops__Charge___401_puntilCondition_om, elmt:Loops__Charge___401__charging_om ;
-    sysml:ownedMembership expr:Loops__Charge___401_puntilCondition_om, elmt:Loops__Charge___401__charging_om ;
+    sysml:ownedRelationship expr:Loops__Charge___401_pemptyParameter_om, elmt:Loops__Charge___401_loopBody_om, expr:Loops__Charge___401_puntilCondition_om ;
+    sysml:ownedMembership expr:Loops__Charge___401_pemptyParameter_om, elmt:Loops__Charge___401_loopBody_om, expr:Loops__Charge___401_puntilCondition_om ;
+    sysml:ownedFeatureMembership expr:Loops__Charge___401_pemptyParameter_om, elmt:Loops__Charge___401_loopBody_om, expr:Loops__Charge___401_puntilCondition_om ;
+    sysml:ownedFeature expr:Loops__Charge___401_pemptyParameter, elmt:Loops__Charge___401_loopBody ;
     sysx:hasBody "true"^^xsd:boolean ;
-    sysml:ownedMember elmt:Loops__Charge___401__charging ;
-    sysml:ownedFeature elmt:Loops__Charge___401__charging ;
-    sysml:ownedFeatureMembership elmt:Loops__Charge___401__charging_om ;
-    sysx:sourceText "        loop {\n" ;
-    sysx:sourceTail "        } until charging.done;\n" ;
-    json:ownedRelationship "[{\"@id\":\"Loops__Charge___401_puntilCondition_om\"},{\"@id\":\"Loops__Charge___401__charging_om\"}]" ;
-    json:ownedMembership "[{\"@id\":\"Loops__Charge___401_puntilCondition_om\"},{\"@id\":\"Loops__Charge___401__charging_om\"}]" .
+    sysx:untilCondition expr:Loops__Charge___401_puntilCondition ;
+    sysx:sourceText "        loop {\n            action charging;\n        } until prep.done;\n" ;
+    json:ownedRelationship "[{\"@id\":\"Loops__Charge___401_pemptyParameter_om\"},{\"@id\":\"Loops__Charge___401_loopBody_om\"},{\"@id\":\"Loops__Charge___401_puntilCondition_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Loops__Charge___401_pemptyParameter_om\"},{\"@id\":\"Loops__Charge___401_loopBody_om\"},{\"@id\":\"Loops__Charge___401_puntilCondition_om\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Loops__Charge___401_pemptyParameter_om\"},{\"@id\":\"Loops__Charge___401_loopBody_om\"},{\"@id\":\"Loops__Charge___401_puntilCondition_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Loops__Charge___401_pemptyParameter\"},{\"@id\":\"Loops__Charge___401_loopBody\"}]" .
 
 elmt:Loops__Charge___401_om
     a sysml:FeatureMembership ;
     sysml:elementId "Loops__Charge___401_om" ;
-    sysml:owner elmt:Loops__Charge ;
     sysml:memberElement elmt:Loops__Charge___401 ;
     sysml:ownedMemberElement elmt:Loops__Charge___401 ;
     sysml:ownedRelatedElement elmt:Loops__Charge___401 ;
@@ -144,9 +141,105 @@ elmt:Loops__Charge___401_om
     sysml:owningType elmt:Loops__Charge ;
     json:relatedElement "[{\"@id\":\"Loops__Charge\"},{\"@id\":\"Loops__Charge___401\"}]" .
 
+expr:Loops__Charge___401_pemptyParameter
+    a sysml:ReferenceUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Loops__Charge___401_pemptyParameter" ;
+    sysml:owner elmt:Loops__Charge___401 ;
+    sysml:owningRelationship expr:Loops__Charge___401_pemptyParameter_om ;
+    sysml:owningMembership expr:Loops__Charge___401_pemptyParameter_om ;
+    sysml:direction "in" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:name "whileTest" .
+
+expr:Loops__Charge___401_pemptyParameter_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Loops__Charge___401_pemptyParameter_om" ;
+    sysml:memberElement expr:Loops__Charge___401_pemptyParameter ;
+    sysml:ownedMemberElement expr:Loops__Charge___401_pemptyParameter ;
+    sysml:ownedRelatedElement expr:Loops__Charge___401_pemptyParameter ;
+    sysml:owningRelatedElement elmt:Loops__Charge___401 ;
+    sysml:membershipOwningNamespace elmt:Loops__Charge___401 ;
+    sysml:source elmt:Loops__Charge___401 ;
+    sysml:target expr:Loops__Charge___401_pemptyParameter ;
+    sysml:relatedElement elmt:Loops__Charge___401, expr:Loops__Charge___401_pemptyParameter ;
+    sysml:ownedMemberFeature expr:Loops__Charge___401_pemptyParameter ;
+    sysml:ownedMemberParameter expr:Loops__Charge___401_pemptyParameter ;
+    sysml:memberName "whileTest" ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___401\"},{\"@id\":\"Loops__Charge___401_pemptyParameter\"}]" .
+
+elmt:Loops__Charge___401_loopBody
+    a sysml:ActionUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Loops__Charge___401_loopBody" ;
+    sysx:isLoopBody "true"^^xsd:boolean ;
+    sysml:owner elmt:Loops__Charge___401 ;
+    sysml:owningRelationship elmt:Loops__Charge___401_loopBody_om ;
+    sysml:owningMembership elmt:Loops__Charge___401_loopBody_om ;
+    sysml:direction "in" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Loops__Charge___401__charging ;
+    sysml:ownedMembership elmt:Loops__Charge___401__charging_om ;
+    sysml:ownedRelationship elmt:Loops__Charge___401__charging_om ;
+    sysml:ownedFeature elmt:Loops__Charge___401__charging ;
+    sysml:ownedFeatureMembership elmt:Loops__Charge___401__charging_om ;
+    sysml:name "body" .
+
+elmt:Loops__Charge___401_loopBody_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Loops__Charge___401_loopBody_om" ;
+    sysml:memberElement elmt:Loops__Charge___401_loopBody ;
+    sysml:ownedMemberElement elmt:Loops__Charge___401_loopBody ;
+    sysml:ownedRelatedElement elmt:Loops__Charge___401_loopBody ;
+    sysml:owningRelatedElement elmt:Loops__Charge___401 ;
+    sysml:membershipOwningNamespace elmt:Loops__Charge___401 ;
+    sysml:source elmt:Loops__Charge___401 ;
+    sysml:target elmt:Loops__Charge___401_loopBody ;
+    sysml:relatedElement elmt:Loops__Charge___401, elmt:Loops__Charge___401_loopBody ;
+    sysml:ownedMemberFeature elmt:Loops__Charge___401_loopBody ;
+    sysml:ownedMemberParameter elmt:Loops__Charge___401_loopBody ;
+    sysml:memberName "body" ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___401\"},{\"@id\":\"Loops__Charge___401_loopBody\"}]" .
+
+elmt:Loops__Charge___401__charging
+    a sysml:ActionUsage ;
+    sysx:positionalName "Loops::Charge::@1::charging" ;
+    sysx:sourceLine "5"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "5"^^xsd:integer ;
+    sysx:sourceEndColumn "29"^^xsd:integer ;
+    sysml:elementId "Loops__Charge___401__charging" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Loops__Charge___401_loopBody ;
+    sysml:owner elmt:Loops__Charge___401_loopBody ;
+    sysml:owningRelationship elmt:Loops__Charge___401__charging_om ;
+    sysml:owningMembership elmt:Loops__Charge___401__charging_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "charging" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "            action charging;\n" .
+
+elmt:Loops__Charge___401__charging_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Loops__Charge___401__charging_om" ;
+    sysml:memberElement elmt:Loops__Charge___401__charging ;
+    sysml:ownedMemberElement elmt:Loops__Charge___401__charging ;
+    sysml:ownedRelatedElement elmt:Loops__Charge___401__charging ;
+    sysml:owningRelatedElement elmt:Loops__Charge___401_loopBody ;
+    sysml:membershipOwningNamespace elmt:Loops__Charge___401_loopBody ;
+    sysml:source elmt:Loops__Charge___401_loopBody ;
+    sysml:target elmt:Loops__Charge___401__charging ;
+    sysml:relatedElement elmt:Loops__Charge___401_loopBody, elmt:Loops__Charge___401__charging ;
+    sysml:memberName "charging" ;
+    sysml:ownedMemberFeature elmt:Loops__Charge___401__charging ;
+    sysml:owningType elmt:Loops__Charge___401_loopBody ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___401_loopBody\"},{\"@id\":\"Loops__Charge___401__charging\"}]" .
+
 expr:Loops__Charge___401_puntilCondition
     a sysml:FeatureChainExpression ;
-    sysx:sourceText "charging.done" ;
+    sysx:sourceText "prep.done" ;
     sysml:elementId "Loops__Charge___401_puntilCondition" ;
     sysml:isComposite "false"^^xsd:boolean ;
     sysml:operator "." ;
@@ -170,12 +263,12 @@ expr:Loops__Charge___401_puntilCondition
 
 expr:Loops__Charge___401_puntilCondition_pa0
     a sysml:FeatureReferenceExpression ;
-    sysx:sourceText "charging" ;
+    sysx:sourceText "prep" ;
     sysml:elementId "Loops__Charge___401_puntilCondition_pa0" ;
     sysml:isComposite "false"^^xsd:boolean ;
     sysml:ownedRelationship expr:Loops__Charge___401_puntilCondition_pa0_preferent, expr:Loops__Charge___401_puntilCondition_pa0_pout_om ;
     sysml:ownedMembership expr:Loops__Charge___401_puntilCondition_pa0_preferent, expr:Loops__Charge___401_puntilCondition_pa0_pout_om ;
-    sysml:referent elmt:Loops__Charge___401__charging ;
+    sysml:referent elmt:Loops__Charge__prep ;
     sysml:ownedFeatureMembership expr:Loops__Charge___401_puntilCondition_pa0_pout_om ;
     sysml:ownedFeature expr:Loops__Charge___401_puntilCondition_pa0_pout ;
     sysml:parameter expr:Loops__Charge___401_puntilCondition_pa0_pout ;
@@ -189,13 +282,12 @@ expr:Loops__Charge___401_puntilCondition_pa0
 expr:Loops__Charge___401_puntilCondition_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_pa0_preferent" ;
-    sysml:memberElement elmt:Loops__Charge___401__charging ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition_pa0 ;
+    sysml:memberElement elmt:Loops__Charge__prep ;
     sysml:owningRelatedElement expr:Loops__Charge___401_puntilCondition_pa0 ;
     sysml:source expr:Loops__Charge___401_puntilCondition_pa0 ;
-    sysml:target elmt:Loops__Charge___401__charging ;
-    sysml:relatedElement expr:Loops__Charge___401_puntilCondition_pa0, elmt:Loops__Charge___401__charging ;
-    json:relatedElement "[{\"@id\":\"Loops__Charge___401_puntilCondition_pa0\"},{\"@id\":\"Loops__Charge___401__charging\"}]" .
+    sysml:target elmt:Loops__Charge__prep ;
+    sysml:relatedElement expr:Loops__Charge___401_puntilCondition_pa0, elmt:Loops__Charge__prep ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___401_puntilCondition_pa0\"},{\"@id\":\"Loops__Charge__prep\"}]" .
 
 expr:Loops__Charge___401_puntilCondition_pa0_pout
     a sysml:Feature ;
@@ -204,12 +296,12 @@ expr:Loops__Charge___401_puntilCondition_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Loops__Charge___401_puntilCondition_pa0 ;
     sysml:owningRelationship expr:Loops__Charge___401_puntilCondition_pa0_pout_om ;
-    sysml:owningMembership expr:Loops__Charge___401_puntilCondition_pa0_pout_om .
+    sysml:owningMembership expr:Loops__Charge___401_puntilCondition_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Loops__Charge___401_puntilCondition_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_pa0_pout_om" ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition_pa0 ;
     sysml:memberElement expr:Loops__Charge___401_puntilCondition_pa0_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___401_puntilCondition_pa0_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___401_puntilCondition_pa0_pout ;
@@ -220,6 +312,7 @@ expr:Loops__Charge___401_puntilCondition_pa0_pout_om
     sysml:relatedElement expr:Loops__Charge___401_puntilCondition_pa0, expr:Loops__Charge___401_puntilCondition_pa0_pout ;
     sysml:ownedMemberFeature expr:Loops__Charge___401_puntilCondition_pa0_pout ;
     sysml:ownedMemberParameter expr:Loops__Charge___401_puntilCondition_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___401_puntilCondition_pa0\"},{\"@id\":\"Loops__Charge___401_puntilCondition_pa0_pout\"}]" .
 
 expr:Loops__Charge___401_puntilCondition_pin0
@@ -231,12 +324,12 @@ expr:Loops__Charge___401_puntilCondition_pin0
     sysml:owningRelationship expr:Loops__Charge___401_puntilCondition_pin0_om ;
     sysml:owningMembership expr:Loops__Charge___401_puntilCondition_pin0_om ;
     sysml:ownedRelationship expr:Loops__Charge___401_puntilCondition_pa0_om ;
-    sysml:ownedMembership expr:Loops__Charge___401_puntilCondition_pa0_om .
+    sysml:ownedMembership expr:Loops__Charge___401_puntilCondition_pa0_om ;
+    sysml:name "source" .
 
 expr:Loops__Charge___401_puntilCondition_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_pin0_om" ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition ;
     sysml:memberElement expr:Loops__Charge___401_puntilCondition_pin0 ;
     sysml:ownedMemberElement expr:Loops__Charge___401_puntilCondition_pin0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___401_puntilCondition_pin0 ;
@@ -248,12 +341,12 @@ expr:Loops__Charge___401_puntilCondition_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Loops__Charge___401_puntilCondition_pin0 ;
     sysml:ownedMemberParameter expr:Loops__Charge___401_puntilCondition_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___401_puntilCondition\"},{\"@id\":\"Loops__Charge___401_puntilCondition_pin0\"}]" .
 
 expr:Loops__Charge___401_puntilCondition_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Loops__Charge___401_puntilCondition_pa0_om" ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition_pin0 ;
     sysml:memberElement expr:Loops__Charge___401_puntilCondition_pa0 ;
     sysml:ownedMemberElement expr:Loops__Charge___401_puntilCondition_pa0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___401_puntilCondition_pa0 ;
@@ -270,7 +363,6 @@ expr:Loops__Charge___401_puntilCondition_ptargetFeature
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_ptargetFeature" ;
     sysml:memberElement <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition ;
     sysml:owningRelatedElement expr:Loops__Charge___401_puntilCondition ;
     sysml:source expr:Loops__Charge___401_puntilCondition ;
     sysml:target <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
@@ -284,12 +376,12 @@ expr:Loops__Charge___401_puntilCondition_pout
     sysml:direction "out" ;
     sysml:owner expr:Loops__Charge___401_puntilCondition ;
     sysml:owningRelationship expr:Loops__Charge___401_puntilCondition_pout_om ;
-    sysml:owningMembership expr:Loops__Charge___401_puntilCondition_pout_om .
+    sysml:owningMembership expr:Loops__Charge___401_puntilCondition_pout_om ;
+    sysml:name "result" .
 
 expr:Loops__Charge___401_puntilCondition_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_pout_om" ;
-    sysml:owner expr:Loops__Charge___401_puntilCondition ;
     sysml:memberElement expr:Loops__Charge___401_puntilCondition_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___401_puntilCondition_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___401_puntilCondition_pout ;
@@ -300,12 +392,12 @@ expr:Loops__Charge___401_puntilCondition_pout_om
     sysml:relatedElement expr:Loops__Charge___401_puntilCondition, expr:Loops__Charge___401_puntilCondition_pout ;
     sysml:ownedMemberFeature expr:Loops__Charge___401_puntilCondition_pout ;
     sysml:ownedMemberParameter expr:Loops__Charge___401_puntilCondition_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___401_puntilCondition\"},{\"@id\":\"Loops__Charge___401_puntilCondition_pout\"}]" .
 
 expr:Loops__Charge___401_puntilCondition_om
-    a sysml:OwningMembership ;
+    a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___401_puntilCondition_om" ;
-    sysml:owner elmt:Loops__Charge___401 ;
     sysml:memberElement expr:Loops__Charge___401_puntilCondition ;
     sysml:ownedMemberElement expr:Loops__Charge___401_puntilCondition ;
     sysml:ownedRelatedElement expr:Loops__Charge___401_puntilCondition ;
@@ -314,42 +406,8 @@ expr:Loops__Charge___401_puntilCondition_om
     sysml:source elmt:Loops__Charge___401 ;
     sysml:target expr:Loops__Charge___401_puntilCondition ;
     sysml:relatedElement elmt:Loops__Charge___401, expr:Loops__Charge___401_puntilCondition ;
+    sysml:ownedMemberParameter expr:Loops__Charge___401_puntilCondition ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___401\"},{\"@id\":\"Loops__Charge___401_puntilCondition\"}]" .
-
-elmt:Loops__Charge___401__charging
-    a sysml:ActionUsage ;
-    sysx:positionalName "Loops::Charge::@1::charging" ;
-    sysx:sourceLine "5"^^xsd:integer ;
-    sysx:sourceColumn "13"^^xsd:integer ;
-    sysx:sourceEndLine "5"^^xsd:integer ;
-    sysx:sourceEndColumn "29"^^xsd:integer ;
-    sysml:elementId "Loops__Charge___401__charging" ;
-    sysx:memberIndex "0"^^xsd:integer ;
-    sysml:owningNamespace elmt:Loops__Charge___401 ;
-    sysml:owner elmt:Loops__Charge___401 ;
-    sysml:owningRelationship elmt:Loops__Charge___401__charging_om ;
-    sysml:owningMembership elmt:Loops__Charge___401__charging_om ;
-    sysml:isComposite "true"^^xsd:boolean ;
-    sysml:declaredName "charging" ;
-    sysx:hasBody "false"^^xsd:boolean ;
-    sysx:sourceText "            action charging;\n" .
-
-elmt:Loops__Charge___401__charging_om
-    a sysml:FeatureMembership ;
-    sysml:elementId "Loops__Charge___401__charging_om" ;
-    sysml:owner elmt:Loops__Charge___401 ;
-    sysml:memberElement elmt:Loops__Charge___401__charging ;
-    sysml:ownedMemberElement elmt:Loops__Charge___401__charging ;
-    sysml:ownedRelatedElement elmt:Loops__Charge___401__charging ;
-    sysml:owningRelatedElement elmt:Loops__Charge___401 ;
-    sysml:membershipOwningNamespace elmt:Loops__Charge___401 ;
-    sysml:source elmt:Loops__Charge___401 ;
-    sysml:target elmt:Loops__Charge___401__charging ;
-    sysml:relatedElement elmt:Loops__Charge___401, elmt:Loops__Charge___401__charging ;
-    sysml:memberName "charging" ;
-    sysml:ownedMemberFeature elmt:Loops__Charge___401__charging ;
-    sysml:owningType elmt:Loops__Charge___401 ;
-    json:relatedElement "[{\"@id\":\"Loops__Charge___401\"},{\"@id\":\"Loops__Charge___401__charging\"}]" .
 
 elmt:Loops__Charge___402
     a sysml:WhileLoopActionUsage ;
@@ -366,22 +424,20 @@ elmt:Loops__Charge___402
     sysml:owningRelationship elmt:Loops__Charge___402_om ;
     sysml:owningMembership elmt:Loops__Charge___402_om ;
     sysx:whileCondition expr:Loops__Charge___402_pwhileCondition ;
-    sysml:ownedRelationship expr:Loops__Charge___402_pwhileCondition_om, expr:Loops__Charge___402_puntilCondition_om, elmt:Loops__Charge___402__pace_om ;
-    sysml:ownedMembership expr:Loops__Charge___402_pwhileCondition_om, expr:Loops__Charge___402_puntilCondition_om, elmt:Loops__Charge___402__pace_om ;
-    sysx:untilCondition expr:Loops__Charge___402_puntilCondition ;
+    sysml:ownedRelationship expr:Loops__Charge___402_pwhileCondition_om, elmt:Loops__Charge___402_loopBody_om, expr:Loops__Charge___402_puntilCondition_om ;
+    sysml:ownedMembership expr:Loops__Charge___402_pwhileCondition_om, elmt:Loops__Charge___402_loopBody_om, expr:Loops__Charge___402_puntilCondition_om ;
+    sysml:ownedFeatureMembership expr:Loops__Charge___402_pwhileCondition_om, elmt:Loops__Charge___402_loopBody_om, expr:Loops__Charge___402_puntilCondition_om ;
     sysx:hasBody "true"^^xsd:boolean ;
-    sysml:ownedMember elmt:Loops__Charge___402__pace ;
-    sysml:ownedFeature elmt:Loops__Charge___402__pace ;
-    sysml:ownedFeatureMembership elmt:Loops__Charge___402__pace_om ;
-    sysx:sourceText "        while prep.done {\n" ;
-    sysx:sourceTail "        } until pace.done;\n" ;
-    json:ownedRelationship "[{\"@id\":\"Loops__Charge___402_pwhileCondition_om\"},{\"@id\":\"Loops__Charge___402_puntilCondition_om\"},{\"@id\":\"Loops__Charge___402__pace_om\"}]" ;
-    json:ownedMembership "[{\"@id\":\"Loops__Charge___402_pwhileCondition_om\"},{\"@id\":\"Loops__Charge___402_puntilCondition_om\"},{\"@id\":\"Loops__Charge___402__pace_om\"}]" .
+    sysml:ownedFeature elmt:Loops__Charge___402_loopBody ;
+    sysx:untilCondition expr:Loops__Charge___402_puntilCondition ;
+    sysx:sourceText "        while prep.done {\n            action pace;\n        } until prep.done;\n" ;
+    json:ownedRelationship "[{\"@id\":\"Loops__Charge___402_pwhileCondition_om\"},{\"@id\":\"Loops__Charge___402_loopBody_om\"},{\"@id\":\"Loops__Charge___402_puntilCondition_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Loops__Charge___402_pwhileCondition_om\"},{\"@id\":\"Loops__Charge___402_loopBody_om\"},{\"@id\":\"Loops__Charge___402_puntilCondition_om\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Loops__Charge___402_pwhileCondition_om\"},{\"@id\":\"Loops__Charge___402_loopBody_om\"},{\"@id\":\"Loops__Charge___402_puntilCondition_om\"}]" .
 
 elmt:Loops__Charge___402_om
     a sysml:FeatureMembership ;
     sysml:elementId "Loops__Charge___402_om" ;
-    sysml:owner elmt:Loops__Charge ;
     sysml:memberElement elmt:Loops__Charge___402 ;
     sysml:ownedMemberElement elmt:Loops__Charge___402 ;
     sysml:ownedRelatedElement elmt:Loops__Charge___402 ;
@@ -440,7 +496,6 @@ expr:Loops__Charge___402_pwhileCondition_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_pa0_preferent" ;
     sysml:memberElement elmt:Loops__Charge__prep ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:owningRelatedElement expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:source expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:target elmt:Loops__Charge__prep ;
@@ -454,12 +509,12 @@ expr:Loops__Charge___402_pwhileCondition_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:owningRelationship expr:Loops__Charge___402_pwhileCondition_pa0_pout_om ;
-    sysml:owningMembership expr:Loops__Charge___402_pwhileCondition_pa0_pout_om .
+    sysml:owningMembership expr:Loops__Charge___402_pwhileCondition_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Loops__Charge___402_pwhileCondition_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_pa0_pout_om" ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:memberElement expr:Loops__Charge___402_pwhileCondition_pa0_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___402_pwhileCondition_pa0_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_pwhileCondition_pa0_pout ;
@@ -470,6 +525,7 @@ expr:Loops__Charge___402_pwhileCondition_pa0_pout_om
     sysml:relatedElement expr:Loops__Charge___402_pwhileCondition_pa0, expr:Loops__Charge___402_pwhileCondition_pa0_pout ;
     sysml:ownedMemberFeature expr:Loops__Charge___402_pwhileCondition_pa0_pout ;
     sysml:ownedMemberParameter expr:Loops__Charge___402_pwhileCondition_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___402_pwhileCondition_pa0\"},{\"@id\":\"Loops__Charge___402_pwhileCondition_pa0_pout\"}]" .
 
 expr:Loops__Charge___402_pwhileCondition_pin0
@@ -481,12 +537,12 @@ expr:Loops__Charge___402_pwhileCondition_pin0
     sysml:owningRelationship expr:Loops__Charge___402_pwhileCondition_pin0_om ;
     sysml:owningMembership expr:Loops__Charge___402_pwhileCondition_pin0_om ;
     sysml:ownedRelationship expr:Loops__Charge___402_pwhileCondition_pa0_om ;
-    sysml:ownedMembership expr:Loops__Charge___402_pwhileCondition_pa0_om .
+    sysml:ownedMembership expr:Loops__Charge___402_pwhileCondition_pa0_om ;
+    sysml:name "source" .
 
 expr:Loops__Charge___402_pwhileCondition_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_pin0_om" ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition ;
     sysml:memberElement expr:Loops__Charge___402_pwhileCondition_pin0 ;
     sysml:ownedMemberElement expr:Loops__Charge___402_pwhileCondition_pin0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_pwhileCondition_pin0 ;
@@ -498,12 +554,12 @@ expr:Loops__Charge___402_pwhileCondition_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Loops__Charge___402_pwhileCondition_pin0 ;
     sysml:ownedMemberParameter expr:Loops__Charge___402_pwhileCondition_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___402_pwhileCondition\"},{\"@id\":\"Loops__Charge___402_pwhileCondition_pin0\"}]" .
 
 expr:Loops__Charge___402_pwhileCondition_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_pa0_om" ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition_pin0 ;
     sysml:memberElement expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:ownedMemberElement expr:Loops__Charge___402_pwhileCondition_pa0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_pwhileCondition_pa0 ;
@@ -520,7 +576,6 @@ expr:Loops__Charge___402_pwhileCondition_ptargetFeature
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_ptargetFeature" ;
     sysml:memberElement <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition ;
     sysml:owningRelatedElement expr:Loops__Charge___402_pwhileCondition ;
     sysml:source expr:Loops__Charge___402_pwhileCondition ;
     sysml:target <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
@@ -534,12 +589,12 @@ expr:Loops__Charge___402_pwhileCondition_pout
     sysml:direction "out" ;
     sysml:owner expr:Loops__Charge___402_pwhileCondition ;
     sysml:owningRelationship expr:Loops__Charge___402_pwhileCondition_pout_om ;
-    sysml:owningMembership expr:Loops__Charge___402_pwhileCondition_pout_om .
+    sysml:owningMembership expr:Loops__Charge___402_pwhileCondition_pout_om ;
+    sysml:name "result" .
 
 expr:Loops__Charge___402_pwhileCondition_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_pout_om" ;
-    sysml:owner expr:Loops__Charge___402_pwhileCondition ;
     sysml:memberElement expr:Loops__Charge___402_pwhileCondition_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___402_pwhileCondition_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_pwhileCondition_pout ;
@@ -550,12 +605,12 @@ expr:Loops__Charge___402_pwhileCondition_pout_om
     sysml:relatedElement expr:Loops__Charge___402_pwhileCondition, expr:Loops__Charge___402_pwhileCondition_pout ;
     sysml:ownedMemberFeature expr:Loops__Charge___402_pwhileCondition_pout ;
     sysml:ownedMemberParameter expr:Loops__Charge___402_pwhileCondition_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___402_pwhileCondition\"},{\"@id\":\"Loops__Charge___402_pwhileCondition_pout\"}]" .
 
 expr:Loops__Charge___402_pwhileCondition_om
-    a sysml:OwningMembership ;
+    a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___402_pwhileCondition_om" ;
-    sysml:owner elmt:Loops__Charge___402 ;
     sysml:memberElement expr:Loops__Charge___402_pwhileCondition ;
     sysml:ownedMemberElement expr:Loops__Charge___402_pwhileCondition ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_pwhileCondition ;
@@ -564,11 +619,80 @@ expr:Loops__Charge___402_pwhileCondition_om
     sysml:source elmt:Loops__Charge___402 ;
     sysml:target expr:Loops__Charge___402_pwhileCondition ;
     sysml:relatedElement elmt:Loops__Charge___402, expr:Loops__Charge___402_pwhileCondition ;
+    sysml:ownedMemberParameter expr:Loops__Charge___402_pwhileCondition ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___402\"},{\"@id\":\"Loops__Charge___402_pwhileCondition\"}]" .
+
+elmt:Loops__Charge___402_loopBody
+    a sysml:ActionUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Loops__Charge___402_loopBody" ;
+    sysx:isLoopBody "true"^^xsd:boolean ;
+    sysml:owner elmt:Loops__Charge___402 ;
+    sysml:owningRelationship elmt:Loops__Charge___402_loopBody_om ;
+    sysml:owningMembership elmt:Loops__Charge___402_loopBody_om ;
+    sysml:direction "in" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Loops__Charge___402__pace ;
+    sysml:ownedMembership elmt:Loops__Charge___402__pace_om ;
+    sysml:ownedRelationship elmt:Loops__Charge___402__pace_om ;
+    sysml:ownedFeature elmt:Loops__Charge___402__pace ;
+    sysml:ownedFeatureMembership elmt:Loops__Charge___402__pace_om ;
+    sysml:name "body" .
+
+elmt:Loops__Charge___402_loopBody_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Loops__Charge___402_loopBody_om" ;
+    sysml:memberElement elmt:Loops__Charge___402_loopBody ;
+    sysml:ownedMemberElement elmt:Loops__Charge___402_loopBody ;
+    sysml:ownedRelatedElement elmt:Loops__Charge___402_loopBody ;
+    sysml:owningRelatedElement elmt:Loops__Charge___402 ;
+    sysml:membershipOwningNamespace elmt:Loops__Charge___402 ;
+    sysml:source elmt:Loops__Charge___402 ;
+    sysml:target elmt:Loops__Charge___402_loopBody ;
+    sysml:relatedElement elmt:Loops__Charge___402, elmt:Loops__Charge___402_loopBody ;
+    sysml:ownedMemberFeature elmt:Loops__Charge___402_loopBody ;
+    sysml:ownedMemberParameter elmt:Loops__Charge___402_loopBody ;
+    sysml:memberName "body" ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___402\"},{\"@id\":\"Loops__Charge___402_loopBody\"}]" .
+
+elmt:Loops__Charge___402__pace
+    a sysml:ActionUsage ;
+    sysx:positionalName "Loops::Charge::@2::pace" ;
+    sysx:sourceLine "8"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "8"^^xsd:integer ;
+    sysx:sourceEndColumn "25"^^xsd:integer ;
+    sysml:elementId "Loops__Charge___402__pace" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Loops__Charge___402_loopBody ;
+    sysml:owner elmt:Loops__Charge___402_loopBody ;
+    sysml:owningRelationship elmt:Loops__Charge___402__pace_om ;
+    sysml:owningMembership elmt:Loops__Charge___402__pace_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "pace" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "            action pace;\n" .
+
+elmt:Loops__Charge___402__pace_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Loops__Charge___402__pace_om" ;
+    sysml:memberElement elmt:Loops__Charge___402__pace ;
+    sysml:ownedMemberElement elmt:Loops__Charge___402__pace ;
+    sysml:ownedRelatedElement elmt:Loops__Charge___402__pace ;
+    sysml:owningRelatedElement elmt:Loops__Charge___402_loopBody ;
+    sysml:membershipOwningNamespace elmt:Loops__Charge___402_loopBody ;
+    sysml:source elmt:Loops__Charge___402_loopBody ;
+    sysml:target elmt:Loops__Charge___402__pace ;
+    sysml:relatedElement elmt:Loops__Charge___402_loopBody, elmt:Loops__Charge___402__pace ;
+    sysml:memberName "pace" ;
+    sysml:ownedMemberFeature elmt:Loops__Charge___402__pace ;
+    sysml:owningType elmt:Loops__Charge___402_loopBody ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___402_loopBody\"},{\"@id\":\"Loops__Charge___402__pace\"}]" .
 
 expr:Loops__Charge___402_puntilCondition
     a sysml:FeatureChainExpression ;
-    sysx:sourceText "pace.done" ;
+    sysx:sourceText "prep.done" ;
     sysml:elementId "Loops__Charge___402_puntilCondition" ;
     sysml:isComposite "false"^^xsd:boolean ;
     sysml:operator "." ;
@@ -592,12 +716,12 @@ expr:Loops__Charge___402_puntilCondition
 
 expr:Loops__Charge___402_puntilCondition_pa0
     a sysml:FeatureReferenceExpression ;
-    sysx:sourceText "pace" ;
+    sysx:sourceText "prep" ;
     sysml:elementId "Loops__Charge___402_puntilCondition_pa0" ;
     sysml:isComposite "false"^^xsd:boolean ;
     sysml:ownedRelationship expr:Loops__Charge___402_puntilCondition_pa0_preferent, expr:Loops__Charge___402_puntilCondition_pa0_pout_om ;
     sysml:ownedMembership expr:Loops__Charge___402_puntilCondition_pa0_preferent, expr:Loops__Charge___402_puntilCondition_pa0_pout_om ;
-    sysml:referent elmt:Loops__Charge___402__pace ;
+    sysml:referent elmt:Loops__Charge__prep ;
     sysml:ownedFeatureMembership expr:Loops__Charge___402_puntilCondition_pa0_pout_om ;
     sysml:ownedFeature expr:Loops__Charge___402_puntilCondition_pa0_pout ;
     sysml:parameter expr:Loops__Charge___402_puntilCondition_pa0_pout ;
@@ -611,13 +735,12 @@ expr:Loops__Charge___402_puntilCondition_pa0
 expr:Loops__Charge___402_puntilCondition_pa0_preferent
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_pa0_preferent" ;
-    sysml:memberElement elmt:Loops__Charge___402__pace ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition_pa0 ;
+    sysml:memberElement elmt:Loops__Charge__prep ;
     sysml:owningRelatedElement expr:Loops__Charge___402_puntilCondition_pa0 ;
     sysml:source expr:Loops__Charge___402_puntilCondition_pa0 ;
-    sysml:target elmt:Loops__Charge___402__pace ;
-    sysml:relatedElement expr:Loops__Charge___402_puntilCondition_pa0, elmt:Loops__Charge___402__pace ;
-    json:relatedElement "[{\"@id\":\"Loops__Charge___402_puntilCondition_pa0\"},{\"@id\":\"Loops__Charge___402__pace\"}]" .
+    sysml:target elmt:Loops__Charge__prep ;
+    sysml:relatedElement expr:Loops__Charge___402_puntilCondition_pa0, elmt:Loops__Charge__prep ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___402_puntilCondition_pa0\"},{\"@id\":\"Loops__Charge__prep\"}]" .
 
 expr:Loops__Charge___402_puntilCondition_pa0_pout
     a sysml:Feature ;
@@ -626,12 +749,12 @@ expr:Loops__Charge___402_puntilCondition_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Loops__Charge___402_puntilCondition_pa0 ;
     sysml:owningRelationship expr:Loops__Charge___402_puntilCondition_pa0_pout_om ;
-    sysml:owningMembership expr:Loops__Charge___402_puntilCondition_pa0_pout_om .
+    sysml:owningMembership expr:Loops__Charge___402_puntilCondition_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Loops__Charge___402_puntilCondition_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_pa0_pout_om" ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition_pa0 ;
     sysml:memberElement expr:Loops__Charge___402_puntilCondition_pa0_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___402_puntilCondition_pa0_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_puntilCondition_pa0_pout ;
@@ -642,6 +765,7 @@ expr:Loops__Charge___402_puntilCondition_pa0_pout_om
     sysml:relatedElement expr:Loops__Charge___402_puntilCondition_pa0, expr:Loops__Charge___402_puntilCondition_pa0_pout ;
     sysml:ownedMemberFeature expr:Loops__Charge___402_puntilCondition_pa0_pout ;
     sysml:ownedMemberParameter expr:Loops__Charge___402_puntilCondition_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___402_puntilCondition_pa0\"},{\"@id\":\"Loops__Charge___402_puntilCondition_pa0_pout\"}]" .
 
 expr:Loops__Charge___402_puntilCondition_pin0
@@ -653,12 +777,12 @@ expr:Loops__Charge___402_puntilCondition_pin0
     sysml:owningRelationship expr:Loops__Charge___402_puntilCondition_pin0_om ;
     sysml:owningMembership expr:Loops__Charge___402_puntilCondition_pin0_om ;
     sysml:ownedRelationship expr:Loops__Charge___402_puntilCondition_pa0_om ;
-    sysml:ownedMembership expr:Loops__Charge___402_puntilCondition_pa0_om .
+    sysml:ownedMembership expr:Loops__Charge___402_puntilCondition_pa0_om ;
+    sysml:name "source" .
 
 expr:Loops__Charge___402_puntilCondition_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_pin0_om" ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition ;
     sysml:memberElement expr:Loops__Charge___402_puntilCondition_pin0 ;
     sysml:ownedMemberElement expr:Loops__Charge___402_puntilCondition_pin0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_puntilCondition_pin0 ;
@@ -670,12 +794,12 @@ expr:Loops__Charge___402_puntilCondition_pin0_om
     sysml:visibility "private" ;
     sysml:ownedMemberFeature expr:Loops__Charge___402_puntilCondition_pin0 ;
     sysml:ownedMemberParameter expr:Loops__Charge___402_puntilCondition_pin0 ;
+    sysml:memberName "source" ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___402_puntilCondition\"},{\"@id\":\"Loops__Charge___402_puntilCondition_pin0\"}]" .
 
 expr:Loops__Charge___402_puntilCondition_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Loops__Charge___402_puntilCondition_pa0_om" ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition_pin0 ;
     sysml:memberElement expr:Loops__Charge___402_puntilCondition_pa0 ;
     sysml:ownedMemberElement expr:Loops__Charge___402_puntilCondition_pa0 ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_puntilCondition_pa0 ;
@@ -692,7 +816,6 @@ expr:Loops__Charge___402_puntilCondition_ptargetFeature
     a sysml:Membership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_ptargetFeature" ;
     sysml:memberElement <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition ;
     sysml:owningRelatedElement expr:Loops__Charge___402_puntilCondition ;
     sysml:source expr:Loops__Charge___402_puntilCondition ;
     sysml:target <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
@@ -706,12 +829,12 @@ expr:Loops__Charge___402_puntilCondition_pout
     sysml:direction "out" ;
     sysml:owner expr:Loops__Charge___402_puntilCondition ;
     sysml:owningRelationship expr:Loops__Charge___402_puntilCondition_pout_om ;
-    sysml:owningMembership expr:Loops__Charge___402_puntilCondition_pout_om .
+    sysml:owningMembership expr:Loops__Charge___402_puntilCondition_pout_om ;
+    sysml:name "result" .
 
 expr:Loops__Charge___402_puntilCondition_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_pout_om" ;
-    sysml:owner expr:Loops__Charge___402_puntilCondition ;
     sysml:memberElement expr:Loops__Charge___402_puntilCondition_pout ;
     sysml:ownedMemberElement expr:Loops__Charge___402_puntilCondition_pout ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_puntilCondition_pout ;
@@ -722,12 +845,12 @@ expr:Loops__Charge___402_puntilCondition_pout_om
     sysml:relatedElement expr:Loops__Charge___402_puntilCondition, expr:Loops__Charge___402_puntilCondition_pout ;
     sysml:ownedMemberFeature expr:Loops__Charge___402_puntilCondition_pout ;
     sysml:ownedMemberParameter expr:Loops__Charge___402_puntilCondition_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___402_puntilCondition\"},{\"@id\":\"Loops__Charge___402_puntilCondition_pout\"}]" .
 
 expr:Loops__Charge___402_puntilCondition_om
-    a sysml:OwningMembership ;
+    a sysml:ParameterMembership ;
     sysml:elementId "Loops__Charge___402_puntilCondition_om" ;
-    sysml:owner elmt:Loops__Charge___402 ;
     sysml:memberElement expr:Loops__Charge___402_puntilCondition ;
     sysml:ownedMemberElement expr:Loops__Charge___402_puntilCondition ;
     sysml:ownedRelatedElement expr:Loops__Charge___402_puntilCondition ;
@@ -736,42 +859,326 @@ expr:Loops__Charge___402_puntilCondition_om
     sysml:source elmt:Loops__Charge___402 ;
     sysml:target expr:Loops__Charge___402_puntilCondition ;
     sysml:relatedElement elmt:Loops__Charge___402, expr:Loops__Charge___402_puntilCondition ;
+    sysml:ownedMemberParameter expr:Loops__Charge___402_puntilCondition ;
     json:relatedElement "[{\"@id\":\"Loops__Charge___402\"},{\"@id\":\"Loops__Charge___402_puntilCondition\"}]" .
 
-elmt:Loops__Charge___402__pace
-    a sysml:ActionUsage ;
-    sysx:positionalName "Loops::Charge::@2::pace" ;
-    sysx:sourceLine "8"^^xsd:integer ;
-    sysx:sourceColumn "13"^^xsd:integer ;
-    sysx:sourceEndLine "8"^^xsd:integer ;
-    sysx:sourceEndColumn "25"^^xsd:integer ;
-    sysml:elementId "Loops__Charge___402__pace" ;
-    sysx:memberIndex "0"^^xsd:integer ;
-    sysml:owningNamespace elmt:Loops__Charge___402 ;
-    sysml:owner elmt:Loops__Charge___402 ;
-    sysml:owningRelationship elmt:Loops__Charge___402__pace_om ;
-    sysml:owningMembership elmt:Loops__Charge___402__pace_om ;
+elmt:Loops__Charge___403
+    a sysml:WhileLoopActionUsage ;
     sysml:isComposite "true"^^xsd:boolean ;
-    sysml:declaredName "pace" ;
+    sysx:positionalName "Loops::Charge::@3" ;
+    sysx:sourceLine "10"^^xsd:integer ;
+    sysx:sourceColumn "9"^^xsd:integer ;
+    sysx:sourceEndLine "12"^^xsd:integer ;
+    sysx:sourceEndColumn "28"^^xsd:integer ;
+    sysml:elementId "Loops__Charge___403" ;
+    sysx:memberIndex "3"^^xsd:integer ;
+    sysml:owningNamespace elmt:Loops__Charge ;
+    sysml:owner elmt:Loops__Charge ;
+    sysml:owningRelationship elmt:Loops__Charge___403_om ;
+    sysml:owningMembership elmt:Loops__Charge___403_om ;
+    sysml:ownedRelationship expr:Loops__Charge___403_pemptyParameter_om, elmt:Loops__Charge___403__cycle_om, expr:Loops__Charge___403_puntilCondition_om ;
+    sysml:ownedMembership expr:Loops__Charge___403_pemptyParameter_om, elmt:Loops__Charge___403__cycle_om, expr:Loops__Charge___403_puntilCondition_om ;
+    sysml:ownedFeatureMembership expr:Loops__Charge___403_pemptyParameter_om, elmt:Loops__Charge___403__cycle_om, expr:Loops__Charge___403_puntilCondition_om ;
+    sysml:ownedFeature expr:Loops__Charge___403_pemptyParameter, elmt:Loops__Charge___403__cycle ;
     sysx:hasBody "false"^^xsd:boolean ;
-    sysx:sourceText "            action pace;\n" .
+    sysml:ownedMember elmt:Loops__Charge___403__cycle ;
+    sysx:untilCondition expr:Loops__Charge___403_puntilCondition ;
+    sysx:sourceText "        loop action cycle {\n            action step;\n        } until cycle.done;\n" ;
+    json:ownedRelationship "[{\"@id\":\"Loops__Charge___403_pemptyParameter_om\"},{\"@id\":\"Loops__Charge___403__cycle_om\"},{\"@id\":\"Loops__Charge___403_puntilCondition_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Loops__Charge___403_pemptyParameter_om\"},{\"@id\":\"Loops__Charge___403__cycle_om\"},{\"@id\":\"Loops__Charge___403_puntilCondition_om\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Loops__Charge___403_pemptyParameter_om\"},{\"@id\":\"Loops__Charge___403__cycle_om\"},{\"@id\":\"Loops__Charge___403_puntilCondition_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Loops__Charge___403_pemptyParameter\"},{\"@id\":\"Loops__Charge___403__cycle\"}]" .
 
-elmt:Loops__Charge___402__pace_om
+elmt:Loops__Charge___403_om
     a sysml:FeatureMembership ;
-    sysml:elementId "Loops__Charge___402__pace_om" ;
-    sysml:owner elmt:Loops__Charge___402 ;
-    sysml:memberElement elmt:Loops__Charge___402__pace ;
-    sysml:ownedMemberElement elmt:Loops__Charge___402__pace ;
-    sysml:ownedRelatedElement elmt:Loops__Charge___402__pace ;
-    sysml:owningRelatedElement elmt:Loops__Charge___402 ;
-    sysml:membershipOwningNamespace elmt:Loops__Charge___402 ;
-    sysml:source elmt:Loops__Charge___402 ;
-    sysml:target elmt:Loops__Charge___402__pace ;
-    sysml:relatedElement elmt:Loops__Charge___402, elmt:Loops__Charge___402__pace ;
-    sysml:memberName "pace" ;
-    sysml:ownedMemberFeature elmt:Loops__Charge___402__pace ;
-    sysml:owningType elmt:Loops__Charge___402 ;
-    json:relatedElement "[{\"@id\":\"Loops__Charge___402\"},{\"@id\":\"Loops__Charge___402__pace\"}]" .
+    sysml:elementId "Loops__Charge___403_om" ;
+    sysml:memberElement elmt:Loops__Charge___403 ;
+    sysml:ownedMemberElement elmt:Loops__Charge___403 ;
+    sysml:ownedRelatedElement elmt:Loops__Charge___403 ;
+    sysml:owningRelatedElement elmt:Loops__Charge ;
+    sysml:membershipOwningNamespace elmt:Loops__Charge ;
+    sysml:source elmt:Loops__Charge ;
+    sysml:target elmt:Loops__Charge___403 ;
+    sysml:relatedElement elmt:Loops__Charge, elmt:Loops__Charge___403 ;
+    sysml:ownedMemberFeature elmt:Loops__Charge___403 ;
+    sysml:owningType elmt:Loops__Charge ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge\"},{\"@id\":\"Loops__Charge___403\"}]" .
+
+expr:Loops__Charge___403_pemptyParameter
+    a sysml:ReferenceUsage ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Loops__Charge___403_pemptyParameter" ;
+    sysml:owner elmt:Loops__Charge___403 ;
+    sysml:owningRelationship expr:Loops__Charge___403_pemptyParameter_om ;
+    sysml:owningMembership expr:Loops__Charge___403_pemptyParameter_om ;
+    sysml:direction "in" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:name "whileTest" .
+
+expr:Loops__Charge___403_pemptyParameter_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Loops__Charge___403_pemptyParameter_om" ;
+    sysml:memberElement expr:Loops__Charge___403_pemptyParameter ;
+    sysml:ownedMemberElement expr:Loops__Charge___403_pemptyParameter ;
+    sysml:ownedRelatedElement expr:Loops__Charge___403_pemptyParameter ;
+    sysml:owningRelatedElement elmt:Loops__Charge___403 ;
+    sysml:membershipOwningNamespace elmt:Loops__Charge___403 ;
+    sysml:source elmt:Loops__Charge___403 ;
+    sysml:target expr:Loops__Charge___403_pemptyParameter ;
+    sysml:relatedElement elmt:Loops__Charge___403, expr:Loops__Charge___403_pemptyParameter ;
+    sysml:ownedMemberFeature expr:Loops__Charge___403_pemptyParameter ;
+    sysml:ownedMemberParameter expr:Loops__Charge___403_pemptyParameter ;
+    sysml:memberName "whileTest" ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___403\"},{\"@id\":\"Loops__Charge___403_pemptyParameter\"}]" .
+
+elmt:Loops__Charge___403__cycle
+    a sysml:ActionUsage ;
+    sysx:positionalName "Loops::Charge::@3::cycle" ;
+    sysx:sourceLine "10"^^xsd:integer ;
+    sysx:sourceColumn "14"^^xsd:integer ;
+    sysx:sourceEndLine "12"^^xsd:integer ;
+    sysx:sourceEndColumn "10"^^xsd:integer ;
+    sysml:elementId "Loops__Charge___403__cycle" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Loops__Charge___403 ;
+    sysml:owner elmt:Loops__Charge___403 ;
+    sysml:owningRelationship elmt:Loops__Charge___403__cycle_om ;
+    sysml:owningMembership elmt:Loops__Charge___403__cycle_om ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:declaredName "cycle" ;
+    sysml:isVariable "true"^^xsd:boolean ;
+    sysml:mayTimeVary "true"^^xsd:boolean ;
+    sysml:direction "in" ;
+    sysx:hasBody "true"^^xsd:boolean ;
+    sysml:ownedMember elmt:Loops__Charge___403__cycle__step ;
+    sysml:ownedMembership elmt:Loops__Charge___403__cycle__step_om ;
+    sysml:ownedRelationship elmt:Loops__Charge___403__cycle__step_om ;
+    sysml:ownedFeature elmt:Loops__Charge___403__cycle__step ;
+    sysml:ownedFeatureMembership elmt:Loops__Charge___403__cycle__step_om .
+
+elmt:Loops__Charge___403__cycle_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Loops__Charge___403__cycle_om" ;
+    sysml:memberElement elmt:Loops__Charge___403__cycle ;
+    sysml:ownedMemberElement elmt:Loops__Charge___403__cycle ;
+    sysml:ownedRelatedElement elmt:Loops__Charge___403__cycle ;
+    sysml:owningRelatedElement elmt:Loops__Charge___403 ;
+    sysml:membershipOwningNamespace elmt:Loops__Charge___403 ;
+    sysml:source elmt:Loops__Charge___403 ;
+    sysml:target elmt:Loops__Charge___403__cycle ;
+    sysml:relatedElement elmt:Loops__Charge___403, elmt:Loops__Charge___403__cycle ;
+    sysml:memberName "cycle" ;
+    sysml:ownedMemberParameter elmt:Loops__Charge___403__cycle ;
+    sysml:ownedMemberFeature elmt:Loops__Charge___403__cycle ;
+    sysml:owningType elmt:Loops__Charge___403 ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___403\"},{\"@id\":\"Loops__Charge___403__cycle\"}]" .
+
+elmt:Loops__Charge___403__cycle__step
+    a sysml:ActionUsage ;
+    sysx:positionalName "Loops::Charge::@3::cycle::step" ;
+    sysx:sourceLine "11"^^xsd:integer ;
+    sysx:sourceColumn "13"^^xsd:integer ;
+    sysx:sourceEndLine "11"^^xsd:integer ;
+    sysx:sourceEndColumn "25"^^xsd:integer ;
+    sysml:elementId "Loops__Charge___403__cycle__step" ;
+    sysx:memberIndex "0"^^xsd:integer ;
+    sysml:owningNamespace elmt:Loops__Charge___403__cycle ;
+    sysml:owner elmt:Loops__Charge___403__cycle ;
+    sysml:owningRelationship elmt:Loops__Charge___403__cycle__step_om ;
+    sysml:owningMembership elmt:Loops__Charge___403__cycle__step_om ;
+    sysml:isComposite "true"^^xsd:boolean ;
+    sysml:declaredName "step" ;
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysx:sourceText "            action step;\n" .
+
+elmt:Loops__Charge___403__cycle__step_om
+    a sysml:FeatureMembership ;
+    sysml:elementId "Loops__Charge___403__cycle__step_om" ;
+    sysml:memberElement elmt:Loops__Charge___403__cycle__step ;
+    sysml:ownedMemberElement elmt:Loops__Charge___403__cycle__step ;
+    sysml:ownedRelatedElement elmt:Loops__Charge___403__cycle__step ;
+    sysml:owningRelatedElement elmt:Loops__Charge___403__cycle ;
+    sysml:membershipOwningNamespace elmt:Loops__Charge___403__cycle ;
+    sysml:source elmt:Loops__Charge___403__cycle ;
+    sysml:target elmt:Loops__Charge___403__cycle__step ;
+    sysml:relatedElement elmt:Loops__Charge___403__cycle, elmt:Loops__Charge___403__cycle__step ;
+    sysml:memberName "step" ;
+    sysml:ownedMemberFeature elmt:Loops__Charge___403__cycle__step ;
+    sysml:owningType elmt:Loops__Charge___403__cycle ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___403__cycle\"},{\"@id\":\"Loops__Charge___403__cycle__step\"}]" .
+
+expr:Loops__Charge___403_puntilCondition
+    a sysml:FeatureChainExpression ;
+    sysx:sourceText "cycle.done" ;
+    sysml:elementId "Loops__Charge___403_puntilCondition" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:operator "." ;
+    sysml:argument expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:ownedRelationship expr:Loops__Charge___403_puntilCondition_pin0_om, expr:Loops__Charge___403_puntilCondition_ptargetFeature, expr:Loops__Charge___403_puntilCondition_pout_om ;
+    sysml:ownedMembership expr:Loops__Charge___403_puntilCondition_pin0_om, expr:Loops__Charge___403_puntilCondition_ptargetFeature, expr:Loops__Charge___403_puntilCondition_pout_om ;
+    sysml:ownedFeatureMembership expr:Loops__Charge___403_puntilCondition_pin0_om, expr:Loops__Charge___403_puntilCondition_pout_om ;
+    sysml:ownedFeature expr:Loops__Charge___403_puntilCondition_pin0, expr:Loops__Charge___403_puntilCondition_pout ;
+    sysml:parameter expr:Loops__Charge___403_puntilCondition_pin0, expr:Loops__Charge___403_puntilCondition_pout ;
+    sysml:input expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:targetFeature <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
+    sysml:result expr:Loops__Charge___403_puntilCondition_pout ;
+    sysml:owner elmt:Loops__Charge___403 ;
+    sysml:owningRelationship expr:Loops__Charge___403_puntilCondition_om ;
+    sysml:owningMembership expr:Loops__Charge___403_puntilCondition_om ;
+    json:ownedRelationship "[{\"@id\":\"Loops__Charge___403_puntilCondition_pin0_om\"},{\"@id\":\"Loops__Charge___403_puntilCondition_ptargetFeature\"},{\"@id\":\"Loops__Charge___403_puntilCondition_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Loops__Charge___403_puntilCondition_pin0_om\"},{\"@id\":\"Loops__Charge___403_puntilCondition_ptargetFeature\"},{\"@id\":\"Loops__Charge___403_puntilCondition_pout_om\"}]" ;
+    json:ownedFeatureMembership "[{\"@id\":\"Loops__Charge___403_puntilCondition_pin0_om\"},{\"@id\":\"Loops__Charge___403_puntilCondition_pout_om\"}]" ;
+    json:ownedFeature "[{\"@id\":\"Loops__Charge___403_puntilCondition_pin0\"},{\"@id\":\"Loops__Charge___403_puntilCondition_pout\"}]" ;
+    json:parameter "[{\"@id\":\"Loops__Charge___403_puntilCondition_pin0\"},{\"@id\":\"Loops__Charge___403_puntilCondition_pout\"}]" .
+
+expr:Loops__Charge___403_puntilCondition_pa0
+    a sysml:FeatureReferenceExpression ;
+    sysx:sourceText "cycle" ;
+    sysml:elementId "Loops__Charge___403_puntilCondition_pa0" ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:ownedRelationship expr:Loops__Charge___403_puntilCondition_pa0_preferent, expr:Loops__Charge___403_puntilCondition_pa0_pout_om ;
+    sysml:ownedMembership expr:Loops__Charge___403_puntilCondition_pa0_preferent, expr:Loops__Charge___403_puntilCondition_pa0_pout_om ;
+    sysml:referent elmt:Loops__Charge___403__cycle ;
+    sysml:ownedFeatureMembership expr:Loops__Charge___403_puntilCondition_pa0_pout_om ;
+    sysml:ownedFeature expr:Loops__Charge___403_puntilCondition_pa0_pout ;
+    sysml:parameter expr:Loops__Charge___403_puntilCondition_pa0_pout ;
+    sysml:result expr:Loops__Charge___403_puntilCondition_pa0_pout ;
+    sysml:owner expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:owningRelationship expr:Loops__Charge___403_puntilCondition_pa0_om ;
+    sysml:owningMembership expr:Loops__Charge___403_puntilCondition_pa0_om ;
+    json:ownedRelationship "[{\"@id\":\"Loops__Charge___403_puntilCondition_pa0_preferent\"},{\"@id\":\"Loops__Charge___403_puntilCondition_pa0_pout_om\"}]" ;
+    json:ownedMembership "[{\"@id\":\"Loops__Charge___403_puntilCondition_pa0_preferent\"},{\"@id\":\"Loops__Charge___403_puntilCondition_pa0_pout_om\"}]" .
+
+expr:Loops__Charge___403_puntilCondition_pa0_preferent
+    a sysml:Membership ;
+    sysml:elementId "Loops__Charge___403_puntilCondition_pa0_preferent" ;
+    sysml:memberElement elmt:Loops__Charge___403__cycle ;
+    sysml:owningRelatedElement expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:source expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:target elmt:Loops__Charge___403__cycle ;
+    sysml:relatedElement expr:Loops__Charge___403_puntilCondition_pa0, elmt:Loops__Charge___403__cycle ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___403_puntilCondition_pa0\"},{\"@id\":\"Loops__Charge___403__cycle\"}]" .
+
+expr:Loops__Charge___403_puntilCondition_pa0_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Loops__Charge___403_puntilCondition_pa0_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:owningRelationship expr:Loops__Charge___403_puntilCondition_pa0_pout_om ;
+    sysml:owningMembership expr:Loops__Charge___403_puntilCondition_pa0_pout_om ;
+    sysml:name "result" .
+
+expr:Loops__Charge___403_puntilCondition_pa0_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Loops__Charge___403_puntilCondition_pa0_pout_om" ;
+    sysml:memberElement expr:Loops__Charge___403_puntilCondition_pa0_pout ;
+    sysml:ownedMemberElement expr:Loops__Charge___403_puntilCondition_pa0_pout ;
+    sysml:ownedRelatedElement expr:Loops__Charge___403_puntilCondition_pa0_pout ;
+    sysml:owningRelatedElement expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:membershipOwningNamespace expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:source expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:target expr:Loops__Charge___403_puntilCondition_pa0_pout ;
+    sysml:relatedElement expr:Loops__Charge___403_puntilCondition_pa0, expr:Loops__Charge___403_puntilCondition_pa0_pout ;
+    sysml:ownedMemberFeature expr:Loops__Charge___403_puntilCondition_pa0_pout ;
+    sysml:ownedMemberParameter expr:Loops__Charge___403_puntilCondition_pa0_pout ;
+    sysml:memberName "result" ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___403_puntilCondition_pa0\"},{\"@id\":\"Loops__Charge___403_puntilCondition_pa0_pout\"}]" .
+
+expr:Loops__Charge___403_puntilCondition_pin0
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Loops__Charge___403_puntilCondition_pin0" ;
+    sysml:direction "in" ;
+    sysml:owner expr:Loops__Charge___403_puntilCondition ;
+    sysml:owningRelationship expr:Loops__Charge___403_puntilCondition_pin0_om ;
+    sysml:owningMembership expr:Loops__Charge___403_puntilCondition_pin0_om ;
+    sysml:ownedRelationship expr:Loops__Charge___403_puntilCondition_pa0_om ;
+    sysml:ownedMembership expr:Loops__Charge___403_puntilCondition_pa0_om ;
+    sysml:name "source" .
+
+expr:Loops__Charge___403_puntilCondition_pin0_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Loops__Charge___403_puntilCondition_pin0_om" ;
+    sysml:memberElement expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:ownedMemberElement expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:ownedRelatedElement expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:owningRelatedElement expr:Loops__Charge___403_puntilCondition ;
+    sysml:membershipOwningNamespace expr:Loops__Charge___403_puntilCondition ;
+    sysml:source expr:Loops__Charge___403_puntilCondition ;
+    sysml:target expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:relatedElement expr:Loops__Charge___403_puntilCondition, expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:visibility "private" ;
+    sysml:ownedMemberFeature expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:ownedMemberParameter expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:memberName "source" ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___403_puntilCondition\"},{\"@id\":\"Loops__Charge___403_puntilCondition_pin0\"}]" .
+
+expr:Loops__Charge___403_puntilCondition_pa0_om
+    a sysml:FeatureValue ;
+    sysml:elementId "Loops__Charge___403_puntilCondition_pa0_om" ;
+    sysml:memberElement expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:ownedMemberElement expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:ownedRelatedElement expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:owningRelatedElement expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:membershipOwningNamespace expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:source expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:target expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:relatedElement expr:Loops__Charge___403_puntilCondition_pin0, expr:Loops__Charge___403_puntilCondition_pa0 ;
+    sysml:featureWithValue expr:Loops__Charge___403_puntilCondition_pin0 ;
+    sysml:value expr:Loops__Charge___403_puntilCondition_pa0 ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___403_puntilCondition_pin0\"},{\"@id\":\"Loops__Charge___403_puntilCondition_pa0\"}]" .
+
+expr:Loops__Charge___403_puntilCondition_ptargetFeature
+    a sysml:Membership ;
+    sysml:elementId "Loops__Charge___403_puntilCondition_ptargetFeature" ;
+    sysml:memberElement <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
+    sysml:owningRelatedElement expr:Loops__Charge___403_puntilCondition ;
+    sysml:source expr:Loops__Charge___403_puntilCondition ;
+    sysml:target <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
+    sysml:relatedElement expr:Loops__Charge___403_puntilCondition, <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___403_puntilCondition\"},{\"@id\":\"0cdc3cd3-b06c-5c32-beda-0cf4ba164a64\"}]" .
+
+expr:Loops__Charge___403_puntilCondition_pout
+    a sysml:Feature ;
+    sysml:isComposite "false"^^xsd:boolean ;
+    sysml:elementId "Loops__Charge___403_puntilCondition_pout" ;
+    sysml:direction "out" ;
+    sysml:owner expr:Loops__Charge___403_puntilCondition ;
+    sysml:owningRelationship expr:Loops__Charge___403_puntilCondition_pout_om ;
+    sysml:owningMembership expr:Loops__Charge___403_puntilCondition_pout_om ;
+    sysml:name "result" .
+
+expr:Loops__Charge___403_puntilCondition_pout_om
+    a sysml:ReturnParameterMembership ;
+    sysml:elementId "Loops__Charge___403_puntilCondition_pout_om" ;
+    sysml:memberElement expr:Loops__Charge___403_puntilCondition_pout ;
+    sysml:ownedMemberElement expr:Loops__Charge___403_puntilCondition_pout ;
+    sysml:ownedRelatedElement expr:Loops__Charge___403_puntilCondition_pout ;
+    sysml:owningRelatedElement expr:Loops__Charge___403_puntilCondition ;
+    sysml:membershipOwningNamespace expr:Loops__Charge___403_puntilCondition ;
+    sysml:source expr:Loops__Charge___403_puntilCondition ;
+    sysml:target expr:Loops__Charge___403_puntilCondition_pout ;
+    sysml:relatedElement expr:Loops__Charge___403_puntilCondition, expr:Loops__Charge___403_puntilCondition_pout ;
+    sysml:ownedMemberFeature expr:Loops__Charge___403_puntilCondition_pout ;
+    sysml:ownedMemberParameter expr:Loops__Charge___403_puntilCondition_pout ;
+    sysml:memberName "result" ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___403_puntilCondition\"},{\"@id\":\"Loops__Charge___403_puntilCondition_pout\"}]" .
+
+expr:Loops__Charge___403_puntilCondition_om
+    a sysml:ParameterMembership ;
+    sysml:elementId "Loops__Charge___403_puntilCondition_om" ;
+    sysml:memberElement expr:Loops__Charge___403_puntilCondition ;
+    sysml:ownedMemberElement expr:Loops__Charge___403_puntilCondition ;
+    sysml:ownedRelatedElement expr:Loops__Charge___403_puntilCondition ;
+    sysml:owningRelatedElement elmt:Loops__Charge___403 ;
+    sysml:membershipOwningNamespace elmt:Loops__Charge___403 ;
+    sysml:source elmt:Loops__Charge___403 ;
+    sysml:target expr:Loops__Charge___403_puntilCondition ;
+    sysml:relatedElement elmt:Loops__Charge___403, expr:Loops__Charge___403_puntilCondition ;
+    sysml:ownedMemberParameter expr:Loops__Charge___403_puntilCondition ;
+    json:relatedElement "[{\"@id\":\"Loops__Charge___403\"},{\"@id\":\"Loops__Charge___403_puntilCondition\"}]" .
 
 <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64>
     a sysml:ActionUsage ;
@@ -858,11 +1265,30 @@ elmt:ec247891-201e-5122-b55b-8e1ed43fc6e8
     sysml:declaredName "withoutOccurrences" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+elmt:ec4311b9-5bd9-5fbc-ba73-24c56adea782
+    a sysml:Step ;
+    sysml:elementId "ec4311b9-5bd9-5fbc-ba73-24c56adea782" ;
+    sysml:qualifiedName "ControlPerformances::LoopPerformance::whileDecision" ;
+    sysml:declaredName "whileDecision" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:062bb526-ac12-5a1f-b328-5d012871cb5a>
+    a sysml:FeatureMembership ;
+    sysml:elementId "062bb526-ac12-5a1f-b328-5d012871cb5a" ;
+    sysml:memberElement elmt:ec4311b9-5bd9-5fbc-ba73-24c56adea782 ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:0813bc82-6ac1-5653-af87-7f1e5265d3ff>
     a sysml:ActionUsage ;
     sysml:elementId "0813bc82-6ac1-5653-af87-7f1e5265d3ff" ;
     sysml:qualifiedName "Actions::Action::self" ;
     sysml:declaredName "self" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:082293d6-34b8-52f7-83ee-aec8f4f4f55b>
+    a sysml:BindingConnector ;
+    sysml:elementId "082293d6-34b8-52f7-83ee-aec8f4f4f55b" ;
+    sysx:libraryPath "ControlPerformances::LoopPerformance/BindingConnector[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:6362a0e5-3e1d-5646-85f5-69e3ae6bd653>
@@ -1126,6 +1552,12 @@ elmt:cf0082b2-b7e8-5a1a-9f9f-5a0ac4f1093a
     sysx:libraryPath "Performances::Performance::subperformances/Documentation[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:1b500ab7-d6ee-5044-aca7-75df42aaa9ee>
+    a sysml:Invariant ;
+    sysml:elementId "1b500ab7-d6ee-5044-aca7-75df42aaa9ee" ;
+    sysx:libraryPath "ControlPerformances::LoopPerformance/Invariant[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:5776dd9f-de7b-5498-8da5-006a6c79a52a>
     a sysml:Feature ;
     sysml:elementId "5776dd9f-de7b-5498-8da5-006a6c79a52a" ;
@@ -1205,6 +1637,12 @@ elmt:b4fe98b7-dae4-5828-9747-517a04275b2a
     sysml:declaredName "incomingTransfersToSelf" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:2715355b-13fb-5f75-bf15-eb94295f8d16>
+    a sysml:MultiplicityRange ;
+    sysml:elementId "2715355b-13fb-5f75-bf15-eb94295f8d16" ;
+    sysx:libraryPath "Actions::Action::whileLoops/MultiplicityRange[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:2ce6ae13-819f-5639-b06e-6872e8624da8>
     a sysml:Feature ;
     sysml:elementId "2ce6ae13-819f-5639-b06e-6872e8624da8" ;
@@ -1216,6 +1654,13 @@ elmt:b4fe98b7-dae4-5828-9747-517a04275b2a
     a sysml:FeatureMembership ;
     sysml:elementId "2766b4b7-d1a7-531e-b7ec-a4efd231e03b" ;
     sysml:memberElement <urn:sysmlv2:element:2ce6ae13-819f-5639-b06e-6872e8624da8> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:2804586b-de79-5d1a-98ab-493f1e706a87>
+    a sysml:Feature ;
+    sysml:elementId "2804586b-de79-5d1a-98ab-493f1e706a87" ;
+    sysml:qualifiedName "Base::Anything::self" ;
+    sysml:declaredName "self" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:340cd2d4-f01d-5027-8aa0-419369abce3c>
@@ -1244,6 +1689,12 @@ elmt:b4fe98b7-dae4-5828-9747-517a04275b2a
     sysml:memberElement <urn:sysmlv2:element:9d658bdc-b049-55e6-9cab-6ed7d571965e> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:2a6f6b7e-adef-5837-a428-aebb4bc0a042>
+    a sysml:FeatureMembership ;
+    sysml:elementId "2a6f6b7e-adef-5837-a428-aebb4bc0a042" ;
+    sysml:memberElement <urn:sysmlv2:element:2804586b-de79-5d1a-98ab-493f1e706a87> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:2b7f518b-bb5a-57d2-99c6-1d1c7f4f0eee>
     a sysml:Connector ;
     sysml:elementId "2b7f518b-bb5a-57d2-99c6-1d1c7f4f0eee" ;
@@ -1268,6 +1719,18 @@ elmt:b4fe98b7-dae4-5828-9747-517a04275b2a
     a sysml:FeatureMembership ;
     sysml:elementId "2c713539-72a9-515e-9607-0fb9159bcdf4" ;
     sysml:memberElement <urn:sysmlv2:element:8f325094-2f07-5075-84a2-e20f64999145> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:eaa33a0d-7766-5e2b-b40d-a19a7ea7f941
+    a sysml:MultiplicityRange ;
+    sysml:elementId "eaa33a0d-7766-5e2b-b40d-a19a7ea7f941" ;
+    sysx:libraryPath "Base::things/MultiplicityRange[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:2d577033-2482-5361-a62c-91e43aaf27c5>
+    a sysml:OwningMembership ;
+    sysml:elementId "2d577033-2482-5361-a62c-91e43aaf27c5" ;
+    sysml:memberElement elmt:eaa33a0d-7766-5e2b-b40d-a19a7ea7f941 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:acbd427f-8ecf-59a6-9c9f-bf9854908e42
@@ -1415,6 +1878,18 @@ elmt:e84c9a50-e708-59ba-95b7-bc3fc2dda2f9
     sysml:declaredName "subactions" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:52fedbc8-f79c-5df0-964c-dd695d0dbd46>
+    a sysml:Documentation ;
+    sysml:elementId "52fedbc8-f79c-5df0-964c-dd695d0dbd46" ;
+    sysx:libraryPath "Actions::Action::whileLoops/Documentation[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:3d8f33b1-0dea-5f6d-a05a-c7ca986e690d>
+    a sysml:OwningMembership ;
+    sysml:elementId "3d8f33b1-0dea-5f6d-a05a-c7ca986e690d" ;
+    sysml:memberElement <urn:sysmlv2:element:52fedbc8-f79c-5df0-964c-dd695d0dbd46> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:80a5b391-d7f4-5d7a-b061-b06c397d4a0c>
     a sysml:Feature ;
     sysml:elementId "80a5b391-d7f4-5d7a-b061-b06c397d4a0c" ;
@@ -1453,6 +1928,32 @@ elmt:c5317d0f-35d3-567c-b7de-7f4fa8260ad3
     sysml:elementId "42cca478-6f8d-5c19-b990-bc4510c8bea7" ;
     sysml:qualifiedName "Occurrences::Occurrence::suboccurrences" ;
     sysml:declaredName "suboccurrences" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:434e7ace-72d8-5c8e-96de-4636701092a0>
+    a sysml:Step ;
+    sysml:elementId "434e7ace-72d8-5c8e-96de-4636701092a0" ;
+    sysml:qualifiedName "ControlPerformances::LoopPerformance::untilDecision" ;
+    sysml:declaredName "untilDecision" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:f1639b1c-e07d-5ae5-a809-d51c3fbc9eec
+    a sysml:BindingConnector ;
+    sysml:elementId "f1639b1c-e07d-5ae5-a809-d51c3fbc9eec" ;
+    sysml:qualifiedName "ControlPerformances::LoopPerformance::loopBack" ;
+    sysml:declaredName "loopBack" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:437d6b6b-c5a9-5c74-a2ac-b0c35ef4c155>
+    a sysml:FeatureMembership ;
+    sysml:elementId "437d6b6b-c5a9-5c74-a2ac-b0c35ef4c155" ;
+    sysml:memberElement elmt:f1639b1c-e07d-5ae5-a809-d51c3fbc9eec ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:438652d9-a72b-5f46-9429-70ac1491031c>
+    a sysml:Documentation ;
+    sysml:elementId "438652d9-a72b-5f46-9429-70ac1491031c" ;
+    sysx:libraryPath "Actions::WhileLoopAction/Documentation[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:a4d21db8-87e3-542d-a5de-df08f3486f65
@@ -1565,6 +2066,12 @@ elmt:d1560b5a-db03-5b99-9bbf-1bd3883ef262
     sysml:memberElement elmt:d1560b5a-db03-5b99-9bbf-1bd3883ef262 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:4dcf53a2-8193-5c46-a137-94659fa43162>
+    a sysml:FeatureMembership ;
+    sysml:elementId "4dcf53a2-8193-5c46-a137-94659fa43162" ;
+    sysml:memberElement <urn:sysmlv2:element:1b500ab7-d6ee-5044-aca7-75df42aaa9ee> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 elmt:ee33d7cc-1719-5123-a34a-c40f275f9f1b
     a sysml:Invariant ;
     sysml:elementId "ee33d7cc-1719-5123-a34a-c40f275f9f1b" ;
@@ -1587,6 +2094,24 @@ elmt:ee33d7cc-1719-5123-a34a-c40f275f9f1b
     a sysml:FeatureMembership ;
     sysml:elementId "50cf4619-d9a5-51ba-9319-b660a55ec4b1" ;
     sysml:memberElement <urn:sysmlv2:element:3c49932a-6fc4-53a1-9cd7-1c570a44e17a> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:b5bbc3b2-ecbe-58de-80e0-13a40d83d769
+    a sysml:Documentation ;
+    sysml:elementId "b5bbc3b2-ecbe-58de-80e0-13a40d83d769" ;
+    sysx:libraryPath "ControlPerformances::LoopPerformance/Documentation[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:50ec23f0-ea89-5c97-bbe5-a500b1888e4c>
+    a sysml:OwningMembership ;
+    sysml:elementId "50ec23f0-ea89-5c97-bbe5-a500b1888e4c" ;
+    sysml:memberElement elmt:b5bbc3b2-ecbe-58de-80e0-13a40d83d769 ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:52d68530-e3a6-5a16-b6d8-4b41fea141c6>
+    a sysml:Documentation ;
+    sysml:elementId "52d68530-e3a6-5a16-b6d8-4b41fea141c6" ;
+    sysx:libraryPath "Actions::Action::loops/Documentation[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:5540acce-64df-5ee7-8698-98d49dc63b88>
@@ -1686,6 +2211,12 @@ elmt:e24b4cdf-0f1e-5b60-a62a-b09e0d1e6956
     sysml:memberElement <urn:sysmlv2:element:3cd3b18a-02fd-5ca8-908a-9acac924a5b3> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:6425e88c-5295-54a3-8d2f-6a2e2e9135c4>
+    a sysml:BindingConnector ;
+    sysml:elementId "6425e88c-5295-54a3-8d2f-6a2e2e9135c4" ;
+    sysx:libraryPath "ControlPerformances::LoopPerformance/BindingConnector[2]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:65787029-c7c2-5cb6-9baa-d428f18e225f>
     a sysml:Function ;
     sysml:elementId "65787029-c7c2-5cb6-9baa-d428f18e225f" ;
@@ -1757,10 +2288,28 @@ elmt:b9de2d54-eb04-56e5-b91d-132ed541134e
     sysml:memberElement elmt:b9de2d54-eb04-56e5-b91d-132ed541134e ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+elmt:c391a45e-2c34-5b79-8834-bc2a156a70a4
+    a sysml:Documentation ;
+    sysml:elementId "c391a45e-2c34-5b79-8834-bc2a156a70a4" ;
+    sysx:libraryPath "Actions::loopActions/Documentation[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:6dabf2d3-f71e-5b2c-bab9-ac252e0c8485>
+    a sysml:OwningMembership ;
+    sysml:elementId "6dabf2d3-f71e-5b2c-bab9-ac252e0c8485" ;
+    sysml:memberElement elmt:c391a45e-2c34-5b79-8834-bc2a156a70a4 ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:6e9340b6-9a3a-56f9-bbfb-c42bacd192b7>
     a sysml:FeatureMembership ;
     sysml:elementId "6e9340b6-9a3a-56f9-bbfb-c42bacd192b7" ;
     sysml:memberElement <urn:sysmlv2:element:16b30aad-3b50-5168-b25a-cbbbe705b7af> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:70276cab-5a35-5549-b0dc-22e1aa556f29>
+    a sysml:Documentation ;
+    sysml:elementId "70276cab-5a35-5549-b0dc-22e1aa556f29" ;
+    sysx:libraryPath "Actions::whileLoopActions/Documentation[0]" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:703af01e-7298-57ff-94fa-af6f41e1219a>
@@ -1832,6 +2381,12 @@ elmt:a93b8c31-afc1-57f4-861d-2044dbbd9bad
     sysml:memberElement elmt:a93b8c31-afc1-57f4-861d-2044dbbd9bad ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:82905dea-0ca3-5757-bd10-8ac77c0d5d23>
+    a sysml:BindingConnector ;
+    sysml:elementId "82905dea-0ca3-5757-bd10-8ac77c0d5d23" ;
+    sysx:libraryPath "ControlPerformances::LoopPerformance/BindingConnector[1]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:849139cf-c436-5595-98c1-d5b508c55d13>
     a sysml:FeatureMembership ;
     sysml:elementId "849139cf-c436-5595-98c1-d5b508c55d13" ;
@@ -1891,6 +2446,12 @@ elmt:d637bdd8-4d2e-5e7c-806a-93a6deb70ac4
     a sysml:Documentation ;
     sysml:elementId "8ccd4306-62dd-5f55-87fd-d75930c48ca3" ;
     sysx:libraryPath "Occurrences::Occurrence::timeEnclosedOccurrences/Documentation[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:8ea3215b-0ab9-5478-af97-01e2f30b59e6>
+    a sysml:OwningMembership ;
+    sysml:elementId "8ea3215b-0ab9-5478-af97-01e2f30b59e6" ;
+    sysml:memberElement <urn:sysmlv2:element:2715355b-13fb-5f75-bf15-eb94295f8d16> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:fa859d04-71c3-510a-bdb7-d35d7bc10bee
@@ -1988,6 +2549,12 @@ elmt:c64ab43a-790b-5369-b8e4-3382ae24c736
     sysml:memberElement elmt:c64ab43a-790b-5369-b8e4-3382ae24c736 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+<urn:sysmlv2:element:9962cf7c-afab-5fb3-8a33-7bcbd0af9f1d>
+    a sysml:Documentation ;
+    sysml:elementId "9962cf7c-afab-5fb3-8a33-7bcbd0af9f1d" ;
+    sysx:libraryPath "Actions::LoopAction/Documentation[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 <urn:sysmlv2:element:9b87b0c4-53aa-5899-90a2-c6695d75bed8>
     a sysml:FeatureMembership ;
     sysml:elementId "9b87b0c4-53aa-5899-90a2-c6695d75bed8" ;
@@ -2043,6 +2610,18 @@ elmt:a173a06d-5e95-5ebb-b5a5-2a2834fba603
     sysml:memberElement <urn:sysmlv2:element:2012913c-a576-5118-9dcb-5b26a927b16a> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+elmt:cf8d79f7-76db-52a6-af0f-455a83afdd83
+    a sysml:Succession ;
+    sysml:elementId "cf8d79f7-76db-52a6-af0f-455a83afdd83" ;
+    sysx:libraryPath "ControlPerformances::LoopPerformance/Succession[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:a1792188-c652-52ca-8edf-ae00171c1c84
+    a sysml:FeatureMembership ;
+    sysml:elementId "a1792188-c652-52ca-8edf-ae00171c1c84" ;
+    sysml:memberElement elmt:cf8d79f7-76db-52a6-af0f-455a83afdd83 ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 elmt:a45916ae-c41c-523a-9cb8-9ada531bb88d
     a sysml:FeatureMembership ;
     sysml:elementId "a45916ae-c41c-523a-9cb8-9ada531bb88d" ;
@@ -2074,6 +2653,12 @@ elmt:a51fc619-fd88-5b24-b859-362371f52b53
     sysml:memberElement elmt:f313febd-5e7b-56b8-9cbb-9b9ec53e9e71 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+elmt:a5899d1b-9bcd-5784-aa49-3f57185e7707
+    a sysml:FeatureMembership ;
+    sysml:elementId "a5899d1b-9bcd-5784-aa49-3f57185e7707" ;
+    sysml:memberElement <urn:sysmlv2:element:6425e88c-5295-54a3-8d2f-6a2e2e9135c4> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 elmt:c38c598e-c640-51ca-be77-4fbd9254c9d1
     a sysml:Feature ;
     sysml:elementId "c38c598e-c640-51ca-be77-4fbd9254c9d1" ;
@@ -2091,6 +2676,18 @@ elmt:a9288242-c5d9-569d-8c4b-c9e0e0e30879
     a sysml:Documentation ;
     sysml:elementId "a9288242-c5d9-569d-8c4b-c9e0e0e30879" ;
     sysx:libraryPath "Occurrences::Occurrence::suboccurrences/Documentation[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:acc20baf-2423-50b7-8991-9787f635d760
+    a sysml:MultiplicityRange ;
+    sysml:elementId "acc20baf-2423-50b7-8991-9787f635d760" ;
+    sysx:libraryPath "Actions::whileLoopActions/MultiplicityRange[0]" ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:ad046cb4-e1a9-5f01-9d11-d12ea1b4b596
+    a sysml:OwningMembership ;
+    sysml:elementId "ad046cb4-e1a9-5f01-9d11-d12ea1b4b596" ;
+    sysml:memberElement <urn:sysmlv2:element:70276cab-5a35-5549-b0dc-22e1aa556f29> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:ae90207e-5112-52f2-b674-3a6575efdcdc
@@ -2165,6 +2762,18 @@ elmt:bba100a6-3aa7-581b-ae70-5a05e6751ab5
     a sysml:FeatureMembership ;
     sysml:elementId "bba100a6-3aa7-581b-ae70-5a05e6751ab5" ;
     sysml:memberElement <urn:sysmlv2:element:1ed8521c-8e1f-5447-98b2-3834d625e318> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:bc94c42a-6046-54a1-83a9-df4f3fd59683
+    a sysml:OwningMembership ;
+    sysml:elementId "bc94c42a-6046-54a1-83a9-df4f3fd59683" ;
+    sysml:memberElement elmt:acc20baf-2423-50b7-8991-9787f635d760 ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:bfb5d409-db6c-5efc-bea9-89797c7a09eb
+    a sysml:OwningMembership ;
+    sysml:elementId "bfb5d409-db6c-5efc-bea9-89797c7a09eb" ;
+    sysml:memberElement <urn:sysmlv2:element:52d68530-e3a6-5a16-b6d8-4b41fea141c6> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:bffacdad-6769-575f-be46-e30433a5af4d
@@ -2247,6 +2856,12 @@ elmt:d3f93825-6b89-55df-9957-e5409ba32b9b
     sysml:memberElement <urn:sysmlv2:element:9d7114c7-3920-502b-a085-31836fb7fe77> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+elmt:d4393ede-e71b-5d6a-a2c1-e7f4bbda591f
+    a sysml:OwningMembership ;
+    sysml:elementId "d4393ede-e71b-5d6a-a2c1-e7f4bbda591f" ;
+    sysml:memberElement <urn:sysmlv2:element:438652d9-a72b-5f46-9429-70ac1491031c> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 elmt:d555982d-e41e-54b5-9415-87900810f3d2
     a sysml:OwningMembership ;
     sysml:elementId "d555982d-e41e-54b5-9415-87900810f3d2" ;
@@ -2257,6 +2872,12 @@ elmt:d573da5e-7647-5af9-a891-72993ce24c25
     a sysml:FeatureMembership ;
     sysml:elementId "d573da5e-7647-5af9-a891-72993ce24c25" ;
     sysml:memberElement <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:d64ef8a9-4b25-5c82-b8a0-b89d28bb3ad1
+    a sysml:FeatureMembership ;
+    sysml:elementId "d64ef8a9-4b25-5c82-b8a0-b89d28bb3ad1" ;
+    sysml:memberElement <urn:sysmlv2:element:082293d6-34b8-52f7-83ee-aec8f4f4f55b> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:d764bba7-46da-530b-b2c2-f50e2a430d1e
@@ -2276,6 +2897,12 @@ elmt:ddb82e63-685a-5912-b9a0-a7ae93882ef3
     a sysml:FeatureMembership ;
     sysml:elementId "ddb82e63-685a-5912-b9a0-a7ae93882ef3" ;
     sysml:memberElement <urn:sysmlv2:element:1e5d1a3b-0bcf-5091-b752-ea77bfb96708> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:de60da6a-f844-5920-954f-dfb2f29a6fd2
+    a sysml:FeatureMembership ;
+    sysml:elementId "de60da6a-f844-5920-954f-dfb2f29a6fd2" ;
+    sysml:memberElement <urn:sysmlv2:element:434e7ace-72d8-5c8e-96de-4636701092a0> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:df7a21c9-f648-538e-b5f6-a0058c9930e5
@@ -2321,6 +2948,12 @@ elmt:eb64dd16-9465-56e7-8a36-8987c6e36bf5
     sysml:memberElement elmt:dbd75b49-0e57-5cf9-ba35-9f8843b1e657 ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
+elmt:ed3ca8aa-90bb-5744-9467-2fb437676361
+    a sysml:FeatureMembership ;
+    sysml:elementId "ed3ca8aa-90bb-5744-9467-2fb437676361" ;
+    sysml:memberElement <urn:sysmlv2:element:82905dea-0ca3-5757-bd10-8ac77c0d5d23> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
 elmt:ed498a82-1200-5221-8ba8-df8c88aa793a
     a sysml:FeatureMembership ;
     sysml:elementId "ed498a82-1200-5221-8ba8-df8c88aa793a" ;
@@ -2349,6 +2982,12 @@ elmt:f786fe44-8015-5e00-b8c8-f42a92f43129
     a sysml:FeatureMembership ;
     sysml:elementId "f786fe44-8015-5e00-b8c8-f42a92f43129" ;
     sysml:memberElement <urn:sysmlv2:element:23eed4d1-9254-59a8-ae68-912966ed1d14> ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+elmt:f800ee0c-4a09-50a3-a0f5-e81265d3b35b
+    a sysml:OwningMembership ;
+    sysml:elementId "f800ee0c-4a09-50a3-a0f5-e81265d3b35b" ;
+    sysml:memberElement <urn:sysmlv2:element:9962cf7c-afab-5fb3-8a33-7bcbd0af9f1d> ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 elmt:f8991be7-c5cf-5d2a-b2d8-9d685abfdaf7

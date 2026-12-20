@@ -24,6 +24,7 @@ func oslcQuery(t *testing.T, srv *Service, hash, text string) *pb.QueryResponse 
 // model's session holds of that element, each under its path, reading their
 // features as object rows do.
 func TestOSLCQuerySelectsHeldObjects(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, objectFixture)
 	wheel := "rdf:type=elmt:" + rdf.EncodeElementID("Garage::Wheel")
@@ -107,6 +108,7 @@ func TestOSLCQuerySelectsHeldObjects(t *testing.T) {
 // refused before are translated — a scoped term and a nested selection as a
 // property path, the wildcard as every property, searchTerms as a text match.
 func TestOSLCQueryScopedTermsNestedSelectionAndSearch(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, objectFixture)
 	resp := oslcQuery(t, srv, hash, `oslc.where=rdf:type=sysml:PartUsage and sysml:owner{sysml:name="Car"}&oslc.select=sysml:name,sysml:owner{sysml:qualifiedName}`)
@@ -146,6 +148,7 @@ func TestOSLCQueryScopedTermsNestedSelectionAndSearch(t *testing.T) {
 // TestQueryFailureCarriesTheQueryOutcome: a plan the evaluator refuses while
 // reading the model attaches the QVTS record as a QueryOutcome detail.
 func TestQueryFailureCarriesTheQueryOutcome(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, objectFixture)
 	holdObject(t, srv, hash, "Garage::spare")
@@ -198,6 +201,7 @@ func queryOutcomeOf(t *testing.T, err error) *pb.QueryOutcome {
 // TestAPIQuerySelectsHeldObjects: the structured Query reaches the objects
 // through the same translation, `@type in [<urn:sysmlv2:element:id>]`.
 func TestAPIQuerySelectsHeldObjects(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := parseFixture(t, srv, objectFixture)
 	holdObject(t, srv, hash, "Garage::car")
@@ -225,6 +229,7 @@ func TestAPIQuerySelectsHeldObjects(t *testing.T) {
 // TestQueryReportsAnEmptyValueAsPresent: a property whose value is the empty
 // string is reported as "", which a client tells from an absent property.
 func TestQueryReportsAnEmptyValueAsPresent(t *testing.T) {
+	t.Parallel()
 	_, _, resp := runQueryOnSource(t, "package Demo { comment C /**/ part p; }", &pb.Query{
 		Where:  primitive(QueryPropType, opEqual, false, "Comment"),
 		Select: []string{QueryPropBody, QueryPropDocumentation},
@@ -248,6 +253,7 @@ func TestQueryReportsAnEmptyValueAsPresent(t *testing.T) {
 // names — while the argument itself, having no identity, reads as written, and
 // a term on it compares the same.
 func TestQueryWalksASendActionsArguments(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, `package Demo {
 		item def Alarm;

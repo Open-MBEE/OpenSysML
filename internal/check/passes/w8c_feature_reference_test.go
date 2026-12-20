@@ -1,6 +1,7 @@
 package passes
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -1068,5 +1069,62 @@ func TestW8CFeatureReferenceClassificationOperand(t *testing.T) {
 	msgs := w8cLibraryMessagesIn(t, "<t>.sysml", src)
 	if w8cCount(msgs, msgReferentIsFeature) != 2 {
 		t.Errorf("want two %q, got %v", msgReferentIsFeature, msgs)
+	}
+}
+
+// A standalone `featuring` gives a feature its featuring type (KerML 8.3.3.3.4) in every position the
+// inline clause does: subsetting and redefinition (8.3.3.3.10), a reference, and a connector end.
+func TestW8CStandaloneFeaturing(t *testing.T) {
+	forms := map[string]string{
+		"standalone":                  `feature g; feature h; featuring g by T; featuring h by T;`,
+		"identified standalone":       `feature g; feature h; featuring tf of g by T; featuring th of h by T;`,
+		"declared before its feature": `featuring g by T; featuring h by T; feature g; feature h;`,
+	}
+	positions := []struct {
+		name, use, code string
+		at              []string
+	}{
+		{"subsetting", `feature v subsets g;`, "subsetting-featuring-types", []string{"g"}},
+		{"redefinition", `feature v redefines g;`, "redefinition-no-inherited", []string{"g"}},
+		{"reference", `feature v = g;`, "feature-reference-featuring-types", []string{"g"}},
+		{"connector end", `connector c from g to h;`, "connector-type-featuring", []string{"g", "h"}},
+	}
+	for form, decl := range forms {
+		for _, pos := range positions {
+			t.Run(form+"/"+pos.name, func(t *testing.T) {
+				src := "package P {\n\tclassifier T;\n\t" + decl + "\n\tclassifier B { " + pos.use + " }\n}"
+				var errs []diag.Diagnostic
+				for _, d := range w8cLibraryDiagnostics(t, "<t>.kerml", src) {
+					if d.Severity == diag.SeverityError {
+						errs = append(errs, d)
+					}
+				}
+				var at []string
+				for _, d := range errs {
+					if d.Code != pos.code {
+						t.Fatalf("errors = %v, want only %s", errs, pos.code)
+					}
+					at = append(at, src[d.Span.Offset:d.Span.End()])
+				}
+				if !slices.Equal(at, pos.at) {
+					t.Errorf("reported at %q, want %q", at, pos.at)
+				}
+			})
+			t.Run(form+"/"+pos.name+" from the featuring type", func(t *testing.T) {
+				src := "package P {\n\tclassifier T;\n\t" + decl + "\n\tclassifier B specializes T { " + pos.use + " }\n}"
+				if errs := w8cLibraryErrorsIn(t, "<t>.kerml", src); len(errs) != 0 {
+					t.Errorf("want no errors, got %v", errs)
+				}
+			})
+		}
+	}
+	// The inline clause is reported in the same positions.
+	for _, pos := range positions {
+		t.Run("inline/"+pos.name, func(t *testing.T) {
+			src := "package P {\n\tclassifier T;\n\tfeature g featured by T; feature h featured by T;\n\tclassifier B { " + pos.use + " }\n}"
+			if errs := w8cLibraryErrorsIn(t, "<t>.kerml", src); len(errs) == 0 {
+				t.Errorf("want the inaccessible feature reported, got none")
+			}
+		})
 	}
 }

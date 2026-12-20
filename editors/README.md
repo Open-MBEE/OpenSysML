@@ -6,6 +6,12 @@ directory here with its own build.
 - **[VS Code](vscode/)** — the extension that runs `sysml-lsp` as its language server and hosts
   the diagram panel; see [`docs/guide/08-editors.md`](../docs/guide/08-editors.md) for what a user sees.
 
+- **[draw.io](drawio/)** — `OpenSysML.xml`, a shape library for diagrams.net (draw.io): open it
+  with *File > Open Library* and draw a model from shapes stamped with their SysML kind, which the
+  authoring import (`-import-diagram` with `-import-structure`) declares. It is what
+  `sysml -drawio-library` prints, kept current by `go test ./internal/ir/view -run DrawioLibrary -update`;
+  see [`docs/guide/08-editors.md`](../docs/guide/08-editors.md#starting-a-model-from-a-drawio-drawing).
+
 - **[JupyterLab](jupyterlab/)** — `jupyterlab-opensysml`, a prebuilt JupyterLab 4 / Notebook 7
   extension that registers the `sysml` and `kerml` CodeMirror languages, so the cells of a
   notebook on the `sysml` kernel, `.sysml`/`.kerml` files and Markdown fences are highlighted.
@@ -15,8 +21,8 @@ directory here with its own build.
   sdist (`make jupyterlab-build`); see [`docs/guide/12-jupyter.md`](../docs/guide/12-jupyter.md).
 
 - **[Emacs](emacs/)** — `sysml-mode` and `kerml-mode` for `.sysml`/`.kerml` files
-  (highlighting, indentation, comments, imenu), an [lsp-mode](https://emacs-lsp.github.io/lsp-mode/)
-  client that runs `sysml-lsp`, and `M-x sysml-diagram-show`, a buffer showing a view of the
+  (highlighting, indentation, comments, imenu), [lsp-mode](https://emacs-lsp.github.io/lsp-mode/)
+  and [Eglot](https://github.com/joaotavora/eglot) clients that run `sysml-lsp`, and `M-x sysml-diagram-show`, a buffer showing a view of the
   model that follows the cursor and redraws as the model changes. Its keyword lists are
   generated from the lexer by `make emacs-keywords`, from the same grouping
   ([`editors/internal/keywords`](internal/keywords/)) as the VS Code and JupyterLab grammars;
@@ -49,7 +55,7 @@ directory here with its own build.
 
 ## Versions
 
-The editors carry the core version — `0.13.0` now — the same lockstep the clients
+The editors carry the core version — `0.14.0` now — the same lockstep the clients
 follow, even though nothing publishes them. `check_version.py --editors` checks
 every manifest (the three package.json files and their locks, the Cameo and SysON
 poms and their children's `<parent><version>`), and a release fails early when

@@ -31,6 +31,10 @@ func TestRuntimeRobustnessCalcUsage(t *testing.T) {
 	t.Run("nested_calc_usage_recursion_depth", testNestedCalcUsageRecursionDepth)
 	t.Run("nested_calc_usage_step_budget", testNestedCalcUsageStepBudget)
 	t.Run("multiple_outputs_invoked_as_an_expression", testMultipleOutputsInvokedAsAnExpression)
+	t.Run("inherited_binding_reads_redefining_usage_without_a_result", testInheritedBindingReadsRedefiningUsageWithoutAResult)
+	t.Run("calc_usage_unnamed_input_override_without_a_value", testCalcUsageUnnamedInputOverrideWithoutAValue)
+	t.Run("calc_usage_unnamed_input_beyond_inherited_without_a_value", testCalcUsageUnnamedInputBeyondInheritedWithoutAValue)
+	t.Run("calc_arguments_out_of_signature_order", testCalcArgumentsOutOfSignatureOrder)
 }
 
 // testCalcNonBooleanCondition: a condition that is not Boolean is a type error
@@ -49,8 +53,8 @@ func testCalcNonBooleanCondition(t *testing.T) {
 		}
 	`
 	err := invokeCalcInSource(t, src, "counting", 3, 10000)
-	if err == nil || !strings.Contains(err.Error(), "must evaluate to a Boolean") {
-		t.Errorf("expected a non-Boolean condition error, got: %v", err)
+	if err == nil || !strings.HasSuffix(err.Error(), "condition of 'while' must evaluate to a Boolean, got an Integer") {
+		t.Errorf("expected a non-Boolean condition error naming the Integer, got: %v", err)
 	}
 }
 
@@ -480,5 +484,122 @@ func testOperationConstraintBodyCannotBeEvaluated(t *testing.T) {
 	}
 	if !errors.Is(err, ErrUnresolvedReference) {
 		t.Fatalf("error = %v, want ErrUnresolvedReference", err)
+	}
+}
+
+// testInheritedBindingReadsRedefiningUsageWithoutAResult: an inherited binding reads the calc
+// usage its object redefines, so the read reports a redefining usage that binds no result.
+func testInheritedBindingReadsRedefiningUsageWithoutAResult(t *testing.T) {
+	src := `
+		package test {
+			calc def Label { return result : ScalarValues::String; }
+			calc def Unbound :> Label;
+			part def Base {
+				calc computation : Label;
+				attribute value : ScalarValues::String = computation.result;
+			}
+			part def Derived :> Base {
+				calc :>> computation : Unbound;
+			}
+		}
+	`
+	ctx, inst, err := instantiateWithLibraries(t, src, "test::Derived")
+	if err != nil {
+		t.Fatalf("instantiate: %v", err)
+	}
+	_, err = inst.GetFeatureValue(ctx, "value")
+	if !errors.Is(err, ErrNoValue) {
+		t.Fatalf("expected ErrNoValue, got: %v", err)
+	}
+	if !strings.Contains(err.Error(), "test::Derived::computation") {
+		t.Errorf("expected the redefining usage to be named, got: %v", err)
+	}
+}
+
+// testCalcUsageUnnamedInputOverrideWithoutAValue: an unnamed input that redefines an
+// inherited one without stating a value leaves it unbound, named as the inherited input.
+func testCalcUsageUnnamedInputOverrideWithoutAValue(t *testing.T) {
+	src := `
+		package test {
+			calc def Required {
+				in n : Integer[1];
+				out a = n + 1;
+			}
+			calc def Still :> Required { in : Integer[1]; }
+			calc c : Still;
+		}
+	`
+	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, src))
+	ctx.maxSteps = 10000
+	sym := findSymbolByName(idx.DocumentRoot("<test>"), "c", ast.DefCalc)
+	if sym == nil {
+		t.Fatal("calc usage c not found")
+	}
+	value, err := ctx.calcUsageOutput(sym, "a", sym.OwnerScope, nil)
+	if err != nil || value.Kind != ValUndetermined || !strings.Contains(value.Undetermined().reason, `parameter "n"`) {
+		t.Errorf("output a of c = %s, %v; want undetermined naming the inherited input", FormatTraceValue(value), err)
+	}
+}
+
+// testCalcArgumentsOutOfSignatureOrder: positional arguments bind in signature order (KerML
+// 7.4.7.2), so ones given in another order are refused by the input's type, not bound elsewhere.
+func testCalcArgumentsOutOfSignatureOrder(t *testing.T) {
+	src := `
+		package test {
+			private import ScalarValues::*;
+			calc def F { in a : Integer; in s : String; return r : Integer = a; }
+			calc def N { in p : Integer; in b : Boolean; }
+			calc def K :> F, N { }
+			calc def M :> F, N { in x :>> a, p; }
+		}
+	`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	ctx.maxSteps = 10000
+	root := idx.DocumentRoot("<test>")
+	for _, c := range []struct {
+		calc  string
+		args  []Value
+		names string
+	}{
+		{"K", []Value{constInt(2), constBool(true), constInt(1), NewStringValue("a")}, `parameter "s"`},
+		{"M", []Value{constInt(4), constBool(true), NewStringValue("a")}, `parameter "s"`},
+	} {
+		_, err := ctx.InvokeCalc(findSymbolByName(root, c.calc, ast.DefCalc), c.args, root)
+		if !errors.Is(err, ErrTypeMismatch) || !strings.Contains(err.Error(), c.names) {
+			t.Errorf("%s out of signature order: %v; want a type mismatch naming %s", c.calc, err, c.names)
+		}
+	}
+}
+
+// testCalcUsageUnnamedInputBeyondInheritedWithoutAValue: an unnamed input past the inherited ones is a
+// parameter of its own, which a usage must supply; arguments past the declared inputs are still refused.
+func testCalcUsageUnnamedInputBeyondInheritedWithoutAValue(t *testing.T) {
+	src := `
+		package test {
+			calc def Required {
+				in n : Integer[1] default = 1;
+				out a = n + 1;
+			}
+			calc def Further :> Required { in : Integer[1]; in : Integer[1]; }
+			calc c : Further;
+		}
+	`
+	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, src))
+	ctx.maxSteps = 10000
+	sym := findSymbolByName(idx.DocumentRoot("<test>"), "c", ast.DefCalc)
+	if sym == nil {
+		t.Fatal("calc usage c not found")
+	}
+	value, err := ctx.calcUsageOutput(sym, "a", sym.OwnerScope, nil)
+	if err != nil || value.Kind != ValUndetermined || !strings.Contains(value.Undetermined().reason, `parameter "<input 2>"`) {
+		t.Errorf("output a of c = %s, %v; want undetermined naming the second input by its position", FormatTraceValue(value), err)
+	}
+	further := findSymbolByName(idx.DocumentRoot("<test>"), "Further", ast.DefCalc)
+	if further == nil {
+		t.Fatal("calc def Further not found")
+	}
+	three := []Value{constInt(1), constInt(2), constInt(3)}
+	if _, err := ctx.InvokeCalc(further, three, further.OwnerScope); !errors.Is(err, errCalcArity) || !strings.Contains(err.Error(), "takes 2 argument(s), got 3") {
+		t.Errorf("three arguments to Further: %v; want an arity error counting both inputs", err)
 	}
 }

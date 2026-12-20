@@ -183,11 +183,8 @@ requirement `light` and holds two `wheels : Wheel[2]` whose `Wheel` asserts
 `pressureOk`:
 
 ```bash
-$ sysml fleet.sysml -instantiate Fleet::car -validate=Fleet::car; echo $?
+$ sysml fleet.sysml -validate=Fleet::car; echo $?
 ✓ package Fleet
-✓ Created instance of Fleet::car
-  ID: 1
-  Use %features Fleet::car to inspect
 ✓ assert constraint massOk holds (on Fleet::car ID: 1)
 ✗ requirement light fails (on Fleet::car ID: 1)
   Required condition evaluated to false: mass < 1000.0
@@ -245,9 +242,9 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-eval <expr>` | `-e` | Evaluate expression and exit (repeatable) |
 | `-debug` | | Report every diagnostic over the whole session buffer, with the pass that produced it |
 | `-quiet` | | Report errors only, suppressing warnings |
-| `-strict` | | Judge the model as conforming SysML v2: notation no pinned production admits, and a namespace whose memberships are indistinguishable (`Duplicate of … member name`), are errors, not warnings (see [Strict conformance](../guide/03-command-line.md#strict-conformance)) |
-| `-disable-lint <code>` | | Leave the named [lint](diagnostics.md) out of the diagnostics: `undeclared-signal`, `deferred-keeper-unmarked` or `rounded-real-literal`; comma-separated or repeated. An unknown code is a usage error |
-| `-enable-lint <code>` | | Report the named opt-in [lint](diagnostics.md), off by default, in the diagnostics: `rounded-real-literal`; comma-separated or repeated. `-disable-lint` wins over it, and an unknown code is a usage error |
+| `-strict` | | Judge the model as conforming SysML v2: notation no pinned production admits, a namespace whose memberships are indistinguishable (`Duplicate of … member name`), and a `:>>` redefinition naming no member of the declaring type (`redefinition-resolves-to-nothing`) are errors, not warnings (see [Strict conformance](../guide/03-command-line.md#strict-conformance)) |
+| `-disable-lint <code>` | | Leave the named [lint](diagnostics.md) out of the diagnostics: `undeclared-signal`, `deferred-keeper-unmarked`, `rounded-real-literal`, `unused-definition`, `missing-doc`, `naming-convention`, `empty-enum`, `untyped-usage`, `unused-parameter`, `redefinition-outside-inheritance` or `unit-precedence`; comma-separated or repeated. An unknown code is a usage error |
+| `-enable-lint <code>` | | Report the named opt-in [lint](diagnostics.md), off by default, in the diagnostics: `rounded-real-literal`, `unused-definition`, `missing-doc`, `naming-convention`, `empty-enum`, `untyped-usage`, `unused-parameter`, `redefinition-outside-inheritance` or `unit-precedence`; comma-separated or repeated. `-disable-lint` wins over it, and an unknown code is a usage error |
 | `-library-root <dir>` | | Look for the installed projects a loaded file's project uses under this directory too, besides the project's own well-known library directories (`lib`, `.sysand/lib`); separated as `PATH` is or repeated, added to `OPENSYSML_LIBRARY_ROOTS`. A directory holding a `.project.json` is a project, and naming one loads its files and those of the projects its usages select; see the [guide](../guide/03-command-line.md#working-inside-a-package-manager-project). A project interchange archive (`.kpar`) is read as the project directory it zips, under a root or named as an input; see [Project interchange archives](../guide/03-command-line.md#project-interchange-archives) |
 | `-no-record-cache` | | Parse every file loaded and hold it loaded, reading no interface record from the record cache and writing none: what a run does where `OPENSYSML_RECORD_CACHE=0`. By default a file whose bytes, library, conformance mode and record format match a record in the cache is held as that record — its scopes and symbols without its tree, and the diagnostics its analysis found — and a file analyzed by `-validate`, `-satisfy` or another load writes its record for the next run; see [Interface records](../internals/interface-records.md) |
 | `-trace` | | Report each execution step: expression evaluation, calc invocation, action tokens, state transitions, each `choice` the executor made among alternatives the library leaves unordered, naming the alternatives and the one taken, and each `unevaluable guard` it read only to report one and could not evaluate ([Choice points](../guide/06-behavior.md)). Under `-schedule explore` the table is printed first, then the trace of one witness run per distinct outcome, each under a `trace of outcome <n>'s witness (run <r>):` heading ([Exploring every linearization](#exploring-every-linearization)) |
@@ -256,7 +253,11 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-convert <format>` | | Convert the model instead of running it: `sysml`, `kerml`, `ttl`, `turtle`, `rdf`, `api-json` or `json`. Converting notation to notation reformats it: one statement per line, `}` on its own line, nesting indented, every lexeme and every line break the author wrote kept (see [Saving and RDF](../guide/07-saving-and-rdf.md#converting-from-the-command-line)). `ttl` writes the RDF graph in Turtle, `api-json` the same graph as the API's JSON element objects; both are [experimental](rdf-mapping.md#status-experimental) and every run that converts either says so on stderr (see [the RDF mapping](rdf-mapping.md)). The model argument may be a Flexo MMS project branch URL — `http(s)://host[:port][/base]/projects/{project}/branches/{branch}` or `flexo://{project}/{branch}` — both naming the endpoint `FLEXO_SYSMLV2_URL` configures — which is read as its head commit's RDF graph; see [Reading and pushing a repository branch](#reading-and-pushing-a-repository-branch) |
 | `-library-references <file>` | | With `-convert api-json`: write the referenced standard-library name table to this JSON side file; the element array stays unchanged ([Normative library identity](rdf-mapping.md#normative-library-identity)) |
 | `-inherited-members` | | With `-convert api-json`: also write on every Namespace and Type the derived lists that repeat its inherited and imported members (`membership`, `member`, `inheritedMembership`, `importedMembership`, `featureMembership`, `feature`, `inheritedFeature`); off, an element carries its owned structure (default off) |
+| `-interchange` | | With `-convert api-json`: write each element as the normative OMG `SysML.json` describes it (KerML 10.4): only the properties of its metaclass, every derived one stated (an empty one as `[]` or `null`), the inherited members included, and uuid ids for a model in the notation unless `-id` says otherwise (a graph read from Turtle, API JSON or a repository branch keeps its ids); the mapping's own `sysx:` keys are left out, a source note (`sysx:Note`) is not written, and a pseudostate, which the mapping types outside the metamodel as `sysx:Pseudostate`, is written as the default form writes it, so the document is for exchange, not for reading back as written. A graph read in an external writer's element form gets its derived properties from the statements it carries: one resting on an implied element the graph omits is written empty, and a property the graph owns but does not state stays absent. A property this implementation does not derive stays absent (default off) |
 | `-include-library-stubs` | | With `-convert api-json`: restore the pre-0.11.0 ownerless library stubs for legacy readers (default off) |
+| `-include-implied` | | With `-convert ttl` or `api-json` of a model in the notation: include the model's implied relationships (KerML 8.3.2.1) — each implied specialization, redefinition, type featuring and binding connector as an element stating `isImplied`, with the elements held for it, every element stating `isImpliedIncluded`. With `-o` naming a file, a provenance record is written beside it as `<output>.prov.ttl`: a PROV-O document naming, for each included relationship, the semantic constraint that requires it, its specification and the constrained element, bound to the output by digest; a later conversion to that file without the option removes the record unless the output is still the model it describes; output to stdout gets a notice instead. With `-convert sysml` or `kerml` they are left out and a notice says so, the notation having no form for an implied relationship. Refused without `-convert`, for a model read from a graph, where the input or the `-o` output is a repository branch, and with `-interchange`, whose document carries no marker to read them back by; `-interchange` likewise refuses a graph that was written with the option (default off; see [the RDF mapping](rdf-mapping.md#implied-relationships)) |
+| `-refuse-unverified-implied` | | With `-convert` of a `ttl` or `api-json` input that includes implied relationships: refuse the input unless the provenance record beside it, `<input>.prov.ttl`, vouches for it — it describes this written model and these implied relationships by digest and was written against this standard library, these specification versions and by this version of the tool. Without the option such an input is analyzed again, and a warning says why it is not verified and which included elements differ from those the model implies; the output keeps what the input states. See [Reading an included export](rdf-mapping.md#reading-an-included-export) |
+| `-unit-system <system>` | | Report every computed quantity in one unit system, `si` or `us-customary`. A sum, difference, product, quotient or power is reported in the system's unit for its dimension; without the flag a sum stays in its left operand's unit and the others reduce to coherent SI units, as before. It is a reporting setting: the model evaluates as it does without the flag, so no value read bare (`ToInteger`, `.num`) and no verdict depends on it. Under `us-customary` a result is reported in the US customary unit preferred for its quantity kind (`ft`, `lb`, `lbf`, `°R`, `ft²`, `ft³`, `ft/s`, `ft/s²`, `ft⋅lbf`, `lbf⋅ft`, `ft⋅lbf/s`, `lbf/in²`, `lb/ft³`, `ft³/s`, `lb/s`, `lbf⋅s/ft²`), and the coherent SI unit where the system has none. A feature's declared type decides between units of one dimension (`EnergyValue` is `ft⋅lbf`, `MomentOfForceValue` is `lbf⋅ft`); a result of such a dimension with no declared type stays in the coherent SI unit. A literal keeps the unit it is written in, `QuantityCalculations::ConvertQuantity` keeps the unit it was asked for, and a point on a scale, a cyclic value, a vector in a coordinate frame and a tensor over a measurement reference keep theirs. Any other name is refused before the model runs. See [Checking](../guide/05-checking.md#choosing-a-unit-system) |
 | `-keep-line-breaks` | | With `-convert sysml` or `kerml`: keep the author's line breaks and fix indentation and spacing only, instead of laying statements out one per line (default off); refused with any other conversion |
 | `-migrate <format>` | | Migrate a SysML v1 model — UML XMI, an Eclipse UML2 `.uml` file or a MagicDraw/Cameo `.mdzip` archive — to SysML v2 instead of running it, writing `sysml`, `kerml`, `ttl`, `turtle`, `rdf` or `api-json`. A migration is ledgered, not lossless: every v1 element is **mapped**, **approximated**, **unmapped** or **skipped**, and the run says so in a one-line summary, or element by element with `-migration-report`. The input is named by its `.xmi`, `.uml` or `.mdzip` extension or by `-from`; a migration that wrote nothing of a model holding elements says so in the summary and exits `3`, and is not pushed to a repository branch; v2 input is refused with a pointer at `-convert`, and `-convert` on a v1 model is refused with a pointer here, since a migration is not a conversion (experimental; see [SysML v1 migration](sysml-v1-migration.md)) |
 | `-bundle <dir>` | | Write the project directory (`.project.json` and the files beside it) as a project interchange archive (KerML 1.0 §10.3, `.kpar`), to `-o` or to `<name>-<version>.kpar` after the project. Members are sorted and carry a fixed timestamp, so two runs give the same bytes; a `.meta.json` the directory lacks is generated (index, SHA256 checksums, `SOURCE_DATE_EPOCH` as the creation time when set). Takes no model; see [Project interchange archives](../guide/03-command-line.md#project-interchange-archives) |
@@ -267,30 +268,43 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-layout <file>` | | With `-migrate`: read this MTIP export (HUDS XML) and write the diagram geometry it records as [DiagramLayout](../project/diagram-layout-annotations.md) annotations in the migrated views ([Layout from an MTIP export](sysml-v1-migration.md#layout-from-an-mtip-export)) |
 | `-image-base-url <url>` | | With `-migrate`: the absolute http(s) URL a comment's relative `<img src>` — a path the View Editor serves, such as `/projects/.../png` — is resolved against, so the migrated document's `Image` block points at the server instead of losing the image (see [SysML v1 migration](sysml-v1-migration.md)) |
 | `-portable` | | With `-migrate`: append the OpenSysML library packages the output refers to, so the one file loads in a tool that ships only the standard library; the report names them (see [Portable output with `-portable`](sysml-v1-migration.md#portable-output-with--portable)) |
+| `-fix` | | Rewrite the model files in place with the fix of every diagnostic that has one to apply unprompted — its preferred fix, or its only one — and analyze again until a round fixes nothing; the lints kept by `-enable-lint` and `-disable-lint` are the ones fixed (see [Refactoring the model](#refactoring-the-model)) |
+| `-rename <element>=<name>` | | Rename the element named by qualified name, and every reference to it in the files given, in place; refused when a reference would not survive. Repeatable, applied in order with `-extract-definition` and `-inline-definition` as one edit |
+| `-extract-definition <usage>[=<name>]` | | Extract the usage into a definition of its kind, in place: `part engine : A { … }` becomes `part def Engine :> A { … }` followed by `part engine : Engine;`. Without a name the definition takes the usage's with its initial in upper case. Refused when a reference would no longer reach what it does. Repeatable |
+| `-inline-definition <definition>` | | Inline the definition into the one usage it defines, in place, the inverse of `-extract-definition`; refused when anything else names the definition. Repeatable |
 | `-render <view>` | | Render this view of the model (every file named, loaded as one) instead of running it, in the form its `render` member states (see [Rendering a view](#rendering-a-view)) |
 | `-render-all <dir>` | | Render every declared view into the directory, one artifact per view |
-| `-import-diagram <file>` | | Import a diagrams.net (draw.io) file that `-render-form drawio` wrote and a user edited in draw.io: the view it names is rendered and exported again, and what differs — a node moved, resized or collapsed, an edge re-routed, a cell recoloured, the page resized, a note or picture moved — is written into the model as `DiagramLayout` metadata (`Layout`, `Route`, `Style`, `Canvas`, `Note`, `Picture`) in the view's body, through the model editor the diagram panel uses. Cells naming no element, elements the rendering lacks and deleted cells are reported, never created or deleted; so is a change no annotation carries yet. The annotations go in the view's body; the LSP request and MCP tool take `inline` to write them beside the elements instead, the CLI does not. The model files are rewritten in place; the planned edits are listed on standard output (see [Round trip](../project/view-rendering-forms.md#round-trip)) |
-| `-view <view>` | | The view `-import-diagram` imports when the file has several pages; by default the one page's view |
-| `-dry-run` | | With `-import-diagram`, print the planned edits and a unified diff of each file they would change, and write nothing |
+| `-import-diagram <file>` | | Import a diagrams.net (draw.io) file that `-render-form drawio` wrote and a user edited in draw.io: the view it names is rendered and exported again, and what differs — a node moved, resized or collapsed, an edge re-routed, a cell recoloured, the page resized, a note or picture moved — is written into the model as `DiagramLayout` metadata (`Layout`, `Route`, `Style`, `Canvas`, `Note`, `Picture`) in the view's body, through the model editor the diagram panel uses. Cells naming no element, elements the rendering lacks and deleted cells are reported, never created or deleted; so is a change no annotation carries yet. The annotations go in the view's body, those of a node a nested view draws in that nested view's body; the LSP request and MCP tool take `inline` to write them beside the elements instead (but for one the view's body already states about an element, which is rewritten there), the CLI does not. The model files are rewritten in place; the planned edits are listed on standard output (see [Round trip](../project/view-rendering-forms.md#round-trip)) |
+| `-view <view>` | | The view `-import-diagram` imports when the file has several pages, and the view `-import-structure` draws a page into that was drawn in draw.io from scratch and so records none; by default the one page's view |
+| `-drawio-library` | | Print the OpenSysML shape library for diagrams.net (draw.io) and exit: save it as a file and open it with *File > Open Library*; each shape is stamped with its kind, so `-import-structure` declares a shape of it under the name its label reads, a label of several words as one quoted name (`Front Wheel` is `'Front Wheel'`). The same file is committed as [`editors/drawio/OpenSysML.xml`](../../editors/drawio/OpenSysML.xml) |
+| `-import-structure` | | With `-import-diagram`, let the file author the model as well as lay it out: a shape drawn in draw.io labelled `«kind» name` or `kind name`, a named shape of the `-drawio-library` (or a copy of an exported shape retyped to a new name) declares that element in the element it is drawn inside, a line drawn between two elements declares a `connection` (a `transition` between states, a `succession` between actions, or the kind its label states as `«kind» name`), and an element or declared line whose cells were deleted is deleted from the model, never cascading — and only when the file records the render options this import renders with: a file written with `-render-depth` or by an earlier version has its missing cells reported instead. What the model editor refuses — an unknown kind, a taken name, an element something still refers to — is reported and the rest is imported. Without the flag these are reported and the model keeps its structure. The file is compared with the model as it is now, so import a file exported from this model, and read the `-dry-run` diff first |
+| `-dry-run` | | With `-import-diagram`, `-fix`, `-rename`, `-extract-definition` or `-inline-definition`, print the planned edits and a unified diff of each file they would change, and write nothing |
 | `-graphs <subject>` | | Write the lowered graph of this action or state machine, and of every behavior it performs, as the canonical `graphs:1` JSON an external analysis engine is sent ([the `graphs:1` model form](external-engines.md#the-graphs1-model-form)) to stdout, or to `-output`. The subject is a qualified name, definition or usage; a name that is no behavior, or that nothing declares, is refused with exit status 2. Cannot be combined with checks, rendering, `-convert`, `-migrate`, `-query` or `-eval` |
 | `-render-form <form>` | | Form `-render` or `-render-all` writes: `text`, `mermaid`, `markdown`, `dot`, `plantuml`, `d2`, `drawio`, `csv` or `tsv` (default for `-render`: `text` when stdout is a terminal, otherwise the kind's machine-readable form — Mermaid for a graph-shaped kind, `markdown` for a table or matrix — whatever the extension of `-o`; for `-render-all`: each kind's machine-readable form). D2 writes `tree`, `interconnection`, `state`, `action`, `sequence`, `requirement`, `definition` and `package` renderings; case and mixed views refuse it with a typed error. `drawio` writes an uncompressed diagrams.net file for every graph-shaped kind but `sequence` |
 | `-render-palette <name>` | | Palette the `dot`, `mermaid`, `plantuml`, `d2` or `drawio` form of `-render` or `-render-all` fills nodes with, by keyword family: `okabe-ito`, `tol-bright`, `tol-muted`, `tol-light`, `brewer-set2`, `brewer-dark2`, `viridis` or `cividis`; black and white when absent. Mermaid sequence diagrams cannot fill individual participants; text and Markdown ignore palettes. An unknown name is refused with the names there are (see [Rendering a view](#rendering-a-view)) |
 | `-render-link <template>` | | Link nodes and edges back to their source in rendered diagrams. Templates accept `{file}`, `{line}`, `{col}`, `{qname}` and `{id}`; `{file}` is the path as loaded, so pass absolute paths for `vscode://` or `file://` links. Applies to `-render`, `-render-all`, document diagrams and `-render-run`; without one of those render targets it is refused |
 | `-render-style <style>` | | Drawing style the `dot` or `mermaid` form of `-render`, `-render-all`, `-render-document` and `-render-documents` draws in: `pilot` (the default), the Pilot visualizer's Standard B&W, or `cameo`, the look of Cameo Systems Modeler — a diagram frame with a header tab, 11 pt Arial, gradient fills in Cameo's colours, a state's `do / Activity` compartment and the UML pseudo-state symbols. Mermaid draws supported Cameo details but flattens gradients and omits the frame and header tab; unsupported details are noted. PlantUML and D2 note the style as not represented; text and Markdown ignore it. An unknown name is refused with the two there are; without something to render it is refused likewise (see [Rendering a view](#rendering-a-view)) |
-| `-render-ports <display>` | | How much of a part's ports an interconnection or mixed rendering of `-render` or `-render-all` draws: `minimal` (the default), the ports its interconnection edges or mixed connectors end at, each a small square on the part's border named beside it, or `full`, every port a part has, labelled `name : Type`. An unknown name is refused with the two there are |
+| `-render-ports <display>` | | How much of a part's ports an interconnection or mixed rendering of `-render` or `-render-all` draws: `minimal` (the default), the ports its interconnection edges or mixed connectors end at and the ports a part usage declares itself, each a small square on the part's border named beside it, or `full`, those and the ports a part has from its definition, labelled `name : Type`. An unknown name is refused with the two there are |
 | `-render-lines <routing>` | | How the `dot` or `plantuml` form of `-render` or `-render-all` routes its edges: `splines` (the default) leaves each engine its curved routing unstated, `ortho` draws axis-parallel segments: the DOT form lays the drawing out itself (with Graphviz's layered `dot`, found through `OPENSYSML_DOT` or on `PATH`, else on a deterministic grid under a `// not represented:` notice naming what to install), routes every edge with libavoid so it ends on its port square with its label on the route, and writes the positioned graph (`layout=neato`, pin nodes, edge `pos`) for `neato -n2` to draw, as its `// layout:` header says; an edge it leaves unrouted keeps `splines=ortho` and an `xlabel`; `skinparam linetype ortho` in PlantUML and `polyline` straight segments (`splines=polyline`, `skinparam linetype polyline`) — the Pilot visualizer's `ORTHOLINE` and `POLYLINE` styles. Mermaid and D2, which route no edge themselves, note the routing as not represented; text and the tables ignore it. An unknown routing is refused with the three there are; without something to render it is refused likewise (see [Rendering a view](#rendering-a-view)) |
-| `-render-direction <direction>` | | Direction a graph-shaped form of `-render` or `-render-all` flows in: `TB` (top to bottom), `LR` (left to right), `RL` or `BT`, in either case; unset leaves each kind's default (an interconnection or case rendering reads left to right in Mermaid, the others top-down). Mermaid (`flowchart`, and each nested subgraph's `direction`), DOT (`rankdir`) and D2 (`direction`) draw all four; PlantUML draws `TB` and `LR` and notes `RL` and `BT` as not represented; draw.io keeps its positions and notes the direction; text and the tables ignore it. An unknown direction is refused with the four there are; without something to render it is refused likewise |
+| `-render-direction <direction>` | | Direction a graph-shaped form of `-render` or `-render-all` flows in: `TB` (top to bottom), `LR` (left to right), `RL` or `BT`, in either case; unset leaves the direction the view states with a `DiagramLayout::Arrangement` in its body, else each kind's default (an interconnection or case rendering reads left to right in Mermaid, the others top-down). Mermaid (`flowchart`, and each nested subgraph's `direction`), DOT (`rankdir`) and D2 (`direction`) draw all four; PlantUML draws `TB` and `LR` and notes `RL` and `BT` as not represented; draw.io lays a view that states no layout out in the direction where Graphviz places it, and otherwise keeps its positions and notes the direction; text and the tables ignore it. An unknown direction is refused with the four there are; without something to render it is refused likewise |
 | `-render-show <elements>` | | Optional notation elements `-render`, `-render-all`, `-render-document` and `-render-documents` draw besides the default (port symbols, compartments and keywords; an action's parameter pins are always drawn), comma-separated: `parameter-symbols`, `port-symbols`, `compartments`, `edge-labels`, `keywords`, `multiplicities`, `typings`, `qualifiers`, `annotations`, or `all`; added to what the view's own rendering shows. |
 | `-render-depth <levels>` | | How many levels of nested elements `-render` and `-render-all` draw below each exposed element of a tree or interconnection rendering, overriding the `depth` the view states; `0` (the default) draws every level the view allows. |
 | `-render-overlay <overlay>` | | What `-render` or `-render-all` draws over a requirement rendering: `verdicts` runs the verification cases verifying each requirement and labels and colours it by their verdicts. Refused on another kind, by name when unknown, and without something to render (see [Rendering a view](#rendering-a-view)) |
-| `-render-unplaced <placement>` | | Where a graph form of a view some `DiagramLayout::Layout` positions puts the nodes none does: `omit` (the default) leaves them, and the edges at them, undrawn in every form, so the `mermaid`, `dot`, `plantuml` and `d2` forms draw one node set; `strip` draws them too, in rows below the `dot` drawing, clear of the canvas and every positioned box, and among the placed nodes in the forms that lay nodes out themselves. Applies to `-render`, `-render-all` and the diagrams of `-render-document` and `-render-documents`; a view with no positioned node is laid out as before whichever is named. An unknown placement is refused with the placements there are (see [Rendering a view](#rendering-a-view)) |
+| `-render-unplaced <placement>` | | Where a graph form of a view some `DiagramLayout::Layout` positions puts the nodes none does: `omit` (the default) leaves them, and the edges at them, undrawn in every form, so the `mermaid`, `dot`, `plantuml` and `d2` forms draw one node set; `strip` draws them too, in rows below the `dot` drawing, clear of the canvas and every positioned box, and among the placed nodes in the forms that lay nodes out themselves. Under `omit`, `-render` and `-render-all` report on stderr how many nodes were left undrawn and name `-render-unplaced strip`. Applies to `-render`, `-render-all` and the diagrams of `-render-document` and `-render-documents`; a view with no positioned node is laid out as before whichever is named. An unknown placement is refused with the placements there are (see [Rendering a view](#rendering-a-view)) |
 | `-render-compartments <folding>` | | How a graph or text form of a tree view folds a node's owned members into compartment rows of its box instead of boxes of their own: `positioned` (the default) folds only the layout-less members of a tree some `DiagramLayout::Layout` positions, as `-render-unplaced` describes; `most` folds every owned usage that has no `Layout` of its own and no definition or package nested under it (the pilot's `COMPMOST`), so `part sensor : Sensor` reads `sensor : Sensor` in its owner's `parts` compartment; `ports` folds the port usages alone, the ports nested under them listed as `hub.bearing` rows (the pilot's `COMPTREE`). An edge at a folded member moves to its owner, the owner's containment of it is dropped as the nesting the row stands for, and the `not represented` notice counts the members drawn as compartment rows of their owner. Applies to `-render`, `-render-all`, `-render-document` and `-render-documents`; needs one of them. |
+| `-render-roles <drawing>` | | How a use case, analysis case or verification case rendering draws the actors and subjects of its cases: `separate` (the default) draws each role of each case as a node of its own, as the notation does (SysML v2 §8.2.3.25), since each is a parameter of its own case; `shared` draws the actors that have the same name and type in several cases, and the subjects that do, as one node associated with each of those cases, so a view of three cases about one `machine : Machine` draws it once. An actor and a subject are never drawn as one, nor are roles whose names or types differ, an unnamed role or an objective; every case keeps its own associations. Applies to every form and to the data of `-render`, `-render-all`, `-render-document` and `-render-documents`; needs one of them. |
 | `-render-document <name>` | | Compile a document definition (a `part def` specializing `DocumentQueries::Document`), run its queries against the model, render its diagram blocks through the view engine and write the result as CommonMark Markdown, as `%render-document` does. Paragraphs may hold inline runs (`Span` with a `plain`/`emphasis`/`strong`/`code` style, `Link` to a URL, `Ref` linking to another content block's anchor); a query-backed paragraph or list styles its projected values through nested `SpanColumn`/`LinkColumn` column runs; a table with a `groupBy` column writes one subtable per group value, with the query's projected properties and computed `Column` names as its columns. A `Diagram` block embeds a declared view, or an element with a stated rendering kind, in a form chosen per diagram: a view some `DiagramLayout::Layout` or `Route` positions is drawn by Graphviz where it states — inline SVG when `dot` is installed, a fenced ` ```dot ` block otherwise — and every other graph-shaped view is a fenced ` ```mermaid ` block; when Graphviz is absent a positioned view is written as Mermaid under a visible notice saying so (`-diagram-form mermaid|dot|plantuml|d2` writes every graph-shaped block in that one form; a table or matrix view is a pipe table whichever form), with an optional caption and `TB`/`LR`/`RL`/`BT` flow direction. An `Image` block (`location` a path relative to the document's file or an http(s)/file URL, optional `caption` and `alt`) renders as a CommonMark image under its caption, a relative `location` resolved beside the document's source file and written relative to the `-o` output's directory; `-doc-form pdf` draws the file — a missing local `location` is a `missing-image` error — and an `http(s)` location is fetched by the engine. Markdown is the default form; `-doc-form html` renders the same document tree as semantic HTML (see [Rendering a document as HTML](#rendering-a-document-as-html)) and `-doc-form pdf` converts the Markdown (see [Rendering a document as PDF](#rendering-a-document-as-pdf)). Combined with `-instantiate`, the document's queries run over the objects created (see [Rendering a document over objects](#rendering-a-document-over-objects)). `-json` does not apply. See the [document generation manual](../manual/README.md) |
 | `-doc-form <form>` | | Form `-render-document` writes: `markdown` (default), `asciidoc`, rendered from the document tree as AsciiDoc (see [AsciiDoc](../manual/outputs.md#asciidoc) in the document generation manual), `html`, rendered from the document tree itself (see [Rendering a document as HTML](#rendering-a-document-as-html)), or `pdf`, which drives an external converter |
 | `-diagram-form <form>` | | Form the graph-shaped diagram blocks of `-render-document` and `-render-documents` are written in: `mermaid`, `dot`, Graphviz DOT for a toolchain that lays diagrams out with Graphviz, produced without Graphviz installed, `plantuml`, PlantUML in the Pilot visualizer's B&W style, produced without a PlantUML jar, or `d2`, a [D2](https://d2lang.com) diagram in the same look, produced without `d2`. D2 writes `tree`, `interconnection`, `state`, `action`, `sequence`, `requirement`, `definition` and `package` renderings; case and mixed views are refused with a typed error. Unset, the form is chosen per diagram: `dot` for a view some `DiagramLayout::Layout` or `Route` positions, drawn by Graphviz where it states (inline SVG in Markdown and HTML when `dot`, or `OPENSYSML_DOT`, is installed; Mermaid under a visible notice naming the missing tool when it is not), `mermaid` for every other graph-shaped view. Stated, it applies to every diagram of the document in every `-doc-form`; a table or matrix view remains a table whichever form, and a `sequence` diagram, which has no DOT form, is refused under `dot` |
 | `-list <what>` | | List what the loaded model declares by the qualified names `-render-document` and `-render` read, to stdout: `documents`, its document definitions; `views`, its views with the rendering kind each states, a view whose kind this build does not produce marked unsupported with the reason; `diagrams`, the graph-shaped views (`tree`, `interconnection`, `state`, `action`, `case`, `mixed`, `sequence`, `requirement`, `definition` and `package`); `pseudo-views`, the pseudo-views a document declaring no view is rendered through, which needs no model; or `all`, the documents followed by the views. Cannot be combined with another mode, `-import`, `-o` or a check flag (see [Listing documents and views](#listing-documents-and-views)) |
 | `-list-kind <kinds>` | | Comma-separated view kinds `-list views`, `diagrams` or `all` keeps, as `state,action`; an unknown kind is refused with the kinds there are, and `-list documents` or `pseudo-views` with the flag is refused |
 | `-list-form <form>` | | Form `-list` writes: `text` (the default), one aligned line per item; `tsv`, a header record `category`, `kind`, `supported`, `file`, `line`, `name`, `reason` then a record per item; or `json`, an array of objects with those fields, each omitted when empty |
+| `-reference-releases` | | Name the SysML v2 / KerML release this build carries (its tag, commit and metamodel version) and whether another may be fetched, and exit. Reads no model; see [The language reference](#the-language-reference) |
+| `-reference-lookup <name>` | | Look up one name in a release and exit: a metaclass with its own and inherited properties, an enumeration, a property as `Class::property`, or a standard library declaration by qualified name with its file, line and declaration text. Reads no model |
+| `-reference-search <text>` | | Find a release's metamodel and standard library names by a part of them, or by a part of the qualified name when the text holds `::`, and exit. Reads no model |
+| `-reference-release <tag>` | | Release `-reference-lookup` or `-reference-search` answers about, by its tag (`2025-12`); default the bundled one. Another is fetched only with `OPENSYSML_REFERENCE_REMOTE=1` |
+| `-reference-limit <n>` | | Most hits `-reference-search` writes: default 50, at most 500 |
+| `-reference-form text\|json` | | Form a reference answer is written in: `text` (the default), lines; `json`, one document with the fields the `sysml-mcp` tool of the same name answers |
 | `-render-documents <dir>` | | Render every document definition the model declares as a linked set into the directory, one file per document, so cross-document references resolve on disk; a document that cannot be rendered gets a page stating why and the run exits 3. `-doc-form html` writes the set as HTML pages linking shared stylesheet files written beside them |
 | `-doc-title-page` | | Put the document title on a page of its own (`-doc-form html` or `pdf`) |
 | `-doc-toc` | | Write a table of contents ahead of the content (`-doc-form html` or `pdf`) |
@@ -306,7 +320,7 @@ the same member-path parser as `Project` and `OrderBy`.
 | `-pdf-engine <engine>` | | Converter `-doc-form pdf` drives: `weasyprint` (default), `pandoc` or `prince` |
 | `-output <file>` | `-o` | Write the conversion, the rendering, the rendered document or a `-validate` report in a `-format` other than text to a file instead of stdout, or name what `-bundle` and `-unbundle` write; with `-convert ttl` a branch URL (the same two forms) replaces the branch's model graph with the converted Turtle — see [Reading and pushing a repository branch](#reading-and-pushing-a-repository-branch) |
 | `-version` | `-v` | Show version information |
-| `-help` | `-h` | Show usage information |
+| `-help[=<topic>]` | `-h` | Show the short help: the common flags and the help topics. `-help=<topic>` shows the options and notes of one topic (`general`, `check`, `run`, `engines`, `convert`, `compile`, `render`, `documents`, `sync`, `reference`), `-help=all` every one. A name that is no topic, an empty one (`-help=`) included, is refused (exit status 2) |
 | `-man` | | Write this command's manual page, in roff, to stdout (see [Installing](../guide/01-install.md)) |
 
 Check flags may be combined. `-instantiate` runs first whatever order the flags are
@@ -315,13 +329,15 @@ written in, so the verdicts are about that object:
 | Flag | Checks |
 |------|--------|
 | `-validate` | Only that the model analyses cleanly and that the objects `-instantiate` asked for could be built; it says nothing about the model's constraints |
-| `-validate=<object>` | Every assertion about an object `-instantiate` created and the objects it holds, as `%validate` does: each `assert constraint` the carrier's type declares or inherits, each requirement usage it carries and each `satisfy` assertion whose subject is in the tree, one verdict per assertion per object, root first and then each held object as the walk reaches it (`Fleet::car.wheels[2]`; an object a subsetting usage declares is named by that usage, `Fleet::assembly.small`, not by its position in the collection it subsets), then one verdict about the object as a whole — valid only when every assertion holds and every held object was reached, so an assertion that could not be evaluated or a walk cut short by an object graph without end leaves it undecided rather than valid, as does an object no assertion is about (`states no assertion to validate`, exit status 2). The object is named as `%validate` names it: the usage's name, a feature path to a part it holds (`Fleet::car.engine`), or the id the report prints (`#2`). A constraint declared without `assert` is not swept; name it with `-constraint`. Repeatable; `-validate=false` asks for nothing and withdraws a bare `-validate` written before it, as `-satisfy=false` does |
+| `-validate=<object>` | Every assertion about an object and the objects it holds, as `%validate` does: each `assert constraint` the carrier's type declares or inherits, each requirement usage it carries and each `satisfy` assertion whose subject is in the tree, one verdict per assertion per object, root first and then each held object as the walk reaches it (`Fleet::car.wheels[2]`; an object a subsetting usage declares is named by that usage, `Fleet::assembly.small`, not by its position in the collection it subsets), then one verdict about the object as a whole — valid only when every assertion holds and every held object was reached, so an assertion that could not be evaluated or a walk cut short by an object graph without end leaves it undecided rather than valid, as does an object no assertion is about (`states no assertion to validate`, exit status 2). The object is named as `%validate` names it: the usage's name, a feature path to a part it holds (`Fleet::car.engine`), or the id the report prints (`#2`). A usage no object is held under is instantiated first, as `-satisfy` creates the subjects of its assertions, so `-validate=Fleet::car` needs no `-instantiate` before it; a path into such a usage (`Fleet::car.engine`) instantiates the usage the path starts from and validates the part in it, and a `::` name that resolves to a usage a definition declares (`Fleet::Car::engine`) gets an object of that declaration, as `-instantiate` gives it one. A definition names no one object and is still refused until `-instantiate` creates one (`no instance of "Fleet::Car" (use %instantiate first)`). A constraint declared without `assert` is not swept; name it with `-constraint`. Repeatable; `-validate=false` asks for nothing and withdraws a bare `-validate` written before it, as `-satisfy=false` does |
 | `-constraint "<name>[(<args>)] [object]"` | One constraint, as `%constraint` does. Arguments in parentheses bind the constraint's `in` parameters, positionally in declaration order or by name (`-constraint "Pkg::Between(3, high = 4)"`), evaluated as `-calc`'s are; an object `-instantiate` created after them is the subject the verdict is about (`-constraint "Pkg::Fits(3.0) Pkg::part"`); without one, a constraint carried by exactly one object is checked on it, and one carried by none against its type's declared defaults, `this` denoting an exemplar of the type made for the check and discarded with it. An unknown name, more positional arguments than parameters, a parameter left without an argument or default, or a value not of the parameter's type leaves the check undecided (exit status 2) |
 | `-self-check` | Applies the 50 constraints in the OpenSysML `SysMLValidation` library to each reflectively classified element in the workspace. A false result or evaluation error fails; a reflective feature not derived is counted as unevaluated, not as a failure. Runs only after the model analyses cleanly |
 | `-self-check-package <QualifiedName>` | Applies the `constraint def`s of the named package — nested packages included — together with the `SysMLValidation` ones in the same element walk; implies `-self-check`. Repeatable. See [Writing self-check rules](#writing-self-check-rules) |
 | `-requirement "<name>[(<args>)] [object]"` | One requirement, as `%requirement` does, with [the verdict of every verification case](#verification-case-verdicts) verifying it beside its own. Arguments and a subject are written as for `-constraint` (`-requirement "Pkg::Under(limit = 5) Pkg::part"`) |
 | `-satisfy` | Every satisfaction assertion the model states, with [the verdict of every verification case](#verification-case-verdicts) verifying the requirement beside each |
 | `-satisfy=<name>` | Only the assertions the named element states (`-satisfy=false` asks for none) |
+| `-eval-all` | [Every attribute value the model states](#evaluating-every-value), evaluated under each structure definition and each namespace-level usage that holds it, as `%eval-all` does. A value whose inputs nothing binds is reported `<undetermined>` and leaves the run at 0; a value that cannot be evaluated is `?` undecided and exits 2 |
+| `-eval-all=<name>` | Only the values under the named definition or usage, or under every one a named package declares (`-eval-all=false` asks for none) |
 | `-instantiate <name>` | Creates an object first, so the verdicts are about it; with `-run-query` or `-render-document`, so the query reads it ([Objects the session holds](../manual/query-cookbook.md#objects-the-session-holds)). Under `-schedule explore`, `-engine check`, `smt` or `all` each run creates an object of the declaration of its own before its behaviors start, one per `-instantiate` as the session holds one per `-instantiate`, which a `-state` or `-action` named alone attaches to and a path such as `Mission::mission.vehicle` walks into ([Objects an exploration runs on](#objects-an-exploration-runs-on)) |
 | `-calc "<name>(<args>)"` | Invokes a calculation and reports what it computed |
 | `-analysis "<name>[(<args>)] [object]"` | Runs an analysis or [verification](#verification-case-verdicts) case — a [trade study](#trade-studies) included — and reports its `out` and `return` values with their units, then the verdict of its `objective` — `satisfied`, `not satisfied` with the violated condition, or `undecided` with the reason — as `%analysis` does. An objective typed by a requirement def binds the def's subject as a requirement usage does (`subject = ship;`, `subject s = ship;` or `subject :>> s = ship;`); one binding none checks the case's result, the library's default for it, and is `undecided` naming the type when that result is not of the subject's type. Arguments bind the case's `in` parameters, positionally (`Pkg::Case(3.0)`) or by name (`Pkg::Case(limit = 3.0)`); the object, one `-instantiate` created and named as `-state` names its performer, is the case's `subject`; for a case a part definition owns it is instead the object the case is a feature of (`-analysis "P::Definition::costTest P::product"`), binding a subject the case declares and leaves unbound as well, and without one the case runs on the single object of the definition the run holds. A usage that binds its subject (`subject s = ship;`) needs no object; a definition, or a usage that binds none, is refused by name without one. A verification case runs the same way and reports beside those verdicts the `VerdictKind` its body produced. Repeatable |
@@ -335,9 +351,10 @@ written in, so the verdicts are about that object:
 | `-import-dry-run` | Reports the values `-import` would set and changes and writes nothing |
 | `-run-query "<name> [<p>=<expr>...]"` | Executes a document query and reports its rows, as `%run-query` does — including any computed `Column` using `expression`, `cell`, or `path` and relationship-derived `RelatedColumn(...)` projections evaluated per row — a `Column` expression may be a feature chain (`stat.runs`, `'Monte Carlo'.runs`) reading a feature of a member nested in the row element, as may a `properties`/`property` string. Each binding is written as `<parameter>=<expression>`; a name binds the object `-instantiate` created under it while the run holds one (`#2` and `car.wheels[2]` bind an object by id and by path), and the element otherwise. A query over `Verdicts` reports each row as `<assertion> on <path>: <verdict>` ([Which constraints and requirements hold](../manual/query-cookbook.md#which-constraints-and-requirements-hold)). The queries run after `-state`, `-action` and `-advance` have run, so `States`, `InState` and `Events` read where the run left the objects and, with `-trace`, what it recorded — a state row as `<object>.<machine> in <statePath>`, an event row as `t=<instant> <object>.<machine>: <text>` ([Where the objects stand and what they did](../manual/query-cookbook.md#where-the-objects-stand-and-what-they-did)). With `-json` the check's `values` carry the row and column counts and its `table` the rows as data: `columns` in order, and per row its `element` and `cells` — per column, the values the cell holds as the prompt spells them (none for an empty cell, several for a collection; an element the conversion wrote is spelled by the address the conversion stated for it, as its `qualifiedName` reads — a reserved-word name bare, `…::function`, not the notation's `'function'`; a name no basic name spells quoted, `…::'two words'`: its qualified name, through an effective name too — a `return` parameter's `result`, a requirement under a nameless objective's `obj` — or, where the conversion addresses it by position, such as a metadata body's restated feature under its anonymous usage or a part under an unnamed part, its `elementId`) |
 | `-run-inline-query '<expression>'` | Executes a query expression written in place of a named query — the result expression of a `calc def` specializing `DocumentQueries::Query`, `Project(WhereType(Descendants(Named("Vehicles")), "PartUsage"), ("name", "mass"))` — and reports its rows exactly as `-run-query` does, through the same compiler and executor, in the loaded model's context: the `DocumentQueries` library imported, the model's own names reachable (`Descendants(Vehicles::car)` as well as `Named("Vehicles::car")`), and the objects `-instantiate` created behind `Objects`, `Verdicts`, `States` and `Events`. The two flags interleave in the order written and may repeat. The check is reported as `Inline query`, and with `-json` its `subject` is the expression. Text that does not parse or plan is reported at its line and column in the expression (`inline query 1:30: expected ')'`, with the expression and a caret under the position), apart from the model's diagnostics; a path or model fault keeps its QVTS outcome record, as a named query's does ([QVTS guide](../guide/qvts.md#write-the-query-inline)) |
-| `-as-view <file\|->` | With `-run-query`, `-run-inline-query` or `-query`: writes each answer as a `QVTS::QueryResult` view — the selected elements exposed, and the query, source, outcome and provenance as its attributes — into the file beside the usual report, or with `-` prints it in place of the rows. Several queries write one view each, a name already written numbered from 2 (`AnswerResult::answer`, `Answer2Result::answer2`). A query that fails with a path or model error writes the view of that outcome and still exits 2 ([Write the answer as a view](../guide/qvts.md#write-the-answer-as-a-view)). |
+| `-as-view <file\|->` | With `-run-query`, `-run-inline-query` or `-query`: writes each answer as a `QVTSView::QueryResult` view — the selected elements exposed, and the query, source, outcome and provenance as its attributes — into the file beside the usual report, or with `-` prints it in place of the rows. Several queries write one view each, a name already written numbered from 2 (`AnswerResult::answer`, `Answer2Result::answer2`). A query that fails with a path or model error writes the view of that outcome and still exits 2 ([Write the answer as a view](../guide/qvts.md#write-the-answer-as-a-view)). |
 | `-action "<name> [object]"` | Runs an action to completion and reports its outputs, on the object named as `-state` names its performer when one is; under `-schedule explore` each run performs it on an object of its own ([Objects an exploration runs on](#objects-an-exploration-runs-on)) |
 | `-state "<name> [object]"` | Runs a state machine and reports where it settled. The object is one `-instantiate` created, named as `%state` names it: a usage's name, a feature path to a part it holds (`Fleet::driver.r`), or the id the report prints (`#2`). Naming the machine the object exhibits attaches to its running machine rather than performing it again (a definition exhibited as several usages is refused with the usages to name instead); naming a usage whose definition alone was instantiated says which usage to `-instantiate`. Under `-schedule explore` the object is one each run creates of its own: a definition or usage to instantiate, a path from one into a part it holds (`Mission::mission.vehicle`, `Fleet::fleet.rovers[2]`) or, named alone, the run's one `-instantiate` object exhibiting the machine ([Objects an exploration runs on](#objects-an-exploration-runs-on)) |
+| `-check-trace <file>` | With exactly one `-state`, compare an external JSON Lines trace against a single untimed state machine. Use `-json` (equivalently, `-format json`) for a machine-readable verdict. See [Checking an external trace](#checking-an-external-trace) |
 | `-advance <time>` | Simulated time (seconds, `SI::s`) the invocation's `-action` and `-state` behaviors run for, on the one clock they share: every state event, action `accept after`/`accept at` and do behavior due within it runs, in due order — a state's do behavior parked at an `accept after` of its own action body among them — and two behaviors due at the same instant run in the order `-schedule` picks (the one started last first by default), reported as a choice point. A state machine takes only its initial transition without it, under every `-schedule` and `-engine` — `explore` and `-engine check` search that point, and their standing says `after the initial transition only` when a do behavior, an event, a timer or a change condition is left pending; an action runs to completion on its own without it and, with it, only as far as that much time takes it, so one still waiting on the clock is reported as undecided with the instant it waits for. Refused without an `-action` or `-state` to run |
 | `-sweep <param>=<from>..<to>[:<step>]` | Runs the `-analysis` case or `-calc` once per value of the range, rather than once, and reports the runs as a table. `<from>`, `<to>` and `<step>` are written as an argument is, units included (`0.0 [SI::m]..10.0 [SI::m]:2.0 [SI::m]`); the parameter is one the case or calc declares and the arguments do not bind, and the values are produced in its declared type (`1..4:1` over a `Real` binds `1.0`, `2.0`, …). Repeatable: several ranges run their cartesian product, the first flag given varying slowest. See [Sweeping a parameter](#sweeping-a-parameter) |
 | `-samples <n>` | Draws `n` values for each `-sweep` range instead of running every value of it, uniformly over the range from the seed `-seed` names — Integers inclusively for a parameter taking Integers, reals in `[<from>, <to>)` for one taking reals |
@@ -348,7 +365,7 @@ written in, so the verdicts are about that object:
 | `-observe <feature>` | A feature of the `-runs` action to table, or `clock` for the simulation time each run completed at (the clock's name, never a feature's); repeatable; default every feature the action holds and the clock. A name the action does not hold, or one named twice, is refused; the flag without `-runs` or `-compare-results` is refused. With `-compare-results`, a stored observable to compare, read from the target's feature of the same name (`target.<observable>`), or `-observe <observable>=<feature>` to read it from another feature of the run (`Time_Acq_Total=clock`); default every stored observable |
 | `-compare-results <file>` | Reads the JSON sidecar `-migration-results` wrote and, for each run configuration it indexes — every one, or those `-action` names — runs the migrated configuration with its recorded `numberOfRuns` and `durationSimulationMode` (or the `-runs` and `-draws` given), seeded from `-seed`, and tables the tool's and OpenSysML's min, mean, p50, p90 and max of each observable with their relative difference. A check of its own: refused with `-convert`, `-migrate`, `-render*`, a query flag, `-eval`, `-compile` or `-sync`. See [Comparing a migrated configuration with the tool's results](#comparing-a-migrated-configuration-with-the-tools-results) |
 | `-schedule <policy>` | The scheduling policy every run this invocation starts — `-action`, `-state`, `-analysis`; a calc's body performs nothing, so `-calc` has no choice to make — resolves its [choice points](../guide/06-behavior.md) under: `reverse` (the default: reverse token order, first holding guard, first enabled transition), `declared` (spawn and declaration order), `seed:<n>` (a pseudo-random order the non-negative integer `n` fixes, the same on every platform) `explore[:runs=N,depth=D]` (every linearization within the budget, tabled by distinct outcome — see [Exploring every linearization](#exploring-every-linearization)) or `replay:<file>` (the `input <feature> = <value>` lines of a witness, which pin those features before the run starts, then its choice lines, one per line up to the first blank line, followed move for move and then `reverse`'s picks one token a step — a header of `no choice points`, as the checker writes for a run that met none, follows the one run there is; a move the run cannot make — a pick not offered, a step already passed, a line left over at the end — is `replay refused: move <n> (<the choice>): <what the run faced>`, an input line naming a feature the action does not have is refused naming it, and the check is *not covered*; see [Running one witness again](../guide/06-behavior.md#running-one-witness-again)). Every choice point the run reaches is reported and the `took …` in each is what the policy took; another policy's run may reach other choice points, so their count is not fixed across policies. A spelling naming no policy — an unknown name, `seed` or `seed:` without a number, `seed:-1`, `seed:abc`, `explore:` with nothing after the colon, `explore:runs=0`, `explore:depth=-1`, an option named twice, `replay` or `replay:` without a file, a replay file that cannot be read, is empty or has a line spelling no choice — is refused before anything runs |
-| `-check-property <name>` | With `-engine check` or `-engine all`: a constraint or requirement the checker evaluates at every stable state of the invocation's behaviors, on the performing object where there is one, reporting a schedule at which it is false; repeatable. See [Checking every schedule of an action or a state machine](#checking-every-schedule-of-an-action-or-a-state-machine) |
+| `-check-property <name>` | With `-engine check` or `-engine all`: a constraint or requirement the checker evaluates at every stable state of the invocation's behaviors, the completed one included, against the values the action's performance and its performing object hold there, reporting a schedule at which it is false; repeatable. A constraint an action asserts of itself (`assert constraint`) is evaluated the same way with no flag. See [Checking every schedule of an action or a state machine](#checking-every-schedule-of-an-action-or-a-state-machine) |
 | `-check-diverge <feature>` | With `-engine check`, `-engine smt` or `-engine all`: a feature whose final value is compared across schedules, so the question put to the engine is whether it is *sensitive* to the schedule — `x` for the action's attribute, `step.out` for an output of a node it performs, `this.level` for the performing object's, `finalState` for a machine's resting state, `<behavior>.<feature>` and `<behavior> finalState` for one of several behaviors checked together; repeatable; a name nothing holds is refused. Under `check` a feature a schedule leaves unset ends as `<unset>`, and absent the flag every attribute of the behaviors and of the performing object and a machine's `finalState` are compared (an action run without an object has its own attributes only); under `smt` the feature is an action's alone, decided by a two-copy query, and the performing object's features are *not covered* until they are encoded |
 | `-check-input <feature>` | With `-engine smt` or `-engine all`: a feature of the action the solver leaves free in its declared type's domain although the model binds it — a default, a value the performing object holds — as `-check-input inletTemp`; repeatable. A name that is not a feature the action reads is refused naming it. Without the flag every input the model leaves unbound is free and every bound one is pinned at its value. See [Deciding a property over the inputs](#deciding-a-property-over-the-inputs) |
 | `-check-assume <name>` | With `-engine smt` or `-engine all`: a constraint or requirement asserted over the initial state of the action, as `-check-assume Plant::EnvelopeLimits`; repeatable. One the translator cannot encode is refused naming the construct; a set no initial state satisfies is reported *not covered*, never *proved* |
@@ -359,16 +376,16 @@ written in, so the verdicts are about that object:
 | `-check-timeout <duration>` | With `-engine check`, `-engine smt` or `-engine all`: the wall clock the check's plan may run for, as `30s` or `2m`, and the time each of the `smt` engine's solver queries may take, in place of `OPENSYSML_SMT_TIMEOUT`; a search the clock stops is reported `incomplete: time` with the states and depth it reached, not as a verdict, and exits 2. Unbounded by default, the solver's queries at `OPENSYSML_SMT_TIMEOUT` |
 | `-engines` | Lists the analysis engines this build knows — name, kind, protocol, authority, the question kinds each answers and its status — and exits, without a model and without starting a process: the external engines of `OPENSYSML_ENGINES` and the tools of `OPENSYSML_TOOLS` are listed from their manifests alone, each followed by a line naming its file and command. See [Analysis engines](#analysis-engines) |
 | `-metaclass-graph` | Writes the SysML metaclass hierarchy of the pinned pilot metamodel as Turtle to stdout, or to `--output`, and exits without reading a model: one `rdfs:Class` per metaclass in the `sysml:` namespace, `rdfs:subClassOf` per declared general metaclass and `sysx:abstract true` on the abstract ones, the file committed as `internal/translate/rdf/ontology/sysml-metaclasses.ttl`. A store holding one `rdf:type` per element finds the specializations of a metaclass through `rdf:type/rdfs:subClassOf*` once it is loaded. See [Metaclass hierarchy graph](rdf-mapping.md#metaclass-hierarchy-graph) |
-| `-metamodel-table` | Writes the pinned pilot metamodel's table as JSON to stdout, or to `--output`, and exits without reading a model: `metamodel` (the ecore namespace date), `pilotTag`, `pilotCommit`, then `classes` (name, `abstract`, `parents`), `properties` (name, `definingClass`, `kind` object or datatype, `range` as a metaclass or enumeration name or a datatype IRI, `lower`, `upper` as ecore states it, -1 unbounded and -2 unspecified, `ordered`, `nonunique`, `derived`, `default`, `redefines`, `subsets`, `opposite`) and `enumerations` (name, `literals`) — the same table (`internal/translate/rdf/ontology/table.go`, generated from the pilot's `SysML.ecore`) the API-JSON and RDF writers follow, for generators that live outside this module. See [Metaclass hierarchy graph](rdf-mapping.md#metaclass-hierarchy-graph) |
+| `-metamodel-table` | Writes the pinned pilot metamodel's table as JSON to stdout, or to `--output`, and exits without reading a model: `metamodel` (the ecore namespace date), `pilotTag`, `pilotCommit`, then `classes` (name, `abstract`, `parents`, `qualifiedName`), `properties` (name, `definingClass`, `kind` object or datatype, `range` as a metaclass or enumeration name or a datatype IRI, `lower`, `upper` as ecore states it, -1 unbounded and -2 unspecified, `ordered`, `nonunique`, `derived`, `default`, `redefines`, `subsets`, `opposite`) and `enumerations` (name, `literals`, `qualifiedName`). A `qualifiedName` is the name the reflective library the binary bundles declares the class or enumeration under (`SysML::Systems::PartUsage`, `KerML::Root::Comment`; `SysML::PartUsage` is that declaration seen through a public import, not a second one), read from the bundled library at each run, whatever `OPENSYSML_LIBRARY_PATH` names; the bare `name` stays the key `parents`, `definingClass`, an object or enumeration `range`, `redefines`, `subsets` and `opposite` refer to, unique across classes and enumerations. A class or enumeration the library declares never or more than once fails the run and writes no table. Otherwise it is the same table (`internal/translate/rdf/ontology/table.go`, generated from the pilot's `SysML.ecore`) the API-JSON and RDF writers follow, for generators that live outside this module. See [Metaclass hierarchy graph](rdf-mapping.md#metaclass-hierarchy-graph) |
 | `-probe` | With `-engines`, also start each external engine once, check its `describe` against its manifest entry field by field and report the outcome as its status (`ready (…; describe agrees)`, or the first field that disagrees). See [External engines](external-engines.md) |
 | `-engine <name>\|auto\|all` | The analysis engine every check of the invocation is put to. `auto` (the default) picks the engine of highest authority covering the question and advances past one that refuses or answers *not covered*, reaching an external engine only after every built-in one has; a name (`run`, `explore`, `check`, `smt`, `sweep`, `solve`, or an external engine's) puts the question to that engine alone, and its refusal is the answer; `all` puts it to every engine covering it, one after another in name order, and composes their answers. A name no engine is registered under is refused before anything runs. `-engine explore` explores as `-schedule explore` does; `-engine check` searches every schedule of each `-action` for a violation, a deadlock, a failure or a divergence ([Checking every schedule of an action](#checking-every-schedule-of-an-action-or-a-state-machine)); `-engine smt` decides a `-check-property` over every schedule and every value of the free inputs with an SMT solver ([Deciding a property over the inputs](#deciding-a-property-over-the-inputs)). See [Analysis engines](#analysis-engines) |
 | `-jobs <n>` | Runs of one check that may go concurrently — the linearizations of an exploration, the rows of a `-sweep`/`-samples`, the engines `-engine all` consults — each on a worker of its own over the shared model, and how many files of one load are parsed and validated at once (`-validate`, `-satisfy`, `-check` and every mode that loads files). `n` is a positive integer; the default is `OPENSYSML_JOBS`, else one per CPU, fewer where the memory available leaves less than 512 MiB per worker (Linux: `MemAvailable` and the cgroup's `memory.max`; one at least). The result of a check is the same at any count: the outcome table, the witness, the run count and the cut a violation makes are those of the runs taken one at a time in plan order. See [Running in parallel](#running-in-parallel) |
 | `-json` | Reports the checks as one JSON document rather than as lines. Each check carries its `plan` and `results[]` beside the fields it always carried ([Analysis engines](#analysis-engines)) |
 | `-format text\|json\|sarif\|junit` | How the checks are reported. `text` is the lines; `json` is `-json`; `sarif` and `junit` carry `-validate`'s diagnostics to a CI service — SARIF 2.1.0 ([Validating in CI](../guide/03-command-line.md#validating-in-ci)) with one run, the tool's name and version, one rule per diagnostic code (`diagnostic` for one that has none), the severity as the level, each finding's file relative to the working directory with its line and column (`columnKind` is `utf16CodeUnits`, as SARIF readers count; the JSON report counts bytes), and the fixes analysis offers; JUnit XML with one testsuite per file, one failing testcase per finding typed by its severity, one passing testcase for a file with none, and an error testcase in the `sysml` suite for whatever stopped the run — a file with no finding in a run stopped by something no finding explains is skipped rather than passed. A document goes to stdout, or to the file `-o` names; what stopped the run is printed as in the line form, since neither document has a place for it |
-| `-baseline <file>` | The findings already known: a JSON report `-validate -json -o <file>` wrote. A finding with the same code, file (relative to the working directory) and message as one in it is suppressed — left out of the report and of the exit status — whatever line it has moved to; the summary says how many were (`N known finding(s) suppressed by <file>`, the `suppressed` field of a JSON or SARIF document). A finding the baseline does not know is reported and judged as without it. A known error that stopped analysis is still one: the tiers after it did not run, so the run is undecided (exit status 2, `did not analyse cleanly: an error the baseline knows stopped analysis`) rather than clean; what a baseline can accept is a finding analysis ran through — a warning, or an error of the last tier |
+| `-baseline <file>` | The findings already known: a JSON report `-validate -json -o <file>` wrote. A finding with the same code, file (relative to the working directory) and message as one in it is suppressed — left out of the report and of the exit status — whatever line it has moved to; the summary says how many were (`N known finding(s) suppressed by <file>`, the `suppressed` field of a JSON or SARIF document). A finding the baseline does not know is reported and judged as without it. A known error that stopped analysis is still one: the tiers after it did not run, so the run is undecided (exit status 2, `did not analyse cleanly: an error the baseline knows stopped analysis`) rather than clean; what a baseline can accept is a finding analysis ran through — a warning, or an error of the last tier. A file that is not such a report — other JSON, or an object with no `diagnostics` — is refused (exit status 2, `not a JSON report`) |
 | `-warnings-as-errors` | A warning ends the run as an error does (exit status 2). A warning a check reports, as a bounded materialization does, counts as one of the model does. Only the exit status changes: the report keeps each finding's own severity, so a SARIF `level` stays `warning` |
 
-Other modes, each described in full by `sysml -help` and the manual page:
+Other modes, each described in full by `sysml -help=all` and the manual page:
 
 | Flag | Does |
 |------|------|
@@ -407,6 +424,56 @@ $ sysml -instantiate T::SA model.sysml
 ✓ package T
 sysml: unresolved reference: T::SA — did you mean T::'SA-506'? Names containing '-' must be quoted.
 ```
+
+### Checking an external trace
+
+```bash
+example=examples/charging-interlock-design
+sysml -state 'ChargingInterlock::StationController::Interlock ChargingInterlock::rig.controller' \
+  -check-trace "$example/observed-normal.jsonl" "$example/station.sysml"
+```
+
+The caller records observations from the system under test. This JSON Lines
+interchange format is for the CLI; it is not SysML notation or output generated
+by the model. Record one JSON object per line. The initial row has only
+`observe`. Each later
+row supplies one fully qualified model `signal`, optional named `args`, and
+`observe` with exactly the same feature names as the initial row. Feature names
+refer to scalar attributes of the machine's performing object. Values
+are Boolean, string, or signed 64-bit integer JSON literals. Encode the file
+as UTF-8. An unpaired surrogate escape in a JSON string is invalid evidence.
+
+```jsonl
+{"observe":{"energized":false}}
+{"signal":"ChargingInterlock::VehicleConnected","observe":{"energized":false}}
+```
+
+The checker searches for a model execution that reproduces the recording in
+order, after initialization and after each signal settles. A match shows that
+at least one execution explains the supplied inputs and observations; it
+says nothing about unobserved features or other executions. This is not `-schedule replay`,
+which follows internal scheduler choices from an OpenSysML witness. The two
+flags cannot be combined. This mode does not replay timed behavior or call
+external tools. A runtime failure in one startup order does not rule out a
+match in another order. If no order matches and a branch failed to start or
+needed a scheduling choice to read an observable, the search is inconclusive.
+Both text and JSON report formats are supported.
+
+The search defaults to a depth of 512 moves per path, 10,000 visits, and a
+30-second timeout. Override them with `-check-depth`, `-check-states` and
+`-check-timeout`. The trace file may be at most 8 MiB, with each row under 1 MiB.
+The `-json` verdict is written to stdout:
+
+| Status | Exit | Meaning of `row` |
+|---|---:|---|
+| `matched` | 0 | Last observed row, counting from 1 |
+| `no_match` | 1 | First impossible observation |
+| `inconclusive` | 2 | Last row of the longest matching prefix found before a bound or unsupported behavior stopped a branch; 0 if none |
+| `invalid` | 2 | Offending input row where available; otherwise 0 |
+
+The report also gives a move count, a reason when available, and a diagnostic
+model path on a match (not a `-schedule replay` file). Treat either status with exit 2 as an inability to establish a result,
+not a mismatch.
 
 ### Writing self-check rules
 
@@ -464,7 +531,7 @@ nothing declares is refused before anything is evaluated (exit 2). The elements
 of a rule package are checked by nothing at any depth. The exit codes are
 unchanged: 1 on a violation, 2 when a check could not be made, 0 when the only
 non-holding outcomes are unevaluated. The bundled
-`SysMLValidation.sysml` (`internal/workspace/libs/stdlib/OpenSysML Libraries/`)
+`SysMLValidation.sysml` (bundled under `OpenSysML Libraries/`)
 is written the same way and is the reference; `examples/self-check-rules/` is a
 worked example.
 
@@ -571,6 +638,82 @@ sysml -e "x" -e "y" file.sysml
 # Multiple files
 sysml -e "result" file1.sysml file2.sysml
 ```
+
+## Evaluating every value
+
+`-eval-all` evaluates every attribute value the loaded model states, with no list of
+expressions to maintain: it reads each *context* — a structure definition (part, item, port,
+connection, interface, allocation, occurrence, and the KerML struct, class and association), and each
+part, item or attribute usage a package declares — and under it every attribute that states a value
+(`=`, `:=` or `default`), its own or inherited, through the parts the context composes.
+
+```sysml
+package Gearing {
+    private import ScalarValues::*;
+    part def Stage {
+        attribute teethIn : Integer;
+        attribute teethOut : Integer;
+        attribute ratio : Real = teethOut / teethIn;
+    }
+    part def Reduction :> Stage { :>> teethIn = 10; :>> teethOut = 25; }
+    part def Axle {
+        part stage : Stage { :>> teethIn = 12; :>> teethOut = 30; }
+        attribute overall : Real = stage.ratio * 2;
+    }
+}
+```
+
+```bash
+$ sysml -eval-all gearing.sysml
+✓ package Gearing
+✓ Gearing::Stage
+  Gearing::Stage::ratio = <undetermined>: teethOut has no value in the model
+✓ Gearing::Reduction
+  Gearing::Reduction::teethIn = 10
+  Gearing::Reduction::teethOut = 25
+  Gearing::Reduction::ratio = 2.5
+✓ Gearing::Axle
+  Gearing::Axle::stage.teethIn = 12
+  Gearing::Axle::stage.teethOut = 30
+  Gearing::Axle::stage.ratio = 2.5
+  Gearing::Axle::overall = 5.0
+```
+
+A formula is evaluated where it is held, with the redefinitions that context states, as
+instantiating the context would evaluate it: `Stage::ratio = teethOut / teethIn` has no value on
+`Stage`, which binds neither input, and is `2.5` under `Reduction`, which redefines both, and under
+the `stage` part of `Axle`, which binds them in place. Each value is named by the expression that
+reads it — `::` for a member of a definition, `.` below that and below a usage — and `-e` with that
+expression answers the same value. A redefinition written as a chain (`:>> axle.wheel.diameter = 3;`)
+gives the feature it reaches a value in the context declaring it, and is read there. An attribute of a
+structured type is read through, attribute by attribute (`Holder::v.x`), and so is a part or
+attribute bound to objects, across all of them (`part w : Wheel = spare;` reads `Car::w.d`). A part holding several objects reads as the sequence of their
+values; when they do not all hold the same features, each feature is read once, across the objects
+that hold it (`part w : Wheel[2] = (new Wheel(), new Geared());` reads `Car::w.d` from both and
+`Car::w.ratio` from the `Geared` one), which `-e` — a chain reading every object — refuses with `Wheel has no member ratio`. Behaviors (actions, states, calculations, constraints, requirements, cases) are not
+contexts: their features hold values only while they run, which `-calc`, `-action` and the other
+checks do. Library declarations are not read, nor is a variation no variant is selected for
+or a referential (`ref`) feature, which hold no object of their own to read.
+
+The three outcomes are kept apart:
+
+| Outcome | Report | Exit |
+|---------|--------|------|
+| The value evaluates | `name = value` under its context | `0` |
+| An input is bound by nothing in this context — an abstract or general definition read on its own | `name = <undetermined>: <input> has no value in the model` under its context | `0` |
+| The value cannot be evaluated — a division by zero, quantities that cannot be combined, a cyclic dependency, a calculation that fails | `? name could not be evaluated` with the error, on stderr | `2` |
+
+A model that does not analyse cleanly — an unresolved reference, a type error — is refused before
+any value is read, as for every check, with exit 2. `-eval-all=<name>` reads one definition or usage,
+or the contexts a package declares; a name that resolves to nothing, or to an element stating no
+value, exits 2. With `-json` each context is one entry of `checks` whose `values` list the names and
+values, and each value that could not be evaluated is an entry of status `unresolved`. The sweep
+creates no object the run keeps: a definition is read through an object made for the read and
+discarded after it. Each context is read as one run within the evaluation step budget
+(`OPENSYSML_MAX_STEPS`): a structure too large to read within it ends that context with the
+budget's error, exit 2, and the sweep goes on to the next. A definition no object can be made of —
+a behavior it performs fails as it starts — is reported the same way, and `-e` on one of its members
+evaluates the member's own declaration.
 
 ## Rendering a run
 
@@ -835,7 +978,7 @@ The forms a kind can be written in:
 | `dot` | `tree`, `interconnection`, `state`, `action`, `case`, `mixed`, `requirement`, `definition`, `package` | Graphviz DOT, an alternative to Mermaid for Graphviz toolchains and layouts of large graphs |
 | `plantuml` | `tree`, `interconnection`, `state`, `action`, `case`, `mixed`, `sequence`, `requirement`, `definition`, `package` | PlantUML in the Pilot visualizer's B&W style, for PlantUML toolchains; an alternative form with a sequence grammar |
 | `d2` | `tree`, `interconnection`, `state`, `action`, `sequence`, `requirement`, `definition`, `package` | [D2](https://d2lang.com) in the same look, for D2 toolchains; nested containers, pseudostate glyphs and D2's sequence diagram |
-| `drawio` | `tree`, `interconnection`, `state`, `action`, `case`, `mixed`, `requirement`, `definition`, `package` | An uncompressed [diagrams.net](https://www.diagrams.net) (draw.io) file for draw.io desktop, the web editor and the VS Code draw.io extension; stated positions and routes kept, unplaced views on a grid for draw.io's layout |
+| `drawio` | `tree`, `interconnection`, `state`, `action`, `case`, `mixed`, `requirement`, `definition`, `package` | An uncompressed [diagrams.net](https://www.diagrams.net) (draw.io) file for draw.io desktop, the web editor and the VS Code draw.io extension; stated positions and routes kept, a view that states no layout laid out in layers by Graphviz's `dot` where one is found and on a grid for draw.io's layout otherwise |
 
 A node's label follows the graphical notation's header: the kind leads on its own line in
 guillemets, the element's name follows, with ` : Type` after it for a typed usage, and any note
@@ -996,10 +1139,11 @@ edges in the §8.2.3 glyphs with their labels, notes and embedded pictures, and 
 wrapped in an `<object>` carrying the element's qualified name, kind, view and declaration. Stated
 positions, routes, colours, fonts and the canvas are kept, and every edge the view leaves unrouted
 is routed before writing by libavoid, the orthogonal router the VS Code diagram panel draws with,
-so the file carries each bend; a view with no stated layout is laid on
-a grid and the file opens with a comment saying so — *Arrange › Layout* in draw.io, or
-`drawio --normalize --layout elkLayered` on draw.io desktop's command line (32 and later),
-arranges it. Every graph-shaped kind but `sequence` has the form, draw.io having no sequence
+so the file carries each bend; a view with no stated layout is laid out
+in layers by Graphviz's `dot` (`OPENSYSML_DOT`, else `PATH`), and where none is found it is laid on
+a grid and the file opens with comments saying so and why — *Arrange › Layout* in draw.io, or
+`drawio --normalize --layout '[{"layout":"elkLayered"}]'` on draw.io desktop's command line (32 and
+later), arranges it. The view frame holds the drawing, so such a layout arranges it inside the frame. Every graph-shaped kind but `sequence` has the form, draw.io having no sequence
 grammar; the notation of each element is in
 [the draw.io section](../project/view-rendering-forms.md#drawio). Producing the file runs no
 draw.io.
@@ -1066,9 +1210,11 @@ sysml Project.sysml -render-document Project::DesignDescription \
 
 `-render-ports <display>` is how much of a part's ports an interconnection or mixed rendering draws. `minimal`,
 the default, draws on each part the ports a connector, interface, flow or binding of the view
-ends at and no other — each a small square on the part's border with its name beside it, the
-connector ending at the square — so a crowded diagram shows what it connects and nothing more;
-a part none of whose ports is connected draws as a part without ports does. `full` draws every
+ends at and the ports the part usage declares itself, and no other — each a small square on the
+part's border with its name beside it (and, for a port the part usage declares, `: Type` after
+the name when `-render-show typings` shows the typings), the connector ending at the square — so a crowded diagram
+shows what it connects and what its parts declare, and nothing more; a part that declares no port
+and none of whose ports is connected draws as a part without ports does. `full` draws every
 port a part has, its own and those from its definition, labelled `name : Type` (with `~` for a
 conjugated one) when `-render-show typings` shows the typings. The display applies to the DOT, PlantUML, Mermaid and text forms alike, and to
 no kinds but interconnection and mixed renderings; a `Diagram` block of a document states its own
@@ -1160,7 +1306,11 @@ point pinned at each corner so the drawing's bounding box is the canvas, and the
 `neato -n` when none is — so `neato -n2 -Tsvg view.dot` draws the view where the model put it.
 A node the model does not position, in a view that positions others, is left undrawn with
 the edges at it — a migrated diagram shows what its source showed, and nothing lands on a
-placed box — and a `// not represented:` notice counts what was left out;
+placed box — and a `// not represented:` notice counts what was left out. `-render` and
+`-render-all` say the same on stderr, in whichever graph form is written, and name the flag that
+draws them (`note: 1 node(s) without a position, left undrawn; -render-unplaced strip draws
+them`), as they do when a positioned tree's compartment rows leave nodes undrawn, so an
+artifact missing nodes is not mistaken for the whole view;
 `-render-unplaced strip` draws those nodes instead, in rows below the canvas or the positioned
 boxes, wrapped at the drawing's width and clear of it and of one another. Either way every node
 drawn is pinned, so `neato` is never left to place one. The Mermaid and PlantUML forms draw the
@@ -1737,6 +1887,72 @@ a migrated SysML v1 model whose transitions declare `accept s3 : s3` parameters
 re-checks as clean as it loaded. See
 [Recording analysis runs](../manual/recording-analysis-runs.md).
 
+## Refactoring the model
+
+`-fix`, `-rename`, `-extract-definition` and `-inline-definition` rewrite the files named, in
+place. Only the text a change needs is touched, so comments, blank lines and indentation
+stay; `-dry-run` prints the change as a unified diff and writes nothing.
+
+```bash
+sysml model.sysml -fix                                   # apply the fixes analysis knows
+sysml model.sysml -extract-definition Vehicle::engine    # a usage becomes a definition and its usage
+sysml model.sysml -inline-definition Vehicle::Engine     # the inverse
+sysml model.sysml users.sysml -rename Vehicle::Engine=Motor
+```
+
+`-fix` applies the fix of every diagnostic that has one to apply unprompted: the fix marked
+preferred, or the only one the diagnostic has. These are the quick fixes an editor offers — a
+misspelt name with one candidate, `require <condition>;` written as `require constraint { … }`,
+the documentation stub of the `missing-doc` lint when that lint is enabled. Two fixes that touch
+the same text are not applied together; the files are analyzed again after each round, up to
+ten, until one fixes nothing, so a file that did not parse is analyzed further once it does.
+Each fix is reported on standard error as `<file>:<line>:<column>: <message>: fixed (<fix>)`.
+A `naming-convention` finding is not fixed by `-fix`, since its fix renames across files; use
+`-rename`.
+
+`-extract-definition <usage>` rewrites a usage declared by a kind keyword that has a definition
+(`part`, `item`, `attribute`, `port`, `action`, `state`, `constraint`, `requirement`, `calc`
+and the like) as a definition of that kind, in the same namespace, followed by the usage defined
+by it. The definition takes the usage's types as its generals and its body, visibility included;
+the usage keeps its name, multiplicity, subsettings, redefinitions and value:
+
+```sysml
+part engine : A [1] { attribute mass; }
+```
+
+becomes
+
+```sysml
+part def Engine :> A { attribute mass; }
+part engine : Engine [1];
+```
+
+`-inline-definition <definition>` is the inverse, for a definition that exactly one usage of its
+kind names, as its only type, and nothing else does.
+
+The refactorings of one run are applied in the order given as one edit: all are written, or
+none. The elements one run names are declared in one file; the references that follow
+a rename may be in any file given. A file that was loaded only because a file given refers to
+it is not rewritten: name it as well. Nor is a file in another format than the notation (Turtle,
+API JSON, a notebook): convert it with `-convert sysml` first. Each is refused, with the reason on standard error and exit status 2, when
+
+- a name anywhere in the files given would reach another element than it does, or none — a body
+  member that redefines a feature the usage inherits through a subsetting, a new definition name
+  that hides an imported one;
+- the declaration is not one the refactoring rewrites: a usage with no kind keyword of its own
+  (`ref x`, `perform action a`), a connector, a conjugated port type, an abstract definition;
+- the rewritten model would have an error the original had not.
+
+A usage's `doc` and metadata annotations are part of its body and move with it. The same
+operations are the editor's code actions, the prompt's `%refactor` and the `extractDefinition`
+and `inlineDefinition` operations of [`opensysml/applyModelEdit`](lsp.md).
+
+`-fix`, `-rename`, `-extract-definition` and `-inline-definition` are a feature group of the
+default build, which has every refactoring. The RE build ([`sysml_re`](wasm.md#building)),
+the browser REPL included, has none, to stay within its download budget: it refuses the four
+flags with exit 2, and its prompt has no `%refactor`. `-tags sysml_norewrite` leaves out this
+group alone.
+
 ## Importing data
 
 `-import` sets feature values from a table or JSON file — a spreadsheet export,
@@ -2075,6 +2291,58 @@ $ sysml -explain unresolved
 $ sysml -explain
 ```
 
+## The language reference
+
+Three flags answer about the SysML v2 / KerML release itself rather than about a model, so a
+run that gives one loads no file and a file argument is a usage error. They are the
+`reference_releases`, `reference_lookup` and `reference_search` tools of
+[`sysml-mcp`](sysml-mcp.md#runtime), for an environment that cannot run an MCP server, and read
+the same release data.
+
+```bash
+$ sysml -reference-releases
+release 2026-10 (metamodel 20250201, commit 82d26f18a72569263f1971e1156c0f5f100e0b05, bundled) of https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation
+other releases: off; set OPENSYSML_REFERENCE_REMOTE=1 in the environment to fetch one by its tag
+
+$ sysml -reference-lookup PartUsage              # a metaclass, its own and inherited properties
+$ sysml -reference-lookup Feature::direction     # one property
+$ sysml -reference-lookup FeatureDirectionKind   # an enumeration and its literals
+$ sysml -reference-lookup ScalarValues::Real     # a library declaration: file, line, text
+$ sysml -reference-search Parts::Part -reference-limit 2
+```
+
+A metaclass may be qualified by the reflective package that holds it (`SysML::PartUsage`,
+`KerML::Feature`) and a library declaration by its short name. Every answer opens with the
+release it was read from and links each source at that release's tag in the
+[pilot implementation repository](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation).
+`-reference-search` writes at most `-reference-limit` hits (50 by default, 500 at most) and says
+how many matched when it wrote fewer. `-reference-form json` writes the answer as one JSON
+document instead, with the fields of the MCP tool's structured answer.
+
+The bundled release is read from the binary with no network. `-reference-release <tag>` names
+another (`2025-12`), which is answered only where `OPENSYSML_REFERENCE_REMOTE=1` is set: the
+tag's archive is then downloaded once from GitHub (`codeload.github.com`) and cached under the
+user cache directory (`sysml-ls/reference/<tag>`), as [the MCP tools](sysml-mcp.md#runtime)
+describe. Unset, a release other than the bundled one is refused, and the message names the
+variable. Models are analyzed against the bundled release whatever is fetched.
+
+A reference question is refused beside `-help`, `-man` and `-check-trace` as beside any other
+work: nothing is written to stdout, and the run exits 2.
+
+The reference flags are a feature group of the default build. The RE build
+([`sysml_re`](wasm.md#building)), the browser REPL included, leaves them and the bundled
+reference out to stay within its download budget, and refuses them with exit 2;
+`-tags sysml_noreference` leaves out this group alone.
+
+A name the release does not hold, a release that is unavailable or could not be fetched, a
+malformed question (two of the three flags at once, `-reference-limit` without
+`-reference-search`, an unknown form), a file argument and any flag that is no part of a
+reference question (`-version`, `-metamodel-table`, `-o`: a reference question is asked alone)
+are all exit 2 with the reason on stderr and nothing on stdout. An answer that could not be
+written to stdout is exit 2 as well.
+The flags that measure a run (`-memstats`, `-cpuprofile`, `-memprofile`) ask for no other
+work, so they may accompany a reference question.
+
 ## Analysis engines
 
 Every check is a question put to an analysis engine, and every verdict line is followed by its
@@ -2219,7 +2487,7 @@ did not resolve — carries neither key.
   "plan": {"engine": "auto", "standing": "violated (witnessed: 1 run under reverse)",
            "steps": [{"engine": "run", "status": "answered"}]},
   "results": [{"engine": "run", "claim": "violated", "strength": "witnessed",
-               "bounds": [{"name": "steps", "limit": 10000000, "reached": false},
+               "bounds": [{"name": "steps", "limit": 650000, "reached": false},
                           {"name": "elements", "limit": 1000000, "reached": false}],
                "witness": {"schedule": "reverse", "choices": []},
                "reason": "constraint Overweight: assertion evaluated to false: 250.0 <= 200.0",
@@ -2397,6 +2665,27 @@ variation as its constructors. A declared type the encoding cannot narrow to a d
 covered* naming the feature and the type before the solver is asked, never left as a silent
 unconstrained variable. The design is in [SMT model
 checking](../internals/design/smt-model-checking.md).
+
+A property reads a feature as the run holds it at each state: the action's own attribute
+first, then the performing object's, then the declaration. A constraint an action asserts of
+itself — `assert constraint small { n < 3 }` in the action's body — must hold at all times
+(SysML v2 7.20.3, 8.4.16.3), so `run`, `check` and `smt` each evaluate it at every state of the
+action's performance without `-check-property`, and the standing names it (`checking assert
+constraint small`); a state where it is false fails a plain run and is a violation of a check,
+one where it cannot be evaluated is neither. The same holds of an action declared in another's
+body, over its own performance, of a single step of a paused action, and of a state
+definition, which is an action definition: its asserted constraint is evaluated at every state
+of the machine. Two behaviors checked together that assert a constraint of one name have each
+named by its behavior (`assert constraint small of Proof::Kept`). Asked with no property of an action that asserts
+none, `smt` proves only that no schedule deadlocks or fails, and says so:
+
+```bash
+$ sysml -engine smt -action Gate::open gate.sysml
+✓ package Gate
+✓ Action Gate::open: no deadlock or failure (no property named)
+  inputs: n = 1, limit = 5
+  standing: no deadlock or failure (proved over schedules: inputs as written)
+```
 
 ```bash
 $ sysml -engine smt -action Gate::open -check-property Gate::open::positive gate.sysml
@@ -2586,6 +2875,8 @@ carries its normative id: the named ones the pilot implementation's library XMI 
 ids `tests/identity` is gated over), the derived ones — memberships, parameters, expressions —
 name-based uuids under them, as `-id uuid` spells them; `-id qualified` asks for the
 qualified-name spelling instead. No model file, `-from`, `-import` or check joins the run.
+`-include-implied` includes the library's implied relationships and writes their record beside a
+`-o` file, as for a model.
 
 ```bash
 sysml -stdlib -convert api-json -o stdlib.json                   # the library as one element set
@@ -2694,6 +2985,7 @@ the one place it is written down; [the guide](../guide/) links here.
 | `1` | The model answered false: a constraint, requirement or satisfaction assertion the model decided did not hold. Only a verdict reports this status. |
 | `2` | What was asked for could not be done, so the model answered nothing: a file that could not be read, a model that did not analyse cleanly, an object whose feature values did not materialize, an unresolved name, a check that could not be made (including a condition that is `<undetermined>`: it is reported as `no value`, naming the feature the model leaves open, never as a verdict), an exploration that hit its budget before every linearization was tried, a conversion that could not be written because the RDF graph cannot rebuild a source construct, a misused flag or an invalid `OPENSYSML_MAX_*` value. |
 | `3` | Part of what was asked for was done: a `-render-documents` set in which at least one document could not be rendered. Every document that rendered was written, a page stating the error was written in place of each one that did not, and each failure was reported on stderr with the document's qualified name. Only a set of independent outputs reports this status. |
+| `130`, `143` | SIGINT or SIGTERM ended the run, at a prompt too. The command under way is stopped first and the [external engines](external-engines.md) it started are ended with their children. A command that has not ended 5 seconds after the signal is left: every engine still running is ended with its children, one being probed by `-engines -probe` included, and the run exits. On Windows a console close, a logoff or a shutdown arrives as SIGTERM and waits 2 seconds instead, since Windows ends the process 5 seconds after any of them. A second signal exits at once and leaves those processes running. |
 
 ```bash
 $ printf '%s\n' 'constraint MassBudget { 1 > 2 }' > model.sysml
@@ -2708,7 +3000,7 @@ sysml: -debug and -quiet are mutually exclusive
 2
 
 $ OPENSYSML_MAX_STEPS=abc sysml -e "1+1"; echo $?
-sysml: OPENSYSML_MAX_STEPS="abc" is not an integer: set it to a positive number of evaluation steps (default 10000000)
+sysml: OPENSYSML_MAX_STEPS="abc" is not an integer: set it to a positive number of evaluation steps (default 650000)
 2
 
 $ sysml legacy.xmi -convert ttl; echo $?

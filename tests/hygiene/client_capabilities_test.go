@@ -44,6 +44,12 @@ func reExportedConstant(source, _, ident string) bool {
 	return regexp.MustCompile(`=\s*sysmlgrpc\.Capability` + ident + `\b`).MatchString(source)
 }
 
+// stringConstant matches a `const string X = "name";` declaration, so a name the
+// module's documentation quotes is not taken for a declaration.
+func stringConstant(source, name, _ string) bool {
+	return regexp.MustCompile(`\bconst\s+string\s+\w+\s*=\s*"` + regexp.QuoteMeta(name) + `"\s*;`).MatchString(source)
+}
+
 var capabilityClients = []capabilityClient{
 	{"Python", "client/python/opensysml/capabilities.py", quotedLiteral, ""},
 	{"Go", "client/opensysml/types.go", reExportedConstant, "client/opensysml"},
@@ -52,6 +58,7 @@ var capabilityClients = []capabilityClient{
 	{"Rust", "client/rust/opensysml/src/capabilities.rs", quotedLiteral, ""},
 	{"Julia", "client/julia/OpenSysML/src/capabilities.jl", quotedLiteral, ""},
 	{"MATLAB", "client/matlab/+opensysml/capabilities.m", singleQuotedLiteral, ""},
+	{".NET", "client/dotnet/src/OpenMBEE.OpenSysML/Capabilities.cs", stringConstant, ""},
 }
 
 // capabilityConstPattern reads a service capability declaration,
@@ -139,6 +146,7 @@ func TestClientCapabilityChecklist(t *testing.T) {
 // nothing to gate, the read of the generated message that decodes it and thereby binds it.
 var capabilityDecodes = map[string]*regexp.Regexp{
 	"CoordinateFrameValues":    regexp.MustCompile(`\*pb\.Value_CoordinateFrame\b`),
+	"RenderNodeShape":          regexp.MustCompile(`Shape:\s*node\.Shape\b`),
 	"ConvertLibraryReferences": regexp.MustCompile(`\bresp\.LibraryReferences\b`),
 	"DiagnosticCodes":          regexp.MustCompile(`\bdiag\.Code\b`),
 	"EnumValues":               regexp.MustCompile(`\*pb\.Value_EnumLiteral\b`),
@@ -146,6 +154,7 @@ var capabilityDecodes = map[string]*regexp.Regexp{
 	"SymbolAnnotatingMetadata": regexp.MustCompile(`\bsym\.AnnotatingMetadataIds\b`),
 	"SymbolAttributes":         regexp.MustCompile(`\bsym\.Attributes\b`),
 	"TypeFacts":                regexp.MustCompile(`\bsym\.TypeInfo\b`),
+	"SymbolWrittenFacts":       regexp.MustCompile(`\bsym\.OwnerId\b`),
 	"VerdictNotes":             regexp.MustCompile(`\bverdict\.Notes\b`),
 	"UndeterminedValue":        regexp.MustCompile(`\*pb\.Value_Undetermined\b`),
 	"UnsetValue":               regexp.MustCompile(`\*pb\.Value_Unset\b`),

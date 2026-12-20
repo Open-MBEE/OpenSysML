@@ -39,7 +39,7 @@ package LayoutPorts {
 		connection feed connect supply.outlet to instrument.inlet;
 	}
 
-	// Declared ports, drawn as members of their parts: the supply's over its right border, the
+	// Declared ports, pins of their parts: the supply's over its right border, the
 	// instrument's over its left border, and the sensor's inside the sensor near its bottom.
 	view declared {
 		expose Bench::supply;
@@ -53,6 +53,16 @@ package LayoutPorts {
 		metadata Layout about Bench::instrument::sensor { x = 450; y = 80; width = 200; height = 100; }
 		metadata Layout about Bench::instrument::sensor::probe { x = 500; y = 150; width = 130; height = 36; }
 		metadata Route about Bench::feed { points = (305, 78, 335, 60); }
+	}
+
+	// Declared ports alone placed, their parts taking their places round them.
+	view portsAlone {
+		expose Bench::supply;
+		expose Bench::instrument;
+		expose Bench::feed;
+		render asInterconnectionDiagram;
+		metadata Layout about Bench::supply::outlet { x = 175; y = 60; width = 130; height = 36; }
+		metadata Layout about Bench::instrument::inlet { x = 335; y = 42; width = 130; height = 36; }
 	}
 
 	// A definition's port in a tree rendering, drawn over the definition's right border; the

@@ -34,7 +34,7 @@ func TestSatisfyReportsNothingCheckedAsUndecided(t *testing.T) {
 	s := NewSession()
 	s.Submit("part def A;")
 
-	wants(t, run(t, s, "%satisfy"), "error: no satisfaction assertion in the session")
+	wants(t, run(t, s, "%satisfy"), "error: no satisfaction assertion in the session (an assert constraint is checked by %validate <usage>, -validate=<usage> on the command line)")
 	for _, v := range s.CheckSatisfy("") {
 		if v.Status != VerdictUnresolved {
 			t.Errorf("status = %v, want unresolved", v.Status)

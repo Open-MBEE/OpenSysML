@@ -1,0 +1,9 @@
+{
+	"type": "instance",
+	"libraries": true,
+	"instantiate": "test::h",
+	"slots": {
+		"sa": {"type": "Integer", "value": 6},
+		"sb": {"type": "Integer", "value": 0}
+	}
+}

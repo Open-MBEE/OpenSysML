@@ -91,9 +91,11 @@ type portView struct {
 	tree bool
 	// sequence reports a sequence rendering, whose ports are the ones on a
 	// lifeline's border that a message ends at.
-	sequence  bool
-	mixed     bool
-	minimal   bool
+	sequence bool
+	mixed    bool
+	minimal  bool
+	// typings reports a rendering that shows typings.
+	typings   bool
 	connected map[string]bool
 }
 
@@ -106,7 +108,8 @@ func (r *Rendering) portView(display Ports) portView { return r.portViewOver(dis
 // no pin stands for a connector the form leaves out.
 func (r *Rendering) portViewOver(display Ports, edges []Edge) portView {
 	v := portView{interconnection: r.Kind == KindInterconnection || r.Kind == KindMixed, action: r.Kind == KindAction,
-		tree: r.Kind == KindTree, sequence: r.Kind == KindSequence, mixed: r.Kind == KindMixed, minimal: display != PortsFull && r.Kind.SupportsPorts()}
+		tree: r.Kind == KindTree, sequence: r.Kind == KindSequence, mixed: r.Kind == KindMixed, minimal: display != PortsFull && r.Kind.SupportsPorts(),
+		typings: r.Shown.Has(ElementTypings)}
 	if !v.minimal {
 		return v
 	}
@@ -130,7 +133,7 @@ func (v portView) of(node *Node) []Port {
 	var drawn []Port
 	for _, port := range node.Ports {
 		// Action pins are parameters, not connector ends: minimal mixed views keep them.
-		if port.Exposed || v.connected[port.ID] || v.mixed && port.Direction != PortUndirected {
+		if port.Exposed || port.Kind != "" || v.connected[port.ID] || v.mixed && port.Direction != PortUndirected {
 			drawn = append(drawn, port)
 		}
 	}
@@ -141,10 +144,11 @@ func (v portView) interconnectionPort(port Port) bool {
 	return v.interconnection && (!v.mixed || port.Direction == PortUndirected)
 }
 
-// pinLabel is the text a drawn pin is named by: `name : Type` under full and
-// the name alone under minimal.
+// pinLabel is the text a drawn pin is named by: `name : Type` under full, and under
+// minimal for a port its node declares where the rendering shows typings, as the port
+// drawn as a node of its own is named; the name alone otherwise.
 func (v portView) pinLabel(port Port) string {
-	if !v.minimal || port.NameSynthesized {
+	if !v.minimal || port.NameSynthesized || v.typings && port.Kind != "" {
 		return port.label()
 	}
 	return port.displayName()

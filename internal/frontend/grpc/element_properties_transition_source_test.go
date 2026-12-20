@@ -8,6 +8,7 @@ import (
 // A target transition written without a source leaves the closest previous state usage (SysML 7.18.3),
 // and its succession ends there and at the target (deriveTransitionUsageTarget), trigger or not.
 func TestGetElementPropertiesEndsATriggeredTargetTransition(t *testing.T) {
+	t.Parallel()
 	r := parseForElementProperties(t, `package Q {
 		attribute def Sig;
 		state def SD {

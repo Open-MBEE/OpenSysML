@@ -13,8 +13,11 @@ import {
   connect,
   save,
 } from "../src/node/index.js";
-import { CAPABILITY_PARSE_SOURCES_AFFECTED } from "../src/core/capabilities.js";
-import { ALL_CAPABILITIES, fakeConnection } from "./support/fake.js";
+import {
+  CAPABILITY_PARSE_SOURCES_AFFECTED,
+  CAPABILITY_PARSE_SOURCES_KEEP,
+} from "../src/core/capabilities.js";
+import { ALL_CAPABILITIES, capabilitiesWithout, fakeConnection } from "./support/fake.js";
 import { useServiceBinary } from "./support/service.js";
 
 before(() => {
@@ -95,6 +98,8 @@ function recordingParseSources(): {
           specializations: [],
           members: [],
           annotatingMetadataIds: [],
+          properties: [],
+          allSupertypes: [],
         })),
         diagnostics: [],
         error: "",
@@ -106,7 +111,7 @@ function recordingParseSources(): {
 
 test("baseModelHash reaches the wire and the affected documents come back", async () => {
   const { requests, answer } = recordingParseSources();
-  await using connection = await fakeConnection([...ALL_CAPABILITIES, CAPABILITY_PARSE_SOURCES_AFFECTED], answer);
+  await using connection = await fakeConnection(ALL_CAPABILITIES, answer);
   const related = await connection.parseSources([["lib", LIBRARY], ["top", TOP]], { baseModelHash: "base-hash" });
   const fresh = await connection.parseSources([["lib", LIBRARY], ["top", TOP]]);
   assert.deepEqual(
@@ -117,9 +122,36 @@ test("baseModelHash reaches the wire and the affected documents come back", asyn
   assert.deepEqual(fresh.affected, []);
 });
 
-test("baseModelHash is refused before the call when parse_sources_affected is absent", async () => {
+test("a stated keep reaches the wire as stated and an omitted one does not", async () => {
   const { requests, answer } = recordingParseSources();
   await using connection = await fakeConnection(ALL_CAPABILITIES, answer);
+  await connection.parseSources([["a", "package A;"]], { keep: false });
+  await connection.parseSources([["a", "package A;"]], { keep: true });
+  await connection.parseSources([["a", "package A;"]]);
+  assert.deepEqual(
+    requests.map((request) => request.keep),
+    [false, true, undefined],
+  );
+});
+
+test("a stated keep is refused before the call when parse_sources_keep is absent", async () => {
+  const { requests, answer } = recordingParseSources();
+  await using connection = await fakeConnection(capabilitiesWithout(CAPABILITY_PARSE_SOURCES_KEEP), answer);
+  for (const keep of [false, true]) {
+    await assert.rejects(
+      connection.parseSources([["a", "package A;"]], { keep }),
+      (error: unknown) =>
+        error instanceof MissingCapabilityError && error.capability === CAPABILITY_PARSE_SOURCES_KEEP,
+    );
+  }
+  assert.equal(requests.length, 0, "the request was sent to a service that cannot read the field");
+  await connection.parseSources([["a", "package A;"]]);
+  assert.equal(requests.length, 1, "an omitted keep must stay an ordinary parse");
+});
+
+test("baseModelHash is refused before the call when parse_sources_affected is absent", async () => {
+  const { requests, answer } = recordingParseSources();
+  await using connection = await fakeConnection(capabilitiesWithout(CAPABILITY_PARSE_SOURCES_AFFECTED), answer);
   await assert.rejects(
     connection.parseSources([["lib", LIBRARY]], { baseModelHash: "base-hash" }),
     (error: unknown) =>

@@ -1,0 +1,25 @@
+{
+	"libraries": true,
+	"type": "state",
+	"evaluate": "test::Base::machine",
+	"performers": [
+		{
+			"object": "test::redefining",
+			"finalState": "finished",
+			"slots": {
+				"entered": {"type": "String", "value": "redefined"},
+				"doing": {"type": "String", "value": "redefined"},
+				"exited": {"type": "String", "value": "redefined"}
+			}
+		},
+		{
+			"object": "test::inheriting",
+			"finalState": "finished",
+			"slots": {
+				"entered": {"type": "String", "value": "base"},
+				"doing": {"type": "String", "value": "base"},
+				"exited": {"type": "String", "value": "base"}
+			}
+		}
+	]
+}

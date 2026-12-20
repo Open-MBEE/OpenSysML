@@ -7,8 +7,10 @@ import (
 	"sort"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/edit"
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -55,10 +57,16 @@ func (e *StaleError) Error() string {
 // among the result's documents, rewritten or not, at the version it was read
 // at, so that the client can pin the edit to it. The returned version is the
 // named document's. An unknown document reports ok false; a refused edit is an
-// *edit.Error and rewrites nothing.
+// *edit.Error and rewrites nothing. A document held as its record is hydrated
+// first, as for any question over the trees of them all.
 func (w *Workspace) ApplyEdit(name string, ops []edit.Operation, read []*Document) (result *EditResult, version int, ok bool, err error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	return w.applyEditLocked(name, ops, read)
+}
+
+// applyEditLocked is ApplyEdit for a caller that holds the write lock.
+func (w *Workspace) applyEditLocked(name string, ops []edit.Operation, read []*Document) (result *EditResult, version int, ok bool, err error) {
 	doc := w.docs[name]
 	if doc == nil {
 		return nil, 0, false, nil
@@ -68,6 +76,9 @@ func (w *Workspace) ApplyEdit(name string, ops []edit.Operation, read []*Documen
 			return nil, doc.Version, true, &StaleError{Name: snapshot.Name}
 		}
 	}
+	// The edit reads the tree of every workspace document, which a record lacks.
+	w.hydrateAllLocked()
+	doc = w.docs[name]
 	ei := w.editIndexLocked(name)
 	m := edit.Model{
 		Source:     editSource(doc.sf),
@@ -78,6 +89,7 @@ func (w *Workspace) ApplyEdit(name string, ops []edit.Operation, read []*Documen
 		NewIndex:   ei.build,
 		Indexed:    ei.indexed,
 		Analysis:   w.analysis,
+		Text:       w.sourceText(),
 		Other:      w.otherDocumentLocked(name),
 		Documents:  w.otherDocumentNamesLocked(name),
 	}
@@ -255,4 +267,36 @@ func editSource(sf *source.SourceFile) *source.SourceFile {
 		return sf
 	}
 	return source.NewWithKind(sf.Name(), sf.Bytes(), source.KindSysML)
+}
+
+// DeclaringDocument names the workspace document declaring the element an operation's
+// target names; an *edit.Error says why none or several do, or that a library does.
+func (w *Workspace) DeclaringDocument(target string) (string, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	// An edit reads the trees, so a declaration held as its record is hydrated as ApplyEdit would.
+	w.hydrateAllLocked()
+	name, err := edit.DeclaredIn(w.index, target)
+	if err != nil {
+		return "", err
+	}
+	if w.docs[name] == nil {
+		return "", &edit.Error{Failure: edit.FailureUnknownTarget,
+			Message: fmt.Sprintf("%q is declared in a library, not in a document of this model", target)}
+	}
+	return name, nil
+}
+
+// Fixes plans the fixes of the named document's diagnostics that apply unprompted and
+// together (diag.Resolutions), changing nothing; an unknown document reports ok false.
+func (w *Workspace) Fixes(name string) (fixed DocumentEdit, resolved []diag.Resolution, ok bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	doc := w.docs[name]
+	if doc == nil {
+		return DocumentEdit{}, nil, false
+	}
+	diags := passes.WithoutLints(w.diagnosticsLocked(name, doc), w.disabledLints, w.enabledLints)
+	resolved = diag.Resolutions(doc.Content, diags)
+	return w.documentEditLocked(doc, diag.Resolve(doc.Content, resolved), nil), resolved, true
 }

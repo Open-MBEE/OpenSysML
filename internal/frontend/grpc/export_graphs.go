@@ -33,14 +33,29 @@ func (s *Service) ExportGraphs(ctx context.Context, req *pb.ExportGraphsRequest)
 
 	worker, release := cached.worker()
 	defer release()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	graphs, err := modelform.GraphsOf(worker.Model, subject)
+	// A caller gone during the lowering gets no answer, and nothing is serialized for it.
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		if errors.Is(err, modelform.ErrGraphsSubject) {
+			if req.Subject == modelform.GraphsSubjectName(subject) {
+				return nil, statusError(connect.CodeInvalidArgument, err.Error())
+			}
+			// The refusal spells the subject otherwise than the request did (a
+			// positional id, an inherited member), so the request's spelling leads.
 			return nil, statusErrorf(connect.CodeInvalidArgument, "%s: %s", req.Subject, err)
 		}
 		return nil, statusErrorf(connect.CodeFailedPrecondition, "%s: %s", req.Subject, err)
 	}
 	raw, err := modelform.MarshalGraphs(graphs)
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		return nil, statusError(connect.CodeInternal, err.Error())
 	}

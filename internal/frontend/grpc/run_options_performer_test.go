@@ -62,6 +62,7 @@ func executeActionOn(t *testing.T, srv *Service, hash, action, performer string,
 // proceeds, not which performance runs, so the object is written once and the
 // outputs and performer attributes are the same in both modes.
 func TestExecuteActionAdvanceRunsThePerformersPerformance(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, performerAdvanceModel)
 	for _, action := range []string{"P::Robot::run", "P::Run"} {
@@ -96,6 +97,7 @@ func TestExecuteActionAdvanceRunsThePerformersPerformance(t *testing.T) {
 // its declaration binds its arguments; so is an object performing the
 // definition under two usages, which names no one performance.
 func TestExecuteActionAdvanceRefusesPerformedInputsAndAmbiguityAlike(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, performerAdvanceModel)
 	conflicting := map[string]*pb.Value{"n": {Kind: &pb.Value_IntValue{IntValue: 3}}}
@@ -114,6 +116,7 @@ func TestExecuteActionAdvanceRefusesPerformedInputsAndAmbiguityAlike(t *testing.
 // An explored run bounded by advance runs the performer's performance too: every
 // outcome carries the robot written once.
 func TestExecuteActionExploreAdvanceRunsThePerformersPerformance(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, performerAdvanceModel)
 	resp, err := srv.ExecuteAction(context.Background(), &pb.ExecuteActionRequest{
@@ -130,6 +133,7 @@ func TestExecuteActionExploreAdvanceRunsThePerformersPerformance(t *testing.T) {
 // A machine run on the object exhibiting it runs that exhibited machine whether
 // or not the run is bounded by advance: the transition due fires once.
 func TestExecuteStateAdvanceRunsTheExhibitedMachine(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, performerAdvanceModel)
 	for label, advance := range map[string]*float64{"to quiescence": nil, "advance 3": f64(3), "advance 10": f64(10)} {
@@ -167,6 +171,7 @@ package H {
 // A performed action a succession order still holds back is refused with the
 // order's violation in both modes, rather than performed anew beside the held one.
 func TestExecuteActionOnAPerformerHoldingItBySuccessionIsRefusedAlike(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustParse(t, srv, heldActionModel)
 	for label, advance := range map[string]*float64{"to completion": nil, "advance 2": f64(2), "advance 10": f64(10)} {

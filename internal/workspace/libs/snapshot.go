@@ -2,33 +2,31 @@ package libs
 
 import (
 	"bytes"
+	"compress/gzip"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"hash/crc32"
+	"io"
 	"runtime/debug"
 	"sync"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/pack"
 )
 
 //go:generate go run -C ../../../tools ./gen/snapshot
 
-// stdlibSnapshot is the snapshot of the bundled library this binary embeds:
-// the library parsed, indexed, expanded and frozen, so that a process starts
-// by decoding it instead of repeating that work. `make stdlib-snapshot` (`go
-// generate ./internal/workspace/libs`) derives stdlib.snapshot from the files
-// under stdlib/ and writes snapshot_embedded.go, whose init embeds it here;
-// both are gitignored. A tree without them — what `go install` compiles from
-// the module proxy — leaves it nil and loads the files instead.
+// stdlibSnapshot is the frozen index of the bundled library that `make stdlib-snapshot` generates and embeds, plain
+// natively and gzipped on WebAssembly; a tree without the gitignored files leaves it nil and loads the library files.
 var stdlibSnapshot []byte
 
 // snapshotMagic opens every snapshot, and snapshotFormatVersion changes
 // whenever the stream layout does, so a stale blob is refused, not misread.
 const (
 	snapshotMagic         = "OpenSysML library snapshot\n"
-	snapshotFormatVersion = 33
+	snapshotFormatVersion = 40
 )
 
 // snapshotCRC checksums the index stream, so a damaged byte that still parses
@@ -48,11 +46,10 @@ var ErrNoSnapshot = errors.New("libs: no library snapshot embedded")
 // result is a function of the files alone: the same files give the same bytes.
 func BuildSnapshot(src Source) ([]byte, error) {
 	loader := NewLoader(src, nil)
-	idx := symbols.NewIndex()
-	if err := loader.LoadAll(idx); err != nil {
+	idx, err := frozenNamed(loader, src)
+	if err != nil {
 		return nil, err
 	}
-	idx.Freeze()
 
 	w := pack.NewWriter()
 	if err := idx.WriteSnapshot(w); err != nil {
@@ -65,6 +62,22 @@ func BuildSnapshot(src Source) ([]byte, error) {
 	out = append(out, digest...)
 	out = binary.AppendUvarint(out, uint64(crc32.Checksum(stream, snapshotCRC)))
 	return append(out, stream...), nil
+}
+
+// frozenNamed loads src into a fresh index, freezes it and records the positional names of its
+// unnamed declarations, which a snapshot carries so that no process derives them again.
+func frozenNamed(loader *Loader, src Source) (*symbols.Index, error) {
+	idx := symbols.NewIndex()
+	if err := loader.LoadAll(idx); err != nil {
+		return nil, err
+	}
+	idx.Freeze()
+	positional, err := naming.LibraryPositional(idx, src.Read)
+	if err != nil {
+		return nil, err
+	}
+	idx.RecordPositional(positional)
+	return idx, nil
 }
 
 // DecodeSnapshot rebuilds the frozen index a snapshot holds, provided it was
@@ -133,10 +146,34 @@ func snapshotIndexOf(src Source) (*symbols.Index, error) {
 }
 
 // snapshotIndexFrom decodes data as the snapshot of src's files; nil data is
-// a build that embedded none.
+// a build that embedded none, and a gzip stream is the form a WebAssembly binary embeds.
 func snapshotIndexFrom(data []byte, src Source) (*symbols.Index, error) {
 	if data == nil {
 		return nil, ErrNoSnapshot
 	}
-	return DecodeSnapshot(data, NewLoader(src, nil).setDigest())
+	plain, err := plainSnapshot(data)
+	if err != nil {
+		return nil, err
+	}
+	return DecodeSnapshot(plain, NewLoader(src, nil).setDigest())
+}
+
+// plainSnapshot returns data unchanged unless it is gzip, in which case it
+// returns the decompressed stream the embedded snapshot holds.
+func plainSnapshot(data []byte) ([]byte, error) {
+	if len(data) < 2 || data[0] != 0x1f || data[1] != 0x8b {
+		return data, nil
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("libs: decompress the library snapshot: %w", err)
+	}
+	plain, err := io.ReadAll(zr)
+	if closeErr := zr.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return nil, fmt.Errorf("libs: decompress the library snapshot: %w", err)
+	}
+	return plain, nil
 }

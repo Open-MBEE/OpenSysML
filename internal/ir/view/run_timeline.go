@@ -198,7 +198,7 @@ func (r *Rendering) runTimelinePlantUML(options Options) string {
 
 func plantumlTimelineLabel(links Links, origin Origin, label string) string {
 	text := plantumlText(label)
-	url, ok := links.URL(origin)
+	url, ok := links.URL(origin, "")
 	if !ok || !safeLinkURL(url) {
 		return text
 	}

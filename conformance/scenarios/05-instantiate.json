@@ -255,6 +255,49 @@
         "status": "INVALID_ARGUMENT",
         "status_message_contains": "neither was given"
       }
+    },
+    {
+      "id": "get_instance/an_object_never_created_is_not_found",
+      "description": "GetInstance on an object id nothing materialized answers NOT_FOUND: it fetches an object Instantiate created and creates none.",
+      "rpc": "GetInstance",
+      "requires_capabilities": [
+        "instance_fetch"
+      ],
+      "expect_without_capability": {
+        "status": "UNIMPLEMENTED",
+        "status_message_contains": "instance_fetch"
+      },
+      "model": {
+        "fixture": "simple_part.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "object": {
+          "instance_id": 99
+        }
+      },
+      "expect": {
+        "status": "NOT_FOUND",
+        "status_message_contains": "no object #99"
+      }
+    },
+    {
+      "id": "get_instance/a_request_naming_no_object_is_invalid",
+      "description": "GetInstance needs the object, by instance_id or by path.",
+      "rpc": "GetInstance",
+      "requires_capabilities": [
+        "instance_fetch"
+      ],
+      "model": {
+        "fixture": "simple_part.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}"
+      },
+      "expect": {
+        "status": "INVALID_ARGUMENT",
+        "status_message_contains": "neither was given"
+      }
     }
   ]
 }

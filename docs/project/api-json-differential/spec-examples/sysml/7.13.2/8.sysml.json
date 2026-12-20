@@ -3,12 +3,12 @@
   "file": "sysml/7.13.2/8.sysml",
   "summary": {
     "oursRefused": true,
-    "pilotLibraryElements": 0,
+    "pilotLibraryElements": 8,
     "elements": {
       "matched": 0,
       "oursOnly": 0,
-      "pilotOnly": 38,
-      "pilotOnlyImplied": 0,
+      "pilotOnly": 105,
+      "pilotOnlyImplied": 34,
       "typeMismatch": 0
     },
     "properties": {

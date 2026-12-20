@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// resultView is one query answer written as a QVTS::QueryResult view and that
+// resultView is one query answer written as a QVTSView::QueryResult view and that
 // view rendered: models are loaded, query is the flag and text that runs it.
 type resultView struct {
 	name   string
@@ -182,5 +182,26 @@ func TestResultViewHeaderIsInherited(t *testing.T) {
 	want, got := header("CabinMassResult::cabinMass"), header("Kept::kept")
 	if got != want || !strings.Contains(got, "outcome: established") {
 		t.Errorf("Kept::kept states\n%s\nwant its supertype's\n%s", got, want)
+	}
+}
+
+// A workspace's own package QVTS is the only one of that name, so a query names it (#2885).
+func TestWorkspaceQVTSPackageIsNotAmbiguous(t *testing.T) {
+	root := repoRoot(t)
+	binary := buildCLI(t, root)
+	dir := t.TempDir()
+	library := filepath.Join(dir, "QVTS.sysml")
+	model := filepath.Join(dir, "Model.sysml")
+	files := map[string]string{
+		library: "package QVTS {\n\tenum def Outcome { established; pathError; modelError; }\n\tpart def Transformation;\n}\n",
+		model:   "package Model {\n\tprivate import QVTS::*;\n\tpart def T :> Transformation;\n}\n",
+	}
+	for path, text := range files {
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"QVTS", "QVTS::Outcome", "QVTS::Transformation"} {
+		runCLI(t, binary, root, 0, library, model, "-run-inline-query", `Named("`+name+`")`)
 	}
 }

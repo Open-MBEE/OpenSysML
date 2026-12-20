@@ -13,6 +13,16 @@ import (
 // checks multiplicity, range and uniqueness. A run-time failure names the site
 // as the interpreter does, by label.
 func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, error) {
+	if b.holds != nil {
+		held, err := fc.heldAs(fc.need(v), b.holds, where)
+		if err != nil {
+			return nil, err
+		}
+		if held.Type() != b.t {
+			return nil, fc.unsupported(fmt.Sprintf("a %s bound at %s, which holds %s: a compiled feature holds quantities of one unit and one kind of magnitude", held.Type(), where, b.t))
+		}
+		return held, nil
+	}
 	if x, ok, err := fc.bindUnset(v, b, where, label); ok {
 		return x, err
 	}
@@ -57,6 +67,10 @@ func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, erro
 	many, err := fc.toMany(v, b.t, where)
 	if err != nil {
 		return nil, err
+	}
+	if fc.c.sets && !b.local {
+		// A feature that holds a sequence holds a set written to it as one.
+		many = Held{X: many, As: HeldSeq}
 	}
 	if b.shaped {
 		many = Held{X: many, Many: b.m.MultiValued()}
@@ -115,7 +129,7 @@ func (fc *funcCompiler) scalarOperand(v, other Expr, op ast.OperatorKind, left b
 	case ast.OpLt, ast.OpLe, ast.OpGt, ast.OpGe:
 		return fc.pairOperand(v, other, left, fmt.Sprintf("type mismatch: operator '%s' is not defined for %%s and %%s; DataFunctions::'%s' takes one DataValue per operand", op, op), false, ""), nil
 	case ast.OpAnd, ast.OpConditionalAnd, ast.OpOr, ast.OpConditionalOr, ast.OpXor, ast.OpImplies:
-		return ToOne{X: v, Fail: fmt.Sprintf("type mismatch: %s operand of '%s' must be Boolean, got %%s", side, op), Bare: true}, nil
+		return ToOne{X: v, Fail: fmt.Sprintf("type mismatch: %s operand of '%s' must be Boolean, got %%s", side, op)}, nil
 	}
 	return fc.pairOperand(v, other, left, fmt.Sprintf("type mismatch: operator '%s' is not defined for %%s and %%s", op), false, ""), nil
 }
@@ -189,6 +203,9 @@ func (fc *funcCompiler) compileSequence(n *ast.SequenceExpr) (Expr, error) {
 		if v.Type().MayUnset() {
 			return nil, fc.unsetUnsupported("an element of a sequence")
 		}
+		if v.Type().IsTensor() {
+			return nil, fc.unsupported("a tensor quantity as an element of a sequence: a compiled tensor is the sequence of its components")
+		}
 		if t := v.Type(); t != TypeNull {
 			if elem != TypeInvalid && elem.IsFn() && t.IsFn() {
 				elem = fc.c.fnUnion(elem, t.Elem())
@@ -211,7 +228,10 @@ func (fc *funcCompiler) compileSequence(n *ast.SequenceExpr) (Expr, error) {
 	}
 	for i, v := range elems {
 		switch vt := v.Type(); {
-		case vt == TypeNull || vt.Elem() == elem:
+		case vt == TypeNull:
+			// A null element holds nothing; it takes the type of the sequence it is written in.
+			elems[i] = fc.retype(v, elem.Seq())
+		case vt.Elem() == elem:
 		case elem.IsFn() && vt.Many():
 			elems[i] = FnWiden{X: v, T: elem.Seq()}
 		case elem.IsFn():
@@ -226,11 +246,18 @@ func (fc *funcCompiler) compileSequence(n *ast.SequenceExpr) (Expr, error) {
 // compileIndex is `x#(i)`, one-based; `x[i]` is a quantity, not an index.
 func (fc *funcCompiler) compileIndex(n *ast.IndexExpr) (Expr, error) {
 	if n.Bracket {
-		return nil, fc.unsupported("a quantity expression `x[unit]`")
+		return fc.compileQuantity(n)
 	}
 	x, err := fc.compileExpr(n.Operand)
 	if err != nil {
 		return nil, err
+	}
+	if x.Type().IsTensor() {
+		return fc.tensorComponent(n, x)
+	}
+	if t := x.Type(); t.Scalar() && t.IsRec() && t.Rec.elements >= 0 && fc.c.orderedCollection(t.Rec.sym) {
+		// `col#(i)` over an OrderedCollection addresses its elements (CollectionFunctions::'#').
+		x = fc.collectionElementsOf(x)
 	}
 	seq, err := fc.toMany(x, x.Type().Seq(), "the operand of '#'")
 	if err != nil {
@@ -311,6 +338,9 @@ func (fc *funcCompiler) compileEquality(n *ast.OperatorExpr) (Expr, error) {
 		fc.c.collections = true
 		r = ToOne{X: r, Where: where}
 	}
+	if x, ok, err := fc.quantityOperator(n, l, r); ok {
+		return x, err
+	}
 	if l.Type().MayUnset() || r.Type().MayUnset() {
 		neq := n.Operator == ast.OpNeq || n.Operator == ast.OpNeqEqEq
 		return fc.unsetEquality(func(l, r Expr) (Expr, error) { return fc.equality(n, l, r) }, l, r, neq)
@@ -342,6 +372,10 @@ func (fc *funcCompiler) equality(n *ast.OperatorExpr, l, r Expr) (Expr, error) {
 		op := ast.OpEq
 		if neq {
 			op = ast.OpNeq
+		}
+		if !ident && lt.IsRec() && rt.IsRec() && lt.Rec.elements >= 0 && rt.Rec.elements >= 0 {
+			// Two Collections compare by their elements (CollectionFunctions::'==').
+			return fc.equality(n, fc.collectionElementsOf(l), fc.collectionElementsOf(r))
 		}
 		if lt.IsEnum() || lt.IsFn() || lt.IsRec() {
 			// A literal is identified by itself, and a function value by its
@@ -414,7 +448,7 @@ func identityKind(t Type) int {
 
 // compileSeqCall is a call of a collection operation. The receiver of
 // `x->op(…)` is its first argument.
-func (fc *funcCompiler) compileSeqCall(n *ast.InvocationExpr, op SeqOp, realAgg bool) (Expr, error) {
+func (fc *funcCompiler) compileSeqCall(n *ast.InvocationExpr, op SeqOp, realAgg bool, fqn string) (Expr, error) {
 	if len(n.NamedArgs) > 0 {
 		return nil, fc.unsupported(fmt.Sprintf("named arguments to %s", op.Name()))
 	}
@@ -442,9 +476,21 @@ func (fc *funcCompiler) compileSeqCall(n *ast.InvocationExpr, op SeqOp, realAgg 
 		if err != nil {
 			return nil, err
 		}
+		// A CollectionFunctions function is defined over the `elements` of its Collection.
+		if (i == 0 || (i == 1 && fqn == "CollectionFunctions::containsAll")) && strings.HasPrefix(fqn, "CollectionFunctions::") {
+			v = fc.collectionElementsOf(v)
+		}
 		args[i] = v
 	}
 	return fc.seqCall(op, realAgg, args)
+}
+
+// collectionElementsOf is `v.elements` for a Collection record v, any other value itself.
+func (fc *funcCompiler) collectionElementsOf(v Expr) Expr {
+	if t := v.Type(); t.Scalar() && t.IsRec() && !t.MayUnset() && t.Rec.elements >= 0 {
+		return fc.c.fieldRead(v, t.Rec, t.Rec.elements)
+	}
+	return v
 }
 
 // seqCall types a value operation: collection operands share one element
@@ -642,7 +688,7 @@ func (fc *funcCompiler) compileLambda(op SeqOp, b *ast.BodyExpr, paramTypes []Ty
 			continue
 		}
 		if u, ok := unwrap(member).(*ast.Usage); ok {
-			decls, err := fc.compileDeclare(lower.Declare{Name: usageName(u), Value: u.Value, Node: u, Scope: fc.scope})
+			decls, err := fc.compileDeclare(lower.DeclareOf(usageName(u), u, fc.scope))
 			if err != nil {
 				return Lambda{}, err
 			}
@@ -699,7 +745,7 @@ func (fc *funcCompiler) compileForEach(s lower.Loop) (Stmt, error) {
 		return nil, fc.unsupported("a `for` loop declaring no iteration variable")
 	}
 	fc.c.collections = true
-	c, err := fc.compileExpr(s.Collection)
+	c, err := fc.compileExpr(s.CollectionSyntax())
 	if err != nil {
 		return nil, err
 	}

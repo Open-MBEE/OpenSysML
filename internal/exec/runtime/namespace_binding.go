@@ -1,9 +1,11 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
+	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -17,7 +19,8 @@ import (
 // a member of one equivalence class — denotes the class's one value. That value
 // is the one a member declares or a chain end evaluates to (several, pairwise
 // equal or refused), or one object materialized for the earliest-declared
-// member and classified by every member's types when none declares one.
+// member and classified by every member's types when none declares one. A chain
+// end whose last feature the model gives no value takes the class's value.
 
 // namespaceModelIndex is the model's namespace-owned bindings walked once: which usages
 // a binding joins (its equivalence class), in document-name then declaration order.
@@ -27,6 +30,16 @@ type namespaceModelIndex struct {
 	reaching    map[*symbols.Symbol][]reachingSubsetter
 	classes     map[*symbols.Symbol]*namespaceClass
 	memberDecls map[ast.Node]*symbols.Symbol
+	// chainEnds is, per name of a chain's last feature, the whole-feature chain ends a class binds.
+	chainEnds map[string][]namespaceChainEnd
+}
+
+// namespaceChainEnd is one end of a namespace-owned binding written as a feature chain,
+// with a usage of the class the binding joins it to.
+type namespaceChainEnd struct {
+	scope    *symbols.Scope
+	segments []string
+	member   *symbols.Symbol
 }
 
 // namespaceClass is one equivalence class of namespace usages joined by
@@ -56,6 +69,7 @@ func (ctx *Context) namespaceModelIndex() *namespaceModelIndex {
 		reaching:    make(map[*symbols.Symbol][]reachingSubsetter),
 		classes:     make(map[*symbols.Symbol]*namespaceClass),
 		memberDecls: make(map[ast.Node]*symbols.Symbol),
+		chainEnds:   make(map[string][]namespaceChainEnd),
 	}
 	classOf := func(sym *symbols.Symbol) *namespaceClass {
 		if class, ok := out.classes[sym]; ok {
@@ -109,12 +123,18 @@ func (ctx *Context) namespaceModelIndex() *namespaceModelIndex {
 					}
 				} else {
 					class.sources = append(class.sources, namespaceSource{binding: binding, end: end})
+					if segments, chain := namespaceChainSegments(binding.Ends[end]); chain {
+						last := segments[len(segments)-1]
+						out.chainEnds[last] = append(out.chainEnds[last], namespaceChainEnd{scope: binding.Scope, segments: segments, member: class.members[0]})
+					}
 				}
 			}
 		}
 	})
 	for _, class := range out.classes {
 		sort.SliceStable(class.members, func(i, j int) bool { return declaredBefore(class.members[i], class.members[j]) })
+		// A member's own value is read before a chain, whichever binding is declared first.
+		sort.SliceStable(class.sources, func(i, j int) bool { return class.sources[i].usage != nil && class.sources[j].usage == nil })
 		for _, member := range class.members {
 			if member.Decl != nil {
 				out.memberDecls[member.Decl] = member
@@ -212,7 +232,40 @@ func (ctx *Context) namespaceBoundObjects(sym *symbols.Symbol) (objs []*Instance
 		}
 		return nil, false, nil
 	}
+	written := ctx.classChainWritten(class)
+	fresh := slices.DeleteFunc(slices.Clone(class.members), func(m *symbols.Symbol) bool {
+		_, held := ctx.namespaceBindings[m]
+		_, made := ctx.occurrences[m]
+		// A member with a value of its own keeps the object that value made, unless the value
+		// is a chain: that is read again.
+		return held || made || slices.ContainsFunc(class.sources, func(src namespaceSource) bool {
+			_, chain := m.Decl.(*ast.Usage).Value.(*ast.FeatureChainExpr)
+			return src.usage == m && !chain
+		})
+	})
+	release := ctx.holdStarts(member)
+	objs, bound, err = ctx.resolveNamespaceClass(class, member)
+	if started := release(); err == nil && started != nil {
+		return nil, true, started
+	}
+	if (err != nil && !errors.Is(err, errBindingConflict)) || written || !ctx.classChainWritten(class) {
+		return objs, bound, err
+	}
+	// A part this read started assigned a bound chain's end: the members it bound hold that.
+	for _, m := range fresh {
+		delete(ctx.occurrences, m)
+		ctx.unbindNamespace(m)
+	}
 	return ctx.resolveNamespaceClass(class, member)
+}
+
+// classChainWritten reports whether a behavior assigned a feature on a chain the class binds.
+func (ctx *Context) classChainWritten(class *namespaceClass) bool {
+	return slices.ContainsFunc(class.sources, func(src namespaceSource) bool {
+		end := src.binding.Ends[src.end]
+		return src.usage == nil && end.Path != "" && end.Index == nil &&
+			ctx.chainWritten(src.binding.Scope, strings.Split(end.Path, "."))
+	})
 }
 
 // namespaceClassMember is the binding class sym belongs to and its member
@@ -269,6 +322,10 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		text string
 	}
 	var vals []held
+	// stated is the value each valued member's own declaration gave.
+	stated := make(map[*symbols.Symbol]Value)
+	// required is the most values a chain end taking the class's value requires of it.
+	var required int64
 	seen := make(map[*symbols.Symbol]bool)
 	recorded := func() {
 		for _, member := range class.members {
@@ -311,11 +368,20 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 				return nil, true, err
 			}
 			vals = append(vals, held{val, ctx.bindingEndpointText(src.binding, src.end)})
+			stated[src.usage] = val
 			continue
 		}
 		ctx.namespaceChainReads[class] = true
 		val, err := newEvalContext(ctx, src.binding.Scope).reading(ctx.model.exprs).evalPayload(src.binding.Ends[src.end].ExprID)
 		delete(ctx.namespaceChainReads, class)
+		lower, taken := ctx.namespaceChainTakes[class]
+		delete(ctx.namespaceChainTakes, class)
+		// A chain end the model states no value for carries none into the class: it takes the
+		// class's, which holds at least as many objects as the end requires.
+		if taken {
+			required = max(required, lower)
+			continue
+		}
 		if err != nil {
 			return nil, true, err
 		}
@@ -354,7 +420,7 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		// occurrencesOf makes them, so which member is read first does not
 		// change it.
 		earliest := class.members[0]
-		var count int64
+		count := required
 		for _, member := range class.members {
 			n, err := ctx.lowerBoundCount(ctx.featureMultiplicity(member, ctx.findOwnerType(member)), 0, SymbolText(member))
 			if err != nil {
@@ -503,10 +569,15 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		// lazily: each member shares them through the tail recorded for it, so
 		// its occurrences see every object the value denotes. The tail belongs
 		// to the source's population, so a failure only undoes these records.
-		var recorded []*symbols.Symbol
+		var recorded, taken []*symbols.Symbol
 		fail := func(err error) ([]*Instance, bool, error) {
 			for _, member := range recorded {
 				delete(ctx.occurrenceTails, member)
+			}
+			// A member that cannot take the value leaves none of the others holding it.
+			for _, member := range taken {
+				delete(ctx.occurrences, member)
+				ctx.unbindNamespace(member)
 			}
 			return nil, true, err
 		}
@@ -515,6 +586,14 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 				if seq := requiredTail(val); seq != nil && ctx.occurrenceTails[member] == nil {
 					ctx.recordOccurrenceTail(member, seq.required)
 					recorded = append(recorded, member)
+				}
+				// A valued member naming no object keeps the value it states, equal to the class's,
+				// for a read through the binding.
+				if own, ok := stated[member]; ok && !namespaceObjectUsage(member) {
+					if _, bound := ctx.namespaceBindings[member]; !bound {
+						ctx.bindNamespace(member, own)
+						taken = append(taken, member)
+					}
 				}
 				continue
 			}
@@ -532,6 +611,7 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 				recorded = append(recorded, member)
 			}
 			ctx.bindNamespace(member, v)
+			taken = append(taken, member)
 		}
 	}
 	// The class is resolved and recorded: the older behaviors a connector it made woke may
@@ -547,6 +627,122 @@ func (ctx *Context) resolveNamespaceClass(class *namespaceClass, want *symbols.S
 		return live, true, nil
 	}
 	return nil, true, nil
+}
+
+// namespaceChainSegments is the names of an end written as a chain to a whole feature.
+func namespaceChainSegments(end lower.BindingEnd) ([]string, bool) {
+	if end.Path == "" || end.Index != nil {
+		return nil, false
+	}
+	segments := strings.Split(end.Path, ".")
+	return segments, len(segments) > 1
+}
+
+// holdNamespaceClassValue gives a feature stating no value, the last of a chain a namespace-owned
+// binding ends at, the value of the binding's class: the binding is all the model states of it.
+func (inst *Instance) holdNamespaceClassValue(ctx *Context, fv *FeatureValue, name string) (bool, error) {
+	ends := ctx.namespaceModelIndex().chainEnds[name]
+	for _, end := range ends {
+		if !ctx.chainOwnerHeld(end, inst) {
+			continue
+		}
+		if class, _ := ctx.namespaceClassMember(end.member); class != nil && ctx.namespaceChainReads[class] {
+			return ctx.takeNamespaceChainRead(class, fv, name)
+		}
+		val, bound, err := ctx.namespaceBoundValue(end.member)
+		if err != nil || !bound {
+			return false, err
+		}
+		val, err = inst.holdFirstAdmitted(ctx, fv, name, ctx.namespaceClassCandidates(end.member, val))
+		if err != nil {
+			return false, fmt.Errorf("%w: %v", errBindingConflict, err)
+		}
+		if fv.Feature.Scalar() {
+			fv.Value = val
+		} else {
+			fv.Values = val
+		}
+		fv.Materialized = true
+		return true, nil
+	}
+	return false, nil
+}
+
+// takeNamespaceChainRead counts fv's lower bound toward the values class is being read for: an unknown
+// bound requires no count of the class, and an infinite one no finite value can meet.
+func (ctx *Context) takeNamespaceChainRead(class *namespaceClass, fv *FeatureValue, name string) (bool, error) {
+	var lower int64
+	if bound := fv.Feature.Multiplicity.Lower; bound.Known {
+		if bound.Infinite {
+			return false, fmt.Errorf("%w for feature %q: a lower bound of * requires no finite number of values (KerML 1.0 §7.4.12 Multiplicities)", errInfiniteLowerBound, name)
+		}
+		lower = bound.Value
+	}
+	ctx.namespaceChainTakes[class] = max(ctx.namespaceChainTakes[class], lower)
+	return true, nil
+}
+
+// namespaceClassCandidates are the forms of val a chain end bound to member may take, val first: valued members
+// can state the class's value in types of their own (1 and 1.0), while a required object has one form.
+func (ctx *Context) namespaceClassCandidates(member *symbols.Symbol, val Value) []Value {
+	candidates := []Value{val}
+	if class, _ := ctx.namespaceClassMember(member); class != nil && requiredTail(val) == nil {
+		for _, member := range class.members {
+			if own, ok := ctx.namespaceBindings[member]; ok && requiredTail(own) == nil && ctx.equalValues(val, own) {
+				candidates = append(candidates, own)
+			}
+		}
+	}
+	return candidates
+}
+
+// holdFirstAdmitted holds the first of candidates fv admits and answers the value held, or
+// the refusal of the first candidate when it admits none.
+func (inst *Instance) holdFirstAdmitted(ctx *Context, fv *FeatureValue, name string, candidates []Value) (Value, error) {
+	var refused error
+	for _, candidate := range candidates {
+		err := ctx.checkDefault(inst, fv, name, &candidate, admitDeclared)
+		if err == nil {
+			var held Value
+			if held, err = ctx.holdDeclared(inst, fv, candidate); err == nil {
+				return held, nil
+			}
+		}
+		if refused == nil {
+			refused = err
+		}
+	}
+	return Value{}, refused
+}
+
+// chainOwnerHeld reports whether inst is an object the chain reaches before its last feature,
+// through the objects its leading usage denotes and the values they hold now.
+func (ctx *Context) chainOwnerHeld(end namespaceChainEnd, inst *Instance) bool {
+	head, ok := ctx.pathSymbol(end.scope, end.segments[:1])
+	if !ok {
+		return false
+	}
+	head = ctx.declaredSymbol(head)
+	owners := ctx.liveInstances(ctx.occurrences[head])
+	// A leading usage whose value names objects denotes those rather than objects of its own;
+	// one being evaluated now has yet to name any, and one whose value fails names none.
+	if usage, _ := head.Decl.(*ast.Usage); usage != nil && usage.Value != nil && namespaceObjectUsage(head) && !ctx.binding(head) {
+		val, err := newEvalContext(ctx, head.OwnerScope).reading(ctx.model.exprs).declaredValue(head, usage.Value)
+		if err != nil {
+			return false
+		}
+		owners = ctx.liveInstances(boundPrefixObjects(val))
+	}
+	for _, name := range end.segments[1 : len(end.segments)-1] {
+		var next []*Instance
+		for _, owner := range owners {
+			if fv := owner.FeatureValues[name]; fv != nil && fv.Materialized {
+				next = append(next, ctx.liveInstances(heldObjects(fv.HeldValue()))...)
+			}
+		}
+		owners = next
+	}
+	return slices.Contains(owners, inst)
 }
 
 // classifiesAlike reports whether member classifies the class's shared objects as
@@ -683,6 +879,12 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 	var contributed []*Instance
 	var optional []*symbols.Symbol
 	for _, sub := range subs {
+		// A reference nothing supplies holds no object to contribute, and none is made for it.
+		if unsupplied, err := ctx.unsuppliedReference(sub); err != nil {
+			return fail(fmt.Errorf("subsetting usage %s of %s: %w", SymbolText(sub), SymbolText(sym), err))
+		} else if unsupplied {
+			continue
+		}
 		objs, err := ctx.denotedSubsetObjects(sub)
 		// A valueless optional subsetter holding nothing of its own may still be filled.
 		if err == nil && len(objs) == 0 && ctx.optionalValueless(sub) {
@@ -700,10 +902,11 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 		}
 	}
 
-	mult := ctx.featureMultiplicity(sym, ctx.findOwnerType(sym))
+	mult, _, defaulted := ctx.featureRange(sym, ctx.findOwnerType(sym))
 	abstract := symbols.IsAbstract(sym)
 	commit, rollback, drain := noJournal()
-	if !abstract {
+	// A reference holds the objects supplied to it alone: none is made to fill its lower bound.
+	if !abstract && !decl.IsReference {
 		count, err := ctx.lowerBoundCount(mult, len(contributed), fmt.Sprintf("usage %s", SymbolText(sym)))
 		if err != nil {
 			return fail(err)
@@ -786,7 +989,9 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 	if tail != nil {
 		tailCount = tail.count
 	}
-	if msg := mult.CountViolation(int64(len(contributed)) + tailCount); msg != "" {
+	// A usage stating and inheriting no multiplicity is held to one representative value,
+	// against which the count its subsetters contribute is not judged (featureRange).
+	if msg := mult.CountViolation(int64(len(contributed)) + tailCount); msg != "" && !defaulted {
 		rollback()
 		return fail(fmt.Errorf("usage %s: %w: %s", SymbolText(sym), ErrMultiplicityViolation, msg))
 	}
@@ -800,6 +1005,21 @@ func (ctx *Context) namespacedSubsetObjects(sym *symbols.Symbol) ([]*Instance, b
 		return nil, true, err
 	}
 	return contributed, true, nil
+}
+
+// unsuppliedReference reports whether a namespace usage is a reference that no value,
+// binding or subsetting supplies: it holds no object, and none is made for its bound.
+func (ctx *Context) unsuppliedReference(sym *symbols.Symbol) (bool, error) {
+	u, isUsage := sym.Decl.(*ast.Usage)
+	if !isUsage || !u.IsReference || !isOccurrenceUsage(sym) {
+		return false, nil
+	}
+	if ctx.namespaceValued(sym) || ctx.extractDefaultValue(sym) != nil {
+		return false, nil
+	}
+	// An object an earlier read made for the reference is no supply: only what subsets it is.
+	_, subsetted, err := ctx.namespacedSubsetObjects(sym)
+	return err == nil && !subsetted, err
 }
 
 // namespaceValued reports whether a binding connector or a class of bound usages

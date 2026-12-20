@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -65,7 +66,7 @@ var compiledCases = []compiledCase{
 	{"Order", []string{"0", "9223372036854775807"}}, {"Order", []string{"3", "9223372036854775807"}},
 	{"Order", []string{"3", "4"}},
 	{"UntilLoop", []string{"0"}}, {"UntilLoop", []string{"-3"}}, {"UntilLoop", []string{"5"}},
-	{"UntilLocal", []string{"0"}}, {"UntilLocal", []string{"3"}},
+	{"UntilOuter", []string{"0"}}, {"UntilOuter", []string{"3"}},
 	{"WhileUntil", []string{"0"}}, {"WhileUntil", []string{"5"}}, {"WhileUntil", []string{"20"}},
 	{"Hypot", []string{"1e-400", "4.0"}}, {"Hypot", []string{"1e-320", "4.0"}}, {"Hypot", []string{"1e400", "4.0"}},
 	{"Hypot", []string{"0e-400", "4.0"}}, {"Hypot", []string{"3.0E0", "+4.0"}},
@@ -155,6 +156,9 @@ var compiledCases = []compiledCase{
 	{"Seq::Cnt", []string{"(1,2,3)"}}, {"Seq::Cnt", []string{"null"}}, {"Seq::Cnt", []string{"(1,3)"}},
 	{"Seq::IncAt", []string{"(1,2)", "1"}}, {"Seq::IncAt", []string{"(1,2)", "3"}}, {"Seq::IncAt", []string{"(1,2)", "4"}}, {"Seq::IncAt", []string{"null", "1"}}, {"Seq::IncAt", []string{"null", "2"}},
 	{"Seq::Sub3", []string{"(1,2,3)", "1", "2"}}, {"Seq::Sub3", []string{"(1,2,3)", "2", "1"}}, {"Seq::Sub3", []string{"(1,2,3)", "0", "2"}}, {"Seq::Sub3", []string{"(1,2,3)", "1", "4"}}, {"Seq::Sub3", []string{"null", "1", "1"}},
+	{"Seq::Sub2", []string{"(1,2,3)", "2"}}, {"Seq::Sub2", []string{"(1,2,3)", "4"}}, {"Seq::Sub2", []string{"(1,2,3)", "5"}}, {"Seq::Sub2", []string{"null", "1"}},
+	{"Seq::ExAt1", []string{"(1,2,3)", "1"}}, {"Seq::ExAt1", []string{"(1,2,3)", "3"}}, {"Seq::ExAt1", []string{"(1,2,3)", "5"}}, {"Seq::ExAt1", []string{"null", "1"}},
+	{"Seq::NullElems", []string{"2"}}, {"Seq::NullElemsReal", []string{"2"}}, {"Seq::NullElemsText", []string{`"x"`}}, {"Seq::NullElemsSame", []string{"2"}}, {"Seq::NullElemsSame", []string{"1"}},
 	{"Seq::ExAt", []string{"(1,2,3)", "1", "2"}}, {"Seq::ExAt", []string{"(1,2,3)", "0", "2"}}, {"Seq::ExAt", []string{"null", "1", "1"}}, {"Seq::ExAt", []string{"4", "1", "1"}},
 	{"Seq::ExAt", []string{"(1,2,3)", "4", "4"}}, {"Seq::ExAt", []string{"(1,2,3)", "5", "5"}}, {"Seq::ExAt", []string{"(1,2,3)", "2", "9"}}, {"Seq::ExAt", []string{"(1,2,3)", "2", "9223372036854775807"}},
 	{"Seq::ExAt", []string{"(1,2,3)", "3", "2"}}, {"Seq::ExAt", []string{"(1,2,3)", "3", "1"}}, {"Seq::ExAt", []string{"(1,2,3)", "1", "0"}}, {"Seq::ExAt", []string{"null", "2", "2"}},
@@ -435,6 +439,36 @@ var compiledCases = []compiledCase{
 	{"E::Count", []string{"(Compiled::E::Color::red, Compiled::E::Color::red, Compiled::E::Color::blue)"}}, {"E::Count", []string{"()"}},
 	{"E::SeqEq", []string{"(Compiled::E::Color::red, Compiled::E::Color::green)"}}, {"E::SeqEq", []string{"Compiled::E::Color::red"}},
 	{"E::Reds", []string{"(Compiled::E::Color::red, Compiled::E::Color::blue, Compiled::E::Color::red)"}},
+	{"Coll::Members", []string{"2", "3"}}, {"Coll::Members", []string{"5", "5"}}, {"Coll::Members", []string{"-4", "100000000000000000000"}},
+	{"Coll::Reals", []string{"2.0", "2"}}, {"Coll::Reals", []string{"2.5", "3"}}, {"Coll::Reals", []string{"-0.0", "0"}},
+	{"Coll::Texts", []string{`"a"`}}, {"Coll::Texts", []string{`"é"`}}, {"Coll::Texts", []string{`""`}},
+	{"Coll::Flags", []string{"true"}}, {"Coll::Flags", []string{"false"}},
+	{"Coll::Hues", []string{"Compiled::Coll::Hue::blue"}}, {"Coll::Hues", []string{"Compiled::Coll::Hue::red"}},
+	{"Coll::Empty", []string{"0"}}, {"Coll::Empty", []string{"1"}},
+	{"Coll::Nulls", []string{"0"}},
+	{"Coll::Single", []string{"2"}},
+	{"Coll::Bounded", []string{"2", "3"}}, {"Coll::Bounded", []string{"2", "2"}},
+	{"Coll::Equal", []string{"2", "3"}}, {"Coll::Equal", []string{"2", "2"}},
+	{"Coll::Membership", []string{"2", "2"}}, {"Coll::Membership", []string{"2", "3"}},
+	{"Coll::Sizes", []string{"2"}}, {"Coll::Sizes", []string{"5"}},
+	{"Coll::Indexed", []string{"2", "1"}}, {"Coll::Indexed", []string{"2", "4"}}, {"Coll::Indexed", []string{"2", "5"}}, {"Coll::Indexed", []string{"2", "0"}},
+	{"Coll::Operations", []string{"2"}}, {"Coll::Operations", []string{"9"}},
+	{"Coll::Rebuilt", []string{"2"}}, {"Coll::Rebuilt", []string{"0"}},
+	{"Coll::Iterated", []string{"2"}},
+	{"Coll::LocalKeeps", []string{"2"}}, {"Coll::ParameterHoldsSequence", []string{"2"}}, {"Coll::ParameterHoldsSequence", []string{"3"}}, {"Coll::FieldHoldsSequence", []string{"2"}},
+	{"Coll::Chosen", []string{"2"}}, {"Coll::Chosen", []string{"0"}},
+	{"Coll::Passed", []string{"2"}}, {"Coll::Passed", []string{"7"}},
+	{"Coll::Subtyped", []string{"2"}},
+	{"Coll::Kinds", []string{"2", "3"}}, {"Coll::Kinds", []string{"2", "2"}},
+	{"Coll::UniqueKind", []string{"2"}}, {"Coll::UniqueKind", []string{"7"}},
+	{"Coll::OrderedRepeats", []string{"2", "3"}}, {"Coll::OrderedRepeats", []string{"2", "2"}},
+	{"Coll::NullMembers", []string{"2"}}, {"Coll::NullMembers", []string{"9"}},
+	{"Coll::Looped", []string{"50"}},
+	{"Coll::InheritedCalc", []string{"2"}}, {"Coll::InheritedCalc", []string{"3"}}, {"Coll::InheritedCalcSubtypeFirst", []string{"2"}}, {"Coll::InheritedCalcSame", []string{"2"}},
+	{"Coll::SetIdentity", []string{"2"}}, {"Coll::SetIdentity", []string{"7"}},
+	{"Coll::ListIndexed", []string{"2", "1"}}, {"Coll::ListIndexed", []string{"2", "2"}}, {"Coll::ListIndexed", []string{"2", "3"}}, {"Coll::ListIndexedEmpty", []string{"1"}},
+	{"Coll::BagIndexed", []string{"2", "1"}},
+	{"Coll::UninitializedKeeps", []string{"2"}}, {"Coll::UninitializedBranches", []string{"1"}}, {"Coll::UninitializedBranches", []string{"2"}},
 }
 
 // transcendental calcs call libm functions whose last bit is the library's, so the
@@ -611,11 +645,11 @@ func TestCompiledCalcsAgreeWithInterpreter(t *testing.T) {
 				}
 			}
 			s := loadCompileFixture(t)
-			for _, c := range compiledCases {
+			for _, c := range slices.Concat(compiledCases, quantityCases) {
 				exe, program := fixtureCalc(t, s, c.calc, target)
 				wantValue, wantFailure := interpreted(t, s, c)
 				gotValue, gotFailure := compiledRun(t, exe, c)
-				if heldIntegerRefused(program, c, gotFailure, wantFailure) {
+				if heldIntegerRefused(program, c, gotFailure, wantFailure) || heldQuantityRefused(c, gotFailure, wantFailure) {
 					continue
 				}
 				if gotFailure == wantFailure && gotValue != wantValue && target == codegen.TargetC && transcendental[c.calc] && withinUlps(gotValue, wantValue, 2) {
@@ -897,7 +931,7 @@ func TestCompiledStepBudgetMatchesInterpreter(t *testing.T) {
 			}
 			s := loadCompileFixture(t)
 			checked := 0
-			for _, c := range compiledCases {
+			for _, c := range slices.Concat(compiledCases, quantityCases) {
 				exe, program := fixtureCalc(t, s, c.calc, target)
 				steps, ok := stepsTaken(t, s, c, limit)
 				if !ok {
@@ -920,7 +954,7 @@ func TestCompiledStepBudgetMatchesInterpreter(t *testing.T) {
 						continue
 					}
 					gotValue, gotFailure := compiledRun(t, exe, c)
-					if heldIntegerRefused(program, c, gotFailure, wantFailure) {
+					if heldIntegerRefused(program, c, gotFailure, wantFailure) || heldQuantityRefused(c, gotFailure, wantFailure) {
 						continue
 					}
 					if gotFailure == wantFailure && gotValue != wantValue && target == codegen.TargetC && transcendental[c.calc] && withinUlps(gotValue, wantValue, 2) {
@@ -1033,12 +1067,19 @@ func TestCompileRefusesWhatItCannotCompile(t *testing.T) {
 		{"SampledValue", "s, a SampledFunction, where a value is expected"},
 		{"SampledEscapes", "type SampledFunctions::SampledFunction is not Integer, Real, Boolean, String or an enumeration"},
 		{"UnevaluatedFunction", "ControlFunctions::collect binds its arguments unevaluated and cannot be read as a value"},
-		{"SetParam", "type Collections::Set is not Integer, Real, Boolean, String or an enumeration"},
-		{"SetElements", "type Collections::Set is not Integer, Real, Boolean, String or an enumeration"},
-		{"SetLocal", "type Collections::Set is not Integer, Real, Boolean, String or an enumeration"},
+		{"SetParam", "type Collections::Set holds elements of any type; a compiled collection is a definition specializing it that redefines `elements` with the type they have"},
+		{"SetElements", "type Collections::Set holds elements of any type"},
+		{"SetLocal", "type Collections::Set holds elements of any type"},
+		{"SetUntyped", "type Refused::AnySet does not type its elements; redefine `elements` with the type they have"},
+		{"SetOfRecords", "PointSet.elements, a set of records, which enumerates its objects by their numbers"},
+		{"UniqueRecords", "PointList.elements, a unique collection of records, whose uniqueness violation names an object by its number"},
+		{"MapKind", "type Refused::IntMap specializes Collections::Map, a collection that has no native layout"},
+		{"ArrayKind", "type Refused::Grid specializes Collections::Array, a collection that has no native layout"},
+		{"SetAndRecord", "type Refused::Mixed specializes Refused::Point, whose features a compiled record does not inherit"},
+		{"SetArgument", "parameter s takes a Refused::IntSet, a record, which a program cannot take on its command line"},
+		{"SetResult", "result: a Refused::IntSet, a record, which a program cannot print"},
+		{"CollectionIndex", "library function CollectionFunctions::# is not compiled"},
 		{"SubsetLocal", "attribute ys redefines or subsets a feature, inheriting a shape it does not state"},
-		{"TensorParam", "type Quantities::TensorQuantityValue is not Integer, Real, Boolean, String or an enumeration"},
-		{"TensorBuilt", "type Quantities::TensorQuantityValue is not Integer, Real, Boolean, String or an enumeration"},
 		{"MetaCast", "a `meta` cast, whose metaobject reflects a model element and has no native representation"},
 	} {
 		_, err := compileCalc(s, "Refused::"+tc.calc, codegen.TargetGo)

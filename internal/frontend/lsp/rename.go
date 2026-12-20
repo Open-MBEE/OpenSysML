@@ -47,7 +47,13 @@ func (s *Server) Rename(ctx context.Context, params *protocol.RenameParams) (*pr
 	if err := validateNewName(params.NewName); err != nil {
 		return nil, err
 	}
-	conflict, err := s.ws.RenameConflict(target.sym, target.name, params.NewName)
+	return s.renameEdit(target, params.NewName)
+}
+
+// renameEdit is the edit renaming target's name to newName in every workspace
+// document, or the conflict that refuses it.
+func (s *Server) renameEdit(target renameTarget, newName string) (*protocol.WorkspaceEdit, error) {
+	conflict, err := s.ws.RenameConflict(target.sym, target.name, newName)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +67,7 @@ func (s *Server) Rename(ctx context.Context, params *protocol.RenameParams) (*pr
 	// reference at the same span, and clients reject overlapping edits.
 	edited := map[uri.URI]map[source.Span]bool{}
 	posOf := map[string]positions{}
-	addEdit := func(docName string, content []byte, span source.Span) {
+	addEdit := func(docName string, content []byte, span source.Span, text string) {
 		uri := nameToURI(docName)
 		if edited[uri] == nil {
 			edited[uri] = map[source.Span]bool{}
@@ -77,22 +83,22 @@ func (s *Server) Rename(ctx context.Context, params *protocol.RenameParams) (*pr
 		}
 		changes[uri] = append(changes[uri], protocol.TextEdit{
 			Range:   pos.rangeOf(span),
-			NewText: params.NewName,
+			NewText: text,
 		})
 	}
 
 	// The declaration itself.
 	declDoc := s.ws.Document(target.sym.DocName)
-	addEdit(target.sym.DocName, declDoc.Content, target.declSpan)
+	addEdit(target.sym.DocName, declDoc.Content, target.declSpan, newName)
 
 	// Every segment, in every document, that writes this name of target: an alias
 	// use is rewritten by renaming the alias and not by renaming its target.
-	refs, err := s.ws.NameReferencesTo(target.sym, target.name)
+	refs, err := s.ws.RenameEdits(target.sym, target.name, newName)
 	if err != nil {
 		return nil, err
 	}
 	for _, ref := range refs {
-		addEdit(ref.Doc, ref.Content, ref.Span)
+		addEdit(ref.Doc, ref.Content, ref.Span, ref.Text)
 	}
 	return &protocol.WorkspaceEdit{Changes: changes}, nil
 }
@@ -116,7 +122,7 @@ func (s *Server) renameTargetAt(name string, pos protocol.Position) (renameTarge
 // renameTargetHeld is renameTargetAt over the documents as held, a
 // symbols.NeedsHydration naming a recorded declaration.
 func (s *Server) renameTargetHeld(name string, pos protocol.Position) (renameTarget, source.Span, error) {
-	doc := s.ws.Document(name)
+	doc := s.held(name)
 	if doc == nil || doc.Scope == nil {
 		return renameTarget{}, source.Span{}, fmt.Errorf("no document %q", name)
 	}

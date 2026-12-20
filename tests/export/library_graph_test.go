@@ -44,6 +44,7 @@ func TestLibraryGraphSpellsImpliedChainSegmentWithoutSourceText(t *testing.T) {
 // ids, so it states no id in an annotation and converts to the same graph
 // but for the source text, and that graph writes the same notation again.
 func TestLibraryFilesComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	names := libs.EmbeddedSource().List()
 	if len(names) == 0 {
 		t.Fatal("no bundled library files")
@@ -86,6 +87,7 @@ func TestLibraryFilesComeBackFromTheGraphAlone(t *testing.T) {
 // A KerML library graph whose roots record no grammar is read in the library
 // document's grammar, not as SysML, so its KerML-only notation parses back.
 func TestKerMLLibraryGraphReadsAsKerMLWithoutSourceText(t *testing.T) {
+	t.Parallel()
 	const name = "Kernel Libraries/Kernel Semantic Library/Clocks.kerml"
 	turtle, stripped := libraryGraphWithoutSourceText(t, name)
 	back := toNotation(t, stripped)

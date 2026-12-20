@@ -1,6 +1,8 @@
 package model
 
 import (
+	"bytes"
+	"github.com/Open-MBEE/OpenSysML/internal/check/edit"
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"sort"
@@ -28,6 +30,33 @@ func (w *Workspace) Read(fn func(r *Reading) error) error {
 	return fn(&Reading{w: w})
 }
 
+// Supposing runs fn over the workspace as it would be were content the text of
+// the document held, and leaves the workspace holding what it held: the document
+// is the same snapshot after as before, so an edit computed against it earlier
+// is not stale, and no other reader sees the supposed text. What fn reads of the
+// document is at held's version. A held document the workspace has replaced
+// since is a *StaleError and fn is not run.
+func (w *Workspace) Supposing(held *Document, content []byte, fn func(r *Reading) error) error {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	name := held.Name
+	if w.docs[name] != held {
+		return &StaleError{Name: name}
+	}
+	// A record is hydrated by the first question over the trees, which would replace the snapshot under fn.
+	w.hydrateAllLocked()
+	held = w.docs[name]
+	w.reindexLocked(name, bytes.Clone(content), held.Version)
+	defer func() {
+		w.docs[name] = held
+		w.changes[name]++
+		w.installLocked(held)
+		w.index.ExpandWildcardImports()
+		w.invalidateLocked(name)
+	}()
+	return fn(&Reading{w: w})
+}
+
 // Generation counts the changes made to the workspace's documents so far; two
 // readings with the same generation read the same documents.
 func (w *Workspace) Generation() uint64 {
@@ -52,6 +81,9 @@ func (r *Reading) SourceText() view.SourceText { return r.w.sourceText() }
 
 // Document is the held document name, nil for one the workspace does not hold.
 func (r *Reading) Document(name string) *Document { return r.w.docs[name] }
+
+// RenderedElementIDs is the table renderings of the workspace read element ids from, nil when the binary links no converter.
+func (r *Reading) RenderedElementIDs() view.ElementIDs { return r.w.elementIDsLocked() }
 
 // Documents are the workspace's documents, by name.
 func (r *Reading) Documents() []*Document {
@@ -173,6 +205,11 @@ func (r *Reading) RelatedElements(doc, fqn string) (*symbols.Symbol, []view.Rela
 // reading, frozen into its snapshot.
 func (r *Reading) LinkSites(rendering *view.Rendering, snapshot *Snapshot) {
 	r.w.linkSitesLocked(rendering, snapshot)
+}
+
+// ApplyEdit is Workspace.ApplyEdit over the documents as read.
+func (r *Reading) ApplyEdit(name string, ops []edit.Operation, read []*Document) (result *EditResult, version int, ok bool, err error) {
+	return r.w.applyEditLocked(name, ops, read)
 }
 
 // Detach is Workspace.Detach over the documents as read.

@@ -9,11 +9,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"sync"
 	"testing"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
-	"github.com/Open-MBEE/OpenSysML/tests/testutil/gobuild"
 )
 
 const (
@@ -48,6 +46,7 @@ func codeSeverities(diags []*pb.Diagnostic) []string {
 // The service reports a reserved keyword written as a name the way the CLI
 // does: as an error coded reserved-keyword-name, in every conformance mode.
 func TestParseFileReportsReservedKeywordName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -89,6 +88,7 @@ func TestParseFileReportsReservedKeywordName(t *testing.T) {
 // ParseSources reports a reserved keyword written as a name in any of its
 // documents, against the document that wrote it.
 func TestParseSourcesReportsReservedKeywordName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -114,6 +114,7 @@ func TestParseSourcesReportsReservedKeywordName(t *testing.T) {
 // A parser nonstandard-notation warning is a warning by default and an error
 // under strict conformance, reported once either way.
 func TestParseFileStrictConformanceEscalatesParserNotationWarning(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -144,6 +145,7 @@ func TestParseFileStrictConformanceEscalatesParserNotationWarning(t *testing.T) 
 // clean, warned, or failed: the parse's errors and warnings reach the client
 // through the passes, not alongside them.
 func TestModelDiagnosticsReportEachOnce(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 
@@ -185,32 +187,14 @@ func TestModelDiagnosticsReportEachOnce(t *testing.T) {
 	}
 }
 
-var (
-	cliOnce sync.Once
-	cliPath string
-	cliErr  error
-)
-
 // sysmlCLI builds cmd/sysml once per test binary.
 func sysmlCLI(t *testing.T) string {
 	t.Helper()
-	cliOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "sysml-cli")
-		if err != nil {
-			cliErr = err
-			return
-		}
-		cliPath = filepath.Join(dir, "sysml")
-		build := exec.Command("go", gobuild.Args(cliPath)...)
-		build.Dir = filepath.Join("..", "..", "..", "cmd", "sysml")
-		if out, err := build.CombinedOutput(); err != nil {
-			cliErr = fmt.Errorf("go build: %v\n%s", err, out)
-		}
-	})
-	if cliErr != nil {
-		t.Fatalf("building sysml: %v", cliErr)
+	path, err := testBuilds.Build("sysml", filepath.Join("..", "..", "..", "cmd", "sysml"))
+	if err != nil {
+		t.Fatalf("building sysml: %v", err)
 	}
-	return cliPath
+	return path
 }
 
 // cliDiagnostics runs `sysml -validate -json` on the file and returns its
@@ -247,6 +231,7 @@ func cliDiagnostics(t *testing.T, binary, file string, strict bool) []string {
 // The CLI and the service report the same diagnostics, by code and severity,
 // for the same document in the same conformance mode.
 func TestParseFileMatchesCLIValidate(t *testing.T) {
+	t.Parallel()
 	binary := sysmlCLI(t)
 	srv := mustNewService(t, 10)
 	defer srv.Close()

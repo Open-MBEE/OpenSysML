@@ -202,6 +202,127 @@
       }
     },
     {
+      "id": "element_properties/implied_relationships_are_included_on_request",
+      "description": "Asked to include implied relationships, the element read states that they are included.",
+      "rpc": "GetElementProperties",
+      "requires_capabilities": [
+        "element_properties",
+        "element_properties_implied"
+      ],
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo::Pair",
+        "include_implied": true,
+        "properties": [
+          "isImpliedIncluded"
+        ]
+      },
+      "expect": {
+        "response": {
+          "element": {
+            "qualified_name": "Demo::Pair",
+            "metaclass": "PartDefinition"
+          },
+          "properties": [
+            {
+              "name": "isImpliedIncluded",
+              "defining_class": "Element",
+              "values": [
+                {
+                  "bool_value": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "element_properties/implied_relationships_are_included_for_a_stated_qualified_name",
+      "description": "The implied-included read keeps the stated lookup kind: a qualified name.",
+      "rpc": "GetElementProperties",
+      "requires_capabilities": [
+        "element_properties",
+        "element_properties_implied",
+        "symbol_lookup_kind"
+      ],
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo::Pair",
+        "lookup": "LOOKUP_KIND_QUALIFIED_NAME",
+        "include_implied": true,
+        "properties": [
+          "isImpliedIncluded"
+        ]
+      },
+      "expect": {
+        "response": {
+          "element": {
+            "qualified_name": "Demo::Pair",
+            "metaclass": "PartDefinition"
+          },
+          "properties": [
+            {
+              "name": "isImpliedIncluded",
+              "defining_class": "Element",
+              "values": [
+                {
+                  "bool_value": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "element_properties/implied_relationships_are_included_for_a_stated_element_id",
+      "description": "The implied-included read keeps the stated lookup kind: an element id.",
+      "rpc": "GetElementProperties",
+      "requires_capabilities": [
+        "element_properties",
+        "element_properties_implied",
+        "symbol_lookup_kind"
+      ],
+      "model": {
+        "fixture": "element_properties.sysml"
+      },
+      "request": {
+        "model_hash": "${model_hash}",
+        "element_id": "Demo__Pair",
+        "lookup": "LOOKUP_KIND_ELEMENT_ID",
+        "include_implied": true,
+        "properties": [
+          "isImpliedIncluded"
+        ]
+      },
+      "expect": {
+        "response": {
+          "element": {
+            "qualified_name": "Demo::Pair",
+            "metaclass": "PartDefinition"
+          },
+          "properties": [
+            {
+              "name": "isImpliedIncluded",
+              "defining_class": "Element",
+              "values": [
+                {
+                  "bool_value": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
       "id": "element_properties/an_unknown_model_is_not_found",
       "rpc": "GetElementProperties",
       "requires_capabilities": [

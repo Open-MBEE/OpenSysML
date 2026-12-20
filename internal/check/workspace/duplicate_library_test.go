@@ -70,6 +70,17 @@ func TestDuplicateLibrariesReportsAUserLibraryDeclaredTwice(t *testing.T) {
 	}
 }
 
+// declaredTwice keeps the duplicate-library warnings of the findings.
+func declaredTwice(findings []checkws.Finding) []checkws.Finding {
+	var out []checkws.Finding
+	for _, f := range findings {
+		if f.Diagnostic.Code == checkws.CodeLibraryDeclaredTwice {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
 // Two copies of a standard library file under the workspace both stand in for
 // the bundled one; that is one warning too, and one copy alone is none.
 func TestDuplicateLibrariesReportsTwoCopiesOfAStandardLibraryFile(t *testing.T) {
@@ -79,11 +90,11 @@ func TestDuplicateLibrariesReportsTwoCopiesOfAStandardLibraryFile(t *testing.T) 
 		t.Fatalf("%s not bundled", scalarValues)
 	}
 	ws.Open("/ws/one/"+scalarValues, lib.Content, 1)
-	if got := ws.WorkspaceFindings(); len(got) != 0 {
-		t.Fatalf("one copy standing in for the bundled file: %d findings, want none: %+v", len(got), got)
+	if got := declaredTwice(ws.WorkspaceFindings()); len(got) != 0 {
+		t.Fatalf("one copy standing in for the bundled file: %d warnings, want none: %+v", len(got), got)
 	}
 	ws.Open("/ws/two/"+scalarValues, lib.Content, 1)
-	got := ws.WorkspaceFindings()
+	got := declaredTwice(ws.WorkspaceFindings())
 	if len(got) != 1 {
 		t.Fatalf("%d findings, want 1: %+v", len(got), got)
 	}
@@ -167,5 +178,23 @@ func TestDuplicateLibrariesOrdersFindingsOnOneDocumentByUsedCopy(t *testing.T) {
 		if got[i].Document != "/ws/s/both.sysml" || got[i].Used != used {
 			t.Errorf("finding %d on %q (used %q), want on /ws/s/both.sysml with %s used", i, got[i].Document, got[i].Used, used)
 		}
+	}
+}
+
+// A loaded `library package` of a bundled library package's name replaces it, which the notice
+// reports: the two are not declared twice, and two loaded copies name the loaded one as used.
+func TestDuplicateLibrariesLeavesAReplacedLibraryPackageToTheNotice(t *testing.T) {
+	ws := model.NewWorkspace()
+	ws.Open("/ws/one.sysml", []byte("library package ScalarValues { attribute def Mine; }"), 1)
+	if got := ws.WorkspaceFindings(); len(got) != 1 || got[0].Diagnostic.Code != checkws.CodeLibraryReplaced {
+		t.Fatalf("one loaded library package of a bundled name: findings = %+v, want the notice alone", got)
+	}
+	ws.Open("/ws/two.sysml", []byte("library package ScalarValues { attribute def Mine; }"), 1)
+	got := declaredTwice(ws.WorkspaceFindings())
+	if len(got) != 1 {
+		t.Fatalf("two loaded copies: %d declared-twice findings, want 1: %+v", len(got), got)
+	}
+	if f := got[0]; f.Document != "/ws/two.sysml" || f.Used != "/ws/one.sysml" || f.Library {
+		t.Errorf("finding on %q (used %q), want the second loaded copy with the first used", f.Document, f.Used)
 	}
 }

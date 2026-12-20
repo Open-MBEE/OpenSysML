@@ -100,6 +100,9 @@ func (c *calcCompiler) compileStatement(stmt lower.Statement, layout *frameLayou
 		if s.Value == nil {
 			return nil, false, ineligible(fmt.Sprintf("local %q declares no value", s.Name))
 		}
+		if s.Restated {
+			return nil, false, ineligible(fmt.Sprintf("local %q is restated by a more specific calc", s.Name))
+		}
 		if err := plainScope(s.Scope); err != nil {
 			return nil, false, err
 		}
@@ -273,7 +276,7 @@ func ifStmt(cond compiledExpr, then, els compiledStmt) compiledStmt {
 		}
 		if cv.Kind != semantics.ValBool {
 			return scalar{}, false, fmt.Errorf("%s: condition of 'if' must evaluate to a Boolean, got %s",
-				calcBodyDescription, ValConst)
+				calcBodyDescription, DescribeValue(cv.boxed()))
 		}
 		if cv.truth() {
 			return then(ctx, frame)

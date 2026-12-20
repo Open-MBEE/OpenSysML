@@ -191,9 +191,9 @@ func assignmentLines(model []solve.Assignment) []string {
 		if a.Dead {
 			continue
 		}
-		line := fmt.Sprintf("  %s = %s", notationName(a.Var.Name), a.Value)
+		line := fmt.Sprintf("  %s = %s", solve.NameText(a.Var.Name), a.Value)
 		if a.Rendered {
-			line = fmt.Sprintf("  %s = %s", notationName(a.Var.Name), solve.ValueText(a.Var, a.Value))
+			line = fmt.Sprintf("  %s = %s", solve.NameText(a.Var.Name), solve.ValueText(a.Var, a.Value))
 		} else {
 			line += "  (as the solver wrote it)"
 		}

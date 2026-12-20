@@ -2,6 +2,8 @@
 
 import atexit
 from fractions import Fraction
+from contextlib import contextmanager
+
 import grpc
 import os
 import queue
@@ -17,19 +19,23 @@ from opensysml.action_run import ActionOutputs
 from opensysml.binary import ensure_binary, resolve_latest_version
 from opensysml.capabilities import (
     CAPABILITY_ELEMENT_PROPERTIES,
+    CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
     CAPABILITY_INLINE_DOCUMENT_QUERY,
     CAPABILITY_QUERY_RESULT_VIEW,
     CAPABILITY_CONVERT_CHECK_DIAGNOSTICS,
     CAPABILITY_CONVERT_COMPACT,
     CAPABILITY_CONVERT_INHERITED_MEMBERS,
+    CAPABILITY_CONVERT_PROJECTION,
     CAPABILITY_CONVERT_LIBRARY_STUBS,
     CAPABILITY_OSLC_QUERY,
     CAPABILITY_APPLY_EDITS,
     CAPABILITY_AUTHORING,
     CAPABILITY_CONNECTION_AUTHORING,
     CAPABILITY_MEMBER_MODIFIERS,
+    CAPABILITY_GRAPH_CUTOFF_WARNINGS,
     CAPABILITY_SYMBOL_LOOKUP_KIND,
     CAPABILITY_SYMBOL_MEMBER_DIRECTION,
+    CAPABILITY_SYMBOL_DERIVED_READS,
     CAPABILITY_SYMBOL_NAME_RESOLUTION,
     CAPABILITY_CONSTRAINT_BODY_AUTHORING,
     CAPABILITY_STATE_ACTION_AUTHORING,
@@ -45,8 +51,10 @@ from opensysml.capabilities import (
     CAPABILITY_DOCUMENTATION_AUTHORING,
     CAPABILITY_COMMENT_AUTHORING,
     CAPABILITY_INLINE_LANGUAGE,
+    CAPABILITY_PARSE_GRAPH_FORMATS,
     CAPABILITY_PARSE_SOURCES,
     CAPABILITY_PARSE_SOURCES_AFFECTED,
+    CAPABILITY_PARSE_SOURCES_KEEP,
     CAPABILITY_STRICT_CONFORMANCE,
     CAPABILITY_COMPLEX_VALUES,
     CAPABILITY_CONVERT,
@@ -54,7 +62,9 @@ from opensysml.capabilities import (
     CAPABILITY_DOCUMENT_QUERY,
     CAPABILITY_ENGINES,
     CAPABILITY_EVALUATE_SUBJECT,
+    CAPABILITY_UNIT_SYSTEM,
     CAPABILITY_FEATURE_VALUES,
+    CAPABILITY_INSTANCE_FETCH,
     CAPABILITY_INSTANCE_PATHS,
     CAPABILITY_FUNCTION_VALUES,
     CAPABILITY_IMPLICIT_PARAMETERS,
@@ -76,6 +86,7 @@ from opensysml.capabilities import (
     CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
     CAPABILITY_RENDER_VIEW,
     CAPABILITY_RENDER_VIEW_FORM,
+    CAPABILITY_RENDER_VIEW_ROLES,
     CAPABILITY_CHECK,
     CAPABILITY_EXPORT_GRAPHS,
     CAPABILITY_SCHEDULE,
@@ -87,6 +98,8 @@ from opensysml.capabilities import (
     CAPABILITY_VERIFICATION_QUESTIONS,
     CAPABILITY_VERIFICATION_ARGUMENTS,
     CAPABILITY_IMPORT_DATA,
+    CAPABILITY_IMPORT_DIAGRAM,
+    CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
     CAPABILITY_COMPARE_RESULTS,
     MissingCapabilityError,
     ServerInfo,
@@ -101,6 +114,7 @@ from opensysml.conversion import (
     ExperimentalFeatureWarning,
     MIGRATED_NOT_CONVERTED,
     Migration,
+    Projection,
     is_experimental,
     is_v1,
     migration_report_of,
@@ -118,7 +132,7 @@ from opensysml.document import (
     result_of as document_result,
 )
 from opensysml.edit import EditedDocument, error_for_failure, failure_name, referrers_of, result_of
-from opensysml.importcompare import comparison_result, import_result
+from opensysml.importcompare import comparison_result, diagram_import_result, import_result
 from opensysml.enumeration import EnumLiteral
 from opensysml.exploration import Coverage, Exploration, Outcome
 from opensysml.errors import (
@@ -131,6 +145,7 @@ from opensysml.errors import (
     ModelError,
     ModelFileNotFoundError,
     ModelNotFoundError,
+    ServiceTimeoutError,
     StaleServiceError,
     SymbolNotFoundError,
     UnsupportedValueError,
@@ -139,9 +154,15 @@ from opensysml.errors import (
     from_rpc_error,
     translate_rpc_errors,
 )
-from opensysml.element_properties import element_properties_of
+from opensysml.element_properties import ExcludedDocument, element_properties_of
 from opensysml.query import QueryError, build_query, elements_of
-from opensysml.sources import source_documents
+from opensysml.sources import (
+    GRAPH_LANGUAGES,
+    LANGUAGES,
+    is_graph_path,
+    language_error,
+    source_documents,
+)
 from opensysml.values import (
     Array,
     Function,
@@ -272,6 +293,45 @@ _STDERR_LINES_KEPT = 20
 
 #: Seconds a failed child's log is waited for, so an error can quote all of it.
 STDERR_DRAIN_TIMEOUT = 0.5
+
+#: Seconds a call may take when neither the connection nor the call says
+#: otherwise: the Go client's default.
+DEFAULT_CALL_TIMEOUT = 600.0
+
+#: Stands for the connection's own deadline where None means no deadline.
+_CONNECTION_TIMEOUT = object()
+
+
+def _checked_timeout(timeout):
+    """A deadline in seconds, or None for none; anything else is refused."""
+    if timeout is None:
+        return None
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not 0 < timeout < float('inf'):
+        raise ValueError(f"timeout must be a positive number of seconds or None, got {timeout!r}")
+    return float(timeout)
+
+
+class _DeadlineStub:
+    """A service stub whose every call carries its connection's deadline.
+
+    A call that names a timeout of its own keeps it.
+    """
+
+    def __init__(self, stub, deadline):
+        self._stub = stub
+        self._deadline = deadline
+
+    def __getattr__(self, name):
+        method = getattr(self._stub, name)
+        deadline = self._deadline
+
+        def call(request, timeout=_CONNECTION_TIMEOUT, **options):
+            if timeout is _CONNECTION_TIMEOUT:
+                timeout = deadline()
+            return method(request, timeout=timeout, **options)
+
+        return call
+
 
 #: Private services this interpreter started, keyed by the release required of
 #: them, each counting the connections holding it. One child per interpreter per
@@ -781,6 +841,17 @@ def _join_private_service(version, required_release):
         return service
 
 
+def _release_private_service(service):
+    """Give back one reference on a private service, stopping it at the last."""
+    with _private_services_lock:
+        service.refs -= 1
+        if service.refs > 0:
+            return
+        if _private_services.get(service.key) is service:
+            del _private_services[service.key]
+    service.stop()
+
+
 def _disown_private_services():
     """Give up, in a child of fork(), the services its parent started.
 
@@ -1188,7 +1259,8 @@ class Connection:
     """
     
     def __init__(self, host='localhost', port=None, auto_start=True,
-                 version=None, require_capabilities=None, token=None):
+                 version=None, require_capabilities=None, token=None,
+                 timeout=DEFAULT_CALL_TIMEOUT):
         """Initialize connection to sysml-grpc service.
         
         Args:
@@ -1218,17 +1290,36 @@ class Connection:
                 service that requires one (one serving an address other
                 machines reach). Defaults to $OPENSYSML_GRPC_TOKEN; a private
                 child needs none
+            timeout (float, optional): Seconds any one call may take, the
+                handshake made here included, before it is cancelled and
+                raises ServiceTimeoutError (default: DEFAULT_CALL_TIMEOUT, ten
+                minutes). None sets no deadline. call_timeout() overrides it
+                for the calls of a block
 
         Raises:
             ValueError: If host names a port that is unreadable or disagrees
-                with port
+                with port, or timeout is not a positive number or None
+            ServiceTimeoutError: If the service does not answer the handshake
+                within timeout
             ConnectionError: If a private child cannot be started
             AuthenticationError: If the service wants a token this connection
                 does not carry, or carries wrong
             StaleServiceError: If the service reached is another release
             MissingCapabilityError: If the service lacks a required capability
         """
+        self._timeout = _checked_timeout(timeout)
+        #: The deadline call_timeout() set for the calling thread, if it set one.
+        self._timeout_override = threading.local()
+        #: Held while the connection moves to a replacement private service.
+        self._service_lock = threading.RLock()
+        self._service_lock_pid = os.getpid()
         self._cleaned_up = False
+        #: Set while a replacement has yet to pass the handshake.
+        self._handshake_owed = False
+        #: Counts the private services replaced; an Instance carries the count it was made at.
+        self._service_generation = 0
+        #: Marks the thread making that handshake, whose calls go through.
+        self._in_handshake = threading.local()
         self._server_info = None
         self._channel = None
         #: The private child this connection holds, or None for one it does not manage.
@@ -1252,23 +1343,218 @@ class Connection:
                 f"service at {self._address} (not started by this client)"
             )
 
-        self._channel = open_channel(self._address, self._token)
-        self._service = sysml_pb2_grpc.SysMLServiceStub(self._channel)
         try:
+            self._open()
             if self._private is None:
                 self._check_managed_service_release()
-            else:
-                # The handshake is also the child's readiness check: it answers
-                # once it serves the address it reported binding.
-                self._raise_if_release_mismatch(self.server_info())
-            for capability in sorted(self._required_capabilities):
-                require(self.server_info(), capability, upgrade_remedy(capability))
+            self._handshake()
         except BaseException:
             # A refused connection is never returned, so nothing else can
             # release its channel or the reference it took on the service.
             self.close()
             raise
     
+    def _open(self):
+        """Open the channel to the address this connection now has."""
+        self._channel = open_channel(self._address, self._token)
+        self._service = _DeadlineStub(
+            sysml_pb2_grpc.SysMLServiceStub(self._channel), self._call_deadline
+        )
+        self._server_info = None
+
+    def _handshake(self):
+        """Check what the service reports against what this connection requires."""
+        if self._private is not None:
+            # The handshake is also the child's readiness check: it answers
+            # once it serves the address it reported binding.
+            self._raise_if_release_mismatch(self.server_info())
+        for capability in sorted(self._required_capabilities):
+            require(self.server_info(), capability, upgrade_remedy(capability))
+
+    def _call_deadline(self):
+        """Seconds the calling thread's next call may take, or None for no deadline."""
+        return getattr(self._timeout_override, 'seconds', self._timeout)
+
+    @contextmanager
+    def call_timeout(self, timeout):
+        """Give the calls of a block a deadline of their own.
+
+        Every call the calling thread makes on this connection inside the
+        block, through the connection or through a model or symbol it loaded,
+        takes this deadline in place of the connection's; other threads keep
+        theirs. A long run on purpose (a sweep, a batch of runs, a check with a
+        budget of its own) is given a longer one this way::
+
+            with connection.call_timeout(3600):
+                table = connection.run_sweep(...)
+
+        Args:
+            timeout (float, optional): Seconds each call may take, or None for
+                no deadline
+
+        Raises:
+            ValueError: If timeout is not a positive number or None
+        """
+        override = self._timeout_override
+        had, before = hasattr(override, 'seconds'), getattr(override, 'seconds', None)
+        override.seconds = _checked_timeout(timeout)
+        try:
+            yield self
+        finally:
+            if had:
+                override.seconds = before
+            else:
+                del override.seconds
+
+    def restart_service(self):
+        """Stop the private service this connection holds and start a new one.
+
+        The way out of a private service that is alive but does not answer,
+        after a call on it timed out. The service is shared by every connection
+        of this process that requires the same release: their calls in flight
+        fail with ConnectionError, and each moves to the new service at its next
+        call. The new service holds none of the models the old one had loaded,
+        so a call on one of those raises ModelNotFoundError: load it again.
+
+        Raises:
+            ConnectionError: If this connection holds no private service (it
+                was closed, or names a service it does not manage), or the new
+                one cannot be started
+            ServiceTimeoutError: If another thread was still replacing the
+                service at the calling thread's deadline
+        """
+        service = self._private
+        if service is None:
+            raise ConnectionError(
+                "restart_service() restarts the private service a connection started, "
+                f"and this one holds none: the {self._origin} is not this client's to stop"
+                if not self._cleaned_up else
+                "restart_service() needs an open connection, and this one is closed"
+            )
+        if service.disowned:
+            raise ConnectionError(
+                "restart_service() restarts the private service this process started, "
+                f"and the {self._origin} was inherited across fork(): it is the "
+                "parent's to stop"
+            )
+        with self._replacing():
+            if self._private is not service:
+                # Another thread replaced it while this one waited, or closed the connection.
+                return
+            with _private_services_lock:
+                if _private_services.get(service.key) is service:
+                    del _private_services[service.key]
+            service.stop()
+            self._follow_private_service()
+
+    def _replacement_lock(self):
+        """The lock this connection moves to a replacement service under.
+
+        Made anew in a child of fork(), where the thread that held it may not exist.
+        """
+        with _private_services_lock:
+            if self._service_lock_pid != os.getpid():
+                self._service_lock, self._service_lock_pid = threading.RLock(), os.getpid()
+            return self._service_lock
+
+    @contextmanager
+    def _replacing(self):
+        """Hold the replacement lock, waiting for it no longer than a call may take.
+
+        Raises:
+            ServiceTimeoutError: If another thread held it for the calling thread's deadline
+        """
+        lock, deadline = self._replacement_lock(), self._call_deadline()
+        if not lock.acquire(timeout=-1 if deadline is None else deadline):
+            raise ServiceTimeoutError(
+                f"the {self._origin} was still being replaced by another thread after "
+                f"{deadline:g}s, the deadline of this call",
+                grpc.StatusCode.DEADLINE_EXCEEDED,
+            )
+        try:
+            yield
+        finally:
+            lock.release()
+
+    def _follow_private_service(self):
+        """Move to the replacement of a private service that has exited.
+
+        A connection that kept the address of a dead child would fail every
+        call from then on. The replacement is the one a new connection would
+        join, and it has loaded none of the dead one's models. No call reaches
+        it before it has passed the handshake.
+
+        Raises:
+            ConnectionError: If a replacement cannot be started
+            ServiceTimeoutError: If another thread was still making the move at
+                the calling thread's deadline
+        """
+        if getattr(self._in_handshake, 'now', False):
+            return
+        if not self._handshake_owed and not self._lost_private_service():
+            return
+        with self._replacing():
+            if self._lost_private_service() and not self._replace_private_service():
+                return
+            if self._handshake_owed:
+                self._in_handshake.now = True
+                try:
+                    self._handshake()
+                finally:
+                    del self._in_handshake.now
+                self._handshake_owed = False
+
+    def _replace_private_service(self):
+        """Swap the dead private service for the one a new connection would join.
+
+        Returns:
+            bool: False when the connection was closed meanwhile, and holds nothing
+        """
+        # Owed from before the swap, so no other thread calls the replacement unchecked.
+        self._handshake_owed = True
+        replacement = _join_private_service(self._version, self._required_release())
+        # close() gives up the hold under the same lock, so exactly one of the two is held.
+        with _private_services_lock:
+            service, channel = self._private, self._channel
+            if service is not None:
+                # Before the channel opens, so no answer of the replacement is stamped as the old one's.
+                self._service_generation += 1
+                self._adopt(replacement)
+                self._open()
+        if service is None:
+            _release_private_service(replacement)
+            return False
+        _release_private_service(service)
+        if channel:
+            channel.close()
+        return True
+
+    def _refuse_stale(self, instance):
+        """Refuse an Instance made before this connection moved to a replacement service.
+
+        The replacement numbers its objects anew, so the id may be another object's there.
+
+        Raises:
+            ValueError: If the service that produced ``instance`` has been replaced
+        """
+        if instance._connection is not self:
+            return
+        self._follow_private_service()
+        if instance._generation != self._service_generation:
+            raise ValueError(
+                f"{instance} is an object of a private service this connection has since "
+                "replaced: the replacement holds none of its objects, and the id may be "
+                "another object's there. Load the model and instantiate again"
+            )
+
+    def _lost_private_service(self):
+        """Whether the private service this connection holds has exited.
+
+        One inherited across fork() is its parent's, and is never replaced here.
+        """
+        service = self._private
+        return service is not None and not service.disowned and not service.alive()
+
     def _check_managed_service_release(self):
         """Check the release of a service somebody else manages.
 
@@ -1313,9 +1599,10 @@ class Connection:
 
     def close(self):
         """Close the gRPC channel and release any hold on a private service."""
+        # The hold first: a replacement under way then opens no channel after this one closes.
+        self._cleanup_service()
         if self._channel:
             self._channel.close()
-        self._cleanup_service()
     
     def __enter__(self):
         """Context manager entry."""
@@ -1330,8 +1617,10 @@ class Connection:
         """The service stub, with any release check still owed done first.
 
         Every call goes through here, so a service that came up after the client
-        was built is checked at whichever call reaches it first.
+        was built is checked at whichever call reaches it first, and a private
+        service that exited is replaced before the call is made.
         """
+        self._follow_private_service()
         if self._check_release_on_handshake:
             self.server_info()
         return self._service
@@ -1350,7 +1639,9 @@ class Connection:
         Raises:
             StaleServiceError: If a release was asked for and this first answer
                 shows the service is another one
+            ServiceTimeoutError: If the service does not answer in time
         """
+        self._follow_private_service()
         if self._server_info is None:
             request = sysml_pb2.ServerInfoRequest()
             try:
@@ -1382,7 +1673,9 @@ class Connection:
         """Load a SysML model from file.
         
         Args:
-            file_path (str): Path to .sysml file
+            file_path (str): Path to a .sysml or .kerml file, or to a graph of
+                the model: .json (API JSON), or .ttl/.turtle (Turtle), which
+                needs the ``parse_graph_formats`` capability
             strict (bool): Refuse a model the service reported errors for,
                 instead of returning one whose lookups fail later. The
                 :class:`~opensysml.errors.ModelError` raised carries the model, so
@@ -1402,9 +1695,16 @@ class Connection:
         self._require_strict_conformance(strict_conformance)
         request = sysml_pb2.ParseFileRequest(
             file_path=file_path, strict_conformance=strict_conformance)
-        capabilities = (
-            (CAPABILITY_STRICT_CONFORMANCE,) if strict_conformance else ()
-        )
+        capabilities = []
+        if is_graph_path(os.fspath(file_path)):
+            require(
+                self.server_info(),
+                CAPABILITY_PARSE_GRAPH_FORMATS,
+                upgrade_remedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+            )
+            capabilities.append(CAPABILITY_PARSE_GRAPH_FORMATS)
+        if strict_conformance:
+            capabilities.append(CAPABILITY_STRICT_CONFORMANCE)
         with translate_rpc_errors(
             not_found=ModelFileNotFoundError,
             unimplemented=self._capability_refusal(capabilities),
@@ -1432,8 +1732,9 @@ class Connection:
         Args:
             content (str): SysML source code
             strict (bool): Refuse a model the service reported errors for
-            language (str, optional): "sysml" or "kerml"; the language the
-                inline content is written in
+            language (str, optional): "sysml", "kerml", "api-json" or "ttl";
+                the language the inline content is written in. A graph
+                ("api-json", "ttl") needs the ``parse_graph_formats`` capability
             strict_conformance (bool): Ask whether the content is conforming
                 SysML v2: notation only OpenSysML accepts is an error, not a
                 warning
@@ -1450,14 +1751,22 @@ class Connection:
                 CAPABILITY_INLINE_LANGUAGE,
                 upgrade_remedy(CAPABILITY_INLINE_LANGUAGE),
             )
-            if language not in ("sysml", "kerml"):
-                raise ValueError("language must be 'sysml' or 'kerml'")
+            if language not in LANGUAGES:
+                raise language_error()
+            if language in GRAPH_LANGUAGES:
+                require(
+                    self.server_info(),
+                    CAPABILITY_PARSE_GRAPH_FORMATS,
+                    upgrade_remedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+                )
         self._require_strict_conformance(strict_conformance)
         request = sysml_pb2.ParseFileRequest(
             content=content, language=language or "", strict_conformance=strict_conformance)
         capabilities = []
         if language is not None:
             capabilities.append(CAPABILITY_INLINE_LANGUAGE)
+        if language in GRAPH_LANGUAGES:
+            capabilities.append(CAPABILITY_PARSE_GRAPH_FORMATS)
         if strict_conformance:
             capabilities.append(CAPABILITY_STRICT_CONFORMANCE)
         with translate_rpc_errors(
@@ -1470,7 +1779,7 @@ class Connection:
         return model
 
     def parse_sources(self, documents, strict=False, strict_conformance=False,
-                      base_model_hash=''):
+                      base_model_hash='', keep=None):
         """Parse several documents together as one model.
 
         An import from one document into another resolves, and each
@@ -1503,6 +1812,11 @@ class Connection:
                 service cannot compare, such as for a set it has not seen
                 before; a base it no longer holds is not an error. Needs the
                 ``parse_sources_affected`` capability.
+            keep (bool, optional): Whether the service keeps the parsed model
+                in its cache; ``None``, the default, keeps it. ``False`` answers
+                a transient model, such as a derived union read for its results,
+                without evicting or promoting a model the caller holds. Stating
+                either value needs the ``parse_sources_keep`` capability.
 
         Returns:
             Model: The model of all the documents, with one root per document
@@ -1515,7 +1829,7 @@ class Connection:
                 of none of the accepted forms
             MissingCapabilityError: If the service predates ``parse_sources``,
                 or ``strict_conformance``/``inline_language``/
-                ``parse_sources_affected`` when asked for
+                ``parse_sources_affected``/``parse_sources_keep`` when asked for
             ModelFileNotFoundError: If the service cannot read a file
             InvalidRequestError: If the service refuses the documents
             ModelError: If the service could not parse the documents as a
@@ -1547,6 +1861,13 @@ class Connection:
                 upgrade_remedy(CAPABILITY_INLINE_LANGUAGE),
             )
             capabilities.append(CAPABILITY_INLINE_LANGUAGE)
+        if any(source.is_graph for source in sources):
+            require(
+                info,
+                CAPABILITY_PARSE_GRAPH_FORMATS,
+                upgrade_remedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+            )
+            capabilities.append(CAPABILITY_PARSE_GRAPH_FORMATS)
         self._require_strict_conformance(strict_conformance)
         if strict_conformance:
             capabilities.append(CAPABILITY_STRICT_CONFORMANCE)
@@ -1562,6 +1883,14 @@ class Connection:
             strict_conformance=strict_conformance,
             base_model_hash=base_model_hash,
         )
+        if keep is not None:
+            require(
+                info,
+                CAPABILITY_PARSE_SOURCES_KEEP,
+                upgrade_remedy(CAPABILITY_PARSE_SOURCES_KEEP),
+            )
+            capabilities.append(CAPABILITY_PARSE_SOURCES_KEEP)
+            request.keep = bool(keep)
         with translate_rpc_errors(
             not_found=ModelFileNotFoundError,
             unimplemented=self._capability_refusal(capabilities),
@@ -1585,7 +1914,7 @@ class Connection:
                 from_format='', tolerate_syntax_errors=False, id_form='',
                 include_library_stubs=False, compact=False, omit_derived=False,
                 keep_derived=(), include_check_diagnostics=False,
-                inherited_members=False):
+                inherited_members=False, projection=None):
         """Write a model out in another of the formats OpenSysML writes.
 
         The source is a loaded model, named by its hash, or one named the way
@@ -1639,6 +1968,10 @@ class Connection:
                 model with errors is told apart from one of a clean model.
                 Notation sources only. Needs the ``convert_check_diagnostics``
                 capability.
+            projection (Projection, optional): For api-json, write only the
+                elements named by qualified name, metaclass or annotation
+                type; what is written is byte-identical to the whole corpus.
+                Needs the ``convert_projection`` capability.
 
         A SysML v1 model — ``from_format`` of 'xmi', 'uml' or 'mdzip', or a
         file_path with that extension — is refused: it is migrated, not
@@ -1720,6 +2053,12 @@ class Connection:
                 CAPABILITY_CONVERT_CHECK_DIAGNOSTICS,
                 upgrade_remedy(CAPABILITY_CONVERT_CHECK_DIAGNOSTICS),
             )
+        if projection is not None and not projection.is_empty():
+            require(
+                self.server_info(),
+                CAPABILITY_CONVERT_PROJECTION,
+                upgrade_remedy(CAPABILITY_CONVERT_PROJECTION),
+            )
 
         request = sysml_pb2.ConvertRequest(
             to_format=to_format,
@@ -1733,6 +2072,10 @@ class Connection:
             keep_derived=keep_derived,
             include_check_diagnostics=include_check_diagnostics,
         )
+        if projection is not None:
+            request.projection.qualified_names.extend(projection.qualified_names)
+            request.projection.metaclasses.extend(projection.metaclasses)
+            request.projection.annotation_types.extend(projection.annotation_types)
         if file_path is not None:
             request.file_path = file_path
         elif content is not None:
@@ -1975,7 +2318,7 @@ class Connection:
                 place of the standard's Query; not combined with the others.
                 An empty string is no OSLC at all, so the structured query
                 (empty, answering every element) is sent instead
-            as_view (bool): Also answer the selection as a ``QVTS::QueryResult``
+            as_view (bool): Also answer the selection as a ``QVTSView::QueryResult``
                 view, the answer's ``result_view``; a query that ends in a
                 path error then raises with the view as the error's
                 ``result_view``. Needs the ``query_result_view`` capability
@@ -2025,7 +2368,8 @@ class Connection:
             response = self._stub.Query(request)
         return elements_of(response)
 
-    def get_element_properties(self, model_hash, element=None, properties=(), *, name=None, id=None):
+    def get_element_properties(self, model_hash, element=None, properties=(), *, name=None, id=None,
+                               include_implied=False):
         """Read the metamodel properties of one element by their specification names.
 
         See :mod:`opensysml.element_properties`. The answer is what the model's
@@ -2064,8 +2408,15 @@ class Connection:
             CAPABILITY_ELEMENT_PROPERTIES,
             upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES),
         )
+        if include_implied:
+            require(
+                self.server_info(),
+                CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+                upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+            )
         request = sysml_pb2.GetElementPropertiesRequest(
-            model_hash=model_hash, element_id=asked, properties=list(properties)
+            model_hash=model_hash, element_id=asked, properties=list(properties),
+            include_implied=bool(include_implied),
         )
         if element is None and self.server_info().has(CAPABILITY_SYMBOL_LOOKUP_KIND):
             request.lookup = _lookup_kind(name)
@@ -2104,7 +2455,7 @@ class Connection:
                 "PartUsage"), ("name", "mass"))`` — with the
                 ``DocumentQueries`` library in scope and the model's own names
                 reachable; needs the ``inline_document_query`` capability
-            as_view (bool): Also answer as a ``QVTS::QueryResult`` view, the
+            as_view (bool): Also answer as a ``QVTSView::QueryResult`` view, the
                 result's ``result_view``; a query that ends in a path or model
                 error then raises with the view as the error's
                 ``result_view``. Needs the ``query_result_view`` capability
@@ -2259,12 +2610,14 @@ class Connection:
 
     def render_view(self, model_hash, view_name, ports="minimal", show=None, depth=0,
                     compartments="positioned", form=None, palette=None, style=None,
-                    lines=None, direction=None, link=None, unplaced=None):
-        """Render a named view with minimal or full ports, the optional notation elements named, above 0 a depth bound and the compartment folding named; ``form`` also writes it as text with the writer options named."""
+                    lines=None, direction=None, link=None, unplaced=None, roles="separate"):
+        """Render a named view with minimal or full ports, the optional notation elements named, above 0 a depth bound the compartment folding named and case roles separate or shared; ``form`` also writes it as text with the writer options named."""
         if ports not in ("minimal", "full"):
             raise ValueError("ports must be 'minimal' or 'full'")
         if compartments not in ("positioned", "most", "ports"):
             raise ValueError("compartments must be 'positioned', 'most' or 'ports'")
+        if roles not in ("separate", "shared"):
+            raise ValueError("roles must be 'separate' or 'shared'")
         if not isinstance(depth, int) or isinstance(depth, bool) or depth < 0:
             raise ValueError("depth must be a non-negative integer")
         written = {
@@ -2275,6 +2628,8 @@ class Connection:
         capabilities = [CAPABILITY_RENDER_VIEW]
         if written:
             capabilities.append(CAPABILITY_RENDER_VIEW_FORM)
+        if roles != "separate":
+            capabilities.append(CAPABILITY_RENDER_VIEW_ROLES)
         if form in ("html", "asciidoc"):
             capabilities.append(CAPABILITY_QUERY_RESULT_VIEW)
         for capability in capabilities:
@@ -2286,6 +2641,7 @@ class Connection:
             show=list(show or ()),
             depth=depth,
             compartments="" if compartments == "positioned" else compartments,
+            roles="" if roles == "separate" else roles,
             **written,
         )
         with translate_rpc_errors(
@@ -2389,6 +2745,54 @@ class Connection:
         documents = [EditedDocument(name=d.name, content=d.content) for d in response.documents]
         return import_result(response, documents)
 
+    def import_diagram(self, model_hash, drawio, view="", inline=False, dry_run=False, accept_documents=False,
+                       structure=False):
+        """Import an edited draw.io file of a view as layout annotations and
+        renames, as ``sysml -import-diagram`` does.
+
+        Args:
+            model_hash (str): Hash from ParseFile response
+            drawio (str): The draw.io file's text, as ``render_view`` wrote it
+                and a user then edited it
+            view (str): The page to import, by the view's qualified name; the
+                file's only page when empty (``-view``)
+            inline (bool): Write each annotation beside the element it is
+                about rather than in the view's body (``-import-inline``)
+            dry_run (bool): Report the edits and the notation they amount to,
+                changing nothing (``-import-dry-run``)
+            accept_documents (bool): Accept every edited document of a model
+                of several
+            structure (bool): Let the file author the model as well
+                (``-import-structure``): a shape or line drawn in draw.io is
+                declared and an element whose cells were deleted is deleted,
+                where the default reports them and leaves the model alone
+
+        Returns:
+            DiagramImportResult: The edits made, what the file left alone, the
+            edited documents and the hash of the imported model
+
+        Raises:
+            ExecutionError: If the model refused the edits; it is then unchanged
+            MissingCapabilityError: If the service predates ``import_diagram``,
+                or ``import_diagram_structure`` when ``structure`` is set
+            ModelNotFoundError: If the service no longer holds the model
+        """
+        needed = (CAPABILITY_IMPORT_DIAGRAM,)
+        if structure:
+            needed += (CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,)
+        for capability in needed:
+            require(self.server_info(), capability, upgrade_remedy(capability))
+        request = sysml_pb2.ImportDiagramRequest(
+            model_hash=model_hash, content=drawio, view=view, inline=inline, dry_run=dry_run,
+            accept_documents=accept_documents, structure=structure,
+        )
+        with translate_rpc_errors(unimplemented=self._capability_refusal(needed)):
+            response = self._stub.ImportDiagram(request)
+        if response.error:
+            raise ExecutionError(response.error, diagnostics=[Diagnostic(d) for d in response.diagnostics])
+        documents = [EditedDocument(name=d.name, content=d.content) for d in response.documents]
+        return diagram_import_result(response, documents)
+
     def compare_results(self, model_hash, results, actions=(), runs=0, seed=None, draws=None,
                         clock_step=None, observe=(), engine=None):
         """Run the configurations a SysML v1 tool's results sidecar indexes
@@ -2447,6 +2851,7 @@ class Connection:
     def get_symbol(
         self, model_hash, symbol_id=None, include_library_members=False, resolve_name=False, *, name=None, id=None,
         member_of="",
+        properties=(), include_implied=False, all_supertypes=False, excluded_documents=None,
     ):
         """Fetch a symbol of a cached model by qualified name or by element id.
 
@@ -2484,11 +2889,39 @@ class Connection:
         Returns:
             sysml_pb2.SymbolInfo or None: Symbol protobuf, or None if not found
 
+            properties (iterable of str): Metamodel properties to derive for
+                the symbol by specification name (``"sourceFeature"``), answered
+                in ``SymbolInfo.properties`` as ``get_element_properties``
+                answers them. None is derived unless named.
+            include_implied (bool): Derive ``properties`` over the model with
+                its implied relationships included.
+            all_supertypes (bool): Fill ``SymbolInfo.all_supertypes`` with every
+                direct and indirect supertype.
+            excluded_documents: A list the documents ``properties`` were derived
+                without are appended to, as
+                :class:`~opensysml.element_properties.ExcludedDocument`
+
         Raises:
             ValueError: Unless exactly one of ``symbol_id``, ``name`` and ``id`` is given
             MissingCapabilityError: ``member_of`` is given and the service
-                does not report ``symbol_member_direction``
+                does not report ``symbol_member_direction``; ``properties`` or
+                ``all_supertypes`` is given and it does not report
+                ``symbol_derived_reads``; ``include_implied`` is given with
+                ``properties`` and it does not report ``element_properties_implied``
         """
+        properties = list(properties)
+        if properties or all_supertypes:
+            require(
+                self.server_info(),
+                CAPABILITY_SYMBOL_DERIVED_READS,
+                upgrade_remedy(CAPABILITY_SYMBOL_DERIVED_READS),
+            )
+        if properties and include_implied:
+            require(
+                self.server_info(),
+                CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+                upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+            )
         asked = _one_lookup("symbol_id", symbol_id, name, id)
         if member_of:
             require(
@@ -2498,7 +2931,8 @@ class Connection:
             )
         request = sysml_pb2.GetSymbolRequest(
             model_hash=model_hash, symbol_id=asked, include_library_members=include_library_members,
-            member_of=member_of,
+            member_of=member_of, properties=properties, include_implied=include_implied,
+            all_supertypes=all_supertypes,
         )
         if symbol_id is None and self.server_info().has(CAPABILITY_SYMBOL_LOOKUP_KIND):
             request.lookup = _lookup_kind(name)
@@ -2507,7 +2941,11 @@ class Connection:
             request.resolve_name = self.server_info().has(CAPABILITY_SYMBOL_NAME_RESOLUTION)
         with translate_rpc_errors():
             response = self._stub.GetSymbol(request)
-        
+        if excluded_documents is not None:
+            excluded_documents.extend(
+                ExcludedDocument(document=d.document, error=d.error) for d in response.excluded_documents
+            )
+
         if response.error:
             # Symbol not found or other error
             return None
@@ -2520,6 +2958,7 @@ class Connection:
         model_hash,
         context_symbol_id=None,
         subject_symbol_id=None,
+        unit_system=None,
     ):
         """Evaluate a SysML expression.
         
@@ -2530,6 +2969,9 @@ class Connection:
             subject_symbol_id (str, optional): FQN of a part/usage to
                 instantiate and evaluate against, so a feature reads that
                 object's value rather than the declared default
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in; unset leaves
+                each result in the unit its operation gives
             
         Returns:
             Value from expression (int, float, bool, str, Instance, etc.)
@@ -2548,16 +2990,19 @@ class Connection:
                 upgrade_remedy(CAPABILITY_EVALUATE_SUBJECT),
             )
 
+        self._require_unit_system(unit_system)
+
         req = sysml_pb2.EvaluateRequest(
             model_hash=model_hash,
             expression=expression,
             context_symbol_id=context_symbol_id or "",
             subject_symbol_id=subject_symbol_id or "",
+            unit_system=unit_system or "",
         )
         
         capabilities = (
             (CAPABILITY_EVALUATE_SUBJECT,) if subject_symbol_id else ()
-        )
+        ) + self._unit_system_capabilities(unit_system)
         with translate_rpc_errors(
             unimplemented=self._capability_refusal(capabilities)
         ):
@@ -2578,7 +3023,9 @@ class Connection:
             model_hash (str): Hash from ParseFile response
             
         Returns:
-            Instance object
+            Instance object. Its ``diagnostics`` are the warnings the service
+            answered with, and ``complete`` is False when the graph was cut
+            short and a feature value names an object the graph does not hold.
             
         Raises:
             ExecutionError: If instantiation fails
@@ -2594,14 +3041,70 @@ class Connection:
         )
         
         with translate_rpc_errors():
-            response = self._stub.Instantiate(req)
+            # The stub is one service's, so the count read after it is that service's or later.
+            stub = self._stub
+            generation = self._service_generation
+            response = stub.Instantiate(req)
         
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
             raise ExecutionError(response.error, diagnostics=wrapped_diags)
         
         graph = {inst.id: inst for inst in response.instances}
-        return Instance(response.instance, graph, _connection=self, _model_hash=model_hash)
+        return Instance(
+            response.instance, graph, _connection=self, _model_hash=model_hash,
+            _generation=generation,
+            _diagnostics=[Diagnostic(d) for d in response.diagnostics],
+            _cutoffs_reported=self.server_info().has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
+        )
+
+    def get_instance(self, instance, model_hash):
+        """Fetch one object the service already holds for the model, with the
+        graph below it (the GetInstance RPC). It is how to read on from an
+        ``InstanceRef``: an object an instantiated graph names but, cut at the
+        service's bound, does not hold. Nothing is instantiated.
+
+        Args:
+            instance (int | str | InstanceRef | Instance): the object by id or
+                reference, or by path: the qualified name it was instantiated
+                as (``Garage::car``), its id (``#2``), or a path through
+                feature values from either (``Garage::car.wheels[2]``; indexes
+                count from 1)
+            model_hash (str): Hash from ParseFile response
+
+        Returns:
+            Instance: the object, resolving what is reachable from it within
+            the bound of one graph
+
+        Raises:
+            SymbolNotFoundError: no object has the id or the name
+            ValueError: the path reaches no object, or ``instance`` is an
+                Instance the model's population does not hold (a verification's,
+                or one of a private service since replaced)
+            TypeError: ``instance`` is no id, reference or path
+            ModelNotFoundError: If the service no longer holds the model
+            MissingCapabilityError: If the service predates ``instance_fetch``
+        """
+        from opensysml.instance import Instance
+
+        obj = _document_object(instance, self, model_hash)
+        self._require_instance_fetch()
+        self._require_feature_values()
+        req = sysml_pb2.GetInstanceRequest(model_hash=model_hash, object=obj)
+        with _object_rpc_errors(obj, model_hash):
+            stub = self._stub
+            generation = self._service_generation
+            response = stub.GetInstance(req)
+        if response.error:
+            wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
+            raise ExecutionError(response.error, diagnostics=wrapped_diags)
+        graph = {inst.id: inst for inst in response.instances}
+        return Instance(
+            response.instance, graph, _connection=self, _model_hash=model_hash,
+            _generation=generation,
+            _diagnostics=[Diagnostic(d) for d in response.diagnostics],
+            _cutoffs_reported=self.server_info().has(CAPABILITY_GRAPH_CUTOFF_WARNINGS),
+        )
 
     def instance_paths(self, instance, model_hash):
         """List every root-relative usage path that reaches one object the
@@ -2610,10 +3113,11 @@ class Connection:
         through connector ends and reference usages included.
 
         Args:
-            instance (int | str): the object by id, or by path: the qualified
-                name it was instantiated as (``Garage::car``), its id (``#2``),
-                or a path through feature values from either
-                (``Garage::car.wheels[2]``; indexes count from 1)
+            instance (int | str | InstanceRef | Instance): the object by id or
+                reference, or by path: the qualified name it was instantiated
+                as (``Garage::car``), its id (``#2``), or a path through
+                feature values from either (``Garage::car.wheels[2]``; indexes
+                count from 1)
             model_hash (str): Hash from ParseFile response
 
         Returns:
@@ -2624,19 +3128,17 @@ class Connection:
 
         Raises:
             SymbolNotFoundError: no object has the id or the name
-            ValueError: neither id nor path is given, or the path reaches no object
+            ValueError: neither id nor path is given, the path reaches no object,
+                or ``instance`` is an Instance the model's population does not hold
             ModelNotFoundError: If the service no longer holds the model
             MissingCapabilityError: If the service predates ``instance_paths``
         """
         from opensysml.instance import InstancePath, InstancePaths
 
+        obj = _document_object(instance, self, model_hash)
         self._require_instance_paths()
-        if isinstance(instance, str):
-            obj = sysml_pb2.DocumentObject(path=instance)
-        else:
-            obj = sysml_pb2.DocumentObject(instance_id=int(instance))
         req = sysml_pb2.InstancePathsRequest(model_hash=model_hash, object=obj)
-        with translate_rpc_errors():
+        with _object_rpc_errors(obj, model_hash):
             response = self._stub.InstancePaths(req)
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
@@ -2645,13 +3147,18 @@ class Connection:
     
     def execute_action(self, action_symbol_id, model_hash, inputs=None,
                        schedule=None, performer=None, advance=None, seed=None,
-                       draws=None, clock_step=0.0, trace=False, events=None):
+                       draws=None, clock_step=0.0, trace=False, events=None,
+                       unit_system=None):
         """Execute an action definition.
         
         Args:
             action_symbol_id (str): FQN of action def
             model_hash (str): Hash from ParseFile response
             inputs (dict, optional): Input parameter name → value
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in, as for
+                :meth:`eval`; unset leaves each result in the unit its
+                operation gives. No value or verdict depends on it
             trace (bool): Whether to return the run's typed execution trace
                 (token steps, waits, accepts, decisions, assignments, completion)
                 as :attr:`~opensysml.ActionOutputs.trace`; requires the
@@ -2721,7 +3228,7 @@ class Connection:
             raise ValueError("events are posted to the object performing the action: name one with performer")
         response = self._execute_action(action_symbol_id, model_hash, inputs, schedule, performer,
                                         advance=advance, seed=seed, draws=draws, clock_step=clock_step,
-                                        trace=trace, events=events)
+                                        trace=trace, events=events, unit_system=unit_system)
         trace_events = tuple(document_event_of(event) for event in response.trace)
         if response.error:
             wrapped_diags = [Diagnostic(d) for d in response.diagnostics]
@@ -2737,7 +3244,7 @@ class Connection:
         )
 
     def explore_action(self, action_symbol_id, model_hash, inputs=None,
-                       schedule="explore", performer=None):
+                       schedule="explore", performer=None, unit_system=None):
         """Run an action once per valid order of its choice points, within a budget.
 
         The service replays the action from the start, taking a different
@@ -2754,6 +3261,10 @@ class Connection:
                 ``"explore:runs=<n>,depth=<d>"``, bounding the runs made and the
                 choice points one run resolves; the service documents the
                 defaults
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in, as for
+                :meth:`eval`; unset leaves each result in the unit its
+                operation gives. No value or verdict depends on it
             performer (str, optional): The object the action runs on, as for
                 :meth:`execute_action`; every explored run makes it anew
 
@@ -2772,14 +3283,18 @@ class Connection:
             InvalidRequestError: If the schedule's options are malformed
         """
         _require_exploring(schedule)
-        response = self._execute_action(action_symbol_id, model_hash, inputs, schedule, performer)
+        response = self._execute_action(action_symbol_id, model_hash, inputs, schedule, performer,
+                                        unit_system=unit_system)
         return self._exploration_of(response)
 
     def _execute_action(self, action_symbol_id, model_hash, inputs, schedule, performer,
-                        advance=None, seed=None, draws=None, clock_step=0.0, trace=False, events=None):
-        """Send an ExecuteAction request, the schedule's and performer's capabilities checked first."""
+                        advance=None, seed=None, draws=None, clock_step=0.0, trace=False, events=None,
+                        unit_system=None):
+        """Send an ExecuteAction request, the schedule's, performer's and unit system's capabilities checked first."""
         pb_inputs = {name: self._python_to_value(val) for name, val in (inputs or {}).items()}
         capabilities = self._run_capabilities(schedule, performer, trace, CAPABILITY_ACTION_TRACE)
+        self._require_unit_system(unit_system)
+        capabilities = [*capabilities, *self._unit_system_capabilities(unit_system)]
         req = sysml_pb2.ExecuteActionRequest(
             model_hash=model_hash,
             action_symbol_id=action_symbol_id,
@@ -2790,6 +3305,7 @@ class Connection:
             clock_step=clock_step,
             trace=trace,
             events=events or [],
+            unit_system=unit_system or "",
         )
         _set_run_options(req, advance, seed)
         with translate_rpc_errors(unimplemented=self._capability_refusal(capabilities)):
@@ -3167,7 +3683,8 @@ class Connection:
         constraint, each requirement and each satisfaction assertion whose
         subject lies in the object's tree is evaluated against the object
         carrying it — a wheel's constraint against each wheel, not against the
-        car.
+        car. The objects a ``ref`` usage is bound to are checked too, each
+        once under the first path that reaches it.
 
         Args:
             symbol_id (str): FQN of the part definition or usage an object of
@@ -3237,7 +3754,7 @@ class Connection:
             bounded=response.bounded,
         )
 
-    def calc(self, symbol_id, model_hash, arguments=None, engine=None):
+    def calc(self, symbol_id, model_hash, arguments=None, engine=None, unit_system=None):
         """Invoke a calculation, as the REPL's ``%calc`` does.
 
         Arguments are bound positionally. A calc usage named with no arguments
@@ -3248,6 +3765,10 @@ class Connection:
             symbol_id (str): FQN of the calc definition or usage
             model_hash (str): Hash from ParseFile response
             arguments (list, optional): Positional arguments, as Python values
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in, as for
+                :meth:`eval`; unset leaves each result in the unit its
+                operation gives. No value or verdict depends on it
             engine (str, optional): The engine to ask, as for
                 :meth:`verify_constraint`
 
@@ -3273,11 +3794,13 @@ class Connection:
         """
         self._require_verification()
         self._require_engine(engine)
+        self._require_unit_system(unit_system)
         request = sysml_pb2.EvaluateCalcRequest(
             model_hash=model_hash,
             symbol_id=symbol_id,
             arguments=[self._python_to_value(arg) for arg in (arguments or [])],
             engine=_engine_field(engine),
+            unit_system=unit_system or "",
         )
         with translate_rpc_errors(
             unimplemented=self._capability_refusal((
@@ -3289,7 +3812,7 @@ class Connection:
                 CAPABILITY_SET_VALUES,
                 CAPABILITY_TENSOR_VALUES,
                 CAPABILITY_METAOBJECT_VALUES,
-            ) + self._engine_capabilities(engine))
+            ) + self._engine_capabilities(engine) + self._unit_system_capabilities(unit_system))
         ):
             response = self._stub.EvaluateCalc(request)
 
@@ -3311,7 +3834,8 @@ class Connection:
         return CalcResult(value, outputs, diagnostics=diagnostics, standing=Standing.of(response))
 
     def run_analysis(self, symbol_id, model_hash, subject=None, arguments=None,
-                     named_arguments=None, schedule=None, engine=None, tool_dry_run=False):
+                     named_arguments=None, schedule=None, engine=None, tool_dry_run=False,
+                     unit_system=None):
         """Run an analysis case, as the REPL's ``%analysis`` does.
 
         The subject named is instantiated and bound as the case's subject; a
@@ -3328,6 +3852,10 @@ class Connection:
                 the case on
             arguments (list, optional): Positional arguments, as Python values
             named_arguments (dict, optional): Arguments by parameter name
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in, as for
+                :meth:`eval`; unset leaves each result in the unit its
+                operation gives. No value or verdict depends on it
             schedule (str, optional): Scheduling policy the actions the case
                 performs resolve their choice points under, as for
                 :meth:`execute_action`; ``"explore"`` belongs to
@@ -3372,7 +3900,7 @@ class Connection:
             )
         response = self._run_analysis(
             symbol_id, model_hash, subject, arguments, named_arguments, schedule, engine,
-            tool_dry_run=tool_dry_run,
+            tool_dry_run=tool_dry_run, unit_system=unit_system,
         )
 
         diagnostics = [Diagnostic(d) for d in response.diagnostics]
@@ -3418,7 +3946,7 @@ class Connection:
         return result
 
     def explore_analysis(self, symbol_id, model_hash, subject=None, arguments=None,
-                         named_arguments=None, schedule="explore"):
+                         named_arguments=None, schedule="explore", unit_system=None):
         """Run an analysis case once per valid order of the choice points its actions meet.
 
         Runs agreeing on the case's outputs and on its objective and assertion
@@ -3434,6 +3962,10 @@ class Connection:
                 the case on
             arguments (list, optional): Positional arguments, as Python values
             named_arguments (dict, optional): Arguments by parameter name
+            unit_system (str, optional): "si" or "us-customary", the unit
+                system every computed quantity is reported in, as for
+                :meth:`eval`; unset leaves each result in the unit its
+                operation gives. No value or verdict depends on it
             schedule (str, optional): ``"explore"`` or
                 ``"explore:runs=<n>,depth=<d>"``
 
@@ -3455,16 +3987,18 @@ class Connection:
         """
         _require_exploring(schedule)
         response = self._run_analysis(
-            symbol_id, model_hash, subject, arguments, named_arguments, schedule, None
+            symbol_id, model_hash, subject, arguments, named_arguments, schedule, None,
+            unit_system=unit_system,
         )
         return self._exploration_of(response, response.failure_reason)
 
     def _run_analysis(self, symbol_id, model_hash, subject, arguments,
-                      named_arguments, schedule, engine, tool_dry_run=False):
+                      named_arguments, schedule, engine, tool_dry_run=False, unit_system=None):
         """Send a RunAnalysis request, its capabilities checked first."""
         self._require_verification()
         self._require_schedule(schedule)
         self._require_engine(engine)
+        self._require_unit_system(unit_system)
         request = sysml_pb2.RunAnalysisRequest(
             model_hash=model_hash,
             symbol_id=symbol_id,
@@ -3473,6 +4007,7 @@ class Connection:
             schedule=schedule or "",
             engine=_engine_field(engine),
             tool_dry_run=tool_dry_run,
+            unit_system=unit_system or "",
         )
         for name, arg in (named_arguments or {}).items():
             request.named_arguments[name].CopyFrom(self._python_to_value(arg))
@@ -3487,6 +4022,7 @@ class Connection:
                 CAPABILITY_METAOBJECT_VALUES,
                 *self._schedule_capabilities(schedule),
                 *self._engine_capabilities(engine),
+                *self._unit_system_capabilities(unit_system),
             ])
         ):
             return self._stub.RunAnalysis(request)
@@ -3974,6 +4510,24 @@ class Connection:
         for capability in self._schedule_capabilities(schedule):
             require(self.server_info(), capability, upgrade_remedy(capability))
 
+    def _require_unit_system(self, unit_system):
+        """Require ``unit_system`` of the service when a unit system is named.
+
+        A service that ignores the field would answer in the default units,
+        which reads as a result in the system asked for.
+        """
+        if unit_system:
+            require(
+                self.server_info(),
+                CAPABILITY_UNIT_SYSTEM,
+                upgrade_remedy(CAPABILITY_UNIT_SYSTEM),
+            )
+
+    @staticmethod
+    def _unit_system_capabilities(unit_system):
+        """The capability a unit system needs of the service: none when unset."""
+        return (CAPABILITY_UNIT_SYSTEM,) if unit_system else ()
+
     def _run_capabilities(self, schedule, performer, trace=False, trace_capability=CAPABILITY_STATE_TRACE):
         """The capabilities a run's schedule, performer and trace need, each required of the service."""
         capabilities = self._schedule_capabilities(schedule)
@@ -4017,6 +4571,14 @@ class Connection:
             self.server_info(),
             CAPABILITY_FEATURE_VALUES,
             upgrade_remedy(CAPABILITY_FEATURE_VALUES),
+        )
+
+    def _require_instance_fetch(self):
+        """Refuse to fetch an object from a service without the GetInstance RPC."""
+        require(
+            self.server_info(),
+            CAPABILITY_INSTANCE_FETCH,
+            upgrade_remedy(CAPABILITY_INSTANCE_FETCH),
         )
 
     def _require_instance_paths(self):
@@ -4064,6 +4626,7 @@ class Connection:
         elif py_value is None:
             return sysml_pb2.Value(null="")
         elif isinstance(py_value, Instance):
+            self._refuse_stale(py_value)
             return sysml_pb2.Value(instance_id=py_value.id)
         elif isinstance(py_value, Quantity):
             return self._require_exact_values(sysml_pb2.Value(quantity=py_value.to_pb()))
@@ -4193,12 +4756,15 @@ class Connection:
         Raises:
             ConnectionError: If a child cannot be started, or does not serve
         """
-        service = _join_private_service(self._version, self._required_release())
+        self._adopt(_join_private_service(self._version, self._required_release()))
+        atexit.register(self._cleanup_service)
+
+    def _adopt(self, service):
+        """Take a private service, already held, as the one this connection calls."""
         self._private = service
         self.host, self.port = split_target(service.address)
         self._address = service.address
         self._origin = f"{service.binary_path}, started by this client"
-        atexit.register(self._cleanup_service)
 
     def _cleanup_service(self):
         """Release this connection's hold, stopping the child if it was the last.
@@ -4206,17 +4772,56 @@ class Connection:
         The hold is dropped before the child is stopped, so a second call cannot
         stop it twice, and a connection that holds nothing stops nothing.
         """
-        if self._cleaned_up or self._private is None:
-            return
-        self._cleaned_up = True
-        service, self._private = self._private, None
+        # Under the lock a replacement is swapped in under, so the one released is the one held.
         with _private_services_lock:
-            service.refs -= 1
-            if service.refs > 0:
+            if self._cleaned_up or self._private is None:
                 return
-            if _private_services.get(service.key) is service:
-                del _private_services[service.key]
-        service.stop()
+            self._cleaned_up = True
+            service, self._private = self._private, None
+        _release_private_service(service)
+
+
+def _document_object(instance, connection, model_hash):
+    """The DocumentObject naming an object of the model by path (a str) or by
+    id (an int, an InstanceRef, or an Instance that model's population holds).
+    A bare id names whatever the service now holds under it."""
+    from opensysml.instance import Instance
+
+    if isinstance(instance, str):
+        return sysml_pb2.DocumentObject(path=instance)
+    if isinstance(instance, Instance):
+        # Other populations number their objects apart, so the id alone would name another object.
+        if instance._connection is not connection or instance._model_hash != model_hash:
+            raise ValueError(
+                f"{instance} is not an object this model holds: it was not instantiated or fetched "
+                "from the model over this connection, and its id may be another object's there"
+            )
+        connection._refuse_stale(instance)
+        instance = instance.id
+    if isinstance(instance, InstanceRef):
+        instance = instance.id
+    if isinstance(instance, bool) or not isinstance(instance, int):
+        raise TypeError(
+            f"an object is named by id, InstanceRef, Instance or path, not {type(instance).__name__}"
+        )
+    return sysml_pb2.DocumentObject(instance_id=instance)
+
+
+@contextmanager
+def _object_rpc_errors(obj, model_hash):
+    """translate_rpc_errors for a call naming ``obj`` in a model: a NOT_FOUND
+    is the model's when the service says so of this hash, and else a
+    SymbolNotFoundError naming the object as asked for, in the service's words."""
+    try:
+        yield
+    except grpc.RpcError as exc:
+        if isinstance(exc, grpc.Call) and exc.code() == grpc.StatusCode.NOT_FOUND:
+            details = exc.details() or ""
+            # The whole sentence, not a search: a quoted name in a path may spell anything.
+            if details and details != f"model not found: {model_hash}":
+                name = obj.path if obj.path else f"#{obj.instance_id}"
+                raise SymbolNotFoundError(name, message=details) from exc
+        raise from_rpc_error(exc) from exc
 
 
 def _lookup_kind(name):

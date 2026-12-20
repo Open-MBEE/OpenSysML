@@ -24,6 +24,9 @@ func (e *executor) evaluateWhereRelated(expression queryplan.Expression) (sequen
 	}
 	result := filtered(source)
 	for i, value := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		sym, _ := value.Element()
 		related, err := e.hasRelated(expression, walk, sym)
 		if err != nil {

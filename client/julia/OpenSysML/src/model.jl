@@ -1,4 +1,20 @@
-"""A path-backed or inline document passed to `parse_sources`."""
+"""Languages inline content may be declared in: a notation, or a graph of the model."""
+const LANGUAGES = ("sysml", "kerml", "api-json", "ttl")
+
+"""The `LANGUAGES` that are a graph of the model, which need `parse_graph_formats`."""
+const GRAPH_LANGUAGES = ("api-json", "ttl")
+
+_language_error() = ArgumentError("language must be 'sysml', 'kerml', 'api-json' or 'ttl'")
+
+# Whether the service reads the file at `path` as a Turtle graph. A .json path is a graph
+# every service reads, so it needs no capability.
+_is_graph_path(path::AbstractString) = lowercase(splitext(path)[2]) in (".ttl", ".turtle")
+
+"""
+A path-backed or inline document passed to `parse_sources`. A path's extension says what the
+file holds: notation, or a graph of the model (`.json`, `.ttl`, `.turtle`). Inline content is
+SysML unless `language` names one of `LANGUAGES`.
+"""
 struct SourceDocument
     path::Union{Nothing,String}
     content::Union{Nothing,String}
@@ -13,14 +29,17 @@ struct SourceDocument
             language === nothing || throw(ArgumentError("language applies to inline content"))
         else
             isempty(name) && throw(ArgumentError("inline content needs a name"))
-            language === nothing || language in ("sysml", "kerml") ||
-                throw(ArgumentError("language must be 'sysml' or 'kerml'"))
+            language === nothing || language in LANGUAGES || throw(_language_error())
         end
         new(path, content, name, language)
     end
 end
 
 SourceDocument(path::AbstractString) = SourceDocument(String(path), nothing, "", nothing)
+
+# Whether the service reads the document as a graph of the model.
+_is_graph(doc::SourceDocument) =
+    doc.path !== nothing ? _is_graph_path(doc.path) : doc.language in GRAPH_LANGUAGES
 SourceDocument(name::AbstractString, content::AbstractString; language=nothing) =
     SourceDocument(nothing, String(content), String(name),
                    language === nothing ? nothing : String(language))
@@ -164,15 +183,22 @@ function _model_from_answer(conn, answer; documents=String[], source_path=nothin
     return model
 end
 
-"""Parse a source file through the service."""
+"""
+Parse a source file through the service. Its extension says what it holds: `.sysml` or `.kerml`
+notation, or a graph of the model as `.json` (API JSON), `.ttl` or `.turtle` (Turtle, which
+needs the `parse_graph_formats` capability).
+"""
 function parse_file(conn::Connection, path::AbstractString; language::AbstractString="",
                     strict::Bool=false, strict_conformance::Bool=false)
     request = Dict{String,Any}("filePath" => String(path))
     needed = String[]
     if !isempty(language)
-        language in ("sysml", "kerml") ||
-            throw(ArgumentError("language must be 'sysml' or 'kerml'"))
+        language in LANGUAGES || throw(_language_error())
         request["language"] = String(language)
+    end
+    if _is_graph_path(path)
+        require_capability(conn, CAPABILITY_PARSE_GRAPH_FORMATS)
+        push!(needed, CAPABILITY_PARSE_GRAPH_FORMATS)
     end
     if strict_conformance
         require_capability(conn, CAPABILITY_STRICT_CONFORMANCE)
@@ -187,16 +213,22 @@ function parse_file(conn::Connection, path::AbstractString; language::AbstractSt
     _model_from_answer(conn, answer; documents=[String(path)], source_path=String(path), strict=strict)
 end
 
-"""Parse one inline SysML or KerML source document."""
+"""
+Parse one inline source document: SysML, or the `language` named, one of `LANGUAGES`. A graph
+of the model (`"api-json"`, `"ttl"`) needs the `parse_graph_formats` capability.
+"""
 function parse_source(conn::Connection, content::AbstractString; name::AbstractString="",
                       language::AbstractString="", strict::Bool=false,
                       strict_conformance::Bool=false)
-    !isempty(language) && !(language in ("sysml", "kerml")) &&
-        throw(ArgumentError("language must be 'sysml' or 'kerml'"))
+    !isempty(language) && !(language in LANGUAGES) && throw(_language_error())
     needed = String[]
     if !isempty(language)
         require_capability(conn, CAPABILITY_INLINE_LANGUAGE)
         push!(needed, CAPABILITY_INLINE_LANGUAGE)
+    end
+    if language in GRAPH_LANGUAGES
+        require_capability(conn, CAPABILITY_PARSE_GRAPH_FORMATS)
+        push!(needed, CAPABILITY_PARSE_GRAPH_FORMATS)
     end
     if strict_conformance
         require_capability(conn, CAPABILITY_STRICT_CONFORMANCE)
@@ -215,11 +247,15 @@ end
 
 function _parse_sources(conn::Connection, docs::Vector{SourceDocument};
                         strict::Bool=false, strict_conformance::Bool=false,
-                        base_model_hash::AbstractString="")
+                        base_model_hash::AbstractString="",
+                        keep::Union{Bool,Nothing}=nothing)
     require_capability(conn, CAPABILITY_PARSE_SOURCES)
     isempty(base_model_hash) || require_capability(conn, CAPABILITY_PARSE_SOURCES_AFFECTED)
+    keep === nothing || require_capability(conn, CAPABILITY_PARSE_SOURCES_KEEP)
     any(doc -> doc.language !== nothing, docs) &&
         require_capability(conn, CAPABILITY_INLINE_LANGUAGE)
+    graph = any(_is_graph, docs)
+    graph && require_capability(conn, CAPABILITY_PARSE_GRAPH_FORMATS)
     if strict_conformance
         require_capability(conn, CAPABILITY_STRICT_CONFORMANCE)
     end
@@ -238,11 +274,14 @@ function _parse_sources(conn::Connection, docs::Vector{SourceDocument};
     request = Dict{String,Any}("documents" => request_docs)
     strict_conformance && (request["strictConformance"] = true)
     isempty(base_model_hash) || (request["baseModelHash"] = String(base_model_hash))
+    keep === nothing || (request["keep"] = keep)
     needed = any(doc -> doc.language !== nothing, docs) ?
              (CAPABILITY_PARSE_SOURCES, CAPABILITY_INLINE_LANGUAGE) :
              (CAPABILITY_PARSE_SOURCES,)
+    graph && (needed = (needed..., CAPABILITY_PARSE_GRAPH_FORMATS))
     strict_conformance && (needed = (needed..., CAPABILITY_STRICT_CONFORMANCE))
     isempty(base_model_hash) || (needed = (needed..., CAPABILITY_PARSE_SOURCES_AFFECTED))
+    keep === nothing || (needed = (needed..., CAPABILITY_PARSE_SOURCES_KEEP))
     answer = _translate(; not_found=ModelFileNotFoundError, capabilities=needed,
                         connection=conn) do
         call(conn, "ParseSources", request)
@@ -255,11 +294,14 @@ end
 Parse multiple file-backed or inline source documents together. Given `base_model_hash`, the
 hash of a model of the same documents the caller holds results of, the new model's
 `affected(model)` names the documents whose results may differ from it (needs the
-`parse_sources_affected` capability).
+`parse_sources_affected` capability). With `keep=false` the answer is transient: it does not
+evict or promote a model the caller holds. Omitted, the model is kept; stating either value
+needs the `parse_sources_keep` capability.
 """
 function parse_sources(conn::Connection, documents; language::AbstractString="",
                        strict::Bool=false, strict_conformance::Bool=false,
-                       base_model_hash::AbstractString="")
+                       base_model_hash::AbstractString="",
+                       keep::Union{Bool,Nothing}=nothing)
     docs = source_documents(documents)
     if !isempty(language)
         docs = SourceDocument[doc.path === nothing && doc.language === nothing ?
@@ -267,7 +309,7 @@ function parse_sources(conn::Connection, documents; language::AbstractString="",
                               for doc in docs]
     end
     return _parse_sources(conn, docs; strict=strict, strict_conformance=strict_conformance,
-                          base_model_hash=base_model_hash)
+                          base_model_hash=base_model_hash, keep=keep)
 end
 
 """Return the diagnostics reported while parsing `model`."""
@@ -324,10 +366,25 @@ function symbol(model::Model, id::AbstractString)
     return get(answer, "symbol", answer)
 end
 
-"""Evaluate an expression, optionally in a symbol context or subject instance."""
-function evaluate(model::Model, expression::AbstractString; context=nothing, subject=nothing)
+# The unit system a computing request names (`sysml -unit-system`), refused up front by a
+# service that would ignore it and answer in the default units.
+function _unit_system!(conn::Connection, request::Dict{String,Any}, unit_system)
+    (unit_system === nothing || isempty(String(unit_system))) && return request
+    require_capability(conn, CAPABILITY_UNIT_SYSTEM)
+    request["unitSystem"] = String(unit_system)
+    request
+end
+
+"""
+Evaluate an expression, optionally in a symbol context or subject instance. `unit_system`
+(`"si"` or `"us-customary"`) reports computed quantities in that unit system; it requires
+`unit_system`.
+"""
+function evaluate(model::Model, expression::AbstractString; context=nothing, subject=nothing,
+                  unit_system=nothing)
     subject === nothing || require_capability(model.connection, CAPABILITY_EVALUATE_SUBJECT)
     request = Dict{String,Any}("modelHash" => model.hash, "expression" => String(expression))
+    _unit_system!(model.connection, request, unit_system)
     context === nothing || (request["contextSymbolId"] = String(context))
     subject === nothing || (request["subjectSymbolId"] = String(subject))
     answer = _check_error(call(model.connection, "Evaluate", request), "Evaluate")
@@ -461,11 +518,12 @@ end
 """
 Execute an action once. `trace` answers its token steps, waits, accepts, decisions and
 assignments; `events` are signals posted to `performer` in order, each once every token waits.
+`unit_system` (`"si"` or `"us-customary"`) reports computed quantities in that unit system.
 """
 function execute_action(model::Model, action_id::AbstractString; inputs=Dict(),
                         schedule::AbstractString="", performer=nothing, advance=nothing,
                         seed=nothing, draws=nothing, clock_step::Real=0.0, trace::Bool=false,
-                        events=())
+                        events=(), unit_system=nothing)
     _check_schedule(schedule)
     events = String[string(e) for e in events]
     isempty(events) || performer !== nothing ||
@@ -488,6 +546,7 @@ function execute_action(model::Model, action_id::AbstractString; inputs=Dict(),
     end
     trace && (request["trace"] = true)
     isempty(events) || (request["events"] = events)
+    _unit_system!(model.connection, request, unit_system)
     answer = _translate(; capabilities=Tuple(unique(needed)), connection=model.connection) do
         call(model.connection, "ExecuteAction", request)
     end

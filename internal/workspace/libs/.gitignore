@@ -1,2 +1,5 @@
 stdlib.snapshot
+stdlib.snapshot.gz
 snapshot_embedded.go
+snapshot_embedded_native.go
+snapshot_embedded_wasm.go

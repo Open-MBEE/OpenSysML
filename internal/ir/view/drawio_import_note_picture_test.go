@@ -2,11 +2,13 @@ package view
 
 import (
 	"bytes"
+	"errors"
 	"image"
 	"image/png"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -238,4 +240,55 @@ func mustReadFile(t *testing.T, path string) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+// A replaced picture the guard refuses is refused before the file system is asked anything of it,
+// so a link out of the view's directory answers as any other refused file does.
+func TestDrawioImportAsksThePictureGuardBeforeReading(t *testing.T) {
+	rendering, exported, dir := drawioPicturedRendering(t)
+	if err := os.Symlink(filepath.Join(t.TempDir(), "secret.png"), filepath.Join(dir, "out.png")); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"other.png", "out.png", "absent.png"} {
+		file, err := ReadDrawio([]byte(setImage(t, exported, "picture0", name)), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var asked []string
+		guarded := rendering.Clone()
+		guarded.PictureGuard = func(path string) error {
+			asked = append(asked, path)
+			if path == filepath.Join(dir, name) {
+				return errors.New("outside the root")
+			}
+			return nil
+		}
+		imp, err := guarded.ImportDrawio(file, Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Contains(asked, filepath.Join(dir, name)) {
+			t.Errorf("%s: the guard was asked about %q, want the replaced picture's file", name, asked)
+		}
+		if len(imp.Edits) != 0 || len(imp.Notices) != 1 || !strings.Contains(imp.Notices[0], name+", a file the import may not read") {
+			t.Errorf("%s: a refused picture: edits %+v notices %q", name, imp.Edits, imp.Notices)
+		}
+	}
+}
+
+// A picture the rendering's guard refuses is not drawn, and the export says so.
+func TestDrawioDrawsNoPictureTheGuardRefuses(t *testing.T) {
+	rendering, exported, _ := drawioPicturedRendering(t)
+	if !strings.Contains(exported, `id="picture0"`) {
+		t.Fatalf("the unguarded export draws no picture:\n%s", exported)
+	}
+	guarded := rendering.Clone()
+	guarded.PictureGuard = func(string) error { return errors.New("outside the root") }
+	text, err := guarded.Drawio()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(text, `id="picture0"`) || !strings.Contains(text, ErrGuardedPicture.Error()) {
+		t.Errorf("a guarded picture is drawn or goes unsaid:\n%s", text)
+	}
 }

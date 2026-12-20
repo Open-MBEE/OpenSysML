@@ -29,7 +29,7 @@ func (e *performances) executeBody(perf *actionFrame, graph *lower.ActionGraph, 
 		host := &actionStmtHost{exec: e, node: node, perf: perf, graph: graph}
 		lexical := perf.lexicalFrames()
 		return newStmtEngineIn(e.ctx, host, lexical[len(lexical)-1], lexical[:len(lexical)-1])
-	}, graph.Exprs, graph.Bodies[node])
+	}, graph.Exprs, graph.BodyOf(nodeID(graph, node)))
 	return err
 }
 
@@ -41,7 +41,7 @@ func (e *performances) executeStatementBody(step *actionFrame, graph *lower.Acti
 		host := &actionStmtHost{exec: e, node: step.node, perf: perf, graph: graph, step: step}
 		lexical := perf.lexicalFrames()
 		return newStmtEngineIn(e.ctx, host, lexical[len(lexical)-1], lexical[:len(lexical)-1])
-	}, graph.Exprs, graph.Bodies[step.node])
+	}, graph.Exprs, graph.BodyOf(nodeID(graph, step.node)))
 	return err
 }
 
@@ -56,7 +56,7 @@ func (h *actionStmtHost) around() *actionFrame {
 // runNodeBody runs the statements a control or initial node's body declares,
 // which the token passing through the node performs.
 func (e *ActionExecutor) runNodeBody(frame *actionFrame, node ast.Node) error {
-	if len(frame.graph.Bodies[node]) == 0 {
+	if len(frame.graph.BodyOf(nodeID(frame.graph, node))) == 0 {
 		return nil
 	}
 	return e.executeBody(frame, frame.graph, node)
@@ -84,7 +84,7 @@ func (h *actionStmtHost) assignOuter(env *stmtEnv, name string, value Value, s l
 	if written, err := h.exec.assignEnclosing(h.perf, name, value); written || err != nil {
 		return err
 	}
-	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, value); written || err != nil {
+	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, s.Target, value); written || err != nil {
 		return err
 	}
 	return storeBodyValue(h.exec.ctx, h, env, name, value, s)
@@ -193,7 +193,7 @@ func (h *actionStmtHost) statementFootprint(stmts []lower.Statement, i int) lowe
 	// The node's own features are this performance's places, as its pins are;
 	// another node's pin the body reads stays that node's.
 	own := make(map[ast.Node]bool)
-	for _, f := range h.graph.Features[h.perf.node] {
+	for _, f := range h.graph.FeaturesOf(nodeID(h.graph, h.perf.node)) {
 		own[f.Node] = true
 	}
 	fp.Reads, fp.Writes = placesOf(fp.Reads, h.perf.node, own), placesOf(fp.Writes, h.perf.node, own)
@@ -272,7 +272,7 @@ func (h *actionStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", h.describe(), err)
 	}
-	_, outputs, err := invokeAction(h.exec.ctx, s.Scope, inv, values, h.exec.self)
+	_, outputs, err := invokeAction(h.exec.ctx, s.Scope, inv, values, h.exec.self, h.exec.behavior)
 	if err != nil {
 		return fmt.Errorf("%s: %w", h.describe(), err)
 	}
@@ -285,10 +285,15 @@ func (h *actionStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 		if env.assign(h.exec.ctx, name, outputs[name]) {
 			continue
 		}
-		if written, err := h.exec.returnEnclosing(h.perf, name, outputs[name], h.exec.owner.assignAround); written || err != nil {
+		if written, err := h.exec.returnEnclosing(h.perf, name, outputs[name], h.exec.owner.forwardAround); written || err != nil {
 			if err != nil {
 				return fmt.Errorf("%s: %w", h.describe(), err)
 			}
+			continue
+		}
+		// With no performing object a name of its type's feature still denotes that
+		// feature, so the body does not hold the output under it.
+		if h.exec.self == nil && h.exec.ctx.needsPerformerFor(s.Scope, name) != nil {
 			continue
 		}
 		env.data.setBody(h.exec.ctx, name, outputs[name])
@@ -345,7 +350,7 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 		if node.IsBodyParameter {
 			f.perf.occurrence = engine.loopBody()
 		}
-		if _, declared := graph.Multiplicities[node]; declared && f.perf.repeatedStep() {
+		if graph.StatesMultiplicity(nodeID(graph, node)) && f.perf.repeatedStep() {
 			e.recordRepetition(parent, f.perf)
 		}
 	}
@@ -390,7 +395,7 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 // are recorded one by one as they run, so an ended performance's pins are not
 // bound again from what its initializers read.
 func (e *performances) markPerformance(graph *lower.ActionGraph, node ast.Node, ended bool) {
-	fp := graph.BindingFootprints()[node]
+	fp := graph.BindingFootprintOf(nodeID(graph, node))
 	if !ended {
 		own := slices.DeleteFunc(slices.Clone(fp.Writes), func(w lower.Place) bool { return !w.Local })
 		e.ctx.writeMarks(own, e.ctx.standingOf(fp, false))
@@ -489,6 +494,12 @@ func (e *performances) performBlockFlow(parent *actionFrame, engine *stmtEngine,
 		features := make([]lower.Feature, 0, len(block.Graph.Attributes))
 		for _, attr := range block.Graph.Attributes {
 			f.perf.features[attr.Name] = attr.Direction
+			sym := attr.Symbol
+			if sym == nil {
+				sym = memberSymbol(scope, attr.Node)
+			}
+			e.ctx.aliasRedefinitions(&f.perf.aliases, sym, attr.Name)
+			e.ctx.holdFeature(&f.perf.declared, sym, attr.Name)
 			features = append(features, lower.Feature{
 				Name: attr.Name, Direction: attr.Direction, IsResult: attr.IsResult, Binding: attr.Binding,
 				Value: attr.Value, ValueID: attr.ValueID, Node: attr.Node, Scope: block.Scope,

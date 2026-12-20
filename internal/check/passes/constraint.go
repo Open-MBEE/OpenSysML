@@ -2,8 +2,10 @@ package passes
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -158,9 +160,9 @@ func (cc *constraintChecker) checkViewSatisfyTarget(sym *symbols.Symbol) {
 	})
 }
 
-// checkSpecializationCycle flags a symbol that participates in a specialization
-// cycle. The diagnostic is anchored at the first generalization edge that leads
-// back to sym so the error points at the offending clause.
+// checkSpecializationCycle warns of a symbol that participates in a
+// specialization cycle, which KerML allows. The diagnostic is anchored at the
+// first generalization edge that leads back to sym.
 func (cc *constraintChecker) checkSpecializationCycle(sym *symbols.Symbol) {
 	selfSpan, selfLoop := cc.selfSpecialization(sym)
 	if !cc.model.HasSpecializationCycle(sym) && !selfLoop {
@@ -179,7 +181,7 @@ func (cc *constraintChecker) checkSpecializationCycle(sym *symbols.Symbol) {
 		}
 	}
 	cc.diags = append(cc.diags, diag.Diagnostic{
-		Severity: diag.SeverityError,
+		Severity: diag.SeverityWarning,
 		Span:     span,
 		Message:  fmt.Sprintf("%s participates in a specialization cycle", sym.Name),
 		Code:     "specialization-cycle",
@@ -496,8 +498,7 @@ func (cc *constraintChecker) redefinedFeature(sym *symbols.Symbol, rel *ast.Rela
 
 func (cc *constraintChecker) featuringOwners(sym *symbols.Symbol) ([]*symbols.Symbol, bool) {
 	if sym.Recorded() {
-		owners := cc.model.RecordedRelationshipTargets(sym, ast.RelFeaturedBy)
-		return owners, len(owners) > 0
+		return cc.withStandaloneFeaturing(sym, cc.model.RecordedRelationshipTargets(sym, ast.RelFeaturedBy))
 	}
 	owners := make([]*symbols.Symbol, 0, 1)
 	for _, rel := range semantics.RelationshipsOf(sym) {
@@ -522,6 +523,17 @@ func (cc *constraintChecker) featuringOwners(sym *symbols.Symbol) ([]*symbols.Sy
 		}
 		owners = append(owners, target)
 	}
+	return cc.withStandaloneFeaturing(sym, owners)
+}
+
+// withStandaloneFeaturing adds to a feature's `featured by` owners the types its standalone `featuring`
+// declarations name: Feature::featuringType reads every TypeFeaturing of the feature (KerML 8.3.3.3.4).
+func (cc *constraintChecker) withStandaloneFeaturing(sym *symbols.Symbol, owners []*symbols.Symbol) ([]*symbols.Symbol, bool) {
+	for _, typ := range cc.model.StandaloneFeaturingTypes(sym) {
+		if !slices.Contains(owners, typ) {
+			owners = append(owners, typ)
+		}
+	}
 	return owners, len(owners) > 0
 }
 
@@ -544,15 +556,75 @@ func (cc *constraintChecker) redefinedAccessible(sym, redefined *symbols.Symbol,
 	return false
 }
 
-// featuringContexts returns a feature's explicit featured-by targets, or its owning type when
-// it declares none. A definition has no featuring types: nested in a type, it is owned, not featured.
+// featuringContexts returns a feature's declared featuring types and its owning type.
+// A definition has no featuring types: nested in a type, it is owned, not featured.
 func (cc *constraintChecker) featuringContexts(sym *symbols.Symbol) []*symbols.Symbol {
+	return cc.featuringContextsVia(sym, nil)
+}
+
+// featuringRestrictions is featuringContexts without Base::Anything, which every type is compatible
+// with: the featuring types an accessing type has to satisfy (KerML 8.3.3.3.4 isFeaturedWithin).
+func (cc *constraintChecker) featuringRestrictions(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, t := range cc.featuringContexts(sym) {
+		if !semantics.IsAnything(t) {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// featuringContextsVia is featuringContexts for a feature reached as the first link of the chains
+// in via, nil for the feature asked about; a cycle of chains ends on the owner of the link closing it.
+func (cc *constraintChecker) featuringContextsVia(sym *symbols.Symbol, via map[*symbols.Symbol]bool) []*symbols.Symbol {
 	if sym == nil || sym.Kind.IsDefinition() {
 		return nil
 	}
-	if owners, ok := cc.featuringOwners(sym); ok {
-		return owners
+	declared, _ := cc.featuringOwners(sym)
+	if !cc.model.IsTypeFeatureMember(sym) {
+		if owner := owningType(sym); owner != nil {
+			// The owning type stays a featuring type beside the declared ones, for a variable feature as the
+			// type its snapshots feature is of (KerML 8.3.3.3.4 checkFeatureFeatureMembershipTypeFeaturing).
+			if !slices.Contains(declared, owner) {
+				declared = append(declared, owner)
+			}
+			return declared
+		}
+		if via == nil && cc.firstChainingFeature(sym) == nil &&
+			!slices.ContainsFunc(declared, func(t *symbols.Symbol) bool { return !semantics.IsAnything(t) }) {
+			return declared
+		}
 	}
+	// A `member` feature is not featured by its owner (KerML 7.3.2.6); like a link no type owns,
+	// it keeps the types it derives and those of the first feature it chains (KerML 8.3.3.3.4).
+	if via[sym] {
+		// No rule gives a chain that starts from itself a featuring type, so it keeps its owner's.
+		if owner := owningType(sym); owner != nil && len(declared) == 0 {
+			return []*symbols.Symbol{owner}
+		}
+		return declared
+	}
+	if via == nil {
+		via = map[*symbols.Symbol]bool{}
+	}
+	via[sym] = true
+	out := declared
+	add := func(t *symbols.Symbol) {
+		if t != nil && !semantics.IsAnything(t) && !slices.Contains(out, t) {
+			out = append(out, t)
+		}
+	}
+	for _, featuring := range cc.model.DerivedFeaturingTypes(sym) {
+		add(featuring.Type)
+	}
+	for _, t := range cc.featuringContextsVia(cc.firstChainingFeature(sym), via) {
+		add(t)
+	}
+	return out
+}
+
+// owningType is the type that owns sym, nil for a feature a package or a namespace owns.
+func owningType(sym *symbols.Symbol) *symbols.Symbol {
 	if sym.OwnerScope == nil {
 		return nil
 	}
@@ -560,32 +632,104 @@ func (cc *constraintChecker) featuringContexts(sym *symbols.Symbol) []*symbols.S
 	if owner == nil || owner.Kind == symbols.SymbolPackage || owner.Kind == symbols.SymbolNamespace {
 		return nil
 	}
-	return []*symbols.Symbol{owner}
+	return owner
 }
 
-// featuredWithin reports whether feature b is featured within type t: every
-// featuring context of b accepts t (KerML 1.0 §8.3.3.3, Feature::isFeaturedWithin).
-func (cc *constraintChecker) featuredWithin(b, t *symbols.Symbol) bool {
-	ctxs := cc.featuringContexts(b)
-	if len(ctxs) == 0 {
-		return false
+// firstChainingFeature resolves the first feature the `chains` clause of sym names, nil when it
+// has none; a recorded declaration names it as the head of the path its record keeps.
+func (cc *constraintChecker) firstChainingFeature(sym *symbols.Symbol) *symbols.Symbol {
+	if cc.resolver == nil {
+		return nil
 	}
+	if sym.Recorded() {
+		for _, rel := range sym.Facts.Relationships {
+			if rel.Kind != ast.RelChains {
+				continue
+			}
+			if len(rel.Path) > 0 {
+				return cc.resolver.RecordedElement(rel.Path[0])
+			}
+			return cc.resolver.RecordedElement(rel.Target)
+		}
+		return nil
+	}
+	for _, rel := range semantics.RelationshipsOf(sym) {
+		if rel == nil || rel.Kind != ast.RelChains || rel.Target == nil {
+			continue
+		}
+		steps := kit.ChainSteps(rel.Target)
+		if len(steps) == 0 {
+			continue
+		}
+		if target, ok := cc.resolver.ResolveTarget(kit.DeclarationScope(sym), steps[0].Node); ok {
+			return target
+		}
+		return nil
+	}
+	return nil
+}
+
+// featuredWithin reports whether feature b is featured within type t: every featuring context of b
+// accepts t, or the model's rule for a variable feature holds (KerML 8.3.3.3.4 isFeaturedWithin).
+func (cc *constraintChecker) featuredWithin(b, t *symbols.Symbol) bool {
+	return cc.featuringContextsAccept(b, t) ||
+		len(cc.featuringContexts(b)) > 0 && cc.model.VariableFeaturedWithin(b, t)
+}
+
+// featuringContextsAccept reports whether b has featuring contexts and t conforms to each of them.
+func (cc *constraintChecker) featuringContextsAccept(b, t *symbols.Symbol) bool {
+	ctxs := cc.featuringContexts(b)
 	for _, f := range ctxs {
-		if !cc.featuringContextConforms(t, f) {
+		if !semantics.IsAnything(f) && !cc.featuringContextConforms(t, f) {
 			return false
 		}
 	}
-	return true
+	return len(ctxs) > 0
 }
 
-// featuringContextConforms reports whether featuring context t conforms to f:
-// by specialization, or because both redefine a common feature and t's own
-// contexts conform to f's (the variable-feature snapshot encoding).
+// featuredWithinImplied is featuredWithin for the featuring type accessor's membership in its owning
+// type implies: the snapshots of that type for a variable accessor, which specialize no owning type.
+func (cc *constraintChecker) featuredWithinImplied(b, accessor *symbols.Symbol) bool {
+	t, ok := cc.model.ImpliedFeaturingType(accessor)
+	if !ok {
+		return false
+	}
+	if !t.Snapshots {
+		return cc.featuredWithin(b, t.Type)
+	}
+	// A chain keeps the featuring types of the first feature it chains (KerML 8.3.3.3.4 featuringType).
+	first := cc.firstChainingFeature(b)
+	return cc.snapshotsReach(b, t) &&
+		(first == nil || len(cc.featuringRestrictions(first)) == 0 || cc.snapshotsReach(first, t))
+}
+
+// snapshotsReach reports whether snapshots type t satisfies the featuring types b has of its own: they
+// redefine Occurrence::snapshots (KerML 8.4.4.3), and their type stands for them otherwise.
+func (cc *constraintChecker) snapshotsReach(b *symbols.Symbol, t semantics.FeaturingType) bool {
+	return cc.featuringContextsAccept(b, t.Type) || cc.snapshotsSpecialize(b, t)
+}
+
+// snapshotsSpecialize reports whether snapshots type t is, or specializes, every featuring type b has
+// of its own, as the model derives them; sibling snapshots that only share a redefined feature are not.
+func (cc *constraintChecker) snapshotsSpecialize(b *symbols.Symbol, t semantics.FeaturingType) bool {
+	declared, _ := cc.featuringOwners(b)
+	for _, f := range declared {
+		if !cc.model.FeaturingTypeSpecializes(t, cc.model.DeclaredFeaturingType(f)) {
+			return false
+		}
+	}
+	implied, owned := cc.model.ImpliedFeaturingType(b)
+	return owned && cc.model.FeaturingTypeSpecializes(t, implied)
+}
+
+// featuringContextConforms reports whether featuring context t conforms to f: by
+// specialization, reference subsetting included, or because both redefine a common
+// feature and t's own contexts conform to f's (the variable-feature snapshot encoding).
 func (cc *constraintChecker) featuringContextConforms(t, f *symbols.Symbol) bool {
 	if t == nil || f == nil {
 		return false
 	}
-	if t == f || cc.model.Conforms(t, f) {
+	if cc.model.SpecializesThroughReferences(t, f) {
 		return true
 	}
 	if !cc.shareRedefinedTarget(t, f) {

@@ -196,6 +196,7 @@ func TestToolOutputSequenceCountsAgainstTheElementBudget(t *testing.T) {
 // An empty sequence answering a unit keeps the unit: it is measured in the parameter's
 // coherent unit, the same as the elements a non-empty answer would carry.
 func TestToolOutputEmptySequenceKeepsItsUnit(t *testing.T) {
+	t.Parallel()
 	t.Run("measured", func(t *testing.T) {
 		ctx, scope := analysisFixture(t, sequenceModel)
 		ctx.SetToolRunner(&recordingRunner{answer: map[string]ToolValue{

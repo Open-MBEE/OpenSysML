@@ -711,7 +711,7 @@ func (e *ActionExecutor) invokeProtocolCalc(calc *symbols.Symbol, what string, i
 	}
 	ec := e.evalContextFor(e.root, e.graph.Scope)
 	defer ec.beginStep()()
-	result, err := e.ctx.invokeCalcShapeIn(shape, calcArgs{named: named}, ec.scope, ec.self, ec.enclosingRun(shape))
+	result, err := e.ctx.invokeCalcShapeIn(shape, ec.atSite(shape, calcArgs{named: named}), ec.scope, ec.self, ec.enclosingRun(shape))
 	if err != nil {
 		return Value{}, fmt.Errorf("%s of action %s: %w", what, SymbolText(e.action), err)
 	}

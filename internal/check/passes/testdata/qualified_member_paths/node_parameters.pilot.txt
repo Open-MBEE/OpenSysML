@@ -1,0 +1,3 @@
+node_parameters.sysml:10:19: error: Must be an accessible feature (use dot notation for nesting)
+node_parameters.sysml:11:19: error: Must be an accessible feature (use dot notation for nesting)
+node_parameters.sysml:13:19: error: Must be an accessible feature (use dot notation for nesting)

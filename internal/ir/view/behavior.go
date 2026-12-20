@@ -11,6 +11,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -58,7 +59,7 @@ func recordDrawn(drawn map[symbols.ElementKey]*Node) func(*symbols.Symbol, *Node
 
 // notShown is the notice for an exposed element a rendering of a kind does not draw.
 func notShown(r *Renderer, elem *symbols.Symbol, what, rendering string) string {
-	return fmt.Sprintf("%s %s is no %s; %s %s rendering does not show it", declKind(elem), r.notationName(elem), what, article(rendering), rendering)
+	return fmt.Sprintf("%s %s is no %s; %s %s rendering does not show it", declKind(elem), r.notationName(elem), what, diag.IndefiniteArticle(rendering), rendering)
 }
 
 // rootsByOwner groups the roots whose kind isRoot by the nearest owner (kind isOwner) declaring
@@ -119,15 +120,35 @@ func (r *Renderer) stateMachineNode(view, machine *symbols.Symbol, graph *lower.
 	}
 	nodes := map[program.VertexRef]*Node{}
 	regions := map[program.RegionID]*Node{}
+	// owners are the elements a body's nodes are drawn in, the machine first and the body's own last.
+	regionOwners := map[program.RegionID]program.StateID{}
+	var owners func(body stateBodyRef) []*symbols.Symbol
+	owners = func(body stateBodyRef) []*symbols.Symbol {
+		above := stateBodyRef{state: regionOwners[body.region]}
+		switch {
+		case body.region == 0 && body.state == 0:
+			return []*symbols.Symbol{machine}
+		case body.region == 0:
+			above = bodyOwning(graph, body.state)
+		}
+		sym := r.bodySymbol(machine, graph, body)
+		if sym == nil {
+			return nil
+		}
+		return append(slices.Clip(owners(above)), sym)
+	}
 	place := func(node *Node, owner stateBodyRef, decl ast.Node, name string) *Node {
 		body := r.bodySymbol(machine, graph, owner)
+		defer out.within(owners(owner))()
 		node.Geometry = r.nodeGeometryOf(view, machine, body, decl, name, out)
 		node.NameSynthesized = node.NameSynthesized || r.declaredNameSynthesized(machine, decl)
 		node.Inherited = inheritedMember(r.declaredSymbol(machine, decl), body)
+		node.InheritedBy = r.inheritedBy(body, r.declaredSymbol(machine, decl))
 		return r.declaredDress(view, machine, decl, node, out)
 	}
 	placeRegion := func(id program.RegionID, owner program.StateID) *Node {
 		decl := graph.RegionDecl(id)
+		regionOwners[id] = owner
 		node := place(r.regionNode(id, graph, machine, ids), stateBodyRef{state: owner}, decl, graph.Provenance.Region(id).Name)
 		if record != nil {
 			record(r.declaredSymbol(machine, decl), node)
@@ -151,8 +172,11 @@ func (r *Renderer) stateMachineNode(view, machine *symbols.Symbol, graph *lower.
 		if graph.Completing(state) {
 			body := r.bodySymbol(machine, graph, bodyOwning(graph, state))
 			node.Member = ast.DoneFeature
+			restore := out.within(owners(bodyOwning(graph, state)))
 			node.Geometry = r.memberGeometryOf(view, body, ast.DoneFeature, out)
 			r.memberDress(view, body, ast.DoneFeature, node, out)
+			restore()
+			node.ElementID = r.memberID(body, ast.DoneFeature)
 		}
 		nodes[program.StateVertex(state)] = node
 		for _, region := range graph.RegionsOf(state) {
@@ -199,7 +223,9 @@ func (r *Renderer) stateMachineNode(view, machine *symbols.Symbol, graph *lower.
 		}
 	}
 	for _, body := range bodies {
+		restore := out.within(owners(body.owner))
 		r.entryEdges(view, machine, graph, body, nodes, ids, out)
+		restore()
 	}
 	// A composite state — one with substates, pseudostates or a start — draws its
 	// entry, do and exit actions as nodes under the compartment heading its view.
@@ -240,6 +266,7 @@ func (r *Renderer) entryEdges(view, machine *symbols.Symbol, graph *lower.StateG
 	bodySym := r.bodySymbol(machine, graph, body.owner)
 	start := &Node{ID: ids.take(), Kind: startKind, Member: ast.StartFeature, Geometry: r.memberGeometryOf(view, bodySym, ast.StartFeature, out)}
 	r.memberDress(view, bodySym, ast.StartFeature, start, out)
+	start.ElementID = r.memberID(bodySym, ast.StartFeature)
 	body.node.Children = append([]*Node{start}, body.node.Children...)
 	for _, entry := range entries {
 		ref, name := entry.TargetVertex()
@@ -754,7 +781,7 @@ func (r *Renderer) rootSuccessionEdges(view *symbols.Symbol, roots map[*symbols.
 				}
 				decl := edge.Declared()
 				edgeDoc := docOf(graph, decl, owner.DocName)
-				out.Edges = append(out.Edges, Edge{From: from.ID, To: to.ID, Kind: EdgeSuccession,
+				out.Edges = append(out.Edges, Edge{From: from.ID, To: to.ID, Kind: EdgeSuccession, ElementID: r.declarationID(decl),
 					Label:  r.successionLabel(edge, edgeDoc, owner.DocName, r.declaredNameSynthesized(owner, decl)),
 					Origin: nodeOrigin(edgeDoc, decl), Route: r.declaredRouteOf(view, owner, decl, out),
 					Style: r.declaredEdgeDress(view, owner, decl, from.ID, to.ID, out)})
@@ -873,11 +900,13 @@ func (r *Renderer) actionNode(subject actionSubject, ids *nodeIDs, out *Renderin
 	}
 	// Every action has a start even when no succession leaves it; draw it when
 	// the view's Layout positions it, first among the body's nodes.
+	defer out.under(owner)()
 	if r.placedStart(subject.view, owner, graph, out) {
 		start := &Node{ID: ids.take(), Kind: initialKind,
 			Name: nameText("start"), NameSynthesized: true, Member: "start"}
 		start.Geometry = r.memberGeometryOf(subject.view, owner, "start", out)
 		r.memberDress(subject.view, owner, "start", start, out)
+		start.ElementID = r.memberID(owner, "start")
 		if member, ok := r.model.LookupMember(owner, "start"); ok {
 			start.Origin = nodeOrigin(member.DocName, member.Decl)
 		}
@@ -926,15 +955,18 @@ func (r *Renderer) flowNodes(subject actionSubject, graph *lower.ActionGraph, fr
 		nodeDoc := docOf(graph, node, doc)
 		child := &Node{ID: ids.take(), Kind: actionNodeKind(graph, id), Name: nameText(behaviorNodeName(node)),
 			NameSynthesized: languageNamed(node) || r.declaredNameSynthesized(subject.elem, node), StandIn: r.declaredStandIn(subject.elem, node),
-			Type: nodeType(node), Origin: nodeOrigin(nodeDoc, node)}
+			Type: nodeType(node), Origin: nodeOrigin(nodeDoc, node), step: true}
 		child.Inherited = inheritedMember(r.declaredSymbol(subject.elem, node), owner)
+		child.InheritedBy = r.inheritedBy(owner, r.declaredSymbol(subject.elem, node))
 		if languageNamed(node) {
 			child.Member = behaviorNodeName(node)
 			child.Geometry = r.memberGeometryOf(subject.view, owner, behaviorNodeName(node), out)
 			r.memberDress(subject.view, owner, behaviorNodeName(node), child, out)
+			child.ElementID = r.memberID(owner, behaviorNodeName(node))
 		} else {
 			child.Geometry = r.nodeGeometryOf(subject.view, subject.elem, owner, node, behaviorNodeName(node), out)
 			r.declaredDress(subject.view, subject.elem, node, child, out)
+			child.ElementID = r.declarationID(node)
 		}
 		child.Ports = r.inheritedPorts(subject.elem, node, child.ID, actionPorts(child.ID, graph.FeaturesOf(id), nodeDoc), declaresResult(graph.FeaturesOf(id)))
 		if record != nil {
@@ -964,13 +996,16 @@ func (r *Renderer) flowNodes(subject actionSubject, graph *lower.ActionGraph, fr
 				break
 			}
 			section := r.bodySection(body, ids)
+			if section.ElementID = r.declarationID(body.block.Declared()); body.kind == loopBodyKind {
+				section.ElementID = r.loopBodyID(body.block.Declared())
+			}
 			child.Children = append(child.Children, section)
 			bodySubject := actionSubject{decl: body.block.Declared(), kind: section.Kind, name: child.Name, scope: body.block.Scope,
 				doc: nodeDoc, view: subject.view, elem: subject.elem, frame: section, context: subject.context}
 			r.flowNodes(bodySubject, body.block.Graph, section, r.declaredSymbol(subject.elem, node), d, depth+1)
 		}
 	}
-	r.laneNodes(frame, first, elements, subject.context, ids)
+	r.laneNodes(subject, frame, first, elements, ids, out)
 	r.actionEdges(subject, graph, nodes, out)
 	r.bindingEdges(subject, graph, frame, nodes, drawn, out)
 }
@@ -1011,7 +1046,7 @@ func (r *Renderer) placedStart(view, owner *symbols.Symbol, graph *lower.ActionG
 			return false
 		}
 	}
-	site, ok := r.model.MemberLayoutOf(view, owner, "start")
+	site, ok := r.model.MemberLayoutThrough(view, out.ownersTo(owner), "start")
 	if !ok {
 		return false
 	}
@@ -1050,7 +1085,7 @@ func (r *Renderer) actionEdges(subject actionSubject, graph *lower.ActionGraph, 
 			decl := edge.Declared()
 			edgeDoc := docOf(graph, decl, doc)
 			label := r.successionLabel(edge, edgeDoc, doc, r.declaredNameSynthesized(subject.elem, decl))
-			out.Edges = append(out.Edges, Edge{From: nodes[src].ID, To: to.ID, Label: label,
+			out.Edges = append(out.Edges, Edge{From: nodes[src].ID, To: to.ID, Label: label, ElementID: r.declarationID(decl),
 				Kind: EdgeSuccession, Origin: nodeOrigin(edgeDoc, decl), Route: r.declaredRouteOf(subject.view, subject.elem, decl, out),
 				Style: r.declaredEdgeDress(subject.view, subject.elem, decl, nodes[src].ID, to.ID, out)})
 		}
@@ -1224,11 +1259,11 @@ func edgeName(name string, synthesized bool) string {
 func actionPorts(id string, features []lower.Feature, doc string) []Port {
 	var ports []Port
 	for _, feature := range features {
-		if feature.Direction == ast.DirNone && !feature.IsResult {
+		if !feature.Pin() {
 			continue
 		}
 		ports = append(ports, Port{ID: portID(id, len(ports)), Parameter: true, Name: nameText(feature.Name),
-			Direction: portDirection(feature), Origin: nodeOrigin(doc, feature.Declared())})
+			Direction: portDirection(feature.InOut(), feature.Output()), Origin: nodeOrigin(doc, feature.Declared())})
 	}
 	return ports
 }
@@ -1249,6 +1284,10 @@ func (r *Renderer) inheritedPorts(elem *symbols.Symbol, node ast.Node, id string
 		if !ok || !lower.DeclaresNodeFeature(usage) || usage.Direction == ast.DirNone && !usage.IsResult {
 			continue
 		}
+		// A control node is drawn by its notation, whose rows stand for the parameters of its kind.
+		if r.model.IsControlKindMember(sym, member) {
+			continue
+		}
 		if usage.IsResult {
 			if result {
 				continue
@@ -1260,7 +1299,7 @@ func (r *Renderer) inheritedPorts(elem *symbols.Symbol, node ast.Node, id string
 			continue
 		}
 		ports = append(ports, Port{ID: portID(id, len(ports)), Parameter: true, Name: name, Inherited: true,
-			Direction: portDirection(lower.Feature{Direction: usage.Direction, IsResult: usage.IsResult}), Origin: member.Origin()})
+			Direction: portDirection(usage.Direction == ast.DirInOut, usage.Direction == ast.DirOut || usage.IsResult), Origin: member.Origin()})
 	}
 	return ports
 }
@@ -1276,11 +1315,11 @@ func portID(node string, i int) string {
 }
 
 // portDirection is which way a pin's values flow: a result is an output.
-func portDirection(feature lower.Feature) PortDirection {
+func portDirection(inout, output bool) PortDirection {
 	switch {
-	case feature.Direction == ast.DirInOut:
+	case inout:
 		return PortInOut
-	case feature.Output():
+	case output:
 		return PortOut
 	}
 	return PortIn
@@ -1389,7 +1428,7 @@ func (r *Renderer) valueSpecification(doc string, features []lower.Feature) stri
 	var output *lower.Feature
 	for i := range features {
 		feature := &features[i]
-		if feature.Direction == ast.DirNone && !feature.IsResult {
+		if !feature.Pin() {
 			continue
 		}
 		if !feature.Output() || output != nil {

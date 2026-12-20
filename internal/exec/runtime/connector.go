@@ -50,15 +50,25 @@ func (ctx *Context) materializeConnectorFeatureValue(owner *Instance, fv *Featur
 	if !fv.Feature.Scalar() {
 		return ctx.materializeConnectorCollection(owner, fv, name, kept, keep)
 	}
+	if held, err := owner.holdLedValue(ctx, fv, name); err != nil || held {
+		return err
+	}
+	if held, err := owner.holdSubsetterObjects(ctx, fv, name); err != nil || held {
+		return err
+	}
 	var id int64
 	if len(kept) > 0 {
 		id = kept[0]
 	}
-	return ctx.materializeConnectorAs(owner, fv.Feature.Symbol, ctx.connectorBaseOf(fv.Feature), id, func(conn *Instance) {
+	err := ctx.materializeConnectorAs(owner, fv.Feature.Symbol, ctx.connectorBaseOf(fv.Feature), id, func(conn *Instance) {
 		keep()
 		fv.Value = Value{Kind: ValInstance, Instance: conn.ID}
 		fv.Materialized = true
 	})
+	if err != nil {
+		return err
+	}
+	return owner.holdSubsettersBeside(ctx, fv, name)
 }
 
 // materializeConnectorCollection fills a connector usage of collection multiplicity as a composite

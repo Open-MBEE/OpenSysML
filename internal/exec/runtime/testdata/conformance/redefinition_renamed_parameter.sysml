@@ -48,8 +48,8 @@ package test {
         then perform action ps : Tenfold { in <a> :>> x = 4; }
         then perform action pn : Tenfold { in b :>> x = 7; }
         then action fin {
-            assign shortCalc := ShortFactor(7);
-            assign namedCalc := NamedFactor(7);
+            assign shortCalc := ShortFactor(x = 7);
+            assign namedCalc := NamedFactor(x = 7);
             assign shortAction := sr.y;
             assign namedAction := nr.y;
             assign shortArgument := ps.y;

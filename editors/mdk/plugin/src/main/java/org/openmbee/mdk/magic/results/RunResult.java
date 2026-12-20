@@ -66,7 +66,7 @@ public record RunResult(
   }
 
   /**
-   * A query's answer as a {@code QVTS::QueryResult} view: its qualified name and SysML text, and
+   * A query's answer as a {@code QVTSView::QueryResult} view: its qualified name and SysML text, and
    * the header, columns and rows {@code RenderView} lays out, empty until it was rendered.
    */
   public record View(

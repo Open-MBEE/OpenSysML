@@ -31,7 +31,13 @@ type actionsJob struct {
 	Environment string            `yaml:"environment"`
 	Permissions map[string]string `yaml:"permissions"`
 	Outputs     map[string]string `yaml:"outputs"`
+	Env         map[string]string `yaml:"env"`
 	Steps       []actionsStep     `yaml:"steps"`
+	Strategy    struct {
+		Matrix struct {
+			Include []map[string]string `yaml:"include"`
+		} `yaml:"matrix"`
+	} `yaml:"strategy"`
 }
 
 type actionsStep struct {
@@ -42,6 +48,7 @@ type actionsStep struct {
 	If   string            `yaml:"if"`
 	With map[string]string `yaml:"with"`
 	Env  map[string]string `yaml:"env"`
+	Dir  string            `yaml:"working-directory"`
 }
 
 func (j actionsJob) needs() []string {
@@ -163,7 +170,7 @@ func TestNightlyReleasesAreAlwaysPrereleasesNeverLatest(t *testing.T) {
 		t.Errorf("the alias job needs %v, not the publish job whose release it copies", needs)
 	}
 	// A registry upload that fails must leave the alias, and the nights pruning would delete, where they were.
-	for _, registry := range []string{"pypi", "npm"} {
+	for _, registry := range []string{"pypi", "npm", "nuget"} {
 		if needs := alias.needs(); !slices.Contains(needs, registry) {
 			t.Errorf("the alias job needs %v, not the %s job, so the alias moves to a night whose client did not publish", needs, registry)
 		}
@@ -408,6 +415,51 @@ func TestNightlyHandsThePythonClientToTheReleaseWorkflow(t *testing.T) {
 	}
 }
 
+// A night's .NET packages reach nuget.org through release-nuget.yml, the one workflow its
+// trusted-publishing policy names, run on the night's tag and watched to its end.
+func TestNightlyHandsTheDotNetClientToTheReleaseWorkflow(t *testing.T) {
+	workflow, raw := loadNightlyWorkflow(t)
+	for _, forbidden := range []string{"dotnet nuget push", "NuGet/login", "NUGET_API_KEY"} {
+		if strings.Contains(raw, forbidden) {
+			t.Errorf("nightly.yml mentions %s; release-nuget.yml is the one trusted publisher", forbidden)
+		}
+	}
+	nuget := nightlyJob(t, workflow, "nuget")
+	if needs := nuget.needs(); len(needs) != 1 || needs[0] != "publish" {
+		t.Errorf("the nuget job needs %v, not the publish job whose release the packages are packed from", needs)
+	}
+	if nuget.Permissions["actions"] != "write" || nuget.Permissions["contents"] != "read" || len(nuget.Permissions) != 2 {
+		t.Errorf("the nuget job's permissions are %v, not actions: write to dispatch a workflow and contents: read", nuget.Permissions)
+	}
+	if nuget.Environment != "" {
+		t.Errorf("the nuget job runs in environment %q; release-nuget.yml is the publisher, not this job", nuget.Environment)
+	}
+	dispatch := stepIndex(nuget.runSteps(), "gh workflow run release-nuget.yml", `--ref "$BRANCH"`, `--field "tag=$VERSION"`,
+		`--created ">=$started"`, `Release to NuGet $VERSION`, "gh run watch", "--exit-status")
+	if dispatch < 0 {
+		t.Error("the nuget job does not dispatch release-nuget.yml on develop with the night's tag, find the run by its name and watch it to its end")
+	}
+	for _, step := range nuget.Steps {
+		if step.If != "" {
+			t.Errorf("step %q of the nuget job is conditional; every published night goes to nuget.org", step.Name)
+		}
+	}
+	releaseNuGet, _ := loadReleaseNuGetWorkflow(t)
+	if releaseNuGet.RunName != "Release to NuGet ${{ inputs.tag || github.ref_name }}" {
+		t.Errorf("release-nuget.yml runs are named %q; the nuget job finds its run as `Release to NuGet <tag>`", releaseNuGet.RunName)
+	}
+	// The night is packed by the selected commit's own script, so a commit whose script predates snapshots is skipped.
+	if workflow.Env["PACK_NUGET_SCRIPT"] != "client/dotnet/scripts/pack-nuget.py" {
+		t.Errorf("PACK_NUGET_SCRIPT is %q, not the script release-nuget.yml packs with", workflow.Env["PACK_NUGET_SCRIPT"])
+	}
+	if stepIndex(nightlyJob(t, workflow, "select").runSteps(), `git grep -q -e 'SNAPSHOT_TAG' "$candidate" -- "$PACK_NUGET_SCRIPT"`) < 0 {
+		t.Error("the select job does not skip a green commit whose pack-nuget.py cannot pack a night")
+	}
+	if !strings.Contains(readRepoFile(t, workflow.Env["PACK_NUGET_SCRIPT"]), "SNAPSHOT_TAG = ") {
+		t.Error("pack-nuget.py no longer defines SNAPSHOT_TAG, which the select job tells a snapshot-capable commit by")
+	}
+}
+
 func TestNightlyPrunesPerNightReleasesByAge(t *testing.T) {
 	workflow, _ := loadNightlyWorkflow(t)
 	days, err := strconv.Atoi(workflow.Env["RETENTION_DAYS"])
@@ -546,7 +598,7 @@ func TestNightlyManifestListsEachAssetOnce(t *testing.T) {
 		"sysml-mcp-linux-amd64.tar.gz", "sysml-mcp-windows-amd64.zip",
 		"sysml-grpc-linux-amd64", "sysml-grpc-windows-amd64.exe",
 		"sysml-jupyter-kernel-linux-amd64", "sysml-jupyter-kernel-windows-amd64.exe",
-		"sysml-wasm.wasm", "sysml-prod.wasm.gz", "wasm_exec.js", "opensysml.vsix",
+		"sysml-wasm.wasm", "sysml-wasm.wasm.br", "sysml-prod.wasm.gz", "sysml-prod.wasm.br", "wasm_exec.js", "opensysml.vsix",
 		"Magic_MDK.zip", "syson-mdk-backend.jar", "syson-mdk-frontend.tgz",
 	}
 	appends := 0

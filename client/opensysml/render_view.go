@@ -16,6 +16,7 @@ type renderViewOptions struct {
 	show         []string
 	depth        int
 	compartments string
+	roles        string
 	form         string
 	palette      string
 	style        string
@@ -54,7 +55,7 @@ func ViewForms() []string {
 }
 
 // WithForm also writes the rendering in form into RenderedView.Text, as `sysml -render-form` writes it.
-// A wrong-kind form is refused; a QVTS::QueryResult view takes the DocumentForm names. Requires CapabilityRenderViewForm.
+// A wrong-kind form is refused; a QVTSView::QueryResult view takes the DocumentForm names. Requires CapabilityRenderViewForm.
 func WithForm(form string) RenderViewOption {
 	return func(options *renderViewOptions) { options.form = form }
 }
@@ -147,12 +148,12 @@ type RenderedView struct {
 	Frame *RenderFrame
 	// Text is the rendering written in the form WithForm named; empty without one.
 	Text string
-	// Header is a QVTS::QueryResult view's query, source, outcome and provenance,
+	// Header is a QVTSView::QueryResult view's query, source, outcome and provenance,
 	// in that order; empty for any other view.
 	Header []RenderHeaderField
 }
 
-// RenderHeaderField is one attribute a QVTS::QueryResult view binds.
+// RenderHeaderField is one attribute a QVTSView::QueryResult view binds.
 type RenderHeaderField struct {
 	Name  string
 	Value string
@@ -170,7 +171,10 @@ type RenderFrame struct {
 
 // RenderNode is a view node with optional geometry and style.
 type RenderNode struct {
-	ID              string
+	ID string
+	// ElementID is the declared element's EffectiveID, the id a written form's
+	// {id} link anchor carries; empty for one drawn from no identified element.
+	ElementID       string
 	Kind            string
 	Name            string
 	NameSynthesized bool
@@ -185,15 +189,20 @@ type RenderNode struct {
 	// Compartment names the compartment of Parent this node is a row of
 	// ("attributes", "parts", "ports", ...); empty for a node drawn as a box.
 	Compartment string
-	Ports       []RenderPort
-	Origin      *Span
-	Geometry    *RenderGeometry
-	Style       *RenderStyle
+	// Shape is the notation outline derived from the node's metaclass: a rectangle,
+	// rounded box, stadium, actor, note, diamond, circle, ring, cross, bar, history or item.
+	Shape    string
+	Ports    []RenderPort
+	Origin   *Span
+	Geometry *RenderGeometry
+	Style    *RenderStyle
 }
 
 // RenderPort is a port shown on a rendered node.
 type RenderPort struct {
-	ID        string
+	ID string
+	// ElementID is the declared feature's EffectiveID; empty when none declares it.
+	ElementID string
 	Name      string
 	Type      string
 	Direction string
@@ -201,16 +210,18 @@ type RenderPort struct {
 
 // RenderEdge is a connection between rendered nodes.
 type RenderEdge struct {
-	From     string
-	To       string
-	FromPort string
-	ToPort   string
-	Label    string
-	Name     string
-	Kind     string
-	Origin   *Span
-	Route    []RenderPoint
-	Style    *RenderStyle
+	// ElementID is the connection's EffectiveID; empty when none declares it.
+	ElementID string
+	From      string
+	To        string
+	FromPort  string
+	ToPort    string
+	Label     string
+	Name      string
+	Kind      string
+	Origin    *Span
+	Route     []RenderPoint
+	Style     *RenderStyle
 }
 
 // RenderGeometry is a node's position and optional size; an Unplaced one only
@@ -223,6 +234,8 @@ type RenderGeometry struct {
 	HasSize   bool
 	Collapsed bool
 	Unplaced  bool
+
+	KeywordHidden bool
 }
 
 // RenderCanvas is the optional canvas bounds for a view.
@@ -233,7 +246,8 @@ type RenderCanvas struct {
 	HasSize bool
 }
 
-// RenderStyle is a rendered node or edge's optional style.
+// RenderStyle is a rendered node or edge's optional style; LineWidth is the
+// thickness of its outline or line in points, 0 when unstated.
 type RenderStyle struct {
 	Fill     string
 	Line     string
@@ -242,6 +256,8 @@ type RenderStyle struct {
 	FontSize float64
 	Bold     bool
 	Italic   bool
+
+	LineWidth float64
 }
 
 // RenderPoint is a point on an edge route.
@@ -270,13 +286,20 @@ type RenderNote struct {
 	Origin   *Span
 }
 
-// RenderView renders a named view as data, shaped by WithFullPorts, WithShow, WithDepth
-// and WithCompartments; WithForm also writes it as text, under the writer's options.
+// WithRoles draws the actors and subjects of cases "separate" (the default, a node for each role of each case) or
+// "shared" (those with the same name and type in several cases as one node), which requires CapabilityRenderViewRoles.
+func WithRoles(drawing string) RenderViewOption {
+	return func(options *renderViewOptions) { options.roles = drawing }
+}
+
+// RenderView renders a named view as data, shaped by WithFullPorts, WithShow, WithDepth,
+// WithCompartments and WithRoles; WithForm also writes it as text, under the writer's options.
 func (c *client) RenderView(ctx context.Context, model *Model, viewName string, opts ...RenderViewOption) (*RenderedView, error) {
-	hash, err := c.call(model)
+	hash, done, err := c.call(model)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	if err := c.requireCapabilities(ctx, CapabilityRenderView); err != nil {
 		return nil, err
 	}
@@ -289,7 +312,13 @@ func (c *client) RenderView(ctx context.Context, model *Model, viewName string, 
 			return nil, err
 		}
 	}
-	// Only a QVTS::QueryResult view is written in these two, so a service that cannot is not asked.
+	// A service older than the field would answer every role as its own node.
+	if options.roles != "" && options.roles != "separate" {
+		if err := c.requireCapabilities(ctx, CapabilityRenderViewRoles); err != nil {
+			return nil, err
+		}
+	}
+	// Only a QVTSView::QueryResult view is written in these two, so a service that cannot is not asked.
 	if options.form == DocumentFormHTML || options.form == DocumentFormAsciiDoc {
 		if err := c.requireCapabilities(ctx, CapabilityQueryResultView); err != nil {
 			return nil, err
@@ -305,6 +334,7 @@ func (c *client) RenderView(ctx context.Context, model *Model, viewName string, 
 		Show:         append([]string(nil), options.show...),
 		Depth:        int32(options.depth),
 		Compartments: options.compartments,
+		Roles:        options.roles,
 		Form:         options.form,
 		Palette:      options.palette,
 		Style:        options.style,
@@ -330,19 +360,20 @@ func renderedViewFromProto(response *pb.RenderViewResponse) *RenderedView {
 	}
 	for _, node := range response.Nodes {
 		converted := RenderNode{
-			ID: node.Id, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized,
+			ID: node.Id, ElementID: node.ElementId, Kind: node.Kind, Name: node.Name, NameSynthesized: node.NameSynthesized,
 			Type: node.Type, Detail: node.Detail, Text: node.Text, StandIn: node.StandIn, Parallel: node.Parallel, Parent: node.Parent,
-			Compartment: node.Compartment, Origin: renderSpanFromProto(node.Origin),
+			Compartment: node.Compartment, Shape: node.Shape, Origin: renderSpanFromProto(node.Origin),
 		}
 		for _, port := range node.Ports {
 			converted.Ports = append(converted.Ports, RenderPort{
-				ID: port.Id, Name: port.Name, Type: port.Type, Direction: port.Direction,
+				ID: port.Id, ElementID: port.ElementId, Name: port.Name, Type: port.Type, Direction: port.Direction,
 			})
 		}
 		if node.Geometry != nil {
 			converted.Geometry = &RenderGeometry{
 				X: node.Geometry.X, Y: node.Geometry.Y, Width: node.Geometry.Width, Height: node.Geometry.Height,
 				HasSize: node.Geometry.HasSize, Collapsed: node.Geometry.Collapsed, Unplaced: node.Geometry.Unplaced,
+				KeywordHidden: node.Geometry.KeywordHidden,
 			}
 		}
 		converted.Style = renderStyleFromProto(node.Style)
@@ -350,7 +381,7 @@ func renderedViewFromProto(response *pb.RenderViewResponse) *RenderedView {
 	}
 	for _, edge := range response.Edges {
 		converted := RenderEdge{
-			From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort,
+			From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort, ElementID: edge.ElementId,
 			Label: edge.Label, Name: edge.Name, Kind: edge.Kind, Origin: renderSpanFromProto(edge.Origin),
 			Style: renderStyleFromProto(edge.Style),
 		}
@@ -390,7 +421,7 @@ func renderStyleFromProto(style *pb.RenderStyle) *RenderStyle {
 	}
 	return &RenderStyle{
 		Fill: style.Fill, Line: style.Line, Text: style.Text, Font: style.Font, FontSize: style.FontSize,
-		Bold: style.Bold, Italic: style.Italic,
+		Bold: style.Bold, Italic: style.Italic, LineWidth: style.LineWidth,
 	}
 }
 

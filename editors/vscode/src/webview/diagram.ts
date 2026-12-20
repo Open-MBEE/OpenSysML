@@ -11,12 +11,13 @@ import {
   type ToWebview,
 } from "../protocol";
 import { cameoLook, type DiagramStyle, pilotLook, type Routing, routingOf, STYLE_LABELS, STYLES, styleOf } from "../style";
-import { MenuCommand, nodeMenu } from "./actions";
+import { canvasMenu, type MenuCommand, type MenuItem, nodeMenu } from "./actions";
 import { autoLayout, type AutoLayout } from "./autolayout";
+import { layoutRequests } from "./layoutrequests";
 import { loadAvoid, reportAvoidFailure } from "./avoid";
 import { cssEscape, drawCanvas, liftNode } from "./canvas";
 import { dragHint, Drop, dropOn } from "./drop";
-import { emptyElement, emptyMessage, nothingLaidOut } from "./empty";
+import { emptyElement, emptyMessage, nothingLaidOut, startElement } from "./empty";
 import { markSelection, neighbourhood, relatedByKind } from "./selection";
 import { tableOf } from "./table";
 import {
@@ -34,6 +35,7 @@ import {
 import {
   byCodeUnit,
   CanvasLayout,
+  fixedReason,
   insertedWaypoint,
   layoutCanvas,
   listedEdges,
@@ -56,6 +58,7 @@ interface WebviewApi {
 declare function acquireVsCodeApi(): WebviewApi;
 
 const vscode = acquireVsCodeApi();
+const placeBoxes = layoutRequests((message) => vscode.postMessage(message));
 const body = document.body;
 const picker = document.getElementById("view") as HTMLSelectElement;
 const styler = document.getElementById("style") as HTMLSelectElement;
@@ -68,6 +71,7 @@ const undrawable = document.getElementById("undrawable") as HTMLDetailsElement;
 const undrawableList = document.getElementById("undrawable-list") as HTMLElement;
 const menu = document.getElementById("menu") as HTMLUListElement;
 const zoomReadout = document.getElementById("zoom") as HTMLElement;
+const addButton = document.getElementById("add") as HTMLButtonElement;
 const autoButton = document.getElementById("auto-layout") as HTMLButtonElement;
 const resetButton = document.getElementById("reset-layout") as HTMLButtonElement;
 const relations = document.getElementById("relations") as HTMLDetailsElement;
@@ -212,8 +216,10 @@ window.addEventListener("keyup", (event) => {
     drawDrag(false);
   }
 });
-// A right-click off a node offers nothing; the browser's own menu offers less.
+// The panel's own menus answer a right-click, never the browser's.
 diagram.addEventListener("contextmenu", (event) => event.preventDefault());
+// The toolbar's Add… searches every kind the diagram can add, as the canvas menu's last entry does.
+addButton.addEventListener("click", () => run({ kind: "addMember" }));
 
 // A table has no gestures; a click on a row holding a declaration opens it as a
 // node click does.
@@ -275,6 +281,9 @@ window.addEventListener("message", (event: MessageEvent<ToWebview>) => {
       return;
     case "revert":
       revert(message.message);
+      return;
+    case "laidOut":
+      placeBoxes.answer(message.id, message.boxes);
       return;
   }
 });
@@ -387,18 +396,19 @@ function draw(result: RenderResult): boolean {
     }
     // The rendering is current before it is shown: the selection's neighbourhood is read from it.
     last = result;
+    addButton.hidden = result.form !== "mermaid" || canvasMenu(result.palette).length === 0;
     if (layout !== undefined) {
       show(layout);
     } else {
-      diagram.replaceChildren(result.form === "mermaid" ? emptyElement(result) : tableOf(result));
+      diagram.replaceChildren(...(result.form === "mermaid" ? emptyElements(result) : [tableOf(result)]));
     }
     diagram.classList.remove("stale");
     emptyReason = empty || (result.form === "mermaid" && layout === undefined) ? emptyMessage(result) : undefined;
     showStatus(emptyReason ?? "");
     if (layout !== undefined) {
-      // The grid answers at once; ELK's layered layout replaces it when it resolves.
+      // The grid answers at once; the layered layout replaces it when it resolves.
       showStatus("Laying out…");
-      void autoLayout(result).then((laid) => {
+      void autoLayout(result, { place: placeBoxes.place }).then((laid) => {
         if (last !== result) {
           return;
         }
@@ -468,12 +478,12 @@ function panelOverrides(): Overrides {
   return { hiddenKinds: hiddenSet(), unplaced: freeAuto !== undefined, routing: gesture?.routing ?? routing };
 }
 
-// currentAuto is the ELK layout in force: the free one while Auto layout is, else the one held to the model.
+// currentAuto is the layered layout in force: the free one while Auto layout is, else the one held to the model.
 function currentAuto(): AutoLayout | undefined {
   return freeAuto ?? auto;
 }
 
-// autoLayoutPanel lays the rendering on screen out afresh with ELK, the model's Layout and
+// autoLayoutPanel lays the rendering on screen out afresh, the model's Layout and
 // Route annotations set aside for this panel until the next rendering or Reset to model.
 function autoLayoutPanel(): void {
   const result = last;
@@ -481,7 +491,7 @@ function autoLayoutPanel(): void {
     return;
   }
   showStatus("Laying out…");
-  void autoLayout(result, { free: true }).then((laid) => {
+  void autoLayout(result, { free: true, place: placeBoxes.place }).then((laid) => {
     if (last !== result) {
       return;
     }
@@ -705,6 +715,8 @@ interface NodeGesture {
   pointer: number;
   routing: Routing;
   fixed: boolean;
+  /** Why a fixed node does not move, shown once the pointer drags it. */
+  reason?: string;
   placements?: Placements;
   at?: RenderPoint;
   drop?: Drop;
@@ -717,12 +729,14 @@ diagram.addEventListener("pointermove", moveGesture);
 diagram.addEventListener("pointerup", endGesture);
 diagram.addEventListener("pointercancel", () => cancelGesture());
 diagram.addEventListener("contextmenu", (event) => {
-  const node = last && nodeAt(event.target, last);
-  if (node && last) {
-    event.stopPropagation();
-    cancelGesture();
-    showMenu(node, last, event.clientX, event.clientY);
+  if (last?.form !== "mermaid") {
+    return;
   }
+  const node = nodeAt(event.target, last);
+  event.stopPropagation();
+  cancelGesture();
+  // A click on no node is on the canvas, which offers what a model is begun with.
+  showMenu(node ? nodeMenu(node, last.palette, { related }) : canvasMenu(last.palette), event.clientX, event.clientY);
 });
 
 // beginGesture starts a drag from what the pointer pressed: a waypoint or segment
@@ -750,7 +764,15 @@ function beginGesture(event: PointerEvent): void {
       };
     } else {
       const entry = layout.nodes.get(node.id);
-      gesture = { kind: "node", id: node.id, start, pointer: event.pointerId, routing, fixed: !entry || !movable(layout, entry) };
+      gesture = {
+        kind: "node",
+        id: node.id,
+        start,
+        pointer: event.pointerId,
+        routing,
+        fixed: !entry || !movable(layout, entry),
+        reason: entry && fixedReason(layout, entry),
+      };
     }
   }
   event.preventDefault();
@@ -766,6 +788,10 @@ function moveGesture(event: PointerEvent): void {
     return;
   }
   if (gesture.kind === "node" && gesture.fixed) {
+    const at = canvasPoint(event);
+    if (gesture.reason && Math.hypot(at.x - gesture.start.x, at.y - gesture.start.y) >= DRAG_THRESHOLD) {
+      showHint(gesture.reason);
+    }
     return;
   }
   if (gesture.kind === "pan") {
@@ -1060,10 +1086,16 @@ function showHint(message: string): void {
   status.classList.toggle("hint", message !== "");
 }
 
-// showMenu opens a node's context menu where it was clicked, kept on screen;
-// its entries act on the rendering the node was drawn from.
-function showMenu(node: RenderNode, result: RenderResult, x: number, y: number): void {
-  const items = nodeMenu(node, result.palette, { related });
+// emptyElements stand where the drawing would be: why there is none, and on an editable
+// rendering the buttons a model is begun with.
+function emptyElements(result: RenderResult): HTMLElement[] {
+  const start = canvasMenu(result.palette);
+  return start.length > 0 ? [emptyElement(result), startElement(start, run)] : [emptyElement(result)];
+}
+
+// showMenu opens a context menu where it was clicked, kept on screen; its
+// entries act on the rendering shown.
+function showMenu(items: MenuItem[], x: number, y: number): void {
   menu.replaceChildren();
   if (items.length === 0) {
     hideMenu();

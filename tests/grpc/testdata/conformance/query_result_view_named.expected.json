@@ -33,5 +33,5 @@
       ]
     }
   ],
-  "expected_result_view": "package SelfResult {\n\tprivate import QVTS::*;\n\n\tview self : QueryResult {\n\t\texpose Probe::probe::antenna;\n\t\tattribute :>> query = \"Probe::Self root=Probe::probe::antenna\";\n\t\tattribute :>> source = \"model:<model>\";\n\t\tattribute :>> outcome = Outcome::established;\n\t\tattribute :>> provenance = \"model:<model>\";\n\t}\n}\n"
+  "expected_result_view": "package SelfResult {\n\tprivate import QVTSView::*;\n\n\tview self : QueryResult {\n\t\texpose Probe::probe::antenna;\n\t\tattribute :>> query = \"Probe::Self root=Probe::probe::antenna\";\n\t\tattribute :>> source = \"model:<model>\";\n\t\tattribute :>> outcome = Outcome::established;\n\t\tattribute :>> provenance = \"model:<model>\";\n\t}\n}\n"
 }

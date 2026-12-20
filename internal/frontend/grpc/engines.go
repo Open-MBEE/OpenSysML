@@ -148,6 +148,23 @@ func callerGone(ctx context.Context, err error) error {
 	return nil
 }
 
+// cancellationStride is how many elements or rows a request works through between two looks at its context.
+const cancellationStride = 256
+
+// cancellationPace counts a request's steps, so its context is looked at once every cancellationStride of them, the first included.
+type cancellationPace struct {
+	steps int
+}
+
+// step counts one element or row, and answers ctx's error once it is done.
+func (p *cancellationPace) step(ctx context.Context) error {
+	p.steps++
+	if p.steps%cancellationStride != 1 {
+		return nil
+	}
+	return ctx.Err()
+}
+
 // heldAnswer is what a behavior run established: the values it left, or nothing.
 func heldAnswer(held map[string]runtime.Value, err error) analysis.Answer {
 	return analysis.ValuesAnswer(analysis.ValuesOf(held), err)

@@ -17,8 +17,9 @@ import (
 )
 
 func TestRenderViewRendersInterconnectionAndPorts(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "fixtures", "views.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -74,8 +75,9 @@ func TestRenderViewRendersInterconnectionAndPorts(t *testing.T) {
 }
 
 func TestRenderViewRendersRelationshipMatrices(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "tests", "wasm", "testdata", "render-view.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -125,8 +127,9 @@ func TestRenderViewRendersRelationshipMatrices(t *testing.T) {
 }
 
 func TestRenderViewRendersCaseAndMixed(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, `package RenderViewKinds {
 	private import OpenSysMLRenderings::*;
 
@@ -259,9 +262,69 @@ func TestRenderViewRendersCaseAndMixed(t *testing.T) {
 	}
 }
 
-func TestRenderViewMapsDiagramLayoutNotes(t *testing.T) {
+// The request's roles draws the actors and subjects cases have alike as one node, in the data and in a written
+// form's text; empty and separate draw each case's own, and a drawing there is not is INVALID_ARGUMENT.
+func TestRenderViewSharesCaseRoles(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
+	parsed, _ := parseContent(t, srv, `package Shared {
+	part def Machine; part def User; part def Admin;
+	use case def Start { subject machine : Machine; actor user : User; }
+	use case def Stop { subject machine : Machine; actor user : User; }
+	use case def Audit { subject machine : Machine; actor user : Admin; }
+}`)
+	render := func(roles string) *pb.RenderViewResponse {
+		t.Helper()
+		out, err := srv.RenderView(context.Background(), &pb.RenderViewRequest{
+			ModelHash: parsed.ModelHash, View: "#case:Shared", Roles: roles, Form: "text",
+		})
+		if err != nil {
+			t.Fatalf("RenderView roles=%q: %v", roles, err)
+		}
+		return out
+	}
+	count := func(out *pb.RenderViewResponse, kind, name string) int {
+		n := 0
+		for _, node := range out.Nodes {
+			if node.Kind == kind && node.Name == name {
+				n++
+			}
+		}
+		return n
+	}
+	plain, separate, shared := render(""), render("separate"), render("shared")
+	if count(plain, "actor", "user") != 3 || count(plain, "subject", "machine") != 3 || plain.Text != separate.Text || len(plain.Nodes) != len(separate.Nodes) {
+		t.Errorf("the default and separate draw each case's roles: %d and %d nodes", len(plain.Nodes), len(separate.Nodes))
+	}
+	if users, machines := count(shared, "actor", "user"), count(shared, "subject", "machine"); users != 2 || machines != 1 {
+		t.Errorf("shared draws %d user actors and %d machine subjects, want the User and the Admin and one machine", users, machines)
+	}
+	if len(shared.Edges) != len(plain.Edges) {
+		t.Errorf("shared draws %d edges, want the default's %d", len(shared.Edges), len(plain.Edges))
+	}
+	ids := map[string]bool{}
+	for _, node := range shared.Nodes {
+		ids[node.Id] = true
+	}
+	for _, edge := range shared.Edges {
+		if !ids[edge.From] || !ids[edge.To] {
+			t.Errorf("the edge from %s to %s ends at a node shared does not draw", edge.From, edge.To)
+		}
+	}
+	if strings.Count(shared.Text, "subject machine") != 1 || strings.Count(plain.Text, "subject machine") != 3 {
+		t.Errorf("the text form draws the subject as the data does not:\n%s", shared.Text)
+	}
+	_, err := srv.RenderView(context.Background(), &pb.RenderViewRequest{ModelHash: parsed.ModelHash, View: "#case:Shared", Roles: "merged"})
+	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), `unknown role drawing "merged"`) {
+		t.Errorf("an unknown drawing answers %v, want INVALID_ARGUMENT naming it", err)
+	}
+}
+
+func TestRenderViewMapsDiagramLayoutNotes(t *testing.T) {
+	t.Parallel()
+	srv := mustNewService(t, 10)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "internal", "ir", "view", "testdata", "shared-notes.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -289,8 +352,9 @@ func TestRenderViewMapsDiagramLayoutNotes(t *testing.T) {
 }
 
 func TestRenderViewMatchesEngineJSON(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "assets", "opensysml-stack.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -341,15 +405,16 @@ func TestRenderViewMatchesEngineJSON(t *testing.T) {
 	if err != nil {
 		t.Fatalf("gRPC RenderView: %v", err)
 	}
-	if !proto.Equal(grpcView, &engineView) {
-		t.Errorf("engine RenderView JSON differs from the gRPC answer:\nengine: %s\ngRPC: %s",
+	if !proto.Equal(withoutElementIDs(grpcView), &engineView) {
+		t.Errorf("engine RenderView JSON differs from the gRPC answer beyond its element ids:\nengine: %s\ngRPC: %s",
 			engineBody, protojson.Format(grpcView))
 	}
 }
 
 func TestRenderViewErrorsMatchEngineSelection(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "conformance", "fixtures", "views.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -381,6 +446,7 @@ func TestRenderViewErrorsMatchEngineSelection(t *testing.T) {
 }
 
 func TestRenderViewRequiresCapability(t *testing.T) {
+	t.Parallel()
 	srv := mustNewServiceWithout(t, CapabilityRenderView)
 	_, err := srv.RenderView(context.Background(), &pb.RenderViewRequest{ModelHash: "unknown", View: "x"})
 	if connect.CodeOf(err) != connect.CodeUnimplemented || !strings.Contains(err.Error(), CapabilityRenderView) {
@@ -391,8 +457,9 @@ func TestRenderViewRequiresCapability(t *testing.T) {
 // A request's depth bounds how many levels are drawn below each exposed
 // element; a negative one is refused as an invalid argument.
 func TestRenderViewDepth(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	parsed, _ := parseContent(t, srv, `package Deep {
     private import Views::*;
     part vehicle {
@@ -425,8 +492,9 @@ func TestRenderViewDepth(t *testing.T) {
 // An interconnection rendering of a bodiless usage shows the parts it has from
 // its definition, each expanded through its own type.
 func TestRenderViewExpandsUsagesThroughTheirTypes(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "examples", "runtime-showcase", "mass-rollup.sysml"))
 	if err != nil {
 		t.Fatal(err)
@@ -465,8 +533,9 @@ func TestRenderViewExpandsUsagesThroughTheirTypes(t *testing.T) {
 // A Layout binding only collapsed reaches gRPC and engine clients as geometry
 // that is collapsed and unplaced, so they can fold the node without a place.
 func TestRenderViewCarriesFoldOnlyLayoutUnplaced(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	content, err := os.ReadFile(filepath.Join("..", "..", "..", "internal", "ir", "view", "testdata", "layout-collapsed.sysml"))
 	if err != nil {
 		t.Fatal(err)

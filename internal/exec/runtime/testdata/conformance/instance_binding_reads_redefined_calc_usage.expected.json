@@ -1,0 +1,28 @@
+{
+  "type": "instance",
+  "instantiate": "test::rig",
+  "libraries": true,
+  "slots": {
+    "sample.value": {"type": "String", "value": "ok"},
+    "sample.scaledValue": {"type": "Integer", "value": 40},
+    "sample.gearId": {"type": "Integer", "value": 7},
+    "renamed.value": {"type": "String", "value": "ok"},
+    "renamed.scaledValue": {"type": "Integer", "value": 5},
+    "renamed.gearId": {"type": "Integer", "value": 9},
+    "renamed.probed": {"type": "Integer", "value": 2},
+    "shadowed.gearId": {"type": "Integer", "value": 9},
+    "shadowed.cogId": {"type": "Integer", "value": 9},
+    "shadowed.newGearId": {"type": "Integer", "value": 11},
+    "shadowed.probed": {"type": "Integer", "value": 2},
+    "shadowed.value": {"type": "String", "value": "ok"},
+    "shadowed.newValue": {"type": "String", "value": "other"},
+    "anonymous.value": {"type": "String", "value": "unnamed"},
+    "inline.value": {"type": "String", "value": "inline"},
+    "deeper.value": {"type": "String", "value": "ok"},
+    "twice.value": {"type": "String", "value": "other"},
+    "local.value": {"type": "String", "value": "other"},
+    "reused.value": {"type": "String", "value": "ok"},
+    "unredefined.value": {"error": "calc test::Base::computation has no return expression"},
+    "viaSample": {"type": "String", "value": "ok"}
+  }
+}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -96,12 +97,16 @@ func stateGraphOf(t *testing.T, name, src, usage string) *lower.StateGraph {
 }
 
 func graphShape(g *lower.StateGraph) []string {
-	shape := make([]string, 0, len(g.Pseudostates))
-	for _, ps := range g.Pseudostates {
-		shape = append(shape, ps.Kind.String()+":"+ps.Name)
+	var shape []string
+	for _, id := range g.PseudoIDs() {
+		if site, ok := g.VertexSite(program.PseudoVertex(id)); ok {
+			shape = append(shape, strings.TrimPrefix(site.Kind, "pseudostate ")+":"+site.Name)
+		}
 	}
-	for _, s := range g.States {
-		shape = append(shape, "state:"+s.Name)
+	for _, id := range g.StateIDs() {
+		if site, ok := g.VertexSite(program.StateVertex(id)); ok {
+			shape = append(shape, site.Kind+":"+site.Name)
+		}
 	}
 	return shape
 }

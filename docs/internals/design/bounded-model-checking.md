@@ -339,6 +339,14 @@ Two moves in different `actionFrame`s that read and write only their own frame's
 independent by construction; this is the common case for fork branches that compute into their
 own pins and meet at a join, and it is what makes the reduction effective on real models.
 
+An asserted constraint is read at every state, so the order of two moves it can observe is
+part of the verdict even where neither move reads the other's write. A move writing a feature
+an asserted constraint reads (`checker.observed`, from the constraint's own footprint) is
+therefore dependent on every other such move, and on every move when more than one behavior
+asserts; a move writing nothing an assertion reads keeps the footprint it has. Where the
+constraints' reads cannot be listed (a state machine's, a nested action's, a dynamic footprint)
+the search keeps every order.
+
 Footprints are computed once per node when the graph is lowered, in `internal/ir/lower`, and
 stored beside `Bodies` as `Footprints map[ast.Node]Footprint`. The lowering layer already
 resolves every name a statement uses (`Assign.Scope`, `Send.TargetSym`, `AssignTarget.Steps`);
@@ -458,7 +466,7 @@ sysml model.sysml -engine check -instantiate Fleet::truck \
 | Flag | Meaning |
 |------|---------|
 | `-engine check` with `-action "<name> [object]"`, `-state "<name> [object]"`, `-advance D` | Explore the schedules of the behaviors `-action` and `-state` would run once, on one clock: an action's to completion, a state machine's initial transition only — or, with `-advance`, up to that horizon, a wait past it left unreached |
-| `-check-property <name>` | Evaluate this constraint or requirement at every stable state, on the performing object where there is one; repeatable |
+| `-check-property <name>` | Evaluate this constraint or requirement at every stable state, the completed one included, against the values the action's performance and its performing object hold there; repeatable. A constraint an action asserts of itself is evaluated the same way unasked |
 | `-check-diverge <feature>` | Report divergence of this feature (`x`, `step.out` for a performed node's output, or `this.level` for the performing object's; a name nothing holds is refused; a schedule leaving it unset ends as `<unset>`); repeatable; absent, every attribute of the action and, with a performer, every attribute of the object — with no performer there is no object, so the action's own attributes only |
 | `-check-depth N`, `-check-states N`, `-check-timeout D` | The bounds, onto `Budget.Depth`, `Budget.Runs` and `Budget.Deadline` |
 | `-check-witness <dir>` | Write each violation's and each divergent value's witness schedule as a trace file |

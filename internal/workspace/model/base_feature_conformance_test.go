@@ -72,6 +72,12 @@ func TestUsageSubsetsTheBaseUsageOfItsKind(t *testing.T) {
 	const kerml = `package K {
 		class Cl; assoc As { end a : Cl; end b : Cl; } assoc Tri { end a : Cl; end b : Cl; end c : Cl; }
 		feature fc : Cl; connector cx : As from fc to fc; connector three : Tri (fc, fc, fc);
+		assoc struct Ls { end a : Cl; end b : Cl; } assoc struct TriS { end a : Cl; end b : Cl; end c : Cl; }
+		connector lo : Ls from fc to fc; connector threeS : TriS (fc, fc, fc);
+		assoc struct AsS :> As { end a2 redefines a; end b2 redefines b; } connector both : As, AsS from fc to fc;
+		connector bothLast : AsS, As from fc to fc;
+		assoc struct TriT :> Tri { end a2 redefines a; end b2 redefines b; end c2 redefines c; }
+		connector nFirst : Tri, TriT (fc, fc, fc); connector nLast : TriT, Tri (fc, fc, fc);
 		feature f;
 	}`
 	for _, tc := range []struct {
@@ -99,6 +105,15 @@ func TestUsageSubsetsTheBaseUsageOfItsKind(t *testing.T) {
 		{"file:///base.sysml", sysml, "P", "plain", "Base::things", "Base::Anything"},
 		{"file:///base.kerml", kerml, "K", "cx", "Links::binaryLinks", "K::As"},
 		{"file:///base.kerml", kerml, "K", "three", "Links::links", "K::Tri"},
+		// A connector for an association structure is a link object, a binary one a binary link object
+		// (KerML 1.1 §8.3.4.5.3 checkConnectorObjectSpecialization, checkConnectorBinaryObjectSpecialization).
+		{"file:///base.kerml", kerml, "K", "lo", "Objects::binaryLinkObjects", "K::Ls"},
+		{"file:///base.kerml", kerml, "K", "threeS", "Objects::linkObjects", "K::TriS"},
+		// The association structure decides it wherever it stands among the connector's types.
+		{"file:///base.kerml", kerml, "K", "both", "Objects::binaryLinkObjects", "K::AsS"},
+		{"file:///base.kerml", kerml, "K", "bothLast", "Objects::binaryLinkObjects", "K::AsS"},
+		{"file:///base.kerml", kerml, "K", "nFirst", "Objects::linkObjects", "K::TriT"},
+		{"file:///base.kerml", kerml, "K", "nLast", "Objects::linkObjects", "K::TriT"},
 		{"file:///base.kerml", kerml, "K", "fc", "Occurrences::occurrences", "K::Cl"},
 		{"file:///base.kerml", kerml, "K", "f", "Base::things", "Base::Anything"},
 	} {
@@ -159,6 +174,35 @@ func TestKerMLTypeDeclarationsSubsetNoBaseFeature(t *testing.T) {
 			}
 			if types := fqns(m.FeatureTypeSet(sym)); !slices.Equal(types, []string{tc.typ}) {
 				t.Errorf("FeatureTypeSet(%s) = %v, want [%s]", tc.name, types, tc.typ)
+			}
+		})
+	}
+}
+
+// TestLiteralExpressionSpecializesLiteralEvaluations covers checkLiteralExpressionSpecialization (KerML 1.1
+// §8.3.4.8.10): each literal reaches `Performances::literalEvaluations` through the base of its own kind.
+func TestLiteralExpressionSpecializesLiteralEvaluations(t *testing.T) {
+	const kerml = `package K {
+		feature i = 1; feature r = 1.5; feature s = "s"; feature b = true; feature inf = *;
+	}`
+	for _, tc := range []struct{ name, base string }{
+		{"i", "Performances::literalIntegerEvaluations"},
+		{"r", "Performances::literalRationalEvaluations"},
+		{"s", "Performances::literalStringEvaluations"},
+		{"b", "Performances::literalBooleanEvaluations"},
+		{"inf", "Performances::literalIntegerEvaluations"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m, ws, sym := baseFeatureModel(t, "file:///literals.kerml", kerml, "K", tc.name)
+			literal := m.ValueExpression(sym)
+			if literal == nil {
+				t.Fatalf("%s has no value expression", tc.name)
+			}
+			if implied := fqns(m.ImpliedSpecializations(literal)); !slices.Equal(implied, []string{tc.base}) {
+				t.Errorf("ImpliedSpecializations(%s) = %v, want [%s]", tc.name, implied, tc.base)
+			}
+			if !m.Conforms(literal, libSymbol(t, ws, "Performances::literalEvaluations")) {
+				t.Errorf("the literal of %s does not conform to Performances::literalEvaluations", tc.name)
 			}
 		})
 	}

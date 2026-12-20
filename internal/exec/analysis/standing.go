@@ -34,7 +34,22 @@ func (r Result) Standing() string {
 	for _, scope := range r.Scope {
 		evidence += "; " + string(scope)
 	}
-	return fmt.Sprintf("%s (%s: %s)", r.Claim, strength, evidence)
+	return fmt.Sprintf("%s (%s: %s)", r.ClaimText(), strength, evidence)
+}
+
+// NoPropertyClaim is what a holds claim about a behavior covers when the question
+// named no condition and the behavior asserts none: that no run deadlocks or fails.
+const NoPropertyClaim = "no deadlock or failure"
+
+// ClaimText spells the claim as a report prints it: NoPropertyClaim for a holds
+// claim over no condition, the claim's own name otherwise.
+func (r Result) ClaimText() string {
+	if ask := r.Question.Holds; r.Claim == ClaimHolds && r.Question.Kind == Holds && len(r.Asserted) == 0 &&
+		ask != nil && ask.Behavior != nil && len(ask.Conditions) == 0 &&
+		(r.Question.Check == nil || len(r.Question.Check.Properties) == 0) {
+		return NoPropertyClaim
+	}
+	return r.Claim.String()
 }
 
 // evidence is what earned the strength: the executions made, the witness, and every bound reached.
@@ -67,6 +82,9 @@ func (r Result) evidence() string {
 	}
 	if len(r.Assumptions) > 0 {
 		parts = append(parts, "assumed "+strings.Join(r.Assumptions, ", "))
+	}
+	if len(r.Asserted) > 0 {
+		parts = append(parts, "checking "+strings.Join(r.Asserted, ", "))
 	}
 	for _, b := range r.Bounds {
 		if b.Reached {
@@ -150,7 +168,7 @@ func (s Step) Standing() string {
 	case !s.Result.Covered():
 		return fmt.Sprintf("%s %s", s.Engine, s.Result.Standing())
 	}
-	return fmt.Sprintf("%s %s (%s)", s.Engine, s.Result.Claim, s.Result.Strength)
+	return fmt.Sprintf("%s %s (%s)", s.Engine, s.Result.ClaimText(), s.Result.Strength)
 }
 
 // over spells what a universal claim ranges over.

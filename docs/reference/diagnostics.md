@@ -34,6 +34,25 @@ lint is neither, so it stays a warning and never changes the exit status or bloc
 | `undeclared-signal` | a transition's `when <name>` whose name matches no declaration visible where it is written and no signal the model sends | name resolution | on |
 | `deferred-keeper-unmarked` | an accept of a deferred signal at the root of the do action of a state annotated `MigrationMetadata::DeferredEvent` that is not marked `MigrationMetadata::DeferredKeeper` | name resolution | on |
 | `rounded-real-literal` | a decimal literal bound or assigned to a feature typed by `Real` that no binary64 value equals, so the feature holds it rounded | type | opt-in |
+| `unused-definition` | a named definition that no name written in any workspace document, outside its own declaration, reaches | name resolution | opt-in |
+| `missing-doc` | a named definition whose body holds no `doc` | syntax | opt-in |
+| `naming-convention` | a definition whose name starts with a lower-case letter, or a usage whose name starts with an upper-case one | syntax | opt-in |
+| `empty-enum` | an enumeration definition declaring no enumerated value | syntax | opt-in |
+| `untyped-usage` | a named part, item, attribute, port, action or state usage that states no type, subsetting or redefinition | syntax | opt-in |
+| `unused-parameter` | an `in` or `inout` parameter of a behavior definition that no name written in the definition's body spells | syntax | opt-in |
+| `redefinition-outside-inheritance` | a `:>>` whose name reaches, through an import or the enclosing namespace, a feature its owner neither declares nor inherits | constraint | opt-in |
+| `unit-precedence` | `/`, `%` or `**` between plain numbers whose right operand alone carries a unit, as in `1 / 15 [km]` | type | opt-in |
+
+`redefinition-outside-inheritance` reports, outside `-strict`, exactly the redefinitions
+[`-strict`](../guide/03-command-line.md#strict-conformance) refuses as
+`redefinition-resolves-to-nothing`: the name written is no member of the owning type, so an
+enclosing feature of the same name is replaced where an inherited one was usually meant.
+
+`unit-precedence` reads the quantity operator as the grammar does (KerML.xtext `PrimaryExpression`): `[unit]`
+binds tighter than every arithmetic operator, so `1 / 15 [km]` is `1 / (15 [km])`, a reciprocal
+length. It reports only where both numbers are known to be plain and no parenthesis is written
+around the quantity; `1 / (15 [km])` says the reciprocal is meant and is silent. Its quick fix
+writes `(1 / 15) [km]`. A `+` or `-` so written is already an `incommensurable-operands` warning.
 
 ## Action-step multiplicity warnings
 
@@ -219,6 +238,57 @@ measured values (`efficiency = 0.92`), and nearly all of them round. Switch it o
 `-enable-lint rounded-real-literal`, `%lint rounded-real-literal on` or the `enabledLints`
 editor setting to find the literals whose rounding matters.
 
+## Model hygiene lints in detail
+
+Six opt-in lints report what makes a model harder to read or maintain rather than a slip in
+what it means. Each is off until switched on by its code (`-enable-lint missing-doc`, `%lint
+missing-doc on`, the `enabledLints` editor setting), reports the declared name, and leaves the
+standard libraries alone. In an editor `missing-doc`, `naming-convention` and `empty-enum` each
+carry a quick fix. A KerML
+classifier (`class`, `datatype`, `struct`, `behavior`, `function`, `predicate`, `classifier`,
+`metaclass`) is a definition to each of them; a `feature` is a usage.
+
+A document held as its interface record keeps the findings of every lint, the opt-in ones
+included: enabling a lint reports its findings for that document from the record, without
+reading the document again.
+
+- `unused-definition` reports a named definition that nothing in the workspace names: no
+  typing, specialization, import by name, alias or expression reaches it from any workspace
+  document. A name written inside the definition's own declaration does not count, so a
+  definition that only refers to itself is reported, and neither does a wildcard import, which
+  makes the definition visible without using it. The top definition of a model, which nothing
+  else is expected to name, is reported too; that is why the lint is opt-in. A definition that
+  shares its qualified name with another declaration of its document is not judged.
+- `missing-doc` reports a named definition whose body holds no `doc`. The quick fix writes a
+  stub, `doc /* TODO: describe Wheel */`, as the first member of the body, opening the body
+  where the definition ends in `;`.
+- `naming-convention` reports a definition whose name starts with a lower-case letter and a
+  usage whose name starts with an upper-case one, against the UpperCamelCase definitions and
+  lowerCamelCase usages of the SysML and KerML libraries. A name that needs quotes (a word its
+  language reserves, such as `part` in SysML, among them) and a usage
+  name written all in capitals (`ECU`, `MAX_SPEED`) are left alone. The quick fix renames the
+  declaration and every name reaching it in every workspace document, as a rename request
+  does, and is not offered where that rename is refused, as when the name is already taken.
+- `empty-enum` reports an enumeration definition that declares no enumerated value. The quick
+  fix writes a placeholder, `enum value1;`, to rename.
+- `untyped-usage` reports a named `part`, `item`, `attribute`, `port`, `action` or `state`
+  usage of a SysML document that states no typing, subsetting or redefinition, so it is only
+  what the library base type of its kind is. A usage whose place says what it is is left alone:
+  a parameter (`in item x;`), a variant, an `end`, an enumerated value, a `perform`, `exhibit`,
+  `entry`, `do` or `exit` usage, an action written with its statement (`action a accept S;`),
+  and a usage declared with a user-defined keyword of semantic metadata (`#logical part p;`),
+  which specializes the keyword's base type.
+- `unused-parameter` reports an `in` or `inout` parameter of an action, calculation,
+  constraint, requirement, concern or case definition of a SysML document that no name written
+  in the definition's body spells, in a chain or a nested body included. A definition that
+  states a signature for others to fill in is left alone: an abstract one, and one whose body
+  declares its parameters, subject, actors and stakeholders and nothing else. So is a parameter that redefines another. A name is
+  matched by spelling, so a nested declaration of the same name that the body uses keeps the
+  parameter quiet.
+
+A declaration that declares a short name alone (`part def <w>;`) is called by it: `missing-doc`,
+`naming-convention` and `empty-enum` judge and report that short name as they would the name.
+
 ## Catalogue
 
 Every code, by the tier that reports it. A family (`document-plan`, `document-query`) is one
@@ -240,6 +310,7 @@ _Generated from the diagnostic code registry by `make diagnostics-catalogue`; `m
 | [`framed-concern-membership-owning-type`](#framed-concern-membership-owning-type) | error | `frame` outside a requirement, concern or viewpoint body |
 | [`import-visibility`](#import-visibility) | error | an `import` written without `public`, `private` or `protected` |
 | [`kerml-notation`](#kerml-notation) | error | KerML notation in a SysML file |
+| [`nesting-too-deep`](#nesting-too-deep) | error | members or expressions nested deeper than the parser admits |
 | [`nonstandard-notation`](#nonstandard-notation) | warning | notation OpenSysML reads that no production of the SysML v2 grammar admits |
 | [`objective-membership-owning-type`](#objective-membership-owning-type) | error | `objective` outside a case body |
 | [`requirement-constraint-membership-owning-type`](#requirement-constraint-membership-owning-type) | error | `assume` or `require` outside a requirement or case body |
@@ -325,6 +396,14 @@ Specification: SysML v2 §8.2.2.4 ImportPrefix
 A `.sysml` file uses a KerML production (`namespace`, `featured by`, `class` …) that the SysML v2 grammar does not admit. Move the declaration to a `.kerml` file, or write the SysML form the message names. A `namespace` declaration and a declaration keyword only KerML spells (`class`, `feature`, `connector` …) are errors in either mode; `-strict` promotes the other findings to errors.
 
 Specification: the pinned SysML v2 Xtext grammar
+
+#### `nesting-too-deep`
+
+**error** · Syntax · members or expressions nested deeper than the parser admits
+
+The parser reads nested members and expressions to a fixed depth of 2048 levels, far beyond what a model written by hand or by a tool reaches, so that no input can exhaust its stack. A file nested past that depth is read up to the point the bound is reached and no further, so this is the last syntax finding reported for it. Flatten the nesting, or split the expression into named features.
+
+Specification: an implementation limit; KerML 1.0 §8.2 and SysML v2 §8.2 set no nesting depth
 
 #### `nonstandard-notation`
 
@@ -461,7 +540,9 @@ Specification: SysML v2 §7.3.2 and the pilot's validateLibraryPackageNotStandar
 
 **warning** · Name resolution · a root namespace named like a standard library package
 
-A top-level package of the model has the name of a standard library package (`Base`, `ScalarValues` …), so qualified names starting with it may resolve to the library rather than to the model, depending on which is imported. Rename the package, or qualify the references that are meant for the model's package.
+A top-level package of the model has the name of a standard library package (`Base`, `ScalarValues` …), which the global namespace always holds too. Here the loaded declaration is the one a name starting with it resolves to wherever no nearer name (declared, imported or inherited) answers first, as for any top-level name, so a reference meant for the library's package no longer reaches it. Where two loaded documents declare the name, the first registered is the one read, and the warning on the other names it. The specification allows the two declarations but does not recommend them, and leaves which one a name resolves to undetermined, so another tool may read the library's. Rename the package unless it is meant to take the library's place; for a package, the `library-replaced` notice names the library file it replaces.
+
+Specification: KerML 1.0 §8.2.3.5.4 (more than one global membership of a name), §10.3 (same-named top-level elements are allowed, not recommended) and SysML v2 §7.5.5 (the global namespace always holds the model libraries)
 
 #### `name-conflict`
 
@@ -673,7 +754,7 @@ Specification: KerML 1.0 validateElementFilterMembershipIsModelLevelEvaluable an
 
 **warning** · Typing · an element filter OpenSysML does not evaluate
 
-The filter condition is well formed but uses a form OpenSysML's model-level evaluator does not implement yet, so every candidate is kept as if the filter were absent. Rewrite the condition with metadata tests and comparisons the evaluator covers, or expect the unfiltered members.
+The filter condition is well formed but uses a form OpenSysML's model-level evaluator does not implement yet, or nests its operators more than 256 deep, so every candidate is kept as if the filter were absent. Rewrite the condition with metadata tests and comparisons the evaluator covers, or expect the unfiltered members.
 
 #### `flow-def-end-not-usage`
 
@@ -1022,6 +1103,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`only-one-subject`](#only-one-subject) | error | a requirement or case with more than one subject |
 | [`only-one-view-rendering`](#only-one-view-rendering) | error | a view with more than one rendering |
 | [`parallel-state-transition`](#parallel-state-transition) | error | a transition or succession between the direct substates of a parallel state |
+| [`parameter-redefinition-type-conflict`](#parameter-redefinition-type-conflict) | error | a calculation parameter typed apart from the parameter it redefines |
 | [`port-conjugation`](#port-conjugation) | warning | an interface joining two ports whose directed features are not conjugate |
 | [`portion-owner`](#portion-owner) | error | a portion (snapshot or timeslice) owned by a non-occurrence |
 | [`redefinition-direction-conformance`](#redefinition-direction-conformance) | error | a redefining feature whose direction does not fit the redefined one |
@@ -1030,6 +1112,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`redefinition-no-inherited`](#redefinition-no-inherited) | error | `:>>` naming a feature the owner does not inherit |
 | [`redefinition-not-end`](#redefinition-not-end) | error | a non-end feature of an association or connector redefining an end feature |
 | [`redefinition-package-level`](#redefinition-package-level) | error | a redefinition of a package-level feature |
+| [`redefinition-resolves-to-nothing`](#redefinition-resolves-to-nothing) | error | a strict-conformance `:>>` naming no member of the declaring type |
 | [`redefinition-same-featuring`](#redefinition-same-featuring) | error | a redefinition between features of one featuring type |
 | [`redefinition-through-reference`](#redefinition-through-reference) | error | a chain redefinition stepping through a feature that owns no object |
 | [`reference-subsetting-at-most-one`](#reference-subsetting-at-most-one) | error | a feature with more than one reference subsetting |
@@ -1040,7 +1123,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`send-receiver-not-occurrence`](#send-receiver-not-occurrence) | warning | a send whose receiver is no occurrence |
 | [`send-sender-not-occurrence`](#send-sender-not-occurrence) | warning | a send whose sender is no occurrence |
 | [`send-to-port`](#send-to-port) | warning | `send ... to <port>`, where `via` is meant |
-| [`specialization-cycle`](#specialization-cycle) | error | a type that specializes itself, directly or through others |
+| [`specialization-cycle`](#specialization-cycle) | warning | a type that specializes itself, directly or through others |
 | [`subject-parameter-position`](#subject-parameter-position) | error | a subject that is not the first parameter |
 | [`subsetting-constancy-conformance`](#subsetting-constancy-conformance) | error | a variable feature subsetting or redefining a constant one |
 | [`subsetting-featuring-types`](#subsetting-featuring-types) | error | a subsetted feature that is not accessible from the subsetting one |
@@ -1062,6 +1145,7 @@ Specification: SysML v2 validatePortUsageIsReference
 | [`variation-member-not-variant`](#variation-member-not-variant) | error | a variation owning a usage that is no variant |
 | [`variation-specialization`](#variation-specialization) | error | a variation specializing another variation |
 | [`verification-owning-type`](#verification-owning-type) | error | `verify` outside the objective of a verification case |
+| [`view-connection-context`](#view-connection-context) | warning | a ConnectionContext annotation that follows no connection |
 | [`view-satisfy-viewpoint`](#view-satisfy-viewpoint) | error | `satisfy` in a view body naming no viewpoint |
 
 #### `accepter-source-not-state`
@@ -1648,6 +1732,12 @@ The direct substates of a `parallel` state run concurrently, so no transition or
 
 Specification: SysML v2 validateStateDefinitionParallelSubactions and validateStateUsageParallelSubactions
 
+#### `parameter-redefinition-type-conflict`
+
+**error** · Constraints · a calculation parameter typed apart from the parameter it redefines
+
+A parameter of a calculation redefines the parameter it names with `:>>` and the parameter at its own position in every general. When its type and the redefined parameter's are unrelated, neither a specialization of the other nor a union the other is an alternative of, no argument fits both and a call fails when it runs. Give the parameter a type related to the redefined one's, or leave it untyped to take that one.
+
 #### `port-conjugation`
 
 **warning** · Constraints · an interface joining two ports whose directed features are not conjugate
@@ -1709,6 +1799,12 @@ Specification: KerML 1.1 Beta 2 §8.3.3.3.8 validateRedefinitionEndConformance
 A feature owned directly by a package has no featuring type, so nothing can redefine it: redefinition replaces a feature in the context of a specializing type. Subset the feature instead, or move it into a type.
 
 Specification: KerML 1.0 validateRedefinitionFeaturingTypes
+
+#### `redefinition-resolves-to-nothing`
+
+**error** · Constraints · a strict-conformance `:>>` naming no member of the declaring type
+
+OpenSysML's strict-conformance export-integrity check: a redefinition replaces a feature the declaring type owns or inherits, but the name resolves only through an import or the enclosing namespace, so the redefinition would export a `redefines` handle with no target. Redefine a member the type declares or inherits, or drop the redefinition. The default mode keeps the looser name lookup.
 
 #### `redefinition-same-featuring`
 
@@ -1792,11 +1888,11 @@ Specification: SysML v2 validateSendActionUsageReceiver
 
 #### `specialization-cycle`
 
-**error** · Constraints · a type that specializes itself, directly or through others
+**warning** · Constraints · a type that specializes itself, directly or through others
 
-Specialization is acyclic: following `:>` from this type leads back to it. Break the cycle by dropping one specialization.
+Following `:>` from this type leads back to it. A specialization cycle is allowed and gives every type in it the same instances, which is seldom what was meant. Drop one specialization unless the types are meant to have the same extent.
 
-Specification: KerML 1.0 §8.3.3.1 (specialization is a partial order)
+Specification: KerML 1.0 §7.3.2.3 Specialization (specializations can form cycles)
 
 #### `subject-parameter-position`
 
@@ -1966,27 +2062,67 @@ A requirement verification belongs in the objective of a verification case defin
 
 Specification: SysML v2 validateRequirementVerificationMembershipOwningType
 
+#### `view-connection-context`
+
+**warning** · Constraints · a ConnectionContext annotation that follows no connection
+
+`OpenSysMLRenderings::ConnectionContext` makes the interconnection view whose body it sits in also draw what its exposed elements are connected to. This one annotates something that is no view, sits outside the view's body or sits in a view that is rendered as another kind, so the view draws only what it exposes. State it in the body of an interconnection view.
+
+Specification: OpenSysML renderings library
+
 #### `view-satisfy-viewpoint`
 
 **error** · Constraints · `satisfy` in a view body naming no viewpoint
 
 A view satisfies viewpoints, which frame the concerns it is to address; the element named is a requirement or something else. Name a viewpoint usage.
 
-Specification: SysML v2 §7.24 (views satisfy viewpoints)
+Specification: SysML v2 §7.26 (views satisfy viewpoints)
 
 ### Lints
 
 | Code | Severity | Summary |
 |------|----------|---------|
 | [`deferred-keeper-unmarked`](#deferred-keeper-unmarked) | warning | an accept of a deferred signal not marked as the keeping accept |
+| [`empty-enum`](#empty-enum) | warning | an enumeration definition declaring no enumerated value (opt-in) |
+| [`missing-doc`](#missing-doc) | warning | a named definition whose body holds no `doc` (opt-in) |
+| [`naming-convention`](#naming-convention) | warning | a definition named with a lower-case initial, or a usage with an upper-case one (opt-in) |
+| [`redefinition-outside-inheritance`](#redefinition-outside-inheritance) | warning | `:>>` naming a feature reached through the enclosing namespace, not inherited (opt-in) |
 | [`rounded-real-literal`](#rounded-real-literal) | warning | a decimal literal a Real feature holds rounded (opt-in) |
 | [`undeclared-signal`](#undeclared-signal) | warning | `when <name>` naming no visible declaration and no sent signal |
+| [`unit-precedence`](#unit-precedence) | warning | a unit after the right operand of `/`, `%` or `**` between plain numbers (opt-in) |
+| [`untyped-usage`](#untyped-usage) | warning | a named part, item, attribute, port, action or state usage stating no type (opt-in) |
+| [`unused-definition`](#unused-definition) | warning | a named definition nothing in the workspace names (opt-in) |
+| [`unused-parameter`](#unused-parameter) | warning | an input parameter of a behavior definition its body never names (opt-in) |
 
 #### `deferred-keeper-unmarked`
 
 **warning** · Lints · an accept of a deferred signal not marked as the keeping accept
 
 In a state annotated `MigrationMetadata::DeferredEvent`, the accept at the root of the do action that buffers the deferred signal is expected to be marked `MigrationMetadata::DeferredKeeper`, so the migration tooling and readers can tell the keeper from an ordinary accept. Add the `@DeferredKeeper` annotation. Switch the lint off with `-disable-lint deferred-keeper-unmarked`.
+
+#### `empty-enum`
+
+**warning** · Lints · an enumeration definition declaring no enumerated value (opt-in)
+
+An `enum def` with no enumerated value has no instances, so a feature typed by it can hold nothing. Declare its values; the quick fix writes a placeholder value to rename. This lint is off until enabled with `-enable-lint empty-enum`.
+
+#### `missing-doc`
+
+**warning** · Lints · a named definition whose body holds no `doc` (opt-in)
+
+The definition states no documentation, so a reader has only its name to tell what it is. Add a `doc /* ... */` comment to its body; the quick fix writes a stub to fill in. This lint is off until enabled with `-enable-lint missing-doc`.
+
+#### `naming-convention`
+
+**warning** · Lints · a definition named with a lower-case initial, or a usage with an upper-case one (opt-in)
+
+The SysML and KerML libraries name definitions in UpperCamelCase and usages in lowerCamelCase, which tells the two apart where a name is read. A name that needs quotes, a word its language reserves among them, and a usage name written all in capitals, are left alone. Rename the declaration; the quick fix renames it and every name reaching it. This lint is off until enabled with `-enable-lint naming-convention`.
+
+#### `redefinition-outside-inheritance`
+
+**warning** · Lints · `:>>` naming a feature reached through the enclosing namespace, not inherited (opt-in)
+
+A redefinition replaces a feature its owner declares or inherits, but the name written resolves only through an import or the enclosing namespace, to a feature of another type: usually an inherited feature of the same name was meant, or a subsetting. Redefine a feature of the owning type, or subset the feature instead. `-strict` refuses the same redefinitions as `redefinition-resolves-to-nothing`. This lint is off until enabled with `-enable-lint redefinition-outside-inheritance`.
 
 #### `rounded-real-literal`
 
@@ -2000,26 +2136,125 @@ A decimal literal bound to a feature typed by `Real` equals no binary64 value, s
 
 A transition's `accept when <name>` or `when <name>` trigger names something no declaration visible where it is written matches and no `send` in the model emits, so only a signal injected from outside by that name ever fires it — almost always a misspelling. Name the signal's attribute or item definition, or declare it. Switch the lint off with `-disable-lint undeclared-signal`.
 
+#### `unit-precedence`
+
+**warning** · Lints · a unit after the right operand of `/`, `%` or `**` between plain numbers (opt-in)
+
+The quantity operator `[unit]` binds tighter than every arithmetic operator, so `1 / 15 [km]` divides 1 by 15 km, a reciprocal length, where `(1 / 15) [km]` is a length. The lint holds where both numbers are plain and no parenthesis says which was meant; a `+` or `-` so written is reported as `incommensurable-operands`. Parenthesize the number the unit measures; the quick fix measures the whole result. This lint is off until enabled with `-enable-lint unit-precedence`.
+
+#### `untyped-usage`
+
+**warning** · Lints · a named part, item, attribute, port, action or state usage stating no type (opt-in)
+
+The usage is typed by no definition and subsets or redefines no feature, so it is only what its kind's library base type is and a reader has its name alone to tell what it holds. A parameter, a variant, an end and an action written with its statement take their meaning from where they are written, and are left alone. Type the usage by a definition, or subset or redefine a feature. This lint is off until enabled with `-enable-lint untyped-usage`.
+
+#### `unused-definition`
+
+**warning** · Lints · a named definition nothing in the workspace names (opt-in)
+
+No name written in any workspace document outside the definition's own declaration reaches it: nothing is typed by it, specializes it, imports it by name or refers to it in an expression. A wildcard import that merely makes it visible does not count. Use the definition or remove it. This lint is off until enabled with `-enable-lint unused-definition`.
+
+#### `unused-parameter`
+
+**warning** · Lints · an input parameter of a behavior definition its body never names (opt-in)
+
+An `in` or `inout` parameter of an action, calculation, constraint, requirement or case definition is spelled by no name written in the definition's body, so what is passed for it changes nothing the definition does. An abstract definition, one that declares its parameters and nothing else, and a parameter that redefines another state a signature, and are left alone. Use the parameter or remove it. This lint is off until enabled with `-enable-lint unused-parameter`.
+
 ### Method rules
 
 | Code | Severity | Summary |
 |------|----------|---------|
+| [`hdbk1009-expectation-not-traced`](#hdbk1009-expectation-not-traced) | warning | a stakeholder expectation statement, need, goal or objective with no trace |
+| [`hdbk1009-measure-not-refining`](#hdbk1009-measure-not-refining) | warning | a measure of effectiveness refining no objective, or a measure of performance refining no requirement |
+| [`hdbk1009-objective-not-validated`](#hdbk1009-objective-not-validated) | warning | an objective no validation requirement satisfies, or a validation requirement satisfying no objective |
+| [`hdbk1009-requirement-not-derived`](#hdbk1009-requirement-not-derived) | warning | a goal, objective, technical requirement or measure of performance deriving from nothing at the level above it |
+| [`hdbk1009-requirement-not-verified`](#hdbk1009-requirement-not-verified) | warning | a technical requirement no verification verifies |
+| [`hdbk1009-vv-requirement-missing-method`](#hdbk1009-vv-requirement-missing-method) | warning | a verification or validation requirement stating no method |
+| [`hdbk1009-vv-requirement-not-refined`](#hdbk1009-vv-requirement-not-refined) | warning | a verification or validation requirement no V&V case refines |
 | [`mosa-boundary-not-designated`](#mosa-boundary-not-designated) | warning | a connection between major components that is no modular system interface |
 | [`mosa-component-no-data-rights`](#mosa-component-no-data-rights) | warning | a major system component recording no data rights |
 | [`mosa-interface-no-control`](#mosa-interface-no-control) | warning | a modular system interface naming no interface control authority |
 | [`mosa-interface-no-standard`](#mosa-interface-no-standard) | warning | a modular system interface conforming to no standard |
 | [`mosa-interface-not-traced`](#mosa-interface-not-traced) | warning | a modular system interface satisfying no requirement |
 | [`mosa-proprietary-no-rationale`](#mosa-proprietary-no-rationale) | warning | an element marked `@Proprietary` with no rationale |
+| [`nasastd7009-assessment-missing-factor`](#nasastd7009-assessment-missing-factor) | warning | an M&S capability or results assessment recording no level for one of its factors |
+| [`nasastd7009-criticality-rating-differs-from-matrix`](#nasastd7009-criticality-rating-differs-from-matrix) | warning | a criticality rating that differs from Figure 1 with no method recorded |
+| [`nasastd7009-matrix-missing-requirement`](#nasastd7009-matrix-missing-requirement) | warning | a Requirements Identification Matrix with no entry for a requirement |
+| [`nasastd7009-report-missing-content`](#nasastd7009-report-missing-content) | warning | a report of M&S results omitting something section 4.3.8 has it include |
+| [`nasastd7009-report-missing-warning`](#nasastd7009-report-missing-warning) | warning | a report of M&S results with a factor assessed below its threshold and no warning of it |
+| [`nasastd7009-requirement-entry-incomplete`](#nasastd7009-requirement-entry-incomplete) | warning | a matrix entry not applicable with no comments, or applicable with no record location |
+| [`nasastd7009-warning-missing-impact`](#nasastd7009-warning-missing-impact) | warning | a warning of a report of M&S results stating no impact |
 | [`npr7123-compliance-matrix-missing-requirement`](#npr7123-compliance-matrix-missing-requirement) | warning | a compliance matrix whose document has no compliance entry for an active SE requirement |
 | [`npr7123-compliance-missing-justification`](#npr7123-compliance-missing-justification) | warning | a compliance entry marked tailored or not applicable with no justification |
 | [`npr7123-review-missing-entrance-or-success-criteria`](#npr7123-review-missing-entrance-or-success-criteria) | warning | a life-cycle review stating no entrance criteria or no success criteria |
 | [`npr7123-review-missing-minimum-product`](#npr7123-review-missing-minimum-product) | warning | a section 5.2.2.2 minimum product absent from its review or below the required maturity |
 | [`npr7123-semp-missing-process`](#npr7123-semp-missing-process) | warning | a SEMP not addressing all 17 common technical processes |
+| [`npr7150-class-e-safety-critical`](#npr7150-class-e-safety-critical) | warning | a Class E system marked safety-critical |
+| [`npr7150-mapping-matrix-missing-requirement`](#npr7150-mapping-matrix-missing-requirement) | warning | a Requirements Mapping Matrix whose document has no mapping entry for a requirement invoked for its class |
+| [`npr7150-mapping-missing-justification`](#npr7150-mapping-missing-justification) | warning | a mapping entry marked tailored or not applicable with no justification |
+| [`npr7150-safety-critical-requirement-not-applicable`](#npr7150-safety-critical-requirement-not-applicable) | warning | a safety-critical software requirement mapped not applicable beside safety-critical software |
+| [`npr7150-software-missing-classification`](#npr7150-software-missing-classification) | warning | a system containing software, or a Requirements Mapping Matrix, stating no software class |
 | [`oosem-logical-component-not-allocated`](#oosem-logical-component-not-allocated) | warning | a logical component allocated to nothing |
 | [`oosem-requirement-not-derived`](#oosem-requirement-not-derived) | warning | a requirement derived from no higher-level requirement |
 | [`oosem-requirement-not-satisfied`](#oosem-requirement-not-satisfied) | warning | a requirement nothing satisfies |
 | [`oosem-use-case-subject`](#oosem-use-case-subject) | warning | a use case whose subject is untyped |
 | [`self-check-rule`](#self-check-rule) | error | a model's own rule failing for one of its elements |
+
+#### `hdbk1009-expectation-not-traced`
+
+**warning** · Method rules · a stakeholder expectation statement, need, goal or objective with no trace
+
+Figure 7-1 of NASA-HDBK-1009A traces each stakeholder expectation statement to its stakeholders and each need, goal and objective to the expectation statements. The rule fires once the model declares stakeholders or expectation statements. Add a `dependency` from the element to the stakeholder or expectation statement.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-measure-not-refining`
+
+**warning** · Method rules · a measure of effectiveness refining no objective, or a measure of performance refining no requirement
+
+Figure 7-1 of NASA-HDBK-1009A has measures of effectiveness refine the objectives and measures of performance refine the system/subsystem requirements. The rule fires once the model declares the refined level. Add a `#refinement dependency` from the measure to what it refines.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-objective-not-validated`
+
+**warning** · Method rules · an objective no validation requirement satisfies, or a validation requirement satisfying no objective
+
+Figure 7-2 of NASA-HDBK-1009A has the validation requirements satisfy the objectives. The rule fires once the model declares both. State `satisfy <objective> by <validation requirement>;`.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-requirement-not-derived`
+
+**warning** · Method rules · a goal, objective, technical requirement or measure of performance deriving from nothing at the level above it
+
+Figure 7-1 of NASA-HDBK-1009A derives goals from needs, objectives from goals, system requirements from objectives, subsystem and component requirements from system or subsystem requirements, and measures of performance from measures of effectiveness. The rule fires once the model declares the level above. Subsystem requirements with no system requirement above them answer to each other: among several, one that neither derives from another nor is another's origin is reported. Add a `#derivation connection` with the element at a `#derive` end and its origin at an `#original` end.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-requirement-not-verified`
+
+**warning** · Method rules · a technical requirement no verification verifies
+
+Figure 7-2 of NASA-HDBK-1009A has the verification requirements verify the requirements; in SysML v2 the `verify` is stated in the objective of a verification case. The rule fires once the model declares verification requirements. Name the requirement in a `verify` in the objective of a V&V case.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-vv-requirement-missing-method`
+
+**warning** · Method rules · a verification or validation requirement stating no method
+
+The verification and validation matrices of NASA-HDBK-1009A sections 8.17 and 8.22 show the method of each verification and validation requirement. Give the requirement a `verifyMethod`.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
+
+#### `hdbk1009-vv-requirement-not-refined`
+
+**warning** · Method rules · a verification or validation requirement no V&V case refines
+
+Figure 7-2 of NASA-HDBK-1009A has each V&V case refine a verification or validation requirement. The rule fires once the model declares V&V cases. Add a `#refinement dependency` from the V&V case to the requirement.
+
+Specification: HDBK1009 extension library (NASA-HDBK-1009A)
 
 #### `mosa-boundary-not-designated`
 
@@ -2069,6 +2304,62 @@ MOSA expects the justification for each proprietary element to be recorded with 
 
 Specification: MOSA extension library
 
+#### `nasastd7009-assessment-missing-factor`
+
+**warning** · Method rules · an M&S capability or results assessment recording no level for one of its factors
+
+NASA-STD-7009B [M&S 48] has the assessed M&S capability recorded according to each of the five factors of Appendix E.3, and [M&S 31] the assessed M&S results according to each of the six factors of Appendix E.4, so an `MSCapabilityAssessment` or `MSResultsAssessment` usage is expected to nest one factor assessment per factor stating its `level`. Nest the missing factors (`#capabilityFactor item pedigree { :>> factor = CapabilityFactor::msDataPedigree; :>> level = FactorLevel::level2; }`).
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-criticality-rating-differs-from-matrix`
+
+**warning** · Method rules · a criticality rating that differs from Figure 1 with no method recorded
+
+NASA-STD-7009B section 4.1.1.2 has the method of the criticality assessment [M&S 6] recorded, Appendix D as is or modified or another method, so a `@CriticalityAssessment` whose `rating` is not the cell of the Appendix D matrix (Figure 1) for its `consequence` and `influence` is expected to state its `method`. Correct the `rating` or record the `method` the project uses.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-matrix-missing-requirement`
+
+**warning** · Method rules · a Requirements Identification Matrix with no entry for a requirement
+
+Table 1 of NASA-STD-7009B lists every `[M&S n]` requirement, so a `RequirementsIdentificationMatrix` usage expects an `@Applicability`-annotated usage of each definition in `NASASTD7009::MSRequirements` among the descendants of `root`, `depth` levels down, that its `RequirementsIdentificationRegister` rows read, or anywhere in its document when it has no such rows or one of them defaults `root` or `depth` to a query only the executor evaluates. Add the missing entries below that root, marking each applicable or not.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-report-missing-content`
+
+**warning** · Method rules · a report of M&S results omitting something section 4.3.8 has it include
+
+NASA-STD-7009B section 4.3.8 has a report of M&S results to decision makers include the outcome of the M&S capability assessment [M&S 50] and of the M&S results assessment [M&S 35], an estimate of results uncertainty or the statement that none is available [M&S 33] with the processes that obtained it [M&S 34], the qualifications of the developers, users, operators or analysts [M&S 37], and the assessment of, and rationale for, acceptance of the risks [M&S 39]. Nest or subset the two assessments under the `MSResultsReport` usage and state its `uncertaintyEstimate`, `uncertaintyProcess`, `qualifications` and `riskAcceptance`.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-report-missing-warning`
+
+**warning** · Method rules · a report of M&S results with a factor assessed below its threshold and no warning of it
+
+NASA-STD-7009B [M&S 32] a has unachieved acceptance criteria reported to decision makers with an explicit warning, and [M&S 43] e makes the M&S assessment level thresholds acceptance criteria, so a report holding a factor assessed below its `threshold` is expected to nest a `ResultsWarning` of kind `unachievedAcceptanceCriteria`. Add the warning with its `impact`; the Standard sets no threshold of its own.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-requirement-entry-incomplete`
+
+**warning** · Method rules · a matrix entry not applicable with no comments, or applicable with no record location
+
+Appendix A of NASA-STD-7009B has the Comments column of the Requirements Identification Matrix explain or justify a requirement that is not applicable, and section 4.3.8.8 adds that the location of applicable/required records is also necessary for compliance. Give the `@Applicability` annotation its `comments` when not applicable, and a requirement's entry its `recordLocation` when applicable.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
+#### `nasastd7009-warning-missing-impact`
+
+**warning** · Method rules · a warning of a report of M&S results stating no impact
+
+NASA-STD-7009B [M&S 32] has each warning reported to decision makers accompanied by at least a qualitative estimate of the impact of the occurrence. Give the `ResultsWarning` an `impact`.
+
+Specification: NASASTD7009 extension library (NASA-STD-7009B)
+
 #### `npr7123-compliance-matrix-missing-requirement`
 
 **warning** · Method rules · a compliance matrix whose document has no compliance entry for an active SE requirement
@@ -2108,6 +2399,46 @@ Specification: NPR7123 extension library (NASA NPR 7123.1D)
 NPR 7123.1D section 6.2.3 (SE-58) has the SEMP define how each of the 17 common technical processes, as tailored, is applied, so a `SEMP` usage expects one nested usage per process definition of the library. Nest the missing processes (`#technicalPlanning action plan;`) with their `tailoring`.
 
 Specification: NPR7123 extension library (NASA NPR 7123.1D)
+
+#### `npr7150-class-e-safety-critical`
+
+**warning** · Method rules · a Class E system marked safety-critical
+
+NPR 7150.2D Appendix D states that Class E software cannot be safety-critical software: software classified as safety-critical has to be classified as Class D or higher. Raise the `softwareClass` of the `SoftwareSystem`, or correct its `safetyCritical` determination.
+
+Specification: NPR7150 extension library (NASA NPR 7150.2D)
+
+#### `npr7150-mapping-matrix-missing-requirement`
+
+**warning** · Method rules · a Requirements Mapping Matrix whose document has no mapping entry for a requirement invoked for its class
+
+Appendix C of NPR 7150.2D has each requirement marked 'X' for the project's software classification addressed in the Requirements Mapping Matrix, so a `RequirementsMappingMatrix` usage expects its document to hold a `@RequirementMapping`-annotated usage of each definition in `NPR7150::SWERequirements` that Table 2 marks for one of the matrix's classes. Add the missing entries, marking each fully compliant, tailored or not applicable.
+
+Specification: NPR7150 extension library (NASA NPR 7150.2D)
+
+#### `npr7150-mapping-missing-justification`
+
+**warning** · Method rules · a mapping entry marked tailored or not applicable with no justification
+
+NPR 7150.2D Appendix C has a requirement that is tailored out of the Requirements Mapping Matrix carry its justification, and section 2.2.5 asks a request for relief for its rationale. Give the `@RequirementMapping` annotation a `justification`.
+
+Specification: NPR7150 extension library (NASA NPR 7150.2D)
+
+#### `npr7150-safety-critical-requirement-not-applicable`
+
+**warning** · Method rules · a safety-critical software requirement mapped not applicable beside safety-critical software
+
+NPR 7150.2D sections 3.7.2 to 3.7.5 (SWE-023, SWE-134, SWE-219, SWE-220) apply to a project that has safety-critical software, so a document stating a `SoftwareSystem` with `safetyCritical = true` is not expected to map one of them `notApplicable`. Map the requirement as complied with, or as tailored with the Technical Authority's approval.
+
+Specification: NPR7150 extension library (NASA NPR 7150.2D)
+
+#### `npr7150-software-missing-classification`
+
+**warning** · Method rules · a system containing software, or a Requirements Mapping Matrix, stating no software class
+
+NPR 7150.2D section 3.5.1 (SWE-020) has the project manager classify each system and subsystem containing software by the Appendix D definitions, and Appendix C invokes each requirement by that class, so a `SoftwareSystem` usage and a `RequirementsMappingMatrix` usage are expected to state a `softwareClass`. State it on the usage or on its definition (`:>> softwareClass = SoftwareClass::C;`).
+
+Specification: NPR7150 extension library (NASA NPR 7150.2D)
 
 #### `oosem-logical-component-not-allocated`
 
@@ -2181,12 +2512,19 @@ Specification: OpenSysML DocumentQueries library
 | Code | Severity | Summary |
 |------|----------|---------|
 | [`library-declared-twice`](#library-declared-twice) | warning | a library package declared by more than one document of the workspace |
+| [`library-replaced`](#library-replaced) | info | a root package of a loaded document that replaces a library package of its name |
 
 #### `library-declared-twice`
 
 **warning** · Workspace · a library package declared by more than one document of the workspace
 
-Two documents the workspace loads declare the same `library package`: two copies of the standard library under the workspace folder or the library path, a copy of a standard library file beside the bundled one, or a user library vendored twice. Every reference to the package resolves to one copy — the first the index registered, which the message names — and the other is unused, so edits to it change nothing; a filtered view or a metaclass lookup reading the duplicated declarations sees both. Reported once per pair of trees the copies lie in, on the first file of the unused copy; for copies on the library path, the locations are relative to `OPENSYSML_LIBRARY_PATH`, which the message names. Remove the unused copy, or point `OPENSYSML_LIBRARY_PATH` at one tree.
+Two documents the workspace loads declare the same `library package`: two copies of the standard library under the workspace folder or the library path, a copy of a standard library file on the library path beside the bundled one, or a user library vendored twice. Every reference to the package resolves to one copy — the first the index registered, which the message names — and the other is unused, so edits to it change nothing; a filtered view or a metaclass lookup reading the duplicated declarations sees both. Reported once per pair of trees the copies lie in, on the first file of the unused copy; for copies on the library path, the locations are relative to `OPENSYSML_LIBRARY_PATH`, which the message names. Remove the unused copy, or point `OPENSYSML_LIBRARY_PATH` at one tree. A loaded `library package` under the name of a bundled one is not this: it replaces the bundled package, which `library-replaced` reports. Where a loaded package replaces a library package that the library path declares twice, the warning says that neither copy is read.
+
+#### `library-replaced`
+
+**info** · Workspace · a root package of a loaded document that replaces a library package of its name
+
+A document the workspace loads declares a root package under the name of a package of the library: a development copy of a bundled library file, or a package that happens to share the name. Every name the loaded documents state — an import, a typing, a query's `Named` — resolves to the loaded package, and the library's is not read, so a check that passes says nothing of the library's copy. The message names the library file and says whether the text of the loaded file is identical to it or differs from it, by a digest of the two texts. A file of an installed project the loaded projects use is the copy a usage asks for, and is not reported. Reported on each other such package, as information: it fails no run, `-warnings-as-errors` included, and `-quiet` leaves it out. Two loaded documents declaring the package are still two declarations, which a qualified name is ambiguous between. Load the document only where its copy is the one meant, or rename the package.
 
 ### Runtime
 
@@ -2198,6 +2536,9 @@ Two documents the workspace loads declare the same `library package`: two copies
 | [`action-step-order-open`](#action-step-order-open) | warning | a succession that does not order a step's repetitions |
 | [`action-step-order-unsatisfiable`](#action-step-order-unsatisfiable) | warning | succession multiplicities that exclude the step's count |
 | [`choice-point`](#choice-point) | warning | a run that chose among several enabled transitions or successions |
+| [`graph-depth-bound`](#graph-depth-bound) | warning | an instance graph cut at its depth bound |
+| [`graph-object-bound`](#graph-object-bound) | warning | an instance graph cut short at its object bound |
+| [`graph-recursive-type`](#graph-recursive-type) | warning | an instance graph stopped where a type contains its own kind |
 | [`guard-unevaluable`](#guard-unevaluable) | warning | a guard the run could not evaluate |
 | [`random-draw`](#random-draw) | warning | a run that drew a random value |
 | [`runtime.materialize`](#runtimematerialize) | error | a feature value the run could not materialize |
@@ -2240,6 +2581,24 @@ The multiplicities written on the successions into and out of a repeated step ad
 **warning** · Runtime · a run that chose among several enabled transitions or successions
 
 Several transitions or successions were enabled at once and the model does not say which to take; the run took the one the message names. Add guards that make the choice, or accept the recorded choice.
+
+#### `graph-depth-bound`
+
+**warning** · Runtime · an instance graph cut at its depth bound
+
+The graph of an instantiated object nests deeper than one answer expands, so the feature values of the deepest objects name objects by ids the answer does not hold; the message counts them and names the first references left out. In the REPL, `%features <object> all json` or `depth <n>` reads deeper; over the API, instantiate the nested part.
+
+#### `graph-object-bound`
+
+**warning** · Runtime · an instance graph cut short at its object bound
+
+The graph of an instantiated object holds more objects than one answer serializes, so some feature values name an object by an id the answer does not hold; the message counts them and names the first references left out. In the REPL, `%features <object> all json` writes the whole graph; over the API, instantiate a smaller part of the model.
+
+#### `graph-recursive-type`
+
+**warning** · Runtime · an instance graph stopped where a type contains its own kind
+
+A part whose type is already on the path from the root is not expanded, since a type that contains its own kind has no last object; its feature value names it by an id the answer does not hold, and the message names each such reference. No bound lifts this stop; read on from the reference (`%features <object>.<path>`).
 
 #### `guard-unevaluable`
 

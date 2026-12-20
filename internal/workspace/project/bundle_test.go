@@ -150,13 +150,37 @@ func TestBundleArchivesTheFilesTheMetadataRecords(t *testing.T) {
 	}
 }
 
+// A file the parser stops reading at its nesting bound has no complete index, so
+// generating the metadata refuses it instead of leaving its later namespaces out.
+func TestBundleRefusesAFileNestedPastTheParserBound(t *testing.T) {
+	dir := t.TempDir()
+	deep := strings.Repeat("package A { ", 3000) + strings.Repeat("}", 3000) + "\npackage B;\n"
+	for name, content := range map[string]string{".project.json": probeProject, "a.sysml": deep, "b.sysml": "package B;\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := "a.sysml nests deeper than the parser reads (2048 levels), so its namespaces cannot be indexed"
+	if _, _, err := Bundle(dir); err == nil || err.Error() != want {
+		t.Errorf("Bundle = %v, want %q", err, want)
+	}
+}
+
 func TestBundleRefusesADirectoryThatIsNotAProject(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "Probe.sysml"), []byte(probeModel), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := Bundle(dir); err == nil || !strings.Contains(err.Error(), ".project.json") {
+	if _, _, err := Bundle(dir); err == nil || err.Error() != "the directory holds no .project.json, so it is not a project" {
 		t.Errorf("Bundle of a plain directory: %v", err)
+	}
+	if _, _, err := Bundle(filepath.Join(dir, "missing")); err == nil || err.Error() != "no such directory" {
+		t.Errorf("Bundle of a missing directory: %v", err)
+	}
+	for _, file := range []string{filepath.Join(dir, "Probe.sysml"), filepath.Join(dir, "Probe.sysml") + "/", filepath.Join(dir, "Probe.sysml", "sub")} {
+		if _, _, err := Bundle(file); err == nil || err.Error() != "not a directory" {
+			t.Errorf("Bundle(%s) of a file: %v", file, err)
+		}
 	}
 	if err := os.WriteFile(filepath.Join(dir, ".project.json"), []byte(`{"name": "Probe"}`), 0o600); err != nil {
 		t.Fatal(err)

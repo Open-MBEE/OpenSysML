@@ -1,6 +1,8 @@
 package docplan
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -237,5 +239,29 @@ func TestValidateWarnsOfItsOwnBodiesOnly(t *testing.T) {
 		if len(warnings) != 1 || warnings[0].Document != fqn || warnings[0].Bodies != 1 || !strings.HasPrefix(warnings[0].Content, fqn) {
 			t.Errorf("Validate %s: warnings %v, want one over its own body", name, warnings)
 		}
+	}
+}
+
+// A context done before or during planning stops it: the error is the
+// context's and names no body, and a validation answers no warnings.
+func TestCompileContextStopsWithItsContext(t *testing.T) {
+	fixture := loadPlanningFixture(t, `
+		part def Report :> Document {
+			attribute redefines title = "Report";
+			rep language "asciidoc" /* A body. */
+		}
+	`)
+	t.Setenv(markup.AsciiDocEnv, filepath.Join(t.TempDir(), "missing-converter"))
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	report := fixture.symbol(t, "Report")
+	_, err := CompileContext(ctx, fixture.index, fixture.model, fixture.resolver, report)
+	var planning *Error
+	if !errors.Is(err, context.Canceled) || errors.As(err, &planning) {
+		t.Fatalf("compile: %v, want the context's error alone", err)
+	}
+	warnings, err := ValidateContext(ctx, fixture.index, fixture.model, fixture.resolver, report)
+	if !errors.Is(err, context.Canceled) || errors.As(err, &planning) || len(warnings) != 0 {
+		t.Fatalf("validate: %v with warnings %v, want the context's error alone", err, warnings)
 	}
 }

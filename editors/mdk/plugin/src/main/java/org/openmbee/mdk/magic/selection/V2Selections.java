@@ -6,6 +6,7 @@ import org.openmbee.mdk.magic.model.ModelPath;
 import org.openmbee.mdk.magic.model.PathSelector;
 import org.openmbee.mdk.magic.v2.V2Elements;
 import org.openmbee.mdk.magic.v2.V2Exporter;
+import org.openmbee.mdk.magic.v2.V2Importer;
 
 /** Touches KerML classes only here, so hosts without the v2 API never have to load them. */
 final class V2Selections {
@@ -16,6 +17,7 @@ final class V2Selections {
     return V2Elements.modelElement(element).map(subject -> new Selection(
         subject, PathSelector.select(true, true),
         () -> V2Exporter.export(element),
-        () -> V2Elements.index(V2Elements.root(element))));
+        () -> V2Elements.index(V2Elements.root(element)),
+        Optional.of(text -> V2Importer.importText(element, text))));
   }
 }

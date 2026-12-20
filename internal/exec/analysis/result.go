@@ -331,6 +331,9 @@ type Result struct {
 	Inputs []Input
 	// Assumptions name the constraints assumed over the initial state.
 	Assumptions []string
+	// Asserted name the constraints the behavior asserts of its own performance,
+	// which the engine evaluated at every state beside the conditions asked.
+	Asserted []string
 	// Reason says why, when nothing is claimed: the construct, the unknown,
 	// the budget, the disagreement.
 	Reason string

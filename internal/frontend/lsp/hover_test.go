@@ -13,6 +13,7 @@ import (
 )
 
 func TestHoverShowsKindAndName(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/h.sysml").FsPath()
@@ -41,6 +42,7 @@ func TestHoverShowsKindAndName(t *testing.T) {
 }
 
 func TestHoverIncludesDocComment(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/hd.sysml").FsPath()
@@ -105,6 +107,7 @@ func hoverInSrc(t *testing.T, s *Server, name, src string, off int) *protocol.Ho
 // What follows `connector` in KerML is the connector's name only ahead of
 // `from`; otherwise it is the first end, itself or the end name it declares.
 func TestHoverKerMLBinaryConnectorFirstToken(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/hover_first_end.kerml").FsPath()
@@ -126,6 +129,7 @@ func TestHoverKerMLBinaryConnectorFirstToken(t *testing.T) {
 // Both ends of a keyword-first Disjoining are references, so hovering either
 // names the type it resolves to rather than the member it sits in.
 func TestHoverKerMLDisjoiningEnds(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/hover_disjoining.kerml").FsPath()
@@ -148,6 +152,7 @@ func TestHoverKerMLDisjoiningEnds(t *testing.T) {
 }
 
 func TestHoverRendersMarkdownWhenClientSupportsIt(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -176,6 +181,7 @@ func TestHoverRendersMarkdownWhenClientSupportsIt(t *testing.T) {
 }
 
 func TestHoverSignatureUsesNotationKeywords(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -200,6 +206,7 @@ func TestHoverSignatureUsesNotationKeywords(t *testing.T) {
 // Every `doc` an element owns is shown, in declaration order, each stripped of
 // its delimiters and standing as a paragraph of its own.
 func TestHoverShowsEveryOwnedDocInOrder(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -215,6 +222,7 @@ func TestHoverShowsEveryOwnedDocInOrder(t *testing.T) {
 }
 
 func TestHoverQuotesAnUnrestrictedName(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -230,6 +238,7 @@ func TestHoverQuotesAnUnrestrictedName(t *testing.T) {
 }
 
 func TestHoverStripsBlockNoteDelimiters(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -245,6 +254,7 @@ func TestHoverStripsBlockNoteDelimiters(t *testing.T) {
 }
 
 func TestHoverKeepsDocCommentLineBreaks(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -262,6 +272,7 @@ func TestHoverKeepsDocCommentLineBreaks(t *testing.T) {
 // The star a block comment runs down its edge is decoration; the doubled star
 // an author writes is emphasis, and survives.
 func TestHoverKeepsAuthoredMarkdownEmphasis(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -277,6 +288,7 @@ func TestHoverKeepsAuthoredMarkdownEmphasis(t *testing.T) {
 }
 
 func TestHoverFallsBackToPlainTextWithoutMarkdownCapability(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	// No initialize: a client that never advertised Markdown must get plaintext.
@@ -294,6 +306,7 @@ func TestHoverFallsBackToPlainTextWithoutMarkdownCapability(t *testing.T) {
 }
 
 func TestHoverMissWhenNoSymbol(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/h2.sysml").FsPath()
@@ -315,6 +328,7 @@ func TestHoverMissWhenNoSymbol(t *testing.T) {
 // A binding's ends are connector ends (SysML.xtext:1000): a named end hovers as
 // the end it declares, the feature after `::>` as the feature it references.
 func TestHoverBindingConnectorEnds(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/hover_binding_ends.sysml").FsPath()
@@ -340,6 +354,7 @@ func TestHoverBindingConnectorEnds(t *testing.T) {
 // An id fixed by an annotation, by the norm or by one of OpenSysML's own
 // libraries is stated; a derived id, which is just the encoded name, is not.
 func TestHoverStatesDeclaredAndNormativeIdentity(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -366,6 +381,7 @@ func TestHoverStatesDeclaredAndNormativeIdentity(t *testing.T) {
 }
 
 func TestHoverStatesIdentityInPlainText(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/hidp.sysml").FsPath()
@@ -381,6 +397,7 @@ func TestHoverStatesIdentityInPlainText(t *testing.T) {
 // library's package, states the norm's id; a reference to it from another file
 // resolves to the copy and states the same.
 func TestHoverWorkspaceCopyOfLibraryFileStatesNormativeIdentity(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	lib := ws.LibraryDocument("Kernel Libraries/Kernel Data Type Library/ScalarValues.kerml")
@@ -404,6 +421,7 @@ func TestHoverWorkspaceCopyOfLibraryFileStatesNormativeIdentity(t *testing.T) {
 
 // Hovering a library declaration in its own bundled document states the norm's id.
 func TestHoverLibraryDeclarationStatesNormativeIdentity(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	const file = "Kernel Libraries/Kernel Data Type Library/ScalarValues.kerml"
@@ -429,6 +447,7 @@ func TestHoverLibraryDeclarationStatesNormativeIdentity(t *testing.T) {
 // TestHoverWritesTheAbstractKeyword pins hover's signature as the notation writes
 // it: `abstract part def`, `abstract part`, and `variation part def` alone (§7.6.7).
 func TestHoverWritesTheAbstractKeyword(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/abstract-hover.sysml").FsPath()
@@ -459,6 +478,7 @@ func TestHoverWritesTheAbstractKeyword(t *testing.T) {
 // A reference to a port typed `~P` hovers as `port p : ~P`: the `~` of the
 // conjugated typing (SysML v2 8.3.12.3) is part of the type it declares.
 func TestHoverKeepsTheConjugationOfAPortType(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/conjugated.sysml").FsPath()

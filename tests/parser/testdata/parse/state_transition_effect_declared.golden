@@ -1,0 +1,44 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="DeclaredTransitionEffects" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="Bump"))
+      (Membership visibility="default"
+        (Definition kind="attribute" abstract=false variation=false name="Alert"))
+      (Membership visibility="default"
+        (Definition kind="state" abstract=false variation=false name="S"
+          (Membership visibility="default"
+            (Usage kind="attribute" name="c" ref=false direction="none" composite=false derived=false ordered=false nonunique=false initial=true
+              (Relationship kind="typing" target=ScalarValues::Integer
+                (*ast.QualifiedName))
+              (LiteralInteger value="0")))
+          (Membership visibility="default"
+            (Usage kind="action" name="bump" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Bump
+                (*ast.QualifiedName))))
+          (SubstateMember name="idle")
+          (SubstateMember name="alerting")
+          (TransitionMember source="idle" target="alerting"
+            (Membership visibility="default"
+              (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)))
+          (TransitionMember source="alerting" target="idle"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="perform"
+              (Relationship kind="references" target=bump
+                (*ast.QualifiedName))))
+          (TransitionMember source="idle" target="alerting"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false keyword="perform"
+              (Relationship kind="references" target=bump
+                (*ast.QualifiedName))))
+          (TransitionMember source="alerting" target="idle"
+            (Membership visibility="default"
+              (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+                (Membership visibility="default"
+                  (Usage kind="attribute" name="" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                    (Relationship kind="typing" target=Alert
+                      (*ast.QualifiedName)))))))
+          (TransitionMember source="idle" target="alerting" emptyBody=true
+            (Usage kind="attribute" name="" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Alert
+                (*ast.QualifiedName)))
+            (Membership visibility="default"
+              (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false))))))))

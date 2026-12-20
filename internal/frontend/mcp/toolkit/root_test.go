@@ -263,3 +263,71 @@ func TestAMemberNamedBeneathAnArchiveFileIsJudgedByTheArchive(t *testing.T) {
 		t.Errorf("Resolve(%q) through an archive linked from outside = %v; want a refusal", linked, err)
 	}
 }
+
+// Opens judges the file the system opens: a link out, a `..` after a link, a dangling link and a
+// root link retargeted since are refused, existing or not; a root named by a link is itself.
+func TestOpensJudgesTheFileTheSystemOpens(t *testing.T) {
+	workspace, outside := t.TempDir(), t.TempDir()
+	link := filepath.Join(t.TempDir(), "workspace")
+	if err := os.Symlink(workspace, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	root, err := NewRoot(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{filepath.Join(workspace, "sub"), filepath.Join(outside, "deep")} {
+		if err := os.Mkdir(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, file := range []string{filepath.Join(workspace, "in.png"), filepath.Join(outside, "out.png")} {
+		if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, target := range map[string]string{"deep": filepath.Join(outside, "deep"), "dangling": filepath.Join(outside, "none")} {
+		if err := os.Symlink(target, filepath.Join(workspace, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sep := string(filepath.Separator)
+	evaluated, err := filepath.EvalSymlinks(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]bool{
+		filepath.Join(link, "in.png"):                         true,
+		filepath.Join(evaluated, "in.png"):                    true,
+		filepath.Join(link, "absent.png"):                     true,
+		link + sep + "sub" + sep + ".." + sep + "in.png":      true,
+		filepath.Join(outside, "out.png"):                     false,
+		link + sep + "deep" + sep + ".." + sep + "out.png":    false,
+		link + sep + "deep" + sep + ".." + sep + "absent.png": false,
+		filepath.Join(link, "dangling"):                       false,
+		link + sep + ".." + sep + "in.png":                    false,
+	} {
+		if err := root.Opens(path); (err == nil) != want {
+			t.Errorf("Opens(%q) = %v, want accepted %v", path, err, want)
+		}
+	}
+	if err := root.OpensUnder(filepath.Join(outside, "out.png"), []string{outside}); err != nil {
+		t.Errorf("OpensUnder refused a file under an exempt directory: %v", err)
+	}
+	if err := root.OpensUnder(filepath.Join(outside, "out.png"), []string{filepath.Join(outside, "deep")}); err == nil {
+		t.Error("OpensUnder accepted a file outside the root and the exempt directory")
+	}
+	t.Chdir(outside)
+	if err := root.Opens("out.png"); err == nil {
+		t.Error("Opens took a relative path from the root, not the working directory")
+	}
+	if err := os.Remove(link); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := root.Opens(filepath.Join(link, "out.png")); err == nil {
+		t.Error("Opens follows the root's link to where it was pointed since")
+	}
+}

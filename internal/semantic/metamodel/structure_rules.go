@@ -141,6 +141,9 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 			return e.structureDirectedFeatures(element, "input")
 		}
 	}
+	if class == "Relationship" && name == "isImplied" {
+		return e.structureAttribute(element, name)
+	}
 	if structure.Specializes(class, "Membership") {
 		return e.structureMembershipProperty(element, class, name)
 	}
@@ -466,6 +469,39 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		case "receiverArgument":
 			return e.structureActionArgument(element, "receiverArgument", 2)
 		}
+	case "AssignmentActionUsage":
+		switch name {
+		case "referent":
+			return e.structureAssignmentReferent(element)
+		case "targetArgument":
+			return e.structureControlArgument(element, "target")
+		case "valueExpression":
+			return e.structureActionArgument(element, "valueExpression", 2)
+		}
+	case "TerminateActionUsage":
+		if name == "terminatedOccurrenceArgument" {
+			return e.structureControlArgument(element, "terminatedOccurrence")
+		}
+	case "IfActionUsage":
+		switch name {
+		case "ifArgument":
+			return e.structureInputParameterOfKind(element, 1, "Expression")
+		case "thenAction":
+			return e.structureInputParameterOfKind(element, 2, "ActionUsage")
+		case "elseAction":
+			return e.structureInputParameterOfKind(element, 3, "ActionUsage")
+		}
+	case "LoopActionUsage":
+		if name == "bodyAction" {
+			return e.structureInputParameterOfKind(element, 2, "ActionUsage")
+		}
+	case "WhileLoopActionUsage":
+		switch name {
+		case "whileArgument":
+			return e.structureInputParameterOfKind(element, 1, "Expression")
+		case "untilArgument":
+			return e.structureInputParameterOfKind(element, 3, "Expression")
+		}
 	case "SendActionUsage":
 		switch name {
 		case "payloadArgument":
@@ -476,16 +512,47 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 			return e.structureActionArgument(element, "receiverArgument", 3)
 		}
 	case "ForLoopActionUsage":
-		if name == "loopVariable" {
+		switch name {
+		case "loopVariable":
 			return e.structureLoopVariable(element)
+		case "seqArgument":
+			return e.structureActionArgument(element, "seqArgument", 1)
+		}
+	case "EventOccurrenceUsage":
+		if name == "eventOccurrence" {
+			return e.structureReferencedTarget(element, class, name, "OccurrenceUsage")
+		}
+	case "SatisfyRequirementUsage":
+		if name == "satisfyingFeature" {
+			return e.structureSatisfyingFeature(element)
 		}
 	case "PerformActionUsage":
 		if name == "performedAction" {
-			return e.structurePerformedAction(element)
+			return e.structureReferencedTarget(element, class, name, "ActionUsage")
 		}
 	case "ExhibitStateUsage":
 		if name == "exhibitedState" {
-			return e.structurePerformedAction(element)
+			return e.structureReferencedTarget(element, class, name, "StateUsage")
+		}
+	case "AssertConstraintUsage":
+		if name == "assertedConstraint" {
+			return e.structureReferencedTarget(element, class, name, "ConstraintUsage")
+		}
+	case "Package":
+		if name == "filterCondition" {
+			return e.structureFilterConditions(element)
+		}
+	case "BooleanExpression":
+		if name == "predicate" {
+			return e.structurePredicate(element)
+		}
+	case "MetadataFeature":
+		if name == "metaclass" {
+			return e.structureMetaclass(element)
+		}
+	case "CalculationDefinition":
+		if name == "calculation" {
+			return e.structureFilteredEffectiveFeatures(element, "CalculationUsage")
 		}
 	case "Definition":
 		switch name {
@@ -502,6 +569,14 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 	case "ActionDefinition":
 		if name == "action" {
 			return e.structureFilteredEffectiveFeatures(element, "ActionUsage")
+		}
+	case "AllocationDefinition":
+		if name == "allocation" {
+			return e.structureFilteredEffectiveFeatures(element, "AllocationUsage")
+		}
+	case "RenderingDefinition":
+		if name == "rendering" {
+			return e.structureFilteredEffectiveFeatures(element, "RenderingUsage")
 		}
 	case "Classifier":
 		if name == "ownedSubclassification" {
@@ -525,6 +600,8 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		return e.structureCaseProperty(element, name)
 	case "RequirementDefinition", "RequirementUsage":
 		return e.structureRequirementProperty(element, name)
+	case "ViewDefinition", "ViewUsage":
+		return e.structureViewProperty(element, class, name)
 	case "StateDefinition", "StateUsage":
 		return e.structureStateProperty(element, name)
 	case "TransitionUsage":
@@ -535,9 +612,21 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		if name == "referent" {
 			return e.structureFeatureReferenceReferent(element)
 		}
-	case "UseCaseDefinition":
+	case "UseCaseDefinition", "UseCaseUsage":
 		if name == "includedUseCase" {
 			return e.structureIncludedUseCases(element, class)
+		}
+	case "AnalysisCaseDefinition", "AnalysisCaseUsage":
+		if name == "resultExpression" {
+			return e.structureResultExpression(element, class)
+		}
+	case "VerificationCaseDefinition", "VerificationCaseUsage":
+		if name == "verifiedRequirement" {
+			return e.structureVerifiedRequirements(element, class)
+		}
+	case "ViewpointDefinition", "ViewpointUsage":
+		if name == "viewpointStakeholder" {
+			return e.structureViewpointStakeholders(element, class)
 		}
 	case "MetadataAccessExpression":
 		if name == "referencedElement" {
@@ -549,6 +638,19 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 			return e.structureFeatureReferenceReferent(element)
 		case "operator":
 			return stringValue("."), true, true
+		}
+	case "Association":
+		switch name {
+		case "relatedType", "sourceType", "targetType":
+			return e.structureAssociationTypes(element, name)
+		}
+	case "ConstructorExpression":
+		if name == "argument" {
+			return e.structureConstructorArguments(element)
+		}
+	case "LiteralExpression":
+		if name == "isModelLevelEvaluable" {
+			return e.structureLiteralModelLevelEvaluable(element)
 		}
 	case "Expression":
 		switch name {
@@ -689,7 +791,7 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		case "result":
 			return e.structureResultFeatures(element, "Expression", "result")
 		case "isModelLevelEvaluable":
-			return e.structureAttribute(element, name)
+			return e.structureExpressionModelLevelEvaluable(element)
 		}
 	case "InstantiationExpression":
 		switch name {
@@ -716,7 +818,7 @@ func (e *Evaluator) structureProperty(element Element, class, name string) (Valu
 		case "result":
 			return e.structureResultFeatures(element, "Function", "result")
 		case "isModelLevelEvaluable":
-			return e.structureAttribute(element, name)
+			return e.structureFunctionModelLevelEvaluable(element)
 		}
 	case "Connector":
 		switch name {
@@ -937,12 +1039,18 @@ func (e *Evaluator) structureMembershipProperty(element Element, class, name str
 			return Value{}, true, false
 		}
 		return stringValue(id), true, true
+	case "verifiedRequirement", "referencedConstraint", "referencedConcern", "referencedRendering":
+		return e.structureReferencedMember(element, map[string]string{
+			"verifiedRequirement":  "RequirementUsage",
+			"referencedConstraint": "ConstraintUsage",
+			"referencedConcern":    "ConcernUsage",
+			"referencedRendering":  "RenderingUsage",
+		}[name])
 	case "memberElement", "ownedMemberElement", "ownedMemberFeature",
 		"ownedMemberParameter", "ownedActorParameter", "ownedSubjectParameter",
 		"ownedStakeholderParameter", "ownedResultExpression",
-		"ownedObjectiveRequirement", "ownedRequirement", "verifiedRequirement",
-		"ownedVariantUsage", "ownedConstraint", "referencedConstraint",
-		"ownedConcern", "referencedConcern", "ownedRendering", "referencedRendering",
+		"ownedObjectiveRequirement", "ownedRequirement", "ownedVariantUsage",
+		"ownedConstraint", "ownedConcern", "ownedRendering",
 		"action", "transitionFeature", "condition":
 		expected := map[string]string{
 			"ownedMemberElement":        "",
@@ -954,14 +1062,10 @@ func (e *Evaluator) structureMembershipProperty(element Element, class, name str
 			"ownedResultExpression":     "Expression",
 			"ownedObjectiveRequirement": "RequirementUsage",
 			"ownedRequirement":          "RequirementUsage",
-			"verifiedRequirement":       "RequirementUsage",
 			"ownedVariantUsage":         "Usage",
 			"ownedConstraint":           "ConstraintUsage",
-			"referencedConstraint":      "ConstraintUsage",
 			"ownedConcern":              "ConcernUsage",
-			"referencedConcern":         "ConcernUsage",
 			"ownedRendering":            "RenderingUsage",
-			"referencedRendering":       "RenderingUsage",
 			"action":                    "ActionUsage",
 			"transitionFeature":         "Step",
 			"condition":                 "Expression",
@@ -1401,7 +1505,7 @@ func (e *Evaluator) structureMemberCompletenessReason(sym *symbols.Symbol) Reaso
 			Detail:   "provisional supertypes leave inherited membership sources unknown",
 		}
 	}
-	if e.model.HasSpecializationCycle(sym) {
+	if e.model.HasModelSpecializationCycle(sym) {
 		return Reason{
 			Category: ReasonIncompleteStructure,
 			Detail:   "specialization cycle prevents a complete inherited membership set",
@@ -1415,7 +1519,7 @@ func (e *Evaluator) structureMemberCompletenessReason(sym *symbols.Symbol) Reaso
 				Detail:   "supertype has provisional supertypes",
 			}
 		}
-		if e.model.HasSpecializationCycle(super) {
+		if e.model.HasModelSpecializationCycle(super) {
 			return Reason{
 				Category: ReasonIncompleteStructure,
 				Detail:   "supertype has a specialization cycle",
@@ -1425,7 +1529,7 @@ func (e *Evaluator) structureMemberCompletenessReason(sym *symbols.Symbol) Reaso
 			super, source.KindOf(symbols.DocNameOf(super.Scope)) == source.KindKerML,
 		) {
 			if e.resolver == nil || e.resolver.Index() == nil ||
-				len(e.resolver.Index().LookupQualified(base)) == 0 {
+				len(e.resolver.Index().LookupLibrary(base)) == 0 {
 				return Reason{
 					Category: ReasonUnresolvedReference,
 					Detail:   "cannot resolve supertype base " + base,
@@ -1462,7 +1566,7 @@ func (e *Evaluator) structureFinalNodeSymbol() (*symbols.Symbol, bool) {
 	index := e.resolver.Index()
 	catalog := identity.LibraryCatalog(index)
 	var target *symbols.Symbol
-	for _, candidate := range index.LookupQualified("Actions::Action::done") {
+	for _, candidate := range index.LookupLibrary("Actions::Action::done") {
 		if _, library := catalog.ElementForSymbol(candidate); !library {
 			continue
 		}
@@ -2157,6 +2261,12 @@ func (e *Evaluator) structureNameWithSeen(element Element, property string, seen
 		}
 		if element.Symbol == nil && !element.IsMembership &&
 			(property == "name" || property == "shortName") {
+			// A library feature the structure only references is the model's to name.
+			if element.Node == nil {
+				if symbol := e.structureElementSymbol(element); symbol != nil {
+					return e.structureNameWithSeen(ElementOf(symbol), effectiveProperty, seen)
+				}
+			}
 			if target, handled, ok := e.structureNamingFeature(element); handled {
 				if !ok {
 					reason := Reason{
@@ -2774,9 +2884,14 @@ func (e *Evaluator) structureNamingFeature(element Element) (Element, bool, bool
 		if !isFeature {
 			return Element{}, false, false
 		}
-		relationships, handled, ok := e.structureOwnedFilter(element, "Redefinition", false)
-		if !handled || !ok {
-			return Element{}, true, false
+		// A library feature's redefinitions are the model's to state, not the structure's.
+		var relationships Value
+		if !e.structureDefersToModel(element) {
+			var handled, ok bool
+			relationships, handled, ok = e.structureOwnedFilter(element, "Redefinition", false)
+			if !handled || !ok {
+				return Element{}, true, false
+			}
 		}
 		for _, relationship := range relationships.Values {
 			if relationship.Kind != ElementValue {
@@ -2951,7 +3066,7 @@ func (e *Evaluator) structurePayloadFeatureNamingTarget() (Element, bool) {
 	index := e.resolver.Index()
 	catalog := identity.LibraryCatalog(index)
 	var target *symbols.Symbol
-	for _, candidate := range index.LookupQualified("Transfers::Transfer::payload") {
+	for _, candidate := range index.LookupLibrary("Transfers::Transfer::payload") {
 		if _, library := catalog.ElementForSymbol(candidate); !library {
 			continue
 		}
@@ -3647,21 +3762,7 @@ func (e *Evaluator) structureOwner(element Element) (Value, bool, bool) {
 		return Value{}, true, false
 	}
 	if !present {
-		isRelationship, known := e.isMetaclass(element, "Relationship")
-		if !known {
-			return Value{}, true, false
-		}
-		if !isRelationship {
-			return nullValue(), true, true
-		}
-		owner, ownerPresent, ownerKnown := e.options.Structure.OwningRelatedElement(element)
-		if !ownerKnown {
-			return Value{}, true, false
-		}
-		if !ownerPresent {
-			return nullValue(), true, true
-		}
-		return elementValue(owner), true, true
+		return nullValue(), true, true
 	}
 	owner, present, known := e.options.Structure.OwningRelatedElement(relationship)
 	if !known {
@@ -4168,7 +4269,8 @@ func (e *Evaluator) structureEffectiveDirection(owner, feature Element) (ast.Fea
 // features, in their order, up to the first that is not an element or has none (held as null).
 func (e *Evaluator) structureFeatureDirections(element Element, features []Value) []Value {
 	directions, _, _ := e.memoizedStructureValue(memoFeatureDirections, element, func(Element) (Value, bool, bool) {
-		directions := make([]Value, 0, len(features))
+		found := make([]ast.FeatureDirection, 0, len(features))
+		unknownLast := false
 		visited := map[ElementKey]bool{}
 		for _, feature := range features {
 			if feature.Kind != ElementValue {
@@ -4177,14 +4279,65 @@ func (e *Evaluator) structureFeatureDirections(element Element, features []Value
 			clear(visited)
 			direction, known := e.structureDirectionThrough(element, feature.Element, visited)
 			if !known {
-				directions = append(directions, nullValue())
+				unknownLast = true
 				break
 			}
-			directions = append(directions, Value{Kind: IntegerValue, Integer: int64(direction), Success: true})
+			found = append(found, direction)
 		}
-		return sequence(directions...), true, true
+		return sequence(e.structureSharedDirections(found, unknownLast)...), true, true
 	})
 	return directions.Values
+}
+
+// directionSpellings spells each direction, and unknownDirectionSpelling one that is not known.
+var directionSpellings = [...]byte{ast.DirNone: 'n', ast.DirIn: 'i', ast.DirOut: 'o', ast.DirInOut: 'b'}
+
+// featureChainingFeature names the property a chain-dependent derivation declines over.
+const featureChainingFeature = "Feature::chainingFeature"
+
+const unknownDirectionSpelling = '?'
+
+// structureSharedDirections is the list of direction values, a null last when unknownLast:
+// types whose directions spell the same share one list, which readers only read.
+func (e *Evaluator) structureSharedDirections(found []ast.FeatureDirection, unknownLast bool) []Value {
+	spelling := make([]byte, 0, len(found)+1)
+	for _, direction := range found {
+		if direction < 0 || int(direction) >= len(directionSpellings) {
+			return directionValues(found, unknownLast)
+		}
+		spelling = append(spelling, directionSpellings[direction])
+	}
+	if unknownLast {
+		spelling = append(spelling, unknownDirectionSpelling)
+	}
+	e.mu.RLock()
+	shared, known := e.structureDirectionLists[string(spelling)]
+	e.mu.RUnlock()
+	if known {
+		return shared
+	}
+	directions := directionValues(found, unknownLast)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if shared, known := e.structureDirectionLists[string(spelling)]; known {
+		return shared
+	}
+	if e.structureDirectionLists == nil {
+		e.structureDirectionLists = make(map[string][]Value)
+	}
+	e.structureDirectionLists[string(spelling)] = directions
+	return directions
+}
+
+func directionValues(found []ast.FeatureDirection, unknownLast bool) []Value {
+	directions := make([]Value, 0, len(found)+1)
+	for _, direction := range found {
+		directions = append(directions, Value{Kind: IntegerValue, Integer: int64(direction), Success: true})
+	}
+	if unknownLast {
+		directions = append(directions, nullValue())
+	}
+	return slices.Clip(directions)
 }
 
 // structureDirectionThrough reads feature's direction from owner; visited holds the types
@@ -4338,7 +4491,7 @@ func (e *Evaluator) structureDeclaredDirection(ownerSymbol, featureSymbol *symbo
 		return direction, true
 	}
 	// A parameter takes its membership's parameterDirection(): out for a return, else in (KerML 8.3.4.6.4).
-	kind := e.model.MembershipMetaclassOf(featureSymbol.Owner(), featureSymbol)
+	kind := e.structureOwningMembershipMetaclass(featureSymbol)
 	switch {
 	case kind == "ReturnParameterMembership" || e.options.Structure.Specializes(kind, "ReturnParameterMembership"):
 		return ast.DirOut, true
@@ -4349,6 +4502,25 @@ func (e *Evaluator) structureDeclaredDirection(ownerSymbol, featureSymbol *symbo
 		return ast.DirNone, true
 	}
 	return ast.DirNone, false
+}
+
+// structureOwningMembershipMetaclass is the metaclass of the membership through which a
+// symbol's owner owns it, read from the model once per symbol.
+func (e *Evaluator) structureOwningMembershipMetaclass(symbol *symbols.Symbol) string {
+	e.mu.RLock()
+	kind, found := e.structureOwningMembershipMetaclasses[symbol]
+	e.mu.RUnlock()
+	if found {
+		return kind
+	}
+	kind = e.model.MembershipMetaclassOf(symbol.Owner(), symbol)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.structureOwningMembershipMetaclasses == nil {
+		e.structureOwningMembershipMetaclasses = make(map[*symbols.Symbol]string)
+	}
+	e.structureOwningMembershipMetaclasses[symbol] = kind
+	return kind
 }
 
 // structureMembershipDirection is the parameterDirection() of feature's owning membership: out for a
@@ -4410,14 +4582,14 @@ func (e *Evaluator) structureGeneralWithFeature(
 		return Element{}, false, false
 	}
 	// Each general is searched from the types visited on the way here, on one reused copy.
-	var searched map[ElementKey]bool
+	searched := visitedSetPool.Get().(map[ElementKey]bool)
+	defer func() {
+		clear(searched)
+		visitedSetPool.Put(searched)
+	}()
 	for _, general := range generals {
-		if searched == nil {
-			searched = maps.Clone(visited)
-		} else {
-			clear(searched)
-			maps.Copy(searched, visited)
-		}
+		clear(searched)
+		maps.Copy(searched, visited)
 		has, known := e.structureHasFeature(general.Element, feature, searched)
 		if !known {
 			return Element{}, false, false
@@ -4428,6 +4600,9 @@ func (e *Evaluator) structureGeneralWithFeature(
 	}
 	return Element{}, false, true
 }
+
+// visitedSetPool lends the visited sets a search holds only while it runs.
+var visitedSetPool = sync.Pool{New: func() any { return map[ElementKey]bool{} }}
 
 func (e *Evaluator) structureKnownToOwnFeature(owner, feature Element) bool {
 	owns, known := e.structureOwnsFeature(owner, feature)
@@ -4440,12 +4615,76 @@ func (e *Evaluator) structureOwnsFeature(owner, feature Element) (bool, bool) {
 	if !handled || !ok {
 		return false, false
 	}
-	for _, value := range owned.Values {
-		if value.Kind == ElementValue && sameStructureElement(value.Element, feature, e.options.Structure) {
-			return true, true
+	if len(owned.Values) == 0 {
+		return false, true
+	}
+	return e.structureOwnedFeatureSet(owner, owned.Values).holds(feature, e.options.Structure), true
+}
+
+// ownedFeatureSet answers sameStructureElement against each of a type's owned features at
+// once: by the structure's identity where both elements have one, else by key.
+type ownedFeatureSet struct {
+	identities   map[string]bool
+	unidentified map[ElementKey]bool
+	keys         map[ElementKey]bool
+}
+
+func newOwnedFeatureSet(features []Value, structure Structure) *ownedFeatureSet {
+	set := &ownedFeatureSet{keys: make(map[ElementKey]bool, len(features))}
+	identity, _ := structure.(ElementIdentityStructure)
+	for _, value := range features {
+		if value.Kind != ElementValue {
+			continue
+		}
+		key := value.Element.Key()
+		set.keys[key] = true
+		if identity == nil {
+			continue
+		}
+		if id, ok := identity.ElementIdentity(value.Element); ok {
+			if set.identities == nil {
+				set.identities = make(map[string]bool, len(features))
+			}
+			set.identities[id] = true
+		} else {
+			if set.unidentified == nil {
+				set.unidentified = make(map[ElementKey]bool)
+			}
+			set.unidentified[key] = true
 		}
 	}
-	return false, true
+	return set
+}
+
+func (set *ownedFeatureSet) holds(feature Element, structure Structure) bool {
+	if identity, ok := structure.(ElementIdentityStructure); ok {
+		if id, ok := identity.ElementIdentity(feature); ok {
+			return set.identities[id] || set.unidentified[feature.Key()]
+		}
+	}
+	return set.keys[feature.Key()]
+}
+
+// structureOwnedFeatureSet is the set of owner's owned features, built once per owner.
+func (e *Evaluator) structureOwnedFeatureSet(owner Element, features []Value) *ownedFeatureSet {
+	key := owner.Key()
+	e.mu.RLock()
+	set, found := e.structureOwnedFeatureSets[key]
+	e.mu.RUnlock()
+	if found {
+		return set
+	}
+	set = newOwnedFeatureSet(features, e.options.Structure)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if shared, found := e.structureOwnedFeatureSets[key]; found {
+		return shared
+	}
+	if e.structureOwnedFeatureSets == nil {
+		e.structureOwnedFeatureSets = make(map[ElementKey]*ownedFeatureSet)
+	}
+	e.structureOwnedFeatureSets[key] = set
+	return set
 }
 
 // structureHasFeature reports whether typ owns feature or reaches it through
@@ -4771,7 +5010,7 @@ func (e *Evaluator) structureInheritedValues(element Element, property string) (
 		if !ok {
 			return nil, false
 		}
-		return e.structureMembershipsProperty(inherited, property)
+		return e.structureSharedMembershipsProperty(inherited, property)
 	})
 }
 
@@ -4898,6 +5137,12 @@ func (e *Evaluator) computeStructureInheritedMemberships(element Element) ([]Val
 	if !ok {
 		return nil, false
 	}
+	key, keyed := e.inheritedSupertypesKey(bases)
+	if keyed {
+		if candidates, found := e.sharedInheritedCandidates(key); found {
+			return e.structureRemoveOwnedRedefinitions(element, candidates)
+		}
+	}
 	var inherited []Value
 	visited := map[ElementKey]bool{element.Key(): true}
 	for _, base := range bases {
@@ -4908,7 +5153,74 @@ func (e *Evaluator) computeStructureInheritedMemberships(element Element) ([]Val
 		inherited = append(inherited, memberships...)
 	}
 	inherited = uniqueOwnedStructureValues(inherited, e.options.Structure)
-	return e.structureRemoveRedefinedMemberships(element, inherited)
+	candidates, ok := e.structureRedefinitionCandidates(inherited)
+	if !ok {
+		return nil, false
+	}
+	// A walk that cut a type already visited answers for this element alone.
+	if keyed && !visited[structureVisitCut] {
+		candidates = e.shareInheritedCandidates(key, candidates)
+	}
+	return e.structureRemoveOwnedRedefinitions(element, candidates)
+}
+
+// inheritedSupertypesKey identifies a list of supertypes by the order the evaluator first
+// met each in; a list longer than the key holds has none.
+func (e *Evaluator) inheritedSupertypesKey(bases []Element) (inheritedSupertypesKey, bool) {
+	var key inheritedSupertypesKey
+	if len(bases) > len(key.supertypes) {
+		return key, false
+	}
+	e.mu.RLock()
+	met := 0
+	for ; met < len(bases); met++ {
+		ordinal, known := e.structureSupertypeOrdinals[bases[met].Key()]
+		if !known {
+			break
+		}
+		key.supertypes[met] = ordinal
+	}
+	e.mu.RUnlock()
+	if met == len(bases) {
+		return key, true
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.structureSupertypeOrdinals == nil {
+		e.structureSupertypeOrdinals = make(map[ElementKey]int)
+	}
+	for i := met; i < len(bases); i++ {
+		baseKey := bases[i].Key()
+		ordinal, known := e.structureSupertypeOrdinals[baseKey]
+		if !known {
+			ordinal = len(e.structureSupertypeOrdinals) + 1
+			e.structureSupertypeOrdinals[baseKey] = ordinal
+		}
+		key.supertypes[i] = ordinal
+	}
+	return key, true
+}
+
+func (e *Evaluator) sharedInheritedCandidates(key inheritedSupertypesKey) (*redefinitionCandidates, bool) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	candidates, found := e.structureInheritedCandidates[key]
+	return candidates, found
+}
+
+// shareInheritedCandidates records what the types specializing one list of supertypes
+// inherit and returns the record on file: the first stays, so every such type shares one list.
+func (e *Evaluator) shareInheritedCandidates(key inheritedSupertypesKey, candidates *redefinitionCandidates) *redefinitionCandidates {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if shared, found := e.structureInheritedCandidates[key]; found {
+		return shared
+	}
+	if e.structureInheritedCandidates == nil {
+		e.structureInheritedCandidates = make(map[inheritedSupertypesKey]*redefinitionCandidates)
+	}
+	e.structureInheritedCandidates[key] = candidates
+	return candidates
 }
 
 // structureGeneralTypes lists the types the element specializes by clause, by role, by
@@ -4931,6 +5243,11 @@ func (e *Evaluator) computeStructureGeneralTypes(element Element) ([]Element, bo
 		return nil, false
 	}
 	bases = append(bases, roles...)
+	metadataBases, ok := e.structureSemanticMetadataBases(element)
+	if !ok {
+		return nil, false
+	}
+	bases = append(bases, metadataBases...)
 	target, ok := e.structureChainTarget(element)
 	if !ok {
 		return nil, false
@@ -4941,7 +5258,7 @@ func (e *Evaluator) computeStructureGeneralTypes(element Element) ([]Element, bo
 		return nil, false
 	}
 	for _, fqn := range impliedBases {
-		symbols := e.resolver.Index().LookupQualified(fqn)
+		symbols := e.resolver.Index().LookupLibrary(fqn)
 		if len(symbols) == 0 {
 			// Without the standard library there is no implied base to inherit from.
 			if !e.resolver.Index().HasLibrary() {
@@ -4973,6 +5290,14 @@ func (e *Evaluator) structureChainTarget(element Element) ([]Element, bool) {
 	}
 	if !isFeature {
 		return nil, true
+	}
+	if symbol := e.structureLibrarySymbol(element); symbol != nil && e.model != nil {
+		// The semantic model, not the structure, holds a library feature's chainings.
+		links := e.model.ChainingFeatures(symbol)
+		if len(links) == 0 {
+			return nil, true
+		}
+		return []Element{ElementOf(links[len(links)-1])}, true
 	}
 	target, handled, ok := e.structureFeatureTarget(element)
 	if !handled || !ok || target.Kind != ElementValue {
@@ -5016,13 +5341,41 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 	}
 	var impliedBases []string
 	if metaclass, known := e.options.Structure.Metaclass(element); known {
+		trigger, ok := e.structureIsTriggerAccept(element, metaclass)
+		if !ok {
+			return nil, false
+		}
+		if trigger && kind != source.KindKerML {
+			// A trigger's accept is no subaction either: it subsets neither acceptActions nor acceptSubactions.
+			return []string{semantics.TransitionAccepterFQN}, true
+		}
 		impliedBases = e.model.ImpliedBaseFQNsForMetaclass(metaclass, kind)
+		if metaclass == "FlowUsage" && kind != source.KindKerML {
+			// A flow usage subsets flows only when it owns ends; a message owns none
+			// (SysML v2 §8.4.12.2 checkFlowUsageSpecialization, checkFlowUsageFlowSpecialization).
+			ends, handled, ok := e.structureOwnedEndFeatures(element)
+			if !handled || !ok {
+				return nil, false
+			}
+			if len(ends.Values) == 0 {
+				impliedBases = []string{semantics.MessagesFQN}
+			}
+		}
 	}
 	if len(impliedBases) == 0 && element.Node != nil {
 		impliedBases = e.model.ImpliedBaseFQNs(element.Node, kind)
 	}
 	if kind == source.KindKerML {
 		return impliedBases, true
+	}
+	// A control action subsets the feature of its form in place of Actions::actions (SysML v2
+	// 8.3.17 check*ActionUsageSpecialization): a while without `until` inherits untilTest.
+	form, ok := e.structureImpliedControlForm(element)
+	if !ok {
+		return nil, false
+	}
+	if base := semantics.ControlBaseFQN(form); base != "" {
+		impliedBases = []string{base}
 	}
 	nested, ok := e.structureNestedSubsettingFQN(element)
 	if !ok {
@@ -5031,7 +5384,106 @@ func (e *Evaluator) structureImpliedBaseFQNs(element Element) ([]string, bool) {
 	if nested != "" {
 		impliedBases = append(impliedBases, nested)
 	}
+	if suboccurrences := semantics.PortionSuboccurrenceFQN(nested); suboccurrences != "" {
+		impliedBases = append(impliedBases, suboccurrences)
+	}
+	// A portion subsets `snapshots` or `timeSlices` by its portionKind alone (SysML 8.3.9).
+	if portion := semantics.PortionFQN(e.structurePortionKind(element)); portion != "" && !slices.Contains(impliedBases, portion) {
+		impliedBases = append(impliedBases, portion)
+	}
 	return impliedBases, true
+}
+
+// structureImpliedControlForm is the element's control form, none when a stated general already
+// specializes the form's feature: the specialization is then indirect and nothing is implied.
+func (e *Evaluator) structureImpliedControlForm(element Element) (semantics.ControlForm, bool) {
+	form := e.structureControlForm(element)
+	base := semantics.ControlBaseFQN(form)
+	if base == "" || e.resolver == nil {
+		return form, true
+	}
+	symbols := e.resolver.Index().LookupQualified(base)
+	if len(symbols) == 0 {
+		return form, true
+	}
+	generals, ok := e.structureSpecializedGeneralTypes(element)
+	if !ok {
+		return form, false
+	}
+	target := e.structureFeatureKey(ElementOf(symbols[0]))
+	visited := map[ElementKey]bool{e.structureFeatureKey(element): true}
+	for _, general := range generals {
+		conforms, ok := e.structureConformsThrough(general, target, visited, e.structureStatedControlGenerals)
+		if !ok {
+			return form, false
+		}
+		if conforms {
+			return semantics.ControlNone, true
+		}
+	}
+	return form, true
+}
+
+// structureStatedControlGenerals is the element's stated generals, the last step of its chain
+// and its own form's feature, which it specializes directly or through one of them. Reading them
+// in place of its general types keeps the walk from deriving another action's implied bases, so
+// it ends on a cycle.
+func (e *Evaluator) structureStatedControlGenerals(element Element) ([]Element, bool) {
+	generals, ok := e.structureSpecializedGeneralTypes(element)
+	if !ok {
+		return nil, false
+	}
+	target, ok := e.structureChainTarget(element)
+	if !ok {
+		return nil, false
+	}
+	generals = append(slices.Clone(generals), target...)
+	if symbol := e.librarySymbol(semantics.ControlBaseFQN(e.structureControlForm(element))); symbol != nil {
+		generals = append(generals, ElementOf(symbol))
+	}
+	return generals, true
+}
+
+// structureControlForm is the control form the element's metaclass states; a conditional has an
+// else when it owns a third parameter (SysML v2 8.3.17.10 deriveIfActionUsageElseAction).
+func (e *Evaluator) structureControlForm(element Element) semantics.ControlForm {
+	metaclass, known := e.options.Structure.Metaclass(element)
+	if !known {
+		return semantics.ControlNone
+	}
+	switch metaclass {
+	case "AssignmentActionUsage":
+		return semantics.ControlAssignment
+	case "WhileLoopActionUsage":
+		return semantics.ControlWhileLoop
+	case "ForLoopActionUsage":
+		return semantics.ControlForLoop
+	case "IfActionUsage":
+		parameters, handled, ok := e.structureOwnedFilter(element, "ParameterMembership", true)
+		if handled && ok && len(parameters.Values) > 2 {
+			return semantics.ControlIfThenElse
+		}
+		return semantics.ControlIfThen
+	}
+	return semantics.ControlNone
+}
+
+// structureIsTriggerAccept reports an accept a transition owns as its trigger, which subsets
+// TransitionAction::accepter in place of a standalone accept's acceptActions (SysML 8.3.17.2).
+func (e *Evaluator) structureIsTriggerAccept(element Element, metaclass string) (bool, bool) {
+	if metaclass != "AcceptActionUsage" {
+		return false, true
+	}
+	membership, _, ok := e.structureOwningFeatureMembership(element)
+	if !ok || membership.Kind == NullValue {
+		return false, ok
+	}
+	handle := MembershipElement(membership.Membership)
+	if owning, known := e.options.Structure.Metaclass(handle); !known || owning != "TransitionFeatureMembership" {
+		return false, true
+	}
+	kind, known := e.options.Structure.Attribute(handle, "kind")
+	return known && kind.String+kind.Enum == "trigger", true
 }
 
 // structureSpecializedGeneralTypes lists the types the element's owned specializations name as general.
@@ -5073,6 +5525,23 @@ func (e *Evaluator) computeStructureSpecializedGeneralTypes(element Element) ([]
 	return bases, true
 }
 
+// structurePortionKind is the portionKind the graph states of an occurrence usage, none where it states none.
+func (e *Evaluator) structurePortionKind(element Element) ast.PortionKind {
+	// portionKind is a property of OccurrenceUsage alone.
+	if occurrence, known := e.isMetaclass(element, "OccurrenceUsage"); !known || !occurrence {
+		return ast.PortionNone
+	}
+	if value, known := e.options.Structure.Attribute(element, "portionKind"); known {
+		switch value.String + value.Enum {
+		case "snapshot":
+			return ast.PortionSnapshot
+		case "timeslice":
+			return ast.PortionTimeslice
+		}
+	}
+	return ast.PortionNone
+}
+
 // structureNestedSubsettingFQN is the library feature a graph usage implicitly subsets by
 // nesting in its owning type (SysML v2 §8.3.6.4, by the metaclasses and attributes the graph states).
 func (e *Evaluator) structureNestedSubsettingFQN(element Element) (string, bool) {
@@ -5111,19 +5580,16 @@ func (e *Evaluator) structureNestedSubsettingFQN(element Element) (string, bool)
 	if !known || composite.Kind != BooleanValue {
 		return "", true
 	}
-	portion := ast.PortionNone
-	if value, known := e.options.Structure.Attribute(element, "portionKind"); known {
-		switch stated := value.String + value.Enum; stated {
-		case "snapshot":
-			portion = ast.PortionSnapshot
-		case "timeslice":
-			portion = ast.PortionTimeslice
-		}
+	portion := e.structurePortionKind(element)
+	form, ok := e.structureImpliedControlForm(element)
+	if !ok {
+		return "", false
 	}
 	nested := semantics.NestedMetaclasses{
 		Metaclass: metaclass, OwnerMetaclass: ownerMetaclass,
 		MembershipMetaclass: membershipMetaclass, MembershipKind: membershipKind,
 		Composite: composite.Boolean, Portion: portion,
+		Control: form,
 	}
 	if value, known := e.options.Structure.Attribute(owningType.Element, "isParallel"); known && value.Kind == BooleanValue {
 		nested.OwnerParallel = value.Boolean
@@ -5254,7 +5720,7 @@ func (e *Evaluator) computeStructureLibraryTypeMembers(base Element, property st
 	if e.model == nil || !e.completeMembers(base.Symbol) {
 		return nil, false
 	}
-	members, ok := e.model.ReflectiveElements(base.Symbol, "member")
+	members, ok := e.structureLibraryMembers(base.Symbol)
 	if !ok {
 		return nil, false
 	}
@@ -5294,6 +5760,65 @@ func (e *Evaluator) computeStructureLibraryTypeMembers(base Element, property st
 		}
 	}
 	return append(append(public, protected...), inherited...), true
+}
+
+// structureLibraryMembers is a library type's members with those it inherits by position: a
+// composite nested library usage, and any it specializes, subsets a feature of its owning type (SysML
+// 8.3.6.4), whose members replace the ones they redefine, as `subactions::this` does `this`.
+func (e *Evaluator) structureLibraryMembers(base *symbols.Symbol) ([]*symbols.Symbol, bool) {
+	members, ok := e.model.ReflectiveElements(base, "member")
+	if !ok {
+		return nil, false
+	}
+	seen := map[*symbols.Symbol]bool{base: true}
+	pending := []*symbols.Symbol{base}
+	var positional []*symbols.Symbol
+	for len(pending) > 0 {
+		current := pending[0]
+		pending = pending[1:]
+		for _, super := range e.model.AllSupertypes(current) {
+			if !seen[super] {
+				seen[super] = true
+				pending = append(pending, super)
+			}
+		}
+		// A referential usage, as a state's `do` action is, is no part of its owner and takes no place.
+		if !e.model.UsageIsComposite(current) {
+			continue
+		}
+		for _, subsetted := range e.model.ImplicitSubsettings(current) {
+			if !seen[subsetted] {
+				seen[subsetted] = true
+				pending = append(pending, subsetted)
+				positional = append(positional, subsetted)
+			}
+		}
+	}
+	if len(positional) == 0 {
+		return members, true
+	}
+	members = slices.Clone(members)
+	for _, subsetted := range positional {
+		if !e.completeMembers(subsetted) {
+			return nil, false
+		}
+		inherited, ok := e.model.ReflectiveElements(subsetted, "member")
+		if !ok {
+			return nil, false
+		}
+		for _, member := range inherited {
+			if !slices.Contains(members, member) {
+				members = append(members, member)
+			}
+		}
+	}
+	redefined := map[*symbols.Symbol]bool{}
+	for _, member := range members {
+		for _, target := range e.model.AllRedefinedFeatures(member) {
+			redefined[target] = true
+		}
+	}
+	return slices.DeleteFunc(members, func(member *symbols.Symbol) bool { return redefined[member] }), true
 }
 
 // structureMembershipMemberElements is structureMembershipMembers for a membership the
@@ -5342,6 +5867,44 @@ func (e *Evaluator) structureFeatureKey(feature Element) ElementKey {
 		}
 	}
 	return feature.Key()
+}
+
+// membershipProjectionKey names a property of a memoized membership list: the list by its
+// storage, which the memo keeps and nothing edits.
+type membershipProjectionKey struct {
+	first    *Value
+	length   int
+	property string
+}
+
+// structureSharedMembershipsProperty is structureMembershipsProperty of a memoized list,
+// projected once for every type the list is shared by.
+func (e *Evaluator) structureSharedMembershipsProperty(memberships []Value, property string) ([]Value, bool) {
+	if len(memberships) == 0 || property == "membership" {
+		return e.structureMembershipsProperty(memberships, property)
+	}
+	key := membershipProjectionKey{first: &memberships[0], length: len(memberships), property: property}
+	e.mu.RLock()
+	values, found := e.structureMembershipProjections[key]
+	e.mu.RUnlock()
+	if found {
+		return values, true
+	}
+	values, ok := e.structureMembershipsProperty(memberships, property)
+	if !ok {
+		return nil, false
+	}
+	values = sharedValueList(values)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if shared, found := e.structureMembershipProjections[key]; found {
+		return shared, true
+	}
+	if e.structureMembershipProjections == nil {
+		e.structureMembershipProjections = make(map[membershipProjectionKey][]Value)
+	}
+	e.structureMembershipProjections[key] = values
+	return values, true
 }
 
 // structureMembershipsProperty projects memberships onto a Type property:
@@ -5487,17 +6050,44 @@ func (e *Evaluator) structureMembershipVisibility(
 	}
 }
 
+// inheritedSupertypesKey is a list of supertypes, each by its ordinal, zero past the last.
+type inheritedSupertypesKey struct {
+	supertypes [8]int
+}
+
+// redefinitionCandidate is the feature a membership brings and the features that one redefines.
+type redefinitionCandidate struct {
+	own       ElementKey
+	isFeature bool
+	redefined []ElementKey
+}
+
+// redefinitionCandidates is a list of memberships with what each redefines, read-only once
+// built and naming no owner: all any owner needs to remove the redefined features from it.
+type redefinitionCandidates struct {
+	memberships       []Value
+	entries           []redefinitionCandidate
+	redefinedByOthers map[ElementKey]bool
+	// unredefined is memberships without the features another of them redefines.
+	unredefined []Value
+}
+
 func (e *Evaluator) structureRemoveRedefinedMemberships(
 	owner Element,
 	memberships []Value,
 ) ([]Value, bool) {
-	type candidate struct {
-		own       ElementKey
-		isFeature bool
-		redefined []ElementKey
+	candidates, ok := e.structureRedefinitionCandidates(memberships)
+	if !ok {
+		return nil, false
 	}
-	candidates := make([]candidate, 0, len(memberships))
-	redefines := false
+	return e.structureRemoveOwnedRedefinitions(owner, candidates)
+}
+
+func (e *Evaluator) structureRedefinitionCandidates(memberships []Value) (*redefinitionCandidates, bool) {
+	candidates := &redefinitionCandidates{
+		memberships: sharedValueList(memberships),
+		entries:     make([]redefinitionCandidate, 0, len(memberships)),
+	}
 	for _, membershipValue := range memberships {
 		if membershipValue.Kind != MembershipValue {
 			return nil, false
@@ -5507,34 +6097,87 @@ func (e *Evaluator) structureRemoveRedefinedMemberships(
 		if !ok {
 			return nil, false
 		}
-		var entry candidate
-		for _, member := range members {
-			isFeature, known := e.isMetaclass(member, "Feature")
-			if !known {
-				return nil, false
-			}
-			if !isFeature {
+		entry, ok := e.structureRedefinitionCandidate(candidates, members)
+		if !ok {
+			return nil, false
+		}
+		candidates.entries = append(candidates.entries, entry)
+	}
+	candidates.unredefined = sharedValueList(candidates.without(nil))
+	return candidates, true
+}
+
+// structureRedefinitionCandidate is the candidate a membership bringing members is, noting on
+// candidates what its feature redefines; not ok when a feature is not the only member or is unknown.
+func (e *Evaluator) structureRedefinitionCandidate(candidates *redefinitionCandidates, members []Element) (entry redefinitionCandidate, ok bool) {
+	for _, member := range members {
+		isFeature, known := e.isMetaclass(member, "Feature")
+		if !known {
+			return entry, false
+		}
+		if !isFeature {
+			continue
+		}
+		if len(members) != 1 {
+			return entry, false
+		}
+		entry.own = e.structureFeatureKey(member)
+		entry.isFeature = true
+		redefined, ok := e.structureAllRedefinedFeatures(member)
+		if !ok {
+			return entry, false
+		}
+		for _, feature := range redefined {
+			key := e.structureFeatureKey(feature)
+			if key == entry.own {
 				continue
 			}
-			if len(members) != 1 {
-				return nil, false
+			entry.redefined = append(entry.redefined, key)
+			if candidates.redefinedByOthers == nil {
+				candidates.redefinedByOthers = make(map[ElementKey]bool)
 			}
-			entry.own = e.structureFeatureKey(member)
-			entry.isFeature = true
-			redefined, ok := e.structureAllRedefinedFeatures(member)
-			if !ok {
-				return nil, false
+			candidates.redefinedByOthers[key] = true
+		}
+	}
+	return entry, true
+}
+
+// without is the memberships less the features one of them or ownedRedefined redefines; a
+// list losing none is the memberships' own.
+func (c *redefinitionCandidates) without(ownedRedefined map[ElementKey]bool) []Value {
+	if len(c.redefinedByOthers) == 0 && len(ownedRedefined) == 0 {
+		return c.memberships
+	}
+	// result stays nil until a membership is removed: a list losing none is the one the
+	// supertypes share, and is not copied.
+	var result []Value
+	for index, entry := range c.entries {
+		if entry.isFeature {
+			removed := c.redefinedByOthers[entry.own] || ownedRedefined[entry.own]
+			for i := 0; !removed && i < len(entry.redefined); i++ {
+				removed = ownedRedefined[entry.redefined[i]]
 			}
-			for _, feature := range redefined {
-				if key := e.structureFeatureKey(feature); key != entry.own {
-					entry.redefined = append(entry.redefined, key)
-					redefines = true
+			if removed {
+				if result == nil {
+					result = make([]Value, index, len(c.memberships)-1)
+					copy(result, c.memberships[:index])
 				}
+				continue
 			}
 		}
-		candidates = append(candidates, entry)
+		if result != nil {
+			result = append(result, c.memberships[index])
+		}
 	}
+	if result == nil {
+		return c.memberships
+	}
+	return result
+}
 
+// structureRemoveOwnedRedefinitions is the candidates' memberships without the features one
+// of them or one of owner's own features redefines; a list losing none is the candidates' own.
+func (e *Evaluator) structureRemoveOwnedRedefinitions(owner Element, candidates *redefinitionCandidates) ([]Value, bool) {
 	generalEnds, _, _, ok := e.structureGeneralEndFeatures(owner, map[ElementKey]bool{owner.Key(): true})
 	if !ok {
 		return nil, false
@@ -5543,37 +6186,10 @@ func (e *Evaluator) structureRemoveRedefinedMemberships(
 	if !ok {
 		return nil, false
 	}
-	if !redefines && len(ownedRedefined) == 0 {
-		return memberships, true
+	if len(ownedRedefined) == 0 {
+		return candidates.unredefined, true
 	}
-
-	var redefinedByOthers map[ElementKey]bool
-	if redefines {
-		redefinedByOthers = make(map[ElementKey]bool)
-		for _, entry := range candidates {
-			for _, redefined := range entry.redefined {
-				redefinedByOthers[redefined] = true
-			}
-		}
-	}
-	result := make([]Value, 0, len(memberships))
-	for index, entry := range candidates {
-		if entry.isFeature {
-			removed := redefinedByOthers[entry.own] || ownedRedefined[entry.own]
-			for i := 0; !removed && i < len(entry.redefined); i++ {
-				removed = ownedRedefined[entry.redefined[i]]
-			}
-			if removed {
-				continue
-			}
-		}
-		result = append(result, memberships[index])
-	}
-	if len(result) == len(memberships) {
-		// Nothing is redefined away, so the list is the one the supertypes share.
-		return memberships, true
-	}
-	return result, true
+	return candidates.without(ownedRedefined), true
 }
 
 // structureAllRedefinedFeatures memoizes a feature's redefinition closure; callers only read it.
@@ -6043,6 +6659,12 @@ func (e *Evaluator) structurePrivateOwnedFeatureKeys(element Element) (map[Eleme
 }
 
 func (e *Evaluator) structureFeatureTypes(element Element) (Value, bool, bool) {
+	return e.structureFeatureTypesAfter(element, make(map[ElementKey]bool))
+}
+
+// structureFeatureTypesAfter is structureFeatureTypes reached through the chains in
+// followed, so that chains ending at each other are declined rather than followed forever.
+func (e *Evaluator) structureFeatureTypesAfter(element Element, followed map[ElementKey]bool) (Value, bool, bool) {
 	unsupported := func(reason Reason) (Value, bool, bool) {
 		e.recordUnsupportedReason(element, "Feature", "type", reason)
 		return Value{}, true, false
@@ -6067,7 +6689,22 @@ func (e *Evaluator) structureFeatureTypes(element Element) (Value, bool, bool) {
 		return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::type FeatureChaining endpoints are unavailable"})
 	}
 	if len(chaining.Values) != 0 {
-		return unsupported(Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"})
+		declined := Reason{Category: ReasonDependsOnUnsupported, Dependency: featureChainingFeature}
+		// A chain declaring no type answers as its last chaining feature does (KerML 8.3.3.3.4).
+		last := chaining.Values[len(chaining.Values)-1]
+		if last.Kind != ElementValue {
+			return unsupported(declined)
+		}
+		key := structureElementKey(element, e.options.Structure)
+		if followed[key] {
+			return unsupported(declined)
+		}
+		followed[key] = true
+		types, handled, ok := e.structureFeatureTypesAfter(last.Element, followed)
+		if !handled || !ok {
+			return unsupported(declined)
+		}
+		return types, true, true
 	}
 	return value, true, true
 }
@@ -6126,6 +6763,12 @@ func (e *Evaluator) structureUnavailableTyping(element Element) (Reason, bool) {
 }
 
 func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[ElementKey]bool) (Value, bool, bool) {
+	if element.Symbol == nil {
+		// A library feature the structure only names is typed by the semantic model, through its symbol.
+		if base, library := e.structureLibraryBase(element); library {
+			element = base
+		}
+	}
 	key := structureElementKey(element, e.options.Structure)
 	if visiting[key] {
 		return sequence(), true, true
@@ -6311,15 +6954,7 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 					return Value{}, true, false
 				}
 				value := elementValue(ElementOf(target))
-				alreadyOwned := false
-				for _, owned := range values {
-					if owned.Kind == ElementValue &&
-						sameStructureElement(owned.Element, value.Element, e.options.Structure) {
-						alreadyOwned = true
-						break
-					}
-				}
-				if !alreadyOwned {
+				if !e.containsStructureElement(values, value.Element) {
 					values = append(values, value)
 				}
 			}
@@ -6331,6 +6966,33 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 			return Value{}, true, false
 		}
 		values = append(values, implied...)
+	}
+
+	// Semantic metadata makes its feature subset the baseType it names, with no Subsetting stated (KerML 8.3.4.12.3).
+	var metadataTypes []Value
+	metadataBases, ok := e.structureSemanticMetadataBases(element)
+	if !ok {
+		return Value{}, true, false
+	}
+	for _, base := range metadataBases {
+		if isFeature, known := e.isMetaclass(base, "Feature"); !known {
+			return Value{}, true, false
+		} else if !isFeature {
+			continue
+		}
+		types, handled, ok := e.structureFeatureTypesFrom(base, visiting)
+		if !handled || !ok {
+			return Value{}, true, false
+		}
+		metadataTypes = append(metadataTypes, types.Values...)
+	}
+	for _, typ := range metadataTypes {
+		if typ.Kind != ElementValue {
+			return Value{}, true, false
+		}
+		if !e.containsStructureElement(values, typ.Element) {
+			values = append(values, typ)
+		}
 	}
 
 	if len(chaining.Values) > 0 {
@@ -6347,8 +7009,30 @@ func (e *Evaluator) structureFeatureTypesFrom(element Element, visiting map[Elem
 	return e.mostSpecificFeatureTypes(values)
 }
 
+// containsStructureElement reports whether values holds element, in the form the structure gave it or as its symbol.
+func (e *Evaluator) containsStructureElement(values []Value, element Element) bool {
+	symbol := e.structureElementSymbol(element)
+	for _, value := range values {
+		if value.Kind != ElementValue {
+			continue
+		}
+		if sameStructureElement(value.Element, element, e.options.Structure) ||
+			symbol != nil && e.structureElementSymbol(value.Element) == symbol {
+			return true
+		}
+	}
+	return false
+}
+
 func (e *Evaluator) mostSpecificFeatureTypes(values []Value) (Value, bool, bool) {
-	values = uniqueStructureValueSequence(values, e.options.Structure).Values
+	// One type reached twice, as the structure's element and as its symbol, is one candidate.
+	unique := make([]Value, 0, len(values))
+	for _, value := range values {
+		if value.Kind != ElementValue || !e.containsStructureElement(unique, value.Element) {
+			unique = append(unique, value)
+		}
+	}
+	values = unique
 	if len(values) < 2 {
 		return sequence(values...), true, true
 	}
@@ -6399,33 +7083,67 @@ func (e *Evaluator) featureTypeConforms(specific, general Element) (bool, bool) 
 		}
 		visited[key] = true
 		if symbol := e.structureElementSymbol(candidate); symbol != nil {
-			if e.model == nil || !e.completeSupertypes(symbol) {
-				return false, false
+			supertypes, conforms, known := e.symbolTypeConforms(symbol, generalSymbol)
+			if !known || conforms {
+				return conforms, known
 			}
-			if generalSymbol == nil {
-				for _, super := range e.model.DirectSupertypes(symbol) {
-					queue = append(queue, ElementOf(super))
-				}
-				continue
-			}
-			if !e.completeSupertypes(generalSymbol) {
-				return false, false
-			}
-			if e.model.Conforms(symbol, generalSymbol) {
-				return true, true
-			}
+			queue = append(queue, supertypes...)
 			continue
 		}
-		if e.options.Structure == nil {
-			return false, false
-		}
-		supertypes, ok := e.structureOwnedSupertypes(candidate)
+		generals, ok := e.structureTypeGenerals(candidate)
 		if !ok {
 			return false, false
 		}
-		queue = append(queue, supertypes...)
+		queue = append(queue, generals...)
 	}
 	return false, true
+}
+
+// symbolTypeConforms reports whether symbol conforms to general by the model's supertypes; with
+// no general symbol to ask the model about, supertypes are the ones still to compare.
+func (e *Evaluator) symbolTypeConforms(symbol, general *symbols.Symbol) (supertypes []Element, conforms, known bool) {
+	if e.model == nil || !e.completeSupertypes(symbol) {
+		return nil, false, false
+	}
+	if general == nil {
+		for _, super := range e.model.DirectSupertypes(symbol) {
+			supertypes = append(supertypes, ElementOf(super))
+		}
+		return supertypes, false, true
+	}
+	if !e.completeSupertypes(general) {
+		return nil, false, false
+	}
+	return nil, e.model.Conforms(symbol, general), true
+}
+
+// structureTypeGenerals lists what a type no symbol stands for conforms to directly: the library
+// types it specializes by implication and by its kind, then its owned supertypes.
+func (e *Evaluator) structureTypeGenerals(candidate Element) ([]Element, bool) {
+	if e.options.Structure == nil {
+		return nil, false
+	}
+	supertypes, ok := e.structureOwnedSupertypes(candidate)
+	if !ok {
+		return nil, false
+	}
+	if e.model == nil || e.resolver == nil || e.resolver.Index() == nil {
+		return supertypes, true
+	}
+	implied, ok := e.structureImpliedBaseFQNs(candidate)
+	if !ok {
+		return nil, false
+	}
+	if metaclass, known := e.options.Structure.Metaclass(candidate); known {
+		implied = append(implied, e.model.KerMLClassifierConformanceBaseFQNs(metaclass)...)
+	}
+	var generals []Element
+	for _, fqn := range implied {
+		for _, base := range e.resolver.Index().LookupQualified(fqn) {
+			generals = append(generals, ElementOf(base))
+		}
+	}
+	return append(generals, supertypes...), true
 }
 
 func (e *Evaluator) structureTypedDefinition(
@@ -6462,20 +7180,7 @@ func (e *Evaluator) structureTypedDefinition(
 	if many {
 		return sequence(definitions...), true, true
 	}
-	if len(definitions) > 1 {
-		e.recordUnsupportedReason(
-			element, class, property,
-			Reason{
-				Category: ReasonIncompleteStructure,
-				Detail:   class + "::" + property + " multiple type targets violate single-valued cardinality",
-			},
-		)
-		return Value{}, true, false
-	}
-	if len(definitions) == 0 {
-		return nullValue(), true, true
-	}
-	return definitions[0], true, true
+	return firstOfRange(definitions), true, true
 }
 
 func (e *Evaluator) structureIndividualDefinition(element Element) (Value, bool, bool) {
@@ -6814,7 +7519,7 @@ func (e *Evaluator) structureImpliedFlowEndTypes(flow Element) ([]Element, bool)
 	bases := e.model.ImpliedBaseFQNsForMetaclass(metaclass, kind)
 	var types []Element
 	for _, fqn := range bases {
-		for _, base := range e.resolver.Index().LookupQualified(fqn) {
+		for _, base := range e.resolver.Index().LookupLibrary(fqn) {
 			if base == nil || !base.IsFeature() {
 				continue
 			}
@@ -6885,7 +7590,7 @@ func (e *Evaluator) structureFeatureTarget(element Element) (Value, bool, bool) 
 	if !handled || !ok {
 		e.recordUnsupportedReason(
 			element, "Feature", "featureTarget",
-			Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"},
+			Reason{Category: ReasonDependsOnUnsupported, Dependency: featureChainingFeature},
 		)
 		return Value{}, true, false
 	}
@@ -6927,9 +7632,24 @@ func (e *Evaluator) structureFeaturingTypes(
 			Detail:   class + "::" + property + " owned TypeFeaturing relationships are unavailable",
 		})
 	}
-	values := make([]Value, 0)
+	featurings := make([]Element, 0, len(relations.Values))
 	for _, relation := range relations.Values {
-		types, ok := e.relationshipEndpoints(relation.Element, "featuringType")
+		featurings = append(featurings, relation.Element)
+	}
+	// Feature::featuringType reads every TypeFeaturing of the feature, not its owned ones alone (KerML 8.3.3.3.4).
+	if standalone, ok := e.options.Structure.(TypeFeaturingStructure); ok {
+		others, ok := standalone.StandaloneTypeFeaturings(element)
+		if !ok {
+			return unsupported(Reason{
+				Category: ReasonUnrepresentedEndpoint,
+				Detail:   class + "::" + property + " standalone TypeFeaturing relationships are unavailable",
+			})
+		}
+		featurings = append(featurings, others...)
+	}
+	values := make([]Value, 0)
+	for _, relation := range featurings {
+		types, ok := e.relationshipEndpoints(relation, "featuringType")
 		if !ok {
 			return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "TypeFeaturing::featuringType"})
 		}
@@ -6939,14 +7659,29 @@ func (e *Evaluator) structureFeaturingTypes(
 		}
 		values = append(values, types...)
 	}
+	implied, reason, ok := e.structureImpliedFeaturingTypes(element, seen, class, property)
+	if !ok {
+		return unsupported(reason)
+	}
+	return uniqueStructureValueSequence(append(values, implied...), e.options.Structure), true, true
+}
+
+// structureImpliedFeaturingTypes are the featuring types no TypeFeaturing of the feature states:
+// its owning type, then those of its first chaining feature (KerML 8.3.3.3.4).
+func (e *Evaluator) structureImpliedFeaturingTypes(
+	element Element,
+	seen map[ElementKey]bool,
+	class, property string,
+) ([]Value, Reason, bool) {
+	var values []Value
 	owningMembership, handled, ok := e.structureOwningFeatureMembership(element)
 	if !handled || !ok {
-		return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::owningFeatureMembership"})
+		return nil, Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::owningFeatureMembership"}, false
 	}
 	if owningMembership.Kind == MembershipValue {
 		owningType, handled, ok := e.structureOwningType(element)
 		if !handled || !ok {
-			return unsupported(Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::owningType"})
+			return nil, Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::owningType"}, false
 		}
 		if owningType.Kind == ElementValue {
 			values = append(values, owningType)
@@ -6954,24 +7689,31 @@ func (e *Evaluator) structureFeaturingTypes(
 	}
 	chains, handled, ok := e.structureFeatureChaining(element)
 	if !handled || !ok {
-		return unsupported(Reason{Category: ReasonDependsOnUnsupported, Dependency: "Feature::chainingFeature"})
+		return nil, Reason{Category: ReasonDependsOnUnsupported, Dependency: featureChainingFeature}, false
 	}
 	if len(chains.Values) > 0 {
 		if chains.Values[0].Kind != ElementValue {
-			return unsupported(Reason{Category: ReasonUnrepresentedEndpoint, Detail: "Feature::chainingFeature"})
+			return nil, Reason{Category: ReasonUnrepresentedEndpoint, Detail: featureChainingFeature}, false
 		}
 		features, handled, ok := e.structureFeaturingTypes(
 			chains.Values[0].Element, seen, class, property,
 		)
 		if !handled || !ok {
-			return unsupported(Reason{
-				Category:   ReasonDependsOnUnsupported,
-				Dependency: class + "::" + property,
-			})
+			return nil, Reason{Category: ReasonDependsOnUnsupported, Dependency: class + "::" + property}, false
 		}
 		values = append(values, features.Values...)
 	}
-	return uniqueStructureValueSequence(values, e.options.Structure), true, true
+	return values, Reason{}, true
+}
+
+// ImpliedFeaturingTypes returns the featuring types of a feature that none of its TypeFeaturings
+// states, for a reader that spells the stated ones itself; false when they cannot be derived.
+func (e *Evaluator) ImpliedFeaturingTypes(feature Element) ([]Value, bool) {
+	if e == nil || e.options.Structure == nil {
+		return nil, false
+	}
+	values, _, ok := e.structureImpliedFeaturingTypes(feature, map[ElementKey]bool{feature.Key(): true}, "Feature", "featuringType")
+	return values, ok
 }
 
 func (e *Evaluator) structureMemberName(element Element, memberProperty, nameProperty string) (Value, bool, bool) {
@@ -7226,7 +7968,24 @@ func (e *Evaluator) structureTypedFeatureTypes(element Element, expected string,
 			values = append(values, typ)
 		}
 	}
-	return structurePropertyCardinality(values, single)
+	if single {
+		return firstOfRange(values), true, true
+	}
+	return sequence(values...), true, true
+}
+
+// firstOfRange is the value of a single-valued property that reads the feature's types of its
+// range (Expression::function, CalculationUsage::calculationDefinition): the first of them, or
+// null. Feature::type is ordered (KerML 8.3.3.3.4), the types the feature's own typings name
+// before those of what it specializes, and the specification gives the property no derivation
+// that picks among several. An implied relationship adds one: `x != null` as the test of an
+// `if` is typed by BaseFunctions::'!=' and redefines Actions::IfThenAction::ifTest, a
+// BooleanEvaluation, and its function is still '!='.
+func firstOfRange(types []Value) Value {
+	if len(types) == 0 {
+		return nullValue()
+	}
+	return types[0]
 }
 
 func (e *Evaluator) structureFirstParameter(element Element) (Value, bool, bool) {
@@ -7259,6 +8018,51 @@ func (e *Evaluator) structureLoopVariable(element Element) (Value, bool, bool) {
 		return nullValue(), true, true
 	}
 	return first, true, true
+}
+
+// structureAssignmentReferent derives AssignmentActionUsage::referent: the feature the assignment
+// names after its target, else null (SysML 8.3.17.5 deriveAssignmentActionUsageReferent).
+func (e *Evaluator) structureAssignmentReferent(element Element) (Value, bool, bool) {
+	sym, ok := e.structureSymbolOf(element)
+	structure, backed := e.options.Structure.(symbolBackedStructure)
+	if !ok || !backed || e.model == nil {
+		return Value{}, true, false
+	}
+	referent := e.model.AssignmentReferent(sym)
+	if referent == nil {
+		return nullValue(), true, true
+	}
+	return elementValue(structure.ElementFor(referent)), true, true
+}
+
+// structureSatisfyingFeature derives SatisfyRequirementUsage::satisfyingFeature: the feature the subject
+// is bound to, else null (SysML 8.3.21.10 deriveSatisfyRequirementUsageSatisfyingFeature).
+func (e *Evaluator) structureSatisfyingFeature(element Element) (Value, bool, bool) {
+	sym, ok := e.structureSymbolOf(element)
+	structure, backed := e.options.Structure.(symbolBackedStructure)
+	if !ok || !backed || e.model == nil {
+		return Value{}, true, false
+	}
+	satisfying := e.model.SatisfyingFeature(sym)
+	if satisfying == nil {
+		return nullValue(), true, true
+	}
+	return elementValue(structure.ElementFor(satisfying)), true, true
+}
+
+// structureControlArgument derives terminatedOccurrenceArgument and targetArgument: the expression
+// the action states for its parameter of that name, else null (SysML 8.3.17.16, 8.3.17.5).
+func (e *Evaluator) structureControlArgument(element Element, parameter string) (Value, bool, bool) {
+	sym, ok := e.structureSymbolOf(element)
+	structure, backed := e.options.Structure.(symbolBackedStructure)
+	if !ok || !backed || e.model == nil {
+		return Value{}, true, false
+	}
+	argument := e.model.ControlArgument(sym, parameter)
+	if argument == nil {
+		return nullValue(), true, true
+	}
+	return elementValue(structure.ElementFor(argument)), true, true
 }
 
 func (e *Evaluator) structurePerformedAction(element Element) (Value, bool, bool) {
@@ -7294,7 +8098,174 @@ func (e *Evaluator) structureReferencedFeature(element Element) (Element, bool, 
 	return targets[0].Element, true, true
 }
 
-// structureIncludedUseCases derives UseCaseDefinition::includedUseCase (SysML 8.3.25.3): the
+// structureReferenceUnresolved reports whether element's one reference subsetting names nothing that resolved.
+func (e *Evaluator) structureReferenceUnresolved(element Element) bool {
+	references, handled, ok := e.structureOwnedFilter(element, "ReferenceSubsetting", false)
+	if !handled || !ok || len(references.Values) != 1 || references.Values[0].Kind != ElementValue {
+		return false
+	}
+	return e.hasUnresolvedRelatedElement(references.Values[0].Element, "referencedFeature")
+}
+
+// structureChainUnresolved reports whether one of feature's chainings names nothing that resolved:
+// its name is unresolved, or the structure holds no feature for it.
+func (e *Evaluator) structureChainUnresolved(feature Element) bool {
+	chainings, handled, ok := e.structureOwnedFilter(feature, "FeatureChaining", false)
+	if !handled || !ok {
+		return false
+	}
+	for _, chaining := range chainings.Values {
+		if chaining.Kind != ElementValue {
+			continue
+		}
+		if e.hasUnresolvedRelatedElement(chaining.Element, "chainingFeature") {
+			return true
+		}
+		if endpoints, ok := e.relationshipEndpoints(chaining.Element, "chainingFeature"); ok && len(endpoints) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// structureReferencedMember is the featureTarget of the feature a membership's owned member
+// references when it is of the expected class, else null; the owned member when it references no
+// feature: no reference, one that does not resolve, or one naming an element that is no Feature.
+func (e *Evaluator) structureReferencedMember(membership Element, expected string) (Value, bool, bool) {
+	members, ok := e.structureMembershipMembers(membership)
+	if !ok {
+		return Value{}, true, false
+	}
+	owned, ok := e.structureFilterElements(members, expected)
+	if !ok || len(owned) != 1 {
+		return Value{}, true, false
+	}
+	symbol, found := e.structureSymbolOf(owned[0].Element)
+	var chain []*symbols.Symbol
+	var written ast.Node
+	if found && e.model != nil {
+		chain, written = e.model.ReferencedFeatureChain(symbol)
+	}
+	var target Value
+	var reading referenceReading
+	referenced, handled, ok := e.structureReferencedFeature(owned[0].Element)
+	switch {
+	case !handled || !ok:
+		target, reading = e.structureWrittenChainTarget(owned[0].Element, chain, written)
+	case referenced.Symbol == nil && referenced.Node == nil && !referenced.IsMembership && referenced.Aspect == "":
+		// No reference, or one that did not resolve: no feature is referenced.
+		reading = referenceNamesNoFeature
+	default:
+		target, reading = e.structureFeatureTargetOf(referenced, chain, written)
+	}
+	switch reading {
+	case referenceNamesNoFeature:
+		return owned[0], true, true
+	case referenceUnknown:
+		return Value{}, true, false
+	}
+	matches, known := e.isMetaclass(target.Element, expected)
+	if !known {
+		return Value{}, true, false
+	}
+	if !matches {
+		return nullValue(), true, true
+	}
+	return target, true, true
+}
+
+// referenceReading is what a member's reference was read as.
+type referenceReading int
+
+const (
+	// referenceTargets: the reference names a feature whose featureTarget was read.
+	referenceTargets referenceReading = iota
+	// referenceNamesNoFeature: the member references no feature.
+	referenceNamesNoFeature
+	// referenceUnknown: the structure does not say what the reference names.
+	referenceUnknown
+)
+
+// structureWrittenChainTarget is the featureTarget of a reference the structure holds no
+// single feature for: the last feature of the chain it writes.
+func (e *Evaluator) structureWrittenChainTarget(owned Element, chain []*symbols.Symbol, written ast.Node) (Value, referenceReading) {
+	if !referenceWritesChain(written) || len(chain) == 0 {
+		// A written reference that resolves to nothing references no feature.
+		if referenceWritesChain(written) || e.structureReferenceUnresolved(owned) {
+			return Value{}, referenceNamesNoFeature
+		}
+		return Value{}, referenceUnknown
+	}
+	last := chain[len(chain)-1]
+	if structure, ok := e.options.Structure.(symbolBackedStructure); ok {
+		return elementValue(structure.ElementFor(last)), referenceTargets
+	}
+	return elementValue(ElementOf(last)), referenceTargets
+}
+
+// structureFeatureTargetOf is the featureTarget of the element a reference resolved to.
+func (e *Evaluator) structureFeatureTargetOf(referenced Element, chain []*symbols.Symbol, written ast.Node) (Value, referenceReading) {
+	// A reference naming an element that is no Feature references no feature either.
+	isFeature, known := e.isMetaclass(referenced, "Feature")
+	if !known {
+		return Value{}, referenceUnknown
+	}
+	if !isFeature {
+		return Value{}, referenceNamesNoFeature
+	}
+	target, ok := e.Property(referenced, "Feature", "featureTarget")
+	if !ok && e.structureLibraryFeatureUnchained(referenced) {
+		target, ok = elementValue(referenced), true
+	}
+	if !ok && (written != nil && len(chain) == 0 || e.structureChainUnresolved(referenced)) {
+		// A chain with a feature that did not resolve names no feature.
+		return Value{}, referenceNamesNoFeature
+	}
+	if !ok || target.Kind != ElementValue {
+		return Value{}, referenceUnknown
+	}
+	return target, referenceTargets
+}
+
+// referenceWritesChain reports a reference written as a feature chain (`a.b`).
+func referenceWritesChain(written ast.Node) bool {
+	switch node := written.(type) {
+	case *ast.FeatureChainExpr:
+		return true
+	case *ast.QualifiedName:
+		for _, part := range node.Parts {
+			if part.Chained {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// structureLibraryFeatureUnchained reports a library feature declared with no feature chain,
+// which is its own featureTarget though the structure holds none of its relationships.
+func (e *Evaluator) structureLibraryFeatureUnchained(feature Element) bool {
+	symbol := e.structureElementSymbol(feature)
+	if symbol == nil || e.resolver == nil || e.resolver.Index() == nil || !e.resolver.Index().Library(symbol) {
+		return false
+	}
+	if symbol.Recorded() {
+		return len(symbol.RecordedRelationships(ast.RelChains)) == 0
+	}
+	usage, ok := symbol.Decl.(*ast.Usage)
+	if !ok {
+		return false
+	}
+	for _, relationship := range usage.Relationships {
+		if relationship != nil && relationship.Kind == ast.RelChains {
+			return false
+		}
+	}
+	return true
+}
+
+// structureIncludedUseCases derives UseCaseDefinition::includedUseCase and
+// UseCaseUsage::includedUseCase (SysML 8.3.25.3, 8.3.25.4): the
 // useCaseIncluded of each owned IncludeUseCaseUsage — the use case it references, else itself.
 func (e *Evaluator) structureIncludedUseCases(element Element, class string) (Value, bool, bool) {
 	unsupported := func(category ReasonCategory, detail string) (Value, bool, bool) {
@@ -7334,31 +8305,9 @@ func (e *Evaluator) structureIncludedUseCases(element Element, class string) (Va
 }
 
 func (e *Evaluator) structureActionArgument(element Element, property string, oneBasedIndex int) (Value, bool, bool) {
-	parameters, handled, ok := e.structureOwnedFilter(element, "ParameterMembership", true)
-	if !handled || !ok {
+	arguments, ok := e.structureInputParameters(element)
+	if !ok {
 		return Value{}, true, false
-	}
-	var arguments []Element
-	for _, parameter := range parameters.Values {
-		if parameter.Kind != MembershipValue {
-			return Value{}, true, false
-		}
-		members, ok := e.structureMembershipMembers(MembershipElement(parameter.Membership))
-		if !ok {
-			return Value{}, true, false
-		}
-		for _, member := range members {
-			if member.IsMembership {
-				continue
-			}
-			isFeature, known := e.isMetaclass(member, "Feature")
-			if !known {
-				return Value{}, true, false
-			}
-			if isFeature {
-				arguments = append(arguments, member)
-			}
-		}
 	}
 	if oneBasedIndex > len(arguments) {
 		return nullValue(), true, true
@@ -7388,6 +8337,59 @@ func (e *Evaluator) structureActionArgument(element Element, property string, on
 		return Value{}, true, false
 	}
 	return structurePropertyCardinality(expressions, true)
+}
+
+// structureInputParameters are the features the element's owned ParameterMemberships state, in
+// order (SysML 8.3.17.4 ActionUsage::inputParameters).
+func (e *Evaluator) structureInputParameters(element Element) ([]Element, bool) {
+	parameters, handled, ok := e.structureOwnedFilter(element, "ParameterMembership", true)
+	if !handled || !ok {
+		return nil, false
+	}
+	var features []Element
+	for _, parameter := range parameters.Values {
+		if parameter.Kind != MembershipValue {
+			return nil, false
+		}
+		members, ok := e.structureMembershipMembers(MembershipElement(parameter.Membership))
+		if !ok {
+			return nil, false
+		}
+		for _, member := range members {
+			if member.IsMembership {
+				continue
+			}
+			isFeature, known := e.isMetaclass(member, "Feature")
+			if !known {
+				return nil, false
+			}
+			if isFeature {
+				features = append(features, member)
+			}
+		}
+	}
+	return features, true
+}
+
+// structureInputParameterOfKind derives the properties the document states as the i-th input
+// parameter when it is of the metaclass, else null (SysML 8.3.17.10, 8.3.17.12, 8.3.17.19).
+func (e *Evaluator) structureInputParameterOfKind(element Element, oneBasedIndex int, metaclass string) (Value, bool, bool) {
+	parameters, ok := e.structureInputParameters(element)
+	if !ok {
+		return Value{}, true, false
+	}
+	if oneBasedIndex > len(parameters) {
+		return nullValue(), true, true
+	}
+	parameter := parameters[oneBasedIndex-1]
+	matches, known := e.isMetaclass(parameter, metaclass)
+	if !known {
+		return Value{}, true, false
+	}
+	if !matches {
+		return nullValue(), true, true
+	}
+	return elementValue(parameter), true, true
 }
 
 func (e *Evaluator) structureBehaviorParameters(element Element) (Value, bool, bool) {
@@ -7664,10 +8666,22 @@ func (e *Evaluator) structureMetadataAccessReferencedElement(element Element) (V
 	return nullValue(), true, true
 }
 
+// structureConnectorRelatedFeatures derives Connector::relatedFeature: the features the ends reference, in end order,
+// short of an end whose reference names nothing (KerML 8.3.4.5.3).
 func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, bool, bool) {
-	unsupported := func(reason Reason) (Value, bool, bool) {
+	byEnd, handled, ok := e.structureConnectorEndReferences(element)
+	if !handled || !ok {
+		return Value{}, handled, ok
+	}
+	return sequence(slices.Concat(byEnd...)...), true, true
+}
+
+// structureConnectorEndReferences is the features each end of the connector references, in end order: none for an end
+// whose reference names nothing, so the ends after it keep their position. An end written with no reference has no entry.
+func (e *Evaluator) structureConnectorEndReferences(element Element) ([][]Value, bool, bool) {
+	unsupported := func(reason Reason) ([][]Value, bool, bool) {
 		e.recordUnsupportedReason(element, "Connector", "relatedFeature", reason)
-		return Value{}, true, false
+		return nil, true, false
 	}
 	ends, handled, ok := e.structureOwnedEndFeatures(element)
 	if !handled || !ok {
@@ -7682,7 +8696,7 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 			Detail:   "Connector::relatedFeature has no owned end features",
 		})
 	}
-	var features []Value
+	var byEnd [][]Value
 	for _, end := range ends.Values {
 		if end.Kind != ElementValue {
 			return unsupported(Reason{
@@ -7698,46 +8712,76 @@ func (e *Evaluator) structureConnectorRelatedFeatures(element Element) (Value, b
 			})
 		}
 		if len(references.Values) == 0 {
-			if implied, found := e.structureImpliedEndReference(end.Element); found {
-				features = append(features, implied)
+			implied, found := e.structureImpliedEndReference(end.Element)
+			minted, unresolved, _ := e.structureMintedSuccessionEnd(end.Element)
+			switch {
+			case found:
+				byEnd = append(byEnd, []Value{implied})
+			case unresolved:
+				// A name resolving to nothing holds its position: the end after it stays the target.
+				byEnd = append(byEnd, nil)
+			case minted:
+				return unsupported(unrepresentedConnectorEnd())
 			}
 			continue
 		}
-		for _, reference := range references.Values {
-			if reference.Kind != ElementValue {
-				return unsupported(Reason{
-					Category: ReasonUnrepresentedElement,
-					Detail:   "Connector::relatedFeature ReferenceSubsetting is not represented as an Element",
-				})
-			}
-			targets, ok := e.relationshipEndpoints(reference.Element, "referencedFeature")
-			if !ok {
-				if e.hasUnresolvedRelatedElement(reference.Element, "referencedFeature") {
-					return unsupported(Reason{
-						Category: ReasonUnresolvedReference,
-						Detail:   "Connector::relatedFeature ReferenceSubsetting target is unresolved",
-					})
-				}
-				return unsupported(Reason{
-					Category: ReasonUnrepresentedEndpoint,
-					Detail:   "Connector::relatedFeature ReferenceSubsetting target is unavailable",
-				})
-			}
-			filtered, ok := e.structureFilterValues(targets, "Feature")
-			if !ok {
-				return unsupported(Reason{
-					Category: ReasonUnrepresentedElement,
-					Detail:   "Connector::relatedFeature target metaclass is unavailable",
-				})
-			}
-			features = append(features, filtered...)
+		referenced, failure := e.structureEndReferenced(end.Element, references.Values)
+		if failure != nil {
+			return unsupported(*failure)
 		}
+		byEnd = append(byEnd, referenced)
 	}
-	return sequence(features...), true, true
+	return byEnd, true, true
 }
 
-// structureImpliedEndReference is the feature a succession's minted end references without owning the
-// subsetting: the occurrence before a `then x;` or a transition's source (EndReferencedFeature), as written.
+// unrepresentedConnectorEnd is why a connector is unanswered when an end is attached to a
+// member no element stands for: the end references a feature, not nothing.
+func unrepresentedConnectorEnd() Reason {
+	return Reason{
+		Category: ReasonUnrepresentedEndpoint,
+		Detail:   "Connector::relatedFeature end references a member no element stands for",
+	}
+}
+
+// structureEndReferenced lists the features the ReferenceSubsetting relationships of a
+// connector's end name; failure is why they are unavailable.
+func (e *Evaluator) structureEndReferenced(end Element, references []Value) (referenced []Value, failure *Reason) {
+	for _, reference := range references {
+		if reference.Kind != ElementValue {
+			return nil, &Reason{
+				Category: ReasonUnrepresentedElement,
+				Detail:   "Connector::relatedFeature ReferenceSubsetting is not represented as an Element",
+			}
+		}
+		// An end whose reference names nothing relates nothing; the other ends still do.
+		if e.hasUnresolvedRelatedElement(reference.Element, "referencedFeature") {
+			if _, _, unrepresented := e.structureMintedSuccessionEnd(end); unrepresented {
+				reason := unrepresentedConnectorEnd()
+				return nil, &reason
+			}
+			continue
+		}
+		targets, ok := e.relationshipEndpoints(reference.Element, "referencedFeature")
+		if !ok {
+			return nil, &Reason{
+				Category: ReasonUnrepresentedEndpoint,
+				Detail:   "Connector::relatedFeature ReferenceSubsetting target is unavailable",
+			}
+		}
+		filtered, ok := e.structureFilterValues(targets, "Feature")
+		if !ok {
+			return nil, &Reason{
+				Category: ReasonUnrepresentedElement,
+				Detail:   "Connector::relatedFeature target metaclass is unavailable",
+			}
+		}
+		referenced = append(referenced, filtered...)
+	}
+	return referenced, nil
+}
+
+// structureImpliedEndReference is the feature a succession's minted end references without owning the subsetting
+// (EndReferencedFeature).
 func (e *Evaluator) structureImpliedEndReference(end Element) (Value, bool) {
 	sym, ok := e.structureSymbolOf(end)
 	if !ok || e.model == nil {
@@ -7757,12 +8801,27 @@ func (e *Evaluator) structureImpliedEndReference(end Element) (Value, bool) {
 	return Value{Kind: ElementValue, Element: structure.ElementFor(target), Success: true}, true
 }
 
+// structureMintedSuccessionEnd reports an end a succession mints for itself: whether it is written as a name that
+// resolves to nothing, or attached to a member no element stands for.
+func (e *Evaluator) structureMintedSuccessionEnd(end Element) (minted, unresolved, unrepresented bool) {
+	sym, ok := e.structureSymbolOf(end)
+	if !ok || e.model == nil {
+		return false, false, false
+	}
+	if _, minted = symbols.ImpliedSuccessionEndIndex(sym); !minted {
+		return false, false, false
+	}
+	return true, e.model.SuccessionEndUnresolved(sym), e.model.SuccessionEndUnrepresented(sym)
+}
+
+// structureConnectorEndpoint derives sourceFeature as the feature the first end references and targetFeature as those
+// the later ends do: an end referencing nothing leaves its own position unanswered and the others where they are.
 func (e *Evaluator) structureConnectorEndpoint(element Element, endpoint string) (Value, bool, bool) {
 	property := "targetFeature"
 	if endpoint == "source" {
 		property = "sourceFeature"
 	}
-	features, handled, ok := e.structureConnectorRelatedFeatures(element)
+	byEnd, handled, ok := e.structureConnectorEndReferences(element)
 	if !handled || !ok {
 		e.recordUnsupportedReason(element, "Connector", property, Reason{
 			Category: ReasonUnresolvedReference,
@@ -7771,19 +8830,19 @@ func (e *Evaluator) structureConnectorEndpoint(element Element, endpoint string)
 		return Value{}, true, false
 	}
 	if endpoint == "source" {
-		if len(features.Values) == 0 {
+		if len(byEnd) == 0 || len(byEnd[0]) == 0 {
 			return nullValue(), true, true
 		}
-		return features.Values[0], true, true
+		return byEnd[0][0], true, true
 	}
-	if len(features.Values) < 2 {
+	if len(byEnd) < 2 {
 		return sequence(), true, true
 	}
 	// A connector's target is a unique list where relatedFeature keeps repeats (KerML 8.3.2.1):
 	// `connect (a, b, b)` targets b once, as the semantic model and the pilot answer.
-	seen := make(map[Element]bool, len(features.Values)-1)
-	targets := make([]Value, 0, len(features.Values)-1)
-	for _, value := range features.Values[1:] {
+	seen := make(map[Element]bool)
+	targets := []Value{}
+	for _, value := range slices.Concat(byEnd[1:]...) {
 		if seen[value.Element] {
 			continue
 		}
@@ -8486,6 +9545,11 @@ func (e *Evaluator) structureInvocationArguments(element Element) (Value, bool, 
 		}
 	}
 	if len(actualFeatures) > len(formalInputs) {
+		// The structure states an n-ary operator (a sequence `a, b, c`) as one expression over
+		// the binary library function, so its arguments are its input values in order.
+		if _, stated := e.statedOperator(element); stated && !constructor {
+			return e.structureInputValues(element)
+		}
 		return Value{}, true, false
 	}
 
@@ -8916,11 +9980,46 @@ func (seen *seenValues) repeatsMembership(membership Membership) bool {
 	return false
 }
 
+// uniqueScratch is the seen sets of one deduplication: pooled for a list of at most
+// uniqueScratchLimit values, so a pooled map stays cheap to clear, else the list's own.
+type uniqueScratch struct {
+	seen       seenValues
+	identities map[string]bool
+	pooled     bool
+}
+
+const uniqueScratchLimit = 1024
+
+var uniqueScratchPool = sync.Pool{New: func() any { return &uniqueScratch{pooled: true} }}
+
+func borrowUniqueScratch(capacity int) *uniqueScratch {
+	if capacity > uniqueScratchLimit {
+		return &uniqueScratch{seen: seenValues{capacity: capacity}}
+	}
+	scratch := uniqueScratchPool.Get().(*uniqueScratch)
+	scratch.seen.capacity = capacity
+	return scratch
+}
+
+func (scratch *uniqueScratch) release() {
+	if !scratch.pooled {
+		return
+	}
+	clear(scratch.seen.elements)
+	clear(scratch.seen.symbols)
+	clear(scratch.seen.memberships)
+	clear(scratch.seen.membershipSymbols)
+	clear(scratch.identities)
+	uniqueScratchPool.Put(scratch)
+}
+
 func uniqueValueSequence(values []Value) Value {
 	if len(values) <= 1 {
 		return sequence(slicesClone(values)...)
 	}
-	seen := seenValues{capacity: len(values)}
+	scratch := borrowUniqueScratch(len(values))
+	defer scratch.release()
+	seen := &scratch.seen
 	unique := make([]Value, 0, len(values))
 	for _, value := range values {
 		if seen.repeats(value) {
@@ -8956,8 +10055,9 @@ func uniqueOwnedStructureValues(values []Value, structure Structure) []Value {
 // which may be values' own storage: a value is written no later than it is read.
 func appendUniqueStructureValues(unique, values []Value, structure Structure) []Value {
 	identity, _ := structure.(ElementIdentityStructure)
-	seen := seenValues{capacity: len(values)}
-	var identities map[string]bool
+	scratch := borrowUniqueScratch(len(values))
+	defer scratch.release()
+	seen, identities := &scratch.seen, scratch.identities
 	for _, value := range values {
 		if seen.repeats(value) {
 			continue
@@ -8973,6 +10073,7 @@ func appendUniqueStructureValues(unique, values []Value, structure Structure) []
 				}
 				if identities == nil {
 					identities = make(map[string]bool, len(values))
+					scratch.identities = identities
 				}
 				identities[key] = true
 			}

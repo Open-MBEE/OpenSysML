@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mdOwnedViews>
+  <mdElement elementClass='DiagramFrame' xmi:id='_sym_frame'>
+    <elementID xmi:idref='_diag_life'></elementID>
+    <geometry>0, 0, 600, 300</geometry>
+  </mdElement>
+  <mdElement elementClass='State' xmi:id='_sym_run'>
+    <elementID xmi:idref='_run'></elementID>
+    <geometry>60, 120, 100, 40</geometry>
+  </mdElement>
+  <mdElement elementClass='State' xmi:id='_sym_parked'>
+    <elementID xmi:idref='_parked'></elementID>
+    <geometry>340, 40, 200, 200</geometry>
+    <mdOwnedViews>
+      <mdElement elementClass='State' xmi:id='_sym_ready'>
+        <elementID xmi:idref='_ready'></elementID>
+        <geometry>380, 120, 100, 40</geometry>
+      </mdElement>
+    </mdOwnedViews>
+  </mdElement>
+  <mdElement elementClass='Transition' xmi:id='_sym_leave'>
+    <elementID xmi:idref='_leaveRun'></elementID>
+    <linkFirstEndID xmi:idref='_sym_run'></linkFirstEndID>
+    <linkSecondEndID xmi:idref='_sym_ready'></linkSecondEndID>
+    <geometry>160, 140; 380, 140; </geometry>
+  </mdElement>
+</mdOwnedViews>

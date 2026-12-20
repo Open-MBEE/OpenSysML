@@ -40,7 +40,7 @@ func (w *Workspace) standInLocked(name string, doc *Document) {
 	w.standIns[name] = library
 	w.index.MarkLibraryDocument(name, symbols.LibraryDocument{
 		Tier:   w.displaced[library].Tier,
-		Digest: symbols.TextDigest(doc.Content),
+		Digest: symbols.TextDigest(doc.Content), StandIn: true,
 	})
 }
 
@@ -108,7 +108,7 @@ func (e *editIndex) indexed(idx *symbols.Index, sf *source.SourceFile, root *ast
 	e.standIns[name] = library
 	idx.MarkLibraryDocument(name, symbols.LibraryDocument{
 		Tier:   w.library[library].record.Tier,
-		Digest: symbols.TextDigest(sf.Bytes()),
+		Digest: symbols.TextDigest(sf.Bytes()), StandIn: true,
 	})
 }
 

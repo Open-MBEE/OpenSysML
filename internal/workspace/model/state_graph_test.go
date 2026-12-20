@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 )
 
 // TestWorkspaceStateGraphResolvesMetadata: StateGraph lowers through the
@@ -34,7 +35,7 @@ func TestWorkspaceStateGraphResolvesMetadata(t *testing.T) {
 		t.Fatalf("StateGraph: %v", err)
 	}
 	if !hasPseudostate(graph, "pick") {
-		t.Errorf("StateGraph lost the #choice pseudostate: %v", graph.Pseudostates)
+		t.Errorf("StateGraph lost the #choice pseudostate: %v", graph.PseudoIDs())
 	}
 
 	// The resolver-free entry point drops it, which is why Validate goes
@@ -53,8 +54,8 @@ func TestWorkspaceStateGraphResolvesMetadata(t *testing.T) {
 }
 
 func hasPseudostate(g *lower.StateGraph, name string) bool {
-	for _, ps := range g.Pseudostates {
-		if ps.Name == name {
+	for _, id := range g.PseudoIDs() {
+		if site, ok := g.VertexSite(program.PseudoVertex(id)); ok && site.Name == name {
 			return true
 		}
 	}

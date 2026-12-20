@@ -19,6 +19,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/jsonrpc"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts/elementform"
 	fsyntax "github.com/Open-MBEE/OpenSysML/internal/frontend/syntax"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -26,6 +27,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
@@ -44,6 +46,7 @@ type sourceInput struct {
 type cachedDocument struct {
 	root        *ast.RootNamespace
 	source      *source.SourceFile
+	parseDiags  []parser.Diagnostic
 	diagnostics []diag.Diagnostic
 }
 
@@ -53,6 +56,8 @@ type cachedModel struct {
 	library   libs.Source
 	mode      diag.ConformanceMode
 	symbols   *symbolfacts.Context
+	// elementIDs reads the ids the element form writes, from one conversion made on first use.
+	elementIDs *export.ElementIDReader
 }
 
 type cacheEntry struct {
@@ -69,9 +74,9 @@ type Core struct {
 	maxModels    int
 }
 
-// New builds a core server over the frozen standard-library snapshot.
+// New builds a core server over the standard library index the process shares (libs.SharedLibrary).
 func New() (*Core, error) {
-	index, library := libs.FrozenLibrary()
+	index, library := libs.SharedLibrary()
 	return NewWithLibrary(index, library, maxCachedModels)
 }
 
@@ -137,6 +142,10 @@ func (c *Core) Serve(ctx context.Context, r io.Reader, w io.Writer) error {
 }
 
 func (c *Core) parseSources(req *JParseSourcesRequest) ([]byte, error) {
+	if req.Keep != nil {
+		// Answering would keep a model the caller may have asked not to keep.
+		return nil, jsonrpc.Errorf(jsonrpc.CodeUnimplemented, "capability %q is unavailable", "parse_sources_keep")
+	}
 	if len(req.Documents) == 0 {
 		return nil, jsonrpc.Errorf(jsonrpc.CodeInvalidArgument, "documents must name at least one document")
 	}
@@ -263,6 +272,7 @@ func (c *Core) parseModel(inputs []sourceInput, mode diag.ConformanceMode) (stri
 		documents = append(documents, &cachedDocument{
 			root:        root,
 			source:      src,
+			parseDiags:  p.Diagnostics,
 			diagnostics: parser.AsDiagnostics(p.Diagnostics, p.Warnings),
 		})
 	}
@@ -273,10 +283,12 @@ func (c *Core) parseModel(inputs []sourceInput, mode diag.ConformanceMode) (stri
 		for i, input := range inputs {
 			names[i] = input.name
 		}
-		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers()}
+		// The documents' text goes with the batch: a document's prose bodies are
+		// planned from it, and without it every such body is an error.
+		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: sourceText(documents, c.library)}
 		passes.PrepareBatch(index, batch)
 		for i, document := range documents {
-			document.diagnostics, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind,
+			document.diagnostics, _, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind,
 				document.root, document.diagnostics, index, passes.Options{Conformance: mode}, batch)
 			document.diagnostics = passes.WithoutLints(document.diagnostics, nil, nil)
 		}
@@ -354,12 +366,20 @@ func (c *Core) getSymbol(req *JGetSymbolRequest) ([]byte, error) {
 	}
 	matches := lookup(req.SymbolId)
 	if len(matches) == 0 {
+		if req.Lookup == "LOOKUP_KIND_ELEMENT_ID" {
+			if err := sc.UnrecordedID(req.SymbolId); err != nil {
+				return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)})
+			}
+		}
 		return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %s", req.SymbolId)})
 	}
 	opts := symbolfacts.Options{IncludeLibraryMembers: req.IncludeLibraryMembers}
 	if req.MemberOf != "" {
 		owners := sc.LookupID(req.MemberOf)
 		if len(owners) == 0 {
+			if err := sc.UnrecordedID(req.MemberOf); err != nil {
+				return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %v", err)})
+			}
 			return json.Marshal(&JSymbolResponse{Error: fmt.Sprintf("symbol not found: %s", req.MemberOf)})
 		}
 		opts.MemberOf = owners[0]
@@ -376,23 +396,45 @@ func rootSymbol(model *cachedModel, document *cachedDocument) *JSymbolInfo {
 	return symbolInfo(symbolfacts.Root(model.symbolContext(), rootScope))
 }
 
+// sourceText reads the notation of documents and of the library they resolve
+// against.
+func sourceText(documents []*cachedDocument, library libs.Source) source.Lookup {
+	sources := make(map[string]*source.SourceFile, len(documents))
+	for _, document := range documents {
+		if document.source != nil {
+			sources[document.source.Name()] = document.source
+		}
+	}
+	return source.TextOf(sources, libs.Text(library))
+}
+
 func (m *cachedModel) symbolContext() *symbolfacts.Context {
 	if m.symbols != nil {
 		return m.symbols
 	}
 	m.symbols = symbolfacts.NewContext(m.index)
-	sources := make(map[string]*source.SourceFile, len(m.documents))
-	for _, document := range m.documents {
-		if document.source != nil {
-			sources[document.source.Name()] = document.source
-		}
-	}
-	m.symbols.Semantics.SetSourceText(source.TextOf(sources, libs.Text(m.library)))
+	m.symbols.Semantics.SetSourceText(sourceText(m.documents, m.library))
 	m.symbols.Positional = symbolfacts.NewPositional(m.index, m.positionalDocuments)
 	if m.library != nil {
 		m.symbols.Positional.WithLibrary(m.library.Read)
 	}
+	m.symbols.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
+	m.symbols.LibraryName = elementform.LibraryName
 	return m.symbols
+}
+
+// elementIDReader reads the ids the element form writes for this model.
+func (m *cachedModel) elementIDReader() *export.ElementIDReader {
+	if m.elementIDs == nil {
+		documents := make([]export.ElementIDDocument, 0, len(m.documents))
+		for _, document := range m.documents {
+			if document != nil {
+				documents = append(documents, export.ElementIDDocument{File: document.source, Root: document.root, ParseDiags: document.parseDiags})
+			}
+		}
+		m.elementIDs = export.NewElementIDReader(documents)
+	}
+	return m.elementIDs
 }
 
 // positionalDocuments pairs each document of the model with its root scope,
@@ -422,6 +464,14 @@ func modelDiagnostics(model *cachedModel) []*JDiagnostic {
 	return diagnostics
 }
 
+func annotationInfos(annotations []*symbolfacts.Annotation) []*JAnnotationInfo {
+	var out []*JAnnotationInfo
+	for _, a := range annotations {
+		out = append(out, &JAnnotationInfo{Id: a.Id, Body: a.Body, Locale: a.Locale, Language: a.Language})
+	}
+	return out
+}
+
 func symbolInfo(info *symbolfacts.Info) *JSymbolInfo {
 	if info == nil {
 		return nil
@@ -435,6 +485,21 @@ func symbolInfo(info *symbolfacts.Info) *JSymbolInfo {
 		WithheldLibraryAttributes: info.WithheldLibraryAttributes,
 		WithheldLibraryMembers:    info.WithheldLibraryMembers,
 		AnnotatingMetadataIds:     info.AnnotatingMetadataIds,
+		ShortName:                 info.ShortName,
+		OwnerId:                   info.OwnerId,
+		Metaclass:                 info.Metaclass,
+		IsIndividual:              info.IsIndividual,
+		IsComposite:               info.IsComposite,
+		IsReference:               info.IsReference,
+		IsEnd:                     info.IsEnd,
+		Documentation:             annotationInfos(info.Documentation),
+		Comments:                  annotationInfos(info.Comments),
+		TextualRepresentations:    annotationInfos(info.TextualRepresentations),
+		AnnotatedElementIds:       info.AnnotatedElementIds,
+		Annotating:                info.Annotating,
+	}
+	if v := info.Value; v != nil {
+		out.Value = &JFeatureValueInfo{IsDefault: v.IsDefault, IsInitial: v.IsInitial, ExpressionId: v.ExpressionId}
 	}
 	for _, member := range info.Members {
 		out.Members = append(out.Members, &JMemberInfo{

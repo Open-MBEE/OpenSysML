@@ -1,6 +1,7 @@
 package lower
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -53,25 +54,11 @@ func ToActionInterface(actionDecl ast.Node, scope *symbols.Scope) (*ActionGraph,
 	if err != nil {
 		return nil, err
 	}
-	graph := newActionGraph(scope)
+	graph := newFlowDraft(scope)
 	graph.Exprs = NewExprTable(nil)
 	graph.Attributes = lowerAttributes(members, scope)
 	graph.Parameters = lowerParameters(members, scope)
-	graph.assignIDs()
-	return graph, nil
-}
-
-func newActionGraph(scope *symbols.Scope) *ActionGraph {
-	return &ActionGraph{
-		Scope:          scope,
-		Nodes:          make([]ast.Node, 0),
-		Edges:          make(map[ast.Node][]ActionEdge),
-		Multiplicities: make(map[ast.Node]*ast.Multiplicity),
-		DataFlows:      make(map[ast.Node][]ObjectFlow),
-		Bodies:         make(map[ast.Node][]Statement),
-		Accepts:        make(map[ast.Node]Accept),
-		Finals:         make([]ast.Node, 0),
-	}
+	return graph.seal(), nil
 }
 
 // actionMembers is the body an action's declaration states.
@@ -81,22 +68,34 @@ func actionMembers(actionDecl ast.Node) ([]ast.Node, error) {
 		return n.Members, nil
 	case *ast.Definition:
 		return n.Members, nil
-	default:
-		return nil, fmt.Errorf("action must be Usage or Definition, got %T", actionDecl)
 	}
+	return nil, errPartOfOwner(actionDecl)
 }
 
-func collectActionNodes(members []ast.Node, scope *symbols.Scope, resolver *resolve.Resolver) (*ActionGraph, error) {
+// errPartOfOwner says in words that decl, no usage or definition, has no graph but its owner's.
+func errPartOfOwner(decl ast.Node) error {
+	switch decl.(type) {
+	case *ast.TransitionMember:
+		return errors.New("a transition is an edge of its owner's graph")
+	case *ast.SubstateMember:
+		return errors.New("a state declared without a body is a vertex of its owner's graph")
+	case *ast.ForkNode, *ast.JoinNode, *ast.MergeNode, *ast.DecisionNode:
+		return errors.New("a control node is a node of its owner's graph")
+	}
+	return errors.New("it is lowered as part of its owner's graph")
+}
+
+func collectActionNodes(members []ast.Node, scope *symbols.Scope, resolver *resolve.Resolver) (*flowDraft, error) {
 	return collectActionNodesWithAncestors(members, scope, resolver, nil, nil)
 }
 
 func collectActionNodesWithAncestors(
 	members []ast.Node, scope *symbols.Scope, resolver *resolve.Resolver, exprs *ExprTable, ancestors []ast.Node,
-) (*ActionGraph, error) {
+) (*flowDraft, error) {
 	if exprs == nil {
 		exprs = NewExprTable(resolver)
 	}
-	graph := newActionGraph(scope)
+	graph := newFlowDraft(scope)
 	graph.resolver, graph.Exprs = resolver, exprs
 	graph.lowering = actionLoweringAncestors(scope, ancestors)
 	asserted := orderedAssertions(members)
@@ -162,7 +161,7 @@ func collectActionNodesWithAncestors(
 	return graph, nil
 }
 
-func collectInheritedActionNodes(graph *ActionGraph, members []ast.Node) {
+func collectInheritedActionNodes(graph *flowDraft, members []ast.Node) {
 	for _, member := range members {
 		switch n := unwrapMembership(member).(type) {
 		case *ast.InitialNode:
@@ -190,27 +189,33 @@ func collectInheritedActionNodes(graph *ActionGraph, members []ast.Node) {
 			}
 			ensureInheritedActionNode(graph, n.Target)
 		case *ast.Usage:
-			switch {
-			case n.Kind == ast.UsageFlow && n.FlowEnds != nil:
-				for _, end := range []ast.Node{n.FlowEnds.From, n.FlowEnds.To} {
-					segments := endSegments(end)
-					if len(segments) == 0 {
-						continue
-					}
-					nodeName := &ast.QualifiedName{}
-					nodeName.NodeSpan = end.Span()
-					nodeName.SetSingleton(ast.NameSegment{Text: segments[0], Span: end.Span()})
-					ensureInheritedActionNode(graph, nodeName)
-				}
-			case n.Kind == ast.UsageSuccession && len(n.ConnectorEnds) == 2:
-				ensureInheritedActionNode(graph, connectorEndReference(n.ConnectorEnds[0]))
-				ensureInheritedActionNode(graph, connectorEndReference(n.ConnectorEnds[1]))
-			}
+			collectInheritedUsageEndNodes(graph, n)
 		}
 	}
 }
 
-func ensureInheritedActionNode(graph *ActionGraph, ref ast.Node) ast.Node {
+// collectInheritedUsageEndNodes ensures the inherited nodes a flow's or a
+// succession's ends name.
+func collectInheritedUsageEndNodes(graph *flowDraft, n *ast.Usage) {
+	switch {
+	case n.Kind == ast.UsageFlow && n.FlowEnds != nil:
+		for _, end := range []ast.Node{n.FlowEnds.From, n.FlowEnds.To} {
+			segments := endSegments(end)
+			if len(segments) == 0 {
+				continue
+			}
+			nodeName := &ast.QualifiedName{}
+			nodeName.NodeSpan = end.Span()
+			nodeName.SetSingleton(ast.NameSegment{Text: segments[0], Span: end.Span()})
+			ensureInheritedActionNode(graph, nodeName)
+		}
+	case n.Kind == ast.UsageSuccession && len(n.ConnectorEnds) == 2:
+		ensureInheritedActionNode(graph, connectorEndReference(n.ConnectorEnds[0]))
+		ensureInheritedActionNode(graph, connectorEndReference(n.ConnectorEnds[1]))
+	}
+}
+
+func ensureInheritedActionNode(graph *flowDraft, ref ast.Node) ast.Node {
 	qn := actionEndpointQualifiedName(ref)
 	if qn == nil || len(qn.Parts) == 0 {
 		return nil
@@ -226,7 +231,7 @@ func ensureInheritedActionNode(graph *ActionGraph, ref ast.Node) ast.Node {
 	return ensureDeclaredActionNode(graph, decl, declaringScope)
 }
 
-func ensureDeclaredActionNode(graph *ActionGraph, decl ast.Node, declaringScope *symbols.Scope) ast.Node {
+func ensureDeclaredActionNode(graph *flowDraft, decl ast.Node, declaringScope *symbols.Scope) ast.Node {
 	if decl == nil {
 		return nil
 	}

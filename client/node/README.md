@@ -217,7 +217,9 @@ The adapter uses JSON encoding; requesting protobuf encoding is refused.
 The module answers `RenderView` as the service's protojson `RenderViewResponse` and
 advertises `render_view`, so `connection.renderView()` returns the same `RenderedView`
 over either (`renderView(name, { compartments: "most" })` folds a tree's owned members into
-compartment rows, each a node whose `compartment` names the compartment of its `parent`); `renderedViewFromJson()` decodes such a response saved as JSON (a snapshot a
+compartment rows, each a node whose `compartment` names the compartment of its `parent`, and
+`{ roles: "shared" }` draws the actors, and the subjects, with the same name and type in several
+cases as one node); `renderedViewFromJson()` decodes such a response saved as JSON (a snapshot a
 page paints before its module has loaded). A traced `ExecuteState` answers the service's
 `DocumentEvent` records and the module advertises `state_trace`, so
 `connection.executeState(…, { trace: true })` returns the same typed trace over either.
@@ -269,6 +271,12 @@ later worker calls queue behind work that outlived its deadline. Inline calls
 run synchronously and cannot be interrupted while they block the JavaScript
 thread.
 
+A worker holds at most 1024 unanswered calls: one more is refused with
+`ResourceExhausted` until an answer or a cancellation frees a place, and the
+refusal costs the same however many calls were made at once. An inline
+start that has not finished within 60 seconds fails with an `OpenSysMLError`
+and lets the next start take its turn.
+
 In a browser, omit `worker` to run inline, or provide a module worker serving the
 package's `browser/wasm-worker` entry point:
 
@@ -304,7 +312,9 @@ https://cdn.jsdelivr.net/npm/@openmbee/opensysml-wasm@<version>/wasm_exec.js
 ```
 
 The same package carries `sysml-prod.wasm.gz`, the gzip-compressed browser build of the
-`sysml` REPL for pages that run the REPL itself; `connectWasm()` does not use it.
+`sysml` REPL for pages that run the REPL itself; `connectWasm()` does not use it. The
+package also carries `sysml-wasm.wasm.br` and `sysml-prod.wasm.br`, the Brotli forms of
+the two modules, for a server that serves `Content-Encoding: br`.
 
 Browser callers pass those URLs as `wasm` and `wasmExec`; browser package
 resolution is not automatic. The combined module measures about 8.7 MB gzipped
@@ -370,7 +380,9 @@ Every failure is an `OpenSysMLError`. A call the service refused is a
 `"INVALID_ARGUMENT"`, …), and the statuses worth catching by themselves have a
 subclass: `ModelNotFoundError` (the service no longer holds that hash),
 `ModelFileNotFoundError`, `InvalidRequestError`, `AuthenticationError` (the
-service refused the call's bearer token), `ServiceTimeoutError`,
+service refused the call's bearer token), `ServiceTimeoutError` (and its
+subclass `ServiceCancelledError`, for a call that was cancelled rather than out
+of time),
 `ServiceUnavailableError` (the service was unreachable or died before
 answering), `UnsupportedOperationError`. A name the model has not got is a
 `SymbolNotFoundError`, which carries the `symbolName` it looked for and the

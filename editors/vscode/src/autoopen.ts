@@ -153,3 +153,18 @@ export class Lifecycle {
     return byUser;
   }
 }
+
+/**
+ * Shown tells a panel coming back from hidden, whose webview was torn down, from one that
+ * only gained or lost focus: a click into a panel beside the editor leaves its drawing as it is.
+ */
+export class Shown {
+  constructor(private visible: boolean) {}
+
+  /** cameBack records the panel's visibility and reports whether it was hidden until now. */
+  cameBack(visible: boolean): boolean {
+    const back = visible && !this.visible;
+    this.visible = visible;
+    return back;
+  }
+}

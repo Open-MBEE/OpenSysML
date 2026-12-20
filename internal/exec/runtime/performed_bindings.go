@@ -12,7 +12,7 @@ import (
 // theReport;`), which hold at those pins as the performance runs. A failing end
 // is left to the model-level read of the pin, which reports it there.
 func (ctx *Context) performedPinBindings(performed *symbols.Symbol, graph *lower.ActionGraph, self *Instance) []throughBinding {
-	if performed == nil || graph == nil || self == nil || len(graph.Nodes) == 0 {
+	if performed == nil || graph == nil || self == nil || len(graph.NodeIDs()) == 0 {
 		return nil
 	}
 	var through []throughBinding

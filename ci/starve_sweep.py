@@ -55,7 +55,8 @@ class Sweeper:
     def queue_state(self):
         """(waiting, starved, failing): a merge-group job is queued or waiting; such a job's run was created longer than
         the grace period ago (a job's own created_at is not used: downstream jobs are created late); the merge-group runs
-        with a job concluded "failure". A failing run's waiting jobs count for neither."""
+        with a job concluded "failure" in one of its steps. A failing run's waiting jobs count for neither. A job that
+        failed with no step concluded (its runner was lost) is not such a job: pr.yml runs that shard again."""
         waiting = starved = False
         failing = []
         now = datetime.datetime.now(datetime.timezone.utc)
@@ -64,19 +65,24 @@ class Sweeper:
             created = r.get("created_at")
             old = bool(created) and (now - datetime.datetime.fromisoformat(created.replace("Z", "+00:00"))).total_seconds() \
                 >= self.cfg["starve_grace_seconds"]
-            bad = [j for j in jobs if j.get("conclusion") == "failure"]
+            bad = [j for j in jobs if j.get("conclusion") == "failure"
+                   and any(st.get("conclusion") not in (None, "success", "skipped") for st in j.get("steps") or [])]
             if bad:
                 failing.append((r, bad[0].get("name")))
                 continue
-            waiting = waiting or r["status"] == "queued"
+            own = self.cfg["own_runner_label_prefix"]
+            held = [j for j in jobs if j["status"] in WAITING]
+            shared = [j for j in held if not (own and any(label.startswith(own) for label in j.get("labels") or []))]
+            # A queued run counts unless every job it has waiting is for the project's own runners.
+            waiting = waiting or (r["status"] == "queued" and (bool(shared) or not held))
             # A run with no jobs at all has nothing waiting for a runner, so it is never starved.
-            if any(j["status"] in WAITING for j in jobs):
+            if shared:
                 waiting = True
                 starved = starved or old
         return waiting, starved, failing
 
     def cancel_failing_group(self, r, job):
-        """The one exception to "a merge-group run is never cancelled": one of its jobs concluded "failure", so the group
+        """The one exception to "a merge-group run is never cancelled": one of its jobs failed a step, so the group
         cannot merge and its remaining jobs only hold runners. The merge queue re-builds it; it is not queued for re-run."""
         done = self.gh(["run", "cancel", str(r["id"]), "-R", self.cfg.repo], ok_fail=True) is not None
         self.log(f"merge-group run {r['id']}: job {job!r} concluded failure; {'cancelled' if done else 'not cancelled'}")

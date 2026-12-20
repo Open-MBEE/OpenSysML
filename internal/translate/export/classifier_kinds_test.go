@@ -49,7 +49,7 @@ func TestKerMLClassifierSpecializesIsOneSubclassification(t *testing.T) {
 			text := "package P {\n\t" + tc.keyword + " A;\n\t" + tc.keyword + " X specializes A;\n}\n"
 			sf, _, doc := readerIndex(t, "k.kerml", text)
 			docs := []ModelDocument{{File: sf, Root: doc.Root}}
-			graph, _, encoders, err := modelToRDF(docs, IDQualifiedName)
+			graph, _, encoders, err := modelToRDF(docs, IDQualifiedName, false)
 			if err != nil {
 				t.Fatalf("modelToRDF: %v", err)
 			}

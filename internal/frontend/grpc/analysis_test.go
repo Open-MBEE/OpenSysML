@@ -79,6 +79,7 @@ func realOutput(t *testing.T, resp *pb.RunAnalysisResponse, name string) float64
 // in the model runs with no request subject, reporting its outputs and the
 // verdict of its objective.
 func TestRunAnalysisUsageBindsItsOwnSubject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, analysisModelSource, "analysis-usage")
 
@@ -110,6 +111,7 @@ func TestRunAnalysisUsageBindsItsOwnSubject(t *testing.T) {
 // TestRunAnalysisWithoutObjectiveReportsOutputsAlone verifies a case stating no
 // objective answers with its outputs and no verdict.
 func TestRunAnalysisWithoutObjectiveReportsOutputsAlone(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, analysisModelSource, "analysis-plain")
 
@@ -129,6 +131,7 @@ func TestRunAnalysisWithoutObjectiveReportsOutputsAlone(t *testing.T) {
 // that a violated objective names its condition, and that the subject's graph
 // is reported with the verdict.
 func TestRunAnalysisOnSubject(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, analysisModelSource, "analysis-subject")
 
@@ -164,6 +167,7 @@ func TestRunAnalysisOnSubject(t *testing.T) {
 // TestRunAnalysisArgumentsBindInputs verifies positional and named arguments
 // bind the case's inputs, the subject excluded from the positional ones.
 func TestRunAnalysisArgumentsBindInputs(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, analysisModelSource, "analysis-args")
 
@@ -201,6 +205,7 @@ func TestRunAnalysisArgumentsBindInputs(t *testing.T) {
 // TestRunAnalysisUndecidedObjective verifies an objective that cannot be
 // evaluated is reported as an error on its verdict, not as a failed run.
 func TestRunAnalysisUndecidedObjective(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, analysisModelSource, "analysis-undecided")
 
@@ -227,6 +232,7 @@ func TestRunAnalysisUndecidedObjective(t *testing.T) {
 // an unknown symbol are evaluation failures, another kind of element is a
 // wrong request.
 func TestRunAnalysisFailures(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, analysisModelSource, "analysis-failures")
 
@@ -266,6 +272,7 @@ func TestRunAnalysisFailures(t *testing.T) {
 // object the path reaches in an object of the declaration built for the call, so
 // what the assembly binds on it is in force — on one run and on every explored run.
 func TestRunAnalysisOnANestedSubject(t *testing.T) {
+	t.Parallel()
 	const source = `package Fleet {
 	private import ScalarValues::*;
 	part def Ship { attribute cost : Real default = 5.0; }
@@ -318,6 +325,7 @@ func TestRunAnalysisOnANestedSubject(t *testing.T) {
 // TestRunAnalysisUnknownModel verifies an evicted or unknown model fails the
 // call the way every other model-scoped RPC does.
 func TestRunAnalysisUnknownModel(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	_, err := srv.RunAnalysis(context.Background(), &pb.RunAnalysisRequest{ModelHash: "nope", SymbolId: "An::plain"})
 	if err == nil {

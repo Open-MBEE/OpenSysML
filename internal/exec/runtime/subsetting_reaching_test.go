@@ -26,6 +26,7 @@ const subsettingElsewherePrelude = `
 // object is one of the values that feature holds (KerML 1.1 §7.3.4.4): the subsetted feature
 // need only be accessible to it, by nesting or by a feature chain.
 func TestSubsetterDeclaredElsewhereIsHeld(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, model, root, path, want string
 	}{

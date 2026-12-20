@@ -18,6 +18,7 @@ import (
 // it closed as that record; closing a document unchanged on disk demotes it to
 // the record, and opening it hydrates it again.
 func TestDidSaveWritesRecordAndCloseDemotes(t *testing.T) {
+	t.Parallel()
 	cache, err := libs.NewCacheIn(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -99,6 +100,7 @@ func TestDidSaveWritesRecordAndCloseDemotes(t *testing.T) {
 // declaration's documentation as it does over a loaded one: the hover hydrates
 // the recorded document and reads the comment from its tree.
 func TestHoverIntoARecordedDocumentShowsItsDocumentation(t *testing.T) {
+	t.Parallel()
 	cache, err := libs.NewCacheIn(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

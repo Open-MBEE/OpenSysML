@@ -48,6 +48,7 @@ func byID(resp *pb.InstantiateResponse) map[int64]*pb.Instance {
 // TestInstantiate_ReturnsNestedInstances verifies a nested part is reachable
 // through InstantiateResponse.Instances rather than only as a bare id.
 func TestInstantiate_ReturnsNestedInstances(t *testing.T) {
+	t.Parallel()
 	content := `
 package Demo {
   part def Engine {
@@ -93,6 +94,7 @@ package Demo {
 // TestInstantiate_ReturnsExhibitedStateValues verifies that an exhibited
 // performance occurrence carries the values its machine writes.
 func TestInstantiate_ReturnsExhibitedStateValues(t *testing.T) {
+	t.Parallel()
 	content := `
 package Demo {
   state def Counting {
@@ -127,6 +129,7 @@ package Demo {
 // TestInstantiate_ReturnsPerformedActionValues verifies that an action
 // performance occurrence carries the values the performed action writes.
 func TestInstantiate_ReturnsPerformedActionValues(t *testing.T) {
+	t.Parallel()
 	content := `
 package Demo {
   action def Bump {
@@ -166,6 +169,7 @@ package Demo {
 // TestInstantiate_ReturnsDeepNestedInstances verifies the graph is walked
 // recursively, not just one level deep.
 func TestInstantiate_ReturnsDeepNestedInstances(t *testing.T) {
+	t.Parallel()
 	content := `
 package Demo {
   part def Bolt {
@@ -202,6 +206,7 @@ package Demo {
 // TestInstantiate_CollectionOfInstances verifies instances referenced from a
 // collection feature value are also returned.
 func TestInstantiate_CollectionOfInstances(t *testing.T) {
+	t.Parallel()
 	content := `
 package Demo {
   part def Wheel {
@@ -244,6 +249,7 @@ package Demo {
 // with nothing to materialize is reported as an empty feature value rather than as a
 // value the wire format could not represent.
 func TestInstantiate_UnmaterializedScalarFeatureValueHasNoValue(t *testing.T) {
+	t.Parallel()
 	content := `
 package Demo {
   part def Sensor {
@@ -268,6 +274,7 @@ package Demo {
 // TestInstantiate_FeatureValueErrorReported verifies a cyclic derived attribute is
 // reported through FeatureValue.error rather than as a null value.
 func TestInstantiate_FeatureValueErrorReported(t *testing.T) {
+	t.Parallel()
 	content := `
 package Demo {
   part def Cyclic {
@@ -300,6 +307,7 @@ package Demo {
 // its own kind is not expanded forever: reading a composite feature value materializes
 // the object it holds, so the walk must stop at a type already on the path.
 func TestInstantiate_SelfReferentialPartTerminates(t *testing.T) {
+	t.Parallel()
 	content := `
 package Demo {
   part def Node {
@@ -329,6 +337,7 @@ package Demo {
 // TestInstantiate_MutuallyRecursivePartsTerminate verifies the path check also
 // breaks a cycle that spans two definitions.
 func TestInstantiate_MutuallyRecursivePartsTerminate(t *testing.T) {
+	t.Parallel()
 	content := `
 package Demo {
   part def A {
@@ -358,6 +367,7 @@ package Demo {
 // reading a feature materializes the object it holds, so features are read in
 // name order and the same ids arrive in the same order every run.
 func TestInstantiate_GraphIsDeterministic(t *testing.T) {
+	t.Parallel()
 	content := `
 package Demo {
   part def Wheel {}
@@ -391,6 +401,7 @@ package Demo {
 // leaf sums its empty subcomponents to a zero mass, and a stack's `default null`
 // subcomponents are the parts subsetting them.
 func TestInstantiate_RollsUpMassesOverDefaultedSubsettedParts(t *testing.T) {
+	t.Parallel()
 	content := `
 package Demo {
   private import SI::*;

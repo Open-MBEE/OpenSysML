@@ -182,7 +182,7 @@ func unsetFeatureValue(spelled string, count semantics.Range, sym *symbols.Symbo
 func (ec *EvalContext) chainThroughUndetermined(value Value, parts []ast.NameSegment, from string) (Value, error) {
 	u := value.Undetermined()
 	if u == nil || u.feature == nil {
-		return Value{}, fmt.Errorf("cannot chain through non-instance member %s (%v)", from, value.Kind)
+		return Value{}, &memberOfValueError{member: parts[0].Text, from: from, value: value}
 	}
 	cur, count := u.feature, u.unknownCount()
 	for _, part := range parts {
@@ -577,7 +577,13 @@ func certainlyEmpty(val Value) bool {
 // value a member binds on any object — reading an object only the model stands
 // behind. A running behavior reads what its objects hold.
 func (ec *EvalContext) modelReads(inst *Instance) bool {
-	return !ec.inBehaviorBody && !ec.hasPerformanceFrame() && ec.ctx.readThrough(rootObject(inst))
+	return ec.readsModel() && ec.ctx.readThrough(rootObject(inst))
+}
+
+// readsModel reports an evaluation that is no performance: an expression outside a
+// behavior body, or the body of a calc such an expression invokes.
+func (ec *EvalContext) readsModel() bool {
+	return (!ec.inBehaviorBody || ec.modelRead) && !ec.hasPerformanceFrame()
 }
 
 // memberFeatureValue reads the named feature value of inst: through the model,
@@ -626,6 +632,9 @@ func (ec *EvalContext) openFeatureRead(inst *Instance, fv *FeatureValue, open *o
 	if lower := feature.Multiplicity.Lower; !fv.Written && fv.HeldValue().Kind == ValInvalid &&
 		lower.Known && !lower.Infinite && lower.Value > 0 {
 		return unsetFeatureValue(spelled, feature.Multiplicity, feature.Symbol), true
+	}
+	if unset, ok := ec.ctx.boundToUnset(inst, fv); ok {
+		return unset, true
 	}
 	if !fv.Assumed && (fv.Materialized || fv.HeldValue().Kind != ValInvalid) {
 		return Value{}, false
@@ -712,4 +721,25 @@ func (ctx *Context) unboundParameter(fv *FeatureValue) bool {
 // model leaves open.
 func openCountReason(feature string, count semantics.Range) string {
 	return fmt.Sprintf("%s has multiplicity %s, which fixes no count", feature, count.Text())
+}
+
+// boundToUnset is the model-level value of a feature holding nothing that a binding identifies whole with a
+// required feature nothing gives a value to: that one's, as a feature stating it reads.
+func (ctx *Context) boundToUnset(inst *Instance, fv *FeatureValue) (Value, bool) {
+	if fv.Feature == nil || fv.Written || fv.Feature.statesValue() {
+		return Value{}, false
+	}
+	for _, bound := range ctx.boundSiblings(inst, fv.Feature.Name) {
+		other := inst.FeatureValues[bound]
+		if other == nil || other.Feature == nil || other.Feature.Symbol == nil || other.Written || other.Feature.statesValue() ||
+			other.HeldValue().Kind != ValInvalid || fewestOf(other.Feature.Multiplicity) == 0 ||
+			ctx.CompositeTypeOf(other.Feature) != nil || ctx.holdsData(other.Feature) {
+			continue
+		}
+		if held := fv.HeldValue(); elementCount(&held) != 0 {
+			break
+		}
+		return unsetFeatureValue(bound, other.Feature.Multiplicity, other.Feature.Symbol), true
+	}
+	return Value{}, false
 }

@@ -145,6 +145,10 @@ type Model struct {
 
 	// behaving memoizes runsBehaviors per type; the model is fixed for the Model's life.
 	behaving map[*symbols.Symbol]bool
+	// alone memoizes, per feature name, the one-name slice boundConnectorsOf answers with; callers read it.
+	alone map[string][]string
+	// dataTypes memoizes, per type, whether holdsData finds it a data type.
+	dataTypes map[*symbols.Symbol]bool
 	// behavingFeatures memoizes behavingParts and redefGroups redefinitionGroups, per type.
 	behavingFeatures map[*symbols.Symbol][]int
 	redefGroups      map[*symbols.Symbol][][]string
@@ -177,6 +181,11 @@ type Model struct {
 	// objectConns memoizes the connections declared by each type an object is
 	// of, which a behavior that object performs routes over.
 	objectConns map[*symbols.Symbol][]lower.Connection
+
+	// namespaceConns memoizes the connections the packages and namespaces declare at
+	// their own level, which a behavior of an object a usage of one stands for routes over.
+	namespaceConns      []lower.Connection
+	namespaceConnsBuilt bool
 
 	// bindingIR memoizes binding connectors declared by each materialized
 	// object type, including bindings inherited from its supertypes.
@@ -233,6 +242,16 @@ type Model struct {
 	// parse reads the notation text a run receives as text: a witness file's input
 	// values and the units a tool answers in; installed by SetExpressionParser.
 	parse ExpressionParser
+}
+
+// aloneNamed is the shared one-name slice holding name.
+func (m *Model) aloneNamed(name string) []string {
+	alone, ok := m.alone[name]
+	if !ok {
+		alone = []string{name}
+		m.alone[name] = alone
+	}
+	return alone
 }
 
 // ExpressionParser reads text, from origin, as exactly one expression written in scope, lowered;
@@ -305,6 +324,8 @@ func NewModel(sem *semantics.Model, resolver *resolve.Resolver) *Model {
 		invocationTargets:   make(map[*lower.ExprEntry]map[invocationKey]*invocationTarget),
 		lowered:             make(map[loweredKey]*lower.ExprEntry),
 		behaving:            make(map[*symbols.Symbol]bool),
+		dataTypes:           make(map[*symbols.Symbol]bool),
+		alone:               make(map[string][]string),
 		behavingFeatures:    make(map[*symbols.Symbol][]int),
 		redefGroups:         make(map[*symbols.Symbol][][]string),
 		slots:               make(map[featureOfType]string),
@@ -514,7 +535,7 @@ func (m *Model) statementOrder(graph *lower.ActionGraph, scope *symbols.Scope, n
 	}
 	var order *lower.StatementOrder
 	if graph != nil {
-		order = graph.StatementOrders[node]
+		order = graph.StatementOrderOf(nodeID(graph, node))
 	}
 	if order == nil {
 		if graph == nil && scope != nil {

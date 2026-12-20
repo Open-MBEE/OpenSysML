@@ -25,6 +25,8 @@ export interface RenderSpan {
 
 export interface RenderPort {
   id: string;
+  /** The declared feature's EffectiveID, the id a written form's `{id}` anchor carries. */
+  elementId: string;
   name: string;
   type: string;
   direction: string;
@@ -41,6 +43,8 @@ export interface RenderGeometry {
   collapsed: boolean;
   /** The layout only folds or hides the node: x and y carry no position. */
   unplaced: boolean;
+  /** The node's Layout hides its keyword line: its name heads its box. */
+  keywordHidden: boolean;
 }
 
 export interface RenderStyle {
@@ -51,6 +55,8 @@ export interface RenderStyle {
   fontSize: number;
   bold: boolean;
   italic: boolean;
+  /** The thickness of the outline, or of an edge's line, in points; 0 when unstated. */
+  lineWidth: number;
 }
 
 export interface RenderPoint {
@@ -60,6 +66,8 @@ export interface RenderPoint {
 
 export interface RenderNode {
   id: string;
+  /** The declared element's EffectiveID, the id a written form's `{id}` anchor carries; empty for one drawn from no identified element. */
+  elementId: string;
   kind: string;
   name: string;
   nameSynthesized: boolean;
@@ -73,6 +81,8 @@ export interface RenderNode {
   inherited: boolean;
   /** The state's substates run in parallel; the notation writes «parallel» under the name. */
   parallel: boolean;
+  /** The notation outline derived from the node's metaclass; empty when the server withholds it. */
+  shape: string;
   parent: string;
   /** The compartment of the parent this node is a row of ("attributes", "parts", ...); empty for a box. */
   compartment: string;
@@ -83,6 +93,8 @@ export interface RenderNode {
 }
 
 export interface RenderEdge {
+  /** The connection's EffectiveID, the id a written form's `{id}` anchor carries. */
+  elementId: string;
   from: string;
   to: string;
   fromPort: string;
@@ -169,6 +181,7 @@ function geometryOf(geometry: PbRenderGeometry | undefined): RenderGeometry | un
         hasSize: geometry.hasSize,
         collapsed: geometry.collapsed,
         unplaced: geometry.unplaced,
+        keywordHidden: geometry.keywordHidden,
       };
 }
 
@@ -183,11 +196,12 @@ function styleOf(style: PbRenderStyle | undefined): RenderStyle | undefined {
         fontSize: style.fontSize,
         bold: style.bold,
         italic: style.italic,
+        lineWidth: style.lineWidth,
       };
 }
 
 function portOf(port: PbRenderPort): RenderPort {
-  return { id: port.id, name: port.name, type: port.type, direction: port.direction, inherited: port.inherited };
+  return { id: port.id, elementId: port.elementId, name: port.name, type: port.type, direction: port.direction, inherited: port.inherited };
 }
 
 function pointOf(point: PbRenderPoint): RenderPoint {
@@ -200,6 +214,7 @@ function nodeOf(node: PbRenderNode): RenderNode {
   const style = styleOf(node.style);
   return {
     id: node.id,
+    elementId: node.elementId,
     kind: node.kind,
     name: node.name,
     nameSynthesized: node.nameSynthesized,
@@ -210,6 +225,7 @@ function nodeOf(node: PbRenderNode): RenderNode {
     standIn: node.standIn,
     inherited: node.inherited,
     parallel: node.parallel,
+    shape: node.shape,
     compartment: node.compartment,
     parent: node.parent,
     ports: node.ports.map(portOf),
@@ -223,6 +239,7 @@ function edgeOf(edge: PbRenderEdge): RenderEdge {
   const origin = spanOf(edge.origin);
   const style = styleOf(edge.style);
   return {
+    elementId: edge.elementId,
     from: edge.from,
     to: edge.to,
     fromPort: edge.fromPort,

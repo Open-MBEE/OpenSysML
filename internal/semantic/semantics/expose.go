@@ -7,9 +7,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// A view's exposed elements (SysML v2 8.3.26 Expose, 7.24 Views and Viewpoints)
-// are what its Expose relationships import, enumerated through the same import
-// admission name resolution makes — element filters included.
+// A view's exposed elements (SysML v2 8.3.26 Expose, 7.26 Views and Viewpoints) are what its
+// Expose relationships import, by the admission name resolution makes, element filters included.
 
 // ErrNotAView is returned when the exposed set is asked of an element that is no
 // view. A view definition owns no expose, so its own set is empty.
@@ -48,6 +47,41 @@ func (m *Model) ExposedMembers(view *symbols.Symbol) ([]*symbols.Symbol, error) 
 		}
 	}
 	return out.elems, nil
+}
+
+// ExposeReach is what one expose of a view reaches before any filter chooses among it.
+type ExposeReach struct {
+	// Namespace is what a `::*` expose imports the members of, nil for one naming an element.
+	Namespace *symbols.Symbol
+	Recursive bool
+	// Members are the members reached: those ExposedMembers admits and those it rejects.
+	Members []*symbols.Symbol
+	// Clause is the expose's `[…]` filter, zero for an expose stating none.
+	Clause symbols.ElementFilter
+}
+
+// ExposeReaches returns the reach of each expose the view owns or inherits.
+func (m *Model) ExposeReaches(view *symbols.Symbol) ([]ExposeReach, error) {
+	if view == nil || !IsView(view) {
+		return nil, ErrNotAView
+	}
+	var out []ExposeReach
+	for _, of := range append([]*symbols.Symbol{view}, m.AllSupertypes(view)...) {
+		if !IsView(of) {
+			continue
+		}
+		for _, imp := range exposesIn(of.Decl) {
+			reach := ExposeReach{Recursive: imp.IsRecursive, Members: m.resolver.ImportedMembersUnfiltered(of.Scope, imp, true)}
+			if imp.Kind == ast.ImportNamespace {
+				reach.Namespace, _ = m.resolver.ImportTarget(of.Scope, imp)
+			}
+			if imp.FilterExpr != nil {
+				reach.Clause = symbols.ElementFilter{Expr: imp.FilterExpr, Scope: of.Scope, Span: imp.FilterExpr.Span()}
+			}
+			out = append(out, reach)
+		}
+	}
+	return out, nil
 }
 
 // NestedViews returns the views declared in view's body, in declaration order,
@@ -93,6 +127,15 @@ func (m *Model) ViewExposureConditions(view *symbols.Symbol) []symbols.ElementFi
 		return nil
 	}
 	return m.resolver.ViewExposureConditions(view)
+}
+
+// ViewExposureFilters returns the conditions of ViewExposureConditions apart:
+// the filters of the view bodies, and the filter clause of each expose.
+func (m *Model) ViewExposureFilters(view *symbols.Symbol) (conditions, exposes []symbols.ElementFilter) {
+	if view == nil || !IsView(view) || m.resolver == nil {
+		return nil, nil
+	}
+	return m.resolver.ViewExposureFilters(view)
 }
 
 // IsView reports whether sym is a view usage or a view definition. Only the

@@ -43,8 +43,8 @@ public record ElementProperties(
   }
 
   /**
-   * A document the read left out of the model: one the parser could not read whole, or one
-   * declaring an element another document already declares.
+   * A document the read left out of the model: one the parser could not read whole, one the
+   * element form cannot write, or one declaring an element an earlier document declares.
    *
    * @param document the document's name as the parse request gave it
    * @param error why it was left out

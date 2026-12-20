@@ -54,6 +54,18 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 		}
 		part holder : Holder;
 		part other : Holder { :>> value = 5; }
+		verification def Toleranced {
+			subject n : Integer;
+			attribute tol : Integer default = 1;
+			return verdict : VerdictKind = PassIf(n > 0);
+		}
+		verification reused : Toleranced { subject n = 3; attribute tight :>> tol; attribute tol : Integer; }
+		calc def Scaled {
+			attribute tol : Integer default = 1;
+			return r : Integer = tol * 10;
+		}
+		calc unvalued : Scaled { attribute tight :>> tol; attribute tol : Integer = 5; }
+		verification valued : Toleranced { subject n = 3; attribute tight :>> tol = 2; attribute tol : Integer = 5; }
 	}`
 	ctx, idx := libraryShapeContext(t, src)
 	root := idx.DocumentRoot("<test>")
@@ -187,6 +199,241 @@ func TestRuntimeRobustnessCaseMemberReads(t *testing.T) {
 		}
 		if got := FormatValue(mustEvalIn(t, dst, root, "test::other.check.gear.w")); got != "10" {
 			t.Errorf("other.check.gear.w in the copy = %s, want 10", got)
+		}
+	})
+
+	t.Run("a feature reusing a redefined name never reads the feature the name was freed from", func(t *testing.T) {
+		if read := mustEvalIn(t, ctx, root, "test::reused.tol"); read.Kind != ValUndetermined {
+			t.Errorf("reused.tol = %s, want <undetermined>: the new attribute binds no value", FormatValue(read))
+		}
+		for expr, want := range map[string]string{
+			"test::reused.tight":   "1",
+			"test::valued.tol":     "5",
+			"test::valued.tight":   "2",
+			"test::valued.verdict": "[VerdictKind::pass]",
+			"test::unvalued.r":     "[10]",
+			"test::unvalued.tight": "1",
+			"test::unvalued.tol":   "5",
+		} {
+			if got := FormatValue(mustEvalIn(t, ctx, root, expr)); got != want {
+				t.Errorf("%s = %s, want %s", expr, got, want)
+			}
+		}
+	})
+
+	t.Run("a calc nested in a constraint reads the constraint's input through its redefinition", func(t *testing.T) {
+		nested := `package test {
+			private import ScalarValues::*;
+			calc def Scaled {
+				attribute tol : Integer default = 1;
+				return r : Integer = tol * 10;
+			}
+			constraint def Bounding {
+				in x : Integer;
+				calc inner : Scaled { attribute :>> tol = x; }
+				inner.r > 25
+			}
+			part def Holder {
+				attribute k : Integer default = 3;
+				attribute low : Integer default = 2;
+				constraint held : Bounding { in x = k; }
+				constraint broken : Bounding { in x = low; }
+			}
+			part holder : Holder;
+		}`
+		ctx, idx := libraryShapeContext(t, nested)
+		for name, want := range map[string]bool{"test::Holder::held": true, "test::Holder::broken": false} {
+			sym := lookupOne(t, idx, name)
+			holds, err := ctx.EvaluateConstraint(sym, sym.OwnerScope)
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if holds != want || (err != nil) == want || want == violated {
+				t.Errorf("%s holds = %v, %v; want %v", name, holds, err, want)
+			}
+		}
+		// The definition checked with an argument binds the input as a checked usage does.
+		bounding := lookupOne(t, idx, "test::Bounding")
+		for arg, want := range map[int64]bool{2: false, 3: true} {
+			result, err := ctx.CheckConstraintWith(bounding, bounding.OwnerScope, nil, CheckArgs{Positional: []Value{integerValue(arg)}})
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if result.Holds != want || (err != nil && !violated) {
+				t.Errorf("test::Bounding(%d) checked: holds = %v, %v; want %v", arg, result.Holds, err, want)
+			}
+		}
+		for expr, want := range map[string]string{"test::Bounding(2)": "false", "test::Bounding(3)": "true"} {
+			if got := FormatValue(mustEvalIn(t, ctx, idx.DocumentRoot("<test>"), expr)); got != want {
+				t.Errorf("%s = %s, want %s", expr, got, want)
+			}
+		}
+	})
+
+	t.Run("a usage nested in a constraint binds its own inputs from the constraint's", func(t *testing.T) {
+		chained := `package test {
+			private import ScalarValues::*;
+			calc def Scaled {
+				attribute tol : Integer default = 1;
+				return r : Integer = tol * 10;
+			}
+			calc def Next { in n : Integer; return r : Integer = n + 1; }
+			constraint def Below { in v : Integer; attribute lim : Integer default = 35; v < lim }
+			constraint def Chained {
+				in x : Integer;
+				calc c : Scaled { attribute :>> tol = x; }
+				calc inner : Next { in n = c.r; }
+				inner.r < 35
+			}
+			constraint def ChainedBelow {
+				in x : Integer;
+				calc c : Scaled { attribute :>> tol = x; }
+				constraint inner : Below { in v = c.r; }
+				inner()
+			}
+			constraint def Passing {
+				in x : Integer;
+				calc inner : Next { in n = x; }
+				inner.r < 35
+			}
+			part def Holder {
+				attribute low : Integer default = 3;
+				attribute high : Integer default = 40;
+				constraint chained : Chained { in x = low; }
+				constraint chainedOver : Chained { in x = high; }
+				constraint below : ChainedBelow { in x = low; }
+				constraint belowOver : ChainedBelow { in x = high; }
+				constraint passing : Passing { in x = low; }
+				constraint passingOver : Passing { in x = high; }
+			}
+			part holder : Holder;
+		}`
+		ctx, idx := libraryShapeContext(t, chained)
+		for name, want := range map[string]bool{
+			"test::Holder::chained": true, "test::Holder::chainedOver": false,
+			"test::Holder::below": true, "test::Holder::belowOver": false,
+			"test::Holder::passing": true, "test::Holder::passingOver": false,
+		} {
+			sym := lookupOne(t, idx, name)
+			holds, err := ctx.EvaluateConstraint(sym, sym.OwnerScope)
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if holds != want || (err != nil) == want || want == violated {
+				t.Errorf("%s holds = %v, %v; want %v", name, holds, err, want)
+			}
+		}
+		for _, name := range []string{"test::Chained", "test::ChainedBelow", "test::Passing"} {
+			def := lookupOne(t, idx, name)
+			for arg, want := range map[int64]bool{3: true, 40: false} {
+				result, err := ctx.CheckConstraintWith(def, def.OwnerScope, nil, CheckArgs{Positional: []Value{integerValue(arg)}})
+				violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+				if result.Holds != want || (err != nil && !violated) {
+					t.Errorf("%s(%d) checked: holds = %v, %v; want %v", name, arg, result.Holds, err, want)
+				}
+			}
+		}
+	})
+
+	t.Run("a constraint nested in a required constraint reads the usage's redefinition", func(t *testing.T) {
+		required := `package test {
+			private import ScalarValues::*;
+			constraint def Limited {
+				attribute lim : Integer default = 60;
+				constraint child { in v : Integer; v < lim }
+				child(50)
+			}
+			requirement tight { require constraint c : Limited { attribute :>> lim = 10; } }
+			requirement loose { require constraint c : Limited; }
+			constraint def NestedCalc {
+				in v : Integer;
+				calc s { return r : Integer = v + 1; }
+				s() < 100
+			}
+		}`
+		ctx, idx := libraryShapeContext(t, required)
+		for name, want := range map[string]bool{"test::tight": false, "test::loose": true} {
+			sym := lookupOne(t, idx, name)
+			holds, err := ctx.EvaluateRequirement(sym, sym.OwnerScope)
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if holds != want || (err != nil && !violated) {
+				t.Errorf("%s holds = %v, %v; want %v", name, holds, err, want)
+			}
+		}
+		def := lookupOne(t, idx, "test::NestedCalc")
+		for arg, want := range map[int64]bool{50: true, 100: false} {
+			result, err := ctx.CheckConstraintWith(def, def.OwnerScope, nil, CheckArgs{Positional: []Value{integerValue(arg)}})
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if result.Holds != want || (err != nil && !violated) {
+				t.Errorf("NestedCalc(%d) checked: holds = %v, %v; want %v", arg, result.Holds, err, want)
+			}
+		}
+	})
+	t.Run("a constraint nested in a constraint reads its host's inputs when the host is checked", func(t *testing.T) {
+		nested := `package test {
+			private import ScalarValues::*;
+			constraint def Stepped {
+				in v : Integer;
+				constraint s { v < 60 }
+				s()
+			}
+			constraint def Local {
+				in v : Integer;
+				attribute lim : Integer = 60;
+				constraint s { v < lim }
+				s()
+			}
+			constraint low : Stepped { in :>> v = 5; }
+			constraint high : Stepped { in :>> v = 500; }
+		}`
+		ctx, idx := libraryShapeContext(t, nested)
+		for name, want := range map[string]bool{"test::low": true, "test::high": false} {
+			sym := lookupOne(t, idx, name)
+			holds, err := ctx.EvaluateConstraint(sym, sym.OwnerScope)
+			violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+			if holds != want || (err != nil) == want || want == violated {
+				t.Errorf("%s holds = %v, %v; want %v", name, holds, err, want)
+			}
+		}
+		for _, name := range []string{"test::Stepped", "test::Local"} {
+			def := lookupOne(t, idx, name)
+			for arg, want := range map[int64]bool{50: true, 70: false} {
+				result, err := ctx.CheckConstraintWith(def, def.OwnerScope, nil, CheckArgs{Positional: []Value{integerValue(arg)}})
+				violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+				if result.Holds != want || (err != nil && !violated) {
+					t.Errorf("%s(%d) checked: holds = %v, %v; want %v", name, arg, result.Holds, err, want)
+				}
+			}
+		}
+	})
+
+	t.Run("a body a nested calc inherits reads the specializing constraint's values when it is checked", func(t *testing.T) {
+		inherited := `package test {
+			private import ScalarValues::*;
+			constraint def Base {
+				in v : Integer;
+				attribute lim : Integer default = 60;
+				constraint sib { v < 60 }
+				constraint inner { in ok : Boolean = sib(); ok }
+				calc s { return r : Integer = lim - v; }
+			}
+			constraint def Stricter :> Base {
+				attribute :>> lim = 10;
+				calc t :> s;
+				t() > 0
+			}
+			constraint def Sibling :> Base {
+				constraint inner2 :> inner;
+				inner2()
+			}
+		}`
+		ctx, idx := libraryShapeContext(t, inherited)
+		for name, wants := range map[string]map[int64]bool{
+			"test::Stricter": {5: true, 50: false},
+			"test::Sibling":  {50: true, 100: false},
+		} {
+			def := lookupOne(t, idx, name)
+			for arg, want := range wants {
+				result, err := ctx.CheckConstraintWith(def, def.OwnerScope, nil, CheckArgs{Positional: []Value{integerValue(arg)}})
+				violated := err != nil && strings.Contains(err.Error(), "evaluated to false")
+				if result.Holds != want || (err != nil && !violated) {
+					t.Errorf("%s(%d) checked: holds = %v, %v; want %v", name, arg, result.Holds, err, want)
+				}
+			}
 		}
 	})
 

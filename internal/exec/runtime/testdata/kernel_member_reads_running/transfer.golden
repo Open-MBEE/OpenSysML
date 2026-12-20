@@ -348,6 +348,7 @@ spaceSlices: [x.snd]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [x.snd]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: undetermined <undetermined>  [undetermined pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::transfer::Sender::snd  [static-only pilot=decl]
 suboccurrences: [object of Running::transfer::Sender::snd::w, object of Running::transfer::Sender::snd::s]  [static-only pilot=decl]
 subperformances: [object of Running::transfer::Sender::snd::w, object of Running::transfer::Sender::snd::s]  [static-only pilot=decl]
 successors: undetermined <undetermined>  [undetermined pilot=decl]
@@ -409,6 +410,7 @@ spaceSlices: [y.rcv]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [y.rcv]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: undetermined <undetermined>  [undetermined pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::transfer::Recv::rcv  [static-only pilot=decl]
 suboccurrences: [object of Running::transfer::Recv::rcv::r, object of Running::transfer::Recv::rcv::g]  [static-only pilot=decl]
 subperformances: [object of Running::transfer::Recv::rcv::r, object of Running::transfer::Recv::rcv::g]  [static-only pilot=decl]
 successors: undetermined <undetermined>  [undetermined pilot=decl]
@@ -792,6 +794,7 @@ spaceSlices: [x.snd]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [x.snd]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: [x.snd, object of Running::transfer::Sender::snd, object of Running::transfer::Sender::snd]  [populated pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::transfer::Sender::snd  [static-only pilot=decl]
 suboccurrences: [object of Running::transfer::Sender::snd::w, object of Running::transfer::Sender::snd::s]  [static-only pilot=decl]
 subperformances: [object of Running::transfer::Sender::snd::w, object of Running::transfer::Sender::snd::s]  [static-only pilot=decl]
 successors: [object of Running::transfer::Recv::rcv::r, object of Running::transfer::Recv::rcv::g, object of Running::transfer::Recv::rcv, object of Running::transfer::Recv::rcv::r, object of Running::transfer::Recv::rcv::r, object of Running::transfer::Recv::rcv::g, object of Running::transfer::Recv::rcv::g, object of Transfers::Transfer]  [populated pilot=decl]
@@ -853,6 +856,7 @@ spaceSlices: [y.rcv]  [static-only pilot=decl]
 spaceTimeCoincidentOccurrences: [y.rcv]  [static-only pilot=decl]
 spaceTimeEnclosedOccurrences: [y.rcv, object of Running::transfer::Recv::rcv, object of Running::transfer::Recv::rcv]  [populated pilot=decl]
 spaceTimeEnclosedPoints: undetermined <undetermined>  [undetermined pilot=decl]
+start: object of Running::transfer::Recv::rcv  [static-only pilot=decl]
 suboccurrences: [object of Running::transfer::Recv::rcv::r, object of Running::transfer::Recv::rcv::g]  [static-only pilot=decl]
 subperformances: [object of Running::transfer::Recv::rcv::r, object of Running::transfer::Recv::rcv::g]  [static-only pilot=decl]
 successors: empty  [populated pilot=decl]
@@ -892,5 +896,5 @@ x.snd.timeEnclosedOccurrences->SequenceFunctions::includes(y.rcv): constant fals
 ## buckets
 populated: 80
 refused: 10
-static-only: 558
+static-only: 562
 undetermined: 220

@@ -8,12 +8,10 @@ import (
 	"fmt"
 	"maps"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -24,6 +22,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/tests/fixtures"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/gobuild"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -248,6 +247,12 @@ type conformanceCase struct {
 	// every import; ExpectedContent (shared with ApplyEdits) the edited model.
 	ExpectedAssignments []string `json:"expected_assignments,omitempty"`
 
+	// ImportDiagram: the element whose cell is moved in the view's draw.io export
+	// before it is imported, and the edits answered as "Kind target", in order.
+	DiagramMove   string   `json:"diagram_move,omitempty"`
+	DiagramInline bool     `json:"diagram_inline,omitempty"`
+	ExpectedEdits []string `json:"expected_edits,omitempty"`
+
 	// CompareResults: the results index as JSON, the configurations selected,
 	// and how the runs draw.
 	Results         string            `json:"results,omitempty"`
@@ -261,12 +266,12 @@ type conformanceCase struct {
 	Query              map[string]any `json:"query,omitempty"`
 	ExpectedElementIDs []string       `json:"expected_element_ids,omitempty"`
 	ExpectedQueryError string         `json:"expected_query_error,omitempty"`
-	// OslcQuery is OSLC Query text asked in place of Query. AsView asks the query RPCs for the answer as a QVTS::QueryResult
+	// OslcQuery is OSLC Query text asked in place of Query. AsView asks the query RPCs for the answer as a QVTSView::QueryResult
 	// view too: ExpectedResultView is its text, a failed query's read off the QueryResultView detail, the model hash written <model>.
 	OslcQuery          string `json:"oslc_query,omitempty"`
 	AsView             bool   `json:"as_view,omitempty"`
 	ExpectedResultView string `json:"expected_result_view,omitempty"`
-	// RenderView: ExpectedHeader is a QVTS::QueryResult view's header as "name: value" lines, ExpectedViewRows its rows joined by " | ".
+	// RenderView: ExpectedHeader is a QVTSView::QueryResult view's header as "name: value" lines, ExpectedViewRows its rows joined by " | ".
 	ExpectedHeader   []string `json:"expected_header,omitempty"`
 	ExpectedViewRows []string `json:"expected_view_rows,omitempty"`
 
@@ -407,6 +412,8 @@ type conformanceMetadataValue struct {
 // (<name>.sysml) through ParseFile and the RPC under test, and its response is
 // compared against <name>.expected.json.
 func TestGRPCConformance(t *testing.T) {
+	// The draw.io export is the grid's on every host.
+	t.Setenv("OPENSYSML_DOT", "no-such-dot")
 	conformanceDir := filepath.Join("testdata", "conformance")
 
 	entries, err := os.ReadDir(conformanceDir)
@@ -507,6 +514,8 @@ func runGRPCConformanceCase(t *testing.T, dir, caseName string) {
 		runRecordRunCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "ImportData":
 		runImportDataCase(t, srv, ctx, parseResp.ModelHash, tc)
+	case "ImportDiagram":
+		runImportDiagramCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "CompareResults":
 		runCompareResultsCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "CheckBehavior":
@@ -517,6 +526,8 @@ func runGRPCConformanceCase(t *testing.T, dir, caseName string) {
 		runVerifyRequirementCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "InstancePaths":
 		runInstancePathsCase(t, srv, ctx, parseResp.ModelHash, tc)
+	case "GetInstance":
+		runGetInstanceCase(t, srv, ctx, parseResp.ModelHash, tc)
 	case "GetElementProperties":
 		runGetElementPropertiesCase(t, srv, ctx, parseResp.ModelHash, tc)
 	default:
@@ -872,7 +883,7 @@ func runEvaluateCalcCase(t *testing.T, srv *grpc.Service, ctx context.Context, m
 // manifest registering it under the tool name the models use.
 func conformanceToolManifest(t *testing.T, tools []string) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	for _, tool := range tools {
 		spec, ok := conformanceTools[tool]
 		if !ok {
@@ -897,32 +908,19 @@ var conformanceTools = map[string]struct {
 	"toolcalc": {"Thermo", []string{`"mass"`, `"power"`, `"warn"`, `"Tmax"`}},
 }
 
-var conformanceToolBuilds sync.Map // name -> string path or error
+// testBuilds holds the commands this package's tests build and drive as processes.
+var testBuilds = gobuild.Scratch{Pattern: "grpc-conformance-builds"}
+
+// TestMain removes the directory the commands under test were built into.
+func TestMain(m *testing.M) { testBuilds.Main(m) }
 
 // conformanceToolBinary builds a stand-in once per test binary.
 func conformanceToolBinary(t *testing.T, name string) string {
 	t.Helper()
-	if built, ok := conformanceToolBuilds.Load(name); ok {
-		switch v := built.(type) {
-		case string:
-			return v
-		case error:
-			t.Fatalf("building the %s stand-in: %v", name, v)
-		}
-	}
-	dir, err := os.MkdirTemp("", "conformance-tool")
+	path, err := testBuilds.Build(name, filepath.Join("..", "..", "internal", "exec", "analysis", "testdata", name))
 	if err != nil {
-		t.Fatal(err)
-	}
-	path := filepath.Join(dir, name)
-	build := exec.Command("go", gobuild.Args(path)...)
-	build.Dir = filepath.Join("..", "..", "internal", "exec", "analysis", "testdata", name)
-	if out, err := build.CombinedOutput(); err != nil {
-		err = fmt.Errorf("go build: %v\n%s", err, out)
-		conformanceToolBuilds.Store(name, err)
 		t.Fatalf("building the %s stand-in: %v", name, err)
 	}
-	conformanceToolBuilds.Store(name, path)
 	return path
 }
 

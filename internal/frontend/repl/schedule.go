@@ -31,11 +31,22 @@ func (s *Session) setSchedule(policy runtime.SchedulePolicy) error {
 	return nil
 }
 
+// ParseSchedule reads a policy spelling as runtime.ParseSchedulePolicy does,
+// once the session's file guard has passed the witness file a replay names.
+func (s *Session) ParseSchedule(spelling string) (runtime.SchedulePolicy, error) {
+	if file, names := runtime.ReplayFile(spelling); names {
+		if err := s.guardFile(file, false); err != nil {
+			return runtime.SchedulePolicy{}, &runtime.SchedulePolicyError{Spelling: spelling, Reason: err.Error()}
+		}
+	}
+	return runtime.ParseSchedulePolicy(spelling)
+}
+
 // doSchedule shows the scheduling policy, or sets it when one is named. An
 // `explore` policy is refused: the prompt's debuggers step one run at a time.
 func (s *Session) doSchedule(args []string) []string {
 	if len(args) > 0 {
-		policy, err := runtime.ParseSchedulePolicy(args[0])
+		policy, err := s.ParseSchedule(args[0])
 		if err != nil {
 			return []string{errPrefix + err.Error()}
 		}
@@ -143,7 +154,7 @@ func (s *Session) setClockStep(step float64) error {
 // doClockStep shows the clock step, or sets it when exactly one is named.
 func (s *Session) doClockStep(args []string) []string {
 	if len(args) > 1 {
-		return []string{"usage: %clock-step [<seconds>]"}
+		return s.usage("usage: %clock-step [<seconds>]")
 	}
 	if len(args) > 0 {
 		step, err := runtime.ParseClockStep(args[0])
@@ -163,7 +174,7 @@ func (s *Session) doClockStep(args []string) []string {
 // doDraws shows the draw policy, or sets it when exactly one is named.
 func (s *Session) doDraws(args []string) []string {
 	if len(args) > 1 {
-		return []string{"usage: %draws [random|min|max|average]"}
+		return s.usage("usage: %draws [random|min|max|average]")
 	}
 	if len(args) > 0 {
 		policy, err := runtime.ParseDrawPolicy(args[0])

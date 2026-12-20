@@ -10,7 +10,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // State rows report where an object's state machines stand: one row per active
@@ -41,6 +40,9 @@ func (e *executor) evaluateStates(expression queryplan.Expression) (sequence, er
 	}
 	var result sequence
 	for _, row := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		inst, label, _ := row.Object()
 		machines := stateMachinesOf(inst)
 		if len(machines) == 0 {
@@ -54,9 +56,9 @@ func (e *executor) evaluateStates(expression queryplan.Expression) (sequence, er
 			}
 		}
 		for _, machine := range machines {
-			for _, leaf := range machine.State.ActiveStates() {
-				if !e.consumeVisit() {
-					return sequence{}, e.budgetError(expression)
+			for _, leaf := range machine.State.ActiveStateIDs() {
+				if err := e.spend(expression); err != nil {
+					return sequence{}, err
 				}
 				result.values = append(result.values, StateValue(activeState(inst, label, machine, leaf)))
 			}
@@ -89,7 +91,7 @@ func (e *executor) evaluateInState(expression queryplan.Expression) (sequence, e
 		matched := false
 		for _, machine := range stateMachinesOf(inst) {
 			declared = declared || machineDeclaresState(machine.State, name)
-			for _, leaf := range machine.State.ActiveStates() {
+			for _, leaf := range machine.State.ActiveStateIDs() {
 				if stateNamed(machine.State, leaf, name) {
 					matched = true
 				}
@@ -113,6 +115,68 @@ func (e *executor) evaluateInState(expression queryplan.Expression) (sequence, e
 		}
 	}
 	return result, nil
+}
+
+// stateActivityIndex answers isActive for every state from one walk of the
+// session, charged once and shared by every executor of one execution.
+type stateActivityIndex struct {
+	built  bool
+	active map[symbols.ElementKey]bool
+	// err is the failed scan, retained so no read can treat a partial walk as
+	// a complete one.
+	err error
+}
+
+// build walks the session on first read and publishes the index only once the
+// whole walk succeeded; a partial scan is never served as complete data.
+func (idx *stateActivityIndex) build(e *executor, expression queryplan.Expression) error {
+	if idx == nil {
+		return nil
+	}
+	if idx.err != nil {
+		return idx.err
+	}
+	if idx.built {
+		return nil
+	}
+	active := make(map[symbols.ElementKey]bool)
+	if e.context.Runtime != nil {
+		err := e.eachSessionObject(expression, func(row Value) {
+			inst, _, _ := row.Object()
+			if _, gone := e.context.Runtime.Destroyed(inst); gone {
+				return
+			}
+			for _, machine := range stateMachinesOf(inst) {
+				for key, isActive := range machine.State.ActiveSymbols() {
+					if isActive {
+						active[key] = true
+					}
+				}
+			}
+		})
+		if err != nil {
+			idx.err = err
+			return err
+		}
+	}
+	idx.active = active
+	idx.built = true
+	return nil
+}
+
+// stateActivityValues answers isActive for a state usage from the session's
+// machines; it is absent on rows that are not state usages.
+func (e *executor) stateActivityValues(sym *symbols.Symbol) ([]Value, bool, error) {
+	if sym == nil || sym.Kind != symbols.SymbolStateUsage {
+		return nil, false, nil
+	}
+	if e.stateActivity == nil {
+		e.stateActivity = &stateActivityIndex{}
+	}
+	if err := e.stateActivity.build(e, queryplan.Expression{}); err != nil {
+		return nil, false, err
+	}
+	return []Value{BooleanValue(e.stateActivity.active[symbols.KeyOf(sym)])}, true, nil
 }
 
 // objectArgument evaluates an argument whose rows must denote session objects:
@@ -209,10 +273,10 @@ func stateMachinesOf(inst *runtime.Instance) []*runtime.ObjectBehavior {
 
 // activeState describes one active leaf of a machine as a row, by the origins
 // the graph lowered for the leaf and the states enclosing it.
-func activeState(inst *runtime.Instance, label string, machine *runtime.ObjectBehavior, leaf *ast.StateNode) State {
+func activeState(inst *runtime.Instance, label string, machine *runtime.ObjectBehavior, leaf program.StateID) State {
 	exec := machine.State
 	graph := exec.Graph()
-	enclosing := exec.EnclosingStates(leaf)
+	enclosing := exec.EnclosingStateIDs(leaf)
 	names := make([]string, 0, len(enclosing))
 	for _, s := range enclosing {
 		names = append(names, stateName(graph, s))
@@ -221,26 +285,29 @@ func activeState(inst *runtime.Instance, label string, machine *runtime.ObjectBe
 		object:    inst,
 		label:     label,
 		machine:   machineName(machine),
-		symbol:    stateSymbol(graph, graph.ID[leaf]),
+		symbol:    graph.StateSymbolOf(leaf),
 		name:      stateName(graph, leaf),
-		path:      exec.StatePath(leaf),
+		path:      exec.StatePathOf(leaf),
 		region:    regionName(exec, leaf),
 		enclosing: names,
 		behavior:  machine.Symbol,
 	}
 }
 
-// stateName is a state's name as its origin records it.
-func stateName(graph *lower.StateGraph, state *ast.StateNode) string {
-	return graph.Origins[graph.ID[state]].Name
+// stateName is a state's name as its origin records it, "" for the machine
+// state, which the origin table leaves out.
+func stateName(graph *lower.StateGraph, state program.StateID) string {
+	if int(state) >= len(graph.Origins) {
+		return ""
+	}
+	return graph.Origins[state].Name
 }
 
 // regionName names the innermost orthogonal region state stands in, its own or an
 // ancestor's, "" for a state outside every region.
-func regionName(exec *runtime.StateExecutor, state *ast.StateNode) string {
-	if region := exec.RegionOf(state); region != nil {
-		graph := exec.Graph()
-		return graph.RegionOrigins[graph.RegionID[region]].Name
+func regionName(exec *runtime.StateExecutor, state program.StateID) string {
+	if region := exec.RegionIDOf(state); region != 0 {
+		return exec.Graph().RegionOrigins[region].Name
 	}
 	return ""
 }
@@ -257,34 +324,11 @@ func machineName(machine *runtime.ObjectBehavior) string {
 	return ""
 }
 
-// stateSymbol is the symbol declaring the state with id in the graph, found
-// through the graph's provenance; nil for one lowering synthesized without a declaration.
-func stateSymbol(graph *lower.StateGraph, id program.StateID) *symbols.Symbol {
-	state := graph.Provenance.State(id)
-	if state == nil {
-		return nil
-	}
-	decl := graph.DeclOf(state)
-	scope := graph.StateScopes[state]
-	if scope == nil {
-		return nil
-	}
-	if owner := scope.Owner(); owner != nil && owner.Decl == decl {
-		return owner
-	}
-	for s := scope; s != nil; s = s.Parent() {
-		if sym := s.MemberDeclaring(decl); sym != nil {
-			return sym
-		}
-	}
-	return nil
-}
-
 // stateNamed reports whether name denotes leaf or a state enclosing it, by
 // the state's own name or by its path (`on.run`).
-func stateNamed(exec *runtime.StateExecutor, leaf *ast.StateNode, name string) bool {
+func stateNamed(exec *runtime.StateExecutor, leaf program.StateID, name string) bool {
 	graph := exec.Graph()
-	chain := append(exec.EnclosingStates(leaf), leaf)
+	chain := append(exec.EnclosingStateIDs(leaf), leaf)
 	parts := make([]string, 0, len(chain))
 	for _, state := range chain {
 		own := stateName(graph, state)
@@ -300,8 +344,8 @@ func stateNamed(exec *runtime.StateExecutor, leaf *ast.StateNode, name string) b
 // answers to name.
 func machineDeclaresState(exec *runtime.StateExecutor, name string) bool {
 	graph := exec.Graph()
-	for _, state := range graph.States {
-		if graph.HiddenStates[state] {
+	for _, state := range graph.StateIDs() {
+		if graph.Hidden(state) {
 			continue
 		}
 		if stateNamed(exec, state, name) {
@@ -326,8 +370,24 @@ func (e *executor) rowKindError(expression queryplan.Expression, name string, ki
 // statePropertyValues reads a property of a state row: the row's own
 // properties first, then the metadata of the state as declared.
 func (e *executor) statePropertyValues(row Value, property string) ([]Value, bool, error) {
+	values, present, _, err := e.statePropertyValuesWithSource(row, property)
+	return values, present, err
+}
+
+// statePropertyValuesWithSource keeps the source of a delegated read: the
+// terminal property may be a built-in the declaration does not shadow.
+func (e *executor) statePropertyValuesWithSource(row Value, property string) ([]Value, bool, []valueSource, error) {
+	return e.statePropertyValuesWithSourceMode(row, property, false)
+}
+
+// statePropertyValuesWithSourceMode carries the evidence flag into the
+// declaration's read so evidence cannot run the isActive activity scan.
+func (e *executor) statePropertyValuesWithSourceMode(row Value, property string, evidence bool) ([]Value, bool, []valueSource, error) {
 	state, _ := row.State()
 	origin := row.Origin()
+	serve := func(values []Value) ([]Value, bool, []valueSource, error) {
+		return values, true, sourcesOf(len(values), sourceModel), nil
+	}
 	text := func(values ...string) []Value {
 		out := make([]Value, 0, len(values))
 		for _, value := range values {
@@ -337,27 +397,28 @@ func (e *executor) statePropertyValues(row Value, property string) ([]Value, boo
 	}
 	switch property {
 	case propertyObject:
-		return []Value{valueAt(ObjectValue(state.object, state.label), origin)}, true, nil
+		return serve([]Value{valueAt(ObjectValue(state.object, state.label), origin)})
 	case propertyPath:
-		return text(state.label), true, nil
+		return serve(text(state.label))
 	case propertyMachine:
-		return text(state.machine), true, nil
+		return serve(text(state.machine))
 	case query.PropertyName:
-		return text(state.name), true, nil
+		return serve(text(state.name))
 	case propertyStatePath:
-		return text(state.path), true, nil
+		return serve(text(state.path))
 	case propertyState:
 		if state.symbol == nil {
-			return nil, true, nil
+			return serve(nil)
 		}
-		return []Value{valueAt(ElementValue(state.symbol), origin)}, true, nil
+		return serve([]Value{valueAt(ElementValue(state.symbol), origin)})
 	case propertyRegion:
-		return text(state.region), true, nil
+		return serve(text(state.region))
 	case propertyEnclosing:
-		return text(state.enclosing...), true, nil
+		return serve(text(state.enclosing...))
 	}
 	if state.symbol == nil {
-		return nil, false, nil
+		return nil, false, nil, nil
 	}
-	return e.propertyValues(ElementValue(state.symbol), property)
+	values, reach, sources, err := e.propertyReachWithSourceMode(ElementValue(state.symbol), property, evidence)
+	return values, reach != pathAbsent, sources, err
 }

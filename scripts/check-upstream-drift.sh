@@ -9,8 +9,17 @@
 # the pin was not checked against it and the run says nothing about movement.
 set -euo pipefail
 
+scripts_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/pilot-pin.sh
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/pilot-pin.sh"
+. "$scripts_dir/pilot-pin.sh"
+# shellcheck source=scripts/omg-mirror.sh
+. "$scripts_dir/omg-mirror.sh"
+# shellcheck source=scripts/omg-json-schema-pin.sh
+. "$scripts_dir/omg-json-schema-pin.sh"
+# shellcheck source=scripts/pssm-pin.sh
+. "$scripts_dir/pssm-pin.sh"
+# shellcheck source=scripts/sysml-v1tov2-pin.sh
+. "$scripts_dir/sysml-v1tov2-pin.sh"
 
 # The specification documents the pin ships; a release that changes any of them
 # moves the clause numbers the spec-compliance map (docs/project/spec-compliance/) cites.
@@ -27,6 +36,9 @@ OMG_SYSML_PAGE="${OMG_SYSML_PAGE:-https://www.omg.org/spec/SysML/}"
 OMG_KERML_PAGE="${OMG_KERML_PAGE:-https://www.omg.org/spec/KerML/}"
 OMG_SYSML_KNOWN='1.0 1.1 1.2 1.3 1.4 1.5 1.6 1.7 2.0 2.0/Beta4'
 OMG_KERML_KNOWN='1.0 1.0/Beta4'
+
+# Where the pilot implementation keeps its copy of the normative SysML.json.
+PILOT_JSON_SCHEMA_PATH='org.omg.sysml/json-schema/SysML.json'
 
 moved=0
 unread=0
@@ -138,8 +150,47 @@ check_omg() {
 	fi
 }
 
+# check_pinned_file <file name> <pinned sha256> <url>...: reports each source of a pinned
+# OMG file that does not serve the pin; the download scripts accept any of them.
+check_pinned_file() {
+	local name=$1 pinned=$2 source got body
+	shift 2
+	body="$(mktemp)"
+	trap 'rm -f "$body"' RETURN
+	for source in "$@"; do
+		# Into a file, which a retry starts over; a pipe would hash the failed attempt's bytes too.
+		if ! curl -fsSL --retry 2 --max-time 300 --max-filesize "$OMG_PINNED_FILE_MAX_BYTES" -o "$body" "$source" ||
+			! got="$(omg_sha256 "$body")"; then
+			unreadable "$name could not be read from $source"
+		elif [[ "$got" != "$pinned" ]]; then
+			movement "$name at $source has sha256 $got, the pin is $pinned"
+		else
+			report "$name at $source is the pinned file"
+		fi
+	done
+}
+
+# check_pilot_schema <release tag>: compares the SysML.json the pilot ships at the tag
+# with the pin; a revised schema appears in the newest release before a re-pin reads it.
+check_pilot_schema() {
+	local tag=$1 dir got
+	dir="$(mktemp -d)"
+	trap 'rm -rf "$dir"' RETURN
+	git init -q "$dir"
+	git -C "$dir" remote add origin "$PILOT_REPO"
+	if ! git -C "$dir" fetch -q --filter=blob:none --depth 1 origin "refs/tags/$tag:refs/tags/$tag" ||
+		! got="$(git -C "$dir" cat-file blob "refs/tags/$tag:$PILOT_JSON_SCHEMA_PATH" | sha256sum | cut -d' ' -f1)"; then
+		unreadable "$PILOT_JSON_SCHEMA_PATH could not be read at $tag of $PILOT_REPO"
+	elif [[ "$got" != "$OMG_SYSML_JSON_SCHEMA_SHA256" ]]; then
+		movement "pilot release $tag ships a $OMG_SYSML_JSON_SCHEMA_FILE with sha256 $got, the pin is $OMG_SYSML_JSON_SCHEMA_SHA256"
+	else
+		report "pilot release $tag ships the pinned $OMG_SYSML_JSON_SCHEMA_FILE"
+	fi
+}
+
 report "Pin: $(pilot_pin) (release repository $PILOT_RELEASE_REPO at $PILOT_RELEASE_COMMIT, artifact $PILOT_ARTIFACT_VERSION)"
 check_repo 'pilot implementation' "$PILOT_REPO" "$PILOT_COMMIT"
+newest_pilot="$NEWEST_TAG"
 check_repo 'release repository' "$PILOT_RELEASE_REPO" "$PILOT_RELEASE_COMMIT"
 newest_release="$NEWEST_TAG"
 if [[ -n "$newest_release" && "$newest_release" != "$PILOT_TAG" ]]; then
@@ -153,6 +204,11 @@ if [[ -n "$newest_release" && "$newest_release" != "$PILOT_TAG" ]]; then
 fi
 check_omg SysML "$OMG_SYSML_PAGE" "$OMG_SYSML_KNOWN"
 check_omg KerML "$OMG_KERML_PAGE" "$OMG_KERML_KNOWN"
+check_pinned_file "$OMG_SYSML_JSON_SCHEMA_FILE" "$OMG_SYSML_JSON_SCHEMA_SHA256" \
+	"$OMG_SYSML_JSON_SCHEMA_URL" "$(omg_mirror_url "$OMG_SYSML_JSON_SCHEMA_MIRROR_FILE")" "$OMG_SYSML_JSON_SCHEMA_PILOT_URL"
+check_pinned_file "$PSSM_SUITE_FILE" "$PSSM_SUITE_SHA256" "$PSSM_SUITE_URL" "$(omg_mirror_url "$PSSM_SUITE_MIRROR_FILE")"
+check_pinned_file "$SYSML_V1TOV2_FILE" "$SYSML_V1TOV2_SHA256" "$SYSML_V1TOV2_URL" "$(omg_mirror_url "$SYSML_V1TOV2_MIRROR_FILE")"
+check_pilot_schema "${newest_pilot:-$PILOT_TAG}"
 
 if [[ "$moved" -ne 0 ]]; then
 	report "Upstream moved; re-pin deliberately, nothing was changed here."

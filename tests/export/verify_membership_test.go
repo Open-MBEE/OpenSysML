@@ -30,6 +30,7 @@ const verifyModel = `package V {
 // RequirementVerificationMember), not a SatisfyRequirementUsage, and comes back
 // as `verify` from the graph alone; a `satisfy` stays a SatisfyRequirementUsage.
 func TestVerifyIsARequirementVerificationMembership(t *testing.T) {
+	t.Parallel()
 	turtle, back := graphOnlyRoundTrip(t, "v.sysml", []byte(verifyModel))
 	graph := string(turtle)
 	// A nameless objective is `obj`, the VerificationCase feature it redefines (SysML v2 §8.3.17.2).
@@ -109,6 +110,7 @@ func toolkitCompact(t *testing.T, src string) []byte {
 // ReferenceSubsetting alone, with no sysx:endForm: each form still reads back
 // as written (review finding).
 func TestToolkitVerifyFormsDecode(t *testing.T) {
+	t.Parallel()
 	back, err := convert.Convert("m.json", toolkitCompact(t, verifyModel), convert.FormatAPIJSON, convert.FormatSysML)
 	if err != nil {
 		t.Fatalf("toolkit compact decode: %v", err)

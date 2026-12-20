@@ -47,7 +47,6 @@ elmt:Lib__Gauge
 elmt:Lib__Gauge_om
     a sysml:OwningMembership ;
     sysml:elementId "Lib__Gauge_om" ;
-    sysml:owner elmt:Lib ;
     sysml:memberElement elmt:Lib__Gauge ;
     sysml:ownedMemberElement elmt:Lib__Gauge ;
     sysml:ownedRelatedElement elmt:Lib__Gauge ;
@@ -84,7 +83,6 @@ elmt:Lib__limit
 elmt:Lib__limit_om
     a sysml:OwningMembership ;
     sysml:elementId "Lib__limit_om" ;
-    sysml:owner elmt:Lib ;
     sysml:memberElement elmt:Lib__limit ;
     sysml:ownedMemberElement elmt:Lib__limit ;
     sysml:ownedRelatedElement elmt:Lib__limit ;
@@ -127,7 +125,6 @@ elmt:Scopes___400
     sysml:elementId "Scopes___400" ;
     sysx:memberIndex "0"^^xsd:integer ;
     sysml:owningNamespace elmt:Scopes ;
-    sysml:owner elmt:Scopes ;
     sysml:owningRelatedElement elmt:Scopes ;
     sysml:importOwningNamespace elmt:Scopes ;
     sysml:visibility "public" ;
@@ -167,7 +164,6 @@ elmt:Scopes__D
 elmt:Scopes__D_om
     a sysml:OwningMembership ;
     sysml:elementId "Scopes__D_om" ;
-    sysml:owner elmt:Scopes ;
     sysml:memberElement elmt:Scopes__D ;
     sysml:ownedMemberElement elmt:Scopes__D ;
     sysml:ownedRelatedElement elmt:Scopes__D ;
@@ -206,7 +202,6 @@ elmt:Scopes__D__xs
 elmt:Scopes__D__xs_om
     a sysml:FeatureMembership ;
     sysml:elementId "Scopes__D__xs_om" ;
-    sysml:owner elmt:Scopes__D ;
     sysml:memberElement elmt:Scopes__D__xs ;
     sysml:ownedMemberElement elmt:Scopes__D__xs ;
     sysml:ownedRelatedElement elmt:Scopes__D__xs ;
@@ -231,7 +226,6 @@ expr:Scopes__D__xs_pmultiplicity
 expr:Scopes__D__xs_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Scopes__D__xs_pmultiplicity_om" ;
-    sysml:owner elmt:Scopes__D__xs ;
     sysml:memberElement expr:Scopes__D__xs_pmultiplicity ;
     sysml:ownedMemberElement expr:Scopes__D__xs_pmultiplicity ;
     sysml:ownedRelatedElement expr:Scopes__D__xs_pmultiplicity ;
@@ -272,7 +266,6 @@ elmt:Scopes__D__one
 elmt:Scopes__D__one_om
     a sysml:FeatureMembership ;
     sysml:elementId "Scopes__D__one_om" ;
-    sysml:owner elmt:Scopes__D ;
     sysml:memberElement elmt:Scopes__D__one ;
     sysml:ownedMemberElement elmt:Scopes__D__one ;
     sysml:ownedRelatedElement elmt:Scopes__D__one ;
@@ -316,7 +309,6 @@ expr:Scopes__D__one_pvalue_pfunction
     a sysml:Membership ;
     sysml:elementId "Scopes__D__one_pvalue_pfunction" ;
     sysml:memberElement "collect" ;
-    sysml:owner expr:Scopes__D__one_pvalue ;
     sysml:owningRelatedElement expr:Scopes__D__one_pvalue .
 
 expr:Scopes__D__one_pvalue_poperand
@@ -341,7 +333,6 @@ expr:Scopes__D__one_pvalue_poperand_preferent
     a sysml:Membership ;
     sysml:elementId "Scopes__D__one_pvalue_poperand_preferent" ;
     sysml:memberElement elmt:Scopes__D__xs ;
-    sysml:owner expr:Scopes__D__one_pvalue_poperand ;
     sysml:owningRelatedElement expr:Scopes__D__one_pvalue_poperand ;
     sysml:source expr:Scopes__D__one_pvalue_poperand ;
     sysml:target elmt:Scopes__D__xs ;
@@ -355,12 +346,12 @@ expr:Scopes__D__one_pvalue_poperand_pout
     sysml:direction "out" ;
     sysml:owner expr:Scopes__D__one_pvalue_poperand ;
     sysml:owningRelationship expr:Scopes__D__one_pvalue_poperand_pout_om ;
-    sysml:owningMembership expr:Scopes__D__one_pvalue_poperand_pout_om .
+    sysml:owningMembership expr:Scopes__D__one_pvalue_poperand_pout_om ;
+    sysml:name "result" .
 
 expr:Scopes__D__one_pvalue_poperand_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Scopes__D__one_pvalue_poperand_pout_om" ;
-    sysml:owner expr:Scopes__D__one_pvalue_poperand ;
     sysml:memberElement expr:Scopes__D__one_pvalue_poperand_pout ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue_poperand_pout ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue_poperand_pout ;
@@ -371,6 +362,7 @@ expr:Scopes__D__one_pvalue_poperand_pout_om
     sysml:relatedElement expr:Scopes__D__one_pvalue_poperand, expr:Scopes__D__one_pvalue_poperand_pout ;
     sysml:ownedMemberFeature expr:Scopes__D__one_pvalue_poperand_pout ;
     sysml:ownedMemberParameter expr:Scopes__D__one_pvalue_poperand_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Scopes__D__one_pvalue_poperand\"},{\"@id\":\"Scopes__D__one_pvalue_poperand_pout\"}]" .
 
 expr:Scopes__D__one_pvalue_pin0
@@ -387,7 +379,6 @@ expr:Scopes__D__one_pvalue_pin0
 expr:Scopes__D__one_pvalue_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Scopes__D__one_pvalue_pin0_om" ;
-    sysml:owner expr:Scopes__D__one_pvalue ;
     sysml:memberElement expr:Scopes__D__one_pvalue_pin0 ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue_pin0 ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue_pin0 ;
@@ -404,7 +395,6 @@ expr:Scopes__D__one_pvalue_pin0_om
 expr:Scopes__D__one_pvalue_poperand_om
     a sysml:FeatureValue ;
     sysml:elementId "Scopes__D__one_pvalue_poperand_om" ;
-    sysml:owner expr:Scopes__D__one_pvalue_pin0 ;
     sysml:memberElement expr:Scopes__D__one_pvalue_poperand ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue_poperand ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue_poperand ;
@@ -459,7 +449,6 @@ expr:Scopes__D__one_pvalue_pa0_pbody
 expr:Scopes__D__one_pvalue_pa0_pbody_om
     a sysml:FeatureMembership ;
     sysml:elementId "Scopes__D__one_pvalue_pa0_pbody_om" ;
-    sysml:owner expr:Scopes__D__one_pvalue_pa0 ;
     sysml:memberElement expr:Scopes__D__one_pvalue_pa0_pbody ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue_pa0_pbody ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue_pa0_pbody ;
@@ -487,7 +476,6 @@ expr:Scopes__D__one_pvalue_pa0_pin0
 expr:Scopes__D__one_pvalue_pa0_pin0_om
     a sysml:FeatureMembership ;
     sysml:elementId "Scopes__D__one_pvalue_pa0_pin0_om" ;
-    sysml:owner expr:Scopes__D__one_pvalue_pa0_pbody ;
     sysml:memberElement expr:Scopes__D__one_pvalue_pa0_pin0 ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue_pa0_pin0 ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue_pa0_pin0 ;
@@ -521,7 +509,6 @@ expr:Scopes__D__one_pvalue_pa0_presult_preferent
     a sysml:Membership ;
     sysml:elementId "Scopes__D__one_pvalue_pa0_presult_preferent" ;
     sysml:memberElement "limit" ;
-    sysml:owner expr:Scopes__D__one_pvalue_pa0_presult ;
     sysml:owningRelatedElement expr:Scopes__D__one_pvalue_pa0_presult .
 
 expr:Scopes__D__one_pvalue_pa0_presult_pout
@@ -531,12 +518,12 @@ expr:Scopes__D__one_pvalue_pa0_presult_pout
     sysml:direction "out" ;
     sysml:owner expr:Scopes__D__one_pvalue_pa0_presult ;
     sysml:owningRelationship expr:Scopes__D__one_pvalue_pa0_presult_pout_om ;
-    sysml:owningMembership expr:Scopes__D__one_pvalue_pa0_presult_pout_om .
+    sysml:owningMembership expr:Scopes__D__one_pvalue_pa0_presult_pout_om ;
+    sysml:name "result" .
 
 expr:Scopes__D__one_pvalue_pa0_presult_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Scopes__D__one_pvalue_pa0_presult_pout_om" ;
-    sysml:owner expr:Scopes__D__one_pvalue_pa0_presult ;
     sysml:memberElement expr:Scopes__D__one_pvalue_pa0_presult_pout ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue_pa0_presult_pout ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue_pa0_presult_pout ;
@@ -547,12 +534,12 @@ expr:Scopes__D__one_pvalue_pa0_presult_pout_om
     sysml:relatedElement expr:Scopes__D__one_pvalue_pa0_presult, expr:Scopes__D__one_pvalue_pa0_presult_pout ;
     sysml:ownedMemberFeature expr:Scopes__D__one_pvalue_pa0_presult_pout ;
     sysml:ownedMemberParameter expr:Scopes__D__one_pvalue_pa0_presult_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Scopes__D__one_pvalue_pa0_presult\"},{\"@id\":\"Scopes__D__one_pvalue_pa0_presult_pout\"}]" .
 
 expr:Scopes__D__one_pvalue_pa0_presult_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "Scopes__D__one_pvalue_pa0_presult_om" ;
-    sysml:owner expr:Scopes__D__one_pvalue_pa0_pbody ;
     sysml:memberElement expr:Scopes__D__one_pvalue_pa0_presult ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue_pa0_presult ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue_pa0_presult ;
@@ -572,12 +559,12 @@ expr:Scopes__D__one_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Scopes__D__one_pvalue_pa0 ;
     sysml:owningRelationship expr:Scopes__D__one_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:Scopes__D__one_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:Scopes__D__one_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Scopes__D__one_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Scopes__D__one_pvalue_pa0_pout_om" ;
-    sysml:owner expr:Scopes__D__one_pvalue_pa0 ;
     sysml:memberElement expr:Scopes__D__one_pvalue_pa0_pout ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue_pa0_pout ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue_pa0_pout ;
@@ -588,6 +575,7 @@ expr:Scopes__D__one_pvalue_pa0_pout_om
     sysml:relatedElement expr:Scopes__D__one_pvalue_pa0, expr:Scopes__D__one_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:Scopes__D__one_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:Scopes__D__one_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Scopes__D__one_pvalue_pa0\"},{\"@id\":\"Scopes__D__one_pvalue_pa0_pout\"}]" .
 
 expr:Scopes__D__one_pvalue_pin1
@@ -604,7 +592,6 @@ expr:Scopes__D__one_pvalue_pin1
 expr:Scopes__D__one_pvalue_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "Scopes__D__one_pvalue_pin1_om" ;
-    sysml:owner expr:Scopes__D__one_pvalue ;
     sysml:memberElement expr:Scopes__D__one_pvalue_pin1 ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue_pin1 ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue_pin1 ;
@@ -621,7 +608,6 @@ expr:Scopes__D__one_pvalue_pin1_om
 expr:Scopes__D__one_pvalue_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Scopes__D__one_pvalue_pa0_om" ;
-    sysml:owner expr:Scopes__D__one_pvalue_pin1 ;
     sysml:memberElement expr:Scopes__D__one_pvalue_pa0 ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue_pa0 ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue_pa0 ;
@@ -641,12 +627,12 @@ expr:Scopes__D__one_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Scopes__D__one_pvalue ;
     sysml:owningRelationship expr:Scopes__D__one_pvalue_pout_om ;
-    sysml:owningMembership expr:Scopes__D__one_pvalue_pout_om .
+    sysml:owningMembership expr:Scopes__D__one_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Scopes__D__one_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Scopes__D__one_pvalue_pout_om" ;
-    sysml:owner expr:Scopes__D__one_pvalue ;
     sysml:memberElement expr:Scopes__D__one_pvalue_pout ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue_pout ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue_pout ;
@@ -657,12 +643,12 @@ expr:Scopes__D__one_pvalue_pout_om
     sysml:relatedElement expr:Scopes__D__one_pvalue, expr:Scopes__D__one_pvalue_pout ;
     sysml:ownedMemberFeature expr:Scopes__D__one_pvalue_pout ;
     sysml:ownedMemberParameter expr:Scopes__D__one_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Scopes__D__one_pvalue\"},{\"@id\":\"Scopes__D__one_pvalue_pout\"}]" .
 
 expr:Scopes__D__one_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "Scopes__D__one_pvalue_om" ;
-    sysml:owner elmt:Scopes__D__one ;
     sysml:memberElement expr:Scopes__D__one_pvalue ;
     sysml:ownedMemberElement expr:Scopes__D__one_pvalue ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pvalue ;
@@ -686,7 +672,6 @@ expr:Scopes__D__one_pmultiplicity
 expr:Scopes__D__one_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Scopes__D__one_pmultiplicity_om" ;
-    sysml:owner elmt:Scopes__D__one ;
     sysml:memberElement expr:Scopes__D__one_pmultiplicity ;
     sysml:ownedMemberElement expr:Scopes__D__one_pmultiplicity ;
     sysml:ownedRelatedElement expr:Scopes__D__one_pmultiplicity ;
@@ -727,7 +712,6 @@ elmt:Scopes__D__two
 elmt:Scopes__D__two_om
     a sysml:FeatureMembership ;
     sysml:elementId "Scopes__D__two_om" ;
-    sysml:owner elmt:Scopes__D ;
     sysml:memberElement elmt:Scopes__D__two ;
     sysml:ownedMemberElement elmt:Scopes__D__two ;
     sysml:ownedRelatedElement elmt:Scopes__D__two ;
@@ -771,7 +755,6 @@ expr:Scopes__D__two_pvalue_pfunction
     a sysml:Membership ;
     sysml:elementId "Scopes__D__two_pvalue_pfunction" ;
     sysml:memberElement "select" ;
-    sysml:owner expr:Scopes__D__two_pvalue ;
     sysml:owningRelatedElement expr:Scopes__D__two_pvalue .
 
 expr:Scopes__D__two_pvalue_poperand
@@ -796,7 +779,6 @@ expr:Scopes__D__two_pvalue_poperand_preferent
     a sysml:Membership ;
     sysml:elementId "Scopes__D__two_pvalue_poperand_preferent" ;
     sysml:memberElement elmt:Scopes__D__xs ;
-    sysml:owner expr:Scopes__D__two_pvalue_poperand ;
     sysml:owningRelatedElement expr:Scopes__D__two_pvalue_poperand ;
     sysml:source expr:Scopes__D__two_pvalue_poperand ;
     sysml:target elmt:Scopes__D__xs ;
@@ -810,12 +792,12 @@ expr:Scopes__D__two_pvalue_poperand_pout
     sysml:direction "out" ;
     sysml:owner expr:Scopes__D__two_pvalue_poperand ;
     sysml:owningRelationship expr:Scopes__D__two_pvalue_poperand_pout_om ;
-    sysml:owningMembership expr:Scopes__D__two_pvalue_poperand_pout_om .
+    sysml:owningMembership expr:Scopes__D__two_pvalue_poperand_pout_om ;
+    sysml:name "result" .
 
 expr:Scopes__D__two_pvalue_poperand_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Scopes__D__two_pvalue_poperand_pout_om" ;
-    sysml:owner expr:Scopes__D__two_pvalue_poperand ;
     sysml:memberElement expr:Scopes__D__two_pvalue_poperand_pout ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue_poperand_pout ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue_poperand_pout ;
@@ -826,6 +808,7 @@ expr:Scopes__D__two_pvalue_poperand_pout_om
     sysml:relatedElement expr:Scopes__D__two_pvalue_poperand, expr:Scopes__D__two_pvalue_poperand_pout ;
     sysml:ownedMemberFeature expr:Scopes__D__two_pvalue_poperand_pout ;
     sysml:ownedMemberParameter expr:Scopes__D__two_pvalue_poperand_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Scopes__D__two_pvalue_poperand\"},{\"@id\":\"Scopes__D__two_pvalue_poperand_pout\"}]" .
 
 expr:Scopes__D__two_pvalue_pin0
@@ -842,7 +825,6 @@ expr:Scopes__D__two_pvalue_pin0
 expr:Scopes__D__two_pvalue_pin0_om
     a sysml:ParameterMembership ;
     sysml:elementId "Scopes__D__two_pvalue_pin0_om" ;
-    sysml:owner expr:Scopes__D__two_pvalue ;
     sysml:memberElement expr:Scopes__D__two_pvalue_pin0 ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue_pin0 ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue_pin0 ;
@@ -859,7 +841,6 @@ expr:Scopes__D__two_pvalue_pin0_om
 expr:Scopes__D__two_pvalue_poperand_om
     a sysml:FeatureValue ;
     sysml:elementId "Scopes__D__two_pvalue_poperand_om" ;
-    sysml:owner expr:Scopes__D__two_pvalue_pin0 ;
     sysml:memberElement expr:Scopes__D__two_pvalue_poperand ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue_poperand ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue_poperand ;
@@ -914,7 +895,6 @@ expr:Scopes__D__two_pvalue_pa0_pbody
 expr:Scopes__D__two_pvalue_pa0_pbody_om
     a sysml:FeatureMembership ;
     sysml:elementId "Scopes__D__two_pvalue_pa0_pbody_om" ;
-    sysml:owner expr:Scopes__D__two_pvalue_pa0 ;
     sysml:memberElement expr:Scopes__D__two_pvalue_pa0_pbody ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue_pa0_pbody ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue_pa0_pbody ;
@@ -942,7 +922,6 @@ expr:Scopes__D__two_pvalue_pa0_pin0
 expr:Scopes__D__two_pvalue_pa0_pin0_om
     a sysml:FeatureMembership ;
     sysml:elementId "Scopes__D__two_pvalue_pa0_pin0_om" ;
-    sysml:owner expr:Scopes__D__two_pvalue_pa0_pbody ;
     sysml:memberElement expr:Scopes__D__two_pvalue_pa0_pin0 ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue_pa0_pin0 ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue_pa0_pin0 ;
@@ -976,7 +955,6 @@ expr:Scopes__D__two_pvalue_pa0_presult_preferent
     a sysml:Membership ;
     sysml:elementId "Scopes__D__two_pvalue_pa0_presult_preferent" ;
     sysml:memberElement "Gauge" ;
-    sysml:owner expr:Scopes__D__two_pvalue_pa0_presult ;
     sysml:owningRelatedElement expr:Scopes__D__two_pvalue_pa0_presult .
 
 expr:Scopes__D__two_pvalue_pa0_presult_pout
@@ -986,12 +964,12 @@ expr:Scopes__D__two_pvalue_pa0_presult_pout
     sysml:direction "out" ;
     sysml:owner expr:Scopes__D__two_pvalue_pa0_presult ;
     sysml:owningRelationship expr:Scopes__D__two_pvalue_pa0_presult_pout_om ;
-    sysml:owningMembership expr:Scopes__D__two_pvalue_pa0_presult_pout_om .
+    sysml:owningMembership expr:Scopes__D__two_pvalue_pa0_presult_pout_om ;
+    sysml:name "result" .
 
 expr:Scopes__D__two_pvalue_pa0_presult_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Scopes__D__two_pvalue_pa0_presult_pout_om" ;
-    sysml:owner expr:Scopes__D__two_pvalue_pa0_presult ;
     sysml:memberElement expr:Scopes__D__two_pvalue_pa0_presult_pout ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue_pa0_presult_pout ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue_pa0_presult_pout ;
@@ -1002,12 +980,12 @@ expr:Scopes__D__two_pvalue_pa0_presult_pout_om
     sysml:relatedElement expr:Scopes__D__two_pvalue_pa0_presult, expr:Scopes__D__two_pvalue_pa0_presult_pout ;
     sysml:ownedMemberFeature expr:Scopes__D__two_pvalue_pa0_presult_pout ;
     sysml:ownedMemberParameter expr:Scopes__D__two_pvalue_pa0_presult_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Scopes__D__two_pvalue_pa0_presult\"},{\"@id\":\"Scopes__D__two_pvalue_pa0_presult_pout\"}]" .
 
 expr:Scopes__D__two_pvalue_pa0_presult_om
     a sysml:ResultExpressionMembership ;
     sysml:elementId "Scopes__D__two_pvalue_pa0_presult_om" ;
-    sysml:owner expr:Scopes__D__two_pvalue_pa0_pbody ;
     sysml:memberElement expr:Scopes__D__two_pvalue_pa0_presult ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue_pa0_presult ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue_pa0_presult ;
@@ -1027,12 +1005,12 @@ expr:Scopes__D__two_pvalue_pa0_pout
     sysml:direction "out" ;
     sysml:owner expr:Scopes__D__two_pvalue_pa0 ;
     sysml:owningRelationship expr:Scopes__D__two_pvalue_pa0_pout_om ;
-    sysml:owningMembership expr:Scopes__D__two_pvalue_pa0_pout_om .
+    sysml:owningMembership expr:Scopes__D__two_pvalue_pa0_pout_om ;
+    sysml:name "result" .
 
 expr:Scopes__D__two_pvalue_pa0_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Scopes__D__two_pvalue_pa0_pout_om" ;
-    sysml:owner expr:Scopes__D__two_pvalue_pa0 ;
     sysml:memberElement expr:Scopes__D__two_pvalue_pa0_pout ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue_pa0_pout ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue_pa0_pout ;
@@ -1043,6 +1021,7 @@ expr:Scopes__D__two_pvalue_pa0_pout_om
     sysml:relatedElement expr:Scopes__D__two_pvalue_pa0, expr:Scopes__D__two_pvalue_pa0_pout ;
     sysml:ownedMemberFeature expr:Scopes__D__two_pvalue_pa0_pout ;
     sysml:ownedMemberParameter expr:Scopes__D__two_pvalue_pa0_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Scopes__D__two_pvalue_pa0\"},{\"@id\":\"Scopes__D__two_pvalue_pa0_pout\"}]" .
 
 expr:Scopes__D__two_pvalue_pin1
@@ -1059,7 +1038,6 @@ expr:Scopes__D__two_pvalue_pin1
 expr:Scopes__D__two_pvalue_pin1_om
     a sysml:ParameterMembership ;
     sysml:elementId "Scopes__D__two_pvalue_pin1_om" ;
-    sysml:owner expr:Scopes__D__two_pvalue ;
     sysml:memberElement expr:Scopes__D__two_pvalue_pin1 ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue_pin1 ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue_pin1 ;
@@ -1076,7 +1054,6 @@ expr:Scopes__D__two_pvalue_pin1_om
 expr:Scopes__D__two_pvalue_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "Scopes__D__two_pvalue_pa0_om" ;
-    sysml:owner expr:Scopes__D__two_pvalue_pin1 ;
     sysml:memberElement expr:Scopes__D__two_pvalue_pa0 ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue_pa0 ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue_pa0 ;
@@ -1096,12 +1073,12 @@ expr:Scopes__D__two_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Scopes__D__two_pvalue ;
     sysml:owningRelationship expr:Scopes__D__two_pvalue_pout_om ;
-    sysml:owningMembership expr:Scopes__D__two_pvalue_pout_om .
+    sysml:owningMembership expr:Scopes__D__two_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Scopes__D__two_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Scopes__D__two_pvalue_pout_om" ;
-    sysml:owner expr:Scopes__D__two_pvalue ;
     sysml:memberElement expr:Scopes__D__two_pvalue_pout ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue_pout ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue_pout ;
@@ -1112,12 +1089,12 @@ expr:Scopes__D__two_pvalue_pout_om
     sysml:relatedElement expr:Scopes__D__two_pvalue, expr:Scopes__D__two_pvalue_pout ;
     sysml:ownedMemberFeature expr:Scopes__D__two_pvalue_pout ;
     sysml:ownedMemberParameter expr:Scopes__D__two_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Scopes__D__two_pvalue\"},{\"@id\":\"Scopes__D__two_pvalue_pout\"}]" .
 
 expr:Scopes__D__two_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "Scopes__D__two_pvalue_om" ;
-    sysml:owner elmt:Scopes__D__two ;
     sysml:memberElement expr:Scopes__D__two_pvalue ;
     sysml:ownedMemberElement expr:Scopes__D__two_pvalue ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pvalue ;
@@ -1141,7 +1118,6 @@ expr:Scopes__D__two_pmultiplicity
 expr:Scopes__D__two_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Scopes__D__two_pmultiplicity_om" ;
-    sysml:owner elmt:Scopes__D__two ;
     sysml:memberElement expr:Scopes__D__two_pmultiplicity ;
     sysml:ownedMemberElement expr:Scopes__D__two_pmultiplicity ;
     sysml:ownedRelatedElement expr:Scopes__D__two_pmultiplicity ;
@@ -1182,7 +1158,6 @@ elmt:Scopes__D__outside
 elmt:Scopes__D__outside_om
     a sysml:FeatureMembership ;
     sysml:elementId "Scopes__D__outside_om" ;
-    sysml:owner elmt:Scopes__D ;
     sysml:memberElement elmt:Scopes__D__outside ;
     sysml:ownedMemberElement elmt:Scopes__D__outside ;
     sysml:ownedRelatedElement elmt:Scopes__D__outside ;
@@ -1218,7 +1193,6 @@ expr:Scopes__D__outside_pvalue_preferent
     a sysml:Membership ;
     sysml:elementId "Scopes__D__outside_pvalue_preferent" ;
     sysml:memberElement elmt:Lib__limit ;
-    sysml:owner expr:Scopes__D__outside_pvalue ;
     sysml:owningRelatedElement expr:Scopes__D__outside_pvalue ;
     sysml:source expr:Scopes__D__outside_pvalue ;
     sysml:target elmt:Lib__limit ;
@@ -1232,12 +1206,12 @@ expr:Scopes__D__outside_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Scopes__D__outside_pvalue ;
     sysml:owningRelationship expr:Scopes__D__outside_pvalue_pout_om ;
-    sysml:owningMembership expr:Scopes__D__outside_pvalue_pout_om .
+    sysml:owningMembership expr:Scopes__D__outside_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Scopes__D__outside_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Scopes__D__outside_pvalue_pout_om" ;
-    sysml:owner expr:Scopes__D__outside_pvalue ;
     sysml:memberElement expr:Scopes__D__outside_pvalue_pout ;
     sysml:ownedMemberElement expr:Scopes__D__outside_pvalue_pout ;
     sysml:ownedRelatedElement expr:Scopes__D__outside_pvalue_pout ;
@@ -1248,12 +1222,12 @@ expr:Scopes__D__outside_pvalue_pout_om
     sysml:relatedElement expr:Scopes__D__outside_pvalue, expr:Scopes__D__outside_pvalue_pout ;
     sysml:ownedMemberFeature expr:Scopes__D__outside_pvalue_pout ;
     sysml:ownedMemberParameter expr:Scopes__D__outside_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Scopes__D__outside_pvalue\"},{\"@id\":\"Scopes__D__outside_pvalue_pout\"}]" .
 
 expr:Scopes__D__outside_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "Scopes__D__outside_pvalue_om" ;
-    sysml:owner elmt:Scopes__D__outside ;
     sysml:memberElement expr:Scopes__D__outside_pvalue ;
     sysml:ownedMemberElement expr:Scopes__D__outside_pvalue ;
     sysml:ownedRelatedElement expr:Scopes__D__outside_pvalue ;
@@ -1277,7 +1251,6 @@ expr:Scopes__D__outside_pmultiplicity
 expr:Scopes__D__outside_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Scopes__D__outside_pmultiplicity_om" ;
-    sysml:owner elmt:Scopes__D__outside ;
     sysml:memberElement expr:Scopes__D__outside_pmultiplicity ;
     sysml:ownedMemberElement expr:Scopes__D__outside_pmultiplicity ;
     sysml:ownedRelatedElement expr:Scopes__D__outside_pmultiplicity ;
@@ -1319,7 +1292,6 @@ elmt:Scopes__D__g
 elmt:Scopes__D__g_om
     a sysml:FeatureMembership ;
     sysml:elementId "Scopes__D__g_om" ;
-    sysml:owner elmt:Scopes__D ;
     sysml:memberElement elmt:Scopes__D__g ;
     sysml:ownedMemberElement elmt:Scopes__D__g ;
     sysml:ownedRelatedElement elmt:Scopes__D__g ;
@@ -1344,7 +1316,6 @@ expr:Scopes__D__g_pmultiplicity
 expr:Scopes__D__g_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Scopes__D__g_pmultiplicity_om" ;
-    sysml:owner elmt:Scopes__D__g ;
     sysml:memberElement expr:Scopes__D__g_pmultiplicity ;
     sysml:ownedMemberElement expr:Scopes__D__g_pmultiplicity ;
     sysml:ownedRelatedElement expr:Scopes__D__g_pmultiplicity ;
@@ -1366,7 +1337,6 @@ elmt:Lib__limit_ft0
     sysml:type elmt:Lib__Gauge ;
     sysml:general elmt:Lib__Gauge ;
     sysml:target elmt:Lib__Gauge ;
-    sysml:owner elmt:Lib__limit ;
     sysml:relatedElement elmt:Lib__limit, elmt:Lib__Gauge ;
     json:relatedElement "[{\"@id\":\"Lib__limit\"},{\"@id\":\"Lib__Gauge\"}]" .
 
@@ -1381,7 +1351,6 @@ elmt:Scopes__D__g_ft0
     sysml:type elmt:Lib__Gauge ;
     sysml:general elmt:Lib__Gauge ;
     sysml:target elmt:Lib__Gauge ;
-    sysml:owner elmt:Scopes__D__g ;
     sysml:relatedElement elmt:Scopes__D__g, elmt:Lib__Gauge ;
     json:relatedElement "[{\"@id\":\"Scopes__D__g\"},{\"@id\":\"Lib__Gauge\"}]" .
 

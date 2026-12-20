@@ -71,7 +71,7 @@ func caseSteps(owner ast.Node, body []ast.Node, scope *symbols.Scope, resolver *
 				flowStarted = true
 			}
 		}
-		graph, err := lowerActionFlowWithTypingAndAncestors(members, scope, resolver, exprs, false, nil)
+		draft, err := draftActionFlow(members, scope, resolver, exprs, false, nil)
 		if err != nil {
 			return append(append(locals, Unsupported{
 				Description: "the flow the steps of the body state: " + err.Error(),
@@ -79,9 +79,9 @@ func caseSteps(owner ast.Node, body []ast.Node, scope *symbols.Scope, resolver *
 				Scope:       scope,
 			}), results...)
 		}
-		addCasePerformNodes(graph, members, scope)
-		addCaseStatementRuns(graph, body, statementRuns)
-		graph.assignIDs()
+		addCasePerformNodes(draft, members, scope)
+		addCaseStatementRuns(draft, body, statementRuns)
+		graph := draft.seal()
 		graph.UnstatedCaseFlow = true
 		StartFlow(graph)
 		flow := Block{Node: owner, Scope: scope, Graph: graph, Own: true, Stated: true}
@@ -101,8 +101,8 @@ func caseSteps(owner ast.Node, body []ast.Node, scope *symbols.Scope, resolver *
 	graph, err := lowerActionFlow(stated, scope, resolver)
 	var nodes map[ast.Node]bool
 	if err == nil {
-		nodes = make(map[ast.Node]bool, len(graph.Nodes))
-		for _, node := range graph.Nodes {
+		nodes = make(map[ast.Node]bool, graph.NodeCount())
+		for _, node := range graph.decls() {
 			nodes[node] = true
 		}
 	}
@@ -134,7 +134,7 @@ func caseSteps(owner ast.Node, body []ast.Node, scope *symbols.Scope, resolver *
 	return append(append(locals, flow), results...)
 }
 
-func addCasePerformNodes(graph *ActionGraph, members []ast.Node, scope *symbols.Scope) {
+func addCasePerformNodes(graph *flowDraft, members []ast.Node, scope *symbols.Scope) {
 	for _, member := range members {
 		node, ok := unwrapMembership(member).(*ast.PerformActionNode)
 		if !ok {
@@ -187,7 +187,7 @@ func caseTrailingResults(body []ast.Node, scope *symbols.Scope, resolver *resolv
 	return trailing
 }
 
-func addCaseStatementRuns(graph *ActionGraph, body []ast.Node, runs map[ast.Node]Statement) {
+func addCaseStatementRuns(graph *flowDraft, body []ast.Node, runs map[ast.Node]Statement) {
 	if len(runs) == 0 {
 		return
 	}
@@ -278,16 +278,16 @@ func stepName(node ast.Node) string {
 // reports why (FlowStartError).
 func StartFlow(graph *ActionGraph) {
 	if graph.UnstatedCaseFlow {
-		graph.Initial = nil
-		graph.Concurrent = append([]ast.Node(nil), graph.Nodes...)
+		graph.initial = 0
+		graph.concurrent = graph.NodeIDs()
 		return
 	}
-	if graph.Initial == nil {
+	if graph.initial == 0 {
 		if start, err := CaseFlowStart(graph); err == nil {
-			graph.Initial = start
+			graph.initial = graph.ids[start]
 		}
 	}
-	graph.Concurrent = unorderedSubactions(graph)
+	graph.concurrent = graph.nodeIDs(unorderedSubactions(graph))
 }
 
 // CaseFlowStart finds the step a flow starts at where no `first` or start node
@@ -297,7 +297,7 @@ func StartFlow(graph *ActionGraph) {
 func CaseFlowStart(graph *ActionGraph) (ast.Node, error) {
 	preceded := precededNodes(graph)
 	var starts []ast.Node
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if _, final := node.(*ast.FinalNode); !final && !preceded[node] && performedStep(graph, node) {
 			starts = append(starts, node)
 		}

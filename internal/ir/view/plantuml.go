@@ -47,8 +47,8 @@ func (r *Rendering) PlantUMLWith(options Options) (string, error) {
 	if r.Run && r.Kind == KindTimeline {
 		return r.runTimelinePlantUML(options), nil
 	}
-	r = r.showing(options.Show).settleUnplaced(options.Unplaced, options.Compartments, FormPlantUML)
-	w := &plantumlWriter{kind: r.Kind, borders: r.Kind.paletteBorders(), fills: familyFills{palette: options.Palette, tree: r.Kind == KindTree, sequence: r.Kind == KindSequence},
+	r = r.sharingRoles(options.Roles).showing(options.Show).settleUnplaced(options.Unplaced, options.Compartments, FormPlantUML)
+	w := &plantumlWriter{kind: r.Kind, order: r.rankOrder(), borders: r.Kind.paletteBorders(), fills: familyFills{palette: options.Palette, tree: r.Kind == KindTree, sequence: r.Kind == KindSequence},
 		labels: labelsOf(r.Roots, false, nil, r.Shown), ports: r.portView(options.Ports), links: options.Links,
 		writtenPorts: make(map[string]struct{}), nesting: r.nestingEdges()}
 	w.labels.listedPin = r.listedPin(func(node *Node, port Port) bool { return r.Kind == KindMixed && drawsPort(w.ports.of(node), port) })
@@ -57,6 +57,7 @@ func (r *Rendering) PlantUMLWith(options Options) (string, error) {
 		w.fills.collect(root)
 	}
 	var notices []string
+	options.Direction = r.flow(options.Direction)
 	direction, reversed := plantumlDirection(options.Direction)
 	if options.Direction == "" && r.Kind == KindCase {
 		direction, reversed = plantumlDirection(DirectionLeftRight)
@@ -135,6 +136,7 @@ type plantumlWriter struct {
 	links        Links
 	writtenPorts map[string]struct{}
 	nesting      map[[2]string]bool // the tree's children whose membership is an edge of its own
+	order        rankOrder          // which edges run against the rank order
 }
 
 // countGeometry counts the nodes a Geometry positions and the edges with a route.
@@ -292,6 +294,7 @@ func (w *plantumlWriter) writeRectangleDiagram(r *Rendering) {
 	for _, edge := range r.Edges {
 		w.writeArrowEdge(edge, portOr(edge.FromPort, edge.From), portOr(edge.ToPort, edge.To), false)
 	}
+	w.writeRankLinks(r)
 }
 
 // portOr is the alias an edge ends at: the port when it names one, else the node.
@@ -341,6 +344,15 @@ func (w *plantumlWriter) writeCaseMixedDiagram(r *Rendering, mixed bool) {
 	}
 	for _, edge := range r.Edges {
 		w.writeEdge(edge)
+	}
+	w.writeRankLinks(r)
+}
+
+// writeRankLinks writes the hidden arrows that keep ranked siblings in rank
+// order: PlantUML lays a hidden arrow out and draws none.
+func (w *plantumlWriter) writeRankLinks(r *Rendering) {
+	for _, link := range r.rankLinks() {
+		fmt.Fprintf(&w.b, "%s -[hidden]-> %s\n", link.From, link.To)
 	}
 }
 
@@ -414,7 +426,7 @@ func (w *plantumlWriter) writeCaseMixedNode(node *Node, depth int, mixed bool) {
 	case node.Kind == "subject":
 		fmt.Fprintf(&w.b, "%srectangle %s as %s%s\n", indent, label, node.ID, w.decoration(node))
 	case node.Kind == "objective":
-		if url, ok := w.links.URL(node.Origin); ok {
+		if url, ok := w.links.URL(node.Origin, node.ElementID); ok {
 			note := strings.ReplaceAll(w.plantumlLabel(node), `\n`, "\n")
 			fmt.Fprintf(&w.b, "%snote as %s%s\n", indent, node.ID, w.noteDecoration(node))
 			for _, line := range strings.Split(note, "\n") {
@@ -492,7 +504,7 @@ func (w *plantumlWriter) writeStateNode(node *Node, depth int, starts map[string
 	}
 	for _, child := range node.Children {
 		for _, edge := range starts[child.ID] {
-			w.writeArrow(indent+"  ", "[*]", edge.To, plantumlArrow(edge.Kind), edge.Label, Origin{}, false)
+			w.writeArrow(indent+"  ", plantumlArrowSpec{from: "[*]", to: edge.To, arrow: plantumlArrow(edge.Kind), label: edge.Label})
 		}
 	}
 	fmt.Fprintf(&w.b, "%s}\n", indent)
@@ -565,26 +577,35 @@ func (w *plantumlWriter) writeEdge(edge Edge) {
 	w.writeArrowEdge(edge, from, to, false)
 }
 
+// plantumlArrowSpec is one arrow statement: its two aliases, the arrow between them, its
+// text, and the element it links to; sequence marks a sequence diagram's message.
+type plantumlArrowSpec struct {
+	from, to, arrow, label string
+	origin                 Origin
+	elementID              string
+	sequence               bool
+}
+
 // writeArrow writes one arrow statement between two aliases.
-func (w *plantumlWriter) writeArrow(indent, from, to, arrow, label string, origin Origin, sequence bool) {
+func (w *plantumlWriter) writeArrow(indent string, a plantumlArrowSpec) {
 	link := ""
-	if url, ok := w.links.URL(origin); ok {
+	if url, ok := w.links.URL(a.origin, a.elementID); ok {
 		link = " [[" + url + "]]"
 	}
-	if label == "" {
-		if link != "" && !sequence {
-			fmt.Fprintf(&w.b, "%s%s %s %s :%s\n", indent, from, arrow, to, link)
+	if a.label == "" {
+		if link != "" && !a.sequence {
+			fmt.Fprintf(&w.b, "%s%s %s %s :%s\n", indent, a.from, a.arrow, a.to, link)
 			return
 		}
-		fmt.Fprintf(&w.b, "%s%s %s %s%s\n", indent, from, arrow, to, link)
+		fmt.Fprintf(&w.b, "%s%s %s %s%s\n", indent, a.from, a.arrow, a.to, link)
 		return
 	}
-	edgeText := plantumlEdgeText(w.kind, label)
-	if sequence && link != "" {
-		fmt.Fprintf(&w.b, "%s%s %s %s :%s %s\n", indent, from, arrow, to, link, edgeText)
+	edgeText := plantumlEdgeText(w.kind, a.label)
+	if a.sequence && link != "" {
+		fmt.Fprintf(&w.b, "%s%s %s %s :%s %s\n", indent, a.from, a.arrow, a.to, link, edgeText)
 		return
 	}
-	fmt.Fprintf(&w.b, "%s%s %s %s : %s%s\n", indent, from, arrow, to, edgeText, link)
+	fmt.Fprintf(&w.b, "%s%s %s %s : %s%s\n", indent, a.from, a.arrow, a.to, edgeText, link)
 }
 
 // writeArrowEdge writes an edge as an arrow between its ends, an end name set
@@ -594,6 +615,8 @@ func (w *plantumlWriter) writeArrowEdge(edge Edge, from, to string, sequence boo
 	arrow := plantumlArrow(edge.Kind)
 	if sequence {
 		arrow = plantumlSequenceArrow(edge.Kind)
+	} else if w.order.against(edge.From, edge.To) {
+		arrow = plantumlUnranked(arrow)
 	}
 	if edge.FromLabel != "" {
 		from += " " + plantumlQuote(plantumlEdgeText(w.kind, edge.FromLabel))
@@ -601,7 +624,17 @@ func (w *plantumlWriter) writeArrowEdge(edge Edge, from, to string, sequence boo
 	if edge.ToLabel != "" {
 		to = plantumlQuote(plantumlEdgeText(w.kind, edge.ToLabel)) + " " + to
 	}
-	w.writeArrow("", from, to, arrow, edge.Label, edge.Origin, sequence)
+	w.writeArrow("", plantumlArrowSpec{from: from, to: to, arrow: arrow, label: edge.Label, origin: edge.Origin, elementID: edge.ElementID, sequence: sequence})
+}
+
+// plantumlUnranked is arrow ranking nothing: an edge against the ranks, laid out
+// like any other, would undo the hidden arrows that keep them.
+func plantumlUnranked(arrow string) string {
+	if style := strings.Index(arrow, "]"); style >= 0 {
+		return arrow[:style] + ",norank" + arrow[style:]
+	}
+	line := strings.IndexAny(arrow, "-.")
+	return arrow[:line+1] + "[norank]" + arrow[line+1:]
 }
 
 // plantumlEdgeText preserves case and mixed relationship guillemets in labels.
@@ -681,7 +714,7 @@ func (w *plantumlWriter) decoration(node *Node) string {
 		// PlantUML draws a pseudostate only when its stereotype stands alone.
 		fmt.Fprintf(&out, " <<%s>>", pseudostate)
 		if _, unlinked := plantumlUnlinkedPseudostates[pseudostate]; !unlinked || (w.kind != KindState && w.kind != KindAction) {
-			if url, ok := w.links.URL(node.Origin); ok {
+			if url, ok := w.links.URL(node.Origin, node.ElementID); ok {
 				fmt.Fprintf(&out, " [[%s]]", url)
 			}
 		}
@@ -693,7 +726,7 @@ func (w *plantumlWriter) decoration(node *Node) string {
 	if shape := plantumlShapeStereotype(node); shape != "" && shape != node.Kind {
 		fmt.Fprintf(&out, " <<%s>>", shape)
 	}
-	if url, ok := w.links.URL(node.Origin); ok {
+	if url, ok := w.links.URL(node.Origin, node.ElementID); ok {
 		fmt.Fprintf(&out, " [[%s]]", url)
 	}
 	switch {

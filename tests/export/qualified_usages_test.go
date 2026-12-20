@@ -82,6 +82,7 @@ func withoutSysx(t *testing.T, turtle []byte) []byte {
 // The qualified usages' metaclasses carry their keywords: perform, exhibit,
 // include, assert and satisfy all come back from the typed facts alone.
 func TestQualifiedUsageKeywordsFromMetaclass(t *testing.T) {
+	t.Parallel()
 	want := mustRead(t, qualifiedUsagesPath)
 
 	back, err := convert.Convert("m.json", withoutSysxJSON(t, qualifiedUsagesPath), convert.FormatAPIJSON, convert.FormatSysML)
@@ -109,6 +110,7 @@ func TestQualifiedUsageKeywordsFromMetaclass(t *testing.T) {
 // qualified forms: `perform`/`exhibit` named and `a.b :>> x` references, the
 // `include`/`assert`/`satisfy` reference forms unnamed.
 func TestToolkitQualifiedUsagesDecode(t *testing.T) {
+	t.Parallel()
 	toolkit := mustRead(t, filepath.Join("testdata", "interchange", "qualified_usages.toolkit.compact.json"))
 	back, err := convert.Convert("m.json", toolkit, convert.FormatAPIJSON, convert.FormatSysML)
 	if err != nil {
@@ -130,6 +132,7 @@ func TestToolkitQualifiedUsagesDecode(t *testing.T) {
 // A recorded qualifier keyword that contradicts the metaclass is refused:
 // `perform` cannot stand on a plain ActionUsage.
 func TestQualifierKeywordContradictsMetaclass(t *testing.T) {
+	t.Parallel()
 	var elements []map[string]any
 	if err := json.Unmarshal(withoutSysxJSON(t, qualifiedUsagesPath), &elements); err != nil {
 		t.Fatal(err)
@@ -163,6 +166,7 @@ func TestQualifierKeywordContradictsMetaclass(t *testing.T) {
 // The decode of the toolkit's element form re-encodes with the same per-@type
 // counts of qualified usages our own graph states.
 func TestQualifiedUsageTypeCountsSurviveToolkitDecode(t *testing.T) {
+	t.Parallel()
 	count := func(document []byte) map[string]int {
 		var elements []map[string]any
 		if err := json.Unmarshal(document, &elements); err != nil {
@@ -210,6 +214,7 @@ func mustConvert(t *testing.T, path string, to convert.Format) []byte {
 // members included — the qualifier exemption covers a transition's effect
 // (the legacy shape), not them.
 func TestStateBodyPerformKeepsQualifier(t *testing.T) {
+	t.Parallel()
 	src := "package P {\n\taction def A;\n\taction a1 : A;\n\tstate def S;\n\tstate running : S {\n\t\tperform action step : A;\n\t\tperform a1;\n\t\tdo action stop : A;\n\t}\n}"
 	document, err := convert.Convert("m.sysml", []byte(src), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {

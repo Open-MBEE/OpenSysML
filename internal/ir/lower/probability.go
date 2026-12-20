@@ -91,7 +91,7 @@ func (e *ProbabilityError) Span() source.Span {
 }
 
 // probabilityReader reads Probability annotations by resolving the type each
-// annotation names; nil reads none, as a lowering with no resolver must.
+// annotation names; with no resolver it refuses an annotated succession instead.
 type probabilityReader struct {
 	resolver *resolve.Resolver
 	scope    *symbols.Scope
@@ -101,7 +101,7 @@ type probabilityReader struct {
 // none, and refuses a body that states it twice or binds anything but p.
 func (r *probabilityReader) read(members []ast.Node) (*Probability, error) {
 	if r == nil || r.resolver == nil {
-		return nil, nil
+		return nil, refuseUnreadable(members)
 	}
 	var found *Probability
 	for _, member := range members {
@@ -120,6 +120,18 @@ func (r *probabilityReader) read(members []ast.Node) (*Probability, error) {
 		found = p
 	}
 	return found, nil
+}
+
+// refuseUnreadable refuses a succession body that annotates the succession when no
+// resolver can say whether the annotation's type is Probability, so no weight is dropped.
+func refuseUnreadable(members []ast.Node) error {
+	for _, member := range members {
+		if _, _, ok := annotationOf(unwrapMembership(member)); ok {
+			return &ProbabilityError{Node: unwrapMembership(member), Reason: "the succession is annotated, and without a resolver " +
+				"the annotation cannot be told from a Probability; lower the action with a resolver"}
+		}
+	}
+	return nil
 }
 
 // refuseStray refuses a Probability written as a member of the action body itself,
@@ -231,7 +243,7 @@ func metadataFeatureName(u *ast.Usage) string {
 // checkProbabilities refuses weights where they have no meaning: on a succession out
 // of anything but a decision node, on some but not all of a decision's, a constant
 // outside 0..1, or constants out of one decision that do not sum to 1.
-func checkProbabilities(graph *ActionGraph) error {
+func checkProbabilities(graph *flowDraft) error {
 	for _, node := range graph.Nodes {
 		edges := graph.Edges[node]
 		weighted := 0
@@ -645,29 +657,38 @@ func TransitionGroups(source ast.Node, transitions []*Transition) [][]int {
 // transitionSources lists the vertices transitions leave, states then
 // pseudostates in declaration order, so the first refusal is deterministic.
 func (g *StateGraph) transitionSources() []ast.Node {
-	seen := make(map[ast.Node]bool, len(g.Transitions))
+	seen := make(map[ast.Node]bool)
 	var sources []ast.Node
 	add := func(node ast.Node) {
-		if node == nil || seen[node] || len(g.Transitions[node]) == 0 {
+		if node == nil || seen[node] || len(g.transitionsFrom(node)) == 0 {
 			return
 		}
 		seen[node] = true
 		sources = append(sources, node)
 	}
-	for _, state := range g.States {
+	for _, state := range g.stateDecls() {
 		add(state)
 	}
-	for _, ps := range g.Pseudostates {
+	for _, ps := range g.pseudoDecls() {
 		add(ps)
 	}
 	// Graph-only states are in no vertex list, but statesInOrder reaches them.
 	for _, state := range g.statesInOrder() {
 		add(state)
 	}
+	// What is left are the terminate actions a transition leaves.
 	var rest []ast.Node
-	for node := range g.Transitions {
-		if !seen[node] {
-			rest = append(rest, node)
+	if g.draft != nil {
+		for node := range g.draft.Transitions {
+			if !seen[node] {
+				rest = append(rest, node)
+			}
+		}
+	} else {
+		for _, usage := range g.terminateDecls() {
+			if len(g.transitionsFrom(usage)) > 0 {
+				rest = append(rest, usage)
+			}
 		}
 	}
 	slices.SortFunc(rest, func(a, b ast.Node) int {
@@ -683,7 +704,7 @@ func (g *StateGraph) transitionSources() []ast.Node {
 // one group that do not sum to 1.
 func checkTransitionProbabilities(graph *StateGraph) error {
 	for _, source := range graph.transitionSources() {
-		transitions := graph.Transitions[source]
+		transitions := graph.transitionsFrom(source)
 		groups := TransitionGroups(source, transitions)
 		if pseudo, pseudostate := source.(*ast.PseudostateNode); pseudostate && len(groups) == 0 {
 			// A weight on a branch no pick draws among is refused outright.

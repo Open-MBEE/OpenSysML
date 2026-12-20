@@ -85,11 +85,11 @@ func (m *migration) behaviorWritesMember(b, c *sysmlv1.Element) bool {
 	}
 	switch c.Role {
 	case "ownedBehavior", "nestedClassifier", "ownedAttribute", "ownedRule":
-		return b.Type == "Activity" || b.Type == "StateMachine"
+		return m.writesActivityBody(b) || b.Type == "StateMachine"
 	case "ownedParameterSet":
 		return true
 	case "node", "edge", "group":
-		return b.Type == "Activity"
+		return m.writesActivityBody(b)
 	case "variable":
 		return m.declaresVariable(b)
 	case "ownedOperation", "connectionPoint":
@@ -98,6 +98,16 @@ func (m *migration) behaviorWritesMember(b, c *sysmlv1.Element) bool {
 		return b.Type == "Interaction"
 	}
 	return false
+}
+
+// writesActivityBody reports whether b is an activity whose graph and members its v2
+// body declares: every one but a test case, of which only the verified requirements are.
+func (m *migration) writesActivityBody(b *sysmlv1.Element) bool {
+	if b.Type != "Activity" {
+		return false
+	}
+	cat, _ := m.classify(b)
+	return cat != catVerificationDef
 }
 
 // declaresVariable reports whether b's v2 body declares its variable children

@@ -28,7 +28,7 @@ const functionSource = `package F {
 		calc scale { in x : Real; return : Real = x * k; }
 	}
 	part holder : Scaler;
-	attribute scaler = holder.scale;
+	ref scaler = holder.scale;
 
 	action applyTwice {
 		in calc f { in v : Real; return : Real; }

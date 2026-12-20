@@ -2,7 +2,7 @@ package Probe {
 	private import DocumentQueries::*;
 	private import KerML::Root::Element;
 	private import ScalarValues::*;
-	private import QVTS::*;
+	private import QVTSView::*;
 
 	part def Payload {
 		attribute mass : Real;

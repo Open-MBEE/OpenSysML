@@ -138,6 +138,24 @@ func (ec *EvalContext) lookupNamed(name string, unset *symbols.Symbol) (Value, b
 	return Value{}, false, nil
 }
 
+// writeHeld writes value to the innermost frame holding the feature sym, under the
+// name it binds it by and on the run's own write path, reporting whether one holds it.
+func (ec *EvalContext) writeHeld(sym *symbols.Symbol, value Value) (bool, error) {
+	for i := len(ec.frames) - 1; i >= 0; i-- {
+		f := ec.frames[i]
+		name, holds := f.heldName(sym)
+		if !holds {
+			continue
+		}
+		if f.write != nil {
+			return true, f.write(f, name, value)
+		}
+		f.setBody(ec.ctx, name, value)
+		return true, nil
+	}
+	return false, nil
+}
+
 // holdsAnother reports whether f binds name as a feature other than sym.
 func (f *frame) holdsAnother(name string, sym *symbols.Symbol) bool {
 	name = program.Canonical(f.aliases, name)
@@ -175,7 +193,7 @@ func (ctx *Context) shadowedInherited(
 			if name == "" {
 				name = member.Name
 			}
-			if name == "" || !taken(name) || seen[member] || bound(member) || ctx.libraryDeclared(member) {
+			if name == "" || !taken(name) && !ctx.namesNoFeature(action, name) || seen[member] || bound(member) || ctx.libraryDeclared(member) {
 				continue
 			}
 			key := lower.ShadowedKey(member)
@@ -189,6 +207,17 @@ func (ctx *Context) shadowedInherited(
 			yield(member, usage, key)
 		}
 	}
+}
+
+// namesNoFeature reports whether name is, in action, a member holding no value, a step
+// say: it hides an inherited feature of that name as a feature would.
+func (ctx *Context) namesNoFeature(action *symbols.Symbol, name string) bool {
+	for _, member := range ctx.model.semantics.MembersOf(action) {
+		if usage, ok := member.Decl.(*ast.Usage); ok && member.Name == name {
+			return !lower.DeclaresNodeFeature(usage)
+		}
+	}
+	return false
 }
 
 // heldKey is the name a frame binds the feature that name, written in scope,

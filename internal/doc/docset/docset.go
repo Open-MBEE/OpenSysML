@@ -6,6 +6,7 @@
 package docset
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -53,20 +54,29 @@ func Names(index *symbols.Index, sem *semantics.Model) []string {
 // SiblingPlans compiles every other document definition the workspace documents declare,
 // skipping any that does not compile, so a single render emits the anchors siblings link to.
 func SiblingPlans(index *symbols.Index, sem *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) []*docplan.Plan {
+	plans, _ := siblingPlans(context.Background(), index, sem, resolver, entry)
+	return plans
+}
+
+// siblingPlans is SiblingPlans stopped by ctx, whose error it then answers.
+func siblingPlans(ctx context.Context, index *symbols.Index, sem *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) ([]*docplan.Plan, error) {
 	var plans []*docplan.Plan
 	for _, doc := range index.WorkspaceDocuments() {
 		for _, sym := range Definitions(index, sem, index.DocumentRoot(doc)) {
 			if sym == entry {
 				continue
 			}
-			plan, err := docplan.Compile(index, sem, resolver, sym)
+			plan, err := docplan.CompileContext(ctx, index, sem, resolver, sym)
+			if stopped := ctx.Err(); stopped != nil {
+				return nil, fmt.Errorf("document planning stopped: %w", stopped)
+			}
 			if err != nil {
 				continue
 			}
 			plans = append(plans, plan)
 		}
 	}
-	return plans
+	return plans, nil
 }
 
 // Files plans the file a set rendered in the form of extension writes each named document to:
@@ -150,21 +160,33 @@ type Rendered struct {
 // Evaluate compiles sym's document definition and evaluates its queries in
 // qctx, over the objects qctx holds: the document tree every form is written from.
 func Evaluate(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText) (*docir.Document, error) {
+	return evaluate(context.Background(), qctx, sym, text)
+}
+
+func evaluate(ctx context.Context, qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText) (*docir.Document, error) {
 	if !docplan.IsDocumentDefinition(qctx.Index, qctx.Model, sym) {
 		return nil, &NotDocumentError{Name: symbols.FQNOf(sym)}
 	}
-	plan, err := docplan.Compile(qctx.Index, qctx.Model, qctx.Resolver, sym)
+	plan, err := docplan.CompileContext(ctx, qctx.Index, qctx.Model, qctx.Resolver, sym)
 	if err != nil {
 		return nil, err
 	}
-	return docir.EvaluateLinked(plan,
-		SiblingPlans(qctx.Index, qctx.Model, qctx.Resolver, sym),
-		qctx, queryexec.Options{}, text)
+	siblings, err := siblingPlans(ctx, qctx.Index, qctx.Model, qctx.Resolver, sym)
+	if err != nil {
+		return nil, err
+	}
+	return docir.EvaluateLinked(plan, siblings, qctx, queryexec.Options{Stop: ctx.Err}, text)
 }
 
 // Render evaluates sym's document and writes it in opts.Form, linking the
 // model's other documents by the files a set in that form writes them to.
 func Render(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText, opts Options) (Rendered, error) {
+	return RenderContext(context.Background(), qctx, sym, text, opts)
+}
+
+// RenderContext is Render stopped by ctx: once it is done, the document's planning and
+// queries stop and the error wraps the context's.
+func RenderContext(ctx context.Context, qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText, opts Options) (Rendered, error) {
 	form := opts.Form
 	if form == "" {
 		form = FormMarkdown
@@ -172,8 +194,11 @@ func Render(qctx queryexec.Context, sym *symbols.Symbol, text view.SourceText, o
 	if !slices.Contains(Forms(), form) {
 		return Rendered{}, &UnknownFormError{Form: string(opts.Form)}
 	}
-	document, err := Evaluate(qctx, sym, text)
+	document, err := evaluate(ctx, qctx, sym, text)
 	if err != nil {
+		return Rendered{}, err
+	}
+	if err := ctx.Err(); err != nil {
 		return Rendered{}, err
 	}
 	files, err := Files(Names(qctx.Index, qctx.Model), form.extension())
@@ -222,7 +247,9 @@ func FaultOf(err error) Fault {
 	switch {
 	case errors.As(err, &notDocument), errors.As(err, &unknownForm):
 		return FaultArgument
-	case errors.Is(err, runtime.ErrInstanceLimitExceeded):
+	case errors.Is(err, runtime.ErrInstanceLimitExceeded),
+		errors.Is(err, runtime.ErrStepLimitExceeded),
+		errors.Is(err, runtime.ErrElementLimitExceeded):
 		return FaultBudget
 	case errors.As(err, &planErr):
 		switch planErr.Kind {

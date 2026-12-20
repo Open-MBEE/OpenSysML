@@ -12,7 +12,7 @@
       "path": "unit",
       "finalState": "standingBy",
       "stateVisits": ["standingBy"],
-      "slots": {"accepted": {"type": "Integer", "value": 0}}
+      "slots": {"tally": {"type": "Integer", "value": 0}}
     }
   ]
 }

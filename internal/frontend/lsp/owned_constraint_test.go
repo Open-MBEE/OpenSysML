@@ -34,6 +34,7 @@ func openOwnedConstraintDoc(t *testing.T) (*Server, string) {
 // A named `require constraint c` is a member of its requirement, so `:>> c`
 // in a specializing requirement jumps to its declaration.
 func TestDefinitionNamedOwnedConstraintRedefinition(t *testing.T) {
+	t.Parallel()
 	s, name := openOwnedConstraintDoc(t)
 	off := strings.LastIndex(ownedConstraintSrc, ":>> c") + len(":>> ")
 	locs, err := definitions(t, s, context.Background(), &protocol.DefinitionParams{
@@ -54,6 +55,7 @@ func TestDefinitionNamedOwnedConstraintRedefinition(t *testing.T) {
 }
 
 func TestHoverNamedOwnedConstraint(t *testing.T) {
+	t.Parallel()
 	s, name := openOwnedConstraintDoc(t)
 	off := strings.Index(ownedConstraintSrc, "constraint c :") + len("constraint ")
 	res, err := s.Hover(context.Background(), &protocol.HoverParams{
@@ -71,6 +73,7 @@ func TestHoverNamedOwnedConstraint(t *testing.T) {
 }
 
 func TestDocumentSymbolListsNamedOwnedConstraint(t *testing.T) {
+	t.Parallel()
 	s, name := openOwnedConstraintDoc(t)
 	res, err := documentSymbols(t, s, context.Background(), &protocol.DocumentSymbolParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: uri.File(name)},

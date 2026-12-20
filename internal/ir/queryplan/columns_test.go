@@ -71,6 +71,22 @@ calc def Margins :> Query {
 	}
 }
 
+func TestCompileRejectsRationalTraversalDepth(t *testing.T) {
+	fixture := loadQueryFixture(t, computedFixture+`
+calc def Depth :> Query {
+	in root : Element;
+	Project(source = root, columns = (Column(name = "members", cell = { in row : Subsystem;
+		Descendants(source = root, maxDepth = row.count / 2)
+	})))
+}
+`)
+	_, err := Compile(fixture.index, fixture.model, fixture.resolver, fixture.symbol(t, "Depth"))
+	got := planningError(t, err, ErrorArgumentType)
+	if got.Parameter != "maxDepth" || got.Expected != "ScalarValues::Integer" || got.Actual != "ScalarValues::Rational" {
+		t.Fatalf("unexpected depth error: %v", got)
+	}
+}
+
 func TestCompileCellAndPathColumns(t *testing.T) {
 	fixture := loadQueryFixture(t, computedFixture+`
 part def Nested {

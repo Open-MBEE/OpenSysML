@@ -11,6 +11,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/solve"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 func names(r *analysis.Registry) string {
@@ -95,7 +96,7 @@ func TestHoldsRanksSMTOverCheck(t *testing.T) {
 
 // The environment's tools join the build's registry as they join the framework's.
 func TestDefaultFromEnvAddsTheManifestsTools(t *testing.T) {
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	entry := analysis.ToolEntry{ToolName: "Zed", Version: "9", Executable: filepath.Join(dir, "zed"), Variables: []string{"x"}}
 	data, err := json.Marshal(entry)
 	if err != nil {
@@ -121,5 +122,20 @@ func TestDefaultFromEnvAddsTheManifestsTools(t *testing.T) {
 	t.Setenv(analysis.ToolsEnv, filepath.Join(dir, "none"))
 	if _, err := DefaultFromEnv(); !errors.Is(err, analysis.ErrManifest) {
 		t.Fatalf("DefaultFromEnv over a missing manifest: %v, want the manifest's fault", err)
+	}
+}
+
+// A registry that already holds a built-in's name refuses it with the typed error
+// rather than stopping the program, and keeps the engine it had.
+func TestRegisterReportsARefusedEngine(t *testing.T) {
+	r := Default()
+	held := names(r)
+	err := register(r)
+	var dup *analysis.DuplicateEngineError
+	if !errors.As(err, &dup) || dup.Name != analysis.SMTEngineName {
+		t.Fatalf("register over a full registry = %v, want a DuplicateEngineError for %s", err, analysis.SMTEngineName)
+	}
+	if got := names(r); got != held {
+		t.Errorf("engines after the refusal %s, want %s", got, held)
 	}
 }

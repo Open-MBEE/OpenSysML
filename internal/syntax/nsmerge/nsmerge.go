@@ -193,8 +193,9 @@ func closingBrace(src string, node ast.Node) (int, bool) {
 
 // MergeEdits computes the edits on oldSrc that fold newDecl's members into
 // oldDecl, plus a description of each member the new body replaces and its
-// qualified name under path. A member redeclared as a namespace on both sides is
-// merged in turn, so adding to a nested package keeps the nested members too.
+// qualified name under path (PathSegment joins it, so `'a::b'` is not the path
+// `a::b`). A member redeclared as a namespace on both sides is merged in turn,
+// so adding to a nested package keeps the nested members too.
 func MergeEdits(oldSrc string, oldDecl Decl, newSrc string, newDecl Decl, path string, describe Describe) ([]Edit, []string, []string) {
 	var (
 		edits    []Edit
@@ -218,7 +219,7 @@ func MergeEdits(oldSrc string, oldDecl Decl, newSrc string, newDecl Decl, path s
 			// An empty body clears a nested namespace just as it clears a
 			// top-level one, so it replaces the old member instead of merging.
 			if newSub, ok := declOf(newSrc, nm, describe); ok && len(newSub.Members) > 0 && oldSub.Header == newSub.Header {
-				subEdits, subReplaced, subGone := MergeEdits(oldSrc, oldSub, newSrc, newSub, path+"::"+name, describe)
+				subEdits, subReplaced, subGone := MergeEdits(oldSrc, oldSub, newSrc, newSub, path+"::"+PathSegment(name), describe)
 				edits = append(edits, subEdits...)
 				replaced = append(replaced, subReplaced...)
 				gone = append(gone, subGone...)
@@ -231,7 +232,7 @@ func MergeEdits(oldSrc string, oldDecl Decl, newSrc string, newDecl Decl, path s
 		start, end := memberCut(oldSrc, om)
 		edits = append(edits, Edit{Start: start, End: end})
 		replaced = append(replaced, describe(om))
-		gone = append(gone, path+"::"+name)
+		gone = append(gone, path+"::"+PathSegment(name))
 	}
 	var added []string
 	for i, nm := range newDecl.Members {
@@ -446,6 +447,15 @@ func trimmedText(src string, node ast.Node) string {
 
 func isSpaceByte(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\r' || c == '\n'
+}
+
+// PathSegment is a member's name as one segment of a superseded path: a name
+// holding `::` is quoted, so the path does not read as the members it spells.
+func PathSegment(name string) string {
+	if strings.Contains(name, "::") {
+		return source.UnrestrictedNameText(name)
+	}
+	return name
 }
 
 // MemberName returns the replaceable name a namespace member declares, or "" for

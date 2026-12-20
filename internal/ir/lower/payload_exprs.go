@@ -5,25 +5,25 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// internExprs interns what the graph's features, attributes, successions and accept
+// internExprs interns what the draft's features, attributes, successions and accept
 // triggers state in its table, each in the scope it is evaluated in.
-func (g *ActionGraph) internExprs() {
-	if g.Exprs == nil {
+func (d *flowDraft) internExprs() {
+	if d.Exprs == nil {
 		return
 	}
-	g.internAttributes(g.Attributes)
-	g.internFeatures(g.Parameters)
-	for _, node := range g.Nodes {
-		g.internFeatures(g.Features[node])
-		if accept, ok := g.Accepts[node]; ok {
-			accept.TriggerExprID = g.Exprs.Intern(triggerExpr(accept.Trigger), g.Scope)
-			g.Accepts[node] = accept
+	d.internAttributes(d.Attributes)
+	d.internFeatures(d.Parameters)
+	for _, node := range d.Nodes {
+		d.internFeatures(d.Features[node])
+		if accept, ok := d.Accepts[node]; ok {
+			accept.TriggerExprID = d.Exprs.Intern(triggerExpr(accept.Trigger), d.Scope)
+			d.Accepts[node] = accept
 		}
-		edges := g.Edges[node]
+		edges := d.Edges[node]
 		for i := range edges {
-			scope := g.DeclScope(edges[i].Decl)
-			edges[i].GuardID = g.Exprs.Intern(edges[i].Guard, scope)
-			edges[i].Probability.intern(g.Exprs, scope)
+			scope := d.DeclScope(edges[i].Decl)
+			edges[i].GuardID = d.Exprs.Intern(edges[i].Guard, scope)
+			edges[i].Probability.intern(d.Exprs, scope)
 		}
 	}
 }
@@ -52,13 +52,13 @@ func (g *StateGraph) internExprs() {
 		}
 	}
 	completion := func(state *ast.StateNode) {
-		if config, ok := g.RunToCompletion[state]; ok {
+		if config, ok := g.draft.RunToCompletion[state]; ok {
 			config.ValueID = g.Exprs.Intern(config.Value, config.ValueScope)
-			g.RunToCompletion[state] = config
+			g.draft.RunToCompletion[state] = config
 		}
 	}
 	entries := func(owner ast.Node) {
-		for _, entry := range g.EntryTransitions[owner] {
+		for _, entry := range g.entriesIn(owner) {
 			entry.GuardID = g.Exprs.Intern(entry.Guard, entry.Scope)
 		}
 	}
@@ -67,14 +67,14 @@ func (g *StateGraph) internExprs() {
 	// the owners of regions among them, which are not among the states.
 	states := g.statesInOrder()
 	for _, state := range states {
-		attributes(g.StateAttributes[state])
+		attributes(g.attributesAt(state))
 	}
 	completion(nil)
 	for _, state := range states {
 		completion(state)
 	}
-	for _, owner := range g.featureOwners {
-		features := g.Features[owner]
+	for _, owner := range g.draft.featureOwners {
+		features := g.featuresOf(owner)
 		for i := range features {
 			features[i].ValueID = g.Exprs.Intern(features[i].Value, scopeOr(features[i].Scope, g.Scope))
 		}

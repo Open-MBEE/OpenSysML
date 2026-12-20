@@ -3,7 +3,7 @@
 ## Overview
 
 **Corpora:** the three pinned OMG pilot corpora, fetched by `./scripts/download-pilot-corpora.sh`
-at release `2026-09.1`, commit `d81b2ad5016f2e2d3d4364b3d06d01d8bb12a896` (`scripts/pilot-pin.sh`)
+at release `2026-10`, commit `82d26f18a72569263f1971e1156c0f5f100e0b05` (`scripts/pilot-pin.sh`)
 
 `scripts/check-upstream-drift.sh` (the weekly `Upstream drift` workflow) reports when either upstream repository publishes a release newer than this pin, when the pinned tag moves, whether the newest release changed the specification PDFs whose clause numbers [spec-compliance.md](spec-compliance.md) cites, and when the OMG specification pages list a version it has not recorded. It re-pins nothing: a failing run is the cue to move the pin here deliberately and re-run the downloads and gates below.
 
@@ -35,7 +35,12 @@ the tag, commit and repository it came from (`.pilot-pin`); a root stamped with 
 not stamped at all, is re-fetched on the next run. It never reports success over nothing: a
 subtree holding no file of the kinds asked for fails the run and installs none of its targets, and
 a root already stamped at the current pin but holding no such file is re-fetched rather than
-left alone, so a gate cannot be run against a stamped, empty directory. `scripts/pilot-pin-test.sh`
+left alone, so a gate cannot be run against a stamped, empty directory. Nor against a partial or
+altered one: `scripts/pilot-manifests.sha256` pins, per subtree and commit, the SHA-256 of a manifest
+of every file's digest, a root already at the current pin is checked against it on every run (a
+restored CI cache included) and re-fetched when it differs, and a fresh fetch that differs fails.
+A root holding a link, or a file that cannot be hashed, is refused the same way, since what a link points at is never pinned.
+Re-pin the lines with the commits; a fetch of a subtree with no line prints it. `scripts/pilot-pin-test.sh`
 exercises these paths against a throwaway release repository, without the network, and CI runs
 it before it fetches any corpus. The ratchet's header records the file count of
 each root, so a root whose count differs from the header is a provisioning question — a stale or

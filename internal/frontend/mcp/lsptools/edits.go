@@ -13,6 +13,7 @@ import (
 	"go.lsp.dev/protocol"
 	"go.lsp.dev/uri"
 
+	modeledit "github.com/Open-MBEE/OpenSysML/internal/check/edit"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/lsp"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/toolkit"
 )
@@ -142,8 +143,9 @@ func registerEdits(s *mcp.Server, h *Host) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "apply_model_edit",
 		Description: "Edit a model by operations on its elements rather than by text: setValue, rename, addMember, addConnection, addSequence (action-body items), delete, move, " +
+			"extractDefinition (a usage becomes a definition of its kind and the usage defined by it), inlineDefinition (its inverse, for a definition only one usage names), " +
 			"and the diagram-layout annotations setLayout, setRoute, setCanvas, setStyle, setNote, setPicture. Targets and owners are qualified names as render_view reports them in nodes[].fqn. " +
-			"Returns the text edits the operations amount to, per document, and the operations refused with why; writes the files only with apply=true.",
+			"Returns the text edits the operations amount to, per document, and the operations refused with why; writes the files only with apply=true." + refactoringsNote(),
 		Annotations: toolkit.Mutating("Apply model edit", false),
 		InputSchema: applyModelEditSchema(),
 	}, writing(h, func(ctx context.Context, _ *mcp.CallToolRequest, in ApplyModelEditInput) (*mcp.CallToolResult, ModelEditResult, error) {
@@ -296,6 +298,15 @@ func applyModelEditSchema() *jsonschema.Schema {
 	return root
 }
 
+// refactoringsNote says, in a build whose model editor leaves extracting and inlining a
+// definition out, that the two operations are refused.
+func refactoringsNote() string {
+	if modeledit.RefactoringsLinked {
+		return ""
+	}
+	return " This build leaves out extractDefinition and inlineDefinition, and refuses them."
+}
+
 func describe(s *jsonschema.Schema, descriptions map[string]string) {
 	for name, desc := range descriptions {
 		if p, ok := s.Properties[name]; ok {
@@ -305,14 +316,14 @@ func describe(s *jsonschema.Schema, descriptions map[string]string) {
 }
 
 var operationFieldDescriptions = map[string]string{
-	"kind":           "setValue, rename, addMember, addConnection, addSequence, delete, move, setLayout, setRoute, setCanvas, setStyle, setNote or setPicture",
-	"target":         "qualified name of the element the operation is about (setValue, rename, delete, move, setCanvas, setPicture, and the layout operations when no declaration is given)",
+	"kind":           "setValue, rename, addMember, addConnection, addSequence, delete, move, extractDefinition, inlineDefinition, setLayout, setRoute, setCanvas, setStyle, setNote or setPicture",
+	"target":         "qualified name of the element the operation is about (setValue, rename, delete, move, extractDefinition, inlineDefinition, setCanvas, setPicture, and the layout operations when no declaration is given)",
 	"declaration":    "for setLayout, setRoute, setStyle: the LSP range (0-based) of an unnamed element's declaration, as render_view reports it, in place of target; for setNote, setPicture: the range of the annotation itself, to rewrite or clear that one",
 	"declaredIn":     "the document URI declaring the target, as render_view reports in origin.uri; omitted, the requested document",
 	"digest":         "the origin.digest render_view reported for declaredIn, so a changed document is detected",
 	"value":          "setValue: the new value expression; addMember: an initial value; addSequence: the value assigned, sent or iterated over",
 	"bodyExpression": "addMember: the body expression of a calculation or constraint member",
-	"newName":        "rename: the new name",
+	"newName":        "rename: the new name; extractDefinition: the definition's name, by default the usage's with its initial in upper case",
 	"owner":          "addMember, addConnection, addSequence: the qualified name of the owner, empty for the document; move: the new owner",
 	"memberKind":     "addMember: the member's keyword (part, attribute, port, action, state, ...); addConnection: connection, interface, allocation, binding, flow, succession or transition; addSequence: the action-body item (if, for, while, assign, send, accept, perform, ...)",
 	"name":           "addMember: the member's name; addConnection: an optional name",
@@ -323,6 +334,8 @@ var operationFieldDescriptions = map[string]string{
 	"to":             "addConnection: the end the connection goes to",
 	"cascade":        "delete: also delete what refers to the target instead of refusing",
 	"view":           "the view a layout annotation belongs to, as render_view reports in view",
+	"within":         "setLayout of a swimlane's performer: the qualified names of the nodes the swimlane is drawn in, outermost first (the fqn of each node up its parent chain, an empty string for a node with none); required when the performer has several swimlanes in the view",
+	"rendering":      "setLayout without a view: the pseudo-view (#action:Pkg::run) or view the node was dragged in, as asked of render_view; required when the target performs in several actions, with within for a swimlane",
 	"keyword":        "addSequence: the succession keyword before the item (then, first)",
 	"ref":            "addSequence: the element the keyword refers to, by qualified name",
 	"after":          "the member after which to insert, by qualified name; omitted, at the end of the body",
@@ -335,7 +348,7 @@ var operationFieldDescriptions = map[string]string{
 	"layout":         "setLayout: {x, y, width?, height?, collapsed?} in diagram coordinates",
 	"route":          "setRoute: the waypoints [{x, y}, ...]",
 	"canvas":         "setCanvas: {unit?, width?, height?}",
-	"style":          "setStyle: {fill?, line?, text?, font?, fontSize?, bold?, italic?}, colors as #RRGGBB",
+	"style":          "setStyle: {fill?, line?, text?, lineWidth?, font?, fontSize?, bold?, italic?}, colors as #RRGGBB",
 	"note":           "setNote: {text, x, y, width?, height?} in diagram coordinates; omitted, the Note is removed",
 	"picture":        "setPicture: {location, x, y, width, height, alt?, above?}, the file relative to the view's document; omitted, the Picture is removed",
 }

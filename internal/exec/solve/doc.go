@@ -165,6 +165,8 @@
 //     where the division is always evaluated and read unnegated; a computed
 //     divisor under `not`, `or`, `xor`, `implies`, a conditional branch or a
 //     denied element refuses instead, since the evaluator may never divide there.
+//     A Translator's consumer judges definedness itself, state by state, so there
+//     the divisor is non-zero where the evaluator reaches the division.
 //   - Literals: boolean, integer, real, string.
 //   - Quantity expressions (`450.0 [km/h]`), normalized to the base units their
 //     unit reduces to through semantics.UnitTermOf — magnitudes are exact

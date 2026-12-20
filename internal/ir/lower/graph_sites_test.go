@@ -298,3 +298,49 @@ func TestValuedIsTheExpressionADeclarationIsValuedBy(t *testing.T) {
 		t.Errorf("no expression is written at %+v", at)
 	}
 }
+
+// TestTriggerWrittenNamesTheEventByFeaturePath pins the dotted path of what an
+// accept subsets, and that a transition answers for whether it states a guard.
+func TestTriggerWrittenNamesTheEventByFeaturePath(t *testing.T) {
+	graph, err := ToStateGraph(stateDefinitionIn(t, `
+		state def Machine {
+			part fall { ref touchdown; }
+			ref alert;
+			attribute armed : ScalarValues::Boolean;
+			item def Go;
+			entry; then idle;
+			state idle;
+			state falling;
+			state landed;
+			state done;
+			transition first idle accept :> alert if armed then falling;
+			transition first falling accept :> fall.touchdown then landed;
+			transition first landed accept Go then done;
+		}
+	`), nil)
+	if err != nil {
+		t.Fatalf("ToStateGraph: %v", err)
+	}
+	type fact struct {
+		event   string
+		guarded bool
+	}
+	want := map[string]fact{"idle": {"alert", true}, "falling": {"fall.touchdown", false}, "landed": {"", false}}
+	for _, id := range graph.StateIDs() {
+		name := graph.Origins[id].Name
+		expect, ok := want[name]
+		if !ok {
+			continue
+		}
+		for _, trans := range graph.TransitionsOf(program.StateVertex(id)) {
+			trigger, _ := trans.TriggerWritten()
+			if got := (fact{trigger.Event, trans.Guarded()}); got != expect {
+				t.Errorf("out of %s: %+v, want %+v", name, got, expect)
+			}
+			delete(want, name)
+		}
+	}
+	if len(want) != 0 {
+		t.Errorf("no transition was checked out of %v", want)
+	}
+}

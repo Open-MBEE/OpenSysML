@@ -14,12 +14,14 @@
           "startCol": 5,
           "endLine": 73,
           "endCol": 6
-        }
+        },
+        "shape": "rectangle"
       },
       {
         "id": "n8",
         "kind": "start",
-        "parent": "n0"
+        "parent": "n0",
+        "shape": "circle"
       },
       {
         "id": "n1",
@@ -33,7 +35,8 @@
           "startCol": 9,
           "endLine": 60,
           "endCol": 25
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n2",
@@ -46,7 +49,8 @@
           "startCol": 9,
           "endLine": 61,
           "endCol": 31
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n3",
@@ -59,7 +63,8 @@
           "startCol": 9,
           "endLine": 62,
           "endCol": 26
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n4",
@@ -72,7 +77,8 @@
           "startCol": 9,
           "endLine": 63,
           "endCol": 25
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n5",
@@ -85,7 +91,8 @@
           "startCol": 9,
           "endLine": 64,
           "endCol": 31
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n6",
@@ -98,7 +105,8 @@
           "startCol": 9,
           "endLine": 65,
           "endCol": 25
-        }
+        },
+        "shape": "rounded"
       },
       {
         "id": "n7",
@@ -112,7 +120,8 @@
           "startCol": 41,
           "endLine": 72,
           "endCol": 45
-        }
+        },
+        "shape": "ring"
       }
     ],
     "edges": [
@@ -398,11 +407,6 @@
         },
         "subactions": {
           "featureName": "subactions",
-          "values": [
-            {
-              "instanceId": "3"
-            }
-          ],
           "materialized": true
         },
         "substates": {

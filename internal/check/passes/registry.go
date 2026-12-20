@@ -55,6 +55,7 @@ func (r *Registry) Run(ctx *Context, name string, root *ast.RootNamespace) []dia
 	if ctx != nil {
 		byLevel[LevelSyntax] = blockingSpans(ctx.ParseDiagnostics)
 	}
+	specification := newSpecificationTyping(ctx, root)
 	for _, p := range ordered {
 		_, elementScoped := p.(ElementScoped)
 		if failed && p.Level() > failedLevel && !elementScoped {
@@ -64,10 +65,15 @@ func (r *Registry) Run(ctx *Context, name string, root *ast.RootNamespace) []dia
 		if ctx != nil && ctx.Options.Cancelled() != nil {
 			break
 		}
+		var failures []source.Span
 		if ctx != nil {
-			ctx.SetFailures(spansBelow(byLevel, p.Level()))
+			failures = spansBelow(byLevel, p.Level())
+			ctx.SetFailures(failures)
 		}
 		diags := p.Run(ctx, name, root)
+		if specification != nil {
+			diags = specification.reconcile(p, name, failures, diags)
+		}
 		all = append(all, diags...)
 		if spans := blockingSpans(diags); len(spans) > 0 {
 			byLevel[p.Level()] = append(byLevel[p.Level()], spans...)

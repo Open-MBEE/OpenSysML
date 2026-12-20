@@ -1,6 +1,8 @@
 package passes
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -35,13 +37,13 @@ func (cc *constraintChecker) checkSubsettingFeaturingTypes(sym *symbols.Symbol) 
 	if sym.Scope != nil {
 		scope = sym.Scope
 	}
-	// A satisfy or verify names its requirement by a ReferenceSubsetting, a Subsetting the rule
-	// covers; the other reference forms are not judged here.
-	kind, isUsage := sym.UsageKind()
-	referenceForm := isUsage && kind == ast.UsageSatisfy
+	// A ReferenceSubsetting is a Subsetting the rule covers (KerML 8.3.3.3.9). An end is judged by the connector
+	// rule; of the forms named by their reference (perform, exhibit, include) only satisfy and verify are judged.
+	u, _ := sym.Decl.(*ast.Usage)
+	referenceJudged := u != nil && (u.Kind == ast.UsageSatisfy || !u.NamedByReference()) && !w10bIsEndFeature(sym)
 	for _, rel := range semantics.RelationshipsOf(sym) {
 		if rel == nil || rel.Target == nil ||
-			(rel.Kind != ast.RelSubsets && (!referenceForm || rel.Kind != ast.RelReferences)) {
+			(rel.Kind != ast.RelSubsets && (!referenceJudged || rel.Kind != ast.RelReferences)) {
 			continue
 		}
 		cc.checkSubsettedFeatureAccessible(sym, scope, rel.Target)
@@ -66,8 +68,10 @@ func (cc *constraintChecker) checkSubsettedFeatureAccessible(sym *symbols.Symbol
 	if !ok || subsetted == nil || subsetted == sym || !isUsageKind(subsetted.Kind) {
 		return
 	}
-	// A package-level feature is featured by Anything, so Feature::canAccess holds for it everywhere.
-	if cc.model.CanAccess(sym, subsetted) {
+	// A feature the library declares is accepted from any context, as the pilot does, until a
+	// standalone `featuring` declaration gives that feature a type of the model's.
+	if cc.model.CanAccess(sym, subsetted) && cc.canAccessChainedFrom(sym, subsetted) ||
+		cc.libraryDeclared(subsetted) && !cc.standaloneFeatured(subsetted) {
 		return
 	}
 	cc.diags = append(cc.diags, diag.Diagnostic{
@@ -77,4 +81,31 @@ func (cc *constraintChecker) checkSubsettedFeatureAccessible(sym *symbols.Symbol
 		Code:     "subsetting-featuring-types",
 		Source:   "constraint",
 	})
+}
+
+// standaloneFeatured reports whether a standalone `featuring` declaration gives feature, or a first
+// feature its declared chain leads through, a featuring type other than Base::Anything.
+func (cc *constraintChecker) standaloneFeatured(feature *symbols.Symbol) bool {
+	seen := map[*symbols.Symbol]bool{}
+	for link := feature; link != nil && !seen[link]; link = cc.firstChainingFeature(link) {
+		seen[link] = true
+		// The library's Base::Anything accepts every type, so a declaration naming it restricts nothing.
+		if slices.ContainsFunc(cc.model.StandaloneFeaturingTypes(link), func(t *symbols.Symbol) bool { return !cc.model.IsTopType(t) }) {
+			return true
+		}
+	}
+	return false
+}
+
+// canAccessChainedFrom reports whether sym can access each first feature a declared chain leads
+// through: the chain has that feature's featuring types too (KerML deriveFeatureFeaturingType).
+func (cc *constraintChecker) canAccessChainedFrom(sym, chain *symbols.Symbol) bool {
+	seen := map[*symbols.Symbol]bool{chain: true}
+	for first := cc.firstChainingFeature(chain); first != nil && !seen[first]; first = cc.firstChainingFeature(first) {
+		seen[first] = true
+		if !cc.model.CanAccess(sym, first) {
+			return false
+		}
+	}
+	return true
 }

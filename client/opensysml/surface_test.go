@@ -851,6 +851,55 @@ func TestRenderViewCompartmentsAgainstService(t *testing.T) {
 	}
 }
 
+func TestRenderViewRolesAgainstService(t *testing.T) {
+	client := newClient(t)
+	model := parse(t, client, `package Shared {
+    part def Machine;
+    part def User;
+    part def Admin;
+    use case def Start { subject machine : Machine; actor user : User; }
+    use case def Stop { subject machine : Machine; actor user : User; }
+    use case def Service { subject machine : Machine; actor user : Admin; }
+}
+`)
+	count := func(rendered *opensysml.RenderedView, kind, name string) int {
+		n := 0
+		for _, node := range rendered.Nodes {
+			if node.Kind == kind && node.Name == name {
+				n++
+			}
+		}
+		return n
+	}
+	separate, err := client.RenderView(context.Background(), model, "#case:Shared")
+	if err != nil {
+		t.Fatalf("RenderView: %v", err)
+	}
+	if machines, users := count(separate, "subject", "machine"), count(separate, "actor", "user"); machines != 3 || users != 3 {
+		t.Errorf("separate draws %d machines and %d users, want 3 of each", machines, users)
+	}
+	named, err := client.RenderView(context.Background(), model, "#case:Shared", opensysml.WithRoles("separate"))
+	if err != nil {
+		t.Fatalf("RenderView with separate: %v", err)
+	}
+	if len(named.Nodes) != len(separate.Nodes) {
+		t.Errorf("separate named draws %d nodes, unnamed %d", len(named.Nodes), len(separate.Nodes))
+	}
+	shared, err := client.RenderView(context.Background(), model, "#case:Shared", opensysml.WithRoles("shared"))
+	if err != nil {
+		t.Fatalf("RenderView with shared: %v", err)
+	}
+	if machines, users := count(shared, "subject", "machine"), count(shared, "actor", "user"); machines != 1 || users != 2 {
+		t.Errorf("shared draws %d machines and %d users, want one machine, and a user of each type", machines, users)
+	}
+	if len(shared.Edges) != len(separate.Edges) {
+		t.Errorf("shared draws %d edges, separate %d; each case keeps its associations", len(shared.Edges), len(separate.Edges))
+	}
+	if _, err := client.RenderView(context.Background(), model, "#case:Shared", opensysml.WithRoles("merged")); err == nil {
+		t.Error("RenderView with an unknown role drawing returned no error")
+	}
+}
+
 func TestRenderViewDepthAgainstService(t *testing.T) {
 	client := newClient(t)
 	model := parse(t, client, `package Deep {

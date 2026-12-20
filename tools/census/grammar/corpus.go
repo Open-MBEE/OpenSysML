@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // corpusRoot is one directory of model files searched for evidence.
@@ -15,12 +17,16 @@ type corpusRoot struct {
 	// Skip lists sub-paths of Dir (slash-separated, relative to Dir) that belong
 	// to another root.
 	Skip []string
+	// Bundled marks a root read from the libraries this build bundles, under
+	// the name prefix Dir, rather than from a directory of the repository.
+	Bundled bool
 }
 
 // evidenceRoots are the inputs our test suite already parses. Roots are searched
 // in this order, so the citation a production gets is stable.
 var evidenceRoots = []corpusRoot{
 	{Name: "stdlib", Dir: "internal/workspace/libs/stdlib"},
+	{Name: "extension-libraries", Dir: libs.ExtensionsDir, Bundled: true},
 	{Name: "training", Dir: "examples/sysml-v2-training"},
 	{Name: "pilot-sysml-examples", Dir: "examples/pilot-corpora/sysml-examples"},
 	{Name: "pilot-sysml-validation", Dir: "examples/pilot-corpora/sysml-validation"},
@@ -110,13 +116,12 @@ func buildLiteralIndex(repo string, roots []corpusRoot, lits *litTable) (*litera
 	idx := &literalIndex{first: map[string]Citation{}}
 	for _, root := range roots {
 		stat := RootStat{Name: root.Name, Dir: root.Dir}
-		files, err := collectModelFiles(repo, root)
+		files, read, err := root.open(repo)
 		if err != nil {
 			return nil, err
 		}
 		for _, rel := range files {
-			// #nosec G304 -- the corpus roots are fixed, under the repository named on the command line.
-			data, err := os.ReadFile(filepath.Join(repo, root.Dir, rel))
+			data, err := read(rel)
 			if err != nil {
 				return nil, fmt.Errorf("read %s: %w", rel, err)
 			}
@@ -198,6 +203,44 @@ func isWordLiteral(lit string) bool {
 // collectModelFiles returns the root's model files as sorted slash-separated
 // paths relative to the root directory. A missing root yields none, so the tool
 // runs before the optional corpora are downloaded.
+// ReadEvidence returns the text of a file the census cites: a path under the
+// repository, or the name of a library this build bundles.
+func ReadEvidence(repo, path string) ([]byte, error) {
+	for _, root := range evidenceRoots {
+		if root.Bundled && strings.HasPrefix(path, root.Dir+"/") {
+			return libs.BundledSource().Read(path)
+		}
+	}
+	// #nosec G304 -- citations are repository-relative paths the census generated.
+	return os.ReadFile(filepath.Join(repo, filepath.FromSlash(path)))
+}
+
+// open returns the model files of the root, sorted and relative to its Dir,
+// and the function that reads one of them.
+func (root corpusRoot) open(repo string) ([]string, func(rel string) ([]byte, error), error) {
+	if !root.Bundled {
+		files, err := collectModelFiles(repo, root)
+		return files, func(rel string) ([]byte, error) {
+			// #nosec G304 -- the corpus roots are fixed, under the repository named on the command line.
+			return os.ReadFile(filepath.Join(repo, root.Dir, rel))
+		}, err
+	}
+	bundled := libs.BundledSource()
+	var files []string
+	for _, name := range bundled.List() {
+		rel, ok := strings.CutPrefix(name, root.Dir+"/")
+		if !ok {
+			continue
+		}
+		switch filepath.Ext(rel) {
+		case ".sysml", ".kerml":
+			files = append(files, rel)
+		}
+	}
+	sort.Strings(files)
+	return files, func(rel string) ([]byte, error) { return bundled.Read(root.Dir + "/" + rel) }, nil
+}
+
 func collectModelFiles(repo string, root corpusRoot) ([]string, error) {
 	dir := filepath.Join(repo, root.Dir)
 	if _, err := os.Stat(dir); os.IsNotExist(err) {

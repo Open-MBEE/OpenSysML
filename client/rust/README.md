@@ -247,7 +247,13 @@ qualified name; `lookup` fails with `Error::SymbolNotFound` listing near names.
 resolved type a symbol declares; `Symbol::members`, `own_members`,
 `inherited_members` and `withheld_library_members` list what it holds, and
 `Model::symbol_with(fqn, &SymbolOptions { include_library_members: true })`
-lists the standard-library members too.
+lists the standard-library members too. `Symbol::member_symbols` and `children`
+fetch those members as symbols, each read as a feature of the symbol that lists
+it: `Symbol::direction` is then relative to that symbol, so `cmd`, declared `out`
+in `port def CmdPort`, reads `in` among the members of `port pIn : ~CmdPort`.
+`SymbolOptions::member_of` asks the same of one lookup. Both need the
+`symbol_member_direction` capability: a listing from an older service states the
+declared direction, and `member_of` is refused with `Error::MissingCapability`.
 
 A false verdict is an answer, not an error. A call the service could not answer
 is `Error::Execution` with its `FailureReason`, or `Error::WrongKind` when it

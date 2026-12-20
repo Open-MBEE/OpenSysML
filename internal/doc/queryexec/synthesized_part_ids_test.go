@@ -7,7 +7,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 )
 
-// TestSynthesizedPartsHaveTheirOwnElementIDs: a send's argument parameters, a written multiplicity
+// TestSynthesizedPartsHaveTheirOwnElementIDs: a send's argument parameters and the unnamed members of its body, a written multiplicity
 // range and a transition's guard are identified, with what each owns, as the conversion mints them.
 func TestSynthesizedPartsHaveTheirOwnElementIDs(t *testing.T) {
 	fixture := loadExecutionSource(t, `package Observatory {
@@ -20,6 +20,7 @@ func TestSynthesizedPartsHaveTheirOwnElementIDs(t *testing.T) {
 			action n send w;
 			action m send w to t;
 			action o send w via t.p to t;
+			action q send w to t { doc /* d */ action; }
 		}
 		state def S { state s1; state s2; transition g first s1 if true then s2; }
 	}
@@ -73,6 +74,9 @@ func TestSynthesizedPartsHaveTheirOwnElementIDs(t *testing.T) {
 		"Observatory__P__A__o___401_pvalue":                send + value + "/FeatureChainExpression",
 		"Observatory__P__A__o___401_pvalue_ptargetFeature": send + value + "/FeatureChainExpression/Membership",
 		"Observatory__P__A__o___402_pvalue_om":             send + value,
+		"Observatory__P__A__q___402":                       send + "/ParameterMembership/ReferenceUsage",
+		"Observatory__P__A__q___403":                       send + "/OwningMembership/Documentation",
+		"Observatory__P__A__q___404":                       send + "/FeatureMembership/ActionUsage",
 		"Observatory__P__S__g_pguard":                      transition + "/TransitionFeatureMembership/LiteralBoolean",
 		"Observatory__P__S__g_pguard_om":                   transition + "/TransitionFeatureMembership",
 	} {

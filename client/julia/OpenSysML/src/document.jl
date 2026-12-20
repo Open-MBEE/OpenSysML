@@ -64,6 +64,8 @@ struct RenderPort
     name::String
     type::String
     direction::String
+    """The declared feature's EffectiveID, the id a written form's `{id}` anchor carries."""
+    element_id::String
 end
 
 struct RenderGeometry
@@ -74,6 +76,7 @@ struct RenderGeometry
     has_size::Bool
     collapsed::Bool
     unplaced::Bool
+    keyword_hidden::Bool
 end
 
 struct RenderStyle
@@ -84,6 +87,7 @@ struct RenderStyle
     font_size::Float64
     bold::Bool
     italic::Bool
+    line_width::Float64
 end
 
 struct RenderPoint
@@ -106,9 +110,13 @@ struct RenderNode
     origin::Union{Nothing,RenderSpan}
     geometry::Union{Nothing,RenderGeometry}
     style::Union{Nothing,RenderStyle}
+    """The declared element's EffectiveID, the id a written form's `{id}` anchor carries."""
+    element_id::String
 end
 
 struct RenderEdge
+    """The connection's EffectiveID, the id a written form's `{id}` anchor carries."""
+    element_id::String
     from::String
     to::String
     from_port::String
@@ -369,21 +377,23 @@ function _render_geometry(raw)
     RenderGeometry(_render_float(raw, "x"), _render_float(raw, "y"),
         _render_float(raw, "width"), _render_float(raw, "height"),
         _render_bool(raw, "hasSize"), _render_bool(raw, "collapsed"),
-        _render_bool(raw, "unplaced"))
+        _render_bool(raw, "unplaced"), _render_bool(raw, "keywordHidden"))
 end
 
 function _render_style(raw)
     raw isa AbstractDict || return nothing
     RenderStyle(_render_string(raw, "fill"), _render_string(raw, "line"),
         _render_string(raw, "text"), _render_string(raw, "font"),
-        _render_float(raw, "fontSize"), _render_bool(raw, "bold"), _render_bool(raw, "italic"))
+        _render_float(raw, "fontSize"), _render_bool(raw, "bold"), _render_bool(raw, "italic"),
+        _render_float(raw, "lineWidth"))
 end
 
 function rendered_view_result(raw)
     nodes = RenderNode[]
     for node in get(raw, "nodes", Any[])
         ports = RenderPort[RenderPort(_render_string(port, "id"), _render_string(port, "name"),
-            _render_string(port, "type"), _render_string(port, "direction"))
+            _render_string(port, "type"), _render_string(port, "direction"),
+            _render_string(port, "elementId"))
             for port in get(node, "ports", Any[])]
         push!(nodes, RenderNode(_render_string(node, "id"), _render_string(node, "kind"),
             _render_string(node, "name"), _render_bool(node, "nameSynthesized"),
@@ -392,9 +402,11 @@ function rendered_view_result(raw)
             _render_string(node, "parent"), _render_string(node, "compartment"), ports,
             _render_span(get(node, "origin", nothing)),
             _render_geometry(get(node, "geometry", nothing)),
-            _render_style(get(node, "style", nothing))))
+            _render_style(get(node, "style", nothing)),
+            _render_string(node, "elementId")))
     end
-    edges = RenderEdge[RenderEdge(_render_string(edge, "from"), _render_string(edge, "to"),
+    edges = RenderEdge[RenderEdge(_render_string(edge, "elementId"),
+        _render_string(edge, "from"), _render_string(edge, "to"),
         _render_string(edge, "fromPort"), _render_string(edge, "toPort"),
         _render_string(edge, "label"), _render_string(edge, "name"),
         _render_string(edge, "kind"), _render_span(get(edge, "origin", nothing)),
@@ -426,20 +438,28 @@ notation elements to draw besides those the view's rendering shows
 `compartments` says how a tree rendering folds owned members into compartment
 rows: `"positioned"` (the default: only the layout-less members of a tree some
 Layout positions), `"most"` or `"ports"`; a folded node names its `compartment`.
+`roles` says how the actors and subjects of cases are drawn: `"separate"` (the
+default: each role of each case a node of its own) or `"shared"` (those with the
+same name and type in several cases one node associated with each of them).
 """
 function render_view(model::Model, view_name::AbstractString; ports="minimal", show=String[],
-                     depth::Integer=0, compartments::AbstractString="")
+                     depth::Integer=0, compartments::AbstractString="",
+                     roles::AbstractString="separate")
     ports in ("minimal", "full") || throw(ArgumentError("ports must be 'minimal' or 'full'"))
+    roles in ("separate", "shared") || throw(ArgumentError("roles must be 'separate' or 'shared'"))
     depth >= 0 || throw(ArgumentError("depth must be a non-negative integer"))
     conn = model.connection
-    require_capability(conn, CAPABILITY_RENDER_VIEW)
+    capabilities = roles == "separate" ? (CAPABILITY_RENDER_VIEW,) :
+        (CAPABILITY_RENDER_VIEW, CAPABILITY_RENDER_VIEW_ROLES)
+    foreach(capability -> require_capability(conn, capability), capabilities)
     answer = _translate(; not_found=(message, _) ->
         SymbolNotFoundError(view_name; service_message=message),
-        capabilities=(CAPABILITY_RENDER_VIEW,), connection=conn) do
+        capabilities=capabilities, connection=conn) do
         call(conn, "RenderView", Dict{String,Any}("modelHash" => model.hash,
             "view" => String(view_name), "ports" => ports == "minimal" ? "" : ports,
             "show" => String[String(s) for s in show], "depth" => Int(depth),
-            "compartments" => String(compartments)))
+            "compartments" => String(compartments),
+            "roles" => roles == "separate" ? "" : String(roles)))
     end
     rendered_view_result(answer)
 end

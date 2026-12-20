@@ -55,9 +55,9 @@ calc def Subsettings :> Query {
 		len(owners) != 1 || owners[0] != b {
 		t.Fatalf("owningRelatedElement = %v (supported %t), want b", owners, ok)
 	}
-	if owners, ok := fixture.model.ReflectiveElements(owned[0], "owner"); !ok ||
-		len(owners) != 1 || owners[0] != b {
-		t.Fatalf("relationship.owner = %v (supported %t), want b", owners, ok)
+	// b owns the Subsetting directly: no owningRelationship, so no owner (KerML 8.3.2.1 deriveElementOwner).
+	if owners, ok := fixture.model.ReflectiveElements(owned[0], "owner"); !ok || len(owners) != 0 {
+		t.Fatalf("relationship.owner = %v (supported %t), want none", owners, ok)
 	}
 
 	d := fixture.symbol(t, "T::d")

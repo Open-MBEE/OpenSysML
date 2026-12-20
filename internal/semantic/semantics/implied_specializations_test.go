@@ -3,6 +3,7 @@ package semantics
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -17,18 +18,8 @@ var impliedRowDifferences = map[string]struct {
 	generals []string
 	reason   string
 }{
-	"R::OOwner::sn": {[]string{"Occurrences::Occurrence::snapshots"},
-		"one feature of the owner is derived per usage: checkOccurrenceUsageSuboccurrenceSpecialization is not added beside the portion's"},
-	"R::OOwner::ts": {[]string{"Occurrences::Occurrence::timeSlices"},
-		"one feature of the owner is derived per usage: checkOccurrenceUsageSuboccurrenceSpecialization is not added beside the portion's"},
 	"R::ReOwner::sr": {[]string{"Views::Rendering::subrenderings"},
 		"one feature of the owner is derived per usage: checkPartUsageSubpartSpecialization is not added beside the rendering's"},
-	"R::ViOwner::sv": {[]string{"Views::View::subviews"},
-		"one feature of the owner is derived per usage: checkPartUsageSubpartSpecialization is not added beside the view's"},
-	"R::AOwner::pa": {[]string{"Actions::Action::subactions"},
-		"a perform action usage is derived as a composite subaction, where it is referential and an enclosed performance"},
-	"R::Owner::npo": {[]string{"Occurrences::Occurrence::suboccurrences", "Ports::ports"},
-		"checkOccurrenceUsageSuboccurrenceSpecialization holds of a composite port usage of an item definition; the pilot implies nothing for it"},
 	"K::bd": {[]string{"Links::selfLinks"},
 		"checkBindingConnectorSpecialization names Links::selfLinks; the pilot implies Links::links for a binding connector with no ends"},
 	"K::su": {[]string{"Occurrences::happensBeforeLinks"},
@@ -37,8 +28,6 @@ var impliedRowDifferences = map[string]struct {
 		"an interaction is a behavior too (checkBehaviorSpecialization) and a Link is not a Performance; the pilot implies Links::Link alone"},
 	"K::Owner::os": {[]string{"Objects::objects", "Occurrences::Occurrence::suboccurrences"},
 		"checkFeatureSuboccurrenceSpecialization holds of a composite feature typed by a structure in a class; the pilot implies nothing for it"},
-	"K::Owner::ost": {[]string{"Performances::Performance::enclosedPerformances"},
-		"a step of a class is derived as an enclosed performance, where checkStepEnclosedPerformanceSpecialization asks for a behavior or step as owner"},
 	"K::BOwner::bex": {[]string{"Performances::evaluations"},
 		"one feature of the owner is derived per usage: checkStepEnclosedPerformanceSpecialization is not added beside the expression's base"},
 }
@@ -116,7 +105,17 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		action def Act { action x; action y :> x; }
 		individual part def I; individual occurrence def J;
 		metadata def tagged :> Metaobjects::SemanticMetadata { :>> baseType = A meta SysML::PartDefinition; }
-		#tagged individual part def TI; #tagged part def TN;
+		#tagged individual part def TI; #tagged part def TN; #tagged part def TW :> A; #tagged part def TB :> B;
+		action act; part fam { variation action choice { variant act; } }
+		variation part def VD { variant top; }
+		occurrence def Occ { snapshot occurrence shot; }
+		part bs : A[*] :> Parts::parts;
+		metadata def marked :> Metaobjects::SemanticMetadata { :>> baseType = bs meta SysML::Usage; }
+		#marked part m1 : A; part def Host { #marked part m2 : A; }
+		ref generic ::> top; part viaReferences ::> generic;
+		requirement def RD; requirement rq : RD; constraint cc { true }
+		requirement grp { require rq; requirement refd ::> rq; }
+		analysis def An { objective obj { require rq; } }
 	}`)
 	idx := m.resolver.Index()
 	for _, tc := range []struct {
@@ -136,10 +135,28 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		{"P::O::viaSibling", nil},
 		{"P::O::viaChain", nil},
 		{"P::Act::y", nil},
-		{"P::TI", []string{"Occurrences::Life"}},
-		{"P::TN", nil},
+		// checkMetadataFeatureSemanticSpecialization: the baseType of the keyword is an implied general.
+		{"P::TI", []string{"Occurrences::Life", "P::A"}},
+		{"P::TN", []string{"P::A"}},
+		// A base the declaration writes, or a subtype of it, is not implied a second time.
+		{"P::TW", nil},
+		{"P::TB", nil},
 		{"P::I", []string{"Parts::Part", "Occurrences::Life"}},
+		// A bare `variant x;` is a ReferenceUsage of no kind, and its ReferenceSubsetting an ownedSpecialization.
+		{"P::fam::choice::act", []string{"P::fam::choice"}},
+		{"P::VD::top", []string{"P::VD"}},
+		// A composite portion is a suboccurrence too (SysML checkOccurrenceUsageSuboccurrenceSpecialization).
+		{"P::Occ::shot", []string{"Occurrences::Occurrence::snapshots", "Occurrences::Occurrence::suboccurrences"}},
+		// The baseType of semantic metadata is an implied general (KerML checkMetadataFeatureSemanticSpecialization).
+		{"P::m1", []string{"P::bs"}},
+		{"P::Host::m2", []string{"P::bs", "Items::Item::subparts"}},
 		{"P::J", []string{"Occurrences::Life"}},
+		// A referenced feature reaches the kind's base through the feature it references in turn.
+		{"P::viaReferences", nil},
+		// The referenced requirement reaches the kind's base, not the collection its referrer is required in.
+		{"P::grp::rq", []string{"Requirements::RequirementCheck::constraints"}},
+		{"P::grp::refd", []string{"Requirements::RequirementCheck::subrequirements"}},
+		{"P::An::obj::rq", []string{"Requirements::RequirementCheck::constraints"}},
 	} {
 		sym := auditLibraryBases(t, root, tc.path)
 		var got []string
@@ -153,9 +170,35 @@ func TestImpliedSpecializationsRedundancyRules(t *testing.T) {
 		for _, general := range m.ImplicitGenerals(sym) {
 			if !slices.Contains(m.ImpliedSpecializations(sym), general) && !slices.ContainsFunc(m.DirectSupertypes(sym), func(other *symbols.Symbol) bool {
 				return other != general && m.Conforms(other, general)
-			}) && !slices.ContainsFunc(m.ImpliedSpecializations(sym), func(other *symbols.Symbol) bool { return m.Conforms(other, general) }) {
+			}) && !slices.ContainsFunc(m.ImpliedSpecializations(sym), func(other *symbols.Symbol) bool { return m.Conforms(other, general) }) &&
+				!m.specializesByReference(m.ReferencedFeature(sym), general, map[*symbols.Symbol]bool{}) {
 				t.Errorf("%s: %s is left out and no other general reaches it", tc.path, idx.GetFQN(general))
 			}
 		}
+	}
+}
+
+// TestAssertedReferenceRoleBase: `assert c;` and `assert not c;` take the assert role's base, as the
+// `assert constraint` form does (SysML checkAssertConstraintUsageSpecialization).
+func TestAssertedReferenceRoleBase(t *testing.T) {
+	m, root := buildModelWithLibraryNamedKind(t, "a.sysml", source.KindSysML, `package P {
+		constraint cc { true }
+		part host { assert cc; assert not cc; }
+	}`)
+	idx := m.resolver.Index()
+	var got [][]string
+	for _, child := range nestedSym(t, root, "P::host").Scope.AnonymousMembers() {
+		var generals []string
+		for _, general := range m.ImpliedSpecializations(child) {
+			generals = append(generals, idx.GetFQN(general))
+		}
+		got = append(got, generals)
+	}
+	want := [][]string{
+		{"Constraints::assertedConstraintChecks", "Items::Item::checkedConstraints"},
+		{"Constraints::negatedConstraintChecks", "Items::Item::checkedConstraints"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("implied generals %v, want %v", got, want)
 	}
 }

@@ -247,6 +247,7 @@ const defaultNullCollectionModel = `
 // it do, however the subsetting is declared, and a rollup over the collection
 // reads them recursively.
 func TestDefaultNullCollectionHoldsTheMembersSubsettingIt(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		usage   string
 		members []string
@@ -367,17 +368,16 @@ func TestClassifierSubsetterSupersedesAFoldedDefault(t *testing.T) {
 	}
 }
 
-// TestSubsetterContributionIsTypedByTheSubsettedFeature: what a subsetter
-// contributes is judged by the subsetted feature's own type, and a refused
-// contribution leaves the feature unmaterialized.
+// TestSubsetterContributionIsTypedByTheSubsettedFeature: what a subsetter contributes is judged by the subsetted feature's
+// own type, and a refused contribution is reported on the feature's read and on the subsetter's.
 func TestSubsetterContributionIsTypedByTheSubsettedFeature(t *testing.T) {
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, defaultNullCollectionModel))
 	inst := instantiateNamed(t, ctx, idx, "test::sized")
 	if _, err := inst.GetFeatureValue(ctx, "size"); !errors.Is(err, ErrTypeMismatch) {
 		t.Errorf("sized.GetFeatureValue(size) error = %v, want ErrTypeMismatch", err)
 	}
-	if fv := inst.FeatureValues["size"]; fv.Materialized || fv.Value.Kind != ValInvalid || fv.Values.Kind != ValInvalid {
-		t.Errorf("sized.size = %+v after the refusal, want it left unmaterialized", fv)
+	if _, err := inst.GetFeatureValue(ctx, "exact"); !errors.Is(err, ErrTypeMismatch) {
+		t.Errorf("sized.GetFeatureValue(exact) error = %v, want ErrTypeMismatch", err)
 	}
 }
 

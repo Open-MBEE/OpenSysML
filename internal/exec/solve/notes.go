@@ -2,8 +2,6 @@ package solve
 
 import (
 	"fmt"
-
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // Note kinds, named the same on every surface that reports a verdict.
@@ -43,7 +41,7 @@ func (q *Query) Notes() []Note {
 		if a.Object {
 			what = "object"
 		}
-		name := source.QualifiedNameText(a.Name)
+		name := NameText(a.Name)
 		notes = append(notes, Note{
 			Kind:    NoteAssumedOne,
 			Subject: name,

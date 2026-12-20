@@ -32,6 +32,7 @@ func verificationMethodTurtle(t *testing.T) []byte {
 }
 
 func TestVerificationMethodBodyIsAMetadataBodyUsage(t *testing.T) {
+	t.Parallel()
 	turtle := string(verificationMethodTurtle(t))
 	for _, want := range []string{
 		"a sysml:MetadataUsage",
@@ -74,6 +75,7 @@ func TestVerificationMethodBodyIsAMetadataBodyUsage(t *testing.T) {
 // The API element form carries the same facts: no declaredName and an
 // ownedRedefinition of the library's kind feature.
 func TestVerificationMethodBodyInAPIJSON(t *testing.T) {
+	t.Parallel()
 	doc, err := convert.Convert("m.sysml", []byte(verificationMethodModel), convert.FormatSysML, convert.FormatAPIJSON)
 	if err != nil {
 		t.Fatalf("to api-json: %v", err)
@@ -149,7 +151,7 @@ func TestVerificationMethodBodyInAPIJSON(t *testing.T) {
 			continue
 		}
 		membership := byID[referenceID(el["owningMembership"])]
-		if membership == nil || !metadataIDs[referenceID(membership["owner"])] {
+		if membership == nil || !metadataIDs[referenceID(membership["owningRelatedElement"])] {
 			continue
 		}
 		member = el
@@ -175,6 +177,7 @@ func TestVerificationMethodBodyInAPIJSON(t *testing.T) {
 // The stripped graph — no sourceText — rebuilds both metadata forms bare, and
 // the second hop's graph equals the first's.
 func TestVerificationMethodBodyComesBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	first := verificationMethodTurtle(t)
 	stripped := withoutTriples(t, first, "sysx:sourceText")
 	stripped = withoutTriples(t, stripped, "sysx:sourceTail")
@@ -230,6 +233,7 @@ func TestVerificationMethodBodyComesBackFromTheGraphAlone(t *testing.T) {
 // sysx:isRedefinitionImplicit flag — decodes to the canonical `redefines`
 // spelling, like a pilot-shaped ownedRedefinition.
 func TestUnflaggedMetadataBodyMemberReadsBackAsRedefines(t *testing.T) {
+	t.Parallel()
 	stripped := verificationMethodTurtle(t)
 	for _, prop := range []string{"sysx:sourceText", "sysx:sourceTail", "sysx:isRedefinitionImplicit"} {
 		stripped = withoutTriples(t, stripped, prop)
@@ -263,6 +267,7 @@ func TestUnflaggedMetadataBodyMemberReadsBackAsRedefines(t *testing.T) {
 // A body name that resolves to nothing keeps the old shape: a declared name
 // and no redefinition.
 func TestUnresolvedMetadataBodyNameKeepsDeclaredName(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 		metadata def M { attribute a : ScalarValues::Integer; }
 		part def C {

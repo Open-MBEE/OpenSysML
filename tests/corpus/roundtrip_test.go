@@ -23,6 +23,9 @@ import (
 var updateCorpusRoundTrip = flag.Bool("update-corpus-roundtrip", false,
 	"rewrite testdata/corpus_roundtrip_expected.txt from the current results")
 
+var updateAPIJSONReadBack = flag.Bool("update-api-json-readback", false,
+	"regenerate testdata/api_json_readback_expected.txt from the current behaviour")
+
 var updateAPIJSONRoundTrip = flag.Bool("update-api-json-roundtrip", false,
 	"rewrite testdata/api_json_roundtrip_expected.txt from the current results")
 
@@ -30,6 +33,7 @@ const (
 	corpusRoundTripExamples  = "../../examples"
 	corpusRoundTripExpected  = "testdata/corpus_roundtrip_expected.txt"
 	apiJSONRoundTripExpected = "testdata/api_json_roundtrip_expected.txt"
+	apiJSONReadBackExpected  = "testdata/api_json_readback_expected.txt"
 
 	// Byte-identical to the committed file's header, so regenerating without a
 	// movement rewrites it unchanged.
@@ -57,6 +61,19 @@ const (
 		"#   go test ./tests/corpus -run TestExamplesSweep -update-api-json-roundtrip\n"
 )
 
+// Byte-identical to the committed file's header, as the round-trip headers are.
+const apiJSONReadBackHeader = "# Read-back verdict for every model under examples/, as \"<verdict>\t<path>\":\n" +
+	"# notation -> the API's JSON in the interchange form, which holds no sysx: key\n" +
+	"# (hop 1) -> notation -> the interchange form (hop 2). The reader has only what\n" +
+	"# the normative schema states, as it has for JSON another tool wrote.\n" +
+	"# Verdicts: stable (hop 2 is byte-identical), graph-diff (the model read back\n" +
+	"# states something else), unwritable (the reader refused hop 1), unparseable\n" +
+	"# (the notation it wrote no longer converts) and refused:<class> (notation ->\n" +
+	"# the interchange form refused).\n" +
+	"# This is a per-file ratchet, not a claim that any verdict is right;\n" +
+	"# see docs/project/rdf-corpus-roundtrip.md. Regenerate with:\n" +
+	"#   go test ./tests/corpus -run TestExamplesSweep -update-api-json-readback\n"
+
 // roundTripGate is one per-file ratchet over the corpus: an expectation file and its comparison,
 // differing only in the hop format; TestExamplesSweep measures both on one load of each model.
 type roundTripGate struct {
@@ -81,6 +98,14 @@ var apiJSONRoundTripGate = roundTripGate{
 	update:     updateAPIJSONRoundTrip,
 	expected:   apiJSONRoundTripExpected,
 	header:     apiJSONRoundTripHeader,
+}
+
+var apiJSONReadBackGate = roundTripGate{
+	name:       "api-json interchange read-back",
+	updateFlag: "-update-api-json-readback",
+	update:     updateAPIJSONReadBack,
+	expected:   apiJSONReadBackExpected,
+	header:     apiJSONReadBackHeader,
 }
 
 // corpusRoundTripRoot is one downloaded corpus under examples/. The committed
@@ -270,6 +295,27 @@ func apiJSONRoundTripVerdict(rel string, hop1 []byte, hop1Err error) (string, er
 	}
 	if sameTriples(first, second) && sameNotes(first, second) {
 		return "whitespace-only", nil
+	}
+	return "graph-diff", nil
+}
+
+// apiJSONReadBackVerdict classifies notation -> interchange api-json -> notation -> interchange
+// api-json from its hop 1, read as the service reads a graph a client sends (convert.ModelNotation).
+func apiJSONReadBackVerdict(rel string, hop1 []byte, hop1Err error) (string, error) {
+	if hop1Err != nil {
+		return "refused:" + refusalClass(rel, hop1Err), nil
+	}
+	back, language, err := convert.ModelNotation(rel+".json", hop1, convert.FormatAPIJSON, nil)
+	if err != nil {
+		return "unwritable", nil
+	}
+	hop2, err := convert.ConvertWith("readback."+language, back, convert.FormatSysML, convert.FormatAPIJSON,
+		convert.Options{Interchange: true})
+	if err != nil {
+		return "unparseable", nil
+	}
+	if bytes.Equal(hop1, hop2) {
+		return "stable", nil
 	}
 	return "graph-diff", nil
 }

@@ -39,6 +39,11 @@ package test {
 	calc def Implied { in k : Integer; return : Boolean = k != 0 implies 7 % k == 0; }
 	calc def Choose { in k : Integer; return : Integer = if k > 0 ? 100 % k else 100 % (k - 1); }
 	calc def Not { in b : Boolean; return : Boolean = not b; }
+	calc def Scaled { in b : Boolean; return r = b * 5; }
+	calc def Compared { in k : Integer; return r = (k > 0) - 1; }
+	calc def Halved { in b : Boolean; return r = b / 2; }
+	calc def Remainder { in b : Boolean; return r = 7 % b; }
+	calc def Raised { in b : Boolean; return r = b ** 2; }
 	calc def Least { return : Integer = -9223372036854775808; }
 	calc def Dflt { in a : Integer; in b : Integer = 10; in c : Real = 2.5; return : Real = a + b * c; }
 	calc def SameReal { in r : Real; return : Real = r; }
@@ -202,6 +207,7 @@ func wantErrorIs(t *testing.T, name string, got calcOutcome, target error) {
 // The compiled tier spends the steps the evaluator would, so the budget trips
 // at the same point either way.
 func TestCompiledCalcStepParity(t *testing.T) {
+	t.Parallel()
 	for _, k := range []int64{0, 1, 2, 10, 15} {
 		wantSameOutcome(t, "Fib", intArg(k))
 	}
@@ -217,6 +223,7 @@ func TestCompiledCalcStepParity(t *testing.T) {
 
 // Every eligible operator answers as the evaluator does, at the edges too.
 func TestCompiledCalcOperatorParity(t *testing.T) {
+	t.Parallel()
 	extremes := []int64{0, 1, -1, 2, -2, 7, math.MaxInt64, math.MinInt64, math.MaxInt64 - 1, math.MinInt64 + 1}
 	for _, name := range []string{"Add", "Sub", "Mul", "Div", "Mod", "Pow"} {
 		for _, a := range extremes {
@@ -308,6 +315,39 @@ func TestCompiledCalcErrorParity(t *testing.T) {
 	}
 }
 
+// A Boolean operand of a compiled arithmetic node is the evaluator's type
+// mismatch, never a number.
+func TestCompiledCalcRejectsBooleanOperands(t *testing.T) {
+	scope, ctx := compileRuntime(t, true)
+	cases := []struct {
+		name string
+		arg  Value
+		want string
+	}{
+		{"Untyped", boolArg(true), "operator '+' is not defined for a Boolean and an Integer"},
+		{"Compared", intArg(1), "operator '-' is not defined for a Boolean and an Integer"},
+		{"Scaled", boolArg(true), "operator '*' is not defined for a Boolean and an Integer"},
+		{"Halved", boolArg(true), "operator '/' is not defined for a Boolean and an Integer"},
+		{"Remainder", boolArg(true), "operator '%' is not defined for an Integer and a Boolean"},
+		{"Raised", boolArg(true), "operator '**' is not defined for a Boolean and an Integer"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if !eligibility(t, ctx, scope, tc.name) {
+				t.Fatalf("%s is ineligible, so the compiled tier is not what runs", tc.name)
+			}
+			got := wantSameOutcome(t, tc.name, tc.arg)
+			if got.err == nil {
+				t.Fatalf("%s = %v, want a type mismatch", tc.name, got.value)
+			}
+			wantErrorIs(t, tc.name, got, ErrTypeMismatch)
+			if !strings.HasSuffix(got.err.Error(), tc.want) {
+				t.Errorf("%s: error %q, want it to end with %q", tc.name, got.err, tc.want)
+			}
+		})
+	}
+}
+
 // Defaults literal in the declaration bind as the evaluator binds them.
 func TestCompiledCalcDefaults(t *testing.T) {
 	full := wantSameOutcome(t, "Dflt", intArg(1), intArg(2), realArg(3))
@@ -334,6 +374,7 @@ func TestCompiledCalcDefaults(t *testing.T) {
 // Recursion through a cycle resolves its targets lazily and still recurses in
 // bounded depth.
 func TestCompiledCalcCyclesAndLimits(t *testing.T) {
+	t.Parallel()
 	even := wantSameOutcome(t, "IsEven", intArg(101))
 	if even.err != nil || even.value.Const.Bool {
 		t.Fatalf("IsEven(101) = %s, %v", FormatTraceValue(even.value), even.err)
@@ -373,6 +414,7 @@ func eligibility(t *testing.T, ctx *Context, scope *symbols.Scope, name string) 
 // Only the scalar subset compiles — untyped and redeclared parameters, scalar
 // locals, named calls included; a caller of an ineligible calc is ineligible too.
 func TestCompiledCalcEligibility(t *testing.T) {
+	t.Parallel()
 	scope, ctx := compileRuntime(t, true)
 	eligible := []string{"Fib", "SumTo", "Add", "Div", "Pow", "Mixed", "Less", "Same", "Not", "Least", "Dflt", "Natural1", "Positive1", "TailPos", "IsEven", "IsOdd", "Nested", "Tail", "TailNat", "Untyped", "Inherits", "Local", "LocalPos", "NamedCall", "Redeclares"}
 	for _, name := range eligible {

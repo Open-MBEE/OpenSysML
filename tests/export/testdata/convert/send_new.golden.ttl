@@ -53,7 +53,6 @@ elmt:SendNew__Telemetry
 elmt:SendNew__Telemetry_om
     a sysml:OwningMembership ;
     sysml:elementId "SendNew__Telemetry_om" ;
-    sysml:owner elmt:SendNew ;
     sysml:memberElement elmt:SendNew__Telemetry ;
     sysml:ownedMemberElement elmt:SendNew__Telemetry ;
     sysml:ownedRelatedElement elmt:SendNew__Telemetry ;
@@ -92,7 +91,6 @@ elmt:SendNew__Telemetry__frames
 elmt:SendNew__Telemetry__frames_om
     a sysml:FeatureMembership ;
     sysml:elementId "SendNew__Telemetry__frames_om" ;
-    sysml:owner elmt:SendNew__Telemetry ;
     sysml:memberElement elmt:SendNew__Telemetry__frames ;
     sysml:ownedMemberElement elmt:SendNew__Telemetry__frames ;
     sysml:ownedRelatedElement elmt:SendNew__Telemetry__frames ;
@@ -117,7 +115,6 @@ expr:SendNew__Telemetry__frames_pmultiplicity
 expr:SendNew__Telemetry__frames_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "SendNew__Telemetry__frames_pmultiplicity_om" ;
-    sysml:owner elmt:SendNew__Telemetry__frames ;
     sysml:memberElement expr:SendNew__Telemetry__frames_pmultiplicity ;
     sysml:ownedMemberElement expr:SendNew__Telemetry__frames_pmultiplicity ;
     sysml:ownedRelatedElement expr:SendNew__Telemetry__frames_pmultiplicity ;
@@ -148,7 +145,6 @@ elmt:SendNew__Command
 elmt:SendNew__Command_om
     a sysml:OwningMembership ;
     sysml:elementId "SendNew__Command_om" ;
-    sysml:owner elmt:SendNew ;
     sysml:memberElement elmt:SendNew__Command ;
     sysml:ownedMemberElement elmt:SendNew__Command ;
     sysml:ownedRelatedElement elmt:SendNew__Command ;
@@ -184,7 +180,6 @@ elmt:SendNew__Radio
 elmt:SendNew__Radio_om
     a sysml:OwningMembership ;
     sysml:elementId "SendNew__Radio_om" ;
-    sysml:owner elmt:SendNew ;
     sysml:memberElement elmt:SendNew__Radio ;
     sysml:ownedMemberElement elmt:SendNew__Radio ;
     sysml:ownedRelatedElement elmt:SendNew__Radio ;
@@ -210,7 +205,6 @@ elmt:SendNew__Radio_conjugated
 elmt:SendNew__Radio_conjugated_om
     a sysml:OwningMembership ;
     sysml:elementId "SendNew__Radio_conjugated_om" ;
-    sysml:owner elmt:SendNew__Radio ;
     sysml:memberElement elmt:SendNew__Radio_conjugated ;
     sysml:ownedMemberElement elmt:SendNew__Radio_conjugated ;
     sysml:ownedRelatedElement elmt:SendNew__Radio_conjugated ;
@@ -228,7 +222,6 @@ elmt:SendNew__Radio_conjugated_pc
     sysml:conjugatedType elmt:SendNew__Radio_conjugated ;
     sysml:originalType elmt:SendNew__Radio ;
     sysml:originalPortDefinition elmt:SendNew__Radio ;
-    sysml:owner elmt:SendNew__Radio_conjugated ;
     sysml:owningRelatedElement elmt:SendNew__Radio_conjugated ;
     sysml:relatedElement elmt:SendNew__Radio_conjugated, elmt:SendNew__Radio ;
     sysml:source elmt:SendNew__Radio_conjugated ;
@@ -255,7 +248,6 @@ elmt:SendNew__Station
 elmt:SendNew__Station_om
     a sysml:OwningMembership ;
     sysml:elementId "SendNew__Station_om" ;
-    sysml:owner elmt:SendNew ;
     sysml:memberElement elmt:SendNew__Station ;
     sysml:ownedMemberElement elmt:SendNew__Station ;
     sysml:ownedRelatedElement elmt:SendNew__Station ;
@@ -298,7 +290,6 @@ elmt:SendNew__Downlink
 elmt:SendNew__Downlink_om
     a sysml:OwningMembership ;
     sysml:elementId "SendNew__Downlink_om" ;
-    sysml:owner elmt:SendNew ;
     sysml:memberElement elmt:SendNew__Downlink ;
     sysml:ownedMemberElement elmt:SendNew__Downlink ;
     sysml:ownedRelatedElement elmt:SendNew__Downlink ;
@@ -341,7 +332,6 @@ elmt:SendNew__Downlink__antenna
 elmt:SendNew__Downlink__antenna_om
     a sysml:FeatureMembership ;
     sysml:elementId "SendNew__Downlink__antenna_om" ;
-    sysml:owner elmt:SendNew__Downlink ;
     sysml:memberElement elmt:SendNew__Downlink__antenna ;
     sysml:ownedMemberElement elmt:SendNew__Downlink__antenna ;
     sysml:ownedRelatedElement elmt:SendNew__Downlink__antenna ;
@@ -366,7 +356,6 @@ expr:SendNew__Downlink__antenna_pmultiplicity
 expr:SendNew__Downlink__antenna_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "SendNew__Downlink__antenna_pmultiplicity_om" ;
-    sysml:owner elmt:SendNew__Downlink__antenna ;
     sysml:memberElement expr:SendNew__Downlink__antenna_pmultiplicity ;
     sysml:ownedMemberElement expr:SendNew__Downlink__antenna_pmultiplicity ;
     sysml:ownedRelatedElement expr:SendNew__Downlink__antenna_pmultiplicity ;
@@ -408,7 +397,6 @@ elmt:SendNew__Downlink__ground
 elmt:SendNew__Downlink__ground_om
     a sysml:FeatureMembership ;
     sysml:elementId "SendNew__Downlink__ground_om" ;
-    sysml:owner elmt:SendNew__Downlink ;
     sysml:memberElement elmt:SendNew__Downlink__ground ;
     sysml:ownedMemberElement elmt:SendNew__Downlink__ground ;
     sysml:ownedRelatedElement elmt:SendNew__Downlink__ground ;
@@ -433,7 +421,6 @@ expr:SendNew__Downlink__ground_pmultiplicity
 expr:SendNew__Downlink__ground_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "SendNew__Downlink__ground_pmultiplicity_om" ;
-    sysml:owner elmt:SendNew__Downlink__ground ;
     sysml:memberElement expr:SendNew__Downlink__ground_pmultiplicity ;
     sysml:ownedMemberElement expr:SendNew__Downlink__ground_pmultiplicity ;
     sysml:ownedRelatedElement expr:SendNew__Downlink__ground_pmultiplicity ;
@@ -480,7 +467,6 @@ elmt:SendNew__Downlink___402
 elmt:SendNew__Downlink___402_om
     a sysml:FeatureMembership ;
     sysml:elementId "SendNew__Downlink___402_om" ;
-    sysml:owner elmt:SendNew__Downlink ;
     sysml:memberElement elmt:SendNew__Downlink___402 ;
     sysml:ownedMemberElement elmt:SendNew__Downlink___402 ;
     sysml:ownedRelatedElement elmt:SendNew__Downlink___402 ;
@@ -515,12 +501,12 @@ elmt:SendNew__Downlink___402___400
     sysml:value expr:SendNew__Downlink___402___400_pvalue ;
     sysml:ownedRelationship expr:SendNew__Downlink___402___400_pvalue_om ;
     sysml:ownedMembership expr:SendNew__Downlink___402___400_pvalue_om ;
-    sysx:hasBody "false"^^xsd:boolean .
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:name "payload" .
 
 elmt:SendNew__Downlink___402___400_om
     a sysml:ParameterMembership ;
     sysml:elementId "SendNew__Downlink___402___400_om" ;
-    sysml:owner elmt:SendNew__Downlink___402 ;
     sysml:memberElement elmt:SendNew__Downlink___402___400 ;
     sysml:ownedMemberElement elmt:SendNew__Downlink___402___400 ;
     sysml:ownedRelatedElement elmt:SendNew__Downlink___402___400 ;
@@ -532,6 +518,7 @@ elmt:SendNew__Downlink___402___400_om
     sysml:ownedMemberParameter elmt:SendNew__Downlink___402___400 ;
     sysml:ownedMemberFeature elmt:SendNew__Downlink___402___400 ;
     sysml:owningType elmt:SendNew__Downlink___402 ;
+    sysml:memberName "payload" ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___402\"},{\"@id\":\"SendNew__Downlink___402___400\"}]" .
 
 expr:SendNew__Downlink___402___400_pvalue
@@ -557,7 +544,6 @@ expr:SendNew__Downlink___402___400_pvalue_pfunction
     a sysml:Membership ;
     sysml:elementId "SendNew__Downlink___402___400_pvalue_pfunction" ;
     sysml:memberElement elmt:SendNew__Telemetry ;
-    sysml:owner expr:SendNew__Downlink___402___400_pvalue ;
     sysml:owningRelatedElement expr:SendNew__Downlink___402___400_pvalue ;
     sysml:source expr:SendNew__Downlink___402___400_pvalue ;
     sysml:target elmt:SendNew__Telemetry ;
@@ -575,12 +561,12 @@ expr:SendNew__Downlink___402___400_pvalue_pout
     sysml:ownedRelationship expr:SendNew__Downlink___402___400_pvalue_pin0_om ;
     sysml:ownedMembership expr:SendNew__Downlink___402___400_pvalue_pin0_om ;
     sysml:ownedFeatureMembership expr:SendNew__Downlink___402___400_pvalue_pin0_om ;
-    sysml:ownedFeature expr:SendNew__Downlink___402___400_pvalue_pin0 .
+    sysml:ownedFeature expr:SendNew__Downlink___402___400_pvalue_pin0 ;
+    sysml:name "result" .
 
 expr:SendNew__Downlink___402___400_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "SendNew__Downlink___402___400_pvalue_pout_om" ;
-    sysml:owner expr:SendNew__Downlink___402___400_pvalue ;
     sysml:memberElement expr:SendNew__Downlink___402___400_pvalue_pout ;
     sysml:ownedMemberElement expr:SendNew__Downlink___402___400_pvalue_pout ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___402___400_pvalue_pout ;
@@ -591,6 +577,7 @@ expr:SendNew__Downlink___402___400_pvalue_pout_om
     sysml:relatedElement expr:SendNew__Downlink___402___400_pvalue, expr:SendNew__Downlink___402___400_pvalue_pout ;
     sysml:ownedMemberFeature expr:SendNew__Downlink___402___400_pvalue_pout ;
     sysml:ownedMemberParameter expr:SendNew__Downlink___402___400_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___402___400_pvalue\"},{\"@id\":\"SendNew__Downlink___402___400_pvalue_pout\"}]" .
 
 expr:SendNew__Downlink___402___400_pvalue_pn0
@@ -617,12 +604,12 @@ expr:SendNew__Downlink___402___400_pvalue_pin0
     sysml:ownedSpecialization expr:SendNew__Downlink___402___400_pvalue_pin0_rd0 ;
     sysml:ownedRelationship expr:SendNew__Downlink___402___400_pvalue_pin0_rd0, expr:SendNew__Downlink___402___400_pvalue_pn0_om ;
     sysml:ownedMembership expr:SendNew__Downlink___402___400_pvalue_pn0_om ;
+    sysml:name "frames" ;
     json:ownedRelationship "[{\"@id\":\"SendNew__Downlink___402___400_pvalue_pin0_rd0\"},{\"@id\":\"SendNew__Downlink___402___400_pvalue_pn0_om\"}]" .
 
 expr:SendNew__Downlink___402___400_pvalue_pin0_om
     a sysml:FeatureMembership ;
     sysml:elementId "SendNew__Downlink___402___400_pvalue_pin0_om" ;
-    sysml:owner expr:SendNew__Downlink___402___400_pvalue_pout ;
     sysml:memberElement expr:SendNew__Downlink___402___400_pvalue_pin0 ;
     sysml:ownedMemberElement expr:SendNew__Downlink___402___400_pvalue_pin0 ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___402___400_pvalue_pin0 ;
@@ -632,6 +619,7 @@ expr:SendNew__Downlink___402___400_pvalue_pin0_om
     sysml:target expr:SendNew__Downlink___402___400_pvalue_pin0 ;
     sysml:relatedElement expr:SendNew__Downlink___402___400_pvalue_pout, expr:SendNew__Downlink___402___400_pvalue_pin0 ;
     sysml:ownedMemberFeature expr:SendNew__Downlink___402___400_pvalue_pin0 ;
+    sysml:memberName "frames" ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___402___400_pvalue_pout\"},{\"@id\":\"SendNew__Downlink___402___400_pvalue_pin0\"}]" .
 
 expr:SendNew__Downlink___402___400_pvalue_pin0_rd0
@@ -647,14 +635,12 @@ expr:SendNew__Downlink___402___400_pvalue_pin0_rd0
     sysml:subsettedFeature elmt:SendNew__Telemetry__frames ;
     sysml:general elmt:SendNew__Telemetry__frames ;
     sysml:target elmt:SendNew__Telemetry__frames ;
-    sysml:owner expr:SendNew__Downlink___402___400_pvalue_pin0 ;
     sysml:relatedElement expr:SendNew__Downlink___402___400_pvalue_pin0, elmt:SendNew__Telemetry__frames ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___402___400_pvalue_pin0\"},{\"@id\":\"SendNew__Telemetry__frames\"}]" .
 
 expr:SendNew__Downlink___402___400_pvalue_pn0_om
     a sysml:FeatureValue ;
     sysml:elementId "SendNew__Downlink___402___400_pvalue_pn0_om" ;
-    sysml:owner expr:SendNew__Downlink___402___400_pvalue_pin0 ;
     sysml:memberElement expr:SendNew__Downlink___402___400_pvalue_pn0 ;
     sysml:ownedMemberElement expr:SendNew__Downlink___402___400_pvalue_pn0 ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___402___400_pvalue_pn0 ;
@@ -670,7 +656,6 @@ expr:SendNew__Downlink___402___400_pvalue_pn0_om
 expr:SendNew__Downlink___402___400_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "SendNew__Downlink___402___400_pvalue_om" ;
-    sysml:owner elmt:SendNew__Downlink___402___400 ;
     sysml:memberElement expr:SendNew__Downlink___402___400_pvalue ;
     sysml:ownedMemberElement expr:SendNew__Downlink___402___400_pvalue ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___402___400_pvalue ;
@@ -705,12 +690,12 @@ elmt:SendNew__Downlink___402___401
     sysml:value expr:SendNew__Downlink___402___401_pvalue ;
     sysml:ownedRelationship expr:SendNew__Downlink___402___401_pvalue_om ;
     sysml:ownedMembership expr:SendNew__Downlink___402___401_pvalue_om ;
-    sysx:hasBody "false"^^xsd:boolean .
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:name "sender" .
 
 elmt:SendNew__Downlink___402___401_om
     a sysml:ParameterMembership ;
     sysml:elementId "SendNew__Downlink___402___401_om" ;
-    sysml:owner elmt:SendNew__Downlink___402 ;
     sysml:memberElement elmt:SendNew__Downlink___402___401 ;
     sysml:ownedMemberElement elmt:SendNew__Downlink___402___401 ;
     sysml:ownedRelatedElement elmt:SendNew__Downlink___402___401 ;
@@ -722,6 +707,7 @@ elmt:SendNew__Downlink___402___401_om
     sysml:ownedMemberParameter elmt:SendNew__Downlink___402___401 ;
     sysml:ownedMemberFeature elmt:SendNew__Downlink___402___401 ;
     sysml:owningType elmt:SendNew__Downlink___402 ;
+    sysml:memberName "sender" ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___402\"},{\"@id\":\"SendNew__Downlink___402___401\"}]" .
 
 expr:SendNew__Downlink___402___401_pvalue
@@ -746,7 +732,6 @@ expr:SendNew__Downlink___402___401_pvalue_preferent
     a sysml:Membership ;
     sysml:elementId "SendNew__Downlink___402___401_pvalue_preferent" ;
     sysml:memberElement elmt:SendNew__Downlink__antenna ;
-    sysml:owner expr:SendNew__Downlink___402___401_pvalue ;
     sysml:owningRelatedElement expr:SendNew__Downlink___402___401_pvalue ;
     sysml:source expr:SendNew__Downlink___402___401_pvalue ;
     sysml:target elmt:SendNew__Downlink__antenna ;
@@ -760,12 +745,12 @@ expr:SendNew__Downlink___402___401_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:SendNew__Downlink___402___401_pvalue ;
     sysml:owningRelationship expr:SendNew__Downlink___402___401_pvalue_pout_om ;
-    sysml:owningMembership expr:SendNew__Downlink___402___401_pvalue_pout_om .
+    sysml:owningMembership expr:SendNew__Downlink___402___401_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:SendNew__Downlink___402___401_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "SendNew__Downlink___402___401_pvalue_pout_om" ;
-    sysml:owner expr:SendNew__Downlink___402___401_pvalue ;
     sysml:memberElement expr:SendNew__Downlink___402___401_pvalue_pout ;
     sysml:ownedMemberElement expr:SendNew__Downlink___402___401_pvalue_pout ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___402___401_pvalue_pout ;
@@ -776,12 +761,12 @@ expr:SendNew__Downlink___402___401_pvalue_pout_om
     sysml:relatedElement expr:SendNew__Downlink___402___401_pvalue, expr:SendNew__Downlink___402___401_pvalue_pout ;
     sysml:ownedMemberFeature expr:SendNew__Downlink___402___401_pvalue_pout ;
     sysml:ownedMemberParameter expr:SendNew__Downlink___402___401_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___402___401_pvalue\"},{\"@id\":\"SendNew__Downlink___402___401_pvalue_pout\"}]" .
 
 expr:SendNew__Downlink___402___401_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "SendNew__Downlink___402___401_pvalue_om" ;
-    sysml:owner elmt:SendNew__Downlink___402___401 ;
     sysml:memberElement expr:SendNew__Downlink___402___401_pvalue ;
     sysml:ownedMemberElement expr:SendNew__Downlink___402___401_pvalue ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___402___401_pvalue ;
@@ -830,7 +815,6 @@ elmt:SendNew__Downlink___403
 elmt:SendNew__Downlink___403_om
     a sysml:FeatureMembership ;
     sysml:elementId "SendNew__Downlink___403_om" ;
-    sysml:owner elmt:SendNew__Downlink ;
     sysml:memberElement elmt:SendNew__Downlink___403 ;
     sysml:ownedMemberElement elmt:SendNew__Downlink___403 ;
     sysml:ownedRelatedElement elmt:SendNew__Downlink___403 ;
@@ -865,12 +849,12 @@ elmt:SendNew__Downlink___403___400
     sysml:value expr:SendNew__Downlink___403___400_pvalue ;
     sysml:ownedRelationship expr:SendNew__Downlink___403___400_pvalue_om ;
     sysml:ownedMembership expr:SendNew__Downlink___403___400_pvalue_om ;
-    sysx:hasBody "false"^^xsd:boolean .
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:name "payload" .
 
 elmt:SendNew__Downlink___403___400_om
     a sysml:ParameterMembership ;
     sysml:elementId "SendNew__Downlink___403___400_om" ;
-    sysml:owner elmt:SendNew__Downlink___403 ;
     sysml:memberElement elmt:SendNew__Downlink___403___400 ;
     sysml:ownedMemberElement elmt:SendNew__Downlink___403___400 ;
     sysml:ownedRelatedElement elmt:SendNew__Downlink___403___400 ;
@@ -882,6 +866,7 @@ elmt:SendNew__Downlink___403___400_om
     sysml:ownedMemberParameter elmt:SendNew__Downlink___403___400 ;
     sysml:ownedMemberFeature elmt:SendNew__Downlink___403___400 ;
     sysml:owningType elmt:SendNew__Downlink___403 ;
+    sysml:memberName "payload" ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___403\"},{\"@id\":\"SendNew__Downlink___403___400\"}]" .
 
 expr:SendNew__Downlink___403___400_pvalue
@@ -907,7 +892,6 @@ expr:SendNew__Downlink___403___400_pvalue_pfunction
     a sysml:Membership ;
     sysml:elementId "SendNew__Downlink___403___400_pvalue_pfunction" ;
     sysml:memberElement elmt:SendNew__Command ;
-    sysml:owner expr:SendNew__Downlink___403___400_pvalue ;
     sysml:owningRelatedElement expr:SendNew__Downlink___403___400_pvalue ;
     sysml:source expr:SendNew__Downlink___403___400_pvalue ;
     sysml:target elmt:SendNew__Command ;
@@ -925,12 +909,12 @@ expr:SendNew__Downlink___403___400_pvalue_pout
     sysml:ownedRelationship expr:SendNew__Downlink___403___400_pvalue_pin0_om ;
     sysml:ownedMembership expr:SendNew__Downlink___403___400_pvalue_pin0_om ;
     sysml:ownedFeatureMembership expr:SendNew__Downlink___403___400_pvalue_pin0_om ;
-    sysml:ownedFeature expr:SendNew__Downlink___403___400_pvalue_pin0 .
+    sysml:ownedFeature expr:SendNew__Downlink___403___400_pvalue_pin0 ;
+    sysml:name "result" .
 
 expr:SendNew__Downlink___403___400_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "SendNew__Downlink___403___400_pvalue_pout_om" ;
-    sysml:owner expr:SendNew__Downlink___403___400_pvalue ;
     sysml:memberElement expr:SendNew__Downlink___403___400_pvalue_pout ;
     sysml:ownedMemberElement expr:SendNew__Downlink___403___400_pvalue_pout ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___403___400_pvalue_pout ;
@@ -941,6 +925,7 @@ expr:SendNew__Downlink___403___400_pvalue_pout_om
     sysml:relatedElement expr:SendNew__Downlink___403___400_pvalue, expr:SendNew__Downlink___403___400_pvalue_pout ;
     sysml:ownedMemberFeature expr:SendNew__Downlink___403___400_pvalue_pout ;
     sysml:ownedMemberParameter expr:SendNew__Downlink___403___400_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___403___400_pvalue\"},{\"@id\":\"SendNew__Downlink___403___400_pvalue_pout\"}]" .
 
 expr:SendNew__Downlink___403___400_pvalue_pa0
@@ -962,12 +947,12 @@ expr:SendNew__Downlink___403___400_pvalue_pin0
     sysml:owningRelationship expr:SendNew__Downlink___403___400_pvalue_pin0_om ;
     sysml:owningMembership expr:SendNew__Downlink___403___400_pvalue_pin0_om ;
     sysml:ownedRelationship expr:SendNew__Downlink___403___400_pvalue_pa0_om ;
-    sysml:ownedMembership expr:SendNew__Downlink___403___400_pvalue_pa0_om .
+    sysml:ownedMembership expr:SendNew__Downlink___403___400_pvalue_pa0_om ;
+    sysml:name "self" .
 
 expr:SendNew__Downlink___403___400_pvalue_pin0_om
     a sysml:FeatureMembership ;
     sysml:elementId "SendNew__Downlink___403___400_pvalue_pin0_om" ;
-    sysml:owner expr:SendNew__Downlink___403___400_pvalue_pout ;
     sysml:memberElement expr:SendNew__Downlink___403___400_pvalue_pin0 ;
     sysml:ownedMemberElement expr:SendNew__Downlink___403___400_pvalue_pin0 ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___403___400_pvalue_pin0 ;
@@ -977,12 +962,12 @@ expr:SendNew__Downlink___403___400_pvalue_pin0_om
     sysml:target expr:SendNew__Downlink___403___400_pvalue_pin0 ;
     sysml:relatedElement expr:SendNew__Downlink___403___400_pvalue_pout, expr:SendNew__Downlink___403___400_pvalue_pin0 ;
     sysml:ownedMemberFeature expr:SendNew__Downlink___403___400_pvalue_pin0 ;
+    sysml:memberName "self" ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___403___400_pvalue_pout\"},{\"@id\":\"SendNew__Downlink___403___400_pvalue_pin0\"}]" .
 
 expr:SendNew__Downlink___403___400_pvalue_pa0_om
     a sysml:FeatureValue ;
     sysml:elementId "SendNew__Downlink___403___400_pvalue_pa0_om" ;
-    sysml:owner expr:SendNew__Downlink___403___400_pvalue_pin0 ;
     sysml:memberElement expr:SendNew__Downlink___403___400_pvalue_pa0 ;
     sysml:ownedMemberElement expr:SendNew__Downlink___403___400_pvalue_pa0 ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___403___400_pvalue_pa0 ;
@@ -998,7 +983,6 @@ expr:SendNew__Downlink___403___400_pvalue_pa0_om
 expr:SendNew__Downlink___403___400_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "SendNew__Downlink___403___400_pvalue_om" ;
-    sysml:owner elmt:SendNew__Downlink___403___400 ;
     sysml:memberElement expr:SendNew__Downlink___403___400_pvalue ;
     sysml:ownedMemberElement expr:SendNew__Downlink___403___400_pvalue ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___403___400_pvalue ;
@@ -1026,12 +1010,12 @@ elmt:SendNew__Downlink___403___401
     sysml:isVariable "true"^^xsd:boolean ;
     sysml:mayTimeVary "true"^^xsd:boolean ;
     sysml:direction "in" ;
-    sysx:hasBody "false"^^xsd:boolean .
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:name "sender" .
 
 elmt:SendNew__Downlink___403___401_om
     a sysml:ParameterMembership ;
     sysml:elementId "SendNew__Downlink___403___401_om" ;
-    sysml:owner elmt:SendNew__Downlink___403 ;
     sysml:memberElement elmt:SendNew__Downlink___403___401 ;
     sysml:ownedMemberElement elmt:SendNew__Downlink___403___401 ;
     sysml:ownedRelatedElement elmt:SendNew__Downlink___403___401 ;
@@ -1043,6 +1027,7 @@ elmt:SendNew__Downlink___403___401_om
     sysml:ownedMemberParameter elmt:SendNew__Downlink___403___401 ;
     sysml:ownedMemberFeature elmt:SendNew__Downlink___403___401 ;
     sysml:owningType elmt:SendNew__Downlink___403 ;
+    sysml:memberName "sender" ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___403\"},{\"@id\":\"SendNew__Downlink___403___401\"}]" .
 
 elmt:SendNew__Downlink___403___402
@@ -1067,12 +1052,12 @@ elmt:SendNew__Downlink___403___402
     sysml:value expr:SendNew__Downlink___403___402_pvalue ;
     sysml:ownedRelationship expr:SendNew__Downlink___403___402_pvalue_om ;
     sysml:ownedMembership expr:SendNew__Downlink___403___402_pvalue_om ;
-    sysx:hasBody "false"^^xsd:boolean .
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:name "receiver" .
 
 elmt:SendNew__Downlink___403___402_om
     a sysml:ParameterMembership ;
     sysml:elementId "SendNew__Downlink___403___402_om" ;
-    sysml:owner elmt:SendNew__Downlink___403 ;
     sysml:memberElement elmt:SendNew__Downlink___403___402 ;
     sysml:ownedMemberElement elmt:SendNew__Downlink___403___402 ;
     sysml:ownedRelatedElement elmt:SendNew__Downlink___403___402 ;
@@ -1084,6 +1069,7 @@ elmt:SendNew__Downlink___403___402_om
     sysml:ownedMemberParameter elmt:SendNew__Downlink___403___402 ;
     sysml:ownedMemberFeature elmt:SendNew__Downlink___403___402 ;
     sysml:owningType elmt:SendNew__Downlink___403 ;
+    sysml:memberName "receiver" ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___403\"},{\"@id\":\"SendNew__Downlink___403___402\"}]" .
 
 expr:SendNew__Downlink___403___402_pvalue
@@ -1108,7 +1094,6 @@ expr:SendNew__Downlink___403___402_pvalue_preferent
     a sysml:Membership ;
     sysml:elementId "SendNew__Downlink___403___402_pvalue_preferent" ;
     sysml:memberElement elmt:SendNew__Downlink__ground ;
-    sysml:owner expr:SendNew__Downlink___403___402_pvalue ;
     sysml:owningRelatedElement expr:SendNew__Downlink___403___402_pvalue ;
     sysml:source expr:SendNew__Downlink___403___402_pvalue ;
     sysml:target elmt:SendNew__Downlink__ground ;
@@ -1122,12 +1107,12 @@ expr:SendNew__Downlink___403___402_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:SendNew__Downlink___403___402_pvalue ;
     sysml:owningRelationship expr:SendNew__Downlink___403___402_pvalue_pout_om ;
-    sysml:owningMembership expr:SendNew__Downlink___403___402_pvalue_pout_om .
+    sysml:owningMembership expr:SendNew__Downlink___403___402_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:SendNew__Downlink___403___402_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "SendNew__Downlink___403___402_pvalue_pout_om" ;
-    sysml:owner expr:SendNew__Downlink___403___402_pvalue ;
     sysml:memberElement expr:SendNew__Downlink___403___402_pvalue_pout ;
     sysml:ownedMemberElement expr:SendNew__Downlink___403___402_pvalue_pout ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___403___402_pvalue_pout ;
@@ -1138,12 +1123,12 @@ expr:SendNew__Downlink___403___402_pvalue_pout_om
     sysml:relatedElement expr:SendNew__Downlink___403___402_pvalue, expr:SendNew__Downlink___403___402_pvalue_pout ;
     sysml:ownedMemberFeature expr:SendNew__Downlink___403___402_pvalue_pout ;
     sysml:ownedMemberParameter expr:SendNew__Downlink___403___402_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink___403___402_pvalue\"},{\"@id\":\"SendNew__Downlink___403___402_pvalue_pout\"}]" .
 
 expr:SendNew__Downlink___403___402_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "SendNew__Downlink___403___402_pvalue_om" ;
-    sysml:owner elmt:SendNew__Downlink___403___402 ;
     sysml:memberElement expr:SendNew__Downlink___403___402_pvalue ;
     sysml:ownedMemberElement expr:SendNew__Downlink___403___402_pvalue ;
     sysml:ownedRelatedElement expr:SendNew__Downlink___403___402_pvalue ;
@@ -1167,7 +1152,6 @@ elmt:SendNew__Downlink__antenna_ft0
     sysml:type elmt:SendNew__Radio ;
     sysml:general elmt:SendNew__Radio ;
     sysml:target elmt:SendNew__Radio ;
-    sysml:owner elmt:SendNew__Downlink__antenna ;
     sysml:relatedElement elmt:SendNew__Downlink__antenna, elmt:SendNew__Radio ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink__antenna\"},{\"@id\":\"SendNew__Radio\"}]" .
 
@@ -1182,7 +1166,6 @@ elmt:SendNew__Downlink__ground_ft0
     sysml:type elmt:SendNew__Station ;
     sysml:general elmt:SendNew__Station ;
     sysml:target elmt:SendNew__Station ;
-    sysml:owner elmt:SendNew__Downlink__ground ;
     sysml:relatedElement elmt:SendNew__Downlink__ground, elmt:SendNew__Station ;
     json:relatedElement "[{\"@id\":\"SendNew__Downlink__ground\"},{\"@id\":\"SendNew__Station\"}]" .
 

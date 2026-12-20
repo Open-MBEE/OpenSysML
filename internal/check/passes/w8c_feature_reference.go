@@ -91,6 +91,9 @@ type refSite struct {
 	// anonBody is the body of an unnamed action (a loop or branch body, an
 	// Actions::Action) the site stands in, which features its members unnamed.
 	anonBody *symbols.Scope
+	// enclosing is the site of the expression body a body member's own body stands in, whose
+	// features that body reaches too.
+	enclosing *refSite
 }
 
 // accessibleFrom reports whether target is reachable from the site.
@@ -107,7 +110,10 @@ func (c *featureReferenceChecker) accessibleFrom(site refSite, target *symbols.S
 	if site.inBody && site.sym != nil && c.cc.featuredWithin(target, site.sym) {
 		return true
 	}
-	return c.cc.redefinedAccessible(site.sym, target, map[*symbols.Symbol]bool{})
+	if c.cc.redefinedAccessible(site.sym, target, map[*symbols.Symbol]bool{}) {
+		return true
+	}
+	return site.enclosing != nil && c.accessibleFrom(*site.enclosing, target)
 }
 
 func (c *featureReferenceChecker) checkSymbol(sym *symbols.Symbol) {
@@ -255,6 +261,8 @@ func (c *featureReferenceChecker) walkMember(site refSite, scope *symbols.Scope,
 	case *ast.AssignmentActionNode:
 		c.walkAssignmentTarget(site, scope, n.Target)
 		c.walkExpr(site, scope, n.Value)
+		body := childScopeOr(scope, n)
+		c.walkMembers(siteForActionBody(site, scope, body), body, n.Members)
 	case *ast.ActionExecutionNode:
 		c.walkExpr(site, scope, n.Expression)
 	case *ast.IfActionNode:
@@ -268,8 +276,8 @@ func (c *featureReferenceChecker) walkMember(site refSite, scope *symbols.Scope,
 	case *ast.WhileLoopActionNode:
 		body := childScopeOr(scope, n)
 		c.walkExpr(site, scope, n.Collection)
-		c.walkExpr(site, body, n.Condition)
-		c.walkExpr(site, body, n.Until)
+		c.walkExpr(site, body.LoopGuard(), n.Condition)
+		c.walkExpr(site, body.LoopGuard(), n.Until)
 		c.walkMembers(siteForActionBody(site, scope, body), body, n.Body)
 	case *ast.TransitionMember:
 		c.walkTransition(site, scope, n)
@@ -407,7 +415,7 @@ func (c *featureReferenceChecker) checkActionEnd(site refSite, scope *symbols.Sc
 	if c.cc.resolver.IsBaseThat(target) || semantics.DeclaresVariant(target) {
 		return
 	}
-	ctxs := c.cc.featuringContexts(target)
+	ctxs := c.cc.featuringRestrictions(target)
 	if len(ctxs) == 0 {
 		return
 	}
@@ -437,7 +445,8 @@ func (c *featureReferenceChecker) walkSend(site refSite, scope *symbols.Scope, n
 		c.walkExpr(site, scope, n.Target)
 	}
 	c.walkExpr(site, scope, n.Receiver)
-	c.walkMembers(site, childScopeOr(scope, n), n.Members)
+	body := childScopeOr(scope, n)
+	c.walkMembers(siteForActionBody(site, scope, body), body, n.Members)
 }
 
 // checkVia checks only the head of a via path. Chained segments are features
@@ -509,23 +518,7 @@ func (c *featureReferenceChecker) walkExpr(site refSite, scope *symbols.Scope, n
 		c.walkExpr(site, scope, e.Operand)
 		c.walkExpr(site, scope, e.Index)
 	case *ast.InvocationExpr:
-		column := c.isDocumentQueryColumn(scope, e)
-		for i, arg := range e.Args {
-			if column && i == 1 {
-				continue
-			}
-			argSite := site
-			argSite.invocationArgumentValue = true
-			c.walkExpr(argSite, scope, arg)
-		}
-		for _, arg := range e.NamedArgs {
-			if column && namedArgumentIs(arg.Name, "expression") {
-				continue
-			}
-			argSite := site
-			argSite.invocationArgumentValue = true
-			c.walkExpr(argSite, scope, arg.Value)
-		}
+		c.walkInvocation(site, scope, e)
 	case *ast.ConstructorExpr:
 		// The arguments are features of the result redefining the type's; one
 		// binding a feature bound with `=` overrides it (validateFeatureValueOverriding).
@@ -547,13 +540,79 @@ func (c *featureReferenceChecker) walkExpr(site refSite, scope *symbols.Scope, n
 		c.walkExpr(site, scope, e.Operand)
 		c.walkExpr(site, scope, e.Body)
 	case *ast.BodyExpr:
-		body := symbols.BodyExprScope(scope, e)
-		for i := range e.Params {
-			c.walkExpr(site, body, e.Params[i].Value)
-			c.walkMembers(site, body, e.Params[i].Members)
+		c.walkBodyExpr(site, scope, e)
+	}
+}
+
+// walkInvocation visits an invocation's arguments, each as a value given to a parameter; the
+// expression a document query column takes is not one.
+func (c *featureReferenceChecker) walkInvocation(site refSite, scope *symbols.Scope, e *ast.InvocationExpr) {
+	column := c.isDocumentQueryColumn(scope, e)
+	site.invocationArgumentValue = true
+	for i, arg := range e.Args {
+		if column && i == 1 {
+			continue
 		}
-		c.walkMembers(site, body, e.Members)
-		c.walkExpr(site, body, e.Result)
+		c.walkExpr(site, scope, arg)
+	}
+	for _, arg := range e.NamedArgs {
+		if column && namedArgumentIs(arg.Name, "expression") {
+			continue
+		}
+		c.walkExpr(site, scope, arg.Value)
+	}
+}
+
+// walkBodyExpr visits a body expression's parameters, declarations and result in the body's scope.
+func (c *featureReferenceChecker) walkBodyExpr(site refSite, scope *symbols.Scope, e *ast.BodyExpr) {
+	body := enclosingBodyExprScope(scope, e)
+	// What a body names is its own expression's referent, not the argument the body stands as.
+	site.invocationArgumentValue = false
+	for i := range e.Params {
+		c.walkExpr(site, body, e.Params[i].Value)
+		// A parameter's own body is featured by the parameter, and reaches what the body does.
+		inner, paramSite := symbols.BodyParamScope(body, &e.Params[i]), site
+		if inner != body && inner.Owner() != nil {
+			paramSite = refSite{sym: inner.Owner(), inBody: true, enclosing: &site}
+		}
+		c.walkBodyDeclarations(paramSite, inner, e.Params[i].Members)
+	}
+	c.walkBodyDeclarations(site, body, e.Members)
+	c.walkExpr(site, body, e.Result)
+}
+
+// enclosingBodyExprScope is the scope of a body written in scope: a declaration's value is walked
+// in the declaration's own scope, and its bodies are scoped beside it.
+func enclosingBodyExprScope(scope *symbols.Scope, e *ast.BodyExpr) *symbols.Scope {
+	for s := scope; s != nil; s = s.Parent() {
+		if body := symbols.BodyExprScope(s, e); body != s {
+			return body
+		}
+	}
+	return scope
+}
+
+// walkBodyDeclarations is walkMembers for an expression body, whose declarations are no symbols
+// visited on their own: the value and the body of each are visited here.
+func (c *featureReferenceChecker) walkBodyDeclarations(site refSite, scope *symbols.Scope, members []ast.Node) {
+	for _, m := range members {
+		if mem, ok := m.(*ast.Membership); ok {
+			m = mem.Member
+		}
+		usage, ok := m.(*ast.Usage)
+		if !ok {
+			c.walkMember(site, scope, m)
+			continue
+		}
+		inner, bodySite := childScopeOr(scope, usage), site
+		for _, sym := range scope.AllMembers() {
+			// The declaration's own body features its members, as a symbol visited on its own has it.
+			if sym != nil && sym.Decl == ast.Node(usage) && sym.Scope != nil {
+				inner, bodySite = sym.Scope, refSite{sym: sym, inBody: true, enclosing: &site}
+			}
+		}
+		c.walkExpr(site, inner, usage.Value)
+		c.walkBodyDeclarations(bodySite, inner, usage.Members)
 	}
 }
 
@@ -693,7 +752,7 @@ func siteForBody(site refSite, parent, body *symbols.Scope) refSite {
 	return site
 }
 
-// siteForActionBody is siteForBody for a loop or branch body, an action of its
+// siteForActionBody is siteForBody for a loop, branch, send or assignment body, an action of its
 // own; unnamed, it is the site's anonBody for the connector ends written in it.
 func siteForActionBody(site refSite, parent, body *symbols.Scope) refSite {
 	if body == parent {
@@ -760,7 +819,7 @@ func (c *featureReferenceChecker) checkReferent(site refSite, scope *symbols.Sco
 	}
 	// A feature with no featuring type is accessible everywhere, so only a
 	// featured one is checked.
-	ctxs := c.cc.featuringContexts(target)
+	ctxs := c.cc.featuringRestrictions(target)
 	if len(ctxs) == 0 {
 		return
 	}
@@ -810,7 +869,7 @@ func (c *featureReferenceChecker) endFeaturedWithin(site refSite, target *symbol
 	if target.OwnerScope == site.anonBody {
 		return true
 	}
-	for _, action := range c.cc.resolver.Index().LookupQualified("Actions::Action") {
+	for _, action := range c.cc.resolver.Index().LookupLibrary("Actions::Action") {
 		if c.cc.featuredWithin(target, action) {
 			return true
 		}
@@ -885,7 +944,7 @@ func (c *featureReferenceChecker) chainMemberFeaturedWithin(scope *symbols.Scope
 	if tu, ok := target.Decl.(*ast.Usage); ok && tu.IsVariant {
 		return true
 	}
-	ctxs := c.cc.featuringContexts(target)
+	ctxs := c.cc.featuringRestrictions(target)
 	if len(ctxs) == 0 {
 		return true
 	}
@@ -901,26 +960,12 @@ func (c *featureReferenceChecker) chainMemberFeaturedWithin(scope *symbols.Scope
 	holders := c.cc.resolver.ChainHolders(scope, prev)
 	for _, ctx := range ctxs {
 		if !slices.ContainsFunc(holders, func(holder *symbols.Symbol) bool {
-			return c.chainingFeatureConforms(holder, ctx)
+			return c.cc.featuringContextConforms(holder, ctx)
 		}) {
 			return false
 		}
 	}
 	return true
-}
-
-// chainingFeatureConforms reports whether prev specializes the featuring type
-// ctx, through the features it references as well as its declared generals.
-func (c *featureReferenceChecker) chainingFeatureConforms(prev, ctx *symbols.Symbol) bool {
-	if c.cc.featuringContextConforms(prev, ctx) {
-		return true
-	}
-	for _, src := range c.cc.model.MemberSources(prev) {
-		if src == ctx || c.cc.model.Conforms(src, ctx) {
-			return true
-		}
-	}
-	return false
 }
 
 func (c *featureReferenceChecker) reportChainMember(span source.Span) {

@@ -12,7 +12,9 @@ digraph "ToasterViews::toasterView" {
     labelloc=t;
     penwidth=0.5;
     margin=8;
-    bb="0,-326,265,20";
+    bb="0,-326,287,56";
+    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="0,56!", pin=true];
+    "frame_1" [shape=point, style=invis, width=0, height=0, label="", pos="287,-326!", pin=true];
     subgraph "cluster_n0" {
       label=<<font point-size="10"><i>«part def»</i></font><br/><b>Toaster</b>>;
       color=black;
@@ -26,7 +28,7 @@ digraph "ToasterViews::toasterView" {
       "n3" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>chassis</b>>, margin=0, pos="200.5,-92.5!", pin=true, width=1.125, height=0.5138888888888888, fixedsize=true];
       "n4" [shape=plaintext, margin=0, label=<<font point-size="10"><i>«flow»</i></font><br/><b>of Real</b><br/>—▶>, pos="67.5,-188!", pin=true, width=1.125, height=0.75, fixedsize=true];
     }
-    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose ToasterDemo::Toaster</font>>, pos="135.5,-26!", pin=true, width=3.375, height=0.5];
+    "frame_tr" [shape=none, margin=0, label=<<font point-size="10">expose ToasterDemo::Toaster</font>>, pos="157.5,10!", pin=true, width=3.375, height=0.5];
   }
   "n2.0" -> "n4" [label="durationInterface", arrowhead=none, penwidth=3, pos="67.5,-116 67.5,-116 67.5,-161 67.5,-161", lp="138,-138.5"];
   "n4" -> "n1.0" [arrowhead=none, penwidth=3, pos="67.5,-215 67.5,-215 67.5,-260 67.5,-260"];

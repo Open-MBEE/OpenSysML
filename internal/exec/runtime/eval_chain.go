@@ -54,7 +54,12 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 	if sym, ok, err := ec.calcUsageOperand(base); err != nil {
 		return Value{}, err
 	} else if ok {
-		return ec.evalCalcUsageMembers(sym, parts)
+		// An inherited expression names the usage as the type it is evaluated for redefines it.
+		if len(parts) == 0 {
+			return Value{}, fmt.Errorf("empty member chain")
+		}
+		sym, first := ec.redefiningCalcUsage(base, sym, parts[0].Text)
+		return ec.evalCalcUsageMembersAs(sym, first, parts)
 	}
 
 	// A constraint usage of the object being evaluated is the predicate it enacts,
@@ -67,6 +72,14 @@ func (ec *EvalContext) evalFeatureChain(x lowered) (Value, error) {
 	// `engine.electric.power`, not a member of what the usage selects.
 	if sym, ok := ec.chainBaseSymbol(base); ok {
 		if val, ok, err := ec.chainThroughNamedVariant(sym, parts, ec.readingObject()); ok {
+			return val, err
+		}
+	}
+
+	// A chain from a member of a definition (`Axle::stage.ratio`) is read as the
+	// definition holds it.
+	if qn := ast.AsQualifiedName(base); qn != nil {
+		if val, ok, err := ec.modelMemberValue(x.arg(0).expr(), qn, parts); ok {
 			return val, err
 		}
 	}
@@ -181,12 +194,53 @@ func (ec *EvalContext) operandChainValue(operand Value, base ast.Node, parts []a
 		}
 		// Objects the probe took back stay unread, but how many the model fixes is read.
 		if open, err := ec.chainMemberValue(operand, parts, ""); held == nil || err != nil || open.Kind != ValUndetermined {
-			return open, err
+			return open, readFrom(err, base)
 		} else {
 			return open.Undetermined().counting(*held), nil
 		}
 	}
-	return ec.chainMemberValue(operand, parts, "")
+	val, err := ec.chainMemberValue(operand, parts, "")
+	return val, readFrom(err, base)
+}
+
+// memberOfValueError reports a member read from a value that is no object and so has none.
+type memberOfValueError struct {
+	member string
+	from   string // the feature the value was read from, empty for a computed value
+	value  Value
+}
+
+func (e *memberOfValueError) Error() string {
+	read := "cannot read member " + e.member
+	if e.from != "" {
+		read += " of " + e.from
+	}
+	what := DescribeValue(e.value)
+	switch e.value.Kind {
+	case ValUndetermined:
+		// What the model leaves open may hold objects, so it is not said to have no members.
+		return read + ": the model does not determine the value it is read from"
+	case ValString:
+		what = "a String"
+	case ValNull, ValConst, ValComplex, ValQuantity:
+	default:
+		what = "a value that is " + what
+	}
+	return read + ": " + what + " has no members"
+}
+
+// readFrom names the feature chain base spells as the source of a member read
+// refused for a value, when the read itself knew no name for it.
+func readFrom(err error, base ast.Node) error {
+	var refused *memberOfValueError
+	if !errors.As(err, &refused) || refused.from != "" {
+		return err
+	}
+	switch base.(type) {
+	case *ast.FeatureReference, *ast.FeatureChainExpr:
+		refused.from = chainText(base)
+	}
+	return err
 }
 
 // chainMembersDeclared reports the first chain member nothing declares, so
@@ -285,14 +339,14 @@ func (ec *EvalContext) chainMemberValue(value Value, parts []ast.NameSegment, fr
 		}
 	case ValMetaobject:
 		// A metaobject answers its metaclass's features for the element it denotes.
-		return ec.chainOwnFeature(value, parts, from)
+		return ec.chainOwnFeature(value, parts)
 	case ValUndetermined:
 		return ec.chainThroughUndetermined(value, parts, from)
 	default:
 		if err := metadataOfAValue(value, parts); err != nil {
 			return Value{}, err
 		}
-		return Value{}, fmt.Errorf("cannot chain through non-instance member %s (%v)", from, value.Kind)
+		return Value{}, &memberOfValueError{member: parts[0].Text, from: from, value: value}
 	}
 
 	return ec.chainObjectMember(value, parts, from)
@@ -308,7 +362,7 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 		if err := metadataOfAValue(value, parts); err != nil {
 			return Value{}, err
 		}
-		return Value{}, fmt.Errorf("cannot chain through non-instance member %s (%v)", from, value.Kind)
+		return Value{}, &memberOfValueError{member: parts[0].Text, from: from, value: value}
 	}
 	inst, ok := ec.ctx.instances[id]
 	if !ok {
@@ -366,7 +420,7 @@ func (ec *EvalContext) chainObjectMember(value Value, parts []ast.NameSegment, f
 func (ec *EvalContext) chainThroughStructured(value Value, parts []ast.NameSegment, from string) (Value, error) {
 	inst, ok := ec.ctx.structuredObject(value)
 	if !ok || !(isStructuredValue(&value) || value.Kind == ValQuantity) {
-		return ec.chainOwnFeature(value, parts, from)
+		return ec.chainOwnFeature(value, parts)
 	}
 	// A scalar quantity answers its own features (`num`, `mRef`) as the value it
 	// is; its object answers the members a specialization adds.
@@ -446,22 +500,36 @@ func (ec *EvalContext) chainFeatureValue(inst *Instance, name string, rest []ast
 
 // chainOwnFeature continues a chain through a feature the value answers from
 // itself rather than from an object it names.
-func (ec *EvalContext) chainOwnFeature(value Value, parts []ast.NameSegment, from string) (Value, error) {
+func (ec *EvalContext) chainOwnFeature(value Value, parts []ast.NameSegment) (Value, error) {
 	member, err := ec.ownFeature(value, parts[0].Text)
 	if err != nil {
 		return Value{}, err
 	}
-	return ec.chainMemberValue(member, parts[1:], from)
+	return ec.chainMemberValue(member, parts[1:], parts[0].Text)
 }
 
 // chainOverElements reads the rest of a chain from every element of a
 // multi-valued member, concatenating the values each contributes.
 func (ec *EvalContext) chainOverElements(value Value, parts []ast.NameSegment, from string) (Value, error) {
 	var collected, reads []Value
-	for _, elem := range elementsOf(value) {
+	elements := elementsOf(value)
+	for _, elem := range elements {
 		val, err := ec.chainMemberValue(elem, parts, from)
 		if err != nil {
 			return Value{}, err
+		}
+		// Required members not yet made stay unlisted: one element's are handed on as they are held,
+		// and several elements' are charged before they are listed.
+		if tail := requiredTail(val); tail != nil {
+			if len(elements) == 1 {
+				return val, nil
+			}
+			if err := ec.ctx.chargeElements(int64(tail.Size())); err != nil {
+				return Value{}, err
+			}
+			collected = append(collected, tail.Elements()...)
+			reads = append(reads, val)
+			continue
 		}
 		contributed := elementsOf(val)
 		if err := ec.ctx.chargeElements(int64(len(contributed))); err != nil {

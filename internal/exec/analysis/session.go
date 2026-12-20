@@ -300,6 +300,8 @@ type session struct {
 	limit   int
 	timeout time.Duration
 	cmd     *exec.Cmd
+	// tree is the process with its descendants, as the platform ends them together.
+	tree    processTree
 	stdin   io.WriteCloser
 	stderr  *BoundedBuffer
 	writeMu sync.Mutex
@@ -316,6 +318,8 @@ type session struct {
 	// waited is the process's exit once Wait returned.
 	waited chan struct{}
 	exit   error
+	// signalled is closed once the process and its children have been ended.
+	signalled chan struct{}
 	// drained is closed once the reader has left the engine's standard output.
 	drained chan struct{}
 
@@ -334,7 +338,6 @@ func startSession(ctx context.Context, entry EngineEntry, limit int, timeout tim
 	s := newSession(entry, limit, timeout)
 	s.cmd = exec.Command(entry.Executable, entry.Command[1:]...) // #nosec G204 -- the manifest names the command
 	s.cmd.Dir = entry.Dir
-	ownProcessGroup(s.cmd)
 	s.stderr = NewBoundedBuffer(limit, s.stderrOver)
 	s.cmd.Stderr = s.stderr
 	stdout, err := s.launch()
@@ -353,7 +356,8 @@ func startSession(ctx context.Context, entry EngineEntry, limit int, timeout tim
 func newSession(entry EngineEntry, limit int, timeout time.Duration) *session {
 	return &session{entry: entry, limit: limit, timeout: timeout,
 		pending: make(map[int64]chan enginewire.Message), progress: make(map[int64]*progressSink),
-		ended: make(chan struct{}), waited: make(chan struct{}), drained: make(chan struct{})}
+		ended: make(chan struct{}), waited: make(chan struct{}), signalled: make(chan struct{}),
+		drained: make(chan struct{})}
 }
 
 // abandoned is the error of a start given up because its caller's context ended.
@@ -364,6 +368,7 @@ func abandoned(ctx context.Context, engine string) error {
 // launch starts the process and returns its standard output, a pipe the host owns so that
 // collecting the exit never closes it under the reader.
 func (s *session) launch() (io.Reader, error) {
+	s.tree.own(s.cmd)
 	stdin, err := s.cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -382,8 +387,66 @@ func (s *session) launch() (io.Reader, error) {
 		_ = stdout.Close()
 		return nil, err
 	}
+	err = s.tree.adopt(s.cmd)
+	if err == nil && !live.add(s) {
+		err = errEnginesEnded
+	}
+	if err != nil {
+		s.tree.kill(s.cmd)
+		s.tree.release()
+		_ = s.cmd.Wait()
+		_ = stdin.Close()
+		_ = stdout.Close()
+		return nil, err
+	}
 	go s.wait(stdout)
 	return stdout, nil
+}
+
+// live is the sessions whose processes this host started and has not ended yet; ended is
+// set once EndEngines has run, after which none is started.
+var live liveSessions
+
+// liveSessions is a set of started sessions.
+type liveSessions struct {
+	mu       sync.Mutex
+	sessions map[*session]struct{}
+	ended    bool
+}
+
+// errEnginesEnded is why an engine is not started once EndEngines has run.
+var errEnginesEnded = errors.New("the host is exiting")
+
+// add records a started session; false once EndEngines has run.
+func (l *liveSessions) add(s *session) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.ended {
+		return false
+	}
+	if l.sessions == nil {
+		l.sessions = make(map[*session]struct{})
+	}
+	l.sessions[s] = struct{}{}
+	return true
+}
+
+// remove forgets a session whose process and children were ended.
+func (l *liveSessions) remove(s *session) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	delete(l.sessions, s)
+}
+
+// EndEngines ends at once every engine process this host started, each with its children,
+// and has none started after: for an exit that cannot wait for its plans to close.
+func EndEngines() {
+	live.mu.Lock()
+	defer live.mu.Unlock()
+	live.ended = true
+	for s := range live.sessions {
+		s.tree.kill(s.cmd)
+	}
 }
 
 // stderrOver ends the session of an engine that wrote more than the bound to standard error:
@@ -525,7 +588,7 @@ func (s *session) broke(detail string) error {
 // first is sent cancel and given the timeout's grace to answer; a run that does not answer
 // within it ends the process. A run's progress goes to sink, coalesced.
 func (s *session) call(ctx context.Context, method string, params any, sink *progressSink) (json.RawMessage, error) {
-	id, reply, err := s.send(method, params, sink)
+	id, reply, err := s.send(ctx, method, params, sink)
 	if err != nil {
 		return nil, err
 	}
@@ -601,8 +664,10 @@ func (s *session) answer(method string, msg enginewire.Message) (json.RawMessage
 	return msg.Result, nil
 }
 
-// send writes one request under a fresh id and registers where its answer goes.
-func (s *session) send(method string, params any, sink *progressSink) (int64, chan enginewire.Message, error) {
+// send writes one request under a fresh id and registers where its answer goes. An engine
+// that has stopped reading holds the write itself, so a request other than a run that is
+// still unwritten when ctx is done ends the session.
+func (s *session) send(ctx context.Context, method string, params any, sink *progressSink) (int64, chan enginewire.Message, error) {
 	s.mu.Lock()
 	if s.failure != nil || s.isEnded() {
 		s.mu.Unlock()
@@ -617,19 +682,53 @@ func (s *session) send(method string, params any, sink *progressSink) (int64, ch
 	}
 	s.open++
 	s.mu.Unlock()
-	if err := s.write(enginewire.Message{JSONRPC: enginewire.JSONRPC, ID: json.RawMessage(strconv.FormatInt(id, 10)), Method: method}, params); err != nil {
+	written := make(chan struct{})
+	if method != enginewire.MethodRun {
+		stop := context.AfterFunc(ctx, func() {
+			if len(reply) > 0 {
+				// An engine that has answered is given the timeout again to take the rest.
+				select {
+				case <-written:
+				case <-s.ended:
+				case <-time.After(s.timeout):
+				}
+			}
+			select {
+			case <-written:
+			default:
+				s.end(&EngineTimeoutError{Engine: s.entry.Name, Method: method, Timeout: s.timeout})
+			}
+		})
+		defer stop()
+	}
+	err := s.write(enginewire.Message{JSONRPC: enginewire.JSONRPC, ID: json.RawMessage(strconv.FormatInt(id, 10)), Method: method}, params)
+	close(written)
+	if err != nil {
 		s.forget(id)
 		return 0, nil, s.unwritable(err)
 	}
 	return id, reply, nil
 }
 
+// unwritableGrace is how long the reader is given to report the end of a process whose
+// pipe refused a write, before the process is ended for the write's own error.
+const unwritableGrace = time.Second
+
 // unwritable is the error of a message the pipe did not take: the process's end, as the
-// reader reports it once it sees the pipe close, else the write's own error.
+// reader reports it once it sees the pipe close, else its collected exit, else the write's
+// own error.
 func (s *session) unwritable(err error) error {
 	select {
 	case <-s.ended:
-	case <-time.After(s.timeout):
+	case <-time.After(min(s.timeout, unwritableGrace)):
+		select {
+		case <-s.waited:
+			// A descendant still holds the output open: the exit is known all the same.
+			if s.exit != nil {
+				err = s.exit
+			}
+		default:
+		}
 		s.end(&EngineExitedError{Engine: s.entry.Name, Process: s.entry.Executable, Started: true,
 			Err: err, Stderr: strings.TrimSpace(string(s.stderr.Bytes()))})
 	}
@@ -874,27 +973,32 @@ func (s *session) failed() error {
 	return s.failure
 }
 
-// kill closes the engine's standard input, gives it grace to end, then ends it and its
-// children and waits for it.
+// kill closes the engine's standard input, gives it grace to end, then ends it and the
+// children it left, and waits for it.
 func (s *session) kill(grace time.Duration) {
+	defer s.tree.release()
+	defer live.remove(s) // before the release, so EndEngines never ends a released tree
 	_ = s.stdin.Close()
 	if grace > 0 {
 		select {
 		case <-s.waited:
-			return
 		case <-time.After(grace):
 		}
 	}
-	killProcessGroup(s.cmd)
+	s.tree.kill(s.cmd)
+	close(s.signalled)
 	<-s.waited
 }
 
-// close ends the session at the plan's end: standard input is closed, and a process still
-// running after the timeout is ended with its children.
+// close ends the session at the plan's end, returning once the engine's tree is ended and its
+// exit collected: by its own end after the timeout, or by the end already under way.
 func (s *session) close() {
 	if s.finish(&SessionEndedError{Engine: s.entry.Name, Err: errPlanEnded}) {
 		s.kill(s.timeout)
+		return
 	}
+	<-s.signalled
+	<-s.waited
 }
 
 // errPlanEnded is why a session closed with its plan.

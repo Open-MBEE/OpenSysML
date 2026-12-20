@@ -1,0 +1,7 @@
+{
+	"type": "action",
+	"libraries": true,
+	"outputs": {
+		"number": {"type": "Integer", "value": 1}
+	}
+}

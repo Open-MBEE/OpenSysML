@@ -153,7 +153,7 @@ func (g *ActionGraph) CheckStep(node ast.Node, model *semantics.Model) error {
 				return err
 			}
 		}
-		for _, edge := range g.Edges[node] {
+		for _, edge := range g.edgesAt(node) {
 			if edge.SourceMultiplicity == nil && edge.TargetMultiplicity == nil {
 				continue
 			}
@@ -176,7 +176,7 @@ func (g *ActionGraph) CheckStep(node ast.Node, model *semantics.Model) error {
 			return err
 		}
 	}
-	for _, edge := range g.Edges[node] {
+	for _, edge := range g.edgesAt(node) {
 		if err := g.checkRepeatedEdge(node, edge, count, model); err != nil {
 			return err
 		}
@@ -218,7 +218,7 @@ func (g *ActionGraph) stepMultiplicity(node ast.Node, model *semantics.Model) (*
 	if model == nil {
 		model = semantics.NewModel(g.resolver)
 	}
-	if multiplicity := g.Multiplicities[node]; multiplicity != nil {
+	if multiplicity := g.multiplicityAt(node); multiplicity != nil {
 		return multiplicity, g.nodeScope(node), nil, true
 	}
 	usage, ok := node.(*ast.Usage)
@@ -328,7 +328,7 @@ func (g *ActionGraph) checkControlEdge(node ast.Node, edge ActionEdge, control a
 	case *ast.DecisionNode:
 		// One outgoing edge plus the one outgoing link every decision performance
 		// owns make the crossing bijective.
-		derived = !into && len(g.Edges[control]) == 1
+		derived = !into && len(g.edgesAt(control)) == 1
 	}
 	if !derived {
 		counts := map[ast.Node]int64{control: 1}
@@ -349,7 +349,7 @@ func (g *ActionGraph) checkControlEdge(node ast.Node, edge ActionEdge, control a
 			return err
 		}
 	}
-	for _, other := range g.Edges[control] {
+	for _, other := range g.edgesAt(control) {
 		if err := check(other); err != nil {
 			return err
 		}
@@ -421,7 +421,7 @@ func (g *ActionGraph) CrossesPerPerformance(node ast.Node, model *semantics.Mode
 	if g == nil || node == nil {
 		return false
 	}
-	for _, edge := range g.Edges[node] {
+	for _, edge := range g.edgesAt(node) {
 		if edge.Guard != nil {
 			continue
 		}
@@ -533,10 +533,7 @@ func CheckBehaviorOrderMultiplicity(scope *symbols.Scope, earlier, later ast.Nod
 	if earlierMultiplicity == nil && laterMultiplicity == nil {
 		return nil
 	}
-	graph := &ActionGraph{
-		Scope:          scope,
-		Multiplicities: make(map[ast.Node]*ast.Multiplicity),
-	}
+	graph := &ActionGraph{Scope: scope}
 	return graph.checkRepeatedEdgeOrder(later, ActionEdge{
 		Source:             earlier,
 		Target:             later,
@@ -608,8 +605,9 @@ func (g *ActionGraph) unaddressableBoundError(node ast.Node, multiplicity *ast.M
 func (g *ActionGraph) checkRepeatedPins(node ast.Node, model *semantics.Model) error {
 	path := []string{getNodeName(node)}
 	for graph := g; graph != nil; graph = graph.Enclosing {
-		for source, flows := range graph.DataFlows {
-			for _, flow := range flows {
+		for _, id := range graph.flowSources {
+			source := graph.DeclOf(id)
+			for _, flow := range graph.node(id).flows {
 				sourceEnd := getNodeName(source) + "." + flow.SourcePin
 				targetEnd := getNodeName(flow.Target) + "." + flow.TargetPin
 				if source == node || flow.Target == node ||
@@ -633,14 +631,14 @@ func (g *ActionGraph) checkRepeatedPins(node ast.Node, model *semantics.Model) e
 		}
 		for _, connection := range graph.Connections {
 			for _, end := range connection.Ends {
-				if connectionEndStartsAt(end, path) {
+				if connectionEndStartsAt(end.Path, path) {
 					return g.stepError(node, model, StepMultiplicityUnsupportedCode,
 						"connections at features of a repeated action step are unsupported", nil)
 				}
 			}
 		}
 		if graph.Enclosing != nil {
-			path = append([]string{getNodeName(graph.EnclosingNode)}, path...)
+			path = append([]string{getNodeName(graph.Enclosing.Provenance.Node(graph.enclosingNode))}, path...)
 		}
 	}
 	return nil
@@ -727,7 +725,7 @@ func (g *ActionGraph) hasOpenZeroStepOrder(node ast.Node) bool {
 			break
 		}
 	}
-	for _, edge := range g.Edges[node] {
+	for _, edge := range g.edgesAt(node) {
 		if !isDoneNode(edge.Target) {
 			hasSuccessor = true
 			break
@@ -737,8 +735,8 @@ func (g *ActionGraph) hasOpenZeroStepOrder(node ast.Node) bool {
 }
 
 func (g *ActionGraph) nodeScope(node ast.Node) *symbols.Scope {
-	if g.Scopes != nil && g.Scopes[node] != nil {
-		return g.Scopes[node]
+	if scope := g.scopeAt(node); scope != nil {
+		return scope
 	}
 	return g.Scope
 }
@@ -791,6 +789,21 @@ func (g *ActionGraph) stepError(node ast.Node, model *semantics.Model, code, rea
 // repeated step for a reason outside the built-in succession checks.
 func (g *ActionGraph) StepError(node ast.Node, model *semantics.Model, code, reason string, declaration ast.Node) *StepMultiplicityError {
 	return g.stepError(node, model, code, reason, declaration)
+}
+
+// StepErrorSite is the declaration a step error is reported at: the one it names, else
+// the multiplicity governing its step in g, else the step itself.
+func (g *ActionGraph) StepErrorSite(err *StepMultiplicityError, model *semantics.Model) ast.Node {
+	if err == nil {
+		return nil
+	}
+	if err.Declaration != nil {
+		return err.Declaration
+	}
+	if multiplicity, _ := g.StepMultiplicity(err.Node, model); multiplicity != nil {
+		return multiplicity
+	}
+	return err.Node
 }
 
 func (g *ActionGraph) multiplicityText(node ast.Node, multiplicity *ast.Multiplicity, model *semantics.Model) string {

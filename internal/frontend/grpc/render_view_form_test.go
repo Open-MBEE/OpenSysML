@@ -60,8 +60,9 @@ func renderViewFormEngine(t *testing.T) (*engine.Engine, string) {
 }
 
 func TestRenderViewFormMatchesEngineJSON(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	ctx := context.Background()
 	parsed, err := srv.ParseSources(ctx, &pb.ParseSourcesRequest{Documents: []*pb.SourceDocument{{
 		Source: &pb.SourceDocument_Content{Content: renderViewFormSource}, Name: "form.sysml",
@@ -106,16 +107,17 @@ func TestRenderViewFormMatchesEngineJSON(t *testing.T) {
 			if err := protojson.Unmarshal(body, &got); err != nil {
 				t.Fatalf("decode engine RenderView as protojson: %v\n%s", err, body)
 			}
-			if !proto.Equal(want, &got) {
-				t.Errorf("engine RenderView JSON differs from the gRPC answer:\nengine: %s\ngRPC: %s", body, protojson.Format(want))
+			if !proto.Equal(withoutElementIDs(want), &got) {
+				t.Errorf("engine RenderView JSON differs from the gRPC answer beyond its element ids:\nengine: %s\ngRPC: %s", body, protojson.Format(want))
 			}
 		})
 	}
 }
 
 func TestRenderViewFormRefusalsMatchEngineJSON(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	ctx := context.Background()
 	parsed, _ := parseContent(t, srv, renderViewFormSource)
 	eng, engineHash := renderViewFormEngine(t)
@@ -164,8 +166,9 @@ func TestRenderViewFormRefusalsMatchEngineJSON(t *testing.T) {
 // A model read from a file has sites, so a link template is filled and
 // draw.io records each element's file and line; inline content has none.
 func TestRenderViewFormLinksTheSourceOfAFile(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
-	t.Cleanup(srv.Close)
+	closeAtEnd(t, srv)
 	ctx := context.Background()
 	path := filepath.Join(t.TempDir(), "form.sysml")
 	if err := os.WriteFile(path, []byte(renderViewFormSource), 0o600); err != nil {
@@ -188,7 +191,7 @@ func TestRenderViewFormLinksTheSourceOfAFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RenderView: %v", err)
 	}
-	if want := `fqn="FormDemo::Vehicle::wheel" kind="part" view="FormDemo::structure" link="` + filepath.ToSlash(path) + `:5"`; !strings.Contains(drawio.Text, want) {
+	if want := `fqn="FormDemo::Vehicle::wheel" kind="part" view="FormDemo::structure" render="depth=0" link="` + filepath.ToSlash(path) + `:5"`; !strings.Contains(drawio.Text, want) {
 		t.Errorf("draw.io lacks %s:\n%s", want, drawio.Text)
 	}
 

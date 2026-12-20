@@ -8,6 +8,7 @@ import (
 // TestMintedSuccessionEndsAreNamedAsHappensBeforeNames: a `then`, `first` or transition succession the
 // notation mints names its ends earlierOccurrence/laterOccurrence, the ends of Occurrences::happensBeforeLinks.
 func TestMintedSuccessionEndsAreNamedAsHappensBeforeNames(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	action def Drive {
 		first start;
@@ -53,6 +54,7 @@ func TestMintedSuccessionEndsAreNamedAsHappensBeforeNames(t *testing.T) {
 // TestTypedSuccessionEndsAreNamedAsItsConnectionDefinitionsEnds: the minted ends of a succession
 // typed by a connection definition redefine that definition's ends and take their names.
 func TestTypedSuccessionEndsAreNamedAsItsConnectionDefinitionsEnds(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	part def A;
 	part def B;
@@ -83,6 +85,7 @@ func TestTypedSuccessionEndsAreNamedAsItsConnectionDefinitionsEnds(t *testing.T)
 // TestSuccessionTypedByAnAssociationWithUnnamedEndsTakesTheirEffectiveNames: an end of the typed
 // succession redefines an unnamed end of its association, which is named by the end it redefines.
 func TestSuccessionTypedByAnAssociationWithUnnamedEndsTakesTheirEffectiveNames(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	private import Occurrences::*;
 	occurrence def A;

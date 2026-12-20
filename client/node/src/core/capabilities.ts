@@ -11,6 +11,8 @@ export const CAPABILITY_TYPE_FACTS = "type_facts";
 export const CAPABILITY_SYMBOL_ATTRIBUTES = "symbol_attributes";
 /** Populated `SymbolInfo.members`: every member, own and inherited, with its provenance. */
 export const CAPABILITY_SYMBOL_MEMBERS = "symbol_members";
+/** `GetSymbolRequest.memberOf` honoured: a feature's direction stated relative to the type it is read as a member of. */
+export const CAPABILITY_SYMBOL_MEMBER_DIRECTION = "symbol_member_direction";
 /** `GetSymbolRequest.resolveName` honoured; without it every id is read as one the service reported. */
 export const CAPABILITY_SYMBOL_NAME_RESOLUTION = "symbol_name_resolution";
 /** Populated `SymbolInfo.annotating_metadata_ids`: the metadata usages annotating a symbol. */
@@ -19,6 +21,12 @@ export const CAPABILITY_SYMBOL_ANNOTATING_METADATA = "symbol_annotating_metadata
 export const CAPABILITY_SYMBOL_LOOKUP_KIND = "symbol_lookup_kind";
 /** The `GetElementProperties` RPC: an element's metamodel properties by their specification names. */
 export const CAPABILITY_ELEMENT_PROPERTIES = "element_properties";
+/** `properties` and `all_supertypes` of `GetSymbolRequest` honoured: derived reads answered with the symbol. */
+export const CAPABILITY_SYMBOL_DERIVED_READS = "symbol_derived_reads";
+/** The `include_implied` of `GetElementPropertiesRequest` honoured: implied relationships read as elements. */
+export const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied";
+/** `unit_system` honoured on EvaluateCalc, ExecuteAction and RunAnalysis: every computed quantity reported in the unit system named. */
+export const CAPABILITY_UNIT_SYSTEM = "unit_system";
 /** `RunDocumentQueryRequest.inline_query`: a query expression run in place of a named query. */
 export const CAPABILITY_INLINE_DOCUMENT_QUERY = "inline_document_query";
 /** The `InstancePaths` RPC, and `Instance.reached_by` on every instantiated object. */
@@ -56,6 +64,9 @@ export const CAPABILITY_FINAL_TIME = "final_time";
 export const CAPABILITY_ORDER_DEPENDENCE = "order_dependence";
 /** `ParseFileRequest.language`, which declares the language of inline content. */
 export const CAPABILITY_INLINE_LANGUAGE = "inline_language";
+/** A model in a graph format through `ParseFile` and `ParseSources`: inline content whose language
+ * is `api-json` or `ttl`, and a `.ttl` or `.turtle` path. */
+export const CAPABILITY_PARSE_GRAPH_FORMATS = "parse_graph_formats";
 /** `ParseFileRequest.strict_conformance`. */
 export const CAPABILITY_STRICT_CONFORMANCE = "strict_conformance";
 /** The `Convert` RPC. */
@@ -88,9 +99,17 @@ export const CAPABILITY_RENDER_DOCUMENT_ASCIIDOC = "render_document_asciidoc";
 export const CAPABILITY_RENDER_VIEW = "render_view";
 /** `form` and the writer options on `RenderViewRequest`, answered in `text`. */
 export const CAPABILITY_RENDER_VIEW_FORM = "render_view_form";
+/** `roles` on `RenderViewRequest`: the actors and subjects cases have alike drawn as one node. */
+export const CAPABILITY_RENDER_VIEW_ROLES = "render_view_roles";
+/** `shape` on a rendered node carries its notation outline without parsing a written form. */
+export const CAPABILITY_RENDER_NODE_SHAPE = "render_node_shape";
 /** The `ExportGraphs` RPC, exporting a behavior's lowered graph as `graphs:1` JSON. */
 export const CAPABILITY_EXPORT_GRAPHS = "export_graphs";
 export const CAPABILITY_IMPORT_DATA = "import_data";
+/** The service imports an edited draw.io file of a view (`ImportDiagram`). */
+export const CAPABILITY_IMPORT_DIAGRAM = "import_diagram";
+/** `ImportDiagram` honours `structure`: the file authors the model, its drawn shapes and lines declared and its deleted cells' elements deleted. */
+export const CAPABILITY_IMPORT_DIAGRAM_STRUCTURE = "import_diagram_structure";
 export const CAPABILITY_COMPARE_RESULTS = "compare_results";
 
 /** The `CheckBehavior` RPC, searching every schedule of a behavior for violations and divergent values. */
@@ -172,8 +191,12 @@ export const CAPABILITY_CONVERT_LIBRARY_STUBS = "convert_library_stubs";
 export const CAPABILITY_CONVERT_INHERITED_MEMBERS = "convert_inherited_members";
 /** `ConvertRequest.includeCheckDiagnostics`: the semantic check's diagnostics, each with its own severity, reported alongside the converted output. */
 export const CAPABILITY_CONVERT_CHECK_DIAGNOSTICS = "convert_check_diagnostics";
+/** `ConvertRequest.projection`: api-json written for only the elements named by qualified name, metaclass or annotation type. */
+export const CAPABILITY_CONVERT_PROJECTION = "convert_projection";
 /** `ParseSourcesRequest.baseModelHash` and `ParseSourcesResponse.affected`: the documents whose results may differ from the base model's, so a client re-reads only those after an edit. */
 export const CAPABILITY_PARSE_SOURCES_AFFECTED = "parse_sources_affected";
+/** `ParseSourcesRequest.keep`: answer a parse without keeping the model, so a transient union cannot evict one the caller holds. */
+export const CAPABILITY_PARSE_SOURCES_KEEP = "parse_sources_keep";
 /** `RenderDocumentResponse.fileName`: the file a rendered set writes the document to, which the other documents' links to it name. */
 export const CAPABILITY_RENDER_DOCUMENT_FILE_NAME = "render_document_file_name";
 

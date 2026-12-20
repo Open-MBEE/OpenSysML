@@ -115,6 +115,20 @@ func TestBehaviorOrderCycleWarning(t *testing.T) {
 	}
 }
 
+func TestBehaviorOrderCycleAcrossReferenceSubsetting(t *testing.T) {
+	diags := constraintDiags(t, `part source {
+		perform action a;
+		perform action b;
+		first a then b;
+	}
+	ref part observer ::> source {
+		first b then a;
+	}`)
+	if cycles := only(diags, "succession-order-cycle"); len(cycles) != 2 {
+		t.Fatalf("succession-order-cycle diagnostics = %+v, want one on each succession", cycles)
+	}
+}
+
 func TestBehaviorOrderCycleUsesTheWholeFeaturePath(t *testing.T) {
 	diags := constraintDiags(t, `part def Arm {
 		action earlier;
@@ -144,5 +158,19 @@ func TestBehaviorOrderDoesNotFeatureNamespaceParserFixtures(t *testing.T) {
 				t.Fatalf("connector-type-featuring diagnostics = %+v, want none", got)
 			}
 		})
+	}
+}
+
+func TestBehaviorOrderSkipsASuccessionRecoveredWithoutAnEnd(t *testing.T) {
+	for _, src := range []string{
+		"package P { part def A { action a; then ; } }",
+		"package P { part def A { action a; then } }",
+		"package P { part def A { action a; action b; first a then ; } }",
+		"package P { part def A { action a; if true then ; } }",
+		"package P { part def A { then ; } }",
+	} {
+		if diags := constraintDiags(t, src); hasCode(diags, "succession-orders-nothing") {
+			t.Errorf("%q: diagnostics = %+v, want no order diagnostic for a succession with no target", src, diags)
+		}
 	}
 }

@@ -131,7 +131,8 @@ func (s *Server) publishFindings(ctx context.Context) {
 		_ = s.client.PublishDiagnostics(ctx, &protocol.PublishDiagnosticsParams{URI: target, Diagnostics: sets[target]})
 	}
 	for target := range s.findingURIs {
-		if _, still := sets[target]; !still {
+		// A document opened since is published with its own diagnostics, which an empty set would withdraw.
+		if _, still := sets[target]; !still && !s.ws.IsOpen(uriToName(target)) {
 			_ = s.client.PublishDiagnostics(ctx, &protocol.PublishDiagnosticsParams{URI: target, Diagnostics: []protocol.Diagnostic{}})
 		}
 	}

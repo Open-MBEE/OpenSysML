@@ -11,7 +11,7 @@ dependency footprint, service ownership and release verification are in
 <dependency>
   <groupId>org.openmbee</groupId>
   <artifactId>opensysml</artifactId>
-  <version>0.13.0</version>
+  <version>0.14.0</version>
 </dependency>
 ```
 
@@ -118,12 +118,23 @@ m.withheldLibraryMembers();      // standard-library members counted rather than
 Symbol full = model.symbol("Demo::m", SymbolOptions.defaults().withLibraryMembers(true));
 full.members().stream().filter(Symbol.Member::library).toList();
 
+Symbol.WrittenFacts facts = m.writtenFacts();   // what the declaration writes (symbol_written_facts):
+facts.shortName(); facts.ownerId(); facts.metaclass();   // read without deriving anything
+facts.composite(); facts.reference(); facts.end(); facts.individual();   // empty when the metaclass has none
+facts.value();                   // Optional<DeclaredValue>: isDefault, isInitial, expressionId
+facts.documentation(); facts.comments(); facts.textualRepresentations();   // Symbol.Annotation records
+Symbol derived = model.symbol("Demo::m",         // derived only when named (symbol_derived_reads);
+                                                 // withImplied with properties: element_properties_implied
+    SymbolOptions.defaults().withProperties(List.of("ownedMember")).withImplied(true).withAllSupertypes(true));
+derived.property("ownedMember"); derived.allSupertypes(); derived.excludedDocuments();
+
 ElementProperties read = model.elementProperties("Demo::Pair", "inheritedFeature", "isAbstract");
 read.element();                  // ElementRef: id, qualifiedName, metaclass
 read.get("inheritedFeature").orElseThrow().elements();   // ElementRefs, whose ids the call accepts back
 read.get("isAbstract").orElseThrow().value();            // Optional<PropertyValue>: Bool, Text, Integer, Real, Number, Element
 read.get("connectorEnd").orElseThrow().unsupported();    // why a property has no values, when it cannot be answered
 model.elementProperties("Demo::Pair::@2");               // an unnamed member by position; no names reads every property
+model.elementPropertiesWithImplied(Lookup.ELEMENT_ID, endId, "ownedReferenceSubsetting");  // implied relationships read as elements (element_properties_implied)
 
 Instantiation built = model.instantiate("Demo::sedan");
 Instance engine = built.resolve(reference).orElseThrow();
@@ -133,6 +144,14 @@ engine.path();                   // "engine"
 InstancePaths paths = model.instancePaths(engine);       // or by id, or by path "Demo::sedan.engine"
 paths.paths().get(0).steps();    // InstancePaths.Step records; paths.truncated() when the search was bounded
 ```
+
+`model.members(symbol)` fetches every member `symbol.members()` lists as a `Symbol`. Each is read
+as a feature of the symbol that lists it, so its `metadata().get("direction")` is the direction
+relative to that symbol: `cmd`, declared `out` in `port def CmdPort`, reads `in` among the members
+of `port pIn : ~CmdPort`. `SymbolOptions.defaults().asMemberOf(typeId)` asks the same of one
+lookup. Both need the `symbol_member_direction` capability: a listing from an older service states
+the declared direction, and `asMemberOf` is refused with a `CapabilityException` before anything
+is sent.
 
 `members()` is populated by a service advertising `symbol_members` and empty from one that
 does not; asking for library members, `elementProperties` and `instancePaths` are each refused
@@ -252,7 +271,14 @@ Analysis bound = model.runAnalysis("Trade::perOffset",
     AnalysisOptions.defaults()
         .withNamedArguments(Map.of("offset", new Value.IntegerValue(3)))
         .withSubject("Trade::sedan"));
+model.withUnitSystem("us-customary").evaluateCalc("Demo::reach");  // computed quantities reported in one unit system (unit_system)
 ```
+
+`Model.withUnitSystem("si")` or `("us-customary")` returns a model whose `evaluate`,
+`evaluateCalc`, `executeAction`, `exploreAction`, `runAnalysis` and `exploreAnalysis` report
+every computed quantity in that system. A model has none by default, the setting changes no
+value or verdict, and a service without the `unit_system` capability
+(`Capabilities.UNIT_SYSTEM`) refuses it before the call.
 
 `Calculation`, `Analysis` and every `Verdict` carry the `Standing` of the answer:
 which `engine` answered (`run`, `explore`, `solve`, `sweep`), the `strength` of
@@ -294,7 +320,7 @@ no element is refused as `INVALID_ARGUMENT`, and an unknown property as a
 `QueryOutcomeException` (see [Document queries](#document-queries-and-rendering)).
 
 `queryAsView(query)` and `queryOslcAsView(text)` return a `QuerySelection`: the same
-`elements()` and, in `resultView()`, the answer written as a `QVTS::QueryResult` view (see
+`elements()` and, in `resultView()`, the answer written as a `QVTSView::QueryResult` view (see
 [The answer as a view](#the-answer-as-a-view)).
 
 ### Several documents, and conversion
@@ -357,6 +383,12 @@ for (String name : edited.affected()) {
   rerun(name);
 }
 ```
+
+`ParseOptions.defaults().withKeep(false)` answers a transient parse: the model is not inserted
+into the service's cache, so a derived union read for its results neither evicts nor promotes a
+model the caller holds. The answer is otherwise the one a kept parse gives. It needs the
+`parse_sources_keep` capability, and a one-document `load`/`parse` refuses the option with an
+`IllegalArgumentException`.
 
 A SysML v1 model — UML XMI, an Eclipse UML2 `.uml` file or a `.mdzip` archive — is **migrated,
 not converted**: `convert`/`convertFile` refuse it with a `ServiceException` of
@@ -483,7 +515,19 @@ besides the ones the view's rendering shows (`"all"` for every one); the
 `RenderedView`'s `shown()` lists the elements drawn. The five-argument form adds
 `compartments`, how a tree rendering folds owned members into compartment rows
 (`"positioned"`, the default, `"most"` or `"ports"`), each folded node naming
-its `compartment`. This call requires the `render_view` capability.
+its `compartment`, and the six-argument form `roles`, how the actors and subjects of
+cases are drawn: `RenderViewRoles.SEPARATE` (the default) each a node of its own,
+`RenderViewRoles.SHARED` those with the same name and type in several cases one node. This call requires the `render_view` capability, and `SHARED` the `render_view_roles` capability too.
+
+`model.importDiagram(drawio)` imports an edited draw.io file of one of the model's
+views, as `sysml -import-diagram` does, and returns a `DiagramImportResult`: its
+`edits()` (each a `DiagramEdit`), the `unmatched()`, `unknown()` and `deleted()`
+cells left alone, the `notices()`, the edited `content()` or `documents()`, and the
+`modelHash()` of the imported model. `DiagramImportOptions.defaults()` with
+`withView`, `withInline`, `withDryRun`, `withAcceptDocuments` and `withStructure` is the
+second argument; `withStructure(true)` lets the file author the model as `sysml -import-structure`
+does, its `add`, `connect` and `delete` edits leading `edits()`, and requires the
+`import_diagram_structure` capability; a dry run reports the edits and imports no model. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
 
 #### The answer as a view
 
@@ -495,7 +539,7 @@ found.elements(); found.resultView();
 ```
 
 `runDocumentQueryAsView`, `runInlineDocumentQueryAsView`, `queryAsView` and `queryOslcAsView`
-ask the service to write the answer as one view typed by `QVTS::QueryResult`
+ask the service to write the answer as one view typed by `QVTSView::QueryResult`
 ([QVTS guide](../guide/qvts.md#write-the-answer-as-a-view)); `resultView()` is its SysML text,
 and `""` from the calls that did not ask. A query the model has no answer for still has a
 view, of its path or model error: `QueryOutcomeException.resultView()`. These calls need the
@@ -505,7 +549,7 @@ view, of its path or model error: `QueryOutcomeException.resultView()`. These ca
 that is part of the model as a document: `RenderedView.header()` holds its four attributes as
 `HeaderField`s, `rows()` the exposed elements, and `text()` the rendered document. It needs
 the `render_view_form` capability too, and `HTML` or `ASCIIDOC` for a view that is not a
-`QVTS::QueryResult` is refused as `INVALID_ARGUMENT`.
+`QVTSView::QueryResult` is refused as `INVALID_ARGUMENT`.
 
 `DocumentValue` is sealed over `ElementRef`, `ObjectRef` (an object the service
 holds, by id or by path, with the `ElementRef` it is held under), `DocumentVerdict`,

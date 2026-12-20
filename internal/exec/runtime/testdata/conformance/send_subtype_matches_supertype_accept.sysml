@@ -35,7 +35,7 @@ package SendSubtypeAccept {
 
 	part def Unit {
 		port command : ~CommandPort;
-		attribute accepted : Integer = 0;
+		attribute tally : Integer = 0;
 		attribute lastCode : Integer = 0;
 
 		exhibit state duty {
@@ -45,7 +45,7 @@ package SendSubtypeAccept {
 
 			state working {
 				entry action count {
-					assign accepted := accepted + 1;
+					assign tally := tally + 1;
 				}
 			}
 

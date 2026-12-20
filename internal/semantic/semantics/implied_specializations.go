@@ -12,6 +12,9 @@ func (m *Model) ImpliedSpecializations(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym == nil {
 		return nil
 	}
+	if sym.Inclusion != nil {
+		return m.inclusionGenerals(sym)
+	}
 	defer m.own(sym).LeaveDoc()
 	if cached, ok := m.impliedSpecializations[sym]; ok {
 		return cached
@@ -27,15 +30,67 @@ func (m *Model) ImpliedSpecializations(sym *symbols.Symbol) []*symbols.Symbol {
 		}
 	}
 	add(m.impliedFeatureGenerals(sym))
+	// checkMetadataFeatureSemanticSpecialization: what the semantic metadata annotating sym makes it specialize.
+	// A base the declaration also writes is that written specialization, not a second one.
+	if sym.Decl != nil {
+		written := m.writtenGenerals(sym)
+		add(slices.DeleteFunc(slices.Clone(m.semanticMetadataBases(sym)), func(base *symbols.Symbol) bool {
+			return containsElement(written, base)
+		}))
+	}
+	// The chain a value or a chain expression's result is reached through stands for the feature it ends at.
+	if chain := m.impliedSubsettedChain(sym); chain != nil {
+		ends := m.DirectSupertypes(chain)
+		reached := append(slices.Clone(ends), m.FeatureValueGeneral(sym))
+		reached = append(reached, m.expressionElementGenerals(sym)...)
+		candidates = slices.DeleteFunc(candidates, func(general *symbols.Symbol) bool { return slices.Contains(reached, general) })
+		candidates = append(candidates, chain)
+	}
+	// checkFeatureCrossingSpecialization: the CrossSubsetting of an end owning a cross feature.
+	if chain := m.ImpliedCrossedChain(sym); chain != nil {
+		candidates = append(candidates, chain)
+	}
+	// The chains a succession of a decision or merge node and a transition's payload parameter subset.
+	for _, positional := range m.impliedPositionalChains(sym) {
+		candidates = append(candidates, positional.chain)
+	}
+	// The ReferenceSubsetting of a source end written without one (checkTransitionUsageSuccessionSourceSpecialization, a `then`).
+	if source := m.impliedSuccessionSourceEnd(sym); source != nil {
+		candidates = append(candidates, source)
+	}
+	// An ownedSpecialization with the same general leaves the implied one out (KerML 8.4.2 rule 1).
+	stated := m.statedGenerals(sym)
+	candidates = slices.DeleteFunc(candidates, func(general *symbols.Symbol) bool { return slices.Contains(stated, general) })
 	// What is left of the supertypes is what the declaration states.
 	declared := slices.DeleteFunc(slices.Clone(m.DirectSupertypes(sym)), func(super *symbols.Symbol) bool {
 		return slices.Contains(candidates, super)
 	})
 	add(m.ImplicitSubsettings(sym))
-	out := m.withoutRedundant(sym, candidates, declared)
+	out := m.withoutRedundant(sym, candidates, slices.Concat(declared, stated))
+	if len(out) == 0 && len(declared) == 0 && m.isUnresolvedInvocationArgument(sym) {
+		out = append(out, m.libSymbol(baseThingsFQN))
+	}
 	if m.resolver.Leave() {
 		journal(m, m.impliedSpecializations, sym, sym.Decl)
 		m.impliedSpecializations[sym] = out
+	}
+	return out
+}
+
+// statedGenerals returns the generals of the Specializations sym's declaration writes, the
+// ReferenceSubsetting included, which inheritance does not read as a supertype.
+func (m *Model) statedGenerals(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, rel := range RelationshipsOf(sym) {
+		if rel == nil || rel.Target == nil || !Generalizes(sym, rel.Kind) {
+			continue
+		}
+		if target := m.GeneralizationTargetOf(sym, rel); target != nil {
+			out = append(out, target)
+		}
+	}
+	if referenced := m.ReferencedFeature(sym); referenced != nil && referenced != sym {
+		out = append(out, referenced)
 	}
 	return out
 }
@@ -90,7 +145,8 @@ func (m *Model) withoutRedundant(sym *symbols.Symbol, candidates, declared []*sy
 	var out []*symbols.Symbol
 	for i, general := range candidates {
 		subsumes := func(other *symbols.Symbol) bool {
-			return other != nil && other != sym && (symbols.SameElement(other, general) || m.Conforms(other, general) ||
+			return other != nil && other != sym && (symbols.SameElement(other, general) ||
+				m.specializesByReference(other, general, map[*symbols.Symbol]bool{}) ||
 				m.subsetsByPosition(other, general))
 		}
 		// A general that reaches sym again is in a cycle with it and makes nothing redundant:
@@ -136,4 +192,14 @@ func (m *Model) impliedFeatureGenerals(sym *symbols.Symbol) []*symbols.Symbol {
 	out = append(out, m.implicitCrossFeatureGenerals(sym)...)
 	out = append(out, m.FeatureValueGeneral(sym), m.VariationPointOwning(sym))
 	return append(out, m.expressionElementGenerals(sym)...)
+}
+
+// isUnresolvedInvocationArgument reports the argument parameter of an invocation whose function does not
+// resolve: it redefines no parameter, so it is a Feature of no other kind (KerML checkFeatureSpecialization).
+func (m *Model) isUnresolvedInvocationArgument(sym *symbols.Symbol) bool {
+	if sym.Expr == nil || sym.Expr.Role != symbols.ExpressionParameter || sym.Expr.Owner == nil ||
+		expressionElementMetaclassName(sym.Expr.Owner) != "InvocationExpression" {
+		return false
+	}
+	return m.libSymbol(baseThingsFQN) != nil && len(m.ImpliedRedefinitions(sym)) == 0
 }

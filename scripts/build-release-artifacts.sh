@@ -17,7 +17,7 @@
 #   grpc/sysml-grpc-<os>-<arch>[.exe] with a .sha256 sidecar
 #   mcp/sysml-mcp-<os>-<arch>[.exe] with a .sha256 sidecar (packaged for npm, not released)
 #   jupyter/sysml-jupyter-kernel-<os>-<arch>[.exe] with a .sha256 sidecar
-#   wasm/sysml-wasm.wasm, wasm/sysml-prod.wasm.gz and wasm/wasm_exec.js with .sha256 sidecars
+#   wasm/sysml-wasm.wasm, wasm/sysml-prod.wasm.gz, their Brotli forms (.wasm.br) and wasm/wasm_exec.js with .sha256 sidecars
 #   SHA256SUMS.txt
 #
 # Every binary is then checked for the version it should report: the host
@@ -70,7 +70,7 @@ done
 
 make build-release-wasm \
   VERSION="$VERSION" COMMIT="$COMMIT" BUILD_TIME="$BUILD_TIME" GO_VERSION="$GO_VERSION"
-mv bin/wasm/release/sysml-wasm.wasm bin/wasm/release/sysml-prod.wasm.gz bin/wasm/release/wasm_exec.js "$DIST/wasm/"
+mv bin/wasm/release/sysml-wasm.wasm bin/wasm/release/sysml-wasm.wasm.br bin/wasm/release/sysml-prod.wasm.gz bin/wasm/release/sysml-prod.wasm.br bin/wasm/release/wasm_exec.js "$DIST/wasm/"
 
 cd "$DIST"
 
@@ -132,8 +132,8 @@ sha256sum ./*.tar.gz ./*.zip | sed 's|\./||' > SHA256SUMS.txt
 # The raw sysml-mcp binaries are not release assets, but @openmbee/sysml-mcp's
 # platform packages are built from them against these sidecars.
 (cd mcp && for f in sysml-mcp-*; do sha256sum "$f" > "$f.sha256"; done)
-(cd wasm && sha256sum sysml-wasm.wasm sysml-prod.wasm.gz wasm_exec.js >> ../SHA256SUMS.txt)
-(cd wasm && for f in sysml-wasm.wasm sysml-prod.wasm.gz wasm_exec.js; do sha256sum "$f" > "$f.sha256"; done)
+(cd wasm && sha256sum sysml-wasm.wasm sysml-wasm.wasm.br sysml-prod.wasm.gz sysml-prod.wasm.br wasm_exec.js >> ../SHA256SUMS.txt)
+(cd wasm && for f in sysml-wasm.wasm sysml-wasm.wasm.br sysml-prod.wasm.gz sysml-prod.wasm.br wasm_exec.js; do sha256sum "$f" > "$f.sha256"; done)
 cat SHA256SUMS.txt
 
 host="$(go env GOHOSTOS)-$(go env GOHOSTARCH)"

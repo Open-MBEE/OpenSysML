@@ -11,6 +11,7 @@ enter action node: state behavior beat
   stmt assign beats
     eval literal 1 -> 1
 run: performed action selfDestruct of #1
+materialize: step #4
 enter action node: step
 step 1: token 1@assign seen
 stmt assign seen

@@ -7,9 +7,11 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/suggest"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/model"
 )
 
@@ -156,19 +158,29 @@ func (s *Session) declaredSymbolNames() []string {
 // notFoundError reports a name no declaration answers to, offering the
 // qualified name the index does know it under, or the nearest spellings. want
 // narrows what is offered to the kinds the command can act on.
-func (s *Session) notFoundError(name string, want ...symbols.SymbolKind) error {
+func (s *Session) notFoundError(name string, read []string, want ...symbols.SymbolKind) error {
 	// Spelled as the notation writes it, so the name in the failure is the name
 	// that was typed — text still carrying quotes is one the notation could not
 	// read as a name, and is reported as typed rather than quoted again.
 	shown := name
-	if !strings.Contains(name, "'") {
+	switch {
+	case read != nil:
+		// Each name on its own, so `P::'a::b'` is not reported as the path.
+		shown = source.QualifiedNameOf(read)
+	case !strings.Contains(name, "'"):
 		shown = notationName(name)
 	}
 	err := unresolvedError(shown)
 	msg := err.Error()
+	if len(read) > 1 {
+		qualifier, last := read[:len(read)-1], read[len(read)-1]
+		return suggestionError(err, msg, suggest.Hint(msg, shown, s.qualifiedMissSuggestions(qualifier, last, want), s.unquotedMembers(qualifier, last, want)))
+	}
 	unquoted := s.unquotedNames(name, want)
 	if strings.Contains(name, "::") {
-		return suggestionError(err, msg, suggest.Hint(msg, name, s.qualifiedMissSuggestions(name, want), unquoted))
+		cut := strings.LastIndex(name, "::")
+		qualifier, last := strings.Split(name[:cut], "::"), name[cut+2:]
+		return suggestionError(err, msg, suggest.Hint(msg, name, s.qualifiedMissSuggestions(qualifier, last, want), unquoted))
 	}
 	if idx := s.browseIndex(); idx != nil {
 		if qualified := suggest.Hint(msg, name, s.matchingKinds(s.qualifiedSuggestions(idx, name), want), unquoted); qualified != msg {
@@ -195,18 +207,7 @@ func (s *Session) unquotedNames(name string, want []symbols.SymbolKind) []string
 		}
 	}
 	if cut := strings.LastIndex(name, "::"); cut >= 0 {
-		prefix, ok := s.qualifierFQN(idx, name[:cut])
-		if !ok {
-			return nil
-		}
-		// Every known name, so a member the qualifier re-exports is a candidate;
-		// offered only when the spelling resolves as a command would look it up.
-		for _, member := range suggest.Unquoted(name[cut+2:], s.knownSimpleNames(idx)) {
-			if fqn := prefix + "::" + member; len(idx.LookupQualified(fqn)) == 1 {
-				add(fqn, member)
-			}
-		}
-		return out
+		return s.unquotedMembers(strings.Split(name[:cut], "::"), name[cut+2:], want)
 	}
 	for _, full := range suggest.Unquoted(name, s.knownSimpleNames(idx)) {
 		for _, sym := range s.nameTable().lookup(full) {
@@ -230,17 +231,45 @@ func knownAs(fqn, declared, name string) string {
 	return fqn[:len(fqn)-len(declared)] + name
 }
 
-// qualifierFQN is the registered name of the one declaration a qualifier
-// denotes; a qualifier that resolves nowhere, or to several, qualifies nothing.
-func (s *Session) qualifierFQN(idx *symbols.Index, qualifier string) (string, bool) {
-	matches := idx.LookupQualified(qualifier)
+// unquotedMembers is unquotedNames for a name under a qualifier, the qualifier
+// given as its names.
+func (s *Session) unquotedMembers(qualifier []string, last string, want []symbols.SymbolKind) []string {
+	idx := s.browseIndex()
+	if idx == nil {
+		return nil
+	}
+	prefix, ok := s.qualifierFQN(idx, qualifier)
+	if !ok {
+		return nil
+	}
+	var out []string
+	// Every known name, so a member the qualifier re-exports is a candidate;
+	// offered only when the spelling resolves as a command would look it up.
+	for _, member := range suggest.Unquoted(last, s.knownSimpleNames(idx)) {
+		fqn := prefix + "::" + member
+		if len(idx.LookupQualified(fqn)) != 1 || !s.wantedKind(fqn, want) {
+			continue
+		}
+		if spelled := suggest.Spelled(fqn, member); !slices.Contains(out, spelled) {
+			out = append(out, spelled)
+		}
+	}
+	return out
+}
+
+// qualifierFQN is the registered name of the one declaration a qualifier, given
+// as its names, denotes; a qualifier that resolves nowhere, or to several,
+// qualifies nothing. Names are matched whole, so `'a::b'` is not the path.
+func (s *Session) qualifierFQN(idx *symbols.Index, qualifier []string) (string, bool) {
+	name := strings.Join(qualifier, "::")
+	matches := symbolfacts.SpelledBy(idx.LookupQualified(name), qualifier)
 	if len(matches) != 1 {
 		return "", false
 	}
 	if fqn := idx.GetFQN(matches[0]); fqn != "" {
 		return fqn, true
 	}
-	return qualifier, true
+	return name, true
 }
 
 // knownSimpleNames returns every simple name the session or the index declares,
@@ -254,24 +283,24 @@ func (s *Session) knownSimpleNames(idx *symbols.Index) []string {
 // qualifiedMissSuggestions offers the members of a qualified name's own
 // qualifier nearest its last segment. A near name under another qualifier is
 // not what was typed, so a qualifier that resolves nowhere offers nothing.
-func (s *Session) qualifiedMissSuggestions(name string, want []symbols.SymbolKind) []string {
+func (s *Session) qualifiedMissSuggestions(qualifier []string, last string, want []symbols.SymbolKind) []string {
 	idx := s.browseIndex()
 	if idx == nil {
 		return nil
 	}
-	cut := strings.LastIndex(name, "::")
-	qualifier, last := name[:cut], name[cut+2:]
 	prefix, ok := s.qualifierFQN(idx, qualifier)
 	if !ok {
 		return nil
 	}
 	var out []string
 	for _, member := range suggest.Nearest(last, s.memberNames(idx, prefix)) {
-		out = append(out, prefix+"::"+member)
+		// Quoted after the kind lookup, which sees the raw indexed name, so the
+		// hint can be typed back into a command.
+		if len(s.matchingKinds([]string{prefix + "::" + member}, want)) == 1 {
+			out = append(out, source.QualifiedNameOf(append(slices.Clone(qualifier), member)))
+		}
 	}
-	// Quoted last, so kind lookups see the raw indexed names and the hint can
-	// be typed back into a command.
-	return notationNames(s.matchingKinds(out, want))
+	return out
 }
 
 // memberNames lists the simple names the index registers directly under prefix.

@@ -4,10 +4,14 @@
 // reads those attributes off whatever the pointer lands on.
 import type { RenderPoint } from "../protocol";
 import {
+  ACTOR_GLYPH,
   CanvasLayout,
   EDGE_LABEL_RISE,
   edgeExtent,
   FONT_SIZE,
+  FRAME_LINE,
+  FRAME_PAD,
+  frameBoxes,
   labelLineClass,
   DOT_KINDS,
   liftedEdges,
@@ -276,7 +280,8 @@ function nodeGroup(entry: PlacedNode, layout: CanvasLayout): SVGGElement {
   const proxy = entry.parent?.lifeline !== undefined;
   if (entry.lines.length > 0) {
     const placement = proxyLabelPlacement(entry);
-    const labelX = proxy ? placement.x : box.x + LABEL_PAD_X;
+    const glyphWidth = entry.shape === "actor" ? ACTOR_GLYPH.width + LABEL_PAD_X : 0;
+    const labelX = proxy ? placement.x : box.x + LABEL_PAD_X + glyphWidth;
     const text = element("text", { x: String(labelX), y: String(proxy ? placement.y : box.y + LABEL_PAD_Y), class: "label" });
     entry.lines.forEach((line, i) => {
       let dy = 0;
@@ -394,6 +399,13 @@ function shape(entry: PlacedNode): SVGElement {
   if (border !== undefined) {
     outline.style.setProperty("--node-border", border);
   }
+  const lineWidth = entry.node.style?.lineWidth;
+  if (lineWidth !== undefined && lineWidth > 0) {
+    // A symbol drawn as a group has its strokes on its parts, which the stylesheet sets one by one.
+    for (const stroked of outline.tagName === "g" ? outline.querySelectorAll<SVGElement>(".shape") : [outline]) {
+      stroked.style.setProperty("stroke-width", `${lineWidth}px`);
+    }
+  }
   return outline;
 }
 
@@ -422,6 +434,25 @@ function outlineOf(entry: PlacedNode): SVGElement {
         element("circle", { cx: String(cx), cy: String(cy), r: String(width / 2), class: "shape" }),
         element("line", { x1: String(cx - arm), y1: String(cy - arm), x2: String(cx + arm), y2: String(cy + arm), class: "shape" }),
         element("line", { x1: String(cx - arm), y1: String(cy + arm), x2: String(cx + arm), y2: String(cy - arm), class: "shape" }),
+      );
+      return group;
+    }
+    case "stadium":
+      return element("rect", {
+        x: String(x), y: String(y), width: String(width), height: String(height),
+        rx: String(height / 2), class: "shape stadium",
+      });
+    case "actor": {
+      // The UML actor stick figure, drawn beside its name (§8.2.3.10).
+      const gx = x + LABEL_PAD_X + ACTOR_GLYPH.width / 2;
+      const gy = y + (height - ACTOR_GLYPH.height) / 2;
+      const group = element("g", { class: "shape actor" });
+      group.append(
+        element("circle", { cx: String(gx), cy: String(gy + 4), r: "4", class: "shape" }),
+        element("line", { x1: String(gx), y1: String(gy + 8), x2: String(gx), y2: String(gy + 17), class: "shape" }),
+        element("line", { x1: String(gx - 6), y1: String(gy + 12), x2: String(gx + 6), y2: String(gy + 12), class: "shape" }),
+        element("line", { x1: String(gx), y1: String(gy + 17), x2: String(gx - 5), y2: String(gy + ACTOR_GLYPH.height), class: "shape" }),
+        element("line", { x1: String(gx), y1: String(gy + 17), x2: String(gx + 5), y2: String(gy + ACTOR_GLYPH.height), class: "shape" }),
       );
       return group;
     }
@@ -544,7 +575,12 @@ function drawEdge(edge: PlacedEdge): SVGGElement {
     default:
       attrs["marker-end"] = "url(#arrow-open)";
   }
-  group.append(element("polyline", attrs));
+  const line = element("polyline", attrs);
+  const lineWidth = edge.edge.style?.lineWidth;
+  if (lineWidth !== undefined && lineWidth > 0) {
+    line.style.setProperty("stroke-width", `${lineWidth}px`);
+  }
+  group.append(line);
   if (edge.edge.label !== "") {
     const text = element("text", {
       x: String(edge.label.x), y: String(edge.label.y - EDGE_LABEL_RISE), "text-anchor": "middle", class: "edge-label",
@@ -587,16 +623,15 @@ function polyline(points: RenderPoint[]): string {
  */
 function drawFrame(layout: CanvasLayout): SVGGElement {
   const frame = layout.frame!;
+  const boxes = frameBoxes(frame);
   const group = element("g", { class: "opensysml-frame" });
   const { x, y } = layout.origin;
-  const pad = 4;
-  const line = FONT_SIZE + 2;
+  const pad = FRAME_PAD;
   group.append(
     element("rect", { x: String(x), y: String(y), width: String(layout.width), height: String(layout.height), fill: "none", stroke: "currentColor", "stroke-width": "0.5" }),
   );
-  const name = frame.type ? `${frame.name} : ${frame.type}` : frame.name;
-  const tabWidth = Math.min(layout.width, (name.length + 7) * FONT_SIZE * 0.6 + 2 * pad);
-  const tabHeight = line + 2 * pad;
+  const tabWidth = Math.min(layout.width, boxes.tab.width);
+  const tabHeight = boxes.tab.height;
   const tab = element("path", {
     d: `M${x} ${y + tabHeight} V${y} H${x + tabWidth} V${y + tabHeight - pad} L${x + tabWidth - pad} ${y + tabHeight} Z`,
     fill: "none",
@@ -607,25 +642,23 @@ function drawFrame(layout: CanvasLayout): SVGGElement {
   const keyword = element("tspan", { class: "keyword", "font-style": "italic", "font-size": String(FONT_SIZE - 3) });
   keyword.textContent = "«view» ";
   const bold = element("tspan", { "font-weight": "bold" });
-  bold.textContent = name;
+  bold.textContent = boxes.name;
   label.append(keyword, bold);
   group.append(tab, label);
-  const compartments: Array<[string[] | undefined, "tr" | "bl" | "br"]> = [
-    [frame.exposes, "tr"],
-    [frame.filters, "bl"],
-    [frame.annotations, "br"],
+  const compartments: Array<[string[] | undefined, { width: number; height: number }, "tr" | "bl" | "br"]> = [
+    [frame.exposes, boxes.exposes, "tr"],
+    [frame.filters, boxes.filters, "bl"],
+    [frame.annotations, boxes.annotations, "br"],
   ];
-  for (const [lines, corner] of compartments) {
+  for (const [lines, { width, height }, corner] of compartments) {
     if (!lines || lines.length === 0) {
       continue;
     }
-    const width = Math.max(...lines.map((l) => l.length)) * (FONT_SIZE - 3) * 0.6 + 2 * pad;
-    const height = lines.length * line + 2 * pad;
     const left = corner === "bl" ? x : x + layout.width - width;
     const top = corner === "tr" ? y : y + layout.height - height;
     const text = element("text", { x: String(left + pad), y: String(top + pad + FONT_SIZE - 3), class: `frame-${corner}`, "font-size": String(FONT_SIZE - 3) });
     lines.forEach((content, i) => {
-      const span = element("tspan", { x: String(left + pad), dy: i === 0 ? "0" : String(line) });
+      const span = element("tspan", { x: String(left + pad), dy: i === 0 ? "0" : String(FRAME_LINE) });
       span.textContent = content;
       text.append(span);
     });

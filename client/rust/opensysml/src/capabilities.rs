@@ -37,10 +37,19 @@ pub const CAPABILITY_RENDER_DOCUMENT_ASCIIDOC: &str = "render_document_asciidoc"
 pub const CAPABILITY_RENDER_VIEW: &str = "render_view";
 /// `form` and the writer options on `RenderViewRequest`, answered in `text`.
 pub const CAPABILITY_RENDER_VIEW_FORM: &str = "render_view_form";
+/// `roles` on `RenderViewRequest`: the actors and subjects cases have alike drawn as one node.
+pub const CAPABILITY_RENDER_VIEW_ROLES: &str = "render_view_roles";
+/// `shape` on a rendered node carries its notation outline without parsing a written form.
+pub const CAPABILITY_RENDER_NODE_SHAPE: &str = "render_node_shape";
 /// The `ExportGraphs` RPC, exporting a behavior's lowered graph as `graphs:1` JSON.
 pub const CAPABILITY_EXPORT_GRAPHS: &str = "export_graphs";
 /// The ImportData RPC, which sets the feature values data files assign.
 pub const CAPABILITY_IMPORT_DATA: &str = "import_data";
+/// The ImportDiagram RPC, which imports an edited draw.io file of a view.
+pub const CAPABILITY_IMPORT_DIAGRAM: &str = "import_diagram";
+/// `structure` honoured on ImportDiagram: the file authors the model, its drawn shapes and
+/// lines declared and its deleted cells' elements deleted.
+pub const CAPABILITY_IMPORT_DIAGRAM_STRUCTURE: &str = "import_diagram_structure";
 /// The CompareResults RPC, which compares a tool's stored results with the runs.
 pub const CAPABILITY_COMPARE_RESULTS: &str = "compare_results";
 /// The `CheckBehavior` RPC, searching every schedule of a behavior for violations and divergent values.
@@ -53,6 +62,9 @@ pub const CAPABILITY_EVALUATE_SUBJECT: &str = "evaluate_subject";
 pub const CAPABILITY_SYMBOL_ATTRIBUTES: &str = "symbol_attributes";
 /// Populated `SymbolInfo.members`: every member, own and inherited, with its provenance.
 pub const CAPABILITY_SYMBOL_MEMBERS: &str = "symbol_members";
+/// `GetSymbolRequest.member_of` honoured: a feature's direction stated relative to the type it
+/// is read as a member of.
+pub const CAPABILITY_SYMBOL_MEMBER_DIRECTION: &str = "symbol_member_direction";
 /// `GetSymbolRequest.resolve_name` honoured; without it every id is read as one the service reported.
 pub const CAPABILITY_SYMBOL_NAME_RESOLUTION: &str = "symbol_name_resolution";
 /// Populated `SymbolInfo.annotating_metadata_ids`: the metadata usages annotating a symbol.
@@ -60,8 +72,20 @@ pub const CAPABILITY_SYMBOL_ANNOTATING_METADATA: &str = "symbol_annotating_metad
 /// The `lookup` of `GetSymbolRequest` and `GetElementPropertiesRequest` honoured: a name read
 /// only as a name, an id only as an id.
 pub const CAPABILITY_SYMBOL_LOOKUP_KIND: &str = "symbol_lookup_kind";
+/// Populated written facts of `SymbolInfo`: short name, owner, metaclass, the written flags,
+/// value and owned annotations.
+pub const CAPABILITY_SYMBOL_WRITTEN_FACTS: &str = "symbol_written_facts";
+/// `GetSymbolRequest.properties`, `include_implied` and `all_supertypes` honoured: the properties
+/// a lookup names are derived on the symbol.
+pub const CAPABILITY_SYMBOL_DERIVED_READS: &str = "symbol_derived_reads";
 /// The `GetElementProperties` RPC: an element's metamodel properties by their specification names.
 pub const CAPABILITY_ELEMENT_PROPERTIES: &str = "element_properties";
+/// The `include_implied` of `GetElementPropertiesRequest`, and of a `GetSymbolRequest` naming
+/// properties, honoured: implied relationships read as elements.
+pub const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED: &str = "element_properties_implied";
+/// The `unit_system` of the computing requests honoured: every computed quantity reported
+/// in the unit system named.
+pub const CAPABILITY_UNIT_SYSTEM: &str = "unit_system";
 /// A valueless feature of a value type as `Value.unset`.
 pub const CAPABILITY_UNSET_VALUE: &str = "unset_value";
 /// An object's values as `Instance.feature_values`.
@@ -108,6 +132,9 @@ pub const CAPABILITY_EDIT_DOCUMENTS: &str = "edit_documents";
 pub const CAPABILITY_PARSE_SOURCES: &str = "parse_sources";
 /// The declared language of inline content passed to `ParseFile` and `ParseSources`.
 pub const CAPABILITY_INLINE_LANGUAGE: &str = "inline_language";
+/// A model in a graph format through `ParseFile` and `ParseSources`: inline content in
+/// `api-json` or `ttl`, and a `.ttl` or `.turtle` path.
+pub const CAPABILITY_PARSE_GRAPH_FORMATS: &str = "parse_graph_formats";
 /// `strict_conformance` on the parse requests.
 pub const CAPABILITY_STRICT_CONFORMANCE: &str = "strict_conformance";
 /// A complex number as `Value.complex`.
@@ -177,9 +204,16 @@ pub const CAPABILITY_CONVERT_INHERITED_MEMBERS: &str = "convert_inherited_member
 /// `ConvertRequest.include_check_diagnostics`: the semantic check's diagnostics, each with its
 /// own severity, reported alongside the converted output.
 pub const CAPABILITY_CONVERT_CHECK_DIAGNOSTICS: &str = "convert_check_diagnostics";
+
+/// `ConvertRequest.projection`: api-json written for only the elements named by qualified name,
+/// metaclass or annotation type.
+pub const CAPABILITY_CONVERT_PROJECTION: &str = "convert_projection";
 /// `ParseSourcesRequest.base_model_hash` and `ParseSourcesResponse.affected`: the documents whose
 /// results may differ from the base model's, so a client re-reads only those after an edit.
 pub const CAPABILITY_PARSE_SOURCES_AFFECTED: &str = "parse_sources_affected";
+/// `ParseSourcesRequest.keep`: answer a parse without keeping the model, so a transient union
+/// cannot evict one the caller holds.
+pub const CAPABILITY_PARSE_SOURCES_KEEP: &str = "parse_sources_keep";
 /// `RenderDocumentResponse.file_name`: the file a rendered set writes the document to, which the
 /// other documents' links to it name.
 pub const CAPABILITY_RENDER_DOCUMENT_FILE_NAME: &str = "render_document_file_name";

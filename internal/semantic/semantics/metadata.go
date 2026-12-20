@@ -1,6 +1,8 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -32,6 +34,15 @@ func (m *Model) SemanticMetadataBases(sym *symbols.Symbol) []*symbols.Symbol {
 		return nil
 	}
 	return m.semanticMetadataBases(sym)
+}
+
+// SemanticMetadataBaseType is the type def binds baseType to for annotated, nil when def
+// is not semantic metadata or binds none; a nil annotated leaves a conditional undecided.
+func (m *Model) SemanticMetadataBaseType(def, annotated *symbols.Symbol) *symbols.Symbol {
+	if m == nil || def == nil || !m.isSemanticMetadata(def) {
+		return nil
+	}
+	return m.baseTypeOf(def, annotated)
 }
 
 func (m *Model) semanticMetadataBases(sym *symbols.Symbol) []*symbols.Symbol {
@@ -114,6 +125,12 @@ func AnnotationScope(sym *symbols.Symbol) *symbols.Scope {
 	return sym.OwnerScope
 }
 
+// WritesOwnAnnotations reports whether the annotations sym's declaration writes are sym's:
+// a loop's variable and body are keyed by the loop, whose annotations are the loop's alone.
+func WritesOwnAnnotations(sym *symbols.Symbol) bool {
+	return !IsLoopVariable(sym) && !isLoopBody(sym)
+}
+
 // MetadataAnnotationsOf returns the metadata features annotating a declaration,
 // in declaration order. `@A about x` annotates other elements, so it is not one.
 func MetadataAnnotationsOf(decl ast.Node) []MetadataAnnotation {
@@ -168,7 +185,7 @@ func (m *Model) isSemanticMetadata(def *symbols.Symbol) bool {
 	if m.resolver.Index() == nil {
 		return false
 	}
-	for _, meta := range m.resolver.Index().LookupQualified(semanticMetadataFQN) {
+	for _, meta := range m.resolver.Index().LookupLibrary(semanticMetadataFQN) {
 		if meta == nil {
 			continue
 		}
@@ -341,7 +358,7 @@ func (m *Model) evalAnnotatedElementTest(def, annotated *symbols.Symbol, cond as
 	if op.Operator != ast.OpIsType && op.Operator != ast.OpHasType {
 		return false, false
 	}
-	if !readsAnnotatedElement(op.Operands[0]) {
+	if !m.readsAnnotatedElement(def, op.Operands[0]) {
 		return false, false
 	}
 	qn := op.TypeRef
@@ -361,13 +378,19 @@ func (m *Model) evalAnnotatedElementTest(def, annotated *symbols.Symbol, cond as
 	return m.Conforms(meta, target), true
 }
 
-// readsAnnotatedElement reports whether expr reads the annotatedElement feature.
-func readsAnnotatedElement(expr ast.Node) bool {
+// readsAnnotatedElement reports whether expr, read in the body of def, names the library
+// annotatedElement feature or a redefinition of it, under whatever name that states.
+func (m *Model) readsAnnotatedElement(def *symbols.Symbol, expr ast.Node) bool {
 	fr, ok := expr.(*ast.FeatureReference)
 	if !ok || fr.Name == nil || len(fr.Name.Parts) == 0 {
 		return false
 	}
-	return fr.Name.Parts[len(fr.Name.Parts)-1].Text == annotatedElementName
+	read, resolved := m.resolveExprTarget(def.Scope, fr.Name)
+	root := m.libSymbol(annotatedElementFQN)
+	if !resolved || root == nil {
+		return false
+	}
+	return read == root || slices.Contains(m.redefinedTransitively(read), root)
 }
 
 // redefinesBaseType reports whether usage redefines SemanticMetadata::baseType.

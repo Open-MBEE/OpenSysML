@@ -9,6 +9,7 @@ import (
 // end's, a conjugated port definition's, a satisfy subject's — state memberName as the model derives it,
 // an expression's referent Membership none, and an import states its source and target.
 func TestImpliedMembershipsStateTheirMemberNames(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	private import ScalarValues::*;
 	import Q::X;
@@ -83,6 +84,7 @@ func TestImpliedMembershipsStateTheirMemberNames(t *testing.T) {
 // TestImportEndsMustAgreeWithWhatTheImportStates: an import whose stated source or target disagrees
 // with its importOwningNamespace or the namespace or membership it imports is refused.
 func TestImportEndsMustAgreeWithWhatTheImportStates(t *testing.T) {
+	t.Parallel()
 	graph := roundTripsExactly(t, `package P {
 	import Q::X;
 	package Q {

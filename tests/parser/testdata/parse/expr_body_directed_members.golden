@@ -1,0 +1,30 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="BodyDirectedMembers" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="attribute" abstract=false variation=false name="T"))
+      (Membership visibility="default"
+        (Definition kind="calc" abstract=false variation=false name="F"
+          (Membership visibility="default"
+            (Usage kind="attribute" name="g" ref=false direction="in" composite=false derived=false ordered=false nonunique=false))
+          (Usage kind="attribute" name="" ref=false direction="out" composite=false derived=false ordered=false nonunique=false
+            (Relationship kind="typing" target=ScalarValues::Integer
+              (*ast.QualifiedName)))))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="A"
+          (Membership visibility="default"
+            (Usage kind="attribute" name="x" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=ScalarValues::Integer
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="attribute" name="y" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=ScalarValues::Integer
+                (*ast.QualifiedName))))
+          (*ast.AssignmentActionNode)
+          (*ast.AssignmentActionNode)
+          (*ast.AssignmentActionNode)
+          (*ast.AssignmentActionNode)
+          (*ast.AssignmentActionNode)
+          (*ast.AssignmentActionNode)
+          (*ast.AssignmentActionNode)
+          (*ast.AssignmentActionNode))))))

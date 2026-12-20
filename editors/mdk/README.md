@@ -130,13 +130,46 @@ The token is only sent to the configured server: a plain `http://` URL to anothe
 refused unless `FLEXO_ALLOW_PLAIN_HTTP=1`, and a redirect or a linked next page that leaves the
 server, or leaves `https`, is not followed.
 
-Publication is one-way. Nothing on the server is read back into the Cameo project, and there is
-no element-level diff view, branch management or merge: see `docs/project/mdk-parity.md`. The
+Publication writes the branch and reads nothing back into the Cameo project; *Pull from SysML v2
+API…* (below) is the other direction. There is no element-level diff view, branch management or
+merge: see `docs/project/mdk-parity.md`. The
 `sysx:` extension properties of the conversion have no place in the API and are not sent. The
 standard API has no conditional write, so the head check narrows the window for a concurrent
 commit but cannot close it. The test suite runs the publication against an in-process API
 server, and it has been run by hand against a local Flexo MMS stack (the published compose
 images); the action itself has not yet been run in a licensed Cameo.
+
+## Pull from a SysML v2 API server
+
+*OpenSysML ▸ Pull from SysML v2 API…* on a selected element reads the model one project branch
+of a server speaking the standard SysML v2 API holds — Flexo MMS, or any other implementation of
+the API's `projects`, `branches` and `commits/{id}/elements` endpoints — and nothing on the
+server is written. The dialog asks for the server URL and bearer token as the publication does
+(same defaults, same refusals, the token never stored), the id of the project, and the branch id,
+where empty is the project's default branch; it starts from the server, project and branch the
+Cameo project last published to or pulled from.
+
+The plugin reads every element of the commit the branch is at, following the server's paging, and
+the service converts them from the API's JSON to the SysML v2 textual notation (`Convert` from
+`api-json`) and reads the text back. The model is rebuilt from the standard properties alone, so
+the branch need not have been published by this plugin. What happens to the text is then asked:
+
+| Choice | Offered | Effect |
+|---|---|---|
+| Import into the project | In a SysML v2 project (Cameo 2026x Refresh1 or later) when the text reads back without errors | The text goes through Cameo's own textual import (`SysMLTextualNotationService.importTextual`) into the open project. The commit is recorded as the one the branch was last seen at, so a later publication notices a branch that has moved since. |
+| Save as file | Always | The text is written to a `.sysml` file of your choosing. |
+
+A SysML v1 project has no textual import, so there the model can only be saved. A branch with no
+commit, a commit with no element, or elements the service cannot convert are refused with the
+reason, and nothing is imported.
+
+A pull brings in the branch as a whole. It does not compare the branch with what the project
+already holds, and what Cameo does with an element the project already has is its import's
+doing: pull into an empty project, or expect to reconcile. The conversion from `api-json` is
+experimental in the service ([RDF mapping § Status](../../docs/reference/rdf-mapping.md)): what
+it cannot write back it refuses rather than approximates. The test suite pulls from an in-process
+API server a model the publication put there, and publishes the pulled text back without a
+change; the action, and Cameo's import of the text, have not yet been run in a licensed Cameo.
 
 ## Run query
 
@@ -196,7 +229,7 @@ service's message, and outranks `FAILED` for the run's status.
 
 ### The answer as a view
 
-Every query that ran also comes back as a `QVTS::QueryResult` view
+Every query that ran also comes back as a `QVTSView::QueryResult` view
 ([the QVTS guide](../../docs/guide/qvts.md#write-the-answer-as-a-view)): the selected elements
 exposed, and the query, the source, the outcome and the provenance as its four attributes. A
 query that reported a path or model error has a view too, of that outcome, exposing the
@@ -224,7 +257,7 @@ HTML into a folder you choose, then opens the folder:
   `RenderDocument`;
 - a v1 DocGen `«Document»`, through the `Document` definition the migration wrote for it,
   found by the migration report as *Run query* finds a query;
-- a view typed by `QVTS::QueryResult`, through `RenderView`: its four attributes as the header
+- a view typed by `QVTSView::QueryResult`, through `RenderView`: its four attributes as the header
   and the elements it exposes as the rows. Add a written `.result.sysml` to the project's
   model to render it.
 

@@ -221,3 +221,24 @@ func TestApplyEditRefusesWhenAReadDocumentWasReplaced(t *testing.T) {
 		t.Errorf("car.sysml = v%d, want the workspace's v5 untouched", got.Version)
 	}
 }
+
+// An edit of a document holding a prose body is validated with the body read,
+// so it is not refused for a body its original was accepted with.
+func TestApplyEditReadsADocumentProseBody(t *testing.T) {
+	ws := NewWorkspace()
+	ws.Open("report.sysml", []byte(`package Demo {
+	private import DocumentQueries::*;
+	part def Telescope { part mount; }
+	part telescope : Telescope;
+	part def MassReport :> Document {
+		:>> title = "Telescope Mass Report";
+		rep language "markdown" /* The mount is at [](sysml:telescope.mount). */
+	}
+}
+`), 1)
+	for _, op := range []edit.Operation{edit.AddMember("Demo::Telescope", "part", "tube"), edit.Rename("Demo::Telescope", "Scope")} {
+		if _, _, ok, err := ws.ApplyEdit("report.sysml", []edit.Operation{op}, nil); !ok || err != nil {
+			t.Errorf("edit refused (found %v): %v", ok, err)
+		}
+	}
+}

@@ -16,6 +16,8 @@ PSSM_VERSION="${PSSM_VERSION:-1.0}"
 PSSM_SUITE_URL="${PSSM_SUITE_URL:-https://www.omg.org/spec/PSSM/20181101/PSSM_TestSuite.xmi}"
 PSSM_SUITE_SHA256="${PSSM_SUITE_SHA256:-c355b249c356774377a46b60345019d827af1ce417bde88e533aa5f39206ae07}"
 PSSM_SUITE_FILE="PSSM_TestSuite.xmi"
+# The file's asset in the mirror (scripts/omg-mirror.sh).
+PSSM_SUITE_MIRROR_FILE="ptc-18-11-06.xmi"
 
 # pssm_pin is the stamp a fetched destination records, and the value the referee
 # compares against the committed baseline's provenance.

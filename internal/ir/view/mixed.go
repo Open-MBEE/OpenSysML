@@ -1,6 +1,8 @@
 package view
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -12,7 +14,7 @@ func (r *Renderer) renderMixed(view *symbols.Symbol, exposed []*symbols.Symbol, 
 		nodes: map[*symbols.Symbol]*Node{}, seen: map[*symbols.Symbol]bool{},
 		cases:           &caseWalk{r: r, view: view, ids: nil, drawn: map[*symbols.Symbol]*Node{}, occurrences: map[*symbols.Symbol][]*Node{}, roleCase: map[*Node]*Node{}, out: out, deferIncludes: true},
 		structureOwners: map[*symbols.Symbol]bool{}, deferredMembers: map[*symbols.Symbol][]*symbols.Symbol{},
-		behaviors: map[*Node]bool{}, memberEdged: map[*symbols.Symbol]bool{}}
+		behaviors: map[*Node]bool{}, memberEdged: map[*symbols.Symbol]bool{}, pinned: map[*symbols.Symbol]declaredPin{}}
 	w.cases.ids = w.ids
 	for _, elem := range exposed {
 		w.render(elem, true, nil)
@@ -22,6 +24,7 @@ func (r *Renderer) renderMixed(view *symbols.Symbol, exposed []*symbols.Symbol, 
 	w.rememberCaseNodes()
 	w.membershipEdges()
 	w.referenceEdges()
+	rerank(out.Roots)
 }
 
 // mixedWalk tracks the nodes and deferred structural work of one mixed rendering.
@@ -43,6 +46,29 @@ type mixedWalk struct {
 	behaviors map[*Node]bool
 	// memberEdged marks each member whose membership membershipEdges drew.
 	memberEdged map[*symbols.Symbol]bool
+	// pinned are the ports a structure declares and draws as pins; each has its place in
+	// order, as a member drawn as a node has.
+	pinned map[*symbols.Symbol]declaredPin
+	// last is the edge drawn last, an edge of a pin included: the one the next edge of a
+	// pin follows. edges is how many edges the rendering had when last was read.
+	last  *EdgeData
+	edges int
+}
+
+// lastEdge is the edge drawn last, an edge of a pin included, nil when none is drawn yet.
+func (w *mixedWalk) lastEdge() *EdgeData {
+	if n := len(w.out.Edges); n != w.edges {
+		w.last, w.edges = followed(w.out.Edges[n-1]), n
+	}
+	return w.last
+}
+
+// pinEdge keeps edge, which ends at the pin port, with the pin, in its place after the
+// edge drawn last.
+func (w *mixedWalk) pinEdge(port *Port, edge EdgeData) {
+	kept := &PortEdge{Edge: edge, After: w.lastEdge()}
+	port.Relationships = append(port.Relationships, kept)
+	w.last = &kept.Edge
 }
 
 // mixedStructure records a structure queued for the interconnection builder.
@@ -187,6 +213,7 @@ func (w *mixedWalk) packageNode(sym *symbols.Symbol, exposed bool) *Node {
 		NameSynthesized: w.r.model.NameSynthesized(sym), Type: w.r.headType(sym),
 		Typings: w.r.headTypings(sym), Origin: symbolOrigin(sym),
 		Geometry: w.r.geometryOf(w.view, sym, w.out)}
+	w.r.typeRole(node, sym)
 	w.r.dress(w.view, sym, node, w.out)
 	return node
 }
@@ -295,10 +322,17 @@ func (w *mixedWalk) renderStructures() {
 		exposed[i] = entry.sym
 	}
 	temp := &Rendering{drawn: w.out.drawn}
-	members := w.r.renderInterconnectionWithIDs(w.view, exposed, temp, w.ids, true)
+	members, pins := w.r.renderInterconnectionWithIDs(w.view, exposed, temp, w.ids, true)
 	var index func(*symbols.Symbol)
 	index = func(sym *symbols.Symbol) {
 		node := members[sym]
+		if pin, pinned := pins[sym]; pinned && node == nil && w.nodes[sym] == nil {
+			if _, known := w.pinned[sym]; !known {
+				w.pinned[sym] = pin
+				w.order = append(w.order, sym)
+			}
+			return
+		}
 		if node == nil || w.nodes[sym] != nil {
 			return
 		}
@@ -350,31 +384,40 @@ func (w *mixedWalk) renderDeferredStructureMembers(members map[*symbols.Symbol]*
 			// A collapsed owner draws nothing beneath it, so a member drawn elsewhere stays there.
 			continue
 		}
-		existingChildren := append([]*Node(nil), owner.Children...)
-		var children []*Node
-		directMembers := map[*Node]bool{}
-		for _, member := range w.r.containedMembers(sym) {
-			if w.r.drawsConnector(member) {
-				continue
-			}
-			node := members[member]
-			if node == nil {
-				node = w.nodes[member]
-			}
-			if node != nil && !directMembers[node] {
-				children = append(children, node)
-				directMembers[node] = true
-				adopted[node] = owner
-			}
-		}
-		for _, child := range existingChildren {
-			if !directMembers[child] {
-				children = append(children, child)
-			}
-		}
-		owner.Children = children
+		w.adoptMembers(sym, owner, members, adopted)
 	}
 	return adopted
+}
+
+// adoptMembers orders owner's children as sym declares its members, the children that are
+// no member of it after them, and records owner as the place of each member's node.
+func (w *mixedWalk) adoptMembers(sym *symbols.Symbol, owner *Node, members map[*symbols.Symbol]*Node, adopted map[*Node]*Node) {
+	existingChildren := append([]*Node(nil), owner.Children...)
+	var children []*Node
+	directMembers := map[*Node]bool{}
+	for _, member := range w.r.containedMembers(sym) {
+		if w.r.drawsConnector(member) {
+			continue
+		}
+		node := members[member]
+		if node == nil {
+			node = w.nodes[member]
+		}
+		if pin, pinned := w.pinned[member]; pinned && pin.node == owner {
+			pin.port().AfterChild = lastChildID(children)
+		}
+		if node != nil && !directMembers[node] {
+			children = append(children, node)
+			directMembers[node] = true
+			adopted[node] = owner
+		}
+	}
+	for _, child := range existingChildren {
+		if !directMembers[child] {
+			children = append(children, child)
+		}
+	}
+	owner.Children = children
 }
 
 // removeStructuralSlots drops the temporary structural placeholders, and every
@@ -529,6 +572,19 @@ func (w *mixedWalk) qualifyingReferenceCase(from, to *symbols.Symbol, reference 
 	return nil
 }
 
+// followed is edge as the membership drawn after it names it: by what tells it from the
+// rendering's other edges, its ends, its kind and where it was declared.
+func followed(edge Edge) *EdgeData {
+	return &EdgeData{From: edge.From, To: edge.To, FromPort: edge.FromPort, ToPort: edge.ToPort, Kind: edge.Kind, Origin: edge.Origin}
+}
+
+// Follows reports whether the edge of a pin comes right after edge in the rendering's order.
+func (m *PortEdge) Follows(edge EdgeData) bool {
+	after := m.After
+	return after != nil && edge.From == after.From && edge.To == after.To && edge.FromPort == after.FromPort &&
+		edge.ToPort == after.ToPort && edge.Kind == after.Kind && edge.Origin == after.Origin
+}
+
 // membershipEdges draws one edge, with memberEdge's glyph, from an owner's node to each
 // member nested in it; behavior bodies, case roles and parameters keep their own notation.
 func (w *mixedWalk) membershipEdges() {
@@ -538,32 +594,123 @@ func (w *mixedWalk) membershipEdges() {
 			drawn[node] = sym
 		}
 	}
-	var walk func(node *Node, inBehavior bool)
-	walk = func(node *Node, inBehavior bool) {
-		owner, inBehavior := drawn[node], inBehavior || w.behaviors[node]
-		for _, child := range node.Children {
-			member := drawn[child]
-			if owner != nil && member != nil && !inBehavior && !caseNodeKind(node.Kind) &&
-				declaredUnder(owner, member) && !parameterSymbol(node, child) {
-				edge := Edge{From: node.ID, To: child.ID, Origin: symbolOrigin(member),
-					Route: w.r.routeOf(w.view, member, w.out), Style: w.r.styleOf(w.view, member, w.out)}
-				w.r.memberEdge(member, &edge)
-				w.out.Edges = append(w.out.Edges, edge)
-				w.memberEdged[member] = true
-			}
-			walk(child, inBehavior)
-		}
+	pinned := map[*Port]*symbols.Symbol{}
+	for sym, pin := range w.pinned {
+		pinned[pin.port()] = sym
 	}
+	m := &membershipWalk{w: w, drawn: drawn, pinned: pinned}
 	for _, root := range w.out.Roots {
-		walk(root, false)
+		m.walk(root, false)
 	}
 }
 
+// lastChildID places a pin among children now in declaration order, the deferred members
+// among them: after the last one before it, "" before every child.
+func lastChildID(children []*Node) string {
+	if n := len(children); n > 0 {
+		return children[n-1].ID
+	}
+	return ""
+}
+
+// membershipWalk draws the membership edges of a mixed view: drawn is the symbol each node
+// was first drawn for, pinned the member each pin stands for.
+type membershipWalk struct {
+	w      *mixedWalk
+	drawn  map[*Node]*symbols.Symbol
+	pinned map[*Port]*symbols.Symbol
+}
+
+func (m *membershipWalk) walk(node *Node, inBehavior bool) {
+	w := m.w
+	owner, inBehavior := m.drawn[node], inBehavior || w.behaviors[node]
+	draws := owner != nil && !inBehavior && !caseNodeKind(node.Kind)
+	m.pins(node, "", draws)
+	for _, child := range node.Children {
+		member := m.drawn[child]
+		if draws && member != nil && declaredUnder(owner, member) && !parameterSymbol(node, child) {
+			edge := Edge{From: node.ID, To: child.ID, Origin: symbolOrigin(member),
+				Route: w.r.routeOf(w.view, member, w.out), Style: w.r.styleOf(w.view, member, w.out)}
+			w.r.memberEdge(member, &edge)
+			w.out.Edges = append(w.out.Edges, edge)
+			w.memberEdged[member] = true
+		}
+		m.walk(child, inBehavior)
+		m.pins(node, child.ID, draws)
+	}
+}
+
+// pins places the memberships of the ports node pins right after its child of that ID,
+// before every child for "". A node that draws no membership of a child draws no port's.
+func (m *membershipWalk) pins(node *Node, afterChild string, draws bool) {
+	w := m.w
+	for i := range node.Ports {
+		membership := node.Ports[i].Membership
+		if membership == nil || !pinnedAfter(node, &node.Ports[i], afterChild) {
+			continue
+		}
+		if !draws {
+			node.Ports[i].Membership = nil
+			continue
+		}
+		membership.After = w.lastEdge()
+		w.last = &membership.Edge
+		if member := m.pinned[&node.Ports[i]]; member != nil {
+			w.memberEdged[member] = true
+		}
+	}
+}
+
+// pinnedAfter reports whether port is declared right after node's child of that ID; a port
+// declared after a child the node no longer has comes before every child, which is "".
+func pinnedAfter(node *Node, port *Port, afterChild string) bool {
+	after := port.AfterChild
+	if after == afterChild {
+		return true
+	}
+	return afterChild == "" && !slices.ContainsFunc(node.Children, func(child *Node) bool { return child.ID == after })
+}
+
 // referenceEdges adds typing, specialization, perform and exhibit links between drawn nodes.
+// One ending at a port drawn as a pin is kept with the pin.
 func (w *mixedWalk) referenceEdges() {
 	seen := map[string]bool{}
-	add := func(from, to *symbols.Symbol, kind EdgeKind, label string, decl *symbols.Symbol, reference ast.Node) {
+	add := func(from, to *symbols.Symbol, kind EdgeKind, label string, decl *symbols.Symbol, reference ast.Node, id string) {
 		sources, targets := w.nodesFor(from), w.nodesFor(to)
+		source, sourcePinned := w.pinned[from]
+		target, targetPinned := w.pinned[to]
+		sourcePinned, targetPinned = sourcePinned && len(sources) == 0, targetPinned && len(targets) == 0
+		if sourcePinned || targetPinned {
+			var starts []string
+			end, holder := "", (*Port)(nil)
+			if targetPinned {
+				end, holder = target.port().ID, target.port()
+			} else if node := w.nodes[to]; node != nil {
+				end = node.ID
+			}
+			if sourcePinned {
+				starts, holder = []string{source.port().ID}, source.port()
+			} else {
+				for _, node := range sources {
+					if node != nil && !slices.Contains(starts, node.ID) {
+						starts = append(starts, node.ID)
+					}
+				}
+			}
+			for _, start := range starts {
+				key := start + "\x00" + end + "\x00" + kind.String() + "\x00" + label
+				if end == "" || seen[key] {
+					continue
+				}
+				seen[key] = true
+				w.pinEdge(holder, EdgeData{From: start, To: end, Kind: kind, Label: label, Origin: symbolOrigin(decl), ElementID: id,
+					Route: w.relationshipRoute(kind, decl, to), Style: w.r.edgeDress(w.view, decl, start, end, w.out)})
+				if w.out.drawn != nil {
+					w.out.drawn.note(decl, true)
+				}
+			}
+			return
+		}
 		if len(sources) == 0 || len(targets) == 0 {
 			return
 		}
@@ -611,7 +758,7 @@ func (w *mixedWalk) referenceEdges() {
 				}
 				seen[key] = true
 				w.out.Edges = append(w.out.Edges, Edge{From: source.ID, To: target.ID, Kind: kind,
-					Label: label, Origin: symbolOrigin(decl), Route: w.relationshipRoute(kind, decl, to),
+					Label: label, Origin: symbolOrigin(decl), ElementID: id, Route: w.relationshipRoute(kind, decl, to),
 					Style: w.r.edgeDress(w.view, decl, source.ID, target.ID, w.out)})
 				emitted = true
 			}
@@ -634,7 +781,7 @@ func (w *mixedWalk) referenceEdges() {
 		if sym.Kind.IsFeature() && specialLabel == "" {
 			for _, target := range w.r.drawnTypes(sym) {
 				if target.Kind.IsDefinition() {
-					add(sym, target, EdgeTyping, "", sym, nil)
+					add(sym, target, EdgeTyping, "", sym, nil, w.r.typingID(sym, target))
 				}
 			}
 		}
@@ -643,12 +790,12 @@ func (w *mixedWalk) referenceEdges() {
 				continue
 			}
 			if target := w.r.model.RelationshipTarget(sym, rel); target != nil {
-				add(sym, target, EdgeSpecialization, "", sym, nil)
+				add(sym, target, EdgeSpecialization, "", sym, nil, w.r.relationshipID(sym, rel))
 			}
 		}
 		if kind, ref, ok := statedReference(sym); ok && sym.Owner() != nil {
 			if target, resolved := w.r.resolveEnd(sym.OwnerScope, ref); resolved {
-				add(sym.Owner(), target, kind, "«"+kind.String()+"»", sym, ref)
+				add(sym.Owner(), target, kind, "«"+kind.String()+"»", sym, ref, "")
 			}
 		}
 		if semantics.IsView(sym) && sym.Scope != nil {
@@ -658,14 +805,14 @@ func (w *mixedWalk) referenceEdges() {
 				}
 				// A view exposing a namespace it is nested in is shown by the nesting.
 				if target, resolved := w.r.resolver.ImportTarget(sym.Scope, imp); resolved && target != nil && !ownedWithin(sym, target) {
-					add(sym, target, EdgeExpose, exposeLabel(imp), sym, imp.Imported)
+					add(sym, target, EdgeExpose, exposeLabel(imp), sym, imp.Imported, w.r.importID(sym, imp))
 				}
 			}
 		}
 		if specialLabel != "" {
 			target := w.r.model.ReferencedFeature(sym)
 			if target != nil {
-				add(sym, target, specialKind, specialLabel, sym, referenceTargetNode(sym))
+				add(sym, target, specialKind, specialLabel, sym, referenceTargetNode(sym), "")
 				continue
 			}
 			for _, rel := range viewRelationshipsOf(sym) {
@@ -673,7 +820,7 @@ func (w *mixedWalk) referenceEdges() {
 					continue
 				}
 				if target := w.r.model.RelationshipTarget(sym, rel); target != nil {
-					add(sym, target, specialKind, specialLabel, sym, rel.Target)
+					add(sym, target, specialKind, specialLabel, sym, rel.Target, "")
 					break
 				}
 			}

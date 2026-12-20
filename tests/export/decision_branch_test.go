@@ -24,6 +24,7 @@ const decisionBranches = `package P {
 
 // A decision's branches come back from the graph alone, as written.
 func TestDecisionBranchesComeBackFromTheGraphAlone(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(decisionBranches), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)
@@ -45,6 +46,7 @@ func TestDecisionBranchesComeBackFromTheGraphAlone(t *testing.T) {
 // with neither a guard nor `else`, which `then` alone would write as a
 // succession.
 func TestDecisionBranchesTheNotationCannotStateAreRefused(t *testing.T) {
+	t.Parallel()
 	turtle, err := convert.Convert("m.sysml", []byte(decisionBranches), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
 		t.Fatalf("to turtle: %v", err)

@@ -32,8 +32,8 @@ import org.openmbee.mdk.magic.ui.ResultsWindow;
 
 /**
  * Publishes the project's model to a project branch of a SysML v2 API server, such as Flexo MMS:
- * a v1 project is migrated first, a v2 project is published as the tool exports it. One-way: the
- * branch is written, never read back into the model.
+ * a v1 project is migrated first, a v2 project is published as the tool exports it. The branch is
+ * written, never read; {@link PullAction} reads one.
  */
 final class PublishAction extends MDAction {
   static final String TITLE = "Magic MDK: Publish to SysML v2 API";
@@ -130,7 +130,7 @@ final class PublishAction extends MDAction {
     }
   }
 
-  private static int add(JPanel panel, int row, String label, JComponent field) {
+  static int add(JPanel panel, int row, String label, JComponent field) {
     GridBagConstraints left = new GridBagConstraints();
     left.gridx = 0;
     left.gridy = row;
@@ -218,7 +218,7 @@ final class PublishAction extends MDAction {
     }
   }
 
-  private static String message(RuntimeException failure) {
+  static String message(RuntimeException failure) {
     return failure.getMessage() == null ? failure.getClass().getName() : failure.getMessage();
   }
 }

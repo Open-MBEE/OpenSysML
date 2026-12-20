@@ -11,6 +11,7 @@ import (
 // Concurrent GetSymbol requests share one cached model, whose semantic model
 // memoizes the member walk a positionally named id takes: the lookups must serialize on it.
 func TestGetSymbolConcurrentLookupsShareTheModel(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	parsed, _ := parseContent(t, srv, `package P {
 		private import ScalarValues::*;

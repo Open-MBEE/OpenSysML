@@ -72,6 +72,7 @@ func pdfOptions() (docpdf.Options, error) {
 		DiagramForm:         page.DiagramForm,
 		Unplaced:            page.Unplaced,
 		Compartments:        page.Compartments,
+		Roles:               page.Roles,
 		Style:               page.Style,
 		LinkTemplate:        page.LinkTemplate,
 	}, nil

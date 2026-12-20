@@ -32,6 +32,7 @@ func escapedID(t *testing.T, srv *Service, hash string) string {
 }
 
 func TestEvaluateCalcReadsTheReportedID(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, fmt.Sprintf(reportedIDCollision, "calc def",
 		"{ return : ScalarValues::Integer = 2 + 3; }"), "reported-id-calc")
@@ -49,6 +50,7 @@ func TestEvaluateCalcReadsTheReportedID(t *testing.T) {
 }
 
 func TestExecuteActionReadsTheReportedID(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, fmt.Sprintf(reportedIDCollision, "action def",
 		"{ out y : ScalarValues::Integer = 7; }"), "reported-id-action")
@@ -66,6 +68,7 @@ func TestExecuteActionReadsTheReportedID(t *testing.T) {
 }
 
 func TestQueryScopeReadsTheReportedID(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, fmt.Sprintf(reportedIDCollision, "package", "{ part marker; }"), "reported-id-scope")
 	id := escapedID(t, srv, hash)
@@ -81,6 +84,7 @@ func TestQueryScopeReadsTheReportedID(t *testing.T) {
 // A type and a general are reported by the id GetSymbol reports them under: an escaped id,
 // a quoted `@N` name beside an unnamed sibling, and a private member all read back as ids.
 func TestTypeAndGeneralAreReportedByElementID(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, fmt.Sprintf(reportedIDCollision, "part def", "{ }")+`
 package Uses {
@@ -132,6 +136,7 @@ package Uses {
 // The id of a type or a general is for lookup; what is shown is its qualified name, in the
 // qualified-name fields and in the type an attribute is listed with.
 func TestTypeAndGeneralAreShownByQualifiedName(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, fmt.Sprintf(reportedIDCollision, "attribute def", "{ }")+`
 package Uses {

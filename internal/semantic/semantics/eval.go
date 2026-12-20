@@ -475,6 +475,116 @@ func evalOperator(e *ast.OperatorExpr, maxBits int64) (Value, bool) {
 	}
 }
 
+// evalConstUnnested is evalConst in the same order with a stack of its own, for nesting
+// deeper than a call stack should follow. settled hears what each operator came to.
+func evalConstUnnested(n ast.Node, maxBits int64, settled func(e *ast.OperatorExpr, v Value, ok bool)) (Value, bool) {
+	stack := constStack{maxBits: maxBits, settled: settled}
+	for {
+		operand, ok := stack.open(n)
+		if !ok {
+			return stack.fail()
+		}
+		v, ok := evalConst(operand, maxBits)
+		if !ok {
+			return stack.fail()
+		}
+		stack.values = append(stack.values, v)
+		for n = nil; n == nil; {
+			if len(stack.waiting) == 0 {
+				return stack.values[0], true
+			}
+			if n, ok = stack.apply(); !ok {
+				return stack.fail()
+			}
+		}
+	}
+}
+
+// openOperator is an operator waiting on its first operand, then (last) on the last it evaluates.
+type openOperator struct {
+	e    *ast.OperatorExpr
+	last bool
+}
+
+// constStack is the stack evalConstUnnested evaluates over.
+type constStack struct {
+	waiting []openOperator
+	// Only the operands still waiting on their operator are held, as in evalConst.
+	values  []Value
+	maxBits int64
+	settled func(e *ast.OperatorExpr, v Value, ok bool)
+}
+
+// fail tells settled that no operator still waiting came to a value.
+func (s *constStack) fail() (Value, bool) {
+	for _, w := range s.waiting {
+		s.settled(w.e, Value{}, false)
+	}
+	return Value{}, false
+}
+
+// open sets the operators n nests on its first operands waiting, and returns the
+// operand that is none; not ok when one has operands evalOperator does not evaluate.
+func (s *constStack) open(n ast.Node) (operand ast.Node, ok bool) {
+	for e, ok := n.(*ast.OperatorExpr); ok; e, ok = n.(*ast.OperatorExpr) {
+		s.waiting = append(s.waiting, openOperator{e: e})
+		if len(e.Operands) != constOperatorArity(e.Operator) {
+			return nil, false
+		}
+		n = e.Operands[0]
+	}
+	return n, true
+}
+
+// apply gives the value on top to the operator waiting on it: next is the operand it
+// evaluates then, nil when the operator came to its value, which settled hears.
+func (s *constStack) apply() (next ast.Node, ok bool) {
+	top := &s.waiting[len(s.waiting)-1]
+	operands, at := top.e.Operands, len(s.values)-1
+	ok = true
+	switch {
+	case len(operands) == 1:
+		s.values[at], ok = EvalUnary(top.e.Operator, s.values[at])
+	case top.last && len(operands) == 3:
+		// The branch taken is the conditional's value.
+	case top.last:
+		s.values[at-1], ok = evalBinaryWithin(top.e.Operator, s.values[at-1], s.values[at], s.maxBits)
+		s.values = s.values[:at]
+	case len(operands) == 3:
+		cond := s.values[at]
+		s.values = s.values[:at]
+		if ok = cond.Kind == ValBool; ok {
+			next = operands[2]
+			if cond.Bool {
+				next = operands[1]
+			}
+		}
+	default:
+		next = operands[1]
+	}
+	if !ok {
+		return nil, false
+	}
+	if next != nil {
+		top.last = true
+		return next, true
+	}
+	s.settled(top.e, s.values[len(s.values)-1], true)
+	s.waiting = s.waiting[:len(s.waiting)-1]
+	return nil, true
+}
+
+// constOperatorArity is the number of operands evalOperator evaluates op over.
+func constOperatorArity(op ast.OperatorKind) int {
+	switch op {
+	case ast.OpNeg, ast.OpPos, ast.OpNot:
+		return 1
+	case ast.OpConditional:
+		return 3
+	}
+	return 2
+}
+
 // EvalUnary evaluates a unary operator on a constant value.
 // Returns (result, true) if successful, (zero, false) otherwise.
 func EvalUnary(op ast.OperatorKind, v Value) (Value, bool) {

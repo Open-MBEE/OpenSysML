@@ -23,7 +23,8 @@ var MetaclassPackages = []string{"KerML::Root", "KerML::Core", "KerML::Kernel", 
 var ownProperties = []string{
 	query.PropertyID, query.PropertyType, query.PropertyElementType, query.PropertyGeneral,
 	query.PropertyMultiplicityLower, query.PropertyMultiplicityUpper, query.PropertySymbolKind,
-	query.PropertyVerifyingCase,
+	query.PropertyVerifyingCase, query.PropertyIsActive, query.PropertyAnnotations, query.PropertyBoundSubject,
+	query.PropertyIsActiveBuiltin, query.PropertyAnnotationsBuiltin,
 }
 
 // metaclassProperty is a feature the library's metaclass declaration has,
@@ -101,7 +102,7 @@ func DeclaredMetaclassFeatures(index *symbols.Index) map[string][]*symbols.Symbo
 		return features
 	}
 	for _, pkg := range MetaclassPackages {
-		for _, owner := range index.LookupQualified(pkg) {
+		for _, owner := range index.LookupLibrary(pkg) {
 			if owner.Scope == nil {
 				continue
 			}
@@ -241,6 +242,9 @@ func (e *executor) metaclassPropertyValues(sym *symbols.Symbol, property string)
 	}
 	values, ok := model.ReflectiveFeatureValues(sym, property)
 	if !ok {
+		if read, ok := e.readProperty(sym, property); ok {
+			return read, true, nil
+		}
 		return nil, true, e.unservedProperty(declared, sym)
 	}
 	result := make([]Value, 0, len(values))

@@ -1,6 +1,7 @@
 package document
 
 import (
+	"context"
 	"errors"
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes/kit"
@@ -10,8 +11,8 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 )
 
-// planSource names this pass in the diagnostics it emits.
-const planSource = "document-plan"
+// PlanSource names this pass in the diagnostics it emits.
+const PlanSource = "document-plan"
 
 // PlanPass validates native document definitions.
 type PlanPass struct{}
@@ -30,6 +31,11 @@ func (PlanPass) Run(ctx *kit.Context, name string, root *ast.RootNamespace) []di
 	if scope == nil {
 		return nil
 	}
+	// The run's context stops a markup body's converter with the run.
+	run := ctx.Options.Context
+	if run == nil {
+		run = context.Background()
+	}
 	var diagnostics []diag.Diagnostic
 	kit.WalkSymbols(ctx, scope, func(sym *symbols.Symbol) {
 		if !docplan.IsDocumentDefinition(ctx.Index, ctx.Model(), sym) {
@@ -38,7 +44,14 @@ func (PlanPass) Run(ctx *kit.Context, name string, root *ast.RootNamespace) []di
 		if ctx.DownstreamOfFailure(sym.Decl) {
 			return
 		}
-		warnings, err := docplan.Validate(ctx.Index, ctx.Model(), ctx.Resolver(), sym)
+		if run.Err() != nil {
+			return
+		}
+		warnings, err := docplan.ValidateContext(run, ctx.Index, ctx.Model(), ctx.Resolver(), sym)
+		if run.Err() != nil {
+			// A stopped run's diagnostics are discarded; a stopped plan adds none.
+			return
+		}
 		for _, warning := range warnings {
 			if reportedHere(ctx, name, warning) {
 				diagnostics = append(diagnostics, planDiagnostic(warning))
@@ -70,15 +83,22 @@ func planDiagnostic(err error) diag.Diagnostic {
 		return diag.Diagnostic{
 			Severity: diag.SeverityError,
 			Message:  err.Error(),
-			Code:     planSource,
-			Source:   planSource,
+			Code:     PlanSource,
+			Source:   PlanSource,
 		}
 	}
 	return diag.Diagnostic{
 		Severity: planning.Kind.Severity(),
 		Span:     planning.Origin.Span,
 		Message:  planning.Error(),
-		Code:     planSource + "-" + string(planning.Kind),
-		Source:   planSource,
+		Code:     PlanSource + "-" + string(planning.Kind),
+		Source:   PlanSource,
 	}
+}
+
+// OfConverter reports whether d states what a markup converter outside the
+// model did, missing or failing, which the same model does not get elsewhere.
+func OfConverter(d diag.Diagnostic) bool {
+	return d.Code == PlanSource+"-"+string(docplan.ErrorMarkupToolMissing) ||
+		d.Code == PlanSource+"-"+string(docplan.ErrorMarkupToolFailed)
 }

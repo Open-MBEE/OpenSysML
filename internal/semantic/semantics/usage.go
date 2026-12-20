@@ -1,12 +1,35 @@
 package semantics
 
 import (
+	"slices"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // UsageMayTimeVary derives SysML Usage::mayTimeVary (SysML v2 §8.3.6.4).
 func (m *Model) UsageMayTimeVary(sym *symbols.Symbol) bool {
+	return m.usageMayTimeVary(sym, func() bool { return m.conformsByName(sym, fqnAction) })
+}
+
+// UsageMayTimeVaryNaming is UsageMayTimeVary for sym once it names target in place of the types in
+// but, which a declaration still being written names where the feature goes.
+func (m *Model) UsageMayTimeVaryNaming(sym, target *symbols.Symbol, but []*symbols.Symbol) bool {
+	return m.usageMayTimeVary(sym, func() bool {
+		if m.conformsByName(target, fqnAction) {
+			return true
+		}
+		for _, general := range m.DirectSupertypes(sym) {
+			if !slices.Contains(but, general) && m.conformsByName(general, fqnAction) {
+				return true
+			}
+		}
+		return false
+	})
+}
+
+// usageMayTimeVary derives Usage::mayTimeVary, with performs reporting whether sym is an action.
+func (m *Model) usageMayTimeVary(sym *symbols.Symbol, performs func() bool) bool {
 	if sym == nil {
 		return false
 	}
@@ -48,7 +71,10 @@ func (m *Model) UsageMayTimeVary(sym *symbols.Symbol) bool {
 		// the trigger synthesizes, an action and so an Occurrence.
 		bodyParameter = true
 	default:
-		return false
+		// A message's event is declared by the node naming it; its owning type is the message.
+		if !IsMessageEnd(sym) {
+			return false
+		}
 	}
 	owner := synthesizedPartOwner(sym)
 	if owner == nil && sym.OwnerScope != nil {
@@ -65,16 +91,20 @@ func (m *Model) UsageMayTimeVary(sym *symbols.Symbol) bool {
 		return false
 	}
 	return !m.EffectiveIsComposite(sym) ||
-		(!actionKind && !m.conformsByName(sym, "Actions::Action"))
+		(!actionKind && !performs())
 }
 
-// synthesizedUsageMayTimeVary derives Usage::mayTimeVary for a referential part the model synthesizes:
-// a flow end's ReferenceUsage, a transition's link parameter, or a trigger's payload and receiver parameters.
+// synthesizedUsageMayTimeVary derives Usage::mayTimeVary for a referential part the model synthesizes: a flow
+// end's ReferenceUsage, a transition's link or a trigger's parameters, an assignment's or loop's node parameter,
+// and for the action a loop body or an `if` branch is written as, a parameter of that action.
 func (m *Model) synthesizedUsageMayTimeVary(sym *symbols.Symbol) (varies, ok bool) {
 	if _, ok := symbols.ImpliedFlowEndFeatureIndex(sym); ok {
 		// A flow end's ReferenceUsage is owned by the FlowEnd, which redefines Flows::Flow::source
 		// or target, an Occurrence-typed feature (SysML v2.1 §8.3.16.6), as the pilot exports it.
 		return !m.isKerMLDoc(sym) && m.UsageMayTimeVaryUnderLibraryFeature("Flows::Flow::source"), true
+	}
+	if isWrittenLoopBody(sym) || isWrittenBranch(sym) {
+		return m.UsageMayTimeVaryUnderKind(ast.UsageAction), true
 	}
 	if sym.OwnerScope != nil || sym.Expr == nil {
 		return false, false
@@ -88,6 +118,9 @@ func (m *Model) synthesizedUsageMayTimeVary(sym *symbols.Symbol) (varies, ok boo
 		return m.UsageMayTimeVaryUnder(sym.Expr.Owner), true
 	case symbols.ExpressionPayload:
 		// A trigger's parameters are owned by the AcceptActionUsage the trigger implies, an action.
+		return m.UsageMayTimeVaryUnderKind(ast.UsageAction), true
+	case symbols.ExpressionAccess, symbols.ExpressionLoopBody:
+		// It is nested in an occurrence it varies over: the action node, or the parameter nesting it.
 		return m.UsageMayTimeVaryUnderKind(ast.UsageAction), true
 	case symbols.ExpressionTransitionLink:
 		// The pilot exports a transition's transitionLink as neither variable nor time-varying.
@@ -154,7 +187,10 @@ func (m *Model) UsageMayTimeVaryForOwningType(sym, owner *symbols.Symbol) bool {
 				return false
 			}
 		default:
-			return false
+			// A message's event is declared by the node naming it.
+			if !IsMessageEnd(sym) {
+				return false
+			}
 		}
 	}
 	if owner == nil || m.isPayloadFeature(sym) || IsVariant(sym) || (!underAction && !m.owningTypeIsOccurrence(owner)) ||
@@ -163,7 +199,7 @@ func (m *Model) UsageMayTimeVaryForOwningType(sym, owner *symbols.Symbol) bool {
 		m.conformsByName(sym, "Occurrences::HappensLink") {
 		return false
 	}
-	return !m.EffectiveIsComposite(sym) || !m.conformsByName(sym, "Actions::Action")
+	return !m.EffectiveIsComposite(sym) || !m.conformsByName(sym, fqnAction)
 }
 
 // FeatureIsVariable derives KerML Feature::isVariable (KerML 1.1 §8.3.3.1): declared by
@@ -202,7 +238,7 @@ func (m *Model) FeatureIsVariable(sym *symbols.Symbol) bool {
 		// A satisfy's `by` subject parameter.
 		return d.Kind == ast.RelSubject && !m.isKerMLDoc(sym) && m.UsageMayTimeVary(sym)
 	}
-	return false
+	return IsMessageEnd(sym) && m.UsageMayTimeVary(sym)
 }
 
 // IsKerMLFeature reports whether sym is a KerML feature declaration.
@@ -489,14 +525,14 @@ func usageIsComposite(usage *ast.Usage) bool {
 	if usage.Kind.ReferenceSubsettingSpecializes() {
 		return true
 	}
-	// A usage referring to what it names (`perform a`, `exhibit s`, `include u`, `render r`) is a
-	// reference; an asserted constraint (`assert c`) subsets c by reference and stays composite.
-	for _, rel := range usage.Relationships {
-		if rel != nil && rel.Kind == ast.RelReferences && usage.Keyword != "assert" {
-			return false
-		}
+	// A state's `entry`, `do` or `exit` action is a perform action usage, referential (SysML 8.3.17.14);
+	// an accept in that role (`entry accept S;`) is an accept action usage the state owns.
+	if usage.IsStateAction() && symbols.AcceptPayloadOf(usage) == nil {
+		return false
 	}
-	return true
+	// `perform a`, `exhibit s` and `include u` are referential event occurrence usages (SysML 8.3.9.3);
+	// a ReferenceSubsetting alone (`part p references q`, `assert c`) is not (SysML 8.2.2.6.2 note 1).
+	return !usage.IsPerformedAction() && !usage.IsExhibitedState() && !usage.IsIncludedUseCase()
 }
 
 func hasDefaultInputParameterDirection(sym *symbols.Symbol) bool {

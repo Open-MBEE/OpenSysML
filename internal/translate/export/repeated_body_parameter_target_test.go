@@ -22,7 +22,7 @@ func TestRepeatedBodyParameterTargetSymbolIDsMatchTheConversion(t *testing.T) {
 }
 `))
 	root := parser.New(sf).ParseFile()
-	graph, res, encoders, err := modelToRDF([]ModelDocument{{File: sf, Root: root}}, IDQualifiedName)
+	graph, res, encoders, err := modelToRDF([]ModelDocument{{File: sf, Root: root}}, IDQualifiedName, false)
 	if err != nil {
 		t.Fatal(err)
 	}

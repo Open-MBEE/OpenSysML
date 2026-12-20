@@ -8,7 +8,7 @@ package test {
 	private import SequenceFunctions::*;
 
 	action def Seed {
-		attribute probe = this;
+		ref probe = this;
 		in b : Integer;
 		out n : Integer[1];
 		first step;

@@ -1,14 +1,17 @@
 package semantics
 
 import (
+	"strconv"
+
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // filterPackageParts are the import a filter package owns, as written, and the
-// ElementFilterMembership owning its condition.
+// ElementFilterMembership owning each bracket's condition.
 type filterPackageParts struct {
-	inner, membership *symbols.Symbol
+	inner       *symbols.Symbol
+	memberships []*symbols.Symbol
 }
 
 // filterPackageOf is the Package a filtered import `import X::*[c]` owns (KerML 8.2.5.4; SysML.xtext
@@ -44,6 +47,15 @@ func (m *Model) filterPackageOf(imp *symbols.Symbol) *symbols.Symbol {
 	return pkg
 }
 
+// FilterConditionSlot is the slot the condition of a filter package's bracket at index is
+// minted at: `filter` for the first, numbered from the second on.
+func FilterConditionSlot(index int) string {
+	if index == 0 {
+		return "filter"
+	}
+	return "filter" + strconv.Itoa(index)
+}
+
 // IsFilterPackage reports whether sym is the Package an import with a filter imports.
 func IsFilterPackage(sym *symbols.Symbol) bool {
 	return sym != nil && sym.Expr != nil && sym.Expr.Role == symbols.ExpressionFilterPackage
@@ -76,22 +88,25 @@ func (m *Model) filterPackagePartsOf(pkg *symbols.Symbol) filterPackageParts {
 			Visibility: decl.Visibility,
 			Implicit:   &symbols.ImplicitRelationship{Owner: pkg, Form: symbols.ImplicitImport, Decl: decl},
 		},
-		membership: &symbols.Symbol{
+	}
+	for i, condition := range decl.FilterConditions() {
+		membership := &symbols.Symbol{
 			Kind:       symbols.SymbolRelationship,
 			DocName:    pkg.DocName,
-			DeclSpan:   decl.FilterExpr.Span(),
+			DeclSpan:   condition.Span(),
 			Visibility: ast.VisibilityPrivate,
-			Implicit:   &symbols.ImplicitRelationship{Owner: pkg, Form: symbols.ImplicitMembership, Decl: decl},
-		},
-	}
-	parts.membership.Implicit.Member = &symbols.Symbol{
-		Kind:       symbols.SymbolExpression,
-		Decl:       decl.FilterExpr,
-		DeclSpan:   decl.FilterExpr.Span(),
-		DocName:    pkg.DocName,
-		Visibility: ast.VisibilityPrivate,
-		OwnerScope: pkg.Expr.Owner.Scope,
-		Expr:       &symbols.ExpressionElement{Owner: parts.membership, Role: symbols.ExpressionOperand, Slot: "filter"},
+			Implicit:   &symbols.ImplicitRelationship{Owner: pkg, Form: symbols.ImplicitMembership, Decl: decl, Ordinal: i},
+		}
+		membership.Implicit.Member = &symbols.Symbol{
+			Kind:       symbols.SymbolExpression,
+			Decl:       condition,
+			DeclSpan:   condition.Span(),
+			DocName:    pkg.DocName,
+			Visibility: ast.VisibilityPrivate,
+			OwnerScope: pkg.Expr.Owner.Scope,
+			Expr:       &symbols.ExpressionElement{Owner: membership, Role: symbols.ExpressionOperand, Index: i, Slot: FilterConditionSlot(i)},
+		}
+		parts.memberships = append(parts.memberships, membership)
 	}
 	if m.filterPackageMembers == nil {
 		m.filterPackageMembers = make(map[*symbols.Symbol]filterPackageParts)

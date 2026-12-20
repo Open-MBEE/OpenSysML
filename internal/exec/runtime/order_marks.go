@@ -5,6 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -469,20 +470,21 @@ func (ctx *Context) liveChoices() map[int64]bool {
 
 // commonReach is the nodes every one of the successions reaches: where a token
 // stands past them, which succession it took no longer decides its path.
-func commonReach(graph *lower.ActionGraph, successors []lower.ActionEdge) map[ast.Node]bool {
-	var common map[ast.Node]bool
+func commonReach(graph *lower.ActionGraph, successors []lower.ActionEdge) map[NodeRef]bool {
+	var common map[NodeRef]bool
 	for _, edge := range successors {
-		reached := make(map[ast.Node]bool)
-		work := []ast.Node{edge.Target}
+		reached := make(map[NodeRef]bool)
+		work := []program.NodeID{edge.TargetID}
 		for len(work) > 0 {
 			n := work[len(work)-1]
 			work = work[:len(work)-1]
-			if reached[n] {
+			at := NodeRef{Graph: graph, ID: n}
+			if reached[at] {
 				continue
 			}
-			reached[n] = true
-			for _, out := range graph.Edges[n] {
-				work = append(work, out.Target)
+			reached[at] = true
+			for _, out := range graph.EdgesOf(n) {
+				work = append(work, out.TargetID)
 			}
 		}
 		if common == nil {

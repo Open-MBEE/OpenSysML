@@ -68,6 +68,8 @@ func TestNotationKeyword(t *testing.T) {
 		"variant abstract part":      "part",
 		"abstract #command part def": "part def",
 		"#safety #command use case":  "use case",
+		"#'Safety Level' part":       "part",
+		"#Q::'It\\'s on' ref part":   "ref part",
 		"entry action":               "entry action",
 		"":                           "",
 	} {

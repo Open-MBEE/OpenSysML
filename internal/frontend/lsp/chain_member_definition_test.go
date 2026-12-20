@@ -14,6 +14,7 @@ import (
 // Go-to-definition on a chain's last segment reaches the member a usage holds:
 // named by redefinition, through an index, or inherited by subsetting.
 func TestDefinitionChainMemberThroughUsage(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	item def Edge { item vertices [2]; }
 	item def Surface;

@@ -11,7 +11,9 @@ import {
   SourceDocument,
   ModelNotFoundError,
   OpenSysMLError,
+  ServiceCancelledError,
   ServiceError,
+  ServiceTimeoutError,
   ServiceUnavailableError,
   SymbolNotFoundError,
   connect,
@@ -109,6 +111,16 @@ test("an RPC failure becomes the error its status names, and this client's error
   assert.ok(refused instanceof ServiceUnavailableError);
   assert.equal(refused.code, "UNKNOWN");
   assert.match(refused.message, /service unavailable: Failed to fetch/);
+  const late = fromRpcError(new ConnectError("too slow", Code.DeadlineExceeded));
+  assert.ok(late instanceof ServiceTimeoutError);
+  assert.ok(!(late instanceof ServiceCancelledError));
+  assert.equal(late.code, "DEADLINE_EXCEEDED");
+
+  const cancelled = fromRpcError(new ConnectError("stopped", Code.Canceled));
+  assert.ok(cancelled instanceof ServiceCancelledError);
+  assert.ok(cancelled instanceof ServiceTimeoutError);
+  assert.equal(cancelled.code, "CANCELLED");
+
   const unknown = fromRpcError(new ConnectError("odd", Code.Unknown));
   assert.ok(unknown instanceof ServiceError);
   assert.ok(!(unknown instanceof ServiceUnavailableError));
@@ -124,21 +136,21 @@ test("an RPC failure becomes the error its status names, and this client's error
   assert.equal(fromRpcError(own), own);
 });
 
-test("a language that is neither sysml nor kerml is refused before the call", async () => {
+test("a language that names no language is refused before the call", async () => {
   await using connection = await connect();
   await assert.rejects(
     () => connection.loads("package P {}", { language: "vhdl" }),
     (error: unknown) => {
       assert.ok(error instanceof RangeError);
-      assert.match((error).message, /language must be "sysml" or "kerml", got "vhdl"/);
+      assert.match((error).message, /language must be "sysml", "kerml", "api-json" or "ttl", got "vhdl"/);
       return true;
     },
   );
   assert.throws(
-    () => SourceDocument.inline("p", "package P {}", { language: "ada" }),
+    () => SourceDocument.inline("p", "package P {}", { language: "json" }),
     (error: unknown) => {
       assert.ok(error instanceof RangeError);
-      assert.match((error).message, /language must be "sysml" or "kerml", got "ada"/);
+      assert.match((error).message, /language must be "sysml", "kerml", "api-json" or "ttl", got "json"/);
       return true;
     },
   );
@@ -157,6 +169,8 @@ test("a qualified miss searches for near names exactly once", async () => {
     attributes: [],
     specializations: [],
     withheldLibraryAttributes: 0,
+    properties: [],
+    allSupertypes: [],
     members: [],
     withheldLibraryMembers: 0,
     annotatingMetadataIds: [],
@@ -173,7 +187,7 @@ test("a qualified miss searches for near names exactly once", async () => {
     if (method === "GetSymbol") {
       getSymbolCalls += 1;
       const id = (input as { symbolId: string }).symbolId;
-      return id === "Demo::a" || id === "Demo::b" ? { symbol: bare(id, id.split("::")[1] ?? id) } : {};
+      return id === "Demo::a" || id === "Demo::b" ? { symbol: bare(id, id.split("::")[1] ?? id), excludedDocuments: [] } : {};
     }
     throw new Error(`the fake service answers nothing for ${method}`);
   });

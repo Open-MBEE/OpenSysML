@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -25,7 +26,7 @@ type exprChecker struct {
 	diags []diag.Diagnostic
 	// chaining guards the type of a feature read through a chain against a
 	// feature whose value names itself, directly or through another feature.
-	chaining map[*symbols.Symbol]bool
+	chaining *valueChain
 	// walkMembers checks the declarations an expression body owns, which are
 	// members of the body's own scope (F64); bodiesChecked keeps one body from
 	// being checked twice when its type is inferred more than once.
@@ -315,7 +316,7 @@ func (ec *exprChecker) checkCondition(scope *symbols.Scope, n ast.Node, code, fo
 func (ec *exprChecker) checkNonScalarCondition(scope *symbols.Scope, n ast.Node, code, format string, mustType bool) {
 	typeSym := ec.valueTypeSymbol(scope, n)
 	// A collection value is judged element by element by the model below.
-	if _, collection := ec.model.CollectionResultTypes(scope, n); typeSym == nil && !collection {
+	if _, collection := ec.model.CollectionResultTypes(scope, n); typeSym == nil && !collection && !ec.model.IsCollectionOperation(scope, n) {
 		typeSym = ec.invocationResultTypeSymbol(scope, n)
 	}
 	if typeSym == nil {
@@ -632,14 +633,33 @@ func (ec *exprChecker) featurePrimType(sym *symbols.Symbol) semantics.PrimType {
 	if prim := ec.model.PrimTypeOf(sym); prim != semantics.PrimUnknown {
 		return prim
 	}
-	if !sym.IsFeature() || ec.chaining[sym] {
+	if !sym.IsFeature() {
 		return semantics.PrimUnknown
 	}
-	if ec.chaining == nil {
-		ec.chaining = make(map[*symbols.Symbol]bool)
+	if prim, ok := ec.typings().values[sym]; ok {
+		return prim
 	}
-	ec.chaining[sym] = true
-	defer delete(ec.chaining, sym)
+	if ec.chaining == nil {
+		ec.chaining = &valueChain{depths: make(map[*symbols.Symbol]int)}
+	}
+	if !ec.chaining.enter(sym) {
+		return semantics.PrimUnknown
+	}
+	// A call is selected among actions only once its action usage is checked (markPerformed).
+	if u, ok := sym.Decl.(*ast.Usage); ok {
+		if inv := u.PerformedInvocation(); inv != nil && !ec.performed[inv] {
+			ec.chaining.distrust(1)
+		}
+	}
+	prim := ec.valuePrimType(sym)
+	if ec.chaining.leave(sym) {
+		ec.typings().values[sym] = prim
+	}
+	return prim
+}
+
+// valuePrimType is the scalar type of sym's value, else of the features it redefines or subsets.
+func (ec *exprChecker) valuePrimType(sym *symbols.Symbol) semantics.PrimType {
 	if value := typingValue(sym); value != nil {
 		// The value is checked in its declaring scope; this only reads its type,
 		// so no diagnostic is raised once per reader.
@@ -656,6 +676,46 @@ func (ec *exprChecker) featurePrimType(sym *symbols.Symbol) semantics.PrimType {
 		}
 	}
 	return semantics.PrimUnknown
+}
+
+// valueChain is the features whose types are being read from their values, outermost first.
+type valueChain struct {
+	depths map[*symbols.Symbol]int
+	// provisional holds, for the feature at each depth, whether its type is not to be kept.
+	provisional []bool
+}
+
+// reading reports whether a feature's type is being read from its value.
+func (c *valueChain) reading() bool {
+	return c != nil && len(c.depths) > 0
+}
+
+// enter adds sym to the chain, or reports false when the chain already holds it: the types
+// of sym and of the features read under it then depend on where the cycle was entered.
+func (c *valueChain) enter(sym *symbols.Symbol) bool {
+	if depth, held := c.depths[sym]; held {
+		c.distrust(depth)
+		return false
+	}
+	c.provisional = append(c.provisional, false)
+	c.depths[sym] = len(c.provisional)
+	return true
+}
+
+// distrust marks the type of every feature being read at depth or deeper as not to be kept.
+func (c *valueChain) distrust(depth int) {
+	for i := depth - 1; i < len(c.provisional); i++ {
+		c.provisional[i] = true
+	}
+}
+
+// leave removes sym, the innermost feature, and reports whether its type is to be kept.
+func (c *valueChain) leave(sym *symbols.Symbol) bool {
+	last := len(c.provisional) - 1
+	keep := !c.provisional[last]
+	c.provisional = c.provisional[:last]
+	delete(c.depths, sym)
+	return keep
 }
 
 // typingValue is the value that types a usage declaring no type of its own (KerML §8.3.3.3
@@ -684,6 +744,7 @@ func (ec *exprChecker) inferOperator(scope *symbols.Scope, e *ast.OperatorExpr) 
 
 func (ec *exprChecker) operatorType(scope *symbols.Scope, e *ast.OperatorExpr) semantics.PrimType {
 	ec.checkDimensions(scope, e)
+	ec.lintUnitPrecedence(scope, e)
 	switch e.Operator {
 	case ast.OpNot:
 		return ec.checkUnaryBoolean(scope, e)
@@ -1196,17 +1257,30 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 	}
 	want := ec.model.PrimTypeOf(feature)
 	wants := w8cMostSpecific(ec.model, ec.model.DeclaredFeatureTypes(feature))
-	written, held := ec.argumentElements(scope, arg)
+	// A thing is its own `self` (Base::Anything::self): what binds it is of the constructed type.
+	if ec.model.IsSelf(feature) {
+		want, wants = ec.model.PrimTypeOf(typ), []*symbols.Symbol{typ}
+	}
+	if !semantics.IsShapeFeature(feature) {
+		ec.checkExpressionBinding(scope, arg, feature, typ)
+		ec.checkBoundCount(scope, arg, u, feature, typ)
+		return
+	}
+	written, held := ec.boundElements(scope, arg)
 	// A value with no scalar type (an object, a constructor) is checked by
 	// conformance against the feature's types whether or not those are scalar.
-	if got := ec.silent().commonElementType(scope, written); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
-		if !bindable(arg, got, want) {
-			ec.errorCode(codeConstructorArgument, arg.Span(), "%s of %s expects %s, found %s", feature.Name, typ.Name, want, got)
+	for _, value := range written {
+		if got := ec.elementPrim(scope, value); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
+			if !bindable(value, got, want) {
+				ec.errorCode(codeConstructorArgument, value.Span(), "%s of %s expects %s, found %s", feature.Name, typ.Name, want, got)
+				continue
+			}
+			if ec.composedScalarsRefuse(wants, value) {
+				ec.errorCode(codeConstructorArgument, value.Span(), "%s of %s is typed by %s; cannot bind a value of type %s", feature.Name, typ.Name, typeNames(wants), got)
+			}
+			continue
 		}
-	} else {
-		for _, value := range written {
-			ec.checkObjectBinding(value, value.Span(), ec.argumentTypeSymbols(scope, value), wants, feature, typ)
-		}
+		ec.checkObjectBinding(value, value.Span(), ec.argumentTypeSymbols(scope, value), wants, feature, typ)
 	}
 	for _, el := range held {
 		if got := ec.heldPrim(el); want != semantics.PrimUnknown && got != semantics.PrimUnknown {
@@ -1217,6 +1291,11 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 		}
 		ec.checkObjectBinding(el.Node, heldSpan(el, arg), el.Types, wants, feature, typ)
 	}
+	ec.checkBoundCount(scope, arg, u, feature, typ)
+}
+
+// checkBoundCount reports an argument whose statically known count violates the multiplicity of feature.
+func (ec *exprChecker) checkBoundCount(scope *symbols.Scope, arg ast.Node, u *ast.Usage, feature, typ *symbols.Symbol) {
 	if held, known := ec.heldCount(scope, arg); known {
 		if r, ok := ec.effectiveRange(feature.OwnerScope, usageDecl(u), 0); ok {
 			if msg := r.HeldViolation(held); msg != "" {
@@ -1226,21 +1305,111 @@ func (ec *exprChecker) checkFeatureBinding(scope *symbols.Scope, arg ast.Node, f
 	}
 }
 
+// expressionTypes is what types the expression feature: what it declares or inherits, else what
+// its kind gives it (`BooleanEvaluation` for a `bool`).
+func (ec *exprChecker) expressionTypes(feature *symbols.Symbol) []*symbols.Symbol {
+	types := w8cMostSpecific(ec.model, ec.model.DeclaredFeatureTypes(feature))
+	if len(types) == 0 {
+		for _, general := range ec.model.ImplicitGenerals(feature) {
+			types = append(types, ec.model.DeclaredFeatureTypes(general)...)
+		}
+	}
+	return types
+}
+
+// checkExpressionBinding reports a value bound to feature, an expression (a `calc`, a KerML `bool` or
+// `expr`): each one written or held binds as an evaluation of its type, as an expression named or a `{…}` body is.
+func (ec *exprChecker) checkExpressionBinding(scope *symbols.Scope, arg ast.Node, feature, typ *symbols.Symbol) {
+	wants := ec.expressionTypes(feature)
+	written, held := ec.boundElements(scope, arg)
+	for _, value := range written {
+		ec.checkExpressionMember(scope, value, value.Span(), ec.argumentTypeSymbols(scope, value), wants, feature, typ)
+	}
+	for _, el := range held {
+		if el.Node == nil {
+			ec.checkExpressionMember(scope, nil, arg.Span(), el.Types, wants, feature, typ)
+			continue
+		}
+		ec.checkExpressionMember(el.Scope, el.Node, el.Node.Span(), ec.argumentTypeSymbols(el.Scope, el.Node), wants, feature, typ)
+	}
+}
+
+// checkExpressionMember checks one value bound to an expression feature, typed gots, against wants;
+// value is nil for one a result parameter produces.
+func (ec *exprChecker) checkExpressionMember(scope *symbols.Scope, value ast.Node, at source.Span, gots, wants []*symbols.Symbol, feature, typ *symbols.Symbol) {
+	// An expression named is typed as the one it binds is, whatever value it is given.
+	if named := ec.valueFeature(scope, value); named != nil && !semantics.IsShapeFeature(named) {
+		gots = ec.expressionTypes(named)
+	}
+	found := typeNames(gots)
+	if len(gots) == 0 {
+		if value == nil {
+			return
+		}
+		prim := ec.silent().commonElementType(scope, []ast.Node{value})
+		if prim == semantics.PrimUnknown {
+			return
+		}
+		found = prim.String()
+	}
+	for _, want := range wants {
+		if len(gots) > 0 && slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
+			return ec.holds(want, got, value)
+		}) {
+			continue
+		}
+		ec.errorCode(codeConstructorArgument, at,
+			"%s of %s is an expression, typed by %s; a value of type %s cannot bind it (label the arguments that bind the other features)",
+			feature.Name, typ.Name, want.Name, found)
+		return
+	}
+}
+
+// holds reports whether value, typed got, binds a feature typed want. A `new T(…)` is exactly
+// a T and a literal exactly of its type; another value may be a subtype of its declared type.
+func (ec *exprChecker) holds(want, got *symbols.Symbol, value ast.Node) bool {
+	if ec.model.Conforms(got, want) {
+		return true
+	}
+	if _, made := value.(*ast.ConstructorExpr); made {
+		return ec.model.Classifies(want, got)
+	}
+	if value != nil && literalPrimType(value) != semantics.PrimUnknown {
+		return ec.model.ClassifiesExact(got, want) != semantics.ClassifiesNone
+	}
+	return ec.model.ClassifiesDeclared(want, got) || ec.model.Conforms(want, got)
+}
+
 // checkObjectBinding checks one value a constructor argument binds, typed gots, against wants,
 // the types its feature declares or inherits; a `new T(…)` is exactly a T, another may be a subtype.
 func (ec *exprChecker) checkObjectBinding(value ast.Node, at source.Span, gots, wants []*symbols.Symbol, feature, typ *symbols.Symbol) {
 	if len(gots) == 0 {
 		return
 	}
-	_, exact := value.(*ast.ConstructorExpr)
 	for _, want := range wants {
 		if slices.ContainsFunc(gots, func(got *symbols.Symbol) bool {
-			return ec.model.Conforms(got, want) || (!exact && ec.model.Conforms(want, got))
+			return ec.holds(want, got, value)
 		}) {
 			continue
 		}
 		ec.errorCode(codeConstructorArgument, at, "%s of %s is typed by %s; cannot bind a value of type %s", feature.Name, typ.Name, want.Name, typeNames(gots))
 	}
+}
+
+// elementPrim is the scalar type of one bound value: the one inferred for it, else the library
+// scalar a cast names. A `new T(…)` or a cast to any other type is checked by type instead.
+func (ec *exprChecker) elementPrim(scope *symbols.Scope, value ast.Node) semantics.PrimType {
+	if ec.constructedTypeSymbol(scope, value) != nil {
+		return semantics.PrimUnknown
+	}
+	if got := ec.silent().commonElementType(scope, []ast.Node{value}); got != semantics.PrimUnknown {
+		return got
+	}
+	if cast, ok := value.(*ast.OperatorExpr); ok && cast.Operator == ast.OpAs {
+		prim, _ := ec.model.ScalarLatticeElement(ec.argumentTypeSymbol(scope, value))
+		return prim
+	}
+	return semantics.PrimUnknown
 }
 
 // argumentTypeSymbols is argumentTypeSymbol as a list, empty for none.
@@ -1252,8 +1421,12 @@ func (ec *exprChecker) argumentTypeSymbols(scope *symbols.Scope, value ast.Node)
 }
 
 // argumentTypeSymbol resolves a value's type in scope (feature reference or
-// chain, invocation result, body, constructed type, literal scalar), or nil.
+// chain, invocation result, body, constructed type, cast target, literal scalar), or nil.
 func (ec *exprChecker) argumentTypeSymbol(scope *symbols.Scope, value ast.Node) *symbols.Symbol {
+	// `x as T` results in T (KerML checkCastExpressionResultSpecialization).
+	if cast, ok := value.(*ast.OperatorExpr); ok && cast.Operator == ast.OpAs && cast.TypeRef != nil {
+		return ec.resolveTarget(scope, cast.TypeRef)
+	}
 	if got := ec.declaredValueType(scope, value); got != nil {
 		return got
 	}
@@ -1264,13 +1437,9 @@ func (ec *exprChecker) argumentTypeSymbol(scope *symbols.Scope, value ast.Node) 
 }
 
 // notConstructible words the rejection of a label for a member no constructor of
-// typ binds: a feature every object of its kind has from a more general library.
+// typ binds: one that is not public, or that holds no value.
 func notConstructible(feature, typ *symbols.Symbol) string {
-	msg := fmt.Sprintf("%s is not a feature a constructor of %s binds", feature.Name, typ.Name)
-	if owner := feature.Owner(); owner != nil && owner != typ {
-		msg += fmt.Sprintf(": %s declares it for every %s; redefine it in %s to bind it", owner.Name, owner.Name, typ.Name)
-	}
-	return msg
+	return fmt.Sprintf("%s is not a feature a constructor of %s binds", feature.Name, typ.Name)
 }
 
 // memberOf reports whether feature is a member typ declares or inherits.
@@ -1563,12 +1732,18 @@ type parameter struct {
 	// redefined is the inherited parameter this declaration redefines, whose
 	// default and multiplicity it keeps where it states none (KerML 1.0 §7.3.4.5).
 	redefined *parameter
+	// merged marks an input that takes its value from an input of another general
+	// it redefines with this one (KerML 7.4.7.2).
+	merged bool
 }
 
 // required reports whether an invocation must supply the parameter: it has no
 // default, its own or inherited, and its effective multiplicity admits no
 // omission — the same rule the runtime binds by.
 func (p parameter) required(m *semantics.Model) bool {
+	if p.merged {
+		return false
+	}
 	for q := &p; q != nil; q = q.redefined {
 		if q.valued() {
 			return false
@@ -1669,9 +1844,9 @@ func (ec *exprChecker) effectiveInParameters(sym, node *symbols.Symbol) ([]param
 	// over the whole parameter list (KerML 7.4.7.2), as
 	// semantics.Model.parametersOf computes it; only the invocation signature
 	// is restricted to the inputs.
-	all := ec.mergedParameters(sym, map[*symbols.Symbol]bool{})
+	all := ec.loweredInputs(sym, ec.mergedParameters(sym, map[*symbols.Symbol]bool{}))
 	if node != nil {
-		all = mergeParameters(all, node)
+		all = ec.mergeParameters(all, node)
 	}
 	var params []parameter
 	for _, p := range all {
@@ -1686,6 +1861,56 @@ func (ec *exprChecker) effectiveInParameters(sym, node *symbols.Symbol) ([]param
 	// arguments; with supertypes the signature may live somewhere the checker
 	// cannot see, so stay silent.
 	return nil, len(ec.model.DirectSupertypes(sym)) == 0 && (sym.Decl != nil || sym.Recorded())
+}
+
+// loweredInputs returns a calc's parameters as lowering binds them, so the call is checked
+// against the list the runtime takes: the inputs lowering merges into one are dropped, and
+// the rest stand in the order lowering gives them.
+func (ec *exprChecker) loweredInputs(sym *symbols.Symbol, params []parameter) []parameter {
+	if !lower.IsCalcDecl(sym.Decl) {
+		return params
+	}
+	declared := make(map[*symbols.Symbol]bool, len(params))
+	for _, p := range params {
+		declared[p.sym] = true
+	}
+	absorbed := make(map[*symbols.Symbol]bool)
+	valued := make(map[*symbols.Symbol]bool)
+	bound := make(map[*symbols.Symbol]int)
+	for at, input := range lower.CalcInputs(sym, lower.CalcEnv{Semantics: ec.model, Resolver: ec.resolver}) {
+		if input.Sym == nil || !declared[input.Sym] {
+			continue
+		}
+		bound[input.Sym] = at
+		for _, declaration := range input.Declarations {
+			if declaration.Feature != input.Sym && declared[declaration.Feature] {
+				absorbed[declaration.Feature] = true
+				valued[input.Sym] = valued[input.Sym] || input.Default != 0
+			}
+		}
+	}
+	if len(absorbed) == 0 {
+		return params
+	}
+	kept := make([]parameter, 0, len(params))
+	var slots []int
+	var inputs []parameter
+	for _, p := range params {
+		if absorbed[p.sym] {
+			continue
+		}
+		p.merged = valued[p.sym]
+		if _, lowered := bound[p.sym]; lowered {
+			slots = append(slots, len(kept))
+			inputs = append(inputs, p)
+		}
+		kept = append(kept, p)
+	}
+	slices.SortStableFunc(inputs, func(a, b parameter) int { return bound[a.sym] - bound[b.sym] })
+	for i, slot := range slots {
+		kept[slot] = inputs[i]
+	}
+	return kept
 }
 
 // mergedParameters returns sym's parameter list: the parameter lists of the
@@ -1704,16 +1929,30 @@ func (ec *exprChecker) mergedParameters(sym *symbols.Symbol, visiting map[*symbo
 	var inherited []parameter
 	for _, super := range ec.model.DirectSupertypes(sym) {
 		for _, p := range ec.mergedParameters(super, visiting) {
-			// A parameter reached through more than one supertype (a
-			// diamond) contributes one signature entry.
-			if i := indexOfName(inherited, p.name()); i >= 0 {
+			// A parameter reached through more than one supertype (a diamond) contributes one
+			// signature entry; like-named parameters of unrelated supertypes stay apart.
+			same := func(q parameter) bool {
+				return q.name() == p.name() && ec.sameInherited(q.sym, p.sym)
+			}
+			if i := slices.IndexFunc(inherited, same); i >= 0 {
 				inherited[i] = p
 				continue
 			}
 			inherited = append(inherited, p)
 		}
 	}
-	return mergeParameters(inherited, sym)
+	return ec.mergeParameters(inherited, sym)
+}
+
+// sameInherited reports whether a and b are one inherited parameter reached twice: the same
+// feature, one redefining the other, or both redefining a common one.
+func (ec *exprChecker) sameInherited(a, b *symbols.Symbol) bool {
+	if a == b {
+		return true
+	}
+	above, below := ec.model.AllRedefinedFeatures(a), ec.model.AllRedefinedFeatures(b)
+	return slices.Contains(above, b) || slices.Contains(below, a) ||
+		slices.ContainsFunc(above, func(shared *symbols.Symbol) bool { return slices.Contains(below, shared) })
 }
 
 // mergeParameters returns a symbol's parameter list: the ones it declares, in
@@ -1723,7 +1962,7 @@ func (ec *exprChecker) mergedParameters(sym *symbols.Symbol, visiting map[*symbo
 // up does a declaration purely add to the list. This is the order and the
 // matching semantics.Model.parametersOf derives (KerML 7.4.7.2), so both tiers
 // see one parameter list.
-func mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
+func (ec *exprChecker) mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
 	declared := declaredParameters(sym)
 	if len(declared) == 0 {
 		return inherited
@@ -1731,7 +1970,7 @@ func mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
 	merged := make([]parameter, 0, len(declared)+len(inherited))
 	claimed := make([]bool, len(inherited))
 	for position, p := range declared {
-		i := indexOfRedefined(inherited, p)
+		i := ec.indexOfRedefined(inherited, p)
 		if i < 0 {
 			i = position
 		}
@@ -1755,13 +1994,27 @@ func mergeParameters(inherited []parameter, sym *symbols.Symbol) []parameter {
 // by its `:>>` target. A declaration with no explicit target redefines by
 // position (KerML 7.4.7.2), which the caller applies, so its own name does not
 // select the inherited parameter.
-func indexOfRedefined(params []parameter, p parameter) int {
-	for _, name := range redefinedNames(p) {
-		if i := indexOfName(params, name); i >= 0 {
+func (ec *exprChecker) indexOfRedefined(params []parameter, p parameter) int {
+	for _, clause := range ec.model.RedefinitionClauses(p.sym, p.usage) {
+		// A clause names the parameter by its name or its short name, and one qualified by a
+		// general names that general's parameter before a like-named one of another.
+		named := func(q parameter) bool { return answersTo(q.sym, clause.Name) }
+		qualified := func(q parameter) bool {
+			return named(q) && (clause.Qualifies(q.owner) || clause.Qualifies(q.sym.Owner()))
+		}
+		if i := slices.IndexFunc(params, qualified); clause.Qualified && i >= 0 {
+			return i
+		}
+		if i := slices.IndexFunc(params, named); i >= 0 {
 			return i
 		}
 	}
 	return -1
+}
+
+// answersTo reports whether sym is named name, by its name or its short name.
+func answersTo(sym *symbols.Symbol, name string) bool {
+	return sym != nil && name != "" && (sym.Name == name || sym.HasShortName() && sym.ShortName == name)
 }
 
 // indexOfName finds the parameter with the given name, or -1.
@@ -1775,30 +2028,6 @@ func indexOfName(params []parameter, name string) int {
 		}
 	}
 	return -1
-}
-
-// redefinedNames returns the unqualified names a parameter redefines (`:>>`).
-func redefinedNames(p parameter) []string {
-	var names []string
-	if p.usage == nil {
-		for _, ref := range p.sym.Facts.Redefines {
-			if name := symbols.LastSegment(ref.FQN); name != "" {
-				names = append(names, name)
-			}
-		}
-		return names
-	}
-	for _, rel := range p.usage.Relationships {
-		if rel == nil || rel.Kind != ast.RelRedefines {
-			continue
-		}
-		qn, ok := rel.Target.(*ast.QualifiedName)
-		if !ok || len(qn.Parts) == 0 {
-			continue
-		}
-		names = append(names, qn.Parts[len(qn.Parts)-1].Text)
-	}
-	return names
 }
 
 // declaredParameters returns the parameters declared directly by a symbol's

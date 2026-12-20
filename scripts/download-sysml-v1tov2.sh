@@ -17,6 +17,8 @@ set -euo pipefail
 
 # shellcheck source=scripts/sysml-v1tov2-pin.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/sysml-v1tov2-pin.sh"
+# shellcheck source=scripts/omg-mirror.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/omg-mirror.sh"
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 target="${SYSML_V1TOV2_ROOT:-$repo_root/build/sysml-v1tov2}"
@@ -60,22 +62,15 @@ mkdir -p "$target"
 work="$(mktemp -d "$target/.sysml-v1tov2-fetch.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 
-echo "Fetching $SYSML_V1TOV2_URL ($SYSML_V1TOV2_DOCUMENT) ..."
-if ! "$repo_root/scripts/fetch-https.sh" "$SYSML_V1TOV2_URL" "$work/$SYSML_V1TOV2_FILE" 2>"$work/curl.log"; then
+echo "Fetching $SYSML_V1TOV2_FILE ($SYSML_V1TOV2_DOCUMENT) ..."
+if ! omg_fetch "$work/$SYSML_V1TOV2_FILE" "$SYSML_V1TOV2_SHA256" "$(omg_mirror_url "$SYSML_V1TOV2_MIRROR_FILE")" "$SYSML_V1TOV2_URL" 2>"$work/curl.log"; then
 	sed 's/^/  /' "$work/curl.log" >&2
-	echo "error: could not fetch $SYSML_V1TOV2_URL" >&2
-	echo "       omg.org publishes the model at that permanent URL; if the host is unreachable" >&2
-	echo "       from this network, fetch it elsewhere, verify its sha256 is $SYSML_V1TOV2_SHA256," >&2
-	echo "       and place it at $model with SYSML_V1TOV2_ROOT pointing at its directory." >&2
-	exit 1
-fi
-
-if ! echo "$SYSML_V1TOV2_SHA256  $work/$SYSML_V1TOV2_FILE" | sha256sum -c --quiet - >/dev/null 2>&1; then
-	actual="$(sha256sum "$work/$SYSML_V1TOV2_FILE" | cut -d' ' -f1)"
-	echo "error: $SYSML_V1TOV2_FILE from $SYSML_V1TOV2_URL has sha256 $actual," >&2
-	echo "       scripts/sysml-v1tov2-pin.sh pins $SYSML_V1TOV2_SHA256" >&2
-	echo "       the published file has changed: investigate what changed before re-pinning," >&2
-	echo "       or override SYSML_V1TOV2_SHA256 deliberately" >&2
+	echo "error: neither $(omg_mirror_url "$SYSML_V1TOV2_MIRROR_FILE") nor $SYSML_V1TOV2_URL" >&2
+	echo "       served $SYSML_V1TOV2_FILE with the sha256 scripts/sysml-v1tov2-pin.sh pins, $SYSML_V1TOV2_SHA256" >&2
+	echo "       a source that answered with another digest is named above: investigate what changed" >&2
+	echo "       before re-pinning, or override SYSML_V1TOV2_SHA256 deliberately. If neither host is reachable" >&2
+	echo "       from this network, fetch the model elsewhere, verify that sha256, and place it at $model" >&2
+	echo "       with SYSML_V1TOV2_ROOT pointing at its directory." >&2
 	exit 1
 fi
 

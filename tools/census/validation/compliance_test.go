@@ -26,11 +26,19 @@ func complianceManifest() *manifest.Manifest {
 	return testManifest(testRow("validateA", "kerml", manifest.StatusFaithful), rowB, rowC, testRow("validateD", "sysml", manifest.StatusUnknown))
 }
 
+// useValidationLibrary stands text in for the bundled validation library.
+func useValidationLibrary(t *testing.T, text string) {
+	t.Helper()
+	bundled := validationLibrary
+	validationLibrary = func() ([]byte, error) { return []byte(text), nil }
+	t.Cleanup(func() { validationLibrary = bundled })
+}
+
 func complianceRoot(t *testing.T) string {
 	t.Helper()
 	root := t.TempDir()
+	useValidationLibrary(t, "library package SysMLValidation {\n    constraint def validateLib {\n        in element : KerML::Feature;\n        true\n    }\n}\n")
 	writeTestRepo(t, root, map[string]string{
-		validationLibraryPath:        "library package SysMLValidation {\n    constraint def validateLib {\n        in element : KerML::Feature;\n        true\n    }\n}\n",
 		"internal/check/passes/a.go": "package passes\n\ntype checker struct{}\n\nfunc (c *checker) validateHelper() {}\n\nfunc validateOther[T any](x T) {}\n",
 	})
 	return root
@@ -158,9 +166,7 @@ func TestCheckComplianceLeavesSpecSourcedRowsUnbound(t *testing.T) {
 // states it would bypass the status gate, so it is refused.
 func TestCheckComplianceRefusesTheSpecPrefixOnAPilotConstraint(t *testing.T) {
 	root := complianceRoot(t)
-	writeTestRepo(t, root, map[string]string{
-		validationLibraryPath: "library package SysMLValidation {\n    constraint def validateLib {\n        in element : KerML::Feature;\n        true\n    }\n    constraint def validateD {\n        in element : KerML::Feature;\n        true\n    }\n}\n",
-	})
+	useValidationLibrary(t, "library package SysMLValidation {\n    constraint def validateLib {\n        in element : KerML::Feature;\n        true\n    }\n    constraint def validateD {\n        in element : KerML::Feature;\n        true\n    }\n}\n")
 	page := compliancePage + "| the library's `spec:validateD` | h | t | ✅ Faithful |\n"
 	err := checkCompliance(root, page, complianceManifest())
 	if err == nil || !strings.Contains(err.Error(), ":13: `spec:validateD` names a pilot constraint; cite it bare") {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/solve"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // ExplainSolve asks a solver which of an element's conditions conflict, for a
@@ -116,7 +117,7 @@ func declaredBy(p solve.Provenance) string {
 	if p.Declared == nil || !p.Declared.Named() {
 		return ""
 	}
-	name := notationName(p.Declared.Name)
+	name := source.NameText(p.Declared.Name)
 	if name == p.Element || strings.HasSuffix(p.Element, "::"+name) {
 		return ""
 	}

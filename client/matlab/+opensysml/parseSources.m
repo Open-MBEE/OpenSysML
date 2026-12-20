@@ -2,12 +2,16 @@ function model = parseSources(conn, documents, varargin)
 %PARSESOURCES Parse related file and inline documents into one model.
 
     options = parseOptions(varargin{:});
-    [sources, names, hasLanguage] = sourceDocuments(documents, options.language);
+    [sources, names, hasLanguage, hasGraph] = sourceDocuments(documents, options.language);
     capabilities = {'parse_sources'};
     conn.require('parse_sources');
     if hasLanguage
         conn.require('inline_language');
         capabilities{end+1} = 'inline_language';
+    end
+    if hasGraph
+        conn.require('parse_graph_formats');
+        capabilities{end+1} = 'parse_graph_formats';
     end
     if options.strictConformance
         conn.require('strict_conformance');
@@ -17,9 +21,14 @@ function model = parseSources(conn, documents, varargin)
         conn.require('parse_sources_affected');
         capabilities{end+1} = 'parse_sources_affected';
     end
+    if ~isempty(options.keep)
+        conn.require('parse_sources_keep');
+        capabilities{end+1} = 'parse_sources_keep';
+    end
     request = struct('documents', {sources});
     if options.strictConformance, request.strictConformance = true; end
     if ~isempty(options.baseModelHash), request.baseModelHash = options.baseModelHash; end
+    if ~isempty(options.keep), request.keep = options.keep; end
     answer = opensysml.call(conn, 'ParseSources', request, capabilities);
     opensysml.internal.checkError(answer, 'ParseSources');
     diagnostics = decodeDiagnostics(answer);
@@ -35,7 +44,7 @@ function model = parseSources(conn, documents, varargin)
     if options.raiseForErrors, model.raiseForErrors(); end
 end
 
-function [sources, names, hasLanguage] = sourceDocuments(documents, defaultLanguage)
+function [sources, names, hasLanguage, hasGraph] = sourceDocuments(documents, defaultLanguage)
     if isa(documents, 'opensysml.SourceDocument')
         documents = {documents};
     elseif ischar(documents) || isStringValue(documents)
@@ -48,6 +57,7 @@ function [sources, names, hasLanguage] = sourceDocuments(documents, defaultLangu
     sources = cell(1, numel(documents));
     names = cell(1, numel(documents));
     hasLanguage = false;
+    hasGraph = false;
     for i = 1:numel(documents)
         item = documents{i};
         if isa(item, 'opensysml.SourceDocument')
@@ -69,6 +79,7 @@ function [sources, names, hasLanguage] = sourceDocuments(documents, defaultLangu
         wire = struct();
         if ~isempty(source.path)
             wire.filePath = source.path;
+            if opensysml.internal.isGraphPath(source.path), hasGraph = true; end
         else
             wire.content = source.content;
             wire.name = source.name;
@@ -77,6 +88,7 @@ function [sources, names, hasLanguage] = sourceDocuments(documents, defaultLangu
             if ischar(language)
                 wire.language = language;
                 hasLanguage = true;
+                if opensysml.internal.isGraphLanguage(language), hasGraph = true; end
             end
         end
         sources{i} = wire;
@@ -85,7 +97,7 @@ end
 
 function options = parseOptions(varargin)
     options = struct('language', [], 'strictConformance', false, 'raiseForErrors', false, ...
-        'baseModelHash', '');
+        'baseModelHash', '', 'keep', []);
     strict = [];
     strictConformance = [];
     if mod(numel(varargin), 2) ~= 0
@@ -104,6 +116,8 @@ function options = parseOptions(varargin)
                 options.raiseForErrors = logicalOption(varargin{i+1}, 'raiseForErrors');
             case 'baseModelHash'
                 options.baseModelHash = textOption(varargin{i+1}, 'baseModelHash');
+            case 'keep'
+                options.keep = logicalOption(varargin{i+1}, 'keep');
             otherwise
                 opensysml.internal.raise('opensysml:argument', ...
                     sprintf('parseSources has no option ''%s''', key));
@@ -121,10 +135,7 @@ end
 function language = validateLanguage(language)
     if isempty(language), return; end
     if isStringValue(language) && isscalar(language), language = char(language); end
-    if ~ischar(language) || ~any(strcmp(language, {'sysml', 'kerml'}))
-        opensysml.internal.raise('opensysml:argument', ...
-            'language must be ''sysml'' or ''kerml''');
-    end
+    opensysml.internal.checkLanguage(language);
 end
 
 function value = textOption(raw, name)

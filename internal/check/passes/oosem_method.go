@@ -149,7 +149,7 @@ func newOOSEMAudit(ctx *Context) *oosemAudit {
 	found := false
 	for _, entry := range oosemKindDefinitions {
 		for _, fqn := range entry.fqns {
-			for _, def := range ctx.Index.LookupQualified(fqn) {
+			for _, def := range ctx.Index.LookupLibrary(fqn) {
 				if def != nil && ctx.Index.Library(def) {
 					a.definitions[entry.kind] = append(a.definitions[entry.kind], def)
 					found = true
@@ -257,9 +257,9 @@ func (a *oosemAudit) derivationEnds(sym *symbols.Symbol) (originals, derived []*
 		}
 		switch {
 		case a.annotatedWith(end, originalRequirementMetadataFQN):
-			originals = append(originals, a.referents(end, u)...)
+			originals = append(originals, endReferents(a.ctx, end, u)...)
 		case a.annotatedWith(end, derivedRequirementMetadataFQN):
-			derived = append(derived, a.referents(end, u)...)
+			derived = append(derived, endReferents(a.ctx, end, u)...)
 		}
 	}
 	return originals, derived, true
@@ -297,10 +297,10 @@ func (a *oosemAudit) allocationEnds(sym *symbols.Symbol, usage *ast.Usage) (sour
 		return nil, nil, false
 	}
 	if u, ok := ends[0].Decl.(*ast.Usage); ok {
-		source = a.referents(ends[0], u)
+		source = endReferents(a.ctx, ends[0], u)
 	}
 	if u, ok := ends[1].Decl.(*ast.Usage); ok {
-		destination = a.referents(ends[1], u)
+		destination = endReferents(a.ctx, ends[1], u)
 	}
 	return source, destination, true
 }
@@ -381,23 +381,6 @@ func isViewpoint(sym *symbols.Symbol) bool {
 		return d.Kind == ast.UsageViewpoint
 	}
 	return false
-}
-
-// referents resolves the features an end refers to or subsets.
-func (a *oosemAudit) referents(sym *symbols.Symbol, usage *ast.Usage) []*symbols.Symbol {
-	var out []*symbols.Symbol
-	for _, rel := range usage.Relationships {
-		if rel == nil || rel.Target == nil {
-			continue
-		}
-		if rel.Kind != ast.RelReferences && rel.Kind != ast.RelSubsets {
-			continue
-		}
-		if target, ok := a.ctx.Resolver().ResolveTarget(sym.OwnerScope, rel.Target); ok && target != nil {
-			out = append(out, target)
-		}
-	}
-	return out
 }
 
 func (a *oosemAudit) annotatedWith(sym *symbols.Symbol, fqn string) bool {

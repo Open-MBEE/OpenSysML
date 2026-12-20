@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"strings"
 
 	sedit "github.com/Open-MBEE/OpenSysML/internal/check/edit"
@@ -33,7 +35,7 @@ func (s *Session) ImportData(path string, opts ImportOptions) Verdict {
 func (s *Session) doImport(tail string) ([]string, bool, error) {
 	args := parseArgs(strings.TrimSpace(tail))
 	if len(args) == 0 {
-		return []string{importUsage}, false, nil
+		return s.usage(importUsage), false, nil
 	}
 	path := nameText(args[0])
 	var opts ImportOptions
@@ -245,11 +247,16 @@ func (s *Session) commitImport(edited map[int]string) error {
 	beforeErrors := s.errorCounts()
 	s.version++
 	for i, text := range edited {
-		s.snippets[i].src = text
-		if s.snippets[i].origin != "" {
-			s.snippets[i].gen = s.version
+		sn := &s.snippets[i]
+		sn.src = text
+		// A renamed, added or removed declaration changes what the snippet declares.
+		sn.names = declaredNames(parser.New(sourceForKind(parseDocName(sn.origin), []byte(text), sn.kind)).ParseFile())
+		if sn.origin != "" {
+			sn.gen = s.version
 		}
 	}
+	// A typed submission the edit emptied is gone.
+	s.snippets = slices.DeleteFunc(s.snippets, func(sn snippet) bool { return sn.origin == "" && sn.src == "" })
 	s.rebuildOver(nil)
 	s.idxVersion = 0
 	s.names = nil

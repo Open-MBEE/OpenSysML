@@ -8,7 +8,7 @@ description: Check, evaluate, execute and convert SysML v2 models with the OpenS
 `sysml` loads every file named on the command line as one model, runs what the flags ask, and exits.
 With no mode flag it opens the interactive REPL, so in a script always pass a flag. Flags may come
 before or after the files. Full reference: `docs/reference/cli.md` in the OpenSysML repository, or
-`sysml -help`.
+`sysml -help` (the short help; `sysml -help=all` for every flag).
 
 ## Always validate first
 
@@ -21,7 +21,8 @@ cat model.sysml | sysml -validate -    # `-` reads standard input
 A model with any error is never run or checked: every mode reports `did not analyse cleanly; no
 check was made` and exits 2. Read and fix the diagnostics (`file:line:col: error: ...`, with a caret
 under the location) before anything else. Add `-strict` when another SysML v2 tool must read the
-model: OpenSysML's own notations then become errors instead of warnings.
+model: OpenSysML's own notations then become errors instead of warnings, duplicate member names
+become errors, and a `:>>` redefinition naming no member of the declaring type is rejected.
 
 ## Exit status
 
@@ -47,6 +48,22 @@ Each result prints as the expression on a `✓` line followed by an indented `= 
 declarations state: a feature the model leaves open reads as `<undetermined>` (still exit 0), so
 compare values literally. Use qualified names (`Package::Def::feature`).
 
+## Evaluating every value
+
+```bash
+sysml -eval-all model.sysml                      # every attribute value the model states
+sysml -eval-all=MyModel::vehicle model.sysml     # one definition, usage or package
+```
+
+`-eval-all` needs no list of expressions: it reads every structure definition and every usage a
+package declares, and prints under each a `name = value` line per attribute that states a value,
+inherited ones and those of nested parts included. Each `name` is the expression `-e` reads the
+same value by. A formula is evaluated with the redefinitions of the context holding it, so a value
+an abstract definition leaves open prints `<undetermined>: <input> has no value in the model`
+there (exit 0) and its number under each definition or usage that binds the input. A value that
+cannot be evaluated — division by zero, incommensurable quantities, a cyclic dependency — prints
+`? name could not be evaluated` and the run exits 2. Use it as the CI gate over a model's formulas.
+
 ## Running behavior
 
 ```bash
@@ -68,7 +85,7 @@ From Python, `execute_action(..., inputs={...})` binds inputs directly.
 sysml -constraint MyModel::MassBudget model.sysml
 sysml -requirement MyModel::healthy model.sysml
 sysml -satisfy model.sysml                       # every `assert satisfy R by x;`
-sysml model.sysml -instantiate MyModel::car -validate=MyModel::car   # every assertion an object and its parts carry
+sysml model.sysml -validate=MyModel::car         # every assertion (`assert constraint` included) a usage's object and its parts carry
 ```
 
 A false verdict exits 1 and names the condition that evaluated to false. A verdict that could not be
@@ -101,6 +118,8 @@ Add `-json` to any check mode to get one JSON document on stdout: `status` (wors
 ```bash
 sysml model.sysml -convert sysml -o formatted.sysml     # canonical notation
 sysml model.sysml -convert ttl -o model.ttl             # RDF (experimental; a notice goes to stderr)
+sysml model.sysml -convert ttl -include-implied -o m.ttl # with the implied relationships as elements (also api-json, not -interchange); m.ttl.prov.ttl says which constraint requires each
+sysml m.ttl -convert sysml -refuse-unverified-implied   # refuse included implied relationships m.ttl.prov.ttl does not vouch for (default: analyze again and warn of differences)
 sysml model.sysml -render MyModel::structureView -render-form mermaid
 sysml -query 'oslc.where=sysml:name="wheel"' model.sysml
 ```

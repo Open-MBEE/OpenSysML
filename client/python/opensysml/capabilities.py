@@ -73,7 +73,7 @@ CAPABILITY_DOCUMENT_QUERY = "document_query"
 #: the field with ``UNIMPLEMENTED``.
 CAPABILITY_INLINE_DOCUMENT_QUERY = "inline_document_query"
 
-#: A query's answer as a ``QVTS::QueryResult`` view (``as_view``) and such a view
+#: A query's answer as a ``QVTSView::QueryResult`` view (``as_view``) and such a view
 #: rendered as a document (``form``); without it the service ignores both fields.
 CAPABILITY_QUERY_RESULT_VIEW = "query_result_view"
 
@@ -88,10 +88,23 @@ CAPABILITY_RENDER_VIEW = "render_view"
 #: ``RenderViewResponse.text``. Without it the service drops them unanswered.
 CAPABILITY_RENDER_VIEW_FORM = "render_view_form"
 
+#: ``RenderViewRequest.roles``: the actors and subjects cases have alike drawn
+#: as one node. Without it the service draws every role as its own node.
+CAPABILITY_RENDER_VIEW_ROLES = "render_view_roles"
+
+#: ``RenderNode.shape`` carries the notation outline of a rendered node, so a
+#: canvas draws case, requirement and actor glyphs without parsing a form.
+CAPABILITY_RENDER_NODE_SHAPE = "render_node_shape"
+
 #: The ``ExportGraphs`` RPC, which exports the lowered graph of an action or
 #: state machine as the canonical ``graphs:1`` JSON an external engine is sent.
 CAPABILITY_EXPORT_GRAPHS = "export_graphs"
 CAPABILITY_IMPORT_DATA = "import_data"
+#: The service imports an edited draw.io file of a view (``ImportDiagram``).
+CAPABILITY_IMPORT_DIAGRAM = "import_diagram"
+#: ``ImportDiagram`` honours ``structure``: the file authors the model, its drawn
+#: shapes and lines declared and the elements of its deleted cells deleted.
+CAPABILITY_IMPORT_DIAGRAM_STRUCTURE = "import_diagram_structure"
 CAPABILITY_COMPARE_RESULTS = "compare_results"
 
 #: The ``CheckBehavior`` RPC, which searches every schedule of a behavior for
@@ -140,10 +153,33 @@ CAPABILITY_SYMBOL_LOOKUP_KIND = "symbol_lookup_kind"
 #: to the type the symbol is read through, reversed through a conjugated port.
 CAPABILITY_SYMBOL_MEMBER_DIRECTION = "symbol_member_direction"
 
+#: Populated written facts on ``SymbolInfo``: short name, owner, metaclass, the
+#: individual, composite, reference and end flags, the declared value part, the
+#: owned comments, documentation and textual representations, and what an
+#: annotating element annotates. Without it they read empty.
+CAPABILITY_SYMBOL_WRITTEN_FACTS = "symbol_written_facts"
+
+#: ``GetSymbolRequest.properties`` and ``all_supertypes`` honoured: the named
+#: metamodel properties and the supertype closure are derived for the symbol.
+#: Without it the service answers the symbol with nothing derived.
+CAPABILITY_SYMBOL_DERIVED_READS = "symbol_derived_reads"
+
 #: The ``GetElementProperties`` RPC: the metamodel properties of one element by
 #: their specification names, as the model's API element form spells them.
 #: Without it the service refuses the call with ``UNIMPLEMENTED``.
 CAPABILITY_ELEMENT_PROPERTIES = "element_properties"
+
+#: ``GetElementPropertiesRequest.include_implied`` honoured: the model read with
+#: its implied relationships included (KerML 8.3.2.1 ``isImpliedIncluded``).
+CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied"
+
+#: An instance graph cut short reported as ``graph-*`` warnings. Without it a
+#: service says nothing of a cut, so ``Instance.complete`` is ``None``.
+CAPABILITY_GRAPH_CUTOFF_WARNINGS = "graph_cutoff_warnings"
+
+#: ``unit_system`` honoured on Evaluate, EvaluateCalc, ExecuteAction and
+#: RunAnalysis: every computed quantity reported in the unit system named.
+CAPABILITY_UNIT_SYSTEM = "unit_system"
 
 #: A valueless feature of a value type as ``Value.unset``, read as
 #: :data:`opensysml.UNSET`. Without it the empty object such a feature materializes
@@ -157,6 +193,9 @@ CAPABILITY_UNSET_VALUE = "unset_value"
 CAPABILITY_FEATURE_VALUES = "feature_values"
 # InstancePaths, and the reached_by of an instantiated Instance.
 CAPABILITY_INSTANCE_PATHS = "instance_paths"
+#: The ``GetInstance`` RPC, which answers the graph of an object the service
+#: already holds, by id or by path: how to read on from an ``InstanceRef``.
+CAPABILITY_INSTANCE_FETCH = "instance_fetch"
 
 #: The ``ApplyEdits`` RPC, which edits a loaded model's own source and hands back
 #: the edited notation. Without it the service refuses edits with
@@ -207,6 +246,10 @@ CAPABILITY_PARSE_SOURCES = "parse_sources"
 #: Declares the language of inline content passed to ``ParseFile`` and
 #: ``ParseSources``.
 CAPABILITY_INLINE_LANGUAGE = "inline_language"
+#: ``ParseFile`` and ``ParseSources`` read a model in a graph format: inline
+#: content whose language is ``"api-json"`` or ``"ttl"``, and a ``.ttl`` or
+#: ``.turtle`` path. The service reads the graph as the notation of its model.
+CAPABILITY_PARSE_GRAPH_FORMATS = "parse_graph_formats"
 #: ``ParseFileRequest.strict_conformance``, which asks whether the source is
 #: conforming SysML v2 rather than accepting the OpenSysML notation extensions.
 #: Without it the service refuses a request that sets the field.
@@ -363,9 +406,17 @@ CAPABILITY_CONVERT_LIBRARY_STUBS = "convert_library_stubs"
 #: Namespace's and Type's inherited and imported members; a service without it always writes them.
 CAPABILITY_CONVERT_INHERITED_MEMBERS = "convert_inherited_members"
 
+#: ``ConvertRequest.projection``: api-json written for only the elements named by
+#: qualified name, metaclass or annotation type.
+CAPABILITY_CONVERT_PROJECTION = "convert_projection"
+
 #: ``ParseSourcesRequest.base_model_hash`` and ``ParseSourcesResponse.affected``: the documents
 #: whose results may differ from the base model's, so a client re-reads only those after an edit.
 CAPABILITY_PARSE_SOURCES_AFFECTED = "parse_sources_affected"
+
+#: ``ParseSourcesRequest.keep``: a parse can be answered without keeping the model, so a
+#: transient result such as a derived union does not evict a model the caller holds.
+CAPABILITY_PARSE_SOURCES_KEEP = "parse_sources_keep"
 
 #: ``RenderDocumentResponse.file_name``: the file a rendered set writes the document to, which the
 #: other documents' links to it name.

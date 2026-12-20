@@ -62,7 +62,7 @@ const refineConnectionNote = "written as a connection between usages of its ends
 // usageKeyword is the keyword of a usage of a written definition a connection
 // may join, "" for an element that is no such definition.
 func (m *migration) usageKeyword(def *sysmlv1.Element) string {
-	if !m.written(def) {
+	if !m.written(def) || m.nestedAction(def) {
 		return ""
 	}
 	cat, _ := m.classify(def)
@@ -358,38 +358,42 @@ func (m *migration) pairConn(d, client, supplier *sysmlv1.Element) *defConn {
 // comment would be a note to the tools that draw the connection.
 func (m *migration) planConnections(rels []*sysmlv1.Element) {
 	for _, r := range rels {
-		var from, to *sysmlv1.Element
-		var verb string
 		switch r.Type {
 		case "Include":
-			from, to, verb = r.Parent, m.model.Ref(r, "addition"), "includes"
+			to := m.model.Ref(r, "addition")
 			if to != nil && m.written(to) {
 				if cat, _ := m.classify(to); cat != catUseCase {
 					continue
 				}
 			}
+			m.planConnection(r, r.Parent, to, "includes")
 		case "Extend":
-			from, to, verb = r.Parent, m.model.Ref(r, "extendedCase"), "extends"
+			m.planConnection(r, r.Parent, m.model.Ref(r, "extendedCase"), "extends")
 		default:
-			clients, suppliers := m.model.Refs(r, "client"), m.model.Refs(r, "supplier")
-			if len(clients) != 1 || len(suppliers) != 1 {
-				continue
+			// One connection per client–supplier pair, as the dependency is written.
+			for _, client := range m.model.Refs(r, "client") {
+				for _, supplier := range m.model.Refs(r, "supplier") {
+					m.planConnection(r, client, supplier, "refines")
+				}
 			}
-			from, to, verb = clients[0], suppliers[0], "refines"
 		}
-		if from == nil || to == nil || !m.written(from) || !m.written(to) {
-			continue
+	}
+}
+
+// planConnection plans the connection relationship r is drawn as between from and to.
+func (m *migration) planConnection(r, from, to *sysmlv1.Element, verb string) {
+	if from == nil || to == nil || !m.written(from) || !m.written(to) {
+		return
+	}
+	c := m.kindConnection(r, m.nameOf(r), from, to, verb)
+	if c == nil {
+		return
+	}
+	if detail := m.extensionDetail(r); detail != "" {
+		if c.doc == "" {
+			c.doc = "extends"
 		}
-		c := m.kindConnection(r, m.nameOf(r), from, to, verb)
-		if c == nil {
-			continue
-		}
-		if detail := m.extensionDetail(r); detail != "" {
-			if c.doc == "" {
-				c.doc = "extends"
-			}
-			c.doc += " " + detail
-		}
+		c.doc += " " + detail
 	}
 }
 

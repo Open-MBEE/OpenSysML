@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 )
 
@@ -41,22 +42,28 @@ func TestRuntimeRobustnessSequencedAssertion(t *testing.T) {
 			t.Fatalf("error = %v, want the negated assertion high violated", err)
 		}
 	})
-	t.Run("unsequenced_assertion_is_not_a_step", func(t *testing.T) {
-		outputs, err := executeActionSource(t, "check", `package test {
+	t.Run("unsequenced_assertion_holds_at_every_state", func(t *testing.T) {
+		const model = `package test {
 			private import ScalarValues::*;
 			action check {
 				attribute level : Integer = 0;
-				assert constraint never { level == 3 }
+				assert constraint low { level < %d }
 				action raise { assign level := 1; }
 				first start then raise;
 				first raise then done;
 			}
-		}`)
+		}`
+		outputs, err := executeActionSource(t, "check", fmt.Sprintf(model, 2))
 		if err != nil {
-			t.Fatalf("error = %v, want an assertion no succession orders left unchecked", err)
+			t.Fatalf("error = %v, want an assertion true at every state to pass", err)
 		}
 		if v := outputs["level"]; v.Kind != ValConst || v.Const.Int != 1 {
 			t.Fatalf("level = %v, want 1", v)
+		}
+		_, err = executeActionSource(t, "check", fmt.Sprintf(model, 1))
+		var violation *ViolationError
+		if !errors.As(err, &violation) || violation.Element != "low" {
+			t.Fatalf("error = %v, want the assertion low violated once raise has run", err)
 		}
 	})
 	t.Run("unresolved_name_in_condition", func(t *testing.T) {

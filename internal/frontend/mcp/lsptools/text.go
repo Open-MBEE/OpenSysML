@@ -65,14 +65,6 @@ func toProtocol(content []byte, p toolkit.Position) (protocol.Position, error) {
 	return p.ToProtocol(line), nil
 }
 
-// fullRange is the protocol range covering all of content, for a change that
-// replaces the whole text.
-func fullRange(content []byte) protocol.Range {
-	ls := lines(content)
-	last := ls[len(ls)-1]
-	return protocol.Range{End: toolkit.Position{Line: len(ls), Column: utf8.RuneCountInString(last) + 1}.ToProtocol(last)}
-}
-
 // fromProtocol converts a protocol position into the 1-based position tools
 // report, over the content the position addresses.
 func fromProtocol(content []byte, pos protocol.Position) toolkit.Position {

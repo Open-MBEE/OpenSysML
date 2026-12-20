@@ -27,6 +27,8 @@ func DefaultRegistry() *Registry {
 	reg.Register(behavior.ActionEndpointPass{})
 	reg.Register(UndeclaredSignalPass{})
 	reg.Register(DeferredKeeperPass{})
+	reg.Register(ModelHygienePass{})
+	reg.Register(UnusedDefinitionPass{})
 	reg.Register(TypeCheckPass{})
 	reg.Register(TransitionGuardPass{})
 	reg.Register(TriggerArgumentPass{})
@@ -35,6 +37,7 @@ func DefaultRegistry() *Registry {
 	reg.Register(RedefinitionDirectionPass{})
 	reg.Register(ElementFilterPass{})
 	reg.Register(ConstraintPass{})
+	reg.Register(StrictRedefinitionPass{})
 	reg.Register(VariantOwnerPass{})
 	reg.Register(VariantKindPass{})
 	reg.Register(document.QueryPass{})
@@ -83,6 +86,9 @@ func DefaultRegistry() *Registry {
 	reg.Register(OOSEMMethodPass{})
 	reg.Register(MOSAPass{})
 	reg.Register(NPR7123Pass{})
+	reg.Register(NASASTD7009Pass{})
+	reg.Register(HDBK1009Pass{})
+	reg.Register(NPR7150Pass{})
 	reg.Register(NestedRedefinitionPass{})
 	return reg
 }
@@ -103,21 +109,34 @@ func AnalyzeWithKind(name string, kind source.Kind, root *ast.RootNamespace,
 }
 
 // dropEscalatedWarnings removes a parser warning a pass reports again as an
-// error of the same code at the same span, so a finding is reported once.
-func dropEscalatedWarnings(diags []diag.Diagnostic) []diag.Diagnostic {
+// error of the same code over the same span, so a finding is reported once.
+// Only the parser's own warnings are dropped: another pass's warning that shares
+// the code and place is a finding of its own.
+func dropEscalatedWarnings(diags, parseDiags []diag.Diagnostic) []diag.Diagnostic {
 	type finding struct {
-		code   string
-		offset int
+		code string
+		span source.Span
+	}
+	type warning struct {
+		finding
+		source, message string
+	}
+	parsed := map[warning]bool{}
+	for _, d := range parseDiags {
+		if d.Severity == diag.SeverityWarning {
+			parsed[warning{finding{d.Code, d.Span}, d.Source, d.Message}] = true
+		}
 	}
 	escalated := map[finding]bool{}
 	for _, d := range diags {
 		if d.Severity == diag.SeverityError {
-			escalated[finding{d.Code, d.Span.Offset}] = true
+			escalated[finding{d.Code, d.Span}] = true
 		}
 	}
 	out := make([]diag.Diagnostic, 0, len(diags))
 	for _, d := range diags {
-		if d.Severity == diag.SeverityWarning && escalated[finding{d.Code, d.Span.Offset}] {
+		at := finding{d.Code, d.Span}
+		if d.Severity == diag.SeverityWarning && escalated[at] && parsed[warning{at, d.Source, d.Message}] {
 			continue
 		}
 		out = append(out, d)
@@ -129,6 +148,15 @@ func dropEscalatedWarnings(diags []diag.Diagnostic) []diag.Diagnostic {
 func AnalyzeWithOptions(name string, kind source.Kind, root *ast.RootNamespace,
 	parseDiags []diag.Diagnostic, idx *symbols.Index, opts Options) []diag.Diagnostic {
 	return analyze(NewContextWithOptions(name, kind, idx, parseDiags, opts), root)
+}
+
+// AnalyzeWithSource is AnalyzeWithOptions reading the documents' notation through
+// text, which a document's prose body and a fix reconstructing text are read from.
+func AnalyzeWithSource(name string, kind source.Kind, root *ast.RootNamespace,
+	parseDiags []diag.Diagnostic, idx *symbols.Index, opts Options, text source.Lookup) []diag.Diagnostic {
+	ctx := NewContextWithOptions(name, kind, idx, parseDiags, opts)
+	ctx.Source = text
+	return analyze(ctx, root)
 }
 
 // PrepareBatch links what resolving every workspace document would write into
@@ -158,11 +186,12 @@ func PrepareBatch(idx *symbols.Index, batch *Batch) {
 // document carries, so a workspace can tell when the record no longer follows
 // from the documents around it. Otherwise the reads are nil.
 func AnalyzeInBatch(name string, kind source.Kind, root *ast.RootNamespace,
-	parseDiags []diag.Diagnostic, idx *symbols.Index, opts Options, batch *Batch) ([]diag.Diagnostic, *resolve.Reads) {
+	parseDiags []diag.Diagnostic, idx *symbols.Index, opts Options, batch *Batch) (diags []diag.Diagnostic, reads *resolve.Reads, trees bool) {
 	if !batch.Record {
 		ctx := NewContextWithOptions(name, kind, idx, parseDiags, opts)
 		ctx.InBatch(batch)
-		return analyze(ctx, root), nil
+		diags = analyze(ctx, root)
+		return diags, nil, ctx.TreesRequired()
 	}
 	resolver := resolve.NewRecording(idx)
 	model := NewTypedModel(resolver)
@@ -171,26 +200,24 @@ func AnalyzeInBatch(name string, kind source.Kind, root *ast.RootNamespace,
 	ctx := NewContextWithOptions(name, kind, resolver.Index(), parseDiags, opts)
 	Shared{Resolver: resolver, Model: model, Gathers: batch.Gathers}.Share(ctx)
 	ctx.InBatch(batch)
-	var diags []diag.Diagnostic
 	resolver.InDocument(name, func() { diags = analyze(ctx, root) })
-	reads, _ := resolver.ReadsOf(name)
-	return diags, &reads
+	read, _ := resolver.ReadsOf(name)
+	return diags, &read, ctx.TreesRequired()
 }
 
 // AnalyzeShared validates a document over a resolver and model kept across
 // analyses: what the run memoizes is owned by the document (see
 // Resolver.InDocument), to be dropped when it or what it read changes.
 func AnalyzeShared(name string, kind source.Kind, root *ast.RootNamespace,
-	parseDiags []diag.Diagnostic, opts Options, shared Shared) []diag.Diagnostic {
+	parseDiags []diag.Diagnostic, opts Options, shared Shared) (diags []diag.Diagnostic, trees bool) {
 	ctx := NewContextWithOptions(name, kind, shared.Resolver.Index(), parseDiags, opts)
 	shared.Share(ctx)
-	var diags []diag.Diagnostic
 	shared.Resolver.InDocument(name, func() { diags = analyze(ctx, root) })
-	return diags
+	return diags, ctx.TreesRequired()
 }
 
 func analyze(ctx *Context, root *ast.RootNamespace) []diag.Diagnostic {
-	diags := dropEscalatedWarnings(DefaultRegistry().Run(ctx, ctx.Name, root))
+	diags := dropEscalatedWarnings(DefaultRegistry().Run(ctx, ctx.Name, root), ctx.ParseDiagnostics)
 	sort.SliceStable(diags, func(i, j int) bool {
 		a, b := diags[i], diags[j]
 		if a.Span.Offset != b.Span.Offset {

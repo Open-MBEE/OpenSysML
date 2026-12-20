@@ -19,10 +19,10 @@ the pilot's, or the suite's. It is never evidence of SysML v2 conformance.
 | | |
 |---|---|
 | Repository | <https://github.com/hideo67/sysmlv2-tests> |
-| Commit | `99eae49af071a79c81bf4262eb0c73d014fbb983`, the head of its default branch on 2026-11-11; the suite publishes no tags |
+| Commit | `a747a001406e55274c3333439323f2f0cabcc240`, the suite's release `v1.7.2` and the head of its default branch on 2026-12-13 |
 | Pin | `scripts/hideo-suite-pin.sh` (`HIDEO_SUITE_REPO`, `HIDEO_SUITE_COMMIT`) |
 | Download | `./scripts/download-hideo-suite.sh`, into the git-ignored `build/hideo-suite/`, idempotently; a checkout that is not the pinned commit, or that holds no case file, is refused, and the ratchet refuses to run a checkout whose commit or tracked files are not the pinned ones |
-| Contents | 23 matrices (`A01` … `F10`) under `test-suite/data/matrices/`, the cases generated from them under `test-suite/data/cases/` (1,813 at this pin), and the models they read under `test-suite/data/` |
+| Contents | 24 matrices (`A01` … `F10`) under `test-suite/data/matrices/`, the cases generated from them under `test-suite/data/cases/` (2,143 at this pin), and the models they read under `test-suite/data/` |
 
 The suite is not vendored. It is its author's and states no licence, so nothing of it is
 committed here: only this implementation's outcome per case id.
@@ -55,6 +55,7 @@ is brought in line.
 ./scripts/download-hideo-suite.sh             # once; needs git
 go run -C tools ./cmd/hideo-suite             # run and print the movement, exit 0
 go run -C tools ./cmd/hideo-suite -check      # the same, failing on any movement
+go run -C tools ./cmd/hideo-suite -pin-current  # run nothing; fail when the suite's head measures more than the pin
 ```
 
 It needs Go, Python 3.12 and [uv](https://docs.astral.sh/uv/) on `PATH`. Each run builds
@@ -116,6 +117,12 @@ says what the reader got and what the pilot answered.
   the pin script's comment, re-download, and re-record with `-update`; a baseline measured at
   another commit is refused by `-check`, and `go test -C tools ./referee/hideo` fails until the
   baseline and this record name the pinned commit.
+- **The pin is behind.** The daily run ends with `hideo-suite -pin-current`, which fetches the
+  head of the suite's default branch and fails when it differs from the pin in what an outcome
+  depends on: the cases and models under `test-suite/data/`, the two readers that are run, or
+  `run-all.sh`. A head that moved only the suite's snapshots and discussion leaves the pin
+  current. Move the pin as above; until then the baseline holds no outcome for the cases the
+  suite has added, and the readers here leave unread what the suite's own have learned to read.
 
 ```bash
 go run -C tools ./cmd/hideo-suite -update     # re-record the baseline and the table below
@@ -133,34 +140,75 @@ named when there is one. The matrices themselves are described in the suite's
 <!-- hideo-suite:begin counts -->
 | Matrix | Cases | `opensysml-py-props` | `opensysml-go-props` | `opensysml-py` | `opensysml-go` |
 |---|---:|---:|---:|---:|---:|
-| A01 | 117 | 117 / 0 / 0 | 117 / 0 / 0 | 87 / 0 / 30 | 87 / 0 / 30 |
-| A02 | 50 | 40 / 0 / 10 | 40 / 0 / 10 | 30 / 10 / 10 | 30 / 10 / 10 |
-| A03 | 128 | 128 / 0 / 0 | 128 / 0 / 0 | 96 / 0 / 32 | 96 / 0 / 32 |
-| A10 | 36 | 36 / 0 / 0 | 36 / 0 / 0 | 20 / 0 / 16 | 18 / 2 / 16 |
-| A20 | 100 | 100 / 0 / 0 | 100 / 0 / 0 | 80 / 0 / 20 | 80 / 0 / 20 |
-| A30 | 44 | 44 / 0 / 0 | 44 / 0 / 0 | 44 / 0 / 0 | 34 / 10 / 0 |
+| A01 | 117 | 117 / 0 / 0 | 117 / 0 / 0 | 117 / 0 / 0 | 117 / 0 / 0 |
+| A02 | 50 | 40 / 0 / 10 | 40 / 0 / 10 | 50 / 0 / 0 | 50 / 0 / 0 |
+| A03 | 128 | 128 / 0 / 0 | 128 / 0 / 0 | 128 / 0 / 0 | 128 / 0 / 0 |
+| A10 | 36 | 36 / 0 / 0 | 36 / 0 / 0 | 36 / 0 / 0 | 36 / 0 / 0 |
+| A20 | 100 | 100 / 0 / 0 | 100 / 0 / 0 | 100 / 0 / 0 | 100 / 0 / 0 |
+| A30 | 44 | 44 / 0 / 0 | 44 / 0 / 0 | 44 / 0 / 0 | 44 / 0 / 0 |
 | A40 | 45 | 45 / 0 / 0 | 45 / 0 / 0 | 45 / 0 / 0 | 45 / 0 / 0 |
-| A50 | 54 | 54 / 0 / 0 | 54 / 0 / 0 | 36 / 0 / 18 | 24 / 12 / 18 |
+| A50 | 54 | 54 / 0 / 0 | 54 / 0 / 0 | 54 / 0 / 0 | 54 / 0 / 0 |
 | A60 | 32 | 32 / 0 / 0 | 32 / 0 / 0 | 32 / 0 / 0 | 32 / 0 / 0 |
-| B10 | 98 | 98 / 0 / 0 | 98 / 0 / 0 | 36 / 0 / 62 | 36 / 0 / 62 |
-| B11 | 90 | 90 / 0 / 0 | 90 / 0 / 0 | 36 / 0 / 54 | 24 / 12 / 54 |
-| B12 | 108 | 108 / 0 / 0 | 108 / 0 / 0 | 54 / 0 / 54 | 54 / 0 / 54 |
-| B13 | 165 | 150 / 15 / 0 | 150 / 15 / 0 | 6 / 60 / 99 | 6 / 60 / 99 |
-| B20 | 75 | 75 / 0 / 0 | 75 / 0 / 0 | 15 / 15 / 45 | 15 / 15 / 45 |
-| C01 | 114 | 114 / 0 / 0 | 114 / 0 / 0 | 76 / 0 / 38 | 76 / 0 / 38 |
-| C10 | 116 | 96 / 0 / 20 | 96 / 0 / 20 | 36 / 0 / 80 | 36 / 0 / 80 |
-| C20 | 120 | 117 / 0 / 3 | 117 / 0 / 3 | 24 / 0 / 96 | 24 / 0 / 96 |
-| C21 | 72 | 72 / 0 / 0 | 72 / 0 / 0 | 0 / 0 / 72 | 0 / 0 / 72 |
-| C30 | 78 | 78 / 0 / 0 | 78 / 0 / 0 | 6 / 0 / 72 | 6 / 0 / 72 |
-| D10 | 45 | 45 / 0 / 0 | 45 / 0 / 0 | 20 / 10 / 15 | 20 / 10 / 15 |
-| D20 | 48 | 48 / 0 / 0 | 48 / 0 / 0 | 0 / 0 / 48 | 0 / 0 / 48 |
+| B10 | 98 | 98 / 0 / 0 | 98 / 0 / 0 | 98 / 0 / 0 | 98 / 0 / 0 |
+| B11 | 90 | 90 / 0 / 0 | 90 / 0 / 0 | 90 / 0 / 0 | 90 / 0 / 0 |
+| B12 | 108 | 108 / 0 / 0 | 108 / 0 / 0 | 108 / 0 / 0 | 108 / 0 / 0 |
+| B13 | 165 | 165 / 0 / 0 | 165 / 0 / 0 | 165 / 0 / 0 | 165 / 0 / 0 |
+| B20 | 105 | 102 / 0 / 3 | 102 / 0 / 3 | 102 / 0 / 3 | 102 / 0 / 3 |
+| C01 | 114 | 114 / 0 / 0 | 114 / 0 / 0 | 114 / 0 / 0 | 114 / 0 / 0 |
+| C10 | 116 | 96 / 0 / 20 | 96 / 0 / 20 | 96 / 0 / 20 | 96 / 0 / 20 |
+| C20 | 168 | 168 / 0 / 0 | 168 / 0 / 0 | 168 / 0 / 0 | 168 / 0 / 0 |
+| C21 | 252 | 252 / 0 / 0 | 252 / 0 / 0 | 252 / 0 / 0 | 252 / 0 / 0 |
+| C30 | 108 | 108 / 0 / 0 | 108 / 0 / 0 | 108 / 0 / 0 | 108 / 0 / 0 |
+| C31 | 42 | 42 / 0 / 0 | 42 / 0 / 0 | 42 / 0 / 0 | 42 / 0 / 0 |
+| D10 | 45 | 45 / 0 / 0 | 45 / 0 / 0 | 45 / 0 / 0 | 45 / 0 / 0 |
+| D20 | 48 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 |
 | E10 | 48 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 | 48 / 0 / 0 |
 | F10 | 30 | 30 / 0 / 0 | 30 / 0 / 0 | 30 / 0 / 0 | 30 / 0 / 0 |
-| **All** | 1813 | 1765 / 15 / 33 | 1765 / 15 / 33 | 857 / 95 / 861 | 821 / 131 / 861 |
+| **All** | 2143 | 2110 / 0 / 33 | 2110 / 0 / 33 | 2120 / 0 / 23 | 2120 / 0 / 23 |
 <!-- hideo-suite:end counts -->
 
-The two element-properties readers agree on every case. The two Symbol readers differ on 14:
-12 cases of `A10` and `A50` pass from Python and fail from Go, whose reader reports an unnamed
-member as not listed, and 2 cases of `A60` fail from Python and pass from Go. The Symbol API
-covers fewer of the suite's reads than the element-properties API does, which is what its
-`unsupported` column counts.
+The two element-properties readers agree on every case, and so do the two Symbol readers. Since
+the suite's `v1.7.2` the Symbol readers read what a declaration writes and every derived property
+through `GetSymbol` (`symbol_written_facts`, `symbol_derived_reads`), so the two APIs are read
+over the same cases.
+
+The `unsupported` cases, by the reader's note:
+
+| Cases | Count | Readers | Note |
+|---|---:|---|---|
+| `A02-011` to `A02-020` | 10 | element properties | the closure of supertypes is the KerML operation `Type::allSupertypes()`, which `GetElementProperties` does not serve; the Symbol readers read `all_supertypes` |
+| `B20-088` to `B20-090` | 3 | all four | `Connector::relatedFeature` is not derived for a flow written without ends |
+| `C10-061` to `C10-080` | 20 | all four | no property holds an expression's source text |
+
+No case fails. At the move to `v1.7.2` the Symbol readers failed `B20-091` to `B20-102`, where a
+flow's Symbol listed its two ends but not its `payload`
+([#3042](https://github.com/Open-MBEE/OpenSysML/issues/3042)), and all four failed `B20-103` to
+`B20-105`, a message's owned features; both were fixed before the baseline was recorded.
+
+## What the ratchet does not read
+
+A count here moves only when a case of the suite reads the answer, so three kinds of defect pass
+it unseen. Each has a guard of its own:
+
+| Unread | How it was missed | Guard |
+|---|---|---|
+| Cases the suite added after the pin | The pin of 2026-12-02 predated the `ownedFeatureNames` cases `B20-091` to `B20-105` and the readers of `v1.7.2`; at that pin the Symbol readers reported 1,146 of 2,128 cases `unsupported`, the owner and every derived property among them, so #3042 had no case to fail | `hideo-suite -pin-current` in the daily run, above |
+| Properties no case names | No matrix reads `owner` of a relationship. [#2929](https://github.com/Open-MBEE/OpenSysML/issues/2929) was found by the suite's value census (`census_values.py`), which compares every element's every value with the pilot's and is not run here: it needs a pilot checkout and Java | `TestOwnershipDerivationsHoldOnEveryElement` in `internal/frontend/grpc`, below |
+| Two surfaces that agree with each other | `TestSymbolWrittenFactsAgreeWithElementProperties` walks `child_ids` and compares the Symbol with the element properties, so an owned feature `child_ids` omits is never reached, and an `owner` both surfaces derive from one function agrees while wrong | the same test, which walks `ownedRelationship` and checks each answer against the specification's derivation rather than against the other surface |
+
+`TestOwnershipDerivationsHoldOnEveryElement` reads a model through `GetElementProperties`,
+reaching every element by `ownedRelationship` and `ownedRelatedElement` with and without the
+implied relationships, and holds each to the KerML derivations that relate the ownership
+properties to one another, whatever its metaclass:
+
+- `owner = owningRelationship.owningRelatedElement` (8.3.2.1.2, `deriveElementOwner`);
+- `ownedElement = ownedRelationship.ownedRelatedElement` (`deriveElementOwnedElement`), and each
+  owned element answers the element as its `owner`;
+- an owned relationship answers the element as its `owningRelatedElement`, and each of its owned
+  related elements answers it as its `owningRelationship`;
+- each stated `ownedMember` has a Symbol, is among the `child_ids` of its namespace's Symbol, and
+  is the element its own qualified name looks up.
+
+An invariant the tree does not yet hold is listed in the test's `knownOwnershipGaps` with the
+issue that tracks it: the relationship `owner` of #2929. The list is exact: a violation it does not name fails, and so does an entry
+nothing violates any more, so the fix removes its entry and the invariant holds from then on.

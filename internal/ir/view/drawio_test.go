@@ -104,7 +104,8 @@ func parseDrawio(t *testing.T, doc string) []drawioCell {
 			switch tok.Name.Local {
 			case "object":
 				objects = append(objects, attrs)
-				if attrs["view"] == "" || attrs["kind"] == "" {
+				// The root's object is the page's own data, not an element's cell.
+				if attrs["id"] != "0" && (attrs["view"] == "" || attrs["kind"] == "") {
 					t.Errorf("object %s lacks a view or kind attribute", attrs["id"])
 				}
 			case "mxCell":

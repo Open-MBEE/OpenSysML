@@ -1,0 +1,25 @@
+# UseCasePkg::caseView — tree rendering (view def GeneralView)
+classes: {
+  definition: { style: { fill: white; stroke: "#181818"; stroke-width: 1; font-color: black; font-size: 14 } }
+  usage: { style: { fill: white; stroke: "#181818"; stroke-width: 1; font-color: black; font-size: 14; border-radius: 8 } }
+  reference: { source-arrowhead: { shape: diamond; style: { filled: false } }; style: { stroke: "#181818"; font-size: 13; font-color: black; stroke-width: 1 } }
+}
+n0: "«use case def»\nUseCase1" { class: definition }
+n1: "«subject»\nmyMachine" { class: usage }
+n2: "«actor»\nactor1" { class: usage }
+n3: "«actor»\nactor4" { class: usage }
+n4: "«use case def»\nUseCase2" { class: definition }
+n6: "«actor»\nactor3" { class: usage }
+n7: "«use case def»\nUseCase3" { class: definition }
+n10: "«subject»\nRequirement3::myMachine" { class: usage }
+n11: "«actor»\nRequirement3::actor1" { class: usage }
+n0 <- n1: { class: reference }
+n0 <- n2: { class: reference }
+n0 <- n3: { class: reference }
+n4 <- n1: { class: reference }
+n4 <- n6: { class: reference }
+n7 <- n1: { class: reference }
+n7 <- n3: { class: reference }
+frame_name: "«view» UseCasePkg::caseView : CaseView" { shape: text; near: top-left }
+frame_tr: "expose DataPkg**" { shape: text; near: top-right }
+frame_bl: "filter not @SysML::Package\nfilter not @SysML::AttributeUsage\nfilter not @SysML::AttributeDefinition\nfilter not @SysML::PartDefinition\nfilter not @SysML::VerificationCaseDefinition\nfilter not @SysML::RequirementDefinition" { shape: text; near: bottom-left }

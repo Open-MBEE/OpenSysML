@@ -593,7 +593,7 @@ func TestStructureOwnerRequiresOwningRelationship(t *testing.T) {
 	}
 }
 
-func TestStructureRelationshipOwnerUsesOwningRelatedElement(t *testing.T) {
+func TestStructureRelationshipWithoutOwningRelationshipHasNoOwner(t *testing.T) {
 	evaluator, _ := newTestEvaluator(t, "owner-relationship.sysml", "package P {}")
 	namespace := Element{Aspect: "namespace"}
 	relationship := Element{Aspect: "relationship"}
@@ -607,8 +607,12 @@ func TestStructureRelationshipOwnerUsesOwningRelatedElement(t *testing.T) {
 	}
 
 	owner := testProperty(t, evaluator, relationship, "Element", "owner")
-	if owner.Kind != ElementValue || owner.Element.Key() != namespace.Key() {
-		t.Fatalf("Element::owner = %#v, want relationship owningRelatedElement", owner)
+	if owner.Kind != NullValue {
+		t.Fatalf("Element::owner = %#v, want null: owningRelatedElement is not an owningRelationship", owner)
+	}
+	related, present, known := evaluator.options.Structure.OwningRelatedElement(relationship)
+	if !known || !present || related.Key() != namespace.Key() {
+		t.Fatalf("owningRelatedElement = %#v (present %t, known %t), want the namespace", related, present, known)
 	}
 }
 

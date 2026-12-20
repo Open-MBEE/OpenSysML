@@ -7,7 +7,7 @@ run that would never finish into a reported error instead of a hang.
 |----------|---------|---------|
 | `OPENSYSML_LIBRARY_PATH` | unset (use the bundled standard library) | Directory to load the SysML/KerML standard library from instead of the embedded copy; a project interchange archive (`.kpar`), or a directory of them as the OMG publishes the library, serves as well |
 | `OPENSYSML_LIBRARY_ROOTS` | unset (the project's own well-known library directories) | Directories, separated as `PATH` is, to look for installed projects under when a loaded file belongs to a project (a directory holding `.project.json`), besides the project's own `.sysand/lib`; what `-library-root` adds for one run of `sysml` or `sysml-lsp`. An installed project may be a directory or a `.kpar` archive. See the [guide](../guide/03-command-line.md#working-inside-a-package-manager-project) |
-| `OPENSYSML_MAX_STEPS` | `10000000` | Evaluation step budget: the number of expression evaluations one run may spend before it is reported as a runaway |
+| `OPENSYSML_MAX_STEPS` | `650000` | Evaluation step budget: the number of expression evaluations one run may spend before it is reported as a runaway |
 | `OPENSYSML_MAX_ACTION_STEPS` | `1000000` | Token-flow steps one action run may perform |
 | `OPENSYSML_MAX_EVENTS` | `1000000` | Events one state machine run may dispatch, and the events one `%advance` drains |
 | `OPENSYSML_MAX_DO_STEPS` | `5000000` | Do actions one state machine run may perform, and the ones one `%advance` drains |
@@ -17,8 +17,10 @@ run that would never finish into a reported error instead of a hang.
 | `OPENSYSML_MAX_INTEGER_BITS` | `1048576` | Bits the magnitude of one Integer a run computes may take (about 315,000 decimal digits). Integers are otherwise unbounded; a result past it, such as a large power, is refused before it is computed. At least 64, so every machine-word Integer fits |
 | `OPENSYSML_JOBS` | one per CPU, fewer where the memory available leaves less than 512 MiB per worker | Runs of one check that may go concurrently (`-jobs`, `%jobs`; the gRPC service reads it at startup), each on a worker of its own over the shared model, and how many files of one load are parsed and validated at once. Bounds how many runs go at once, not the work or memory of any one of them: a fleet of `n` workers may hold `n` times `OPENSYSML_MAX_ELEMENTS`. The result of a check does not depend on it |
 | `OPENSYSML_RECORD_CACHE` | unset (on) | Set to `0`, `false`, `off` or `no` to hold every file loaded and read or write no interface record — what `-no-record-cache` does for one run of `sysml`, `sysml-lsp`, `sysml-mcp` or `sysml-grpc`, where it also has the service analyze every model it parses, reading and writing no model record ([How long a hash is valid](wire-contract.md#how-long-a-hash-is-valid)). On, a file whose bytes match a record in the cache (the `sysml-ls/libs` directory under `XDG_CACHE_HOME` or the user cache directory, shared with the standard library's) is held as that record until a body of it is asked for, and a file just analyzed writes its record; see [Interface records](../internals/interface-records.md) |
+| `OPENSYSML_REFERENCE_REMOTE` | unset (off) | Set to `1` or `true` to let the `reference_lookup` and `reference_search` tools of `sysml-mcp`, and `-reference-lookup` and `-reference-search` of `sysml` with `-reference-release`, answer about a SysML v2 / KerML release other than the bundled one: the release named is downloaded by its tag from the pilot implementation repository on GitHub (`codeload.github.com`) and cached under the user cache directory (`sysml-ls/reference/<tag>`). Unset, only the bundled release is answered and the tools use no network; see [the runtime tools](sysml-mcp.md#runtime) and [the language reference](cli.md#the-language-reference). |
 | `OPENSYSML_CALC_COMPILE` | unset (on) | Set to `0`, `false`, `off` or `no` to run every `calc` on the reference evaluator, instead of compiling a pure scalar body to a closure fast path on its first invocation; results, errors and step counts are the same either way, so this is a bisecting aid |
 | `OPENSYSML_SMT` | unset (look for `z3`, then `cvc5`, on `PATH`) | Executable the `smt` and `solve` engines (`-engine smt`, `%engine smt`) and `%check`, `%explain`, `%solve`, `%configure` and `%optimize` drive as their SMT solver, speaking SMT-LIB2 on standard input (experimental); `%optimize` needs `z3` in particular, as `(minimize …)`/`(maximize …)` is a z3 extension cvc5 does not implement |
+| `OPENSYSML_SMT_DIALECT` | unset (the executable's name: one containing `z3` or `cvc5` is started as that solver, any other with no arguments) | How the solver is started to read SMT-LIB2 from standard input: `z3` (`-smt2 -in`), `cvc5` (`--lang=smt2 --incremental`) or `stdin` (no arguments). Set it for a wrapper or a renamed binary whose name does not say which solver it is; any other value is refused, not guessed at |
 | `OPENSYSML_SMT_TIMEOUT` | `10s` | How long one solver query may take, as a Go duration (`5s`, `500ms`), after which the verdict is `unknown`; a check's `-check-timeout` (`%check-bounds timeout=`) takes its place for the `smt` engine's queries |
 | `OPENSYSML_SMT_CORE_BUDGET` | `30s` | How long `%explain` may spend reducing an unsat core to a minimal one, as a Go duration; past it the solver's own core is reported, said not to be necessarily minimal |
 | `OPENSYSML_SMT_MAX_CONFIGURATIONS` | `32` | How many variant selections `%configure … all` may report before saying the enumeration was cut short at the bound |
@@ -30,15 +32,16 @@ run that would never finish into a reported error instead of a hang.
 | `OPENSYSML_TOOL_KEEP` | unset | `1` keeps the per-invocation directory a tool's `{inputFile}` and `{outputDir}` name, for inspection; otherwise it is removed once the reply is read |
 | `OPENSYSML_FMI_RUNNER` | unset (no FMI execution) | Executable the `tool:fmi` engine runs for a `ToolExecution`-annotated performance naming `toolName = "fmi"`: the FMI runner that reads one request object on standard input and writes one reply object on standard output for each FMU evaluation; unset, an `fmi` performance refuses with a message naming the variable. See [FMI models (FMUs)](fmi.md) |
 | `OPENSYSML_GRPC_INDEX_POOL` | `4` | Whether `sysml-grpc` builds the one shared standard library index ahead of the requests needing it; any positive value prewarms, `0` builds it on the first request instead |
+| `OPENSYSML_GRPC_CACHE_SIZE` | `100` | The most parsed models `sysml-grpc` keeps cached when `-cache-size` is not given, the least recently used leaving first; a call naming a model that has left raises `NOT_FOUND`. A private service a client starts inherits it, which is how a process that does not write that command line bounds the cache. Anything but a whole number is refused at startup, and so is one below 1 |
 | `OPENSYSML_GRPC_MAX_HELD_OBJECTS` | `10000` | The most objects `sysml-grpc` keeps for one cached model, nested objects counted: `Instantiate` creates them and document queries bind and enumerate them for as long as the model stays cached. An `Instantiate`, query or render whose objects would pass the bound fails whole with `RESOURCE_EXHAUSTED`, leaving none of them, until the model leaves the cache, which releases them together; nothing is evicted behind an id a client holds. Read at startup |
 | `OPENSYSML_WEASYPRINT`, `OPENSYSML_PANDOC`, `OPENSYSML_PRINCE` | unset (look on `PATH`) | Executable of the HTML-to-PDF converter `-render-document -doc-form pdf` drives under `-pdf-engine weasyprint` (the default; `pandoc` also needs it), `pandoc` or `prince`; the selected one absent is a typed `tool-missing` error naming its variable |
 | `OPENSYSML_MMDC`, `OPENSYSML_MMDC_PUPPETEER` | unset (look for `mmdc` on `PATH`) | Mermaid CLI, which draws a PDF's Mermaid diagrams, and a Puppeteer configuration file for its browser (`--no-sandbox` in a container). Required as soon as a PDF has a Mermaid diagram; a document without one needs neither |
-| `OPENSYSML_ASCIIDOCTOR` | unset (look for `asciidoctor-json` on `PATH`) | The AsciiDoc converter that parses `rep language "asciidoc"` prose bodies in generated documents: `scripts/asciidoc/asciidoctor-json.js` with Asciidoctor.js installed beside it, as `scripts/download-doc-pdf-toolchain.sh` provisions under `build/doc-pdf/asciidoctor/`. Without it, validating a document with an AsciiDoc body warns (`document-plan-markup-tool-missing`, a failure under `-warnings-as-errors`) that the bodies went unchecked, naming the converter, where it was looked for and this variable, and rendering the document fails with the same message. |
+| `OPENSYSML_ASCIIDOCTOR` | unset (look for `asciidoctor-json` on `PATH`) | The AsciiDoc converter that parses `rep language "asciidoc"` prose bodies in generated documents: `scripts/asciidoc/asciidoctor-json.js` with Asciidoctor.js installed beside it, as `scripts/download-doc-pdf-toolchain.sh` provisions under `build/doc-pdf/asciidoctor/`. Without it, validating a document with an AsciiDoc body warns (`document-plan-markup-tool-missing`, a failure under `-warnings-as-errors`) that the bodies went unchecked, naming the converter, where it was looked for and this variable, and rendering the document fails with the same message.. One conversion is given five minutes and may answer 32 MiB; a process runs at most one converter per processor at a time, further bodies waiting their turn; and a `sysml-grpc` request cancelled or past its deadline stops the converter it was waiting on |
 | `OPENSYSML_KATEX`, `OPENSYSML_KATEX_CSS` | unset (look for `katex` on `PATH`, its stylesheet beside it) | KaTeX, which typesets a PDF's formulas, and its stylesheet when it is not installed beside the command. Required as soon as a PDF has a formula |
-| `OPENSYSML_DOT` | unset (look for `dot` on `PATH`) | Graphviz, which draws a PDF's diagrams under `-diagram-form dot` — `-Tsvg`, under the engine each block's `// layout:` header names (`dot`, `neato`, `neato -n`), so positioned views are drawn where the model put them. Optional: without it every DOT block stays in the PDF as source under a notice naming this variable |
+| `OPENSYSML_DOT` | unset (look for `dot` on `PATH`) | Graphviz, which draws a PDF's diagrams under `-diagram-form dot` — `-Tsvg`, under the engine each block's `// layout:` header names (`dot`, `neato`, `neato -n`), so positioned views are drawn where the model put them. Optional: without it every DOT block stays in the PDF as source under a notice naming this variable. `sysml-lsp` places a diagram panel's boxes with the same `dot` ([`opensysml/layout`](lsp.md#opensysmllayout-request)); without it the panel lays its diagrams out itself. The `drawio` rendering form and the orthogonal DOT form place a view that states no layout with the same `dot`; without it they lay the view on a grid and say so |
 | `OPENSYSML_PLANTUML_JAR`, `OPENSYSML_JAVA` | unset; unset (look for `java` on `PATH`) | The PlantUML jar that draws a PDF's diagrams under `-diagram-form plantuml` (`java -jar <jar> -tsvg -pipe`) and the Java that runs it. Optional: without the jar or a Java every PlantUML block stays in the PDF as source under a notice naming the variable to set. `go test ./internal/ir/view` also passes its PlantUML goldens through the jar's `-checkonly` when the jar is named |
 | `OPENSYSML_D2` | unset (look for `d2` on `PATH`) | The [D2](https://d2lang.com) executable that draws a PDF's diagrams under `-diagram-form d2` (`d2 --layout=dagre --pad=16 <block>.d2 <block>.svg`). Optional: without it every D2 block stays in the PDF as source under a notice naming the variable to set. `go test ./internal/ir/view` also compiles its D2 goldens through the executable when one is found |
-| `OPENSYSML_GRPC_MAX_HELD_EVENTS` | `100000` | The most trace records `sysml-grpc` keeps for one cached model's population, which is traced from its first `Instantiate` so `DocumentQueries::Events` can read the run. Past the bound the oldest records are dropped; an `Events` query whose interval reaches back to a dropped record fails as a typed `trace-truncated` error (`FAILED_PRECONDITION`) naming the instant history is kept from, so `since` can be bound later, rather than answering an incomplete relation. Read at startup |
+| `OPENSYSML_GRPC_MAX_HELD_EVENTS` | `100000` | The most trace records `sysml-grpc` keeps for one cached model's population, which is traced from its first `Instantiate` so `DocumentQueries::Events` can read the run. Past the bound the oldest records are dropped; an `Events` query whose interval reaches back to a dropped record fails as a typed `trace-truncated` error (`FAILED_PRECONDITION`) naming the instant history is kept from, so `since` can be bound later, rather than answering an incomplete relation. An `Instantiate` that fails or is cancelled records nothing: the objects the call reached are restored to what they were before it, the records made since are withdrawn, and the records they displaced are kept. Read at startup |
 | `OPENSYSML_GRPC_TOKEN` | unset | The bearer token a `sysml-grpc` serving an address other machines reach requires on every call (`Authorization: Bearer`), when neither `-token-file` nor `-token` names one; the clients read the same variable for the token they send, and start a private child without it. Read at startup; see [Service transports](service-transports.md#authentication) |
 
 The PDF tools are external, not bundled: `scripts/download-doc-pdf-toolchain.sh` fetches pinned
@@ -333,7 +336,7 @@ ranges would make more runs than it allows is refused before the first one is
 made, naming the count the plan asks for and the bound it exceeds.
 `OPENSYSML_JOBS` is no budget at all but the width of the fleet: how many of one check's
 runs — an exploration's linearizations, a sweep's rows, the engines `-engine all` consults —
-may go at once, and how many files of one load are parsed and validated at once. A value that is not a positive integer is refused at startup; `-jobs` and `%jobs`
+may go at once, and how many files of one load are parsed and validated at once. An exploration puts at most 256 jobs to work whatever the value. A value that is not a positive integer is refused at startup; `-jobs` and `%jobs`
 override it for one invocation or session. See
 [Running in parallel](cli.md#running-in-parallel).
 
@@ -343,12 +346,13 @@ operations never runs out. A run started inside another, such as an action invok
 from an expression, shares the outer run's budget rather than getting a fresh
 one, and so does a run stepped through with `%step`/`%advance`.
 
-The step and event defaults are chosen by how long a runaway takes to report rather
-than by memory. Those steps allocate nothing that outlives them (peak RSS is about 34
-MB whether a run spends ten thousand steps or fifty million), and the only thing
-they make grow is a `%trace`, at 34–83 bytes per entry. At the measured ~13.6M
-evaluation steps/s and ~1.9M events/s, each default reports a runaway within about
-a second, and a fully traced run at those four ceilings holds about 320 MB.
+The event defaults are chosen by how long a runaway takes to report: at the measured
+~1.9M events/s each reports one within about a second. The step default is chosen by
+memory. An expression's steps allocate nothing that outlives them, but an action that
+loops keeps records for each pass, and `-engine check` keeps more: a search of a looping
+action that spends the default 650000 steps holds about 1.6 GB and answers
+`within bounds`, naming `steps`, where a larger default let the same search exhaust
+the machine. A run that needs more sets `OPENSYSML_MAX_STEPS`.
 
 Collection elements are the exception, and `OPENSYSML_MAX_ELEMENTS` is the budget
 that really is about memory: a materialized element is a 104-byte value that lives as
@@ -403,7 +407,7 @@ The evaluation step budget:
 
 ```
 error: execution failed: eval assignment RHS: evaluation step limit exceeded
-(10000000 steps; raise OPENSYSML_MAX_STEPS to allow more)
+(650000 steps; raise OPENSYSML_MAX_STEPS to allow more)
 ```
 
 A legitimately long run (a numeric integration in an action body, say) needs a
@@ -419,7 +423,7 @@ ignored:
 
 ```bash
 $ OPENSYSML_MAX_STEPS=lots sysml model.sysml
-sysml: OPENSYSML_MAX_STEPS="lots" is not an integer: set it to a positive number of evaluation steps (default 10000000)
+sysml: OPENSYSML_MAX_STEPS="lots" is not an integer: set it to a positive number of evaluation steps (default 650000)
 ```
 
 The other budgets behave identically, and their errors name the variable that
@@ -480,3 +484,5 @@ download script first (each is idempotent and refuses to report success over an 
 
 CI sets all six — the PDF one in its `pdf-toolchain` job, with the script's exports set; see [pilot-corpora.md](../project/pilot-corpora.md) for the pin the downloads
 share and what the gates measure.
+
+Development-only variables govern how the local gate runs, not what it asserts. `OPENSYSML_TEST_BUDGET_SCALE` (default `1`) multiplies a handful of wall-clock deadlines in the tests on a contended host; unset and in CI, each deadline is its declared value, and no expected value or assertion moves. `OPENSYSML_GATE_CONCURRENCY`, `OPENSYSML_GATE_GOMAXPROCS` and `OPENSYSML_GATE_LOG_TAIL` override the runner's host-derived shard count, per-shard `GOMAXPROCS` and retained failure-log size. See [test gate throughput](https://github.com/Open-MBEE/OpenSysML/blob/develop/docs/project/test-gate-throughput.md).

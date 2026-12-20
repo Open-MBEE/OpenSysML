@@ -43,6 +43,9 @@ type Table struct {
 	declSym         map[ast.Node]*symbols.Symbol
 	model           *semantics.Model
 	file            *source.SourceFile
+	// document owns the root members named by position: the document's segment
+	// in a model of several documents (BuildInModel), and nothing otherwise.
+	document string
 }
 
 // PayloadCollision is the error of a flow payload identified as a body member
@@ -59,7 +62,18 @@ func (e *PayloadCollision) Error() string {
 // Build names every member of root. The identity table says which annotations
 // were consumed into element ids, which then take no position among members.
 func Build(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Model, ids *identity.Table) (*Table, error) {
+	return build(file, root, model, ids, "")
+}
+
+// BuildInModel is Build for a document of a model of several: a root member named by its
+// position is named under its document (DocumentSegment), every document having that position.
+func BuildInModel(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Model, ids *identity.Table) (*Table, error) {
+	return build(file, root, model, ids, DocumentSegment(file.Name()))
+}
+
+func build(file *source.SourceFile, root *ast.RootNamespace, model *semantics.Model, ids *identity.Table, document string) (*Table, error) {
 	t := &Table{
+		document:          document,
 		FQN:               map[ast.Node]string{},
 		Positional:        map[ast.Node]string{},
 		Declared:          map[string]bool{},
@@ -132,19 +146,38 @@ func (t *Table) EffectiveName(node ast.Node) Name {
 	default:
 		return Name{}
 	}
-	if sym := t.declSym[node]; sym != nil && sym.IsFeature() && t.model != nil {
+	// An action node's parameter is identified by position: the redefinition naming it is an implied one.
+	if sym := t.declSym[node]; sym != nil && sym.IsFeature() && t.model != nil && !t.model.NamedByNodeParameterRole(sym) {
 		name, named := t.model.EffectiveNamed(sym)
 		return Name{Text: name, Named: named}
 	}
 	return Name{}
 }
 
+// statedName is the name a graph stating no effective names addresses node by:
+// the one it declares, else its short name.
+func statedName(node ast.Node, declared Name) Name {
+	if declared.Named {
+		return declared
+	}
+	if id, ok := symbols.DeclIdent(node); ok && id.HasShortName() {
+		return Name{Text: id.ShortName, Named: true}
+	}
+	return declared
+}
+
 func (t *Table) collect(members []ast.Node, owner, position string) error {
+	return t.collectFrom(members, 0, owner, position)
+}
+
+// collectFrom is collect with the members' positions starting at offset (MemberOffset).
+func (t *Table) collectFrom(members []ast.Node, offset int, owner, position string) error {
 	kept := t.Kept(members)
 	// last and beforeLast are the latest members a `then` sequences from; a member-attached
 	// `then` follows its target prev, so its source is the latest of them before prev.
 	var last, beforeLast, prev ast.Node
-	for i, member := range kept {
+	for at, member := range kept {
+		i := at + offset
 		node, _ := UnwrapMember(member)
 		if node == nil {
 			continue
@@ -154,24 +187,24 @@ func (t *Table) collect(members []ast.Node, owner, position string) error {
 			last, beforeLast = node, last
 		}
 		prev = node
-		if i+1 < len(kept) {
-			t.absorbFinal(node, kept[i+1])
+		if at+1 < len(kept) {
+			t.absorbFinal(node, kept[at+1])
 		}
 		declared, children := DeclaredNameAndMembers(node)
 		t.markTargetTransitions(node, children)
 		name := t.EffectiveName(node)
-		fqn := Qualify(owner, name, i)
+		fqn := t.qualify(owner, name, i)
 		if fqn == "" {
 			continue
 		}
 		// A member whose own name is taken is identified by its position.
 		if name.Named && t.Declared[fqn] {
-			fqn = Positional(owner, i)
+			fqn = t.positionalIn(owner, i)
 		}
 		t.FQN[node] = fqn
-		positional := Qualify(position, declared, i)
-		if declared.Named && t.positionalTaken[positional] {
-			positional = Positional(position, i)
+		positional := t.qualify(position, statedName(node, declared), i)
+		if statedName(node, declared).Named && t.positionalTaken[positional] {
+			positional = t.positionalIn(position, i)
 		}
 		t.positionalTaken[positional] = true
 		if positional != fqn {
@@ -179,10 +212,10 @@ func (t *Table) collect(members []ast.Node, owner, position string) error {
 		}
 		t.nameTriggerPayload(node, fqn)
 		t.Declared[fqn] = true
-		if err := t.collect(children, fqn, positional); err != nil {
+		if err := t.collectFrom(children, MemberOffset(node), fqn, positional); err != nil {
 			return err
 		}
-		if err := t.collectPrefixes(node, fqn, len(t.Kept(children))); err != nil {
+		if err := t.collectPrefixes(node, fqn, t.PrefixIndex(node)); err != nil {
 			return err
 		}
 		t.collectCrossFeature(node, fqn)
@@ -191,6 +224,22 @@ func (t *Table) collect(members []ast.Node, owner, position string) error {
 		}
 	}
 	return nil
+}
+
+// qualify is Qualify, an unnamed root member named as positionalIn names it.
+func (t *Table) qualify(owner string, name Name, index int) string {
+	if !name.Named {
+		return t.positionalIn(owner, index)
+	}
+	return Qualify(owner, name, index)
+}
+
+// positionalIn is Positional, a root member's position taken under its document.
+func (t *Table) positionalIn(owner string, index int) string {
+	if owner == "" {
+		owner = t.document
+	}
+	return Positional(owner, index)
 }
 
 // absorbFinal records a final node the member after it, a succession targeting it, absorbs.
@@ -308,6 +357,51 @@ func (t *Table) CrossFeatureIndex(u *ast.Usage) int {
 		}
 	}
 	return index
+}
+
+// PrefixIndex is the position a declaration's first `#M` prefix annotation takes among the members it
+// owns: after its kept members, which follow the arguments a send node owns as parameters.
+func (t *Table) PrefixIndex(node ast.Node) int {
+	_, children := DeclaredNameAndMembers(node)
+	return MemberOffset(node) + len(t.Kept(children))
+}
+
+// MemberOffset is the position node's first body member takes among the members it owns: after the
+// arguments a send node owns as parameters (SysML.xtext SendNode), and first in any other declaration.
+func MemberOffset(node ast.Node) int {
+	send, ok := node.(*ast.SendStatement)
+	if usage, named := node.(*ast.Usage); named {
+		send, ok = NodeStatement(usage).(*ast.SendStatement)
+	}
+	if !ok {
+		return 0
+	}
+	offset := 0
+	_, written := SendArguments(send)
+	for _, stated := range written {
+		if stated {
+			offset++
+		}
+	}
+	return offset
+}
+
+// SendArguments are a send's payload, sender and receiver in parameter order, and which of the three slots
+// its head states: a `to` alone states an empty sender slot, a `via` or `to` with no message an empty payload
+// slot, and a head with neither no slot at all (SysML.xtext SendNode, SenderReceiverPart).
+func SendArguments(send *ast.SendStatement) (arguments [3]ast.Node, written [3]bool) {
+	arguments[0], written[0] = send.Message, send.Message != nil || send.Target != nil
+	switch {
+	case send.IsVia:
+		arguments[1], written[1] = send.Target, true
+		if send.Receiver != nil {
+			arguments[2], written[2] = send.Receiver, true
+		}
+	case send.Target != nil:
+		written[1] = true
+		arguments[2], written[2] = send.Target, true
+	}
+	return arguments, written
 }
 
 // collectPrefixes names a declaration's `#M` prefix annotations, which take the

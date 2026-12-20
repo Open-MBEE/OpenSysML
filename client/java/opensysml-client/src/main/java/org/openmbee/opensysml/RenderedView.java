@@ -38,7 +38,7 @@ public record RenderedView(
   }
 
   /**
-   * One attribute a {@code QVTS::QueryResult} view binds: its query, source, outcome or
+   * One attribute a {@code QVTSView::QueryResult} view binds: its query, source, outcome or
    * provenance. {@link RenderedView#header()} holds the four in that order, and is empty for any
    * other view; {@link RenderedView#text()} is the view written in the form asked for.
    */
@@ -55,6 +55,7 @@ public record RenderedView(
    */
   public record Node(
       String id,
+      String elementId,
       String kind,
       String name,
       boolean nameSynthesized,
@@ -65,12 +66,15 @@ public record RenderedView(
       boolean inherited,
       String parent,
       String compartment,
+      /** The notation outline derived from the metaclass; empty when the server withholds it. */
+      String shape,
       List<Port> ports,
       Optional<Span> origin,
       Optional<Geometry> geometry,
       Optional<Style> style) {
     public Node {
       Objects.requireNonNull(compartment, "compartment");
+      Objects.requireNonNull(shape, "shape");
       ports = List.copyOf(ports);
       Objects.requireNonNull(origin, "origin");
       Objects.requireNonNull(geometry, "geometry");
@@ -82,9 +86,13 @@ public record RenderedView(
    * One rendered feature on a node's boundary; {@code inherited} when the node's owner has it
    * from its type rather than declares it, drawn with a {@code ^} before its name.
    */
-  public record Port(String id, String name, String type, String direction, boolean inherited) {}
+  public record Port(
+      String id, String elementId, String name, String type, String direction, boolean inherited) {}
 
-  /** Position and size of a node; an unplaced one only folds or hides it, x and y carrying no position. */
+  /**
+   * Position and size of a node; an unplaced one only folds or hides it, x and y carrying no
+   * position, and one with its keyword hidden is headed by its name.
+   */
   public record Geometry(
       double x,
       double y,
@@ -92,9 +100,10 @@ public record RenderedView(
       double height,
       boolean hasSize,
       boolean collapsed,
-      boolean unplaced) {}
+      boolean unplaced,
+      boolean keywordHidden) {}
 
-  /** Visual attributes for a node or edge. */
+  /** Visual attributes for a node or edge; the line width is in points, 0 when unstated. */
   public record Style(
       String fill,
       String line,
@@ -102,13 +111,15 @@ public record RenderedView(
       String font,
       double fontSize,
       boolean bold,
-      boolean italic) {}
+      boolean italic,
+      double lineWidth) {}
 
   /** One point on an edge route. */
   public record Point(double x, double y) {}
 
   /** A rendered connection between nodes. */
   public record Edge(
+      String elementId,
       String from,
       String to,
       String fromPort,
@@ -168,6 +179,7 @@ public record RenderedView(
                 node ->
                     new Node(
                         node.getId(),
+                        node.getElementId(),
                         node.getKind(),
                         node.getName(),
                         node.getNameSynthesized(),
@@ -178,11 +190,13 @@ public record RenderedView(
                         node.getInherited(),
                         node.getParent(),
                         node.getCompartment(),
+                        node.getShape(),
                         node.getPortsList().stream()
                             .map(
                                 port ->
                                     new Port(
                                         port.getId(),
+                                        port.getElementId(),
                                         port.getName(),
                                         port.getType(),
                                         port.getDirection(),
@@ -198,7 +212,8 @@ public record RenderedView(
                                     node.getGeometry().getHeight(),
                                     node.getGeometry().getHasSize(),
                                     node.getGeometry().getCollapsed(),
-                                    node.getGeometry().getUnplaced()))
+                                    node.getGeometry().getUnplaced(),
+                                    node.getGeometry().getKeywordHidden()))
                             : Optional.empty(),
                         node.hasStyle() ? Optional.of(style(node.getStyle())) : Optional.empty()))
             .toList(),
@@ -206,6 +221,7 @@ public record RenderedView(
             .map(
                 edge ->
                     new Edge(
+                        edge.getElementId(),
                         edge.getFrom(),
                         edge.getTo(),
                         edge.getFromPort(),
@@ -271,6 +287,7 @@ public record RenderedView(
         style.getFont(),
         style.getFontSize(),
         style.getBold(),
-        style.getItalic());
+        style.getItalic(),
+        style.getLineWidth());
   }
 }

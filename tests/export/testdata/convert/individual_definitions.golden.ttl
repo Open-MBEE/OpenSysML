@@ -47,7 +47,6 @@ elmt:IndividualDefinitions__Astronaut
 elmt:IndividualDefinitions__Astronaut_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Astronaut_om" ;
-    sysml:owner elmt:IndividualDefinitions ;
     sysml:memberElement elmt:IndividualDefinitions__Astronaut ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Astronaut ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Astronaut ;
@@ -89,7 +88,6 @@ elmt:IndividualDefinitions__Neil_20Armstrong
 elmt:IndividualDefinitions__Neil_20Armstrong_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Neil_20Armstrong_om" ;
-    sysml:owner elmt:IndividualDefinitions ;
     sysml:memberElement elmt:IndividualDefinitions__Neil_20Armstrong ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Neil_20Armstrong ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Neil_20Armstrong ;
@@ -112,7 +110,6 @@ expr:IndividualDefinitions__Neil_20Armstrong_pmultiplicity
 expr:IndividualDefinitions__Neil_20Armstrong_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Neil_20Armstrong_pmultiplicity_om" ;
-    sysml:owner elmt:IndividualDefinitions__Neil_20Armstrong ;
     sysml:memberElement expr:IndividualDefinitions__Neil_20Armstrong_pmultiplicity ;
     sysml:ownedMemberElement expr:IndividualDefinitions__Neil_20Armstrong_pmultiplicity ;
     sysml:ownedRelatedElement expr:IndividualDefinitions__Neil_20Armstrong_pmultiplicity ;
@@ -143,7 +140,6 @@ elmt:IndividualDefinitions__Sample
 elmt:IndividualDefinitions__Sample_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Sample_om" ;
-    sysml:owner elmt:IndividualDefinitions ;
     sysml:memberElement elmt:IndividualDefinitions__Sample ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Sample ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Sample ;
@@ -181,7 +177,6 @@ elmt:IndividualDefinitions__Sample_2010005
 elmt:IndividualDefinitions__Sample_2010005_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Sample_2010005_om" ;
-    sysml:owner elmt:IndividualDefinitions ;
     sysml:memberElement elmt:IndividualDefinitions__Sample_2010005 ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Sample_2010005 ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Sample_2010005 ;
@@ -204,7 +199,6 @@ expr:IndividualDefinitions__Sample_2010005_pmultiplicity
 expr:IndividualDefinitions__Sample_2010005_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Sample_2010005_pmultiplicity_om" ;
-    sysml:owner elmt:IndividualDefinitions__Sample_2010005 ;
     sysml:memberElement expr:IndividualDefinitions__Sample_2010005_pmultiplicity ;
     sysml:ownedMemberElement expr:IndividualDefinitions__Sample_2010005_pmultiplicity ;
     sysml:ownedRelatedElement expr:IndividualDefinitions__Sample_2010005_pmultiplicity ;
@@ -240,7 +234,6 @@ elmt:IndividualDefinitions__FirstLanding
 elmt:IndividualDefinitions__FirstLanding_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__FirstLanding_om" ;
-    sysml:owner elmt:IndividualDefinitions ;
     sysml:memberElement elmt:IndividualDefinitions__FirstLanding ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__FirstLanding ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__FirstLanding ;
@@ -263,7 +256,6 @@ expr:IndividualDefinitions__FirstLanding_pmultiplicity
 expr:IndividualDefinitions__FirstLanding_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__FirstLanding_pmultiplicity_om" ;
-    sysml:owner elmt:IndividualDefinitions__FirstLanding ;
     sysml:memberElement expr:IndividualDefinitions__FirstLanding_pmultiplicity ;
     sysml:ownedMemberElement expr:IndividualDefinitions__FirstLanding_pmultiplicity ;
     sysml:ownedRelatedElement expr:IndividualDefinitions__FirstLanding_pmultiplicity ;
@@ -299,7 +291,6 @@ elmt:IndividualDefinitions__PlantFlag
 elmt:IndividualDefinitions__PlantFlag_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__PlantFlag_om" ;
-    sysml:owner elmt:IndividualDefinitions ;
     sysml:memberElement elmt:IndividualDefinitions__PlantFlag ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__PlantFlag ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__PlantFlag ;
@@ -322,7 +313,6 @@ expr:IndividualDefinitions__PlantFlag_pmultiplicity
 expr:IndividualDefinitions__PlantFlag_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__PlantFlag_pmultiplicity_om" ;
-    sysml:owner elmt:IndividualDefinitions__PlantFlag ;
     sysml:memberElement expr:IndividualDefinitions__PlantFlag_pmultiplicity ;
     sysml:ownedMemberElement expr:IndividualDefinitions__PlantFlag_pmultiplicity ;
     sysml:ownedRelatedElement expr:IndividualDefinitions__PlantFlag_pmultiplicity ;
@@ -359,7 +349,6 @@ elmt:IndividualDefinitions__Spacecraft
 elmt:IndividualDefinitions__Spacecraft_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Spacecraft_om" ;
-    sysml:owner elmt:IndividualDefinitions ;
     sysml:memberElement elmt:IndividualDefinitions__Spacecraft ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Spacecraft ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Spacecraft ;
@@ -382,7 +371,6 @@ expr:IndividualDefinitions__Spacecraft_pmultiplicity
 expr:IndividualDefinitions__Spacecraft_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Spacecraft_pmultiplicity_om" ;
-    sysml:owner elmt:IndividualDefinitions__Spacecraft ;
     sysml:memberElement expr:IndividualDefinitions__Spacecraft_pmultiplicity ;
     sysml:ownedMemberElement expr:IndividualDefinitions__Spacecraft_pmultiplicity ;
     sysml:ownedRelatedElement expr:IndividualDefinitions__Spacecraft_pmultiplicity ;
@@ -423,7 +411,6 @@ elmt:IndividualDefinitions__Eagle
 elmt:IndividualDefinitions__Eagle_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Eagle_om" ;
-    sysml:owner elmt:IndividualDefinitions ;
     sysml:memberElement elmt:IndividualDefinitions__Eagle ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Eagle ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Eagle ;
@@ -446,7 +433,6 @@ expr:IndividualDefinitions__Eagle_pmultiplicity
 expr:IndividualDefinitions__Eagle_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Eagle_pmultiplicity_om" ;
-    sysml:owner elmt:IndividualDefinitions__Eagle ;
     sysml:memberElement expr:IndividualDefinitions__Eagle_pmultiplicity ;
     sysml:ownedMemberElement expr:IndividualDefinitions__Eagle_pmultiplicity ;
     sysml:ownedRelatedElement expr:IndividualDefinitions__Eagle_pmultiplicity ;
@@ -477,7 +463,6 @@ elmt:IndividualDefinitions__Flown
 elmt:IndividualDefinitions__Flown_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Flown_om" ;
-    sysml:owner elmt:IndividualDefinitions ;
     sysml:memberElement elmt:IndividualDefinitions__Flown ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Flown ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Flown ;
@@ -520,7 +505,6 @@ elmt:IndividualDefinitions__Lander
 elmt:IndividualDefinitions__Lander_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Lander_om" ;
-    sysml:owner elmt:IndividualDefinitions ;
     sysml:memberElement elmt:IndividualDefinitions__Lander ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Lander ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Lander ;
@@ -543,7 +527,6 @@ expr:IndividualDefinitions__Lander_pmultiplicity
 expr:IndividualDefinitions__Lander_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Lander_pmultiplicity_om" ;
-    sysml:owner elmt:IndividualDefinitions__Lander ;
     sysml:memberElement expr:IndividualDefinitions__Lander_pmultiplicity ;
     sysml:ownedMemberElement expr:IndividualDefinitions__Lander_pmultiplicity ;
     sysml:ownedRelatedElement expr:IndividualDefinitions__Lander_pmultiplicity ;
@@ -578,7 +561,6 @@ elmt:IndividualDefinitions__Lander___400
 elmt:IndividualDefinitions__Lander___400_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Lander___400_om" ;
-    sysml:owner elmt:IndividualDefinitions__Lander ;
     sysml:memberElement elmt:IndividualDefinitions__Lander___400 ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Lander___400 ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Lander___400 ;
@@ -620,7 +602,6 @@ elmt:IndividualDefinitions__Mission
 elmt:IndividualDefinitions__Mission_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Mission_om" ;
-    sysml:owner elmt:IndividualDefinitions ;
     sysml:memberElement elmt:IndividualDefinitions__Mission ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Mission ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Mission ;
@@ -664,7 +645,6 @@ elmt:IndividualDefinitions__Mission__crew
 elmt:IndividualDefinitions__Mission__crew_om
     a sysml:FeatureMembership ;
     sysml:elementId "IndividualDefinitions__Mission__crew_om" ;
-    sysml:owner elmt:IndividualDefinitions__Mission ;
     sysml:memberElement elmt:IndividualDefinitions__Mission__crew ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Mission__crew ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Mission__crew ;
@@ -692,7 +672,6 @@ expr:IndividualDefinitions__Mission__crew_pmultiplicity
 expr:IndividualDefinitions__Mission__crew_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Mission__crew_pmultiplicity_om" ;
-    sysml:owner elmt:IndividualDefinitions__Mission__crew ;
     sysml:memberElement expr:IndividualDefinitions__Mission__crew_pmultiplicity ;
     sysml:ownedMemberElement expr:IndividualDefinitions__Mission__crew_pmultiplicity ;
     sysml:ownedRelatedElement expr:IndividualDefinitions__Mission__crew_pmultiplicity ;
@@ -715,7 +694,6 @@ expr:IndividualDefinitions__Mission__crew_pupperBound
 expr:IndividualDefinitions__Mission__crew_pupperBound_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Mission__crew_pupperBound_om" ;
-    sysml:owner expr:IndividualDefinitions__Mission__crew_pmultiplicity ;
     sysml:memberElement expr:IndividualDefinitions__Mission__crew_pupperBound ;
     sysml:ownedMemberElement expr:IndividualDefinitions__Mission__crew_pupperBound ;
     sysml:ownedRelatedElement expr:IndividualDefinitions__Mission__crew_pupperBound ;
@@ -758,7 +736,6 @@ elmt:IndividualDefinitions__Mission__commander
 elmt:IndividualDefinitions__Mission__commander_om
     a sysml:FeatureMembership ;
     sysml:elementId "IndividualDefinitions__Mission__commander_om" ;
-    sysml:owner elmt:IndividualDefinitions__Mission ;
     sysml:memberElement elmt:IndividualDefinitions__Mission__commander ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Mission__commander ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Mission__commander ;
@@ -804,7 +781,6 @@ elmt:IndividualDefinitions__Mission__returned
 elmt:IndividualDefinitions__Mission__returned_om
     a sysml:FeatureMembership ;
     sysml:elementId "IndividualDefinitions__Mission__returned_om" ;
-    sysml:owner elmt:IndividualDefinitions__Mission ;
     sysml:memberElement elmt:IndividualDefinitions__Mission__returned ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Mission__returned ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Mission__returned ;
@@ -829,7 +805,6 @@ expr:IndividualDefinitions__Mission__returned_pmultiplicity
 expr:IndividualDefinitions__Mission__returned_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Mission__returned_pmultiplicity_om" ;
-    sysml:owner elmt:IndividualDefinitions__Mission__returned ;
     sysml:memberElement expr:IndividualDefinitions__Mission__returned_pmultiplicity ;
     sysml:ownedMemberElement expr:IndividualDefinitions__Mission__returned_pmultiplicity ;
     sysml:ownedRelatedElement expr:IndividualDefinitions__Mission__returned_pmultiplicity ;
@@ -868,7 +843,6 @@ elmt:IndividualDefinitions__Mission__landing
 elmt:IndividualDefinitions__Mission__landing_om
     a sysml:FeatureMembership ;
     sysml:elementId "IndividualDefinitions__Mission__landing_om" ;
-    sysml:owner elmt:IndividualDefinitions__Mission ;
     sysml:memberElement elmt:IndividualDefinitions__Mission__landing ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Mission__landing ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Mission__landing ;
@@ -908,7 +882,6 @@ elmt:IndividualDefinitions__Mission__flag
 elmt:IndividualDefinitions__Mission__flag_om
     a sysml:FeatureMembership ;
     sysml:elementId "IndividualDefinitions__Mission__flag_om" ;
-    sysml:owner elmt:IndividualDefinitions__Mission ;
     sysml:memberElement elmt:IndividualDefinitions__Mission__flag ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Mission__flag ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Mission__flag ;
@@ -954,7 +927,6 @@ elmt:IndividualDefinitions__Mission__lander
 elmt:IndividualDefinitions__Mission__lander_om
     a sysml:FeatureMembership ;
     sysml:elementId "IndividualDefinitions__Mission__lander_om" ;
-    sysml:owner elmt:IndividualDefinitions__Mission ;
     sysml:memberElement elmt:IndividualDefinitions__Mission__lander ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Mission__lander ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Mission__lander ;
@@ -979,7 +951,6 @@ expr:IndividualDefinitions__Mission__lander_pmultiplicity
 expr:IndividualDefinitions__Mission__lander_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "IndividualDefinitions__Mission__lander_pmultiplicity_om" ;
-    sysml:owner elmt:IndividualDefinitions__Mission__lander ;
     sysml:memberElement expr:IndividualDefinitions__Mission__lander_pmultiplicity ;
     sysml:ownedMemberElement expr:IndividualDefinitions__Mission__lander_pmultiplicity ;
     sysml:ownedRelatedElement expr:IndividualDefinitions__Mission__lander_pmultiplicity ;
@@ -1019,7 +990,6 @@ elmt:IndividualDefinitions__Mission__backup
 elmt:IndividualDefinitions__Mission__backup_om
     a sysml:FeatureMembership ;
     sysml:elementId "IndividualDefinitions__Mission__backup_om" ;
-    sysml:owner elmt:IndividualDefinitions__Mission ;
     sysml:memberElement elmt:IndividualDefinitions__Mission__backup ;
     sysml:ownedMemberElement elmt:IndividualDefinitions__Mission__backup ;
     sysml:ownedRelatedElement elmt:IndividualDefinitions__Mission__backup ;
@@ -1044,7 +1014,6 @@ elmt:IndividualDefinitions__Neil_20Armstrong_sc0
     sysml:superclassifier elmt:IndividualDefinitions__Astronaut ;
     sysml:general elmt:IndividualDefinitions__Astronaut ;
     sysml:target elmt:IndividualDefinitions__Astronaut ;
-    sysml:owner elmt:IndividualDefinitions__Neil_20Armstrong ;
     sysml:relatedElement elmt:IndividualDefinitions__Neil_20Armstrong, elmt:IndividualDefinitions__Astronaut ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Neil_20Armstrong\"},{\"@id\":\"IndividualDefinitions__Astronaut\"}]" .
 
@@ -1059,7 +1028,6 @@ elmt:IndividualDefinitions__Eagle_sc0
     sysml:superclassifier elmt:IndividualDefinitions__Spacecraft ;
     sysml:general elmt:IndividualDefinitions__Spacecraft ;
     sysml:target elmt:IndividualDefinitions__Spacecraft ;
-    sysml:owner elmt:IndividualDefinitions__Eagle ;
     sysml:relatedElement elmt:IndividualDefinitions__Eagle, elmt:IndividualDefinitions__Spacecraft ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Eagle\"},{\"@id\":\"IndividualDefinitions__Spacecraft\"}]" .
 
@@ -1074,7 +1042,6 @@ elmt:IndividualDefinitions__Lander_sc0
     sysml:superclassifier elmt:IndividualDefinitions__Spacecraft ;
     sysml:general elmt:IndividualDefinitions__Spacecraft ;
     sysml:target elmt:IndividualDefinitions__Spacecraft ;
-    sysml:owner elmt:IndividualDefinitions__Lander ;
     sysml:relatedElement elmt:IndividualDefinitions__Lander, elmt:IndividualDefinitions__Spacecraft ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Lander\"},{\"@id\":\"IndividualDefinitions__Spacecraft\"}]" .
 
@@ -1089,7 +1056,6 @@ elmt:IndividualDefinitions__Lander___400_ft0
     sysml:type elmt:IndividualDefinitions__Flown ;
     sysml:general elmt:IndividualDefinitions__Flown ;
     sysml:target elmt:IndividualDefinitions__Flown ;
-    sysml:owner elmt:IndividualDefinitions__Lander___400 ;
     sysml:relatedElement elmt:IndividualDefinitions__Lander___400, elmt:IndividualDefinitions__Flown ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Lander___400\"},{\"@id\":\"IndividualDefinitions__Flown\"}]" .
 
@@ -1104,7 +1070,6 @@ elmt:IndividualDefinitions__Mission__crew_ft0
     sysml:type elmt:IndividualDefinitions__Astronaut ;
     sysml:general elmt:IndividualDefinitions__Astronaut ;
     sysml:target elmt:IndividualDefinitions__Astronaut ;
-    sysml:owner elmt:IndividualDefinitions__Mission__crew ;
     sysml:relatedElement elmt:IndividualDefinitions__Mission__crew, elmt:IndividualDefinitions__Astronaut ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Mission__crew\"},{\"@id\":\"IndividualDefinitions__Astronaut\"}]" .
 
@@ -1119,7 +1084,6 @@ elmt:IndividualDefinitions__Mission__commander_ft0
     sysml:type elmt:IndividualDefinitions__Neil_20Armstrong ;
     sysml:general elmt:IndividualDefinitions__Neil_20Armstrong ;
     sysml:target elmt:IndividualDefinitions__Neil_20Armstrong ;
-    sysml:owner elmt:IndividualDefinitions__Mission__commander ;
     sysml:relatedElement elmt:IndividualDefinitions__Mission__commander, elmt:IndividualDefinitions__Neil_20Armstrong ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Mission__commander\"},{\"@id\":\"IndividualDefinitions__Neil_20Armstrong\"}]" .
 
@@ -1134,7 +1098,6 @@ elmt:IndividualDefinitions__Mission__commander_ss0
     sysml:subsettedFeature elmt:IndividualDefinitions__Mission__crew ;
     sysml:general elmt:IndividualDefinitions__Mission__crew ;
     sysml:target elmt:IndividualDefinitions__Mission__crew ;
-    sysml:owner elmt:IndividualDefinitions__Mission__commander ;
     sysml:relatedElement elmt:IndividualDefinitions__Mission__commander, elmt:IndividualDefinitions__Mission__crew ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Mission__commander\"},{\"@id\":\"IndividualDefinitions__Mission__crew\"}]" .
 
@@ -1149,7 +1112,6 @@ elmt:IndividualDefinitions__Mission__returned_ft0
     sysml:type elmt:IndividualDefinitions__Sample_2010005 ;
     sysml:general elmt:IndividualDefinitions__Sample_2010005 ;
     sysml:target elmt:IndividualDefinitions__Sample_2010005 ;
-    sysml:owner elmt:IndividualDefinitions__Mission__returned ;
     sysml:relatedElement elmt:IndividualDefinitions__Mission__returned, elmt:IndividualDefinitions__Sample_2010005 ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Mission__returned\"},{\"@id\":\"IndividualDefinitions__Sample_2010005\"}]" .
 
@@ -1164,7 +1126,6 @@ elmt:IndividualDefinitions__Mission__landing_ft0
     sysml:type elmt:IndividualDefinitions__FirstLanding ;
     sysml:general elmt:IndividualDefinitions__FirstLanding ;
     sysml:target elmt:IndividualDefinitions__FirstLanding ;
-    sysml:owner elmt:IndividualDefinitions__Mission__landing ;
     sysml:relatedElement elmt:IndividualDefinitions__Mission__landing, elmt:IndividualDefinitions__FirstLanding ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Mission__landing\"},{\"@id\":\"IndividualDefinitions__FirstLanding\"}]" .
 
@@ -1179,7 +1140,6 @@ elmt:IndividualDefinitions__Mission__flag_ft0
     sysml:type elmt:IndividualDefinitions__PlantFlag ;
     sysml:general elmt:IndividualDefinitions__PlantFlag ;
     sysml:target elmt:IndividualDefinitions__PlantFlag ;
-    sysml:owner elmt:IndividualDefinitions__Mission__flag ;
     sysml:relatedElement elmt:IndividualDefinitions__Mission__flag, elmt:IndividualDefinitions__PlantFlag ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Mission__flag\"},{\"@id\":\"IndividualDefinitions__PlantFlag\"}]" .
 
@@ -1194,7 +1154,6 @@ elmt:IndividualDefinitions__Mission__lander_ft0
     sysml:type elmt:IndividualDefinitions__Eagle ;
     sysml:general elmt:IndividualDefinitions__Eagle ;
     sysml:target elmt:IndividualDefinitions__Eagle ;
-    sysml:owner elmt:IndividualDefinitions__Mission__lander ;
     sysml:relatedElement elmt:IndividualDefinitions__Mission__lander, elmt:IndividualDefinitions__Eagle ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Mission__lander\"},{\"@id\":\"IndividualDefinitions__Eagle\"}]" .
 
@@ -1209,7 +1168,6 @@ elmt:IndividualDefinitions__Mission__backup_ft0
     sysml:type elmt:IndividualDefinitions__Eagle ;
     sysml:general elmt:IndividualDefinitions__Eagle ;
     sysml:target elmt:IndividualDefinitions__Eagle ;
-    sysml:owner elmt:IndividualDefinitions__Mission__backup ;
     sysml:relatedElement elmt:IndividualDefinitions__Mission__backup, elmt:IndividualDefinitions__Eagle ;
     json:relatedElement "[{\"@id\":\"IndividualDefinitions__Mission__backup\"},{\"@id\":\"IndividualDefinitions__Eagle\"}]" .
 

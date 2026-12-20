@@ -8,10 +8,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/url"
+	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // DrawioFile is a draw.io file read back for one view: the page drawn for it,
@@ -19,12 +25,24 @@ import (
 type DrawioFile struct {
 	// View is the view the page's cells were rendered from, the writer's `view` attribute.
 	View string
+	// Palette is the palette the writer filled the page's cells from, its `palette` attribute; empty is none.
+	Palette Palette
 	// Page is the diagram's name, Pages every diagram name of the file in order.
 	Page  string
 	Pages []string
 	// PageWidth and PageHeight are the model's page size; Unit its unit when stated.
 	PageWidth, PageHeight float64
 	Unit                  string
+	// Render is the record of the render options every semantic cell of the page carries; "" when one
+	// carries none or two differ, as in a file an earlier version wrote or one pasted together from two exports.
+	Render string
+	// rootView and pageRender are the view and the record the page's root cell carries.
+	rootView   string
+	pageRender string
+	// frameAt is where the file shows the view frame, which the writer draws at the origin.
+	frameAt Point
+	// named is set when the page records no view and View is what the caller named it, in the caller's spelling.
+	named bool
 	// Cells are the page's cells in document order, the root cells 0 and 1 left out.
 	Cells []DrawioCell
 	byID  map[string]*DrawioCell
@@ -37,9 +55,13 @@ type DrawioCell struct {
 	// FQN, Kind, View, Link and Label are the `<object>` attributes a semantic
 	// cell wraps; all empty on a plain mxCell, whose Value is its text.
 	FQN, Kind, View, Link, Label string
-	Value                        string
-	Vertex, Edge                 bool
-	Collapsed                    bool
+	// Stamp is the kind a shape of the library carries: an `<object>` with a kind and neither element nor view.
+	Stamp string
+	// Render is the writer's record of the options the cell's export was rendered with; "" where it wrote none.
+	Render       string
+	Value        string
+	Vertex, Edge bool
+	Collapsed    bool
 	// Style is the style string split at its semicolons; a bare word maps to "".
 	Style     map[string]string
 	StyleText string
@@ -104,6 +126,15 @@ func (e *DrawioViewError) Error() string {
 	return fmt.Sprintf("no page of the file was rendered from %s; the pages were rendered from %s", e.View, strings.Join(e.Pages, ", "))
 }
 
+// viewNotation is how an export stamps the view registered as name (my model::v): the notation's spelling, each
+// name quoted where it must be. A pseudo-view stays as it is.
+func viewNotation(name string) string {
+	if strings.HasPrefix(name, PseudoViewPrefix) {
+		return name
+	}
+	return source.QualifiedNameOf(strings.Split(name, "::"))
+}
+
 // drawioPageData is one <diagram> as parsed: its name and its model's XML.
 type drawioPageData struct {
 	name  string
@@ -116,20 +147,38 @@ type drawioPageData struct {
 // page is of the view its semantic cells name; one with none left is of the
 // view its name states, the writer naming each page after its view.
 func ReadDrawio(data []byte, view string) (*DrawioFile, error) {
+	return readDrawio(data, view, false)
+}
+
+// ReadDrawioAuthoring is ReadDrawio for an authoring import: a page with no semantic cell left is of the view its
+// root cell records, and the one page of a file drawn from scratch, which records none, of the view named.
+func ReadDrawioAuthoring(data []byte, view string) (*DrawioFile, error) {
+	return readDrawio(data, view, true)
+}
+
+func readDrawio(data []byte, view string, authoring bool) (*DrawioFile, error) {
 	pages, err := drawioPages(data)
 	if err != nil {
 		return nil, err
 	}
 	files := make([]*DrawioFile, 0, len(pages))
 	var names []string
+	// drawn are the pages that record no view, on the root cell or on any other: none was exported from one.
+	var drawn []*DrawioFile
 	for _, page := range pages {
 		f, err := readDrawioModel(page.model)
 		if err != nil {
 			return nil, &DrawioFileError{Message: "page " + strconv.Quote(page.name), Err: err}
 		}
 		f.Page = page.name
+		if f.View == "" && authoring && !f.namesViews() {
+			f.View = f.rootView
+		}
 		if f.View == "" {
 			f.View = page.name
+			if f.rootView == "" && !f.namesViews() {
+				drawn = append(drawn, f)
+			}
 		}
 		files = append(files, f)
 		names = append(names, page.name)
@@ -143,6 +192,18 @@ func ReadDrawio(data []byte, view string) (*DrawioFile, error) {
 		if f.View != "" && (view == "" || f.View == view) {
 			found = append(found, f)
 		}
+	}
+	// A page stamps its view as the notation writes it; a view named as it is registered is that page's when none is named so.
+	if written := viewNotation(view); len(found) == 0 && view != "" && written != view {
+		for _, f := range files {
+			if f.View == written {
+				found = append(found, f)
+			}
+		}
+	}
+	if len(found) == 0 && authoring && view != "" && len(files) == 1 && len(drawn) == 1 {
+		drawn[0].View, drawn[0].named = view, true
+		found = drawn
 	}
 	if len(found) != 1 {
 		var foundViews []string
@@ -197,6 +258,8 @@ type drawioPageScanner struct {
 	text    strings.Builder
 	model   bytes.Buffer
 	enc     *xml.Encoder
+	// inflated counts the bytes the compressed pages decoded to so far.
+	inflated int
 }
 
 func (s *drawioPageScanner) token(token xml.Token) error {
@@ -262,6 +325,9 @@ func (s *drawioPageScanner) end(tok xml.EndElement) error {
 			if err != nil {
 				return &DrawioFileError{Message: "page " + strconv.Quote(s.current.name) + " holds no model", Err: err}
 			}
+			if s.inflated += len(decoded); s.inflated > drawioInflateLimit {
+				return &DrawioFileError{Message: fmt.Sprintf("the file's pages inflate past %d MiB together", drawioInflateLimit>>20)}
+			}
 			s.current.model = decoded
 		}
 		s.pages = append(s.pages, *s.current)
@@ -291,8 +357,33 @@ func (s *drawioPageScanner) encode(tok xml.Token) error {
 	return nil
 }
 
-// drawioInflateLimit bounds the XML a compressed page may inflate to, so a
-// small file cannot exhaust memory.
+// DrawioFileLimit bounds the draw.io file an import reads from disk.
+const DrawioFileLimit = drawioInflateLimit
+
+// LoadDrawio reads the draw.io file at path for ReadDrawio, refusing one past
+// DrawioFileLimit before the rest of it is read.
+func LoadDrawio(path string) ([]byte, error) {
+	f, err := os.Open(path) // #nosec G304 -- the user named the file to import.
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close() //nolint:errcheck // read-only
+	return readLimited(f, DrawioFileLimit)
+}
+
+func readLimited(r io.Reader, limit int) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, int64(limit)+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > limit {
+		return nil, &DrawioFileError{Message: fmt.Sprintf("the file is larger than %d MiB", limit>>20)}
+	}
+	return data, nil
+}
+
+// drawioInflateLimit bounds the XML a compressed page, and a file's compressed
+// pages together, may inflate to, so a small file cannot exhaust memory.
 const drawioInflateLimit = 64 << 20
 
 // decodeDrawioDiagram undoes draw.io's compressed page encoding: base64, raw
@@ -351,10 +442,12 @@ func readDrawioModel(model []byte) (*DrawioFile, error) {
 		f.byID[f.Cells[i].ID] = &f.Cells[i]
 	}
 	f.byID["0"], f.byID["1"] = nil, nil
+	f.unframe()
 	if err := f.resolveGeometry(); err != nil {
 		return nil, err
 	}
 	f.View = f.pageView()
+	f.Render = f.renderOptions()
 	return f, nil
 }
 
@@ -409,6 +502,8 @@ func (r *drawioModelReader) end(tok xml.EndElement) error {
 			r.open = r.open[:len(r.open)-1]
 			if cell.ID != "0" && cell.ID != "1" {
 				r.f.Cells = append(r.f.Cells, *cell)
+			} else if cell.ID == "0" {
+				r.f.rootView, r.f.pageRender = cell.View, cell.Render
 			}
 			r.f.byID[cell.ID] = nil
 		}
@@ -434,6 +529,14 @@ func (r *drawioModelReader) openCell(attrs map[string]string) error {
 	if n := len(r.objects); n > 0 {
 		o := r.objects[n-1]
 		cell.ID, cell.FQN, cell.Kind, cell.View, cell.Link, cell.Label = o["id"], o["fqn"], o["kind"], o["view"], o["link"], o["label"]
+		if palette, ok := ParsePalette(o["palette"]); ok && r.f.Palette == "" {
+			r.f.Palette = palette
+		}
+		cell.Render = o["render"]
+		if cell.FQN == "" && cell.View == "" {
+			// A library shape: its kind is what to declare, not what an export drew.
+			cell.Stamp, cell.Kind = cell.Kind, ""
+		}
 		r.objects[n-1] = nil
 	}
 	if cell.ID == "" {
@@ -519,63 +622,129 @@ func (f *DrawioFile) pageView() string {
 // nested cell's Geometry is absolute like a Layout's coordinates.
 func (f *DrawioFile) resolveGeometry() error {
 	resolved := map[string]bool{}
-	var resolve func(cell *DrawioCell, chain int) error
-	resolve = func(cell *DrawioCell, chain int) error {
-		if resolved[cell.ID] || !cell.Vertex || !cell.HasGeometry {
-			return nil
-		}
-		if chain > len(f.Cells) {
-			return fmt.Errorf("cell %s: its parents form a cycle", cell.ID)
-		}
-		parent := f.byID[cell.Parent]
-		if parent == nil {
-			if cell.Parent != "1" && cell.Parent != "0" {
-				if _, known := f.byID[cell.Parent]; !known {
-					return fmt.Errorf("cell %s has parent %q, which is no cell", cell.ID, cell.Parent)
-				}
-			}
-			resolved[cell.ID] = true
-			return nil
-		}
-		if err := resolve(parent, chain+1); err != nil {
-			return err
-		}
-		if parent.Vertex && parent.HasGeometry {
-			if cell.Relative {
-				cell.Fraction = Point{X: cell.Geometry.X, Y: cell.Geometry.Y}
-				cell.Geometry.X = cell.Fraction.X*parent.Geometry.Width + cell.Offset.X
-				cell.Geometry.Y = cell.Fraction.Y*parent.Geometry.Height + cell.Offset.Y
-			}
-			cell.Geometry.X += parent.Geometry.X
-			cell.Geometry.Y += parent.Geometry.Y
-		}
-		resolved[cell.ID] = true
-		return nil
-	}
 	ids := make([]string, 0, len(f.Cells))
 	for i := range f.Cells {
 		ids = append(ids, f.Cells[i].ID)
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
-		if err := resolve(f.byID[id], 0); err != nil {
+		cell := f.byID[id]
+		if err := cell.placeable(); err != nil {
+			return err
+		}
+		if err := f.resolveCell(cell, 0, resolved); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
+// placeable reports an element's cell with no box to place it by: one with none, or of no
+// extent, places nothing a view can draw.
+func (cell *DrawioCell) placeable() error {
+	if !cell.Vertex || cell.FQN == "" || cell.Relative {
+		return nil
+	}
+	if !cell.HasGeometry {
+		return fmt.Errorf("cell %s: no geometry to place %s by", cell.ID, cell.FQN)
+	}
+	if cell.Geometry.Width == 0 || cell.Geometry.Height == 0 {
+		return fmt.Errorf("cell %s: geometry: the width and height of %s must not be 0", cell.ID, cell.FQN)
+	}
+	return nil
+}
+
+// unframe reads what the view frame holds as drawn on the page's layer, where the frame put it: the frame is no
+// element, so a shape added in it is the page's, and a dragged frame moved its nodes and their waypoints with it.
+func (f *DrawioFile) unframe() {
+	frame := f.byID[drawioFrameID]
+	if frame == nil || !frame.Vertex || frame.FQN != "" || frame.Style["shape"] != "umlFrame" {
+		return
+	}
+	at := frame.Geometry
+	f.frameAt = Point{X: at.X, Y: at.Y}
+	for i := range f.Cells {
+		cell := &f.Cells[i]
+		if cell.Parent != drawioFrameID || cell.Vertex && cell.Relative {
+			continue
+		}
+		cell.Parent = "1"
+		if cell.Vertex && cell.HasGeometry {
+			cell.Geometry.X += at.X
+			cell.Geometry.Y += at.Y
+		}
+		for p := range cell.Points {
+			cell.Points[p].X += at.X
+			cell.Points[p].Y += at.Y
+		}
+	}
+}
+
+// laidOut is the record of render options the page was laid out by: its own, which a shape pasted from
+// another export does not change, and the one its cells agree on where the page carries none.
+func (f *DrawioFile) laidOut() string {
+	if f.pageRender != "" {
+		return f.pageRender
+	}
+	return f.Render
+}
+
+// resolveCell makes one cell's box absolute, its containers' first; chain counts the
+// containers above the cell the resolution started at.
+func (f *DrawioFile) resolveCell(cell *DrawioCell, chain int, resolved map[string]bool) error {
+	if resolved[cell.ID] || !cell.Vertex || !cell.HasGeometry {
+		return nil
+	}
+	if chain > len(f.Cells) {
+		return fmt.Errorf("cell %s: its parents form a cycle", cell.ID)
+	}
+	parent := f.byID[cell.Parent]
+	if parent == nil {
+		if _, known := f.byID[cell.Parent]; !known && cell.Parent != "1" && cell.Parent != "0" {
+			return fmt.Errorf("cell %s has parent %q, which is no cell", cell.ID, cell.Parent)
+		}
+		resolved[cell.ID] = true
+		return nil
+	}
+	if err := f.resolveCell(parent, chain+1, resolved); err != nil {
+		return err
+	}
+	if parent.Vertex && parent.HasGeometry {
+		cell.offsetBy(parent)
+	}
+	resolved[cell.ID] = true
+	return nil
+}
+
+// offsetBy moves a cell's box by its container's; a relative cell's is first read as a
+// fraction of the container's extent.
+func (cell *DrawioCell) offsetBy(parent *DrawioCell) {
+	if cell.Relative {
+		cell.Fraction = Point{X: cell.Geometry.X, Y: cell.Geometry.Y}
+		cell.Geometry.X = cell.Fraction.X*parent.Geometry.Width + cell.Offset.X
+		cell.Geometry.Y = cell.Fraction.Y*parent.Geometry.Height + cell.Offset.Y
+	}
+	cell.Geometry.X += parent.Geometry.X
+	cell.Geometry.Y += parent.Geometry.Y
+}
+
 // drawioBoxOf reads x, y, width and height attributes, each 0 when absent.
 func drawioBoxOf(attrs map[string]string) (DrawioBox, error) {
 	var box DrawioBox
-	for name, field := range map[string]*float64{"x": &box.X, "y": &box.Y, "width": &box.Width, "height": &box.Height} {
+	// The attributes are read in one order, so the first that is no number is the one named on every run.
+	fields := [...]*float64{&box.X, &box.Y, &box.Width, &box.Height}
+	for i, name := range [...]string{"x", "y", "width", "height"} {
+		field := fields[i]
 		text, ok := attrs[name]
 		if !ok || text == "" {
 			continue
 		}
 		v, err := strconv.ParseFloat(text, 64)
-		if err != nil {
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
 			return DrawioBox{}, fmt.Errorf("%s=%q is no number", name, text)
+		}
+		if math.Abs(v) > semantics.LayoutCoordinateLimit {
+			return DrawioBox{}, fmt.Errorf("%s=%q is past the %d a drawing reaches from the origin", name, text, int(semantics.LayoutCoordinateLimit))
 		}
 		*field = v
 	}
@@ -604,4 +773,42 @@ func attrValue(attrs []xml.Attr, name string) string {
 		}
 	}
 	return ""
+}
+
+// namesViews reports whether a semantic cell of the page names a view.
+func (f *DrawioFile) namesViews() bool {
+	return slices.ContainsFunc(f.Cells, func(cell DrawioCell) bool { return cell.View != "" })
+}
+
+// roles is the role drawing the file records it was exported with, the default's when its record
+// names none; empty when the file records no render options.
+func (f *DrawioFile) roles() Roles {
+	if f.Render == "" {
+		return ""
+	}
+	for _, option := range strings.Fields(f.Render) {
+		if name, ok := strings.CutPrefix(option, "roles="); ok {
+			if roles, ok := ParseRoles(name); ok {
+				return roles
+			}
+		}
+	}
+	return RolesSeparate
+}
+
+// renderOptions is the one record of render options the page's semantic cells agree on,
+// the page's own when it has none left.
+func (f *DrawioFile) renderOptions() string {
+	render, seen := f.pageRender, false
+	for i := range f.Cells {
+		cell := &f.Cells[i]
+		if cell.Kind == "" {
+			continue
+		}
+		if seen && cell.Render != render {
+			return ""
+		}
+		render, seen = cell.Render, true
+	}
+	return render
 }

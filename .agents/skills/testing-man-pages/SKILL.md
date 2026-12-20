@@ -51,11 +51,12 @@ Compare the *sets* of flags, not spot checks. In the page a hyphen is escaped, a
 emitted as `.B \-flag` or `.BI \-flag " value"`:
 
 ```bash
-./bin/$c -help 2>&1 | grep -oE '^  -[a-zA-Z-]+' | tr -d ' ' | sort -u
-grep -oE '^\.BI? \\-[a-zA-Z\\-]+' packaging/man/man1/$c.1 | sed -E 's/^\.BI? //; s/\\//g' | sort -u
+help=-help; [ "$c" = sysml ] && help=-help=all   # bare `sysml -help` is the short screen: 14 common flags
+./bin/$c $help 2>&1 | grep -oE '^  -[a-zA-Z-]+' | tr -d ' ' | sort -u
+grep -oE '^\.(BI?|BR) \\-[a-zA-Z\\-]+' packaging/man/man1/$c.1 | sed -E 's/^\.[A-Z]+ //; s/\\//g' | sort -u
 ```
 
-Expected today: `sysml` 34 flags, `sysml-lsp` 7, `sysml-grpc` 12, `diff` silent for each.
+Expected today: `sysml` 147 flags, `sysml-lsp` 10, `sysml-grpc` 26, `diff` silent for each.
 Also check `<cmd> -man` exits 0 and writes **0 bytes to stderr** (it is piped into a file by
 `make man`, so any stderr chatter or nonzero status would corrupt the committed page).
 

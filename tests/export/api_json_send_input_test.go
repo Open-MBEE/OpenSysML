@@ -33,6 +33,7 @@ func libraryID(t *testing.T, name string) string {
 // The element form answers Type::input as the reader does (KerML 8.3.3.1.10): a send action's payload
 // and sender parameters and the inherited receiver; the graph's narrower statement is a mapping value.
 func TestAPIJSONSendActionInputListsItsInputParameters(t *testing.T) {
+	t.Parallel()
 	elements := apiJSONOf(t, `package P {
 	attribute def Sig { attribute g; }
 	port def SP;

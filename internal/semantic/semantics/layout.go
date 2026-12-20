@@ -1,12 +1,19 @@
 package semantics
 
 import (
+	"cmp"
 	"fmt"
+	"math"
+	"slices"
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
+
+// LayoutCoordinateLimit bounds a coordinate or size a DiagramLayout annotation
+// states, either side of the origin: past it the routers have no room to draw.
+const LayoutCoordinateLimit = 1e7
 
 // Qualified names of the DiagramLayout metadata definitions in the bundled
 // library.
@@ -17,15 +24,20 @@ const (
 	StyleFQN   = "DiagramLayout::Style"
 	NoteFQN    = "DiagramLayout::Note"
 	PictureFQN = "DiagramLayout::Picture"
+	// ArrangementFQN and RankFQN say how a view is laid out where nothing is
+	// positioned; DirectionFQN is the enumeration Arrangement's direction takes.
+	ArrangementFQN = "DiagramLayout::Arrangement"
+	RankFQN        = "DiagramLayout::Rank"
+	DirectionFQN   = "DiagramLayout::Direction"
 )
 
 // LayoutFQNs lists every DiagramLayout metadata definition.
-var LayoutFQNs = []string{LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN}
+var LayoutFQNs = []string{LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN, ArrangementFQN, RankFQN}
 
 // IsLayoutFQN reports whether fqn names a DiagramLayout metadata definition.
 func IsLayoutFQN(fqn string) bool {
 	switch fqn {
-	case LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN:
+	case LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN, ArrangementFQN, RankFQN:
 		return true
 	}
 	return false
@@ -41,27 +53,27 @@ type Layout struct {
 	Unplaced  bool
 	HasSize   bool
 	Collapsed bool
-	// Hidden are the compartments the annotation's show… switches turn off
-	// for the element's symbol.
-	Hidden HiddenCompartments
+	// Hidden are the compartments and the keyword line the annotation's show…
+	// switches turn off for the element's symbol.
+	Hidden HiddenParts
 }
 
-// HiddenCompartments are the compartments of one symbol a Layout's show…
-// switches turn off, one per switch bound false: showAttributes, showParts,
-// showReferences, showPorts, showConstraints, showItems, showActions.
-type HiddenCompartments struct {
+// HiddenParts are the parts of a symbol's box a Layout's show… switches bound
+// false turn off: a compartment each, and the «kind» line of showKeyword.
+type HiddenParts struct {
 	Attributes, Parts, References, Ports, Constraints, Items, Actions bool
+	Keyword                                                           bool
 }
 
-// Any reports whether any compartment is hidden.
-func (h HiddenCompartments) Any() bool {
-	return h != HiddenCompartments{}
+// Any reports whether any part is hidden.
+func (h HiddenParts) Any() bool {
+	return h != HiddenParts{}
 }
 
 // Hides reports whether the compartment named as the graphical notation
 // heads it ("attributes", "parts", "ports", …) is hidden; "references" is the
 // `ref` rows, whichever compartment lists them.
-func (h HiddenCompartments) Hides(compartment string) bool {
+func (h HiddenParts) Hides(compartment string) bool {
 	switch compartment {
 	case "attributes":
 		return h.Attributes
@@ -81,16 +93,17 @@ func (h HiddenCompartments) Hides(compartment string) bool {
 	return false
 }
 
-// layoutSwitches are Layout's per-compartment show… attributes and the
-// compartment each hides when bound false.
-var layoutSwitches = map[string]func(*HiddenCompartments) *bool{
-	"showAttributes":  func(h *HiddenCompartments) *bool { return &h.Attributes },
-	"showParts":       func(h *HiddenCompartments) *bool { return &h.Parts },
-	"showReferences":  func(h *HiddenCompartments) *bool { return &h.References },
-	"showPorts":       func(h *HiddenCompartments) *bool { return &h.Ports },
-	"showConstraints": func(h *HiddenCompartments) *bool { return &h.Constraints },
-	"showItems":       func(h *HiddenCompartments) *bool { return &h.Items },
-	"showActions":     func(h *HiddenCompartments) *bool { return &h.Actions },
+// layoutSwitches are Layout's show… attributes and the part of the box each
+// hides when bound false.
+var layoutSwitches = map[string]func(*HiddenParts) *bool{
+	"showAttributes":  func(h *HiddenParts) *bool { return &h.Attributes },
+	"showParts":       func(h *HiddenParts) *bool { return &h.Parts },
+	"showReferences":  func(h *HiddenParts) *bool { return &h.References },
+	"showPorts":       func(h *HiddenParts) *bool { return &h.Ports },
+	"showConstraints": func(h *HiddenParts) *bool { return &h.Constraints },
+	"showItems":       func(h *HiddenParts) *bool { return &h.Items },
+	"showActions":     func(h *HiddenParts) *bool { return &h.Actions },
+	"showKeyword":     func(h *HiddenParts) *bool { return &h.Keyword },
 }
 
 // Waypoint is one point of a Route, in the units of Layout.
@@ -111,10 +124,11 @@ type Canvas struct {
 	HasSize       bool
 }
 
-// Style is how one Style annotation says its element is drawn: colours as
-// "#RRGGBB", each "" when unstated; Font "" and FontSize 0 likewise.
+// Style is how a Style annotation draws its element: "#RRGGBB" colours and a
+// line width and font size in points, each the zero value when unstated.
 type Style struct {
 	Fill, Line, Text string
+	LineWidth        float64
 	Font             string
 	FontSize         float64
 	Bold, Italic     bool
@@ -152,7 +166,8 @@ type LayoutProblem struct {
 // LayoutSite is one DiagramLayout annotation of an element: where it was
 // stated, the geometry it binds, and the bindings that could not be read.
 type LayoutSite struct {
-	// TypeFQN is LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN or PictureFQN.
+	// TypeFQN is LayoutFQN, RouteFQN, CanvasFQN, StyleFQN, NoteFQN, PictureFQN,
+	// ArrangementFQN or RankFQN.
 	TypeFQN string
 	// Node states the annotation; Scope is where it is declared.
 	Node  ast.Node
@@ -167,18 +182,23 @@ type LayoutSite struct {
 	// Via is the namespace an `about` clause named the element through, when
 	// qualified: `about Acquire::start` positions the start Acquire inherits.
 	Via *symbols.Symbol
+	// Through is every namespace that qualified name passes, outermost first and Via last:
+	// `about Plant::tank1::valve::seat` is about the seat of tank1's valve, not tank2's.
+	Through []*symbols.Symbol
 	// General is the element a Route names with `ref :>> general : G;`: the
 	// Route steers the edge drawn from the annotated element to G for its
 	// specialization, not an edge the element declares itself. Nil otherwise.
 	General *symbols.Symbol
-	// Exactly one of Layout, Route, Canvas, Style, Note and Picture is set when
-	// the annotation reads; all are nil when a binding it needs has a Problem.
-	Layout  *Layout
-	Route   *Route
-	Canvas  *Canvas
-	Style   *Style
-	Note    *Note
-	Picture *Picture
+	// Exactly one of the eight is set when the annotation reads; all are nil when a
+	// binding it needs has a Problem.
+	Layout      *Layout
+	Route       *Route
+	Canvas      *Canvas
+	Style       *Style
+	Note        *Note
+	Picture     *Picture
+	Arrangement *Arrangement
+	Rank        *Rank
 	// PointCount is the number of values a Route binds to points, whether or
 	// not they read as waypoints.
 	PointCount int
@@ -191,7 +211,8 @@ type LayoutSite struct {
 
 // Applies reports whether the site carries geometry a rendering can use.
 func (s *LayoutSite) Applies() bool {
-	return s != nil && (s.Layout != nil || s.Route != nil || s.Canvas != nil || s.Style != nil || s.Note != nil || s.Picture != nil)
+	return s != nil && (s.Layout != nil || s.Route != nil || s.Canvas != nil || s.Style != nil || s.Note != nil || s.Picture != nil ||
+		s.Arrangement != nil || s.Rank != nil)
 }
 
 // Origin is where the annotation is stated: the document its scope belongs to
@@ -239,7 +260,7 @@ func (m *Model) LayoutSitesOf(sym *symbols.Symbol) []*LayoutSite {
 		if !IsLayoutFQN(fqn) {
 			continue
 		}
-		site := &LayoutSite{TypeFQN: fqn, Node: a.node, Scope: a.scope, About: a.about, Via: a.via}
+		site := &LayoutSite{TypeFQN: fqn, Node: a.node, Scope: a.scope, About: a.about, Via: a.via, Through: a.through}
 		if a.about || fqn == NoteFQN {
 			site.View = enclosingView(a.scope)
 		}
@@ -258,6 +279,10 @@ func (m *Model) LayoutSitesOf(sym *symbols.Symbol) []*LayoutSite {
 			m.readNote(site, bindings)
 		case PictureFQN:
 			m.readPicture(site, bindings)
+		case ArrangementFQN:
+			m.readArrangement(site, sym, bindings)
+		case RankFQN:
+			m.readRank(site, sym)
 		}
 		out = append(out, site)
 	}
@@ -347,8 +372,13 @@ func (m *Model) MemberStyleOf(view, owner *symbols.Symbol, name string) (*Layout
 // view: those naming the member as owner's, as MemberLayoutOf resolves them,
 // then the declaring owner's; every one applying in view applies, as NotesOf.
 func (m *Model) MemberNotesOf(view, owner *symbols.Symbol, name string) []*LayoutSite {
+	return m.MemberNotesThrough(view, []*symbols.Symbol{owner}, name)
+}
+
+// MemberNotesThrough is MemberNotesOf for the member drawn under owners, as MemberLayoutThrough.
+func (m *Model) MemberNotesThrough(view *symbols.Symbol, owners []*symbols.Symbol, name string) []*LayoutSite {
 	var out []*LayoutSite
-	for _, site := range m.memberSitesOf(owner, name, NoteFQN) {
+	for _, site := range m.memberSitesThrough(owners, name, NoteFQN) {
 		if site.InView(view) {
 			out = append(out, site)
 		}
@@ -356,28 +386,223 @@ func (m *Model) MemberNotesOf(view, owner *symbols.Symbol, name string) []*Layou
 	return out
 }
 
-// memberSitesOf lists the annotations of type typeFQN naming the member owner
-// has under name as owner's, then those of the declaring owner an inheriting
-// owner falls back to, each in declaration order.
+// memberSitesOf lists the annotations of type typeFQN naming owner's member name as owner's,
+// then as a general's it comes through, nearest first, then through another definition typing
+// the owner, then as the declaring owner's.
 func (m *Model) memberSitesOf(owner *symbols.Symbol, name, typeFQN string) []*LayoutSite {
 	member, ok := m.LookupMember(owner, name)
 	if !ok {
 		return nil
 	}
 	declares := sameElement(member.Owner(), owner)
-	var owners, inherited []*LayoutSite
+	generals := m.AllSupertypes(owner)
+	through := make([][]*LayoutSite, len(generals))
+	var owners, typing, inherited []*LayoutSite
 	for _, site := range m.LayoutSitesOf(member) {
 		if site.TypeFQN != typeFQN {
 			continue
 		}
-		switch via := m.memberSiteOwner(site, member, name); {
+		via := m.memberSiteOwner(site, member, name)
+		general := -1
+		if via != nil && !sameElement(via, member.Owner()) {
+			general = slices.IndexFunc(generals, func(general *symbols.Symbol) bool { return sameElement(via, general) })
+		}
+		switch {
 		case sameElement(via, owner), via == nil && declares:
 			owners = append(owners, site)
-		case via == nil || sameElement(via, member.Owner()):
+		case general >= 0:
+			through[general] = append(through[general], site)
+		case via != nil && !sameElement(via, member.Owner()) && m.Conforms(via, member.Owner()) && m.locates(via, owner, member):
+			// One through a definition inheriting the member, typing the owner, is nearer than the declaration's.
+			typing = append(typing, site)
+		case via == nil || m.locates(via, owner, member):
 			inherited = append(inherited, site)
 		}
 	}
-	return append(owners, inherited...)
+	return slices.Concat(owners, slices.Concat(through...), typing, inherited)
+}
+
+// MemberRouteOf resolves the Route of the edge drawn for the member owner has
+// under name in view, as MemberLayoutOf resolves that member's Layout.
+func (m *Model) MemberRouteOf(view, owner *symbols.Symbol, name string) (*LayoutSite, bool) {
+	sites := m.memberSitesOf(owner, name, RouteFQN)
+	return pickSite(view, slices.DeleteFunc(sites, func(site *LayoutSite) bool { return site.General != nil }))
+}
+
+// GeneralsMemberRouteOf resolves the Route owner's member name takes from a general in view
+// once owner states none of its own: what an emptied Route of owner's own overrides.
+func (m *Model) GeneralsMemberRouteOf(view, owner *symbols.Symbol, name string) (*LayoutSite, bool) {
+	return m.generalsMemberSiteOf(view, owner, name, RouteFQN)
+}
+
+// GeneralsMemberStyleOf resolves the Style owner's member name takes from a general in view
+// once owner states none of its own: what an emptied Style of owner's own overrides.
+func (m *Model) GeneralsMemberStyleOf(view, owner *symbols.Symbol, name string) (*LayoutSite, bool) {
+	return m.generalsMemberSiteOf(view, owner, name, StyleFQN)
+}
+
+// generalsMemberSiteOf is the annotation of a kind owner's member name takes from a general in view.
+func (m *Model) generalsMemberSiteOf(view, owner *symbols.Symbol, name, typeFQN string) (*LayoutSite, bool) {
+	member, ok := m.LookupMember(owner, name)
+	if !ok {
+		return nil, false
+	}
+	sites := m.memberSitesOf(owner, name, typeFQN)
+	return pickSite(view, slices.DeleteFunc(sites, func(site *LayoutSite) bool {
+		return site.General != nil || sameElement(m.memberSiteOwner(site, member, name), owner)
+	}))
+}
+
+// MemberLayoutThrough is MemberLayoutOf for the member drawn under owners, the nodes it is drawn
+// in outermost first: a Layout naming it through another usage of one of them is not about it.
+func (m *Model) MemberLayoutThrough(view *symbols.Symbol, owners []*symbols.Symbol, name string) (*LayoutSite, bool) {
+	return pickSite(view, m.memberSitesThrough(owners, name, LayoutFQN))
+}
+
+// MemberStyleThrough resolves a Style as MemberLayoutThrough resolves a Layout.
+func (m *Model) MemberStyleThrough(view *symbols.Symbol, owners []*symbols.Symbol, name string) (*LayoutSite, bool) {
+	return pickSite(view, m.memberSitesThrough(owners, name, StyleFQN))
+}
+
+// memberSitesThrough is memberSitesOf the last of owners, less the sites naming the member
+// through another chain of owners, those naming more of this chain first.
+func (m *Model) memberSitesThrough(owners []*symbols.Symbol, name, typeFQN string) []*LayoutSite {
+	if len(owners) == 0 {
+		return nil
+	}
+	return m.sitesNamedThrough(m.memberSitesOf(owners[len(owners)-1], name, typeFQN), owners)
+}
+
+// LayoutThrough is LayoutOf for elem drawn under owners, outermost first: a Layout naming it
+// through another usage of one of them is not about it.
+func (m *Model) LayoutThrough(view *symbols.Symbol, owners []*symbols.Symbol, elem *symbols.Symbol) (*LayoutSite, bool) {
+	return pickSite(view, m.sitesThrough(owners, elem, LayoutFQN))
+}
+
+// StyleThrough resolves a Style as LayoutThrough resolves a Layout.
+func (m *Model) StyleThrough(view *symbols.Symbol, owners []*symbols.Symbol, elem *symbols.Symbol) (*LayoutSite, bool) {
+	return pickSite(view, m.sitesThrough(owners, elem, StyleFQN))
+}
+
+func (m *Model) sitesThrough(owners []*symbols.Symbol, elem *symbols.Symbol, typeFQN string) []*LayoutSite {
+	var sites []*LayoutSite
+	for _, site := range m.LayoutSitesOf(elem) {
+		if site.TypeFQN == typeFQN {
+			sites = append(sites, site)
+		}
+	}
+	return m.sitesNamedThrough(sites, owners)
+}
+
+// sitesNamedThrough is the sites NamedThrough owners, those naming more of the chain first.
+func (m *Model) sitesNamedThrough(sites []*LayoutSite, owners []*symbols.Symbol) []*LayoutSite {
+	var out []*LayoutSite
+	named := map[*LayoutSite]int{}
+	for _, site := range sites {
+		if n, ok := m.NamedThrough(site, owners); ok {
+			named[site] = n
+			out = append(out, site)
+		}
+	}
+	// Of two naming as many owners, the one through an inheriting namespace is nearer than the declaration's.
+	slices.SortStableFunc(out, func(a, b *LayoutSite) int {
+		return cmp.Or(named[b]-named[a], cmp.Compare(boolInt(m.inheritsAlong(b.Through)), boolInt(m.inheritsAlong(a.Through))))
+	})
+	return out
+}
+
+// NamedThrough reports whether site, about a member of the last of owners, names it through that
+// chain or through the declaring owner one of them inherits from, and how many it names above the last.
+func (m *Model) NamedThrough(site *LayoutSite, owners []*symbols.Symbol) (int, bool) {
+	path := site.Through
+	if len(path) == 0 || len(owners) == 0 || !sameElement(path[len(path)-1], owners[len(owners)-1]) {
+		return 0, true
+	}
+	exact := 0
+	for i, j := len(path)-2, len(owners)-2; i >= 0 && j >= 0; i, j = i-1, j-1 {
+		if sameElement(path[i], owners[j]) {
+			exact++
+			continue
+		}
+		return exact, m.locates(path[i], owners[j], owners[j+1])
+	}
+	return exact, true
+}
+
+// PlacesUnder reports whether site, about target, names member on its way to target, and if so
+// whether it is about member as drawn under owners or about something nested in that node.
+func (m *Model) PlacesUnder(site *LayoutSite, target *symbols.Symbol, owners []*symbols.Symbol, member *symbols.Symbol) (named, placed bool) {
+	path := append(slices.Clone(site.Through), target)
+	for k, step := range path {
+		if !sameElement(step, member) {
+			continue
+		}
+		if k == 0 || len(owners) == 0 {
+			return true, true
+		}
+		named = true
+		if sameElement(path[k-1], owners[len(owners)-1]) {
+			_, placed = m.NamedThrough(&LayoutSite{Through: path[:k]}, owners)
+		} else {
+			placed = m.locates(path[k-1], owners[len(owners)-1], member)
+		}
+		if placed {
+			return true, true
+		}
+	}
+	return named, false
+}
+
+// locates reports whether namespace, named in an `about` above member where member is drawn in
+// usage, only locates member: it declares it, does not inherit it, or is a type of usage.
+func (m *Model) locates(namespace, usage, member *symbols.Symbol) bool {
+	declaring := member.Owner()
+	return sameElement(declaring, namespace) || !m.Conforms(namespace, declaring) || !namespace.IsFeature() && m.Conforms(usage, namespace)
+}
+
+// AboutDeclared reports whether site is about sym as declared, wherever it is drawn: it names sym
+// through no namespace that inherits the one named after it.
+func (m *Model) AboutDeclared(site *LayoutSite, sym *symbols.Symbol) bool {
+	path := slices.Clone(site.Through)
+	if via := m.MemberLayoutOwner(site, sym); len(path) == 0 && via != nil {
+		// An unqualified `about` names the member through the body that states it.
+		path = append(path, via)
+	}
+	return !m.inheritsAlong(append(path, sym))
+}
+
+// AboutUsage reports whether site names sym through a usage inheriting the one named after it:
+// it is then about sym in that usage, not in every usage a definition types.
+func (m *Model) AboutUsage(site *LayoutSite, sym *symbols.Symbol) bool {
+	path := append(slices.Clone(site.Through), sym)
+	for i := 1; i < len(path); i++ {
+		if path[i-1].IsFeature() && m.inheritsAlong(path[i-1:i+1]) {
+			return true
+		}
+	}
+	return false
+}
+
+// inheritsAlong reports whether a namespace of path inherits the one named after it.
+func (m *Model) inheritsAlong(path []*symbols.Symbol) bool {
+	for i := 1; i < len(path); i++ {
+		if declaring := path[i].Owner(); !sameElement(declaring, path[i-1]) && m.Conforms(path[i-1], declaring) {
+			return true
+		}
+	}
+	return false
+}
+
+// NamesUsage reports whether site, NamedThrough owners, names every one of them that inherits
+// the next: it is then about the member drawn under this chain alone, not every chain's.
+func (m *Model) NamesUsage(site *LayoutSite, owners []*symbols.Symbol) bool {
+	n, ok := m.NamedThrough(site, owners)
+	for j := 0; ok && j < len(owners)-1; j++ {
+		if !sameElement(owners[j+1].Owner(), owners[j]) {
+			return n >= len(owners)-1-j
+		}
+	}
+	return ok
 }
 
 // MemberLayoutOwner is the namespace a Layout site positions member as a member
@@ -653,6 +878,11 @@ func (m *Model) readLayout(site *LayoutSite, bindings []MetadataBinding) {
 		return
 	}
 	layout.HasSize = hasWidth && hasHeight
+	// A box of no extent leaves the routers nothing to draw round.
+	if (hasWidth && layout.Width == 0) || (hasHeight && layout.Height == 0) {
+		site.Problems = append(site.Problems, LayoutProblem{Node: site.Node, Message: "width and height of Layout must not be 0"})
+		return
+	}
 	if hasWidth != hasHeight {
 		site.Problems = append(site.Problems, LayoutProblem{Node: site.Node, Message: "Layout binds one of width and height; a size needs both"})
 	}
@@ -698,24 +928,17 @@ func (m *Model) readRoute(site *LayoutSite, bindings []MetadataBinding) {
 // readGeneral reads the general a Route body names, `ref :>> general : G;`,
 // into site.General; false when G resolves to no element.
 func (m *Model) readGeneral(site *LayoutSite) bool {
-	for _, member := range metadataBody(site.Node) {
-		usage := metadataBodyFeature(member)
-		if usage == nil || redefinedFeatureName(usage) != "general" {
-			continue
-		}
-		typeRef := typingTargetName(usage)
-		if typeRef == nil {
-			continue
-		}
-		if general := m.resolveMetadataType(valueScope(site.Scope, site.Node), typeRef); general != nil {
-			site.General = general
-			return true
-		}
-		site.Problems = append(site.Problems, LayoutProblem{Node: typeRef,
-			Message: fmt.Sprintf("Route names general %s, which resolves to no element", typeRef.Text())})
-		return false
+	typeRef := metadataFeatureTyping(site.Node, "general")
+	if typeRef == nil {
+		return true
 	}
-	return true
+	if general := m.resolveMetadataType(valueScope(site.Scope, site.Node), typeRef); general != nil {
+		site.General = general
+		return true
+	}
+	site.Problems = append(site.Problems, LayoutProblem{Node: typeRef,
+		Message: fmt.Sprintf("Route names general %s, which resolves to no element", typeRef.Text())})
+	return false
 }
 
 // typingTargetName is the name a usage's typing clause states, nil when it
@@ -768,8 +991,8 @@ func (m *Model) readCanvas(site *LayoutSite, bindings []MetadataBinding) {
 	}
 }
 
-// readStyle reads a Style body: colours are "#RRGGBB" strings, font a
-// string, fontSize a real, bold and italic booleans, every one optional.
+// readStyle reads a Style body, every feature optional: "#RRGGBB" colours, a
+// positive lineWidth, a font, a fontSize, and the bold and italic booleans.
 func (m *Model) readStyle(site *LayoutSite, bindings []MetadataBinding) {
 	style := &Style{}
 	ok := true
@@ -779,6 +1002,15 @@ func (m *Model) readStyle(site *LayoutSite, bindings []MetadataBinding) {
 			ok = m.readColor(site, b, &style.Fill) && ok
 		case "line":
 			ok = m.readColor(site, b, &style.Line) && ok
+		case "lineWidth":
+			if b.Value != nil {
+				stated := m.readReal(site, b, &style.LineWidth)
+				positive := stated && style.LineWidth > 0 && !math.IsInf(style.LineWidth, 1)
+				if stated && !positive {
+					site.Problems = append(site.Problems, LayoutProblem{Node: b.Value, Message: "lineWidth of Style is not a positive finite number"})
+				}
+				ok = positive && ok
+			}
 		case "text":
 			ok = m.readColor(site, b, &style.Text) && ok
 		case "font":
@@ -960,7 +1192,13 @@ func (m *Model) readRealValue(site *LayoutSite, scope *symbols.Scope, value ast.
 	switch v.Kind {
 	case symbols.FilterValueReal, symbols.FilterValueRational, symbols.FilterValueInt:
 		n, _ := FilterNumber(v)
-		*into = n.AsReal()
+		number := n.AsReal()
+		if math.IsNaN(number) || math.Abs(number) > LayoutCoordinateLimit {
+			site.Problems = append(site.Problems, LayoutProblem{Node: value,
+				Message: fmt.Sprintf("%s of %s is past the %d a drawing reaches from the origin", feature, symbols.LastSegment(site.TypeFQN), int(LayoutCoordinateLimit))})
+			return false
+		}
+		*into = number
 	default:
 		site.Problems = append(site.Problems, LayoutProblem{Node: value,
 			Message: fmt.Sprintf("%s of %s is not a constant number", feature, symbols.LastSegment(site.TypeFQN))})

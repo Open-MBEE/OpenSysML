@@ -22,6 +22,8 @@ type element struct {
 	File    string
 	Implied bool
 	Props   map[string]any
+	// id is the id our writer gave the element; the pilot's elements state none.
+	id string
 }
 
 // idKeys maps the ids one side's export uses to stable keys.

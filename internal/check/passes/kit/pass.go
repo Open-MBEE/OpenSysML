@@ -71,10 +71,25 @@ type Context struct {
 	memberCache map[*symbols.Scope][]*symbols.Symbol
 	scopedNodes map[*symbols.Scope][]ScopedNode
 	newModel    func(*resolve.Resolver) *semantics.Model
+	// specification is the sibling context Specification made, kept for the run.
+	specification *Context
 	// failures is where the tiers below the pass now running found blocking
 	// faults, so an element-scoped pass can gate itself per element.
 	failures []source.Span
+	// treesRequired is set once a pass read the trees of other documents.
+	treesRequired bool
 }
+
+// RequireTrees notes that the analysis read what only other documents' syntax trees
+// answer, as drawing a view does: a workspace holding one as its record hydrates and reruns.
+func (c *Context) RequireTrees() {
+	if c != nil {
+		c.treesRequired = true
+	}
+}
+
+// TreesRequired reports whether a pass of the run called RequireTrees.
+func (c *Context) TreesRequired() bool { return c != nil && c.treesRequired }
 
 // Batch is what a batch of analyses computes once before its documents are
 // analyzed together; anything a pass would gather over every document belongs here.
@@ -101,6 +116,15 @@ type Batch struct {
 type Options struct {
 	// Conformance is the strictness the notation is judged at.
 	Conformance diag.ConformanceMode
+	// ModelHygiene also runs the model hygiene lints, which hold of most valid
+	// models: for a caller that applies a lint selection (passes.WithoutLints).
+	ModelHygiene bool
+	// UnusedDefinitions also judges unused-definition, the one hygiene lint that
+	// gathers the names every workspace document writes, again after each edit.
+	UnusedDefinitions bool
+	// RedefinitionsOutsideInheritance also judges redefinition-outside-inheritance outside
+	// strict conformance, the one lint that resolves the members of every type a feature is declared in.
+	RedefinitionsOutsideInheritance bool
 	// Context, when set, stops the run between passes once it is done; the caller
 	// then discards the partial diagnostics. A workspace's kept options leave it nil.
 	Context context.Context
@@ -121,8 +145,12 @@ func NewContext(name string, kind source.Kind, idx *symbols.Index, parseDiags []
 
 // Share hands the context a resolver, model and gathers that outlive it — a
 // workspace's, kept across analyses — instead of the fresh ones it would make.
+// The model is attached to the resolver, as Model attaches the one it makes.
 func (c *Context) Share(resolver *resolve.Resolver, model *semantics.Model, gathers *Gathers) {
 	c.resolver, c.model, c.gathers = resolver, model, gathers
+	if resolver != nil && model != nil {
+		resolver.SetModel(model)
+	}
 }
 
 // InBatch places the context in batch, reading the gathers the batch shares
@@ -188,6 +216,25 @@ func (c *Context) DownstreamAnchoredIn(span source.Span) bool {
 	return false
 }
 
+// Specification is c's document under a resolver and model of its own that type collection
+// operations as the specification alone does (semantics.Model.TypeBySpecification).
+func (c *Context) Specification() *Context {
+	if c.specification == nil {
+		spec := &Context{
+			Name: c.Name, Kind: c.Kind, Index: c.Index, ParseDiagnostics: c.ParseDiagnostics,
+			Options: c.Options, Batch: c.Batch, Source: c.Source,
+			gathers: c.Gathers(), newModel: c.newModel,
+		}
+		if c.Batch != nil && c.Batch.Collisions != nil {
+			spec.Resolver().ShareCollisions(c.Batch.Collisions)
+		}
+		spec.Model().TypeBySpecification()
+		c.specification = spec
+	}
+	c.specification.failures = c.failures
+	return c.specification
+}
+
 // Resolver returns the shared resolver for this context, creating it on first
 // use so multiple passes reuse one memoized instance.
 func (c *Context) Resolver() *resolve.Resolver {
@@ -219,8 +266,8 @@ func (c *Context) Model() *semantics.Model {
 		c.model = c.newModel(c.Resolver())
 		// Attach model to resolver for inheritance-aware member resolution
 		c.Resolver().SetModel(c.model)
-		if c.Batch != nil {
-			c.model.SetSourceText(c.Batch.Source)
+		if c.Source != nil {
+			c.model.SetSourceText(c.Source)
 		}
 	}
 	return c.model

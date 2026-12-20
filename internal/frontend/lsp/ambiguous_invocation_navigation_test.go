@@ -75,6 +75,7 @@ func referencesAt(t *testing.T, s *Server, name, src, needle string) []protocol.
 // tied, in declaration order, and not the broader one they also fit; a call that
 // selects one still goes to it.
 func TestDefinitionListsAmbiguousOverloads(t *testing.T) {
+	t.Parallel()
 	_, s, name := openAmbiguousNavigation(t)
 	src := ambiguousNavigationSrc
 
@@ -107,6 +108,7 @@ func TestDefinitionListsAmbiguousOverloads(t *testing.T) {
 // Find-references never counts an ambiguous call for any of its overloads, and
 // from the ambiguous call itself there is no one declaration to list uses of.
 func TestReferencesSkipAmbiguousCalls(t *testing.T) {
+	t.Parallel()
 	_, s, name := openAmbiguousNavigation(t)
 	src := ambiguousNavigationSrc
 
@@ -136,6 +138,7 @@ func TestReferencesSkipAmbiguousCalls(t *testing.T) {
 // Rename leaves an ambiguous call as written, whichever tied overload is renamed,
 // and refuses to start from the call itself.
 func TestRenameSkipsAmbiguousCalls(t *testing.T) {
+	t.Parallel()
 	ws, _, name := openAmbiguousNavigation(t)
 
 	out, err := applyRename(t, ws, name, "pick { in x : Integer; return : Integer = 1;", "choose")
@@ -173,6 +176,7 @@ func TestRenameSkipsAmbiguousCalls(t *testing.T) {
 // Hover on an ambiguous call names each tied overload rather than one of them
 // or the declaration the call sits in.
 func TestHoverNamesAmbiguousOverloads(t *testing.T) {
+	t.Parallel()
 	_, s, name := openAmbiguousNavigation(t)
 	src := ambiguousNavigationSrc
 	off := strings.Index(src, "pick(2)")
@@ -207,6 +211,7 @@ func TestHoverNamesAmbiguousOverloads(t *testing.T) {
 // The ambiguous-call hover ranges over the content its reference was collected
 // from, so a document removed between the two steps of one request cannot crash it.
 func TestAmbiguousHoverSurvivesDocumentRemoval(t *testing.T) {
+	t.Parallel()
 	ws, s, name := openAmbiguousNavigation(t)
 	doc := ws.Document(name)
 	content := doc.Content
@@ -274,6 +279,7 @@ func startLines(locs []protocol.Location) []uint32 {
 // On a qualified ambiguous call, only the called name lists the tied overloads;
 // the qualifier goes to the namespace it names as anywhere else.
 func TestDefinitionOnQualifiedAmbiguousCall(t *testing.T) {
+	t.Parallel()
 	_, s, name := openQualifiedAmbiguity(t)
 	src := qualifiedAmbiguitySrc
 
@@ -301,6 +307,7 @@ func TestDefinitionOnQualifiedAmbiguousCall(t *testing.T) {
 // when listing the namespace's references and when starting from the qualifier;
 // only the called name is left out.
 func TestReferencesOnQualifiedAmbiguousCall(t *testing.T) {
+	t.Parallel()
 	_, s, name := openQualifiedAmbiguity(t)
 	src := qualifiedAmbiguitySrc
 
@@ -333,6 +340,7 @@ func TestReferencesOnQualifiedAmbiguousCall(t *testing.T) {
 // specific overloads: rename refuses to start from it, renaming either alias leaves
 // it as written, and neither alias counts it among its references.
 func TestRenameSkipsAliasedAmbiguousCall(t *testing.T) {
+	t.Parallel()
 	ws, s, name := openQualifiedAmbiguity(t)
 	src := qualifiedAmbiguitySrc
 
@@ -383,6 +391,7 @@ part def Q :> Names {
 // A call through one of two same-named aliases is a use of the alias whose target it
 // selects, not the first found: references list it there only; renaming the other skips it.
 func TestReferencesAndRenameFollowSelectedAlias(t *testing.T) {
+	t.Parallel()
 	src := selectingAliasesSrc
 	ws := model.NewWorkspace()
 	name := uri.File("/tmp/selecting_aliases.sysml").FsPath()
@@ -458,6 +467,7 @@ func hoverOf(t *testing.T, s *Server, name, src, needle string) *protocol.Hover 
 // treat the separator as the whole reference — the tied set for an ambiguous call,
 // the selected overload otherwise.
 func TestSeparatorOfQualifiedAmbiguousCall(t *testing.T) {
+	t.Parallel()
 	_, s, name := openQualifiedAmbiguity(t)
 	src := qualifiedAmbiguitySrc
 
@@ -489,6 +499,7 @@ func TestSeparatorOfQualifiedAmbiguousCall(t *testing.T) {
 // A `$::` with no name after it — mid-edit — is a reference with no segments;
 // references and rename scan every reference and must pass over it.
 func TestReferencesAndRenameSkipNamelessReference(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	part def Wheel;
 	part w : Wheel;

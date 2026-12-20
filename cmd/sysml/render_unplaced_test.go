@@ -99,3 +99,56 @@ func TestRenderUnplaced(t *testing.T) {
 		t.Errorf("a placement without a view = %d\n%s", alone.status, alone.output())
 	}
 }
+
+// TestRenderUnplacedNoticeOnStderr checks that -render and -render-all say on stderr, in every
+// graph form, which nodes a positioned drawing left undrawn and the flag that draws them.
+func TestRenderUnplacedNoticeOnStderr(t *testing.T) {
+	binary := buildCLI(t)
+	fixture := filepath.Join("..", "..", "internal", "doc", "docrender", "testdata", "placed_report.sysml")
+	const notice = "note: 1 node(s) without a position, left undrawn; -render-unplaced strip draws them\n"
+	for _, form := range []string{"dot", "mermaid", "plantuml", "d2", "drawio"} {
+		omitted := runFiles(t, binary, []string{fixture}, "-render", "Placed::placedView", "-render-form", form)
+		if omitted.status != exitHolds || !strings.Contains(omitted.stderr, notice) {
+			t.Errorf("-render -render-form %s = %d, stderr lacks %q:\n%s", form, omitted.status, notice, omitted.stderr)
+		}
+		if strings.Contains(omitted.stdout, "-render-unplaced") {
+			t.Errorf("-render -render-form %s names the flag in the artifact:\n%s", form, omitted.stdout)
+		}
+		for _, placement := range []string{"omit", "strip"} {
+			named := runFiles(t, binary, []string{fixture}, "-render", "Placed::placedView", "-render-form", form, "-render-unplaced", placement)
+			if named.status != exitHolds || strings.Contains(named.stderr, notice) != (placement == "omit") {
+				t.Errorf("-render -render-form %s -render-unplaced %s = %d, stderr:\n%s", form, placement, named.status, named.stderr)
+			}
+		}
+	}
+	text := runFiles(t, binary, []string{fixture}, "-render", "Placed::placedView", "-render-form", "text")
+	if text.status != exitHolds || strings.Contains(text.stderr, "left undrawn") {
+		t.Errorf("the text form draws every node, yet -render = %d, stderr:\n%s", text.status, text.stderr)
+	}
+
+	all := runFiles(t, binary, []string{fixture}, "-render-all", filepath.Join(t.TempDir(), "rendered"), "-render-form", "dot")
+	if all.status != exitHolds || !strings.Contains(all.stderr, "Placed::placedView: "+notice) {
+		t.Errorf("-render-all = %d, stderr lacks the view's notice:\n%s", all.status, all.stderr)
+	}
+	stripped := runFiles(t, binary, []string{fixture}, "-render-all", filepath.Join(t.TempDir(), "rendered"), "-render-form", "dot", "-render-unplaced", "strip")
+	if stripped.status != exitHolds || strings.Contains(stripped.stderr, "left undrawn") {
+		t.Errorf("-render-all -render-unplaced strip = %d, stderr:\n%s", stripped.status, stripped.stderr)
+	}
+
+	rows := filepath.Join("..", "..", "internal", "ir", "view", "testdata", "tree-compartments.sysml")
+	const under = "note: 10 node(s) without a position, drawn as compartment rows of the node above them, and 1 node(s) under them left undrawn; -render-unplaced strip draws them\n"
+	for _, form := range []string{"dot", "mermaid", "plantuml", "d2", "drawio"} {
+		folded := runFiles(t, binary, []string{rows}, "-render", "AmplifierViews::positioned", "-render-form", form)
+		if folded.status != exitHolds || !strings.Contains(folded.stderr, under) {
+			t.Errorf("-render -render-form %s of a row hiding a node = %d, stderr lacks %q:\n%s", form, folded.status, under, folded.stderr)
+		}
+		strip := runFiles(t, binary, []string{rows}, "-render", "AmplifierViews::positioned", "-render-form", form, "-render-unplaced", "strip")
+		if strip.status != exitHolds || strings.Contains(strip.stderr, "-render-unplaced strip draws them") {
+			t.Errorf("-render -render-form %s -render-unplaced strip = %d, stderr:\n%s", form, strip.status, strip.stderr)
+		}
+		most := runFiles(t, binary, []string{rows}, "-render", "AmplifierViews::positioned", "-render-form", form, "-render-compartments", "most")
+		if most.status != exitHolds || strings.Contains(most.stderr, "compartment rows") {
+			t.Errorf("-render -render-form %s -render-compartments most = %d, stderr names the flag for rows it does not undo:\n%s", form, most.status, most.stderr)
+		}
+	}
+}

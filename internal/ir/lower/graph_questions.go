@@ -149,19 +149,89 @@ func labelOr(name, kind string) string {
 	return kind
 }
 
+// declared is the declaration behind id, nil for a nil graph and for an id it does not index.
+func (g *ActionGraph) declared(id program.NodeID) ast.Node {
+	if g == nil {
+		return nil
+	}
+	return g.Provenance.Node(id)
+}
+
 // HasStepMultiplicityOf is HasStepMultiplicity of the node behind id.
 func (g *ActionGraph) HasStepMultiplicityOf(id program.NodeID, model *semantics.Model) bool {
-	return g.HasStepMultiplicity(g.Provenance.Node(id), model)
+	return g.HasStepMultiplicity(g.declared(id), model)
 }
 
 // StepCountOf is StepCount of the node behind id.
 func (g *ActionGraph) StepCountOf(id program.NodeID, model *semantics.Model) (int64, error) {
-	return g.StepCount(g.Provenance.Node(id), model)
+	return g.StepCount(g.declared(id), model)
 }
 
 // CheckStepOf is CheckStep of the node behind id.
 func (g *ActionGraph) CheckStepOf(id program.NodeID, model *semantics.Model) error {
-	return g.CheckStep(g.Provenance.Node(id), model)
+	return g.CheckStep(g.declared(id), model)
+}
+
+// DeclaredStep is a flow of the one step and the step's id in it, for asking the step questions
+// of a performance no flow orders (a state's entry, do or exit); no flow for a nil step.
+func DeclaredStep(step *ast.Usage, scope *symbols.Scope) (*ActionGraph, program.NodeID) {
+	if step == nil {
+		return nil, 0
+	}
+	draft := newFlowDraft(scope)
+	draft.Nodes = []ast.Node{step}
+	draft.Scopes = map[ast.Node]*symbols.Scope{step: scope}
+	if step.Multiplicity != nil {
+		draft.Multiplicities = map[ast.Node]*ast.Multiplicity{step: step.Multiplicity}
+	}
+	graph := draft.seal()
+	return graph, graph.ids[step]
+}
+
+// StepErrorOf is StepError for the node behind id.
+func (g *ActionGraph) StepErrorOf(id program.NodeID, model *semantics.Model, code, reason string, declaration ast.Node) *StepMultiplicityError {
+	return g.StepError(g.declared(id), model, code, reason, declaration)
+}
+
+// StatesMultiplicity reports whether the node states how many times it is performed.
+func (g *ActionGraph) StatesMultiplicity(id program.NodeID) bool {
+	return g.node(id).multiplicity != nil
+}
+
+// Waits reports whether a node of the flow accepts a message.
+func (g *ActionGraph) Waits() bool {
+	if g == nil {
+		return false
+	}
+	for id := range g.nodes {
+		if g.nodes[id].accept != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// statesObjectFlow reports whether an object flow leaves a node of the flow.
+func (g *ActionGraph) statesObjectFlow() bool { return len(g.flowSources) > 0 }
+
+// ReceivesFlow reports whether an object flow of the flow ends at the node behind id.
+func (g *ActionGraph) ReceivesFlow(id program.NodeID) bool {
+	if g == nil {
+		return false
+	}
+	for _, source := range g.flowSources {
+		for _, flow := range g.node(source).flows {
+			if flow.TargetID == id {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// PassesValues reports whether the flow binds or carries a value between the pins of its nodes.
+func (g *ActionGraph) PassesValues() bool {
+	return g != nil && (len(g.Bindings) > 0 || len(g.ValueBindings) > 0 || g.statesObjectFlow())
 }
 
 // MultiplicityTextOf is MultiplicityText of the node behind id.
@@ -233,7 +303,7 @@ func (e ActionEdge) CountsTarget() bool { return e.TargetMultiplicity != nil }
 
 // ScopeOf is the namespace the node behind id owns, nil for none.
 func (g *ActionGraph) ScopeOf(id program.NodeID) *symbols.Scope {
-	return g.Scopes[g.Provenance.Node(id)]
+	return g.scopeAt(g.Provenance.Node(id))
 }
 
 // Footprint is what evaluating the expression in scope reads and writes.
@@ -246,3 +316,12 @@ func (e *ExprEntry) Footprint(resolver *resolve.Resolver, sem *semantics.Model, 
 
 // Gated reports a succession flow a succession leads to, which may guard it.
 func (f ObjectFlow) Gated() bool { return f.Gate != nil }
+
+// statedMultiplicities adds to into the multiplicity each node of the flow states, by its declaration.
+func (g *ActionGraph) statedMultiplicities(into map[ast.Node]*ast.Multiplicity) {
+	for id, node := range g.Provenance.nodes {
+		if multiplicity := g.node(program.NodeID(tableIndex(id))).multiplicity; multiplicity != nil {
+			into[node] = multiplicity
+		}
+	}
+}

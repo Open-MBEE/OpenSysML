@@ -22,8 +22,8 @@ var orthoFixtures = []struct {
 	{"ortho-site", "ortho-site.sysml", "Ctx::v", true},
 	{"interconnection-ports", "interconnection-ports.sysml", "ToasterViews::toasterView", true},
 	{"action", "action.sysml", "FlowViews::driveView", true},
-	// Ports drawn as nodes of their own, under a Layout that folds engine without placing it.
-	{"layout-collapsed-links", "layout-collapsed.sysml", "FoldedViews::foldOnlyLinks", false},
+	// Declared ports, pins of parts nested in a part, under a Layout that folds engine without placing it.
+	{"layout-collapsed-links", "layout-collapsed.sysml", "FoldedViews::foldOnlyLinks", true},
 }
 
 // orthoOptions ask for the orthogonal routing with every edge label shown.
@@ -77,7 +77,7 @@ func TestDOTOrthoLayeredWithInstalledDot(t *testing.T) {
 func installedDot(t *testing.T) string {
 	t.Helper()
 	required := os.Getenv("OPENSYSML_REQUIRE_PDF_TOOLCHAIN") != ""
-	path, err := layout.Locate()
+	path, err := locateHostDot(t)
 	if err != nil {
 		if required {
 			t.Fatalf("OPENSYSML_REQUIRE_PDF_TOOLCHAIN is set but %v", err)

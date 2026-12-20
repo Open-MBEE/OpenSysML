@@ -23,6 +23,7 @@ import (
 func (d *decoder) render(roots []*element) (string, error) {
 	for {
 		d.printed = map[*element]bool{}
+		d.aboutWritten = map[*element]bool{}
 		d.rebuilt = map[*element]bool{}
 		d.prefixed = map[*element]bool{}
 		d.bodyAt = map[*element]region{}
@@ -34,6 +35,16 @@ func (d *decoder) render(roots []*element) (string, error) {
 		}
 		var b strings.Builder
 		for _, root := range roots {
+			// A root declared without a body has no body to state its identity in, and no owner's body either.
+			if _, ok := d.verbatim(root); !ok && root.declaredAbout {
+				about, err := d.memberNodeAnnotations([]*element{root}, roots)
+				if err != nil {
+					return "", err
+				}
+				for _, line := range about {
+					b.WriteString(line + d.nl)
+				}
+			}
 			if err := d.print(&b, root, 0); err != nil {
 				return "", err
 			}
@@ -215,7 +226,7 @@ func (d *decoder) rebuildCandidate(file *source.SourceFile, root *ast.RootNamesp
 			break
 		}
 	}
-	check, err := encodeDocument(file, root, d.library, first)
+	check, err := encodeDocument(file, root, d.library, first, false)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -225,7 +236,7 @@ func (d *decoder) rebuildCandidate(file *source.SourceFile, root *ast.RootNamesp
 	if !slices.ContainsFunc(disagreeing, counts) {
 		return check, disagreeing, nil
 	}
-	if other, oerr := encodeDocument(file, root, d.library, second); oerr == nil {
+	if other, oerr := encodeDocument(file, root, d.library, second, false); oerr == nil {
 		if fewer := disagreeingTriples(d.graph, other.graph); len(fewer) < len(disagreeing) {
 			return other, fewer, nil
 		}
@@ -301,16 +312,19 @@ func (d *decoder) candidateName(roots []*element) (string, bool) {
 		language = d.libraryLanguage()
 	}
 	if language == "" {
-		return "<converted>", true
+		return convertedName, true
 	}
-	return "<converted>." + language, true
+	return convertedName + "." + language, true
 }
+
+// convertedName names a file read from a graph that records no source name.
+const convertedName = "<converted>"
 
 // libraryLanguage is the grammar the library document the graph is a version of
 // is written in, as languageName records it; "" for a graph that is no library.
 func (d *decoder) libraryLanguage() string {
 	if d.library == "" {
-		return ""
+		return d.unrecordedLanguage
 	}
 	return languageName(source.KindOf(d.library))
 }
@@ -346,18 +360,29 @@ func disagreeingTriples(graph, check *rdf.Graph) []rdf.Triple {
 	}
 	out = append(out, disagreeingAddresses(graph, check)...)
 	for _, t := range graph.Triples() {
-		if structural(t) && !check.Has(t) && !legacyConjugateName(check, t) {
+		if structural(t) && !check.Has(t) && !legacyConjugateName(check, t) && !legacyRelationshipOwner(check, t) && !payloadFlagRedundant(graph, t) {
 			out = append(out, t)
 		}
 	}
 	for _, t := range check.Triples() {
 		if structural(t) && !graph.Has(t) && !derivedNameOmitted(graph, t) && !derivedVariabilityOmitted(graph, check, t) &&
 			!derivedMembershipOmitted(graph, check, t) && !derivedMultiplicityOmitted(graph, check, t) &&
-			!derivedAnnotatingRelationshipOmitted(graph, check, t) && !derivedConnectorFeatureOmitted(graph, check, t) {
+			!derivedAnnotatingRelationshipOmitted(graph, check, t) && !derivedConnectorFeatureOmitted(graph, check, t) &&
+			!laterFlagOmitted(graph, t) {
 			out = append(out, t)
 		}
 	}
 	return out
+}
+
+// laterFlagOmitted reports whether t flags a payload declared, or an id declared `about` its element, where the
+// graph read states no such flag for it, as one written before the flag does: its source text still stands.
+func laterFlagOmitted(graph *rdf.Graph, t rdf.Triple) bool {
+	if t.Predicate.Value != rdf.OpenSysML+xDeclaredPayload && t.Predicate.Value != rdf.OpenSysML+xDeclaredIDAbout {
+		return false
+	}
+	_, stated := graph.Object(t.Subject, t.Predicate.Value)
+	return !stated
 }
 
 // disagreeingAddresses lists, for each subject the two graphs address by
@@ -541,6 +566,16 @@ func derivedNameOmitted(graph *rdf.Graph, t rdf.Triple) bool {
 	return t.Predicate.Value == rdf.SysML+pName && !graph.HasProperty(t.Subject, rdf.SysML+pName)
 }
 
+// legacyRelationshipOwner reports an older graph's sysml:owner naming the element that owns a relationship
+// directly, which the candidate states as owningRelatedElement alone (KerML 8.3.2.1 deriveElementOwner).
+func legacyRelationshipOwner(check *rdf.Graph, t rdf.Triple) bool {
+	if t.Predicate.Value != rdf.SysML+pOwner || check.HasProperty(t.Subject, rdf.SysML+pOwner) {
+		return false
+	}
+	related, ok := check.Object(t.Subject, rdf.SysML+pOwningRelatedElement)
+	return ok && related == t.Object
+}
+
 // legacyConjugateName reports an older graph's declaredName on a ConjugatedPortDefinition that is the
 // name the candidate's membership derives for it: the name is derived (SysML 8.3.12.2), so the candidate states no less.
 func legacyConjugateName(check *rdf.Graph, t rdf.Triple) bool {
@@ -654,4 +689,15 @@ func (h *holderIndex) pointingAt(g *rdf.Graph, iri string) string {
 		}
 	}
 	return h.first[iri]
+}
+
+// payloadFlagRedundant reports whether t flags as declared a payload the graph also names, which
+// its name already declares: the re-encoding states no flag for it, and its source text still stands.
+func payloadFlagRedundant(graph *rdf.Graph, t rdf.Triple) bool {
+	if t.Predicate.Value != rdf.OpenSysML+xDeclaredPayload {
+		return false
+	}
+	_, named := graph.Object(t.Subject, rdf.SysML+pDeclaredName)
+	_, short := graph.Object(t.Subject, rdf.SysML+pDeclaredShortName)
+	return named || short
 }

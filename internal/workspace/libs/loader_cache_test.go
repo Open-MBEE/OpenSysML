@@ -373,7 +373,8 @@ func admittedNames(t *testing.T, idx *symbols.Index) map[string]bool {
 	for _, prefix := range []string{"Lib::Annotated", "Lib::SafeImport", "Lib::SafeReexport"} {
 		for _, leaf := range []string{"Belt", "Bolt"} {
 			fqn := prefix + "::" + leaf
-			syms := idx.LookupQualified(fqn)
+			// What the index registers, which LookupQualified would have name lookup filter.
+			syms := idx.LookupQualifiedFrom(fqn, "")
 			if len(syms) != 1 {
 				t.Fatalf("%s names %d symbols, want 1", fqn, len(syms))
 			}

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -28,6 +29,7 @@ const valueParityModel = `package valuedemo {
 	enum def Color { red; green; }
 	part def Wheel { attribute diameter : Real = 0.5; attribute wear : Real; }
 	part wheel : Wheel;
+	part def Node { part next : Node; }
 	calc def Twice { in x : Real; return : Real = x * 2; }
 	attribute open : Real;
 
@@ -139,6 +141,30 @@ func TestEngineValueArmParity(t *testing.T) {
 	}
 	sameJSON(t, "Instantiate", mustMarshal(t, instRes), mustCall(t, eng, "Instantiate", instParams))
 	note(written, instRes)
+
+	// A graph cut short carries the same warning from both.
+	cutParams := fmt.Sprintf(`{"modelHash":%q,"symbolId":"valuedemo::Node"}`, hash)
+	cutRes, err := svc.Instantiate(ctx, mustUnmarshal[pb.InstantiateRequest](t, cutParams))
+	if err != nil {
+		t.Fatalf("grpc Instantiate Node: %v", err)
+	}
+	ds := cutRes.GetDiagnostics()
+	if len(ds) != 1 || ds[0].GetCode() != "graph-recursive-type" {
+		t.Fatalf("Instantiate Node diagnostics = %v, want the recursive-type warning", ds)
+	}
+	// The service keeps the wheel above and the engine holds nothing between
+	// calls, so the ids differ: the reference is compared by its path.
+	var cut struct {
+		Diagnostics []struct{ Severity, Code, Message string } `json:"diagnostics"`
+	}
+	if err := json.Unmarshal(mustCall(t, eng, "Instantiate", cutParams), &cut); err != nil {
+		t.Fatalf("decoding the engine's Instantiate Node: %v", err)
+	}
+	path := func(message string) string { before, _, _ := strings.Cut(message, " -> #"); return before }
+	if len(cut.Diagnostics) != 1 || cut.Diagnostics[0].Severity != "warning" || cut.Diagnostics[0].Code != "graph-recursive-type" ||
+		path(cut.Diagnostics[0].Message) != path(ds[0].GetMessage()) || !strings.HasSuffix(path(ds[0].GetMessage()), ": next") {
+		t.Errorf("engine Instantiate Node diagnostics = %+v, want the service's %v", cut.Diagnostics, ds)
+	}
 
 	kinds := (&pb.Value{}).ProtoReflect().Descriptor().Oneofs().ByName("kind").Fields()
 	for i := 0; i < kinds.Len(); i++ {

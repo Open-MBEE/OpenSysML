@@ -1469,7 +1469,7 @@ func TestRefusedClassificationUndoesTheVariantsItSelected(t *testing.T) {
 		t.Fatalf("own.power: %v", err)
 	}
 	before := maps.Clone(ctx.selectedVariants)
-	if got := before[variantSelection{owner: own.ID, variation: "power"}]; got != "weak" {
+	if got := before[variantSelection{owner: own.ID, variation: oneSymbol(t, idx, "test::Car::power")}]; got != "weak" {
 		t.Fatalf("own selected %q before classifying, want weak", got)
 	}
 
@@ -1701,7 +1701,11 @@ func TestRelationshipsComeFromEveryTypeOfTheObject(t *testing.T) {
 	}
 	var conns []string
 	for _, conn := range ctx.connectionsOf(raw) {
-		if ends := strings.Join(conn.Ends, "-"); ends == "p-q" || ends == "q-r" {
+		paths := make([]string, 0, len(conn.Ends))
+		for _, end := range conn.Ends {
+			paths = append(paths, end.Path)
+		}
+		if ends := strings.Join(paths, "-"); ends == "p-q" || ends == "q-r" {
 			conns = append(conns, ends)
 		}
 	}

@@ -378,16 +378,17 @@ agent can discover the surface without this page.
 
 | Tool | Does | Writes |
 |---|---|---|
-| `apply_model_edit` | Edit a model by operations on its elements rather than by text: setValue, rename, addMember, addConnection, addSequence (action-body items), delete, move, and the diagram-layout annotations setLayout, setRoute, setCanvas, setStyle, setNote, setPicture. | yes |
+| `apply_model_edit` | Edit a model by operations on its elements rather than by text: setValue, rename, addMember, addConnection, addSequence (action-body items), delete, move, extractDefinition (a usage becomes a definition of its kind and the usage defined by it), inlineDefinition (its inverse, for a definition only one usage names), and the diagram-layout annotations setLayout, setRoute, setCanvas, setStyle, setNote, setPicture. | yes |
+| `check_text` | Check proposed text for a document in one call, before writing it: the text is analyzed in place of the document against the rest of the workspace, and the workspace is left as it was. Nothing is written to disk and nothing stays open; the text is at most 1 MiB. | no |
 | `close_document` | Release a document held open by open_document: the server goes back to the file on disk (or forgets the document when there is no file). | yes |
-| `code_actions` | List the quick fixes and refactorings available for a range of a document, each with the edits it would make. | no |
+| `code_actions` | List the quick fixes and refactorings available for a range of a document, and the one action applying every fix of the document that needs no choosing (kind `source.fixAll`), each with the edits it would make; a refactoring that is not available says why in `disabled`. | no |
 | `completion` | Propose completions at a position: keywords, names in scope and members of the type being accessed. | no |
 | `definition` | Find where the name at a position is declared. | no |
 | `document_symbols` | Outline a document: the elements it declares, nested as they are owned, with their kinds and ranges. | no |
 | `documents` | List the document definitions (doc def) declared across the workspace, which render_document renders to Markdown. | no |
 | `format` | Format a SysML v2 / KerML document, or only the lines of a range, in the canonical style. | yes |
 | `hover` | Explain the element at a position: its kind, qualified name, type, value and documentation, as Markdown. | no |
-| `import_diagram` | Import a draw.io file render_view wrote with form drawio and a user edited: moves, routes, styles, the page, note text and picture sources as DiagramLayout annotations in the view's body, a retyped name as a rename; the rest is reported; a dry run until apply. | yes |
+| `import_diagram` | Import a draw.io file render_view wrote with form drawio and a user edited: moves, routes, styles, the page, note text and picture sources as DiagramLayout annotations in the view's body, a retyped name as a rename; the rest is reported, or with structure drawn shapes and lines are declared and deleted cells' elements deleted; a dry run until apply. | yes |
 | `inlay_hints` | List the inferred types and values the editor would show inline for the features of a document or range. | no |
 | `open_document` | Hold a document open with the given text, as an editor buffer the server analyzes instead of the file on disk, so text can be checked (diagnostics, hover, render) before it is written. | yes |
 | `references` | Find every place in the workspace that refers to the element at a position. | no |
@@ -418,16 +419,20 @@ agent can discover the surface without this page.
 | `explain_diagnostic` | Explain a diagnostic code (as the CLI's -explain does): what it means, how to resolve it and the specification clause or validation constraint behind it. | no |
 | `export_graphs` | Export the lowered graph of an action or state machine — the subject's and every behavior it performs — as the canonical graphs:<version> JSON external analysis engines read (the ExportGraphs RPC). | no |
 | `import_data` | Set the feature values a CSV, TSV, JSON or JSON Lines file assigns, one row per element (the ImportData RPC, the CLI's -import with -import-as, -import-map, -import-format and -import-dry-run): a feature the element declares has its value set, one it inherits is redefined in the element's body with the value, as one edit per file; a value the model refuses leaves every row unapplied and answers `error`. | no |
+| `import_model_diagram` | Import a draw.io file render_model_view wrote with form drawio and a user edited into a model given by modelHash, paths or sources (the ImportDiagram RPC; the workspace group's import_diagram imports into the documents under the root): moved, resized, restyled and rerouted cells become DiagramLayout metadata and a retyped label a rename, `structure` lets the file author the model as the CLI's `-import-structure` does (a shape or line drawn is declared, an element whose cells were deleted is deleted), `dryRun` plans without changing anything, and the edited text comes back with the imported model's hash |
 | `instantiate` | Build an object of a part definition or usage and report its feature values (the Instantiate RPC, the REPL's %instantiate): every attribute's value or default, nested parts as instance ids, with every reachable instance in `instances`. | yes |
 | `list_engines` | List the analysis engines this build registers (the ListEngines RPC, as the CLI's -engines does): each with the questions it answers (evaluate, outcomes, holds, sensitive, satisfiable, sweep, compute), the strongest evidence it can produce, the bounds it takes, and whether it can run here. | no |
 | `migrate` | Migrate a SysML v1 model — UML XMI with the SysML profile, an Eclipse UML2 .uml file or a Cameo/MagicDraw .mdzip archive — to SysML v2 in one of the representations convert writes (the Migrate RPC, the CLI's -migrate). | no |
-| `parse` | Parse SysML v2 / KerML documents as one model and return its modelHash, the root namespace of each document and every diagnostic (the ParseSources RPC). | no |
-| `query` | Select elements of a parsed model with a SysML v2 API & Services Query — scope, select, where, orderBy — or OSLC query text (the Query RPC), run as a document-query plan over the model's elements, or over the objects `instantiate` created when `@type` names an element (`rdf:type=elmt:<id>`); an object answers its path too. `asView` also writes the answer as a `QVTS::QueryResult` view, in `resultView`. | no |
+| `parse` | Parse SysML v2 / KerML documents as one model and return its modelHash, the root namespace of each document and every diagnostic (the ParseSources RPC). With `keep:false` the answer for several documents is transient and leaves the service's cached models untouched (needs `parse_sources_keep`); a model of one document is always kept, so `keep` is refused for one. | no |
+| `query` | Select elements of a parsed model with a SysML v2 API & Services Query — scope, select, where, orderBy — or OSLC query text (the Query RPC), run as a document-query plan over the model's elements, or over the objects `instantiate` created when `@type` names an element (`rdf:type=elmt:<id>`); an object answers its path too. `asView` also writes the answer as a `QVTSView::QueryResult` view, in `resultView`. | no |
 | `record_run` | Run an analysis case — once, over the rows of a sweep (`ranges`), or as a Monte Carlo sample (`runs`) — and record the runs into the model as AnalysisRecords declarations (the RecordRun RPC, the CLI's -record-run/-record-into, the REPL's %record). | no |
+| `reference_lookup` | Look a name up in a SysML v2 / KerML release, with no model: a metaclass with its own and inherited properties, an enumeration with its literals, one metamodel property (type, multiplicity, derivation, what it subsets and redefines), and the standard library declarations of that qualified name with file, line and declaration text. | no |
+| `reference_releases` | Name the SysML v2 / KerML release the reference tools answer about: its tag in the OMG submission team's repository, the commit, and the metamodel version. | no |
+| `reference_search` | Search a SysML v2 / KerML release by name, with no model: the metamodel's classes and enumerations and every named declaration of the standard library, the bundled OpenSysML extension libraries included. | no |
 | `render_model_document` | Render a named document of a model given by modelHash, paths or sources (the workspace group's render_document renders by name over the root) — a part def specializing DocumentQueries::Document — to Markdown or HTML (the RenderDocument RPC, the CLI's -render-document), byte for byte what the CLI writes. | no |
-| `render_model_view` | Render a declared view or a targeted pseudo-view of a model given by modelHash, paths or sources as diagram data (the RenderView RPC; the workspace group's render_view renders by name over the root): nodes flattened parents first, edges with their ports, table columns and rows, canvas, notes and notices. With `form` the rendering is also written as text, Mermaid, Markdown, Graphviz dot, PlantUML, D2, draw.io, CSV or TSV, exactly as `sysml -render` writes it; a QVTS::QueryResult view is written as a document of its header and rows in Markdown, HTML or AsciiDoc. | no |
+| `render_model_view` | Render a declared view or a targeted pseudo-view of a model given by modelHash, paths or sources as diagram data (the RenderView RPC; the workspace group's render_view renders by name over the root): nodes flattened parents first, edges with their ports, table columns and rows, canvas, notes and notices. With `form` the rendering is also written as text, Mermaid, Markdown, Graphviz dot, PlantUML, D2, draw.io, CSV or TSV, exactly as `sysml -render` writes it; a QVTSView::QueryResult view is written as a document of its header and rows in Markdown, HTML or AsciiDoc. | no |
 | `run_analysis` | Run an analysis case (the RunAnalysis RPC, the REPL's %analysis): its subject and inputs bound from the arguments and its own declarations, its body run, every declared output answered with the verdict of its objective and of each assertion in its body; a verification case also answers its own verdict. | no |
-| `run_document_query` | Run a named document query with parameter bindings, or a query expression written in place of a name (`inlineQuery`, planned by the same compiler in the model's context; needs the `inline_document_query` capability), and answer its typed rows (the RunDocumentQuery RPC, the REPL's %run-query); `asView` also writes the answer as a `QVTS::QueryResult` view, in `resultView`. | no |
+| `run_document_query` | Run a named document query with parameter bindings, or a query expression written in place of a name (`inlineQuery`, planned by the same compiler in the model's context; needs the `inline_document_query` capability), and answer its typed rows (the RunDocumentQuery RPC, the REPL's %run-query); `asView` also writes the answer as a `QVTSView::QueryResult` view, in `resultView`. | no |
 | `run_runs` | Run an action, or a Simulation::MonteCarlo analysis case, a number of times (the RunRuns RPC, the CLI's -runs/-observe, the REPL's %runs): every run is an ordinary run in a context of its own, drawing its modeled randomness from a seed derived from `seed`. | no |
 | `run_sweep` | Run an analysis case or calc once per row of a parameter sweep (the RunSweep RPC, the CLI's -sweep): each row an ordinary run with the swept parameters bound to that row's values, stepped through the ranges' cartesian product or drawn with samples and seed. | no |
 | `self_check` | Apply the SysMLValidation constraints, and those of any rule packages named, reflectively to every element of a model (the SelfCheck RPC, the CLI's -self-check and -self-check-package): each element is handed to every constraint whose input its metaclass conforms to. | no |
@@ -437,6 +442,39 @@ agent can discover the surface without this page.
 | `verify_constraint` | Ask whether a constraint holds (the VerifyConstraint RPC, the REPL's %constraint): against its declared values, or against an object of subjectSymbolId built for the call. | no |
 | `verify_requirement` | Ask whether a requirement is satisfied (the VerifyRequirement RPC, the REPL's %requirement): its require constraints evaluated against declared values or against an object of subjectSymbolId. | no |
 | `verify_satisfaction` | Evaluate the satisfy assertions a model states (the VerifySatisfaction RPC, the REPL's %satisfy): each against an object of its subject built for the call, answering one Verdict per assertion in declaration order. | no |
+
+The three `reference_*` tools take no model. The `sysml` command answers the same three questions without a server, as `-reference-releases`, `-reference-lookup` and `-reference-search` ([the language reference](cli.md#the-language-reference)). They answer about a SysML v2 / KerML release as the
+OMG submission team publishes it in the
+[pilot implementation repository](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation):
+`reference_releases` names the release this build carries (its tag, commit and metamodel version),
+`reference_lookup` reads one name — a metaclass with its own and inherited properties, an
+enumeration, a property as `Class::property`, or a standard library declaration by qualified name,
+with its file, line and declaration text — and `reference_search` finds names by a part of them,
+or by a part of the qualified name when the query holds `::`. In both, a metaclass may be
+qualified by the reflective package that holds it (`SysML::PartUsage`, `KerML::Feature`, not
+`KerML::PartUsage`) and a library declaration by its short name (`StandardViewDefinitions::gv`).
+Every answer states the release it was read from and links its source at that release's tag; a
+declaration of a bundled OpenSysML extension library links its file at the commit of the
+[extension libraries' repository](https://github.com/Open-MBEE/OpenSysML-Extensions-Library) the
+build vendors. The
+bundled release is read from the binary, with no network, and is the published library whatever
+`OPENSYSML_LIBRARY_PATH` names.
+
+A lookup may name another release by its tag (`"release": "2025-12"`) where the operator set
+`OPENSYSML_REFERENCE_REMOTE=1` in the server's environment; it is off by default, and
+`reference_releases` reports which. The server then downloads that tag's archive from GitHub
+(`codeload.github.com`, one request of about 20 MB, no API token), keeps the metamodel and the
+library files out of it under the user cache directory (`sysml-ls/reference/<tag>`), and answers
+later lookups of that release from there; the servers of one process share the fetched releases,
+and a fetch of one release does not hold up a lookup of another, though at most four are
+downloaded at once. A cached release that no longer
+reads back whole is fetched again and replaced.
+Only a name of the form of one of that repository's tags is fetched, taken whole with no
+surrounding space (`2025-12`, `2025-09.1`, `2021-02a`, `2026-05-pre`, `2021-08-internal`), and an
+archive that decompresses to more than 2 GiB is refused. A release before 2023-02 reports metamodel version
+`2.0`, and an early one whose metamodel does not read (2019-12, for one) is refused with the
+reason. With fetching on, `reference_lookup` and `reference_search` declare themselves open-world.
+Models are still analyzed against the bundled release: a fetched one is reference material only.
 
 ### `session`
 
@@ -480,7 +518,10 @@ agent can discover the surface without this page.
   it; a tool that takes `paths` accepts files, directories and globs. A path must stay under the
   root: one that leaves it, by its form (`../secret.sysml`, an absolute path elsewhere) or
   through a symlink, is refused, and writes are performed through the resolved root itself, so
-  a link repointed after the check cannot carry one outside it. The `lsp` tools can also work on
+  a link repointed after the check cannot carry one outside it. The witness file a replay
+  schedule names (`%replay`, `%schedule replay:<file>`, `session_run`'s `schedule`) is such a
+  path, checked before it is read. A path a session opens as spelled is judged as the system
+  opens it, so a `..` after a link out of the root is refused while one that stays under it is not. The `lsp` tools can also work on
   text held open with `open_document` instead of a file on disk.
 - **Round-tripping a diagram** is `render_view` with `form: "drawio"`, an edit in draw.io, then
   `import_diagram` with the edited file (`file` on the host or `content` as text): the tool
@@ -522,11 +563,11 @@ authorization server issues carries the scopes it was granted.
 
 | Scope | Grants | Tools |
 |---|---|---|
-| `sysml:read` | Ask about the workspace and the model: queries, diagnostics, hover, conversions and edits answered as text; nothing another caller sees changes | `apply_edits`, `code_actions`, `completion`, `convert`, `debug_current`, `definition`, `diagnostics`, `document_symbols`, `documents`, `element_properties`, `evaluate`, `evaluate_calc`, `explain_diagnostic`, `export_graphs`, `features`, `hover`, `import_data`, `inlay_hints`, `instances`, `list_engines`, `migrate`, `parse`, `query`, `references`, `render_document`, `render_model_document`, `render_model_view`, `render_run`, `render_view`, `repl_command`, `run_document_query`, `self_check`, `server_info`, `session_print`, `signature_help`, `symbol`, `tool_catalog`, `verify_constraint`, `verify_requirement`, `verify_satisfaction`, `views`, `workspace_diagnostics`, `workspace_info`, `workspace_symbols` |
+| `sysml:read` | Ask about the workspace and the model: queries, diagnostics, hover, conversions and edits answered as text; nothing another caller sees changes | `apply_edits`, `check_text`, `code_actions`, `completion`, `convert`, `debug_current`, `definition`, `diagnostics`, `document_symbols`, `documents`, `element_properties`, `evaluate`, `evaluate_calc`, `explain_diagnostic`, `export_graphs`, `features`, `hover`, `import_data`, `import_model_diagram`, `inlay_hints`, `instances`, `list_engines`, `migrate`, `parse`, `query`, `reference_lookup`, `reference_releases`, `reference_search`, `references`, `render_document`, `render_model_document`, `render_model_view`, `render_run`, `render_view`, `repl_command`, `run_document_query`, `self_check`, `server_info`, `session_print`, `signature_help`, `symbol`, `tool_catalog`, `verify_constraint`, `verify_requirement`, `verify_satisfaction`, `views`, `workspace_diagnostics`, `workspace_info`, `workspace_symbols` |
 | `sysml:write` | Write the workspace: files replaced with `apply`, documents held open or released, prompt commands that may save | `apply_model_edit`, `close_document`, `format`, `import_diagram`, `open_document`, `rename`, `session_save`, `update_document` |
-| `sysml:execute` | Execute the model: actions, state machines, analyses, solving, debugging and REPL evaluation in a session | `advance`, `check`, `check_behavior`, `compare_results`, `configure`, `debug_breakpoints`, `debug_continue`, `debug_start`, `debug_step`, `debug_stop`, `execute_action`, `execute_state`, `explain`, `instance_paths`, `instantiate`, `optimize`, `record_run`, `run_analysis`, `run_runs`, `run_sweep`, `runs`, `send`, `session_eval`, `session_run`, `solve`, `sweep`, `validate_instance` |
+| `sysml:execute` | Execute the model: actions, state machines, analyses, solving, debugging and REPL evaluation in a session | `advance`, `check`, `check_behavior`, `compare_results`, `configure`, `debug_breakpoints`, `debug_continue`, `debug_start`, `debug_step`, `debug_stop`, `execute_action`, `execute_state`, `explain`, `get_instance`, `instance_paths`, `instantiate`, `optimize`, `record_run`, `run_analysis`, `run_runs`, `run_sweep`, `runs`, `send`, `session_eval`, `session_run`, `solve`, `sweep`, `validate_instance` |
 | `sysml:session` | Open, load, list, clear and close your own REPL sessions; a session name is private to the principal that opened it | `session_clear`, `session_close`, `session_list`, `session_load`, `session_open`, `session_submit` |
-`sysml:admin` reaches across principals and is no tool's scope: it widens `session_list` to every
+`sysml:admin` reaches across principals and is no tool's scope: it admits `%repo` through `repl_command`, widens `session_list` to every
 principal's sessions, each with its owner, and lets `session_close` close another principal's
 session by `owner`. A write-scoped tool that writes only with `"apply": true` requires the scope
 even without it, as the scope says what the tool can do. `repl_command` is admitted with
@@ -534,7 +575,8 @@ even without it, as the scope says what the tool can do. `repl_command` is admit
 the same — `sysml:read` to show or list (`%list`, `%print`, `%tokens`, …), `sysml:session` to load,
 clear or set the session up (`%load`, `%clear`, `%seed`, the `%check-*` settings, …), `sysml:write`
 to `%save`, `%publish` or `%check-witness` (which names where checks write, under the root), `sysml:execute` to instantiate, evaluate, run, solve or debug (`%eval`,
-`%action`, `%solve`, …) — refusing a command the credential lacks the scope for before the session
+`%action`, `%solve`, …), and `sysml:admin` for `%repo`, since the bearer token the server holds in
+`FLEXO_INTEROP_TOKEN` is sent to the server `%repo` names — refusing a command the credential lacks the scope for before the session
 is touched; the refusal names the command.
 
 Every `tools/call` is recorded on the log at level `info` (`-log-level info`), one line per call
@@ -552,12 +594,18 @@ With `-http ADDR` the server is started once and speaks the **Streamable HTTP** 
 path `/mcp` of that address to every client that connects — remote agents, or several agents over
 one project — until it is told to stop with SIGINT or SIGTERM. Stopping closes the clients'
 sessions, so their event streams end, and gives the connections up to `-shutdown-timeout` (30 seconds) to drain. The
-clients of one principal share one workspace, and all of them one runtime cache: a document
-`open_document` holds open is read — by the `sysml://workspace/` resources and by every tool — only
-by the principal that opened it, and another principal reads the file on disk. The local principal
-and the holder of the bearer token use the workspace indexed at start; each principal an
-authenticator names has the workspace indexed again for it on its first session, up to 32 such
+clients of one principal share one workspace and one runtime cache, and no other principal reads
+either: a document `open_document` holds open is read — by the `sysml://workspace/` resources and
+by every tool — only by the principal that opened it, and another principal reads the file on disk;
+a model the runtime tools parse, and the objects `instantiate` builds in it, are held for the
+principal that asked, so a `modelHash` or an object another principal was answered names nothing.
+The local principal and the holder of the bearer token share one workspace and one runtime
+cache; each principal an authenticator names has a workspace and a runtime cache of
+`-cache-size` models of its own, up to 32 such
 principals, past which a further principal's session is refused (`400`) until the server restarts.
+No workspace is indexed and no standard library loaded until a tool needs it: a principal's first
+workspace call (or resource read) indexes the root for it, and the first runtime call loads the
+library, so a server whose client calls nothing holds neither.
 REPL sessions belong to the **principal** that
 opened them — the identity of the credential, `source:subject`, or the one local principal when the
 server authenticates nobody — so a `session_*` name one client opens is the session every other
@@ -776,7 +824,7 @@ token, and client scopes named after the server's scopes with *Include in token 
 | `-cache-size N` | `100` | Parsed models the runtime tools hold, at least 1 |
 | `-log-level LEVEL` | `warn` | Lowest level logged to stderr: `debug`, `info`, `warn` or `error` |
 | `-stdio` | — | Serve over stdin/stdout; the default transport, accepted for hosts that name it; not with `-http` |
-| `-http ADDR` | — | Serve over Streamable HTTP at `/mcp` of `host:port`, or of loopback for a port alone; every client shares the workspace and runtime cache, and the REPL sessions of its principal; an address other machines reach needs `-token-file`, `-token` or `-api-keys` |
+| `-http ADDR` | — | Serve over Streamable HTTP at `/mcp` of `host:port`, or of loopback for a port alone; every client shares the workspace, runtime cache and REPL sessions of its principal; an address other machines reach needs `-token-file`, `-token` or `-api-keys` |
 | `-allow-origin ORIGINS` | — | Origins (`scheme://host[:port]`, comma-separated) granted cross-origin access; loopback origins and requests with no `Origin` are admitted without a grant, others are refused |
 | `-token-file FILE` | — | File holding the bearer token every request must carry as `Authorization: Bearer TOKEN`; required for an address other machines reach, enforced on loopback too when given |
 | `-token TOKEN` | — | The token itself; `OPENSYSML_MCP_TOKEN` is read when neither flag names one |

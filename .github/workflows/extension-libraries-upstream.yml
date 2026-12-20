@@ -1,13 +1,14 @@
 name: Extension libraries upstream
 
 # Advisory: does the extension-libraries upstream's ref still run under
-# OpenSysML? It syncs the ref into the vendored directory and runs the whole
+# OpenSysML? It requires the Go module at the ref and runs the whole
 # suite. It is scheduled rather than a required check: it downloads from
 # upstream and takes minutes, so a failure here surfaces what broke without
 # blocking pull requests. It never pushes and never opens issues.
 on:
   schedule:
-    - cron: '41 4 * * *'
+    # 09:41 UTC (01:41 PST) daily: overnight Pacific time, off the PR runs' hours.
+    - cron: '41 9 * * *'
   workflow_dispatch:
     inputs:
       ref:
@@ -53,7 +54,7 @@ jobs:
       # Node 24, as the WebAssembly gate pins: Node 22's WASI host crashes on the wasm
       # binaries, and the runner's own Node is older still.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
@@ -81,7 +82,7 @@ jobs:
           {
             echo "### Synced upstream \`$REF\` at \`$sha\`"
             echo '```'
-            git status --porcelain -- "internal/workspace/libs/stdlib/OpenSysML Libraries/" internal/workspace/libs/extensions-project/
+            git diff --unified=0 -- go.mod
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -114,4 +115,3 @@ jobs:
               echo "| tests | ${{ steps.tests.outcome }} |"
             } >> "$GITHUB_STEP_SUMMARY"
           fi
-          git checkout -- "internal/workspace/libs/stdlib/OpenSysML Libraries/" 2>/dev/null || true

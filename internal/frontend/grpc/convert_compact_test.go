@@ -49,6 +49,11 @@ func (d compactDocument) expand(t *testing.T) []map[string]any {
 			if handle, ok := v["@id"].(float64); ok {
 				return map[string]any{"@id": d.IDs[int(handle)]}
 			}
+			out := make(map[string]any, len(v))
+			for name, item := range v {
+				out[name] = restore("", item)
+			}
+			return out
 		}
 		return value
 	}
@@ -100,6 +105,7 @@ func standardElements(t *testing.T, srv *Service, hash string, documents ...stri
 // and key by key; for a document of a model, the elements it references but does
 // not write are in the id table after the elements.
 func TestConvertCompactExpandsToTheStandardForm(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	hash := documentsModel(t, srv)
@@ -129,6 +135,7 @@ func TestConvertCompactExpandsToTheStandardForm(t *testing.T) {
 
 // The compact form is smaller than the standard one, and unindented.
 func TestConvertCompactIsSmaller(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	hash := documentsModel(t, srv)
@@ -146,6 +153,7 @@ func TestConvertCompactIsSmaller(t *testing.T) {
 
 // omit_derived leaves out derived properties, except the ones kept.
 func TestConvertCompactOmitsDerived(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	hash := documentsModel(t, srv)
@@ -223,6 +231,7 @@ func TestConvertCompactOmitsDerived(t *testing.T) {
 
 // compact and its two companions are refused where they do not apply.
 func TestConvertCompactRefusals(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	content := &pb.ConvertRequest_Content{Content: "package P;"}
@@ -244,6 +253,7 @@ func TestConvertCompactRefusals(t *testing.T) {
 
 // A model of one document converts the same way.
 func TestConvertCompactOfOneDocument(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	defer srv.Close()
 	doc, _ := convertCompact(t, srv, &pb.ConvertRequest{
@@ -269,6 +279,7 @@ func TestConvertCompactOfOneDocument(t *testing.T) {
 // elements are the table's first elementCount entries, and a reference key
 // carries only handles.
 func TestConvertCompactConformsToItsSchema(t *testing.T) {
+	t.Parallel()
 	file, err := os.ReadFile("../../../docs/reference/api-json-compact.schema.json")
 	if err != nil {
 		t.Fatal(err)

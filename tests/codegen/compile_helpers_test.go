@@ -14,8 +14,8 @@ import (
 // compileCalc compiles the calc named in s to the codegen IR for target, as
 // `sysml -compile` does.
 func compileCalc(s *repl.Session, name string, target codegen.Target) (*codegen.Program, error) {
-	return repl.CompileCalc(s, name, func(model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol) (*codegen.Program, error) {
-		return codegen.New(model, resolver).Compile(entry, target)
+	return repl.CompileCalc(s, name, func(model *semantics.Model, resolver *resolve.Resolver, entry *symbols.Symbol, steps repl.ReadSteps) (*codegen.Program, error) {
+		return codegen.New(model, resolver).MeasuringWith(steps).Compile(entry, target)
 	})
 }
 

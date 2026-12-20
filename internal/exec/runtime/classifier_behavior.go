@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -202,6 +203,28 @@ func (inst *Instance) ExhibitedStates() []*ObjectBehavior {
 	return machines
 }
 
+// Symbols lists the declarations through which this behavior is addressed:
+// its binding member, the chain's names and the kinds it conforms to.
+func (b *ObjectBehavior) Symbols() []*symbols.Symbol {
+	if b == nil {
+		return nil
+	}
+	out := make([]*symbols.Symbol, 0, 2+len(b.bindings)+len(b.kinds))
+	add := func(sym *symbols.Symbol) {
+		if sym != nil {
+			out = append(out, sym)
+		}
+	}
+	add(b.member)
+	for _, sym := range b.bindings {
+		add(sym)
+	}
+	for _, sym := range b.kinds {
+		add(sym)
+	}
+	return out
+}
+
 // ExhibitedStatesOf returns the machines the object exhibits under sym's declaration:
 // the one sym itself binds, or else every one reaching sym through its bindings
 // (the usage it names, or the definition holding its body) or typed by it, since
@@ -327,12 +350,40 @@ func (ctx *Context) startClassifierBehaviorsOf(objects []*Instance, mark int) er
 	if ctx.declarative {
 		return nil
 	}
+	if ctx.heldStarts != nil {
+		ctx.heldStarts.objects = append(ctx.heldStarts.objects, objects...)
+		return nil
+	}
 	attached := len(ctx.objectBehaviors)
 	if err := ctx.startBehaviorsOfAll(objects); err != nil {
 		ctx.abandonCreationSince(mark, attached)
 		return err
 	}
 	return nil
+}
+
+// heldStarts is the objects whose start waits for a package's reference to take its value.
+type heldStarts struct {
+	objects []*Instance
+	outer   *heldStarts
+}
+
+// holdStarts keeps the objects made from here on unstarted until release, which starts
+// those still live: a reference read first holds its objects before any of them sends.
+func (ctx *Context) holdStarts(sym *symbols.Symbol) (release func() error) {
+	if !isReferenceUsage(sym) {
+		return func() error { return nil }
+	}
+	held := &heldStarts{outer: ctx.heldStarts}
+	ctx.heldStarts = held
+	return func() error {
+		ctx.heldStarts = held.outer
+		live := slices.DeleteFunc(held.objects, func(inst *Instance) bool { return ctx.instances[inst.ID] != inst })
+		if len(live) == 0 {
+			return nil
+		}
+		return ctx.startClassifierBehaviorsOf(live, len(ctx.created))
+	}
 }
 
 // abandonCreationSince undoes a creation that failed: neither the objects it
@@ -355,8 +406,12 @@ func (ctx *Context) abandonInstancesSince(mark int) {
 }
 
 // abandonInstancesBetween removes the objects registered from mark up to end,
-// keeping those registered since, along with occurrences naming the removed.
+// keeping those registered since, along with occurrences naming the removed. A stretch a failed
+// creation around it already removed (a hold's journal left open to the store) has none left.
 func (ctx *Context) abandonInstancesBetween(mark, end int) {
+	if mark >= end {
+		return
+	}
 	ctx.forgetAbandoned(ctx.dropInstances(mark, end, func(*Instance) bool { return true }))
 }
 
@@ -457,10 +512,7 @@ func (ctx *Context) forgetVariantsNaming(abandoned map[int64]bool) {
 			continue
 		}
 		delete(ctx.variantObjects, key)
-		if key.variation == nil {
-			continue
-		}
-		selection := variantSelection{owner: key.owner, variation: key.variation.Name}
+		selection := variantSelection{owner: key.owner, variation: ctx.model.semantics.VariationPointOwning(key.variant)}
 		if ctx.selectedVariants[selection] == key.variant.Name {
 			delete(ctx.selectedVariants, selection)
 		}
@@ -1082,6 +1134,7 @@ func (ctx *Context) failBehavior(b *ObjectBehavior, err error) {
 // the performance's occurrence began — unless it failed before beginning — and
 // the work it left paused, all through the journal so a restore undoes them.
 func (ctx *Context) endFailedPerformance(b *ObjectBehavior, err error) {
+	ctx.reachBehavior(b)
 	ctx.failBehavior(b, err)
 	var occurrence *Instance
 	switch {
@@ -1150,6 +1203,7 @@ func (ctx *Context) drainObjectBehaviorsUntil(progress *dueProgress, halted func
 }
 
 func (ctx *Context) runAttachedBehavior(behavior *ObjectBehavior, progress *dueProgress) error {
+	ctx.reachBehavior(behavior)
 	if behavior.deferred != nil {
 		if err := ctx.releaseDeferredBehavior(behavior); err != nil {
 			return ctx.handleBehaviorRunError(behavior, err)
@@ -1302,17 +1356,9 @@ func (ctx *Context) attachClassifierBehavior(inst *Instance, decl classifierBeha
 func (ctx *Context) classifierPerformanceCount(decl classifierBehaviorDecl) (int64, error) {
 	count := int64(1)
 	if usage := decl.behavior.Decl; lower.IsPerformedActionUsage(usage) {
-		scope := decl.member.OwnerScope
-		graph := &lower.ActionGraph{
-			Scope:          scope,
-			Multiplicities: map[ast.Node]*ast.Multiplicity{},
-			Scopes:         map[ast.Node]*symbols.Scope{usage: scope},
-		}
-		if usage.Multiplicity != nil {
-			graph.Multiplicities[usage] = usage.Multiplicity
-		}
-		if graph.HasStepMultiplicity(usage, ctx.Semantics()) {
-			fixed, err := graph.StepCount(usage, ctx.Semantics())
+		graph, step := lower.DeclaredStep(usage, decl.member.OwnerScope)
+		if graph.HasStepMultiplicityOf(step, ctx.Semantics()) {
+			fixed, err := graph.StepCountOf(step, ctx.Semantics())
 			if err != nil {
 				return 0, fmt.Errorf("%w: %w", errActionStepMultiplicity, err)
 			}
@@ -1719,7 +1765,7 @@ func (ctx *Context) actionBodyGraph(action *symbols.Symbol) (*symbols.Symbol, *l
 		if depth == 0 {
 			fallback = graph
 		}
-		if len(graph.Nodes) > 0 || len(graph.Bodies) > 0 {
+		if len(graph.NodeIDs()) > 0 {
 			return sym, graph, nil
 		}
 		next := ctx.namedBehavior(sym)
@@ -1746,10 +1792,12 @@ func statesBehaviorBody(sym *symbols.Symbol) bool {
 // object performing a behavior, and reports whether the object has one: a body
 // that assigns a feature of its object writes that object, not shared data.
 // The write is refused when the name does not resolve to that feature where the
-// statement was written.
-func assignPerformerFeature(ctx *Context, self *Instance, scope *symbols.Scope, name string, value Value) (bool, error) {
+// statement was written. written is the name the statement spelled, which name
+// binds the feature of: a short name, or one a nearer declaration re-uses.
+func assignPerformerFeature(ctx *Context, self *Instance, scope *symbols.Scope, name, written string, value Value) (bool, error) {
 	if self == nil {
-		return false, nil
+		err := ctx.needsPerformerFor(scope, written)
+		return err != nil, err
 	}
 	if ctx.isClockTime(self, name) {
 		return true, fmt.Errorf("assignment to %s: %w: object #%d (%s)", name, errClockNotAssignable, self.ID, SymbolText(self.Type))
@@ -1767,6 +1815,24 @@ func assignPerformerFeature(ctx *Context, self *Instance, scope *symbols.Scope, 
 	}
 	ctx.noteObjectWrite(self, name, value)
 	return true, nil
+}
+
+// needsPerformerFor refuses an untargeted write of an object type's feature when no
+// object performs the behavior: the referent is the target's feature (SysML v2 §7.17.9).
+func (ctx *Context) needsPerformerFor(scope *symbols.Scope, name string) error {
+	if ctx == nil || ctx.model.resolver == nil || scope == nil {
+		return nil
+	}
+	sym, ok := ctx.lookupName(scope, name)
+	if !ok || sym == nil || !semantics.IsShapeFeature(sym) {
+		return nil
+	}
+	owner := ctx.findOwnerType(sym)
+	if owner == nil || !owner.Kind.IsObject() {
+		return nil
+	}
+	return fmt.Errorf("assignment to %s: %w of %s: %s is a feature of it, and the behavior is performed on behalf of none",
+		name, ErrNeedsObject, ctx.QualifiedName(owner), name)
 }
 
 // namesPerformerFeature reports whether name, resolved where the statement was

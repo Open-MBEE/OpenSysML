@@ -102,7 +102,10 @@ the parse to the previous model and `affected(model)` names, in document order, 
 documents whose analysis, diagnostics or conversion may differ from it, so results
 computed for the others are kept; every document when the service could not
 compare the two, such as for a set it had not seen before (needs the
-`parse_sources_affected` capability).
+`parse_sources_affected` capability). With `keep=false` the model is not kept in the service's
+cache, so a derived union read for its results neither evicts nor promotes a model the caller
+holds; the answer is otherwise the same. Omitted, the model is kept; stating either value needs
+the `parse_sources_keep` capability.
 
 Model operations include `evaluate(model, expression; context, subject)`,
 `instantiate(model, symbol_id)`, `execute_action(model, symbol_id; inputs,
@@ -167,6 +170,12 @@ explore_action(model, "Demo::action"; inputs=Dict(), engine=nothing)
 explore_state(model, "Demo::machine"; events=String[], engine=nothing)
 ```
 
+`unit_system="si"` or `"us-customary"` on `evaluate`, `calc`, `execute_action`,
+`explore_action`, `run_analysis` and `explore_analysis` reports every computed quantity in
+that system. It is `nothing` by default, changes no value or verdict, and requires the
+`unit_system` capability (`CAPABILITY_UNIT_SYSTEM`); a service without it is refused before
+the call.
+
 Engine, question, and schedule options are checked against their respective
 service capabilities before the RPC. An `Exploration` carries in `coverage` the
 `Coverage` of every run, not only each outcome's witness: the states entered and
@@ -206,6 +215,8 @@ with `defining_class`, `many`, `derived`, `values` (an `ElementIdentity`, a `Str
 the reason when the property has no answer. `property_elements`, `property_value` and
 `is_answered` read one record. Requires the `element_properties` capability
 (`CAPABILITY_ELEMENT_PROPERTIES`); a service without it is refused before the call.
+`include_implied=true` reads the model with its implied relationships included as elements,
+and also requires `element_properties_implied` (`CAPABILITY_ELEMENT_PROPERTIES_IMPLIED`).
 
 ## Queries, documents, and conversion
 
@@ -215,7 +226,7 @@ named property in turn, ascending); `query(model, payload; scope, select, where,
 order_by)` runs it. Document APIs are
 `build_document_bindings`, `run_document_query(model, query; bindings,
 options)`, `render_document(model, query; bindings, format)`, and
-`render_view(model, name; ports="minimal", show=String[], depth=0, compartments="")`, returning
+`render_view(model, name; ports="minimal", show=String[], depth=0, compartments="", roles="separate")`, returning
 typed query and view data. `ports="full"` includes all declared ports;
 `depth=n` draws only `n` levels of nested elements below each exposed element
 (`0` draws every level the view allows); `show=["edge-labels"]` draws
@@ -224,6 +235,20 @@ besides the ones the view's rendering shows (`"all"` for every one), and the
 `RenderedView`'s `shown` lists the elements drawn. `compartments` says how a
 tree rendering folds owned members into compartment rows (`"positioned"`, the
 default, `"most"` or `"ports"`); a folded `RenderNode` names its `compartment`.
+`roles="shared"` draws the actors, and the subjects, that have the same name and
+type in several cases as one node (`"separate"`, the default, draws each a node).
+Julia declares the `render_node_shape` capability, but its typed `RenderNode` does not
+decode the `shape` field a server reports; see
+[the shape design record](../project/structured-render-node-shape.md#known-limitations-and-follow-ups).
+
+`import_diagram(model, drawio; view="", inline=false, dry_run=false, accept_documents=false, structure=false)`
+imports an edited draw.io file of one of the model's views, as `sysml -import-diagram`
+does, and returns a `DiagramImportResult`: its `edits` (each a `DiagramEdit`), the
+`unmatched`, `unknown` and `deleted` cells left alone, the `notices`, the edited
+`content` or `documents`, and the `model_hash` of the imported model. A dry run
+reports the edits and imports no model. `structure=true` lets the file author the model as
+`sysml -import-structure` does, its `add`, `connect` and `delete` edits leading `edits`, and
+requires the `import_diagram_structure` capability. A rename the model refuses is a notice and the other edits are still made; a file of a view the model lacks is refused as a failed precondition, and the call requires the `import_diagram` capability.
 
 Conversion is available through `convert_file(conn, path, to_format; ...)`,
 `convert_source(conn, content, to_format; from_format, ...)`,

@@ -22,6 +22,11 @@ const (
 	raceCorpusDir  = "../../tests/corpus"
 	raceModelDir   = "../../tests/model"
 	raceTranslate  = "../../internal/translate/export"
+	raceCLIDir     = "../../cmd/sysml"
+	raceGRPCDir    = "../../internal/frontend/grpc"
+
+	// The go-race-test node that runs the grpc shard's library sweep alone.
+	circleGRPCLibraryNode = "grpc-library"
 )
 
 var (
@@ -53,6 +58,8 @@ var (
 	circleCorpus       = regexp.MustCompile(`(?m)^\s*corpus='([^']+)'$`)
 	makefileExplore    = regexp.MustCompile(`(?m)^RACE_RUNTIME_EXPLORATION := (.+)$`)
 	circleExplore      = regexp.MustCompile(`(?m)^\s*exploration='([^']+)'$`)
+	circleGRPCLibrary  = regexp.MustCompile(`(?m)^\s*grpclibrary='([^']+)'$`)
+	circleRobustness   = regexp.MustCompile(`(?m)^\s*robustness='([^']+)'$`)
 	workflowShards     = regexp.MustCompile(`go_shards=\[([^\]]+)\]`)
 	workflowQuoted     = regexp.MustCompile(`"([^"]+)"`)
 	workflowQuickGroup = regexp.MustCompile(`\s+`)
@@ -88,24 +95,24 @@ func TestCircleCIShardArraysMatchTheRaceShards(t *testing.T) {
 	raceNodes := shardArrayEntries(arrays[0][1])
 	coverage := strings.Fields(arrays[1][1])
 
-	// A race node runs one shard, or the shards of one quoted entry in turn; with the sweep
-	// job's shards they run every shard once, in whatever order.
+	// A race node runs one shard, or the shards of one quoted entry in turn; with the sweep job's
+	// shards they run every shard once, in whatever order. grpc-library is no shard but a node of this job.
 	sweepNodes := strings.Fields(firstSubmatch(t, circleSweepJob, config, ".circleci/config.yml go-race-sweep"))
 	race := slices.Clone(sweepNodes)
 	for _, node := range raceNodes {
+		if node == circleGRPCLibraryNode {
+			continue
+		}
 		race = append(race, strings.Fields(node)...)
 	}
 	slices.Sort(race)
 	if !slices.Equal(race, slices.Sorted(slices.Values(shards))) {
 		t.Errorf("race job nodes %q and the sweep job run shards %v, scripts/race-shard.sh %v", raceNodes, race, shards)
 	}
-	// The coverage job has no corpus shards of the runtime: without -race the package runs
-	// whole in its runtime shard.
-	wantCoverage := slices.DeleteFunc(slices.Clone(shards), func(s string) bool {
-		return s == "runtime-corpus" || s == "runtime-exploration"
-	})
+	// The coverage job runs one node per race shard, then its own splits of the runtime and cli shards.
+	wantCoverage := append(slices.Clone(shards), "runtime-robustness", "cli-exploration", "cli-render")
 	if !slices.Equal(coverage, wantCoverage) {
-		t.Errorf("coverage job shards %v, want the race shards but the runtime's corpus shards %v", coverage, wantCoverage)
+		t.Errorf("coverage job shards %v, want the race shards and coverage's own three %v", coverage, wantCoverage)
 	}
 	makeCoverage := strings.Fields(firstSubmatch(t, makefileCoverage, makefile, "Makefile COVERAGE_SHARDS"))
 	if !slices.Equal(coverage, makeCoverage) {
@@ -296,6 +303,113 @@ func TestGraphPatternPartitionsTheModelTests(t *testing.T) {
 // are internal/translate/export split the same way by RACE_TRANSLATE_STRUCTURE.
 func TestStructurePatternPartitionsTheTranslateTests(t *testing.T) {
 	corpusPatternPartitions(t, "RACE_TRANSLATE_STRUCTURE", makefileStructure, circleStructure, "translatestructure=", raceTranslate, 20)
+}
+
+// TestGRPCLibrarySweepRunsOnItsOwnNode: CircleCI splits internal/frontend/grpc by -run and -skip over one pattern, which must name
+// one test of the package (a renamed sweep would run beside the rest again), and runs the sweep as a node of its own, not after the rest.
+func TestGRPCLibrarySweepRunsOnItsOwnNode(t *testing.T) {
+	config := readRepoFile(t, ".circleci/config.yml")
+	pattern := firstSubmatch(t, circleGRPCLibrary, config, ".circleci/config.yml grpclibrary=")
+	name := strings.TrimSuffix(strings.TrimPrefix(pattern, "^"), "$")
+	if "^"+name+"$" != pattern || !slices.Contains(topLevelTests(t, raceGRPCDir), name) {
+		t.Fatalf("grpclibrary %q is not an anchored name of one test of %s", pattern, raceGRPCDir)
+	}
+	for _, want := range []string{`-skip "$grpclibrary" $pkgs`, `-run "$grpclibrary" ./internal/frontend/grpc`} {
+		if strings.Count(config, want) != 1 {
+			t.Errorf(".circleci/config.yml: expected one go test with %s", want)
+		}
+	}
+	nodes := shardArrayEntries(firstSubmatch(t, circleShardArrays, config, ".circleci/config.yml go-race-test shards="))
+	if !slices.Contains(nodes, "grpc") || !slices.Contains(nodes, circleGRPCLibraryNode) {
+		t.Errorf("go-race-test nodes %q: want grpc and %s as entries of their own", nodes, circleGRPCLibraryNode)
+	}
+	if slices.Contains(raceShards(t), circleGRPCLibraryNode) {
+		t.Errorf("scripts/race-shard.sh names %s, which is a CircleCI node of the grpc shard, not a shard", circleGRPCLibraryNode)
+	}
+	for _, want := range []string{
+		`grpc) GOGC=25 go test -json -race -pgo=off -timeout 55m -p 1 -parallel 2 -skip "$grpclibrary" $pkgs | stream ;;`,
+		circleGRPCLibraryNode + `) GOGC=25 go test -json -race -pgo=off -timeout 55m -parallel 2 -run "$grpclibrary" ./internal/frontend/grpc | stream ;;`,
+		circleGRPCLibraryNode + `) pkgs=./internal/frontend/grpc ;;`,
+	} {
+		if strings.Count(config, want) != 1 {
+			t.Errorf(".circleci/config.yml: expected one line %q", want)
+		}
+	}
+}
+
+// TestRuntimeRaceNodeBoundsItsMemory: CircleCI gives every go-race-test process a soft heap ceiling under its class's
+// 8 GB and runs the runtime shard as two processes, the robustness suite then the rest, split by the pattern coverage splits it by.
+func TestRuntimeRaceNodeBoundsItsMemory(t *testing.T) {
+	config := readRepoFile(t, ".circleci/config.yml")
+	robustness := firstSubmatch(t, regexp.MustCompile(`(?m)^COVERAGE_RUNTIME_ROBUSTNESS := (.+)$`), readRepoFile(t, "Makefile"), "Makefile COVERAGE_RUNTIME_ROBUSTNESS")
+	if circle := firstSubmatch(t, circleRobustness, config, ".circleci/config.yml robustness="); circle != robustness {
+		t.Errorf(".circleci/config.yml robustness pattern %q, Makefile COVERAGE_RUNTIME_ROBUSTNESS %q", circle, robustness)
+	}
+	_, job, found := strings.Cut(config, "\n  go-race-test:\n")
+	if job, _, _ = strings.Cut(job, "\n  go-race-sweep:\n"); !found {
+		t.Fatal(".circleci/config.yml: no go-race-test job")
+	}
+	for _, want := range []string{
+		"\n            GOMEMLIMIT: 6GiB\n",
+		"\n              runtime)\n" +
+			`                go test -json -race -pgo=off -timeout 30m -run "$robustness" $pkgs | stream` + "\n" +
+			`                go test -json -race -pgo=off -timeout 30m -skip "$corpus|$robustness" $pkgs | stream` + "\n" +
+			"                ;;\n",
+	} {
+		if strings.Count(job, want) != 1 {
+			t.Errorf(".circleci/config.yml go-race-test: expected once %q", want)
+		}
+	}
+}
+
+// TestCoverageOwnShardsPartitionTheirRaceShards: runtime-robustness, cli-exploration and cli-render are a race shard's packages
+// run with -run over a pattern its shard skips, which must leave tests on each side and none to a second by-name shard.
+func TestCoverageOwnShardsPartitionTheirRaceShards(t *testing.T) {
+	makefile := readRepoFile(t, "Makefile")
+	runtimeCorpus := regexp.MustCompile(strings.ReplaceAll(firstSubmatch(t, makefileCorpus, makefile, "Makefile RACE_RUNTIME_CORPUS"), "$$", "$"))
+	cliExploration := regexp.MustCompile(firstSubmatch(t, regexp.MustCompile(`(?m)^COVERAGE_CLI_EXPLORATION := (.+)$`), makefile, "Makefile COVERAGE_CLI_EXPLORATION"))
+	cliRender := regexp.MustCompile(firstSubmatch(t, regexp.MustCompile(`(?m)^COVERAGE_CLI_RENDER := (.+)$`), makefile, "Makefile COVERAGE_CLI_RENDER"))
+	for _, own := range []struct {
+		shard, of, variable, skip, dir string
+		others                         *regexp.Regexp
+	}{
+		{"runtime-robustness", "runtime", "COVERAGE_RUNTIME_ROBUSTNESS", "$(RACE_RUNTIME_CORPUS)|$(COVERAGE_RUNTIME_ROBUSTNESS)", raceRuntimeDir, runtimeCorpus},
+		{"cli-exploration", "cli", "COVERAGE_CLI_EXPLORATION", "$(COVERAGE_CLI_EXPLORATION)|$(COVERAGE_CLI_RENDER)", raceCLIDir, cliRender},
+		{"cli-render", "cli", "COVERAGE_CLI_RENDER", "$(COVERAGE_CLI_EXPLORATION)|$(COVERAGE_CLI_RENDER)", raceCLIDir, cliExploration},
+	} {
+		for _, want := range []string{
+			"\nCOVERAGE_SELECT_" + own.of + " = -skip '" + own.skip + "'\n",
+			"\nCOVERAGE_SELECT_" + own.shard + " = -run '$(" + own.variable + ")'\n",
+			"\nCOVERAGE_SHARD_PACKAGES_" + own.shard + " := " + own.of + "\n",
+		} {
+			if !strings.Contains(makefile, want) {
+				t.Errorf("Makefile: no %q", strings.TrimSpace(want))
+			}
+		}
+		definition := regexp.MustCompile(`(?m)^` + own.variable + ` := (.+)$`)
+		pattern := firstSubmatch(t, definition, makefile, "Makefile "+own.variable)
+		if !strings.HasPrefix(pattern, "^Test") {
+			t.Fatalf("%s %q is not anchored at a test name's start", own.variable, pattern)
+		}
+		selected, err := regexp.Compile(pattern)
+		if err != nil {
+			t.Fatalf("%s %q: %v", own.variable, pattern, err)
+		}
+		tests := topLevelTests(t, own.dir)
+		matched := 0
+		for _, name := range tests {
+			if !selected.MatchString(name) {
+				continue
+			}
+			matched++
+			if own.others != nil && own.others.MatchString(name) {
+				t.Errorf("%s falls to %s and to another by-name shard of %s", name, own.shard, own.of)
+			}
+		}
+		if matched == 0 || matched == len(tests) {
+			t.Errorf("%s matches %d of %s's %d tests, so one of the two shards runs none", own.variable, matched, own.dir, len(tests))
+		}
+	}
 }
 
 // corpusPatternPartitions checks one by-test-name split: the Makefile variable and the

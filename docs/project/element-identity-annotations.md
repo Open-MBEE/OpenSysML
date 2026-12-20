@@ -52,8 +52,8 @@ update of the same element rather than a delete and a create.
 
 Two metadata definitions, shipped as a non-normative OpenSysML library extension (the
 stdlib already carries two such files; the conformance gate counts them separately;
-maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and vendored here pinned
-by `scripts/extension-libraries-pin.sh`):
+maintained upstream at Open-MBEE/OpenSysML-Extensions-Library and bundled from its Go module at the version
+`go.mod` requires):
 
 ```sysml
 library package IdentityMetadata {
@@ -214,7 +214,9 @@ One seam on each side:
   writer also marks an **annotated** id with a `sysx:` triple (`sysx:declaredId true`),
   because explicitness is not recoverable from the value: an annotated id can equal the
   encoding of the element's current qualified name, and dropping the annotation there
-  would turn the next rename back into a delete plus a create.
+  would turn the next rename back into a delete plus a create. `sysx:declaredIdAbout`
+  marks an id whose annotation was an `about`-form one, so the reader states it that
+  way again and an element declared without a body keeps none.
 - **Reader** (`internal/translate/export/rdf_in.go`): identity is read from
   `sysml:qualifiedName` today, IRIs being treated as opaque. The reader additionally
   reads `sysml:elementId`; where an element's id is not the encoding of its qualified

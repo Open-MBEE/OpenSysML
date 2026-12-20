@@ -42,6 +42,7 @@ func traceTexts(trace []*pb.DocumentEvent) []string {
 }
 
 func TestExecuteActionTraceRecordsTheRun(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	modelHash := parseStateTraceModel(t, service, actionTraceModel)
 	request := &pb.ExecuteActionRequest{
@@ -96,6 +97,7 @@ func TestExecuteActionTraceRecordsTheRun(t *testing.T) {
 }
 
 func TestExecuteActionEventsReachAWaitingAccept(t *testing.T) {
+	t.Parallel()
 	service := mustNewService(t, 10)
 	modelHash := parseStateTraceModel(t, service, actionTraceModel)
 	request := &pb.ExecuteActionRequest{
@@ -156,6 +158,7 @@ func TestExecuteActionEventsReachAWaitingAccept(t *testing.T) {
 }
 
 func TestExecuteActionTraceCapabilityAndExplore(t *testing.T) {
+	t.Parallel()
 	_, err := mustNewServiceWithout(t, CapabilityActionTrace).ExecuteAction(context.Background(), &pb.ExecuteActionRequest{Trace: true})
 	if connect.CodeOf(err) != connect.CodeUnimplemented || !strings.Contains(err.Error(), CapabilityActionTrace) {
 		t.Fatalf("without capability: %v, want UNIMPLEMENTED naming %q", err, CapabilityActionTrace)

@@ -11,11 +11,13 @@ use prost::Message;
 
 use crate::binary;
 use crate::capabilities::{
-    upgrade_remedy, CAPABILITY_EDIT_DOCUMENTS, CAPABILITY_FEATURE_VALUES, CAPABILITY_SYMBOL_MEMBERS,
+    upgrade_remedy, CAPABILITY_EDIT_DOCUMENTS, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+    CAPABILITY_FEATURE_VALUES, CAPABILITY_PARSE_GRAPH_FORMATS, CAPABILITY_SYMBOL_DERIVED_READS,
+    CAPABILITY_SYMBOL_MEMBERS, CAPABILITY_SYMBOL_MEMBER_DIRECTION,
 };
 use crate::domain::{
-    Capabilities, EvalOptions, Evaluation, Instantiation, Language, Lookup, Model, ParseOptions,
-    ServerInfo, Symbol, SymbolOptions,
+    is_graph_path, Capabilities, EvalOptions, Evaluation, Instantiation, Language, Lookup, Model,
+    ParseOptions, ServerInfo, Symbol, SymbolOptions,
 };
 use crate::edit::{edit_result_of, EditCapabilities, EditResult};
 use crate::error::{Error, Status};
@@ -189,6 +191,12 @@ impl Connection {
             self.capabilities()
                 .require("strict_conformance", upgrade_remedy("strict_conformance"))?;
         }
+        if is_graph_path(path.as_ref()) {
+            self.capabilities().require(
+                CAPABILITY_PARSE_GRAPH_FORMATS,
+                upgrade_remedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+            )?;
+        }
         let request = wire::ParseFileRequest {
             strict_conformance: options.strict_conformance,
             source: Some(wire::parse_file_request::Source::FilePath(
@@ -212,10 +220,16 @@ impl Connection {
         // An empty language is SysML to every service, including one without `inline_language`.
         let language = match options.language {
             Language::Sysml => "",
-            Language::Kerml => {
+            named => {
                 self.capabilities()
                     .require("inline_language", upgrade_remedy("inline_language"))?;
-                "kerml"
+                if named.is_graph() {
+                    self.capabilities().require(
+                        CAPABILITY_PARSE_GRAPH_FORMATS,
+                        upgrade_remedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+                    )?;
+                }
+                named.as_str()
             }
         };
         let request = wire::ParseFileRequest {
@@ -309,6 +323,24 @@ impl Connection {
                 upgrade_remedy(CAPABILITY_SYMBOL_MEMBERS),
             )?;
         }
+        if !options.member_of.is_empty() {
+            self.capabilities().require(
+                CAPABILITY_SYMBOL_MEMBER_DIRECTION,
+                upgrade_remedy(CAPABILITY_SYMBOL_MEMBER_DIRECTION),
+            )?;
+        }
+        if !options.properties.is_empty() || options.include_implied || options.all_supertypes {
+            self.capabilities().require(
+                CAPABILITY_SYMBOL_DERIVED_READS,
+                upgrade_remedy(CAPABILITY_SYMBOL_DERIVED_READS),
+            )?;
+        }
+        if !options.properties.is_empty() && options.include_implied {
+            self.capabilities().require(
+                CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+                upgrade_remedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+            )?;
+        }
         let response: wire::SymbolResponse = self.rpc(
             "GetSymbol",
             wire::GetSymbolRequest {
@@ -324,7 +356,10 @@ impl Connection {
                     .capabilities()
                     .has(crate::capabilities::CAPABILITY_SYMBOL_NAME_RESOLUTION),
                 lookup: self.lookup_kind(options.lookup),
-                member_of: String::new(),
+                member_of: options.member_of.clone(),
+                properties: options.properties.clone(),
+                include_implied: options.include_implied,
+                all_supertypes: options.all_supertypes,
             },
         )?;
         if !response.error.is_empty() {
@@ -333,11 +368,10 @@ impl Connection {
         let symbol = response
             .symbol
             .ok_or_else(|| Error::Decode("symbol response has no symbol".to_owned()))?;
-        Ok(Symbol::new(
-            symbol,
-            self.inner.clone(),
-            model_hash.to_owned(),
-        ))
+        Ok(
+            Symbol::new(symbol, self.inner.clone(), model_hash.to_owned())
+                .with_excluded_documents(response.excluded_documents),
+        )
     }
 
     pub(crate) fn evaluate(
@@ -350,6 +384,11 @@ impl Connection {
             self.capabilities()
                 .require("evaluate_subject", upgrade_remedy("evaluate_subject"))?;
         }
+        let unit_system = options.unit_system.as_deref().unwrap_or_default();
+        if !unit_system.is_empty() {
+            self.capabilities()
+                .require("unit_system", upgrade_remedy("unit_system"))?;
+        }
         let response: wire::EvaluateResponse = self.rpc(
             "Evaluate",
             wire::EvaluateRequest {
@@ -357,6 +396,7 @@ impl Connection {
                 expression: expression.to_owned(),
                 context_symbol_id: options.context.clone().unwrap_or_default(),
                 subject_symbol_id: options.subject.clone().unwrap_or_default(),
+                unit_system: unit_system.to_owned(),
             },
         )?;
         if !response.error.is_empty() {
@@ -886,6 +926,166 @@ fn binary_on_path() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use crate::capabilities::{CAPABILITY_PARSE_SOURCES, CAPABILITY_PARSE_SOURCES_KEEP};
+    use crate::operations::SourcesOptions;
+    use crate::sources::SourceDocument;
+
+    /// A connection to an address nothing listens on, advertising the ordinary
+    /// parse capabilities but not `parse_sources_keep`.
+    fn without_keep_capability() -> Connection {
+        let info = ServerInfo::from_wire(wire::ServerInfoResponse {
+            capabilities: vec![CAPABILITY_PARSE_SOURCES.to_owned()],
+            ..Default::default()
+        });
+        Connection {
+            inner: Arc::new(ConnectionInner {
+                // A request that escapes the capability gate fails as a transport
+                // error, never as a missing-capability one.
+                base_url: "127.0.0.1:1".to_owned(),
+                info,
+                private: None,
+                token: None,
+            }),
+        }
+    }
+
+    #[test]
+    fn a_stated_keep_is_refused_before_the_request_when_the_capability_is_absent() {
+        let connection = without_keep_capability();
+        let documents = [SourceDocument::inline("a.sysml", "package A {}\n")];
+        for keep in [Some(false), Some(true)] {
+            let error = connection
+                .parse_sources(
+                    &documents,
+                    &SourcesOptions {
+                        keep,
+                        ..Default::default()
+                    },
+                )
+                .expect_err("a stated keep needs parse_sources_keep");
+            let Error::MissingCapability { capability, remedy } = error else {
+                panic!("{error:?}");
+            };
+            assert_eq!(capability, CAPABILITY_PARSE_SOURCES_KEEP);
+            assert!(remedy.contains(CAPABILITY_PARSE_SOURCES_KEEP), "{remedy}");
+        }
+    }
+
+    /// A connection to an address nothing listens on, advertising `capabilities`.
+    fn advertising(capabilities: &[&str]) -> Connection {
+        let info = ServerInfo::from_wire(wire::ServerInfoResponse {
+            capabilities: capabilities.iter().map(|&name| name.to_owned()).collect(),
+            ..Default::default()
+        });
+        Connection {
+            inner: Arc::new(ConnectionInner {
+                base_url: "127.0.0.1:1".to_owned(),
+                info,
+                private: None,
+                token: None,
+            }),
+        }
+    }
+
+    #[test]
+    fn implied_properties_on_a_symbol_are_refused_without_the_implied_capability() {
+        let connection = advertising(&[CAPABILITY_SYMBOL_DERIVED_READS]);
+        let error = connection
+            .get_symbol(
+                "hash",
+                "P::A",
+                &SymbolOptions {
+                    properties: vec!["owner".to_owned()],
+                    include_implied: true,
+                    ..SymbolOptions::default()
+                },
+            )
+            .expect_err("implied properties need element_properties_implied");
+        let Error::MissingCapability { capability, remedy } = error else {
+            panic!("{error:?}");
+        };
+        assert_eq!(capability, CAPABILITY_ELEMENT_PROPERTIES_IMPLIED);
+        assert!(
+            remedy.contains(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+            "{remedy}"
+        );
+    }
+
+    #[test]
+    fn a_member_direction_is_not_asked_without_the_capability() {
+        let older = advertising(&[CAPABILITY_SYMBOL_MEMBERS]);
+        let options = SymbolOptions {
+            member_of: "P::Device::pIn".to_owned(),
+            ..SymbolOptions::default()
+        };
+        let error = older
+            .get_symbol("hash", "P::CmdPort::cmd", &options)
+            .expect_err("a member direction needs symbol_member_direction");
+        let Error::MissingCapability { capability, remedy } = error else {
+            panic!("{error:?}");
+        };
+        assert_eq!(capability, CAPABILITY_SYMBOL_MEMBER_DIRECTION);
+        assert!(
+            remedy.contains(CAPABILITY_SYMBOL_MEMBER_DIRECTION),
+            "{remedy}"
+        );
+
+        let current = advertising(&[CAPABILITY_SYMBOL_MEMBER_DIRECTION]);
+        for options in [options, SymbolOptions::default()] {
+            let error = current
+                .get_symbol("hash", "P::CmdPort::cmd", &options)
+                .expect_err("nothing listens at the fixture address");
+            assert!(
+                !matches!(error, Error::MissingCapability { .. }),
+                "the capability is advertised: {error:?}"
+            );
+        }
+        let error = older
+            .get_symbol("hash", "P::CmdPort::cmd", &SymbolOptions::default())
+            .expect_err("nothing listens at the fixture address");
+        assert!(
+            !matches!(error, Error::MissingCapability { .. }),
+            "a lookup naming no type needs nothing: {error:?}"
+        );
+    }
+
+    #[test]
+    fn a_symbol_read_without_implied_properties_does_not_need_the_implied_capability() {
+        let connection = advertising(&[CAPABILITY_SYMBOL_DERIVED_READS]);
+        for options in [
+            SymbolOptions {
+                properties: vec!["owner".to_owned()],
+                ..SymbolOptions::default()
+            },
+            SymbolOptions {
+                include_implied: true,
+                all_supertypes: true,
+                ..SymbolOptions::default()
+            },
+        ] {
+            let error = connection
+                .get_symbol("hash", "P::A", &options)
+                .expect_err("nothing listens at the fixture address");
+            assert!(
+                !matches!(error, Error::MissingCapability { .. }),
+                "only implied properties need the capability: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_omitted_keep_does_not_need_the_capability() {
+        let connection = without_keep_capability();
+        let documents = [SourceDocument::inline("a.sysml", "package A {}\n")];
+        let error = connection
+            .parse_sources(&documents, &SourcesOptions::default())
+            .expect_err("nothing listens at the fixture address");
+        assert!(
+            !matches!(error, Error::MissingCapability { .. }),
+            "an absent keep must stay on the ordinary parse path: {error:?}"
+        );
+    }
 
     #[test]
     fn a_release_asked_for_is_not_answered_by_a_binary_of_unknown_version() {

@@ -1,5 +1,7 @@
 function model = parseFile(conn, path, varargin)
 %PARSEFILE Parse a file the service can read.
+%   Its extension says what it holds: .sysml or .kerml notation, or a graph of the model as
+%   .json (API JSON), .ttl or .turtle (Turtle, which needs parse_graph_formats).
 
     options = parseOptions(varargin{:});
     capabilities = {};
@@ -7,6 +9,10 @@ function model = parseFile(conn, path, varargin)
     if ~isempty(options.language)
         validateLanguage(options.language);
         request.language = char(options.language);
+    end
+    if opensysml.internal.isGraphPath(path)
+        conn.require('parse_graph_formats');
+        capabilities{end+1} = 'parse_graph_formats';
     end
     if options.strictConformance
         conn.require('strict_conformance');
@@ -68,10 +74,7 @@ end
 
 function validateLanguage(language)
     if isStringValue(language) && isscalar(language), language = char(language); end
-    if ~ischar(language) || ~any(strcmp(language, {'sysml','kerml'}))
-        opensysml.internal.raise('opensysml:argument', ...
-            'language must be ''sysml'' or ''kerml''');
-    end
+    opensysml.internal.checkLanguage(language);
 end
 
 function diagnostics = decodeDiagnostics(answer)

@@ -140,6 +140,10 @@ func (d *decoder) normativeImplied(el, parent *element) (bool, error) {
 			return false, nil
 		}
 		return d.impliedRelationship(el, parent)
+	case el.metaclass == mFeatureChaining:
+		// A link of the chain its owner's `chains` clause states; one with no clause to
+		// restate is not written.
+		return parent != nil && d.graph.HasProperty(rdf.IRI(parent.iri), rdf.SysML+relationshipProperty[ast.RelChains]), nil
 	case el.metaclass == mPortConjugation:
 		if parent == nil || parent.metaclass != mConjugatedPortDefinition {
 			return false, nil
@@ -431,10 +435,22 @@ func (d *decoder) verifyCovered(owner *element) error {
 		missing = append(missing, value)
 	}
 	sort.Strings(missing)
+	for i, value := range missing {
+		missing[i] = d.statedLabel(value)
+	}
 	return &UnsupportedError{
 		What: fmt.Sprintf("the collapsed properties of <%s>", owner.iri),
-		Note: fmt.Sprintf("they state <%s>, which no materialized relationship element carries, so writing them would assert a relationship the elements deny", strings.Join(missing, ">, <")),
+		Note: fmt.Sprintf("they state %s, which no materialized relationship element carries, so writing them would assert a relationship the elements deny", strings.Join(missing, ", ")),
 	}
+}
+
+// statedLabel names a stated target in a refusal: by its qualified name when it declares a
+// name, else by its IRI.
+func (d *decoder) statedLabel(iri string) string {
+	if el := d.byIRI[iri]; el != nil && el.qname != "" && len(d.declaredNamesOf(iri)) > 0 {
+		return el.qname
+	}
+	return "<" + iri + ">"
 }
 
 // verifyAnnotations is the converse half for an annotating element's Annotations: each
@@ -542,6 +558,11 @@ func (d *decoder) coverTargets(child *element, stated map[ast.RelationshipKind]m
 // parameterMember: el is owned through a subject, actor or stakeholder membership, whose `in` is the default never
 // spelled out; a bare ParameterMembership or an ObjectiveMembership (a FeatureMembership) states a direction explicitly.
 func (d *decoder) parameterMember(el *element) bool {
+	if m, owned := d.owningMembership[el.iri]; owned && (el.metaclass == usageMetaclass[ast.UsageAction] || el.metaclass == mIfAction) &&
+		d.metaclass(rdf.IRI(m.iri)) == mParameterMembership {
+		// A loop's written body (`loop action a { … }`) is its parameter, as is the `if` after `else`.
+		return true
+	}
 	kind, ok := d.parameterMembershipKind(el)
 	return ok && kind != ast.UsageObjective
 }
@@ -1006,7 +1027,31 @@ func (d *decoder) headEnd(el, parent *element) bool {
 		}
 	}
 	return ontology.IsAncestorOrSelf(parent.metaclass, "Connector") &&
-		!d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pDeclaredName)
+		(!d.graph.HasProperty(rdf.IRI(el.iri), rdf.SysML+pDeclaredName) || d.namedHeadEnd(el, parent))
+}
+
+// namedHeadEnd reports a SysML end stating only what `connect l ::> a to …` writes: a name, the
+// feature it references and bounds. A body `end` is owned by a plain FeatureMembership instead.
+func (d *decoder) namedHeadEnd(el, parent *element) bool {
+	subject := rdf.IRI(el.iri)
+	if el.metaclass != mReferenceUsage || d.kerml(parent) || d.graph.HasProperty(subject, rdf.SysML+pDeclaredShortName) {
+		return false
+	}
+	references := 0
+	for _, relation := range d.graph.Objects(subject, rdf.SysML+pOwnedRelationship) {
+		switch d.metaclass(relation) {
+		case mReferenceSubsetting:
+			references++
+		case mOwningMembership:
+			member := firstIRI(d.graph, relation, pOwnedMemberElement, pMemberElement)
+			if m := d.metaclass(member); m != mMultiplicityClass && m != mMultiplicityRange {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return references == 1
 }
 
 // transitionImplied classifies a child of a TransitionUsage against the head

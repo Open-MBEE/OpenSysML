@@ -985,6 +985,15 @@ type stateRegion struct {
 	ownerScope bool
 }
 
+// edgeOwner is the element whose body declares the region's transitions: the
+// region, or the common state scope a relocated transition is written in.
+func (s *stateRegion) edgeOwner() *sysmlv1.Element {
+	if s.ownerScope {
+		return s.owner
+	}
+	return s.r
+}
+
 // enter writes the region's entry succession.
 func (s *stateRegion) enter(entered bool) {
 	s.initial(entered)
@@ -1167,7 +1176,7 @@ func (s *stateRegion) initialName(t *sysmlv1.Element, to string) string {
 		return ""
 	}
 	name = s.m.freshMember(s.owner, s.used, name)
-	s.m.wroteEdge(t, s.r, "transition", name)
+	s.m.wroteEdge(t, s.edgeOwner(), "transition", name)
 	s.m.madeUp(t, writeName(name))
 	return name
 }
@@ -2361,6 +2370,10 @@ func (m *migration) writeInlineBody(kw string, b, owner *sysmlv1.Element, header
 // referencedBehavior writes `kw : ref` for a behavior written elsewhere, binding
 // its context and signal-carried parameters where it can and reporting why not.
 func (m *migration) referencedBehavior(kw, head string, b, owner *sysmlv1.Element) bool {
+	if op := m.methodOf[b]; op != nil {
+		// A method is written as its operation's def, whose context is the one to bind.
+		b = op
+	}
 	if !m.written(b) {
 		m.aside(kw + " " + qualifiedName(b) + " has no v2 declaration")
 		m.add(b, Unmapped, "", "the behavior is not written; "+describe(owner)+" names it as its "+kw)
@@ -2901,14 +2914,14 @@ func (s *stateRegion) transitionAccepts(t *sysmlv1.Element, triggers []*sysmlv1.
 // writeAccepts writes one transition line per acceptance, each with the guard, an
 // effect body when there is one, and the target, recording each as a member of t.
 func (s *stateRegion) writeAccepts(t *sysmlv1.Element, accepts []acceptance, tname, guard string, eff *sysmlv1.Element, from, to string) {
-	s.m.wroteEdge(t, s.r, "transition", tname)
+	s.m.wroteEdge(t, s.edgeOwner(), "transition", tname)
 	for i, accept := range accepts {
 		line := transitionKeyword
 		if tname != "" {
 			n := tname
 			if i > 0 {
 				n = s.m.freshMember(s.owner, s.used, s.furtherName(t, tname, accept, guard, from, to))
-				s.m.wroteEdgeAlso(t, s.r, "transition", nil, n)
+				s.m.wroteEdgeAlso(t, s.edgeOwner(), "transition", nil, n)
 			}
 			s.m.madeUp(t, writeName(n))
 			line += writeName(n) + " "

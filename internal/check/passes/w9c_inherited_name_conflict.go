@@ -93,24 +93,137 @@ func (c *w9cConflictChecker) check(sym *symbols.Symbol) {
 	}
 	contribs := c.contributors(reach)
 	c.checkOwnedNames(sym, contribs)
-	if len(contribs) < 2 {
-		// One base contributes each name once, so no name is reached twice.
+	conflicts := c.inheritedTwice(sym, contribs)
+	if len(conflicts) == 0 {
 		return
 	}
-	var names []string
-	for _, name := range sharedNames(contribs) {
-		if !c.declares(sym, name) {
-			names = append(names, name)
+	spans := append([]source.Span{sym.DeclSpan}, c.chainSpans(sym)...)
+	for _, conflict := range conflicts {
+		for _, span := range spans {
+			c.report(span, conflict.name, conflict.from)
 		}
 	}
-	spans := append([]source.Span{sym.DeclSpan}, c.chainSpans(sym)...)
-	for _, name := range names {
-		if from := c.conflictingBases(c.metaclassPartners(contributionsOf(contribs, name))); len(from) > 1 {
-			for _, span := range spans {
-				c.report(span, name, from)
+}
+
+// w9cConflict is one name sym inherits from the types named in from at once.
+type w9cConflict struct {
+	name string
+	from []string
+}
+
+// inheritedTwice are the names sym declares no member of and its contributors supply twice, sorted.
+func (c *w9cConflictChecker) inheritedTwice(sym *symbols.Symbol, contribs []w9cContributor) []w9cConflict {
+	if len(contribs) < 2 {
+		// One base contributes each name once, so no name is reached twice.
+		return nil
+	}
+	var out []w9cConflict
+	for _, name := range sharedNames(contribs) {
+		if c.declares(sym, name) {
+			continue
+		}
+		if from := c.conflictingBases(c.metaclassPartners(c.surviving(contributionsOf(contribs, name)))); len(from) > 1 {
+			out = append(out, w9cConflict{name: name, from: from})
+		}
+	}
+	return out
+}
+
+// UsageTargets judges the features a usage may come to subset, redefine or reference by what the
+// passes then report of it; one serves every candidate of the usage.
+type UsageTargets struct {
+	model    *semantics.Model
+	resolver *resolve.Resolver
+	usage    *symbols.Symbol
+	names    *w9cConflictChecker
+	// held are the names the usage inherits twice as written.
+	held map[string]bool
+	// named are the members the usage's owner inherits under the usage's own names.
+	named []*symbols.Symbol
+	// unwritten are the types the usage names in place of a feature.
+	unwritten []*symbols.Symbol
+}
+
+// NewUsageTargets judges targets for usage, which may be nil where none is declared.
+func NewUsageTargets(model *semantics.Model, idx *symbols.Index, resolver *resolve.Resolver, usage *symbols.Symbol, at int) *UsageTargets {
+	t := &UsageTargets{model: model, resolver: resolver, usage: usage}
+	if usage == nil || model == nil || idx == nil || idx.Library(usage) {
+		return t
+	}
+	if _, ok := usage.Decl.(*ast.Usage); !ok {
+		return t
+	}
+	t.names = &w9cConflictChecker{
+		model:    model,
+		idx:      idx,
+		resolver: resolver,
+		members:  map[*symbols.Symbol]w9cContributor{},
+		own:      map[*symbols.Symbol]w9cContributor{},
+	}
+	// A type the usage names where a feature goes is the qualifier of a target still being written.
+	for _, rel := range semantics.RelationshipsOf(usage) {
+		if rel == nil || rel.Kind == ast.RelTyping {
+			continue
+		}
+		general := model.GeneralizationTargetOf(usage, rel)
+		if general == nil {
+			continue
+		}
+		// So is the target written at the offset, which the one chosen replaces: the offset may be
+		// that of any segment of it, a chain's being judged from where its path starts.
+		if !general.IsFeature() || rel.Target != nil && rel.Target.Span().Offset <= at && at <= rel.Target.Span().End() {
+			t.unwritten = append(t.unwritten, general)
+		}
+	}
+	t.held = map[string]bool{}
+	for _, conflict := range t.names.inheritedTwice(usage, t.names.contributors(t.names.libraryBasesBut(usage, t.unwritten))) {
+		t.held[conflict.name] = true
+	}
+	t.named = resolver.InheritedNamesakes(usage)
+	return t
+}
+
+// Takes reports whether the usage, subsetting or else redefining feature, names a kind of feature
+// its own kind may, keeps types its kind takes and inherits no name twice that it does not already.
+func (t *UsageTargets) Takes(feature *symbols.Symbol, redefining bool) bool {
+	if t.usage == nil || feature == nil {
+		return true
+	}
+	if u, ok := t.usage.Decl.(*ast.Usage); ok {
+		decl := declKind{useKind: u.Kind, direction: u.Direction, keyword: u.Keyword, span: u.Span(), sym: t.usage}
+		relKind := ast.RelSubsets
+		if redefining {
+			relKind = ast.RelRedefines
+		}
+		if targetKindMessage(decl, relKind, feature) != "" {
+			return false
+		}
+		// The feature's types become the usage's, the one its kind implies included, as the pilot reads them.
+		for _, typ := range t.model.FeatureTypes(feature) {
+			if isDefKind(typ.Kind) && !usageTypeAllowed(t.model, t.resolver, decl, typ) {
+				return false
 			}
 		}
 	}
+	if !UsageTakesTypesOf(t.model, t.resolver, t.usage, feature) {
+		return false
+	}
+	if t.names == nil {
+		return true
+	}
+	// Only redefining an inherited namesake frees the usage's name of it.
+	for _, member := range t.named {
+		if redefining && feature != member && !t.names.specializes(feature, member) {
+			return false
+		}
+	}
+	reach := t.names.libraryBasesBut(t.usage, t.unwritten, feature)
+	for _, conflict := range t.names.inheritedTwice(t.usage, t.names.contributors(reach)) {
+		if !t.held[conflict.name] {
+			return false
+		}
+	}
+	return true
 }
 
 // w9cContributor is one source of inherited members, by the name it supplies each under.
@@ -231,7 +344,7 @@ func (c *w9cConflictChecker) checkOwnedNames(sym *symbols.Symbol, contribs []w9c
 				if len(cands) == 0 {
 					continue
 				}
-				if from := c.conflictingBases(c.metaclassConformers(mem, c.notSpecializedBy(mem, cands))); len(from) > 0 {
+				if from := c.conflictingBases(c.metaclassConformers(mem, c.notSpecializedBy(mem, c.surviving(cands)))); len(from) > 0 {
 					c.report(key.span, key.name, from)
 				}
 			}
@@ -395,55 +508,115 @@ type w9cReach struct {
 	through []*symbols.Symbol
 }
 
-// libraryBases are the nearest library definitions sym conforms to, reached
-// through the document's own types and through features where those intervene.
-func (c *w9cConflictChecker) libraryBases(sym *symbols.Symbol) w9cReach {
-	var out w9cReach
-	seen := map[*symbols.Symbol]bool{sym: true}
-	var walk func(*symbols.Symbol)
-	walk = func(cur *symbols.Symbol) {
-		if cur != sym {
-			out.through = append(out.through, cur)
-		}
-		sups := c.model.DirectSupertypes(cur)
-		implied := c.model.ImplicitGenerals(cur)
-		for _, sup := range sups {
-			if sup == nil || seen[sup] {
-				continue
-			}
-			// The base usage a kind implies is typed by the kind's base definition,
-			// reached on its own, so the library chain above it draws no diamond.
-			if sup.IsFeature() && slices.Contains(implied, sup) {
-				continue
-			}
-			// A feature's implicit value typing is only added when nothing else
-			// classifies it: a definition it is typed by, a subsetting or a
-			// redefinition supplies its type, and a feature it is typed by does
-			// not, so only then is a diamond drawn through Base::DataValue.
-			if symbols.HasFQN(sup, "Base::DataValue") && !isDefKind(cur.Kind) &&
-				!c.typedByFeatureOnly(cur) {
-				continue
-			}
-			seen[sup] = true
-			// A feature contributes through the type that types it, not as a base.
-			if c.idx.Library(sup) && (isDefKind(sup.Kind) || sup.Kind == symbols.SymbolKerMLType) {
-				out.bases = append(out.bases, sup)
-				continue
-			}
-			walk(sup)
-		}
-		// A reference subsetting (`::>`, `perform b.a`) is a subsetting, so the
-		// referenced feature's type is a base of the referencing usage too.
-		for _, ref := range c.referenceSubsettings(cur) {
-			if seen[ref] {
-				continue
-			}
-			seen[ref] = true
-			walk(ref)
+// libraryBases are the nearest library definitions sym conforms to through the document's own
+// types and intervening features, and through the features in also as though it specialized them.
+func (c *w9cConflictChecker) libraryBases(sym *symbols.Symbol, also ...*symbols.Symbol) w9cReach {
+	return c.libraryBasesBut(sym, nil, also...)
+}
+
+// libraryBasesBut is libraryBases with the supertypes in but taken as not written.
+func (c *w9cConflictChecker) libraryBasesBut(sym *symbols.Symbol, but []*symbols.Symbol, also ...*symbols.Symbol) w9cReach {
+	w := &w9cReachWalk{c: c, sym: sym, but: but, seen: map[*symbols.Symbol]bool{sym: true}}
+	w.walk(sym)
+	if len(but) > 0 {
+		w.impliedStandIns()
+	}
+	for _, general := range also {
+		if general != nil && !w.seen[general] {
+			w.seen[general] = true
+			w.walk(general)
 		}
 	}
-	walk(sym)
-	return out
+	if len(but) > 0 {
+		w.kindBases()
+	}
+	return w.out
+}
+
+// w9cReachWalk gathers the reach of sym, with the supertypes in but taken as not written.
+type w9cReachWalk struct {
+	c    *w9cConflictChecker
+	sym  *symbols.Symbol
+	but  []*symbols.Symbol
+	seen map[*symbols.Symbol]bool
+	out  w9cReach
+}
+
+// walk follows cur's supertypes and reference subsettings up to the nearest library definitions.
+func (w *w9cReachWalk) walk(cur *symbols.Symbol) {
+	c := w.c
+	if cur != w.sym {
+		w.out.through = append(w.out.through, cur)
+	}
+	implied := c.model.ImplicitGenerals(cur)
+	for _, sup := range c.model.DirectSupertypes(cur) {
+		if sup == nil || w.seen[sup] || w.leftOut(cur, sup) || w.drawsNoDiamond(cur, sup, implied) {
+			continue
+		}
+		w.seen[sup] = true
+		// A feature contributes through the type that types it, not as a base.
+		if c.idx.Library(sup) && (isDefKind(sup.Kind) || sup.Kind == symbols.SymbolKerMLType) {
+			w.out.bases = append(w.out.bases, sup)
+			continue
+		}
+		w.walk(sup)
+	}
+	// A reference subsetting (`::>`, `perform b.a`) is a subsetting, so the
+	// referenced feature's type is a base of the referencing usage too.
+	for _, ref := range c.referenceSubsettings(cur) {
+		if w.seen[ref] || w.leftOut(cur, ref) {
+			continue
+		}
+		w.seen[ref] = true
+		w.walk(ref)
+	}
+}
+
+// leftOut reports whether general is a supertype of sym itself that is taken as not written.
+func (w *w9cReachWalk) leftOut(cur, general *symbols.Symbol) bool {
+	return cur == w.sym && slices.Contains(w.but, general)
+}
+
+// drawsNoDiamond reports whether the supertype sup of cur, of whose implied generals implied
+// are, is one the walk does not follow.
+func (w *w9cReachWalk) drawsNoDiamond(cur, sup *symbols.Symbol, implied []*symbols.Symbol) bool {
+	// The base usage a kind implies is typed by the kind's base definition,
+	// reached on its own, so the library chain above it draws no diamond.
+	if sup.IsFeature() && slices.Contains(implied, sup) {
+		return true
+	}
+	// A feature's implicit value typing is only added when nothing else
+	// classifies it: a definition it is typed by, a subsetting or a
+	// redefinition supplies its type, and a feature it is typed by does
+	// not, so only then is a diamond drawn through Base::DataValue.
+	return symbols.HasFQN(sup, "Base::DataValue") && !isDefKind(cur.Kind) && !w.c.typedByFeatureOnly(cur)
+}
+
+// impliedStandIns adds the definition the usage's kind implies, which stands in the place of a
+// written supertype left out.
+func (w *w9cReachWalk) impliedStandIns() {
+	for _, implied := range w.c.model.ImplicitGenerals(w.sym) {
+		stands := []*symbols.Symbol{implied}
+		if implied.IsFeature() {
+			stands = w.c.model.FeatureTypes(implied)
+		}
+		for _, def := range stands {
+			if isDefKind(def.Kind) && w.c.idx.Library(def) && !slices.Contains(w.out.bases, def) {
+				w.seen[def] = true
+				w.out.bases = append(w.out.bases, def)
+			}
+		}
+	}
+}
+
+// kindBases adds the kind's own definition where the supertypes left reach it no more.
+func (w *w9cReachWalk) kindBases() {
+	for _, def := range w.c.model.KindBases(w.sym) {
+		reaches := func(base *symbols.Symbol) bool { return base == def || w.c.model.Conforms(base, def) }
+		if w.c.idx.Library(def) && !slices.ContainsFunc(w.out.bases, reaches) {
+			w.out.bases = append(w.out.bases, def)
+		}
+	}
 }
 
 // referenceSubsettings are the features sym references (`::>` or the reference
@@ -462,6 +635,18 @@ func (c *w9cConflictChecker) referenceSubsettings(sym *symbols.Symbol) []*symbol
 			continue
 		}
 		out = append(out, target)
+	}
+	return out
+}
+
+// surviving drops the candidates another candidate redefines: they are not
+// inherited, so the metaclass clause pairs them with nothing.
+func (c *w9cConflictChecker) surviving(cands []w9cCandidate) []w9cCandidate {
+	out := make([]w9cCandidate, 0, len(cands))
+	for _, cand := range cands {
+		if !c.redefinedByOther(cand.member, cands) {
+			out = append(out, cand)
+		}
 	}
 	return out
 }
@@ -604,4 +789,9 @@ func (c *w9cConflictChecker) typedByFeatureOnly(sym *symbols.Symbol) bool {
 		}
 	}
 	return typedByFeature
+}
+
+// Unwritten are the types the usage names where the feature it specializes goes.
+func (t *UsageTargets) Unwritten() []*symbols.Symbol {
+	return t.unwritten
 }

@@ -4,8 +4,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 )
 
 // libraryDocumentForm is the element form of one library document, converted
@@ -60,6 +59,10 @@ func (index *libraryIndex) elementForm(doc, id string, ok bool) (APIJSONElement,
 // LibraryElementName is the qualified name of the standard-library element whose normative
 // id is id, the id a model's form references it under.
 func LibraryElementName(id string) (string, bool) {
+	// Only a UUID is a catalogued id, so no other spelling loads the library's catalog.
+	if !identity.IsCanonicalID(id) {
+		return "", false
+	}
 	element, ok := sharedLibraryIndex().catalog.Element(id)
 	if !ok {
 		return "", false
@@ -86,6 +89,10 @@ func (index *libraryIndex) elementDocument(idOrName string) (doc, id string, ok 
 	if member, found := index.anonymous.OwningMembership(idOrName); found && member.Owner != nil {
 		return member.Owner.Symbol.DocName, member.OwningMembershipID, true
 	}
+	// Every other element a library document's form writes: the generated index names its document.
+	if doc, found := index.elementIndex().document(idOrName); found {
+		return doc, idOrName, true
+	}
 	return "", "", false
 }
 
@@ -98,16 +105,9 @@ func (index *libraryIndex) documentElementForm(doc string) (*ElementForm, error)
 	entry, _ := index.forms.LoadOrStore(doc, &libraryDocumentForm{})
 	cached := entry.(*libraryDocumentForm)
 	cached.once.Do(func() {
-		data, err := index.source.Read(doc)
+		file, root, err := index.parsedDocument(doc)
 		if err != nil {
-			cached.err = fmt.Errorf("read the library document %s: %w", doc, err)
-			return
-		}
-		file := source.New(doc, data)
-		p := parser.New(file)
-		root := p.ParseFile()
-		if len(p.Diagnostics) > 0 {
-			cached.err = fmt.Errorf("library document %s: %d syntax error(s)", doc, len(p.Diagnostics))
+			cached.err = err
 			return
 		}
 		cached.form, cached.err = modelElementFormWith([]ModelDocument{{File: file, Root: root}}, IDUUID)

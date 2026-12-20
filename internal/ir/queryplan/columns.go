@@ -3,6 +3,7 @@ package queryplan
 import (
 	"strconv"
 
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -162,6 +163,12 @@ func (c *compiler) compileColumn(
 func (c *compiler) validColumnPath(path string) bool {
 	if _, ok := source.MemberPathSegments(path); ok {
 		return true
+	}
+	// A member path may end in the "@" spelling of a built-in, as a projected property may.
+	if prefix, _, ok := query.SplitBuiltinAlias(path); ok && prefix != "" {
+		if _, member := source.MemberPathSegments(prefix); member {
+			return true
+		}
 	}
 	metadataSegments, feature, ok := source.MetadataPathSegments(path)
 	if !ok {
@@ -328,7 +335,7 @@ func (c *compiler) compileColumnExpression(
 		return c.literalExpression(owner, node, LiteralInteger, expression.Value, "").expression,
 			scalarType(semantics.PrimInteger), nil
 	case *ast.LiteralReal:
-		return c.literalExpression(owner, node, LiteralReal, expression.Value, "").expression,
+		return c.literalExpression(owner, node, LiteralRational, expression.Value, "").expression,
 			scalarType(semantics.PrimReal), nil
 	case *ast.LiteralBool:
 		return c.literalExpression(
@@ -672,15 +679,11 @@ func (c *compiler) validateColumnOperator(
 			return semantics.PrimUnknown, mismatch()
 		}
 	}
-	for _, kind := range kinds {
-		if kind == semantics.PrimUnknown {
-			return semantics.PrimUnknown, nil
-		}
+	result := semantics.PrimWiden(kinds[0], kinds[1])
+	if expression.Operator == ast.OpDiv {
+		return semantics.PrimWiden(result, semantics.PrimRational), nil
 	}
-	if kinds[0] == semantics.PrimInteger && (len(kinds) == 1 || kinds[1] == semantics.PrimInteger) {
-		return semantics.PrimInteger, nil
-	}
-	return semantics.PrimReal, nil
+	return result, nil
 }
 
 func staticNumeric(kind semantics.PrimType) bool {

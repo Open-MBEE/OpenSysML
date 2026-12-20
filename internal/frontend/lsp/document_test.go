@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -82,6 +84,7 @@ func documentPosParams(name, src, anchor string, t *testing.T) protocol.TextDocu
 }
 
 func TestDefinitionQueryInvocationToCalcDef(t *testing.T) {
+	t.Parallel()
 	_, s, name := openDocumentModel(t)
 	locs, err := definitions(t, s, context.Background(), &protocol.DefinitionParams{
 		TextDocumentPositionParams: documentPosParams(name, documentModel, "SubsystemTable {", t),
@@ -99,6 +102,7 @@ func TestDefinitionQueryInvocationToCalcDef(t *testing.T) {
 }
 
 func TestDefinitionBindingNameToQueryParameter(t *testing.T) {
+	t.Parallel()
 	_, s, name := openDocumentModel(t)
 	locs, err := definitions(t, s, context.Background(), &protocol.DefinitionParams{
 		TextDocumentPositionParams: documentPosParams(name, documentModel, "root = telescope", t),
@@ -118,6 +122,7 @@ func TestDefinitionBindingNameToQueryParameter(t *testing.T) {
 }
 
 func TestDefinitionBindingValueToModelElement(t *testing.T) {
+	t.Parallel()
 	_, s, name := openDocumentModel(t)
 	locs, err := definitions(t, s, context.Background(), &protocol.DefinitionParams{
 		TextDocumentPositionParams: documentPosParams(name, documentModel, "telescope;", t),
@@ -135,6 +140,7 @@ func TestDefinitionBindingValueToModelElement(t *testing.T) {
 }
 
 func TestHoverQueryInvocationShowsQueryDef(t *testing.T) {
+	t.Parallel()
 	_, s, name := openDocumentModel(t)
 	hov, err := s.Hover(context.Background(), &protocol.HoverParams{
 		TextDocumentPositionParams: documentPosParams(name, documentModel, "SubsystemTable {", t),
@@ -148,6 +154,7 @@ func TestHoverQueryInvocationShowsQueryDef(t *testing.T) {
 }
 
 func TestHoverQueryReferenceShowsDocComment(t *testing.T) {
+	t.Parallel()
 	_, s, name := openDocumentModel(t)
 	hov, err := s.Hover(context.Background(), &protocol.HoverParams{
 		TextDocumentPositionParams: documentPosParams(name, documentModel, "Subsystems(root", t),
@@ -161,6 +168,7 @@ func TestHoverQueryReferenceShowsDocComment(t *testing.T) {
 }
 
 func TestHoverDocumentLibraryType(t *testing.T) {
+	t.Parallel()
 	_, s, name := openDocumentModel(t)
 	hov, err := s.Hover(context.Background(), &protocol.HoverParams{
 		TextDocumentPositionParams: documentPosParams(name, documentModel, "Document {", t),
@@ -190,6 +198,7 @@ func completionLabels(t *testing.T, s *Server, name, anchor string) []string {
 }
 
 func TestCompletionCalcTypingPositionOffersQueries(t *testing.T) {
+	t.Parallel()
 	_, s, name := openDocumentModel(t)
 	labels := completionLabels(t, s, name, "SubsystemTable {")
 	if !containsLabel(labels, "SubsystemTable") || !containsLabel(labels, "Subsystems") {
@@ -204,6 +213,7 @@ func TestCompletionCalcTypingPositionOffersQueries(t *testing.T) {
 }
 
 func TestCompletionBindingPositionOffersQueryParameters(t *testing.T) {
+	t.Parallel()
 	_, s, name := openDocumentModel(t)
 	labels := completionLabels(t, s, name, "root = telescope")
 	if len(labels) != 1 || labels[0] != "root" {
@@ -296,6 +306,7 @@ func completionLabelsIn(t *testing.T, s *Server, name, src, anchor string, delta
 }
 
 func TestCompletionCalcTypingPositionOffersImportedQueries(t *testing.T) {
+	t.Parallel()
 	s, name := openReportModel(t)
 	labels := completionLabelsIn(t, s, name, reportModel, "Everything {", 0)
 	if !containsLabel(labels, "Everything") || !containsLabel(labels, "NoInputs") {
@@ -307,6 +318,7 @@ func TestCompletionCalcTypingPositionOffersImportedQueries(t *testing.T) {
 }
 
 func TestCompletionQualifiedCalcTypingPositionFiltersToQueries(t *testing.T) {
+	t.Parallel()
 	s, name := openReportModel(t)
 	anchor := "QueryLib:: {"
 	labels := completionLabelsIn(t, s, name, reportModel, anchor, len("QueryLib::"))
@@ -319,6 +331,7 @@ func TestCompletionQualifiedCalcTypingPositionFiltersToQueries(t *testing.T) {
 }
 
 func TestCompletionBindingPositionOfParameterlessQueryOffersNothing(t *testing.T) {
+	t.Parallel()
 	s, name := openReportModel(t)
 	anchor := "calc bare : NoInputs {"
 	labels := completionLabelsIn(t, s, name, reportModel, anchor, len(anchor))
@@ -328,6 +341,7 @@ func TestCompletionBindingPositionOfParameterlessQueryOffersNothing(t *testing.T
 }
 
 func TestCompletionCalcTypingPositionOffersQueryAlias(t *testing.T) {
+	t.Parallel()
 	s, name := openReportModel(t)
 	labels := completionLabelsIn(t, s, name, reportModel, "Everything {", 0)
 	if !containsLabel(labels, "TableQuery") {
@@ -354,6 +368,7 @@ func reportHover(t *testing.T, s *Server, name, anchor string, delta int) *proto
 }
 
 func TestHoverQualifiedReferenceSegments(t *testing.T) {
+	t.Parallel()
 	s, name := openReportModel(t)
 	anchor := "QueryLib::NoInputs {"
 	if hov := reportHover(t, s, name, anchor, 0); hov == nil ||
@@ -371,6 +386,7 @@ func TestHoverQualifiedReferenceSegments(t *testing.T) {
 }
 
 func TestRenderDocumentAmbiguousName(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	ws.Open("one.sysml", []byte(documentModel), 1)
@@ -391,6 +407,7 @@ func containsLabel(labels []string, want string) bool {
 }
 
 func TestPublishDiagnosticsDocumentPlanLive(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	fc := &fakeClient{}
@@ -436,6 +453,7 @@ func TestPublishDiagnosticsDocumentPlanLive(t *testing.T) {
 }
 
 func TestDocumentsListsWorkspaceDocuments(t *testing.T) {
+	t.Parallel()
 	_, s, name := openDocumentModel(t)
 	res := s.Documents()
 	if len(res.Documents) != 1 {
@@ -450,6 +468,7 @@ func TestDocumentsListsWorkspaceDocuments(t *testing.T) {
 }
 
 func TestRenderDocumentMarkdown(t *testing.T) {
+	t.Parallel()
 	_, s, _ := openDocumentModel(t)
 	res, err := s.RenderDocument(&RenderDocumentParams{Name: "Observatory::MassReport"})
 	if err != nil {
@@ -503,6 +522,7 @@ const diagramDocumentModel = `package Imaging {
 // as Mermaid when diagramForm is absent and as DOT, PlantUML or D2 when named; the
 // Mermaid block carries its theme and the cluster-title margin it needs.
 func TestRenderDocumentDiagramForm(t *testing.T) {
+	t.Parallel()
 	ws, s, _ := openDocumentModel(t)
 	ws.Open(uri.File("/tmp/imaging.sysml").FsPath(), []byte(diagramDocumentModel), 1)
 	mermaidHeader := "---\nconfig:\n  fontFamily: \"Helvetica, Arial, sans-serif\"\n  theme: base\n  themeCSS: \".edgeLabel rect { opacity: 1 !important; } .cluster-label .nodeLabel { text-align: center; }\"\n"
@@ -550,6 +570,7 @@ func TestRenderDocumentDiagramForm(t *testing.T) {
 }
 
 func TestRenderDocumentDiagramSourceLinks(t *testing.T) {
+	t.Parallel()
 	ws, s, _ := openDocumentModel(t)
 	name := uri.File("/tmp/imaging.sysml").FsPath()
 	ws.Open(name, []byte(diagramDocumentModel), 1)
@@ -571,6 +592,7 @@ func TestRenderDocumentDiagramSourceLinks(t *testing.T) {
 }
 
 func TestRenderDocumentTypedErrors(t *testing.T) {
+	t.Parallel()
 	_, s, _ := openDocumentModel(t)
 	if _, err := s.RenderDocument(&RenderDocumentParams{Name: "Observatory::Subsystem"}); err == nil ||
 		!strings.Contains(err.Error(), "is not a document") {

@@ -18,7 +18,6 @@ import (
 	"io"
 	"net/textproto"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -33,8 +32,8 @@ import (
 // envelope; protobuf carries the same wire bytes gRPC carries as the whole
 // body, so the framing is not measured as if it were the encoding.
 const (
-	ContentTypeJSON     = "application/json"
-	ContentTypeProtobuf = "application/proto"
+	ContentTypeJSON     = jsonrpc.ContentTypeJSON
+	ContentTypeProtobuf = jsonrpc.ContentTypeProtobuf
 )
 
 // Headers a protobuf frame uses in place of the JSON envelope's fields, and the
@@ -45,13 +44,6 @@ const (
 	HeaderCode    = "Sysml-Status-Code"
 	HeaderMessage = "Sysml-Status-Message"
 )
-
-// jsonrpcVersion is the only version this server answers.
-const jsonrpcVersion = "2.0"
-
-// maxBodyBytes bounds one frame, so a client that miscounts a header cannot
-// make the server allocate without limit.
-const maxBodyBytes = 128 << 20
 
 // maxInFlight bounds the calls handled at once; a frame past it is answered
 // resource-exhausted rather than queued.
@@ -72,30 +64,6 @@ const writeChunk = 4 << 10
 // ErrPeerStalled is why Serve returns, without waiting for its calls, when the peer
 // stopped reading its answers.
 var ErrPeerStalled = errors.New("stdiorpc: the peer stopped reading answers")
-
-// request is one call: the method names an RPC of SysMLService, and params
-// carries its request message.
-type request struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id"`
-	Method  string          `json:"method"`
-	Params  json.RawMessage `json:"params"`
-}
-
-// response is one answer, carrying either a result or an error, never both.
-type response struct {
-	JSONRPC string          `json:"jsonrpc"`
-	ID      json.RawMessage `json:"id"`
-	Result  json.RawMessage `json:"result,omitempty"`
-	Error   *responseError  `json:"error,omitempty"`
-}
-
-// responseError reports a failed call. Code is the canonical status code the
-// service returned, so a client reads the same code it reads over gRPC.
-type responseError struct {
-	Code    uint32 `json:"code"`
-	Message string `json:"message"`
-}
 
 // frame is one message read off the pipe: its headers and its body.
 type frame struct {
@@ -265,33 +233,33 @@ func refusal(f frame) answer {
 			HeaderMessage: {message},
 		}}
 	}
-	var req request
+	var req jsonrpc.Request
 	_ = json.Unmarshal(f.body, &req) // an unreadable frame is refused under a null id
-	return answer{contentType: ContentTypeJSON, body: encodeJSON(response{
-		JSONRPC: jsonrpcVersion,
+	return answer{contentType: ContentTypeJSON, body: jsonrpc.EncodeResponse(jsonrpc.Response{
+		JSONRPC: jsonrpc.Version,
 		ID:      req.ID,
-		Error:   &responseError{Code: uint32(connect.CodeResourceExhausted), Message: message},
+		Error:   &jsonrpc.ResponseError{Code: uint32(connect.CodeResourceExhausted), Message: message},
 	})}
 }
 
 // handleJSON answers one JSON-RPC frame. A frame that is not a call at all is
 // still answered, under a null id, so a client sees the parse failure.
 func (s *Server) handleJSON(ctx context.Context, f frame) {
-	var req request
+	var req jsonrpc.Request
 	if err := json.Unmarshal(f.body, &req); err != nil {
-		s.writeJSON(response{
-			JSONRPC: jsonrpcVersion,
-			Error:   &responseError{Code: uint32(connect.CodeInvalidArgument), Message: err.Error()},
+		s.writeJSON(jsonrpc.Response{
+			JSONRPC: jsonrpc.Version,
+			Error:   &jsonrpc.ResponseError{Code: uint32(connect.CodeInvalidArgument), Message: err.Error()},
 		})
 		return
 	}
-	if req.JSONRPC != jsonrpcVersion {
-		s.writeJSON(response{
-			JSONRPC: jsonrpcVersion,
+	if req.JSONRPC != jsonrpc.Version {
+		s.writeJSON(jsonrpc.Response{
+			JSONRPC: jsonrpc.Version,
 			ID:      req.ID,
-			Error: &responseError{
+			Error: &jsonrpc.ResponseError{
 				Code:    uint32(connect.CodeInvalidArgument),
-				Message: fmt.Sprintf("jsonrpc %q is not %q", req.JSONRPC, jsonrpcVersion),
+				Message: fmt.Sprintf("jsonrpc %q is not %q", req.JSONRPC, jsonrpc.Version),
 			},
 		})
 		return
@@ -308,24 +276,24 @@ func (s *Server) handleJSON(ctx context.Context, f frame) {
 	})
 	if err != nil {
 		code, message := errorParts(err)
-		s.writeJSON(response{
-			JSONRPC: jsonrpcVersion,
+		s.writeJSON(jsonrpc.Response{
+			JSONRPC: jsonrpc.Version,
 			ID:      req.ID,
-			Error:   &responseError{Code: code, Message: message},
+			Error:   &jsonrpc.ResponseError{Code: code, Message: message},
 		})
 		return
 	}
 
 	body, err := protojson.Marshal(res)
 	if err != nil {
-		s.writeJSON(response{
-			JSONRPC: jsonrpcVersion,
+		s.writeJSON(jsonrpc.Response{
+			JSONRPC: jsonrpc.Version,
 			ID:      req.ID,
-			Error:   &responseError{Code: uint32(connect.CodeInternal), Message: err.Error()},
+			Error:   &jsonrpc.ResponseError{Code: uint32(connect.CodeInternal), Message: err.Error()},
 		})
 		return
 	}
-	s.writeJSON(response{JSONRPC: jsonrpcVersion, ID: req.ID, Result: body})
+	s.writeJSON(jsonrpc.Response{JSONRPC: jsonrpc.Version, ID: req.ID, Result: body})
 }
 
 // handleProtobuf answers one protobuf frame, whose body is the request message
@@ -407,17 +375,8 @@ func errorParts(err error) (uint32, string) {
 }
 
 // writeJSON frames one JSON-RPC answer.
-func (s *Server) writeJSON(res response) {
-	s.write(encodeJSON(res), ContentTypeJSON, nil)
-}
-
-// encodeJSON is the body of one JSON-RPC answer.
-func encodeJSON(res response) []byte {
-	body, err := json.Marshal(res)
-	if err != nil {
-		return []byte(`{"jsonrpc":"2.0","error":{"code":13,"message":"response could not be encoded"}}`)
-	}
-	return body
+func (s *Server) writeJSON(res jsonrpc.Response) {
+	s.write(jsonrpc.EncodeResponse(res), ContentTypeJSON, nil)
 }
 
 // write frames one answer. Failing to write is the end of the session, so it is
@@ -441,38 +400,11 @@ func (s *Server) write(body []byte, contentType string, header textproto.MIMEHea
 	_ = s.out.Flush()
 }
 
-// readFrame reads one Content-Length-delimited frame, defaulting to a JSON body
-// when the frame names no content type.
+// readFrame reads one frame as jsonrpc frames it, its headers kept for a protobuf call.
 func readFrame(r *bufio.Reader) (frame, error) {
-	read, err := jsonrpc.ReadHeader(r)
+	read, err := jsonrpc.ReadFrame(r)
 	if err != nil {
 		return frame{}, err
 	}
-	header := textproto.MIMEHeader(read)
-
-	written := header.Get("Content-Length")
-	if written == "" {
-		return frame{}, errors.New("frame has no Content-Length")
-	}
-	length, err := strconv.Atoi(written)
-	if err != nil || length < 0 {
-		return frame{}, fmt.Errorf("frame has an unreadable Content-Length %q", written)
-	}
-	if length > maxBodyBytes {
-		return frame{}, fmt.Errorf("frame of %d bytes exceeds the %d-byte limit", length, maxBodyBytes)
-	}
-
-	// A charset parameter is the LSP spelling; only the media type selects the
-	// encoding here.
-	contentType := ContentTypeJSON
-	if written := header.Get("Content-Type"); written != "" {
-		media, _, _ := strings.Cut(written, ";")
-		contentType = strings.TrimSpace(media)
-	}
-
-	body := make([]byte, length)
-	if _, err := io.ReadFull(r, body); err != nil {
-		return frame{}, err
-	}
-	return frame{header: header, body: body, contentType: contentType}, nil
+	return frame{header: textproto.MIMEHeader(read.Header), body: read.Body, contentType: read.ContentType}, nil
 }

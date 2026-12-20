@@ -29,13 +29,12 @@ type oversize struct {
 // oversizeTestFiles lists every `_test.go` file over maxTestFileLines, in lines.
 // Split one along the feature seams of AGENTS.md §5.2 and remove its entry.
 var oversizeTestFiles = []oversize{
-	{"tests/export/export_test.go", 4258, "one black-box suite over the whole RDF export surface"},
+	{"tests/export/export_test.go", 4167, "one black-box suite over the whole RDF export surface"},
 	{"internal/exec/runtime/classifier_behavior_test.go", 3442, "classifier-behavior scenarios on one shared harness"},
 	{"internal/exec/runtime/classify_test.go", 2720, "classification-change scenarios on one shared harness"},
 	{"internal/exec/runtime/conformance_test.go", 2714, "execution-conformance driver and its per-case assertions"},
-	{"internal/exec/runtime/signal_test.go", 2491, "signal delivery scenarios on one shared harness"},
+	{"internal/exec/runtime/signal_test.go", 2451, "signal delivery scenarios on one shared harness"},
 	{"tests/migrate/behavior_more_test.go", 2465, "SysML v1 behavior migration scenarios on one shared harness"},
-	{"internal/frontend/lsp/debug_test.go", 2127, "LSP debug-protocol scenarios over one wire fixture"},
 	{"internal/exec/runtime/signal_injection_test.go", 2181, "signal-injection scenarios on one shared harness"},
 	{"internal/exec/runtime/adopt_test.go", 2163, "adoption scenarios on one shared harness"},
 	{"internal/doc/queryexec/execute_test.go", 2114, "query-execution scenarios on one shared harness"},

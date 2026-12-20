@@ -34,7 +34,7 @@ reported rather than silently replaced by the default.
 
 | Bound | Sentinel | Variable | Default | Robustness case |
 |---|---|---|---:|---|
-| Expression evaluation steps | `ErrStepLimitExceeded` | `OPENSYSML_MAX_STEPS` | 10,000,000 | `robustness_run_budget_test.go:non_terminating_loop_performing_an_action`, `range_test.go:TestIntegerRangeSpendsTheStepBudget` |
+| Expression evaluation steps | `ErrStepLimitExceeded` | `OPENSYSML_MAX_STEPS` | 650,000 | `robustness_run_budget_test.go:non_terminating_loop_performing_an_action`, `range_test.go:TestIntegerRangeSpendsTheStepBudget` |
 | Action token-flow steps | `ErrActionStepLimitExceeded` | `OPENSYSML_MAX_ACTION_STEPS` | 1,000,000 | `budget_test.go:TestActionStepBudgetIsConfigurable` |
 | State machine events | `ErrStateEventLimitExceeded` | `OPENSYSML_MAX_EVENTS` | 1,000,000 | `budget_test.go:TestStateBudgetsAreConfigurable`, `robustness_object_behaviors_test.go:object_exhibited_machine_never_settles` |
 | Do action steps | `ErrDoStepLimitExceeded` | `OPENSYSML_MAX_DO_STEPS` | 5,000,000 | `budget_test.go:TestStateBudgetsAreConfigurable` |

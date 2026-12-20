@@ -4,6 +4,7 @@ import (
 	"container/list"
 	"fmt"
 	goruntime "runtime"
+	"slices"
 	"sync"
 
 	checkws "github.com/Open-MBEE/OpenSysML/internal/check/workspace"
@@ -16,9 +17,12 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/protoconv"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/symbolfacts/elementform"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -44,6 +48,9 @@ type CachedDocument struct {
 	// answered from it; nil when the document was not analyzed.
 	Unfiltered []diag.Diagnostic
 	Warnings   []string
+	// parseWarnings are the parser's warnings, kept on documents parsed here
+	// so the parse can be stored losslessly.
+	parseWarnings []parser.Diagnostic
 	// proto is Diagnostics and Warnings converted to protobuf, once per document;
 	// a lineage hands the same cell to the next model when neither changed.
 	proto *protoDiagnostics
@@ -119,6 +126,10 @@ type CachedModel struct {
 	// GetElementProperties, built on first use.
 	elementReaderOnce  sync.Once
 	elementReaderValue *elementReader
+	// impliedElementReaderValue is the same over the model with its implied relationships
+	// included, for a request stating include_implied.
+	impliedElementReaderOnce  sync.Once
+	impliedElementReaderValue *elementReader
 	// propertyTable is the reflective property table the query translator
 	// reads, built once per model.
 	queryTableOnce sync.Once
@@ -242,6 +253,7 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 			m.symCtx.Positional.WithLibrary(m.Library.Read)
 		}
 		m.symCtx.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
+		m.symCtx.LibraryName = elementform.LibraryName
 	})
 	return m.symCtx
 }
@@ -261,6 +273,38 @@ func (m *CachedModel) positionalDocuments() []symbolfacts.PositionalDocument {
 		docs = append(docs, symbolfacts.PositionalDocument{File: doc.Source, Root: doc.Root, Scope: root})
 	}
 	return docs
+}
+
+// lockedIdentities names and resolves a metaobject's element through the model's symbol context,
+// each under the context's lock. A conversion evaluates the features it reads, which may run as
+// long as a tool does, so the lock is held per element and never across the conversion.
+type lockedIdentities struct{ sc *symbolfacts.Context }
+
+func (l lockedIdentities) ElementIdentity(sym *symbols.Symbol) string {
+	defer l.sc.Lock()()
+	return l.sc.ElementIdentity(sym)
+}
+
+func (l lockedIdentities) ResolveElement(id string, sem *semantics.Model) []*symbols.Symbol {
+	defer l.sc.Lock()()
+	return l.sc.ResolveElement(id, sem)
+}
+
+// valueToProto converts a value of the model, naming a metaobject's element by the id the
+// symbol context gives it.
+func (m *CachedModel) valueToProto(rt *runtime.Context, value runtime.Value) *pb.Value {
+	return protoconv.ValueToProtoWith(rt, value, m.Index, lockedIdentities{m.SymbolContext()})
+}
+
+// instanceGraphToProto converts the instances reachable from inst as valueToProto converts a value.
+func (m *CachedModel) instanceGraphToProto(rt *runtime.Context, inst *runtime.Instance) protoconv.InstanceGraph {
+	return protoconv.InstanceGraphToProtoWithin(rt, inst, m.Index, protoconv.DefaultGraphBounds(), lockedIdentities{m.SymbolContext()})
+}
+
+// protoToRuntimeValue reads a value a client sent, resolving a metaobject's element by the id
+// valueToProto names it.
+func (m *CachedModel) protoToRuntimeValue(rt *runtime.Context, pv *pb.Value, sem *semantics.Model) (runtime.Value, error) {
+	return protoconv.ProtoToRuntimeValueWith(rt, pv, m.Index, sem, lockedIdentities{m.SymbolContext()})
 }
 
 // LookupSymbol reads a string stated without a lookup kind (symbolfacts.Context.Lookup), under
@@ -312,12 +356,27 @@ func (m *CachedModel) ResolveQualifiedMemberName(name string) []*symbols.Symbol 
 	return sc.ResolveMemberName(name)
 }
 
+// ResolveMemberSegments resolves the segments of a qualified name from the root, an alias answered
+// as its membership, under the symbol context's lock: no segment is spelled and read again.
+func (m *CachedModel) ResolveMemberSegments(segments []string) []*symbols.Symbol {
+	sc := m.SymbolContext()
+	defer sc.Lock()()
+	return sc.Resolver.ResolveGlobalMembers(segments)
+}
+
 // LookupElementID finds the element the service reports under an id and nothing else
 // (see symbolfacts.Context.LookupID), under the symbol context's lock.
 func (m *CachedModel) LookupElementID(id string) []*symbols.Symbol {
 	sc := m.SymbolContext()
 	defer sc.Lock()()
 	return sc.LookupID(id)
+}
+
+// UnrecordedID is symbolfacts.Context.UnrecordedID under the symbol context's lock.
+func (m *CachedModel) UnrecordedID(id string) error {
+	sc := m.SymbolContext()
+	defer sc.Lock()()
+	return sc.UnrecordedID(id)
 }
 
 // ResolveName reads a string stated without a lookup kind as a qualified name from the root
@@ -377,6 +436,19 @@ func (c *Cache) Get(hash string) (*CachedModel, bool) {
 	return entry.value, true
 }
 
+// Peek retrieves a model without refreshing its LRU position: a transient parse
+// reuses a kept answer and resolves a base hash without changing eviction.
+func (c *Cache) Peek(hash string) (*CachedModel, bool) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	elem, ok := c.items[hash]
+	if !ok {
+		return nil, false
+	}
+	return elem.Value.(*cacheEntry).value, true
+}
+
 // Put adds a model to cache, evicting LRU if at capacity
 func (c *Cache) Put(hash string, model *CachedModel) {
 	c.mu.Lock()
@@ -421,4 +493,79 @@ func (c *Cache) insert(hash string, model *CachedModel) {
 	entry := &cacheEntry{key: hash, value: model}
 	elem := c.lruList.PushFront(entry)
 	c.items[hash] = elem
+}
+
+// modelFindings reports the documents taken together as a workspace holding them does: a version
+// of a bundled library file stands in for that file, which the index here holds beside it.
+func modelFindings(idx *symbols.Index, documents []*CachedDocument) []checkws.Finding {
+	return checkws.FindingsStoodIn(idx, textDigests(documents), libraryVersions(idx, documents))
+}
+
+// libraryVersions names, by each document that is a version of a bundled library file, that file.
+// Only a document whose every root has a library package's name is judged, as a model's rarely has.
+func libraryVersions(idx *symbols.Index, documents []*CachedDocument) map[string]string {
+	var versions map[string]string
+	var resolver *resolve.Resolver
+	var sem *semantics.Model
+	for _, d := range documents {
+		if d.Source == nil || !namesLibraryPackages(idx, d.Root) {
+			continue
+		}
+		if resolver == nil {
+			resolver = resolve.New(idx)
+			sem = semantics.NewModel(resolver)
+			resolver.SetModel(sem)
+		}
+		name := d.Source.Name()
+		if library := identity.LibraryVersion(sem, resolver, name); library != "" && library != name {
+			if versions == nil {
+				versions = map[string]string{}
+			}
+			versions[name] = library
+		}
+	}
+	return versions
+}
+
+// namesLibraryPackages reports whether every root of the parsed document is a package a
+// library document of the index declares a package of the name of.
+func namesLibraryPackages(idx *symbols.Index, root *ast.RootNamespace) bool {
+	names, ok := identity.RootPackageNames(root)
+	if !ok || len(names) == 0 {
+		return false
+	}
+	for _, name := range names {
+		if !slices.ContainsFunc(idx.LookupLibrary(name), func(sym *symbols.Symbol) bool {
+			return sym.Kind == symbols.SymbolPackage && idx.IsLibraryDocument(sym.DocName)
+		}) {
+			return false
+		}
+	}
+	return true
+}
+
+// textDigests answers the text digest of each of the documents by name, "" for another:
+// the first of a name, digested once however often it is asked for.
+func textDigests(documents []*CachedDocument) func(doc string) string {
+	var byName map[string]*CachedDocument
+	digests := map[string]string{}
+	return func(doc string) string {
+		if byName == nil {
+			byName = make(map[string]*CachedDocument, len(documents))
+			for _, d := range documents {
+				if d.Source == nil {
+					continue
+				}
+				if _, held := byName[d.Source.Name()]; !held {
+					byName[d.Source.Name()] = d
+				}
+			}
+		}
+		digest, known := digests[doc]
+		if d := byName[doc]; !known && d != nil {
+			digest = symbols.TextDigest(d.Source.Bytes())
+			digests[doc] = digest
+		}
+		return digest
+	}
 }

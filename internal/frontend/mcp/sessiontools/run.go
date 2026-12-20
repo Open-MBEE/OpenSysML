@@ -10,7 +10,6 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtrace"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/toolkit"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
@@ -101,7 +100,7 @@ func withSchedule(sess *repl.Session, spelling string, fn func() repl.Verdict) (
 	if strings.TrimSpace(spelling) == "" {
 		return fn(), nil
 	}
-	policy, err := runtime.ParseSchedulePolicy(spelling)
+	policy, err := sess.ParseSchedule(spelling)
 	if err != nil {
 		return repl.Verdict{}, err
 	}

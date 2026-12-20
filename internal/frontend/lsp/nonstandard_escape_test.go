@@ -16,6 +16,7 @@ const lspNonstandardEscape = "package P { part def 'a\\rb';\n  attribute s = \"c
 // The editor is published one nonstandard-notation warning per `\r`, ranged
 // over the escape, and the same two as errors once it asks strictly.
 func TestNonstandardEscapeIsPublishedAndEscalates(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"a.sysml", "a.kerml"} {
 		t.Run(name, func(t *testing.T) {
 			text := lspNonstandardEscape

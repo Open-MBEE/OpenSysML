@@ -1,17 +1,20 @@
 package view
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/xml"
 	"fmt"
-	"github.com/Open-MBEE/OpenSysML/internal/ir/view/route"
 	"math"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/imagefile"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view/route"
 )
 
 // Drawio writes the rendering as an uncompressed diagrams.net (draw.io) file:
@@ -45,7 +48,7 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 	if err := options.Ports.check(); err != nil {
 		return nil, nil, err
 	}
-	r = r.showing(options.Show)
+	r = r.sharingRoles(options.Roles).showing(options.Show)
 	if options.Unplaced != UnplacedStrip || options.Compartments.automatic() {
 		r = foldCompartments(withoutStandIns(r), options.Compartments)
 	}
@@ -62,6 +65,7 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 		portBoxes: map[string]drawioBox{},
 		fqns:      map[string]bool{},
 		items:     map[string]bool{},
+		steered:   map[drawioSteered]bool{},
 	}
 	if r.Kind == KindAction {
 		w.used = r.usedPorts(w.ports)
@@ -71,7 +75,17 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 		w.fills.collect(root)
 		w.collectItems(root)
 	}
+	w.layer(r, options)
 	w.layout(r)
+	w.render = drawioRenderOptions(r, options, w.layered)
+	if w.layered != "" && options.Direction != "" {
+		w.render += " " + drawioDirectionOption + string(options.Direction)
+	}
+	for _, edge := range r.Edges {
+		if len(edge.Route) > 0 {
+			w.steered[drawioSteered{edge.Origin, edge.InheritedBy, edge.Kind}] = true
+		}
+	}
 	edges, err := w.routeEdges(r)
 	if err != nil {
 		return nil, nil, err
@@ -83,22 +97,103 @@ func (r *Rendering) drawioPrepare(options Options) (*Rendering, *drawioWriter, e
 	return r, w, nil
 }
 
+// placing is the layout the draw.io form settles the nodes no Layout places with: empty is
+// Graphviz's layered layout where a dot runs and the grid where none does.
+type placing string
+
+// placingGrid is the grid whatever the host runs, the baseline of a file the grid laid out.
+const placingGrid placing = "grid"
+
+// layer takes the box Graphviz's layered layout gives every node of a rendering nothing places,
+// ahead of the grid; a Layout, a Route, a picture or a placed note or swimlane keeps the grid.
+func (w *drawioWriter) layer(r *Rendering, options Options) {
+	nodes := drawioNodes(r.Roots)
+	if options.placing == placingGrid || len(nodes) == 0 || placeRendering(r).positioned() ||
+		slices.ContainsFunc(r.Notes, func(note Note) bool { return note.HasSize }) ||
+		slices.ContainsFunc(nodes, func(node *Node) bool { return node.Geometry.placed() }) {
+		return
+	}
+	if slices.ContainsFunc(nodes, func(node *Node) bool { return node.Kind == swimlaneKind }) {
+		w.gridded = "the layered layout sets no swimlanes side by side"
+		return
+	}
+	version, err := graphvizVersion()
+	if err != nil {
+		w.gridded = err.Error()
+		return
+	}
+	positions, err := r.layered(&w.arranger, r.flow(options.Direction), true)
+	if err != nil {
+		w.gridded = err.Error()
+		return
+	}
+	for id, box := range positions {
+		box.X, box.Y = box.X+drawioGridGap, box.Y+drawioGridGap
+		positions[id] = box
+	}
+	w.positions, w.layered = positions, drawioLayeredBy+version
+}
+
+// graphvizVersions holds the version each dot reported, by its path, size and modification time.
+var graphvizVersions sync.Map
+
+// graphvizVersion is the version of the dot the layered layout runs, asked of each dot once.
+func graphvizVersion() (string, error) {
+	path, err := layout.Locate()
+	if err != nil {
+		return "", err
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	key := fmt.Sprintf("%s %d %d", path, info.Size(), info.ModTime().UnixNano())
+	if version, ok := graphvizVersions.Load(key); ok {
+		return version.(string), nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), layeredTimeout)
+	defer cancel()
+	version, err := layout.VersionContext(ctx, path)
+	if err != nil {
+		return "", err
+	}
+	graphvizVersions.Store(key, version)
+	return version, nil
+}
+
+// drawioLayeredBy opens the record of the layout that placed a file's nodes: Graphviz's, then its version.
+const drawioLayeredBy = "graphviz:"
+
 // drawioWriter composes one draw.io file from a rendering.
 type drawioWriter struct {
+	// layered records the layered layout that placed the nodes, gridded why the grid did instead; both empty
+	// where the rendering is not one the layered layout places.
+	layered, gridded string
+	// top is the cell the drawing's cells are children of: the view frame, the layer where there is none.
+	top string
 	// sections counts the body sections being written, whose nodes get no fqn.
 	sections int
 	arranger
-	fills     familyFills
-	used      map[string]map[string]bool
-	links     Links
-	view      string
-	cells     map[string]bool       // the cell IDs written, the ends an edge may attach to
-	portBoxes map[string]drawioBox  // port cell ID -> its box in canvas coordinates
-	fqns      map[string]bool       // the qualified names written on cells so far
-	items     map[string]bool       // the item boxes the flows on a connection line are drawn as, and the n-ary dots
-	names     map[string]drawioName // cell ID -> where its label shows the declared name
-	edgeIDs   map[[2]string]string  // edge ends -> its cell ID, the anchor an edge note joins
+	fills familyFills
+	used  map[string]map[string]bool
+	links Links
+	view  string
+	// render is the record of the options that decide which elements the file draws, written on every semantic cell.
+	render    string
+	cells     map[string]bool        // the cell IDs written, the ends an edge may attach to
+	portBoxes map[string]drawioBox   // port cell ID -> its box in canvas coordinates
+	fqns      map[string]bool        // the qualified names written on cells so far
+	items     map[string]bool        // the item boxes the flows on a connection line are drawn as, and the n-ary dots
+	names     map[string]drawioName  // cell ID -> where its label shows the declared name
+	edgeIDs   map[[2]string]string   // edge ends -> its cell ID, the anchor an edge note joins
+	steered   map[drawioSteered]bool // the edges a Route of the model gives waypoints, not the router alone
 	b         strings.Builder
+}
+
+// drawioSteered names an edge by what its Route is about: its element, the owner inheriting it, its kind.
+type drawioSteered struct {
+	origin, inheritedBy Origin
+	kind                EdgeKind
 }
 
 // drawioBox is an axis-aligned box in canvas coordinates: the top-left corner
@@ -116,6 +211,11 @@ func (b drawioBox) relativeTo(parent drawioBox) drawioBox {
 // right and bottom are the box's far edges.
 func (b drawioBox) right() float64  { return b.X + b.Width }
 func (b drawioBox) bottom() float64 { return b.Y + b.Height }
+
+// overlaps reports whether b and o share an area.
+func (b drawioBox) overlaps(o drawioBox) bool {
+	return b.X < o.right() && o.X < b.right() && b.Y < o.bottom() && o.Y < b.bottom()
+}
 
 // contains reports whether o lies within b.
 func (b drawioBox) contains(o drawioBox) bool {
@@ -177,7 +277,7 @@ func (w *drawioWriter) document(r *Rendering, options Options) string {
 		w.comment(r.blankReason(FormDrawio))
 	}
 	if w.grid > 0 {
-		w.comment(fmt.Sprintf("%d node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize and layout elkLayered options, the editor with Arrange › Layout", w.grid))
+		w.comment(fmt.Sprintf(`%d node(s) were not laid out and sit on a grid: the draw.io desktop command line (32 or later) arranges them with its normalize option and layout [{"layout":"elkLayered"}], the editor with Arrange › Layout`, w.grid))
 	}
 	for _, notice := range w.notices(r, options) {
 		w.comment("notice: " + notice)
@@ -188,14 +288,23 @@ func (w *drawioWriter) document(r *Rendering, options Options) string {
 	w.attr("name", r.View)
 	w.b.WriteString(">\n")
 	w.b.WriteString(`    <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1"`)
-	width, height := drawioPage(r.Canvas, w.extent)
+	width, height := drawioPage(r.Canvas, w.frameRoom(r))
 	w.attr("pageWidth", formatCoord(width))
 	w.attr("pageHeight", formatCoord(height))
 	if r.Canvas != nil && r.Canvas.Unit != "" {
 		w.attr("unit", r.Canvas.Unit)
 	}
 	w.b.WriteString(` math="0" shadow="0">` + "\n")
-	w.b.WriteString("      <root>\n        <mxCell id=\"0\"/>\n        <mxCell id=\"1\" parent=\"0\"/>\n")
+	// The page records its view and the render options too, as draw.io keeps a page's data: on its root cell,
+	// which outlives every cell a user deletes and which renaming the page does not change.
+	w.b.WriteString("      <root>\n        <object label=\"\"")
+	w.attr("view", w.view)
+	w.attr("render", w.render)
+	w.b.WriteString(" id=\"0\">\n          <mxCell/>\n        </object>\n        <mxCell id=\"1\" parent=\"0\"/>\n")
+	w.top = "1"
+	if r.Frame != nil {
+		w.top = drawioFrameID
+	}
 	w.writeFrame(r, width, height)
 	refusals := r.pictureRefusals()
 	for i, picture := range r.Pictures {
@@ -204,7 +313,7 @@ func (w *drawioWriter) document(r *Rendering, options Options) string {
 		}
 	}
 	for _, root := range r.Roots {
-		w.writeNode(root, "1", "")
+		w.writeNode(root, w.top, "")
 	}
 	for i, edge := range r.Edges {
 		w.writeEdge(i, edge)
@@ -219,6 +328,34 @@ func (w *drawioWriter) document(r *Rendering, options Options) string {
 	return w.b.String()
 }
 
+// frameRoom is the drawing's extent grown for the frame's info compartments, so that on a page fitted
+// to it one the margin does not hold lies beside the drawing, and the top-right one beside the name.
+func (w *drawioWriter) frameRoom(r *Rendering) drawioBox {
+	extent := w.extent
+	if r.Frame == nil {
+		return extent
+	}
+	tab, _ := w.labels.dotTextBox([]string{r.Frame.NameLine()})
+	var right, bottom float64
+	for _, c := range r.Frame.Compartments() {
+		cw, ch := w.labels.dotTextBox(c.Lines)
+		switch {
+		case c.Corner != FrameTopRight:
+			if ch > drawioGridGap {
+				bottom = math.Max(bottom, ch)
+			}
+		case ch > extent.Y:
+			right = cw
+		}
+		if c.Corner == FrameTopRight {
+			extent.Width = math.Max(extent.Width, tab+8+cw-drawioGridGap-extent.X)
+		}
+	}
+	extent.Width += right
+	extent.Height += bottom
+	return extent
+}
+
 // drawioPage is the page the model states: the canvas's size when it has one,
 // else A4 portrait grown to hold the drawing.
 func drawioPage(canvas *Canvas, extent drawioBox) (width, height float64) {
@@ -228,10 +365,94 @@ func drawioPage(canvas *Canvas, extent drawioBox) (width, height float64) {
 	return math.Max(drawioPageWidth, math.Ceil(extent.right()+drawioGridGap)), math.Max(drawioPageHeight, math.Ceil(extent.bottom()+drawioGridGap))
 }
 
+// drawioRenderOptions records the options that decide which elements an export draws — the depth, what is included,
+// shown, folded and left unplaced — so an import can tell a cell the user deleted from one the export never wrote.
+func drawioRenderOptions(r *Rendering, options Options, layered string) string {
+	parts := []string{"depth=" + strconv.Itoa(r.Depth)}
+	// Included elements the view draws anyway add no cell and move none, so they are no difference.
+	included := 0
+	if r.includeDrew {
+		included = len(r.Included) + len(r.IncludedPastFilters)
+	}
+	if included > 0 {
+		parts = append(parts, "include="+strconv.Itoa(included))
+	}
+	for _, option := range []struct{ name, value, byDefault string }{
+		{"ports", string(options.Ports), string(PortsMinimal)},
+		{"compartments", string(options.Compartments), string(CompartmentsPositioned)},
+		{"roles", string(options.Roles), string(RolesSeparate)},
+		{"unplaced", string(options.Unplaced), string(UnplacedOmit)},
+	} {
+		if option.value != "" && option.value != option.byDefault {
+			parts = append(parts, option.name+"="+option.value)
+		}
+	}
+	shown := make([]string, 0, len(options.Show))
+	for element, on := range options.Show {
+		shown = append(shown, string(element)+":"+strconv.FormatBool(on))
+	}
+	if len(shown) > 0 {
+		slices.Sort(shown)
+		parts = append(parts, "show="+strings.Join(shown, ","))
+	}
+	if layered != "" {
+		parts = append(parts, drawioLayoutOption+layered)
+	}
+	return strings.Join(parts, " ")
+}
+
+// drawioLayoutOption names, in a file's record of its render options, the layout that placed its nodes; a file the grid laid out has none.
+const drawioLayoutOption = "layout="
+
+// drawioDirectionOption names, in that record, the direction a layered file was asked to flow in over the view's own.
+const drawioDirectionOption = "direction="
+
+// drawioDirectionOf is the direction a record of render options names, empty when it names none.
+func drawioDirectionOf(render string) Direction {
+	for _, field := range strings.Fields(render) {
+		if name, ok := strings.CutPrefix(field, drawioDirectionOption); ok {
+			// The file is its author's: a name that is no direction is not handed to Graphviz.
+			direction, _ := ParseDirection(name)
+			return direction
+		}
+	}
+	return ""
+}
+
+// drawioLayoutOf splits a record of render options into the layout it names and the rest, less the layout's direction.
+func drawioLayoutOf(render string) (layout, rest string) {
+	fields := strings.Fields(render)
+	kept := fields[:0]
+	for _, field := range fields {
+		if name, ok := strings.CutPrefix(field, drawioLayoutOption); ok {
+			layout = name
+			continue
+		}
+		if strings.HasPrefix(field, drawioDirectionOption) {
+			continue
+		}
+		kept = append(kept, field)
+	}
+	return layout, strings.Join(kept, " ")
+}
+
 // drawioDiagramID is the diagram's stable identifier, the view's name made safe
 // for an XML ID.
 func drawioDiagramID(view string) string {
 	return strings.NewReplacer("::", "-", " ", "_").Replace(view)
+}
+
+// LaneNotices says which flows of a view placing a swimlane are drawn over another flow's placed
+// swimlane and its steps, the Layouts stated nearer than the frame between them needs.
+func (r *Rendering) LaneNotices(options Options) []string {
+	if r.Kind != KindAction || !slices.ContainsFunc(drawioNodes(r.Roots), func(n *Node) bool { return n.Kind == swimlaneKind && n.Geometry.placed() }) {
+		return nil
+	}
+	_, w, err := r.drawioPrepare(options)
+	if err != nil {
+		return nil
+	}
+	return w.crowded
 }
 
 // notices are what the file does not represent, written as leading comments.
@@ -240,6 +461,7 @@ func (w *drawioWriter) notices(r *Rendering, options Options) []string {
 	if w.unrouted {
 		notices = append(notices, "edges not routed: this build runs no router; draw.io routes them when the file opens")
 	}
+	notices = append(notices, w.crowded...)
 	for _, i := range w.unroutable {
 		notices = append(notices, fmt.Sprintf("edge %s not routed: the router found no path at this layout; draw.io routes it when the file opens", w.edgeName(r.Edges[i])))
 	}
@@ -249,8 +471,11 @@ func (w *drawioWriter) notices(r *Rendering, options Options) []string {
 	if options.Lines.routed() {
 		notices = append(notices, linesNotice(options.Lines, FormDrawio))
 	}
-	if options.Direction != "" {
-		notices = append(notices, fmt.Sprintf("direction %s not applied; draw.io keeps the stated positions and the grid", options.Direction))
+	if w.gridded != "" {
+		notices = append(notices, "laid out on a grid, not layered: "+w.gridded)
+	}
+	if direction := r.flow(options.Direction); direction != "" && w.layered == "" {
+		notices = append(notices, fmt.Sprintf("direction %s not applied; draw.io keeps the stated positions and the grid", direction))
 	}
 	if r.Kind == KindAction {
 		if pins := r.undrawnPins(func(node *Node, port Port) bool { return w.used[node.ID][port.ID] || w.labels.lists(node, port) }); len(pins) > 0 {
@@ -263,9 +488,12 @@ func (w *drawioWriter) notices(r *Rendering, options Options) []string {
 	return notices
 }
 
-// comment writes one leading XML comment; a comment holds no `--`.
+// comment writes one leading XML comment; a comment holds no `--`, however long the run of hyphens.
 func (w *drawioWriter) comment(text string) {
-	w.b.WriteString("<!-- " + strings.ReplaceAll(text, "--", "- -") + " -->\n")
+	for strings.Contains(text, "--") {
+		text = strings.ReplaceAll(text, "--", "- -")
+	}
+	w.b.WriteString("<!-- " + text + " -->\n")
 }
 
 // attr writes one attribute, its value escaped by encoding/xml.
@@ -317,6 +545,10 @@ func (w *drawioWriter) openObject(o drawioObject) {
 	}
 	w.attr("kind", o.kind)
 	w.attr("view", w.view)
+	if w.fills.palette != "" {
+		w.attr("palette", string(w.fills.palette))
+	}
+	w.attr("render", w.render)
 	if o.link != "" {
 		w.attr("link", o.link)
 	}
@@ -365,8 +597,8 @@ func drawioEdgeName(edge Edge) drawioName {
 
 // link is a declaration's site, `file:line`, or the link template's URL when
 // one is set; nothing for an origin with no source.
-func (w *drawioWriter) link(origin Origin) string {
-	if url, ok := w.links.URL(origin); ok {
+func (w *drawioWriter) link(origin Origin, elementID string) string {
+	if url, ok := w.links.URL(origin, elementID); ok {
 		return url
 	}
 	if !origin.Located() || w.links.Sites == nil {
@@ -424,7 +656,7 @@ func (w *drawioWriter) writeNode(node *Node, parent, parentFQN string) {
 	}
 	box := w.boxes[node.ID]
 	rel := box
-	if parent != "1" {
+	if parent != w.top {
 		rel = box.relativeTo(w.boxes[parent])
 	}
 	fqn := w.fqn(node, parentFQN)
@@ -449,7 +681,7 @@ func (w *drawioWriter) writeNode(node *Node, parent, parentFQN string) {
 			label, name = before+head, drawioName{Offset: len(before), Len: len(head)}
 		}
 	}
-	w.openObject(drawioObject{id: node.ID, label: label, fqn: fqn, kind: node.Kind, link: w.link(node.Origin), name: name})
+	w.openObject(drawioObject{id: node.ID, label: label, fqn: fqn, kind: node.Kind, link: w.link(node.Origin, node.ElementID), name: name})
 	w.attr("style", w.nodeStyle(node, header, len(compartments) > 0 || ellipsis > 0))
 	w.b.WriteString(` vertex="1"`)
 	if collapsed(node) {
@@ -526,7 +758,7 @@ func (w *drawioWriter) writePorts(node *Node, fqn string) {
 		if portFQN == "" && fqn != "" && port.Name != "" && !port.NameSynthesized {
 			portFQN = fqn + "::" + port.Name
 		}
-		w.openObject(drawioObject{id: id, label: w.ports.pinLabel(port), fqn: portFQN, kind: drawioPortKind(port), link: w.link(port.Origin), name: drawioPortName(port)})
+		w.openObject(drawioObject{id: id, label: w.ports.pinLabel(port), fqn: portFQN, kind: drawioPortKind(port), link: w.link(port.Origin, port.ElementID), name: drawioPortName(port)})
 		w.attr("style", drawioPortStyle(port, side)+drawioStyleOf(nil, ""))
 		w.b.WriteString(` vertex="1"`)
 		w.attr("parent", node.ID)
@@ -837,6 +1069,9 @@ func drawioStyleOf(style *Style, fill string) string {
 		if style.Line != "" {
 			parts = append(parts, "strokeColor="+style.Line)
 		}
+		if style.LineWidth > 0 {
+			parts = append(parts, drawioStrokeWidth+formatCoord(style.LineWidth))
+		}
 		if style.Text != "" {
 			parts = append(parts, "fontColor="+style.Text)
 		}
@@ -848,6 +1083,15 @@ func drawioStyleOf(style *Style, fill string) string {
 		return ""
 	}
 	return strings.Join(parts, ";") + ";"
+}
+
+// drawioStrokeWidth opens the draw.io key of a line's width.
+const drawioStrokeWidth = "strokeWidth="
+
+// drawioWithoutKey is a `;`-separated style without the entries key opens.
+func drawioWithoutKey(style, key string) string {
+	parts := strings.Split(style, ";")
+	return strings.Join(slices.DeleteFunc(parts, func(part string) bool { return strings.HasPrefix(part, key) }), ";")
 }
 
 // drawioFontStyle maps a Style's font to draw.io keys: family, size, and
@@ -913,10 +1157,10 @@ func (w *drawioWriter) writeEdge(i int, edge Edge) {
 		// No route, but an end at a port still leaves through the port's face.
 		anchors = w.faceAnchor("exit", source, w.inward[i]&drawioFrom != 0) + w.faceAnchor("entry", target, w.inward[i]&drawioTo != 0)
 	}
-	w.openObject(drawioObject{id: id, label: edge.Label, fqn: w.edgeFQN(edge), kind: edge.Kind.String(), link: w.link(edge.Origin), name: drawioEdgeName(edge)})
+	w.openObject(drawioObject{id: id, label: edge.Label, fqn: w.edgeFQN(edge), kind: edge.Kind.String(), link: w.link(edge.Origin, edge.ElementID), name: drawioEdgeName(edge)})
 	w.attr("style", drawioEdgeFullStyle(edge, anchors))
 	w.b.WriteString(` edge="1"`)
-	w.attr("parent", "1")
+	w.attr("parent", w.top)
 	w.attr("source", source)
 	w.attr("target", target)
 	w.b.WriteString(">\n")
@@ -1066,7 +1310,12 @@ func drawioEdgeFullStyle(edge Edge, anchors string) string {
 	if len(edge.Route) > 0 {
 		routing = "edgeStyle=none;"
 	}
-	style := routing + anchors + "rounded=0;html=0;" + drawioEdgeStyle(edge.Kind) + ";"
+	kind := drawioEdgeStyle(edge.Kind)
+	if edge.Style != nil && edge.Style.LineWidth > 0 {
+		// The stated width stands in place of the one the notation gives the kind.
+		kind = drawioWithoutKey(kind, drawioStrokeWidth) + ";" + drawioStrokeWidth + formatCoord(edge.Style.LineWidth)
+	}
+	style := routing + anchors + "rounded=0;html=0;" + kind + ";"
 	if edge.Style != nil {
 		if edge.Style.Line != "" {
 			style += "strokeColor=" + edge.Style.Line + ";"
@@ -1174,7 +1423,9 @@ func (w *drawioWriter) writeNote(group []int, notes []Note, box drawioBox) {
 	w.attr("id", id)
 	w.attr("value", notes[group[0]].Text)
 	w.attr("style", "shape=note;html=0;whiteSpace=wrap;size=14;align=left;verticalAlign=top;spacing=4;")
-	w.b.WriteString(` vertex="1" parent="1">` + "\n")
+	w.b.WriteString(` vertex="1"`)
+	w.attr("parent", w.top)
+	w.b.WriteString(">\n")
 	w.geometry(drawioCellBodyIndent, box, nil)
 	w.closeCell()
 	anchored := map[string]bool{}
@@ -1194,7 +1445,8 @@ func (w *drawioWriter) writeNote(group []int, notes []Note, box drawioBox) {
 		w.openCell()
 		w.attr("id", fmt.Sprintf("%s:anchor%d", id, len(anchored)-1))
 		w.attr("style", "edgeStyle=none;html=0;dashed=1;endArrow=none;")
-		w.b.WriteString(` edge="1" parent="1"`)
+		w.b.WriteString(` edge="1"`)
+		w.attr("parent", w.top)
 		w.attr("source", id)
 		w.attr("target", target)
 		w.b.WriteString(">\n" + drawioCellBodyIndent + `<mxGeometry relative="1" as="geometry"/>` + "\n")
@@ -1212,7 +1464,9 @@ func (w *drawioWriter) writePicture(i int, picture Picture) {
 	w.attr("id", fmt.Sprintf("picture%d", i))
 	w.attr("value", picture.Alt)
 	w.attr("style", "shape=image;html=0;imageAspect=0;verticalLabelPosition=bottom;verticalAlign=top;image="+src+";")
-	w.b.WriteString(` vertex="1" parent="1">` + "\n")
+	w.b.WriteString(` vertex="1"`)
+	w.attr("parent", w.top)
+	w.b.WriteString(">\n")
 	w.geometry(drawioCellBodyIndent, drawioBox{X: picture.X, Y: picture.Y, Width: picture.Width, Height: picture.Height}, nil)
 	w.closeCell()
 }
@@ -1250,6 +1504,9 @@ func drawioImageData(contentType string, data []byte) string {
 	return "data:" + contentType + "," + base64.StdEncoding.EncodeToString(data)
 }
 
+// drawioFrameID is the view frame's cell.
+const drawioFrameID = "frame"
+
 // writeFrame writes the view frame (§8.2.3.26) as draw.io's UML frame shape
 // over the page, its name compartment the frame's tab, and each info
 // compartment as a text cell at its corner: exposes top right, filters bottom
@@ -1261,9 +1518,10 @@ func (w *drawioWriter) writeFrame(r *Rendering, width, height float64) {
 	name := r.Frame.NameLine()
 	tabWidth, tabHeight := w.labels.dotTextBox([]string{name})
 	w.b.WriteString("        <mxCell")
-	w.attr("id", "frame")
+	w.attr("id", drawioFrameID)
 	w.attr("value", name)
-	w.attr("style", "shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;width="+formatCoord(tabWidth+8)+";height="+formatCoord(tabHeight+4)+";")
+	// The frame is the container of the drawing, so a layout of draw.io's arranges the nodes in it.
+	w.attr("style", "shape=umlFrame;whiteSpace=wrap;html=1;fillColor=none;strokeWidth=0.5;container=1;collapsible=0;recursiveResize=0;width="+formatCoord(tabWidth+8)+";height="+formatCoord(tabHeight+4)+";")
 	w.attr("vertex", "1")
 	w.attr("parent", "1")
 	w.b.WriteString(">\n")
@@ -1271,21 +1529,34 @@ func (w *drawioWriter) writeFrame(r *Rendering, width, height float64) {
 	w.b.WriteString("        </mxCell>\n")
 	for _, c := range r.Frame.Compartments() {
 		cw, ch := w.labels.dotTextBox(c.Lines)
-		box := drawioBox{X: width - cw, Y: 0, Width: cw, Height: ch}
+		// Placed relative to its corner, which no layout arranges and a resized frame keeps.
+		corner := Point{X: 1}
+		offset := Point{X: -cw}
 		if c.Corner != FrameTopRight {
-			box.Y = height - ch
+			corner.Y, offset.Y = 1, -ch
 		}
 		if c.Corner == FrameBottomLeft {
-			box.X = 0
+			corner.X, offset.X = 0, 0
 		}
 		w.b.WriteString("        <mxCell")
-		w.attr("id", "frame_"+c.Corner)
+		w.attr("id", drawioFrameID+"_"+c.Corner)
 		w.attr("value", strings.Join(c.Lines, "\n"))
 		w.attr("style", "text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=10;")
 		w.attr("vertex", "1")
-		w.attr("parent", "1")
+		w.attr("connectable", "0")
+		w.attr("parent", drawioFrameID)
 		w.b.WriteString(">\n")
-		w.geometry(drawioWrappedBodyIndent, box, nil)
+		w.b.WriteString(drawioWrappedBodyIndent + "<mxGeometry")
+		w.attr("x", formatCoord(corner.X))
+		w.attr("y", formatCoord(corner.Y))
+		w.attr("width", formatCoord(cw))
+		w.attr("height", formatCoord(ch))
+		w.b.WriteString(` relative="1" as="geometry">` + "\n")
+		w.b.WriteString(drawioWrappedBodyIndent + "  <mxPoint")
+		w.attr("x", formatCoord(offset.X))
+		w.attr("y", formatCoord(offset.Y))
+		w.b.WriteString(` as="offset"/>` + "\n")
+		w.b.WriteString(drawioWrappedBodyIndent + "</mxGeometry>\n")
 		w.b.WriteString("        </mxCell>\n")
 	}
 }

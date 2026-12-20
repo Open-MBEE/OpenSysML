@@ -3,6 +3,7 @@ package resolve
 import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"slices"
 )
 
 // ResolveDocument walks the document's references and resolves each, recording
@@ -53,6 +54,8 @@ func unwrapForResolve(m ast.Node) (ast.Node, ast.Visibility) {
 // resolveDecl resolves references contributed by a single declaration and
 // recurses into declarations that own a child scope.
 func (r *Resolver) resolveDecl(scope *symbols.Scope, decl ast.Node) {
+	// `#M fork f;`, `#M send x;`: an action node's user keywords resolve as any member's do.
+	r.resolvePrefixes(scope, decl, ast.ActionNodePrefixes(decl))
 	switch {
 	case r.resolveNamespaceDecl(scope, decl):
 	case r.resolveTypeDecl(scope, decl):
@@ -89,7 +92,7 @@ func (r *Resolver) resolveNamespaceDecl(scope *symbols.Scope, decl ast.Node) boo
 		}
 		return true
 	case *ast.Alias:
-		r.ResolveQualified(scope, d.For)
+		r.resolveAliasFor(scope, d.For)
 		return true
 	case *ast.RelationshipMember:
 		// Both ends of a keyword-first relationship name elements, in the scope
@@ -227,10 +230,10 @@ func (r *Resolver) resolveTypeDecl(scope *symbols.Scope, decl ast.Node) bool {
 		if d.FlowEnds != nil {
 			r.resolveExpr(scope, d.FlowEnds.From)
 			r.resolveExpr(scope, d.FlowEnds.To)
-			// A declared payload (`of name : Type`) names a member of the flow
-			// itself, not an element of the enclosing scope.
+			// The flow owns its payload, so what the payload names is looked up
+			// from the flow: its own and inherited features before the enclosing scope.
 			payloadScope := scope
-			if d.FlowEnds.PayloadDecl != nil && child != nil {
+			if child != nil {
 				payloadScope = child
 			}
 			r.resolveExpr(payloadScope, d.FlowEnds.Payload)
@@ -377,6 +380,7 @@ func (r *Resolver) resolveBehaviorDecl(scope *symbols.Scope, decl ast.Node) bool
 	case *ast.AssignmentActionNode:
 		r.resolveExpr(scope, d.Target)
 		r.resolveExpr(scope, d.Value)
+		r.walkMembers(r.bodyScope(scope, d), d.Members)
 		return true
 	case *ast.ActionExecutionNode:
 		if d.ActionRef != nil {
@@ -388,18 +392,16 @@ func (r *Resolver) resolveBehaviorDecl(scope *symbols.Scope, decl ast.Node) bool
 		r.resolveExpr(scope, d.ActionRef)
 		return true
 	case *ast.WhileLoopActionNode:
-		// The loop owns its body's declarations, and its condition is checked
-		// against them: `loop { action charging; } until charging.done`. The
-		// collection a `for` loop iterates over is evaluated before the loop is
-		// entered, so it resolves outside the body.
+		// The loop's condition is checked against its body's declarations (`loop { action charging; }
+		// until charging.done`); a `for` collection and variable type resolve outside the body.
 		body := scope
 		if child := r.childScope(scope, d); child != nil {
 			body = child
 		}
-		r.resolveRelationships(body, d, d.VariableRelationships)
+		r.resolveRelationships(scope, d, d.VariableRelationships)
 		r.resolveExpr(scope, d.Collection)
-		r.resolveExpr(body, d.Condition)
-		r.resolveExpr(body, d.Until)
+		r.resolveExpr(body.LoopGuard(), d.Condition)
+		r.resolveExpr(body.LoopGuard(), d.Until)
 		r.walkMembers(body, d.Body)
 		return true
 	case *ast.IfActionNode:
@@ -610,8 +612,13 @@ func (r *Resolver) resolveMultiplicity(scope *symbols.Scope, mult *ast.Multiplic
 // name. Redefinitions resolve in the inherited scope, and reference subsettings
 // resolve outside decl's own name binding (see refFilter).
 func (r *Resolver) resolveRelationships(scope *symbols.Scope, decl ast.Node, rels []*ast.Relationship) {
+	var chain chainingClauses
 	for _, rel := range rels {
 		if rel != nil && rel.Target != nil {
+			if rel.Kind == ast.RelChains {
+				r.resolveChainsClause(scope, rel, &chain)
+				continue
+			}
 			// Unwrap FeatureReference if needed (relationship targets parsed as expressions)
 			target := rel.Target
 			if fr, ok := target.(*ast.FeatureReference); ok {
@@ -688,12 +695,60 @@ func (r *Resolver) resolveHeaderRelationships(parent, header *symbols.Scope, dec
 		r.resolveRelationships(parent, decl, rels)
 		return
 	}
+	var chain chainingClauses
 	for _, rel := range rels {
 		if rel == nil || rel.Target == nil {
 			continue
 		}
+		if rel.Kind == ast.RelChains {
+			r.resolveChainsClause(r.relationshipScope(parent, header, rel), rel, &chain)
+			continue
+		}
 		r.resolveRelationships(r.relationshipScope(parent, header, rel), decl, []*ast.Relationship{rel})
 	}
+}
+
+// chainingClauses is the state of a head's `chains` clauses as they resolve in order:
+// whether one came before, and the feature it chains last (nil when unresolved).
+type chainingClauses struct {
+	open bool
+	last *symbols.Symbol
+}
+
+// resolveChainsClause resolves one `chains` clause: the first in scope, a later one in the
+// feature the clause before it chains last (KerML 8.2.3.5.2), which unresolved leaves it unread.
+func (r *Resolver) resolveChainsClause(scope *symbols.Scope, rel *ast.Relationship, chain *chainingClauses) {
+	target := rel.Target
+	if fr, ok := target.(*ast.FeatureReference); ok {
+		target = fr.Name
+	}
+	first := !chain.open
+	chain.open = true
+	switch {
+	case !first && chain.last == nil:
+	case !first:
+		chain.last = r.resolveChaining(scope, chain.last, target)
+	default:
+		switch t := target.(type) {
+		case *ast.QualifiedName:
+			chain.last, _ = r.ResolveQualified(scope, t)
+		case *ast.FeatureChainExpr:
+			chain.last = r.resolveFeatureChain(scope, t)
+		}
+	}
+}
+
+// resolveChaining reads target's names from previous on, reporting the one that names no member.
+func (r *Resolver) resolveChaining(scope *symbols.Scope, previous *symbols.Symbol, target ast.Node) *symbols.Symbol {
+	switch t := target.(type) {
+	case *ast.FeatureReference:
+		return r.resolveChaining(scope, previous, t.Name)
+	case *ast.QualifiedName:
+		return r.resolveMemberChain(scope, r.chainedFrom(scope, previous), t, t)
+	case *ast.FeatureChainExpr:
+		return r.chainFrom(scope, t, r.resolveChaining(scope, previous, t.Operand)).sym
+	}
+	return nil
 }
 
 // relationshipScope is the scope a head relationship's target resolves in: the
@@ -805,7 +860,10 @@ func namesDecl(qn *ast.QualifiedName, decl ast.Node) bool {
 		case *ast.Definition:
 			name = d.Ident.Name
 		case *ast.Usage:
-			name, _ = ast.EffectiveName(d)
+			// A name borrowed from a redefinition is the redefined feature's, not one decl declares.
+			if d.Ident.Declared() {
+				name, _ = d.Ident.DeclaredName()
+			}
 		case *ast.CrossFeatureMember:
 			name = d.Ident.Name
 		case *ast.SubjectMember:
@@ -911,26 +969,115 @@ func (r *Resolver) featureOf(sym *symbols.Symbol, name string, walk featureWalk)
 	return found, ok
 }
 
-func (r *Resolver) searchFeatureOf(sym *symbols.Symbol, name string, walk featureWalk) (*symbols.Symbol, bool) {
+// ownFeatureOf finds name among what sym declares or imports for its specializations.
+func (r *Resolver) ownFeatureOf(sym *symbols.Symbol, name string, hide *refFilter) (*symbols.Symbol, bool) {
 	if sym.Scope != nil {
 		// An import an owned or inherited name of sym hides is no member of sym.
-		found, ok := walk.hide.lookupLocal(sym.Scope, name)
+		found, ok := hide.lookupLocal(sym.Scope, name)
 		if ok && inheritableMember(found) && (found.OwnerScope == sym.Scope || !r.HidesImportedName(sym.Scope, name)) {
 			return found, true
 		}
 		if !ok {
-			if found, ok := r.importedFeatureOf(sym, name); ok && !walk.hide.hides(found) && !r.HidesImportedName(sym.Scope, name) {
+			if found, ok := r.importedFeatureOf(sym, name); ok && !hide.hides(found) && !r.HidesImportedName(sym.Scope, name) {
 				return found, true
 			}
 		}
 	} else if sym.Decl == nil && r.idx != nil {
 		// A restored library symbol has no scope; its members are indexed.
-		for _, found := range r.idx.LookupQualified(sym.Name + "::" + name) {
+		for _, found := range spelled(r.idx.LookupQualifiedFrom(sym.Name+"::"+name, ""), name) {
 			resolved, ok := r.ResolveAliasTarget(found)
-			if ok && inheritableMember(resolved) && !walk.hide.hides(resolved) {
+			if ok && inheritableMember(resolved) && !hide.hides(resolved) {
 				return resolved, true
 			}
 		}
+	}
+	return nil, false
+}
+
+// readFeatureOf finds the member a chain reads off sym under name: a feature sym declares, else
+// one a general passes on that no feature of sym redefines itself. What that feature redefines
+// in turn is still read through another general, as the pilot resolves it (KerML 8.3.3.1.10).
+func (r *Resolver) readFeatureOf(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	found := r.readFeaturesOf(sym, name, map[*symbols.Symbol][]*symbols.Symbol{})
+	if len(found) == 0 {
+		return nil, false
+	}
+	return found[0], true
+}
+
+// ReadMember is the member a chain reads off sym under name where sym's namespace has lost it
+// to a redefinition another general does not make.
+func (r *Resolver) ReadMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	return r.readFeatureOf(sym, name)
+}
+
+// soleReadMember is ReadMember where the generals of sym pass on one feature under name, the
+// ones another of them redefines aside, not several.
+func (r *Resolver) soleReadMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	found := r.readFeaturesOf(sym, name, map[*symbols.Symbol][]*symbols.Symbol{})
+	redefined, _ := r.model.(interface {
+		AllRedefinedFeatures(*symbols.Symbol) []*symbols.Symbol
+	})
+	var sole *symbols.Symbol
+	for _, candidate := range found {
+		if redefined != nil && slices.ContainsFunc(found, func(other *symbols.Symbol) bool {
+			return other != candidate && slices.Contains(redefined.AllRedefinedFeatures(other), candidate)
+		}) {
+			continue
+		}
+		if sole != nil {
+			return nil, false
+		}
+		sole = candidate
+	}
+	return sole, sole != nil
+}
+
+// ChainMember is what a chain reads off sym under name: the one decision `sym.name` resolves by.
+func (r *Resolver) ChainMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
+	return r.chainMemberOf(sym, name, nil, nil)
+}
+
+// GeneralsClosure lists sym and every type it specializes, nearest first, each once.
+func (r *Resolver) GeneralsClosure(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for pending := []*symbols.Symbol{sym}; len(pending) > 0; pending = pending[1:] {
+		if cur := pending[0]; cur != nil && !slices.Contains(out, cur) {
+			out = append(out, cur)
+			pending = append(pending, r.generalsOf(cur)...)
+		}
+	}
+	return out
+}
+
+func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*symbols.Symbol][]*symbols.Symbol) []*symbols.Symbol {
+	if sym == nil {
+		return nil
+	}
+	if found, visited := seen[sym]; visited {
+		return found
+	}
+	seen[sym] = nil
+	if found, ok := r.ownFeatureOf(sym, name, nil); ok {
+		seen[sym] = []*symbols.Symbol{found}
+		return seen[sym]
+	}
+	model, _ := r.model.(maskChecker)
+	var out []*symbols.Symbol
+	for _, general := range r.generalsOf(sym) {
+		for _, found := range r.readFeaturesOf(general, name, seen) {
+			if !slices.Contains(out, found) && (model == nil || !model.OwnDirectlyRedefined(sym, found)) {
+				out = append(out, found)
+			}
+		}
+	}
+	seen[sym] = out
+	return out
+}
+
+func (r *Resolver) searchFeatureOf(sym *symbols.Symbol, name string, walk featureWalk) (*symbols.Symbol, bool) {
+	if found, ok := r.ownFeatureOf(sym, name, walk.hide); ok {
+		return found, true
 	}
 	for _, general := range r.generalsOf(sym) {
 		// A feature of sym redefining what a general declares means sym does not
@@ -1011,6 +1158,14 @@ func (r *Resolver) inheritedAsFrom(sym, found *symbols.Symbol, hide *refFilter) 
 	}
 	if redefiner := model.NamingRedefiner(sym, found); redefiner != nil {
 		return redefiner, true
+	}
+	// The feature whose own target is being resolved is not yet a member of sym, so what only it
+	// redefines, by a redefinition its notation implies, is still read there (KerML 8.3.3.3.6).
+	if hide != nil && sym.Scope != nil {
+		if declaring := sym.Scope.MemberDeclaring(hide.decl); declaring != nil &&
+			!model.InheritanceMaskedDeclaring(sym, declaring, found) {
+			return found, true
+		}
 	}
 	return nil, false
 }
@@ -1093,7 +1248,7 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 	}
 	r.EnterDoc(symbols.DocNameOf(scope))
 	defer r.LeaveDoc()
-	if _, done := r.memo[qn]; done {
+	if res, done := r.memo[qn]; done && !res.unfiltered {
 		return
 	}
 	// The generals of the owner are found by resolving its own redefinition
@@ -1137,11 +1292,11 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		return
 	case *ast.Package:
 		r.Leave()
-		r.resolveQualified(scope, qn, hide)
+		r.resolveStarted(scope, qn, hide)
 		return
 	default:
 		r.Leave()
-		r.resolveQualified(scope, qn, hide)
+		r.resolveStarted(scope, qn, hide)
 		return
 	}
 
@@ -1155,9 +1310,21 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		// cannot name it; a redefinition of it can (KerML 8.3.3.3.6).
 		owner := scope.Owner()
 		walk := newFeatureWalk(hide)
-		var candidates []*symbols.Symbol
+		var candidates, unnamed []*symbols.Symbol
 		for _, parentSym := range parents {
+			// A general's unnamed message event is read where the general passes it on before a member of the name.
+			if messages, isModel := r.model.(messageBaseLookuper); isModel && redefines {
+				if event := messages.MessageGeneralEvent(owner, parentSym, featureName); event != nil {
+					candidates = append(candidates, event)
+					unnamed = append(unnamed, event)
+					continue
+				}
+			}
 			sym, ok := r.featureOf(parentSym, featureName, walk)
+			// A start marker bears the name of the member it starts at, as the parent has it.
+			if ok {
+				sym, ok = r.startedMember(parentSym, sym, hide)
+			}
 			if !ok {
 				continue
 			}
@@ -1174,12 +1341,32 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 		if sym, ok := r.lookupContributedMember(owner, featureName, hide); ok &&
 			visibleAsInheritedMember(owner, sym) {
 			if sym, ok = r.inheritedAsFrom(owner, sym, hide); ok {
-				candidates = append(candidates, sym)
+				if sym, ok = r.startedMember(owner, sym, hide); ok {
+					candidates = append(candidates, sym)
+				}
 			}
 		}
-		if sym := r.preferRedefining(candidates); sym != nil {
+		if sym := r.preferRedefining(owner, candidates, unnamed); sym != nil {
 			r.recordRedefined(qn, sym, r.Leave())
 			return
+		}
+		// A message reads a name its generals no longer pass on from the library message its kind implies;
+		// a flow owning ends does not.
+		if bases, ok := r.model.(messageBaseLookuper); ok && redefines && bases.FlowOwnsNoEnds(owner) {
+			if sym := bases.MessageGeneralEvent(owner, nil, featureName); sym != nil {
+				r.recordRedefined(qn, sym, r.Leave())
+				return
+			}
+			for _, base := range bases.MessageKindBases(owner) {
+				if sym, ok := r.featureOf(base, featureName, walk); ok {
+					r.recordRedefined(qn, sym, r.Leave())
+					return
+				}
+			}
+			if sym := bases.MessageGeneralParameter(owner, featureName); sym != nil {
+				r.recordRedefined(qn, sym, r.Leave())
+				return
+			}
 		}
 	} else {
 		// The first segment is looked up as a single name is; the tail walks
@@ -1231,10 +1418,10 @@ func (r *Resolver) resolveRedefinition(scope *symbols.Scope, qn *ast.QualifiedNa
 	if redefines {
 		// A redefinition target the generals lack is looked up from the enclosing
 		// namespace outward; the owning type's own scope is never consulted.
-		r.resolveQualified(scope.Parent(), qn, hide)
+		r.resolveStarted(scope.Parent(), qn, hide)
 		return
 	}
-	r.resolveQualified(scope, qn, hide)
+	r.resolveStarted(scope, qn, hide)
 }
 
 // resolveRedefinedChain resolves a redefinition target written as a feature
@@ -1310,16 +1497,22 @@ func declaresConnector(scope *symbols.Scope) bool {
 	return false
 }
 
-// preferRedefining chooses among the features the generals offer under one name:
-// the first found, displaced by a later one that redefines it (KerML 8.2.3.5.2).
-func (r *Resolver) preferRedefining(candidates []*symbols.Symbol) *symbols.Symbol {
+// preferRedefining chooses among what the generals of owner offer under one name: the first, displaced by a later one
+// that redefines it (a message's event by position too, KerML 8.2.3.5.2) or, the library event, by one of unnamed.
+func (r *Resolver) preferRedefining(owner *symbols.Symbol, candidates, unnamed []*symbols.Symbol) *symbols.Symbol {
 	var chosen *symbols.Symbol
+	messages, _ := r.model.(messageBaseLookuper)
 	for _, candidate := range candidates {
 		if chosen == nil || candidate == chosen {
 			chosen = candidate
 			continue
 		}
-		if r.redefinedClosure(candidate)[chosen] {
+		switch {
+		case r.redefinedClosure(candidate)[chosen]:
+			chosen = candidate
+		case messages == nil:
+		case messages.MessageParameterRedefines(candidate, chosen),
+			slices.Contains(unnamed, candidate) && messages.MessageLibraryEvent(owner, chosen):
 			chosen = candidate
 		}
 	}
@@ -1532,10 +1725,13 @@ func (r *Resolver) resolveInvocation(scope *symbols.Scope, v *ast.InvocationExpr
 
 // resolveConstructor resolves a constructor's type and arguments. A simple
 // label is a feature of the instantiated type; a qualified one is resolved in scope.
-func (r *Resolver) resolveConstructor(scope *symbols.Scope, v *ast.ConstructorExpr) {
+func (r *Resolver) resolveConstructor(scope *symbols.Scope, v *ast.ConstructorExpr) *symbols.Symbol {
 	var typ *symbols.Symbol
 	if v.Type != nil {
 		typ, _ = r.ResolveQualified(scope, v.Type)
+	}
+	if resolved, ok := r.ResolveAliasTarget(typ); ok && resolved != nil {
+		typ = resolved
 	}
 	for _, a := range v.Args {
 		r.resolveExpr(scope, a)
@@ -1550,6 +1746,7 @@ func (r *Resolver) resolveConstructor(scope *symbols.Scope, v *ast.ConstructorEx
 		}
 		r.resolveExpr(scope, na.Value)
 	}
+	return typ
 }
 
 // resolveBodyExpr resolves a body expression's parameters, then its members
@@ -1565,6 +1762,9 @@ func (r *Resolver) resolveBodyExpr(scope *symbols.Scope, v *ast.BodyExpr) {
 		r.resolveExpr(scope, p.Value)
 	}
 	inner := symbols.BodyExprScope(scope, v)
+	for i := range v.Params {
+		r.walkMembers(symbols.BodyParamScope(inner, &v.Params[i]), v.Params[i].Members)
+	}
 	r.walkMembers(inner, v.Members)
 	r.resolveExpr(inner, v.Result)
 }
@@ -1716,6 +1916,11 @@ func (r *Resolver) chainMemberOf(sym *symbols.Symbol, name string, chain ast.Nod
 			return found, true
 		}
 	}
+	// A redefinition masks along the generalization it is inherited through; another general
+	// that does not redefine the member still passes it on (KerML 8.3.3.1.10).
+	if found, ok = r.readFeatureOf(sym, name); ok && !namedByChain(found, chain) && r.namedThroughNamespace(found) {
+		return found, true
+	}
 	found, ok = r.LocalBinding(sym.Scope, name)
 	if ok && !namedByChain(found, chain) && r.namedThroughNamespace(found) {
 		return found, true
@@ -1755,7 +1960,7 @@ func (r *Resolver) resolveMemberChain(scope *symbols.Scope, parentSym *symbols.S
 	r.Enter()
 	cur, ok := r.walkMemberChain(scope, parentSym, qn, chain)
 	if r.Leave() && ok {
-		r.memoize(qn, resolution{cur, true})
+		r.memoize(qn, resolution{sym: cur, ok: true})
 	}
 	return cur
 }
@@ -1767,6 +1972,14 @@ func (r *Resolver) walkMemberChain(scope *symbols.Scope, parentSym *symbols.Symb
 	// scope.LookupLocal. A chained feature names a member of what precedes it,
 	// so it reaches only the visible ones (KerML 8.2.3.5).
 	cur, ok := r.chainMember(scope, parentSym, qn.Parts[0].Text, chain)
+	if fc, isChain := chain.(*ast.FeatureChainExpr); ok && isChain && qn == fc.Member {
+		if _, instantiated := fc.Operand.(*ast.ConstructorExpr); instantiated {
+			// An instance has the ends of its type in place of the ones they redefine.
+			if ends, known := r.model.(endRedefinitionProvider); known && ends.RedefinedByAnEnd(parentSym, cur) {
+				ok = false
+			}
+		}
+	}
 
 	if !ok {
 		msg := "unresolved member: " + qn.Parts[0].Text
@@ -1861,6 +2074,9 @@ func (r *Resolver) getOperandSymbol(scope *symbols.Scope, e ast.Node) *symbols.S
 			return nil
 		}
 		return sym
+	case *ast.ConstructorExpr:
+		// `new T().f` reads f as a member of T, the type instantiated.
+		return r.resolveConstructor(scope, v)
 	default:
 		r.resolveExpr(scope, e)
 		return nil
@@ -1928,13 +2144,8 @@ func (r *Resolver) getUsageType(scope *symbols.Scope, usage *ast.Usage) *symbols
 // declared specialization, direction or `default`, the usage specializes its value's result (KerML
 // 1.0 §8.3.3.3.4 checkFeatureValuationSpecialization; a behavior's `T(…)` and `new T(…)` instance T).
 func (r *Resolver) valueType(scope *symbols.Scope, usage *ast.Usage) *symbols.Symbol {
-	if usage.Value == nil || usage.ValueIsDefault || usage.Direction != ast.DirNone || r.valuesInProgress[usage] {
+	if !ValuationSpecializes(usage) || r.valuesInProgress[usage] {
 		return nil
-	}
-	for _, rel := range usage.Relationships {
-		if rel != nil && specializationKind(rel.Kind) {
-			return nil
-		}
 	}
 	r.valuesInProgress[usage] = true
 	defer delete(r.valuesInProgress, usage)
@@ -2026,4 +2237,18 @@ func specializationKind(k ast.RelationshipKind) bool {
 		return true
 	}
 	return false
+}
+
+// ValuationSpecializes reports whether usage specializes the result of its value: it has one that
+// is no `default`, and declares no specialization or direction (KerML checkFeatureValuationSpecialization).
+func ValuationSpecializes(usage *ast.Usage) bool {
+	if usage == nil || usage.Value == nil || usage.ValueIsDefault || usage.Direction != ast.DirNone {
+		return false
+	}
+	for _, rel := range usage.Relationships {
+		if rel != nil && specializationKind(rel.Kind) {
+			return false
+		}
+	}
+	return true
 }

@@ -45,7 +45,7 @@ func TestF62F63NodeBodiesParse(t *testing.T) {
 		},
 		{
 			"initial_node_body",
-			"action def A { first start { attribute local = 1; } }",
+			"action def A { first start { doc /* where the action starts */ } }",
 			`(InitialNode name="start"`,
 		},
 		{
@@ -94,7 +94,7 @@ func TestF62F63NodeBodiesParse(t *testing.T) {
 func TestF62F63NodeBodyMembersAreRetained(t *testing.T) {
 	src := `action def A {
 		attribute v = 0;
-		first start { assign v := 1; }
+		action a;
 		then fork F { assign v := 2; }
 		then join J { assign v := 3; }
 	}`
@@ -103,8 +103,8 @@ func TestF62F63NodeBodyMembersAreRetained(t *testing.T) {
 		t.Errorf("unexpected diagnostic: %s", d.Message)
 	}
 	dump := ast.Dump(root)
-	if got := strings.Count(dump, "AssignmentActionNode"); got != 3 {
-		t.Errorf("node bodies kept %d assignments, want 3:\n%s", got, dump)
+	if got := strings.Count(dump, "AssignmentActionNode"); got != 2 {
+		t.Errorf("node bodies kept %d assignments, want 2:\n%s", got, dump)
 	}
 }
 

@@ -16,8 +16,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * Publishes a model, given as the API's JSON element array, to one project branch of a SysML v2
- * API server: one commit holding every element the branch lacks or holds differently. The
- * publication is one-way; what the branch holds is never read back into the model.
+ * API server: one commit holding every element the branch lacks or holds differently. Reading a
+ * branch back is {@link Puller}'s.
  */
 public final class Publisher {
   private static final String EXTENSION_PREFIX = "sysx:";
@@ -131,7 +131,7 @@ public final class Publisher {
     if (cancelled.getAsBoolean()) return Optional.empty();
 
     boolean createdProject = target.project().isBlank();
-    SysmlApiClient.ProjectInfo project = createdProject ? createProject(target) : existingProject(target);
+    SysmlApiClient.ProjectInfo project = createdProject ? createProject(target) : existingProject(client, target.project());
     String branchId = target.branch().isBlank() ? project.defaultBranch() : target.branch().strip();
     if (branchId.isEmpty()) {
       throw new ApiException("project " + project.id() + " names no default branch; name the branch to publish to");
@@ -172,10 +172,11 @@ public final class Publisher {
     return project.defaultBranch().isEmpty() ? named(client.project(project.id()), project) : project;
   }
 
-  private SysmlApiClient.ProjectInfo existingProject(Target target) {
-    SysmlApiClient.ProjectInfo project = client.project(target.project().strip());
+  /** The project {@code id} names; a server that answers without the id is taken at the id asked for. */
+  static SysmlApiClient.ProjectInfo existingProject(SysmlApiClient client, String id) {
+    SysmlApiClient.ProjectInfo project = client.project(id.strip());
     if (!project.id().isEmpty()) return project;
-    return new SysmlApiClient.ProjectInfo(target.project().strip(), project.name(), project.defaultBranch());
+    return new SysmlApiClient.ProjectInfo(id.strip(), project.name(), project.defaultBranch());
   }
 
   /** The elements the branch holds at {@code head} by id; none for a branch with no commit. */

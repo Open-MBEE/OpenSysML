@@ -381,6 +381,27 @@ impl RenderViewCompartments {
     }
 }
 
+/// How the actors and subjects of cases are drawn.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum RenderViewRoles {
+    /// Each role of each case as a node of its own, as the notation draws them.
+    #[default]
+    Separate,
+    /// The actors, and the subjects, that have the same name and type in
+    /// several cases as one node associated with each of them.
+    Shared,
+}
+
+impl RenderViewRoles {
+    /// The name the service reads the drawing by; empty for the default.
+    pub fn as_wire(self) -> &'static str {
+        match self {
+            RenderViewRoles::Separate => "",
+            RenderViewRoles::Shared => "shared",
+        }
+    }
+}
+
 /// A source location carried by a rendered node, edge, or row.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct RenderSpan {
@@ -401,6 +422,8 @@ pub struct RenderSpan {
 pub struct RenderPort {
     /// Stable identifier within the rendered view.
     pub id: String,
+    /// The declared feature's EffectiveID, carried by a written form's `{id}` anchor.
+    pub element_id: String,
     /// Port name.
     pub name: String,
     /// Port type name.
@@ -429,6 +452,8 @@ pub struct RenderGeometry {
     pub collapsed: bool,
     /// Whether the layout only folds or hides the node, so x and y carry no position.
     pub unplaced: bool,
+    /// Whether the node's layout hides its keyword line.
+    pub keyword_hidden: bool,
 }
 
 /// Visual properties shared by nodes and edges.
@@ -448,6 +473,8 @@ pub struct RenderStyle {
     pub bold: bool,
     /// Whether text is italic.
     pub italic: bool,
+    /// Thickness of the outline, or of an edge's line, in points; 0 when unstated.
+    pub line_width: f64,
 }
 
 /// A routed edge point.
@@ -464,6 +491,8 @@ pub struct RenderPoint {
 pub struct RenderNode {
     /// Stable identifier within the rendered view.
     pub id: String,
+    /// The declared element's EffectiveID, carried by a written form's `{id}` anchor.
+    pub element_id: String,
     /// Rendered node kind.
     pub kind: String,
     /// Display name.
@@ -490,6 +519,9 @@ pub struct RenderNode {
     /// The compartment of the parent this node is a row of ("attributes",
     /// "parts", "ports", ...); empty for a node drawn as a box.
     pub compartment: String,
+    /// The notation outline derived from the node's metaclass; empty when the
+    /// server withholds the render_node_shape capability.
+    pub shape: String,
     /// Ports included for this node.
     pub ports: Vec<RenderPort>,
     /// Source location, when available.
@@ -503,6 +535,8 @@ pub struct RenderNode {
 /// A rendered edge between two nodes.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RenderEdge {
+    /// The connection's EffectiveID, carried by a written form's `{id}` anchor.
+    pub element_id: String,
     /// Source node identifier.
     pub from: String,
     /// Target node identifier.
@@ -641,6 +675,7 @@ pub(crate) fn rendered_view_of(response: wire::RenderViewResponse) -> RenderedVi
         font_size: style.font_size,
         bold: style.bold,
         italic: style.italic,
+        line_width: style.line_width,
     };
     RenderedView {
         view: response.view,
@@ -651,6 +686,7 @@ pub(crate) fn rendered_view_of(response: wire::RenderViewResponse) -> RenderedVi
             .into_iter()
             .map(|node| RenderNode {
                 id: node.id,
+                element_id: node.element_id,
                 kind: node.kind,
                 name: node.name,
                 name_synthesized: node.name_synthesized,
@@ -662,11 +698,13 @@ pub(crate) fn rendered_view_of(response: wire::RenderViewResponse) -> RenderedVi
                 parallel: node.parallel,
                 parent: node.parent,
                 compartment: node.compartment,
+                shape: node.shape,
                 ports: node
                     .ports
                     .into_iter()
                     .map(|port| RenderPort {
                         id: port.id,
+                        element_id: port.element_id,
                         name: port.name,
                         port_type: port.r#type,
                         direction: port.direction,
@@ -682,6 +720,7 @@ pub(crate) fn rendered_view_of(response: wire::RenderViewResponse) -> RenderedVi
                     has_size: geometry.has_size,
                     collapsed: geometry.collapsed,
                     unplaced: geometry.unplaced,
+                    keyword_hidden: geometry.keyword_hidden,
                 }),
                 style: node.style.map(style),
             })
@@ -690,6 +729,7 @@ pub(crate) fn rendered_view_of(response: wire::RenderViewResponse) -> RenderedVi
             .edges
             .into_iter()
             .map(|edge| RenderEdge {
+                element_id: edge.element_id,
                 from: edge.from,
                 to: edge.to,
                 from_port: edge.from_port,
@@ -766,6 +806,7 @@ mod render_view_tests {
             nodes: vec![
                 wire::RenderNode {
                     id: "n0".to_owned(),
+                    element_id: "Demo__root".to_owned(),
                     kind: "part".to_owned(),
                     name: "root".to_owned(),
                     name_synthesized: true,
@@ -774,8 +815,10 @@ mod render_view_tests {
                     text: "text".to_owned(),
                     stand_in: true,
                     parallel: true,
+                    shape: "stadium".to_owned(),
                     ports: vec![wire::RenderPort {
                         id: "n0.0".to_owned(),
+                        element_id: "Demo__API__api".to_owned(),
                         name: "api".to_owned(),
                         r#type: "Demo::API".to_owned(),
                         direction: "inout".to_owned(),
@@ -794,12 +837,14 @@ mod render_view_tests {
                         has_size: true,
                         collapsed: true,
                         unplaced: true,
+                        keyword_hidden: true,
                     }),
                     style: Some(wire::RenderStyle {
                         fill: "#fff".to_owned(),
                         font_size: 12.0,
                         bold: true,
                         italic: true,
+                        line_width: 2.5,
                         ..Default::default()
                     }),
                     ..Default::default()
@@ -807,6 +852,7 @@ mod render_view_tests {
                 wire::RenderNode::default(),
             ],
             edges: vec![wire::RenderEdge {
+                element_id: "Demo__link".to_owned(),
                 from: "n0".to_owned(),
                 to: "n1".to_owned(),
                 from_port: "n0.0".to_owned(),
@@ -849,11 +895,15 @@ mod render_view_tests {
 
         let rendered = rendered_view_of(response);
         assert_eq!(rendered.view, "Demo::view");
+        assert_eq!(rendered.nodes[0].element_id, "Demo__root");
+        assert_eq!(rendered.nodes[0].ports[0].element_id, "Demo__API__api");
+        assert_eq!(rendered.edges[0].element_id, "Demo__link");
         assert!(rendered.nodes[0].name_synthesized);
         assert_eq!(rendered.nodes[0].ports[0].direction, "inout");
         assert!(rendered.nodes[0].ports[0].inherited);
         assert!(!rendered.nodes[0].inherited);
         assert!(rendered.nodes[0].parallel);
+        assert_eq!(rendered.nodes[0].shape, "stadium");
         assert_eq!(rendered.nodes[0].origin.as_ref().unwrap().start_line, 4);
         assert!(rendered.nodes[0].geometry.as_ref().unwrap().collapsed);
         assert!(rendered.nodes[0].geometry.as_ref().unwrap().unplaced);

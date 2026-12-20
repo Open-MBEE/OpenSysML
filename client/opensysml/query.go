@@ -138,7 +138,7 @@ type QueryElement struct {
 	Properties map[string]string
 }
 
-// QueryAnswer is a selection with the QVTS::QueryResult view of it.
+// QueryAnswer is a selection with the QVTSView::QueryResult view of it.
 type QueryAnswer struct {
 	// Elements are the selected elements, as Query answers them.
 	Elements []QueryElement
@@ -180,10 +180,11 @@ func queryToProto(query Query) *pb.Query {
 }
 
 func (c *client) selectElements(ctx context.Context, model *Model, req *pb.QueryRequest) (*QueryAnswer, error) {
-	hash, err := c.call(model)
+	hash, done, err := c.call(model)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	req.ModelHash = hash
 	needed := []string{CapabilityQuery}
 	if req.OslcQuery != "" {

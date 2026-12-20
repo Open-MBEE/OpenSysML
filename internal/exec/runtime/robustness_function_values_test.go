@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -29,6 +30,7 @@ func TestRuntimeRobustnessFunctionValues(t *testing.T) {
 	t.Run("function_value_applied_to_itself_forever", testFunctionValueAppliedToItselfForever)
 	t.Run("function_value_inherited_body_outside_the_closure", testFunctionValueInheritedBodyOutsideTheClosure)
 	t.Run("function_value_nested_calc_outside_its_run", testFunctionValueNestedCalcOutsideItsRun)
+	t.Run("function_value_closes_over_what_it_names", testFunctionValueClosesOverWhatItNames)
 }
 
 const functionValueModel = `
@@ -222,6 +224,77 @@ func testFunctionValueNestedCalcOutsideItsRun(t *testing.T) {
 		err := invokeCalcExpecting(t, src, expr)
 		if !errors.Is(err, ErrNoValue) && !errors.Is(err, ErrUnresolvedReference) {
 			t.Fatalf("%s: error = %v, want k unresolved in inner's body", expr, err)
+		}
+	}
+}
+
+// testFunctionValueClosesOverWhatItNames: a calc read as a function closes over its host
+// only where it names a host value, itself or through a calc it declares or calls.
+func testFunctionValueClosesOverWhatItNames(t *testing.T) {
+	src := `package test {
+		private import ScalarValues::*;
+		calc def Unary { in x : Integer; return : Integer; }
+		calc def Apply { in calc f { in x : Integer; return : Integer; } in a : Integer; return : Integer = f(a); }
+		calc def Base {
+			in v : Integer;
+			calc pure : Unary { in :>> x; return : Integer = x * 2; }
+			calc reads : Unary { in :>> x; return : Integer = x + v; }
+		}
+		calc def Pure { in v : Integer; calc s : Unary { in :>> x; return : Integer = x * 2; } return : Unary = s; }
+		calc def Held { in v : Integer; calc s : Unary { in :>> x; attribute a : Integer = x; return : Integer = x + a; } return : Unary = s; }
+		calc def SubPure :> Base { calc t :> pure; return : Unary = t; }
+		calc def Reads { in v : Integer; calc s : Unary { in :>> x; return : Integer = x + v; } return : Unary = s; }
+		calc def SubReads :> Base { calc t :> reads; return : Unary = t; }
+		calc def Stated { in v : Integer; calc s : Unary { in :>> x; attribute a : Integer = v; return : Integer = x + a; } return : Unary = s; }
+		calc def Assigned { in v : Integer; calc s : Unary { in :>> x; attribute a : Integer := 0; if x > 0 { assign a := v; } return : Integer = x + a; } return : Unary = s; }
+		calc def Within { in v : Integer; calc s : Unary { in :>> x; calc held { return : Integer = v; } return : Integer = x + held(); } return : Unary = s; }
+		calc def Sibling { in v : Integer; calc k { return : Integer = v; } calc s : Unary { in :>> x; return : Integer = x + k(); } return : Unary = s; }
+		calc def Qualified { in v : Integer; calc s : Unary { in :>> x; return : Integer = x + test::Qualified::v; } return : Unary = s; }
+		calc def Sized :> Unary { in :>> x; in q; return : Integer = x + q.num; }
+		calc def Measured { in v : Integer; in u : ISQ::LengthUnit = SI::mm; calc s : Sized { in :>> x; in :>> q = 3 [u]; } return : Unary = s; }
+		calc def Scaled { in v : Integer; attribute u : ISQ::LengthUnit = SI::mm; calc s : Unary { in :>> x; return : Integer = x + (3 [u]).num; } return : Unary = s; }
+		calc def Imported { in v : Integer; calc s : Sized { private import SI::*; in :>> x; in :>> q = 3 [mm]; } return : Unary = s; }
+		package Deep { package K { calc def Three { return : Integer = 3; } } }
+		calc def Reached { in v : Integer; calc s : Sized { private import test::Deep::*; in :>> x; in :>> q = K::Three() [SI::mm]; } return : Unary = s; }
+		calc def Inherited { in v : Integer; calc s : Unary { in :>> x; return : Integer = x + test::Inheriting::v; } return : Unary = s; }
+		calc def Inheriting :> Inherited;
+		calc def Placed :> Unary { in :>> x; in p; return : Integer = x + SequenceFunctions::size(p.mRef.mRefs) + 2; }
+		calc def Composed { in v : Integer; in u : ISQ::DurationUnit = SI::s; calc s : Placed { in :>> x; in :>> p = (1.0, 2.0, 3.0) [ISQ::universalCartesianSpatial3dCoordinateFrame / u]; } return : Unary = s; }
+		calc def Made { in v : Integer; in cf : ISQ::CartesianSpatial3dCoordinateFrame = ISQ::universalCartesianSpatial3dCoordinateFrame; calc maker { return r : ISQ::CartesianSpatial3dCoordinateFrame = cf; } calc s : Placed { in :>> x; in :>> p = (1.0, 2.0, 3.0) [maker::r]; } return : Unary = s; }
+		calc def Framed { in v : Integer; in cf : ISQ::CartesianSpatial3dCoordinateFrame = ISQ::universalCartesianSpatial3dCoordinateFrame; calc s : Placed { in :>> x; in :>> p = (1.0, 2.0, 3.0) [cf]; } return : Unary = s; }
+		calc def Defaulted { in v : Integer; calc s : Unary { in :>> x; in y : Integer = v; return : Integer = x + y; } return : Unary = s; }
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	root := idx.DocumentRoot("<test>")
+	apply := findSymbolByName(root, "Apply", ast.DefCalc)
+	for _, c := range []struct {
+		name   string
+		closes bool
+		want   int64
+	}{
+		{"Pure", false, 6}, {"Held", false, 6}, {"SubPure", false, 6},
+		{"Reads", true, 8}, {"SubReads", true, 8}, {"Stated", true, 8}, {"Assigned", true, 8},
+		{"Within", true, 8}, {"Sibling", true, 8}, {"Defaulted", true, 8},
+		{"Qualified", true, 8}, {"Inheriting", true, 8}, {"Framed", true, 8}, {"Measured", false, 6}, {"Scaled", false, 6},
+		{"Composed", true, 8}, {"Made", true, 8}, {"Imported", false, 6}, {"Reached", false, 6},
+	} {
+		fn, err := ctx.InvokeCalc(findSymbolByName(root, c.name, ast.DefCalc), []Value{constInt(5)}, root)
+		if err != nil {
+			t.Fatalf("%s(5): %v", c.name, err)
+		}
+		if fn.Kind == ValSequence && fn.Sequence().Size() == 1 {
+			fn = fn.Sequence().Elements()[0]
+		}
+		if fn.Kind != ValFunction || fn.FunctionClosesOverBody() != c.closes {
+			t.Errorf("%s(5) = %s closing over a body: %v, want a function doing so: %v", c.name, DescribeValue(fn), fn.FunctionClosesOverBody(), c.closes)
+			continue
+		}
+		applied, err := ctx.InvokeCalc(apply, []Value{fn, constInt(3)}, root)
+		if err != nil {
+			t.Fatalf("Apply(%s(5), 3): %v", c.name, err)
+		}
+		if got := FormatTraceValue(applied); got != fmt.Sprintf("(%d)", c.want) {
+			t.Errorf("Apply(%s(5), 3) = %s, want %d", c.name, got, c.want)
 		}
 	}
 }

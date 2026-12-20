@@ -60,7 +60,7 @@ func (w *Workspace) HydrateAll() {
 // hydrateAllLocked hydrates every document held as its record, for a question
 // over the bodies of them all: the references written in the workspace, a
 // runtime over it. Caller holds the write lock.
-func (w *Workspace) hydrateAllLocked() {
+func (w *Workspace) hydrateAllLocked() (hydrated bool) {
 	var recorded []string
 	for name, doc := range w.docs {
 		if doc.Recorded() {
@@ -68,7 +68,7 @@ func (w *Workspace) hydrateAllLocked() {
 		}
 	}
 	if len(recorded) == 0 {
-		return
+		return false
 	}
 	slices.Sort(recorded)
 	parsed := make([]*Document, len(recorded))
@@ -83,6 +83,7 @@ func (w *Workspace) hydrateAllLocked() {
 	}
 	w.index.ExpandWildcardImports()
 	w.invalidateLocked(recorded...)
+	return true
 }
 
 // hydrateStaleLocked hydrates every recorded document whose recording analysis
@@ -231,7 +232,7 @@ func (w *Workspace) recordKeyLocked(name string, content []byte) (string, bool) 
 	if !ok {
 		return "", false
 	}
-	return w.records.InterfaceKey(name, content, identity, w.analysis.Conformance), true
+	return w.records.InterfaceKey(name, content, identity, w.analysis.Conformance, w.judgedLints()), true
 }
 
 // WriteRecord writes the named loaded document's interface record to the

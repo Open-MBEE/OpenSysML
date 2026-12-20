@@ -26,7 +26,7 @@ func TestW7BSuccessionKindIsNotConnection(t *testing.T) {
 	if SymbolSuccessionUsage == SymbolConnectionUsage {
 		t.Fatal("succession and connection share a kind")
 	}
-	if got := SymbolSuccessionUsage.String(); got != "successionUsage" {
-		t.Errorf("String() = %q, want %q", got, "successionUsage")
+	if got := SymbolSuccessionUsage.String(); got != "successionAsUsage" {
+		t.Errorf("String() = %q, want %q", got, "successionAsUsage")
 	}
 }

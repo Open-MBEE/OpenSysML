@@ -44,6 +44,9 @@ type DiagramOptions struct {
 	// Compartments is how a tree rendering folds a node's owned members into
 	// compartment rows of its box; view.CompartmentsPositioned when empty.
 	Compartments view.Compartments
+	// Roles is how the actors and subjects of cases are drawn, each role a node of
+	// its own or the roles cases share one node; view.RolesSeparate when empty.
+	Roles view.Roles
 
 	// Style is the drawing style every DOT or Mermaid diagram is drawn in, the
 	// Pilot look when empty; the other forms draw one look.

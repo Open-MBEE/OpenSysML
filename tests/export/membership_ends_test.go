@@ -62,6 +62,7 @@ func relinkedWithin(t *testing.T, graph []byte, subject, from, to string) []byte
 // TestMembershipEndsFollowTheMember: an alias to an unlinked name states no ends, `done;` and
 // `first x;` state theirs, and a graph whose ends disagree with its ownership is refused.
 func TestMembershipEndsFollowTheMember(t *testing.T) {
+	t.Parallel()
 	src := `package P {
 	part def A;
 	part def B;

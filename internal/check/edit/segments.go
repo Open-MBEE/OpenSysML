@@ -137,7 +137,7 @@ func applySegments(m Model, ops []Operation) (*Result, []int, error) {
 	}
 
 	for i, op := range ops {
-		if i <= lastDeclaration || (op.Kind != OpSetValue && op.Kind != OpAddMember) {
+		if i <= lastDeclaration || (op.Kind != OpSetValue && op.Kind != OpAddMember) || op.OwnerAnywhere {
 			if err := flush(false, i); err != nil {
 				return nil, starts, err
 			}

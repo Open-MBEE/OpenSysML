@@ -534,6 +534,22 @@ test("renderResult carries a node's Style colours as the fill and border the can
   assert.equal(plain.border, undefined);
 });
 
+test("renderResult keeps a hidden keyword line, with or without a position", () => {
+  const result = renderResult(
+    renderedViewFromJson({
+      view: "#interconnection:Demo::Item",
+      kind: "interconnection",
+      nodes: [
+        { id: "n0", kind: "part", name: "Demo::Item" },
+        { id: "n1", kind: "part", name: "bare", parent: "n0", geometry: { keywordHidden: true, unplaced: true } },
+        { id: "n2", kind: "part", name: "pinned", parent: "n0", geometry: { x: 10, y: 20, keywordHidden: true } },
+      ],
+    }),
+  );
+  assert.deepEqual(result.nodes.map((node) => node.keywordHidden), [undefined, true, true]);
+  assert.equal(result.nodes[1].x, undefined);
+});
+
 test("renderResult states no x and y for a geometry that only folds the node", () => {
   const result = renderResult(
     renderedViewFromJson({

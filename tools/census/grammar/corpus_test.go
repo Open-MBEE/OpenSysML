@@ -1,10 +1,13 @@
 package grammar
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // Prose and quoted names are not notation, so they must not become evidence.
@@ -111,5 +114,28 @@ func write(t *testing.T, path, content string) {
 	}
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A citation of a bundled library is read from the build, not from the repository.
+func TestReadEvidenceReadsBundledAndRepositoryFiles(t *testing.T) {
+	repo := t.TempDir()
+	if err := os.WriteFile(filepath.Join(repo, "model.sysml"), []byte("package p;\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ReadEvidence(repo, "model.sysml"); err != nil || string(got) != "package p;\n" {
+		t.Errorf("ReadEvidence(model.sysml) = %q, %v", got, err)
+	}
+	root := corpusRoot{Dir: libs.ExtensionsDir, Bundled: true}
+	files, read, err := root.open(repo)
+	if err != nil || len(files) == 0 {
+		t.Fatalf("this build bundles no extension libraries (%v)", err)
+	}
+	want, err := read(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := ReadEvidence(repo, root.Dir+"/"+files[0]); err != nil || !bytes.Equal(got, want) {
+		t.Errorf("ReadEvidence(%s) differs from the bundled text (%v)", files[0], err)
 	}
 }

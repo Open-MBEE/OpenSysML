@@ -38,6 +38,9 @@ func (e *executor) evaluateWhereText(expression queryplan.Expression) (sequence,
 	}
 	result := filtered(source)
 	for i := range source.values {
+		if err := e.interrupt.step(); err != nil {
+			return sequence{}, err
+		}
 		if i >= len(source.cells) {
 			continue
 		}

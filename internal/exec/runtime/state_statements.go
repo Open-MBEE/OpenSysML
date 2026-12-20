@@ -148,22 +148,17 @@ func (h *stateStmtHost) runBehavior() error {
 }
 
 func (e *StateExecutor) validateBehaviorMultiplicity(behavior lower.StateBehavior) error {
-	graph := &lower.ActionGraph{
-		Scope:          behavior.Scope,
-		Multiplicities: map[ast.Node]*ast.Multiplicity{},
-		Scopes:         map[ast.Node]*symbols.Scope{behavior.Node: behavior.Scope},
-	}
-	if behavior.Multiplicity != nil {
-		graph.Multiplicities[behavior.Node] = behavior.Multiplicity
-	}
-	if graph.HasStepMultiplicity(behavior.Node, e.ctx.Semantics()) {
-		count, err := graph.StepCount(behavior.Node, e.ctx.Semantics())
+	// Only a usage states or inherits a multiplicity.
+	usage, _ := behavior.Node.(*ast.Usage)
+	graph, step := lower.DeclaredStep(usage, behavior.Scope)
+	if graph.HasStepMultiplicityOf(step, e.ctx.Semantics()) {
+		count, err := graph.StepCountOf(step, e.ctx.Semantics())
 		if err != nil {
 			return fmt.Errorf("%w: %w", errActionStepMultiplicity, err)
 		}
 		if count != 1 {
-			return fmt.Errorf("%w: %w", errActionStepMultiplicity, graph.StepError(
-				behavior.Node, e.ctx.Semantics(), lower.StepMultiplicityUnsupportedCode,
+			return fmt.Errorf("%w: %w", errActionStepMultiplicity, graph.StepErrorOf(
+				step, e.ctx.Semantics(), lower.StepMultiplicityUnsupportedCode,
 				"the state entry, do, and exit performances have multiplicity [1]", nil))
 		}
 	}
@@ -185,7 +180,8 @@ func (e *StateExecutor) endedBefore(ended []ast.Node, behavior lower.StateBehavi
 // behaviorHost prepares one execution of a behavior: its performance over the
 // machine's data and the attributes of the states around it, within firing.
 func (e *StateExecutor) behaviorHost(behavior lower.StateBehavior, firing *firing) *stateStmtHost {
-	host := &stateStmtHost{exec: e, behavior: behavior, attrs: e.attrFramesFor(behavior.Owner), firing: firing}
+	host := &stateStmtHost{exec: e, behavior: behavior, firing: firing}
+	host.attrs = host.attrFrames()
 	host.flow = &ActionExecutor{
 		performances:     performances{ctx: e.ctx, self: e.self, root: host.rootFrame(host.attrs), owner: host, behavior: e.stateMachine, occurrence: e.occurrence, thisOccurrence: e.materializeOccurrence},
 		action:           behaviorSymbol(behavior),
@@ -231,6 +227,26 @@ func (h *stateStmtHost) dataFrame() frame {
 	fr := h.exec.dataFrame()
 	fr.firing = h.firing
 	return fr
+}
+
+// attrFrames are the attributes of the states around the behavior, each written on
+// the behavior's own path, so a write by feature answers to the attribute's declaration.
+func (h *stateStmtHost) attrFrames() []frame {
+	var frames []frame
+	chain := h.exec.getParentChain(h.behavior.Owner)
+	for i := len(chain) - 1; i >= 0; i-- {
+		state := chain[i]
+		fr, ok := h.exec.attrFrame(state)
+		if !ok {
+			continue
+		}
+		fr.write = func(_ frame, name string, value Value) error {
+			_, err := h.assignStateAttributeFrom(state, name, value)
+			return err
+		}
+		frames = append(frames, fr)
+	}
+	return frames
 }
 
 // run executes the behavior's statements; a do behavior's pause where they wait
@@ -438,13 +454,15 @@ func (h *stateStmtHost) send(ec *EvalContext, s lower.Send) error {
 // exhibiting it, falling back to executor-local data.
 func (h *stateStmtHost) assignOuter(env *stmtEnv, name string, value Value, s lower.Assign) error {
 	name = h.exec.heldKey(h.behavior.Owner, s.Scope, name)
-	if written, err := h.assignStateAttribute(name, value); written || err != nil {
-		return err
+	if !h.writesMachine(s) {
+		if written, err := h.assignStateAttribute(name, value); written || err != nil {
+			return err
+		}
 	}
 	if h.exec.declaresAttribute(name) {
 		return h.exec.assignAttribute(name, value)
 	}
-	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, value); written || err != nil {
+	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, s.Target, value); written || err != nil {
 		return err
 	}
 	return storeBodyValue(h.exec.ctx, h, env, name, value, s)
@@ -452,13 +470,36 @@ func (h *stateStmtHost) assignOuter(env *stmtEnv, name string, value Value, s lo
 
 func (h *stateStmtHost) assignData(env *stmtEnv, name string, value Value, s lower.Assign) error {
 	name = h.exec.heldKey(h.behavior.Owner, s.Scope, name)
-	if written, err := h.assignStateAttribute(name, value); written || err != nil {
-		return err
+	if !h.writesMachine(s) {
+		if written, err := h.assignStateAttribute(name, value); written || err != nil {
+			return err
+		}
 	}
 	if h.exec.declaresAttribute(name) {
 		return h.exec.assignAttribute(name, value)
 	}
 	return storeBodyValue(h.exec.ctx, h, env, name, value, s)
+}
+
+// writesMachine reports whether the target as written is a feature the machine holds
+// and no state around the behavior does, whatever attribute of a state takes its name.
+func (h *stateStmtHost) writesMachine(s lower.Assign) bool {
+	if s.Qualified {
+		return false
+	}
+	target, ok := h.exec.ctx.writeTargetIn(s.Scope, s.Target)
+	if !ok || target.feature == nil {
+		return false
+	}
+	if _, held := h.exec.heldAttributes()[target.feature]; !held {
+		return false
+	}
+	for _, ancestor := range h.exec.getParentChain(h.behavior.Owner) {
+		if _, held := h.exec.stateAttrIndex[h.exec.stateID(ancestor)][target.feature]; held {
+			return false
+		}
+	}
+	return true
 }
 
 // assignChain writes the feature a chained target names on the object its chain
@@ -477,13 +518,19 @@ func (h *stateStmtHost) assignForeign(ec *EvalContext, s lower.Assign, value Val
 // behavior, or by one enclosing it, and reports whether it did. The value
 // answers to the attribute's declaration as every other write does.
 func (h *stateStmtHost) assignStateAttribute(name string, value Value) (bool, error) {
-	data, scope, cells, ok := h.exec.stateAttributeValues(h.behavior.Owner, name)
+	return h.assignStateAttributeFrom(h.behavior.Owner, name, value)
+}
+
+// assignStateAttributeFrom is assignStateAttribute for the attribute state, or a
+// state enclosing it, owns.
+func (h *stateStmtHost) assignStateAttributeFrom(state *ast.StateNode, name string, value Value) (bool, error) {
+	data, scope, cells, ok := h.exec.stateAttributeValues(state, name)
 	if !ok {
 		return false, nil
 	}
 	declared := name
 	if h.exec.holdsShadowed() {
-		for _, ancestor := range h.exec.getParentChain(h.behavior.Owner) {
+		for _, ancestor := range h.exec.getParentChain(state) {
 			if _, held := h.exec.stateAttrs[h.exec.stateID(ancestor)]; held {
 				_, declared = declarationHeldUnder(h.exec.stateAttrIndex[h.exec.stateID(ancestor)], scope, name)
 				if declared != name {
@@ -639,6 +686,14 @@ func (h *stateStmtHost) setFeature(name string, value Value) error {
 // assignAround writes what a node's performance returns to the state's attribute,
 // the machine's attribute or the state datum of that name, whichever exists.
 func (h *stateStmtHost) assignAround(name string, value Value) (bool, error) {
+	if written, err := h.assignHeld(name, value); written || err != nil {
+		return written, err
+	}
+	return assignPerformerFeature(h.exec.ctx, h.exec.self, h.behavior.Scope, name, name, value)
+}
+
+// assignHeld writes name where the machine itself holds it: no performer is asked.
+func (h *stateStmtHost) assignHeld(name string, value Value) (bool, error) {
 	if written, err := h.assignStateAttribute(name, value); written || err != nil {
 		return written, err
 	}
@@ -650,10 +705,19 @@ func (h *stateStmtHost) assignAround(name string, value Value) (bool, error) {
 		h.exec.ctx.noteStateDataWrite()
 		return true, nil
 	}
-	return assignPerformerFeature(h.exec.ctx, h.exec.self, h.behavior.Scope, name, value)
+	return false, nil
 }
 
-// returnAround writes a returned output as assignAround does and keeps it for the
+// forwardAround is assignAround for an output no assignment names: with no performer,
+// a same-named feature of the owning type is not its target, so the output stays unforwarded.
+func (h *stateStmtHost) forwardAround(name string, value Value) (bool, error) {
+	if h.exec.self == nil {
+		return h.assignHeld(name, value)
+	}
+	return h.assignAround(name, value)
+}
+
+// returnAround writes a returned output as forwardAround does and keeps it for the
 // caller when a call event's transition is firing.
 func (h *stateStmtHost) returnAround(name string, value Value) (bool, error) {
 	if _, scope, _, ok := h.exec.stateAttributeValues(h.behavior.Owner, name); ok {
@@ -663,7 +727,7 @@ func (h *stateStmtHost) returnAround(name string, value Value) (bool, error) {
 		}
 	}
 	h.exec.recordCallOutput(name, value)
-	return h.assignAround(name, value)
+	return h.forwardAround(name, value)
 }
 
 // pauseAt sets no breakpoint: a state behavior's nodes are not stepped.
@@ -691,27 +755,13 @@ func performedInvocation(s lower.Effect) (actionInvocation, bool) {
 	return inv, ok
 }
 
-// statementInvocation reads the action a `perform` statement names.
+// statementInvocation reads the action a `perform` statement names (lower.StatementCall).
 func statementInvocation(node ast.Node) (actionInvocation, bool) {
-	switch n := node.(type) {
-	case *ast.PerformActionNode:
-		if inv := n.PerformedInvocation(); inv != nil {
-			return expressionInvocation(inv), true
-		}
-		switch ref := n.ActionRef.(type) {
-		case *ast.QualifiedName:
-			return actionInvocation{target: ref}, true
-		case *ast.FeatureChainExpr:
-			return chainedInvocation(ref, nil)
-		}
-	case *ast.Usage:
-		return nestedInvocation(n)
-	case *ast.ActionExecutionNode:
-		if n.ActionRef != nil {
-			return actionInvocation{target: n.ActionRef}, true
-		}
+	call, ok := lower.StatementCall(node)
+	if !ok {
+		return actionInvocation{}, false
 	}
-	return actionInvocation{}, false
+	return callInvocation(call), true
 }
 
 // declaredOutput reports no output features: a state behavior computes none.

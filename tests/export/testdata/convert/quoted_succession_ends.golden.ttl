@@ -59,7 +59,6 @@ elmt:QuotedSuccessionEnds__provide_20power
 elmt:QuotedSuccessionEnds__provide_20power_om
     a sysml:OwningMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds ;
     sysml:memberElement elmt:QuotedSuccessionEnds__provide_20power ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__provide_20power ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__provide_20power ;
@@ -93,7 +92,6 @@ elmt:QuotedSuccessionEnds__provide_20power__engineStarted
 elmt:QuotedSuccessionEnds__provide_20power__engineStarted_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power__engineStarted_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power ;
     sysml:memberElement elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
@@ -129,7 +127,6 @@ elmt:QuotedSuccessionEnds__provide_20power__generate_20torque
 elmt:QuotedSuccessionEnds__provide_20power__generate_20torque_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power__generate_20torque_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power ;
     sysml:memberElement elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
@@ -165,7 +162,6 @@ elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque
 elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power__amplify_20torque_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power ;
     sysml:memberElement elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
@@ -194,10 +190,6 @@ elmt:QuotedSuccessionEnds__provide_20power___403
     sysml:owningRelationship elmt:QuotedSuccessionEnds__provide_20power___403_om ;
     sysml:owningMembership elmt:QuotedSuccessionEnds__provide_20power___403_om ;
     sysx:declaredKeyword "first" ;
-    sysml:sourceFeature <urn:sysmlv2:element:9a0d2905-0f9c-5bb4-af74-9780d6db1817> ;
-    sysml:source <urn:sysmlv2:element:9a0d2905-0f9c-5bb4-af74-9780d6db1817> ;
-    sysml:targetFeature elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
-    sysml:target elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
     sysml:connectorEnd expr:QuotedSuccessionEnds__provide_20power___403_pend0, expr:QuotedSuccessionEnds__provide_20power___403_pend1 ;
     sysml:ownedRelationship expr:QuotedSuccessionEnds__provide_20power___403_pend0_om, expr:QuotedSuccessionEnds__provide_20power___403_pend1_om ;
     sysml:ownedMembership expr:QuotedSuccessionEnds__provide_20power___403_pend0_om, expr:QuotedSuccessionEnds__provide_20power___403_pend1_om ;
@@ -205,6 +197,12 @@ elmt:QuotedSuccessionEnds__provide_20power___403
     sysml:ownedFeatureMembership expr:QuotedSuccessionEnds__provide_20power___403_pend0_om, expr:QuotedSuccessionEnds__provide_20power___403_pend1_om ;
     sysml:ownedFeature expr:QuotedSuccessionEnds__provide_20power___403_pend0, expr:QuotedSuccessionEnds__provide_20power___403_pend1 ;
     sysml:ownedEndFeature expr:QuotedSuccessionEnds__provide_20power___403_pend0, expr:QuotedSuccessionEnds__provide_20power___403_pend1 ;
+    sysml:relatedFeature <urn:sysmlv2:element:9a0d2905-0f9c-5bb4-af74-9780d6db1817>, elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
+    sysml:relatedElement <urn:sysmlv2:element:9a0d2905-0f9c-5bb4-af74-9780d6db1817>, elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
+    sysml:sourceFeature <urn:sysmlv2:element:9a0d2905-0f9c-5bb4-af74-9780d6db1817> ;
+    sysml:source <urn:sysmlv2:element:9a0d2905-0f9c-5bb4-af74-9780d6db1817> ;
+    sysml:targetFeature elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
+    sysml:target elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
     sysx:sourceText "        first start then engineStarted;\n" ;
     json:connectorEnd "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend1\"}]" ;
     json:ownedRelationship "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend0_om\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend1_om\"}]" ;
@@ -212,12 +210,13 @@ elmt:QuotedSuccessionEnds__provide_20power___403
     json:ownedMember "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend1\"}]" ;
     json:ownedFeatureMembership "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend0_om\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend1_om\"}]" ;
     json:ownedFeature "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend1\"}]" ;
-    json:ownedEndFeature "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend1\"}]" .
+    json:ownedEndFeature "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend1\"}]" ;
+    json:relatedFeature "[{\"@id\":\"9a0d2905-0f9c-5bb4-af74-9780d6db1817\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__engineStarted\"}]" ;
+    json:relatedElement "[{\"@id\":\"9a0d2905-0f9c-5bb4-af74-9780d6db1817\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__engineStarted\"}]" .
 
 elmt:QuotedSuccessionEnds__provide_20power___403_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power___403_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power ;
     sysml:memberElement elmt:QuotedSuccessionEnds__provide_20power___403 ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__provide_20power___403 ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__provide_20power___403 ;
@@ -247,7 +246,6 @@ expr:QuotedSuccessionEnds__provide_20power___403_pend0
 expr:QuotedSuccessionEnds__provide_20power___403_pend0_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power___403_pend0_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power___403 ;
     sysml:memberElement expr:QuotedSuccessionEnds__provide_20power___403_pend0 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__provide_20power___403_pend0 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__provide_20power___403_pend0 ;
@@ -273,7 +271,6 @@ expr:QuotedSuccessionEnds__provide_20power___403_pend0_prs
     sysml:general <urn:sysmlv2:element:9a0d2905-0f9c-5bb4-af74-9780d6db1817> ;
     sysml:target <urn:sysmlv2:element:9a0d2905-0f9c-5bb4-af74-9780d6db1817> ;
     sysml:relatedElement expr:QuotedSuccessionEnds__provide_20power___403_pend0, <urn:sysmlv2:element:9a0d2905-0f9c-5bb4-af74-9780d6db1817> ;
-    sysml:owner expr:QuotedSuccessionEnds__provide_20power___403_pend0 ;
     sysml:owningRelatedElement expr:QuotedSuccessionEnds__provide_20power___403_pend0 ;
     json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend0\"},{\"@id\":\"9a0d2905-0f9c-5bb4-af74-9780d6db1817\"}]" .
 
@@ -295,7 +292,6 @@ expr:QuotedSuccessionEnds__provide_20power___403_pend1
 expr:QuotedSuccessionEnds__provide_20power___403_pend1_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power___403_pend1_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power___403 ;
     sysml:memberElement expr:QuotedSuccessionEnds__provide_20power___403_pend1 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__provide_20power___403_pend1 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__provide_20power___403_pend1 ;
@@ -321,7 +317,6 @@ expr:QuotedSuccessionEnds__provide_20power___403_pend1_prs
     sysml:general elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
     sysml:target elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
     sysml:relatedElement expr:QuotedSuccessionEnds__provide_20power___403_pend1, elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
-    sysml:owner expr:QuotedSuccessionEnds__provide_20power___403_pend1 ;
     sysml:owningRelatedElement expr:QuotedSuccessionEnds__provide_20power___403_pend1 ;
     json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___403_pend1\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__engineStarted\"}]" .
 
@@ -340,10 +335,6 @@ elmt:QuotedSuccessionEnds__provide_20power___404
     sysml:owningRelationship elmt:QuotedSuccessionEnds__provide_20power___404_om ;
     sysml:owningMembership elmt:QuotedSuccessionEnds__provide_20power___404_om ;
     sysx:declaredKeyword "first" ;
-    sysml:sourceFeature elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
-    sysml:source elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
-    sysml:targetFeature elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
-    sysml:target elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
     sysml:connectorEnd expr:QuotedSuccessionEnds__provide_20power___404_pend0, expr:QuotedSuccessionEnds__provide_20power___404_pend1 ;
     sysml:ownedRelationship expr:QuotedSuccessionEnds__provide_20power___404_pend0_om, expr:QuotedSuccessionEnds__provide_20power___404_pend1_om ;
     sysml:ownedMembership expr:QuotedSuccessionEnds__provide_20power___404_pend0_om, expr:QuotedSuccessionEnds__provide_20power___404_pend1_om ;
@@ -351,6 +342,12 @@ elmt:QuotedSuccessionEnds__provide_20power___404
     sysml:ownedFeatureMembership expr:QuotedSuccessionEnds__provide_20power___404_pend0_om, expr:QuotedSuccessionEnds__provide_20power___404_pend1_om ;
     sysml:ownedFeature expr:QuotedSuccessionEnds__provide_20power___404_pend0, expr:QuotedSuccessionEnds__provide_20power___404_pend1 ;
     sysml:ownedEndFeature expr:QuotedSuccessionEnds__provide_20power___404_pend0, expr:QuotedSuccessionEnds__provide_20power___404_pend1 ;
+    sysml:relatedFeature elmt:QuotedSuccessionEnds__provide_20power__engineStarted, elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
+    sysml:relatedElement elmt:QuotedSuccessionEnds__provide_20power__engineStarted, elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
+    sysml:sourceFeature elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
+    sysml:source elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
+    sysml:targetFeature elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
+    sysml:target elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
     sysx:sourceText "        first engineStarted then 'generate torque';\n" ;
     json:connectorEnd "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend1\"}]" ;
     json:ownedRelationship "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend0_om\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend1_om\"}]" ;
@@ -358,12 +355,13 @@ elmt:QuotedSuccessionEnds__provide_20power___404
     json:ownedMember "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend1\"}]" ;
     json:ownedFeatureMembership "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend0_om\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend1_om\"}]" ;
     json:ownedFeature "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend1\"}]" ;
-    json:ownedEndFeature "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend1\"}]" .
+    json:ownedEndFeature "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend1\"}]" ;
+    json:relatedFeature "[{\"@id\":\"QuotedSuccessionEnds__provide_20power__engineStarted\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__generate_20torque\"}]" ;
+    json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__provide_20power__engineStarted\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__generate_20torque\"}]" .
 
 elmt:QuotedSuccessionEnds__provide_20power___404_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power___404_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power ;
     sysml:memberElement elmt:QuotedSuccessionEnds__provide_20power___404 ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__provide_20power___404 ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__provide_20power___404 ;
@@ -393,7 +391,6 @@ expr:QuotedSuccessionEnds__provide_20power___404_pend0
 expr:QuotedSuccessionEnds__provide_20power___404_pend0_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power___404_pend0_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power___404 ;
     sysml:memberElement expr:QuotedSuccessionEnds__provide_20power___404_pend0 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__provide_20power___404_pend0 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__provide_20power___404_pend0 ;
@@ -419,7 +416,6 @@ expr:QuotedSuccessionEnds__provide_20power___404_pend0_prs
     sysml:general elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
     sysml:target elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
     sysml:relatedElement expr:QuotedSuccessionEnds__provide_20power___404_pend0, elmt:QuotedSuccessionEnds__provide_20power__engineStarted ;
-    sysml:owner expr:QuotedSuccessionEnds__provide_20power___404_pend0 ;
     sysml:owningRelatedElement expr:QuotedSuccessionEnds__provide_20power___404_pend0 ;
     json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__engineStarted\"}]" .
 
@@ -441,7 +437,6 @@ expr:QuotedSuccessionEnds__provide_20power___404_pend1
 expr:QuotedSuccessionEnds__provide_20power___404_pend1_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power___404_pend1_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power___404 ;
     sysml:memberElement expr:QuotedSuccessionEnds__provide_20power___404_pend1 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__provide_20power___404_pend1 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__provide_20power___404_pend1 ;
@@ -467,7 +462,6 @@ expr:QuotedSuccessionEnds__provide_20power___404_pend1_prs
     sysml:general elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
     sysml:target elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
     sysml:relatedElement expr:QuotedSuccessionEnds__provide_20power___404_pend1, elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
-    sysml:owner expr:QuotedSuccessionEnds__provide_20power___404_pend1 ;
     sysml:owningRelatedElement expr:QuotedSuccessionEnds__provide_20power___404_pend1 ;
     json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___404_pend1\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__generate_20torque\"}]" .
 
@@ -486,10 +480,6 @@ elmt:QuotedSuccessionEnds__provide_20power___405
     sysml:owningRelationship elmt:QuotedSuccessionEnds__provide_20power___405_om ;
     sysml:owningMembership elmt:QuotedSuccessionEnds__provide_20power___405_om ;
     sysx:declaredKeyword "first" ;
-    sysml:sourceFeature elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
-    sysml:source elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
-    sysml:targetFeature elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
-    sysml:target elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
     sysml:connectorEnd expr:QuotedSuccessionEnds__provide_20power___405_pend0, expr:QuotedSuccessionEnds__provide_20power___405_pend1 ;
     sysml:ownedRelationship expr:QuotedSuccessionEnds__provide_20power___405_pend0_om, expr:QuotedSuccessionEnds__provide_20power___405_pend1_om ;
     sysml:ownedMembership expr:QuotedSuccessionEnds__provide_20power___405_pend0_om, expr:QuotedSuccessionEnds__provide_20power___405_pend1_om ;
@@ -497,6 +487,12 @@ elmt:QuotedSuccessionEnds__provide_20power___405
     sysml:ownedFeatureMembership expr:QuotedSuccessionEnds__provide_20power___405_pend0_om, expr:QuotedSuccessionEnds__provide_20power___405_pend1_om ;
     sysml:ownedFeature expr:QuotedSuccessionEnds__provide_20power___405_pend0, expr:QuotedSuccessionEnds__provide_20power___405_pend1 ;
     sysml:ownedEndFeature expr:QuotedSuccessionEnds__provide_20power___405_pend0, expr:QuotedSuccessionEnds__provide_20power___405_pend1 ;
+    sysml:relatedFeature elmt:QuotedSuccessionEnds__provide_20power__generate_20torque, elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
+    sysml:relatedElement elmt:QuotedSuccessionEnds__provide_20power__generate_20torque, elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
+    sysml:sourceFeature elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
+    sysml:source elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
+    sysml:targetFeature elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
+    sysml:target elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
     sysx:sourceText "        first 'generate torque' then 'amplify torque';\n" ;
     json:connectorEnd "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend1\"}]" ;
     json:ownedRelationship "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend0_om\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend1_om\"}]" ;
@@ -504,12 +500,13 @@ elmt:QuotedSuccessionEnds__provide_20power___405
     json:ownedMember "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend1\"}]" ;
     json:ownedFeatureMembership "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend0_om\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend1_om\"}]" ;
     json:ownedFeature "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend1\"}]" ;
-    json:ownedEndFeature "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend1\"}]" .
+    json:ownedEndFeature "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend1\"}]" ;
+    json:relatedFeature "[{\"@id\":\"QuotedSuccessionEnds__provide_20power__generate_20torque\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__amplify_20torque\"}]" ;
+    json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__provide_20power__generate_20torque\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__amplify_20torque\"}]" .
 
 elmt:QuotedSuccessionEnds__provide_20power___405_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power___405_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power ;
     sysml:memberElement elmt:QuotedSuccessionEnds__provide_20power___405 ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__provide_20power___405 ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__provide_20power___405 ;
@@ -539,7 +536,6 @@ expr:QuotedSuccessionEnds__provide_20power___405_pend0
 expr:QuotedSuccessionEnds__provide_20power___405_pend0_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power___405_pend0_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power___405 ;
     sysml:memberElement expr:QuotedSuccessionEnds__provide_20power___405_pend0 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__provide_20power___405_pend0 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__provide_20power___405_pend0 ;
@@ -565,7 +561,6 @@ expr:QuotedSuccessionEnds__provide_20power___405_pend0_prs
     sysml:general elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
     sysml:target elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
     sysml:relatedElement expr:QuotedSuccessionEnds__provide_20power___405_pend0, elmt:QuotedSuccessionEnds__provide_20power__generate_20torque ;
-    sysml:owner expr:QuotedSuccessionEnds__provide_20power___405_pend0 ;
     sysml:owningRelatedElement expr:QuotedSuccessionEnds__provide_20power___405_pend0 ;
     json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__generate_20torque\"}]" .
 
@@ -587,7 +582,6 @@ expr:QuotedSuccessionEnds__provide_20power___405_pend1
 expr:QuotedSuccessionEnds__provide_20power___405_pend1_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power___405_pend1_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power___405 ;
     sysml:memberElement expr:QuotedSuccessionEnds__provide_20power___405_pend1 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__provide_20power___405_pend1 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__provide_20power___405_pend1 ;
@@ -613,7 +607,6 @@ expr:QuotedSuccessionEnds__provide_20power___405_pend1_prs
     sysml:general elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
     sysml:target elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
     sysml:relatedElement expr:QuotedSuccessionEnds__provide_20power___405_pend1, elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
-    sysml:owner expr:QuotedSuccessionEnds__provide_20power___405_pend1 ;
     sysml:owningRelatedElement expr:QuotedSuccessionEnds__provide_20power___405_pend1 ;
     json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__provide_20power___405_pend1\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__amplify_20torque\"}]" .
 
@@ -663,7 +656,6 @@ elmt:QuotedSuccessionEnds__provide_20power__s
 elmt:QuotedSuccessionEnds__provide_20power__s_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power__s_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power ;
     sysml:memberElement elmt:QuotedSuccessionEnds__provide_20power__s ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__provide_20power__s ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__provide_20power__s ;
@@ -699,7 +691,6 @@ expr:QuotedSuccessionEnds__provide_20power__s_pend0
 expr:QuotedSuccessionEnds__provide_20power__s_pend0_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power__s_pend0_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power__s ;
     sysml:memberElement expr:QuotedSuccessionEnds__provide_20power__s_pend0 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__provide_20power__s_pend0 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__provide_20power__s_pend0 ;
@@ -725,7 +716,6 @@ expr:QuotedSuccessionEnds__provide_20power__s_pend0_prs
     sysml:general elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
     sysml:target elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
     sysml:relatedElement expr:QuotedSuccessionEnds__provide_20power__s_pend0, elmt:QuotedSuccessionEnds__provide_20power__amplify_20torque ;
-    sysml:owner expr:QuotedSuccessionEnds__provide_20power__s_pend0 ;
     sysml:owningRelatedElement expr:QuotedSuccessionEnds__provide_20power__s_pend0 ;
     json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__provide_20power__s_pend0\"},{\"@id\":\"QuotedSuccessionEnds__provide_20power__amplify_20torque\"}]" .
 
@@ -740,7 +730,6 @@ expr:QuotedSuccessionEnds__provide_20power__s_pend0_pmultiplicity
 expr:QuotedSuccessionEnds__provide_20power__s_pend0_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power__s_pend0_pmultiplicity_om" ;
-    sysml:owner expr:QuotedSuccessionEnds__provide_20power__s_pend0 ;
     sysml:memberElement expr:QuotedSuccessionEnds__provide_20power__s_pend0_pmultiplicity ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__provide_20power__s_pend0_pmultiplicity ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__provide_20power__s_pend0_pmultiplicity ;
@@ -773,7 +762,6 @@ expr:QuotedSuccessionEnds__provide_20power__s_pend1
 expr:QuotedSuccessionEnds__provide_20power__s_pend1_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power__s_pend1_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__provide_20power__s ;
     sysml:memberElement expr:QuotedSuccessionEnds__provide_20power__s_pend1 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__provide_20power__s_pend1 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__provide_20power__s_pend1 ;
@@ -799,7 +787,6 @@ expr:QuotedSuccessionEnds__provide_20power__s_pend1_prs
     sysml:general <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
     sysml:target <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
     sysml:relatedElement expr:QuotedSuccessionEnds__provide_20power__s_pend1, <urn:sysmlv2:element:0cdc3cd3-b06c-5c32-beda-0cf4ba164a64> ;
-    sysml:owner expr:QuotedSuccessionEnds__provide_20power__s_pend1 ;
     sysml:owningRelatedElement expr:QuotedSuccessionEnds__provide_20power__s_pend1 ;
     json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__provide_20power__s_pend1\"},{\"@id\":\"0cdc3cd3-b06c-5c32-beda-0cf4ba164a64\"}]" .
 
@@ -814,7 +801,6 @@ expr:QuotedSuccessionEnds__provide_20power__s_pend1_pmultiplicity
 expr:QuotedSuccessionEnds__provide_20power__s_pend1_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "QuotedSuccessionEnds__provide_20power__s_pend1_pmultiplicity_om" ;
-    sysml:owner expr:QuotedSuccessionEnds__provide_20power__s_pend1 ;
     sysml:memberElement expr:QuotedSuccessionEnds__provide_20power__s_pend1_pmultiplicity ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__provide_20power__s_pend1_pmultiplicity ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__provide_20power__s_pend1_pmultiplicity ;
@@ -856,7 +842,6 @@ elmt:QuotedSuccessionEnds__drive
 elmt:QuotedSuccessionEnds__drive_om
     a sysml:OwningMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds ;
     sysml:memberElement elmt:QuotedSuccessionEnds__drive ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__drive ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__drive ;
@@ -890,7 +875,6 @@ elmt:QuotedSuccessionEnds__drive__enter_20vehicle
 elmt:QuotedSuccessionEnds__drive__enter_20vehicle_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive__enter_20vehicle_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__drive ;
     sysml:memberElement elmt:QuotedSuccessionEnds__drive__enter_20vehicle ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__drive__enter_20vehicle ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__drive__enter_20vehicle ;
@@ -926,6 +910,8 @@ elmt:QuotedSuccessionEnds__drive___401
     sysml:ownedFeatureMembership expr:QuotedSuccessionEnds__drive___401_pend0_om, expr:QuotedSuccessionEnds__drive___401_pend1_om ;
     sysml:ownedFeature expr:QuotedSuccessionEnds__drive___401_pend0, expr:QuotedSuccessionEnds__drive___401_pend1 ;
     sysml:ownedEndFeature expr:QuotedSuccessionEnds__drive___401_pend0, expr:QuotedSuccessionEnds__drive___401_pend1 ;
+    sysml:relatedFeature elmt:QuotedSuccessionEnds__drive__enter_20vehicle, elmt:QuotedSuccessionEnds__drive__start_20engine ;
+    sysml:relatedElement elmt:QuotedSuccessionEnds__drive__enter_20vehicle, elmt:QuotedSuccessionEnds__drive__start_20engine ;
     sysml:sourceFeature elmt:QuotedSuccessionEnds__drive__enter_20vehicle ;
     sysml:source elmt:QuotedSuccessionEnds__drive__enter_20vehicle ;
     sysml:targetFeature elmt:QuotedSuccessionEnds__drive__start_20engine ;
@@ -937,12 +923,13 @@ elmt:QuotedSuccessionEnds__drive___401
     json:ownedMember "[{\"@id\":\"QuotedSuccessionEnds__drive___401_pend0\"},{\"@id\":\"QuotedSuccessionEnds__drive___401_pend1\"}]" ;
     json:ownedFeatureMembership "[{\"@id\":\"QuotedSuccessionEnds__drive___401_pend0_om\"},{\"@id\":\"QuotedSuccessionEnds__drive___401_pend1_om\"}]" ;
     json:ownedFeature "[{\"@id\":\"QuotedSuccessionEnds__drive___401_pend0\"},{\"@id\":\"QuotedSuccessionEnds__drive___401_pend1\"}]" ;
-    json:ownedEndFeature "[{\"@id\":\"QuotedSuccessionEnds__drive___401_pend0\"},{\"@id\":\"QuotedSuccessionEnds__drive___401_pend1\"}]" .
+    json:ownedEndFeature "[{\"@id\":\"QuotedSuccessionEnds__drive___401_pend0\"},{\"@id\":\"QuotedSuccessionEnds__drive___401_pend1\"}]" ;
+    json:relatedFeature "[{\"@id\":\"QuotedSuccessionEnds__drive__enter_20vehicle\"},{\"@id\":\"QuotedSuccessionEnds__drive__start_20engine\"}]" ;
+    json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__drive__enter_20vehicle\"},{\"@id\":\"QuotedSuccessionEnds__drive__start_20engine\"}]" .
 
 elmt:QuotedSuccessionEnds__drive___401_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive___401_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__drive ;
     sysml:memberElement elmt:QuotedSuccessionEnds__drive___401 ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__drive___401 ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__drive___401 ;
@@ -968,7 +955,6 @@ expr:QuotedSuccessionEnds__drive___401_pend0
 expr:QuotedSuccessionEnds__drive___401_pend0_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive___401_pend0_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__drive___401 ;
     sysml:memberElement expr:QuotedSuccessionEnds__drive___401_pend0 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__drive___401_pend0 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__drive___401_pend0 ;
@@ -998,7 +984,6 @@ expr:QuotedSuccessionEnds__drive___401_pend1
 expr:QuotedSuccessionEnds__drive___401_pend1_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive___401_pend1_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__drive___401 ;
     sysml:memberElement expr:QuotedSuccessionEnds__drive___401_pend1 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__drive___401_pend1 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__drive___401_pend1 ;
@@ -1024,7 +1009,6 @@ expr:QuotedSuccessionEnds__drive___401_pend1_prs
     sysml:general elmt:QuotedSuccessionEnds__drive__start_20engine ;
     sysml:target elmt:QuotedSuccessionEnds__drive__start_20engine ;
     sysml:relatedElement expr:QuotedSuccessionEnds__drive___401_pend1, elmt:QuotedSuccessionEnds__drive__start_20engine ;
-    sysml:owner expr:QuotedSuccessionEnds__drive___401_pend1 ;
     sysml:owningRelatedElement expr:QuotedSuccessionEnds__drive___401_pend1 ;
     json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__drive___401_pend1\"},{\"@id\":\"QuotedSuccessionEnds__drive__start_20engine\"}]" .
 
@@ -1050,7 +1034,6 @@ elmt:QuotedSuccessionEnds__drive__start_20engine
 elmt:QuotedSuccessionEnds__drive__start_20engine_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive__start_20engine_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__drive ;
     sysml:memberElement elmt:QuotedSuccessionEnds__drive__start_20engine ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__drive__start_20engine ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__drive__start_20engine ;
@@ -1108,7 +1091,6 @@ elmt:QuotedSuccessionEnds__drive___403
 elmt:QuotedSuccessionEnds__drive___403_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive___403_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__drive ;
     sysml:memberElement elmt:QuotedSuccessionEnds__drive___403 ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__drive___403 ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__drive___403 ;
@@ -1143,7 +1125,6 @@ expr:QuotedSuccessionEnds__drive___403_pend0
 expr:QuotedSuccessionEnds__drive___403_pend0_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive___403_pend0_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__drive___403 ;
     sysml:memberElement expr:QuotedSuccessionEnds__drive___403_pend0 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__drive___403_pend0 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__drive___403_pend0 ;
@@ -1169,7 +1150,6 @@ expr:QuotedSuccessionEnds__drive___403_pend0_prs
     sysml:general elmt:QuotedSuccessionEnds__drive__start_20engine ;
     sysml:target elmt:QuotedSuccessionEnds__drive__start_20engine ;
     sysml:relatedElement expr:QuotedSuccessionEnds__drive___403_pend0, elmt:QuotedSuccessionEnds__drive__start_20engine ;
-    sysml:owner expr:QuotedSuccessionEnds__drive___403_pend0 ;
     sysml:owningRelatedElement expr:QuotedSuccessionEnds__drive___403_pend0 ;
     json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__drive___403_pend0\"},{\"@id\":\"QuotedSuccessionEnds__drive__start_20engine\"}]" .
 
@@ -1184,7 +1164,6 @@ expr:QuotedSuccessionEnds__drive___403_pend0_pmultiplicity
 expr:QuotedSuccessionEnds__drive___403_pend0_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive___403_pend0_pmultiplicity_om" ;
-    sysml:owner expr:QuotedSuccessionEnds__drive___403_pend0 ;
     sysml:memberElement expr:QuotedSuccessionEnds__drive___403_pend0_pmultiplicity ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__drive___403_pend0_pmultiplicity ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__drive___403_pend0_pmultiplicity ;
@@ -1217,7 +1196,6 @@ expr:QuotedSuccessionEnds__drive___403_pend1
 expr:QuotedSuccessionEnds__drive___403_pend1_om
     a sysml:EndFeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive___403_pend1_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__drive___403 ;
     sysml:memberElement expr:QuotedSuccessionEnds__drive___403_pend1 ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__drive___403_pend1 ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__drive___403_pend1 ;
@@ -1243,7 +1221,6 @@ expr:QuotedSuccessionEnds__drive___403_pend1_prs
     sysml:general elmt:QuotedSuccessionEnds__drive__drive_20vehicle ;
     sysml:target elmt:QuotedSuccessionEnds__drive__drive_20vehicle ;
     sysml:relatedElement expr:QuotedSuccessionEnds__drive___403_pend1, elmt:QuotedSuccessionEnds__drive__drive_20vehicle ;
-    sysml:owner expr:QuotedSuccessionEnds__drive___403_pend1 ;
     sysml:owningRelatedElement expr:QuotedSuccessionEnds__drive___403_pend1 ;
     json:relatedElement "[{\"@id\":\"QuotedSuccessionEnds__drive___403_pend1\"},{\"@id\":\"QuotedSuccessionEnds__drive__drive_20vehicle\"}]" .
 
@@ -1258,7 +1235,6 @@ expr:QuotedSuccessionEnds__drive___403_pend1_pmultiplicity
 expr:QuotedSuccessionEnds__drive___403_pend1_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive___403_pend1_pmultiplicity_om" ;
-    sysml:owner expr:QuotedSuccessionEnds__drive___403_pend1 ;
     sysml:memberElement expr:QuotedSuccessionEnds__drive___403_pend1_pmultiplicity ;
     sysml:ownedMemberElement expr:QuotedSuccessionEnds__drive___403_pend1_pmultiplicity ;
     sysml:ownedRelatedElement expr:QuotedSuccessionEnds__drive___403_pend1_pmultiplicity ;
@@ -1291,7 +1267,6 @@ elmt:QuotedSuccessionEnds__drive__drive_20vehicle
 elmt:QuotedSuccessionEnds__drive__drive_20vehicle_om
     a sysml:FeatureMembership ;
     sysml:elementId "QuotedSuccessionEnds__drive__drive_20vehicle_om" ;
-    sysml:owner elmt:QuotedSuccessionEnds__drive ;
     sysml:memberElement elmt:QuotedSuccessionEnds__drive__drive_20vehicle ;
     sysml:ownedMemberElement elmt:QuotedSuccessionEnds__drive__drive_20vehicle ;
     sysml:ownedRelatedElement elmt:QuotedSuccessionEnds__drive__drive_20vehicle ;
@@ -2496,6 +2471,13 @@ elmt:b9de2d54-eb04-56e5-b91d-132ed541134e
     a sysml:FeatureMembership ;
     sysml:elementId "6d120688-480e-5e00-9691-13e2fcd9303f" ;
     sysml:memberElement elmt:b9de2d54-eb04-56e5-b91d-132ed541134e ;
+    sysml:isLibraryElement "true"^^xsd:boolean .
+
+<urn:sysmlv2:element:6e44fcc3-4ac4-5e93-a695-61791fa23309>
+    a sysml:ActionDefinition ;
+    sysml:elementId "6e44fcc3-4ac4-5e93-a695-61791fa23309" ;
+    sysml:qualifiedName "Actions::Action" ;
+    sysml:declaredName "Action" ;
     sysml:isLibraryElement "true"^^xsd:boolean .
 
 <urn:sysmlv2:element:6e9340b6-9a3a-56f9-bbfb-c42bacd192b7>

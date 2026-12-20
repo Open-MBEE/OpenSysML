@@ -154,7 +154,7 @@ func lensData(lens *protocol.CodeLens) (codeLensData, bool) {
 
 // lspAny encodes a value as the opaque JSON a command argument or lens data is.
 func lspAny(v any) (protocol.LSPAny, error) {
-	raw, err := protocol.Marshal(v)
+	raw, err := lspMarshal(v)
 	if err != nil {
 		return nil, err
 	}

@@ -1,7 +1,7 @@
 {
   "source": {
-    "pilotTag": "2026-09.1",
-    "releaseCommit": "9546486f49f704d1df092e3f252f4fcfbce534dd",
+    "pilotTag": "2026-10",
+    "releaseCommit": "15e8a465123a86a928d0021febdcaddcd8294679",
     "text": "build/spec-docs/sysml.txt",
     "clause": "8.2.3"
   },

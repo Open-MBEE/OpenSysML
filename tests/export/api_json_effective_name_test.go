@@ -18,6 +18,7 @@ const apiJSONEffectiveNameModel = `package P {
 }`
 
 func TestAPIJSONQualifiedNamesUseNamingFeature(t *testing.T) {
+	t.Parallel()
 	standard, err := convert.Convert(
 		"unnamed-features.sysml",
 		[]byte(apiJSONEffectiveNameModel),

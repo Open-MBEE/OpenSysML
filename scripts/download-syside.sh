@@ -9,18 +9,22 @@
 # 2024-12 standard library, one release behind the pilot pin in
 # scripts/pilot-pin.sh. The harness records both facts in its report.
 #
-# Everything is pinned: the SysIDE tag, the standard library release SysIDE
-# itself declares, and the version the checkout reports. A pin that does not
+# Everything is pinned: the SysIDE tag and the commit it names, the standard
+# library release SysIDE itself declares and the commit of the branch it is
+# fetched from, and the version the checkout reports. A tag or a branch is a
+# mutable ref, so the commit is what each clone verifies. A pin that does not
 # match exits non-zero before anything is written to build/syside.
 set -euo pipefail
 
 SYSIDE_REPO="${SYSIDE_REPO:-https://github.com/sensmetry/sysml-2ls.git}"
 SYSIDE_TAG="${SYSIDE_TAG:-0.9.1}"
+SYSIDE_COMMIT="${SYSIDE_COMMIT:-a0b3ddbf783063dd7291aac0b51d4282decc789e}"
 # The SysML v2/KerML release SysIDE's bundled standard library is taken from,
 # and the fork it is fetched from, both as declared by SYSIDE_TAG itself.
 SYSIDE_SPEC="${SYSIDE_SPEC:-2024-12}"
 SYSIDE_STDLIB_REPO="${SYSIDE_STDLIB_REPO:-https://github.com/daumantas-kavolis-sensmetry/SysML-v2-Release.git}"
 SYSIDE_STDLIB_BRANCH="${SYSIDE_STDLIB_BRANCH:-release/$SYSIDE_SPEC}"
+SYSIDE_STDLIB_COMMIT="${SYSIDE_STDLIB_COMMIT:-95c7f8349bb8b00d3530129f8b44e52539abde54}"
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source="$repo_root/scripts/syside-validator/validate-syside.cjs"
@@ -72,12 +76,27 @@ fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-echo "Cloning $SYSIDE_REPO at $SYSIDE_TAG ..."
-if ! git clone --quiet --depth 1 --branch "$SYSIDE_TAG" "$SYSIDE_REPO" "$work/sysml-2ls" 2>"$work/clone.log"; then
+# verify_commit fails unless the clone in $1 of ref $3 of repository $2 is at the
+# pinned commit $4, whose variable is $5.
+verify_commit() {
+	local dir="$1" repo="$2" ref="$3" pinned="$4" variable="$5" head
+	head="$(git -C "$dir" rev-parse 'HEAD^{commit}')"
+	if [[ "$head" != "$pinned" ]]; then
+		echo "error: $repo at $ref resolves to $head, this script pins $pinned" >&2
+		echo "       the ref has moved: investigate what changed before re-pinning $variable," >&2
+		echo "       or override it together with the ref deliberately" >&2
+		return 1
+	fi
+	return 0
+}
+
+echo "Cloning $SYSIDE_REPO at $SYSIDE_TAG ($SYSIDE_COMMIT) ..."
+if ! git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$SYSIDE_TAG" "$SYSIDE_REPO" "$work/sysml-2ls" 2>"$work/clone.log"; then
 	sed 's/^/  /' "$work/clone.log" >&2
 	echo "error: cloning $SYSIDE_REPO at tag $SYSIDE_TAG failed" >&2
 	exit 1
 fi
+verify_commit "$work/sysml-2ls" "$SYSIDE_REPO" "tag $SYSIDE_TAG" "$SYSIDE_COMMIT" SYSIDE_COMMIT
 
 version="$(node -p "require('$work/sysml-2ls/package.json').version" 2>/dev/null || true)"
 if [[ "$version" != "$SYSIDE_TAG" ]]; then
@@ -103,13 +122,14 @@ if ! grep -Fq "SysML-v2-Release/${SYSIDE_STDLIB_BRANCH}/sysml.library/" "$stdlib
 	exit 1
 fi
 
-echo "Fetching the $SYSIDE_SPEC standard library from $SYSIDE_STDLIB_REPO ..."
+echo "Fetching the $SYSIDE_SPEC standard library from $SYSIDE_STDLIB_REPO ($SYSIDE_STDLIB_COMMIT) ..."
 if ! git clone --quiet --filter=blob:none --sparse --depth 1 \
 	--branch "$SYSIDE_STDLIB_BRANCH" "$SYSIDE_STDLIB_REPO" "$work/stdlib" 2>"$work/stdlib.log"; then
 	sed 's/^/  /' "$work/stdlib.log" >&2
 	echo "error: cloning $SYSIDE_STDLIB_REPO at $SYSIDE_STDLIB_BRANCH failed" >&2
 	exit 1
 fi
+verify_commit "$work/stdlib" "$SYSIDE_STDLIB_REPO" "branch $SYSIDE_STDLIB_BRANCH" "$SYSIDE_STDLIB_COMMIT" SYSIDE_STDLIB_COMMIT
 git -C "$work/stdlib" sparse-checkout set sysml.library
 if [[ ! -d "$work/stdlib/sysml.library" ]]; then
 	echo "error: sysml.library is missing from $SYSIDE_STDLIB_REPO at $SYSIDE_STDLIB_BRANCH" >&2
@@ -184,7 +204,9 @@ chmod +x "$launcher"
 
 cat >"$pin" <<EOF
 SYSIDE_VERSION=$SYSIDE_TAG
+SYSIDE_COMMIT=$SYSIDE_COMMIT
 SYSIDE_SPEC=$SYSIDE_SPEC
+SYSIDE_STDLIB_COMMIT=$SYSIDE_STDLIB_COMMIT
 EOF
 
 echo "Built $launcher (SysIDE $SYSIDE_TAG, $SYSIDE_SPEC standard library)"

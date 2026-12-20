@@ -3,6 +3,7 @@
 package convert
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/simresults"
@@ -43,17 +44,24 @@ const (
 )
 
 // Migrate reads a SysML v1 model in XMI and writes it in the to format. opts
-// carries the migration's augments: an MTIP export whose diagram records lay
-// out the views the migration writes.
-func Migrate(name string, data []byte, to Format, opts MigrateOptions) (*Migration, error) {
+// carries the migration's augments, such as an MTIP export whose diagram records
+// lay out the views the migration writes. A done ctx stops it between its
+// phases; it then fails with the context's own error, unwrapped.
+func Migrate(ctx context.Context, name string, data []byte, to Format, opts MigrateOptions) (*Migration, error) {
 	if !to.Writable() {
 		return nil, &NotWritableError{Format: to, Migrating: true}
 	}
-	result, err := migrate.MigrateOptions(name, data, opts)
+	result, err := migrate.MigrateContext(ctx, name, data, opts)
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
 	}
 	out, _, err := convert(name+sysmlExt, result.Notation, FormatSysML, to, false, Options{})
+	if gone := ctx.Err(); gone != nil {
+		return nil, gone
+	}
 	if err != nil {
 		return nil, fmt.Errorf("the migrated notation could not be written: %w", err)
 	}
@@ -62,7 +70,7 @@ func Migrate(name string, data []byte, to Format, opts MigrateOptions) (*Migrati
 
 // migrateTo writes a SysML v1 model in the to format, without augments.
 func migrateTo(name string, data []byte, to Format) ([]byte, error) {
-	m, err := Migrate(name, data, to, migrate.Options{})
+	m, err := Migrate(context.Background(), name, data, to, migrate.Options{})
 	if err != nil {
 		return nil, err
 	}

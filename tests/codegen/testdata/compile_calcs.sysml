@@ -192,16 +192,16 @@ package Compiled {
 		return : Integer = i;
 	}
 
-	// The post-condition resolves in the body's scope: it reads the body's
-	// `done`, not the outer one.
-	calc def UntilLocal {
+	// The post-condition is the loop's own, beside its body: it reads the outer
+	// `limit`, not the one the body declares.
+	calc def UntilOuter {
 		in n : Integer;
 		attribute i : Integer = 0;
-		attribute done : Boolean = false;
+		attribute limit : Integer = n;
 		loop {
 			assign i := i + 1;
-			attribute done : Boolean = i >= n;
-		} until done;
+			attribute limit : Integer = 0;
+		} until i >= limit;
 		return : Integer = i;
 	}
 
@@ -375,10 +375,16 @@ package Compiled {
 		calc def IncAt { in x : Integer[0..*]; in i : Integer; return : Integer[0..*] = includingAt(x, 9, i); }
 		calc def Sub3 { in x : Integer[0..*]; in i : Integer; in j : Integer; return : Integer[0..*] = subsequence(x, i, j); }
 		calc def ExAt { in x : Integer[0..*]; in i : Integer; in j : Integer; return : Integer[0..*] = excludingAt(x, i, j); }
+		calc def Sub2 { in x : Integer[0..*]; in i : Integer; return : Integer[0..*] = subsequence(x, i); }
+		calc def ExAt1 { in x : Integer[0..*]; in i : Integer; return : Integer[0..*] = (x->excludingAt(i), excludingAt((i, 9, 5), 1)); }
+		calc def NullElems { in a : Integer; return : Integer[0..*] nonunique = (a, null, 7, (), (null, null), (a, null), size((null, a, ())), size((null, ()))); }
+		calc def NullElemsReal { in a : Integer; return : Real[0..*] nonunique = (null, a, 2.5, ()); }
+		calc def NullElemsText { in a : String; return : String[0..*] nonunique = ((), a, null); }
+		calc def NullElemsSame { in a : Integer; attribute xs = (null, a); return : Boolean[0..*] nonunique = (xs == a, (a, null) == (null, a), (null, true)); }
 		calc def ForR { in x : Integer[0..*]; attribute s : Real = 0.0; for v in x { assign s := s + v; } return : Real = s; }
 		calc def Churn { in n : Integer; attribute i : Integer = 0; attribute total : Integer = 0; attribute keep : Integer[0..*] = (); while i < n { attribute s : Integer[0..*] = 1..100; assign total := total + size(s); assign keep := including(keep, i); assign i := i + 1; } return : Integer = total + size(keep); }
 		calc def ChurnFor { in n : Integer; attribute keep : Real[0..*] nonunique = (); for i in 1..n { attribute s : Real[0..*] = (1..100)->collect {in v : Integer; v / 2}; if i % 2 == 0 { assign keep := including(keep, s#(i % 100 + 1)); } } return : Real[0..*] nonunique = keep; }
-		calc def UntilSeq { in n : Integer; attribute i : Integer = 0; attribute keep : Integer[0..*] nonunique = (); loop { assign i := i + 1; attribute s : Integer[0..*] = including((), i * 10); assign keep := union(keep, (size(s) + 100, size(s) + 101, size(s) + 102)); } until s#(size(s)) >= n or size(including(s, i)) > 1 and i > 200; return : Integer[0..*] nonunique = keep; }
+		calc def UntilSeq { in n : Integer; attribute i : Integer = 0; attribute keep : Integer[0..*] nonunique = (); attribute s : Integer[0..*] = (); loop { assign i := i + 1; assign s := including((), i * 10); assign keep := union(keep, (size(s) + 100, size(s) + 101, size(s) + 102)); } until s#(size(s)) >= n or size(including(s, i)) > 1 and i > 200; return : Integer[0..*] nonunique = keep; }
 		calc def ChurnNest { in n : Integer; attribute keep : Integer[0..*] nonunique = (); attribute inner : Integer[0..*] = (); attribute i : Integer = 0; while i < n { assign inner := (); for v in 1..50 { assign inner := including(inner, v); } assign keep := including(keep, size(inner)); for w in keep { assign i := i + 0; } assign i := i + 1; } return : Integer = size(keep) + size(inner); }
 		calc def ForB { in n : Integer; attribute s : Integer = 0; for v in 1..n { for w in 1..v { assign s := s + w; } } return : Integer = s; }
 		calc def ForEmpty { in n : Integer; attribute s : Integer = 0; for '' in 1..n { assign s := s + ''; } return : Integer = s; }
@@ -432,7 +438,7 @@ package Compiled {
 		calc def PickApply { in b : Boolean; in a : Real; return : Real = Apply(Pick(b), a); }
 		calc def Chosen { in b : Boolean; in a : Real; return : Real = Apply(if b ? Sq else Half, a); }
 		calc def Stored { in b : Boolean; in a : Real; attribute g = if b ? sqU else halfU; return : Real = Apply(g, a) + Apply(g, 1.0); }
-		calc def Reassigned { in b : Boolean; in a : Real; attribute g = sqU; if b { assign g := halfU; } return : Real = Apply(g, a); }
+		calc def Reassigned { in b : Boolean; in a : Real; ref g = sqU; if b { assign g := halfU; } return : Real = Apply(g, a); }
 		calc def Eq { in b : Boolean; in c : Boolean; return : Boolean = Pick(b) == Pick(c); }
 		calc def Ident { in b : Boolean; in c : Boolean; return : Boolean = Pick(b) === Pick(c); }
 		calc def Neq { in b : Boolean; return : Boolean = Pick(b) != sqU; }
@@ -622,7 +628,7 @@ package Compiled {
 		attribute def Held { attribute n : Integer; attribute ns : Integer[0..*] nonunique; }
 		calc def InRecord { in n : Integer; attribute h : Held = new Held(n * n * n, (n, n * n)); attribute junk : Integer[0..*] nonunique = (); for i in 1..20 { assign junk := including(junk, n * i); } return : Integer = h.n + h.ns#(2) + size(junk); }
 		calc def ApplyI { in calc f { in m : Integer; return : Integer; } in a : Integer; return : Integer = f(a); }
-		calc def Captured { in n : Integer; attribute k : Integer = n * n; calc s { in m : Integer; return : Integer = m * k; } attribute g = s; attribute junk : Integer[0..*] nonunique = (); for i in 1..20 { assign junk := including(junk, k * i); } return : Integer = ApplyI(g, n) + size(junk); }
+		calc def Captured { in n : Integer; attribute k : Integer = n * n; calc s { in m : Integer; return : Integer = m * k; } ref g = s; attribute junk : Integer[0..*] nonunique = (); for i in 1..20 { assign junk := including(junk, k * i); } return : Integer = ApplyI(g, n) + size(junk); }
 		calc def Text { in n : Integer; return : String = "<" + IntegerFunctions::ToString(n * n) + ">"; }
 		calc def Digits { in n : Integer; return : Integer = StringFunctions::Length(IntegerFunctions::ToString(n ** 40)); }
 		calc def InReal { in n : Integer; attribute r : Real = n * n; return : Real = r - 1; }
@@ -776,7 +782,7 @@ package Compiled {
 		calc def Receiver { in a : Real; attribute s : Scaled = new Scaled(a); return : Real = s.scale(2.0); }
 		calc def ReceiverInner { in a : Real; attribute s : Scaled = new Scaled(a); return : Real = s.twice(2.0); }
 		calc def Passed { in a : Real; attribute s : Scaled = new Scaled(a); return : Real = Apply(s.scale, 3.0); }
-		calc def Stored { in a : Real; attribute s : Scaled = new Scaled(a); attribute f = s.scale; return : Real = Apply(f, 5.0) + Apply(f, 1.0); }
+		calc def Stored { in a : Real; attribute s : Scaled = new Scaled(a); ref f = s.scale; return : Real = Apply(f, 5.0) + Apply(f, 1.0); }
 		calc def Chosen { in b : Boolean; attribute s : Scaled = new Scaled(2.0); attribute t : Scaled = new Scaled(3.0); attribute f = if b ? s.scale else t.scale; return : Real = Apply(f, 1.5); }
 		calc def ClosureSame { in a : Real; attribute s : Scaled = new Scaled(a); attribute t : Scaled = s; return : Boolean = s.scale == t.scale; }
 		calc def ClosureOther { in a : Real; attribute s : Scaled = new Scaled(a); return : Boolean = s.scale == new Scaled(a).scale; }
@@ -851,6 +857,208 @@ package Compiled {
 		calc def UnsetResultNat { in a : Real; return : Natural = new Ranged().p; }
 		calc def Steps { in a : Real; attribute s : Scaled = new Scaled(a); attribute total : Real = 0.0; attribute i : Real = 0.0; while i < 50.0 { assign total := total + s.scale(1.0) + new Point(a, total).x; assign i := i + 1.0; } return : Real = total; }
 	}
+
+	// Collections: a definition specializing a library Collection holds its `elements` as that
+	// kind does. A Set's are a set: each member once, enumerated in one canonical order.
+	package Coll {
+		private import Collections::*;
+		private import SequenceFunctions::*;
+		private import ControlFunctions::*;
+		enum def Hue { enum red; enum green; enum blue; }
+		attribute def IntSet :> Set { :>> elements : Integer[0..*]; }
+		attribute def RealSet :> Set { :>> elements : Real[0..*]; }
+		attribute def TextSet :> Set { :>> elements : String[0..*]; }
+		attribute def FlagSet :> Set { :>> elements : Boolean[0..*]; }
+		attribute def HueSet :> Set { :>> elements : Hue[0..*]; }
+		attribute def Pair :> Set { :>> elements : Integer[0..2]; }
+		attribute def Tagged :> IntSet { attribute tag : Integer; }
+		attribute def Unique :> UniqueCollection { :>> elements : Integer[0..*]; }
+		attribute def Ordered :> OrderedSet { :>> elements : Integer[0..*]; }
+		attribute def IntBag :> Bag { :>> elements : Integer[0..*]; }
+		attribute def IntList :> List { :>> elements : Integer[0..*]; }
+		attribute def Holder { attribute kept : Integer[0..*] nonunique; }
+
+		calc def Members { in a : Integer; in b : Integer; return : Integer[0..*] = new IntSet(elements = (a, b, 5, a, 1)).elements; }
+		calc def Reals { in a : Real; in b : Integer; return : Real[0..*] = new RealSet(elements = (a, b, 2.5, 2, a)).elements; }
+		calc def Texts { in a : String; return : String[0..*] = new TextSet(elements = ("b", a, "B", "", a)).elements; }
+		calc def Flags { in a : Boolean; return : Boolean[0..*] = new FlagSet(elements = (true, a, true)).elements; }
+		calc def Hues { in a : Hue; return : Hue[0..*] = new HueSet(elements = (Hue::red, a, Hue::green, a)).elements; }
+		calc def Empty { in a : Integer; attribute s = new IntSet(); return : Boolean = CollectionFunctions::isEmpty(s) and s == new IntSet() and s.elements == null and CollectionFunctions::size(s) == a; }
+		calc def Nulls { in a : Integer; return : Boolean[0..*] nonunique = (new IntSet() == new IntSet(elements = null), CollectionFunctions::isEmpty(new IntList(elements = null)), new Holder(kept = null).kept == null, a == size(new IntBag(elements = (null, null)).elements)); }
+		calc def Single { in a : Integer; return : Integer = new IntSet(elements = (a, a)).elements + 1; }
+		calc def Bounded { in a : Integer; in b : Integer; return : Integer[0..*] = new Pair(elements = (a, b, a)).elements; }
+		calc def Equal { in a : Integer; in b : Integer; return : Boolean[0..*] nonunique = (
+			new IntSet(elements = (a, b)) == new IntSet(elements = (b, a, a)),
+			new IntSet(elements = (a, b)).elements == new IntSet(elements = (b, a)).elements,
+			new IntSet(elements = (a, b)).elements == (a, b),
+			new IntSet(elements = (a, b)).elements === new IntSet(elements = (b, a)).elements,
+			new IntSet(elements = (a, b)) === new IntSet(elements = (a, b)),
+			new IntSet(elements = (a, b)) != new IntSet(elements = (a, b, 7)),
+			new IntSet(elements = (a, b)) == new Ordered(elements = (b, a)),
+			new IntList(elements = (a, b)) == new IntList(elements = (b, a)),
+			new RealSet(elements = (a, 2.5)) == new RealSet(elements = (2.5, a + 0.0)));
+		}
+		calc def Membership { in a : Integer; in b : Integer; attribute s = new IntSet(elements = (a, 5, 1)); return : Boolean[0..*] nonunique = (
+			CollectionFunctions::contains(s, b), CollectionFunctions::containsAll(s, (b, 1)), s.elements->includes(b), CollectionFunctions::notEmpty(s));
+		}
+		calc def Sizes { in a : Integer; attribute s = new IntSet(elements = (a, a, 5, 1)); return : Integer[0..*] nonunique = (CollectionFunctions::size(s), size(s.elements), size(s)); }
+		calc def Indexed { in a : Integer; in i : Integer; return : Integer = new IntSet(elements = (a, 9, 5, a, 1)).elements#(i); }
+		calc def Operations { in a : Integer; attribute s = new IntSet(elements = (a, a, 5, 1)); return : Integer[0..*] nonunique = (
+			s.elements->including(5), s.elements->excluding(5), s.elements->union((9, a)), s.elements->select { in x; x > 1 },
+			s.elements->collect { in x; x - x }, s.elements->reduce { in x; in y; x * 10 + y }, (s.elements, s.elements));
+		}
+		calc def Rebuilt { in a : Integer; attribute s = new IntSet(elements = (a, 5, 1)); return : Integer[0..*] = new IntSet(elements = s.elements->including(0)->including(a)).elements; }
+		calc def Iterated { in a : Integer; attribute s = new IntSet(elements = (a, 7, 5, a, 1)); attribute total : Integer = 0; for x in s.elements { assign total := total * 10 + x; } return : Integer = total; }
+		calc def LocalKeeps { in a : Integer; attribute s = new IntSet(elements = (a, 5, 1)); attribute xs : Integer[0..*] = s.elements; return : Integer = xs + 1; }
+		calc def Listed { in xs : Integer[0..*] nonunique; return : Boolean = xs == (1, 2, 5); }
+		calc def ParameterHoldsSequence { in a : Integer; return : Boolean = Listed(new IntSet(elements = (a, 5, 1)).elements); }
+		calc def FieldHoldsSequence { in a : Integer; return : Integer = new Holder(kept = new IntSet(elements = (a, 5, 1)).elements).kept + 1; }
+		calc def Chosen { in a : Integer; return : Integer = (if a > 0 ? new IntSet(elements = (a, 5)).elements else (3, 1)) + 1; }
+		calc def SizeOf { in s : IntSet; return : Integer = CollectionFunctions::size(s); }
+		calc def Passed { in a : Integer; return : Integer = SizeOf(new IntSet(elements = (a, a, 2, 1))); }
+		calc def Subtyped { in a : Integer; attribute s = new Tagged(elements = (a, 5, a, 1), tag = a); return : Integer[0..*] nonunique = (s.elements, s.tag); }
+		calc def Kinds { in a : Integer; in b : Integer; return : Integer[0..*] nonunique = (
+			new Ordered(elements = (a, 9, b, 1)).elements, new IntBag(elements = (a, a, b, 1)).elements, new IntList(elements = (a, a, b, 1)).elements);
+		}
+		calc def UniqueKind { in a : Integer; return : Integer[0..*] = new Unique(elements = (a, 7, 7, 1)).elements; }
+		calc def OrderedRepeats { in a : Integer; in b : Integer; return : Integer[0..*] = new Ordered(elements = (a, b, 1)).elements; }
+		attribute def Headed :> List { :>> elements : Integer[0..*]; calc head { in k : Integer; return : Integer = elements#(1) + k; } }
+		attribute def Wider :> Headed { attribute low : Integer; attribute high : Integer; }
+		calc def ApplyTo { in calc f { in v : Integer; return : Integer; } in a : Integer; return : Integer = f(a); }
+		calc def InheritedCalc { in a : Integer; attribute b : Headed = new Headed(elements = (5, 6)); attribute w : Wider = new Wider(elements = (7, 8), low = 1, high = 2);
+			return : Integer[0..*] nonunique = (b.head(a), w.head(a), ApplyTo(b.head, a), ApplyTo(w.head, a), ApplyTo(if a > 2 ? b.head else w.head, a));
+		}
+		calc def InheritedCalcSubtypeFirst { in a : Integer; attribute b : Headed = new Headed(elements = (5, 6)); attribute w : Wider = new Wider(elements = (7, 8), low = 1, high = 2);
+			return : Integer[0..*] nonunique = (ApplyTo(w.head, a), ApplyTo(b.head, a));
+		}
+		calc def InheritedCalcSame { in a : Integer; attribute b : Headed = new Headed(elements = (a, 6)); attribute w : Wider = new Wider(elements = (a, 6), low = 1, high = 2);
+			return : Boolean[0..*] nonunique = (b.head == w.head, b.head == b.head, w.head === w.head);
+		}
+		calc def SetIdentity { in a : Integer; attribute s = new IntSet(elements = (3, a, 1)); attribute t = new IntSet(elements = (1, 3, a));
+			attribute r = new RealSet(elements = (1.0, 3.0, a)); attribute one = new IntSet(elements = (a, a)); attribute xs : Integer[0..*] = (1, a, 3);
+			return : Boolean[0..*] nonunique = (s.elements === t.elements, s.elements === xs, xs === s.elements, s.elements !== xs,
+				s.elements === r.elements, one.elements === a, a === one.elements, one.elements === (a, a)->excluding(0), s.elements == xs);
+		}
+		calc def ListIndexed { in a : Integer; in i : Integer; attribute l : IntList = new IntList(elements = (a, a, 6));
+			return : Integer[0..*] nonunique = (l#(i), new Ordered(elements = (9, a))#(i), new Holder2(list = l).list#(i) + 1);
+		}
+		attribute def Holder2 { attribute list : IntList; }
+		calc def ListIndexedEmpty { in i : Integer; attribute l : IntList = new IntList(elements = null); return : Integer = l#(i); }
+		calc def BagIndexed { in a : Integer; in i : Integer; attribute g : IntBag = new IntBag(elements = (a, 6)); attribute x = g#(i); return : Integer = x.elements#(2); }
+		calc def UninitializedKeeps { in a : Integer; attribute s = new IntSet(elements = (3, a, 1)); attribute held : Integer[0..*]; assign held := s.elements;
+			attribute also = s.elements; attribute xs : Integer[0..*] = (1, a, 3);
+			return : Boolean[0..*] nonunique = (held === xs, held === also, held == xs);
+		}
+		calc def UninitializedBranches { in a : Integer; attribute s = new IntSet(elements = (3, 2, 1)); attribute held : Integer[0..*];
+			if a > 1 { assign held := s.elements; } else { assign held := (1, 2, 3); }
+			attribute xs : Integer[0..*] = (1, 2, 3); return : Boolean = held === xs;
+		}
+		calc def NullMembers { in a : Integer; attribute s = new IntSet(elements = (null, a, 9)); return : Integer[0..*] nonunique = (s.elements, s.elements->excludingAt(1), new Holder(kept = (a, null)).kept); }
+		calc def Looped { in n : Integer; attribute total : Integer = 0; attribute i : Integer = 0; while i < n { assign total := total + CollectionFunctions::size(new IntSet(elements = (i, i % 3, 7, i))); assign i := i + 1; } return : Integer = total; }
+	}
+
+	// Quantities: a magnitude in the unit its expression fixes, and vectors and
+	// tensors of them, computed and printed as the interpreter does.
+	package Qty {
+		private import ScalarValues::*;
+		private import ISQ::*;
+		private import SI::*;
+		private import MeasurementReferences::*;
+		private import Quantities::*;
+		private import TensorCalculations::*;
+
+		attribute <kPa> kilopascal : PressureUnit { :>> unitConversion : ConversionByPrefix { :>> prefix = SIPrefixes::kilo; :>> referenceUnit = Pa; } }
+		attribute stressRef : TensorMeasurementReference { :>> dimensions = (2, 2); :>> mRefs = (Pa, Pa, Pa, Pa); }
+		attribute boundRef : TensorMeasurementReference { :>> dimensions = (2, 2); :>> mRefs = (Pa, Pa, Pa, Pa); :>> isBound = true; }
+		attribute mixedRef : TensorMeasurementReference { :>> dimensions = (2, 2); :>> mRefs = (Pa, kPa, Pa, kPa); }
+		attribute vecRef : TensorMeasurementReference { :>> dimensions = (2); :>> mRefs = (Pa, kPa); }
+		attribute lineRef : TensorMeasurementReference { :>> dimensions = (3); :>> mRefs = (m, m, m); }
+		attribute cubeRef : TensorMeasurementReference { :>> dimensions = (2, 2, 2); :>> mRefs = (m, m, m, m, m, m, m, m); }
+
+		// A quantity is its magnitude in the unit its expression fixes.
+		calc def Literal { in x : Integer; return r : LengthValue = x [m]; }
+		calc def RealMagnitude { in x : Real; return r = x [km] + 1 [m]; }
+		calc def SumConverts { in x : Integer; return r = x [m] + 2 [km]; }
+		calc def SumOfReals { in x : Real; return r = x [m] + 1 [km]; }
+		calc def Difference { in x : Integer; return r = x [m] - 3 [m]; }
+		calc def Negated { in x : Integer; return r = -(x [m]); }
+		calc def Scaled { in x : Integer; return r = 3 * (x [m]); }
+		calc def ScaledByReal { in x : Real; return r = x [m] * 2.5; }
+		calc def Product { in x : Integer; return r = x [m] * 2 [m]; }
+		calc def ProductComposes { in x : Integer; return r = x [N] * 2 [m]; }
+		calc def Ratio { in x : Real; return r = x [m] / 2 [m]; }
+		calc def RatioConverts { in x : Real; return r = x [km] / 2 [m]; }
+		calc def Speed { in x : Real; return r : SpeedValue = x [km] / 2 [h]; }
+		calc def Squared { in x : Integer; return r = (x [m]) ** 2; }
+		calc def Root { in x : Integer; return r = (x [m]) ** 0.5; }
+		calc def Kinds { in x : Integer; attribute a : LengthValue = x [km]; attribute b : MassValue = 2 [kg]; return r = a * b; }
+		calc def Chosen { in x : Integer; attribute a = if x > 2 ? x [km] else 2 [km]; return r = a; }
+		calc def Listed { in x : Integer; attribute a = (x [km], 2 [km]); return r = a; }
+		calc def Square { in v : LengthValue; return r = v * v; }
+		calc def Passed { in x : Integer; return r = Square(x [km]); }
+		calc def SquareToo :> Square;
+		calc def PassedDerived { in x : Integer; return r = SquareToo(x [km]); }
+		calc def PointValue { in x : Real; return r = x ['°C'] + 1 [K]; }
+
+		// Comparisons read the right operand in the left one's unit.
+		calc def Equal { in x : Integer; return r = x [km] == 1000 * x [m]; }
+		calc def EqualToReal { in x : Integer; return r = x [km] == 4000.0 [m]; }
+		calc def Unequal { in x : Integer; return r = x [mm] != x [km]; }
+		calc def Less { in x : Integer; return r = x [km] < 4001 [m]; }
+		calc def AtLeast { in x : Integer; return r = x [m] >= 3 [km]; }
+		calc def RealAtMost { in x : Real; return r = x [km] <= 4000 [m]; }
+		calc def IsNull { in x : Integer; return r = x [m] == 0; }
+
+		// Units that do not agree fail as the interpreter's evaluation does.
+		calc def SumOfUnlike { in x : Integer; return r = x [m] + 1 [s]; }
+		calc def SumWithNumber { in x : Integer; return r = x [m] + 1; }
+		calc def OrderedWithNumber { in x : Integer; return r = x [m] > 3; }
+
+		// A tensor is the row-major magnitudes of its components, each in its own unit.
+		calc def Tensor { in x : Integer; return r = TensorCalculations::'['((x, 2.0, 3.0, 4.0), stressRef); }
+		calc def TensorOfReals { in x : Real; return r : TensorQuantityValue = TensorCalculations::'['((x, x, x, x, x, x, x, x), cubeRef); }
+		calc def TensorMixed { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = s; }
+		calc def Vector { in x : Integer; return r = TensorCalculations::'['((x, 2.0), vecRef); }
+		calc def VectorUniform { in x : Integer; return r = TensorCalculations::'['((x, 2, 3), lineRef); }
+		calc def Component { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = s#(1, 2); }
+		calc def CubeComponent { in x : Real; attribute s = TensorCalculations::'['((1, 2, 3, 4, 5, 6, x, 8), cubeRef); return r = s#(2, 2, 1); }
+		calc def VectorComponent { in x : Real; attribute s = TensorCalculations::'['((x, 2), vecRef); return r = s#(1) + 1 [kPa]; }
+		calc def Magnitudes { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = s.num; }
+		calc def Shape { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s.order + s.flattenedSize; }
+		calc def Dimensions { in x : Integer; attribute s = TensorCalculations::'['((1, 2, 3, 4, 5, 6, x, 8), cubeRef); return r : Integer[*] nonunique = s.dimensions; }
+		calc def Bound { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), boundRef); return r = s.isBound; }
+		calc def TensorSum { in x : Real; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = s + TensorCalculations::'['((x, 2, 3, 4), stressRef); }
+		calc def TensorDifference { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s - TensorCalculations::'['((1, 1, 1, 1), stressRef); }
+		calc def TensorScaled { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = x * s; }
+		calc def TensorTimesReal { in x : Real; attribute s : TensorQuantityValue = TensorCalculations::'['((1, 2, 3, 4), stressRef); return r = s * x; }
+		calc def TensorTimesQuantity { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), mixedRef); return r = x [m] * s; }
+		calc def TensorEqual { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((1000 * x, 2000, 3, 4), stressRef); return r = s == TensorCalculations::'['((1000 * x, 2, 3, 4), mixedRef); }
+		calc def TensorUnequal { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s != TensorCalculations::'['((4, 2, 3, 4), stressRef); }
+		calc def TensorAgainstVector { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s == TensorCalculations::'['((x, 2), vecRef); }
+		calc def VectorSum { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v + v; }
+		calc def VectorDifference { in x : Real; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v - TensorCalculations::'['((1, 1), vecRef); }
+		calc def VectorNegated { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = -v; }
+		calc def VectorScaled { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v * (x [m]); }
+		calc def VectorOverQuantity { in x : Real; attribute v = TensorCalculations::'['((x, 2.0), vecRef); return r = v / (2.0 [m]); }
+		calc def VectorTimesQuantity { in x : Real; attribute v = TensorCalculations::'['((x, 3.0), vecRef); return r = v * (0.5 [m]); }
+		calc def ExactOverQuantity { in x : Real; attribute v = TensorCalculations::'['((x, 0.1), vecRef); return r = v / (2.0 [m]); }
+		calc def ExactOverZero { in x : Integer; attribute v = TensorCalculations::'['((0.1, x), vecRef); return r = v#(1) / (x [Pa]); }
+		calc def ExactComponent { in x : Integer; attribute v = TensorCalculations::'['((0.1, x), vecRef); return r = v#(1) * 3; }
+		calc def IntegerComponent { in x : Integer; attribute v = TensorCalculations::'['((0.1, x), vecRef); return r = v#(2) * 3; }
+		calc def SumBeyond { in x : Integer; return r = x [m] + 2 [km]; }
+		calc def VectorShape { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r : Integer[*] nonunique = (v.dimensions, v.order, v.flattenedSize); }
+		calc def VectorMagnitudes { in x : Integer; attribute v = TensorCalculations::'['((x, 9), vecRef); return r = v.num; }
+		calc def IsZero { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 0, 0, x), stressRef); return r = isZeroTensorQuantity(s); }
+		calc def IsUnit { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 0, 0, x), stressRef); return r = isUnitTensorQuantity(s); }
+
+		// A shape or an index that does not fit fails as the interpreter's evaluation does.
+		calc def TooManyElements { in x : Integer; return r = TensorCalculations::'['((x, 2.0, 3), vecRef); }
+		calc def IndexBeyond { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s#(3, 1); }
+		calc def ShapesDiffer { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s - TensorCalculations::'['((x, 2), vecRef); }
+		calc def VectorsOfUnlikeUnits { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v + TensorCalculations::'['((x, 2, 3), lineRef); }
+		calc def VectorIndexes { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v#(1, 1); }
+		calc def TensorPlusScalar { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s + 1 [m]; }
+	}
 }
 
 // Calculations outside the subset, each refused for the reason its name states.
@@ -863,15 +1071,61 @@ package Refused {
 	private import MeasurementReferences::*;
 	private import SI::*;
 
-	// Sets and tensors have no native layout: a calc taking, holding or building one is refused.
+	// A collection compiles as a definition that types its `elements`; the library's own, one over
+	// records it would enumerate by object number, a Map and an Array are refused, as is a tensor.
+	attribute def AnySet :> Set;
+	attribute def IntSet :> Set { :>> elements : Integer[0..*]; }
+	attribute def PointSet :> Set { :>> elements : Point[0..*]; }
+	attribute def PointList :> OrderedSet { :>> elements : Point[0..*]; }
+	attribute def IntMap :> Map;
+	attribute def Grid :> Array { :>> elements : Integer[0..*]; }
+	attribute def Mixed :> Set, Point { :>> elements : Integer[0..*]; }
+	calc def SetUntyped { in n : Integer; return : Integer = CollectionFunctions::size(new AnySet()); }
+	calc def SetOfRecords { in n : Integer; return : Integer = CollectionFunctions::size(new PointSet()); }
+	calc def UniqueRecords { in n : Integer; return : Integer = CollectionFunctions::size(new PointList()); }
+	calc def MapKind { in n : Integer; return : Integer = CollectionFunctions::size(new IntMap()); }
+	calc def ArrayKind { in n : Integer; return : Integer = CollectionFunctions::size(new Grid()); }
+	calc def SetAndRecord { in n : Integer; return : Integer = CollectionFunctions::size(new Mixed()); }
+	calc def SetArgument { in s : IntSet; return : Integer = CollectionFunctions::size(s); }
+	calc def SetResult { in n : Integer; return : IntSet = new IntSet(elements = (n, n)); }
+	calc def CollectionIndex { in n : Integer; return : Integer = CollectionFunctions::'#'(new IntSet(elements = (n, 1)), 1); }
 	calc def SetParam { in s : Set; return : Integer = CollectionFunctions::size(s); }
 	calc def SetElements { in s : Set; return : Integer[0..*] = s.elements; }
 	calc def SetLocal { in n : Integer; attribute s : Set { :>> elements = (n, n); } return : Integer = CollectionFunctions::size(s); }
 	attribute pool : Integer[2];
 	calc def SubsetLocal { in xs : Integer[0..*]; attribute ys :> pool = xs; return : Integer = size(ys); }
-	calc def TensorParam { in t : TensorQuantityValue; return : Real = t.num#(1, 1, 1); }
-	attribute cubeRef : TensorMeasurementReference { :>> dimensions = (2, 2, 2); :>> mRefs = (m, m, m, m, m, m, m, m); }
-	calc def TensorBuilt { in x : Real; return : TensorQuantityValue = TensorCalculations::'['((x, x, x, x, x, x, x, x), cubeRef); }
+
+	// Quantities the compiler holds no layout for: one whose unit only an argument
+	// could state, an exact Rational magnitude, and what the library leaves open.
+	package Qty {
+		private import ScalarValues::*;
+		private import ISQ::*;
+		private import SI::*;
+		private import MeasurementReferences::*;
+		private import Quantities::*;
+		private import TensorCalculations::*;
+		attribute stressRef : TensorMeasurementReference { :>> dimensions = (2, 2); :>> mRefs = (Pa, Pa, Pa, Pa); }
+		attribute vecRef : TensorMeasurementReference { :>> dimensions = (2); :>> mRefs = (Pa, Pa); }
+		calc def QuantityParam { in v : LengthValue; return r = v * v; }
+		calc def ExactQuotient { in x : Integer; return r = x [km] / 2 [h]; }
+		calc def ExactSum { in x : Integer; return r = x [km] + 500 [m]; }
+		calc def ExactHeld { in x : Integer; attribute q = 0.1 [m]; return r = q * x; }
+		calc def ExactRatio { in x : Integer; return r = x [m] / 3 [m]; }
+		calc def QuantityPower { in x : Integer; return r = (2 [m]) ** x; }
+		calc def QuantityOrder { in x : Integer; return r = x [m] < x; }
+		calc def QuantityList { in x : Integer; attribute q : LengthValue[*] = (x [m], 2 [m]); return r = q; }
+		calc def TensorProduct { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s * s; }
+		calc def TensorQuotient { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s / 2; }
+		calc def TensorNegated { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = -s; }
+		calc def TensorIndex { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = s#(x, 1); }
+		calc def TensorComputedBound { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = (s + s).isBound; }
+		calc def TensorElements { in xs : Real[4]; return r = TensorCalculations::'['(xs, stressRef); }
+		calc def TensorParam { in t : TensorQuantityValue; return : Real = t.num#(1, 1); }
+		calc def TensorSequence { in x : Integer; attribute s : TensorQuantityValue = TensorCalculations::'['((x, 2, 3, 4), stressRef); return r = SequenceFunctions::size((s, s)); }
+		calc def TensorExactNumbers { in x : Integer; attribute v = TensorCalculations::'['((0.1, x), vecRef); return r = v.num#(1) * 3; }
+		calc def VectorInner { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v * v; }
+		calc def VectorOverNumber { in x : Integer; attribute v = TensorCalculations::'['((x, 2), vecRef); return r = v / x; }
+	}
 
 	// A metaobject reflects a model element, which a native program has no representation of.
 	attribute reflected : Integer = 1;

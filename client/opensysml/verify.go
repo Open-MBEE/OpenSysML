@@ -312,10 +312,11 @@ func (c *client) VerifyConstraint(
 	symbolID string,
 	opts ...VerifyOption,
 ) (*Verification, error) {
-	hash, err := c.call(model)
+	hash, done, err := c.call(model)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	options, err := c.verifyOptions(ctx, opts)
 	if err != nil {
 		return nil, err
@@ -349,10 +350,11 @@ func (c *client) VerifyRequirement(
 	symbolID string,
 	opts ...VerifyOption,
 ) (*Verification, error) {
-	hash, err := c.call(model)
+	hash, done, err := c.call(model)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	options, err := c.verifyOptions(ctx, opts)
 	if err != nil {
 		return nil, err
@@ -388,10 +390,11 @@ func (c *client) VerifyRequirement(
 func (c *client) VerifySatisfaction(
 	ctx context.Context, model *Model, symbolID string, opts ...VerifyOption,
 ) (*Satisfaction, error) {
-	hash, err := c.call(model)
+	hash, done, err := c.call(model)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	options, err := c.verifyOptions(ctx, opts)
 	if err != nil {
 		return nil, err
@@ -444,10 +447,11 @@ func (c *client) VerifySatisfaction(
 func (c *client) ValidateInstance(
 	ctx context.Context, model *Model, symbolID string, opts ...VerifyOption,
 ) (*Validation, error) {
-	hash, err := c.call(model)
+	hash, done, err := c.call(model)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	options, err := c.verifyOptions(ctx, opts)
 	if err != nil {
 		return nil, err
@@ -511,8 +515,15 @@ func (c *client) EvaluateCalc(
 type CalcOption func(*calcOptions)
 
 type calcOptions struct {
-	arguments []Value
-	engine    string
+	arguments  []Value
+	engine     string
+	unitSystem string
+}
+
+// CalcUnitSystem reports what the calculation computes in one unit system, as
+// WithUnitSystem does for Evaluate. Needs CapabilityUnitSystem.
+func CalcUnitSystem(system string) CalcOption {
+	return func(o *calcOptions) { o.unitSystem = system }
 }
 
 // CalcArguments bind the calculation's inputs in declaration order, after any
@@ -550,17 +561,21 @@ func (c *client) calculate(
 	symbolID string,
 	options calcOptions,
 ) (*Calculation, error) {
-	hash, err := c.call(model)
+	hash, done, err := c.call(model)
 	if err != nil {
 		return nil, err
 	}
+	defer done()
 	if err := c.requireValueCapabilities(ctx, options.arguments...); err != nil {
 		return nil, err
 	}
 	if err := c.requireEngine(ctx, options.engine); err != nil {
 		return nil, err
 	}
-	req := &pb.EvaluateCalcRequest{ModelHash: hash, SymbolId: symbolID, Engine: engineField(options.engine)}
+	if err := c.requireUnitSystem(ctx, options.unitSystem); err != nil {
+		return nil, err
+	}
+	req := &pb.EvaluateCalcRequest{ModelHash: hash, SymbolId: symbolID, Engine: engineField(options.engine), UnitSystem: options.unitSystem}
 	for _, argument := range options.arguments {
 		sent, err := valueToProto(argument)
 		if err != nil {

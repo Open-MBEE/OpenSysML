@@ -293,11 +293,10 @@ func (e *ActionExecutor) offeredMessage(t Token, pending []Message) bool {
 // messageAccept returns the accept the token sits at when it is one a message,
 // not a trigger, answers.
 func (e *ActionExecutor) messageAccept(t Token) (lower.Accept, bool) {
-	usage, ok := t.Node().(*ast.Usage)
-	if !ok || t.body != nil {
+	if _, ok := t.Node().(*ast.Usage); !ok || t.body != nil {
 		return lower.Accept{}, false
 	}
-	accept, isAccept := e.graphOf(t.frame).Accepts[usage]
+	accept, isAccept := e.graphOf(t.frame).AcceptOf(t.Location.ID)
 	return accept, isAccept && accept.Trigger == nil
 }
 
@@ -528,7 +527,7 @@ func (e *ActionExecutor) branchFutures(frame *actionFrame, successors []lower.Ac
 	futures.at()
 	fps := make([]lower.Footprint, len(holding))
 	for i, pos := range holding {
-		fps[i] = futures.reach(graph, successors[pos].Target)
+		fps[i] = futures.reach(graph, successors[pos].TargetID)
 	}
 	return fps
 }

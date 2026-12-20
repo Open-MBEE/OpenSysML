@@ -540,3 +540,45 @@ func TestUnterminatedLiteralIsReportedOnceAtItsOpeningQuote(t *testing.T) {
 		}
 	}
 }
+
+// `terminate` after the specializations that follow a multiplicity still closes
+// the declaration (SysML.xtext TerminateNode): one usage, no statement member.
+func TestTerminateMarkerFollowsTrailingSpecialization(t *testing.T) {
+	for _, decl := range []string{
+		"action n[1] : T terminate;",
+		"action n[1] :> base terminate;",
+		"action n : T[1] :> base terminate;",
+		"action n[1] ordered : T terminate;",
+		"action n[1] : T terminate base;",
+		"action n[1] : T terminate base { doc /* d */ }",
+	} {
+		src := "package P { action def T; action def A { action base; " + decl + " } }"
+		p := New(source.New("t.sysml", []byte(src)))
+		f := p.ParseFile()
+		if len(p.Diagnostics) != 0 {
+			t.Errorf("ParseFile(%q) diagnostics = %v, want none", src, p.Diagnostics)
+			continue
+		}
+		n := findUsageNamed(f, "n")
+		if n == nil || !n.IsTerminate || n.IsActionNode || len(n.Relationships) == 0 {
+			t.Errorf("ParseFile(%q) = %s, want one terminate usage keeping its specializations", src, ast.Dump(n))
+			continue
+		}
+		if wantTarget := strings.Contains(decl, "terminate base"); (n.Terminates != nil) != wantTarget {
+			t.Errorf("ParseFile(%q) terminated occurrence = %v, want stated: %v", src, n.Terminates, wantTarget)
+		}
+		for _, m := range n.Members {
+			if _, ok := m.(*ast.TerminateStatement); ok {
+				t.Errorf("ParseFile(%q) left a terminate statement member in %s", src, ast.Dump(n))
+			}
+		}
+	}
+
+	// On any other kind the marker is reported once, wherever it stands.
+	src := "package P { part def T; part p[1] : T terminate; }"
+	p := New(source.New("t.sysml", []byte(src)))
+	p.ParseFile()
+	if len(p.Diagnostics) != 1 || !strings.Contains(p.Diagnostics[0].Message, "is no terminate action usage") {
+		t.Errorf("ParseFile(%q) diagnostics = %v, want the marker on a part usage reported once", src, p.Diagnostics)
+	}
+}

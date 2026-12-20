@@ -41,6 +41,7 @@ func hoverProse(t *testing.T, res *protocol.Hover) string {
 }
 
 func TestHoverShowsTheHoveredElementsOwnedDocumentation(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -66,6 +67,7 @@ func TestHoverShowsTheHoveredElementsOwnedDocumentation(t *testing.T) {
 // A `comment` or `rep` body belongs to its annotation and is neither the next
 // member's documentation nor the owner's; a named `comment about X` is no different.
 func TestHoverDoesNotShowCommentOrRepBodies(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -87,6 +89,7 @@ func TestHoverDoesNotShowCommentOrRepBodies(t *testing.T) {
 
 // The notes written directly above a declaration follow its owned documentation.
 func TestHoverShowsNotesAfterOwnedDocumentation(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -103,6 +106,7 @@ func TestHoverShowsNotesAfterOwnedDocumentation(t *testing.T) {
 // A bare `/* */` above a declaration is a Comment owned by, and about, the
 // enclosing namespace: it is not what documents the declaration after it.
 func TestHoverOmitsTheBareCommentAboveADeclaration(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)
@@ -123,6 +127,7 @@ func TestHoverOmitsTheBareCommentAboveADeclaration(t *testing.T) {
 
 // Without Markdown the owned documentation is plain prose, the notes as written.
 func TestHoverPlainTextShowsOwnedDocumentationThenNotes(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	name := uri.File("/tmp/plain.sysml").FsPath()
@@ -138,6 +143,7 @@ func TestHoverPlainTextShowsOwnedDocumentationThenNotes(t *testing.T) {
 // A standard-library element's hover, in its bundled document and from a reference,
 // shows its own doc: `Anything` is the top-level type, not what Base's doc says.
 func TestHoverShowsAStandardLibraryElementsOwnDocumentation(t *testing.T) {
+	t.Parallel()
 	ws := model.NewWorkspace()
 	s := NewServer(ws)
 	initMarkdownHover(t, s)

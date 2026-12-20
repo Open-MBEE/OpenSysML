@@ -184,9 +184,29 @@ func (t *Table) Symbols() []*symbols.Symbol { return t.order }
 // Build computes the identity side table of every named symbol under the
 // given roots, in root order.
 func Build(model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scope) *Table {
+	return BuildOver(SharedLibraryCatalog(res.Index()), model, res, roots...)
+}
+
+// BuildOver is Build reading the library catalog from catalog, which the tables of one
+// analysis share (SharedLibraryCatalog) rather than each deriving their own.
+func BuildOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scope) *Table {
 	b := newBuilder(model, res)
+	b.catalog = catalog
+	return b.table(roots)
+}
+
+// BuildDeclared is Build without the ids a bundled library fixes: each Info holds the element's
+// annotations and project scope, which is all a reader of what the text declares takes.
+func BuildDeclared(model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scope) *Table {
+	b := newBuilder(model, res)
+	b.declaredOnly = true
+	return b.table(roots)
+}
+
+func (b *builder) table(roots []*symbols.Scope) *Table {
+	model := b.model
 	t := &Table{infos: make(map[*symbols.Symbol]*Info)}
-	syms := collectSymbols(roots)
+	syms := symbols.CollectSymbols(roots...)
 	// `about` annotations may target elements outside the roots — bundled
 	// library ones included — and those targets still carry the identity
 	// their annotations declare. A ProjectRef binds the target's whole
@@ -194,7 +214,7 @@ func Build(model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scop
 	for _, sym := range model.AboutAnnotatedSymbols() {
 		syms = append(syms, sym)
 		if hasProjectRefSite(model, sym) {
-			syms = append(syms, collectSymbols([]*symbols.Scope{sym.Scope})...)
+			syms = append(syms, symbols.CollectSymbols(sym.Scope)...)
 		}
 	}
 	for _, sym := range syms {
@@ -214,9 +234,34 @@ func Build(model *semantics.Model, res *resolve.Resolver, roots ...*symbols.Scop
 // Of computes the identity of one symbol without building a whole table; ok
 // is false for a symbol that has no qualified name to derive an id from.
 func Of(model *semantics.Model, res *resolve.Resolver, sym *symbols.Symbol) (*Info, bool) {
+	return OfOver(SharedLibraryCatalog(res.Index()), model, res, sym)
+}
+
+// OfOver is Of reading the library catalog from catalog, which the reads of one analysis
+// share (SharedLibraryCatalog): an index still writable derives a catalog on every call otherwise.
+func OfOver(catalog func() *Catalog, model *semantics.Model, res *resolve.Resolver, sym *symbols.Symbol) (*Info, bool) {
 	b := newBuilder(model, res)
+	b.catalog = catalog
 	info := b.infoOf(sym)
 	return info, info != nil
+}
+
+// DerivedElementID is the element id the conversion derives from a qualified
+// name, the form an unnamed declaration takes from its positional identity.
+func DerivedElementID(qualifiedName string) string {
+	return rdf.EncodeElementID(qualifiedName)
+}
+
+// SatisfySubjectID is the element id the conversion mints for the subject parameter a `by`
+// clause declares, under the id of its satisfy usage.
+func SatisfySubjectID(satisfy string) string {
+	return rdf.SubjectParameterID(satisfy)
+}
+
+// ConnectorEndID is the element id the conversion mints for the end at index of a
+// connector's head, under the id of the connector.
+func ConnectorEndID(connector string, index int) string {
+	return rdf.ConnectorEndID(connector, index)
 }
 
 // Root is the outermost declaration enclosing sym, sym itself at a root; a
@@ -242,7 +287,9 @@ type builder struct {
 	// norm decides which library symbols the norm fixes an id for.
 	norm *qualifier
 	// catalog places an unnamed library member under its catalogued owner; built on first need.
-	catalog *Catalog
+	catalog func() *Catalog
+	// declaredOnly leaves out the ids a bundled library fixes (BuildDeclared).
+	declaredOnly bool
 }
 
 func newBuilder(model *semantics.Model, res *resolve.Resolver) *builder {
@@ -255,6 +302,7 @@ func newBuilder(model *semantics.Model, res *resolve.Resolver) *builder {
 		positions:     make(map[*symbols.Scope]*memberPositions),
 		identitySites: make(map[*symbols.Symbol]map[ast.Node]bool),
 		norm:          newQualifier(res.Index(), model),
+		catalog:       SharedLibraryCatalog(res.Index()),
 	}
 }
 
@@ -269,7 +317,9 @@ func (b *builder) infoOf(sym *symbols.Symbol) *Info {
 		return nil
 	}
 	info := &Info{Symbol: sym, FQN: fqn, EffectiveID: rdf.EncodeElementID(derived)}
-	if lang, ok := b.norm.language(sym); ok {
+	if b.declaredOnly {
+		// The fixed ids are left out.
+	} else if lang, ok := b.norm.language(sym); ok {
 		info.Source, info.Language = fixedSource(lang), lang
 		info.EffectiveID = ElementID(lang, fqn)
 	} else if member, lang, ok := b.anonymousMember(sym); ok {
@@ -327,10 +377,7 @@ func (b *builder) anonymousMember(sym *symbols.Symbol) (AnonymousMember, Languag
 	if !ok {
 		return AnonymousMember{}, 0, false
 	}
-	if b.catalog == nil {
-		b.catalog = LibraryCatalogWithOpenSysML(b.idx)
-	}
-	member, ok := AnonymousMemberOf(b.model, b.catalog, sym)
+	member, ok := AnonymousMemberOf(b.model, b.catalog(), sym)
 	return member, lang, ok
 }
 
@@ -402,37 +449,6 @@ func siteString(site semantics.AnnotationSite, feature string) (string, bool) {
 	return "", false
 }
 
-// collectSymbols visits every symbol of the scope subtrees exactly once, in
-// declaration order.
-func collectSymbols(roots []*symbols.Scope) []*symbols.Symbol {
-	seenSyms := make(map[*symbols.Symbol]bool)
-	seenScopes := make(map[*symbols.Scope]bool)
-	var out []*symbols.Symbol
-	var walk func(*symbols.Scope)
-	walk = func(scope *symbols.Scope) {
-		if scope == nil || seenScopes[scope] {
-			return
-		}
-		seenScopes[scope] = true
-		scope.ForEachMember(func(sym *symbols.Symbol) bool {
-			if sym == nil || seenSyms[sym] {
-				return true
-			}
-			seenSyms[sym] = true
-			out = append(out, sym)
-			walk(sym.Scope)
-			return true
-		})
-		for _, child := range scope.Children() {
-			walk(child)
-		}
-	}
-	for _, root := range roots {
-		walk(root)
-	}
-	return out
-}
-
 // qualifiedName is the symbol's qualified name as the model derives it (a metadata body feature's under
 // the usage owning it), and derived the same name in the identity segments the derived id encodes.
 func (b *builder) qualifiedName(sym *symbols.Symbol) (fqn, derived string, ok bool) {
@@ -446,6 +462,12 @@ func (b *builder) qualifiedName(sym *symbols.Symbol) (fqn, derived string, ok bo
 	}
 	fqn = b.idx.GetFQN(sym)
 	if !sym.Named() {
+		// A branch or loop body has no owner of its own: its unnamed member is under the node's.
+		if owner := enclosingSymbol(sym); fqn == "" && owner != nil {
+			if ownerFQN, _, ok := b.qualifiedName(owner); ok {
+				fqn = ownerFQN + "::"
+			}
+		}
 		return fqn, fqn, fqn != ""
 	}
 	return fqn, QualifiedSegments(symbols.NameChain(sym)), true
@@ -543,7 +565,11 @@ func newMemberPositions(scope *symbols.Scope) *memberPositions {
 	case *ast.Definition:
 		positions.members, positions.prefixes = n.Members, n.Prefixes
 	case *ast.Usage:
-		positions.members, positions.prefixes = n.Members, n.Prefixes
+		positions.members, positions.prefixes = ast.UsageBodyMembers(n), n.Prefixes
+	case *ast.SendStatement:
+		positions.members = n.Members
+	case *ast.AssignmentActionNode:
+		positions.members = n.Members
 	}
 	return positions
 }

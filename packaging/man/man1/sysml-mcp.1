@@ -51,8 +51,8 @@ Show this help and exit
 .BI \-http " string"
 Serve over Streamable HTTP at the path /mcp of this address instead of
 stdin/stdout, as host:port or a port alone, which binds loopback; every client
-shares the one workspace, runtime cache and set of REPL sessions. An address
-other machines reach is served only with a credential: a bearer token
+shares the workspace, runtime cache and REPL sessions of its principal. An
+address other machines reach is served only with a credential: a bearer token
 (\-token\-file, \-token or OPENSYSML_MCP_TOKEN), API keys (\-api\-keys) or
 both
 .TP
@@ -199,10 +199,11 @@ With \-http the server is started once and serves every client that connects
 to its address over the Streamable HTTP transport, at the path /mcp, until it
 is told to stop with SIGINT or SIGTERM; stopping closes the sessions and waits
 up to \-shutdown\-timeout (30 seconds) for the connections to drain. The
-clients share one workspace and one runtime cache; REPL sessions belong to the
-principal that opened them (see Scopes), so a session_* name opened by one
-client is the session every other client of the same principal sees under that
-name, and no other principal does.
+clients of one principal share one workspace and one runtime cache, which no
+other principal reads; REPL sessions belong to the principal that opened them
+(see Scopes), so a session_* name opened by one client is the session every
+other client of the same principal sees under that name, and no other
+principal does.
 .PP
 .RS 2
 .nf
@@ -301,8 +302,7 @@ With \-http the server also answers two open endpoints on the same address,
 outside the origin check and the token, for the probes a deployment makes: GET
 /health answers 200 as soon as the address is bound, naming the service and
 its version, and says the process is alive; GET /ready answers 503 while the
-workspace is being indexed and the runtime's standard library prepared, 200
-once a client's first call would be answered in full, and 503 again while a
+server is being built, 200 once it serves the protocol, and 503 again while a
 stopping server drains. A protocol request arriving before the server is ready
 is answered 503 with Retry\-After rather than served partially. A request body
 over \-max\-body\-bytes is refused with 413.
@@ -321,7 +321,7 @@ consulted only when neither token flag is given.
 .nf
 # Ask whether the process is alive
 curl \-s http://localhost:8765/health
-# 200 once the server is ready for its first call
+# 200 once the server serves the protocol
 curl \-s \-o /dev/null \-w '%{http_code}' http://localhost:8765/ready
 # Configure the transport from the environment
 OPENSYSML_MCP_HTTP=0.0.0.0:8765 \e
@@ -376,8 +376,13 @@ or sysml flag it stands for.
 .TP
 .B apply_model_edit
 lsp, sysml:write: Edit a model by operations on its elements (setValue,
-rename, addMember, delete, move, ...) and answer the text edits; write them
-with apply.
+rename, addMember, delete, move, extractDefinition, inlineDefinition, ...) and
+answer the text edits; write them with apply (sysml \-extract\-definition,
+sysml \-inline\-definition).
+.TP
+.B check_text
+lsp, sysml:read: Check proposed text for a document against the workspace in
+one call; nothing is written or left open.
 .TP
 .B close_document
 lsp, sysml:write: Release a document held open by open_document; the server
@@ -385,7 +390,8 @@ reads the file on disk again.
 .TP
 .B code_actions
 lsp, sysml:read: List the quick fixes and refactorings available for a range
-of a document, each with its edits.
+of a document, and the fix\-all of the document, each with its edits (sysml
+\-fix).
 .TP
 .B completion
 lsp, sysml:read: Propose completions at a position: keywords, names in scope
@@ -413,8 +419,9 @@ type, value and documentation.
 lsp, sysml:write: Import a draw.io file render_view wrote with form drawio and
 a user edited: moves, routes, styles, the page, note text and picture sources
 as DiagramLayout annotations in the view's body, a retyped name as a rename;
-the rest is reported; a dry run until apply (sysml \-import\-diagram, sysml
-\-view, sysml \-dry\-run).
+the rest is reported, or with structure drawn shapes and lines are declared
+and deleted cells' elements deleted; a dry run until apply (sysml
+\-import\-diagram, sysml \-import\-structure, sysml \-view, sysml \-dry\-run).
 .TP
 .B inlay_hints
 lsp, sysml:read: List the inferred types and values an editor would show
@@ -430,7 +437,7 @@ at a position.
 .TP
 .B rename
 lsp, sysml:write: Rename the element at a position everywhere in the
-workspace; write the files with apply.
+workspace; write the files with apply (sysml \-rename).
 .TP
 .B render_document
 lsp, sysml:read: Render a document definition of the workspace to Markdown,
@@ -488,7 +495,7 @@ summary (sysml \-explain).
 .TP
 .B evaluate
 runtime, sysml:read: Evaluate an expression against a parsed model (rpc
-Evaluate, sysml \-eval).
+Evaluate, sysml \-eval, sysml \-unit\-system).
 .TP
 .B evaluate_calc
 runtime, sysml:read: Evaluate a calculation definition or usage (rpc
@@ -507,11 +514,20 @@ report the trace (rpc ExecuteState, sysml \-state).
 runtime, sysml:read: Export the lowered action and state graphs of a model
 (rpc ExportGraphs, sysml \-graphs).
 .TP
+.B get_instance
+runtime, sysml:execute: Fetch an instantiated object by id or path, with the
+objects reachable from it (rpc GetInstance).
+.TP
 .B import_data
 runtime, sysml:read: Set the feature values a CSV, TSV, JSON or JSON Lines
 file assigns, one row per element (rpc ImportData, sysml \-import, sysml
 \-import\-as, sysml \-import\-map, sysml \-import\-format, sysml
 \-import\-dry\-run).
+.TP
+.B import_model_diagram
+runtime, sysml:read: Import a draw.io file render_model_view wrote with form
+drawio and a user edited into a model given by modelHash, paths or sources;
+structure lets the file author the model (rpc ImportDiagram).
 .TP
 .B instantiate
 runtime, sysml:execute: Instantiate a definition or usage and report the
@@ -552,9 +568,9 @@ sysml \-record\-into).
 runtime, sysml:read: Render a view as its nodes, edges and compartments, and
 in a written form when one is named (rpc RenderView, sysml \-render, sysml
 \-render\-ports, sysml \-render\-show, sysml \-render\-depth, sysml
-\-render\-compartments, sysml \-render\-form, sysml \-render\-palette, sysml
-\-render\-style, sysml \-render\-lines, sysml \-render\-direction, sysml
-\-render\-link, sysml \-render\-unplaced).
+\-render\-compartments, sysml \-render\-roles, sysml \-render\-form, sysml
+\-render\-palette, sysml \-render\-style, sysml \-render\-lines, sysml
+\-render\-direction, sysml \-render\-link, sysml \-render\-unplaced).
 .TP
 .B check_behavior
 runtime, sysml:execute: Search every schedule of an action or state machine
@@ -589,6 +605,19 @@ element of a model (rpc SelfCheck, sysml \-self\-check, sysml
 .B server_info
 runtime, sysml:read: Report the service version and the capabilities it serves
 (rpc GetServerInfo).
+.TP
+.B reference_releases
+runtime, sysml:read: Name the SysML v2 / KerML release the reference tools
+answer about (sysml \-reference\-releases).
+.TP
+.B reference_lookup
+runtime, sysml:read: Look up a metamodel class, property or enumeration, or a
+standard library declaration, in a release, with its source (sysml
+\-reference\-lookup, sysml \-reference\-release, sysml \-reference\-form).
+.TP
+.B reference_search
+runtime, sysml:read: Search a release's metamodel and standard library
+declarations by name (sysml \-reference\-search, sysml \-reference\-limit).
 .TP
 .B symbol
 runtime, sysml:read: Describe one element of a parsed model (rpc GetSymbol).
@@ -749,7 +778,7 @@ the project's own well\-known library directory (.sysand/lib).
 .TP
 .B OPENSYSML_MAX_STEPS
 Expression evaluations one run may spend before it is reported as a runaway.
-Default 10000000.
+Default 650000.
 .TP
 .B OPENSYSML_MAX_ACTION_STEPS
 Token\-flow steps one action run may perform. Default 1000000.
@@ -777,6 +806,12 @@ Bits the magnitude of one Integer a run computes may take; Integers are
 otherwise unbounded, and a result past it, such as a large power, is refused
 before it is computed. At least 64, so every machine\-word Integer fits;
 default 1048576.
+.TP
+.B OPENSYSML_REFERENCE_REMOTE
+Set to 1 or true to let the reference_lookup and reference_search tools answer
+about a SysML v2 / KerML release other than the bundled one, downloading it by
+its tag from the pilot implementation repository on GitHub and caching it
+under the user cache directory. Unset, the tools use no network.
 .PP
 Each variable above also answers to its legacy SYSML_\-prefixed name
 (SYSML_MAX_STEPS for OPENSYSML_MAX_STEPS, and so on), which remains accepted.

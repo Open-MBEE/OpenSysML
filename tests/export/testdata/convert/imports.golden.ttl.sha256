@@ -1,4 +1,4 @@
-sha256 bedf6356006df709bdbcadf286046e64c7637038c913a1e8845a78a6d7b7b30d bytes 1531715 lines 34313
+sha256 5687ff27fffc518a66b3862ee9092686fc3a1d9e8b3eb4369639f052a873ef57 bytes 1531549 lines 34308
 @prefix elmt: <urn:sysmlv2:element:> .
 @prefix json: <urn:sysmlv2:annotation:json:> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
@@ -38,4 +38,4 @@ elmt:Importer___400
     sysml:elementId "Importer___400" ;
     sysx:memberIndex "0"^^xsd:integer ;
     sysml:owningNamespace elmt:Importer ;
-    sysml:owner elmt:Importer ;
+    sysml:owningRelatedElement elmt:Importer ;

@@ -665,6 +665,9 @@ func (e *Encoder) encodeFields(node ast.Node) {
 		e.base(&n.NodeBase)
 		e.node(n.Target)
 		e.node(n.Value)
+		e.nodes(n.Members)
+		e.w.Bool(n.HasBody)
+		e.prefixes(n.Prefixes)
 	case *ast.AssumeMember:
 		e.base(&n.NodeBase)
 		e.prefixes(n.Prefixes)
@@ -835,9 +838,11 @@ func (e *Encoder) encodeFields(node ast.Node) {
 		e.node(n.Condition)
 		e.node(n.Then)
 		e.node(n.Else)
+		e.prefixes(n.Prefixes)
 	case *ast.IfBranchNode:
 		e.base(&n.NodeBase)
 		e.w.Int(int64(n.Kind))
+		e.w.Bool(n.IsElseIf)
 		e.nodes(n.Body)
 	case *ast.Import:
 		e.base(&n.NodeBase)
@@ -847,6 +852,7 @@ func (e *Encoder) encodeFields(node ast.Node) {
 		e.node(n.Imported)
 		e.w.Bool(n.IsRecursive)
 		e.node(n.FilterExpr)
+		e.nodes(n.Filters)
 		e.nodes(n.Body)
 		e.w.Bool(n.HasBody)
 		e.w.Bool(n.IsExpose)
@@ -1015,6 +1021,7 @@ func (e *Encoder) encodeFields(node ast.Node) {
 		e.node(n.Receiver)
 		e.nodes(n.Members)
 		e.w.Bool(n.HasBody)
+		e.prefixes(n.Prefixes)
 	case *ast.SequenceExpr:
 		e.base(&n.NodeBase)
 		e.nodes(n.Elements)
@@ -1062,6 +1069,7 @@ func (e *Encoder) encodeFields(node ast.Node) {
 	case *ast.TerminateStatement:
 		e.base(&n.NodeBase)
 		e.node(n.Target)
+		e.prefixes(n.Prefixes)
 	case *ast.TextualRepresentation:
 		e.base(&n.NodeBase)
 		e.ident(n.Ident)
@@ -1146,10 +1154,12 @@ func (e *Encoder) encodeFields(node ast.Node) {
 		e.w.Int(int64(n.Kind))
 		e.node(n.Condition)
 		e.nodes(n.Body)
+		e.span(n.Block)
 		e.node(n.Until)
 		e.ident(n.Variable)
 		e.rels(n.VariableRelationships)
 		e.node(n.Collection)
+		e.prefixes(n.Prefixes)
 	}
 }
 
@@ -1182,6 +1192,9 @@ func (d *Decoder) decodeFields(node ast.Node) {
 		d.base(&n.NodeBase)
 		n.Target = d.node()
 		n.Value = d.node()
+		n.Members = d.nodes()
+		n.HasBody = d.r.Bool()
+		n.Prefixes = d.prefixes()
 	case *ast.AssumeMember:
 		d.base(&n.NodeBase)
 		n.Prefixes = d.prefixes()
@@ -1352,9 +1365,11 @@ func (d *Decoder) decodeFields(node ast.Node) {
 		n.Condition = d.node()
 		n.Then = typed[*ast.IfBranchNode](d)
 		n.Else = typed[*ast.IfBranchNode](d)
+		n.Prefixes = d.prefixes()
 	case *ast.IfBranchNode:
 		d.base(&n.NodeBase)
 		n.Kind = ast.IfBranchKind(d.r.Int())
+		n.IsElseIf = d.r.Bool()
 		n.Body = d.nodes()
 	case *ast.Import:
 		d.base(&n.NodeBase)
@@ -1364,6 +1379,7 @@ func (d *Decoder) decodeFields(node ast.Node) {
 		n.Imported = typed[*ast.QualifiedName](d)
 		n.IsRecursive = d.r.Bool()
 		n.FilterExpr = d.node()
+		n.Filters = d.nodes()
 		n.Body = d.nodes()
 		n.HasBody = d.r.Bool()
 		n.IsExpose = d.r.Bool()
@@ -1532,6 +1548,7 @@ func (d *Decoder) decodeFields(node ast.Node) {
 		n.Receiver = d.node()
 		n.Members = d.nodes()
 		n.HasBody = d.r.Bool()
+		n.Prefixes = d.prefixes()
 	case *ast.SequenceExpr:
 		d.base(&n.NodeBase)
 		n.Elements = d.nodes()
@@ -1579,6 +1596,7 @@ func (d *Decoder) decodeFields(node ast.Node) {
 	case *ast.TerminateStatement:
 		d.base(&n.NodeBase)
 		n.Target = d.node()
+		n.Prefixes = d.prefixes()
 	case *ast.TextualRepresentation:
 		d.base(&n.NodeBase)
 		n.Ident = d.ident()
@@ -1663,9 +1681,11 @@ func (d *Decoder) decodeFields(node ast.Node) {
 		n.Kind = ast.LoopKind(d.r.Int())
 		n.Condition = d.node()
 		n.Body = d.nodes()
+		n.Block = d.span()
 		n.Until = d.node()
 		n.Variable = d.ident()
 		n.VariableRelationships = d.rels()
 		n.Collection = d.node()
+		n.Prefixes = d.prefixes()
 	}
 }

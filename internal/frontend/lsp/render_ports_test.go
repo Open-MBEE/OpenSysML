@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -17,6 +19,7 @@ import (
 // alone, or full, every port typed — the displays listed under the capability;
 // a name that is neither is refused with the two there are.
 func TestRenderTakesAPortDisplay(t *testing.T) {
+	t.Parallel()
 	const ported = `package Demo {
     port def Signal;
     part def Sender { port out1 : Signal; }

@@ -4,39 +4,57 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 
+	extensionslibrary "github.com/Open-MBEE/OpenSysML-Extensions-Library"
+
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/project"
 )
 
-const (
-	extensionsUsage   = "pkg:git/github.com/Open-MBEE/OpenSysML-Extensions-Library@1.0.0"
-	extensionsInstall = "open-mbee-opensysml-extensions-library_1.0.0"
-)
-
+// The consumer asks for the version the required module's own manifest states.
 var (
-	vendoredUnits     = filepath.Join("..", "..", "internal", "workspace", "libs", "stdlib", "OpenSysML Libraries")
-	vendoredManifests = filepath.Join("..", "..", "internal", "workspace", "libs", "extensions-project")
+	extensionsVersion = extensionsManifestVersion()
+	extensionsUsage   = "pkg:git/github.com/Open-MBEE/OpenSysML-Extensions-Library@" + extensionsVersion
+	extensionsInstall = "open-mbee-opensysml-extensions-library_" + extensionsVersion
 )
 
-// extensionsProject is the Extensions Library as its tagged tree holds it: the vendored units
-// under libraries/ with the pinned manifests and LICENSE; name, when given, replaces the project's.
+func extensionsManifestVersion() string {
+	content, err := fs.ReadFile(extensionslibrary.FS(), project.ProjectFile)
+	if err != nil {
+		panic(err)
+	}
+	var manifest struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(content, &manifest); err != nil {
+		panic(err)
+	}
+	if manifest.Version == "" {
+		panic("the Extensions Library manifest states no version")
+	}
+	return manifest.Version
+}
+
+// extensionsProject is the Extensions Library as its tagged tree holds it, read from the required
+// module: the units under libraries/ with the manifests and LICENSE; name, when given, replaces the project's.
 func extensionsProject(t *testing.T, name string) map[string][]byte {
 	t.Helper()
+	module := extensionslibrary.FS()
 	files := map[string][]byte{}
 	for _, manifest := range []string{project.ProjectFile, project.MetaFile, "LICENSE"} {
-		content, err := os.ReadFile(filepath.Join(vendoredManifests, manifest))
+		content, err := fs.ReadFile(module, manifest)
 		if err != nil {
 			t.Fatal(err)
 		}
 		files[manifest] = content
 	}
-	entries, err := os.ReadDir(vendoredUnits)
+	entries, err := fs.ReadDir(module, "libraries")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +62,7 @@ func extensionsProject(t *testing.T, name string) map[string][]byte {
 		if !project.IsModelFile(e.Name()) {
 			continue
 		}
-		content, err := os.ReadFile(filepath.Join(vendoredUnits, e.Name()))
+		content, err := fs.ReadFile(module, "libraries/"+e.Name())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -145,13 +163,13 @@ func loadedFromInstall(t *testing.T, report repl.LoadReport, install string, uni
 	}
 }
 
-// The install answering the repository IRI's usage loads its eighteen packages, linked by publisher
+// The install answering the repository IRI's usage loads its twenty-two packages, linked by publisher
 // and name (elimination or ambiguity would warn), as a directory and as the archive of the same tree.
 func TestExtensionsLibraryInstallIsLinkedByNameAndLoadsItsPackages(t *testing.T) {
 	tree := extensionsProject(t, "")
 	units := unitsOf(tree)
-	if len(units) != 18 {
-		t.Fatalf("the vendored copy holds %d units, want the 18 extension libraries", len(units))
+	if len(units) != 22 {
+		t.Fatalf("the module holds %d units, want the 22 extension libraries", len(units))
 	}
 	for _, form := range []struct {
 		name    string
@@ -171,8 +189,8 @@ func TestExtensionsLibraryInstallIsLinkedByNameAndLoadsItsPackages(t *testing.T)
 			if report.Errors || len(report.Found) != 0 {
 				t.Fatalf("found:\n%s", strings.Join(report.Found, "\n"))
 			}
-			if !containsSubstring(report.Loaded, "loaded 19 files:") {
-				t.Errorf("loaded %q, want Consumer and the 18 units", report.Loaded)
+			if !containsSubstring(report.Loaded, "loaded 23 files:") {
+				t.Errorf("loaded %q, want Consumer and the 22 units", report.Loaded)
 			}
 			loadedFromInstall(t, report, install, units)
 			out, err := run(t, sysmlBinary(t), "-warnings-as-errors", "-validate", proj)
@@ -217,7 +235,7 @@ func TestExtensionsLibraryUnderAnotherNameIsLinkedByEliminationWithAWarning(t *t
 		t.Fatal(err)
 	}
 	loadedFromInstall(t, report, extensionsInstall, unitsOf(tree))
-	want := filepath.Join(proj, project.ProjectFile) + ": usage " + extensionsUsage + " names no installed project by publisher and name; linked by elimination to open-mbee/opensysml-extension-libraries 1.0.0 (" + filepath.Join(proj, "lib", extensionsInstall) + "), the one unclaimed installed project that satisfies it; end the resource with the project's publisher and name (…/open-mbee/opensysml-extension-libraries) to name it"
+	want := filepath.Join(proj, project.ProjectFile) + ": usage " + extensionsUsage + " names no installed project by publisher and name; linked by elimination to open-mbee/opensysml-extension-libraries " + extensionsVersion + " (" + filepath.Join(proj, "lib", extensionsInstall) + "), the one unclaimed installed project that satisfies it; end the resource with the project's publisher and name (…/open-mbee/opensysml-extension-libraries) to name it"
 	if !containsSubstring(report.Found, want) {
 		t.Errorf("found %q, want %q", report.Found, want)
 	}

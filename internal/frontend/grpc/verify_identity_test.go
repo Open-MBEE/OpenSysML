@@ -34,6 +34,7 @@ const anonymousAssertionSource = `package TeamCases {
 // so an element with no name reports none rather than a qualified name with
 // empty segments.
 func TestAnonymousVerdictsCarryNoElementID(t *testing.T) {
+	t.Parallel()
 	srv := mustNewService(t, 10)
 	hash := mustVerifyModel(t, srv, anonymousAssertionSource, "verify-anonymous")
 

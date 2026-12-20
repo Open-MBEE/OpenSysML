@@ -90,6 +90,7 @@ func signatureHelpAt(t *testing.T, s *Server, u uri.URI, anchor string) *protoco
 }
 
 func TestSignatureHelpListsParametersWithTypesAndActiveOne(t *testing.T) {
+	t.Parallel()
 	s, u := openEditorFactsModel(t)
 	help := signatureHelpAt(t, s, u, "fell = Fall(2")
 	if help == nil || len(help.Signatures) != 1 {
@@ -117,6 +118,7 @@ func TestSignatureHelpListsParametersWithTypesAndActiveOne(t *testing.T) {
 }
 
 func TestSignatureHelpNamedArgumentSelectsItsParameter(t *testing.T) {
+	t.Parallel()
 	s, u := openEditorFactsModel(t)
 	if help := signatureHelpAt(t, s, u, "named = Fall(g = 9.81, h = 2"); help == nil || nullableUint32(help.ActiveParameter) != 0 {
 		t.Errorf("active parameter in `h = 20.0` = %+v, want h (0)", help)
@@ -127,6 +129,7 @@ func TestSignatureHelpNamedArgumentSelectsItsParameter(t *testing.T) {
 }
 
 func TestSignatureHelpCoversAPerformedAction(t *testing.T) {
+	t.Parallel()
 	s, u := openEditorFactsModel(t)
 	help := signatureHelpAt(t, s, u, "go = Move(10.0, 2")
 	if help == nil || len(help.Signatures) != 1 {
@@ -141,6 +144,7 @@ func TestSignatureHelpCoversAPerformedAction(t *testing.T) {
 }
 
 func TestSignatureHelpOutsideAnArgumentListIsEmpty(t *testing.T) {
+	t.Parallel()
 	s, u := openEditorFactsModel(t)
 	for _, anchor := range []string{"fell = Fa", "fell = Fall(20.0, 9.81)", "attribute twice = base"} {
 		if help := signatureHelpAt(t, s, u, anchor); help != nil {
@@ -150,6 +154,7 @@ func TestSignatureHelpOutsideAnArgumentListIsEmpty(t *testing.T) {
 }
 
 func TestInlayHintsInferTypesAndModelLevelValues(t *testing.T) {
+	t.Parallel()
 	s, u := openEditorFactsModel(t)
 	lines := strings.Count(editorFactsModel, "\n")
 	hints, err := s.InlayHint(context.Background(), &protocol.InlayHintParams{
@@ -205,6 +210,7 @@ func TestInlayHintsInferTypesAndModelLevelValues(t *testing.T) {
 }
 
 func TestInlayHintsAreLimitedToTheRange(t *testing.T) {
+	t.Parallel()
 	s, u := openEditorFactsModel(t)
 	at := positionAfter(t, editorFactsModel, "attribute count")
 	hints, err := s.InlayHint(context.Background(), &protocol.InlayHintParams{
@@ -233,6 +239,7 @@ func lineText(src string, pos protocol.Position) string {
 }
 
 func TestCodeLensOffersReferenceCountsAndRunCommands(t *testing.T) {
+	t.Parallel()
 	s, u := openEditorFactsModel(t)
 	lenses, err := s.CodeLens(context.Background(), &protocol.CodeLensParams{TextDocument: protocol.TextDocumentIdentifier{URI: u}})
 	if err != nil {
@@ -291,6 +298,7 @@ func TestCodeLensOffersReferenceCountsAndRunCommands(t *testing.T) {
 }
 
 func TestCodeLensResolveCountsReferences(t *testing.T) {
+	t.Parallel()
 	s, u := openEditorFactsModel(t)
 	lenses, err := s.CodeLens(context.Background(), &protocol.CodeLensParams{TextDocument: protocol.TextDocumentIdentifier{URI: u}})
 	if err != nil {
@@ -333,6 +341,7 @@ func TestCodeLensResolveCountsReferences(t *testing.T) {
 // `sysml` reads the element's file from disk, so a document of another scheme
 // keeps its reference counts and offers no Run or Evaluate lens.
 func TestCodeLensRunsOnlyFilesOnDisk(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	u := uri.URI("untitled:Untitled-1")
 	if err := s.DidOpen(context.Background(), &protocol.DidOpenTextDocumentParams{
@@ -362,6 +371,7 @@ func TestCodeLensRunsOnlyFilesOnDisk(t *testing.T) {
 }
 
 func TestCodeLensSkipsLibraryDocuments(t *testing.T) {
+	t.Parallel()
 	s, _ := openEditorFactsModel(t)
 	lenses, err := s.CodeLens(context.Background(), &protocol.CodeLensParams{
 		TextDocument: protocol.TextDocumentIdentifier{URI: "sysml-stdlib:/ScalarValues.kerml"},
@@ -382,6 +392,7 @@ const overloadModel = `package Lib {
 `
 
 func TestCodeLensTellsOverloadsApart(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	u := uri.File(filepath.Join(t.TempDir(), "overloads.sysml"))
 	openDoc(t, s, u, overloadModel)
@@ -420,6 +431,7 @@ const typingModel = `package Typing {
 `
 
 func TestSignatureHelpIgnoresCommasInComments(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	u := uri.File(filepath.Join(t.TempDir(), "typing.sysml"))
 	openDoc(t, s, u, typingModel)
@@ -435,6 +447,7 @@ func TestSignatureHelpIgnoresCommasInComments(t *testing.T) {
 }
 
 func TestSignatureHelpAnswersWhileAListIsBeingTyped(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	u := uri.File(filepath.Join(t.TempDir(), "typing.sysml"))
 	openDoc(t, s, u, typingModel)
@@ -461,6 +474,7 @@ const multilineModel = `package Lines {
 `
 
 func TestInlayHintsOutsideTheRangeAreDropped(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	u := uri.File(filepath.Join(t.TempDir(), "lines.sysml"))
 	openDoc(t, s, u, multilineModel)
@@ -491,6 +505,7 @@ func TestInlayHintsOutsideTheRangeAreDropped(t *testing.T) {
 }
 
 func TestInlayHintAtTheRangeEndBelongsToTheNextRange(t *testing.T) {
+	t.Parallel()
 	s := NewServer(model.NewWorkspace())
 	u := uri.File(filepath.Join(t.TempDir(), "lines.sysml"))
 	openDoc(t, s, u, multilineModel)

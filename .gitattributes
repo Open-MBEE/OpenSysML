@@ -9,9 +9,13 @@ client/node/src/generated/**                     linguist-generated=true
 client/python/opensysml/proto/**                 linguist-generated=true
 client/python/opensysml/metamodel/_generated.py  linguist-generated=true
 client/rust/opensysml/src/proto/**               linguist-generated=true
+client/dotnet/src/OpenMBEE.OpenSysML/Wire/**     linguist-generated=true
+client/dotnet/src/OpenMBEE.OpenSysML.Metamodel/Generated.cs linguist-generated=true
 client/rust/conformance/*.binpb                  linguist-generated=true -diff
 
 # Golden files and expected outputs
+client/dotnet/test/OpenMBEE.OpenSysML.Generate.Consumer/Golden/** linguist-generated=true
+client/dotnet/test/testdata/metamodel/*.golden.cs linguist-generated=true
 tests/**/*.golden.*                              linguist-generated=true
 tests/**/*.expected.json                         linguist-generated=true
 internal/**/testdata/**/*.golden.*               linguist-generated=true
@@ -34,3 +38,4 @@ internal/semantic/metamodel/derived_census_baseline.json                merge=op
 internal/translate/export/testdata/structure_differential_expected.txt  merge=opensysml-cells
 docs/project/api-json-differential/**/*.json                            merge=opensysml-cells
 docs/project/pilot-differential-baseline.json                           merge=opensysml-cells
+tests/corpus/testdata/element_properties_agreement/*.txt                merge=opensysml-cells

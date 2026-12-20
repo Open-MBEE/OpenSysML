@@ -16,6 +16,8 @@ digraph "PlantViews::placedView" {
     penwidth=0.5;
     margin=8;
     bb="0,0,1200,800";
+    "frame_0" [shape=point, style=invis, width=0, height=0, label="", pos="0,800!", pin=true];
+    "frame_1" [shape=point, style=invis, width=0, height=0, label="", pos="1200,0!", pin=true];
     subgraph "cluster_n0" {
       label=<<font point-size="10"><i>«part def»</i></font><br/><b>Loop</b>>;
       color=black;

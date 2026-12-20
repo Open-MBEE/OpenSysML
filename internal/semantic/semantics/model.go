@@ -27,6 +27,9 @@ type Model struct {
 	kermlDocs map[string]bool
 	resolver  *resolve.Resolver
 
+	// flagsRead is the feature-flag derivation a ReflectiveFeatureBooleans call in progress shares.
+	flagsRead *featureFlagsRead
+
 	directSupers map[*symbols.Symbol][]*symbols.Symbol
 	allSupers    map[*symbols.Symbol][]*symbols.Symbol
 	// provisionalSupers holds the symbols whose last DirectSupertypes answer was
@@ -48,14 +51,21 @@ type Model struct {
 	allRedefined  map[*symbols.Symbol][]*symbols.Symbol // memoized redefinition closure
 	// derivedFeaturing memoizes DerivedFeaturingTypes (see featuring.go).
 	derivedFeaturing map[*symbols.Symbol][]FeaturingType
-	primTypes        map[*symbols.Symbol]PrimType
-	scalars          map[*symbols.Symbol]PrimType // stdlib scalar symbols, resolved once
-	params           map[*symbols.Symbol]behaviorParameters
-	computingParams  map[*symbols.Symbol]int // lookup depth of a params entry being computed
-	invocations      map[invocationKey]*InvocationSelection
-	arguments        ArgumentTyper // the checker's argument typing, nil when no checker runs
-	sourceText       source.Lookup // notation of the loaded documents, nil when unavailable
-	sourceFile       source.Locate // the files the documents were read from, nil for source.FileNamed
+	// standaloneFeaturing indexes the standalone `featuring` declarations by the feature each
+	// features, nil until read; featuringBuilding is the resolver depth of the build in progress.
+	standaloneFeaturing *standaloneFeaturing
+	featuringBuilding   int
+	primTypes           map[*symbols.Symbol]PrimType
+	scalars             map[*symbols.Symbol]PrimType // stdlib scalar symbols, resolved once
+	params              map[*symbols.Symbol]behaviorParameters
+	computingParams     map[*symbols.Symbol]int // lookup depth of a params entry being computed
+	// messageParams holds the parameters of flows and messages; computingMessageParams the lookup depth of an entry being computed.
+	messageParams          map[*symbols.Symbol][]*symbols.Symbol
+	computingMessageParams map[*symbols.Symbol]int
+	invocations            map[invocationKey]*InvocationSelection
+	arguments              ArgumentTyper // the checker's argument typing, nil when no checker runs
+	sourceText             source.Lookup // notation of the loaded documents, nil when unavailable
+	sourceFile             source.Locate // the files the documents were read from, nil for source.FileNamed
 	// typingArgs holds the calls whose arguments are being typed, so an argument
 	// whose type leads back to its own call is not typed again.
 	typingArgs map[*ast.InvocationExpr]bool
@@ -66,6 +76,8 @@ type Model struct {
 	chainTargets map[*symbols.Symbol]*symbols.Symbol
 	// flowEndChains memoizes the chain Feature each chained flow end references.
 	flowEndChains map[flowEndKey]*symbols.Symbol
+	// recordedEndChains memoizes the chain Feature each chained end of a recorded connector references.
+	recordedEndChains map[flowEndKey]*symbols.Symbol
 	// defaultMultiplicities memoizes the Multiplicity stating each usage's
 	// implicit [1..1] (DefaultMultiplicityMember).
 	defaultMultiplicities map[*symbols.Symbol]*symbols.Symbol
@@ -94,15 +106,24 @@ type Model struct {
 	impliedSpecializations map[*symbols.Symbol][]*symbols.Symbol
 	// valueGenerals memoizes FeatureValueGeneral: the general a feature value implies, nil for none.
 	valueGenerals map[*symbols.Symbol]*symbols.Symbol
+	// operandValues memoizes operandValue: the compiled value of a feature a filter classifies.
+	operandValues map[*symbols.Symbol]*symbols.FilterPredicate
 	// allDeclaredSupers memoizes AllDeclaredSupertypes, which every variation-point query at run time reads.
 	allDeclaredSupers map[*symbols.Symbol][]*symbols.Symbol
+	// boundSubjects memoizes the declaration a case's subject binds, so a query
+	// projecting it over many rows resolves each binding once (see bound_subject.go).
+	boundSubjects map[*symbols.Symbol]boundSubjectResult
+	// computingBoundSubjects guards a binding whose resolution reaches its own case.
+	computingBoundSubjects map[*symbols.Symbol]bool
 	// implicitSubsettings memoizes the owner feature each nested usage implicitly
 	// subsets (see nested.go).
 	implicitSubsettings map[*symbols.Symbol][]*symbols.Symbol
 	// usageBase, kermlBase and thingsBase memoize the base feature a declaration's
-	// kind implies; chainReachesBase whether a declared chain already reaches it.
+	// kind implies, kermlStepBase the one a KerML step has beside its type's;
+	// chainReachesBase whether a declared chain already reaches it.
 	usageBase        map[*symbols.Symbol]*symbols.Symbol
 	kermlBase        map[*symbols.Symbol]*symbols.Symbol
+	kermlStepBase    map[*symbols.Symbol]*symbols.Symbol
 	thingsBase       map[*symbols.Symbol]*symbols.Symbol
 	multiplicityBase map[*symbols.Symbol]*symbols.Symbol
 	chainReachesBase map[*symbols.Symbol]bool
@@ -134,6 +155,7 @@ type Model struct {
 	filterVerdicts map[filterKey]filterVerdict
 	filterTypes    map[string]*symbols.Symbol
 	typeElements   map[string]*symbols.Symbol
+	libraryTypes   map[string]*symbols.Symbol
 	annotations    map[*symbols.Symbol][]annotation
 	// metadataDefaults memoizes the values each metadata type declares for its features.
 	metadataDefaults map[*symbols.Symbol]map[string][]symbols.FilterValue
@@ -199,6 +221,11 @@ type Model struct {
 	// constraintResults is the result expression element reflected for the
 	// closing bare condition of each constraint body (see constraint_result.go).
 	constraintResults map[*symbols.Symbol]*symbols.Symbol
+	// bySpecification leaves out the types OpenSysML infers inside collection operations
+	// and the specification does not give; see TypeBySpecification.
+	bySpecification bool
+	// inferredAnswers counts the answers by such a type; see InferredAnswers.
+	inferredAnswers int
 	// assumedSupers holds the supertypes a reducer's first parameter is judged under
 	// while its reducer's result is typed (see bodyparam.go).
 	assumedSupers map[*symbols.Symbol]assumedSupertypes
@@ -222,11 +249,36 @@ type Model struct {
 	expressionParts         map[*symbols.Symbol]*expressionParts
 	transitionParts         map[*symbols.Symbol]*transitionParts
 	sendParts               map[*symbols.Symbol]*sendParts
-	ownedAnnotations        map[*symbols.Symbol][]*symbols.Symbol
-	annotatingRels          map[*symbols.Symbol][]*symbols.Symbol
-	ownedImports            map[*symbols.Symbol][]*symbols.Symbol
+	controlParts            map[*symbols.Symbol]*controlParts
+	// impliedBindings, bindingOfConnector and impliedChains hold the elements implied binding connectors need.
+	impliedBindings    map[*symbols.Symbol][]*impliedBinding
+	bindingOfConnector map[*symbols.Symbol]*impliedBinding
+	impliedChains      map[*symbols.Symbol]*impliedChain
+	impliedFeatures    map[*symbols.Symbol]*impliedFeatures
+	// includesImplied has reflection include the implied relationships as elements (IncludeImpliedRelationships).
+	includesImplied bool
+	// impliedRels memoizes ImpliedRelationships, snapshotsFeatures the snapshots feature held per variable feature.
+	impliedRels map[*symbols.Symbol][]*symbols.Symbol
+	// successionPaths memoizes qualifiedSuccessionPath.
+	successionPaths   map[successionPathKey][]*symbols.Symbol
+	snapshotsFeatures map[*symbols.Symbol]*symbols.Symbol
+	// impliedMemberships memoizes ImpliedMemberships.
+	impliedMemberships map[*symbols.Symbol][]*symbols.Symbol
+	ownedAnnotations   map[*symbols.Symbol][]*symbols.Symbol
+	annotatingRels     map[*symbols.Symbol][]*symbols.Symbol
+	ownedImports       map[*symbols.Symbol][]*symbols.Symbol
 	// rootNamespaces memoizes each document's reflected RootNamespace (see reflective_root.go).
 	rootNamespaces map[string]*symbols.Symbol
+}
+
+// A reader of the index alone asks name lookup for a name the index left to it, with
+// a model to judge the filters that decide it.
+func init() {
+	symbols.RegisterNameLookup(func(idx *symbols.Index) symbols.NameLookup {
+		resolver := resolve.New(idx)
+		NewModel(resolver)
+		return resolver.LeftToLookup
+	})
 }
 
 // NewModel creates a semantic model backed by the given name resolver. The
@@ -255,12 +307,15 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		primTypes:              make(map[*symbols.Symbol]PrimType),
 		params:                 make(map[*symbols.Symbol]behaviorParameters),
 		computingParams:        make(map[*symbols.Symbol]int),
+		messageParams:          make(map[*symbols.Symbol][]*symbols.Symbol),
+		computingMessageParams: make(map[*symbols.Symbol]int),
 		invocations:            make(map[invocationKey]*InvocationSelection),
 		typingArgs:             make(map[*ast.InvocationExpr]bool),
 		composed:               make(map[composedKey][]*symbols.Symbol),
 		ends:                   make(map[*symbols.Symbol][]connectorEnd),
 		chainTargets:           make(map[*symbols.Symbol]*symbols.Symbol),
 		flowEndChains:          make(map[flowEndKey]*symbols.Symbol),
+		recordedEndChains:      make(map[flowEndKey]*symbols.Symbol),
 		defaultMultiplicities:  make(map[*symbols.Symbol]*symbols.Symbol),
 		successionEnds:         make(map[*symbols.Symbol][]*symbols.Symbol),
 		flowEnds:               make(map[*symbols.Symbol][]*symbols.Symbol),
@@ -275,10 +330,14 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		impliedSupers:          make(map[*symbols.Symbol][]*symbols.Symbol),
 		impliedSpecializations: make(map[*symbols.Symbol][]*symbols.Symbol),
 		valueGenerals:          make(map[*symbols.Symbol]*symbols.Symbol),
+		operandValues:          make(map[*symbols.Symbol]*symbols.FilterPredicate),
 		allDeclaredSupers:      make(map[*symbols.Symbol][]*symbols.Symbol),
+		boundSubjects:          make(map[*symbols.Symbol]boundSubjectResult),
+		computingBoundSubjects: make(map[*symbols.Symbol]bool),
 		implicitSubsettings:    make(map[*symbols.Symbol][]*symbols.Symbol),
 		usageBase:              make(map[*symbols.Symbol]*symbols.Symbol),
 		kermlBase:              make(map[*symbols.Symbol]*symbols.Symbol),
+		kermlStepBase:          make(map[*symbols.Symbol]*symbols.Symbol),
 		thingsBase:             make(map[*symbols.Symbol]*symbols.Symbol),
 		chainReachesBase:       make(map[*symbols.Symbol]bool),
 		computingUsageBase:     make(map[*symbols.Symbol]bool),
@@ -298,6 +357,7 @@ func NewModel(resolver *resolve.Resolver) *Model {
 		filterVerdicts:   make(map[filterKey]filterVerdict),
 		filterTypes:      make(map[string]*symbols.Symbol),
 		typeElements:     make(map[string]*symbols.Symbol),
+		libraryTypes:     make(map[string]*symbols.Symbol),
 		annotations:      make(map[*symbols.Symbol][]annotation),
 		metadataDefaults: make(map[*symbols.Symbol]map[string][]symbols.FilterValue),
 		layoutSites:      make(map[*symbols.Symbol][]*LayoutSite),
@@ -460,6 +520,9 @@ func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym == nil {
 		return nil
 	}
+	if sym.Inclusion != nil {
+		return m.inclusionSupertypes(sym)
+	}
 	defer m.own(sym).LeaveDoc()
 	// An assumption answers every query under it, which it cuts short so nothing is memoized.
 	if assumed, ok := m.assumedSupers[sym]; ok {
@@ -551,7 +614,7 @@ func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 	// A parameter of a behavior or step implicitly redefines the corresponding
 	// parameter of each behavior or step its owner specializes, and so takes
 	// that parameter's type when it declares none (see redefinition.go).
-	for _, redefined := range m.ImplicitParameterRedefinitions(sym) {
+	for _, redefined := range append(m.ImplicitParameterRedefinitions(sym), m.messageEventRedefinitions(sym)...) {
 		if seen[redefined] {
 			continue
 		}
@@ -567,7 +630,7 @@ func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 
 	// An untyped parameter of a body a collection function applies is bound to each
 	// element of the collection, so it takes the elements' types (see bodyparam.go).
-	for _, typ := range m.BodyParameterElementTypes(sym) {
+	for _, typ := range m.inferredBodyParameterTypes(sym) {
 		if typ == nil || typ == sym || seen[typ] {
 			continue
 		}
@@ -619,6 +682,15 @@ func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 		out = append(out, redefined)
 	}
 
+	// A parameter a control action's notation implies redefines the parameter of its role in
+	// each general of the action (see reflective_control_parameters.go).
+	for _, redefined := range m.controlParameterRedefinitions(sym) {
+		if redefined != sym && !seen[redefined] {
+			seen[redefined] = true
+			out = append(out, redefined)
+		}
+	}
+
 	// A declaration in a metadata body redefines the metadata type's feature of
 	// its name (KerML 7.4.7), whose members its own body then redefines in turn.
 	for _, redefined := range m.implicitMetadataBodyRedefinitions(sym) {
@@ -648,9 +720,11 @@ func (m *Model) DirectSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 	m.impliedSupers[sym] = implied
 
 	// An answer derived while a guard cut a query short saw fewer members than
-	// the finished model has, so it is recomputed on the next query, not memoized.
+	// the finished model has, so it and the implied generals derived with it are
+	// recomputed on the next query, not memoized.
 	if !m.resolver.Leave() {
 		delete(m.directSupers, sym)
+		delete(m.impliedSupers, sym)
 		journal(m, m.provisionalSupers, sym, sym.Decl)
 		m.provisionalSupers[sym] = true
 		return out
@@ -737,10 +811,12 @@ func (m *Model) recordedElement(ref symbols.ElementRef) *symbols.Symbol {
 	return resolved
 }
 
-// SupertypesProvisional reports whether sym's supertypes were last derived while
-// a generalization target or metadata type had not resolved yet, so the answer
-// may still change and must not be recorded as a fact.
+// SupertypesProvisional reports whether sym's supertypes still derive short of a generalization
+// target or metadata type, deriving anew an answer that a lookup since ended had cut short.
 func (m *Model) SupertypesProvisional(sym *symbols.Symbol) bool {
+	if m.provisionalSupers[sym] && m.computingSupers[sym] == 0 {
+		m.DirectSupertypes(sym)
+	}
 	return m.provisionalSupers[sym]
 }
 
@@ -774,8 +850,11 @@ func (m *Model) GeneralizationTargetOf(sym *symbols.Symbol, rel *ast.Relationshi
 		return nil
 	}
 	target = resolved
-	if rel.Kind == ast.RelTyping {
+	switch rel.Kind {
+	case ast.RelTyping:
 		target, _ = m.conjugatedTypingTarget(target, rel.Conjugated)
+	case ast.RelRedefines:
+		target = m.statedMessageEvent(sym, qn, target)
 	}
 	// A same-named subsetting targets the inherited feature, not the binding
 	// that resolves first in the owner's scope.
@@ -845,8 +924,11 @@ func (m *Model) relationshipTarget(sym *symbols.Symbol, rel *ast.Relationship) *
 	if !aliasOK {
 		return nil
 	}
-	if rel.Kind == ast.RelTyping {
+	switch rel.Kind {
+	case ast.RelTyping:
 		resolved, _ = m.conjugatedTypingTarget(resolved, rel.Conjugated)
+	case ast.RelRedefines:
+		resolved = m.statedMessageEvent(sym, node, resolved)
 	}
 	return resolved
 }
@@ -981,7 +1063,8 @@ func (m *Model) AllSupertypes(sym *symbols.Symbol) []*symbols.Symbol {
 }
 
 // Conforms reports whether a conforms to b: a == b, b is a (transitive)
-// supertype of a, or a is the union of types that all conform to b. Symbols
+// supertype of a, a is the union of types that all conform to b, or a intersects
+// a type that does. Symbols
 // are compared as elements, so one declaration reached through two scope
 // trees (a document's and the index's) conforms to itself.
 func (m *Model) Conforms(a, b *symbols.Symbol) bool {
@@ -994,7 +1077,7 @@ func (m *Model) IsDataType(sym *symbols.Symbol) bool {
 	if m == nil || sym == nil || m.resolver == nil || m.resolver.Index() == nil {
 		return false
 	}
-	for _, dataValue := range m.resolver.Index().LookupQualified(dataValueFQN) {
+	for _, dataValue := range m.resolver.Index().LookupLibrary(dataValueFQN) {
 		if dataValue != nil && m.Conforms(sym, dataValue) {
 			return true
 		}
@@ -1010,10 +1093,16 @@ func (m *Model) LiteralConforms(sym, expected *symbols.Symbol) bool {
 }
 
 func (m *Model) conforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool) bool {
+	return m.conformsBySpecializing(a, b) || (a != nil && b != nil &&
+		(m.unionConforms(a, b, unioning) || m.intersectionConforms(a, b, unioning)))
+}
+
+// conformsBySpecializing reports whether a is b or b is a (transitive) supertype of a.
+func (m *Model) conformsBySpecializing(a, b *symbols.Symbol) bool {
 	if a == nil || b == nil {
 		return false
 	}
-	if a == b || m.isTopType(b) {
+	if a == b || m.IsTopType(b) {
 		return true
 	}
 	key := symbols.KeyOf(b)
@@ -1025,12 +1114,12 @@ func (m *Model) conforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol]bool
 			return true
 		}
 	}
-	return m.unionConforms(a, b, unioning)
+	return false
 }
 
-// isTopType reports whether b is the library's Base::Anything, which every type
+// IsTopType reports whether b is the library's Base::Anything, which every type
 // conforms to (KerML 1.0 §9.2.2.2); a workspace namesake of it is an ordinary type.
-func (m *Model) isTopType(b *symbols.Symbol) bool {
+func (m *Model) IsTopType(b *symbols.Symbol) bool {
 	return IsAnything(b) && (m.resolver == nil || m.resolver.Index() == nil || m.isLibraryElement(b))
 }
 
@@ -1056,6 +1145,37 @@ func (m *Model) unionConforms(a, b *symbols.Symbol, unioning map[*symbols.Symbol
 	return true
 }
 
+// intersectionConforms reports whether a, or a type it specializes, intersects a type
+// conforming to b: an intersection's values are values of every type it intersects
+// (KerML 1.1 §8.4.3). composing guards a cycle.
+func (m *Model) intersectionConforms(a, b *symbols.Symbol, composing map[*symbols.Symbol]bool) bool {
+	if composing == nil {
+		composing = make(map[*symbols.Symbol]bool)
+	}
+	return m.intersectsConforming(a, b, composing, map[*symbols.Symbol]bool{})
+}
+
+// intersectsConforming is intersectionConforms over read, the intersections already found
+// to reach no type conforming to b, so one shared by many is read once.
+func (m *Model) intersectsConforming(a, b *symbols.Symbol, composing, read map[*symbols.Symbol]bool) bool {
+	for s := range m.eachSelfAndSupertype(a) {
+		operands := m.IntersectingTypes(s)
+		if len(operands) == 0 || composing[s] || read[s] {
+			continue
+		}
+		composing[s], read[s] = true, true
+		held := slices.ContainsFunc(operands, func(operand *symbols.Symbol) bool {
+			return m.conformsBySpecializing(operand, b) || m.unionConforms(operand, b, composing) ||
+				m.intersectsConforming(operand, b, composing, read)
+		})
+		delete(composing, s)
+		if held {
+			return true
+		}
+	}
+	return false
+}
+
 // FeatureTypes returns a feature's effective types: those it declares, else those
 // of the features it redefines or subsets (KerML §8.3.3.3), else its kind's base.
 func (m *Model) FeatureTypes(sym *symbols.Symbol) []*symbols.Symbol {
@@ -1076,9 +1196,24 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 	if sym == nil || !sym.IsFeature() {
 		return nil
 	}
-	if types := m.TypedFeatureTypes(sym); len(types) > 0 {
-		return types
+	types, stated := m.specializedFeatureTypes(sym, true)
+	if len(types) == 0 {
+		return m.kindFeatureTypes(sym)
 	}
+	if !stated {
+		// Only library features' kinds reached sym, so its own kind types it beside them.
+		for _, typ := range m.kindFeatureTypes(sym) {
+			if !containsElement(types, typ) {
+				types = append(types, typ)
+			}
+		}
+		types = m.mostSpecificTypes(types)
+	}
+	return m.withUntypedResultGenerals(sym, types)
+}
+
+// kindFeatureTypes is the types sym's kind gives it where no typing reaches it.
+func (m *Model) kindFeatureTypes(sym *symbols.Symbol) []*symbols.Symbol {
 	var types []*symbols.Symbol
 	// The definition its kind implies types the usage before the base feature's
 	// types stand in: an individual occurrence is a Life (SysML v2 §8.3.9.4).
@@ -1094,7 +1229,7 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 	if !ok || m.resolver == nil || m.resolver.Index() == nil {
 		return nil
 	}
-	for _, base := range m.resolver.Index().LookupQualified(fqn) {
+	for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 		if base == nil || base == sym {
 			continue
 		}
@@ -1106,34 +1241,153 @@ func (m *Model) FeatureTypeSet(sym *symbols.Symbol) []*symbols.Symbol {
 	return nil
 }
 
-// TypedFeatureTypes is FeatureTypeSet without the kind's base: the most specific types a
-// typing gives sym or a feature it subsets, redefines or references; nil when none does.
-func (m *Model) TypedFeatureTypes(sym *symbols.Symbol) []*symbols.Symbol {
-	if sym == nil || !sym.IsFeature() {
-		return nil
+// withUntypedResultGenerals narrows an expression result's types by those of each untyped feature
+// it specializes: that feature's kind types it, which no typing the result reaches says.
+func (m *Model) withUntypedResultGenerals(sym *symbols.Symbol, types []*symbols.Symbol) []*symbols.Symbol {
+	if !isExpressionResult(sym) {
+		return types
 	}
-	var types []*symbols.Symbol
-	seen := make(map[*symbols.Symbol]bool)
-	var visit func(f *symbols.Symbol)
-	visit = func(f *symbols.Symbol) {
-		if f == nil || seen[f] {
-			return
+	all := types
+	for _, general := range m.expressionElementGenerals(sym) {
+		if general == nil || general == sym || !general.IsFeature() {
+			continue
 		}
-		seen[f] = true
-		bases := m.generalsOutsideTyping(f)
-		for _, super := range m.DirectSupertypes(f) {
-			switch {
-			case containsElement(bases, super):
-			case super.IsFeature():
-				visit(super)
-			case !containsElement(types, super):
-				types = append(types, super)
+		// A typed general's types are already reached, but for an operand's result, which its
+		// own untyped generals narrow in turn (`plain.inner#(1)`).
+		if !isExpressionResult(general) && len(m.TypedFeatureTypes(general)) > 0 {
+			continue
+		}
+		for _, typ := range m.FeatureTypeSet(general) {
+			if !containsElement(all, typ) {
+				all = append(slices.Clip(all), typ)
 			}
 		}
-		visit(m.ReferencedFeature(f))
 	}
-	visit(sym)
-	return m.mostSpecificTypes(types)
+	if len(all) == len(types) {
+		return types
+	}
+	return m.mostSpecificTypes(all)
+}
+
+// isExpressionResult reports whether sym is the result parameter of an expression.
+func isExpressionResult(sym *symbols.Symbol) bool {
+	return sym.Expr != nil && sym.Expr.Role == symbols.ExpressionResult
+}
+
+// TypedFeatureTypes is FeatureTypeSet without any kind's base: the most specific types a
+// typing gives sym or a feature it subsets, redefines or references; nil when none does.
+func (m *Model) TypedFeatureTypes(sym *symbols.Symbol) []*symbols.Symbol {
+	types, _ := m.specializedFeatureTypes(sym, false)
+	return types
+}
+
+// specializedFeatureTypes is the most specific types a typing gives sym or a feature it specializes. With kinds, a
+// library feature no typing reaches, which sym specializes as written, gives its kind's types; typing reports a typing.
+func (m *Model) specializedFeatureTypes(sym *symbols.Symbol, kinds bool) (types []*symbols.Symbol, typing bool) {
+	if sym == nil || !sym.IsFeature() {
+		return nil, false
+	}
+	walk := featureTypeWalk{m: m, sym: sym, kinds: kinds}
+	typing = walk.visit(make(map[*symbols.Symbol]bool), sym, true)
+	return m.mostSpecificTypes(walk.types), typing
+}
+
+// featureTypeWalk collects the types a typing gives sym or a feature it specializes.
+type featureTypeWalk struct {
+	m     *Model
+	sym   *symbols.Symbol
+	kinds bool
+	types []*symbols.Symbol
+}
+
+func (w *featureTypeWalk) add(types ...*symbols.Symbol) {
+	for _, typ := range types {
+		if !containsElement(w.types, typ) {
+			w.types = append(w.types, typ)
+		}
+	}
+}
+
+// visit reports whether a typing reaches f, which sym specializes by written relationships alone when written.
+func (w *featureTypeWalk) visit(reached map[*symbols.Symbol]bool, f *symbols.Symbol, written bool) (typed bool) {
+	if f == nil {
+		return false
+	}
+	if answer, seen := reached[f]; seen {
+		return answer
+	}
+	reached[f] = false
+	defer func() { reached[f] = typed }()
+	typed = w.visitSupertypes(reached, f, written)
+	typed = w.visitRelated(reached, f, written) || typed
+	typed = w.visitChained(reached, f, written) || typed
+	if typed || !w.kinds || !written || f == w.sym || !w.m.isLibraryElement(f) {
+		return typed
+	}
+	w.add(w.m.kindFeatureTypes(f)...)
+	return false
+}
+
+// visitSupertypes adds the types f's direct supertypes are and visits those that are features.
+func (w *featureTypeWalk) visitSupertypes(reached map[*symbols.Symbol]bool, f *symbols.Symbol, written bool) (typed bool) {
+	bases := w.m.generalsOutsideTyping(f)
+	stated := w.m.writtenGenerals(f)
+	for _, super := range w.m.DirectSupertypes(f) {
+		switch {
+		case containsElement(bases, super):
+		case super.IsFeature():
+			typed = w.visit(reached, super, written && containsElement(stated, super)) || typed
+		default:
+			typed = true
+			w.add(super)
+		}
+	}
+	return typed
+}
+
+// visitRelated visits the feature an end a flow or a succession mints references,
+// which no declaration states.
+func (w *featureTypeWalk) visitRelated(reached map[*symbols.Symbol]bool, f *symbols.Symbol, written bool) bool {
+	chain, _ := w.m.ReferencedFeatureChain(f)
+	if len(chain) == 0 {
+		return false
+	}
+	related := chain[len(chain)-1]
+	// A `first x;` marker is a Membership of the member it names, which is the feature related.
+	if named, ok := w.m.InitialNodeTarget(related); ok {
+		related = named
+	}
+	return w.visit(reached, related, written)
+}
+
+// visitChained gives the chain an expression owns its last chaining feature's types (KerML 8.3.3.3.4).
+func (w *featureTypeWalk) visitChained(reached map[*symbols.Symbol]bool, f *symbols.Symbol, written bool) bool {
+	if f.Expr == nil || f.Expr.Role != symbols.ExpressionChainFeature {
+		return false
+	}
+	last, chained, ok := w.m.chainedTypeSource(f)
+	if !ok || !chained {
+		return false
+	}
+	if !w.visit(reached, last, written) {
+		// An untyped last feature is typed by its kind, as it is where it is declared.
+		w.add(w.m.kindFeatureTypes(last)...)
+	}
+	return true
+}
+
+// writtenGenerals lists what the generalizations sym writes name.
+func (m *Model) writtenGenerals(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
+	for _, rel := range RelationshipsOf(sym) {
+		if rel == nil || rel.Target == nil || !GeneralizationKind(rel.Kind) {
+			continue
+		}
+		if target := m.RelationshipTarget(sym, rel); target != nil {
+			out = append(out, target)
+		}
+	}
+	return out
 }
 
 // FeatureTypeSetWithImplied is FeatureTypeSet plus the types the implied specializations of
@@ -1188,7 +1442,7 @@ func (m *Model) withUsageBases(sym *symbols.Symbol, bases []*symbols.Symbol) []*
 		}
 	}
 	for _, fqn := range fqns {
-		for _, base := range m.resolver.Index().LookupQualified(fqn) {
+		for _, base := range m.resolver.Index().LookupLibrary(fqn) {
 			if base != nil && base != sym && !containsElement(bases, base) {
 				bases = append(bases, base)
 			}
@@ -1241,17 +1495,7 @@ func (m *Model) featureTypes(sym *symbols.Symbol, visiting map[*symbols.Symbol]b
 		return nil
 	}
 	visiting[sym] = true
-	bases := m.generalsOutsideTyping(sym)
-	var types, features []*symbols.Symbol
-	for _, super := range m.DirectSupertypes(sym) {
-		switch {
-		case slices.Contains(bases, super):
-		case super.IsFeature():
-			features = append(features, super)
-		default:
-			types = append(types, super)
-		}
-	}
+	types, features := m.writtenFeatureTypes(sym)
 	if len(types) > 0 {
 		return types
 	}
@@ -1265,6 +1509,22 @@ func (m *Model) featureTypes(sym *symbols.Symbol, visiting map[*symbols.Symbol]b
 		}
 	}
 	return types
+}
+
+// writtenFeatureTypes splits what sym specializes besides its kind's base into the types it is
+// written with and the features it subsets, redefines or references.
+func (m *Model) writtenFeatureTypes(sym *symbols.Symbol) (types, features []*symbols.Symbol) {
+	bases := m.generalsOutsideTyping(sym)
+	for _, super := range m.DirectSupertypes(sym) {
+		switch {
+		case slices.Contains(bases, super):
+		case super.IsFeature():
+			features = append(features, super)
+		default:
+			types = append(types, super)
+		}
+	}
+	return types, features
 }
 
 // composedKey names one kind of type composition of one type, the key its
@@ -1311,18 +1571,33 @@ func (m *Model) composedOperands(
 	m.composed[key] = nil
 
 	var out []*symbols.Symbol
-	seen := make(map[*symbols.Symbol]bool)
-	if sym.Recorded() {
-		for _, target := range m.RecordedRelationshipTargets(sym, kind) {
-			if target == sym || seen[target] {
-				continue
-			}
-			seen[target] = true
+	for _, target := range m.relationshipTargets(sym, kind) {
+		if target != sym && !slices.Contains(out, target) {
 			out = append(out, target)
 		}
-		m.composed[key] = out
-		return out
 	}
+	m.composed[key] = out
+	return out
+}
+
+// SubtractsItsFirstType reports a difference naming its first type again among the types it
+// subtracts, which leaves it no value (KerML 1.1 §7.3.2.7).
+func (m *Model) SubtractsItsFirstType(sym *symbols.Symbol) bool {
+	if sym == nil {
+		return false
+	}
+	defer m.own(sym).LeaveDoc()
+	targets := m.relationshipTargets(sym, ast.RelDifferences)
+	return len(targets) > 1 && slices.Contains(targets[1:], targets[0])
+}
+
+// relationshipTargets resolves the targets of sym's relationships of one kind as declared,
+// a repeated one repeated.
+func (m *Model) relationshipTargets(sym *symbols.Symbol, kind ast.RelationshipKind) []*symbols.Symbol {
+	if sym.Recorded() {
+		return m.RecordedRelationshipTargets(sym, kind)
+	}
+	var out []*symbols.Symbol
 	for _, rel := range RelationshipsOf(sym) {
 		if rel == nil || rel.Target == nil || rel.Kind != kind {
 			continue
@@ -1340,18 +1615,9 @@ func (m *Model) composedOperands(
 			continue
 		}
 		if resolved, aliasOK := m.resolver.ResolveAliasTarget(target); aliasOK {
-			target = resolved
-		} else {
-			continue
+			out = append(out, resolved)
 		}
-		if target == sym || seen[target] {
-			continue
-		}
-		seen[target] = true
-		out = append(out, target)
 	}
-
-	m.composed[key] = out
 	return out
 }
 
@@ -1402,6 +1668,13 @@ func (m *Model) HasSpecializationCycle(sym *symbols.Symbol) bool {
 		}
 	}
 	return false
+}
+
+// HasModelSpecializationCycle reports a specialization cycle sym participates in that a model
+// wrote. A cycle the standard library declares is the specification's own (thisThing and sameThing
+// of Links::SelfLink subset each other, KerML 9.2.3.1), and what is derived through it is complete.
+func (m *Model) HasModelSpecializationCycle(sym *symbols.Symbol) bool {
+	return !m.isLibraryElement(sym) && m.HasSpecializationCycle(sym)
 }
 
 // hasAcceptPayload reports whether an action usage declares an accept payload

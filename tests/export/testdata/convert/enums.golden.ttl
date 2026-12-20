@@ -56,7 +56,6 @@ elmt:Colors__Color
 elmt:Colors__Color_om
     a sysml:OwningMembership ;
     sysml:elementId "Colors__Color_om" ;
-    sysml:owner elmt:Colors ;
     sysml:memberElement elmt:Colors__Color ;
     sysml:ownedMemberElement elmt:Colors__Color ;
     sysml:ownedRelatedElement elmt:Colors__Color ;
@@ -90,7 +89,6 @@ elmt:Colors__Color__red
 elmt:Colors__Color__red_om
     a sysml:VariantMembership ;
     sysml:elementId "Colors__Color__red_om" ;
-    sysml:owner elmt:Colors__Color ;
     sysml:memberElement elmt:Colors__Color__red ;
     sysml:ownedMemberElement elmt:Colors__Color__red ;
     sysml:ownedRelatedElement elmt:Colors__Color__red ;
@@ -125,7 +123,6 @@ elmt:Colors__Color__green
 elmt:Colors__Color__green_om
     a sysml:VariantMembership ;
     sysml:elementId "Colors__Color__green_om" ;
-    sysml:owner elmt:Colors__Color ;
     sysml:memberElement elmt:Colors__Color__green ;
     sysml:ownedMemberElement elmt:Colors__Color__green ;
     sysml:ownedRelatedElement elmt:Colors__Color__green ;
@@ -160,7 +157,6 @@ elmt:Colors__Color__blue
 elmt:Colors__Color__blue_om
     a sysml:VariantMembership ;
     sysml:elementId "Colors__Color__blue_om" ;
-    sysml:owner elmt:Colors__Color ;
     sysml:memberElement elmt:Colors__Color__blue ;
     sysml:ownedMemberElement elmt:Colors__Color__blue ;
     sysml:ownedRelatedElement elmt:Colors__Color__blue ;

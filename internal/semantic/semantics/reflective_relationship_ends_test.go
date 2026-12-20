@@ -113,8 +113,8 @@ func TestConnectorRelationshipEnds(t *testing.T) {
 	})
 }
 
-// A connector whose first end references nothing answers no source, target or relatedElement:
-// the resolved end is not read as the source. One whose later end references nothing keeps its source.
+// A connector with an end that references nothing answers its resolved end at the position it was written at:
+// a resolved second end is the target and not the source, a resolved first end the source.
 func TestConnectorRelationshipEndsUnresolved(t *testing.T) {
 	m, root := buildModelWithStdlibNamedKind(t, "connector-unresolved.kerml", source.KindKerML, `package K {
 	feature g;
@@ -122,9 +122,10 @@ func TestConnectorRelationshipEndsUnresolved(t *testing.T) {
 	connector later from g to Missing;
 }`)
 	cn := nestedSym(t, root, "K::cn")
-	for _, feature := range []string{"source", "target", "relatedElement"} {
-		if got, ok := m.ReflectiveElements(cn, feature); ok {
-			t.Errorf("K::cn.%s = %v, want underived", feature, fqns(got))
+	for feature, want := range map[string][]string{"source": nil, "target": {"K::g"}, "relatedElement": {"K::g"}} {
+		got, ok := m.ReflectiveElements(cn, feature)
+		if !ok || !slices.Equal(fqns(got), want) {
+			t.Errorf("K::cn.%s = %v (derived %t), want %v", feature, fqns(got), ok, want)
 		}
 	}
 	later := nestedSym(t, root, "K::later")

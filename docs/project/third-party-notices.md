@@ -6,8 +6,8 @@ packages:
 - **elkjs** 0.12.0 — licensed under EPL-2.0 OR GPL-3.0-or-later. Source:
   https://github.com/kieler/elkjs
 - **libavoid-js** 0.4.5 — licensed under LGPL-2.1-or-later. The full
-  [licence text](../assets/landing/libavoid-js.LICENSE.txt) ships with the
-  landing-page assets. The licence covers:
+  licence text ships with the landing-page assets as
+  `assets/landing/libavoid-js.LICENSE.txt`. The licence covers:
   - `assets/landing/libavoid.wasm`: libavoid compiled to WebAssembly;
   - the libavoid-js JavaScript bindings compiled into
     `assets/landing/diagram.js`;

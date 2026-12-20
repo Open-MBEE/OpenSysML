@@ -9,6 +9,7 @@ import (
 // TestRuntimeRobustnessDoBodyAccept covers an accept inside a state's do body and how it
 // yields to the transitions, choices and regions dispatched around it.
 func TestRuntimeRobustnessDoBodyAccept(t *testing.T) {
+	t.Parallel()
 	t.Run("state_do_body_accept_waits_for_the_message", testStateDoBodyAcceptWaitsForTheMessage)
 	t.Run("state_do_body_accept_is_decided_for_a_send", testStateDoBodyAcceptIsDecidedForASend)
 	t.Run("state_do_body_accept_yields_to_a_transition", testStateDoBodyAcceptYieldsToATransition)

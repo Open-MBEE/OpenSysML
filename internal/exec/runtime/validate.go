@@ -10,6 +10,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -119,6 +120,8 @@ type validatedObject struct {
 	inst     *Instance
 	path     []string
 	holdings []holding
+	// holdersFound records that holders of a root above the walk were found.
+	holdersFound bool
 }
 
 // holding is one feature an object was read through, by name and declaration,
@@ -160,11 +163,11 @@ func RequireObject(sym *symbols.Symbol) error {
 
 func notAnObject(sym *symbols.Symbol) error {
 	kind := sym.Notation()
-	return fmt.Errorf("%w: %s is %s %s, which has no object to validate", ErrNotAnObject, sym.Name, articleFor(kind), kind)
+	return fmt.Errorf("%w: %s is %s %s, which has no object to validate", ErrNotAnObject, sym.Name, diag.IndefiniteArticle(kind), kind)
 }
 
-// ValidateObject checks every assertion about root and the objects it holds: asserted
-// constraints, carried requirements, and satisfactions (in scopes or the types) about them.
+// ValidateObject checks every assertion about root and the objects it holds or references:
+// asserted constraints, carried requirements, and satisfactions (in scopes or the types).
 func (ctx *Context) ValidateObject(root *Instance, scopes []*symbols.Scope) (ValidationReport, error) {
 	return ctx.validateObjectWithin(root, scopes, maxMaterializeBudget)
 }
@@ -262,7 +265,7 @@ func declarationKeyOf(sym *symbols.Symbol) declarationKey {
 	return declarationKey{symbol: sym}
 }
 
-// walkHeldObjects reaches the objects root holds, directly or through them, with
+// walkHeldObjects reaches the objects root holds or references, directly or through them, with
 // room for budget feature reads and objects reached beyond the root.
 func (ctx *Context) walkHeldObjects(root *Instance, budget int) *validationWalk {
 	obj := &validatedObject{inst: root}
@@ -285,7 +288,7 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 	}
 	for _, of := range w.ctx.FeaturesOfObject(inst) {
 		feat := of.Feature
-		if of.Name == "" || !holdsObjects(feat) {
+		if of.Name == "" || !w.ctx.reachesObjects(feat) {
 			continue
 		}
 		// A part of a type being expanded above, or deeper than the walk descends,
@@ -350,7 +353,7 @@ func (w *validationWalk) cuts(inst *Instance, of ObjectFeature, depth int, seen 
 	}
 	for _, feat := range w.ctx.subsettingFeaturesOf(inst, of.Name) {
 		sub := feat
-		if holdsObjects(&sub) && w.cuts(inst, ObjectFeature{Name: sub.Name, Feature: &sub}, depth, seen) {
+		if w.ctx.reachesObjects(&sub) && w.cuts(inst, ObjectFeature{Name: sub.Name, Feature: &sub}, depth, seen) {
 			return true
 		}
 	}
@@ -651,8 +654,12 @@ func (ctx *Context) reachedBy(obj *validatedObject, path []string, root *symbols
 	if len(path) == 0 {
 		return ctx.occursAs(obj, root)
 	}
-	if len(obj.holdings) == 0 {
-		obj.holdings = ctx.holdersOf(obj.inst)
+	// A validated root is held from above the walk, whatever references reached it within;
+	// until a holder is found, look again, as checking an assertion may have made one.
+	if len(obj.path) == 0 && !obj.holdersFound {
+		holders := ctx.holdersOf(obj.inst)
+		obj.holdings = append(obj.holdings, holders...)
+		obj.holdersFound = len(holders) > 0
 	}
 	last := path[len(path)-1]
 	for _, h := range obj.holdings {

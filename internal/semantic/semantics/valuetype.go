@@ -29,6 +29,9 @@ const (
 	fqnMetaobject                 = "Metaobjects::Metaobject"
 	fqnTensorMeasurementReference = "MeasurementReferences::TensorMeasurementReference"
 	fqnTensorQuantityValue        = "Quantities::TensorQuantityValue"
+	fqnObject                     = "Objects::Object"
+	fqnAction                     = "Actions::Action"
+	fqnEnclosedPerformances       = "Performances::Performance::enclosedPerformances"
 )
 
 // Conformance is the outcome of judging an expression's value against a type.
@@ -1038,6 +1041,19 @@ func (m *Model) incommensurableSum(scope *symbols.Scope, node ast.Node) (*ast.Op
 func (m *Model) invocationConformance(scope *symbols.Scope, e *ast.InvocationExpr, want *symbols.Symbol, byUnit bool) Conformance {
 	called := m.invocationCallee(scope, e)
 	if c, ok := m.collectionConformance(scope, e, want, byUnit); ok {
+		return c
+	}
+	collectionFunction := called != nil && m.isCollectionFunction(called)
+	if collectionFunction && !m.bySpecification {
+		m.inferredAnswers++
+	}
+	if collectionFunction && m.bySpecification {
+		// The declared result of a collection function is all the specification types it by.
+		c := m.typeConformance(m.libSymbol(fqnAnything), want)
+		if c.Known && !c.Holds {
+			c.Found = fmt.Sprintf("the result of `%s`, typed Anything", called.Name)
+			c.Untyped = true
+		}
 		return c
 	}
 	result := m.typedResultOf(called)

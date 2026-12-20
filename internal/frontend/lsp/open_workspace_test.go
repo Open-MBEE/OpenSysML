@@ -51,6 +51,7 @@ func chainedWorkspace(t *testing.T, n int) (*Server, *fakeClient, []string, []st
 // so the count of them is the measure; one diagnostics push per document shows
 // no open re-analyzed the others.
 func TestOpeningScannedFilesIsNotAnEdit(t *testing.T) {
+	t.Parallel()
 	s, fc, paths, texts := chainedWorkspace(t, 6)
 	ctx := context.Background()
 	ws := s.ws

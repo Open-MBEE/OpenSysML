@@ -167,12 +167,14 @@ opened, and installing the converter is seen at once.
 
 ## Cache key
 
-`Cache.InterfaceKey(name, content, libraryIdentity, mode)` is the document's
+`Cache.InterfaceKey(name, content, libraryIdentity, mode, judged)` is the document's
 name and content hash, the identity of the library the workspace's index holds
 (`Index.LibraryIdentity`: the language, tier and text of every library
-document, whatever name holds it), the conformance mode, the build identifier
-and the record format version. A record written under any other library, mode,
-build or format is never found; nothing has to be invalidated. A workspace over
+document, whatever name holds it), the conformance mode, whether the
+workspace judges `unused-definition` and `redefinition-outside-inheritance`
+(the findings of each are in the record only then), the build identifier and the record format version. A record written
+under any other library, mode, lint judgment, build or format is never found;
+nothing has to be invalidated. A workspace over
 an index whose library identity is unknown — a library document states no text
 digest, so it may hold anything — has no key and holds every document loaded.
 The name is in the key because the record names its document: two files of
@@ -189,11 +191,10 @@ copies the content it is given, so the caller's buffer is its own afterwards.
 The record carries the conformance mode its diagnostics answer (`Mode`), and
 `OpenRecorded` refuses a record written under another mode than the
 workspace's, as the key never finds one. The stored diagnostics cannot be
-re-asked under a different mode without the tree, so while a workspace holds a
-recorded document `SetConformanceMode` leaves the mode where it is and returns
-a `symbols.NeedsHydration` naming that document; the REPL's `%strict` reports
-it and the language server shows it to the client. Hydrating the document
-lifts the restriction.
+re-asked under a different mode without the tree, so `SetConformanceMode`
+hydrates every recorded document before it moves the mode: the REPL's `%strict`
+and a language client's setting change are answered from the trees. Setting the
+mode already held hydrates nothing.
 
 The key says nothing about the other documents of the workspace. A record's
 references are restored against the live index when read, so a target that
@@ -316,7 +317,11 @@ production reader of `Symbol.Decl` under `internal/semantic`, `internal/check`,
    a record; the reverse-reference index is built from the references a
    document's body writes, which its record does not carry, so
    `ReferencesTo`, `NameReferencesTo` and `RenameConflict` hydrate the
-   recorded documents first and answer as over a loaded workspace. Only a
+   recorded documents first and answer as over a loaded workspace. An
+   analysis pass that reads other documents' trees — the layout pass, which
+   draws a view to tell what it places — says so (`Context.RequireTrees`), and
+   `Diagnostics` and `DiagnosticsAll` hydrate and analyze again when a recorded
+   document was held, so the report is the one a loaded workspace gives. Only a
    record-level question with no operation to hydrate for — a document
    query's `Project` over a recorded value — still reports the
    `NeedsHydration` to its caller.

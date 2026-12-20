@@ -11,10 +11,13 @@ import {
   VectorSchema,
 } from "../src/generated/sysml_pb.js";
 import {
+  CAPABILITY_INFINITY_VALUE,
   CAPABILITY_RATIONAL_VALUES,
+  CAPABILITY_SET_VALUES,
   MalformedValueError,
   MissingCapabilityError,
   ServerInfo,
+  UnsupportedValueError,
   buildBindings,
   decodeValue,
   encodeValue,
@@ -241,4 +244,40 @@ test("a document binding a double holds reaches a service without rational_value
   bindingRationalsAsReals(quantity);
   const magnitude = quantity.values[0].kind;
   assert.deepEqual(magnitude.case === "quantity" ? magnitude.value.magnitude : undefined, { case: "realMagnitude", value: 0.25 });
+});
+
+test("a non-finite number is sent as the extended Real it is, or refused", () => {
+  const older = new ServerInfo({ version: "v", capabilities: [], answered: true, origin: "test" });
+  const current = new ServerInfo({
+    version: "v",
+    capabilities: [CAPABILITY_INFINITY_VALUE],
+    answered: true,
+    origin: "test",
+  });
+  assert.deepEqual(toValue(Infinity, current).kind, { case: "infinity", value: true });
+  assert.deepEqual(toValue(-Infinity, older).kind, { case: "realValue", value: -Infinity });
+  for (const input of [Infinity, [Infinity], { kind: "real", value: Infinity }] as const) {
+    assert.throws(
+      () => toValue(input, older),
+      (error: unknown) =>
+        error instanceof MissingCapabilityError && error.capability === CAPABILITY_INFINITY_VALUE,
+    );
+  }
+  for (const input of [NaN, [1, NaN], { kind: "real", value: NaN }] as const) {
+    assert.throws(() => toValue(input, current), UnsupportedValueError);
+  }
+});
+
+test("a set listing `*` as both of its spellings lists it twice", () => {
+  const current = new ServerInfo({
+    version: "v",
+    capabilities: [CAPABILITY_INFINITY_VALUE, CAPABILITY_SET_VALUES],
+    answered: true,
+    origin: "test",
+  });
+  const real = { kind: "real", value: Infinity } as const;
+  assert.ok(valuesEqual(real, { kind: "infinity" }));
+  assert.ok(valuesEqual({ kind: "infinity" }, real));
+  assert.ok(!valuesEqual({ kind: "infinity" }, { kind: "real", value: -Infinity }));
+  assert.throws(() => toValue(new Set([Infinity, real]), current), MalformedValueError);
 });

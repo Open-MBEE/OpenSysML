@@ -36,9 +36,10 @@ const msgIndividualOneType = "An individual must be typed by one individual defi
 func pilotTypingMessage(decl declKind) (msg, code string, ok bool) {
 	// A conjugated typing is the conjugation rule's, and an occurrence modifier
 	// carries its own rule (§8.3.9.11) rather than the kind keyword's.
-	// A `feature`, even in a SysML file, is KerML notation stating no usage kind.
+	// A `feature`, even in a SysML file, is KerML notation stating no usage kind,
+	// and so is the payload a flow declares.
 	if decl.isDef || decl.isKerML() || decl.conjugated || decl.isOccurrenceUsage() ||
-		decl.keyword == "feature" {
+		decl.keyword == "feature" || decl.isPayload {
 		return "", "", false
 	}
 	if decl.isReferenceUsage() {

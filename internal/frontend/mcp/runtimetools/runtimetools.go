@@ -29,6 +29,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	sysmlgrpc "github.com/Open-MBEE/OpenSysML/internal/frontend/grpc"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/mcp/toolkit"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/reference"
 )
 
 // group holds what every runtime tool shares: the service and the workspace
@@ -36,6 +37,7 @@ import (
 type group struct {
 	svc  *sysmlgrpc.Service
 	root toolkit.Root
+	refs *reference.Catalog
 }
 
 // Register adds the runtime tools to s over svc; root is the workspace folder a
@@ -45,8 +47,9 @@ func Register(s *mcp.Server, svc *sysmlgrpc.Service, root string) error {
 	if err != nil {
 		return err
 	}
-	g := &group{svc: svc, root: r}
+	g := &group{svc: svc, root: r, refs: reference.CatalogFromEnvironment()}
 	g.registerInfo(s)
+	g.registerReference(s)
 	g.registerExplain(s)
 	g.registerParse(s)
 	g.registerDiagnostics(s)
@@ -59,6 +62,7 @@ func Register(s *mcp.Server, svc *sysmlgrpc.Service, root string) error {
 	g.registerQueries(s)
 	g.registerConversion(s)
 	g.registerImportData(s)
+	g.registerImportDiagram(s)
 	g.registerCompareResults(s)
 	return nil
 }
@@ -67,7 +71,7 @@ func Register(s *mcp.Server, svc *sysmlgrpc.Service, root string) error {
 type Source struct {
 	Path     string `json:"path" jsonschema:"name the document is reported by in diagnostics and indexed under; a .kerml extension makes it KerML unless language says otherwise"`
 	Text     string `json:"text" jsonschema:"the document's source text; empty is an empty document"`
-	Language string `json:"language,omitempty" jsonschema:"sysml or kerml; empty is inferred from path's extension, sysml when it has none"`
+	Language string `json:"language,omitempty" jsonschema:"sysml or kerml notation, or a graph of the model as api-json or ttl; empty is inferred from path's extension, sysml when it has none"`
 }
 
 // ModelInput names the model a tool works on: a modelHash an earlier call
@@ -101,16 +105,17 @@ func (g *group) resolve(ctx context.Context, in ModelInput) (model, error) {
 	case !given:
 		return model{}, argumentError("a model is needed: modelHash, or paths and/or sources to parse")
 	}
-	resp, err := g.parse(ctx, in, "")
+	resp, err := g.parse(ctx, in, "", nil)
 	if err != nil {
 		return model{}, err
 	}
 	return model{hash: resp.GetModelHash(), parsed: resp}, nil
 }
 
-// parse parses in's documents as one model, relative to base when given.
-func (g *group) parse(ctx context.Context, in ModelInput, base string) (*pb.ParseSourcesResponse, error) {
-	req := &pb.ParseSourcesRequest{StrictConformance: in.StrictConformance, BaseModelHash: base}
+// parse parses in's documents as one model, relative to base when given. A
+// stated keep is passed to ParseSources, which refuses it without its capability.
+func (g *group) parse(ctx context.Context, in ModelInput, base string, keep *bool) (*pb.ParseSourcesResponse, error) {
+	req := &pb.ParseSourcesRequest{StrictConformance: in.StrictConformance, BaseModelHash: base, Keep: keep}
 	for _, path := range in.Paths {
 		if strings.TrimSpace(path) == "" {
 			return nil, argumentError("paths must not hold an empty path")
@@ -134,12 +139,18 @@ func (g *group) parse(ctx context.Context, in ModelInput, base string) (*pb.Pars
 			Name:     src.Path,
 		})
 	}
-	if single, ok := singleFileRequest(req); ok && !g.svc.Supports(sysmlgrpc.CapabilityParseSources) {
-		resp, err := g.svc.ParseFile(ctx, single)
-		if err != nil {
-			return nil, toolError(err)
+	if keep != nil && len(req.Documents) == 1 {
+		// As the clients refuse it on their one-document calls: such a model is always kept.
+		return nil, argumentError("keep applies to a model of several documents: a model of one document is always kept")
+	}
+	if keep == nil {
+		if single, ok := singleFileRequest(req); ok && !g.svc.Supports(sysmlgrpc.CapabilityParseSources) {
+			resp, err := g.svc.ParseFile(ctx, single)
+			if err != nil {
+				return nil, toolError(err)
+			}
+			return parseFileAsSources(resp), nil
 		}
-		return parseFileAsSources(resp), nil
 	}
 	resp, err := g.svc.ParseSources(ctx, req)
 	if err != nil {
@@ -204,7 +215,7 @@ func argumentError(format string, args ...any) error {
 }
 
 // toolError turns a refused RPC into a tool error that keeps the status code's name and the message, as a client
-// reads them on the wire, and after them the QVTS::QueryResult view a query asked for with asView failed with.
+// reads them on the wire, and after them the QVTSView::QueryResult view a query asked for with asView failed with.
 func toolError(err error) error {
 	var cerr *connect.Error
 	if errors.As(err, &cerr) {
@@ -276,7 +287,8 @@ func result(resp proto.Message, m model) (Result, error) {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, err
 	}
-	if m.parsed != nil {
+	// A response naming a model of its own, the edited one or none on a dry run, keeps its answer.
+	if _, own := out["modelHash"]; m.parsed != nil && !own {
 		out["modelHash"] = m.hash
 	}
 	return out, nil
@@ -523,4 +535,10 @@ func coordinateFrameText(frame *pb.CoordinateFrame) string {
 		units = append(units, axis.GetUnit())
 	}
 	return frame.GetName() + " [" + strings.Join(units, ", ") + "]"
+}
+
+// underRoot confines the picture files a call made with the returned context reads to the
+// workspace root, whatever a document given as text is named: each is judged as it is opened.
+func (g *group) underRoot(ctx context.Context) context.Context {
+	return sysmlgrpc.WithPictureGuard(ctx, g.root.Opens)
 }

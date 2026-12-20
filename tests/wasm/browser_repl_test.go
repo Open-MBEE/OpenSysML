@@ -10,9 +10,42 @@ import (
 	"testing"
 )
 
-// replGzipBudget bounds the gzipped RE (-tags sysml_re) js sysml the CLI page downloads for its in-browser REPL, as the gate links and
-// `make build-release-wasm` ships it (-trimpath, stripped, library snapshot embedded): 16,412,637 bytes under go1.27.4 on 2026-11-17 at develop 65d6c25003.
-const replGzipBudget = 16500000
+// replGzipBudget bounds the gzipped browser REPL build the CLI page downloads, as linkBrowserREPL links and `make build-release-wasm`
+// ships it (-trimpath, stripped, library snapshot embedded, no inlining in the module's packages): 14,703,772 bytes under go1.27.4 on 2026-12-02 at develop e504913d2e,
+// 14,917,161 with the NASASTD7009 library, 14,951,475 with package-declared connection routing.
+// Widened on 2026-12-05 to the size the merge queue measured at develop e821309354 plus 500,000 bytes: 15,073,760 gzipped, so replGzipBudget = 15,573,760; every WebAssembly
+// gzip budget is pinned this way, measured develop plus 500 KB, and re-pinned at each release.
+// Raised on 2026-12-13 for the message event redefinitions: 15,557,395 at develop 1515e1ba5b, 15,592,953 with them.
+// Raised on 2026-12-15 with develop at the budget: 15,650,771 at develop ed4921ccd8, 15,652,493 in the merge queue with the next runtime change on top.
+// Raised 2026-12-16: 15,699,207 at develop e44ad7b5d6, 15,704,725 with the parser's nesting bound.
+// Re-pinned on 2026-12-17 for release 0.14.0 to the size measured at release/0.14.0 dfec755c7f with the 0.14.0 version bump on top, under go1.27.5, plus 500,000 bytes: 15,742,975 gzipped, so replGzipBudget = 16,242,975.
+const replGzipBudget = 16242975
+
+// linkBrowserREPL links the RE js sysml with the Makefile's REPL_WASM_GCFLAGS, which every
+// Makefile recipe building that module for a page (-trimpath -tags sysml_re) must pass too.
+func linkBrowserREPL(t *testing.T) string {
+	t.Helper()
+	gcflags := makefileGCFlags(t, "REPL_WASM_GCFLAGS")
+	raw, err := os.ReadFile(filepath.Join("..", "..", "Makefile"))
+	if err != nil {
+		t.Fatalf("reading the Makefile: %v", err)
+	}
+	builds := 0
+	for _, line := range strings.Split(string(raw), "\n") {
+		if !strings.Contains(line, "-trimpath -tags sysml_re") ||
+			(!strings.Contains(line, "sysml-prod.wasm") && !strings.Contains(line, "sysml-repl.wasm")) {
+			continue
+		}
+		builds++
+		if !strings.Contains(line, "$(REPL_WASM_GCFLAGS)") {
+			t.Errorf("a browser REPL recipe builds without $(REPL_WASM_GCFLAGS), so it ships a module the gate did not measure:\n%s", line)
+		}
+	}
+	if builds == 0 {
+		t.Error("no Makefile recipe builds the browser REPL; the pattern no longer matches it")
+	}
+	return link(t, wasmTarget{name: "js", goos: "js"}, "sysml", "sysml_re", gcflags)
+}
 
 // TestBrowserREPLWalkthroughs runs every walkthrough the CLI page offers
 // (docs/assets/repl-walkthroughs.json) through the page's own host,
@@ -20,8 +53,7 @@ const replGzipBudget = 16500000
 // and requires each step's output to say what the step's narration promises.
 func TestBrowserREPLWalkthroughs(t *testing.T) {
 	requireNode(t)
-	js := wasmTarget{name: "js", goos: "js"}
-	bin := link(t, js, "sysml", "sysml_re")
+	bin := linkBrowserREPL(t)
 	assets := filepath.Join("..", "..", "docs", "assets")
 	toursFile := filepath.Join(assets, "repl-walkthroughs.json")
 	raw, err := os.ReadFile(toursFile)

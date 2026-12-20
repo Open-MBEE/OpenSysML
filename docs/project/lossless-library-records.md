@@ -467,7 +467,7 @@ loader itself produces:
 - The parser reports **0 diagnostics** on all 95 files, so nothing arrives from the parse itself.
 - `passes.Analyze` over those documents reports **95** diagnostics: 40 `usage-typing` errors,
   26 `unresolved` errors, 14 `feature-reference-featuring-types` errors, 5 `specialization-cycle`
-  errors, 4 `invocation-not-behavior` errors, 3 `result-expression-at-most-one` errors, 2 `one-type`
+  warnings, 4 `invocation-not-behavior` errors, 3 `result-expression-at-most-one` errors, 2 `one-type`
   errors and 1 `redefinition-no-derived-name` warning.
 
 None of the 95 reach a user by themselves: `Workspace` analyses only the documents it was given

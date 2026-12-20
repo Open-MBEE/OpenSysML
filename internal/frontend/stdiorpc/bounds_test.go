@@ -14,6 +14,7 @@ import (
 
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/jsonrpc"
 )
 
 // heldService answers GetServerInfo only once release is closed.
@@ -81,12 +82,12 @@ func TestServeRefusesCallsPastTheInFlightBound(t *testing.T) {
 	go func() { _, _ = io.WriteString(inW, frames.String()) }()
 
 	answers := bufio.NewReader(outR)
-	read := func() response {
+	read := func() jsonrpc.Response {
 		f, err := readFrame(answers)
 		if err != nil {
 			t.Fatalf("read an answer: %v", err)
 		}
-		var res response
+		var res jsonrpc.Response
 		if err := json.Unmarshal(f.body, &res); err != nil {
 			t.Fatal(err)
 		}
@@ -142,13 +143,13 @@ func TestServeReadsOnWhileRefusalsWaitForThePeer(t *testing.T) {
 	}
 
 	answers := bufio.NewReader(outR)
-	read := func() response {
+	read := func() jsonrpc.Response {
 		t.Helper()
 		f, err := readFrame(answers)
 		if err != nil {
 			t.Fatalf("read an answer: %v", err)
 		}
-		var res response
+		var res jsonrpc.Response
 		if err := json.Unmarshal(f.body, &res); err != nil {
 			t.Fatal(err)
 		}

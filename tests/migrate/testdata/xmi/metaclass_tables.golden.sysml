@@ -13,11 +13,10 @@ package Model {
                 }
                 action 'halt 2' : halt;
                 state def Cycle {
-                    in ref context : Pump[1];
                     entry; then Idle;
                     state Idle;
                     state Running {
-                        entry action : halt { in ref :>> context = Cycle::context; }
+                        entry action : halt;
                     }
                     transition first Idle then Running;
                 }

@@ -183,7 +183,7 @@ package OpenSysMLPipeline {
     #SemanticEngine part def PassRegistry :> Stage {
         attribute :>> goPackage = "internal/check/passes";
         attribute tierCount : Integer = 4;
-        attribute passCount : Integer = 66;
+        attribute passCount : Integer = 72;
         attribute sortsByLevel : Boolean = true;
         attribute skipsDocumentScopedAboveFailure : Boolean = true;
 
@@ -195,6 +195,12 @@ package OpenSysMLPipeline {
         // The undefined `~` reads only the written operator, so an unresolved
         // name never hides the warning.
         part undefinedOperator : SyntaxCheck { attribute :>> goType = "UndefinedOperatorPass"; }
+        // The opt-in model hygiene lints that read one document's declarations:
+        // naming conventions, missing documentation, empty enumerations.
+        part modelHygiene : SyntaxCheck {
+            attribute :>> goType = "ModelHygienePass";
+            attribute :>> elementScoped = true;
+        }
         part nameResolution : NameResolutionCheck { attribute :>> goType = "NameResolutionPass"; }
         part stateTransitions : NameResolutionCheck { attribute :>> goType = "StateTransitionPass"; }
         part actionEndpoints : NameResolutionCheck {
@@ -204,6 +210,11 @@ package OpenSysMLPipeline {
         // A lint: a signal trigger's name no declaration and no send accounts for.
         part undeclaredSignals : NameResolutionCheck {
             attribute :>> goType = "UndeclaredSignalPass";
+            attribute :>> elementScoped = true;
+        }
+        // An opt-in lint: a definition no document of the workspace names.
+        part unusedDefinitions : NameResolutionCheck {
+            attribute :>> goType = "UnusedDefinitionPass";
             attribute :>> elementScoped = true;
         }
         // A lint: a deferred signal's keeping loop written without its marker.
@@ -234,6 +245,7 @@ package OpenSysMLPipeline {
             attribute :>> elementScoped = true;
         }
         part constraints : ConstraintCheck { attribute :>> goType = "ConstraintPass"; }
+        part strictRedefinitions : ConstraintCheck { attribute :>> goType = "StrictRedefinitionPass"; }
         part documentQueries : ConstraintCheck {
             attribute :>> goType = "QueryPass";
             attribute :>> elementScoped = true;
@@ -314,10 +326,16 @@ package OpenSysMLPipeline {
             attribute :>> goType = "ActionStepMultiplicityPass";
             attribute :>> elementScoped = true;
         }
-        part behaviorOrders : ConstraintCheck { attribute :>> goType = "BehaviorOrderPass"; }
+        part behaviorOrders : ConstraintCheck {
+            attribute :>> goType = "BehaviorOrderPass";
+            attribute :>> elementScoped = true;
+        }
         part oosemMethod : ConstraintCheck { attribute :>> goType = "OOSEMMethodPass"; }
         part mosa : ConstraintCheck { attribute :>> goType = "MOSAPass"; }
         part npr7123 : ConstraintCheck { attribute :>> goType = "NPR7123Pass"; }
+        part nasastd7009 : ConstraintCheck { attribute :>> goType = "NASASTD7009Pass"; }
+        part hdbk1009 : ConstraintCheck { attribute :>> goType = "HDBK1009Pass"; }
+        part npr7150 : ConstraintCheck { attribute :>> goType = "NPR7150Pass"; }
         part nestedRedefinitions : ConstraintCheck { attribute :>> goType = "NestedRedefinitionPass"; }
 
         in item typed : TypeTable;
@@ -379,7 +397,7 @@ package OpenSysMLPipeline {
     // otherwise — also when the build embedded none, as a module-proxy install does.
     #SemanticEngine part def StandardLibrary :> Stage {
         attribute :>> goPackage = "internal/workspace/libs";
-        attribute bundledFileCount : Integer = 112;
+        attribute bundledFileCount : Integer = 116;
         attribute cached : Boolean = true;
         attribute snapshotFile : String = "internal/workspace/libs/stdlib.snapshot";
         attribute snapshotTracked : Boolean = false;
@@ -498,7 +516,7 @@ package OpenSysMLPipeline {
         part evaluationSteps : Budget {
             attribute :>> counts = "expression evaluation steps";
             attribute :>> envVar = "OPENSYSML_MAX_STEPS";
-            attribute :>> defaultBound = 10000000;
+            attribute :>> defaultBound = 650000;
             attribute :>> exhaustion = "evaluation step limit exceeded";
         }
         part actionSteps : Budget {

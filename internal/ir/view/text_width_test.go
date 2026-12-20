@@ -1,6 +1,7 @@
 package view
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -65,6 +66,14 @@ func TestTextIsTheUnboundedWidth(t *testing.T) {
 	}
 	if strings.Count(rendering.Text(), "\n") >= strings.Count(rendering.TextWidth(48), "\n") {
 		t.Errorf("writing the table to 48 columns wrapped nothing:\n%s", rendering.TextWidth(48))
+	}
+}
+
+// TestTextTreeOfNoRenderingIsAnError refuses a nil rendering instead of panicking.
+func TestTextTreeOfNoRenderingIsAnError(t *testing.T) {
+	var rendering *Rendering
+	if _, _, err := rendering.TextTree(Options{}); !errors.Is(err, ErrNoRendering) {
+		t.Errorf("TextTree of a nil rendering: err = %v, want ErrNoRendering", err)
 	}
 }
 

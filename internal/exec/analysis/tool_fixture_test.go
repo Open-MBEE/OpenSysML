@@ -6,10 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -22,7 +20,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
-	"github.com/Open-MBEE/OpenSysML/tests/testutil/gobuild"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
 )
 
 // pilotFixture is the pilot corpus file declaring ComputeDynamics, the action ToolExecution
@@ -171,32 +169,14 @@ const (
 	standinCounter = "TOOL_STANDIN_COUNTER"
 )
 
-var (
-	standinOnce sync.Once
-	standinPath string
-	standinErr  error
-)
-
 // standin builds the stand-in tool once per test binary and returns its path.
 func standin(t *testing.T) string {
 	t.Helper()
-	standinOnce.Do(func() {
-		dir, err := os.MkdirTemp("", "toolstandin")
-		if err != nil {
-			standinErr = err
-			return
-		}
-		standinPath = filepath.Join(dir, "toolstandin")
-		build := exec.Command("go", gobuild.Args(standinPath)...)
-		build.Dir = filepath.Join("testdata", "toolstandin")
-		if out, err := build.CombinedOutput(); err != nil {
-			standinErr = fmt.Errorf("go build: %v\n%s", err, out)
-		}
-	})
-	if standinErr != nil {
-		t.Fatalf("building the stand-in tool: %v", standinErr)
+	path, err := testBuilds.Build("toolstandin", filepath.Join("testdata", "toolstandin"))
+	if err != nil {
+		t.Fatalf("building the stand-in tool: %v", err)
 	}
-	return standinPath
+	return path
 }
 
 // pilotEntry is the manifest entry the fixture's ToolExecution resolves to, answered by
@@ -209,7 +189,7 @@ func pilotEntry(executable string) ToolEntry {
 // manifestDir writes one JSON file per entry into a directory of the test's own.
 func manifestDir(t *testing.T, entries ...ToolEntry) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := privatedir.New(t)
 	for i, entry := range entries {
 		data, err := json.MarshalIndent(entry, "", "  ")
 		if err != nil {

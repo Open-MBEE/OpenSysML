@@ -35,7 +35,8 @@ package test {
 		return : Real = x - y;
 	}
 
-	// A subtype adds a parameter after the inherited ones.
+	// A subtype's first input, stating no redefinition, redefines the base's first
+	// by position (KerML 7.4.7.2): the inherited name reads the same binding.
 	calc def Extended :> Base {
 		in z : Real = 0.5;
 		return : Real = x * y + z;

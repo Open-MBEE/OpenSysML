@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -86,8 +87,8 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	if err := options.Compartments.check(); err != nil {
 		return "", err
 	}
-	r = r.showing(options.Show)
-	direction := options.Direction
+	r = r.sharingRoles(options.Roles).showing(options.Show)
+	direction := r.flow(options.Direction)
 	if direction == "" && r.Kind == KindCase {
 		direction = DirectionLeftRight
 	}
@@ -136,11 +137,20 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	w.writeNotes(over, depth, false)
 	w.writePictures(depth, true)
 	if framed {
-		w.writeFrameCompartments(r, edges)
+		w.writeFrameCompartments(r)
 		b.WriteString("  }\n")
 	}
+	order := r.rankOrder()
 	for _, edge := range edges {
-		w.writeEdge(edge, w.dotEdgeAttributes(edge))
+		attrs := w.dotEdgeAttributes(edge)
+		if len(w.rankLinks) > 0 && order.against(edge.From, edge.To) {
+			// An edge against the ranks ranks nothing, or it would undo the rank links.
+			attrs = append(attrs, "constraint=false")
+		}
+		w.writeEdge(edge, attrs)
+	}
+	for _, link := range w.rankLinks {
+		w.writeEdge(Edge{From: link.From, To: link.To}, []string{"style=invis"})
 	}
 	w.writeAnchors(w.notes, edges)
 	b.WriteString("}\n")
@@ -154,7 +164,7 @@ func (w *dotWriter) writeEmpty(r *Rendering, edges []Edge) {
 	indent := "  "
 	if framed {
 		w.openFrame(r, edges)
-		w.writeFrameCompartments(r, edges)
+		w.writeFrameCompartments(r)
 		indent = "    "
 	}
 	fmt.Fprintf(&w.b, "%s\"empty\" [shape=plaintext, label=%s];\n", indent, dotQuote(r.EmptyReason()))
@@ -194,6 +204,18 @@ func (w *dotWriter) settleEdges(r *Rendering, unplaced Unplaced) []Edge {
 		if len(edge.Route) == 1 {
 			p := edge.Route[0]
 			w.notices = append(w.notices, fmt.Sprintf("route of %s->%s is one waypoint, (%s, %s); a line needs two", edge.From, edge.To, formatCoord(p.X), formatCoord(p.Y)))
+		}
+	}
+	if !w.placement.positioned() {
+		// A positioned drawing pins every node; only one Graphviz lays out is ranked.
+		for _, link := range r.rankLinks() {
+			if !w.draws(link.From) || !w.draws(link.To) {
+				continue
+			}
+			w.rankLinks = append(w.rankLinks, link)
+			if w.clipped(link.From, link.To) || w.clipped(link.To, link.From) {
+				w.compound = true
+			}
 		}
 	}
 	return edges
@@ -250,14 +272,133 @@ func (w *dotWriter) openFrame(r *Rendering, edges []Edge) {
 		fmt.Fprintf(&w.b, "    %s;\n", attr)
 	}
 	if w.placement.positioned() {
-		box := w.extent(edges)
-		if c := w.canvas; c == nil || !c.HasSize {
-			box = nodeBox{low: Point{X: box.low.X - dotFrameMargin, Y: box.low.Y - dotFrameMargin - dotFrameHeader},
-				high: Point{X: box.high.X + dotFrameMargin, Y: box.high.Y + dotFrameMargin}}
+		w.frame = w.layoutFrame(r, edges, header)
+		fmt.Fprintf(&w.b, "    bb=%s;\n", dotQuote(w.dotBB(w.frame.box)))
+		if len(w.frame.cells) > 0 {
+			for i, corner := range [2]Point{w.frame.box.low, w.frame.box.high} {
+				fmt.Fprintf(&w.b, "    %s [%s, %s];\n", dotQuote(dotFrameCorners[i]), strings.Join(dotInvisibleAttributes, ", "), w.dotPin(corner))
+			}
 		}
-		fmt.Fprintf(&w.b, "    bb=%s;\n", dotQuote(w.dotBB(box)))
 	}
 }
+
+// dotFrameCorners are the sizeless points pinned at two corners of a positioned frame
+// with compartments: Graphviz draws a cluster round its nodes, whatever its `bb`.
+var dotFrameCorners = [2]string{"frame_0", "frame_1"}
+
+// dotFrameLayout is where a positioned drawing's frame and its info compartments
+// are drawn, in pixels: the frame's box, and each compartment's by its corner.
+type dotFrameLayout struct {
+	box   nodeBox
+	cells map[string]nodeBox
+}
+
+// layoutFrame is a positioned frame, widened to hold its header and compartments, each
+// in a band outside the drawing or, on a sized canvas, at a corner nothing is drawn at.
+func (w *dotWriter) layoutFrame(r *Rendering, edges []Edge, header string) dotFrameLayout {
+	extent := w.extent(edges)
+	sized := w.canvas != nil && w.canvas.HasSize
+	box, pad := extent, 0.0
+	if !sized {
+		pad = dotFrameMargin
+		box = nodeBox{low: Point{X: extent.low.X - pad, Y: extent.low.Y - pad - dotFrameHeader},
+			high: Point{X: extent.high.X + pad, Y: extent.high.Y + pad}}
+	}
+	sizes := map[string]Point{}
+	if r.Frame != nil && !w.skin.cameo {
+		for _, c := range r.Frame.Compartments() {
+			width, height := w.labels.dotTextBox(strings.Split(strings.Join(c.Lines, "\n"), "\n"))
+			sizes[c.Corner] = Point{X: width, Y: height}
+		}
+	}
+	layout := dotFrameLayout{box: box, cells: map[string]nodeBox{}}
+	if len(sizes) == 0 {
+		return layout
+	}
+	top, left, right := sizes[FrameTopRight], sizes[FrameBottomLeft], sizes[FrameBottomRight]
+	inner := math.Max(extent.high.X-extent.low.X, math.Max(top.X, left.X+right.X))
+	box.high.X = math.Max(extent.low.X+inner+pad, box.low.X+w.frameHeaderWidth(header))
+	low, high, tall := box.low.X+pad, box.high.X-pad, extent.high.Y-extent.low.Y
+	if top.Y > 0 {
+		cell := nodeBox{low: Point{X: high - top.X, Y: extent.low.Y}, high: Point{X: high, Y: extent.low.Y + top.Y}}
+		if !sized || top.Y > tall || w.drawnOver(edges, cell) {
+			cell.low.Y, cell.high.Y = extent.low.Y-top.Y, extent.low.Y
+			box.low.Y = cell.low.Y - pad - dotFrameHeader
+		}
+		layout.cells[FrameTopRight] = cell
+	}
+	if band := math.Max(left.Y, right.Y); band > 0 {
+		floor := extent.high.Y
+		cells := func() []nodeBox {
+			return []nodeBox{{low: Point{X: low, Y: floor - left.Y}, high: Point{X: low + left.X, Y: floor}},
+				{low: Point{X: high - right.X, Y: floor - right.Y}, high: Point{X: high, Y: floor}}}
+		}
+		placed := cells()
+		above := layout.cells[FrameTopRight]
+		if !sized || band > tall || placed[0].overlap(above) > 0 || placed[1].overlap(above) > 0 || w.drawnOver(edges, placed...) {
+			floor += band
+			box.high.Y = floor + pad
+			placed = cells()
+		}
+		if left.Y > 0 {
+			layout.cells[FrameBottomLeft] = placed[0]
+		}
+		if right.Y > 0 {
+			layout.cells[FrameBottomRight] = placed[1]
+		}
+	}
+	layout.box = box
+	return layout
+}
+
+// drawnOver reports whether anything placed (a node, a note, a picture or an
+// edge's route) is drawn over any of the cells.
+func (w *dotWriter) drawnOver(edges []Edge, cells ...nodeBox) bool {
+	for _, cell := range cells {
+		if width, height := cell.size(); width <= 0 || height <= 0 {
+			continue
+		}
+		for _, box := range w.boxes {
+			if cell.overlap(box) > 0 {
+				return true
+			}
+		}
+		for _, box := range w.noteBoxes {
+			if cell.overlap(box) > 0 {
+				return true
+			}
+		}
+		for _, picture := range w.pictures {
+			if cell.overlap(pictureBox(picture)) > 0 {
+				return true
+			}
+		}
+		for _, edge := range edges {
+			for i := 1; i < len(edge.Route); i++ {
+				if cell.crossing(edge.Route[i-1], edge.Route[i]) > 0 {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// frameHeaderWidth is the width a frame needs for its header: its widest line, measured
+// bold at the graph's font size, the widest any part is set, and the cluster's margins.
+func (w *dotWriter) frameHeaderWidth(header string) float64 {
+	var width float64
+	for _, line := range dotLineBreak.Split(header, -1) {
+		width = math.Max(width, dotTextWidth(html.UnescapeString(dotTag.ReplaceAllString(line, "")), dotFontSize, true))
+	}
+	return width + 2*dotFrameMargin
+}
+
+// A line break of an HTML-like label, and any tag of one.
+var (
+	dotLineBreak = regexp.MustCompile(`<br[^>]*>`)
+	dotTag       = regexp.MustCompile(`<[^>]*>`)
+)
 
 // The frame cluster's name, the margin it keeps round the drawing and the
 // height of its header line, in points.
@@ -288,27 +429,17 @@ func (w *dotWriter) viewFrameName(frame *Frame) string {
 // view's annotations at the bottom right. A positioned drawing pins each at its
 // corner; an unpositioned one ranks the top compartment first and the bottom
 // ones last, Graphviz choosing where along the rank they sit.
-func (w *dotWriter) writeFrameCompartments(r *Rendering, edges []Edge) {
+func (w *dotWriter) writeFrameCompartments(r *Rendering) {
 	if r.Frame == nil || w.skin.cameo {
 		return
-	}
-	var box nodeBox
-	if w.placement.positioned() {
-		box = w.extent(edges)
 	}
 	for _, c := range r.Frame.Compartments() {
 		id := dotFrameCompartmentID(c.Corner)
 		attrs := []string{"shape=none", dotMarginZero, dotLabelAttribute("<" + w.labels.sized(w.labels.size(), w.labels.keywordSize(), dotEscape(strings.Join(c.Lines, "\n"))) + ">")}
 		if w.placement.positioned() {
-			width, height := w.labels.dotTextBox(c.Lines)
-			corner := Point{X: box.high.X - width/2, Y: box.low.Y + height/2}
-			if c.Corner != FrameTopRight {
-				corner.Y = box.high.Y - height/2
-			}
-			if c.Corner == FrameBottomLeft {
-				corner.X = box.low.X + width/2
-			}
-			attrs = append(attrs, w.dotPin(corner), dotWidthAttr(width), dotHeightAttr(height))
+			cell := w.frame.cells[c.Corner]
+			width, height := cell.size()
+			attrs = append(attrs, w.dotPin(cell.centre()), dotWidthAttr(width), dotHeightAttr(height))
 		}
 		if w.placement.positioned() {
 			fmt.Fprintf(&w.b, "    %s [%s];\n", dotQuote(id), strings.Join(attrs, ", "))
@@ -392,6 +523,7 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	w.lines = options.Lines
 	w.labels = labelsOf(r.Roots, skin.cameo || w.placement.positioned() && !arranged, w.omitted, r.Shown)
 	w.labels.skin = skin
+	w.labels.nested = r.nestedFeatures()
 	w.placeNodes(r.Roots, r.Edges)
 	w.edges = w.ledEdges(r.Edges)
 	w.collectPorts(r.Roots)
@@ -617,10 +749,12 @@ type dotWriter struct {
 	clusters        map[string]bool         // node IDs drawn as clusters
 	enclosing       map[string][]string     // node ID -> the cluster IDs around it
 	compound        bool                    // an edge is clipped at a cluster
+	rankLinks       []rankLink              // the unseen edges ranking siblings
 	lines           Lines                   // the edge routing asked for
 	canvas          *Canvas                 // the surface positions are flipped against
 	placement       *placement              // which nodes have a place, shared with every form
 	drawn           map[string]bool         // node ID -> in the rendering's trees
+	frame           dotFrameLayout          // where a positioned drawing's frame and its compartments are drawn
 	boxes           map[string]nodeBox      // node ID -> the box it is drawn in, for every node that has one
 	spread          map[string]boundarySide // node ID -> the side of its cluster a port member was spread along, its routes ending on it
 	pins            map[string]nodeBox      // port ID -> the box its pin is drawn in, for every port of a boxed node
@@ -731,9 +865,8 @@ func (s dotSkin) rounded(kind string) bool {
 	return !isDefinitionKind(kind)
 }
 
-// dotStyleAttributes is what a Style annotation sets on a node or edge, after
-// the skin: a solid fill, the pen, the text colour, the font and its size. The
-// fill and pen are left out when the palette branch has written them already.
+// dotStyleAttributes is what a Style sets on a node or edge after the skin;
+// coloured leaves out the fill and pen colour the palette branch wrote.
 func dotStyleAttributes(style *Style, coloured bool) []string {
 	if style == nil {
 		return nil
@@ -744,6 +877,9 @@ func dotStyleAttributes(style *Style, coloured bool) []string {
 	}
 	if style.Line != "" && !coloured {
 		attrs = append(attrs, dotColorAttr(style.Line))
+	}
+	if style.LineWidth > 0 {
+		attrs = append(attrs, dotPenWidthAttr(style.LineWidth))
 	}
 	if style.Text != "" {
 		attrs = append(attrs, dotFontColorAttr(style.Text))
@@ -799,6 +935,20 @@ func dotOverridden(attrs []string) []string {
 	}
 	return kept
 }
+
+// dotStyled is attrs with what a Style sets after them, the Style's pen width
+// replacing the one the notation gave.
+func dotStyled(attrs []string, style *Style) []string {
+	if style != nil && style.LineWidth > 0 {
+		attrs = slices.DeleteFunc(attrs, func(attr string) bool { return strings.HasPrefix(attr, dotPenWidthName+"=") })
+	}
+	return append(attrs, dotStyleAttributes(style, false)...)
+}
+
+// dotPenWidthAttr is the `penwidth` attribute of a line width in points.
+func dotPenWidthAttr(width float64) string { return dotPenWidthName + "=" + formatCoord(width) }
+
+const dotPenWidthName = "penwidth"
 
 // dotColorAttr and dotFontAttr are the quoted `color` and `fontname` attributes.
 func dotColorAttr(color string) string     { return "color=" + dotQuote(color) }
@@ -926,8 +1076,24 @@ func (w *dotWriter) placeNodes(roots []*Node, edges []Edge) {
 	if len(derived) == 0 && len(w.spread) == 0 {
 		return
 	}
-	for _, node := range derived {
-		w.boxes[node.ID] = w.derivedBox(node, edges)
+	// A node placed by its neighbours waits for one of them to have a box; one with none takes
+	// its place under its siblings.
+	for waiting := derived; len(waiting) > 0; {
+		var later []*Node
+		for _, node := range waiting {
+			if box, ok := w.derivedBox(node, edges); ok {
+				w.boxes[node.ID] = box
+			} else {
+				later = append(later, node)
+			}
+		}
+		if len(later) == len(waiting) {
+			for _, node := range later {
+				w.boxes[node.ID] = w.besideSiblings(node)
+			}
+			break
+		}
+		waiting = later
 	}
 	for _, root := range roots {
 		w.reboxClusters(root)
@@ -974,9 +1140,32 @@ func (w *dotWriter) placeNode(node *Node, ends map[string][]routeEnd, derived *[
 		w.boxes[node.ID] = w.statedBox(node)
 	case cluster && w.membersBox(node) != nil:
 		w.boxes[node.ID] = *w.membersBox(node)
+	case pinPlaced(node):
+		w.boxes[node.ID] = pinsBox(node)
 	default:
 		w.boxes[node.ID] = w.routedBox(node, reachingEnds(ends[node.ID]))
 	}
+}
+
+// pinsBox is the box of a node no Layout places round the ports pinned on it that one does
+// place: each port's square centred on its Layout, the node a margin out from them.
+func pinsBox(node *Node) nodeBox {
+	var box *nodeBox
+	for _, port := range node.Ports {
+		if !port.Geometry.placed() {
+			continue
+		}
+		at := port.Geometry.centre()
+		pin := pinAround(Point{X: halfPixel(at.X), Y: halfPixel(at.Y)})
+		grown := nodeBox{low: Point{X: pin.low.X - dotClusterMargin, Y: pin.low.Y - dotClusterMargin},
+			high: Point{X: pin.high.X + dotClusterMargin, Y: pin.high.Y + dotClusterMargin}}
+		if box == nil {
+			box = &grown
+			continue
+		}
+		*box = box.union(grown)
+	}
+	return *box
 }
 
 // statedBox is the box a Layout places a plain node in: from its top-left
@@ -1030,9 +1219,21 @@ const dotEndGap = 20
 // derivedBox is the box of a start or final node its neighbours place: centred
 // over the nodes its edges go to and dotEndGap above the topmost, or under the
 // nodes its edges come from and dotEndGap below the lowest.
-func (w *dotWriter) derivedBox(node *Node, edges []Edge) nodeBox {
+func (w *dotWriter) derivedBox(node *Node, edges []Edge) (nodeBox, bool) {
 	width, height := w.labels.dotBox(node)
+	if !endKind(node.Kind) {
+		if box, ok := w.betweenBox(node, edges, width, height); ok {
+			return box, true
+		}
+	}
 	start := node.Kind == startKind || node.Kind == "initial"
+	if !endKind(node.Kind) {
+		// A node with no name only the nodes after it place stands above them.
+		start = !slices.ContainsFunc(edges, func(e Edge) bool {
+			_, boxed := w.boxes[e.From]
+			return e.To == node.ID && boxed
+		})
+	}
 	var sum, n float64
 	edge := math.Inf(1)
 	if !start {
@@ -1055,11 +1256,57 @@ func (w *dotWriter) derivedBox(node *Node, edges []Edge) nodeBox {
 			edge = math.Max(edge, box.high.Y)
 		}
 	}
+	if n == 0 {
+		return nodeBox{}, false
+	}
 	cx := sum / n
 	if start {
-		return nodeBox{low: Point{X: cx - width/2, Y: edge - dotEndGap - height}, high: Point{X: cx + width/2, Y: edge - dotEndGap}}
+		return nodeBox{low: Point{X: cx - width/2, Y: edge - dotEndGap - height}, high: Point{X: cx + width/2, Y: edge - dotEndGap}}, true
 	}
-	return nodeBox{low: Point{X: cx - width/2, Y: edge + dotEndGap}, high: Point{X: cx + width/2, Y: edge + dotEndGap + height}}
+	return nodeBox{low: Point{X: cx - width/2, Y: edge + dotEndGap}, high: Point{X: cx + width/2, Y: edge + dotEndGap + height}}, true
+}
+
+// besideSiblings is the box of a node with no name and no edge: dotEndGap under the lowest
+// of the boxed nodes drawn beside it, at the left of the leftmost.
+func (w *dotWriter) besideSiblings(node *Node) nodeBox {
+	width, height := w.labels.dotBox(node)
+	left, bottom := math.Inf(1), math.Inf(-1)
+	if parent := w.placement.parents[node.ID]; parent != nil {
+		for _, sibling := range parent.Children {
+			if box, ok := w.boxes[sibling.ID]; ok && sibling != node {
+				left, bottom = math.Min(left, box.low.X), math.Max(bottom, box.high.Y)
+			}
+		}
+	}
+	if math.IsInf(left, 0) {
+		left, bottom = 0, -dotEndGap
+	}
+	return nodeBox{low: Point{X: left, Y: bottom + dotEndGap}, high: Point{X: left + width, Y: bottom + dotEndGap + height}}
+}
+
+// betweenBox is the box of a node with no name its neighbours place: centred midway between
+// the nodes its edges come from and those they go to, when both sides have a box.
+func (w *dotWriter) betweenBox(node *Node, edges []Edge, width, height float64) (nodeBox, bool) {
+	var from, to Point
+	var froms, tos float64
+	for _, e := range edges {
+		other, ok := edgeOtherEnd(e, node.ID)
+		box, boxed := w.boxes[other]
+		if !ok || !boxed || other == node.ID {
+			continue
+		}
+		c := box.centre()
+		if e.To == node.ID {
+			from, froms = Point{X: from.X + c.X, Y: from.Y + c.Y}, froms+1
+		} else {
+			to, tos = Point{X: to.X + c.X, Y: to.Y + c.Y}, tos+1
+		}
+	}
+	if froms == 0 || tos == 0 {
+		return nodeBox{}, false
+	}
+	cx, cy := (from.X/froms+to.X/tos)/2, (from.Y/froms+to.Y/tos)/2
+	return nodeBox{low: Point{X: cx - width/2, Y: cy - height/2}, high: Point{X: cx + width/2, Y: cy + height/2}}, true
 }
 
 // dotReach is the distance from the centre of a node's shape to its border along
@@ -1439,7 +1686,7 @@ func (w *dotWriter) dotNodeAttributes(node *Node) []string {
 	if collapsed(node) {
 		attrs = append(attrs, `comment="collapsed"`)
 	}
-	attrs = append(attrs, w.dotLinkAttributes(node.Origin)...)
+	attrs = append(attrs, w.dotLinkAttributes(node.Origin, node.ElementID)...)
 	return attrs
 }
 
@@ -2156,8 +2403,8 @@ func (w *dotWriter) dotAnchorAttributes(node *Node) []string {
 	return attrs
 }
 
-func (w *dotWriter) dotLinkAttributes(origin Origin) []string {
-	url, ok := w.links.URL(origin)
+func (w *dotWriter) dotLinkAttributes(origin Origin, elementID string) []string {
+	url, ok := w.links.URL(origin, elementID)
 	if !ok {
 		return nil
 	}
@@ -2182,20 +2429,19 @@ func (w *dotWriter) dotClusterAttributes(node *Node) []string {
 	switch g := node.Geometry; {
 	case node.ID == w.frameRoot:
 		label = w.labels.dotFramedLabel(node)
-	case g != nil && g.HasSize:
+	case g != nil && g.HasSize && w.placement.placed[node.ID]:
 		height, _ := w.headroom(node)
 		label, _ = w.labels.dotFittedLabel(node, g.Width, math.Max(height, dotLineHeight(dotFitFloor)))
 	}
 	attrs := []string{dotStyledLabel(label, node.Style)}
-	attrs = append(attrs, w.clusterStyle(node)...)
-	attrs = append(attrs, dotStyleAttributes(node.Style, false)...)
+	attrs = dotStyled(append(attrs, w.clusterStyle(node)...), node.Style)
 	if box, ok := w.boxes[node.ID]; ok && box.low != box.high {
 		attrs = append(attrs, "bb="+dotQuote(w.dotBB(box)))
 	}
 	if g := node.Geometry; g != nil && g.Collapsed {
 		attrs = append(attrs, `comment="collapsed"`)
 	}
-	attrs = append(attrs, w.dotLinkAttributes(node.Origin)...)
+	attrs = append(attrs, w.dotLinkAttributes(node.Origin, node.ElementID)...)
 	return attrs
 }
 
@@ -2364,7 +2610,7 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge) []string {
 	case EdgeDependencyClient:
 		attrs = append(attrs, dirNone, dotStyleDashed)
 	}
-	attrs = append(attrs, dotStyleAttributes(edge.Style, false)...)
+	attrs = dotStyled(attrs, edge.Style)
 	if len(edge.Route) > 1 {
 		route := w.pinnedRoute(edge)
 		attrs = append(attrs, "pos="+dotQuote(w.dotSpline(route, dotArrowtailed(attrs), dotArrowheaded(attrs))))
@@ -2378,7 +2624,7 @@ func (w *dotWriter) dotEdgeAttributes(edge Edge) []string {
 			attrs = append(attrs, "head_lp="+dotQuote(w.dotPoint(w.placeLabel(route, to, w.edgePts(edge), labelTo))))
 		}
 	}
-	attrs = append(attrs, w.dotLinkAttributes(edge.Origin)...)
+	attrs = append(attrs, w.dotLinkAttributes(edge.Origin, edge.ElementID)...)
 	return attrs
 }
 

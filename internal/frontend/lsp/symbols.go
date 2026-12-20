@@ -26,8 +26,7 @@ func (s *Server) DocumentSymbol(ctx context.Context, params *protocol.DocumentSy
 }
 
 // walkDocumentSymbols converts a scope's members (and their child scopes) into
-// a DocumentSymbol tree. A metadata annotation body's declarations live in an
-// anonymous child scope no member owns, so those scopes are walked too.
+// a DocumentSymbol tree, with those of the child scopes no named member owns (isUnnamedScope).
 func walkDocumentSymbols(pos positions, scope *symbols.Scope) []protocol.DocumentSymbol {
 	var out []protocol.DocumentSymbol
 	for _, sym := range scope.Members() {
@@ -46,11 +45,17 @@ func walkDocumentSymbols(pos positions, scope *symbols.Scope) []protocol.Documen
 		out = append(out, ds)
 	}
 	for _, child := range scope.Children() {
-		if isAnnotationBodyScope(child) {
+		if isUnnamedScope(child) {
 			out = append(out, walkDocumentSymbols(pos, child)...)
 		}
 	}
 	return out
+}
+
+// isUnnamedScope reports a scope no named member owns (an annotation's, branch's or loop's body,
+// an unnamed transition, assignment or send), whose named members are reached through it.
+func isUnnamedScope(scope *symbols.Scope) bool {
+	return scope.Owner() == nil || !scope.Owner().Named()
 }
 
 // lspSymbolKind maps a core SymbolKind to the LSP SymbolKind.
@@ -115,7 +120,7 @@ func collectWorkspaceSymbols(scope *symbols.Scope, container, query string, pos 
 		}
 	}
 	for _, child := range scope.Children() {
-		if isAnnotationBodyScope(child) {
+		if isUnnamedScope(child) {
 			collectWorkspaceSymbols(child, container, query, pos, docURI, out)
 		}
 	}

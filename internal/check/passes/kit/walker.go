@@ -11,6 +11,9 @@ import (
 // pointer: one declaration may be registered under several keys.
 type Walker struct {
 	Ctx *Context
+	// Bodies also visits what no symbol's scope holds: the declarations of loop and branch
+	// bodies, and the nodes of bare statements (`if`, loops), which no scope registers.
+	Bodies bool
 	// walked is what the first walk visited, which w8cSymbols already dedupes;
 	// seen is built only when a later walk must dedupe against it.
 	walked []*symbols.Symbol
@@ -22,6 +25,9 @@ func (w *Walker) Walk(scope *symbols.Scope, visit func(*symbols.Symbol)) {
 		return
 	}
 	syms := MemberSymbols(w.Ctx, scope)
+	if w.Bodies {
+		syms = withStatementNodes(w.Ctx.Model(), collectMemberSymbols(scope, true))
+	}
 	if w.walked == nil {
 		w.walked = syms
 		for _, sym := range syms {
@@ -44,6 +50,33 @@ func (w *Walker) Walk(scope *symbols.Scope, visit func(*symbols.Symbol)) {
 	}
 }
 
+// withStatementNodes lists syms with, after each, the statement nodes it owns and theirs.
+func withStatementNodes(model *semantics.Model, syms []*symbols.Symbol) []*symbols.Symbol {
+	if model == nil {
+		return syms
+	}
+	out := make([]*symbols.Symbol, 0, len(syms))
+	seen := make(map[*symbols.Symbol]bool, len(syms))
+	var add func(sym *symbols.Symbol, written ast.Node)
+	add = func(sym *symbols.Symbol, written ast.Node) {
+		if seen[sym] {
+			return
+		}
+		seen[sym] = true
+		// The statement an action usage is written as (`action a assign x := v { … }`) writes that usage's body.
+		if written == nil || sym.Decl != written {
+			out = append(out, sym)
+		}
+		for _, node := range model.StatementNodes(sym) {
+			add(node, symbols.ActionNodeStatementOf(sym.Decl))
+		}
+	}
+	for _, sym := range syms {
+		add(sym, nil)
+	}
+	return out
+}
+
 // w8cSymbols lists the scope tree's symbols once each, in visiting order, and
 // caches the list on ctx for the passes that share it.
 func MemberSymbols(ctx *Context, root *symbols.Scope) []*symbols.Symbol {
@@ -52,7 +85,7 @@ func MemberSymbols(ctx *Context, root *symbols.Scope) []*symbols.Symbol {
 			return cached
 		}
 	}
-	out := collectMemberSymbols(root)
+	out := collectMemberSymbols(root, false)
 	if ctx != nil {
 		if ctx.memberCache == nil {
 			ctx.memberCache = make(map[*symbols.Scope][]*symbols.Symbol)
@@ -62,7 +95,8 @@ func MemberSymbols(ctx *Context, root *symbols.Scope) []*symbols.Symbol {
 	return out
 }
 
-func collectMemberSymbols(root *symbols.Scope) []*symbols.Symbol {
+// collectMemberSymbols lists the scope tree's symbols; bodies adds those declared in loop and branch bodies.
+func collectMemberSymbols(root *symbols.Scope, bodies bool) []*symbols.Symbol {
 	seen := make(map[*symbols.Symbol]bool)
 	var out []*symbols.Symbol
 	var walk func(*symbols.Scope)
@@ -79,6 +113,16 @@ func collectMemberSymbols(root *symbols.Scope) []*symbols.Symbol {
 			walk(sym.Scope)
 			return true
 		})
+		if !bodies {
+			return
+		}
+		for _, child := range scope.Children() {
+			// A loop or branch body is scoped under the namespace its statement is written in; no symbol owns it.
+			switch child.Node().(type) {
+			case *ast.IfBranchNode, *ast.WhileLoopActionNode:
+				walk(child)
+			}
+		}
 	}
 	walk(root)
 	return out

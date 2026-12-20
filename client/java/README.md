@@ -11,11 +11,11 @@ For a task-oriented walkthrough, see the
 <dependency>
   <groupId>org.openmbee</groupId>
   <artifactId>opensysml</artifactId>
-  <version>0.13.0</version>
+  <version>0.14.0</version>
 </dependency>
 ```
 
-The client version follows the core release (`0.13.0`), and the artifact is on Maven Central from
+The client version follows the core release (`0.14.0`), and the artifact is on Maven Central from
 0.10.1. To run against unreleased changes, build and install it into the local repository from a checkout:
 
 ```bash
@@ -134,7 +134,7 @@ The compile-scope dependency is protobuf-java. Nothing else, by default:
 | ---------------------------- | ----: | --------------------------------------- |
 | `protobuf-java` 4.33.1       | 1.8 M | always: the generated messages need it  |
 | `protobuf-java-util` 4.33.1  |  76 K | only `Encoding.JSON`, declared optional  |
-| `gson` 2.11.0                | 291 K | only `Encoding.JSON` and `org.openmbee.opensysml.repository` (publication to a SysML v2 API server), declared optional |
+| `gson` 2.11.0                | 291 K | only `Encoding.JSON` and `org.openmbee.opensysml.repository` (publication to and pull from a SysML v2 API server), declared optional |
 
 There is no gRPC, no Netty and no `tcnative`. The transport is
 `java.net.http.HttpClient` from the JDK, speaking the Connect protocol: unary

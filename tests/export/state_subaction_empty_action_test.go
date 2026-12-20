@@ -11,6 +11,7 @@ import (
 // A bare `entry;` performs an anonymous empty ActionUsage its StateSubactionMembership owns
 // (SysML.xtext EmptyActionUsage), as the pilot exports it; both readers write it back as `entry;`.
 func TestBareStateSubactionStatesItsEmptyAction(t *testing.T) {
+	t.Parallel()
 	const model = "package P {\n    state def S {\n        entry;\n        then idle;\n        state idle;\n        do;\n        exit;\n    }\n}\n"
 	turtle, err := convert.Convert("s.sysml", []byte(model), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {
@@ -26,7 +27,7 @@ func TestBareStateSubactionStatesItsEmptyAction(t *testing.T) {
 			continue
 		}
 		membership := triple.Subject
-		if owner, _ := graph.Object(membership, rdf.SysML+"owner"); owner.Value == "" {
+		if owner, _ := graph.Object(membership, rdf.SysML+"owningRelatedElement"); owner.Value == "" {
 			continue // a library membership the graph names, not one of S's
 		}
 		kind, _ := graph.Lexical(membership, rdf.SysML+"kind")
@@ -75,6 +76,7 @@ func TestBareStateSubactionStatesItsEmptyAction(t *testing.T) {
 // An anonymous subaction written with a body, `entry action { }`, keeps its own declaration: the membership is
 // the positioned element and both readers write the braced form back, not the bare keyword.
 func TestBracedEmptySubactionKeepsItsDeclaration(t *testing.T) {
+	t.Parallel()
 	const model = "package P {\n    action def A;\n    state def S {\n        entry action { }\n        do action : A;\n        exit;\n    }\n}\n"
 	turtle, err := convert.Convert("p.sysml", []byte(model), convert.FormatSysML, convert.FormatTurtle)
 	if err != nil {

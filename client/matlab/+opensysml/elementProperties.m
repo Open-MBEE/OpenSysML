@@ -9,12 +9,14 @@ function answer = elementProperties(model, element, varargin)
 %   property name to its record: name, definingClass, many, derived, values, unsupported)
 %   and 'excludedDocuments' (a cell of structs with document and error: the documents
 %   the model was read without, empty when the whole model was read).
-%   Requires the element_properties capability.
+%   Requires the element_properties capability. A trailing struct states options:
+%   'lookup', and 'includeImplied' (true reads the model with its implied relationships
+%   included as elements, which requires element_properties_implied too).
 
     if nargin < 2 || isempty(element)
         opensysml.internal.raise('opensysml:argument', 'an element id or qualified name is required');
     end
-    options = struct('lookup', 'either');
+    options = struct('lookup', 'either', 'includeImplied', false);
     if ~isempty(varargin) && isstruct(varargin{end})
         given = [fieldnames(varargin{end}), struct2cell(varargin{end})]';
         options = opensysml.internal.nameValueOptions(options, given(:)', 'elementProperties');
@@ -25,12 +27,23 @@ function answer = elementProperties(model, element, varargin)
         properties{i} = char(varargin{i});
     end
     model.connection.require('element_properties');
+    needed = {'element_properties'};
+    if ~(islogical(options.includeImplied) && isscalar(options.includeImplied))
+        opensysml.internal.raise('opensysml:argument', 'includeImplied is true or false');
+    end
+    if options.includeImplied
+        model.connection.require('element_properties_implied');
+        needed{end + 1} = 'element_properties_implied';
+    end
     request = opensysml.internal.lookupKind(model.connection, ...
         struct('modelHash', model.hash, 'elementId', char(element)), options.lookup);
     if ~isempty(properties)
         request.properties = properties;
     end
+    if options.includeImplied
+        request.includeImplied = true;
+    end
     raw = opensysml.internal.checkError(opensysml.call(model.connection, ...
-        'GetElementProperties', request, {'element_properties'}), 'GetElementProperties');
+        'GetElementProperties', request, needed), 'GetElementProperties');
     answer = opensysml.internal.decodeElementProperties(raw);
 end

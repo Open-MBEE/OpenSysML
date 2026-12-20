@@ -18,11 +18,11 @@ func actionDescription(scope *symbols.Scope) string {
 	return "action"
 }
 
-func mergeInheritedActionContent(graph *ActionGraph, bodies []*symbols.Scope) ([]pendingGate, error) {
+func mergeInheritedActionContent(graph *flowDraft, bodies []*symbols.Scope) ([]pendingGate, error) {
 	if graph == nil {
 		return nil, nil
 	}
-	ordered := orderedAssertionsForGraph(graph, bodies)
+	ordered := orderedAssertionsForGraph(graph.ActionGraph, bodies)
 	incompatible := make(map[ast.Node]ast.Node)
 	allBodies := append([]*symbols.Scope{graph.Scope}, bodies...)
 	for _, body := range allBodies {
@@ -154,7 +154,7 @@ func mergeInheritedActionContent(graph *ActionGraph, bodies []*symbols.Scope) ([
 	return gates, nil
 }
 
-func recordInheritedPerform(graph *ActionGraph, replacement, redefined ast.Node, declaringScope *symbols.Scope) {
+func recordInheritedPerform(graph *flowDraft, replacement, redefined ast.Node, declaringScope *symbols.Scope) {
 	node, ok := redefined.(*ast.Usage)
 	if !ok || !node.Kind.IsAction() || graph == nil {
 		return
@@ -185,7 +185,7 @@ func referenceSubsets(usage *ast.Usage) bool {
 	})
 }
 
-func hasInheritedBody(graph *ActionGraph, body *symbols.Scope) bool {
+func hasInheritedBody(graph *flowDraft, body *symbols.Scope) bool {
 	for _, inherited := range graph.inherited {
 		if inherited.Body == body {
 			return true
@@ -259,7 +259,7 @@ func inheritedActionEdge(decl ast.Node) bool {
 	}
 }
 
-func inheritedNodeMatches(graph *ActionGraph, body *symbols.Scope, decl ast.Node) []ast.Node {
+func inheritedNodeMatches(graph *flowDraft, body *symbols.Scope, decl ast.Node) []ast.Node {
 	var matches []ast.Node
 	seen := make(map[ast.Node]bool)
 	for _, node := range graph.Nodes {
@@ -279,7 +279,7 @@ func inheritedNodeMatches(graph *ActionGraph, body *symbols.Scope, decl ast.Node
 	return matches
 }
 
-func shadowsInheritedActionNode(graph *ActionGraph, body *symbols.Scope, decl ast.Node) bool {
+func shadowsInheritedActionNode(graph *flowDraft, body *symbols.Scope, decl ast.Node) bool {
 	name := getNodeName(decl)
 	if !nodeHasName(decl) {
 		return false
@@ -305,7 +305,7 @@ func shadowsInheritedActionNode(graph *ActionGraph, body *symbols.Scope, decl as
 	return false
 }
 
-func ensureInheritedDone(graph *ActionGraph, decl *ast.FinalNode, body *symbols.Scope) ast.Node {
+func ensureInheritedDone(graph *flowDraft, decl *ast.FinalNode, body *symbols.Scope) ast.Node {
 	graph.recordDeclaredIn(decl, body)
 	if graph.doneMarker != nil {
 		return graph.doneMarker

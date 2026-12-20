@@ -1,0 +1,210 @@
+(RootNamespace
+  (Membership visibility="default"
+    (Package name="AcceptNodeUsageDeclaration" library=false standard=false
+      (Membership visibility="default"
+        (Definition kind="attribute" abstract=false variation=false name="Sig"))
+      (Membership visibility="default"
+        (Definition kind="metadata" abstract=false variation=false name="M"))
+      (Membership visibility="default"
+        (Definition kind="port" abstract=false variation=false name="Pt"))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="T"))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="Base"
+          (Usage kind="action" name="base" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)
+          (Usage kind="action" name="base2" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)))
+      (Membership visibility="default"
+        (Definition kind="action" abstract=false variation=false name="A"
+          (Relationship kind="specializes" target=Base
+            (*ast.QualifiedName))
+          (Membership visibility="default"
+            (Usage kind="port" name="pt" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=Pt
+                (*ast.QualifiedName))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n1" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n2" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Multiplicity range=false
+                (LiteralInteger value="1"))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n3" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n4" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+              (Multiplicity range=true
+                (LiteralInteger value="0")
+                (LiteralInfinity))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n5" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="subsets" target=base
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n6" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="subsets" target=base
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n7" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="redefines" target=base2
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n9" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Relationship kind="subsets" target=base
+                (*ast.QualifiedName))
+              (Relationship kind="via" target=pt
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n10" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))
+              (Usage kind="action" name="inner" ref=false direction="none" composite=false derived=false ordered=false nonunique=false)))
+          (Membership visibility="default"
+            (Usage kind="action" name="n11" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (PrefixMetadata type="M")
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="private"
+            (Usage kind="action" name="n12" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n13" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Relationship kind="subsets" target=base
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="1"))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n15" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n16" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Multiplicity range=false
+                (LiteralInteger value="2"))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="n17" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (SuccessionEdge source="n16" target="n17")
+          (Membership visibility="default"
+            (Usage kind="action" name="n19" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="references" target=base
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="<s20>" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="<s21>" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (Relationship kind="typing" target=T
+                (*ast.QualifiedName))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))
+          (Membership visibility="default"
+            (Usage kind="action" name="<s22>" ref=false direction="none" composite=false derived=false ordered=true nonunique=false
+              (Multiplicity range=false
+                (LiteralInteger value="2"))
+              (Membership visibility="default"
+                (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                  (Relationship kind="typing" target=Sig
+                    (*ast.QualifiedName))))))))
+      (Membership visibility="default"
+        (Definition kind="state" abstract=false variation=false name="S"
+          (Membership visibility="default"
+            (Usage kind="state" name="s1" ref=false direction="none" composite=false derived=false ordered=false nonunique=false
+              (EntryMember
+                (Membership visibility="default"
+                  (Usage kind="action" name="e1" ref=false direction="none" composite=false derived=false ordered=false nonunique=false prefix="entry"
+                    (Relationship kind="typing" target=T
+                      (*ast.QualifiedName))
+                    (Membership visibility="default"
+                      (Usage kind="attribute" name="sig" ref=true direction="out" composite=false derived=false ordered=false nonunique=false
+                        (Relationship kind="typing" target=Sig
+                          (*ast.QualifiedName))))))))))))))

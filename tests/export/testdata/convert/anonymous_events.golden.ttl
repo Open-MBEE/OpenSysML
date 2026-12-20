@@ -52,7 +52,6 @@ elmt:AnonymousEvents__Exchange
 elmt:AnonymousEvents__Exchange_om
     a sysml:OwningMembership ;
     sysml:elementId "AnonymousEvents__Exchange_om" ;
-    sysml:owner elmt:AnonymousEvents ;
     sysml:memberElement elmt:AnonymousEvents__Exchange ;
     sysml:ownedMemberElement elmt:AnonymousEvents__Exchange ;
     sysml:ownedRelatedElement elmt:AnonymousEvents__Exchange ;
@@ -87,7 +86,6 @@ elmt:AnonymousEvents__Exchange__request
 elmt:AnonymousEvents__Exchange__request_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousEvents__Exchange__request_om" ;
-    sysml:owner elmt:AnonymousEvents__Exchange ;
     sysml:memberElement elmt:AnonymousEvents__Exchange__request ;
     sysml:ownedMemberElement elmt:AnonymousEvents__Exchange__request ;
     sysml:ownedRelatedElement elmt:AnonymousEvents__Exchange__request ;
@@ -132,7 +130,6 @@ elmt:AnonymousEvents__Sender
 elmt:AnonymousEvents__Sender_om
     a sysml:OwningMembership ;
     sysml:elementId "AnonymousEvents__Sender_om" ;
-    sysml:owner elmt:AnonymousEvents ;
     sysml:memberElement elmt:AnonymousEvents__Sender ;
     sysml:ownedMemberElement elmt:AnonymousEvents__Sender ;
     sysml:ownedRelatedElement elmt:AnonymousEvents__Sender ;
@@ -171,7 +168,6 @@ elmt:AnonymousEvents__Sender__exchange
 elmt:AnonymousEvents__Sender__exchange_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousEvents__Sender__exchange_om" ;
-    sysml:owner elmt:AnonymousEvents__Sender ;
     sysml:memberElement elmt:AnonymousEvents__Sender__exchange ;
     sysml:ownedMemberElement elmt:AnonymousEvents__Sender__exchange ;
     sysml:ownedRelatedElement elmt:AnonymousEvents__Sender__exchange ;
@@ -213,7 +209,6 @@ elmt:AnonymousEvents__Sender___401
 elmt:AnonymousEvents__Sender___401_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousEvents__Sender___401_om" ;
-    sysml:owner elmt:AnonymousEvents__Sender ;
     sysml:memberElement elmt:AnonymousEvents__Sender___401 ;
     sysml:ownedMemberElement elmt:AnonymousEvents__Sender___401 ;
     sysml:ownedRelatedElement elmt:AnonymousEvents__Sender___401 ;
@@ -247,7 +242,6 @@ elmt:AnonymousEvents__Sender___401_om
     sysml:owningRelatedElement <urn:opensysml:expr:AnonymousEvents__Sender___401_pchain0> ;
     sysml:chainingFeature elmt:AnonymousEvents__Sender__exchange ;
     sysml:target elmt:AnonymousEvents__Sender__exchange ;
-    sysml:owner <urn:opensysml:expr:AnonymousEvents__Sender___401_pchain0> ;
     sysml:relatedElement <urn:opensysml:expr:AnonymousEvents__Sender___401_pchain0>, elmt:AnonymousEvents__Sender__exchange ;
     json:relatedElement "[{\"@id\":\"AnonymousEvents__Sender___401_pchain0\"},{\"@id\":\"AnonymousEvents__Sender__exchange\"}]" .
 
@@ -259,7 +253,6 @@ elmt:AnonymousEvents__Sender___401_om
     sysml:owningRelatedElement <urn:opensysml:expr:AnonymousEvents__Sender___401_pchain0> ;
     sysml:chainingFeature elmt:AnonymousEvents__Exchange__request ;
     sysml:target elmt:AnonymousEvents__Exchange__request ;
-    sysml:owner <urn:opensysml:expr:AnonymousEvents__Sender___401_pchain0> ;
     sysml:relatedElement <urn:opensysml:expr:AnonymousEvents__Sender___401_pchain0>, elmt:AnonymousEvents__Exchange__request ;
     json:relatedElement "[{\"@id\":\"AnonymousEvents__Sender___401_pchain0\"},{\"@id\":\"AnonymousEvents__Exchange__request\"}]" .
 
@@ -286,7 +279,6 @@ elmt:AnonymousEvents__Sender__ack
 elmt:AnonymousEvents__Sender__ack_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousEvents__Sender__ack_om" ;
-    sysml:owner elmt:AnonymousEvents__Sender ;
     sysml:memberElement elmt:AnonymousEvents__Sender__ack ;
     sysml:ownedMemberElement elmt:AnonymousEvents__Sender__ack ;
     sysml:ownedRelatedElement elmt:AnonymousEvents__Sender__ack ;
@@ -322,7 +314,6 @@ elmt:AnonymousEvents__Sender___403
 elmt:AnonymousEvents__Sender___403_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousEvents__Sender___403_om" ;
-    sysml:owner elmt:AnonymousEvents__Sender ;
     sysml:memberElement elmt:AnonymousEvents__Sender___403 ;
     sysml:ownedMemberElement elmt:AnonymousEvents__Sender___403 ;
     sysml:ownedRelatedElement elmt:AnonymousEvents__Sender___403 ;
@@ -361,7 +352,6 @@ elmt:AnonymousEvents__Sender___404
 elmt:AnonymousEvents__Sender___404_om
     a sysml:FeatureMembership ;
     sysml:elementId "AnonymousEvents__Sender___404_om" ;
-    sysml:owner elmt:AnonymousEvents__Sender ;
     sysml:memberElement elmt:AnonymousEvents__Sender___404 ;
     sysml:ownedMemberElement elmt:AnonymousEvents__Sender___404 ;
     sysml:ownedRelatedElement elmt:AnonymousEvents__Sender___404 ;
@@ -385,7 +375,6 @@ elmt:AnonymousEvents__Sender__exchange_ft0
     sysml:type elmt:AnonymousEvents__Exchange ;
     sysml:general elmt:AnonymousEvents__Exchange ;
     sysml:target elmt:AnonymousEvents__Exchange ;
-    sysml:owner elmt:AnonymousEvents__Sender__exchange ;
     sysml:relatedElement elmt:AnonymousEvents__Sender__exchange, elmt:AnonymousEvents__Exchange ;
     json:relatedElement "[{\"@id\":\"AnonymousEvents__Sender__exchange\"},{\"@id\":\"AnonymousEvents__Exchange\"}]" .
 
@@ -402,7 +391,6 @@ elmt:AnonymousEvents__Sender___401_rs
     sysml:subsettedFeature <urn:opensysml:expr:AnonymousEvents__Sender___401_pchain0> ;
     sysml:general <urn:opensysml:expr:AnonymousEvents__Sender___401_pchain0> ;
     sysml:target <urn:opensysml:expr:AnonymousEvents__Sender___401_pchain0> ;
-    sysml:owner elmt:AnonymousEvents__Sender___401 ;
     sysml:relatedElement elmt:AnonymousEvents__Sender___401, <urn:opensysml:expr:AnonymousEvents__Sender___401_pchain0> ;
     sysml:ownedRelatedElement <urn:opensysml:expr:AnonymousEvents__Sender___401_pchain0> ;
     json:relatedElement "[{\"@id\":\"AnonymousEvents__Sender___401\"},{\"@id\":\"AnonymousEvents__Sender___401_pchain0\"}]" .
@@ -418,7 +406,6 @@ elmt:AnonymousEvents__Sender___404_ft0
     sysml:type elmt:AnonymousEvents__Exchange ;
     sysml:general elmt:AnonymousEvents__Exchange ;
     sysml:target elmt:AnonymousEvents__Exchange ;
-    sysml:owner elmt:AnonymousEvents__Sender___404 ;
     sysml:relatedElement elmt:AnonymousEvents__Sender___404, elmt:AnonymousEvents__Exchange ;
     json:relatedElement "[{\"@id\":\"AnonymousEvents__Sender___404\"},{\"@id\":\"AnonymousEvents__Exchange\"}]" .
 

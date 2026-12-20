@@ -477,7 +477,7 @@ const FUNCTION_MODEL = `package Demo {
         calc scale { in x : Real; return : Real = x * k; }
     }
     part holder : Scaler;
-    attribute scaler = holder.scale;
+    ref scaler = holder.scale;
 }`;
 
 test("a calc held as a value arrives as the function it names, with the object it was read off", async () => {

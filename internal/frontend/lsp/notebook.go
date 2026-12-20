@@ -337,7 +337,7 @@ func (s *Server) DidOpenNotebookDocument(ctx context.Context, params *protocol.D
 	before := s.ws.Generation()
 	s.debugEdit(ctx, "", func() {
 		s.ws.OpenWithKind(nb.name, nb.source, int(nb.version), nb.kind())
-		s.indexOpenedDirectory(nb.name)
+		s.indexOpenedDirectory(ctx, nb.name)
 	})
 	s.publishDiagnostics(ctx, nb.name)
 	if s.ws.Generation() != before {

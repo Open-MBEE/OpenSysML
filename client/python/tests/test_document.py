@@ -24,6 +24,7 @@ from opensysml.capabilities import (
     CAPABILITY_RENDER_DOCUMENT_HTML,
     CAPABILITY_RENDER_VIEW,
     CAPABILITY_RENDER_VIEW_FORM,
+    CAPABILITY_RENDER_VIEW_ROLES,
     CAPABILITY_EXPORT_GRAPHS,
     MissingCapabilityError,
 )
@@ -90,7 +91,7 @@ STATE_FIXTURE = os.path.join(
 )
 VIEW_FIXTURE = os.path.join(REPO_ROOT, "conformance", "fixtures", "views.sysml")
 #: The service's result-view fixture: a probe, queries over it and two
-#: ``QVTS::QueryResult`` views.
+#: ``QVTSView::QueryResult`` views.
 RESULT_VIEW_FIXTURE = os.path.join(
     REPO_ROOT, "tests", "grpc", "testdata", "conformance", "query_result_view.sysml",
 )
@@ -179,7 +180,7 @@ def test_a_result_view_requires_its_own_capability(fake_service):
 
 
 def test_a_result_view_document_form_requires_both_capabilities(fake_service):
-    """Only a QVTS::QueryResult view is written in html or asciidoc, so those ask for its capability too."""
+    """Only a QVTSView::QueryResult view is written in html or asciidoc, so those ask for its capability too."""
     port, service = fake_service(capabilities=(CAPABILITY_RENDER_VIEW, CAPABILITY_RENDER_VIEW_FORM))
     with Connection(port=port, auto_start=False) as conn:
         model = conn.load_from_content("package Demo;")
@@ -429,10 +430,11 @@ def test_render_view_decodes_all_fields_and_optional_messages():
     response.canvas.height = 400
     response.canvas.has_size = True
     node = response.nodes.add(
-        id="n0", kind="part", name="root", name_synthesized=True, type="Demo::Part",
+        id="n0", element_id="Demo__root", kind="part", name="root", name_synthesized=True, type="Demo::Part",
         detail="detail", text="text", stand_in=True, parent="", inherited=True, parallel=True,
+        shape="stadium",
     )
-    node.ports.add(id="n0.0", name="api", type="Demo::API", direction="inout", inherited=True)
+    node.ports.add(id="n0.0", element_id="Demo__API__api", name="api", type="Demo::API", direction="inout", inherited=True)
     node.origin.file = "views.sysml"
     node.origin.start_line = 4
     node.geometry.x = 10
@@ -442,6 +444,7 @@ def test_render_view_decodes_all_fields_and_optional_messages():
     node.geometry.has_size = True
     node.geometry.collapsed = True
     node.geometry.unplaced = True
+    node.geometry.keyword_hidden = True
     node.style.fill = "#fff"
     node.style.line = "#000"
     node.style.text = "#111"
@@ -449,9 +452,10 @@ def test_render_view_decodes_all_fields_and_optional_messages():
     node.style.font_size = 12
     node.style.bold = True
     node.style.italic = True
+    node.style.line_width = 2.5
     edge = response.edges.add(
         to="n0", from_port="n0.0", to_port="n1.0", label="wire",
-        name="wire", kind="connection",
+        name="wire", kind="connection", element_id="Demo__link",
     )
     setattr(edge, "from", "n1")
     edge.route.add(x=1, y=2)
@@ -472,12 +476,18 @@ def test_render_view_decodes_all_fields_and_optional_messages():
     assert (rendered.view, rendered.kind, rendered.stated) == (
         "Demo::view", "interconnection", "rendered",
     )
+    assert rendered.nodes[0].element_id == "Demo__root"
+    assert rendered.nodes[0].ports[0].element_id == "Demo__API__api"
+    assert rendered.edges[0].element_id == "Demo__link"
     assert rendered.nodes[0].ports[0].direction == "inout"
     assert rendered.nodes[0].parallel
+    assert rendered.nodes[0].shape == "stadium"
     assert rendered.nodes[0].origin.start_line == 4
     assert rendered.nodes[0].geometry.collapsed
     assert rendered.nodes[0].geometry.unplaced
     assert rendered.nodes[0].style.font_size == 12
+    assert rendered.nodes[0].geometry.keyword_hidden
+    assert rendered.nodes[0].style.line_width == 2.5
     assert (rendered.edges[0].from_id, rendered.edges[0].to_id) == ("n1", "n0")
     assert rendered.edges[0].route[0].x == 1
     assert rendered.rows[0].cells == ("x",)
@@ -542,6 +552,21 @@ def test_render_view_sends_the_compartment_folding(fake_service):
     assert [request.compartments for request in service.requests] == ["", "", "most", "ports"]
 
 
+def test_render_view_sends_shared_roles_and_leaves_separate_ones_unsaid(fake_service):
+    response = sysml_pb2.RenderViewResponse(view="Demo::View")
+    port, service = fake_service(
+        capabilities=(CAPABILITY_RENDER_VIEW, CAPABILITY_RENDER_VIEW_ROLES), response=response,
+    )
+    with Connection(port=port, auto_start=False) as conn:
+        model = conn.load_from_content("package Demo;")
+        model.render_view("Demo::View")
+        model.render_view("Demo::View", roles="separate")
+        model.render_view("Demo::View", roles="shared")
+        with pytest.raises(ValueError, match="roles"):
+            model.render_view("Demo::View", roles="merged")
+    assert [request.roles for request in service.requests] == ["", "", "shared"]
+
+
 def test_render_view_sends_the_form_and_decodes_its_text(fake_service):
     response = sysml_pb2.RenderViewResponse(view="Demo::View", text="digraph {}\n")
     port, service = fake_service(
@@ -584,6 +609,20 @@ def test_render_view_form_requires_its_own_capability(fake_service, option):
         assert service.requests == []
         assert model.render_view("Demo::View").text == ""
     assert len(service.requests) == 1
+
+
+def test_render_view_shared_roles_require_their_own_capability(fake_service):
+    """A service that would draw every role separate is not asked for shared ones."""
+    response = sysml_pb2.RenderViewResponse(view="Demo::View")
+    port, service = fake_service(capabilities=(CAPABILITY_RENDER_VIEW,), response=response)
+    with Connection(port=port, auto_start=False) as conn:
+        model = conn.load_from_content("package Demo;")
+        with pytest.raises(MissingCapabilityError) as excinfo:
+            model.render_view("Demo::View", roles="shared")
+        assert excinfo.value.capability == CAPABILITY_RENDER_VIEW_ROLES
+        assert service.requests == []
+        model.render_view("Demo::View", roles="separate")
+    assert [request.roles for request in service.requests] == [""]
 
 
 VIEW_FORM_SOURCE = """package FormDemo {

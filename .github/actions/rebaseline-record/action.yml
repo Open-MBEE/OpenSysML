@@ -2,7 +2,8 @@ name: Re-record the generated baselines
 description: >-
   Run every recorder over the merged tree, refuse a change outside the generated paths or a movement
   the merge does not explain, and commit the result. The ci:rebaseline workflow runs it once per
-  merge: again when the branch or develop moved under the first.
+  merge, in a job that cannot push (the commit is handed on as a patch): again when the branch or develop moved under the first. The workflow has made scripts/ and
+  .github/actions develop's; the branch's are put back for the commit, after the last script is run.
 
 inputs:
   base:
@@ -26,7 +27,7 @@ runs:
       shell: bash
       run: |
         make stdlib-snapshot
-        make proto-buf proto-ts proto-rust python-proto BUF=buf
+        make proto-buf proto-ts proto-rust python-proto proto-csharp BUF=buf
 
     # Our side alone is re-measured against the recorded pilot side. A merged baseline that reproduces is kept as it
     # is; one that does not is re-recorded, with the pilot only for a rule the recorded column does not hold.
@@ -56,34 +57,6 @@ runs:
       shell: bash
       run: make docs-counts
 
-    # Only the generated paths and the pages carrying a generated block may change;
-    # the training expectation is asserted, never re-recorded.
-    - name: Only generated paths changed
-      shell: bash
-      run: |
-        set -euo pipefail
-        git add -N .
-        changed=$(git diff --name-only)
-        allowed=$(printf '%s\n%s\n' "$GENERATED_PATHS" "$DOC_COUNT_PATHS" | sed '/^$/d')
-        other=""
-        while IFS= read -r file; do
-          [ -n "$file" ] || continue
-          if [ "$file" = tests/corpus/testdata/training_examples_expected.txt ]; then
-            echo "the recorders changed $file, which is never re-recorded" >&2
-            exit 1
-          fi
-          ok=0
-          while IFS= read -r path; do
-            case "$file" in "$path"|"$path"/*) ok=1 ;; *) ;; esac  # another generated path may still claim the file
-          done <<< "$allowed"
-          case "$file" in */testdata/*.golden|*/testdata/*.golden.*|*/testdata/*.sha256) ;; */testdata/*.sysml|*/testdata/*.kerml|*/testdata/*.ttl) ok=0 ;; *) ;; esac  # any other file keeps the generated-paths verdict
-          [ "$ok" = 1 ] || other="$other$file"$'\n'
-        done <<< "$changed"
-        if [ -n "$other" ]; then
-          printf 'the recorders changed files outside the generated paths:\n%s' "$other" >&2
-          exit 1
-        fi
-
     # A record neither side moved that the fresh run moves is not the merge's doing.
     - name: Every movement is explained by the merge
       id: movement
@@ -94,6 +67,29 @@ runs:
           --base "${{ inputs.base }}" --ours "${{ inputs.ours }}" \
           --theirs "${{ inputs.theirs }}" --merged "${{ inputs.merged }}" \
           --summary build/rebaseline-summary.md
+
+    # Nothing below runs a script of the tree, and what is committed holds the branch's own.
+    - name: Put the branch's scripts and actions back
+      shell: bash
+      run: '"$RUNNER_TEMP/rebaseline-scripts.sh" branch "${{ inputs.theirs }}"'
+
+    # Only the generated paths and the pages carrying a generated block may change;
+    # the training expectation is asserted, never re-recorded.
+    - name: Only generated paths changed
+      shell: bash
+      run: |
+        set -euo pipefail
+        git add -N .
+        changed=$(git diff --name-only)
+        if grep -qxF tests/corpus/testdata/training_examples_expected.txt <<< "$changed"; then
+          echo "the recorders changed tests/corpus/testdata/training_examples_expected.txt, which is never re-recorded" >&2
+          exit 1
+        fi
+        other=$("$RUNNER_TEMP/rebaseline-outside.sh" "$GENERATED_PATHS"$'\n'"$DOC_COUNT_PATHS" <<< "$changed")
+        if [ -n "$other" ]; then
+          printf 'the recorders changed files outside the generated paths:\n%s\n' "$other" >&2
+          exit 1
+        fi
 
     - name: Commit the re-recorded baselines
       shell: bash

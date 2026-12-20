@@ -47,6 +47,7 @@ func requireSameDiagnostics(t *testing.T, got, want []*pb.Diagnostic) {
 // for the first time, a repeated parse and GetDiagnostics all agree, and a
 // service that withholds diagnostic codes withholds them on every call.
 func TestParseFileConvertsACachedModelsDiagnosticsOnce(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	req := &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: misplacedComment}}
 	fresh := mustNewService(t, 10)
@@ -127,6 +128,7 @@ func documentDiagnosticsOf(resp *pb.ParseSourcesResponse, name string) []*pb.Dia
 // documents it did; either way it reports what a fresh parse of the same
 // documents reports.
 func TestParseSourcesSharesConvertedDiagnosticsOfDocumentsAnEditDidNotReach(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	srv := mustNewService(t, 32)
 	defer srv.Close()
@@ -191,6 +193,7 @@ func freshlyConverted(t *testing.T, srv *Service, hash string) []*pb.Diagnostic 
 // The shared messages are never written after they are built: every later
 // response still equals a conversion made afresh from the cached model.
 func TestCachedDiagnosticsStayEqualToAFreshConversion(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	req := &pb.ParseFileRequest{Source: &pb.ParseFileRequest_Content{Content: misplacedComment}}
 	withheld, err := NewServiceWithUnavailableCapabilitiesForTesting(10, "test", []string{CapabilityDiagnosticCodes})

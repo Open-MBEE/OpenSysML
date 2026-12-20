@@ -28,6 +28,32 @@ type assumedSupertypes struct {
 	depth int
 }
 
+// TypeBySpecification has the model type an untyped body parameter and the result of a
+// collect or a collection function call as declared; call it before the model answers.
+func (m *Model) TypeBySpecification() { m.bySpecification = true }
+
+// InferredAnswers counts the answers m has given by a type OpenSysML infers inside a
+// collection operation, where one typed by specification answers otherwise.
+func (m *Model) InferredAnswers() int {
+	if m == nil {
+		return 0
+	}
+	return m.inferredAnswers
+}
+
+// inferredBodyParameterTypes is BodyParameterElementTypes as a supertype of the
+// parameter, which the specification does not make it.
+func (m *Model) inferredBodyParameterTypes(sym *symbols.Symbol) []*symbols.Symbol {
+	if m.bySpecification {
+		return nil
+	}
+	types := m.BodyParameterElementTypes(sym)
+	if len(types) > 0 {
+		m.inferredAnswers++
+	}
+	return types
+}
+
 // BodyParameterElementTypes is the element types of the collection a collection function
 // binds an untyped body parameter to (KerML 8.3.4.8); nothing where those cannot be typed,
 // nor for a reducer's first parameter unless the reducer's result feeds back as an element.

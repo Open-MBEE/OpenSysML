@@ -47,7 +47,6 @@ elmt:Accepts__Scene
 elmt:Accepts__Scene_om
     a sysml:OwningMembership ;
     sysml:elementId "Accepts__Scene_om" ;
-    sysml:owner elmt:Accepts ;
     sysml:memberElement elmt:Accepts__Scene ;
     sysml:ownedMemberElement elmt:Accepts__Scene ;
     sysml:ownedRelatedElement elmt:Accepts__Scene ;
@@ -83,7 +82,6 @@ elmt:Accepts__Camera
 elmt:Accepts__Camera_om
     a sysml:OwningMembership ;
     sysml:elementId "Accepts__Camera_om" ;
-    sysml:owner elmt:Accepts ;
     sysml:memberElement elmt:Accepts__Camera ;
     sysml:ownedMemberElement elmt:Accepts__Camera ;
     sysml:ownedRelatedElement elmt:Accepts__Camera ;
@@ -109,7 +107,6 @@ elmt:Accepts__Camera_conjugated
 elmt:Accepts__Camera_conjugated_om
     a sysml:OwningMembership ;
     sysml:elementId "Accepts__Camera_conjugated_om" ;
-    sysml:owner elmt:Accepts__Camera ;
     sysml:memberElement elmt:Accepts__Camera_conjugated ;
     sysml:ownedMemberElement elmt:Accepts__Camera_conjugated ;
     sysml:ownedRelatedElement elmt:Accepts__Camera_conjugated ;
@@ -127,7 +124,6 @@ elmt:Accepts__Camera_conjugated_pc
     sysml:conjugatedType elmt:Accepts__Camera_conjugated ;
     sysml:originalType elmt:Accepts__Camera ;
     sysml:originalPortDefinition elmt:Accepts__Camera ;
-    sysml:owner elmt:Accepts__Camera_conjugated ;
     sysml:owningRelatedElement elmt:Accepts__Camera_conjugated ;
     sysml:relatedElement elmt:Accepts__Camera_conjugated, elmt:Accepts__Camera ;
     sysml:source elmt:Accepts__Camera_conjugated ;
@@ -160,7 +156,6 @@ elmt:Accepts__Observe
 elmt:Accepts__Observe_om
     a sysml:OwningMembership ;
     sysml:elementId "Accepts__Observe_om" ;
-    sysml:owner elmt:Accepts ;
     sysml:memberElement elmt:Accepts__Observe ;
     sysml:ownedMemberElement elmt:Accepts__Observe ;
     sysml:ownedRelatedElement elmt:Accepts__Observe ;
@@ -201,7 +196,6 @@ elmt:Accepts__Observe__trigger
 elmt:Accepts__Observe__trigger_om
     a sysml:FeatureMembership ;
     sysml:elementId "Accepts__Observe__trigger_om" ;
-    sysml:owner elmt:Accepts__Observe ;
     sysml:memberElement elmt:Accepts__Observe__trigger ;
     sysml:ownedMemberElement elmt:Accepts__Observe__trigger ;
     sysml:ownedRelatedElement elmt:Accepts__Observe__trigger ;
@@ -235,7 +229,7 @@ elmt:Accepts__Observe__trigger__scene
     sysml:isVariable "true"^^xsd:boolean ;
     sysml:mayTimeVary "true"^^xsd:boolean ;
     sysml:isAccept "true"^^xsd:boolean ;
-    sysml:direction "in" ;
+    sysml:direction "inout" ;
     sysml:type elmt:Accepts__Scene ;
     sysx:hasBody "false"^^xsd:boolean ;
     sysml:ownedTyping elmt:Accepts__Observe__trigger__scene_ft0 ;
@@ -245,7 +239,6 @@ elmt:Accepts__Observe__trigger__scene
 elmt:Accepts__Observe__trigger__scene_om
     a sysml:ParameterMembership ;
     sysml:elementId "Accepts__Observe__trigger__scene_om" ;
-    sysml:owner elmt:Accepts__Observe__trigger ;
     sysml:memberElement elmt:Accepts__Observe__trigger__scene ;
     sysml:ownedMemberElement elmt:Accepts__Observe__trigger__scene ;
     sysml:ownedRelatedElement elmt:Accepts__Observe__trigger__scene ;
@@ -291,7 +284,6 @@ elmt:Accepts__Watch
 elmt:Accepts__Watch_om
     a sysml:OwningMembership ;
     sysml:elementId "Accepts__Watch_om" ;
-    sysml:owner elmt:Accepts ;
     sysml:memberElement elmt:Accepts__Watch ;
     sysml:ownedMemberElement elmt:Accepts__Watch ;
     sysml:ownedRelatedElement elmt:Accepts__Watch ;
@@ -334,7 +326,6 @@ elmt:Accepts__Watch__lens
 elmt:Accepts__Watch__lens_om
     a sysml:FeatureMembership ;
     sysml:elementId "Accepts__Watch__lens_om" ;
-    sysml:owner elmt:Accepts__Watch ;
     sysml:memberElement elmt:Accepts__Watch__lens ;
     sysml:ownedMemberElement elmt:Accepts__Watch__lens ;
     sysml:ownedRelatedElement elmt:Accepts__Watch__lens ;
@@ -359,7 +350,6 @@ expr:Accepts__Watch__lens_pmultiplicity
 expr:Accepts__Watch__lens_pmultiplicity_om
     a sysml:OwningMembership ;
     sysml:elementId "Accepts__Watch__lens_pmultiplicity_om" ;
-    sysml:owner elmt:Accepts__Watch__lens ;
     sysml:memberElement expr:Accepts__Watch__lens_pmultiplicity ;
     sysml:ownedMemberElement expr:Accepts__Watch__lens_pmultiplicity ;
     sysml:ownedRelatedElement expr:Accepts__Watch__lens_pmultiplicity ;
@@ -407,7 +397,6 @@ elmt:Accepts__Watch__framed
 elmt:Accepts__Watch__framed_om
     a sysml:FeatureMembership ;
     sysml:elementId "Accepts__Watch__framed_om" ;
-    sysml:owner elmt:Accepts__Watch ;
     sysml:memberElement elmt:Accepts__Watch__framed ;
     sysml:ownedMemberElement elmt:Accepts__Watch__framed ;
     sysml:ownedRelatedElement elmt:Accepts__Watch__framed ;
@@ -441,7 +430,7 @@ elmt:Accepts__Watch__framed__scene
     sysml:isVariable "true"^^xsd:boolean ;
     sysml:mayTimeVary "true"^^xsd:boolean ;
     sysml:isAccept "true"^^xsd:boolean ;
-    sysml:direction "in" ;
+    sysml:direction "inout" ;
     sysml:type elmt:Accepts__Scene ;
     sysx:hasBody "false"^^xsd:boolean ;
     sysml:ownedTyping elmt:Accepts__Watch__framed__scene_ft0 ;
@@ -451,7 +440,6 @@ elmt:Accepts__Watch__framed__scene
 elmt:Accepts__Watch__framed__scene_om
     a sysml:ParameterMembership ;
     sysml:elementId "Accepts__Watch__framed__scene_om" ;
-    sysml:owner elmt:Accepts__Watch__framed ;
     sysml:memberElement elmt:Accepts__Watch__framed__scene ;
     sysml:ownedMemberElement elmt:Accepts__Watch__framed__scene ;
     sysml:ownedRelatedElement elmt:Accepts__Watch__framed__scene ;
@@ -488,12 +476,12 @@ elmt:Accepts__Watch__framed___401
     sysml:value expr:Accepts__Watch__framed___401_pvalue ;
     sysml:ownedRelationship expr:Accepts__Watch__framed___401_pvalue_om ;
     sysml:ownedMembership expr:Accepts__Watch__framed___401_pvalue_om ;
-    sysx:hasBody "false"^^xsd:boolean .
+    sysx:hasBody "false"^^xsd:boolean ;
+    sysml:name "receiver" .
 
 elmt:Accepts__Watch__framed___401_om
     a sysml:ParameterMembership ;
     sysml:elementId "Accepts__Watch__framed___401_om" ;
-    sysml:owner elmt:Accepts__Watch__framed ;
     sysml:memberElement elmt:Accepts__Watch__framed___401 ;
     sysml:ownedMemberElement elmt:Accepts__Watch__framed___401 ;
     sysml:ownedRelatedElement elmt:Accepts__Watch__framed___401 ;
@@ -505,6 +493,7 @@ elmt:Accepts__Watch__framed___401_om
     sysml:ownedMemberParameter elmt:Accepts__Watch__framed___401 ;
     sysml:ownedMemberFeature elmt:Accepts__Watch__framed___401 ;
     sysml:owningType elmt:Accepts__Watch__framed ;
+    sysml:memberName "receiver" ;
     json:relatedElement "[{\"@id\":\"Accepts__Watch__framed\"},{\"@id\":\"Accepts__Watch__framed___401\"}]" .
 
 expr:Accepts__Watch__framed___401_pvalue
@@ -529,7 +518,6 @@ expr:Accepts__Watch__framed___401_pvalue_preferent
     a sysml:Membership ;
     sysml:elementId "Accepts__Watch__framed___401_pvalue_preferent" ;
     sysml:memberElement elmt:Accepts__Watch__lens ;
-    sysml:owner expr:Accepts__Watch__framed___401_pvalue ;
     sysml:owningRelatedElement expr:Accepts__Watch__framed___401_pvalue ;
     sysml:source expr:Accepts__Watch__framed___401_pvalue ;
     sysml:target elmt:Accepts__Watch__lens ;
@@ -543,12 +531,12 @@ expr:Accepts__Watch__framed___401_pvalue_pout
     sysml:direction "out" ;
     sysml:owner expr:Accepts__Watch__framed___401_pvalue ;
     sysml:owningRelationship expr:Accepts__Watch__framed___401_pvalue_pout_om ;
-    sysml:owningMembership expr:Accepts__Watch__framed___401_pvalue_pout_om .
+    sysml:owningMembership expr:Accepts__Watch__framed___401_pvalue_pout_om ;
+    sysml:name "result" .
 
 expr:Accepts__Watch__framed___401_pvalue_pout_om
     a sysml:ReturnParameterMembership ;
     sysml:elementId "Accepts__Watch__framed___401_pvalue_pout_om" ;
-    sysml:owner expr:Accepts__Watch__framed___401_pvalue ;
     sysml:memberElement expr:Accepts__Watch__framed___401_pvalue_pout ;
     sysml:ownedMemberElement expr:Accepts__Watch__framed___401_pvalue_pout ;
     sysml:ownedRelatedElement expr:Accepts__Watch__framed___401_pvalue_pout ;
@@ -559,12 +547,12 @@ expr:Accepts__Watch__framed___401_pvalue_pout_om
     sysml:relatedElement expr:Accepts__Watch__framed___401_pvalue, expr:Accepts__Watch__framed___401_pvalue_pout ;
     sysml:ownedMemberFeature expr:Accepts__Watch__framed___401_pvalue_pout ;
     sysml:ownedMemberParameter expr:Accepts__Watch__framed___401_pvalue_pout ;
+    sysml:memberName "result" ;
     json:relatedElement "[{\"@id\":\"Accepts__Watch__framed___401_pvalue\"},{\"@id\":\"Accepts__Watch__framed___401_pvalue_pout\"}]" .
 
 expr:Accepts__Watch__framed___401_pvalue_om
     a sysml:FeatureValue ;
     sysml:elementId "Accepts__Watch__framed___401_pvalue_om" ;
-    sysml:owner elmt:Accepts__Watch__framed___401 ;
     sysml:memberElement expr:Accepts__Watch__framed___401_pvalue ;
     sysml:ownedMemberElement expr:Accepts__Watch__framed___401_pvalue ;
     sysml:ownedRelatedElement expr:Accepts__Watch__framed___401_pvalue ;
@@ -588,7 +576,6 @@ elmt:Accepts__Observe__trigger__scene_ft0
     sysml:type elmt:Accepts__Scene ;
     sysml:general elmt:Accepts__Scene ;
     sysml:target elmt:Accepts__Scene ;
-    sysml:owner elmt:Accepts__Observe__trigger__scene ;
     sysml:relatedElement elmt:Accepts__Observe__trigger__scene, elmt:Accepts__Scene ;
     json:relatedElement "[{\"@id\":\"Accepts__Observe__trigger__scene\"},{\"@id\":\"Accepts__Scene\"}]" .
 
@@ -603,7 +590,6 @@ elmt:Accepts__Watch__lens_ft0
     sysml:type elmt:Accepts__Camera ;
     sysml:general elmt:Accepts__Camera ;
     sysml:target elmt:Accepts__Camera ;
-    sysml:owner elmt:Accepts__Watch__lens ;
     sysml:relatedElement elmt:Accepts__Watch__lens, elmt:Accepts__Camera ;
     json:relatedElement "[{\"@id\":\"Accepts__Watch__lens\"},{\"@id\":\"Accepts__Camera\"}]" .
 
@@ -618,7 +604,6 @@ elmt:Accepts__Watch__framed__scene_ft0
     sysml:type elmt:Accepts__Scene ;
     sysml:general elmt:Accepts__Scene ;
     sysml:target elmt:Accepts__Scene ;
-    sysml:owner elmt:Accepts__Watch__framed__scene ;
     sysml:relatedElement elmt:Accepts__Watch__framed__scene, elmt:Accepts__Scene ;
     json:relatedElement "[{\"@id\":\"Accepts__Watch__framed__scene\"},{\"@id\":\"Accepts__Scene\"}]" .
 

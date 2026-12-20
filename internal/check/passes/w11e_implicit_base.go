@@ -171,7 +171,7 @@ func (c *implicitBaseChecker) hasType(sym *symbols.Symbol) bool {
 }
 
 func (c *implicitBaseChecker) libraryType(fqn string) *symbols.Symbol {
-	for _, sym := range c.index.LookupQualified(fqn) {
+	for _, sym := range c.index.LookupLibrary(fqn) {
 		if sym != nil {
 			return sym
 		}

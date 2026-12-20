@@ -23,14 +23,23 @@ config:
 title: "«view» FoldedViews::links"
 ---
 %% FoldedViews::links — interconnection rendering (render asInterconnectionDiagram)
-%% not represented: 4 node(s) without a position, left undrawn, and 1 edge(s) at them
+%% not represented: 1 node(s) without a position, left undrawn
 %% layout: n1 x=0 y=40
 %% layout: n3 x=120 y=40 collapsed
-%% layout: n5 x=240 y=40
+%% layout: n4 x=240 y=40
 flowchart LR
-  n1("`*«part»*
+  subgraph n0 ["`*«part»* **vehicle**`"]
+    direction LR
+    n1("`*«part»*
 **wheel**`")
-  n3("`*«part»*
-**engine**`")
-  n5("`*«part»*
-**tank**`")
+    subgraph n3 ["`*«part»* **engine**`"]
+      direction LR
+      n3.0["fuelIn"]
+    end
+    subgraph n4 ["`*«part»* **tank**`"]
+      direction LR
+      n4.0["'out'"]
+    end
+  end
+  n4.0 === n3.0
+  linkStyle 0 stroke-width:3px

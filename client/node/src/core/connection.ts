@@ -18,18 +18,23 @@ import {
   CAPABILITY_CONVERT_COMPACT,
   CAPABILITY_CONVERT_INHERITED_MEMBERS,
   CAPABILITY_CONVERT_LIBRARY_STUBS,
+  CAPABILITY_CONVERT_PROJECTION,
   CAPABILITY_DOCUMENT_QUERY,
   CAPABILITY_ENGINES,
   CAPABILITY_FEATURE_VALUES,
   CAPABILITY_INLINE_LANGUAGE,
+  CAPABILITY_PARSE_GRAPH_FORMATS,
   CAPABILITY_MIGRATE,
   CAPABILITY_PARSE_SOURCES,
   CAPABILITY_PARSE_SOURCES_AFFECTED,
+  CAPABILITY_PARSE_SOURCES_KEEP,
   CAPABILITY_PERFORMER,
   CAPABILITY_STATE_TRACE,
   CAPABILITY_ACTION_TRACE,
   CAPABILITY_QUERY,
   CAPABILITY_ELEMENT_PROPERTIES,
+  CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+  CAPABILITY_UNIT_SYSTEM,
   CAPABILITY_SYMBOL_LOOKUP_KIND,
   CAPABILITY_INLINE_DOCUMENT_QUERY,
   CAPABILITY_QUERY_ORDER_BY,
@@ -38,9 +43,12 @@ import {
   CAPABILITY_RENDER_DOCUMENT_HTML,
   CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
   CAPABILITY_RENDER_VIEW,
+  CAPABILITY_RENDER_VIEW_ROLES,
   CAPABILITY_CHECK,
   CAPABILITY_EXPORT_GRAPHS,
   CAPABILITY_IMPORT_DATA,
+  CAPABILITY_IMPORT_DIAGRAM,
+  CAPABILITY_IMPORT_DIAGRAM_STRUCTURE,
   CAPABILITY_COMPARE_RESULTS,
   CAPABILITY_INSTANCE_PATHS,
   CAPABILITY_SCHEDULE,
@@ -75,6 +83,7 @@ import {
   ExecuteActionRequestSchema,
   ExecuteStateRequestSchema,
   ConvertRequestSchema,
+  ConvertProjectionSchema,
   ListEnginesRequestSchema,
   MigrateRequestSchema,
   ParseSourcesRequestSchema,
@@ -86,6 +95,7 @@ import {
   CheckBehaviorRequestSchema,
   ExportGraphsRequestSchema,
   ImportDataRequestSchema,
+  ImportDiagramRequestSchema,
   CompareResultsRequestSchema,
   RunAnalysisRequestSchema,
   RunDocumentQueryRequestSchema,
@@ -190,7 +200,9 @@ import {
   type Validation,
   type Verdict,
   importResultOf,
+  diagramImportResultOf,
   comparisonOf,
+  type DiagramImportResult,
   type ImportResult,
   type Comparison,
 } from "./verdict.js";
@@ -403,6 +415,14 @@ export class Connection {
       );
       capabilities.push(CAPABILITY_INLINE_LANGUAGE);
     }
+    if (sources.some((source) => source.isGraph)) {
+      requireCapability(
+        this.info,
+        CAPABILITY_PARSE_GRAPH_FORMATS,
+        upgradeRemedy(CAPABILITY_PARSE_GRAPH_FORMATS),
+      );
+      capabilities.push(CAPABILITY_PARSE_GRAPH_FORMATS);
+    }
     const { strictConformance } = options;
     if (strictConformance === true) {
       this.requireStrictConformance();
@@ -418,12 +438,22 @@ export class Connection {
       );
       capabilities.push(CAPABILITY_PARSE_SOURCES_AFFECTED);
     }
+    const { keep } = options;
+    if (keep !== undefined) {
+      requireCapability(
+        this.info,
+        CAPABILITY_PARSE_SOURCES_KEEP,
+        upgradeRemedy(CAPABILITY_PARSE_SOURCES_KEEP),
+      );
+      capabilities.push(CAPABILITY_PARSE_SOURCES_KEEP);
+    }
     const response = await callRpc(
       this.rpc.parseSources(
         create(ParseSourcesRequestSchema, {
           documents: sources.map((source) => source.toPb()),
           strictConformance: strictConformance === true,
           baseModelHash,
+          ...(keep !== undefined ? { keep } : {}),
         }),
         this.callOptions(),
       ),
@@ -493,6 +523,19 @@ export class Connection {
         upgradeRemedy(CAPABILITY_CONVERT_CHECK_DIAGNOSTICS),
       );
     }
+    const projection = options.projection;
+    if (
+      projection &&
+      ((projection.qualifiedNames?.length ?? 0) > 0 ||
+        (projection.metaclasses?.length ?? 0) > 0 ||
+        (projection.annotationTypes?.length ?? 0) > 0)
+    ) {
+      requireCapability(
+        this.info,
+        CAPABILITY_CONVERT_PROJECTION,
+        upgradeRemedy(CAPABILITY_CONVERT_PROJECTION),
+      );
+    }
     const request = create(ConvertRequestSchema, {
       toFormat,
       fromFormat: options.fromFormat ?? "",
@@ -504,6 +547,13 @@ export class Connection {
       omitDerived: options.omitDerived === true,
       keepDerived,
       includeCheckDiagnostics: options.includeCheckDiagnostics === true,
+      projection: projection
+        ? create(ConvertProjectionSchema, {
+            qualifiedNames: [...(projection.qualifiedNames ?? [])],
+            metaclasses: [...(projection.metaclasses ?? [])],
+            annotationTypes: [...(projection.annotationTypes ?? [])],
+          })
+        : undefined,
     });
     if ("path" in source) {
       request.source = { case: "filePath", value: source.path };
@@ -678,6 +728,8 @@ export class Connection {
    * element is `{ name }`, its qualified name, or `{ id }`, an element form id or
    * a symbol's id. One string is the legacy form: an element form id first, then
    * a qualified name, then the positional id of an unnamed member (`Owner::@2`).
+   * `{ element }` is that legacy form beside `includeImplied`.
+   * `includeImplied` needs `element_properties_implied`, and is refused without it.
    */
   async elementProperties(
     modelHash: string,
@@ -689,17 +741,28 @@ export class Connection {
       CAPABILITY_ELEMENT_PROPERTIES,
       upgradeRemedy(CAPABILITY_ELEMENT_PROPERTIES),
     );
+    const needed = [CAPABILITY_ELEMENT_PROPERTIES];
+    const includeImplied = typeof element !== "string" && element.includeImplied === true;
+    if (includeImplied) {
+      requireCapability(
+        this.info,
+        CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
+        upgradeRemedy(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED),
+      );
+      needed.push(CAPABILITY_ELEMENT_PROPERTIES_IMPLIED);
+    }
     const response = await callRpc(
       this.rpc.getElementProperties(
         create(GetElementPropertiesRequestSchema, {
           modelHash,
           properties: [...properties],
           ...elementLookup(this.info, element),
+          includeImplied: includeImplied,
         }),
         this.callOptions(),
       ),
       "model",
-      capabilityRefusal(this.info, [CAPABILITY_ELEMENT_PROPERTIES]),
+      capabilityRefusal(this.info, needed),
     );
     if (response.error !== "") {
       if (response.error.startsWith("element not found")) {
@@ -884,6 +947,9 @@ export class Connection {
    * shows (`"edge-labels"`, `"all"`, ...); the service refuses a name it does
    * not know. `depth`, above 0, bounds how many levels of nested elements are
    * drawn below each exposed element, overriding the view's own depth.
+   * `roles` says how the actors and subjects of cases are drawn: `"separate"`
+   * (the default) each role of each case a node of its own, `"shared"` those
+   * with the same name and type in several cases one node.
    */
   async renderView(
     modelHash: string,
@@ -893,11 +959,16 @@ export class Connection {
       show?: readonly string[];
       depth?: number;
       compartments?: "positioned" | "most" | "ports";
+      roles?: "separate" | "shared";
     } = {},
   ): Promise<RenderedView> {
     const compartments: string = options.compartments ?? "positioned";
     if (compartments !== "positioned" && compartments !== "most" && compartments !== "ports") {
       throw new RangeError("compartments must be 'positioned', 'most' or 'ports'");
+    }
+    const roles: string = options.roles ?? "separate";
+    if (roles !== "separate" && roles !== "shared") {
+      throw new RangeError("roles must be 'separate' or 'shared'");
     }
     const ports: string = options.ports ?? "minimal";
     if (ports !== "minimal" && ports !== "full") {
@@ -909,6 +980,9 @@ export class Connection {
     }
     const show = [...(options.show ?? [])];
     const capabilities = [CAPABILITY_RENDER_VIEW];
+    if (roles !== "separate") {
+      capabilities.push(CAPABILITY_RENDER_VIEW_ROLES);
+    }
     for (const capability of capabilities) {
       requireCapability(this.info, capability, upgradeRemedy(capability));
     }
@@ -921,6 +995,7 @@ export class Connection {
           show,
           depth,
           compartments: compartments === "positioned" ? "" : compartments,
+          roles: roles === "separate" ? "" : roles,
         }),
         this.callOptions(),
       ),
@@ -1036,6 +1111,8 @@ export class Connection {
       trace?: boolean;
       /** Signals to post to the performer in order, each once every token of the run waits, as the REPL's `%send` does; needs `performer`. */
       events?: readonly string[];
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ): Promise<{
     outputs: ReadonlyMap<string, SysMLValue | UnsupportedValueError>;
@@ -1087,6 +1164,8 @@ export class Connection {
       inputs?: Readonly<Record<string, ValueInput>>;
       schedule?: string;
       performer?: string;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ): Promise<Exploration> {
     requireExploring(options.schedule ?? "explore");
@@ -1110,6 +1189,7 @@ export class Connection {
       clockStep?: number;
       trace?: boolean;
       events?: readonly string[];
+      unitSystem?: string;
     },
   ): Promise<ExecuteActionResponse> {
     const inputs: Record<string, ReturnType<typeof toValue>> = {};
@@ -1122,6 +1202,7 @@ export class Connection {
       options.trace,
       CAPABILITY_ACTION_TRACE,
     );
+    capabilities.push(...this.unitSystemCapabilities(options.unitSystem));
     const response = await callRpc(
       this.rpc.executeAction(
         create(ExecuteActionRequestSchema, {
@@ -1136,6 +1217,7 @@ export class Connection {
           clockStep: options.clockStep ?? 0,
           trace: options.trace ?? false,
           events: [...(options.events ?? [])],
+          unitSystem: options.unitSystem ?? "",
         }),
         this.callOptions(),
       ),
@@ -1462,10 +1544,16 @@ export class Connection {
   async calc(
     modelHash: string,
     symbolId: string,
-    options: { arguments?: readonly ValueInput[]; engine?: string } = {},
+    options: {
+      arguments?: readonly ValueInput[];
+      engine?: string;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
+    } = {},
   ): Promise<CalcResult> {
     this.requireVerification();
     this.requireEngine(options.engine);
+    const unitSystem = this.unitSystemCapabilities(options.unitSystem);
     const response = await callRpc(
       this.rpc.evaluateCalc(
         create(EvaluateCalcRequestSchema, {
@@ -1475,6 +1563,7 @@ export class Connection {
             toValue(arg, this.info),
           ),
           engine: engineField(options.engine),
+          unitSystem: options.unitSystem ?? "",
         }),
         this.callOptions(),
       ),
@@ -1482,6 +1571,7 @@ export class Connection {
       capabilityRefusal(this.info, [
         CAPABILITY_VERIFICATION,
         ...engineCapabilities(options.engine),
+        ...unitSystem,
       ]),
     );
     const diagnostics = response.diagnostics.map(decodeDiagnostic);
@@ -1516,6 +1606,8 @@ export class Connection {
       engine?: string;
       /** Preview the first external tool call instead of making it (`sysml -tool-dry-run`). */
       toolDryRun?: boolean;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ): Promise<AnalysisResult> {
     refuseExploring(options.schedule, "exploreAnalysis");
@@ -1553,6 +1645,8 @@ export class Connection {
       arguments?: readonly ValueInput[];
       namedArguments?: Readonly<Record<string, ValueInput>>;
       schedule?: string;
+      /** The unit system computed quantities are reported in (`sysml -unit-system`): si or us-customary. */
+      unitSystem?: string;
     } = {},
   ): Promise<Exploration> {
     requireExploring(options.schedule ?? "explore");
@@ -1573,11 +1667,13 @@ export class Connection {
       schedule?: string;
       engine?: string;
       toolDryRun?: boolean;
+      unitSystem?: string;
     },
   ): Promise<RunAnalysisResponse> {
     this.requireVerification();
     this.requireSchedule(options.schedule);
     this.requireEngine(options.engine);
+    const unitSystem = this.unitSystemCapabilities(options.unitSystem);
     const namedArguments: Record<string, ReturnType<typeof toValue>> = {};
     for (const [name, arg] of Object.entries(options.namedArguments ?? {})) {
       namedArguments[name] = toValue(arg, this.info);
@@ -1595,6 +1691,7 @@ export class Connection {
           schedule: options.schedule ?? "",
           engine: engineField(options.engine),
           toolDryRun: options.toolDryRun ?? false,
+          unitSystem: options.unitSystem ?? "",
         }),
         this.callOptions(),
       ),
@@ -1603,6 +1700,7 @@ export class Connection {
         CAPABILITY_VERIFICATION,
         ...scheduleCapabilities(options.schedule),
         ...engineCapabilities(options.engine),
+        ...unitSystem,
       ]),
     );
     return response;
@@ -1895,6 +1993,47 @@ export class Connection {
     return importResultOf(response, diagnostics);
   }
 
+  /** Imports an edited draw.io file of a view as layout annotations and
+   * renames, as `sysml -import-diagram` does; with `structure` the file authors
+   * the model too (`-import-structure`), which needs `import_diagram_structure`. */
+  async importDiagram(
+    modelHash: string,
+    drawio: string,
+    options: {
+      view?: string;
+      inline?: boolean;
+      dryRun?: boolean;
+      acceptDocuments?: boolean;
+      structure?: boolean;
+    } = {},
+  ): Promise<DiagramImportResult> {
+    const capabilities = [CAPABILITY_IMPORT_DIAGRAM];
+    if (options.structure) {
+      capabilities.push(CAPABILITY_IMPORT_DIAGRAM_STRUCTURE);
+    }
+    for (const capability of capabilities) {
+      requireCapability(this.info, capability, upgradeRemedy(capability));
+    }
+    const request = create(ImportDiagramRequestSchema, {
+      modelHash,
+      content: drawio,
+      view: options.view ?? "",
+      inline: options.inline ?? false,
+      dryRun: options.dryRun ?? false,
+      acceptDocuments: options.acceptDocuments ?? false,
+      structure: options.structure ?? false,
+    });
+    const response = await callRpc(
+      this.rpc.importDiagram(request, this.callOptions()),
+      "model",
+      capabilityRefusal(this.info, capabilities),
+    );
+    if (response.error !== "") {
+      raiseFailure(response.error, FailureReason.UNSPECIFIED, response.diagnostics.map(decodeDiagnostic));
+    }
+    return diagramImportResultOf(response);
+  }
+
   /** Runs the configurations a SysML v1 tool's results sidecar indexes against
    * the model and tables the tool's distributions beside the runs', as
    * `sysml -compare-results` does. */
@@ -1999,6 +2138,20 @@ export class Connection {
       CAPABILITY_STRICT_CONFORMANCE,
       upgradeRemedy(CAPABILITY_STRICT_CONFORMANCE),
     );
+  }
+
+  /** The capability a unit system needs, required of the service: a service ignoring the
+   * field would answer in the default units, which reads as a result in the system asked for. */
+  private unitSystemCapabilities(unitSystem: string | undefined): string[] {
+    if (unitSystem === undefined || unitSystem === "") {
+      return [];
+    }
+    requireCapability(
+      this.info,
+      CAPABILITY_UNIT_SYSTEM,
+      upgradeRemedy(CAPABILITY_UNIT_SYSTEM),
+    );
+    return [CAPABILITY_UNIT_SYSTEM];
   }
 
   private runCapabilities(
@@ -2215,6 +2368,9 @@ function askedElement(element: string | ElementLookup): string {
   if (typeof element === "string") {
     return element;
   }
+  if ("element" in element) {
+    return element.element;
+  }
   return "name" in element ? element.name : element.id;
 }
 
@@ -2226,7 +2382,7 @@ function elementLookup(
   info: ServerInfo,
   element: string | ElementLookup,
 ): Pick<MessageInitShape<typeof GetElementPropertiesRequestSchema>, "elementId" | "lookup"> {
-  if (typeof element === "string" || !info.has(CAPABILITY_SYMBOL_LOOKUP_KIND)) {
+  if (typeof element === "string" || "element" in element || !info.has(CAPABILITY_SYMBOL_LOOKUP_KIND)) {
     return { elementId: askedElement(element) };
   }
   return {

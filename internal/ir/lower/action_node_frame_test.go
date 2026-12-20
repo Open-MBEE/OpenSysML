@@ -27,7 +27,7 @@ func TestActionNodeDeclaresItsOwnFeatures(t *testing.T) {
 	`)
 
 	p := nodeNamed(t, graph, "p")
-	features := graph.Features[p]
+	features := graph.at(p).features
 	if len(features) != 3 {
 		t.Fatalf("p declares %d features, want 3: %+v", len(features), features)
 	}
@@ -52,7 +52,7 @@ func TestActionNodeDeclaresItsOwnFeatures(t *testing.T) {
 	}
 	// inner is a composite subaction of p, so p runs a flow starting inner and
 	// its assignment unordered rather than a leaf body.
-	if sub := graph.Subflows[p]; sub == nil || sub.Err != nil || len(sub.Graph.Starts()) != 2 {
+	if sub := graph.at(p).subflow; sub == nil || sub.Err != nil || len(sub.Graph.Starts()) != 2 {
 		t.Errorf("p lowered subflow %+v, want inner and the assignment as its two starts", sub)
 	}
 }
@@ -72,12 +72,12 @@ func TestAcceptNodePayloadIsItsOutputPin(t *testing.T) {
 		}
 	`)
 
-	hear := graph.Features[nodeNamed(t, graph, "hear")]
+	hear := graph.at(nodeNamed(t, graph, "hear")).features
 	if len(hear) != 1 || hear[0].Name != "msg" || hear[0].Direction != ast.DirOut {
 		t.Errorf("hear declares features %+v, want its payload pin msg", hear)
 	}
 	for _, name := range []string{"wait", "pause"} {
-		if got := graph.Features[nodeNamed(t, graph, name)]; len(got) != 0 {
+		if got := graph.at(nodeNamed(t, graph, name)).features; len(got) != 0 {
 			t.Errorf("%s declares features %+v, want none for a trigger", name, got)
 		}
 	}
@@ -227,7 +227,7 @@ func TestActionBindingAtANestedNodePin(t *testing.T) {
 	`)
 
 	leg := nodeNamed(t, graph, "leg")
-	sub := graph.Subflows[leg]
+	sub := graph.at(leg).subflow
 	if sub == nil || sub.Graph == nil {
 		t.Fatalf("leg owns no flow: %+v", sub)
 	}

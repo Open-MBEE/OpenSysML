@@ -29,21 +29,21 @@ func TestPerformOfStartLowersToStartEffect(t *testing.T) {
 	`)
 
 	kick := nodeNamed(t, graph, "kick")
-	body := graph.Bodies[kick]
+	body := graph.at(kick).body
 	if len(body) != 1 {
 		t.Fatalf("kick lowered to %d statements, want 1: %#v", len(body), body)
 	}
 	assertStart(t, body[0], "target.beh")
 
 	third := nodeNamed(t, graph, "third")
-	body = graph.Bodies[third]
+	body = graph.at(third).body
 	if len(body) != 1 {
 		t.Fatalf("third lowered to %d statements, want 1: %#v", len(body), body)
 	}
 	assertStart(t, body[0], "target.beh")
 
 	var flowStart *Effect
-	for _, node := range graph.Nodes {
+	for _, node := range graph.decls() {
 		if node == kick || node == third {
 			continue
 		}
@@ -73,7 +73,7 @@ func TestPerformOfBehaviorStaysPerform(t *testing.T) {
 			succession first kick then done;
 		}
 	`)
-	body := graph.Bodies[nodeNamed(t, graph, "kick")]
+	body := graph.at(nodeNamed(t, graph, "kick")).body
 	if len(body) != 2 {
 		t.Fatalf("kick lowered to %d statements, want 2: %#v", len(body), body)
 	}
@@ -104,7 +104,7 @@ func TestPerformOfDeclaredStartActionStaysPerform(t *testing.T) {
 		}
 	`, "Test")
 
-	own := graph.Bodies[nodeNamed(t, graph, "own")]
+	own := graph.at(nodeNamed(t, graph, "own")).body
 	if len(own) != 1 {
 		t.Fatalf("own lowered to %d statements, want 1: %#v", len(own), own)
 	}
@@ -112,13 +112,13 @@ func TestPerformOfDeclaredStartActionStaysPerform(t *testing.T) {
 		t.Errorf("perform v.start, start an action Vehicle declares, lowered to %#v, want a perform effect", own[0])
 	}
 
-	held := graph.Bodies[nodeNamed(t, graph, "held")]
+	held := graph.at(nodeNamed(t, graph, "held")).body
 	if len(held) != 1 {
 		t.Fatalf("held lowered to %d statements, want 1: %#v", len(held), held)
 	}
 	assertStart(t, held[0], "v.run")
 
-	attr := graph.Bodies[nodeNamed(t, graph, "attr")]
+	attr := graph.at(nodeNamed(t, graph, "attr")).body
 	if len(attr) != 1 {
 		t.Fatalf("attr lowered to %d statements, want 1: %#v", len(attr), attr)
 	}

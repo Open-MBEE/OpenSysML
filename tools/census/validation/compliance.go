@@ -4,18 +4,23 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 	"github.com/Open-MBEE/OpenSysML/tools/census/doccounts"
 	"github.com/Open-MBEE/OpenSysML/tools/census/manifest"
 )
 
-// validationLibraryPath is the bundled library stating the specifications'
+// validationLibraryName is the bundled library stating the specifications'
 // constraints under their own names; a `spec:` citation must be one of them.
-const validationLibraryPath = "internal/workspace/libs/stdlib/OpenSysML Libraries/SysMLValidation.sysml"
+const validationLibraryName = libs.ExtensionsDir + "/SysMLValidation.sysml"
+
+// validationLibrary reads that library's text; a test substitutes its own.
+var validationLibrary = func() ([]byte, error) { return libs.EmbeddedSource().Read(validationLibraryName) }
 
 // goSourceDirs are the trees whose validate… functions a row may name.
 var goSourceDirs = []string{"cmd", "internal", "tools"}
@@ -68,8 +73,8 @@ func constraintIndex(m *manifest.Manifest) map[string]*manifest.Constraint {
 }
 
 // libraryConstraints lists the constraint definitions of the validation library.
-func libraryConstraints(root string) (map[string]bool, error) {
-	content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(validationLibraryPath))) // #nosec G304 -- fixed repository path
+func libraryConstraints() (map[string]bool, error) {
+	content, err := validationLibrary()
 	if err != nil {
 		return nil, err
 	}
@@ -171,7 +176,7 @@ func checkComplianceSources(root string, m *manifest.Manifest) error {
 }
 
 func newComplianceCheck(root string, m *manifest.Manifest) (*complianceCheck, error) {
-	library, err := libraryConstraints(root)
+	library, err := libraryConstraints()
 	if err != nil {
 		return nil, err
 	}
@@ -275,7 +280,7 @@ func (k *complianceCheck) cite(line *citedLine, isSpec bool, name, reference str
 // row, whose census status a bare citation would hold.
 func (k *complianceCheck) citeSpec(number int, name string) {
 	if !k.library[name] {
-		k.problem(number, "`spec:%s` is not a constraint of %s", name, filepath.Base(validationLibraryPath))
+		k.problem(number, "`spec:%s` is not a constraint of %s", name, path.Base(validationLibraryName))
 	} else if c, ok := k.index[name]; ok && c.Source != manifest.SourceSpec {
 		k.problem(number, "`spec:%s` names a pilot constraint; cite it bare so its census status is held", name)
 	}

@@ -1,3 +1,5 @@
+//go:build !sysml_lsp_core
+
 package lsp
 
 import (
@@ -17,6 +19,7 @@ var updateCollapsedPorts = flag.Bool("update-collapsed-ports", false, "rewrite t
 // The result is the fixture the webview's tests lay out and draw, so the panel is
 // measured against the same rendering the CLI writes.
 func TestRenderCollapsedKeepsBoundaryPorts(t *testing.T) {
+	t.Parallel()
 	dir := filepath.Join("..", "..", "..", "editors", "vscode", "src", "webview", "testdata")
 	src, err := os.ReadFile(filepath.Join(dir, "collapsed-ports.sysml"))
 	if err != nil {

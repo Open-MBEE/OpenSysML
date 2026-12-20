@@ -89,10 +89,13 @@ type LibraryFacts struct {
 	// an end with no symbol of its own (`connect a to b`).
 	Ends []ElementRef
 
-	// RelatedFeatures are the features a connector's ends reference, by end position,
-	// zero for an end referencing none; a chained end names the feature its chain
-	// reaches, a record carrying no chain Feature.
+	// RelatedFeatures are the features a connector's ends reference, by end position, zero for an end
+	// referencing none; a chained end names the feature its chain reaches, its chain Feature in RelatedChains.
 	RelatedFeatures []ElementRef
+
+	// RelatedChains are the features each chained end's chain is written as, by end
+	// position and outermost first, zero from the first that resolves to nothing; empty for an unchained end.
+	RelatedChains [][]ElementRef
 
 	// EndPaths are the features each end of a connector object usage names in
 	// order, outermost first (`connect a.b to c` has [a b] and [c]), in end
@@ -223,6 +226,7 @@ func (f LibraryFacts) Clone() LibraryFacts {
 	f.About = cloneRefs(f.About)
 	f.Ends = cloneRefs(f.Ends)
 	f.RelatedFeatures = cloneRefs(f.RelatedFeatures)
+	f.RelatedChains = clonePaths(f.RelatedChains)
 	f.EndPaths = clonePaths(f.EndPaths)
 	f.Alias = f.Alias.Clone()
 	f.References = f.References.Clone()
@@ -354,14 +358,7 @@ func SendStatementOf(decl ast.Node) *ast.SendStatement {
 	case *ast.SendStatement:
 		return d
 	case *ast.Usage:
-		if d.Kind != ast.UsageAction || !d.IsActionNode || len(d.Members) != 1 {
-			return nil
-		}
-		member := d.Members[0]
-		if m, ok := member.(*ast.Membership); ok {
-			member = m.Member
-		}
-		send, _ := member.(*ast.SendStatement)
+		send, _ := ast.ActionNodeStatement(d).(*ast.SendStatement)
 		return send
 	}
 	return nil
@@ -591,14 +588,10 @@ func (idx *Index) InstallLibraryFacts(name string, facts map[string]*LibraryFact
 // assign x := y;`, SysML v2 §8.2.2.17 ActionNode); nil for any other declaration.
 func ActionNodeStatementOf(decl ast.Node) ast.Node {
 	u, ok := decl.(*ast.Usage)
-	if !ok || u.Kind != ast.UsageAction || !u.IsActionNode || len(u.Members) != 1 {
+	if !ok {
 		return nil
 	}
-	statement := u.Members[0]
-	if m, ok := statement.(*ast.Membership); ok {
-		statement = m.Member
-	}
-	return statement
+	return ast.ActionNodeStatement(u)
 }
 
 // AcceptPayloadOf is the payload parameter of an accept action (`action a accept

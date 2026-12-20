@@ -16,6 +16,7 @@ import (
 // Failure modes of overload selection: each returns a typed error naming the
 // declarations at play, never a silent pick.
 func TestInvocationSelectionRobustness(t *testing.T) {
+	t.Parallel()
 	t.Run("calc_call_through_two_imports_is_unresolved", testCalcCallThroughTwoImportsIsUnresolved)
 	t.Run("calc_call_ambiguous_between_two_generals", testCalcCallAmbiguousBetweenTwoGenerals)
 	t.Run("calc_call_ambiguity_names_only_the_tied_best", testCalcCallAmbiguityNamesOnlyTheTiedBest)

@@ -588,7 +588,7 @@ class TestModelEval:
 
         assert self._model(client).eval("1+1") == 2
         client.eval.assert_called_once_with(
-            "1+1", "hash1", context_symbol_id=None, subject_symbol_id=None
+            "1+1", "hash1", context_symbol_id=None, subject_symbol_id=None, unit_system=None
         )
 
     def test_eval_passes_a_context_symbol(self):
@@ -602,6 +602,7 @@ class TestModelEval:
             "hash1",
             context_symbol_id="Demo::sedan",
             subject_symbol_id=None,
+            unit_system=None,
         )
 
     def test_eval_passes_a_subject_as_verify_constraint_does(self):
@@ -615,6 +616,7 @@ class TestModelEval:
             "hash1",
             context_symbol_id=None,
             subject_symbol_id="Demo::sedan",
+            unit_system=None,
         )
 
     def test_eval_raises_what_the_connection_raises(self):
@@ -650,7 +652,8 @@ class TestModelRuntimeCalls:
         assert model.execute_action("Demo::add", inputs={"result": 10}) == {"result": 15}
         client.execute_action.assert_called_once_with(
             "Demo::add", "hash1", inputs={"result": 10}, schedule=None, performer=None,
-            advance=None, seed=None, draws=None, clock_step=0.0, trace=False, events=None
+            advance=None, seed=None, draws=None, clock_step=0.0, trace=False, events=None,
+            unit_system=None,
         )
 
     def test_execute_state_passes_the_models_hash_and_events(self):

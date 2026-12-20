@@ -46,7 +46,6 @@ elmt:Modifiers__Hidden
 elmt:Modifiers__Hidden_om
     a sysml:OwningMembership ;
     sysml:elementId "Modifiers__Hidden_om" ;
-    sysml:owner elmt:Modifiers ;
     sysml:memberElement elmt:Modifiers__Hidden ;
     sysml:ownedMemberElement elmt:Modifiers__Hidden ;
     sysml:ownedRelatedElement elmt:Modifiers__Hidden ;
@@ -79,7 +78,6 @@ elmt:Modifiers__Shown
 elmt:Modifiers__Shown_om
     a sysml:OwningMembership ;
     sysml:elementId "Modifiers__Shown_om" ;
-    sysml:owner elmt:Modifiers ;
     sysml:memberElement elmt:Modifiers__Shown ;
     sysml:ownedMemberElement elmt:Modifiers__Shown ;
     sysml:ownedRelatedElement elmt:Modifiers__Shown ;
@@ -113,7 +111,6 @@ elmt:Modifiers__Base
 elmt:Modifiers__Base_om
     a sysml:OwningMembership ;
     sysml:elementId "Modifiers__Base_om" ;
-    sysml:owner elmt:Modifiers ;
     sysml:memberElement elmt:Modifiers__Base ;
     sysml:ownedMemberElement elmt:Modifiers__Base ;
     sysml:ownedRelatedElement elmt:Modifiers__Base ;
@@ -149,7 +146,6 @@ elmt:Modifiers__Derived
 elmt:Modifiers__Derived_om
     a sysml:OwningMembership ;
     sysml:elementId "Modifiers__Derived_om" ;
-    sysml:owner elmt:Modifiers ;
     sysml:memberElement elmt:Modifiers__Derived ;
     sysml:ownedMemberElement elmt:Modifiers__Derived ;
     sysml:ownedRelatedElement elmt:Modifiers__Derived ;
@@ -183,7 +179,6 @@ elmt:Modifiers__Choice
 elmt:Modifiers__Choice_om
     a sysml:OwningMembership ;
     sysml:elementId "Modifiers__Choice_om" ;
-    sysml:owner elmt:Modifiers ;
     sysml:memberElement elmt:Modifiers__Choice ;
     sysml:ownedMemberElement elmt:Modifiers__Choice ;
     sysml:ownedRelatedElement elmt:Modifiers__Choice ;
@@ -206,7 +201,6 @@ elmt:Modifiers__Derived_sc0
     sysml:superclassifier elmt:Modifiers__Base ;
     sysml:general elmt:Modifiers__Base ;
     sysml:target elmt:Modifiers__Base ;
-    sysml:owner elmt:Modifiers__Derived ;
     sysml:relatedElement elmt:Modifiers__Derived, elmt:Modifiers__Base ;
     json:relatedElement "[{\"@id\":\"Modifiers__Derived\"},{\"@id\":\"Modifiers__Base\"}]" .
 

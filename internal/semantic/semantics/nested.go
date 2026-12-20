@@ -27,18 +27,81 @@ func (m *Model) ImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
-// computeImplicitSubsettings derives ImplicitSubsettings' answer: at most one
-// library feature, the first whose rule the usage kind and its owner's kind
-// match, resolved to a symbol when the library declares it.
+// computeImplicitSubsettings derives ImplicitSubsettings' answer: the first matching rule's feature, the
+// one ownedPerformanceFQN names, `subparts` for a view's view, `suboccurrences` for a composite portion
+// and `snapshots` or `timeSlices` for any portion.
 func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbol {
+	var out []*symbols.Symbol
 	fqn := m.nestedSubsettingFQN(sym)
-	if fqn == "" {
-		return nil
+	// The rule names the library's feature, whatever a model namespace of its package's name declares.
+	names := []string{fqn, m.ownedPerformanceFQN(sym, fqn), m.viewSubpartFQN(sym), PortionSuboccurrenceFQN(fqn), m.portionFQN(sym)}
+	for _, name := range names {
+		if name == "" {
+			continue
+		}
+		if target := m.libraryElementByFQN(name); target != nil && target != sym && !slices.Contains(out, target) {
+			out = append(out, target)
+		}
 	}
-	if target := m.symbolByFQN(fqn); target != nil && target != sym {
-		return []*symbols.Symbol{target}
+	return out
+}
+
+// fqnSuboccurrences is the library feature a nested occurrence subsets.
+const fqnSuboccurrences = "Occurrences::Occurrence::suboccurrences"
+
+// PortionSuboccurrenceFQN is `suboccurrences` beside the `timeSlices` or `snapshots` of a composite
+// portion, which neither subsets (SysML 8.3.9 checkOccurrenceUsageSuboccurrenceSpecialization).
+func PortionSuboccurrenceFQN(fqn string) string {
+	if fqn == "Occurrences::Occurrence::timeSlices" || fqn == "Occurrences::Occurrence::snapshots" {
+		return fqnSuboccurrences
 	}
-	return nil
+	return ""
+}
+
+// PortionFQN is the `snapshots` or `timeSlices` a portion usage subsets by its portionKind alone, whatever
+// its kind, owner or compositeness (SysML 8.3.9 checkOccurrenceUsageSnapshotSpecialization, ...TimeSlice...).
+func PortionFQN(portion ast.PortionKind) string {
+	switch portion {
+	case ast.PortionSnapshot:
+		return "Occurrences::Occurrence::snapshots"
+	case ast.PortionTimeslice:
+		return "Occurrences::Occurrence::timeSlices"
+	}
+	return ""
+}
+
+// portionFQN is PortionFQN of a SysML occurrence usage declared a snapshot or time slice;
+// portionKind is a property of OccurrenceUsage alone (SysML 8.3.9).
+func (m *Model) portionFQN(sym *symbols.Symbol) string {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Portion == ast.PortionNone || !m.isSysMLUsage(sym) ||
+		!m.reflectiveMetaclassConforms(sym, "OccurrenceUsage") {
+		return ""
+	}
+	return PortionFQN(usage.Portion)
+}
+
+// viewSubpartFQN is `Items::Item::subparts` for a composite view a view owns: a part of
+// an item, which the view's own referential feature does not state (SysML 8.3.11 checkPartUsageSubpartSpecialization).
+func (m *Model) viewSubpartFQN(sym *symbols.Symbol) string {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Kind != ast.UsageView || usage.IsVariant || sym.OwnerScope == nil || sym.OwnerScope.Owner() == nil {
+		return ""
+	}
+	owner, ok := nestedOwnerOf(sym.OwnerScope.Owner())
+	if !ok || !ownerInViewFamily(owner) || !m.EffectiveIsComposite(sym) {
+		return ""
+	}
+	return "Items::Item::subparts"
+}
+
+// ownedPerformanceFQN names Objects::Object::ownedPerformances for a subperformance of a step a
+// structure types, an owned performance too (KerML 8.3.4.6.3 checkStepOwnedPerformanceSpecialization).
+func (m *Model) ownedPerformanceFQN(sym *symbols.Symbol, fqn string) string {
+	if fqn != stepFallbackFQNs[0] || sym.OwnerScope == nil || !m.conformsByName(sym.OwnerScope.Owner(), fqnObject) {
+		return ""
+	}
+	return stepFallbackFQNs[1]
 }
 
 // nestedSubsettingFQN is the qualified name of the library feature the rules say sym implicitly
@@ -56,13 +119,17 @@ func (m *Model) nestedSubsettingFQN(sym *symbols.Symbol) string {
 	}
 	switch owner.Decl.(type) {
 	case *ast.Definition, *ast.Usage, *ast.SubstateMember, *ast.TransitionMember,
-		*ast.SendStatement, *ast.AssumeMember, *ast.RequireMember:
+		*ast.SendStatement, *ast.AssignmentActionNode, *ast.AssumeMember, *ast.RequireMember:
 	case *ast.SuccessionEdge:
 		if !owner.DeclaresTransition() {
 			return ""
 		}
 	default:
 		return ""
+	}
+	if m.transitionEffect(owner) == sym {
+		// checkTransitionUsageTransitionFeatureSpecialization (SysML 8.3.18.9).
+		return transitionEffectFQN
 	}
 	u := NestedUsage{Composite: true}
 	var usage *ast.Usage
@@ -87,6 +154,11 @@ func (m *Model) nestedSubsettingFQN(sym *symbols.Symbol) string {
 		}
 	case *ast.SendStatement:
 		u.Send = true
+	case *ast.AssignmentActionNode, *ast.IfActionNode, *ast.WhileLoopActionNode:
+		if IsLoopVariable(sym) || isLoopBody(sym) {
+			return ""
+		}
+		u.Control = controlFormOf(d)
 	case *ast.AssumeMember, *ast.RequireMember:
 		// The constraint an `assume`/`require` member owns is composite: its
 		// grammar has no `ref` (SysML.xtext RequirementConstraintUsage).
@@ -99,13 +171,18 @@ func (m *Model) nestedSubsettingFQN(sym *symbols.Symbol) string {
 	return m.implicitSubsettingFQN(sym, usage, owner, u)
 }
 
-// loopBodyNestedFQN is the feature a usage declared in an unnamed loop body implicitly subsets:
+// loopBodyNestedFQN is the feature a member of an unnamed loop body implicitly subsets:
 // the body is an action usage no symbol stands for (SysML.xtext ActionBodyParameter).
 func (m *Model) loopBodyNestedFQN(sym *symbols.Symbol) string {
 	if _, loop := sym.OwnerScope.Node().(*ast.WhileLoopActionNode); !loop {
 		return ""
 	}
 	usage, ok := sym.Decl.(*ast.Usage)
+	if form := controlFormOf(sym.Decl); !ok && form != ControlNone && !IsLoopVariable(sym) {
+		// A bare control statement of the body is composite, so its subaction of that kind
+		// (SysML v2 Table 32); a declared one takes the usage rules below, `ref` included.
+		return controlSubactionFQNs[form]
+	}
 	if !ok || usage.IsVariant || usage.IsBodyParameter || !m.isSysMLUsage(sym) {
 		return ""
 	}
@@ -139,6 +216,7 @@ func nestedUsageOf(d *ast.Usage) NestedUsage {
 		Accept:                hasAcceptPayload(d),
 		Send:                  isSendNode(d),
 		Terminate:             d.IsTerminate,
+		Control:               controlFormOf(d),
 		Verified:              d.IsVerifiedRequirement(),
 	}
 }
@@ -184,6 +262,8 @@ type NestedUsage struct {
 	// Event, Accept, Send, Terminate and Verified are the `event occurrence`,
 	// accept, send and terminate action and objective `verify` roles.
 	Event, Accept, Send, Terminate, Verified bool
+	// Control is the assignment, conditional or loop a control action node is written as.
+	Control ControlForm
 	// EntryExitAction is a state's `entry` or `exit` action: a subperformance of
 	// the state but no subaction, since `StateAction::subactions :> middle`.
 	EntryExitAction bool
@@ -217,7 +297,7 @@ func nestedOwnerOf(owner *symbols.Symbol) (NestedOwner, bool) {
 var stepFallbackFQNs = []string{
 	"Performances::Performance::subperformances",
 	"Objects::Object::ownedPerformances",
-	"Performances::Performance::enclosedPerformances",
+	fqnEnclosedPerformances,
 }
 
 // ImplicitSubsettingCandidates lists, by declaration kinds alone, the library
@@ -233,12 +313,13 @@ func ImplicitSubsettingCandidates(u NestedUsage, owner NestedOwner) []string {
 		if u.Composite {
 			return slices.Clone(stepFallbackFQNs)
 		}
-		// An Object (item, part, port) encloses no non-composite step; a
-		// performance or occurrence encloses it.
-		if ownerInItemFamily(owner) || ownerInPortFamily(owner) {
-			return nil
+		// Only a performance encloses a non-composite step: an object (item, part, port) or an
+		// occurrence that is neither owns it without enclosing it (KerML 8.3.4.6.3
+		// checkStepEnclosedPerformanceSpecialization).
+		if ownerInActionFamily(owner) || ownerKindIn(owner, nestedConstraintFamilyUsages, nestedConstraintFamilyDefs) {
+			return []string{stepFallbackFQNs[2]}
 		}
-		return []string{stepFallbackFQNs[2]}
+		return nil
 	}
 	return nil
 }
@@ -247,6 +328,10 @@ func ImplicitSubsettingCandidates(u NestedUsage, owner NestedOwner) []string {
 // settle on, or step when they end in the KerML step fallback, which what the
 // owner conforms to decides.
 func nestedRuleFQN(u NestedUsage, owner NestedOwner) (fqn string, step bool) {
+	// A port outside a port is referential however it is written (SysML 8.3.12 validatePortUsageIsReference).
+	if u.Kind == ast.UsagePort && !ownerInPortFamily(owner) {
+		u.Composite = false
+	}
 	if fqn := familyNestedFQN(u, owner); fqn != "" {
 		return fqn, false
 	}
@@ -292,6 +377,11 @@ func familyNestedFQN(u NestedUsage, owner NestedOwner) string {
 	if fqn := familyRoleNestedFQN(u, owner); fqn != "" {
 		return fqn
 	}
+	// checkPortUsageOwnedPortSpecialization reads no isComposite: an end port of a connection
+	// definition is an owned port of that part too. A flow is an action and no part (SysML 8.3.16.2).
+	if u.Kind == ast.UsagePort && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
+		return "Parts::Part::ownedPorts"
+	}
 	if !u.Composite {
 		return ""
 	}
@@ -303,16 +393,21 @@ func familyNestedFQN(u NestedUsage, owner NestedOwner) string {
 func familyRoleNestedFQN(u NestedUsage, owner NestedOwner) string {
 	switch u.Kind {
 	case ast.UsageAction:
-		if u.Performed && ownerInPartFamily(owner) {
+		// A flow is an action and no part (SysML 8.3.16.2, 8.3.16.3).
+		if u.Performed && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
 			return "Parts::Part::performedActions"
 		}
 	case ast.UsageState:
-		if u.Exhibited && ownerInPartFamily(owner) {
+		if u.Exhibited && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
 			return "Parts::Part::exhibitedStates"
 		}
 	case ast.UsageUseCase:
 		if ownerInUseCaseFamily(owner) && u.Included {
 			return "UseCases::UseCase::includedUseCases"
+		}
+		// An include use case usage is a perform action usage (SysML 8.3.25.3).
+		if u.Included && ownerInPartFamily(owner) && !ownerIsFlow(owner) {
+			return "Parts::Part::performedActions"
 		}
 	case ast.UsageOccurrence, ast.UsageIndividual:
 		if u.Event && ownerInOccurrenceFamily(owner) {
@@ -362,9 +457,6 @@ func familyCompositeNestedFQN(u NestedUsage, owner NestedOwner) string {
 			return "Views::View::subviews"
 		}
 	case ast.UsagePort:
-		if ownerInPartFamily(owner) {
-			return "Parts::Part::ownedPorts"
-		}
 		if ownerInPortFamily(owner) {
 			return "Ports::Port::subports"
 		}
@@ -424,6 +516,9 @@ func actionKindNestedFQN(u NestedUsage, owner NestedOwner) string {
 		return "Actions::Action::sendSubactions"
 	case u.Terminate:
 		return "Actions::Action::terminateSubactions"
+	}
+	if fqn := controlSubactionFQNs[u.Control]; fqn != "" {
+		return fqn
 	}
 	return ""
 }
@@ -522,13 +617,10 @@ func (m *Model) IsSubrequirement(sym *symbols.Symbol) bool {
 // is the KerML step fallback.
 func occurrenceNestedFQN(owner NestedOwner, composite bool, portion ast.PortionKind, stepFallback bool) (string, bool) {
 	if composite && ownerInOccurrenceFamily(owner) {
-		switch portion {
-		case ast.PortionTimeslice:
-			return "Occurrences::Occurrence::timeSlices", false
-		case ast.PortionSnapshot:
-			return "Occurrences::Occurrence::snapshots", false
+		if fqn := PortionFQN(portion); fqn != "" {
+			return fqn, false
 		}
-		return "Occurrences::Occurrence::suboccurrences", false
+		return fqnSuboccurrences, false
 	}
 	return "", stepFallback
 }
@@ -544,12 +636,11 @@ func (m *Model) stepNestedFQN(owner *symbols.Symbol, composite bool) string {
 			return stepFallbackFQNs[0]
 		}
 		return stepFallbackFQNs[2]
-	case m.conformsByName(owner, "Objects::Object"):
-		if composite {
-			return stepFallbackFQNs[1]
-		}
-		return ""
-	case m.conformsByName(owner, occurrenceFQN):
+	case composite && m.conformsByName(owner, fqnObject):
+		return stepFallbackFQNs[1]
+	case m.metaclassConforms(owner, "KerML::Kernel::Step"):
+		// A step encloses the steps it owns whatever types it; one typed by a class or a structure
+		// conforms to no performance (KerML 8.3.4.6.3 checkStepEnclosedPerformanceSpecialization).
 		return stepFallbackFQNs[2]
 	}
 	return ""
@@ -570,7 +661,7 @@ func ownerUsageKind(owner *symbols.Symbol) (ast.UsageKind, bool) {
 		if owner.DeclaresTransition() {
 			return ast.UsageTransition, true
 		}
-	case *ast.SendStatement:
+	case *ast.SendStatement, *ast.AssignmentActionNode, *ast.IfActionNode, *ast.WhileLoopActionNode:
 		return ast.UsageAction, true
 	case *ast.AssumeMember, *ast.RequireMember:
 		return ast.UsageConstraint, true
@@ -605,7 +696,7 @@ var (
 	})
 	nestedRequirementFamilyUsages = []ast.UsageKind{
 		ast.UsageRequirement, ast.UsageSatisfy, ast.UsageConcern,
-		ast.UsageFramedConcern, ast.UsageViewpoint,
+		ast.UsageFramedConcern, ast.UsageViewpoint, ast.UsageObjective,
 	}
 	nestedRequirementFamilyDefs = []ast.DefinitionKind{
 		ast.DefRequirement, ast.DefConcern, ast.DefViewpoint,
@@ -644,6 +735,10 @@ var (
 
 func ownerInPartFamily(owner NestedOwner) bool {
 	return ownerKindIn(owner, nestedPartFamilyUsages, nestedPartFamilyDefs)
+}
+
+func ownerIsFlow(owner NestedOwner) bool {
+	return ownerKindIn(owner, []ast.UsageKind{ast.UsageFlow}, []ast.DefinitionKind{ast.DefFlow})
 }
 
 func ownerInItemFamily(owner NestedOwner) bool {
@@ -711,17 +806,17 @@ func (m *Model) kermlFeatureNestedFQN(sym, owner *symbols.Symbol, usage *ast.Usa
 	if !ok {
 		return ""
 	}
-	object := typed == "Objects::objects" || typed == "Objects::linkObjects"
+	object := typed == "Objects::objects" || typed == linkObjectsFQN
 	if !object && typed != "Occurrences::occurrences" {
 		return ""
 	}
 	switch {
 	case usage.IsPortion && m.conformsByName(owner, occurrenceFQN):
 		return "Occurrences::Occurrence::portions"
-	case object && m.conformsByName(owner, "Objects::Object"):
+	case object && m.conformsByName(owner, fqnObject):
 		return "Objects::Object::subobjects"
 	case m.conformsByName(owner, occurrenceFQN):
-		return "Occurrences::Occurrence::suboccurrences"
+		return fqnSuboccurrences
 	}
 	return ""
 }
@@ -733,6 +828,9 @@ type NestedMetaclasses struct {
 	OwnerMembershipMetaclass                                       string
 	OwnerParallel, Composite                                       bool
 	Portion                                                        ast.PortionKind
+	// Control is the control form the usage is written as, which its metaclass alone does not
+	// tell apart for a conditional with and without an else.
+	Control ControlForm
 }
 
 // ImpliedSubsettingFQNForMetaclass is nestedSubsettingFQN for a graph element known by
@@ -744,6 +842,7 @@ func (m *Model) ImpliedSubsettingFQNForMetaclass(n NestedMetaclasses, owner *sym
 	}
 	u.Composite = n.Composite
 	u.Portion = n.Portion
+	u.Control = n.Control
 	switch n.MembershipMetaclass {
 	case "VariantMembership":
 		return ""
@@ -825,8 +924,19 @@ func expressionNestedFQN(sym *symbols.Symbol) string {
 		return ""
 	}
 	switch sym.Expr.Role {
+	case symbols.ExpressionGuard:
+		// checkTransitionUsageTransitionFeatureSpecialization: TransitionAction inherits its guard.
+		return transitionGuardFQN
 	case symbols.ExpressionBody, symbols.ExpressionBodyResult, symbols.ExpressionChangeCondition:
-		return "Performances::Performance::enclosedPerformances"
+		return fqnEnclosedPerformances
+	case symbols.ExpressionOperand:
+		// The test of a conditional or a loop is a parameter its action owns.
+		if sym.Expr.Owner != nil && controlStatementOf(sym.Expr.Owner.Decl) != nil {
+			switch sym.Expr.Slot {
+			case "condition", "whileCondition", "untilCondition":
+				return fqnEnclosedPerformances
+			}
+		}
 	}
 	return ""
 }
