@@ -2318,7 +2318,8 @@ func inoutValueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) 
 // for an undirected pin or a value that is an expression of another kind, which
 // is the pin's initial value alone.
 func valueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) (PinBinding, bool) {
-	if pin.Direction == ast.DirNone && !pin.IsResult || pin.Value == nil || len(endSegments(pin.Value)) == 0 {
+	if pin.Direction == ast.DirNone && !pin.IsResult ||
+		!valueIsBinding(pin.Value, pin.ValueIsInitial, pin.ValueIsDefault) || len(endSegments(pin.Value)) == 0 {
 		return PinBinding{}, false
 	}
 	binding := PinBinding{Node: node, Pin: name, Other: pin.Value, Scope: scope, Decl: pin, FromValue: true}
