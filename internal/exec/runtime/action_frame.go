@@ -1907,6 +1907,9 @@ func (e *performances) writeQualifiedEnd(end boundEnd, value Value) error {
 		e.ctx.noteObjectWrite(target, end.OtherFeature, value)
 		return nil
 	case end.FromValue:
+		if target == nil && end.OtherOwner.Kind.IsObject() && semantics.IsShapeFeature(end.OtherFeatureSym) {
+			return bindingEndNeedsObject(e.ctx, end, end.OtherOwner)
+		}
 		return nil
 	}
 	return boundEndError(end, fmt.Errorf("names no object typed by %s to write on", end.OtherOwner.Name))
@@ -1940,11 +1943,23 @@ func (e *performances) writeNamedEnd(end boundEnd, value Value) error {
 			return err
 		}
 	}
+	if !written && end.FromValue && e.self == nil {
+		sym, _ := e.bindingEndContext(end).lookupName(name)
+		if semantics.IsShapeFeature(sym) {
+			if owner := e.ctx.findOwnerType(sym); owner != nil && owner.Kind.IsObject() {
+				return bindingEndNeedsObject(e.ctx, end, owner)
+			}
+		}
+	}
 	if !written && !end.FromValue {
 		return fmt.Errorf("%w: %s is bound to %s, which no enclosing action holds",
 			errBindingEnd, end.pinText(), name)
 	}
 	return nil
+}
+
+func bindingEndNeedsObject(ctx *Context, end boundEnd, owner *symbols.Symbol) error {
+	return boundEndError(end, fmt.Errorf("%w of %s: the behavior has no performer", ErrNeedsObject, ctx.QualifiedName(owner)))
 }
 
 // bindingsAt returns the bindings with an end at perf's pins: those of the flow its node

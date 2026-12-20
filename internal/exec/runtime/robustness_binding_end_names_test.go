@@ -13,6 +13,46 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("pin_valued_by_itself_reads_what_it_masks", testBindingEndPinReadsWhatItMasks)
 	t.Run("name_resolving_to_nothing_is_refused", testBindingEndUnresolvedName)
 	t.Run("required_pin_given_none_is_refused", testBindingEndRequiredPinGivenNone)
+	t.Run("output_bound_to_an_object_feature_needs_a_performer", testBindingEndOutputNeedsPerformer)
+}
+
+func testBindingEndOutputNeedsPerformer(t *testing.T) {
+	for _, target := range []string{"Tank::level", "level"} {
+		t.Run(target, func(t *testing.T) {
+			src := `
+			package test {
+				private import ScalarValues::*;
+				part def Tank {
+					attribute level : Integer default 0;
+					action fill {
+						first start;
+						then action measure {
+							inout result : Integer = ` + target + `;
+							assign result := 5;
+						}
+						then done;
+					}
+				}
+				part tank : Tank;
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "test::Tank::fill")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) || !strings.Contains(err.Error(), target) {
+				t.Errorf("detached fill: error = %v, want ErrNeedsObject naming %s", err, target)
+			}
+
+			tank, err := ctx.Instantiate(oneSymbol(t, idx, "test::tank"))
+			if err != nil {
+				t.Fatalf("instantiate tank: %v", err)
+			}
+			if _, err := ctx.ExecuteActionPerformedBy(action, tank, nil); err != nil {
+				t.Fatalf("fill performed by tank: %v", err)
+			}
+			if got := readInt(t, ctx, tank, "level"); got != 5 {
+				t.Errorf("tank.level = %d, want 5", got)
+			}
+		})
+	}
 }
 
 // bindingEndHost is a part whose performed action has a parameter named as the

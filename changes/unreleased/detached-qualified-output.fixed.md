@@ -1,0 +1,1 @@
+- **Detached actions report when an input/output pin needs a performing object.** If the pin writes back to an object feature such as `Tank::level`, running the action without a performer now fails instead of silently dropping the write.
