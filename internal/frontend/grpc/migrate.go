@@ -50,7 +50,11 @@ func (s *Service) Migrate(ctx context.Context, req *pb.MigrateRequest) (*pb.Migr
 		Experimental:       true,
 		ExperimentalNotice: convert.Notice(from, to),
 	}
-	migrated, err := convert.Migrate(ctx, name, data, to, opts)
+	var output convert.Options
+	if to != convert.FormatSysML {
+		output.Library = s.exportLibrary()
+	}
+	migrated, err := convert.MigrateWithConversion(ctx, name, data, to, opts, output)
 	if gone := ctx.Err(); gone != nil {
 		return nil, gone
 	}

@@ -35,21 +35,7 @@ func TestConvertTurtleKeepsStartupLibrarySnapshot(t *testing.T) {
 	apiJSON := convert(t, control, &pb.ConvertRequest{
 		Source: &pb.ConvertRequest_Content{Content: model}, FromFormat: "sysml", ToFormat: "api-json", InheritedMembers: true,
 	})
-	root := t.TempDir()
-	src := libs.BundledSource()
-	for _, name := range src.List() {
-		data, err := src.Read(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		path := filepath.Join(root, name)
-		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(path, data, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	root := copySnapshotTestLibrary(t)
 	t.Setenv(libs.LibraryPathEnvVar, root)
 	srv := mustNewService(t, 4)
 	t.Cleanup(srv.Close)
@@ -142,4 +128,24 @@ func TestConvertTurtleKeepsStartupLibrarySnapshot(t *testing.T) {
 			t.Error("graph readback changed the inherited features from direct export")
 		}
 	})
+}
+
+func copySnapshotTestLibrary(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	src := libs.BundledSource()
+	for _, name := range src.List() {
+		data, err := src.Read(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return root
 }

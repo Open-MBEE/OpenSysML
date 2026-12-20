@@ -72,8 +72,7 @@ func (s *Service) Convert(ctx context.Context, req *pb.ConvertRequest) (*pb.Conv
 		if cached, ok := s.cache.Peek(req.GetModelHash()); ok {
 			opts.Library = cached.exportLibrary()
 		} else {
-			idx, src := s.libIndexes.get()
-			opts.Library = export.LibraryOf(idx.Base(), src)
+			opts.Library = s.exportLibrary()
 		}
 	}
 
@@ -111,6 +110,11 @@ func (s *Service) Convert(ctx context.Context, req *pb.ConvertRequest) (*pb.Conv
 		resp.Diagnostics = append(resp.Diagnostics, checked...)
 	}
 	return resp, nil
+}
+
+func (s *Service) exportLibrary() *export.Library {
+	idx, src := s.libIndexes.get()
+	return export.LibraryOf(idx.Base(), src)
 }
 
 // checkConvertCheckDiagnostics refuses include_check_diagnostics for a source
