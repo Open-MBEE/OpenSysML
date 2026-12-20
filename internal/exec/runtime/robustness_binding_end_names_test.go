@@ -19,6 +19,45 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("imported_enum_literal_masks_object_feature", testBindingEndImportedEnumLiteral)
 	t.Run("literal_initializers_need_no_performer", testBindingEndLiteralInitializers)
 	t.Run("aliased_package_value_needs_no_performer", testBindingEndAliasedPackageValue)
+	t.Run("reference_subset_feature_needs_a_performer", testBindingEndReferenceSubset)
+}
+
+func testBindingEndReferenceSubset(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part def Tank { attribute level : Integer default 0; }
+		part original : Tank;
+		ref part proxy ::> original {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = proxy::level;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+		ref part chained ::> proxy {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = chained::level;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	for _, name := range []string{"proxy", "chained"} {
+		t.Run(name, func(t *testing.T) {
+			action := oneSymbol(t, idx, "Demo::"+name+"::run")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) || !strings.Contains(err.Error(), name+"::level") {
+				t.Errorf("detached run: error = %v, want ErrNeedsObject naming %s::level", err, name)
+			}
+		})
+	}
 }
 
 func testBindingEndLiteralInitializers(t *testing.T) {

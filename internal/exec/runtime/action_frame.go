@@ -1907,8 +1907,7 @@ func (e *performances) writeQualifiedEnd(end boundEnd, value Value) error {
 		e.ctx.noteObjectWrite(target, end.OtherFeature, value)
 		return nil
 	case end.FromValue:
-		if target == nil && end.OtherOwner.Kind.IsObject() && e.ctx.isBindingObjectFeature(end.OtherFeatureSym) &&
-			e.ctx.typeHoldsFeature(end.OtherOwner, end.OtherFeatureSym) {
+		if target == nil && e.ctx.qualifiedBindingHoldsFeature(end.OtherOwner, end.OtherFeatureSym) {
 			return bindingEndNeedsObject(e.ctx, end, end.OtherOwner)
 		}
 		return nil
@@ -1962,6 +1961,17 @@ func (e *performances) writeNamedEnd(end boundEnd, value Value) error {
 func (ctx *Context) isBindingObjectFeature(sym *symbols.Symbol) bool {
 	return semantics.IsShapeFeature(sym) && semantics.EnumerationOwning(sym) == nil &&
 		ctx.model.semantics.VariationPointOwning(sym) == nil
+}
+
+func (ctx *Context) qualifiedBindingHoldsFeature(qualifier, feature *symbols.Symbol) bool {
+	if !qualifier.Kind.IsObject() || !ctx.isBindingObjectFeature(feature) {
+		return false
+	}
+	owner := ctx.findOwnerType(feature)
+	return owner != nil && (symbols.SameElement(owner, qualifier) ||
+		slices.ContainsFunc(ctx.model.semantics.MemberSources(qualifier), func(source *symbols.Symbol) bool {
+			return symbols.SameElement(owner, source)
+		}))
 }
 
 func bindingEndNeedsObject(ctx *Context, end boundEnd, owner *symbols.Symbol) error {
