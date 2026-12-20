@@ -2001,9 +2001,6 @@ func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Ar
 				continue
 			}
 			if a.Value.Type() == TypeInt {
-				if fc.exactness(a.Value) == exactRational {
-					return nil, fc.unsupported(fqn + " over a Rational binary64 does not hold exactly")
-				}
 				args[i].Value = ToReal{X: a.Value, Exact: true}
 				continue
 			}

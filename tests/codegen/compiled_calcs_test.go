@@ -1353,6 +1353,10 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in n : Integer;
 			return : Real = NumericalFunctions::max(n, 0.0) + 1.0 + 1.0;
 		}
+		calc def BigLitMax {
+			in x : Real;
+			return : Real = NumericalFunctions::max(9007199254740993, x);
+		}
 	}`)
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1375,6 +1379,8 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"MixedMaxChainedSum", nil}, false},
 				{compiledCase{"MixedMaxChainedParamSum", []string{"2"}}, false},
 				{compiledCase{"MixedMaxChainedParamSum", []string{"9007199254740994"}}, true},
+				{compiledCase{"BigLitMax", []string{"5"}}, false},
+				{compiledCase{"BigLitMax", []string{"0.5"}}, true},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)
