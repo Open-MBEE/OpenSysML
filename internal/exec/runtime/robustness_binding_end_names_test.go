@@ -24,6 +24,43 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("library_object_features_need_a_performer", testBindingEndLibraryObject)
 	t.Run("feature_of_featuring_object_needs_a_performer", testBindingEndFeaturedBy)
 	t.Run("inherited_feature_needs_the_featuring_type", testBindingEndInheritedFeaturing)
+	t.Run("featured_port_needs_a_performer", testBindingEndFeaturedPort)
+}
+
+func testBindingEndFeaturedPort(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		port def P { attribute x : Integer default 0; }
+		part rack { port p : P; }
+		part probe featured by P {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = probe::x;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	action := oneSymbol(t, idx, "Demo::probe::run")
+	if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+		!strings.Contains(err.Error(), "probe::x: needs an object of Demo::P") {
+		t.Errorf("detached run: error = %v, want ErrNeedsObject for P", err)
+	}
+	rack, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::rack"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := readInstance(t, ctx, rack, "p")
+	if _, err := ctx.ExecuteActionPerformedBy(action, port, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := readInt(t, ctx, port, "x"); got != 5 {
+		t.Errorf("rack.p.x = %d, want 5", got)
+	}
 }
 
 func testBindingEndInheritedFeaturing(t *testing.T) {

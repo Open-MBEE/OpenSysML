@@ -88,10 +88,8 @@ func valueBindingTarget(binding PinBinding, exprs *ExprTable) (string, *symbols.
 	case *ast.FeatureReference:
 		name = end.Name
 	}
-	if owner.Kind.IsObject() {
-		if holder := exprs.resolver.ReadQualified(binding.Scope, name).FeaturingOwner(); holder != nil && holder.Kind.IsObject() {
-			return expr.Ref.Sym.Name, holder, expr.Ref.Sym
-		}
+	if holder := exprs.resolver.ReadQualified(binding.Scope, name).FeaturingOwner(); holder != nil {
+		return expr.Ref.Sym.Name, holder, expr.Ref.Sym
 	}
 	return expr.Path[len(expr.Path)-1].Name, owner, expr.Ref.Sym
 }
