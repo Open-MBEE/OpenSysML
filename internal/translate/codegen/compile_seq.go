@@ -44,11 +44,8 @@ func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, erro
 		fc.c.widen(*b.slot)
 		v = ToReal{X: v}
 	case b.t.Elem() == TypeNum && (ve == TypeInt || ve == TypeReal):
-		steps, x := stepped(v)
-		if q, ok := intQuotient(x); ok && ve == TypeReal {
-			// Evaluate each operand once, before the quotient is rounded.
-			q.T = TypeNum
-			v = restep(steps, q)
+		if v.Type().Scalar() {
+			v = toBoundNum(v)
 		} else {
 			v = ToNum{X: v}
 		}
@@ -95,6 +92,35 @@ func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, erro
 		return many, nil
 	}
 	return Checked{X: many, M: b.m, R: b.r, Unique: b.unique, Where: label}, nil
+}
+
+// toBoundNum lifts a scalar Real or Integer expression to TypeNum, preserving
+// the exact source of any literal or integer quotient in each branch.
+func toBoundNum(v Expr) Expr {
+	switch w := v.(type) {
+	case Steps:
+		w.X = toBoundNum(w.X)
+		return w
+	case Let:
+		w.In = toBoundNum(w.In)
+		return w
+	case Cond:
+		w.Then = toBoundNum(w.Then)
+		w.Else = toBoundNum(w.Else)
+		w.T = TypeNum
+		return w
+	case Refusal:
+		w.T = TypeNum
+		return w
+	}
+	if v.Type() == TypeReal {
+		if q, ok := intQuotient(v); ok {
+			// Evaluate each operand once, before the quotient is rounded.
+			q.T = TypeNum
+			return q
+		}
+	}
+	return ToNum{X: v}
 }
 
 // toMany views v as a collection of type t.

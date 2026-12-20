@@ -1213,3 +1213,43 @@ func TestCompiledSourceNamesTheCalc(t *testing.T) {
 		}
 	}
 }
+
+func TestCompiledConditionalBoundReal(t *testing.T) {
+	s := repl.NewSession()
+	s.Submit(`package Compiled {
+		private import ScalarValues::*;
+		calc def BindLit {
+			in flag : Boolean;
+			attribute x : Real = if flag ? 0.1 else 0.2;
+			return : Boolean = x == 0.1;
+		}
+		calc def BindQuot {
+			in flag : Boolean;
+			in n : Integer;
+			attribute x : Real = if flag ? n / 3 else 0.2;
+			return : Boolean = x == 1 / 3;
+		}
+	}`)
+	for _, target := range codegen.Targets() {
+		t.Run(string(target), func(t *testing.T) {
+			if target == codegen.TargetC {
+				if _, err := exec.LookPath("cc"); err != nil {
+					t.Skip("no C compiler on PATH")
+				}
+			}
+			for _, tc := range []compiledCase{
+				{"BindLit", []string{"true"}},
+				{"BindLit", []string{"false"}},
+				{"BindQuot", []string{"true", "1"}},
+				{"BindQuot", []string{"false", "1"}},
+			} {
+				exe, _ := fixtureCalc(t, s, tc.calc, target)
+				want, wantErr := interpreted(t, s, tc)
+				got, gotErr := compiledRun(t, exe, tc)
+				if wantErr != "" || gotErr != "" || got != want {
+					t.Errorf("%v: got (%q, %q), want (%q, %q)", tc, got, gotErr, want, wantErr)
+				}
+			}
+		})
+	}
+}
