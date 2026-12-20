@@ -1339,6 +1339,20 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in x : Real;
 			return : Real = NumericalFunctions::abs(x);
 		}
+		calc def NestedRealAbsLit {
+			return : Real = NumericalFunctions::abs(RealFunctions::abs(0.1));
+		}
+		calc def NestedRealAbsInt {
+			in n : Integer;
+			return : Real = NumericalFunctions::abs(RealFunctions::abs(n));
+		}
+		calc def MixedMaxChainedSum {
+			return : Real = NumericalFunctions::max(2, 0.0) + 1.0 + 1.0;
+		}
+		calc def MixedMaxChainedParamSum {
+			in n : Integer;
+			return : Real = NumericalFunctions::max(n, 0.0) + 1.0 + 1.0;
+		}
 	}`)
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1356,6 +1370,11 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"NumMin", []string{"-9007199254740993", "1.0"}}, true},
 				{compiledCase{"NumAbs", []string{"-0.5"}}, false},
 				{compiledCase{"NumAbs", []string{"-0.50000000000000001"}}, true},
+				{compiledCase{"NestedRealAbsLit", nil}, false},
+				{compiledCase{"NestedRealAbsInt", []string{"9007199254740993"}}, false},
+				{compiledCase{"MixedMaxChainedSum", nil}, false},
+				{compiledCase{"MixedMaxChainedParamSum", []string{"2"}}, false},
+				{compiledCase{"MixedMaxChainedParamSum", []string{"9007199254740994"}}, true},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)
@@ -1364,7 +1383,7 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 					t.Fatalf("%v: interpreter failure %s", tc.c, wantErr)
 				}
 				if tc.refuse {
-					if !strings.Contains(gotErr, "Rational function operand binary64 does not hold exactly") {
+					if !strings.Contains(gotErr, "binary64 does not hold exactly") {
 						t.Errorf("%v: got (%q, %q), want explicit refusal (interpreter %q)", tc.c, got, gotErr, want)
 					}
 				} else if gotErr != "" || got != want {

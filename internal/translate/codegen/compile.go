@@ -1988,15 +1988,23 @@ func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Ar
 			}
 		}
 	}
+	exactOp := (strings.HasPrefix(fqn, "RationalFunctions::") || strings.HasPrefix(fqn, "NumericalFunctions::")) && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal)
 	for i, a := range args {
 		// A Rational or Numerical function reads the exact comparison value of a
 		// bound Real or Integer. Do not project it to binary64 if that changes its value.
-		if (strings.HasPrefix(fqn, "RationalFunctions::") || strings.HasPrefix(fqn, "NumericalFunctions::")) && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal) {
+		if exactOp {
 			if a.Value.Type() == TypeReal {
 				if fc.exactness(a.Value) == exactRational {
 					return nil, fc.unsupported(fqn + " over a Rational binary64 does not hold exactly")
 				}
 				args[i].Value = exactWiden(a.Value)
+				continue
+			}
+			if a.Value.Type() == TypeInt {
+				if fc.exactness(a.Value) == exactRational {
+					return nil, fc.unsupported(fqn + " over a Rational binary64 does not hold exactly")
+				}
+				args[i].Value = ToReal{X: a.Value, Exact: true}
 				continue
 			}
 			v, err := fc.coerce(a.Value, TypeNum, "argument for "+fqn)
@@ -2013,7 +2021,7 @@ func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Ar
 	if op.Result() == TypeString || slices.Contains(op.Operands(), TypeString) {
 		fc.c.collections = true
 	}
-	return LibCall{Op: op, Args: args}, nil
+	return LibCall{Op: op, Args: args, Exact: exactOp}, nil
 }
 
 // numLibCall applies a library function to number arguments: a function that

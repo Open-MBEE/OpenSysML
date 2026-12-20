@@ -406,8 +406,9 @@ type Arg struct {
 // LibCall applies a library function operation (library.go); Args bind its
 // operands as a Call's do, each coerced to the operand's type.
 type LibCall struct {
-	Op   LibOp
-	Args []Arg
+	Op    LibOp
+	Args  []Arg
+	Exact bool // set for RationalFunctions/NumericalFunctions abs, min, max whose result preserves exactness
 }
 
 // ToReal widens an Integer, or a number of either kind, to a Real; over a

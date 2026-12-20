@@ -75,8 +75,7 @@ func (fc *funcCompiler) classify(x Expr, reached bool) exactness {
 	case Cond:
 		return fc.classifyBranches(reached, x.Then, x.Else)
 	case LibCall:
-		switch x.Op {
-		case LibAbsReal, LibMaxReal, LibMinReal:
+		if x.Exact {
 			e := fc.classify(x.Args[0].Value, reached)
 			for _, a := range x.Args[1:] {
 				e = join(e, fc.classify(a.Value, reached))
@@ -307,8 +306,7 @@ func exactWiden(x Expr) Expr {
 		w.Int, w.Real = exactWiden(w.Int), exactWiden(w.Real)
 		return w
 	case LibCall:
-		switch w.Op {
-		case LibAbsReal, LibMaxReal, LibMinReal:
+		if w.Exact {
 			args := make([]Arg, len(w.Args))
 			for i, a := range w.Args {
 				args[i] = Arg{Param: a.Param, Value: exactWiden(a.Value)}
