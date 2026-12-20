@@ -1,0 +1,129 @@
+package bir
+
+import (
+	"bytes"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/birschema"
+)
+
+// sampleModel is the sample action and the sample machine as two behaviors of one model,
+// with a behavior that failed to lower and the shape of the element they name.
+func sampleModel() *Model {
+	action, machine := sampleAction(), sampleMachine()
+	return &Model{
+		Version:     Version,
+		Elements:    action.Elements,
+		Scopes:      action.Scopes,
+		Expressions: action.Expressions,
+		Flows:       action.Flows,
+		Shapes: []Shape{{Element: 1, Features: []ShapeFeature{{
+			Name:           "x",
+			Element:        1,
+			Owner:          1,
+			Multiplicity:   Range{Lower: Bound{Value: 1, Known: true}, Upper: Bound{Infinite: true, Known: true}},
+			Value:          &ExprRef{Table: 1, ID: 3},
+			ValueElement:   1,
+			ValueScope:     1,
+			ValueIsDefault: true,
+			Unique:         true,
+		}}}},
+		Units: []Unit{
+			{Element: 1, Kind: KindAction, Root: 1},
+			{Element: 1, Kind: KindStateMachine, Machine: machine.Machine},
+			{Element: 1, Kind: KindStateMachine, Invalid: "no initial state"},
+		},
+	}
+}
+
+func TestModelRoundTripsThroughDecode(t *testing.T) {
+	form, err := EncodeModel(sampleModel())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := birschema.ValidateModel(form); err != nil {
+		t.Errorf("the published schema refuses the model: %v", err)
+	}
+	decoded, err := DecodeModel(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := EncodeModel(decoded)
+	if err != nil || !bytes.Equal(form, again) {
+		t.Errorf("the decoded model encodes differently (%v)", err)
+	}
+	if _, err := Decode(form); err == nil {
+		t.Error("a model's form decoded as one artifact")
+	}
+	empty, err := EncodeModel(&Model{Version: Version})
+	if err != nil {
+		t.Fatalf("a model of no behavior: %v", err)
+	}
+	for _, table := range []string{`"elements": []`, `"shapes": []`, `"behaviors": []`} {
+		if !strings.Contains(string(empty), table) {
+			t.Errorf("a model of no behavior leaves out %s", table)
+		}
+	}
+	if err := birschema.ValidateModel(empty); err != nil {
+		t.Errorf("the published schema refuses a model of no behavior: %v", err)
+	}
+}
+
+func TestValidateModelRefusesWhatItCannotRun(t *testing.T) {
+	var refErr *RefError
+	var versionErr *VersionError
+	cases := []struct {
+		name   string
+		change func(*Model)
+		ref    bool
+	}{
+		{"an action with a machine", func(m *Model) { m.Units[0].Machine = &Machine{} }, false},
+		{"a machine with a root", func(m *Model) { m.Units[1].Root = 1 }, false},
+		{"a behavior of no kind", func(m *Model) { m.Units[0].Kind = "" }, false},
+		{"an invalid behavior with a flow", func(m *Model) { m.Units[2].Root = 1 }, false},
+		{"an invalid behavior of no kind", func(m *Model) { m.Units[2].Kind = "calculation" }, false},
+		{"an operator of no value", func(m *Model) { m.Shapes[0].Features[0].Value = nil }, false},
+		{"a value's scope of no value", func(m *Model) {
+			f := &m.Shapes[0].Features[0]
+			f.Value, f.ValueIsDefault, f.ValueElement = nil, false, 0
+		}, false},
+		{"a behavior of no element", func(m *Model) { m.Units[0].Element = 0 }, true},
+		{"a shape of no element", func(m *Model) { m.Shapes[0].Element = 0 }, true},
+		{"a shape of an element past the table", func(m *Model) { m.Shapes[0].Element = 9 }, true},
+		{"a feature typed past the table", func(m *Model) { m.Shapes[0].Features[0].Type = 9 }, true},
+		{"a value in no table", func(m *Model) { m.Shapes[0].Features[0].Value.Table = 9 }, true},
+		{"a root past the flows", func(m *Model) { m.Units[0].Root = 9 }, true},
+		{"a state past its own machine's", func(m *Model) { m.Units[1].Machine.Initial = 9 }, true},
+		{"a state past its own machine's, in a state's record", func(m *Model) {
+			m.Units[1].Machine.States[0].RunToCompletion = &RunToCompletion{Scope: 3}
+		}, true},
+	}
+	for _, c := range cases {
+		m := sampleModel()
+		c.change(m)
+		err := ValidateModel(m)
+		if err == nil {
+			t.Errorf("%s: validated", c.name)
+			continue
+		}
+		if c.ref != errors.As(err, &refErr) {
+			t.Errorf("%s: %v", c.name, err)
+		}
+		if _, err := EncodeModel(m); err == nil {
+			t.Errorf("%s: encoded", c.name)
+		}
+	}
+	m := sampleModel()
+	m.Version = 2
+	if err := ValidateModel(m); !errors.As(err, &versionErr) {
+		t.Errorf("version 2: %v", err)
+	}
+	if err := ValidateModel(nil); !errors.Is(err, ErrMalformed) {
+		t.Errorf("no model: %v", err)
+	}
+	if _, err := DecodeModel([]byte(`{"version": 1, "Elements": []}`)); !errors.Is(err, ErrMalformed) {
+		t.Errorf("a member spelled in another case: %v", err)
+	}
+}

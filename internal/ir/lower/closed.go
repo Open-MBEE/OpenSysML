@@ -73,12 +73,16 @@ type closer struct {
 	art      *bir.Artifact
 	resolver *resolve.Resolver
 	elements map[*symbols.Symbol]bir.ElementRef
-	scopes   map[*symbols.Scope]bir.ScopeRef
-	tables   map[*ExprTable]uint32
+	// symbols are the elements by position.
+	symbols []*symbols.Symbol
+	scopes  map[*symbols.Scope]bir.ScopeRef
+	tables  map[*ExprTable]uint32
 	// order are the expression tables by position; extra holds the trees no table of a graph had.
 	order []*ExprTable
 	extra *ExprTable
-	flows map[*ActionGraph]bir.FlowRef
+	// closed are the expressions of each table written so far.
+	closed map[*ExprTable][]bir.Expr
+	flows  map[*ActionGraph]bir.FlowRef
 	// pending are the flows numbered and not yet written.
 	pending []*ActionGraph
 	err     error
@@ -91,25 +95,32 @@ func newCloser(kind string, resolver *resolve.Resolver) *closer {
 		elements: make(map[*symbols.Symbol]bir.ElementRef),
 		scopes:   make(map[*symbols.Scope]bir.ScopeRef),
 		tables:   make(map[*ExprTable]uint32),
+		closed:   make(map[*ExprTable][]bir.Expr),
 		flows:    make(map[*ActionGraph]bir.FlowRef),
 	}
 }
 
 // finish writes the flows the walk reached, then the expression tables, which grow until then.
 func (c *closer) finish() (*bir.Artifact, error) {
-	for len(c.pending) > 0 {
-		g := c.pending[0]
-		c.pending = c.pending[1:]
-		c.art.Flows[c.flows[g]-1] = c.flow(g)
-	}
+	c.drain()
+	c.closeExprs()
 	c.art.Expressions = make([][]bir.Expr, len(c.order))
 	for i, table := range c.order {
-		c.art.Expressions[i] = c.exprs(table)
+		c.art.Expressions[i] = c.closed[table]
 	}
 	if c.err != nil {
 		return nil, c.err
 	}
 	return c.art, nil
+}
+
+// drain writes the flows numbered and not yet written, and the flows those reach.
+func (c *closer) drain() {
+	for len(c.pending) > 0 {
+		g := c.pending[0]
+		c.pending = c.pending[1:]
+		c.art.Flows[c.flows[g]-1] = c.flow(g)
+	}
 }
 
 func (c *closer) fail(what string) {
@@ -133,6 +144,7 @@ func (c *closer) element(sym *symbols.Symbol) bir.ElementRef {
 	})
 	ref := bir.ElementRef(tableIndex(len(c.art.Elements)))
 	c.elements[sym] = ref
+	c.symbols = append(c.symbols, sym)
 	return ref
 }
 
@@ -244,9 +256,30 @@ var exprKindNames = [...]string{
 	program.ExprMetadata:  "metadata",
 }
 
-func (c *closer) exprs(table *ExprTable) []bir.Expr {
-	out := make([]bir.Expr, 0, max(len(table.entries), 1)-1)
-	for id := 1; id < len(table.entries); id++ {
+// closeExprs writes the expressions the tables gained since it last ran.
+func (c *closer) closeExprs() {
+	for i := 0; i < len(c.order); i++ {
+		table := c.order[i]
+		c.closed[table] = c.exprs(table, c.closed[table])
+	}
+}
+
+// exprsClosed reports whether every expression of every table is written.
+func (c *closer) exprsClosed() bool {
+	for _, table := range c.order {
+		if len(c.closed[table]) != max(len(table.entries), 1)-1 {
+			return false
+		}
+	}
+	return true
+}
+
+// exprs appends to out the expressions of table that out does not hold yet.
+func (c *closer) exprs(table *ExprTable, out []bir.Expr) []bir.Expr {
+	if out == nil {
+		out = make([]bir.Expr, 0, max(len(table.entries), 1)-1)
+	}
+	for id := len(out) + 1; id < len(table.entries); id++ {
 		entry := table.entries[id]
 		if entry == nil {
 			out = append(out, bir.Expr{Kind: exprKindNames[program.ExprNone]})
