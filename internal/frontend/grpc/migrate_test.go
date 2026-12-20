@@ -20,6 +20,49 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
+func TestMigrateTranslationKeepsStartupLibrarySnapshot(t *testing.T) {
+	root := copySnapshotTestLibrary(t)
+	t.Setenv(libs.LibraryPathEnvVar, root)
+	srv := mustNewService(t, 4)
+	t.Cleanup(srv.Close)
+	mustParsedSources(t, srv, "startup.sysml", "package Startup;")
+	path := filepath.Join(root, "Kernel Libraries", "Kernel Semantic Library", "Occurrences.kerml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(data), "feature self: Occurrence[1]", "feature ping: Occurrence[1]", 1)
+	if edited == string(data) {
+		t.Fatal("standard library fixture no longer declares Occurrence::self")
+	}
+	if err := os.WriteFile(path, []byte(edited), 0600); err != nil {
+		t.Fatal(err)
+	}
+	req := &pb.MigrateRequest{
+		Source:   &pb.MigrateRequest_FilePath{FilePath: filepath.Join("..", "..", "..", "tests", "migrate", "testdata", "xmi", "interaction_context.xmi")},
+		ToFormat: "sysml",
+	}
+	migrate := func(s *Service) string {
+		t.Helper()
+		resp, err := s.Migrate(context.Background(), req)
+		if err != nil || resp.GetError() != "" {
+			t.Fatalf("Migrate: %v / %s", err, resp.GetError())
+		}
+		return resp.Content
+	}
+	got := migrate(srv)
+	t.Setenv(libs.LibraryPathEnvVar, "")
+	control := mustNewService(t, 4)
+	t.Cleanup(control.Close)
+	want := migrate(control)
+	if !strings.Contains(want, "message ping of Ping") {
+		t.Fatal("control migration did not declare message ping")
+	}
+	if got != want {
+		t.Errorf("migration changed after the library rename:\n%s", got)
+	}
+}
+
 func TestMigrateKeepsStartupLibrarySnapshot(t *testing.T) {
 	ctx := context.Background()
 	root := copySnapshotTestLibrary(t)

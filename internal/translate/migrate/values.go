@@ -13,7 +13,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
-	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // valueExpr writes a UML value specification as a v2 expression. ok is false
@@ -988,7 +987,7 @@ func (m *migration) resolve(r reference, visible, hidden map[string]*sysmlv1.Ele
 // libraryPackage reports whether n names a top-level package of the standard
 // library, which a v2 model reaches without importing it.
 func (m *migration) libraryPackage(n string) bool {
-	for _, sym := range libs.SharedBase().LookupQualified(n) {
+	for _, sym := range m.libraryIndex().LookupQualified(n) {
 		if _, ok := sym.Decl.(*ast.Package); ok {
 			return true
 		}
@@ -999,7 +998,7 @@ func (m *migration) libraryPackage(n string) bool {
 // libraryMember returns the qualified name of the library member of fqn named n,
 // or ""; a feature chain also selects members inherited from fqn's supertypes.
 func (m *migration) libraryMember(fqn, n string, chain bool) string {
-	idx := libs.SharedBase()
+	idx := m.libraryIndex()
 	if !chain {
 		if len(idx.LookupDirectChildrenNamed(fqn, n)) != 0 {
 			return fqn + "::" + n

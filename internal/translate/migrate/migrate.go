@@ -25,10 +25,13 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/simresults"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/mtip"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // The v2 keywords the writer prefixes a declaration or annotation with.
@@ -76,6 +79,8 @@ type Result struct {
 // Options carries the optional inputs of a migration: an MTIP export whose
 // diagram records lay out the views the migration writes.
 type Options struct {
+	// Library is the frozen standard library snapshot; nil uses the process default.
+	Library *symbols.Index
 	// Layout is the parsed MTIP export; nil migrates without layout.
 	Layout *mtip.Export
 	// LayoutSource names the file Layout was read from, for the report and
@@ -94,6 +99,13 @@ type Options struct {
 	// so the one file loads in a tool that ships only the standard library;
 	// what is written is otherwise unchanged. The report names the packages.
 	Portable bool
+}
+
+func (m *migration) libraryIndex() *symbols.Index {
+	if m.library != nil {
+		return m.library
+	}
+	return libs.SharedBase()
 }
 
 // Migrate reads a SysML v1 model as UML XMI, or a zip archive (such as a
@@ -171,6 +183,7 @@ func layoutJoins(model *sysmlv1.Model, layout *mtip.Export) int {
 func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 	m := &migration{
 		model:             model,
+		library:           opts.Library,
 		report:            &Report{Source: name, Exporter: model.Exporter},
 		results:           &simresults.Results{Source: name, Configurations: []simresults.ConfigurationResults{}},
 		w:                 &writer{},
@@ -390,8 +403,10 @@ func (m *migration) extensions() {
 
 // migration holds the state of one run.
 type migration struct {
-	model  *sysmlv1.Model
-	report *Report
+	model            *sysmlv1.Model
+	report           *Report
+	library          *symbols.Index
+	librarySemantics *semantics.Model
 	// strict writes only notation a pinned SysML v2 production admits; see
 	// Options.Strict.
 	strict bool

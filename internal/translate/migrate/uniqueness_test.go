@@ -12,6 +12,7 @@ import (
 // writes in every owner it writes it in, the usage may be declared nonunique
 // exactly when the checker accepts it so (subsetting-uniqueness-conformance).
 func TestImplicitlyUniqueAgreesWithTheChecker(t *testing.T) {
+	m := &migration{}
 	checked := 0
 	for owner := range nestedOwners {
 		for kw := range usageKinds {
@@ -21,7 +22,7 @@ func TestImplicitlyUniqueAgreesWithTheChecker(t *testing.T) {
 					continue // not a usage the owner admits; nonunique is not the question
 				}
 				errs := validate(owner.keyword() + " O { " + usage + " nonunique; }")
-				unique := implicitlyUnique(kw, prefix, "", owner)
+				unique := m.implicitlyUnique(kw, prefix, "", owner)
 				switch {
 				case len(errs) > 0 && unique == "":
 					t.Errorf("%s in %s: the checker refuses nonunique (%v) but the migrator writes it", usage, owner.keyword(), errs)
@@ -36,11 +37,11 @@ func TestImplicitlyUniqueAgreesWithTheChecker(t *testing.T) {
 		t.Errorf("only %d cases checked", checked)
 	}
 	for _, c := range []struct{ kw, prefix, dir string }{{"part", "", "in "}, {"part", "ref ", ""}, {"attribute", "", ""}} {
-		if got := implicitlyUnique(c.kw, c.prefix, c.dir, catPartDef); got != "" {
+		if got := m.implicitlyUnique(c.kw, c.prefix, c.dir, catPartDef); got != "" {
 			t.Errorf("%s%s%s in a part def: %q, want nothing", c.dir, c.prefix, c.kw, got)
 		}
 	}
-	if !libraryUnique("Items::Item::subparts") || libraryUnique("Base::dataValues") || libraryUnique("Nowhere::nothing") {
+	if !m.libraryUnique("Items::Item::subparts") || m.libraryUnique("Base::dataValues") || m.libraryUnique("Nowhere::nothing") {
 		t.Error("libraryUnique misreads the library")
 	}
 }
