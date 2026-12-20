@@ -25,6 +25,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/lexer"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/nsmerge"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
@@ -71,14 +72,10 @@ type snippet struct {
 	// own locates, within src, the text a merge added to a namespace already in
 	// the buffer. It is empty for a snippet that is wholly its submission's.
 	own []source.Span
-	// open marks a submission that left a brace, comment or quoted name open, so
-	// it absorbs the text after it. Such a snippet is kept for %list and %save but
-	// masked out of the analyzed buffer, and diags carries what its own parse
-	// found, mapped as the workspace maps a document's.
+	// open marks a submission masked out of analysis; diags is its own parse report.
 	open  bool
 	diags []diag.Diagnostic
-	// rejected marks a typed submission that declares nothing and does not parse:
-	// it is reported once, against the buffer it was typed into, then dropped.
+	// rejected marks a submission reported once and then dropped.
 	rejected bool
 	// onDemand marks a file the session loaded for a name a submission left
 	// unresolved, which nobody asked for: %save leaves it out, since the file
@@ -614,6 +611,18 @@ func (s *Session) acceptParsed(origin, key, of, src string, pre parsed, kind sou
 		s.snippets = append(kept, snippet{src: src, names: names, origin: origin, key: key, of: of, kind: kind, gen: s.version})
 		return declared, append(drops, s.reopenedNamespaces(key, root)...)
 	}
+	if len(p.Diagnostics) > 0 {
+		if ns, ok := nsmerge.SoleNamespace(src, root, nil); ok &&
+			slices.ContainsFunc(s.snippets, func(sn snippet) bool {
+				return sn.gen != s.version && slices.Contains(sn.names, ns.Name)
+			}) {
+			s.snippets = append(s.snippets, snippet{
+				src: src, kind: kind, gen: s.version, open: true, rejected: true,
+				diags: parser.AsDiagnostics(p.Diagnostics, p.Warnings),
+			})
+			return nil, nil
+		}
+	}
 	if len(names) > 0 {
 		set := nameSet(names)
 		comments = s.takeLeadingComments()
@@ -1144,17 +1153,37 @@ func (s *Session) submitEach(files []SourceFile) (res Result, byFile [][]string,
 		drops = append(drops, dropped...)
 	}
 	s.recordDrops = drops
-	joined := s.joined()
-	offset := s.genOffset(joined)
-	// A merge rewrote a snippet that was already accepted, so only the text the
-	// merge added belongs to this submission; anything else is the buffer.
-	own := s.ownSpans()
-	if at, ok := firstText(own); ok {
-		offset = at
+	var maskedRejections []snippet
+	s.snippets = slices.DeleteFunc(s.snippets, func(sn snippet) bool {
+		if sn.open && sn.rejected {
+			maskedRejections = append(maskedRejections, sn)
+			return true
+		}
+		return false
+	})
+	result := func(notices []string) Result {
+		// Report masked rejections after the live buffer without moving its offsets.
+		n := len(s.snippets)
+		s.snippets = append(s.snippets, maskedRejections...)
+		own := s.ownSpans()
+		offset := s.genOffset(s.joined())
+		if at, ok := firstText(own); ok {
+			offset = at
+		}
+		r := s.submissionResult(declared, offset, own, notices)
+		if len(maskedRejections) > 0 {
+			r.buffer = s.bufferParts()
+			if len(r.Origins) > 0 {
+				r.Origins = append(r.Origins, Origin{Offset: r.buffer[n].start})
+			}
+			clear(s.snippets[n:])
+			s.snippets = s.snippets[:n]
+		}
+		return r
 	}
 	whole = s.rebuildOver(drops)
 	notices := append(dropNotices(drops), whole...)
-	res = s.submissionResult(declared, offset, own, notices)
+	res = result(notices)
 	// A root namespace the submission leaves unresolved may be declared by a
 	// file beside a loaded one or under the workspace; it joins the submission.
 	search := s.searchFor(load, files)
@@ -1162,24 +1191,19 @@ func (s *Session) submitEach(files []SourceFile) (res Result, byFile [][]string,
 	if ws, more := s.pullReferences(s.resolveReferences(res, roots, search), roots, search); ws.loaded || len(ws.notices) > 0 {
 		if ws.loaded {
 			whole = append(whole, more...)
-			// A loaded file may have replaced an earlier snippet, moving the
-			// submission's text within the buffer.
-			own = s.ownSpans()
-			offset = s.genOffset(s.joined())
-			if at, ok := firstText(own); ok {
-				offset = at
-			}
 			declared = append(declared, ws.declared...)
 		}
 		notices = append(notices, ws.notices...)
-		res = s.submissionResult(declared, offset, own, notices)
+		res = result(notices)
 		res.pulled = ws.files
 	}
 	res.Blocked = s.blockedBy(res, load)
 	// A rejected submission was reported against the buffer it was typed into;
 	// nothing declared it, so nothing replaces it, and it leaves the buffer now.
 	if before := s.dropRejected(); before != nil {
-		res.buffer = before
+		if res.buffer == nil {
+			res.buffer = before
+		}
 		// The index still holds that buffer: it is rebuilt before the objects
 		// the session holds are rebound, so they resolve against the cleaned one.
 		s.idxVersion = 0
