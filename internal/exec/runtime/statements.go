@@ -424,7 +424,7 @@ type stmtHost interface {
 	effect(engine *stmtEngine, s lower.Effect) error
 	// performNode runs a nested action a block's flow declares, node of graph,
 	// as a performance of its own with engine's block-locals in reach.
-	performNode(engine *stmtEngine, graph *lower.ActionGraph, node *ast.Usage) (stmtFlow, error)
+	performNode(engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error)
 	// runFlow runs the token flow a body states of its own (lower.Block.Stated):
 	// its successions and control nodes, as the host's own performance.
 	runFlow(block lower.Block) (stmtFlow, error)
@@ -1379,8 +1379,8 @@ func (e *stmtEngine) blockNode(graph *lower.ActionGraph, id program.NodeID, resu
 	}
 	var flow stmtFlow
 	var err error
-	if usage, ok := graph.DeclOf(id).(*ast.Usage); ok {
-		flow, err = e.host.performNode(e, graph, usage)
+	if graph.FormOf(id) == lower.FormUsage {
+		flow, err = e.host.performNode(e, graph, id)
 	} else {
 		flow, err = e.runOf(graph.Exprs, graph.BodyOf(id))
 	}

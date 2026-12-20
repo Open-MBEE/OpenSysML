@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -97,38 +98,39 @@ func (h *constraintStmtHost) effect(_ *stmtEngine, s lower.Effect) error {
 // calculation body's host does; one performing an action of its own acts
 // outside the performance, and one stating a flow or a pin connection is the
 // stated flow a verdict does not order.
-func (h *constraintStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph, node *ast.Usage) (stmtFlow, error) {
-	if _, performs := nestedInvocation(node); performs {
+func (h *constraintStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error) {
+	at := NodeRef{Graph: graph, ID: id}
+	if graph.PerformsCall(id) {
 		return flowNext, fmt.Errorf("%w: %s: performing action %s is an effect outside the constraint's own performance",
-			errConstraintEffect, h.describe(), ActionNodeName(node))
+			errConstraintEffect, h.describe(), graph.NodeName(id))
 	}
-	if connectsPins(graph, node) {
+	if connectsPinsAt(graph, id) {
 		return flowNext, fmt.Errorf("%s: a binding or flow at a pin of %s in a body is not executable",
-			h.describe(), describeNode(graph, node))
+			h.describe(), at.Origin().String())
 	}
 	var nestedSteps []lower.Statement
 	var nestedOrder *lower.StatementOrder
 	var nestedExprs *lower.ExprTable
-	if sub := graph.SubflowOf(nodeID(graph, node)); sub != nil {
+	if sub := graph.SubflowOf(id); sub != nil {
 		var simple bool
 		nestedSteps, simple = sub.Graph.StatementList()
 		if !simple {
 			return flowNext, fmt.Errorf("%w: %s: the flow %s states of its own in a body is not executable",
-				errStatementNotExecutable, h.describe(), describeNode(graph, node))
+				errStatementNotExecutable, h.describe(), at.Origin().String())
 		}
-		nestedOrder, nestedExprs = graph.StatementOrderOf(nodeID(graph, node)), sub.Graph.Exprs
+		nestedOrder, nestedExprs = graph.StatementOrderOf(id), sub.Graph.Exprs
 	}
 	engine.env.enter()
 	defer engine.env.leave(engine.ctx, true)
 	defer engine.enterActivation()()
-	for _, feature := range graph.FeaturesOf(nodeID(graph, node)) {
+	for _, feature := range graph.FeaturesOf(id) {
 		if !feature.Bound() {
 			engine.env.declareUnvalued(feature.Name)
 			continue
 		}
 		value, err := engine.evalIn(feature.Scope).reading(graph.Exprs).evalPayload(feature.ValueID)
 		if err != nil {
-			return flowNext, fmt.Errorf("eval %s of %s: %w", feature.Name, describeNode(graph, node), err)
+			return flowNext, fmt.Errorf("eval %s of %s: %w", feature.Name, at.Origin().String(), err)
 		}
 		engine.env.declare(engine.ctx, feature.Name, value)
 	}
@@ -136,7 +138,7 @@ func (h *constraintStmtHost) performNode(engine *stmtEngine, graph *lower.Action
 		defer engine.under(nestedExprs)()
 		return engine.runWithOrder(nestedSteps, nestedOrder)
 	}
-	return engine.runOf(graph.Exprs, graph.BodyOf(nodeID(graph, node)))
+	return engine.runOf(graph.Exprs, graph.BodyOf(id))
 }
 
 // runBlockFlow refuses the flow a loop or branch body states: a verdict orders

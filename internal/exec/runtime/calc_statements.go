@@ -5,6 +5,7 @@ import (
 	"sort"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -426,12 +427,12 @@ func (h *calcStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 
 // performNode performs a nested action as a subperformance of the body, which holds a
 // performance (program.Calc.Performs); only the results read after it concluded hold none.
-func (h *calcStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph, node *ast.Usage) (stmtFlow, error) {
+func (h *calcStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error) {
 	if h.perfs == nil {
 		return flowNext, fmt.Errorf("%w: %s: performing action %s after the performance concluded",
-			errStatementNotExecutable, h.describe(), ActionNodeName(node))
+			errStatementNotExecutable, h.describe(), graph.NodeName(id))
 	}
-	return h.perfs.performNode(h.perfs.root, engine, graph, node)
+	return h.perfs.performNode(h.perfs.root, engine, graph, id)
 }
 
 // runBlockFlow runs the flow of a block: a body holding a performance steps its
@@ -549,5 +550,15 @@ func connectsPins(graph *lower.ActionGraph, node ast.Node) bool {
 		}
 	}
 	id := nodeID(graph, node)
+	return len(graph.FlowsOf(id)) > 0 || graph.ReceivesFlow(id)
+}
+
+// connectsPinsAt is connectsPins of the node behind id.
+func connectsPinsAt(graph *lower.ActionGraph, id program.NodeID) bool {
+	for _, binding := range graph.Bindings {
+		if binding.NodeID == id {
+			return true
+		}
+	}
 	return len(graph.FlowsOf(id)) > 0 || graph.ReceivesFlow(id)
 }

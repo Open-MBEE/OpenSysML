@@ -155,6 +155,16 @@ func (g *ActionGraph) Invokes(id program.NodeID) bool {
 	return false
 }
 
+// PerformsCall reports whether the node behind id is a usage naming an action it performs (UsageCall).
+func (g *ActionGraph) PerformsCall(id program.NodeID) bool {
+	usage, ok := g.Provenance.Node(id).(*ast.Usage)
+	if !ok {
+		return false
+	}
+	_, performs := UsageCall(usage)
+	return performs
+}
+
 // CaseNode reports whether the node behind id is a nested analysis or verification case.
 func (g *ActionGraph) CaseNode(id program.NodeID) bool {
 	usage, ok := g.Provenance.Node(id).(*ast.Usage)

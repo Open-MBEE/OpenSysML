@@ -293,8 +293,8 @@ func (h *actionStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 
 // performNode performs a nested action a block of the body declares as a
 // subperformance of the body's.
-func (h *actionStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph, node *ast.Usage) (stmtFlow, error) {
-	return h.exec.performNode(h.around(), engine, graph, node)
+func (h *actionStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error) {
+	return h.exec.performNode(h.around(), engine, graph, id)
 }
 
 // runFlow rejects a stated flow among statements: an action's own flow is the
@@ -316,7 +316,8 @@ func (h *actionStmtHost) beginLoop(stmt lower.Loop, within *Instance) (*Instance
 // performNode performs node, which a block of parent's body declares, as a subperformance
 // of parent with the block-locals entered around it in reach; a node owning a flow runs it
 // to completion here. A breakpoint on the node pauses the run before it performs.
-func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, graph *lower.ActionGraph, node *ast.Usage) (stmtFlow, error) {
+func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error) {
+	node := graph.DeclOf(id).(*ast.Usage)
 	f, resumed, err := popFrame[*performFrame](e.ctx)
 	if err != nil {
 		return flowNext, err
@@ -326,7 +327,7 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 	}
 	if !resumed || f.recheck {
 		f.recheck = false
-		if err := e.owner.pauseAt(parent.within(), refOf(graph, node)); err != nil {
+		if err := e.owner.pauseAt(parent.within(), NodeRef{Graph: graph, ID: id}); err != nil {
 			return flowNext, e.ctx.pausing(f, err)
 		}
 	}
@@ -340,7 +341,7 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 		if node.IsBodyParameter {
 			f.perf.occurrence = engine.loopBody()
 		}
-		if graph.StatesMultiplicity(nodeID(graph, node)) && f.perf.repeatedStep() {
+		if graph.StatesMultiplicity(id) && f.perf.repeatedStep() {
 			e.recordRepetition(parent, f.perf)
 		}
 	}
