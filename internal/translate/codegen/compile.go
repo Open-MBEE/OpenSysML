@@ -1989,9 +1989,9 @@ func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Ar
 		}
 	}
 	for i, a := range args {
-		// A Rational function reads the exact comparison value of a bound
-		// Real. Do not project it to binary64 if that changes its value.
-		if strings.HasPrefix(fqn, "RationalFunctions::") && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal) {
+		// A Rational or Numerical function reads the exact comparison value of a
+		// bound Real or Integer. Do not project it to binary64 if that changes its value.
+		if (strings.HasPrefix(fqn, "RationalFunctions::") || strings.HasPrefix(fqn, "NumericalFunctions::")) && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal) {
 			if a.Value.Type() == TypeReal {
 				if fc.exactness(a.Value) == exactRational {
 					return nil, fc.unsupported(fqn + " over a Rational binary64 does not hold exactly")

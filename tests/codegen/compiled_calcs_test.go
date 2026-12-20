@@ -1320,3 +1320,57 @@ func TestCompiledUniqueExactNumbers(t *testing.T) {
 		})
 	}
 }
+
+func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
+	s := repl.NewSession()
+	s.Submit(`package Compiled {
+		private import ScalarValues::*;
+		calc def NumMax {
+			in n : Integer;
+			in k : Real;
+			return : Boolean = NumericalFunctions::max(n, RealFunctions::sqrt(k)) == n;
+		}
+		calc def NumMin {
+			in n : Integer;
+			in k : Real;
+			return : Boolean = NumericalFunctions::min(n, RealFunctions::sqrt(k)) == n;
+		}
+		calc def NumAbs {
+			in x : Real;
+			return : Real = NumericalFunctions::abs(x);
+		}
+	}`)
+	for _, target := range codegen.Targets() {
+		t.Run(string(target), func(t *testing.T) {
+			if target == codegen.TargetC {
+				if _, err := exec.LookPath("cc"); err != nil {
+					t.Skip("no C compiler on PATH")
+				}
+			}
+			for _, tc := range []struct {
+				c      compiledCase
+				refuse bool
+			}{
+				{compiledCase{"NumMax", []string{"5", "1.0"}}, false},
+				{compiledCase{"NumMax", []string{"9007199254740993", "1.0"}}, true},
+				{compiledCase{"NumMin", []string{"-9007199254740993", "1.0"}}, true},
+				{compiledCase{"NumAbs", []string{"-0.5"}}, false},
+				{compiledCase{"NumAbs", []string{"-0.50000000000000001"}}, true},
+			} {
+				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
+				want, wantErr := interpreted(t, s, tc.c)
+				got, gotErr := compiledRun(t, exe, tc.c)
+				if wantErr != "" {
+					t.Fatalf("%v: interpreter failure %s", tc.c, wantErr)
+				}
+				if tc.refuse {
+					if !strings.Contains(gotErr, "Rational function operand binary64 does not hold exactly") {
+						t.Errorf("%v: got (%q, %q), want explicit refusal (interpreter %q)", tc.c, got, gotErr, want)
+					}
+				} else if gotErr != "" || got != want {
+					t.Errorf("%v: got (%q, %q), want %q", tc.c, got, gotErr, want)
+				}
+			}
+		})
+	}
+}
