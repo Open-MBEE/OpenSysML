@@ -67,7 +67,8 @@ func (s *Service) Convert(ctx context.Context, req *pb.ConvertRequest) (*pb.Conv
 		return s.convertGraph(ctx, req, model, to, opts)
 	}
 
-	if from == convert.FormatSysML && (to == convert.FormatAPIJSON || to == convert.FormatTurtle) {
+	if from == convert.FormatSysML && (to == convert.FormatAPIJSON || to == convert.FormatTurtle) ||
+		from == convert.FormatTurtle && to == convert.FormatAPIJSON {
 		if cached, ok := s.cache.Peek(req.GetModelHash()); ok {
 			opts.Library = cached.exportLibrary()
 		} else {
