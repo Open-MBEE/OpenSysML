@@ -60,6 +60,14 @@ jobs:
         with:
           python-version: "3.11"
 
+      # A release tag's version check (client/python/scripts/check_version.py) imports
+      # packaging; this is the release-pypi request, so the pip cache already warms it.
+      - name: Install the checking tools
+        uses: ./.github/actions/pip-install
+        with:
+          packages: pip==26.2.1 twine==7.0.0 packaging==26.3
+          projects: client/python
+
       - name: Install the .NET SDK root global.json pins
         uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         env:

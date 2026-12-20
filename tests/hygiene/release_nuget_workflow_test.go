@@ -184,3 +184,22 @@ func TestReleaseNuGetReachesTheIndexThroughTrustedPublishing(t *testing.T) {
 		t.Errorf("the nuget job must ask the index (step %d), then log in (step %d), then push (step %d)", index, login, push)
 	}
 }
+
+// A release tag's version check runs check_version.py, which imports packaging; a night passes
+// --core and never reaches it, so only a release tag would find it missing.
+func TestReleaseNuGetInstallsPackagingBeforeResolvingATag(t *testing.T) {
+	workflow, _ := loadReleaseNuGetWorkflow(t)
+	installed := false
+	for _, step := range workflow.Jobs["pack"].Steps {
+		if step.Uses == pipInstallAction && strings.Contains(" "+step.With["packages"], " packaging==") {
+			installed = true
+		}
+		if strings.Contains(step.Run, "pack-nuget.py version --tag") {
+			if !installed {
+				t.Errorf("the pack job resolves a release tag's version before installing packaging through %s", pipInstallAction)
+			}
+			return
+		}
+	}
+	t.Error("the pack job never resolves the version from the tag")
+}

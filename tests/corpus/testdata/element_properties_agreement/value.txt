@@ -195,7 +195,7 @@ Namespace::documentation	2	export-57
 Namespace::ownedElement	2	symbol-02
 NamespaceExpose::owningNamespace	24	symbol-69
 NamespaceImport::ownedRelatedElement	1	export-06
-NamespaceImport::owningNamespace	350	symbol-69
+NamespaceImport::owningNamespace	355	symbol-69
 NamespaceImport::visibility	2	export-05
 OccurrenceDefinition::feature	2	symbol-51
 OccurrenceDefinition::featureMembership	2	symbol-51
