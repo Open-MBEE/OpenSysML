@@ -281,7 +281,7 @@ func testBindingEndLiteralInitializers(t *testing.T) {
 }
 
 func testBindingEndPerformedOutputVariant(t *testing.T) {
-	src := `
+	const model = `
 	package Demo {
 		part def Vehicle;
 		variation part def Choice :> Vehicle { variant car; variant truck; }
@@ -290,7 +290,7 @@ func testBindingEndPerformedOutputVariant(t *testing.T) {
 			assign car := Choice::truck;
 		}
 		action run {
-			private import Choice::car;
+			IMPORT
 			first start;
 			then action step {
 				out later : Vehicle;
@@ -300,18 +300,29 @@ func testBindingEndPerformedOutputVariant(t *testing.T) {
 			then done;
 		}
 	}`
-	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
-	outputs, err := ctx.ExecuteAction(oneSymbol(t, idx, "Demo::run"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	output := outputs["step.later"]
-	want := oneSymbol(t, idx, "Demo::Choice::car")
-	if seq := output.Sequence(); seq == nil || seq.Size() != 1 || seq.Elements()[0].Variant() != want {
-		t.Errorf("step.later = %s, want Demo::Choice::car", FormatValue(output))
-	}
-	if value, ok := outputs["step.car"]; ok {
-		t.Errorf("unbound output step.car was forwarded as %s", FormatValue(value))
+	for _, tc := range []struct {
+		name, importDecl, variant string
+		forwarded                 bool
+	}{
+		{"imported_variant", "private import Choice::car;", "car", false},
+		{"no_import", "", "truck", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := strings.Replace(model, "IMPORT", tc.importDecl, 1)
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			outputs, err := ctx.ExecuteAction(oneSymbol(t, idx, "Demo::run"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			output := outputs["step.later"]
+			want := oneSymbol(t, idx, "Demo::Choice::"+tc.variant)
+			if seq := output.Sequence(); seq == nil || seq.Size() != 1 || seq.Elements()[0].Variant() != want {
+				t.Errorf("step.later = %s, want %s", FormatValue(output), ctx.QualifiedName(want))
+			}
+			if value, ok := outputs["step.car"]; ok != tc.forwarded {
+				t.Errorf("step.car = %s, forwarded = %t, want forwarded = %t", FormatValue(value), ok, tc.forwarded)
+			}
+		})
 	}
 }
 
