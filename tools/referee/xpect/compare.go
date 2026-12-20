@@ -491,13 +491,14 @@ func isLibrary(from string) bool {
 	return strings.HasPrefix(from, "/library")
 }
 
-// sameMessage compares a declared message with ours, ignoring whitespace and
-// the trailing period the pilot's messages carry.
+// sameMessage compares a declared message with ours, ignoring whitespace and the trailing
+// period the pilot's messages carry; ours may add detail after the declared sentence and `: `.
 func sameMessage(ours, declared string) bool {
 	norm := func(s string) string {
 		return strings.TrimSuffix(strings.Join(strings.Fields(s), " "), ".")
 	}
-	return norm(ours) == norm(declared)
+	o, d := norm(ours), norm(declared)
+	return o == d || d != "" && strings.HasPrefix(o, d+": ")
 }
 
 // dotted rewrites our `::`-separated qualified name in the pilot's notation.
