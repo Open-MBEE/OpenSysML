@@ -251,7 +251,7 @@ jobs:
           python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml
 
       # Under -race the whole runtime package ran 31-57 minutes on these runners, hence its three shards.
-      # The queue tier's make test-queue drops -race and takes the construct-cover subset on the sweep shards only.
+      # In this matrix, make test-queue runs the sweep shards race-free over the construct-cover subset.
       - name: Run Go tests
         env:
           TIER: ${{ needs.changes.outputs.tier }}
