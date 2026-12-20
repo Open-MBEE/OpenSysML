@@ -1,0 +1,1 @@
+- **Flow endpoint projections return model elements again.** Projecting `source` and `target` on a flow now returns the elements the flow connects rather than reporting that an instance cannot be used as a query cell.
