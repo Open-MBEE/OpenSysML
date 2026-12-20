@@ -38,6 +38,11 @@ func sampleModel() *Model {
 			Redefines:   []ElementRef{1},
 			Members:     []Member{{Name: "x", Element: 1}, {Name: "y"}},
 		}},
+		Traits: []Traits{{
+			Element: 1, Direction: "in", Abstract: true, Held: true, LiteralOf: 1, VariantOf: 1,
+			LiteralValue: &ExprRef{Table: 1, ID: 3}, LiteralScope: 1,
+			Literals: []ElementRef{1}, Variants: []ElementRef{1}, Types: []ElementRef{1}, Unions: []ElementRef{1},
+		}},
 		Units: []Unit{
 			{Element: 1, Kind: KindAction, Root: 1},
 			{Element: 1, Kind: KindStateMachine, Machine: machine.Machine},
@@ -104,6 +109,26 @@ func TestValidateModelRefusesWhatItCannotRun(t *testing.T) {
 			m.Relations = []Relations{{Element: 1, Members: []Member{{Name: "x", Element: ElementRef(len(m.Elements) + 1)}}}}
 		}, true},
 		{"relations of no element", func(m *Model) { m.Relations = []Relations{{}} }, true},
+		{"two records classifying one element", func(m *Model) {
+			m.Traits = []Traits{{Element: 1, Abstract: true}, {Element: 1, End: true}}
+		}, false},
+		{"traits that state nothing", func(m *Model) { m.Traits = []Traits{{Element: 1}} }, false},
+		{"traits that state lists of nothing", func(m *Model) {
+			m.Traits = []Traits{{Element: 1, Literals: []ElementRef{}, Variants: []ElementRef{}, Types: []ElementRef{}, Unions: []ElementRef{}}}
+		}, false},
+		{"a literal's value of no literal", func(m *Model) {
+			m.Traits = []Traits{{Element: 1, LiteralValue: &ExprRef{Table: 1, ID: 1}, LiteralScope: 1}}
+		}, false},
+		{"a literal's value read in no scope", func(m *Model) {
+			m.Traits = []Traits{{Element: 1, LiteralOf: 1, LiteralValue: &ExprRef{Table: 1, ID: 1}}}
+		}, false},
+		{"a literal that names no element", func(m *Model) {
+			m.Traits = []Traits{{Element: 1, Literals: []ElementRef{0}}}
+		}, true},
+		{"a variant outside the elements", func(m *Model) {
+			m.Traits = []Traits{{Element: 1, Variants: []ElementRef{ElementRef(len(m.Elements) + 1)}}}
+		}, true},
+		{"traits of no element", func(m *Model) { m.Traits = []Traits{{Abstract: true}} }, true},
 		{"an operator of no value", func(m *Model) { m.Shapes[0].Features[0].Value = nil }, false},
 		{"a value's scope of no value", func(m *Model) {
 			f := &m.Shapes[0].Features[0]

@@ -158,6 +158,9 @@ func normalizeModel(m *Model) {
 	if m.Relations == nil {
 		m.Relations = []Relations{}
 	}
+	if m.Traits == nil {
+		m.Traits = []Traits{}
+	}
 	if m.Units == nil {
 		m.Units = []Unit{}
 	}
@@ -268,8 +271,8 @@ type validator struct {
 	machine     *Machine
 	flow        *Flow
 	table       int
-	// related is the elements a relations record was met for.
-	related map[ElementRef]bool
+	// related and classified are the elements a relations and a traits record was met for.
+	related, classified map[ElementRef]bool
 }
 
 var (
@@ -432,6 +435,34 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 			}
 			named[m.Name] = true
 		}
+	case *Traits:
+		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+			return err
+		}
+		if v.classified[rec.Element] {
+			return fmt.Errorf("%w: %s classifies an element a record before it classifies", ErrMalformed, path)
+		}
+		if v.classified == nil {
+			v.classified = map[ElementRef]bool{}
+		}
+		v.classified[rec.Element] = true
+		if rec.Empty() {
+			return fmt.Errorf("%w: %s states nothing of its element", ErrMalformed, path)
+		}
+		if rec.LiteralValue != nil && rec.LiteralOf == 0 || (rec.LiteralValue == nil) != (rec.LiteralScope == 0) {
+			return fmt.Errorf("%w: %s states a literal's value of no literal, or without its scope", ErrMalformed, path)
+		}
+		// An entry of a list names an element; none is no entry.
+		for _, list := range []struct {
+			member string
+			refs   []ElementRef
+		}{{"literals", rec.Literals}, {"variants", rec.Variants}, {"types", rec.Types}, {"unions", rec.Unions}} {
+			for i, ref := range list.refs {
+				if err := required(fmt.Sprintf("%s.%s[%d]", path, list.member, i+1), "element", uint32(ref), len(v.elements)); err != nil {
+					return err
+				}
+			}
+		}
 	case *ShapeFeature:
 		if rec.Value == nil && (rec.ValueIsDefault || rec.ValueIsInitial || rec.ValueElement != 0 || rec.ValueScope != 0) {
 			return fmt.Errorf("%w: %s says how a value is written and has none", ErrMalformed, path)
@@ -501,6 +532,14 @@ func (v *validator) enclosing(flow *Flow, path string) error {
 		return err
 	}
 	return check(path+".enclosingNode", "node", flow.EnclosingNode, len(v.flows[flow.Enclosing-1].Nodes))
+}
+
+// Empty reports whether t states nothing of its element: a list of nothing states nothing,
+// as the canonical form leaves it out.
+func (t Traits) Empty() bool {
+	lists := len(t.Literals) + len(t.Variants) + len(t.Types) + len(t.Unions)
+	t.Literals, t.Variants, t.Types, t.Unions = nil, nil, nil, nil
+	return lists == 0 && reflect.DeepEqual(t, Traits{Element: t.Element})
 }
 
 // checkMembers refuses an object member the form does not spell exactly, or states twice:

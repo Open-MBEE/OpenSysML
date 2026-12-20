@@ -62,11 +62,28 @@ type NamedMember struct {
 	Member *symbols.Symbol
 }
 
+// ElementTraits is what a type or a feature is declared or classified as, as the closed
+// model states it (bir.Traits).
+type ElementTraits struct {
+	// LiteralValue is the value a literal declares and LiteralScope where it is read.
+	LiteralValue                       ast.Node
+	LiteralScope                       *symbols.Scope
+	Direction                          ast.FeatureDirection
+	Abstract, Reference, End           bool
+	Parameter, OwnedParameter, Result  bool
+	Held, Frame, Self, ConnectorObject bool
+	Enumeration, Variation             bool
+	LiteralOf, VariantOf               *symbols.Symbol
+	Literals, Variants, Types, Unions  []*symbols.Symbol
+}
+
 // Content answers what a closed model states of an element beside its record.
 type Content interface {
 	Shapes
 	// RelationsOf is the relations of a type or a feature; false for any other element.
 	RelationsOf(element *symbols.Symbol) (ElementRelations, bool)
+	// TraitsOf is what a type or a feature is declared or classified as.
+	TraitsOf(element *symbols.Symbol) ElementTraits
 }
 
 // CloseModel is the behaviors in closed form over tables they share, with the shape and
@@ -102,7 +119,7 @@ func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Sh
 		}
 		model.Units = append(model.Units, unit)
 	}
-	model.Shapes, model.Relations = c.content(shapes)
+	model.Shapes, model.Relations, model.Traits = c.content(shapes)
 	art, err := c.finish()
 	if err != nil {
 		return nil, nil, err
@@ -111,18 +128,18 @@ func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Sh
 	return model, c.symbols, nil
 }
 
-// content writes the shape and the relations of each element in the order the element
+// content writes the shape, the relations and the traits of each element in the order the element
 // table gained it. Either names elements of its own, a shape states values, and a flow or
 // an expression written for one names more, so it writes flows, expressions and content
 // until none is left.
-func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Relations) {
+func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Relations, traits []bir.Traits) {
 	related, _ := source.(Content)
 	for done := 0; ; {
 		c.drain()
 		c.closeExprs()
 		if source == nil || done == len(c.symbols) {
 			if len(c.pending) == 0 && c.exprsClosed() {
-				return shapes, relations
+				return shapes, relations, traits
 			}
 			continue
 		}
@@ -140,6 +157,10 @@ func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Rel
 			}
 			if r, ok := related.RelationsOf(c.symbols[done]); ok {
 				relations = append(relations, c.relations(ref, r))
+				// An element with no trait has no record.
+				if rec := c.traits(ref, related.TraitsOf(c.symbols[done])); !rec.Empty() {
+					traits = append(traits, rec)
+				}
 			}
 		}
 	}
@@ -155,6 +176,43 @@ func (c *closer) relations(ref bir.ElementRef, r ElementRelations) bir.Relations
 	}
 	for _, m := range r.Members {
 		rec.Members = append(rec.Members, bir.Member{Name: m.Name, Element: c.element(m.Member)})
+	}
+	return rec
+}
+
+func (c *closer) traits(ref bir.ElementRef, t ElementTraits) bir.Traits {
+	rec := bir.Traits{
+		Element:         ref,
+		Direction:       direction(t.Direction),
+		Abstract:        t.Abstract,
+		Reference:       t.Reference,
+		End:             t.End,
+		Parameter:       t.Parameter,
+		OwnedParameter:  t.OwnedParameter,
+		Result:          t.Result,
+		Held:            t.Held,
+		Frame:           t.Frame,
+		Self:            t.Self,
+		ConnectorObject: t.ConnectorObject,
+		Enumeration:     t.Enumeration,
+		LiteralOf:       c.element(t.LiteralOf),
+		Variation:       t.Variation,
+		VariantOf:       c.element(t.VariantOf),
+	}
+	if rec.LiteralValue = c.tree(t.LiteralValue, t.LiteralScope); rec.LiteralValue != nil {
+		rec.LiteralScope = c.scope(t.LiteralScope)
+	}
+	for _, literal := range t.Literals {
+		rec.Literals = append(rec.Literals, c.element(literal))
+	}
+	for _, variant := range t.Variants {
+		rec.Variants = append(rec.Variants, c.element(variant))
+	}
+	for _, typ := range t.Types {
+		rec.Types = append(rec.Types, c.element(typ))
+	}
+	for _, union := range t.Unions {
+		rec.Unions = append(rec.Unions, c.element(union))
 	}
 	return rec
 }

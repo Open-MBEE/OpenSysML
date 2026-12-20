@@ -89,8 +89,13 @@ func TestClosedModelListsBehaviorsAndShapesWhatExpressionsName(t *testing.T) {
 
 const closedRelationsSrc = `package T {
 	private import ScalarValues::*;
-	part def Vessel {
+	enum def Mode { enum idle; enum busy; }
+	enum def Size :> Real { = 60.0; = 80.0; }
+	abstract part def Thing;
+	part def Vessel :> Thing {
 		attribute <cap> capacity : Integer = 10;
+		attribute mode : Mode;
+		ref part other : Thing;
 		attribute level : Integer = 0;
 		action drain;
 	}
@@ -103,7 +108,11 @@ const closedRelationsSrc = `package T {
 	}
 	part tank : Tank;
 	part gauge : Gauge;
+	action def Pour { in amount : Integer; out poured : Integer; }
 	action Fill {
+		action pour : Pour;
+		attribute now : Mode := tank.mode;
+		attribute size : Size;
 		action look assign seen := tank.capacity;
 		action read assign seen := gauge.cap;
 		attribute seen : Integer := 0;
@@ -179,5 +188,85 @@ func TestClosedModelRelatesItsElements(t *testing.T) {
 	// Tank declares nothing under drain, so its record states nothing for the name.
 	for _, m := range reader.Relations(tank).Members {
 		t.Errorf("tank, which declares nothing, states the member %+v", m)
+	}
+}
+
+// A decoded model answers what an element is declared or classified as: direction,
+// abstractness, reference, the literals of an enumeration and a feature's types.
+func TestClosedModelStatesTheTraitsOfItsElements(t *testing.T) {
+	ctx, scope := documentContextOver(t, closedRelationsSrc)
+	model, err := ctx.ClosedModel(scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form, err := bir.EncodeModel(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := bir.DecodeModel(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := bir.NewReader(decoded)
+	named := map[string]bir.ElementRef{}
+	for i, el := range decoded.Elements {
+		named[el.QualifiedName] = bir.ElementRef(i + 1)
+	}
+	traits := func(name string) bir.Traits {
+		t.Helper()
+		if named[name] == 0 {
+			t.Fatalf("%s is no element of the model", name)
+		}
+		return reader.Traits(named[name])
+	}
+	if !traits("T::Thing").Abstract || traits("T::Vessel").Abstract {
+		t.Error("Thing is abstract and Vessel is not")
+	}
+	mode := traits("T::Mode")
+	if !mode.Enumeration || !mode.Variation || len(mode.Variants) != 2 {
+		t.Errorf("Mode has the traits %+v, want an enumeration of two literals", mode)
+	}
+	if !slices.Equal(mode.Literals, mode.Variants) {
+		t.Errorf("Mode has the literals %v and the variants %v, want the same", mode.Literals, mode.Variants)
+	}
+	// Unnamed literals are no members, so no variant, and are values of the enumeration all the same.
+	if size := traits("T::Size"); len(size.Literals) != 2 || len(size.Variants) != 0 {
+		t.Errorf("Size has the literals %v and the variants %v, want two unnamed literals", size.Literals, size.Variants)
+	} else {
+		// Each is the value it declares, which tells one unnamed literal from the other.
+		for i, want := range []string{"60.0", "80.0"} {
+			got := reader.Traits(size.Literals[i])
+			if got.LiteralOf != named["T::Size"] || got.LiteralValue == nil || got.LiteralScope == 0 {
+				t.Fatalf("an unnamed literal of Size has the traits %+v, want Size its enumeration and a value", got)
+			}
+			if value := decoded.Expressions[got.LiteralValue.Table-1][got.LiteralValue.ID-1]; value.Text != want {
+				t.Errorf("literal %d of Size is %+v, want %s", i+1, value, want)
+			}
+		}
+	}
+	if got := reader.Traits(mode.Literals[0]); got.LiteralValue != nil {
+		t.Errorf("a literal of Mode, which declares no value, states %+v", got.LiteralValue)
+	}
+	for _, literal := range mode.Variants {
+		if got := reader.Traits(literal); got.LiteralOf != named["T::Mode"] || got.VariantOf != named["T::Mode"] {
+			t.Errorf("the literal %s has the traits %+v, want Mode its enumeration", decoded.Elements[literal-1].QualifiedName, got)
+		}
+	}
+	if got := traits("T::Vessel::mode"); !got.Held || !slices.Equal(got.Types, []bir.ElementRef{named["T::Mode"]}) {
+		t.Errorf("mode has the traits %+v, want held and typed by Mode", got)
+	}
+	if got := traits("T::Vessel::other"); !got.Reference || got.Direction != "" {
+		t.Errorf("other has the traits %+v, want a reference of no direction", got)
+	}
+	// A redefinition that declares no type has the type of what it redefines.
+	if got := traits("T::Tank::capacity"); len(got.Types) != 1 || decoded.Elements[got.Types[0]-1].QualifiedName != "ScalarValues::Integer" {
+		t.Errorf("Tank's capacity has the types %v, want Integer", got.Types)
+	}
+	in, out := traits("T::Pour::amount"), traits("T::Pour::poured")
+	if in.Direction != "in" || !in.Parameter || !in.OwnedParameter || in.Result {
+		t.Errorf("amount has the traits %+v, want an in parameter", in)
+	}
+	if out.Direction != "out" || !out.Parameter || !out.Result {
+		t.Errorf("poured has the traits %+v, want an out parameter", out)
 	}
 }
