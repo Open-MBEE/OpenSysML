@@ -22,6 +22,7 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("reference_subset_feature_needs_a_performer", testBindingEndReferenceSubset)
 	t.Run("port_features_need_a_performer", testBindingEndPort)
 	t.Run("library_object_features_need_a_performer", testBindingEndLibraryObject)
+	t.Run("feature_of_featuring_object_needs_a_performer", testBindingEndFeaturedBy)
 }
 
 func testBindingEndPort(t *testing.T) {
@@ -102,6 +103,34 @@ func testBindingEndLibraryObject(t *testing.T) {
 			action := oneSymbol(t, idx, "Demo::Coupler::fill")
 			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) || !strings.Contains(err.Error(), "Coupler::x") {
 				t.Errorf("detached fill: error = %v, want ErrNeedsObject naming Coupler::x", err)
+			}
+		})
+	}
+}
+
+func testBindingEndFeaturedBy(t *testing.T) {
+	for _, target := range []string{"probe::level", "Tank::level"} {
+		t.Run(target, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Tank { attribute level : Integer default 0; }
+				part probe featured by Tank {
+					action run {
+						first start;
+						then action fill {
+							inout result : Integer = ` + target + `;
+							assign result := 5;
+						}
+						then done;
+					}
+				}
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::probe::run")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+				!strings.Contains(err.Error(), target+": needs an object of Demo::Tank") {
+				t.Errorf("detached run: error = %v, want ErrNeedsObject for Tank via %s", err, target)
 			}
 		})
 	}

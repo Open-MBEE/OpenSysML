@@ -1,0 +1,1 @@
+- **Detached actions report a missing performer for output bindings through `featured by`.** A pin bound to a feature of the featuring object now reports that it needs that object rather than silently dropping the write-back.

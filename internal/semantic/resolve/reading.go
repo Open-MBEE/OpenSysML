@@ -16,16 +16,22 @@ type readingKey struct {
 // per-segment records and ambiguity a consumer of ResolveQualified would ask
 // the resolver for afterwards: see ReadQualified.
 type Reading struct {
-	sym       *symbols.Symbol
-	ok        bool
-	parts     []*symbols.Symbol
-	aliases   []*symbols.Symbol
-	ambiguity int
+	sym            *symbols.Symbol
+	ok             bool
+	parts          []*symbols.Symbol
+	aliases        []*symbols.Symbol
+	ambiguity      int
+	featuringOwner *symbols.Symbol
 }
 
 // Symbol returns the element the name reached, or false when it reached none.
 func (rd Reading) Symbol() (*symbols.Symbol, bool) {
 	return rd.sym, rd.ok
+}
+
+// FeaturingOwner is the owner of a final member reached only through featuring.
+func (rd Reading) FeaturingOwner() *symbols.Symbol {
+	return rd.featuringOwner
 }
 
 // Part returns the element segment i named, as PartSymbol does for a written name.
@@ -77,6 +83,7 @@ func (r *Resolver) ReadQualified(scope *symbols.Scope, qn *ast.QualifiedName) Re
 	var res resolution
 	r.aside(func() { res = r.walkQualified(scope, qn, (*refFilter)(nil).hiding(qn)) })
 	rd := r.segmentReading(qn, res.sym, res.ok)
+	rd.featuringOwner = res.featuringOwner
 	r.restoreSegments(qn, saved)
 	delete(r.resolving, qn)
 	if r.Leave() && r.inCondition == 0 && r.allVisible == 0 {
