@@ -23,6 +23,51 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("port_features_need_a_performer", testBindingEndPort)
 	t.Run("library_object_features_need_a_performer", testBindingEndLibraryObject)
 	t.Run("feature_of_featuring_object_needs_a_performer", testBindingEndFeaturedBy)
+	t.Run("inherited_feature_needs_the_featuring_type", testBindingEndInheritedFeaturing)
+}
+
+func testBindingEndInheritedFeaturing(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part def Base { attribute level : Integer default 0; }
+		part def Tank :> Base;
+		part base : Base;
+		part tank : Tank;
+		part probe featured by Tank {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = probe::level;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	action := oneSymbol(t, idx, "Demo::probe::run")
+	if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+		!strings.Contains(err.Error(), "probe::level: needs an object of Demo::Tank") {
+		t.Errorf("detached run: error = %v, want ErrNeedsObject for Tank", err)
+	}
+	for _, tc := range []struct {
+		name string
+		want int64
+	}{{"base", 0}, {"tank", 5}} {
+		t.Run(tc.name, func(t *testing.T) {
+			performer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::"+tc.name))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ctx.ExecuteActionPerformedBy(action, performer, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := readInt(t, ctx, performer, "level"); got != tc.want {
+				t.Errorf("%s.level = %d, want %d", tc.name, got, tc.want)
+			}
+		})
+	}
 }
 
 func testBindingEndPort(t *testing.T) {

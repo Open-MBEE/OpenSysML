@@ -29,7 +29,7 @@ func (rd Reading) Symbol() (*symbols.Symbol, bool) {
 	return rd.sym, rd.ok
 }
 
-// FeaturingOwner is the owner of a final member reached only through featuring.
+// FeaturingOwner is the featuring type through which the final member was reached.
 func (rd Reading) FeaturingOwner() *symbols.Symbol {
 	return rd.featuringOwner
 }

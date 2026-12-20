@@ -281,14 +281,11 @@ func (r *Resolver) passedOnMembersNamed(cur *symbols.Symbol, name string, hide *
 			return hide.without([]*symbols.Symbol{parameter}), true
 		}
 	}
-	if sym, ok := r.soleReadMember(cur, name); ok && sym.IsFeature() && !hide.hides(sym) && visibleAsInheritedMember(cur, sym) &&
+	read, ok := r.soleReadMember(cur, name)
+	if sym := read.feature; ok && sym.IsFeature() && !hide.hides(sym) && visibleAsInheritedMember(cur, sym) &&
 		r.namedThroughNamespace(sym) && sym.OwnerScope != nil && slices.Contains(r.GeneralsClosure(cur), sym.OwnerScope.Owner()) {
-		owner := sym.OwnerScope.Owner()
-		if supers, ok := r.model.(supertypeClosureProvider); featuringOwner != nil && ok && !symbols.SameElement(cur, owner) &&
-			!slices.ContainsFunc(supers.AllSupertypes(cur), func(general *symbols.Symbol) bool {
-				return symbols.SameElement(general, owner)
-			}) {
-			*featuringOwner = owner
+		if featuringOwner != nil {
+			*featuringOwner = read.featuringOwner
 		}
 		return []*symbols.Symbol{sym}, true
 	}

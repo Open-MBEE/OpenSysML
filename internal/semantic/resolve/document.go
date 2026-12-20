@@ -998,11 +998,11 @@ func (r *Resolver) ownFeatureOf(sym *symbols.Symbol, name string, hide *refFilte
 // one a general passes on that no feature of sym redefines itself. What that feature redefines
 // in turn is still read through another general, as the pilot resolves it (KerML 8.3.3.1.10).
 func (r *Resolver) readFeatureOf(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
-	found := r.readFeaturesOf(sym, name, map[*symbols.Symbol][]*symbols.Symbol{})
+	found := r.readFeaturesOf(sym, name, map[*symbols.Symbol][]memberReading{})
 	if len(found) == 0 {
 		return nil, false
 	}
-	return found[0], true
+	return found[0].feature, true
 }
 
 // ReadMember is the member a chain reads off sym under name where sym's namespace has lost it
@@ -1013,24 +1013,25 @@ func (r *Resolver) ReadMember(sym *symbols.Symbol, name string) (*symbols.Symbol
 
 // soleReadMember is ReadMember where the generals of sym pass on one feature under name, the
 // ones another of them redefines aside, not several.
-func (r *Resolver) soleReadMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
-	found := r.readFeaturesOf(sym, name, map[*symbols.Symbol][]*symbols.Symbol{})
+func (r *Resolver) soleReadMember(sym *symbols.Symbol, name string) (memberReading, bool) {
+	found := r.readFeaturesOf(sym, name, map[*symbols.Symbol][]memberReading{})
 	redefined, _ := r.model.(interface {
 		AllRedefinedFeatures(*symbols.Symbol) []*symbols.Symbol
 	})
-	var sole *symbols.Symbol
+	var sole memberReading
 	for _, candidate := range found {
-		if redefined != nil && slices.ContainsFunc(found, func(other *symbols.Symbol) bool {
-			return other != candidate && slices.Contains(redefined.AllRedefinedFeatures(other), candidate)
+		if redefined != nil && slices.ContainsFunc(found, func(other memberReading) bool {
+			return other.feature != candidate.feature &&
+				slices.Contains(redefined.AllRedefinedFeatures(other.feature), candidate.feature)
 		}) {
 			continue
 		}
-		if sole != nil {
-			return nil, false
+		if sole.feature != nil {
+			return memberReading{}, false
 		}
 		sole = candidate
 	}
-	return sole, sole != nil
+	return sole, sole.feature != nil
 }
 
 // ChainMember is what a chain reads off sym under name: the one decision `sym.name` resolves by.
@@ -1050,7 +1051,11 @@ func (r *Resolver) GeneralsClosure(sym *symbols.Symbol) []*symbols.Symbol {
 	return out
 }
 
-func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*symbols.Symbol][]*symbols.Symbol) []*symbols.Symbol {
+type memberReading struct {
+	feature, featuringOwner *symbols.Symbol
+}
+
+func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*symbols.Symbol][]memberReading) []memberReading {
 	if sym == nil {
 		return nil
 	}
@@ -1059,15 +1064,31 @@ func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*sy
 	}
 	seen[sym] = nil
 	if found, ok := r.ownFeatureOf(sym, name, nil); ok {
-		seen[sym] = []*symbols.Symbol{found}
+		seen[sym] = []memberReading{{feature: found}}
 		return seen[sym]
 	}
 	model, _ := r.model.(maskChecker)
-	var out []*symbols.Symbol
-	for _, general := range r.generalsOf(sym) {
+	var out []memberReading
+	generals, featuring := r.generalAndFeaturingTargets(sym)
+	for i := range len(generals) + len(featuring) {
+		var general *symbols.Symbol
+		if i < len(generals) {
+			general = generals[i]
+		} else {
+			general = featuring[i-len(generals)]
+		}
 		for _, found := range r.readFeaturesOf(general, name, seen) {
-			if !slices.Contains(out, found) && (model == nil || !model.OwnDirectlyRedefined(sym, found)) {
+			if model != nil && model.OwnDirectlyRedefined(sym, found.feature) {
+				continue
+			}
+			if i >= len(generals) {
+				found.featuringOwner = general
+			}
+			at := slices.IndexFunc(out, func(other memberReading) bool { return other.feature == found.feature })
+			if at < 0 {
 				out = append(out, found)
+			} else if found.featuringOwner == nil {
+				out[at].featuringOwner = nil
 			}
 		}
 	}
@@ -1175,6 +1196,11 @@ func (r *Resolver) inheritedAsFrom(sym, found *symbols.Symbol, hide *refFilter) 
 // specialization, subsetting, redefinition and typing targets of its
 // declaration; and the types featuring it either way.
 func (r *Resolver) generalsOf(sym *symbols.Symbol) []*symbols.Symbol {
+	generals, featuring := r.generalAndFeaturingTargets(sym)
+	return append(generals, featuring...)
+}
+
+func (r *Resolver) generalAndFeaturingTargets(sym *symbols.Symbol) ([]*symbols.Symbol, []*symbols.Symbol) {
 	var rels []*ast.Relationship
 	if oc, ok := ast.OwnedConstraintOf(sym.Decl); ok {
 		rels = oc.Relationships
@@ -1194,10 +1220,7 @@ func (r *Resolver) generalsOf(sym *symbols.Symbol) []*symbols.Symbol {
 	} else if rels != nil {
 		generals = r.findGeneralizationTargets(sym, rels)
 	}
-	if rels != nil {
-		generals = append(generals, r.findFeaturedByTargets(sym, rels)...)
-	}
-	return generals
+	return generals, r.findFeaturedByTargets(sym, rels)
 }
 
 // resolveOwnSibling resolves a subsetting target to a sibling of decl that redefines
