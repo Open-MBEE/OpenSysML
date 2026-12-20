@@ -865,6 +865,24 @@ func numericExtremum(larger bool) func([]semantics.Value) (semantics.Value, erro
 			}
 			return semantics.RatOf(args[1]), nil
 		}
+		if args[0].IsExact() != args[1].IsExact() {
+			exact, real := args[0], args[1]
+			sign := 1
+			if !exact.IsExact() {
+				exact, real, sign = args[1], args[0], -1
+			}
+			if !math.IsNaN(real.Real) {
+				order := sign * semantics.CompareReal(exact, real.Real)
+				winner := args[1]
+				if (larger && order >= 0) || (!larger && order <= 0) {
+					winner = args[0]
+				}
+				if winner.IsExact() {
+					return semantics.RatOf(winner), nil
+				}
+				return semantics.RealResult(winner.Real)
+			}
+		}
 		return semantics.RealResult(pickReal(larger, asReal(args[0]), asReal(args[1])))
 	}
 }
