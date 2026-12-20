@@ -334,7 +334,7 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 	if f.perf == nil {
 		locals, localCells, localHeld := engine.env.localFrames()
 		if f.perf, err = e.beginPerformance(
-			parent, graph, node, locals, localCells, localHeld, engine.loopBody(),
+			parent, NodeRef{Graph: graph, ID: id}, locals, localCells, localHeld, engine.loopBody(),
 		); err != nil {
 			return flowNext, err
 		}
@@ -385,8 +385,8 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 // carried to — stand on what its body left on its pins. The body's statements
 // are recorded one by one as they run, so an ended performance's pins are not
 // bound again from what its initializers read.
-func (e *performances) markPerformance(graph *lower.ActionGraph, node ast.Node, ended bool) {
-	fp := graph.BindingFootprintOf(nodeID(graph, node))
+func (e *performances) markPerformance(graph *lower.ActionGraph, id program.NodeID, ended bool) {
+	fp := graph.BindingFootprintOf(id)
 	if !ended {
 		own := slices.DeleteFunc(slices.Clone(fp.Writes), func(w lower.Place) bool { return !w.Local })
 		e.ctx.writeMarks(own, e.ctx.standingOf(fp, false))

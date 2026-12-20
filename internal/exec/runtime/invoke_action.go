@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -108,7 +109,12 @@ func mergedTypedSubflowInvocation(graph *lower.ActionGraph, usage *ast.Usage) (a
 	if graph == nil {
 		return actionInvocation{}, false
 	}
-	typed, ok := graph.MergedTypeOf(nodeID(graph, usage))
+	return mergedTypedInvocationAt(graph, nodeID(graph, usage))
+}
+
+// mergedTypedInvocationAt is the action the node behind id merges the typed body of, if it does.
+func mergedTypedInvocationAt(graph *lower.ActionGraph, id program.NodeID) (actionInvocation, bool) {
+	typed, ok := graph.MergedTypeOf(id)
 	if !ok || typed.Target == nil {
 		return actionInvocation{}, false
 	}

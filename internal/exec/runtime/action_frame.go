@@ -539,17 +539,17 @@ func (f *actionFrame) key(name string) string {
 	return program.Canonical(f.aliases, name)
 }
 
-// beginPerformance starts a performance of node (of parent's flow, or a block's with locals bound),
-// seeding its pins from deliveries, then the arguments it passes its callee, then input bindings,
-// then its own declared defaults.
+// beginPerformance starts a performance of the node at, of parent's flow or a block's with locals bound,
+// seeding its pins from deliveries, callee arguments, input bindings and declared defaults, in that order.
 func (e *performances) beginPerformance(
-	parent *actionFrame, flow *lower.ActionGraph, node ast.Node,
+	parent *actionFrame, at NodeRef,
 	locals []map[string]Value, localCells []*bodyCells, localHeld []map[*symbols.Symbol]string, within *Instance,
 ) (*actionFrame, error) {
+	flow, node := at.Graph, at.Node()
 	perf := &actionFrame{
-		at:          refOf(flow, node),
+		at:          at,
 		flow:        flow,
-		scope:       flow.ScopeOf(nodeID(flow, node)),
+		scope:       flow.ScopeOf(at.ID),
 		parent:      parent,
 		locals:      locals,
 		localCells:  localCells,
@@ -563,7 +563,7 @@ func (e *performances) beginPerformance(
 	if perf.scope == nil {
 		perf.scope = parent.scope
 	}
-	if sub, owns := e.subflowOf(flow, node); owns {
+	if sub := flow.SubflowOf(at.ID); sub != nil {
 		step, err := e.performedStep(flow, node)
 		if err != nil {
 			return nil, err
@@ -591,8 +591,8 @@ func (e *performances) beginPerformance(
 	perf.shadowed = pins.shadowed
 	perf.optional = pins.optional
 	perf.result = pins.result
-	if usage, ok := node.(*ast.Usage); ok {
-		if _, merged := mergedTypedSubflowInvocation(flow, usage); merged {
+	if flow.FormOf(at.ID) == lower.FormUsage {
+		if _, merged := mergedTypedInvocationAt(flow, at.ID); merged {
 			for name, direction := range pins.directions {
 				if direction == ast.DirOut || direction == ast.DirInOut {
 					perf.outputs = append(perf.outputs, name)
@@ -606,10 +606,9 @@ func (e *performances) beginPerformance(
 	if parent.subactions == nil {
 		parent.subactions = make(map[NodeRef]*actionFrame)
 	}
-	at := refOf(flow, node)
 	previous, hadPrevious := parent.subactions[at]
 	parent.subactions[at] = perf
-	if err := e.seedPerformance(parent, flow, node, perf); err != nil {
+	if err := e.seedPerformance(parent, at, perf); err != nil {
 		if hadPrevious {
 			parent.subactions[at] = previous
 		} else {
@@ -620,7 +619,7 @@ func (e *performances) beginPerformance(
 	if err := e.holdNodeOccurrence(perf, within); err != nil {
 		return nil, err
 	}
-	e.markPerformance(flow, node, false)
+	e.markPerformance(flow, at.ID, false)
 	return perf, nil
 }
 
@@ -636,11 +635,12 @@ func featurePlace(feature lower.Feature) lower.Place {
 
 // seedPerformance seeds perf's pins from deliveries, then the arguments it passes its
 // callee, then input bindings, then its own declared defaults.
-func (e *performances) seedPerformance(parent *actionFrame, flow *lower.ActionGraph, node ast.Node, perf *actionFrame) error {
+func (e *performances) seedPerformance(parent *actionFrame, at NodeRef, perf *actionFrame) error {
+	flow := at.Graph
 	activation, endStep := e.ctx.beginStep()
 	defer endStep()
 	perf.began = activation
-	for _, feature := range flow.FeaturesOf(nodeID(flow, node)) {
+	for _, feature := range flow.FeaturesOf(at.ID) {
 		if !feature.Binding || !feature.Bound() {
 			continue
 		}
@@ -656,7 +656,7 @@ func (e *performances) seedPerformance(parent *actionFrame, flow *lower.ActionGr
 		cell.binding.masked = feature.Name
 		cell.binding.place = featurePlace(feature)
 	}
-	if err := e.takeDeliveries(parent, refOf(flow, node), perf); err != nil {
+	if err := e.takeDeliveries(parent, at, perf); err != nil {
 		return err
 	}
 	// The arguments, bindings and defaults are one evaluation: a calc usage two of them
@@ -667,10 +667,10 @@ func (e *performances) seedPerformance(parent *actionFrame, flow *lower.ActionGr
 	if err := e.bindInputPins(perf, activation); err != nil {
 		return err
 	}
-	if err := e.seedDeclaredValues(perf, flow.Exprs, flow.FeaturesOf(nodeID(flow, node)), activation); err != nil {
+	if err := e.seedDeclaredValues(perf, flow.Exprs, flow.FeaturesOf(at.ID), activation); err != nil {
 		return err
 	}
-	for _, feature := range flow.FeaturesOf(nodeID(flow, node)) {
+	for _, feature := range flow.FeaturesOf(at.ID) {
 		perf.declareUnvalued(feature.Name, feature.Direction, feature.IsResult, perf.optional[perf.key(feature.Name)], feature.Bound())
 	}
 	return e.checkMergedTypedInputs(perf)
@@ -820,7 +820,7 @@ func (e *performances) endPerformance(perf *actionFrame) error {
 		return err
 	}
 	if perf.decl() != nil {
-		e.markPerformance(perf.flow, perf.decl(), true)
+		e.markPerformance(perf.flow, nodeID(perf.flow, perf.decl()), true)
 	}
 	e.endNodeOccurrence(perf)
 	return nil

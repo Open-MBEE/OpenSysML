@@ -830,8 +830,8 @@ where a record gives an id and the id is turned back into the declaration (`Decl
 the list does not cover (`Place`, `Footprint`, `Transfer`, `FeatureFlow`, `BehaviorOrder`), so
 a handle leaving the list does not mean a decoded document could serve its reader. What the
 runtime reads is measured over its type-checked production files and may only fall
-(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,414 references to the tree in 119
-production files, 188 reads of a tree node from lowering and 3,761 expressions holding one. `develop` before the
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,410 references to the tree in 119
+production files, 188 reads of a tree node from lowering and 3,745 expressions holding one. `develop` before the
 state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
 Progress is stated in those four figures, with the handle count beside them.
 
