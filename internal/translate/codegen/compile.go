@@ -1979,6 +1979,10 @@ func (fc *funcCompiler) finishLibCall(fqn string, params []string, args []Arg) (
 
 // libCall applies op to args, each coerced to its operand's type.
 func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Arg) (Expr, error) {
+	return fc.libCallExact(op, fqn, params, args, nil)
+}
+
+func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args []Arg, exactArgs []bool) (Expr, error) {
 	args = slices.Clone(args)
 	var err error
 	if op == LibIsZero || op == LibIsUnit {
@@ -2009,7 +2013,7 @@ func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Ar
 			if err != nil {
 				return nil, err
 			}
-			if rationalFn {
+			if rationalFn || (i < len(exactArgs) && exactArgs[i]) || fc.exactness(a.Value) == exactRational {
 				args[i].Value = LibCall{Op: LibRatArg, Args: []Arg{{Value: v}}}
 			} else {
 				args[i].Value = ToReal{X: v, Exact: true}
@@ -2048,8 +2052,10 @@ func (fc *funcCompiler) numLibCall(fqn string, params []string, args []Arg, type
 		return fc.libCall(realOp, fqn, params, args)
 	}
 	values := make([]Expr, len(args))
+	exactArgs := make([]bool, len(args))
 	for i, a := range args {
 		values[i] = a.Value
+		exactArgs[i] = fc.exactness(a.Value) == exactRational
 	}
 	t := intOp.Result()
 	if t != realOp.Result() {
@@ -2065,7 +2071,7 @@ func (fc *funcCompiler) numLibCall(fqn string, params []string, args []Arg, type
 					bound[i].Value = asInt(vs[i])
 				}
 			}
-			x, err := fc.libCall(op, fqn, params, bound)
+			x, err := fc.libCallExact(op, fqn, params, bound, exactArgs)
 			if err != nil {
 				failed = err
 				return BoolLit{}

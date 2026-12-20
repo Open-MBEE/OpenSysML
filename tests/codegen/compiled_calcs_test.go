@@ -1381,6 +1381,10 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in k : Real;
 			return : Boolean = NumericalFunctions::max(n, RealFunctions::sqrt(k)) == 0.1;
 		}
+		calc def CondExactDecAbs {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::abs(if flag ? 0.1 else 1) == 0.1;
+		}
 	}`)
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1411,6 +1415,8 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"NumMinDec", []string{"0.3", "0.5"}}, false},
 				{compiledCase{"MixedZeroSqrtDec", nil}, false},
 				{compiledCase{"MixedIntSqrtDec", []string{"0", "0.01"}}, false},
+				{compiledCase{"CondExactDecAbs", []string{"false"}}, false},
+				{compiledCase{"CondExactDecAbs", []string{"true"}}, true},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)
