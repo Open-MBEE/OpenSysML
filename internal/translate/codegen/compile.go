@@ -849,6 +849,11 @@ func (fc *funcCompiler) compileSteps(block lower.Block) ([]Stmt, error) {
 	}
 	ids := graph.NodeIDs()
 	for i, id := range ids {
+		for _, feature := range graph.FeaturesOf(id) {
+			if feature.Value != nil && !feature.Binding && (feature.Direction != ast.DirNone || feature.IsResult) {
+				return nil, fc.unsupported(fmt.Sprintf("an initial or default value on a nested action pin (%s)", feature.Name))
+			}
+		}
 		if len(graph.BodyOf(id)) == 0 {
 			return nil, fc.unsupported("a node of a token flow that is no statement: a performed action or a control node")
 		}
