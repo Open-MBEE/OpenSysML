@@ -38,8 +38,7 @@ func TestMigrateKeepsStartupLibrarySnapshot(t *testing.T) {
 		}
 		return resp.Content
 	}
-	notation := migrate("sysml")
-	hash := mustParsedSources(t, srv, filepath.Base(file)+".sysml", notation)
+	mustParsedSources(t, srv, "startup.sysml", "package Startup;")
 	path := filepath.Join(root, "Kernel Libraries", "Kernel Data Type Library", "ScalarValues.kerml")
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -52,6 +51,7 @@ func TestMigrateKeepsStartupLibrarySnapshot(t *testing.T) {
 	if err := os.WriteFile(path, []byte(edited), 0600); err != nil {
 		t.Fatal(err)
 	}
+	hash := mustParsedSources(t, srv, filepath.Base(file)+".sysml", migrate("sysml"))
 	direct, err := srv.Convert(ctx, &pb.ConvertRequest{
 		Source: &pb.ConvertRequest_ModelHash{ModelHash: hash}, ToFormat: "ttl",
 	})
