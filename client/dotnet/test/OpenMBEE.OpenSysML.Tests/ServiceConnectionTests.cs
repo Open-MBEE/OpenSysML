@@ -265,24 +265,24 @@ public sealed class ServiceConnectionTests(ServiceFixture services) : IClassFixt
     }
 }
 
-/// <summary>One sysml-grpc per transport, started when a test first needs it and stopped after the class.</summary>
+/// <summary>One sysml-grpc per configuration, started when a test first needs it and stopped after the class.</summary>
 public sealed class ServiceFixture : IAsyncDisposable
 {
-    private readonly ConcurrentDictionary<string, Lazy<Task<ServiceProcess>>> services = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<(string Transport, string? Withheld, string? GraphvizDot), Lazy<Task<ServiceProcess>>> services = new();
     private readonly Lazy<string> version = new(ReadVersion);
 
     /// <summary>The version the configured binary reports.</summary>
     internal string Version => version.Value;
 
-    /// <summary>The service serving a transport; skips or fails the test without a binary.</summary>
-    /// <param name="transport">connect or grpc.</param>
-    /// <param name="withheld">Capabilities it withholds, comma-separated; null for none.</param>
-    internal Task<ServiceProcess> ServiceAsync(string transport, string? withheld = null)
+    /// <summary>The service for the given transport, withheld capabilities and Graphviz override;
+    /// skips or fails the test without a binary.</summary>
+    internal Task<ServiceProcess> ServiceAsync(string transport, string? withheld = null, string? graphvizDot = null)
     {
         var binary = ServiceGate.FromProcess.RequireBinary();
         return services.GetOrAdd(
-            withheld is null ? transport : $"{transport} without {withheld}",
-            _ => new Lazy<Task<ServiceProcess>>(() => ServiceProcess.StartAsync(binary, transport, CancellationToken.None, withheld))).Value;
+            (transport, withheld, graphvizDot),
+            key => new Lazy<Task<ServiceProcess>>(() => ServiceProcess.StartAsync(
+                binary, key.Transport, CancellationToken.None, key.Withheld, graphvizDot: key.GraphvizDot))).Value;
     }
 
     public async ValueTask DisposeAsync()

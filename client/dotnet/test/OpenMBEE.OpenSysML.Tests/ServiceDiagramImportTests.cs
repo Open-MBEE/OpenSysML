@@ -26,13 +26,13 @@ public sealed class ServiceDiagramImportTests(ServiceFixture services) : IClassF
     [MemberData(nameof(Wires))]
     public async Task AViewTheServiceDrewImportsBackWithNothingToChange(ClientWire wire)
     {
-        await using var connection = await OpenAsync(wire);
+        await using var connection = await OpenAsync(wire, graphvizDot: "no-such-dot");
         var model = await PlantAsync(connection);
         var drawn = await DrawAsync(model);
 
         var result = await model.ImportDiagramAsync(drawn, cancellationToken: Token);
 
-        Assert.Equal(drawn, await File.ReadAllTextAsync(Fixture("import_diagram.drawio"), Token));
+        Assert.Equal(await File.ReadAllTextAsync(Fixture("import_diagram.drawio"), Token), drawn);
         Assert.Equal(View, result.View);
         Assert.Empty(result.Edits);
         Assert.Empty(result.Notices);
@@ -148,9 +148,9 @@ public sealed class ServiceDiagramImportTests(ServiceFixture services) : IClassF
 
     private static string Fixture(string name) => Repository.PathOf("conformance", "fixtures", name);
 
-    private async Task<Connection> OpenAsync(ClientWire wire)
+    private async Task<Connection> OpenAsync(ClientWire wire, string? graphvizDot = null)
     {
-        var service = await services.ServiceAsync("connect");
+        var service = await services.ServiceAsync("connect", graphvizDot: graphvizDot);
         return await Connection.OpenAsync(wire.To(service.Address), Token);
     }
 }

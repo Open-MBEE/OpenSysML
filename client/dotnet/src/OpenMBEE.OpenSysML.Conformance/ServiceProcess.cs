@@ -49,15 +49,11 @@ internal sealed class ServiceProcess : IAsyncDisposable
     /// <summary>Whether the process has exited.</summary>
     internal bool HasExited => process.HasExited;
 
-    /// <summary>Starts a service serving one transport on a port the kernel chooses.</summary>
-    /// <param name="binary">The sysml-grpc binary.</param>
-    /// <param name="transport">connect or grpc.</param>
-    /// <param name="cancellationToken">Cancels the start.</param>
-    /// <param name="withheld">Capabilities the service is to withhold, comma-separated, through its test-only switch; null for none.</param>
-    /// <param name="cacheSize">How many parsed models the service is to hold; null for its default.</param>
-    /// <param name="token">The bearer token the service is to require, given in its environment rather than on its command line; null to leave its environment as it is.</param>
+    /// <summary>Starts a service on a port the kernel chooses, with optional withheld capabilities and cache size.
+    /// A bearer token and Graphviz executable override are set only in the child environment.</summary>
     internal static async Task<ServiceProcess> StartAsync(
-        string binary, string transport, CancellationToken cancellationToken, string? withheld = null, int? cacheSize = null, string? token = null)
+        string binary, string transport, CancellationToken cancellationToken, string? withheld = null, int? cacheSize = null, string? token = null,
+        string? graphvizDot = null)
     {
         var start = new ProcessStartInfo(binary)
         {
@@ -70,6 +66,11 @@ internal sealed class ServiceProcess : IAsyncDisposable
         if (token is not null)
         {
             start.Environment[TokenVariable] = token;
+        }
+
+        if (graphvizDot is not null)
+        {
+            start.Environment["OPENSYSML_DOT"] = graphvizDot;
         }
 
         foreach (var argument in new[] { "-port", "0", "-health-port", "0", "-report-address", "-exit-with-parent", "-transport", transport, "-log-level", "warn" })
