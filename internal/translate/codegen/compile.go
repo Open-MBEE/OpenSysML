@@ -1988,10 +1988,11 @@ func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Ar
 			}
 		}
 	}
-	exactOp := (strings.HasPrefix(fqn, "RationalFunctions::") || strings.HasPrefix(fqn, "NumericalFunctions::")) && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal)
+	rationalFn := strings.HasPrefix(fqn, "RationalFunctions::")
+	exactOp := (rationalFn || strings.HasPrefix(fqn, "NumericalFunctions::")) && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal)
 	for i, a := range args {
-		// A Rational or Numerical function reads the exact comparison value of a
-		// bound Real or Integer. Do not project it to binary64 if that changes its value.
+		// RationalFunctions reads a bound Real's exact comparison value; both
+		// RationalFunctions and NumericalFunctions keep exact Integers and Rationals.
 		if exactOp {
 			if a.Value.Type() == TypeReal {
 				if fc.exactness(a.Value) == exactRational {
@@ -2008,7 +2009,11 @@ func (fc *funcCompiler) libCall(op LibOp, fqn string, params []string, args []Ar
 			if err != nil {
 				return nil, err
 			}
-			args[i].Value = LibCall{Op: LibRatArg, Args: []Arg{{Value: v}}}
+			if rationalFn {
+				args[i].Value = LibCall{Op: LibRatArg, Args: []Arg{{Value: v}}}
+			} else {
+				args[i].Value = ToReal{X: v, Exact: true}
+			}
 			continue
 		}
 		if args[i].Value, err = fc.coerce(a.Value, op.Operands()[a.Param], fmt.Sprintf("argument for %s of %s", params[a.Param], fqn)); err != nil {

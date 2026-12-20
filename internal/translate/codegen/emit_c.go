@@ -285,6 +285,7 @@ typedef struct { int8_t shape; sysml_int len; void *data; } sysml_kept;
 static inline sysml_num sysml_ni(sysml_integer i) { return (sysml_num){false, i, 0, SYSML_I(0)}; }
 static inline sysml_num sysml_nr(sysml_real r) { return (sysml_num){true, SYSML_I(0), r, SYSML_I(0)}; }
 static inline sysml_real sysml_num_real(sysml_num n) { return n.real ? n.r : sysml_to_real(n.i); }
+static inline sysml_real sysml_num_real_exact(sysml_num n) { return n.real ? n.r : sysml_to_real_exact(n.i); }
 
 /* Read a decimal argument or a literal's reduced fraction. */
 static void sysml_terms(const char *s, sysml_integer *num, sysml_integer *den) {
@@ -1197,6 +1198,9 @@ func (e *cEmitter) expr(x Expr) string {
 			return fmt.Sprintf("sysml_widen_%s(%s)", cSeqSuffix(x.X.Type()), e.expr(x.X))
 		}
 		if x.X.Type() == TypeNum {
+			if x.Exact {
+				return "sysml_num_real_exact(" + e.expr(x.X) + ")"
+			}
 			return "sysml_num_real(" + e.expr(x.X) + ")"
 		}
 		if x.Exact {

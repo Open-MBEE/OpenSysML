@@ -1357,6 +1357,30 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in x : Real;
 			return : Real = NumericalFunctions::max(9007199254740993, x);
 		}
+		calc def BigLitCondMax {
+			in takeInt : Boolean;
+			in i : Integer;
+			in r : Real;
+			return : Boolean = NumericalFunctions::max(9007199254740993, if takeInt ? i else r) == 9007199254740993;
+		}
+		calc def NumMaxDec {
+			in x : Real;
+			in y : Real;
+			return : Boolean = NumericalFunctions::max(x, y) == 0.3;
+		}
+		calc def NumMinDec {
+			in x : Real;
+			in y : Real;
+			return : Boolean = NumericalFunctions::min(x, y) == 0.3;
+		}
+		calc def MixedZeroSqrtDec {
+			return : Boolean = NumericalFunctions::max(0.0, RealFunctions::sqrt(0.09)) == 0.3;
+		}
+		calc def MixedIntSqrtDec {
+			in n : Integer;
+			in k : Real;
+			return : Boolean = NumericalFunctions::max(n, RealFunctions::sqrt(k)) == 0.1;
+		}
 	}`)
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1373,7 +1397,7 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"NumMax", []string{"9007199254740993", "1.0"}}, true},
 				{compiledCase{"NumMin", []string{"-9007199254740993", "1.0"}}, true},
 				{compiledCase{"NumAbs", []string{"-0.5"}}, false},
-				{compiledCase{"NumAbs", []string{"-0.50000000000000001"}}, true},
+				{compiledCase{"NumAbs", []string{"-0.50000000000000001"}}, false},
 				{compiledCase{"NestedRealAbsLit", nil}, false},
 				{compiledCase{"NestedRealAbsInt", []string{"9007199254740993"}}, false},
 				{compiledCase{"MixedMaxChainedSum", nil}, false},
@@ -1381,6 +1405,12 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"MixedMaxChainedParamSum", []string{"9007199254740994"}}, true},
 				{compiledCase{"BigLitMax", []string{"5"}}, false},
 				{compiledCase{"BigLitMax", []string{"0.5"}}, true},
+				{compiledCase{"BigLitCondMax", []string{"true", "5", "0.5"}}, false},
+				{compiledCase{"BigLitCondMax", []string{"false", "5", "0.5"}}, true},
+				{compiledCase{"NumMaxDec", []string{"0.3", "0.1"}}, false},
+				{compiledCase{"NumMinDec", []string{"0.3", "0.5"}}, false},
+				{compiledCase{"MixedZeroSqrtDec", nil}, false},
+				{compiledCase{"MixedIntSqrtDec", []string{"0", "0.01"}}, false},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)

@@ -377,13 +377,21 @@ func (fc *funcCompiler) exactCompare(b Binary) (Expr, string) {
 			return restep(k+m, fc.intAgainst(flipped(b.Op), i, 0, c)), ""
 		}
 	}
-	if c, ok := constRat(b.R); ok && l == binary64 {
+	if c, ok := constRat(b.R); ok && l != exactRational {
 		k, _ := leading(b.R)
-		return fc.againstRational(b.Op, b.L, k, c), ""
+		lhs := b.L
+		if l != binary64 {
+			lhs = exactWiden(lhs)
+		}
+		return fc.againstRational(b.Op, lhs, k, c), ""
 	}
-	if c, ok := constRat(b.L); ok && r == binary64 {
+	if c, ok := constRat(b.L); ok && r != exactRational {
 		m, _ := leading(b.L)
-		return restep(m, fc.againstRational(flipped(b.Op), b.R, 0, c)), ""
+		rhs := b.R
+		if r != binary64 {
+			rhs = exactWiden(rhs)
+		}
+		return restep(m, fc.againstRational(flipped(b.Op), rhs, 0, c)), ""
 	}
 	return nil, fmt.Sprintf("'%s' of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", b.Op)
 }

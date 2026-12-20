@@ -344,6 +344,13 @@ func (n sysmlNum) toReal() float64 {
 	return sysmlToReal(n.i)
 }
 
+func (n sysmlNum) toRealExact() float64 {
+	if n.real {
+		return n.r
+	}
+	return sysmlToRealExact(n.i)
+}
+
 func sysmlBound(r float64, s string) sysmlNum {
 	n := sysmlNR(r)
 	if r != 0 {
@@ -1124,6 +1131,9 @@ func (e *goEmitter) expr(x Expr) string {
 			return "sysmlWiden(" + e.expr(x.X) + ")"
 		}
 		if x.X.Type() == TypeNum {
+			if x.Exact {
+				return e.expr(x.X) + ".toRealExact()"
+			}
 			return e.expr(x.X) + ".toReal()"
 		}
 		if x.Exact {
