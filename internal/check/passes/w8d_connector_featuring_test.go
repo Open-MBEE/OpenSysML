@@ -49,6 +49,27 @@ func TestW8DConnectorEndMustBeAFeature(t *testing.T) {
 	w8dWantLines(t, src, "connector-end-referent", 6, 6, 8)
 }
 
+// A succession is a connector too: one a package or a part declares between
+// definitions names no feature, as the reference reports.
+func TestW8DSuccessionEndMustBeAFeature(t *testing.T) {
+	const src = `package P {
+		action def IsStreaming;
+		action def TriggerRecord;
+		action isStreaming : IsStreaming;
+		action triggerRecord : TriggerRecord;
+		first IsStreaming then TriggerRecord;
+		first isStreaming then triggerRecord;
+		succession first isStreaming then TriggerRecord;
+		part def Camera {
+			action a : IsStreaming;
+			action b : TriggerRecord;
+			first a then b;
+			succession named first IsStreaming then b;
+		}
+	}`
+	w8dWantLines(t, src, "connector-end-referent", 6, 6, 8, 13)
+}
+
 func TestW8DBindingEndMustBeAccessible(t *testing.T) {
 	const src = `package P {
 		port def P0 {

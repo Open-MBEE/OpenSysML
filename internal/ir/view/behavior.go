@@ -746,9 +746,10 @@ func (r *Renderer) renderActions(view *symbols.Symbol, exposed []*symbols.Symbol
 		}
 	}
 	r.rootSuccessionEdges(view, roots, out)
+	sequenced := r.namespaceSuccessionEdges(view, exposed, roots, out)
 	used := r.exposedRelationships(view, exposed, ids, drawn, out)
 	for _, elem := range others {
-		if !used[elem] {
+		if !used[elem] && !sequenced[elem] {
 			out.Notices = append(out.Notices, notShown(r, elem, "action", "action"))
 		}
 	}
@@ -788,6 +789,96 @@ func (r *Renderer) rootSuccessionEdges(view *symbols.Symbol, roots map[*symbols.
 			}
 		}
 	}
+}
+
+// namespaceSuccessionEdges draws, as rootSuccessionEdges does, the successions a package, part
+// or other non-action namespace declares between root action usages; it returns those drawn.
+func (r *Renderer) namespaceSuccessionEdges(view *symbols.Symbol, exposed []*symbols.Symbol, roots map[*symbols.Symbol]*Node,
+	out *Rendering) map[*symbols.Symbol]bool {
+	drawn := map[*symbols.Symbol]bool{}
+	visited := map[*symbols.Scope]bool{}
+	for _, elem := range exposed {
+		if roots[elem] == nil || !drawnActionUsage(elem.Kind) {
+			continue
+		}
+		for scope := elem.OwnerScope; scope != nil && !visited[scope]; scope = scope.Parent() {
+			visited[scope] = true
+			if owner := scope.Owner(); owner != nil && actionOwnerKind(owner.Kind) {
+				continue
+			}
+			scope.ForEachMember(func(succession *symbols.Symbol) bool {
+				if succession.Kind == symbols.SymbolSuccessionUsage && !drawn[succession] {
+					drawn[succession] = r.namespaceSuccessionEdge(view, succession, roots, out)
+				}
+				return true
+			})
+		}
+	}
+	return drawn
+}
+
+// namespaceSuccessionEdge draws one succession declared outside any action
+// between the roots its two ends name, and reports whether both are drawn.
+func (r *Renderer) namespaceSuccessionEdge(view, succession *symbols.Symbol, roots map[*symbols.Symbol]*Node, out *Rendering) bool {
+	scope := succession.OwnerScope
+	edge, ok, err := lower.DeclaredSuccession(succession.Decl, scope, r.resolver)
+	if err != nil || !ok {
+		return false
+	}
+	ends := r.model.DeclaredSuccessions(scope, scope.Owner(), []ast.Node{succession.Decl})
+	if len(ends) != 1 {
+		return false
+	}
+	// An end reached through a feature chain (`first b.g then b.m`) orders b's actions, not the roots drawn.
+	if chainedSuccessionEnd(succession.Decl) {
+		return false
+	}
+	source, target := ends[0].Source.Symbol, ends[0].Target.Symbol
+	if source == nil || target == nil || !drawnActionUsage(source.Kind) || !drawnActionUsage(target.Kind) {
+		return false
+	}
+	from, to := roots[source], roots[target]
+	if from == nil || to == nil || from == to {
+		return false
+	}
+	decl, doc := edge.Declared(), succession.DocName
+	out.Edges = append(out.Edges, Edge{From: from.ID, To: to.ID, Kind: EdgeSuccession, ElementID: r.declarationID(decl),
+		Label:  r.successionLabel(edge, doc, doc, r.model.NameSynthesized(succession)),
+		Origin: nodeOrigin(doc, decl), Route: r.declaredRouteOf(view, succession, decl, out),
+		Style: r.declaredEdgeDress(view, succession, decl, from.ID, to.ID, out)})
+	return true
+}
+
+// chainedSuccessionEnd reports whether an end of the succession decl is written as a feature chain.
+func chainedSuccessionEnd(decl ast.Node) bool {
+	switch n := decl.(type) {
+	case *ast.Usage:
+		for _, end := range n.ConnectorEnds {
+			switch target := end.AttachedTarget().(type) {
+			case *ast.FeatureChainExpr:
+				return true
+			case *ast.QualifiedName:
+				if ast.QualifiedNameHasChain(target) {
+					return true
+				}
+			}
+		}
+	case *ast.InitialNode:
+		return chainedName(n.First) || chainedName(n.Successor)
+	case *ast.SuccessionEdge:
+		return chainedName(n.Source) || chainedName(n.Target)
+	}
+	return false
+}
+
+func chainedName(name *ast.QualifiedName) bool {
+	return name != nil && ast.QualifiedNameHasChain(name)
+}
+
+// drawnActionUsage reports whether the kind is a usage an action rendering
+// draws: an action usage, or a calculation usage, which is one (SysML v2 §7.19.2).
+func drawnActionUsage(kind symbols.SymbolKind) bool {
+	return kind == symbols.SymbolCalcUsage || kind.IsActionUsage()
 }
 
 // actionOwnerKind reports whether an element of the kind owns the successions of the actions
