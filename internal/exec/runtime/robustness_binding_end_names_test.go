@@ -14,6 +14,38 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("name_resolving_to_nothing_is_refused", testBindingEndUnresolvedName)
 	t.Run("required_pin_given_none_is_refused", testBindingEndRequiredPinGivenNone)
 	t.Run("output_bound_to_an_object_feature_needs_a_performer", testBindingEndOutputNeedsPerformer)
+	t.Run("imported_enum_literal_masks_object_feature", testBindingEndImportedEnumLiteral)
+}
+
+func testBindingEndImportedEnumLiteral(t *testing.T) {
+	src := `
+	package Labels {
+		enum def Tank { level; }
+	}
+	package Demo {
+		private import ScalarValues::*;
+		part def Tank {
+			attribute level : Integer default 0;
+			action run {
+				private import Labels::Tank;
+				first start;
+				then action fill {
+					inout result : Tank = Tank::level;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	outputs, err := ctx.ExecuteAction(oneSymbol(t, idx, "Demo::Tank::run"))
+	if err != nil {
+		t.Fatalf("detached run: %v", err)
+	}
+	output := outputs["fill.result"]
+	want := oneSymbol(t, idx, "Labels::Tank::level")
+	if seq := output.Sequence(); seq == nil || seq.Size() != 1 || seq.Elements()[0].EnumerationLiteral() != want {
+		t.Errorf("fill.result = %s, want the imported Tank::level literal", FormatValue(output))
+	}
 }
 
 func testBindingEndOutputNeedsPerformer(t *testing.T) {

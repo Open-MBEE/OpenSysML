@@ -1827,7 +1827,7 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 			if chain, feature, ok := assignTarget(other); ok {
 				binding.OtherChain, binding.OtherFeature = chain, feature
 			}
-			binding.OtherParameter = ownParameter(scope, graph.Scope, other)
+			binding.OtherParameter = ownParameter(graph.Scope, binding)
 		}
 		out = append(out, withBindingExprs(binding, graph.Exprs))
 	}
@@ -2205,10 +2205,12 @@ func lowerValueBindings(graph *flowDraft) {
 					continue
 				}
 				binding.OtherNode, binding.OtherPath, binding.OtherPin = other, path, otherPin
-			} else {
-				binding.OtherParameter = ownParameter(feature.Scope, graph.Scope, binding.Other)
 			}
-			graph.ValueBindings = append(graph.ValueBindings, withBindingExprs(binding, graph.Exprs))
+			binding = withBindingExprs(binding, graph.Exprs)
+			if binding.OtherNode == nil {
+				binding.OtherParameter = ownParameter(graph.Scope, binding)
+			}
+			graph.ValueBindings = append(graph.ValueBindings, binding)
 		}
 	}
 }
@@ -2221,20 +2223,23 @@ func lowerValueBindings(graph *flowDraft) {
 // declares or inherits — a node's own parameter sharing the frame's name — is
 // that scope's, not the frame's. An end in a general's body (an inherited
 // node's pin) names the frame's parameters as the frame's own body does.
-func ownParameter(scope, frame *symbols.Scope, end ast.Node) string {
-	segments := endSegments(end)
+func ownParameter(frame *symbols.Scope, binding PinBinding) string {
+	segments := endSegments(binding.Other)
 	if frame == nil || len(segments) == 0 {
 		return ""
 	}
 	name := segments[len(segments)-1]
 	if len(segments) > 1 {
-		_, owner, sym, ok := qualifiedEndFeature(end, scope)
-		if !ok || !isParameter(sym.Decl) || !declaresFrame(frame, owner.Decl) {
+		owner, sym := binding.OtherOwner, binding.OtherFeatureSym
+		if !binding.FromValue {
+			_, owner, sym, _ = qualifiedEndFeature(binding.Other, binding.Scope)
+		}
+		if owner == nil || sym == nil || !isParameter(sym.Decl) || !declaresFrame(frame, owner.Decl) {
 			return ""
 		}
 		return name
 	}
-	for s := scope; s != nil; s = s.Parent() {
+	for s := binding.Scope; s != nil; s = s.Parent() {
 		if declaresFrame(frame, s.Node()) {
 			break
 		}
@@ -2319,10 +2324,6 @@ func valueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) (PinB
 	binding := PinBinding{Node: node, Pin: name, Other: pin.Value, Scope: scope, Decl: pin, FromValue: true}
 	if chain, feature, ok := assignTarget(pin.Value); ok {
 		binding.OtherChain, binding.OtherFeature = chain, feature
-		return binding, true
-	}
-	if feature, owner, sym, ok := qualifiedEndFeature(pin.Value, scope); ok {
-		binding.OtherFeature, binding.OtherOwner, binding.OtherFeatureSym = feature, owner, sym
 	}
 	return binding, true
 }
