@@ -620,14 +620,16 @@ func (fc *funcCompiler) kindSplit(b Binary, exact func(Binary) (Expr, string)) E
 	if left {
 		num, other = other, num
 	}
-	// Compare the number and literal before projecting either to binary64.
-	if _, ok := constRat(other); ok && other.Type() == TypeReal && b.T == TypeBool {
-		if left {
-			b.L = ToNum{X: other}
-		} else {
-			b.R = ToNum{X: other}
+	// Compare the number and exact expression before projecting either to binary64.
+	if other.Type() == TypeReal && b.T == TypeBool && fc.canBoundNum(other) {
+		if _, ok := constRat(other); ok || fc.exactness(other) == exactRational {
+			if left {
+				b.L = toBoundNum(other)
+			} else {
+				b.R = toBoundNum(other)
+			}
+			return b
 		}
-		return b
 	}
 	var m int64
 	var lets []Let
@@ -662,6 +664,29 @@ func kindOperand(x Expr, ints bool) Expr {
 		return ToReal{X: AsInt{X: x}}
 	}
 	return asReal(x)
+}
+
+// canBoundNum is whether toBoundNum preserves the exact value of a scalar Real
+// expression (a constant, an integer quotient, a binary64/exact-double value,
+// or a conditional/let/steps tree whose leaves are all such).
+func (fc *funcCompiler) canBoundNum(x Expr) bool {
+	switch w := x.(type) {
+	case Steps:
+		return fc.canBoundNum(w.X)
+	case Let:
+		return fc.canBoundNum(w.In)
+	case Cond:
+		return fc.canBoundNum(w.Then) && fc.canBoundNum(w.Else)
+	case Refusal:
+		return true
+	}
+	if _, ok := constRat(x); ok {
+		return true
+	}
+	if _, ok := intQuotient(x); ok {
+		return true
+	}
+	return fc.exactness(x) != exactRational
 }
 
 // meetsExact is whether a number operand of l and r meets one the interpreter holds exactly.

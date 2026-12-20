@@ -1229,6 +1229,16 @@ func TestCompiledConditionalBoundReal(t *testing.T) {
 			attribute x : Real = if flag ? n / 3 else 0.2;
 			return : Boolean = x == 1 / 3;
 		}
+		calc def CmpCond {
+			in flag : Boolean;
+			attribute x : Real = 0.1;
+			return : Boolean = x == (if flag ? 0.1 else 0.2);
+		}
+		calc def CmpCondLeft {
+			in flag : Boolean;
+			attribute x : Real = 0.1;
+			return : Boolean = (if flag ? 0.1 else 0.2) == x;
+		}
 	}`)
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1242,6 +1252,10 @@ func TestCompiledConditionalBoundReal(t *testing.T) {
 				{"BindLit", []string{"false"}},
 				{"BindQuot", []string{"true", "1"}},
 				{"BindQuot", []string{"false", "1"}},
+				{"CmpCond", []string{"true"}},
+				{"CmpCond", []string{"false"}},
+				{"CmpCondLeft", []string{"true"}},
+				{"CmpCondLeft", []string{"false"}},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.calc, target)
 				want, wantErr := interpreted(t, s, tc)
