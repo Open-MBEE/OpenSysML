@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -1823,7 +1824,7 @@ func (ctx *Context) needsPerformerFor(scope *symbols.Scope, name string) error {
 		return nil
 	}
 	sym, ok := ctx.lookupName(scope, name)
-	if !ok || !ctx.isBindingObjectFeature(sym) {
+	if !ok || sym == nil || !semantics.IsShapeFeature(sym) {
 		return nil
 	}
 	owner := ctx.findOwnerType(sym)

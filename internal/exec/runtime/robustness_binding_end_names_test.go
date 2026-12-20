@@ -18,6 +18,7 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("output_bound_to_an_object_feature_needs_a_performer", testBindingEndOutputNeedsPerformer)
 	t.Run("imported_enum_literal_masks_object_feature", testBindingEndImportedEnumLiteral)
 	t.Run("literal_initializers_need_no_performer", testBindingEndLiteralInitializers)
+	t.Run("unbound_performed_output_does_not_mask_imported_variant", testBindingEndPerformedOutputVariant)
 	t.Run("aliased_package_value_needs_no_performer", testBindingEndAliasedPackageValue)
 	t.Run("reference_subset_feature_needs_a_performer", testBindingEndReferenceSubset)
 	t.Run("port_features_need_a_performer", testBindingEndPort)
@@ -276,6 +277,41 @@ func testBindingEndLiteralInitializers(t *testing.T) {
 				t.Errorf("%s = %s, want %s", tc.pin, FormatValue(output), tc.want)
 			}
 		})
+	}
+}
+
+func testBindingEndPerformedOutputVariant(t *testing.T) {
+	src := `
+	package Demo {
+		part def Vehicle;
+		variation part def Choice :> Vehicle { variant car; variant truck; }
+		action def Measure {
+			out car : Vehicle;
+			assign car := Choice::truck;
+		}
+		action run {
+			private import Choice::car;
+			first start;
+			then action step {
+				out later : Vehicle;
+				perform action measure : Measure;
+				assign later := car;
+			}
+			then done;
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	outputs, err := ctx.ExecuteAction(oneSymbol(t, idx, "Demo::run"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := outputs["step.later"]
+	want := oneSymbol(t, idx, "Demo::Choice::car")
+	if seq := output.Sequence(); seq == nil || seq.Size() != 1 || seq.Elements()[0].Variant() != want {
+		t.Errorf("step.later = %s, want Demo::Choice::car", FormatValue(output))
+	}
+	if value, ok := outputs["step.car"]; ok {
+		t.Errorf("unbound output step.car was forwarded as %s", FormatValue(value))
 	}
 }
 

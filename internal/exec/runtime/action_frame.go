@@ -1939,7 +1939,7 @@ func (e *performances) writeNamedEnd(end boundEnd, value Value) error {
 	if err != nil {
 		return err
 	}
-	if !written && end.FromValue {
+	if !written && end.FromValue && e.self != nil {
 		written, err = assignPerformerFeature(e.ctx, e.self, end.Scope, name, name, value)
 		if err != nil {
 			return err
