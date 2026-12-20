@@ -869,7 +869,7 @@ jobs:
             GOMEMLIMIT: 6GiB
 
   # tests/corpus's two sweeps alone, a node each: -parallel models in hand at once, a whole corpus directory as one model among them.
-  # Under -race on four CPUs four peaked at 7.6 GiB; three with GOGC=50 peak at 5.4 GiB in 29 minutes, inside large's 8 GB.
+  # Under -race on four CPUs four peaked at 7.6 GiB; three with GOGC=50 peak at 6.0 GiB on the committed models and 7.4 GiB on the corpora, inside large's 8 GB.
   go-race-sweep:
     executor: go-executor
     resource_class: large
