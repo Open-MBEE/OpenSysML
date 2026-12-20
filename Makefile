@@ -527,12 +527,13 @@ test-quick: $(if $(SKIP_STDLIB_SNAPSHOT),,stdlib-snapshot) ## Run the race-free 
 
 test-queue: $(if $(SKIP_STDLIB_SNAPSHOT),,stdlib-snapshot) ## Run the merge queue's tier over one or more race shards, in turn (SHARDS="export-corpus" | "rest grpc" | ...)
 	@echo "Running the queue tier, shards $(SHARDS)..."
-	@# The merge queue runs this: test-shard with -race on every shard but the examples/ sweeps
-	@# (scripts/race-shard.sh --sweeps), which run without -race over the construct-cover subset.
+	@# The queue runs examples/ sweeps race-free over the construct-cover subset.
+	@# Its static gate runs the structure differential race-free over the whole corpus.
 	@test -n "$(SHARDS)" || { echo "Error: set SHARDS to one or more of runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli"; exit 1; }
 	sweeps=" $$(scripts/race-shard.sh --sweeps | tr '\n' ' ')" && for shard in $(SHARDS); do \
-		case "$$sweeps" in \
-			*" $$shard "*) OPENSYSML_CORPUS_SUBSET=construct-cover $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_RACE= TEST_SHARD_COMPILE_ONLY=$(TEST_SHARD_COMPILE_ONLY) ;; \
+		case "$$shard:$$sweeps" in \
+			translate-structure:*) $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_RACE= TEST_SHARD_COMPILE_ONLY=$(TEST_SHARD_COMPILE_ONLY) ;; \
+			*:*" $$shard "*) OPENSYSML_CORPUS_SUBSET=construct-cover $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_RACE= TEST_SHARD_COMPILE_ONLY=$(TEST_SHARD_COMPILE_ONLY) ;; \
 			*) $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_COMPILE_ONLY=$(TEST_SHARD_COMPILE_ONLY) ;; \
 		esac || exit 1; \
 	done

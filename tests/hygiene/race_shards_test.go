@@ -317,6 +317,13 @@ func TestStructurePatternPartitionsTheTranslateTests(t *testing.T) {
 	}
 }
 
+func TestQueueStructureShardRunsRaceFreeOverTheWholeCorpus(t *testing.T) {
+	makefile := readRepoFile(t, "Makefile")
+	if !strings.Contains(makefile, "translate-structure:*) $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_RACE= ") {
+		t.Error("make test-queue must run translate-structure without -race or a corpus subset")
+	}
+}
+
 // TestGRPCLibrarySweepRunsOnItsOwnNode: CircleCI splits internal/frontend/grpc by -run and -skip over one pattern, which must name
 // one test of the package (a renamed sweep would run beside the rest again), and runs the sweep as a node of its own, not after the rest.
 func TestGRPCLibrarySweepRunsOnItsOwnNode(t *testing.T) {
