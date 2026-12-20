@@ -217,3 +217,30 @@ func TestReplayBoundReal(t *testing.T) {
 		t.Error("accepted another witness in the same binary64 bucket")
 	}
 }
+
+// A Real defined by an exact expression retains its fraction during replay,
+// while one defined by binary64 arithmetic must still survive rounding.
+func TestReplayDerivedReal(t *testing.T) {
+	ctx, idx := fixture(t, "derived-real.sysml", `package test {
+		private import ScalarValues::*;
+		part def P {
+			attribute a : Integer;
+			attribute x : Real = a / 3;
+			assert constraint exact { a == 1 and x == 1 / 3 }
+		}
+	}`)
+	pins := declaredPins(t, ctx, idx, "test::P")
+	sym := symbolNamed(t, idx, "test::P::exact")
+	q, err := ConstraintWith(ctx, sym, sym.OwnerScope, pins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	values := map[string]ModelValue{
+		"test::P::a": {Kind: SortInt, Number: big.NewRat(1, 1)},
+		"test::P::x": {Kind: SortReal, Number: big.NewRat(1, 3)},
+	}
+	if ok, why := q.Confirm(values); !ok {
+		t.Fatalf("derived exact Real witness rejected: %s", why)
+	}
+	solved(t, requireSolver(t), q, StatusSat)
+}

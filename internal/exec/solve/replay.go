@@ -127,6 +127,23 @@ func (q *Query) Confirm(values map[string]ModelValue) (bool, string) {
 			env[v.Name] = val
 		}
 	}
+	for _, a := range q.Assertions {
+		if a.From.Role != RoleDerived {
+			continue
+		}
+		eq := a.Term
+		if eq.Op == OpImplies && len(eq.Args) == 2 {
+			eq = eq.Args[1]
+		}
+		if eq.Op == OpEq && len(eq.Args) == 2 && eq.Args[0].Op == OpVar && !eq.Args[1].Binary64() {
+			v := eq.Args[0].Var
+			if v.Binary64 && v.Dimension == "" {
+				val := env[v.Name]
+				val.i = semantics.RatValue(values[v.Name].Number)
+				env[v.Name] = val
+			}
+		}
+	}
 	for _, assertion := range q.Assertions {
 		val, err := replayTerm(assertion.Term, env)
 		if err != nil {
