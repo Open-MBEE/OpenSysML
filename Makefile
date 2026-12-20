@@ -450,9 +450,8 @@ test: stdlib-snapshot ## Run Go tests with race detection and coverage
 	go test -v -race -pgo=off -timeout 45m -coverprofile=coverage.txt -covermode=atomic ./...
 	go test -C $(TOOLS_DIR) -v -race -pgo=off -timeout 45m ./...
 
-# Run race-free by their own gate steps in the PR workflow's static-and-integrity job; the two element-form
-# differentials are there as each takes 24-26 minutes under -race, more than the rest shard's hour holds.
-RACE_SHARD_SKIP := ^(TestTrainingExamplesSemanticErrors|TestSymbolStructureMatchesGraphStructure|TestCorpusGatesCacheStateIndependent|TestPilotCorporaDiagnostics|TestPilotLibraryXMI|TestPSSMSuiteMigration|TestDifferentialRandomizedAssignments|TestDifferentialConformanceCorpus|TestDifferentialStandardLibrary|TestDifferentialTrainingCorpus|TestPortability|TestPortabilityGateIsRequired)$$
+# Run race-free by their own gate steps in the PR workflow's static-and-integrity job.
+RACE_SHARD_SKIP := ^(TestTrainingExamplesSemanticErrors|TestCorpusGatesCacheStateIndependent|TestPilotCorporaDiagnostics|TestPilotLibraryXMI|TestPSSMSuiteMigration|TestDifferentialRandomizedAssignments|TestDifferentialConformanceCorpus|TestDifferentialStandardLibrary|TestDifferentialTrainingCorpus|TestPortability|TestPortabilityGateIsRequired)$$
 # The runtime-corpus shard runs the four suites that walk the conformance corpus; the exploration
 # suite is as long as those four together, so runtime-exploration runs it as a shard of its own.
 RACE_RUNTIME_EXPLORATION := ^TestExploreWithIsExploreOverTheConformanceCorpus$$
@@ -490,7 +489,7 @@ SHARD_SELECT_export-examples = -run '$(RACE_EXPORT_EXAMPLES)' -skip '$(RACE_SHAR
 SHARD_SELECT_export = -skip '$(RACE_SHARD_SKIP)|$(RACE_EXPORT_CORPUS)|$(RACE_EXPORT_LIBRARY)|$(RACE_EXPORT_EXAMPLES)'
 SHARD_SELECT_graph-corpora = -run '$(RACE_GRAPH_CORPORA)' -skip '$(RACE_SHARD_SKIP)'
 SHARD_SELECT_graph = -skip '$(RACE_SHARD_SKIP)|$(RACE_GRAPH_CORPORA)'
-SHARD_SELECT_translate-structure = -run '$(RACE_TRANSLATE_STRUCTURE)' -skip '$(RACE_SHARD_SKIP)'
+SHARD_SELECT_translate-structure = -run '$(RACE_TRANSLATE_STRUCTURE)'
 SHARD_SELECT_translate = -skip '$(RACE_SHARD_SKIP)|$(RACE_TRANSLATE_STRUCTURE)'
 SHARD_SELECT = $(or $(SHARD_SELECT_$(SHARD)),-skip '$(RACE_SHARD_SKIP)')
 # -race for the race suite (test-shard); test-quick runs the same shards with it empty.
