@@ -310,11 +310,11 @@ func (h *calcStmtHost) assignForeign(ec *EvalContext, s lower.Assign, value Valu
 // then holds, so it answers to that parameter's declaration.
 // statementFootprint keeps no footprint: a calc's body writes its own parameters,
 // which the expression reading its result stands on where it is read.
-func (h *calcStmtHost) statementFootprint([]lower.Statement, int) lower.Footprint {
+func (h *calcStmtHost) statementFootprint(flowNode, []lower.Statement, int) lower.Footprint {
 	return lower.Footprint{}
 }
 
-func (h *calcStmtHost) statementOrder(stmts []lower.Statement) *lower.StatementOrder {
+func (h *calcStmtHost) statementOrder(_ flowNode, stmts []lower.Statement) *lower.StatementOrder {
 	if h.shape.IsCase() || h.shape.FlowBody || len(stmts) < 2 {
 		return nil
 	}
