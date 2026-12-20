@@ -1267,3 +1267,56 @@ func TestCompiledConditionalBoundReal(t *testing.T) {
 		})
 	}
 }
+
+func TestCompiledUniqueExactNumbers(t *testing.T) {
+	s := repl.NewSession()
+	s.Submit(`package Compiled {
+		private import ScalarValues::*;
+		calc def DistinctBound {
+			attribute a : Real = 0.99999999999999999;
+			attribute b : Integer = 1;
+			attribute xs : Real[0..*] = (a, b);
+			return : Integer = SequenceFunctions::size(xs);
+		}
+		calc def DistinctDecimals {
+			attribute a : Real = 0.1;
+			attribute b : Real = 0.10000000000000001;
+			attribute xs : Real[0..*] = (a, b);
+			return : Integer = SequenceFunctions::size(xs);
+		}
+		calc def DuplicateLargeInt {
+			in n : Integer;
+			attribute q : Real = n / 1;
+			attribute xs : Real[0..*] = (n, q);
+			return : Integer = SequenceFunctions::size(xs);
+		}
+	}`)
+	for _, target := range codegen.Targets() {
+		t.Run(string(target), func(t *testing.T) {
+			if target == codegen.TargetC {
+				if _, err := exec.LookPath("cc"); err != nil {
+					t.Skip("no C compiler on PATH")
+				}
+			}
+			for _, tc := range []struct {
+				c   compiledCase
+				dup bool
+			}{
+				{compiledCase{"DistinctBound", nil}, false},
+				{compiledCase{"DistinctDecimals", nil}, false},
+				{compiledCase{"DuplicateLargeInt", []string{"9007199254740993"}}, true},
+			} {
+				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
+				want, wantErr := interpreted(t, s, tc.c)
+				got, gotErr := compiledRun(t, exe, tc.c)
+				if tc.dup {
+					if wantErr == "" || !strings.Contains(gotErr, "uniqueness violation") {
+						t.Errorf("%v: got (%q, %q), want uniqueness violation (interpreter %q, %q)", tc.c, got, gotErr, want, wantErr)
+					}
+				} else if wantErr != "" || gotErr != "" || got != want {
+					t.Errorf("%v: got (%q, %q), want (%q, %q)", tc.c, got, gotErr, want, wantErr)
+				}
+			}
+		})
+	}
+}

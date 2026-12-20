@@ -274,6 +274,31 @@ static sysml_integer sysml_mod(sysml_integer a, sysml_integer b) {
 	return sysml_wrap(x.neg, r, rn, false);
 }
 
+/* Sets *out to a / b and returns true when b divides a evenly. */
+static sysml_bool sysml_exact_quot(sysml_integer a, sysml_integer b, sysml_integer *out) {
+	if (!a.big && !b.big) {
+		if (b.small == -1) {
+			if (a.small == INT64_MIN) { *out = sysml_neg(a); return true; }
+			*out = (sysml_integer){-a.small, NULL};
+			return true;
+		}
+		if (a.small % b.small != 0) return false;
+		*out = (sysml_integer){a.small / b.small, NULL};
+		return true;
+	}
+	sysml_mag x, y;
+	sysml_view(a, &x);
+	sysml_view(b, &y);
+	if (x.n == 0) { *out = SYSML_I(0); return true; }
+	if (sysml_mag_cmp(x.d, x.n, y.d, y.n) < 0) return false;
+	uint32_t *q = sysml_limbs((int64_t)x.n - y.n + 1), *r = sysml_limbs(y.n);
+	int32_t qn, rn;
+	sysml_mag_divmod(q, &qn, r, &rn, x.d, x.n, y.d, y.n);
+	if (rn != 0) return false;
+	*out = sysml_wrap(x.neg != y.neg, q, qn, false);
+	return true;
+}
+
 static inline int sysml_icmp(sysml_integer a, sysml_integer b) {
 	if (__builtin_expect(!a.big && !b.big, 1)) return (a.small > b.small) - (a.small < b.small);
 	sysml_mag x, y;

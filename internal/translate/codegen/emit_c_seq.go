@@ -488,6 +488,13 @@ static sysml_num sysml_nfold(sysml_seq_num s, bool product, const char *op) {
 /* The hash key of a number: a whole one hashes as the Integer it equals. */
 static inline uint64_t sysml_num_key(sysml_num n) {
 	if (!n.real) return sysml_int_key(n.i);
+	if (sysml_isign(n.den)) {
+		sysml_mark mark = sysml_arena_mark();
+		sysml_integer q;
+		uint64_t k = sysml_exact_quot(n.i, n.den, &q) ? sysml_int_key(q) : sysml_real_key(n.r);
+		sysml_arena_release(mark);
+		return k;
+	}
 	if (n.r == trunc(n.r)) return sysml_int_key(sysml_int_of_real(n.r));
 	return sysml_real_key(n.r);
 }
