@@ -737,15 +737,45 @@ func assertionText(usage *ast.Usage, sym *symbols.Symbol) string {
 func (ctx *Context) satisfactionVerdicts(obj *validatedObject, assertions []*SatisfyAssertion) []ObjectVerdict {
 	var verdicts []ObjectVerdict
 	for _, a := range assertions {
-		if !ctx.subjectOf(a, obj) {
+		var result CheckResult
+		var err error
+		if feature, ok := ctx.holdsSatisfier(a, obj); ok {
+			result, err = ctx.checkSatisfactionOfHeld(a, obj.inst, feature)
+		} else if ctx.subjectOf(a, obj) {
+			result, err = ctx.CheckSatisfactionOn(a, obj.inst)
+		} else {
 			continue
 		}
-		result, err := ctx.CheckSatisfactionOn(a, obj.inst)
 		v := ctx.objectVerdict(AssertionSatisfaction, a.Symbol, a.Text(), obj, result, err)
 		v.Requirement = a.AssertedRequirement()
 		verdicts = append(verdicts, v)
 	}
 	return verdicts
+}
+
+// holdsSatisfier reports the feature of obj whose data values an assertion's `by` names:
+// an attribute of obj's type, or the last feature of a chain reaching obj from its root.
+func (ctx *Context) holdsSatisfier(a *SatisfyAssertion, obj *validatedObject) (string, bool) {
+	if a.Subject == nil || !ctx.holdsDataValues(a.Subject) {
+		return "", false
+	}
+	feature := a.Subject.Name
+	if a.SubjectChain == nil {
+		owner := declaringType(a.Subject)
+		if owner == nil || !ctx.typedBy(obj.inst, owner) {
+			return "", false
+		}
+	} else {
+		n := len(a.SubjectPath)
+		if a.SubjectRoot == nil || n == 0 || !ctx.reachedBy(obj, a.SubjectPath[:n-1], a.SubjectRoot) {
+			return "", false
+		}
+	}
+	// A read that fails is the check's to report, on the holder.
+	if fv, err := obj.inst.GetFeatureValue(ctx, feature); err == nil && holdsAnyObject(fv.HeldValue()) {
+		return "", false
+	}
+	return feature, true
 }
 
 // subjectOf reports whether obj is what an assertion's `by` names — an object of that

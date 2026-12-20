@@ -1019,10 +1019,11 @@ func ObjectReader(ctx *runtime.Context, self *runtime.Instance) Reader {
 	}
 }
 
-// SatisfactionReader reads a reference with the requirement bindings of a satisfaction.
-func SatisfactionReader(ctx *runtime.Context, a *runtime.SatisfyAssertion, subject *runtime.Instance) Reader {
+// SatisfactionReader reads a reference with the requirement bindings of a satisfaction,
+// its subject bound to the data values `by` denotes when byData says it denotes them.
+func SatisfactionReader(ctx *runtime.Context, a *runtime.SatisfyAssertion, subject *runtime.Instance, byData bool) Reader {
 	return func(scope *symbols.Scope, ref *lower.ExprEntry) (runtime.Value, error) {
-		return ctx.ReadEntryInSatisfaction(a, subject, scope, ref)
+		return ctx.ReadEntryInSatisfaction(a, subject, byData, scope, ref)
 	}
 }
 
@@ -1033,6 +1034,26 @@ func SatisfactionReader(ctx *runtime.Context, a *runtime.SatisfyAssertion, subje
 // ErrFeatureValueMaterialization), or any other failure — is an Unfixed naming
 // the variable, for UnfixedRead to guard or refuse as it does a direct read.
 func ChainPins(ctx *runtime.Context, q *Query, read Reader, self *runtime.Instance) ([]Pin, []Unfixed) {
+	return readPins(ctx, q, read, self, func(v *Var) bool { return len(v.Steps) >= 2 })
+}
+
+// SatisfierPins reads, on ChainPins' terms, each unpinned variable standing for the subject
+// of a, whose `by` denotes data values: the subject is those values (SysML v2 §8.4.17.3).
+func SatisfierPins(ctx *runtime.Context, q *Query, a *runtime.SatisfyAssertion, read Reader) ([]Pin, []Unfixed) {
+	subjects := append(ctx.SubjectMembersOf(a.Symbol), ctx.SubjectMembersOf(a.Requirement)...)
+	model := ctx.Semantics()
+	return readPins(ctx, q, read, nil, func(v *Var) bool {
+		if len(v.Steps) >= 2 {
+			return false
+		}
+		// The subject a satisfy usage owns is nameless and redefines the requirement's.
+		features := append([]*symbols.Symbol{v.Symbol}, model.AllRedefinedFeatures(v.Symbol)...)
+		return slices.ContainsFunc(features, func(f *symbols.Symbol) bool { return slices.Contains(subjects, f) })
+	})
+}
+
+// readPins reads through read the value of each unpinned variable of q that wanted chooses.
+func readPins(ctx *runtime.Context, q *Query, read Reader, self *runtime.Instance, wanted func(*Var) bool) ([]Pin, []Unfixed) {
 	pinned := make(map[string]bool, len(q.Pinned))
 	for _, p := range q.Pinned {
 		pinned[p.Var.Name] = true
@@ -1040,7 +1061,7 @@ func ChainPins(ctx *runtime.Context, q *Query, read Reader, self *runtime.Instan
 	var out []Pin
 	var unfixed []Unfixed
 	for _, v := range q.Vars {
-		if len(v.Steps) < 2 || v.Ref == nil || v.Scope == nil || pinned[v.Name] {
+		if !wanted(v) || v.Ref == nil || v.Scope == nil || pinned[v.Name] {
 			continue
 		}
 		value, err := read(v.Scope, v.Ref)

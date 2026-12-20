@@ -719,7 +719,7 @@ func TestSatisfactionChainPinsReadTheSubject(t *testing.T) {
 	if err != nil {
 		t.Fatalf("translate satisfaction: %v", err)
 	}
-	pins, unfixed := ChainPins(ctx, q, SatisfactionReader(ctx, assertion, subject), subject)
+	pins, unfixed := ChainPins(ctx, q, SatisfactionReader(ctx, assertion, subject, false), subject)
 	if len(unfixed) != 0 {
 		t.Fatalf("ChainPins with satisfaction reader: unfixed %+v, want none", unfixed)
 	}

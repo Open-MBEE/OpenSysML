@@ -2876,9 +2876,9 @@ func (s *Session) objectLabelOf(sym *symbols.Symbol) string {
 func (s *Session) satisfyVerdict(ctx *runtime.Context, a *runtime.SatisfyAssertion) Verdict {
 	subject, owner := s.subjectInstance(a)
 	if subject == nil && (a.Subject != nil || a.StatingType() != nil) {
-		// No object of the subject exists yet, so the verdict is about a fresh
-		// one, created here rather than inside the evaluation so it can be named.
-		if inst, serr := ctx.SatisfySubject(a); serr == nil {
+		// No object of the subject exists yet, so the verdict is about a fresh one, named
+		// here; a `by` denoting data values names none, and the check binds them itself.
+		if inst, serr := ctx.SatisfySubject(a); serr == nil && inst != nil {
 			subject, owner = inst, s.keepSubject(a, inst)
 		}
 	}

@@ -172,7 +172,8 @@ exit=2
 The last case shows a requirement that declares a `subject` that nothing binds,
 so the requirement has no object to evaluate against. Declare the intended pairing in the model
 as `assert satisfy healthy by hot;` and check it with `-satisfy`, which creates the subject
-itself. `-requirement` is for a requirement whose conditions stand on their own, or one
+itself. A `by` naming an attribute that holds data (`satisfy maxMass by lidar.massKg;`) binds the
+subject to its values, and the verdict names no object. `-requirement` is for a requirement whose conditions stand on their own, or one
 carried by a part that `-instantiate` created.
 
 Verdicts go to standard output. Undecided checks and everything else, including diagnostics
