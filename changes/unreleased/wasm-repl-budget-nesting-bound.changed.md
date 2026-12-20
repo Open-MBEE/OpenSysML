@@ -1,1 +1,0 @@
-- The WebAssembly gate allows a gzipped browser REPL `sysml.wasm` of 15,750,000 bytes, up from 15,700,000: `develop` had grown to 15,699,207, and the parser's nesting bound takes it to 15,704,725.

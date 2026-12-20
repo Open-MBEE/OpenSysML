@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/bir"
@@ -12,9 +13,11 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/tests/fixtures"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/birschema"
 )
 
 // closedForm is the canonical form of one behavior of a case, or the error it failed to lower with.
@@ -80,10 +83,42 @@ func closedFormsOf(t *testing.T, conformanceDir, caseName string) []closedForm {
 		}
 	}
 	walk(idx.DocumentRoot(path))
-	return forms
+	return append(forms, encodeClosedModel(t, NewContext(model, DefaultMaxSteps), idx.DocumentRoot(path)))
 }
 
-// encodeClosed closes one graph and checks its form decodes to the same form.
+// encodeClosedModel closes the behaviors under root as one model and checks the published
+// schema admits its form and that the form decodes to the same form.
+func encodeClosedModel(t *testing.T, ctx *Context, root *symbols.Scope) closedForm {
+	t.Helper()
+	const name = "the model"
+	closed, elements, err := ctx.closedModel([]*symbols.Scope{root})
+	if err != nil {
+		t.Errorf("%s: %v", name, err)
+		return closedForm{name: name, fails: err.Error()}
+	}
+	form, err := bir.EncodeModel(closed)
+	if err != nil {
+		t.Errorf("%s: encode: %v", name, err)
+		return closedForm{name: name, fails: err.Error()}
+	}
+	if err := birschema.ValidateModel(form); err != nil {
+		t.Errorf("%s: %v", name, err)
+	}
+	decoded, err := bir.DecodeModel(form)
+	if err != nil {
+		t.Errorf("%s: decode its own form: %v", name, err)
+		return closedForm{name: name, form: form}
+	}
+	checkRelationsAnswerAsTheModel(t, ctx, decoded, elements)
+	again, err := bir.EncodeModel(decoded)
+	if err != nil || !bytes.Equal(form, again) {
+		t.Errorf("%s: the decoded form encodes differently (%v)", name, err)
+	}
+	return closedForm{name: name, form: form}
+}
+
+// encodeClosed closes one graph and checks the published schema admits its form and
+// that the form decodes to the same form.
 func encodeClosed(t *testing.T, name string, closed func() (*bir.Artifact, error)) closedForm {
 	t.Helper()
 	art, err := closed()
@@ -95,6 +130,9 @@ func encodeClosed(t *testing.T, name string, closed func() (*bir.Artifact, error
 	if err != nil {
 		t.Errorf("%s: encode: %v", name, err)
 		return closedForm{name: name, fails: err.Error()}
+	}
+	if err := birschema.Validate(form); err != nil {
+		t.Errorf("%s: %v", name, err)
 	}
 	decoded, err := bir.Decode(form)
 	if err != nil {
@@ -113,7 +151,7 @@ func encodeClosed(t *testing.T, name string, closed func() (*bir.Artifact, error
 }
 
 // Two lowerings of every conformance case give each behavior one canonical form, byte
-// for byte, and that form decodes and validates.
+// for byte, and that form validates against the published schema and decodes.
 func TestCanonicalFormDeterministic(t *testing.T) {
 	t.Parallel()
 	conformanceDir := filepath.Join("testdata", "conformance")
@@ -139,5 +177,91 @@ func TestCanonicalFormDeterministic(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// checkRelationsAnswerAsTheModel checks the decoded model answers, of each type and feature
+// it relates, what the semantic model answers of the element the record was written for:
+// all it specializes, all it redefines, its member under each name it has one, and what it
+// is declared or classified as.
+func checkRelationsAnswerAsTheModel(t *testing.T, ctx *Context, decoded *bir.Model, elements []*symbols.Symbol) {
+	t.Helper()
+	sem := ctx.model.semantics
+	refs := make(map[*symbols.Symbol]bir.ElementRef, len(elements))
+	for i, sym := range elements {
+		refs[sym] = bir.ElementRef(i + 1)
+	}
+	refsOf := func(syms []*symbols.Symbol) []bir.ElementRef {
+		out := make([]bir.ElementRef, 0, len(syms))
+		for _, sym := range syms {
+			out = append(out, refs[sym])
+		}
+		return out
+	}
+	reader := bir.NewReader(decoded)
+	failures := 0
+	fail := func(format string, args ...any) {
+		if failures++; failures <= 5 {
+			t.Errorf(format, args...)
+		}
+	}
+	for _, rec := range decoded.Relations {
+		sym := elements[rec.Element-1]
+		name := symbols.FQNOf(sym)
+		if got, want := reader.Supertypes(rec.Element), refsOf(sem.AllSupertypes(sym)); !slices.Equal(got, want) {
+			fail("%s specializes %v, the model answers %v", name, got, want)
+		}
+		if got, want := reader.Redefined(rec.Element), refsOf(sem.AllRedefinedFeatures(sym)); !slices.Equal(got, want) {
+			fail("%s redefines %v, the model answers %v", name, got, want)
+		}
+		traits := reader.Traits(rec.Element)
+		if got, want := traits.Variants, refsOf(sem.VariantsOf(sym)); !slices.Equal(got, want) || slices.Contains(got, 0) {
+			fail("%s offers the variants %v, the model answers %v", name, got, want)
+		}
+		if got, want := traits.Literals, refsOf(sem.EnumeratedValuesOf(sym)); !slices.Equal(got, want) || slices.Contains(got, 0) {
+			fail("%s has the literals %v, the model answers %v", name, got, want)
+		}
+		if declared := traits.LiteralOf != 0 && semantics.LiteralValue(sym) != nil; (traits.LiteralValue != nil) != declared {
+			fail("%s states a literal's value: %t, the model answers %t", name, traits.LiteralValue != nil, declared)
+		}
+		if traits.VariantOf != refs[sem.VariationPointOwning(sym)] || traits.LiteralOf != refs[semantics.EnumerationOwning(sym)] {
+			fail("%s is a variant of %v and a literal of %v, which the model does not answer", name, traits.VariantOf, traits.LiteralOf)
+		}
+		if traits.Abstract != symbols.IsAbstract(sym) || traits.Variation != sem.IsVariationFeature(sym) ||
+			traits.ConnectorObject != sem.IsConnectorObjectUsage(sym) {
+			fail("%s has the traits %+v, which the model does not answer", name, traits)
+		}
+		if sym.IsFeature() {
+			if got, want := traits.Types, refsOf(sem.FeatureTypes(sym)); !slices.Equal(got, want) || slices.Contains(got, 0) {
+				fail("%s has the types %v, the model answers %v", name, got, want)
+			}
+			direction := sem.EffectiveDirection(sym.Owner(), sym)
+			if (direction == ast.DirNone) != (traits.Direction == "") || direction != ast.DirNone && traits.Direction != direction.String() {
+				fail("%s has the direction %q, the model answers %v", name, traits.Direction, direction)
+			}
+		} else if traits.Direction != "" || traits.Types != nil || traits.Held || traits.Parameter {
+			fail("%s is no feature and has the traits %+v", name, traits)
+		}
+		// The names of its own members, and those of its generals' it may not inherit.
+		named := append(slices.Clip(sem.MembersOf(sym)), sem.MembersOfIncludingRedefined(sym)...)
+		for _, general := range sem.DirectSupertypes(sym) {
+			named = append(slices.Clip(named), sem.MembersOf(general)...)
+		}
+		named = append(slices.Clip(named), sem.MembersOf(sem.ReferencedFeature(sym))...)
+		names := sem.MemberNames(sym)
+		for _, member := range named {
+			names = append(names, symbols.LastSegment(member.Name), member.ShortName, symbols.LastSegment(sem.EffectiveNameOf(member)), sem.EffectiveShortNameOf(member))
+		}
+		asked := map[string]bool{"": true}
+		for _, memberName := range names {
+			if asked[memberName] {
+				continue
+			}
+			asked[memberName] = true
+			want, _ := sem.LookupMember(sym, memberName)
+			if got, _ := reader.Member(rec.Element, memberName); got != refs[want] {
+				fail("%s has %v under %q, the model answers %v (%s)", name, got, memberName, refs[want], symbols.FQNOf(want))
+			}
+		}
 	}
 }

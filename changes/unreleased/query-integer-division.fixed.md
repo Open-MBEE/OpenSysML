@@ -1,1 +1,0 @@
-- **Computed query columns preserve fractional results when dividing two Integers.** In a `Column` expression or cell, `2 / 3` now gives `2/3` instead of `0`, as it does in a requirement. Query equality and `Differ` also distinguish exact Integer and Rational values that round to the same Real.

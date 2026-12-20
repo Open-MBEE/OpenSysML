@@ -1,0 +1,2 @@
+- **Report unexpected characters by Unicode code point.** The parser still rejects characters such as a no-break space (`U+00A0`), but skips them during recovery so they do not cause misleading declaration or transition errors.
+- **Keep existing REPL packages when a resubmission has syntax errors.** The prompt reports the error at its original location instead of clearing the package or silently dropping the error during a merge.

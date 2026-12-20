@@ -295,3 +295,45 @@ func TestWorkspaceJudgesUnusedDefinitionOnlyWhenSelected(t *testing.T) {
 		t.Fatalf("the opt-in lint reached %d filtered diagnostic(s) unselected", n)
 	}
 }
+
+// redefinition-outside-inheritance resolves the members of every type a feature
+// is declared in, so a workspace judges it only while the lint is selected:
+// selecting it later reports what a workspace judging every lint reports.
+func TestWorkspaceJudgesRedefinitionOutsideInheritanceOnlyWhenSelected(t *testing.T) {
+	const code = passes.CodeRedefinitionOutsideInheritance
+	src := []byte(`package P {
+	part def Base;
+	part def Outer {
+		attribute speed : ScalarValues::Real;
+		part inner : Base { attribute :>> speed; }
+	}
+}`)
+	ws := NewWorkspace()
+	ws.Open("a.sysml", src, 1)
+	if n := lintCount(ws.UnfilteredDiagnostics("a.sysml"), code); n != 0 {
+		t.Fatalf("the unselected lint was judged: %d finding(s)", n)
+	}
+
+	if err := ws.SetEnabledLints([]string{code}); err != nil {
+		t.Fatal(err)
+	}
+	if n := lintCount(ws.Diagnostics("a.sysml"), code); n != 1 {
+		t.Fatalf("the selected lint reported %d finding(s), want 1: %+v", n, ws.Diagnostics("a.sysml"))
+	}
+
+	if err := ws.SetDisabledLints([]string{code}); err != nil {
+		t.Fatal(err)
+	}
+	if n := lintCount(ws.UnfilteredDiagnostics("a.sysml"), code); n != 0 {
+		t.Fatalf("the disabled lint was judged: %d finding(s)", n)
+	}
+
+	every := NewWorkspace(WithEveryLintJudged())
+	every.Open("a.sysml", src, 1)
+	if n := lintCount(every.UnfilteredDiagnostics("a.sysml"), code); n != 1 {
+		t.Fatalf("a workspace judging every lint reported %d finding(s), want 1", n)
+	}
+	if n := lintCount(every.Diagnostics("a.sysml"), code); n != 0 {
+		t.Fatalf("the opt-in lint reached %d filtered diagnostic(s) unselected", n)
+	}
+}

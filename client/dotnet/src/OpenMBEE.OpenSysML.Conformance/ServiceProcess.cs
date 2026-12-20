@@ -22,6 +22,9 @@ internal sealed class ServiceProcess : IAsyncDisposable
     /// <summary>The variable the service reads the bearer token it requires from.</summary>
     internal const string TokenVariable = "OPENSYSML_GRPC_TOKEN";
 
+    /// <summary>The variable the service reads the Graphviz dot it lays unplaced views out with from, ahead of PATH.</summary>
+    internal const string DotVariable = "OPENSYSML_DOT";
+
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ShutdownGrace = TimeSpan.FromSeconds(10);
 
@@ -56,8 +59,9 @@ internal sealed class ServiceProcess : IAsyncDisposable
     /// <param name="withheld">Capabilities the service is to withhold, comma-separated, through its test-only switch; null for none.</param>
     /// <param name="cacheSize">How many parsed models the service is to hold; null for its default.</param>
     /// <param name="token">The bearer token the service is to require, given in its environment rather than on its command line; null to leave its environment as it is.</param>
+    /// <param name="dot">The Graphviz dot the service is to look for instead of the one on PATH; null to leave its environment as it is.</param>
     internal static async Task<ServiceProcess> StartAsync(
-        string binary, string transport, CancellationToken cancellationToken, string? withheld = null, int? cacheSize = null, string? token = null)
+        string binary, string transport, CancellationToken cancellationToken, string? withheld = null, int? cacheSize = null, string? token = null, string? dot = null)
     {
         var start = new ProcessStartInfo(binary)
         {
@@ -70,6 +74,11 @@ internal sealed class ServiceProcess : IAsyncDisposable
         if (token is not null)
         {
             start.Environment[TokenVariable] = token;
+        }
+
+        if (dot is not null)
+        {
+            start.Environment[DotVariable] = dot;
         }
 
         foreach (var argument in new[] { "-port", "0", "-health-port", "0", "-report-address", "-exit-with-parent", "-transport", transport, "-log-level", "warn" })

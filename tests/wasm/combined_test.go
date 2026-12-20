@@ -23,7 +23,8 @@ import (
 // snapshot embedded, no inlining in the module's packages): 10,753,735 bytes under go1.27.4 on 2026-12-02 at develop af53463e06, 12,416,862 inlined.
 // Widened on 2026-12-05 to the size the merge queue measured at develop e821309354 plus 500,000 bytes: 11,015,164 gzipped, so combinedGzipBudget = 11,515,164; every WebAssembly
 // gzip budget is pinned this way, measured develop plus 500 KB, and re-pinned at each release.
-const combinedGzipBudget = 11515164
+// Re-pinned on 2026-12-17 for release 0.14.0 to the size measured at release/0.14.0 dfec755c7f with the 0.14.0 version bump on top, under go1.27.5, plus 500,000 bytes: 11,426,322 gzipped, so combinedGzipBudget = 11,926,322.
+const combinedGzipBudget = 11926322
 
 const combinedModel = `package Demo { part def Item; }`
 

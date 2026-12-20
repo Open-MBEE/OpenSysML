@@ -17,10 +17,29 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/project"
 )
 
-const (
-	extensionsUsage   = "pkg:git/github.com/Open-MBEE/OpenSysML-Extensions-Library@1.0.0"
-	extensionsInstall = "open-mbee-opensysml-extensions-library_1.0.0"
+// The consumer asks for the version the required module's own manifest states.
+var (
+	extensionsVersion = extensionsManifestVersion()
+	extensionsUsage   = "pkg:git/github.com/Open-MBEE/OpenSysML-Extensions-Library@" + extensionsVersion
+	extensionsInstall = "open-mbee-opensysml-extensions-library_" + extensionsVersion
 )
+
+func extensionsManifestVersion() string {
+	content, err := fs.ReadFile(extensionslibrary.FS(), project.ProjectFile)
+	if err != nil {
+		panic(err)
+	}
+	var manifest struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(content, &manifest); err != nil {
+		panic(err)
+	}
+	if manifest.Version == "" {
+		panic("the Extensions Library manifest states no version")
+	}
+	return manifest.Version
+}
 
 // extensionsProject is the Extensions Library as its tagged tree holds it, read from the required
 // module: the units under libraries/ with the manifests and LICENSE; name, when given, replaces the project's.
@@ -216,7 +235,7 @@ func TestExtensionsLibraryUnderAnotherNameIsLinkedByEliminationWithAWarning(t *t
 		t.Fatal(err)
 	}
 	loadedFromInstall(t, report, extensionsInstall, unitsOf(tree))
-	want := filepath.Join(proj, project.ProjectFile) + ": usage " + extensionsUsage + " names no installed project by publisher and name; linked by elimination to open-mbee/opensysml-extension-libraries 1.0.0 (" + filepath.Join(proj, "lib", extensionsInstall) + "), the one unclaimed installed project that satisfies it; end the resource with the project's publisher and name (…/open-mbee/opensysml-extension-libraries) to name it"
+	want := filepath.Join(proj, project.ProjectFile) + ": usage " + extensionsUsage + " names no installed project by publisher and name; linked by elimination to open-mbee/opensysml-extension-libraries " + extensionsVersion + " (" + filepath.Join(proj, "lib", extensionsInstall) + "), the one unclaimed installed project that satisfies it; end the resource with the project's publisher and name (…/open-mbee/opensysml-extension-libraries) to name it"
 	if !containsSubstring(report.Found, want) {
 		t.Errorf("found %q, want %q", report.Found, want)
 	}

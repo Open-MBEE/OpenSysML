@@ -156,7 +156,7 @@ func TestResolveHandsOverTheLibrariesThisBuildBundles(t *testing.T) {
 	if opts.libraries != bundled {
 		t.Errorf("libraries = %s, want %s", opts.libraries, bundled)
 	}
-	if got := readFile(t, edited); got != want {
+	if readFile(t, edited) != want {
 		t.Error("an edited library file was handed over as edited")
 	}
 	if _, err := os.Stat(added); !os.IsNotExist(err) {

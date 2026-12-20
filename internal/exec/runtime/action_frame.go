@@ -68,6 +68,8 @@ type performanceOwner interface {
 	// assignAround writes a name no performance nor block around a node holds to
 	// what is around the root, reporting whether something there holds it.
 	assignAround(name string, value Value) (bool, error)
+	// forwardAround is assignAround for an output forwarded by name, which no assignment wrote.
+	forwardAround(name string, value Value) (bool, error)
 	// returnAround is assignAround for an output a performed action returns past
 	// every frame: what is around the root may also keep it for a caller.
 	returnAround(name string, value Value) (bool, error)
@@ -1938,7 +1940,7 @@ func (e *performances) writeNamedEnd(end boundEnd, value Value) error {
 		return err
 	}
 	if !written && end.FromValue {
-		written, err = assignPerformerFeature(e.ctx, e.self, end.Scope, name, value)
+		written, err = assignPerformerFeature(e.ctx, e.self, end.Scope, name, name, value)
 		if err != nil {
 			return err
 		}

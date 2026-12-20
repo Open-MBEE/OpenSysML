@@ -363,7 +363,7 @@ a `tools/call` outside the principal's scopes is refused with the JSON-RPC error
 | `sysml:write` | Writing the workspace: files replaced with `apply`, documents held open or released, a session's model saved | `format`, `rename`, `apply_model_edit`, `import_diagram`, `open_document`, `update_document`, `close_document`, `session_save` |
 | `sysml:execute` | Executing the model: actions, state machines, analyses, sweeps, solving, debugging and REPL evaluation | `execute_action`, `run_analysis`, `instantiate`, `check_behavior`, `debug_start`, `send`, `solve`, `session_run`, `session_eval` |
 | `sysml:session` | The caller's own REPL sessions: open, load, submit, list, clear and close | `session_open`, `session_load`, `session_submit`, `session_list`, `session_clear`, `session_close` |
-| `sysml:admin` | Other principals' sessions: `session_list` answers every principal's with its owner, `session_close` closes another's by `owner`; no tool needs it on its own | — |
+| `sysml:admin` | Other principals' sessions: `session_list` answers every principal's with its owner, `session_close` closes another's by `owner`; and `%repo` through `repl_command`, since the repository token the server holds follows the URL it names. No tool needs it on its own | — |
 
 The [reference](../reference/sysml-mcp.md#scopes) lists every tool under its scope.
 `repl_command` is admitted with `sysml:read` and then takes the scope of the typed tool its `%`

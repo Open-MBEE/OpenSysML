@@ -1,1 +1,0 @@
-- Part features of a definition valued by each other in a ring, `part a : Node [*] = b; part b : Node [*] = a;` or three in a ring, report `cyclic feature value dependency` when one is read. The read overflowed the stack and ended the process before.

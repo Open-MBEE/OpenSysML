@@ -555,47 +555,9 @@ func (m *Model) kindBaseFQN(sym *symbols.Symbol, isKerML bool) (string, bool) {
 	}
 	switch d := sym.Decl.(type) {
 	case *ast.Usage:
-		if isKerML {
-			if fqn, ok := implicitKerMLBinaryBases[d.Keyword]; ok && m.declaredEndCount(sym) == 2 {
-				return fqn, true
-			}
-			fqn, ok := implicitKerMLBases[d.Keyword]
-			return fqn, ok
-		}
-		// A usage with no kind keyword (`ref x`, `x;`, `#M x`) is a reference or plain
-		// usage typed by Anything, not an attribute's DataValue (SysML v2 §7.6.2).
-		if d.Keyword == "" && d.Kind == ast.UsageAttribute {
-			return anythingFQN, true
-		}
-		// A bare `variant x;` is a ReferenceUsage of what it refers to, of no kind of its own.
-		if d.IsVariantReference() {
-			return "", false
-		}
-		if fqn, ok := m.usageBaseFeatureFQN(sym); ok {
-			return fqn, true
-		}
-		fqn, ok := implicitUsageBases[d.Kind]
-		return fqn, ok
+		return m.usageKindBaseFQN(sym, d, isKerML)
 	case *ast.Definition:
-		if isKerML {
-			if fqn, ok := implicitKerMLBinaryBases[d.Keyword]; ok && m.declaredEndCount(sym) == 2 {
-				return fqn, true
-			}
-			fqn, ok := implicitKerMLBases[d.Keyword]
-			return fqn, ok
-		}
-		if len(m.ownedEnds(sym)) == 2 {
-			switch d.Kind {
-			case ast.DefConnection:
-				return "Connections::BinaryConnection", true
-			case ast.DefInterface:
-				return "Interfaces::BinaryInterface", true
-			case ast.DefFlow:
-				return "Flows::Message", true
-			}
-		}
-		fqn, ok := implicitDefinitionBases[d.Kind]
-		return fqn, ok
+		return m.definitionKindBaseFQN(sym, d, isKerML)
 	case *ast.SubstateMember:
 		// `state s;` in a state body: a bodyless, always-untyped state usage.
 		fqn, ok := implicitUsageBases[ast.UsageState]
@@ -633,6 +595,56 @@ func (m *Model) kindBaseFQN(sym *symbols.Symbol, isKerML bool) (string, bool) {
 		return fqn, ok
 	}
 	return "", false
+}
+
+// kerMLKindBaseFQN is the base of a KerML declaration written with keyword: the
+// binary one when sym declares two ends.
+func (m *Model) kerMLKindBaseFQN(sym *symbols.Symbol, keyword string) (string, bool) {
+	if fqn, ok := implicitKerMLBinaryBases[keyword]; ok && m.declaredEndCount(sym) == 2 {
+		return fqn, true
+	}
+	fqn, ok := implicitKerMLBases[keyword]
+	return fqn, ok
+}
+
+// usageKindBaseFQN is kindBaseFQN for a usage.
+func (m *Model) usageKindBaseFQN(sym *symbols.Symbol, d *ast.Usage, isKerML bool) (string, bool) {
+	if isKerML {
+		return m.kerMLKindBaseFQN(sym, d.Keyword)
+	}
+	// A usage with no kind keyword (`ref x`, `x;`, `#M x`) is a reference or plain
+	// usage typed by Anything, not an attribute's DataValue (SysML v2 §7.6.2).
+	if d.Keyword == "" && d.Kind == ast.UsageAttribute {
+		return anythingFQN, true
+	}
+	// A bare `variant x;` is a ReferenceUsage of what it refers to, of no kind of its own.
+	if d.IsVariantReference() {
+		return "", false
+	}
+	if fqn, ok := m.usageBaseFeatureFQN(sym); ok {
+		return fqn, true
+	}
+	fqn, ok := implicitUsageBases[d.Kind]
+	return fqn, ok
+}
+
+// definitionKindBaseFQN is kindBaseFQN for a definition.
+func (m *Model) definitionKindBaseFQN(sym *symbols.Symbol, d *ast.Definition, isKerML bool) (string, bool) {
+	if isKerML {
+		return m.kerMLKindBaseFQN(sym, d.Keyword)
+	}
+	if len(m.ownedEnds(sym)) == 2 {
+		switch d.Kind {
+		case ast.DefConnection:
+			return "Connections::BinaryConnection", true
+		case ast.DefInterface:
+			return "Interfaces::BinaryInterface", true
+		case ast.DefFlow:
+			return "Flows::Message", true
+		}
+	}
+	fqn, ok := implicitDefinitionBases[d.Kind]
+	return fqn, ok
 }
 
 // TransitionAccepterFQN is the feature the accept a transition's trigger declares subsets (SysML 8.3.17.2).

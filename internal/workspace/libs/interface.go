@@ -19,7 +19,7 @@ import (
 // interfaceFormatVersion is the on-disk format version of an interface record.
 // Bump it whenever InterfaceRecord, symbols.DocumentRecord or
 // symbols.LibraryFacts changes shape or meaning.
-const interfaceFormatVersion = 31
+const interfaceFormatVersion = 32
 
 // ErrUnrecordable reports a document whose interface cannot be written without
 // its tree: a fact a reader needs has no name to restore it by. The document is
@@ -39,6 +39,8 @@ type InterfaceRecord struct {
 	Mode        diag.ConformanceMode // the diagnostics answer this mode's question
 	// UnusedDefinitions reports whether the diagnostics judged unused-definition.
 	UnusedDefinitions bool
+	// RedefinitionsOutsideInheritance reports whether they judged redefinition-outside-inheritance.
+	RedefinitionsOutsideInheritance bool
 	// Provenance is where the analysis got its answers (see Provenance); the
 	// record holds only where it is valid.
 	Provenance *Provenance
@@ -47,17 +49,24 @@ type InterfaceRecord struct {
 	Members []TopMember
 }
 
+// JudgedLints are the lints an analysis judges only where its caller asks, because judging
+// them costs every analysis: a record holds their findings only when it was written with them judged.
+type JudgedLints struct {
+	UnusedDefinitions               bool
+	RedefinitionsOutsideInheritance bool
+}
+
 // InterfaceKey derives the cache key of a document's interface record from its
 // name and content, the digest of the library it was analyzed against, the
-// conformance mode, whether unused-definition is judged, the build and the
+// conformance mode, the lints judged only on request, the build and the
 // record format version: a record written
 // under any other is never found. The name is part of the key because the
 // record names its document (two files of equal content are two documents).
-func (c *Cache) InterfaceKey(name string, content []byte, libraryDigest string, mode diag.ConformanceMode, unusedDefinitions bool) string {
+func (c *Cache) InterfaceKey(name string, content []byte, libraryDigest string, mode diag.ConformanceMode, judged JudgedLints) string {
 	sum := sha256.Sum256(content)
 	nameSum := sha256.Sum256([]byte(name))
 	return hex.EncodeToString(sum[:]) + "-n" + hex.EncodeToString(nameSum[:8]) + "-l" + libraryDigest +
-		"-c" + strconv.Itoa(int(mode)) + "-u" + strconv.FormatBool(unusedDefinitions) + "-b" + buildID() + "-i" + strconv.Itoa(interfaceFormatVersion)
+		"-c" + strconv.Itoa(int(mode)) + "-u" + strconv.FormatBool(judged.UnusedDefinitions) + "-r" + strconv.FormatBool(judged.RedefinitionsOutsideInheritance) + "-b" + buildID() + "-i" + strconv.Itoa(interfaceFormatVersion)
 }
 
 // LoadInterface returns the interface record stored under key, or (nil, false)
@@ -407,6 +416,10 @@ func declaredTraits(decl ast.Node) (ast.FeatureDirection, symbols.Modifiers) {
 	case *ast.SubjectMember:
 		set(d.BindingExpr != nil, symbols.ModValued)
 		set(d.ValueIsDefault, symbols.ModDefault)
+		return ast.DirNone, mods
+	case *ast.Relationship:
+		// A satisfy's `by x` gives its subject parameter the value x.
+		set(d.Kind == ast.RelSubject && d.Target != nil, symbols.ModValued)
 		return ast.DirNone, mods
 	}
 	if oc, ok := ast.OwnedConstraintOf(decl); ok {
