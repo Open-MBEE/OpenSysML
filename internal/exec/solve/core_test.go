@@ -479,6 +479,7 @@ func TestExplainWithoutAnUnsatVerdict(t *testing.T) {
 	for scenario, want := range cases {
 		t.Run(scenario, func(t *testing.T) {
 			solver := fakeSolver(t, scenario)
+			solver.Env = append(solver.Env, "OPENSYSML_TEST_SOLVER_MODEL=((|test::C::i| 4))")
 			result, err := solver.Explain(context.Background(), q)
 			if err != nil {
 				t.Fatalf("explain: %v", err)
