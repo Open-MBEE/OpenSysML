@@ -1994,6 +1994,11 @@ func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args
 	}
 	rationalFn := strings.HasPrefix(fqn, "RationalFunctions::")
 	exactOp := (rationalFn || strings.HasPrefix(fqn, "NumericalFunctions::")) && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal)
+	if exactOp {
+		if folded, ok := foldExactLibCall(op, args); ok {
+			return folded, nil
+		}
+	}
 	for i, a := range args {
 		// RationalFunctions reads a bound Real's exact comparison value; both
 		// RationalFunctions and NumericalFunctions keep exact Integers and Rationals.

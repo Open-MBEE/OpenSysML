@@ -689,9 +689,8 @@ func TestCompiledCalcsAgreeWithInterpreter(t *testing.T) {
 	}
 }
 
-// The compiled Rational functions must not return a rounded answer for an
-// operand whose exact comparison value is lost. Both targets still handle
-// representable operands and keep the ordinary Real functions unchanged.
+// Compiled Rational functions refuse operands whose exact comparison value is
+// lost, while representable operands and ordinary Real functions keep working.
 func TestCompiledRationalFunctionOperands(t *testing.T) {
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1385,6 +1384,18 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in flag : Boolean;
 			return : Boolean = NumericalFunctions::abs(if flag ? 0.1 else 1) == 0.1;
 		}
+		calc def ConstMaxIntDec {
+			return : Boolean = NumericalFunctions::max(1, 0.3) == 1;
+		}
+		calc def ConstMinIntDec {
+			return : Boolean = NumericalFunctions::min(0, 0.3) == 0;
+		}
+		calc def ConstMaxDecWins {
+			return : Boolean = NumericalFunctions::max(0, 0.3) == 0.3;
+		}
+		calc def ConstAbsNegDec {
+			return : Boolean = NumericalFunctions::abs(-0.3) == 0.3;
+		}
 	}`)
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1417,6 +1428,10 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"MixedIntSqrtDec", []string{"0", "0.01"}}, false},
 				{compiledCase{"CondExactDecAbs", []string{"false"}}, false},
 				{compiledCase{"CondExactDecAbs", []string{"true"}}, true},
+				{compiledCase{"ConstMaxIntDec", nil}, false},
+				{compiledCase{"ConstMinIntDec", nil}, false},
+				{compiledCase{"ConstMaxDecWins", nil}, false},
+				{compiledCase{"ConstAbsNegDec", nil}, false},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)

@@ -6,41 +6,8 @@ import (
 	"math/big"
 )
 
-// RoundingSound returns a new query over the same variables and sorts plus one
-// fresh Real variable per rounding site, whose models over-approximate every
-// evaluation the runtime evaluator's binary64 arithmetic performs, as replay.go
-// models it; Integer and Rational arithmetic is exact and needs none. An unsatisfiable rounding-sound query therefore proves the exact
-// query's unsat holds under the evaluator's arithmetic too; the query itself is
-// never replayed — only its verdict is used. It returns nil if an arithmetic
-// operation's selected operands could make it either exact or binary64: this
-// rewrite cannot certify both evaluation paths.
-//
-// A rounding site is a `+`, `-`, `*` or `/` a Real takes part in, or an exact
-// operand of one, which the evaluator rounds once to binary64; an exact literal
-// operand is replaced by the exact rational of its nearest float64. Negation is
-// exact and is not a site. Identical rewritten subterms share one site.
-//
-// Each site variable r is bounded by the doubles the exact value v lies
-// between: for every double z the axioms state `(v <= z) => r <= z` and
-// `(v >= z) => r >= z`, where z is every free Real variable, each rounded Real pin,
-// the value 0 and every rewritten real literal (all always doubles), and every other site r'
-// whose guard is the condition under which the evaluator computes it. No guard
-// bounds a site by itself.
-//
-// Soundness: assign each evaluated site its actual float64 result and each
-// unevaluated site its exact value v. Round-to-nearest is monotone and fixes
-// doubles, so the float64 result lies between the same doubles v does, and z is
-// a double whenever its guard holds at that point of the evaluation. Every
-// assignment the evaluator can produce is then a model, so an unsat verdict
-// refutes float64 arithmetic as surely as exact arithmetic. Relative-error
-// bounds are deliberately omitted: fewer axioms is still sound, since
-// over-approximating evaluation is the sound direction.
-//
-// Every arithmetic result in an evaluator verdict is finite, but an exact
-// operand may convert to infinity. Such a conversion is not a double bound;
-// finite Real division by an infinite divisor returns zero. All other
-// operations with an infinite operand produce no finite result. Underflow
-// to 0 is covered because 0 is a bound.
+// RoundingSound over-approximates binary64 arithmetic so unsat proves the
+// evaluator's unsat; returns nil if an op's kind is path-dependent.
 func (q *Query) RoundingSound() *Query {
 	assertions := make([]Assertion, len(q.Assertions))
 	for i, a := range q.Assertions {
@@ -112,10 +79,8 @@ func (q *Query) RoundingSound() *Query {
 	}
 }
 
-// pruneLiteralConditionals removes only branches that the evaluator cannot
-// select. Kind classification and rounding rewriting must read the same term:
-// a dead Real branch must not make exact arithmetic round, nor a dead exact
-// branch make binary64 arithmetic appear to have a path-dependent kind.
+// pruneLiteralConditionals drops unreachable literal branches so kind
+// classification and rounding rewriting see the same live term.
 func pruneLiteralConditionals(t *Term) *Term {
 	if t.Op == OpIte {
 		cond := pruneLiteralConditionals(t.Args[0])
@@ -138,9 +103,8 @@ func pruneLiteralConditionals(t *Term) *Term {
 	return &out
 }
 
-// knownRoundingKind checks that every arithmetic operation has a fixed numeric
-// kind. A conditional itself may select a value of either kind; that is safe
-// for comparisons, or when another operand guarantees binary64 arithmetic.
+// knownRoundingKind reports whether every arithmetic op has a fixed numeric
+// kind (mixed conditionals are still safe in comparisons or with a Real peer).
 func knownRoundingKind(t *Term) bool {
 	switch t.Op {
 	case OpAdd, OpSub, OpMul, OpDiv:
@@ -156,9 +120,8 @@ func knownRoundingKind(t *Term) bool {
 	return true
 }
 
-// alwaysBinary64 is the universal counterpart to Binary64 (which reports
-// possible participation). Both branches of a conditional must be binary64;
-// one guaranteed binary64 operand suffices for an arithmetic operation.
+// alwaysBinary64 is the universal counterpart to Binary64: both branches of a
+// conditional must be binary64, while one binary64 operand suffices for arith.
 func alwaysBinary64(t *Term) bool {
 	switch t.Op {
 	case OpVar:
@@ -236,9 +199,8 @@ type roundingDouble struct {
 	site  *roundingSite
 }
 
-// doubles is the set Z the site's bounds are taken over: every free Real variable,
-// each rounded Real pin, the value 0, every rewritten real literal, and every site
-// guarded by its evaluation condition, each once.
+// doubles is Z: each free Real var, rounded Real pin, 0, rewritten real
+// literal, and guarded site, deduplicated.
 func (r *roundingRewrite) doubles(q *Query) []roundingDouble {
 	var out []roundingDouble
 	seen := map[string]bool{}
@@ -344,9 +306,8 @@ func (r *roundingRewrite) rewrite(t, e *Term) *Term {
 		}
 		term := Binary(t.Op, Real, left.value, right.value)
 		if t.Op == OpDiv && right.infinite != nil {
-			// No other operation with an infinite operand yields a finite
-			// result. Division by either sign of infinity yields zero if
-			// the numerator is finite; a nonfinite numerator gives no verdict.
+			// Division by either infinity yields zero when the numerator is finite;
+			// other ops with an infinite operand yield no finite verdict.
 			zero := RealTerm(new(big.Rat))
 			if right.infinite.Op == OpBool && right.infinite.Bool {
 				return zero
@@ -358,9 +319,8 @@ func (r *roundingRewrite) rewrite(t, e *Term) *Term {
 	return r.rebuild(t, e)
 }
 
-// roundingOperand keeps the converted value distinct from the predicate that
-// its conversion overflowed. A nil infinite predicate denotes a finite value.
-// On an overflowing path value is only an SMT placeholder, never a double.
+// roundingOperand pairs a converted value with its overflow predicate (nil if
+// finite; on an overflowing path value is only an SMT placeholder).
 type roundingOperand struct {
 	value, infinite *Term
 }
@@ -422,9 +382,8 @@ func (r *roundingRewrite) double(t, e *Term) roundingOperand {
 	return roundingOperand{value: rounded, infinite: infinite}
 }
 
-// conversionOverflow is the round-to-nearest-even overflow boundary. The
-// midpoint between MaxFloat64 and 2^1024 is 2^1024 - 2^970; the tie rounds
-// toward infinity. Use the exact source, not its rounding-site approximation.
+// conversionOverflow is the round-to-nearest-even overflow boundary (2^1024 -
+// 2^970), checked on the exact source rather than its rounding-site variable.
 func conversionOverflow(value *Term) *Term {
 	threshold := new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 1024), new(big.Int).Lsh(big.NewInt(1), 970))
 	bound := new(big.Rat).SetInt(threshold)
@@ -453,10 +412,8 @@ func (r *roundingRewrite) args(t, e *Term) []*Term {
 	return args
 }
 
-// roundedLiteral computes a rounding site with two known rational operands
-// exactly, then rounds its result once. A zero divisor or nonfinite result
-// is not folded: the ordinary site's soundness boundary excludes evaluations
-// that do not produce a finite verdict.
+// roundedLiteral folds a site with two known rational operands once; zero
+// divisors and nonfinite results stay unfolded for soundness.
 func (r *roundingRewrite) roundedLiteral(t *Term) *Term {
 	if len(t.Args) != 2 || t.Args[0].Op != OpReal || t.Args[1].Op != OpReal {
 		return nil
@@ -487,9 +444,8 @@ func (r *roundingRewrite) roundedLiteral(t *Term) *Term {
 	return lit
 }
 
-// site returns the literal or variable standing for the rewritten term's
-// rounded result, recording the exact value and evaluation condition when the
-// result is not already known; an already-seen subterm shares its site.
+// site returns the literal or variable for term's rounded result, reusing an
+// existing site for an already-seen subterm.
 func (r *roundingRewrite) site(term, e *Term) *Term {
 	if lit := r.roundedLiteral(term); lit != nil {
 		return lit

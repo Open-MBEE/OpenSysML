@@ -530,9 +530,8 @@ func TestRoundingSoundConditionalArithmetic(t *testing.T) {
 	}
 }
 
-// The refusal is about arithmetic kind, not conditionals generally. A mixed
-// branch beneath a further operation is still checked, even if the outer
-// operation itself is guaranteed binary64.
+// Refusal checks arithmetic kind, including mixed branches nested beneath
+// an outer operation that is itself guaranteed binary64.
 func TestRoundingSoundConditionalKindBoundary(t *testing.T) {
 	x := &Var{Name: "x", Sort: Real, Binary64: true}
 	flag := &Var{Name: "flag", Sort: Bool}
@@ -590,10 +589,8 @@ func TestRoundingSoundLiteralConditional(t *testing.T) {
 	}
 }
 
-// Independently compute the binary64 sum and compare it with the exact bound
-// cap. Every pair is exactly equal before rounding, so exact SMT arithmetic
-// alone returns unsat for all 81. Preserve the 44 valid proofs without
-// certifying any of the 37 evaluator-confirmed satisfying assignments.
+// Compare binary64 sums against exact caps: preserve all 44 valid proofs
+// without certifying any of the 37 evaluator-confirmed satisfying cases.
 func TestRoundingSoundPinnedDecimalSums(t *testing.T) {
 	var src strings.Builder
 	src.WriteString(`package test { private import ScalarValues::*; part def P {`)
@@ -681,9 +678,8 @@ func TestRoundingSoundRoundedLiteral(t *testing.T) {
 	}
 }
 
-// A finite Real divided by an exact number that converts to infinity is zero.
-// Exercise literals, exact subexpressions, an exact variable, and mixed-kind
-// conditionals. Unbounded exact operands must not masquerade as finite doubles.
+// Finite Real / infinite exact divisor yields zero across literals, exact
+// subexpressions, exact variables, and mixed-kind conditionals.
 func TestRoundingSoundInfiniteDivisor(t *testing.T) {
 	ctx, idx := fixture(t, "infinite-divisor.sysml", `package test {
         private import ScalarValues::*;

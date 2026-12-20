@@ -74,11 +74,7 @@ func (s *Solver) Explain(ctx context.Context, q *Query) (*Result, error) {
 }
 
 // SolveWithConflict preserves Solve's verdict even if explanation fails.
-// For rounded queries, only explain a proof that survived both checks.
-// An exact-only conflict may disappear on rounding. The rewritten core can
-// omit pins folded into arithmetic and include generated axioms with no
-// model provenance. Reduce the original assertions, rebuilding the rounding
-// query after each proposed removal.
+// Rounded proofs reduce original assertions, rebuilding the rounding query.
 func (s *Solver) SolveWithConflict(ctx context.Context, q *Query) (*Result, error) {
 	result, err := s.Solve(ctx, q)
 	if err != nil || result.Status != StatusUnsat {

@@ -672,9 +672,8 @@ func kindOperand(x Expr, ints bool) Expr {
 	return asReal(x)
 }
 
-// canBoundNum is whether toBoundNum preserves the exact value of a scalar Real
-// expression (a constant, an integer quotient, a binary64/exact-double value,
-// or a conditional/let/steps tree whose leaves are all such).
+// canBoundNum is whether toBoundNum keeps a scalar Real's exact value
+// (constant, integer quotient, binary64/exact-double, or tree of those).
 func (fc *funcCompiler) canBoundNum(x Expr) bool {
 	switch w := x.(type) {
 	case Steps:
@@ -716,6 +715,47 @@ func (fc *funcCompiler) rationalNeg(x Expr) Expr {
 		return RealLit{Value: 0 - lit.Value, Rat: new(big.Rat).Neg(lit.Rat)}
 	}
 	return Unary{Op: ast.OpNeg, X: x, T: TypeReal, Exact: true}
+}
+
+// foldExactLibCall folds exact abs/min/max over constant Rational operands.
+func foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
+	switch op {
+	case LibAbsReal:
+		if len(args) != 1 {
+			return nil, false
+		}
+		c, ok := constRat(args[0].Value)
+		if !ok {
+			return nil, false
+		}
+		lit, ok := exactLit(new(big.Rat).Abs(c))
+		if !ok {
+			return nil, false
+		}
+		m, _ := leading(args[0].Value)
+		return restep(m, lit), true
+	case LibMinReal, LibMaxReal:
+		if len(args) != 2 {
+			return nil, false
+		}
+		a, okA := constRat(args[0].Value)
+		b, okB := constRat(args[1].Value)
+		if !okA || !okB {
+			return nil, false
+		}
+		winner := b
+		if cmp := a.Cmp(b); (op == LibMaxReal && cmp >= 0) || (op == LibMinReal && cmp <= 0) {
+			winner = a
+		}
+		lit, ok := exactLit(winner)
+		if !ok {
+			return nil, false
+		}
+		m0, _ := leading(args[0].Value)
+		m1, _ := leading(args[1].Value)
+		return restep(m0+m1, lit), true
+	}
+	return nil, false
 }
 
 // exactOperands refuses the collection operation what over Real elements the
