@@ -711,8 +711,7 @@ func checkNodeResultParameters(graph *lower.ActionGraph) error {
 func (e *ActionExecutor) subflowNodeNames(graph *lower.ActionGraph) []string {
 	var names []string
 	for _, id := range graph.NodeIDs() {
-		node := graph.DeclOf(id)
-		if sub, owns := e.subflowOf(graph, node); owns && sub.Graph != nil {
+		if sub := graph.SubflowOf(id); sub != nil && sub.Graph != nil {
 			names = append(names, e.flowNodeNames(sub.Graph)...)
 		}
 		for _, block := range lower.BlockFlows(graph.BodyOf(id)) {
@@ -727,11 +726,10 @@ func (e *ActionExecutor) subflowNodeNames(graph *lower.ActionGraph) []string {
 func (e *ActionExecutor) flowNodeNames(graph *lower.ActionGraph) []string {
 	var names []string
 	for _, id := range graph.NodeIDs() {
-		node := graph.DeclOf(id)
 		if graph.StatementRun(id) {
 			continue
 		}
-		names = append(names, actionNodeNames(node)...)
+		names = append(names, graph.NamesOf(id)...)
 	}
 	return append(names, e.subflowNodeNames(graph)...)
 }

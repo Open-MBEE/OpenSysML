@@ -164,7 +164,7 @@ func flowNodeRefs(graph *lower.ActionGraph) []NodeRef {
 func usageRefsNamed(refs []NodeRef, name string) []NodeRef {
 	var named []NodeRef
 	for _, ref := range refs {
-		if _, isUsage := ref.Node().(*ast.Usage); isUsage && slices.Contains(actionNodeNames(ref.Node()), name) {
+		if ref.Graph.FormOf(ref.ID) == lower.FormUsage && slices.Contains(ref.Graph.NamesOf(ref.ID), name) {
 			named = append(named, ref)
 		}
 	}

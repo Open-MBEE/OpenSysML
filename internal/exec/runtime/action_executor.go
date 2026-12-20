@@ -1497,8 +1497,7 @@ func actionNodeNames(node ast.Node) []string {
 func (e *ActionExecutor) NodeNames() []string {
 	names := make([]string, 0, len(e.graph.NodeIDs()))
 	for _, id := range e.graph.NodeIDs() {
-		node := e.graph.DeclOf(id)
-		names = append(names, actionNodeNames(node)...)
+		names = append(names, e.graph.NamesOf(id)...)
 	}
 	return append(names, e.subflowNodeNames(e.graph)...)
 }

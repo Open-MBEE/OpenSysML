@@ -188,6 +188,27 @@ func (g *ActionGraph) NodeName(id program.NodeID) string {
 	return g.Origins[id].Name
 }
 
+// NamesOf lists every name the node behind id answers to: its name, then the
+// short name a usage or a definition declares when that is another name.
+func (g *ActionGraph) NamesOf(id program.NodeID) []string {
+	name := g.NodeName(id)
+	var names []string
+	if name != "" {
+		names = append(names, name)
+	}
+	var short string
+	switch n := g.Provenance.Node(id).(type) {
+	case *ast.Usage:
+		short = n.Ident.ShortName
+	case *ast.Definition:
+		short = n.Ident.ShortName
+	}
+	if short != "" && short != name {
+		names = append(names, short)
+	}
+	return names
+}
+
 // TraceLabel names the node behind id as a trace names it: by its name, else by what it does.
 func (g *ActionGraph) TraceLabel(id program.NodeID) string {
 	return NodeLabel(g.Provenance.Node(id))
