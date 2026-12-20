@@ -278,7 +278,6 @@ func indexConstraintGraphOrders(orders *sync.Map, graph *lower.ActionGraph) {
 		if order == nil {
 			continue
 		}
-		orders.Store(graph.DeclOf(id), order)
 		if len(stmts) > 0 {
 			orders.Store(&stmts[0], order)
 		}
