@@ -1384,6 +1384,32 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in flag : Boolean;
 			return : Boolean = NumericalFunctions::abs(if flag ? 0.1 else 1) == 0.1;
 		}
+		calc def CondExactDecMax {
+			in flag : Boolean;
+			return : Boolean = NumericalFunctions::max(if flag ? 0.1 else 1, 0) == 0.1;
+		}
+		calc def CondExactDecRealAbs {
+			in flag : Boolean;
+			in x : Real;
+			return : Boolean = NumericalFunctions::abs(if flag ? 0.1 else x) == 0.1;
+		}
+		calc def IntMaxDec {
+			in x : Integer;
+			return : Boolean = NumericalFunctions::max(x, 0.3) == x;
+		}
+		calc def IntMinDec {
+			in x : Integer;
+			return : Boolean = NumericalFunctions::min(x, 0.3) == x;
+		}
+		calc def RealMaxZeroBound {
+			in x : Real;
+			return : Boolean = NumericalFunctions::max(0, x) == 0.3;
+		}
+		calc def BoundRealMinOne {
+			in x : Real;
+			attribute y : Real = x;
+			return : Boolean = NumericalFunctions::min(1, y) == 0.3;
+		}
 		calc def ConstMaxIntDec {
 			return : Boolean = NumericalFunctions::max(1, 0.3) == 1;
 		}
@@ -1427,7 +1453,17 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"MixedZeroSqrtDec", nil}, false},
 				{compiledCase{"MixedIntSqrtDec", []string{"0", "0.01"}}, false},
 				{compiledCase{"CondExactDecAbs", []string{"false"}}, false},
-				{compiledCase{"CondExactDecAbs", []string{"true"}}, true},
+				{compiledCase{"CondExactDecAbs", []string{"true"}}, false},
+				{compiledCase{"CondExactDecMax", []string{"false"}}, false},
+				{compiledCase{"CondExactDecMax", []string{"true"}}, false},
+				{compiledCase{"CondExactDecRealAbs", []string{"false", "0.1"}}, false},
+				{compiledCase{"CondExactDecRealAbs", []string{"true", "0.1"}}, false},
+				{compiledCase{"IntMaxDec", []string{"0"}}, false},
+				{compiledCase{"IntMaxDec", []string{"1"}}, false},
+				{compiledCase{"IntMinDec", []string{"0"}}, false},
+				{compiledCase{"IntMinDec", []string{"1"}}, false},
+				{compiledCase{"RealMaxZeroBound", []string{"0.3"}}, false},
+				{compiledCase{"BoundRealMinOne", []string{"0.3"}}, false},
 				{compiledCase{"ConstMaxIntDec", nil}, false},
 				{compiledCase{"ConstMinIntDec", nil}, false},
 				{compiledCase{"ConstMaxDecWins", nil}, false},

@@ -1967,6 +1967,11 @@ func (fc *funcCompiler) finishLibCall(fqn string, params []string, args []Arg) (
 		prefix := fmt.Sprintf("type mismatch: function %s parameter %q has no String notation for ", fqn, params[args[0].Param])
 		return Refusal{Operands: []Expr{args[0].Value}, Parts: []string{prefix, ""}, Describe: true, T: TypeString}, nil
 	}
+	if isExactLibFn(fqn) {
+		if x, ok, err := fc.splitExactLibCall(fqn, params, args); ok || err != nil {
+			return x, err
+		}
+	}
 	if slices.Contains(types, TypeNum) {
 		return fc.numLibCall(fqn, params, args, types)
 	}
@@ -1975,6 +1980,104 @@ func (fc *funcCompiler) finishLibCall(fqn string, params []string, args []Arg) (
 		return nil, fc.unsupported(why)
 	}
 	return fc.libCall(op, fqn, params, args)
+}
+
+// isExactLibFn reports whether fqn is an exact-preserving abs/min/max call.
+func isExactLibFn(fqn string) bool {
+	switch fqn {
+	case "NumericalFunctions::abs", "NumericalFunctions::min", "NumericalFunctions::max",
+		"RationalFunctions::abs", "RationalFunctions::min", "RationalFunctions::max":
+		return true
+	}
+	return false
+}
+
+// splitExactLibCall pushes an exact abs/min/max call into a Cond operand that
+// carries an exactRational branch so each branch keeps its own exactness.
+func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Arg) (Expr, bool, error) {
+	idx := -1
+	for i, a := range args {
+		if fc.exactness(a.Value) == exactRational && hasCond(a.Value) {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return nil, false, nil
+	}
+	var lets []Let
+	prefix := slices.Clone(args)
+	for i := 0; i < idx; i++ {
+		prefix[i].Value, lets = fc.hoist(prefix[i].Value, lets)
+	}
+	var split func(Expr) (Expr, error)
+	split = func(x Expr) (Expr, error) {
+		switch w := x.(type) {
+		case Steps:
+			inner, err := split(w.X)
+			if err != nil {
+				return nil, err
+			}
+			w.X = inner
+			return w, nil
+		case Let:
+			inner, err := split(w.In)
+			if err != nil {
+				return nil, err
+			}
+			w.In = inner
+			return w, nil
+		case Cond:
+			thenExpr, err := split(w.Then)
+			if err != nil {
+				return nil, err
+			}
+			elseExpr, err := split(w.Else)
+			if err != nil {
+				return nil, err
+			}
+			t := thenExpr.Type()
+			if elseExpr.Type() != t {
+				t = TypeNum
+				if thenExpr.Type() != TypeNum {
+					thenExpr = toBoundNum(thenExpr)
+				}
+				if elseExpr.Type() != TypeNum {
+					elseExpr = toBoundNum(elseExpr)
+				}
+			}
+			w.Then, w.Else, w.T = thenExpr, elseExpr, t
+			return w, nil
+		}
+		leaf := x
+		if n, ok := leaf.(ToNum); ok {
+			leaf = n.X
+		}
+		branchArgs := slices.Clone(prefix)
+		branchArgs[idx].Value = leaf
+		return fc.finishLibCall(fqn, params, branchArgs)
+	}
+	out, err := split(args[idx].Value)
+	if err != nil {
+		return nil, true, err
+	}
+	for i := len(lets) - 1; i >= 0; i-- {
+		out = Let{Name: lets[i].Name, Value: lets[i].Value, In: out}
+	}
+	return out, true, nil
+}
+
+// hasCond reports whether x ends in a Cond past Steps and Let wrappers.
+func hasCond(x Expr) bool {
+	switch w := x.(type) {
+	case Steps:
+		return hasCond(w.X)
+	case Let:
+		return hasCond(w.In)
+	case Cond:
+		return true
+	}
+	return false
 }
 
 // libCall applies op to args, each coerced to its operand's type.
@@ -1997,6 +2100,9 @@ func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args
 	if exactOp {
 		if folded, ok := foldExactLibCall(op, args); ok {
 			return folded, nil
+		}
+		if cond, ok := fc.exactConstExtremum(op, args); ok {
+			return cond, nil
 		}
 	}
 	for i, a := range args {

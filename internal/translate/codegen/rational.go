@@ -513,32 +513,36 @@ func restep(m int64, x Expr) Expr {
 	return Steps{N: m, X: x}
 }
 
-// overSplit applies exact to b over each branch of a number split operand
-// whose class is exact, when the other operand is exact too. A right operand is
-// evaluated in each branch, after the left, and a left one before the split.
+// overSplit applies exact to b over each branch of a split operand. A right
+// operand evaluates per branch after the left; a left evaluates once before it.
 func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (Expr, bool) {
-	if fc.exactness(b.L) == binary64 || fc.exactness(b.R) == binary64 {
+	l, r := fc.exactness(b.L), fc.exactness(b.R)
+	condSplit := l == exactRational || r == exactRational
+	if b.T != TypeBool && (l == binary64 || r == binary64) {
 		return nil, false
 	}
-	if hasSplit(b.L) {
-		return mapSplit(b.L, b.T, func(v Expr) Expr {
+	if b.T == TypeBool && !condSplit && (l == binary64 || r == binary64) {
+		return nil, false
+	}
+	if hasSplit(b.L, condSplit) {
+		return mapSplit(b.L, b.T, condSplit, func(v Expr) Expr {
 			c := b
 			c.L = v
 			return fc.settle(c, exact)
 		}), true
 	}
-	if !hasSplit(b.R) {
+	if !hasSplit(b.R, condSplit) {
 		return nil, false
 	}
-	m, l := leading(b.L)
+	m, lhs := leading(b.L)
 	var lets []Let
-	if !pure(l) {
-		m, l = 0, b.L
-		l, lets = fc.hoist(l, lets)
+	if !pure(lhs) {
+		m, lhs = 0, b.L
+		lhs, lets = fc.hoist(lhs, lets)
 	}
-	var x Expr = restep(m, mapSplit(b.R, b.T, func(v Expr) Expr {
+	var x Expr = restep(m, mapSplit(b.R, b.T, condSplit, func(v Expr) Expr {
 		c := b
-		c.L, c.R = l, v
+		c.L, c.R = lhs, v
 		return fc.settle(c, exact)
 	}))
 	for i := len(lets) - 1; i >= 0; i-- {
@@ -547,31 +551,39 @@ func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (
 	return x, true
 }
 
-// hasSplit is whether x, past its steps and bindings, is a NumSplit.
-func hasSplit(x Expr) bool {
+// hasSplit is whether x, past its steps and bindings, is a split (NumSplit, or
+// Cond when condSplit is set).
+func hasSplit(x Expr, condSplit bool) bool {
 	switch x := x.(type) {
 	case Steps:
-		return hasSplit(x.X)
+		return hasSplit(x.X, condSplit)
 	case Let:
-		return hasSplit(x.In)
+		return hasSplit(x.In, condSplit)
 	case NumSplit:
 		return true
+	case Cond:
+		return condSplit
 	}
 	return false
 }
 
-// mapSplit is x with f applied to each branch of the NumSplit it ends in, of type t.
-func mapSplit(x Expr, t Type, f func(Expr) Expr) Expr {
+// mapSplit applies f to each leaf branch of x's split, with result type t.
+func mapSplit(x Expr, t Type, condSplit bool, f func(Expr) Expr) Expr {
 	switch w := x.(type) {
 	case Steps:
-		w.X = mapSplit(w.X, t, f)
+		w.X = mapSplit(w.X, t, condSplit, f)
 		return w
 	case Let:
-		w.In = mapSplit(w.In, t, f)
+		w.In = mapSplit(w.In, t, condSplit, f)
 		return w
 	case NumSplit:
 		w.Int, w.Real, w.T = f(w.Int), f(w.Real), t
 		return w
+	case Cond:
+		if condSplit {
+			w.Then, w.Else, w.T = f(w.Then), f(w.Else), t
+			return w
+		}
 	}
 	return f(x)
 }
@@ -756,6 +768,63 @@ func foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
 		return restep(m0+m1, lit), true
 	}
 	return nil, false
+}
+
+// exactConstExtremum compiles exact min/max of an Integer or representable Real
+// against an exact Rational constant as an exact comparison and conditional.
+func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg) (Expr, bool) {
+	if (op != LibMinReal && op != LibMaxReal) || len(args) != 2 {
+		return nil, false
+	}
+	constIdx := -1
+	var c *big.Rat
+	for i, a := range args {
+		if a.Value.Type() == TypeReal && fc.exactness(a.Value) == exactRational {
+			if r, ok := constRat(a.Value); ok {
+				constIdx, c = i, r
+				break
+			}
+		}
+	}
+	if constIdx < 0 {
+		return nil, false
+	}
+	other := args[1-constIdx].Value
+	lit, ok := exactLit(c)
+	if !ok {
+		return nil, false
+	}
+	if other.Type() != TypeInt && (other.Type() != TypeReal || fc.exactness(other) == exactRational) {
+		return nil, false
+	}
+	var lets []Let
+	v, lets := fc.hoist(other, lets)
+	k, _ := leading(args[constIdx].Value)
+	var cond, then Expr
+	if v.Type() == TypeInt {
+		cmpOp := ast.OpGt
+		if op == LibMinReal {
+			cmpOp = ast.OpLt
+		}
+		cond = fc.intAgainst(cmpOp, v, k, c)
+		then = ToReal{X: v, Exact: true}
+	} else {
+		w := v
+		if fc.exactness(other) != binary64 {
+			w = exactWiden(v)
+		}
+		negOp := ast.OpLe
+		if op == LibMinReal {
+			negOp = ast.OpGe
+		}
+		cond = Unary{Op: ast.OpNot, X: fc.againstRational(negOp, w, k, c), T: TypeBool}
+		then = w
+	}
+	var out Expr = Cond{C: cond, Then: then, Else: lit, T: TypeReal}
+	for i := len(lets) - 1; i >= 0; i-- {
+		out = Let{Name: lets[i].Name, Value: lets[i].Value, In: out}
+	}
+	return out, true
 }
 
 // exactOperands refuses the collection operation what over Real elements the
