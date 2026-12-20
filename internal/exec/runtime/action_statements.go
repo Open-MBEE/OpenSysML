@@ -337,9 +337,6 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 		); err != nil {
 			return flowNext, err
 		}
-		if graph.BodyParameter(id) {
-			f.perf.occurrence = engine.loopBody()
-		}
 		if graph.StatesMultiplicity(id) && f.perf.repeatedStep() {
 			e.recordRepetition(parent, f.perf)
 		}

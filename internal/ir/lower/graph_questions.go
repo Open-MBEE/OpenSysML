@@ -166,12 +166,6 @@ func (g *ActionGraph) PerformsCall(id program.NodeID) bool {
 	return performs
 }
 
-// BodyParameter reports whether the node behind id is the body a loop or a branch is written with.
-func (g *ActionGraph) BodyParameter(id program.NodeID) bool {
-	usage, ok := g.Provenance.Node(id).(*ast.Usage)
-	return ok && usage.IsBodyParameter
-}
-
 // CaseNode reports whether the node behind id is a nested analysis or verification case.
 func (g *ActionGraph) CaseNode(id program.NodeID) bool {
 	usage, ok := g.Provenance.Node(id).(*ast.Usage)
