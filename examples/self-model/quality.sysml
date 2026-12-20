@@ -319,7 +319,7 @@ package OpenSysMLGates {
         attribute shardList : String = "scripts/race-shard.sh";
         attribute shards : String = "runtime, runtime-corpus, runtime-exploration, model, smt, corpus, corpus-sweep-committed, corpus-sweep-corpora, export, export-library, export-examples, export-corpus, graph, graph-corpora, codegen, translate, translate-structure, grpc, tools, internal, rest, migrate, cli";
         attribute shardCount : Integer = 23;
-        attribute nodeCount : Integer = 17;
+        attribute nodeCount : Integer = 18;
         subject runtime : Runtime;
         objective {
             verify executionIsBounded;

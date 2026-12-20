@@ -527,13 +527,13 @@ func (g *generator) spacecraftBody(id int, valued string) {
 func (g *generator) requirements(name, config string, id int) {
 	g.stats.Requirements += 3
 	g.stats.Assertions += 3
-	g.decl(2, "requirement %sMass : MassBudget { subject :>> sc = %s; attribute :>> limit = %d [kg]; }", name, config, 900+id%100)
+	g.decl(2, "requirement %sMass : MassBudget { subject :>> sc default = %s; attribute :>> limit = %d [kg]; }", name, config, 900+id%100)
 	g.stats.Elements += 2
 	g.decl(2, "satisfy %sMass by %s;", name, config)
-	g.decl(2, "requirement %sPower : PowerBudget { subject :>> sc = %s; }", name, config)
+	g.decl(2, "requirement %sPower : PowerBudget { subject :>> sc default = %s; }", name, config)
 	g.stats.Elements++
 	g.decl(2, "satisfy %sPower by %s;", name, config)
-	g.decl(2, "requirement %sCrosslink : CrosslinkCapacity { subject :>> sc = %s; attribute :>> minimumRate = %d.0; }", name, config, 50+id%50)
+	g.decl(2, "requirement %sCrosslink : CrosslinkCapacity { subject :>> sc default = %s; attribute :>> minimumRate = %d.0; }", name, config, 50+id%50)
 	g.stats.Elements += 2
 	g.decl(2, "satisfy %sCrosslink by %s;", name, config)
 }

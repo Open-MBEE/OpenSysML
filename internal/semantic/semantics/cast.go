@@ -122,34 +122,14 @@ func (r *exactRead) composes(target *symbols.Symbol) exactHolding {
 	// reading is whether a type target intersects is itself being read, so target cannot answer.
 	composed, reading := false, false
 	for general := range m.eachSelfAndSupertype(target) {
-		intersects, differences := m.IntersectingTypes(general), m.DifferencingTypes(general)
-		for _, operand := range intersects {
-			switch r.holds(operand) {
-			case exactRefused:
-				return exactRefused
-			case exactReading:
-				reading = reading || general == target
-			}
+		answer, composes := r.composedBy(general, general == target)
+		switch answer {
+		case exactRefused:
+			return exactRefused
+		case exactReading:
+			reading = true
 		}
-		composed = composed || len(intersects) > 0
-		// A type a difference subtracts refuses the value when every value of the literal's type is its.
-		for _, subtracted := range differences[min(1, len(differences)):] {
-			if m.Classifies(subtracted, r.typ) {
-				return exactRefused
-			}
-		}
-		// Of a union's types one must hold the value; of a difference's, the first.
-		for _, operands := range [][]*symbols.Symbol{m.UnioningTypes(general), differences[:min(1, len(differences))]} {
-			if len(operands) == 0 {
-				continue
-			}
-			switch answer := r.oneHolds(operands); {
-			case answer == exactHeld:
-				composed = true
-			case answer == exactRefused || general == target:
-				return exactRefused
-			}
-		}
+		composed = composed || composes
 	}
 	if reading {
 		return exactReading
@@ -158,6 +138,44 @@ func (r *exactRead) composes(target *symbols.Symbol) exactHolding {
 		return exactHeld
 	}
 	return exactRefused
+}
+
+// composedBy answers for the types composing general, target itself (own) or a supertype of it: refused when one
+// refuses the value, reading when a type target intersects is itself being read, and whether any composes general.
+func (r *exactRead) composedBy(general *symbols.Symbol, own bool) (exactHolding, bool) {
+	m := r.model
+	answer := exactHeld
+	intersects, differences := m.IntersectingTypes(general), m.DifferencingTypes(general)
+	for _, operand := range intersects {
+		switch r.holds(operand) {
+		case exactRefused:
+			return exactRefused, false
+		case exactReading:
+			if own {
+				answer = exactReading
+			}
+		}
+	}
+	composed := len(intersects) > 0
+	// A type a difference subtracts refuses the value when every value of the literal's type is its.
+	for _, subtracted := range differences[min(1, len(differences)):] {
+		if m.Classifies(subtracted, r.typ) {
+			return exactRefused, false
+		}
+	}
+	// Of a union's types one must hold the value; of a difference's, the first.
+	for _, operands := range [][]*symbols.Symbol{m.UnioningTypes(general), differences[:min(1, len(differences))]} {
+		if len(operands) == 0 {
+			continue
+		}
+		switch held := r.oneHolds(operands); {
+		case held == exactHeld:
+			composed = true
+		case held == exactRefused || own:
+			return exactRefused, false
+		}
+	}
+	return answer, composed
 }
 
 // oneHolds answers for types of which one must hold the value.

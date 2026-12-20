@@ -189,7 +189,9 @@ each with its own bundled-library snapshot:
    #3097, #3098, #3100, #3101 and #3103 had merged into `develop` by
    then. #3102 and #3105 merged while it ran, so the measured tree is
    `develop` at `ae12fc21aa` plus #3106, which was still open. #3099,
-   #3104, #3107 and #3108 are outside the cutoff and were not measured.
+   #3104, #3107 and #3108 are outside the cutoff and were not measured
+   in it; #3107 and #3112 merged before the release branch was cut and
+   are measured [after the cutoff](#reassessment-at-the-0140-cutoff).
 
 Configurations 1–3 ran six rounds interleaved, 22:23 to 05:50 UTC;
 configuration 4 ran its six rounds alone afterwards, 05:50 to 08:46
@@ -284,6 +286,121 @@ runs were not repeated.
 `sysml` is 64.2 MB on 0.13.0 and 74.3 MB at the cutoff, `sysml-lsp`
 40.1 MB and 51.5 MB; the bundled library snapshot is still 6 672 332
 bytes.
+
+**After the cutoff.** `release/0.14.0` was cut at `e44ad7b5d6` and
+took 31 more first-parent commits up to `1560d5b6cf`. That head was
+measured against `v0.13.0` on 2026-12-18 with `go1.27.5` and the
+method above: six rounds, the two trees alternated, the order reversed
+every round, 13:44 to 19:55 UTC. The release tree ran those rounds
+without the downloaded pilot and training corpora, which lost it 15
+rows in `internal/frontend/grpc`, `tests/export` and `tests/perf`, so
+both trees ran those three packages again with the corpora present,
+six further alternated rounds, 20:31 to 22:22 UTC; the figures for the
+three packages are from the second run. The load average recorded at
+the start of each package was 1.0–3.6. The rows that fail are the ones
+[listed above](#rows-that-fail), on the same sides. The cutoff tree
+(`a390a6b55f`) was not run again: its figures below are the medians of
+two rounds run alone on 2026-12-17, so only allocations, which do not
+depend on the day, are compared with it.
+
+Against 0.13.0 the release head stands where the cutoff stood: of the
+197 rows both report non-zero allocations for, 117 allocate at least
+5 % more per operation, 16 at least 5 % less and 64 are within 5 %
+(cutoff: 116, 16 and 65).
+
+One pull request after the cutoff regressed and was fixed before this
+measurement. #3137 ran the pass behind the opt-in lint
+`redefinition-outside-inheritance` over every workspace document
+whether or not the lint was selected; at `706426d630` stressmodel
+`Load/satellites=512` allocated 4.47 GB per operation against 2.81 GB
+at the cutoff and perf `ImportValues/nested/parts=2000/attrs=5`
+1 067 MB against 586 MB. #3168 runs the pass only while the lint is
+selected. Six alternated rounds of `f7bae3d8e9` against #3168 give
+`Load/satellites=128` 1 081.4 → 707.6 MiB and 4.47 → 3.16 s
+(p = 0.004), and the same bytes and allocations as the parent of
+#3137.
+
+From the cutoff to the release head, of the 223 rows both trees
+allocate in, none allocates 1 % less per operation, 36 allocate at
+least 1 % more and 5 at least 5 % more; in bytes per operation 28 of
+225 rows rise by 5 % or more. Medians, allocations and bytes per
+operation:
+
+| Row | 0.13.0 rebuilt | cutoff | `1560d5b6cf` |
+|---|---:|---:|---:|
+| perf `REPLLoadFile` | 6.441 M · 656.9 MB | 7.773 M · 760.7 MB | 7.937 M · 794.4 MB |
+| perf `Analyze/synthetic` | 5.854 M · 563.7 MB | 7.150 M · 646.6 MB | 7.266 M · 671.3 MB |
+| perf `Instantiate` | 2.468 M · 340.7 MB | 3.054 M · 392.6 MB | 3.122 M · 394.2 MB |
+| perf `Parse/synthetic` | 293.2 k · 40.83 MB | 293.2 k · 41.01 MB | 307.2 k · 42.13 MB |
+| perf `ImportValues/flat/parts=100/attrs=3` | 176.2 k · 14.59 MB | 198.6 k · 15.90 MB | 201.6 k · 16.99 MB |
+| perf `ImportValues/nested/parts=2000/attrs=5` | 5.975 M · 529.7 MB | 6.836 M · 586.1 MB | 6.934 M · 622.3 MB |
+| repl `LoadModel/elements=1000` | 614.4 k · 62.38 MB | 718.8 k · 71.98 MB | 725.3 k · 76.00 MB |
+| repl `Diagnostics/attributes=200` | 1 774 · 367.1 kB | 1 804 · 369.2 kB | 1 806 · 467.5 kB |
+| grpc `ParseSourcesRecorded/analyzed` | 989.8 k · 99.73 MB | 1.364 M · 155.5 MB | 1.427 M · 172.2 MB |
+| lsp `FormatEdits` | 596 · 760.9 kB | 679 · 981.3 kB | 778 · 1 048 kB |
+| stressmodel `Load/satellites=128` | 9.452 M · 669.7 MB | 10.43 M · 718.9 MB | 10.46 M · 741.6 MB |
+| stressmodel `Load/satellites=512` | 37.47 M · 2 624 MB | 41.35 M · 2 814 MB | 41.47 M · 2 906 MB |
+| stressmodel `EditImported/satellites=512` | 36.38 M · 2 250 MB | 38.26 M · 2 281 MB | 38.32 M · 2 374 MB |
+
+One run at a fixed iteration count at each of the 35 first-parent
+commits from `a390a6b55f` to `1560d5b6cf` places the steps:
+
+- #3138 adds 2.8–4.1 % to the bytes of the load, import and analysis
+  rows and no allocations (`Load/satellites=32` +2.8 %,
+  `LoadModel/elements=1000` +3.8 %).
+- #3139 adds 2.6 % bytes and 1.5 % allocations to
+  `ImportValues/*`.
+- #3134 adds 4.8 % allocations to `Parse/synthetic`; #3135 adds 3.7 %
+  to `Instantiate` and 1.0 % to `Analyze/synthetic`.
+- #3108 adds 14.6 % allocations and 6.8 % bytes to lsp `FormatEdits`,
+  and a cost paid once per run to codegen
+  `CompiledCalc/Collatz(27)/interpreted`: 4 329 → 8 021 allocations
+  per operation at 20 iterations, +3.0 % at the count the harness
+  chooses.
+- #3137 leaves, after #3168, +26.6 % bytes and two allocations on repl
+  `Diagnostics/attributes=*`, and +8.9 % bytes and +3.8 % allocations
+  on grpc `ParseSourcesRecorded/analyzed`, where the service judges
+  every lint and filters per request.
+
+Other rows read 5 % or more above the cutoff and follow the
+iteration count, which was lower on 2026-12-18, not the tree: perf
+`BatchConstraints` and `GRPCParseFileUncached`, model
+`ViewExposingAliasedPackages/packages=100`, grpc
+`InstantiateWarmModel`, `ParseFileColdInline` and
+`ImportCollisionScale/*`, stressmodel `Satisfy/satellites=512`. At a
+fixed count each moves by less than 2 % in bytes and allocations
+between `a390a6b55f` and `1560d5b6cf` (`BatchConstraints` 151 690 →
+151 688 allocations at four iterations). Not run at a fixed count:
+perf `IndexAddExpand/synthetic` (+4.6 % allocations),
+`StandingWritesReading/writes=160` (4 → 7 bytes) and `Lex/vehicle`
+(12 → 18 bytes), and lsp `RenameWarm`, whose bytes alternate by
+1.6 % from commit to commit.
+
+**Timings at the release head.** The six samples of 0.13.0 and of
+`1560d5b6cf` do not overlap on 52 rows; the release head is slower on
+49 of them, and the three faster ones are runtime
+`IntegerArithmeticLoopBeyondInt64` and `RationalDecimalLoop` and
+export `WriteAPIJSON/ISQAtomicNuclear/compact`. The machine was
+slower that day than on 2026-12-16 (perf `REPLLoadFile` on 0.13.0:
+3.22 s against 1.88 s), so these timings compare the two trees with
+each other and not with the tables above: `REPLLoadFile` 3.22 →
+4.64 s, `Analyze/synthetic` 3.09 → 4.21 s, `Instantiate` 1.66 →
+2.18 s, `OSLCQuery/pipeline/where-default` 221 → 348 ms, libs
+`IndexLibrary` 27.9 → 42.1 ms, runtime `MaterializePlainAttributes`
+84.3 → 235 µs. No timing was taken that separates the release head
+from the cutoff.
+
+**MCP sessions.** Eight `sysml-mcp` stdio sessions alive together
+over the 397 example models, at `706426d630` and at `3d6eecf560`,
+which has neither #3136 nor #3138; median resident set per session:
+
+| State | `3d6eecf560` | `706426d630` |
+|---|---:|---:|
+| idle after start | 441.0 MiB | 45.6 MiB |
+| after `workspace_diagnostics` | 1 763.6 MiB · 29.0 s | 812.0 MiB · 5.6 s |
+| after `evaluate` | 1 749.6 MiB | 840.2 MiB |
+
+This was not repeated at `1560d5b6cf`.
 
 ## Whole binary
 
@@ -476,7 +593,10 @@ Column 4 includes these and column 3 does not. #3054 is a refactor
 - **0.14.0 itself.** Column 4 is a local merge at `9c278df017`, and
   the [cutoff](#reassessment-at-the-0140-cutoff) a local merge of
   `develop` at `09bc054919` with #3102, #3105 and #3106; neither is the
-  release head.
+  release head. The run [after the cutoff](#reassessment-at-the-0140-cutoff)
+  measures `release/0.14.0` at `1560d5b6cf`. The seven commits from
+  there to `9367594554` change no Go file outside tests and were not
+  measured.
 - **Column 4 over the whole benchmark set.** It was run on the rows of
   the [quiet re-run](#re-runs) only.
 - **Tight timings.** The host is a shared 8-vCPU virtual machine that

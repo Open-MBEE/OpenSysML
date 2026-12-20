@@ -1,1 +1,0 @@
-- The WebAssembly gate allows a gzipped browser REPL `sysml.wasm` of 15,700,000 bytes, up from 15,650,000: `develop` had grown to 15,650,771, and the merge queue measured 15,652,493 with the next runtime change on top.

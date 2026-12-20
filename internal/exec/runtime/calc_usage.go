@@ -555,51 +555,9 @@ func (ctx *Context) startCalcUsage(shape *loadedCalc, key calcUsageKey, reader *
 	// occurrenceOf caches under the symbol, which every run would share.
 	start.occurrence = &calcOccurrence{}
 	if shape.Sym.Kind.IsBehaviorDef() {
-		start.occurrence.materialize = func() (*Instance, error) {
-			if start.occurrence.inst != nil {
-				return start.occurrence.inst, nil
-			}
-			inst, err := ctx.materialize(shape.Sym, 0, nil, "")
-			if err != nil {
-				return nil, err
-			}
-			for i, name := range shape.ParamNames {
-				if shape.Params[i].Unnamed {
-					continue
-				}
-				if value, held := start.occurrence.params.lookup(name); held {
-					if err := inst.BindFeatureValue(ctx, name, value); err != nil {
-						return nil, fmt.Errorf("%w: seed %s of object #%d: %w",
-							errActionPerformanceOccurrence, name, inst.ID, err)
-					}
-				}
-			}
-			activation := reader.activation
-			if start.engine != nil {
-				activation = start.engine.activation
-			}
-			ctx.beginPerformanceLife(inst, activation)
-			start.occurrence.inst = inst
-			return inst, nil
-		}
+		start.occurrence.materialize = func() (*Instance, error) { return ctx.definitionRunOccurrence(start) }
 	} else {
-		start.occurrence.materialize = func() (*Instance, error) {
-			if start.occurrence.inst != nil {
-				return start.occurrence.inst, nil
-			}
-			var inst *Instance
-			var err error
-			if reader.self != nil {
-				inst, err = ctx.usageOccurrenceOf(start.key, reader.self)
-			} else {
-				inst, err = ctx.occurrenceOf(start.key.sym)
-			}
-			if err != nil {
-				return nil, err
-			}
-			start.occurrence.inst = inst
-			return inst, nil
-		}
+		start.occurrence.materialize = func() (*Instance, error) { return ctx.usageRunOccurrence(start) }
 	}
 	start.ec, start.nested, start.env, start.unsupplied, err = ctx.bindCalcUsage(shape, reader, args, start.occurrence)
 	if err != nil {
@@ -630,6 +588,57 @@ func (ctx *Context) startCalcUsage(shape *loadedCalc, key calcUsageKey, reader *
 	start.engine.exprs = &shape.Exprs
 	start.host.attachPerformances(start.engine)
 	return start, nil
+}
+
+// definitionRunOccurrence is the occurrence a definition's run itself is, made on
+// the first read of `this` and seeded with the parameters bound so far.
+func (ctx *Context) definitionRunOccurrence(start *calcUsageStart) (*Instance, error) {
+	if start.occurrence.inst != nil {
+		return start.occurrence.inst, nil
+	}
+	shape := start.shape
+	inst, err := ctx.materialize(shape.Sym, 0, nil, "")
+	if err != nil {
+		return nil, err
+	}
+	for i, name := range shape.ParamNames {
+		if shape.Params[i].Unnamed {
+			continue
+		}
+		if value, held := start.occurrence.params.lookup(name); held {
+			if err := inst.BindFeatureValue(ctx, name, value); err != nil {
+				return nil, fmt.Errorf("%w: seed %s of object #%d: %w",
+					errActionPerformanceOccurrence, name, inst.ID, err)
+			}
+		}
+	}
+	activation := start.reader.activation
+	if start.engine != nil {
+		activation = start.engine.activation
+	}
+	ctx.beginPerformanceLife(inst, activation)
+	start.occurrence.inst = inst
+	return inst, nil
+}
+
+// usageRunOccurrence is the occurrence the usage itself is, made on the first
+// read of `this` as every other usage's occurrence is.
+func (ctx *Context) usageRunOccurrence(start *calcUsageStart) (*Instance, error) {
+	if start.occurrence.inst != nil {
+		return start.occurrence.inst, nil
+	}
+	var inst *Instance
+	var err error
+	if start.reader.self != nil {
+		inst, err = ctx.usageOccurrenceOf(start.key, start.reader.self)
+	} else {
+		inst, err = ctx.occurrenceOf(start.key.sym)
+	}
+	if err != nil {
+		return nil, err
+	}
+	start.occurrence.inst = inst
+	return inst, nil
 }
 
 // enterCalcUsageRun spends the calc depth on the usage and marks it running for the

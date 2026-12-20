@@ -1,7 +1,7 @@
 connectrpc.com/connect v1.21.1 h1:h2kacdlzXpZU2OQFSv98xkjYXNUSr/ptxmGVbS/+CRM=
 connectrpc.com/connect v1.21.1/go.mod h1:fhMcVJ5w6r/yTYhnkEbW6+sIF7OZ5Ay7KYgmfebh2ek=
-github.com/Open-MBEE/OpenSysML-Extensions-Library v1.0.1-0.20261211051736-4c250978b694 h1:kSnN90/tYq1RxYqbqtQrDlyFCIB0BkDYhZFsfEqSu3A=
-github.com/Open-MBEE/OpenSysML-Extensions-Library v1.0.1-0.20261211051736-4c250978b694/go.mod h1:x6BzJOA2pIcH76dsySGnsr4DSwNFU2Jpvtd8h5+X7ng=
+github.com/Open-MBEE/OpenSysML-Extensions-Library v1.1.0 h1:hBQigKL1NxZ2dJs27+MPhxDkNhOu/0ElFkPXB/CyNZ8=
+github.com/Open-MBEE/OpenSysML-Extensions-Library v1.1.0/go.mod h1:x6BzJOA2pIcH76dsySGnsr4DSwNFU2Jpvtd8h5+X7ng=
 github.com/andybalholm/brotli v1.3.0 h1:IdkhjSe/+34U+fP7FSR2Q6Poj1hnHUa2GoWmzXJd6qY=
 github.com/andybalholm/brotli v1.3.0/go.mod h1:rzTDkvFWvIrjDXZHkuS16NPggd91W3kUSvPlQ1pLaKY=
 github.com/chzyer/logex v1.2.1 h1:XHDu3E6q+gdHgsdTPH6ImJMIp436vR6MPtH8gP05QzM=

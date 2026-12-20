@@ -125,27 +125,7 @@ func (m *Model) ownRedefinitions(sym, exclude *symbols.Symbol, statedKept bool) 
 	m.resolver.Enter()
 	own := &ownRedefinitions{owner: sym}
 	add := func(feature *symbols.Symbol) bool {
-		if feature == exclude && !statedKept {
-			return true
-		}
-		targets, reach := m.maskingRedefinedFeatures(feature), m.redefinitionReach(feature)
-		if feature == exclude {
-			targets, reach = m.statedRedefinitions(feature, targets)
-		}
-		for _, target := range targets {
-			if target != nil && !redefinesSibling(feature, target) {
-				if own.direct == nil {
-					own.direct = make(map[*symbols.Symbol]bool)
-				}
-				own.direct[target] = true
-			}
-		}
-		for target := range reach {
-			if own.closure == nil {
-				own.closure = make(map[*symbols.Symbol]bool)
-			}
-			own.closure[target] = true
-		}
+		m.addOwnRedefinitions(own, feature, exclude, statedKept)
 		return true
 	}
 	sym.Scope.ForEachMember(add)
@@ -171,6 +151,32 @@ func (m *Model) ownRedefinitions(sym, exclude *symbols.Symbol, statedKept bool) 
 		}
 	}
 	return own
+}
+
+// addOwnRedefinitions adds to own what feature redefines: nothing for an exclude
+// whose stated redefinitions are not kept, else only what it redefines without stating it.
+func (m *Model) addOwnRedefinitions(own *ownRedefinitions, feature, exclude *symbols.Symbol, statedKept bool) {
+	if feature == exclude && !statedKept {
+		return
+	}
+	targets, reach := m.maskingRedefinedFeatures(feature), m.redefinitionReach(feature)
+	if feature == exclude {
+		targets, reach = m.statedRedefinitions(feature, targets)
+	}
+	for _, target := range targets {
+		if target != nil && !redefinesSibling(feature, target) {
+			if own.direct == nil {
+				own.direct = make(map[*symbols.Symbol]bool)
+			}
+			own.direct[target] = true
+		}
+	}
+	for target := range reach {
+		if own.closure == nil {
+			own.closure = make(map[*symbols.Symbol]bool)
+		}
+		own.closure[target] = true
+	}
 }
 
 // keepOwnMembers drops sym and the members it declares from sets: a local

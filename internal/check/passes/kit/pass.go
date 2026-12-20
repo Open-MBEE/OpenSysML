@@ -122,6 +122,9 @@ type Options struct {
 	// UnusedDefinitions also judges unused-definition, the one hygiene lint that
 	// gathers the names every workspace document writes, again after each edit.
 	UnusedDefinitions bool
+	// RedefinitionsOutsideInheritance also judges redefinition-outside-inheritance outside
+	// strict conformance, the one lint that resolves the members of every type a feature is declared in.
+	RedefinitionsOutsideInheritance bool
 	// Context, when set, stops the run between passes once it is done; the caller
 	// then discards the partial diagnostics. A workspace's kept options leave it nil.
 	Context context.Context

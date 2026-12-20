@@ -151,7 +151,7 @@ func TestSatisfactionSubjectBindingWinsOverTheRequirementsOwn(t *testing.T) {
 			}
 
 			requirement touchdown : TouchdownRequirement {
-				subject = slowLander;
+				subject default = slowLander;
 			}
 
 			part analysisContext {

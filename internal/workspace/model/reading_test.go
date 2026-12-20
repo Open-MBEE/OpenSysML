@@ -99,7 +99,7 @@ func TestSupposingReadsATextTheWorkspaceDoesNotKeep(t *testing.T) {
 
 	var edited *EditResult
 	err := ws.Supposing(held, []byte("package P {\n}\n"), func(r *Reading) error {
-		if got := r.Declared("a.sysml", "P"); got == nil {
+		if r.Declared("a.sysml", "P") == nil {
 			t.Error("the supposed package is not declared in the reading")
 		}
 		op := edit.AddMember("P", "part", "engine")

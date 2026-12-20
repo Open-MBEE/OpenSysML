@@ -12,8 +12,8 @@ package Demo {
 		require constraint { w.m == 0 }
 	}
 
-	requirement zeroed : Zeroed { subject w = good; }
-	requirement bounded : Zeroed { subject w = good; }
+	requirement zeroed : Zeroed { subject w default = good; }
+	requirement bounded : Zeroed { subject w default = good; }
 
 	verification def ZeroCheck {
 		subject w : Widget;

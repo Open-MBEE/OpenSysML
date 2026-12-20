@@ -22,7 +22,7 @@ package Landing {
     }
 
     requirement softLanding : SoftLanding {
-        subject lander = scout;
+        subject lander default = scout;
     }
 
     verification def TouchdownCheck {

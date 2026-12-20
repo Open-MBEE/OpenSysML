@@ -1,1 +1,0 @@
-- **Report contradictory SysML v1 connector receivers.** A resolved single-part nested path that differs from the UML receiver now marks the connector approximated and identifies both source references and the emitted path; generated notation is unchanged.

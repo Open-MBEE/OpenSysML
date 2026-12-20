@@ -655,11 +655,11 @@ export class DiagramPanels implements vscode.Disposable {
     let applied = false;
     try {
       // An exported file says which view it draws; one drawn from scratch is asked about only once that fails.
-      const result = await plan().catch(async (unnamed: unknown) => {
+      const result = await plan().catch(async (error_: unknown) => {
         const host = await this.drawingHost(client, document, basename(file));
         const drawn = await drawnView(host);
         if (drawn === undefined) {
-          throw unnamed;
+          throw error_;
         }
         if (drawn === "cancelled") {
           return undefined;
@@ -1448,7 +1448,8 @@ class DiagramPanel {
       return undefined;
     }
     if (!kinds.includes(memberKind)) {
-      void vscode.window.showErrorMessage(`A ${memberKind} cannot be declared ${node ? `in ${node.fqn}` : "from this diagram"}.`);
+      const where = node ? `in ${node.fqn}` : "from this diagram";
+      void vscode.window.showErrorMessage(`A ${memberKind} cannot be declared ${where}.`);
       return undefined;
     }
     const owner: Destination | undefined = node && declaredHere(node) ? { fqn: node.fqn, node } : await this.addOwner(rendering, memberKind);
@@ -1489,11 +1490,13 @@ class DiagramPanel {
   }
 
   private destinationItem({ fqn, node: into }: Destination): vscode.QuickPickItem & { fqn: string } {
-    return into
-      ? { label: into.name, description: into.type ? `${into.kind} : ${into.type}` : into.kind, detail: into.fqn, fqn }
-      : fqn === ""
-        ? { label: "Document", description: "a top-level declaration", fqn }
-        : { label: nameSegments(fqn).at(-1) as string, description: "not drawn", detail: fqn, fqn };
+    if (into) {
+      return { label: into.name, description: into.type ? `${into.kind} : ${into.type}` : into.kind, detail: into.fqn, fqn };
+    }
+    if (fqn === "") {
+      return { label: "Document", description: "a top-level declaration", fqn };
+    }
+    return { label: nameSegments(fqn).at(-1) as string, description: "not drawn", detail: fqn, fqn };
   }
 
   // A connection joins the node the menu was opened on to one picked from those it can

@@ -26,13 +26,13 @@ type StrictRedefinitionPass struct{}
 func (StrictRedefinitionPass) Level() PassLevel { return LevelConstraint }
 
 // Run walks the document's features in strict conformance, and a workspace
-// document's for the lint where the caller applies a lint selection.
+// document's for the lint where the caller judges it.
 func (StrictRedefinitionPass) Run(ctx *Context, name string, root *ast.RootNamespace) []diag.Diagnostic {
 	if ctx == nil || ctx.Index == nil || root == nil {
 		return nil
 	}
 	lint := !ctx.Options.Conformance.IsStrict()
-	if lint && (!ctx.Options.ModelHygiene || ctx.Index.IsLibraryDocument(name)) {
+	if lint && (!ctx.Options.RedefinitionsOutsideInheritance || ctx.Index.IsLibraryDocument(name)) {
 		return nil
 	}
 	rootScope := ctx.Index.DocumentRoot(name)
