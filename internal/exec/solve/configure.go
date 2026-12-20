@@ -205,6 +205,14 @@ func (s *session) enumerate(q *Query, vars []*Var, limit int) (*Result, error) {
 		result.Status, result.Truncated, result.Undecided = StatusSat, true, true
 		return nil, &partialResult{result: result, err: err}
 	}
+	undecided := func(reason string) (*Result, error) {
+		result.Reason = reason
+		result.Status = StatusUnknown
+		if len(result.Solutions) > 0 {
+			result.Status, result.Truncated, result.Undecided = StatusSat, true, true
+		}
+		return result, nil
+	}
 	for {
 		status, err := s.verdict()
 		if err != nil {
@@ -220,20 +228,26 @@ func (s *session) enumerate(q *Query, vars []*Var, limit int) (*Result, error) {
 			result.Status = StatusSat
 			return result, nil
 		case StatusUnknown:
-			result.Reason = s.reasonUnknown()
-			if len(result.Solutions) == 0 {
-				result.Status = StatusUnknown
-				return result, nil
-			}
-			// The configurations found stand; whether others exist is undecided.
-			result.Status, result.Truncated, result.Undecided = StatusSat, true, true
-			return result, nil
+			return undecided(s.reasonUnknown())
 		}
-		values, err := s.values(vars)
-		if err == nil {
-			err = s.liveness(values)
-		}
+		// Replay before projecting. A hidden variable can make the selection
+		// impossible for the evaluator even when the solver admits it.
+		model, err := s.values(q.Vars)
 		if err != nil {
+			return fail(err)
+		}
+		if ok, reason := replayWitness(q, model); !ok {
+			return undecided(reason)
+		}
+		byVar := make(map[*Var]Assignment, len(model))
+		for _, a := range model {
+			byVar[a.Var] = a
+		}
+		values := make([]Assignment, len(vars))
+		for i, v := range vars {
+			values[i] = byVar[v]
+		}
+		if err := s.liveness(values); err != nil {
 			return fail(err)
 		}
 		result.Solutions = append(result.Solutions, values)

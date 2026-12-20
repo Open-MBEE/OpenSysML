@@ -1,0 +1,1 @@
+`%optimize` now checks that the evaluator accepts the assignment and attains the reported objective values. `%configure … all` checks the full assignment before listing a selection. A failed check leaves the answer undecided or the list incomplete.
