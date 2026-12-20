@@ -1127,10 +1127,14 @@ func (s *Service) inlineInput(name, language, content string) (sourceInput, erro
 	if language == convert.FormatTurtle.String() {
 		from = convert.FormatTurtle
 	}
+	return s.graphInput(name, language, []byte(content), from)
+}
+
+func (s *Service) graphInput(name, language string, data []byte, from convert.Format) (sourceInput, error) {
 	var warnings []string
-	text, written, err := convert.ModelNotation(name, []byte(content), from, func(message string) {
+	text, written, err := convert.ModelNotationWithLibrary(name, data, from, func(message string) {
 		warnings = append(warnings, message)
-	})
+	}, s.exportLibrary())
 	if err != nil {
 		return sourceInput{}, statusError(connect.CodeInvalidArgument, err.Error())
 	}
@@ -1176,24 +1180,16 @@ func (s *Service) fileInput(path string) (sourceInput, error) {
 	if err != nil {
 		return sourceInput{}, err
 	}
-	if from, err := convert.FormatOfPath(path); err == nil && from == convert.FormatTurtle {
-		if err := s.requireCapability(CapabilityParseGraphFormats); err != nil {
-			return sourceInput{}, err
+	if from, err := convert.FormatOfPath(path); err == nil && (from == convert.FormatAPIJSON || from == convert.FormatTurtle) {
+		if from == convert.FormatTurtle {
+			if err := s.requireCapability(CapabilityParseGraphFormats); err != nil {
+				return sourceInput{}, err
+			}
 		}
-	}
-	var warnings []string
-	text, written, err := convert.ModelSource(path, data, func(message string) {
-		warnings = append(warnings, message)
-	})
-	if err != nil {
-		return sourceInput{}, statusError(connect.CodeInvalidArgument, err.Error())
-	}
-	kind := source.KindOf(path)
-	if written != "" {
-		kind = notationKind(written)
+		return s.graphInput(path, "", data, from)
 	}
 	return sourceInput{
-		name: path, content: string(text), kind: kind, warnings: warnings,
+		name: path, content: string(data), kind: source.KindOf(path),
 	}, nil
 }
 

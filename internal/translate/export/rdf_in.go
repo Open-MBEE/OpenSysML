@@ -128,7 +128,12 @@ func APIJSONToSysMLWithLibrary(data []byte, warn func(string), library *Library)
 // ToNotation converts a graph to notation as ToSysMLWarn does, and names the grammar the notation
 // is written in, "sysml" or "kerml": the one the graph records, else the one it reads as.
 func ToNotation(graph *rdf.Graph, warn func(string)) (notation []byte, language string, err error) {
-	return toNotation(graph, warn, false, nil)
+	return ToNotationWithLibrary(graph, warn, nil)
+}
+
+// ToNotationWithLibrary reads graph references over a library snapshot and names the grammar.
+func ToNotationWithLibrary(graph *rdf.Graph, warn func(string), library *Library) (notation []byte, language string, err error) {
+	return toNotation(graph, warn, false, library)
 }
 
 func toSysML(graph *rdf.Graph, warn func(string), owned bool, library *Library) ([]byte, error) {

@@ -190,10 +190,15 @@ func ModelSource(name string, data []byte, warn func(string)) (text []byte, lang
 // ModelNotation reads data, a model in a graph format (FormatAPIJSON or FormatTurtle), as
 // the notation the parser takes, and names the grammar of that notation: "sysml" or "kerml".
 func ModelNotation(name string, data []byte, from Format, warn func(string)) (text []byte, language string, err error) {
+	return ModelNotationWithLibrary(name, data, from, warn, nil)
+}
+
+// ModelNotationWithLibrary reads a model graph over a library snapshot.
+func ModelNotationWithLibrary(name string, data []byte, from Format, warn func(string), library *export.Library) (text []byte, language string, err error) {
 	var graph *rdf.Graph
 	switch from {
 	case FormatAPIJSON:
-		graph, err = readAPIJSON(name, data, nil)
+		graph, err = readAPIJSON(name, data, library)
 	case FormatTurtle:
 		if graph, err = rdf.ParseTurtle(data); err != nil {
 			err = &SyntaxError{Name: name, Messages: []string{err.Error()}}
@@ -204,7 +209,7 @@ func ModelNotation(name string, data []byte, from Format, warn func(string)) (te
 	if err != nil {
 		return nil, "", err
 	}
-	return export.ToNotation(graph, warn)
+	return export.ToNotationWithLibrary(graph, warn, library)
 }
 
 // SyntaxError reports that the input could not be read as its format. It lists
