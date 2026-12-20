@@ -118,7 +118,7 @@ An origin is the record's path, kind word and name, with its element id when it 
 ## The model document
 
 `<model>.ir.json` is a `model` (`$defs/model` of the schema): the tables of an artifact, shared
-by every behavior of the model, and two more.
+by every behavior of the model, and three more.
 
 - **`behaviors`**: the model's actions and state machines, an element's members in declaration
   order before those a branch or a loop of it declares (every one a
@@ -139,13 +139,35 @@ by every behavior of the model, and two more.
   unique values and yields to a holder's binding. There is a shape for every element a record
   of the model names and for every element a shape names in turn, the library types they reach
   included, so the list is closed: a feature's type is an element whose shape is in it.
+- **`relations`**: how a type or a feature stands to the others, one record for each the
+  tables name and each a record names in turn. It names the type or feature that declares it
+  as `owner`, its direct generals as `specializes` (declaration order, the implied ones
+  included), the feature it reference-subsets as `references`, and the features it redefines
+  itself as `redefines` (by clause, then by position). Three questions are answered from the
+  records alone, and `bir.Reader` answers them:
+  - *All it specializes* is the closure of `specializes`, breadth first, each general once,
+    the element itself left out.
+  - *All it redefines* is the closure of `redefines`, depth first, each feature once.
+  - *Its member under a name* is the one its `members` states for the name; else the member
+    of the first of `specializes`, in order, to have one under it; else that of `references`.
+    `members` therefore holds only the names this rule would answer differently: a member the
+    element declares, a feature that takes the name of the one it redefines, a name two
+    generals disagree on, and, with no element, a name it does not inherit though a general
+    has a member under it (a feature redefined under another name).
+
+  A package has no relations record: a name a package resolves is resolved when the model is
+  lowered, or is carried as written.
 
 The root of the schema stays one behavior alone, the `artifact`, because that is what a
 graph's id digests: a shape changes when a general of the type changes, and a graph's id
 must not.
 
 Shapes are read from the interpreter's own answer (`Context.FeaturesOf`), which is what it
-instantiates an object from, through `lower.Shapes`.
+instantiates an object from, through `lower.Shapes`; relations are read from the semantic
+model (`DirectSupertypes`, `ReferencedFeature`, `DirectRedefinedFeatures`, and `LookupMember` under each of `MemberNames`)
+through `lower.Content`. The determinism test asks a reader of each decoded corpus model all
+that every related element specializes and redefines and its member under every name it or a
+direct general has one, and holds the answers to the semantic model's.
 
 ## What version 1 does not carry
 
@@ -156,10 +178,11 @@ instantiates an object from, through `lower.Shapes`.
 - **The rest of a declaration a record names.** A `declareUsage`, an asserted usage, a
   performed type and an anonymous feature a binding reaches through are in the form by name and
   scope, and a performed action by the name its call spells. A model carries the features,
-  types, multiplicities and values of its elements as shapes; what an element specializes,
-  redefines and subsets, its members by name and its metadata are not in it, so the
-  interpreter cannot yet run from a decoded model, and names lowering left to the run are
-  carried as written.
+  types, multiplicities and values of its elements as shapes, and what each specializes,
+  references and redefines with its members by name as relations; an element's metadata, the
+  ends of a connector, the members and imports of a package and the other questions the
+  interpreter asks of a declaration are not in it, so the interpreter cannot yet run from a
+  decoded model, and names lowering left to the run are carried as written.
 - **Calculations.** A calculation body is not an artifact kind.
 - **The trace record format and the trace map**, each with its own schema.
 

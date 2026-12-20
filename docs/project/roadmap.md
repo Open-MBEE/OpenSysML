@@ -2936,10 +2936,11 @@ else in the track.
 encoder, decoder and digest, the lowering of an action or state machine graph to it,
 byte-stable over the execution conformance corpus, the form's machine-readable schema, which
 every form of that corpus validates against, and the per-model document, which holds a model's
-behaviors over shared tables with the shape of every element they name
+behaviors over shared tables with the shape and the relations (what it specializes, references
+and redefines, and its members by name) of every element they name
 ([the canonical form](../internals/design/behavior-ir-schema.md)). **Remaining:** the rest of
-the content of the elements a record names (what each specializes, redefines and subsets, its
-members and its metadata), so that the form is enough to run from; the interpreter entry that
+the content of the elements a record names (metadata, connector ends, a package's members and
+imports), so that the form is enough to run from; the interpreter entry that
 runs from a decoded artifact, with the corpus and its golden traces through it; calculation
 bodies; the machine-readable schemas of the trace record and the trace map; and the
 written semantics with its rule-to-case table.

@@ -1093,6 +1093,24 @@
       ],
       "type": "object"
     },
+    "member": {
+      "additionalProperties": false,
+      "description": "The member an element has under a name.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The member; absent where the element has none under the name though a general does."
+        },
+        "name": {
+          "description": "The name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
     "model": {
       "additionalProperties": false,
       "description": "The behaviors of one model in closed form, over tables they share, with the shape of every element those tables name. It is the document `<model>.ir.json` holds; the schema's root is one behavior alone, the form a graph's id digests.",
@@ -1128,6 +1146,13 @@
           },
           "type": "array"
         },
+        "relations": {
+          "description": "How each type and feature the tables name stands to the others, in element order.",
+          "items": {
+            "$ref": "#/$defs/relations"
+          },
+          "type": "array"
+        },
         "scopes": {
           "description": "The namespaces names resolve in.",
           "items": {
@@ -1154,6 +1179,7 @@
         "expressions",
         "flows",
         "shapes",
+        "relations",
         "behaviors"
       ],
       "type": "object"
@@ -1708,6 +1734,49 @@
       "maximum": 4294967295,
       "minimum": 0,
       "type": "integer"
+    },
+    "relations": {
+      "additionalProperties": false,
+      "description": "How a type or a feature stands to the model's other elements. A reader answers all it specializes, all it redefines and its member under a name from these records alone.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The type or feature the record is of."
+        },
+        "members": {
+          "description": "The names whose member is not the one found by asking each of `specializes` in order and then `references` and taking the first that has one.",
+          "items": {
+            "$ref": "#/$defs/member"
+          },
+          "type": "array"
+        },
+        "owner": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The type or feature that declares it; absent for one a package declares."
+        },
+        "redefines": {
+          "description": "The features it redefines itself, by clause and then by position. All it redefines is their closure, depth first, each feature once.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
+        "references": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The feature it reference-subsets, whose members it has as it has its generals'."
+        },
+        "specializes": {
+          "description": "Its direct generals in declaration order, the implied ones included. All it specializes is their closure, breadth first, each general once.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "element"
+      ],
+      "type": "object"
     },
     "runToCompletion": {
       "additionalProperties": false,

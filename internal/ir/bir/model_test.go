@@ -30,6 +30,14 @@ func sampleModel() *Model {
 			ValueIsDefault: true,
 			Unique:         true,
 		}}}},
+		Relations: []Relations{{
+			Element:     1,
+			Owner:       1,
+			Specializes: []ElementRef{1},
+			References:  1,
+			Redefines:   []ElementRef{1},
+			Members:     []Member{{Name: "x", Element: 1}, {Name: "y"}},
+		}},
 		Units: []Unit{
 			{Element: 1, Kind: KindAction, Root: 1},
 			{Element: 1, Kind: KindStateMachine, Machine: machine.Machine},
@@ -61,7 +69,7 @@ func TestModelRoundTripsThroughDecode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a model of no behavior: %v", err)
 	}
-	for _, table := range []string{`"elements": []`, `"shapes": []`, `"behaviors": []`} {
+	for _, table := range []string{`"elements": []`, `"shapes": []`, `"relations": []`, `"behaviors": []`} {
 		if !strings.Contains(string(empty), table) {
 			t.Errorf("a model of no behavior leaves out %s", table)
 		}
@@ -84,6 +92,18 @@ func TestValidateModelRefusesWhatItCannotRun(t *testing.T) {
 		{"a behavior of no kind", func(m *Model) { m.Units[0].Kind = "" }, false},
 		{"an invalid behavior with a flow", func(m *Model) { m.Units[2].Root = 1 }, false},
 		{"an invalid behavior of no kind", func(m *Model) { m.Units[2].Kind = "calculation" }, false},
+		{"two records relating one element", func(m *Model) { m.Relations = []Relations{{Element: 1}, {Element: 1}} }, false},
+		{"a member of no name", func(m *Model) { m.Relations = []Relations{{Element: 1, Members: []Member{{Element: 1}}}} }, false},
+		{"two members under one name", func(m *Model) {
+			m.Relations = []Relations{{Element: 1, Members: []Member{{Name: "x", Element: 1}, {Name: "x"}}}}
+		}, false},
+		{"a relation to no element", func(m *Model) {
+			m.Relations = []Relations{{Element: 1, Specializes: []ElementRef{ElementRef(len(m.Elements) + 1)}}}
+		}, true},
+		{"a member that is no element", func(m *Model) {
+			m.Relations = []Relations{{Element: 1, Members: []Member{{Name: "x", Element: ElementRef(len(m.Elements) + 1)}}}}
+		}, true},
+		{"relations of no element", func(m *Model) { m.Relations = []Relations{{}} }, true},
 		{"an operator of no value", func(m *Model) { m.Shapes[0].Features[0].Value = nil }, false},
 		{"a value's scope of no value", func(m *Model) {
 			f := &m.Shapes[0].Features[0]

@@ -640,13 +640,42 @@ type EntryTransition struct {
 // Model is the behaviors of one model in closed form, over tables they share, with the
 // shape of every element those tables name.
 type Model struct {
-	Version     int       `json:"version"`
-	Elements    []Element `json:"elements"`
-	Scopes      []Scope   `json:"scopes"`
-	Expressions [][]Expr  `json:"expressions"`
-	Flows       []Flow    `json:"flows"`
-	Shapes      []Shape   `json:"shapes"`
-	Units       []Unit    `json:"behaviors"`
+	Version     int         `json:"version"`
+	Elements    []Element   `json:"elements"`
+	Scopes      []Scope     `json:"scopes"`
+	Expressions [][]Expr    `json:"expressions"`
+	Flows       []Flow      `json:"flows"`
+	Shapes      []Shape     `json:"shapes"`
+	Relations   []Relations `json:"relations"`
+	Units       []Unit      `json:"behaviors"`
+}
+
+// Relations is how a type or a feature stands to the model's other elements: what owns
+// it, what it specializes, references and redefines itself, and the members it has by
+// name where they are not those of what it specializes or references.
+type Relations struct {
+	Element ElementRef `json:"element"`
+	// Owner is the element declaring this one, 0 for one a package or no element declares.
+	Owner ElementRef `json:"owner,omitempty"`
+	// Specializes is its direct generals in declaration order, the implied ones included.
+	// All it specializes is their closure, breadth first, each general once.
+	Specializes []ElementRef `json:"specializes,omitempty"`
+	// References is the feature it reference-subsets, whose members it has as its generals'.
+	References ElementRef `json:"references,omitempty"`
+	// Redefines is the features it redefines itself, by clause and then by position. All
+	// it redefines is their closure, depth first, each feature once.
+	Redefines []ElementRef `json:"redefines,omitempty"`
+	// Members is the names whose member is not the one found by asking each of
+	// Specializes in order and then References and taking the first that has one: a
+	// member it declares, one a redefinition puts in place of an inherited one, one that
+	// two generals disagree on, or none at all where it does not inherit theirs.
+	Members []Member `json:"members,omitempty"`
+}
+
+// Member is the member an element has under a name, 0 where it has none though a general does.
+type Member struct {
+	Name    string     `json:"name"`
+	Element ElementRef `json:"element,omitempty"`
 }
 
 // Unit is one behavior of a model: an action, which runs the flow Root names, or a state
