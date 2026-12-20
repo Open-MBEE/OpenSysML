@@ -684,11 +684,10 @@ func checkNodeResultParameters(graph *lower.ActionGraph) error {
 		return nil
 	}
 	for _, id := range graph.NodeIDs() {
-		node := graph.DeclOf(id)
 		for _, f := range graph.FeaturesOf(id) {
-			if f.IsResult && !semantics.DeclaresFunction(node) {
+			if f.IsResult && !graph.DeclaresFunction(id) {
 				return fmt.Errorf("%w: action node %s declares `return %s`; write `out %s`",
-					errActionResultParameter, ActionNodeName(node), f.Name, f.Name)
+					errActionResultParameter, graph.NodeName(id), f.Name, f.Name)
 			}
 		}
 		if sub := graph.SubflowOf(id); sub != nil && sub.Graph != nil {

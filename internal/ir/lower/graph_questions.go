@@ -209,6 +209,11 @@ func (g *ActionGraph) NamesOf(id program.NodeID) []string {
 	return names
 }
 
+// DeclaresFunction reports whether the node behind id is a function, which alone may declare a `return` parameter.
+func (g *ActionGraph) DeclaresFunction(id program.NodeID) bool {
+	return semantics.DeclaresFunction(g.Provenance.Node(id))
+}
+
 // TraceLabel names the node behind id as a trace names it: by its name, else by what it does.
 func (g *ActionGraph) TraceLabel(id program.NodeID) string {
 	return NodeLabel(g.Provenance.Node(id))
