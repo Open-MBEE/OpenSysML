@@ -371,7 +371,11 @@ func TestExplainedSatisfiableElementHasNoCore(t *testing.T) {
 		in i : Integer;
 		assert constraint { i > 5 }
 	`), "test::C")
-	if result := explained(t, solver, q, StatusSat); result.Core != nil {
+	result := explained(t, solver, q, StatusSat)
+	if ok, why := replayWitness(q, result.Model); !ok {
+		t.Fatalf("explanation has no valid witness: %s", why)
+	}
+	if result.Core != nil {
 		t.Fatalf("a satisfiable query came with a core: %v", coreConditions(result.Core))
 	}
 }

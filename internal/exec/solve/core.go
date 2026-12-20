@@ -60,6 +60,11 @@ func (s *Solver) Explain(ctx context.Context, q *Query) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The labelled check reads no model. Obtain and replay an assignment
+	// before reporting a witness, even for a comparison without arithmetic.
+	if result.Status == StatusSat {
+		return s.Solve(ctx, q)
+	}
 	if result.Status != StatusUnsat || result.Core == nil {
 		return result, nil
 	}
