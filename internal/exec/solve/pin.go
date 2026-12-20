@@ -666,6 +666,7 @@ func (t *translator) definedAs(p Pin, v *Var, text string, term *Term) (*Term, e
 	case term.Sort.Kind == v.Sort.Kind && (term.Sort.Kind != SortDatatype || term.Sort.Name == v.Sort.Name):
 		return term, nil
 	case v.Sort.Kind == SortReal && term.Sort.Kind == SortInt:
+		v.Binary64 = false
 		return ToReal(term), nil
 	}
 	return nil, t.pinRefusal(p, v, text, msgValuesAre+v.Sort.Name+", and "+text+" yields "+term.Sort.Name)

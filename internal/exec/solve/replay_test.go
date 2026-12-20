@@ -244,3 +244,39 @@ func TestReplayDerivedReal(t *testing.T) {
 	}
 	solved(t, requireSolver(t), q, StatusSat)
 }
+
+// A Real derived from an Integer stays exact in holdAsReal, so Confirm must
+// evaluate its arithmetic exactly rather than rounding it to binary64.
+func TestReplayDerivedIntegerReal(t *testing.T) {
+	ctx, idx := fixture(t, "derived-int-real.sysml", `package test {
+		private import ScalarValues::*;
+		part def P {
+			attribute a : Integer;
+			attribute x : Real = a;
+			assert constraint rounded { a == 9007199254740993 and x + 1 == 9007199254740992 }
+			assert constraint exact { a == 9007199254740993 and x + 1 == 9007199254740994 }
+		}
+	}`)
+	pins := declaredPins(t, ctx, idx, "test::P")
+	values := map[string]ModelValue{
+		"test::P::a": {Kind: SortInt, Number: big.NewRat(9007199254740993, 1)},
+		"test::P::x": {Kind: SortReal, Number: big.NewRat(9007199254740993, 1)},
+	}
+	roundedSym := symbolNamed(t, idx, "test::P::rounded")
+	roundedQ, err := ConstraintWith(ctx, roundedSym, roundedSym.OwnerScope, pins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := roundedQ.Confirm(values); ok {
+		t.Fatal("derived integer Real rounded its arithmetic in Confirm")
+	}
+	exactSym := symbolNamed(t, idx, "test::P::exact")
+	exactQ, err := ConstraintWith(ctx, exactSym, exactSym.OwnerScope, pins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, why := exactQ.Confirm(values); !ok {
+		t.Fatalf("derived integer Real exact witness rejected: %s", why)
+	}
+	solved(t, requireSolver(t), exactQ, StatusSat)
+}
