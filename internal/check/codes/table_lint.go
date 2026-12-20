@@ -52,6 +52,34 @@ var lintCodes = []Entry{
 			"Declare its values; the quick fix writes a placeholder value to rename. This lint is off until enabled with `-enable-lint empty-enum`.",
 		Spec: "",
 	},
+	{
+		Code: "untyped-usage", Tier: TierLint, Severity: "warning",
+		Summary: "a named part, item, attribute, port, action or state usage stating no type (opt-in)",
+		Meaning: "The usage is typed by no definition and subsets or redefines no feature, so it is only what its kind's library base type is and a reader has its name alone to tell what it holds. A parameter, a variant, an end and an action written with its statement take their meaning from where they are written, and are left alone. " +
+			"Type the usage by a definition, or subset or redefine a feature. This lint is off until enabled with `-enable-lint untyped-usage`.",
+		Spec: "",
+	},
+	{
+		Code: "unused-parameter", Tier: TierLint, Severity: "warning",
+		Summary: "an input parameter of a behavior definition its body never names (opt-in)",
+		Meaning: "An `in` or `inout` parameter of an action, calculation, constraint, requirement or case definition is spelled by no name written in the definition's body, so what is passed for it changes nothing the definition does. An abstract definition, one that declares its parameters and nothing else, and a parameter that redefines another state a signature, and are left alone. " +
+			"Use the parameter or remove it. This lint is off until enabled with `-enable-lint unused-parameter`.",
+		Spec: "",
+	},
+	{
+		Code: "redefinition-outside-inheritance", Tier: TierLint, Severity: "warning",
+		Summary: "`:>>` naming a feature reached through the enclosing namespace, not inherited (opt-in)",
+		Meaning: "A redefinition replaces a feature its owner declares or inherits, but the name written resolves only through an import or the enclosing namespace, to a feature of another type: usually an inherited feature of the same name was meant, or a subsetting. " +
+			"Redefine a feature of the owning type, or subset the feature instead. `-strict` refuses the same redefinitions as `redefinition-resolves-to-nothing`. This lint is off until enabled with `-enable-lint redefinition-outside-inheritance`.",
+		Spec: "",
+	},
+	{
+		Code: "unit-precedence", Tier: TierLint, Severity: "warning",
+		Summary: "a unit after the right operand of `/`, `%` or `**` between plain numbers (opt-in)",
+		Meaning: "The quantity operator `[unit]` binds tighter than every arithmetic operator, so `1 / 15 [km]` divides 1 by 15 km, a reciprocal length, where `(1 / 15) [km]` is a length. The lint holds where both numbers are plain and no parenthesis says which was meant; a `+` or `-` so written is reported as `incommensurable-operands`. " +
+			"Parenthesize the number the unit measures; the quick fix measures the whole result. This lint is off until enabled with `-enable-lint unit-precedence`.",
+		Spec: "",
+	},
 }
 
 // The extension libraries the method codes cite.

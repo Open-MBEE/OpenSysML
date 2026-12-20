@@ -330,3 +330,20 @@ func TestHygieneLintsReadKerMLClassifiersAsDefinitions(t *testing.T) {
 		t.Errorf("fixes = %q, want %q", got, want)
 	}
 }
+
+func TestCodeActionParenthesizesTheMeasuredResult(t *testing.T) {
+	t.Parallel()
+	const src = "package P {\n    private import SI::*;\n    attribute pace = 1 / 15 [km];\n}\n"
+	const file = "/tmp/hygiene_unit.sysml"
+	s, ws := hygieneServer(t, passes.CodeUnitPrecedence)
+	name := uri.File(file).FsPath()
+	ws.Open(name, []byte(src), 1)
+	acts := fixesOf(t, s, name)
+	if len(acts) != 1 || acts[0].Title != "Measure the whole result in km" {
+		t.Fatalf("quick fixes = %v, want the one parenthesizing the result", titlesOf(acts))
+	}
+	got := applyAll(t, src, acts[0], file)
+	if want := strings.Replace(src, "1 / 15 [km]", "(1 / 15) [km]", 1); got != want {
+		t.Fatalf("fixed text = %q, want %q", got, want)
+	}
+}

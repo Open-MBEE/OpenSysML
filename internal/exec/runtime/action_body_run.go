@@ -530,7 +530,7 @@ func (w *executionWork) perform() error {
 	e := w.exec
 	if !w.invoked {
 		_, outputs, err := invokeAction(
-			e.ctx, w.frame.graph.Scope, actionInvocation{target: w.node.ActionRef}, lexicalValues(w.frame), e.self,
+			e.ctx, w.frame.graph.Scope, actionInvocation{target: w.node.ActionRef}, lexicalValues(w.frame), e.self, e.behavior,
 		)
 		if err != nil {
 			return err

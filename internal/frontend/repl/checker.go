@@ -329,7 +329,7 @@ func (s *Session) doReplay(args []string) []string {
 	if len(args) != 1 {
 		return s.usage("usage: %replay <witness>")
 	}
-	policy, err := runtime.ParseSchedulePolicy("replay:" + args[0])
+	policy, err := s.ParseSchedule("replay:" + args[0])
 	if err != nil {
 		return []string{errPrefix + err.Error()}
 	}

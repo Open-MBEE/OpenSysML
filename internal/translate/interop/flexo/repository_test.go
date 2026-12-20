@@ -202,6 +202,15 @@ func TestRepositoryRefusesToCommitPastAMovedHead(t *testing.T) {
 	}
 }
 
+// TestSelectGraphRefusesMalformedLanguageTags checks an xml:lang that is not a
+// language tag fails the read instead of entering the graph.
+func TestSelectGraphRefusesMalformedLanguageTags(t *testing.T) {
+	client, _ := stack(t, `{"results":{"bindings":[{"s":{"type":"uri","value":"urn:s"},"p":{"type":"uri","value":"urn:p"},"o":{"type":"literal","xml:lang":"en .\n<urn:s> <urn:p> \"injected\" .\n#","value":"hi"}}]}}`)
+	if g, err := client.Repository("p", "b").Graph(context.Background()); err == nil || !strings.Contains(err.Error(), "malformed language tag") {
+		t.Errorf("want a malformed language tag error, got %v and %v", g, err)
+	}
+}
+
 func TestSelectGraphRefusesBlankNodes(t *testing.T) {
 	client, _ := stack(t, `{"results":{"bindings":[{"s":{"type":"bnode","value":"b0"},"p":{"type":"uri","value":"p"},"o":{"type":"literal","value":"x"}}]}}`)
 	if _, err := client.Repository("p", "b").Graph(context.Background()); !errors.Is(err, ErrBlankNode) {

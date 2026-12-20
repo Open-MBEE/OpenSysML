@@ -311,6 +311,12 @@ func TestOpensJudgesTheFileTheSystemOpens(t *testing.T) {
 			t.Errorf("Opens(%q) = %v, want accepted %v", path, err, want)
 		}
 	}
+	if err := root.OpensUnder(filepath.Join(outside, "out.png"), []string{outside}); err != nil {
+		t.Errorf("OpensUnder refused a file under an exempt directory: %v", err)
+	}
+	if err := root.OpensUnder(filepath.Join(outside, "out.png"), []string{filepath.Join(outside, "deep")}); err == nil {
+		t.Error("OpensUnder accepted a file outside the root and the exempt directory")
+	}
 	t.Chdir(outside)
 	if err := root.Opens("out.png"); err == nil {
 		t.Error("Opens took a relative path from the root, not the working directory")

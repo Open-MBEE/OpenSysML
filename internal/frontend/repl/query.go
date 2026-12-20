@@ -144,6 +144,10 @@ func failedStatus(err error) VerdictStatus {
 	return VerdictUnresolved
 }
 
+// assertedConstraintHint says where an `assert constraint` is checked, for a
+// %satisfy that found no satisfaction assertion to check.
+const assertedConstraintHint = " (an assert constraint is checked by %validate <usage>, -validate=<usage> on the command line)"
+
 // unresolvedVerdict reports a check that could not be made, phrased as the
 // prompt reports any command it cannot carry out.
 func unresolvedVerdict(subject, msg string) Verdict {
@@ -385,7 +389,7 @@ func (s *Session) checkSatisfy(name string) []Verdict {
 	}
 	if len(assertions) == 0 {
 		// Nothing was checked, so nothing is claimed about the model.
-		return []Verdict{unresolvedVerdict(name, fmt.Sprintf("no satisfaction assertion in %s", where))}
+		return []Verdict{unresolvedVerdict(name, fmt.Sprintf("no satisfaction assertion in %s%s", where, assertedConstraintHint))}
 	}
 	// The assertions are checked as one report, so those about objects of one
 	// shape reading only its declared values are decided once.

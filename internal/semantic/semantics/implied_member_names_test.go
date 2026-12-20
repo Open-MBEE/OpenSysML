@@ -157,3 +157,42 @@ func TestFlowEndFeatureIsAMemberOfItsEnd(t *testing.T) {
 		}
 	}
 }
+
+// Inside the body of a flow or message, the name of the library feature an implied feature redefines
+// reads that feature, the library's being masked there (KerML 8.3.3.1.10), whatever relationship names it.
+func TestBodyOfAFlowReadsItsImpliedFeatureByName(t *testing.T) {
+	m, root := buildModelWithStdlib(t, `package P {
+	item def Fuel;
+	part def Tank { out item fuelOut : Fuel; }
+	part def Engine { in item fuelIn : Fuel; }
+	part def Vehicle {
+		part tank : Tank;
+		part engine : Engine;
+		flow f of Fuel from tank.fuelOut to engine.fuelIn { ref r :> payload; ref s :> source; }
+		succession flow g of Fuel from tank.fuelOut to engine.fuelIn { ref r :> payload; }
+		message m of Fuel from tank to engine { ref r :> payload; }
+		flow bare from tank.fuelOut to engine.fuelIn { ref r :> payload; }
+	}
+}`)
+	for _, tc := range []struct{ feature, owner, name string }{
+		{"P::Vehicle::f::r", "P::Vehicle::f", "payload"},
+		{"P::Vehicle::f::s", "P::Vehicle::f", "source"},
+		{"P::Vehicle::g::r", "P::Vehicle::g", "payload"},
+		{"P::Vehicle::m::r", "P::Vehicle::m", "payload"},
+	} {
+		sym, owner := nestedSym(t, root, tc.feature), nestedSym(t, root, tc.owner)
+		want, ok := m.LookupMember(owner, tc.name)
+		if !ok || m.ownerOf(want) != owner {
+			t.Fatalf("%s::%s is no feature %s implies", tc.owner, tc.name, tc.owner)
+		}
+		if supers := m.DirectSupertypes(sym); !slices.Contains(supers, want) {
+			t.Errorf("%s specializes %s, want the %s of %s", tc.feature, fqnsOf(m, supers), tc.name, tc.owner)
+		}
+	}
+	// A flow stating no payload implies none, so the name still reads the library's.
+	bare := nestedSym(t, root, "P::Vehicle::bare::r")
+	library := m.libraryTypeByFQN("Flows::Message::payload")
+	if supers := m.DirectSupertypes(bare); library == nil || !slices.Contains(supers, library) {
+		t.Errorf("bare::r specializes %s, want Flows::Message::payload", fqnsOf(m, supers))
+	}
+}

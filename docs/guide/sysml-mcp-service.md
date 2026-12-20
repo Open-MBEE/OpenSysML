@@ -58,13 +58,12 @@ the build and no more.
 | Endpoint | Answer | Meaning |
 |---|---|---|
 | `GET /health` | `200 {"service":"sysml-mcp","status":"ok","version":"…"}` | **Liveness.** The process is up and its listener bound; answers from the first moment the address is bound. |
-| `GET /ready` | `503 {"service":"sysml-mcp","status":"starting"}` | **Not yet ready.** The workspace is being indexed or the runtime's standard library prepared; a `Retry-After: 1` header says to come back. |
-| | `200 {"service":"sysml-mcp","status":"ready"}` | **Ready.** A client's first call is answered in full. |
+| `GET /ready` | `503 {"service":"sysml-mcp","status":"starting"}` | **Not yet ready.** The server is still being built; a `Retry-After: 1` header says to come back. |
+| | `200 {"service":"sysml-mcp","status":"ready"}` | **Ready.** The protocol is served. Nothing is loaded for a client that calls no tool: the first workspace call indexes the root and the first runtime call loads the standard library, so those two calls take longer than the ones after them. |
 | | `503 {"service":"sysml-mcp","status":"draining"}` | **Stopping.** The server has been told to stop and is closing sessions; a balancer should route elsewhere. |
 
 A protocol request that arrives at `/mcp` before the server is ready is answered 503 with
-`Retry-After: 1` and a plain-text reason (`the server is still indexing the workspace and
-preparing the runtime; GET /ready answers 200 once it is ready`) rather than served partially.
+`Retry-After: 1` and a plain-text reason (`the server is still starting; GET /ready answers 200 once it is ready`) rather than served partially.
 Point a Kubernetes `livenessProbe` at `/health` and its `readinessProbe` at `/ready`; a Compose
 or systemd deployment polls `/ready` once after starting, as the examples below do.
 
@@ -438,7 +437,7 @@ document a host reads to find out how to authenticate.
 | `403 Forbidden` | `Forbidden: origin "…" is not allowed; this server answers loopback origins and those named by -allow-origin` | A browser origin outside the allow-list. Add it to `-allow-origin`; this is not a credential problem. |
 | `403` | `session user mismatch` | An `Mcp-Session-Id` of a protocol session another principal opened. Each client initializes its own session. |
 | `503 Service Unavailable` | `Bearer realm="sysml-mcp", resource_metadata="…"` (no `error`) — `Service Unavailable: the bearer token cannot be verified for now` | An OpenID token the server cannot verify because the provider's discovery document or keys are out of reach. Not the client's fault: retry, and check the server's path to `-oidc-issuer`. |
-| `503` + `Retry-After: 1` | `the server is still indexing the workspace and preparing the runtime; GET /ready answers 200 once it is ready` | Started but not ready, or draining. Wait for `/ready`. |
+| `503` + `Retry-After: 1` | `the server is still starting; GET /ready answers 200 once it is ready` | Started but not ready, or draining. Wait for `/ready`. |
 | `413` | | The request body exceeds `-max-body-bytes`. |
 | JSON-RPC `-32030` | `insufficient_scope: <tool> requires the scope <scope>, which this credential does not grant` | Authenticated, but the credential lacks the tool's scope. Mint a key with it, or have the provider grant it. |
 

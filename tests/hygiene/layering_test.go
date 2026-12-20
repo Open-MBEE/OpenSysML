@@ -139,6 +139,7 @@ var removed = map[string][]string{
 	"internal/semantic/query":           {"internal/translate/rdf"},
 	"internal/frontend/repl":            {"internal/frontend/grpc"},
 	"internal/ir/program":               {"internal/syntax/ast"},
+	"internal/ir/bir":                   {"internal/syntax/ast", "internal/syntax/source", "internal/semantic/symbols", "internal/semantic/semantics", "internal/ir/program", "internal/ir/lower"},
 	"internal/exec/smt":                 {"internal/syntax/ast"},
 	"internal/exec/solve":               {"internal/syntax/ast"},
 	"internal/exec/analysis/modelform":  {"internal/syntax/ast"},

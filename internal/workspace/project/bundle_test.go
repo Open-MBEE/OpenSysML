@@ -150,6 +150,22 @@ func TestBundleArchivesTheFilesTheMetadataRecords(t *testing.T) {
 	}
 }
 
+// A file the parser stops reading at its nesting bound has no complete index, so
+// generating the metadata refuses it instead of leaving its later namespaces out.
+func TestBundleRefusesAFileNestedPastTheParserBound(t *testing.T) {
+	dir := t.TempDir()
+	deep := strings.Repeat("package A { ", 3000) + strings.Repeat("}", 3000) + "\npackage B;\n"
+	for name, content := range map[string]string{".project.json": probeProject, "a.sysml": deep, "b.sysml": "package B;\n"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := "a.sysml nests deeper than the parser reads (2048 levels), so its namespaces cannot be indexed"
+	if _, _, err := Bundle(dir); err == nil || err.Error() != want {
+		t.Errorf("Bundle = %v, want %q", err, want)
+	}
+}
+
 func TestBundleRefusesADirectoryThatIsNotAProject(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "Probe.sysml"), []byte(probeModel), 0o600); err != nil {

@@ -237,9 +237,8 @@ func doc() usage.Doc {
 					"address, outside the origin check and the token, for the probes " +
 					"a deployment makes: GET /health answers 200 as soon as the address " +
 					"is bound, naming the service and its version, and says the process " +
-					"is alive; GET /ready answers 503 while the workspace is being " +
-					"indexed and the runtime's standard library prepared, 200 once a " +
-					"client's first call would be answered in full, and 503 again while " +
+					"is alive; GET /ready answers 503 while the server is being " +
+					"built, 200 once it serves the protocol, and 503 again while " +
 					"a stopping server drains. A protocol request arriving before the " +
 					"server is ready is answered 503 with Retry-After rather than served " +
 					"partially. A request body over -max-body-bytes is refused with 413.",
@@ -257,7 +256,7 @@ func doc() usage.Doc {
 			},
 			Examples: []usage.Example{
 				usage.Ex("curl -s http://localhost:8765/health", "Ask whether the process is alive"),
-				usage.Ex("curl -s -o /dev/null -w '%{http_code}' http://localhost:8765/ready", "200 once the server is ready for its first call"),
+				usage.Ex("curl -s -o /dev/null -w '%{http_code}' http://localhost:8765/ready", "200 once the server serves the protocol"),
 				usage.Ex(usage.EnvName(envPrefix, "http")+"=0.0.0.0:8765 "+usage.EnvName(envPrefix, "token-file")+"=/run/secrets/mcp.token sysml-mcp", "Configure the transport from the environment"),
 			},
 		}, {

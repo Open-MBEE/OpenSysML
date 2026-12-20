@@ -1,0 +1,9 @@
+{
+	"libraries": true,
+	"type": "action",
+	"evaluate": "test::Base::run",
+	"performers": [
+		{"object": "test::bound", "slots": {"label": {"type": "String", "value": "bound"}}},
+		{"object": "test::unbound", "error": "input parameter newName is bound by no argument"}
+	]
+}

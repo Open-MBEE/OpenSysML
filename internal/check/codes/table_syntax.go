@@ -12,6 +12,13 @@ var syntaxCodes = []Entry{
 		Spec: "KerML 1.0 §8.2 and SysML v2 §8.2, the textual notation grammars",
 	},
 	{
+		Code: "nesting-too-deep", Tier: TierSyntax, Severity: "error",
+		Summary: "members or expressions nested deeper than the parser admits",
+		Meaning: "The parser reads nested members and expressions to a fixed depth of 2048 levels, far beyond what a model written by hand or by a tool reaches, so that no input can exhaust its stack. " +
+			"A file nested past that depth is read up to the point the bound is reached and no further, so this is the last syntax finding reported for it. Flatten the nesting, or split the expression into named features.",
+		Spec: "an implementation limit; KerML 1.0 §8.2 and SysML v2 §8.2 set no nesting depth",
+	},
+	{
 		Code: "defer-notation-removed", Tier: TierSyntax, Severity: "error",
 		Summary: "`defer <event>;` in a state body, a removed extension",
 		Meaning: "The state body member `defer <event>;` was an OpenSysML extension that SysML v2 has no notation for, and it was removed. " +

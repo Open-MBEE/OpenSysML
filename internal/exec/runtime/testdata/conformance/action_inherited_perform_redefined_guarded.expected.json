@@ -1,0 +1,9 @@
+{
+	"libraries": true,
+	"type": "action",
+	"evaluate": "test::Base::run",
+	"performers": [
+		{"object": "test::redefining", "slots": {"label": {"type": "String", "value": "usage"}}},
+		{"object": "test::declining", "slots": {"label": {"type": "String", "value": "start"}}}
+	]
+}

@@ -302,8 +302,7 @@ With \-http the server also answers two open endpoints on the same address,
 outside the origin check and the token, for the probes a deployment makes: GET
 /health answers 200 as soon as the address is bound, naming the service and
 its version, and says the process is alive; GET /ready answers 503 while the
-workspace is being indexed and the runtime's standard library prepared, 200
-once a client's first call would be answered in full, and 503 again while a
+server is being built, 200 once it serves the protocol, and 503 again while a
 stopping server drains. A protocol request arriving before the server is ready
 is answered 503 with Retry\-After rather than served partially. A request body
 over \-max\-body\-bytes is refused with 413.
@@ -322,7 +321,7 @@ consulted only when neither token flag is given.
 .nf
 # Ask whether the process is alive
 curl \-s http://localhost:8765/health
-# 200 once the server is ready for its first call
+# 200 once the server serves the protocol
 curl \-s \-o /dev/null \-w '%{http_code}' http://localhost:8765/ready
 # Configure the transport from the environment
 OPENSYSML_MCP_HTTP=0.0.0.0:8765 \e
@@ -377,8 +376,9 @@ or sysml flag it stands for.
 .TP
 .B apply_model_edit
 lsp, sysml:write: Edit a model by operations on its elements (setValue,
-rename, addMember, delete, move, ...) and answer the text edits; write them
-with apply.
+rename, addMember, delete, move, extractDefinition, inlineDefinition, ...) and
+answer the text edits; write them with apply (sysml \-extract\-definition,
+sysml \-inline\-definition).
 .TP
 .B check_text
 lsp, sysml:read: Check proposed text for a document against the workspace in
@@ -390,7 +390,8 @@ reads the file on disk again.
 .TP
 .B code_actions
 lsp, sysml:read: List the quick fixes and refactorings available for a range
-of a document, each with its edits.
+of a document, and the fix\-all of the document, each with its edits (sysml
+\-fix).
 .TP
 .B completion
 lsp, sysml:read: Propose completions at a position: keywords, names in scope
@@ -436,7 +437,7 @@ at a position.
 .TP
 .B rename
 lsp, sysml:write: Rename the element at a position everywhere in the
-workspace; write the files with apply.
+workspace; write the files with apply (sysml \-rename).
 .TP
 .B render_document
 lsp, sysml:read: Render a document definition of the workspace to Markdown,

@@ -94,16 +94,12 @@ func TestAuthenticatorChainFromFlags(t *testing.T) {
 	}
 }
 
-// A Connect handler, unary or streaming, reads the principal its call was
-// admitted as from its context; an open door leaves none there.
+// The Connect gate, which unary and streaming calls both pass, puts the
+// principal in the handler's context; an open door or a refusal leaves none.
 func TestAuthenticatorPrincipalInConnectHandler(t *testing.T) {
-	door := connectAccess{access{chain: testChain(t)}}
-	var seen guard.Principal
-	var found bool
-	unary := door.WrapUnary(func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-		seen, found = guard.PrincipalFrom(ctx)
-		return connect.NewResponse(&pb.ServerInfoResponse{}), nil
-	})
+	door := access{chain: testChain(t)}
+	spec := connect.Spec{Procedure: "/test/Call"}
+	peer := connect.Peer{Addr: "127.0.0.1:1", Protocol: "connect"}
 	for _, test := range []struct {
 		name, authorization, subject, source string
 	}{
@@ -111,61 +107,31 @@ func TestAuthenticatorPrincipalInConnectHandler(t *testing.T) {
 		{"static token", "Bearer " + testToken, guard.StaticTokenSubject, guard.SourceStaticToken},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			req := connect.NewRequest(&pb.ServerInfoRequest{})
-			req.Header().Set("Authorization", test.authorization)
-			if _, err := unary(context.Background(), req); err != nil {
+			ctx, err := door.gate(context.Background(), spec, peer, http.Header{"Authorization": {test.authorization}})
+			if err != nil {
 				t.Fatal(err)
 			}
+			seen, found := guard.PrincipalFrom(ctx)
 			if !found || seen.Subject != test.subject || seen.Source != test.source {
 				t.Errorf("the handler saw %+v (%v), want %s from %s", seen, found, test.subject, test.source)
 			}
 		})
 	}
-	t.Run("streaming", func(t *testing.T) {
-		found = false
-		stream := door.WrapStreamingHandler(func(ctx context.Context, conn connect.StreamingHandlerConn) error {
-			seen, found = guard.PrincipalFrom(ctx)
-			return nil
-		})
-		if err := stream(context.Background(), streamConn{authorization: "Bearer osk_good"}); err != nil {
-			t.Fatal(err)
-		}
-		if !found || seen.Subject != "k1" {
-			t.Errorf("the stream handler saw %+v (%v)", seen, found)
+	t.Run("refused", func(t *testing.T) {
+		ctx, err := door.gate(context.Background(), spec, peer, http.Header{})
+		if connect.CodeOf(err) != connect.CodeUnauthenticated || ctx != nil {
+			t.Errorf("gate = %v, %v; want no context and the unauthenticated code", ctx, err)
 		}
 	})
 	t.Run("open door", func(t *testing.T) {
-		found = true
-		open := connectAccess{}.WrapUnary(func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
-			seen, found = guard.PrincipalFrom(ctx)
-			return connect.NewResponse(&pb.ServerInfoResponse{}), nil
-		})
-		if _, err := open(context.Background(), connect.NewRequest(&pb.ServerInfoRequest{})); err != nil {
+		ctx, err := access{}.gate(context.Background(), spec, peer, http.Header{})
+		if err != nil {
 			t.Fatal(err)
 		}
-		if found {
+		if seen, found := guard.PrincipalFrom(ctx); found {
 			t.Errorf("an unauthenticated call carries a principal: %+v", seen)
 		}
 	})
-}
-
-// streamConn is the least of a streaming handler connection: the request
-// header the door reads and a peer for the log.
-type streamConn struct {
-	connect.StreamingHandlerConn
-	authorization string
-}
-
-func (c streamConn) Spec() connect.Spec { return connect.Spec{Procedure: "/test/Stream"} }
-func (c streamConn) Peer() connect.Peer {
-	return connect.Peer{Addr: "127.0.0.1:1", Protocol: "connect"}
-}
-func (c streamConn) RequestHeader() http.Header {
-	h := http.Header{}
-	if c.authorization != "" {
-		h.Set("Authorization", c.authorization)
-	}
-	return h
 }
 
 // The grpc-go interceptors put the principal where a handler reads it too,
@@ -293,7 +259,7 @@ func chainedServer(t *testing.T) (string, *bytes.Buffer) {
 		t.Fatalf("NewService: %v", err)
 	}
 	t.Cleanup(svc.Close)
-	srv := httptest.NewServer(connectHandler(svc, "test", nil, testChain(t)))
+	srv := httptest.NewServer(connectHandler(svc, "test", nil, testChain(t), defaultMaxRequestBytes))
 	t.Cleanup(srv.Close)
 	return srv.URL, &logs
 }

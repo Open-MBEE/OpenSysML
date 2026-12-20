@@ -704,6 +704,7 @@ func (e *performances) bindArguments(perf *actionFrame, activation int64) error 
 		return nil
 	}
 	inv.step, _ = stepSymbol(perf.flow, perf.node)
+	inv.within = redefiningTypes(e.behavior, e.self)
 	scope := nodeScope(perf.flow, perf.node)
 	ec := e.evalContextAround(perf, scope)
 	ec.activation = activation
@@ -863,6 +864,7 @@ func (e *performances) nodePins(graph *lower.ActionGraph, node ast.Node) (nodePi
 		return e.pinsOf(graph, node, inv, nil, nil)
 	}
 	inv.step, _ = stepSymbol(graph, node)
+	inv.within = redefiningTypes(e.behavior, e.self)
 	sym, tied, err := actionCandidates(e.ctx, nodeScope(graph, node), inv)
 	if err != nil {
 		return nodePins{}, err
@@ -2205,6 +2207,7 @@ func (e *performances) performInvocation(perf *actionFrame, inv actionInvocation
 // its inputs bound from the node's pins, and returns it to be run to completion.
 func (e *performances) beginInvocation(perf *actionFrame, inv actionInvocation) (*calleeFrame, error) {
 	inv.step, _ = stepSymbol(perf.flow, perf.node)
+	inv.within = redefiningTypes(e.behavior, e.self)
 	sym := perf.step
 	if sym == nil {
 		sym = perf.callee

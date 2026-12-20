@@ -23,6 +23,8 @@ type Type struct {
 	Enum  *Enum
 	Fns   *FnSet
 	Rec   *Record
+	// Q is what a quantity's type fixes: its unit, and a tensor's shape.
+	Q *Quantity
 }
 
 type typeKind uint8
@@ -39,6 +41,7 @@ const (
 	kindRec
 	kindNull
 	kindRun
+	kindQty
 )
 
 var (
@@ -134,6 +137,8 @@ func (t Type) String() string {
 		return "null"
 	case kindRun:
 		return "run"
+	case kindQty:
+		return t.Q.String()
 	}
 	return "invalid"
 }
@@ -141,7 +146,7 @@ func (t Type) String() string {
 // elemKind reports whether k is the kind of a value a collection may hold.
 func elemKind(k typeKind) bool {
 	switch k {
-	case kindInt, kindReal, kindBool, kindNum, kindString, kindEnum, kindFunc, kindRec:
+	case kindInt, kindReal, kindBool, kindNum, kindString, kindEnum, kindFunc, kindRec, kindQty:
 		return true
 	}
 	return false
@@ -262,6 +267,10 @@ type Program struct {
 	Collections bool
 	// Target is the backend the program was compiled for.
 	Target Target
+	// Print is how the entry's result is printed where it is a quantity.
+	Print *QuantityPrint
+	// FirstReads is the number of FirstRead slots.
+	FirstReads int
 }
 
 // Func is one compiled calculation.
@@ -299,6 +308,8 @@ type Param struct {
 	Unique bool
 	// Held: a collection parameter is held in the shape Mult gives it (Held).
 	Held bool
+	// holds is the quantity value type the parameter is declared by.
+	holds *symbols.Symbol
 }
 
 // Expr is a typed expression.

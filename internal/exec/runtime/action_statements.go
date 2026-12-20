@@ -272,7 +272,7 @@ func (h *actionStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 	if err != nil {
 		return fmt.Errorf("%s: %w", h.describe(), err)
 	}
-	_, outputs, err := invokeAction(h.exec.ctx, s.Scope, inv, values, h.exec.self)
+	_, outputs, err := invokeAction(h.exec.ctx, s.Scope, inv, values, h.exec.self, h.exec.behavior)
 	if err != nil {
 		return fmt.Errorf("%s: %w", h.describe(), err)
 	}

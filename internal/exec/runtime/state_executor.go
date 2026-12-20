@@ -6334,7 +6334,7 @@ func (e *StateExecutor) invokeNested(inv actionInvocation) error {
 	if err := e.ctx.deriveBodyCells(e.stateCells); err != nil {
 		return err
 	}
-	_, outputs, err := invokeAction(e.ctx, e.stateMachine.Scope, inv, e.stateData, e.self)
+	_, outputs, err := invokeAction(e.ctx, e.stateMachine.Scope, inv, e.stateData, e.self, e.stateMachine)
 	if err != nil {
 		return err
 	}

@@ -284,9 +284,8 @@ package Fleet {
 }
 `
 
-// TestValidateObjectThroughCLI checks that -validate=<object> reports every
-// assertion about an object -instantiate created and the objects it holds, and
-// exits as the summary verdict decides; a bare -validate still reports the model.
+// TestValidateObjectThroughCLI checks that -validate=<object> reports every assertion about
+// an object and what it holds, instantiating an unheld usage; bare -validate reports the model.
 func TestValidateObjectThroughCLI(t *testing.T) {
 	binary := buildCLI(t)
 
@@ -308,8 +307,21 @@ func TestValidateObjectThroughCLI(t *testing.T) {
 	wantReport(t, check(t, binary, validateModel, "-validate", "-instantiate", "Fleet::car", "-validate=car"), 1,
 		"no errors", "✗ Fleet::car is not valid")
 
-	// An object nobody created decided nothing, so the check failed to run.
-	wantReport(t, check(t, binary, validateModel, "-validate=car"), 2, "car")
+	// A usage nobody instantiated is instantiated for the check, without the
+	// lines -instantiate reports; a part of it is validated in it.
+	direct := check(t, binary, validateModel, "-validate=car")
+	wantReport(t, direct, 1,
+		"✓ assert constraint massOk holds (on Fleet::car ID: 1)",
+		"✗ Fleet::car is not valid: 3 of 4 assertions fail")
+	if strings.Contains(direct.output(), "Created instance") {
+		t.Errorf("-validate reported the object it made as -instantiate does:\n%s", direct.output())
+	}
+	wantReport(t, check(t, binary, validateModel, "-validate=car.engine"), 1,
+		"✗ Fleet::car.engine is not valid: 1 of 1 assertion fails")
+
+	// A definition names no one object, so nothing was decided about it.
+	wantReport(t, check(t, binary, validateModel, "-validate=Fleet::Car"), 2,
+		`no instance of "Fleet::Car" (use %instantiate first)`)
 
 	// So did one no assertion is about: nothing was shown, so it is not valid.
 	wantReport(t, check(t, binary, validateModel, "-instantiate", "Fleet::crate", "-validate=crate"), 2,

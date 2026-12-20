@@ -37,11 +37,20 @@ const workspaceResourcePrefix = "sysml://workspace/"
 // Host is the language server the tools call, initialized over the workspace
 // root with no editor attached: the tools are its client.
 type Host struct {
-	Root      string
+	Root string
+	// Server and Workspace are nil until Start has indexed the root.
 	Server    *lsp.Server
 	Workspace *model.Workspace
 
 	root toolkit.Root // Root as spelled and with its symlinks resolved, which every document must lie under
+
+	// starting holds one Start at a time; held guards Server, Workspace and closed,
+	// so Close never waits for an index. newWorkspace makes the workspace Start indexes.
+	starting     sync.Mutex
+	held         sync.Mutex
+	newWorkspace func() *model.Workspace
+	version      string
+	closed       bool
 
 	// mu holds the workspace for a tool: shared while it reads, exclusive
 	// while it edits, so an edit is computed and written over one revision.
@@ -77,14 +86,48 @@ func (d diskState) same(o diskState) bool {
 // NewHost starts a language server over root and indexes the model documents
 // under it.
 func NewHost(ctx context.Context, root string, ws *model.Workspace, version string) (*Host, error) {
+	h, err := OpenHost(root, func() *model.Workspace { return ws }, version)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.Start(ctx); err != nil {
+		return nil, err
+	}
+	return h, nil
+}
+
+// OpenHost is a host over root that loads nothing yet: the first tool or resource
+// read makes its workspace with newWorkspace and indexes the root (see Start).
+func OpenHost(root string, newWorkspace func() *model.Workspace, version string) (*Host, error) {
 	r, err := toolkit.NewRoot(root)
 	if err != nil {
 		return nil, err
 	}
-	srv := lsp.NewServer(ws, lsp.WithVersion(version), lsp.WithLibraryRoots(project.EnvLibraryRoots()))
+	return &Host{Root: root, root: r, newWorkspace: newWorkspace, version: version, opened: map[string]diskState{}}, nil
+}
+
+// ErrClosed reports a tool called on a host that Close has ended.
+var ErrClosed = errors.New("the workspace is closed")
+
+// Start starts the language server and indexes the model documents under the root,
+// once; a start that failed is tried again by the next call.
+func (h *Host) Start(ctx context.Context) error {
+	h.starting.Lock()
+	defer h.starting.Unlock()
+	h.held.Lock()
+	started, closed := h.Server != nil, h.closed
+	h.held.Unlock()
+	if started {
+		return nil
+	}
+	if closed {
+		return ErrClosed
+	}
+	ws := h.newWorkspace()
+	srv := lsp.NewServer(ws, lsp.WithVersion(h.version), lsp.WithLibraryRoots(project.EnvLibraryRoots()))
 	params := &protocol.InitializeParams{
 		WorkspaceFoldersInitializeParams: protocol.WorkspaceFoldersInitializeParams{
-			WorkspaceFolders: protocol.NewNullable([]protocol.WorkspaceFolder{{URI: uri.File(root), Name: root}}),
+			WorkspaceFolders: protocol.NewNullable([]protocol.WorkspaceFolder{{URI: uri.File(h.Root), Name: h.Root}}),
 		},
 		Capabilities: protocol.ClientCapabilities{
 			TextDocument: &protocol.TextDocumentClientCapabilities{
@@ -93,12 +136,20 @@ func NewHost(ctx context.Context, root string, ws *model.Workspace, version stri
 		},
 	}
 	if _, err := srv.Initialize(ctx, params); err != nil {
-		return nil, fmt.Errorf("initializing the language server over %s: %w", root, err)
+		return fmt.Errorf("initializing the language server over %s: %w", h.Root, err)
 	}
 	if err := srv.Initialized(indexing(ctx), &protocol.InitializedParams{}); err != nil {
-		return nil, fmt.Errorf("indexing %s: %w", root, err)
+		_ = srv.Shutdown(indexing(ctx))
+		return fmt.Errorf("indexing %s: %w", h.Root, err)
 	}
-	return &Host{Root: root, Server: srv, Workspace: ws, root: r, opened: map[string]diskState{}}, nil
+	h.held.Lock()
+	defer h.held.Unlock()
+	if h.closed {
+		_ = srv.Shutdown(indexing(ctx))
+		return ErrClosed
+	}
+	h.Server, h.Workspace = srv, ws
+	return nil
 }
 
 // Refresh reconciles the workspace with the root as it is on disk now. An
@@ -111,9 +162,18 @@ func (h *Host) Refresh(ctx context.Context) { h.Server.Rescan(indexing(ctx)) }
 // is cancelled must not leave the workspace, which outlives it, half reconciled.
 func indexing(ctx context.Context) context.Context { return context.WithoutCancel(ctx) }
 
-// Close ends the language server session, releasing what it holds.
+// Close ends the language server session, releasing what it holds; a host
+// that never started has none and starts none afterwards, and one still indexing
+// ends its session itself when the index is done.
 func (h *Host) Close(ctx context.Context) error {
-	return h.Server.Shutdown(ctx)
+	h.held.Lock()
+	h.closed = true
+	srv := h.Server
+	h.held.Unlock()
+	if srv == nil {
+		return nil
+	}
+	return srv.Shutdown(ctx)
 }
 
 // docRef names a document the tools address: a workspace file by absolute
@@ -387,9 +447,14 @@ func Register(s *mcp.Server, h *Host) {
 	registerResources(s, h)
 }
 
-// reading runs a tool holding the workspace shared with other readers.
+// reading runs a tool holding the workspace, started if this is its first
+// use, shared with other readers.
 func reading[In, Out any](h *Host, fn mcp.ToolHandlerFor[In, Out]) mcp.ToolHandlerFor[In, Out] {
 	return func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+		if err := h.Start(ctx); err != nil {
+			var none Out
+			return nil, none, err
+		}
 		h.mu.RLock()
 		defer h.mu.RUnlock()
 		return fn(ctx, req, in)
@@ -400,6 +465,10 @@ func reading[In, Out any](h *Host, fn mcp.ToolHandlerFor[In, Out]) mcp.ToolHandl
 // edit is computed on to the write, so no other tool changes it in between.
 func writing[In, Out any](h *Host, fn mcp.ToolHandlerFor[In, Out]) mcp.ToolHandlerFor[In, Out] {
 	return func(ctx context.Context, req *mcp.CallToolRequest, in In) (*mcp.CallToolResult, Out, error) {
+		if err := h.Start(ctx); err != nil {
+			var none Out
+			return nil, none, err
+		}
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		return fn(ctx, req, in)

@@ -24,6 +24,10 @@ type Diagnostic struct {
 // none: the general ill-formed-parse finding.
 const CodeSyntax = "syntax"
 
+// CodeNestingTooDeep is the code of the error that ends a parse whose members
+// or expressions nest deeper than MaxNestingDepth.
+const CodeNestingTooDeep = "nesting-too-deep"
+
 // ErrorCode is the code an error is reported under: its own when it has one,
 // else CodeSyntax.
 func (d Diagnostic) ErrorCode() string {

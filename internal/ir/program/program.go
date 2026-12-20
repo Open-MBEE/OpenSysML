@@ -29,7 +29,7 @@ type PseudoID uint32
 type TransID uint32
 
 // GraphID is the digest of a graph's canonical encoding, the same for two lowerings
-// of one model; its encoder is not written yet, and a zero GraphID is "not computed".
+// of one model (lower's GraphID methods compute it); a zero GraphID is "not computed".
 type GraphID [16]byte
 
 // IsZero reports whether the id was never computed.

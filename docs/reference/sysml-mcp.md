@@ -378,10 +378,10 @@ agent can discover the surface without this page.
 
 | Tool | Does | Writes |
 |---|---|---|
-| `apply_model_edit` | Edit a model by operations on its elements rather than by text: setValue, rename, addMember, addConnection, addSequence (action-body items), delete, move, and the diagram-layout annotations setLayout, setRoute, setCanvas, setStyle, setNote, setPicture. | yes |
+| `apply_model_edit` | Edit a model by operations on its elements rather than by text: setValue, rename, addMember, addConnection, addSequence (action-body items), delete, move, extractDefinition (a usage becomes a definition of its kind and the usage defined by it), inlineDefinition (its inverse, for a definition only one usage names), and the diagram-layout annotations setLayout, setRoute, setCanvas, setStyle, setNote, setPicture. | yes |
 | `check_text` | Check proposed text for a document in one call, before writing it: the text is analyzed in place of the document against the rest of the workspace, and the workspace is left as it was. Nothing is written to disk and nothing stays open; the text is at most 1 MiB. | no |
 | `close_document` | Release a document held open by open_document: the server goes back to the file on disk (or forgets the document when there is no file). | yes |
-| `code_actions` | List the quick fixes and refactorings available for a range of a document, each with the edits it would make. | no |
+| `code_actions` | List the quick fixes and refactorings available for a range of a document, and the one action applying every fix of the document that needs no choosing (kind `source.fixAll`), each with the edits it would make; a refactoring that is not available says why in `disabled`. | no |
 | `completion` | Propose completions at a position: keywords, names in scope and members of the type being accessed. | no |
 | `definition` | Find where the name at a position is declared. | no |
 | `document_symbols` | Outline a document: the elements it declares, nested as they are owned, with their kinds and ranges. | no |
@@ -518,7 +518,10 @@ Models are still analyzed against the bundled release: a fetched one is referenc
   it; a tool that takes `paths` accepts files, directories and globs. A path must stay under the
   root: one that leaves it, by its form (`../secret.sysml`, an absolute path elsewhere) or
   through a symlink, is refused, and writes are performed through the resolved root itself, so
-  a link repointed after the check cannot carry one outside it. The `lsp` tools can also work on
+  a link repointed after the check cannot carry one outside it. The witness file a replay
+  schedule names (`%replay`, `%schedule replay:<file>`, `session_run`'s `schedule`) is such a
+  path, checked before it is read. A path a session opens as spelled is judged as the system
+  opens it, so a `..` after a link out of the root is refused while one that stays under it is not. The `lsp` tools can also work on
   text held open with `open_document` instead of a file on disk.
 - **Round-tripping a diagram** is `render_view` with `form: "drawio"`, an edit in draw.io, then
   `import_diagram` with the edited file (`file` on the host or `content` as text): the tool
@@ -595,10 +598,13 @@ either: a document `open_document` holds open is read — by the `sysml://worksp
 by every tool — only by the principal that opened it, and another principal reads the file on disk;
 a model the runtime tools parse, and the objects `instantiate` builds in it, are held for the
 principal that asked, so a `modelHash` or an object another principal was answered names nothing.
-The local principal and the holder of the bearer token use the workspace indexed and the runtime
-cache made at start; each principal an authenticator names has the workspace indexed again and a
-runtime cache of `-cache-size` models made for it on its first session, up to 32 such
+The local principal and the holder of the bearer token share one workspace and one runtime
+cache; each principal an authenticator names has a workspace and a runtime cache of
+`-cache-size` models of its own, up to 32 such
 principals, past which a further principal's session is refused (`400`) until the server restarts.
+No workspace is indexed and no standard library loaded until a tool needs it: a principal's first
+workspace call (or resource read) indexes the root for it, and the first runtime call loads the
+library, so a server whose client calls nothing holds neither.
 REPL sessions belong to the **principal** that
 opened them — the identity of the credential, `source:subject`, or the one local principal when the
 server authenticates nobody — so a `session_*` name one client opens is the session every other

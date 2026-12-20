@@ -28,6 +28,30 @@ type ReaderOptions struct {
 	SourceText source.Lookup
 	// Fallback names a model element the form holds no id for (Book).
 	Fallback func(*symbols.Symbol) string
+	// FallbackLock takes the lock Fallback reads under and returns the function releasing it, nil
+	// when Fallback needs none. The book's renderer takes it before Mu; a caller that addresses
+	// under Mu itself holds it first.
+	FallbackLock func() func()
+}
+
+// addressLock is the lock the book's renderer addresses under: the fallback's, then the reader's.
+type addressLock struct {
+	fallback func() func()
+	mu       *sync.Mutex
+	// release frees the fallback's lock, written and read under mu.
+	release func()
+}
+
+func (l *addressLock) Lock() {
+	release := l.fallback()
+	l.mu.Lock()
+	l.release = release
+}
+
+func (l *addressLock) Unlock() {
+	release := l.release
+	l.mu.Unlock()
+	release()
 }
 
 // OpenReader resolves documents over index into a semantic model of the reader's own and opens the
@@ -50,7 +74,11 @@ func OpenReader(index *symbols.Index, documents []Document, options ReaderOption
 	reader := &Reader{Semantics: sem}
 	// The book walks the model's ownership through the semantic model, which memoizes
 	// without locking: opened here, before the evaluator shares it.
-	reader.Model = Open(&reader.Mu, index, resolver, sem, documents, options.Fallback)
+	var mu sync.Locker = &reader.Mu
+	if options.FallbackLock != nil {
+		mu = &addressLock{fallback: options.FallbackLock, mu: &reader.Mu}
+	}
+	reader.Model = Open(mu, index, resolver, sem, documents, options.Fallback)
 	reader.Evaluator = metamodel.New(resolver, sem, metamodel.Options{Structure: reader.Structure})
 	excluded := make(map[string]bool, len(reader.Excluded))
 	for _, exclusion := range reader.Excluded {

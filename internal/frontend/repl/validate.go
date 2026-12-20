@@ -1,14 +1,16 @@
 package repl
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// ValidateObject checks every assertion about a held object (a name, #<id> or a path
-// such as car.engine) and the objects it holds, then adds a summary verdict for it.
+// ValidateObject checks every assertion about an object (a name, #<id> or a path) and the
+// objects it holds, then sums up. A usage no object is held under is instantiated first.
 func (s *Session) ValidateObject(ref string) []Verdict {
 	defer s.enter()()
 	return s.validateObject(ref)
@@ -28,6 +30,14 @@ func (s *Session) validateVerdicts(ref string) []Verdict {
 		return []Verdict{unresolvedVerdict(ref, "usage: %validate <object>")}
 	}
 	inst, label, err := s.resolveObject(ref)
+	var made *runtime.Instance
+	var none *NotInstantiatedError
+	if errors.As(err, &none) {
+		// A declared usage names the object it is about, so one is made as %satisfy makes its subject.
+		if made, err = s.materializeUsage(none); made != nil {
+			inst, label, err = s.resolveObject(ref)
+		}
+	}
 	if err != nil {
 		return []Verdict{unresolvedVerdict(ref, err.Error())}
 	}
@@ -47,7 +57,34 @@ func (s *Session) validateVerdicts(ref string) []Verdict {
 	for _, v := range report.Verdicts {
 		verdicts = append(verdicts, s.withVerifications(objectVerdict(v, label), ctx, v.Requirement, v.Subject))
 	}
-	return append(verdicts, standing(validationSummary(report, label), plan))
+	summary := validationSummary(report, label)
+	if made != nil {
+		summary.Lines = append(summary.Lines, startFailureLines(ctx, made, "  ")...)
+	}
+	return append(verdicts, standing(summary, plan))
+}
+
+// materializeUsage creates and holds an object of the usage a reference found none under,
+// as %instantiate does. A definition or data value names no one object: the refusal stands.
+func (s *Session) materializeUsage(refused *NotInstantiatedError) (*runtime.Instance, error) {
+	sym := refused.sym
+	if sym == nil {
+		return nil, refused
+	}
+	if _, isUsage := sym.Decl.(*ast.Usage); !isUsage || runtime.RequireObject(sym) != nil {
+		return nil, refused
+	}
+	ctx, err := s.getOrCreateRuntime()
+	if err != nil {
+		return nil, err
+	}
+	inst, err := ctx.Instantiate(sym)
+	if err != nil {
+		return nil, fmt.Errorf("instantiation of %s failed: %w", refused.Name, err)
+	}
+	s.instances[refused.fqn] = inst
+	s.lost = instanceLoss{}
+	return inst, nil
 }
 
 // objectVerdict renders one assertion's verdict about one object, named by the

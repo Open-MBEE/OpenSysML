@@ -352,9 +352,30 @@ only hold rounded, is almost always a slip or a surprise. `-strict` leaves them 
 `-disable-lint <code>` switches one off (`%lint <code> off` at the prompt,
 `disabledLints` in an editor). `rounded-real-literal` is opt-in, since most decimals written
 to a `Real` round: `-enable-lint rounded-real-literal` switches it on (`%lint
-rounded-real-literal on`, `enabledLints`). Four more opt-in lints report model hygiene rather
-than slips: `unused-definition`, `missing-doc`, `naming-convention` and `empty-enum`.
+rounded-real-literal on`, `enabledLints`). Two more opt-in lints report likely slips:
+`redefinition-outside-inheritance`, a `:>>` whose name reaches a feature its owner does not
+inherit, and `unit-precedence`, a unit that measures only the right operand of a division
+(`1 / 15 [km]`). Six report model hygiene rather than slips: `unused-definition`, `missing-doc`,
+`naming-convention`, `empty-enum`, `untyped-usage` and `unused-parameter`.
 [The diagnostics reference](../reference/diagnostics.md) states exactly what each reports.
+
+## Fixing and refactoring in place
+
+A diagnostic that knows its own repair carries a fix, and `-fix` applies them: every fix that
+needs no choosing is written into the files, which are analyzed again until nothing is left to
+fix. `-dry-run` shows the change as a diff instead.
+
+```bash
+sysml model.sysml -fix -dry-run
+sysml model.sysml -fix
+```
+
+Three refactorings rewrite the model the same way, touching only the text they change:
+`-rename <element>=<name>` renames an element and every reference to it, `-extract-definition
+<usage>` turns a usage into a definition and the usage defined by it, and `-inline-definition
+<definition>` does the reverse. Each is refused rather than written when a reference would end up
+reaching something else. [Refactoring the model](../reference/cli.md#refactoring-the-model) has
+the rules.
 
 ## Working inside a package-manager project
 
