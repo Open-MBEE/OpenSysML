@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
 // TestRuntimeRobustnessBindingEndNames covers how a name at a binding end of a
@@ -15,6 +17,117 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("required_pin_given_none_is_refused", testBindingEndRequiredPinGivenNone)
 	t.Run("output_bound_to_an_object_feature_needs_a_performer", testBindingEndOutputNeedsPerformer)
 	t.Run("imported_enum_literal_masks_object_feature", testBindingEndImportedEnumLiteral)
+	t.Run("literal_initializers_need_no_performer", testBindingEndLiteralInitializers)
+	t.Run("aliased_package_value_needs_no_performer", testBindingEndAliasedPackageValue)
+}
+
+func testBindingEndLiteralInitializers(t *testing.T) {
+	src := `
+	package Labels {
+		enum def Mode { idle; busy; }
+	}
+	package Demo {
+		private import Labels::Mode;
+		part def Vehicle;
+		variation part def Choice :> Vehicle { variant car; variant truck; }
+		part def Tank {
+			alias initialMode for Labels::Mode::idle;
+			alias indirectMode for initialMode;
+			alias L for Labels::Mode;
+		}
+		action qualified {
+			first start;
+			then action measure {
+				inout result : Vehicle = Choice::car;
+				assign result := Choice::truck;
+			}
+			then done;
+		}
+		action imported {
+			private import Choice::car;
+			first start;
+			then action measure {
+				inout result : Vehicle = car;
+				assign result := Choice::truck;
+			}
+			then done;
+		}
+		action aliased {
+			first start;
+			then action fill {
+				inout result : Mode = Tank::initialMode;
+				assign result := Mode::busy;
+			}
+			then done;
+		}
+		action indirectAlias {
+			first start;
+			then action fill {
+				inout result : Mode = Tank::indirectMode;
+				assign result := Mode::busy;
+			}
+			then done;
+		}
+		action typeAlias {
+			first start;
+			then action fill {
+				inout result : Mode = Tank::L::idle;
+				assign result := Mode::busy;
+			}
+			then done;
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	for _, tc := range []struct {
+		action, pin, want string
+		symbol            func(Value) *symbols.Symbol
+	}{
+		{"qualified", "measure.result", "Demo::Choice::truck", Value.Variant},
+		{"imported", "measure.result", "Demo::Choice::truck", Value.Variant},
+		{"aliased", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
+		{"indirectAlias", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
+		{"typeAlias", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			outputs, err := ctx.ExecuteAction(oneSymbol(t, idx, "Demo::"+tc.action))
+			if err != nil {
+				t.Fatalf("detached %s: %v", tc.action, err)
+			}
+			output := outputs[tc.pin]
+			want := oneSymbol(t, idx, tc.want)
+			if seq := output.Sequence(); seq == nil || seq.Size() != 1 || tc.symbol(seq.Elements()[0]) != want {
+				t.Errorf("%s = %s, want %s", tc.pin, FormatValue(output), tc.want)
+			}
+		})
+	}
+}
+
+func testBindingEndAliasedPackageValue(t *testing.T) {
+	src := `
+	package Probe {
+		private import ScalarValues::*;
+		attribute seed : Integer = 1;
+		part def Tank {
+			alias initial for Probe::seed;
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = Tank::initial;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	outputs, err := ctx.ExecuteAction(oneSymbol(t, idx, "Probe::Tank::run"))
+	if err != nil {
+		t.Fatalf("detached run: %v", err)
+	}
+	output := outputs["fill.result"]
+	if got := FormatValue(output); got != "[5]" {
+		t.Errorf("fill.result = %s, want [5]", got)
+	}
 }
 
 func testBindingEndImportedEnumLiteral(t *testing.T) {

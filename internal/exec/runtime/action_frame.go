@@ -1907,7 +1907,8 @@ func (e *performances) writeQualifiedEnd(end boundEnd, value Value) error {
 		e.ctx.noteObjectWrite(target, end.OtherFeature, value)
 		return nil
 	case end.FromValue:
-		if target == nil && end.OtherOwner.Kind.IsObject() && semantics.IsShapeFeature(end.OtherFeatureSym) {
+		if target == nil && end.OtherOwner.Kind.IsObject() && e.ctx.isBindingObjectFeature(end.OtherFeatureSym) &&
+			e.ctx.typeHoldsFeature(end.OtherOwner, end.OtherFeatureSym) {
 			return bindingEndNeedsObject(e.ctx, end, end.OtherOwner)
 		}
 		return nil
@@ -1945,7 +1946,7 @@ func (e *performances) writeNamedEnd(end boundEnd, value Value) error {
 	}
 	if !written && end.FromValue && e.self == nil {
 		sym, _ := e.bindingEndContext(end).lookupName(name)
-		if semantics.IsShapeFeature(sym) {
+		if e.ctx.isBindingObjectFeature(sym) {
 			if owner := e.ctx.findOwnerType(sym); owner != nil && owner.Kind.IsObject() {
 				return bindingEndNeedsObject(e.ctx, end, owner)
 			}
@@ -1956,6 +1957,11 @@ func (e *performances) writeNamedEnd(end boundEnd, value Value) error {
 			errBindingEnd, end.pinText(), name)
 	}
 	return nil
+}
+
+func (ctx *Context) isBindingObjectFeature(sym *symbols.Symbol) bool {
+	return semantics.IsShapeFeature(sym) && semantics.EnumerationOwning(sym) == nil &&
+		ctx.model.semantics.VariationPointOwning(sym) == nil
 }
 
 func bindingEndNeedsObject(ctx *Context, end boundEnd, owner *symbols.Symbol) error {
