@@ -542,18 +542,7 @@ func (h *calcStmtHost) runFlow(block lower.Block) (stmtFlow, error) {
 	return flowNext, nil
 }
 
-// connectsPins reports whether graph states a binding or flow at a pin of node.
-func connectsPins(graph *lower.ActionGraph, node ast.Node) bool {
-	for _, binding := range graph.Bindings {
-		if graph.Provenance.Node(binding.NodeID) == node {
-			return true
-		}
-	}
-	id := nodeID(graph, node)
-	return len(graph.FlowsOf(id)) > 0 || graph.ReceivesFlow(id)
-}
-
-// connectsPinsAt is connectsPins of the node behind id.
+// connectsPinsAt reports whether graph states a binding or flow at a pin of the node behind id.
 func connectsPinsAt(graph *lower.ActionGraph, id program.NodeID) bool {
 	for _, binding := range graph.Bindings {
 		if binding.NodeID == id {
