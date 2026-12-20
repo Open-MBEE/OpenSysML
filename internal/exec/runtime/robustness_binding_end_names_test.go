@@ -20,6 +20,91 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("literal_initializers_need_no_performer", testBindingEndLiteralInitializers)
 	t.Run("aliased_package_value_needs_no_performer", testBindingEndAliasedPackageValue)
 	t.Run("reference_subset_feature_needs_a_performer", testBindingEndReferenceSubset)
+	t.Run("port_features_need_a_performer", testBindingEndPort)
+	t.Run("library_object_features_need_a_performer", testBindingEndLibraryObject)
+}
+
+func testBindingEndPort(t *testing.T) {
+	for _, typing := range []string{"P", "~P"} {
+		t.Run(typing, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				port def P { attribute x : Integer default 0; }
+				part def Tank {
+					port p : ` + typing + ` {
+						action fill {
+							first start;
+							then action measure {
+								inout result : Integer = p::x;
+								assign result := 5;
+							}
+							then done;
+						}
+					}
+				}
+				part tank : Tank;
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::Tank::p::fill")
+			tank, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::tank"))
+			if err != nil {
+				t.Fatalf("instantiate tank: %v", err)
+			}
+			port := readInstance(t, ctx, tank, "p")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) || !strings.Contains(err.Error(), "p::x") {
+				t.Errorf("detached fill: error = %v, want ErrNeedsObject naming p::x", err)
+			}
+			if got := readInt(t, ctx, port, "x"); got != 0 {
+				t.Errorf("detached fill: tank.p.x = %d, want 0", got)
+			}
+			if _, err := ctx.ExecuteActionPerformedBy(action, port, nil); err != nil {
+				t.Fatalf("fill performed by port: %v", err)
+			}
+			if got := readInt(t, ctx, port, "x"); got != 5 {
+				t.Errorf("performed fill: tank.p.x = %d, want 5", got)
+			}
+		})
+	}
+}
+
+func testBindingEndLibraryObject(t *testing.T) {
+	for _, tc := range []struct{ kind, endType string }{
+		{"connection", "Endpoint"},
+		{"interface", "Socket"},
+		{"allocation", "Endpoint"},
+		{"metadata", ""},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			var ends string
+			if tc.endType != "" {
+				ends = "end left : " + tc.endType + "; end right : " + tc.endType + ";"
+			}
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Endpoint;
+				port def Socket;
+				` + tc.kind + ` def Coupler {
+					` + ends + `
+					attribute x : Integer default 0;
+					action fill {
+						first start;
+						then action measure {
+							inout result : Integer = Coupler::x;
+							assign result := 5;
+						}
+						then done;
+					}
+				}
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::Coupler::fill")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) || !strings.Contains(err.Error(), "Coupler::x") {
+				t.Errorf("detached fill: error = %v, want ErrNeedsObject naming Coupler::x", err)
+			}
+		})
+	}
 }
 
 func testBindingEndReferenceSubset(t *testing.T) {

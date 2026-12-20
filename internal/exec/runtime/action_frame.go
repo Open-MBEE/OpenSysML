@@ -1946,7 +1946,7 @@ func (e *performances) writeNamedEnd(end boundEnd, value Value) error {
 	if !written && end.FromValue && e.self == nil {
 		sym, _ := e.bindingEndContext(end).lookupName(name)
 		if e.ctx.isBindingObjectFeature(sym) {
-			if owner := e.ctx.findOwnerType(sym); owner != nil && owner.Kind.IsObject() {
+			if owner := e.ctx.findOwnerType(sym); e.ctx.isBindingObject(owner) {
 				return bindingEndNeedsObject(e.ctx, end, owner)
 			}
 		}
@@ -1963,8 +1963,12 @@ func (ctx *Context) isBindingObjectFeature(sym *symbols.Symbol) bool {
 		ctx.model.semantics.VariationPointOwning(sym) == nil
 }
 
+func (ctx *Context) isBindingObject(sym *symbols.Symbol) bool {
+	return sym != nil && (sym.Kind.IsObject() || ctx.specializesLibraryType(sym, "Objects::Object"))
+}
+
 func (ctx *Context) qualifiedBindingHoldsFeature(qualifier, feature *symbols.Symbol) bool {
-	if !qualifier.Kind.IsObject() || !ctx.isBindingObjectFeature(feature) {
+	if !ctx.isBindingObjectFeature(feature) || !ctx.isBindingObject(qualifier) {
 		return false
 	}
 	owner := ctx.findOwnerType(feature)
