@@ -260,8 +260,9 @@ func (f *actionFrame) refUnder(node ast.Node) NodeRef {
 // unreceivedStream is a value a streaming flow carried to a target whose performances
 // were all over: it waits at position at in the pending queue of the target's pin.
 type unreceivedStream struct {
-	flow   lower.ObjectFlow
-	source ast.Node
+	flow lower.ObjectFlow
+	// source is the node the flow leaves, in the flow of the target it waits at.
+	source program.NodeID
 	pin    string
 	at     int
 }
@@ -836,7 +837,7 @@ func checkStreamsReceived(frame *actionFrame) error {
 	stream := frame.unreceived[nodes[0]][0]
 	return fmt.Errorf("%w: %s: %s completed before %s wrote %s",
 		errStreamUnreceived, flowDescription(stream.flow), nodes[0].Origin(),
-		describeNode(nodes[0].Graph, stream.source), orAnyPin(stream.flow.SourcePin))
+		NodeRef{Graph: nodes[0].Graph, ID: stream.source}.describe(), orAnyPin(stream.flow.SourcePin))
 }
 
 // nodePins are the pins a performance of node holds (its own and its action's),
@@ -1402,7 +1403,7 @@ func (e *performances) streamFrom(f *actionFrame, pin string, value Value) error
 			f.streamed = make(map[string]bool)
 		}
 		f.streamed[flow.SourcePin] = true
-		if err := e.streamFlow(f.parent, f.flow, f.decl(), f, flow, value); err != nil {
+		if err := e.streamFlow(f.parent, f.flow, f.at.ID, f, flow, value); err != nil {
 			return err
 		}
 	}
@@ -1420,7 +1421,7 @@ type streamKey struct {
 // to the pin of every ongoing performance of its target in frame's flow, else ahead of
 // the target's next performance, where a later write to the same source pin replaces it.
 func (e *performances) streamFlow(
-	frame *actionFrame, graph *lower.ActionGraph, source ast.Node, perf *actionFrame, flow lower.ObjectFlow, value Value,
+	frame *actionFrame, graph *lower.ActionGraph, source program.NodeID, perf *actionFrame, flow lower.ObjectFlow, value Value,
 ) error {
 	if graph.FormOf(flow.TargetID) != lower.FormUsage {
 		return e.deliverFlow(frame, graph, flow, value)

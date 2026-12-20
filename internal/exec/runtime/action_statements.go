@@ -317,7 +317,6 @@ func (h *actionStmtHost) beginLoop(stmt lower.Loop, within *Instance) (*Instance
 // of parent with the block-locals entered around it in reach; a node owning a flow runs it
 // to completion here. A breakpoint on the node pauses the run before it performs.
 func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error) {
-	node := graph.DeclOf(id).(*ast.Usage)
 	f, resumed, err := popFrame[*performFrame](e.ctx)
 	if err != nil {
 		return flowNext, err
@@ -338,7 +337,7 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 		); err != nil {
 			return flowNext, err
 		}
-		if node.IsBodyParameter {
+		if graph.BodyParameter(id) {
 			f.perf.occurrence = engine.loopBody()
 		}
 		if graph.StatesMultiplicity(id) && f.perf.repeatedStep() {
@@ -370,7 +369,7 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 			return flowNext, err
 		}
 	}
-	if err := e.applyDataFlows(parent, graph, node, f.perf, f.perf.data, f.perf.streamed, nil); err != nil {
+	if err := e.applyDataFlows(parent, graph, id, f.perf, f.perf.data, f.perf.streamed, nil); err != nil {
 		return flowNext, err
 	}
 	if ended != nil {

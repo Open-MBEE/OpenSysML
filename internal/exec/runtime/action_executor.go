@@ -3028,13 +3028,14 @@ func (e *ActionExecutor) stepActionExecutionNode(tokenIdx int) error {
 // data flows carry, retiring it where the flow leads no further.
 func (e *ActionExecutor) leaveExecutionNode(tokenIdx int, frame *actionFrame, node *ast.ActionExecutionNode) error {
 	// Advance along every succession its guard, where it carries one, leaves enabled.
-	successors, err := e.enabledSuccessions(frame, nodeID(frame.graph, node))
+	at := nodeID(frame.graph, node)
+	successors, err := e.enabledSuccessions(frame, at)
 	if err != nil {
 		return err
 	}
 
 	// Apply data flows: transfer data from this node's output pins to target input pins
-	if err := e.applyDataFlows(frame, frame.graph, node, nil, frame.data, nil, successors); err != nil {
+	if err := e.applyDataFlows(frame, frame.graph, at, nil, frame.data, nil, successors); err != nil {
 		return err
 	}
 	return e.follow(tokenIdx, successors)
@@ -3195,7 +3196,6 @@ func (e *ActionExecutor) awaitSignal(token *Token, accept lower.Accept) (*Value,
 // done, retiring the token where its flow leads no further.
 func (e *ActionExecutor) completeNode(tokenIdx int, perf *actionFrame) error {
 	frame := e.tokens[tokenIdx].frame
-	node := perf.decl()
 	if e.tokens[tokenIdx].repetition > 0 {
 		group := e.tokens[tokenIdx].repetitionGroup
 		state := frame.repeats[group]
@@ -3207,7 +3207,7 @@ func (e *ActionExecutor) completeNode(tokenIdx int, perf *actionFrame) error {
 		// A repeated step whose succession crosses into a join or merge crosses
 		// it per performance: each completing token carries on to the node and
 		// performs it, the group standing until the last one completes.
-		if state.remaining > 0 && !frame.graph.CrossesPerPerformance(node, e.ctx.Semantics()) {
+		if state.remaining > 0 && !frame.graph.CrossesPerPerformance(perf.decl(), e.ctx.Semantics()) {
 			e.tokens[tokenIdx].repetition = 0
 			e.tokens[tokenIdx].repetitionGroup = 0
 			return e.retireToken(tokenIdx)
@@ -3220,14 +3220,14 @@ func (e *ActionExecutor) completeNode(tokenIdx int, perf *actionFrame) error {
 	}
 
 	// Advance along every succession its guard, where it carries one, leaves enabled.
-	successors, err := e.enabledSuccessions(frame, nodeID(frame.graph, node))
+	successors, err := e.enabledSuccessions(frame, perf.at.ID)
 	if err != nil {
 		return err
 	}
 
 	// The flows out of this node carry what this performance produced to the
 	// pins the nodes downstream read.
-	if err := e.applyDataFlows(frame, frame.graph, node, perf, perf.data, perf.streamed, successors); err != nil {
+	if err := e.applyDataFlows(frame, frame.graph, perf.at.ID, perf, perf.data, perf.streamed, successors); err != nil {
 		return err
 	}
 
@@ -3575,10 +3575,10 @@ func (e *ActionExecutor) leaveStatementNode(tokenIdx int, frame *actionFrame, no
 // perf is the performance that produced, nil for a node performed in frame itself.
 // A gated flow moves its value only when its succession is among taken.
 func (e *performances) applyDataFlows(
-	frame *actionFrame, graph *lower.ActionGraph, sourceNode ast.Node, perf *actionFrame, produced map[string]Value, streamed map[string]bool,
+	frame *actionFrame, graph *lower.ActionGraph, source program.NodeID, perf *actionFrame, produced map[string]Value, streamed map[string]bool,
 	taken []lower.ActionEdge,
 ) error {
-	for _, flow := range graph.FlowsOf(nodeID(graph, sourceNode)) {
+	for _, flow := range graph.FlowsOf(source) {
 		if flow.Kind == lower.FlowStreaming && streamed[flow.SourcePin] {
 			continue
 		}
@@ -3592,12 +3592,12 @@ func (e *performances) applyDataFlows(
 			}
 			return fmt.Errorf(
 				"%w: %s: %s produced no value at %s",
-				errFlowSource, flowDescription(flow), describeNode(graph, sourceNode), orAnyPin(flow.SourcePin),
+				errFlowSource, flowDescription(flow), NodeRef{Graph: graph, ID: source}.describe(), orAnyPin(flow.SourcePin),
 			)
 		}
 		var err error
 		if flow.Kind == lower.FlowStreaming {
-			err = e.streamFlow(frame, graph, sourceNode, perf, flow, sourceData)
+			err = e.streamFlow(frame, graph, source, perf, flow, sourceData)
 		} else {
 			err = e.deliverFlow(frame, graph, flow, sourceData)
 		}

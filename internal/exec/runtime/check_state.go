@@ -623,7 +623,7 @@ func (s *stateSpeller) frame(perf *actionFrame) string {
 	for _, node := range sortedRefs(perf.unreceived) {
 		for _, stream := range perf.unreceived[node] {
 			fmt.Fprintf(&b, " unreceived{%s.%s[%d] from %s.%s}", s.nodeAt(perf.graph, node), stream.pin, stream.at,
-				nodeKey(stream.source), orAnyPin(stream.flow.SourcePin))
+				nodeKeyAt(NodeRef{Graph: node.Graph, ID: stream.source}), orAnyPin(stream.flow.SourcePin))
 		}
 	}
 	return b.String()
@@ -677,6 +677,12 @@ func (s *stateSpeller) repeats(b *strings.Builder, perf *actionFrame) {
 func nodeKey(node ast.Node) string {
 	span := node.Span()
 	return fmt.Sprintf("%s@%d-%d", lower.NodeLabel(node), span.Offset, span.End())
+}
+
+// nodeKeyAt is nodeKey of the node at names, read from its flow by id.
+func nodeKeyAt(at NodeRef) string {
+	span := at.Origin().Span
+	return fmt.Sprintf("%s@%d-%d", at.Graph.TraceLabel(at.ID), span.Offset, span.End())
 }
 
 // flowKey spells an object flow by the position of the node it leaves and its own among that node's.
