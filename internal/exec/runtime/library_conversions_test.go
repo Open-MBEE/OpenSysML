@@ -307,6 +307,8 @@ func TestRationalBoundRealConversions(t *testing.T) {
 		attribute y : Real = 0.49999999999999999;
 		attribute z : Real = 1/3;
 		attribute computed : Real = 1.0/3.0;
+		attribute half : Real = 0.5;
+		attribute computedHalf : Real = 1.0/2.0;
 	}`)
 	pkg, ok := idx.DocumentRoot("<test>").LookupLocal("test")
 	if !ok {
@@ -321,6 +323,8 @@ func TestRationalBoundRealConversions(t *testing.T) {
 		"RealFunctions::floor(x) == 1 and RealFunctions::round(y) == 1",
 		"RationalFunctions::max(z, computed) == z and RationalFunctions::max(computed, z) == z",
 		"RationalFunctions::min(z, computed) == computed and RationalFunctions::min(computed, z) == computed",
+		"RationalFunctions::max(half, computedHalf) + 0.1 == 0.6 and RationalFunctions::max(computedHalf, half) + 0.1 == 0.6",
+		"RationalFunctions::min(half, computedHalf) + 0.1 == 0.6 and RationalFunctions::min(computedHalf, half) + 0.1 == 0.6",
 	} {
 		if v := mustEvalIn(t, ctx, pkg.Scope, expr); !v.isBool() || !v.Const.Bool {
 			t.Errorf("%s = %s, want true", expr, FormatValue(v))
