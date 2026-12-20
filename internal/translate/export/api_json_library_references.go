@@ -32,7 +32,7 @@ func apiJSONNoteReferencedIDs(referenced map[string]bool, element apiJSONObject)
 	}
 }
 
-func apiJSONLibraryReferences(graph *rdf.Graph, referenced map[string]bool) ([]APIJSONLibraryReference, error) {
+func apiJSONLibraryReferences(graph *rdf.Graph, referenced map[string]bool, library *Library) ([]APIJSONLibraryReference, error) {
 	out := make([]APIJSONLibraryReference, 0)
 	named := make(map[string]bool, len(referenced))
 	collect := func(graph *rdf.Graph) error {
@@ -62,7 +62,7 @@ func apiJSONLibraryReferences(graph *rdf.Graph, referenced map[string]bool) ([]A
 	if err := collect(graph); err != nil {
 		return nil, err
 	}
-	if err := collect(apiJSONUnheldLibraryStubs(graph, referenced)); err != nil {
+	if err := collect(apiJSONUnheldLibraryStubs(graph, referenced, library)); err != nil {
 		return nil, err
 	}
 	slices.SortFunc(out, func(a, b APIJSONLibraryReference) int { return strings.Compare(a.ID, b.ID) })
@@ -71,9 +71,9 @@ func apiJSONLibraryReferences(graph *rdf.Graph, referenced map[string]bool) ([]A
 
 // apiJSONUnheldLibraryStubs states the library elements among referenced that graph has no
 // subject for: the ones only a completed property names, which no triple links to.
-func apiJSONUnheldLibraryStubs(graph *rdf.Graph, referenced map[string]bool) *rdf.Graph {
+func apiJSONUnheldLibraryStubs(graph *rdf.Graph, referenced map[string]bool, library *Library) *rdf.Graph {
 	stubs := rdf.NewGraph()
-	index := sharedLibraryIndex()
+	index := library.orShared()
 	held := make(map[string]bool, len(graph.SubjectsView()))
 	for _, subject := range graph.SubjectsView() {
 		held[subject.Value] = true

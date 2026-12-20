@@ -201,6 +201,17 @@ func (m *CachedModel) graphDocuments() []*CachedDocument {
 	return m.Documents
 }
 
+func (m *CachedModel) exportLibrary() *export.Library {
+	if m.Library == nil {
+		return nil
+	}
+	base := m.Index.Base()
+	if base == nil && m.Index.Frozen() {
+		base = m.Index
+	}
+	return export.LibraryOf(base, m.Library)
+}
+
 // Primary is the document a model is named by: the only one of a single-document
 // model, and the first named of a multi-document one, whose root namespace is
 // where a name with nothing else to resolve against is looked up.
@@ -262,7 +273,7 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 			m.symCtx.Positional.WithLibrary(m.Library.Read)
 		}
 		m.symCtx.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
-		m.symCtx.LibraryName = elementform.LibraryName
+		m.symCtx.LibraryName = func(id string) (string, bool) { return m.exportLibrary().ElementName(id) }
 	})
 	return m.symCtx
 }

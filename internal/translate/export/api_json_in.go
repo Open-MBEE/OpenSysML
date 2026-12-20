@@ -61,7 +61,7 @@ func ReadAPIJSON(data []byte) (*rdf.Graph, error) {
 	if err := addAPIJSONLibraryReferences(graph, references); err != nil {
 		return nil, err
 	}
-	addReferencedLibraryStubs(graph, apiJSONCompletedReferenceIDs(plan.objects))
+	addReferencedLibraryStubs(graph, apiJSONCompletedReferenceIDs(plan.objects), nil)
 	return withoutRootNamespace(graph), nil
 }
 
@@ -555,7 +555,7 @@ func apiJSONExpressionIDs(data []byte) (*apiJSONImportPlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	mappingGraph := apiJSONEvaluationGraph(graph)
+	mappingGraph := apiJSONEvaluationGraph(graph, nil)
 	mappingContext := newMappingQualifiedNameContext(mappingGraph, graphIndex)
 	reconstructedNames := mappingQualifiedNamesWithContext(mappingGraph, mappingContext)
 	index, err := newAPIJSONIndex(objects)

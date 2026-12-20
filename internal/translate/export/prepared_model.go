@@ -18,15 +18,21 @@ type PreparedModel struct {
 	documents []ModelDocument
 	res       *resolve.Resolver
 	model     *semantics.Model
+	library   *Library
 }
 
 // PrepareModel records an immutable document set. Semantic preparation is lazy.
 func PrepareModel(documents []ModelDocument) *PreparedModel {
+	return PrepareModelWithLibrary(documents, nil)
+}
+
+// PrepareModelWithLibrary prepares documents over the supplied library snapshot.
+func PrepareModelWithLibrary(documents []ModelDocument, library *Library) *PreparedModel {
 	docs := slices.Clone(documents)
 	for i := range docs {
 		docs[i].Referenced = false
 	}
-	return &PreparedModel{documents: docs}
+	return &PreparedModel{documents: docs, library: library}
 }
 
 // ToRDF writes selected documents, or all when selection is empty, into a fresh graph.
@@ -58,7 +64,7 @@ func (p *PreparedModel) graph(ctx context.Context, selection []string, form IDFo
 		documents[i].Referenced = len(selection) > 0 && !slices.Contains(selection, documents[i].File.Name())
 	}
 	if p.res == nil {
-		p.res, p.model = analyzeModel(p.documents)
+		p.res, p.model = analyzeModel(p.documents, p.library)
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -67,5 +73,5 @@ func (p *PreparedModel) graph(ctx context.Context, selection []string, form IDFo
 	if err != nil {
 		return nil, err
 	}
-	return encodeModelDocuments(ctx, documents, encoders, nameLibrary)
+	return encodeModelDocuments(ctx, documents, encoders, nameLibrary, p.library)
 }

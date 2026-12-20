@@ -215,6 +215,7 @@ type SyntaxError = parser.SyntaxError
 // Options carries the conversion settings a caller may change from their
 // defaults.
 type Options struct {
+	Library *export.Library
 	// ID is the form derived element ids are written in; the zero value is
 	// qualified-name-derived ids.
 	ID   export.IDForm
@@ -610,6 +611,7 @@ func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error
 		data = rdf.WriteTurtle(graph)
 	case to == FormatAPIJSON && opts.Compact != nil:
 		compact := *opts.Compact
+		compact.Library = opts.Library
 		compact.IncludeLibraryStubs = compact.IncludeLibraryStubs || opts.IncludeLibraryStubs
 		compact.InheritedMembers = compact.InheritedMembers || opts.InheritedMembers
 		compact.Projection = opts.Projection
@@ -626,6 +628,7 @@ func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error
 		data, err = export.WriteAPIJSONCompact(graph, compact)
 	case to == FormatAPIJSON:
 		return export.WriteAPIJSONTo(out, graph, export.APIJSONOptions{
+			Library:             opts.Library,
 			IncludeLibraryStubs: opts.IncludeLibraryStubs, LibraryReferences: opts.LibraryReferences,
 			InheritedMembers: opts.InheritedMembers, Interchange: opts.Interchange,
 			Projection: opts.Projection, ProjectionGraph: opts.ProjectionGraph,
@@ -669,6 +672,9 @@ func sysmlToGraph(name string, data []byte, opts Options, whole bool) (*rdf.Grap
 	root := p.ParseFile()
 	if err := syntaxError(name, file, p); err != nil {
 		return nil, nil, err
+	}
+	if opts.Library != nil {
+		return export.DocumentGraph(file, root, opts.ID, whole, opts.IncludeImplied, opts.Library)
 	}
 	var graph *rdf.Graph
 	var records []export.ImpliedRecord

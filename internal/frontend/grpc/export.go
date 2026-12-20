@@ -67,6 +67,15 @@ func (s *Service) Convert(ctx context.Context, req *pb.ConvertRequest) (*pb.Conv
 		return s.convertGraph(ctx, req, model, to, opts)
 	}
 
+	if from == convert.FormatSysML && (to == convert.FormatAPIJSON || to == convert.FormatTurtle) {
+		if cached, ok := s.cache.Peek(req.GetModelHash()); ok {
+			opts.Library = cached.exportLibrary()
+		} else {
+			idx, src := s.libIndexes.get()
+			opts.Library = export.LibraryOf(idx.Base(), src)
+		}
+	}
+
 	resp := &pb.ConvertResponse{FromFormat: from.String(), ToFormat: to.String()}
 	opts.LibraryReferences = s.libraryReferencesReceiver(resp)
 	// Marked on the response rather than left to the client to infer, so a caller
@@ -489,6 +498,7 @@ func (s *Service) convertModelOfDocuments(ctx context.Context, req *pb.ConvertRe
 
 func (s *Service) convertGraph(ctx context.Context, req *pb.ConvertRequest, cached *CachedModel, to convert.Format, opts convert.Options) (*pb.ConvertResponse, error) {
 	resp := &pb.ConvertResponse{FromFormat: convert.FormatSysML.String(), ToFormat: to.String()}
+	opts.Library = cached.exportLibrary()
 	opts.LibraryReferences = s.libraryReferencesReceiver(resp)
 	if convert.IsExperimental(convert.FormatSysML, to) {
 		resp.Experimental = true
@@ -517,7 +527,7 @@ func (s *Service) convertGraph(ctx context.Context, req *pb.ConvertRequest, cach
 	if req.IncludeCheckDiagnostics {
 		defer func() { resp.Diagnostics = append(resp.Diagnostics, s.cachedCheckDiagnostics(req, cached)...) }()
 	}
-	cached.exportOnce.Do(func() { cached.exportModel = export.PrepareModel(documents) })
+	cached.exportOnce.Do(func() { cached.exportModel = export.PrepareModelWithLibrary(documents, opts.Library) })
 	toGraph := cached.exportModel.ToRDF
 	if to == convert.FormatAPIJSON && !opts.WritesLibraryStubs() {
 		toGraph = cached.exportModel.ElementGraph

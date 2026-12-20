@@ -517,7 +517,7 @@ func (m *CachedModel) elementIDReader() *export.ElementIDReader {
 				documents = append(documents, export.ElementIDDocument{File: doc.Source, Root: doc.Root, ParseDiags: doc.ParseDiags})
 			}
 		}
-		m.elementIDs = export.NewElementIDReader(documents)
+		m.elementIDs = export.NewElementIDReaderWithLibrary(documents, m.exportLibrary())
 	})
 	return m.elementIDs
 }

@@ -1,6 +1,7 @@
 package export
 
 import (
+	"context"
 	"fmt"
 	"sync"
 
@@ -25,27 +26,40 @@ type libraryDocumentForm struct {
 // configured one (LibraryPathEnvVar) included. False when no library element
 // is known by idOrName.
 func LibraryElementForm(idOrName string) (APIJSONElement, *ElementForm, bool, error) {
-	index := sharedLibraryIndex()
+	return (*Library)(nil).ElementForm(idOrName, false)
+}
+
+// ElementForm reads an element from its library document, by qualified name or ID.
+func (library *libraryIndex) ElementForm(idOrName string, byName bool) (APIJSONElement, *ElementForm, bool, error) {
+	index := library.orShared()
+	if byName {
+		element, ok := index.catalog.ElementNamed(idOrName)
+		if !ok {
+			return APIJSONElement{}, nil, false, nil
+		}
+		return index.elementForm(element.Symbol.DocName, element.ID, true, library)
+	}
 	doc, id, ok := index.elementDocument(idOrName)
-	return index.elementForm(doc, id, ok)
+	return index.elementForm(doc, id, ok, library)
 }
 
 // LibraryElementFormNamed is LibraryElementForm for a qualified name alone: an id names nothing.
 func LibraryElementFormNamed(name string) (APIJSONElement, *ElementForm, bool, error) {
-	index := sharedLibraryIndex()
-	element, ok := index.catalog.ElementNamed(name)
-	if !ok {
-		return APIJSONElement{}, nil, false, nil
-	}
-	return index.elementForm(element.Symbol.DocName, element.ID, true)
+	return (*Library)(nil).ElementForm(name, true)
 }
 
 // elementForm reads the element id from the form of the library document doc.
-func (index *libraryIndex) elementForm(doc, id string, ok bool) (APIJSONElement, *ElementForm, bool, error) {
+func (index *libraryIndex) elementForm(doc, id string, ok bool, library *Library) (APIJSONElement, *ElementForm, bool, error) {
 	if !ok {
 		return APIJSONElement{}, nil, false, nil
 	}
-	form, err := index.documentElementForm(doc)
+	var form *ElementForm
+	var err error
+	if library == nil {
+		form, err = index.documentElementForm(doc)
+	} else {
+		form, err = index.documentElementFormWithLibrary(doc, library)
+	}
 	if err != nil {
 		return APIJSONElement{}, nil, true, err
 	}
@@ -59,11 +73,16 @@ func (index *libraryIndex) elementForm(doc, id string, ok bool) (APIJSONElement,
 // LibraryElementName is the qualified name of the standard-library element whose normative
 // id is id, the id a model's form references it under.
 func LibraryElementName(id string) (string, bool) {
+	return (*Library)(nil).ElementName(id)
+}
+
+// ElementName is the qualified name of the library element with the given ID.
+func (index *libraryIndex) ElementName(id string) (string, bool) {
 	// Only a UUID is a catalogued id, so no other spelling loads the library's catalog.
 	if !identity.IsCanonicalID(id) {
 		return "", false
 	}
-	element, ok := sharedLibraryIndex().catalog.Element(id)
+	element, ok := index.orShared().catalog.Element(id)
 	if !ok {
 		return "", false
 	}
@@ -102,6 +121,10 @@ func (index *libraryIndex) elementDocument(idOrName string) (doc, id string, ok 
 // its elements carry the normative ids and resolve the rest of the library as
 // that copy does.
 func (index *libraryIndex) documentElementForm(doc string) (*ElementForm, error) {
+	return index.documentElementFormWithLibrary(doc, nil)
+}
+
+func (index *libraryIndex) documentElementFormWithLibrary(doc string, library *Library) (*ElementForm, error) {
 	entry, _ := index.forms.LoadOrStore(doc, &libraryDocumentForm{})
 	cached := entry.(*libraryDocumentForm)
 	cached.once.Do(func() {
@@ -110,7 +133,17 @@ func (index *libraryIndex) documentElementForm(doc string) (*ElementForm, error)
 			cached.err = err
 			return
 		}
-		cached.form, cached.err = modelElementFormWith([]ModelDocument{{File: file, Root: root}}, IDUUID)
+		documents := []ModelDocument{{File: file, Root: root}}
+		if library == nil {
+			cached.form, cached.err = modelElementFormWith(documents, IDUUID)
+			return
+		}
+		graph, err := PrepareModelWithLibrary(documents, library).ElementGraph(context.Background(), nil, IDUUID)
+		if err != nil {
+			cached.err = err
+			return
+		}
+		cached.form, cached.err = elementFormOfGraphWithLibrary(graph, library)
 	})
 	return cached.form, cached.err
 }

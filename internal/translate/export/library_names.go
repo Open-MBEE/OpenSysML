@@ -8,6 +8,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
@@ -68,7 +69,11 @@ func libraryDocument(roots []*element) string {
 // documentLibrary is the bundled library document a parsed file is a version of,
 // read over the library alone in the language it was parsed as (see identity.LibraryVersion).
 func documentLibrary(file *source.SourceFile, root *ast.RootNamespace) string {
-	idx := libs.NewModelIndex()
+	return documentLibraryOver(file, root, libs.SharedBase())
+}
+
+func documentLibraryOver(file *source.SourceFile, root *ast.RootNamespace, base *symbols.Index) string {
+	idx := symbols.NewOverlay(base)
 	if !identity.LibraryNamesEveryRoot(idx, root) {
 		return ""
 	}
