@@ -25,6 +25,50 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("feature_of_featuring_object_needs_a_performer", testBindingEndFeaturedBy)
 	t.Run("inherited_feature_needs_the_featuring_type", testBindingEndInheritedFeaturing)
 	t.Run("featured_port_needs_a_performer", testBindingEndFeaturedPort)
+	t.Run("featured_pin_initial_values_do_not_write_back", testBindingEndFeaturedPinInitialValue)
+}
+
+func testBindingEndFeaturedPinInitialValue(t *testing.T) {
+	for _, op := range []string{":=", "default :=", "default =", "default"} {
+		t.Run(op, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Tank { attribute level : Integer default 2; }
+				part tank : Tank;
+				part probe featured by Tank {
+					action run {
+						first start;
+						then action fill {
+							inout result : Integer ` + op + ` probe::level;
+							assign result := result + 5;
+						}
+						then done;
+					}
+				}
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::probe::run")
+			check := func(results map[string]Value, err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := FormatValue(results["fill.result"]); got != "[7]" {
+					t.Errorf("fill.result = %v, want [7]", got)
+				}
+			}
+			check(ctx.ExecuteAction(action))
+			tank, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::tank"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(ctx.ExecuteActionPerformedBy(action, tank, nil))
+			if got := readInt(t, ctx, tank, "level"); got != 2 {
+				t.Errorf("tank.level = %d, want 2", got)
+			}
+		})
+	}
 }
 
 func testBindingEndFeaturedPort(t *testing.T) {
