@@ -817,6 +817,9 @@ func (t *translator) pinConst(p Pin, v *Var, text string) (*Term, error) {
 			return nil, t.pinRefusal(p, v, text,
 				msgValuesMeasuredIn+v.Dimension+bareNumberNoUnit)
 		}
+		if p.Value.Const.Kind == semantics.ValInt {
+			v.Binary64 = false
+		}
 		return RealTerm(new(big.Rat).SetInt(c.BigInt())), nil
 	case c.Kind == semantics.ValRational && v.Sort.Kind == SortReal:
 		if v.Dimension != "" {

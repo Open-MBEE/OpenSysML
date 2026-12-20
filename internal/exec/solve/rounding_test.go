@@ -765,3 +765,29 @@ func TestRoundingSoundConversionOverflowBoundary(t *testing.T) {
 		}
 	}
 }
+
+// A Real pinned to an Integer stays exact in the runtime, so RoundingSound
+// must not round its arithmetic and fabricate an unsatisfiability proof.
+func TestRoundingSoundIntegerPinnedReal(t *testing.T) {
+	ctx, idx := fixture(t, "integer-pinned-real.sysml", `package test {
+		private import ScalarValues::*;
+		part def P {
+			attribute x : Real = 9007199254740993;
+			attribute z : Real = 0.1;
+			assert constraint c { x + 1 == 9007199254740994 and z + 0.2 != 0.3 }
+		}
+	}`)
+	pins := declaredPins(t, ctx, idx, "test::P")
+	sym := symbolNamed(t, idx, "test::P::c")
+	q, err := ConstraintWith(ctx, sym, sym.OwnerScope, pins)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := requireSolver(t).Solve(context.Background(), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.RoundingProved {
+		t.Fatalf("integer-pinned Real got false rounding proof: status=%s", result.Status)
+	}
+}
