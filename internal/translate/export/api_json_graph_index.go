@@ -7,6 +7,7 @@ import (
 // apiJSONGraphIndex is built once per write and shared by the evaluator's graph
 // structure, the mapping-name pass and the writer's name index.
 type apiJSONGraphIndex struct {
+	library  *Library
 	graph    *rdf.Graph
 	subjects []rdf.Term
 	slots    map[string]int
@@ -37,10 +38,18 @@ type mappingOwnerPositions struct {
 
 // newAPIJSONWriteIndex indexes a settled graph extended by the library elements it references.
 func newAPIJSONWriteIndex(settled *rdf.Graph) *apiJSONGraphIndex {
+	return newAPIJSONWriteIndexWithLibrary(settled, nil)
+}
+
+func newAPIJSONWriteIndexWithLibrary(settled *rdf.Graph, library *Library) *apiJSONGraphIndex {
 	if settled == nil {
-		return newAPIJSONGraphIndex(nil, nil)
+		index := newAPIJSONGraphIndex(nil, nil)
+		index.library = library
+		return index
 	}
-	return newAPIJSONGraphIndex(apiJSONEvaluationGraph(settled), settled.SubjectsView())
+	index := newAPIJSONGraphIndex(apiJSONEvaluationGraph(settled, library), settled.SubjectsView())
+	index.library = library
+	return index
 }
 
 // newAPIJSONGraphIndex numbers the settled subjects first, in their order, then

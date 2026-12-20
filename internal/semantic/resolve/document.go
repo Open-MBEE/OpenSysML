@@ -541,7 +541,9 @@ func (r *Resolver) resolveMetadataPrefix(names, parent *symbols.Scope, prefix *a
 		return
 	}
 	// Body values resolve against the metadata definition, not the annotated element.
-	linkMetadataBody(body, owner)
+	if !r.idx.FrozenDocument(r.document) {
+		linkMetadataBody(body, owner)
+	}
 	r.resolveMetadataBody(body, prefix.Body)
 }
 
@@ -569,6 +571,10 @@ func linkMetadataBody(body *symbols.Scope, owner *symbols.Symbol) {
 // LinkMetadataBodies sets every annotation body scope's owner as resolving the
 // document would, so resolving it afterwards writes nothing to the scope tree.
 func (r *Resolver) LinkMetadataBodies(name string) {
+	// Shared scope owners were linked before publication.
+	if r.idx.FrozenDocument(name) {
+		return
+	}
 	rootScope := r.idx.DocumentRoot(name)
 	if rootScope == nil {
 		return

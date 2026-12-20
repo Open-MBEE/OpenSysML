@@ -85,7 +85,6 @@ func (u *mosaUnion) Regather(ctx *Context, g *Gathers, doc string, changed map[s
 }
 
 func (u *mosaUnion) regather(ctx *Context, g *Gathers, a *mosaAudit, doc string, changed map[string]bool) {
-	old := u.perDoc[doc]
 	var cur *mosaFacts
 	if g.Gathered(doc) {
 		cur = newMOSAFacts()
@@ -93,6 +92,20 @@ func (u *mosaUnion) regather(ctx *Context, g *Gathers, a *mosaAudit, doc string,
 		g.Gather(ctx, doc, a.gather)
 		a.facts = nil
 	}
+	u.replaceDocument(doc, cur, changed)
+}
+
+// ReuseDocument adds frozen MOSA facts to private per-model counters.
+func (u *mosaUnion) ReuseDocument(base kit.Regatherer, doc string) bool {
+	cur, ok := base.(*mosaUnion).perDoc[doc]
+	if ok {
+		u.replaceDocument(doc, cur, nil)
+	}
+	return ok
+}
+
+func (u *mosaUnion) replaceDocument(doc string, cur *mosaFacts, changed map[string]bool) {
+	old := u.perDoc[doc]
 	kit.Move(u.present, old.presentSet(), cur.presentSet(), mosaPresentName, changed)
 	kit.Move(u.marks, old.markSet(), cur.markSet(), mosaMarkName, changed)
 	kit.Move(u.conformant, old.conformantSet(), cur.conformantSet(), mosaConformantName, changed)

@@ -1,0 +1,1 @@
+- `sysml-grpc` can share a directory of user definitions across models with `--user-library-path` or `OPENSYSML_USER_LIBRARY_PATH`. Python callers can use `Connection(user_library_path=...)` and retrieve library diagnostics separately with `diagnostics(user_library=True)`.

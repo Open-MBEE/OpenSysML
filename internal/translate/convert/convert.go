@@ -190,10 +190,15 @@ func ModelSource(name string, data []byte, warn func(string)) (text []byte, lang
 // ModelNotation reads data, a model in a graph format (FormatAPIJSON or FormatTurtle), as
 // the notation the parser takes, and names the grammar of that notation: "sysml" or "kerml".
 func ModelNotation(name string, data []byte, from Format, warn func(string)) (text []byte, language string, err error) {
+	return ModelNotationWithLibrary(name, data, from, warn, nil)
+}
+
+// ModelNotationWithLibrary reads a model graph over a library snapshot.
+func ModelNotationWithLibrary(name string, data []byte, from Format, warn func(string), library *export.Library) (text []byte, language string, err error) {
 	var graph *rdf.Graph
 	switch from {
 	case FormatAPIJSON:
-		graph, err = readAPIJSON(name, data)
+		graph, err = readAPIJSON(name, data, library)
 	case FormatTurtle:
 		if graph, err = rdf.ParseTurtle(data); err != nil {
 			err = &SyntaxError{Name: name, Messages: []string{err.Error()}}
@@ -204,7 +209,7 @@ func ModelNotation(name string, data []byte, from Format, warn func(string)) (te
 	if err != nil {
 		return nil, "", err
 	}
-	return export.ToNotation(graph, warn)
+	return export.ToNotationWithLibrary(graph, warn, library)
 }
 
 // SyntaxError reports that the input could not be read as its format. It lists
@@ -215,6 +220,7 @@ type SyntaxError = parser.SyntaxError
 // Options carries the conversion settings a caller may change from their
 // defaults.
 type Options struct {
+	Library *export.Library
 	// ID is the form derived element ids are written in; the zero value is
 	// qualified-name-derived ids.
 	ID   export.IDForm
@@ -533,13 +539,13 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		if to == FormatSysML {
 			if opts.Inclusion != nil {
 				// A document that does not read is reported by the conversion below.
-				if graph, err := export.ReadAPIJSON(data); err == nil {
+				if graph, err := export.ReadAPIJSONWithLibrary(data, opts.Library); err == nil {
 					if err := opts.checkInclusion(name, data, graph, from); err != nil {
 						return nil, err
 					}
 				}
 			}
-			notation, err := export.APIJSONToSysML(data, opts.Warn)
+			notation, err := export.APIJSONToSysMLWithLibrary(data, opts.Warn, opts.Library)
 			var readErr *export.APIJSONReadError
 			if errors.As(err, &readErr) {
 				return nil, &SyntaxError{Name: name, Messages: []string{readErr.Error()}}
@@ -548,7 +554,7 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		}
 		// The input is the API element form; api-json to api-json normalizes it
 		// as Turtle to Turtle does.
-		graph, err := readAPIJSON(name, data)
+		graph, err := readAPIJSON(name, data, opts.Library)
 		if err != nil {
 			return nil, err
 		}
@@ -605,11 +611,12 @@ func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error
 	var err error
 	switch {
 	case to == FormatSysML:
-		data, err = export.ToSysMLWarn(graph, opts.Warn)
+		data, err = export.ToSysMLWithLibrary(graph, opts.Warn, opts.Library)
 	case to == FormatTurtle:
 		data = rdf.WriteTurtle(graph)
 	case to == FormatAPIJSON && opts.Compact != nil:
 		compact := *opts.Compact
+		compact.Library = opts.Library
 		compact.IncludeLibraryStubs = compact.IncludeLibraryStubs || opts.IncludeLibraryStubs
 		compact.InheritedMembers = compact.InheritedMembers || opts.InheritedMembers
 		compact.Projection = opts.Projection
@@ -626,6 +633,7 @@ func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error
 		data, err = export.WriteAPIJSONCompact(graph, compact)
 	case to == FormatAPIJSON:
 		return export.WriteAPIJSONTo(out, graph, export.APIJSONOptions{
+			Library:             opts.Library,
 			IncludeLibraryStubs: opts.IncludeLibraryStubs, LibraryReferences: opts.LibraryReferences,
 			InheritedMembers: opts.InheritedMembers, Interchange: opts.Interchange,
 			Projection: opts.Projection, ProjectionGraph: opts.ProjectionGraph,
@@ -642,8 +650,8 @@ func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error
 
 // readAPIJSON parses the API element form, reporting a malformed document as a
 // syntax error of the input the way a Turtle parse failure is.
-func readAPIJSON(name string, data []byte) (*rdf.Graph, error) {
-	graph, err := export.ReadAPIJSON(data)
+func readAPIJSON(name string, data []byte, library *export.Library) (*rdf.Graph, error) {
+	graph, err := export.ReadAPIJSONWithLibrary(data, library)
 	if err != nil {
 		return nil, &SyntaxError{Name: name, Messages: []string{err.Error()}}
 	}
@@ -669,6 +677,9 @@ func sysmlToGraph(name string, data []byte, opts Options, whole bool) (*rdf.Grap
 	root := p.ParseFile()
 	if err := syntaxError(name, file, p); err != nil {
 		return nil, nil, err
+	}
+	if opts.Library != nil {
+		return export.DocumentGraph(file, root, opts.ID, whole, opts.IncludeImplied, opts.Library)
 	}
 	var graph *rdf.Graph
 	var records []export.ImpliedRecord

@@ -3,7 +3,8 @@ package migrate
 import "testing"
 
 func TestInheritedOccurrenceNames(t *testing.T) {
-	names := inheritedOccurrenceNames()
+	m := &migration{}
+	names := m.inheritedOccurrenceNames()
 	for _, name := range []string{"self", "this", "portionOfLife", "suboccurrences", "spaceTimeEnclosedOccurrences"} {
 		if !names[name] {
 			t.Errorf("missing inherited occurrence member %q", name)
@@ -21,7 +22,7 @@ func TestInheritedOccurrenceNames(t *testing.T) {
 	if got := freshIn(names, ""); got != "" {
 		t.Errorf("anonymous name = %q, want empty", got)
 	}
-	if !inheritedOccurrenceNames()["self"] || inheritedOccurrenceNames()["self2"] {
+	if !m.inheritedOccurrenceNames()["self"] || m.inheritedOccurrenceNames()["self2"] {
 		t.Error("callers must receive independent name sets")
 	}
 	if !occurrenceNames()["self"] || occurrenceNames()["self2"] {

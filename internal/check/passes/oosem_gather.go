@@ -78,7 +78,6 @@ func (u *oosemUnion) Regather(ctx *Context, g *Gathers, doc string, changed map[
 }
 
 func (u *oosemUnion) regather(ctx *Context, g *Gathers, a *oosemAudit, doc string, changed map[string]bool) {
-	old := u.perDoc[doc]
 	var cur *oosemFacts
 	if g.Gathered(doc) {
 		cur = newOOSEMFacts()
@@ -86,6 +85,20 @@ func (u *oosemUnion) regather(ctx *Context, g *Gathers, a *oosemAudit, doc strin
 		g.Gather(ctx, doc, a.gather)
 		a.facts = nil
 	}
+	u.replaceDocument(doc, cur, changed)
+}
+
+// ReuseDocument adds frozen OOSEM facts to private per-model counters.
+func (u *oosemUnion) ReuseDocument(base kit.Regatherer, doc string) bool {
+	cur, ok := base.(*oosemUnion).perDoc[doc]
+	if ok {
+		u.replaceDocument(doc, cur, nil)
+	}
+	return ok
+}
+
+func (u *oosemUnion) replaceDocument(doc string, cur *oosemFacts, changed map[string]bool) {
+	old := u.perDoc[doc]
 	kit.Move(u.present, old.presentSet(), cur.presentSet(), oosemPresentName, changed)
 	kit.Move(u.derived, old.derivedSet(), cur.derivedSet(), oosemDerivedName, changed)
 	kit.Move(u.satisfied, old.satisfiedSet(), cur.satisfiedSet(), oosemSatisfiedName, changed)

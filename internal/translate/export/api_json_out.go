@@ -16,6 +16,7 @@ import (
 
 // APIJSONOptions configures diagnostics collected while writing API JSON.
 type APIJSONOptions struct {
+	Library    *Library
 	Omitted    func(APIJSONOmission)
 	Diagnostic func(string)
 	// IncludeLibraryStubs writes ownerless library elements for legacy readers.
@@ -173,7 +174,7 @@ func apiJSONSettledWriter(graph *rdf.Graph, options APIJSONOptions) (*rdf.Graph,
 	if err != nil {
 		return nil, nil, err
 	}
-	index := newAPIJSONWriteIndex(settled)
+	index := newAPIJSONWriteIndexWithLibrary(settled, options.Library)
 	evaluation := newAPIJSONEvaluationWithIndex(index)
 	mappingNames := newAPIJSONMappingNameIndex(index)
 	nameIndex := newAPIJSONNameIndex(settled, index)
@@ -234,7 +235,7 @@ func apiJSONEachElement(graph *rdf.Graph, options APIJSONOptions, visit func(api
 		}
 	}
 	if referenced != nil {
-		refs, err := apiJSONLibraryReferences(settled, referenced)
+		refs, err := apiJSONLibraryReferences(settled, referenced, options.Library)
 		if err != nil {
 			return err
 		}
@@ -267,7 +268,7 @@ func apiJSONWrittenElement(settled *rdf.Graph, writer *apiJSONElementWriter, opt
 	// The element form holds the model's own elements only. A library element stays a bare
 	// reference unless nothing else names it: no bundled id, and no table receiving its name.
 	library := LibraryReference(settled, subject)
-	if library && !options.IncludeLibraryStubs && (options.LibraryReferences != nil || bundledLibraryID(subject)) {
+	if library && !options.IncludeLibraryStubs && (options.LibraryReferences != nil || bundledLibraryID(subject, options.Library)) {
 		return nil, false, nil
 	}
 	if id, _ := rdf.SubjectID(subject); library && reached != nil && !reached[id] {

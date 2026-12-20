@@ -23,6 +23,7 @@ var compactOwnershipSurvivors = []string{
 
 // CompactAPIJSONOptions chooses what the compact form leaves out.
 type CompactAPIJSONOptions struct {
+	Library *Library
 	// OmitDerived leaves out every property the metamodel derives, except the
 	// ones named in KeepDerived. A derived property restates what the owned
 	// properties already say, so a reader that follows ownership, typing and
@@ -64,6 +65,7 @@ type CompactAPIJSONOptions struct {
 func WriteAPIJSONCompact(graph *rdf.Graph, opts CompactAPIJSONOptions) ([]byte, error) {
 	var libraryReferences []APIJSONLibraryReference
 	elements, err := apiJSONElementsWithOptions(graph, APIJSONOptions{
+		Library: opts.Library,
 		Omitted: opts.Omitted, Diagnostic: opts.Diagnostic,
 		IncludeLibraryStubs: opts.IncludeLibraryStubs, InheritedMembers: opts.InheritedMembers,
 		Projection:        opts.Projection,

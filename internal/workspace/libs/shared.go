@@ -53,6 +53,19 @@ func SharedLibrary() (*symbols.Index, Source) {
 	return idx, src
 }
 
+// MutableLibrary loads the selected library for a caller that adds documents
+// before freezing the index. The returned source preserves the bytes loaded.
+func MutableLibrary() (*symbols.Index, Source, error) {
+	src := newSnapshotSource(DefaultSource())
+	idx := symbols.NewIndex()
+	if err := NewLoader(src, nil).LoadAll(idx); err != nil {
+		return nil, nil, err
+	}
+	linkLibraryMetadataBodies(idx)
+	src.seal()
+	return idx, src, nil
+}
+
 // FrozenLibrary loads a frozen index holding the standard library, together
 // with a source serving exactly the bytes it was built from and nothing else
 // (see SharedLibrary). Unlike SharedLibrary it loads on every call.
@@ -94,6 +107,7 @@ func frozenLibraryFrom(data []byte, src Source) *symbols.Index {
 	}
 	idx = symbols.NewIndex()
 	loadInto(idx, src)
+	linkLibraryMetadataBodies(idx)
 	idx.Freeze()
 	return idx
 }
