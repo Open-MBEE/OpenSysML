@@ -910,6 +910,8 @@ type PinBinding struct {
 	// FromValue marks the binding a pin's own value states (`inout n = ticks;`): the
 	// value is the pin's initial value alone when no feature around the node holds it.
 	FromValue bool
+	// InitializerOnly retains a pin initializer's dependency without connecting its ends.
+	InitializerOnly bool
 }
 
 // FlowKind is how a data flow carries its values: streaming, as a `flow` is unless
@@ -2318,11 +2320,11 @@ func inoutValueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) 
 // for an undirected pin or a value that is an expression of another kind, which
 // is the pin's initial value alone.
 func valueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) (PinBinding, bool) {
-	if pin.Direction == ast.DirNone && !pin.IsResult ||
-		!valueIsBinding(pin.Value, pin.ValueIsInitial, pin.ValueIsDefault) || len(endSegments(pin.Value)) == 0 {
+	if pin.Direction == ast.DirNone && !pin.IsResult || pin.Value == nil || len(endSegments(pin.Value)) == 0 {
 		return PinBinding{}, false
 	}
-	binding := PinBinding{Node: node, Pin: name, Other: pin.Value, Scope: scope, Decl: pin, FromValue: true}
+	binding := PinBinding{Node: node, Pin: name, Other: pin.Value, Scope: scope, Decl: pin, FromValue: true,
+		InitializerOnly: pin.ValueIsInitial || pin.ValueIsDefault}
 	if chain, feature, ok := assignTarget(pin.Value); ok {
 		binding.OtherChain, binding.OtherFeature = chain, feature
 	}

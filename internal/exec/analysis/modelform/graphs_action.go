@@ -420,6 +420,9 @@ func (x *graphsExporter) actionGraph(graph *lower.ActionGraph) (*ActionForm, err
 		}
 	}
 	for _, b := range graph.Bindings {
+		if b.InitializerOnly {
+			continue
+		}
 		scope := b.Scope
 		if scope == nil {
 			scope = graph.Scope

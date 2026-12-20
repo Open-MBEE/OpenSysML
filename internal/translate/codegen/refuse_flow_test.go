@@ -66,7 +66,7 @@ func TestCompileRefusesBodyEffects(t *testing.T) {
 				{"Terminates", "a statement acting outside the calc"},
 				{"NestedTerminates", "a statement acting outside the calc"},
 				{"Performs", "a flow between the pins of action nodes"},
-				{"NestedInitial", "an initial or default value on a nested action pin (x)"},
+				{"NestedInitial", "a flow between the pins of action nodes"},
 				{"NoneOf", "an action node stating how many times it is performed"},
 				{"TwoOf", "an action node stating how many times it is performed"},
 				{"Reordered", "a token flow ordering its steps other than as they are declared"},
