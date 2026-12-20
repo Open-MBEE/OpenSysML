@@ -273,7 +273,7 @@ func (e *layoutEdit) checkCleared() error {
 			m.label(op), layoutTypeName(op.Annotation), op.View)
 	}
 	if !e.target.sole && !op.clearedBeside && len(others) > 0 {
-		return e.overlapping("one %s%s is about %s; edit them alike", layoutTypeName(op.Annotation), inView(op.View), strings.Join(copyNames(op), " and "))
+		return e.overlapping(msgEditAlike, layoutTypeName(op.Annotation), inView(op.View), strings.Join(copyNames(op), " and "))
 	}
 	return nil
 }
@@ -983,7 +983,7 @@ func (c *copiesCheck) refusal(key writtenAnnotation) error {
 	inBody := key.view == "" && key.target == op.Declared && key.site == nil || key.site != nil && !key.site.About
 	told := names[0] != names[len(names)-1]
 	if c.unalike[key] {
-		return overlapping(at[0], "one %s%s is about %s; edit them alike", what, inView(key.view), strings.Join(slices.Compact(names), " and "))
+		return overlapping(at[0], msgEditAlike, what, inView(key.view), strings.Join(slices.Compact(names), " and "))
 	}
 	if len(names) < 2 || apart < 0 && (!inBody && !told || len(at) >= len(names)) {
 		return nil
@@ -997,7 +997,7 @@ func (c *copiesCheck) refusal(key writtenAnnotation) error {
 		return overlapping(at[0], "%s are the one member %s, and only the %s in its body is about them both; state a %s about each in the body of a view",
 			both, cmp.Or(op.Declared, op.Target), what, what)
 	}
-	return overlapping(at[max(apart, 0)], "one %s%s is about %s; edit them alike", what, inView(key.view), both)
+	return overlapping(at[max(apart, 0)], msgEditAlike, what, inView(key.view), both)
 }
 
 // statedApart reports whether ops state for another node drawn of op's element what differs from op's.
@@ -2348,6 +2348,10 @@ func (m Model) emptiedBody(decl ast.Node, removed source.Span) (source.Span, boo
 func layoutTypeName(fqn string) string {
 	return fqn[strings.LastIndex(fqn, "::")+2:]
 }
+
+// msgEditAlike refuses edits that differ over one annotation; its arguments are the
+// annotation type, the view it is local to and the nodes it is about.
+const msgEditAlike = "one %s%s is about %s; edit them alike"
 
 // inView says where a view-local annotation applies, for a message.
 func inView(viewName string) string {

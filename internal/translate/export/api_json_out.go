@@ -1285,6 +1285,59 @@ func apiJSONType(typ rdf.Term) string {
 	return strings.TrimPrefix(typ.Value, rdf.SysML)
 }
 
+// apiJSONSettledCollection reads a collection's members from its typed triples, which state them in the
+// annotation's order (see rdf.Graph.MarkCollectionsSettled), not from the annotation's JSON spelling the same.
+func apiJSONSettledCollection(subject rdf.Term, key string, objects []rdf.Term, objectProperty bool) (any, error) {
+	values := make([]any, 0, len(objects))
+	for _, object := range objects {
+		if object.IsIRI() {
+			values = append(values, APIJSONReference{ID: rdf.ReferenceID(subject, object)})
+			continue
+		}
+		value, err := apiJSONScalar(subject, key, object, objectProperty)
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, value)
+	}
+	return values, nil
+}
+
+// apiJSONAnnotatedCollection reads a collection's members in the order its json:
+// annotation states them: a reference its {"@id"}, a literal its triple's scalar.
+func apiJSONAnnotatedCollection(graph *rdf.Graph, cache *apiJSONTermCache, subject rdf.Term, key string, annotation rdf.Term, objects []rdf.Term, objectProperty bool) (any, error) {
+	if !annotation.IsLiteral() {
+		return nil, &UnsupportedError{
+			What: fmt.Sprintf("the annotation json:%s of <%s>", key, subject.Value),
+			Note: fmt.Sprintf("its object %s is not the JSON literal a collection is stated by", annotation),
+		}
+	}
+	members, err := cache.collectionMembers(graph, subject, key)
+	if err != nil {
+		return nil, &UnsupportedError{
+			What: fmt.Sprintf("the annotation json:%s of <%s>", key, subject.Value),
+			Note: err.Error(),
+		}
+	}
+	values := make([]any, 0, len(members))
+	for _, member := range members {
+		if member.ID != "" {
+			values = append(values, APIJSONReference{ID: member.ID})
+			continue
+		}
+		object, err := collectionObject(subject, objects, member)
+		if err != nil {
+			return nil, err
+		}
+		value, err := apiJSONScalar(subject, key, object, objectProperty)
+		if err != nil {
+			return nil, err
+		}
+		values = append(values, value)
+	}
+	return values, nil
+}
+
 // apiJSONSysMLValue is the value a sysml: key carries: the collection its
 // json: annotation states, an array when the metamodel declares the property
 // multi-valued, or its single object as a scalar.
@@ -1311,56 +1364,10 @@ func apiJSONSysMLValue(
 	objects := graph.ObjectsView(subject, predicate)
 	nonunique := propertyKnown && property.Nonunique
 	if _, ok := graph.Object(subject, rdf.AnnotationJSON+key); ok && graph.CollectionsSettled() && !nonunique {
-		// The typed triples state the collection in the annotation's order (see
-		// rdf.Graph.MarkCollectionsSettled), so its members are read from them
-		// rather than from the annotation's JSON, which spells the same members.
-		values := make([]any, 0, len(objects))
-		for _, object := range objects {
-			if object.IsIRI() {
-				values = append(values, APIJSONReference{ID: rdf.ReferenceID(subject, object)})
-				continue
-			}
-			value, err := apiJSONScalar(subject, key, object, objectProperty)
-			if err != nil {
-				return nil, err
-			}
-			values = append(values, value)
-		}
-		return values, nil
+		return apiJSONSettledCollection(subject, key, objects, objectProperty)
 	}
 	if annotation, ok := graph.Object(subject, rdf.AnnotationJSON+key); ok {
-		if !annotation.IsLiteral() {
-			return nil, &UnsupportedError{
-				What: fmt.Sprintf("the annotation json:%s of <%s>", key, subject.Value),
-				Note: fmt.Sprintf("its object %s is not the JSON literal a collection is stated by", annotation),
-			}
-		}
-		members, err := cache.collectionMembers(graph, subject, key)
-		if err != nil {
-			return nil, &UnsupportedError{
-				What: fmt.Sprintf("the annotation json:%s of <%s>", key, subject.Value),
-				Note: err.Error(),
-			}
-		}
-		// The members emit in the annotation's order: a reference its {"@id"},
-		// a literal its triple's scalar, which is resolved or omitted below.
-		values := make([]any, 0, len(members))
-		for _, member := range members {
-			if member.ID != "" {
-				values = append(values, APIJSONReference{ID: member.ID})
-				continue
-			}
-			object, err := collectionObject(subject, objects, member)
-			if err != nil {
-				return nil, err
-			}
-			value, err := apiJSONScalar(subject, key, object, objectProperty)
-			if err != nil {
-				return nil, err
-			}
-			values = append(values, value)
-		}
-		return values, nil
+		return apiJSONAnnotatedCollection(graph, cache, subject, key, annotation, objects, objectProperty)
 	}
 	// An unbounded property is always an array, in triple order; a sysx:
 	// element has no metaclass, so the name's declarations must agree, and one

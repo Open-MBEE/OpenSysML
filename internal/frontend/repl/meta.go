@@ -176,14 +176,18 @@ const (
 	// Reads prints or inspects: the session, the model, the library, a run's
 	// state, what a command would do. Nothing changes.
 	Reads Effect = iota + 1
-	// Shapes changes the session itself: its model, its settings, the
-	// repository it addresses. Nothing outside the session changes.
+	// Shapes changes the session itself: its model and its settings. Nothing
+	// outside the session changes.
 	Shapes
 	// Writes writes beyond the session: a file, the repository.
 	Writes
 	// Executes runs the model: instantiation, evaluation, invocation,
 	// behaviors, analyses, solving, debugging.
 	Executes
+	// Redirects names the server the repository commands address, which the
+	// bearer token the environment holds follows: the right of whoever holds
+	// that token, not of a caller the host serves the prompt to.
+	Redirects
 )
 
 // metaCommand is one prompt command. The table below is what the help text,
@@ -234,7 +238,7 @@ var metaCommandTable = []metaCommand{
 	{name: "%quit", effect: Reads, group: groupSession, desc: "exit the REPL (also %exit)"},
 	{name: "%exit", effect: Reads, group: groupSession, desc: "exit the REPL", alias: true},
 
-	{name: "%repo", effect: Shapes, group: groupRepository, args: "[<base path>]", desc: "show or set the base URL of the SysML v2 API server the repository commands address, seeded from FLEXO_SYSMLV2_URL; a bearer token, when the server wants one, is read from FLEXO_INTEROP_TOKEN", linked: repositoryLinked},
+	{name: "%repo", effect: Redirects, group: groupRepository, args: "[<base path>]", desc: "show or set the base URL of the SysML v2 API server the repository commands address, seeded from FLEXO_SYSMLV2_URL; a bearer token, when the server wants one, is read from FLEXO_INTEROP_TOKEN", linked: repositoryLinked},
 	{name: "%projects", effect: Reads, group: groupRepository, desc: "list the repository's projects, name and id", linked: repositoryLinked},
 	{name: "%publish", effect: Writes, group: groupRepository, args: "[-d] [--project=<project name>] [--branch=<branch name>] <name>", desc: "publish the elements rooted in <name> to the repository: a new project named after it (or --project) when none is, else a new commit on the branch holding what changed; -d includes the derived properties", linked: repositoryLinked},
 

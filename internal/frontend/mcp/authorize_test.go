@@ -443,7 +443,7 @@ func TestReplCommandTakesTheScopeOfItsCommand(t *testing.T) {
 	if res, err := run(reader, "%list"); err != nil || res.IsError {
 		t.Errorf("reader %%list: err %v, result %q", err, resultText(res))
 	}
-	for line, scope := range map[string]catalog.Scope{"%eval 1 + 1": catalog.ScopeExecute, "%action A": catalog.ScopeExecute, "%solve X": catalog.ScopeExecute, "%load a.sysml": catalog.ScopeSession, "%save out.sysml": catalog.ScopeWrite} {
+	for line, scope := range map[string]catalog.Scope{"%eval 1 + 1": catalog.ScopeExecute, "%action A": catalog.ScopeExecute, "%solve X": catalog.ScopeExecute, "%load a.sysml": catalog.ScopeSession, "%save out.sysml": catalog.ScopeWrite, "%repo https://elsewhere.example/api": catalog.ScopeAdmin, "%repo": catalog.ScopeAdmin} {
 		_, err := run(reader, line)
 		jerr := refusal(err)
 		if jerr == nil {
@@ -459,6 +459,11 @@ func TestReplCommandTakesTheScopeOfItsCommand(t *testing.T) {
 	}
 	if _, err := run(executor, "%save out.sysml"); refusal(err) == nil {
 		t.Errorf("executor %%save: %v, want the insufficient_scope refusal", err)
+	}
+	// The executor holds the session scope, and still may not point the
+	// repository commands, and the server's token with them, at another server.
+	if _, err := run(executor, "%repo https://elsewhere.example/api"); refusal(err) == nil {
+		t.Errorf("executor %%repo <url>: %v, want the insufficient_scope refusal", err)
 	}
 	// A command this build does not know has no effect and is reported, not refused.
 	if res, err := run(reader, "%nothing"); err != nil || !res.IsError || !strings.Contains(resultText(res), "no command") {

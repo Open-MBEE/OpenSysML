@@ -48,6 +48,22 @@ func Encode(a *Artifact) ([]byte, error) {
 	if err := Validate(a); err != nil {
 		return nil, err
 	}
+	return encode(a)
+}
+
+// EncodeModel is the model's canonical form, written as Encode writes an artifact's.
+func EncodeModel(m *Model) ([]byte, error) {
+	if m == nil {
+		return nil, fmt.Errorf("%w: no model", ErrMalformed)
+	}
+	normalizeModel(m)
+	if err := ValidateModel(m); err != nil {
+		return nil, err
+	}
+	return encode(m)
+}
+
+func encode(a any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
@@ -61,32 +77,53 @@ func Encode(a *Artifact) ([]byte, error) {
 // Decode reads a canonical form, refusing a version it does not know, a field the
 // form does not state and a reference that names no record.
 func Decode(data []byte) (*Artifact, error) {
-	var probe struct {
-		Version int `json:"version"`
-	}
-	if err := json.Unmarshal(data, &probe); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrMalformed, err)
-	}
-	if probe.Version != Version {
-		return nil, &VersionError{Got: probe.Version}
-	}
-	if err := checkMembers(data); err != nil {
-		return nil, err
-	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
 	a := new(Artifact)
-	if err := dec.Decode(a); err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrMalformed, err)
-	}
-	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("%w: text after the artifact", ErrMalformed)
+	if err := decode(data, a); err != nil {
+		return nil, err
 	}
 	normalize(a)
 	if err := Validate(a); err != nil {
 		return nil, err
 	}
 	return a, nil
+}
+
+// DecodeModel reads a model's canonical form, refusing what Decode refuses of an artifact's.
+func DecodeModel(data []byte) (*Model, error) {
+	m := new(Model)
+	if err := decode(data, m); err != nil {
+		return nil, err
+	}
+	normalizeModel(m)
+	if err := ValidateModel(m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// decode reads one document of into's type, checking its version and the names of its members.
+func decode(data []byte, into any) error {
+	var probe struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(data, &probe); err != nil {
+		return fmt.Errorf("%w: %w", ErrMalformed, err)
+	}
+	if probe.Version != Version {
+		return &VersionError{Got: probe.Version}
+	}
+	if err := checkMembers(data, reflect.TypeOf(into)); err != nil {
+		return err
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(into); err != nil {
+		return fmt.Errorf("%w: %w", ErrMalformed, err)
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return fmt.Errorf("%w: text after the document", ErrMalformed)
+	}
+	return nil
 }
 
 // Digest is the first 16 bytes of the SHA-256 of the artifact's canonical form.
@@ -103,29 +140,59 @@ func Digest(a *Artifact) ([16]byte, error) {
 
 // normalize gives every table the form requires an empty value where it has none.
 func normalize(a *Artifact) {
-	if a.Elements == nil {
-		a.Elements = []Element{}
+	normalizeTables(&a.Elements, &a.Scopes, &a.Expressions, &a.Flows)
+	normalizeMachine(a.Machine)
+}
+
+// normalizeModel is normalize for a model.
+func normalizeModel(m *Model) {
+	normalizeTables(&m.Elements, &m.Scopes, &m.Expressions, &m.Flows)
+	if m.Shapes == nil {
+		m.Shapes = []Shape{}
 	}
-	if a.Scopes == nil {
-		a.Scopes = []Scope{}
-	}
-	if a.Expressions == nil {
-		a.Expressions = [][]Expr{}
-	}
-	for i := range a.Expressions {
-		if a.Expressions[i] == nil {
-			a.Expressions[i] = []Expr{}
+	for i := range m.Shapes {
+		if m.Shapes[i].Features == nil {
+			m.Shapes[i].Features = []ShapeFeature{}
 		}
 	}
-	if a.Flows == nil {
-		a.Flows = []Flow{}
+	if m.Relations == nil {
+		m.Relations = []Relations{}
 	}
-	for i := range a.Flows {
-		if a.Flows[i].Nodes == nil {
-			a.Flows[i].Nodes = []Node{}
+	if m.Units == nil {
+		m.Units = []Unit{}
+	}
+	for i := range m.Units {
+		normalizeMachine(m.Units[i].Machine)
+	}
+}
+
+func normalizeTables(elements *[]Element, scopes *[]Scope, expressions *[][]Expr, flows *[]Flow) {
+	if *elements == nil {
+		*elements = []Element{}
+	}
+	if *scopes == nil {
+		*scopes = []Scope{}
+	}
+	if *expressions == nil {
+		*expressions = [][]Expr{}
+	}
+	for i := range *expressions {
+		if (*expressions)[i] == nil {
+			(*expressions)[i] = []Expr{}
 		}
 	}
-	if m := a.Machine; m != nil {
+	if *flows == nil {
+		*flows = []Flow{}
+	}
+	for i := range *flows {
+		if (*flows)[i].Nodes == nil {
+			(*flows)[i].Nodes = []Node{}
+		}
+	}
+}
+
+func normalizeMachine(m *Machine) {
+	if m != nil {
 		if m.States == nil {
 			m.States = []State{}
 		}
@@ -155,27 +222,54 @@ func Validate(a *Artifact) error {
 	if a.Version != Version {
 		return &VersionError{Got: a.Version}
 	}
-	switch a.Kind {
-	case KindAction:
-		if a.Root == 0 || a.Machine != nil {
-			return fmt.Errorf("%w: an action artifact has a root flow and no machine", ErrMalformed)
-		}
-	case KindStateMachine:
-		if a.Root != 0 || a.Machine == nil {
-			return fmt.Errorf("%w: a state machine artifact has a machine and no root flow", ErrMalformed)
-		}
-	default:
-		return fmt.Errorf("%w: kind %q", ErrMalformed, a.Kind)
+	if err := checkKind("artifact", a.Kind, a.Root, a.Machine); err != nil {
+		return err
 	}
-	v := &validator{a: a}
+	v := &validator{elements: a.Elements, scopes: a.Scopes, expressions: a.Expressions, flows: a.Flows, machine: a.Machine}
 	return v.walk(reflect.ValueOf(a).Elem(), "")
 }
 
-// validator walks an artifact with the flow and the expression table the references in hand index.
+// ValidateModel checks the model's version, each behavior's kind and that every reference names a record.
+func ValidateModel(m *Model) error {
+	if m == nil {
+		return fmt.Errorf("%w: no model", ErrMalformed)
+	}
+	if m.Version != Version {
+		return &VersionError{Got: m.Version}
+	}
+	v := &validator{elements: m.Elements, scopes: m.Scopes, expressions: m.Expressions, flows: m.Flows}
+	return v.walk(reflect.ValueOf(m).Elem(), "")
+}
+
+// checkKind checks that what runs a behavior is what its kind says runs it.
+func checkKind(what, kind string, root FlowRef, machine *Machine) error {
+	switch kind {
+	case KindAction:
+		if root == 0 || machine != nil {
+			return fmt.Errorf("%w: an action %s has a root flow and no machine", ErrMalformed, what)
+		}
+	case KindStateMachine:
+		if root != 0 || machine == nil {
+			return fmt.Errorf("%w: a state machine %s has a machine and no root flow", ErrMalformed, what)
+		}
+	default:
+		return fmt.Errorf("%w: kind %q", ErrMalformed, kind)
+	}
+	return nil
+}
+
+// validator walks a document's tables with the machine, the flow and the expression table
+// the references in hand index.
 type validator struct {
-	a     *Artifact
-	flow  *Flow
-	table int
+	elements    []Element
+	scopes      []Scope
+	expressions [][]Expr
+	flows       []Flow
+	machine     *Machine
+	flow        *Flow
+	table       int
+	// related is the elements a relations record was met for.
+	related map[ElementRef]bool
 }
 
 var (
@@ -194,17 +288,17 @@ var (
 
 // limit is the size of the table a reference type indexes and the table's name.
 func (v *validator) limit(t reflect.Type) (int, string, bool) {
-	m := v.a.Machine
+	m := v.machine
 	if m == nil {
 		m = &Machine{}
 	}
 	switch t {
 	case typeElementRef:
-		return len(v.a.Elements), "element", true
+		return len(v.elements), "element", true
 	case typeScopeRef:
-		return len(v.a.Scopes), "scope", true
+		return len(v.scopes), "scope", true
 	case typeFlowRef:
-		return len(v.a.Flows), "flow", true
+		return len(v.flows), "flow", true
 	case typeNodeID:
 		if v.flow == nil {
 			return 0, "node", true
@@ -269,15 +363,15 @@ func (v *validator) walk(val reflect.Value, path string) error {
 func (v *validator) walkStruct(val reflect.Value, path string) error {
 	switch rec := val.Addr().Interface().(type) {
 	case *ExprRef:
-		if err := required(path+".table", "expression table", rec.Table, len(v.a.Expressions)); err != nil {
+		if err := required(path+".table", "expression table", rec.Table, len(v.expressions)); err != nil {
 			return err
 		}
-		return required(path+".id", "expression", rec.ID, len(v.a.Expressions[rec.Table-1]))
+		return required(path+".id", "expression", rec.ID, len(v.expressions[rec.Table-1]))
 	case *NodeRef:
-		if err := required(path+".flow", "flow", uint32(rec.Flow), len(v.a.Flows)); err != nil {
+		if err := required(path+".flow", "flow", uint32(rec.Flow), len(v.flows)); err != nil {
 			return err
 		}
-		return required(path+".node", "node", uint32(rec.Node), len(v.a.Flows[rec.Flow-1].Nodes))
+		return required(path+".node", "node", uint32(rec.Node), len(v.flows[rec.Flow-1].Nodes))
 	case *EdgeRef:
 		if v.flow == nil {
 			return &RefError{Path: path + ".node", Table: "node", Value: uint32(rec.Node)}
@@ -289,7 +383,7 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 	case *VertexRef:
 		return v.vertex(rec, path)
 	case *Flow:
-		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.a.Expressions)); err != nil {
+		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.expressions)); err != nil {
 			return err
 		}
 		if err := v.enclosing(rec, path); err != nil {
@@ -299,8 +393,48 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 		v.flow = rec
 		defer func() { v.flow = outer }()
 	case *Machine:
-		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.a.Expressions)); err != nil {
+		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.expressions)); err != nil {
 			return err
+		}
+	case *Unit:
+		if rec.Invalid == "" {
+			if err := checkKind("behavior", rec.Kind, rec.Root, rec.Machine); err != nil {
+				return fmt.Errorf("%w at %s", err, path)
+			}
+		} else if rec.Root != 0 || rec.Machine != nil || rec.Kind != KindAction && rec.Kind != KindStateMachine {
+			return fmt.Errorf("%w: %s is invalid and has a kind alone", ErrMalformed, path)
+		}
+		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+			return err
+		}
+		outer := v.machine
+		v.machine = rec.Machine
+		defer func() { v.machine = outer }()
+	case *Shape:
+		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+			return err
+		}
+	case *Relations:
+		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+			return err
+		}
+		if v.related[rec.Element] {
+			return fmt.Errorf("%w: %s relates an element a record before it relates", ErrMalformed, path)
+		}
+		if v.related == nil {
+			v.related = map[ElementRef]bool{}
+		}
+		v.related[rec.Element] = true
+		named := make(map[string]bool, len(rec.Members))
+		for i, m := range rec.Members {
+			if m.Name == "" || named[m.Name] {
+				return fmt.Errorf("%w: %s.members[%d] names no member or one named before it", ErrMalformed, path, i+1)
+			}
+			named[m.Name] = true
+		}
+	case *ShapeFeature:
+		if rec.Value == nil && (rec.ValueIsDefault || rec.ValueIsInitial || rec.ValueElement != 0 || rec.ValueScope != 0) {
+			return fmt.Errorf("%w: %s says how a value is written and has none", ErrMalformed, path)
 		}
 	case *Behavior:
 		for i, count := range rec.NodeCounts {
@@ -317,7 +451,7 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 		if path != "" {
 			at = path + "." + at
 		}
-		if t == reflect.TypeFor[Artifact]() && t.Field(i).Name == "Expressions" {
+		if (t == reflect.TypeFor[Artifact]() || t == reflect.TypeFor[Model]()) && t.Field(i).Name == "Expressions" {
 			if err := v.tables(val.Field(i), at); err != nil {
 				return err
 			}
@@ -343,7 +477,7 @@ func (v *validator) tables(tables reflect.Value, path string) error {
 }
 
 func (v *validator) vertex(ref *VertexRef, path string) error {
-	m := v.a.Machine
+	m := v.machine
 	if m == nil {
 		return &RefError{Path: path, Table: "vertex", Value: ref.Index}
 	}
@@ -363,17 +497,17 @@ func (v *validator) enclosing(flow *Flow, path string) error {
 	if flow.Enclosing == 0 {
 		return check(path+".enclosingNode", "node", flow.EnclosingNode, 0)
 	}
-	if err := check(path+".enclosing", "flow", uint32(flow.Enclosing), len(v.a.Flows)); err != nil {
+	if err := check(path+".enclosing", "flow", uint32(flow.Enclosing), len(v.flows)); err != nil {
 		return err
 	}
-	return check(path+".enclosingNode", "node", flow.EnclosingNode, len(v.a.Flows[flow.Enclosing-1].Nodes))
+	return check(path+".enclosingNode", "node", flow.EnclosingNode, len(v.flows[flow.Enclosing-1].Nodes))
 }
 
 // checkMembers refuses an object member the form does not spell exactly, or states twice:
 // encoding/json matches member names without regard to case and keeps the last of a repeat.
-func checkMembers(data []byte) error {
+func checkMembers(data []byte, typ reflect.Type) error {
 	dec := json.NewDecoder(bytes.NewReader(data))
-	if err := members(dec, reflect.TypeFor[Artifact](), ""); err != nil {
+	if err := members(dec, typ, ""); err != nil {
 		if errors.Is(err, ErrMalformed) {
 			return err
 		}

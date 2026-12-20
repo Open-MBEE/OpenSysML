@@ -316,6 +316,50 @@ func (m *Model) LookupMember(sym *symbols.Symbol, name string) (*symbols.Symbol,
 	return found, found != nil
 }
 
+// MemberNames returns every name LookupMember may answer for sym or for one of its
+// member sources, in lookup order and each once: the names their scopes bind, the short
+// names their members take from what they redefine or reference, and the names their
+// parameters and implied features take from what they redefine. A name sym does
+// not inherit is among them.
+func (m *Model) MemberNames(sym *symbols.Symbol) []string {
+	if sym == nil {
+		return nil
+	}
+	if target, ok := m.resolver.ResolveAliasTarget(sym); ok {
+		sym = target
+	}
+	var out []string
+	seen := map[string]bool{"": true}
+	add := func(name string) {
+		if !seen[name] {
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	for _, owner := range append([]*symbols.Symbol{sym}, m.lookupSources(sym)...) {
+		if owner.Scope != nil {
+			for _, name := range owner.Scope.MemberNames() {
+				add(name)
+			}
+			// A member that declares no identifier answers to the short name of the
+			// feature it takes them from, which no scope registers for it.
+			owner.Scope.ForEachMember(func(member *symbols.Symbol) bool {
+				if member.Naming != symbols.NamedByDeclaration && member.ShortName == "" {
+					add(m.EffectiveShortNameOf(member))
+				}
+				return true
+			})
+		}
+		for _, member := range m.positionallyNamedParameters(owner) {
+			add(m.EffectiveNameOf(member))
+		}
+		for _, member := range m.impliedNamedMembers(owner) {
+			add(m.EffectiveNameOf(member))
+		}
+	}
+	return out
+}
+
 // LookupNamedMember is LookupMember for a name read as a reference: a `first x;` start marker bears
 // the name of the member it starts at and is no member of it, so that member as sym has it answers.
 func (m *Model) LookupNamedMember(sym *symbols.Symbol, name string) (*symbols.Symbol, bool) {
@@ -364,25 +408,7 @@ func (m *Model) eachContributedMember(sym *symbols.Symbol, name string, yield fu
 	}
 	for _, sup := range m.lookupSources(sym) {
 		if sup.Scope != nil {
-			for _, s := range m.resolver.LocalBindings(sup.Scope, name) {
-				// An expanded import an owned or inherited name of sup hides is no member of sup.
-				if s.OwnerScope != sup.Scope && m.resolver.HidesImportedName(sup.Scope, name) {
-					continue
-				}
-				if m.passedOnTo(sym, s) && !yield(s) {
-					return
-				}
-			}
-			stop := false
-			m.eachPositionallyNamedMember(sup, name, func(s *symbols.Symbol) bool {
-				stop = m.passedOnTo(sym, s) && !yield(s)
-				return !stop
-			})
-			if stop {
-				return
-			}
-			// So is the feature sup's notation implies under the name (KerML 8.3.3.3.4).
-			if s := m.ImpliedMemberNamed(sup, name); s != nil && m.passedOnTo(sym, s) && !yield(s) {
+			if !m.eachScopedContribution(sym, sup, name, yield) {
 				return
 			}
 			continue
@@ -394,6 +420,33 @@ func (m *Model) eachContributedMember(sym *symbols.Symbol, name string, yield fu
 			}
 		}
 	}
+}
+
+// eachScopedContribution yields the members sup's scope holds under name and passes
+// on to sym, and answers false once yield does.
+func (m *Model) eachScopedContribution(sym, sup *symbols.Symbol, name string, yield func(*symbols.Symbol) bool) bool {
+	for _, s := range m.resolver.LocalBindings(sup.Scope, name) {
+		// An expanded import an owned or inherited name of sup hides is no member of sup.
+		if s.OwnerScope != sup.Scope && m.resolver.HidesImportedName(sup.Scope, name) {
+			continue
+		}
+		if m.passedOnTo(sym, s) && !yield(s) {
+			return false
+		}
+	}
+	stop := false
+	m.eachPositionallyNamedMember(sup, name, func(s *symbols.Symbol) bool {
+		stop = m.passedOnTo(sym, s) && !yield(s)
+		return !stop
+	})
+	if stop {
+		return false
+	}
+	// So is the feature sup's notation implies under the name (KerML 8.3.3.3.4).
+	if s := m.ImpliedMemberNamed(sup, name); s != nil && m.passedOnTo(sym, s) && !yield(s) {
+		return false
+	}
+	return true
 }
 
 // eachPositionallyNamedMember yields the parameters sup declares without a name of

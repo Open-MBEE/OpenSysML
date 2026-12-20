@@ -141,7 +141,7 @@ func TestSatisfactionBindsRedefiningSubjectUnderRedefinedNames(t *testing.T) {
 				require constraint { l.verticalSpeed <= maxVerticalSpeed and lander.verticalSpeed <= maxVerticalSpeed }
 			}
 			requirement touchdown : TouchdownRequirement {
-				subject <v> vehicle :>> lander = slowLander;
+				subject <v> vehicle :>> lander default = slowLander;
 				require constraint { v.verticalSpeed <= maxVerticalSpeed }
 			}
 			part analysisContext {

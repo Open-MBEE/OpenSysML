@@ -729,7 +729,7 @@ diagram.addEventListener("pointermove", moveGesture);
 diagram.addEventListener("pointerup", endGesture);
 diagram.addEventListener("pointercancel", () => cancelGesture());
 diagram.addEventListener("contextmenu", (event) => {
-  if (!last || last.form !== "mermaid") {
+  if (last?.form !== "mermaid") {
     return;
   }
   const node = nodeAt(event.target, last);

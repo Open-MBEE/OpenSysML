@@ -73,12 +73,16 @@ type closer struct {
 	art      *bir.Artifact
 	resolver *resolve.Resolver
 	elements map[*symbols.Symbol]bir.ElementRef
-	scopes   map[*symbols.Scope]bir.ScopeRef
-	tables   map[*ExprTable]uint32
+	// symbols are the elements by position.
+	symbols []*symbols.Symbol
+	scopes  map[*symbols.Scope]bir.ScopeRef
+	tables  map[*ExprTable]uint32
 	// order are the expression tables by position; extra holds the trees no table of a graph had.
 	order []*ExprTable
 	extra *ExprTable
-	flows map[*ActionGraph]bir.FlowRef
+	// closed are the expressions of each table written so far.
+	closed map[*ExprTable][]bir.Expr
+	flows  map[*ActionGraph]bir.FlowRef
 	// pending are the flows numbered and not yet written.
 	pending []*ActionGraph
 	err     error
@@ -91,25 +95,32 @@ func newCloser(kind string, resolver *resolve.Resolver) *closer {
 		elements: make(map[*symbols.Symbol]bir.ElementRef),
 		scopes:   make(map[*symbols.Scope]bir.ScopeRef),
 		tables:   make(map[*ExprTable]uint32),
+		closed:   make(map[*ExprTable][]bir.Expr),
 		flows:    make(map[*ActionGraph]bir.FlowRef),
 	}
 }
 
 // finish writes the flows the walk reached, then the expression tables, which grow until then.
 func (c *closer) finish() (*bir.Artifact, error) {
-	for len(c.pending) > 0 {
-		g := c.pending[0]
-		c.pending = c.pending[1:]
-		c.art.Flows[c.flows[g]-1] = c.flow(g)
-	}
+	c.drain()
+	c.closeExprs()
 	c.art.Expressions = make([][]bir.Expr, len(c.order))
 	for i, table := range c.order {
-		c.art.Expressions[i] = c.exprs(table)
+		c.art.Expressions[i] = c.closed[table]
 	}
 	if c.err != nil {
 		return nil, c.err
 	}
 	return c.art, nil
+}
+
+// drain writes the flows numbered and not yet written, and the flows those reach.
+func (c *closer) drain() {
+	for len(c.pending) > 0 {
+		g := c.pending[0]
+		c.pending = c.pending[1:]
+		c.art.Flows[c.flows[g]-1] = c.flow(g)
+	}
 }
 
 func (c *closer) fail(what string) {
@@ -133,6 +144,7 @@ func (c *closer) element(sym *symbols.Symbol) bir.ElementRef {
 	})
 	ref := bir.ElementRef(tableIndex(len(c.art.Elements)))
 	c.elements[sym] = ref
+	c.symbols = append(c.symbols, sym)
 	return ref
 }
 
@@ -244,9 +256,30 @@ var exprKindNames = [...]string{
 	program.ExprMetadata:  "metadata",
 }
 
-func (c *closer) exprs(table *ExprTable) []bir.Expr {
-	out := make([]bir.Expr, 0, max(len(table.entries), 1)-1)
-	for id := 1; id < len(table.entries); id++ {
+// closeExprs writes the expressions the tables gained since it last ran.
+func (c *closer) closeExprs() {
+	for i := 0; i < len(c.order); i++ {
+		table := c.order[i]
+		c.closed[table] = c.exprs(table, c.closed[table])
+	}
+}
+
+// exprsClosed reports whether every expression of every table is written.
+func (c *closer) exprsClosed() bool {
+	for _, table := range c.order {
+		if len(c.closed[table]) != max(len(table.entries), 1)-1 {
+			return false
+		}
+	}
+	return true
+}
+
+// exprs appends to out the expressions of table that out does not hold yet.
+func (c *closer) exprs(table *ExprTable, out []bir.Expr) []bir.Expr {
+	if out == nil {
+		out = make([]bir.Expr, 0, max(len(table.entries), 1)-1)
+	}
+	for id := len(out) + 1; id < len(table.entries); id++ {
 		entry := table.entries[id]
 		if entry == nil {
 			out = append(out, bir.Expr{Kind: exprKindNames[program.ExprNone]})
@@ -362,11 +395,11 @@ func (c *closer) connections(list []Connection) []bir.Connection {
 			Variation:     conn.Variation,
 			Variant:       conn.Variant,
 			VariationDecl: c.element(conn.VariationDecl),
-			Owner:         "behavior",
+			Owner:         bir.OwnerBehavior,
 			Scope:         c.scope(conn.Scope),
 		}
 		if conn.Owner == OwnerObject {
-			rec.Owner = "object"
+			rec.Owner = bir.OwnerObject
 		}
 		for _, end := range conn.Ends {
 			rec.Ends = append(rec.Ends, bir.ConnectionEnd{
@@ -527,6 +560,12 @@ func (c *closer) call(call PerformedCall, ok bool, scope *symbols.Scope) *bir.Ca
 	return rec
 }
 
+// How an object flow carries its values, as the form spells it.
+const (
+	flowKindStreaming  = "streaming"
+	flowKindSuccession = "succession"
+)
+
 var nodeForms = [...]string{
 	FormInitial:   "initial",
 	FormFinal:     "final",
@@ -585,25 +624,25 @@ func (c *closer) trigger(in closedBody, event ast.Node, id program.ExprID, signa
 		if signal == nil && subsets == nil {
 			return nil
 		}
-		return &bir.Trigger{Kind: "accept", Signal: ast.QualifiedNameText(signal), Subsets: c.tree(subsets, scope)}
+		return &bir.Trigger{Kind: bir.TriggerAccept, Signal: ast.QualifiedNameText(signal), Subsets: c.tree(subsets, scope)}
 	case *ast.AcceptEvent:
-		rec := &bir.Trigger{Kind: "accept", Signal: ast.QualifiedNameText(t.SignalType), Subsets: c.tree(t.Subsets, scope)}
+		rec := &bir.Trigger{Kind: bir.TriggerAccept, Signal: ast.QualifiedNameText(t.SignalType), Subsets: c.tree(t.Subsets, scope)}
 		if t.Payload != nil {
 			rec.Payload, _ = ast.EffectiveName(t.Payload)
 		}
 		return rec
 	case *ast.CallEvent:
-		rec := &bir.Trigger{Kind: "call", Operation: ast.QualifiedNameText(t.Operation)}
+		rec := &bir.Trigger{Kind: bir.TriggerCall, Operation: ast.QualifiedNameText(t.Operation)}
 		for _, parameter := range t.Parameters {
 			rec.Parameters = append(rec.Parameters, parameter.Text)
 		}
 		return rec
 	case *ast.ChangeEvent:
-		return &bir.Trigger{Kind: "change", Expr: c.expr(in, id, t.Condition, scope)}
+		return &bir.Trigger{Kind: bir.TriggerChange, Expr: c.expr(in, id, t.Condition, scope)}
 	case *ast.TimeEvent:
-		kind := "after"
+		kind := bir.TriggerAfter
 		if t.Absolute {
-			kind = "at"
+			kind = bir.TriggerAt
 		}
 		return &bir.Trigger{Kind: kind, Expr: c.expr(in, id, t.Duration, scope)}
 	}
@@ -815,9 +854,9 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 		rec.Edges = append(rec.Edges, out)
 	}
 	for _, flow := range n.flows {
-		kind := "streaming"
+		kind := flowKindStreaming
 		if flow.Kind == FlowSuccession {
-			kind = "succession"
+			kind = flowKindSuccession
 		}
 		rec.Flows = append(rec.Flows, bir.ObjectFlow{
 			Name:       flow.Name,
@@ -859,7 +898,7 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 // acceptTrigger is an accept's trigger with the type and the event feature the record keeps beside it.
 func (c *closer) acceptTrigger(in closedBody, a *Accept) *bir.Trigger {
 	t := c.trigger(in, a.Trigger, a.TriggerExprID, a.SignalType, a.SubsetsEvent, a.Scope)
-	if t == nil || t.Kind != "accept" {
+	if t == nil || t.Kind != bir.TriggerAccept {
 		return t
 	}
 	if t.Signal == "" {

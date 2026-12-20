@@ -1,1 +1,0 @@
-- Rendering a drawing whose boxes, ports and edges are unchanged no longer routes its edges again: `route.Routes` keeps the routes of the last 256 distinct drawings it routed, so a repeated draw.io export or import of the same view skips the libavoid pass, which was most of its time.

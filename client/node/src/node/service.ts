@@ -46,7 +46,7 @@ export class PrivateService {
 
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly stderr: string[];
-  private ended: boolean;
+  private ended = false;
   /** The release key {@link acquirePrivateService} filed this child under. */
   key = "";
 
@@ -60,7 +60,6 @@ export class PrivateService {
     this.binary = init.binary;
     this.address = init.address;
     this.stderr = init.stderr;
-    this.ended = false;
     this.child.once("exit", () => {
       this.ended = true;
     });

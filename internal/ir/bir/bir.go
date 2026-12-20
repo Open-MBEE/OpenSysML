@@ -256,9 +256,18 @@ type ObjectFlow struct {
 	Gate       *EdgeRef `json:"gate,omitempty"`
 }
 
+// The kinds of trigger.
+const (
+	TriggerAccept = "accept"
+	TriggerCall   = "call"
+	TriggerChange = "change"
+	TriggerAfter  = "after"
+	TriggerAt     = "at"
+)
+
 // Trigger is what an accept or a transition waits for.
 type Trigger struct {
-	// Kind is "accept", "call", "change", "after" or "at".
+	// Kind is one of the trigger kinds.
 	Kind string `json:"kind"`
 	// Signal is the accepted type's name as written.
 	Signal  string   `json:"signal,omitempty"`
@@ -450,6 +459,12 @@ type Hop struct {
 	Anonymous bool   `json:"anonymous,omitempty"`
 }
 
+// What a connection belongs to: the behavior whose body declares it, or the object performing it.
+const (
+	OwnerBehavior = "behavior"
+	OwnerObject   = "object"
+)
+
 // Connection is a connector declared in a behavior's body.
 type Connection struct {
 	Ends          []ConnectionEnd `json:"ends,omitempty"`
@@ -620,4 +635,99 @@ type EntryTransition struct {
 	Effect     []Behavior `json:"effect,omitempty"`
 	Scope      ScopeRef   `json:"scope,omitempty"`
 	SourceText string     `json:"sourceText,omitempty"`
+}
+
+// Model is the behaviors of one model in closed form, over tables they share, with the
+// shape of every element those tables name.
+type Model struct {
+	Version     int         `json:"version"`
+	Elements    []Element   `json:"elements"`
+	Scopes      []Scope     `json:"scopes"`
+	Expressions [][]Expr    `json:"expressions"`
+	Flows       []Flow      `json:"flows"`
+	Shapes      []Shape     `json:"shapes"`
+	Relations   []Relations `json:"relations"`
+	Units       []Unit      `json:"behaviors"`
+}
+
+// Relations is how a type or a feature stands to the model's other elements: what owns
+// it, what it specializes, references and redefines itself, and the members it has by
+// name where they are not those of what it specializes or references.
+type Relations struct {
+	Element ElementRef `json:"element"`
+	// Owner is the element declaring this one, 0 for one a package or no element declares.
+	Owner ElementRef `json:"owner,omitempty"`
+	// Specializes is its direct generals in declaration order, the implied ones included.
+	// All it specializes is their closure, breadth first, each general once.
+	Specializes []ElementRef `json:"specializes,omitempty"`
+	// References is the feature it reference-subsets, whose members it has as its generals'.
+	References ElementRef `json:"references,omitempty"`
+	// Redefines is the features it redefines itself, by clause and then by position. All
+	// it redefines is their closure, depth first, each feature once.
+	Redefines []ElementRef `json:"redefines,omitempty"`
+	// Members is the names whose member is not the one found by asking each of
+	// Specializes in order and then References and taking the first that has one: a
+	// member it declares, one a redefinition puts in place of an inherited one, one that
+	// two generals disagree on, or none at all where it does not inherit theirs.
+	Members []Member `json:"members,omitempty"`
+}
+
+// Member is the member an element has under a name, 0 where it has none though a general does.
+type Member struct {
+	Name    string     `json:"name"`
+	Element ElementRef `json:"element,omitempty"`
+}
+
+// Unit is one behavior of a model: an action, which runs the flow Root names, or a state
+// machine, which runs Machine. Invalid is the error it failed to lower with, in place of either.
+type Unit struct {
+	Element ElementRef `json:"element"`
+	Kind    string     `json:"kind"`
+	Root    FlowRef    `json:"root,omitempty"`
+	Machine *Machine   `json:"machine,omitempty"`
+	Invalid string     `json:"invalid,omitempty"`
+}
+
+// Shape is what an object of an element holds: its effective features, own and inherited
+// less the redefined, in the order an object lays them out.
+type Shape struct {
+	Element  ElementRef     `json:"element"`
+	Features []ShapeFeature `json:"features"`
+}
+
+// ShapeFeature is one feature of a shape.
+type ShapeFeature struct {
+	Name    string     `json:"name,omitempty"`
+	Element ElementRef `json:"element,omitempty"`
+	// Owner is the type that declares the feature, which may be a general of the shape's element.
+	Owner        ElementRef `json:"owner,omitempty"`
+	Type         ElementRef `json:"type,omitempty"`
+	Multiplicity Range      `json:"multiplicity"`
+	// MultiplicityDefaulted says the feature states and inherits no multiplicity.
+	MultiplicityDefaulted bool `json:"multiplicityDefaulted,omitempty"`
+	// Value is the value the feature states or inherits, ValueElement the feature it was
+	// written on and ValueScope the scope its names resolve in. ValueIsDefault and
+	// ValueIsInitial are the `default` and the `:=` of its operator.
+	Value          *ExprRef   `json:"value,omitempty"`
+	ValueElement   ElementRef `json:"valueElement,omitempty"`
+	ValueScope     ScopeRef   `json:"valueScope,omitempty"`
+	ValueIsDefault bool       `json:"valueIsDefault,omitempty"`
+	ValueIsInitial bool       `json:"valueIsInitial,omitempty"`
+	HoldsSet       bool       `json:"holdsSet,omitempty"`
+	Unique         bool       `json:"unique,omitempty"`
+	// YieldsToBinding says the value holds unless a holder of the object binds the feature.
+	YieldsToBinding bool `json:"yieldsToBinding,omitempty"`
+}
+
+// Range is an effective multiplicity.
+type Range struct {
+	Lower Bound `json:"lower"`
+	Upper Bound `json:"upper"`
+}
+
+// Bound is one bound of a multiplicity: a count, no limit, or one only a run can tell.
+type Bound struct {
+	Value    int64 `json:"value,omitempty"`
+	Infinite bool  `json:"infinite,omitempty"`
+	Known    bool  `json:"known,omitempty"`
 }
