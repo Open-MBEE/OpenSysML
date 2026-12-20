@@ -1991,7 +1991,7 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 	root := perf
 	for anc := perf; anc.parent != nil; anc = anc.parent {
 		for _, binding := range anc.flow.Bindings {
-			if binding.Node == anc.node && slices.Equal(binding.Path, path) {
+			if !binding.InitializerOnly && binding.Node == anc.node && slices.Equal(binding.Path, path) {
 				at = append(at, boundEnd{PinBinding: binding, at: anc, exprs: anc.flow.Exprs})
 			}
 		}
