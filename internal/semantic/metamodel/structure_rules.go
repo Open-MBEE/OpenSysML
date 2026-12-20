@@ -8147,45 +8147,22 @@ func (e *Evaluator) structureReferencedMember(membership Element, expected strin
 		chain, written = e.model.ReferencedFeatureChain(symbol)
 	}
 	var target Value
+	var reading referenceReading
 	referenced, handled, ok := e.structureReferencedFeature(owned[0].Element)
 	switch {
 	case !handled || !ok:
-		// The structure holds no single feature for a chain: its featureTarget is its last feature.
-		if !referenceWritesChain(written) || len(chain) == 0 {
-			// A written reference that resolves to nothing references no feature.
-			if referenceWritesChain(written) || e.structureReferenceUnresolved(owned[0].Element) {
-				return owned[0], true, true
-			}
-			return Value{}, true, false
-		}
-		last := chain[len(chain)-1]
-		target = elementValue(ElementOf(last))
-		if structure, ok := e.options.Structure.(symbolBackedStructure); ok {
-			target = elementValue(structure.ElementFor(last))
-		}
+		target, reading = e.structureWrittenChainTarget(owned[0].Element, chain, written)
 	case referenced.Symbol == nil && referenced.Node == nil && !referenced.IsMembership && referenced.Aspect == "":
 		// No reference, or one that did not resolve: no feature is referenced.
-		return owned[0], true, true
+		reading = referenceNamesNoFeature
 	default:
-		// A reference naming an element that is no Feature references no feature either.
-		isFeature, known := e.isMetaclass(referenced, "Feature")
-		if !known {
-			return Value{}, true, false
-		}
-		if !isFeature {
-			return owned[0], true, true
-		}
-		target, ok = e.Property(referenced, "Feature", "featureTarget")
-		if !ok && e.structureLibraryFeatureUnchained(referenced) {
-			target, ok = elementValue(referenced), true
-		}
-		if !ok && (written != nil && len(chain) == 0 || e.structureChainUnresolved(referenced)) {
-			// A chain with a feature that did not resolve names no feature.
-			return owned[0], true, true
-		}
-		if !ok || target.Kind != ElementValue {
-			return Value{}, true, false
-		}
+		target, reading = e.structureFeatureTargetOf(referenced, chain, written)
+	}
+	switch reading {
+	case referenceNamesNoFeature:
+		return owned[0], true, true
+	case referenceUnknown:
+		return Value{}, true, false
 	}
 	matches, known := e.isMetaclass(target.Element, expected)
 	if !known {
@@ -8195,6 +8172,59 @@ func (e *Evaluator) structureReferencedMember(membership Element, expected strin
 		return nullValue(), true, true
 	}
 	return target, true, true
+}
+
+// referenceReading is what a member's reference was read as.
+type referenceReading int
+
+const (
+	// referenceTargets: the reference names a feature whose featureTarget was read.
+	referenceTargets referenceReading = iota
+	// referenceNamesNoFeature: the member references no feature.
+	referenceNamesNoFeature
+	// referenceUnknown: the structure does not say what the reference names.
+	referenceUnknown
+)
+
+// structureWrittenChainTarget is the featureTarget of a reference the structure holds no
+// single feature for: the last feature of the chain it writes.
+func (e *Evaluator) structureWrittenChainTarget(owned Element, chain []*symbols.Symbol, written ast.Node) (Value, referenceReading) {
+	if !referenceWritesChain(written) || len(chain) == 0 {
+		// A written reference that resolves to nothing references no feature.
+		if referenceWritesChain(written) || e.structureReferenceUnresolved(owned) {
+			return Value{}, referenceNamesNoFeature
+		}
+		return Value{}, referenceUnknown
+	}
+	last := chain[len(chain)-1]
+	if structure, ok := e.options.Structure.(symbolBackedStructure); ok {
+		return elementValue(structure.ElementFor(last)), referenceTargets
+	}
+	return elementValue(ElementOf(last)), referenceTargets
+}
+
+// structureFeatureTargetOf is the featureTarget of the element a reference resolved to.
+func (e *Evaluator) structureFeatureTargetOf(referenced Element, chain []*symbols.Symbol, written ast.Node) (Value, referenceReading) {
+	// A reference naming an element that is no Feature references no feature either.
+	isFeature, known := e.isMetaclass(referenced, "Feature")
+	if !known {
+		return Value{}, referenceUnknown
+	}
+	if !isFeature {
+		return Value{}, referenceNamesNoFeature
+	}
+	target, ok := e.Property(referenced, "Feature", "featureTarget")
+	if !ok && e.structureLibraryFeatureUnchained(referenced) {
+		target, ok = elementValue(referenced), true
+	}
+	if !ok && (written != nil && len(chain) == 0 || e.structureChainUnresolved(referenced)) {
+		// A chain with a feature that did not resolve names no feature.
+		return Value{}, referenceNamesNoFeature
+	}
+	if !ok || target.Kind != ElementValue {
+		return Value{}, referenceUnknown
+	}
+	return target, referenceTargets
 }
 
 // referenceWritesChain reports a reference written as a feature chain (`a.b`).

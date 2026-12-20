@@ -142,7 +142,7 @@ export function authoredSummary(result: ImportDiagramResult): string {
     const [one, many] = STRUCTURE_NOUNS[kind] ?? ["layout edit", "layout edits"];
     parts.push(`${count} ${count === 1 ? one : many}`);
   }
-  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : (parts[0] ?? "");
+  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : (parts[0] ?? "");
 }
 
 /**

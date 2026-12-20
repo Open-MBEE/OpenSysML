@@ -1,1 +1,0 @@
-- A terminate action usage whose declaration states a specialization after its multiplicity (`action n[1] : T terminate;`) is one `TerminateActionUsage`, as it is without the multiplicity; it was an action usage owning an unnamed terminate (#2714).

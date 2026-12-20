@@ -25,7 +25,8 @@ import (
 // every Makefile build target does): 7,893,547 bytes under go1.27.4 on 2026-12-02 at develop af53463e06, up from 7,512,867 on 2026-11-29 at 04dafbd118.
 // Widened on 2026-12-05 to the size the merge queue measured at develop e821309354 plus 500,000 bytes: 8,169,737 gzipped, so coreGzipBudget = 8,669,737; every WebAssembly
 // gzip budget is pinned this way, measured develop plus 500 KB, and re-pinned at each release.
-const coreGzipBudget = 8669737
+// Re-pinned on 2026-12-17 for release 0.14.0 to the size measured at release/0.14.0 dfec755c7f with the 0.14.0 version bump on top, under go1.27.5, plus 500,000 bytes: 8,540,090 gzipped, so coreGzipBudget = 9,040,090.
+const coreGzipBudget = 9040090
 
 const cleanCoreModel = `
 package Demo {

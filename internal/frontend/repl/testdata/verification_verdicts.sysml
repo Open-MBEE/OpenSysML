@@ -14,7 +14,7 @@ package Landing {
     }
 
     requirement touchdown : TouchdownRequirement {
-        subject lander = slowLander;
+        subject lander default = slowLander;
         attribute :>> maxVerticalSpeed = 1.5;
     }
 

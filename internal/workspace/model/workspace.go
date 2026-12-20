@@ -229,28 +229,47 @@ func NewWorkspaceWithIndex(idx *symbols.Index, opts ...Option) *Workspace {
 	for _, opt := range opts {
 		opt(w)
 	}
-	w.analysis.UnusedDefinitions = w.judgesUnusedDefinitions()
+	w.setJudgedLints(w.selectedJudgedLints())
 	return w
 }
 
-// judgesUnusedDefinitions reports whether the lint selection keeps
-// unused-definition: analysis judges it only then, since judging it gathers
-// every workspace document again after each edit.
-func (w *Workspace) judgesUnusedDefinitions() bool {
-	return w.everyLint || w.enabledLints[passes.CodeUnusedDefinition] && !w.disabledLints[passes.CodeUnusedDefinition]
+// selectedJudgedLints reports which of the lints judged only on request the lint selection
+// keeps: unused-definition gathers every workspace document again after each edit, and
+// redefinition-outside-inheritance resolves the members of every type a feature is declared in.
+func (w *Workspace) selectedJudgedLints() libs.JudgedLints {
+	kept := func(code string) bool {
+		return w.everyLint || w.enabledLints[code] && !w.disabledLints[code]
+	}
+	return libs.JudgedLints{
+		UnusedDefinitions:               kept(passes.CodeUnusedDefinition),
+		RedefinitionsOutsideInheritance: kept(passes.CodeRedefinitionOutsideInheritance),
+	}
+}
+
+// judgedLints are the lints judged only on request that this workspace's analysis judges.
+func (w *Workspace) judgedLints() libs.JudgedLints {
+	return libs.JudgedLints{
+		UnusedDefinitions:               w.analysis.UnusedDefinitions,
+		RedefinitionsOutsideInheritance: w.analysis.RedefinitionsOutsideInheritance,
+	}
+}
+
+func (w *Workspace) setJudgedLints(judged libs.JudgedLints) {
+	w.analysis.UnusedDefinitions = judged.UnusedDefinitions
+	w.analysis.RedefinitionsOutsideInheritance = judged.RedefinitionsOutsideInheritance
 }
 
 // selectLintsLocked applies a change of the lint selection. One that starts or
-// stops unused-definition is re-analyzed, as a conformance mode change is;
-// any other is filtered from what analysis found. Caller holds the write lock.
+// stops a lint judged only on request is re-analyzed, as a conformance mode change
+// is; any other is filtered from what analysis found. Caller holds the write lock.
 func (w *Workspace) selectLintsLocked(set func()) {
 	set()
-	judged := w.judgesUnusedDefinitions()
-	if judged == w.analysis.UnusedDefinitions {
+	judged := w.selectedJudgedLints()
+	if judged == w.judgedLints() {
 		return
 	}
 	w.hydrateAllLocked()
-	w.analysis.UnusedDefinitions = judged
+	w.setJudgedLints(judged)
 	w.invalidateAllLocked()
 }
 

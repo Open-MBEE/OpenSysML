@@ -1,1 +1,0 @@
-- **A run no longer exits while an external engine it refused is still ending.** An engine ended by `OPENSYSML_TOOL_TIMEOUT` while its request was still being written was signalled before the run exited, but its exit was not waited for, so the engine's process could outlive `sysml` for a moment; closing the plan now collects the exit first.

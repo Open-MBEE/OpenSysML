@@ -84,7 +84,7 @@ func (h *actionStmtHost) assignOuter(env *stmtEnv, name string, value Value, s l
 	if written, err := h.exec.assignEnclosing(h.perf, name, value); written || err != nil {
 		return err
 	}
-	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, value); written || err != nil {
+	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, s.Target, value); written || err != nil {
 		return err
 	}
 	return storeBodyValue(h.exec.ctx, h, env, name, value, s)
@@ -285,10 +285,15 @@ func (h *actionStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 		if env.assign(h.exec.ctx, name, outputs[name]) {
 			continue
 		}
-		if written, err := h.exec.returnEnclosing(h.perf, name, outputs[name], h.exec.owner.assignAround); written || err != nil {
+		if written, err := h.exec.returnEnclosing(h.perf, name, outputs[name], h.exec.owner.forwardAround); written || err != nil {
 			if err != nil {
 				return fmt.Errorf("%s: %w", h.describe(), err)
 			}
+			continue
+		}
+		// With no performing object a name of its type's feature still denotes that
+		// feature, so the body does not hold the output under it.
+		if h.exec.self == nil && h.exec.ctx.needsPerformerFor(s.Scope, name) != nil {
 			continue
 		}
 		env.data.setBody(h.exec.ctx, name, outputs[name])

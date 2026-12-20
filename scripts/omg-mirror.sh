@@ -15,10 +15,11 @@ omg_mirror_url() {
 
 # omg_sha256 <file>: the file's SHA-256, with whichever tool the platform has.
 omg_sha256() {
+	local file="$1"
 	if command -v sha256sum >/dev/null 2>&1; then
-		sha256sum "$1" | cut -d' ' -f1
+		sha256sum "$file" | cut -d' ' -f1
 	else
-		shasum -a 256 "$1" | cut -d' ' -f1
+		shasum -a 256 "$file" | cut -d' ' -f1
 	fi
 	return 0
 }
