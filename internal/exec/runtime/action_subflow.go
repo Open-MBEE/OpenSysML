@@ -30,19 +30,19 @@ func (e *performances) subflowOf(graph *lower.ActionGraph, node ast.Node) (*lowe
 	return sub, sub != nil
 }
 
-// unfoldSubflow returns the flow a node's performance runs; a deferred typed
+// unfoldSubflow returns the flow the performance of a node named name runs; a deferred typed
 // body is lowered and validated here, as eager ones were at initialize().
-func unfoldSubflow(sub *lower.Subflow, node ast.Node) (*lower.ActionGraph, error) {
+func unfoldSubflow(sub *lower.Subflow, name string) (*lower.ActionGraph, error) {
 	if sub.Deferred == nil {
 		return sub.Graph, nil
 	}
 	graph, err := sub.Unfold()
 	if err != nil {
-		return nil, fmt.Errorf("%w: action node %s: %w", errInvalidActionFlow, ActionNodeName(node), err)
+		return nil, fmt.Errorf("%w: action node %s: %w", errInvalidActionFlow, name, err)
 	}
 	if err := lower.FlowStartError(graph); err != nil {
 		return nil, fmt.Errorf("%w: no initial node found in action node %s: %w",
-			errInvalidActionFlow, ActionNodeName(node), err)
+			errInvalidActionFlow, name, err)
 	}
 	if err := validateSubflows(graph); err != nil {
 		return nil, err

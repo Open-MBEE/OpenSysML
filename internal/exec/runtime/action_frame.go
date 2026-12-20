@@ -564,14 +564,14 @@ func (e *performances) beginPerformance(
 		perf.scope = parent.scope
 	}
 	if sub := flow.SubflowOf(at.ID); sub != nil {
-		step, err := e.performedStep(flow, node)
+		step, err := e.performedStep(at)
 		if err != nil {
 			return nil, err
 		}
 		if step != nil {
 			perf.step = step
 		} else {
-			graph, err := unfoldSubflow(sub, node)
+			graph, err := unfoldSubflow(sub, flow.NodeName(at.ID))
 			if err != nil {
 				return nil, err
 			}

@@ -136,15 +136,14 @@ func nodeInvocation(graph *lower.ActionGraph, perf *actionFrame, usage *ast.Usag
 // performedStep is the usage a merged typed node performs as the action it is, as
 // it would standalone: one a tool or state-space dynamics performs rather than the
 // flow its merged body states. nil for a node whose typed body runs inline.
-func (e *performances) performedStep(graph *lower.ActionGraph, node ast.Node) (*symbols.Symbol, error) {
-	usage, ok := node.(*ast.Usage)
-	if !ok {
+func (e *performances) performedStep(at NodeRef) (*symbols.Symbol, error) {
+	if at.Graph.FormOf(at.ID) != lower.FormUsage {
 		return nil, nil
 	}
-	if _, merged := mergedTypedSubflowInvocation(graph, usage); !merged {
+	if _, merged := mergedTypedInvocationAt(at.Graph, at.ID); !merged {
 		return nil, nil
 	}
-	step, _ := stepSymbol(graph, node)
+	step, _ := stepSymbol(at.Graph, at.Node())
 	if step == nil {
 		return nil, nil
 	}
