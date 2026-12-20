@@ -145,7 +145,7 @@ func readAPIJSONLibraryReferences(decoder *json.Decoder) ([]APIJSONLibraryRefere
 	return references, err
 }
 
-func addAPIJSONLibraryReferences(graph *rdf.Graph, references []APIJSONLibraryReference) error {
+func addAPIJSONLibraryReferences(graph *rdf.Graph, references []APIJSONLibraryReference, library *Library) error {
 	// Every entry states its type before any stub is filled in, so a membership's
 	// member is typed as the document says, not as the library index would.
 	var stubs []rdf.Term
@@ -171,7 +171,7 @@ func addAPIJSONLibraryReferences(graph *rdf.Graph, references []APIJSONLibraryRe
 	}
 	for _, subject := range stubs {
 		id, _ := rdf.SubjectID(subject)
-		addLibraryStub(graph, sharedLibraryIndex(), subject, id)
+		addLibraryStub(graph, library.orShared(), subject, id)
 	}
 	for _, reference := range references {
 		subject := rdf.ReferenceIRI(rdf.Term{}, reference.ID)

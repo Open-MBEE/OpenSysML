@@ -31,6 +31,9 @@ func TestConvertTurtleKeepsStartupLibrarySnapshot(t *testing.T) {
 	ttl := convert(control, &pb.ConvertRequest{
 		Source: &pb.ConvertRequest_Content{Content: model}, FromFormat: "sysml", ToFormat: "ttl",
 	})
+	apiJSON := convert(control, &pb.ConvertRequest{
+		Source: &pb.ConvertRequest_Content{Content: model}, FromFormat: "sysml", ToFormat: "api-json", InheritedMembers: true,
+	})
 	root := t.TempDir()
 	src := libs.BundledSource()
 	for _, name := range src.List() {
@@ -102,4 +105,19 @@ func TestConvertTurtleKeepsStartupLibrarySnapshot(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Error("Turtle conversion no longer reports the startup inherited features")
 	}
+	t.Run("API-JSON input", func(t *testing.T) {
+		req := &pb.ConvertRequest{
+			Source: &pb.ConvertRequest_Content{Content: apiJSON}, FromFormat: "api-json", ToFormat: "ttl",
+		}
+		const member = `sysml:qualifiedName "Parts::Part::ownedPorts"`
+		direct := convert(srv, &pb.ConvertRequest{
+			Source: &pb.ConvertRequest_ModelHash{ModelHash: hash}, ToFormat: "ttl",
+		})
+		if !strings.Contains(direct, member) {
+			t.Fatal("direct export did not name the startup library member")
+		}
+		if got := convert(srv, req); !strings.Contains(got, member) {
+			t.Error("API-JSON decoding did not restore the startup library member")
+		}
+	})
 }

@@ -193,7 +193,7 @@ func ModelNotation(name string, data []byte, from Format, warn func(string)) (te
 	var graph *rdf.Graph
 	switch from {
 	case FormatAPIJSON:
-		graph, err = readAPIJSON(name, data)
+		graph, err = readAPIJSON(name, data, nil)
 	case FormatTurtle:
 		if graph, err = rdf.ParseTurtle(data); err != nil {
 			err = &SyntaxError{Name: name, Messages: []string{err.Error()}}
@@ -534,13 +534,13 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		if to == FormatSysML {
 			if opts.Inclusion != nil {
 				// A document that does not read is reported by the conversion below.
-				if graph, err := export.ReadAPIJSON(data); err == nil {
+				if graph, err := export.ReadAPIJSONWithLibrary(data, opts.Library); err == nil {
 					if err := opts.checkInclusion(name, data, graph, from); err != nil {
 						return nil, err
 					}
 				}
 			}
-			notation, err := export.APIJSONToSysML(data, opts.Warn)
+			notation, err := export.APIJSONToSysMLWithLibrary(data, opts.Warn, opts.Library)
 			var readErr *export.APIJSONReadError
 			if errors.As(err, &readErr) {
 				return nil, &SyntaxError{Name: name, Messages: []string{readErr.Error()}}
@@ -549,7 +549,7 @@ func convertTo(out io.Writer, name string, data []byte, from, to Format, tolerat
 		}
 		// The input is the API element form; api-json to api-json normalizes it
 		// as Turtle to Turtle does.
-		graph, err := readAPIJSON(name, data)
+		graph, err := readAPIJSON(name, data, opts.Library)
 		if err != nil {
 			return nil, err
 		}
@@ -645,8 +645,8 @@ func FromGraphTo(out io.Writer, graph *rdf.Graph, to Format, opts Options) error
 
 // readAPIJSON parses the API element form, reporting a malformed document as a
 // syntax error of the input the way a Turtle parse failure is.
-func readAPIJSON(name string, data []byte) (*rdf.Graph, error) {
-	graph, err := export.ReadAPIJSON(data)
+func readAPIJSON(name string, data []byte, library *export.Library) (*rdf.Graph, error) {
+	graph, err := export.ReadAPIJSONWithLibrary(data, library)
 	if err != nil {
 		return nil, &SyntaxError{Name: name, Messages: []string{err.Error()}}
 	}

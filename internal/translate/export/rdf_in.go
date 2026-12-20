@@ -108,7 +108,12 @@ func ToSysMLWarn(graph *rdf.Graph, warn func(string)) ([]byte, error) {
 
 // APIJSONToSysML reads an API element document and converts its owned graph.
 func APIJSONToSysML(data []byte, warn func(string)) ([]byte, error) {
-	graph, err := ReadAPIJSON(data)
+	return APIJSONToSysMLWithLibrary(data, warn, nil)
+}
+
+// APIJSONToSysMLWithLibrary reads an API element document over a library snapshot.
+func APIJSONToSysMLWithLibrary(data []byte, warn func(string), library *Library) ([]byte, error) {
+	graph, err := ReadAPIJSONWithLibrary(data, library)
 	if err != nil {
 		return nil, &APIJSONReadError{err: err}
 	}
