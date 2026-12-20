@@ -3093,7 +3093,7 @@ func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 
 	// A node owning no flow, performing no action, is done in this step: a case
 	// runs to completion, a body runs its statements, and the token goes on.
-	work := &usageWork{exec: e, token: token.ID, perf: perf, graph: graph, usage: usage}
+	work := &usageWork{exec: e, token: token.ID, perf: perf}
 	if isCaseStep(usage) {
 		work.isCase = true
 	} else if inv, ok := nodeInvocation(graph, perf, usage); ok {

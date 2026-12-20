@@ -2,6 +2,7 @@ package lower
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -292,6 +293,13 @@ func (g *ActionGraph) MultiplicityTextOf(id program.NodeID, model *semantics.Mod
 // CrossesPerPerformanceOf is CrossesPerPerformance of the node behind id.
 func (g *ActionGraph) CrossesPerPerformanceOf(id program.NodeID, model *semantics.Model) bool {
 	return g.CrossesPerPerformance(g.Provenance.Node(id), model)
+}
+
+// ReadsAtStartOf reports whether a performance of the node behind id, beginning,
+// evaluates initial values at its start shot before its body runs.
+func (g *ActionGraph) ReadsAtStartOf(id program.NodeID) bool {
+	n := g.node(id)
+	return len(n.body) > 0 && slices.ContainsFunc(n.features, func(f Feature) bool { return f.value != nil })
 }
 
 // BodyDividesOf is BodyDivides of the node behind id.
