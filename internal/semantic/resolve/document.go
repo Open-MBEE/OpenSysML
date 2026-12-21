@@ -1037,7 +1037,23 @@ func (r *Resolver) soleReadMember(sym *symbols.Symbol, name string) (memberReadi
 		}
 		sole = candidate
 	}
+	sole.featuringTypes = r.narrowestFeaturingTypes(sole.featuringTypes)
 	return sole, sole.feature != nil
+}
+
+func (r *Resolver) narrowestFeaturingTypes(types []*symbols.Symbol) []*symbols.Symbol {
+	if len(types) < 2 {
+		return types
+	}
+	var out []*symbols.Symbol
+	for _, typ := range types {
+		if !slices.ContainsFunc(types, func(other *symbols.Symbol) bool {
+			return other != typ && r.specializes(other, typ) && !r.specializes(typ, other)
+		}) {
+			out = append(out, typ)
+		}
+	}
+	return out
 }
 
 // ChainMember is what a chain reads off sym under name: the one decision `sym.name` resolves by.
@@ -1077,26 +1093,25 @@ func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*sy
 	model, _ := r.model.(maskChecker)
 	var out []memberReading
 	generals, featuring := r.generalAndFeaturingTargets(sym)
-	for i := range len(generals) + len(featuring) {
-		fromFeaturing := i >= len(generals)
-		var general *symbols.Symbol
-		if fromFeaturing {
-			general = featuring[i-len(generals)]
-		} else {
-			general = generals[i]
-		}
+	for _, general := range append(generals, featuring...) {
 		for _, found := range r.readFeaturesOf(general, name, seen) {
 			if model != nil && model.OwnDirectlyRedefined(sym, found.feature) {
 				continue
 			}
-			if fromFeaturing {
-				found.featuringTypes = featuring
-			}
 			at := slices.IndexFunc(out, func(other memberReading) bool { return other.feature == found.feature })
 			if at < 0 {
-				out = append(out, found)
-			} else if fromFeaturing || len(found.featuringTypes) == 0 {
-				out[at].featuringTypes = found.featuringTypes
+				at = len(out)
+				out = append(out, memberReading{feature: found.feature})
+			}
+			for _, typ := range found.featuringTypes {
+				if !slices.Contains(out[at].featuringTypes, typ) {
+					out[at].featuringTypes = append(out[at].featuringTypes, typ)
+				}
+			}
+			for _, typ := range featuring {
+				if !slices.Contains(out[at].featuringTypes, typ) {
+					out[at].featuringTypes = append(out[at].featuringTypes, typ)
+				}
 			}
 		}
 	}
@@ -1227,6 +1242,9 @@ func (r *Resolver) generalAndFeaturingTargets(sym *symbols.Symbol) ([]*symbols.S
 		generals = append(generals, model.DirectSupertypes(sym)...)
 	} else if rels != nil {
 		generals = r.findGeneralizationTargets(sym, rels)
+	}
+	if model, ok := r.model.(featuringProvider); ok {
+		return generals, model.FeaturingTypes(sym)
 	}
 	return generals, r.findFeaturedByTargets(sym, rels)
 }

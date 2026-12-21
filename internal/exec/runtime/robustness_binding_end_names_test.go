@@ -5,7 +5,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // TestRuntimeRobustnessBindingEndNames covers how a name at a binding end of a
@@ -27,8 +33,10 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("library_object_features_need_a_performer", testBindingEndLibraryObject)
 	t.Run("feature_of_featuring_object_needs_a_performer", testBindingEndFeaturedBy)
 	t.Run("featured_write_follows_a_renamed_redefinition", testBindingEndRenamedFeaturedWrite)
+	t.Run("qualified_write_reaches_a_runtime_only_slot", testBindingEndRuntimeSlot)
 	t.Run("inherited_feature_needs_the_featuring_type", testBindingEndInheritedFeaturing)
 	t.Run("subsetting_keeps_explicit_featuring_types", testBindingEndSubsetFeaturing)
+	t.Run("subsetting_keeps_standalone_and_inherited_featuring", testBindingEndStandaloneFeaturing)
 	t.Run("multiple_featuring_types_require_one_performer_of_all", testBindingEndMultipleFeaturing)
 	t.Run("featured_port_needs_a_performer", testBindingEndFeaturedPort)
 	t.Run("featured_pin_initial_values_do_not_write_back", testBindingEndFeaturedPinInitialValue)
@@ -291,6 +299,54 @@ func testBindingEndRenamedFeaturedWrite(t *testing.T) {
 	}
 }
 
+func testBindingEndRuntimeSlot(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part def Holder;
+		part target : Holder;
+		part donor {
+			attribute level : Integer default 7;
+			attribute different : Integer default 3;
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	target, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::target"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	donor, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::donor"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readInt(t, ctx, donor, "level"); got != 7 {
+		t.Fatalf("donor.level = %d, want 7", got)
+	}
+	slot := *donor.FeatureValues["level"]
+	target.FeatureValues["level"] = &slot
+	end := boundEnd{PinBinding: lower.PinBinding{
+		OtherOwner: oneSymbol(t, idx, "Demo::Holder"), OtherFeature: "level",
+		OtherFeatureSym: slot.Feature.Symbol, FromValue: true,
+	}, on: target}
+	if _, ok := ctx.featureDenoting(target, end.OtherFeatureSym); ok {
+		t.Fatal("test slot must not exist in the target's static shape")
+	}
+	e := &performances{ctx: ctx}
+	if err := e.writeQualifiedEnd(end, integerValue(5)); err != nil {
+		t.Fatal(err)
+	}
+	if got := readInt(t, ctx, target, "level"); got != 5 {
+		t.Errorf("target.level = %d, want 5", got)
+	}
+	end.OtherFeatureSym = oneSymbol(t, idx, "Demo::donor::different")
+	if err := e.writeQualifiedEnd(end, integerValue(9)); !errors.Is(err, ErrNoSuchFeature) {
+		t.Errorf("write to a namesake: error = %v, want ErrNoSuchFeature", err)
+	}
+	if got := readInt(t, ctx, target, "level"); got != 5 {
+		t.Errorf("target.level after a namesake write = %d, want 5", got)
+	}
+}
+
 func testBindingEndInheritedFeaturing(t *testing.T) {
 	src := `
 	package Demo {
@@ -378,6 +434,69 @@ func testBindingEndSubsetFeaturing(t *testing.T) {
 				name string
 				want int64
 			}{{"base", 0}, {"narrow", tc.narrow}, {"other", 0}, {"both", tc.both}} {
+				performer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::"+run.name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ctx.ExecuteActionPerformedBy(action, performer, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := readInt(t, ctx, performer, "level"); got != run.want {
+					t.Errorf("%s.level = %d, want %d", run.name, got, run.want)
+				}
+			}
+		})
+	}
+}
+
+func testBindingEndStandaloneFeaturing(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part def Base { attribute level : Integer default 7; }
+		part def Narrow :> Base;
+		part def Other :> Base;
+		part def Both :> Narrow, Other;
+		part base : Base;
+		part narrow : Narrow;
+		part other : Other;
+		part both : Both;
+		part broad featured by Narrow;
+		part probe subsets broad featured by Base {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = probe::level;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	for _, tc := range []struct {
+		name, standalone, required string
+		narrow                     int64
+	}{
+		{"standalone_narrow", "Narrow", "Demo::Narrow", 5},
+		{"standalone_other_and_inherited_narrow", "Other", "Demo::Narrow and Demo::Other", 7},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			idx := libs.NewModelIndex()
+			idx.AddDocument("demo.sysml", parser.New(source.New("demo.sysml", []byte(src))).ParseFile())
+			rel := "featuring Demo::probe by Demo::" + tc.standalone + ";"
+			idx.AddDocument("featuring.kerml", parser.New(source.New("featuring.kerml", []byte(rel))).ParseFile())
+			idx.ExpandWildcardImports()
+			resolver := resolve.New(idx)
+			ctx := NewContext(parsingModel(semantics.NewModel(resolver), resolver), 10000)
+			action := oneSymbol(t, idx, "Demo::probe::run")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+				!strings.Contains(err.Error(), "needs an object of "+tc.required+":") {
+				t.Errorf("detached run: error = %v, want ErrNeedsObject for %s", err, tc.required)
+			}
+			for _, run := range []struct {
+				name string
+				want int64
+			}{{"base", 7}, {"narrow", tc.narrow}, {"other", 7}, {"both", 5}} {
 				performer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::"+run.name))
 				if err != nil {
 					t.Fatal(err)

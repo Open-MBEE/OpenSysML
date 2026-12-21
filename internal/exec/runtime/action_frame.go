@@ -1923,7 +1923,19 @@ func (e *performances) writeQualifiedEnd(end boundEnd, value Value) error {
 	}
 	target := ec.self
 	if target != nil && ec.ctx.satisfiesQualifiedWrite(target, end.OtherOwner, end.OtherOwnerConstraints) {
-		if slot, ok := e.ctx.featureDenoting(target, end.OtherFeatureSym); ok {
+		slot, ok := e.ctx.featureDenoting(target, end.OtherFeatureSym)
+		if !ok {
+			slot = end.OtherFeature
+			if held := target.FeatureValues[slot]; held != nil {
+				if feat := held.Feature; feat != nil && feat.Symbol != nil && end.OtherFeatureSym != nil &&
+					!symbols.SameElement(feat.Symbol, end.OtherFeatureSym) &&
+					!e.ctx.sameFeature(feat.Symbol, end.OtherFeatureSym, feat.OwnerType) {
+					return boundEndError(end, fmt.Errorf("%w: %q is a different feature on object #%d", ErrNoSuchFeature, slot, target.ID))
+				}
+				ok = true
+			}
+		}
+		if ok {
 			if err := target.BindFeatureValue(e.ctx, slot, value); err != nil {
 				return boundEndError(end, err)
 			}
