@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
+
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -183,20 +186,206 @@ func TestRunningAnActionAgainGrowsNoStatementMemo(t *testing.T) {
 	if sym == nil {
 		t.Fatal("action run not found")
 	}
-	var orders, stamped int
+	var stamped int
 	for run := 1; run <= 3; run++ {
 		if _, err := ctx.ExecuteAction(sym); err != nil {
 			t.Fatal(err)
 		}
 		if run == 1 {
-			orders, stamped = len(ctx.model.orders), len(ctx.model.stamped)
+			stamped = len(ctx.model.stamped)
 			if stamped == 0 {
 				t.Fatal("the assignment's footprint was not stamped")
 			}
 			continue
 		}
-		if len(ctx.model.orders) != orders || len(ctx.model.stamped) != stamped {
-			t.Fatalf("run %d grew the memos: %d orders (was %d), %d stamped (was %d)", run, len(ctx.model.orders), orders, len(ctx.model.stamped), stamped)
+		if len(ctx.model.stamped) != stamped {
+			t.Fatalf("run %d grew the memo: %d stamped (was %d)", run, len(ctx.model.stamped), stamped)
+		}
+	}
+}
+
+// A step that states the body of the behavior it names is lowered once per model: the
+// objects performing it share its flow, which holds the orders of its statement lists.
+func TestPerformedStepStatingItsBodyIsLoweredOncePerModel(t *testing.T) {
+	model, resolver, root := parseAndBuildLibraryModel(t, `
+		private import ScalarValues::*;
+		action def Tick;
+		part def Counter {
+			perform action tick : Tick {
+				attribute total : Integer = 0;
+				attribute seen : Integer = 0;
+				action step {
+					assign total := total + 1;
+					assign seen := seen + 1;
+				}
+				first start; then step; then done;
+			}
+		}
+	`)
+	ctx := NewContext(typedModel(model, resolver), 10000)
+	counter := resolveSymbol(t, root, "Counter")
+	var flows int
+	for run := 1; run <= 3; run++ {
+		inst := mustInstantiate(t, ctx, counter)
+		if behavior, ok := inst.behavior("tick"); !ok || behavior.Action == nil {
+			t.Fatalf("object %d performs no tick action, behaviors: %v", run, inst.Behaviors())
+		}
+		if run == 1 {
+			if flows = len(ctx.model.nodeFlows); flows != 1 {
+				t.Fatalf("the first object lowered %d step flows, want 1", flows)
+			}
+			continue
+		}
+		if len(ctx.model.nodeFlows) != flows {
+			t.Fatalf("object %d grew the memo: %d step flows (was %d)", run, len(ctx.model.nodeFlows), flows)
+		}
+	}
+}
+
+// An action's flow orders the statement lists a node's performance runs (the body's, the
+// branch taken, the loop's), once each, and not the list of a branch no run takes.
+func TestActionStatementListsAreOrderedByTheirFlow(t *testing.T) {
+	src := `package T {
+		private import ScalarValues::*;
+		action run {
+			attribute total : Integer = 0;
+			attribute seen : Integer = 0;
+			first start;
+			action step {
+				assign total := total + 1;
+				assign seen := seen + 1;
+				if total > 0 {
+					assign seen := seen + 1;
+					assign total := total + 1;
+				} else {
+					assign seen := 0;
+					assign total := 0;
+				}
+				while seen < 5 {
+					assign seen := seen + 1;
+					assign total := total + 1;
+				}
+			}
+			done;
+			succession first start then step;
+			succession first step then done;
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	sym := oneSymbol(t, idx, "T::run")
+	graph, err := ctx.model.actionGraph(sym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for run := 1; run <= 2; run++ {
+		if _, err := ctx.ExecuteAction(sym); err != nil {
+			t.Fatal(err)
+		}
+		if held := graph.HostedOrders(); held != 3 {
+			t.Fatalf("after run %d the flow has ordered %d statement lists, want the body's, the branch taken and the loop's", run, held)
+		}
+	}
+	var step program.NodeID
+	for _, id := range graph.NodeIDs() {
+		if ActionNodeName(graph.DeclOf(id)) == "step" {
+			step = id
+		}
+	}
+	body := graph.BodyOf(step)
+	if len(body) < 2 {
+		t.Fatalf("step lowers to %d statements", len(body))
+	}
+	if order := graph.HostedOrder(graph.DeclOf(step), body); order == nil || order != graph.HostedOrder(graph.DeclOf(step), body) || order.Len() != len(body) {
+		t.Errorf("the body's order is %v, asked twice", order)
+	}
+	if held := graph.HostedOrders(); held != 3 {
+		t.Errorf("asking for the body's order again left %d lists ordered, want 3", held)
+	}
+}
+
+// A sealed machine orders the statement lists a behavior's performance runs (the body's,
+// the branch taken, the loop's), once each, and not the list of a branch no run takes.
+func TestStateBehaviorStatementListsAreOrderedByTheirMachine(t *testing.T) {
+	src := `package T {
+		private import ScalarValues::*;
+		state def Machine {
+			attribute total : Integer = 0;
+			attribute seen : Integer = 0;
+			entry; then idle;
+			state idle {
+				entry action bump {
+					assign total := total + 1;
+					assign seen := seen + 1;
+					if total > 0 {
+						assign seen := seen + 1;
+						assign total := total + 1;
+					} else {
+						assign seen := 0;
+						assign total := 0;
+					}
+					while seen < 5 {
+						assign seen := seen + 1;
+						assign total := total + 1;
+					}
+				}
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	sym := oneSymbol(t, idx, "T::Machine")
+	data, err := ctx.ExecuteState(sym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantInteger(t, "seen after the entry behavior's branch and loop", data["seen"], "5")
+	graph, err := ctx.model.stateGraph(sym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held := graph.BehaviorOrders(); held != 3 {
+		t.Fatalf("the machine has ordered %d statement lists, want the body's, the branch taken and the loop's", held)
+	}
+	entry := graph.BehaviorsOf(graph.StateIDs()[0]).Entry
+	if len(entry) != 1 || len(entry[0].Body) != 1 {
+		t.Fatalf("idle lowers to %d entry behaviors", len(entry))
+	}
+	body := entry[0].Body[0].(lower.Block).Statements
+	if order := graph.BehaviorOrder(entry[0], body); order == nil || order != graph.BehaviorOrder(entry[0], body) || order.Len() != len(body) {
+		t.Errorf("the body's order is %v, asked twice", order)
+	}
+	if held := graph.BehaviorOrders(); held != 3 {
+		t.Errorf("asking for the body's order again left %d lists ordered, want 3", held)
+	}
+}
+
+// The type an accept names resolves once per model: a later run of the action finds the
+// reference and the definition the first one left, and adds none.
+func TestRunningAnAcceptAgainGrowsNoTriggerTypeMemo(t *testing.T) {
+	src := `package T {
+		attribute def Ping;
+		action run {
+			first start;
+			action wait accept p : Ping;
+			done;
+			succession first start then wait;
+			succession first wait then done;
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	run := oneSymbol(t, idx, "T::run")
+	var types int
+	for pass := 1; pass <= 3; pass++ {
+		if _, _, err := ctx.ExecuteActionWithEvents(run, nil, map[string]Value{}, []Message{{SignalType: "Ping", TypedByAccept: true}}); err != nil {
+			t.Fatal(err)
+		}
+		if pass == 1 {
+			if types = len(ctx.model.triggerTypes); types == 0 {
+				t.Fatal("the accept's type was not resolved")
+			}
+			continue
+		}
+		if len(ctx.model.triggerTypes) != types {
+			t.Fatalf("run %d grew the memo: %d trigger types (was %d)", pass, len(ctx.model.triggerTypes), types)
 		}
 	}
 }

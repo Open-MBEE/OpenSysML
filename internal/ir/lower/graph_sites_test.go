@@ -213,7 +213,7 @@ func TestTriggerWrittenNamesWhatAnAcceptSubsets(t *testing.T) {
 			if !ok || trigger.Kind != "accept" || !trigger.Subsetting || trigger.Subset != subset {
 				t.Errorf("TriggerWritten out of %s = %+v, %v; want an accept subsetting %s", name, trigger, ok, subset)
 			}
-			if trans.SignalType != nil || trans.subsets == nil || graph.Exprs.Entry(trans.SubsetsID).Tree != trans.subsets {
+			if trans.SignalType.Written() || trans.subsets == nil || graph.Exprs.Entry(trans.SubsetsID).Tree != trans.subsets {
 				t.Errorf("out of %s the subsetted event %d is not what the trigger states in the machine's table", name, trans.SubsetsID)
 			}
 			delete(want, name)
@@ -257,7 +257,7 @@ func TestAwaitsStatesTheKindOfEventATriggerIs(t *testing.T) {
 			if trans.Awaits != want[name] || (trans.trigger == nil) != (trans.Awaits.Kind == TriggerNone) {
 				t.Errorf("out of %s the transition awaits %+v, want %+v", name, trans.Awaits, want[name])
 			}
-			if typed := name == "a"; typed != (trans.SignalType != nil) || typed && trans.SignalType.Text() != "Ping" || trans.SubsetsID != 0 {
+			if typed := name == "a"; typed != trans.SignalType.Written() || typed && trans.SignalType.Text() != "Ping" || trans.SubsetsID != 0 {
 				t.Errorf("out of %s the transition takes its occurrence by %v, subsetting %d", name, trans.SignalType, trans.SubsetsID)
 			}
 			stated := triggerExpr(trans.trigger)
@@ -299,7 +299,7 @@ func TestStateTriggerRecordsWhatACallTriggerNames(t *testing.T) {
 	if named.Awaits.Kind != TriggerCall || named.Operation != "open" || !reflect.DeepEqual(named.Parameters, []string{"angle", "speed"}) {
 		t.Errorf("the call trigger names %q taking %v as a %v", named.Operation, named.Parameters, named.Awaits.Kind)
 	}
-	if !reflect.DeepEqual(named.Accepted, named.Parameters) || named.SignalType != nil || named.subsets != nil {
+	if !reflect.DeepEqual(named.Accepted, named.Parameters) || named.SignalType.Written() || named.subsets != nil {
 		t.Errorf("the call trigger binds %v, typed %v", named.Accepted, named.SignalType)
 	}
 	any := &Transition{}

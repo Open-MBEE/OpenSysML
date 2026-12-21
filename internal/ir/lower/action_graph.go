@@ -66,6 +66,10 @@ type ActionGraph struct {
 	incoming     [][]ActionEdge
 	incomingOnce sync.Once
 
+	// hosts is the order of each statement list a node's performance has run, computed
+	// on the first call of HostedOrder for the list.
+	hosts sync.Map
+
 	// Bindings are the bindings with an end at a node's pin (`bind add.a = x;`).
 	Bindings []PinBinding
 
@@ -745,25 +749,25 @@ type Assert struct {
 func (Assert) statement() { /* marker: closed Statement set */ }
 
 // Accept is a lowered accept parameter: `action r accept msg : Warning;`.
-// SignalType is the parameter's declared type name as written, nil when it was
+// SignalType is the parameter's declared type name as written, naming none when it was
 // declared without one, in which case the node accepts a message of any type.
 //
 // ViaPort is the port named by `accept msg : Warning via p`, empty when the
 // accept named none. A port-routed message is only offered to an accept on the
 // port it arrived at, so the two forms do not consume each other's messages.
 //
-// SubsetsEvent is the event feature the payload subsets (`accept :> shutDown`),
-// as written, nil for none: the accept waits for that one event.
-//
 // Trigger is the time or change event of `accept at t` / `accept after d` /
 // `accept when c`, nil when the accept waits for a message instead.
 type Accept struct {
-	ParamName    string
-	SignalType   *ast.QualifiedName
-	ViaPort      string
-	ViaSelf      bool // ViaPort was written from `this`, as Send.ViaSelf
-	SubsetsEvent ast.Node
-	Trigger      ast.Node
+	ParamName  string
+	SignalType TypeName
+	ViaPort    string
+	ViaSelf    bool // ViaPort was written from `this`, as Send.ViaSelf
+	subsets    ast.Node
+	// SubsetsID is the event feature the payload subsets (`accept :> shutDown`), as written,
+	// in the table of the flow; 0 for none. The accept waits for that one event.
+	SubsetsID program.ExprID
+	Trigger   ast.Node
 	// Awaits is the kind of event Trigger is and how it is named.
 	Awaits Awaited
 	// TriggerExprID is the condition of a change Trigger or the time of a timed one in
@@ -884,23 +888,24 @@ func (f Feature) Output() bool {
 	return f.Direction == ast.DirOut || f.IsResult
 }
 
-// PinBinding is a binding connector with an end at pin Pin of Node — or, where Path
-// is set, of the node Path reaches under it through the flows each owns (`leg.inner.v`:
-// Node leg, Path [inner], Pin v). Other is the other end as written; OtherNode,
-// OtherPath and OtherPin name the node pin it addresses, if any.
+// PinBinding is a binding connector with an end at a pin of a node, or of the node its path
+// reaches under that one (`leg.inner.v`: node leg, path [inner], pin v); the Other fields are its other end.
 type PinBinding struct {
-	Node  ast.Node
-	Path  []ast.Node
+	node  ast.Node
+	path  []ast.Node
 	Pin   string
 	other ast.Node
 	// OtherID is the other end in the table of the flow the binding was lowered for, and
 	// OtherEndID an end at a node's pin in the table of such ends; one of them is 0.
 	OtherID, OtherEndID program.ExprID
-	OtherNode           ast.Node
-	OtherPath           []ast.Node
-	// NodeID and OtherNodeID are Node and OtherNode in the graph's identity table, 0 for none.
+	otherNode           ast.Node
+	otherPath           []ast.Node
+	// NodeID and OtherNodeID are the nodes of the two ends in the graph's identity table, 0 for none.
 	NodeID, OtherNodeID program.NodeID
-	OtherPin            string
+	// PathNodes and OtherPathNodes are the nodes each end steps through under those, every
+	// one named in the nested flow it is a node of.
+	PathNodes, OtherPathNodes []FlowNode
+	OtherPin                  string
 	// OtherChain is the chain the other end walks to the object whose feature
 	// OtherFeature it names (`holder.inner.mark`); nil for a node's pin or a plain name.
 	OtherChain   *AssignTarget
@@ -951,8 +956,9 @@ type ObjectFlow struct {
 	Name      string
 	SourcePin string
 	TargetPin string
-	Target    ast.Node
-	// SourceID and TargetID are the node the flow leaves and Target, in the graph's identity table.
+	// target is the declaration of the node the flow enters.
+	target ast.Node
+	// SourceID and TargetID are the node the flow leaves and the one it enters, in the graph's identity table.
 	SourceID, TargetID program.NodeID
 	// Kind is how the flow carries its values, as its declaration designated.
 	Kind FlowKind
@@ -1524,7 +1530,7 @@ func (l *actionEdgeLowerer) objectFlowEdge(n *ast.ObjectFlowEdge) error {
 	l.graph.DataFlows[sourceNode] = append(l.graph.DataFlows[sourceNode], ObjectFlow{
 		SourcePin: pinNamed(l.graph, l.scope, sourceNode, sourcePin, nil),
 		TargetPin: pinNamed(l.graph, l.scope, targetNode, targetPin, nil),
-		Target:    targetNode,
+		target:    targetNode,
 		Kind:      FlowStreaming,
 		decl:      n,
 	})
@@ -1823,7 +1829,7 @@ func (l *actionEdgeLowerer) resolveGates() error {
 			return fmt.Errorf("succession flow %s states no succession to gate", name)
 		}
 		gated := gate.edge
-		gated.target, gated.decl, gated.Carries, gated.gate = flow.Target, flow.decl, true, gate.edge.decl
+		gated.target, gated.decl, gated.Carries, gated.gate = flow.target, flow.decl, true, gate.edge.decl
 		edges[i] = gated
 	}
 	return nil
@@ -1866,12 +1872,12 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 			return nil, err
 		}
 		binding := PinBinding{
-			Node:      node,
-			Path:      path,
+			node:      node,
+			path:      path,
 			Pin:       pin,
 			other:     other,
-			OtherNode: otherNode,
-			OtherPath: otherPath,
+			otherNode: otherNode,
+			otherPath: otherPath,
 			OtherPin:  otherPin,
 			Scope:     scope,
 			Decl:      u,
@@ -2284,10 +2290,10 @@ func lowerValueBindings(graph *flowDraft) {
 				if otherPin == "" {
 					continue
 				}
-				binding.OtherNode, binding.OtherPath, binding.OtherPin = other, path, otherPin
+				binding.otherNode, binding.otherPath, binding.OtherPin = other, path, otherPin
 			}
 			binding = withBindingExprs(binding, graph.Exprs, graph.ends())
-			if binding.OtherNode == nil {
+			if binding.otherNode == nil {
 				binding.OtherParameter = ownParameter(graph.Scope, binding)
 			}
 			graph.ValueBindings = append(graph.ValueBindings, binding)
@@ -2401,7 +2407,7 @@ func valueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) (PinB
 	if pin.Direction == ast.DirNone && !pin.IsResult || pin.Value == nil || len(endSegments(pin.Value)) == 0 {
 		return PinBinding{}, false
 	}
-	binding := PinBinding{Node: node, Pin: name, other: pin.Value, Scope: scope, Decl: pin, FromValue: true,
+	binding := PinBinding{node: node, Pin: name, other: pin.Value, Scope: scope, Decl: pin, FromValue: true,
 		InitializerOnly: pin.ValueIsInitial || pin.ValueIsDefault}
 	if chain, feature, ok := assignTarget(pin.Value); ok {
 		binding.OtherChain, binding.OtherFeature = chain, feature
@@ -3247,7 +3253,7 @@ func lowerFlow(graph *flowDraft, scope *symbols.Scope, nodes nodeLookup, flow *a
 		Name:      name,
 		SourcePin: sourcePin,
 		TargetPin: targetPin,
-		Target:    targetNode,
+		target:    targetNode,
 		Kind:      kind,
 		decl:      flow,
 	}, nil
@@ -3326,7 +3332,7 @@ func succeedFlow(graph *flowDraft, source ast.Node, flow ObjectFlow) {
 	if flow.Kind != FlowSuccession {
 		return
 	}
-	graph.Edges[source] = append(graph.Edges[source], ActionEdge{source: source, target: flow.Target, decl: flow.decl, Carries: true})
+	graph.Edges[source] = append(graph.Edges[source], ActionEdge{source: source, target: flow.target, decl: flow.decl, Carries: true})
 }
 
 // flowEnd resolves one end of a flow to the node it belongs to and the pin it

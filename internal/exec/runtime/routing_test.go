@@ -7,7 +7,6 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // executePerformedAction executes the action named by action, performed by an
@@ -510,11 +509,15 @@ func TestInheritedBehaviorPortShadowsThePerformersConnectedPort(t *testing.T) {
 // Routing addresses the port an indexed end selects from, not the selected
 // element: carrying the selector in the lowering must not change delivery.
 func TestIndexedEndStillRoutesToItsPort(t *testing.T) {
-	_, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, `package P { }`))
-	conns := []lower.Connection{{Ends: []lower.ConnectionEnd{
-		{Path: "a", Index: &ast.LiteralInteger{Value: "1"}},
-		{Path: "b"},
-	}}}
+	idx, _, ctx := buildRuntime(t, "<test>", parseAndBuild(t, `package P { part def C { port a[3]; port b; connect a#(1) to b; } }`))
+	matches := idx.LookupQualified("P::C")
+	if len(matches) != 1 {
+		t.Fatalf("P::C names %d elements, want 1", len(matches))
+	}
+	conns := ctx.objectConnections(matches[0])
+	if len(conns) != 1 || len(conns[0].Ends) != 2 || !conns[0].Ends[0].Indexed() {
+		t.Fatalf("connections = %+v, want one whose first end is indexed", conns)
+	}
 	receiving, outbound := ctx.receivingEnds(conns, "a", nil)
 	if len(receiving) != 1 || receiving[0] != "b" || len(outbound) != 0 {
 		t.Errorf("from the indexed end: receiving = %v, outbound = %v, want [b] and none", receiving, outbound)

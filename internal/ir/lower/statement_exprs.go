@@ -54,7 +54,7 @@ func withExprs(stmt Statement, exprs *ExprTable) Statement {
 // withBindingExprs is binding with the other end it states interned in the scope the binding
 // was written in: in ends for an end at a node's pin, read from that pin, else in exprs.
 func withBindingExprs(binding PinBinding, exprs, ends *ExprTable) PinBinding {
-	if binding.OtherNode != nil {
+	if binding.otherNode != nil {
 		binding.OtherEndID = ends.Intern(binding.other, binding.Scope)
 		return binding
 	}

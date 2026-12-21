@@ -376,15 +376,15 @@ func calcSuccessionEnd(member ast.Node, name *ast.QualifiedName, stmts []Stateme
 				continue
 			}
 		}
-		if statementDeclares(StatementNode(stmt), target) {
+		if statementDeclares(statementNode(stmt), target) {
 			return i, true
 		}
 	}
 	return 0, false
 }
 
-// StatementNode is the syntax a lowered statement came from, nil for none.
-func StatementNode(stmt Statement) ast.Node {
+// statementNode is the syntax a lowered statement came from, nil for none.
+func statementNode(stmt Statement) ast.Node {
 	switch s := stmt.(type) {
 	case Assert:
 		return s.Node

@@ -208,7 +208,7 @@ to move into lowering.
 
 | reference | need | class | replacement |
 |---|---|---|---|
-| `ActionGraph.Nodes/Initial/Finals`, `ActionEdge.Source/Target`, `ObjectFlow.Target`, `Effect.Target`, `Subflows`, `BlockNodes`, `PinBinding.Path/OtherPath` | traverse, compare, key | id | `NodeID`; paths become `[]NodeID` |
+| `ActionGraph.Nodes/Initial/Finals`, `ActionEdge.Source/Target`, `ObjectFlow.Target`, `Effect.Target`, `Subflows`, `BlockNodes`, `PinBinding.Path/OtherPath` | traverse, compare, key | id | `NodeID`; a path becomes `[]FlowNode`, each step named in the nested flow it is a node of |
 | `StateGraph.States/Pseudostates/Terminates/TopRegions/Machine/Initial`, every `map[*ast.StateNode]`, `map[*ast.StateRegion]`, `map[*ast.PseudostateNode]` | traverse, compare, key | id | `StateID`, `RegionID`, `PseudoID`, dense slices indexed by id |
 | `Transition.Source/Target`, `EntryTransition.Target`, `ForkPlan.Branches`, `JoinPlan.Regions` | route between vertices | id | `VertexRef{Kind, Index}` |
 | node kind checks (`node.(*ast.InitialNode)`, `*ast.DecisionNode`, `*ast.ForkNode`, …) in runtime, smt, grpc, lsp | dispatch on kind | id | `NodeKind` enum on the node record |
@@ -577,8 +577,9 @@ split into four stacked pull requests:
   the `lower` statement, edge, transition and binding records, the runtime's `Condition.Expr`,
   `Objective.Value`, `EffectiveFeature.DefaultValue` and `SatisfyAssertion.SubjectChain`, and
   what feeds `actionInvocation`, `valueSource`, `passedReference` and deferred body values.
-  `Accept.SubsetsEvent`, `Channel.Message` and `SubjectDecl.Value` get no id: the runtime never
-  evaluates them as expressions.
+  `Channel.Message` and `SubjectDecl.Value` get no id: the runtime never evaluates them as
+  expressions. The event an accept subsets got one later (`Accept.SubsetsID`), as a
+  transition's has.
 - **6b-4** (merged, #2252). The places where the runtime still hands a tree to `internal/semantic`:
   `EvalWithin`, `DimensionOfExpr`, `ValuesHeldBy`, `EvalClassification` and `Context.UnitOf`
   with `semantics.UnitOfExpr`. They stay tree-backed until then because computing them at
@@ -818,14 +819,27 @@ A field that holds a node of the tree where the closed form writes what the node
 succession's declaration beside its ids, a statement's expression beside its `ExprID`) is a
 syntax handle. A handle nothing outside `lower` reads is unexported, so it is lowering's working
 state and the compiler refuses a new reader; one still read is listed in `treeHandlesRead`
-(`lower/closed_fields_test.go`), which only shrinks: 32 of the 92 handles are listed. A record
+(`lower/closed_fields_test.go`), which only shrinks: 21 of the 90 handles are listed. A record
 whose handles are all unexported is one the runtime runs from closed fields alone; a
 succession (`ActionEdge`) is the first, its guard and the scope it reads in found by `GuardID`
 in the flow's expression table. Where a handle is asked only what kind of
 thing it is, the record states the kind beside it: `Awaits` on a transition and an accept is the
 kind of event its trigger is, with the names a trace and a diagnostic give it. A transition
 states what its trigger names beside that (`Operation`, `Parameters`, `SubsetsID`), so its
-trigger is unexported; the type an accept trigger names (`SignalType`) is still a handle. The
+trigger is unexported. An accept states the event its payload subsets the same way
+(`SubsetsID`, in the table of its flow). The type an accept or an accept trigger names (`SignalType`) is a
+`lower.TypeName`, the name as written with no node of the tree: the runtime resolves it in the
+record's scope through one reference per record, which it builds and keeps
+(`Context.triggerType`). A
+sealed machine numbers its entry, do, exit and terminate behaviors and the effects of its
+transitions (`StateBehavior.ID`, a `program.BehaviorID`) and keeps their footprints by that
+number. The order a body's statements may run in is named by the lowered list itself (its
+first statement and length), not by the declarations of its owner and first statement: a model
+lowers a body once (`Model.actionGraph`, `stateGraph`, `nodeFlow`), so the list is a stable
+name for it. An action's flow holds the orders of the lists a node's performance runs
+(`ActionGraph.HostedOrder`): it orders a list the first time a run reaches it, so a branch no
+run takes costs nothing, and the interpreter asks the flow rather than working an order out. A
+machine holds a behavior's the same way (`StateGraph.BehaviorOrder`). The
 accessors of `lower` that answer from a handle (`ActionEdge.GuardAt`, `DeclScope`) and the
 symbols and scopes the records point to are the two steps after that.
 

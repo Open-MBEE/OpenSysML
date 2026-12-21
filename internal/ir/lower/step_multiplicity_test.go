@@ -667,7 +667,7 @@ func TestActionGraphCheckStepRejectsRepeatedPins(t *testing.T) {
 				outer := stepTestNode("outer")
 				enclosing := newFlowDraft(nil)
 				enclosing.Nodes = []ast.Node{outer}
-				enclosing.DataFlows[outer] = []ObjectFlow{{SourcePin: "a.out", Target: stepTestNode("q"), TargetPin: "in"}}
+				enclosing.DataFlows[outer] = []ObjectFlow{{SourcePin: "a.out", target: stepTestNode("q"), TargetPin: "in"}}
 				graph.Enclosing = enclosing.seal()
 				graph.enclosingNode = graph.Enclosing.ids[outer]
 			},
@@ -675,7 +675,7 @@ func TestActionGraphCheckStepRejectsRepeatedPins(t *testing.T) {
 		{
 			name: "binding",
 			configure: func(graph *flowDraft, node ast.Node) {
-				graph.Bindings = []PinBinding{{Node: node, Pin: "in", OtherNode: stepTestNode("q"), OtherPin: "out"}}
+				graph.Bindings = []PinBinding{{node: node, Pin: "in", otherNode: stepTestNode("q"), OtherPin: "out"}}
 			},
 		},
 		{
@@ -684,7 +684,7 @@ func TestActionGraphCheckStepRejectsRepeatedPins(t *testing.T) {
 				outer := stepTestNode("outer")
 				enclosing := newFlowDraft(nil)
 				enclosing.Nodes = []ast.Node{outer}
-				enclosing.Bindings = []PinBinding{{Node: outer, Path: []ast.Node{node}, Pin: "in"}}
+				enclosing.Bindings = []PinBinding{{node: outer, path: []ast.Node{node}, Pin: "in"}}
 				graph.Enclosing = enclosing.seal()
 				graph.enclosingNode = graph.Enclosing.ids[outer]
 			},
