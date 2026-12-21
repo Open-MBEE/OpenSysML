@@ -2,6 +2,7 @@ package org.openmbee.opensysml.internal;
 
 import com.google.protobuf.InvalidProtocolBufferException;
 import com.google.protobuf.Message;
+import org.openmbee.opensysml.ConnectionOptions;
 import org.openmbee.opensysml.Encoding;
 import org.openmbee.opensysml.ModelFileNotFoundException;
 import org.openmbee.opensysml.ModelNotFoundException;
@@ -17,6 +18,7 @@ import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
@@ -24,8 +26,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Flow;
 
 /**
  * Unary calls over the Connect protocol: a POST to {@code /sysml.SysMLService/<Method>} carrying a
@@ -42,6 +46,7 @@ public final class ConnectTransport implements AutoCloseable {
   private final Encoding encoding;
   private final Duration requestTimeout;
   private final Optional<String> token;
+  private final int maxResponseBytes;
   private final ExecutorService executor;
   private final HttpClient http;
 
@@ -55,15 +60,24 @@ public final class ConnectTransport implements AutoCloseable {
    */
   public ConnectTransport(
       String address, Encoding encoding, Duration requestTimeout, Optional<String> token) {
-    Objects.requireNonNull(address, "address");
-    this.baseUrl = address.startsWith("https://") || address.startsWith("http://")
-        ? address
-        : "http://" + address;
-    this.encoding = Objects.requireNonNull(encoding, "encoding");
-    this.requestTimeout = Objects.requireNonNull(requestTimeout, "requestTimeout");
+    this(address, ConnectionOptions.builder().encoding(encoding).requestTimeout(requestTimeout).build(),
+        token);
+  }
+
+  /** Opens a transport using the connection's HTTP configuration. */
+  public ConnectTransport(String address, ConnectionOptions options, Optional<String> token) {
+    this.baseUrl = baseUrl(address);
+    this.encoding = options.encoding();
+    this.requestTimeout = options.requestTimeout();
     this.token = Objects.requireNonNull(token, "token");
+    this.maxResponseBytes = options.maxResponseBytes();
     if (encoding == Encoding.JSON) {
       JsonBodies.requireOnClasspath();
+    }
+    if (options.httpClient().isPresent()) {
+      this.http = options.httpClient().orElseThrow();
+      this.executor = null;
+      return;
     }
     // Daemon threads of our own, so an unloaded classloader leaves nothing running
     // and a JVM shutdown is never held up by the client.
@@ -80,6 +94,14 @@ public final class ConnectTransport implements AutoCloseable {
             .connectTimeout(requestTimeout)
             .version(HttpClient.Version.HTTP_1_1)
             .build();
+  }
+
+  /** Returns the HTTP base URL for an origin or a bare service address. */
+  public static String baseUrl(String address) {
+    Objects.requireNonNull(address, "address");
+    return address.startsWith("https://") || address.startsWith("http://")
+        ? address
+        : "http://" + address;
   }
 
   /**
@@ -116,8 +138,13 @@ public final class ConnectTransport implements AutoCloseable {
 
     HttpResponse<byte[]> response;
     try {
-      response = http.send(httpRequest, HttpResponse.BodyHandlers.ofByteArray());
+      response = http.send(httpRequest, info -> new BoundedBody(maxResponseBytes));
     } catch (IOException e) {
+      if (e instanceof ResponseTooLarge || e.getCause() instanceof ResponseTooLarge) {
+        throw new TransportException(
+            StatusCode.RESOURCE_EXHAUSTED,
+            method + " response exceeds " + maxResponseBytes + " bytes", e);
+      }
       if (e instanceof HttpTimeoutException && !(e instanceof HttpConnectTimeoutException)) {
         // The service was reached and may still be running the call, so this is not UNAVAILABLE.
         throw new TransportException(
@@ -135,6 +162,54 @@ public final class ConnectTransport implements AutoCloseable {
       throw refusal(method, response);
     }
     return decode(method, response.body(), responseDefault);
+  }
+
+  private static final class ResponseTooLarge extends IOException {
+    private static final long serialVersionUID = 1L;
+  }
+
+  private static final class BoundedBody implements HttpResponse.BodySubscriber<byte[]> {
+    private final HttpResponse.BodySubscriber<byte[]> body = HttpResponse.BodySubscribers.ofByteArray();
+    private Flow.Subscription subscription;
+    private int remaining;
+
+    BoundedBody(int limit) {
+      remaining = limit;
+    }
+
+    @Override
+    public CompletionStage<byte[]> getBody() {
+      return body.getBody();
+    }
+
+    @Override
+    public void onSubscribe(Flow.Subscription subscription) {
+      this.subscription = subscription;
+      body.onSubscribe(subscription);
+    }
+
+    @Override
+    public void onNext(List<ByteBuffer> buffers) {
+      for (ByteBuffer buffer : buffers) {
+        if (buffer.remaining() > remaining) {
+          body.onError(new ResponseTooLarge());
+          subscription.cancel();
+          return;
+        }
+        remaining -= buffer.remaining();
+      }
+      body.onNext(buffers);
+    }
+
+    @Override
+    public void onError(Throwable error) {
+      body.onError(error);
+    }
+
+    @Override
+    public void onComplete() {
+      body.onComplete();
+    }
   }
 
   private <T extends Message> T decode(String method, byte[] body, T responseDefault) {
@@ -241,6 +316,8 @@ public final class ConnectTransport implements AutoCloseable {
   /** Releases the threads this transport owns. The service, if any, is not touched. */
   @Override
   public void close() {
-    executor.shutdownNow();
+    if (executor != null) {
+      executor.shutdownNow();
+    }
   }
 }

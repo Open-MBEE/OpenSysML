@@ -105,7 +105,7 @@ call, and `AutoCloseable`'s `close()` here throws nothing.
 | `MigrationException`   | a `ModelException` from a SysML v1 model the service could not migrate at all; an element it has no v2 form for is reported, not thrown |
 | `AnalysisException`    | a `ModelException` from `runAnalysis` whose `partial()` holds what the run computed before it stopped |
 | `EditException`        | a `ModelException` from `applyEdits` whose `failure()` names the `EditFailure` kind and whose `referringElements()`/`referrers()` name what a refused delete or move is referenced from |
-| `TransportException`   | HTTP or IO failure; the service was not reached or answered. `UNAVAILABLE`, except `DEADLINE_EXCEEDED` for a call that outlived its `requestTimeout` |
+| `TransportException`   | HTTP or IO failure (`UNAVAILABLE`), an expired `requestTimeout` (`DEADLINE_EXCEEDED`), or an oversized response (`RESOURCE_EXHAUSTED`) |
 | `CapabilityException`  | the service does not advertise a capability the call needs; `remedy()` says how to reach one that does |
 | `ServiceStartException`| no binary, a digest mismatch, or a child that would not start      |
 | `ChecksumMismatchException` | a binary's bytes are not the digest required of them ([the service binary](#the-service-binary)) |
@@ -157,6 +157,15 @@ so an answer can be compared against `curl`, and it needs the optional
 
 ## Service ownership
 
+Responses are limited to 128 MiB per call. Set `maxResponseBytes(n)` on the
+connection builder to change the limit; nonpositive values select the default.
+An oversized response is rejected while reading it, for either body encoding.
+Use `httpClient(client)` to supply a caller-owned `java.net.http.HttpClient`
+for custom TLS, proxy, or connection settings. The connection keeps its
+per-request timeout and does not shut down the supplied client or its executor.
+With the bearer-token guard enabled, the supplied client must use
+`HttpClient.Redirect.NEVER` (the default) so redirects cannot bypass the guard.
+
 A connection uses a service of its own and never stops one it did not start.
 
 - `Connection.open()` starts a **private child**: `sysml-grpc -port 0
@@ -185,8 +194,11 @@ A connection uses a service of its own and never stops one it did not start.
   uses the JVM's normal trust store and hostname verification. A service
   other machines reach requires a bearer token: `token(...)` (or
   `$OPENSYSML_GRPC_TOKEN`) puts `Authorization: Bearer` on every call; a wrong or
-  missing one is a `ServiceException` with status `UNAUTHENTICATED`. Closing
-  such a connection leaves it running, always. A private child needs no token
+  missing one is a `ServiceException` with status `UNAUTHENTICATED`. With a token
+  configured, opening a non-loopback HTTP endpoint fails with `INVALID_ARGUMENT`.
+  Use HTTPS, or opt in with `allowInsecureTokenTransport(true)` only if a proxy
+  or tunnel encrypts the connection. Closing such a connection leaves it running,
+  always. A private child needs no token
   and is started without `$OPENSYSML_GRPC_TOKEN` in its environment.
 
 ### No orphans

@@ -20,7 +20,10 @@ import org.openmbee.opensysml.proto.ParseSourcesRequest;
 import org.openmbee.opensysml.proto.ParseSourcesResponse;
 import org.openmbee.opensysml.proto.ServerInfoRequest;
 import org.openmbee.opensysml.proto.ServerInfoResponse;
+import java.net.InetAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
+import java.net.http.HttpClient;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -105,10 +108,17 @@ public final class Connection implements AutoCloseable {
   public static Connection open(ConnectionOptions options) {
     Objects.requireNonNull(options, NAME_OPTIONS);
     Optional<String> external = externalAddress(options);
+    Optional<String> token = options.token();
+    if (token.isPresent() && !options.allowInsecureTokenTransport()
+        && options.httpClient()
+            .filter(client -> client.followRedirects() != HttpClient.Redirect.NEVER).isPresent()) {
+      throw new ServiceException(
+          StatusCode.INVALID_ARGUMENT, "an HTTP client carrying a bearer token must use Redirect.NEVER");
+    }
     if (external.isPresent()) {
       String address = external.get();
-      ConnectTransport transport =
-          new ConnectTransport(address, options.encoding(), options.requestTimeout(), options.token());
+      requireSafeTokenTransport(address, options, token);
+      ConnectTransport transport = new ConnectTransport(address, options, token);
       Connection connection;
       try {
         connection = new Connection(transport, address, Optional.empty());
@@ -131,10 +141,14 @@ public final class Connection implements AutoCloseable {
               + ConnectionOptions.SERVICE_ENV);
     }
     PrivateService service = ServiceRegistry.acquire(options);
-    ConnectTransport transport =
-        new ConnectTransport(
-            service.address(), options.encoding(), options.requestTimeout(), options.token());
+    ConnectTransport transport;
     Connection connection;
+    try {
+      transport = new ConnectTransport(service.address(), options, token);
+    } catch (RuntimeException e) {
+      ServiceRegistry.release(service);
+      throw e;
+    }
     try {
       connection = new Connection(transport, service.address(), Optional.of(service));
     } catch (RuntimeException e) {
@@ -797,6 +811,52 @@ public final class Connection implements AutoCloseable {
     return externalAddress(options, System::getenv);
   }
 
+  static void requireSafeTokenTransport(
+      String address, ConnectionOptions options, Optional<String> token) {
+    if (token.isEmpty() || options.allowInsecureTokenTransport()) {
+      return;
+    }
+    URI origin;
+    try {
+      origin = URI.create(ConnectTransport.baseUrl(address));
+    } catch (IllegalArgumentException e) {
+      throw new ServiceException(StatusCode.INVALID_ARGUMENT, "invalid service address");
+    }
+    if ("https".equals(origin.getScheme()) || isLoopback(origin.getHost())) {
+      return;
+    }
+    throw new ServiceException(
+        StatusCode.INVALID_ARGUMENT,
+        "the bearer token would cross the network in cleartext; use HTTPS or set "
+            + "allowInsecureTokenTransport(true) when a proxy or tunnel encrypts the connection");
+  }
+
+  private static boolean isLoopback(String host) {
+    if ("localhost".equalsIgnoreCase(host)) {
+      return true;
+    }
+    if (host == null || host.indexOf('%') >= 0) {
+      return false;
+    }
+    if (host.startsWith("[") && host.endsWith("]")) {
+      try {
+        return InetAddress.getByName(host).isLoopbackAddress();
+      } catch (UnknownHostException e) {
+        return false;
+      }
+    }
+    String[] octets = host.split("\\.", -1);
+    if (octets.length != 4 || !octets[0].equals("127")) {
+      return false;
+    }
+    for (String octet : octets) {
+      if (!octet.matches("0|[1-9][0-9]{0,2}") || Integer.parseInt(octet) > 255) {
+        return false;
+      }
+    }
+    return true;
+  }
+
   static Optional<String> externalAddress(
       ConnectionOptions options, UnaryOperator<String> environment) {
     if (options.serviceUri().isPresent()) {
@@ -804,7 +864,11 @@ public final class Connection implements AutoCloseable {
     }
     Optional<String> host = options.host();
     if (host.isPresent()) {
-      return Optional.of(host.get() + ":" + options.port());
+      String name = host.get();
+      if (name.indexOf(':') >= 0 && !name.startsWith("[")) {
+        name = "[" + name + "]";
+      }
+      return Optional.of(name + ":" + options.port());
     }
     String named = environment.apply(ConnectionOptions.SERVICE_ENV);
     if (named == null || named.isBlank()) {

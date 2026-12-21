@@ -1,5 +1,6 @@
 package org.openmbee.opensysml;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -12,17 +13,98 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 /** What a caller is told when the answer is not the service's: a stall, a refusal, or a body. */
 class TransportFailureTest {
+
+  @Test
+  void boundsFixedAndChunkedResponsesWithoutRejectingTheExactLimit() throws Exception {
+    String body = "{\"version\":\"test\"}";
+    for (long length : new long[] {body.length(), 0}) {
+      try (Stub stub = Stub.serving(exchange -> {
+        drain(exchange);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(200, length);
+        try (var stream = exchange.getResponseBody()) {
+          stream.write(body.getBytes(StandardCharsets.UTF_8));
+        }
+      })) {
+        var options = ConnectionOptions.builder()
+            .service("127.0.0.1", stub.port()).encoding(Encoding.JSON);
+        var failed = assertThrows(TransportException.class,
+            () -> Connection.open(options.maxResponseBytes(body.length() - 1).build()));
+        assertEquals(StatusCode.RESOURCE_EXHAUSTED, failed.status());
+        try (Connection exact = Connection.open(options.maxResponseBytes(body.length()).build());
+            Connection defaults = Connection.open(options.maxResponseBytes(0).build())) {
+          assertEquals("test", exact.capabilities().serviceVersion());
+          assertEquals("test", defaults.capabilities().serviceVersion());
+        }
+      }
+    }
+  }
+
+  @Test
+  void usesTheInjectedHttpClientAndLeavesItsExecutorRunning() throws Exception {
+    var calls = new AtomicInteger();
+    var executor = Executors.newSingleThreadExecutor();
+    var client = HttpClient.newBuilder().executor(task -> {
+      calls.incrementAndGet();
+      executor.execute(task);
+    }).build();
+    try (Stub stub = Stub.serving(exchange -> {
+      drain(exchange);
+      respond(exchange, 200, "application/json", "{\"version\":\"test\"}");
+    })) {
+      var options = ConnectionOptions.builder().service("127.0.0.1", stub.port())
+          .encoding(Encoding.JSON).httpClient(client).build();
+      try (Connection connection = Connection.open(options)) {
+        assertEquals("test", connection.capabilities().serviceVersion());
+        assertTrue(calls.get() > 0);
+      }
+      assertEquals(42, executor.submit(() -> 42).get(5, TimeUnit.SECONDS));
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  @Test
+  void refusesARedirectingClientWhenTheTokenGuardIsEnabled() {
+    var options = ConnectionOptions.builder().service("localhost", 1).token("test-only")
+        .httpClient(HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build());
+    var refused = assertThrows(ServiceException.class, () -> Connection.open(options.build()));
+    assertEquals(StatusCode.INVALID_ARGUMENT, refused.status());
+    assertTrue(refused.getMessage().contains("Redirect.NEVER"));
+  }
+
+  @Test
+  void refusesRemoteCleartextTokensBeforeDispatchUnlessExplicitlyAllowed() {
+    var options = ConnectionOptions.builder().service("192.0.2.1", 80).token("test-only");
+    var refused = assertThrows(ServiceException.class, () -> Connection.open(options.build()));
+    assertEquals(StatusCode.INVALID_ARGUMENT, refused.status());
+    assertTrue(refused.getMessage().contains("allowInsecureTokenTransport"));
+    for (String address : new String[] {
+        "http://LOCALHOST:80", "http://127.0.0.2:80", "http://[::1]:80",
+        "http://[::ffff:127.0.0.1]:80", "https://192.0.2.1"}) {
+      assertDoesNotThrow(
+          () -> Connection.requireSafeTokenTransport(address, options.build(), Optional.of("test-only")));
+    }
+    assertDoesNotThrow(() -> Connection.requireSafeTokenTransport(
+        "http://192.0.2.1", options.allowInsecureTokenTransport(true).build(), Optional.of("test-only")));
+    assertDoesNotThrow(() -> Connection.requireSafeTokenTransport(
+        "http://192.0.2.1", options.allowInsecureTokenTransport(false).build(), Optional.empty()));
+  }
 
   @Test
   void aCallThatOutlivesItsTimeoutIsADeadlineRatherThanAnUnreachableService() throws Exception {
