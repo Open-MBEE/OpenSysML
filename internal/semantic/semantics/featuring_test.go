@@ -193,3 +193,86 @@ func TestFeaturingTypesReadStandaloneFeaturing(t *testing.T) {
 		}
 	}
 }
+
+func TestDependentStandaloneFeaturing(t *testing.T) {
+	const (
+		first  = "featuring extension by Receiver;"
+		second = "featuring sourceEdge of view::nested by Domain;"
+		third  = "featuring targetEdge of dependent by view::nested;"
+	)
+	for _, tt := range []struct{ name, inline, featurings string }{
+		{"inline", "featured by Receiver", second + third},
+		{"forward", "", first + second + third},
+		{"reverse", "", third + second + first},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			src := `package F {
+				class Receiver;
+				class Domain;
+				feature receiver : Receiver;
+				feature dependent;
+				feature extension ` + tt.inline + ` { feature nested; }
+				feature view subsets receiver.extension;
+				` + tt.featurings + `
+			}`
+			for _, ready := range []bool{false, true} {
+				m, root, r, doc := buildUnresolvedModel(t, "dependent.kerml", source.KindKerML, src)
+				if ready {
+					r.ResolveDocument("dependent.kerml", doc)
+				}
+				nested := featuringSymbol(t, root, "extension::nested")
+				domain := featuringSymbol(t, root, "Domain")
+				if got := m.StandaloneFeaturingTypes(nested); len(got) != 1 || got[0] != domain {
+					t.Errorf("after document walk %v: standalone featuring types of nested = %v, want [Domain]", ready, got)
+				}
+				dependent := featuringSymbol(t, root, "dependent")
+				if got := m.StandaloneFeaturingTypes(dependent); len(got) != 1 || got[0] != nested {
+					t.Errorf("after document walk %v: standalone featuring types of dependent = %v, want [nested]", ready, got)
+				}
+				if !ready {
+					r.ResolveDocument("dependent.kerml", doc)
+				}
+				if len(r.Diagnostics) != 0 {
+					t.Errorf("after document walk %v: unexpected resolution diagnostics: %v", ready, r.Diagnostics)
+				}
+			}
+		})
+	}
+}
+
+func TestStandaloneFeaturingCyclesAndInvalidEnds(t *testing.T) {
+	const src = `package F {
+		class Receiver { feature probe; }
+		class Domain;
+		package NotAType;
+		feature bridge;
+		feature inline featured by Receiver;
+		featuring bridge by Receiver;
+		featuring invalidQualifiedEnd of bridge::probe by Domain;
+		featuring invalidInlineQualifiedEnd of inline::probe by Domain;
+		feature receiver : Receiver;
+		feature extension { feature nested; }
+		feature view subsets receiver.extension;
+		featuring cycle of extension by view::nested;
+		featuring wrongKind of extension by NotAType;
+		featuring missingEnd of extension by Missing;
+		featuring good of nestedInScope by Domain;
+		feature nestedInScope;
+	}`
+	m, root, r, doc := buildUnresolvedModel(t, "invalid-featuring.kerml", source.KindKerML, src)
+	r.ResolveDocument("invalid-featuring.kerml", doc)
+	for _, name := range []string{"Receiver::probe", "extension"} {
+		if got := m.StandaloneFeaturingTypes(featuringSymbol(t, root, name)); len(got) != 0 {
+			t.Errorf("standalone featuring types of %s = %v, want none", name, got)
+		}
+	}
+	if got := m.StandaloneFeaturingTypes(featuringSymbol(t, root, "nestedInScope")); len(got) != 1 || got[0] != featuringSymbol(t, root, "Domain") {
+		t.Errorf("standalone featuring types of nestedInScope = %v, want [Domain]", got)
+	}
+	for _, name := range []string{"invalidQualifiedEnd", "invalidInlineQualifiedEnd", "cycle", "missingEnd"} {
+		src, tgt := m.relationshipMemberEnds(featuringSymbol(t, root, name))
+		if src != nil && tgt != nil {
+			t.Errorf("%s unexpectedly resolves both ends: %v, %v", name, src, tgt)
+		}
+	}
+}
