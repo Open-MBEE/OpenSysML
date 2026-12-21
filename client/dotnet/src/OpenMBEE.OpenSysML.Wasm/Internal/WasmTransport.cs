@@ -327,11 +327,13 @@ internal sealed partial class WasmTransport : ITransport
             throw new InvalidDataException($"an answer with the id {named}, which names no call");
         }
 
-        if (Volatile.Read(ref current) is { } sent && sent.Id == number)
+        if (Volatile.Read(ref current) is not { } sent || sent.Id != number)
         {
-            sent.Answered.TrySetResult();
+            document.Dispose();
+            throw new InvalidDataException($"an answer with the id {number}, which names no call");
         }
 
+        sent.Answered.TrySetResult();
         if (calls.TryRemove(number, out var call))
         {
             call.Answer.TrySetResult(document);

@@ -278,6 +278,7 @@ public sealed class WasmEngineTests
         { "Content-Length: 5\r\n\r\nhello", "a frame that is not JSON" },
         { "Content-Length: 2\r\n\r\n[]", "a frame that is not a JSON-RPC answer" },
         { Framed("""{"jsonrpc":"2.0","id":"x","result":1}"""), "the id \"x\", which names no call" },
+        { Framed("""{"jsonrpc":"2.0","id":999,"result":{}}"""), "the id 999, which names no call" },
         { Framed("""{"jsonrpc":"2.0","id":null,"error":{"code":3,"message":"unreadable"}}"""), "a refusal of a call it could not read: unreadable" },
         { Framed("""{"jsonrpc":"2.0","result":{}}"""), "a frame that is not a JSON-RPC answer" },
         { "X-Pad: " + new string('a', FrameReader.MaxHeaderBytes + 8), "a frame header of more than 65536 bytes" },
