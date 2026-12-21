@@ -174,13 +174,16 @@ Output with a richer form than plain text is a `display_data` carrying that form
 | `%viz [--view=<VIEW>] [--style=<STYLE>...] <form> <name> [<name>...]` | What `%render <view> <form>` carries |
 | `%render <view> mermaid` | `text/vnd.mermaid` |
 | `%render <view> dot` | `text/vnd.graphviz`, and `image/svg+xml` when a Graphviz `dot` is on the kernel's `PATH` |
+| `%render <view> svg`, `svg-animated` | `image/svg+xml` |
 | `%render <view> markdown` | `text/markdown` |
 | `%render <view> csv` | `text/csv` |
 | `%render <view> tsv` | `text/tab-separated-values` |
 | `%render <view> plantuml`, `d2`, `drawio` | `text/plain` — the diagram source |
+| `%render-run <timeline\|sequence> [form] [link=...] [limit=...]` | What `%render <view> <form>` carries for that form (`text/vnd.mermaid`, `image/svg+xml`, `text/plain`, …) |
 | `%render-document <doc> [form [style]]` | `text/markdown` |
 | `%render-document <doc> [form [style]] html` | `text/html`, the HTML backend's fragment for the host page |
-| `%features <instance> json` | `application/json` |
+| `%render-document <doc> [form [style]] asciidoc` | `text/asciidoc` |
+| `%features <instance> json`, `%graphs <action>`, `%optimize ... -json`, `%configure ... -json` | `application/json` |
 | A bare expression | `execute_result` with `text/plain` |
 | Everything else | `stream` on `stdout`; a failure is an `error` |
 

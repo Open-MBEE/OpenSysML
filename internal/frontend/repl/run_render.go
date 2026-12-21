@@ -22,74 +22,108 @@ func runViewKind(kind runtrace.Kind) view.Kind {
 	return view.KindSequence
 }
 
-func (s *Session) metaRenderRun(args []string) ([]string, bool, error) {
+type renderRunArgs struct {
+	kind  runtrace.Kind
+	form  view.Form
+	links view.Links
+	limit int
+}
+
+func (s *Session) parseRenderRunArgs(args []string) (renderRunArgs, []string) {
 	if len(args) < 1 || len(args) > 4 {
-		return s.usage(renderRunUsage), false, nil
+		return renderRunArgs{}, s.usage(renderRunUsage)
 	}
 	kind, ok := runtrace.ParseKind(args[0])
 	if !ok {
-		return s.usage(fmt.Sprintf("unknown run rendering %q; want timeline or sequence; %s", args[0], renderRunUsage)), false, nil
+		return renderRunArgs{}, s.usage(fmt.Sprintf("unknown run rendering %q; want timeline or sequence; %s", args[0], renderRunUsage))
 	}
-	form := view.FormText
+	parsed := renderRunArgs{kind: kind, form: view.FormText}
 	formSet := false
 	linkSet := false
-	links := view.Links{}
-	limit := 0
 	for _, arg := range args[1:] {
 		if value, ok := strings.CutPrefix(arg, "limit="); ok {
-			if limit != 0 {
-				return s.usage(renderRunUsage), false, nil
+			if parsed.limit != 0 {
+				return renderRunArgs{}, s.usage(renderRunUsage)
 			}
 			n, err := strconv.Atoi(value)
 			if err != nil || n < 1 {
-				return s.usage(fmt.Sprintf("limit must be a positive count, not %q; %s", value, renderRunUsage)), false, nil
+				return renderRunArgs{}, s.usage(fmt.Sprintf("limit must be a positive count, not %q; %s", value, renderRunUsage))
 			}
-			limit = n
+			parsed.limit = n
 			continue
 		}
 		if strings.HasPrefix(arg, "link=") {
 			if linkSet {
-				return s.usage(renderRunUsage), false, nil
+				return renderRunArgs{}, s.usage(renderRunUsage)
 			}
-			links.Template = strings.TrimPrefix(arg, "link=")
-			if err := view.ParseLinkTemplate(links.Template); err != nil {
-				return s.usage(err.Error() + "; " + renderRunUsage), false, nil
+			parsed.links.Template = strings.TrimPrefix(arg, "link=")
+			if err := view.ParseLinkTemplate(parsed.links.Template); err != nil {
+				return renderRunArgs{}, s.usage(err.Error() + "; " + renderRunUsage)
 			}
 			linkSet = true
 			continue
 		}
 		if formSet {
-			return s.usage(renderRunUsage), false, nil
+			return renderRunArgs{}, s.usage(renderRunUsage)
 		}
-		form = view.Form(arg)
-		if !slices.Contains(view.Forms(), form) {
-			return s.usage(fmt.Sprintf("unknown form %q; %s", arg, renderRunUsage)), false, nil
+		parsed.form = view.Form(arg)
+		if !slices.Contains(view.Forms(), parsed.form) {
+			return renderRunArgs{}, s.usage(fmt.Sprintf("unknown form %q; %s", arg, renderRunUsage))
 		}
 		formSet = true
 	}
-	if _, err := (&view.Rendering{Kind: runViewKind(kind), Run: true}).WriteWith(form, view.Options{Links: links}); err != nil {
-		return []string{errorPrefix + err.Error()}, false, nil
+	return parsed, nil
+}
+
+func (s *Session) renderRun(parsed renderRunArgs) (Rendered, error) {
+	if _, err := (&view.Rendering{Kind: runViewKind(parsed.kind), Run: true}).WriteWith(parsed.form, view.Options{Links: parsed.links}); err != nil {
+		return Rendered{}, err
 	}
-	rendering, err := s.runTraceRendering(kind, limit)
+	rendering, err := s.runTraceRendering(parsed.kind, parsed.limit)
 	if errors.Is(err, runtrace.ErrNoTrace) {
-		return []string{"error: the session records no trace; %trace on or %trace record before the run"}, false, nil
+		return Rendered{}, errors.New("the session records no trace; %trace on or %trace record before the run")
 	}
 	if err != nil {
-		return []string{errorPrefix + err.Error()}, false, nil
+		return Rendered{}, err
 	}
-	options := view.Options{Width: s.renderWidth, Links: links}
-	if links.Template != "" {
+	options := view.Options{Width: s.renderWidth, Links: parsed.links}
+	if parsed.links.Template != "" {
 		renderer, err := s.viewRenderer()
 		if err != nil {
-			return []string{errorPrefix + err.Error()}, false, nil
+			return Rendered{}, err
 		}
 		options.Links.Sites = renderer.Sites(s.sessionLocator(false))
 	}
-	lines, err := artifactLines(rendering, form, options)
+	lines, err := artifactLines(rendering, parsed.form, options)
+	if err != nil {
+		return Rendered{}, err
+	}
+	return Rendered{Form: parsed.form, Lines: lines}, nil
+}
+
+func (s *Session) metaRenderRun(args []string) ([]string, bool, error) {
+	parsed, usage := s.parseRenderRunArgs(args)
+	if usage != nil {
+		return usage, false, nil
+	}
+	rendered, err := s.renderRun(parsed)
 	if err != nil {
 		return []string{errorPrefix + err.Error()}, false, nil
 	}
-	return lines, false, nil
+	return rendered.Lines, false, nil
+}
+
+// RenderRun runs %render-run with its arguments for a front end showing rich
+// output: the form that was written and its lines. A usage problem is a
+// *UsageError holding what the prompt prints; a run that could not be rendered
+// is an error.
+func (s *Session) RenderRun(args []string) (Rendered, error) {
+	defer s.enter()()
+	parsed, usage := s.parseRenderRunArgs(args)
+	if usage != nil {
+		return Rendered{}, &UsageError{Lines: usage}
+	}
+	return s.renderRun(parsed)
 }
 
 // RunTraceRendering renders the trace the session recorded so far, drawing at

@@ -3,6 +3,7 @@ package jupyter
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -92,6 +93,13 @@ func (e *REPLEngine) meta(line string, out Output) error {
 		}
 		out.Display(formBundle(rendered.Form, rendered.Lines), nil)
 		return nil
+	case "%render-run":
+		rendered, err := e.session.RenderRun(args)
+		if err != nil {
+			return renderError(err)
+		}
+		out.Display(formBundle(rendered.Form, rendered.Lines), nil)
+		return nil
 	case "%viz":
 		// With no form asked for, the diagram is shown as richly as the front
 		// end can: as Mermaid, and as SVG drawn from DOT where Graphviz is.
@@ -102,21 +110,25 @@ func (e *REPLEngine) meta(line string, out Output) error {
 		out.Display(vizBundle(rendered), nil)
 		return nil
 	case "%render-document":
-		// A trailing `html` asks for the document as HTML rather than the
-		// Markdown the prompt prints; the arguments before it are the prompt's.
-		html := len(args) > 0 && args[len(args)-1] == "html"
-		if html {
+		// A trailing `html` or `asciidoc` asks for the document in that form
+		// rather than the Markdown the prompt prints; the arguments before it
+		// are the prompt's.
+		docForm := "markdown"
+		if len(args) > 0 && (args[len(args)-1] == "html" || args[len(args)-1] == "asciidoc") {
+			docForm = args[len(args)-1]
 			args = args[:len(args)-1]
 		}
-		lines, rendered, err := e.session.RenderDocument(strings.Join(args, " "), html)
+		lines, rendered, err := e.session.RenderDocumentForm(strings.Join(args, " "), docForm)
 		if err != nil {
 			return renderError(err)
 		}
 		switch {
 		case !rendered:
 			out.Stream("stdout", joinLines(lines))
-		case html:
+		case docForm == "html":
 			out.Display(htmlBundle(lines), nil)
+		case docForm == "asciidoc":
+			out.Display(asciidocBundle(lines), nil)
 		default:
 			out.Display(markdownBundle(lines), nil)
 		}
@@ -146,7 +158,7 @@ func (e *REPLEngine) meta(line string, out Output) error {
 		}
 		return execError(name, summary(lines), lines)
 	}
-	if cmd == "%features" && len(args) >= 2 && args[len(args)-1] == "json" {
+	if returnsJSON(cmd, args) {
 		if bundle, ok := jsonBundle(lines); ok {
 			out.Display(bundle, nil)
 			return nil
@@ -154,6 +166,21 @@ func (e *REPLEngine) meta(line string, out Output) error {
 	}
 	out.Stream("stdout", joinLines(lines))
 	return nil
+}
+
+// returnsJSON reports whether cmd with args prints a JSON document that a front
+// end can display as application/json.
+func returnsJSON(cmd string, args []string) bool {
+	switch cmd {
+	case "%features":
+		return len(args) >= 2 && args[len(args)-1] == "json"
+	case "%graphs":
+		return true
+	case "%optimize", "%configure":
+		return slices.Contains(args, "-json")
+	default:
+		return false
+	}
 }
 
 // splitMeta reads a meta command line as its command and arguments.
@@ -284,27 +311,90 @@ func (e *REPLEngine) Inspect(code string, cursor int, detail int) Inspection {
 	return Inspection{Found: true, Data: textBundle(lines)}
 }
 
-// nameAt is the qualified name the byte offset at sits in or just after: the
-// identifier runes around it and the `::` joining them.
+// nameAt is the qualified name the byte offset at sits in or just after:
+// identifier segments and single-quoted unrestricted names joined by `::`.
 func nameAt(code string, at int) string {
-	isName := func(r rune) bool { return r == '_' || r == ':' || unicode.IsLetter(r) || unicode.IsDigit(r) }
-	start := at
-	for start > 0 {
-		r, size := utf8.DecodeLastRuneInString(code[:start])
-		if !isName(r) {
+	lineStart := strings.LastIndexByte(code[:at], '\n') + 1
+	lineEnd := strings.IndexByte(code[at:], '\n')
+	if lineEnd < 0 {
+		lineEnd = len(code)
+	} else {
+		lineEnd += at
+	}
+	line := code[lineStart:lineEnd]
+	pos := at - lineStart
+
+	for i := 0; i < len(line); {
+		start, end, ok := scanQualifiedName(line, i)
+		if !ok {
+			_, size := utf8.DecodeRuneInString(line[i:])
+			i += size
+			continue
+		}
+		if pos >= start && pos <= end {
+			return line[start:end]
+		}
+		i = end
+	}
+	return ""
+}
+
+// scanQualifiedName reads a SysML qualified name starting at i in line,
+// returning its byte span [start, end) or ok=false when no name starts at i.
+func scanQualifiedName(line string, i int) (start, end int, ok bool) {
+	segEnd, ok := scanNameSegment(line, i)
+	if !ok {
+		return 0, 0, false
+	}
+	start, end = i, segEnd
+	for strings.HasPrefix(line[end:], "::") {
+		nextEnd, ok := scanNameSegment(line, end+2)
+		if !ok {
 			break
 		}
-		start -= size
+		end = nextEnd
 	}
-	end := at
-	for end < len(code) {
-		r, size := utf8.DecodeRuneInString(code[end:])
-		if !isName(r) {
+	return start, end, true
+}
+
+// scanNameSegment reads one name segment at i: either an unquoted identifier
+// or a single-quoted unrestricted name ('...').
+func scanNameSegment(line string, i int) (int, bool) {
+	if i >= len(line) {
+		return i, false
+	}
+	if line[i] == '\'' {
+		j := i + 1
+		for j < len(line) {
+			if line[j] == '\\' && j+1 < len(line) {
+				_, size := utf8.DecodeRuneInString(line[j+1:])
+				j += 1 + size
+				continue
+			}
+			if line[j] == '\'' {
+				if j == i+1 {
+					return i, false
+				}
+				return j + 1, true
+			}
+			_, size := utf8.DecodeRuneInString(line[j:])
+			j += size
+		}
+		return i, false
+	}
+	r, size := utf8.DecodeRuneInString(line[i:])
+	if !(r == '_' || unicode.IsLetter(r)) {
+		return i, false
+	}
+	j := i + size
+	for j < len(line) {
+		r, size := utf8.DecodeRuneInString(line[j:])
+		if !(r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r)) {
 			break
 		}
-		end += size
+		j += size
 	}
-	return strings.Trim(code[start:end], ":")
+	return j, true
 }
 
 // Interrupt stops the statement running.
