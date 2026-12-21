@@ -109,6 +109,11 @@ public final class Connection implements AutoCloseable {
     Objects.requireNonNull(options, NAME_OPTIONS);
     Optional<String> external = externalAddress(options);
     Optional<String> token = options.token();
+    if (token.isPresent() && options.httpClient().flatMap(HttpClient::authenticator).isPresent()) {
+      throw new ServiceException(
+          StatusCode.INVALID_ARGUMENT,
+          "an HTTP client carrying a bearer token must not use an Authenticator");
+    }
     if (token.isPresent() && !options.allowInsecureTokenTransport()
         && options.httpClient()
             .filter(client -> client.followRedirects() != HttpClient.Redirect.NEVER).isPresent()) {

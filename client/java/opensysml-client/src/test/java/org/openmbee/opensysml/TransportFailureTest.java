@@ -12,6 +12,7 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.Authenticator;
 import java.net.InetSocketAddress;
 import java.net.ProxySelector;
 import java.net.http.HttpClient;
@@ -53,6 +54,26 @@ class TransportFailureTest {
           .httpClient(HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build()).build())) {
         assertEquals("proxy", direct.capabilities().serviceVersion());
       }
+    }
+  }
+
+  @Test
+  void rejectsAnInjectedAuthenticatorThatWouldSuppressTheBearerHeader() throws Exception {
+    try (Stub stub = Stub.serving(exchange -> {
+      drain(exchange);
+      if ("Bearer test-only".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+        respond(exchange, 200, "application/json", "{\"version\":\"test\"}");
+      } else {
+        respond(exchange, 401, "application/json", "{\"code\":\"unauthenticated\",\"message\":\"missing bearer header\"}");
+      }
+    })) {
+      var client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
+          .authenticator(new Authenticator() {}).build();
+      var options = ConnectionOptions.builder().service("127.0.0.1", stub.port())
+          .encoding(Encoding.JSON).httpClient(client).token("test-only").build();
+      var refused = assertThrows(ServiceException.class, () -> Connection.open(options));
+      assertEquals(StatusCode.INVALID_ARGUMENT, refused.status(), refused.getMessage());
+      assertTrue(refused.getMessage().contains("Authenticator"));
     }
   }
 

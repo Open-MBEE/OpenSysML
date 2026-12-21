@@ -167,6 +167,8 @@ With the bearer-token guard enabled, the supplied client must use
 `HttpClient.Redirect.NEVER` (the default) so redirects cannot bypass the guard.
 For loopback HTTP with a bearer token, the built-in client connects directly;
 a supplied client must explicitly use `HttpClient.Builder.NO_PROXY`.
+A supplied client cannot use an `Authenticator` with a bearer token because
+Java 17 does not send the explicit `Authorization` header in that configuration.
 
 A connection uses a service of its own and never stops one it did not start.
 
