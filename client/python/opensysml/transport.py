@@ -153,7 +153,14 @@ def parse_service_url(text, port=None):
     scheme = parts.scheme.lower()
     if scheme not in ("http", "https"):
         raise ValueError(f"{text!r} is not an http or https URL")
-    if parts.path not in ("", "/") or parts.query or parts.fragment or "@" in parts.netloc:
+    if "@" in parts.netloc:
+        # The URL is not repeated: its user information may be a password.
+        raise ValueError(
+            f"a {scheme} URL carrying user information names more than a service: "
+            f"give its scheme, host and port alone, as {scheme}://host:port, and a "
+            f"token as token="
+        )
+    if parts.path not in ("", "/") or parts.query or parts.fragment:
         raise ValueError(
             f"{text!r} names more than a service: give its scheme, host and port "
             f"alone, as {scheme}://host:port"
