@@ -218,6 +218,11 @@ numeric held instance ID, an instance from an `instantiate` or `getInstance`
 graph for the same model and service, an `opensysml.objectRef`, or a path such
 as `'Garage::car.wheels[2]'`. Verification and analysis results do not identify
 which instances are held; their instance records cannot be passed back directly.
+Instance IDs are only valid while the service holds the same population.
+If the service evicts the model and you reparse identical sources, the model
+hash stays the same and IDs can be reused. The service does not send a
+population identifier, so an old instance record or ID may address a different
+object. Discard old records and IDs and instantiate again after eviction.
 Graphs report cutoff warnings and completeness when the service supplies them.
 
 `model.query('oslc.where=...')` sends an OSLC query. For the standard
