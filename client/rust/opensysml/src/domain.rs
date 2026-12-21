@@ -50,7 +50,7 @@ impl Language {
 /// `parse_graph_formats` capability. A `.json` path is a graph every service reads.
 pub(crate) fn is_graph_path(path: &std::path::Path) -> bool {
     path.extension()
-        .and_then(|extension| extension.to_str())
+        .and_then(std::ffi::OsStr::to_str)
         .is_some_and(|extension| {
             extension.eq_ignore_ascii_case("ttl") || extension.eq_ignore_ascii_case("turtle")
         })

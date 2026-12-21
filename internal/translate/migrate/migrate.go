@@ -25,10 +25,13 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/simresults"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/mtip"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
+	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // The v2 keywords the writer prefixes a declaration or annotation with.
@@ -76,6 +79,8 @@ type Result struct {
 // Options carries the optional inputs of a migration: an MTIP export whose
 // diagram records lay out the views the migration writes.
 type Options struct {
+	// Library is the frozen standard library snapshot; nil uses the process default.
+	Library *symbols.Index
 	// Layout is the parsed MTIP export; nil migrates without layout.
 	Layout *mtip.Export
 	// LayoutSource names the file Layout was read from, for the report and
@@ -94,6 +99,13 @@ type Options struct {
 	// so the one file loads in a tool that ships only the standard library;
 	// what is written is otherwise unchanged. The report names the packages.
 	Portable bool
+}
+
+func (m *migration) libraryIndex() *symbols.Index {
+	if m.library != nil {
+		return m.library
+	}
+	return libs.SharedBase()
 }
 
 // Migrate reads a SysML v1 model as UML XMI, or a zip archive (such as a
@@ -171,6 +183,7 @@ func layoutJoins(model *sysmlv1.Model, layout *mtip.Export) int {
 func FromModelOptions(name string, model *sysmlv1.Model, opts Options) *Result {
 	m := &migration{
 		model:             model,
+		library:           opts.Library,
 		report:            &Report{Source: name, Exporter: model.Exporter},
 		results:           &simresults.Results{Source: name, Configurations: []simresults.ConfigurationResults{}},
 		w:                 &writer{},
@@ -390,8 +403,10 @@ func (m *migration) extensions() {
 
 // migration holds the state of one run.
 type migration struct {
-	model  *sysmlv1.Model
-	report *Report
+	model            *sysmlv1.Model
+	report           *Report
+	library          *symbols.Index
+	librarySemantics *semantics.Model
 	// strict writes only notation a pinned SysML v2 production admits; see
 	// Options.Strict.
 	strict bool
@@ -713,13 +728,7 @@ func (m *migration) add(e *sysmlv1.Element, v Verdict, target, note string) {
 		if v == Mapped {
 			v = Approximated
 		}
-		if src, clash := m.libraryClash[e]; clash {
-			renamed = writtenAs + n + " since a root package named " + src + " would be hidden by the standard library's " + src
-		} else if e.Parent != nil && e.Parent.Type == "Interaction" && occurrenceNames()[e.Name] {
-			renamed = writtenAs + n + " since an occurrence inherits a member named " + e.Name
-		} else {
-			renamed = writtenAs + n + " since a sibling is also named " + e.Name
-		}
+		renamed = m.renamedNote(e, n)
 	}
 	if i, ok := m.indexed[e.ID]; ok && e.ID != "" {
 		en := &m.report.Entries[i]
@@ -746,6 +755,17 @@ func (m *migration) add(e *sysmlv1.Element, v Verdict, target, note string) {
 		ID: e.ID, Kind: kindOf(e), Name: qualifiedName(e), Target: target, Verdict: v, Note: joinNotes(note, renamed),
 	})
 	m.verdicts[e] = v
+}
+
+// renamedNote words why e is written as n rather than under its own name.
+func (m *migration) renamedNote(e *sysmlv1.Element, n string) string {
+	if src, clash := m.libraryClash[e]; clash {
+		return writtenAs + n + " since a root package named " + src + " would be hidden by the standard library's " + src
+	}
+	if e.Parent != nil && e.Parent.Type == "Interaction" && occurrenceNames()[e.Name] {
+		return writtenAs + n + " since an occurrence inherits a member named " + e.Name
+	}
+	return writtenAs + n + " since a sibling is also named " + e.Name
 }
 
 // weaker reports whether verdict a says less was migrated than b.
@@ -4922,15 +4942,27 @@ func (m *migration) appliedStereotypes(e *sysmlv1.Element, write bool, kind stri
 		}
 	}
 	if kind != "" && !kindMarked && write {
-		if m.strict {
-			if !kindCommented {
-				m.strictStereotypeLoss(e, kind, "", nil, false)
-				m.note(e, "omitted annotation represents the standard dependency kind «"+kind+"»")
-			}
-		} else {
-			m.appliedStereotype(e, kind, "", nil)
-		}
+		m.unmarkedKind(e, kind, kindCommented)
 	}
+	m.noteOutsideProfiles(e, outside, byNamespace, write)
+}
+
+// unmarkedKind marks e's kind where no classifying application did: as an applied
+// stereotype, or under strict as a loss unless a comment already carries it.
+func (m *migration) unmarkedKind(e *sysmlv1.Element, kind string, commented bool) {
+	if !m.strict {
+		m.appliedStereotype(e, kind, "", nil)
+		return
+	}
+	if !commented {
+		m.strictStereotypeLoss(e, kind, "", nil, false)
+		m.note(e, "omitted annotation represents the standard dependency kind «"+kind+"»")
+	}
+}
+
+// noteOutsideProfiles notes the profiles outside the document whose applications e
+// carries, the standard's apart from the rest.
+func (m *migration) noteOutsideProfiles(e *sysmlv1.Element, outside []string, byNamespace map[string][]string, write bool) {
 	// The SysML profile is the standard's, which no document has to define.
 	var standard, foreign []string
 	for _, ns := range outside {

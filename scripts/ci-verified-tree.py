@@ -16,10 +16,10 @@ The verdict is one line on stdout, `verified: <evidence>` or `unverified:
     from the github-actions app on the commit, whose check suite also holds at
     least one successful Go test job of an accepted tier. The job's name carries
     the tier (.github/workflows/pr.yml): `Go race tests (…)` is the full tier
-    (-race over the whole corpus), `Go queue tests (…)` the merge queue's
-    (-race everywhere but the examples/ sweeps, which run race-free over the
-    construct-cover subset), and `Go tests (…)` the quick tier of a
-    pull-request push, which never counts.
+    (whole-corpus race sweeps), `Go queue tests (…)` the merge queue's tier
+    (race-free sweeps over the construct-cover subset), and `Go tests (…)`
+    the quick tier of a pull-request push, which never counts.
+    The full and queue tiers run the whole-corpus structure differential race-free in the static gate.
   - CircleCI, for a tag only: a successful `build-test` workflow of a pipeline
     on the branch (main) whose commit is the tag's. Reading workflows needs
     CIRCLECI_API_TOKEN; without it this source reports unverified.

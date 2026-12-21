@@ -112,7 +112,9 @@ var constraintCodes = []Entry{
 		Code: "feature-reference-featuring-types", Tier: TierConstraint, Severity: "error",
 		Summary: "a feature referenced where it is not accessible",
 		Meaning: "A feature named in an expression must be accessible from the type the expression is featured by: a feature of a sibling part, or of the outer scope of a nested definition, is not reachable by its bare name. " +
-			"Write a feature chain from a feature of the owner (`sibling.x`), or declare the feature where the expression is.",
+			"Write a feature chain from a feature of the owner (`sibling.x`), or declare the feature where the expression is. " +
+			"For a state or action definition nested in another definition, either write the state machine or action inline as a usage (`exhibit state m { ... }`), which is featured by its owner, " +
+			"or give the nested definition a port or feature of its own and bind it where the definition is used.",
 		Spec: "KerML 1.0 §8.3.4.8 (Must be an accessible feature)",
 	},
 	{
@@ -161,7 +163,9 @@ var constraintCodes = []Entry{
 		Code: "redefinition-direction-conformance", Tier: TierConstraint, Severity: "error",
 		Summary: "a redefining feature whose direction does not fit the redefined one",
 		Meaning: "A redefining feature keeps a direction compatible with the redefined feature's: `in` redefines `in` or `inout`, `out` redefines `out` or `inout`, an undirected feature redefines an undirected one. " +
-			"Match the direction.",
+			"Match the direction. " +
+			"A parameter of a step or call also redefines the parameter at its own position in the definition, whatever its clause names; when that is the conflict, the message names the positional parameter. " +
+			"Restate the parameters ahead of it in the definition's order (`out :>> y;`), reorder them, or give it the positional parameter's direction.",
 		Spec: "KerML 1.0 validateRedefinitionDirectionConformance",
 	},
 	{

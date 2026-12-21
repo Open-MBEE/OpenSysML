@@ -29,7 +29,7 @@ small number of shards in flight. It derives that number, each shard's
 way to run the whole gate on a development machine.
 
 ```bash
-# The merge-queue tier: every shard, race detector on all but the sweeps.
+# The merge-queue tier: sweeps and translate-structure run without -race.
 go run -C tools ./cmd/gate-runner
 
 # The pull-request tier (faster: no race detector).
@@ -81,8 +81,10 @@ It is tokenized the way Go does — quoted arguments stay whole, both `-p` and
 another flag's quoted value is never mistaken for a package limit.
 
 The runner covers the Go test shards — the units the Makefile and the CI Go
-matrix call shards. CI's standalone gates (the corpus, solver and differential
-jobs) are not shards and stay as their own jobs. The runner discovers shards
+matrix call shards. The runner does not invoke CI's standalone gates.
+It runs the whole-corpus `translate-structure` shard race-free in the local
+queue tier, matching the structure differential in GitHub's static gate.
+The runner discovers shards
 with `scripts/race-shard.sh --all`, the same list the Makefile and CI matrices
 are held to by `tests/hygiene/race_shards_test.go`. There is no second shard
 list in the runner. `tests/hygiene/gate_runner_test.go` enumerates every

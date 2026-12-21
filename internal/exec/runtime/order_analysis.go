@@ -207,6 +207,9 @@ func (ctx *Context) analyzeOrderGraph(graph *lower.ActionGraph, analysis *bodyOr
 		}
 	}
 	for _, binding := range append(append([]lower.PinBinding(nil), graph.Bindings...), graph.ValueBindings...) {
+		if binding.InitializerOnly {
+			continue
+		}
 		ctx.analyzeOrderExpression(otherEndTree(binding, graph.Exprs, graph.Ends), binding.Scope, analysis)
 		if binding.OtherChain != nil {
 			ctx.analyzeOrderExpression(treeOf(graph.Exprs, binding.OtherChain.BaseID), binding.Scope, analysis)

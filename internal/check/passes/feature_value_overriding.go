@@ -43,6 +43,12 @@ func featureValueOf(sym *symbols.Symbol) (featureValue, bool) {
 			return featureValue{}, false
 		}
 		return featureValue{span: valuePartSpan(d.ValueOperatorSpan, d.BindingExpr), isDefault: d.ValueIsDefault}, true
+	case *ast.Relationship:
+		// A satisfy's `by x` binds its subject parameter to x (SysML 8.2.2.21.2 SatisfactionFeatureValue).
+		if d.Kind != ast.RelSubject || d.Target == nil {
+			return featureValue{}, false
+		}
+		return featureValue{span: d.Target.Span()}, true
 	}
 	return featureValue{}, false
 }

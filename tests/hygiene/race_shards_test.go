@@ -24,6 +24,9 @@ const (
 	raceTranslate  = "../../internal/translate/export"
 	raceCLIDir     = "../../cmd/sysml"
 	raceGRPCDir    = "../../internal/frontend/grpc"
+
+	// The go-race-test node that runs the grpc shard's library sweep alone.
+	circleGRPCLibraryNode = "grpc-library"
 )
 
 var (
@@ -56,6 +59,7 @@ var (
 	makefileExplore    = regexp.MustCompile(`(?m)^RACE_RUNTIME_EXPLORATION := (.+)$`)
 	circleExplore      = regexp.MustCompile(`(?m)^\s*exploration='([^']+)'$`)
 	circleGRPCLibrary  = regexp.MustCompile(`(?m)^\s*grpclibrary='([^']+)'$`)
+	circleRobustness   = regexp.MustCompile(`(?m)^\s*robustness='([^']+)'$`)
 	workflowShards     = regexp.MustCompile(`go_shards=\[([^\]]+)\]`)
 	workflowQuoted     = regexp.MustCompile(`"([^"]+)"`)
 	workflowQuickGroup = regexp.MustCompile(`\s+`)
@@ -91,11 +95,14 @@ func TestCircleCIShardArraysMatchTheRaceShards(t *testing.T) {
 	raceNodes := shardArrayEntries(arrays[0][1])
 	coverage := strings.Fields(arrays[1][1])
 
-	// A race node runs one shard, or the shards of one quoted entry in turn; with the sweep
-	// job's shards they run every shard once, in whatever order.
+	// A race node runs one shard, or the shards of one quoted entry in turn; with the sweep job's
+	// shards they run every shard once, in whatever order. grpc-library is no shard but a node of this job.
 	sweepNodes := strings.Fields(firstSubmatch(t, circleSweepJob, config, ".circleci/config.yml go-race-sweep"))
 	race := slices.Clone(sweepNodes)
 	for _, node := range raceNodes {
+		if node == circleGRPCLibraryNode {
+			continue
+		}
 		race = append(race, strings.Fields(node)...)
 	}
 	slices.Sort(race)
@@ -153,14 +160,11 @@ func shardArrayEntries(body string) []string {
 	return entries
 }
 
-// TestPRWorkflowMatricesCoverTheRaceShards: the full tier runs every race shard but
-// tools (tests/wasm is the WebAssembly gate job there, the tools module rides with
-// rest), and the quick tier's groups together name each of those shards once (make
-// test-quick runs a group's shards in turn, with their selections, without -race).
-
 // isCorpusShard says whether a shard is a by-test-name part of another shard's package
 // (runtime-corpus, export-corpus, corpus-sweep-corpora, ...): the hyphenated names.
 func isCorpusShard(shard string) bool { return strings.Contains(shard, "-") }
+
+// TestPRWorkflowMatricesCoverTheRaceShards excludes shards run outside the Go matrix.
 func TestPRWorkflowMatricesCoverTheRaceShards(t *testing.T) {
 	shards := raceShards(t)
 	workflow := readRepoFile(t, ".github/workflows/pr.yml")
@@ -175,14 +179,15 @@ func TestPRWorkflowMatricesCoverTheRaceShards(t *testing.T) {
 		}
 		return out
 	}
-	// A full-tier job may run several shards in turn, as translate and translate-structure do.
 	var full []string
 	for _, group := range quoted(matrices[0][1]) {
 		full = append(full, workflowQuickGroup.Split(strings.TrimSpace(group), -1)...)
 	}
-	wantFull := slices.DeleteFunc(slices.Clone(shards), func(s string) bool { return s == "tools" })
+	wantFull := slices.DeleteFunc(slices.Clone(shards), func(s string) bool {
+		return s == "tools" || s == "translate-structure"
+	})
 	if !slices.Equal(full, wantFull) {
-		t.Errorf("full tier go_shards %v, want the race shards but tools %v", full, wantFull)
+		t.Errorf("full tier go_shards %v, want race shards not run outside the matrix %v", full, wantFull)
 	}
 
 	var quick []string
@@ -190,9 +195,20 @@ func TestPRWorkflowMatricesCoverTheRaceShards(t *testing.T) {
 		quick = append(quick, workflowQuickGroup.Split(strings.TrimSpace(group), -1)...)
 	}
 	slices.Sort(quick)
-	wantQuick := slices.Sorted(slices.Values(wantFull))
+	wantQuick := slices.Sorted(slices.Values(append(slices.Clone(wantFull), "translate-structure")))
 	if !slices.Equal(quick, wantQuick) {
-		t.Errorf("quick tier groups name %v, want each full-tier shard once %v", quick, wantQuick)
+		t.Errorf("quick tier groups name %v, want each matrix shard and translate-structure once %v", quick, wantQuick)
+	}
+}
+
+func TestPRWorkflowRunsTheStructureDifferentialBeforeMerge(t *testing.T) {
+	workflow, _ := loadPRWorkflow(t)
+	step := prWorkflowStep(t, workflow, "static-and-integrity", "Run the structure differential gate")
+	if step.If != "needs.changes.outputs.tier != 'quick'" {
+		t.Errorf("structure differential must run on queue and full tiers, got if: %s", step.If)
+	}
+	if !strings.Contains(step.Run, "go test -count=1 -v ./internal/translate/export -run 'TestSymbolStructureMatchesGraphStructure$'") {
+		t.Errorf("structure differential must run race-free in the static gate, got: %s", step.Run)
 	}
 }
 
@@ -296,11 +312,21 @@ func TestGraphPatternPartitionsTheModelTests(t *testing.T) {
 // are internal/translate/export split the same way by RACE_TRANSLATE_STRUCTURE.
 func TestStructurePatternPartitionsTheTranslateTests(t *testing.T) {
 	corpusPatternPartitions(t, "RACE_TRANSLATE_STRUCTURE", makefileStructure, circleStructure, "translatestructure=", raceTranslate, 20)
+	if !strings.Contains(readRepoFile(t, "Makefile"), "\nSHARD_SELECT_translate-structure = -run '$(RACE_TRANSLATE_STRUCTURE)'\n") {
+		t.Error("make translate-structure must run the structure differential without a skip filter")
+	}
 }
 
-// TestGRPCLibrarySweepRunsAsItsOwnProcess: CircleCI's grpc shard splits internal/frontend/grpc by -run and -skip
-// over one pattern, which must name one test of the package, or a renamed sweep would run beside the rest again.
-func TestGRPCLibrarySweepRunsAsItsOwnProcess(t *testing.T) {
+func TestQueueStructureShardRunsRaceFreeOverTheWholeCorpus(t *testing.T) {
+	makefile := readRepoFile(t, "Makefile")
+	if !strings.Contains(makefile, "translate-structure:*) $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_RACE= ") {
+		t.Error("make test-queue must run translate-structure without -race or a corpus subset")
+	}
+}
+
+// TestGRPCLibrarySweepRunsOnItsOwnNode: CircleCI splits internal/frontend/grpc by -run and -skip over one pattern, which must name
+// one test of the package (a renamed sweep would run beside the rest again), and runs the sweep as a node of its own, not after the rest.
+func TestGRPCLibrarySweepRunsOnItsOwnNode(t *testing.T) {
 	config := readRepoFile(t, ".circleci/config.yml")
 	pattern := firstSubmatch(t, circleGRPCLibrary, config, ".circleci/config.yml grpclibrary=")
 	name := strings.TrimSuffix(strings.TrimPrefix(pattern, "^"), "$")
@@ -310,6 +336,47 @@ func TestGRPCLibrarySweepRunsAsItsOwnProcess(t *testing.T) {
 	for _, want := range []string{`-skip "$grpclibrary" $pkgs`, `-run "$grpclibrary" ./internal/frontend/grpc`} {
 		if strings.Count(config, want) != 1 {
 			t.Errorf(".circleci/config.yml: expected one go test with %s", want)
+		}
+	}
+	nodes := shardArrayEntries(firstSubmatch(t, circleShardArrays, config, ".circleci/config.yml go-race-test shards="))
+	if !slices.Contains(nodes, "grpc") || !slices.Contains(nodes, circleGRPCLibraryNode) {
+		t.Errorf("go-race-test nodes %q: want grpc and %s as entries of their own", nodes, circleGRPCLibraryNode)
+	}
+	if slices.Contains(raceShards(t), circleGRPCLibraryNode) {
+		t.Errorf("scripts/race-shard.sh names %s, which is a CircleCI node of the grpc shard, not a shard", circleGRPCLibraryNode)
+	}
+	for _, want := range []string{
+		`grpc) GOGC=25 go test -json -race -pgo=off -timeout 55m -p 1 -parallel 2 -skip "$grpclibrary" $pkgs | stream ;;`,
+		circleGRPCLibraryNode + `) GOGC=25 go test -json -race -pgo=off -timeout 55m -parallel 2 -run "$grpclibrary" ./internal/frontend/grpc | stream ;;`,
+		circleGRPCLibraryNode + `) pkgs=./internal/frontend/grpc ;;`,
+	} {
+		if strings.Count(config, want) != 1 {
+			t.Errorf(".circleci/config.yml: expected one line %q", want)
+		}
+	}
+}
+
+// TestRuntimeRaceNodeBoundsItsMemory: CircleCI gives every go-race-test process a soft heap ceiling under its class's
+// 8 GB and runs the runtime shard as two processes, the robustness suite then the rest, split by the pattern coverage splits it by.
+func TestRuntimeRaceNodeBoundsItsMemory(t *testing.T) {
+	config := readRepoFile(t, ".circleci/config.yml")
+	robustness := firstSubmatch(t, regexp.MustCompile(`(?m)^COVERAGE_RUNTIME_ROBUSTNESS := (.+)$`), readRepoFile(t, "Makefile"), "Makefile COVERAGE_RUNTIME_ROBUSTNESS")
+	if circle := firstSubmatch(t, circleRobustness, config, ".circleci/config.yml robustness="); circle != robustness {
+		t.Errorf(".circleci/config.yml robustness pattern %q, Makefile COVERAGE_RUNTIME_ROBUSTNESS %q", circle, robustness)
+	}
+	_, job, found := strings.Cut(config, "\n  go-race-test:\n")
+	if job, _, _ = strings.Cut(job, "\n  go-race-sweep:\n"); !found {
+		t.Fatal(".circleci/config.yml: no go-race-test job")
+	}
+	for _, want := range []string{
+		"\n            GOMEMLIMIT: 6GiB\n",
+		"\n              runtime)\n" +
+			`                go test -json -race -pgo=off -timeout 30m -run "$robustness" $pkgs | stream` + "\n" +
+			`                go test -json -race -pgo=off -timeout 30m -skip "$corpus|$robustness" $pkgs | stream` + "\n" +
+			"                ;;\n",
+	} {
+		if strings.Count(job, want) != 1 {
+			t.Errorf(".circleci/config.yml go-race-test: expected once %q", want)
 		}
 	}
 }

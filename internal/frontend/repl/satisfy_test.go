@@ -107,3 +107,28 @@ func TestSatisfyChainedSubject(t *testing.T) {
 		"satisfy r3 by config.nope: no subject to satisfy the requirement: config.nope",
 	)
 }
+
+// TestSatisfyByDataValuesNamesNoObject checks that a satisfaction by an attribute's values
+// names no object, and that validating the attribute's holder decides it on what it holds.
+func TestSatisfyByDataValuesNamesNoObject(t *testing.T) {
+	s := loadSource(t, `package Tpm {
+	private import ScalarValues::*;
+	requirement def MassLimit { subject mass : Real; require constraint { mass <= 12.0 } }
+	requirement light : MassLimit;
+	part def Lidar { attribute massKg : Real default = 11.4; }
+	part lidar : Lidar;
+	part heavy : Lidar { :>> massKg = 20.0; }
+	satisfy light by lidar.massKg;
+	satisfy light by heavy.massKg;
+}`)
+	out := run(t, s, "%satisfy")
+	wants(t, out,
+		"✓ satisfy light by lidar.massKg holds\n",
+		"✗ satisfy light by heavy.massKg fails\n",
+		"Required condition evaluated to false: mass <= 12.0",
+	)
+	if strings.Contains(out, "does not denote one object") {
+		t.Errorf("a data-valued subject was refused:\n%s", out)
+	}
+	wants(t, run(t, s, "%validate Tpm::heavy"), "✗ satisfy light by heavy.massKg fails (on Tpm::heavy ID: ")
+}

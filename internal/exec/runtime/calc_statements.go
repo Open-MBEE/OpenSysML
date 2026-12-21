@@ -167,7 +167,7 @@ func (h *calcStmtHost) assignOuter(env *stmtEnv, name string, value Value, s low
 		if written, err := h.assignEnclosing(env, name, value, s); written || err != nil {
 			return err
 		}
-		if written, err := assignPerformerFeature(h.ctx, h.self, s.Scope, name, value); written || err != nil {
+		if written, err := assignPerformerFeature(h.ctx, h.self, s.Scope, name, s.Target, value); written || err != nil {
 			return err
 		}
 		return storeBodyValue(h.ctx, h, env, name, value, s)
@@ -310,11 +310,11 @@ func (h *calcStmtHost) assignForeign(ec *EvalContext, s lower.Assign, value Valu
 // then holds, so it answers to that parameter's declaration.
 // statementFootprint keeps no footprint: a calc's body writes its own parameters,
 // which the expression reading its result stands on where it is read.
-func (h *calcStmtHost) statementFootprint([]lower.Statement, int) lower.Footprint {
+func (h *calcStmtHost) statementFootprint(flowNode, []lower.Statement, int) lower.Footprint {
 	return lower.Footprint{}
 }
 
-func (h *calcStmtHost) statementOrder(stmts []lower.Statement) *lower.StatementOrder {
+func (h *calcStmtHost) statementOrder(_ flowNode, stmts []lower.Statement) *lower.StatementOrder {
 	if h.shape.IsCase() || h.shape.FlowBody || len(stmts) < 2 {
 		return nil
 	}
@@ -478,6 +478,11 @@ func (h *calcStmtHost) assignAround(name string, value Value) (bool, error) {
 	return false, nil
 }
 
+// forwardAround writes a forwarded output as assignAround does: a case asks no performer.
+func (h *calcStmtHost) forwardAround(name string, value Value) (bool, error) {
+	return h.assignAround(name, value)
+}
+
 // returnAround writes a returned output as assignAround does: a case has no caller to keep it for.
 func (h *calcStmtHost) returnAround(name string, value Value) (bool, error) {
 	if h.declaredOutput(name) || h.env.data.has(name) {
@@ -544,7 +549,7 @@ func (h *calcStmtHost) runFlow(block lower.Block) (stmtFlow, error) {
 // connectsPins reports whether graph states a binding or flow at a pin of node.
 func connectsPins(graph *lower.ActionGraph, node ast.Node) bool {
 	for _, binding := range graph.Bindings {
-		if graph.Provenance.Node(binding.NodeID) == node {
+		if !binding.InitializerOnly && graph.Provenance.Node(binding.NodeID) == node {
 			return true
 		}
 	}

@@ -1,0 +1,2736 @@
+{
+  "$defs": {
+    "accept": {
+      "additionalProperties": false,
+      "description": "The message a node waits for.",
+      "properties": {
+        "keeper": {
+          "description": "The accept keeps the signal for a state deferring it: it takes an occurrence no other accept of the state's behavior is ready for.",
+          "type": "boolean"
+        },
+        "paramName": {
+          "description": "The name the accepted payload is bound to.",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The feature the accept declares its payload as."
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the accept was declared in, in which the accepted type resolves."
+        },
+        "trigger": {
+          "$ref": "#/$defs/trigger",
+          "description": "What the node waits for."
+        },
+        "viaPort": {
+          "description": "The port the accepted occurrence must arrive at; absent when any route serves.",
+          "type": "string"
+        },
+        "viaSelf": {
+          "description": "The port path was written from `this`.",
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "artifact": {
+      "additionalProperties": false,
+      "description": "One lowered behavior in closed form.",
+      "properties": {
+        "elements": {
+          "description": "The model elements records name, in the order the walk first meets them.",
+          "items": {
+            "$ref": "#/$defs/element"
+          },
+          "type": "array"
+        },
+        "expressions": {
+          "description": "The expression tables. A flow or the machine names the table its own records index; the last table holds the expressions the lowered graph kept only as syntax (multiplicity bounds, connection ends, the event feature an accept subsets).",
+          "items": {
+            "items": {
+              "$ref": "#/$defs/expr"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "flows": {
+          "description": "Every action graph the artifact reaches: the root, the flow a node's own members state, a block's flow and a body typed by its own definition, which appears once.",
+          "items": {
+            "$ref": "#/$defs/flow"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "description": "`action`, which runs the flow `root` names, or `stateMachine`, which runs `machine`.",
+          "enum": [
+            "action",
+            "stateMachine"
+          ],
+          "type": "string"
+        },
+        "machine": {
+          "$ref": "#/$defs/machine",
+          "description": "The state machine a `stateMachine` artifact runs; absent for an action."
+        },
+        "root": {
+          "$ref": "#/$defs/flowRef",
+          "description": "The flow an action artifact runs; absent for a state machine."
+        },
+        "scopes": {
+          "description": "The namespaces names resolve in.",
+          "items": {
+            "$ref": "#/$defs/scope"
+          },
+          "type": "array"
+        },
+        "version": {
+          "const": 1,
+          "description": "The version of the form; a reader refuses any other."
+        }
+      },
+      "required": [
+        "version",
+        "kind",
+        "elements",
+        "scopes",
+        "expressions",
+        "flows"
+      ],
+      "type": "object"
+    },
+    "assignTarget": {
+      "additionalProperties": false,
+      "description": "A chain an assignment or a binding walks to the object it writes.",
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The expression the chain starts from."
+        },
+        "steps": {
+          "description": "The features walked from the base to the object written, in order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "text": {
+          "description": "The target as written (`a.b.c`).",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "behavior": {
+      "additionalProperties": false,
+      "description": "An entry, do, exit, effect or terminate behavior.",
+      "properties": {
+        "block": {
+          "$ref": "#/$defs/transitionID",
+          "description": "The transition whose body the behavior is one step of."
+        },
+        "body": {
+          "description": "The behavior's statements, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/statement"
+          },
+          "type": "array"
+        },
+        "features": {
+          "description": "The directed parameters the behavior declares.",
+          "items": {
+            "$ref": "#/$defs/feature"
+          },
+          "type": "array"
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/multiplicity",
+          "description": "The multiplicity declared on the behavior itself."
+        },
+        "name": {
+          "description": "The name the behavior was declared with; absent for an anonymous one.",
+          "type": "string"
+        },
+        "nodeMultiplicities": {
+          "description": "The declared multiplicities of those action nodes.",
+          "items": {
+            "$ref": "#/$defs/nodeCount"
+          },
+          "type": "array"
+        },
+        "nodes": {
+          "description": "The action nodes the blocks of `body` declare, by name, in declaration order; each performs as a subperformance of the behavior's.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "ordered": {
+          "description": "The statements of `body` run in the order written.",
+          "type": "boolean"
+        },
+        "owner": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state whose attributes the behavior reads and writes: the state it belongs to, or the source of the transition it is an effect of."
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the behavior was declared in."
+        },
+        "stepped": {
+          "description": "The behavior is one step of a transition's body, which a `terminate` in any step ends as a whole.",
+          "type": "boolean"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "binding": {
+      "additionalProperties": false,
+      "description": "A binding connector between two feature paths.",
+      "properties": {
+        "ends": {
+          "description": "The two ends.",
+          "items": {
+            "$ref": "#/$defs/bindingEnd"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/multiplicity",
+          "description": "The connector's own multiplicity as written."
+        },
+        "origin": {
+          "$ref": "#/$defs/origin",
+          "description": "What a message names the connector by."
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the connector was written in."
+        }
+      },
+      "required": [
+        "ends",
+        "origin"
+      ],
+      "type": "object"
+    },
+    "bindingEnd": {
+      "additionalProperties": false,
+      "description": "One end of a binding.",
+      "properties": {
+        "default": {
+          "description": "The expression of a `default =` value.",
+          "type": "boolean"
+        },
+        "expr": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The end as an expression."
+        },
+        "index": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The selector of one element of the feature `path` reaches (`xs#(2)`); absent for the whole feature."
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/multiplicity",
+          "description": "The multiplicity written at the end."
+        },
+        "path": {
+          "description": "The feature path the end names.",
+          "type": "string"
+        },
+        "via": {
+          "description": "The features leading from the binding's holder to the connector object the end is read on; absent for the holder itself.",
+          "items": {
+            "$ref": "#/$defs/hop"
+          },
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "block": {
+      "additionalProperties": false,
+      "description": "The statements of a branch, a loop body or an inline body.",
+      "properties": {
+        "flow": {
+          "$ref": "#/$defs/flowRef",
+          "description": "The block's own token flow, present where a member of the block is an action node rather than a statement."
+        },
+        "order": {
+          "$ref": "#/$defs/statementOrder",
+          "description": "The statement order of a calculation or constraint block."
+        },
+        "own": {
+          "description": "The flow a case body states of its own, which runs in the body's frame rather than a block's.",
+          "type": "boolean"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The block's own scope, which its declarations and a loop's condition resolve in."
+        },
+        "stated": {
+          "description": "`flow` is the token flow the body's successions, control nodes or accepts state; otherwise it runs the body's steps in declaration order.",
+          "type": "boolean"
+        },
+        "statements": {
+          "description": "The block's statements, in declaration order; empty for a block with a flow.",
+          "items": {
+            "$ref": "#/$defs/statement"
+          },
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "bound": {
+      "additionalProperties": false,
+      "description": "One bound of a multiplicity.",
+      "properties": {
+        "infinite": {
+          "description": "The bound is `*`: no limit.",
+          "type": "boolean"
+        },
+        "known": {
+          "description": "The bound is a count lowering could tell; otherwise only a run can.",
+          "type": "boolean"
+        },
+        "value": {
+          "description": "The count, when the bound is known and not infinite.",
+          "type": "integer"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "call": {
+      "additionalProperties": false,
+      "description": "The action a node or a perform statement names, in the form it was written.",
+      "properties": {
+        "chain": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The `part.callee` form, whose operand denotes the performer."
+        },
+        "invoke": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The `Callee(...)` form with its arguments."
+        },
+        "referenced": {
+          "description": "The target is named by reference subsetting, not by typing.",
+          "type": "boolean"
+        },
+        "target": {
+          "description": "The action's name as written; for a chain, its last member.",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "connection": {
+      "additionalProperties": false,
+      "description": "A connector declared in a behavior's body.",
+      "properties": {
+        "ends": {
+          "description": "The connection's ends.",
+          "items": {
+            "$ref": "#/$defs/connectionEnd"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "The connector's name, by which routing asks its owner what connectors it holds; absent when anonymous.",
+          "type": "string"
+        },
+        "owner": {
+          "description": "What declares it, whose selection governs a variant's connection: the behavior's own body, or the object performing the behavior.",
+          "enum": [
+            "behavior",
+            "object"
+          ],
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the end paths resolve in."
+        },
+        "variant": {
+          "description": "The name of the variant declaring it.",
+          "type": "string"
+        },
+        "variation": {
+          "description": "The variation point the connection is a variant of.",
+          "type": "string"
+        },
+        "variationElement": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The declaration of that variation point, which a selection is matched against."
+        }
+      },
+      "required": [
+        "owner"
+      ],
+      "type": "object"
+    },
+    "connectionEnd": {
+      "additionalProperties": false,
+      "description": "One end of a connection.",
+      "properties": {
+        "index": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The selector of an indexed end."
+        },
+        "path": {
+          "description": "The port path.",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The end as an expression."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "connector": {
+      "additionalProperties": false,
+      "description": "The ends an object of a connector usage attaches: those of its `connect` clause or its body, of a binding, or of a flow's `from` and `to`; those of the usage it redefines when it declares none.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The connector usage the record is of."
+        },
+        "ends": {
+          "description": "The ends, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/end"
+          },
+          "type": "array"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the ends read the features they name in: that of the usage declaring them."
+        }
+      },
+      "required": [
+        "element",
+        "ends"
+      ],
+      "type": "object"
+    },
+    "edge": {
+      "additionalProperties": false,
+      "description": "One succession out of a node.",
+      "properties": {
+        "carries": {
+          "description": "The succession of a succession flow, which delivers a value as well as ordering its ends.",
+          "type": "boolean"
+        },
+        "declaredIn": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope of the general's body an inherited succession was written in."
+        },
+        "declaredOrder": {
+          "description": "A succession a block's declaration order synthesizes rather than one the model states.",
+          "type": "boolean"
+        },
+        "else": {
+          "description": "The `else` branch of a decision, taken when no guarded branch of the same decision is.",
+          "type": "boolean"
+        },
+        "flow": {
+          "description": "The 1-based position, among the `flows` of the node the succession leaves, of the succession flow it carries; absent for a succession that carries none.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gate": {
+          "$ref": "#/$defs/edgeRef",
+          "description": "That succession, when it is in this flow."
+        },
+        "gated": {
+          "description": "Whether a succession leads to the succession flow this is the succession of, whose guard and name it takes.",
+          "type": "boolean"
+        },
+        "guard": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The succession's guard; absent for an unguarded one."
+        },
+        "implicit": {
+          "description": "A succession no declaration states.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The succession's own name.",
+          "type": "string"
+        },
+        "probability": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The weight a `@Probability` annotation states for the succession."
+        },
+        "sourceMultiplicity": {
+          "$ref": "#/$defs/multiplicity",
+          "description": "The multiplicity written at the succession's source end."
+        },
+        "target": {
+          "$ref": "#/$defs/nodeID",
+          "description": "The node the succession leads to."
+        },
+        "targetMultiplicity": {
+          "$ref": "#/$defs/multiplicity",
+          "description": "The multiplicity written at the succession's target end."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "edgeRef": {
+      "additionalProperties": false,
+      "description": "A succession: the node it leaves and its position among that node's.",
+      "properties": {
+        "edge": {
+          "description": "The succession's 1-based position in that node's `edges`.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "node": {
+          "$ref": "#/$defs/nodeID",
+          "description": "The node the succession leaves."
+        }
+      },
+      "required": [
+        "node",
+        "edge"
+      ],
+      "type": "object"
+    },
+    "element": {
+      "additionalProperties": false,
+      "description": "A model element a record names: what name resolution answered when the graph was lowered.",
+      "properties": {
+        "keyword": {
+          "description": "The keyword the element was declared with.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The kind of declaration the element is, as the symbol table names it.",
+          "type": "string"
+        },
+        "name": {
+          "description": "The element's declared name; absent for an unnamed element.",
+          "type": "string"
+        },
+        "qualifiedName": {
+          "description": "The element's qualified name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "elementRef": {
+      "description": "The 1-based position of a record of `elements`; 0 names none.",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "end": {
+      "additionalProperties": false,
+      "description": "One end of a connector.",
+      "properties": {
+        "attachment": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The expression reading the feature the end attaches to; absent for an end that names none."
+        },
+        "declared": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The end's own declaration, when it has one."
+        },
+        "feature": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The end feature the name comes from, when the model declares it."
+        },
+        "index": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The expression an indexed end selects one element of the attachment with."
+        },
+        "name": {
+          "description": "The effective name of the end feature the position occupies: the end's own, else that of the end it redefines, else `source` or `target` for a binary connector.",
+          "type": "string"
+        },
+        "named": {
+          "description": "The end has a name, which may be the empty name; an end of none is a participant of the link.",
+          "type": "boolean"
+        },
+        "selection": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The whole indexed read an indexed end holds the value of."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "entryID": {
+      "description": "The 1-based position of a record of the machine's `entryTransitions`; 0 names none.",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "entryTransition": {
+      "additionalProperties": false,
+      "description": "An entry a state, a region or the machine takes when it is entered.",
+      "properties": {
+        "effect": {
+          "description": "The entry's effect behaviors, in order.",
+          "items": {
+            "$ref": "#/$defs/behavior"
+          },
+          "type": "array"
+        },
+        "guard": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The entry's guard; absent for an unconditional one."
+        },
+        "origin": {
+          "$ref": "#/$defs/origin",
+          "description": "What a message names the entry by."
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the guard resolves in."
+        },
+        "sourceText": {
+          "description": "The source the entry names as written (`boot`).",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state the entry enters."
+        },
+        "via": {
+          "$ref": "#/$defs/pseudoID",
+          "description": "The fork the entry enters through."
+        }
+      },
+      "required": [
+        "origin"
+      ],
+      "type": "object"
+    },
+    "expr": {
+      "additionalProperties": false,
+      "description": "One lowered expression. `args` and `result` index the table the expression is in.",
+      "properties": {
+        "applied": {
+          "description": "An `invoke` written `operand.f(args)`: `args` begin with the chain applied and then the operand its last member is read from.",
+          "type": "boolean"
+        },
+        "args": {
+          "description": "An operator's operands, a sequence's elements, an index's operand then index, a chain's first operand, a collect's or select's operand then body, a call's or construction's arguments.",
+          "items": {
+            "$ref": "#/$defs/exprID"
+          },
+          "type": "array"
+        },
+        "bool": {
+          "description": "The value of a `bool` literal.",
+          "type": "boolean"
+        },
+        "bracket": {
+          "description": "An `index` written `operand [unit]`, the quantity form.",
+          "type": "boolean"
+        },
+        "chain": {
+          "description": "The members a `chain` reads after its operand, in order.",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "type": "array"
+        },
+        "global": {
+          "description": "A `ref` whose name began with `$::`.",
+          "type": "boolean"
+        },
+        "kind": {
+          "description": "What the expression is; `none` holds the place of an expression lowering left unlowered.",
+          "enum": [
+            "none",
+            "int",
+            "real",
+            "bool",
+            "string",
+            "infinity",
+            "null",
+            "ref",
+            "chain",
+            "op",
+            "sequence",
+            "index",
+            "collect",
+            "select",
+            "invoke",
+            "construct",
+            "body",
+            "metadata"
+          ],
+          "type": "string"
+        },
+        "locals": {
+          "description": "How many members a `body` declares besides its parameters and result.",
+          "type": "integer"
+        },
+        "named": {
+          "description": "The labels of the arguments written `name = value`, which are the last of `args`.",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "type": "array"
+        },
+        "op": {
+          "description": "The operator an `op` expression applies.",
+          "type": "string"
+        },
+        "params": {
+          "description": "The parameters a `body` declares, in order.",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "type": "array"
+        },
+        "path": {
+          "description": "The segments of a `ref` or `invoke` written as a qualified name; absent for a simple name.",
+          "items": {
+            "$ref": "#/$defs/name"
+          },
+          "type": "array"
+        },
+        "receiver": {
+          "description": "An `invoke` written `operand->F(args)`: its first argument is the operand.",
+          "type": "boolean"
+        },
+        "ref": {
+          "$ref": "#/$defs/name",
+          "description": "What a `ref` names, the type an `op` classifies or casts by, and the name an `invoke`, `construct` or `metadata` is written with."
+        },
+        "result": {
+          "$ref": "#/$defs/exprID",
+          "description": "What a `body` answers, lowered in the scope of its parameters."
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the names the expression spells resolve in."
+        },
+        "text": {
+          "description": "A numeric literal as written, or a string literal's decoded text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "exprID": {
+      "description": "The 1-based position of an expression in the table the record is in; 0 names none.",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "exprRef": {
+      "additionalProperties": false,
+      "description": "One expression: its table, then its position in that table.",
+      "properties": {
+        "id": {
+          "description": "The 1-based position of the expression in that table.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "table": {
+          "description": "The 1-based position of the table in `expressions`.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "table",
+        "id"
+      ],
+      "type": "object"
+    },
+    "feature": {
+      "additionalProperties": false,
+      "description": "A parameter or attribute a flow, a node, a state, the machine or a behavior declares.",
+      "properties": {
+        "binding": {
+          "description": "Whether the value was written as a binding (`=`) rather than an initial value (`:=`) or a default.",
+          "type": "boolean"
+        },
+        "declaredIn": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope an inherited attribute of a machine was written in."
+        },
+        "direction": {
+          "description": "The parameter direction written; absent for a plain attribute.",
+          "enum": [
+            "in",
+            "out",
+            "inout"
+          ],
+          "type": "string"
+        },
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element the feature declares."
+        },
+        "isResult": {
+          "description": "A `return` parameter: what the behavior yields.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The feature's name; for a shadowed inherited feature, its owner-qualified key.",
+          "type": "string"
+        },
+        "optional": {
+          "description": "An effective multiplicity with lower bound 0: the feature may hold no value.",
+          "type": "boolean"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the declaration was written in, in which its value resolves; absent where the owner's own scope resolves it."
+        },
+        "shadowed": {
+          "description": "An inherited feature a same-named nearer feature hides without redefining it; both are held.",
+          "type": "boolean"
+        },
+        "type": {
+          "description": "The declared type as written; absent without one.",
+          "type": "string"
+        },
+        "value": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The feature's value or default."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "flow": {
+      "additionalProperties": false,
+      "description": "One action graph: a root action, a nested flow, a block's flow or a deferred body.",
+      "properties": {
+        "attributes": {
+          "description": "The attributes the action declares, in order.",
+          "items": {
+            "$ref": "#/$defs/feature"
+          },
+          "type": "array"
+        },
+        "bindings": {
+          "description": "The bindings with an end at a node's pin (`bind add.a = x;`).",
+          "items": {
+            "$ref": "#/$defs/pinBinding"
+          },
+          "type": "array"
+        },
+        "concurrent": {
+          "description": "The composite subactions no succession leads to, other than `initial`, in declaration order: each starts with the flow, unordered against the others.",
+          "items": {
+            "$ref": "#/$defs/nodeID"
+          },
+          "type": "array"
+        },
+        "connections": {
+          "description": "The connectors declared in the action body, by which a `send ... via <port>` finds the ports it reaches.",
+          "items": {
+            "$ref": "#/$defs/connection"
+          },
+          "type": "array"
+        },
+        "enclosing": {
+          "$ref": "#/$defs/flowRef",
+          "description": "The flow a nested flow runs under; absent for an outermost flow."
+        },
+        "enclosingNode": {
+          "description": "The node of `enclosing` the nested flow runs under.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expressions": {
+          "description": "The 1-based position in `expressions` of the table the flow's own records index.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "finals": {
+          "description": "The flow's final nodes.",
+          "items": {
+            "$ref": "#/$defs/nodeID"
+          },
+          "type": "array"
+        },
+        "generals": {
+          "description": "The scopes of the bodies of the actions the action specializes, nearest first.",
+          "items": {
+            "$ref": "#/$defs/scopeRef"
+          },
+          "type": "array"
+        },
+        "inherited": {
+          "description": "The actions the action specializes, nearest general first.",
+          "items": {
+            "$ref": "#/$defs/inherited"
+          },
+          "type": "array"
+        },
+        "initial": {
+          "$ref": "#/$defs/nodeID",
+          "description": "The node the flow's ordered part starts at: the one a `first` names, else its one node no succession leads to."
+        },
+        "invalid": {
+          "description": "The error a stated body's flow failed to lower with, which a run reports when it initializes.",
+          "type": "string"
+        },
+        "nodes": {
+          "description": "The flow's nodes, in graph order.",
+          "items": {
+            "$ref": "#/$defs/node"
+          },
+          "type": "array"
+        },
+        "ownBindings": {
+          "description": "The bindings between two features of the action itself (`bind a = b;`).",
+          "items": {
+            "$ref": "#/$defs/ownBinding"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "description": "The directed parameters the action declares itself, in order: the pins on its own frame.",
+          "items": {
+            "$ref": "#/$defs/feature"
+          },
+          "type": "array"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the action's body was declared in."
+        },
+        "unstatedCaseFlow": {
+          "description": "An unordered case body lifted into an action graph.",
+          "type": "boolean"
+        },
+        "valueBindings": {
+          "description": "The bindings a node's pins state by their values naming a feature (`in b = bread;`), one per pin, in node then declaration order.",
+          "items": {
+            "$ref": "#/$defs/pinBinding"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "nodes"
+      ],
+      "type": "object"
+    },
+    "flowRef": {
+      "description": "The 1-based position of a record of `flows`; 0 names none.",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "forkPlan": {
+      "additionalProperties": false,
+      "description": "The branch a fork takes into each region, in region order.",
+      "properties": {
+        "branches": {
+          "description": "One branch per region.",
+          "items": {
+            "$ref": "#/$defs/planBranch"
+          },
+          "type": "array"
+        },
+        "owner": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state whose regions the fork enters."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "hop": {
+      "additionalProperties": false,
+      "description": "One feature a binding end reaches through.",
+      "properties": {
+        "anonymous": {
+          "description": "An unnamed feature, reached by position.",
+          "type": "boolean"
+        },
+        "feature": {
+          "description": "The feature's name.",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "inherited": {
+      "additionalProperties": false,
+      "description": "A declaration a flow's or a machine's content came from besides its own.",
+      "properties": {
+        "body": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope of the declaration's body."
+        },
+        "name": {
+          "description": "The declaration's name.",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "joinPlan": {
+      "additionalProperties": false,
+      "description": "The region each segment into a join arrives from, in transition order.",
+      "properties": {
+        "branches": {
+          "description": "One branch per segment.",
+          "items": {
+            "$ref": "#/$defs/planBranch"
+          },
+          "type": "array"
+        },
+        "owner": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state whose regions the join leaves."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "machine": {
+      "additionalProperties": false,
+      "description": "One state machine graph.",
+      "properties": {
+        "attributes": {
+          "description": "The attributes the machine declares, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/feature"
+          },
+          "type": "array"
+        },
+        "bodyEntries": {
+          "description": "The transitions out of the entry action of the machine's own body.",
+          "items": {
+            "$ref": "#/$defs/entryID"
+          },
+          "type": "array"
+        },
+        "compositeOrder": {
+          "description": "The states owning regions, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/stateID"
+          },
+          "type": "array"
+        },
+        "connections": {
+          "description": "The connectors declared in the machine's body.",
+          "items": {
+            "$ref": "#/$defs/connection"
+          },
+          "type": "array"
+        },
+        "entryTransitions": {
+          "description": "The entries the machine, its states and its regions take when entered.",
+          "items": {
+            "$ref": "#/$defs/entryTransition"
+          },
+          "type": "array"
+        },
+        "expressions": {
+          "description": "The 1-based position in `expressions` of the table the machine's own records index.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "inherited": {
+          "description": "The declarations content was materialized from, each once, in the order first reached.",
+          "items": {
+            "$ref": "#/$defs/inherited"
+          },
+          "type": "array"
+        },
+        "initial": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state a machine without top-level regions starts in."
+        },
+        "parallel": {
+          "description": "The machine's own substates run in parallel.",
+          "type": "boolean"
+        },
+        "pseudoOrder": {
+          "description": "The pseudostates, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/pseudoID"
+          },
+          "type": "array"
+        },
+        "pseudostates": {
+          "description": "The machine's forks and joins.",
+          "items": {
+            "$ref": "#/$defs/pseudostate"
+          },
+          "type": "array"
+        },
+        "regions": {
+          "description": "The machine's regions.",
+          "items": {
+            "$ref": "#/$defs/region"
+          },
+          "type": "array"
+        },
+        "runToCompletion": {
+          "$ref": "#/$defs/runToCompletion",
+          "description": "The machine's effective run-to-completion setting; absent for the default."
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the machine's own body was declared in."
+        },
+        "state": {
+          "$ref": "#/$defs/stateID",
+          "description": "The root state that carries the machine's own entry, do and exit behaviors; absent for a machine with none."
+        },
+        "stateOrder": {
+          "description": "The declared states, nested ones included, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/stateID"
+          },
+          "type": "array"
+        },
+        "states": {
+          "description": "The machine's states.",
+          "items": {
+            "$ref": "#/$defs/state"
+          },
+          "type": "array"
+        },
+        "terminates": {
+          "description": "The machine's terminate actions, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/terminate"
+          },
+          "type": "array"
+        },
+        "topRegions": {
+          "description": "The machine's own orthogonal regions, in the order they are entered and exited.",
+          "items": {
+            "$ref": "#/$defs/regionID"
+          },
+          "type": "array"
+        },
+        "transitions": {
+          "description": "The machine's transitions: those leaving each state, in state order, then each pseudostate's.",
+          "items": {
+            "$ref": "#/$defs/transition"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "states",
+        "regions",
+        "pseudostates",
+        "terminates",
+        "transitions",
+        "entryTransitions"
+      ],
+      "type": "object"
+    },
+    "member": {
+      "additionalProperties": false,
+      "description": "The member an element has under a name.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The member; absent where the element has none under the name though a general does."
+        },
+        "name": {
+          "description": "The name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "model": {
+      "additionalProperties": false,
+      "description": "The behaviors of one model in closed form, over tables they share, with the shape of every element those tables name. It is the document `<model>.ir.json` holds; the schema's root is one behavior alone, the form a graph's id digests.",
+      "properties": {
+        "behaviors": {
+          "description": "The model's actions and state machines, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/unit"
+          },
+          "type": "array"
+        },
+        "connectors": {
+          "description": "The ends each connector usage the tables name attaches, in element order; an element that is no connector usage has no record.",
+          "items": {
+            "$ref": "#/$defs/connector"
+          },
+          "type": "array"
+        },
+        "elements": {
+          "description": "The model elements records name, in the order the walk first meets them.",
+          "items": {
+            "$ref": "#/$defs/element"
+          },
+          "type": "array"
+        },
+        "expressions": {
+          "description": "The expression tables, as an artifact's: a flow or a machine names the table its own records index, and the last table holds the expressions kept only as syntax, a shape's values among them.",
+          "items": {
+            "items": {
+              "$ref": "#/$defs/expr"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "flows": {
+          "description": "Every action graph the model's behaviors reach.",
+          "items": {
+            "$ref": "#/$defs/flow"
+          },
+          "type": "array"
+        },
+        "relations": {
+          "description": "How each type and feature the tables name stands to the others, in element order.",
+          "items": {
+            "$ref": "#/$defs/relations"
+          },
+          "type": "array"
+        },
+        "scopes": {
+          "description": "The namespaces names resolve in.",
+          "items": {
+            "$ref": "#/$defs/scope"
+          },
+          "type": "array"
+        },
+        "shapes": {
+          "description": "The shape of each element that holds features, in element order: every element a record names, and every element a shape names in turn.",
+          "items": {
+            "$ref": "#/$defs/shape"
+          },
+          "type": "array"
+        },
+        "traits": {
+          "description": "What each type and feature the tables name is declared or classified as, in element order; an element with nothing to state has no record.",
+          "items": {
+            "$ref": "#/$defs/traits"
+          },
+          "type": "array"
+        },
+        "version": {
+          "const": 1,
+          "description": "The version of the form; a reader refuses any other."
+        }
+      },
+      "required": [
+        "version",
+        "elements",
+        "scopes",
+        "expressions",
+        "flows",
+        "shapes",
+        "relations",
+        "traits",
+        "connectors",
+        "behaviors"
+      ],
+      "type": "object"
+    },
+    "multiplicity": {
+      "additionalProperties": false,
+      "description": "A declared multiplicity, its bounds as expressions.",
+      "properties": {
+        "lower": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The lower bound as written."
+        },
+        "range": {
+          "description": "Whether it was written as a range (`[a..b]`).",
+          "type": "boolean"
+        },
+        "upper": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The upper bound as written."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "name": {
+      "additionalProperties": false,
+      "description": "A name as written, with the element lowering resolved it to.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element the name resolved to; absent where only a run can tell."
+        },
+        "name": {
+          "description": "The name as written.",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "node": {
+      "additionalProperties": false,
+      "description": "One node of a flow.",
+      "properties": {
+        "accept": {
+          "$ref": "#/$defs/accept",
+          "description": "The message the node waits for."
+        },
+        "blockNodes": {
+          "description": "The action nodes the blocks of `body` declare, in declaration order: subperformances reached by name from it.",
+          "items": {
+            "$ref": "#/$defs/nodeRef"
+          },
+          "type": "array"
+        },
+        "body": {
+          "description": "The statements the node executes, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/statement"
+          },
+          "type": "array"
+        },
+        "call": {
+          "$ref": "#/$defs/call",
+          "description": "The action the node performs."
+        },
+        "caseNode": {
+          "description": "A nested analysis or verification case.",
+          "type": "boolean"
+        },
+        "declaredIn": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope of the general's body an inherited node was written in."
+        },
+        "edges": {
+          "description": "The successions out of the node, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/edge"
+          },
+          "type": "array"
+        },
+        "expression": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The inline expression an action node evaluates."
+        },
+        "features": {
+          "description": "The parameters and attributes the node declares itself, in declaration order; each performance of the node holds its own values.",
+          "items": {
+            "$ref": "#/$defs/feature"
+          },
+          "type": "array"
+        },
+        "flows": {
+          "description": "The object flows out of the node.",
+          "items": {
+            "$ref": "#/$defs/objectFlow"
+          },
+          "type": "array"
+        },
+        "form": {
+          "description": "How the node was written, finer than `kind`; absent for a form no consumer tells apart.",
+          "enum": [
+            "initial",
+            "final",
+            "fork",
+            "join",
+            "merge",
+            "decision",
+            "action",
+            "usage",
+            "loop",
+            "if",
+            "assign",
+            "send",
+            "terminate"
+          ],
+          "type": "string"
+        },
+        "kind": {
+          "description": "What the node does when a token reaches it.",
+          "enum": [
+            "none",
+            "initial",
+            "final",
+            "fork",
+            "join",
+            "merge",
+            "decision",
+            "action",
+            "perform",
+            "accept",
+            "send",
+            "assign",
+            "terminate",
+            "if",
+            "loop",
+            "block",
+            "statement"
+          ],
+          "type": "string"
+        },
+        "mergedType": {
+          "$ref": "#/$defs/performedType",
+          "description": "The typing whose body was merged into the node's subflow, so that a run does not perform the typing a second time."
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/multiplicity",
+          "description": "The multiplicity the node's declaration states."
+        },
+        "order": {
+          "$ref": "#/$defs/statementOrder",
+          "description": "The order metadata of a body lowered as part of a calculation block's own flow."
+        },
+        "origin": {
+          "$ref": "#/$defs/origin",
+          "description": "What a message or a trace names the node by."
+        },
+        "performs": {
+          "$ref": "#/$defs/performedType",
+          "description": "The inherited action a redefining node performs when it has no invocation of its own."
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The namespace the node owns, which its features resolve in."
+        },
+        "statementRun": {
+          "description": "A node of a block's own flow that stands for a run of statements rather than for an action node.",
+          "type": "boolean"
+        },
+        "subflow": {
+          "$ref": "#/$defs/subflow",
+          "description": "The flow the node's own members state; the node completes only when that flow does."
+        }
+      },
+      "required": [
+        "kind",
+        "origin"
+      ],
+      "type": "object"
+    },
+    "nodeCount": {
+      "additionalProperties": false,
+      "description": "The declared multiplicity of one action node of a behavior's body.",
+      "properties": {
+        "multiplicity": {
+          "$ref": "#/$defs/multiplicity",
+          "description": "The multiplicity."
+        },
+        "node": {
+          "description": "The node's 1-based position in the behavior's `nodes`.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "node",
+        "multiplicity"
+      ],
+      "type": "object"
+    },
+    "nodeID": {
+      "description": "The 1-based position of a node in `nodes` of the flow the record is in; 0 names none.",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "nodeRef": {
+      "additionalProperties": false,
+      "description": "A node of a flow of the artifact.",
+      "properties": {
+        "flow": {
+          "$ref": "#/$defs/flowRef",
+          "description": "The flow the node is in."
+        },
+        "node": {
+          "$ref": "#/$defs/nodeID",
+          "description": "The node's 1-based position in that flow's `nodes`."
+        }
+      },
+      "required": [
+        "flow",
+        "node"
+      ],
+      "type": "object"
+    },
+    "objectFlow": {
+      "additionalProperties": false,
+      "description": "One object flow out of a node.",
+      "properties": {
+        "declaredIn": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope of the general's body an inherited flow was written in."
+        },
+        "gate": {
+          "$ref": "#/$defs/edgeRef",
+          "description": "That succession, when it is in this flow."
+        },
+        "gated": {
+          "description": "Whether a succession leads to this succession flow (`first a if g then f;`): the flow moves its value only when that succession is taken.",
+          "type": "boolean"
+        },
+        "implicit": {
+          "description": "A flow no declaration states.",
+          "type": "boolean"
+        },
+        "kind": {
+          "description": "How the flow carries its values: as they are produced, or once with the succession it orders.",
+          "enum": [
+            "streaming",
+            "succession"
+          ],
+          "type": "string"
+        },
+        "name": {
+          "description": "The flow's own name; absent for the anonymous form and for a flow written as an edge.",
+          "type": "string"
+        },
+        "sourcePin": {
+          "description": "The pin of the node the flow leaves.",
+          "type": "string"
+        },
+        "target": {
+          "$ref": "#/$defs/nodeID",
+          "description": "The node the flow arrives at."
+        },
+        "targetPin": {
+          "description": "The pin of the target the flow arrives at.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "origin": {
+      "additionalProperties": false,
+      "description": "What a message or a trace names a record by.",
+      "properties": {
+        "element": {
+          "description": "The declaration's element id when the model states one.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "The word a message names the declaration by when it is unnamed (`if action`, `state`, `pseudostate`).",
+          "type": "string"
+        },
+        "name": {
+          "description": "The declaration's name as messages use it; absent when it has none.",
+          "type": "string"
+        },
+        "path": {
+          "description": "A name unique within the graph: the declaration's qualified name, else its owner's with its position among the owner's unnamed members of its kind (`A#if[2]`).",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "ownBinding": {
+      "additionalProperties": false,
+      "description": "A binding between two features of the action itself.",
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/binding",
+          "description": "The binding connector."
+        },
+        "ends": {
+          "description": "The two features, by name.",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "in": {
+          "description": "The scope each end's name resolves in.",
+          "items": {
+            "$ref": "#/$defs/scopeRef"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "ends",
+        "in",
+        "binding"
+      ],
+      "type": "object"
+    },
+    "performedType": {
+      "additionalProperties": false,
+      "description": "An action invocation inherited through action-node redefinition.",
+      "properties": {
+        "referrer": {
+          "description": "The redefined node's name when it performs by reference subsetting rather than by typing.",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the target resolves in."
+        },
+        "target": {
+          "description": "The action performed, as written.",
+          "type": "string"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "pinBinding": {
+      "additionalProperties": false,
+      "description": "A binding with an end at a node's pin.",
+      "properties": {
+        "fromValue": {
+          "description": "The binding a pin's own value states (`inout n = ticks;`).",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The binding's own name.",
+          "type": "string"
+        },
+        "node": {
+          "$ref": "#/$defs/nodeID",
+          "description": "The node whose pin the binding ends at."
+        },
+        "other": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The other end as an expression."
+        },
+        "otherChain": {
+          "$ref": "#/$defs/assignTarget",
+          "description": "The chain the other end walks to the object whose feature it names (`holder.inner.mark`)."
+        },
+        "otherFeature": {
+          "description": "The feature the other end names.",
+          "type": "string"
+        },
+        "otherFeatureElement": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The feature a qualified other end names."
+        },
+        "otherNode": {
+          "$ref": "#/$defs/nodeID",
+          "description": "The node the other end names."
+        },
+        "otherOwner": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element the other end's qualifier names (`Bench` in `Bench::level`)."
+        },
+        "otherParameter": {
+          "description": "The parameter of the action itself the other end names.",
+          "type": "string"
+        },
+        "otherPath": {
+          "description": "The nodes walked from `otherNode` to the one that owns the other pin, by name.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "otherPin": {
+          "description": "The other end's pin.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The nodes walked from `node` to the one that owns the pin, by name.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "pin": {
+          "description": "The pin.",
+          "type": "string"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the binding was written in."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "planBranch": {
+      "additionalProperties": false,
+      "description": "A region paired with the transition that enters or leaves it.",
+      "properties": {
+        "region": {
+          "$ref": "#/$defs/regionID",
+          "description": "The region."
+        },
+        "transition": {
+          "$ref": "#/$defs/transitionID",
+          "description": "The transition."
+        }
+      },
+      "required": [
+        "region",
+        "transition"
+      ],
+      "type": "object"
+    },
+    "pseudoID": {
+      "description": "The 1-based position of a record of the machine's `pseudostates`; 0 names none.",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "pseudostate": {
+      "additionalProperties": false,
+      "description": "One fork or join of a machine.",
+      "properties": {
+        "fork": {
+          "$ref": "#/$defs/forkPlan",
+          "description": "A fork's branches."
+        },
+        "join": {
+          "$ref": "#/$defs/joinPlan",
+          "description": "A join's branches."
+        },
+        "origin": {
+          "$ref": "#/$defs/origin",
+          "description": "What a message or a trace names the pseudostate by."
+        },
+        "owner": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state whose body declares it."
+        },
+        "region": {
+          "$ref": "#/$defs/regionID",
+          "description": "The region it belongs to."
+        },
+        "transitions": {
+          "description": "The transitions leaving the pseudostate, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/transitionID"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "origin"
+      ],
+      "type": "object"
+    },
+    "range": {
+      "additionalProperties": false,
+      "description": "An effective multiplicity.",
+      "properties": {
+        "lower": {
+          "$ref": "#/$defs/bound",
+          "description": "The least count of values."
+        },
+        "upper": {
+          "$ref": "#/$defs/bound",
+          "description": "The greatest count of values."
+        }
+      },
+      "required": [
+        "lower",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "region": {
+      "additionalProperties": false,
+      "description": "One region of a machine.",
+      "properties": {
+        "entries": {
+          "description": "The entries the region takes when it is entered.",
+          "items": {
+            "$ref": "#/$defs/entryID"
+          },
+          "type": "array"
+        },
+        "forks": {
+          "description": "The forks that enter the region.",
+          "items": {
+            "$ref": "#/$defs/pseudoID"
+          },
+          "type": "array"
+        },
+        "initial": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state the region starts in."
+        },
+        "origin": {
+          "$ref": "#/$defs/origin",
+          "description": "What a message or a trace names the region by."
+        },
+        "owner": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state that owns the region."
+        },
+        "state": {
+          "$ref": "#/$defs/stateID",
+          "description": "The graph-only owner standing for a synthesized region."
+        }
+      },
+      "required": [
+        "origin"
+      ],
+      "type": "object"
+    },
+    "regionID": {
+      "description": "The 1-based position of a record of the machine's `regions`; 0 names none.",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "relations": {
+      "additionalProperties": false,
+      "description": "How a type or a feature stands to the model's other elements. A reader answers all it specializes, all it redefines and its member under a name from these records alone.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The type or feature the record is of."
+        },
+        "members": {
+          "description": "The names whose member is not the one found by asking each of `specializes` in order and then `references` and taking the first that has one.",
+          "items": {
+            "$ref": "#/$defs/member"
+          },
+          "type": "array"
+        },
+        "owner": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The type or feature that declares it; absent for one a package declares."
+        },
+        "redefines": {
+          "description": "The features it redefines itself, by clause and then by position. All it redefines is their closure, depth first, each feature once.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
+        "references": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The feature it reference-subsets, whose members it has as it has its generals'."
+        },
+        "specializes": {
+          "description": "Its direct generals in declaration order, the implied ones included. All it specializes is their closure, breadth first, each general once.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "element"
+      ],
+      "type": "object"
+    },
+    "runToCompletion": {
+      "additionalProperties": false,
+      "description": "The run-to-completion setting a state or the machine declares.",
+      "properties": {
+        "scope": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state `runToCompletionScope` names; 0 denotes the machine."
+        },
+        "value": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The `isRunToCompletion` expression; absent for the default, true."
+        },
+        "valueOwner": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state that owns the data `value` reads; 0 denotes the machine."
+        },
+        "valueScope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the names in `value` resolve in."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "scope": {
+      "additionalProperties": false,
+      "description": "A namespace that names written in a record resolve in.",
+      "properties": {
+        "bodyLocal": {
+          "description": "Whether it is the scope of a body-local block.",
+          "type": "boolean"
+        },
+        "owner": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element that owns the namespace."
+        },
+        "parent": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The enclosing scope; absent for an outermost one."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "scopeRef": {
+      "description": "The 1-based position of a record of `scopes`; 0 names none.",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "shape": {
+      "additionalProperties": false,
+      "description": "What an object of an element holds: its effective features, own and inherited less the redefined.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element the shape is of."
+        },
+        "features": {
+          "description": "The features, in the order an object lays them out.",
+          "items": {
+            "$ref": "#/$defs/shapeFeature"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "element",
+        "features"
+      ],
+      "type": "object"
+    },
+    "shapeFeature": {
+      "additionalProperties": false,
+      "description": "One feature of a shape.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The feature."
+        },
+        "holdsSet": {
+          "description": "The feature's values form a set rather than a sequence.",
+          "type": "boolean"
+        },
+        "multiplicity": {
+          "$ref": "#/$defs/range",
+          "description": "The feature's effective multiplicity: declared, inherited or implicit, else one value."
+        },
+        "multiplicityDefaulted": {
+          "description": "The feature states and inherits no multiplicity, so `multiplicity` judges no count.",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "The name the object holds the feature under.",
+          "type": "string"
+        },
+        "owner": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The type that declares the feature, which may be a general of the shape's element."
+        },
+        "type": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The feature's resolved type; absent for an untyped feature."
+        },
+        "unique": {
+          "description": "The feature holds no two equal values.",
+          "type": "boolean"
+        },
+        "value": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The value the feature states or inherits from what it redefines."
+        },
+        "valueElement": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The feature the value was written on."
+        },
+        "valueIsDefault": {
+          "description": "The value was written with `default`: the feature holds it unless one is given it.",
+          "type": "boolean"
+        },
+        "valueIsInitial": {
+          "description": "The value was written with `:=`: the feature holds it at the start and may be assigned; without it the value is a binding (`=`) that holds at all times.",
+          "type": "boolean"
+        },
+        "valueScope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the value's names resolve in."
+        },
+        "yieldsToBinding": {
+          "description": "The value holds unless a holder of the object binds the feature.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "multiplicity"
+      ],
+      "type": "object"
+    },
+    "state": {
+      "additionalProperties": false,
+      "description": "One state of a machine.",
+      "properties": {
+        "attributes": {
+          "description": "The attributes the state declares, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/feature"
+          },
+          "type": "array"
+        },
+        "completing": {
+          "description": "Entering the state completes the region it belongs to, and with it the machine once every top-level region has completed.",
+          "type": "boolean"
+        },
+        "do": {
+          "description": "The state's do behaviors, in order.",
+          "items": {
+            "$ref": "#/$defs/behavior"
+          },
+          "type": "array"
+        },
+        "entries": {
+          "description": "The entries the state takes when it is entered.",
+          "items": {
+            "$ref": "#/$defs/entryID"
+          },
+          "type": "array"
+        },
+        "entry": {
+          "description": "The state's entry behaviors, in order.",
+          "items": {
+            "$ref": "#/$defs/behavior"
+          },
+          "type": "array"
+        },
+        "exit": {
+          "description": "The state's exit behaviors, in order.",
+          "items": {
+            "$ref": "#/$defs/behavior"
+          },
+          "type": "array"
+        },
+        "hidden": {
+          "description": "A graph-only owner synthesized for a parallel region; no declaration states it.",
+          "type": "boolean"
+        },
+        "hiddenRegion": {
+          "$ref": "#/$defs/regionID",
+          "description": "The region a graph-only owner stands for."
+        },
+        "initial": {
+          "description": "The state is where its owner starts.",
+          "type": "boolean"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin",
+          "description": "What a message or a trace names the state by."
+        },
+        "parallel": {
+          "description": "The state's substates run in parallel.",
+          "type": "boolean"
+        },
+        "parent": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state that contains it; absent at the top level."
+        },
+        "region": {
+          "$ref": "#/$defs/regionID",
+          "description": "The region the state belongs to."
+        },
+        "regions": {
+          "description": "The regions the state owns, in order.",
+          "items": {
+            "$ref": "#/$defs/regionID"
+          },
+          "type": "array"
+        },
+        "runToCompletion": {
+          "$ref": "#/$defs/runToCompletion",
+          "description": "The run-to-completion setting the state declares."
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The namespace the state owns."
+        },
+        "transitions": {
+          "description": "The transitions leaving the state, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/transitionID"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "origin"
+      ],
+      "type": "object"
+    },
+    "stateID": {
+      "description": "The 1-based position of a record of the machine's `states`; 0 names none, or the machine where the member says so.",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "statement": {
+      "additionalProperties": false,
+      "description": "One lowered statement; `kind` says which of the other members it states.",
+      "properties": {
+        "binding": {
+          "description": "A `declare` written as a binding.",
+          "type": "boolean"
+        },
+        "block": {
+          "$ref": "#/$defs/block",
+          "description": "A `block`'s own content, or a `loop`'s body."
+        },
+        "bodyAction": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The action usage a loop declares as its body."
+        },
+        "bodyData": {
+          "description": "A `declare` whose value is held as its state's data.",
+          "type": "boolean"
+        },
+        "bound": {
+          "description": "A `for` loop declares a variable, the empty name included.",
+          "type": "boolean"
+        },
+        "call": {
+          "$ref": "#/$defs/call",
+          "description": "The action a perform `effect` names."
+        },
+        "chain": {
+          "$ref": "#/$defs/assignTarget",
+          "description": "The chained target an `assign` writes through (`s.reading`); absent for a plain name."
+        },
+        "collection": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The collection a `for` loop iterates over."
+        },
+        "condition": {
+          "$ref": "#/$defs/exprRef",
+          "description": "An `if`'s condition, or the condition a `while` loop tests before each iteration."
+        },
+        "description": {
+          "description": "What an `unsupported` construct is.",
+          "type": "string"
+        },
+        "effect": {
+          "description": "What an `effect` does to the world outside the body.",
+          "enum": [
+            "perform",
+            "accept",
+            "terminate",
+            "start"
+          ],
+          "type": "string"
+        },
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element a `declare` introduces or an `assert` asserts."
+        },
+        "else": {
+          "$ref": "#/$defs/block",
+          "description": "An `if`'s other branch."
+        },
+        "feature": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The feature a qualified `assign` target names."
+        },
+        "isVia": {
+          "description": "A `send` routed `via` a port.",
+          "type": "boolean"
+        },
+        "kind": {
+          "description": "What the statement does. `unsupported` is a construct lowering could not express; a consumer fails on it by name.",
+          "enum": [
+            "assert",
+            "assign",
+            "block",
+            "declare",
+            "declareUsage",
+            "effect",
+            "if",
+            "loop",
+            "return",
+            "send",
+            "unsupported"
+          ],
+          "type": "string"
+        },
+        "loop": {
+          "description": "Which loop a `loop` is: `while c {}`, `loop {} until c;` or `for x in c {}`.",
+          "enum": [
+            "while",
+            "loop",
+            "for"
+          ],
+          "type": "string"
+        },
+        "message": {
+          "$ref": "#/$defs/exprRef",
+          "description": "What a `send` sends."
+        },
+        "name": {
+          "description": "A declaration's or an asserted usage's name.",
+          "type": "string"
+        },
+        "owner": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element a qualified `assign` target's qualifier names."
+        },
+        "qualified": {
+          "description": "An `assign` whose target is namespace-qualified (`Scope::azimuth`): it names the feature on the object its qualifier names.",
+          "type": "boolean"
+        },
+        "receiver": {
+          "description": "The name a routed `send` is addressed `to`.",
+          "type": "string"
+        },
+        "receiverExpr": {
+          "$ref": "#/$defs/exprRef",
+          "description": "A `send`'s receiver as an expression, evaluated to objects where no name addresses it."
+        },
+        "receiverPath": {
+          "description": "A `send` receiver that is a feature chain.",
+          "type": "boolean"
+        },
+        "restated": {
+          "description": "A `declare` whose value a more specific calculation states: `scope` and `element` are that calculation's.",
+          "type": "boolean"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the statement was declared in."
+        },
+        "started": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The behavior a start `effect` starts."
+        },
+        "target": {
+          "description": "An `assign`'s target as written, or the name a `send` is addressed to.",
+          "type": "string"
+        },
+        "targetElement": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element a `send`'s target name resolved to."
+        },
+        "targetExpr": {
+          "$ref": "#/$defs/exprRef",
+          "description": "A terminate `effect`'s target, a start `effect`'s `start` expression, or the receiver expression of an addressed `send`, as written."
+        },
+        "targetName": {
+          "description": "The action a terminate `effect` names where it is no node of the flow.",
+          "type": "string"
+        },
+        "targetNode": {
+          "$ref": "#/$defs/nodeID",
+          "description": "The node of the flow a terminate `effect` names."
+        },
+        "targetPath": {
+          "description": "A `send` target that is a feature chain (`a.b`) reaching through the sender's features rather than a name in a namespace.",
+          "type": "boolean"
+        },
+        "terminates": {
+          "description": "What a terminate `effect` ends: the containing performance, the performance its node is a step of, a named action node, or an occurrence an expression denotes.",
+          "enum": [
+            "containing",
+            "enclosing",
+            "node",
+            "occurrence"
+          ],
+          "type": "string"
+        },
+        "then": {
+          "$ref": "#/$defs/block",
+          "description": "An `if`'s branch taken when its condition holds."
+        },
+        "until": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The condition a loop tests after each iteration."
+        },
+        "value": {
+          "$ref": "#/$defs/exprRef",
+          "description": "What an `assign`, a `declare` or a `return` evaluates."
+        },
+        "variable": {
+          "description": "The name a `for` loop binds each element to.",
+          "type": "string"
+        },
+        "variableElement": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element a `for` loop's variable declares."
+        },
+        "viaSelf": {
+          "description": "A `send`'s via path was written from `this`.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "statementOrder": {
+      "additionalProperties": false,
+      "description": "The order metadata of a body. Each list has one entry per statement, each matrix one row and one column per statement.",
+      "properties": {
+        "before": {
+          "description": "The pairs of which the first precedes the second.",
+          "items": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "dependent": {
+          "description": "The pairs of statements that may not commute.",
+          "items": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "fixed": {
+          "description": "The statements that keep their place.",
+          "items": {
+            "type": "boolean"
+          },
+          "type": "array"
+        },
+        "sequenced": {
+          "description": "Every statement precedes the next.",
+          "type": "boolean"
+        },
+        "shared": {
+          "description": "The pairs of statements that both may touch what another performance does.",
+          "items": {
+            "items": {
+              "type": "boolean"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "skipped": {
+          "description": "The statements the order leaves out.",
+          "items": {
+            "type": "boolean"
+          },
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "subflow": {
+      "additionalProperties": false,
+      "description": "The flow a node's own members state.",
+      "properties": {
+        "deferred": {
+          "description": "A typed body nested in its own type, lowered once: `flow` names the one flow every such node shares.",
+          "type": "boolean"
+        },
+        "error": {
+          "description": "The error the node's members failed to lower with, which a run reports when the node starts.",
+          "type": "string"
+        },
+        "flow": {
+          "$ref": "#/$defs/flowRef",
+          "description": "The flow."
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "terminate": {
+      "additionalProperties": false,
+      "description": "One terminate action a state of the machine declares.",
+      "properties": {
+        "behavior": {
+          "$ref": "#/$defs/behavior",
+          "description": "What it performs in place of ending the machine: its body, then the terminate."
+        },
+        "completion": {
+          "$ref": "#/$defs/stateID",
+          "description": "The completion state of the body declaring it, which a transition ending at the terminate enters once its behavior has run."
+        },
+        "name": {
+          "description": "The terminate action's name.",
+          "type": "string"
+        },
+        "owner": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state whose body declares it."
+        },
+        "transitions": {
+          "description": "The transitions leaving the terminate action.",
+          "items": {
+            "$ref": "#/$defs/transitionID"
+          },
+          "type": "array"
+        }
+      },
+      "required": [],
+      "type": "object"
+    },
+    "traits": {
+      "additionalProperties": false,
+      "description": "What a type or a feature is declared or classified as, beside its kind. An element with none of these has no record.",
+      "properties": {
+        "abstract": {
+          "description": "It is declared abstract.",
+          "type": "boolean"
+        },
+        "connectorObject": {
+          "description": "The usage is materialized as a link between the features its ends name.",
+          "type": "boolean"
+        },
+        "connectors": {
+          "description": "The connector usages of no name an object of the element owns, which no member lookup finds: its own in declaration order, then those of the types it specializes.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
+        "direction": {
+          "description": "The feature's direction as its owner sees it; absent for a feature of none.",
+          "enum": [
+            "in",
+            "out",
+            "inout"
+          ],
+          "type": "string"
+        },
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The type or feature the record is of."
+        },
+        "end": {
+          "description": "The feature is an end feature.",
+          "type": "boolean"
+        },
+        "enumeration": {
+          "description": "Its literals are its only values.",
+          "type": "boolean"
+        },
+        "frame": {
+          "description": "A library feature that frames the object rather than describing it, left out of its shape.",
+          "type": "boolean"
+        },
+        "held": {
+          "description": "An object carries a value of the feature, as opposed to a nested type, a calculation or an enumeration.",
+          "type": "boolean"
+        },
+        "literalOf": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The enumeration the element is a literal of."
+        },
+        "literalScope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the literal's value is read in."
+        },
+        "literalValue": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The value a literal declares, which the literal then is; absent for a literal identified by itself."
+        },
+        "literals": {
+          "description": "Every literal of an enumeration, its own and those it inherits, the named ones in member order and then the unnamed ones.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
+        "ownedParameter": {
+          "description": "A behavior or a step owns the parameter; a port's directed feature is not one.",
+          "type": "boolean"
+        },
+        "parameter": {
+          "description": "The feature is a directed or result parameter of a behavior.",
+          "type": "boolean"
+        },
+        "reference": {
+          "description": "The feature is referential: its values are not parts of its owner.",
+          "type": "boolean"
+        },
+        "result": {
+          "description": "The parameter is an output: an `out` or a result parameter.",
+          "type": "boolean"
+        },
+        "self": {
+          "description": "The feature is a thing's `self`, or restates it.",
+          "type": "boolean"
+        },
+        "types": {
+          "description": "A feature's effective types: those it declares, else those of the features it redefines or subsets, else the base of its kind.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
+        "unions": {
+          "description": "The types it is declared to be the union of.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
+        "variantOf": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The variation point the element is a choice of."
+        },
+        "variants": {
+          "description": "The choices a variation point offers, the named literals of an enumeration among them, in member order.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
+        },
+        "variation": {
+          "description": "It is a variation point: a variation, or a usage specializing one.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "element"
+      ],
+      "type": "object"
+    },
+    "transition": {
+      "additionalProperties": false,
+      "description": "One transition of a machine.",
+      "properties": {
+        "accepted": {
+          "description": "The names the trigger binds when the transition fires, in declaration order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "bodyScope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the guard and effect resolve in: `scope`, except for a call trigger, whose parameters only they see."
+        },
+        "effect": {
+          "description": "The transition's effect behaviors, in order.",
+          "items": {
+            "$ref": "#/$defs/behavior"
+          },
+          "type": "array"
+        },
+        "group": {
+          "description": "The number shared by the transitions that compete for the same occurrences, given in transition order; 0 is the completion group.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "guard": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The transition's guard; absent for an unguarded one."
+        },
+        "name": {
+          "description": "The transition's own name.",
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/origin",
+          "description": "What a message or a trace names the transition by."
+        },
+        "owner": {
+          "$ref": "#/$defs/stateID",
+          "description": "The state whose body declares the transition; 0 for the machine's body."
+        },
+        "probability": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The weight a `@Probability` annotation states for the transition."
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the transition was declared in, in which its trigger's expressions resolve."
+        },
+        "source": {
+          "$ref": "#/$defs/vertexRef",
+          "description": "The vertex the transition leaves."
+        },
+        "target": {
+          "$ref": "#/$defs/vertexRef",
+          "description": "The vertex the transition enters."
+        },
+        "trigger": {
+          "$ref": "#/$defs/trigger",
+          "description": "What the transition waits for; absent for a completion transition."
+        },
+        "via": {
+          "description": "The port the accepted occurrence must arrive at; absent when any route serves.",
+          "type": "string"
+        },
+        "viaSelf": {
+          "description": "The port path was written from `this`.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "origin"
+      ],
+      "type": "object"
+    },
+    "transitionID": {
+      "description": "The 1-based position of a record of the machine's `transitions`; 0 names none.",
+      "maximum": 4294967295,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "trigger": {
+      "additionalProperties": false,
+      "description": "What an accept or a transition waits for.",
+      "properties": {
+        "expr": {
+          "$ref": "#/$defs/exprRef",
+          "description": "A change trigger's condition or a timed one's time."
+        },
+        "kind": {
+          "description": "`accept` of a signal, `call` of an operation, `change` of a condition, or a time `after` a duration or `at` an instant.",
+          "enum": [
+            "accept",
+            "call",
+            "change",
+            "after",
+            "at"
+          ],
+          "type": "string"
+        },
+        "operation": {
+          "description": "The operation a call trigger names.",
+          "type": "string"
+        },
+        "parameters": {
+          "description": "The argument names a call trigger declares.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "payload": {
+          "description": "The name the accepted occurrence is bound to.",
+          "type": "string"
+        },
+        "signal": {
+          "description": "The accepted type's name as written.",
+          "type": "string"
+        },
+        "subsets": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The event feature the accept subsets."
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "type": "object"
+    },
+    "unit": {
+      "additionalProperties": false,
+      "description": "One behavior of a model. Its state, region, pseudostate, transition, entry and terminate references index its own machine's tables.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element that declares the behavior."
+        },
+        "invalid": {
+          "description": "The error the behavior failed to lower with, which a run reports when it starts the behavior; it then has neither `root` nor `machine`.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "`action`, which runs the flow `root` names, or `stateMachine`, which runs `machine`.",
+          "enum": [
+            "action",
+            "stateMachine"
+          ],
+          "type": "string"
+        },
+        "machine": {
+          "$ref": "#/$defs/machine",
+          "description": "The machine a state machine runs."
+        },
+        "root": {
+          "$ref": "#/$defs/flowRef",
+          "description": "The flow an action runs."
+        }
+      },
+      "required": [
+        "element",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "vertexRef": {
+      "additionalProperties": false,
+      "description": "A vertex of the machine: a state, a pseudostate or a terminate action.",
+      "properties": {
+        "index": {
+          "description": "The vertex's 1-based position in that table.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "description": "The table `index` is a position in: `states`, `pseudostates` or `terminates`.",
+          "enum": [
+            "state",
+            "pseudostate",
+            "terminate"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "index"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://open-mbee.github.io/OpenSysML/reference/behavior-ir.schema.json",
+  "$ref": "#/$defs/artifact",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One lowered action or state machine as tables in which every reference is the 1-based position of a record in a table of the same document; 0, or an absent member, names no record. A member whose value is false, 0, \"\" or an empty list is left out unless it is required. The schema states the shape; that a reference is within its table is checked by the reader, which also refuses any other version.",
+  "title": "OpenSysML closed behavior IR, canonical form, version 1"
+}

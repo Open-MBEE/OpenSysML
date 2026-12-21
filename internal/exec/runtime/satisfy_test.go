@@ -151,7 +151,7 @@ func TestSatisfactionSubjectBindingWinsOverTheRequirementsOwn(t *testing.T) {
 			}
 
 			requirement touchdown : TouchdownRequirement {
-				subject = slowLander;
+				subject default = slowLander;
 			}
 
 			part analysisContext {
@@ -357,7 +357,7 @@ func TestSatisfactionOverlayKeepsAWriteMadeUnderIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SatisfySubject: %v", err)
 	}
-	_, bindings, err := ctx.satisfactionBindings(a, a.Symbol, subject)
+	_, bindings, err := ctx.satisfactionBindings(a, a.Symbol, subject, satisfier{})
 	if err != nil {
 		t.Fatalf("satisfactionBindings: %v", err)
 	}

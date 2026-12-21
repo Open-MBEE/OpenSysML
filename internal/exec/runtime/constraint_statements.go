@@ -206,12 +206,12 @@ func (ctx *Context) runConstraintSteps(steps *BodySteps, features map[string]sco
 
 // statementFootprint keeps no footprint: a constraint's body writes nothing a
 // run's value stands on.
-func (h *constraintStmtHost) statementFootprint([]lower.Statement, int) lower.Footprint {
+func (h *constraintStmtHost) statementFootprint(flowNode, []lower.Statement, int) lower.Footprint {
 	return lower.Footprint{}
 }
 
 // statementOrder returns the lowered order when scheduling or precedence needs it.
-func (h *constraintStmtHost) statementOrder(stmts []lower.Statement) *lower.StatementOrder {
+func (h *constraintStmtHost) statementOrder(_ flowNode, stmts []lower.Statement) *lower.StatementOrder {
 	if h.steps != nil {
 		h.indexed.Do(func() {
 			if len(h.steps.Stmts) > 0 && h.steps.Order != nil {

@@ -1,1 +1,0 @@
-- The `NPR7150` library's `RequirementMappingEntries` and `SoftwareClassificationRegister` queries list usages only: an annotated requirement definition or a definition specializing `SoftwareSystem` is reusable vocabulary and no longer appears as a row of a project's Requirements Mapping Matrix or software classification register.

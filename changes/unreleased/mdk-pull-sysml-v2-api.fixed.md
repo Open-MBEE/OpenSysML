@@ -1,1 +1,0 @@
-- **A whole real number reads back from `api-json` without its source text.** A `LiteralRational` such as `899.0` is the JSON number `899` once a server has dropped the `sysx:` extension properties, and `-from api-json` refused it as an integer where a real is taken; it is now read as the real it is.

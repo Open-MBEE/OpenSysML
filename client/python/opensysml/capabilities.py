@@ -422,6 +422,9 @@ CAPABILITY_PARSE_SOURCES_KEEP = "parse_sources_keep"
 #: other documents' links to it name.
 CAPABILITY_RENDER_DOCUMENT_FILE_NAME = "render_document_file_name"
 
+#: User-library loading and diagnostics on sysml-grpc.
+CAPABILITY_USER_LIBRARY = "user_library"
+
 
 @dataclass(frozen=True)
 class ServerInfo:
@@ -436,12 +439,14 @@ class ServerInfo:
         origin: Human-readable provenance of the service — the binary path this
             client started, or the address it connected to. Used to name the
             offending binary in an error message.
+        user_library_configured: Whether the service has loaded user documents.
     """
 
     version: str
     capabilities: FrozenSet[str]
     answered: bool
     origin: str
+    user_library_configured: bool = False
 
     def has(self, capability: str) -> bool:
         """Whether the service reports ``capability``."""

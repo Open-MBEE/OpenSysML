@@ -330,6 +330,8 @@ written in, so the verdicts are about that object:
 |------|--------|
 | `-validate` | Only that the model analyses cleanly and that the objects `-instantiate` asked for could be built; it says nothing about the model's constraints |
 | `-validate=<object>` | Every assertion about an object and the objects it holds, as `%validate` does: each `assert constraint` the carrier's type declares or inherits, each requirement usage it carries and each `satisfy` assertion whose subject is in the tree, one verdict per assertion per object, root first and then each held object as the walk reaches it (`Fleet::car.wheels[2]`; an object a subsetting usage declares is named by that usage, `Fleet::assembly.small`, not by its position in the collection it subsets), then one verdict about the object as a whole — valid only when every assertion holds and every held object was reached, so an assertion that could not be evaluated or a walk cut short by an object graph without end leaves it undecided rather than valid, as does an object no assertion is about (`states no assertion to validate`, exit status 2). The object is named as `%validate` names it: the usage's name, a feature path to a part it holds (`Fleet::car.engine`), or the id the report prints (`#2`). A usage no object is held under is instantiated first, as `-satisfy` creates the subjects of its assertions, so `-validate=Fleet::car` needs no `-instantiate` before it; a path into such a usage (`Fleet::car.engine`) instantiates the usage the path starts from and validates the part in it, and a `::` name that resolves to a usage a definition declares (`Fleet::Car::engine`) gets an object of that declaration, as `-instantiate` gives it one. A definition names no one object and is still refused until `-instantiate` creates one (`no instance of "Fleet::Car" (use %instantiate first)`). A constraint declared without `assert` is not swept; name it with `-constraint`. Repeatable; `-validate=false` asks for nothing and withdraws a bare `-validate` written before it, as `-satisfy=false` does |
+| `-validate-all` | [Every assertion about every usage a package declares](#validating-every-usage), as `%validate-all` does: each part, item, occurrence, port, connection, interface or allocation usage a package declares is validated as `-validate=<object>` validates one, the usages nested in it reached as the objects it holds. A usage nothing is asserted about is passed over; a failed assertion exits 1, an undecided one 2. Bare `-validate` evaluates no assertion and keeps its exit status |
+| `-validate-all=<name>` | Only the named usage, or every usage a named package declares (`-validate-all=false` asks for none) |
 | `-constraint "<name>[(<args>)] [object]"` | One constraint, as `%constraint` does. Arguments in parentheses bind the constraint's `in` parameters, positionally in declaration order or by name (`-constraint "Pkg::Between(3, high = 4)"`), evaluated as `-calc`'s are; an object `-instantiate` created after them is the subject the verdict is about (`-constraint "Pkg::Fits(3.0) Pkg::part"`); without one, a constraint carried by exactly one object is checked on it, and one carried by none against its type's declared defaults, `this` denoting an exemplar of the type made for the check and discarded with it. An unknown name, more positional arguments than parameters, a parameter left without an argument or default, or a value not of the parameter's type leaves the check undecided (exit status 2) |
 | `-self-check` | Applies the 50 constraints in the OpenSysML `SysMLValidation` library to each reflectively classified element in the workspace. A false result or evaluation error fails; a reflective feature not derived is counted as unevaluated, not as a failure. Runs only after the model analyses cleanly |
 | `-self-check-package <QualifiedName>` | Applies the `constraint def`s of the named package — nested packages included — together with the `SysMLValidation` ones in the same element walk; implies `-self-check`. Repeatable. See [Writing self-check rules](#writing-self-check-rules) |
@@ -714,6 +716,86 @@ discarded after it. Each context is read as one run within the evaluation step b
 budget's error, exit 2, and the sweep goes on to the next. A definition no object can be made of —
 a behavior it performs fails as it starts — is reported the same way, and `-e` on one of its members
 evaluates the member's own declaration.
+
+## Validating every usage
+
+`-validate=<object>` checks every assertion about one object. `-validate-all` asks the model which
+usages it declares and validates them all, with no list of names to maintain: every part, item,
+occurrence, port, connection, interface or allocation usage a package declares is instantiated and
+checked as `-validate=<object>` checks it — each `assert constraint` its type declares or inherits,
+each requirement usage it carries and each `satisfy` assertion whose subject is in its tree — and a
+usage nested in a definition or in another usage is validated as the object the declared usage
+holds.
+
+```sysml
+package Plant {
+    private import ScalarValues::*;
+    part def Pipe {
+        attribute velocity : Real;
+        attribute pressureDrop : Real;
+        assert constraint maxVelocity { velocity <= 3.0 }
+        assert constraint maxPressureDrop { pressureDrop <= 0.005 }
+    }
+    part feedwaterPipe : Pipe { :>> velocity = 2.1; :>> pressureDrop = 0.0139; }
+    part steamPipe : Pipe { :>> velocity = 1.0; :>> pressureDrop = 0.001; }
+    part def Tank;
+    part tank : Tank;
+}
+```
+
+```bash
+$ sysml -validate-all plant.sysml
+✓ package Plant
+✓ assert constraint maxVelocity holds (on Plant::feedwaterPipe ID: 1)
+✗ assert constraint maxPressureDrop fails (on Plant::feedwaterPipe ID: 1)
+  Assertion evaluated to false: pressureDrop <= 0.005
+✗ Plant::feedwaterPipe is not valid: 1 of 2 assertions fails
+  standing: violated (witnessed: 1 run under reverse)
+✓ assert constraint maxVelocity holds (on Plant::steamPipe ID: 2)
+✓ assert constraint maxPressureDrop holds (on Plant::steamPipe ID: 2)
+✓ Plant::steamPipe is valid: all 2 assertions hold
+  standing: holds (observed: 1 run under reverse)
+$ echo $?
+1
+```
+
+The verdicts are those of `-validate=<object>`, usage by usage in declaration order, and so is the
+exit status:
+
+| What the sweep found | Exit status |
+|----------------------|-------------|
+| Every assertion about every usage holds | `0` |
+| No usage states an assertion (`✓ The model states no assertion about a declared usage`) | `0` |
+| An assertion is false, and every other one was decided | `1` |
+| An assertion could not be evaluated — a feature no value reaches — or an object could not be made or fully reached, whatever the others answered | `2` |
+
+A usage nothing is asserted about — `Plant::tank` above — is passed over rather than reported
+undecided, as naming it with `-validate=Plant::tank` reports it: the sweep asks about the model, and
+such a usage says nothing about it. A definition is not swept on its own, since it names no one
+object; its assertions are checked on each usage typed by it. A usage a package declares without a
+name is validated as an object of its own. A usage bound to a value (`part made : Pipe = new Pipe(9.0);`,
+`part both : Pipe[2] = (good, bad);`) or holding several objects (`part three : Pipe[3]`) is validated
+as each object it denotes, one report per object, where `-validate=<object>` validates one object made
+for the usage; one whose objects the model leaves open (`part open : Pipe[1..*];`) is undecided, with
+`denotes <undetermined>: what the model leaves open was not validated`, after the objects it certainly
+denotes — a usage subsetting it — are validated. A part declared without a name inside a definition or
+another usage is held under no feature of the object, so it cannot be reached: the usage holding it
+is reported with `Not validated: an unnamed part: no feature of the object holds it` and is
+undecided rather than valid, as `-validate=<object>` reports it. `-validate-all=<name>` validates one
+usage, named directly or through an alias, or the usages a named package declares, the packages
+nested in it included; a name that resolves to nothing, or under which no usage states an
+assertion, exits 2. A model that does not analyse cleanly is refused before any usage is validated,
+as for every check. With `-json` each assertion and each usage's summary is one entry of `checks`.
+
+Bare `-validate` is unchanged by the sweep: it reports diagnostics, evaluates no assertion and exits
+0 on the model above, so a pipeline gating on it keeps its exit status until `-validate-all` is
+added to it.
+
+`-validate-all` is a feature group of the default build. The RE build
+([`sysml_re`](wasm.md#building)), the browser REPL included, leaves it out to stay within its
+download budget: it refuses the flag with exit 2, its prompt has no `%validate-all`, and
+`-validate=<object>` and `%validate` still check one object. `-tags sysml_novalidateall` leaves out
+this group alone.
 
 ## Rendering a run
 

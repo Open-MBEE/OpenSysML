@@ -47,37 +47,17 @@ type LayeredEdge struct {
 // Graph is the positions-only graph Graphviz lays out, or why the drawing is none: the nodes
 // nested under their parents in the order given, the edges ranked as a rendering's are.
 func (g LayeredGraph) Graph() (layout.Graph, error) {
-	if len(g.Nodes) > LayeredGraphMaxNodes {
-		return layout.Graph{}, fmt.Errorf("layout of %d nodes: at most %d are laid out", len(g.Nodes), LayeredGraphMaxNodes)
-	}
-	if len(g.Edges) > LayeredGraphMaxEdges {
-		return layout.Graph{}, fmt.Errorf("layout of %d edges: at most %d are laid out", len(g.Edges), LayeredGraphMaxEdges)
-	}
-	if g.Direction != "" {
-		if _, ok := ParseDirection(string(g.Direction)); !ok {
-			return layout.Graph{}, fmt.Errorf("layout direction %q: a direction is %s", g.Direction, DirectionNames())
-		}
-	}
-	if !lengthWithin(g.Gap) || !lengthWithin(g.RankGap) || !lengthWithin(g.Pad) {
-		return layout.Graph{}, fmt.Errorf("layout gap %v, rank gap %v and pad %v: each is a length from 0 to %v pixels", g.Gap, g.RankGap, g.Pad, layeredGraphMaxSide)
+	if err := g.checkSettings(); err != nil {
+		return layout.Graph{}, err
 	}
 	nodes := make(map[string]*Node, len(g.Nodes))
 	sizes := make(map[string]LayeredNode, len(g.Nodes))
 	for _, node := range g.Nodes {
-		if node.ID == "" {
-			return layout.Graph{}, fmt.Errorf("layout node without an id")
-		}
 		if _, twice := nodes[node.ID]; twice {
 			return layout.Graph{}, fmt.Errorf("layout node %q is given twice", node.ID)
 		}
-		if !lengthWithin(node.Width) || !lengthWithin(node.Height) {
-			return layout.Graph{}, fmt.Errorf("layout node %q is %v by %v: a side is from 0 to %v pixels", node.ID, node.Width, node.Height, layeredGraphMaxSide)
-		}
-		if !lengthWithin(node.Beside) {
-			return layout.Graph{}, fmt.Errorf("layout node %q keeps %v beside it: room is a length from 0 to %v pixels", node.ID, node.Beside, layeredGraphMaxSide)
-		}
-		if node.Rank < 0 {
-			return layout.Graph{}, fmt.Errorf("layout node %q has rank %d: a rank counts from 1", node.ID, node.Rank)
+		if err := node.check(); err != nil {
+			return layout.Graph{}, err
 		}
 		nodes[node.ID] = &Node{ID: node.ID, Rank: node.Rank}
 		sizes[node.ID] = node
@@ -92,6 +72,7 @@ func (g LayeredGraph) Graph() (layout.Graph, error) {
 		// A chain of parents longer than the nodes there are runs round a cycle.
 		at, steps := node.Parent, 0
 		for ; nodes[at] != nil && steps <= len(g.Nodes); at, steps = sizes[at].Parent, steps+1 {
+			// The walk is the loop's header: it stops at a root or past the node count.
 		}
 		if nodes[at] != nil {
 			return layout.Graph{}, fmt.Errorf("layout node %q is nested in itself", node.ID)
@@ -119,6 +100,42 @@ func (g LayeredGraph) Graph() (layout.Graph, error) {
 		out.Nodes = append(out.Nodes, sized(root))
 	}
 	return out, nil
+}
+
+// checkSettings refuses a graph over the node or edge limit, or whose direction or lengths no drawing has.
+func (g LayeredGraph) checkSettings() error {
+	if len(g.Nodes) > LayeredGraphMaxNodes {
+		return fmt.Errorf("layout of %d nodes: at most %d are laid out", len(g.Nodes), LayeredGraphMaxNodes)
+	}
+	if len(g.Edges) > LayeredGraphMaxEdges {
+		return fmt.Errorf("layout of %d edges: at most %d are laid out", len(g.Edges), LayeredGraphMaxEdges)
+	}
+	if g.Direction != "" {
+		if _, ok := ParseDirection(string(g.Direction)); !ok {
+			return fmt.Errorf("layout direction %q: a direction is %s", g.Direction, DirectionNames())
+		}
+	}
+	if !lengthWithin(g.Gap) || !lengthWithin(g.RankGap) || !lengthWithin(g.Pad) {
+		return fmt.Errorf("layout gap %v, rank gap %v and pad %v: each is a length from 0 to %v pixels", g.Gap, g.RankGap, g.Pad, layeredGraphMaxSide)
+	}
+	return nil
+}
+
+// check refuses a node without an id, or whose sides, room or rank no drawing has.
+func (node LayeredNode) check() error {
+	if node.ID == "" {
+		return fmt.Errorf("layout node without an id")
+	}
+	if !lengthWithin(node.Width) || !lengthWithin(node.Height) {
+		return fmt.Errorf("layout node %q is %v by %v: a side is from 0 to %v pixels", node.ID, node.Width, node.Height, layeredGraphMaxSide)
+	}
+	if !lengthWithin(node.Beside) {
+		return fmt.Errorf("layout node %q keeps %v beside it: room is a length from 0 to %v pixels", node.ID, node.Beside, layeredGraphMaxSide)
+	}
+	if node.Rank < 0 {
+		return fmt.Errorf("layout node %q has rank %d: a rank counts from 1", node.ID, node.Rank)
+	}
+	return nil
 }
 
 // lengthWithin tells whether a length is a number a drawing can have.

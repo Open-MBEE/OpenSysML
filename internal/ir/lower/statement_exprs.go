@@ -66,6 +66,24 @@ func withBindingExprs(binding PinBinding, exprs, ends *ExprTable) PinBinding {
 		chain := *binding.OtherChain
 		chain.BaseID = exprs.Intern(chain.base, binding.Scope)
 		binding.OtherChain = &chain
+	} else if binding.FromValue {
+		binding.OtherFeature, binding.OtherOwner, binding.OtherFeatureSym = valueBindingTarget(binding, exprs)
 	}
 	return binding
+}
+
+func valueBindingTarget(binding PinBinding, exprs *ExprTable) (string, *symbols.Symbol, *symbols.Symbol) {
+	if exprs.resolver == nil {
+		name, owner, feature, _ := qualifiedEndFeature(binding.other, binding.Scope)
+		return name, owner, feature
+	}
+	expr := exprs.At(binding.OtherID)
+	if expr == nil || expr.Kind != program.ExprRef || len(expr.Path) < 2 || expr.Ref.Sym == nil {
+		return "", nil, nil
+	}
+	owner := expr.Path[len(expr.Path)-2].Sym
+	if owner == nil || owner.Kind == symbols.SymbolPackage || owner.Kind == symbols.SymbolNamespace {
+		return "", nil, nil
+	}
+	return expr.Path[len(expr.Path)-1].Name, owner, expr.Ref.Sym
 }

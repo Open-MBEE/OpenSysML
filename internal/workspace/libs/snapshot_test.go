@@ -100,6 +100,45 @@ func TestSnapshotIndexAcceptsGzip(t *testing.T) {
 	}
 }
 
+func TestFrozenLibraryLinksMetadataBodies(t *testing.T) {
+	dir := t.TempDir()
+	const name = "metadata.sysml"
+	const notation = `package P {
+		metadata def Marker { attribute value; }
+		item example { @Marker { value = 1; } }
+	}`
+	if err := os.WriteFile(filepath.Join(dir, name), []byte(notation), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	src := NewDirSource(dir)
+	snapshot, err := BuildSnapshot(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name string
+		data []byte
+	}{{"snapshot", snapshot}, {"source", nil}} {
+		t.Run(tc.name, func(t *testing.T) {
+			idx := frozenLibraryFrom(tc.data, src)
+			example := idx.LookupQualified("P::example")
+			marker := idx.LookupQualified("P::Marker")
+			if len(example) != 1 || len(marker) != 1 {
+				t.Fatal("library declarations not indexed")
+			}
+			for _, child := range example[0].Scope.Children() {
+				if _, ok := child.Node().(*ast.PrefixMetadata); ok {
+					if got := child.Owner(); got != marker[0] {
+						t.Error("metadata body owner is not Marker")
+					}
+					return
+				}
+			}
+			t.Fatal("metadata body scope not indexed")
+		})
+	}
+}
+
 // TestSnapshotIndexTellsAnAbsentSnapshotFromABrokenOne pins the two fallbacks
 // apart: a build without a snapshot is expected and only noted at debug level,
 // a snapshot that fails to decode is a build defect and warned about.

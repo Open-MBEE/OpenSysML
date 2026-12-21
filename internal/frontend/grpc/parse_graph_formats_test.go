@@ -250,7 +250,8 @@ func TestGraphModelKeyNamesTheGrammarOfItsNotation(t *testing.T) {
 	graph := sourceInput{name: "m", language: "api-json", content: "package P;\n"}
 	sysml, kerml := graph, graph
 	sysml.kind, kerml.kind = source.KindSysML, source.KindKerML
-	if a, b := modelHashOf(diag.ConformanceStrict, []sourceInput{sysml}), modelHashOf(diag.ConformanceStrict, []sourceInput{kerml}); a == b {
+	srv := new(Service)
+	if a, b := srv.modelHashOf(diag.ConformanceStrict, []sourceInput{sysml}), srv.modelHashOf(diag.ConformanceStrict, []sourceInput{kerml}); a == b {
 		t.Errorf("one key %s for the same notation in two grammars", a)
 	}
 }

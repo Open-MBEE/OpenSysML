@@ -1766,6 +1766,9 @@ func (e *executor) declaredFeatureValues(sym *symbols.Symbol, property string) (
 				continue
 			}
 			if value.Kind == symbols.FilterValueUnknown {
+				if e.valuelessMemberYieldsMetaclassProperty(sym, property) {
+					return nil, false, nil
+				}
 				derived, err := e.derivedFeatureValues(sym, property)
 				return derived, true, err
 			}
@@ -1783,8 +1786,8 @@ func (e *executor) declaredFeatureValues(sym *symbols.Symbol, property string) (
 	return result, true, nil
 }
 
-// valuelessMemberYieldsMetaclassProperty reports property naming a valueless member sym only inherits (a connector's
-// Links::BinaryLink::source end) or declares as an end (`end source : P;`) beside a metaclass property of sym (Relationship::source).
+// valuelessMemberYieldsMetaclassProperty reports a metaclass property (Relationship::source)
+// sharing its name with a valueless inherited member or owned connector end.
 func (e *executor) valuelessMemberYieldsMetaclassProperty(sym *symbols.Symbol, property string) bool {
 	if _, ok := e.metaclassPropertyOf(sym, property); !ok {
 		return false

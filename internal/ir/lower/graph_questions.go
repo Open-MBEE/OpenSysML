@@ -202,6 +202,13 @@ func (g *ActionGraph) HasStepMultiplicityOf(id program.NodeID, model *semantics.
 	return g.HasStepMultiplicity(g.declared(id), model)
 }
 
+// PerformsStepOf reports whether a performance of the flow can reach the node behind id: not
+// an abstract or `ref` usage no succession touches, which no flow starts at.
+func (g *ActionGraph) PerformsStepOf(id program.NodeID) bool {
+	node := g.declared(id)
+	return node == nil || id == g.initial || len(g.IncomingOf(id)) > 0 || performedStep(g, node)
+}
+
 // StepCountOf is StepCount of the node behind id.
 func (g *ActionGraph) StepCountOf(id program.NodeID, model *semantics.Model) (int64, error) {
 	return g.StepCount(g.declared(id), model)

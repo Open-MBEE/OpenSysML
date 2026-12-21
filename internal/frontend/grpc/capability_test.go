@@ -349,6 +349,10 @@ func TestCapabilityGatedRequestsAreRefused(t *testing.T) {
 			_, err := s.RenderView(ctx, &pb.RenderViewRequest{ModelHash: "any", View: "Any", Roles: "shared"})
 			return err
 		}},
+		{"user library diagnostics", CapabilityUserLibrary, func(s *Service) error {
+			_, err := s.GetDiagnostics(ctx, &pb.DiagnosticsRequest{UserLibrary: true})
+			return err
+		}},
 		{"render view writer option", CapabilityRenderViewForm, func(s *Service) error {
 			_, err := s.RenderView(ctx, &pb.RenderViewRequest{ModelHash: "any", View: "Any", Palette: "okabe-ito"})
 			return err
@@ -472,7 +476,7 @@ func TestRenderDocumentFileNameIsWithheldWithoutItsCapability(t *testing.T) {
 
 // A capability is appended after every one before it: the newest ends the
 // list, directly after the ones that were newest before it.
-func TestParseGraphFormatsCapabilityIsTheNewest(t *testing.T) {
+func TestUserLibraryCapabilityIsTheNewest(t *testing.T) {
 	t.Parallel()
 	all := Capabilities()
 	want := []string{
@@ -484,6 +488,7 @@ func TestParseGraphFormatsCapabilityIsTheNewest(t *testing.T) {
 		CapabilityImportDiagramStructure,
 		CapabilityRenderViewRoles,
 		CapabilityParseGraphFormats,
+		CapabilityUserLibrary,
 	}
 	if len(all) < len(want) || !slices.Equal(all[len(all)-len(want):], want) {
 		t.Errorf("capabilities %v do not end with %q, the newest last", all, want)

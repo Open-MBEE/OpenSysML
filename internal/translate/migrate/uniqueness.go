@@ -5,6 +5,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/xmi/sysmlv1"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
@@ -59,7 +60,7 @@ var nestedOwners = map[category]semantics.NestedOwner{
 // in an owner of category owner implicitly subsets, which forbids it the
 // nonunique modifier (subsetting-uniqueness-conformance); "" when it may be
 // nonunique. A directed usage is a parameter, which subsets nothing implicitly.
-func implicitlyUnique(kw, prefix, dir string, owner category) string {
+func (m *migration) implicitlyUnique(kw, prefix, dir string, owner category) string {
 	kind, ok := usageKinds[kw]
 	o, known := nestedOwners[owner]
 	if !ok || !known || dir != "" {
@@ -67,7 +68,7 @@ func implicitlyUnique(kw, prefix, dir string, owner category) string {
 	}
 	u := semantics.NestedUsage{Kind: kind, Composite: prefix == ""}
 	for _, fqn := range semantics.ImplicitSubsettingCandidates(u, o) {
-		if libraryUnique(fqn) {
+		if m.libraryUnique(fqn) {
 			return fqn
 		}
 	}
@@ -76,17 +77,30 @@ func implicitlyUnique(kw, prefix, dir string, owner category) string {
 
 // library is a semantic model over the shared standard library, built once.
 var library = sync.OnceValue(func() *semantics.Model {
-	resolver := resolve.New(libs.SharedBase())
+	return newLibrarySemantics(libs.SharedBase())
+})
+
+func newLibrarySemantics(idx *symbols.Index) *semantics.Model {
+	resolver := resolve.New(idx)
 	m := semantics.NewModel(resolver)
 	resolver.SetModel(m)
 	return m
-})
+}
 
 // libraryUnique reports whether the standard library declares the feature fqn
 // unique; a name it does not declare constrains nothing.
-func libraryUnique(fqn string) bool {
-	syms := libs.SharedBase().LookupQualified(fqn)
-	return len(syms) == 1 && library().IsUnique(syms[0])
+func (m *migration) libraryUnique(fqn string) bool {
+	syms := m.libraryIndex().LookupQualified(fqn)
+	if len(syms) != 1 {
+		return false
+	}
+	if m.library == nil {
+		return library().IsUnique(syms[0])
+	}
+	if m.librarySemantics == nil {
+		m.librarySemantics = newLibrarySemantics(m.library)
+	}
+	return m.librarySemantics.IsUnique(syms[0])
 }
 
 // writtenUnique is why the usage written for p must be unique, "" when it may
@@ -98,7 +112,7 @@ func (m *migration) writtenUnique(p *sysmlv1.Element, kw, prefix, dir string, ow
 }
 
 func (m *migration) uniqueReason(p *sysmlv1.Element, kw, prefix, dir string, owner category, seen map[*sysmlv1.Element]bool) string {
-	if fqn := implicitlyUnique(kw, prefix, dir, owner); fqn != "" {
+	if fqn := m.implicitlyUnique(kw, prefix, dir, owner); fqn != "" {
 		return kwArticle(prefix+kw) + " in " + kwArticle(owner.keyword()) + " implicitly subsets " + fqn + ", which is unique"
 	}
 	for role, verb := range map[string]string{"redefinedProperty": "redefines", "subsettedProperty": "subsets"} {

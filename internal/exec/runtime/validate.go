@@ -286,6 +286,7 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 	if w.ctx.checkNotDestroyed(inst) != nil {
 		return
 	}
+	w.unread = append(w.unread, w.unheldObjects(obj)...)
 	for _, of := range w.ctx.FeaturesOfObject(inst) {
 		feat := of.Feature
 		if of.Name == "" || !w.ctx.reachesObjects(feat) {
@@ -317,24 +318,138 @@ func (w *validationWalk) walk(obj *validatedObject, depth int) {
 		}
 		for _, child := range w.heldChildren(inst, of.Name, fv) {
 			held := holding{parent: obj, name: of.Name, through: feat.Symbol, owner: feat.OwnerType}
-			if reached, ok := w.visited[child.inst.ID]; ok {
-				reached.holdings = append(reached.holdings, held)
+			if !w.reach(obj, child, held, depth) {
+				return
+			}
+		}
+	}
+	// A connector declared without a name is owned under no feature, and what its
+	// type asserts holds of it all the same.
+	for _, owned := range inst.ownedConnections(w.ctx) {
+		at := strings.Join(append(append([]string(nil), obj.path...), "(unnamed "+owned.member.Notation()+")"), ".")
+		count, open := w.unnamedCount(owned.member)
+		switch {
+		case open != "":
+			w.unread = append(w.unread, fmt.Errorf("%s: %s", at, open))
+			continue
+		case count == 0:
+			continue
+		}
+		// One nested in its own type, or deeper than the walk descends, is cut where
+		// reaching it would make an object.
+		if !owned.made() {
+			if depth >= maxMaterializeDepth || w.expanding(owned.member) {
+				w.bounded = true
 				continue
 			}
 			if w.budget <= 0 {
 				w.bounded = true
 				return
 			}
-			w.budget--
-			reached := child.validatedObject
-			w.visited[reached.inst.ID] = reached
-			reached.holdings = []holding{held}
-			reached.path = append(append([]string(nil), obj.path...), child.segment)
-			w.onPath[reached.inst.Type] = true
-			w.walk(reached, depth+1)
-			delete(w.onPath, reached.inst.Type)
+		}
+		conn, err := owned.object(w.ctx)
+		if err != nil {
+			w.unread = append(w.unread, fmt.Errorf("%s: %w", at, err))
+			continue
+		}
+		child := heldChild{&validatedObject{inst: conn}, "(unnamed " + owned.member.Notation() + ")"}
+		if !w.reach(obj, child, holding{parent: obj, through: conn.Type, owner: inst.Type}, depth) {
+			return
 		}
 	}
+}
+
+// expanding reports whether an object of member's declaration is being walked above.
+func (w *validationWalk) expanding(member *symbols.Symbol) bool {
+	for typ := range w.onPath {
+		if sameDeclaration(typ, member) {
+			return true
+		}
+	}
+	return false
+}
+
+// unnamedCount is how many objects an unnamed connection of an object is: one, none
+// where it states [0] or takes the name of a feature it redefines, which holds it; open
+// says why a multiplicity fixing any other count leaves objects the walk cannot reach.
+func (w *validationWalk) unnamedCount(member *symbols.Symbol) (count int, open string) {
+	sem := w.ctx.model.semantics
+	usage := member.Decl.(*ast.Usage)
+	named := false
+	if member.OwnerScope != nil {
+		member.OwnerScope.ForEachMember(func(declared *symbols.Symbol) bool {
+			if declared.Decl != member.Decl {
+				return true
+			}
+			_, named = sem.EffectiveNamed(declared)
+			return false
+		})
+	}
+	if named {
+		return 0, ""
+	}
+	if usage.Multiplicity == nil {
+		return 1, ""
+	}
+	mult, ok := sem.RangeIn(member.OwnerScope, usage.Multiplicity)
+	if n, exact := mult.Exactly(); ok && exact && n <= 1 {
+		return int(n), ""
+	}
+	return 0, "its multiplicity fixes no one object, and no feature of the object holds it"
+}
+
+// reach walks child, an object obj holds as held, unless the walk already reached it;
+// false once the budget is spent.
+func (w *validationWalk) reach(obj *validatedObject, child heldChild, held holding, depth int) bool {
+	if reached, ok := w.visited[child.inst.ID]; ok {
+		reached.holdings = append(reached.holdings, held)
+		return true
+	}
+	if w.budget <= 0 {
+		w.bounded = true
+		return false
+	}
+	w.budget--
+	reached := child.validatedObject
+	w.visited[reached.inst.ID] = reached
+	reached.holdings = []holding{held}
+	reached.path = append(append([]string(nil), obj.path...), child.segment)
+	w.onPath[reached.inst.Type] = true
+	w.walk(reached, depth+1)
+	delete(w.onPath, reached.inst.Type)
+	return true
+}
+
+// unheldObjects are the unnamed parts, items, occurrences and ports obj's type declares
+// or inherits: no feature of the object holds one, so what is asserted about it went
+// unvalidated. An unnamed connector is no such object: the walk reaches it as owned.
+func (w *validationWalk) unheldObjects(obj *validatedObject) []error {
+	sem := w.ctx.model.semantics
+	typ := obj.inst.Type
+	var unheld []error
+	for _, src := range append([]*symbols.Symbol{typ}, sem.MemberSources(typ)...) {
+		if src == nil || src.Scope == nil {
+			continue
+		}
+		src.Scope.ForEachAnonymousMember(func(member *symbols.Symbol) bool {
+			usage, ok := member.Decl.(*ast.Usage)
+			if _, named := sem.EffectiveNamed(member); ok && !named && !member.Implied() && heldUsage(usage.Kind) {
+				at := strings.Join(append(append([]string(nil), obj.path...), "an unnamed "+member.Notation()), ".")
+				unheld = append(unheld, fmt.Errorf("%s: no feature of the object holds it", at))
+			}
+			return true
+		})
+	}
+	return unheld
+}
+
+// heldUsage reports whether kind declares objects a feature of their owner holds.
+func heldUsage(kind ast.UsageKind) bool {
+	switch kind {
+	case ast.UsagePart, ast.UsageItem, ast.UsageOccurrence, ast.UsageIndividual, ast.UsagePort:
+		return true
+	}
+	return false
 }
 
 // cuts reports whether reading of on inst would begin objects of a type being
@@ -622,15 +737,45 @@ func assertionText(usage *ast.Usage, sym *symbols.Symbol) string {
 func (ctx *Context) satisfactionVerdicts(obj *validatedObject, assertions []*SatisfyAssertion) []ObjectVerdict {
 	var verdicts []ObjectVerdict
 	for _, a := range assertions {
-		if !ctx.subjectOf(a, obj) {
+		var result CheckResult
+		var err error
+		if feature, ok := ctx.holdsSatisfier(a, obj); ok {
+			result, err = ctx.checkSatisfactionOfHeld(a, obj.inst, feature)
+		} else if ctx.subjectOf(a, obj) {
+			result, err = ctx.CheckSatisfactionOn(a, obj.inst)
+		} else {
 			continue
 		}
-		result, err := ctx.CheckSatisfactionOn(a, obj.inst)
 		v := ctx.objectVerdict(AssertionSatisfaction, a.Symbol, a.Text(), obj, result, err)
 		v.Requirement = a.AssertedRequirement()
 		verdicts = append(verdicts, v)
 	}
 	return verdicts
+}
+
+// holdsSatisfier reports the feature of obj whose data values an assertion's `by` names:
+// an attribute of obj's type, or the last feature of a chain reaching obj from its root.
+func (ctx *Context) holdsSatisfier(a *SatisfyAssertion, obj *validatedObject) (string, bool) {
+	if a.Subject == nil || !ctx.holdsDataValues(a.Subject) {
+		return "", false
+	}
+	feature := a.Subject.Name
+	if a.SubjectChain == nil {
+		owner := declaringType(a.Subject)
+		if owner == nil || !ctx.typedBy(obj.inst, owner) {
+			return "", false
+		}
+	} else {
+		n := len(a.SubjectPath)
+		if a.SubjectRoot == nil || n == 0 || !ctx.reachedBy(obj, a.SubjectPath[:n-1], a.SubjectRoot) {
+			return "", false
+		}
+	}
+	// A read that fails is the check's to report, on the holder.
+	if fv, err := obj.inst.GetFeatureValue(ctx, feature); err == nil && holdsAnyObject(fv.HeldValue()) {
+		return "", false
+	}
+	return feature, true
 }
 
 // subjectOf reports whether obj is what an assertion's `by` names — an object of that

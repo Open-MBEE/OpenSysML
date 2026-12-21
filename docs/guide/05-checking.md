@@ -800,6 +800,35 @@ name, not an assertion about the object, and is not swept. The command line make
 [`-validate=<object>`](../reference/cli.md#command-reference), and a script with the
 `ValidateInstance` RPC ([Python client example](../clients/python/verification.md#validating-an-object-as-a-whole)).
 
+**Every usage of the model:**
+
+`%validate-all` makes that check for every usage a package declares, so the assertions a usage
+inherits from its definition are evaluated without naming the usage:
+
+```
+sysml> %validate-all
+✓ assert constraint maxVelocity holds (on Plant::feedwaterPipe ID: 1)
+✗ assert constraint maxPressureDrop fails (on Plant::feedwaterPipe ID: 1)
+  Assertion evaluated to false: pressureDrop <= 0.005
+✗ Plant::feedwaterPipe is not valid: 1 of 2 assertions fails
+✓ assert constraint maxVelocity holds (on Plant::steamPipe ID: 2)
+✓ assert constraint maxPressureDrop holds (on Plant::steamPipe ID: 2)
+✓ Plant::steamPipe is valid: all 2 assertions hold
+```
+
+Each part, item, occurrence, port, connection, interface or allocation usage a package declares is
+instantiated, unless an object is already held under it, and validated as `%validate` validates
+it; a usage nested in a definition or another usage is reached as an object the declared usage
+holds. A usage nothing is asserted about is passed over, and a definition is not swept on its own:
+its assertions are checked on each usage typed by it. A usage bound to a value or holding several
+objects (`part both : Pipe[2] = (good, bad);`) is validated as each object it denotes. A part declared without a name inside the
+object is held under no feature, so `%validate` and `%validate-all` report the object as not wholly
+validated (`Not validated: an unnamed part: no feature of the object holds it`) rather than valid. `%validate-all <name>` sweeps one usage or
+the usages a named package declares. On the command line the sweep is
+[`-validate-all`](../reference/cli.md#validating-every-usage), which exits 1 on a false assertion
+and 2 on an undecided one; bare `-validate` stays a report of diagnostics and evaluates no
+assertion.
+
 **Derived values under the solver:**
 
 `%check`, `%solve`, `%explain` and `%configure` ask an external SMT solver what the conditions

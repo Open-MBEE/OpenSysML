@@ -29,6 +29,8 @@ func TestREBuild(t *testing.T) {
 			{[]string{"-cpuprofile", "cpu.out"}, "sysml: -cpuprofile is not available in this build (built without profile)"},
 			{[]string{"-fix"}, "sysml: -fix is not available in this build (built without rewrite)"},
 			{[]string{"-extract-definition", "P::a"}, "sysml: -extract-definition is not available in this build (built without rewrite)"},
+			{[]string{"-validate-all"}, "sysml: -validate-all is not available in this build (built without validateall)"},
+			{[]string{"-validate-all=P"}, "sysml: -validate-all is not available in this build (built without validateall)"},
 			{[]string{"-reference-lookup", "PartUsage"}, "sysml: -reference-lookup is not available in this build (built without reference)"},
 		} {
 			got := runFiles(t, binary, []string{model}, tc.args...)
@@ -73,7 +75,7 @@ func TestREBuild(t *testing.T) {
 		if got.status != 0 {
 			t.Fatalf("-help=all: status %d, stderr %q", got.status, got.stderr)
 		}
-		for _, flag := range []string{"-migrate", "-compile", "-sync-diff", "-cpuprofile", "-fix", "-rename", "-extract-definition", "-inline-definition", "-reference-lookup"} {
+		for _, flag := range []string{"-migrate", "-compile", "-sync-diff", "-cpuprofile", "-fix", "-rename", "-extract-definition", "-inline-definition", "-validate-all", "-reference-lookup"} {
 			if strings.Contains(got.stdout, "\n  "+flag+" ") {
 				t.Errorf("-help lists %s, which the build leaves out", flag)
 			}

@@ -460,7 +460,7 @@ func (h *stateStmtHost) assignOuter(env *stmtEnv, name string, value Value, s lo
 	if h.exec.declaresAttribute(name) {
 		return h.exec.assignAttribute(name, value)
 	}
-	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, value); written || err != nil {
+	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, s.Target, value); written || err != nil {
 		return err
 	}
 	return storeBodyValue(h.exec.ctx, h, env, name, value, s)
@@ -567,13 +567,22 @@ func (h *stateStmtHost) materializeOccurrence() (*Instance, error) {
 // acceptReturn rejects a `return`: a state behavior computes no result.
 // statementOrder is how stmts may be ordered where the schedule picks it: an inline
 // body's statements are subactions of the behavior's performance no succession orders.
-func (h *stateStmtHost) statementFootprint(stmts []lower.Statement, i int) lower.Footprint {
-	return h.bodyOrder(stmts).Footprint(i)
+func (h *stateStmtHost) statementFootprint(at flowNode, stmts []lower.Statement, i int) lower.Footprint {
+	return h.orderOf(at, stmts).Footprint(i)
 }
 
-func (h *stateStmtHost) statementOrder(stmts []lower.Statement) *lower.StatementOrder {
+func (h *stateStmtHost) statementOrder(at flowNode, stmts []lower.Statement) *lower.StatementOrder {
 	if len(stmts) < 2 || !h.exec.ctx.scheduling().ordersStatements() || h.ordered(stmts) {
 		return nil
+	}
+	return h.orderOf(at, stmts)
+}
+
+// orderOf is the order of stmts: statements of the flow node at where one runs in
+// place, else of the behavior's body or a block within it.
+func (h *stateStmtHost) orderOf(at flowNode, stmts []lower.Statement) *lower.StatementOrder {
+	if at.graph != nil {
+		return h.perfs.ctx.model.flowNodeStatementOrder(at, h.flow.graph, stmts)
 	}
 	return h.bodyOrder(stmts)
 }
@@ -689,6 +698,14 @@ func (h *stateStmtHost) setFeature(name string, value Value) error {
 // assignAround writes what a node's performance returns to the state's attribute,
 // the machine's attribute or the state datum of that name, whichever exists.
 func (h *stateStmtHost) assignAround(name string, value Value) (bool, error) {
+	if written, err := h.assignHeld(name, value); written || err != nil {
+		return written, err
+	}
+	return assignPerformerFeature(h.exec.ctx, h.exec.self, h.behavior.Scope, name, name, value)
+}
+
+// assignHeld writes name where the machine itself holds it: no performer is asked.
+func (h *stateStmtHost) assignHeld(name string, value Value) (bool, error) {
 	if written, err := h.assignStateAttribute(name, value); written || err != nil {
 		return written, err
 	}
@@ -700,10 +717,19 @@ func (h *stateStmtHost) assignAround(name string, value Value) (bool, error) {
 		h.exec.ctx.noteStateDataWrite()
 		return true, nil
 	}
-	return assignPerformerFeature(h.exec.ctx, h.exec.self, h.behavior.Scope, name, value)
+	return false, nil
 }
 
-// returnAround writes a returned output as assignAround does and keeps it for the
+// forwardAround is assignAround for an output no assignment names: with no performer,
+// a same-named feature of the owning type is not its target, so the output stays unforwarded.
+func (h *stateStmtHost) forwardAround(name string, value Value) (bool, error) {
+	if h.exec.self == nil {
+		return h.assignHeld(name, value)
+	}
+	return h.assignAround(name, value)
+}
+
+// returnAround writes a returned output as forwardAround does and keeps it for the
 // caller when a call event's transition is firing.
 func (h *stateStmtHost) returnAround(name string, value Value) (bool, error) {
 	if _, scope, _, ok := h.exec.stateAttributeValues(h.behavior.OwnerID, name); ok {
@@ -713,7 +739,7 @@ func (h *stateStmtHost) returnAround(name string, value Value) (bool, error) {
 		}
 	}
 	h.exec.recordCallOutput(name, value)
-	return h.assignAround(name, value)
+	return h.forwardAround(name, value)
 }
 
 // pauseAt sets no breakpoint: a state behavior's nodes are not stepped.

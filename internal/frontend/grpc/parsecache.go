@@ -6,6 +6,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/check/passes"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast/astcodec"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -166,19 +167,19 @@ func (s *Service) parseDocument(input sourceInput) (*CachedDocument, bool) {
 
 // restoreFromDisk assembles a model from another process's records: trees are
 // decoded, the index rebuilt, and the analysis read, with no parse.
-func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mode diag.ConformanceMode, modelHash string) (*CachedModel, bool, error) {
+func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mode diag.ConformanceMode, modelHash string) (*CachedModel, *symbols.Changes, error) {
 	if s.records == nil {
-		return nil, false, nil
+		return nil, nil, nil
 	}
 	documents := make([]*CachedDocument, len(inputs))
 	clean := true
 	for i, input := range inputs {
 		if err := ctx.Err(); err != nil {
-			return nil, false, err
+			return nil, nil, err
 		}
 		doc, ok := s.loadParsedDocument(input)
 		if !ok {
-			return nil, false, nil
+			return nil, nil, nil
 		}
 		documents[i] = doc
 		if len(doc.ParseDiags) > 0 {
@@ -189,12 +190,20 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 	// The index is derived data: rebuilding it over the restored trees gives
 	// exactly the index a fresh parse builds, without re-reading source text.
 	idx, library := s.libIndexes.get()
+	if s.userLibrary != nil {
+		idx.TrackChanges()
+	}
 	for i, input := range inputs {
 		idx.AddDocumentWithKind(input.name, documents[i].Root, input.kind)
 	}
 	idx.ExpandWildcardImports()
+	var delta *symbols.Changes
+	if s.userLibrary != nil {
+		changes := idx.TakeChanges()
+		delta = &changes
+	}
 	if err := ctx.Err(); err != nil {
-		return nil, false, err
+		return nil, nil, err
 	}
 
 	var analysis *analysisSnapshot
@@ -209,22 +218,22 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 				names[i] = input.name
 			}
 			batch := &passes.Batch{
-				Documents: names, Gathers: passes.NewGathers(), Record: s.records != nil,
+				Documents: names, Gathers: s.projectGathers(mode), Record: s.records != nil,
 				Source: documentSourceText(documents, library),
 			}
 			passes.PrepareBatch(idx, batch)
 			reads = make(map[string]*resolve.Reads, len(documents))
 			for i, doc := range documents {
 				if err := ctx.Err(); err != nil {
-					return nil, false, err
+					return nil, nil, err
 				}
 				var runReads *resolve.Reads
 				doc.Unfiltered, runReads, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind, doc.Root,
-					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx, ModelHygiene: true, UnusedDefinitions: true}, batch)
+					doc.Diagnostics, idx, passes.Options{Conformance: mode, Context: ctx, ModelHygiene: true, UnusedDefinitions: true, RedefinitionsOutsideInheritance: true}, batch)
 				reads[inputs[i].name] = runReads
 			}
 			if err := ctx.Err(); err != nil {
-				return nil, false, err
+				return nil, nil, err
 			}
 			// Record only once the lineage is primed: a cancelled prime writes
 			// no partial analysis, as on the fresh path.
@@ -233,9 +242,13 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 		for _, doc := range documents {
 			doc.Diagnostics = passes.WithoutLints(doc.Unfiltered, nil, nil)
 		}
-		analysis = s.restoredAnalysis(ctx, inputs, mode, documents, reads)
+		// A lone document has no unchanged siblings to identify on edit.
+		// Defer its second overlay until then, as a fresh parse does.
+		if s.userLibrary == nil || len(inputs) != 1 {
+			analysis = s.restoredAnalysis(ctx, inputs, mode, documents, reads)
+		}
 		if analysis == nil && ctx.Err() != nil {
-			return nil, false, ctx.Err()
+			return nil, nil, ctx.Err()
 		}
 		if pendingRecord != nil {
 			pendingRecord()
@@ -248,7 +261,7 @@ func (s *Service) restoreFromDisk(ctx context.Context, inputs []sourceInput, mod
 		Documents: documents, Index: idx, Library: library, Mode: mode,
 		Findings: modelFindings(idx, documents), analysis: analysis,
 	}
-	return model, true, nil
+	return model, delta, nil
 }
 
 // restoredAnalysis primes the lineage workspace from the analysis record's

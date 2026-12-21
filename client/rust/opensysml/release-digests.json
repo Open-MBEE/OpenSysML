@@ -107,6 +107,18 @@
       "sysml-jupyter-kernel-linux-arm64": "76f2bf2eb52f3d11a03901c2c396d3525e1b47675b8a7965a9f9b261c8298061",
       "sysml-jupyter-kernel-windows-amd64.exe": "4c991f58d83cbc0623a253b8582fa9d248203c0cfde66b51047cad519ec3ecd0"
     },
+    "v0.14.0": {
+      "sysml-grpc-darwin-amd64": "6db0a80315a128eda5fe041f2ee87317be5a2309e2d4311f570305c00c6bd4e7",
+      "sysml-grpc-darwin-arm64": "d2bd5b3df022a740f40a44102e6c42914dd2e3d5f0115f3dc160d699cdab7f25",
+      "sysml-grpc-linux-amd64": "fd07a5af599efdf9780f6c29cb3afb831c9de104241928f3e3a2f933a53e66df",
+      "sysml-grpc-linux-arm64": "0cac459afa76afbe2e60164ff9ad9dbf1a792df7c595f3c8abe72fdd6dfb7a9a",
+      "sysml-grpc-windows-amd64.exe": "74161b9541161aa5719fc273c0bcf30a4db4a457cc7db722469ab0f1a40f7a65",
+      "sysml-jupyter-kernel-darwin-amd64": "dccd4c0de39f8acf2430a0327728a4d75e9215cf1a4a49b1df09fa0c70213b8a",
+      "sysml-jupyter-kernel-darwin-arm64": "2d817e41454d19097a0ce9f8491797ca07651b25a127ec2ebe8cbd5018de5b8f",
+      "sysml-jupyter-kernel-linux-amd64": "561ef2f9eb553eda43eb2950c217614983f688721dfd53ab69639ce0acc11b17",
+      "sysml-jupyter-kernel-linux-arm64": "d1126f9fd90123be5f736279303c9188a3b9c0bc3638e331fbbf8c76ee323a0e",
+      "sysml-jupyter-kernel-windows-amd64.exe": "44a48031ae6bb61e1158b58c55ef09f8a000ac4b6af9fa993ee5e073195efe93"
+    },
     "v0.2.0": {
       "sysml-grpc-darwin-amd64": "52c34a3048e5fa03f45189264b85fbd21523ac45d91a65b1dff8fbe0187b5541",
       "sysml-grpc-darwin-arm64": "7caf5d8539c15cde8a076cd217b1f0581049436c092574ddcbf0f5a5af5c9a99",

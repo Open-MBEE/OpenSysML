@@ -52,9 +52,10 @@ func (ctx *Context) EvalEntryOn(entry *lower.ExprEntry, scope *symbols.Scope, se
 	return ctx.EvalWithScopeOn(written(entry), scope, self)
 }
 
-// ReadEntryInSatisfaction is ReadInSatisfaction of a lowered reference.
-func (ctx *Context) ReadEntryInSatisfaction(a *SatisfyAssertion, subject *Instance, scope *symbols.Scope, ref *lower.ExprEntry) (Value, error) {
-	return ctx.ReadInSatisfaction(a, subject, scope, written(ref))
+// ReadEntryInSatisfaction is ReadInSatisfaction of a lowered reference; byData says the
+// `by` operand denotes data values, which the subject is then bound to in place of subject.
+func (ctx *Context) ReadEntryInSatisfaction(a *SatisfyAssertion, subject *Instance, byData bool, scope *symbols.Scope, ref *lower.ExprEntry) (Value, error) {
+	return ctx.readInSatisfaction(a, subject, satisfier{data: byData}, scope, written(ref))
 }
 
 // EntryText is ExprText of a lowered expression.

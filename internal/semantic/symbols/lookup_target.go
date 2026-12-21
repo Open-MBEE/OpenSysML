@@ -597,7 +597,7 @@ func (idx *Index) namedUnder(last, name string) bool {
 // renamed reports whether last may name a namespace by another name than its own: it
 // is an alias or a short name.
 func (idx *Index) renamed(last string) bool {
-	idx.readSegment(last)
+	idx.readSegmentFor(last, alternateName)
 	idx.readName(last)
 	renames := func(fqn string) bool {
 		return slices.ContainsFunc(idx.fqn.at(fqn), func(sym *Symbol) bool {
@@ -610,7 +610,7 @@ func (idx *Index) renamed(last string) bool {
 // namedBoth reports whether one registered element carries a and b as its name and its
 // short name, in either order.
 func (idx *Index) namedBoth(a, b string) bool {
-	idx.readSegment(b)
+	idx.readSegmentFor(b, alternateName)
 	key := [2]string{a, b}
 	generation := idx.generation.get()
 	if v, ok := idx.members.namedBothAt(generation, key); ok {

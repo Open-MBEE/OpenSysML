@@ -60,6 +60,10 @@ func modelElementFormWith(documents []ModelDocument, idForm IDForm) (*ElementFor
 }
 
 func elementFormOfGraph(graph *rdf.Graph) (*ElementForm, error) {
+	return elementFormOfGraphWithLibrary(graph, nil)
+}
+
+func elementFormOfGraphWithLibrary(graph *rdf.Graph, library *Library) (*ElementForm, error) {
 	form := &ElementForm{
 		byID:            map[string]int{},
 		byQualifiedName: map[string]int{},
@@ -67,6 +71,7 @@ func elementFormOfGraph(graph *rdf.Graph) (*ElementForm, error) {
 		omissions:       map[string]map[string]metamodel.Reason{},
 	}
 	options := APIJSONOptions{
+		Library:          library,
 		InheritedMembers: true,
 		LibraryReferences: func(refs []APIJSONLibraryReference) {
 			for _, ref := range refs {

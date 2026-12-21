@@ -792,7 +792,8 @@ is the cheapest source of the values `%features` should print.
   violated one is the only real discriminator. `%features` renders these inline as
   `name: <constraint: satisfied|violated>` — note `%satisfy` answers
   `no satisfaction assertion in the session (…)` for `assert constraint` members, so use `%features`
-  or `%validate <usage>`, which instantiates the usage itself.
+  or `%validate <usage>`, which instantiates the usage itself; `%validate-all` (`-validate-all`) does
+  so for every usage a package declares, passing over one nothing is asserted about.
 - **Error paths** (all are per-slot `<error: …>` lines, and the dependent computed slot repeats the
   cause): unselected → `variation has no variant selected: <usage>.<feature>`; a name that is not a
   variant → `not a variant of the variation: X is not a variant of Y (variants: a, b)`; two

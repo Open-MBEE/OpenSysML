@@ -85,7 +85,7 @@ func (h *actionStmtHost) assignOuter(env *stmtEnv, name string, value Value, s l
 	if written, err := h.exec.assignEnclosing(h.perf, name, value); written || err != nil {
 		return err
 	}
-	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, value); written || err != nil {
+	if written, err := assignPerformerFeature(h.exec.ctx, h.exec.self, s.Scope, name, s.Target, value); written || err != nil {
 		return err
 	}
 	return storeBodyValue(h.exec.ctx, h, env, name, value, s)
@@ -166,20 +166,28 @@ func (h *actionStmtHost) materializeOccurrence() (*Instance, error) {
 
 // statementOrder is how stmts may be ordered where the schedule picks it: a body's
 // statements are subactions no succession orders.
-func (h *actionStmtHost) statementOrder(stmts []lower.Statement) *lower.StatementOrder {
+func (h *actionStmtHost) statementOrder(at flowNode, stmts []lower.Statement) *lower.StatementOrder {
 	if len(stmts) < 2 {
 		return nil
 	}
-	order := h.graph.HostedOrder(h.node, stmts)
+	order := h.orderOf(at, stmts)
 	if h.exec.ctx.scheduling().ordersStatements() || order.HasReversePrecedence() || order.HasSkipped() {
 		return order
 	}
 	return nil
 }
 
-func (h *actionStmtHost) statementFootprint(stmts []lower.Statement, i int) lower.Footprint {
-	order := h.graph.HostedOrder(h.node, stmts)
-	fp := order.Footprint(i)
+// orderOf is the order of stmts: statements of the flow node at where one runs in
+// place, else of the host's body or a block within it.
+func (h *actionStmtHost) orderOf(at flowNode, stmts []lower.Statement) *lower.StatementOrder {
+	if at.graph != nil {
+		return h.exec.ctx.model.flowNodeStatementOrder(at, h.graph, stmts)
+	}
+	return h.graph.HostedOrder(h.node, stmts)
+}
+
+func (h *actionStmtHost) statementFootprint(at flowNode, stmts []lower.Statement, i int) lower.Footprint {
+	fp := h.orderOf(at, stmts).Footprint(i)
 	if h.perf == nil || h.perf.decl() == nil {
 		return fp
 	}
@@ -282,10 +290,15 @@ func (h *actionStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 		if env.assign(h.exec.ctx, name, outputs[name]) {
 			continue
 		}
-		if written, err := h.exec.returnEnclosing(h.perf, name, outputs[name], h.exec.owner.assignAround); written || err != nil {
+		if written, err := h.exec.returnEnclosing(h.perf, name, outputs[name], h.exec.owner.forwardAround); written || err != nil {
 			if err != nil {
 				return fmt.Errorf("%s: %w", h.describe(), err)
 			}
+			continue
+		}
+		// With no performing object a name of its type's feature still denotes that
+		// feature, so the body does not hold the output under it.
+		if h.exec.self == nil && h.exec.ctx.needsPerformerFor(s.Scope, name) != nil {
 			continue
 		}
 		env.data.setBody(h.exec.ctx, name, outputs[name])

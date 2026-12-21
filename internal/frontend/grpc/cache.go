@@ -186,10 +186,30 @@ func (m *CachedModel) Semantics() (*runtime.Model, error) {
 	sem.SetSourceText(cachedSourceText(m))
 	model := runtime.NewModel(sem, resolver)
 	model.SetExpressionParser(lower.ExpressionReader(parser.ParseOneExpression, model.Resolver()))
-	for _, doc := range m.Documents {
+	for _, doc := range m.graphDocuments() {
 		model.RegisterSource(doc.Source)
 	}
 	return model, nil
+}
+
+// The graph and its ID readers need identical source order. The library's
+// diagnostic model already holds its documents directly.
+func (m *CachedModel) graphDocuments() []*CachedDocument {
+	if library, ok := m.Library.(*userLibrarySource); ok && m.Index.Base() != nil {
+		return slices.Concat(library.documents, m.Documents)
+	}
+	return m.Documents
+}
+
+func (m *CachedModel) exportLibrary() *export.Library {
+	if m.Library == nil {
+		return nil
+	}
+	base := m.Index.Base()
+	if base == nil && m.Index.Frozen() {
+		base = m.Index
+	}
+	return export.LibraryOf(base, m.Library)
 }
 
 // Primary is the document a model is named by: the only one of a single-document
@@ -253,7 +273,7 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 			m.symCtx.Positional.WithLibrary(m.Library.Read)
 		}
 		m.symCtx.ElementForm = func() symbolfacts.ElementForm { return elementform.New(m.elementIDReader()) }
-		m.symCtx.LibraryName = elementform.LibraryName
+		m.symCtx.LibraryName = func(id string) (string, bool) { return m.exportLibrary().ElementName(id) }
 	})
 	return m.symCtx
 }
@@ -261,8 +281,9 @@ func (m *CachedModel) SymbolContext() *symbolfacts.Context {
 // positionalDocuments pairs each document of the model with its root scope,
 // for the positional identities of its unnamed declarations.
 func (m *CachedModel) positionalDocuments() []symbolfacts.PositionalDocument {
-	docs := make([]symbolfacts.PositionalDocument, 0, len(m.Documents))
-	for _, doc := range m.Documents {
+	sources := m.graphDocuments()
+	docs := make([]symbolfacts.PositionalDocument, 0, len(sources))
+	for _, doc := range sources {
 		if doc == nil || doc.Source == nil {
 			continue
 		}

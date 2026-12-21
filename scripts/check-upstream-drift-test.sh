@@ -39,7 +39,10 @@ SysML.json ptc-25-04-32.json
 PSSM_TestSuite.xmi ptc-18-11-06.xmi
 SysMLv1Tov2.xmi ptc-25-04-10.xmi
 FILES
-digest() { sha256sum "$1" | cut -d' ' -f1; }
+digest() {
+	local file="$1"
+	sha256sum "$file" | cut -d' ' -f1
+}
 
 pilot="$work/pilot.git"
 release="$work/release.git"

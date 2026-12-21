@@ -18,7 +18,7 @@ func lintDiags(t *testing.T, src, code string, mode diag.ConformanceMode) []diag
 	root := parser.New(source.New(name, []byte(src))).ParseFile()
 	idx := newTestIndex()
 	idx.AddDocument(name, root)
-	all := AnalyzeWithOptions(name, source.KindSysML, root, nil, idx, Options{Conformance: mode, ModelHygiene: true, UnusedDefinitions: true})
+	all := AnalyzeWithOptions(name, source.KindSysML, root, nil, idx, Options{Conformance: mode, ModelHygiene: true, UnusedDefinitions: true, RedefinitionsOutsideInheritance: true})
 	var out []diag.Diagnostic
 	for _, d := range all {
 		if d.Code == code {
@@ -320,5 +320,17 @@ func TestUndeclaredSignalLintRuntimeSignalType(t *testing.T) {
 		if got := strings.Join(warned(tc.sender), " "); got != tc.want {
 			t.Errorf("%s: warned %q, want %q", tc.sender, got, tc.want)
 		}
+	}
+}
+
+func TestUndeclaredSignalLintReusesFrozenSenders(t *testing.T) {
+	base, project := newSignalUnion(), newSignalUnion()
+	base.replaceDocument("library", map[string]bool{"Remote": true}, nil)
+	if !project.ReuseDocument(base, "library") || project.ReuseDocument(base, "missing") || !project.sent.Has("Remote") {
+		t.Fatal("expected only the library sender to be available for reuse")
+	}
+	project.replaceDocument("model", map[string]bool{"Remote": true, "Local": true}, nil)
+	if project.sent["Remote"] != 2 || base.sent["Remote"] != 1 || base.sent.Has("Local") {
+		t.Fatal("project senders must not change the library")
 	}
 }

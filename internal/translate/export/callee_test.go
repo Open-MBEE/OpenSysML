@@ -42,7 +42,7 @@ func TestCalleeTextChainAgreesByIdentity(t *testing.T) {
 		d := newDecoder(g, map[rdf.Term]string{
 			node: rdf.SysML + mInvocation, membership: rdf.SysML + mOwningMembership, chain: rdf.SysML + mFeature,
 			foo: rdf.SysML + "CalculationUsage", base: rdf.SysML + "CalculationUsage", typeF: rdf.SysML + "CalculationDefinition",
-		}, nil, nil, nil)
+		}, nil, nil, nil, nil)
 		for iri, qname := range map[rdf.Term]string{foo: "Service::foo", other: "Other::foo", base: "Service::base", typeF: "Service::F"} {
 			g.Add(iri, rdf.SysMLTerm(pQualifiedName), rdf.String(qname))
 			g.Add(iri, rdf.SysMLTerm(pDeclaredName), rdf.String(qname[strings.LastIndex(qname, ":")+1:]))

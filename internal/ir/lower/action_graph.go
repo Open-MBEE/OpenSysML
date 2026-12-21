@@ -923,6 +923,8 @@ type PinBinding struct {
 	// FromValue marks the binding a pin's own value states (`inout n = ticks;`): the
 	// value is the pin's initial value alone when no feature around the node holds it.
 	FromValue bool
+	// InitializerOnly retains a pin initializer's dependency without connecting its ends.
+	InitializerOnly bool
 }
 
 // FlowKind is how a data flow carries its values: streaming, as a `flow` is unless
@@ -1603,6 +1605,46 @@ func (l *actionEdgeLowerer) successionUsage(n *ast.Usage) error {
 	})
 }
 
+// DeclaredSuccession is the edge a succession declared outside any action states by itself,
+// its ends unresolved; it reports false for a declaration that is no two-ended succession.
+func DeclaredSuccession(decl ast.Node, scope *symbols.Scope, resolver *resolve.Resolver) (ActionEdge, bool, error) {
+	weights := &probabilityReader{resolver: resolver, scope: scope}
+	switch n := decl.(type) {
+	case *ast.Usage:
+		if n.Kind != ast.UsageSuccession || len(n.ConnectorEnds) != 2 {
+			return ActionEdge{}, false, nil
+		}
+		weight, err := weights.read(n.Members)
+		if err != nil {
+			return ActionEdge{}, false, err
+		}
+		name, _ := ast.EffectiveName(n)
+		return ActionEdge{
+			decl:               n,
+			Probability:        weight,
+			Name:               name,
+			sourceMultiplicity: n.ConnectorEnds[0].Multiplicity,
+			targetMultiplicity: n.ConnectorEnds[1].Multiplicity,
+		}, true, nil
+	case *ast.InitialNode:
+		if n.Successor == nil {
+			return ActionEdge{}, false, nil
+		}
+		weight, err := weights.read(n.Members)
+		if err != nil {
+			return ActionEdge{}, false, err
+		}
+		return ActionEdge{guard: n.Guard, decl: n, Probability: weight, targetMultiplicity: n.TargetMultiplicity}, true, nil
+	case *ast.SuccessionEdge:
+		weight, err := weights.read(n.Members)
+		if err != nil {
+			return ActionEdge{}, false, err
+		}
+		return ActionEdge{decl: n, Probability: weight, sourceMultiplicity: n.SourceMultiplicity, targetMultiplicity: n.TargetMultiplicity}, true, nil
+	}
+	return ActionEdge{}, false, nil
+}
+
 func hasDeclaredNodeMultiplicity(graph *flowDraft, ends []*ast.ConnectorEnd) bool {
 	for _, end := range ends {
 		node := resolveActionEndpoint(graph, connectorEndReference(end), false)
@@ -1844,7 +1886,7 @@ func lowerPinBindings(graph *flowDraft, nodes nodeLookup, u *ast.Usage, scope *s
 			if chain, feature, ok := assignTarget(other); ok {
 				binding.OtherChain, binding.OtherFeature = chain, feature
 			}
-			binding.OtherParameter = ownParameter(scope, graph.Scope, other)
+			binding.OtherParameter = ownParameter(graph.Scope, binding)
 		}
 		out = append(out, withBindingExprs(binding, graph.Exprs, graph.ends()))
 	}
@@ -2027,6 +2069,16 @@ func lowerEffectiveActionNodeFeatures(graph *flowDraft, node *ast.Usage, scope *
 		graph.Features = make(map[ast.Node][]Feature)
 	}
 	recordNodeScope(graph, node, scope)
+	features := lowerStatedActionNodeFeatures(graph, node, scope, members)
+	if typedBody, _ := mergedTypedActionBody(node, scope); typedBody {
+		features = appendGeneralActionNodeFeatures(graph, scope, features)
+	}
+	graph.Features[node] = features
+}
+
+// lowerStatedActionNodeFeatures are the features members declare on node, each
+// recorded with the scope declaring it and the binding its value states.
+func lowerStatedActionNodeFeatures(graph *flowDraft, node *ast.Usage, scope *symbols.Scope, members []effectiveActionMember) []Feature {
 	var features []Feature
 	for _, member := range members {
 		m, ok := member.Decl.(*ast.Usage)
@@ -2060,44 +2112,61 @@ func lowerEffectiveActionNodeFeatures(graph *flowDraft, node *ast.Usage, scope *
 			graph.Bindings = append(graph.Bindings, withBindingExprs(binding, graph.Exprs, graph.ends()))
 		}
 	}
-	if typedBody, _ := mergedTypedActionBody(node, scope); typedBody {
-		generals, _ := resolve.ActionGeneralization(scope, true)
-		seen := make(map[string]bool, len(features))
-		for _, feature := range features {
-			seen[feature.Name] = true
+	return features
+}
+
+// appendGeneralActionNodeFeatures adds to features those the generals of the
+// action in scope declare, nearest general first.
+func appendGeneralActionNodeFeatures(graph *flowDraft, scope *symbols.Scope, features []Feature) []Feature {
+	generals, _ := resolve.ActionGeneralization(scope, true)
+	seen := make(map[string]bool, len(features))
+	for _, feature := range features {
+		seen[feature.Name] = true
+	}
+	for _, general := range generals {
+		if general == nil || general.Node() == nil {
+			continue
 		}
-		for _, general := range generals {
-			if general == nil || general.Node() == nil {
+		for _, raw := range ast.DeclMembers(general.Node()) {
+			m, ok := unwrapMembership(raw).(*ast.Usage)
+			if !ok {
 				continue
 			}
-			for _, raw := range ast.DeclMembers(general.Node()) {
-				m, ok := unwrapMembership(raw).(*ast.Usage)
-				if !ok || !DeclaresNodeFeature(m) {
-					continue
-				}
-				name, _ := ast.EffectiveName(m)
-				if name == "" {
-					continue
-				}
-				feature, ok := declaredFeature(m, general)
-				if !ok {
-					continue
-				}
-				if seen[name] {
-					// Hidden by a nearer same-named feature: held under its own key
-					// unless that feature redefines it (KerML 1.0 §8.2.3.5.3).
-					feature.Name, feature.Shadowed = ShadowedKey(general.MemberDeclaring(m)), true
-					if feature.Name == "" || seen[feature.Name] || redefinesFeature(graph.resolver, features, name, feature.Node) {
-						continue
-					}
-				}
-				seen[feature.Name] = true
-				graph.recordDeclaredIn(m, general)
-				features = append(features, feature)
+			feature, ok := generalActionNodeFeature(graph, general, m, features, seen)
+			if !ok {
+				continue
 			}
+			seen[feature.Name] = true
+			graph.recordDeclaredIn(m, general)
+			features = append(features, feature)
 		}
 	}
-	graph.Features[node] = features
+	return features
+}
+
+// generalActionNodeFeature is the feature m declares in general as the action
+// inherits it, false when m declares none or a feature already held redefines it.
+func generalActionNodeFeature(graph *flowDraft, general *symbols.Scope, m *ast.Usage, features []Feature, seen map[string]bool) (Feature, bool) {
+	if !DeclaresNodeFeature(m) {
+		return Feature{}, false
+	}
+	name, _ := ast.EffectiveName(m)
+	if name == "" {
+		return Feature{}, false
+	}
+	feature, ok := declaredFeature(m, general)
+	if !ok {
+		return Feature{}, false
+	}
+	if seen[name] {
+		// Hidden by a nearer same-named feature: held under its own key
+		// unless that feature redefines it (KerML 1.0 §8.2.3.5.3).
+		feature.Name, feature.Shadowed = ShadowedKey(general.MemberDeclaring(m)), true
+		if feature.Name == "" || seen[feature.Name] || redefinesFeature(graph.resolver, features, name, feature.Node) {
+			return Feature{}, false
+		}
+	}
+	return feature, true
 }
 
 // declaredFeature is the parameter or attribute a member declares, false for a
@@ -2222,10 +2291,12 @@ func lowerValueBindings(graph *flowDraft) {
 					continue
 				}
 				binding.otherNode, binding.otherPath, binding.OtherPin = other, path, otherPin
-			} else {
-				binding.OtherParameter = ownParameter(feature.Scope, graph.Scope, binding.other)
 			}
-			graph.ValueBindings = append(graph.ValueBindings, withBindingExprs(binding, graph.Exprs, graph.ends()))
+			binding = withBindingExprs(binding, graph.Exprs, graph.ends())
+			if binding.otherNode == nil {
+				binding.OtherParameter = ownParameter(graph.Scope, binding)
+			}
+			graph.ValueBindings = append(graph.ValueBindings, binding)
 		}
 	}
 }
@@ -2238,20 +2309,23 @@ func lowerValueBindings(graph *flowDraft) {
 // declares or inherits — a node's own parameter sharing the frame's name — is
 // that scope's, not the frame's. An end in a general's body (an inherited
 // node's pin) names the frame's parameters as the frame's own body does.
-func ownParameter(scope, frame *symbols.Scope, end ast.Node) string {
-	segments := endSegments(end)
+func ownParameter(frame *symbols.Scope, binding PinBinding) string {
+	segments := endSegments(binding.other)
 	if frame == nil || len(segments) == 0 {
 		return ""
 	}
 	name := segments[len(segments)-1]
 	if len(segments) > 1 {
-		_, owner, sym, ok := qualifiedEndFeature(end, scope)
-		if !ok || !isParameter(sym.Decl) || !declaresFrame(frame, owner.Decl) {
+		owner, sym := binding.OtherOwner, binding.OtherFeatureSym
+		if !binding.FromValue {
+			_, owner, sym, _ = qualifiedEndFeature(binding.other, binding.Scope)
+		}
+		if owner == nil || sym == nil || !isParameter(sym.Decl) || !declaresFrame(frame, owner.Decl) {
 			return ""
 		}
 		return name
 	}
-	for s := scope; s != nil; s = s.Parent() {
+	for s := binding.Scope; s != nil; s = s.Parent() {
 		if declaresFrame(frame, s.Node()) {
 			break
 		}
@@ -2333,13 +2407,10 @@ func valueBinding(node, pin *ast.Usage, name string, scope *symbols.Scope) (PinB
 	if pin.Direction == ast.DirNone && !pin.IsResult || pin.Value == nil || len(endSegments(pin.Value)) == 0 {
 		return PinBinding{}, false
 	}
-	binding := PinBinding{node: node, Pin: name, other: pin.Value, Scope: scope, Decl: pin, FromValue: true}
+	binding := PinBinding{node: node, Pin: name, other: pin.Value, Scope: scope, Decl: pin, FromValue: true,
+		InitializerOnly: pin.ValueIsInitial || pin.ValueIsDefault}
 	if chain, feature, ok := assignTarget(pin.Value); ok {
 		binding.OtherChain, binding.OtherFeature = chain, feature
-		return binding, true
-	}
-	if feature, owner, sym, ok := qualifiedEndFeature(pin.Value, scope); ok {
-		binding.OtherFeature, binding.OtherOwner, binding.OtherFeatureSym = feature, owner, sym
 	}
 	return binding, true
 }

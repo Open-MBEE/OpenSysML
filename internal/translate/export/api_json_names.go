@@ -10,7 +10,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
-	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 type apiJSONNameIndex struct {
@@ -22,6 +21,7 @@ type apiJSONNameIndex struct {
 	chainOwners         [][]rdf.Term
 	externalChainOwners map[string][]rdf.Term
 	catalogTypeMu       sync.Mutex
+	library             *Library
 	catalogModel        *semantics.Model
 	catalogTypes        map[string][]rdf.Term
 	subjectsByID        map[string]rdf.Term
@@ -55,11 +55,12 @@ type apiJSONCatalogNameIndex struct {
 	importedQualified map[string]map[string][]rdf.Term
 }
 
-var apiJSONCatalogNameIndexes sync.Map
+type apiJSONCatalogNamesKey struct{}
 
 // newAPIJSONNameIndex indexes the names of graph, the settled graph the shared index was built for.
 func newAPIJSONNameIndex(graph *rdf.Graph, graphIndex *apiJSONGraphIndex) *apiJSONNameIndex {
-	catalog := identity.LibraryCatalogWithOpenSysML(libs.SharedBase())
+	base := graphIndex.library.base()
+	catalog := identity.LibraryCatalogWithOpenSysML(base)
 	subjects := graphIndex.subjects[:graphIndex.settled]
 	subjectSlots := graphIndex.slots
 	index := &apiJSONNameIndex{
@@ -70,7 +71,8 @@ func newAPIJSONNameIndex(graph *rdf.Graph, graphIndex *apiJSONGraphIndex) *apiJS
 		chainTargetSet:     make([]bool, len(subjects)),
 		chainOwners:        make([][]rdf.Term, len(subjects)),
 		catalog:            catalog,
-		catalogNames:       apiJSONCatalogNames(catalog),
+		library:            graphIndex.library,
+		catalogNames:       base.Derived(apiJSONCatalogNamesKey{}, func() any { return apiJSONCatalogNames(catalog) }).(*apiJSONCatalogNameIndex),
 		catalogTypes:       make(map[string][]rdf.Term),
 		subjectsByID:       make(map[string]rdf.Term),
 		expressionIDs:      make(map[string]bool),
@@ -211,9 +213,6 @@ func (index *apiJSONNameIndex) addOwnedNameInScope(owner, target rdf.Term, name 
 }
 
 func apiJSONCatalogNames(catalog *identity.Catalog) *apiJSONCatalogNameIndex {
-	if cached, ok := apiJSONCatalogNameIndexes.Load(catalog); ok {
-		return cached.(*apiJSONCatalogNameIndex)
-	}
 	index := &apiJSONCatalogNameIndex{
 		byShortName:       make(map[string][]rdf.Term),
 		importedDirect:    make(map[string]map[string][]rdf.Term),
@@ -244,8 +243,7 @@ func apiJSONCatalogNames(catalog *identity.Catalog) *apiJSONCatalogNameIndex {
 			}
 		}
 	}
-	actual, _ := apiJSONCatalogNameIndexes.LoadOrStore(catalog, index)
-	return actual.(*apiJSONCatalogNameIndex)
+	return index
 }
 
 func appendAPIJSONCatalogName(index map[string][]rdf.Term, name string, target rdf.Term) map[string][]rdf.Term {
@@ -576,7 +574,7 @@ func apiJSONCatalogFeatureTypes(index *apiJSONNameIndex, feature rdf.Term) []rdf
 		return nil
 	}
 	if index.catalogModel == nil {
-		index.catalogModel = semantics.NewModel(resolve.New(libs.SharedBase()))
+		index.catalogModel = semantics.NewModel(resolve.New(index.library.base()))
 	}
 	var types []rdf.Term
 	for _, symbol := range index.catalogModel.FeatureTypeSet(element.Symbol) {

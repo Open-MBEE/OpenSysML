@@ -589,6 +589,49 @@ func (inst *Instance) OwnedConnectors(ctx *Context) ([]*Instance, error) {
 	return inst.anonymousConnectors(ctx)
 }
 
+// ownedConnection is a connection, interface or allocation an object owns that no
+// feature names, by its place among the object's anonymous connectors.
+type ownedConnection struct {
+	owner  *Instance
+	index  int
+	member *symbols.Symbol
+	key    anonymousKey
+}
+
+// ownedConnections lists the connections, interfaces and allocations the instance owns
+// that no feature names, in declaration order, making none. A binding or succession is
+// no object whose type asserts anything: what it states is checked where it is declared.
+func (inst *Instance) ownedConnections(ctx *Context) []ownedConnection {
+	members := ctx.anonymousConnectorsOf(inst.types())
+	keys := anonymousKeys(members)
+	inst.holdAnonymous(ctx, len(members))
+	var out []ownedConnection
+	for i, member := range members {
+		if usage, ok := member.Decl.(*ast.Usage); ok && structureUsage(usage.Kind) {
+			out = append(out, ownedConnection{owner: inst, index: i, member: member, key: keys[i]})
+		}
+	}
+	return out
+}
+
+// made reports whether the connection is already materialized.
+func (c ownedConnection) made() bool {
+	return c.owner.anonymous[c.index] != 0
+}
+
+// object is the connection's object, materialized once.
+func (c ownedConnection) object(ctx *Context) (*Instance, error) {
+	defer ctx.beginRun()()
+	if !c.made() {
+		return c.owner.materializeAnonymousConnector(ctx, c.index, c.member, c.key)
+	}
+	conn, ok := ctx.Instance(c.owner.anonymous[c.index])
+	if !ok {
+		return nil, fmt.Errorf("the unnamed %s no longer exists", c.member.Notation())
+	}
+	return conn, nil
+}
+
 // materializeAnonymousConnector materializes the instance's i-th anonymous
 // connector, member, under the identity a carry-over kept for its declaration, key,
 // if any. The connector is returned along with the failure of an older behavior answering it.
@@ -777,6 +820,12 @@ func (inst *Instance) anonymousConnectors(ctx *Context) ([]*Instance, error) {
 // what types it, so the declarations searched are typeSym's own and those of the
 // types it specializes, most specific first.
 func (ctx *Context) anonymousConnectors(typeSym *symbols.Symbol) []*symbols.Symbol {
+	return ctx.anonymousConnectorsAs(typeSym, anonymousConnectorSymbol)
+}
+
+// anonymousConnectorsAs is anonymousConnectors with the symbol standing for each
+// declaration given by symbolOf.
+func (ctx *Context) anonymousConnectorsAs(typeSym *symbols.Symbol, symbolOf func(*symbols.Symbol, *ast.Usage) *symbols.Symbol) []*symbols.Symbol {
 	if typeSym == nil {
 		return nil
 	}
@@ -794,7 +843,7 @@ func (ctx *Context) anonymousConnectors(typeSym *symbols.Symbol) []*symbols.Symb
 			}
 			// A succession or transition carries ends too, and relates its ends in
 			// time rather than joining them, so it is no connector to materialize.
-			sym := anonymousConnectorSymbol(decl, usage)
+			sym := symbolOf(decl, usage)
 			if len(ctx.model.semantics.ConnectorObjectEnds(sym)) < 2 {
 				continue
 			}
