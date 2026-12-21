@@ -766,6 +766,7 @@ $(PROTOC_GEN_ES): $(NODE_DIR)/package-lock.json
 proto-rust: ## Generate Rust stubs and the descriptor for the Rust clients
 	$(BUF) generate api/proto --template api/proto/buf.gen.rust.yaml
 	$(BUF) build api/proto -o client/rust/conformance/sysml.descriptor.binpb
+	cp client/rust/conformance/sysml.descriptor.binpb client/rust/opensysml/src/proto/sysml.descriptor.binpb
 
 proto-csharp: ## Regenerate the C# message classes and gRPC client stub the .NET client in client/dotnet commits
 	@echo "Regenerating C# protobuf stubs..."
