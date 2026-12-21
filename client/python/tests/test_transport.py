@@ -27,7 +27,7 @@ from opensysml import (
     UnsupportedOperationError,
 )
 from opensysml.capabilities import CAPABILITY_ENGINES_EXTERNAL
-from opensysml.connection import CHANNEL_OPTIONS, Connection, named_service
+from opensysml.connection import CHANNEL_OPTIONS, Connection, named_service, service_address
 from opensysml.errors import result_view_of, translate_rpc_errors
 from opensysml.proto import sysml_pb2
 from opensysml.transport import (
@@ -64,6 +64,17 @@ class TestServiceURL:
     def test_a_url_naming_more_than_a_service_is_refused(self, url):
         with pytest.raises(ValueError, match="more than a service"):
             parse_service_url(url)
+
+    def test_a_refused_url_does_not_repeat_its_user_information(self):
+        with pytest.raises(ValueError) as caught:
+            parse_service_url("https://user:hunter2@sysml.example.com")
+        assert "hunter2" not in str(caught.value)
+        assert "user" not in str(caught.value).replace("user information", "")
+
+    def test_a_bare_ipv6_host_is_bracketed(self):
+        address = service_address("::1", 9000)
+        assert (address.host, address.target, address.url) == ("[::1]", "[::1]:9000", "http://[::1]:9000")
+        assert parse_service_url(address.url) == address
 
     def test_a_disagreeing_port_is_refused(self):
         with pytest.raises(ValueError, match="different ports"):
@@ -174,18 +185,27 @@ class _Fake(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         self.server.requests.append((self.path, dict(self.headers.items()), body))
-        status, headers, answer, delay, close = self.server.answers.pop(0)
+        status, headers, answer, delay, close, length, drip = self.server.answers.pop(0)
         if delay:
             time.sleep(delay)
+        if status is None:
+            self.close_connection = True
+            return
         self.send_response(status)
         for name, value in headers.items():
             self.send_header(name, value)
-        self.send_header("Content-Length", str(len(answer)))
+        self.send_header("Content-Length", str(len(answer) if length is None else length))
         if close:
             self.send_header("Connection", "close")
             self.close_connection = True
         self.end_headers()
-        self.wfile.write(answer)
+        if not drip:
+            self.wfile.write(answer)
+            return
+        for byte in answer:
+            self.wfile.write(bytes([byte]))
+            self.wfile.flush()
+            time.sleep(drip)
 
     def log_message(self, *args):
         pass
@@ -197,9 +217,12 @@ def fake():
     server.daemon_threads = True
     server.requests, server.answers = [], []
 
-    def answer(status=200, body=b"", content_type="application/proto", delay=0.0, close=False, **headers):
+    def answer(status=200, body=b"", content_type="application/proto", delay=0.0, close=False,
+               length=None, drip=0.0, **headers):
+        """Queue an answer; status None drops the connection unanswered, length
+        sends that Content-Length instead, and drip sends the body a byte at a time."""
         headers = {"Content-Type": content_type, **{k.replace("_", "-"): v for k, v in headers.items()}}
-        server.answers.append((status, headers, body, delay, close))
+        server.answers.append((status, headers, body, delay, close, length, drip))
 
     server.answer = answer
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -282,7 +305,7 @@ class TestConnectProtocol:
             assert client._idle == []
             assert client.GetServerInfo(sysml_pb2.ServerInfoRequest()).version == "v10"
 
-    def test_an_idle_connection_dropped_meanwhile_is_retried_on_a_new_one(self, fake):
+    def test_an_idle_connection_dropped_meanwhile_is_replaced_before_the_call(self, fake):
         fake.answer(body=_info().SerializeToString())
         fake.answer(body=_info("v10").SerializeToString())
         with ConnectClient(fake.address) as client:
@@ -291,6 +314,66 @@ class TestConnectProtocol:
             stale.sock.shutdown(socket.SHUT_RDWR)
             assert client.GetServerInfo(sysml_pb2.ServerInfoRequest()).version == "v10"
         assert len(fake.requests) == 2
+
+    def test_a_call_whose_connection_drops_unanswered_is_not_sent_again(self, fake):
+        fake.answer(body=_info().SerializeToString())
+        fake.answer(status=None)
+        fake.answer(body=_info("v10").SerializeToString())
+        with ConnectClient(fake.address) as client:
+            client.GetServerInfo(sysml_pb2.ServerInfoRequest())
+            with pytest.raises(ConnectCallError) as caught:
+                client.Instantiate(sysml_pb2.InstantiateRequest(model_hash="h"))
+        assert caught.value.code() == grpc.StatusCode.UNAVAILABLE
+        assert "unknown" in caught.value.details()
+        assert len(fake.requests) == 2
+
+    def test_an_answer_shorter_than_its_length_is_refused(self, fake):
+        body = _info().SerializeToString()
+        fake.answer(body=body, length=len(body) + 8, close=True)
+        with ConnectClient(fake.address) as client:
+            with pytest.raises(ConnectCallError) as caught:
+                client.GetServerInfo(sysml_pb2.ServerInfoRequest())
+        assert caught.value.code() == grpc.StatusCode.INTERNAL
+
+    def test_an_answer_that_closes_the_connection_still_meets_the_deadline(self, fake):
+        fake.answer(body=b"x" * 40, close=True, drip=0.05)
+        with ConnectClient(fake.address) as client:
+            started = time.monotonic()
+            with pytest.raises(ConnectCallError) as caught:
+                client.GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.5)
+        assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+        assert time.monotonic() - started < 1.5
+
+    def test_an_answer_over_the_bound_is_refused(self, fake, monkeypatch):
+        monkeypatch.setattr("opensysml.transport.MAX_RESPONSE_BYTES", 64)
+        fake.answer(body=b"x" * 65)
+        with ConnectClient(fake.address) as client:
+            with pytest.raises(ConnectCallError) as caught:
+                client.GetServerInfo(sysml_pb2.ServerInfoRequest())
+        assert caught.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
+
+    def test_a_gzip_answer_inflating_past_the_bound_is_refused(self, fake, monkeypatch):
+        monkeypatch.setattr("opensysml.transport.MAX_RESPONSE_BYTES", 64)
+        fake.answer(body=gzip.compress(b"\0" * 10_000), Content_Encoding="gzip")
+        with ConnectClient(fake.address) as client:
+            with pytest.raises(ConnectCallError) as caught:
+                client.GetServerInfo(sysml_pb2.ServerInfoRequest())
+        assert caught.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
+
+    def test_a_truncated_gzip_answer_is_refused(self, fake):
+        fake.answer(body=gzip.compress(_info().SerializeToString())[:-6], Content_Encoding="gzip")
+        with ConnectClient(fake.address) as client:
+            with pytest.raises(ConnectCallError) as caught:
+                client.GetServerInfo(sysml_pb2.ServerInfoRequest())
+        assert caught.value.code() == grpc.StatusCode.INTERNAL
+
+    def test_root_certificates_replace_the_systems(self, tmp_path):
+        cert, _ = _certificate(tmp_path)
+        address = ServiceAddress("https", "localhost", 1)
+        given = ConnectClient(address, root_certificates=open(cert, "rb").read())
+        system = ConnectClient(address)
+        assert given._tls.cert_store_stats()["x509"] == 1
+        assert system._tls.cert_store_stats()["x509"] != 1
 
     def test_a_closed_client_sends_nothing(self, fake):
         client = ConnectClient(fake.address)

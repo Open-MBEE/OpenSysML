@@ -15,12 +15,12 @@ its error hierarchy exactly as it does a gRPC failure.
 
 import base64
 import binascii
-import gzip
 import http.client
 import ipaddress
 import json
 import math
 import os
+import select
 import socket
 import ssl
 import threading
@@ -52,6 +52,10 @@ CONNECT_PROTOCOL_VERSION = "1"
 
 #: The longest timeout ``Connect-Timeout-Ms`` can carry: ten digits.
 MAX_CONNECT_TIMEOUT_MS = 9_999_999_999
+
+#: Bytes one Connect answer may hold, as sent and once inflated: the Go
+#: client's DefaultMaxResponseBytes.
+MAX_RESPONSE_BYTES = 128 << 20
 
 #: Characters of an answer that is not a Connect error quoted in the failure.
 EXCERPT_LENGTH = 200
@@ -371,6 +375,26 @@ def _connect_error(body, method):
     return ConnectCallError(code, message or "", decoded)
 
 
+class _TooLarge(Exception):
+    """An answer outgrew MAX_RESPONSE_BYTES while it was read."""
+
+
+def _dropped(connection):
+    """Whether an idle connection was closed by the service while it waited.
+
+    An idle connection has nothing to read, so a readable one holds the
+    service's end of it (or bytes nobody asked for) and must not carry a call.
+    """
+    sock = connection.sock
+    if sock is None:
+        return True
+    try:
+        readable, _, _ = select.select([sock], [], [], 0)
+    except (OSError, ValueError):
+        return True
+    return bool(readable)
+
+
 class _Deadline:
     """When a call must be over, and what is left of it."""
 
@@ -395,9 +419,10 @@ class ConnectClient:
     ``Connect-Timeout-Ms`` and also enforced here, since the service does not
     cut a running call short. A gzip answer is accepted; no redirect is
     followed and no proxy is used. Idle HTTP connections are kept for the next
-    call; a call that fails on one the service had already closed, before any
-    of the answer arrived, is sent once more on a new connection, and no call
-    is retried otherwise.
+    call, and one the service closed meanwhile is dropped before a call is sent
+    on it; no call is ever sent twice, since a call such as ``Instantiate`` is
+    not idempotent. An answer is bounded by :data:`MAX_RESPONSE_BYTES`, as
+    sent and once inflated.
 
     Methods are looked up by name, as on a gRPC stub: ``client.GetServerInfo(
     request, timeout=5)`` returns the response or raises
@@ -484,9 +509,12 @@ class ConnectClient:
                 raise ConnectCallError(
                     grpc.StatusCode.CANCELLED, f"the connection to {self._address.url} is closed"
                 )
-            if self._idle:
-                return self._idle.pop(), True
-        return self._new_connection(timeout), False
+            while self._idle:
+                connection = self._idle.pop()
+                if not _dropped(connection):
+                    return connection
+                connection.close()
+        return self._new_connection(timeout)
 
     def _give_back(self, connection):
         with self._lock:
@@ -510,26 +538,21 @@ class ConnectClient:
             if left is not None:
                 milliseconds = min(max(math.ceil(left * 1000), 1), MAX_CONNECT_TIMEOUT_MS)
                 headers["Connect-Timeout-Ms"] = str(milliseconds)
-            for attempt in (0, 1):
-                connection, reused = self._take(deadline.remaining())
-                try:
-                    status, response_headers, answer = self._exchange(
-                        connection, path, body, headers, deadline
-                    )
-                except (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError):
-                    connection.close()
-                    # The service closed a connection it had left idle: nothing was answered.
-                    if reused and attempt == 0:
-                        continue
-                    raise
-                except BaseException:
-                    connection.close()
-                    raise
-                if response_headers.get("connection", "").lower() == "close":
-                    connection.close()
-                else:
-                    self._give_back(connection)
-                return self._read(method, status, response_headers, answer, response_class)
+            connection = self._take(deadline.remaining())
+            try:
+                status, response_headers, answer = self._exchange(
+                    connection, path, body, headers, deadline
+                )
+            except BaseException:
+                connection.close()
+                raise
+            if response_headers.get("connection", "").lower() == "close":
+                connection.close()
+            else:
+                self._give_back(connection)
+            return self._read(method, status, response_headers, answer, response_class)
+        except _TooLarge:
+            raise self._too_large(method) from None
         except socket.timeout:
             raise ConnectCallError(
                 grpc.StatusCode.DEADLINE_EXCEEDED,
@@ -540,6 +563,12 @@ class ConnectClient:
             raise ConnectCallError(
                 grpc.StatusCode.UNAVAILABLE,
                 f"{method}: TLS with {self._address.url} failed: {exc}",
+            ) from exc
+        except http.client.RemoteDisconnected as exc:
+            raise ConnectCallError(
+                grpc.StatusCode.UNAVAILABLE,
+                f"{method}: {self._address.url} dropped the connection before answering: "
+                f"{exc}; whether the service received the call is unknown",
             ) from exc
         except http.client.HTTPException as exc:
             raise ConnectCallError(
@@ -561,33 +590,63 @@ class ConnectClient:
         if connection.sock is not None:
             connection.sock.settimeout(left)
         connection.request("POST", path, body=body, headers=headers)
-        if connection.sock is not None:
-            connection.sock.settimeout(deadline.remaining())
+        # Held here: an answer that closes the connection takes the socket off it.
+        sock = connection.sock
+        if sock is not None:
+            sock.settimeout(deadline.remaining())
         response = connection.getresponse()
         chunks = []
-        while True:
-            if connection.sock is not None:
-                connection.sock.settimeout(deadline.remaining())
-            chunk = response.read1(1 << 16) if hasattr(response, "read1") else response.read(1 << 16)
+        size = 0
+        # read1 returns after one receive, so the deadline is checked between them.
+        while response.length != 0:
+            if sock is not None and not response.isclosed():
+                sock.settimeout(deadline.remaining())
+            chunk = response.read1(1 << 16)
             if not chunk:
                 break
+            size += len(chunk)
+            if size > MAX_RESPONSE_BYTES:
+                raise _TooLarge()
             chunks.append(chunk)
+        if response.length:
+            raise http.client.IncompleteRead(b"".join(chunks), response.length)
+        # Marks a whole answer read, which read1 alone does not on Python 3.10, so
+        # the connection can carry the next call.
+        response.read()
         answer = b"".join(chunks)
         headers = {name.lower(): value for name, value in response.getheaders()}
         return response.status, headers, answer
+
+    def _too_large(self, method):
+        return ConnectCallError(
+            grpc.StatusCode.RESOURCE_EXHAUSTED,
+            f"{method}: the answer from {self._address.url} is larger than "
+            f"{MAX_RESPONSE_BYTES} bytes",
+        )
 
     def _decoded(self, method, headers, answer):
         coding = headers.get("content-encoding", "identity").strip().lower()
         if coding in ("", "identity"):
             return answer
         if coding == "gzip":
+            inflater = zlib.decompressobj(wbits=16 + zlib.MAX_WBITS)
             try:
-                return gzip.decompress(answer)
-            except (OSError, EOFError, zlib.error) as exc:
+                inflated = inflater.decompress(answer, MAX_RESPONSE_BYTES)
+                if inflater.unconsumed_tail:
+                    raise self._too_large(method)
+                inflated += inflater.flush()
+            except zlib.error as exc:
                 raise ConnectCallError(
                     grpc.StatusCode.INTERNAL,
                     f"{method}: the gzip answer from {self._address.url} could not be read: {exc}",
                 ) from exc
+            if not inflater.eof or inflater.unused_data:
+                raise ConnectCallError(
+                    grpc.StatusCode.INTERNAL,
+                    f"{method}: the gzip answer from {self._address.url} could not be read: "
+                    f"it is truncated or carries data after its end",
+                )
+            return inflated
         raise ConnectCallError(
             grpc.StatusCode.INTERNAL,
             f"{method}: {self._address.url} encoded its answer as {coding!r}, where "
