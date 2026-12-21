@@ -92,11 +92,12 @@ func (r *elementReader) answer(sym *symbols.Symbol, ok bool, id string, properti
 		// The model's namespace of a library's name is the one the name is read under.
 		return &pb.GetElementPropertiesResponse{Error: fmt.Sprintf("element not found: %s", id)}
 	}
-	resp := libraryElementProperties(id, properties, byName)
+	library := r.model.exportLibrary()
+	resp := libraryElementProperties(library, id, properties, byName)
 	if ok && resp.Error == "" {
 		// A read of every property lists only what the library form populates.
 		if len(properties) == 0 && !slices.ContainsFunc(resp.Properties, isFeaturingType) {
-			named := libraryElementProperties(id, []string{"featuringType"}, byName)
+			named := libraryElementProperties(library, id, []string{"featuringType"}, byName)
 			if r.addModelFeaturingTypes(sym, named) {
 				resp.Properties = append(resp.Properties, named.Properties...)
 			}
@@ -260,8 +261,8 @@ func (s *Service) looksUpByName(req *pb.GetElementPropertiesRequest) bool {
 
 // libraryElementProperties answers a standard-library element from the API
 // element form of its own library document.
-func libraryElementProperties(id string, properties []string, byName bool) *pb.GetElementPropertiesResponse {
-	element, form, known, err := libraryElementForm(id, byName)
+func libraryElementProperties(library *export.Library, id string, properties []string, byName bool) *pb.GetElementPropertiesResponse {
+	element, form, known, err := library.ElementForm(id, byName)
 	if err != nil {
 		return &pb.GetElementPropertiesResponse{Error: err.Error()}
 	}
@@ -279,15 +280,6 @@ func libraryElementProperties(id string, properties []string, byName bool) *pb.G
 		resp.Properties = append(resp.Properties, libraryElementPropertyOf(form, element, name))
 	}
 	return resp
-}
-
-// libraryElementForm reads a standard-library element by qualified name alone (byName),
-// else by the form's id or the name GetSymbol reports it under.
-func libraryElementForm(id string, byName bool) (export.APIJSONElement, *export.ElementForm, bool, error) {
-	if byName {
-		return export.LibraryElementFormNamed(id)
-	}
-	return export.LibraryElementForm(id)
 }
 
 // elementReader answers a model's element properties over the shared reader (elementids.Reader), whose
@@ -331,13 +323,15 @@ func (m *CachedModel) impliedElementReader() *elementReader {
 // newElementReader builds a property reader over the model's symbols, its semantic model including
 // the implied relationships or leaving them out for every element alike.
 func (m *CachedModel) newElementReader(includeImplied bool) *elementReader {
-	documents := make([]elementids.Document, 0, len(m.Documents))
-	for _, doc := range m.Documents {
+	sources := m.graphDocuments()
+	documents := make([]elementids.Document, 0, len(sources))
+	for _, doc := range sources {
 		if doc != nil {
 			documents = append(documents, elementids.Document{File: doc.Source, Root: doc.Root, Unreadable: elementids.Unreadable(doc.Source, doc.ParseDiags)})
 		}
 	}
 	core := elementids.OpenReader(m.Index, documents, elementids.ReaderOptions{
+		Library:        m.exportLibrary(),
 		IncludeImplied: includeImplied,
 		SourceText:     cachedSourceText(m),
 		// The symbol context memoizes without locking: every read that addresses holds its lock.

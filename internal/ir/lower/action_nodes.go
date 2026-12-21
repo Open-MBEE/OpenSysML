@@ -72,17 +72,27 @@ func actionMembers(actionDecl ast.Node) ([]ast.Node, error) {
 	return nil, errPartOfOwner(actionDecl)
 }
 
+// ErrPartOfOwner is the error of lowering a declaration that has no graph but its owner's.
+var ErrPartOfOwner = errors.New("part of its owner's graph")
+
+// partOfOwnerError says in words which part of its owner's graph a declaration is.
+type partOfOwnerError struct{ what string }
+
+func (e *partOfOwnerError) Error() string { return e.what }
+
+func (e *partOfOwnerError) Is(target error) bool { return target == ErrPartOfOwner }
+
 // errPartOfOwner says in words that decl, no usage or definition, has no graph but its owner's.
 func errPartOfOwner(decl ast.Node) error {
 	switch decl.(type) {
 	case *ast.TransitionMember:
-		return errors.New("a transition is an edge of its owner's graph")
+		return &partOfOwnerError{"a transition is an edge of its owner's graph"}
 	case *ast.SubstateMember:
-		return errors.New("a state declared without a body is a vertex of its owner's graph")
+		return &partOfOwnerError{"a state declared without a body is a vertex of its owner's graph"}
 	case *ast.ForkNode, *ast.JoinNode, *ast.MergeNode, *ast.DecisionNode:
-		return errors.New("a control node is a node of its owner's graph")
+		return &partOfOwnerError{"a control node is a node of its owner's graph"}
 	}
-	return errors.New("it is lowered as part of its owner's graph")
+	return &partOfOwnerError{"it is lowered as part of its owner's graph"}
 }
 
 func collectActionNodes(members []ast.Node, scope *symbols.Scope, resolver *resolve.Resolver) (*flowDraft, error) {
@@ -189,23 +199,29 @@ func collectInheritedActionNodes(graph *flowDraft, members []ast.Node) {
 			}
 			ensureInheritedActionNode(graph, n.Target)
 		case *ast.Usage:
-			switch {
-			case n.Kind == ast.UsageFlow && n.FlowEnds != nil:
-				for _, end := range []ast.Node{n.FlowEnds.From, n.FlowEnds.To} {
-					segments := endSegments(end)
-					if len(segments) == 0 {
-						continue
-					}
-					nodeName := &ast.QualifiedName{}
-					nodeName.NodeSpan = end.Span()
-					nodeName.SetSingleton(ast.NameSegment{Text: segments[0], Span: end.Span()})
-					ensureInheritedActionNode(graph, nodeName)
-				}
-			case n.Kind == ast.UsageSuccession && len(n.ConnectorEnds) == 2:
-				ensureInheritedActionNode(graph, connectorEndReference(n.ConnectorEnds[0]))
-				ensureInheritedActionNode(graph, connectorEndReference(n.ConnectorEnds[1]))
-			}
+			collectInheritedUsageEndNodes(graph, n)
 		}
+	}
+}
+
+// collectInheritedUsageEndNodes ensures the inherited nodes a flow's or a
+// succession's ends name.
+func collectInheritedUsageEndNodes(graph *flowDraft, n *ast.Usage) {
+	switch {
+	case n.Kind == ast.UsageFlow && n.FlowEnds != nil:
+		for _, end := range []ast.Node{n.FlowEnds.From, n.FlowEnds.To} {
+			segments := endSegments(end)
+			if len(segments) == 0 {
+				continue
+			}
+			nodeName := &ast.QualifiedName{}
+			nodeName.NodeSpan = end.Span()
+			nodeName.SetSingleton(ast.NameSegment{Text: segments[0], Span: end.Span()})
+			ensureInheritedActionNode(graph, nodeName)
+		}
+	case n.Kind == ast.UsageSuccession && len(n.ConnectorEnds) == 2:
+		ensureInheritedActionNode(graph, connectorEndReference(n.ConnectorEnds[0]))
+		ensureInheritedActionNode(graph, connectorEndReference(n.ConnectorEnds[1]))
 	}
 }
 

@@ -22,7 +22,8 @@ import (
 // adds 250 KB+ or 1.55 MB and trips it: 1,662,502 bytes under go1.27.3 on 2026-11-09 at develop ddc4a547fe, with or without the library snapshot it never embeds.
 // Widened on 2026-12-05 to the size the merge queue measured at develop e821309354 plus 500,000 bytes: 1,685,132 gzipped, so syntaxGzipBudget = 2,185,132; every WebAssembly
 // gzip budget is pinned this way, measured develop plus 500 KB, and re-pinned at each release.
-const syntaxGzipBudget = 2185132
+// Re-pinned on 2026-12-17 for release 0.14.0 to the size measured at release/0.14.0 dfec755c7f with the 0.14.0 version bump on top, under go1.27.5, plus 500,000 bytes: 1,705,724 gzipped, so syntaxGzipBudget = 2,205,724.
+const syntaxGzipBudget = 2205724
 
 // syntaxCalls are the calls the stdio session and the host surface both make,
 // one of each method over its fixture.

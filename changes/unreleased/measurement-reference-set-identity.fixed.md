@@ -1,1 +1,0 @@
-- A set now counts measurement references by their unit identity, not by the spelling used for the unit. Imported and qualified names for the same named dimension-one unit, and aliases of the identity unit, no longer appear twice.

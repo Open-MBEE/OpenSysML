@@ -111,6 +111,11 @@ func NewDirSource(dir string) Source {
 	return &dirSource{dir: dir}
 }
 
+// isModelFile reports whether a library path names a KerML or SysML file.
+func isModelFile(path string) bool {
+	return strings.HasSuffix(path, ".kerml") || strings.HasSuffix(path, ".sysml")
+}
+
 type embedSource struct{}
 
 func (s *embedSource) List() []string {
@@ -122,7 +127,7 @@ func (s *embedSource) List() []string {
 			return err
 		}
 		// Only include .kerml and .sysml files, skip LICENSE/NOTICE
-		if strings.HasSuffix(path, ".kerml") || strings.HasSuffix(path, ".sysml") {
+		if isModelFile(path) {
 			// Strip "stdlib/" prefix to get relative path
 			relPath := strings.TrimPrefix(path, "stdlib/")
 			out = append(out, relPath)
@@ -131,7 +136,7 @@ func (s *embedSource) List() []string {
 	})
 	units, _ := fs.ReadDir(extensionslibrary.FS(), "libraries")
 	for _, unit := range units {
-		if name := unit.Name(); strings.HasSuffix(name, ".kerml") || strings.HasSuffix(name, ".sysml") {
+		if name := unit.Name(); isModelFile(name) {
 			out = append(out, ExtensionsDir+"/"+name)
 		}
 	}
@@ -157,7 +162,7 @@ func (s *dirSource) List() []string {
 			return err
 		}
 		// Only include .kerml and .sysml files
-		if strings.HasSuffix(path, ".kerml") || strings.HasSuffix(path, ".sysml") {
+		if isModelFile(path) {
 			// Get relative path from base dir
 			relPath, err := filepath.Rel(s.dir, path)
 			if err == nil {

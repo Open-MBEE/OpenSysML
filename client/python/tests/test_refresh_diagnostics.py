@@ -12,6 +12,7 @@ import grpc
 import pytest
 
 from opensysml import Connection
+from opensysml.capabilities import CAPABILITY_USER_LIBRARY, MissingCapabilityError
 from opensysml.errors import InvalidRequestError, ModelNotFoundError
 from opensysml.proto import sysml_pb2, sysml_pb2_grpc
 
@@ -29,9 +30,14 @@ class FakeService(sysml_pb2_grpc.SysMLServiceServicer):
     def __init__(self, status=None):
         self._status = status
         self.requests = []
+        self.user_library_configured = True
+        self.capabilities = [CAPABILITY_USER_LIBRARY]
 
     def GetServerInfo(self, request, context):
-        return sysml_pb2.ServerInfoResponse(version="fake", capabilities=[])
+        return sysml_pb2.ServerInfoResponse(
+            version="fake", capabilities=self.capabilities,
+            user_library_configured=self.user_library_configured,
+        )
 
     def ParseFile(self, request, context):
         return sysml_pb2.ParseFileResponse(
@@ -95,6 +101,36 @@ def test_the_selection_reaches_the_service_as_sent(fake_service):
     assert [d.code for d in default] == ["undeclared-signal"]
     assert [d.code for d in selected] == ["rounded-real-literal"]
     assert [d.code for d in model.diagnostics] == ["undeclared-signal"]
+
+
+def test_user_library_diagnostics_target_and_conformance_reach_existing_service(fake_service):
+    port, service = fake_service()
+    with Connection(port=port, auto_start=False) as conn:
+        diagnostics = conn.diagnostics(user_library=True, strict_conformance=True)
+
+    assert [diagnostic.code for diagnostic in diagnostics] == ["undeclared-signal"]
+    assert service.requests == [sysml_pb2.DiagnosticsRequest(
+        user_library=True, strict_conformance=True,
+    )]
+
+
+def test_old_service_never_receives_user_library_target(fake_service, monkeypatch):
+    port, service = fake_service()
+    service.capabilities = []
+    monkeypatch.setenv("OPENSYSML_USER_LIBRARY_PATH", "local-only")
+    with Connection(port=port, auto_start=False) as conn:
+        with pytest.raises(MissingCapabilityError):
+            conn.diagnostics(user_library=True)
+    assert service.requests == []
+
+
+def test_user_library_diagnostics_require_configured_library(fake_service):
+    port, service = fake_service()
+    service.user_library_configured = False
+    with Connection(port=port, auto_start=False) as conn:
+        with pytest.raises(ValueError, match="no configured user library"):
+            conn.diagnostics(user_library=True)
+    assert service.requests == []
 
 
 def test_a_code_naming_no_lint_is_an_invalid_request(fake_service):

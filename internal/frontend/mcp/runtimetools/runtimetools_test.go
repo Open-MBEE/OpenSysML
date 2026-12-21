@@ -1207,6 +1207,34 @@ func TestEveryCapabilityIsServedByATool(t *testing.T) {
 	}
 }
 
+func TestUserLibraryDiagnostics(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "bad.sysml"), []byte("package Bad { part x : Missing; }"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := sysmlgrpc.NewService(2, "test", sysmlgrpc.WithUserLibraryPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(svc.Close)
+	h := attach(t, svc)
+	var info pb.ServerInfoResponse
+	h.ok("server_info", map[string]any{}, &info)
+	if !info.GetUserLibraryConfigured() {
+		t.Fatal("server_info did not report the configured library")
+	}
+	for _, strict := range []bool{false, true} {
+		var resp pb.DiagnosticsResponse
+		h.ok("diagnostics", map[string]any{"userLibrary": true, "strictConformance": strict}, &resp)
+		if len(resp.GetDiagnostics()) == 0 || resp.Diagnostics[0].GetSpan().GetFile() != "bad.sysml" {
+			t.Fatalf("library diagnostics: %v", &resp)
+		}
+	}
+	if msg := h.fails("diagnostics", map[string]any{"userLibrary": true, "paths": []string{"demo.sysml"}}); !strings.Contains(msg, "INVALID_ARGUMENT") {
+		t.Fatalf("mixed targets: %s", msg)
+	}
+}
+
 func TestDiagnosticsReportsEveryDiagnostic(t *testing.T) {
 	h := attach(t, newService(t))
 	var resp pb.DiagnosticsResponse

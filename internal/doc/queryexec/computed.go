@@ -764,8 +764,8 @@ func quantityOperand(value Value) (semantics.Quantity, bool) {
 	if value.Kind() == ValueQuantity {
 		return value.Quantity()
 	}
-	if real, ok := value.Real(); ok {
-		return semantics.Quantity{Num: semantics.Value{Kind: semantics.ValReal, Real: real}, Unit: semantics.UnitOne()}, true
+	if number, ok := value.Real(); ok {
+		return semantics.Quantity{Num: semantics.Value{Kind: semantics.ValReal, Real: number}, Unit: semantics.UnitOne()}, true
 	}
 	return semantics.Quantity{}, false
 }

@@ -11,7 +11,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
-	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // elementIdentity is one element's effective repository identity, in the
@@ -83,16 +82,20 @@ type identityFacts struct {
 // library and resolves each, as a workspace does: a reference from one to an
 // element another declares resolves to it. A library file among them takes the
 // bundled one's place, as it does for analyzeDocument.
-func analyzeModel(documents []ModelDocument) (*resolve.Resolver, *semantics.Model) {
-	idx := libs.NewModelIndex()
+func analyzeModel(documents []ModelDocument, snapshot *Library) (*resolve.Resolver, *semantics.Model) {
+	base := snapshot.base()
+	idx := symbols.NewOverlay(base)
 	for _, doc := range documents {
 		name, digest := doc.File.Name(), symbols.TextDigest(doc.File.Bytes())
+		if scope := base.DocumentRoot(name); snapshot != nil && scope != nil && scope.Node() == doc.Root {
+			continue
+		}
 		library := ""
 		if lib, _, ok := idx.LibraryDocumentByDigest(digest); ok && idx.DocumentKind(lib) == doc.File.Kind() {
 			library = lib
 		}
 		if library == "" {
-			library = documentLibrary(doc.File, doc.Root)
+			library = documentLibraryOver(doc.File, doc.Root, base)
 		}
 		tier := idx.DocumentLibraryTier(library)
 		if tier.Library() {
@@ -116,9 +119,10 @@ func analyzeModel(documents []ModelDocument) (*resolve.Resolver, *semantics.Mode
 
 // analyzeDocument indexes one parsed document over the standard library and resolves every
 // name it writes; a library file, or a copy in its language rooted at its packages, takes the bundled one's place.
-func analyzeDocument(file *source.SourceFile, root *ast.RootNamespace, library string) (*resolve.Resolver, *semantics.Model) {
+func analyzeDocument(file *source.SourceFile, root *ast.RootNamespace, library string, snapshot *Library) (*resolve.Resolver, *semantics.Model) {
 	name := file.Name()
-	idx := libs.NewModelIndex()
+	base := snapshot.base()
+	idx := symbols.NewOverlay(base)
 	digest := symbols.TextDigest(file.Bytes())
 	if library == "" {
 		if doc, _, ok := idx.LibraryDocumentByDigest(digest); ok && idx.DocumentKind(doc) == file.Kind() {
@@ -126,7 +130,7 @@ func analyzeDocument(file *source.SourceFile, root *ast.RootNamespace, library s
 		}
 	}
 	if library == "" {
-		library = documentLibrary(file, root)
+		library = documentLibraryOver(file, root, base)
 	}
 	tier := idx.DocumentLibraryTier(library)
 	if tier.Library() {

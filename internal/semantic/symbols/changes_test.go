@@ -238,3 +238,40 @@ func TestChangesWithOnlySpellingsIsNotEmpty(t *testing.T) {
 		t.Fatal("the zero Changes is not empty")
 	}
 }
+
+func TestSegmentUsesDisjointAdditions(t *testing.T) {
+	base := NewIndex()
+	addDoc(t, base, "lib.sysml", "package Lib { part def Base; }")
+	uses := make(SegmentUses)
+	view := base.RecordingSegmentUses(uses)
+	view.ShortNamed("Base")
+	view.ShortNamed("Alias")
+	view.ShortNamed("Other")
+	view.ShortNamed("Wide")
+	view.readSegment("Wide")
+	view.NamesSeveral("Unique")
+	base.Freeze()
+	idx := NewOverlay(base)
+	addDoc(t, idx, "project.sysml", `package Project {
+ part def Base;
+ part def <Other> Different;
+ alias Alias for Base;
+ part def Wide;
+ part def Unknown;
+ part def Unique;
+ }`)
+	for _, tc := range []struct {
+		name string
+		safe bool
+	}{
+		{"Base", true}, {"Other", false}, {"Alias", false}, {"Wide", false}, {"Unknown", false}, {"Unique", true},
+	} {
+		if got := uses.UnaffectedByAddition(base, idx, "Project::"+tc.name); got != tc.safe {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.safe)
+		}
+	}
+	addDoc(t, idx, "second.sysml", "package Second { part def Unique; }")
+	if uses.UnaffectedByAddition(base, idx, "Second::Unique") {
+		t.Error("missed new ambiguity")
+	}
+}

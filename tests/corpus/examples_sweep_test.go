@@ -314,8 +314,8 @@ func examplesSweep(t *testing.T, part sweepPart) {
 	next := make(chan int)
 	var loading sync.WaitGroup
 	for w := 0; w < workers; w++ {
-		// Each worker's own service, caching the one model it has in hand: a shared LRU could
-		// evict a worker's model between its RPCs, and a larger one would hold models already checked.
+		// Each worker's own service, loading the library once for its checks; each check caches its
+		// model in an Isolated copy, so no LRU evicts it between RPCs and none keeps it past its check.
 		srv, err := grpc.NewService(1, "test")
 		if err != nil {
 			t.Fatal(err)
@@ -323,6 +323,7 @@ func examplesSweep(t *testing.T, part sweepPart) {
 		loading.Add(1)
 		go func() {
 			defer loading.Done()
+			defer srv.Close()
 			for i := range next {
 				m := models[i]
 				<-slots
@@ -584,8 +585,15 @@ func settledCollectionsHold(graph *rdf.Graph) error {
 
 // elementPropertiesAgree compares GetElementProperties with what the api-json export writes for every
 // (element, metamodel property) pair of the model, noting each disagreement by class; returns the counts.
-func elementPropertiesAgree(t *testing.T, ctx context.Context, srv *grpc.Service, m *sweepModel, agreement *agreementCounts) (elements, pairs int) {
+func elementPropertiesAgree(t *testing.T, ctx context.Context, worker *grpc.Service, m *sweepModel, agreement *agreementCounts) (elements, pairs int) {
 	absolute, err := filepath.Abs(m.path)
+	if err != nil {
+		t.Errorf("%s: %v", m.rel, err)
+		return
+	}
+	// Dropped on return: a cache the worker kept would hold this model's parse and property memos,
+	// hundreds of MiB, while it loads the next.
+	srv, err := worker.Isolated()
 	if err != nil {
 		t.Errorf("%s: %v", m.rel, err)
 		return

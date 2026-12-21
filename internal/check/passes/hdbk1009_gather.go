@@ -74,7 +74,6 @@ func (u *hdbkUnion) Regather(ctx *Context, g *Gathers, doc string, changed map[s
 	if a == nil {
 		return
 	}
-	old := u.perDoc[doc]
 	var cur *hdbkFacts
 	if g.Gathered(doc) {
 		cur = newHDBKFacts()
@@ -82,6 +81,20 @@ func (u *hdbkUnion) Regather(ctx *Context, g *Gathers, doc string, changed map[s
 		g.Gather(ctx, doc, a.gather)
 		a.facts = nil
 	}
+	u.replaceDocument(doc, cur, changed)
+}
+
+// ReuseDocument counts the frozen document's facts in this model's own union.
+func (u *hdbkUnion) ReuseDocument(base kit.Regatherer, doc string) bool {
+	cur, ok := base.(*hdbkUnion).perDoc[doc]
+	if ok {
+		u.replaceDocument(doc, cur, nil)
+	}
+	return ok
+}
+
+func (u *hdbkUnion) replaceDocument(doc string, cur *hdbkFacts, changed map[string]bool) {
+	old := u.perDoc[doc]
 	peers := map[hdbkKind]bool{}
 	for _, set := range []map[hdbkKind]bool{old.presentSet(), cur.presentSet()} {
 		for k := range set {

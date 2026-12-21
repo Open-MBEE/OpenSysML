@@ -1698,31 +1698,7 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 	// optional one demands none: each, a connector included, holds only contributions —
 	// unless the declaration's body binds a feature of the one object it then holds.
 	if ctx.holdsOnlyContributions(fv.Feature) {
-		// A collection whose value is reading this one is a cycle, whatever a feature below gives it.
-		for _, sub := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
-			above := inst.FeatureValues[sub]
-			if above != nil && !above.Feature.Scalar() && ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}] {
-				if _, err := inst.GetFeatureValue(ctx, sub); err != nil {
-					return nil, ctx.belowErr(inst, "subsetted", sub, name, err)
-				}
-			}
-		}
-		if held, err := inst.holdSubsetterObjects(ctx, fv, name); err != nil || held {
-			return fv, err
-		}
-		// A binding stating a link makes an optional subsetter hold a value its other end holds.
-		if composite := ctx.CompositeTypeOf(fv.Feature); composite != nil {
-			if held, err := inst.materializeFromSubsetted(ctx, fv, name, composite); err != nil || held {
-				return fv, err
-			}
-		}
-		// One no feature subsets, the last of a chain a namespace-owned binding ends at, holds its class's value.
-		if len(ctx.subsettingFeaturesOf(inst, name)) == 0 {
-			if held, err := inst.holdNamespaceClassValue(ctx, fv, name); err != nil || held {
-				return fv, err
-			}
-		}
-		return inst.holdContributions(ctx, fv, name)
+		return inst.materializeContributed(ctx, fv, name)
 	}
 
 	// A connector holds the features it connects at its ends rather than objects
@@ -1749,6 +1725,44 @@ func (inst *Instance) materializeUnvalued(ctx *Context, fv *FeatureValue, name s
 		return fv, err
 	}
 	return inst.materializeReferentialCollection(ctx, fv, name, open)
+}
+
+// materializeContributed materializes a feature holding only contributions: what
+// subsets it, a link stated of it or its namespace class gives it its values.
+func (inst *Instance) materializeContributed(ctx *Context, fv *FeatureValue, name string) (*FeatureValue, error) {
+	if err := inst.readDerivingSubsetted(ctx, fv, name); err != nil {
+		return nil, err
+	}
+	if held, err := inst.holdSubsetterObjects(ctx, fv, name); err != nil || held {
+		return fv, err
+	}
+	// A binding stating a link makes an optional subsetter hold a value its other end holds.
+	if composite := ctx.CompositeTypeOf(fv.Feature); composite != nil {
+		if held, err := inst.materializeFromSubsetted(ctx, fv, name, composite); err != nil || held {
+			return fv, err
+		}
+	}
+	// One no feature subsets, the last of a chain a namespace-owned binding ends at, holds its class's value.
+	if len(ctx.subsettingFeaturesOf(inst, name)) == 0 {
+		if held, err := inst.holdNamespaceClassValue(ctx, fv, name); err != nil || held {
+			return fv, err
+		}
+	}
+	return inst.holdContributions(ctx, fv, name)
+}
+
+// readDerivingSubsetted reads each collection fv subsets whose value is being derived:
+// one whose value is reading fv is a cycle, whatever a feature below gives it.
+func (inst *Instance) readDerivingSubsetted(ctx *Context, fv *FeatureValue, name string) error {
+	for _, sub := range ctx.declaredSubsettedNamesOf(inst, fv.Feature.Symbol) {
+		above := inst.FeatureValues[sub]
+		if above != nil && !above.Feature.Scalar() && ctx.derivingFeatureValues[featureValueRef{instance: inst.ID, feature: sub}] {
+			if _, err := inst.GetFeatureValue(ctx, sub); err != nil {
+				return ctx.belowErr(inst, "subsetted", sub, name, err)
+			}
+		}
+	}
+	return nil
 }
 
 func hasNonEndSubsetter(subsetters []EffectiveFeature) bool {

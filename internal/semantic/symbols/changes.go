@@ -295,7 +295,53 @@ func (idx *Index) readAllNames() {
 	}
 }
 
+// SegmentUses distinguishes tests for alternate names from searches that
+// depend on every declaration with a given suffix.
+type SegmentUses map[string]segmentUse
+
+type segmentUse uint8
+
+const (
+	alternateName segmentUse = 1 << iota
+	multipleNames
+	anyDeclaration
+)
+
+// RecordingSegmentUses makes a view for a single sequential analysis.
+// Resolver recording views share its observations.
+func (idx *Index) RecordingSegmentUses(uses SegmentUses) *Index {
+	view := *idx
+	view.segmentUses = uses
+	return &view
+}
+
+// UnaffectedByAddition checks one new registration in a disjoint namespace.
+// An ordinary declaration cannot introduce a short name or alias.
+func (uses SegmentUses) UnaffectedByAddition(base, current *Index, fqn string) bool {
+	name := LastSegment(fqn)
+	use := uses[name]
+	if use == 0 || use&anyDeclaration != 0 {
+		return false
+	}
+	if use&multipleNames != 0 && base.NamesSeveral(name) != current.NamesSeveral(name) {
+		return false
+	}
+	for _, sym := range current.RegisteredUnder(fqn) {
+		if _, short := shortNamed(sym); short || sym.Kind == SymbolAlias || MemberName(sym) != name {
+			return false
+		}
+	}
+	return true
+}
+
 func (idx *Index) readSegment(name string) {
+	idx.readSegmentFor(name, anyDeclaration)
+}
+
+func (idx *Index) readSegmentFor(name string, use segmentUse) {
+	if idx.segmentUses != nil {
+		idx.segmentUses[name] |= use
+	}
 	if idx.looking != nil {
 		idx.looking.segments[name] = true
 	}

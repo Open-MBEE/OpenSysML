@@ -14,7 +14,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
-	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
 )
 
 // apiJSONGraphAspectPrefix starts the aspect that names a subject by its position in the graph.
@@ -49,7 +48,7 @@ type apiJSONOwnedRelationships struct {
 // libraryCatalog is the catalog of normative library ids, built once per structure.
 func (s *apiJSONGraphStructure) libraryCatalog() *identity.Catalog {
 	s.catalogOnce.Do(func() {
-		s.catalog = identity.LibraryCatalogWithOpenSysML(libs.SharedBase())
+		s.catalog = identity.LibraryCatalogWithOpenSysML(s.index.library.base())
 	})
 	return s.catalog
 }
@@ -123,7 +122,7 @@ func (s *apiJSONGraphStructure) LibraryMember(membership metamodel.Element) (*sy
 		return library.Symbol, true
 	}
 	// An alias is the Membership itself, which an import of it imports (KerML 8.2.3.5).
-	if alias, ok := sharedLibraryIndex().anonymous.AliasMembership(id); ok {
+	if alias, ok := s.index.library.orShared().anonymous.AliasMembership(id); ok {
 		return alias.Symbol, true
 	}
 	return nil, false
@@ -158,7 +157,7 @@ func newAPIJSONEvaluation(graph *rdf.Graph) *apiJSONEvaluation {
 
 func newAPIJSONEvaluationWithIndex(index *apiJSONGraphIndex) *apiJSONEvaluation {
 	structure := newAPIJSONGraphStructure(index)
-	resolver := resolve.New(libs.SharedBase())
+	resolver := resolve.New(index.library.base())
 	model := semantics.NewModel(resolver)
 	if includesImplied(index.graph) {
 		// The library features the graph only names are then typed through what their kinds imply too.
@@ -171,11 +170,11 @@ func newAPIJSONEvaluationWithIndex(index *apiJSONGraphIndex) *apiJSONEvaluation 
 	}
 }
 
-func apiJSONEvaluationGraph(graph *rdf.Graph) *rdf.Graph {
+func apiJSONEvaluationGraph(graph *rdf.Graph, library *Library) *rdf.Graph {
 	if graph == nil {
 		return nil
 	}
-	catalog := identity.LibraryCatalogWithOpenSysML(libs.SharedBase())
+	catalog := identity.LibraryCatalogWithOpenSysML(library.base())
 	subjects := make(map[string]bool, len(graph.SubjectsView()))
 	for _, subject := range graph.SubjectsView() {
 		subjects[subject.Value] = true

@@ -8,6 +8,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/export"
 	"github.com/Open-MBEE/OpenSysML/internal/translate/rdf/ontology"
 )
 
@@ -22,6 +23,7 @@ type Reader struct {
 
 // ReaderOptions say how a Reader reads its model.
 type ReaderOptions struct {
+	Library *export.Library
 	// IncludeImplied includes the implied relationships (KerML 8.3.2.1) for every element alike.
 	IncludeImplied bool
 	// SourceText is the notation the documents were written in, which documentation bodies are read from.
@@ -78,7 +80,7 @@ func OpenReader(index *symbols.Index, documents []Document, options ReaderOption
 	if options.FallbackLock != nil {
 		mu = &addressLock{fallback: options.FallbackLock, mu: &reader.Mu}
 	}
-	reader.Model = Open(mu, index, resolver, sem, documents, options.Fallback)
+	reader.Model = open(mu, index, resolver, sem, documents, options.Fallback, options.Library)
 	reader.Evaluator = metamodel.New(resolver, sem, metamodel.Options{Structure: reader.Structure})
 	excluded := make(map[string]bool, len(reader.Excluded))
 	for _, exclusion := range reader.Excluded {

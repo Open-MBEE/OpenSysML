@@ -35,6 +35,35 @@ type libraryIndex struct {
 	elements func() *libraryElementIndex
 }
 
+// Library is the export view of a frozen library index and its source.
+type Library = libraryIndex
+
+type exportLibraryKey struct{}
+
+// LibraryOf uses the export data derived from the snapshot, or the process default for nil.
+func LibraryOf(base *symbols.Index, src libs.Source) *Library {
+	if base == nil {
+		return nil
+	}
+	return base.Derived(exportLibraryKey{}, func() any {
+		return newLibraryIndex(base, src, bundledLibraryElementIndex)
+	}).(*Library)
+}
+
+func (index *libraryIndex) orShared() *libraryIndex {
+	if index == nil {
+		return sharedLibraryIndex()
+	}
+	return index
+}
+
+func (index *libraryIndex) base() *symbols.Index {
+	if index == nil {
+		return libs.SharedBase()
+	}
+	return index.resolver.Index()
+}
+
 // stubMetaclass is libraryStubMetaclass for sym under the index's lock.
 func (index *libraryIndex) stubMetaclass(sym *symbols.Symbol) string {
 	index.mu.Lock()
@@ -93,8 +122,8 @@ func newLibraryIndex(base *symbols.Index, source libs.Source, generated []byte) 
 // completed derived property (completed, by id) references without holding, what
 // the Turtle form states about it: the element by metaclass, id and qualified name
 // (or positional path when it has none), and its owning membership.
-func addReferencedLibraryStubs(graph *rdf.Graph, completed map[string]bool) {
-	index := sharedLibraryIndex()
+func addReferencedLibraryStubs(graph *rdf.Graph, completed map[string]bool, library *Library) {
+	index := library.orShared()
 	subjects := make(map[string]bool, len(graph.SubjectsView()))
 	for _, subject := range graph.SubjectsView() {
 		subjects[subject.Value] = true
@@ -130,12 +159,12 @@ const cancellationStride = 64
 
 // apiJSONMembershipReferenceIDs are the ids the completed properties of the graph's own
 // elements reference, derived from the evaluator alone, without writing the element form.
-func apiJSONMembershipReferenceIDs(ctx context.Context, graph *rdf.Graph) (map[string]bool, error) {
+func apiJSONMembershipReferenceIDs(ctx context.Context, graph *rdf.Graph, library *Library) (map[string]bool, error) {
 	wrapped, err := withRootNamespace(graph)
 	if err != nil {
 		return nil, err
 	}
-	index := newAPIJSONWriteIndex(wrapped)
+	index := newAPIJSONWriteIndexWithLibrary(wrapped, library)
 	writer := &apiJSONElementWriter{
 		graph:           wrapped,
 		evaluation:      newAPIJSONEvaluationWithIndex(index),
@@ -229,12 +258,12 @@ func addLibraryStub(graph *rdf.Graph, index *libraryIndex, subject rdf.Term, id 
 
 // bundledLibraryID reports whether the bundled standard library gives subject's id to an
 // element or membership, so that a bare reference to it reads back without its stub.
-func bundledLibraryID(subject rdf.Term) bool {
+func bundledLibraryID(subject rdf.Term, library *Library) bool {
 	id, ok := rdf.SubjectID(subject)
 	if !ok {
 		return false
 	}
-	index := sharedLibraryIndex()
+	index := library.orShared()
 	if library, ok := index.catalog.Element(id); ok && library.Symbol != nil {
 		return true
 	}

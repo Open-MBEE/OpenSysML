@@ -2012,6 +2012,16 @@ func lowerEffectiveActionNodeFeatures(graph *flowDraft, node *ast.Usage, scope *
 		graph.Features = make(map[ast.Node][]Feature)
 	}
 	recordNodeScope(graph, node, scope)
+	features := lowerStatedActionNodeFeatures(graph, node, scope, members)
+	if typedBody, _ := mergedTypedActionBody(node, scope); typedBody {
+		features = appendGeneralActionNodeFeatures(graph, scope, features)
+	}
+	graph.Features[node] = features
+}
+
+// lowerStatedActionNodeFeatures are the features members declare on node, each
+// recorded with the scope declaring it and the binding its value states.
+func lowerStatedActionNodeFeatures(graph *flowDraft, node *ast.Usage, scope *symbols.Scope, members []effectiveActionMember) []Feature {
 	var features []Feature
 	for _, member := range members {
 		m, ok := member.Decl.(*ast.Usage)
@@ -2045,44 +2055,61 @@ func lowerEffectiveActionNodeFeatures(graph *flowDraft, node *ast.Usage, scope *
 			graph.Bindings = append(graph.Bindings, withBindingExprs(binding, graph.Exprs))
 		}
 	}
-	if typedBody, _ := mergedTypedActionBody(node, scope); typedBody {
-		generals, _ := resolve.ActionGeneralization(scope, true)
-		seen := make(map[string]bool, len(features))
-		for _, feature := range features {
-			seen[feature.Name] = true
+	return features
+}
+
+// appendGeneralActionNodeFeatures adds to features those the generals of the
+// action in scope declare, nearest general first.
+func appendGeneralActionNodeFeatures(graph *flowDraft, scope *symbols.Scope, features []Feature) []Feature {
+	generals, _ := resolve.ActionGeneralization(scope, true)
+	seen := make(map[string]bool, len(features))
+	for _, feature := range features {
+		seen[feature.Name] = true
+	}
+	for _, general := range generals {
+		if general == nil || general.Node() == nil {
+			continue
 		}
-		for _, general := range generals {
-			if general == nil || general.Node() == nil {
+		for _, raw := range ast.DeclMembers(general.Node()) {
+			m, ok := unwrapMembership(raw).(*ast.Usage)
+			if !ok {
 				continue
 			}
-			for _, raw := range ast.DeclMembers(general.Node()) {
-				m, ok := unwrapMembership(raw).(*ast.Usage)
-				if !ok || !DeclaresNodeFeature(m) {
-					continue
-				}
-				name, _ := ast.EffectiveName(m)
-				if name == "" {
-					continue
-				}
-				feature, ok := declaredFeature(m, general)
-				if !ok {
-					continue
-				}
-				if seen[name] {
-					// Hidden by a nearer same-named feature: held under its own key
-					// unless that feature redefines it (KerML 1.0 §8.2.3.5.3).
-					feature.Name, feature.Shadowed = ShadowedKey(general.MemberDeclaring(m)), true
-					if feature.Name == "" || seen[feature.Name] || redefinesFeature(graph.resolver, features, name, feature.Node) {
-						continue
-					}
-				}
-				seen[feature.Name] = true
-				graph.recordDeclaredIn(m, general)
-				features = append(features, feature)
+			feature, ok := generalActionNodeFeature(graph, general, m, features, seen)
+			if !ok {
+				continue
 			}
+			seen[feature.Name] = true
+			graph.recordDeclaredIn(m, general)
+			features = append(features, feature)
 		}
 	}
-	graph.Features[node] = features
+	return features
+}
+
+// generalActionNodeFeature is the feature m declares in general as the action
+// inherits it, false when m declares none or a feature already held redefines it.
+func generalActionNodeFeature(graph *flowDraft, general *symbols.Scope, m *ast.Usage, features []Feature, seen map[string]bool) (Feature, bool) {
+	if !DeclaresNodeFeature(m) {
+		return Feature{}, false
+	}
+	name, _ := ast.EffectiveName(m)
+	if name == "" {
+		return Feature{}, false
+	}
+	feature, ok := declaredFeature(m, general)
+	if !ok {
+		return Feature{}, false
+	}
+	if seen[name] {
+		// Hidden by a nearer same-named feature: held under its own key
+		// unless that feature redefines it (KerML 1.0 §8.2.3.5.3).
+		feature.Name, feature.Shadowed = ShadowedKey(general.MemberDeclaring(m)), true
+		if feature.Name == "" || seen[feature.Name] || redefinesFeature(graph.resolver, features, name, feature.Node) {
+			return Feature{}, false
+		}
+	}
+	return feature, true
 }
 
 // declaredFeature is the parameter or attribute a member declares, false for a

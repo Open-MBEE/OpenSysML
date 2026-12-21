@@ -24,13 +24,18 @@ import (
 // same elements back; the unnamed root Namespace a document wraps its
 // top-level elements in is dropped, as the Turtle form does not carry it.
 func ReadAPIJSON(data []byte) (*rdf.Graph, error) {
+	return ReadAPIJSONWithLibrary(data, nil)
+}
+
+// ReadAPIJSONWithLibrary resolves references in the supplied library snapshot.
+func ReadAPIJSONWithLibrary(data []byte, library *Library) (*rdf.Graph, error) {
 	var references []APIJSONLibraryReference
 	expanded, err := expandAPIJSONCompact(data, &references)
 	if err != nil {
 		return nil, err
 	}
 	data = expanded
-	plan, err := apiJSONExpressionIDs(data)
+	plan, err := apiJSONExpressionIDs(data, library)
 	if err != nil {
 		return nil, err
 	}
@@ -58,10 +63,10 @@ func ReadAPIJSON(data []byte) (*rdf.Graph, error) {
 	if len(plan.expressionIDs) > 0 {
 		graph.Prefixes[rdf.ExpressionPrefix] = rdf.Expression
 	}
-	if err := addAPIJSONLibraryReferences(graph, references); err != nil {
+	if err := addAPIJSONLibraryReferences(graph, references, library); err != nil {
 		return nil, err
 	}
-	addReferencedLibraryStubs(graph, apiJSONCompletedReferenceIDs(plan.objects))
+	addReferencedLibraryStubs(graph, apiJSONCompletedReferenceIDs(plan.objects), library)
 	return withoutRootNamespace(graph), nil
 }
 
@@ -530,7 +535,7 @@ type apiJSONImportPlan struct {
 
 // apiJSONExpressionIDs classifies expression nodes and resolves mapping names
 // before the imported graph is finalized.
-func apiJSONExpressionIDs(data []byte) (*apiJSONImportPlan, error) {
+func apiJSONExpressionIDs(data []byte, library *Library) (*apiJSONImportPlan, error) {
 	var objects []apiJSONElementData
 	if err := apiJSONElementsOf(data, apiJSONObjectOf, func(object apiJSONElementData) error {
 		objects = append(objects, object)
@@ -555,7 +560,7 @@ func apiJSONExpressionIDs(data []byte) (*apiJSONImportPlan, error) {
 	if err != nil {
 		return nil, err
 	}
-	mappingGraph := apiJSONEvaluationGraph(graph)
+	mappingGraph := apiJSONEvaluationGraph(graph, library)
 	mappingContext := newMappingQualifiedNameContext(mappingGraph, graphIndex)
 	reconstructedNames := mappingQualifiedNamesWithContext(mappingGraph, mappingContext)
 	index, err := newAPIJSONIndex(objects)

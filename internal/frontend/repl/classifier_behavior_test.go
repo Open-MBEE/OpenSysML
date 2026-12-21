@@ -141,6 +141,30 @@ func TestObjectMachineRestartsOverAnUnrelatedDeclaration(t *testing.T) {
 	wants(t, run(t, s, "%features Obj::Monitor"), "count = 1", "ID: "+id)
 }
 
+func TestRejectedNamespaceEditRestartsObjectMachineOnce(t *testing.T) {
+	for _, tt := range []struct {
+		name, edit, diagnostic string
+	}{
+		{"empty", "package P { \u00a0 }", "unexpected character U+00A0"},
+		{"trailing", "package P { part def B; ! }", "unexpected character U+0021"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := loadFixture(t, "testdata/exhibited_machine.sysml")
+			s.Submit("package P { part def A; }")
+			run(t, s, "%instantiate Obj::Monitor")
+			run(t, s, "%state Obj::Monitor")
+
+			res := s.Submit(tt.edit)
+			if !res.Rejected() || !hasDiagnostic(res, tt.diagnostic) {
+				t.Fatalf("expected rejection with %q, got %v", tt.diagnostic, res.Diagnostics)
+			}
+			if n := strings.Count(strings.Join(res.Notices, "\n"), "restarted from its initial state"); n != 1 {
+				t.Errorf("object's machine restarted %d times, want 1: %v", n, res.Notices)
+			}
+		})
+	}
+}
+
 // A restarted machine runs in the context the submission built, so the debugger
 // drives its queue there rather than the discarded one.
 func TestRestartedMachineRunsInTheNewContext(t *testing.T) {

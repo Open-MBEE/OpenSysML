@@ -1,0 +1,8 @@
+{
+  "libraries": true,
+  "type": "action",
+  "evaluate": "test::Bucket::fill",
+  "performers": [
+    {"object": "test::bucket", "slots": {"water": {"type": "Integer", "value": 6}}}
+  ]
+}

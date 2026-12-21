@@ -179,6 +179,16 @@ func usedDefinitionUnionOf(ctx *Context) *usedDefinitionUnion {
 	}).(*usedDefinitionUnion)
 }
 
+// ReuseDocument adds a frozen document's names to this model's own counts.
+func (u *usedDefinitionUnion) ReuseDocument(base kit.Regatherer, doc string) bool {
+	names, ok := base.(*usedDefinitionUnion).perDoc[doc]
+	if ok {
+		kit.Move(u.used, nil, names, usedDefinitionName, nil)
+		u.perDoc[doc] = names
+	}
+	return ok
+}
+
 // Regather replaces doc's named definitions with a fresh gather — none when
 // doc is no workspace document — naming what the union now answers differently.
 func (u *usedDefinitionUnion) Regather(ctx *Context, g *Gathers, doc string, changed map[string]bool) {

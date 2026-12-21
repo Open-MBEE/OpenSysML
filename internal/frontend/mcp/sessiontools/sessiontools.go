@@ -366,7 +366,7 @@ func Register(s *mcp.Server, m *Manager) {
 		Description: "Run one sysml prompt command (a % line) in a session and return what it printed. Prefer the typed tools, which return the same data structured: session_load/session_submit/session_eval/session_print/session_save/session_clear, session_run, debug_*, send, advance, features, instances, check/explain/solve/configure/optimize, sweep, runs, render_run. " +
 			"This tool reaches everything else the prompt can do — %instantiate, %invoke, %constraint, %requirement, %satisfy, %validate, %calc, %analysis, %record, %import, %run-query, %render, %viz, %render-document, %trace, %schedule, %seed, %engine, %jobs, %budget, %verbosity, %strict, %lint, %search, %views, %documents, %list, the %check-* settings and the repository commands. " +
 			"Discover the commands with `%help` (every command with its arguments) and the settings with the command alone (`%schedule`, `%engine`). A command that reports an error fails the call with its output. " +
-			"Each command takes the scope of the typed tool doing the same: sysml:read to show or list, sysml:session to load, clear or set the session up, sysml:write to %save or %publish, sysml:execute to instantiate, evaluate, run, solve or debug; a command the caller's credential lacks the scope for is refused naming it.",
+			"Each command takes the scope of the typed tool doing the same: sysml:read to show or list, sysml:session to load, clear or set the session up, sysml:write to %save or %publish, sysml:execute to instantiate, evaluate, run, solve or debug, sysml:admin for %repo, as the bearer token the server holds for the repository goes to the server %repo names; a command the caller's credential lacks the scope for is refused naming it.",
 		Annotations: toolkit.Mutating("Run prompt command", false),
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in CommandInput) (*mcp.CallToolResult, CommandResult, error) {
 		line := strings.TrimSpace(in.Line)
@@ -403,6 +403,10 @@ func commandScope(name string) catalog.Scope {
 		return catalog.ScopeWrite
 	case repl.Executes:
 		return catalog.ScopeExecute
+	case repl.Redirects:
+		// The server's own repository token follows the URL, so naming the
+		// server is the operator's to do, not every caller's.
+		return catalog.ScopeAdmin
 	}
 	return catalog.ScopeRead
 }

@@ -46,11 +46,14 @@ func (m *Model) computeImplicitSubsettings(sym *symbols.Symbol) []*symbols.Symbo
 	return out
 }
 
+// fqnSuboccurrences is the library feature a nested occurrence subsets.
+const fqnSuboccurrences = "Occurrences::Occurrence::suboccurrences"
+
 // PortionSuboccurrenceFQN is `suboccurrences` beside the `timeSlices` or `snapshots` of a composite
 // portion, which neither subsets (SysML 8.3.9 checkOccurrenceUsageSuboccurrenceSpecialization).
 func PortionSuboccurrenceFQN(fqn string) string {
 	if fqn == "Occurrences::Occurrence::timeSlices" || fqn == "Occurrences::Occurrence::snapshots" {
-		return "Occurrences::Occurrence::suboccurrences"
+		return fqnSuboccurrences
 	}
 	return ""
 }
@@ -617,7 +620,7 @@ func occurrenceNestedFQN(owner NestedOwner, composite bool, portion ast.PortionK
 		if fqn := PortionFQN(portion); fqn != "" {
 			return fqn, false
 		}
-		return "Occurrences::Occurrence::suboccurrences", false
+		return fqnSuboccurrences, false
 	}
 	return "", stepFallback
 }
@@ -813,7 +816,7 @@ func (m *Model) kermlFeatureNestedFQN(sym, owner *symbols.Symbol, usage *ast.Usa
 	case object && m.conformsByName(owner, fqnObject):
 		return "Objects::Object::subobjects"
 	case m.conformsByName(owner, occurrenceFQN):
-		return "Occurrences::Occurrence::suboccurrences"
+		return fqnSuboccurrences
 	}
 	return ""
 }

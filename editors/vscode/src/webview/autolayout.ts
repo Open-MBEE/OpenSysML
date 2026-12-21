@@ -198,7 +198,10 @@ async function layOutWithGraphviz(
   // An edge at a pin on a border ranks the pin's owner.
   const end = (id: string): string | undefined => {
     const node = byId.get(id);
-    return node === undefined ? undefined : pinOnBorder(node) ? node.parent : node.id;
+    if (node === undefined) {
+      return undefined;
+    }
+    return pinOnBorder(node) ? node.parent : node.id;
   };
   for (const edge of result.edges ?? []) {
     const from = end(edge.from);

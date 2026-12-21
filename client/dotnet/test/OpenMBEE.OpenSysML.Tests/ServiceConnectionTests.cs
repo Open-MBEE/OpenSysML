@@ -265,9 +265,15 @@ public sealed class ServiceConnectionTests(ServiceFixture services) : IClassFixt
     }
 }
 
-/// <summary>One sysml-grpc per transport, started when a test first needs it and stopped after the class.</summary>
+/// <summary>
+/// One sysml-grpc per transport, started when a test first needs it and stopped after the class. Each is pointed at
+/// a Graphviz dot that does not exist, so a view that states no layout is drawn on the grid on every host, as
+/// conformance/fixtures/import_diagram.drawio records it, whether or not the host has Graphviz.
+/// </summary>
 public sealed class ServiceFixture : IAsyncDisposable
 {
+    private const string NoDot = "no-such-dot";
+
     private readonly ConcurrentDictionary<string, Lazy<Task<ServiceProcess>>> services = new(StringComparer.Ordinal);
     private readonly Lazy<string> version = new(ReadVersion);
 
@@ -282,7 +288,7 @@ public sealed class ServiceFixture : IAsyncDisposable
         var binary = ServiceGate.FromProcess.RequireBinary();
         return services.GetOrAdd(
             withheld is null ? transport : $"{transport} without {withheld}",
-            _ => new Lazy<Task<ServiceProcess>>(() => ServiceProcess.StartAsync(binary, transport, CancellationToken.None, withheld))).Value;
+            _ => new Lazy<Task<ServiceProcess>>(() => ServiceProcess.StartAsync(binary, transport, CancellationToken.None, withheld, dot: NoDot))).Value;
     }
 
     public async ValueTask DisposeAsync()

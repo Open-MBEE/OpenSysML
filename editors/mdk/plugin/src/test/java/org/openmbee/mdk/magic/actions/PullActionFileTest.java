@@ -70,7 +70,9 @@ class PullActionFileTest {
           }
 
           @Override
-          public void close() {}
+          public void close() {
+            // The channel holds nothing to release.
+          }
         };
     PullAction.writeFully(
         oneByteAtATime, java.nio.charset.StandardCharsets.UTF_8.encode("package Motor;\n"));

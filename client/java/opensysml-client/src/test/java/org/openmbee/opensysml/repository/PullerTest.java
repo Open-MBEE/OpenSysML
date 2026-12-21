@@ -93,13 +93,17 @@ class PullerTest {
     api.requiredToken = "secret";
     api.commit("p1", "main", versions(1));
 
-    assertThrows(ApiException.class, () -> puller.pull(new Puller.Source("p1", "main")));
-    assertEquals(1, new Puller(client("secret")).pull(new Puller.Source("p1", "main")).elements());
+    Puller.Source source = new Puller.Source("p1", "main");
+
+    assertThrows(ApiException.class, () -> puller.pull(source));
+    assertEquals(1, new Puller(client("secret")).pull(source).elements());
   }
 
   @Test
   void refusesABranchWithNoCommit() {
-    ApiException refused = assertThrows(ApiException.class, () -> puller.pull(new Puller.Source("p1", "main")));
+    Puller.Source source = new Puller.Source("p1", "main");
+
+    ApiException refused = assertThrows(ApiException.class, () -> puller.pull(source));
 
     assertTrue(refused.getMessage().contains("has no commit"), refused.getMessage());
   }
@@ -107,8 +111,9 @@ class PullerTest {
   @Test
   void refusesACommitWithNoElement() {
     api.commit("p1", "main", new JsonArray());
+    Puller.Source source = new Puller.Source("p1", "main");
 
-    ApiException refused = assertThrows(ApiException.class, () -> puller.pull(new Puller.Source("p1", "main")));
+    ApiException refused = assertThrows(ApiException.class, () -> puller.pull(source));
 
     assertTrue(refused.getMessage().contains("holds no element"), refused.getMessage());
   }
@@ -118,16 +123,20 @@ class PullerTest {
     JsonArray versions = versions(1);
     versions.get(0).getAsJsonObject().getAsJsonObject("payload").remove("@type");
     api.commit("p1", "main", versions);
+    Puller.Source source = new Puller.Source("p1", "main");
 
-    ApiException refused = assertThrows(ApiException.class, () -> puller.pull(new Puller.Source("p1", "main")));
+    ApiException refused = assertThrows(ApiException.class, () -> puller.pull(source));
 
     assertTrue(refused.getMessage().contains("without an @id or an @type"), refused.getMessage());
   }
 
   @Test
   void refusesAnUnknownProjectOrBranch() {
-    assertThrows(ApiException.class, () -> puller.pull(new Puller.Source("nowhere", "main")));
-    assertThrows(ApiException.class, () -> puller.pull(new Puller.Source("p1", "absent")));
+    Puller.Source noProject = new Puller.Source("nowhere", "main");
+    Puller.Source noBranch = new Puller.Source("p1", "absent");
+
+    assertThrows(ApiException.class, () -> puller.pull(noProject));
+    assertThrows(ApiException.class, () -> puller.pull(noBranch));
     assertThrows(IllegalArgumentException.class, () -> new Puller.Source(" ", "main"));
   }
 

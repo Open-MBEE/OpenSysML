@@ -103,7 +103,7 @@ func (w *wanted) empty() bool {
 // and chain segment the shortest spelling that resolves to its target there,
 // never shorter than what previous chose; none is a refusal. changed reports
 // whether any choice differs from the spelling the rendering wrote.
-func chooseNames(name, library string, text []byte, want *wanted, previous *nameChoices) (names *nameChoices, changed bool, err error) {
+func chooseNames(name, library string, text []byte, want *wanted, previous *nameChoices, snapshot *Library) (names *nameChoices, changed bool, err error) {
 	names = &nameChoices{references: map[nameKey]string{}, segments: map[segmentKey]string{}, namedDones: map[nameKey]bool{}}
 	if previous != nil {
 		maps.Copy(names.namedDones, previous.namedDones)
@@ -121,7 +121,7 @@ func chooseNames(name, library string, text []byte, want *wanted, previous *name
 			unparsed: true,
 		}
 	}
-	e, err := newEncoder(file, root, library, IDQualifiedName)
+	e, err := newEncoderWithLibrary(file, root, library, IDQualifiedName, snapshot)
 	if err != nil {
 		return nil, false, &UnsupportedError{
 			What: "the references the graph links",

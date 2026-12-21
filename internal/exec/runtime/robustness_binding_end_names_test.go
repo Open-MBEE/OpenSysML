@@ -18,6 +18,7 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("output_bound_to_an_object_feature_needs_a_performer", testBindingEndOutputNeedsPerformer)
 	t.Run("imported_enum_literal_masks_object_feature", testBindingEndImportedEnumLiteral)
 	t.Run("literal_initializers_need_no_performer", testBindingEndLiteralInitializers)
+	t.Run("unbound_performed_output_does_not_mask_imported_variant", testBindingEndPerformedOutputVariant)
 	t.Run("aliased_package_value_needs_no_performer", testBindingEndAliasedPackageValue)
 	t.Run("reference_subset_feature_needs_a_performer", testBindingEndReferenceSubset)
 	t.Run("port_features_need_a_performer", testBindingEndPort)
@@ -374,6 +375,15 @@ func testBindingEndLiteralInitializers(t *testing.T) {
 			}
 			then done;
 		}
+		action importedEnum {
+			private import Labels::Mode::idle;
+			first start;
+			then action fill {
+				inout result : Mode = idle;
+				assign result := Mode::busy;
+			}
+			then done;
+		}
 		action aliased {
 			first start;
 			then action fill {
@@ -406,6 +416,7 @@ func testBindingEndLiteralInitializers(t *testing.T) {
 	}{
 		{"qualified", "measure.result", "Demo::Choice::truck", Value.Variant},
 		{"imported", "measure.result", "Demo::Choice::truck", Value.Variant},
+		{"importedEnum", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
 		{"aliased", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
 		{"indirectAlias", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
 		{"typeAlias", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
@@ -419,6 +430,52 @@ func testBindingEndLiteralInitializers(t *testing.T) {
 			want := oneSymbol(t, idx, tc.want)
 			if seq := output.Sequence(); seq == nil || seq.Size() != 1 || tc.symbol(seq.Elements()[0]) != want {
 				t.Errorf("%s = %s, want %s", tc.pin, FormatValue(output), tc.want)
+			}
+		})
+	}
+}
+
+func testBindingEndPerformedOutputVariant(t *testing.T) {
+	const model = `
+	package Demo {
+		part def Vehicle;
+		variation part def Choice :> Vehicle { variant car; variant truck; }
+		action def Measure {
+			out car : Vehicle;
+			assign car := Choice::truck;
+		}
+		action run {
+			IMPORT
+			first start;
+			then action step {
+				out later : Vehicle;
+				perform action measure : Measure;
+				assign later := car;
+			}
+			then done;
+		}
+	}`
+	for _, tc := range []struct {
+		name, importDecl, variant string
+		forwarded                 bool
+	}{
+		{"imported_variant", "private import Choice::car;", "car", false},
+		{"no_import", "", "truck", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := strings.Replace(model, "IMPORT", tc.importDecl, 1)
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			outputs, err := ctx.ExecuteAction(oneSymbol(t, idx, "Demo::run"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			output := outputs["step.later"]
+			want := oneSymbol(t, idx, "Demo::Choice::"+tc.variant)
+			if seq := output.Sequence(); seq == nil || seq.Size() != 1 || seq.Elements()[0].Variant() != want {
+				t.Errorf("step.later = %s, want %s", FormatValue(output), ctx.QualifiedName(want))
+			}
+			if value, ok := outputs["step.car"]; ok != tc.forwarded {
+				t.Errorf("step.car = %s, forwarded = %t, want forwarded = %t", FormatValue(value), ok, tc.forwarded)
 			}
 		})
 	}
