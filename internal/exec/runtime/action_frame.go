@@ -1922,14 +1922,16 @@ func (e *performances) writeQualifiedEnd(end boundEnd, value Value) error {
 		return boundEndError(end, err)
 	}
 	target := ec.self
-	switch {
-	case target != nil && ec.ctx.satisfiesQualifiedWrite(target, end.OtherOwner, end.OtherOwnerConstraints) && target.FeatureValues[end.OtherFeature] != nil:
-		if err := target.BindFeatureValue(e.ctx, end.OtherFeature, value); err != nil {
-			return boundEndError(end, err)
+	if target != nil && ec.ctx.satisfiesQualifiedWrite(target, end.OtherOwner, end.OtherOwnerConstraints) {
+		if slot, ok := e.ctx.featureDenoting(target, end.OtherFeatureSym); ok {
+			if err := target.BindFeatureValue(e.ctx, slot, value); err != nil {
+				return boundEndError(end, err)
+			}
+			e.ctx.noteObjectWrite(target, slot, value)
+			return nil
 		}
-		e.ctx.noteObjectWrite(target, end.OtherFeature, value)
-		return nil
-	case end.FromValue:
+	}
+	if end.FromValue {
 		holdsFeature := func(owner *symbols.Symbol) bool {
 			return e.ctx.qualifiedBindingHoldsFeature(owner, end.OtherFeatureSym)
 		}
