@@ -1,6 +1,36 @@
 using OpenSysML
 using Test
 
+@testset "Interrupted WASI request closes its connection" begin
+    request, response = Pipe(), Pipe()
+    Base.link_pipe!(request; reader_supports_async=true, writer_supports_async=true)
+    Base.link_pipe!(response; reader_supports_async=true, writer_supports_async=true)
+    stopped = Base.Event()
+    runner = @async wait(stopped)
+    transport = OpenSysML.WasmTransport(request.in, response.out, runner,
+        () -> notify(stopped), ReentrantLock(), 0)
+    call = @async try
+        OpenSysML.call(transport, "GetServerInfo", Dict(), 5)
+    catch error
+        error
+    end
+    try
+        frame = @async OpenSysML._read_wasm_frame(request.out)
+        @test timedwait(() -> istaskdone(frame), 5) === :ok
+        schedule(call, InterruptException(); error=true)
+        @test fetch(call) isa InterruptException
+        @test !isopen(transport)
+        @test !isopen(response.out)
+        if !isopen(transport)
+            @test_throws TransportError OpenSysML.call(transport, "GetServerInfo", Dict(), 0.01)
+        end
+    finally
+        close(transport)
+        close(request.out)
+        close(response.in)
+    end
+end
+
 @testset "Interrupted WASI launch leaves cleanup to its worker" begin
     started = Base.Event()
     resume = Base.Event()

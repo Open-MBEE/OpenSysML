@@ -133,7 +133,13 @@ function call(transport::WasmTransport, method::AbstractString, request, timeout
         catch error
             error
         end
-        if timedwait(() -> istaskdone(response), timeout; pollint=0.01) === :timed_out
+        status = try
+            timedwait(() -> istaskdone(response), timeout; pollint=0.01)
+        catch
+            close(transport)
+            rethrow()
+        end
+        if status === :timed_out
             close(transport)
             throw(ServiceTimeoutError("deadline_exceeded", "$(method) timed out after $(timeout)s; the in-process connection was closed", 0))
         end

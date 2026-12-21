@@ -74,8 +74,9 @@ not the browser build. File paths are resolved inside the read-only
 `workspace` (the working directory at connection time by default); pass
 `workspace=nothing` for inline sources only. Always close a connection opened
 without a do-block. Calls on one connection are serialized; a timed-out call
-closes the connection. Each open engine uses one libuv worker, so Julia can
-host up to three concurrently with the default `UV_THREADPOOL_SIZE=4`.
+or an interrupt while waiting for a reply closes the connection. Each open
+engine uses one libuv worker, so Julia can host up to three concurrently
+with the default `UV_THREADPOOL_SIZE=4`.
 
 The engine advertises only its supported capabilities: text parsing, model
 diagnostics and symbol lookup, evaluation, instantiation, action and state
