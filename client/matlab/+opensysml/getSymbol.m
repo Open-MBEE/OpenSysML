@@ -38,6 +38,7 @@ function sym = getSymbol(model, id, varargin)
         request, capabilities), 'GetSymbol');
     if isfield(answer, 'symbol')
         sym = answer.symbol;
+        sym.excludedDocuments = opensysml.internal.decodeExcludedDocuments(answer);
     else
         sym = answer;
     end

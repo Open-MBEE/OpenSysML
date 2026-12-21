@@ -47,4 +47,19 @@ function test_parity_live()
     diagnostic = opensysml.internal.decodeDiagnostic(struct('code', 'choice-point', ...
         'orderDependent', {{'this.level'}}));
     assert_equal(diagnostic.orderDependent, {'this.level'}, 'diagnostic names affected features');
+
+    partial = opensysml.parseSources(conn, { ...
+        opensysml.SourceDocument.inline('a.sysml', 'package A { part x; }'), ...
+        opensysml.SourceDocument.inline('c.sysml', 'package C { part y }')});
+    assert(~partial.ok());
+    request = struct('modelHash', partial.hash, 'symbolId', 'A::x', 'properties', {{'name'}});
+    wire = opensysml.call(conn, 'GetSymbol', request);
+    assert(isfield(wire, 'excludedDocuments'), 'the service must report the excluded document');
+    read = partial.symbol('A::x', 'properties', {'name'});
+    assert_equal(numel(read.properties), 1, 'the valid document is still read');
+    assert_equal(numel(read.excludedDocuments), 1, 'one excluded document');
+    assert_equal(read.excludedDocuments{1}.document, 'c.sysml', 'excluded document name');
+    assert(~isempty(strfind(read.excludedDocuments{1}.error, 'syntax error')));
+    full = model.symbol('App::Derived', 'properties', {'name'});
+    assert(isempty(full.excludedDocuments));
 end

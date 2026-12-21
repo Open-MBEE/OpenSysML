@@ -15,6 +15,7 @@ classdef Symbol < handle
         annotatingMetadataIds = {}
         writtenFacts = struct()
         properties = {}
+        excludedDocuments = {}
         allSupertypes = {}
         record = struct()
         model
@@ -51,6 +52,7 @@ classdef Symbol < handle
             obj.annotatingMetadataIds = textCells(fieldOr(record, 'annotatingMetadataIds', {}));
             obj.writtenFacts = writtenFactsOf(record);
             obj.properties = toCells(fieldOr(record, 'properties', {}));
+            obj.excludedDocuments = toCells(fieldOr(record, 'excludedDocuments', {}));
             obj.allSupertypes = toCells(fieldOr(record, 'allSupertypes', {}));
         end
 
