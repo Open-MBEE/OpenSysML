@@ -232,7 +232,8 @@ static inline sysml_integer sysml_mul_exact(sysml_integer a, sysml_integer b) {
 }
 
 /* Shifting a reduced fraction by an integer leaves its denominator unchanged. */
-static inline sysml_integer sysml_floor_shift(sysml_integer a, sysml_integer b, bool minus, sysml_integer rem, sysml_integer den) {
+static inline sysml_integer sysml_floor_shift(sysml_integer a, sysml_integer b, bool minus, sysml_integer rem, sysml_integer den, int64_t min_bits) {
+	if (min_bits > sysml_max_integer_bits) sysml_failf("rational size limit exceeded: the result needs at least %" PRId64 " bits of numerator and denominator, beyond the %" PRId64 "-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", min_bits, sysml_max_integer_bits);
 	sysml_integer q = sysml_big_sum(a, b, minus, false);
 	sysml_integer num = sysml_big_sum(sysml_mul_exact(q, den), rem, false, false);
 	sysml_mag n, d;

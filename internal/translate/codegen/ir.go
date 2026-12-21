@@ -327,6 +327,8 @@ type RealLit struct {
 	Value float64
 	// Rat is the exact Rational a decimal literal denotes; nil for a Real.
 	Rat *big.Rat
+	// MinBits is the peak Rational size budget needed by folded constants.
+	MinBits int64
 }
 type BoolLit struct{ Value bool }
 
@@ -345,9 +347,12 @@ type Binary struct {
 	// Fraction restores the reduced fractional part of a projected floor
 	// for the Rational size check on an integer sum or difference.
 	Fraction *big.Rat
-	Op       ast.OperatorKind
-	L, R     Expr
-	T        Type
+	// MinBits is the minimum Rational size budget needed by a folded
+	// constant operand on a floor-shift step.
+	MinBits int64
+	Op      ast.OperatorKind
+	L, R    Expr
+	T       Type
 	// Exact is a Rational operation over operands binary64 holds exactly,
 	// computed as one correctly rounded binary64 operation; an Integer
 	// quotient is then compared exactly against a whole number.

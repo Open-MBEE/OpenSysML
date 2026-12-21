@@ -157,7 +157,10 @@ func sysmlSizeFail(bits int64) {
 	sysmlFailf("integer size limit exceeded: the result needs at least %d bits, beyond the %d-bit Integer size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysmlMaxIntegerBits)
 }
 
-func sysmlFloorShift(a, b sysmlInt, minus bool, rem, den sysmlInt) sysmlInt {
+func sysmlFloorShift(a, b sysmlInt, minus bool, rem, den sysmlInt, minBits int64) sysmlInt {
+	if minBits > sysmlMaxIntegerBits {
+		sysmlFailf("rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", minBits, sysmlMaxIntegerBits)
+	}
 	q := new(big.Int)
 	if minus {
 		q.Sub(a.toBig(), b.toBig())
@@ -1242,7 +1245,7 @@ func (e *goEmitter) call(args []Arg, nParams int, result string, apply func(oper
 func (e *goEmitter) binary(x Binary) string {
 	if x.Fraction != nil {
 		n, d := x.fractionTerms()
-		return fmt.Sprintf("sysmlFloorShift(%s, %s, %t, %s, %s)", e.expr(x.L), e.expr(x.R), x.Op == ast.OpSub, e.expr(n), e.expr(d))
+		return fmt.Sprintf("sysmlFloorShift(%s, %s, %t, %s, %s, %d)", e.expr(x.L), e.expr(x.R), x.Op == ast.OpSub, e.expr(n), e.expr(d), x.MinBits)
 	}
 	if c, ok := e.mixedComparison(x); ok {
 		return c

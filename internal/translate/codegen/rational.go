@@ -5,6 +5,7 @@ import (
 	"math"
 	"math/big"
 
+	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -256,6 +257,7 @@ func (fc *funcCompiler) exactArith(b Binary) (Expr, string) {
 			if n, okN := bare(bare(b.R).(ToReal).X).(IntLit); okN && n.Big == nil {
 				if v, err := semantics.RatPow(semantics.RatValue(a), semantics.IntValue(n.Value), semantics.DefaultMaxIntegerBits); err == nil {
 					if lit, ok := exactLit(v.Rat()); ok {
+						lit.MinBits = max(constMinBits(b.L), ratBits(lit.Rat))
 						m, _ := leading(b.L)
 						k, _ := leading(b.R)
 						return restep(m+k, lit), ""
@@ -269,6 +271,7 @@ func (fc *funcCompiler) exactArith(b Binary) (Expr, string) {
 		if c, okC := constRat(b.R); okC && b.Op != ast.OpMod {
 			if v, err := semantics.RatArith(b.Op, semantics.RatValue(a), semantics.RatValue(c), semantics.DefaultMaxIntegerBits); err == nil {
 				if lit, ok := exactLit(v.Rat()); ok {
+					lit.MinBits = max(constMinBits(b.L), constMinBits(b.R), ratBits(lit.Rat))
 					m, _ := leading(b.L)
 					k, _ := leading(b.R)
 					return restep(m+k, lit), ""
@@ -735,6 +738,7 @@ func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left boo
 		return r
 	}
 	m, _ := leading(other)
+	cBits := constMinBits(other)
 	if frac != nil && (b.Op == ast.OpAdd || left && b.Op == ast.OpSub) {
 		sum := new(big.Rat).Set(frac)
 		if b.Op == ast.OpSub {
@@ -744,7 +748,7 @@ func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left boo
 		}
 		shift := intLit(semantics.RatFloor(semantics.RatValue(sum)))
 		rem := new(big.Rat).Sub(sum, new(big.Rat).SetInt(shift.big()))
-		r.Floor = Binary{Op: ast.OpAdd, L: floor, R: restep(m, shift), T: TypeInt, Fraction: rem}
+		r.Floor = Binary{Op: ast.OpAdd, L: floor, R: restep(m, shift), T: TypeInt, Fraction: rem, MinBits: cBits}
 		r.Fraction = rem
 		return r
 	}
@@ -752,7 +756,7 @@ func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left boo
 		sum := new(big.Rat).Neg(frac)
 		shift := intLit(semantics.RatFloor(semantics.RatValue(sum)))
 		rem := new(big.Rat).Sub(sum, new(big.Rat).SetInt(shift.big()))
-		r.Floor = Binary{Op: ast.OpSub, L: restep(m, shift), R: floor, T: TypeInt, Fraction: rem}
+		r.Floor = Binary{Op: ast.OpSub, L: restep(m, shift), R: floor, T: TypeInt, Fraction: rem, MinBits: cBits}
 		r.Fraction = rem
 		return r
 	}
@@ -763,7 +767,11 @@ func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left boo
 	case b.Op == ast.OpAdd || left && b.Op == ast.OpSub:
 		// floor(y + n) = floor(y) + n for every integer n.
 		shift := restep(m, intLit(semantics.BigIntValue(c.Num())))
-		r.Floor = Binary{Op: b.Op, L: floor, R: shift, T: TypeInt, Fraction: frac}
+		f := frac
+		if f == nil && cBits > runtime.MinMaxIntegerBits {
+			f = new(big.Rat)
+		}
+		r.Floor = Binary{Op: b.Op, L: floor, R: shift, T: TypeInt, Fraction: f, MinBits: cBits}
 		r.Fraction = frac
 	case b.Op == ast.OpMul || left && b.Op == ast.OpDiv:
 		if c.Num().Cmp(big.NewInt(1)) == 0 {
@@ -796,6 +804,30 @@ func floorOffsetChain(x Expr) (Expr, *big.Rat, bool) {
 	return restep(m, floor), frac, true
 }
 
+func ratBits(r *big.Rat) int64 {
+	return int64(r.Num().BitLen() + r.Denom().BitLen())
+}
+
+func constMinBits(x Expr) int64 {
+	switch x := bare(x).(type) {
+	case RealLit:
+		if x.Rat != nil {
+			return max(x.MinBits, ratBits(x.Rat))
+		}
+		return x.MinBits
+	case IntLit:
+		if x.Big != nil {
+			return int64(x.Big.BitLen() + 1)
+		}
+		return int64(big.NewInt(x.Value).BitLen() + 1)
+	case ToReal:
+		if !x.X.Type().Many() {
+			return constMinBits(x.X)
+		}
+	}
+	return 0
+}
+
 // floorOffset uses floor(n + c) = n + floor(c) and floor(c ± n) = floor(c) ± n,
 // chaining intermediate floor shifts so each rational step checks the size budget.
 func floorOffset(b Binary) (Expr, *big.Rat) {
@@ -810,7 +842,7 @@ func floorOffset(b Binary) (Expr, *big.Rat) {
 			}
 			shift := intLit(semantics.RatFloor(semantics.RatValue(sum)))
 			rem := new(big.Rat).Sub(sum, new(big.Rat).SetInt(shift.big()))
-			return Binary{Op: ast.OpAdd, L: floorL, R: restep(mr, shift), T: TypeInt, Fraction: rem}, rem
+			return Binary{Op: ast.OpAdd, L: floorL, R: restep(mr, shift), T: TypeInt, Fraction: rem, MinBits: constMinBits(b.R)}, rem
 		}
 	}
 	if c1, constant := constRat(b.L); constant {
@@ -824,7 +856,7 @@ func floorOffset(b Binary) (Expr, *big.Rat) {
 			}
 			shift := intLit(semantics.RatFloor(semantics.RatValue(sum)))
 			rem := new(big.Rat).Sub(sum, new(big.Rat).SetInt(shift.big()))
-			return Binary{Op: b.Op, L: restep(ml, shift), R: floorR, T: TypeInt, Fraction: rem}, rem
+			return Binary{Op: b.Op, L: restep(ml, shift), R: floorR, T: TypeInt, Fraction: rem, MinBits: constMinBits(b.L)}, rem
 		}
 	}
 	return nil, nil
@@ -1009,7 +1041,7 @@ func (fc *funcCompiler) rationalNeg(x Expr) Expr {
 		}
 	}
 	if lit, ok := x.(RealLit); ok && lit.Rat != nil {
-		return RealLit{Value: 0 - lit.Value, Rat: new(big.Rat).Neg(lit.Rat)}
+		return RealLit{Value: 0 - lit.Value, Rat: new(big.Rat).Neg(lit.Rat), MinBits: lit.MinBits}
 	}
 	return Unary{Op: ast.OpNeg, X: x, T: TypeReal, Exact: true}
 }
@@ -1045,7 +1077,11 @@ func (fc *funcCompiler) foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
 		if op == LibRound {
 			round = semantics.RatRound
 		}
-		return restep(m, intLit(round(semantics.RatValue(c)))), true
+		var out Expr = intLit(round(semantics.RatValue(c)))
+		if bits := constMinBits(args[0].Value); bits > runtime.MinMaxIntegerBits {
+			out = Binary{Op: ast.OpAdd, L: out, R: IntLit{}, T: TypeInt, Fraction: new(big.Rat), MinBits: bits}
+		}
+		return restep(m, out), true
 	case LibAbsReal:
 		if len(args) != 1 {
 			return nil, false
@@ -1058,6 +1094,7 @@ func (fc *funcCompiler) foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
 		if !ok {
 			return nil, false
 		}
+		lit.MinBits = constMinBits(args[0].Value)
 		m, _ := leading(args[0].Value)
 		return restep(m, lit), true
 	case LibMinReal, LibMaxReal:

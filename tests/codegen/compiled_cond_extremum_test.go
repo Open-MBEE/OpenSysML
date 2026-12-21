@@ -66,6 +66,16 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 		calc def GuardedRecipText { in x : Integer; return : String = RealFunctions::ToString(if x != 0 ? x ** -1 else 0.0); }
 		calc def BaseGuardedRecipText { in x : Integer; return : String = BaseFunctions::ToString(if x != 0 ? x ** -2 else 0.0); }
 		calc def RecipText { in x : Integer; return : String = RealFunctions::ToString(x ** -1); }
+		calc def MinScaledDouble { in x : Integer; return : Real = NumericalFunctions::min(0.3, x * 2.0); }
+		calc def MinRevScaledDouble { in x : Integer; return : Real = NumericalFunctions::min(2.0 * x, 0.3); }
+		calc def MaxScaledDouble { in x : Integer; return : Real = NumericalFunctions::max(0.3, x * 2.0); }
+		calc def MinScaledQuad { in x : Integer; return : Real = NumericalFunctions::min(0.3, x * 4.0); }
+		calc def MaxScaledQuad { in x : Integer; return : Real = NumericalFunctions::max(4.0 * x, 0.3); }
+		calc def FloorMaxSubBigLit { in x : Integer; return : Integer = floor(NumericalFunctions::max(x, 0.3) - 9223372036854775808.0); }
+		calc def FloorBigLitSubMax { in x : Integer; return : Integer = floor(9223372036854775808.0 - NumericalFunctions::max(x, 0.3)); }
+		calc def RoundMaxSubBigLit { in x : Integer; return : Integer = round(NumericalFunctions::max(x, 0.3) - 9223372036854775808.0); }
+		calc def FloorXSubBigLit { in x : Integer; return : Integer = floor(x - 9223372036854775808.0); }
+		calc def FloorMaxCancelBigLit { in x : Integer; return : Integer = floor(NumericalFunctions::max(x, 0.3) + 9223372036854775808.0 - 9223372036854775808.0); }
 	}`)
 
 	cases := []compiledCase{
@@ -126,6 +136,16 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 		{"BaseGuardedRecipText", []string{"2"}},
 		{"BaseGuardedRecipText", []string{"0"}},
 		{"RecipText", []string{"2"}},
+		{"MinScaledDouble", []string{"9007199254740992"}},
+		{"MinRevScaledDouble", []string{"9007199254740992"}},
+		{"MaxScaledDouble", []string{"9007199254740992"}},
+		{"MinScaledQuad", []string{"9007199254740992"}},
+		{"MaxScaledQuad", []string{"9007199254740992"}},
+		{"FloorMaxSubBigLit", []string{"9223372036854775808"}},
+		{"FloorMaxSubBigLit", []string{"0"}},
+		{"FloorBigLitSubMax", []string{"9223372036854775808"}},
+		{"RoundMaxSubBigLit", []string{"9223372036854775808"}},
+		{"FloorXSubBigLit", []string{"9223372036854775808"}},
 	}
 
 	for _, target := range []codegen.Target{codegen.TargetC, codegen.TargetGo} {
@@ -188,6 +208,13 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 			}{
 				{"FloorMaxCancelQuarter", "2305843009213693952", "64"},
 				{"FloorMaxCancelTiny", "115792089237316195423570985008687907853269984665640564039457584007913129639936", "310"},
+				{"FloorMaxSubBigLit", "9223372036854775808", "64"},
+				{"FloorMaxSubBigLit", "0", "64"},
+				{"FloorBigLitSubMax", "9223372036854775808", "64"},
+				{"RoundMaxSubBigLit", "9223372036854775808", "64"},
+				{"FloorXSubBigLit", "9223372036854775808", "64"},
+				{"FloorMaxCancelBigLit", "0", "64"},
+				{"FloorMaxCancelBigLit", "9223372036854775808", "64"},
 			} {
 				exe, _ := fixtureCalc(t, s, bc.calc, target)
 				cmd := exec.Command(exe, bc.arg)

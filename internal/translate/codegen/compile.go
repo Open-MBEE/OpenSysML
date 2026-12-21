@@ -2199,6 +2199,10 @@ func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args
 					if rationalFn || (!fc.isBinary64Real(a.Value) && !(scaledPair && isConst)) {
 						return nil, fc.unsupported(fqn + " over a Rational binary64 does not hold exactly")
 					}
+					continue
+				}
+				if !rationalFn && fc.isBinary64Real(a.Value) {
+					continue
 				}
 				args[i].Value = exactWiden(a.Value)
 				continue
