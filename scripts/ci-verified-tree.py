@@ -28,14 +28,15 @@ Which tiers each caller accepts, and why:
 
   - A push to develop (--branch develop) accepts the queue tier as well as the
     full one: every develop commit arrives through the merge queue, and the
-    nightly full scan gives develop its -race, whole-corpus run once a night, so
+    nightly full scan gives develop its full-tier run once a night, so
     build-test need not repeat the suite on every landing.
   - A push to main (--branch main, or no --branch) accepts only the full tier:
     a tag may rely on main's green build-test (below), so that build-test must
     itself be the full scan or have skipped on one.
   - A tag (--tag) accepts only the full tier, or a green CircleCI build-test of
-    main on the same commit: a release ships nothing the race detector has not
-    seen over the whole corpus, and main's own build-test is that run.
+    main on the same commit. Both use the whole corpus. GitHub runs the
+    structure differential race-free. It runs with -race when CircleCI runs
+    go-race-test rather than reusing a verified result.
   - The nightly full scan (--full-tier) accepts only the full tier, from GitHub
     alone: it exists to give develop's head that run, and skips when the head
     already has one (a ci:full run, an earlier dispatch).
