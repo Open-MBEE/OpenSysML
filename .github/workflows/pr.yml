@@ -1114,6 +1114,9 @@ jobs:
             -o bin/wasm/sysml-wasm.wasm ./cmd/sysml-wasm
           cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" bin/wasm/
 
+      - name: Build the combined WASI module
+        run: make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm
+
       - name: Verify binaries
         run: |
           ./bin/sysml --version
@@ -2385,6 +2388,15 @@ jobs:
         env:
           OPENSYSML_GRPC_BINARY: ${{ github.workspace }}/bin/sysml-grpc
         run: julia --project=. -e 'using Pkg; Pkg.test()'
+
+      - name: Run Julia in-process engine tests
+        working-directory: client/julia/OpenSysML
+        env:
+          OPENSYSML_WASM_WASIP1: ${{ github.workspace }}/bin/wasm/wasip1/sysml-wasm.wasm
+          OPENSYSML_REQUIRE_WASM: "1"
+        run: |
+          julia --project=. -e 'using Pkg; Pkg.activate(; temp=true);
+            Pkg.develop(path=pwd()); Pkg.add("Wasmtime_jll"); include("test/wasm.jl")'
 
       - name: Run Julia conformance
         env:

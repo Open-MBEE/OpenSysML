@@ -53,6 +53,36 @@ An unpinned release is refused unless
 `$OPENSYSML_ALLOW_UNPINNED_DOWNLOAD` names the repository or is `1`; then the
 release's `.sha256` sidecar is used.
 
+### In-process engine (optional)
+
+Build the WASI preview 1 module with `make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm`
+from the repository root. Install the optional runtime with `Pkg.add("Wasmtime_jll")`.
+On POSIX hosts with `/dev/fd` and a Wasmtime artifact, the engine runs inside the
+Julia process: no service, port, or child process is needed.
+
+```julia
+using OpenSysML, Wasmtime_jll
+
+connect_wasm(; wasm="bin/wasm/wasip1/sysml-wasm.wasm") do conn
+    model = parse_source(conn, "package Demo {}")
+    evaluate(model, "2 + 2")
+end
+```
+
+Omit `wasm=` to use `OPENSYSML_WASM_WASIP1`. The file must be a WASI build,
+not the browser build. File paths are resolved inside the read-only
+`workspace` (the working directory at connection time by default); pass
+`workspace=nothing` for inline sources only. Always close a connection opened
+without a do-block. Calls on one connection are serialized; a timed-out call
+closes the connection. Each open engine uses one libuv worker, so Julia can
+host up to three concurrently with the default `UV_THREADPOOL_SIZE=4`.
+
+The engine advertises only its supported capabilities: text parsing, model
+diagnostics and symbol lookup, evaluation, instantiation, action and state
+execution, and view/document rendering. Service-only operations such as
+queries, verification, graph conversion and external tools still require
+`private()` or `external(address)`.
+
 ## Models, values, and RPCs
 
 ```julia

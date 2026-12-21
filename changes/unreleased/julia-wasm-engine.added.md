@@ -1,0 +1,1 @@
+- **Julia can run the OpenSysML engine in process.** Load the optional Wasmtime runtime and use `connect_wasm` with the WASI build of `sysml-wasm` to parse, evaluate, instantiate, execute behavior, and render without starting a service.

@@ -1,0 +1,63 @@
+using OpenSysML
+using Test
+
+@testset "In-process WebAssembly engine" begin
+    wasm = get(ENV, "OPENSYSML_WASM_WASIP1", "")
+    runtime = Base.find_package("Wasmtime_jll") !== nothing
+    if !isdir("/dev/fd") || !runtime || !isfile(wasm)
+        reason = !isdir("/dev/fd") ? "POSIX /dev/fd is unavailable" :
+                 !runtime ? "Wasmtime_jll is not installed" : "the wasip1 module is absent"
+        if get(ENV, "OPENSYSML_REQUIRE_WASM", "") == "1"
+            error(reason)
+        end
+        @info "Skipping in-process engine tests" reason
+        @test_skip false
+    else
+        @eval using Wasmtime_jll
+        mktempdir() do workspace
+            source = "package Demo { private import ScalarValues::*; part def Car { attribute mass : Integer = 5; } }"
+            fixtures = normpath(joinpath(@__DIR__, "../../../../conformance/fixtures"))
+            path = joinpath(workspace, "demo.sysml")
+            write(path, source)
+            conn = connect_wasm(; workspace, require_capabilities=["parse_sources"])
+            try
+                @test conn.process === nothing
+                @test !isempty(server_info(conn).version)
+                @test has_capability(conn, "parse_sources")
+                @test_throws UnsupportedOperationError OpenSysML.call(conn, "Query", Dict())
+                @test_throws ModelFileNotFoundError parse_file(conn, "missing.sysml")
+                model = parse_file(conn, "demo.sysml")
+                @test evaluate(model, "2 + 2") == 4
+                @test instantiate(model, "Demo::Car").mass == 5
+                @test symbol(model, "Demo::Car")["id"] == "Demo::Car"
+                @test isok(parse_sources(conn, [("α.sysml", source)]))
+                @test isempty(filter(d -> d.severity == "error", refresh_diagnostics(model)))
+                behavior = parse_source(conn, read(joinpath(fixtures, "behavior.sysml"), String))
+                @test execute_action(behavior, "Test::addFive"; inputs=Dict("result" => 10))["result"] == 15
+                @test execute_state(behavior, "Test::Machine").states_visited == ["init", "Running", "done"]
+                views = parse_source(conn, read(joinpath(fixtures, "views.sysml"), String))
+                @test render_view(views, "RenderViewDemo::connections").kind == "interconnection"
+                report = parse_source(conn, read(joinpath(fixtures, "document.sysml"), String))
+                @test !isempty(render_document(report, "Observatory::MassReport"))
+                @test_throws DiagnosticError parse_source(conn, "package Broken { part def"; strict=true)
+                results = fetch.([@async evaluate(model, "$(i) + 1") for i in 1:4])
+                @test results == [2, 3, 4, 5]
+                GC.gc()
+                connect_wasm(; wasm, workspace=nothing) do other
+                    @test_throws ModelFileNotFoundError parse_file(other, path)
+                    @test isok(parse_source(other, source))
+                end
+            finally
+                close(conn)
+            end
+            @test istaskdone(conn.transport.runner)
+            @test !isopen(conn)
+            @test close(conn) === nothing
+            @test_throws TransportError OpenSysML.call(conn, "GetServerInfo", Dict())
+            @test_throws StaleServiceError connect_wasm(; wasm, version="v0.0.0")
+            @test_throws MissingCapabilityError connect_wasm(; wasm, require_capabilities=["not_advertised"])
+            @test_throws ServiceTimeoutError connect_wasm(; wasm, timeout=1e-8)
+            @test_throws TransportError connect_wasm(; wasm=path)
+        end
+    end
+end

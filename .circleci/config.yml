@@ -1889,11 +1889,24 @@ jobs:
           command: make build-grpc
 
       - run:
+          name: Build the combined WASI module
+          command: make build-wasm-wasip1 WASM_COMMANDS=sysml-wasm
+
+      - run:
           name: Run Julia tests
           command: |
             cd client/julia/OpenSysML
             OPENSYSML_GRPC_BINARY="$PWD/../../../bin/sysml-grpc" \
               julia --project=. -e 'using Pkg; Pkg.test()'
+
+      - run:
+          name: Run Julia in-process engine tests
+          command: |
+            cd client/julia/OpenSysML
+            OPENSYSML_WASM_WASIP1="$PWD/../../../bin/wasm/wasip1/sysml-wasm.wasm" \
+              OPENSYSML_REQUIRE_WASM=1 \
+              julia --project=. -e 'using Pkg; Pkg.activate(; temp=true);
+                Pkg.develop(path=pwd()); Pkg.add("Wasmtime_jll"); include("test/wasm.jl")'
 
       - run:
           name: Run Julia conformance
