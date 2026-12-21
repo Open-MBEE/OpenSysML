@@ -168,7 +168,7 @@ package OpenSysMLSurfaces {
         attribute displayName : String = "SysML v2 (OpenSysML)";
         attribute connectionSetting : String = "-connection-file";
         attribute installSetting : String = "-install";
-        attribute mimeTypes : String = "text/plain, text/markdown, text/html, text/vnd.mermaid, text/vnd.graphviz, image/svg+xml, text/csv, text/tab-separated-values, application/json";
+        attribute mimeTypes : String = "text/plain, text/markdown, text/asciidoc, text/html, text/vnd.mermaid, text/vnd.graphviz, image/svg+xml, text/csv, text/tab-separated-values, application/json";
         attribute wrapsRepl : Boolean = true;
         port repl : RequestPort;
     }
