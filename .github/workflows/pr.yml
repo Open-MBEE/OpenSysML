@@ -2393,7 +2393,7 @@ jobs:
         working-directory: client/julia/OpenSysML
         env:
           OPENSYSML_WASM_WASIP1: ${{ github.workspace }}/bin/wasm/wasip1/sysml-wasm.wasm
-          OPENSYSML_REQUIRE_WASM: "1"
+          OPENSYSML_REQUIRE_JULIA_WASM: "1"
         run: |
           julia --project=. -e 'using Pkg; Pkg.activate(; temp=true);
             Pkg.develop(path=pwd()); Pkg.add("Wasmtime_jll"); include("test/wasm.jl")'

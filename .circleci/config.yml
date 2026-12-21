@@ -1904,7 +1904,7 @@ jobs:
           command: |
             cd client/julia/OpenSysML
             OPENSYSML_WASM_WASIP1="$PWD/../../../bin/wasm/wasip1/sysml-wasm.wasm" \
-              OPENSYSML_REQUIRE_WASM=1 \
+              OPENSYSML_REQUIRE_JULIA_WASM=1 \
               julia --project=. -e 'using Pkg; Pkg.activate(; temp=true);
                 Pkg.develop(path=pwd()); Pkg.add("Wasmtime_jll"); include("test/wasm.jl")'
 

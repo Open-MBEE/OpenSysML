@@ -61,7 +61,7 @@ end
     if !isdir("/dev/fd") || !runtime || !isfile(wasm)
         reason = !isdir("/dev/fd") ? "POSIX /dev/fd is unavailable" :
                  !runtime ? "Wasmtime_jll is not installed" : "the wasip1 module is absent"
-        if get(ENV, "OPENSYSML_REQUIRE_WASM", "") == "1"
+        if get(ENV, "OPENSYSML_REQUIRE_JULIA_WASM", "") == "1"
             error(reason)
         end
         @info "Skipping in-process engine tests" reason
