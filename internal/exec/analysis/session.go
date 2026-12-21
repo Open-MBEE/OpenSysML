@@ -466,7 +466,7 @@ func (s *session) notStarted(err error) error {
 // wait collects the process's exit, then closes its standard output once the reader has
 // drained it, or after the timeout when a descendant still holds the pipe open.
 func (s *session) wait(stdout io.Closer) {
-	s.exit = s.cmd.Wait()
+	s.exit = s.tree.Wait(s.cmd)
 	close(s.waited)
 	held := time.NewTimer(s.timeout)
 	defer held.Stop()

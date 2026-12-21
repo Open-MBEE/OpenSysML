@@ -22,6 +22,8 @@ func (*Tree) Kill(cmd *exec.Cmd) {
 	}
 }
 
+func (*Tree) Wait(cmd *exec.Cmd) error { return cmd.Wait() }
+
 // release has nothing to give back.
 func (*Tree) Release() {
 	// Intentionally empty: no handle is held.

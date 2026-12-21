@@ -3,7 +3,6 @@ package subprocess
 import (
 	"context"
 	"os/exec"
-	"sync"
 	"time"
 )
 
@@ -28,12 +27,16 @@ func Start(ctx context.Context, cmd *exec.Cmd) (wait func() error, err error) {
 		tree.Release()
 		return nil, err
 	}
-	kill := sync.OnceFunc(func() { tree.Kill(cmd) })
-	stop := context.AfterFunc(ctx, kill)
+	cancelled := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		defer close(cancelled)
+		tree.Kill(cmd)
+	})
 	return func() error {
-		err := cmd.Wait()
-		stop()
-		kill()
+		err := tree.Wait(cmd)
+		if !stop() {
+			<-cancelled
+		}
 		tree.Release()
 		if err == nil {
 			err = ctx.Err()

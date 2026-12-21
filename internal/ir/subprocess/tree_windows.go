@@ -86,6 +86,15 @@ func (t *Tree) Kill(cmd *exec.Cmd) {
 	}
 }
 
+// Wait collects the leader and terminates remaining processes by job handle.
+func (t *Tree) Wait(cmd *exec.Cmd) error {
+	err := cmd.Wait()
+	if t.job != 0 {
+		_ = windows.TerminateJobObject(t.job, 1)
+	}
+	return err
+}
+
 // release closes the job, which ends none of the processes left in it.
 func (t *Tree) Release() {
 	if t.job != 0 {
