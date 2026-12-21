@@ -168,12 +168,17 @@ func testBindingEndMultipleFeaturing(t *testing.T) {
 				part def Left :> Base;
 				part def Right :> Base;
 				part def Both :> Left, Right;
+				part def Other :> Base;
 				part left : Left;
 				part right : Right;
 				part both : Both;
 				part host {
 					part leftFirst : Left, Right;
 					part rightFirst : Right, Left;
+					part inner {
+						part three : Other, Left, Right;
+						part missingRight : Other, Left;
+					}
 				}
 				part probe featured by ` + order + ` {
 					action run {
@@ -218,6 +223,19 @@ func testBindingEndMultipleFeaturing(t *testing.T) {
 				}
 				if got := readInt(t, ctx, object, "level"); got != 5 {
 					t.Errorf("host.%s.level = %d, want 5", name, got)
+				}
+			}
+			inner := readInstance(t, ctx, host, "inner")
+			for _, tc := range []struct {
+				name string
+				want int64
+			}{{"three", 5}, {"missingRight", 0}} {
+				object := readInstance(t, ctx, inner, tc.name)
+				if _, err := ctx.ExecuteActionPerformedBy(action, object, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := readInt(t, ctx, object, "level"); got != tc.want {
+					t.Errorf("host.inner.%s.level = %d, want %d", tc.name, got, tc.want)
 				}
 			}
 		})
@@ -447,6 +465,8 @@ func testBindingEndFeaturedBy(t *testing.T) {
 			package Demo {
 				private import ScalarValues::*;
 				part def Tank { attribute level : Integer default 0; }
+				part def Other;
+				part host { part tank : Other, Tank; }
 				part probe featured by Tank {
 					action run {
 						first start;
@@ -463,6 +483,17 @@ func testBindingEndFeaturedBy(t *testing.T) {
 			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
 				!strings.Contains(err.Error(), target+": needs an object of Demo::Tank") {
 				t.Errorf("detached run: error = %v, want ErrNeedsObject for Tank via %s", err, target)
+			}
+			host, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::host"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			tank := readInstance(t, ctx, host, "tank")
+			if _, err := ctx.ExecuteActionPerformedBy(action, tank, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got := readInt(t, ctx, tank, "level"); got != 5 {
+				t.Errorf("host.tank.level = %d, want 5", got)
 			}
 		})
 	}
