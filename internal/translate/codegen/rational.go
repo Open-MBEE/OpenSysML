@@ -818,9 +818,20 @@ func (fc *funcCompiler) rationalNeg(x Expr) Expr {
 	return Unary{Op: ast.OpNeg, X: x, T: TypeReal, Exact: true}
 }
 
-// foldExactLibCall folds exact abs/min/max over constant Rational operands.
+// foldExactLibCall evaluates constant operands before conversion to binary64.
 func foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
 	switch op {
+	case LibFloor, LibRound:
+		c, ok := constRat(args[0].Value)
+		if !ok {
+			return nil, false
+		}
+		round := semantics.RatFloor
+		if op == LibRound {
+			round = semantics.RatRound
+		}
+		m, _ := leading(args[0].Value)
+		return restep(m, intLit(round(semantics.RatValue(c)))), true
 	case LibAbsReal:
 		if len(args) != 1 {
 			return nil, false
@@ -861,7 +872,7 @@ func foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
 
 // exactConstExtremum compiles exact min/max of an Integer or representable Real
 // against an exact Rational constant as an exact comparison and conditional.
-func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg) (Expr, bool) {
+func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool) (Expr, bool) {
 	if (op != LibMinReal && op != LibMaxReal) || len(args) != 2 {
 		return nil, false
 	}
@@ -883,33 +894,41 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg) (Expr, bool) {
 	if !ok {
 		return nil, false
 	}
-	if other.Type() != TypeInt && (other.Type() != TypeReal || fc.exactness(other) != binary64) {
+	if other.Type() != TypeInt && (fc.exactness(other) != binary64 ||
+		(other.Type() != TypeReal && (other.Type() != TypeNum || rationalFn))) {
 		return nil, false
 	}
-	var lets []Let
-	v, lets := fc.hoist(other, lets)
 	k, _ := leading(args[constIdx].Value)
-	var cond, then Expr
-	if v.Type() == TypeInt {
-		cmpOp := ast.OpGt
-		if op == LibMinReal {
-			cmpOp = ast.OpLt
-		}
-		cond = fc.intAgainst(cmpOp, v, k, c)
+	var before int64
+	if constIdx == 0 {
+		before, k = k, 0
+	}
+	v, lets := fc.hoist(other, nil)
+	cmp, neg := ast.OpGt, ast.OpLe
+	if op == LibMinReal {
+		cmp, neg = ast.OpLt, ast.OpGe
+	}
+	realWins := func(x Expr) Expr {
+		return Unary{Op: ast.OpNot, X: fc.againstRational(neg, x, k, c), T: TypeBool}
+	}
+	var cond Expr
+	then := v
+	switch v.Type() {
+	case TypeInt:
+		cond = fc.intAgainst(cmp, v, k, c)
 		then = ToReal{X: v, Exact: true}
-	} else {
-		negOp := ast.OpLe
-		if op == LibMinReal {
-			negOp = ast.OpGe
-		}
-		cond = Unary{Op: ast.OpNot, X: fc.againstRational(negOp, v, k, c), T: TypeBool}
-		then = v
+	case TypeNum:
+		// A Real parameter may hold an Integer. Compare in its own
+		// domain before widening only the winning operand.
+		cond = fc.split([]Expr{v},
+			func(vs []Expr) Expr { return fc.intAgainst(cmp, asInt(vs[0]), k, c) },
+			func(vs []Expr) Expr { return realWins(asReal(vs[0])) }, TypeBool)
+		then = ToReal{X: v, Exact: true}
+	default:
+		cond = realWins(v)
 	}
-	var out Expr = Cond{C: cond, Then: then, Else: lit, T: TypeReal}
-	for i := len(lets) - 1; i >= 0; i-- {
-		out = Let{Name: lets[i].Name, Value: lets[i].Value, In: out}
-	}
-	return out, true
+	out := Cond{C: cond, Then: then, Else: lit, T: TypeReal}
+	return restep(before, bound(out, lets)), true
 }
 
 // exactOperands refuses the collection operation what over Real elements the

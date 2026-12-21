@@ -1479,6 +1479,30 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in f : Boolean;
 			return : Boolean = (if f ? 0.1 else 1) + 0.2 == 0.3;
 		}
+		calc def FloorMaxDec {
+			in x : Real;
+			return : Integer = RealFunctions::floor(NumericalFunctions::max(RealFunctions::sqrt(x), 0.99999999999999999));
+		}
+		calc def RoundMinDec {
+			in x : Real;
+			return : Integer = RealFunctions::round(NumericalFunctions::min(RealFunctions::sqrt(x), 1.49999999999999999));
+		}
+		calc def RealMaxDec {
+			in x : Real;
+			return : Real = NumericalFunctions::max(x, 0.3);
+		}
+		calc def DecMinReal {
+			in x : Real;
+			return : Real = NumericalFunctions::min(0.3, x);
+		}
+		calc def FloorDecMaxReal {
+			in x : Real;
+			return : Integer = RealFunctions::floor(NumericalFunctions::max(0.99999999999999999, x));
+		}
+		calc def RoundRealMinDec {
+			in x : Real;
+			return : Integer = RealFunctions::round(NumericalFunctions::min(x, 1.49999999999999999));
+		}
 		calc def SqrtMaxDec {
 			in x : Real;
 			return : Real = NumericalFunctions::max(RealFunctions::sqrt(x), 0.3);
@@ -1557,6 +1581,22 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"CondQuotEq", []string{"false", "1", "3"}}, false},
 				{compiledCase{"CondDecGtZero", []string{"true"}}, false},
 				{compiledCase{"CondDecGtZero", []string{"false"}}, false},
+				{compiledCase{"FloorMaxDec", []string{"0.0"}}, false},
+				{compiledCase{"FloorMaxDec", []string{"4.0"}}, false},
+				{compiledCase{"RoundMinDec", []string{"4.0"}}, false},
+				{compiledCase{"RoundMinDec", []string{"0.0"}}, false},
+				{compiledCase{"RealMaxDec", []string{"0.0"}}, false},
+				{compiledCase{"RealMaxDec", []string{"0.5"}}, false},
+				{compiledCase{"RealMaxDec", []string{"1"}}, false},
+				{compiledCase{"DecMinReal", []string{"1.0"}}, false},
+				{compiledCase{"DecMinReal", []string{"0.0"}}, false},
+				{compiledCase{"DecMinReal", []string{"0"}}, false},
+				{compiledCase{"FloorDecMaxReal", []string{"0.0"}}, false},
+				{compiledCase{"FloorDecMaxReal", []string{"1.0"}}, false},
+				{compiledCase{"FloorDecMaxReal", []string{"2"}}, false},
+				{compiledCase{"RoundRealMinDec", []string{"2.0"}}, false},
+				{compiledCase{"RoundRealMinDec", []string{"1.0"}}, false},
+				{compiledCase{"RoundRealMinDec", []string{"0"}}, false},
 				{compiledCase{"SqrtMaxDec", []string{"1.0"}}, false},
 				{compiledCase{"SqrtMaxDec", []string{"0.0"}}, false},
 				{compiledCase{"SqrtMaxDec", []string{"0.09"}}, false},

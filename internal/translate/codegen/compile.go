@@ -1985,17 +1985,18 @@ func (fc *funcCompiler) finishLibCall(fqn string, params []string, args []Arg) (
 	return fc.libCall(op, fqn, params, args)
 }
 
-// isExactLibFn reports whether fqn is an exact-preserving abs/min/max call.
+// isExactLibFn reports whether fqn must see the exact value of a selected branch.
 func isExactLibFn(fqn string) bool {
 	switch fqn {
-	case "NumericalFunctions::abs", "NumericalFunctions::min", "NumericalFunctions::max",
+	case "RealFunctions::floor", "RealFunctions::round",
+		"NumericalFunctions::abs", "NumericalFunctions::min", "NumericalFunctions::max",
 		"RationalFunctions::abs", "RationalFunctions::min", "RationalFunctions::max":
 		return true
 	}
 	return false
 }
 
-// splitExactLibCall pushes an exact abs/min/max call into a Cond operand that
+// splitExactLibCall pushes an exact-sensitive call into a Cond operand that
 // carries an exactRational branch so each branch keeps its own exactness.
 func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Arg) (Expr, bool, error) {
 	idx := -1
@@ -2108,11 +2109,13 @@ func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args
 	}
 	rationalFn := strings.HasPrefix(fqn, "RationalFunctions::")
 	exactOp := (rationalFn || strings.HasPrefix(fqn, "NumericalFunctions::")) && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal)
-	if exactOp {
+	if exactOp || op == LibFloor || op == LibRound {
 		if folded, ok := foldExactLibCall(op, args); ok {
 			return folded, nil
 		}
-		if cond, ok := fc.exactConstExtremum(op, args); ok {
+	}
+	if exactOp {
+		if cond, ok := fc.exactConstExtremum(op, args, rationalFn); ok {
 			return cond, nil
 		}
 	}
