@@ -75,6 +75,7 @@ class TestServiceURL:
         address = service_address("::1", 9000)
         assert (address.host, address.target, address.url) == ("[::1]", "[::1]:9000", "http://[::1]:9000")
         assert parse_service_url(address.url) == address
+        assert service_address("[::1]:9000") == address
 
     def test_a_disagreeing_port_is_refused(self):
         with pytest.raises(ValueError, match="different ports"):

@@ -637,7 +637,7 @@ def service_address(host, port=None):
     if is_service_url(host):
         return parse_service_url(host, port)
     name, number = split_target(host, port)
-    if ":" in name:
+    if ":" in name and not name.startswith("["):
         name = f"[{name}]"
     return ServiceAddress('http', name, number)
 
