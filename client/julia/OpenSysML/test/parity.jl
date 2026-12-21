@@ -35,6 +35,36 @@ end
     @test only(diagnostics(instance)).code == "graph-depth-bound"
 end
 
+@testset "strict user-library diagnostics identify the missing capability" begin
+    for advertised in (false, true)
+        caps = advertised ? [CAPABILITY_USER_LIBRARY, CAPABILITY_STRICT_CONFORMANCE] :
+                           [CAPABILITY_USER_LIBRARY]
+        function reply(method, body)
+            get(body, "strictConformance", false) || return Dict("diagnostics" => [])
+            HTTP.Response(501, ["Content-Type" => "application/json"], JSON.json(Dict(
+                "code" => "unimplemented", "message" => "capability \"strict_conformance\" is unavailable")))
+        end
+        server, requests, address = recording_service(caps; handler=reply, user_library_configured=true)
+        conn = external(address)
+        try
+            @test isempty(diagnostics(conn))
+            count_before = count(r -> r.method == "GetDiagnostics", requests)
+            failure = try
+                diagnostics(conn; strict_conformance=true)
+                nothing
+            catch error
+                error
+            end
+            @test failure isa MissingCapabilityError
+            @test failure.capability == CAPABILITY_STRICT_CONFORMANCE
+            @test count(r -> r.method == "GetDiagnostics", requests) == count_before + Int(advertised)
+        finally
+            close(conn)
+            close(server)
+        end
+    end
+end
+
 @testset "Julia parity capability preflight" begin
     server, requests, address = recording_service([CAPABILITY_QUERY, CAPABILITY_DOCUMENT_QUERY,
                                                    CAPABILITY_RENDER_VIEW, CAPABILITY_RENDER_DOCUMENT])
@@ -69,7 +99,8 @@ end
         CAPABILITY_QUERY, CAPABILITY_OSLC_QUERY, CAPABILITY_QUERY_RESULT_VIEW,
         CAPABILITY_DOCUMENT_QUERY, CAPABILITY_INLINE_DOCUMENT_QUERY,
         CAPABILITY_RENDER_VIEW, CAPABILITY_RENDER_VIEW_FORM, CAPABILITY_RENDER_DOCUMENT,
-        CAPABILITY_RENDER_DOCUMENT_FILE_NAME, CAPABILITY_USER_LIBRARY, CAPABILITY_VERIFICATION,
+        CAPABILITY_RENDER_DOCUMENT_FILE_NAME, CAPABILITY_USER_LIBRARY, CAPABILITY_STRICT_CONFORMANCE,
+        CAPABILITY_VERIFICATION,
         CAPABILITY_UNIT_SYSTEM, CAPABILITY_ENGINES, CAPABILITY_ENGINES_EXTERNAL,
         CAPABILITY_INSTANCE_FETCH, CAPABILITY_INSTANCE_PATHS]
     id = "9007199254740993"

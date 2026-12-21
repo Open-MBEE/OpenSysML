@@ -636,9 +636,14 @@ function diagnostics(conn::Connection; user_library::Bool=true, strict_conforman
     user_library || throw(ArgumentError("use refresh_diagnostics(model) to read model diagnostics"))
     require_capability(conn, CAPABILITY_USER_LIBRARY)
     server_info(conn).user_library_configured || throw(ModelError("no user library is configured"))
+    capabilities = (CAPABILITY_USER_LIBRARY,)
+    if strict_conformance
+        require_capability(conn, CAPABILITY_STRICT_CONFORMANCE)
+        capabilities = (capabilities..., CAPABILITY_STRICT_CONFORMANCE)
+    end
     request = Dict{String,Any}("userLibrary" => true, "strictConformance" => strict_conformance,
         "disableLint" => String[disable_lint...], "enableLint" => String[enable_lint...])
-    _refresh_diagnostics(conn, request, (CAPABILITY_USER_LIBRARY,))
+    _refresh_diagnostics(conn, request, capabilities)
 end
 
 function _refresh_diagnostics(conn, request, capabilities)
