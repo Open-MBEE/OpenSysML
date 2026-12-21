@@ -1,8 +1,9 @@
 use std::collections::{HashMap, VecDeque};
 use std::fmt;
+use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::Path;
-use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError, Weak};
 use std::thread::{self, JoinHandle};
 
 use prost::Message;
@@ -19,12 +20,15 @@ use crate::error::{Error, Status};
 pub const WASM_ENV: &str = "OPENSYSML_WASM_WASIP1";
 
 const MAX_BODY_BYTES: usize = 128 << 20;
+const MAX_HEADER_BYTES: usize = 64 << 10;
+const MAX_MODULE_BYTES: u64 = 256 << 20;
+const PIPE_CAPACITY: usize = 4 << 20;
 const STDERR_LINES_KEPT: usize = 20;
 const STDERR_LINE_MAX_BYTES: usize = 4096;
 const DESCRIPTOR_BYTES: &[u8] = include_bytes!("proto/sysml.descriptor.binpb");
 
 static DESCRIPTOR_POOL: OnceLock<DescriptorPool> = OnceLock::new();
-static COMPILED_MODULES: OnceLock<Mutex<HashMap<[u8; 32], Arc<CompiledModule>>>> = OnceLock::new();
+static COMPILED_MODULES: OnceLock<Mutex<HashMap<[u8; 32], Weak<CompiledModule>>>> = OnceLock::new();
 
 fn descriptor_pool() -> &'static DescriptorPool {
     DESCRIPTOR_POOL.get_or_init(|| {
@@ -33,7 +37,7 @@ fn descriptor_pool() -> &'static DescriptorPool {
     })
 }
 
-fn compiled_modules() -> &'static Mutex<HashMap<[u8; 32], Arc<CompiledModule>>> {
+fn compiled_modules() -> &'static Mutex<HashMap<[u8; 32], Weak<CompiledModule>>> {
     COMPILED_MODULES.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
@@ -48,7 +52,7 @@ fn compile_wasip1(bytes: &[u8]) -> Result<Arc<CompiledModule>, Error> {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .get(&digest)
-        .cloned()
+        .and_then(Weak::upgrade)
     {
         return Ok(cached);
     }
@@ -73,10 +77,11 @@ fn compile_wasip1(bytes: &[u8]) -> Result<Arc<CompiledModule>, Error> {
     }
 
     let compiled = Arc::new(CompiledModule { engine, module });
-    compiled_modules()
+    let mut cache = compiled_modules()
         .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .insert(digest, Arc::clone(&compiled));
+        .unwrap_or_else(PoisonError::into_inner);
+    cache.retain(|_, weak| weak.strong_count() > 0);
+    cache.insert(digest, Arc::downgrade(&compiled));
     Ok(compiled)
 }
 
@@ -130,19 +135,50 @@ impl Drop for PipeWriter {
     }
 }
 
-impl Write for PipeWriter {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+impl PipeReader {
+    fn close(&self) {
         let mut state = self
             .shared
             .state
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
+        state.closed = true;
+        state.buf.clear();
+        self.shared.condvar.notify_all();
+    }
+}
+
+impl Drop for PipeReader {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+impl Write for PipeWriter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        let mut state = self
+            .shared
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        while state.buf.len() >= PIPE_CAPACITY && !state.closed {
+            state = self
+                .shared
+                .condvar
+                .wait(state)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
         if state.closed {
             return Err(io::Error::new(io::ErrorKind::BrokenPipe, "pipe closed"));
         }
-        state.buf.extend(buf);
+        let space = PIPE_CAPACITY - state.buf.len();
+        let count = buf.len().min(space);
+        state.buf.extend(&buf[..count]);
         self.shared.condvar.notify_all();
-        Ok(buf.len())
+        Ok(count)
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -174,20 +210,23 @@ impl Read for PipeReader {
         for slot in out.iter_mut().take(count) {
             *slot = state.buf.pop_front().unwrap_or(0);
         }
+        self.shared.condvar.notify_all();
         Ok(count)
     }
 }
 
 struct StderrTail {
     lines: Arc<Mutex<VecDeque<String>>>,
-    partial: String,
+    partial: Vec<u8>,
+    discarding: bool,
 }
 
 impl StderrTail {
     fn new(lines: Arc<Mutex<VecDeque<String>>>) -> Self {
         Self {
             lines,
-            partial: String::new(),
+            partial: Vec::new(),
+            discarding: false,
         }
     }
 
@@ -198,30 +237,39 @@ impl StderrTail {
         }
         guard.push_back(line);
     }
-}
 
-impl Write for StderrTail {
-    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.partial.push_str(&String::from_utf8_lossy(buf));
-        while let Some(pos) = self.partial.find('\n') {
-            let line = self.partial[..pos].trim_end_matches('\r').to_owned();
-            self.partial.drain(..=pos);
+    fn finish_partial(&mut self) {
+        if !self.partial.is_empty() {
+            let bytes = std::mem::take(&mut self.partial);
+            let line = String::from_utf8_lossy(&bytes)
+                .trim_end_matches('\r')
+                .to_owned();
             if !line.is_empty() {
                 self.push_line(line);
             }
         }
-        if self.partial.len() > STDERR_LINE_MAX_BYTES {
-            let line = std::mem::take(&mut self.partial);
-            self.push_line(line);
+        self.discarding = false;
+    }
+}
+
+impl Write for StderrTail {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        for &byte in buf {
+            if byte == b'\n' {
+                self.finish_partial();
+            } else if !self.discarding {
+                if self.partial.len() < STDERR_LINE_MAX_BYTES {
+                    self.partial.push(byte);
+                } else {
+                    self.discarding = true;
+                }
+            }
         }
         Ok(buf.len())
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        if !self.partial.trim().is_empty() {
-            let line = std::mem::take(&mut self.partial);
-            self.push_line(line.trim_end_matches('\r').to_owned());
-        }
+        self.finish_partial();
         Ok(())
     }
 }
@@ -237,6 +285,7 @@ pub(crate) struct WasmSession {
     stderr: Arc<Mutex<VecDeque<String>>>,
     exit_error: Arc<Mutex<Option<String>>>,
     worker: Mutex<Option<JoinHandle<()>>>,
+    _compiled: Arc<CompiledModule>,
 }
 
 impl fmt::Debug for WasmSession {
@@ -247,12 +296,36 @@ impl fmt::Debug for WasmSession {
 
 impl WasmSession {
     pub(crate) fn from_file(path: &Path) -> Result<Self, Error> {
-        let bytes = std::fs::read(path).map_err(|error| {
+        let file = File::open(path).map_err(|error| {
             Error::ServiceStart(format!(
-                "could not read sysml-wasm module at {}: {error}",
+                "could not open sysml-wasm module at {}: {error}",
                 path.display()
             ))
         })?;
+        if let Ok(meta) = file.metadata() {
+            if meta.len() > MAX_MODULE_BYTES {
+                return Err(Error::ServiceStart(format!(
+                    "sysml-wasm module at {} is {} bytes, exceeding the {MAX_MODULE_BYTES}-byte limit",
+                    path.display(),
+                    meta.len()
+                )));
+            }
+        }
+        let mut bytes = Vec::new();
+        file.take(MAX_MODULE_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|error| {
+                Error::ServiceStart(format!(
+                    "could not read sysml-wasm module at {}: {error}",
+                    path.display()
+                ))
+            })?;
+        if (bytes.len() as u64) > MAX_MODULE_BYTES {
+            return Err(Error::ServiceStart(format!(
+                "sysml-wasm module at {} exceeds the {MAX_MODULE_BYTES}-byte limit",
+                path.display()
+            )));
+        }
         Self::from_bytes(&bytes)
     }
 
@@ -332,6 +405,7 @@ impl WasmSession {
             stderr: stderr_lines,
             exit_error,
             worker: Mutex::new(Some(worker)),
+            _compiled: compiled,
         })
     }
 
@@ -430,11 +504,9 @@ impl WasmSession {
 
 impl Drop for WasmSession {
     fn drop(&mut self) {
-        self.io
-            .get_mut()
-            .unwrap_or_else(PoisonError::into_inner)
-            .writer
-            .close();
+        let io = self.io.get_mut().unwrap_or_else(PoisonError::into_inner);
+        io.writer.close();
+        io.reader.get_ref().close();
         if let Some(handle) = self
             .worker
             .get_mut()
@@ -472,18 +544,57 @@ fn write_frame(writer: &mut impl Write, body: &[u8]) -> io::Result<()> {
     writer.flush()
 }
 
+fn read_header_line(
+    reader: &mut impl BufRead,
+    remaining: &mut usize,
+) -> io::Result<Option<String>> {
+    let mut line = Vec::new();
+    loop {
+        let available = reader.fill_buf()?;
+        if available.is_empty() {
+            return if line.is_empty() {
+                Ok(None)
+            } else {
+                Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "sysml-wasm closed stdout mid-header",
+                ))
+            };
+        }
+        let newline_pos = available.iter().position(|&b| b == b'\n');
+        let take = match newline_pos {
+            Some(pos) => pos + 1,
+            None => available.len(),
+        };
+        if take > *remaining {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("frame headers exceed the {MAX_HEADER_BYTES}-byte limit"),
+            ));
+        }
+        line.extend_from_slice(&available[..take]);
+        *remaining -= take;
+        reader.consume(take);
+        if newline_pos.is_some() {
+            let text = String::from_utf8(line).map_err(|_| {
+                io::Error::new(io::ErrorKind::InvalidData, "non-UTF-8 frame header")
+            })?;
+            return Ok(Some(text));
+        }
+    }
+}
+
 fn read_frame(reader: &mut impl BufRead) -> io::Result<Vec<u8>> {
     let mut content_length: Option<usize> = None;
     let mut saw_header = false;
+    let mut header_budget = MAX_HEADER_BYTES;
     loop {
-        let mut line = String::new();
-        let read = reader.read_line(&mut line)?;
-        if read == 0 {
+        let Some(line) = read_header_line(reader, &mut header_budget)? else {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
                 "sysml-wasm closed stdout before answering",
             ));
-        }
+        };
         let trimmed = line.trim_end_matches(['\r', '\n']);
         if trimmed.is_empty() {
             if saw_header {
@@ -556,5 +667,30 @@ mod tests {
         assert_eq!(Status::from_jsonrpc_code(-32602), Status::InvalidArgument);
         assert_eq!(Status::from_jsonrpc_code(-32603), Status::Internal);
         assert_eq!(Status::from_jsonrpc_code(5), Status::NotFound);
+    }
+
+    #[test]
+    fn oversized_headers_are_refused() {
+        let mut wire = Vec::new();
+        for _ in 0..(MAX_HEADER_BYTES / 32 + 4) {
+            wire.extend_from_slice(b"X-Pad: 01234567890123456789012345\r\n");
+        }
+        let mut reader = BufReader::new(Cursor::new(wire));
+        let error = read_frame(&mut reader).expect_err("oversized headers should fail");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("headers exceed"));
+    }
+
+    #[test]
+    fn stderr_tail_caps_line_bytes_and_count() {
+        let lines = Arc::new(Mutex::new(VecDeque::new()));
+        let mut tail = StderrTail::new(Arc::clone(&lines));
+        let oversized = vec![b'a'; STDERR_LINE_MAX_BYTES * 3];
+        tail.write_all(&oversized).expect("write oversized");
+        tail.write_all(b"\nsecond\n").expect("write second");
+        let guard = lines.lock().unwrap();
+        assert_eq!(guard.len(), 2);
+        assert_eq!(guard[0].len(), STDERR_LINE_MAX_BYTES);
+        assert_eq!(guard[1], "second");
     }
 }
