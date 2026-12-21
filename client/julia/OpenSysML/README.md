@@ -40,6 +40,12 @@ set. `has_capability(conn, name)`, `name in server_info(conn)`, and
 capability failures include `ConnectError`, `TransportError`,
 `MissingCapabilityError`, and `StaleServiceError`.
 
+A private service can load additional models with `private(user_library_path=...)`
+or `connect(user_library_path=...)`. Use `diagnostics(conn; user_library=true)`
+to read the configured library's diagnostics on either a private or external
+service. To opt in to running named manifest engines on the private child, pass
+`serve_external_engines=["my_engine"]`; `list_engines(conn)` shows which are served.
+
 Binary resolution checks `$OPENSYSML_BINARY`, then
 `$OPENSYSML_GRPC_BINARY`, the executable at `~/.opensysml/bin/sysml-grpc`
 (`sysml-grpc.exe` on Windows), a requested release download, and then `PATH`.
@@ -66,14 +72,23 @@ symbol(model, "Demo::Car")
 find(model, "Car")
 get(model, "Demo::Car", nothing)
 evaluate(model, "2 + 2")
-instantiate(model, "Demo::Car")
+car = instantiate(model, "Demo::Car")
+get_instance(model, car.id)
+instance_paths(model, car)
 execute_action(model, "Demo::Action"; inputs=Dict("x" => 1))
 execute_state(model, "Demo::Machine"; events=["start"])
 ```
 
 `execute_action` returns `ActionOutputs`, a dictionary of output parameters
 with performer attributes in its `performer` field. `execute_state` returns a
-`StateRun` with `states_visited`, `final_context`, and `final_time`.
+`StateRun` with `states_visited`, `final_context`, and `final_time`. Both report
+ordering-dependent outputs or context entries via `order_dependent`.
+
+Use `get_symbol(model, name; include_library_members=true, all_supertypes=true)`
+to read symbol facts and member provenance. For a query result as SysML text,
+pass `as_view=true` to `query`, `query_oslc`, or `run_document_query` and read
+`.result_view`. For an existing view use `render_view(model, name; form="dot").text`;
+`render_document(model, name; with_file_name=true)` also returns its published file name.
 
 `strict=true` raises `ModelError` when parsing reports error-severity
 diagnostics, matching the Python client. The separate wire option is

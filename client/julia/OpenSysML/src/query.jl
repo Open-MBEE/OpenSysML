@@ -9,6 +9,11 @@ Base.show(io::IO, element::QueryElement) = print(io, "$(element.id) ($(element.t
 as_dict(element::QueryElement) = Dict{String,Any}("@id" => element.id, "@type" => element.type,
                                                   element.properties...)
 
+struct QueryResult
+    elements::Vector{QueryElement}
+    result_view::String
+end
+
 function _reject_unknown(payload, known, what)
     unknown = sort!(String[String(k) for k in keys(payload) if !(String(k) in known)])
     isempty(unknown) && return nothing
@@ -152,19 +157,39 @@ build_query(; payload=nothing, scope=nothing, select=nothing, var"where"=nothing
 build_query(payload; scope=nothing, select=nothing, var"where"=nothing, order_by=nothing) =
     _build_query(payload; scope=scope, select=select, var"where"=var"where", order_by=order_by)
 
-"""Run a typed standard query and return its elements."""
-function query(model::Model; payload=nothing, scope=nothing, select=nothing, var"where"=nothing, order_by=nothing)
+"""Run a typed standard query; with `as_view=true` return its elements and SysML result view."""
+function query(model::Model; payload=nothing, scope=nothing, select=nothing, var"where"=nothing,
+               order_by=nothing, as_view::Bool=false)
     request_query = build_query(; payload=payload, scope=scope, select=select, var"where"=var"where", order_by=order_by)
     needed = isempty(get(request_query, "orderBy", ())) ? (CAPABILITY_QUERY,) :
              (CAPABILITY_QUERY, CAPABILITY_QUERY_ORDER_BY)
-    foreach(capability -> require_capability(model.connection, capability), needed)
-    answer = _translate(; capabilities=needed, connection=model.connection) do
-        call(model.connection, "Query", Dict{String,Any}("modelHash" => model.hash,
-                                                          "query" => request_query))
+    result = _query_result(_query_answer(model, "query", request_query, needed, as_view))
+    as_view ? result : result.elements
+end
+
+"""Run an OSLC query and return its typed elements and optional SysML result view."""
+function query_oslc(model::Model, query_text::AbstractString; as_view::Bool=false)
+    _query_result(_query_answer(model, "oslcQuery", String(query_text),
+                               (CAPABILITY_QUERY, CAPABILITY_OSLC_QUERY), as_view))
+end
+
+function _query_answer(model, field, value, capabilities, as_view)
+    request = Dict{String,Any}("modelHash" => model.hash, field => value)
+    if as_view
+        capabilities = (capabilities..., CAPABILITY_QUERY_RESULT_VIEW)
+        request["asView"] = true
+    end
+    _require_capabilities(model.connection, capabilities)
+    answer = _translate(; capabilities, connection=model.connection) do
+        call(model.connection, "Query", request)
     end
     _check_error(answer, "Query")
-    return QueryElement[QueryElement(String(e["id"]), String(e["type"]),
+end
+
+function _query_result(answer)
+    elements = QueryElement[QueryElement(String(e["id"]), String(e["type"]),
                                      Dict{String,String}(String(k) => String(v)
                                                          for (k, v) in get(e, "properties", Dict())))
                         for e in get(answer, "elements", Any[])]
+    QueryResult(elements, String(get(answer, "resultView", "")))
 end
