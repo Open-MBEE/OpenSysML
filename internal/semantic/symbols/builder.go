@@ -226,7 +226,7 @@ func buildBehaviorDecl(scope *Scope, decl ast.Node, vis ast.Visibility, trivia [
 		// A transition is a feature of its state (SysML v2 §7.19.2); its trigger's
 		// payload parameter, effect and body members are features of the transition.
 		child := NewScope(scope, d)
-		id, _ := DeclIdent(d)
+		id := d.Identification()
 		defineIdent(scope, id, newSymbol(id, SymbolActionUsage, d, vis, child, scope, trivia))
 		scope.AddChild(child)
 		if defineParams := triggerParameterDefiner(d.Trigger); defineParams != nil {

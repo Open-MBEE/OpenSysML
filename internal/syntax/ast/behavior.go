@@ -854,6 +854,11 @@ type TransitionMember struct {
 	IsSuccession bool
 }
 
+// Identification is the short name and name the transition declares.
+func (n *TransitionMember) Identification() Identification {
+	return Identification{ShortName: n.ShortName, ShortNameSpan: n.ShortNameSpan, Name: n.Name, NameSpan: n.NameSpan}
+}
+
 // SendStatement sends a message to a target.
 // Syntax: send <message> to <target>; | send <message> via <port>;
 //

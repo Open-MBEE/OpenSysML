@@ -35,7 +35,7 @@ func DeclIdent(decl ast.Node) (ast.Identification, bool) {
 	case *ast.RequireMember:
 		return d.Ident, true
 	case *ast.TransitionMember:
-		return ast.Identification{ShortName: d.ShortName, ShortNameSpan: d.ShortNameSpan, Name: d.Name, NameSpan: d.NameSpan}, true
+		return d.Identification(), true
 	default:
 		return ast.Identification{}, false
 	}

@@ -2711,7 +2711,7 @@ func astDeclaredNames(node ast.Node) (declaredNames, bool) {
 	case *ast.SubstateMember:
 		return nameOnly(declaration.Name, declaration.NameSpan), true
 	case *ast.TransitionMember:
-		return nameOnly(declaration.Name, declaration.NameSpan), true
+		return identNames(declaration.Identification()), true
 	default:
 		return declaredNames{}, false
 	}
