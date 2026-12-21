@@ -1909,6 +1909,9 @@ func (e *performances) writeQualifiedEnd(end boundEnd, value Value) error {
 		e.ctx.noteObjectWrite(target, end.OtherFeature, value)
 		return nil
 	case end.FromValue:
+		if target == nil && e.ctx.qualifiedBindingHoldsFeature(end.OtherOwner, end.OtherFeatureSym) {
+			return bindingEndNeedsObject(e.ctx, end, end.OtherOwner)
+		}
 		return nil
 	}
 	return boundEndError(end, fmt.Errorf("names no object typed by %s to write on", end.OtherOwner.Name))
@@ -1936,10 +1939,18 @@ func (e *performances) writeNamedEnd(end boundEnd, value Value) error {
 	if err != nil {
 		return err
 	}
-	if !written && end.FromValue {
+	if !written && end.FromValue && e.self != nil {
 		written, err = assignPerformerFeature(e.ctx, e.self, end.Scope, name, name, value)
 		if err != nil {
 			return err
+		}
+	}
+	if !written && end.FromValue && e.self == nil {
+		sym, _ := e.bindingEndContext(end).lookupName(name)
+		if e.ctx.isBindingObjectFeature(sym) {
+			if owner := e.ctx.findOwnerType(sym); e.ctx.isBindingObject(owner) {
+				return bindingEndNeedsObject(e.ctx, end, owner)
+			}
 		}
 	}
 	if !written && !end.FromValue {
@@ -1947,6 +1958,30 @@ func (e *performances) writeNamedEnd(end boundEnd, value Value) error {
 			errBindingEnd, end.pinText(), name)
 	}
 	return nil
+}
+
+func (ctx *Context) isBindingObjectFeature(sym *symbols.Symbol) bool {
+	return semantics.IsShapeFeature(sym) && semantics.EnumerationOwning(sym) == nil &&
+		ctx.model.semantics.VariationPointOwning(sym) == nil
+}
+
+func (ctx *Context) isBindingObject(sym *symbols.Symbol) bool {
+	return sym != nil && (sym.Kind.IsObject() || ctx.specializesLibraryType(sym, "Objects::Object"))
+}
+
+func (ctx *Context) qualifiedBindingHoldsFeature(qualifier, feature *symbols.Symbol) bool {
+	if !ctx.isBindingObjectFeature(feature) || !ctx.isBindingObject(qualifier) {
+		return false
+	}
+	owner := ctx.findOwnerType(feature)
+	return owner != nil && (symbols.SameElement(owner, qualifier) ||
+		slices.ContainsFunc(ctx.model.semantics.MemberSources(qualifier), func(source *symbols.Symbol) bool {
+			return symbols.SameElement(owner, source)
+		}))
+}
+
+func bindingEndNeedsObject(ctx *Context, end boundEnd, owner *symbols.Symbol) error {
+	return boundEndError(end, fmt.Errorf("%w of %s: the behavior has no performer", ErrNeedsObject, ctx.QualifiedName(owner)))
 }
 
 // bindingsAt returns the bindings with an end at perf's pins: those of the flow its node
@@ -1958,7 +1993,7 @@ func (e *performances) bindingsAt(perf *actionFrame) []boundEnd {
 	root := perf
 	for anc := perf; anc.parent != nil; anc = anc.parent {
 		for _, binding := range anc.flow.Bindings {
-			if binding.Node == anc.node && slices.Equal(binding.Path, path) {
+			if !binding.InitializerOnly && binding.Node == anc.node && slices.Equal(binding.Path, path) {
 				at = append(at, boundEnd{PinBinding: binding, at: anc, exprs: anc.flow.Exprs})
 			}
 		}
