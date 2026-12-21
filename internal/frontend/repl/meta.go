@@ -298,6 +298,7 @@ var metaCommandTable = []metaCommand{
 	{name: "%satisfy", effect: Executes, group: groupBehavioral, args: "[name]", desc: "evaluate the satisfaction assertions of the model, or of one element"},
 	{name: "%eval-all", effect: Executes, group: groupBehavioral, args: "[name]", desc: "evaluate every attribute value the model states, under each definition and usage holding it, or those under one element; a value whose inputs nothing binds is reported undetermined"},
 	{name: "%validate", effect: Executes, group: groupBehavioral, args: "<object>", desc: "check every assertion about an object and the objects it holds: the asserted constraints of their types, the requirements they carry and the satisfactions they are subject of; an object is named, #<id>, or a path such as car.engine, and a usage no object is held under is instantiated first"},
+	{name: "%validate-all", effect: Executes, group: groupBehavioral, args: "[name]", desc: "check every assertion about each usage a namespace declares and the objects it holds, as %validate does for one, or about the named usage or those a named package declares; a usage nothing is asserted about is passed over, and one no object is held under is instantiated first", linked: validateAllLinked},
 	{name: "%check", effect: Executes, group: groupBehavioral, args: argName, desc: "ask an SMT solver whether a constraint, requirement or satisfaction can be satisfied (experimental)"},
 	{name: "%explain", effect: Executes, group: groupBehavioral, args: argName, desc: "ask an SMT solver which conditions of an unsatisfiable element conflict (experimental)"},
 	{name: "%solve", effect: Executes, group: groupBehavioral, args: argName, desc: "ask an SMT solver for values satisfying an element, keeping what is already fixed (experimental)"},
@@ -893,6 +894,11 @@ func (s *Session) metaModelCommand(fields []string, line string) (metaResult, bo
 		return metaOut(s.doSatisfy(fields[1:])), true
 	case "%eval-all":
 		return metaOut(s.doEvalAll(fields[1:])), true
+	case "%validate-all":
+		if len(fields) > 2 {
+			return metaOut(s.usage("usage: %validate-all [name]"), false, nil), true
+		}
+		return metaOut(s.doValidateAll(fields[1:])), true
 	case "%validate":
 		if len(fields) != 2 {
 			return metaOut(s.usage("usage: %validate <object>"), false, nil), true
@@ -2870,9 +2876,9 @@ func (s *Session) objectLabelOf(sym *symbols.Symbol) string {
 func (s *Session) satisfyVerdict(ctx *runtime.Context, a *runtime.SatisfyAssertion) Verdict {
 	subject, owner := s.subjectInstance(a)
 	if subject == nil && (a.Subject != nil || a.StatingType() != nil) {
-		// No object of the subject exists yet, so the verdict is about a fresh
-		// one, created here rather than inside the evaluation so it can be named.
-		if inst, serr := ctx.SatisfySubject(a); serr == nil {
+		// No object of the subject exists yet, so the verdict is about a fresh one, named
+		// here; a `by` denoting data values names none, and the check binds them itself.
+		if inst, serr := ctx.SatisfySubject(a); serr == nil && inst != nil {
 			subject, owner = inst, s.keepSubject(a, inst)
 		}
 	}

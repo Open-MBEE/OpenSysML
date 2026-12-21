@@ -76,3 +76,20 @@ func TestWordingOnlyCountsInsideAgreement(t *testing.T) {
 		t.Errorf("file agree = %d, want 2", got)
 	}
 }
+
+func TestSameMessageAdmitsDetailAfterTheDeclaredSentence(t *testing.T) {
+	const declared = "Redefining feature must have a compatible direction."
+	for ours, want := range map[string]bool{
+		"Redefining feature must have a compatible direction":                     true,
+		"Redefining feature must have a compatible direction: in z redefines y":   true,
+		"Redefining feature must have a compatible direction and a matching type": false,
+		"Redefining feature: must have a compatible direction":                    false,
+	} {
+		if got := sameMessage(ours, declared); got != want {
+			t.Errorf("sameMessage(%q) = %v, want %v", ours, got, want)
+		}
+	}
+	if sameMessage(": detail", "") {
+		t.Error("an empty declared message agrees with a detail alone")
+	}
+}

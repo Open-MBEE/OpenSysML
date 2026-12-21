@@ -1488,7 +1488,7 @@ Specification: KerML 1.0 validateFeaturePortionNotVariable
 
 **error** · Constraints · a feature referenced where it is not accessible
 
-A feature named in an expression must be accessible from the type the expression is featured by: a feature of a sibling part, or of the outer scope of a nested definition, is not reachable by its bare name. Write a feature chain from a feature of the owner (`sibling.x`), or declare the feature where the expression is.
+A feature named in an expression must be accessible from the type the expression is featured by: a feature of a sibling part, or of the outer scope of a nested definition, is not reachable by its bare name. Write a feature chain from a feature of the owner (`sibling.x`), or declare the feature where the expression is. For a state or action definition nested in another definition, either write the state machine or action inline as a usage (`exhibit state m { ... }`), which is featured by its owner, or give the nested definition a port or feature of its own and bind it where the definition is used.
 
 Specification: KerML 1.0 §8.3.4.8 (Must be an accessible feature)
 
@@ -1758,7 +1758,7 @@ Specification: SysML v2 validateOccurrenceUsageIsPortion
 
 **error** · Constraints · a redefining feature whose direction does not fit the redefined one
 
-A redefining feature keeps a direction compatible with the redefined feature's: `in` redefines `in` or `inout`, `out` redefines `out` or `inout`, an undirected feature redefines an undirected one. Match the direction.
+A redefining feature keeps a direction compatible with the redefined feature's: `in` redefines `in` or `inout`, `out` redefines `out` or `inout`, an undirected feature redefines an undirected one. Match the direction. A parameter of a step or call also redefines the parameter at its own position in the definition, whatever its clause names; when that is the conflict, the message names the positional parameter. Restate the parameters ahead of it in the definition's order (`out :>> y;`), reorder them, or give it the positional parameter's direction.
 
 Specification: KerML 1.0 validateRedefinitionDirectionConformance
 
@@ -2556,7 +2556,7 @@ The action body uses a shape the lowering to the executor's graph does not imple
 
 **warning** · Runtime · a repeated action step with no exact finite count
 
-A step with a multiplicity other than 1 is performed that many times; a bound of `*` or a range (`[1..3]`) fixes no count the executor can run. Write an exact multiplicity (`[3]`), or loop explicitly.
+A step with a multiplicity other than 1 is performed that many times; a bound of `*` or a range (`[1..3]`) fixes no count the executor can run. The warning is about execution only: the model is valid, and one that is never executed can leave it as it is. A step declared `abstract` or `ref` that no succession reaches is never performed and is not reported. To execute the action, write an exact multiplicity (`[3]`), or loop explicitly.
 
 #### `action-step-multiplicity-unsupported`
 

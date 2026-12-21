@@ -76,7 +76,8 @@ never silently treated as loaded.
 
 ## How agreement is decided
 
-Agreement is **strict** on substance. A row agrees when it agrees word-for-word, or when it is
+Agreement is **strict** on substance. A row agrees when it agrees word-for-word (our message may
+follow the declared sentence with `: ` and detail of our own, such as the element a conflict is with), or when it is
 **wording-only**: the same rule about the same element, at the same severity and the same offset, in
 our words rather than the pilot's. Wording-only rows are counted inside agreement with their own
 sub-count, because the wording is not something the specification settles and nothing new is detected

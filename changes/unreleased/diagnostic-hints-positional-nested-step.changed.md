@@ -1,0 +1,1 @@
+- **`feature-reference-featuring-types` documents the nested-definition fixes.** Its explanation names the two ways out for a state or action definition nested in another definition: write the behavior inline as a usage, or give the nested definition a port or feature of its own bound where it is used. The message is unchanged.

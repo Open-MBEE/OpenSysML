@@ -1511,6 +1511,11 @@ func (ctx *Context) checkResultOf(holds bool, subject carrier) CheckResult {
 // behind. enclosing are the values bound around the element (a case run's, for its
 // objective), which the binding expressions read.
 func (ctx *Context) memberBindings(sym *symbols.Symbol, kind, element string, members []scopedMember, self, subject *Instance, enclosing frame) (map[string]Value, error) {
+	return ctx.memberBindingsBy(sym, kind, element, members, self, subject, enclosing, satisfier{})
+}
+
+// memberBindingsBy is memberBindings for a satisfaction whose `by` denotes the data values by names.
+func (ctx *Context) memberBindingsBy(sym *symbols.Symbol, kind, element string, members []scopedMember, self, subject *Instance, enclosing frame, by satisfier) (map[string]Value, error) {
 	features := ctx.conditionFeatures(sym)
 	// The bindings are evaluated as one, so a calc usage two of them read answers
 	// from one evaluation, and the next check reads it again.
@@ -1523,6 +1528,7 @@ func (ctx *Context) memberBindings(sym *symbols.Symbol, kind, element string, me
 		element:    element,
 		self:       self,
 		subject:    subject,
+		by:         by,
 		enclosing:  enclosing,
 		bindings:   make(map[string]Value),
 		features:   features,
@@ -1544,10 +1550,12 @@ type memberBinder struct {
 	sym           *symbols.Symbol
 	kind, element string
 	self, subject *Instance
-	enclosing     frame
-	bindings      map[string]Value
-	features      map[string]scopedExpr
-	activation    int64
+	// by is the held feature a satisfy usage's `by` operand is read from, when one is named.
+	by         satisfier
+	enclosing  frame
+	bindings   map[string]Value
+	features   map[string]scopedExpr
+	activation int64
 	// superseded are the members another member redefines, whose declaration holds no value.
 	superseded map[*symbols.Symbol]bool
 	// suppliedBy records that a satisfy usage's `by` operand bound the subjects.
@@ -1597,7 +1605,7 @@ func (b *memberBinder) bindSatisfiedBy() error {
 	if by == nil || b.subject != nil {
 		return nil
 	}
-	value, err := b.evalIn(b.sym.OwnerScope).Eval(by)
+	value, err := b.satisfiedByValue(by)
 	if err != nil {
 		return fmt.Errorf("%s %s: subject binding evaluation failed: %w", b.kind, b.element, err)
 	}
@@ -1606,6 +1614,19 @@ func (b *memberBinder) bindSatisfiedBy() error {
 	}
 	b.suppliedBy = true
 	return nil
+}
+
+// satisfiedByValue is what a `by` operand denotes: the values the named holder's
+// feature holds, else the operand evaluated in the satisfy usage's scope.
+func (b *memberBinder) satisfiedByValue(by ast.Node) (Value, error) {
+	if b.by.holder == nil {
+		return b.evalIn(b.sym.OwnerScope).Eval(by)
+	}
+	fv, err := b.by.holder.GetFeatureValue(b.ctx, b.by.feature)
+	if err != nil {
+		return Value{}, err
+	}
+	return fv.HeldValue(), nil
 }
 
 // boundMember reads a member that may bind a value: what it is called in messages, the names

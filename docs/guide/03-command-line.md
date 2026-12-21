@@ -172,13 +172,33 @@ exit=2
 The last case shows a requirement that declares a `subject` that nothing binds,
 so the requirement has no object to evaluate against. Declare the intended pairing in the model
 as `assert satisfy healthy by hot;` and check it with `-satisfy`, which creates the subject
-itself. `-requirement` is for a requirement whose conditions stand on their own, or one
+itself. A `by` naming an attribute that holds data (`satisfy maxMass by lidar.massKg;`) binds the
+subject to its values, and the verdict names no object. `-requirement` is for a requirement whose conditions stand on their own, or one
 carried by a part that `-instantiate` created.
 
 Verdicts go to standard output. Undecided checks and everything else, including diagnostics
 and warnings, go to standard error. So
 `sysml -satisfy checks.sysml > verdicts.txt` records the results in the file and leaves any
 problems visible on the terminal.
+
+## Validating every usage
+
+`-validate` reports diagnostics and evaluates no assertion. `-validate-all` checks every assertion
+about every usage a package declares — the `assert constraint`s a usage inherits from its
+definition included — as `-validate=<usage>` checks one:
+
+```bash
+$ sysml -validate-all plant.sysml
+✓ package Plant
+✓ assert constraint maxVelocity holds (on Plant::feedwaterPipe ID: 1)
+✗ assert constraint maxPressureDrop fails (on Plant::feedwaterPipe ID: 1)
+  Assertion evaluated to false: pressureDrop <= 0.005
+✗ Plant::feedwaterPipe is not valid: 1 of 2 assertions fails
+```
+
+A false assertion exits 1 and one that could not be evaluated exits 2; a usage nothing is asserted
+about is passed over. `-validate-all=<name>` sweeps one usage or one package. See
+[Validating every usage](../reference/cli.md#validating-every-usage).
 
 ## Evaluating every value
 

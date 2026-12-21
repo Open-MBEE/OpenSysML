@@ -570,6 +570,19 @@ func (m *Model) implicitParameterTargets(sym *symbols.Symbol, skipStated, matchD
 	return out
 }
 
+// parameterPosition is sym's 1-based position among the positional parameters its
+// behavior or step owns, or 0 when it is not one of them.
+func (m *Model) parameterPosition(sym *symbols.Symbol) int {
+	if sym == nil || sym.OwnerScope == nil {
+		return 0
+	}
+	owner := sym.OwnerScope.Owner()
+	if !behaviorLike(owner) {
+		return 0
+	}
+	return 1 + slices.IndexFunc(m.parametersOf(owner).positional, func(p parameter) bool { return p.sym == sym })
+}
+
 // parameterDirectionOf is sym's direction and whether it is the result parameter; ok is
 // false for a non-parameter.
 func parameterDirectionOf(sym *symbols.Symbol) (direction ast.FeatureDirection, isResult, ok bool) {

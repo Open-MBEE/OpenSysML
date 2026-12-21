@@ -86,7 +86,15 @@ sysml -constraint MyModel::MassBudget model.sysml
 sysml -requirement MyModel::healthy model.sysml
 sysml -satisfy model.sysml                       # every `assert satisfy R by x;`
 sysml model.sysml -validate=MyModel::car         # every assertion (`assert constraint` included) a usage's object and its parts carry
+sysml -validate-all model.sysml                  # ...for every usage a package declares
+sysml -validate-all=MyModel::Fleet model.sysml   # ...for one usage or one package's usages
 ```
+
+Bare `-validate` evaluates no assertion: a usage that breaks an `assert constraint` it inherits from
+its definition still exits 0 there. `-validate-all` instantiates each part, item, occurrence, port,
+connection, interface or allocation usage a package declares and reports it as `-validate=<usage>`
+does, nested usages through the object holding them; a usage nothing is asserted about is passed
+over, and a model asserting nothing exits 0. Use it as the CI gate over a model's assertions.
 
 A false verdict exits 1 and names the condition that evaluated to false. A verdict that could not be
 reached (for example a condition over a value the model leaves open) is not a failure: it exits 2

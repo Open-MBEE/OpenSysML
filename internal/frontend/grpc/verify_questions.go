@@ -2,9 +2,11 @@ package grpc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"math/big"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -290,6 +292,7 @@ func (v *verifyContext) proveRequirement(ctx context.Context, question string, s
 // evaluation's is.
 func (v *verifyContext) symbolicSatisfy(ctx context.Context, question string, a *runtime.SatisfyAssertion) (*pb.Verdict, []*pb.Instance, error) {
 	var subject *runtime.Instance
+	byData := false
 	if a.Subject != nil {
 		inst, err := v.runtime.SatisfySubject(a)
 		if err != nil {
@@ -298,7 +301,7 @@ func (v *verifyContext) symbolicSatisfy(ctx context.Context, question string, a 
 			v.associateRequirement(verdict, a)
 			return verdict, nil, nil
 		}
-		subject = inst
+		subject, byData = inst, inst == nil
 	}
 	// The question is about the object carrying the requirement, resolved as
 	// evaluation resolves it beyond the `by` object.
@@ -313,6 +316,15 @@ func (v *verifyContext) symbolicSatisfy(ctx context.Context, question string, a 
 		v.associateRequirement(verdict, a)
 		return verdict, nil, nil
 	}
+	if byData {
+		// The subject must admit the values as an evaluation requires; one holding none stays free.
+		if err := v.runtime.CheckSatisfierBinding(a, resolved); err != nil && !errors.Is(err, runtime.ErrNoValue) {
+			verdict := v.verdict(verdictSatisfy, a.Symbol, a.Text(), nil, false, err, analysis.Plan{})
+			verdict.Question = question
+			v.associateRequirement(verdict, a)
+			return verdict, nil, nil
+		}
+	}
 	var objectType *symbols.Symbol
 	if resolved != nil {
 		objectType = resolved.Type
@@ -323,12 +335,25 @@ func (v *verifyContext) symbolicSatisfy(ctx context.Context, question string, a 
 		Object:     resolved,
 		ObjectType: objectType,
 	})
-	q, terr := v.translatedQuestion(func(rt *runtime.Context, pins []solve.Pin) (*solve.Query, error) {
+	translate := func(rt *runtime.Context, pins []solve.Pin) (*solve.Query, error) {
 		if question == questionHolds {
 			return solve.SatisfactionViolation(rt, a, pins)
 		}
 		return solve.SatisfactionWith(rt, a, pins)
-	}, pins, unfixed, solve.SatisfactionReader(v.runtime, a, resolved), resolved)
+	}
+	read := solve.SatisfactionReader(v.runtime, a, resolved, byData)
+	q, terr := v.translatedQuestion(func(rt *runtime.Context, pins []solve.Pin) (*solve.Query, error) {
+		q, err := translate(rt, pins)
+		if err != nil || !byData {
+			return q, err
+		}
+		// A `by` denoting data values is the subject itself, so it is fixed to them.
+		satisfier, notRead := solve.SatisfierPins(rt, q, a, read)
+		if err := solve.UnfixedRead(rt, q, notRead); err != nil || len(satisfier) == 0 {
+			return q, err
+		}
+		return translate(rt, append(slices.Clone(pins), satisfier...))
+	}, pins, unfixed, read, resolved)
 	var queries []*solve.Query
 	if terr == nil {
 		queries = []*solve.Query{q}
