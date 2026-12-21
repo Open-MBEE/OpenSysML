@@ -301,6 +301,7 @@ class WasmChannel:
             self._exit = f"stopped: {exc}"
 
     def _write(self):
+        fd = self._to_module
         try:
             while True:
                 frame = self._frames.get()
@@ -308,12 +309,21 @@ class WasmChannel:
                     return
                 view = memoryview(frame)
                 while view:
-                    view = view[os.write(self._to_module, view):]
+                    view = view[os.write(fd, view):]
         except OSError:
             pass
         finally:
             # End of input is what ends the module.
+            with self._lock:
+                self._to_module = -1
+            _close_fd(fd)
+
+    def _drop_in_child(self):
+        """Close a forked child's copy of the module's input, which would keep it from ending."""
+        self._closed = True
+        if self._to_module >= 0:
             _close_fd(self._to_module)
+            self._to_module = -1
 
     def _read(self):
         reason = None
@@ -509,6 +519,16 @@ def resolve_module(wasm=None):
         f"no sysml-wasm module was named: pass wasm= or set ${WASM_ENV} to a wasip1 "
         f"build (make build-wasm-wasip1 writes bin/wasm/wasip1/sysml-wasm.wasm)"
     )
+
+
+def _drop_channels_in_child():
+    for channel in list(_open_channels):
+        channel._drop_in_child()
+    _open_channels.clear()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_drop_channels_in_child)
 
 
 @atexit.register

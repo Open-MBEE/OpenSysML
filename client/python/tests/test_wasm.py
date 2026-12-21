@@ -239,6 +239,27 @@ class TestTheHost:
         assert "is closed" in caught.value.details()
         channel.close()
 
+    @pytest.mark.skipif(not hasattr(os, "fork"), reason="fork() is POSIX")
+    def test_a_forked_child_neither_calls_the_module_nor_keeps_it_from_ending(self, fake):
+        channel = WasmChannel(b"module")
+        child = os.fork()
+        if child == 0:
+            try:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=5)
+            except WasmCallError as exc:
+                refused = exc.code() == grpc.StatusCode.UNAVAILABLE and "fork()" in exc.details()
+                time.sleep(5)
+                os._exit(0 if refused else 1)
+            os._exit(2)
+        try:
+            started = time.monotonic()
+            channel.close()
+            assert fake.ended_input.is_set() and time.monotonic() - started < 2, (
+                "the child's copy of the module's input kept it open")
+        finally:
+            _, status = os.waitpid(child, 0)
+        assert os.waitstatus_to_exitcode(status) == 0
+
     def test_a_launch_that_fails_closes_only_the_descriptors_it_was_not_handed(self):
         reused = []
 
