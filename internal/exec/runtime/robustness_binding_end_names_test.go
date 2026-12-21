@@ -37,6 +37,7 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("inherited_feature_needs_the_featuring_type", testBindingEndInheritedFeaturing)
 	t.Run("subsetting_keeps_explicit_featuring_types", testBindingEndSubsetFeaturing)
 	t.Run("subsetting_keeps_standalone_and_inherited_featuring", testBindingEndStandaloneFeaturing)
+	t.Run("a_featuring_object_need_not_also_be_its_host", testBindingEndFeaturedPerformer)
 	t.Run("multiple_featuring_types_require_one_performer_of_all", testBindingEndMultipleFeaturing)
 	t.Run("featured_port_needs_a_performer", testBindingEndFeaturedPort)
 	t.Run("featured_pin_initial_values_do_not_write_back", testBindingEndFeaturedPinInitialValue)
@@ -446,6 +447,51 @@ func testBindingEndSubsetFeaturing(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func testBindingEndFeaturedPerformer(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part def Host;
+		part def P { attribute level : Integer default 7; }
+		part p : P featured by Host;
+		part target subsets p featured by Host;
+		part probe featured by p {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = probe::level;
+					out seen : Integer;
+					assign seen := result;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	action := oneSymbol(t, idx, "Demo::probe::run")
+	if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+		!strings.Contains(err.Error(), "needs an object of Demo::p:") {
+		t.Errorf("detached run: error = %v, want ErrNeedsObject for p", err)
+	}
+	for _, name := range []string{"p", "target"} {
+		performer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::"+name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		results, err := ctx.ExecuteActionPerformedBy(action, performer, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := FormatValue(results["fill.seen"]); got != "[7]" {
+			t.Errorf("%s: fill.seen = %s, want [7]", name, got)
+		}
+		if got := readInt(t, ctx, performer, "level"); got != 5 {
+			t.Errorf("%s.level = %d, want 5", name, got)
+		}
 	}
 }
 

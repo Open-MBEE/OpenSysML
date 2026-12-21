@@ -1093,7 +1093,7 @@ func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*sy
 	model, _ := r.model.(maskChecker)
 	var out []memberReading
 	generals, featuring := r.generalAndFeaturingTargets(sym)
-	for _, general := range append(generals, featuring...) {
+	for i, general := range append(generals, featuring...) {
 		for _, found := range r.readFeaturesOf(general, name, seen) {
 			if model != nil && model.OwnDirectlyRedefined(sym, found.feature) {
 				continue
@@ -1103,9 +1103,11 @@ func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*sy
 				at = len(out)
 				out = append(out, memberReading{feature: found.feature})
 			}
-			for _, typ := range found.featuringTypes {
-				if !slices.Contains(out[at].featuringTypes, typ) {
-					out[at].featuringTypes = append(out[at].featuringTypes, typ)
+			if i < len(generals) {
+				for _, typ := range found.featuringTypes {
+					if !slices.Contains(out[at].featuringTypes, typ) {
+						out[at].featuringTypes = append(out[at].featuringTypes, typ)
+					}
 				}
 			}
 			for _, typ := range featuring {
