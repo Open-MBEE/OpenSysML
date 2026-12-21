@@ -9,12 +9,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// isCaseStep reports whether node is a case nested in a body, performed as a step.
-func isCaseStep(node ast.Node) bool {
-	usage, ok := node.(*ast.Usage)
-	return ok && lower.IsCaseNode(usage)
-}
-
 // stepSymbol resolves the symbol a nested usage node declares and the body declaring
 // it; nil when the node declares none.
 func stepSymbol(flow *lower.ActionGraph, node ast.Node) (*symbols.Symbol, *symbols.Scope) {

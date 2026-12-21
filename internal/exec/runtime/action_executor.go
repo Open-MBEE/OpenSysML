@@ -1497,8 +1497,7 @@ func actionNodeNames(node ast.Node) []string {
 func (e *ActionExecutor) NodeNames() []string {
 	names := make([]string, 0, len(e.graph.NodeIDs()))
 	for _, id := range e.graph.NodeIDs() {
-		node := e.graph.DeclOf(id)
-		names = append(names, actionNodeNames(node)...)
+		names = append(names, e.graph.NamesOf(id)...)
 	}
 	return append(names, e.subflowNodeNames(e.graph)...)
 }
@@ -2593,7 +2592,7 @@ func (e *ActionExecutor) readiness(id int64, eligible func(Token) bool) (ready b
 // tokenLabel names a token as the trace does, by ID and node.
 func (e *ActionExecutor) tokenLabel(id int64) string {
 	if tok, ok := e.tokenByID(id); ok {
-		return fmt.Sprintf("%d@%s", id, lower.NodeLabel(tok.Node()))
+		return fmt.Sprintf("%d@%s", id, tok.label())
 	}
 	return fmt.Sprintf("%d", id)
 }
@@ -3033,13 +3032,14 @@ func (e *ActionExecutor) stepActionExecutionNode(tokenIdx int) error {
 // data flows carry, retiring it where the flow leads no further.
 func (e *ActionExecutor) leaveExecutionNode(tokenIdx int, frame *actionFrame, node *ast.ActionExecutionNode) error {
 	// Advance along every succession its guard, where it carries one, leaves enabled.
-	successors, err := e.enabledSuccessions(frame, nodeID(frame.graph, node))
+	at := nodeID(frame.graph, node)
+	successors, err := e.enabledSuccessions(frame, at)
 	if err != nil {
 		return err
 	}
 
 	// Apply data flows: transfer data from this node's output pins to target input pins
-	if err := e.applyDataFlows(frame, frame.graph, node, nil, frame.data, nil, successors); err != nil {
+	if err := e.applyDataFlows(frame, frame.graph, at, nil, frame.data, nil, successors); err != nil {
 		return err
 	}
 	return e.follow(tokenIdx, successors)
@@ -3049,15 +3049,14 @@ func (e *ActionExecutor) leaveExecutionNode(tokenIdx int, frame *actionFrame, no
 func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 	token := &e.tokens[tokenIdx]
 	at := token.Location.ID
-	usage, ok := token.Node().(*ast.Usage)
-	if !ok {
+	graph := e.graphOf(token.frame)
+	if graph.FormOf(at) != lower.FormUsage {
 		return fmt.Errorf("expected Usage, got %T", token.Node())
 	}
 
 	// An accept node waits for a message of its parameter's type. Until one
 	// arrives the token parks here: the action is suspended, not failed, and
 	// the next step retries the match.
-	graph := e.graphOf(token.frame)
 	count, err := e.stepMultiplicity(graph, at)
 	if err != nil {
 		return err
@@ -3082,7 +3081,7 @@ func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 		}
 	}
 
-	perf, err := e.beginPerformance(token.frame, graph, usage, nil, nil, nil, nil)
+	perf, err := e.beginPerformance(token.frame, NodeRef{Graph: graph, ID: at}, nil, nil, nil, nil)
 	if err != nil {
 		return err
 	}
@@ -3098,10 +3097,10 @@ func (e *ActionExecutor) stepNestedAction(tokenIdx int) error {
 
 	// A node owning no flow, performing no action, is done in this step: a case
 	// runs to completion, a body runs its statements, and the token goes on.
-	work := &usageWork{exec: e, token: token.ID, perf: perf, graph: graph, usage: usage}
-	if isCaseStep(usage) {
+	work := &usageWork{exec: e, token: token.ID, perf: perf}
+	if graph.CaseNode(at) {
 		work.isCase = true
-	} else if inv, ok := nodeInvocation(graph, perf, usage); ok {
+	} else if inv, ok := nodeInvocation(perf); ok {
 		work.inv, work.performs = inv, true
 	}
 	return e.runBody(tokenIdx, work)
@@ -3163,7 +3162,7 @@ func (e *ActionExecutor) awaitSignal(token *Token, accept lower.Accept) (*Value,
 	}
 	token.Wait = nil
 	if tr := e.trace(); tr != nil {
-		tr.recordActionAccept(e.traceOrigin(), token.ID, e.stepCount+1, lower.NodeLabel(token.Node()),
+		tr.recordActionAccept(e.traceOrigin(), token.ID, e.stepCount+1, token.label(),
 			msg.Serial, acceptedEventName(msg), msg.Payload)
 	}
 	if accepting, err := e.materializeOccurrence(); err != nil {
@@ -3201,7 +3200,6 @@ func (e *ActionExecutor) awaitSignal(token *Token, accept lower.Accept) (*Value,
 // done, retiring the token where its flow leads no further.
 func (e *ActionExecutor) completeNode(tokenIdx int, perf *actionFrame) error {
 	frame := e.tokens[tokenIdx].frame
-	node := perf.decl()
 	if e.tokens[tokenIdx].repetition > 0 {
 		group := e.tokens[tokenIdx].repetitionGroup
 		state := frame.repeats[group]
@@ -3213,7 +3211,7 @@ func (e *ActionExecutor) completeNode(tokenIdx int, perf *actionFrame) error {
 		// A repeated step whose succession crosses into a join or merge crosses
 		// it per performance: each completing token carries on to the node and
 		// performs it, the group standing until the last one completes.
-		if state.remaining > 0 && !frame.graph.CrossesPerPerformance(node, e.ctx.Semantics()) {
+		if state.remaining > 0 && !frame.graph.CrossesPerPerformance(perf.decl(), e.ctx.Semantics()) {
 			e.tokens[tokenIdx].repetition = 0
 			e.tokens[tokenIdx].repetitionGroup = 0
 			return e.retireToken(tokenIdx)
@@ -3226,14 +3224,14 @@ func (e *ActionExecutor) completeNode(tokenIdx int, perf *actionFrame) error {
 	}
 
 	// Advance along every succession its guard, where it carries one, leaves enabled.
-	successors, err := e.enabledSuccessions(frame, nodeID(frame.graph, node))
+	successors, err := e.enabledSuccessions(frame, perf.at.ID)
 	if err != nil {
 		return err
 	}
 
 	// The flows out of this node carry what this performance produced to the
 	// pins the nodes downstream read.
-	if err := e.applyDataFlows(frame, frame.graph, node, perf, perf.data, perf.streamed, successors); err != nil {
+	if err := e.applyDataFlows(frame, frame.graph, perf.at.ID, perf, perf.data, perf.streamed, successors); err != nil {
 		return err
 	}
 
@@ -3581,10 +3579,10 @@ func (e *ActionExecutor) leaveStatementNode(tokenIdx int, frame *actionFrame, no
 // perf is the performance that produced, nil for a node performed in frame itself.
 // A gated flow moves its value only when its succession is among taken.
 func (e *performances) applyDataFlows(
-	frame *actionFrame, graph *lower.ActionGraph, sourceNode ast.Node, perf *actionFrame, produced map[string]Value, streamed map[string]bool,
+	frame *actionFrame, graph *lower.ActionGraph, source program.NodeID, perf *actionFrame, produced map[string]Value, streamed map[string]bool,
 	taken []lower.ActionEdge,
 ) error {
-	for _, flow := range graph.FlowsOf(nodeID(graph, sourceNode)) {
+	for _, flow := range graph.FlowsOf(source) {
 		if flow.Kind == lower.FlowStreaming && streamed[flow.SourcePin] {
 			continue
 		}
@@ -3598,12 +3596,12 @@ func (e *performances) applyDataFlows(
 			}
 			return fmt.Errorf(
 				"%w: %s: %s produced no value at %s",
-				errFlowSource, flowDescription(flow), describeNode(graph, sourceNode), orAnyPin(flow.SourcePin),
+				errFlowSource, flowDescription(flow), NodeRef{Graph: graph, ID: source}.describe(), orAnyPin(flow.SourcePin),
 			)
 		}
 		var err error
 		if flow.Kind == lower.FlowStreaming {
-			err = e.streamFlow(frame, graph, sourceNode, perf, flow, sourceData)
+			err = e.streamFlow(frame, graph, source, perf, flow, sourceData)
 		} else {
 			err = e.deliverFlow(frame, graph, flow, sourceData)
 		}
@@ -4044,15 +4042,15 @@ func (e *ActionExecutor) recordTokenAt(token *Token, edge *lower.ActionEdge) {
 	}
 	from := ""
 	if edge != nil {
-		from = lower.NodeLabel(token.Location.Graph.DeclOf(edge.SourceID))
+		from = token.Location.Graph.TraceLabel(edge.SourceID)
 	}
-	tr.recordTokenStep(e.traceOrigin(), token.ID, e.stepCount+1, from, lower.NodeLabel(token.Node()))
+	tr.recordTokenStep(e.traceOrigin(), token.ID, e.stepCount+1, from, token.label())
 }
 
 // recordTokenWait records token parking where it is for awaited.
 func (e *ActionExecutor) recordTokenWait(token *Token, awaited string) {
 	if tr := e.trace(); tr != nil {
-		tr.recordTokenWait(e.traceOrigin(), token.ID, e.stepCount+1, lower.NodeLabel(token.Node()), awaited)
+		tr.recordTokenWait(e.traceOrigin(), token.ID, e.stepCount+1, token.label(), awaited)
 	}
 }
 
@@ -4066,7 +4064,7 @@ func (e *ActionExecutor) recordDecide(token *Token, successors []lower.ActionEdg
 	for i := range successors {
 		alternatives[i] = branchName(e.graphOf(token.frame), successors, i)
 	}
-	tr.recordDecide(e.traceOrigin(), token.ID, e.stepCount+1, lower.NodeLabel(token.Node()), alternatives, branchName(e.graphOf(token.frame), successors, pick))
+	tr.recordDecide(e.traceOrigin(), token.ID, e.stepCount+1, token.label(), alternatives, branchName(e.graphOf(token.frame), successors, pick))
 }
 
 // SetTrace sets the trace recorder for this executor and the context it

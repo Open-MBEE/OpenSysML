@@ -136,7 +136,7 @@ func (f *blockFrame) spell(s *stateSpeller) string {
 	return "block{" + s.bodyLocals(f.locals, f.cells, f.unvalued) + "}"
 }
 
-func (f *flowNodeFrame) spell(*stateSpeller) string { return "flow at " + nodeKey(f.node) }
+func (f *flowNodeFrame) spell(*stateSpeller) string { return "flow at " + nodeKey(f.at.Node()) }
 
 func (f *loopFrame) spell(s *stateSpeller) string {
 	return fmt.Sprintf("loop %d of (%s){%s}", f.iteration, s.elements(f.elements), s.bodyLocals(f.locals, f.cells, f.unvalued))

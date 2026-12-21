@@ -1,6 +1,6 @@
 package lower
 
-import "github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+import "github.com/Open-MBEE/OpenSysML/internal/ir/program"
 
 // statementList names a lowered statement list by its first statement and its length.
 type statementList struct {
@@ -8,19 +8,16 @@ type statementList struct {
 	n     int
 }
 
-// HostedOrder is the order of stmts, a non-empty list a performance of node in the flow
+// HostedOrder is the order of stmts, a non-empty list a performance of the node behind id
 // runs: its body or a block within it. The flow orders a list once, when first asked.
-func (g *ActionGraph) HostedOrder(node ast.Node, stmts []Statement) *StatementOrder {
+func (g *ActionGraph) HostedOrder(id program.NodeID, stmts []Statement) *StatementOrder {
 	key := statementList{first: &stmts[0], n: len(stmts)}
 	if held, ok := g.hosts.Load(key); ok {
 		return held.(*StatementOrder)
 	}
-	var order *StatementOrder
-	if id, ok := g.NodeIDOf(node); ok {
-		order = g.StatementOrderOf(id)
-	}
+	order := g.StatementOrderOf(id)
 	if order == nil {
-		order = BodyStatementOrder(g, node, stmts)
+		order = g.BodyOrderOf(id, stmts)
 	}
 	held, _ := g.hosts.LoadOrStore(key, order)
 	return held.(*StatementOrder)

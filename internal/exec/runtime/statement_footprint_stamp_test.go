@@ -295,7 +295,7 @@ func TestActionStatementListsAreOrderedByTheirFlow(t *testing.T) {
 	if len(body) < 2 {
 		t.Fatalf("step lowers to %d statements", len(body))
 	}
-	if order := graph.HostedOrder(graph.DeclOf(step), body); order == nil || order != graph.HostedOrder(graph.DeclOf(step), body) || order.Len() != len(body) {
+	if order := graph.HostedOrder(step, body); order == nil || order != graph.HostedOrder(step, body) || order.Len() != len(body) {
 		t.Errorf("the body's order is %v, asked twice", order)
 	}
 	if held := graph.HostedOrders(); held != 3 {

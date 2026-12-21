@@ -87,14 +87,9 @@ func (o Objective) Written() (source.Span, bool) {
 	return o.Value.Span(), true
 }
 
-// TokenLabelOf is TokenLabel of the node behind node in graph.
+// TokenLabelOf names a token as a choice line does: its ID at the node behind node in graph.
 func TokenLabelOf(id int64, graph *lower.ActionGraph, node program.NodeID) string {
-	return TokenLabel(id, graph.Provenance.Node(node))
-}
-
-// BranchLabelOf is BranchLabel of the target behind target in graph.
-func BranchLabelOf(pos int, graph *lower.ActionGraph, target program.NodeID) string {
-	return BranchLabel(pos, graph.Provenance.Node(target))
+	return tokenLabel(id, graph.TraceLabel(node))
 }
 
 // DecisionPlaceOf is where a choice line places the branch choice of the decision behind node in graph.

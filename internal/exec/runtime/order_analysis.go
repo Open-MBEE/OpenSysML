@@ -187,11 +187,8 @@ func (ctx *Context) analyzeOrderGraph(graph *lower.ActionGraph, analysis *bodyOr
 		if len(graph.FlowsOf(id)) > 0 {
 			analysis.effects = true
 		}
-		node := graph.DeclOf(id)
-		if usage, ok := node.(*ast.Usage); ok {
-			if _, performs := nestedInvocation(usage); performs || connectsPins(graph, usage) {
-				analysis.effects = true
-			}
+		if graph.FormOf(id) == lower.FormUsage && (graph.PerformsCall(id) || connectsPinsAt(graph, id)) {
+			analysis.effects = true
 		}
 		if order := graph.StatementOrderOf(id); order != nil && order.Reorders(false) {
 			analysis.reorders = true
