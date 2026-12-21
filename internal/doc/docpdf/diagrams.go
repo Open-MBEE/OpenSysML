@@ -66,6 +66,11 @@ func (Graphviz) Available() bool {
 // Draw is DrawSVG.
 func (Graphviz) Draw(diagrams []docrender.Diagram) ([]string, error) { return DrawSVG(diagrams) }
 
+// DrawContext draws the diagrams until ctx ends.
+func (Graphviz) DrawContext(ctx context.Context, diagrams []docrender.Diagram) ([]string, error) {
+	return DrawSVGContext(ctx, diagrams)
+}
+
 // drawDiagrams draws the document's graph-shaped diagrams into dir, each with
 // the tool of its form, one image file name per diagram in order; an empty
 // name keeps that diagram as source, as an optional tool that is not installed
@@ -111,6 +116,14 @@ func drawDiagrams(ctx context.Context, dir string, diagrams []docrender.Diagram)
 // inline; a diagram in another form has an empty entry. Callers check
 // Graphviz.Available first: a missing dot is an error here, not a fallback.
 func DrawSVG(diagrams []docrender.Diagram) ([]string, error) {
+	return DrawSVGContext(context.Background(), diagrams)
+}
+
+// DrawSVGContext draws DOT diagrams and stops Graphviz when ctx ends.
+func DrawSVGContext(ctx context.Context, diagrams []docrender.Diagram) ([]string, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	svgs := make([]string, len(diagrams))
 	var dot []docrender.Diagram
 	var at []int
@@ -127,7 +140,7 @@ func DrawSVG(diagrams []docrender.Diagram) ([]string, error) {
 		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	images, err := drawDiagrams(context.Background(), dir, dot)
+	images, err := drawDiagrams(ctx, dir, dot)
 	if err != nil {
 		return nil, err
 	}

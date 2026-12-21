@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/processtest"
 )
 
@@ -34,6 +36,15 @@ func TestRenderContextStopsConverterTree(t *testing.T) {
 	doc := plainDocument(t)
 	processtest.CheckCancellation(t, path, func(ctx context.Context) error {
 		_, err := RenderContext(ctx, doc, "weasyprint", Options{})
+		return err
+	})
+}
+
+func TestDrawSVGContextStopsGraphvizTree(t *testing.T) {
+	path := processtest.Script(t, processtest.Hanging)
+	t.Setenv(DotEnv, path)
+	processtest.CheckCancellation(t, path, func(ctx context.Context) error {
+		_, err := DrawSVGContext(ctx, []docrender.Diagram{{Form: view.FormDot, Source: "digraph {}"}})
 		return err
 	})
 }

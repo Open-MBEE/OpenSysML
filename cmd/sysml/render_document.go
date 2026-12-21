@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -37,6 +38,9 @@ func runRenderDocument(files []string) error {
 		if err != nil {
 			return err
 		}
+		ctx, done := stopping.toolContext()
+		defer done()
+		opts.Drawer = documentDrawer(ctx)
 		rendered, err := sess.RenderDocumentHTML(renderDoc, opts)
 		if err != nil {
 			return err
@@ -46,14 +50,18 @@ func runRenderDocument(files []string) error {
 	if form == docFormPDF {
 		return renderPDF(sess)
 	}
+	ctx, done := stopping.toolContext()
+	defer done()
+	opts := markdownOptions(artifactDir())
+	opts.Drawer = documentDrawer(ctx)
 	if form == docFormAsciiDoc {
-		rendered, err := sess.RenderDocumentAsciiDoc(renderDoc, docrender.AsciiDocOptions(markdownOptions(artifactDir())))
+		rendered, err := sess.RenderDocumentAsciiDoc(renderDoc, docrender.AsciiDocOptions(opts))
 		if err != nil {
 			return err
 		}
 		return writeArtifact(rendered, formAsciiDoc)
 	}
-	markdown, err := sess.RenderDocumentMarkdown(renderDoc, markdownOptions(artifactDir()))
+	markdown, err := sess.RenderDocumentMarkdown(renderDoc, opts)
 	if err != nil {
 		return err
 	}
@@ -103,6 +111,9 @@ func renderDocumentSet(files []string) ([]repl.RenderedDocument, string, error) 
 	// downloads each once and edits it in one place.
 	var sheets []repl.RenderedDocument
 	var documents []repl.RenderedDocument
+	ctx, done := stopping.toolContext()
+	defer done()
+	drawer := documentDrawer(ctx)
 	if form == docFormHTML {
 		links, assets, err := setStylesheets()
 		if err != nil {
@@ -110,6 +121,7 @@ func renderDocumentSet(files []string) ([]repl.RenderedDocument, string, error) 
 		}
 		sheets = assets
 		opts := documentOptions(renderDocsDir)
+		opts.Drawer = drawer
 		opts.Stylesheets = links
 		// The set links its sheets rather than inlining them in each page.
 		opts.NoDefaultStylesheet = true
@@ -118,12 +130,16 @@ func renderDocumentSet(files []string) ([]repl.RenderedDocument, string, error) 
 			return nil, "", err
 		}
 	} else if form == docFormAsciiDoc {
-		documents, err = sess.RenderDocumentSetAsciiDoc(docrender.AsciiDocOptions(markdownOptions(renderDocsDir)))
+		opts := markdownOptions(renderDocsDir)
+		opts.Drawer = drawer
+		documents, err = sess.RenderDocumentSetAsciiDoc(docrender.AsciiDocOptions(opts))
 		if err != nil {
 			return nil, "", err
 		}
 	} else {
-		documents, err = sess.RenderDocumentSetMarkdown(markdownOptions(renderDocsDir))
+		opts := markdownOptions(renderDocsDir)
+		opts.Drawer = drawer
+		documents, err = sess.RenderDocumentSetMarkdown(opts)
 		if err != nil {
 			return nil, "", err
 		}
@@ -132,6 +148,27 @@ func renderDocumentSet(files []string) ([]repl.RenderedDocument, string, error) 
 		return nil, "", errors.New("the model declares no documents; nothing was rendered")
 	}
 	return append(documents, sheets...), form, nil
+}
+
+type contextualDrawer struct {
+	docrender.DiagramDrawer
+	draw func([]docrender.Diagram) ([]string, error)
+}
+
+func (d contextualDrawer) Draw(diagrams []docrender.Diagram) ([]string, error) {
+	return d.draw(diagrams)
+}
+
+func documentDrawer(ctx context.Context) docrender.DiagramDrawer {
+	drawer := replext.Drawer()
+	if contextual, ok := drawer.(interface {
+		DrawContext(context.Context, []docrender.Diagram) ([]string, error)
+	}); ok {
+		return contextualDrawer{drawer, func(diagrams []docrender.Diagram) ([]string, error) {
+			return contextual.DrawContext(ctx, diagrams)
+		}}
+	}
+	return drawer
 }
 
 // documentOptions carries the flags shaping the document itself, leaving its
