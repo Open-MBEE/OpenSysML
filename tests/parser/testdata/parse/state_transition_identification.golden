@@ -11,6 +11,7 @@
           (TransitionMember source="b" target="a" shortName="t2")
           (TransitionMember source="a" target="b" name="quoted")
           (TransitionMember source="b" target="a" name="plain")
+          (TransitionMember source="a" target="b" name="behavior")
           (TransitionMember source="a" target="b")
           (Membership visibility="default"
             (Usage kind="transition" name="signal" ref=false direction="none" composite=false derived=false ordered=false nonunique=false

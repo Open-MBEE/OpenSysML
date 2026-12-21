@@ -7,6 +7,7 @@ package StateTransitionIdentification {
 		transition <t2> first b then a;
 		transition 'quoted' first a then b;
 		transition plain first b then a;
+		transition behavior first a then b;
 		transition first a then b;
 		transition signal : Signalling;
 	}

@@ -5474,13 +5474,10 @@ func (p *Parser) atTransitionEnds() bool {
 // pastIdentification returns the offset past the identification starting at
 // offset i — `<short>`, a name, or both — or i where none starts there.
 func (p *Parser) pastIdentification(i int) int {
-	isName := func(t lexer.Token) bool {
-		return t.Kind == lexer.Identifier || t.Kind == lexer.UnrestrictedName
-	}
-	if p.peekN(i).Kind == lexer.Lt && isName(p.peekN(i+1)) && p.peekN(i+2).Kind == lexer.Gt {
+	if p.peekN(i).Kind == lexer.Lt && p.isName(p.peekN(i+1)) && p.peekN(i+2).Kind == lexer.Gt {
 		i += 3
 	}
-	if isName(p.peekN(i)) {
+	if p.isName(p.peekN(i)) {
 		i++
 	}
 	return i
