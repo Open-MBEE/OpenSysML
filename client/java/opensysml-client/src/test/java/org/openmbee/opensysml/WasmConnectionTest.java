@@ -2,6 +2,7 @@ package org.openmbee.opensysml;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -9,7 +10,11 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.util.HexFormat;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 class WasmConnectionTest {
@@ -55,5 +60,51 @@ class WasmConnectionTest {
     Files.write(module, new byte[] {0, 'a', 's', 'm', 1, 0, 0, 0});
     assertThrows(ServiceStartException.class,
         () -> Connection.open(ConnectionOptions.builder().inProcess(module).build()));
+  }
+
+  @Test
+  @Timeout(20)
+  void aCallTimesOutWhileWaitingForTheBodyOfALimitSizedFrame(@TempDir Path directory)
+      throws IOException {
+    try (var connection = openHeaderOnlyGuest(directory, '8', Duration.ofSeconds(2))) {
+      var failure = assertThrows(TransportException.class, () -> connection.parse("test"));
+      assertEquals(StatusCode.DEADLINE_EXCEEDED, failure.status());
+      assertInstanceOf(TimeoutException.class, failure.getCause());
+    }
+  }
+
+  @Test
+  @Timeout(20)
+  void rejectsAnOversizedResponseBeforeReadingItsBody(@TempDir Path directory)
+      throws IOException {
+    try (var connection = openHeaderOnlyGuest(directory, '9', Duration.ofSeconds(5))) {
+      var failure = assertThrows(TransportException.class, () -> connection.parse("test"));
+      IOException cause = assertInstanceOf(IOException.class, failure.getCause());
+      assertEquals("invalid sysml-wasm Content-Length: 134217729", cause.getMessage());
+    }
+  }
+
+  private static Connection openHeaderOnlyGuest(Path directory, char lastDigit, Duration timeout)
+      throws IOException {
+    // The WASI guest reads each of two requests through the closing braces of params and envelope.
+    // It answers GetServerInfo normally, writes only the next header, then waits on stdin.
+    var module = directory.resolve("header-only.wasm");
+    Files.write(module, HexFormat.of().parseHex("""
+        0061736d01000000
+        010c0260047f7f7f7f017f600000
+        02440216776173695f736e617073686f745f70726576696577310766645f726561640000
+        16776173695f736e617073686f745f70726576696577310866645f77726974650000
+        03030201010503010001071302066d656d6f72790200065f73746172740003
+        0a49021b000340410041004101411810001a41202d000041fd00470d000b0b
+        2b0010021002410141084101411810011a10021002410141104101411810011a410041004101411810001a0b
+        0b9101030041000b182000000001000000400000004a0000008a0000001d000000
+        0041c0000b4a436f6e74656e742d4c656e6774683a2035320d0a0d0a7b226a736f6e727063223a22322e30222c
+        226964223a312c22726573756c74223a7b2276657273696f6e223a2274657374227d7d
+        00418a010b1d436f6e74656e742d4c656e6774683a203133343231373732
+        """.replace("\n", "") + Integer.toHexString(lastDigit) + "0d0a0d0a"));
+    var connection = Connection.open(ConnectionOptions.builder().inProcess(module)
+        .startupTimeout(Duration.ofSeconds(10)).requestTimeout(timeout).build());
+    assertEquals("test", connection.capabilities().serviceVersion());
+    return connection;
   }
 }

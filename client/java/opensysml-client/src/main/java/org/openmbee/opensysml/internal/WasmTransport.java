@@ -61,13 +61,6 @@ public final class WasmTransport implements RpcTransport {
     if (!Files.isRegularFile(module)) {
       throw new ServiceStartException("no wasip1 module at " + module);
     }
-    try {
-      Class.forName("com.dylibso.chicory.wasi.WasiPreview1");
-      Class.forName("com.dylibso.chicory.compiler.MachineFactoryCompiler");
-    } catch (ClassNotFoundException | LinkageError e) {
-      throw new ServiceStartException(
-          "inProcess needs com.dylibso.chicory:wasi and compiler on the classpath", e);
-    }
     JsonBodies.requireOnClasspath();
     try {
       return new WasmTransport(module, directory, startupTimeout, timeout);
