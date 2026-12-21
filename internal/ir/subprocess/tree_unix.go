@@ -1,25 +1,25 @@
 //go:build unix
 
-package analysis
+package subprocess
 
 import (
 	"os/exec"
 	"syscall"
 )
 
-// processTree is the engine in a process group of its own.
-type processTree struct{}
+// Tree owns a Unix process group.
+type Tree struct{}
 
 // own starts the engine in a process group of its own, so ending it ends its children with it.
-func (*processTree) own(cmd *exec.Cmd) {
+func (*Tree) Prepare(cmd *exec.Cmd) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 }
 
 // adopt has nothing to do: the group is the started process's own.
-func (*processTree) adopt(*exec.Cmd) error { return nil }
+func (*Tree) Adopt(*exec.Cmd) error { return nil }
 
 // kill ends the engine and every process in its group.
-func (*processTree) kill(cmd *exec.Cmd) {
+func (*Tree) Kill(cmd *exec.Cmd) {
 	if cmd.Process == nil {
 		return
 	}
@@ -29,6 +29,6 @@ func (*processTree) kill(cmd *exec.Cmd) {
 }
 
 // release has nothing to give back.
-func (*processTree) release() {
+func (*Tree) Release() {
 	// Intentionally empty: a process group holds no handle.
 }

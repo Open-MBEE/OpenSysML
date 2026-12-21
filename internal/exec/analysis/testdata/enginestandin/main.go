@@ -79,6 +79,7 @@ const (
 	ModeExitHoldingOutput   = "exit-holding-output"
 	ModeSilentCovers        = "silent-covers"
 	ModeStopsReading        = "stops-reading"
+	ModeStopsAfterCovers    = "stops-after-covers"
 	ModeAnswersUnread       = "answers-unread"
 	// ModeHoldOutput is the helper ModeExitHoldingOutput leaves behind.
 	ModeHoldOutput = "hold-output"
@@ -158,7 +159,8 @@ func serve() error {
 			e.log("stdin closed")
 			time.Sleep(time.Hour)
 		}
-		if e.mode == ModeStopsReading && msg.Method == enginewire.MethodDescribe {
+		if (e.mode == ModeStopsReading && msg.Method == enginewire.MethodDescribe) ||
+			(e.mode == ModeStopsAfterCovers && msg.Method == enginewire.MethodCovers) {
 			// Leaves every later request in the pipe, which fills.
 			e.log("stopped reading")
 			time.Sleep(time.Hour)

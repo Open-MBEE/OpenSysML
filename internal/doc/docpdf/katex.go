@@ -1,6 +1,7 @@
 package docpdf
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -37,7 +38,7 @@ const (
 // renderFormulas typesets each formula to HTML with the katex command-line
 // tool and copies its stylesheet and fonts into dir. A document without
 // formulas needs no KaTeX at all.
-func renderFormulas(dir string, list []docrender.Formula) (formulas, error) {
+func renderFormulas(ctx context.Context, dir string, list []docrender.Formula) (formulas, error) {
 	if len(list) == 0 {
 		return formulas{}, nil
 	}
@@ -65,7 +66,7 @@ func renderFormulas(dir string, list []docrender.Formula) (formulas, error) {
 		if m.Display {
 			args = append(args, "--display-mode")
 		}
-		if err := runToolWith(dir, katex, katexDetail, args...); err != nil {
+		if err := runToolWith(ctx, dir, katex, katexDetail, args...); err != nil {
 			return formulas{}, err
 		}
 		rendered, err := os.ReadFile(filepath.Join(dir, output)) // #nosec G304 -- the working directory is this package's own

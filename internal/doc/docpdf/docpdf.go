@@ -1,6 +1,7 @@
 package docpdf
 
 import (
+	"context"
 	_ "embed" // for the //go:embed directives below
 	"errors"
 	"net/url"
@@ -135,6 +136,14 @@ const (
 // then the HTML backend's markup with the print stylesheet for an engine
 // reading HTML, or the Markdown backend's text for one reading Markdown.
 func Render(document *docir.Document, engine string, opts Options) ([]byte, error) {
+	return RenderContext(context.Background(), document, engine, opts)
+}
+
+// RenderContext renders a PDF and stops its tools when ctx ends.
+func RenderContext(ctx context.Context, document *docir.Document, engine string, opts Options) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	converter, err := EngineNamed(engine)
 	if err != nil {
 		return nil, err
@@ -156,12 +165,12 @@ func Render(document *docir.Document, engine string, opts Options) ([]byte, erro
 		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	drawn, err := drawDiagrams(dir, diagrams)
+	drawn, err := drawDiagrams(ctx, dir, diagrams)
 	if err != nil {
 		return nil, err
 	}
 	images := fileRefs(dir, drawn)
-	math, err := renderFormulas(dir, formulas)
+	math, err := renderFormulas(ctx, dir, formulas)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +212,7 @@ func Render(document *docir.Document, engine string, opts Options) ([]byte, erro
 			return nil, err
 		}
 	}
-	return converter.Convert(doc)
+	return converter.Convert(ctx, doc)
 }
 
 // checkOptions rejects a malformed reader stylesheet for every converter, and

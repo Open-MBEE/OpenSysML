@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis/enginewire"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/subprocess"
 )
 
 // ErrProtocol is the typed error for an engine that broke the message protocol.
@@ -105,8 +106,7 @@ func (e *HandshakeError) Is(target error) bool { return target == ErrHandshake }
 // ErrEngineTimeout is the typed error for a message unanswered within OPENSYSML_TOOL_TIMEOUT.
 var ErrEngineTimeout = errors.New("engine did not answer in time")
 
-// EngineTimeoutError reports a request unanswered within the timeout: describe or covers
-// within the round-trip bound, or a cancelled run within the grace after cancel.
+// EngineTimeoutError reports a missed round-trip timeout or cancel grace.
 type EngineTimeoutError struct {
 	Engine  string
 	Method  string
@@ -115,7 +115,7 @@ type EngineTimeoutError struct {
 
 // Error names the engine, the request and the bound.
 func (e *EngineTimeoutError) Error() string {
-	if e.Method == enginewire.MethodRun {
+	if e.Method == enginewire.MethodCancel {
 		return fmt.Sprintf("engine %q did not answer cancel within %s (%s); the process was ended", e.Engine, e.Timeout, ToolTimeoutEnv)
 	}
 	return fmt.Sprintf("engine %q did not answer %s within %s (%s)", e.Engine, e.Method, e.Timeout, ToolTimeoutEnv)
@@ -301,10 +301,10 @@ type session struct {
 	timeout time.Duration
 	cmd     *exec.Cmd
 	// tree is the process with its descendants, as the platform ends them together.
-	tree    processTree
-	stdin   io.WriteCloser
-	stderr  *BoundedBuffer
-	writeMu sync.Mutex
+	tree   subprocess.Tree
+	stdin  io.WriteCloser
+	stderr *BoundedBuffer
+	writer chan struct{}
 
 	mu       sync.Mutex
 	nextID   int64
@@ -357,7 +357,7 @@ func newSession(entry EngineEntry, limit int, timeout time.Duration) *session {
 	return &session{entry: entry, limit: limit, timeout: timeout,
 		pending: make(map[int64]chan enginewire.Message), progress: make(map[int64]*progressSink),
 		ended: make(chan struct{}), waited: make(chan struct{}), signalled: make(chan struct{}),
-		drained: make(chan struct{})}
+		drained: make(chan struct{}), writer: make(chan struct{}, 1)}
 }
 
 // abandoned is the error of a start given up because its caller's context ended.
@@ -368,7 +368,7 @@ func abandoned(ctx context.Context, engine string) error {
 // launch starts the process and returns its standard output, a pipe the host owns so that
 // collecting the exit never closes it under the reader.
 func (s *session) launch() (io.Reader, error) {
-	s.tree.own(s.cmd)
+	s.tree.Prepare(s.cmd)
 	stdin, err := s.cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -379,6 +379,7 @@ func (s *session) launch() (io.Reader, error) {
 		return nil, err
 	}
 	s.cmd.Stdout = engineEnd
+	s.cmd.WaitDelay = subprocess.WaitDelay
 	s.stdin = stdin
 	err = s.cmd.Start()
 	_ = engineEnd.Close()
@@ -387,13 +388,13 @@ func (s *session) launch() (io.Reader, error) {
 		_ = stdout.Close()
 		return nil, err
 	}
-	err = s.tree.adopt(s.cmd)
+	err = s.tree.Adopt(s.cmd)
 	if err == nil && !live.add(s) {
 		err = errEnginesEnded
 	}
 	if err != nil {
-		s.tree.kill(s.cmd)
-		s.tree.release()
+		s.tree.Kill(s.cmd)
+		s.tree.Release()
 		_ = s.cmd.Wait()
 		_ = stdin.Close()
 		_ = stdout.Close()
@@ -445,7 +446,7 @@ func EndEngines() {
 	defer live.mu.Unlock()
 	live.ended = true
 	for s := range live.sessions {
-		s.tree.kill(s.cmd)
+		s.tree.Kill(s.cmd)
 	}
 }
 
@@ -612,18 +613,22 @@ func (s *session) call(ctx context.Context, method string, params any, sink *pro
 		s.end(&EngineTimeoutError{Engine: s.entry.Name, Method: method, Timeout: s.timeout})
 		return nil, s.failed()
 	}
-	if err := s.notify(enginewire.MethodCancel, enginewire.CancelParams{ID: id}); err != nil {
+	grace, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.timeout)
+	defer cancel()
+	if err := s.notify(grace, enginewire.MethodCancel, enginewire.CancelParams{ID: id}); err != nil {
+		if grace.Err() != nil {
+			s.end(&EngineTimeoutError{Engine: s.entry.Name, Method: enginewire.MethodCancel, Timeout: s.timeout})
+			return nil, s.unanswered(sink)
+		}
 		return nil, s.unanswered(sink, s.unwritable(err))
 	}
-	grace := time.NewTimer(s.timeout)
-	defer grace.Stop()
 	select {
 	case msg := <-reply:
 		return s.answer(method, msg)
 	case <-s.ended:
 		return s.answerAtEnd(method, reply, sink)
-	case <-grace.C:
-		s.end(&EngineTimeoutError{Engine: s.entry.Name, Method: method, Timeout: s.timeout})
+	case <-grace.Done():
+		s.end(&EngineTimeoutError{Engine: s.entry.Name, Method: enginewire.MethodCancel, Timeout: s.timeout})
 		return nil, s.unanswered(sink)
 	}
 }
@@ -682,29 +687,15 @@ func (s *session) send(ctx context.Context, method string, params any, sink *pro
 	}
 	s.open++
 	s.mu.Unlock()
-	written := make(chan struct{})
-	if method != enginewire.MethodRun {
-		stop := context.AfterFunc(ctx, func() {
-			if len(reply) > 0 {
-				// An engine that has answered is given the timeout again to take the rest.
-				select {
-				case <-written:
-				case <-s.ended:
-				case <-time.After(s.timeout):
-				}
-			}
-			select {
-			case <-written:
-			default:
-				s.end(&EngineTimeoutError{Engine: s.entry.Name, Method: method, Timeout: s.timeout})
-			}
-		})
-		defer stop()
-	}
-	err := s.write(enginewire.Message{JSONRPC: enginewire.JSONRPC, ID: json.RawMessage(strconv.FormatInt(id, 10)), Method: method}, params)
-	close(written)
+	err := s.write(ctx, enginewire.Message{JSONRPC: enginewire.JSONRPC, ID: json.RawMessage(strconv.FormatInt(id, 10)), Method: method}, params, reply)
 	if err != nil {
 		s.forget(id)
+		if ctx.Err() != nil {
+			if s.isEnded() {
+				return 0, nil, s.failed()
+			}
+			return 0, nil, &EngineTimeoutError{Engine: s.entry.Name, Method: method, Timeout: s.timeout}
+		}
 		return 0, nil, s.unwritable(err)
 	}
 	return id, reply, nil
@@ -756,12 +747,12 @@ func (s *session) claim(id int64) (chan enginewire.Message, bool) {
 }
 
 // notify writes one notification.
-func (s *session) notify(method string, params any) error {
-	return s.write(enginewire.Message{JSONRPC: enginewire.JSONRPC, Method: method}, params)
+func (s *session) notify(ctx context.Context, method string, params any) error {
+	return s.write(ctx, enginewire.Message{JSONRPC: enginewire.JSONRPC, Method: method}, params, nil)
 }
 
 // write frames one message as a line. Params are encoded apart so a nil stays absent.
-func (s *session) write(msg enginewire.Message, params any) error {
+func (s *session) write(ctx context.Context, msg enginewire.Message, params any, reply <-chan enginewire.Message) error {
 	if params != nil {
 		raw, err := json.Marshal(params)
 		if err != nil {
@@ -773,9 +764,40 @@ func (s *session) write(msg enginewire.Message, params any) error {
 	if err != nil {
 		return err
 	}
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
+	select {
+	case s.writer <- struct{}{}:
+		defer func() { <-s.writer }()
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-s.ended:
+		return s.failed()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if s.isEnded() {
+		return s.failed()
+	}
+	written := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		if len(reply) > 0 {
+			select {
+			case <-written:
+				return
+			case <-s.ended:
+				return
+			case <-time.After(s.timeout):
+			}
+		}
+		select {
+		case <-written:
+		default:
+			s.end(&EngineTimeoutError{Engine: s.entry.Name, Method: msg.Method, Timeout: s.timeout})
+		}
+	})
 	_, err = s.stdin.Write(append(line, '\n'))
+	close(written)
+	stop()
 	return err
 }
 
@@ -953,7 +975,7 @@ func (s *session) finish(err error) bool {
 	return true
 }
 
-// isEnded reports whether ended is closed; called under mu.
+// isEnded reports whether ended is closed.
 func (s *session) isEnded() bool {
 	select {
 	case <-s.ended:
@@ -976,16 +998,19 @@ func (s *session) failed() error {
 // kill closes the engine's standard input, gives it grace to end, then ends it and the
 // children it left, and waits for it.
 func (s *session) kill(grace time.Duration) {
-	defer s.tree.release()
+	defer s.tree.Release()
 	defer live.remove(s) // before the release, so EndEngines never ends a released tree
-	_ = s.stdin.Close()
 	if grace > 0 {
+		_ = s.stdin.Close()
 		select {
 		case <-s.waited:
 		case <-time.After(grace):
 		}
 	}
-	s.tree.kill(s.cmd)
+	s.tree.Kill(s.cmd)
+	if grace <= 0 {
+		_ = s.stdin.Close()
+	}
 	close(s.signalled)
 	<-s.waited
 }

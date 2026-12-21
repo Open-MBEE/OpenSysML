@@ -1,6 +1,7 @@
 package docpdf
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -21,7 +22,7 @@ type rasterizer interface {
 	// tool that is not installed is an *Error of kind ErrorToolMissing.
 	prepare(dir string) error
 	// draw writes source's SVG to the file output names within dir.
-	draw(dir, source, output string) error
+	draw(ctx context.Context, dir, source, output string) error
 	// name is the tool's name, for the failure reported when it draws nothing.
 	name() string
 }
@@ -69,7 +70,7 @@ func (Graphviz) Draw(diagrams []docrender.Diagram) ([]string, error) { return Dr
 // the tool of its form, one image file name per diagram in order; an empty
 // name keeps that diagram as source, as an optional tool that is not installed
 // leaves every diagram of its form.
-func drawDiagrams(dir string, diagrams []docrender.Diagram) ([]string, error) {
+func drawDiagrams(ctx context.Context, dir string, diagrams []docrender.Diagram) ([]string, error) {
 	images := make([]string, len(diagrams))
 	prepared := map[view.Form]*diagramTool{}
 	for i, diagram := range diagrams {
@@ -94,7 +95,7 @@ func drawDiagrams(dir string, diagrams []docrender.Diagram) ([]string, error) {
 			continue
 		}
 		output := fmt.Sprintf("diagram-%d.svg", i+1)
-		if err := tool.draw.draw(dir, diagram.Source, output); err != nil {
+		if err := tool.draw.draw(ctx, dir, diagram.Source, output); err != nil {
 			return nil, err
 		}
 		if err := checkSVG(filepath.Join(dir, output)); err != nil {
@@ -126,7 +127,7 @@ func DrawSVG(diagrams []docrender.Diagram) ([]string, error) {
 		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	images, err := drawDiagrams(dir, dot)
+	images, err := drawDiagrams(context.Background(), dir, dot)
 	if err != nil {
 		return nil, err
 	}
