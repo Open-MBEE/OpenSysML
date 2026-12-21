@@ -1479,6 +1479,14 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in f : Boolean;
 			return : Boolean = (if f ? 0.1 else 1) + 0.2 == 0.3;
 		}
+		calc def SqrtMaxDec {
+			in x : Real;
+			return : Real = NumericalFunctions::max(RealFunctions::sqrt(x), 0.3);
+		}
+		calc def SqrtMinDec {
+			in x : Real;
+			return : Real = NumericalFunctions::min(RealFunctions::sqrt(x), 0.3);
+		}
 	}`)
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1549,6 +1557,12 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"CondQuotEq", []string{"false", "1", "3"}}, false},
 				{compiledCase{"CondDecGtZero", []string{"true"}}, false},
 				{compiledCase{"CondDecGtZero", []string{"false"}}, false},
+				{compiledCase{"SqrtMaxDec", []string{"1.0"}}, false},
+				{compiledCase{"SqrtMaxDec", []string{"0.0"}}, false},
+				{compiledCase{"SqrtMaxDec", []string{"0.09"}}, false},
+				{compiledCase{"SqrtMinDec", []string{"1.0"}}, false},
+				{compiledCase{"SqrtMinDec", []string{"0.0"}}, false},
+				{compiledCase{"SqrtMinDec", []string{"0.09"}}, false},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)

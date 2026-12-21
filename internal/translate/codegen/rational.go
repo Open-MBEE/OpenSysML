@@ -883,18 +883,29 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg) (Expr, bool) {
 	if !ok {
 		return nil, false
 	}
-	if other.Type() != TypeInt {
+	if other.Type() != TypeInt && (other.Type() != TypeReal || fc.exactness(other) != binary64) {
 		return nil, false
 	}
 	var lets []Let
 	v, lets := fc.hoist(other, lets)
 	k, _ := leading(args[constIdx].Value)
-	cmpOp := ast.OpGt
-	if op == LibMinReal {
-		cmpOp = ast.OpLt
+	var cond, then Expr
+	if v.Type() == TypeInt {
+		cmpOp := ast.OpGt
+		if op == LibMinReal {
+			cmpOp = ast.OpLt
+		}
+		cond = fc.intAgainst(cmpOp, v, k, c)
+		then = ToReal{X: v, Exact: true}
+	} else {
+		negOp := ast.OpLe
+		if op == LibMinReal {
+			negOp = ast.OpGe
+		}
+		cond = Unary{Op: ast.OpNot, X: fc.againstRational(negOp, v, k, c), T: TypeBool}
+		then = v
 	}
-	cond := fc.intAgainst(cmpOp, v, k, c)
-	var out Expr = Cond{C: cond, Then: ToReal{X: v, Exact: true}, Else: lit, T: TypeReal}
+	var out Expr = Cond{C: cond, Then: then, Else: lit, T: TypeReal}
 	for i := len(lets) - 1; i >= 0; i-- {
 		out = Let{Name: lets[i].Name, Value: lets[i].Value, In: out}
 	}
