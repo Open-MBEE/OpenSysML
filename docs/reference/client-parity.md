@@ -20,12 +20,13 @@ client methods, not in the service. The service has no streaming RPC.
 | Node/TypeScript (Connect) | `GetInstance` | `connection.rpc.getInstance` |
 | Java | `GetInstance` | None |
 | Rust | `InstancePaths`, `GetInstance` | `Connection::call` |
-| .NET | `GetInstance` | `Connection.CallAsync` |
+| .NET | None | `Connection.CallAsync` |
 | Julia | `InstancePaths`, `GetInstance` | `OpenSysML.call` |
 | MATLAB/Octave | `InstancePaths`, `GetInstance` | `opensysml.call` or `opensysml.callRaw` |
 
 `GetInstance` fetches a held object by ID or path and returns its graph. Go exposes it as
-`Client.GetInstance` and Python as `Model.get_instance()`. `InstancePaths` lists root-relative
+`Client.GetInstance`, Python as `Model.get_instance()` and .NET as `Model.GetInstanceAsync` and
+`Model.GetInstanceAtAsync`. `InstancePaths` lists root-relative
 paths to a held object. The [shared conformance suite](clients.md#every-client-runs-the-same-conformance-suite)
 reports skipped scenarios as well as those each client exercises.
 
@@ -73,8 +74,8 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `inline_document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_name_resolution` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `user_library` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
-| `query_result_view` | bound | bound | not bound | bound | not bound | not bound | not bound | not bound |
+| `user_library` | bound | not bound | not bound | not bound | not bound | not bound | not bound | bound |
+| `query_result_view` | bound | bound | not bound | bound | not bound | not bound | not bound | bound |
 | `render_document` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `complex_values` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -138,7 +139,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `import_diagram_structure` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `instance_paths` | bound | bound | bound | bound | not bound | not bound | not bound | bound |
-| `instance_fetch` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `instance_fetch` | bound | bound | not bound | not bound | not bound | not bound | not bound | bound |
 | `check` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_documents` | bound | bound | bound | bound | bound | bound | not bound | bound |
 | `convert_compact` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -146,15 +147,15 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `convert_library_stubs` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_inherited_members` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_check_diagnostics` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `convert_projection` | bound | bound | bound | bound | bound | bound | bound | not bound |
+| `convert_projection` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources_affected` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `parse_sources_keep` | bound | bound | bound | bound | bound | bound | bound | not bound |
+| `parse_sources_keep` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `render_document_file_name` | bound | not bound | bound | bound | bound | bound | not bound | bound |
 | `order_dependence` | bound | not bound | bound | not bound | not bound | not bound | not bound | bound |
 | `verdict_notes` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties_implied` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | not bound | not bound | bound |
 | `unit_system` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | bound | bound | bound | not bound | not bound | bound |
@@ -227,7 +228,7 @@ optional rather than expecting the engine to match the service there.
 | --- | --- | --- |
 | In-process engine without a service | Python, Java, Rust, Julia, MATLAB, .NET | large; Node's `connectWasm` is the only one, and the others would need a wasm host each |
 
-## User-library diagnostics (Python)
+## User-library diagnostics (Python, .NET)
 
 The Python client can start a private service with `Connection(user_library_path=...)` or
 `connect(user_library_path=...)`; the path is passed only to that child as
@@ -238,6 +239,13 @@ strict_conformance=...)` requests the configured library diagnostics; capability
 configured status are checked through `GetServerInfo`. The Python tests cover the child
 argument and the diagnostics RPC shape in `client/python/tests/test_connection.py` and
 `client/python/tests/test_refresh_diagnostics.py`.
+
+The .NET client does the same with `ConnectionOptions.UserLibraryPath`, or
+`OPENSYSML_USER_LIBRARY_PATH` when that is unset, which only a private service takes; that child is also given a token of its own, so no other process on the host
+reaches the library through it. `Connection.GetUserLibraryDiagnosticsAsync(options,
+strictConformance)` asks for the diagnostics and `ServerInfo.UserLibraryConfigured` reports the
+configured status. `client/dotnet/test/OpenMBEE.OpenSysML.Tests/UserLibraryTests.cs` covers the
+child argument, reuse identity and request shape.
 
 ## Proving tests
 
