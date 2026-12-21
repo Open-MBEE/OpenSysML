@@ -649,7 +649,11 @@ func (fc *funcCompiler) settle(b Binary, exact func(Binary) (Expr, string)) Expr
 		return x
 	}
 	if b.Op != ast.OpDiv && b.Op != ast.OpMod {
-		return fc.refuse(why, b.T, b.L, b.R)
+		refusal := fc.refuse(why, b.T, b.L, b.R)
+		if b.T == TypeReal && (b.Op == ast.OpAdd || b.Op == ast.OpSub) {
+			refusal.Floor = floorOffset(b)
+		}
+		return refusal
 	}
 	// A zero divisor fails as the interpreter's does, before the quotient is refused.
 	l, lets := fc.hoist(b.L, nil)
@@ -659,9 +663,25 @@ func (fc *funcCompiler) settle(b Binary, exact func(Binary) (Expr, string)) Expr
 	return bound(Cond{C: Binary{Op: ast.OpEq, L: r, R: RealLit{}, T: TypeBool}, Then: zero, Else: fc.refuse(why, b.T), T: b.T}, lets)
 }
 
+// floorOffset uses floor(n + c) = n + floor(c) for an Integer n.
+// Negate the offset before flooring a difference, including at zero.
+func floorOffset(b Binary) Expr {
+	n, ok := widenedInt(b.L)
+	c, constant := constRat(b.R)
+	if !ok || !constant {
+		return nil
+	}
+	if b.Op == ast.OpSub {
+		c = new(big.Rat).Neg(c)
+	}
+	m, _ := leading(b.R)
+	offset := intLit(semantics.RatFloor(semantics.RatValue(c)))
+	return Binary{Op: ast.OpAdd, L: n, R: restep(m, offset), T: TypeInt}
+}
+
 // refuse is a run-time failure of type t once operands are evaluated:
 // compiled code cannot compute why.
-func (fc *funcCompiler) refuse(why string, t Type, operands ...Expr) Expr {
+func (fc *funcCompiler) refuse(why string, t Type, operands ...Expr) Refusal {
 	fc.c.collections = true
 	return Refusal{Operands: operands, Parts: []string{"unsupported: " + why}, T: t}
 }
@@ -803,6 +823,10 @@ func (fc *funcCompiler) meetsExact(l, r Expr) bool {
 
 // rationalNeg is `-x` over Reals; an exact zero negates to itself.
 func (fc *funcCompiler) rationalNeg(x Expr) Expr {
+	// Negate the selected value while its exact literal is still visible.
+	if hasCond(x) && fc.exactness(x) == exactRational && condLeaves(x) <= maxCondSplitLeaves {
+		return mapSplit(x, TypeReal, true, fc.rationalNeg)
+	}
 	if fc.exactness(x) == binary64 {
 		return Unary{Op: ast.OpNeg, X: x, T: TypeReal}
 	}
@@ -821,16 +845,19 @@ func (fc *funcCompiler) rationalNeg(x Expr) Expr {
 // foldExactLibCall evaluates constant operands before conversion to binary64.
 func foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
 	switch op {
-	case LibFloor, LibRound:
+	case LibFloor, LibRound, LibRealToString:
 		c, ok := constRat(args[0].Value)
 		if !ok {
 			return nil, false
+		}
+		m, _ := leading(args[0].Value)
+		if op == LibRealToString {
+			return restep(m, StrLit{Value: semantics.FormatConst(semantics.RatValue(c))}), true
 		}
 		round := semantics.RatFloor
 		if op == LibRound {
 			round = semantics.RatRound
 		}
-		m, _ := leading(args[0].Value)
 		return restep(m, intLit(round(semantics.RatValue(c)))), true
 	case LibAbsReal:
 		if len(args) != 1 {
@@ -923,7 +950,10 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 		cond = fc.split([]Expr{v},
 			func(vs []Expr) Expr { return fc.intAgainst(cmp, asInt(vs[0]), k, c) },
 			func(vs []Expr) Expr { return realWins(asReal(vs[0])) }, TypeBool)
-		then = ToReal{X: v, Exact: true}
+		// The winning Integer remains exact for subsequent arithmetic.
+		then = fc.split([]Expr{v},
+			func(vs []Expr) Expr { return ToReal{X: asInt(vs[0]), Exact: true} },
+			func(vs []Expr) Expr { return asReal(vs[0]) }, TypeReal)
 	default:
 		cond = realWins(v)
 	}

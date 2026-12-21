@@ -1988,7 +1988,7 @@ func (fc *funcCompiler) finishLibCall(fqn string, params []string, args []Arg) (
 // isExactLibFn reports whether fqn must see the exact value of a selected branch.
 func isExactLibFn(fqn string) bool {
 	switch fqn {
-	case "RealFunctions::floor", "RealFunctions::round",
+	case "RealFunctions::floor", "RealFunctions::round", "RealFunctions::ToString", "BaseFunctions::ToString",
 		"NumericalFunctions::abs", "NumericalFunctions::min", "NumericalFunctions::max",
 		"RationalFunctions::abs", "RationalFunctions::min", "RationalFunctions::max":
 		return true
@@ -2038,6 +2038,23 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 			}
 			w.In = inner
 			return w, nil
+		case NumSplit:
+			if fqn == "RealFunctions::floor" {
+				i, err := split(w.Int)
+				if err != nil {
+					return nil, err
+				}
+				r, err := split(w.Real)
+				if err != nil {
+					return nil, err
+				}
+				w.Int, w.Real, w.T = i, r, TypeInt
+				return w, nil
+			}
+		case Refusal:
+			if fqn == "RealFunctions::floor" && w.Floor != nil {
+				return w.Floor, nil
+			}
 		case Cond:
 			thenExpr, err := split(w.Then)
 			if err != nil {
@@ -2109,7 +2126,7 @@ func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args
 	}
 	rationalFn := strings.HasPrefix(fqn, "RationalFunctions::")
 	exactOp := (rationalFn || strings.HasPrefix(fqn, "NumericalFunctions::")) && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal)
-	if exactOp || op == LibFloor || op == LibRound {
+	if exactOp || op == LibFloor || op == LibRound || op == LibRealToString {
 		if folded, ok := foldExactLibCall(op, args); ok {
 			return folded, nil
 		}

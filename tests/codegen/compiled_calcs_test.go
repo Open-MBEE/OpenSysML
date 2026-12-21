@@ -1479,6 +1479,22 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in f : Boolean;
 			return : Boolean = (if f ? 0.1 else 1) + 0.2 == 0.3;
 		}
+		calc def IntegerWinner {
+			in x : Real;
+			return : Integer = RealFunctions::floor(NumericalFunctions::max(x, 0.3) - 0.00000000000000001);
+		}
+		calc def NegatedBound {
+			in x : Real;
+			return : Integer = RealFunctions::floor(-NumericalFunctions::max(x, 1.00000000000000001));
+		}
+		calc def BoundText {
+			in x : Real;
+			return : String = RealFunctions::ToString(NumericalFunctions::max(x, 0.99999999999999999));
+		}
+		calc def ShiftedMinimum {
+			in x : Real;
+			return : Integer = RealFunctions::floor(NumericalFunctions::min(0.3, x) + 0.99999999999999999);
+		}
 		calc def FloorMaxDec {
 			in x : Real;
 			return : Integer = RealFunctions::floor(NumericalFunctions::max(RealFunctions::sqrt(x), 0.99999999999999999));
@@ -1581,6 +1597,16 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"CondQuotEq", []string{"false", "1", "3"}}, false},
 				{compiledCase{"CondDecGtZero", []string{"true"}}, false},
 				{compiledCase{"CondDecGtZero", []string{"false"}}, false},
+				{compiledCase{"IntegerWinner", []string{"1"}}, false},
+				{compiledCase{"IntegerWinner", []string{"1.0"}}, false},
+				{compiledCase{"IntegerWinner", []string{"0"}}, false},
+				{compiledCase{"NegatedBound", []string{"0.0"}}, false},
+				{compiledCase{"NegatedBound", []string{"2.0"}}, false},
+				{compiledCase{"BoundText", []string{"0.0"}}, false},
+				{compiledCase{"BoundText", []string{"2.0"}}, false},
+				{compiledCase{"ShiftedMinimum", []string{"-1"}}, false},
+				{compiledCase{"ShiftedMinimum", []string{"-1.0"}}, false},
+				{compiledCase{"ShiftedMinimum", []string{"2"}}, false},
 				{compiledCase{"FloorMaxDec", []string{"0.0"}}, false},
 				{compiledCase{"FloorMaxDec", []string{"4.0"}}, false},
 				{compiledCase{"RoundMinDec", []string{"4.0"}}, false},

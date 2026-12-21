@@ -383,6 +383,9 @@ type EnumText struct{ X Expr }
 // Refusal evaluates Operands in order, then fails. Its message is Parts, joined
 // by the interpreter's description of each operand when Describe is set.
 type Refusal struct {
+	// Floor is an exact Integer projection when the intermediate Rational
+	// itself cannot be represented. Only a direct floor may use it.
+	Floor    Expr
 	Operands []Expr
 	Parts    []string
 	Describe bool

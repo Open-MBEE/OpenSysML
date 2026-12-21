@@ -390,7 +390,7 @@ arithmetic rather than the host language's:
   `X__Y`, the unrestricted name `'X::Y'` and a Unicode name never share a function.
 - **Recursion** is bounded by the same depth as the interpreter's default
   (`runtime.DefaultMaxCalcDepth`), reported as the interpreter reports it.
-- **Decimal bounds.** When `NumericalFunctions::min` or `max` selects an exact decimal over a Real input or a computed Real, an enclosing `RealFunctions::floor` or `round` acts on that decimal. For example, `floor(max(sqrt(0.0), 0.99999999999999999))` returns 0 in both targets.
+- **Decimal bounds.** When `NumericalFunctions::min` or `max` selects an exact decimal over a Real input or a computed Real, an enclosing `RealFunctions::floor` or `round` acts on that decimal. For example, `floor(max(sqrt(0.0), 0.99999999999999999))` returns 0 in both targets. Negating the selected decimal keeps its sign and digits through rounding, and `RealFunctions::ToString` formats the exact decimal. When an Integer wins, `floor(n + c)` can use `n + floor(c)` for a constant offset.
 - **Library functions** dispatch as the interpreter does: `NumericalFunctions::max(a, b)` keeps
   Integer operands Integer, `RealFunctions::floor` returns the exact Integer, `IntegerFunctions`/`NaturalFunctions` refuse Real operands at compile time and
   report negative Naturals at run time, `ln`/`log`/`sqrt`/`arcsin` report the interpreter's domain
