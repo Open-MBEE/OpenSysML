@@ -176,6 +176,9 @@ This uses WASI preview 1 and JSON-RPC over Java streams, without opening a
 port or starting a child process. Service address, token, and download
 environment variables do not apply. The available methods depend on the
 module's reported capabilities.
+The WASI frontend does not support explicit execution seeds, draw policies,
+clock steps, or lint selection. Those options return `UNIMPLEMENTED` rather
+than being silently ignored; use the service to apply them.
 
 Use a trusted module. The engine does not inherit the host environment or
 filesystem. For file-based operations, explicitly expose a directory with

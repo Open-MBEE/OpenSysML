@@ -35,6 +35,9 @@ import org.openmbee.opensysml.ServiceException;
 import org.openmbee.opensysml.ServiceStartException;
 import org.openmbee.opensysml.StatusCode;
 import org.openmbee.opensysml.TransportException;
+import org.openmbee.opensysml.proto.DiagnosticsRequest;
+import org.openmbee.opensysml.proto.ExecuteActionRequest;
+import org.openmbee.opensysml.proto.ExecuteStateRequest;
 
 /** Content-Length-framed JSON-RPC over a WASI module's standard streams. */
 public final class WasmTransport implements RpcTransport {
@@ -173,6 +176,7 @@ public final class WasmTransport implements RpcTransport {
       throw new TransportException("the WebAssembly connection is closed; reconnect to call again",
           null);
     }
+    checkOptions(method, request);
     long id = ++nextId;
     byte[] body = ("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method
         + "\",\"params\":" + JsonBodies.serialize(request) + "}").getBytes(StandardCharsets.UTF_8);
@@ -206,6 +210,39 @@ public final class WasmTransport implements RpcTransport {
       throw new TransportException(method + " could not be completed in sysml-wasm",
           failure == null ? e : failure);
     }
+  }
+
+  private static void checkOptions(String method, Message request) {
+    if (request instanceof ExecuteActionRequest action) {
+      checkExecutionOptions(method, action.hasSeed(), action.getDraws(), action.getClockStep());
+    } else if (request instanceof ExecuteStateRequest state) {
+      checkExecutionOptions(method, state.hasSeed(), state.getDraws(), state.getClockStep());
+    } else if (request instanceof DiagnosticsRequest diagnostics) {
+      if (diagnostics.getDisableLintCount() != 0) {
+        throw unsupportedOption(method, "disable_lint");
+      }
+      if (diagnostics.getEnableLintCount() != 0) {
+        throw unsupportedOption(method, "enable_lint");
+      }
+    }
+  }
+
+  private static void checkExecutionOptions(
+      String method, boolean seeded, String draws, double clockStep) {
+    if (seeded) {
+      throw unsupportedOption(method, "seed");
+    }
+    if (!draws.isEmpty()) {
+      throw unsupportedOption(method, "draws");
+    }
+    if (clockStep != 0) {
+      throw unsupportedOption(method, "clock_step");
+    }
+  }
+
+  private static ServiceException unsupportedOption(String method, String option) {
+    return new ServiceException(StatusCode.UNIMPLEMENTED,
+        method + ": sysml-wasm does not support " + option + "; use sysml-grpc for this option");
   }
 
   private String readFrame() throws IOException {

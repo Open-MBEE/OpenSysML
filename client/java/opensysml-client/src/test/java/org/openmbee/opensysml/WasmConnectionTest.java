@@ -12,6 +12,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -85,6 +87,34 @@ class WasmConnectionTest {
       IOException cause = assertInstanceOf(IOException.class, failure.getCause());
       assertEquals("invalid sysml-wasm Content-Length: 134217729", cause.getMessage());
     }
+  }
+
+  @Test
+  @Timeout(20)
+  void refusesOptionsTheWasiFrontendCannotHonor(@TempDir Path directory) throws IOException {
+    try (var connection = openHeaderOnlyGuest(directory, '9', Duration.ofSeconds(5))) {
+      var model = connection.model("test");
+      var defaults = ExecutionOptions.defaults();
+      var executions = Map.of("clock_step", defaults.withClockStep(4),
+          "draws", defaults.withDraws("min"), "seed", defaults.withSeed(0));
+      for (var entry : executions.entrySet()) {
+        assertUnsupportedOption(entry.getKey(),
+            () -> model.executeAction("Demo::Action", Map.of(), entry.getValue()));
+        assertUnsupportedOption(entry.getKey(),
+            () -> model.executeState("Demo::State", List.of(), entry.getValue()));
+      }
+      assertUnsupportedOption("disable_lint",
+          () -> model.diagnostics(DiagnosticsOptions.defaults().disabling("undeclared-signal")));
+      assertUnsupportedOption("enable_lint",
+          () -> model.diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal")));
+    }
+  }
+
+  private static void assertUnsupportedOption(
+      String option, org.junit.jupiter.api.function.Executable call) {
+    var failure = assertThrows(ServiceException.class, call);
+    assertEquals(StatusCode.UNIMPLEMENTED, failure.status());
+    assertTrue(failure.serviceMessage().contains(option), failure::getMessage);
   }
 
   private static Connection openHeaderOnlyGuest(Path directory, char lastDigit, Duration timeout)
