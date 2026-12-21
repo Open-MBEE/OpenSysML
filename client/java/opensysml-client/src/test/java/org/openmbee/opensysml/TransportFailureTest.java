@@ -15,7 +15,10 @@ import java.io.OutputStream;
 import java.net.Authenticator;
 import java.net.InetSocketAddress;
 import java.net.ProxySelector;
+import java.net.ServerSocket;
+import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -83,6 +86,21 @@ class TransportFailureTest {
       var refused = assertThrows(ServiceException.class, () -> Connection.open(options));
       assertEquals(StatusCode.INVALID_ARGUMENT, refused.status(), refused.getMessage());
       assertTrue(refused.getMessage().contains("Authenticator"));
+    }
+  }
+
+  @Test
+  void theCallDeadlineAlsoIncludesConnectionSetup() throws Exception {
+    try (var listener = new ServerSocket()) {
+      listener.bind(new InetSocketAddress("127.0.0.1", 0));
+      var client = HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY)
+          .connectTimeout(Duration.ofMillis(250)).build();
+      var options = ConnectionOptions.builder()
+          .service(URI.create("https://127.0.0.1:" + listener.getLocalPort()))
+          .httpClient(client).requestTimeout(Duration.ofSeconds(3)).build();
+      var failure = assertThrows(TransportException.class, () -> Connection.open(options));
+      assertEquals(StatusCode.DEADLINE_EXCEEDED, failure.status(), failure.getMessage());
+      assertInstanceOf(HttpConnectTimeoutException.class, failure.getCause());
     }
   }
 

@@ -14,7 +14,6 @@ import org.openmbee.opensysml.TransportException;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
@@ -160,7 +159,7 @@ public final class ConnectTransport implements AutoCloseable {
             StatusCode.RESOURCE_EXHAUSTED,
             method + " response exceeds " + maxResponseBytes + " bytes", cause);
       }
-      if (cause instanceof HttpTimeoutException && !(cause instanceof HttpConnectTimeoutException)) {
+      if (cause instanceof HttpTimeoutException) {
         throw deadline(method, cause);
       }
       throw new TransportException(method + " could not be called at " + baseUrl, cause);
