@@ -479,7 +479,8 @@ is sent, and output that is not a frame, an answer naming no call, a trap or an 
 and fails every call then and later with `Unavailable`, saying what it wrote or how it ended. The
 module's imports must be `wasi_snapshot_preview1` alone, so a `GOOS=js` build is refused at open.
 It runs on a thread of its own, one call at a time, so a call that times out leaves the module busy
-until it answers; that late answer is dropped. Disposing the connection closes the module's input,
+until it answers; that late answer is dropped. A call is written only once the one before it is answered,
+so a call cancelled or timed out while it waits is never sent. Disposing the connection closes the module's input,
 which ends it. A compiled module is cached by digest for the life of the process.
 
 The module reads the host's files through a WASI preopen of `/`, with the current directory as its

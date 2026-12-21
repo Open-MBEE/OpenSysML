@@ -112,28 +112,22 @@ public sealed class WasmEngineTests
     }
 
     [Fact]
-    public async Task ConcurrentCallsGetTheirOwnAnswersWhateverOrderTheyComeIn()
+    public async Task ConcurrentCallsGetTheirOwnAnswers()
     {
-        FakeCall? held = null;
         var module = new FakeModule((module, call) =>
         {
             if (call.Method != "GetSymbol")
             {
                 FakeModule.Default(module, call);
+                return;
             }
-            else if (held is null)
-            {
-                held = call;
-            }
-            else
-            {
-                module.Answer(call.Id, $$"""{"error":"{{call.Params.GetProperty("symbolId").GetString()}}"}""");
-                module.Answer(held.Id, $$"""{"error":"{{held.Params.GetProperty("symbolId").GetString()}}"}""");
-            }
+
+            Thread.Sleep(TimeSpan.FromMilliseconds(50));
+            module.Answer(call.Id, $$"""{"error":"{{call.Params.GetProperty("symbolId").GetString()}}"}""");
         });
         await using var connection = await OpenAsync(module);
 
-        var asked = new[] { "P::a", "P::b" };
+        var asked = new[] { "P::a", "P::b", "P::c" };
         var answers = await Task.WhenAll(asked.Select(symbol => connection.CallAsync<Wire.GetSymbolRequest, Wire.SymbolResponse>(
             "GetSymbol", new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = symbol }, Token)));
 
@@ -182,6 +176,69 @@ public sealed class WasmEngineTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
             "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, cancel.Token));
+    }
+
+    [Fact]
+    public async Task ACallAbandonedWhileAnotherRunsIsNeverWritten()
+    {
+        using var release = new ManualResetEventSlim();
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                release.Wait(TimeSpan.FromSeconds(30));
+                module.Answer(call.Id, "{}");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        await using var connection = await OpenAsync(module);
+        var running = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>("Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, Token);
+        await WaitForAsync(() => module.Calls.Any(call => call.Method == "Evaluate"));
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        cancel.CancelAfter(TimeSpan.FromMilliseconds(100));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "2" }, cancel.Token));
+        release.Set();
+        await running;
+        var info = await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token);
+
+        Assert.Equal("v1.2.3", info.Version);
+        Assert.Equal(["GetServerInfo", "Evaluate", "GetServerInfo"], module.Calls.Select(call => call.Method));
+    }
+
+    [Fact]
+    public async Task DisposingWhileACallRunsNeverWritesTheCallsQueuedBehindIt()
+    {
+        using var release = new ManualResetEventSlim();
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                release.Wait(TimeSpan.FromSeconds(30));
+                module.Answer(call.Id, "{}");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        var connection = await OpenAsync(module);
+        var running = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>("Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, Token);
+        await WaitForAsync(() => module.Calls.Any(call => call.Method == "Evaluate"));
+        var queued = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = new string('1', 1 << 20) }, Token);
+
+        var disposing = connection.DisposeAsync().AsTask();
+        await Task.Delay(TimeSpan.FromMilliseconds(200), Token);
+        release.Set();
+        await disposing.WaitAsync(TimeSpan.FromSeconds(10), Token);
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => running);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => queued);
+        await module.InputClosed.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        Assert.Equal(["GetServerInfo", "Evaluate"], module.Calls.Select(call => call.Method));
     }
 
     [Fact]

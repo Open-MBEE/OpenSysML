@@ -15,7 +15,8 @@ namespace OpenMBEE.OpenSysML.Wasm.Internal;
 /// <summary>
 /// Content-Length-framed JSON-RPC 2.0 with a module this process runs: calls are written to the module's
 /// standard input through a pipe, answers read from its standard output as Wasmtime hands it over, and each
-/// answer finds its call by id. The module answers one call at a time, in the order they were written.
+/// answer finds its call by id. The module answers one call at a time, so a call is written only once the one
+/// before it is answered, and a call abandoned before then is never written.
 /// </summary>
 internal sealed partial class WasmTransport : ITransport
 {
@@ -28,13 +29,14 @@ internal sealed partial class WasmTransport : ITransport
     private readonly string label;
     private readonly ILogger logger;
     private readonly AnonymousPipeServerStream input = new(PipeDirection.Out, HandleInheritability.None);
-    private readonly Channel<byte[]> frames = Channel.CreateUnbounded<byte[]>(new UnboundedChannelOptions { SingleReader = true });
+    private readonly Channel<Outgoing> frames = Channel.CreateUnbounded<Outgoing>(new UnboundedChannelOptions { SingleReader = true });
     private readonly ConcurrentDictionary<long, Call> calls = new();
     private readonly int maxFrameBytes;
     private readonly FrameReader reader;
     private readonly Lock reading = new();
     private readonly TaskCompletionSource exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private Task writing = Task.CompletedTask;
+    private Sent? current;
     private long lastId;
     private string? ended;
     private bool garbled;
@@ -108,7 +110,7 @@ internal sealed partial class WasmTransport : ITransport
 
         var call = new Call(name, new TaskCompletionSource<JsonDocument>(TaskCreationOptions.RunContinuationsAsynchronously));
         calls[id] = call;
-        if ((Volatile.Read(ref ended) is not null || !frames.Writer.TryWrite(frame)) && calls.TryRemove(id, out _))
+        if ((Volatile.Read(ref ended) is not null || !frames.Writer.TryWrite(new Outgoing(id, frame))) && calls.TryRemove(id, out _))
         {
             throw Ended(name, Volatile.Read(ref ended) ?? "was closed");
         }
@@ -144,10 +146,9 @@ internal sealed partial class WasmTransport : ITransport
         }
 
         End("was closed");
-        await writing.ConfigureAwait(false);
         try
         {
-            await exited.Task.WaitAsync(CloseWait).ConfigureAwait(false);
+            await Task.WhenAll(writing, exited.Task).WaitAsync(CloseWait).ConfigureAwait(false);
         }
         catch (TimeoutException)
         {
@@ -243,10 +244,23 @@ internal sealed partial class WasmTransport : ITransport
     {
         try
         {
-            await foreach (var frame in frames.Reader.ReadAllAsync().ConfigureAwait(false))
+            await foreach (var (id, frame) in frames.Reader.ReadAllAsync().ConfigureAwait(false))
             {
+                if (!calls.ContainsKey(id))
+                {
+                    continue;
+                }
+
+                var sent = new Sent(id, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+                Interlocked.Exchange(ref current, sent);
+                if (Volatile.Read(ref ended) is not null)
+                {
+                    return;
+                }
+
                 await input.WriteAsync(frame).ConfigureAwait(false);
                 await input.FlushAsync().ConfigureAwait(false);
+                await sent.Answered.Task.ConfigureAwait(false);
             }
         }
         catch (Exception e) when (e is IOException or ObjectDisposedException)
@@ -313,6 +327,11 @@ internal sealed partial class WasmTransport : ITransport
             throw new InvalidDataException($"an answer with the id {named}, which names no call");
         }
 
+        if (Volatile.Read(ref current) is { } sent && sent.Id == number)
+        {
+            sent.Answered.TrySetResult();
+        }
+
         if (calls.TryRemove(number, out var call))
         {
             call.Answer.TrySetResult(document);
@@ -332,6 +351,7 @@ internal sealed partial class WasmTransport : ITransport
         }
 
         frames.Writer.TryComplete();
+        Volatile.Read(ref current)?.Answered.TrySetResult();
         input.Dispose();
         foreach (var id in calls.Keys)
         {
@@ -355,4 +375,8 @@ internal sealed partial class WasmTransport : ITransport
     private static partial void LogStillRunning(ILogger logger, string module, TimeSpan wait);
 
     private sealed record Call(string Method, TaskCompletionSource<JsonDocument> Answer);
+
+    private readonly record struct Outgoing(long Id, byte[] Frame);
+
+    private sealed record Sent(long Id, TaskCompletionSource Answered);
 }
