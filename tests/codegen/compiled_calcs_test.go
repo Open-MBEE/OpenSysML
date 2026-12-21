@@ -1479,6 +1479,9 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in f : Boolean;
 			return : Boolean = (if f ? 0.1 else 1) + 0.2 == 0.3;
 		}
+		calc def FoldedOffset {
+			return : Integer = RealFunctions::floor((if true ? 0.3 else 0.2) + 0.00000000000000001);
+		}
 		calc def TimesOne {
 			in x : Integer;
 			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) * 1.0);
@@ -1691,6 +1694,7 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			}
 			// Step-budget parity for split conditional decimal comparison, equality, arithmetic, and abs/min/max.
 			for _, sc := range []compiledCase{
+				{"FoldedOffset", nil},
 				{"TimesOne", []string{"2"}},
 				{"OneTimes", []string{"2"}},
 				{"OverOne", []string{"2"}},
