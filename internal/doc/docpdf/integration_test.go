@@ -21,6 +21,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/doc/docrender"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/testbudget"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // toolchainRequiredEnv is set in CI after the toolchain script has run, so an
@@ -31,7 +32,7 @@ const toolchainRequiredEnv = "OPENSYSML_REQUIRE_PDF_TOOLCHAIN"
 // the toolchain is declared mandatory, when it fails.
 func skipWithout(t *testing.T, what string, err error) {
 	t.Helper()
-	if required := os.Getenv(toolchainRequiredEnv); required != "" {
+	if required := testgate.Value(toolchainRequiredEnv); required != "" {
 		t.Fatalf("%s=%s but %s not installed: %v", toolchainRequiredEnv, required, what, err)
 	}
 	t.Skipf("%s not installed: %v", what, err)

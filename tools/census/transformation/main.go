@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
 )
 
@@ -101,7 +102,7 @@ func (o options) xmiPath(root string, pin Pin) (string, bool, error) {
 		path = modelPath(root, pin.File, "")
 	}
 	if _, err := os.Stat(path); err != nil {
-		if os.IsNotExist(err) && o.xmi == "" && !o.requireXMI && os.Getenv(RequireEnv) == "" {
+		if os.IsNotExist(err) && o.xmi == "" && !o.requireXMI && !testgate.Required(RequireEnv) {
 			return path, false, nil
 		}
 		return path, false, fmt.Errorf("pinned model %s: %w (run ./scripts/download-sysml-v1tov2.sh)", path, err)

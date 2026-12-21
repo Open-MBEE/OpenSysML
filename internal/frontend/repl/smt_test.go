@@ -11,6 +11,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/smt"
 	"github.com/Open-MBEE/OpenSysML/internal/exec/solve"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // gateSource: the requirement holds at limit's default and fails for other
@@ -40,7 +41,7 @@ func symbolicSession(t *testing.T, source string) *Session {
 		if !errors.Is(err, solve.ErrNoSolver) {
 			t.Fatalf("discover a solver: %v", err)
 		}
-		if os.Getenv("OPENSYSML_REQUIRE_SMT") != "" {
+		if testgate.Required("OPENSYSML_REQUIRE_SMT") {
 			t.Fatalf("OPENSYSML_REQUIRE_SMT is set but %v", err)
 		}
 		t.Skipf("no SMT solver installed: %v", err)

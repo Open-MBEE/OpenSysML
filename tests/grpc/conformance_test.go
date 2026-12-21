@@ -23,6 +23,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/tests/fixtures"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/gobuild"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/privatedir"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 
@@ -1719,10 +1720,7 @@ func runVerifyConstraintCase(t *testing.T, srv *grpc.Service, ctx context.Contex
 func requireSolver(t *testing.T) {
 	t.Helper()
 	if _, err := solve.Discover(); err != nil {
-		if os.Getenv("OPENSYSML_REQUIRE_SMT") != "" {
-			t.Fatalf("no SMT solver found, but OPENSYSML_REQUIRE_SMT is set: %v", err)
-		}
-		t.Skipf("no SMT solver installed: %v", err)
+		testgate.Missing(t, "OPENSYSML_REQUIRE_SMT", fmt.Sprintf("no SMT solver installed: %v", err))
 	}
 }
 

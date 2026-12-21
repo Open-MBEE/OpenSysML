@@ -11,6 +11,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/metamodel"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 func TestUnnamedRequirementConstraintDoesNotSuppressSiblingQualifiedNames(t *testing.T) {
@@ -128,7 +129,7 @@ func TestDeclaredExhibitStateNamePrecedesReferenceNaming(t *testing.T) {
 func TestUnresolvedRequirementConstraintReferenceHasTypedReason(t *testing.T) {
 	path := "../../../examples/sysml-v2-training/32. Requirements/Requirement Groups.sysml"
 	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) && os.Getenv("OPENSYSML_REQUIRE_TRAINING_CORPUS") == "" {
+	if errors.Is(err, fs.ErrNotExist) && !testgate.Required("OPENSYSML_REQUIRE_TRAINING_CORPUS") {
 		t.Skip("training corpus absent; fetch it with ./scripts/download-training-examples.sh")
 	}
 	if err != nil {

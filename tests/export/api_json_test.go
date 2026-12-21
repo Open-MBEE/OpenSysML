@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
@@ -272,6 +273,9 @@ func TestAPIJSONWritersNeverEmitNameReferences(t *testing.T) {
 	t.Cleanup(func() {
 		metricsMu.Lock()
 		defer metricsMu.Unlock()
+		if err := apiJSONWriterCoverage(convertedFixtures, convertedExamples); err != nil {
+			t.Error(err)
+		}
 		totalMappingValueEntries := 0
 		for _, count := range mappingValueEntries {
 			totalMappingValueEntries += count
@@ -290,6 +294,7 @@ func TestAPIJSONWritersNeverEmitNameReferences(t *testing.T) {
 	for _, path := range paths {
 		t.Run(filepath.Clean(path), func(t *testing.T) {
 			t.Parallel()
+			isExample := strings.HasPrefix(filepath.Clean(path), examplesRoot+string(filepath.Separator))
 			defer conversions.release(path)
 			source, err := os.ReadFile(path)
 			if err != nil {
@@ -297,14 +302,14 @@ func TestAPIJSONWritersNeverEmitNameReferences(t *testing.T) {
 			}
 			graph, err := conversions.sysMLToRDF(path, source)
 			if err != nil {
-				if strings.HasPrefix(filepath.Clean(path), examplesRoot+string(filepath.Separator)) {
+				if isExample {
 					t.Skipf("example does not convert: %v", err)
 				}
 				t.Fatal(err)
 			}
 			var unsupported *export.UnsupportedError
 			semantic, err := conversions.apiJSON(path, source, "standard", "semantic")
-			if errors.As(err, &unsupported) {
+			if isExample && errors.As(err, &unsupported) {
 				t.Skipf("semantic API JSON refuses this model: %v", err)
 			}
 			if err != nil {
@@ -314,13 +319,12 @@ func TestAPIJSONWritersNeverEmitNameReferences(t *testing.T) {
 				t.Error("semantic API JSON output contains @ref")
 			}
 			standard, err := conversions.apiJSON(path, source, "standard", "graph")
-			if errors.As(err, &unsupported) {
+			if isExample && errors.As(err, &unsupported) {
 				t.Skipf("standard API JSON refuses this graph: %v", err)
 			}
 			if err != nil {
 				t.Fatal(err)
 			}
-			isExample := strings.HasPrefix(filepath.Clean(path), examplesRoot+string(os.PathSeparator))
 			var standardElements []map[string]json.RawMessage
 			if err := json.Unmarshal(standard, &standardElements); err != nil {
 				t.Fatalf("read standard API JSON for provenance counts: %v", err)
@@ -348,7 +352,7 @@ func TestAPIJSONWritersNeverEmitNameReferences(t *testing.T) {
 				}
 			}
 			compact, err := conversions.apiJSON(path, source, "compact", "graph")
-			if errors.As(err, &unsupported) {
+			if isExample && errors.As(err, &unsupported) {
 				t.Skipf("compact API JSON refuses this graph: %v", err)
 			}
 			if err != nil {
@@ -396,6 +400,22 @@ func TestAPIJSONWritersNeverEmitNameReferences(t *testing.T) {
 			}
 			metricsMu.Unlock()
 		})
+	}
+}
+
+func apiJSONWriterCoverage(fixtures, examples int) error {
+	if fixtures == 0 || examples == 0 {
+		return fmt.Errorf("API JSON writer sweep must check fixtures and examples; checked %d fixtures and %d examples", fixtures, examples)
+	}
+	return nil
+}
+
+func TestAPIJSONWriterCoverageRequiresBothSources(t *testing.T) {
+	for _, tc := range []struct{ fixtures, examples int }{{0, 0}, {1, 0}, {0, 1}, {1, 1}} {
+		wantFailure := tc.fixtures == 0 || tc.examples == 0
+		if err := apiJSONWriterCoverage(tc.fixtures, tc.examples); (err != nil) != wantFailure {
+			t.Errorf("coverage (%d fixtures, %d examples): error = %v, want failure: %v", tc.fixtures, tc.examples, err, wantFailure)
+		}
 	}
 }
 

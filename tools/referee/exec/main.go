@@ -17,6 +17,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/analysis"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 	"github.com/Open-MBEE/OpenSysML/tools/oracle/repo"
 	reports "github.com/Open-MBEE/OpenSysML/tools/oracle/report"
 )
@@ -119,7 +120,7 @@ func Main(args []string, stderr io.Writer) int {
 		launcher = filepath.Join(root, "build", "pilot-evaluator", "eval-sysml")
 	}
 	if _, err := os.Stat(launcher); os.IsNotExist(err) {
-		if os.Getenv(RequireEnv) != "" {
+		if testgate.Required(RequireEnv) {
 			fmt.Fprintf(stderr, toolName+": %s is set but the %s\n", RequireEnv, artifactAbsentMessage(launcher))
 			return 1
 		}
@@ -153,7 +154,7 @@ func Main(args []string, stderr io.Writer) int {
 		return 1
 	}
 	printSummary(report)
-	if failed := report.launcherFailed; failed != 0 && os.Getenv(RequireEnv) != "" {
+	if failed := report.launcherFailed; failed != 0 && testgate.Required(RequireEnv) {
 		fmt.Fprintf(stderr, toolName+": %s is set but the pilot evaluator failed to run for %d of %d cases; see rawPilot in the report under %s\n", RequireEnv, failed, len(report.Cases), out)
 		return 1
 	}
