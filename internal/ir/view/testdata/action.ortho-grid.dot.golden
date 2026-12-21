@@ -4,7 +4,7 @@
 // not represented: lines ortho laid out on a grid, not layered: no Graphviz dot at OPENSYSML_DOT=no-such-dot
 // layout: neato -n2
 digraph "FlowViews::driveView" {
-  graph [fontname="Helvetica", compound=true, splines=ortho, layout=neato, inputscale=72, dpi=72];
+  graph [fontname="Helvetica", splines=ortho, layout=neato, inputscale=72, dpi=72];
   node [shape=box, style=filled, fillcolor=white, color="#181818", fontname="Helvetica", fontsize=14, penwidth=0.5];
   edge [color="#181818", fontname="Helvetica", fontsize=13, penwidth=1];
   subgraph "cluster_frame" {
@@ -55,10 +55,12 @@ digraph "FlowViews::driveView" {
   "n1" -> "n7" [style=dashed, arrowhead=vee, pos="e,284,-365 76,-162 76,-162 76,-273 76,-273 76,-273 250,-273 250,-273 250,-273 250,-365 250,-365 250,-365 274,-365 274,-365"];
   "n2" -> "n8" [style=dashed, arrowhead=vee, pos="e,454,-365 177,-179 177,-179 177,-337 177,-337 177,-337 429,-337 429,-337 429,-337 429,-365 429,-365 429,-365 444,-365 444,-365"];
   "n2.1" -> "n3.0" [pos="e,354,-137 176.5,-184 176.5,-184 176.5,-200 176.5,-200 176.5,-200 242,-200 242,-200 242,-200 242,-121 242,-121 242,-121 354,-121 354,-121 354,-121 354,-129 354,-129"];
-  "n3" -> "n8" [style=dashed, arrowhead=vee, pos="e,484,-362 441,-227 441,-227 484,-227 484,-227 484,-227 484,-352 484,-352", ltail="cluster_n3"];
+  "edge-border:0" [shape=point, style=invis, width=0, height=0, label="", pos="441,-227!", pin=true];
+  "edge-border:0" -> "n8" [style=dashed, arrowhead=vee, pos="e,484,-362 441,-227 441,-227 484,-227 484,-227 484,-227 484,-352 484,-352"];
   "n6" -> "n8" [style=dashed, arrowhead=vee, pos="e,484,-372 234,-403 234,-403 484,-403 484,-403 484,-403 484,-382 484,-382"];
   "n7" -> "n2" [style=dashed, arrowhead=vee, pos="e,217,-170 284,-367 284,-367 251,-367 251,-367 251,-367 251,-170 251,-170 251,-170 227,-170 227,-170"];
-  "n7" -> "n3" [style=dashed, arrowhead=vee, pos="e,354,-312 344,-362 344,-362 344,-329 344,-329 344,-329 354,-329 354,-329 354,-329 354,-320.5 354,-320.5", lhead="cluster_n3"];
+  "edge-border:1" [shape=point, style=invis, width=0, height=0, label="", pos="354,-312!", pin=true];
+  "n7" -> "edge-border:1" [style=dashed, arrowhead=vee, pos="e,354,-312 344,-362 344,-362 344,-329 344,-329 344,-329 354,-329 354,-329 354,-329 354,-320.5 354,-320.5"];
   "n7" -> "n6" [style=dashed, arrowhead=vee, pos="e,234,-389 344,-372 344,-372 344,-389 344,-389 344,-389 244,-389 244,-389"];
   "n8" -> "n11" [style=dashed, arrowhead=vee, pos="e,300,-476 514,-372 514,-372 514,-476 514,-476 514,-476 310,-476 310,-476"];
   "n10" -> "n9" [style=dashed, arrowhead=vee, pos="e,96,-481 146,-485 146,-485 121,-485 121,-485 121,-485 121,-481 121,-481 121,-481 106,-481 106,-481"];

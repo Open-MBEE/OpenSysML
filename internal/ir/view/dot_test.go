@@ -716,7 +716,7 @@ func TestDOTPinsEveryNode(t *testing.T) {
 // canvas: unit=px w=400 h=300
 // layout: neato -n2
 digraph "Pinned::view" {
-  graph [fontname="Helvetica", compound=true, layout=neato, inputscale=72, dpi=72];
+  graph [fontname="Helvetica", layout=neato, inputscale=72, dpi=72];
   node [shape=box, style=filled, fillcolor=white, color="#181818", fontname="Helvetica", fontsize=14, penwidth=0.5];
   edge [color="#181818", fontname="Helvetica", fontsize=13, penwidth=1];
   "canvas:0" [shape=point, style=invis, width=0, height=0, label="", pos="0,300!", pin=true];
@@ -744,7 +744,8 @@ digraph "Pinned::view" {
     "n4" [style="rounded,filled", label=<<font point-size="10"><i>«port»</i></font><br/><b>p</b>>, pos="337,71.5!", pin=true, width=0.75, height=0.5138888888888888];
   }
   "n1" -> "n2" [arrowhead=none, penwidth=3, pos="92,252 92,252 120,252 120,252"];
-  "n2" -> "n3" [lhead="cluster_n3"];
+  "edge-border:0" [shape=point, style=invis, width=0, height=0, label="", pos="306.963687150838,100!", pin=true];
+  "n2" -> "edge-border:0";
 }
 `
 	if dot != want {
@@ -757,7 +758,7 @@ digraph "Pinned::view" {
 		t.Fatalf("DOT: %v", err)
 	}
 	checkDOTSyntax(t, dot)
-	if !strings.Contains(dot, "// layout: neato -n2\n") || !strings.Contains(dot, `"n2" -> "n3" [pos="e,300,80 174,252 174,252 294,88 294,88", lhead="cluster_n3"];`) || strings.Contains(dot, "not represented") {
+	if !strings.Contains(dot, "// layout: neato -n2\n") || !strings.Contains(dot, `"n2" -> "edge-border:0" [pos="e,300,80 174,252 174,252 294,88 294,88"];`) || !strings.Contains(dot, `pos="300,80!", pin=true`) || strings.Contains(dot, "not represented") {
 		t.Errorf("fully routed DOT:\n%s", dot)
 	}
 	// Leaving a node unpositioned leaves it undrawn, the rest pinned as before.

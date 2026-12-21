@@ -11,6 +11,31 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/route"
 )
 
+func (w *dotWriter) clearBorderPoint(box nodeBox, point Point) Point {
+	obstacles := w.drawnBoxes()
+	for held := range w.held {
+		obstacles = append(obstacles, nodeBox{low: held, high: held})
+	}
+	if clearOf(obstacles, point) {
+		return point
+	}
+	best, found := point, false
+	try := func(end Point) {
+		if p, ok := clearAlong(obstacles, point, end); ok && (!found || nearer(p, best, point)) {
+			best, found = p, true
+		}
+	}
+	if point.X == box.low.X || point.X == box.high.X {
+		try(Point{X: point.X, Y: box.low.Y})
+		try(Point{X: point.X, Y: box.high.Y})
+	}
+	if point.Y == box.low.Y || point.Y == box.high.Y {
+		try(Point{X: box.low.X, Y: point.Y})
+		try(Point{X: box.high.X, Y: point.Y})
+	}
+	return best
+}
+
 // arranged is r laid out and routed for the orthogonal DOT form, with the
 // notices to write: every node is given the box the layout settled it in and
 // every edge the route libavoid found, so the writer's positioned path writes
@@ -205,7 +230,7 @@ func (w *dotWriter) holdingPoints(box nodeBox) []Point {
 		return corners[:]
 	}
 	obstacles := w.drawnBoxes()
-	for _, point := range w.held {
+	for point := range w.held {
 		obstacles = append(obstacles, nodeBox{low: point, high: point})
 	}
 	var points []Point
