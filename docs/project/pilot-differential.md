@@ -1090,7 +1090,7 @@ baseline's every count and diagnostic, and the branch's run differs from it in t
 
 A multi-valued feature not declared `nonunique` now refuses two equal values: a const-decidable
 repeat in a literal is a static error, a repeat only a run decides is a typed runtime error, and
-nothing is silently deduplicated ([spec-compliance.md](spec-compliance.md),
+nothing is silently deduplicated ([spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/),
 [omg-issues.md](omg-issues.md)). The differential moves by one file and nothing else:
 `testdata/passes/unique_values.sysml` joins `testdata` to draw the five static diagnostics
 adjudicated in [Value uniqueness](#value-uniqueness--only-ours-5), one-sided by construction since

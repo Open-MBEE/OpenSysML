@@ -18,7 +18,7 @@ foresaw. The record states the reading so a later model that needs per-element c
 be judged against it without re-deriving anything.
 
 **Specifications cited.** SysML v2 Part 1 (formal/2026-03-02) and KerML 1.0
-(formal/2026-03-01), the same documents the [compliance mapping](spec-compliance.md) cites;
+(formal/2026-03-01), the same documents the [compliance mapping](https://runtime.opensysml.org/project/spec-compliance/) cites;
 library text is quoted from the bundled copies under `internal/workspace/libs/stdlib/`. Corpus
 paths are those `scripts/download-training-examples.sh` and `scripts/download-pilot-corpora.sh`
 create under `examples/`, at the `2026-08` pin of `scripts/pilot-pin.sh`.
@@ -338,7 +338,7 @@ against, so it is not adopted.
   the condition is not met; the proof fixtures it named (three elements performed concurrently
   with outputs collected, the interleaving golden, the empty collection, one failing element)
   are not written, since there is no rule for them to prove.
-- The [compliance mapping](spec-compliance.md#major-features-not-implemented-uml-referenced-no-sysml-v2-notation-or-kerml-performance)'s
+- The [compliance mapping](https://runtime.opensysml.org/project/spec-compliance/#major-features-not-implemented-uml-referenced-no-sysml-v2-notation-or-kerml-performance)'s
   expansion-regions bullet states the closure and links here; the
   [roadmap item](roadmap.md#e3--concurrent-per-element-performance-expansion-regions-closed) is
   recorded as closed by this record.

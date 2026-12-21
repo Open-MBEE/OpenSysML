@@ -49,7 +49,7 @@ service serves.
 <div class="osml-eco__card">
   <span class="osml-eco__tag">Published · crates.io</span>
   <h3>Rust</h3>
-  <p><code>opensysml = "0.9"</code> installs the client from crates.io.</p>
+  <p><code>cargo add opensysml</code> adds the client from crates.io.</p>
   <p class="osml-eco__links"><a href="rust/">Rust client</a> ·
   <a href="../reference/rust-api/">Rust API</a> ·
   <a href="https://crates.io/crates/opensysml">crates.io</a></p>
@@ -57,7 +57,8 @@ service serves.
 <div class="osml-eco__card">
   <span class="osml-eco__tag">NuGet · OpenMBEE.OpenSysML</span>
   <h3>.NET</h3>
-  <p>An asynchronous C# client for .NET 10, every RPC typed. Installed from NuGet;
+  <p>An asynchronous C# client for .NET 10; <code>GetInstance</code> uses the lower-level
+  <code>CallAsync</code>. Installed from NuGet;
   <code>OpenMBEE.OpenSysML.Service</code> carries the service binary.</p>
   <p class="osml-eco__links"><a href="dotnet/">.NET client</a> ·
   <a href="../reference/dotnet-api/">.NET API</a></p>

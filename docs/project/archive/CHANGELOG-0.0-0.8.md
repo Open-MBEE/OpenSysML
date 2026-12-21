@@ -5177,7 +5177,7 @@ byte-identical `-convert sysml` and `-convert ttl` output, before and after.
 ### Project
 
 - The release-gate counts on `README.md`, [the roadmap](../../../docs/project/roadmap.md),
-  [spec compliance](../../../docs/project/spec-compliance.md) and
+  [spec compliance](https://runtime.opensysml.org/project/spec-compliance/) and
   [training examples](../../../docs/project/training-examples.md) are recounted together against a real
   `go test -race -count=1 -v ./...` run: 8,361 tests and subtests, 380 execution conformance cases,
   118 golden traces, 256 runtime robustness cases, 146 golden ASTs and 261 negative parser subtests.
@@ -6471,7 +6471,7 @@ artifacts they describe really were called that.
   `%view` answers, and an exposed element a rendering cannot draw is reported rather than dropped.
 - The rendering itself is **tool-defined output**: SysML v2 §10.2 leaves rendering to the tool, so
   the notation is what is supported and the artifact is OpenSysML's own — recorded as such in
-  [docs/project/spec-compliance.md](../../../docs/project/spec-compliance.md).
+  [docs/project/spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/).
 - **An element reached twice is exposed and rendered once.** A wildcard or filtered `expose` walks
   the document's own scope tree and the global index, which build a symbol each for one
   declaration, so `expose P::*` and `expose P::**[@T]` used to show an element as many times as it
@@ -6785,7 +6785,7 @@ with a build that has none reporting that rather than a verdict.
   admits usage elements, and a connector usage declares no name — its ends are what make it a
   declaration.
 - The Open-MBEE `DesertKite.sysml` model parses clean as a result. What it still reports is
-  recorded in [spec compliance](../../../docs/project/spec-compliance.md) § Structural, Interface and
+  recorded in [spec compliance](https://runtime.opensysml.org/project/spec-compliance/) § Structural, Interface and
   Analysis Notation: the tool-specific `'SysML Standard Diagrams'::gv` namespace, an `OOSEM::MOE`
   reference to a member of `OOSEM::'OOSEM Measures'`, and references to a decision node whose name
   is not registered as a symbol.
@@ -7721,7 +7721,7 @@ The first tagged release.
 - Tiered validation (syntax → name resolution → typing → constraints), where a
   failing tier suppresses the ones above it rather than reporting noise.
 - Measured spec compliance, rule by rule, in
-  [docs/project/spec-compliance.md](../../../docs/project/spec-compliance.md); 98/100 of the OMG
+  [docs/project/spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/); 98/100 of the OMG
   training corpus parses and analyzes clean, with the two remaining files
   pinned as upstream source bugs.
 

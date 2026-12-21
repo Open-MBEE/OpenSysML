@@ -4,7 +4,7 @@ KerML's expression notation has four unary operators: `+`, `-`, `not` and `~`. T
 evaluate — `-x` and `+x` on every numeric kind and quantity, `not b` on a Boolean — and `~` was
 the one operator of the whole notation the runtime refused with no external verdict behind the
 refusal: `unsupported operator: '~': bitwise complement is declared by no function library the
-runtime applies`. The [compliance mapping](spec-compliance.md) carried it as *not implemented*,
+runtime applies`. The [compliance mapping](https://runtime.opensysml.org/project/spec-compliance/) carried it as *not implemented*,
 the honest flag for "we have not decided", and the [roadmap](roadmap.md#track-x--expression-forms-the-evaluator-did-not-reach)
 lists the expression forms the evaluator did not reach. This record decides it.
 

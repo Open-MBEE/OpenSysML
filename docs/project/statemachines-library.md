@@ -61,5 +61,5 @@ cannot shadow the annotation).
 The second state-related extension library, `OpenSysML Libraries/StateActivity.kerml`, is
 independent of this one: it declares `isActive : Boolean[1]` as a derived feature `featured by
 States::StateAction`, so a model that imports it reads `fill.isActive` from a guard, a constraint
-or another state's behavior. See [spec-compliance.md § State Activity](spec-compliance.md#state-activity-opensysml-librariesstateactivitykerml-an-opensysml-extension-non-normative)
+or another state's behavior. See [spec-compliance.md § State Activity](https://runtime.opensysml.org/project/spec-compliance/#state-activity-opensysml-librariesstateactivitykerml-an-opensysml-extension-non-normative)
 and the behavior guide's note on reading whether a state is active.

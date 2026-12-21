@@ -1,10 +1,11 @@
 # .NET
 
 `OpenMBEE.OpenSysML` is the C# client for the service. Choose it when a .NET 10 application
-needs typed, asynchronous access to the whole service surface: models, symbols and their metamodel
+needs typed, asynchronous access to models, symbols and their metamodel
 properties, instantiated objects and every path to them, execution and behavior checks,
 verification and analysis, conversion and migration, queries and documents, source edits, data
-import and result comparison.
+import and result comparison. Fetching a held object with `GetInstance` requires
+`Connection.CallAsync` with the generated messages.
 
 ## Install
 
