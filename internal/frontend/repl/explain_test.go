@@ -235,3 +235,20 @@ func solverAgnostic(out string) string {
 	}
 	return strings.Join(lines, "\n")
 }
+
+func TestExplainReplaysRoundedWitness(t *testing.T) {
+	requireSolver(t)
+	s := checkSession(t, `
+		package Budget {
+			private import ScalarValues::Real;
+			attribute x : Real[1] = 0.1;
+			attribute y : Real[1] = 0.2;
+			attribute cap : Real[1] = 0.3;
+			constraint tight { x + y <= cap }
+			constraint loose { x + y <= 0.5 }
+		}`)
+	got := run(t, s, "%explain Budget::tight")
+	wants(t, got, "undecided", "standing: not covered")
+	rejects(t, got, "satisfiable (witnessed")
+	wants(t, run(t, s, "%explain Budget::loose"), "standing: satisfiable (witnessed")
+}
