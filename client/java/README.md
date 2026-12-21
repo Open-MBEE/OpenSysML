@@ -19,7 +19,7 @@ The client version follows the core release (`0.14.0`), and the artifact is on M
 0.10.1. To run against unreleased changes, build and install it into the local repository from a checkout:
 
 ```bash
-make build                                  # bin/sysml-grpc, which the tests start
+make build-grpc                             # bin/sysml-grpc, which the tests start
 mvn -f client/java/pom.xml install          # sources and javadoc jars included
 ```
 
@@ -475,8 +475,8 @@ requires `metadata_prefix_authoring` alongside `authoring`.
 ## Running the tests
 
 ```bash
-make build                                   # bin/sysml-grpc; tests skip without it
-mvn -f client/java/pom.xml test             # 236 client tests, 36 conformance tests
+make build-grpc                              # bin/sysml-grpc; tests skip without it
+mvn -f client/java/pom.xml test             # client and conformance tests
 mvn -f client/java/pom.xml test -Dopensysml.requireService=true   # CI: absence fails
 ```
 

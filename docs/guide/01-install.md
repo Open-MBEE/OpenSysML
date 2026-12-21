@@ -215,8 +215,8 @@ Ways to avoid it, best first:
    go install github.com/Open-MBEE/OpenSysML/cmd/sysml@latest
    go install github.com/Open-MBEE/OpenSysML/cmd/sysml-lsp@latest
    ```
-   `sysml -version` reports the release the binary was built from, or the commit when it was
-   installed from a checkout.
+   `sysml -version` reports the module version for a tagged build and the commit
+   when that information was recorded by a checkout build.
 4. **Clear the attribute** if you already downloaded the archive in a browser. Verify the
    checksum first: clearing the attribute disables a security check, so make sure the file
    really is the published one:
@@ -501,7 +501,7 @@ go build -o sysml-lsp ./cmd/sysml-lsp
 
 **Install (optional):**
 ```bash
-make install     # installs to $GOPATH/bin
+make install     # installs to $GOBIN, or $GOPATH/bin when GOBIN is unset
 # OR
 sudo mv bin/sysml bin/sysml-lsp bin/sysml-grpc bin/sysml-jupyter-kernel bin/sysml-mcp /usr/local/bin/
 ```
