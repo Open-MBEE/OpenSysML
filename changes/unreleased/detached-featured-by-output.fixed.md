@@ -1,1 +1,2 @@
 - **Detached actions report a missing performer for output bindings through `featured by`.** A pin bound to a feature of the featuring object now reports that it needs that object rather than silently dropping the write-back.
+- **A pin initializer can read a same-named enclosing feature.** Initial and default values look past the pin being initialized without turning the initializer into a write-back binding.
