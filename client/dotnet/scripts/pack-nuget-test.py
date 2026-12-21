@@ -84,11 +84,12 @@ class PackTest(unittest.TestCase):
             pack.check(self.output, VERSION, self.binaries)
         self.assertIn(message, str(raised.exception))
 
-    def test_a_release_is_nine_packages_pushed_dependencies_first(self):
+    def test_a_release_is_ten_packages_pushed_dependencies_first(self):
         ids = pack.package_ids()
-        self.assertEqual(len(ids), 9)
-        self.assertEqual(len(set(ids)), 9)
+        self.assertEqual(len(ids), 10)
+        self.assertEqual(len(set(ids)), 10)
         self.assertLess(ids.index(pack.SERVICE + ".win-x64"), ids.index(pack.SERVICE))
+        self.assertLess(ids.index(pack.CLIENT), ids.index(pack.WASM))
         self.assertLess(ids.index(pack.CLIENT), ids.index(pack.GENERATOR))
 
     def test_the_tag_must_name_the_declared_version(self):

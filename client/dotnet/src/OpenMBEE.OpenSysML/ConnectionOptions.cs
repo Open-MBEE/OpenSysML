@@ -281,6 +281,13 @@ public sealed class ConnectionOptions
             throw new ArgumentException($"ConnectionOptions.Protocol is {(int)Protocol}, which is no protocol of this client.");
         }
 
+        if (Protocol == Protocol.Wasm)
+        {
+            throw new ArgumentException(
+                "ConnectionOptions.Protocol is Wasm, which no service speaks: open the in-process engine with WasmEngine.OpenAsync of the OpenMBEE.OpenSysML.Wasm package, "
+                + "or reach a service with Protocol.Grpc or Protocol.Connect.");
+        }
+
         if (!Enum.IsDefined(Encoding))
         {
             throw new ArgumentException($"ConnectionOptions.Encoding is {(int)Encoding}, which is no encoding of this client.");

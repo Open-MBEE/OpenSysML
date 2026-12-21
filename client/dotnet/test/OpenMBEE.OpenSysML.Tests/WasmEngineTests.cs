@@ -1,0 +1,452 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using OpenMBEE.OpenSysML.Wasm;
+using OpenMBEE.OpenSysML.Wasm.Internal;
+using Xunit;
+
+namespace OpenMBEE.OpenSysML.Tests;
+
+/// <summary>The in-process engine's transport and open, over a fake module standing where Wasmtime runs sysml-wasm.</summary>
+[Trait(Category.Name, Category.Unit)]
+public sealed class WasmEngineTests
+{
+    private static readonly WasmEngineOptions Named = new() { ModulePath = "sysml-wasm.wasm" };
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task OpeningAsksTheModuleWhatItIs()
+    {
+        var module = new FakeModule();
+
+        await using var connection = await OpenAsync(module);
+
+        Assert.Equal(Protocol.Wasm, connection.Protocol);
+        Assert.Equal(MessageEncoding.Json, connection.Encoding);
+        Assert.Equal(new Uri(Path.GetFullPath("sysml-wasm.wasm")), connection.Address);
+        Assert.Equal("v1.2.3", connection.ServerInfo.Version);
+        Assert.True(connection.Capabilities.Has("parse_sources"));
+        var call = Assert.Single(module.Calls);
+        Assert.Equal("GetServerInfo", call.Method);
+        Assert.Equal($"Content-Length: {Encoding.UTF8.GetByteCount(call.Body)}\r\n\r\n", call.Header);
+        Assert.StartsWith($$"""{"jsonrpc":"2.0","id":{{call.Id}},"method":"GetServerInfo","params":""", call.Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACallIsFramedJsonRpcInTheProtojsonFieldNamesAndItsAnswerIgnoresFieldsItDoesNotKnow()
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                module.Answer(call.Id, """{"comingInALaterRelease":true}""");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        await using var connection = await OpenAsync(module);
+
+        var answer = await connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "2 + 2", SubjectSymbolId = "P::car" }, Token);
+
+        Assert.Equal(new Wire.EvaluateResponse(), answer);
+        var call = module.Calls.Last();
+        Assert.Equal("Evaluate", call.Method);
+        Assert.Equal(
+            [("expression", "2 + 2"), ("modelHash", "h"), ("subjectSymbolId", "P::car")],
+            call.Params.EnumerateObject().Select(p => (p.Name, p.Value.GetString()!)).OrderBy(p => p.Name, StringComparer.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(3, StatusCode.InvalidArgument)]
+    [InlineData(12, StatusCode.Unimplemented)]
+    [InlineData(99, StatusCode.Unknown)]
+    [InlineData(0, StatusCode.Unknown)]
+    public async Task AnErrorCarriesTheModulesCodeAndMessage(int code, StatusCode status)
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "GetSymbol")
+            {
+                module.Refuse(call.Id, code, "no symbol P::nothing");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        await using var connection = await OpenAsync(module);
+
+        var refused = await Assert.ThrowsAsync<ServiceException>(() => connection.CallAsync<Wire.GetSymbolRequest, Wire.SymbolResponse>(
+            "GetSymbol", new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = "P::nothing" }, Token));
+
+        Assert.Equal(status, refused.StatusCode);
+        Assert.Equal("no symbol P::nothing", refused.ServiceMessage);
+        Assert.Equal("sysml.SysMLService/GetSymbol", refused.Method);
+    }
+
+    [Fact]
+    public async Task ErrorsTranslateAsAServicesDo()
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "ParseFile")
+            {
+                module.Refuse(call.Id, 5, "open /absent.sysml: no such file or directory");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        await using var connection = await OpenAsync(module);
+
+        var missing = await Assert.ThrowsAsync<ModelFileNotFoundException>(() => connection.LoadAsync("/absent.sysml", cancellationToken: Token));
+
+        Assert.Contains("no such file", missing.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ConcurrentCallsGetTheirOwnAnswersWhateverOrderTheyComeIn()
+    {
+        FakeCall? held = null;
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method != "GetSymbol")
+            {
+                FakeModule.Default(module, call);
+            }
+            else if (held is null)
+            {
+                held = call;
+            }
+            else
+            {
+                module.Answer(call.Id, $$"""{"error":"{{call.Params.GetProperty("symbolId").GetString()}}"}""");
+                module.Answer(held.Id, $$"""{"error":"{{held.Params.GetProperty("symbolId").GetString()}}"}""");
+            }
+        });
+        await using var connection = await OpenAsync(module);
+
+        var asked = new[] { "P::a", "P::b" };
+        var answers = await Task.WhenAll(asked.Select(symbol => connection.CallAsync<Wire.GetSymbolRequest, Wire.SymbolResponse>(
+            "GetSymbol", new Wire.GetSymbolRequest { ModelHash = "h", SymbolId = symbol }, Token)));
+
+        Assert.Equal(asked, answers.Select(answer => answer.Error));
+    }
+
+    [Fact]
+    public async Task ACallPastItsDeadlineTimesOutAndItsLateAnswerIsDropped()
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                Thread.Sleep(TimeSpan.FromMilliseconds(600));
+                module.Answer(call.Id, "{}");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        await using var connection = await OpenAsync(module, new WasmEngineOptions { ModulePath = "m.wasm", RequestTimeout = TimeSpan.FromMilliseconds(200) });
+
+        var late = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, Token));
+        Assert.Equal(StatusCode.DeadlineExceeded, late.StatusCode);
+        Assert.Contains("one call at a time", late.Message, StringComparison.Ordinal);
+
+        await Task.Delay(TimeSpan.FromMilliseconds(600), Token);
+        var info = await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>("GetServerInfo", new Wire.ServerInfoRequest(), Token);
+        Assert.Equal("v1.2.3", info.Version);
+    }
+
+    [Fact]
+    public async Task ACancelledCallIsCancelled()
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method != "Evaluate")
+            {
+                FakeModule.Default(module, call);
+            }
+        });
+        await using var connection = await OpenAsync(module);
+        using var cancel = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        cancel.CancelAfter(TimeSpan.FromMilliseconds(100));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, cancel.Token));
+    }
+
+    [Fact]
+    public async Task AModuleThatExitsFailsTheCallWaitingAndEveryLaterOne()
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                module.Stop("exited with status 2");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        await using var connection = await OpenAsync(module);
+
+        foreach (var _ in Enumerable.Range(0, 2))
+        {
+            var ended = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+                "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, Token));
+            Assert.Equal(StatusCode.Unavailable, ended.StatusCode);
+            Assert.Contains($"the sysml-wasm module at {Path.GetFullPath("sysml-wasm.wasm")} exited with status 2", ended.Message, StringComparison.Ordinal);
+        }
+
+        Assert.Single(module.Calls, call => call.Method == "Evaluate");
+    }
+
+    public static TheoryData<string, string> NotFrames => new()
+    {
+        { "Content-Type: application/json\r\n\r\n{}", "a frame header with no Content-Length" },
+        { "Content-Length: many\r\n\r\n", "a Content-Length of \"many\"" },
+        { "Content-Length: -2\r\n\r\n{}", "a Content-Length of \"-2\"" },
+        { "Content-Length: 99999999999\r\n\r\n", "a Content-Length of \"99999999999\"" },
+        { "Content-Length: 2\r\nContent-Length: 2\r\n\r\n{}", "two Content-Length fields" },
+        { "no colon\r\n\r\n", "a frame header line \"no colon\" with no field name" },
+        { "Content-Length: 5\r\n\r\nhello", "a frame that is not JSON" },
+        { "Content-Length: 2\r\n\r\n[]", "a frame that is not a JSON-RPC answer" },
+        { Framed("""{"jsonrpc":"2.0","id":"x","result":1}"""), "the id \"x\", which names no call" },
+        { Framed("""{"jsonrpc":"2.0","id":null,"error":{"code":3,"message":"unreadable"}}"""), "a refusal of a call it could not read: unreadable" },
+        { Framed("""{"jsonrpc":"2.0","result":{}}"""), "a frame that is not a JSON-RPC answer" },
+        { "X-Pad: " + new string('a', FrameReader.MaxHeaderBytes + 8), "a frame header of more than 65536 bytes" },
+    };
+
+    [Theory]
+    [MemberData(nameof(NotFrames))]
+    public async Task OutputThatIsNotAFrameEndsTheModule(string written, string reason)
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                module.WriteRaw(Encoding.UTF8.GetBytes(written));
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        await using var connection = await OpenAsync(module);
+
+        var garbled = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { ModelHash = "h", Expression = "1" }, Token));
+
+        Assert.Equal(StatusCode.Unavailable, garbled.StatusCode);
+        Assert.Contains(" wrote ", garbled.Message, StringComparison.Ordinal);
+        Assert.Contains(reason, garbled.Message, StringComparison.Ordinal);
+        await module.InputClosed.WaitAsync(TimeSpan.FromSeconds(10), Token);
+    }
+
+    [Fact]
+    public async Task AnAnswerThatIsNotItsMethodsResponseIsMalformed()
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                module.Write($$"""{"jsonrpc":"2.0","id":{{call.Id}}}""");
+            }
+            else if (call.Method == "GetSymbol")
+            {
+                module.Answer(call.Id, """{"symbol":"not a message"}""");
+            }
+            else
+            {
+                FakeModule.Default(module, call);
+            }
+        });
+        await using var connection = await OpenAsync(module);
+
+        var empty = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest(), Token));
+        var mistyped = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.GetSymbolRequest, Wire.SymbolResponse>(
+            "GetSymbol", new Wire.GetSymbolRequest(), Token));
+
+        Assert.Contains("neither a result object nor an error", empty.Message, StringComparison.Ordinal);
+        Assert.Contains("a SymbolResponse this client cannot read", mistyped.Message, StringComparison.Ordinal);
+        Assert.Equal("v1.2.3", (await connection.CallAsync<Wire.ServerInfoRequest, Wire.ServerInfoResponse>(
+            "GetServerInfo", new Wire.ServerInfoRequest(), Token)).Version);
+    }
+
+    [Fact]
+    public async Task DisposingClosesTheModulesInputFailsTheCallWaitingAndRefusesLaterCalls()
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method != "Evaluate")
+            {
+                FakeModule.Default(module, call);
+            }
+        });
+        var connection = await OpenAsync(module);
+        var waiting = connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>("Evaluate", new Wire.EvaluateRequest(), Token);
+        await WaitForAsync(() => module.Calls.Any(call => call.Method == "Evaluate"));
+
+        await connection.DisposeAsync();
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => waiting);
+        await module.InputClosed.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => connection.LoadContentAsync("part p;", cancellationToken: Token));
+    }
+
+    [Fact]
+    public async Task ACallLargerThanTheModuleReadsIsRefusedBeforeItIsSent()
+    {
+        var module = new FakeModule();
+        var source = ModuleSource.Resolve(Named, _ => null);
+        var transport = WasmTransport.Start(source, module.Launch, NullLogger.Instance, maxFrameBytes: 512);
+        await using var connection = await Connection.OpenInProcessAsync(transport, source.Address, new ConnectionOptions(), Token);
+
+        var refused = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest { Expression = new string('1', 600) }, Token));
+
+        Assert.Equal(StatusCode.ResourceExhausted, refused.StatusCode);
+        Assert.Contains("more than the 512 a frame", refused.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(module.Calls, call => call.Method == "Evaluate");
+    }
+
+    [Fact]
+    public async Task AnAnswerLargerThanTheClientReadsEndsTheModule()
+    {
+        var module = new FakeModule((module, call) =>
+        {
+            if (call.Method == "Evaluate")
+            {
+                module.Answer(call.Id, $$"""{"padding":"{{new string('a', 600)}}"}""");
+                return;
+            }
+
+            FakeModule.Default(module, call);
+        });
+        var source = ModuleSource.Resolve(Named, _ => null);
+        var transport = WasmTransport.Start(source, module.Launch, NullLogger.Instance, maxFrameBytes: 512);
+        await using var connection = await Connection.OpenInProcessAsync(transport, source.Address, new ConnectionOptions(), Token);
+
+        var refused = await Assert.ThrowsAsync<TransportException>(() => connection.CallAsync<Wire.EvaluateRequest, Wire.EvaluateResponse>(
+            "Evaluate", new Wire.EvaluateRequest(), Token));
+
+        Assert.Contains("more than the 512 this client reads", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheReleaseAndCapabilitiesAskedForAreCheckedAgainstTheModuleWhichAFailedOpenStops()
+    {
+        var stale = new FakeModule();
+        var lacking = new FakeModule();
+
+        var version = await Assert.ThrowsAsync<StaleServiceException>(() => OpenAsync(stale, new WasmEngineOptions { ModulePath = "m.wasm", Version = "v9.9.9" }));
+        var capability = await Assert.ThrowsAsync<CapabilityException>(() => OpenAsync(lacking, new WasmEngineOptions { ModulePath = "m.wasm", RequireCapabilities = ["render_view"] }));
+
+        Assert.Contains("run a sysml-wasm module built at v9.9.9", version.Message, StringComparison.Ordinal);
+        Assert.Contains("render_view", capability.Message, StringComparison.Ordinal);
+        await stale.InputClosed.WaitAsync(TimeSpan.FromSeconds(10), Token);
+        await lacking.InputClosed.WaitAsync(TimeSpan.FromSeconds(10), Token);
+    }
+
+    [Fact]
+    public async Task OnlyTheModuleVariableIsReadFromTheEnvironment()
+    {
+        var asked = new List<string>();
+        var module = new FakeModule();
+
+        await using (await OpenAsync(module, new WasmEngineOptions(), name =>
+        {
+            asked.Add(name);
+            return name == WasmEngineOptions.ModuleVariable ? "from-the-environment.wasm" : "v0.0.1";
+        }))
+        {
+            Assert.Equal(new Uri(Path.GetFullPath("from-the-environment.wasm")), module.Source!.Address);
+        }
+
+        Assert.Equal([WasmEngineOptions.ModuleVariable], asked);
+        await using (await OpenAsync(new FakeModule(), Named, name => throw new InvalidOperationException($"{name} was read.")))
+        {
+        }
+    }
+
+    [Fact]
+    public async Task ModuleBytesAreNamedByTheirDigest()
+    {
+        var module = new FakeModule();
+
+        await using var connection = await OpenAsync(module, new WasmEngineOptions { ModuleBytes = new byte[] { 1, 2, 3 } });
+
+        Assert.Equal(new Uri("urn:sha256:039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"), connection.Address);
+        Assert.Equal(new byte[] { 1, 2, 3 }, module.Source!.Read().ToArray());
+    }
+
+    [Fact]
+    public async Task WithNoModuleNamedTheErrorSaysHowToNameOne()
+    {
+        var module = new FakeModule();
+
+        var unnamed = await Assert.ThrowsAsync<ServiceStartException>(() => OpenAsync(module, new WasmEngineOptions(), _ => " "));
+
+        Assert.Contains(WasmEngineOptions.ModuleVariable, unnamed.Message, StringComparison.Ordinal);
+        Assert.Contains("make build-wasm-wasip1", unnamed.Message, StringComparison.Ordinal);
+        Assert.Null(module.Source);
+    }
+
+    [Fact]
+    public async Task AFailedLaunchIsReported()
+    {
+        var failure = new ServiceStartException("no module here");
+
+        var thrown = await Assert.ThrowsAsync<ServiceStartException>(() => WasmEngine.OpenAsync(Named, _ => null, (_, _, _) => throw failure, Token));
+
+        Assert.Same(failure, thrown);
+    }
+
+    [Fact]
+    public async Task OptionsNoEngineCanUseAreRefusedBeforeAnythingStarts()
+    {
+        var module = new FakeModule();
+
+        await Assert.ThrowsAsync<ArgumentException>(() => OpenAsync(module, new WasmEngineOptions { ModulePath = "m.wasm", ModuleBytes = new byte[] { 0 } }));
+        await Assert.ThrowsAsync<ArgumentException>(() => OpenAsync(module, new WasmEngineOptions { ModulePath = " " }));
+        await Assert.ThrowsAsync<ArgumentException>(() => OpenAsync(module, new WasmEngineOptions { ModulePath = "m.wasm", RequestTimeout = TimeSpan.Zero }));
+        Assert.Throws<ArgumentException>(() => new WasmEngineOptions { RequireCapabilities = [null!] });
+        Assert.Throws<ArgumentNullException>(() => new WasmEngineOptions { Logger = null! });
+        Assert.Null(module.Source);
+
+        var wasm = await Assert.ThrowsAsync<ArgumentException>(() => Connection.OpenAsync(new ConnectionOptions { Protocol = Protocol.Wasm }, Token));
+        Assert.Contains("WasmEngine.OpenAsync", wasm.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACancelledOpenStartsNothing()
+    {
+        var module = new FakeModule();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => WasmEngine.OpenAsync(Named, _ => null, module.Launch, new CancellationToken(canceled: true)));
+
+        Assert.Null(module.Source);
+    }
+
+    private static string Framed(string body) => $"Content-Length: {Encoding.UTF8.GetByteCount(body)}\r\n\r\n{body}";
+
+    private static Task<Connection> OpenAsync(FakeModule module, WasmEngineOptions? options = null, Func<string, string?>? environment = null) =>
+        WasmEngine.OpenAsync(options ?? Named, environment ?? (_ => null), module.Launch, Token);
+
+    private static async Task WaitForAsync(Func<bool> condition)
+    {
+        while (!condition())
+        {
+            await Task.Delay(10, Token);
+        }
+    }
+}

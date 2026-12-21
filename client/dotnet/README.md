@@ -462,6 +462,30 @@ know is ignored, so that a newer service can still be read, and so is an enum va
 a name the client has no number for: it reads as the enum's zero value. Protobuf keeps such a
 value's number, and JSON keeps one the service sends as a number; the service sends names.
 
+### The engine in process
+
+`OpenMBEE.OpenSysML.Wasm` is a package of its own, so that only an application that opts in carries
+Wasmtime and its native libraries. `WasmEngine.OpenAsync(WasmEngineOptions)` runs a wasip1 build of
+`sysml-wasm` in this process and returns a `Connection` whose `Protocol` is `Wasm` and whose `Address`
+is the module's `file:` URI, or `urn:sha256:<digest>` for `ModuleBytes`. The module is
+`ModulePath`, `ModuleBytes` or, with neither, the file `OPENSYSML_WASM_WASIP1` names; build one with
+`make build-wasm-wasip1`. `Version`, `RequireCapabilities`, `RequestTimeout` and `Logger` mean what
+they mean in `ConnectionOptions`, which refuses `Protocol.Wasm` itself.
+
+The module speaks Content-Length-framed JSON-RPC 2.0 over its standard input and output, in the
+protobuf JSON mapping (see [the wire protocol](../../docs/reference/wasm.md)). A frame is at most
+128 MiB and its header 64 KiB either way; a larger call is refused with `ResourceExhausted` before it
+is sent, and output that is not a frame, an answer naming no call, a trap or an exit ends the module
+and fails every call then and later with `Unavailable`, saying what it wrote or how it ended. The
+module's imports must be `wasi_snapshot_preview1` alone, so a `GOOS=js` build is refused at open.
+It runs on a thread of its own, one call at a time, so a call that times out leaves the module busy
+until it answers; that late answer is dropped. Disposing the connection closes the module's input,
+which ends it. A compiled module is cached by digest for the life of the process.
+
+The module reads the host's files through a WASI preopen of `/`, with the current directory as its
+own; Wasmtime is handed its input as a `/dev/fd` path, which Windows lacks, so there the open fails
+with `UnsupportedPlatformException`.
+
 ### Raw calls
 
 `Connection.CallAsync<TRequest, TResponse>(method, request)` calls any method of the service

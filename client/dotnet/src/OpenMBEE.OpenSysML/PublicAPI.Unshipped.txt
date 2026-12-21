@@ -1,1 +1,2 @@
 #nullable enable
+[OSML0001]OpenMBEE.OpenSysML.Protocol.Wasm = 2 -> OpenMBEE.OpenSysML.Protocol

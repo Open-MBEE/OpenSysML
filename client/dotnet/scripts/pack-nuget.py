@@ -10,9 +10,10 @@ TAG is a release's `vX.Y.Z`, whose packages take the declared Version, or a nigh
 `nightly-<yyyymmdd>-<commit>` with --core, the release the snapshot leads to: its packages are the
 pre-release `<core>-nightly.<yyyymmdd>.g<commit>`, the version its npm packages carry.
 
-`pack` writes nine packages of one version, the core's, to --output:
+`pack` writes ten packages of one version, the core's, to --output:
 
     OpenMBEE.OpenSysML                  the client library (with its .snupkg)
+    OpenMBEE.OpenSysML.Wasm             the in-process engine over Wasmtime (with its .snupkg)
     OpenMBEE.OpenSysML.Metamodel        the metamodel library (with its .snupkg)
     OpenMBEE.OpenSysML.Generate         the typed-code generator, a .NET tool (with its .snupkg)
     OpenMBEE.OpenSysML.Service.<rid>    the release's sysml-grpc for one of the five platforms
@@ -57,10 +58,11 @@ REPOSITORY = "Open-MBEE/OpenSysML"
 
 CLIENT = "OpenMBEE.OpenSysML"
 METAMODEL = "OpenMBEE.OpenSysML.Metamodel"
+WASM = "OpenMBEE.OpenSysML.Wasm"
 GENERATOR = "OpenMBEE.OpenSysML.Generate"
 SERVICE = "OpenMBEE.OpenSysML.Service"
-LIBRARIES = (CLIENT, METAMODEL)
-PROJECTS = (CLIENT, METAMODEL, GENERATOR)
+LIBRARIES = (CLIENT, METAMODEL, WASM)
+PROJECTS = (CLIENT, METAMODEL, WASM, GENERATOR)
 
 # Go's platform pair of each release asset, and the .NET runtime identifier its package is named for;
 # ReleasePlatform.Rid in the client maps the same five.
@@ -79,7 +81,7 @@ class PackError(Exception):
 
 def package_ids():
     """Every package a release publishes, in the order they are pushed: dependencies first."""
-    return [f"{SERVICE}.{rid}" for rid in PLATFORMS.values()] + [SERVICE, METAMODEL, CLIENT, GENERATOR]
+    return [f"{SERVICE}.{rid}" for rid in PLATFORMS.values()] + [SERVICE, METAMODEL, CLIENT, WASM, GENERATOR]
 
 
 def asset(pair):
@@ -390,7 +392,7 @@ def _run_in(directory, argv, environ):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Pack and check the .NET client's NuGet packages for a release.")
     commands = parser.add_subparsers(dest="command", required=True)
-    pck = commands.add_parser("pack", help="stamp the pins, pack the nine packages and check them")
+    pck = commands.add_parser("pack", help="stamp the pins, pack the ten packages and check them")
     pck.add_argument("--tag", required=True, help="the release tag, vX.Y.Z or a night's nightly-<yyyymmdd>-<commit>")
     pck.add_argument("--core", help="for a night's tag, the X.Y.Z release the snapshot leads to")
     pck.add_argument("--binaries", required=True, help="directory of the release's sysml-grpc-* assets")
