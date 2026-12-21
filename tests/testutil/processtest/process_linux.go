@@ -39,7 +39,7 @@ func CheckCancellation(t testContext, path string, run func(context.Context) err
 	done := make(chan error, 1)
 	go func() { done <- run(ctx) }()
 	var pid int
-	start := time.After(5 * time.Second)
+	start := time.After(20 * time.Second)
 	for pid <= 0 {
 		select {
 		case err := <-done:

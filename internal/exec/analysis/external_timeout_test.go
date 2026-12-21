@@ -33,6 +33,19 @@ func TestExternalCoversObeysPlanDeadline(t *testing.T) {
 	}
 }
 
+func TestExternalCoversGetsFullTimeoutAfterColdStart(t *testing.T) {
+	f := parseFixture(t)
+	race := f.checked(t, "race")
+	t.Setenv("ENGINE_STANDIN_COVERAGE_DELAY", "700ms")
+	t.Setenv(ToolTimeoutEnv, "1s")
+	r := standinRegistry(t, `{}`, WitnessSchedule)
+	q := checkQuestion(t, f, Holds, &CheckAsk{Start: race.start})
+	plan, err := r.AnswerWith(t.Context(), f.building(), q, Budget{}, Only("standin"))
+	if err != nil || len(plan.Steps) != 1 || plan.Steps[0].Result == nil {
+		t.Fatalf("steps %+v, error %v; want engine to run after cold start", plan.Steps, err)
+	}
+}
+
 func TestExternalRunObeysToolTimeout(t *testing.T) {
 	f := parseFixture(t)
 	race := f.checked(t, "race")
