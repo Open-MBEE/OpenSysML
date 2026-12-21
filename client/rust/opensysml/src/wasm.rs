@@ -433,6 +433,7 @@ impl WasmSession {
         let mut params_json = req_dynamic
             .serialize_with_options(serde_json::value::Serializer, &SerializeOptions::new())
             .map_err(|error| Error::Decode(format!("serialize {method} params: {error}")))?;
+        reject_unsupported_wasm_fields(method, &params_json)?;
         normalize_wasm_paths(method, &mut params_json);
 
         let mut io = self.io.lock().unwrap_or_else(PoisonError::into_inner);
@@ -533,6 +534,51 @@ struct JsonRpcResponse {
 struct JsonRpcError {
     code: i32,
     message: String,
+}
+
+fn reject_unsupported_wasm_fields(method: &str, params: &JsonValue) -> Result<(), Error> {
+    let allowed: &[&str] = match method {
+        "GetDiagnostics" => &["modelHash"],
+        "ExecuteAction" => &[
+            "modelHash",
+            "actionSymbolId",
+            "inputs",
+            "schedule",
+            "performerSymbolId",
+            "trace",
+            "events",
+            "advance",
+        ],
+        "ExecuteState" => &[
+            "modelHash",
+            "stateMachineSymbolId",
+            "events",
+            "schedule",
+            "performerSymbolId",
+            "trace",
+            "advance",
+        ],
+        _ => return Ok(()),
+    };
+    let Some(obj) = params.as_object() else {
+        return Ok(());
+    };
+    let mut unsupported: Vec<&str> = obj
+        .keys()
+        .map(String::as_str)
+        .filter(|key| !allowed.contains(key))
+        .collect();
+    if unsupported.is_empty() {
+        return Ok(());
+    }
+    unsupported.sort_unstable();
+    Err(Error::Service {
+        status: Status::Unimplemented,
+        message: format!(
+            "sysml-wasm {method} does not support field(s): {}",
+            unsupported.join(", ")
+        ),
+    })
 }
 
 fn resolve_relative_file_path(value: &mut JsonValue) {
@@ -761,5 +807,54 @@ mod tests {
             multi["documents"][1]["content"].as_str(),
             Some("package Inline {}")
         );
+    }
+
+    #[test]
+    fn unsupported_wasm_diagnostics_and_execution_fields_are_refused() {
+        reject_unsupported_wasm_fields("GetDiagnostics", &serde_json::json!({"modelHash": "abc"}))
+            .expect("modelHash alone is supported");
+        let diag_err = reject_unsupported_wasm_fields(
+            "GetDiagnostics",
+            &serde_json::json!({"modelHash": "abc", "disableLint": ["L001"]}),
+        )
+        .expect_err("lint filters must be refused on wasm");
+        assert!(matches!(
+            diag_err,
+            Error::Service {
+                status: Status::Unimplemented,
+                ..
+            }
+        ));
+
+        reject_unsupported_wasm_fields(
+            "ExecuteAction",
+            &serde_json::json!({"modelHash": "abc", "actionSymbolId": "a", "trace": true}),
+        )
+        .expect("standard action fields are supported");
+        let action_err = reject_unsupported_wasm_fields(
+            "ExecuteAction",
+            &serde_json::json!({"modelHash": "abc", "actionSymbolId": "a", "seed": 42}),
+        )
+        .expect_err("explicit seed must be refused on wasm");
+        assert!(matches!(
+            action_err,
+            Error::Service {
+                status: Status::Unimplemented,
+                ..
+            }
+        ));
+
+        let state_err = reject_unsupported_wasm_fields(
+            "ExecuteState",
+            &serde_json::json!({"modelHash": "abc", "stateMachineSymbolId": "s", "clockStep": 0.1}),
+        )
+        .expect_err("explicit clockStep must be refused on wasm");
+        assert!(matches!(
+            state_err,
+            Error::Service {
+                status: Status::Unimplemented,
+                ..
+            }
+        ));
     }
 }
