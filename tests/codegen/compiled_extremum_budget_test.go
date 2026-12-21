@@ -1,0 +1,69 @@
+package codegen_test
+
+import (
+	"fmt"
+	"math/big"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
+	"github.com/Open-MBEE/OpenSysML/internal/frontend/repl"
+	"github.com/Open-MBEE/OpenSysML/internal/translate/codegen"
+)
+
+// Vary the winner, operand order and projection independently of the size
+// budget. A rounded product may cross an integer or half-integer boundary.
+func TestCompiledExtremumBudget(t *testing.T) {
+	var src strings.Builder
+	src.WriteString("package Compiled { private import ScalarValues::*; private import RealFunctions::*;\n")
+	exprs := []string{
+		"floor(NumericalFunctions::max(x * 0.25, 0.99999999999999999))",
+		"round(NumericalFunctions::max(0.49999999999999999, 0.25 * x))",
+		"floor(NumericalFunctions::min(-1.00000000000000001, x * 0.75))",
+		"round(NumericalFunctions::min(0.75 * x, 1.49999999999999999))",
+		"floor(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625 + 0.000000000000000055511151231257827021181583404541015625)",
+		"BaseFunctions::ToString(NumericalFunctions::max(x * 0.25, 0.1))",
+		"RealFunctions::ToString(NumericalFunctions::min(0.1, 0.75 * x))",
+		"floor(NumericalFunctions::max(x * 0.75, 0.1))",
+		"round(NumericalFunctions::min(0.1, x * 0.75))",
+		"floor(NumericalFunctions::max(x * 4.0, 0.3))",
+		"floor(NumericalFunctions::min(x * 0.125, 0.1))",
+	}
+	for i, e := range exprs {
+		typ := "Integer"
+		if strings.Contains(e, "ToString") {
+			typ = "String"
+		}
+		fmt.Fprintf(&src, "calc def ExtBudget%d { in x : Integer; return : %s = %s; }\n", i, typ, e)
+	}
+	s := repl.NewSession()
+	s.Submit(src.String() + "}")
+	for _, target := range []codegen.Target{codegen.TargetC, codegen.TargetGo} {
+		t.Run(string(target), func(t *testing.T) {
+			for i, e := range exprs {
+				name := fmt.Sprintf("ExtBudget%d", i)
+				exe, _ := fixtureCalc(t, s, name, target)
+				for _, x := range []string{"-3", "0", "2", "3", "9007199254740989", "9007199254740991", "-9007199254740991", "2305843009213693952", "-2305843009213693952", new(big.Int).Lsh(big.NewInt(1), 256).String()} {
+					for _, bits := range []int64{64, 67, 1024} {
+						if bits < 257 && len(x) > 21 {
+							continue
+						}
+						b := runtime.DefaultBudgets()
+						b.MaxIntegerBits = bits
+						if err := s.SetBudgets(b); err != nil {
+							t.Fatal(err)
+						}
+						t.Setenv(runtime.MaxIntegerBitsEnvVar, strconv.FormatInt(bits, 10))
+						c := compiledCase{name, []string{x}}
+						w, we := interpreted(t, s, c)
+						g, ge := compiledRun(t, exe, c)
+						if w != g || we != ge {
+							t.Errorf("%s x=%s budget=%d: got (%q,%q), want (%q,%q)", e, x, bits, g, ge, w, we)
+						}
+					}
+				}
+			}
+		})
+	}
+}

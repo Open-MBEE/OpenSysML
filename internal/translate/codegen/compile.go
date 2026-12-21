@@ -1245,11 +1245,16 @@ func (fc *funcCompiler) compileNode(n ast.Node) (Expr, error) {
 		if err != nil {
 			return nil, fc.unsupported(fmt.Sprintf("literal %s is outside the Real range", n.Value))
 		}
-		exact, err := semantics.ParseRational(n.Value, semantics.DefaultMaxIntegerBits)
+		exact, lower, err := semantics.ParseRationalLiteral(n.Value, semantics.DefaultMaxIntegerBits)
 		if err != nil {
 			return nil, fc.unsupported(fmt.Sprintf("literal %s: %v", n.Value, err))
 		}
-		return RealLit{Value: v, Rat: exact.Rat()}, nil
+		lit := RealLit{Value: v, Rat: exact.Rat()}
+		reduced := int64(lit.Rat.Num().BitLen() + lit.Rat.Denom().BitLen())
+		if max(lower, reduced) > 64 {
+			lit.check = &literalCheck{n.Value, lower, reduced}
+		}
+		return lit, nil
 	case *ast.LiteralBool:
 		return BoolLit{Value: n.Value}, nil
 	case *ast.LiteralString:

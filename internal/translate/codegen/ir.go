@@ -317,13 +317,20 @@ type Expr interface {
 	Type() Type
 }
 
+type literalCheck struct {
+	Text           string
+	Lower, Reduced int64
+}
+
 // IntLit, RealLit and BoolLit are literals. An IntLit beyond int64 holds its
 // value in Big, Value then being zero.
 type IntLit struct {
+	check *literalCheck
 	Value int64
 	Big   *big.Int
 }
 type RealLit struct {
+	check *literalCheck
 	Value float64
 	// Rat is the exact Rational a decimal literal denotes; nil for a Real.
 	Rat *big.Rat
@@ -350,9 +357,14 @@ type Binary struct {
 	// MinBits is the minimum Rational size budget needed by a folded
 	// constant operand on a floor-shift step.
 	MinBits int64
-	Op      ast.OperatorKind
-	L, R    Expr
-	T       Type
+	// Dyadic is the positive power-of-two denominator of a scaled Integer.
+	// Multiplication checks the reduced size but keeps the full numerator.
+	// Division projects the selected numerator only at its consumer.
+	Dyadic     *big.Int
+	Projection LibOp
+	Op         ast.OperatorKind
+	L, R       Expr
+	T          Type
 	// Exact is a Rational operation over operands binary64 holds exactly,
 	// computed as one correctly rounded binary64 operation; an Integer
 	// quotient is then compared exactly against a whole number.

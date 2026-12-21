@@ -231,6 +231,28 @@ static inline sysml_integer sysml_mul_exact(sysml_integer a, sysml_integer b) {
 	return sysml_big_mul(a, b, false);
 }
 
+/* n / 2^k loses one bit from both terms per common factor of two. */
+static inline sysml_integer sysml_scale_numerator(sysml_integer a, sysml_integer b, int64_t k) {
+ sysml_integer n = sysml_mul_exact(a,b);
+ sysml_mag m;
+ sysml_view(n,&m);
+ if (!m.n) return n;
+ int64_t zeros = 0;
+ for (int32_t i=0; i<m.n && zeros<k; ++i) {
+  if (m.d[i]) { zeros += __builtin_ctz(m.d[i]); break; }
+  zeros += 32;
+ }
+ int64_t bits = sysml_mag_bits(m.d,m.n) + k + 1 - 2*(zeros < k ? zeros : k);
+ if (bits > sysml_max_integer_bits) sysml_failf("rational size limit exceeded: the result needs at least %" PRId64 " bits of numerator and denominator, beyond the %" PRId64 "-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysml_max_integer_bits);
+ return n;
+}
+
+static inline sysml_integer sysml_checked_literal(sysml_integer value, const char *text, int64_t lower, int64_t reduced) {
+ int64_t bits = lower > sysml_max_integer_bits ? lower : reduced;
+ if (bits > sysml_max_integer_bits) sysml_failf("literal %s: rational size limit exceeded: the result needs at least %" PRId64 " bits of numerator and denominator, beyond the %" PRId64 "-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", text, bits, sysml_max_integer_bits);
+ return value;
+}
+
 /* Shifting a reduced fraction by an integer leaves its denominator unchanged. */
 static inline sysml_integer sysml_floor_shift(sysml_integer a, sysml_integer b, bool minus, sysml_integer rem, sysml_integer den, int64_t min_bits) {
 	if (min_bits > sysml_max_integer_bits) sysml_failf("rational size limit exceeded: the result needs at least %" PRId64 " bits of numerator and denominator, beyond the %" PRId64 "-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", min_bits, sysml_max_integer_bits);
@@ -430,6 +452,15 @@ static const char *sysml_show_int(sysml_integer a) {
 }
 
 /* The exact ratio a / b rounded once to binary64 (round to nearest, ties to even). */
+static inline sysml_integer sysml_scale_int(sysml_integer n, sysml_integer d, bool nearest) {
+ sysml_integer rem = sysml_mod(n,d), q;
+ if (!sysml_exact_quot(sysml_big_sum(n,rem,true,false),d,&q)) sysml_fail("inexact quotient");
+ bool neg = sysml_isign(rem)<0;
+ sysml_integer twice = sysml_mul_exact(rem,SYSML_I(neg ? -2 : 2));
+ if (nearest ? sysml_icmp(twice,d)>=0 : neg) return sysml_big_sum(q,SYSML_I(1),neg,false);
+ return q;
+}
+
 static sysml_real sysml_quot(sysml_integer a, sysml_integer b) {
 	if (__builtin_expect(sysml_isign(b) == 0, 0)) sysml_fail("division by zero");
 	/* The Rational zero has no sign, whatever the divisor's. */
