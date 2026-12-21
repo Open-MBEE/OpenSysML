@@ -2086,7 +2086,16 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 		}
 		branchArgs := slices.Clone(prefix)
 		branchArgs[idx].Value = leaf
-		return fc.finishLibCall(fqn, params, branchArgs)
+		res, err := fc.finishLibCall(fqn, params, branchArgs)
+		if err != nil {
+			return nil, err
+		}
+		if call, ok := bare(res).(LibCall); ok &&
+			(call.Op == LibFloor || call.Op == LibRound || call.Op == LibRealToString) &&
+			fc.exactness(call.Args[0].Value) == exactRational {
+			return nil, fc.unsupported(fmt.Sprintf("%s of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", fqn))
+		}
+		return res, nil
 	}
 	out, err := split(args[idx].Value)
 	if err != nil {
@@ -2132,11 +2141,6 @@ func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args
 	if exactOp || op == LibFloor || op == LibRound || op == LibRealToString {
 		if folded, ok := fc.foldExactLibCall(op, args); ok {
 			return folded, nil
-		}
-	}
-	if op == LibFloor || op == LibRound || op == LibRealToString {
-		if fc.exactness(args[0].Value) == exactRational {
-			return nil, fc.unsupported(fmt.Sprintf("%s of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", fqn))
 		}
 	}
 	if exactOp {

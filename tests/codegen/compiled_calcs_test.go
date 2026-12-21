@@ -1622,6 +1622,14 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in x : Integer;
 			return : Integer = RealFunctions::round(NumericalFunctions::max(x, 0.3) - 0.50000000000000001);
 		}
+		calc def FloorHalfInt {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((x % 100) * 0.5);
+		}
+		calc def RoundHalfInt {
+			in x : Integer;
+			return : Integer = RealFunctions::round((x % 100) * 0.5);
+		}
 	}`)
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1756,6 +1764,9 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"RoundMaxAddNearHalf", []string{"0"}}, false},
 				{compiledCase{"RoundNearHalfAddMax", []string{"2"}}, false},
 				{compiledCase{"RoundMaxSubOverHalf", []string{"2"}}, false},
+				{compiledCase{"FloorHalfInt", []string{"5"}}, false},
+				{compiledCase{"RoundHalfInt", []string{"5"}}, false},
+				{compiledCase{"RoundHalfInt", []string{"-5"}}, false},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)
