@@ -73,7 +73,7 @@ func (fc *funcCompiler) classify(x Expr, reached bool) exactness {
 			if x.Whole && (reached || x.Guard) {
 				return exactWhole
 			}
-			if x.Op == ast.OpMul && fc.exactPow2Mul(x, reached) {
+			if x.Op == ast.OpMul && fc.exactHalfMul(x) {
 				return exactDouble
 			}
 			return exactRational
@@ -161,29 +161,15 @@ func join(a, b exactness) exactness {
 // heldExactly is whether binary64 holds every value of class e exactly.
 func heldExactly(e exactness) bool { return e == exactWhole || e == exactDouble }
 
-// exactPow2Mul reports whether b multiplies an exactWhole by a binary64 power of 2
-// whose product with any |n| <= 2^53 stays normal and exact in binary64.
-func (fc *funcCompiler) exactPow2Mul(b Binary, reached bool) bool {
-	if r, ok := constRat(b.R); ok && isExactPow2(r) && fc.classify(b.L, reached) == exactWhole {
-		return true
+// exactHalfMul reports whether b multiplies a guarded exactWhole by ±0.5, whose
+// binary64 value and shortest decimal both hold exact rational n/2 for |n| <= 2^53.
+func (fc *funcCompiler) exactHalfMul(b Binary) bool {
+	isHalf := func(e Expr) bool {
+		r, ok := constRat(e)
+		return ok && new(big.Rat).Abs(r).Cmp(halfRat) == 0
 	}
-	if r, ok := constRat(b.L); ok && isExactPow2(r) && fc.classify(b.R, reached) == exactWhole {
-		return true
-	}
-	return false
-}
-
-// isExactPow2 reports whether r is 0 or ±2^k with k in [-1022, 970].
-func isExactPow2(r *big.Rat) bool {
-	if r.Sign() == 0 {
-		return true
-	}
-	f, exact := r.Float64()
-	if !exact {
-		return false
-	}
-	frac, exp := math.Frexp(math.Abs(f))
-	return frac == 0.5 && exp-1 >= -1022 && exp-1 <= 970
+	return (isHalf(b.R) && fc.classify(b.L, false) == exactWhole) ||
+		(isHalf(b.L) && fc.classify(b.R, false) == exactWhole)
 }
 
 func isArithmetic(op ast.OperatorKind) bool {

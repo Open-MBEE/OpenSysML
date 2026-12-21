@@ -41,6 +41,9 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 		calc def RoundMaxSubTinyTwice { in x : Integer; return : Integer = round(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625 - 0.000000000000000055511151231257827021181583404541015625); }
 		calc def CondFloorMaxSubTinyTwice { in x : Integer; return : Integer = floor(if x > 0 ? NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625 - 0.000000000000000055511151231257827021181583404541015625 else 0.3); }
 		calc def FloorMaxSubTinyThrice { in x : Integer; return : Integer = floor(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625 - 0.000000000000000055511151231257827021181583404541015625 - 0.000000000000000055511151231257827021181583404541015625); }
+		calc def TextMaxHalfAt53 { in x : Integer; return : String = RealFunctions::ToString(NumericalFunctions::max(x * 0.5, 0.1)); }
+		calc def ScaleByPow2Eq { in x : Integer; return : Boolean = (x * 18014398509481984.0) == 162259276829213363391578010288128.0; }
+		calc def TextMaxTinyPow2 { in x : Integer; return : String = RealFunctions::ToString(NumericalFunctions::max((x % 100) * 0.000000000000000055511151231257827021181583404541015625, 0.0000000000000000001)); }
 	}`)
 
 	cases := []compiledCase{
@@ -75,10 +78,16 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 		{"CondFloorMaxSubTinyTwice", []string{"2"}},
 		{"CondFloorMaxSubTinyTwice", []string{"0"}},
 		{"FloorMaxSubTinyThrice", []string{"2"}},
+		{"TextMaxHalfAt53", []string{"9007199254740991"}},
 	}
 
 	for _, target := range []codegen.Target{codegen.TargetC, codegen.TargetGo} {
 		t.Run(string(target), func(t *testing.T) {
+			for _, name := range []string{"ScaleByPow2Eq", "TextMaxTinyPow2"} {
+				if _, err := compileCalc(s, "Compiled::"+name, target); err == nil {
+					t.Errorf("%s compiled, want compile-time refusal", name)
+				}
+			}
 			for _, tc := range cases {
 				exe, _ := fixtureCalc(t, s, tc.calc, target)
 				want, wantErr := interpreted(t, s, tc)
