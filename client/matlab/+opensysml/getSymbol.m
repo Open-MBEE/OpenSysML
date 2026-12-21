@@ -36,10 +36,5 @@ function sym = getSymbol(model, id, varargin)
     model.connection.requireAll(capabilities);
     answer = opensysml.internal.checkError(opensysml.call(model.connection, 'GetSymbol', ...
         request, capabilities), 'GetSymbol');
-    if isfield(answer, 'symbol')
-        sym = answer.symbol;
-        sym.excludedDocuments = opensysml.internal.decodeExcludedDocuments(answer);
-    else
-        sym = answer;
-    end
+    sym = opensysml.internal.decodeSymbol(answer);
 end

@@ -431,8 +431,7 @@ function result = resolveName(model, name)
             struct('modelHash', model.hash, 'symbolId', name, 'resolveName', ...
             model.connection.hasCapability('symbol_name_resolution')));
         if isfield(raw, 'error') && ~isempty(raw.error), return; end
-        if isfield(raw, 'symbol'), raw = raw.symbol; end
-        result = opensysml.Symbol(raw, model);
+        result = opensysml.Symbol(opensysml.internal.decodeSymbol(raw), model);
     catch e
         if ~strcmp(e.identifier, 'opensysml:connect:symbolNotFound'), rethrow(e); end
     end
@@ -444,7 +443,7 @@ function result = findById(model, id)
         raw = opensysml.call(model.connection, 'GetSymbol', opensysml.internal.lookupKind( ...
             model.connection, struct('modelHash', model.hash, 'symbolId', id), 'element_id'));
         if isfield(raw, 'error') && ~isempty(raw.error), return; end
-        if isfield(raw, 'symbol'), raw = raw.symbol; end
+        raw = opensysml.internal.decodeSymbol(raw);
         if isfield(raw, 'id') && strcmp(raw.id, id)
             result = opensysml.Symbol(raw, model);
         end

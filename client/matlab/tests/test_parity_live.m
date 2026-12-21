@@ -49,7 +49,8 @@ function test_parity_live()
     assert_equal(diagnostic.orderDependent, {'this.level'}, 'diagnostic names affected features');
 
     partial = opensysml.parseSources(conn, { ...
-        opensysml.SourceDocument.inline('a.sysml', 'package A { part x; }'), ...
+        opensysml.SourceDocument.inline('a.sysml', ...
+            'package A { part x; action def Flow { action w while true { action step; } } }'), ...
         opensysml.SourceDocument.inline('c.sysml', 'package C { part y }')});
     assert(~partial.ok());
     request = struct('modelHash', partial.hash, 'symbolId', 'A::x', 'properties', {{'name'}});
@@ -60,6 +61,15 @@ function test_parity_live()
     assert_equal(numel(read.excludedDocuments), 1, 'one excluded document');
     assert_equal(read.excludedDocuments{1}.document, 'c.sysml', 'excluded document name');
     assert(~isempty(strfind(read.excludedDocuments{1}.error, 'syntax error')));
+    id = 'A__Flow__w_loopBody';
+    generated = partial.symbol(id);
+    assert_equal(generated.excludedDocuments, read.excludedDocuments, 'generated ID uses a derived read');
+    viaGet = partial.get(id);
+    assert_equal(viaGet.id, id, 'get resolves the generated ID');
+    assert_equal(viaGet.excludedDocuments, generated.excludedDocuments, 'get preserves exclusions');
+    viaFind = partial.find(id);
+    assert_equal(viaFind.id, id, 'find resolves the generated ID');
+    assert_equal(viaFind.excludedDocuments, generated.excludedDocuments, 'find preserves exclusions');
     full = model.symbol('App::Derived', 'properties', {'name'});
     assert(isempty(full.excludedDocuments));
 end
