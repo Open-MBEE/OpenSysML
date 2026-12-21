@@ -10,6 +10,10 @@ func TestConvertQuantityKeepsCustomMembers(t *testing.T) {
 		attribute def TaggedLength :> ISQ::LengthValue { attribute tag : String = "survey"; }
 		attribute exact : TaggedLength { :>> num = 3; :>> mRef = km; }
 		attribute real : TaggedLength { :>> num = 3.5; :>> mRef = km; }
+		attribute def RenamedLength :> TaggedLength { attribute value redefines num; }
+		attribute def SingleLength :> RenamedLength { attribute magnitude[1] redefines value; }
+		attribute renamed : RenamedLength { :>> value = 3; :>> mRef = km; }
+		attribute single : SingleLength { :>> magnitude = 3.5; :>> mRef = km; }
 	}`)
 	scope := lookupOne(t, ctx.Resolver().Index(), "Demo").Scope
 	for _, tc := range []struct{ name, number string }{
@@ -28,5 +32,15 @@ func TestConvertQuantityKeepsCustomMembers(t *testing.T) {
 				}
 			}
 		})
+	}
+	for _, check := range []struct{ expr, want string }{
+		{"ConvertQuantity(renamed, m).value", "[3000.0]"},
+		{"ConvertQuantity(single, m).magnitude", "3500.0"},
+		{"ConvertQuantity(single, m).tag", `"survey"`},
+	} {
+		got, err := evalIn(t, ctx, scope, check.expr)
+		if err != nil || FormatValue(got) != check.want {
+			t.Errorf("%s = %s, %v; want %s", check.expr, FormatValue(got), err, check.want)
+		}
 	}
 }
