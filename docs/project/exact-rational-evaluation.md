@@ -311,7 +311,7 @@ binary64 kept 53. An accumulation whose terms keep growing is stopped by
 The solver reasons over SMT-LIB's exact `Real` sort, so a query is marked rounded
 (`Query.Rounded`) where the evaluator rounds: an exact-real `unsat` about it is reported
 undecided, and `%configure all` and `%optimize` decline the completeness claim (see
-[spec-compliance](spec-compliance.md#exact-reals-against-a-rounding-evaluator--what-agreement-is-claimed)).
+[spec-compliance](https://runtime.opensysml.org/project/spec-compliance/#exact-reals-against-a-rounding-evaluator--what-agreement-is-claimed)).
 With exact Rationals only arithmetic a binary64 `Real` takes part in still rounds.
 `TestRoundedCensus` (`internal/exec/solve/rounded_census_test.go`) translates every constraint,
 requirement, satisfaction assertion and analysis case in the repository's solver-facing corpora

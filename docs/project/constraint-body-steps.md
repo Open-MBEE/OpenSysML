@@ -7,7 +7,7 @@ copies under `internal/workspace/libs/stdlib/`. UML, fUML and PSSM are not cited
 nothing below rests on them. Where the specifications are silent the record says so and names the
 rule the runtime applies in their place as tool-defined. The compliance rows that point here are
 the *constraint body's action statements* row and the *extent expressions* row of the
-[compliance mapping](spec-compliance.md).
+[compliance mapping](https://runtime.opensysml.org/project/spec-compliance/).
 
 ## 1. Statements in a constraint body
 

@@ -67,7 +67,7 @@ def on_env(env, config, files):
         file = files.get_file_from_path(path)
         if file and file.inclusion.is_included():
             return normalize_url(file.url, base=base_url)
-        return f"{repo_url}/blob/main/{Path(config['docs_dir']).name}/{path}"
+        return f"{repo_url}/blob/develop/{Path(config['docs_dir']).name}/{path}"
 
     env.globals["record"] = record
     return env

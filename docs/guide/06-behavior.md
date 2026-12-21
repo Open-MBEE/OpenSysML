@@ -1113,7 +1113,7 @@ of its own.
 
 Which openness a fixture makes observable, and which it leaves to a single-outcome case, is
 recorded per fixture in [the semantic oracle](../project/behavior-semantic-oracle.md); the
-[compliance table](../project/spec-compliance.md) names the code and tests behind each surface
+[compliance table](https://runtime.opensysml.org/project/spec-compliance/) names the code and tests behind each surface
 above.
 
 ## When a model states its own odds

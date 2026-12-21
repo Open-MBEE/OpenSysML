@@ -16,7 +16,7 @@ it and the clause or validation constraint behind it; bare `-explain` lists ever
 a one-line summary, as the [catalogue](#catalogue) below does. The REPL's `%explain-code` and the MCP tool
 `explain_diagnostic` answer the same question. Where a code reports a pilot validation
 constraint, its name is the constraint's, so [validation-constraints.md](../project/validation-constraints.md)
-and [spec-compliance.md](../project/spec-compliance.md) line up with it.
+and [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/) line up with it.
 
 ## Lints
 

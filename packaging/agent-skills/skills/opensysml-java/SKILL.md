@@ -6,9 +6,10 @@ description: Parse, query, instantiate, execute and verify SysML v2 models from 
 # Using OpenSysML from Java
 
 The Java client talks to the `sysml-grpc` service and starts a private one for you. It is built for
-host applications it does not own (Eclipse tools, Cameo plugins, web services): JDK 17, and
-`protobuf-java` as its only compile-scope dependency. Reference: `docs/guide/09-clients.md` (From
-Java), `client/java/README.md` and `docs/reference/java-api.md` in the OpenSysML repository.
+host applications it does not own (Eclipse tools, Cameo plugins, web services) with JDK 17,
+`protobuf-java` for messages and `sigstore-java` for release verification. Reference:
+`docs/guide/09-clients.md` (From Java), `client/java/README.md` and `docs/reference/java-api.md`
+in the OpenSysML repository.
 
 ## Install and get the service binary
 

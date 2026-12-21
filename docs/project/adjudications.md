@@ -396,7 +396,7 @@ warning. Like `redefinition-type-mismatch` before it, it conflated "unrelated" w
 the specification states no rule for the case, so there is no rule to implement at any severity, and
 the lint is removed rather than narrowed. `port-conjugation`, the one-sided warning on an interface
 *definition* whose two port-typed ends have non-conjugate directed features, is a separate check
-with its own row in [spec-compliance.md](spec-compliance.md) and is unchanged. The four OMG corpora drew no `port-type-mismatch`
+with its own row in [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/) and is unchanged. The four OMG corpora drew no `port-type-mismatch`
 report, so no corpus expectation moves.
 
 ---

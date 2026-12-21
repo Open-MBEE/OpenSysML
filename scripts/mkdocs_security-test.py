@@ -179,7 +179,7 @@ class SiteBuildTest(unittest.TestCase):
             self.assertNotIn("Pointer for GitHub readers.", page)
             self.assertNotIn("Security policy", page)
             self.assertIn('id="reporting-a-vulnerability"', page)
-            self.assertIn("https://github.com/Acme/Tool/blob/main/.github/CODEOWNERS", page)
+            self.assertIn("https://github.com/Acme/Tool/blob/develop/.github/CODEOWNERS", page)
             self.assertIn('href="../01-install/"', page)
 
 

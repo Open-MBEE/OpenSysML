@@ -592,7 +592,7 @@ OpenSysML rejects it with the `variation-specialization` diagnostic shown
 rejects it too. It is a known inconsistency between the specification's
 example and its normative text, recorded in the
 [specification–pilot gap register](../project/spec-pilot-gap-register.md)
-and the [specification compliance](../project/spec-compliance.md) tables.
+and the [specification compliance](https://runtime.opensysml.org/project/spec-compliance/) tables.
 The training files and `VehicleVariabilityModel.sysml` avoid it by declaring
 the variants of `transmission` in place, which is the form to teach.
 

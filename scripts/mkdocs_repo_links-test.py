@@ -48,12 +48,12 @@ class RepoLinksTest(unittest.TestCase):
 
     def test_excluded_page_goes_to_the_repository(self):
         got = self.render("See [the design](../internals/design/smt.md#scope).\n")
-        self.assertEqual(got, f"See [the design]({REPO}/blob/main/docs/internals/design/smt.md#scope).\n")
+        self.assertEqual(got, f"See [the design]({REPO}/blob/develop/docs/internals/design/smt.md#scope).\n")
 
     def test_link_text_wrapped_over_two_lines_is_rewritten(self):
         got = self.render("The design is in [SMT model\nchecking](../internals/design/smt.md).\n")
         self.assertEqual(
-            got, f"The design is in [SMT model\nchecking]({REPO}/blob/main/docs/internals/design/smt.md).\n"
+            got, f"The design is in [SMT model\nchecking]({REPO}/blob/develop/docs/internals/design/smt.md).\n"
         )
 
     def test_published_page_is_left_as_written(self):
@@ -66,7 +66,7 @@ class RepoLinksTest(unittest.TestCase):
 
     def test_prose_on_both_sides_of_a_fence_is_rewritten(self):
         link = "[d](../internals/design/smt.md)"
-        want = f"[d]({REPO}/blob/main/docs/internals/design/smt.md)"
+        want = f"[d]({REPO}/blob/develop/docs/internals/design/smt.md)"
         got = self.render(f"{link}\n```\n{link}\n```\n{link}\n")
         self.assertEqual(got, f"{want}\n```\n{link}\n```\n{want}\n")
 
