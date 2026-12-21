@@ -649,6 +649,7 @@ type Model struct {
 	Relations   []Relations `json:"relations"`
 	Traits      []Traits    `json:"traits"`
 	Connectors  []Connector `json:"connectors"`
+	Metadata    []Metadata  `json:"metadata"`
 	Units       []Unit      `json:"behaviors"`
 }
 
@@ -725,6 +726,32 @@ type Traits struct {
 	Types []ElementRef `json:"types,omitempty"`
 	// Unions is the types it is declared to be the union of.
 	Unions []ElementRef `json:"unions,omitempty"`
+}
+
+// Metadata is the metadata annotating an element, in the order `.metadata` reads it.
+type Metadata struct {
+	Element     ElementRef   `json:"element"`
+	Annotations []Annotation `json:"annotations"`
+}
+
+// Annotation is one metadata annotation: the metadata type an object of it is made of
+// and the values its body binds, the rest keeping what the type declares.
+type Annotation struct {
+	Type ElementRef `json:"type"`
+	// About marks one stated away from the element; Owned one the element owns, which
+	// alone `.metadata` reads.
+	About  bool              `json:"about,omitempty"`
+	Owned  bool              `json:"owned,omitempty"`
+	Values []AnnotationValue `json:"values,omitempty"`
+}
+
+// AnnotationValue is one feature an annotation body binds: the value it is bound to, if
+// any, read in Scope, and the values a nested body binds on the object the feature holds.
+type AnnotationValue struct {
+	Feature string            `json:"feature"`
+	Value   *ExprRef          `json:"value,omitempty"`
+	Scope   ScopeRef          `json:"scope,omitempty"`
+	Nested  []AnnotationValue `json:"nested,omitempty"`
 }
 
 // Connector is the ends an object of a connector usage, a binding or a flow attaches:

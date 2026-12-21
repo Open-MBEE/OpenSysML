@@ -118,7 +118,7 @@ An origin is the record's path, kind word and name, with its element id when it 
 ## The model document
 
 `<model>.ir.json` is a `model` (`$defs/model` of the schema): the tables of an artifact, shared
-by every behavior of the model, and five more.
+by every behavior of the model, and six more.
 
 - **`behaviors`**: the model's actions and state machines, an element's members in declaration
   order before those a branch or a loop of it declares (every one a
@@ -177,6 +177,15 @@ by every behavior of the model, and five more.
   (`selection`). A connector usage that declares no name is registered in no scope, so no
   member lookup finds it: it is an element of the model all the same, named by the
   `connectors` of the traits of each type whose objects own it.
+- **`metadata`**: the metadata annotating an element, one record for each element of any
+  kind, a package among them, that something annotates. Its `annotations` are in the order
+  `.metadata` reads them, by the document stating each and then by position, and each names
+  the metadata `type` an object of it is made of, whether it is stated `about` the element
+  from elsewhere, whether the element owns it (`owned`; `.metadata` reads those alone), and the
+  `values` its body binds: the `feature` of the type, the `value` expression with the
+  `scope` it resolves names in, and under `nested` the values a nested body binds on the
+  object that feature holds. A feature the body leaves unbound keeps what the type's shape
+  states. The reflective metaobject `.metadata` appends is not in the record.
 
 The root of the schema stays one behavior alone, the `artifact`, because that is what a
 graph's id digests: a shape changes when a general of the type changes, and a graph's id
@@ -188,9 +197,10 @@ model (`DirectSupertypes`, `ReferencedFeature`, `DirectRedefinedFeatures`, and `
 through `lower.Content`, and traits from the same predicates the interpreter asks
 (`EffectiveDirection`, `IsVariationFeature`, `VariantsOf`, `FeatureTypes`, `IsParameter` and
 the rest), and connector ends from `ConnectorObjectEnds`, the list the interpreter attaches
-a connector object from. The determinism test asks a reader of each decoded corpus model all
+a connector object from, and metadata from `ElementMetadataOf`. The determinism test asks a reader of each decoded corpus model all
 that every related element specializes and redefines and its member under every name it or a
-direct general has one, its traits and its ends, and holds the answers to the semantic model's.
+direct general has one, its traits and its ends, and of every element its metadata, and holds the answers to the
+semantic model's.
 
 ## What version 1 does not carry
 
@@ -203,8 +213,8 @@ direct general has one, its traits and its ends, and holds the answers to the se
   scope, and a performed action by the name its call spells. A model carries the features,
   types, multiplicities and values of its elements as shapes, and what each specializes,
   references and redefines with its members by name as relations, and what each is declared
-  or classified as as traits, and the ends a connector attaches; an element's metadata, the
-  members and imports of a package and the other questions the
+  or classified as as traits, the ends a connector attaches and the metadata annotating it; the reflective metaobject of
+  an element, the members and imports of a package and the other questions the
   interpreter asks of a declaration are not in it, so the interpreter cannot yet run from a
   decoded model, and names lowering left to the run are carried as written.
 - **Calculations.** A calculation body is not an artifact kind.

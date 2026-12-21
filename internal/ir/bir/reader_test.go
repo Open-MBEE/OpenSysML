@@ -11,6 +11,7 @@ func readerModel() *Model {
 	return &Model{
 		Version:    Version,
 		Elements:   make([]Element, 6),
+		Metadata:   []Metadata{{Element: 2, Annotations: []Annotation{{Type: 4, Owned: true}}}},
 		Connectors: []Connector{{Element: 5, Ends: []End{{Name: "source", Named: true}, {Name: "target", Named: true}}}},
 		Traits:     []Traits{{Element: 2, Abstract: true, Types: []ElementRef{4}}},
 		Relations: []Relations{
@@ -76,6 +77,12 @@ func TestReaderAnswersTheTraitsOfAnElement(t *testing.T) {
 	}
 	if got := r.Connector(5); got == nil || len(got.Ends) != 2 || got.Ends[1].Name != "target" {
 		t.Errorf("5 attaches the ends %+v, want source and target", got)
+	}
+	if got := r.Metadata(2); len(got) != 1 || got[0].Type != 4 || !got[0].Owned {
+		t.Errorf("2 has the metadata %+v, want one owned annotation of 4", got)
+	}
+	if got := r.Metadata(1); got != nil {
+		t.Errorf("1, which nothing annotates, has the metadata %+v", got)
 	}
 	if got := r.Connector(1); got != nil {
 		t.Errorf("1, no connector, attaches the ends %+v", got)

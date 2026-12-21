@@ -272,6 +272,80 @@ func TestClosedModelStatesTheTraitsOfItsElements(t *testing.T) {
 	}
 }
 
+const closedMetadataSrc = `package T {
+	part def Limits { attribute low : ScalarValues::Integer; attribute high : ScalarValues::Integer; }
+	metadata def Rated {
+		attribute level : ScalarValues::Integer = 1;
+		attribute twice : ScalarValues::Integer;
+		part limits : Limits;
+	}
+	metadata def Reviewed;
+	action def Run {
+		@Rated { level = 3; twice = level * 2; limits { low = 0; } }
+		action step;
+	}
+	metadata Reviewed about Run;
+	package Inner {
+		@Reviewed;
+		action def Other;
+	}
+}`
+
+// A decoded model states the metadata annotating each element: the metadata type, whether
+// the element owns it, and the values its body binds, nested ones under their feature.
+func TestClosedModelStatesTheMetadataOfItsElements(t *testing.T) {
+	ctx, scope := documentContextOver(t, closedMetadataSrc)
+	model, err := ctx.ClosedModel(scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form, err := bir.EncodeModel(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := bir.DecodeModel(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := bir.NewReader(decoded)
+	named := map[string]bir.ElementRef{}
+	for i, el := range decoded.Elements {
+		named[el.QualifiedName] = bir.ElementRef(i + 1)
+	}
+	got := reader.Metadata(named["T::Run"])
+	if len(got) != 2 {
+		t.Fatalf("Run has the annotations %+v, want the one it owns and the one about it", got)
+	}
+	rated, reviewed := got[0], got[1]
+	// The document's scope tree and the index's each hold the metadata types, so a type is
+	// told by its name.
+	typeOf := func(a bir.Annotation) string { return decoded.Elements[a.Type-1].QualifiedName }
+	if typeOf(rated) != "T::Rated" || !rated.Owned || rated.About || len(rated.Values) != 3 {
+		t.Fatalf("the annotation Run owns is %+v, want an owned Rated binding three features", rated)
+	}
+	for i, feature := range []string{"level", "twice"} {
+		value := rated.Values[i]
+		if value.Feature != feature || value.Value == nil || value.Scope == 0 || len(value.Nested) != 0 {
+			t.Errorf("Rated binds %+v, want %s to a value read in a scope", value, feature)
+		}
+	}
+	limits := rated.Values[2]
+	if limits.Feature != "limits" || limits.Value != nil || limits.Scope != 0 || len(limits.Nested) != 1 ||
+		limits.Nested[0].Feature != "low" || limits.Nested[0].Value == nil {
+		t.Errorf("Rated binds %+v, want limits nesting a value of low", limits)
+	}
+	if typeOf(reviewed) != "T::Reviewed" || !reviewed.About || reviewed.Owned || len(reviewed.Values) != 0 {
+		t.Errorf("the annotation about Run is %+v, want a Reviewed it does not own", reviewed)
+	}
+	// What an object of the metadata type holds is its shape, like any other type's.
+	if shape := reader.Shape(rated.Type); shape == nil {
+		t.Error("the metadata type Rated has no shape")
+	}
+	if got := reader.Metadata(named["T::Run::step"]); got != nil {
+		t.Errorf("step, which nothing annotates, has the metadata %+v", got)
+	}
+}
+
 const closedConnectorsSrc = `package T {
 	part def Wheel { port hub; }
 	part def Axle { port left; port right; }
