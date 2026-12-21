@@ -199,7 +199,7 @@ public final class WasmTransport implements RpcTransport {
         StatusCode[] statuses = StatusCode.values();
         StatusCode status = number > 0 && number < statuses.length
             ? statuses[number] : StatusCode.UNKNOWN;
-        throw new ServiceException(status, error.get("message").getAsString());
+        throw ConnectTransport.serviceException(status, error.get("message").getAsString());
       }
       return JsonBodies.parse(reply.getAsJsonObject("result").toString(), responseDefault);
     } catch (ServiceException e) {

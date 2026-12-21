@@ -35,9 +35,12 @@ class WasmConnectionTest {
       var model = connection.parse("package Demo { part def Vehicle; }");
       assertEquals("Vehicle", model.symbol("Demo::Vehicle").name());
       assertEquals("Vehicle", connection.load(Path.of("vehicle.sysml")).symbol("Demo::Vehicle").name());
-      var error = assertThrows(ServiceException.class,
+      var error = assertThrows(ModelFileNotFoundException.class,
           () -> connection.load(Path.of("missing-wasm-test.sysml")));
       assertEquals(StatusCode.NOT_FOUND, error.status());
+      var missingModel = assertThrows(ModelNotFoundException.class,
+          () -> connection.model("missing-wasm-test-model").diagnostics());
+      assertEquals(StatusCode.NOT_FOUND, missingModel.status());
     }
     assertThrows(IllegalStateException.class, () -> connection.parse(""));
   }
