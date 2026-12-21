@@ -48,6 +48,10 @@ fn private_services() -> &'static Mutex<HashMap<Option<PathBuf>, Weak<PrivateSer
     PRIVATE_SERVICES.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+fn prune_private_services(registry: &mut HashMap<Option<PathBuf>, Weak<PrivateService>>) {
+    registry.retain(|_, weak| weak.strong_count() > 0);
+}
+
 fn http_agent() -> &'static ureq::Agent {
     HTTP_AGENT.get_or_init(|| {
         ureq::Agent::config_builder()
@@ -177,6 +181,7 @@ impl Connection {
         let mut registry = private_services()
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
+        prune_private_services(&mut registry);
         let existing = registry
             .get(&user_library_path)
             .and_then(Weak::upgrade)
@@ -1817,6 +1822,16 @@ mod tests {
             }
         }
         out
+    }
+
+    #[test]
+    fn expired_private_service_entries_are_pruned() {
+        let mut registry: HashMap<Option<PathBuf>, Weak<PrivateService>> = HashMap::new();
+        registry.insert(Some(PathBuf::from("/tmp/expired-a")), Weak::new());
+        registry.insert(Some(PathBuf::from("/tmp/expired-b")), Weak::new());
+        registry.insert(None, Weak::new());
+        prune_private_services(&mut registry);
+        assert!(registry.is_empty());
     }
 
     #[cfg(unix)]
