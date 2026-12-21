@@ -254,7 +254,7 @@ func (ctx *Context) returnedArguments(scope *symbols.Scope, call *ast.Invocation
 // chainTarget is how a call `x.f(a)` is applied as far as the model states it: by the
 // shape of the calc feature the chain denotes, which the named arguments bind parameters of.
 func (ctx *Context) chainTarget(scope *symbols.Scope, chain *ast.FeatureChainExpr, named []ast.NamedArg) *invocationTarget {
-	target := &invocationTarget{qualName: chainText(chain)}
+	target := &invocationTarget{qualName: lower.ChainText(chain)}
 	if sym, ok := ctx.resolveTarget(scope, chain); ok && sym != nil {
 		if shape, err := ctx.calcShapeOf(sym); err == nil {
 			target.calc, target.shape = sym, shape

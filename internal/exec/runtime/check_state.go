@@ -651,7 +651,7 @@ func (s *stateSpeller) deliveries(b *strings.Builder, perf *actionFrame) {
 			path := make([]string, 0, len(delivery.path)+1)
 			path = append(path, s.node(perf.graph, node.Node()))
 			for _, step := range delivery.path {
-				path = append(path, nodeIdentifier(step))
+				path = append(path, lower.NodeLabel(step))
 			}
 			fmt.Fprintf(b, " nested{%s.%s = %s}", strings.Join(path, "."), delivery.pin, s.value(delivery.value))
 		}
@@ -676,7 +676,7 @@ func (s *stateSpeller) repeats(b *strings.Builder, perf *actionFrame) {
 // nodeKey identifies a node by its name and where it was written.
 func nodeKey(node ast.Node) string {
 	span := node.Span()
-	return fmt.Sprintf("%s@%d-%d", nodeIdentifier(node), span.Offset, span.End())
+	return fmt.Sprintf("%s@%d-%d", lower.NodeLabel(node), span.Offset, span.End())
 }
 
 // flowKey spells an object flow by the position of the node it leaves and its own among that node's.
@@ -689,7 +689,7 @@ func flowKey(flow lower.FlowKey) string {
 func (s *stateSpeller) node(graph *lower.ActionGraph, node ast.Node) string {
 	if graph != nil {
 		if id, ok := graph.NodeIDOf(node); ok {
-			return fmt.Sprintf("%d:%s", id-1, nodeIdentifier(node))
+			return fmt.Sprintf("%d:%s", id-1, lower.NodeLabel(node))
 		}
 	}
 	return nodeKey(node)

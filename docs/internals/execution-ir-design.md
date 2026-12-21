@@ -830,8 +830,8 @@ where a record gives an id and the id is turned back into the declaration (`Decl
 the list does not cover (`Place`, `Footprint`, `Transfer`, `FeatureFlow`, `BehaviorOrder`), so
 a handle leaving the list does not mean a decoded document could serve its reader. What the
 runtime reads is measured over its type-checked production files and may only fall
-(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,501 references to the tree in 122
-production files, 200 reads of a tree node from lowering and 3,952 expressions holding one. `develop` before the
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,452 references to the tree in 121
+production files, 200 reads of a tree node from lowering and 3,876 expressions holding one. `develop` before the
 state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
 Progress is stated in those four figures, with the handle count beside them.
 
@@ -843,7 +843,10 @@ a node by the name its origin records (`NodeName`), which a token, a node refere
 performance read in place of the declaration's own. A fork, a join, a merge and a
 decision are stepped, their held objects carried, a succession's guard evaluated and a
 decision's branch chosen from the node's id alone. An accept is matched against a message, and a
-token told held for a synchronization or not, from the token's node reference. Where a handle is asked only what kind of
+token told held for a synchronization or not, from the token's node reference. A node's and an
+expression's trace label is computed by one function in lowering (`NodeLabel`, `ExprLabel`), which the
+interpreter and the solver's encoding both call; the interpreter still passes it the declaration, so the
+figures fell there because the code moved, not because a declaration stopped being held. Where a handle is asked only what kind of
 thing it is, the record states the kind beside it: `Awaits` on a transition and an accept is the
 kind of event its trigger is, with the names a trace and a diagnostic give it. A transition
 states what its trigger names beside that (`Operation`, `Parameters`, `SubsetsID`), so its

@@ -179,35 +179,7 @@ func (g *ActionGraph) NodeName(id program.NodeID) string {
 
 // TraceLabel names the node behind id as a trace names it: by its name, else by what it does.
 func (g *ActionGraph) TraceLabel(id program.NodeID) string {
-	return traceLabel(g.Provenance.Node(id))
-}
-
-func traceLabel(node ast.Node) string {
-	switch n := node.(type) {
-	case nil:
-		return "nil"
-	case *ast.InitialNode:
-		return labelOr(n.Name(), "initial")
-	case *ast.FinalNode:
-		return "done"
-	case *ast.ForkNode:
-		return labelOr(n.Name, "fork")
-	case *ast.JoinNode:
-		return labelOr(n.Name, "join")
-	case *ast.MergeNode:
-		return labelOr(n.Name, "merge")
-	case *ast.DecisionNode:
-		return labelOr(n.Name, "decision")
-	case *ast.ActionExecutionNode:
-		return labelOr(n.Name, "action")
-	case *ast.Usage:
-		if name, _ := ast.EffectiveName(n); name != "" {
-			return name
-		}
-		return fmt.Sprintf("usage_%s", n.Kind)
-	default:
-		return fmt.Sprintf("%T", n)
-	}
+	return NodeLabel(g.Provenance.Node(id))
 }
 
 func labelOr(name, kind string) string {
@@ -359,7 +331,7 @@ func (s Send) Signal() string {
 	case *ast.InvocationExpr:
 		return ast.QualifiedText(m.Type)
 	}
-	return traceLabel(s.message)
+	return NodeLabel(s.message)
 }
 
 // Written is where the flow was declared and whether it was declared at all.

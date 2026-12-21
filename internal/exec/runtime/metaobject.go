@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
@@ -31,7 +32,7 @@ func (ec *EvalContext) evalMetaCast(x lowered) (Value, error) {
 	}
 	target, ok := ec.resolveClassificationType(n.TypeRef, ec.resolvedHere(x))
 	if !ok {
-		return Value{}, fmt.Errorf("%w: %s", errUnresolvedType, qualifiedNameToString(n.TypeRef))
+		return Value{}, fmt.Errorf("%w: %s", errUnresolvedType, lower.NameText(n.TypeRef))
 	}
 	sym, err := ec.metaCastSubject(x)
 	if err != nil {

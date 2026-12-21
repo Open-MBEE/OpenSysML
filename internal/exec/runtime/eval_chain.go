@@ -238,7 +238,7 @@ func readFrom(err error, base ast.Node) error {
 	}
 	switch base.(type) {
 	case *ast.FeatureReference, *ast.FeatureChainExpr:
-		refused.from = chainText(base)
+		refused.from = lower.ChainText(base)
 	}
 	return err
 }

@@ -403,7 +403,7 @@ func (ec *EvalContext) usageValue(currentSym *symbols.Symbol, decl *ast.Usage, q
 		return settled(ec.declaredValue(currentSym, decl.Value))
 	}
 	if ec.ctx.model.semantics.IsVariationFeature(currentSym) {
-		return Value{}, true, fmt.Errorf("%w: %s", ErrVariationUnselected, qualifiedNameToString(qn))
+		return Value{}, true, fmt.Errorf("%w: %s", ErrVariationUnselected, lower.NameText(qn))
 	}
 	// A part, item or structured value names an object, read as that object.
 	if val, ok, err := ec.occurrenceReference(currentSym); ok {
@@ -427,7 +427,7 @@ func (ec *EvalContext) usageValue(currentSym *symbols.Symbol, decl *ast.Usage, q
 // resolvedWithoutValue reads a name that resolves to sym but no value: undetermined
 // at model level, uninitialized (not unresolved) when an object features it.
 func (ec *EvalContext) resolvedWithoutValue(sym *symbols.Symbol, qn *ast.QualifiedName) (Value, error) {
-	return ec.withoutValue(sym, qualifiedNameToString(qn))
+	return ec.withoutValue(sym, lower.NameText(qn))
 }
 
 // withoutValue reads sym, spelled as written, when it binds no value.
@@ -457,7 +457,7 @@ func (ec *EvalContext) withoutValue(sym *symbols.Symbol, spelled string) (Value,
 // unresolvedQualifiedName reports a multi-part name the resolver rejected: as ambiguous, else
 // against the variants or literals of what the deepest resolved segment reached.
 func (ec *EvalContext) unresolvedQualifiedName(qn *ast.QualifiedName, reading resolve.Reading) error {
-	written := qualifiedNameToString(qn)
+	written := lower.NameText(qn)
 	if qn.Global {
 		written = "$::" + written
 	}
