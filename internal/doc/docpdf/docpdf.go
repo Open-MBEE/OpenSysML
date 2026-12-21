@@ -194,6 +194,12 @@ func Render(document *docir.Document, engine string, opts Options) ([]byte, erro
 		if err != nil {
 			return nil, err
 		}
+		htmlOpts.DiagramImageNotices = make([][]string, len(diagrams))
+		for i, diagram := range diagrams {
+			if images[i] != "" {
+				htmlOpts.DiagramImageNotices[i] = diagram.Notices()
+			}
+		}
 		page, err := docrender.HTML(document, htmlOpts)
 		if err != nil {
 			return nil, err
