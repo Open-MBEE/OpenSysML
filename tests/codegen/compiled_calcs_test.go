@@ -1479,6 +1479,26 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in f : Boolean;
 			return : Boolean = (if f ? 0.1 else 1) + 0.2 == 0.3;
 		}
+		calc def ShiftAfter {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) + 2.0);
+		}
+		calc def ShiftBefore {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(2.0 + (NumericalFunctions::max(x, 0.3) - 0.00000000000000001));
+		}
+		calc def ShiftSubtract {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) - 2.0);
+		}
+		calc def ScaleAfter {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) * 2.0);
+		}
+		calc def ReverseSubtract {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(2.0 - (NumericalFunctions::max(x, 0.3) - 0.00000000000000001));
+		}
 		calc def IntegerWinner {
 			in x : Real;
 			return : Integer = RealFunctions::floor(NumericalFunctions::max(x, 0.3) - 0.00000000000000001);
@@ -1597,6 +1617,11 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"CondQuotEq", []string{"false", "1", "3"}}, false},
 				{compiledCase{"CondDecGtZero", []string{"true"}}, false},
 				{compiledCase{"CondDecGtZero", []string{"false"}}, false},
+				{compiledCase{"ShiftAfter", []string{"1"}}, false},
+				{compiledCase{"ShiftBefore", []string{"1"}}, false},
+				{compiledCase{"ShiftSubtract", []string{"1"}}, false},
+				{compiledCase{"ScaleAfter", []string{"1"}}, true},
+				{compiledCase{"ReverseSubtract", []string{"1"}}, true},
 				{compiledCase{"IntegerWinner", []string{"1"}}, false},
 				{compiledCase{"IntegerWinner", []string{"1.0"}}, false},
 				{compiledCase{"IntegerWinner", []string{"0"}}, false},
