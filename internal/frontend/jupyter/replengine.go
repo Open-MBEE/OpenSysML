@@ -335,14 +335,21 @@ func nameAt(code string, at int) string {
 	return ""
 }
 
-// skipStringOrComment advances past a double-quoted string literal, a `//`
-// line comment, or a `/* ... */` block comment starting at i.
+// skipStringOrComment advances past a double-quoted string literal, a `//* ... */`
+// multiline note, a `//` line comment, or a `/* ... */` block comment starting
+// at i, matching the SysML lexer's boundaries.
 func skipStringOrComment(code string, i int) (int, bool) {
 	switch {
 	case code[i] == '"':
 		j := i + 1
 		for j < len(code) {
+			if code[j] == '\n' {
+				return j, true
+			}
 			if code[j] == '\\' && j+1 < len(code) {
+				if code[j+1] == '\n' {
+					return j + 1, true
+				}
 				_, size := utf8.DecodeRuneInString(code[j+1:])
 				j += 1 + size
 				continue
@@ -352,6 +359,11 @@ func skipStringOrComment(code string, i int) (int, bool) {
 			}
 			_, size := utf8.DecodeRuneInString(code[j:])
 			j += size
+		}
+		return len(code), true
+	case strings.HasPrefix(code[i:], "//*"):
+		if closeIdx := strings.Index(code[i+3:], "*/"); closeIdx >= 0 {
+			return i + 3 + closeIdx + 2, true
 		}
 		return len(code), true
 	case strings.HasPrefix(code[i:], "//"):

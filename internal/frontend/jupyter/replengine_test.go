@@ -655,6 +655,8 @@ func TestInspectFindsQuotedNames(t *testing.T) {
 		{"part x : 'My Pkg'::'SA-506';", 22, "part def 'SA-506'"},
 		{`attribute s = "it's"; part x : 'My Pkg'::Car;`, len(`attribute s = "it's"; part x : 'My Pkg'::Ca`), "part def Car"},
 		{`/* don't */ part x : 'My Pkg'::'SA-506';`, len(`/* don't */ part x : 'My Pkg'::'SA`), "part def 'SA-506'"},
+		{`//* don't */ part x : 'My Pkg'::Car;`, len(`//* don't */ part x : 'My Pkg'::Ca`), "part def Car"},
+		{"attribute s = \"unclosed\npart x : 'My Pkg'::Car;", len("attribute s = \"unclosed\npart x : 'My Pkg'::Ca"), "part def Car"},
 	} {
 		ins := e.Inspect(tc.code, tc.cursor, 0)
 		if !ins.Found {
