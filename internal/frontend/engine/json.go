@@ -21,7 +21,7 @@ import (
 	fsyntax "github.com/Open-MBEE/OpenSysML/internal/frontend/syntax"
 )
 
-// I64 is a proto3 int64/uint64 under protojson: on the wire a decimal string.
+// I64 is a proto3 int64 under protojson: on the wire a decimal string.
 // Input accepts the string or, as protojson does, the bare number.
 type I64 int64
 
@@ -46,6 +46,25 @@ func (v *I64) UnmarshalJSON(data []byte) error {
 		return fmt.Errorf("invalid int64 %s", data)
 	}
 	*v = I64(n)
+	return nil
+}
+
+type U64 uint64
+
+func (v U64) MarshalJSON() ([]byte, error) {
+	return []byte(strconv.Quote(strconv.FormatUint(uint64(v), 10))), nil
+}
+
+func (v *U64) UnmarshalJSON(data []byte) error {
+	var number json.Number
+	if err := json.Unmarshal(data, &number); err != nil {
+		return err
+	}
+	n, err := strconv.ParseUint(number.String(), 10, 64)
+	if err != nil {
+		return err
+	}
+	*v = U64(n)
 	return nil
 }
 
@@ -550,7 +569,10 @@ type JExecuteActionRequest struct {
 	Trace             bool               `json:"trace,omitempty"`
 	Events            []string           `json:"events,omitempty"`
 	// Advance is the simulated time, in seconds, to run for; nil runs to completion.
-	Advance *float64 `json:"advance,omitempty"`
+	Advance   *float64 `json:"advance,omitempty"`
+	Seed      *U64     `json:"seed,omitempty"`
+	Draws     string   `json:"draws,omitempty"`
+	ClockStep *F64     `json:"clockStep,omitempty"`
 }
 
 type JExecuteActionResponse struct {
@@ -571,7 +593,10 @@ type JExecuteStateRequest struct {
 	PerformerSymbolId    string   `json:"performerSymbolId,omitempty"`
 	Trace                bool     `json:"trace,omitempty"`
 	// Advance is the simulated time, in seconds, to run for after the events; nil runs to quiescence.
-	Advance *float64 `json:"advance,omitempty"`
+	Advance   *float64 `json:"advance,omitempty"`
+	Seed      *U64     `json:"seed,omitempty"`
+	Draws     string   `json:"draws,omitempty"`
+	ClockStep *F64     `json:"clockStep,omitempty"`
 }
 
 type JExecuteStateResponse struct {

@@ -174,7 +174,7 @@ func (c *Core) parseSources(req *JParseSourcesRequest) ([]byte, error) {
 	return json.Marshal(&JParseSourcesResponse{
 		ModelHash:   modelHash,
 		Roots:       roots,
-		Diagnostics: modelDiagnostics(model),
+		Diagnostics: modelDiagnostics(model, nil, nil),
 	})
 }
 
@@ -197,7 +197,7 @@ func (c *Core) parseFile(req *JParseFileRequest) ([]byte, error) {
 	return json.Marshal(&JParseFileResponse{
 		ModelHash:   modelHash,
 		Root:        rootSymbol(model, model.documents[0]),
-		Diagnostics: modelDiagnostics(model),
+		Diagnostics: modelDiagnostics(model, nil, nil),
 	})
 }
 
@@ -287,10 +287,10 @@ func (c *Core) parseModel(inputs []sourceInput, mode diag.ConformanceMode) (stri
 		// planned from it, and without it every such body is an error.
 		batch := &passes.Batch{Documents: names, Gathers: passes.NewGathers(), Source: sourceText(documents, c.library)}
 		passes.PrepareBatch(index, batch)
+		opts := passes.Options{Conformance: mode, ModelHygiene: true, UnusedDefinitions: true, RedefinitionsOutsideInheritance: true}
 		for i, document := range documents {
 			document.diagnostics, _, _ = passes.AnalyzeInBatch(inputs[i].name, inputs[i].kind,
-				document.root, document.diagnostics, index, passes.Options{Conformance: mode}, batch)
-			document.diagnostics = passes.WithoutLints(document.diagnostics, nil, nil)
+				document.root, document.diagnostics, index, opts, batch)
 		}
 	}
 
@@ -338,11 +338,33 @@ func (c *Core) add(hash string, model *cachedModel) *cachedModel {
 }
 
 func (c *Core) getDiagnostics(req *JDiagnosticsRequest) ([]byte, error) {
+	disabled, err := lintSelection(req.DisableLint)
+	if err != nil {
+		return nil, err
+	}
+	enabled, err := lintSelection(req.EnableLint)
+	if err != nil {
+		return nil, err
+	}
 	model, ok := c.get(req.ModelHash)
 	if !ok {
 		return nil, jsonrpc.Errorf(jsonrpc.CodeNotFound, msgModelNotFound, req.ModelHash)
 	}
-	return json.Marshal(&JDiagnosticsResponse{Diagnostics: modelDiagnostics(model)})
+	return json.Marshal(&JDiagnosticsResponse{Diagnostics: modelDiagnostics(model, disabled, enabled)})
+}
+
+func lintSelection(codes []string) (map[string]bool, error) {
+	if len(codes) == 0 {
+		return nil, nil
+	}
+	if err := passes.CheckLintCodes(codes); err != nil {
+		return nil, jsonrpc.Errorf(jsonrpc.CodeInvalidArgument, "%s", err)
+	}
+	set := make(map[string]bool, len(codes))
+	for _, code := range codes {
+		set[code] = true
+	}
+	return set, nil
 }
 
 func (c *Core) getSymbol(req *JGetSymbolRequest) ([]byte, error) {
@@ -454,10 +476,10 @@ func (m *cachedModel) positionalDocuments() []symbolfacts.PositionalDocument {
 	return docs
 }
 
-func modelDiagnostics(model *cachedModel) []*JDiagnostic {
+func modelDiagnostics(model *cachedModel, disabled, enabled map[string]bool) []*JDiagnostic {
 	var diagnostics []*JDiagnostic
 	for _, document := range model.documents {
-		for _, d := range document.diagnostics {
+		for _, d := range passes.WithoutLints(document.diagnostics, disabled, enabled) {
 			diagnostics = append(diagnostics, fsyntax.FromDiag(d, document.source))
 		}
 	}

@@ -718,12 +718,39 @@ func (e *Engine) schedulePolicy(spelling string) (runtime.SchedulePolicy, error)
 	return policy, nil
 }
 
-// checkAdvance refuses a run duration the service refuses: NaN, infinite or negative.
-func checkAdvance(advance *float64) error {
+type runOptions struct {
+	seed      *U64
+	draws     runtime.DrawPolicy
+	clockStep float64
+}
+
+func readRunOptions(advance *float64, seed *U64, draws string, clockStep *F64) (runOptions, error) {
+	opts := runOptions{seed: seed}
 	if advance != nil && (math.IsNaN(*advance) || math.IsInf(*advance, 0) || *advance < 0) {
-		return statusErrorf(codeInvalidArgument, "advance takes a finite, non-negative duration to run for, not %s", semantics.FormatReal(*advance))
+		return opts, statusErrorf(codeInvalidArgument, "advance takes a finite, non-negative duration to run for, not %s", semantics.FormatReal(*advance))
 	}
-	return nil
+	if draws != "" {
+		policy, err := runtime.ParseDrawPolicy(draws)
+		if err != nil {
+			return opts, statusError(codeInvalidArgument, err.Error())
+		}
+		opts.draws = policy
+	}
+	if clockStep != nil {
+		opts.clockStep = float64(*clockStep)
+		if err := runtime.CheckClockStep(opts.clockStep); err != nil {
+			return opts, statusError(codeInvalidArgument, err.Error())
+		}
+	}
+	return opts, nil
+}
+
+func (o runOptions) apply(rt *runtime.Context) {
+	if o.seed != nil {
+		rt.SetModelSeed(uint64(*o.seed))
+	}
+	rt.SetDrawPolicy(o.draws)
+	_ = rt.SetClockStep(o.clockStep) // checked by readRunOptions
 }
 
 // evaluate evaluates a SysML expression in the context of a parsed model, as
@@ -948,7 +975,8 @@ func (e *Engine) executeAction(ctx context.Context, req *JExecuteActionRequest) 
 	if err != nil {
 		return nil, err
 	}
-	if err := checkAdvance(req.Advance); err != nil {
+	opts, err := readRunOptions(req.Advance, req.Seed, req.Draws, req.ClockStep)
+	if err != nil {
 		return nil, err
 	}
 
@@ -970,6 +998,7 @@ func (e *Engine) executeAction(ctx context.Context, req *JExecuteActionRequest) 
 	action := syms[0]
 
 	runtimeCtx := e.newRuntime(ctx, cached)
+	opts.apply(runtimeCtx)
 
 	// Converted against the model's index, so a quantity input keeps the base
 	// units it is commensurable with instead of binding an unusable value.
@@ -1070,7 +1099,8 @@ func (e *Engine) executeState(ctx context.Context, req *JExecuteStateRequest) ([
 	if err != nil {
 		return nil, err
 	}
-	if err := checkAdvance(req.Advance); err != nil {
+	opts, err := readRunOptions(req.Advance, req.Seed, req.Draws, req.ClockStep)
+	if err != nil {
 		return nil, err
 	}
 
@@ -1088,6 +1118,7 @@ func (e *Engine) executeState(ctx context.Context, req *JExecuteStateRequest) ([
 	stateMachine := syms[0]
 
 	runtimeCtx := e.newRuntime(ctx, cached)
+	opts.apply(runtimeCtx)
 	if err := runtimeCtx.SetSchedule(schedule); err != nil {
 		return nil, statusError(codeInvalidArgument, err.Error())
 	}
