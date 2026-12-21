@@ -58,6 +58,15 @@ class TransportFailureTest {
   }
 
   @Test
+  void rejectsAProxyForBearerAuthenticationOnAnAutoStartedService() {
+    var client = HttpClient.newBuilder().proxy(ProxySelector.of(
+        new InetSocketAddress("127.0.0.1", 1))).build();
+    var options = ServiceBinary.options().token("test-only").httpClient(client).build();
+    var refused = assertThrows(ServiceException.class, () -> Connection.open(options));
+    assertEquals(StatusCode.INVALID_ARGUMENT, refused.status(), refused.getMessage());
+  }
+
+  @Test
   void rejectsAnInjectedAuthenticatorThatWouldSuppressTheBearerHeader() throws Exception {
     try (Stub stub = Stub.serving(exchange -> {
       drain(exchange);

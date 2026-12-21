@@ -149,6 +149,7 @@ public final class Connection implements AutoCloseable {
     ConnectTransport transport;
     Connection connection;
     try {
+      requireSafeTokenTransport(service.address(), options, token);
       transport = new ConnectTransport(service.address(), options, token);
     } catch (RuntimeException e) {
       ServiceRegistry.release(service);
