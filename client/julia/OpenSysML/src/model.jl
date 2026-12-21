@@ -168,10 +168,18 @@ function Instance(id::Integer, type_symbol_id, feature_values::AbstractDict)
     inst
 end
 
+const _instance_field_properties = (:id, :type_symbol_id, :raw_features, :graph)
+const _instance_feature_properties = (:feature_values, :features)
+const _instance_properties = (_instance_field_properties..., _instance_feature_properties...)
+
+function Base.propertynames(inst::Instance, ::Bool=false)
+    model_features = (Symbol(key) for key in keys(getfield(inst, :feature_values)))
+    (_instance_properties..., (name for name in model_features if !(name in _instance_properties))...)
+end
+
 function Base.getproperty(inst::Instance, name::Symbol)
-    name in (:id, :type_symbol_id, :raw_features, :graph) &&
-        return getfield(inst, name)
-    name in (:feature_values, :features) && return features(inst)
+    name in _instance_field_properties && return getfield(inst, name)
+    name in _instance_feature_properties && return features(inst)
     haskey(getfield(inst, :feature_values), String(name)) ||
         throw(ArgumentError("instance has no attribute or feature $(repr(String(name)))"))
     value = getfield(inst, :feature_values)[String(name)]

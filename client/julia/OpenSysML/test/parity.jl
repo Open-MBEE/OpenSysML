@@ -33,6 +33,14 @@ end
     @test instance.diagnostics == instance["diagnostics"] == 9
     @test reached_by(instance).path == "child"
     @test only(diagnostics(instance)).code == "graph-depth-bound"
+    @test hasproperty(instance, :reached_by) && hasproperty(instance, :diagnostics)
+
+    plain = Instance(3, "", Dict("ordinary" => 1, "id" => 99))
+    @test !hasproperty(plain, :reached_by) && !hasproperty(plain, :diagnostics)
+    @test propertynames(plain, true) == propertynames(plain)
+    @test hasproperty(plain, :ordinary) && plain.ordinary == 1
+    @test hasproperty(plain, :features) && plain.features == features(plain)
+    @test count(==(:id), propertynames(plain)) == 1
 end
 
 @testset "strict user-library diagnostics identify the missing capability" begin
