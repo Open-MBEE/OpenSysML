@@ -639,10 +639,11 @@ func TestTranslateValidatesNumericEqualityOperands(t *testing.T) {
 		operator Operator
 		where    string
 		values   []string
+		hexWhere string
 	}{
-		{Equal, `sysx:multiplicityUpper="many"`, []string{"many"}},
-		{NotEqual, `sysx:multiplicityUpper!="many"`, []string{"many"}},
-		{In, `sysx:multiplicityUpper in [1, "many"]`, []string{"1", "many"}},
+		{Equal, `sysx:multiplicityUpper="many"`, []string{"many"}, `sysx:multiplicityUpper="0x1p+1"`},
+		{NotEqual, `sysx:multiplicityUpper!="many"`, []string{"many"}, `sysx:multiplicityUpper!="0x1p+1"`},
+		{In, `sysx:multiplicityUpper in [1, "many"]`, []string{"1", "many"}, `sysx:multiplicityUpper in [1, "0x1p+1"]`},
 	} {
 		t.Run(string(tc.operator), func(t *testing.T) {
 			parsed := mustParse(t, tc.where)
@@ -654,6 +655,9 @@ func TestTranslateValidatesNumericEqualityOperands(t *testing.T) {
 			valid := Query{Where: Comparison{Property: "multiplicityUpper", Operator: tc.operator, Values: []string{"*"}}}
 			if _, err := Translate(valid, Context{}, "Test"); err != nil {
 				t.Errorf("unbounded upper multiplicity was rejected: %v", err)
+			}
+			if _, err := Translate(mustParse(t, tc.hexWhere), Context{}, "Test"); err != nil {
+				t.Errorf("hexadecimal float was rejected: %v", err)
 			}
 		})
 	}

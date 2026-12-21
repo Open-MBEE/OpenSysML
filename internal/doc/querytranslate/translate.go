@@ -2,11 +2,11 @@ package querytranslate
 
 import (
 	"fmt"
-	"math"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/doc/queryexec"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/queryplan"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
@@ -362,7 +362,7 @@ func (t *translator) validateComparison(c Comparison, prefix string) error {
 		}
 		if kind == kindNumber {
 			for _, value := range c.Values {
-				if !numeric(value) {
+				if _, err := queryexec.ParseComparisonNumber(value); err != nil {
 					return errorf(ErrUnparsableValue, "%s on %q needs a number to compare against, got %q", c.Operator, property, value)
 				}
 			}
@@ -375,8 +375,9 @@ func (t *translator) validateComparison(c Comparison, prefix string) error {
 		if len(c.Values) != 1 {
 			return errorf(ErrMalformed, "%s on %q compares against exactly one value, got %d", c.Operator, property, len(c.Values))
 		}
-		if !numeric(c.Values[0]) {
-			return errorf(ErrUnparsableValue, "%s on %q needs a number to compare against, got %q", c.Operator, property, c.Values[0])
+		value := c.Values[0]
+		if _, err := queryexec.ParseComparisonNumber(value); err != nil || strings.Contains(strings.ToLower(strings.ReplaceAll(value, "_", "")), "0x") {
+			return errorf(ErrUnparsableValue, "%s on %q needs a number to compare against, got %q", c.Operator, property, value)
 		}
 		return nil
 	case InstanceOf:
@@ -405,23 +406,6 @@ func (t *translator) validateTypes(names []string, exact bool) error {
 		return errorf(ErrUnparsableValue, "%s on %q needs a metaclass the library declares, got %q", operator, query.PropertyType, name)
 	}
 	return nil
-}
-
-// numeric reports whether text is a number a comparison can take, as the evaluator
-// reads one: `*` for the unbounded upper bound; no infinity, NaN or hexadecimal.
-func numeric(text string) bool {
-	if text == "*" {
-		return true
-	}
-	text = strings.ReplaceAll(text, "_", "")
-	if _, ok := semantics.ParseInteger(text); ok {
-		return true
-	}
-	if _, err := semantics.ParseRational(text, semantics.DefaultMaxIntegerBits); err == nil {
-		return true
-	}
-	f, err := strconv.ParseFloat(text, 64)
-	return err == nil && !math.IsInf(f, 0) && !math.IsNaN(f) && !strings.Contains(strings.ToLower(text), "0x")
 }
 
 // constraint translates a filter over source into the operations that keep
