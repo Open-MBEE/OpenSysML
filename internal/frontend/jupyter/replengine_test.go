@@ -653,6 +653,8 @@ func TestInspectFindsQuotedNames(t *testing.T) {
 		{"'My Pkg'::Car", len("'My Pkg'::Car"), "part def Car"},
 		{"'My Pkg'::'SA-506'", 12, "part def 'SA-506'"},
 		{"part x : 'My Pkg'::'SA-506';", 22, "part def 'SA-506'"},
+		{`attribute s = "it's"; part x : 'My Pkg'::Car;`, len(`attribute s = "it's"; part x : 'My Pkg'::Ca`), "part def Car"},
+		{`/* don't */ part x : 'My Pkg'::'SA-506';`, len(`/* don't */ part x : 'My Pkg'::'SA`), "part def 'SA-506'"},
 	} {
 		ins := e.Inspect(tc.code, tc.cursor, 0)
 		if !ins.Found {
@@ -665,6 +667,9 @@ func TestInspectFindsQuotedNames(t *testing.T) {
 	}
 	if ins := e.Inspect("part x : Car;", 7, 0); ins.Found {
 		t.Errorf("Inspect on bare ':' found %+v, want not found", ins)
+	}
+	if got := nameAt("'My\nPkg'::Car", 4); got != "'My\nPkg'::Car" {
+		t.Errorf("nameAt multi-line quoted name = %q, want %q", got, "'My\nPkg'::Car")
 	}
 }
 

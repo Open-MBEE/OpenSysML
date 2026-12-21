@@ -312,43 +312,73 @@ func (e *REPLEngine) Inspect(code string, cursor int, detail int) Inspection {
 }
 
 // nameAt is the qualified name the byte offset at sits in or just after:
-// identifier segments and single-quoted unrestricted names joined by `::`.
+// identifier segments and single-quoted unrestricted names joined by `::`,
+// skipping strings and comments so apostrophes inside them do not swallow
+// later references.
 func nameAt(code string, at int) string {
-	lineStart := strings.LastIndexByte(code[:at], '\n') + 1
-	lineEnd := strings.IndexByte(code[at:], '\n')
-	if lineEnd < 0 {
-		lineEnd = len(code)
-	} else {
-		lineEnd += at
-	}
-	line := code[lineStart:lineEnd]
-	pos := at - lineStart
-
-	for i := 0; i < len(line); {
-		start, end, ok := scanQualifiedName(line, i)
+	for i := 0; i < len(code); {
+		if next, skipped := skipStringOrComment(code, i); skipped {
+			i = next
+			continue
+		}
+		start, end, ok := scanQualifiedName(code, i)
 		if !ok {
-			_, size := utf8.DecodeRuneInString(line[i:])
+			_, size := utf8.DecodeRuneInString(code[i:])
 			i += size
 			continue
 		}
-		if pos >= start && pos <= end {
-			return line[start:end]
+		if at >= start && at <= end {
+			return code[start:end]
 		}
 		i = end
 	}
 	return ""
 }
 
-// scanQualifiedName reads a SysML qualified name starting at i in line,
+// skipStringOrComment advances past a double-quoted string literal, a `//`
+// line comment, or a `/* ... */` block comment starting at i.
+func skipStringOrComment(code string, i int) (int, bool) {
+	switch {
+	case code[i] == '"':
+		j := i + 1
+		for j < len(code) {
+			if code[j] == '\\' && j+1 < len(code) {
+				_, size := utf8.DecodeRuneInString(code[j+1:])
+				j += 1 + size
+				continue
+			}
+			if code[j] == '"' {
+				return j + 1, true
+			}
+			_, size := utf8.DecodeRuneInString(code[j:])
+			j += size
+		}
+		return len(code), true
+	case strings.HasPrefix(code[i:], "//"):
+		if nl := strings.IndexByte(code[i:], '\n'); nl >= 0 {
+			return i + nl + 1, true
+		}
+		return len(code), true
+	case strings.HasPrefix(code[i:], "/*"):
+		if closeIdx := strings.Index(code[i+2:], "*/"); closeIdx >= 0 {
+			return i + 2 + closeIdx + 2, true
+		}
+		return len(code), true
+	default:
+		return i, false
+	}
+}
+
+// scanQualifiedName reads a SysML qualified name starting at i in code,
 // returning its byte span [start, end) or ok=false when no name starts at i.
-func scanQualifiedName(line string, i int) (start, end int, ok bool) {
-	segEnd, ok := scanNameSegment(line, i)
+func scanQualifiedName(code string, i int) (start, end int, ok bool) {
+	segEnd, ok := scanNameSegment(code, i)
 	if !ok {
 		return 0, 0, false
 	}
 	start, end = i, segEnd
-	for strings.HasPrefix(line[end:], "::") {
-		nextEnd, ok := scanNameSegment(line, end+2)
+	for strings.HasPrefix(code[end:], "::") {
+		nextEnd, ok := scanNameSegment(code, end+2)
 		if !ok {
 			break
 		}
@@ -359,36 +389,36 @@ func scanQualifiedName(line string, i int) (start, end int, ok bool) {
 
 // scanNameSegment reads one name segment at i: either an unquoted identifier
 // or a single-quoted unrestricted name ('...').
-func scanNameSegment(line string, i int) (int, bool) {
-	if i >= len(line) {
+func scanNameSegment(code string, i int) (int, bool) {
+	if i >= len(code) {
 		return i, false
 	}
-	if line[i] == '\'' {
+	if code[i] == '\'' {
 		j := i + 1
-		for j < len(line) {
-			if line[j] == '\\' && j+1 < len(line) {
-				_, size := utf8.DecodeRuneInString(line[j+1:])
+		for j < len(code) {
+			if code[j] == '\\' && j+1 < len(code) {
+				_, size := utf8.DecodeRuneInString(code[j+1:])
 				j += 1 + size
 				continue
 			}
-			if line[j] == '\'' {
+			if code[j] == '\'' {
 				if j == i+1 {
 					return i, false
 				}
 				return j + 1, true
 			}
-			_, size := utf8.DecodeRuneInString(line[j:])
+			_, size := utf8.DecodeRuneInString(code[j:])
 			j += size
 		}
 		return i, false
 	}
-	r, size := utf8.DecodeRuneInString(line[i:])
+	r, size := utf8.DecodeRuneInString(code[i:])
 	if !(r == '_' || unicode.IsLetter(r)) {
 		return i, false
 	}
 	j := i + size
-	for j < len(line) {
-		r, size := utf8.DecodeRuneInString(line[j:])
+	for j < len(code) {
+		r, size := utf8.DecodeRuneInString(code[j:])
 		if !(r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r)) {
 			break
 		}
