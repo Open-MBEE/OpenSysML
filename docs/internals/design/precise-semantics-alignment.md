@@ -39,7 +39,7 @@ spec-numbering convention here is the document's own (PSSM `8.5.9`, fUML `8.8.1`
 | **Bundled semantic library** | the pilot implementation's library snapshot shipped under `internal/workspace/libs/stdlib` (EPL-2.0, see its `NOTICE`) | `Kernel Semantic Library/Occurrences.kerml`, `StatePerformances.kerml`, `TransitionPerformances.kerml`, `ControlPerformances.kerml`, `Clocks.kerml` — the text the runtime executes against, quoted where it differs in wording from the specification PDF |
 
 The record of which pilot release and which OMG documents the conformance work pins is
-[spec-compliance](../../project/spec-compliance.md); this note does not re-pin them.
+[spec-compliance](https://runtime.opensysml.org/project/spec-compliance/); this note does not re-pin them.
 
 ### The PSSM test suite
 

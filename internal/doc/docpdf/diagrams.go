@@ -21,8 +21,8 @@ type rasterizer interface {
 	// prepare finds the tool and lays out what every drawing shares in dir; a
 	// tool that is not installed is an *Error of kind ErrorToolMissing.
 	prepare(dir string) error
-	// draw writes source's SVG to the file output names within dir.
-	draw(ctx context.Context, dir, source, output string) error
+	// draw writes source's SVG within dir and records any source changes it made.
+	draw(ctx context.Context, dir string, source *string, output string) error
 	// name is the tool's name, for the failure reported when it draws nothing.
 	name() string
 }
@@ -100,7 +100,7 @@ func drawDiagrams(ctx context.Context, dir string, diagrams []docrender.Diagram)
 			continue
 		}
 		output := fmt.Sprintf("diagram-%d.svg", i+1)
-		if err := tool.draw.draw(ctx, dir, diagram.Source, output); err != nil {
+		if err := tool.draw.draw(ctx, dir, &diagrams[i].Source, output); err != nil {
 			return nil, err
 		}
 		if err := checkSVG(filepath.Join(dir, output)); err != nil {

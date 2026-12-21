@@ -8,9 +8,8 @@ async runtime in its normal dependency tree.
 
 The client is published to crates.io with core releases:
 
-```toml
-[dependencies]
-opensysml = "0.9"
+```sh
+cargo add opensysml
 ```
 
 For checkout development, use a path dependency:

@@ -49,18 +49,18 @@ func configFor(source string) mermaidConfig {
 	return config
 }
 
-func (m *mermaidRasterizer) draw(ctx context.Context, dir, source, output string) error {
+func (m *mermaidRasterizer) draw(ctx context.Context, dir string, source *string, output string) error {
 	cwd, err := os.Getwd()
 	if err != nil {
 		return err
 	}
-	source = view.InlineMermaidImages(source, cwd)
+	*source = view.InlineMermaidImages(*source, cwd)
 	base := strings.TrimSuffix(output, ".svg")
 	input, config := base+".mmd", base+".json"
-	if err := os.WriteFile(filepath.Join(dir, input), []byte(source+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, input), []byte(*source+"\n"), 0o600); err != nil {
 		return err
 	}
-	settings, err := json.Marshal(configFor(source))
+	settings, err := json.Marshal(configFor(*source))
 	if err != nil {
 		return err
 	}

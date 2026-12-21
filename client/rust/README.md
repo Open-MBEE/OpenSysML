@@ -43,7 +43,7 @@ The minimum supported Rust version is **Rust 1.85**.
 ## Why blocking
 
 The client is blocking by default and has no asynchronous runtime anywhere in
-its normal dependency tree. All 25 service RPCs are unary, and the usual
+its normal dependency tree. All service RPCs are unary, and the usual
 consumer talks to a local child that answers in milliseconds. Async buys the
 average consumer little here, while putting a private `tokio::Runtime` in a
 library taxes every consumer. That is why this client does not use `tonic`.
@@ -225,8 +225,8 @@ magnitude. An `EnumLiteral` of an enumeration that specializes a scalar type
 
 ## Typed surface
 
-`Connection` wraps every service RPC, and `Model` the ones that read a parsed
-model:
+`Connection` and `Model` wrap the service RPCs except `InstancePaths` and `GetInstance`,
+which use `Connection::call` with the generated wire messages:
 
 | Call | RPC | Answer |
 |---|---|---|

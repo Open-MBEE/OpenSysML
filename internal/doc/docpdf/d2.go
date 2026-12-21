@@ -29,9 +29,9 @@ func (d *d2Rasterizer) prepare(string) error {
 
 // draw runs d2 in dir on the block written to a .d2 file beside the SVG, the
 // layout named so D2_LAYOUT cannot pick one; a missing SVG is the caller's check.
-func (d *d2Rasterizer) draw(ctx context.Context, dir, source, output string) error {
+func (d *d2Rasterizer) draw(ctx context.Context, dir string, source *string, output string) error {
 	input := strings.TrimSuffix(output, ".svg") + ".d2"
-	if err := os.WriteFile(filepath.Join(dir, input), []byte(source+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, input), []byte(*source+"\n"), 0o600); err != nil {
 		return err
 	}
 	if err := runTool(ctx, dir, d.d2, "--layout=dagre", "--pad=16", input, output); err != nil {

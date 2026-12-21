@@ -39,7 +39,7 @@ func (p *plantumlRasterizer) prepare(string) error {
 	return nil
 }
 
-func (p *plantumlRasterizer) draw(ctx context.Context, dir, source, output string) error {
+func (p *plantumlRasterizer) draw(ctx context.Context, dir string, source *string, output string) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	svg := subprocess.NewBoundedBuffer(svgLimit, cancel)
@@ -47,7 +47,7 @@ func (p *plantumlRasterizer) draw(ctx context.Context, dir, source, output strin
 		dir:    dir,
 		path:   p.java,
 		args:   []string{"-Djava.awt.headless=true", "-jar", p.jar, "-tsvg", "-pipe"},
-		stdin:  strings.NewReader(source + "\n"),
+		stdin:  strings.NewReader(*source + "\n"),
 		stdout: svg,
 		detail: plantumlDetail,
 	}

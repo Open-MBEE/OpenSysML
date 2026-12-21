@@ -27,7 +27,7 @@ const (
 
 // writeArtworkFilter writes the filter that marks tables and captions, swaps
 // diagram fences for drawn images and formulas for their typeset HTML.
-func writeArtworkFilter(dir string, images []string, math formulas, captions []string) (string, error) {
+func writeArtworkFilter(dir string, images []string, diagrams []docrender.Diagram, math formulas, captions []string) (string, error) {
 	var b strings.Builder
 	b.WriteString("-- Marks tables and captions, swaps diagram fences and typeset formulas.\n")
 	fmt.Fprintf(&b, "local landscapeColumns = %d\n", docrender.WideTableColumns)
@@ -46,6 +46,15 @@ func writeArtworkFilter(dir string, images []string, math formulas, captions []s
 			b.WriteString(", ")
 		}
 		b.WriteString(luaString(image))
+	}
+	b.WriteString("}\n")
+	b.WriteString("local diagramNotices = {\n")
+	for _, diagram := range diagrams {
+		b.WriteString("  {")
+		for _, notice := range diagram.Notices() {
+			b.WriteString(luaString("Not represented: "+notice) + ", ")
+		}
+		b.WriteString("},\n")
 	}
 	b.WriteString("}\n")
 	b.WriteString("local math = {\n")
@@ -213,7 +222,11 @@ return {
       drawn = drawn + 1
       local image = images[drawn]
       if image ~= nil and image ~= "" then
-        return pandoc.Para({pandoc.Image({}, image)})
+        local blocks = {pandoc.Para({pandoc.Image({}, image)})}
+        for _, notice in ipairs(diagramNotices[drawn] or {}) do
+          blocks[#blocks + 1] = pandoc.Para({pandoc.Emph({pandoc.Str(notice)})})
+        end
+        return blocks
       end
       local notice = notices[form]
       if notice == nil then

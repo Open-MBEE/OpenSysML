@@ -52,7 +52,8 @@ func TestDrawSVGContextStopsGraphvizTree(t *testing.T) {
 func TestPlantUMLRejectsOversizedSVG(t *testing.T) {
 	path := processtest.Script(t, "head -c 33554433 /dev/zero\n")
 	dir := t.TempDir()
-	err := (&plantumlRasterizer{java: path}).draw(context.Background(), dir, "diagram", "out.svg")
+	source := "diagram"
+	err := (&plantumlRasterizer{java: path}).draw(context.Background(), dir, &source, "out.svg")
 	var failure *Error
 	if !errors.As(err, &failure) || !strings.Contains(failure.Detail, "SVG output exceeds") {
 		t.Fatalf("got %v, want output overflow", err)

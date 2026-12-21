@@ -72,16 +72,17 @@ go test -run TestGolden -update ./tests/parser
 
 ### 3. Round-Trip Serialization
 
-**Status:** Explicitly deferred (no faithful SysML printer exists)
-
-Future work: If SysML printer added, verify `parse(print(parse(input))) == parse(input)`
+[The formatter](../../internal/syntax/format/) normalizes source notation. A [REPL round-trip
+test](../../internal/frontend/repl/save_test.go) checks saving with `%save` and reloading notation.
+The [corpus round-trip tests](../../tests/corpus/roundtrip_test.go) check conversion through
+Turtle and API JSON, not byte-for-byte reproduction of the original source.
 
 ### 4. Negative Test Suite
 
 **Purpose:** Verify parser rejects malformed input gracefully
 
 - **Test:** `TestNegative` (tests/parser/)
-- **Coverage:** one subtest per malformed input — count in [the measured counts](../project/spec-compliance.md)
+- **Coverage:** one subtest per malformed input — count in [the measured counts](https://runtime.opensysml.org/project/spec-compliance/)
 - **Acceptance:** Each case produces diagnostics (never panics)
 
 **Examples:**
@@ -101,7 +102,7 @@ New behavioral features (actions, states, calc, constraints, requirements) requi
 **Purpose:** Lock in parse structure before execution changes
 
 - **Location:** `tests/parser/testdata/parse/` (behavioral fixtures)
-- **Coverage:** the behavioral fixtures among the whole set — count in [the measured counts](../project/spec-compliance.md)
+- **Coverage:** the behavioral fixtures among the whole set — count in [the measured counts](https://runtime.opensysml.org/project/spec-compliance/)
 - **Acceptance:** `TestGolden` passes, AST dumps match expectations
 
 **Behavioral fixtures:**
@@ -123,7 +124,7 @@ New behavioral features (actions, states, calc, constraints, requirements) requi
 - **Policy sweep:** `TestExecutionConformanceUnderPolicies` runs the whole suite under `declared` and `seed:1`. A case with no `schedule` pin was recorded under the default and must hold under any policy; one that differs was pinning a scheduling artefact and fails rather than being skipped. Pinning `schedule: "reverse"` declares the result one linearization, kept only until its admissible set is derived or the bug it pins is fixed
 - **Design:** [scheduling policies, choice points and exploration](design/scheduling.md)
 
-**Coverage (all passing, by fixture prefix; counts in [the measured counts](../project/spec-compliance.md)):**
+**Coverage (all passing, by fixture prefix; counts in [the measured counts](https://runtime.opensysml.org/project/spec-compliance/)):**
 - Calc: parameter binding, return values, defaults, inherited parameters, unary ops, qualified names, type coercion, body-local usages, statement bodies, nested and from-constraint invocation
 - Action: token flow, outputs, nested invocation, send/accept, port communication, `perform` reference and shorthand, accept...then, flows, loops and decisions
 - State: simple, do behavior, concurrent do, transition effect, choice/junction/fork-join pseudostates, orthogonal regions and region pseudostates, shallow/deep history, deferred/undeferred events, call and timed triggers, signal discrimination/unmatched, self signal
@@ -159,7 +160,7 @@ go test -run TestExecutionTrace -update-traces ./internal/exec/runtime
 **Purpose:** Verify malformed/pathological behaviors fail gracefully
 
 - **Test:** `TestRuntimeRobustness*` (internal/exec/runtime/robustness_<feature>_test.go)
-- **Coverage:** one subtest per failure mode — count in [the measured counts](../project/spec-compliance.md)
+- **Coverage:** one subtest per failure mode — count in [the measured counts](https://runtime.opensysml.org/project/spec-compliance/)
 - **Acceptance:** Typed errors, never panic, 60s timeout guard
 
 **Failure modes:**

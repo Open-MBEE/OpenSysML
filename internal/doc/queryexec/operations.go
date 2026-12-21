@@ -1941,7 +1941,7 @@ func newTextComparison(operator, expected string) (comparison, error) {
 func newFeatureComparison(operator, expected string) (comparison, error) {
 	switch operator {
 	case "<", "<=", ">", ">=":
-		_, err := parseNumericValue(expected)
+		_, err := ParseComparisonNumber(expected)
 		return comparison{operator: operator, expected: expected}, err
 	default:
 		return newTextComparison(operator, expected)
@@ -2008,7 +2008,7 @@ func compareValue(actual Value, c comparison) (bool, error) {
 			return false, errComparison
 		}
 	case ValueInteger, ValueRational, ValueReal, ValueInfinity:
-		want, err := parseNumericValue(c.expected)
+		want, err := ParseComparisonNumber(c.expected)
 		if err != nil {
 			return false, err
 		}
@@ -2029,7 +2029,8 @@ func compareValue(actual Value, c comparison) (bool, error) {
 	}
 }
 
-func parseNumericValue(text string) (Value, error) {
+// ParseComparisonNumber parses a numeric comparison operand, including * for an unbounded upper multiplicity.
+func ParseComparisonNumber(text string) (Value, error) {
 	if text == "*" {
 		return Value{kind: ValueInfinity}, nil
 	}
