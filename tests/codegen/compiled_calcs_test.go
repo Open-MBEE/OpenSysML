@@ -1630,6 +1630,13 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in x : Integer;
 			return : Integer = RealFunctions::round((x % 100) * 0.5);
 		}
+		calc def FloorXSubTiny { in x : Integer; return : Integer = RealFunctions::floor(x - 0.000000000000000055511151231257827021181583404541015625); }
+		calc def FloorModSubTiny { in x : Integer; return : Integer = RealFunctions::floor((x % 100) - 0.000000000000000055511151231257827021181583404541015625); }
+		calc def FloorRealSubTiny { in x : Real; return : Integer = RealFunctions::floor(x - 0.000000000000000055511151231257827021181583404541015625); }
+		calc def RoundRealAddHalfSubTiny { in x : Real; return : Integer = RealFunctions::round(x + 0.499999999999999944488848768742172978818416595458984375); }
+		calc def CondFloorHalf { in x : Integer; return : Integer = RealFunctions::floor(if x > 0 ? (x % 100) * 0.5 else 0.3); }
+		calc def CondRoundHalf { in x : Integer; return : Integer = RealFunctions::round(if x > 0 ? (x % 100) * 0.5 else 0.3); }
+		calc def CondTextHalf { in x : Integer; return : String = BaseFunctions::ToString(if x > 0 ? (x % 100) * 0.5 else 0.3); }
 	}`)
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1767,6 +1774,17 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"FloorHalfInt", []string{"5"}}, false},
 				{compiledCase{"RoundHalfInt", []string{"5"}}, false},
 				{compiledCase{"RoundHalfInt", []string{"-5"}}, false},
+				{compiledCase{"FloorXSubTiny", []string{"1"}}, false},
+				{compiledCase{"FloorModSubTiny", []string{"1"}}, false},
+				{compiledCase{"FloorRealSubTiny", []string{"1"}}, false},
+				{compiledCase{"FloorRealSubTiny", []string{"1.0"}}, false},
+				{compiledCase{"RoundRealAddHalfSubTiny", []string{"2"}}, false},
+				{compiledCase{"CondFloorHalf", []string{"3"}}, false},
+				{compiledCase{"CondFloorHalf", []string{"0"}}, false},
+				{compiledCase{"CondRoundHalf", []string{"3"}}, false},
+				{compiledCase{"CondRoundHalf", []string{"0"}}, false},
+				{compiledCase{"CondTextHalf", []string{"3"}}, false},
+				{compiledCase{"CondTextHalf", []string{"0"}}, false},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)
@@ -1813,6 +1831,13 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{"RoundMaxAddNearHalf", []string{"2"}},
 				{"RoundNearHalfAddMax", []string{"2"}},
 				{"RoundMaxSubOverHalf", []string{"2"}},
+				{"FloorXSubTiny", []string{"1"}},
+				{"FloorModSubTiny", []string{"1"}},
+				{"FloorRealSubTiny", []string{"1"}},
+				{"RoundRealAddHalfSubTiny", []string{"2"}},
+				{"CondFloorHalf", []string{"3"}},
+				{"CondRoundHalf", []string{"3"}},
+				{"CondTextHalf", []string{"3"}},
 			} {
 				exe, _ := fixtureCalc(t, s, sc.calc, target)
 				steps, ok := stepsTaken(t, s, sc, 1<<20)

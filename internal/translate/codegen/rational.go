@@ -616,6 +616,8 @@ func condLeaves(x Expr) int {
 		return condLeaves(w.In)
 	case Cond:
 		return min(condLeaves(w.Then)+condLeaves(w.Else), maxCondSplitLeaves+1)
+	case NumSplit:
+		return min(condLeaves(w.Int)+condLeaves(w.Real), maxCondSplitLeaves+1)
 	}
 	return 1
 }
@@ -1052,7 +1054,7 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 	default:
 		cond = realWins(v)
 	}
-	out := Cond{C: cond, Then: then, Else: lit, T: TypeReal}
+	out := Cond{C: cond, Then: then, Else: lit, T: TypeReal, Extremum: true}
 	return restep(before, bound(out, lets)), true
 }
 

@@ -1996,12 +1996,14 @@ func isExactLibFn(fqn string) bool {
 	return false
 }
 
-// splitExactLibCall pushes an exact-sensitive call into a Cond operand that
-// carries an exactRational branch so each branch keeps its own exactness.
+// splitExactLibCall pushes an exact-sensitive call into a Cond (or NumSplit for
+// floor/round) operand that carries an exactRational branch so each branch keeps its own exactness.
 func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Arg) (Expr, bool, error) {
 	idx := -1
+	floorOrRound := fqn == "RealFunctions::floor" || fqn == "RealFunctions::round"
 	for i, a := range args {
-		if fc.exactness(a.Value) == exactRational && hasCond(a.Value) &&
+		if fc.exactness(a.Value) == exactRational &&
+			(hasCond(a.Value) || (floorOrRound && hasNumSplit(a.Value))) &&
 			condLeaves(a.Value) <= maxCondSplitLeaves {
 			idx = i
 			break
@@ -2021,30 +2023,30 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 			prefix[i].Value, lets = fc.hoist(prefix[i].Value, lets)
 		}
 	}
-	var split func(Expr) (Expr, error)
-	split = func(x Expr) (Expr, error) {
+	var split func(Expr, bool) (Expr, error)
+	split = func(x Expr, inExtremum bool) (Expr, error) {
 		switch w := x.(type) {
 		case Steps:
-			inner, err := split(w.X)
+			inner, err := split(w.X, inExtremum)
 			if err != nil {
 				return nil, err
 			}
 			w.X = inner
 			return w, nil
 		case Let:
-			inner, err := split(w.In)
+			inner, err := split(w.In, inExtremum)
 			if err != nil {
 				return nil, err
 			}
 			w.In = inner
 			return w, nil
 		case NumSplit:
-			if fqn == "RealFunctions::floor" || fqn == "RealFunctions::round" {
-				i, err := split(w.Int)
+			if floorOrRound {
+				i, err := split(w.Int, inExtremum)
 				if err != nil {
 					return nil, err
 				}
-				r, err := split(w.Real)
+				r, err := split(w.Real, inExtremum)
 				if err != nil {
 					return nil, err
 				}
@@ -2059,11 +2061,12 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 				return fc.roundFromFloor(w.Floor, w.Fraction), nil
 			}
 		case Cond:
-			thenExpr, err := split(w.Then)
+			ext := inExtremum || w.Extremum
+			thenExpr, err := split(w.Then, ext)
 			if err != nil {
 				return nil, err
 			}
-			elseExpr, err := split(w.Else)
+			elseExpr, err := split(w.Else, ext)
 			if err != nil {
 				return nil, err
 			}
@@ -2090,14 +2093,16 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 		if err != nil {
 			return nil, err
 		}
-		if call, ok := bare(res).(LibCall); ok &&
-			(call.Op == LibFloor || call.Op == LibRound || call.Op == LibRealToString) &&
-			fc.exactness(call.Args[0].Value) == exactRational {
-			return nil, fc.unsupported(fmt.Sprintf("%s of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", fqn))
+		if inExtremum {
+			if call, ok := bare(res).(LibCall); ok &&
+				(call.Op == LibFloor || call.Op == LibRound || call.Op == LibRealToString) &&
+				fc.exactness(call.Args[0].Value) == exactRational {
+				return nil, fc.unsupported(fmt.Sprintf("%s of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", fqn))
+			}
 		}
 		return res, nil
 	}
-	out, err := split(args[idx].Value)
+	out, err := split(args[idx].Value, false)
 	if err != nil {
 		return nil, true, err
 	}
@@ -2116,6 +2121,19 @@ func hasCond(x Expr) bool {
 	case Let:
 		return hasCond(w.In)
 	case Cond:
+		return true
+	}
+	return false
+}
+
+// hasNumSplit reports whether x ends in a NumSplit past Steps and Let wrappers.
+func hasNumSplit(x Expr) bool {
+	switch w := x.(type) {
+	case Steps:
+		return hasNumSplit(w.X)
+	case Let:
+		return hasNumSplit(w.In)
+	case NumSplit:
 		return true
 	}
 	return false

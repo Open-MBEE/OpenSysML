@@ -371,6 +371,8 @@ type Unary struct {
 type Cond struct {
 	C, Then, Else Expr
 	T             Type
+	// Extremum marks a Cond created by exactConstExtremum.
+	Extremum bool
 }
 
 // EnumLit is literal I of the enumeration T names, identified by itself.
