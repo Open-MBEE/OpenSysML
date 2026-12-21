@@ -286,7 +286,6 @@ var closedFields = map[string]fieldDisposition{
 	"PinBinding.Scope":                  fieldClosed,
 	"PinBinding.Decl":                   fieldTree,
 	"PinBinding.FromValue":              fieldClosed,
-	"PinBinding.InitializerOnly":        fieldDerived, // false for every binding the form carries
 	"OwnBinding.Ends":                   fieldClosed,
 	"OwnBinding.In":                     fieldClosed,
 	"OwnBinding.Binding":                fieldClosed,

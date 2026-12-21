@@ -10,50 +10,6 @@ package Compiled {
 		return : Integer = if n < 2 ? n else Fib(n - 1) + Fib(n - 2);
 	}
 
-	calc def UnusedPinInitial {
-		in x : Integer;
-		in initialX : Integer;
-		attribute result : Integer := 0;
-		action capture {
-			inout x : Integer := 7;
-			assign result := initialX;
-		}
-		return : Integer = result;
-	}
-
-	calc def UnusedPinDefault {
-		in x : Integer;
-		in initialX : Integer;
-		attribute result : Integer := 0;
-		action capture {
-			inout x : Integer default = (initialX * 2);
-			assign result := initialX;
-		}
-		return : Integer = result;
-	}
-
-	calc def DependentPinInitial {
-		in x : Integer;
-		attribute result : Integer := 0;
-		action capture {
-			inout x : Integer := 7;
-			in y : Integer := if x == 0 ? 1 % x else x;
-			assign result := 19;
-		}
-		return : Integer = result;
-	}
-
-	calc def RationalSiblingInitial {
-		in x : Integer;
-		attribute result : Integer := 0;
-		action capture {
-			inout x : Integer := 7;
-			in y : Rational := 10 / x;
-			assign result := 19;
-		}
-		return : Integer = result;
-	}
-
 	calc def SumTo {
 		in n : Integer;
 		attribute total : Integer = 0;

@@ -634,9 +634,6 @@ func nodeNames(nodes []ast.Node) []string {
 func (c *closer) pinBindings(in closedBody, bindings []PinBinding) []bir.PinBinding {
 	var out []bir.PinBinding
 	for _, b := range bindings {
-		if b.InitializerOnly {
-			continue
-		}
 		rec := bir.PinBinding{
 			Node:            bir.NodeID(b.NodeID),
 			Path:            nodeNames(b.Path),
