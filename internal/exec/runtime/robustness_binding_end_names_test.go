@@ -14,6 +14,7 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("parameter_masks_the_performers_feature", testBindingEndParameterMasksFeature)
 	t.Run("pin_valued_by_itself_reads_what_it_masks", testBindingEndPinReadsWhatItMasks)
 	t.Run("initial_pin_value_reads_what_it_masks", testBindingEndInitialPinReadsWhatItMasks)
+	t.Run("inherited_pin_initializer_keeps_enclosing_feature_identity", testBindingEndInheritedPinInitializer)
 	t.Run("name_resolving_to_nothing_is_refused", testBindingEndUnresolvedName)
 	t.Run("required_pin_given_none_is_refused", testBindingEndRequiredPinGivenNone)
 	t.Run("output_bound_to_an_object_feature_needs_a_performer", testBindingEndOutputNeedsPerformer)
@@ -28,6 +29,53 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("inherited_feature_needs_the_featuring_type", testBindingEndInheritedFeaturing)
 	t.Run("featured_port_needs_a_performer", testBindingEndFeaturedPort)
 	t.Run("featured_pin_initial_values_do_not_write_back", testBindingEndFeaturedPinInitialValue)
+}
+
+func testBindingEndInheritedPinInitializer(t *testing.T) {
+	for _, op := range []string{":=", "default :=", "default =", "default"} {
+		t.Run(op, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				action def Base {
+					attribute n : Integer default 7;
+					first start;
+					then action fill {
+						inout n : Integer ` + op + ` n;
+						out seen : Integer;
+						assign seen := n;
+					}
+					then done;
+				}
+				action def Shadowed :> Base { attribute n : Integer default 9; }
+				action def Redefined :> Base { attribute redefines n : Integer default 11; }
+				part def Tank;
+				part tank : Tank;
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			tank, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::tank"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct{ action, want string }{
+				{"Shadowed", "[7]"},
+				{"Redefined", "[11]"},
+			} {
+				action := oneSymbol(t, idx, "Demo::"+tc.action)
+				check := func(results map[string]Value, err error) {
+					t.Helper()
+					if err != nil {
+						t.Fatal(err)
+					}
+					if got := FormatValue(results["fill.seen"]); got != tc.want {
+						t.Errorf("%s fill.seen = %s, want %s", tc.action, got, tc.want)
+					}
+				}
+				check(ctx.ExecuteAction(action))
+				check(ctx.ExecuteActionPerformedBy(action, tank, nil))
+			}
+		})
+	}
 }
 
 func testBindingEndFeaturedPinInitialValue(t *testing.T) {
