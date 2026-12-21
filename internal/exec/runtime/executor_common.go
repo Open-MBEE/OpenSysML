@@ -96,6 +96,14 @@ func (t Token) Within() []NodeRef {
 	return t.frame.within()
 }
 
+// label names the node the token stands at as a trace does.
+func (t Token) label() string {
+	if at := t.Location; at.Graph != nil && at.ID != 0 {
+		return at.Graph.TraceLabel(at.ID)
+	}
+	return lower.NodeLabel(t.Node())
+}
+
 // Node is the declaration the token stands at: its node, or the action itself for
 // the token of a state-space run, which stands at no node of the flow.
 func (t Token) Node() ast.Node {

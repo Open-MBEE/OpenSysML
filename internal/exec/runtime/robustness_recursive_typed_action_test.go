@@ -96,6 +96,20 @@ func TestRuntimeRobustnessRecursiveTypedAction(t *testing.T) {
 		}
 	})
 
+	t.Run("deferred_body_whose_successions_cycle_names_its_node_when_unfolded", func(t *testing.T) {
+		_, err := executeRecursiveTypedAction(t, `package test {
+			action def A {
+				action x;
+				action r : A { action q; first x then q; first q then r; first r then x; }
+			}
+		}`, "A", 200)
+		want := "execute action: invalid action flow: no initial node found in action node r: " +
+			"the successions form a cycle among the steps, leaving none to start at"
+		if !errors.Is(err, errInvalidActionFlow) || err.Error() != want {
+			t.Fatalf("ExecuteAction error = %v, want %q", err, want)
+		}
+	})
+
 	t.Run("bounded_inherited_recursion_runs_to_depth", func(t *testing.T) {
 		outputs, err := executeRecursiveTypedAction(t, `package test {
 			private import ScalarValues::*;

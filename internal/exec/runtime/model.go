@@ -541,7 +541,7 @@ func (m *Model) flowNodeStatementOrder(at flowNode, host *lower.ActionGraph, stm
 	if order, known := m.orders[key]; known {
 		return order
 	}
-	order := lower.FlowNodeStatementOrder(at.graph, at.node, host, stmts)
+	order := lower.FlowNodeStatementOrder(at.graph, at.id, host, stmts)
 	if m.orders == nil {
 		m.orders = map[orderKey]*lower.StatementOrder{}
 	}

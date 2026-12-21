@@ -104,8 +104,7 @@ func locateNode(flow *lower.ActionGraph, node ast.Node) (NodeRef, bool) {
 		return NodeRef{Graph: flow, ID: id}, true
 	}
 	for _, id := range flow.NodeIDs() {
-		owner := flow.DeclOf(id)
-		if _, isUsage := owner.(*ast.Usage); isUsage {
+		if flow.FormOf(id) == lower.FormUsage {
 			continue
 		}
 		if under, ok := flow.BlockNodeOf(id, node); ok {
@@ -121,9 +120,8 @@ func blockNodeRefs(stmts []lower.Statement) []NodeRef {
 	var refs []NodeRef
 	for _, flow := range lower.BlockFlows(stmts) {
 		for _, id := range flow.NodeIDs() {
-			node := flow.DeclOf(id)
-			if _, isUsage := node.(*ast.Usage); isUsage && !flow.StatementRun(id) {
-				refs = append(refs, refOf(flow, node))
+			if flow.FormOf(id) == lower.FormUsage && !flow.StatementRun(id) {
+				refs = append(refs, NodeRef{Graph: flow, ID: id})
 				continue
 			}
 			refs = append(refs, blockNodeRefs(flow.BodyOf(id))...)
@@ -154,8 +152,7 @@ func flowNodeRefs(graph *lower.ActionGraph) []NodeRef {
 		refs[i] = NodeRef{Graph: graph, ID: id}
 	}
 	for _, id := range ids {
-		node := graph.DeclOf(id)
-		if _, isUsage := node.(*ast.Usage); isUsage {
+		if graph.FormOf(id) == lower.FormUsage {
 			continue
 		}
 		refs = append(refs, blockNodeRefs(graph.BodyOf(id))...)
@@ -167,7 +164,7 @@ func flowNodeRefs(graph *lower.ActionGraph) []NodeRef {
 func usageRefsNamed(refs []NodeRef, name string) []NodeRef {
 	var named []NodeRef
 	for _, ref := range refs {
-		if _, isUsage := ref.Node().(*ast.Usage); isUsage && slices.Contains(actionNodeNames(ref.Node()), name) {
+		if ref.Graph.FormOf(ref.ID) == lower.FormUsage && slices.Contains(ref.Graph.NamesOf(ref.ID), name) {
 			named = append(named, ref)
 		}
 	}

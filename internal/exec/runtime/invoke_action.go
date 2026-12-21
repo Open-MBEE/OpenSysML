@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -108,7 +109,12 @@ func mergedTypedSubflowInvocation(graph *lower.ActionGraph, usage *ast.Usage) (a
 	if graph == nil {
 		return actionInvocation{}, false
 	}
-	typed, ok := graph.MergedTypeOf(nodeID(graph, usage))
+	return mergedTypedInvocationAt(graph, nodeID(graph, usage))
+}
+
+// mergedTypedInvocationAt is the action the node behind id merges the typed body of, if it does.
+func mergedTypedInvocationAt(graph *lower.ActionGraph, id program.NodeID) (actionInvocation, bool) {
+	typed, ok := graph.MergedTypeOf(id)
 	if !ok || typed.Target == nil {
 		return actionInvocation{}, false
 	}
@@ -117,28 +123,27 @@ func mergedTypedSubflowInvocation(graph *lower.ActionGraph, usage *ast.Usage) (a
 
 // nodeInvocation is the action a node's performance invokes: the one it names, or
 // the step it performs as itself (performedStep) in place of its merged body.
-func nodeInvocation(graph *lower.ActionGraph, perf *actionFrame, usage *ast.Usage) (actionInvocation, bool) {
-	if inv, ok := nestedInvocationInGraph(graph, usage); ok {
+func nodeInvocation(perf *actionFrame) (actionInvocation, bool) {
+	if inv, ok := nestedInvocationInGraph(perf.at.Graph, perf.decl().(*ast.Usage)); ok {
 		return inv, true
 	}
 	if perf.step == nil {
 		return actionInvocation{}, false
 	}
-	return mergedTypedSubflowInvocation(graph, usage)
+	return mergedTypedInvocationAt(perf.at.Graph, perf.at.ID)
 }
 
 // performedStep is the usage a merged typed node performs as the action it is, as
 // it would standalone: one a tool or state-space dynamics performs rather than the
 // flow its merged body states. nil for a node whose typed body runs inline.
-func (e *performances) performedStep(graph *lower.ActionGraph, node ast.Node) (*symbols.Symbol, error) {
-	usage, ok := node.(*ast.Usage)
-	if !ok {
+func (e *performances) performedStep(at NodeRef) (*symbols.Symbol, error) {
+	if at.Graph.FormOf(at.ID) != lower.FormUsage {
 		return nil, nil
 	}
-	if _, merged := mergedTypedSubflowInvocation(graph, usage); !merged {
+	if _, merged := mergedTypedInvocationAt(at.Graph, at.ID); !merged {
 		return nil, nil
 	}
-	step, _ := stepSymbol(graph, node)
+	step, _ := stepSymbol(at.Graph, at.Node())
 	if step == nil {
 		return nil, nil
 	}
