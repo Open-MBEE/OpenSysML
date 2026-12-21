@@ -285,6 +285,7 @@ USER_LIBRARY_START_TIMEOUT = 60.0
 #: Seconds a private child is given to exit on its own before it is killed,
 #: whether asked to stop or on its way out after closing stdout at startup.
 STOP_TIMEOUT = 5.0
+_PRIVATE_SERVICE_CREATION_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 _WINDOWS = os.name == "nt"
 # What Popen.kill leaves behind: TerminateProcess ends a Windows child with
 # exit code 1; everywhere else the child dies of SIGKILL.
@@ -679,7 +680,7 @@ class _PrivateService:
             start_new_session=True,
             env=environment,
             # Its pipes need no console; a client without one (pythonw, a GUI) would open a window.
-            creationflags=subprocess.CREATE_NO_WINDOW if _WINDOWS else 0,
+            creationflags=_PRIVATE_SERVICE_CREATION_FLAGS,
         )
         service = cls(process, binary_path, key, token)
         try:
