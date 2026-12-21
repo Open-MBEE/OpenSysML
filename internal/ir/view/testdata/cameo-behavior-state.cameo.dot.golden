@@ -4,7 +4,7 @@
 // canvas: w=1000 h=400
 // layout: neato -n2
 digraph "NotationViews::alignmentView" {
-  graph [fontname="Arial", fontcolor="#424242", compound=true, layout=neato, inputscale=72, dpi=72];
+  graph [fontname="Arial", fontcolor="#424242", layout=neato, inputscale=72, dpi=72];
   node [shape=box, style=filled, fillcolor="#FFCC99:#FFFAD4", gradientangle=0, color="#99795C", fontname="Arial", fontsize=11, fontcolor="#424242", penwidth=1];
   edge [color="#424242", fontname="Arial", fontsize=9, fontcolor="#424242", penwidth=1, arrowhead=open];
   "canvas:0" [shape=point, style=invis, width=0, height=0, label="", pos="0,400!", pin=true];
@@ -110,9 +110,11 @@ digraph "NotationViews::alignmentView" {
   "n1" -> "n24" [label="Recall", arrowhead=vee, pos="e,930,320 160,290 160,290 200,290 200,290 200,290 200,395 200,395 200,395 930,395 930,395 930,395 930,330 930,330", lp="382.5,385.5"];
   "n3" -> "n18" [label="Done [timer > 0]", arrowhead=vee, pos="e,360,80 360,190 360,190 360,90 360,90", lp="407,162.5"];
   "n3" -> "n1" [label="Abort / retry", arrowhead=vee, pos="e,90,230 260,220 260,220 90,220 90,220 90,220 90,225 90,225", lp="175,210.5"];
-  "n3" -> "n7" [label="Phase", arrowhead=vee, pos="e,520,270 460,270 460,270 510,270 510,270", lp="490,279.5", lhead="cluster_n7"];
+  "edge-border:0" [shape=point, style=invis, width=0, height=0, label="", pos="520,270!", pin=true];
+  "n3" -> "edge-border:0" [label="Phase", arrowhead=vee, pos="e,520,270 460,270 460,270 510,270 510,270", lp="490,279.5"];
   "n3" -> "n23" [label="Resume", arrowhead=vee, pos="e,870,320 460,290 460,290 490,290 490,290 490,290 490,390 490,390 490,390 870,390 870,390 870,390 870,330 870,330", lp="680,380.5"];
-  "n7" -> "n3" [label="Abort", arrowhead=vee, pos="e,460,220 520,220 520,220 470,220 470,220", lp="490,210.5", ltail="cluster_n7"];
+  "edge-border:1" [shape=point, style=invis, width=0, height=0, label="", pos="520,220!", pin=true];
+  "edge-border:1" -> "n3" [label="Abort", arrowhead=vee, pos="e,460,220 520,220 520,220 470,220 470,220", lp="490,210.5"];
   "n9" -> "n19" [label="Done", arrowhead=vee, pos="e,600,180 600,220 600,220 600,190 600,190", lp="615,200"];
   "n16" -> "n22" [arrowhead=vee, pos="e,930,90 890,90 890,90 920,90 920,90"];
   "n17" -> "n22" [arrowhead=vee, pos="e,930,50 890,50 890,50 920,50 920,50"];

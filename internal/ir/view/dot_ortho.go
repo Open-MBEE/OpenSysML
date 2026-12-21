@@ -11,6 +11,50 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/route"
 )
 
+func (w *dotWriter) clearBorderPoint(box nodeBox, point Point) (Point, bool) {
+	obstacles := w.drawnBoxes()
+	for held := range w.held {
+		obstacles = append(obstacles, nodeBox{low: held, high: held})
+	}
+	if clearOf(obstacles, point) {
+		return point, true
+	}
+	best, found := point, false
+	try := func(start, end Point) {
+		p, ok := start, clearOf(obstacles, start)
+		if !ok {
+			p, ok = clearAlong(obstacles, start, end)
+		}
+		if ok && (!found || nearer(p, best, point)) {
+			best, found = p, true
+		}
+	}
+	if point.X == box.low.X || point.X == box.high.X {
+		try(point, Point{X: point.X, Y: box.low.Y})
+		try(point, Point{X: point.X, Y: box.high.Y})
+	}
+	if point.Y == box.low.Y || point.Y == box.high.Y {
+		try(point, Point{X: box.low.X, Y: point.Y})
+		try(point, Point{X: box.high.X, Y: point.Y})
+	}
+	if found {
+		return best, true
+	}
+	for _, x := range [2]float64{box.low.X, box.high.X} {
+		if start := (Point{X: x, Y: point.Y}); start != point {
+			try(start, Point{X: x, Y: box.low.Y})
+			try(start, Point{X: x, Y: box.high.Y})
+		}
+	}
+	for _, y := range [2]float64{box.low.Y, box.high.Y} {
+		if start := (Point{X: point.X, Y: y}); start != point {
+			try(start, Point{X: box.low.X, Y: y})
+			try(start, Point{X: box.high.X, Y: y})
+		}
+	}
+	return best, found
+}
+
 // arranged is r laid out and routed for the orthogonal DOT form, with the
 // notices to write: every node is given the box the layout settled it in and
 // every edge the route libavoid found, so the writer's positioned path writes
@@ -205,7 +249,7 @@ func (w *dotWriter) holdingPoints(box nodeBox) []Point {
 		return corners[:]
 	}
 	obstacles := w.drawnBoxes()
-	for _, point := range w.held {
+	for point := range w.held {
 		obstacles = append(obstacles, nodeBox{low: point, high: point})
 	}
 	var points []Point
