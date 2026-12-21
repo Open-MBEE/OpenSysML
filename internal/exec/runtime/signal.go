@@ -1469,8 +1469,8 @@ func (ctx *Context) featureSymbol(scope *symbols.Scope, path string) (*symbols.S
 // definition want resolves to, so a subtype message satisfies a supertype
 // accept and same-named definitions of different packages stay apart. Where
 // either side resolves to no symbol, the written names are compared instead.
-func (ctx *Context) messageMatches(m Message, want *ast.QualifiedName, scope *symbols.Scope) bool {
-	if want == nil || len(want.Parts) == 0 {
+func (ctx *Context) messageMatches(m Message, want lower.TypeName, scope *symbols.Scope) bool {
+	if !want.Named() {
 		return true
 	}
 	if ctx.model.semantics != nil {
@@ -1480,7 +1480,7 @@ func (ctx *Context) messageMatches(m Message, want *ast.QualifiedName, scope *sy
 			}
 		}
 	}
-	return m.SignalType == want.Parts[len(want.Parts)-1].Text
+	return m.SignalType == want.Last()
 }
 
 // messageSignal is the definition a message's type is known as to an accept
@@ -1497,10 +1497,19 @@ func (ctx *Context) messageSignal(m Message, scope *symbols.Scope) *symbols.Symb
 	return nil
 }
 
-// triggerTypeKey is a type reference as written in one scope; the model fixes what it denotes.
+// triggerTypeKey is a type name as one record writes it in one scope, the name told
+// by its first segment's place (lower.TypeName); the model fixes what it denotes.
 type triggerTypeKey struct {
 	scope *symbols.Scope
-	ref   *ast.QualifiedName
+	name  *lower.NamePart
+}
+
+// triggerTypeRef is the reference a record's type name resolves as and, once
+// resolved outside a binding, the definition it denotes.
+type triggerTypeRef struct {
+	ref      *ast.QualifiedName
+	sym      *symbols.Symbol
+	resolved bool
 }
 
 // signalMatchKey is a message's signal against the definition an accept names.
@@ -1508,19 +1517,26 @@ type signalMatchKey struct {
 	signal, want *symbols.Symbol
 }
 
-// triggerType is resolveTypeRef memoized on the model; a binding under way resolves
-// afresh so that what it read is noted for it.
-func (ctx *Context) triggerType(scope *symbols.Scope, want *ast.QualifiedName) *symbols.Symbol {
+// triggerType is resolveTypeRef of the name memoized on the model; a binding under way
+// resolves afresh so that what it read is noted for it. The name resolves as one
+// reference per record, the resolver remembering a reference by the node it is.
+func (ctx *Context) triggerType(scope *symbols.Scope, want lower.TypeName) *symbols.Symbol {
+	if !want.Named() {
+		return nil
+	}
+	key := triggerTypeKey{scope: scope, name: &want.Parts[0]}
+	entry := ctx.model.triggerTypes[key]
+	if entry == nil {
+		entry = &triggerTypeRef{ref: want.Reference()}
+		ctx.model.triggerTypes[key] = entry
+	}
 	if ctx.recordingReads() {
-		return ctx.resolveTypeRef(scope, want)
+		return ctx.resolveTypeRef(scope, entry.ref)
 	}
-	key := triggerTypeKey{scope: scope, ref: want}
-	if sym, ok := ctx.model.triggerTypes[key]; ok {
-		return sym
+	if !entry.resolved {
+		entry.sym, entry.resolved = ctx.resolveTypeRef(scope, entry.ref), true
 	}
-	sym := ctx.resolveTypeRef(scope, want)
-	ctx.model.triggerTypes[key] = sym
-	return sym
+	return entry.sym
 }
 
 // signalConforms is conforms memoized on the model, as triggerType is.
@@ -1663,10 +1679,10 @@ func (ctx *Context) acceptedValue(msg *Message) (Value, error) {
 // took by conformance stays that subtype — or, failing that, by the one want
 // denotes, before its value is built; one naming no signal definition even
 // there is bound as it is.
-func (ctx *Context) acceptedValueAs(msg *Message, want *ast.QualifiedName, scope *symbols.Scope) (Value, error) {
+func (ctx *Context) acceptedValueAs(msg *Message, want lower.TypeName, scope *symbols.Scope) (Value, error) {
 	if msg.TypedByAccept && msg.Signal == nil && msg.Value == nil {
 		sym := ctx.messageSignal(*msg, scope)
-		if sym == nil && want != nil {
+		if sym == nil && want.Written() {
 			if w := ctx.triggerType(scope, want); IsSignalDefinition(w) {
 				sym = w
 			}

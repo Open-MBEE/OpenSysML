@@ -405,7 +405,7 @@ func (c *closer) connections(list []Connection) []bir.Connection {
 			rec.Ends = append(rec.Ends, bir.ConnectionEnd{
 				Path:   end.Path,
 				Target: c.tree(end.target, conn.Scope),
-				Index:  c.tree(end.Index, conn.Scope),
+				Index:  c.tree(end.index, conn.Scope),
 			})
 		}
 		out = append(out, rec)
@@ -618,15 +618,18 @@ func (c *closer) effect(in closedBody, s Effect) bir.Statement {
 }
 
 // trigger is what an accept or a transition waits for, by the event its declaration states.
-func (c *closer) trigger(in closedBody, event ast.Node, id program.ExprID, signal *ast.QualifiedName, subsets ast.Node, scope *symbols.Scope) *bir.Trigger {
+func (c *closer) trigger(in closedBody, event ast.Node, id program.ExprID, signal TypeName, subsets ast.Node, scope *symbols.Scope) *bir.Trigger {
 	switch t := event.(type) {
 	case nil:
-		if signal == nil && subsets == nil {
+		if !signal.Written() && subsets == nil {
 			return nil
 		}
-		return &bir.Trigger{Kind: bir.TriggerAccept, Signal: ast.QualifiedNameText(signal), Subsets: c.tree(subsets, scope)}
+		return &bir.Trigger{Kind: bir.TriggerAccept, Signal: signal.Notation(), Subsets: c.tree(subsets, scope)}
 	case *ast.AcceptEvent:
-		rec := &bir.Trigger{Kind: bir.TriggerAccept, Signal: ast.QualifiedNameText(t.SignalType), Subsets: c.tree(t.Subsets, scope)}
+		if !signal.Written() {
+			signal = typeNameOf(t.SignalType)
+		}
+		rec := &bir.Trigger{Kind: bir.TriggerAccept, Signal: signal.Notation(), Subsets: c.tree(t.Subsets, scope)}
 		if t.Payload != nil {
 			rec.Payload, _ = ast.EffectiveName(t.Payload)
 		}
@@ -678,11 +681,11 @@ func (c *closer) pinBindings(in closedBody, bindings []PinBinding) []bir.PinBind
 		}
 		rec := bir.PinBinding{
 			Node:            bir.NodeID(b.NodeID),
-			Path:            nodeNames(b.Path),
+			Path:            nodeNames(b.path),
 			Pin:             b.Pin,
 			Other:           c.expr(in, b.OtherID, b.other, b.Scope),
 			OtherNode:       bir.NodeID(b.OtherNodeID),
-			OtherPath:       nodeNames(b.OtherPath),
+			OtherPath:       nodeNames(b.otherPath),
 			OtherPin:        b.OtherPin,
 			OtherChain:      c.assignTarget(in, b.OtherChain, b.Scope),
 			OtherFeature:    b.OtherFeature,
@@ -901,15 +904,15 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 
 // acceptTrigger is an accept's trigger with the type and the event feature the record keeps beside it.
 func (c *closer) acceptTrigger(in closedBody, a *Accept) *bir.Trigger {
-	t := c.trigger(in, a.Trigger, a.TriggerExprID, a.SignalType, a.SubsetsEvent, a.Scope)
+	t := c.trigger(in, a.Trigger, a.TriggerExprID, a.SignalType, a.subsets, a.Scope)
 	if t == nil || t.Kind != bir.TriggerAccept {
 		return t
 	}
 	if t.Signal == "" {
-		t.Signal = ast.QualifiedNameText(a.SignalType)
+		t.Signal = a.SignalType.Notation()
 	}
 	if t.Subsets == nil {
-		t.Subsets = c.tree(a.SubsetsEvent, a.Scope)
+		t.Subsets = c.tree(a.subsets, a.Scope)
 	}
 	return t
 }
@@ -1143,7 +1146,7 @@ func (m *machineCloser) transition(id int, t *Transition) bir.Transition {
 		Source:    closedVertex(t.SourceRef),
 		Target:    closedVertex(t.TargetRef),
 		Owner:     bir.StateID(t.OwnerID),
-		Trigger:   m.trigger(m.in, t.trigger, t.TriggerExprID, nil, nil, t.Scope),
+		Trigger:   m.trigger(m.in, t.trigger, t.TriggerExprID, t.SignalType, nil, t.Scope),
 		Accepted:  t.Accepted,
 		Guard:     m.expr(m.in, t.GuardID, t.guard, t.Scope),
 		Effect:    m.behaviors(t.Effect),
@@ -1179,14 +1182,14 @@ func (m *machineCloser) behavior(b StateBehavior) bir.Behavior {
 		Scope:        m.scope(b.Scope),
 		Owner:        bir.StateID(b.OwnerID),
 		Features:     m.features(m.in, m.g.BehaviorFeatures(b)),
-		Stepped:      b.Block != nil,
+		Stepped:      b.block != nil,
 		Ordered:      b.Ordered,
 	}
 	for i, node := range b.nodes {
-		if mult := b.Multiplicities[node]; mult != nil {
+		if mult := b.multiplicities[node]; mult != nil {
 			rec.NodeCounts = append(rec.NodeCounts, bir.NodeCount{Node: tableIndex(i + 1), Multiplicity: *m.multiplicity(mult, b.Scope)})
 		}
 	}
-	rec.Block = m.declared[b.Block]
+	rec.Block = m.declared[b.block]
 	return rec
 }

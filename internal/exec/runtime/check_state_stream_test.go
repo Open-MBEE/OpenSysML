@@ -24,7 +24,7 @@ func TestCanonicalStateTellsUnreceivedStreamsApart(t *testing.T) {
 		return &actionFrame{graph: graph, unreceived: map[NodeRef][]unreceivedStream{refOf(graph, target): streams}}
 	}
 	mark := func(source ast.Node, pin string, at int) unreceivedStream {
-		return unreceivedStream{flow: lower.ObjectFlow{SourcePin: pin, Target: target, TargetPin: pin}, source: source, pin: pin, at: at}
+		return unreceivedStream{flow: lower.ObjectFlow{SourcePin: pin, TargetID: refOf(graph, target).ID, TargetPin: pin}, source: source, pin: pin, at: at}
 	}
 	frames := []*actionFrame{
 		frameWith(mark(srcA, "v", 0)),

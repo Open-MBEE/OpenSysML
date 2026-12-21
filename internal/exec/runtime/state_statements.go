@@ -34,7 +34,7 @@ type stateStmtHost struct {
 // executeBehaviors runs behaviors in order, each to its end at the instant. One a
 // `terminate` ends takes the rest of its block with it; the others run as written.
 func (e *StateExecutor) executeBehaviors(behaviors []lower.StateBehavior) error {
-	var ended []ast.Node
+	var ended []program.BehaviorID
 	for _, behavior := range behaviors {
 		if e.endedBefore(ended, behavior) {
 			continue
@@ -44,7 +44,7 @@ func (e *StateExecutor) executeBehaviors(behaviors []lower.StateBehavior) error 
 			return err
 		}
 		if terminated {
-			ended = append(ended, behavior.Block)
+			ended = append(ended, behavior.StepOf)
 		}
 	}
 	return nil
@@ -83,7 +83,7 @@ func (e *StateExecutor) executeEntryBehaviors(state program.StateID, behaviors [
 			delete(e.performing, state)
 		}
 	}()
-	var ended []ast.Node
+	var ended []program.BehaviorID
 	for i, behavior := range behaviors {
 		if e.endedBefore(ended, behavior) {
 			continue
@@ -96,7 +96,7 @@ func (e *StateExecutor) executeEntryBehaviors(state program.StateID, behaviors [
 			return run, behaviors[i+1:], nil
 		}
 		if terminated {
-			ended = append(ended, behavior.Block)
+			ended = append(ended, behavior.StepOf)
 		}
 	}
 	return nil, nil, nil
@@ -149,8 +149,7 @@ func (h *stateStmtHost) runBehavior() error {
 
 func (e *StateExecutor) validateBehaviorMultiplicity(behavior lower.StateBehavior) error {
 	// Only a usage states or inherits a multiplicity.
-	usage, _ := behavior.Node.(*ast.Usage)
-	graph, step := lower.DeclaredStep(usage, behavior.Scope)
+	graph, step := behavior.Step()
 	if graph.HasStepMultiplicityOf(step, e.ctx.Semantics()) {
 		count, err := graph.StepCountOf(step, e.ctx.Semantics())
 		if err != nil {
@@ -167,8 +166,8 @@ func (e *StateExecutor) validateBehaviorMultiplicity(behavior lower.StateBehavio
 
 // endedBefore reports whether a `terminate` ended behavior's block already: the
 // behavior then ends before it begins, which the trace records.
-func (e *StateExecutor) endedBefore(ended []ast.Node, behavior lower.StateBehavior) bool {
-	if behavior.Block == nil || !slices.Contains(ended, behavior.Block) {
+func (e *StateExecutor) endedBefore(ended []program.BehaviorID, behavior lower.StateBehavior) bool {
+	if behavior.StepOf == 0 || !slices.Contains(ended, behavior.StepOf) {
 		return false
 	}
 	if tr := e.trace(); tr != nil {
@@ -402,16 +401,15 @@ func (run *doRun) visibleArmedWaits() []ClockWait {
 // own, and reads the machine's data and the enclosing states' attributes around it.
 func (h *stateStmtHost) rootFrame(attrs []frame) *actionFrame {
 	root := &actionFrame{
-		scope:          h.behavior.Scope,
-		connections:    h.exec.graph.Connections,
-		data:           make(map[string]Value),
-		features:       make(map[string]ast.FeatureDirection),
-		subactions:     make(map[NodeRef]*actionFrame),
-		nodes:          blockNodeRefs(h.behavior.Body),
-		multiplicities: h.behavior.Multiplicities,
-		label:          h.describe(),
-		outer:          []frame{h.dataFrame()},
-		run:            h.exec.ctx.newRun(),
+		scope:       h.behavior.Scope,
+		connections: h.exec.graph.Connections,
+		data:        make(map[string]Value),
+		features:    make(map[string]ast.FeatureDirection),
+		subactions:  make(map[NodeRef]*actionFrame),
+		nodes:       blockNodeRefs(h.behavior.Body),
+		label:       h.describe(),
+		outer:       []frame{h.dataFrame()},
+		run:         h.exec.ctx.newRun(),
 	}
 	if root.scope == nil {
 		root.scope = h.exec.stateMachine.Scope
@@ -440,8 +438,8 @@ func describeBehavior(behavior lower.StateBehavior) string {
 	if behavior.Name != "" {
 		return "state behavior " + behavior.Name
 	}
-	if usage, ok := behavior.Node.(*ast.Usage); ok {
-		return "state behavior " + stateActionName(usage)
+	if behavior.Written != "" {
+		return "state behavior " + behavior.Written
 	}
 	return "anonymous state behavior"
 }
@@ -586,7 +584,12 @@ func (h *stateStmtHost) orderOf(at flowNode, stmts []lower.Statement) *lower.Sta
 	if at.graph != nil {
 		return h.perfs.ctx.model.flowNodeStatementOrder(at, h.flow.graph, stmts)
 	}
-	return h.perfs.statementOrder(h.flow.graph, h.behavior.Scope, h.behavior.Node, stmts)
+	return h.bodyOrder(stmts)
+}
+
+// bodyOrder is the order of stmts, statements of the behavior, which its machine holds.
+func (h *stateStmtHost) bodyOrder(stmts []lower.Statement) *lower.StatementOrder {
+	return h.exec.graph.BehaviorOrder(h.behavior, stmts)
 }
 
 // ordered reports whether stmts is the behavior's own body and that body runs in

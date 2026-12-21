@@ -103,8 +103,8 @@ func triggerChannel(trans *lower.Transition) (lower.Channel, bool) {
 	switch trans.Awaits.Kind {
 	case lower.TriggerAccept:
 		channel := lower.Channel{Port: trans.Via}
-		if typed := trans.SignalType; typed != nil {
-			channel.Signal, channel.Type, channel.Scope = lower.FeaturePath(typed), typed, trans.Scope
+		if typed := trans.SignalType; typed.Written() {
+			channel.Signal, channel.Type, channel.Scope = typed.Path(), typed, trans.Scope
 		}
 		return channel, true
 	case lower.TriggerCall:
@@ -129,12 +129,12 @@ func doStepFootprint(e *StateExecutor, state program.StateID) lower.Footprint {
 				}
 				return fp
 			}
-			return e.graph.BehaviorFootprints()[run.host.behavior.Node]
+			return e.graph.BehaviorFootprint(run.host.behavior)
 		}
 		if len(act.pending) == 0 {
 			return lower.Footprint{}
 		}
-		return e.graph.BehaviorFootprints()[act.pending[0].Node]
+		return e.graph.BehaviorFootprint(act.pending[0])
 	}
 	return lower.Footprint{}
 }

@@ -114,7 +114,7 @@ func (t *EntryTransition) Guarded() bool { return t.guard != nil }
 func (t *EntryTransition) GuardAt() Extent { return extentOf(t.guard) }
 
 // Signal is the last segment of the signal type the accept names, false for an accept naming none.
-func (a Accept) Signal() (string, bool) { return endSegment(a.SignalType), a.SignalType != nil }
+func (a Accept) Signal() (string, bool) { return a.SignalType.Last(), a.SignalType.Written() }
 
 // Declared is the declaration the succession is drawn from: the succession flow
 // gating it, else its own.
@@ -133,19 +133,19 @@ func (b PinBinding) Declared() *ast.Usage { return b.Decl }
 
 // PathDecls are the declarations Path steps through into nested flows, which
 // this graph does not number.
-func (b PinBinding) PathDecls() []ast.Node { return b.Path }
+func (b PinBinding) PathDecls() []ast.Node { return b.path }
 
 // OtherPathDecls are the declarations OtherPath steps through into nested flows.
-func (b PinBinding) OtherPathDecls() []ast.Node { return b.OtherPath }
+func (b PinBinding) OtherPathDecls() []ast.Node { return b.otherPath }
 
 // Gated reports whether a succession flow gates the succession.
 func (e ActionEdge) Gated() bool { return e.gate != nil }
 
 // AtNode reports whether the binding's own end is at a node rather than at the action itself.
-func (b PinBinding) AtNode() bool { return b.Node != nil }
+func (b PinBinding) AtNode() bool { return b.node != nil }
 
 // OtherAtNode reports whether the binding's other end is at a node.
-func (b PinBinding) OtherAtNode() bool { return b.OtherNode != nil }
+func (b PinBinding) OtherAtNode() bool { return b.otherNode != nil }
 
 // Succession is the succession's own declaration, whether or not a flow gates it.
 func (e ActionEdge) Succession() ast.Node { return e.decl }
@@ -335,7 +335,7 @@ func (f Feature) DirectionWord() string {
 }
 
 // Indexed reports whether the end selects one element of its feature.
-func (e ConnectionEnd) Indexed() bool { return e.Index != nil }
+func (e ConnectionEnd) Indexed() bool { return e.index != nil }
 
 // ConditionSyntax is the conditional's condition as written.
 func (i If) ConditionSyntax() ast.Node { return i.condition }

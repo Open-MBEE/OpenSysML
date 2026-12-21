@@ -59,7 +59,7 @@ func TestActionBodyLowering(t *testing.T) {
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
-	if accept.ParamName != "payload" || ast.QualifiedText(accept.SignalType) != "Warning" {
+	if accept.ParamName != "payload" || accept.SignalType.Qualified() != "Warning" {
 		t.Errorf("reader accept = %+v, want {payload Warning}", accept)
 	}
 
@@ -85,7 +85,7 @@ func TestAcceptKeepsItsQualifiedSignalType(t *testing.T) {
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
-	if got := ast.QualifiedText(accept.SignalType); got != "Alerts::Warning" {
+	if got := accept.SignalType.Qualified(); got != "Alerts::Warning" {
 		t.Errorf("accept signal type = %q, want %q", got, "Alerts::Warning")
 	}
 }
@@ -109,7 +109,7 @@ func TestAcceptKeepsTheGlobalQualifier(t *testing.T) {
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
-	if !accept.SignalType.Global || ast.QualifiedText(accept.SignalType) != "$::Alerts::Warning" {
+	if !accept.SignalType.Global || accept.SignalType.Qualified() != "$::Alerts::Warning" {
 		t.Errorf("accept signal type = %+v, want global Alerts::Warning", accept.SignalType)
 	}
 
@@ -529,4 +529,40 @@ func actionGraphErr(t *testing.T, src string) (*ActionGraph, error) {
 	}
 	t.Fatal("no action usage found")
 	return nil, nil
+}
+
+// An accept that subsets an event states the event as written in the table of its flow,
+// read in the scope the accept was declared in; one that subsets none states no expression.
+func TestAcceptStatesTheEventItSubsetsByID(t *testing.T) {
+	graph := actionGraphFor(t, `
+		action test {
+			event occurrence shutDown;
+			first start;
+			action interrupt accept :> shutDown;
+			action typed accept msg : Warning;
+			done;
+			succession first start then interrupt;
+			succession first interrupt then typed;
+			succession first typed then done;
+		}
+	`)
+	acceptOf := func(name string) Accept {
+		id, _ := graph.NodeIDOf(nodeNamed(t, graph, name))
+		accept, ok := graph.AcceptOf(id)
+		if !ok {
+			t.Fatalf("%s is not an accept", name)
+		}
+		return accept
+	}
+	interrupt := acceptOf("interrupt")
+	if interrupt.SubsetsID == 0 {
+		t.Fatal("the accept subsetting an event states no expression")
+	}
+	entry := graph.Exprs.Entry(interrupt.SubsetsID)
+	if FeaturePath(entry.Tree) != "shutDown" || entry.Tree != interrupt.subsets {
+		t.Errorf("the accept subsets %q in the table, want shutDown as written", FeaturePath(entry.Tree))
+	}
+	if typed := acceptOf("typed"); typed.SubsetsID != 0 {
+		t.Errorf("the typed accept states expression %d as the event it subsets, want none", typed.SubsetsID)
+	}
 }

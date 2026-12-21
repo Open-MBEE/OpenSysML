@@ -77,7 +77,7 @@ func (p Place) String() string {
 type Channel struct {
 	Signal  string
 	Port    string
-	Type    *ast.QualifiedName
+	Type    TypeName
 	Message ast.Node
 	Scope   *symbols.Scope
 	Via     bool
@@ -1455,16 +1455,16 @@ func (b *footprintBuilder) pinConnected(pin string) bool {
 		if binding.InitializerOnly {
 			continue
 		}
-		if binding.Node == b.node && len(binding.Path) == 0 && binding.Pin == pin {
+		if binding.node == b.node && len(binding.path) == 0 && binding.Pin == pin {
 			return true
 		}
-		if binding.OtherNode == b.node && len(binding.OtherPath) == 0 && binding.OtherPin == pin {
+		if binding.otherNode == b.node && len(binding.otherPath) == 0 && binding.OtherPin == pin {
 			return true
 		}
 	}
 	for _, source := range b.graph.flowSources {
 		for _, flow := range b.graph.node(source).flows {
-			if flow.Target == b.node && flow.TargetPin == pin {
+			if flow.target == b.node && flow.TargetPin == pin {
 				return true
 			}
 		}
@@ -1479,10 +1479,10 @@ func (b *footprintBuilder) bindings() {
 		switch {
 		case binding.InitializerOnly:
 			continue
-		case binding.Node == b.node:
-			b.bindingEnd(binding, binding.OtherNode, binding.OtherPath, binding.OtherPin, binding.other, binding.OtherChain, binding.OtherFeature)
-		case binding.OtherNode == b.node:
-			b.bindingEnd(binding, binding.Node, binding.Path, binding.Pin, nil, nil, "")
+		case binding.node == b.node:
+			b.bindingEnd(binding, binding.otherNode, binding.otherPath, binding.OtherPin, binding.other, binding.OtherChain, binding.OtherFeature)
+		case binding.otherNode == b.node:
+			b.bindingEnd(binding, binding.node, binding.path, binding.Pin, nil, nil, "")
 		}
 	}
 }
@@ -1543,8 +1543,8 @@ type pinKey struct {
 // flowTarget adds the write to the flow's target pin and, when the flow
 // streams, the writes a value reaching that pin streams on to.
 func (b *footprintBuilder) flowTarget(graph *ActionGraph, flow ObjectFlow, seen map[pinKey]bool) {
-	place := Place{Name: flow.TargetPin, Local: true, Node: flow.Target}
-	if scope := graph.scopeAt(flow.Target); scope != nil {
+	place := Place{Name: flow.TargetPin, Local: true, Node: flow.target}
+	if scope := graph.scopeAt(flow.target); scope != nil {
 		if sym, ok := scope.LookupLocal(flow.TargetPin); ok {
 			place.Sym = sym
 		}
@@ -1553,7 +1553,7 @@ func (b *footprintBuilder) flowTarget(graph *ActionGraph, flow ObjectFlow, seen 
 	if flow.Kind != FlowStreaming {
 		return
 	}
-	b.streamsFrom(graph, flow.Target, flow.TargetPin, seen)
+	b.streamsFrom(graph, flow.target, flow.TargetPin, seen)
 }
 
 // streamsFrom adds the writes a value written to node's pin streams on to, along
@@ -1630,7 +1630,7 @@ func (b *footprintBuilder) accept() {
 	}
 	accept := *stated
 	channel := Channel{Port: accept.ViaPort, Type: accept.SignalType, Scope: accept.Scope}
-	if accept.SignalType != nil {
+	if accept.SignalType.Written() {
 		channel.Signal = accept.SignalType.Text()
 	}
 	if accept.ParamName != "" {
@@ -1639,7 +1639,7 @@ func (b *footprintBuilder) accept() {
 	switch t := accept.Trigger.(type) {
 	case nil:
 		b.footprint.Accepts = append(b.footprint.Accepts, channel)
-		b.reads(accept.Scope, accept.SubsetsEvent)
+		b.reads(accept.Scope, accept.subsets)
 	case *ast.ChangeEvent:
 		b.reads(accept.Scope, t.Condition)
 	case *ast.TimeEvent:

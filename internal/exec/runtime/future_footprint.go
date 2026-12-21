@@ -111,7 +111,7 @@ func (f *futureFootprints) cannotFire(e *StateExecutor, trans *lower.Transition)
 		return false
 	}
 	want := trans.SignalType
-	if want == nil {
+	if !want.Written() {
 		return false
 	}
 	for _, m := range f.ctx.messages {
@@ -350,7 +350,7 @@ func (f *futureFootprints) doFuture(e *StateExecutor, act *doAction) lower.Footp
 		if graph, flow := statedFlow(behavior), run.host.flow; graph != nil && flow != nil && flow.graph == graph && run.body.paused.wait.held == nil {
 			future = f.actionFuture(flow)
 		} else {
-			future = e.graph.BehaviorFootprints()[behavior.Node]
+			future = e.graph.BehaviorFootprint(behavior)
 		}
 	}
 	for _, behavior := range act.pending {
@@ -375,7 +375,7 @@ func (f *futureFootprints) startedDo(e *StateExecutor, state program.StateID) lo
 func (f *futureFootprints) behaviorFuture(e *StateExecutor, behavior lower.StateBehavior) lower.Footprint {
 	graph := statedFlow(behavior)
 	if graph == nil {
-		return e.graph.BehaviorFootprints()[behavior.Node]
+		return e.graph.BehaviorFootprint(behavior)
 	}
 	var future lower.Footprint
 	if behavior.Owner != nil {

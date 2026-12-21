@@ -2482,7 +2482,7 @@ func (e *StateExecutor) bindTriggerArguments(trans *lower.Transition, event *Eve
 // bindAcceptPayload binds the name an accept gave its payload
 // (`accept msg : Warning`) to the value the accepted occurrence carries, for the
 // transition's guard, effect and the behaviors its firing performs to read.
-func (e *StateExecutor) bindAcceptPayload(name string, signal *ast.QualifiedName, scope *symbols.Scope, event *Event) error {
+func (e *StateExecutor) bindAcceptPayload(name string, signal lower.TypeName, scope *symbols.Scope, event *Event) error {
 	msg, ok := event.Payload.(Message)
 	if !ok {
 		return fmt.Errorf("accept %s: event carries %T, not a message", name, event.Payload)
@@ -5535,7 +5535,7 @@ func (e *StateExecutor) occurrenceViaPort(holder *Instance, port string, viaSelf
 // triggerSignalMatches reports whether the message carries the signal an
 // accept trigger names, by type or by the event it subsets.
 func (e *StateExecutor) triggerSignalMatches(trans *lower.Transition, msg Message) bool {
-	if typed := trans.SignalType; typed != nil && len(typed.Parts) > 0 {
+	if typed := trans.SignalType; typed.Named() {
 		return e.ctx.messageMatches(msg, typed, trans.Scope)
 	}
 	subsets := treeOf(e.graph.Exprs, trans.SubsetsID)
@@ -5826,7 +5826,7 @@ func (e *StateExecutor) continueEntryRoute(fromName string, via program.PseudoID
 }
 
 func (e *StateExecutor) runEntryRouteEffects(effects []routeEffect) error {
-	var ended []ast.Node
+	var ended []program.BehaviorID
 	for i, effect := range effects {
 		if e.endedBefore(ended, effect.behavior) {
 			continue
@@ -5841,7 +5841,7 @@ func (e *StateExecutor) runEntryRouteEffects(effects []routeEffect) error {
 			return fmt.Errorf("entry route transition effect: %w", err)
 		}
 		if terminated {
-			ended = append(ended, effect.behavior.Block)
+			ended = append(ended, effect.behavior.StepOf)
 		}
 	}
 	return nil
@@ -6325,28 +6325,6 @@ func (e *StateExecutor) writeStateValue(name string, value Value) error {
 	e.ctx.writeBodyValue(e.stateCells, e.stateData, name, value)
 	e.ctx.noteStateDataWrite()
 	return nil
-}
-
-// stateActionName names a state action in diagnostics, falling back to what it
-// references when the usage is anonymous (`entry a.b;`). This is deliberately
-// not ast.EffectiveName: a diagnostic names the whole path written, `a.b`,
-// where the effective name is just the feature named, `b`.
-func stateActionName(u *ast.Usage) string {
-	if u.Ident.Name != "" {
-		return u.Ident.Name
-	}
-	for _, rel := range u.Relationships {
-		if rel.Kind != ast.RelReferences && rel.Kind != ast.RelTyping {
-			continue
-		}
-		switch target := rel.Target.(type) {
-		case *ast.QualifiedName:
-			return target.Text()
-		case *ast.FeatureChainExpr:
-			return "feature chain " + target.Member.Text()
-		}
-	}
-	return "<anonymous>"
 }
 
 // --- Public accessor methods for REPL debugging ---

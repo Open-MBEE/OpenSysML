@@ -674,7 +674,7 @@ func certainStates(lists [][]program.StateID) []program.StateID {
 // chain down to the state enclosing each first: a segment is a performance of its owner.
 // A `terminate` ending a step of a transition body ends the body's later steps (endedBefore).
 func (e *StateExecutor) runEffects(effects []routeEffect, chain []program.StateID) error {
-	var ended []ast.Node
+	var ended []program.BehaviorID
 	for i, effect := range effects {
 		if e.endedBefore(ended, effect.behavior) {
 			continue
@@ -695,7 +695,7 @@ func (e *StateExecutor) runEffects(effects []routeEffect, chain []program.StateI
 			return fmt.Errorf("transition effect: %w", err)
 		}
 		if terminated {
-			ended = append(ended, effect.behavior.Block)
+			ended = append(ended, effect.behavior.StepOf)
 		}
 	}
 	return nil
