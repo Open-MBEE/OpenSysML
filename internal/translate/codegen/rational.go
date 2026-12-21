@@ -63,6 +63,9 @@ func (fc *funcCompiler) classify(x Expr, reached bool) exactness {
 	case Unary:
 		return fc.classify(x.X, reached)
 	case Binary:
+		if x.T == TypeNum && x.Op == ast.OpDiv && x.Exact {
+			return exactRational
+		}
 		if x.T.Elem() == TypeReal && isArithmetic(x.Op) {
 			if fc.classify(x.L, reached) == binary64 || fc.classify(x.R, reached) == binary64 {
 				return binary64
@@ -220,7 +223,9 @@ func (fc *funcCompiler) exactArith(b Binary) (Expr, string) {
 			if n, okN := bare(bare(b.R).(ToReal).X).(IntLit); okN && n.Big == nil {
 				if v, err := semantics.RatPow(semantics.RatValue(a), semantics.IntValue(n.Value), semantics.DefaultMaxIntegerBits); err == nil {
 					if lit, ok := exactLit(v.Rat()); ok {
-						return lit, ""
+						m, _ := leading(b.L)
+						k, _ := leading(b.R)
+						return restep(m+k, lit), ""
 					}
 				}
 			}
@@ -231,7 +236,9 @@ func (fc *funcCompiler) exactArith(b Binary) (Expr, string) {
 		if c, okC := constRat(b.R); okC && b.Op != ast.OpMod {
 			if v, err := semantics.RatArith(b.Op, semantics.RatValue(a), semantics.RatValue(c), semantics.DefaultMaxIntegerBits); err == nil {
 				if lit, ok := exactLit(v.Rat()); ok {
-					return lit, ""
+					m, _ := leading(b.L)
+					k, _ := leading(b.R)
+					return restep(m+k, lit), ""
 				}
 			}
 		}
@@ -360,7 +367,9 @@ func (fc *funcCompiler) exactCompare(b Binary) (Expr, string) {
 	}
 	if a, okA := constRat(b.L); okA {
 		if c, okC := constRat(b.R); okC {
-			return BoolLit{Value: compares(b.Op, a.Cmp(c))}, ""
+			m, _ := leading(b.L)
+			k, _ := leading(b.R)
+			return restep(m+k, BoolLit{Value: compares(b.Op, a.Cmp(c))}), ""
 		}
 	}
 	if c, ok := constRat(b.R); ok {
@@ -526,11 +535,26 @@ func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (
 		return nil, false
 	}
 	if hasSplit(b.L, condSplit) {
-		return mapSplit(b.L, b.T, condSplit, func(v Expr) Expr {
+		isCond := hasCond(b.L)
+		okCount := 0
+		out := mapSplit(b.L, b.T, condSplit, func(v Expr) Expr {
+			if r, ok := bare(v).(Refusal); ok {
+				m, _ := leading(v)
+				r.T = b.T
+				return restep(m, r)
+			}
 			c := b
 			c.L = v
+			if x, why := exact(c); why == "" {
+				okCount++
+				return x
+			}
 			return fc.settle(c, exact)
-		}), true
+		})
+		if isCond && okCount == 0 {
+			return nil, false
+		}
+		return out, true
 	}
 	if !hasSplit(b.R, condSplit) {
 		return nil, false
@@ -541,11 +565,25 @@ func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (
 		m, lhs = 0, b.L
 		lhs, lets = fc.hoist(lhs, lets)
 	}
+	isCond := hasCond(b.R)
+	okCount := 0
 	var x Expr = restep(m, mapSplit(b.R, b.T, condSplit, func(v Expr) Expr {
+		if r, ok := bare(v).(Refusal); ok {
+			k, _ := leading(v)
+			r.T = b.T
+			return restep(k, r)
+		}
 		c := b
 		c.L, c.R = lhs, v
+		if res, why := exact(c); why == "" {
+			okCount++
+			return res
+		}
 		return fc.settle(c, exact)
 	}))
+	if isCond && okCount == 0 {
+		return nil, false
+	}
 	for i := len(lets) - 1; i >= 0; i-- {
 		x = Let{Name: lets[i].Name, Value: lets[i].Value, In: x}
 	}
@@ -655,8 +693,8 @@ func (fc *funcCompiler) kindSplit(b Binary, exact func(Binary) (Expr, string)) E
 		num, other = other, num
 	}
 	// Compare the number and exact expression before projecting either to binary64.
-	if other.Type() == TypeReal && b.T == TypeBool && fc.canBoundNum(other) {
-		if _, ok := constRat(other); ok || fc.exactness(other) == exactRational {
+	if b.T == TypeBool && fc.canBoundNum(other) {
+		if _, ok := constRat(other); ok || other.Type() == TypeInt || fc.exactness(other) == exactRational {
 			if left {
 				b.L = toBoundNum(other)
 			} else {
@@ -666,7 +704,7 @@ func (fc *funcCompiler) kindSplit(b Binary, exact func(Binary) (Expr, string)) E
 		}
 	}
 	// Split an exact-rational Cond number operand before hoisting it to TypeNum.
-	if hasCond(num) && fc.exactness(num) == exactRational &&
+	if b.T != TypeBool && hasCond(num) && fc.exactness(num) == exactRational &&
 		condLeaves(num)*condLeaves(other) <= maxCondSplitLeaves {
 		var m int64
 		var lets []Let
@@ -845,32 +883,18 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg) (Expr, bool) {
 	if !ok {
 		return nil, false
 	}
-	if other.Type() != TypeInt && (other.Type() != TypeReal || fc.exactness(other) == exactRational) {
+	if other.Type() != TypeInt {
 		return nil, false
-	}
-	if other.Type() == TypeReal && fc.exactness(other) != binary64 {
-		other = exactWiden(other)
 	}
 	var lets []Let
 	v, lets := fc.hoist(other, lets)
 	k, _ := leading(args[constIdx].Value)
-	var cond, then Expr
-	if v.Type() == TypeInt {
-		cmpOp := ast.OpGt
-		if op == LibMinReal {
-			cmpOp = ast.OpLt
-		}
-		cond = fc.intAgainst(cmpOp, v, k, c)
-		then = ToReal{X: v, Exact: true}
-	} else {
-		negOp := ast.OpLe
-		if op == LibMinReal {
-			negOp = ast.OpGe
-		}
-		cond = Unary{Op: ast.OpNot, X: fc.againstRational(negOp, v, k, c), T: TypeBool}
-		then = v
+	cmpOp := ast.OpGt
+	if op == LibMinReal {
+		cmpOp = ast.OpLt
 	}
-	var out Expr = Cond{C: cond, Then: then, Else: lit, T: TypeReal}
+	cond := fc.intAgainst(cmpOp, v, k, c)
+	var out Expr = Cond{C: cond, Then: ToReal{X: v, Exact: true}, Else: lit, T: TypeReal}
 	for i := len(lets) - 1; i >= 0; i-- {
 		out = Let{Name: lets[i].Name, Value: lets[i].Value, In: out}
 	}

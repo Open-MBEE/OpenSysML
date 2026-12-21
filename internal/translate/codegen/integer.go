@@ -54,7 +54,7 @@ func widenedInt(x Expr) (Expr, bool) {
 // exactQuotient is x as an Integer quotient compared exactly, if it is one.
 func exactQuotient(x Expr) (Binary, bool) {
 	q, ok := x.(Binary)
-	return q, ok && q.Exact && q.Op == ast.OpDiv && q.L.Type() == TypeInt
+	return q, ok && q.Exact && q.Op == ast.OpDiv && q.T == TypeReal && q.L.Type() == TypeInt
 }
 
 // wholeOperand is the whole number x as an Integer where it widens one.

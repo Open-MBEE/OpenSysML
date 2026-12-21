@@ -1197,6 +1197,9 @@ func (fc *funcCompiler) coerce(v Expr, t Type, what string) (Expr, error) {
 	case ve.IsFn() && te.IsFn() && fnSubset(ve, te):
 		return fc.toMany(FnWiden{X: v, T: te}, t, what)
 	case te == TypeNum && (ve == TypeInt || ve == TypeReal):
+		if v.Type().Scalar() && fc.canBoundNum(v) {
+			return fc.coerce(toBoundNum(v), t, what)
+		}
 		return fc.coerce(ToNum{X: v}, t, what)
 	case te == TypeReal && (ve == TypeInt || ve == TypeNum):
 		return fc.coerce(ToReal{X: v}, t, what)

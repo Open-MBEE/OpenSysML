@@ -1455,9 +1455,29 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in flag : Boolean;
 			return : Boolean = NumericalFunctions::min(if flag ? 0.1 else 1, 0.3) > 0;
 		}
-		calc def MaxSumNearLimit {
-			in x : Integer;
-			return : Boolean = NumericalFunctions::max(x + 1.0, 9007199254740992.5) == 9007199254740992.5;
+		calc def CondQuotIdent {
+			in f : Boolean;
+			in n : Integer;
+			in d : Integer;
+			return : Boolean = (if f ? n / d else 1) === n / d;
+		}
+		calc def CondQuotEq {
+			in f : Boolean;
+			in n : Integer;
+			in d : Integer;
+			return : Boolean = (if f ? n / d else 1) == n / d;
+		}
+		calc def CondDecGtZero {
+			in f : Boolean;
+			return : Boolean = (if f ? 0.1 else 1) > 0;
+		}
+		calc def CondDecEq {
+			in f : Boolean;
+			return : Boolean = (if f ? 0.1 else 1) == 0.1;
+		}
+		calc def CondDecAddEq {
+			in f : Boolean;
+			return : Boolean = (if f ? 0.1 else 1) + 0.2 == 0.3;
 		}
 	}`)
 	for _, target := range codegen.Targets() {
@@ -1523,8 +1543,12 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"CondMinDecFirst", []string{"false"}}, false},
 				{compiledCase{"CondMinDecSecond", []string{"true"}}, false},
 				{compiledCase{"CondMinDecSecond", []string{"false"}}, false},
-				{compiledCase{"MaxSumNearLimit", []string{"9007199254740990"}}, false},
-				{compiledCase{"MaxSumNearLimit", []string{"9007199254740992"}}, true},
+				{compiledCase{"CondQuotIdent", []string{"true", "1", "3"}}, false},
+				{compiledCase{"CondQuotIdent", []string{"false", "1", "3"}}, false},
+				{compiledCase{"CondQuotEq", []string{"true", "1", "3"}}, false},
+				{compiledCase{"CondQuotEq", []string{"false", "1", "3"}}, false},
+				{compiledCase{"CondDecGtZero", []string{"true"}}, false},
+				{compiledCase{"CondDecGtZero", []string{"false"}}, false},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)
@@ -1539,6 +1563,55 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				} else if gotErr != "" || got != want {
 					t.Errorf("%v: got (%q, %q), want %q", tc.c, got, gotErr, want)
 				}
+			}
+			// Step-budget parity for split conditional decimal comparison, equality, arithmetic, and abs/min/max.
+			for _, sc := range []compiledCase{
+				{"CondDecGtZero", []string{"true"}},
+				{"CondDecGtZero", []string{"false"}},
+				{"CondDecEq", []string{"true"}},
+				{"CondDecEq", []string{"false"}},
+				{"CondDecAddEq", []string{"true"}},
+				{"CondDecAddEq", []string{"false"}},
+				{"CondExactDecAbs", []string{"true"}},
+				{"CondExactDecAbs", []string{"false"}},
+				{"CondMaxDecFirst", []string{"true"}},
+				{"CondMaxDecFirst", []string{"false"}},
+				{"CondMinDecFirst", []string{"true"}},
+				{"CondMinDecFirst", []string{"false"}},
+			} {
+				exe, _ := fixtureCalc(t, s, sc.calc, target)
+				steps, ok := stepsTaken(t, s, sc, 1<<20)
+				if !ok {
+					t.Fatalf("%v: stepsTaken failed", sc)
+				}
+				for _, budget := range []int64{steps, steps - 1} {
+					budgets := runtime.DefaultBudgets()
+					budgets.MaxSteps = budget
+					if err := s.SetBudgets(budgets); err != nil {
+						t.Fatal(err)
+					}
+					t.Setenv(runtime.MaxStepsEnvVar, strconv.FormatInt(budget, 10))
+					wantV, wantE := interpreted(t, s, sc)
+					gotV, gotE := compiledRun(t, exe, sc)
+					if gotV != wantV || gotE != wantE {
+						t.Errorf("%v with %d steps: compiled = (%q, %q), interpreted = (%q, %q)", sc, budget, gotV, gotE, wantV, wantE)
+					}
+				}
+				if err := s.SetBudgets(runtime.DefaultBudgets()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Real-shaped x + 1.0 against decimal constant refuses at compile time, as on develop.
+			rs := repl.NewSession()
+			rs.Submit(`package RefusedSum {
+				private import ScalarValues::*;
+				calc def MaxSum {
+					in x : Integer;
+					return : Boolean = NumericalFunctions::max(x + 1.0, 9007199254740992.5) == 9007199254740992.5;
+				}
+			}`)
+			if _, err := compileCalc(rs, "RefusedSum::MaxSum", target); !errors.Is(err, codegen.ErrUnsupported) {
+				t.Errorf("MaxSum: err=%v, want compile-time ErrUnsupported refusal", err)
 			}
 		})
 	}
