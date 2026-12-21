@@ -181,8 +181,9 @@ Use a trusted module. The engine does not inherit the host environment or
 filesystem. For file-based operations, explicitly expose a directory with
 `wasmDirectory(Path)` and use paths relative to it as seen by the module.
 Startup compiles the module to JVM bytecode and may take several minutes; the default
-`startupTimeout` is five minutes in this mode. A request timeout stops the
-caller waiting, but does not roll back a call already running in the module.
+`startupTimeout` is five minutes in this mode. A timeout or interruption while
+waiting for a request closes the engine transport; open a new connection to
+make further calls. This does not roll back work the module already performed.
 
 Set `OPENSYSML_WASM_WASIP1` to the absolute path of the built module when
 running Maven tests to include the real engine and its conformance run.

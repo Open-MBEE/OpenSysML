@@ -144,11 +144,13 @@ public final class WasmTransport implements RpcTransport {
             ? Long.MAX_VALUE : deadline.toMillis();
         return pending.get(Math.max(1, millis), TimeUnit.MILLISECONDS);
       } catch (TimeoutException e) {
-        pending.cancel(false);
+        pending.cancel(true);
+        close();
         throw new TransportException(StatusCode.DEADLINE_EXCEEDED,
             method + " did not answer within " + deadline + " in sysml-wasm", e);
       } catch (InterruptedException e) {
-        pending.cancel(false);
+        pending.cancel(true);
+        close();
         Thread.currentThread().interrupt();
         throw new TransportException(method + " was interrupted", e);
       } catch (ExecutionException e) {
@@ -167,6 +169,10 @@ public final class WasmTransport implements RpcTransport {
   }
 
   private <T extends Message> T exchange(String method, Message request, T responseDefault) {
+    if (closed.get()) {
+      throw new TransportException("the WebAssembly connection is closed; reconnect to call again",
+          null);
+    }
     long id = ++nextId;
     byte[] body = ("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"" + method
         + "\",\"params\":" + JsonBodies.serialize(request) + "}").getBytes(StandardCharsets.UTF_8);

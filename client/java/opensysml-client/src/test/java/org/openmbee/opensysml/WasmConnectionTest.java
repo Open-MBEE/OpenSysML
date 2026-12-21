@@ -70,6 +70,9 @@ class WasmConnectionTest {
       var failure = assertThrows(TransportException.class, () -> connection.parse("test"));
       assertEquals(StatusCode.DEADLINE_EXCEEDED, failure.status());
       assertInstanceOf(TimeoutException.class, failure.getCause());
+      var next = assertThrows(TransportException.class, () -> connection.parse("next"));
+      assertEquals(StatusCode.UNAVAILABLE, next.status());
+      assertTrue(next.getMessage().contains("closed"));
     }
   }
 
