@@ -338,7 +338,7 @@ func testBindingEndInheritedFeaturing(t *testing.T) {
 func testBindingEndSubsetFeaturing(t *testing.T) {
 	for _, tc := range []struct {
 		relation, featuring, required string
-		narrow, both                 int64
+		narrow, both                  int64
 	}{
 		{"subsets", "Narrow", "Demo::Narrow", 5, 5},
 		{"::>", "Narrow", "Demo::Narrow", 5, 5},
