@@ -149,10 +149,11 @@ func (m *Model) indexStandaloneFeaturing() *standaloneFeaturing {
 	previous := make([]typeFeaturingEnds, len(rels))
 	next := make([]typeFeaturingEnds, len(rels))
 	settled := make([]bool, len(rels))
-	m.featuringBuilding = m.resolver.Enter()
+	m.resolver.Enter()
 	m.standaloneFeaturing = newStandaloneFeaturing(rels, previous)
 	// Give each relationship a round to propagate, then one round to verify stability.
 	for range len(rels) + 1 {
+		m.featuringBuilding = m.resolver.Enter()
 		for i, rel := range rels {
 			if settled[i] {
 				next[i] = ground[i]
@@ -169,6 +170,7 @@ func (m *Model) indexStandaloneFeaturing() *standaloneFeaturing {
 				ground[i] = next[i]
 			}
 		}
+		m.resolver.Leave()
 		if slices.Equal(next, previous) {
 			return m.finishStandaloneFeaturing(m.standaloneFeaturing)
 		}

@@ -48,7 +48,13 @@ func (r *Resolver) ResolveAliasTarget(sym *symbols.Symbol) (*symbols.Symbol, boo
 	if cached, ok := r.aliasTargets[sym]; ok {
 		return cached.sym, cached.ok
 	}
-	if _, missed := r.aliasMisses[sym]; missed || r.resolvingAlias[sym] {
+	if miss, missed := r.aliasMisses[sym]; missed {
+		if miss.until > 0 {
+			r.CutShort(miss.until)
+		}
+		return nil, false
+	}
+	if r.resolvingAlias[sym] {
 		return nil, false
 	}
 	r.resolvingAlias[sym] = true

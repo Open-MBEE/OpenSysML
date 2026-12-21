@@ -240,6 +240,37 @@ func TestDependentStandaloneFeaturing(t *testing.T) {
 	}
 }
 
+func TestDependentStandaloneFeaturingThroughAlias(t *testing.T) {
+	const src = `package F {
+		class Receiver;
+		class Domain;
+		feature receiver : Receiver;
+		feature extension { feature nested; }
+		feature view subsets receiver.extension;
+		feature dependent;
+		alias Nested for view::nested;
+		featuring Nested by Domain;
+		featuring dependent by Nested;
+		featuring extension by Receiver;
+	}`
+	m, root, r, doc := buildUnresolvedModel(t, "alias-featuring.kerml", source.KindKerML, src)
+	nested := featuringSymbol(t, root, "extension::nested")
+	domain := featuringSymbol(t, root, "Domain")
+	if got := m.StandaloneFeaturingTypes(nested); len(got) != 1 || got[0] != domain {
+		t.Errorf("standalone featuring types of nested = %v, want [Domain]", got)
+	}
+	if got := m.StandaloneFeaturingTypes(featuringSymbol(t, root, "dependent")); len(got) != 1 || got[0] != nested {
+		t.Errorf("standalone featuring types of dependent = %v, want [nested]", got)
+	}
+	if got, ok := r.ResolveAliasTarget(featuringSymbol(t, root, "Nested")); !ok || got != nested {
+		t.Errorf("alias after featuring lookup = %v, want nested", got)
+	}
+	r.ResolveDocument("alias-featuring.kerml", doc)
+	if len(r.Diagnostics) != 0 {
+		t.Errorf("unexpected resolution diagnostics: %v", r.Diagnostics)
+	}
+}
+
 func TestStandaloneFeaturingCyclesAndInvalidEnds(t *testing.T) {
 	const src = `package F {
 		class Receiver { feature probe; }
