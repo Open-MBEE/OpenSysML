@@ -1,6 +1,30 @@
 using OpenSysML
 using Test
 
+@testset "Interrupted WASI launch leaves cleanup to its worker" begin
+    started = Base.Event()
+    resume = Base.Event()
+    transport = IOBuffer()
+    launch(path, workspace) = begin
+        notify(started)
+        wait(resume)
+        transport
+    end
+    caller = @async try
+        OpenSysML._launch_wasm(launch, "unused", nothing)
+    catch error
+        error
+    end
+    @test timedwait(() -> started.set || istaskdone(caller), 5) === :ok
+    if started.set
+        schedule(caller, InterruptException(); error=true)
+    end
+    @test fetch(caller) isa InterruptException
+    @test isopen(transport)
+    notify(resume)
+    @test timedwait(() -> !isopen(transport), 5) === :ok
+end
+
 @testset "In-process WebAssembly engine" begin
     wasm = get(ENV, "OPENSYSML_WASM_WASIP1", "")
     runtime = Base.find_package("Wasmtime_jll") !== nothing

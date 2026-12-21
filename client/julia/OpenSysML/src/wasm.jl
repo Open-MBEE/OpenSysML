@@ -13,6 +13,26 @@ mutable struct WasmTransport <: ConnectionTransport
     next_id::Int
 end
 
+function _launch_wasm(launch, path, workspace)
+    task = @async try
+        (transport=launch(path, workspace), error=nothing)
+    catch error
+        (transport=nothing, error=error)
+    end
+    outcome = try
+        fetch(task)
+    catch
+        # Keep the compilation worker's native state alive until it returns.
+        errormonitor(@async begin
+            transport = fetch(task).transport
+            transport === nothing || close(transport)
+        end)
+        rethrow()
+    end
+    outcome.error === nothing || throw(outcome.error)
+    return outcome.transport
+end
+
 """
     connect_wasm(; wasm=nothing, workspace=pwd(), timeout=30, version=nothing, require_capabilities=())
 
@@ -37,7 +57,7 @@ function connect_wasm(; wasm::Union{AbstractString,Nothing}=nothing,
     directory === nothing || isdir(directory) || throw(ArgumentError("workspace is not a directory: $(directory)"))
     expected = version === nothing || isempty(version) ? nothing : String(version)
     required = Set(String(c) for c in require_capabilities)
-    transport = extension.launch(path, directory)
+    transport = _launch_wasm(extension.launch, path, directory)
     conn = Connection(path, true, nothing, nothing, timeout;
                       origin="in-process sysml-wasm at $(path)", version=expected,
                       require_capabilities=required, transport=transport)
