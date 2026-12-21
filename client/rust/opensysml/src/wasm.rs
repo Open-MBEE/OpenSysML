@@ -430,9 +430,10 @@ impl WasmSession {
         let req_bytes = request.encode_to_vec();
         let req_dynamic = DynamicMessage::decode(method_desc.input(), req_bytes.as_slice())
             .map_err(|error| Error::Decode(format!("encode {method} request: {error}")))?;
-        let params_json = req_dynamic
+        let mut params_json = req_dynamic
             .serialize_with_options(serde_json::value::Serializer, &SerializeOptions::new())
             .map_err(|error| Error::Decode(format!("serialize {method} params: {error}")))?;
+        normalize_wasm_paths(method, &mut params_json);
 
         let mut io = self.io.lock().unwrap_or_else(PoisonError::into_inner);
         let id = io.next_id;
@@ -532,6 +533,47 @@ struct JsonRpcResponse {
 struct JsonRpcError {
     code: i32,
     message: String,
+}
+
+fn resolve_relative_file_path(value: &mut JsonValue) {
+    let Some(raw) = value.as_str() else {
+        return;
+    };
+    if raw.is_empty() {
+        return;
+    }
+    let path = Path::new(raw);
+    if path.is_relative() {
+        if let Ok(cwd) = std::env::current_dir() {
+            let joined = cwd.join(path);
+            if let Some(resolved) = joined.to_str() {
+                *value = JsonValue::String(resolved.to_owned());
+            }
+        }
+    }
+}
+
+fn normalize_wasm_paths(method: &str, params: &mut JsonValue) {
+    match method {
+        "ParseFile" => {
+            if let Some(field) = params.get_mut("filePath") {
+                resolve_relative_file_path(field);
+            }
+        }
+        "ParseSources" => {
+            if let Some(docs) = params
+                .get_mut("documents")
+                .and_then(JsonValue::as_array_mut)
+            {
+                for doc in docs {
+                    if let Some(field) = doc.get_mut("filePath") {
+                        resolve_relative_file_path(field);
+                    }
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 fn write_frame(writer: &mut impl Write, body: &[u8]) -> io::Result<()> {
@@ -692,5 +734,32 @@ mod tests {
         assert_eq!(guard.len(), 2);
         assert_eq!(guard[0].len(), STDERR_LINE_MAX_BYTES);
         assert_eq!(guard[1], "second");
+    }
+
+    #[test]
+    fn relative_paths_in_parse_requests_are_resolved_against_cwd() {
+        let cwd = std::env::current_dir().expect("cwd");
+        let mut single = serde_json::json!({"filePath": "model.sysml"});
+        normalize_wasm_paths("ParseFile", &mut single);
+        assert_eq!(
+            single["filePath"].as_str(),
+            cwd.join("model.sysml").to_str()
+        );
+
+        let mut multi = serde_json::json!({
+            "documents": [
+                {"filePath": "sub/a.sysml"},
+                {"content": "package Inline {}"}
+            ]
+        });
+        normalize_wasm_paths("ParseSources", &mut multi);
+        assert_eq!(
+            multi["documents"][0]["filePath"].as_str(),
+            cwd.join("sub/a.sysml").to_str()
+        );
+        assert_eq!(
+            multi["documents"][1]["content"].as_str(),
+            Some("package Inline {}")
+        );
     }
 }
