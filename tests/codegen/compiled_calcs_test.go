@@ -1479,6 +1479,22 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in f : Boolean;
 			return : Boolean = (if f ? 0.1 else 1) + 0.2 == 0.3;
 		}
+		calc def TimesOne {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) * 1.0);
+		}
+		calc def OneTimes {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(1.0 * (NumericalFunctions::max(x, 0.3) - 0.00000000000000001));
+		}
+		calc def OverOne {
+			in x : Integer;
+			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) / 1.0);
+		}
+		calc def OneOver {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(1.0 / (NumericalFunctions::max(x, 0.3) - 0.00000000000000001));
+		}
 		calc def ShiftAfter {
 			in x : Integer;
 			return : Integer = RealFunctions::floor((NumericalFunctions::max(x, 0.3) - 0.00000000000000001) + 2.0);
@@ -1617,6 +1633,10 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"CondQuotEq", []string{"false", "1", "3"}}, false},
 				{compiledCase{"CondDecGtZero", []string{"true"}}, false},
 				{compiledCase{"CondDecGtZero", []string{"false"}}, false},
+				{compiledCase{"TimesOne", []string{"2"}}, false},
+				{compiledCase{"OneTimes", []string{"2"}}, false},
+				{compiledCase{"OverOne", []string{"2"}}, false},
+				{compiledCase{"OneOver", []string{"2"}}, true},
 				{compiledCase{"ShiftAfter", []string{"1"}}, false},
 				{compiledCase{"ShiftBefore", []string{"1"}}, false},
 				{compiledCase{"ShiftSubtract", []string{"1"}}, false},
@@ -1671,6 +1691,9 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			}
 			// Step-budget parity for split conditional decimal comparison, equality, arithmetic, and abs/min/max.
 			for _, sc := range []compiledCase{
+				{"TimesOne", []string{"2"}},
+				{"OneTimes", []string{"2"}},
+				{"OverOne", []string{"2"}},
 				{"CondDecGtZero", []string{"true"}},
 				{"CondDecGtZero", []string{"false"}},
 				{"CondDecEq", []string{"true"}},

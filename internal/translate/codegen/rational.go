@@ -540,7 +540,7 @@ func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (
 		out := mapSplit(b.L, b.T, condSplit, func(v Expr) Expr {
 			if r, ok := bare(v).(Refusal); ok {
 				m, _ := leading(v)
-				return restep(m, r.through(b, b.R, true))
+				return restep(m, fc.forwardRefusal(r, b, b.R, true))
 			}
 			c := b
 			c.L = v
@@ -569,7 +569,7 @@ func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (
 	var x Expr = restep(m, mapSplit(b.R, b.T, condSplit, func(v Expr) Expr {
 		if r, ok := bare(v).(Refusal); ok {
 			k, _ := leading(v)
-			return restep(k, r.through(b, lhs, false))
+			return restep(k, fc.forwardRefusal(r, b, lhs, false))
 		}
 		c := b
 		c.L, c.R = lhs, v
@@ -661,19 +661,31 @@ func (fc *funcCompiler) settle(b Binary, exact func(Binary) (Expr, string)) Expr
 	return bound(Cond{C: Binary{Op: ast.OpEq, L: r, R: RealLit{}, T: TypeBool}, Then: zero, Else: fc.refuse(why, b.T), T: b.T}, lets)
 }
 
-// through forwards a refusal across another operation. Its floor only
-// survives a shift by a whole constant: floor(y + n) = floor(y) + n.
+// forwardRefusal keeps a floor only through whole shifts and identities.
 // For a right-hand refusal the caller already accounts for the left steps.
-func (r Refusal) through(b Binary, other Expr, left bool) Refusal {
+func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left bool) Refusal {
 	floor := r.Floor
 	r.T, r.Floor = b.T, nil
-	if floor == nil || b.T != TypeReal || !(b.Op == ast.OpAdd || left && b.Op == ast.OpSub) {
+	if floor == nil || b.T != TypeReal {
 		return r
 	}
-	if c, ok := constRat(other); ok && c.IsInt() {
-		m, _ := leading(other)
+	c, ok := constRat(other)
+	if !ok || !c.IsInt() {
+		return r
+	}
+	m, _ := leading(other)
+	switch {
+	case b.Op == ast.OpAdd || left && b.Op == ast.OpSub:
+		// floor(y + n) = floor(y) + n for every integer n.
 		shift := restep(m, intLit(semantics.BigIntValue(c.Num())))
 		r.Floor = Binary{Op: b.Op, L: floor, R: shift, T: TypeInt}
+	case b.Op == ast.OpMul || left && b.Op == ast.OpDiv:
+		if c.Num().Cmp(big.NewInt(1)) == 0 {
+			r.Floor = floor
+			if m != 0 {
+				r.Floor = fc.then(floor, m)
+			}
+		}
 	}
 	return r
 }
