@@ -59,7 +59,7 @@ func TestActionBodyLowering(t *testing.T) {
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
-	if accept.ParamName != "payload" || ast.QualifiedText(accept.SignalType) != "Warning" {
+	if accept.ParamName != "payload" || accept.SignalType.Qualified() != "Warning" {
 		t.Errorf("reader accept = %+v, want {payload Warning}", accept)
 	}
 
@@ -85,7 +85,7 @@ func TestAcceptKeepsItsQualifiedSignalType(t *testing.T) {
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
-	if got := ast.QualifiedText(accept.SignalType); got != "Alerts::Warning" {
+	if got := accept.SignalType.Qualified(); got != "Alerts::Warning" {
 		t.Errorf("accept signal type = %q, want %q", got, "Alerts::Warning")
 	}
 }
@@ -109,7 +109,7 @@ func TestAcceptKeepsTheGlobalQualifier(t *testing.T) {
 	if !ok {
 		t.Fatal("reader lowered without an accept")
 	}
-	if !accept.SignalType.Global || ast.QualifiedText(accept.SignalType) != "$::Alerts::Warning" {
+	if !accept.SignalType.Global || accept.SignalType.Qualified() != "$::Alerts::Warning" {
 		t.Errorf("accept signal type = %+v, want global Alerts::Warning", accept.SignalType)
 	}
 
@@ -166,7 +166,7 @@ func TestActionBodyLoopAndConditionalLowering(t *testing.T) {
 	if while.Kind != ast.LoopWhile {
 		t.Errorf("statement 0 kind = %v, want %v", while.Kind, ast.LoopWhile)
 	}
-	if while.Condition == nil {
+	if while.condition == nil {
 		t.Error("a while loop lowered without its condition")
 	}
 	if len(while.Body.Statements) != 3 {
@@ -174,14 +174,14 @@ func TestActionBodyLoopAndConditionalLowering(t *testing.T) {
 	}
 	if declare, ok := while.Body.Statements[0].(Declare); !ok {
 		t.Errorf("while body statement 0 = %T, want Declare", while.Body.Statements[0])
-	} else if declare.Name != "bump" || declare.Value == nil {
+	} else if declare.Name != "bump" || declare.value == nil {
 		t.Errorf("while body statement 0 = %+v, want bump with a value", declare)
 	}
 	nested, ok := while.Body.Statements[2].(If)
 	if !ok {
 		t.Fatalf("while body statement 2 = %T, want If", while.Body.Statements[2])
 	}
-	if nested.Condition == nil {
+	if nested.condition == nil {
 		t.Error("a conditional lowered without its condition")
 	}
 	if len(nested.Then.Statements) != 1 {
@@ -206,7 +206,7 @@ func TestActionBodyLoopAndConditionalLowering(t *testing.T) {
 	if until.Kind != ast.LoopUntil {
 		t.Errorf("statement 1 kind = %v, want %v", until.Kind, ast.LoopUntil)
 	}
-	if until.Condition == nil {
+	if until.condition == nil {
 		t.Error("a post-condition loop lowered without its until condition")
 	}
 
@@ -220,10 +220,10 @@ func TestActionBodyLoopAndConditionalLowering(t *testing.T) {
 	if forLoop.Variable != "s" {
 		t.Errorf("for loop variable = %q, want %q", forLoop.Variable, "s")
 	}
-	if forLoop.Collection == nil {
+	if forLoop.collection == nil {
 		t.Error("a for loop lowered without its collection")
 	}
-	if forLoop.Condition != nil {
+	if forLoop.condition != nil {
 		t.Error("a for loop lowered with a condition it does not have")
 	}
 }
@@ -499,10 +499,10 @@ func TestActionAttributeLowering_KeepsValuelessAttributes(t *testing.T) {
 	if len(graph.Attributes) != 2 {
 		t.Fatalf("attributes = %#v, want scratch and n", graph.Attributes)
 	}
-	if got := graph.Attributes[0]; got.Name != "scratch" || got.Value == nil {
+	if got := graph.Attributes[0]; got.Name != "scratch" || got.value == nil {
 		t.Errorf("attribute 0 = %#v, want valued scratch", got)
 	}
-	if got := graph.Attributes[1]; got.Name != "n" || got.Value != nil {
+	if got := graph.Attributes[1]; got.Name != "n" || got.value != nil {
 		t.Errorf("attribute 1 = %#v, want valueless n", got)
 	}
 }
@@ -529,4 +529,40 @@ func actionGraphErr(t *testing.T, src string) (*ActionGraph, error) {
 	}
 	t.Fatal("no action usage found")
 	return nil, nil
+}
+
+// An accept that subsets an event states the event as written in the table of its flow,
+// read in the scope the accept was declared in; one that subsets none states no expression.
+func TestAcceptStatesTheEventItSubsetsByID(t *testing.T) {
+	graph := actionGraphFor(t, `
+		action test {
+			event occurrence shutDown;
+			first start;
+			action interrupt accept :> shutDown;
+			action typed accept msg : Warning;
+			done;
+			succession first start then interrupt;
+			succession first interrupt then typed;
+			succession first typed then done;
+		}
+	`)
+	acceptOf := func(name string) Accept {
+		id, _ := graph.NodeIDOf(nodeNamed(t, graph, name))
+		accept, ok := graph.AcceptOf(id)
+		if !ok {
+			t.Fatalf("%s is not an accept", name)
+		}
+		return accept
+	}
+	interrupt := acceptOf("interrupt")
+	if interrupt.SubsetsID == 0 {
+		t.Fatal("the accept subsetting an event states no expression")
+	}
+	entry := graph.Exprs.Entry(interrupt.SubsetsID)
+	if FeaturePath(entry.Tree) != "shutDown" || entry.Tree != interrupt.subsets {
+		t.Errorf("the accept subsets %q in the table, want shutDown as written", FeaturePath(entry.Tree))
+	}
+	if typed := acceptOf("typed"); typed.SubsetsID != 0 {
+		t.Errorf("the typed accept states expression %d as the event it subsets, want none", typed.SubsetsID)
+	}
 }

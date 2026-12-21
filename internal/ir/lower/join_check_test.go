@@ -95,12 +95,12 @@ func TestToStateGraph_JoinSegmentsOnePerRegion(t *testing.T) {
 	if plan == nil {
 		t.Fatal("no plan recorded for join sync")
 	}
-	if plan.Owner == nil || plan.Owner.Name != "work" {
-		t.Fatalf("plan owner = %v, want work", plan.Owner)
+	if plan.owner == nil || plan.owner.Name != "work" {
+		t.Fatalf("plan owner = %v, want work", plan.owner)
 	}
 	regions := make(map[string]string, len(plan.Regions))
 	for trans, region := range plan.Regions {
-		regions[vertexName(trans.Source)] = region.Name
+		regions[vertexName(trans.source)] = region.Name
 	}
 	want := map[string]string{"w0": "left", "b": "right"}
 	if len(regions) != len(want) {
@@ -158,12 +158,12 @@ func TestToStateGraph_JoinOfMachineRegionsRecordsTopLevelRegions(t *testing.T) {
 	if plan == nil {
 		t.Fatal("no plan recorded for join sync")
 	}
-	if plan.Owner != nil {
-		t.Fatalf("plan owner = %s, want none: the machine's own regions are joined", plan.Owner.Name)
+	if plan.owner != nil {
+		t.Fatalf("plan owner = %s, want none: the machine's own regions are joined", plan.owner.Name)
 	}
 	regions := make(map[string]*ast.StateRegion, len(plan.Regions))
 	for trans, region := range plan.Regions {
-		regions[vertexName(trans.Source)] = region
+		regions[vertexName(trans.source)] = region
 	}
 	for source, want := range map[string]int{"a": 0, "b": 1} {
 		if regions[source] != graph.topRegionDecls()[want] {

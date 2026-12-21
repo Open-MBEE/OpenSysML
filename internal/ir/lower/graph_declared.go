@@ -89,83 +89,86 @@ func (b StateBehavior) Declared() ast.Node { return b.Node }
 
 // EndNames are the names of the vertices the transition leaves and reaches, "" for an unnamed one.
 func (t *Transition) EndNames() (source, target string) {
-	return siteName(t.Source), siteName(t.Target)
+	return siteName(t.source), siteName(t.target)
 }
 
 // TargetVertex is the vertex the entry transition reaches first, its
 // pseudostate when it runs through one, and that vertex's name.
 func (t *EntryTransition) TargetVertex() (program.VertexRef, string) {
-	if t.Via != nil {
-		return program.PseudoVertex(t.ViaID), t.Via.Name
+	if t.via != nil {
+		return program.PseudoVertex(t.ViaID), t.via.Name
 	}
-	return program.StateVertex(t.TargetID), siteName(t.Target)
+	return program.StateVertex(t.TargetID), siteName(t.target)
 }
 
 // Guarded reports whether the transition states a guard.
-func (t *Transition) Guarded() bool { return t.Guard != nil }
+func (t *Transition) Guarded() bool { return t.guard != nil }
 
 // GuardAt is where the transition's guard was written, the zero Extent for none.
-func (t *Transition) GuardAt() Extent { return extentOf(t.Guard) }
+func (t *Transition) GuardAt() Extent { return extentOf(t.guard) }
+
+// Guarded reports whether the entry transition states a guard.
+func (t *EntryTransition) Guarded() bool { return t.guard != nil }
 
 // GuardAt is where the entry transition's guard was written, the zero Extent for none.
-func (t *EntryTransition) GuardAt() Extent { return extentOf(t.Guard) }
+func (t *EntryTransition) GuardAt() Extent { return extentOf(t.guard) }
 
 // Signal is the last segment of the signal type the accept names, false for an accept naming none.
-func (a Accept) Signal() (string, bool) { return endSegment(a.SignalType), a.SignalType != nil }
+func (a Accept) Signal() (string, bool) { return a.SignalType.Last(), a.SignalType.Written() }
 
 // Declared is the declaration the succession is drawn from: the succession flow
 // gating it, else its own.
 func (e ActionEdge) Declared() ast.Node {
-	if e.Gate != nil {
-		return e.Gate
+	if e.gate != nil {
+		return e.gate
 	}
-	return e.Decl
+	return e.decl
 }
 
 // Declared is the declaration the object flow was lowered from.
-func (f ObjectFlow) Declared() ast.Node { return f.Decl }
+func (f ObjectFlow) Declared() ast.Node { return f.decl }
 
 // Declared is the usage the binding was lowered from.
 func (b PinBinding) Declared() *ast.Usage { return b.Decl }
 
 // PathDecls are the declarations Path steps through into nested flows, which
 // this graph does not number.
-func (b PinBinding) PathDecls() []ast.Node { return b.Path }
+func (b PinBinding) PathDecls() []ast.Node { return b.path }
 
 // OtherPathDecls are the declarations OtherPath steps through into nested flows.
-func (b PinBinding) OtherPathDecls() []ast.Node { return b.OtherPath }
+func (b PinBinding) OtherPathDecls() []ast.Node { return b.otherPath }
 
 // Gated reports whether a succession flow gates the succession.
-func (e ActionEdge) Gated() bool { return e.Gate != nil }
+func (e ActionEdge) Gated() bool { return e.gate != nil }
 
 // AtNode reports whether the binding's own end is at a node rather than at the action itself.
-func (b PinBinding) AtNode() bool { return b.Node != nil }
+func (b PinBinding) AtNode() bool { return b.node != nil }
 
 // OtherAtNode reports whether the binding's other end is at a node.
-func (b PinBinding) OtherAtNode() bool { return b.OtherNode != nil }
+func (b PinBinding) OtherAtNode() bool { return b.otherNode != nil }
 
 // Succession is the succession's own declaration, whether or not a flow gates it.
-func (e ActionEdge) Succession() ast.Node { return e.Decl }
+func (e ActionEdge) Succession() ast.Node { return e.decl }
 
 // Doc is the document the inherited declaration was written in, "" outside any.
 func (in Inherited) Doc() string { return symbols.DocNameOf(in.Body) }
 
 // Declared is the declaration the graph took content from.
-func (in Inherited) Declared() ast.Node { return in.Decl }
+func (in Inherited) Declared() ast.Node { return in.decl }
 
 // Declared is the declaration the feature was lowered from.
 func (f Feature) Declared() ast.Node { return f.Node }
 
 // ValueAt is where the feature's value was written, the zero Extent for none.
-func (f Feature) ValueAt() Extent { return extentOf(f.Value) }
+func (f Feature) ValueAt() Extent { return extentOf(f.value) }
 
 // Bound reports whether the feature states a value.
-func (f Feature) Bound() bool { return f.Value != nil }
+func (f Feature) Bound() bool { return f.value != nil }
 
 // ValueName is the last segment of the name the feature's value references,
 // false for a value that is no reference.
 func (f Feature) ValueName() (string, bool) {
-	qn := ast.AsQualifiedName(f.Value)
+	qn := ast.AsQualifiedName(f.value)
 	if qn == nil || len(qn.Parts) == 0 {
 		return "", false
 	}
@@ -175,7 +178,7 @@ func (f Feature) ValueName() (string, bool) {
 // ValueLiteral is the feature's literal value as the notation writes it, ""
 // for a value that is no literal.
 func (f Feature) ValueLiteral() string {
-	switch e := f.Value.(type) {
+	switch e := f.value.(type) {
 	case *ast.LiteralBool:
 		return strconv.FormatBool(e.Value)
 	case *ast.LiteralString:
@@ -193,23 +196,23 @@ func (f Feature) ValueLiteral() string {
 }
 
 // GuardAt is where the succession's guard was written, the zero Extent for none.
-func (e ActionEdge) GuardAt() Extent { return extentOf(e.Guard) }
+func (e ActionEdge) GuardAt() Extent { return extentOf(e.guard) }
 
 // WeightAt is where the succession's probability was written, false for an unweighted one.
 func (e ActionEdge) WeightAt() (Extent, bool) {
 	if e.Probability == nil {
 		return Extent{}, false
 	}
-	return extentOf(e.Probability.Expr), true
+	return extentOf(e.Probability.expr), true
 }
 
 // MessageAt is where the send's message was written.
-func (s Send) MessageAt() Extent { return extentOf(s.Message) }
+func (s Send) MessageAt() Extent { return extentOf(s.message) }
 
 // Constructs is the last segment of the type the send's message constructs,
 // false for a message that is any other expression.
 func (s Send) Constructs() (string, bool) {
-	switch m := s.Message.(type) {
+	switch m := s.message.(type) {
 	case *ast.ConstructorExpr:
 		return endSegment(m.Type), true
 	case *ast.InvocationExpr:
@@ -221,10 +224,10 @@ func (s Send) Constructs() (string, bool) {
 }
 
 // TargetAt is where the send's `via` or `to` addressee was written, the zero Extent for none.
-func (s Send) TargetAt() Extent { return extentOf(s.TargetExpr) }
+func (s Send) TargetAt() Extent { return extentOf(s.targetExpr) }
 
 // ReceiverAt is where the `to` receiver of a routed send was written, the zero Extent for none.
-func (s Send) ReceiverAt() Extent { return extentOf(s.ReceiverExpr) }
+func (s Send) ReceiverAt() Extent { return extentOf(s.receiverExpr) }
 
 // Sides are where the assignment's target and value were written, false for an
 // assignment lowered from no assignment statement.
@@ -237,22 +240,22 @@ func (a Assign) Sides() (target, value Extent, ok bool) {
 }
 
 // ConditionAt is where the loop's condition was written, the zero Extent for none.
-func (l Loop) ConditionAt() Extent { return extentOf(l.Condition) }
+func (l Loop) ConditionAt() Extent { return extentOf(l.condition) }
 
 // UntilAt is where a `while` loop's `until` condition was written, the zero Extent for none.
-func (l Loop) UntilAt() Extent { return extentOf(l.Until) }
+func (l Loop) UntilAt() Extent { return extentOf(l.until) }
 
 // CollectionAt is where the collection a `for` loop iterates was written.
-func (l Loop) CollectionAt() Extent { return extentOf(l.Collection) }
+func (l Loop) CollectionAt() Extent { return extentOf(l.collection) }
 
 // ConditionAt is where the conditional's condition was written.
-func (i If) ConditionAt() Extent { return extentOf(i.Condition) }
+func (i If) ConditionAt() Extent { return extentOf(i.condition) }
 
 // TargetAt is where the effect's target was written.
-func (e Effect) TargetAt() Extent { return extentOf(e.TargetExpr) }
+func (e Effect) TargetAt() Extent { return extentOf(e.targetExpr) }
 
 // ValueAt is where the returned value was written, the zero Extent for none.
-func (r Return) ValueAt() Extent { return extentOf(r.Value) }
+func (r Return) ValueAt() Extent { return extentOf(r.value) }
 
 // Flows reports whether the block's statements are a flow of their own.
 func (block Block) Flows() bool { return block.Graph != nil && len(block.Graph.decls()) > 0 }
@@ -270,37 +273,37 @@ func (a Assert) At() Extent {
 
 // Syntax is the returned expression as written, nil for a return of none; a
 // reader compiling the expression itself (a query plan) starts from it.
-func (r Return) Syntax() ast.Node { return r.Value }
+func (r Return) Syntax() ast.Node { return r.value }
 
 // Syntax is the end's expression as written.
-func (e BindingEnd) Syntax() ast.Node { return e.Expr }
+func (e BindingEnd) Syntax() ast.Node { return e.expr }
 
 // Syntax is the assigned expression as written.
-func (a Assign) Syntax() ast.Node { return a.Value }
+func (a Assign) Syntax() ast.Node { return a.value }
 
 // Syntax is the declaration's value as written, nil for a declaration stating none.
-func (d Declare) Syntax() ast.Node { return d.Value }
+func (d Declare) Syntax() ast.Node { return d.value }
 
 // Declared is the declaration the body-local feature was lowered from.
-func (d Declare) Declared() ast.Node { return d.Node }
+func (d Declare) Declared() ast.Node { return d.node }
 
 // Declared is the calc usage the block declares.
-func (d DeclareUsage) Declared() *ast.Usage { return d.Node }
+func (d DeclareUsage) Declared() *ast.Usage { return d.node }
 
 // DeclareOf is the declaration of a feature a reader meets in a body it walks itself:
 // usage under name, with its value as written, resolving in scope.
 func DeclareOf(name string, usage *ast.Usage, scope *symbols.Scope) Declare {
-	return Declare{Name: name, Value: usage.Value, Node: usage, Scope: scope}
+	return Declare{Name: name, value: usage.Value, node: usage, Scope: scope}
 }
 
 // Declared is the loop as written.
 func (l Loop) Declared() ast.Node { return l.Node }
 
 // Declared is the conditional as written.
-func (i If) Declared() ast.Node { return i.Node }
+func (i If) Declared() ast.Node { return i.node }
 
 // Declared is the send as written.
-func (s Send) Declared() ast.Node { return s.Node }
+func (s Send) Declared() ast.Node { return s.node }
 
 // Declared is the assignment as written.
 func (a Assign) Declared() ast.Node { return a.Node }
@@ -309,13 +312,13 @@ func (a Assign) Declared() ast.Node { return a.Node }
 func (e Effect) Declared() ast.Node { return e.Node }
 
 // Declared is the statement no executor runs, as written.
-func (u Unsupported) Declared() ast.Node { return u.Node }
+func (u Unsupported) Declared() ast.Node { return u.node }
 
 // Declared is the assertion as written, nil for one lowering supplied.
 func (a Assert) Declared() *ast.Usage { return a.Node }
 
 // StatesMultiplicity reports whether the behavior states how many times it is performed.
-func (b StateBehavior) StatesMultiplicity() bool { return b.Multiplicity != nil }
+func (b StateBehavior) StatesMultiplicity() bool { return b.multiplicity != nil }
 
 // Pin reports whether the feature is a parameter: it states a direction or is the result.
 func (f Feature) Pin() bool { return f.Direction != ast.DirNone || f.IsResult }
@@ -332,26 +335,69 @@ func (f Feature) DirectionWord() string {
 }
 
 // Indexed reports whether the end selects one element of its feature.
-func (e ConnectionEnd) Indexed() bool { return e.Index != nil }
+func (e ConnectionEnd) Indexed() bool { return e.index != nil }
 
 // ConditionSyntax is the conditional's condition as written.
-func (i If) ConditionSyntax() ast.Node { return i.Condition }
+func (i If) ConditionSyntax() ast.Node { return i.condition }
 
 // ConditionSyntax is the loop's condition as written, nil for none.
-func (l Loop) ConditionSyntax() ast.Node { return l.Condition }
+func (l Loop) ConditionSyntax() ast.Node { return l.condition }
 
 // UntilSyntax is a `while` loop's `until` condition as written, nil for none.
-func (l Loop) UntilSyntax() ast.Node { return l.Until }
+func (l Loop) UntilSyntax() ast.Node { return l.until }
 
 // CollectionSyntax is the collection a `for` loop iterates, as written.
-func (l Loop) CollectionSyntax() ast.Node { return l.Collection }
+func (l Loop) CollectionSyntax() ast.Node { return l.collection }
+
+// Addressed reports whether the send states the expression its `to` is evaluated from.
+func (s Send) Addressed() bool { return s.targetExpr != nil }
+
+// Routed reports whether the send states the expression the `to` of its `via` is evaluated from.
+func (s Send) Routed() bool { return s.receiverExpr != nil }
+
+// Valued reports whether the attribute states or was given a value.
+func (a Attribute) Valued() bool { return a.value != nil }
+
+// InternedIn is the attribute's value in exprs as read in scope, 0 for none.
+func (a Attribute) InternedIn(exprs *ExprTable, scope *symbols.Scope) program.ExprID {
+	return exprs.Intern(a.value, scope)
+}
+
+// WithValue is the attribute valued by value as written in scope, bound live or once.
+func (a Attribute) WithValue(value ast.Node, scope *symbols.Scope, binding bool) Attribute {
+	a.value, a.Scope, a.Binding = value, scope, binding
+	return a
+}
+
+// FeatureIn is the attribute as a feature of a node, its value read in scope.
+func (a Attribute) FeatureIn(scope *symbols.Scope) Feature {
+	return Feature{
+		Name: a.Name, Direction: a.Direction, IsResult: a.IsResult, Binding: a.Binding,
+		value: a.value, ValueID: a.ValueID, Node: a.Node, Scope: scope, Symbol: scope.MemberDeclaring(a.Node),
+	}
+}
+
+// Valued reports whether the setting states a value.
+func (c RunToCompletion) Valued() bool { return c.value != nil }
+
+// Valued reports whether the return states a value.
+func (r Return) Valued() bool { return r.value != nil }
+
+// Valued reports whether the declaration states a value.
+func (d Declare) Valued() bool { return d.value != nil }
+
+// Conditioned reports whether the conditional states a condition.
+func (i If) Conditioned() bool { return i.condition != nil }
+
+// Conditioned reports whether the loop states a condition before or after its body.
+func (l Loop) Conditioned() bool { return l.condition != nil }
 
 // Guarded reports whether the succession states a guard.
-func (e ActionEdge) Guarded() bool { return e.Guard != nil }
+func (e ActionEdge) Guarded() bool { return e.guard != nil }
 
 // GuardedFalse reports whether the succession's guard is written as the literal `false`.
 func (e ActionEdge) GuardedFalse() bool {
-	literal, ok := e.Guard.(*ast.LiteralBool)
+	literal, ok := e.guard.(*ast.LiteralBool)
 	return ok && !literal.Value
 }
 

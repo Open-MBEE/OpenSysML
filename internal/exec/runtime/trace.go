@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // traceIndent is one nesting level of evaluation depth in a recorded trace.
@@ -327,7 +327,7 @@ func (tr *TraceRecorder) recordActionStep(step int, tokens []Token) {
 	// Format: step N: token T1@node1, token T2@node2
 	var parts []string
 	for _, t := range sorted {
-		nodeName := nodeIdentifier(t.Node())
+		nodeName := t.label()
 		parts = append(parts, fmt.Sprintf("token %d@%s", t.ID, nodeName))
 	}
 
@@ -494,7 +494,7 @@ func (tr *TraceRecorder) recordActionTerminate(perf string, dropped []Token) {
 	}
 	parts := make([]string, 0, len(dropped))
 	for _, t := range dropped {
-		parts = append(parts, fmt.Sprintf("token %d@%s", t.ID, nodeIdentifier(t.Node())))
+		parts = append(parts, fmt.Sprintf("token %d@%s", t.ID, t.label()))
 	}
 	tr.line(fmt.Sprintf("terminate %s: dropped %s", perf, strings.Join(parts, ", ")))
 }
@@ -792,7 +792,7 @@ func FormatTraceValue(v Value) string {
 		}
 		return v.CoordinateTransformation().String()
 	case valExpr:
-		return fmt.Sprintf("expr(%s)", traceLabel(v.expr()))
+		return fmt.Sprintf("expr(%s)", lower.ExprLabel(v.expr()))
 	case ValFunction:
 		return fmt.Sprintf("calc(%s)", v.FunctionName())
 	case ValMetaobject:
@@ -821,154 +821,6 @@ func formatConst(c semantics.Value) string {
 	default:
 		return "invalid"
 	}
-}
-
-// literalLabel prefixes the trace label of a literal expression.
-const literalLabel = "literal "
-
-// traceLabel names an expression node for a trace: its kind plus the token that
-// identifies it, which is stable across reformatting of the source.
-func traceLabel(node ast.Node) string {
-	switch n := node.(type) {
-	case nil:
-		return "nil"
-	case *ast.LiteralInteger:
-		return literalLabel + n.Value
-	case *ast.LiteralReal:
-		return literalLabel + n.Value
-	case *ast.LiteralBool:
-		return literalLabel + strconv.FormatBool(n.Value)
-	case *ast.LiteralString:
-		return literalLabel + n.Value
-	case *ast.LiteralInfinity:
-		return "literal *"
-	case *ast.NullExpr:
-		return "null"
-	case *ast.FeatureReference:
-		return "feature " + qualifiedNameToString(n.Name)
-	case *ast.QualifiedName:
-		return "feature " + qualifiedNameToString(n)
-	case *ast.FeatureChainExpr:
-		return "chain " + qualifiedNameToString(n.Member)
-	case *ast.OperatorExpr:
-		return "operator " + n.Operator.String()
-	case *ast.InvocationExpr:
-		return "invoke " + qualifiedNameToString(n.Type)
-	case *ast.SequenceExpr:
-		return fmt.Sprintf("sequence of %d", len(n.Elements))
-	case *ast.CollectExpr:
-		return "collect"
-	case *ast.SelectExpr:
-		return "select"
-	case *ast.IndexExpr:
-		return "index"
-	case *ast.BodyExpr:
-		return "body"
-	case *ast.ConstructorExpr:
-		return "construct " + qualifiedNameToString(n.Type)
-	case *ast.MetadataAccessExpr:
-		return "metadata"
-	case *ast.CastExpr:
-		return "cast " + qualifiedNameToString(n.TargetType)
-	default:
-		return nodeIdentifier(node)
-	}
-}
-
-// nodeIdentifier returns a stable identifier for an AST node.
-// Prefers named nodes (Ident.Name), falls back to node type.
-func nodeIdentifier(node ast.Node) string {
-	if node == nil {
-		return "nil"
-	}
-
-	switch n := node.(type) {
-	case *ast.Usage:
-		// A step written as a redefinition is traced under the name it
-		// answers to, the one it redefines.
-		if name, _ := ast.EffectiveName(n); name != "" {
-			return name
-		}
-		return fmt.Sprintf("usage_%s", n.Kind)
-	case *ast.Definition:
-		if n.Ident.Name != "" {
-			return n.Ident.Name
-		}
-		return fmt.Sprintf("def_%s", n.Kind)
-	case *ast.StateNode:
-		if n.Name != "" {
-			return n.Name
-		}
-		return "state_anonymous"
-	case *ast.InitialNode:
-		return controlNodeName(n.Name(), "initial")
-	case *ast.FinalNode:
-		return "done"
-	case *ast.ForkNode:
-		return controlNodeName(n.Name, "fork")
-	case *ast.JoinNode:
-		return controlNodeName(n.Name, "join")
-	case *ast.MergeNode:
-		return controlNodeName(n.Name, "merge")
-	case *ast.DecisionNode:
-		return controlNodeName(n.Name, "decision")
-	case *ast.ActionExecutionNode:
-		return controlNodeName(n.Name, "action")
-	case *ast.PseudostateNode:
-		return controlNodeName(n.Name, n.Kind.String())
-	case *ast.StateRegion:
-		return controlNodeName(n.Name, "region")
-	case *ast.WhileLoopActionNode:
-		variable, _ := n.Variable.DeclaredName()
-		return loopLabel(n.Kind, variable, n.Condition != nil)
-	case *ast.IfActionNode:
-		return "if"
-	case *ast.IfBranchNode:
-		return n.Kind.String()
-	case *ast.AssignmentActionNode:
-		return "assign " + chainText(n.Target)
-	case *ast.SendStatement:
-		return "send"
-	case *ast.PerformActionNode:
-		if inv := n.PerformedInvocation(); inv != nil {
-			return "perform " + qualifiedNameToString(inv.Type)
-		}
-		return "perform " + chainText(n.ActionRef)
-	case *ast.TerminateStatement:
-		if n.Target != nil {
-			return "terminate " + chainText(n.Target)
-		}
-		return "terminate"
-	case *ast.AcceptActionUsage:
-		return controlNodeName(n.Name, "accept")
-	default:
-		return fmt.Sprintf("%T", node)
-	}
-}
-
-// loopLabel names a loop by the keywords that introduce and end it and, for a
-// `for` loop, the variable it binds.
-func loopLabel(kind ast.LoopKind, variable string, conditioned bool) string {
-	switch kind {
-	case ast.LoopFor:
-		return "for " + variable
-	case ast.LoopUntil:
-		if !conditioned {
-			return "loop"
-		}
-		return "loop until"
-	default:
-		return "while"
-	}
-}
-
-// controlNodeName names an unnamed control node by what it does, since a Go
-// type name means nothing to someone reading a trace.
-func controlNodeName(name, kind string) string {
-	if name != "" {
-		return name
-	}
-	return kind
 }
 
 // recordCalcUsageExit closes the nesting level of a calc usage's evaluation,

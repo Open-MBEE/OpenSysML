@@ -348,7 +348,6 @@ func indexCalcGraphOrders(orders *sync.Map, graph *lower.ActionGraph, seen map[*
 		if order == nil {
 			continue
 		}
-		orders.Store(graph.DeclOf(id), order)
 		if len(stmts) > 0 {
 			orders.Store(&stmts[0], order)
 		}

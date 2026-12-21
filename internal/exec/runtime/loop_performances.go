@@ -29,7 +29,7 @@ type loopPerformer interface {
 // iteration of the loop it is nested in, else by the object around it; nil where neither holds one.
 func (e *performances) beginLoopPerformance(frame *actionFrame, stmt lower.Loop, within *Instance) (*Instance, error) {
 	// A loop node of a flow performs nothing but its loop: the frame is the loop's.
-	_, loopNode := frame.node.(*ast.WhileLoopActionNode)
+	_, loopNode := frame.decl().(*ast.WhileLoopActionNode)
 	around := frame
 	if loopNode {
 		around = frame.parent
@@ -97,7 +97,7 @@ func (e *performances) frameObject(frame *actionFrame) (*Instance, error) {
 	if owner == nil || err != nil {
 		return nil, err
 	}
-	if _, ok := frame.node.(*ast.Usage); !ok || frame.body {
+	if _, ok := frame.decl().(*ast.Usage); !ok || frame.body {
 		return owner, nil
 	}
 	// A named node begun before the run had an object takes its own now.

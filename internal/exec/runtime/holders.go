@@ -254,7 +254,7 @@ func (ctx *Context) returnedArguments(scope *symbols.Scope, call *ast.Invocation
 // chainTarget is how a call `x.f(a)` is applied as far as the model states it: by the
 // shape of the calc feature the chain denotes, which the named arguments bind parameters of.
 func (ctx *Context) chainTarget(scope *symbols.Scope, chain *ast.FeatureChainExpr, named []ast.NamedArg) *invocationTarget {
-	target := &invocationTarget{qualName: chainText(chain)}
+	target := &invocationTarget{qualName: lower.ChainText(chain)}
 	if sym, ok := ctx.resolveTarget(scope, chain); ok && sym != nil {
 		if shape, err := ctx.calcShapeOf(sym); err == nil {
 			target.calc, target.shape = sym, shape
@@ -337,11 +337,11 @@ type valueSource struct {
 func (ctx *Context) collectReturnedParameters(shape *loadedCalc, passed, params map[string]bool) {
 	w := returnedWalk{ctx: ctx, shape: shape, passed: passed, params: params,
 		locals: make(map[*symbols.Symbol][]valueSource), following: make(map[*symbols.Symbol]bool)}
-	w.walk(shape.Body)
+	w.walk(shape.Body, &shape.Exprs)
 	for _, binding := range shape.Bindings {
 		for i := range binding.Ends {
-			if binding.Ends[i].Path == "result" && binding.Ends[1-i].Expr != nil {
-				w.returns = append(w.returns, valueSource{scope: binding.Scope, expr: binding.Ends[1-i].Expr})
+			if binding.Ends[i].Path == "result" && binding.Ends[1-i].Stated() {
+				w.returns = append(w.returns, valueSource{scope: binding.Scope, expr: treeOf(&shape.BindingExprs, binding.Ends[1-i].ExprID)})
 			}
 		}
 	}
@@ -371,30 +371,38 @@ func (w *returnedWalk) written(in *symbols.Scope, name string, source valueSourc
 	}
 }
 
+// blockExprs is the table the ids of block's steps index: its flow's, else the enclosing body's.
+func blockExprs(block lower.Block, outer *lower.ExprTable) *lower.ExprTable {
+	if block.Graph != nil {
+		return block.Graph.Exprs
+	}
+	return outer
+}
+
 // walk collects the returns and the writes of stmts and of the statements nested in them.
-func (w *returnedWalk) walk(stmts []lower.Statement) {
+func (w *returnedWalk) walk(stmts []lower.Statement, exprs *lower.ExprTable) {
 	for _, stmt := range stmts {
 		switch s := stmt.(type) {
 		case lower.Return:
-			w.returns = append(w.returns, valueSource{scope: s.Scope, expr: s.Value})
+			w.returns = append(w.returns, valueSource{scope: s.Scope, expr: treeOf(exprs, s.ValueID)})
 		case lower.Declare:
-			w.written(s.Scope, s.Name, valueSource{scope: s.Scope, expr: s.Value})
+			w.written(s.Scope, s.Name, valueSource{scope: s.Scope, expr: treeOf(exprs, s.ValueID)})
 		case lower.Assign:
 			if s.Chain == nil {
-				w.written(s.Scope, s.Target, valueSource{scope: s.Scope, expr: s.Value})
+				w.written(s.Scope, s.Target, valueSource{scope: s.Scope, expr: treeOf(exprs, s.ValueID)})
 			}
 		case lower.If:
-			w.walk(s.Then.Steps())
+			w.walk(s.Then.Steps(), blockExprs(s.Then, exprs))
 			if s.Else != nil {
-				w.walk(s.Else.Steps())
+				w.walk(s.Else.Steps(), blockExprs(*s.Else, exprs))
 			}
 		case lower.Loop:
 			if s.Bound {
-				w.written(s.Body.Scope, s.Variable, valueSource{scope: s.Scope, expr: s.Collection})
+				w.written(s.Body.Scope, s.Variable, valueSource{scope: s.Scope, expr: treeOf(exprs, s.CollectionID)})
 			}
-			w.walk(s.Body.Steps())
+			w.walk(s.Body.Steps(), blockExprs(s.Body, exprs))
 		case lower.Block:
-			w.walk(s.Steps())
+			w.walk(s.Steps(), blockExprs(s, exprs))
 		}
 	}
 }

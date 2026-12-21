@@ -138,7 +138,7 @@ func TestConstraintNestedBlocksCarryTheirOwnPrecedence(t *testing.T) {
 		for i, stmt := range statements {
 			switch nested := stmt.(type) {
 			case If:
-				node := nested.Node.(*ast.IfActionNode)
+				node := nested.node.(*ast.IfActionNode)
 				if node.Then != nil {
 					walk(fmt.Sprintf("%s if %d", label, i), node.Then.Body, nested.Then.Steps(), nested.Then.Order)
 				}

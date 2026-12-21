@@ -9,12 +9,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// isCaseStep reports whether node is a case nested in a body, performed as a step.
-func isCaseStep(node ast.Node) bool {
-	usage, ok := node.(*ast.Usage)
-	return ok && lower.IsCaseNode(usage)
-}
-
 // stepSymbol resolves the symbol a nested usage node declares and the body declaring
 // it; nil when the node declares none.
 func stepSymbol(flow *lower.ActionGraph, node ast.Node) (*symbols.Symbol, *symbols.Scope) {
@@ -66,7 +60,7 @@ func (e *performances) performCase(perf *actionFrame) error {
 		return err
 	}
 	if !resumed {
-		sym, declaring, err := caseStepSymbol(perf.flow, perf.node)
+		sym, declaring, err := caseStepSymbol(perf.flow, perf.decl())
 		if err != nil {
 			return err
 		}
@@ -76,7 +70,7 @@ func (e *performances) performCase(perf *actionFrame) error {
 		f = &caseStepFrame{endStep: endStep}
 		if f.start, f.run, err = e.ctx.beginCalcUsage(reader, sym); err != nil {
 			endStep()
-			return fmt.Errorf("%s: %w", describeNode(perf.flow, perf.node), err)
+			return fmt.Errorf("%s: %w", perf.at.describe(), err)
 		}
 	}
 	if f.run == nil {
@@ -88,7 +82,7 @@ func (e *performances) performCase(perf *actionFrame) error {
 		}
 		if err != nil {
 			f.endStep()
-			return fmt.Errorf("%s: %w", describeNode(perf.flow, perf.node), err)
+			return fmt.Errorf("%s: %w", perf.at.describe(), err)
 		}
 		f.run = run
 	}
@@ -96,7 +90,7 @@ func (e *performances) performCase(perf *actionFrame) error {
 	run := f.run
 	outputs, err := run.outputValues(e.ctx)
 	if err != nil {
-		return fmt.Errorf("%s: %w", describeNode(perf.flow, perf.node), err)
+		return fmt.Errorf("%s: %w", perf.at.describe(), err)
 	}
 	for _, out := range outputs {
 		perf.features[out.Name] = ast.DirOut

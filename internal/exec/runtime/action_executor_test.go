@@ -132,7 +132,7 @@ func TestActionExecutor_GraphExtraction(t *testing.T) {
 	}
 
 	successors := exec.graph.EdgesOf(nodeID(exec.graph, initial))
-	if len(successors) != 1 || successors[0].Target != final {
+	if len(successors) != 1 || exec.graph.DeclOf(successors[0].TargetID) != final {
 		t.Error("expected edge from initial to final")
 	}
 }
@@ -1006,7 +1006,7 @@ func TestActionExecutor_ObjectFlow(t *testing.T) {
 	if flows[0].TargetPin != "input" {
 		t.Errorf("expected target pin 'input', got %q", flows[0].TargetPin)
 	}
-	if flows[0].Target != action2 {
+	if (NodeRef{Graph: exec.graph, ID: flows[0].TargetID}).Node() != action2 {
 		t.Error("expected target to be action2 node")
 	}
 

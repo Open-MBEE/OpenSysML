@@ -24,7 +24,7 @@ func TestToStateGraph_KeepsValuelessAttributes(t *testing.T) {
 	if len(graph.Attributes) != 1 {
 		t.Fatalf("attributes = %d, want 1", len(graph.Attributes))
 	}
-	if got := graph.Attributes[0]; got.Name != "count" || got.Value != nil {
+	if got := graph.Attributes[0]; got.Name != "count" || got.value != nil {
 		t.Errorf("attribute = %#v, want valueless count", got)
 	}
 }

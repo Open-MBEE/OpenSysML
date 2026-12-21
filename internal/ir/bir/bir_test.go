@@ -150,6 +150,7 @@ func TestValidateRefusesAReferenceToNoRecord(t *testing.T) {
 		{"flows[1].nodes[1].edges[1].gate.edge", func(a *Artifact) {
 			a.Flows[0].Nodes[0].Edges[0].Gate = &EdgeRef{Node: 1, Edge: 2}
 		}, sampleAction},
+		{"flows[1].nodes[1].edges[1].flow", func(a *Artifact) { a.Flows[0].Nodes[0].Edges[0].Flow = 1 }, sampleAction},
 		{"flows[1].nodes[2].blockNodes[1].node", func(a *Artifact) {
 			a.Flows[0].Nodes[1].BlockNodes = []NodeRef{{Flow: 1, Node: 3}}
 		}, sampleAction},

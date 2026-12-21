@@ -170,7 +170,7 @@ package OpenSysMLExecution {
     part def SharedModel :> CodeUnit {
         attribute :>> goPackage = "internal/exec/runtime";
         attribute :>> memoized = true;
-        attribute memoTables : String = "actionGraphs, chainDeclarations, classifierBehaviors, features, footprints, orders, subsetsTransitively, subsetters";
+        attribute memoTables : String = "actionGraphs, chainDeclarations, classifierBehaviors, features, footprints, subsetsTransitively, subsetters";
         attribute iteratesObjectFeatures : Boolean = true;
     }
 

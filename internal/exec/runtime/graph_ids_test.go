@@ -168,8 +168,6 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 			c.errorf("NodeIDOf(DeclOf(%d)) = %d, %t", id, got, ok)
 		}
 		for _, edge := range g.EdgesOf(id) {
-			c.node(g, "ActionEdge.Source", edge.Source, edge.SourceID)
-			c.node(g, "ActionEdge.Target", edge.Target, edge.TargetID)
 			if edge.SourceID != id || edge.TargetID == 0 {
 				c.errorf("edge %d -> %d listed under %d", edge.SourceID, edge.TargetID, id)
 			}
@@ -183,7 +181,7 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 			}
 		}
 		for _, flow := range g.FlowsOf(id) {
-			c.node(g, "ObjectFlow.Target", flow.Target, flow.TargetID)
+			c.id(g, "ObjectFlow.TargetID", flow.TargetID, false)
 			if !g.ReceivesFlow(flow.TargetID) {
 				c.errorf("ReceivesFlow(%d) is false at the target of a flow from %d", flow.TargetID, id)
 			}
@@ -211,8 +209,8 @@ func (c *graphIDCheck) action(g *lower.ActionGraph) {
 	}
 	for _, bindings := range [][]lower.PinBinding{g.Bindings, g.ValueBindings} {
 		for _, b := range bindings {
-			c.node(g, "PinBinding.Node", b.Node, b.NodeID)
-			c.node(g, "PinBinding.OtherNode", b.OtherNode, b.OtherNodeID)
+			c.id(g, "PinBinding.NodeID", b.NodeID, false)
+			c.id(g, "PinBinding.OtherNodeID", b.OtherNodeID, !b.OtherAtNode())
 		}
 	}
 }
@@ -315,9 +313,6 @@ func (c *graphIDCheck) state(g *lower.StateGraph) {
 		if g.TransID[trans] == 0 || !slices.Contains(g.TransitionsOf(trans.SourceRef), trans) {
 			c.errorf("transition %d is not among those leaving %v", g.TransID[trans], trans.SourceRef)
 		}
-		c.vertex(g, "Transition.Source", trans.Source, trans.SourceRef)
-		c.vertex(g, "Transition.Target", trans.Target, trans.TargetRef)
-		c.stateID(g, "Transition.Owner", trans.Owner, trans.OwnerID)
 		c.behaviors(g, "effect", trans.Effect)
 		if trans.TargetRef.Kind == program.VertexTerminate {
 			stateIn("TerminateOwnerOf", g.TerminateOwnerOf(trans.TargetRef))
@@ -335,10 +330,6 @@ func (c *graphIDCheck) state(g *lower.StateGraph) {
 func (c *graphIDCheck) entries(g *lower.StateGraph, list []*lower.EntryTransition) {
 	c.t.Helper()
 	for _, entry := range list {
-		c.stateID(g, "EntryTransition.Target", entry.Target, entry.TargetID)
-		if (entry.Via != nil) != (entry.ViaID != 0) || g.Provenance.Pseudostate(entry.ViaID) != entry.Via {
-			c.errorf("EntryTransition.Via: id %d does not name it", entry.ViaID)
-		}
 		c.behaviors(g, "entry transition", entry.Effect)
 	}
 }
@@ -358,9 +349,9 @@ func TestPerformedPinBindingIDs(t *testing.T) {
 	check := graphIDCheck{t: t, model: "performed bindings"}
 	between := 0
 	for _, b := range bindings {
-		check.node(graph, "PinBinding.Node", b.Node, b.NodeID)
-		check.node(graph, "PinBinding.OtherNode", b.OtherNode, b.OtherNodeID)
-		if b.OtherNode != nil {
+		check.id(graph, "PinBinding.NodeID", b.NodeID, false)
+		check.id(graph, "PinBinding.OtherNodeID", b.OtherNodeID, !b.OtherAtNode())
+		if b.OtherAtNode() {
 			between++
 		}
 	}

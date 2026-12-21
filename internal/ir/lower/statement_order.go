@@ -1,6 +1,7 @@
 package lower
 
 import (
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -31,9 +32,9 @@ func BodyStatementOrder(graph *ActionGraph, node ast.Node, stmts []Statement) *S
 	return bodyStatementOrder(graph, node, nil, stmts, nil)
 }
 
-// FlowNodeStatementOrder is the order of stmts of node in graph, run in place under a node of host: a pin
+// FlowNodeStatementOrder is the order of stmts of graph's node id, run in place under a node of host: a pin
 // is its declaring node's (KerML 7.3.2.6), so the nodes of graph and of each flow around it up to host keep theirs.
-func FlowNodeStatementOrder(graph *ActionGraph, node ast.Node, host *ActionGraph, stmts []Statement) *StatementOrder {
+func FlowNodeStatementOrder(graph *ActionGraph, id program.NodeID, host *ActionGraph, stmts []Statement) *StatementOrder {
 	declared := declaredFeatures(graph)
 	for around := graph; around != host; {
 		if around = around.Enclosing; around == nil {
@@ -48,7 +49,7 @@ func FlowNodeStatementOrder(graph *ActionGraph, node ast.Node, host *ActionGraph
 			}
 		}
 	}
-	return bodyStatementOrder(graph, node, declared, stmts, nil)
+	return bodyStatementOrder(graph, graph.DeclOf(id), declared, stmts, nil)
 }
 
 // sequencedOrder is the order of stmts where each one precedes the next, whatever they touch.
@@ -85,11 +86,11 @@ func statementPrecedence(members []ast.Node, stmts []Statement) ([][]bool, map[*
 			continue
 		}
 		if unsupported, ok := stmt.(Unsupported); ok {
-			if _, succession := unsupported.Node.(*ast.SuccessionEdge); succession {
+			if _, succession := unsupported.node.(*ast.SuccessionEdge); succession {
 				continue
 			}
 		}
-		if node := StatementNode(stmt); node != nil {
+		if node := statementNode(stmt); node != nil {
 			index[node] = i
 		}
 	}
@@ -145,7 +146,7 @@ func discardMatchedSuccessions(members []ast.Node, stmts []Statement) []Statemen
 	filtered := make([]Statement, 0, len(stmts))
 	for _, stmt := range stmts {
 		unsupported, ok := stmt.(Unsupported)
-		edge, succession := unsupported.Node.(*ast.SuccessionEdge)
+		edge, succession := unsupported.node.(*ast.SuccessionEdge)
 		if ok && succession && matched[edge] {
 			continue
 		}
@@ -250,7 +251,7 @@ func (o *StatementOrder) skipSuccessions(stmts []Statement, matched map[*ast.Suc
 		if !ok {
 			continue
 		}
-		edge, ok := unsupported.Node.(*ast.SuccessionEdge)
+		edge, ok := unsupported.node.(*ast.SuccessionEdge)
 		o.skipped[i] = ok && matched[edge]
 	}
 }

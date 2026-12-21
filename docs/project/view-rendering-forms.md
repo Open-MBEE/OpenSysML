@@ -695,10 +695,10 @@ digraph "VehicleViews::vehicleView" {
   row of it and no edge is written for it; a child boxed outside keeps its edge; a member child
   with no position at all lists in a compartment of its owner's box (see *Compartment rows*
   below). Since DOT edges join nodes, not subgraphs, every cluster holds an invisible,
-  sizeless anchor node named by the cluster's own ID; an edge whose end is a cluster names that
-  anchor, so the rendering's endpoints survive verbatim, and is clipped at the cluster with
-  `lhead`/`ltail` — except at an end that encloses the other, where the edge starts or ends
-  inside it rather than at a border it never crosses.
+  sizeless anchor node named by the cluster's own ID. An unpositioned edge names that anchor
+  and clips to the border with `lhead`/`ltail`; a positioned edge names an invisible pin at
+  the border instead, since neato ignores those attributes. When a cluster end encloses
+  the other end, the edge keeps the anchor and starts or ends inside the cluster.
 - **State kind.** A state is a rounded box, a region a dashed cluster, the start pseudo-state a
   `point`, an initial state a `circle`, a final state a `doublecircle` — an unnamed initial or
   final one the filled black UML dot, a named one a labelled ring; a transition's label is the
@@ -1307,7 +1307,12 @@ digraph "PlantViews::placedView" {
   on a point already pinned, a canvas corner under a frame as large as the canvas, is replaced
   by a point clear of it on each of the corner's two sides (`holdingPoints`), since Graphviz
   routes no orthogonal edge once two nodes touch.
-- **Edges.** A `Route` becomes `pos` as the cubic B-spline Graphviz reads: each segment's ends
+- **Edges.** An edge or note anchor that clips to a cluster uses a pinned, invisible,
+  sizeless point on the border. The point faces the other end, or the adjacent waypoint
+  of a routed edge. A pin uses the route's endpoint if it is already on the border;
+  under `splines=ortho` the pin can slide along the border to clear nearby nodes and pins.
+  This makes the edge meet the border under both `dot -Tpng` and `neato -n -Tpng`.
+  A `Route` becomes `pos` as the cubic B-spline Graphviz reads: each segment's ends
   are its own control points, so the spline is the polyline through the waypoints. A route of
   one waypoint draws no line; it is left out and noticed as `// not represented:`. The edge's
   texts are placed too (`labelPlacer` in `edge_labels.go`): its own label as `lp` beside the

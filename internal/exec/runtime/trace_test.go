@@ -561,8 +561,8 @@ func TestNodeIdentifierNamesControlNodes(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		if got := nodeIdentifier(tc.node); got != tc.want {
-			t.Errorf("nodeIdentifier(%T) = %q, want %q", tc.node, got, tc.want)
+		if got := lower.NodeLabel(tc.node); got != tc.want {
+			t.Errorf("lower.NodeLabel(%T) = %q, want %q", tc.node, got, tc.want)
 		}
 	}
 }
@@ -571,7 +571,7 @@ func TestNodeIdentifierNamesControlNodes(t *testing.T) {
 func TestShortNamedForLoopLabelsAgree(t *testing.T) {
 	node := &ast.WhileLoopActionNode{Kind: ast.LoopFor, Variable: ast.Identification{ShortName: "v"}}
 	stmt := lower.Loop{Kind: ast.LoopFor, Variable: "v", Node: node}
-	if token, statement := nodeIdentifier(node), stmtLabel(stmt); token != "for v" || statement != token {
+	if token, statement := lower.NodeLabel(node), stmtLabel(stmt); token != "for v" || statement != token {
 		t.Errorf("token label %q, statement label %q, want both %q", token, statement, "for v")
 	}
 }

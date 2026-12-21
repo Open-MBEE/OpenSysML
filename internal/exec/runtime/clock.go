@@ -253,7 +253,7 @@ func (ctx *Context) ClockMagnitude(val Value, what string) (float64, error) {
 // dueInstant is when a time trigger comes due: `after d` counts from now (a
 // negative delay is refused); `at t` is taken as read, one already past due now.
 // Either must be finite, and so must the instant a delay leads to.
-func (ctx *Context) dueInstant(t *ast.TimeEvent, val Value, what string) (float64, error) {
+func (ctx *Context) dueInstant(absolute bool, val Value, what string) (float64, error) {
 	magnitude, err := ctx.timeMagnitude(val, what)
 	if err != nil {
 		return 0, err
@@ -264,7 +264,7 @@ func (ctx *Context) dueInstant(t *ast.TimeEvent, val Value, what string) (float6
 	if math.IsInf(magnitude, 0) {
 		return 0, fmt.Errorf("%w: %s is infinite", ErrNegativeDuration, what)
 	}
-	if t.Absolute {
+	if absolute {
 		if magnitude <= ctx.clock.now {
 			return ctx.clock.now, nil
 		}
@@ -329,18 +329,22 @@ func (ctx *Context) timeMagnitude(val Value, what string) (float64, error) {
 }
 
 // judgeTimeTriggerType refuses, before evaluating it, the trigger argument
-// validation refuses; one the declarations leave open is left to its value.
-func (ctx *Context) judgeTimeTriggerType(scope *symbols.Scope, t *ast.TimeEvent) error {
-	c := ctx.model.semantics.TimeEventConforms(scope, t)
+// validation refuses; one the declarations leave open is left to its value. The
+// argument is the time as written, an instant for an absolute trigger.
+func (ctx *Context) judgeTimeTriggerType(scope *symbols.Scope, time ast.Node, absolute bool) error {
+	if time == nil {
+		return nil
+	}
+	c := ctx.model.semantics.ExprConformsToLibrary(scope, time, semantics.TimeEventType(absolute))
 	if !c.Known || c.Holds {
 		return nil
 	}
 	keyword := "after"
-	if t.Absolute {
+	if absolute {
 		keyword = "at"
 	}
 	return fmt.Errorf("%w: `%s %s` must be a %s, found %s",
-		errTimeTriggerType, keyword, ctx.bindingExprText(t.Duration, scope), semantics.TimeEventType(t), c.Found)
+		errTimeTriggerType, keyword, ctx.bindingExprText(time, scope), semantics.TimeEventType(absolute), c.Found)
 }
 
 // durationInClockUnits expresses a quantity in the clock's unit, reporting a

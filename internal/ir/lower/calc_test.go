@@ -134,3 +134,55 @@ func TestToCalcIDsDenseAndDeterministic(t *testing.T) {
 		t.Fatalf("two lowerings differ:\n%+v\n%+v", first, second)
 	}
 }
+
+// TestCalcBindingEndsCarryIDsOfTheirOwnTable pins that the ends of a calculation's bindings are
+// interned apart from the expressions its body reads, and what an end reports of what it states.
+func TestCalcBindingEndsCarryIDsOfTheirOwnTable(t *testing.T) {
+	_, trees := identityCalc(t, `package P {
+		calc def Pick {
+			in xs : ScalarValues::Integer[*];
+			in y : ScalarValues::Integer;
+			attribute held : ScalarValues::Integer;
+			bind result = y;
+			bind held = xs#(2);
+			return : ScalarValues::Integer;
+		}
+	}`, "Pick")
+	if len(trees.Bindings) != 2 {
+		t.Fatalf("%d bindings, want 2", len(trees.Bindings))
+	}
+	stated, selecting := 0, 0
+	for _, binding := range trees.Bindings {
+		for _, end := range binding.Ends {
+			if end.Stated() != (end.ExprID != 0) || end.Selects() != (end.IndexID != 0) {
+				t.Errorf("end %q: stated %t with id %d, selects %t with id %d", end.Path, end.Stated(), end.ExprID, end.Selects(), end.IndexID)
+			}
+			if end.Stated() {
+				stated++
+				if entry := trees.BindingExprs.Entry(end.ExprID); entry == nil || entry.Tree != end.expr {
+					t.Errorf("end %q: id %d is not its expression in the bindings' table", end.Path, end.ExprID)
+				}
+			}
+			if end.Selects() {
+				selecting++
+				if entry := trees.BindingExprs.Entry(end.IndexID); entry == nil || entry.Tree != end.index {
+					t.Errorf("end %q: id %d is not its index in the bindings' table", end.Path, end.IndexID)
+				}
+			}
+		}
+	}
+	// What the body reads decides whether the calc closes over what is around it.
+	trees.Exprs.Each(func(entry *ExprEntry) bool {
+		for _, binding := range trees.Bindings {
+			for _, end := range binding.Ends {
+				if end.Selects() && (entry.Tree == end.expr || entry.Tree == end.index) {
+					t.Errorf("the end %q is among the expressions the calc's body reads", end.Path)
+				}
+			}
+		}
+		return true
+	})
+	if stated == 0 || selecting != 1 {
+		t.Fatalf("%d ends state an expression and %d select an element, want some and 1", stated, selecting)
+	}
+}

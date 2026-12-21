@@ -301,11 +301,12 @@ func TestCompositeCompletionQueuesItsTransitionsLikeALeaf(t *testing.T) {
 		var out []string
 		for _, event := range events {
 			trans, ok := event.Payload.(*lower.Transition)
-			if !ok || trans.Trigger != nil {
+			if !ok || trans.Awaits.Kind != lower.TriggerNone {
 				out = append(out, "not a completion event")
 				continue
 			}
-			out = append(out, fmt.Sprintf("%s->%s@%g", StateVertexName(trans.Source), StateVertexName(trans.Target), event.Timestamp))
+			source, target := trans.EndNames()
+			out = append(out, fmt.Sprintf("%s->%s@%g", source, target, event.Timestamp))
 		}
 		return out
 	}

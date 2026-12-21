@@ -746,7 +746,7 @@ func TestHeldImageCarriesAPausedAction(t *testing.T) {
 	if got := featureInt(t, dst, copied, "woken"); got != 9 {
 		t.Errorf("the copy's woken = %d, want 9", got)
 	}
-	if got := imaged.Traversals(); imaged.TraversalCount() != taken+1 || len(got) != 1 || ActionNodeName(got[0].Edge.Source) != "mark" {
+	if got := imaged.Traversals(); imaged.TraversalCount() != taken+1 || len(got) != 1 || ActionNodeName(got[0].Flow.DeclOf(got[0].Edge.SourceID)) != "mark" {
 		t.Errorf("the copy took %d successions keeping %v, want the imaged %d and mark then done, keeping that one", imaged.TraversalCount(), got, taken)
 	}
 	if action.State() != StateSuspended || action.TraversalCount() != taken {
@@ -1041,7 +1041,7 @@ func TestHeldImageCarriesNestedUnorderedRepeatedActionBarriers(t *testing.T) {
 func repetitionsForNode(frame *actionFrame, node ast.Node) []*stepRepetition {
 	var found []*stepRepetition
 	for _, state := range frame.repeats {
-		if state.node == node {
+		if state.at.Node() == node {
 			found = append(found, state)
 		}
 	}

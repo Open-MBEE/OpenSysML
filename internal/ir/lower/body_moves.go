@@ -17,7 +17,7 @@ func ReadsAtStart(graph *ActionGraph, node ast.Node) bool {
 		return false
 	}
 	for _, feature := range graph.featuresAt(node) {
-		if feature.Value != nil {
+		if feature.value != nil {
 			return true
 		}
 	}
@@ -84,7 +84,7 @@ func FlowSharesMoves(graph *ActionGraph) bool {
 		if scope == nil {
 			scope = graph.Scope
 		}
-		b.reads(scope, attr.Value)
+		b.reads(scope, attr.value)
 	}
 	if touches(b.footprint) {
 		shared++
@@ -178,7 +178,7 @@ func bodyMoves(graph *ActionGraph, node ast.Node) []bodyMove {
 	if ReadsAtStart(graph, node) {
 		b := builder()
 		for _, f := range graph.featuresAt(node) {
-			b.reads(f.Scope, f.Value)
+			b.reads(f.Scope, f.value)
 			if f.Direction == ast.DirOut || f.Direction == ast.DirInOut || f.IsResult {
 				b.write(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: node})
 			}
@@ -196,7 +196,7 @@ func bodyMoves(graph *ActionGraph, node ast.Node) []bodyMove {
 				}
 			case If:
 				b := builder()
-				b.reads(s.Scope, s.Condition)
+				b.reads(s.Scope, s.condition)
 				moves = append(moves, bodyMove{footprint: b.footprint, times: 1})
 				walk(s.Then.Statements)
 				if s.Else != nil {
@@ -259,12 +259,12 @@ func selfConcurrent(graph *ActionGraph, node ast.Node) bool {
 		n := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
 		for _, edge := range graph.edgesAt(n) {
-			if edge.Target == node {
+			if edge.target == node {
 				return true
 			}
-			if !seen[edge.Target] {
-				seen[edge.Target] = true
-				stack = append(stack, edge.Target)
+			if !seen[edge.target] {
+				seen[edge.target] = true
+				stack = append(stack, edge.target)
 			}
 		}
 	}

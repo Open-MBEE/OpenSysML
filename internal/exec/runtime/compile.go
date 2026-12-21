@@ -420,7 +420,7 @@ func (c *calcCompiler) singleReturn() (lower.Return, bool) {
 		return lower.Return{}, false
 	}
 	ret, ok := c.shape.Steps[0].(lower.Return)
-	return ret, ok && ret.Value != nil
+	return ret, ok && ret.Valued()
 }
 
 // compileReturnBody compiles a body that is one return as the expression itself,
@@ -429,7 +429,7 @@ func (c *calcCompiler) compileReturnBody(cell *compiledCalc, ret lower.Return, l
 	if err := plainScope(ret.Scope); err != nil {
 		return err
 	}
-	body, err := c.compileNode(ret.Value, ret.Scope, layout)
+	body, err := c.compileNode(treeOf(&c.shape.Exprs, ret.ValueID), ret.Scope, layout)
 	if err != nil {
 		return err
 	}

@@ -15,11 +15,11 @@ type EntryTransition struct {
 	// succession usage or a `first start then s;` marker.
 	Decl ast.Node
 	// Guard is nil for an unconditional entry transition.
-	Guard ast.Node
+	guard ast.Node
 	// GuardID is Guard in the table of the machine.
 	GuardID program.ExprID
-	Target  *ast.StateNode
-	Via     *ast.PseudostateNode
+	target  *ast.StateNode
+	via     *ast.PseudostateNode
 	// TargetID and ViaID are Target and Via by id, 0 for none.
 	TargetID program.StateID
 	ViaID    program.PseudoID
@@ -96,7 +96,7 @@ func (g *StateGraph) EntryOwner(owner ast.Node) ast.Node {
 // UnconditionalStart is the state a body starts in whatever its guards say.
 func (g *StateGraph) UnconditionalStart(owner ast.Node) *ast.StateNode {
 	transitions := g.StartOf(owner)
-	if len(transitions) == 0 || transitions[0].Guard != nil {
+	if len(transitions) == 0 || transitions[0].guard != nil {
 		return nil
 	}
 	switch target := entryTransitionTarget(transitions[0]).(type) {
@@ -114,14 +114,14 @@ func (g *StateGraph) unconditionalEntryTarget(target ast.Node, seen map[*ast.Pse
 	case *ast.StateNode:
 		return node
 	case *ast.PseudostateNode:
-		if seen[node] || len(g.transitionsFrom(node)) != 1 || g.transitionsFrom(node)[0].Guard != nil {
+		if seen[node] || len(g.transitionsFrom(node)) != 1 || g.transitionsFrom(node)[0].guard != nil {
 			return nil
 		}
 		if seen == nil {
 			seen = make(map[*ast.PseudostateNode]bool)
 		}
 		seen[node] = true
-		return g.unconditionalEntryTarget(g.transitionsFrom(node)[0].Target, seen)
+		return g.unconditionalEntryTarget(g.transitionsFrom(node)[0].target, seen)
 	default:
 		return nil
 	}
@@ -161,10 +161,10 @@ func (g *StateGraph) redesignateInitials() {
 }
 
 func entryTransitionTarget(transition *EntryTransition) ast.Node {
-	if transition.Via != nil {
-		return transition.Via
+	if transition.via != nil {
+		return transition.via
 	}
-	return transition.Target
+	return transition.target
 }
 
 // entryOwner is the body an entry transition written in state's body starts: the
@@ -201,7 +201,7 @@ func lowerEntryTransition(graph *StateGraph, member *ast.TransitionMember, owner
 		return err
 	}
 	entryScope := symbols.TriggerScope(scope, member)
-	entry := &EntryTransition{Decl: member, Guard: member.Guard, Scope: entryScope}
+	entry := &EntryTransition{Decl: member, guard: member.Guard, Scope: entryScope}
 	return addEntryTransitionTarget(graph, entry, target, entryOwner, scope)
 }
 
@@ -210,13 +210,13 @@ func lowerEntryTransition(graph *StateGraph, member *ast.TransitionMember, owner
 func addEntryTransitionTarget(graph *StateGraph, entry *EntryTransition, target, owner ast.Node, targetScope *symbols.Scope) error {
 	switch vertex := target.(type) {
 	case *ast.StateNode:
-		entry.Target = vertex
+		entry.target = vertex
 	case *ast.PseudostateNode:
 		if vertex.Kind != ast.PseudostateJunction && vertex.Kind != ast.PseudostateChoice ||
 			graph.declaredIn[vertex] != targetScope {
 			return &EntryTransitionTargetError{Target: target}
 		}
-		entry.Via = vertex
+		entry.via = vertex
 	default:
 		return &EntryTransitionTargetError{Target: target}
 	}

@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -29,19 +30,19 @@ func (e *performances) subflowOf(graph *lower.ActionGraph, node ast.Node) (*lowe
 	return sub, sub != nil
 }
 
-// unfoldSubflow returns the flow a node's performance runs; a deferred typed
+// unfoldSubflow returns the flow the performance of a node named name runs; a deferred typed
 // body is lowered and validated here, as eager ones were at initialize().
-func unfoldSubflow(sub *lower.Subflow, node ast.Node) (*lower.ActionGraph, error) {
+func unfoldSubflow(sub *lower.Subflow, name string) (*lower.ActionGraph, error) {
 	if sub.Deferred == nil {
 		return sub.Graph, nil
 	}
 	graph, err := sub.Unfold()
 	if err != nil {
-		return nil, fmt.Errorf("%w: action node %s: %w", errInvalidActionFlow, ActionNodeName(node), err)
+		return nil, fmt.Errorf("%w: action node %s: %w", errInvalidActionFlow, name, err)
 	}
 	if err := lower.FlowStartError(graph); err != nil {
 		return nil, fmt.Errorf("%w: no initial node found in action node %s: %w",
-			errInvalidActionFlow, ActionNodeName(node), err)
+			errInvalidActionFlow, name, err)
 	}
 	if err := validateSubflows(graph); err != nil {
 		return nil, err
@@ -58,20 +59,20 @@ func unfoldSubflow(sub *lower.Subflow, node ast.Node) (*lower.ActionGraph, error
 // initialize(), so an unbuildable one is an error here.
 func (e *ActionExecutor) enterSubflow(tokenIdx int, perf *actionFrame) error {
 	token := &e.tokens[tokenIdx]
-	node := token.Node()
+	name := token.NodeName()
 	if perf.graph != nil && perf.graph.Invalid != nil {
 		return fmt.Errorf("%w: action node %s: %w",
-			errInvalidActionFlow, ActionNodeName(node), perf.graph.Invalid)
+			errInvalidActionFlow, name, perf.graph.Invalid)
 	}
 	if perf.graph == nil {
 		return fmt.Errorf("%w: action node %s owns a flow that cannot be built",
-			errInvalidActionFlow, ActionNodeName(node))
+			errInvalidActionFlow, name)
 	}
 	if err := lower.FlowStartError(perf.graph); err != nil {
 		return fmt.Errorf("%w: no initial node found in action node %s: %w",
-			errInvalidActionFlow, ActionNodeName(node), err)
+			errInvalidActionFlow, name, err)
 	}
-	starts := perf.graph.Starts()
+	starts := perf.graph.StartIDs()
 	token.frame = perf
 	token.Via = lower.ActionEdge{}
 	token.moved = e.sweep
@@ -80,13 +81,13 @@ func (e *ActionExecutor) enterSubflow(tokenIdx int, perf *actionFrame) error {
 	token.repetition = 0
 	token.repetitionGroup = 0
 	if tr := e.trace(); tr != nil {
-		tr.recordActionNodeEnter(ActionNodeName(node))
+		tr.recordActionNodeEnter(name)
 	}
 	perf.live = len(starts)
 	if len(starts) == 0 {
 		return e.leaveSubflow(tokenIdx)
 	}
-	token.Location = refOf(perf.graph, starts[0])
+	token.Location = NodeRef{Graph: perf.graph, ID: starts[0]}
 	e.recordTokenAt(token, nil)
 	e.seedTokens(perf, starts[1:], e.sweep)
 	return nil
@@ -94,9 +95,9 @@ func (e *ActionExecutor) enterSubflow(tokenIdx int, perf *actionFrame) error {
 
 // seedTokens puts a token of frame's flow at each of starts, the nodes a
 // performance of it starts at concurrently (lower.StartFlow).
-func (e *ActionExecutor) seedTokens(frame *actionFrame, starts []ast.Node, moved uint64) {
+func (e *ActionExecutor) seedTokens(frame *actionFrame, starts []program.NodeID, moved uint64) {
 	for _, start := range starts {
-		e.tokens = append(e.tokens, Token{ID: e.nextTokenID, Location: refOf(frame.graph, start), frame: frame, moved: moved})
+		e.tokens = append(e.tokens, Token{ID: e.nextTokenID, Location: NodeRef{Graph: frame.graph, ID: start}, frame: frame, moved: moved})
 		e.nextTokenID++
 		e.recordTokenAt(&e.tokens[len(e.tokens)-1], nil)
 	}
@@ -164,7 +165,7 @@ func (e *ActionExecutor) runSubflow(perf *actionFrame) error {
 // enterBodyFlow starts the flow perf owns for a body statement performing its
 // node, with a token at each node it starts at.
 func (e *ActionExecutor) enterBodyFlow(perf *actionFrame) (*subflowFrame, error) {
-	node := perf.node
+	node := perf.decl()
 	if perf.graph != nil && perf.graph.Invalid != nil {
 		return nil, fmt.Errorf("%w: %s: %w",
 			errInvalidActionFlow, perf.describe(), perf.graph.Invalid)
@@ -180,7 +181,7 @@ func (e *ActionExecutor) enterBodyFlow(perf *actionFrame) (*subflowFrame, error)
 		return nil, fmt.Errorf("%w: no node starts the flow %s owns: %w",
 			errInvalidActionFlow, perf.describe(), err)
 	}
-	starts := perf.graph.Starts()
+	starts := perf.graph.StartIDs()
 	perf.inBody = true
 	perf.live = len(starts)
 	e.seedTokens(perf, starts, 0)
@@ -390,7 +391,7 @@ func (e *ActionExecutor) drawOneMove(perf *actionFrame) (acted, performed bool, 
 		did, err = e.stepTokenNoting(i, &order)
 		schedule.Acted(id, did)
 		if did {
-			acted, performed = true, e.performs(t.frame, t.Node())
+			acted, performed = true, e.tokenPerforms(t)
 		}
 		if err == nil && did {
 			err = e.movedViolation()
@@ -463,8 +464,8 @@ func (e *ActionExecutor) silentMove(t Token) bool {
 	if t.body != nil {
 		return false
 	}
-	switch t.Node().(type) {
-	case *ast.InitialNode, *ast.ForkNode, *ast.JoinNode, *ast.MergeNode:
+	switch t.form() {
+	case lower.FormInitial, lower.FormFork, lower.FormJoin, lower.FormMerge:
 	default:
 		return false
 	}
@@ -473,7 +474,7 @@ func (e *ActionExecutor) silentMove(t Token) bool {
 		return false
 	}
 	for _, edge := range graph.EdgesOf(t.Location.ID) {
-		if edge.Guard != nil || edge.Probability != nil {
+		if edge.Guarded() || edge.Probability != nil {
 			return false
 		}
 	}
@@ -482,7 +483,7 @@ func (e *ActionExecutor) silentMove(t Token) bool {
 
 // subflowMoved compares where perf's tokens sit with where they sat before a step,
 // reporting whether any moved and whether one performed its node.
-func (e *ActionExecutor) subflowMoved(perf *actionFrame, before map[int64]ast.Node, performing map[int64]bool) (moved, performed bool, err error) {
+func (e *ActionExecutor) subflowMoved(perf *actionFrame, before map[int64]NodeRef, performing map[int64]bool) (moved, performed bool, err error) {
 	after := e.subflowLocations(perf)
 	moved = len(after) != len(before)
 	for id, location := range after {
@@ -510,10 +511,10 @@ func (e *ActionExecutor) yieldedIn(perf *actionFrame, pauses int64) bool {
 }
 
 // subflowLocations returns where each token of perf's flow sits, by token ID.
-func (e *ActionExecutor) subflowLocations(perf *actionFrame) map[int64]ast.Node {
-	locations := make(map[int64]ast.Node)
+func (e *ActionExecutor) subflowLocations(perf *actionFrame) map[int64]NodeRef {
+	locations := make(map[int64]NodeRef)
 	for _, idx := range e.tokensIn(perf) {
-		locations[e.tokens[idx].ID] = e.tokens[idx].Node()
+		locations[e.tokens[idx].ID] = e.tokens[idx].Location
 	}
 	return locations
 }
@@ -523,7 +524,7 @@ func (e *ActionExecutor) subflowLocations(perf *actionFrame) map[int64]ast.Node 
 func (e *ActionExecutor) performingTokens(perf *actionFrame) map[int64]bool {
 	performing := make(map[int64]bool)
 	for _, idx := range e.tokensIn(perf) {
-		if t := e.tokens[idx]; e.performs(t.frame, t.Node()) {
+		if t := e.tokens[idx]; e.tokenPerforms(t) {
 			performing[t.ID] = true
 		}
 	}
@@ -536,16 +537,26 @@ func (e *ActionExecutor) nextStepPerforms(perf *actionFrame) bool {
 	return len(e.performingTokens(perf)) > 0
 }
 
+// tokenPerforms is performs of the node the token stands at; the token of a state-space
+// run stands at the action itself, which performs when it is a usage.
+func (e *ActionExecutor) tokenPerforms(t Token) bool {
+	if t.Location.ID == 0 {
+		_, usage := t.Node().(*ast.Usage)
+		return usage
+	}
+	return e.performs(t.frame, t.Location.ID)
+}
+
 // performs reports a node a token's step performs — an action or a statement node
 // — rather than routes through (a control node) or waits at (an accept, whose
 // step is its wait's end).
-func (e *ActionExecutor) performs(frame *actionFrame, node ast.Node) bool {
-	switch n := node.(type) {
-	case *ast.Usage:
-		_, accept := e.graphOf(frame).AcceptOf(nodeID(e.graphOf(frame), n))
+func (e *ActionExecutor) performs(frame *actionFrame, node program.NodeID) bool {
+	graph := e.graphOf(frame)
+	switch graph.FormOf(node) {
+	case lower.FormUsage:
+		_, accept := graph.AcceptOf(node)
 		return !accept
-	case *ast.ActionExecutionNode, *ast.WhileLoopActionNode, *ast.IfActionNode,
-		*ast.AssignmentActionNode, *ast.SendStatement, *ast.TerminateStatement:
+	case lower.FormAction, lower.FormLoop, lower.FormIf, lower.FormAssign, lower.FormSend, lower.FormTerminate:
 		return true
 	}
 	return false
@@ -595,7 +606,7 @@ func (t Token) positionIn(perf *actionFrame) (ast.Node, bool) {
 	}
 	for f := t.frame; f != nil; f = f.parent {
 		if f.parent == perf {
-			return f.node, true
+			return f.decl(), true
 		}
 	}
 	return nil, false
@@ -613,7 +624,7 @@ func (e *ActionExecutor) leaveSubflow(tokenIdx int) error {
 	token.repetition = frame.repetition
 	token.repetitionGroup = frame.repetitionGroup
 	if tr := e.trace(); tr != nil {
-		tr.recordActionNodeExit(ActionNodeName(frame.node))
+		tr.recordActionNodeExit(frame.name())
 	}
 	if err := e.endPerformance(frame); err != nil {
 		return err
@@ -629,15 +640,15 @@ func validateSubflows(graph *lower.ActionGraph) error {
 		return fmt.Errorf("%w: %w", errInvalidActionFlow, graph.Invalid)
 	}
 	for _, id := range graph.NodeIDs() {
-		node := graph.DeclOf(id)
+		name := graph.NodeName(id)
 		if sub := graph.SubflowOf(id); sub != nil && sub.Deferred == nil {
 			if sub.Err != nil {
 				return fmt.Errorf("%w: action node %s: %w",
-					errInvalidActionFlow, ActionNodeName(node), sub.Err)
+					errInvalidActionFlow, name, sub.Err)
 			}
 			if err := lower.FlowStartError(sub.Graph); err != nil {
 				return fmt.Errorf("%w: no initial node found in action node %s: %w",
-					errInvalidActionFlow, ActionNodeName(node), err)
+					errInvalidActionFlow, name, err)
 			}
 			if err := validateSubflows(sub.Graph); err != nil {
 				return err
@@ -649,7 +660,7 @@ func validateSubflows(graph *lower.ActionGraph) error {
 			}
 			if err := lower.FlowStartError(block); err != nil {
 				return fmt.Errorf("%w: no node starts the flow a body of action node %s states: %w",
-					errInvalidActionFlow, ActionNodeName(node), err)
+					errInvalidActionFlow, name, err)
 			}
 		}
 	}
@@ -673,11 +684,10 @@ func checkNodeResultParameters(graph *lower.ActionGraph) error {
 		return nil
 	}
 	for _, id := range graph.NodeIDs() {
-		node := graph.DeclOf(id)
 		for _, f := range graph.FeaturesOf(id) {
-			if f.IsResult && !semantics.DeclaresFunction(node) {
+			if f.IsResult && !graph.DeclaresFunction(id) {
 				return fmt.Errorf("%w: action node %s declares `return %s`; write `out %s`",
-					errActionResultParameter, ActionNodeName(node), f.Name, f.Name)
+					errActionResultParameter, graph.NodeName(id), f.Name, f.Name)
 			}
 		}
 		if sub := graph.SubflowOf(id); sub != nil && sub.Graph != nil {
@@ -700,8 +710,7 @@ func checkNodeResultParameters(graph *lower.ActionGraph) error {
 func (e *ActionExecutor) subflowNodeNames(graph *lower.ActionGraph) []string {
 	var names []string
 	for _, id := range graph.NodeIDs() {
-		node := graph.DeclOf(id)
-		if sub, owns := e.subflowOf(graph, node); owns && sub.Graph != nil {
+		if sub := graph.SubflowOf(id); sub != nil && sub.Graph != nil {
 			names = append(names, e.flowNodeNames(sub.Graph)...)
 		}
 		for _, block := range lower.BlockFlows(graph.BodyOf(id)) {
@@ -716,11 +725,10 @@ func (e *ActionExecutor) subflowNodeNames(graph *lower.ActionGraph) []string {
 func (e *ActionExecutor) flowNodeNames(graph *lower.ActionGraph) []string {
 	var names []string
 	for _, id := range graph.NodeIDs() {
-		node := graph.DeclOf(id)
 		if graph.StatementRun(id) {
 			continue
 		}
-		names = append(names, actionNodeNames(node)...)
+		names = append(names, graph.NamesOf(id)...)
 	}
 	return append(names, e.subflowNodeNames(graph)...)
 }

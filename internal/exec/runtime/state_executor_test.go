@@ -76,7 +76,7 @@ func TestStateExecutor_Initialize(t *testing.T) {
 	}
 
 	// Verify current state set to initial
-	if exec.getCurrentState() != initialState {
+	if exec.getCurrentState() != exec.stateID(initialState) {
 		t.Errorf("expected current state to be initialState, got %v", exec.getCurrentState())
 	}
 
@@ -250,7 +250,7 @@ func TestStateExecutor_TimeEvent(t *testing.T) {
 	}
 
 	// Current state should be stateA
-	if exec.getCurrentState() != stateA {
+	if exec.getCurrentState() != exec.stateID(stateA) {
 		t.Errorf("expected current state stateA, got %v", exec.getCurrentState())
 	}
 
@@ -275,7 +275,7 @@ func TestStateExecutor_TimeEvent(t *testing.T) {
 	}
 
 	// Should transition to stateB
-	if exec.getCurrentState() != stateB {
+	if exec.getCurrentState() != exec.stateID(stateB) {
 		t.Errorf("expected current state stateB, got %v", exec.getCurrentState())
 	}
 
@@ -388,7 +388,7 @@ func TestStateExecutor_ChangeEvent(t *testing.T) {
 	}
 
 	// Should remain in stateA (condition false)
-	if exec.getCurrentState() != stateA {
+	if exec.getCurrentState() != exec.stateID(stateA) {
 		t.Errorf("expected current state stateA, got %v", exec.getCurrentState())
 	}
 
@@ -402,7 +402,7 @@ func TestStateExecutor_ChangeEvent(t *testing.T) {
 	}
 
 	// Should transition to stateB
-	if exec.getCurrentState() != stateB {
+	if exec.getCurrentState() != exec.stateID(stateB) {
 		t.Errorf("expected current state stateB after condition true, got %v", exec.getCurrentState())
 	}
 }
@@ -464,7 +464,7 @@ func TestStateExecutor_GuardCondition(t *testing.T) {
 	}
 
 	// Should remain in stateA (guard blocked transition)
-	if exec.getCurrentState() != stateA {
+	if exec.getCurrentState() != exec.stateID(stateA) {
 		t.Errorf("expected current state stateA (guard false), got %v", exec.getCurrentState())
 	}
 
@@ -484,7 +484,7 @@ func TestStateExecutor_GuardCondition(t *testing.T) {
 	}
 
 	// Should transition to stateB
-	if exec.getCurrentState() != stateB {
+	if exec.getCurrentState() != exec.stateID(stateB) {
 		t.Errorf("expected current state stateB (guard true), got %v", exec.getCurrentState())
 	}
 }
@@ -530,7 +530,7 @@ func TestStateExecutor_Integration_SimpleTransitions(t *testing.T) {
 	}
 
 	// Should start in idle
-	if exec.getCurrentState() != idle {
+	if exec.getCurrentState() != exec.stateID(idle) {
 		t.Errorf("expected idle, got %v", exec.getCurrentState())
 	}
 
@@ -540,7 +540,7 @@ func TestStateExecutor_Integration_SimpleTransitions(t *testing.T) {
 		t.Fatalf("process event 1: %v", err)
 	}
 
-	if exec.getCurrentState() != working {
+	if exec.getCurrentState() != exec.stateID(working) {
 		t.Errorf("expected working, got %v", exec.getCurrentState())
 	}
 	if exec.CurrentTime() != 5.0 {
@@ -553,7 +553,7 @@ func TestStateExecutor_Integration_SimpleTransitions(t *testing.T) {
 		t.Fatalf("process event 2: %v", err)
 	}
 
-	if !exec.graph.Completes(exec.getCurrentState()) {
+	if !exec.graph.Completing(exec.getCurrentState()) {
 		t.Errorf("expected the completion vertex, got %v", exec.getCurrentState())
 	}
 	if exec.CurrentTime() != 15.0 {
@@ -617,7 +617,7 @@ func TestStateExecutor_Integration_TransitionEffects(t *testing.T) {
 		t.Errorf("expected incrementCounter = 42, got %v", val)
 	}
 
-	if exec.getCurrentState() != stateB {
+	if exec.getCurrentState() != exec.stateID(stateB) {
 		t.Errorf("expected stateB, got %v", exec.getCurrentState())
 	}
 }
@@ -686,19 +686,19 @@ func TestStateExecutor_HierarchicalStates(t *testing.T) {
 	}
 
 	// Verify parent chain
-	chain := exec.getParentChain(childA)
-	if len(chain) != 2 || chain[0] != childA || chain[1] != composite {
+	chain := exec.getParentChain(exec.stateID(childA))
+	if len(chain) != 2 || chain[0] != exec.stateID(childA) || chain[1] != exec.stateID(composite) {
 		t.Errorf("expected chain [childA, composite], got %v", chain)
 	}
 
 	// Verify LCA
-	lca := exec.getLCA(childA, childB)
-	if lca != composite {
+	lca := exec.getLCA(exec.stateID(childA), exec.stateID(childB))
+	if lca != exec.stateID(composite) {
 		t.Errorf("expected LCA(childA, childB) = composite, got %v", lca)
 	}
 
-	lcaStandaloneChild := exec.getLCA(standalone, childA)
-	if lcaStandaloneChild != nil {
+	lcaStandaloneChild := exec.getLCA(exec.stateID(standalone), exec.stateID(childA))
+	if lcaStandaloneChild != 0 {
 		t.Errorf("expected LCA(standalone, childA) = nil, got %v", lcaStandaloneChild)
 	}
 }
@@ -814,7 +814,7 @@ func TestStateExecutor_HierarchicalEntryExit(t *testing.T) {
 	}
 
 	// Verify final state
-	if exec.getCurrentState() != siblingState {
+	if exec.getCurrentState() != exec.stateID(siblingState) {
 		t.Errorf("expected siblingState, got %v", exec.getCurrentState())
 	}
 }
@@ -901,8 +901,8 @@ func TestStateExecutor_StateStackTracking(t *testing.T) {
 		t.Errorf("expected stateStack[0] = standalone, got %s", exec.stateDecl(exec.stateStack[0]).Name)
 	}
 
-	if exec.getCurrentState() != standalone {
-		t.Errorf("expected currentState = standalone, got %s", exec.getCurrentState().Name)
+	if exec.getCurrentState() != exec.stateID(standalone) {
+		t.Errorf("expected currentState = standalone, got %s", exec.nameOfState(exec.getCurrentState()))
 	}
 }
 
@@ -1028,8 +1028,8 @@ func TestStateExecutor_Integration_HierarchicalWorkflow(t *testing.T) {
 	}
 
 	// Verify initial state: workflow/ready
-	if exec.getCurrentState() != ready {
-		t.Errorf("expected ready, got %s", exec.getCurrentState().Name)
+	if exec.getCurrentState() != exec.stateID(ready) {
+		t.Errorf("expected ready, got %s", exec.nameOfState(exec.getCurrentState()))
 	}
 
 	if _, ok := exec.stateData["readyEntry"]; !ok {
@@ -1042,8 +1042,8 @@ func TestStateExecutor_Integration_HierarchicalWorkflow(t *testing.T) {
 		t.Fatalf("transition 1: %v", err)
 	}
 
-	if exec.getCurrentState() != validate {
-		t.Errorf("expected validate, got %s", exec.getCurrentState().Name)
+	if exec.getCurrentState() != exec.stateID(validate) {
+		t.Errorf("expected validate, got %s", exec.nameOfState(exec.getCurrentState()))
 	}
 
 	// Should have entered processing then validate
@@ -1066,8 +1066,8 @@ func TestStateExecutor_Integration_HierarchicalWorkflow(t *testing.T) {
 		t.Fatalf("transition 2: %v", err)
 	}
 
-	if exec.getCurrentState() != execute {
-		t.Errorf("expected execute, got %s", exec.getCurrentState().Name)
+	if exec.getCurrentState() != exec.stateID(execute) {
+		t.Errorf("expected execute, got %s", exec.nameOfState(exec.getCurrentState()))
 	}
 
 	if _, ok := exec.stateData["executeEntry"]; !ok {
@@ -1085,16 +1085,16 @@ func TestStateExecutor_Integration_HierarchicalWorkflow(t *testing.T) {
 		t.Fatalf("transition 3: %v", err)
 	}
 
-	if exec.getCurrentState() != finish {
-		t.Errorf("expected finish, got %s", exec.getCurrentState().Name)
+	if exec.getCurrentState() != exec.stateID(finish) {
+		t.Errorf("expected finish, got %s", exec.nameOfState(exec.getCurrentState()))
 	}
 
 	// The completion transition out of `finish` is the next step.
 	if err := exec.processNextEvent(); err != nil {
 		t.Fatalf("completion step: %v", err)
 	}
-	if !exec.graph.Completes(exec.getCurrentState()) {
-		t.Errorf("expected the completion vertex, got %s", exec.getCurrentState().Name)
+	if !exec.graph.Completing(exec.getCurrentState()) {
+		t.Errorf("expected the completion vertex, got %s", exec.nameOfState(exec.getCurrentState()))
 	}
 
 	// Should have exited processing
@@ -1204,8 +1204,8 @@ func TestStateExecutor_Integration_TrafficLight(t *testing.T) {
 	}
 
 	// Should start in red
-	if exec.getCurrentState() != red {
-		t.Errorf("expected red state, got %s", exec.getCurrentState().Name)
+	if exec.getCurrentState() != exec.stateID(red) {
+		t.Errorf("expected red state, got %s", exec.nameOfState(exec.getCurrentState()))
 	}
 
 	if exec.CurrentTime() != 0.0 {
@@ -1223,8 +1223,8 @@ func TestStateExecutor_Integration_TrafficLight(t *testing.T) {
 		t.Fatalf("event 1: %v", err)
 	}
 
-	if exec.getCurrentState() != green {
-		t.Errorf("expected green, got %s", exec.getCurrentState().Name)
+	if exec.getCurrentState() != exec.stateID(green) {
+		t.Errorf("expected green, got %s", exec.nameOfState(exec.getCurrentState()))
 	}
 
 	if exec.CurrentTime() != 30.0 {
@@ -1237,8 +1237,8 @@ func TestStateExecutor_Integration_TrafficLight(t *testing.T) {
 		t.Fatalf("event 2: %v", err)
 	}
 
-	if exec.getCurrentState() != yellow {
-		t.Errorf("expected yellow, got %s", exec.getCurrentState().Name)
+	if exec.getCurrentState() != exec.stateID(yellow) {
+		t.Errorf("expected yellow, got %s", exec.nameOfState(exec.getCurrentState()))
 	}
 
 	if exec.CurrentTime() != 55.0 {
@@ -1251,16 +1251,16 @@ func TestStateExecutor_Integration_TrafficLight(t *testing.T) {
 		t.Fatalf("event 3: %v", err)
 	}
 
-	if exec.getCurrentState() != off {
-		t.Errorf("expected off, got %s", exec.getCurrentState().Name)
+	if exec.getCurrentState() != exec.stateID(off) {
+		t.Errorf("expected off, got %s", exec.nameOfState(exec.getCurrentState()))
 	}
 
 	// The completion transition out of `off` is the next step.
 	if err := exec.processNextEvent(); err != nil {
 		t.Fatalf("completion step: %v", err)
 	}
-	if !exec.graph.Completes(exec.getCurrentState()) {
-		t.Errorf("expected the completion vertex, got %s", exec.getCurrentState().Name)
+	if !exec.graph.Completing(exec.getCurrentState()) {
+		t.Errorf("expected the completion vertex, got %s", exec.nameOfState(exec.getCurrentState()))
 	}
 
 	if exec.CurrentTime() != 60.0 {

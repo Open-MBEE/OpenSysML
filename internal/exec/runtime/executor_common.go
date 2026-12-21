@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -93,6 +94,14 @@ func (t *Token) underControl(by []int64, ends map[NodeRef]bool) {
 // outermost first; empty for a token in the action's own flow.
 func (t Token) Within() []NodeRef {
 	return t.frame.within()
+}
+
+// label names the node the token stands at as a trace does.
+func (t Token) label() string {
+	if at := t.Location; at.Graph != nil && at.ID != 0 {
+		return at.Graph.TraceLabel(at.ID)
+	}
+	return lower.NodeLabel(t.Node())
 }
 
 // Node is the declaration the token stands at: its node, or the action itself for
@@ -287,10 +296,10 @@ func (q *EventQueue) tied() []Event {
 
 // completionsOf lists the queued completion events carrying a transition out of
 // source, in arrival order.
-func (q *EventQueue) completionsOf(source ast.Node) []Event {
+func (q *EventQueue) completionsOf(source program.VertexRef) []Event {
 	var events []Event
 	for _, event := range q.events {
-		if trans, ok := event.Payload.(*lower.Transition); ok && isCompletionEvent(event) && trans.Source == source {
+		if trans, ok := event.Payload.(*lower.Transition); ok && isCompletionEvent(event) && trans.SourceRef == source {
 			events = append(events, event)
 		}
 	}
@@ -369,7 +378,7 @@ func isCompletionEvent(event Event) bool {
 		return false
 	}
 	transition, ok := event.Payload.(*lower.Transition)
-	return ok && transition.Trigger == nil
+	return ok && transition.Awaits.Kind == lower.TriggerNone
 }
 
 func (h eventHeap) Swap(i, j int) {

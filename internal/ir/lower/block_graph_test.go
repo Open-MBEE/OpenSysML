@@ -49,7 +49,7 @@ func TestBlockDeclaringAnActionNodeIsLoweredToAFlow(t *testing.T) {
 	}
 	for i := 0; i+1 < len(flow.decls()); i++ {
 		successors := flow.at(flow.decls()[i]).edges
-		if len(successors) != 1 || successors[0].Target != flow.decls()[i+1] {
+		if len(successors) != 1 || successors[0].target != flow.decls()[i+1] {
 			t.Errorf("node %d succeeds to %v, want the node written after it", i, successors)
 		}
 	}
@@ -183,7 +183,7 @@ func TestBlockStatingItsOwnEdgeIsLoweredToAStatedFlow(t *testing.T) {
 	if block.Graph.DeclOf(block.Graph.initial) != a {
 		t.Errorf("stated flow initial = %T, want a", block.Graph.DeclOf(block.Graph.initial))
 	}
-	if next := block.Graph.at(a).edges; len(next) != 1 || next[0].Target != b {
+	if next := block.Graph.at(a).edges; len(next) != 1 || next[0].target != b {
 		t.Errorf("a successors = %#v, want b", next)
 	}
 	if len(block.Graph.at(b).edges) != 0 {
@@ -290,7 +290,7 @@ func TestStatedFlowInIfBranchInsideLoop(t *testing.T) {
 	if ifStmt.Then.Graph.DeclOf(ifStmt.Then.Graph.initial) != e {
 		t.Errorf("if branch initial = %T, want e", ifStmt.Then.Graph.DeclOf(ifStmt.Then.Graph.initial))
 	}
-	if next := ifStmt.Then.Graph.at(e).edges; len(next) != 1 || next[0].Target != d {
+	if next := ifStmt.Then.Graph.at(e).edges; len(next) != 1 || next[0].target != d {
 		t.Errorf("e successors = %#v, want d", next)
 	}
 }
@@ -340,7 +340,7 @@ func TestNestedActionParametersAreLowered(t *testing.T) {
 		valued    bool
 	}{{"stride", ast.DirIn, true}, {"reached", ast.DirOut, false}, {"result", ast.DirOut, true}} {
 		got := features[i]
-		if got.Name != want.name || got.Direction != want.direction || (got.Value != nil) != want.valued {
+		if got.Name != want.name || got.Direction != want.direction || (got.value != nil) != want.valued {
 			t.Errorf("feature %d lowered to %#v, want %s %s valued=%v", i, got, want.direction, want.name, want.valued)
 		}
 	}
@@ -381,11 +381,11 @@ func TestBlockBindingsAndFlowsAtItsNodesPinsAreLoweredIntoItsFlow(t *testing.T) 
 		t.Fatalf("block flow holds %d action nodes, want dbl and acc: %#v", len(actions), actions)
 	}
 	dbl, acc := actions[0], actions[1]
-	if len(flow.Bindings) != 1 || flow.Bindings[0].Node != dbl || flow.Bindings[0].Pin != "a" {
+	if len(flow.Bindings) != 1 || flow.Bindings[0].node != dbl || flow.Bindings[0].Pin != "a" {
 		t.Errorf("block flow lowered bindings %#v, want the one at dbl.a", flow.Bindings)
 	}
 	flows := flow.at(dbl).flows
-	if len(flows) != 1 || flows[0].SourcePin != "sum" || flows[0].Target != acc || flows[0].TargetPin != "n" {
+	if len(flows) != 1 || flows[0].SourcePin != "sum" || flows[0].target != acc || flows[0].TargetPin != "n" {
 		t.Errorf("block flow lowered object flows %#v, want dbl.sum to acc.n", flows)
 	}
 	var unsupported []Unsupported
@@ -453,7 +453,7 @@ func TestBlockNodeStatingItsOwnFlowOwnsASubflow(t *testing.T) {
 		t.Fatal("step's own flow has no initial node")
 	}
 	one, two := nodeNamed(t, sub.Graph, "one"), nodeNamed(t, sub.Graph, "two")
-	if next := sub.Graph.at(one).edges; len(next) != 1 || next[0].Target != two {
+	if next := sub.Graph.at(one).edges; len(next) != 1 || next[0].target != two {
 		t.Errorf("one succeeds to %v, want two", next)
 	}
 	if len(sub.Graph.at(one).features) != 1 || sub.Graph.at(one).features[0].Name != "w" {
@@ -461,8 +461,8 @@ func TestBlockNodeStatingItsOwnFlowOwnsASubflow(t *testing.T) {
 	}
 	if next := sub.Graph.at(two).edges; len(next) != 1 {
 		t.Errorf("two succeeds to %v, want done", next)
-	} else if _, done := next[0].Target.(*ast.FinalNode); !done {
-		t.Errorf("two succeeds to %T, want the final node", next[0].Target)
+	} else if _, done := next[0].target.(*ast.FinalNode); !done {
+		t.Errorf("two succeeds to %T, want the final node", next[0].target)
 	}
 }
 

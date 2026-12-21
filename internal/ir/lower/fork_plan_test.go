@@ -57,8 +57,8 @@ func TestToStateGraph_ForkEntersRegionsWithoutInitial(t *testing.T) {
 	if plan == nil {
 		t.Fatal("fork split has no plan")
 	}
-	if plan.Owner != work {
-		t.Fatalf("plan owner = %v, want work", plan.Owner)
+	if plan.owner != work {
+		t.Fatalf("plan owner = %v, want work", plan.owner)
 	}
 	for _, region := range regions {
 		if len(graph.entriesIn(region)) != 0 {
@@ -70,12 +70,12 @@ func TestToStateGraph_ForkEntersRegionsWithoutInitial(t *testing.T) {
 		if !graph.ForkStarted(region) {
 			t.Errorf("region %s is not fork-started", region.Name)
 		}
-		branch := plan.Branches[region]
+		branch := plan.branches[region]
 		if branch == nil {
 			t.Fatalf("region %s has no branch in the plan", region.Name)
 		}
-		if graph.regionOf(branch.Target.(*ast.StateNode)) != region {
-			t.Errorf("branch into %s targets %s outside it", region.Name, getNodeName(branch.Target))
+		if graph.regionOf(branch.target.(*ast.StateNode)) != region {
+			t.Errorf("branch into %s targets %s outside it", region.Name, getNodeName(branch.target))
 		}
 	}
 	targets := plan.Targets()
@@ -83,10 +83,10 @@ func TestToStateGraph_ForkEntersRegionsWithoutInitial(t *testing.T) {
 	if targets[graph.regionOf(a)] != a || targets[graph.regionOf(b)] != b {
 		t.Errorf("targets = %v, want a and b in their regions", targets)
 	}
-	if len(plan.Branches[graph.regionOf(a)].Effect) != 1 {
+	if len(plan.branches[graph.regionOf(a)].Effect) != 1 {
 		t.Errorf("branch into a lost its effect")
 	}
-	if got := plan.Branches[graph.regionOf(a)].Effect[0].Owner; got != nil {
+	if got := plan.branches[graph.regionOf(a)].Effect[0].Owner; got != nil {
 		t.Errorf("machine-level fork's branch effect owned by %v, want nil", got)
 	}
 }
@@ -118,9 +118,9 @@ func TestToStateGraph_ForkBranchEffectsOwnedByDeclaringState(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 	outer := stateNamed(graph, "outer")
-	for _, branch := range graph.forkPlan(forkNamed(graph, "split")).Branches {
+	for _, branch := range graph.forkPlan(forkNamed(graph, "split")).branches {
 		if got := branch.Effect[0].Owner; got != outer {
-			t.Errorf("branch into %s: effect owned by %v, want outer", getNodeName(branch.Target), got)
+			t.Errorf("branch into %s: effect owned by %v, want outer", getNodeName(branch.target), got)
 		}
 	}
 }
@@ -165,8 +165,8 @@ func TestToStateGraph_ForkBranchTargetsNestedState(t *testing.T) {
 		t.Fatalf("ToStateGraph: %v", err)
 	}
 	plan := graph.forkPlan(forkNamed(graph, "split"))
-	if plan.Owner != stateNamed(graph, "work") {
-		t.Fatalf("plan owner = %v, want work", plan.Owner)
+	if plan.owner != stateNamed(graph, "work") {
+		t.Fatalf("plan owner = %v, want work", plan.owner)
 	}
 	left, right := graph.regionOf(stateNamed(graph, "l0")), graph.regionOf(stateNamed(graph, "r0"))
 	targets := plan.Targets()

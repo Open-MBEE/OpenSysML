@@ -42,9 +42,9 @@ func TestActionNodeDeclaresItsOwnFeatures(t *testing.T) {
 	}
 	for i, w := range want {
 		got := features[i]
-		if got.Name != w.name || got.Direction != w.direction || (got.Value != nil) != w.valued {
+		if got.Name != w.name || got.Direction != w.direction || (got.value != nil) != w.valued {
 			t.Errorf("feature %d = %s/%v valued=%v, want %s/%v valued=%v",
-				i, got.Name, got.Direction, got.Value != nil, w.name, w.direction, w.valued)
+				i, got.Name, got.Direction, got.value != nil, w.name, w.direction, w.valued)
 		}
 		if got.Node == nil {
 			t.Errorf("feature %s carries no declaration", got.Name)
@@ -121,14 +121,22 @@ func TestActionBindingAtANodePin(t *testing.T) {
 	}
 	for i, w := range want {
 		got := graph.Bindings[i]
-		if got.Node != w.node || got.Pin != w.pin || FeaturePath(got.Other) != w.other ||
-			got.OtherNode != w.otherNode || got.OtherPin != w.otherPin {
+		if got.node != w.node || got.Pin != w.pin || FeaturePath(got.other) != w.other ||
+			got.otherNode != w.otherNode || got.OtherPin != w.otherPin {
 			t.Errorf("binding %d = %s.%s = %s (other node %v.%s), want %s = %s (other node %v.%s)",
-				i, getNodeName(got.Node), got.Pin, FeaturePath(got.Other), got.OtherNode, got.OtherPin,
+				i, getNodeName(got.node), got.Pin, FeaturePath(got.other), got.otherNode, got.OtherPin,
 				w.pin, w.other, w.otherNode, w.otherPin)
 		}
 		if got.Decl == nil {
 			t.Errorf("binding %d carries no declaration", i)
+		}
+		// An end at a node's pin is kept apart from the expressions the flow evaluates.
+		table, id, none := graph.Exprs, got.OtherID, got.OtherEndID
+		if w.otherNode != nil {
+			table, id, none = graph.Ends, got.OtherEndID, got.OtherID
+		}
+		if id == 0 || none != 0 || table.Tree(id) != got.other {
+			t.Errorf("binding %d names its other end by ids %d and %d, want the one of its table", i, got.OtherID, got.OtherEndID)
 		}
 	}
 }
@@ -176,14 +184,14 @@ func TestActionBindingAtANodePinThroughAChain(t *testing.T) {
 		}
 		if w.base == "" {
 			if got.OtherChain != nil || got.OtherFeature != "" {
-				t.Errorf("binding %d = %s carries chain %+v.%s, want none", i, FeaturePath(got.Other), got.OtherChain, got.OtherFeature)
+				t.Errorf("binding %d = %s carries chain %+v.%s, want none", i, FeaturePath(got.other), got.OtherChain, got.OtherFeature)
 			}
 			continue
 		}
-		if got.OtherChain == nil || FeaturePath(got.OtherChain.Base) != w.base ||
+		if got.OtherChain == nil || FeaturePath(got.OtherChain.base) != w.base ||
 			!slices.Equal(got.OtherChain.Steps, w.steps) || got.OtherFeature != w.feature {
 			t.Errorf("binding %d = %s carries chain %+v.%s, want %s.%v.%s",
-				i, FeaturePath(got.Other), got.OtherChain, got.OtherFeature, w.base, w.steps, w.feature)
+				i, FeaturePath(got.other), got.OtherChain, got.OtherFeature, w.base, w.steps, w.feature)
 		}
 	}
 }
@@ -250,18 +258,35 @@ func TestActionBindingAtANestedNodePin(t *testing.T) {
 	}
 	for i, w := range want {
 		got := graph.Bindings[i]
-		if got.Node != leg || !slices.Equal(got.Path, w.path) || got.Pin != w.pin || FeaturePath(got.Other) != w.other {
+		if got.node != leg || !slices.Equal(got.path, w.path) || got.Pin != w.pin || FeaturePath(got.other) != w.other {
 			t.Errorf("binding %d = %s.%v.%s = %s, want leg.%v.%s = %s",
-				i, getNodeName(got.Node), got.Path, got.Pin, FeaturePath(got.Other), w.path, w.pin, w.other)
+				i, getNodeName(got.node), got.path, got.Pin, FeaturePath(got.other), w.path, w.pin, w.other)
+		}
+		// Each step of a path is named in the flow leg owns, where it is a node.
+		inLeg := func(path []ast.Node) []FlowNode {
+			var nodes []FlowNode
+			for _, step := range path {
+				nodes = append(nodes, FlowNode{Graph: sub.Graph, ID: sub.Graph.ids[step]})
+			}
+			return nodes
+		}
+		if !slices.Equal(got.PathNodes, inLeg(w.path)) || got.PathNodes[0].ID == 0 {
+			t.Errorf("binding %d steps through %v, want %v", i, got.PathNodes, inLeg(w.path))
+		}
+		if !slices.Equal(got.OtherPathNodes, inLeg(w.otherPath)) {
+			t.Errorf("binding %d other end steps through %v, want %v", i, got.OtherPathNodes, inLeg(w.otherPath))
 		}
 		if w.otherPath == nil {
-			if got.OtherNode != nil {
-				t.Errorf("binding %d other end addresses node %v, want none", i, got.OtherNode)
+			if got.otherNode != nil {
+				t.Errorf("binding %d other end addresses node %v, want none", i, got.otherNode)
 			}
 			continue
 		}
-		if got.OtherNode != leg || !slices.Equal(got.OtherPath, w.otherPath) || got.OtherPin != w.otherPin {
-			t.Errorf("binding %d other end = %v.%v.%s, want leg.%v.%s", i, got.OtherNode, got.OtherPath, got.OtherPin, w.otherPath, w.otherPin)
+		if got.otherNode != leg || !slices.Equal(got.otherPath, w.otherPath) || got.OtherPin != w.otherPin {
+			t.Errorf("binding %d other end = %v.%v.%s, want leg.%v.%s", i, got.otherNode, got.otherPath, got.OtherPin, w.otherPath, w.otherPin)
+		}
+		if got.OtherPathNodes[0].ID == 0 {
+			t.Errorf("binding %d other end steps through a node its flow does not number", i)
 		}
 	}
 }

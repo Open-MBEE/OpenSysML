@@ -588,13 +588,10 @@ func (ctx *Context) constraintBodyStep(node ast.Node, scope *symbols.Scope) (low
 	if ctx.model.constraintSteps == nil {
 		ctx.model.constraintSteps = make(map[ast.Node]lower.Statement)
 	}
-	if ctx.model.exprs == nil {
-		ctx.model.exprs = lower.NewExprTable(ctx.model.Resolver())
-	}
 	if stmt, ok := ctx.model.constraintSteps[node]; ok {
 		return stmt, true
 	}
-	stmt, ok := lower.ConstraintStep(node, scope, ctx.model.Resolver(), ctx.model.exprs)
+	stmt, ok := lower.ConstraintStep(node, scope, ctx.model.Resolver(), ctx.model.exprTable())
 	if !ok {
 		return nil, false
 	}
@@ -2245,7 +2242,7 @@ func qualifiedNameText(qn *ast.QualifiedName) string { return ast.QualifiedNameT
 
 // conditionPrinter renders a condition compactly, so a violation names the
 // condition that failed rather than only the element that states it.
-var conditionPrinter = ast.ExprPrinter{Unit: semantics.UnitExprText, Other: traceLabel}
+var conditionPrinter = ast.ExprPrinter{Unit: semantics.UnitExprText, Other: lower.ExprLabel}
 
 func conditionText(n ast.Node) string { return conditionPrinter.Text(n) }
 

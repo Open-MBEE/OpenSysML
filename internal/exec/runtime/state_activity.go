@@ -3,6 +3,8 @@ package runtime
 import (
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -76,13 +78,13 @@ func (ec *EvalContext) activityOf(machine *StateExecutor, operand ast.Node) (Val
 // path in the scope the read was written in (`outer.inner` within the machine),
 // else a path through the usage the machine runs as (`modes.ready` from the part
 // exhibiting it), whose remainder names the vertex within the machine.
-func (ec *EvalContext) activityState(machine *StateExecutor, operand ast.Node) (*ast.StateNode, bool) {
-	if state, ok := machine.graph.StateNamed(ec.scope, operand); ok {
+func (ec *EvalContext) activityState(machine *StateExecutor, operand ast.Node) (program.StateID, bool) {
+	if state, ok := machine.graph.StateIDNamed(ec.scope, operand); ok {
 		return state, true
 	}
 	chain, ok := operand.(*ast.FeatureChainExpr)
 	if !ok || chain.Member == nil {
-		return nil, false
+		return 0, false
 	}
 	for i := range chain.Member.Parts {
 		split := ec.ctx.model.activitySplitAt(chain, i)
@@ -90,11 +92,11 @@ func (ec *EvalContext) activityState(machine *StateExecutor, operand ast.Node) (
 		if !ok || !machine.performs(usage) {
 			continue
 		}
-		if state, ok := machine.graph.StateNamed(nil, split.state); ok {
+		if state, ok := machine.graph.StateIDNamed(nil, split.state); ok {
 			return state, true
 		}
 	}
-	return nil, false
+	return 0, false
 }
 
 // activitySplitKey keys an operand chain split before its member i.
@@ -222,7 +224,7 @@ func (ec *EvalContext) evalChainPrefix(base ast.Node, parts []ast.NameSegment) (
 	if err != nil || len(parts) == 0 {
 		return val, err
 	}
-	return ec.chainMemberValue(val, parts, chainText(base))
+	return ec.chainMemberValue(val, parts, lower.ChainText(base))
 }
 
 // denotedInstance is the object sym denotes when it is a part already
@@ -246,8 +248,8 @@ func (e *StateExecutor) ActivityOf(sym *symbols.Symbol) (bool, bool) {
 	performs := e.performs(sym)
 	found := performs
 	active := false
-	for _, state := range e.graph.DeclaredStates() {
-		if !symbols.SameElement(e.graph.StateSymbol(state), sym) {
+	for _, state := range e.graph.DeclaredStateIDs() {
+		if !symbols.SameElement(e.graph.StateSymbolAt(state), sym) {
 			continue
 		}
 		found = true
@@ -268,11 +270,11 @@ func (e *StateExecutor) ActiveSymbols() map[symbols.ElementKey]bool {
 	if e == nil || e.graph == nil {
 		return out
 	}
-	for _, state := range e.graph.DeclaredStates() {
+	for _, state := range e.graph.DeclaredStateIDs() {
 		if !e.activity(state) {
 			continue
 		}
-		if sym := e.graph.StateSymbol(state); sym != nil {
+		if sym := e.graph.StateSymbolAt(state); sym != nil {
 			out[symbols.KeyOf(sym)] = true
 		}
 	}

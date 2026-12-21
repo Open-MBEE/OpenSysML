@@ -4,10 +4,11 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
 // The executor's own records name states, regions, pseudostates and transitions by
-// the graph-local ids lowering assigns; these translate to the declarations the graph's tables key.
+// the graph-local ids lowering assigns; these read what the graph states of an id.
 
 // machineID is the id the executor gives the machine state, which lowering keeps
 // out of the state table: one past the last numbered state.
@@ -15,96 +16,21 @@ func (e *StateExecutor) machineID() program.StateID {
 	return e.graph.MachineID()
 }
 
-// stateID is the graph-local id of state, 0 for nil.
-func (e *StateExecutor) stateID(state *ast.StateNode) program.StateID {
-	return e.graph.StateIDOf(state)
-}
-
-// machine is the machine state, nil for a graph declaring none.
-func (e *StateExecutor) machine() *ast.StateNode {
-	return e.graph.StateOf(e.machineID())
+// machine is the machine state, 0 for a graph declaring none.
+func (e *StateExecutor) machine() program.StateID {
+	if e.graph.StateOf(e.machineID()) == nil {
+		return 0
+	}
+	return e.machineID()
 }
 
 // stateOrigin is the origin lowering recorded for state; the zero Origin for the
 // machine state, which the table leaves out.
-func (e *StateExecutor) stateOrigin(state *ast.StateNode) program.Origin {
-	if id := e.stateID(state); int(id) < len(e.graph.Origins) {
-		return e.graph.Origins[id]
+func (e *StateExecutor) stateOrigin(state program.StateID) program.Origin {
+	if int(state) < len(e.graph.Origins) {
+		return e.graph.Origins[state]
 	}
 	return program.Origin{}
-}
-
-// stateDecl is the state declared under id, nil for 0.
-func (e *StateExecutor) stateDecl(id program.StateID) *ast.StateNode {
-	return e.graph.StateOf(id)
-}
-
-// stateIDs maps states to their ids, in order.
-func (e *StateExecutor) stateIDs(states []*ast.StateNode) []program.StateID {
-	if states == nil {
-		return nil
-	}
-	ids := make([]program.StateID, len(states))
-	for i, state := range states {
-		ids[i] = e.stateID(state)
-	}
-	return ids
-}
-
-// stateDecls maps ids to the states declared under them, in order.
-func (e *StateExecutor) stateDecls(ids []program.StateID) []*ast.StateNode {
-	if ids == nil {
-		return nil
-	}
-	states := make([]*ast.StateNode, len(ids))
-	for i, id := range ids {
-		states[i] = e.stateDecl(id)
-	}
-	return states
-}
-
-// regionID is the graph-local id of region, 0 for nil.
-func (e *StateExecutor) regionID(region *ast.StateRegion) program.RegionID {
-	return e.graph.RegionIDOf(region)
-}
-
-// regionDecl is the region declared under id, nil for 0.
-func (e *StateExecutor) regionDecl(id program.RegionID) *ast.StateRegion {
-	return e.graph.Provenance.Region(id)
-}
-
-// regionIDs maps regions to their ids, in order.
-func (e *StateExecutor) regionIDs(regions []*ast.StateRegion) []program.RegionID {
-	if regions == nil {
-		return nil
-	}
-	ids := make([]program.RegionID, len(regions))
-	for i, region := range regions {
-		ids[i] = e.regionID(region)
-	}
-	return ids
-}
-
-// regionDecls maps ids to the regions declared under them, in order.
-func (e *StateExecutor) regionDecls(ids []program.RegionID) []*ast.StateRegion {
-	if ids == nil {
-		return nil
-	}
-	regions := make([]*ast.StateRegion, len(ids))
-	for i, id := range ids {
-		regions[i] = e.regionDecl(id)
-	}
-	return regions
-}
-
-// pseudoID is the graph-local id of ps, 0 for nil.
-func (e *StateExecutor) pseudoID(ps *ast.PseudostateNode) program.PseudoID {
-	return e.graph.PseudoIDOf(ps)
-}
-
-// pseudoDecl is the pseudostate declared under id, nil for 0.
-func (e *StateExecutor) pseudoDecl(id program.PseudoID) *ast.PseudostateNode {
-	return e.graph.Provenance.Pseudostate(id)
 }
 
 // transID is the graph-local id of trans, 0 for nil.
@@ -143,32 +69,84 @@ func (e *StateExecutor) vertexDecl(ref program.VertexRef) ast.Node {
 	return e.graph.VertexDecl(ref)
 }
 
+// guardOf is the guard behind id in the machine's table as written, nil for none.
+func (e *StateExecutor) guardOf(id program.ExprID) ast.Node {
+	if id == 0 {
+		return nil
+	}
+	return written(e.graph.Exprs.Entry(id))
+}
+
 // terminateDecl is the terminate action usage under ref, nil for any other reference.
 func (e *StateExecutor) terminateDecl(ref program.VertexRef) *ast.Usage {
 	stop, _ := e.vertexDecl(ref).(*ast.Usage)
 	return stop
 }
 
-// regionStateIDs maps a region → state table to ids.
-func (e *StateExecutor) regionStateIDs(states map[*ast.StateRegion]*ast.StateNode) map[program.RegionID]program.StateID {
-	if states == nil {
-		return nil
-	}
-	ids := make(map[program.RegionID]program.StateID, len(states))
-	for region, state := range states {
-		ids[e.regionID(region)] = e.stateID(state)
-	}
-	return ids
+// nameOfState is the name the state under id declares, empty for 0.
+func (e *StateExecutor) nameOfState(id program.StateID) string {
+	return e.graph.StateName(id)
 }
 
-// regionStateDecls maps a region → state table of ids back to declarations.
-func (e *StateExecutor) regionStateDecls(ids map[program.RegionID]program.StateID) map[*ast.StateRegion]*ast.StateNode {
-	if ids == nil {
-		return nil
+// regionName is the name the region under id declares, empty for 0.
+func (e *StateExecutor) regionName(id program.RegionID) string {
+	return e.graph.RegionName(id)
+}
+
+// pseudoName is the name the pseudostate under id declares, empty for 0.
+func (e *StateExecutor) pseudoName(id program.PseudoID) string {
+	return e.graph.PseudoName(id)
+}
+
+// pseudoKind is the kind of the pseudostate under id.
+func (e *StateExecutor) pseudoKind(id program.PseudoID) ast.PseudostateKind {
+	return e.graph.PseudoKind(id)
+}
+
+// bodyRef names the body a machine's entry transitions are written in: that of a state,
+// the machine's own for the zero state, or that of a region.
+type bodyRef struct {
+	state  program.StateID
+	region program.RegionID
+}
+
+// stateBody is the body of the state under id, the machine's own for 0.
+func stateBody(id program.StateID) bodyRef { return bodyRef{state: id} }
+
+// regionBody is the body of the region under id.
+func regionBody(id program.RegionID) bodyRef { return bodyRef{region: id} }
+
+// startOf are the transitions out of the entry action of body, in declaration order.
+func (e *StateExecutor) startOf(body bodyRef) []*lower.EntryTransition {
+	if body.region != 0 {
+		return e.graph.RegionEntryTransitions(body.region)
 	}
-	states := make(map[*ast.StateRegion]*ast.StateNode, len(ids))
-	for region, state := range ids {
-		states[e.regionDecl(region)] = e.stateDecl(state)
+	return e.graph.StartOfState(body.state)
+}
+
+// nameOfVertex is the name of the state, pseudostate or terminate action under ref, empty
+// for the zero reference.
+func (e *StateExecutor) nameOfVertex(ref program.VertexRef) string {
+	switch ref.Kind {
+	case program.VertexState:
+		return e.nameOfState(ref.State())
+	case program.VertexPseudostate:
+		return e.pseudoName(ref.Pseudo())
 	}
-	return states
+	return StateVertexName(e.vertexDecl(ref))
+}
+
+// bodySpan is where the state or region whose body it is was written, the zero span for the machine's own.
+func (e *StateExecutor) bodySpan(body bodyRef) source.Span {
+	if body.region != 0 {
+		site, _ := e.graph.RegionSite(body.region)
+		return site.Span
+	}
+	return e.graph.StateSpan(body.state)
+}
+
+// vertexSpan is where the vertex under ref was written, the zero span for the zero reference.
+func (e *StateExecutor) vertexSpan(ref program.VertexRef) source.Span {
+	site, _ := e.graph.VertexSite(ref)
+	return site.Span
 }

@@ -6,22 +6,24 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
-// nodeObject is a value a control node holds at an input: flow is the declaration
+// nodeObject is a value a control node holds at an input: flow is the flow
 // that brought it, carried where that is a succession flow, whose own token takes it.
 type nodeObject struct {
 	value   Value
-	flow    ast.Node
+	flow    lower.FlowKey
 	carried bool
 }
 
 // carryObjects passes what object flows brought to a fork, join or merge on along the
 // flows out of it, each output valued over the inputs; a merge takes the arriving one only.
-func (e *performances) carryObjects(frame *actionFrame, node ast.Node, via lower.ActionEdge) error {
+func (e *performances) carryObjects(frame *actionFrame, node program.NodeID, via lower.ActionEdge) error {
 	graph := frame.graph
-	features := graph.FeaturesOf(nodeID(graph, node))
+	here := NodeRef{Graph: graph, ID: node}
+	features := graph.FeaturesOf(node)
 	if len(features) == 0 {
 		return nil
 	}
@@ -31,37 +33,37 @@ func (e *performances) carryObjects(frame *actionFrame, node ast.Node, via lower
 			inputs[f.Name] = sequenceOf(nil)
 		}
 	}
-	if _, merge := node.(*ast.MergeNode); merge {
+	if graph.FormOf(node) == lower.FormMerge {
 		pin, at, err := arrivingObject(frame, graph, node, via)
 		if err != nil {
 			return err
 		}
 		if at >= 0 {
-			inputs[pin] = frame.takeHeld(refOf(graph, node), pin, at)
+			inputs[pin] = frame.takeHeld(here, pin, at)
 		}
 	} else {
 		for _, f := range features {
-			if f.Direction == ast.DirIn && len(frame.held[refOf(graph, node)][f.Name]) > 0 {
-				inputs[f.Name] = frame.takeHeld(refOf(graph, node), f.Name, 0)
+			if f.Direction == ast.DirIn && len(frame.held[here][f.Name]) > 0 {
+				inputs[f.Name] = frame.takeHeld(here, f.Name, 0)
 			}
 		}
 	}
 	produced := make(map[string]Value)
 	for _, f := range features {
-		if f.Direction != ast.DirOut || f.Value == nil {
+		if f.Direction != ast.DirOut || !f.Bound() {
 			continue
 		}
 		ec := e.evalContextFor(frame, f.Scope)
 		ec.pushFrame(mapFrame(inputs))
 		value, err := ec.reading(graph.Exprs).evalPayload(f.ValueID)
 		if err != nil {
-			return fmt.Errorf("%s: %s: %w", describeNode(graph, node), f.Name, err)
+			return fmt.Errorf("%s: %s: %w", here.describe(), f.Name, err)
 		}
 		if len(elementsOf(value)) > 0 {
 			produced[f.Name] = soleElement(value)
 		}
 	}
-	for _, flow := range graph.FlowsOf(nodeID(graph, node)) {
+	for _, flow := range graph.FlowsOf(node) {
 		value, ok := produced[flow.SourcePin]
 		if !ok {
 			continue
@@ -77,14 +79,15 @@ func (e *performances) carryObjects(frame *actionFrame, node ast.Node, via lower
 // one its succession flow brought, else the oldest at the one input plain flows from its source
 // left values at, else, for a token no flow came with, the one input any plain flow left values at.
 // at is -1 where there is none.
-func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node ast.Node, via lower.ActionEdge) (pin string, at int, err error) {
+func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node program.NodeID, via lower.ActionEdge) (pin string, at int, err error) {
 	var from []lower.ObjectFlow
-	for _, flow := range graph.FlowsOf(nodeID(graph, via.Source)) {
-		if flow.Target != node {
+	id, here := node, NodeRef{Graph: graph, ID: node}
+	for _, flow := range graph.FlowsOf(via.SourceID) {
+		if flow.TargetID != id {
 			continue
 		}
-		if via.Carries && flow.Kind == lower.FlowSuccession && flow.Decl == via.Decl {
-			if at := frame.heldFrom(refOf(graph, node), flow.TargetPin, flow.Decl); at >= 0 {
+		if flow.Kind == lower.FlowSuccession && via.Carrying(flow) {
+			if at := frame.heldFrom(here, flow.TargetPin, flow.Key()); at >= 0 {
 				return flow.TargetPin, at, nil
 			}
 			continue
@@ -96,7 +99,7 @@ func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node ast.Node,
 	var held []string
 	first := make(map[string]int)
 	for _, flow := range from {
-		at := frame.heldFrom(refOf(graph, node), flow.TargetPin, flow.Decl)
+		at := frame.heldFrom(here, flow.TargetPin, flow.Key())
 		if at < 0 {
 			continue
 		}
@@ -111,12 +114,12 @@ func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node ast.Node,
 	case len(held) == 1:
 		return held[0], first[held[0]], nil
 	case len(held) > 1:
-		return "", -1, fmt.Errorf("%w: %s holds values at %s", errAmbiguousMergeInput, describeNode(graph, node), strings.Join(held, ", "))
+		return "", -1, fmt.Errorf("%w: %s holds values at %s", errAmbiguousMergeInput, here.describe(), strings.Join(held, ", "))
 	case len(from) > 0 || via.Carries:
 		return "", -1, nil
 	}
-	for _, f := range graph.FeaturesOf(nodeID(graph, node)) {
-		if f.Direction == ast.DirIn && slices.ContainsFunc(frame.held[refOf(graph, node)][f.Name], func(h nodeObject) bool { return !h.carried }) {
+	for _, f := range graph.FeaturesOf(node) {
+		if f.Direction == ast.DirIn && slices.ContainsFunc(frame.held[here][f.Name], func(h nodeObject) bool { return !h.carried }) {
 			held = append(held, f.Name)
 		}
 	}
@@ -124,24 +127,25 @@ func arrivingObject(frame *actionFrame, graph *lower.ActionGraph, node ast.Node,
 	case 0:
 		return "", -1, nil
 	case 1:
-		return held[0], slices.IndexFunc(frame.held[refOf(graph, node)][held[0]], func(h nodeObject) bool { return !h.carried }), nil
+		return held[0], slices.IndexFunc(frame.held[here][held[0]], func(h nodeObject) bool { return !h.carried }), nil
 	}
-	return "", -1, fmt.Errorf("%w: %s holds values at %s", errAmbiguousMergeInput, describeNode(graph, node), strings.Join(held, ", "))
+	return "", -1, fmt.Errorf("%w: %s holds values at %s", errAmbiguousMergeInput, here.describe(), strings.Join(held, ", "))
 }
 
 // queueControlObject holds a value an object flow delivers at an input of a fork, join
 // or merge until a token passes the node.
 func (e *performances) queueControlObject(frame *actionFrame, graph *lower.ActionGraph, flow lower.ObjectFlow, value Value) error {
-	for _, f := range graph.FeaturesOf(nodeID(graph, flow.Target)) {
+	target := NodeRef{Graph: graph, ID: flow.TargetID}
+	for _, f := range graph.FeaturesOf(flow.TargetID) {
 		if f.Name == flow.TargetPin && f.Direction == ast.DirIn {
-			if err := e.ctx.checkNamedWriteAs(graph.ScopeOf(nodeID(graph, flow.Target)), func() string { return describeNode(graph, flow.Target) }, f.Name, &value); err != nil {
+			if err := e.ctx.checkNamedWriteAs(graph.ScopeOf(flow.TargetID), target.describe, f.Name, &value); err != nil {
 				return fmt.Errorf("%s: %w", flowDescription(flow), err)
 			}
-			frame.hold(refOf(graph, flow.Target), f.Name, nodeObject{value: value, flow: flow.Decl, carried: flow.Kind == lower.FlowSuccession})
+			frame.hold(target, f.Name, nodeObject{value: value, flow: flow.Key(), carried: flow.Kind == lower.FlowSuccession})
 			return nil
 		}
 	}
-	return fmt.Errorf("%s: %w: %s declares no input %s", flowDescription(flow), errNodePin, describeNode(graph, flow.Target), flow.TargetPin)
+	return fmt.Errorf("%s: %w: %s declares no input %s", flowDescription(flow), errNodePin, target.describe(), flow.TargetPin)
 }
 
 // hold appends a value to those node holds at pin.
@@ -156,7 +160,7 @@ func (f *actionFrame) hold(node NodeRef, pin string, object nodeObject) {
 }
 
 // heldFrom is the position of the oldest value flow brought that node holds at pin; -1 if none.
-func (f *actionFrame) heldFrom(node NodeRef, pin string, flow ast.Node) int {
+func (f *actionFrame) heldFrom(node NodeRef, pin string, flow lower.FlowKey) int {
 	return slices.IndexFunc(f.held[node][pin], func(h nodeObject) bool { return h.flow == flow })
 }
 

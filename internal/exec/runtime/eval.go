@@ -368,7 +368,7 @@ func (ec *EvalContext) evaluate(x lowered, keep bool) (Value, error) {
 	}
 	ec.trace.beginEval()
 	value, err := ec.heldValue(keep, x)
-	ec.trace.endEval(traceLabel(x.tree()), value, err)
+	ec.trace.endEval(lower.ExprLabel(x.tree()), value, err)
 	return value, err
 }
 
@@ -1212,7 +1212,7 @@ func (ec *EvalContext) evalTypeClassification(x lowered) (Value, error) {
 	target, ok := ec.resolveClassificationType(n.TypeRef, ec.resolvedHere(x))
 	if !ok {
 		return Value{}, fmt.Errorf("%w: %s", errUnresolvedType,
-			qualifiedNameToString(n.TypeRef))
+			lower.NameText(n.TypeRef))
 	}
 	value, err := ec.evalExpr(x.arg(0))
 	if err != nil {
@@ -2402,7 +2402,7 @@ func (ec *EvalContext) selectInvocationTarget(key invocationKey, x lowered) *inv
 	model := ec.ctx.model
 	n := x.invocation()
 	target := &invocationTarget{
-		qualName:   qualifiedNameToString(n.Type),
+		qualName:   lower.NameText(n.Type),
 		candidates: model.resolver.InvocationCandidates(ec.scope, n.Type),
 	}
 	sel, err := model.selectCall(ec.scope, n, semantics.PerformsBehavior)
@@ -2617,7 +2617,7 @@ func (ec *EvalContext) enclosingRun(shape *loadedCalc) []frame {
 // arguments written after it (KerMLExpressions InstantiatedTypeMember → OwnedFeatureChain).
 func (ec *EvalContext) evalChainInvocation(x lowered) (Value, error) {
 	chain := x.appliedChain()
-	callee := chainText(chain)
+	callee := lower.ChainText(chain)
 	if chain.Member == nil || len(chain.Member.Parts) != 1 {
 		fn, err := ec.evalExpr(x.arg(0))
 		if err != nil {

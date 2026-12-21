@@ -2,7 +2,6 @@ package runtime
 
 import (
 	"fmt"
-	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
@@ -148,17 +147,6 @@ func (ec *EvalContext) unresolvedInvocation(qn *ast.QualifiedName, written strin
 	return fmt.Errorf("%w: %s", ErrUnresolvedReference, written)
 }
 
-// chainText spells a feature chain as written, `holder.scale`.
-func chainText(n ast.Node) string {
-	switch c := n.(type) {
-	case *ast.FeatureChainExpr:
-		return chainText(c.Operand) + "." + qualifiedNameToString(c.Member)
-	case *ast.FeatureReference:
-		return qualifiedNameToString(c.Name)
-	}
-	return traceLabel(n)
-}
-
 // valueArgument types an evaluated argument for overload selection: a scalar as its literal, a
 // quantity by the type it is held as, an object by its classifiers, a collection by what its elements share.
 func (ec *EvalContext) valueArgument(val Value, name *ast.QualifiedName) semantics.Argument {
@@ -192,20 +180,6 @@ func (ec *EvalContext) valueArgument(val Value, name *ast.QualifiedName) semanti
 	arg.Type, arg.Also = common[0], common[1:]
 	arg.Prim = ec.ctx.model.semantics.PrimTypeOf(common[0])
 	return arg
-}
-
-// qualifiedNameToString converts a QualifiedName AST node to "Package::Name" format.
-func qualifiedNameToString(qn *ast.QualifiedName) string {
-	if qn == nil {
-		return ""
-	}
-	parts := make([]string, 0, len(qn.Parts))
-	for _, seg := range qn.Parts {
-		if seg.Text != "" {
-			parts = append(parts, seg.Text)
-		}
-	}
-	return strings.Join(parts, "::")
 }
 
 // subjectName is the qualified name a classification's subject is written as, or
@@ -372,17 +346,17 @@ func (c *calcCompiler) compileQualifiedName(qn *ast.QualifiedName, scope *symbol
 	firstQN.NodeBase = qn.NodeBase
 	sym, ok := c.ctx.resolveQualified(scope, firstQN)
 	if !ok || sym == nil {
-		return nil, ineligible(fmt.Sprintf("qualified name %s does not resolve", qualifiedNameToString(qn)))
+		return nil, ineligible(fmt.Sprintf("qualified name %s does not resolve", lower.NameText(qn)))
 	}
 	for _, part := range qn.Parts[1:] {
 		if lower.IsCalcUsageSymbol(sym) {
-			return nil, ineligible(fmt.Sprintf("qualified name %s reads a calc usage", qualifiedNameToString(qn)))
+			return nil, ineligible(fmt.Sprintf("qualified name %s reads a calc usage", lower.NameText(qn)))
 		}
 		next, found := c.ctx.model.semantics.LookupMember(sym, part.Text)
 		if !found {
-			return nil, ineligible(fmt.Sprintf("qualified name %s does not resolve", qualifiedNameToString(qn)))
+			return nil, ineligible(fmt.Sprintf("qualified name %s does not resolve", lower.NameText(qn)))
 		}
 		sym = next
 	}
-	return c.libraryConstant(sym, qualifiedNameToString(qn))
+	return c.libraryConstant(sym, lower.NameText(qn))
 }

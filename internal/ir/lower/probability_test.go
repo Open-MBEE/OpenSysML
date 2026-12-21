@@ -98,8 +98,8 @@ func TestProbability_NonConstantWeightIsKeptAsExpression(t *testing.T) {
 	if _, ok := edges[0].Probability.Constant(); ok {
 		t.Error("a weight naming a feature was folded to a constant")
 	}
-	if _, ok := edges[0].Probability.Expr.(*ast.FeatureReference); !ok {
-		t.Errorf("weight expression = %T, want the feature reference as written", edges[0].Probability.Expr)
+	if _, ok := edges[0].Probability.expr.(*ast.FeatureReference); !ok {
+		t.Errorf("weight expression = %T, want the feature reference as written", edges[0].Probability.expr)
 	}
 }
 
@@ -476,9 +476,9 @@ func TestBareAcceptPayloadLowersResolvedSignal(t *testing.T) {
 	if len(transitions) != 1 {
 		t.Fatalf("got %d transitions from idle, want 1", len(transitions))
 	}
-	event, ok := transitions[0].Trigger.(*ast.AcceptEvent)
+	event, ok := transitions[0].trigger.(*ast.AcceptEvent)
 	if !ok {
-		t.Fatalf("trigger = %T, want *ast.AcceptEvent", transitions[0].Trigger)
+		t.Fatalf("trigger = %T, want *ast.AcceptEvent", transitions[0].trigger)
 	}
 	sym, ok := resolver.ResolveQualified(transitions[0].Scope, event.SignalType)
 	if !ok || sym == nil {
