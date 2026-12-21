@@ -160,12 +160,12 @@ func (e *ActionExecutor) moveKindOf(t Token) moveKind {
 	if t.body != nil {
 		return moveResume
 	}
-	switch t.Node().(type) {
-	case *ast.JoinNode:
+	switch t.form() {
+	case lower.FormJoin:
 		return moveJoin
-	case *ast.DecisionNode:
+	case lower.FormDecision:
 		return moveDecision
-	case *ast.Usage:
+	case lower.FormUsage:
 		if accept, isAccept := e.graphOf(t.frame).AcceptOf(t.Location.ID); isAccept {
 			if accept.Awaits.Kind != lower.TriggerNone {
 				return moveTrigger

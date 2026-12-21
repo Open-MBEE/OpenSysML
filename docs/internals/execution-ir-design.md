@@ -820,9 +820,30 @@ succession's declaration beside its ids, a statement's expression beside its `Ex
 syntax handle. A handle nothing outside `lower` reads is unexported, so it is lowering's working
 state and the compiler refuses a new reader; one still read is listed in `treeHandlesRead`
 (`lower/closed_fields_test.go`), which only shrinks: 21 of the 90 handles are listed. A record
-whose handles are all unexported is one the runtime runs from closed fields alone; a
+whose handles are all unexported holds closed fields alone; a
 succession (`ActionEdge`) is the first, its guard and the scope it reads in found by `GuardID`
-in the flow's expression table. Where a handle is asked only what kind of
+in the flow's expression table.
+
+That list counts fields, not what the runtime reads. The runtime still reads a declaration
+where a record gives an id and the id is turned back into the declaration (`DeclOf`,
+`Provenance.Node`, `StateOf`), where a method hands the declaration out, and from the records
+the list does not cover (`Place`, `Footprint`, `Transfer`, `FeatureFlow`, `BehaviorOrder`), so
+a handle leaving the list does not mean a decoded document could serve its reader. What the
+runtime reads is measured over its type-checked production files and may only fall
+(`TestInterpreterTreeReadsOnlyFall`, `tests/hygiene`): 1,501 references to the tree in 122
+production files, 200 reads of a tree node from lowering and 3,952 expressions holding one. `develop` before the
+state executor named its states by id stood at 2,233 references in 126 files and 623 reads.
+Progress is stated in those four figures, with the handle count beside them.
+
+Where the runtime asked a declaration only what it is, it asks the flow by id instead: a
+token's step is chosen by `StepOf` (with `StepRefusal` for the message refusing a node that
+has no step), and a routing or accept test by `FormOf`. Lowering still answers both from the
+declaration; the runtime no longer holds it for the question. A message or a trace names
+a node by the name its origin records (`NodeName`), which a token, a node reference and a
+performance read in place of the declaration's own. A fork, a join, a merge and a
+decision are stepped, their held objects carried, a succession's guard evaluated and a
+decision's branch chosen from the node's id alone. An accept is matched against a message, and a
+token told held for a synchronization or not, from the token's node reference. Where a handle is asked only what kind of
 thing it is, the record states the kind beside it: `Awaits` on a transition and an accept is the
 kind of event its trigger is, with the names a trace and a diagnostic give it. A transition
 states what its trigger names beside that (`Operation`, `Parameters`, `SubsetsID`), so its

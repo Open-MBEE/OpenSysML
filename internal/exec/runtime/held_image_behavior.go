@@ -225,7 +225,7 @@ func (t *imaging) actionExecutor(e *ActionExecutor) (*imagedAction, error) {
 	for _, token := range e.tokens {
 		if token.body != nil {
 			return nil, fmt.Errorf("%w: token %d of %s at %s", ErrSnapshotPausedBody,
-				token.ID, SymbolText(e.action), ActionNodeName(token.Node()))
+				token.ID, SymbolText(e.action), token.NodeName())
 		}
 		copied := token
 		if token.Wait != nil {
