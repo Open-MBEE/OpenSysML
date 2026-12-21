@@ -10,7 +10,7 @@ import (
 )
 
 // TestGraphQuestionsAnswerByID pins what the id-addressed questions answer for each
-// way a node is written: its form, its trace label and whether it performs another action.
+// way a node is written: its form, its step, its trace label and whether it performs another action.
 func TestGraphQuestionsAnswerByID(t *testing.T) {
 	graph := actionGraphOf(t, `action outer {
 		first start;
@@ -27,17 +27,18 @@ func TestGraphQuestionsAnswerByID(t *testing.T) {
 	}`)
 	type answer struct {
 		form    NodeForm
+		step    NodeStep
 		invokes bool
 	}
 	want := map[string]answer{
-		"start":  {FormInitial, false},
-		"work":   {FormUsage, false},
-		"call":   {FormUsage, true},
-		"split":  {FormFork, false},
-		"gather": {FormJoin, false},
-		"again":  {FormMerge, false},
-		"pick":   {FormDecision, false},
-		"done":   {FormFinal, false},
+		"start":  {FormInitial, StepInitial, false},
+		"work":   {FormUsage, StepNested, false},
+		"call":   {FormUsage, StepNested, true},
+		"split":  {FormFork, StepFork, false},
+		"gather": {FormJoin, StepJoin, false},
+		"again":  {FormMerge, StepMerge, false},
+		"pick":   {FormDecision, StepDecision, false},
+		"done":   {FormFinal, StepFinal, false},
 	}
 	seen := map[string]bool{}
 	assigns := 0
@@ -48,6 +49,9 @@ func TestGraphQuestionsAnswerByID(t *testing.T) {
 		label := graph.TraceLabel(id)
 		if graph.FormOf(id) == FormAssign {
 			assigns++
+			if graph.StepOf(id) != StepStatement {
+				t.Errorf("an assignment's step is %d, want a statement's", graph.StepOf(id))
+			}
 			continue
 		}
 		w, ok := want[label]
@@ -56,7 +60,10 @@ func TestGraphQuestionsAnswerByID(t *testing.T) {
 			continue
 		}
 		seen[label] = true
-		if got := (answer{graph.FormOf(id), graph.Invokes(id)}); got != w {
+		if name := graph.NodeName(id); name != label {
+			t.Errorf("%s: named %q", label, name)
+		}
+		if got := (answer{graph.FormOf(id), graph.StepOf(id), graph.Invokes(id)}); got != w {
 			t.Errorf("%s: %+v, want %+v", label, got, w)
 		}
 	}
@@ -69,6 +76,12 @@ func TestGraphQuestionsAnswerByID(t *testing.T) {
 	var none program.NodeID
 	if graph.FormOf(none) != FormOther || graph.Invokes(none) || graph.TraceLabel(none) != "nil" || graph.ExpressionOf(none) != 0 {
 		t.Errorf("the zero id answers for a node")
+	}
+	if graph.NodeName(none) != "" || graph.NodeName(program.NodeID(len(graph.Origins))) != "" {
+		t.Errorf("an id of no node has a name")
+	}
+	if graph.StepOf(none) != StepRefused || graph.StepRefusal(none) != "unsupported node type: <nil>" {
+		t.Errorf("the zero id has step %d, refused as %q", graph.StepOf(none), graph.StepRefusal(none))
 	}
 }
 

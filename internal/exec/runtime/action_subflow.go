@@ -59,18 +59,18 @@ func unfoldSubflow(sub *lower.Subflow, node ast.Node) (*lower.ActionGraph, error
 // initialize(), so an unbuildable one is an error here.
 func (e *ActionExecutor) enterSubflow(tokenIdx int, perf *actionFrame) error {
 	token := &e.tokens[tokenIdx]
-	node := token.Node()
+	name := token.NodeName()
 	if perf.graph != nil && perf.graph.Invalid != nil {
 		return fmt.Errorf("%w: action node %s: %w",
-			errInvalidActionFlow, ActionNodeName(node), perf.graph.Invalid)
+			errInvalidActionFlow, name, perf.graph.Invalid)
 	}
 	if perf.graph == nil {
 		return fmt.Errorf("%w: action node %s owns a flow that cannot be built",
-			errInvalidActionFlow, ActionNodeName(node))
+			errInvalidActionFlow, name)
 	}
 	if err := lower.FlowStartError(perf.graph); err != nil {
 		return fmt.Errorf("%w: no initial node found in action node %s: %w",
-			errInvalidActionFlow, ActionNodeName(node), err)
+			errInvalidActionFlow, name, err)
 	}
 	starts := perf.graph.StartIDs()
 	token.frame = perf
@@ -81,7 +81,7 @@ func (e *ActionExecutor) enterSubflow(tokenIdx int, perf *actionFrame) error {
 	token.repetition = 0
 	token.repetitionGroup = 0
 	if tr := e.trace(); tr != nil {
-		tr.recordActionNodeEnter(ActionNodeName(node))
+		tr.recordActionNodeEnter(name)
 	}
 	perf.live = len(starts)
 	if len(starts) == 0 {
@@ -464,8 +464,8 @@ func (e *ActionExecutor) silentMove(t Token) bool {
 	if t.body != nil {
 		return false
 	}
-	switch t.Node().(type) {
-	case *ast.InitialNode, *ast.ForkNode, *ast.JoinNode, *ast.MergeNode:
+	switch t.form() {
+	case lower.FormInitial, lower.FormFork, lower.FormJoin, lower.FormMerge:
 	default:
 		return false
 	}
@@ -624,7 +624,7 @@ func (e *ActionExecutor) leaveSubflow(tokenIdx int) error {
 	token.repetition = frame.repetition
 	token.repetitionGroup = frame.repetitionGroup
 	if tr := e.trace(); tr != nil {
-		tr.recordActionNodeExit(ActionNodeName(frame.decl()))
+		tr.recordActionNodeExit(frame.name())
 	}
 	if err := e.endPerformance(frame); err != nil {
 		return err
@@ -640,15 +640,15 @@ func validateSubflows(graph *lower.ActionGraph) error {
 		return fmt.Errorf("%w: %w", errInvalidActionFlow, graph.Invalid)
 	}
 	for _, id := range graph.NodeIDs() {
-		node := graph.DeclOf(id)
+		name := graph.NodeName(id)
 		if sub := graph.SubflowOf(id); sub != nil && sub.Deferred == nil {
 			if sub.Err != nil {
 				return fmt.Errorf("%w: action node %s: %w",
-					errInvalidActionFlow, ActionNodeName(node), sub.Err)
+					errInvalidActionFlow, name, sub.Err)
 			}
 			if err := lower.FlowStartError(sub.Graph); err != nil {
 				return fmt.Errorf("%w: no initial node found in action node %s: %w",
-					errInvalidActionFlow, ActionNodeName(node), err)
+					errInvalidActionFlow, name, err)
 			}
 			if err := validateSubflows(sub.Graph); err != nil {
 				return err
@@ -660,7 +660,7 @@ func validateSubflows(graph *lower.ActionGraph) error {
 			}
 			if err := lower.FlowStartError(block); err != nil {
 				return fmt.Errorf("%w: no node starts the flow a body of action node %s states: %w",
-					errInvalidActionFlow, ActionNodeName(node), err)
+					errInvalidActionFlow, name, err)
 			}
 		}
 	}

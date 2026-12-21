@@ -1,0 +1,1 @@
+- The WebAssembly gate allows a gzipped `sysml-engine.wasm` of 12,350,000 bytes, up from 12,300,221: `develop` had grown to 12,292,639, and the interpreter reading its lowered records by id instead of by syntax node takes it to 12,300,512.
