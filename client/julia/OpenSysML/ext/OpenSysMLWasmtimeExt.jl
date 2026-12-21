@@ -5,6 +5,7 @@ using Wasmtime_jll: libwasmtime
 
 const Handle = Ptr{Cvoid}
 const COMMAND = "sysml-wasm"
+const MODULE_LIMIT = 128 << 20
 const SLOT_LOCK = ReentrantLock()
 const RUNNING = Ref(0)
 
@@ -84,8 +85,18 @@ end
 
 function _load(engine, ctx, path)
     bytes = try
-        read(path)
+        open(path) do io
+            info = stat(io)
+            isfile(info) || throw(TransportError("sysml-wasm module is not a regular file: $(path)"))
+            info.size <= MODULE_LIMIT ||
+                throw(TransportError("sysml-wasm module exceeds the $(MODULE_LIMIT)-byte limit: $(path)"))
+            data = read(io, info.size + 1)
+            length(data) <= info.size ||
+                throw(TransportError("sysml-wasm module grew while being read: $(path)"))
+            data
+        end
     catch error
+        (error isa TransportError || error isa InterruptException) && rethrow()
         throw(TransportError("could not read $(path): $(sprint(showerror, error))"))
     end
     module_ptr = Ref{Handle}(C_NULL)

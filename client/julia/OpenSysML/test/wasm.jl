@@ -14,6 +14,12 @@ using Test
         @test_skip false
     else
         @eval using Wasmtime_jll
+        @testset "Oversized WASI module" begin
+            mktemp() do path, io
+                truncate(io, (128 << 20) + 1)
+                @test_throws r"sysml-wasm module exceeds the 134217728-byte limit" connect_wasm(; wasm=path)
+            end
+        end
         mktempdir() do workspace
             source = "package Demo { private import ScalarValues::*; part def Car { attribute mass : Integer = 5; } }"
             fixtures = normpath(joinpath(@__DIR__, "../../../../conformance/fixtures"))
