@@ -169,7 +169,7 @@ function Instance(id::Integer, type_symbol_id, feature_values::AbstractDict)
 end
 
 function Base.getproperty(inst::Instance, name::Symbol)
-    name in (:id, :type_symbol_id, :raw_features, :graph, :reached_by, :diagnostics) &&
+    name in (:id, :type_symbol_id, :raw_features, :graph) &&
         return getfield(inst, name)
     name in (:feature_values, :features) && return features(inst)
     haskey(getfield(inst, :feature_values), String(name)) ||
@@ -178,6 +178,12 @@ function Base.getproperty(inst::Instance, name::Symbol)
     value isa FeatureValueError && throw(value)
     value
 end
+
+"""Return the edge that first reached the instance, or `nothing` for a graph root."""
+reached_by(inst::Instance) = getfield(inst, :reached_by)
+
+"""Return diagnostics attached to the instance's graph response."""
+diagnostics(inst::Instance) = getfield(inst, :diagnostics)
 
 function _resolve_instance_value(value, graph)
     value isa InstanceRef && return get(graph, value.id, value)
@@ -472,7 +478,7 @@ function _decode_instance(inst)
     result = Instance(parse(Int64, string(inst["id"])), get(inst, "typeSymbolId", ""), features)
     result.raw_features = Dict{String,Any}(String(k) => v for (k, v) in
                                            get(inst, "featureValues", Dict{String,Any}()))
-    haskey(inst, "reachedBy") && (result.reached_by = InstanceReach(inst["reachedBy"]))
+    haskey(inst, "reachedBy") && setfield!(result, :reached_by, InstanceReach(inst["reachedBy"]))
     result
 end
 
@@ -512,7 +518,7 @@ function _instance_answer(answer, method)
         (raw_instances = [Any[inst]; raw_instances])
     instances = _decode_instances(raw_instances)
     root = only(i for i in instances if i.id == id)
-    root.diagnostics = diags
+    setfield!(root, :diagnostics, diags)
     root
 end
 

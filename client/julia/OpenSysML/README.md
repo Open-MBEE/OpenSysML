@@ -75,9 +75,13 @@ evaluate(model, "2 + 2")
 car = instantiate(model, "Demo::Car")
 get_instance(model, car.id)
 instance_paths(model, car)
+diagnostics(car)
 execute_action(model, "Demo::Action"; inputs=Dict("x" => 1))
 execute_state(model, "Demo::Machine"; events=["start"])
 ```
+
+Use `reached_by(instance)` for the edge that first reached a nested instance
+and `diagnostics(instance)` for graph-response diagnostics.
 
 `execute_action` returns `ActionOutputs`, a dictionary of output parameters
 with performer attributes in its `performer` field. `execute_state` returns a

@@ -23,6 +23,18 @@
     end
 end
 
+@testset "instance metadata does not shadow model features" begin
+    raw = Dict("id" => 2, "reachedBy" => Dict("instanceId" => 1, "path" => "child"),
+        "featureValues" => Dict("reached_by" => Dict("value" => Dict("intValue" => "7")),
+                                "diagnostics" => Dict("value" => Dict("intValue" => "9"))))
+    instance = OpenSysML._instance_answer(Dict("instance" => raw,
+        "diagnostics" => [Dict("code" => "graph-depth-bound")]), "GetInstance")
+    @test instance.reached_by == instance["reached_by"] == 7
+    @test instance.diagnostics == instance["diagnostics"] == 9
+    @test reached_by(instance).path == "child"
+    @test only(diagnostics(instance)).code == "graph-depth-bound"
+end
+
 @testset "Julia parity capability preflight" begin
     server, requests, address = recording_service([CAPABILITY_QUERY, CAPABILITY_DOCUMENT_QUERY,
                                                    CAPABILITY_RENDER_VIEW, CAPABILITY_RENDER_DOCUMENT])
@@ -106,7 +118,7 @@ end
         model = Model(conn, "model", Diagnostic[])
         obj = get_instance(model, id |> x -> parse(Int64, x))
         @test string(obj.id) == id
-        @test only(obj.diagnostics).code == "graph-depth-bound"
+        @test only(diagnostics(obj)).code == "graph-depth-bound"
         @test last(requests).body["object"]["instanceId"] == id
         paths = instance_paths(model, "P::Root.items[2]")
         @test paths.truncated
@@ -197,10 +209,10 @@ end
                 root = instantiate(model, "Population::box")
                 child = root["child"]
                 @test child isa Instance
-                @test child.reached_by.owner_id == root.id
-                @test child.reached_by.path == "child"
+                @test reached_by(child).owner_id == root.id
+                @test reached_by(child).path == "child"
                 fetched = get_instance(model, "Population::box.child")
-                @test fetched.id == child.id && fetched.reached_by === nothing
+                @test fetched.id == child.id && reached_by(fetched) === nothing
                 @test get_instance(model, root)["child"].id == child.id
                 paths = instance_paths(model, child)
                 @test any(p -> p.root.id == root.id && p.path == "child", paths.paths)
