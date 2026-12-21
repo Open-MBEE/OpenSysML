@@ -2001,9 +2001,18 @@ func isExactLibFn(fqn string) bool {
 func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Arg) (Expr, bool, error) {
 	idx := -1
 	floorOrRound := fqn == "RealFunctions::floor" || fqn == "RealFunctions::round"
+	anyExactRat := false
+	for _, a := range args {
+		if fc.exactness(a.Value) == exactRational {
+			anyExactRat = true
+			break
+		}
+	}
+	if !anyExactRat {
+		return nil, false, nil
+	}
 	for i, a := range args {
-		if fc.exactness(a.Value) == exactRational &&
-			(hasCond(a.Value) || (floorOrRound && hasNumSplit(a.Value))) &&
+		if (hasCond(a.Value) || (floorOrRound && hasNumSplit(a.Value))) &&
 			condLeaves(a.Value) <= maxCondSplitLeaves {
 			idx = i
 			break

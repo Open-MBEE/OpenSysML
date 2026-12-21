@@ -73,6 +73,9 @@ func (fc *funcCompiler) classify(x Expr, reached bool) exactness {
 			if x.Whole && (reached || x.Guard) {
 				return exactWhole
 			}
+			if x.Op == ast.OpMul && fc.exactPow2Mul(x, reached) {
+				return exactDouble
+			}
 			return exactRational
 		}
 	case Cond:
@@ -157,6 +160,31 @@ func join(a, b exactness) exactness {
 
 // heldExactly is whether binary64 holds every value of class e exactly.
 func heldExactly(e exactness) bool { return e == exactWhole || e == exactDouble }
+
+// exactPow2Mul reports whether b multiplies an exactWhole by a binary64 power of 2
+// whose product with any |n| <= 2^53 stays normal and exact in binary64.
+func (fc *funcCompiler) exactPow2Mul(b Binary, reached bool) bool {
+	if r, ok := constRat(b.R); ok && isExactPow2(r) && fc.classify(b.L, reached) == exactWhole {
+		return true
+	}
+	if r, ok := constRat(b.L); ok && isExactPow2(r) && fc.classify(b.R, reached) == exactWhole {
+		return true
+	}
+	return false
+}
+
+// isExactPow2 reports whether r is 0 or ±2^k with k in [-1022, 970].
+func isExactPow2(r *big.Rat) bool {
+	if r.Sign() == 0 {
+		return true
+	}
+	f, exact := r.Float64()
+	if !exact {
+		return false
+	}
+	frac, exp := math.Frexp(math.Abs(f))
+	return frac == 0.5 && exp-1 >= -1022 && exp-1 <= 970
+}
 
 func isArithmetic(op ast.OperatorKind) bool {
 	switch op {
@@ -692,24 +720,42 @@ func (fc *funcCompiler) settle(b Binary, exact func(Binary) (Expr, string)) Expr
 // forwardRefusal keeps a floor only through whole shifts and identities.
 // For a right-hand refusal the caller already accounts for the left steps.
 func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left bool) Refusal {
-	floor := r.Floor
-	r.T, r.Floor = b.T, nil
+	floor, frac := r.Floor, r.Fraction
+	r.T, r.Floor, r.Fraction = b.T, nil, nil
 	if floor == nil || b.T != TypeReal {
 		return r
 	}
 	c, ok := constRat(other)
-	if !ok || !c.IsInt() {
+	if !ok {
 		return r
 	}
 	m, _ := leading(other)
+	if frac != nil && (b.Op == ast.OpAdd || left && b.Op == ast.OpSub) {
+		sum := new(big.Rat).Set(frac)
+		if b.Op == ast.OpSub {
+			sum.Sub(sum, c)
+		} else {
+			sum.Add(sum, c)
+		}
+		shift := intLit(semantics.RatFloor(semantics.RatValue(sum)))
+		rem := new(big.Rat).Sub(sum, new(big.Rat).SetInt(shift.big()))
+		r.Floor = Binary{Op: ast.OpAdd, L: floor, R: restep(m, shift), T: TypeInt, Fraction: rem}
+		r.Fraction = rem
+		return r
+	}
+	if !c.IsInt() {
+		return r
+	}
 	switch {
 	case b.Op == ast.OpAdd || left && b.Op == ast.OpSub:
 		// floor(y + n) = floor(y) + n for every integer n.
 		shift := restep(m, intLit(semantics.BigIntValue(c.Num())))
-		r.Floor = Binary{Op: b.Op, L: floor, R: shift, T: TypeInt, Fraction: r.Fraction}
+		r.Floor = Binary{Op: b.Op, L: floor, R: shift, T: TypeInt, Fraction: frac}
+		r.Fraction = frac
 	case b.Op == ast.OpMul || left && b.Op == ast.OpDiv:
 		if c.Num().Cmp(big.NewInt(1)) == 0 {
 			r.Floor = floor
+			r.Fraction = frac
 			if m != 0 {
 				r.Floor = fc.then(floor, m)
 			}
@@ -718,23 +764,66 @@ func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left boo
 	return r
 }
 
+// intPlusConst decomposes n, n ± c, or c + n (recursively) into a widened
+// Integer n, constant rational offset c, and total leading step count.
+func intPlusConst(x Expr) (int64, Expr, *big.Rat, bool) {
+	m, v := leading(x)
+	if n, ok := widenedInt(v); ok {
+		return m, n, new(big.Rat), true
+	}
+	b, ok := v.(Binary)
+	if !ok || b.T != TypeReal || (b.Op != ast.OpAdd && b.Op != ast.OpSub) {
+		return 0, nil, nil, false
+	}
+	if ml, n, c1, ok := intPlusConst(b.L); ok {
+		if c2, ok := constRat(b.R); ok {
+			mr, _ := leading(b.R)
+			c := new(big.Rat).Set(c1)
+			if b.Op == ast.OpSub {
+				c.Sub(c, c2)
+			} else {
+				c.Add(c, c2)
+			}
+			return m + ml + mr, n, c, true
+		}
+	}
+	if b.Op == ast.OpAdd {
+		if c1, ok := constRat(b.L); ok {
+			if mr, n, c2, ok := intPlusConst(b.R); ok {
+				ml, _ := leading(b.L)
+				return m + ml + mr, n, new(big.Rat).Add(c1, c2), true
+			}
+		}
+	}
+	return 0, nil, nil, false
+}
+
 // floorOffset uses floor(n + c) = n + floor(c) and floor(c ± n) = floor(c) ± n.
 // Negate the offset before flooring a right-hand difference, including at zero.
 func floorOffset(b Binary) (Expr, *big.Rat) {
-	ml, l := leading(b.L)
-	mr, r := leading(b.R)
-	if n, ok := widenedInt(l); ok {
-		if c, constant := constRat(r); constant {
+	if ml, n, c1, ok := intPlusConst(b.L); ok {
+		if c2, constant := constRat(b.R); constant {
+			mr, _ := leading(b.R)
+			c := new(big.Rat).Set(c1)
 			if b.Op == ast.OpSub {
-				c = new(big.Rat).Neg(c)
+				c.Sub(c, c2)
+			} else {
+				c.Add(c, c2)
 			}
 			offset := intLit(semantics.RatFloor(semantics.RatValue(c)))
 			fraction := new(big.Rat).Sub(c, new(big.Rat).SetInt(offset.big()))
 			return Binary{Op: ast.OpAdd, L: restep(ml, n), R: restep(mr, offset), T: TypeInt, Fraction: fraction}, fraction
 		}
 	}
-	if c, constant := constRat(l); constant {
-		if n, ok := widenedInt(r); ok {
+	if c1, constant := constRat(b.L); constant {
+		if mr, n, c2, ok := intPlusConst(b.R); ok {
+			ml, _ := leading(b.L)
+			c := new(big.Rat).Set(c1)
+			if b.Op == ast.OpSub {
+				c.Sub(c, c2)
+			} else {
+				c.Add(c, c2)
+			}
 			offset := intLit(semantics.RatFloor(semantics.RatValue(c)))
 			fraction := new(big.Rat).Sub(c, new(big.Rat).SetInt(offset.big()))
 			return Binary{Op: b.Op, L: restep(ml, offset), R: restep(mr, n), T: TypeInt, Fraction: fraction}, fraction
@@ -1018,9 +1107,14 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 	if !ok {
 		return nil, false
 	}
-	if other.Type() != TypeInt && (fc.exactness(other) != binary64 ||
-		(other.Type() != TypeReal && (other.Type() != TypeNum || rationalFn))) {
+	otherExact := fc.exactness(other)
+	if other.Type() != TypeInt &&
+		(other.Type() != TypeReal || (otherExact != binary64 && otherExact != exactDouble)) &&
+		(other.Type() != TypeNum || rationalFn || otherExact != binary64) {
 		return nil, false
+	}
+	if other.Type() == TypeReal && otherExact == exactDouble {
+		other = exactWiden(other)
 	}
 	k, _ := leading(args[constIdx].Value)
 	var before int64
