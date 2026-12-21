@@ -1,0 +1,560 @@
+use std::collections::{HashMap, VecDeque};
+use std::fmt;
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::path::Path;
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
+use std::thread::{self, JoinHandle};
+
+use prost::Message;
+use prost_reflect::{DescriptorPool, DeserializeOptions, DynamicMessage, SerializeOptions};
+use serde_json::Value as JsonValue;
+use sha2::{Digest, Sha256};
+use wasmi::{Engine, Linker, Module, Store};
+use wasmi_wasi::wasi_common::pipe::{ReadPipe, WritePipe};
+use wasmi_wasi::{ambient_authority, Dir, WasiCtx, WasiCtxBuilder};
+
+use crate::error::{Error, Status};
+
+/// Environment variable naming the `wasip1` `sysml-wasm.wasm` module path.
+pub const WASM_ENV: &str = "OPENSYSML_WASM_WASIP1";
+
+const MAX_BODY_BYTES: usize = 128 << 20;
+const STDERR_LINES_KEPT: usize = 20;
+const STDERR_LINE_MAX_BYTES: usize = 4096;
+const DESCRIPTOR_BYTES: &[u8] = include_bytes!("proto/sysml.descriptor.binpb");
+
+static DESCRIPTOR_POOL: OnceLock<DescriptorPool> = OnceLock::new();
+static COMPILED_MODULES: OnceLock<Mutex<HashMap<[u8; 32], Arc<CompiledModule>>>> = OnceLock::new();
+
+fn descriptor_pool() -> &'static DescriptorPool {
+    DESCRIPTOR_POOL.get_or_init(|| {
+        DescriptorPool::decode(DESCRIPTOR_BYTES)
+            .expect("committed sysml.descriptor.binpb is a valid FileDescriptorSet")
+    })
+}
+
+fn compiled_modules() -> &'static Mutex<HashMap<[u8; 32], Arc<CompiledModule>>> {
+    COMPILED_MODULES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+struct CompiledModule {
+    engine: Engine,
+    module: Module,
+}
+
+fn compile_wasip1(bytes: &[u8]) -> Result<Arc<CompiledModule>, Error> {
+    let digest: [u8; 32] = Sha256::digest(bytes).into();
+    if let Some(cached) = compiled_modules()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(&digest)
+        .cloned()
+    {
+        return Ok(cached);
+    }
+
+    let engine = Engine::default();
+    let module = Module::new(&engine, bytes)
+        .map_err(|error| Error::ServiceStart(format!("invalid sysml-wasm module: {error}")))?;
+
+    for import in module.imports() {
+        let module_name = import.module();
+        if module_name == "gojs" {
+            return Err(Error::ServiceStart(
+                "module imports 'gojs' (a GOOS=js build); Connection::wasm requires the wasip1 build (make build-wasm-wasip1)"
+                    .to_owned(),
+            ));
+        }
+        if module_name != "wasi_snapshot_preview1" {
+            return Err(Error::ServiceStart(format!(
+                "sysml-wasm module imports unsupported module {module_name:?}; only 'wasi_snapshot_preview1' is supported"
+            )));
+        }
+    }
+
+    let compiled = Arc::new(CompiledModule { engine, module });
+    compiled_modules()
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(digest, Arc::clone(&compiled));
+    Ok(compiled)
+}
+
+#[derive(Default)]
+struct PipeState {
+    buf: VecDeque<u8>,
+    closed: bool,
+}
+
+struct PipeShared {
+    state: Mutex<PipeState>,
+    condvar: Condvar,
+}
+
+struct PipeWriter {
+    shared: Arc<PipeShared>,
+}
+
+struct PipeReader {
+    shared: Arc<PipeShared>,
+}
+
+fn pipe() -> (PipeWriter, PipeReader) {
+    let shared = Arc::new(PipeShared {
+        state: Mutex::new(PipeState::default()),
+        condvar: Condvar::new(),
+    });
+    (
+        PipeWriter {
+            shared: Arc::clone(&shared),
+        },
+        PipeReader { shared },
+    )
+}
+
+impl PipeWriter {
+    fn close(&self) {
+        let mut state = self
+            .shared
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        state.closed = true;
+        self.shared.condvar.notify_all();
+    }
+}
+
+impl Drop for PipeWriter {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
+impl Write for PipeWriter {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        let mut state = self
+            .shared
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if state.closed {
+            return Err(io::Error::new(io::ErrorKind::BrokenPipe, "pipe closed"));
+        }
+        state.buf.extend(buf);
+        self.shared.condvar.notify_all();
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Read for PipeReader {
+    fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
+        if out.is_empty() {
+            return Ok(0);
+        }
+        let mut state = self
+            .shared
+            .state
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        while state.buf.is_empty() && !state.closed {
+            state = self
+                .shared
+                .condvar
+                .wait(state)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        if state.buf.is_empty() {
+            return Ok(0);
+        }
+        let count = out.len().min(state.buf.len());
+        for slot in out.iter_mut().take(count) {
+            *slot = state.buf.pop_front().unwrap_or(0);
+        }
+        Ok(count)
+    }
+}
+
+struct StderrTail {
+    lines: Arc<Mutex<VecDeque<String>>>,
+    partial: String,
+}
+
+impl StderrTail {
+    fn new(lines: Arc<Mutex<VecDeque<String>>>) -> Self {
+        Self {
+            lines,
+            partial: String::new(),
+        }
+    }
+
+    fn push_line(&self, line: String) {
+        let mut guard = self.lines.lock().unwrap_or_else(PoisonError::into_inner);
+        if guard.len() == STDERR_LINES_KEPT {
+            guard.pop_front();
+        }
+        guard.push_back(line);
+    }
+}
+
+impl Write for StderrTail {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.partial.push_str(&String::from_utf8_lossy(buf));
+        while let Some(pos) = self.partial.find('\n') {
+            let line = self.partial[..pos].trim_end_matches('\r').to_owned();
+            self.partial.drain(..=pos);
+            if !line.is_empty() {
+                self.push_line(line);
+            }
+        }
+        if self.partial.len() > STDERR_LINE_MAX_BYTES {
+            let line = std::mem::take(&mut self.partial);
+            self.push_line(line);
+        }
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        if !self.partial.trim().is_empty() {
+            let line = std::mem::take(&mut self.partial);
+            self.push_line(line.trim_end_matches('\r').to_owned());
+        }
+        Ok(())
+    }
+}
+
+struct SessionIo {
+    writer: PipeWriter,
+    reader: BufReader<PipeReader>,
+    next_id: u64,
+}
+
+pub(crate) struct WasmSession {
+    io: Mutex<SessionIo>,
+    stderr: Arc<Mutex<VecDeque<String>>>,
+    exit_error: Arc<Mutex<Option<String>>>,
+    worker: Mutex<Option<JoinHandle<()>>>,
+}
+
+impl fmt::Debug for WasmSession {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WasmSession").finish_non_exhaustive()
+    }
+}
+
+impl WasmSession {
+    pub(crate) fn from_file(path: &Path) -> Result<Self, Error> {
+        let bytes = std::fs::read(path).map_err(|error| {
+            Error::ServiceStart(format!(
+                "could not read sysml-wasm module at {}: {error}",
+                path.display()
+            ))
+        })?;
+        Self::from_bytes(&bytes)
+    }
+
+    pub(crate) fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+        let compiled = compile_wasip1(bytes)?;
+        let (host_writer, guest_stdin) = pipe();
+        let (guest_stdout, host_reader) = pipe();
+        let stderr_lines = Arc::new(Mutex::new(VecDeque::with_capacity(STDERR_LINES_KEPT)));
+        let stderr_tail = StderrTail::new(Arc::clone(&stderr_lines));
+
+        let mut wasi_builder = WasiCtxBuilder::new();
+        wasi_builder
+            .arg("sysml-wasm")
+            .map_err(|error| Error::ServiceStart(format!("configure WASI argv: {error}")))?;
+        wasi_builder
+            .stdin(Box::new(ReadPipe::new(guest_stdin)))
+            .stdout(Box::new(WritePipe::new(guest_stdout)))
+            .stderr(Box::new(WritePipe::new(stderr_tail)));
+
+        if let Ok(cwd) = Dir::open_ambient_dir(".", ambient_authority()) {
+            let _ = wasi_builder.preopened_dir(cwd, ".");
+        }
+        #[cfg(unix)]
+        if let Ok(root) = Dir::open_ambient_dir("/", ambient_authority()) {
+            let _ = wasi_builder.preopened_dir(root, "/");
+        }
+
+        let wasi_ctx = wasi_builder.build();
+        let mut store: Store<WasiCtx> = Store::new(&compiled.engine, wasi_ctx);
+        let mut linker: Linker<WasiCtx> = Linker::new(&compiled.engine);
+        wasmi_wasi::add_to_linker(&mut linker, |ctx: &mut WasiCtx| ctx)
+            .map_err(|error| Error::ServiceStart(format!("link WASI preview1: {error}")))?;
+
+        let instance = linker
+            .instantiate(&mut store, &compiled.module)
+            .map_err(|error| Error::ServiceStart(format!("instantiate sysml-wasm: {error}")))?
+            .start(&mut store)
+            .map_err(|error| Error::ServiceStart(format!("initialize sysml-wasm: {error}")))?;
+
+        let start = instance
+            .get_typed_func::<(), ()>(&store, "_start")
+            .map_err(|error| {
+                Error::ServiceStart(format!("sysml-wasm module exports no _start: {error}"))
+            })?;
+
+        let exit_error = Arc::new(Mutex::new(None));
+        let exit_error_worker = Arc::clone(&exit_error);
+
+        let worker = thread::Builder::new()
+            .name("opensysml-wasm".to_owned())
+            .spawn(move || {
+                if let Err(error) = start.call(&mut store, ()) {
+                    // Normal WASI proc_exit(0) surfaces as an i32 exit code of 0.
+                    let is_clean_exit = error.as_trap_code().is_none()
+                        && error.to_string().contains("exit status 0");
+                    if !is_clean_exit {
+                        let mut guard = exit_error_worker
+                            .lock()
+                            .unwrap_or_else(PoisonError::into_inner);
+                        *guard = Some(error.to_string());
+                    }
+                }
+                // Drop `store` (and therefore WasiCtx + WritePipe(guest_stdout)) so
+                // any host reader waiting for a frame immediately observes EOF.
+                drop(store);
+            })
+            .map_err(|error| {
+                Error::ServiceStart(format!("spawn opensysml-wasm worker thread: {error}"))
+            })?;
+
+        Ok(Self {
+            io: Mutex::new(SessionIo {
+                writer: host_writer,
+                reader: BufReader::new(host_reader),
+                next_id: 1,
+            }),
+            stderr: stderr_lines,
+            exit_error,
+            worker: Mutex::new(Some(worker)),
+        })
+    }
+
+    pub(crate) fn call<T, R>(&self, method: &str, request: T) -> Result<R, Error>
+    where
+        T: Message,
+        R: Message + Default,
+    {
+        let service = descriptor_pool()
+            .get_service_by_name("sysml.SysMLService")
+            .ok_or_else(|| {
+                Error::Decode("descriptor pool missing sysml.SysMLService".to_owned())
+            })?;
+        let method_desc = service
+            .methods()
+            .find(|candidate| candidate.name() == method)
+            .ok_or_else(|| Error::Service {
+                status: Status::Unimplemented,
+                message: format!("unknown method {method}"),
+            })?;
+
+        let req_bytes = request.encode_to_vec();
+        let req_dynamic = DynamicMessage::decode(method_desc.input(), req_bytes.as_slice())
+            .map_err(|error| Error::Decode(format!("encode {method} request: {error}")))?;
+        let params_json = req_dynamic
+            .serialize_with_options(serde_json::value::Serializer, &SerializeOptions::new())
+            .map_err(|error| Error::Decode(format!("serialize {method} params: {error}")))?;
+
+        let mut io = self.io.lock().unwrap_or_else(PoisonError::into_inner);
+        let id = io.next_id;
+        io.next_id = io.next_id.saturating_add(1);
+
+        let envelope = serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "method": method,
+            "params": params_json,
+        });
+        let body = serde_json::to_vec(&envelope)
+            .map_err(|error| Error::Decode(format!("encode JSON-RPC request: {error}")))?;
+
+        if let Err(error) = write_frame(&mut io.writer, &body) {
+            return Err(self.transport_failure(&format!("send {method} request: {error}")));
+        }
+
+        let response_bytes = read_frame(&mut io.reader)
+            .map_err(|error| self.transport_failure(&format!("read {method} response: {error}")))?;
+
+        let response: JsonRpcResponse = serde_json::from_slice(&response_bytes)
+            .map_err(|error| Error::Decode(format!("parse {method} JSON-RPC response: {error}")))?;
+
+        if response.id != Some(JsonValue::from(id)) {
+            return Err(Error::Transport(format!(
+                "JSON-RPC response id mismatch for {method}: expected {id}, got {:?}",
+                response.id
+            )));
+        }
+
+        if let Some(error) = response.error {
+            return Err(Error::Service {
+                status: Status::from_jsonrpc_code(error.code),
+                message: error.message,
+            });
+        }
+
+        let result_json = response.result.unwrap_or_else(|| serde_json::json!({}));
+        let res_dynamic = DynamicMessage::deserialize_with_options(
+            method_desc.output(),
+            result_json,
+            &DeserializeOptions::new().deny_unknown_fields(false),
+        )
+        .map_err(|error| Error::Decode(format!("decode {method} result: {error}")))?;
+        let res_bytes = res_dynamic.encode_to_vec();
+        R::decode(res_bytes.as_slice())
+            .map_err(|error| Error::Decode(format!("decode {method} wire response: {error}")))
+    }
+
+    fn transport_failure(&self, context: &str) -> Error {
+        let mut detail = context.to_owned();
+        if let Some(exit) = self
+            .exit_error
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_deref()
+        {
+            detail.push_str(&format!(" (module exited: {exit})"));
+        }
+        let stderr = self.stderr.lock().unwrap_or_else(PoisonError::into_inner);
+        if !stderr.is_empty() {
+            let joined = stderr.iter().cloned().collect::<Vec<_>>().join(" | ");
+            detail.push_str(&format!(" [stderr: {joined}]"));
+        }
+        Error::Transport(detail)
+    }
+}
+
+impl Drop for WasmSession {
+    fn drop(&mut self) {
+        self.io
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .writer
+            .close();
+        if let Some(handle) = self
+            .worker
+            .get_mut()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
+        {
+            let _ = handle.join();
+        }
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct JsonRpcResponse {
+    #[serde(default)]
+    id: Option<JsonValue>,
+    #[serde(default)]
+    result: Option<JsonValue>,
+    #[serde(default)]
+    error: Option<JsonRpcError>,
+}
+
+#[derive(serde::Deserialize)]
+struct JsonRpcError {
+    code: i32,
+    message: String,
+}
+
+fn write_frame(writer: &mut impl Write, body: &[u8]) -> io::Result<()> {
+    write!(
+        writer,
+        "Content-Length: {}\r\nContent-Type: application/json\r\n\r\n",
+        body.len()
+    )?;
+    writer.write_all(body)?;
+    writer.flush()
+}
+
+fn read_frame(reader: &mut impl BufRead) -> io::Result<Vec<u8>> {
+    let mut content_length: Option<usize> = None;
+    let mut saw_header = false;
+    loop {
+        let mut line = String::new();
+        let read = reader.read_line(&mut line)?;
+        if read == 0 {
+            return Err(io::Error::new(
+                io::ErrorKind::UnexpectedEof,
+                "sysml-wasm closed stdout before answering",
+            ));
+        }
+        let trimmed = line.trim_end_matches(['\r', '\n']);
+        if trimmed.is_empty() {
+            if saw_header {
+                break;
+            }
+            continue;
+        }
+        saw_header = true;
+        if let Some((name, value)) = trimmed.split_once(':') {
+            if name.trim().eq_ignore_ascii_case("content-length") {
+                let parsed = value.trim().parse::<usize>().map_err(|_| {
+                    io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!("unreadable Content-Length {value:?}"),
+                    )
+                })?;
+                if parsed > MAX_BODY_BYTES {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidData,
+                        format!("frame of {parsed} bytes exceeds the {MAX_BODY_BYTES}-byte limit"),
+                    ));
+                }
+                content_length = Some(parsed);
+            }
+        }
+    }
+    let length = content_length
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "frame has no Content-Length"))?;
+    let mut body = vec![0u8; length];
+    reader.read_exact(&mut body)?;
+    Ok(body)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn frame_roundtrip_writes_and_reads_content_length() {
+        let payload = br#"{"jsonrpc":"2.0","id":1,"result":{"version":"dev"}}"#;
+        let mut wire = Vec::new();
+        write_frame(&mut wire, payload).expect("write_frame");
+        let mut reader = BufReader::new(Cursor::new(wire));
+        let decoded = read_frame(&mut reader).expect("read_frame");
+        assert_eq!(decoded, payload);
+    }
+
+    #[test]
+    fn oversized_frame_is_refused() {
+        let header = format!("Content-Length: {}\r\n\r\n", MAX_BODY_BYTES + 1);
+        let mut reader = BufReader::new(Cursor::new(header.into_bytes()));
+        let error = read_frame(&mut reader).expect_err("oversized frame should fail");
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+        assert!(error.to_string().contains("exceeds"));
+    }
+
+    #[test]
+    fn invalid_wasm_bytes_are_rejected_as_service_start() {
+        let error = compile_wasip1(b"not a wasm binary")
+            .err()
+            .expect("invalid wasm bytes should fail");
+        assert!(matches!(error, Error::ServiceStart(_)));
+    }
+
+    #[test]
+    fn jsonrpc_and_grpc_error_codes_map_to_canonical_status() {
+        assert_eq!(Status::from_jsonrpc_code(12), Status::Unimplemented);
+        assert_eq!(Status::from_jsonrpc_code(-32601), Status::Unimplemented);
+        assert_eq!(Status::from_jsonrpc_code(-32602), Status::InvalidArgument);
+        assert_eq!(Status::from_jsonrpc_code(-32603), Status::Internal);
+        assert_eq!(Status::from_jsonrpc_code(5), Status::NotFound);
+    }
+}
