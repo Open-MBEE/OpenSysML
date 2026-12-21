@@ -628,7 +628,7 @@ func (g *ActionGraph) checkRepeatedPins(node ast.Node, model *semantics.Model) e
 			}
 		}
 		for _, binding := range graph.Bindings {
-			if !bindingTouchesNode(binding, node) {
+			if binding.InitializerOnly || !bindingTouchesNode(binding, node) {
 				continue
 			}
 			if !g.supportedRepeatedBinding(node, binding) {

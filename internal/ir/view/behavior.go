@@ -1215,6 +1215,9 @@ func (r *Renderer) bindingEdges(subject actionSubject, graph *lower.ActionGraph,
 	// an inout pin's value binding is in Bindings as well as ValueBindings.
 	seen := map[*ast.Usage]bool{}
 	for _, binding := range slices.Concat(graph.ValueBindings, graph.Bindings) {
+		if binding.InitializerOnly {
+			continue
+		}
 		decl := binding.Declared()
 		if seen[decl] {
 			continue
