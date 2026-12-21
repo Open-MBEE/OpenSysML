@@ -2,6 +2,7 @@ package lower
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
@@ -155,6 +156,16 @@ func (g *ActionGraph) Invokes(id program.NodeID) bool {
 	return false
 }
 
+// PerformsCall reports whether the node behind id is a usage naming an action it performs (UsageCall).
+func (g *ActionGraph) PerformsCall(id program.NodeID) bool {
+	usage, ok := g.Provenance.Node(id).(*ast.Usage)
+	if !ok {
+		return false
+	}
+	_, performs := UsageCall(usage)
+	return performs
+}
+
 // CaseNode reports whether the node behind id is a nested analysis or verification case.
 func (g *ActionGraph) CaseNode(id program.NodeID) bool {
 	usage, ok := g.Provenance.Node(id).(*ast.Usage)
@@ -175,6 +186,32 @@ func (g *ActionGraph) NodeName(id program.NodeID) string {
 		return ""
 	}
 	return g.Origins[id].Name
+}
+
+// NamesOf lists every name the node behind id answers to: its name, then the
+// short name a usage or a definition declares when that is another name.
+func (g *ActionGraph) NamesOf(id program.NodeID) []string {
+	name := g.NodeName(id)
+	var names []string
+	if name != "" {
+		names = append(names, name)
+	}
+	var short string
+	switch n := g.Provenance.Node(id).(type) {
+	case *ast.Usage:
+		short = n.Ident.ShortName
+	case *ast.Definition:
+		short = n.Ident.ShortName
+	}
+	if short != "" && short != name {
+		names = append(names, short)
+	}
+	return names
+}
+
+// DeclaresFunction reports whether the node behind id is a function, which alone may declare a `return` parameter.
+func (g *ActionGraph) DeclaresFunction(id program.NodeID) bool {
+	return semantics.DeclaresFunction(g.Provenance.Node(id))
 }
 
 // TraceLabel names the node behind id as a trace names it: by its name, else by what it does.
@@ -289,6 +326,13 @@ func (g *ActionGraph) MultiplicityTextOf(id program.NodeID, model *semantics.Mod
 // CrossesPerPerformanceOf is CrossesPerPerformance of the node behind id.
 func (g *ActionGraph) CrossesPerPerformanceOf(id program.NodeID, model *semantics.Model) bool {
 	return g.CrossesPerPerformance(g.Provenance.Node(id), model)
+}
+
+// ReadsAtStartOf reports whether a performance of the node behind id, beginning,
+// evaluates initial values at its start shot before its body runs.
+func (g *ActionGraph) ReadsAtStartOf(id program.NodeID) bool {
+	n := g.node(id)
+	return len(n.body) > 0 && slices.ContainsFunc(n.features, func(f Feature) bool { return f.value != nil })
 }
 
 // BodyDividesOf is BodyDivides of the node behind id.

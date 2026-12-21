@@ -632,8 +632,8 @@ func (h *stateStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 
 // performNode performs a nested action of a block as a subperformance of the
 // behavior's, in a frame of its own (performances.performNode).
-func (h *stateStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph, node *ast.Usage) (stmtFlow, error) {
-	return h.perfs.performNode(h.perfs.root, engine, graph, node)
+func (h *stateStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error) {
+	return h.perfs.performNode(h.perfs.root, engine, graph, id)
 }
 
 func (h *stateStmtHost) runBlockFlow(engine *stmtEngine, block lower.Block) (stmtFlow, error) {

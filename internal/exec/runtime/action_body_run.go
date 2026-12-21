@@ -392,8 +392,6 @@ type usageWork struct {
 	exec  *ActionExecutor
 	token int64
 	perf  *actionFrame
-	graph *lower.ActionGraph
-	usage *ast.Usage
 	// inv is the action the usage performs, where performs; isCase marks a case step.
 	inv      actionInvocation
 	performs bool
@@ -432,7 +430,7 @@ func (w *usageWork) perform() error {
 			w.phase = usageBody
 		default:
 			w.phase = usageBody
-			if lower.ReadsAtStart(w.graph, w.usage) {
+			if w.perf.flow.ReadsAtStartOf(w.perf.at.ID) {
 				e.ctx.bodyPerformed()
 			}
 		}
@@ -446,8 +444,8 @@ func (w *usageWork) perform() error {
 			}
 			return e.enterSubflow(idx, w.perf)
 		}
-		if err := e.executeBody(w.perf, w.graph, w.usage); err != nil {
-			err = e.terminatedUsage(w.perf, w.graph, err)
+		if err := e.executeBody(w.perf, w.perf.at); err != nil {
+			err = e.terminatedUsage(w.perf, w.perf.flow, err)
 			if ended = unwound(err); ended == nil {
 				return err
 			}
@@ -496,7 +494,7 @@ func (w *statementWork) clone() bodyWork { c := *w; return &c }
 func (w *statementWork) perform() error {
 	e := w.exec
 	if !w.done {
-		if err := e.executeStatementBody(w.step, w.frame.graph); err != nil {
+		if err := e.executeStatementBody(w.step); err != nil {
 			return err
 		}
 		w.step.ended = true
@@ -567,7 +565,7 @@ func (e *ActionExecutor) bodyDivides(work bodyWork, open bool) bool {
 		if w.performs {
 			return false
 		}
-		graph, node = w.graph, w.usage
+		graph, node = w.perf.flow, w.perf.decl()
 	case *statementWork:
 		graph, node = w.frame.graph, w.node
 	default:
