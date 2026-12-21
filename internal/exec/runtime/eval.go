@@ -665,7 +665,7 @@ func (ec *EvalContext) writeFrameFeature(qualifier, sym *symbols.Symbol, value V
 				return true, err
 			}
 		}
-		if oc != nil && ec.ctx.satisfiesQualifiedWrite(oc.Type, qualifier, constraints) {
+		if oc != nil && ec.ctx.satisfiesQualifiedWrite(oc, qualifier, constraints) {
 			if err := oc.BindFeatureValue(ec.ctx, sym.Name, value); err != nil {
 				return true, err
 			}

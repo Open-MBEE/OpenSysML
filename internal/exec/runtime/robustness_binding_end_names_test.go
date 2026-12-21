@@ -171,6 +171,10 @@ func testBindingEndMultipleFeaturing(t *testing.T) {
 				part left : Left;
 				part right : Right;
 				part both : Both;
+				part host {
+					part leftFirst : Left, Right;
+					part rightFirst : Right, Left;
+				}
 				part probe featured by ` + order + ` {
 					action run {
 						first start;
@@ -201,6 +205,19 @@ func testBindingEndMultipleFeaturing(t *testing.T) {
 				}
 				if got := readInt(t, ctx, object, "level"); got != tc.want {
 					t.Errorf("%s.level = %d, want %d", tc.name, got, tc.want)
+				}
+			}
+			host, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::host"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range []string{"leftFirst", "rightFirst"} {
+				object := readInstance(t, ctx, host, name)
+				if _, err := ctx.ExecuteActionPerformedBy(action, object, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := readInt(t, ctx, object, "level"); got != 5 {
+					t.Errorf("host.%s.level = %d, want 5", name, got)
 				}
 			}
 		})

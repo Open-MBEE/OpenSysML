@@ -1903,7 +1903,7 @@ func (e *performances) writeQualifiedEnd(end boundEnd, value Value) error {
 	}
 	target := ec.self
 	switch {
-	case target != nil && ec.ctx.satisfiesQualifiedWrite(target.Type, end.OtherOwner, end.OtherOwnerConstraints) && target.FeatureValues[end.OtherFeature] != nil:
+	case target != nil && ec.ctx.satisfiesQualifiedWrite(target, end.OtherOwner, end.OtherOwnerConstraints) && target.FeatureValues[end.OtherFeature] != nil:
 		if err := target.BindFeatureValue(e.ctx, end.OtherFeature, value); err != nil {
 			return boundEndError(end, err)
 		}
@@ -1921,9 +1921,17 @@ func (e *performances) writeQualifiedEnd(end boundEnd, value Value) error {
 	return boundEndError(end, fmt.Errorf("names no object typed by %s to write on", end.OtherOwner.Name))
 }
 
-func (ctx *Context) satisfiesQualifiedWrite(typ, owner *symbols.Symbol, constraints []*symbols.Symbol) bool {
-	return ctx.isOrSpecializes(typ, owner) && !slices.ContainsFunc(constraints, func(required *symbols.Symbol) bool {
-		return !ctx.isOrSpecializes(typ, required)
+func (ctx *Context) satisfiesQualifiedWrite(inst *Instance, owner *symbols.Symbol, constraints []*symbols.Symbol) bool {
+	accepts := func(required *symbols.Symbol) bool {
+		for typ := range inst.eachType {
+			if ctx.isOrSpecializes(typ, required) {
+				return true
+			}
+		}
+		return false
+	}
+	return accepts(owner) && !slices.ContainsFunc(constraints, func(required *symbols.Symbol) bool {
+		return !accepts(required)
 	})
 }
 

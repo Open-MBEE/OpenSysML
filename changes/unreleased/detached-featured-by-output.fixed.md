@@ -1,3 +1,3 @@
 - **Detached actions report a missing performer for output bindings through `featured by`.** A pin bound to a feature of the featuring object now reports that it needs that object rather than silently dropping the write-back.
-- **A write through multiple featuring types requires one performer that conforms to all of them.** Reordering the featuring types no longer changes which performers receive the write.
+- **A write through multiple featuring types requires one performer that conforms to all of them.** Reordering the featuring types no longer changes which performers receive the write, and an object's additional classifiers count toward that requirement.
 - **A pin initializer can read a same-named enclosing feature.** Initial and default values look past the pin being initialized without turning the initializer into a write-back binding.
