@@ -13,16 +13,20 @@ export { InstancePaths, instancePathsOf } from "./instance-paths.js";
 export type { InstancePath, PathStep } from "./instance-paths.js";
 export type {
   ConnectionBackend,
+  DiagnosticsOptions,
   Encoding,
   ResponseTap,
   TransportOptions,
+  UserLibraryDiagnosticsOptions,
   VerifyArguments,
   VerifyOptions,
 } from "./connection.js";
 export type { WasmHost } from "./wasm.js";
 export { Instance, InstanceTree, Model, ModelSymbol, decodeDiagnostic, instanceFromJson } from "./model.js";
 export type {
+  Annotation,
   AttributeFacts,
+  DeclaredValue,
   EvalOptions,
   FeatureValue,
   InstanceReach,
@@ -61,7 +65,9 @@ export {
   TYPE_QUERY,
   buildQuery,
 } from "./query.js";
-export type { ConstraintPayload, QueryForm, QueryPayload, ScopeEntry } from "./query.js";
+export type { ConstraintPayload, QueryAnswer, QueryForm, QueryOptions, QueryPayload, ScopeEntry } from "./query.js";
+export type { DocumentQueryOptions } from "./document.js";
+export type { RenderHeaderField, RenderViewOptions } from "./render-view.js";
 export {
   DocumentQueryResult,
   DocumentRow,
@@ -210,6 +216,7 @@ export {
   CAPABILITY_DIAGNOSTIC_CODES,
   CAPABILITY_EDIT_DOCUMENTS,
   CAPABILITY_ENGINES,
+  CAPABILITY_ENGINES_EXTERNAL,
   CAPABILITY_EXPORT_GRAPHS,
   CAPABILITY_ENUM_VALUES,
   CAPABILITY_EVALUATE_SUBJECT,
@@ -229,6 +236,7 @@ export {
   CAPABILITY_STATE_TRACE,
   CAPABILITY_ACTION_TRACE,
   CAPABILITY_QUERY,
+  CAPABILITY_QUERY_RESULT_VIEW,
   CAPABILITY_QUERY_ORDER_BY,
   CAPABILITY_OSLC_QUERY,
   CAPABILITY_SCHEDULE,
@@ -248,12 +256,16 @@ export {
   CAPABILITY_SYMBOL_LOOKUP_KIND,
   CAPABILITY_SYMBOL_NAME_RESOLUTION,
   CAPABILITY_SYMBOL_ANNOTATING_METADATA,
+  CAPABILITY_SYMBOL_WRITTEN_FACTS,
   CAPABILITY_ELEMENT_PROPERTIES,
   CAPABILITY_ELEMENT_PROPERTIES_IMPLIED,
   CAPABILITY_SYMBOL_DERIVED_READS,
   CAPABILITY_UNIT_SYSTEM,
   CAPABILITY_INLINE_DOCUMENT_QUERY,
   CAPABILITY_INSTANCE_PATHS,
+  CAPABILITY_INSTANCE_FETCH,
+  CAPABILITY_GRAPH_CUTOFF_WARNINGS,
+  CAPABILITY_USER_LIBRARY,
   CAPABILITY_TENSOR_VALUES,
   CAPABILITY_TYPE_FACTS,
   CAPABILITY_UNSET_VALUE,
@@ -328,6 +340,7 @@ export {
   ManifestSignatureError,
   ModelFileNotFoundError,
   ModelNotFoundError,
+  InstanceNotFoundError,
   OpenSysMLError,
   ParseError,
   QueryError,

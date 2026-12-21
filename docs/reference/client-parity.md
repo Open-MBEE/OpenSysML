@@ -17,7 +17,7 @@ client methods, not in the service. The service has no streaming RPC.
 |---|---|---|
 | Go | None | Not needed |
 | Python | None | Not needed |
-| Node/TypeScript (Connect) | `GetInstance` | `connection.rpc.getInstance` |
+| Node/TypeScript (Connect) | None | `connection.rpc.getInstance` |
 | Java | `GetInstance` | None |
 | Rust | `InstancePaths`, `GetInstance` | `Connection::call` |
 | .NET | `GetInstance` | `Connection.CallAsync` |
@@ -25,7 +25,8 @@ client methods, not in the service. The service has no streaming RPC.
 | MATLAB/Octave | `InstancePaths`, `GetInstance` | `opensysml.call` or `opensysml.callRaw` |
 
 `GetInstance` fetches a held object by ID or path and returns its graph. Go exposes it as
-`Client.GetInstance` and Python as `Model.get_instance()`. `InstancePaths` lists root-relative
+`Client.GetInstance`, Python as `Model.get_instance()`, and Node as
+[`Model.getInstance()`](https://github.com/Open-MBEE/OpenSysML/blob/main/client/node/test/get-instance.test.ts). `InstancePaths` lists root-relative
 paths to a held object. The [shared conformance suite](clients.md#every-client-runs-the-same-conformance-suite)
 reports skipped scenarios as well as those each client exercises.
 
@@ -73,8 +74,8 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `inline_document_query` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_name_resolution` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `user_library` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
-| `query_result_view` | bound | bound | not bound | bound | not bound | not bound | not bound | not bound |
+| `user_library` | bound | not bound | bound | not bound | not bound | not bound | not bound | not bound |
+| `query_result_view` | bound | bound | bound | bound | not bound | not bound | not bound | not bound |
 | `render_document` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `parse_sources` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `complex_values` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -95,7 +96,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `symbol_members` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `undetermined_value` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `coordinate_frame_values` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `engines_external` | not bound | not bound | not bound | not bound | bound | not bound | not bound | bound |
+| `engines_external` | not bound | not bound | bound | not bound | bound | not bound | not bound | bound |
 | `edit_documents` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `performer` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `render_document_html` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -138,7 +139,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `import_diagram_structure` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `instance_paths` | bound | bound | bound | bound | not bound | not bound | not bound | bound |
-| `instance_fetch` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `instance_fetch` | bound | bound | bound | not bound | not bound | not bound | not bound | not bound |
 | `check` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_documents` | bound | bound | bound | bound | bound | bound | not bound | bound |
 | `convert_compact` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -154,11 +155,11 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `verdict_notes` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `element_properties_implied` | bound | bound | bound | bound | bound | bound | bound | bound |
-| `graph_cutoff_warnings` | bound | not bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `graph_cutoff_warnings` | bound | not bound | bound | not bound | not bound | not bound | not bound | not bound |
 | `unit_system` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `symbol_annotating_metadata` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_member_direction` | bound | bound | bound | bound | bound | not bound | not bound | bound |
-| `symbol_written_facts` | bound | bound | not bound | bound | bound | not bound | not bound | bound |
+| `symbol_written_facts` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 | `symbol_derived_reads` | bound | bound | bound | bound | bound | not bound | not bound | bound |
 
 All eight clients bind the `unit_system` request option with the same name and default. Only the .NET client
@@ -227,7 +228,12 @@ optional rather than expecting the engine to match the service there.
 | --- | --- | --- |
 | In-process engine without a service | Python, Java, Rust, Julia, MATLAB, .NET | large; Node's `connectWasm` is the only one, and the others would need a wasm host each |
 
-## User-library diagnostics (Python)
+The Node client follows capabilities announced by the backend. Its WebAssembly engine
+does not expose held-instance fetch, result-view queries, user-library diagnostics, or
+external engines. The Go-only interactive `OpenSession` is not exposed over an RPC or
+by the WebAssembly engine.
+
+## User-library diagnostics
 
 The Python client can start a private service with `Connection(user_library_path=...)` or
 `connect(user_library_path=...)`; the path is passed only to that child as
@@ -238,6 +244,10 @@ strict_conformance=...)` requests the configured library diagnostics; capability
 configured status are checked through `GetServerInfo`. The Python tests cover the child
 argument and the diagnostics RPC shape in `client/python/tests/test_connection.py` and
 `client/python/tests/test_refresh_diagnostics.py`.
+
+Node accepts `connect({ userLibraryPath })` for private services and reads the configured
+library of a private or remote service with `connection.userLibraryDiagnostics()`.
+See [the Node tests](https://github.com/Open-MBEE/OpenSysML/blob/main/client/node/test/user-library.test.ts).
 
 ## Proving tests
 

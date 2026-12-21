@@ -1,6 +1,8 @@
 // Errors this client raises. Everything derives from OpenSysMLError, so a caller
 // can catch the family without knowing the members.
 
+import { ConnectError } from "@connectrpc/connect";
+import { QueryResultViewSchema } from "../generated/sysml_pb.js";
 import type { ServerInfo } from "./capabilities.js";
 import type { DocumentEvent } from "./document.js";
 import type { AnalysisResult } from "./verdict.js";
@@ -10,6 +12,13 @@ export class OpenSysMLError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
     super(message, options);
     this.name = new.target.name;
+  }
+
+  /** The SysML result view a refused query returned, when requested and available. */
+  get resultView(): string | undefined {
+    return this.cause instanceof ConnectError
+      ? this.cause.findDetails(QueryResultViewSchema)[0]?.text
+      : undefined;
   }
 }
 
@@ -69,6 +78,9 @@ export class ClosedConnectionError extends OpenSysMLError {
 
 /** The service no longer holds the model a call named; load it again. */
 export class ModelNotFoundError extends ServiceError {}
+
+/** The model is held, but not the requested object. */
+export class InstanceNotFoundError extends ServiceError {}
 
 /** The service could not read the source file a call named. */
 export class ModelFileNotFoundError extends ServiceError {}
