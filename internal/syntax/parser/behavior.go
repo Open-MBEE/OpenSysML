@@ -2757,8 +2757,13 @@ func (p *Parser) parseStateMember(allowBody bool) ast.Node {
 			if !p.atTransitionEnds() && !p.atTargetTransition() {
 				return p.parseBodyMember()
 			}
+			trivia := p.takeTrivia()
 			p.advance()
-			return p.parseTransitionMember(start)
+			node := p.parseTransitionMember(start)
+			if tr, ok := node.(interface{ SetLeadingTrivia([]ast.Trivia) }); ok {
+				tr.SetLeadingTrivia(trivia)
+			}
+			return node
 		case "first":
 			// A state body has no token flow: `first a then b;` is a SuccessionAsUsage
 			// over its vertices, `first a if g then b;` a guarded transition between them.
