@@ -1729,6 +1729,31 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
+			t.Setenv(runtime.MaxStepsEnvVar, strconv.FormatInt(runtime.DefaultBudgets().MaxSteps, 10))
+			// The offset needs 115 bits at x=2. Adding two needs another bit.
+			for _, name := range []string{"TimesOne", "OneTimes", "OverOne", "ShiftAfter", "ShiftBefore", "ShiftSubtract"} {
+				exe, _ := fixtureCalc(t, s, name, target)
+				for _, input := range []string{"0", "2"} {
+					c := compiledCase{name, []string{input}}
+					for _, bits := range []int64{64, 111, 112, 114, 115, 116} {
+						b := runtime.DefaultBudgets()
+						b.MaxIntegerBits = bits
+						if err := s.SetBudgets(b); err != nil {
+							t.Fatal(err)
+						}
+						t.Setenv(runtime.MaxIntegerBitsEnvVar, strconv.FormatInt(bits, 10))
+						want, we := interpreted(t, s, c)
+						got, ge := compiledRun(t, exe, c)
+						if got != want || ge != we {
+							t.Errorf("%v at %d bits: got (%q, %q), want (%q, %q)", c, bits, got, ge, want, we)
+						}
+					}
+				}
+			}
+			if err := s.SetBudgets(runtime.DefaultBudgets()); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv(runtime.MaxIntegerBitsEnvVar, strconv.FormatInt(runtime.DefaultMaxIntegerBits, 10))
 			// Real-shaped x + 1.0 against decimal constant refuses at compile time, as on develop.
 			rs := repl.NewSession()
 			rs.Submit(`package RefusedSum {

@@ -1359,6 +1359,12 @@ func (e *cEmitter) unary(x Unary) string {
 }
 
 func (e *cEmitter) binary(x Binary) string {
+	if x.Fraction != nil {
+		n, d := x.fractionTerms()
+		return e.sequenced([]Expr{x.L, x.R}, func(v []string) string {
+			return fmt.Sprintf("sysml_floor_shift(%s, %s, %t, %s, %s)", v[0], v[1], x.Op == ast.OpSub, e.intLit(n), e.intLit(d))
+		})
+	}
 	if q, ok := exactQuotient(x.L); ok && isComparison(x.Op) {
 		return e.sequenced([]Expr{q.L, q.R}, func(v []string) string {
 			return fmt.Sprintf("({ sysml_nonzero(%s); %s; })", v[1], e.sequenced([]Expr{wholeOperand(x.R)}, func(c []string) string {

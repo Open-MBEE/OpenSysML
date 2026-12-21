@@ -157,6 +157,22 @@ func sysmlSizeFail(bits int64) {
 	sysmlFailf("integer size limit exceeded: the result needs at least %d bits, beyond the %d-bit Integer size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysmlMaxIntegerBits)
 }
 
+func sysmlFloorShift(a, b sysmlInt, minus bool, rem, den sysmlInt) sysmlInt {
+	q := new(big.Int)
+	if minus {
+		q.Sub(a.toBig(), b.toBig())
+	} else {
+		q.Add(a.toBig(), b.toBig())
+	}
+	d := den.toBig()
+	num := new(big.Int).Mul(q, d)
+	num.Add(num, rem.toBig())
+	if bits := int64(num.BitLen()) + int64(d.BitLen()); bits > sysmlMaxIntegerBits {
+		sysmlFailf("rational size limit exceeded: the result needs at least %d bits of numerator and denominator, beyond the %d-bit size budget (raise OPENSYSML_MAX_INTEGER_BITS to allow more)", bits, sysmlMaxIntegerBits)
+	}
+	return sysmlWrap(q)
+}
+
 // sysmlSized is sysmlWrap of a computed result, refused beyond the size budget.
 func sysmlSized(b *big.Int) sysmlInt {
 	if bits := int64(b.BitLen()); bits > sysmlMaxIntegerBits {
@@ -1224,6 +1240,10 @@ func (e *goEmitter) call(args []Arg, nParams int, result string, apply func(oper
 }
 
 func (e *goEmitter) binary(x Binary) string {
+	if x.Fraction != nil {
+		n, d := x.fractionTerms()
+		return fmt.Sprintf("sysmlFloorShift(%s, %s, %t, %s, %s)", e.expr(x.L), e.expr(x.R), x.Op == ast.OpSub, e.expr(n), e.expr(d))
+	}
 	if c, ok := e.mixedComparison(x); ok {
 		return c
 	}

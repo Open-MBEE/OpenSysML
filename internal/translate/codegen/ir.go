@@ -342,9 +342,12 @@ type Var struct {
 // Binary applies an arithmetic, comparison or logical operator. Operands are
 // already coerced to a common type; T is the result type.
 type Binary struct {
-	Op   ast.OperatorKind
-	L, R Expr
-	T    Type
+	// Fraction restores the reduced fractional part of a projected floor
+	// for the Rational size check on an integer sum or difference.
+	Fraction *big.Rat
+	Op       ast.OperatorKind
+	L, R     Expr
+	T        Type
 	// Exact is a Rational operation over operands binary64 holds exactly,
 	// computed as one correctly rounded binary64 operation; an Integer
 	// quotient is then compared exactly against a whole number.
@@ -386,6 +389,7 @@ type Refusal struct {
 	// Floor is an exact Integer projection when the intermediate Rational
 	// itself cannot be represented. Only a direct floor may use it.
 	Floor    Expr
+	Fraction *big.Rat
 	Operands []Expr
 	Parts    []string
 	Describe bool

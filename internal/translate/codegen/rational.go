@@ -522,6 +522,23 @@ func restep(m int64, x Expr) Expr {
 	return Steps{N: m, X: x}
 }
 
+// checkedFold preserves the size check of an arithmetic operation folded
+// only after selecting a branch. The interpreter still evaluates it at run time.
+func (fc *funcCompiler) checkedFold(b Binary, x Expr) Expr {
+	if b.T != TypeReal || !isArithmetic(b.Op) {
+		return x
+	}
+	m, v := leading(x)
+	lit, ok := v.(RealLit)
+	if !ok || lit.Rat == nil || lit.Rat.Num().BitLen()+lit.Rat.Denom().BitLen() <= 64 {
+		return x
+	}
+	q := intLit(semantics.RatFloor(semantics.RatValue(lit.Rat)))
+	f := new(big.Rat).Sub(lit.Rat, new(big.Rat).SetInt(q.big()))
+	check := Binary{Op: ast.OpAdd, L: q, R: IntLit{}, T: TypeInt, Fraction: f}
+	return Let{Name: fc.temp(TypeInt).Name, Value: restep(m, check), In: v}
+}
+
 // overSplit applies exact to b over each branch of a split operand. A right
 // operand evaluates per branch after the left; a left evaluates once before it.
 func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (Expr, bool) {
@@ -546,7 +563,7 @@ func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (
 			c.L = v
 			if x, why := exact(c); why == "" {
 				okCount++
-				return x
+				return fc.checkedFold(c, x)
 			}
 			return fc.settle(c, exact)
 		})
@@ -575,7 +592,7 @@ func (fc *funcCompiler) overSplit(b Binary, exact func(Binary) (Expr, string)) (
 		c.L, c.R = lhs, v
 		if res, why := exact(c); why == "" {
 			okCount++
-			return res
+			return fc.checkedFold(c, res)
 		}
 		return fc.settle(c, exact)
 	}))
@@ -619,6 +636,15 @@ func hasSplit(x Expr, condSplit bool) bool {
 	return false
 }
 
+// mapBound keeps branch-local checks before the consumer of the folded value.
+func mapBound(x Expr, f func(Expr) Expr) Expr {
+	if l, ok := x.(Let); ok {
+		l.In = mapBound(l.In, f)
+		return l
+	}
+	return f(x)
+}
+
 // mapSplit applies f to each leaf branch of x's split, with result type t.
 func mapSplit(x Expr, t Type, condSplit bool, f func(Expr) Expr) Expr {
 	switch w := x.(type) {
@@ -633,7 +659,7 @@ func mapSplit(x Expr, t Type, condSplit bool, f func(Expr) Expr) Expr {
 		return w
 	case Cond:
 		if condSplit {
-			w.Then, w.Else, w.T = f(w.Then), f(w.Else), t
+			w.Then, w.Else, w.T = mapBound(w.Then, f), mapBound(w.Else, f), t
 			return w
 		}
 	}
@@ -649,7 +675,7 @@ func (fc *funcCompiler) settle(b Binary, exact func(Binary) (Expr, string)) Expr
 	if b.Op != ast.OpDiv && b.Op != ast.OpMod {
 		refusal := fc.refuse(why, b.T, b.L, b.R)
 		if b.T == TypeReal && (b.Op == ast.OpAdd || b.Op == ast.OpSub) {
-			refusal.Floor = floorOffset(b)
+			refusal.Floor, refusal.Fraction = floorOffset(b)
 		}
 		return refusal
 	}
@@ -678,7 +704,7 @@ func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left boo
 	case b.Op == ast.OpAdd || left && b.Op == ast.OpSub:
 		// floor(y + n) = floor(y) + n for every integer n.
 		shift := restep(m, intLit(semantics.BigIntValue(c.Num())))
-		r.Floor = Binary{Op: b.Op, L: floor, R: shift, T: TypeInt}
+		r.Floor = Binary{Op: b.Op, L: floor, R: shift, T: TypeInt, Fraction: r.Fraction}
 	case b.Op == ast.OpMul || left && b.Op == ast.OpDiv:
 		if c.Num().Cmp(big.NewInt(1)) == 0 {
 			r.Floor = floor
@@ -692,18 +718,19 @@ func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left boo
 
 // floorOffset uses floor(n + c) = n + floor(c) for an Integer n.
 // Negate the offset before flooring a difference, including at zero.
-func floorOffset(b Binary) Expr {
+func floorOffset(b Binary) (Expr, *big.Rat) {
 	n, ok := widenedInt(b.L)
 	c, constant := constRat(b.R)
 	if !ok || !constant {
-		return nil
+		return nil, nil
 	}
 	if b.Op == ast.OpSub {
 		c = new(big.Rat).Neg(c)
 	}
 	m, _ := leading(b.R)
 	offset := intLit(semantics.RatFloor(semantics.RatValue(c)))
-	return Binary{Op: ast.OpAdd, L: n, R: restep(m, offset), T: TypeInt}
+	fraction := new(big.Rat).Sub(c, new(big.Rat).SetInt(offset.big()))
+	return Binary{Op: ast.OpAdd, L: n, R: restep(m, offset), T: TypeInt, Fraction: fraction}, fraction
 }
 
 // refuse is a run-time failure of type t once operands are evaluated:

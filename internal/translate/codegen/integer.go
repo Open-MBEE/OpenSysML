@@ -7,6 +7,10 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
+func (b Binary) fractionTerms() (IntLit, IntLit) {
+	return intLit(semantics.BigIntValue(b.Fraction.Num())), intLit(semantics.BigIntValue(b.Fraction.Denom()))
+}
+
 // intLit is the literal of the Integer v.
 func intLit(v semantics.Value) IntLit {
 	if n, ok := v.Int64(); ok {
