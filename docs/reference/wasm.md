@@ -319,6 +319,9 @@ package is `@openmbee/opensysml-wasm`. The same assets and package carry
 it with `DecompressionStream` and runs it under `wasm_exec.js` with an emulated file
 system and stdin, as the site's REPL page does.
 
+The Python client runs the `wasip1` build in its own process under Wasmtime:
+[`opensysml.connect_wasm`](../clients/python/service.md#without-a-service-the-in-process-engine).
+
 `sysml-wasm` combines the parsing, validation and execution methods of `sysml-core` and
 `sysml-engine` in one WebAssembly module. It serves `ParseSources`, `ParseFile`,
 `GetDiagnostics`, `GetSymbol`, `Evaluate`, `Instantiate`, `ExecuteAction`, `ExecuteState`,

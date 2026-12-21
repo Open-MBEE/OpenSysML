@@ -1,0 +1,419 @@
+"""The in-process sysml-wasm engine: its host, and connections to the real module."""
+
+import json
+import os
+import sys
+import threading
+import time
+
+import grpc
+import pytest
+
+import opensysml
+from opensysml import Connection, connect_wasm
+from opensysml.capabilities import MissingCapabilityError
+from opensysml.errors import (
+    ModelFileNotFoundError,
+    OpenSysMLError,
+    ServiceTimeoutError,
+    StaleServiceError,
+)
+from opensysml.proto import sysml_pb2, sysml_pb2_grpc
+from opensysml.wasm import MAX_FRAME_BYTES, WASM_ENV, WasmCallError, WasmChannel
+from tests.service_gate import service_binary
+from tests.wasm_gate import require_wasmtime, wasm_module
+
+
+def _read_frame(stream):
+    length = None
+    while True:
+        line = stream.readline()
+        if not line:
+            return None
+        line = line.strip()
+        if not line:
+            break
+        name, _, value = line.partition(b":")
+        if name.lower() == b"content-length":
+            length = int(value)
+    return json.loads(stream.read(length))
+
+
+def _frame(envelope):
+    body = json.dumps(envelope).encode()
+    return b"Content-Length: %d\r\n\r\n%s" % (len(body), body)
+
+
+class FakeModule:
+    """A module of Python standing in for sysml-wasm on the same pipes.
+
+    ``answer(request)`` returns the envelope to write, bytes to write as they
+    are, a tuple of bytes to write before exiting, None to answer nothing, or an
+    int to exit with that status. ``exit`` is what the module's run reports.
+    """
+
+    def __init__(self, answer=None, exit="exited"):
+        self.answer = answer or self.server_info
+        self.exit = exit
+        self.requests = []
+        self.ended_input = threading.Event()
+
+    @staticmethod
+    def server_info(request):
+        return {"jsonrpc": "2.0", "id": request["id"],
+                "result": {"version": "fake", "capabilities": ["parse_sources"]}}
+
+    def launch(self, source, stdin_fd, stdout_fd):
+        def run():
+            with os.fdopen(stdin_fd, "rb") as calls, os.fdopen(stdout_fd, "wb") as answers:
+                while True:
+                    request = _read_frame(calls)
+                    if request is None:
+                        self.ended_input.set()
+                        return self.exit
+                    self.requests.append(request)
+                    answer = self.answer(request)
+                    if answer is None:
+                        continue
+                    if isinstance(answer, int):
+                        return f"exited with status {answer}"
+                    if isinstance(answer, tuple):
+                        answers.write(answer[0])
+                        return self.exit
+                    try:
+                        answers.write(answer if isinstance(answer, bytes) else _frame(answer))
+                        answers.flush()
+                    except BrokenPipeError:
+                        return self.exit
+        return run
+
+
+@pytest.fixture
+def fake(monkeypatch):
+    module = FakeModule()
+    monkeypatch.setattr("opensysml.wasm._launch_wasi", module.launch)
+    return module
+
+
+def _stub(channel):
+    return sysml_pb2_grpc.SysMLServiceStub(channel)
+
+
+class TestTheHost:
+    def test_an_answer_is_read_as_the_method_s_response_ignoring_fields_it_does_not_know(self, fake):
+        fake.answer = lambda r: {"jsonrpc": "2.0", "id": r["id"], "result": {
+            "version": "v", "capabilities": ["a"], "futureField": True}}
+        channel = WasmChannel(b"module")
+        try:
+            info = _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+        finally:
+            channel.close()
+        assert (info.version, list(info.capabilities)) == ("v", ["a"])
+
+    def test_a_call_is_framed_json_rpc_in_the_protojson_field_names(self, fake):
+        fake.answer = lambda r: {"jsonrpc": "2.0", "id": r["id"], "result": {"modelHash": "h"}}
+        channel = WasmChannel(b"module")
+        try:
+            answer = _stub(channel).ParseFile(
+                sysml_pb2.ParseFileRequest(file_path="a.sysml", strict_conformance=True))
+        finally:
+            channel.close()
+        assert answer.model_hash == "h"
+        (request,) = fake.requests
+        assert request["jsonrpc"] == "2.0" and request["method"] == "ParseFile"
+        assert request["params"] == {"filePath": "a.sysml", "strictConformance": True}
+
+    def test_an_error_carries_the_module_s_code_and_message(self, fake):
+        fake.answer = lambda r: {"jsonrpc": "2.0", "id": r["id"],
+                                 "error": {"code": 5, "message": "no such model"}}
+        channel = WasmChannel(b"module")
+        try:
+            with pytest.raises(WasmCallError) as caught:
+                _stub(channel).GetSymbol(sysml_pb2.GetSymbolRequest())
+        finally:
+            channel.close()
+        assert caught.value.code() == grpc.StatusCode.NOT_FOUND
+        assert caught.value.details() == "no such model"
+        assert isinstance(caught.value, grpc.RpcError)
+
+    def test_concurrent_calls_get_their_own_answers_whatever_order_they_come_in(self, fake):
+        held = []
+
+        def answer(request):
+            held.append(request)
+            if len(held) < 4:
+                return None
+            # Answers the four in reverse.
+            return b"".join(_frame({"jsonrpc": "2.0", "id": r["id"], "result": {
+                "modelHash": r["params"]["filePath"]}}) for r in reversed(held))
+
+        fake.answer = answer
+        channel = WasmChannel(b"module")
+        results = {}
+
+        def call(name):
+            results[name] = _stub(channel).ParseFile(
+                sysml_pb2.ParseFileRequest(file_path=name), timeout=30).model_hash
+
+        threads = [threading.Thread(target=call, args=(f"f{i}",)) for i in range(4)]
+        try:
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(30)
+        finally:
+            channel.close()
+        assert results == {f"f{i}": f"f{i}" for i in range(4)}
+
+    def test_a_call_past_its_deadline_times_out_and_its_late_answer_is_dropped(self, fake):
+        def answer(request):
+            if request["id"] == 1:
+                time.sleep(0.5)
+            return {"jsonrpc": "2.0", "id": request["id"],
+                    "result": {"version": f"call {request['id']}"}}
+
+        fake.answer = answer
+        channel = WasmChannel(b"module")
+        try:
+            with pytest.raises(WasmCallError) as caught:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.1)
+            assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+            later = _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+        finally:
+            channel.close()
+        assert later.version == "call 2"
+
+    def test_a_module_that_exits_fails_the_call_waiting_and_every_later_one(self, fake):
+        fake.answer = lambda request: 3
+        channel = WasmChannel(b"module")
+        try:
+            for _ in range(2):
+                with pytest.raises(WasmCallError) as caught:
+                    _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+                assert caught.value.code() == grpc.StatusCode.UNAVAILABLE
+                assert "exited with status 3" in caught.value.details()
+        finally:
+            channel.close()
+
+    @pytest.mark.parametrize("written, reason", [
+        (b"Content-Type: application/json\r\n\r\n{}", "without a Content-Length"),
+        (b"Content-Length: %d\r\n\r\n" % (MAX_FRAME_BYTES + 1), "more than"),
+        (b"Content-Length: 2\r\n\r\n{x", "not JSON-RPC"),
+        ((b"Content-Length: 3\r\n\r\n{",), "in the middle of an answer"),
+        ((b"Content-Length: 3\r\n",), "in the middle of a header"),
+    ])
+    def test_output_that_is_not_a_frame_ends_the_module(self, fake, written, reason):
+        fake.answer = lambda request: written
+        channel = WasmChannel(b"module")
+        try:
+            with pytest.raises(WasmCallError) as caught:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+        finally:
+            channel.close()
+        assert caught.value.code() == grpc.StatusCode.UNAVAILABLE
+        assert reason in caught.value.details()
+
+    def test_close_fails_the_call_waiting_ends_the_module_s_input_and_refuses_later_calls(self, fake):
+        fake.answer = lambda request: None
+        channel = WasmChannel(b"module")
+        failure = []
+
+        def waiting():
+            try:
+                _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+            except WasmCallError as exc:
+                failure.append(exc.code())
+
+        thread = threading.Thread(target=waiting)
+        thread.start()
+        while not fake.requests:
+            time.sleep(0.01)
+        channel.close()
+        thread.join(30)
+        assert failure == [grpc.StatusCode.UNAVAILABLE]
+        assert fake.ended_input.wait(30)
+        assert not channel._runner.is_alive()
+        with pytest.raises(WasmCallError) as caught:
+            _stub(channel).GetServerInfo(sysml_pb2.ServerInfoRequest())
+        assert caught.value.code() == grpc.StatusCode.UNAVAILABLE
+        assert "is closed" in caught.value.details()
+        channel.close()
+
+    def test_a_call_larger_than_the_module_reads_is_refused_before_it_is_sent(self, fake):
+        channel = WasmChannel(b"module")
+        try:
+            with pytest.raises(WasmCallError) as caught:
+                _stub(channel).ParseFile(
+                    sysml_pb2.ParseFileRequest(content="x" * MAX_FRAME_BYTES))
+        finally:
+            channel.close()
+        assert caught.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
+        assert fake.requests == []
+
+
+class TestConnectingToAModule:
+    def test_errors_translate_as_a_service_s_do(self, fake):
+        def answer(request):
+            if request["method"] == "GetServerInfo":
+                return FakeModule.server_info(request)
+            return {"jsonrpc": "2.0", "id": request["id"],
+                    "error": {"code": 5, "message": "file not found: open a.sysml"}}
+
+        fake.answer = answer
+        with connect_wasm(b"module") as conn:
+            with pytest.raises(ModelFileNotFoundError):
+                conn.load("a.sysml")
+
+    def test_a_deadline_raises_service_timeout_error(self, fake):
+        def answer(request):
+            if request["method"] == "GetServerInfo":
+                return FakeModule.server_info(request)
+            return None
+
+        fake.answer = answer
+        with connect_wasm(b"module", timeout=0.1) as conn:
+            with pytest.raises(ServiceTimeoutError):
+                conn.load("a.sysml")
+
+    def test_the_release_and_capabilities_asked_for_are_checked_against_the_module(self, fake):
+        with pytest.raises(StaleServiceError):
+            connect_wasm(b"module", version="v9.9.9")
+        with pytest.raises(MissingCapabilityError):
+            connect_wasm(b"module", require_capabilities=["render_view"])
+        with connect_wasm(b"module", require_capabilities=["parse_sources"]) as conn:
+            assert conn.server_info().version == "fake"
+            assert "sysml-wasm module" in conn.server_info().origin
+
+    def test_the_service_environment_is_not_the_module_s(self, fake, monkeypatch):
+        monkeypatch.setenv("OPENSYSML_GRPC_VERSION", "v9.9.9")
+        monkeypatch.setenv("OPENSYSML_SERVICE", "localhost:1")
+        monkeypatch.setenv("OPENSYSML_GRPC_TOKEN", "secret")
+        monkeypatch.setenv("OPENSYSML_USER_LIBRARY_PATH", "/nowhere")
+        with connect_wasm(b"module") as conn:
+            assert conn.server_info().version == "fake"
+
+    @pytest.mark.parametrize("named", [
+        {"host": "example.org"}, {"port": 50051}, {"token": "t"}, {"user_library_path": "/lib"},
+    ])
+    def test_a_module_connection_names_no_service(self, fake, named):
+        with pytest.raises(ValueError, match="names no service"):
+            Connection(wasm=b"module", **named)
+
+    def test_with_no_module_named_the_error_says_how_to_name_one(self, monkeypatch):
+        monkeypatch.delenv(WASM_ENV, raising=False)
+        with pytest.raises(ConnectionError, match=WASM_ENV):
+            connect_wasm()
+
+    def test_the_environment_names_the_module(self, fake, monkeypatch):
+        seen = []
+        launch = fake.launch
+        monkeypatch.setattr("opensysml.wasm._launch_wasi",
+                            lambda source, i, o: seen.append(source) or launch(source, i, o))
+        monkeypatch.setenv(WASM_ENV, "/somewhere/sysml-wasm.wasm")
+        with connect_wasm():
+            pass
+        assert seen == ["/somewhere/sysml-wasm.wasm"]
+
+    def test_without_wasmtime_the_error_names_the_extra(self, monkeypatch):
+        monkeypatch.setitem(sys.modules, "wasmtime", None)
+        with pytest.raises(ConnectionError, match=r"opensysml\[wasm\]"):
+            connect_wasm(b"module")
+
+
+class TestLoadingAModule:
+    def test_a_missing_module_is_named(self, tmp_path):
+        require_wasmtime()
+        missing = tmp_path / "sysml-wasm.wasm"
+        with pytest.raises(ConnectionError, match="no sysml-wasm module can be read"):
+            connect_wasm(missing)
+
+    def test_bytes_that_are_not_webassembly_are_refused(self):
+        require_wasmtime()
+        with pytest.raises(ConnectionError, match="not a WebAssembly module"):
+            connect_wasm(b"not a module")
+
+    def test_a_js_build_is_told_apart_from_a_wasip1_one(self):
+        wasmtime = require_wasmtime()
+        js_build = wasmtime.wat2wasm('(module (import "gojs" "runtime.wasmExit" (func)))')
+        with pytest.raises(ConnectionError, match="not a wasip1 build"):
+            connect_wasm(js_build)
+
+
+@pytest.fixture(scope="module")
+def engine():
+    require_wasmtime()
+    with connect_wasm(wasm_module()) as conn:
+        yield conn
+
+
+VEHICLE = """
+package P {
+    part def Vehicle { attribute mass = 3 * 4; }
+    part car : Vehicle;
+}
+"""
+
+
+class TestTheRealModule:
+    def test_it_reports_its_release_and_the_capabilities_it_serves(self, engine):
+        info = engine.server_info()
+        assert info.version
+        assert {"parse_sources", "render_view", "state_trace"} <= info.capabilities
+
+    def test_a_model_loads_and_evaluates(self, engine):
+        model = engine.load_from_content(VEHICLE)
+        assert model.diagnostics == []
+        assert model.eval("P::car.mass") == 12
+        assert model.get("P::Vehicle").name == "Vehicle"
+
+    def test_symbols_are_looked_up(self, engine):
+        model = engine.load_from_content(VEHICLE)
+        vehicle = model["P::Vehicle"]
+        assert vehicle.name == "Vehicle"
+        assert model["P::car"].name == "car"
+
+    def test_diagnostics_are_typed(self, engine):
+        model = engine.load_from_content("package P { part def A { }")
+        assert model.diagnostics
+        assert all(d.severity for d in model.diagnostics)
+
+    def test_a_file_loads_by_absolute_and_relative_path(self, engine, tmp_path):
+        source = tmp_path / "vehicle.sysml"
+        source.write_text(VEHICLE)
+        by_absolute = engine.load(str(source))
+        by_relative = engine.load(os.path.relpath(source))
+        assert by_absolute.eval("P::car.mass") == by_relative.eval("P::car.mass") == 12
+
+    def test_a_missing_file_raises_model_file_not_found(self, engine, tmp_path):
+        with pytest.raises(ModelFileNotFoundError):
+            engine.load(str(tmp_path / "absent.sysml"))
+
+    def test_a_failed_evaluation_raises_and_the_module_serves_on(self, engine):
+        model = engine.load_from_content(VEHICLE)
+        with pytest.raises(OpenSysMLError):
+            model.eval("P::nothing")
+        assert model.eval("P::car.mass") == 12
+
+    def test_a_method_only_the_service_serves_is_refused_naming_it(self, engine):
+        with pytest.raises(MissingCapabilityError):
+            engine.convert("ttl", content="part def A;", from_format="sysml")
+        with pytest.raises(WasmCallError) as caught:
+            engine._stub.ListEngines(sysml_pb2.ListEnginesRequest())
+        assert caught.value.code() == grpc.StatusCode.UNIMPLEMENTED
+        assert "served by sysml-grpc" in caught.value.details()
+
+    def test_it_parses_as_the_native_service_does(self, engine):
+        if service_binary() is None:
+            pytest.skip("no sysml-grpc to compare against")
+        with opensysml.connect() as native:
+            expected = native.load_from_content(VEHICLE)
+            assert engine.load_from_content(VEHICLE).hash == expected.hash
+
+    def test_closing_stops_the_module(self):
+        conn = connect_wasm(wasm_module())
+        channel = conn._channel
+        assert conn.load_from_content(VEHICLE).eval("P::car.mass") == 12
+        conn.close()
+        assert not channel._runner.is_alive()
+        with pytest.raises(ConnectionError, match="is closed"):
+            conn.load_from_content(VEHICLE)

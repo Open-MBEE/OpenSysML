@@ -135,6 +135,7 @@ from opensysml.document import (
 )
 from opensysml.edit import EditedDocument, error_for_failure, failure_name, referrers_of, result_of
 from opensysml.importcompare import comparison_result, diagram_import_result, import_result
+from opensysml.wasm import WasmChannel, module_label
 from opensysml.enumeration import EnumLiteral
 from opensysml.exploration import Coverage, Exploration, Outcome
 from opensysml.errors import (
@@ -1280,7 +1281,7 @@ class Connection:
     
     def __init__(self, host='localhost', port=None, auto_start=True,
                  version=None, require_capabilities=None, token=None,
-                 timeout=DEFAULT_CALL_TIMEOUT, user_library_path=None):
+                 timeout=DEFAULT_CALL_TIMEOUT, user_library_path=None, *, wasm=None):
         """Initialize connection to sysml-grpc service.
         
         Args:
@@ -1318,10 +1319,16 @@ class Connection:
             user_library_path (str or os.PathLike, optional): Directory passed
                 to a private child as ``--user-library-path``; unavailable for
                 externally managed services
+            wasm (str, os.PathLike or bytes, optional): A ``wasip1`` build of
+                ``sysml-wasm`` to run in this process instead of reaching a
+                service, as :func:`opensysml.connect_wasm` does; it names no
+                service, token or user library, and version is checked against
+                what the module reports
 
         Raises:
             ValueError: If host names a port that is unreadable or disagrees
-                with port, or timeout is not a positive number or None
+                with port, or timeout is not a positive number or None, or wasm
+                is given with a service, token or user library
             ServiceTimeoutError: If the service does not answer the handshake
                 within timeout
             ConnectionError: If a private child cannot be started
@@ -1347,20 +1354,33 @@ class Connection:
         self._channel = None
         #: The private child this connection holds, or None for one it does not manage.
         self._private = None
-        self._version = version or os.environ.get('OPENSYSML_GRPC_VERSION') or None
+        #: The sysml-wasm module run in this process in place of a service, if any.
+        self._wasm = wasm
+        if wasm is not None and (host != 'localhost' or port is not None or token is not None
+                                 or user_library_path is not None):
+            raise ValueError(
+                "wasm= runs the engine in this process, so the connection names no "
+                "service, token or user library"
+            )
+        # The environment names a service's release, address and library, not a module's.
+        in_service = wasm is None
+        self._version = version or (
+            os.environ.get('OPENSYSML_GRPC_VERSION') if in_service else None) or None
         self._required_capabilities = frozenset(require_capabilities or ())
-        named = named_target(host, port)
+        named = named_target(host, port) if in_service else None
         configured_library_path = (
             user_library_path
             if user_library_path is not None
-            else os.environ.get("OPENSYSML_USER_LIBRARY_PATH") if named is None and auto_start else None
+            else os.environ.get("OPENSYSML_USER_LIBRARY_PATH")
+            if in_service and named is None and auto_start else None
         )
         self._user_library_path = (
             os.path.abspath(os.fspath(configured_library_path))
             if configured_library_path else None
         )
         self._resolved_release = _UNRESOLVED
-        self._token = token if token is not None else (os.environ.get(TOKEN_ENV) or None)
+        self._token = token if token is not None else (
+            os.environ.get(TOKEN_ENV) if in_service else None) or None
         # An externally managed service that was not listening yet is checked at
         # the first handshake, so connecting stays free of eager I/O.
         self._check_release_on_handshake = False
@@ -1369,7 +1389,11 @@ class Connection:
             raise ValueError(
                 "user_library_path applies only when this connection starts a private service"
             )
-        if named is None and auto_start:
+        if wasm is not None:
+            self.host = self.port = None
+            self._address = module_label(wasm)
+            self._origin = f"sysml-wasm module {self._address} (run in this process)"
+        elif named is None and auto_start:
             self._ensure_service()
         else:
             self.host, self.port = named if named is not None else (host, DEFAULT_PORT)
@@ -1381,7 +1405,7 @@ class Connection:
 
         try:
             self._open()
-            if self._private is None:
+            if self._private is None and self._wasm is None:
                 self._check_managed_service_release()
             self._handshake()
         except BaseException:
@@ -1391,8 +1415,11 @@ class Connection:
             raise
     
     def _open(self):
-        """Open the channel to the address this connection now has."""
-        self._channel = open_channel(self._address, self._token)
+        """Open the channel to the address this connection now has, or start its module."""
+        self._channel = (
+            WasmChannel(self._wasm) if self._wasm is not None
+            else open_channel(self._address, self._token)
+        )
         self._service = _DeadlineStub(
             sysml_pb2_grpc.SysMLServiceStub(self._channel), self._call_deadline
         )
@@ -1400,7 +1427,7 @@ class Connection:
 
     def _handshake(self):
         """Check what the service reports against what this connection requires."""
-        if self._private is not None:
+        if self._private is not None or self._wasm is not None:
             # The handshake is also the child's readiness check: it answers
             # once it serves the address it reported binding.
             self._raise_if_release_mismatch(self.server_info())
@@ -1621,7 +1648,12 @@ class Connection:
         reason = mismatch_reason(info, version=required)
         if reason is None:
             return
-        if self._private is not None:
+        if self._wasm is not None:
+            remedy = (
+                f"{self._address} is not {required}: run the sysml-wasm module of "
+                f"that release, or accept this one by passing version=None"
+            )
+        elif self._private is not None:
             remedy = (
                 f"the binary this client started, {self._private.binary_path}, is "
                 f"not {required}: make that release available (its download is "
@@ -1637,7 +1669,7 @@ class Connection:
         raise StaleServiceError(self._address, reason, remedy, info=info)
 
     def close(self):
-        """Close the gRPC channel and release any hold on a private service."""
+        """Close the gRPC channel, or stop the module, and release any hold on a private service."""
         # The hold first: a replacement under way then opens no channel after this one closes.
         self._cleanup_service()
         if self._channel:

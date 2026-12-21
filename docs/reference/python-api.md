@@ -140,6 +140,10 @@ connecting to models.
     options:
       heading_level: 3
 
+::: opensysml.connect_wasm
+    options:
+      heading_level: 3
+
 ::: opensysml.convert
     options:
       heading_level: 3
