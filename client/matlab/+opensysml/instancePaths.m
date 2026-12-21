@@ -2,7 +2,7 @@ function result = instancePaths(model, ref)
 %INSTANCEPATHS List root-relative paths to a held object in traversal order.
 
     model.connection.require('instance_paths');
-    request = struct('modelHash', model.hash, 'object', opensysml.internal.heldObject(ref));
+    request = struct('modelHash', model.hash, 'object', opensysml.internal.heldObject(model, ref));
     raw = opensysml.internal.checkError(opensysml.call(model.connection, 'InstancePaths', ...
         request, {'instance_paths'}), 'InstancePaths');
     paths = mapRepeated(raw, 'paths', @decodePath);

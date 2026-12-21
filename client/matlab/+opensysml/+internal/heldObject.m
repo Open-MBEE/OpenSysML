@@ -1,4 +1,4 @@
-function object = heldObject(ref)
+function object = heldObject(model, ref)
 %HELDOBJECT Encode an instance id, object path, or object reference.
 
     if ischar(ref) || (isstring(ref) && isscalar(ref))
@@ -8,6 +8,11 @@ function object = heldObject(ref)
     elseif isstruct(ref) && isscalar(ref) && isfield(ref, 'instanceRef')
         ref = opensysml.objectRef('id', ref.instanceRef);
     elseif isstruct(ref) && isscalar(ref) && isfield(ref, 'type_symbol_id')
+        population = struct('modelHash', model.hash, 'endpoint', model.connection.base);
+        if ~isfield(ref, 'held_population') || ~isequal(ref.held_population, population)
+            opensysml.internal.raise('opensysml:argument', ...
+                'the decoded instance is not held by this model on this service');
+        end
         ref = opensysml.objectRef('id', ref.id);
     end
     if ~isstruct(ref) || ~isscalar(ref) || ~isfield(ref, 'type') || ~strcmp(ref.type, 'object')

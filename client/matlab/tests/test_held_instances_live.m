@@ -6,8 +6,9 @@ function test_held_instances_live()
         return;
     end
     conn = opensysml.connect();
+    [~, name] = fileparts(tempname);
     model = opensysml.parseSource(conn, ['package Garage { part def Wheel; ' ...
-        'part def Car { part wheels : Wheel[2]; } part car : Car; }']);
+        'part def Car { part wheels : Wheel[2]; } part car : Car; }'], 'name', [name '-car.sysml']);
     assert(model.ok());
     car = model.instantiate('Garage::car');
     fetched = model.getInstance(car.id);
@@ -36,4 +37,16 @@ function test_held_instances_live()
     assert_equal(path.steps{1}.instance_id, wheel.id, 'step instance');
     roots = model.instancePaths(opensysml.objectRef('path', 'Garage::car'));
     assert(isempty(roots.paths{1}.steps));
+
+    other = opensysml.parseSource(conn, 'package Other { part def Truck; part truck : Truck; }', ...
+        'name', [name '-truck.sysml']);
+    truck = other.instantiate('Other::truck');
+    assert_equal(truck.id, car.id, 'independent populations allocate the same root id');
+    byId = other.getInstance(car.id);
+    assert_equal(byId.type_symbol_id, truck.type_symbol_id, 'bare IDs belong to the target model');
+    assert_error(@() other.getInstance(car), 'opensysml:argument', 'foreign object fetch');
+    assert_error(@() other.instancePaths(car), 'opensysml:argument', 'foreign object paths');
+    assert_error(@() other.getInstance(wheels{2}), 'opensysml:argument', 'foreign nested object');
+    ownPaths = model.instancePaths(wheels{2});
+    assert_equal(ownPaths.paths{1}.path, 'wheels[2]', 'nested object keeps model provenance');
 end

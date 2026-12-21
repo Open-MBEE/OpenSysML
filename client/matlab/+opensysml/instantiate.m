@@ -3,5 +3,5 @@ function inst = instantiate(model, typeId)
 
     answer = opensysml.internal.checkError(opensysml.call(model.connection, 'Instantiate', ...
         struct('modelHash', model.hash, 'symbolId', char(typeId))), 'Instantiate');
-    inst = opensysml.internal.decodeInstantiation(model.connection, answer, 'Instantiate');
+    inst = opensysml.internal.decodeInstantiation(model, answer, 'Instantiate');
 end

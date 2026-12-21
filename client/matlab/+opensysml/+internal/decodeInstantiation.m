@@ -1,4 +1,4 @@
-function inst = decodeInstantiation(conn, answer, method)
+function inst = decodeInstantiation(model, answer, method)
 %DECODEINSTANTIATION Decode a root and its reachable objects.
 
     if ~isfield(answer, 'instance')
@@ -12,7 +12,8 @@ function inst = decodeInstantiation(conn, answer, method)
     if ~any(cellfun(@(item) strcmp(sprintf('%d', opensysml.parseInt64(item.id)), rootKey), graph))
         graph{end+1} = answer.instance;
     end
-    [~, instances] = opensysml.internal.decodeInstances(conn, graph);
+    conn = model.connection;
+    [~, instances] = opensysml.internal.decodeInstances(conn, graph, model.hash);
     inst = instances(rootKey);
     inst.instances = instances;
     inst.diagnostics = {};
