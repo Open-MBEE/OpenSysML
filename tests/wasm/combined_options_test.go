@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 	"github.com/Open-MBEE/OpenSysML/internal/frontend/grpc"
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -39,6 +41,16 @@ package Options {
     entry; then a;
     state a; state b;
     transition first a when Pnig then b;
+  }
+  state def Controller parallel {
+    state sensing {
+      entry; then monitoring;
+      state monitoring parallel {
+        state read { entry; then idle; state idle; }
+        state write { entry; then waiting; state waiting; }
+      }
+    }
+    state steering { entry; then straight; state straight; }
   }
   attribute rounded : Real = 0.1;
   enum def Color;
@@ -87,6 +99,7 @@ func TestCombinedWasmOptions(t *testing.T) {
 	add("state_clock_step", "ExecuteState", `"stateMachineSymbolId":"Options::Timer","advance":3,"clockStep":4`)
 	add("action_quoted_clock_step", "ExecuteAction", `"actionSymbolId":"Options::delayed","clockStep":"4"`)
 	add("state_quoted_clock_step", "ExecuteState", `"stateMachineSymbolId":"Options::Timer","advance":3,"clockStep":"4"`)
+	add("render_parallel_states", "RenderView", `"view":"#state:Options::Controller"`)
 	add("diagnostics_default", "GetDiagnostics", "")
 	add("diagnostics_enable_lint", "GetDiagnostics", `"enableLint":["rounded-real-literal","empty-enum"]`)
 	add("diagnostics_disable_lint", "GetDiagnostics", `"disableLint":["undeclared-signal"]`)
@@ -129,6 +142,12 @@ func TestCombinedWasmOptions(t *testing.T) {
 				}
 			case "GetDiagnostics":
 				want, err = svc.GetDiagnostics(ctx, mustUnmarshal[pb.DiagnosticsRequest](t, params))
+			case "RenderView":
+				resp, callErr := svc.RenderView(ctx, mustUnmarshal[pb.RenderViewRequest](t, params))
+				if callErr != nil {
+					t.Fatalf("service RenderView: %v", callErr)
+				}
+				want = resp
 			}
 			var got struct {
 				Result json.RawMessage
@@ -149,7 +168,31 @@ func TestCombinedWasmOptions(t *testing.T) {
 			if got.Error != nil {
 				t.Fatalf("wasm refused: %+v", got.Error)
 			}
+			if rendered, ok := want.(*pb.RenderViewResponse); ok {
+				var wasmView pb.RenderViewResponse
+				if err := protojson.Unmarshal(got.Result, &wasmView); err != nil {
+					t.Fatal(err)
+				}
+				wantParallel := parallelStateNames(rendered)
+				if !slices.Equal(wantParallel, []string{"Options::Controller", "monitoring"}) {
+					t.Fatalf("service parallel states = %v, want Controller and monitoring", wantParallel)
+				}
+				if gotParallel := parallelStateNames(&wasmView); !slices.Equal(gotParallel, wantParallel) {
+					t.Fatalf("wasm parallel states = %v, service = %v", gotParallel, wantParallel)
+				}
+				return
+			}
 			sameJSON(t, req.Name, mustMarshal(t, want), got.Result)
 		})
 	}
+}
+
+func parallelStateNames(view *pb.RenderViewResponse) []string {
+	var names []string
+	for _, node := range view.GetNodes() {
+		if node.GetParallel() {
+			names = append(names, node.GetName())
+		}
+	}
+	return names
 }

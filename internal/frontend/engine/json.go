@@ -501,6 +501,7 @@ type JRenderNode struct {
 	Style           *JRenderStyle    `json:"style,omitempty"`
 	Inherited       bool             `json:"inherited,omitempty"`
 	Arrow           string           `json:"arrow,omitempty"`
+	Parallel        bool             `json:"parallel,omitempty"`
 	Shape           string           `json:"shape,omitempty"`
 }
 
