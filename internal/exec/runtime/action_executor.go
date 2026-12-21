@@ -2593,7 +2593,7 @@ func (e *ActionExecutor) readiness(id int64, eligible func(Token) bool) (ready b
 // tokenLabel names a token as the trace does, by ID and node.
 func (e *ActionExecutor) tokenLabel(id int64) string {
 	if tok, ok := e.tokenByID(id); ok {
-		return fmt.Sprintf("%d@%s", id, nodeIdentifier(tok.Node()))
+		return fmt.Sprintf("%d@%s", id, lower.NodeLabel(tok.Node()))
 	}
 	return fmt.Sprintf("%d", id)
 }
@@ -3163,7 +3163,7 @@ func (e *ActionExecutor) awaitSignal(token *Token, accept lower.Accept) (*Value,
 	}
 	token.Wait = nil
 	if tr := e.trace(); tr != nil {
-		tr.recordActionAccept(e.traceOrigin(), token.ID, e.stepCount+1, nodeIdentifier(token.Node()),
+		tr.recordActionAccept(e.traceOrigin(), token.ID, e.stepCount+1, lower.NodeLabel(token.Node()),
 			msg.Serial, acceptedEventName(msg), msg.Payload)
 	}
 	if accepting, err := e.materializeOccurrence(); err != nil {
@@ -4044,15 +4044,15 @@ func (e *ActionExecutor) recordTokenAt(token *Token, edge *lower.ActionEdge) {
 	}
 	from := ""
 	if edge != nil {
-		from = nodeIdentifier(token.Location.Graph.DeclOf(edge.SourceID))
+		from = lower.NodeLabel(token.Location.Graph.DeclOf(edge.SourceID))
 	}
-	tr.recordTokenStep(e.traceOrigin(), token.ID, e.stepCount+1, from, nodeIdentifier(token.Node()))
+	tr.recordTokenStep(e.traceOrigin(), token.ID, e.stepCount+1, from, lower.NodeLabel(token.Node()))
 }
 
 // recordTokenWait records token parking where it is for awaited.
 func (e *ActionExecutor) recordTokenWait(token *Token, awaited string) {
 	if tr := e.trace(); tr != nil {
-		tr.recordTokenWait(e.traceOrigin(), token.ID, e.stepCount+1, nodeIdentifier(token.Node()), awaited)
+		tr.recordTokenWait(e.traceOrigin(), token.ID, e.stepCount+1, lower.NodeLabel(token.Node()), awaited)
 	}
 }
 
@@ -4066,7 +4066,7 @@ func (e *ActionExecutor) recordDecide(token *Token, successors []lower.ActionEdg
 	for i := range successors {
 		alternatives[i] = branchName(e.graphOf(token.frame), successors, i)
 	}
-	tr.recordDecide(e.traceOrigin(), token.ID, e.stepCount+1, nodeIdentifier(token.Node()), alternatives, branchName(e.graphOf(token.frame), successors, pick))
+	tr.recordDecide(e.traceOrigin(), token.ID, e.stepCount+1, lower.NodeLabel(token.Node()), alternatives, branchName(e.graphOf(token.frame), successors, pick))
 }
 
 // SetTrace sets the trace recorder for this executor and the context it

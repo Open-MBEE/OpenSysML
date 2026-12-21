@@ -274,10 +274,10 @@ func (ctx *Context) chainRoot(sym *symbols.Symbol, chain *ast.FeatureChainExpr) 
 func targetText(node ast.Node) string {
 	chain, ok := node.(*ast.FeatureChainExpr)
 	if !ok {
-		return qualifiedNameToString(ast.AsQualifiedName(node))
+		return lower.NameText(ast.AsQualifiedName(node))
 	}
 	operand := targetText(chain.Operand)
-	member := qualifiedNameToString(chain.Member)
+	member := lower.NameText(chain.Member)
 	if operand == "" || member == "" {
 		return ""
 	}

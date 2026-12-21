@@ -3,6 +3,7 @@ package runtime
 import (
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -223,7 +224,7 @@ func (ec *EvalContext) evalChainPrefix(base ast.Node, parts []ast.NameSegment) (
 	if err != nil || len(parts) == 0 {
 		return val, err
 	}
-	return ec.chainMemberValue(val, parts, chainText(base))
+	return ec.chainMemberValue(val, parts, lower.ChainText(base))
 }
 
 // denotedInstance is the object sym denotes when it is a part already

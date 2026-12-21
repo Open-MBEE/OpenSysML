@@ -2242,7 +2242,7 @@ func qualifiedNameText(qn *ast.QualifiedName) string { return ast.QualifiedNameT
 
 // conditionPrinter renders a condition compactly, so a violation names the
 // condition that failed rather than only the element that states it.
-var conditionPrinter = ast.ExprPrinter{Unit: semantics.UnitExprText, Other: traceLabel}
+var conditionPrinter = ast.ExprPrinter{Unit: semantics.UnitExprText, Other: lower.ExprLabel}
 
 func conditionText(n ast.Node) string { return conditionPrinter.Text(n) }
 
