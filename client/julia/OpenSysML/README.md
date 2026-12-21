@@ -87,7 +87,9 @@ ordering-dependent outputs or context entries via `order_dependent`.
 Use `get_symbol(model, name; include_library_members=true, all_supertypes=true)`
 to read symbol facts and member provenance. For a query result as SysML text,
 pass `as_view=true` to `query`, `query_oslc`, or `run_document_query` and read
-`.result_view`. For an existing view use `render_view(model, name; form="dot").text`;
+`.result_view`. OSLC rows for held objects carry a `.path` that can be passed to
+`get_instance`; `.id` still names the declaration. For an existing view use
+`render_view(model, name; form="dot").text`;
 `render_document(model, name; with_file_name=true)` also returns its published file name.
 
 `strict=true` raises `ModelError` when parsing reports error-severity

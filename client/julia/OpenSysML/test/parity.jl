@@ -1,3 +1,28 @@
+@testset "OSLC rows identify distinct held objects" begin
+    if !isfile(GRPC_BINARY)
+        @test_skip false
+    else
+        conn = private(binary=GRPC_BINARY)
+        try
+            model = parse_source(conn, """
+                package Garage {
+                    part def Wheel;
+                    part def Car { part wheels : Wheel[2]; }
+                    part car : Car;
+                }
+                """)
+            instantiate(model, "Garage::car")
+            rows = query_oslc(model, "rdf:type=elmt:Garage__Wheel").elements
+            @test [row.id for row in rows] == fill("Garage::Car::wheels", 2)
+            @test sort([row.path for row in rows]) == ["Garage::car.wheels[1]", "Garage::car.wheels[2]"]
+            @test length(unique([get_instance(model, row.path).id for row in rows])) == 2
+            @test all(row -> isempty(row.path), query(model))
+        finally
+            close(conn)
+        end
+    end
+end
+
 @testset "Julia parity capability preflight" begin
     server, requests, address = recording_service([CAPABILITY_QUERY, CAPABILITY_DOCUMENT_QUERY,
                                                    CAPABILITY_RENDER_VIEW, CAPABILITY_RENDER_DOCUMENT])

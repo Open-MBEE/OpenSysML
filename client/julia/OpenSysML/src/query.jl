@@ -2,10 +2,15 @@ struct QueryElement
     id::String
     type::String
     properties::Dict{String,String}
+    path::String
 end
+QueryElement(id, type, properties) = QueryElement(id, type, properties, "")
 
 Base.get(element::QueryElement, name, default=nothing) = get(element.properties, name, default)
-Base.show(io::IO, element::QueryElement) = print(io, "$(element.id) ($(element.type))")
+function Base.show(io::IO, element::QueryElement)
+    isempty(element.path) || print(io, element.path, " ")
+    print(io, "$(element.id) ($(element.type))")
+end
 as_dict(element::QueryElement) = Dict{String,Any}("@id" => element.id, "@type" => element.type,
                                                   element.properties...)
 
@@ -189,7 +194,8 @@ end
 function _query_result(answer)
     elements = QueryElement[QueryElement(String(e["id"]), String(e["type"]),
                                      Dict{String,String}(String(k) => String(v)
-                                                         for (k, v) in get(e, "properties", Dict())))
+                                                         for (k, v) in get(e, "properties", Dict())),
+                                     String(get(e, "path", "")))
                         for e in get(answer, "elements", Any[])]
     QueryResult(elements, String(get(answer, "resultView", "")))
 end
