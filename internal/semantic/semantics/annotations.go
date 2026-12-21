@@ -1281,10 +1281,6 @@ func (m *Model) selectMetaclass(sym *symbols.Symbol, use func(string, metaclassL
 	if use(kermlMetaclassName(sym, isKerML), kerMLMetaclass) {
 		return
 	}
-	if sym.Kind == symbols.SymbolKerMLType && !isKerML &&
-		use(kermlMetaclassNames[sym.Keyword()], kerMLMetaclass) {
-		return
-	}
 	// An extended definition (`#service def X`) is a SysML Definition however
 	// its extension keywords name it (SysML.xtext).
 	if sym.Kind == symbols.SymbolKerMLType && !isKerML && extendedDefinition(sym) && use("Definition", sysMLMetaclass) {
@@ -1814,6 +1810,9 @@ func (m *Model) MetaclassNameOf(sym *symbols.Symbol) string {
 	meta, name := m.classifyMetaclass(sym)
 	if meta != nil {
 		return meta.Name
+	}
+	if name == "" && sym != nil && sym.Kind == symbols.SymbolKerMLType {
+		return kermlMetaclassNames[sym.Keyword()]
 	}
 	return name
 }
