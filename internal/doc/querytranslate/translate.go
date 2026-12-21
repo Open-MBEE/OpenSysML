@@ -360,6 +360,13 @@ func (t *translator) validateComparison(c Comparison, prefix string) error {
 				}
 			}
 		}
+		if kind == kindNumber {
+			for _, value := range c.Values {
+				if !numeric(value) {
+					return errorf(ErrUnparsableValue, "%s on %q needs a number to compare against, got %q", c.Operator, property, value)
+				}
+			}
+		}
 		return nil
 	case Less, LessEqual, Greater, GreaterEqual:
 		if kind != kindNumber && kind != kindUnknown {

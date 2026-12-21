@@ -21,6 +21,24 @@ func TestHTMLBodiesReportGolden(t *testing.T) {
 	checkGolden(t, got, filepath.Join("testdata", "markdown_report.fragment.golden.html"))
 }
 
+func TestDocumentLinkSchemes(t *testing.T) {
+	const name = "Links::Report"
+	path := filepath.Join("testdata", "link_schemes.sysml")
+	md := renderFixtureDocument(t, path, name)
+	adoc := renderFixtureAsciiDoc(t, "link_schemes.sysml", name, AsciiDocOptions{})
+	html := renderFixtureHTML(t, path, name, HTMLOptions{Fragment: true})
+
+	for _, tc := range []struct{ backend, got, want string }{
+		{"Markdown", md, "Script Data [Web](<https://example.test/>) [Local](<report.html>)"},
+		{"AsciiDoc", adoc, "Script Data link:https://example.test/[Web] link:report.html[Local]"},
+		{"HTML", html, `data-href="javascript:alert(1)">Script</a> <a class="sysml-link" data-href="data:text/html,test">Data</a> <a class="sysml-link" href="https://example.test/">Web</a> <a class="sysml-link" href="report.html">Local</a>`},
+	} {
+		if !strings.Contains(tc.got, tc.want) {
+			t.Errorf("%s did not render %q:\n%s", tc.backend, tc.want, tc.got)
+		}
+	}
+}
+
 // Runs cut from a body keep the spacing they were written with: one space
 // between words, none before punctuation, and the backends' escaping applies
 // to the prose but not to the mathematics.

@@ -347,6 +347,13 @@ func (w *asciiDocWriter) diagramFigure(name, caption string, rendering *view.Ren
 	}
 	figure := asciiDocBlockTitle(caption)
 	if w.diagrams < len(w.svg) && w.svg[w.diagrams] != "" {
+		notices, err := drawnDiagramNotices(name, rendering, options, form)
+		if err != nil {
+			return nil, err
+		}
+		for _, notice := range notices {
+			blocks = append(blocks, asciiDocDelimited("_", "Not represented: "+notice))
+		}
 		figure += asciiDocDelimitedBlock('+', svgBlock(w.svg[w.diagrams]))
 	} else {
 		source, err := diagramSource(name, rendering, options, form)
@@ -438,6 +445,9 @@ func (w *asciiDocWriter) runText(run docir.TextRun) string {
 		w.math = true
 		return "stem:[" + asciiDocMacroText(run.Text()) + "]"
 	case docir.RunLink:
+		if _, ok := navigableURL(run.Target()); !ok {
+			return asciiDocInline(run.Text())
+		}
 		return "link:" + asciiDocTarget(run.Target()) + "[" + asciiDocInline(run.Text()) + "]"
 	case docir.RunRef:
 		// An element outside every document has no destination; its name stands.
