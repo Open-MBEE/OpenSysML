@@ -36,6 +36,64 @@
       "required": [],
       "type": "object"
     },
+    "annotation": {
+      "additionalProperties": false,
+      "description": "One metadata annotation: the metadata type an object of it is made of and the values its body binds, the rest keeping what the type declares.",
+      "properties": {
+        "about": {
+          "description": "Set for an annotation stated away from the element, with `about`.",
+          "type": "boolean"
+        },
+        "owned": {
+          "description": "Set for an annotation the element owns, one written on it or an `about` usage that is its own member; `.metadata` reads these alone.",
+          "type": "boolean"
+        },
+        "type": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The metadata type."
+        },
+        "values": {
+          "description": "The features the body binds, in the order it states them.",
+          "items": {
+            "$ref": "#/$defs/annotationValue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "type": "object"
+    },
+    "annotationValue": {
+      "additionalProperties": false,
+      "description": "One feature an annotation body binds.",
+      "properties": {
+        "feature": {
+          "description": "The name of the feature of the metadata type.",
+          "type": "string"
+        },
+        "nested": {
+          "description": "The features a nested body binds on the object this feature holds.",
+          "items": {
+            "$ref": "#/$defs/annotationValue"
+          },
+          "type": "array"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the value resolves names in: the body's own."
+        },
+        "value": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The expression the feature is bound to, evaluated with the object being bound as its subject; absent when the body only nests."
+        }
+      },
+      "required": [
+        "feature"
+      ],
+      "type": "object"
+    },
     "artifact": {
       "additionalProperties": false,
       "description": "One lowered behavior in closed form.",
@@ -400,6 +458,32 @@
       "required": [],
       "type": "object"
     },
+    "connector": {
+      "additionalProperties": false,
+      "description": "The ends an object of a connector usage attaches: those of its `connect` clause or its body, of a binding, or of a flow's `from` and `to`; those of the usage it redefines when it declares none.",
+      "properties": {
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The connector usage the record is of."
+        },
+        "ends": {
+          "description": "The ends, in declaration order.",
+          "items": {
+            "$ref": "#/$defs/end"
+          },
+          "type": "array"
+        },
+        "scope": {
+          "$ref": "#/$defs/scopeRef",
+          "description": "The scope the ends read the features they name in: that of the usage declaring them."
+        }
+      },
+      "required": [
+        "element",
+        "ends"
+      ],
+      "type": "object"
+    },
     "edge": {
       "additionalProperties": false,
       "description": "One succession out of a node.",
@@ -512,6 +596,42 @@
       "maximum": 4294967295,
       "minimum": 0,
       "type": "integer"
+    },
+    "end": {
+      "additionalProperties": false,
+      "description": "One end of a connector.",
+      "properties": {
+        "attachment": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The expression reading the feature the end attaches to; absent for an end that names none."
+        },
+        "declared": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The end's own declaration, when it has one."
+        },
+        "feature": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The end feature the name comes from, when the model declares it."
+        },
+        "index": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The expression an indexed end selects one element of the attachment with."
+        },
+        "name": {
+          "description": "The effective name of the end feature the position occupies: the end's own, else that of the end it redefines, else `source` or `target` for a binary connector.",
+          "type": "string"
+        },
+        "named": {
+          "description": "The end has a name, which may be the empty name; an end of none is a participant of the link.",
+          "type": "boolean"
+        },
+        "selection": {
+          "$ref": "#/$defs/exprRef",
+          "description": "The whole indexed read an indexed end holds the value of."
+        }
+      },
+      "required": [],
+      "type": "object"
     },
     "entryID": {
       "description": "The 1-based position of a record of the machine's `entryTransitions`; 0 names none.",
@@ -1111,6 +1231,28 @@
       ],
       "type": "object"
     },
+    "metadata": {
+      "additionalProperties": false,
+      "description": "The metadata annotating an element, in the order `.metadata` reads it.",
+      "properties": {
+        "annotations": {
+          "description": "The annotations, in textual order: by the document stating each, then by position.",
+          "items": {
+            "$ref": "#/$defs/annotation"
+          },
+          "type": "array"
+        },
+        "element": {
+          "$ref": "#/$defs/elementRef",
+          "description": "The element the annotations are of."
+        }
+      },
+      "required": [
+        "element",
+        "annotations"
+      ],
+      "type": "object"
+    },
     "model": {
       "additionalProperties": false,
       "description": "The behaviors of one model in closed form, over tables they share, with the shape of every element those tables name. It is the document `<model>.ir.json` holds; the schema's root is one behavior alone, the form a graph's id digests.",
@@ -1119,6 +1261,13 @@
           "description": "The model's actions and state machines, in declaration order.",
           "items": {
             "$ref": "#/$defs/unit"
+          },
+          "type": "array"
+        },
+        "connectors": {
+          "description": "The ends each connector usage the tables name attaches, in element order; an element that is no connector usage has no record.",
+          "items": {
+            "$ref": "#/$defs/connector"
           },
           "type": "array"
         },
@@ -1143,6 +1292,13 @@
           "description": "Every action graph the model's behaviors reach.",
           "items": {
             "$ref": "#/$defs/flow"
+          },
+          "type": "array"
+        },
+        "metadata": {
+          "description": "The metadata annotating each element the tables name, in element order; an element nothing annotates has no record.",
+          "items": {
+            "$ref": "#/$defs/metadata"
           },
           "type": "array"
         },
@@ -1188,6 +1344,8 @@
         "shapes",
         "relations",
         "traits",
+        "connectors",
+        "metadata",
         "behaviors"
       ],
       "type": "object"
@@ -2354,6 +2512,13 @@
         "connectorObject": {
           "description": "The usage is materialized as a link between the features its ends name.",
           "type": "boolean"
+        },
+        "connectors": {
+          "description": "The connector usages of no name an object of the element owns, which no member lookup finds: its own in declaration order, then those of the types it specializes.",
+          "items": {
+            "$ref": "#/$defs/elementRef"
+          },
+          "type": "array"
         },
         "direction": {
           "description": "The feature's direction as its owner sees it; absent for a feature of none.",

@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"reflect"
 	"slices"
 	"testing"
 
@@ -268,5 +269,168 @@ func TestClosedModelStatesTheTraitsOfItsElements(t *testing.T) {
 	}
 	if out.Direction != "out" || !out.Parameter || !out.Result {
 		t.Errorf("poured has the traits %+v, want an out parameter", out)
+	}
+}
+
+const closedMetadataSrc = `package T {
+	part def Limits { attribute low : ScalarValues::Integer; attribute high : ScalarValues::Integer; }
+	metadata def Rated {
+		attribute level : ScalarValues::Integer = 1;
+		attribute twice : ScalarValues::Integer;
+		part limits : Limits;
+	}
+	metadata def Reviewed;
+	action def Run {
+		@Rated { level = 3; twice = level * 2; limits { low = 0; } }
+		action step;
+	}
+	metadata Reviewed about Run;
+	package Inner {
+		@Reviewed;
+		action def Other;
+	}
+}`
+
+// A decoded model states the metadata annotating each element: the metadata type, whether
+// the element owns it, and the values its body binds, nested ones under their feature.
+func TestClosedModelStatesTheMetadataOfItsElements(t *testing.T) {
+	ctx, scope := documentContextOver(t, closedMetadataSrc)
+	model, err := ctx.ClosedModel(scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form, err := bir.EncodeModel(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := bir.DecodeModel(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := bir.NewReader(decoded)
+	named := map[string]bir.ElementRef{}
+	for i, el := range decoded.Elements {
+		named[el.QualifiedName] = bir.ElementRef(i + 1)
+	}
+	got := reader.Metadata(named["T::Run"])
+	if len(got) != 2 {
+		t.Fatalf("Run has the annotations %+v, want the one it owns and the one about it", got)
+	}
+	rated, reviewed := got[0], got[1]
+	// The document's scope tree and the index's each hold the metadata types, so a type is
+	// told by its name.
+	typeOf := func(a bir.Annotation) string { return decoded.Elements[a.Type-1].QualifiedName }
+	if typeOf(rated) != "T::Rated" || !rated.Owned || rated.About || len(rated.Values) != 3 {
+		t.Fatalf("the annotation Run owns is %+v, want an owned Rated binding three features", rated)
+	}
+	for i, feature := range []string{"level", "twice"} {
+		value := rated.Values[i]
+		if value.Feature != feature || value.Value == nil || value.Scope == 0 || len(value.Nested) != 0 {
+			t.Errorf("Rated binds %+v, want %s to a value read in a scope", value, feature)
+		}
+	}
+	limits := rated.Values[2]
+	if limits.Feature != "limits" || limits.Value != nil || limits.Scope != 0 || len(limits.Nested) != 1 ||
+		limits.Nested[0].Feature != "low" || limits.Nested[0].Value == nil {
+		t.Errorf("Rated binds %+v, want limits nesting a value of low", limits)
+	}
+	if typeOf(reviewed) != "T::Reviewed" || !reviewed.About || reviewed.Owned || len(reviewed.Values) != 0 {
+		t.Errorf("the annotation about Run is %+v, want a Reviewed it does not own", reviewed)
+	}
+	// What an object of the metadata type holds is its shape, like any other type's.
+	if shape := reader.Shape(rated.Type); shape == nil {
+		t.Error("the metadata type Rated has no shape")
+	}
+	if got := reader.Metadata(named["T::Run::step"]); got != nil {
+		t.Errorf("step, which nothing annotates, has the metadata %+v", got)
+	}
+}
+
+const closedConnectorsSrc = `package T {
+	part def Wheel { port hub; }
+	part def Axle { port left; port right; }
+	connection def Mount { end part wheel : Wheel; end part axle : Axle; }
+	part def Car {
+		part wheels : Wheel[2];
+		part axle : Axle;
+		connection mount : Mount connect wheels#(1) to axle;
+		connect wheels to axle;
+		interface connect wheels.hub to axle.left;
+	}
+	part def Sport :> Car {
+		connection :>> mount;
+	}
+	part car : Car;
+	part sport : Sport;
+	action Drive {
+		action look { car.axle; sport.axle; }
+	}
+}`
+
+// A decoded model states the ends each connector usage attaches, an index apart from
+// what it selects from, and those of the usage it redefines when it declares none.
+func TestClosedModelStatesTheEndsOfItsConnectors(t *testing.T) {
+	ctx, scope := documentContextOver(t, closedConnectorsSrc)
+	model, err := ctx.ClosedModel(scope)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form, err := bir.EncodeModel(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := bir.DecodeModel(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := bir.NewReader(decoded)
+	named := map[string]bir.ElementRef{}
+	for i, el := range decoded.Elements {
+		named[el.QualifiedName] = bir.ElementRef(i + 1)
+	}
+	first := reader.Connector(named["T::Car::mount"])
+	if first == nil || len(first.Ends) != 2 {
+		t.Fatalf("first attaches the ends %+v, want two", first)
+	}
+	if decoded.Scopes[first.Scope-1].Owner != named["T::Car"] {
+		t.Errorf("first reads its ends in the scope of element %d, want Car", decoded.Scopes[first.Scope-1].Owner)
+	}
+	wheel, axle := first.Ends[0], first.Ends[1]
+	if wheel.Name != "wheel" || !wheel.Named || wheel.Feature != named["T::Mount::wheel"] || wheel.Index == nil || wheel.Selection == nil {
+		t.Errorf("the first end is %+v, want Mount's wheel, indexed", wheel)
+	}
+	if axle.Name != "axle" || axle.Feature != named["T::Mount::axle"] || axle.Attachment == nil || axle.Index != nil {
+		t.Errorf("the second end is %+v, want Mount's axle, whole", axle)
+	}
+	// A redefinition that declares no end attaches those of what it redefines, read there.
+	inherited := reader.Connector(named["T::Sport::mount"])
+	if inherited == nil || !reflect.DeepEqual(inherited.Ends, first.Ends) || inherited.Scope != first.Scope {
+		t.Errorf("Sport's first attaches %+v, want the ends of Car's %+v", inherited, first)
+	}
+	// A connector of no name is an element all the same, which its owner's traits list;
+	// its ends take the library's names, which no element declares.
+	owned := reader.Traits(named["T::Car"]).Connectors
+	if len(owned) != 2 {
+		t.Fatalf("Car owns the connectors of no name %v, want the connect and the interface", owned)
+	}
+	for i, keyword := range []string{"connect", "interface"} {
+		rec := reader.Connector(owned[i])
+		if rec == nil || len(rec.Ends) != 2 || rec.Ends[0].Name != "source" || rec.Ends[1].Name != "target" || rec.Ends[0].Attachment == nil {
+			t.Fatalf("the %s of Car attaches %+v, want the library's source and target", keyword, rec)
+		}
+		if el := decoded.Elements[owned[i]-1]; el.Name != "" {
+			t.Errorf("the %s of Car is the element %+v, want one of no name", keyword, el)
+		}
+		if decoded.Scopes[rec.Scope-1].Owner != named["T::Car"] {
+			t.Errorf("the %s of Car reads its ends in the scope of element %d, want Car", keyword, decoded.Scopes[rec.Scope-1].Owner)
+		}
+	}
+	// A specialization owns those of its general, the same elements, after its own: the
+	// redefinition declares no name, so the interpreter counts it among them.
+	if got := reader.Traits(named["T::Sport"]).Connectors; len(got) != 3 || !slices.Equal(got[1:], owned) {
+		t.Errorf("Sport owns the connectors of no name %v, want its redefinition and Car's %v", got, owned)
+	}
+	if reader.Connector(named["T::Car::axle"]) != nil {
+		t.Error("axle, no connector, attaches ends")
 	}
 }

@@ -1590,6 +1590,46 @@ func (l *actionEdgeLowerer) successionUsage(n *ast.Usage) error {
 	})
 }
 
+// DeclaredSuccession is the edge a succession declared outside any action states by itself,
+// its ends unresolved; it reports false for a declaration that is no two-ended succession.
+func DeclaredSuccession(decl ast.Node, scope *symbols.Scope, resolver *resolve.Resolver) (ActionEdge, bool, error) {
+	weights := &probabilityReader{resolver: resolver, scope: scope}
+	switch n := decl.(type) {
+	case *ast.Usage:
+		if n.Kind != ast.UsageSuccession || len(n.ConnectorEnds) != 2 {
+			return ActionEdge{}, false, nil
+		}
+		weight, err := weights.read(n.Members)
+		if err != nil {
+			return ActionEdge{}, false, err
+		}
+		name, _ := ast.EffectiveName(n)
+		return ActionEdge{
+			Decl:               n,
+			Probability:        weight,
+			Name:               name,
+			SourceMultiplicity: n.ConnectorEnds[0].Multiplicity,
+			TargetMultiplicity: n.ConnectorEnds[1].Multiplicity,
+		}, true, nil
+	case *ast.InitialNode:
+		if n.Successor == nil {
+			return ActionEdge{}, false, nil
+		}
+		weight, err := weights.read(n.Members)
+		if err != nil {
+			return ActionEdge{}, false, err
+		}
+		return ActionEdge{Guard: n.Guard, Decl: n, Probability: weight, TargetMultiplicity: n.TargetMultiplicity}, true, nil
+	case *ast.SuccessionEdge:
+		weight, err := weights.read(n.Members)
+		if err != nil {
+			return ActionEdge{}, false, err
+		}
+		return ActionEdge{Decl: n, Probability: weight, SourceMultiplicity: n.SourceMultiplicity, TargetMultiplicity: n.TargetMultiplicity}, true, nil
+	}
+	return ActionEdge{}, false, nil
+}
+
 func hasDeclaredNodeMultiplicity(graph *flowDraft, ends []*ast.ConnectorEnd) bool {
 	for _, end := range ends {
 		node := resolveActionEndpoint(graph, connectorEndReference(end), false)

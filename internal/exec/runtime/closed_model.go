@@ -8,6 +8,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
 // ShapeOf is the effective features of element as a closed model states them (lower.Shapes).
@@ -111,6 +112,45 @@ func (ctx *Context) TraitsOf(element *symbols.Symbol) lower.ElementTraits {
 	return out
 }
 
+// MetadataOf is the metadata annotating element, as `.metadata` and the annotation
+// objects read it (lower.Content).
+func (ctx *Context) MetadataOf(element *symbols.Symbol) []semantics.ElementMetadata {
+	return ctx.model.semantics.ElementMetadataOf(element)
+}
+
+// EndsOf is the ends an object of a connector usage attaches, read where the usage
+// declaring them stands (lower.Content).
+func (ctx *Context) EndsOf(element *symbols.Symbol) lower.ConnectorEnds {
+	sem := ctx.model.semantics
+	origin := sem.ConnectorEndsOrigin(element)
+	if origin == nil {
+		return lower.ConnectorEnds{}
+	}
+	return lower.ConnectorEnds{Scope: origin.OwnerScope, Ends: sem.ConnectorObjectEnds(element)}
+}
+
+// closedContent is the content of one closed model: the context's answers, with one
+// symbol standing for each connector usage of no name, which no scope registers.
+type closedContent struct {
+	*Context
+	anonymous map[*ast.Usage]*symbols.Symbol
+}
+
+// TraitsOf is the context's, with the connector usages of no name an object of the
+// element owns.
+func (c *closedContent) TraitsOf(element *symbols.Symbol) lower.ElementTraits {
+	out := c.Context.TraitsOf(element)
+	out.Connectors = c.anonymousConnectorsAs(element, func(decl *symbols.Symbol, usage *ast.Usage) *symbols.Symbol {
+		sym, ok := c.anonymous[usage]
+		if !ok {
+			sym = anonymousConnectorSymbol(decl, usage)
+			c.anonymous[usage] = sym
+		}
+		return sym
+	})
+	return out
+}
+
 // ClosedModel is every action and state machine declared under the root scopes, an
 // element's members in declaration order before those a branch or a loop of it declares,
 // in closed form over shared tables, with the shape of every element they name. A behavior that fails to lower is in the model with its error; a declaration
@@ -159,5 +199,5 @@ func (ctx *Context) closedModel(roots []*symbols.Scope) (*bir.Model, []*symbols.
 	for _, root := range roots {
 		walk(root)
 	}
-	return lower.CloseModel(ctx.model.resolver, behaviors, ctx)
+	return lower.CloseModel(ctx.model.resolver, behaviors, &closedContent{Context: ctx, anonymous: map[*ast.Usage]*symbols.Symbol{}})
 }

@@ -16,9 +16,8 @@ import (
 // featuring type, whether or not it is reachable outwards.
 const msgConnectorTypeFeaturing = "Must be an accessible feature (use dot notation for nesting)"
 
-// w8dConnectorKinds are the usage kinds that are Connectors, whose ends the rule
-// constrains. A succession's ends are states or actions of its owner, which the
-// state and action passes already relate, so it is left to them.
+// w8dConnectorKinds are the usage kinds whose ends the rule constrains by featuring.
+// A succession's ends are checked by w8dSuccessionEnds and the state and action passes.
 var w8dConnectorKinds = map[ast.UsageKind]bool{
 	ast.UsageConnection: true,
 	ast.UsageConnector:  true,
@@ -47,6 +46,10 @@ func (W8DConnectorFeaturingPass) Run(ctx *Context, name string, root *ast.RootNa
 	cc := &constraintChecker{model: ctx.Model(), resolver: ctx.Resolver(), seen: make(map[*symbols.Symbol]bool)}
 	var diags []diag.Diagnostic
 	kit.WalkSymbols(ctx, rootScope, func(sym *symbols.Symbol) {
+		if sym.Kind == symbols.SymbolSuccessionUsage {
+			diags = append(diags, w8dSuccessionEnds(cc, sym)...)
+			return
+		}
 		u, ok := sym.Decl.(*ast.Usage)
 		if !ok || !w8dConnectorKinds[u.Kind] {
 			return
@@ -100,6 +103,44 @@ func (W8DConnectorFeaturingPass) Run(ctx *Context, name string, root *ast.RootNa
 		}
 	})
 	return diags
+}
+
+// w8dSuccessionEnds reports each end of a succession outside an action or state body
+// that names no feature: a Succession is a Connector (KerML 1.0 §8.3.4.4).
+func w8dSuccessionEnds(cc *constraintChecker, sym *symbols.Symbol) []diag.Diagnostic {
+	scope := sym.OwnerScope
+	owner := scope.Owner()
+	if owner != nil && w8dSuccessionEndsCheckedByOwner(owner) {
+		return nil
+	}
+	var diags []diag.Diagnostic
+	for _, succession := range cc.model.DeclaredSuccessions(scope, owner, []ast.Node{sym.Decl}) {
+		for _, end := range []semantics.ActionSuccessionEnd{succession.Source, succession.Target} {
+			if end.Symbol == nil || end.Symbol == sym || isUsageKind(end.Symbol.Kind) {
+				continue
+			}
+			diags = append(diags, diag.Diagnostic{
+				Severity: diag.SeverityError,
+				Span:     end.Span,
+				Message:  msgReferentIsFeature,
+				Code:     "connector-end-referent",
+				Source:   "constraint",
+			})
+		}
+	}
+	return diags
+}
+
+// w8dSuccessionEndsCheckedByOwner reports whether the action endpoint or the
+// state vertex pass already rejects a type named as an end in owner's body.
+func w8dSuccessionEndsCheckedByOwner(owner *symbols.Symbol) bool {
+	switch decl := owner.Decl.(type) {
+	case *ast.Definition:
+		return decl.Kind == ast.DefAction || decl.Kind == ast.DefState
+	case *ast.Usage:
+		return decl.Kind == ast.UsageAction || decl.Kind == ast.UsageState
+	}
+	return false
 }
 
 // w8dEndAccessible reports whether a featured end target is featured within

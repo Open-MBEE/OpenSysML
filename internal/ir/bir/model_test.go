@@ -43,6 +43,17 @@ func sampleModel() *Model {
 			LiteralValue: &ExprRef{Table: 1, ID: 3}, LiteralScope: 1,
 			Literals: []ElementRef{1}, Variants: []ElementRef{1}, Types: []ElementRef{1}, Unions: []ElementRef{1},
 		}},
+		Connectors: []Connector{{Element: 1, Scope: 1, Ends: []End{
+			{Name: "source", Named: true, Feature: 1, Declared: 1, Attachment: &ExprRef{Table: 1, ID: 1}},
+			{Attachment: &ExprRef{Table: 1, ID: 1}, Index: &ExprRef{Table: 1, ID: 1}, Selection: &ExprRef{Table: 1, ID: 1}},
+		}}},
+		Metadata: []Metadata{{Element: 1, Annotations: []Annotation{
+			{Type: 1, Owned: true, Values: []AnnotationValue{
+				{Feature: "x", Value: &ExprRef{Table: 1, ID: 1}, Scope: 1},
+				{Feature: "y", Nested: []AnnotationValue{{Feature: "z"}}},
+			}},
+			{Type: 1, About: true},
+		}}},
 		Units: []Unit{
 			{Element: 1, Kind: KindAction, Root: 1},
 			{Element: 1, Kind: KindStateMachine, Machine: machine.Machine},
@@ -128,6 +139,35 @@ func TestValidateModelRefusesWhatItCannotRun(t *testing.T) {
 		{"a variant outside the elements", func(m *Model) {
 			m.Traits = []Traits{{Element: 1, Variants: []ElementRef{ElementRef(len(m.Elements) + 1)}}}
 		}, true},
+		{"two records stating the ends of one element", func(m *Model) {
+			m.Connectors = []Connector{{Element: 1, Ends: []End{{}}}, {Element: 1, Ends: []End{{}}}}
+		}, false},
+		{"a connector of no end", func(m *Model) { m.Connectors = []Connector{{Element: 1}} }, false},
+		{"an end with a name that is not named", func(m *Model) {
+			m.Connectors = []Connector{{Element: 1, Ends: []End{{Name: "source"}}}}
+		}, false},
+		{"an indexed end with no selection", func(m *Model) {
+			m.Connectors = []Connector{{Element: 1, Ends: []End{{Attachment: &ExprRef{Table: 1, ID: 1}, Index: &ExprRef{Table: 1, ID: 1}}}}}
+		}, false},
+		{"an end feature outside the elements", func(m *Model) {
+			m.Connectors = []Connector{{Element: 1, Ends: []End{{Feature: ElementRef(len(m.Elements) + 1)}}}}
+		}, true},
+		{"an end read outside the expressions", func(m *Model) {
+			m.Connectors = []Connector{{Element: 1, Ends: []End{{Attachment: &ExprRef{Table: uint32(len(m.Expressions) + 1), ID: 1}}}}}
+		}, true},
+		{"two records stating the metadata of one element", func(m *Model) {
+			m.Metadata = append(m.Metadata, Metadata{Element: 1, Annotations: []Annotation{{Type: 1}}})
+		}, false},
+		{"metadata of no annotation", func(m *Model) { m.Metadata = []Metadata{{Element: 1}} }, false},
+		{"a bound value of no feature", func(m *Model) { m.Metadata[0].Annotations[0].Values[1].Nested[0].Feature = "" }, false},
+		{"a bound value of no scope", func(m *Model) { m.Metadata[0].Annotations[0].Values[0].Scope = 0 }, false},
+		{"a value's scope of no bound value", func(m *Model) { m.Metadata[0].Annotations[0].Values[1].Scope = 1 }, false},
+		{"metadata of no element", func(m *Model) { m.Metadata[0].Element = 0 }, true},
+		{"an annotation of no type", func(m *Model) { m.Metadata[0].Annotations[1].Type = 0 }, true},
+		{"a bound value outside the expressions", func(m *Model) {
+			m.Metadata[0].Annotations[0].Values[0].Value = &ExprRef{Table: uint32(len(m.Expressions) + 1), ID: 1}
+		}, true},
+		{"ends of no element", func(m *Model) { m.Connectors = []Connector{{Ends: []End{{}}}} }, true},
 		{"traits of no element", func(m *Model) { m.Traits = []Traits{{Abstract: true}} }, true},
 		{"an operator of no value", func(m *Model) { m.Shapes[0].Features[0].Value = nil }, false},
 		{"a value's scope of no value", func(m *Model) {

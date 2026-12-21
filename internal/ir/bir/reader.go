@@ -6,6 +6,8 @@ type Reader struct {
 	shapes    map[ElementRef]*Shape
 	relations map[ElementRef]*Relations
 	traits    map[ElementRef]*Traits
+	ends      map[ElementRef]*Connector
+	metadata  map[ElementRef]*Metadata
 	members   map[ElementRef]map[string]ElementRef
 }
 
@@ -16,10 +18,18 @@ func NewReader(model *Model) *Reader {
 		shapes:    make(map[ElementRef]*Shape, len(model.Shapes)),
 		relations: make(map[ElementRef]*Relations, len(model.Relations)),
 		traits:    make(map[ElementRef]*Traits, len(model.Traits)),
+		ends:      make(map[ElementRef]*Connector, len(model.Connectors)),
+		metadata:  make(map[ElementRef]*Metadata, len(model.Metadata)),
 		members:   make(map[ElementRef]map[string]ElementRef, len(model.Relations)),
 	}
 	for i := range model.Shapes {
 		r.shapes[model.Shapes[i].Element] = &model.Shapes[i]
+	}
+	for i := range model.Connectors {
+		r.ends[model.Connectors[i].Element] = &model.Connectors[i]
+	}
+	for i := range model.Metadata {
+		r.metadata[model.Metadata[i].Element] = &model.Metadata[i]
 	}
 	for i := range model.Traits {
 		r.traits[model.Traits[i].Element] = &model.Traits[i]
@@ -52,6 +62,21 @@ func (r *Reader) Traits(element ElementRef) Traits {
 		return *rec
 	}
 	return Traits{Element: element}
+}
+
+// Metadata is the annotations of element, those stated about it included, in the order
+// `.metadata` reads them; none for an element nothing annotates.
+func (r *Reader) Metadata(element ElementRef) []Annotation {
+	if rec := r.metadata[element]; rec != nil {
+		return rec.Annotations
+	}
+	return nil
+}
+
+// Connector is the ends an object of element attaches; nil for an element that is no
+// connector usage.
+func (r *Reader) Connector(element ElementRef) *Connector {
+	return r.ends[element]
 }
 
 // Supertypes is every element that element specializes, directly or through its
