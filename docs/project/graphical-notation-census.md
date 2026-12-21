@@ -365,6 +365,6 @@ The productions excluded from the drawn/undrawn question, grouped by reason:
 
 - [View rendering forms](view-rendering-forms.md) — the forms, their notation table and the
   optional notation elements.
-- [Spec compliance](spec-compliance.md) — the rows citing §8.2.3.
+- [Spec compliance](https://runtime.opensysml.org/project/spec-compliance/) — the rows citing §8.2.3.
 - [Grammar coverage](grammar-coverage.md) and the
   [transformation census](sysml-v1-transformation-census.md) — the sibling censuses.

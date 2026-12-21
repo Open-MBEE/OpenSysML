@@ -845,6 +845,11 @@ root — `attribute :>> ok = s.amount > 2.0 and s.amount < 1.0;` over the requir
 `s`, a parameter of the requirement (SysML v2 §7.21.2), binds `ok` to the expression's result
 (KerML 1.1 §7.3.4.5), so the requirement answers as one stating the condition directly does.
 
+When the solver finds a satisfying assignment, `%explain` checks it against the evaluator's
+arithmetic just as `%check` does. If the evaluator rejects the assignment, `%explain` reports
+the result as undecided. For example, adding two Real values bound to `0.1` and `0.2` can
+exceed a cap of `0.3` even though the exact decimal sum equals the cap.
+
 ```sysml
 sysml> package Box {
   ...>   private import ScalarValues::*;

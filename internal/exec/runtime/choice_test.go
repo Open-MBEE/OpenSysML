@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/diag"
@@ -652,7 +653,7 @@ func TestSharedMessageAcceptIsAChoice(t *testing.T) {
 	}
 	at := func(node string) (Token, bool) {
 		for _, tok := range exec.Tokens() {
-			if nodeIdentifier(tok.Node()) == node {
+			if lower.NodeLabel(tok.Node()) == node {
 				return tok, true
 			}
 		}

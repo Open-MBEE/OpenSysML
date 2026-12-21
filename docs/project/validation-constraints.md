@@ -128,7 +128,7 @@ the diagnostic it reports was recorded as that row's probe.
 The figures on that line, the pin and digest quoted above, and every row of the census table are
 written from the manifest — by `go run -C tools ./cmd/validation-census` and by `make docs-counts`,
 which renders the same table and quotes the same census line in
-[spec-compliance.md](spec-compliance.md); `-check` fails on a hand-edited figure or
+[spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/); `-check` fails on a hand-edited figure or
 provenance value, on a table that is not what the manifest renders (a row added, dropped or
 edited in the page rather than in the manifest), on a manifest row whose status is not ✅ and
 states no rationale, on an implemented row without a probe or without a recorded diagnostic
@@ -174,7 +174,7 @@ the pilot and do not move when a spec-sourced row is promoted.
 
 ### Statuses
 
-Same vocabulary as [spec-compliance.md](spec-compliance.md), plus one value for what has not been adjudicated:
+Same vocabulary as [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/), plus one value for what has not been adjudicated:
 
 - **✅ faithful** — OpenSysML reports the violation with the pilot's meaning; the wording may differ (the *Our message* column says how).
 - **⚠️ approximate** — OpenSysML reports the violation, but narrower, wider, or from a different layer than the pilot (a parser diagnostic where the pilot validates, a warning where it errors, a subset of the cases).

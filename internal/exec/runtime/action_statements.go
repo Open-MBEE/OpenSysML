@@ -14,35 +14,33 @@ import (
 // connections, and an assignment to an undeclared name reaches the enclosing performances.
 type actionStmtHost struct {
 	exec *performances
-	node ast.Node // the action node whose body is running, for diagnostics
+	at   NodeRef // the action node whose body is running, in the flow it is a node of
 	// perf is the performance the body runs in, whose features it declares into.
 	perf *actionFrame
-	// graph is the flow node is a node of.
-	graph *lower.ActionGraph
 	// step is the performance of a statement node's step, owning what its body performs.
 	step *actionFrame
 }
 
-// executeBody runs the lowered statements graph records for node in perf, the
+// executeBody runs the lowered statements its flow records for the node at in perf, the
 // performance they belong to, with the performances around it in lexical reach.
-func (e *performances) executeBody(perf *actionFrame, graph *lower.ActionGraph, node ast.Node) error {
+func (e *performances) executeBody(perf *actionFrame, at NodeRef) error {
 	_, err := e.ctx.runStatements(func() *stmtEngine {
-		host := &actionStmtHost{exec: e, node: node, perf: perf, graph: graph}
+		host := &actionStmtHost{exec: e, at: at, perf: perf}
 		lexical := perf.lexicalFrames()
 		return newStmtEngineIn(e.ctx, host, lexical[len(lexical)-1], lexical[:len(lexical)-1])
-	}, graph.Exprs, graph.BodyOf(nodeID(graph, node)))
+	}, at.Graph.Exprs, at.Graph.BodyOf(at.ID))
 	return err
 }
 
 // executeStatementBody runs the statements of the statement node step performs, in the
 // performance around it, with what they perform owned by step.
-func (e *performances) executeStatementBody(step *actionFrame, graph *lower.ActionGraph) error {
-	perf := step.parent
+func (e *performances) executeStatementBody(step *actionFrame) error {
+	perf, at := step.parent, step.at
 	_, err := e.ctx.runStatements(func() *stmtEngine {
-		host := &actionStmtHost{exec: e, node: step.decl(), perf: perf, graph: graph, step: step}
+		host := &actionStmtHost{exec: e, at: at, perf: perf, step: step}
 		lexical := perf.lexicalFrames()
 		return newStmtEngineIn(e.ctx, host, lexical[len(lexical)-1], lexical[:len(lexical)-1])
-	}, graph.Exprs, graph.BodyOf(nodeID(graph, step.decl())))
+	}, at.Graph.Exprs, at.Graph.BodyOf(at.ID))
 	return err
 }
 
@@ -60,15 +58,15 @@ func (e *ActionExecutor) runNodeBody(frame *actionFrame, node program.NodeID) er
 	if len(frame.graph.BodyOf(node)) == 0 {
 		return nil
 	}
-	return e.executeBody(frame, frame.graph, frame.graph.DeclOf(node))
+	return e.executeBody(frame, NodeRef{Graph: frame.graph, ID: node})
 }
 
 func (h *actionStmtHost) describe() string {
-	return "action node " + ActionNodeName(h.node)
+	return "action node " + h.at.Name()
 }
 
 func (h *actionStmtHost) recordAssign(feature string, value Value) {
-	h.exec.recordAssign(h.node, feature, value)
+	h.exec.recordAssign(h.at.Graph.TraceLabel(h.at.ID), feature, value)
 }
 
 func (h *actionStmtHost) send(ec *EvalContext, s lower.Send) error {
@@ -181,9 +179,9 @@ func (h *actionStmtHost) statementOrder(at flowNode, stmts []lower.Statement) *l
 // place, else of the host's body or a block within it.
 func (h *actionStmtHost) orderOf(at flowNode, stmts []lower.Statement) *lower.StatementOrder {
 	if at.graph != nil {
-		return h.exec.ctx.model.flowNodeStatementOrder(at, h.graph, stmts)
+		return h.exec.ctx.model.flowNodeStatementOrder(at, h.at.Graph, stmts)
 	}
-	return h.exec.statementOrder(h.graph, nil, h.node, stmts)
+	return h.at.Graph.HostedOrder(h.at.ID, stmts)
 }
 
 func (h *actionStmtHost) statementFootprint(at flowNode, stmts []lower.Statement, i int) lower.Footprint {
@@ -193,26 +191,18 @@ func (h *actionStmtHost) statementFootprint(at flowNode, stmts []lower.Statement
 	}
 	// The stamped footprint depends only on the statement and the performed
 	// node, so each performance of a node computes it once, not per execution.
-	of := h.node
-	if at.graph != nil {
-		of = at.node
-	}
-	list, keyed := statementListKey(of, stmts)
-	key := stampedFootprint{list: list, i: i, node: h.perf.decl()}
+	key := stampedFootprint{list: statementListKey(stmts), i: i, node: h.perf.decl()}
 	model := h.exec.ctx.model
-	if stamped, done := model.stamped[key]; done && keyed {
+	if stamped, done := model.stamped[key]; done {
 		return stamped
 	}
 	// The node's own features are this performance's places, as its pins are;
 	// another node's pin the body reads stays that node's.
 	own := make(map[ast.Node]bool)
-	for _, f := range h.graph.FeaturesOf(nodeID(h.graph, h.perf.decl())) {
+	for _, f := range h.at.Graph.FeaturesOf(nodeID(h.at.Graph, h.perf.decl())) {
 		own[f.Node] = true
 	}
 	fp.Reads, fp.Writes = placesOf(fp.Reads, h.perf.decl(), own), placesOf(fp.Writes, h.perf.decl(), own)
-	if !keyed {
-		return fp
-	}
 	if model.stamped == nil {
 		model.stamped = make(map[stampedFootprint]lower.Footprint)
 	}
@@ -316,8 +306,8 @@ func (h *actionStmtHost) effect(engine *stmtEngine, s lower.Effect) error {
 
 // performNode performs a nested action a block of the body declares as a
 // subperformance of the body's.
-func (h *actionStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph, node *ast.Usage) (stmtFlow, error) {
-	return h.exec.performNode(h.around(), engine, graph, node)
+func (h *actionStmtHost) performNode(engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error) {
+	return h.exec.performNode(h.around(), engine, graph, id)
 }
 
 // runFlow rejects a stated flow among statements: an action's own flow is the
@@ -339,7 +329,7 @@ func (h *actionStmtHost) beginLoop(stmt lower.Loop, within *Instance) (*Instance
 // performNode performs node, which a block of parent's body declares, as a subperformance
 // of parent with the block-locals entered around it in reach; a node owning a flow runs it
 // to completion here. A breakpoint on the node pauses the run before it performs.
-func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, graph *lower.ActionGraph, node *ast.Usage) (stmtFlow, error) {
+func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error) {
 	f, resumed, err := popFrame[*performFrame](e.ctx)
 	if err != nil {
 		return flowNext, err
@@ -349,21 +339,18 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 	}
 	if !resumed || f.recheck {
 		f.recheck = false
-		if err := e.owner.pauseAt(parent.within(), refOf(graph, node)); err != nil {
+		if err := e.owner.pauseAt(parent.within(), NodeRef{Graph: graph, ID: id}); err != nil {
 			return flowNext, e.ctx.pausing(f, err)
 		}
 	}
 	if f.perf == nil {
 		locals, localCells, localHeld := engine.env.localFrames()
 		if f.perf, err = e.beginPerformance(
-			parent, graph, node, locals, localCells, localHeld, engine.loopBody(),
+			parent, NodeRef{Graph: graph, ID: id}, locals, localCells, localHeld, engine.loopBody(),
 		); err != nil {
 			return flowNext, err
 		}
-		if node.IsBodyParameter {
-			f.perf.occurrence = engine.loopBody()
-		}
-		if graph.StatesMultiplicity(nodeID(graph, node)) && f.perf.repeatedStep() {
+		if graph.StatesMultiplicity(id) && f.perf.repeatedStep() {
 			e.recordRepetition(parent, f.perf)
 		}
 	}
@@ -372,7 +359,7 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 	// One ended while the body was paused (endPerformed) has only the node to complete.
 	var ended *terminated
 	if !f.ended {
-		if err := e.performNodeBody(f, graph, node); err != nil {
+		if err := e.performNodeBody(f); err != nil {
 			err = e.terminatedUsage(f.perf, graph, err)
 			if ended = unwound(err); ended == nil {
 				return flowNext, e.ctx.pausing(f, err)
@@ -392,7 +379,7 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 			return flowNext, err
 		}
 	}
-	if err := e.applyDataFlows(parent, graph, node, f.perf, f.perf.data, f.perf.streamed, nil); err != nil {
+	if err := e.applyDataFlows(parent, graph, id, f.perf, f.perf.data, f.perf.streamed, nil); err != nil {
 		return flowNext, err
 	}
 	if ended != nil {
@@ -407,8 +394,8 @@ func (e *performances) performNode(parent *actionFrame, engine *stmtEngine, grap
 // carried to — stand on what its body left on its pins. The body's statements
 // are recorded one by one as they run, so an ended performance's pins are not
 // bound again from what its initializers read.
-func (e *performances) markPerformance(graph *lower.ActionGraph, node ast.Node, ended bool) {
-	fp := graph.BindingFootprintOf(nodeID(graph, node))
+func (e *performances) markPerformance(graph *lower.ActionGraph, id program.NodeID, ended bool) {
+	fp := graph.BindingFootprintOf(id)
 	if !ended {
 		own := slices.DeleteFunc(slices.Clone(fp.Writes), func(w lower.Place) bool { return !w.Local })
 		e.ctx.writeMarks(own, e.ctx.standingOf(fp, false))
@@ -552,13 +539,13 @@ const (
 
 // performNodeBody performs the case the node is or the action it performs, then
 // the flow it owns or the statements of its body.
-func (e *performances) performNodeBody(f *performFrame, graph *lower.ActionGraph, node *ast.Usage) error {
+func (e *performances) performNodeBody(f *performFrame) error {
 	perf := f.perf
-	if isCaseStep(node) {
+	if perf.at.Graph.CaseNode(perf.at.ID) {
 		return e.performCase(perf)
 	}
 	if f.phase == performInvoking {
-		if inv, ok := nodeInvocation(graph, perf, node); ok {
+		if inv, ok := nodeInvocation(perf); ok {
 			if err := e.performInvocation(perf, inv); err != nil {
 				return err
 			}
@@ -568,7 +555,7 @@ func (e *performances) performNodeBody(f *performFrame, graph *lower.ActionGraph
 	if perf.graph != nil {
 		return e.owner.runOwnFlow(perf)
 	}
-	return e.executeBody(perf, graph, node)
+	return e.executeBody(perf, perf.at)
 }
 
 // declaredOutput reports no output features: an action node's parameters live

@@ -12,11 +12,16 @@ import (
 // written in — an inline action body, an assignment, a send, a performed action
 // — is lowered into the statements the runtime executes.
 type StateBehavior struct {
+	// ID names the behavior among those of the machine it was lowered for, 0 outside one.
+	ID program.BehaviorID
 	// Node is the behavior's declaration, unwrapped of the membership the parser
 	// puts it in, and is what a diagnostic about it names.
 	Node ast.Node
 	// Name is the name the behavior was declared with, "" for an anonymous one.
 	Name string
+	// Written names a usage as a diagnostic does: its name, else the whole path it
+	// references (`a.b`), "<anonymous>" for neither; "" for a behavior that is no usage.
+	Written string
 	// Body are the behavior's statements in declaration order. An inline action
 	// body is one block, since it is a namespace of its own; every other form
 	// lowers to the one statement it states.
@@ -24,8 +29,8 @@ type StateBehavior struct {
 	// nodes are the action nodes the blocks of Body declare, in declaration order,
 	// each of which performs as a subperformance of the behavior's.
 	nodes []ast.Node
-	// Multiplicities are the declared action-node multiplicities in Body.
-	Multiplicities map[ast.Node]*ast.Multiplicity
+	// multiplicities are the declared action-node multiplicities in Body.
+	multiplicities map[ast.Node]*ast.Multiplicity
 	// multiplicity is a declaration on the entry, do or exit behavior itself.
 	multiplicity *ast.Multiplicity
 	// Scope is the scope the behavior was declared in, which its own statements
@@ -36,10 +41,12 @@ type StateBehavior struct {
 	Owner *ast.StateNode
 	// OwnerID is Owner by id in the machine the behavior was lowered for.
 	OwnerID program.StateID
-	// Block is the transition whose body the behavior is one step of, shared by
-	// the steps of that body and by no other: a `terminate` in one ends them all.
-	// Every other behavior is a performance of its own and has none (nil).
-	Block ast.Node
+	// block is the transition whose body the behavior is one step of, nil for a performance
+	// of its own. The steps of that body share it: a `terminate` in one ends them all.
+	block ast.Node
+	// StepOf names that body in the sealed machine by the ID of its first step, the
+	// behavior's own where it is the first; 0 for a performance of its own.
+	StepOf program.BehaviorID
 	// Ordered marks a Body whose statements run in the order written where a
 	// schedule would otherwise pick it: a terminate node's body, then its terminate.
 	Ordered bool
@@ -71,13 +78,67 @@ func LowerBehaviors(actions []ast.Node, block ast.Node, scope *symbols.Scope, re
 	return behaviors
 }
 
+// writtenName is deliberately not ast.EffectiveName: a diagnostic names the whole
+// path written, `a.b`, where the effective name is just the feature named, `b`.
+func writtenName(u *ast.Usage) string {
+	if u.Ident.Name != "" {
+		return u.Ident.Name
+	}
+	for _, rel := range u.Relationships {
+		if rel.Kind != ast.RelReferences && rel.Kind != ast.RelTyping {
+			continue
+		}
+		switch target := rel.Target.(type) {
+		case *ast.QualifiedName:
+			return target.Text()
+		case *ast.FeatureChainExpr:
+			return "feature chain " + target.Member.Text()
+		}
+	}
+	return "<anonymous>"
+}
+
+// Step is a flow of the behavior as one step and the step's id in it, for asking the
+// step questions (DeclaredStep); no flow for a behavior that is no usage.
+func (b StateBehavior) Step() (*ActionGraph, program.NodeID) {
+	usage, _ := b.Node.(*ast.Usage)
+	return DeclaredStep(usage, b.Scope)
+}
+
+// ownFlow is the flow the behavior's body states with its successions, which its
+// performance runs as its own; nil for a body stating none.
+func (b StateBehavior) ownFlow() *ActionGraph {
+	if len(b.Body) == 1 {
+		if block, ok := b.Body[0].(Block); ok && block.Stated && block.Own {
+			return block.Graph
+		}
+	}
+	return nil
+}
+
+// bodyOrder is the order of stmts, statements of the behavior's body or of a block
+// within it: that of the behavior's node in its own flow, where its body states one.
+func (b StateBehavior) bodyOrder(stmts []Statement) *StatementOrder {
+	flow := b.ownFlow()
+	if flow != nil {
+		id, _ := flow.NodeIDOf(b.Node)
+		if order := flow.StatementOrderOf(id); order != nil {
+			return order
+		}
+	} else if b.Scope != nil {
+		flow = &ActionGraph{Scope: b.Scope}
+	}
+	return BodyStatementOrder(flow, b.Node, stmts)
+}
+
 // lowerStateBehavior lowers one behavior into the statements it states: the
 // statements of an inline action body, or the one statement every other form is.
 func lowerStateBehavior(action, block ast.Node, scope *symbols.Scope, resolver *resolve.Resolver, exprs *ExprTable) StateBehavior {
-	behavior := StateBehavior{Node: action, Scope: scope, Block: block}
+	behavior := StateBehavior{Node: action, Scope: scope, block: block}
 	switch node := action.(type) {
 	case *ast.Usage:
 		behavior.Name, _ = ast.EffectiveName(node)
+		behavior.Written = writtenName(node)
 		switch {
 		case node.Kind == ast.UsageAction && acceptsMessage(node):
 			// `entry accept a : Sig via p;` parks until the occurrence arrives, as the
@@ -127,9 +188,9 @@ func lowerStateBehavior(action, block ast.Node, scope *symbols.Scope, resolver *
 		behavior.Body = []Statement{lowerStatement(action, scope, resolver, exprs, nil)}
 	}
 	behavior.nodes = blockNodesOf(behavior.Body, nil)
-	behavior.Multiplicities = make(map[ast.Node]*ast.Multiplicity)
+	behavior.multiplicities = make(map[ast.Node]*ast.Multiplicity)
 	for _, graph := range BlockFlows(behavior.Body) {
-		graph.statedMultiplicities(behavior.Multiplicities)
+		graph.statedMultiplicities(behavior.multiplicities)
 	}
 	if usage, ok := action.(*ast.Usage); ok {
 		behavior.multiplicity = usage.Multiplicity
@@ -228,7 +289,7 @@ func terminateBehavior(usage *ast.Usage, scope *symbols.Scope, owner *ast.StateN
 		Node:           usage,
 		Name:           name,
 		Body:           append(body, withExprs(terminateUsageEffect(usage, scope), exprs)),
-		Multiplicities: make(map[ast.Node]*ast.Multiplicity),
+		multiplicities: make(map[ast.Node]*ast.Multiplicity),
 		multiplicity:   usage.Multiplicity,
 		Scope:          scope,
 		Owner:          owner,
@@ -236,7 +297,7 @@ func terminateBehavior(usage *ast.Usage, scope *symbols.Scope, owner *ast.StateN
 	}
 	behavior.nodes = blockNodesOf(behavior.Body, nil)
 	for _, graph := range BlockFlows(behavior.Body) {
-		graph.statedMultiplicities(behavior.Multiplicities)
+		graph.statedMultiplicities(behavior.multiplicities)
 	}
 	return behavior
 }

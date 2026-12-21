@@ -14,7 +14,7 @@ func TestEngineDoesNotCoverAtomicBodyStatementOrder(t *testing.T) {
 	}{
 		{
 			name:   "action invokes a reordering calc",
-			reason: ErrNotEncoded.Error(),
+			reason: ErrNotEncoded.Error() + ": node assign r: ",
 			source: `package test {
 				private import ScalarValues::*;
 				calc def Ord {
@@ -33,7 +33,7 @@ func TestEngineDoesNotCoverAtomicBodyStatementOrder(t *testing.T) {
 		},
 		{
 			name:   "calc usage has a reordering body",
-			reason: ErrNotEncoded.Error(),
+			reason: ErrNotEncoded.Error() + ": node assign r: ",
 			source: `package test {
 				private import ScalarValues::*;
 				calc def Ord {

@@ -424,7 +424,7 @@ type stmtHost interface {
 	effect(engine *stmtEngine, s lower.Effect) error
 	// performNode runs a nested action a block's flow declares, node of graph,
 	// as a performance of its own with engine's block-locals in reach.
-	performNode(engine *stmtEngine, graph *lower.ActionGraph, node *ast.Usage) (stmtFlow, error)
+	performNode(engine *stmtEngine, graph *lower.ActionGraph, id program.NodeID) (stmtFlow, error)
 	// runFlow runs the token flow a body states of its own (lower.Block.Stated):
 	// its successions and control nodes, as the host's own performance.
 	runFlow(block lower.Block) (stmtFlow, error)
@@ -483,13 +483,13 @@ type stmtEngine struct {
 // what they touch is worked out in that flow, whose nodes hold the pins they name.
 type flowNode struct {
 	graph *lower.ActionGraph
-	node  ast.Node
+	id    program.NodeID
 }
 
-// runNode runs stmts, the statements of node in graph, in place.
-func (e *stmtEngine) runNode(graph *lower.ActionGraph, node ast.Node, stmts []lower.Statement) (stmtFlow, error) {
+// runNode runs stmts, the statements of the node behind id in graph, in place.
+func (e *stmtEngine) runNode(graph *lower.ActionGraph, id program.NodeID, stmts []lower.Statement) (stmtFlow, error) {
 	outer := e.at
-	e.at = flowNode{graph: graph, node: node}
+	e.at = flowNode{graph: graph, id: id}
 	defer func() { e.at = outer }()
 	return e.runOf(graph.Exprs, stmts)
 }
@@ -1293,7 +1293,7 @@ func (e *stmtEngine) runBlock(block lower.Block) (stmtFlow, error) {
 // flowNodeFrame is the node of a block's flow a body paused at, and the
 // performances of it this pass still owes when it declares a count.
 type flowNodeFrame struct {
-	node ast.Node
+	at   NodeRef
 	reps int64
 }
 
@@ -1314,10 +1314,10 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 		return flowNext, err
 	}
 	if !resumed {
-		f = &flowNodeFrame{node: graph.DeclOf(graph.InitialID())}
+		f = &flowNodeFrame{at: NodeRef{Graph: graph, ID: graph.InitialID()}}
 	}
 	resumed = resumed && !e.ctx.yieldedHere()
-	for f.node != nil {
+	for f.at.ID != 0 {
 		if err := e.yieldBody(); err != nil {
 			return flowNext, e.ctx.pausing(f, err)
 		}
@@ -1326,25 +1326,25 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 			if err := e.ctx.incrementStep(); err != nil {
 				return flowNext, err
 			}
-			count, err := e.blockStepCount(graph, f.node)
+			count, err := e.blockStepCount(graph, f.at.ID)
 			if err != nil {
 				return flowNext, err
 			}
 			f.reps = count
 		}
 		for ; f.reps > 0; f.reps-- {
-			flow, err := e.blockNode(graph, f.node, resumed)
+			flow, err := e.blockNode(graph, f.at.ID, resumed)
 			resumed = false
 			if err != nil || flow == flowReturn {
 				return flow, e.ctx.pausing(f, err)
 			}
 			e.bodyPerformed()
 		}
-		successors := graph.EdgesOf(nodeID(graph, f.node))
+		successors := graph.EdgesOf(f.at.ID)
 		if len(successors) == 0 {
 			return flowNext, nil
 		}
-		f.node = graph.DeclOf(successors[0].TargetID)
+		f.at.ID = successors[0].TargetID
 	}
 	return flowNext, nil
 }
@@ -1352,13 +1352,13 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 // blockStepCount returns the number of performances a node of a block's
 // declaration-order flow owes this pass: its declared count, checked by the same
 // rules an executor's flow applies.
-func (e *stmtEngine) blockStepCount(graph *lower.ActionGraph, node ast.Node) (int64, error) {
-	if !graph.StatesMultiplicity(nodeID(graph, node)) {
+func (e *stmtEngine) blockStepCount(graph *lower.ActionGraph, id program.NodeID) (int64, error) {
+	if !graph.StatesMultiplicity(id) {
 		return 1, nil
 	}
-	count, err := graph.StepCount(node, e.ctx.Semantics())
+	count, err := graph.StepCountOf(id, e.ctx.Semantics())
 	if err == nil {
-		err = graph.CheckStep(node, e.ctx.Semantics())
+		err = graph.CheckStepOf(id, e.ctx.Semantics())
 	}
 	if err != nil {
 		return 0, fmt.Errorf("%w: %w", errActionStepMultiplicity, err)
@@ -1382,13 +1382,13 @@ func (e *stmtEngine) bodyPerformed() {
 // blockNode runs one node of a block's flow: the host performs an action usage in
 // a frame of its own; a run of statements runs in the frame the block entered.
 // A node resumed keeps the trace level it opened.
-func (e *stmtEngine) blockNode(graph *lower.ActionGraph, node ast.Node, resumed bool) (stmtFlow, error) {
-	if graph.StatementRun(nodeID(graph, node)) {
-		return e.runNode(graph, node, graph.BodyOf(nodeID(graph, node)))
+func (e *stmtEngine) blockNode(graph *lower.ActionGraph, id program.NodeID, resumed bool) (stmtFlow, error) {
+	if graph.StatementRun(id) {
+		return e.runNode(graph, id, graph.BodyOf(id))
 	}
 	traced := false
 	if tr := e.ctx.trace; tr != nil {
-		if name := ActionNodeName(node); name != "" {
+		if name := graph.NodeName(id); name != "" {
 			if !resumed {
 				tr.recordStatement("node " + name)
 			}
@@ -1397,10 +1397,10 @@ func (e *stmtEngine) blockNode(graph *lower.ActionGraph, node ast.Node, resumed 
 	}
 	var flow stmtFlow
 	var err error
-	if usage, ok := node.(*ast.Usage); ok {
-		flow, err = e.host.performNode(e, graph, usage)
+	if graph.FormOf(id) == lower.FormUsage {
+		flow, err = e.host.performNode(e, graph, id)
 	} else {
-		flow, err = e.runNode(graph, node, graph.BodyOf(nodeID(graph, node)))
+		flow, err = e.runNode(graph, id, graph.BodyOf(id))
 	}
 	if traced && !paused(err) {
 		e.ctx.trace.endStatement()
@@ -1730,7 +1730,7 @@ func stmtLabel(stmt lower.Statement) string {
 	case lower.If:
 		return "if"
 	case lower.Loop:
-		return loopLabel(s.Kind, s.Variable, s.Conditioned())
+		return lower.LoopLabel(s.Kind, s.Variable, s.Conditioned())
 	case lower.Effect:
 		return s.Kind.String()
 	case lower.Assert:

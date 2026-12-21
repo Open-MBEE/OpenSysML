@@ -367,6 +367,14 @@ func TestDOTRoutedEdgesEndAtTheirRoutes(t *testing.T) {
 			drawn[[2]string{names[edge.Tail], names[edge.Head]}] = e
 		}
 		routed := 0
+		clusters := clusterBoxes(t, source)
+		matchesEnd := func(id, drawn string) bool {
+			if id == drawn {
+				return true
+			}
+			_, cluster := clusters[id]
+			return cluster && (strings.HasPrefix(drawn, "edge-border:") || strings.HasPrefix(drawn, id+":corner"))
+		}
 		for _, edge := range rendering.Edges {
 			if len(edge.Route) < 2 {
 				continue
@@ -378,14 +386,25 @@ func TestDOTRoutedEdgesEndAtTheirRoutes(t *testing.T) {
 			if edge.ToPort != "" {
 				to = edge.ToPort
 			}
-			e, ok := drawn[[2]string{from, to}]
+			flip := func(p Point) Point { return Point{X: p.X, Y: rendering.Canvas.Height - p.Y} }
+			start, end := flip(edge.Route[0]), flip(edge.Route[len(edge.Route)-1])
+			key := [2]string{from, to}
+			e, ok := drawn[key]
+			if !ok {
+				for ids, candidate := range drawn {
+					if matchesEnd(from, ids[0]) && matchesEnd(to, ids[1]) &&
+						distance(candidate.from, start) <= tolerance && distance(candidate.to, end) <= tolerance {
+						key, e, ok = ids, candidate, true
+						break
+					}
+				}
+			}
 			if !ok {
 				t.Errorf("%s: edge %s -> %s not drawn", view, from, to)
 				continue
 			}
 			routed++
-			flip := func(p Point) Point { return Point{X: p.X, Y: rendering.Canvas.Height - p.Y} }
-			start, end := flip(edge.Route[0]), flip(edge.Route[len(edge.Route)-1])
+			delete(drawn, key)
 			if d := distance(e.from, start); d > tolerance {
 				t.Errorf("%s: %s -> %s starts %.1f px from its route's %v, at %v", view, from, to, d, start, e.from)
 			}

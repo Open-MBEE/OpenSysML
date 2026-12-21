@@ -630,3 +630,44 @@ func TestAnalyzeRefusesTwoFlowsOfOneDefinition(t *testing.T) {
 	}
 	t.Log(err)
 }
+
+// TestAnalyzeLabelsStayDistinctWhenANameSpellsASuffix: a name written like the suffix
+// a repeated label takes still leaves every node of the flow its own label.
+func TestAnalyzeLabelsStayDistinctWhenANameSpellsASuffix(t *testing.T) {
+	const file = "label_suffix.sysml"
+	_, idx := fixture(t, file, `package test {
+		private import ScalarValues::*;
+		action def A {
+			attribute x : Integer := 0;
+			attribute 'x#1' : Integer := 0;
+			attribute 'x#2' : Integer := 0;
+			first start;
+			then assign x := 1;
+			then assign x := 2;
+			then assign x := 3;
+			then assign 'x#1' := 4;
+			then assign 'x#2' := 5;
+			then done;
+		}
+	}`)
+	matches := idx.LookupQualified("test::A")
+	if len(matches) != 1 {
+		t.Fatalf("test::A matched %d symbols, want 1", len(matches))
+	}
+	graph, err := lower.ToActionGraph(matches[0].Decl, matches[0].Scope)
+	if err != nil {
+		t.Fatalf("lower: %v", err)
+	}
+	lower.StartFlow(graph)
+	f, err := Analyze(graph, nil, 10)
+	if err != nil {
+		t.Fatalf("Analyze: %v", err)
+	}
+	seen := map[string]bool{}
+	for _, label := range f.Labels {
+		if seen[label] {
+			t.Errorf("label %q repeated among %v", label, f.Labels)
+		}
+		seen[label] = true
+	}
+}

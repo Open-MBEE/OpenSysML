@@ -1,8 +1,7 @@
 # Client feature parity
 
-The eight remote clients wrap every RPC of `sysml-grpc` with a typed API. This page records,
-per client, the request options and cross-cutting features that distinguish a complete
-wrapper from a thin one, and links the test that proves each cell. The Go package
+This page records the eight remote clients' RPC coverage, request options and cross-cutting
+features, and links the test that proves each feature cell. The Go package
 [`client/opensysml`](api.md) is the reference wrapper. The Jupyter kernel is a consumer of the
 Python client and is not a separate row.
 
@@ -11,26 +10,24 @@ response (`wire()`, the decoded dictionary); **—** — absent, listed under *O
 
 ## RPC coverage
 
-Every client exposes all 31 RPCs (`GetServerInfo`, `ParseFile`, `ParseSources`, `GetSymbol`,
-`GetDiagnostics`, `Evaluate`, `Instantiate`, `ExecuteAction`, `ExecuteState`, `Convert`,
-`Migrate`, `ApplyEdits`, `VerifyConstraint`, `VerifyRequirement`, `VerifySatisfaction`,
-`ValidateInstance`, `EvaluateCalc`, `RunAnalysis`, `CheckBehavior`, `RunSweep`, `RunRuns`,
-`SelfCheck`, `RecordRun`, `ListEngines`, `Query`, `RunDocumentQuery`, `RenderDocument`,
-`RenderView`, `ExportGraphs`, `ImportData`, `CompareResults`) as typed calls, and each runs
-the shared [conformance suite](clients.md#every-client-runs-the-same-conformance-suite)
-over them. The 32nd, `InstancePaths` (every root-relative path to one object, capability
-`instance_paths`), is typed in the Go, Python, Node, Java and .NET clients — Python as
-`Instance.paths()` beside `Instance.owner`, `.feature` and `.path`, Node as
-`Model.instancePaths()` beside `Instance.reachedBy`, `.ownerId` and `.path`, Java as
-`Model.instancePaths()` beside `Instance.reachedBy()`, `.owner()` and `.path()`, .NET as
-`Model.InstancePathsAsync()` and `InstancePathsAtAsync()` beside `Instance.ReachedBy`, `.Path` and
-`Instantiation.FindOwner()`, each reading the `reached_by` of an instantiated `Instance` — and the
-other clients carry `reached_by`
-through their generated `Instance` message. `GetInstance` (one held object by id or by path, with
-the graph below it, capability `instance_fetch`) is typed in the Python client as
-`Model.get_instance()` and in the Go package as `Client.GetInstance`; the other clients reach it
-through their generated stub. The service has no streaming RPC. Capability preflight (`GetServerInfo`
-capabilities checked before a call) is typed in every client.
+Each client wraps the service RPCs except for the gaps below. These are gaps in dedicated
+client methods, not in the service. The service has no streaming RPC.
+
+| Client | RPCs without wrappers | Public low-level path |
+|---|---|---|
+| Go | None | Not needed |
+| Python | None | Not needed |
+| Node/TypeScript (Connect) | `GetInstance` | `connection.rpc.getInstance` |
+| Java | `GetInstance` | None |
+| Rust | `InstancePaths`, `GetInstance` | `Connection::call` |
+| .NET | `GetInstance` | `Connection.CallAsync` |
+| Julia | `InstancePaths`, `GetInstance` | `OpenSysML.call` |
+| MATLAB/Octave | `InstancePaths`, `GetInstance` | `opensysml.call` or `opensysml.callRaw` |
+
+`GetInstance` fetches a held object by ID or path and returns its graph. Go exposes it as
+`Client.GetInstance` and Python as `Model.get_instance()`. `InstancePaths` lists root-relative
+paths to a held object. The [shared conformance suite](clients.md#every-client-runs-the-same-conformance-suite)
+reports skipped scenarios as well as those each client exercises.
 
 ## Capabilities
 

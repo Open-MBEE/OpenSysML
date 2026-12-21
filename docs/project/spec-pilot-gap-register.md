@@ -689,7 +689,7 @@ part def Base { protected import Left::*; protected import Right::*; }
   the hint above (`resolve.Resolver.InvocationCandidates` reads the same collision set;
   `TestInvocationOverloadCandidatesThroughInheritedImports`,
   `TestHiddenImportedMembershipsOverloadSet`). The specification has no overloading to keep such a
-  set for. Selection by signature ([spec-compliance.md](spec-compliance.md), "Invocation overload
+  set for. Selection by signature ([spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/), "Invocation overload
   selection") stays for the sets the specification leaves in the namespace: overloads one namespace
   owns, a type inherits, or one import brings, and the Kernel Function Library sets
   (`IntegerFunctions`/`RealFunctions`, `ISQ`; `TestInvocationOverloadSetWithinOneNamespaceSelects`).

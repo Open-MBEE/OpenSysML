@@ -24,7 +24,7 @@ func TestCanonicalStateTellsUnreceivedStreamsApart(t *testing.T) {
 		return &actionFrame{graph: graph, unreceived: map[NodeRef][]unreceivedStream{refOf(graph, target): streams}}
 	}
 	mark := func(source ast.Node, pin string, at int) unreceivedStream {
-		return unreceivedStream{flow: lower.ObjectFlow{SourcePin: pin, Target: target, TargetPin: pin}, source: source, pin: pin, at: at}
+		return unreceivedStream{flow: lower.ObjectFlow{SourcePin: pin, TargetID: refOf(graph, target).ID, TargetPin: pin}, source: nodeID(graph, source), pin: pin, at: at}
 	}
 	frames := []*actionFrame{
 		frameWith(mark(srcA, "v", 0)),
@@ -38,6 +38,9 @@ func TestCanonicalStateTellsUnreceivedStreamsApart(t *testing.T) {
 	for i, perf := range frames {
 		s.labels[perf] = "action"
 		text := s.frame(perf)
+		if want := "frame action: live=0 data{} unreceived{0:target.v[0] from srcA@85-134.v}"; i == 0 && text != want {
+			t.Fatalf("frame 0 spells %q, want %q", text, want)
+		}
 		if j, dup := seen[text]; dup {
 			t.Fatalf("frames %d and %d spell alike: %s", j, i, text)
 		}

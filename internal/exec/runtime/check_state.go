@@ -229,7 +229,7 @@ func (s *stateSpeller) labelRepetitionGroups() map[repetitionGroupID]string {
 				}
 			}
 			sort.Strings(tokens)
-			base := s.frameLabel(owner) + " repeat " + s.node(owner.graph, state.at.Node())
+			base := s.frameLabel(owner) + " repeat " + s.nodeAt(owner.graph, state.at)
 			descriptor := nodeKey(state.at.Node()) + "|" + strconv.FormatInt(state.remaining, 10) +
 				"|" + strings.Join(live, ",") + "|" + strings.Join(tokens, ",")
 			groups = append(groups, repetitionGroupSpelling{id: id, base: base, descriptor: descriptor})
@@ -605,7 +605,7 @@ func (s *stateSpeller) frame(perf *actionFrame) string {
 	}
 	s.deliveries(&b, perf)
 	for _, node := range sortedRefs(perf.subactions) {
-		fmt.Fprintf(&b, " latest{%s = %s}", s.node(perf.graph, node.Node()), s.frameLabel(perf.subactions[node]))
+		fmt.Fprintf(&b, " latest{%s = %s}", s.nodeAt(perf.graph, node), s.frameLabel(perf.subactions[node]))
 	}
 	s.repeats(&b, perf)
 	streamed := slices.Sorted(maps.Keys(perf.streamed))
@@ -616,14 +616,14 @@ func (s *stateSpeller) frame(perf *actionFrame) string {
 		pins := perf.staged[node]
 		for _, pin := range slices.Sorted(maps.Keys(pins)) {
 			for _, staged := range pins[pin] {
-				fmt.Fprintf(&b, " staged{%s.%s[%d] by %s}", s.node(perf.graph, node.Node()), pin, staged.at, s.frameLabel(staged.source))
+				fmt.Fprintf(&b, " staged{%s.%s[%d] by %s}", s.nodeAt(perf.graph, node), pin, staged.at, s.frameLabel(staged.source))
 			}
 		}
 	}
 	for _, node := range sortedRefs(perf.unreceived) {
 		for _, stream := range perf.unreceived[node] {
-			fmt.Fprintf(&b, " unreceived{%s.%s[%d] from %s.%s}", s.node(perf.graph, node.Node()), stream.pin, stream.at,
-				nodeKey(stream.source), orAnyPin(stream.flow.SourcePin))
+			fmt.Fprintf(&b, " unreceived{%s.%s[%d] from %s.%s}", s.nodeAt(perf.graph, node), stream.pin, stream.at,
+				nodeKeyAt(NodeRef{Graph: node.Graph, ID: stream.source}), orAnyPin(stream.flow.SourcePin))
 		}
 	}
 	return b.String()
@@ -635,23 +635,23 @@ func (s *stateSpeller) deliveries(b *strings.Builder, perf *actionFrame) {
 	for _, node := range sortedRefs(perf.pending) {
 		pins := perf.pending[node]
 		for _, pin := range slices.Sorted(maps.Keys(pins)) {
-			fmt.Fprintf(b, " pending{%s.%s = (%s)}", s.node(perf.graph, node.Node()), pin, s.elements(pins[pin]))
+			fmt.Fprintf(b, " pending{%s.%s = (%s)}", s.nodeAt(perf.graph, node), pin, s.elements(pins[pin]))
 		}
 	}
 	for _, node := range sortedRefs(perf.held) {
 		pins := perf.held[node]
 		for _, pin := range slices.Sorted(maps.Keys(pins)) {
 			for _, h := range pins[pin] {
-				fmt.Fprintf(b, " held{%s.%s = %s by %s}", s.node(perf.graph, node.Node()), pin, s.value(h.value), flowKey(h.flow))
+				fmt.Fprintf(b, " held{%s.%s = %s by %s}", s.nodeAt(perf.graph, node), pin, s.value(h.value), flowKey(h.flow))
 			}
 		}
 	}
 	for _, node := range sortedRefs(perf.nested) {
 		for _, delivery := range perf.nested[node] {
 			path := make([]string, 0, len(delivery.path)+1)
-			path = append(path, s.node(perf.graph, node.Node()))
+			path = append(path, s.nodeAt(perf.graph, node))
 			for _, step := range delivery.path {
-				path = append(path, nodeIdentifier(step))
+				path = append(path, lower.NodeLabel(step))
 			}
 			fmt.Fprintf(b, " nested{%s.%s = %s}", strings.Join(path, "."), delivery.pin, s.value(delivery.value))
 		}
@@ -676,7 +676,13 @@ func (s *stateSpeller) repeats(b *strings.Builder, perf *actionFrame) {
 // nodeKey identifies a node by its name and where it was written.
 func nodeKey(node ast.Node) string {
 	span := node.Span()
-	return fmt.Sprintf("%s@%d-%d", nodeIdentifier(node), span.Offset, span.End())
+	return fmt.Sprintf("%s@%d-%d", lower.NodeLabel(node), span.Offset, span.End())
+}
+
+// nodeKeyAt is nodeKey of the node at names, read from its flow by id.
+func nodeKeyAt(at NodeRef) string {
+	span := at.Origin().Span
+	return fmt.Sprintf("%s@%d-%d", at.Graph.TraceLabel(at.ID), span.Offset, span.End())
 }
 
 // flowKey spells an object flow by the position of the node it leaves and its own among that node's.
@@ -689,10 +695,19 @@ func flowKey(flow lower.FlowKey) string {
 func (s *stateSpeller) node(graph *lower.ActionGraph, node ast.Node) string {
 	if graph != nil {
 		if id, ok := graph.NodeIDOf(node); ok {
-			return fmt.Sprintf("%d:%s", id-1, nodeIdentifier(node))
+			return fmt.Sprintf("%d:%s", id-1, lower.NodeLabel(node))
 		}
 	}
 	return nodeKey(node)
+}
+
+// nodeAt spells the node at names as node does: by its position in graph and its
+// label where graph is its flow, else by where it was written.
+func (s *stateSpeller) nodeAt(graph *lower.ActionGraph, at NodeRef) string {
+	if graph != nil && at.Graph == graph && at.ID != 0 {
+		return fmt.Sprintf("%d:%s", at.ID-1, graph.TraceLabel(at.ID))
+	}
+	return s.node(graph, at.Node())
 }
 
 // token spells a token by its node, performance, the succession it arrived over
@@ -711,7 +726,13 @@ func (s *stateSpeller) tokenCore(t Token) string {
 		graph = t.frame.graph
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "token %s in %s", s.node(graph, t.Node()), s.frameLabel(t.frame))
+	var at string
+	if t.Location.ID != 0 {
+		at = s.nodeAt(graph, t.Location)
+	} else {
+		at = s.node(graph, t.Node())
+	}
+	fmt.Fprintf(&b, "token %s in %s", at, s.frameLabel(t.frame))
 	if t.repetition > 0 {
 		fmt.Fprintf(&b, " repetition=%d", t.repetition)
 	}
@@ -729,13 +750,13 @@ func (s *stateSpeller) tokenCore(t Token) string {
 
 // edge spells a succession by its source and its position among the source's successions.
 func (s *stateSpeller) edge(graph *lower.ActionGraph, edge lower.ActionEdge) string {
-	source := s.node(graph, graph.DeclOf(edge.SourceID))
+	source := s.nodeAt(graph, NodeRef{Graph: graph, ID: edge.SourceID})
 	if graph != nil {
 		if i := slices.Index(graph.EdgesOf(edge.SourceID), edge); i >= 0 {
 			return fmt.Sprintf("%s/%d", source, i)
 		}
 	}
-	return source + "->" + s.node(graph, graph.DeclOf(edge.TargetID))
+	return source + "->" + s.nodeAt(graph, NodeRef{Graph: graph, ID: edge.TargetID})
 }
 
 // wait spells what a token waits for; the step it parked at is a counter and is dropped.

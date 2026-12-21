@@ -1,0 +1,1 @@
+- **`%explain` checks a satisfying assignment before reporting a witness.** When the evaluator rejects the solver's assignment, the result is now undecided, as it is for `%check`. Previously, `%explain` could report a requirement as satisfiable even when its fixed values violated it.

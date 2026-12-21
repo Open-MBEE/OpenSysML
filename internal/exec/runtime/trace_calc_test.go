@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -142,8 +143,8 @@ func TestTraceLabelsExpressionKinds(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		if got := traceLabel(tc.node); got != tc.want {
-			t.Errorf("traceLabel(%T) = %q, want %q", tc.node, got, tc.want)
+		if got := lower.ExprLabel(tc.node); got != tc.want {
+			t.Errorf("lower.ExprLabel(%T) = %q, want %q", tc.node, got, tc.want)
 		}
 	}
 }

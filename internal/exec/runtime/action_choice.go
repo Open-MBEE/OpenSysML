@@ -6,8 +6,8 @@ import (
 	"sort"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
-	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
@@ -92,10 +92,10 @@ func (e *performances) beginTokenStep(id int64, step int) func() {
 
 // recordAssign records the token whose step is running writing value to feature
 // from the body of node.
-func (e *performances) recordAssign(node ast.Node, feature string, value Value) {
+func (e *performances) recordAssign(node, feature string, value Value) {
 	if tr := e.ctx.trace; tr != nil {
 		tr.recordAssign(TraceOrigin{At: e.ctx.clock.now, Object: e.self, Behavior: e.behavior},
-			e.stepping, e.step, nodeIdentifier(node), feature, value)
+			e.stepping, e.step, node, feature, value)
 	}
 }
 
@@ -253,7 +253,7 @@ func (e *ActionExecutor) keeps(t Token) bool {
 // this step, so the keeping accept does not yield to it.
 func (e *ActionExecutor) yieldsKeeping(k Token, pending []Message, unready map[int64]bool) bool {
 	accept, _ := e.messageAccept(k)
-	keeps, _ := e.acceptMatch(k.frame, accept, k.Node().(*ast.Usage))
+	keeps, _ := e.acceptMatch(k.frame, accept, k.Location)
 	for _, m := range pending {
 		if !keeps(m) {
 			continue
@@ -263,7 +263,7 @@ func (e *ActionExecutor) yieldsKeeping(k Token, pending []Message, unready map[i
 				continue
 			}
 			if other, ok := e.messageAccept(t); ok {
-				matches, _ := e.acceptMatch(t.frame, other, t.Node().(*ast.Usage))
+				matches, _ := e.acceptMatch(t.frame, other, t.Location)
 				if matches(m) {
 					return true
 				}
@@ -286,14 +286,14 @@ func (e *ActionExecutor) offeredMessage(t Token, pending []Message) bool {
 	if !ok {
 		return false
 	}
-	matches, _ := e.acceptMatch(t.frame, accept, t.Node().(*ast.Usage))
+	matches, _ := e.acceptMatch(t.frame, accept, t.Location)
 	return slices.ContainsFunc(pending, matches)
 }
 
 // messageAccept returns the accept the token sits at when it is one a message,
 // not a trigger, answers.
 func (e *ActionExecutor) messageAccept(t Token) (lower.Accept, bool) {
-	if _, ok := t.Node().(*ast.Usage); !ok || t.body != nil {
+	if t.form() != lower.FormUsage || t.body != nil {
 		return lower.Accept{}, false
 	}
 	accept, isAccept := e.graphOf(t.frame).AcceptOf(t.Location.ID)
@@ -366,7 +366,7 @@ func (e *ActionExecutor) noteTokenOrder(step int, order stepOrder, schedule *tok
 		alts = make([]string, len(tokens))
 		fps = make([]lower.Footprint, len(tokens))
 		for i, t := range tokens {
-			alts[i] = TokenLabel(t.ID, t.Node())
+			alts[i] = tokenLabel(t.ID, t.label())
 			fps[i] = standing(e, t)
 			if t.ID == first {
 				taken = i
@@ -394,7 +394,7 @@ func (e *ActionExecutor) labeledFootprints(labels []string, able []Token) []lowe
 	for i, label := range labels {
 		fps[i] = unknownFootprint()
 		for _, t := range able {
-			if TokenLabel(t.ID, t.Node()) == label {
+			if tokenLabel(t.ID, t.label()) == label {
 				fps[i] = standing(e, t)
 				break
 			}
@@ -408,14 +408,14 @@ func (e *ActionExecutor) labeledFootprints(labels []string, able []Token) []lowe
 // the choice point to note when there are at least two. weighted successions are
 // drawn by their weights, read in ec where their guards are; a sole holding
 // succession is taken without a draw, its weight still read and checked.
-func (e *ActionExecutor) chooseBranch(ec *EvalContext, frame *actionFrame, node *ast.DecisionNode, successors []lower.ActionEdge, holding []int) (*ChoicePoint, int, error) {
+func (e *ActionExecutor) chooseBranch(ec *EvalContext, frame *actionFrame, node program.NodeID, successors []lower.ActionEdge, holding []int) (*ChoicePoint, int, error) {
 	declared, err := e.branchWeights(ec.reading(e.graphOf(frame).Exprs), e.graphOf(frame), node, successors)
 	if err != nil {
 		return nil, 0, err
 	}
 	var weights []float64
 	if declared != nil {
-		weights, err = checkDistribution(DecisionPlace(node), declared, holding)
+		weights, err = checkDistribution(DecisionPlaceOf(e.graphOf(frame), node), declared, holding)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -430,10 +430,10 @@ func (e *ActionExecutor) chooseBranch(ec *EvalContext, frame *actionFrame, node 
 	choice := ChoicePoint{
 		Kind:         ChoiceDecisionBranch,
 		Step:         e.stepCount + 1,
-		Where:        DecisionPlace(node),
+		Where:        DecisionPlaceOf(e.graphOf(frame), node),
 		Alternatives: alts,
 		File:         e.decisionFile(frame),
-		Span:         node.Span(),
+		Span:         NodeRef{Graph: e.graphOf(frame), ID: node}.Origin().Span,
 		Weights:      weights,
 	}
 	classifyExclusive(e.ctx.choiceSerials, &choice, e.branchFutures(frame, successors, holding))
@@ -445,7 +445,7 @@ func (e *ActionExecutor) chooseBranch(ec *EvalContext, frame *actionFrame, node 
 
 // branchWeights evaluates the weights of every succession out of a decision, nil
 // when the model weights none of them; lowering refuses a decision weighting only some.
-func (e *ActionExecutor) branchWeights(ec *EvalContext, graph *lower.ActionGraph, node *ast.DecisionNode, successors []lower.ActionEdge) ([]float64, error) {
+func (e *ActionExecutor) branchWeights(ec *EvalContext, graph *lower.ActionGraph, node program.NodeID, successors []lower.ActionEdge) ([]float64, error) {
 	if len(successors) == 0 || successors[0].Probability == nil {
 		return nil, nil
 	}
@@ -454,12 +454,12 @@ func (e *ActionExecutor) branchWeights(ec *EvalContext, graph *lower.ActionGraph
 		p := edge.Probability
 		val, err := ec.evalPayload(p.ExprID)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %s: weight of %s: %v", errBranchWeights, DecisionPlace(node), branchName(graph, successors, pos), err)
+			return nil, fmt.Errorf("%w: %s: weight of %s: %v", errBranchWeights, DecisionPlaceOf(graph, node), branchName(graph, successors, pos), err)
 		}
 		val = soleElement(val)
 		if val.Kind != ValConst || !val.Const.IsNumeric() {
 			return nil, fmt.Errorf("%w: %s: weight of %s is %s, not a number",
-				errBranchWeights, DecisionPlace(node), branchName(graph, successors, pos), DescribeValue(val))
+				errBranchWeights, DecisionPlaceOf(graph, node), branchName(graph, successors, pos), DescribeValue(val))
 		}
 		weights[pos] = asReal(val.Const)
 	}
@@ -468,10 +468,10 @@ func (e *ActionExecutor) branchWeights(ec *EvalContext, graph *lower.ActionGraph
 
 // noteUnevaluableGuard records the guard of the succession at position pos out of
 // a decision node, probed once the branch was decided, as one with no result.
-func (e *ActionExecutor) noteUnevaluableGuard(frame *actionFrame, node *ast.DecisionNode, successors []lower.ActionEdge, pos int, err error) {
+func (e *ActionExecutor) noteUnevaluableGuard(frame *actionFrame, node program.NodeID, successors []lower.ActionEdge, pos int, err error) {
 	e.noteGuard(UnevaluableGuard{
 		Step:        e.stepCount + 1,
-		Where:       DecisionPlace(node),
+		Where:       DecisionPlaceOf(e.graphOf(frame), node),
 		Alternative: branchName(e.graphOf(frame), successors, pos),
 		Reason:      err.Error(),
 		File:        e.decisionFile(frame),
@@ -484,20 +484,15 @@ func branchName(graph *lower.ActionGraph, successors []lower.ActionEdge, pos int
 	return BranchLabelOf(pos, graph, successors[pos].TargetID)
 }
 
-// TokenLabel names a token as a choice line does: its ID at the node it sits at.
-func TokenLabel(id int64, node ast.Node) string {
-	return fmt.Sprintf("%d@%s", id, nodeIdentifier(node))
+// tokenLabel names a token as a choice line does: its ID at the label of the node it sits at.
+func tokenLabel(id int64, label string) string {
+	return fmt.Sprintf("%d@%s", id, label)
 }
 
-// BranchLabel names a decision's succession as a choice line does: its declared
-// position, counted from 1, and its target.
-func BranchLabel(pos int, target ast.Node) string {
-	return fmt.Sprintf("%d->%s", pos+1, nodeIdentifier(target))
-}
-
-// DecisionPlace is where a choice line places a decision node's branch choice.
-func DecisionPlace(node ast.Node) string {
-	return "decision " + nodeIdentifier(node)
+// BranchLabelOf names a decision's succession as a choice line does: its declared
+// position, counted from 1, and the label of the target behind target in graph.
+func BranchLabelOf(pos int, graph *lower.ActionGraph, target program.NodeID) string {
+	return fmt.Sprintf("%d->%s", pos+1, graph.TraceLabel(target))
 }
 
 // decisionFile is the file the flow frame performs was declared in.

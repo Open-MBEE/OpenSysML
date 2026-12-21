@@ -570,7 +570,7 @@ func TestToActionGraphOwnFlowConnectsInheritedActionNodes(t *testing.T) {
 			break
 		}
 	}
-	if ownFlow == nil || ownFlow.Target != b || ownFlow.SourcePin != "y" || ownFlow.TargetPin != "v" {
+	if ownFlow == nil || ownFlow.target != b || ownFlow.SourcePin != "y" || ownFlow.TargetPin != "v" {
 		t.Fatalf("S's flow = %+v, want a.y to b.v", ownFlow)
 	}
 	for _, inherited := range []ast.Node{a, b} {
@@ -794,10 +794,10 @@ func TestToActionGraphResolvesInheritedGateInDeclaringScope(t *testing.T) {
 		}
 	}
 	b, c := namedNode(graph, "b"), namedNode(graph, "c")
-	if generalFlow == nil || generalFlow.Target != b || generalFlow.gate == nil {
+	if generalFlow == nil || generalFlow.target != b || generalFlow.gate == nil {
 		t.Fatalf("G's flow = %+v, want gated flow to b", generalFlow)
 	}
-	if specializedFlow == nil || specializedFlow.Target != c {
+	if specializedFlow == nil || specializedFlow.target != c {
 		t.Fatalf("S's flow = %+v, want flow to c", specializedFlow)
 	}
 	if specializedFlow.gate != nil {
@@ -1556,9 +1556,9 @@ func TestToActionGraphInheritedPinConnections(t *testing.T) {
 	}
 	for i, w := range want {
 		got := graph.Bindings[i]
-		if got.Node != w.node || got.Pin != w.pin || FeaturePath(got.other) != w.other {
+		if got.node != w.node || got.Pin != w.pin || FeaturePath(got.other) != w.other {
 			t.Errorf("binding %d = %s.%s = %s, want %s.%s = %s",
-				i, getNodeName(got.Node), got.Pin, FeaturePath(got.other), getNodeName(w.node), w.pin, w.other)
+				i, getNodeName(got.node), got.Pin, FeaturePath(got.other), getNodeName(w.node), w.pin, w.other)
 		}
 		if w.scope == nil || got.Scope != w.scope {
 			t.Errorf("binding %d is scoped to %s, want its declaring action's body", i, scopeName(got.Scope))
@@ -1571,7 +1571,7 @@ func TestToActionGraphInheritedPinConnections(t *testing.T) {
 	}
 	targets := map[ast.Node]bool{}
 	for _, flow := range flows {
-		targets[flow.Target] = true
+		targets[flow.target] = true
 	}
 	if !targets[fin] || !targets[idle] {
 		t.Fatalf("data flows out of add target %v, want fin and idle", targets)
@@ -1644,10 +1644,10 @@ func TestToActionGraphInheritedPinConnectionsFollowDeclarationIdentity(t *testin
 	if namedNode(graph, "src") != actionMember(t, root, "HalfReplaced", "src") || namedNode(graph, "fin") != inheritedFin {
 		t.Fatal("HalfReplaced: src is not the local node or fin is not the inherited declaration")
 	}
-	if len(graph.Bindings) != 1 || graph.Bindings[0].Node != inheritedAdd || graph.Bindings[0].Pin != "a" {
+	if len(graph.Bindings) != 1 || graph.Bindings[0].node != inheritedAdd || graph.Bindings[0].Pin != "a" {
 		t.Errorf("HalfReplaced: bindings = %+v, want only x at add.a; a binding at src.n, whose src the action replaced, must not reach fin.n", graph.Bindings)
 	}
-	if flows := graph.at(inheritedAdd).flows; len(flows) != 1 || flows[0].Target != inheritedFin {
+	if flows := graph.at(inheritedAdd).flows; len(flows) != 1 || flows[0].target != inheritedFin {
 		t.Errorf("HalfReplaced: data flows out of add = %+v, want one flow to the inherited fin", flows)
 	}
 
@@ -1664,14 +1664,14 @@ func TestToActionGraphInheritedPinConnectionsFollowDeclarationIdentity(t *testin
 		}
 		baseBody := scope.Parent().ChildFor(actionDefinition(t, root, "Base"))
 		src := actionMember(t, root, "Base", "src")
-		if len(graph.Bindings) != 3 || graph.Bindings[0].Node != redefining || graph.Bindings[0].Pin != "a" ||
+		if len(graph.Bindings) != 3 || graph.Bindings[0].node != redefining || graph.Bindings[0].Pin != "a" ||
 			FeaturePath(graph.Bindings[0].other) != "x" || graph.Bindings[0].Scope != baseBody ||
-			graph.Bindings[1].Node != fin || graph.Bindings[1].OtherNode != src ||
-			graph.Bindings[2].Node != src || graph.Bindings[2].OtherNode != fin {
+			graph.Bindings[1].node != fin || graph.Bindings[1].otherNode != src ||
+			graph.Bindings[2].node != src || graph.Bindings[2].otherNode != fin {
 			t.Errorf("%s: bindings = %+v, want x at %s.a in Base's scope, then fin.n = src.n at both inherited ends", tc.action, graph.Bindings, tc.node)
 		}
 		flows := graph.at(redefining).flows
-		if len(flows) != 1 || flows[0].Target != fin || flows[0].SourcePin != "sum" || flows[0].TargetPin != "n" {
+		if len(flows) != 1 || flows[0].target != fin || flows[0].SourcePin != "sum" || flows[0].TargetPin != "n" {
 			t.Errorf("%s: data flows out of %s = %+v, want one flow to fin.n", tc.action, tc.node, flows)
 		}
 	}

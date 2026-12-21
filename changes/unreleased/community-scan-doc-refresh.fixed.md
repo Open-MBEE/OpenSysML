@@ -1,0 +1,1 @@
+- **Client and internals documentation reflects the current release.** The README now describes client coverage and package availability, and its Python quick example uses the current instance API. The guides use current install commands, explain transport capabilities and round-trip testing, and link to the published compliance map.

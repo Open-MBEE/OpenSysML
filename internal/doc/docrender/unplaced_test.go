@@ -71,3 +71,29 @@ func TestDocumentDiagramsSettleUnplacedNodes(t *testing.T) {
 		}
 	}
 }
+
+func TestDrawnDocumentDiagramsRetainOmissionNotices(t *testing.T) {
+	document := fixtureDocument(t, filepath.Join("testdata", "placed_report.sysml"), "Placed::PlacedReport")
+	svg := []string{`<svg xmlns="http://www.w3.org/2000/svg"></svg>`}
+	opts := MarkdownOptions{DiagramForm: view.FormDot, DiagramSVG: svg}
+	for name, render := range map[string]func() (string, error){
+		"Markdown": func() (string, error) { return Markdown(document, opts) },
+		"AsciiDoc": func() (string, error) { return AsciiDoc(document, AsciiDocOptions(opts)) },
+		"HTML SVG": func() (string, error) {
+			return HTML(document, HTMLOptions{DiagramForm: view.FormDot, DiagramSVG: svg})
+		},
+		"HTML image": func() (string, error) {
+			return HTML(document, HTMLOptions{DiagramForm: view.FormDot, DiagramImages: []string{"diagram.svg"}})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := render()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(got, "Not represented: 1 node(s) without a position, left undrawn") || strings.Contains(got, "digraph") {
+				t.Errorf("want a drawn diagram with its omission notice:\n%s", got)
+			}
+		})
+	}
+}

@@ -232,7 +232,7 @@ func (e *ActionExecutor) beginPending(parent *actionFrame, node NodeRef) ([]*act
 	slices.Sort(parked)
 	var begun []*actionFrame
 	for _, id := range parked {
-		perf, err := e.beginPerformance(parent, e.graphOf(parent), node.Node(), nil, nil, nil, nil)
+		perf, err := e.beginPerformance(parent, node, nil, nil, nil, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -428,7 +428,7 @@ func (e *ActionExecutor) leaveTerminated(tokenIdx int, perf *actionFrame) error 
 	token.repetition = perf.repetition
 	token.repetitionGroup = perf.repetitionGroup
 	if tr := e.trace(); tr != nil {
-		tr.recordActionNodeExit(ActionNodeName(perf.decl()))
+		tr.recordActionNodeExit(perf.name())
 	}
 	if err := e.endPerformance(perf); err != nil {
 		return err

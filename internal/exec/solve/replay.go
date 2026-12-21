@@ -82,6 +82,11 @@ func exactReal(v semantics.Value) replayValue {
 // arithmetic on the witness, reporting ok=false with why when the evaluator
 // does not confirm what the solver answered.
 func replayWitness(q *Query, model []Assignment) (bool, string) {
+	return replayDecision(q, model, nil)
+}
+
+// replayDecision also checks the objective values when optimizing.
+func replayDecision(q *Query, model []Assignment, attained []*big.Rat) (bool, string) {
 	values := make(map[string]ModelValue, len(model))
 	for _, a := range model {
 		value, err := DecodeValue(a)
@@ -90,7 +95,7 @@ func replayWitness(q *Query, model []Assignment) (bool, string) {
 		}
 		values[a.Var.Name] = value
 	}
-	return q.Confirm(values)
+	return q.confirm(values, attained)
 }
 
 // Confirm re-runs the query's assertions through the evaluator's own arithmetic on
@@ -98,6 +103,10 @@ func replayWitness(q *Query, model []Assignment) (bool, string) {
 // claimed: ok=false with why when a variable has no value, a value the evaluator
 // cannot hold, or an assertion that does not evaluate to true.
 func (q *Query) Confirm(values map[string]ModelValue) (bool, string) {
+	return q.confirm(values, nil)
+}
+
+func (q *Query) confirm(values map[string]ModelValue, attained []*big.Rat) (bool, string) {
 	env := make(map[string]replayValue, len(values))
 	for _, v := range q.Vars {
 		value, ok := values[v.Name]
@@ -131,7 +140,24 @@ func (q *Query) Confirm(values map[string]ModelValue) (bool, string) {
 				assertion.From.Role, assertion.From.Condition)
 		}
 	}
+	// A feasible witness may round away from the exact optimum even when
+	// the objective is just a variable and contains no arithmetic.
+	for i, want := range attained {
+		obj := q.Objectives[i]
+		v, err := replayTerm(obj.Term, env)
+		if err != nil || !v.numeric() || !v.attains(want) {
+			return false, fmt.Sprintf("the evaluator does not attain the reported value of %s", objectiveName(obj))
+		}
+	}
 	return true, ""
+}
+
+func (v replayValue) attains(want *big.Rat) bool {
+	if v.isExact() {
+		return v.i.Rat().Cmp(want) == 0
+	}
+	f, exact := want.Float64()
+	return exact && v.f == f
 }
 
 // evaluatorValue holds one model value in the evaluator's representation,

@@ -1,0 +1,1 @@
+- **Positioned DOT edges meet container borders.** Edges and note anchors stop at the border of a container instead of crossing its contents to reach its center.

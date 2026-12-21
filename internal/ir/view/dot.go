@@ -25,9 +25,7 @@ const (
 // as text like the Mermaid form, with no Graphviz installed. A node with
 // children is a `subgraph "cluster_<id>"` (a tree draws containment as edges,
 // as its Mermaid form does) holding an invisible anchor node `"<id>"`, so an
-// edge keeps the rendering's endpoints and is clipped at the cluster with
-// `lhead`/`ltail` — except at an end that encloses the other, where the edge
-// starts or ends inside it. Edge kinds parallel the Mermaid arrows:
+// edge can be clipped at the border. Edge kinds parallel the Mermaid arrows:
 //
 //	EdgeKind        Mermaid  DOT
 //	EdgeConnection  ---      arrowhead=none
@@ -309,8 +307,7 @@ func dotClusterCorner(id string) string { return id + ":corner" }
 // run without -n reads no `bb` and draws a cluster round its nodes, so the points hold it to its box.
 func (w *dotWriter) writeCorners(prefix string, box nodeBox, indent string) {
 	for i, point := range w.holdingPoints(box) {
-		w.held = append(w.held, point)
-		fmt.Fprintf(&w.b, "%s%s [%s, %s];\n", indent, dotQuote(prefix+strconv.Itoa(i)), strings.Join(dotInvisibleAttributes, ", "), w.dotPin(point))
+		w.writeInvisiblePoint(prefix+strconv.Itoa(i), point, indent)
 	}
 }
 
@@ -550,6 +547,7 @@ func newDOTWriter(r *Rendering, options Options, arranged bool) *dotWriter {
 	skin := skinOf(options.Style)
 	w := &dotWriter{kind: r.Kind, tree: r.Kind == KindTree, nesting: r.nestingEdges(), nodes: r.nodeTree(), action: r.Kind == KindAction, clusters: map[string]bool{}, enclosing: map[string][]string{}, canvas: r.Canvas,
 		placement: placeRendering(r), drawn: map[string]bool{}, boxes: map[string]nodeBox{}, spread: map[string]boundarySide{}, pins: map[string]nodeBox{}, ported: map[string]*Node{}, omitted: map[string]bool{},
+		held: map[Point]string{}, edgePoints: map[string]Point{},
 		fills: familyFills{palette: options.Palette, tree: r.Kind == KindTree, sequence: r.Kind == KindSequence}, skin: skin, pictures: r.Pictures, pictureRefusals: r.pictureRefusals(), links: options.Links}
 	w.notices = append(w.notices, refusedPictureNotices(w.pictures, w.pictureRefusals)...)
 	w.sources = map[string]bool{}
@@ -807,7 +805,9 @@ type dotWriter struct {
 	ported          map[string]*Node        // port ID -> the node it is a port of
 	ports           portView                // the ports drawn of each node, and how they are named
 	stated          map[string]bool         // node IDs the drawing itself boxes, once a strip adds boxes of its own
-	held            []Point                 // the sizeless points pinned so far to hold the canvas, the frame and the clusters to their boxes
+	held            map[Point]string        // the sizeless points pinned so far, by position
+	edgePoints      map[string]Point        // positions of cluster anchors and notes, by ID
+	borderPoints    int                     // number of edge border points declared
 	omitted         map[string]bool         // node IDs left undrawn for want of a box
 	edges           []Edge                  // the rendering's edges, each route led on to the ends it stopped short of
 	routed          int                     // edges with a route to write
@@ -1475,7 +1475,7 @@ func (w *dotWriter) graphAttributes(direction Direction) []string {
 	if direction != "" {
 		attrs = append(attrs, "rankdir="+string(direction))
 	}
-	if w.compound {
+	if w.compound && !w.placement.positioned() {
 		attrs = append(attrs, "compound=true")
 	}
 	if attr := w.lines.dotAttribute(); attr != "" {
@@ -1498,8 +1498,7 @@ func (w *dotWriter) writeCanvas() {
 		return
 	}
 	for i, corner := range [2]Point{{}, {X: c.Width, Y: c.Height}} {
-		w.held = append(w.held, corner)
-		fmt.Fprintf(&w.b, "  %s [%s, %s];\n", dotQuote(dotCanvasCorners[i]), strings.Join(dotInvisibleAttributes, ", "), w.dotPin(corner))
+		w.writeInvisiblePoint(dotCanvasCorners[i], corner, "  ")
 	}
 }
 
@@ -1641,22 +1640,37 @@ func (w *dotWriter) compartmentRow(parent, child *Node) bool {
 	return ok && outer.encloses(inner)
 }
 
-// writeEdge writes one edge between the rendering's endpoints: an end at a port
-// is the port's pin or label cell; one that is a cluster is its anchor node,
-// clipped at the cluster with `ltail`/`lhead`.
+// writeEdge joins ports, nodes, or cluster anchors. A positioned cluster end
+// that needs clipping uses a border point rather than Graphviz's compound edges.
 func (w *dotWriter) writeEdge(edge Edge, attrs []string) {
 	from, to := w.portEnd(edge.From, edge.FromPort), w.portEnd(edge.To, edge.ToPort)
-	if from == "" {
-		from = dotQuote(edge.From)
-		if w.clipped(edge.From, edge.To) {
+	clipFrom := from == "" && w.clipped(edge.From, edge.To)
+	clipTo := to == "" && w.clipped(edge.To, edge.From)
+	if w.placement.positioned() {
+		if clipFrom {
+			toward, ok := w.edgeCentre(edge.To, edge.ToPort)
+			from = w.writeBorderPoint(edge.From, toward, ok, edge.Route, false)
+		}
+		if clipTo {
+			toward, ok := w.edgeCentre(edge.From, edge.FromPort)
+			to = w.writeBorderPoint(edge.To, toward, ok, edge.Route, true)
+		}
+	} else {
+		if clipFrom {
 			attrs = append(attrs, "ltail="+dotQuote(dotClusterName(edge.From)))
 		}
+		if clipTo {
+			attrs = append(attrs, "lhead="+dotQuote(dotClusterName(edge.To)))
+		}
+	}
+	if from == "" {
+		from = dotQuote(edge.From)
 	}
 	if to == "" {
 		to = dotQuote(edge.To)
-		if w.clipped(edge.To, edge.From) {
-			attrs = append(attrs, "lhead="+dotQuote(dotClusterName(edge.To)))
-		}
+	}
+	if from == to && edge.From != edge.To {
+		from, to = dotQuote(edge.From), dotQuote(edge.To)
 	}
 	if len(attrs) == 0 {
 		fmt.Fprintf(&w.b, "  %s -> %s;\n", from, to)
@@ -1671,6 +1685,74 @@ func (w *dotWriter) writeEdge(edge Edge, attrs []string) {
 		}
 	}
 	fmt.Fprintf(&w.b, "  %s -> %s [%s];\n", from, to, strings.Join(attrs, ", "))
+}
+
+func (w *dotWriter) edgeCentre(id, port string) (Point, bool) {
+	if pin, ok := w.pins[port]; ok {
+		return pin.centre(), true
+	}
+	if point, ok := w.edgePoints[id]; ok {
+		return point, true
+	}
+	box, ok := w.boxes[id]
+	return box.centre(), ok
+}
+
+func (w *dotWriter) writeBorderPoint(id string, toward Point, known bool, route []Point, head bool) string {
+	box, ok := w.boxes[id]
+	if !ok || box.low == box.high {
+		return ""
+	}
+	anchor := w.edgePoints[id]
+	if n := len(route); n > 1 {
+		end, next := route[0], route[1]
+		if head {
+			end, next = route[n-1], route[n-2]
+		}
+		if box.holds(end) && (end.X == box.low.X || end.X == box.high.X || end.Y == box.low.Y || end.Y == box.high.Y) {
+			return w.borderPoint(box, end)
+		}
+		if next != anchor {
+			toward, known = next, true
+		}
+	}
+	if !known || toward == anchor {
+		return ""
+	}
+	dx, dy := toward.X-anchor.X, toward.Y-anchor.Y
+	x, y := box.high.X, box.high.Y
+	if dx < 0 {
+		x = box.low.X
+	}
+	if dy < 0 {
+		y = box.low.Y
+	}
+	if dy == 0 || dx != 0 && (x-anchor.X)/dx <= (y-anchor.Y)/dy {
+		return w.borderPoint(box, Point{X: x, Y: anchor.Y + dy*((x-anchor.X)/dx)})
+	}
+	return w.borderPoint(box, Point{X: anchor.X + dx*((y-anchor.Y)/dy), Y: y})
+}
+
+func (w *dotWriter) borderPoint(box nodeBox, point Point) string {
+	if id, ok := w.held[point]; ok {
+		return dotQuote(id)
+	}
+	if w.lines == LinesOrtho {
+		var ok bool
+		point, ok = w.clearBorderPoint(box, point)
+		if !ok {
+			return ""
+		}
+	}
+	id := "edge-border:" + strconv.Itoa(w.borderPoints)
+	w.borderPoints++
+	w.writeInvisiblePoint(id, point, "  ")
+	return dotQuote(id)
+}
+
+func (w *dotWriter) writeInvisiblePoint(id string, point Point, indent string) {
+	w.held[point] = id
+	fmt.Fprintf(&w.b, "%s%s [%s, %s];\n", indent, dotQuote(id), strings.Join(dotInvisibleAttributes, ", "), w.dotPin(point))
 }
 
 // dotAnnotationAttributes draws an annotation node (§8.2.3.4) as the note
@@ -2458,13 +2540,14 @@ func (w *dotWriter) dotPin(centre Point) string {
 	return fmt.Sprintf("pos=%s, pin=true", dotQuote(w.dotPoint(centre)+"!"))
 }
 
-// dotAnchorAttributes is a cluster's anchor node: invisible and sizeless, the
-// node an edge to or from the cluster names. A placed cluster pins it at the
-// centre of its box, or at its corner while the box has no extent (anchorPoint).
+// dotAnchorAttributes pins a placed cluster's invisible anchor at its centre
+// or at its corner when it has no extent (anchorPoint).
 func (w *dotWriter) dotAnchorAttributes(node *Node) []string {
 	attrs := slices.Clone(dotInvisibleAttributes)
 	if box, ok := w.boxes[node.ID]; ok {
-		attrs = append(attrs, w.dotPin(w.anchorPoint(node, box)))
+		point := w.anchorPoint(node, box)
+		w.edgePoints[node.ID] = point
+		attrs = append(attrs, w.dotPin(point))
 	}
 	return attrs
 }
@@ -3062,6 +3145,7 @@ func (w *dotWriter) writeNotes(indices []int, depth int, top bool) {
 	indent := strings.Repeat("  ", depth)
 	for _, i := range indices {
 		note := w.notes[i]
+		id := dotNoteID(i)
 		attrs := []string{shapeNote}
 		if w.skin.cameo {
 			attrs = append(attrs, dotFillAttr(cameoNoteFill), dotColorAttr(cameoLineColor))
@@ -3075,12 +3159,14 @@ func (w *dotWriter) writeNotes(indices []int, depth int, top bool) {
 			attrs = append(attrs, dotLabelTop)
 		}
 		if box != nil {
-			attrs = append(attrs, w.dotPin(box.centre()), dotWidthAttr(box.high.X-box.low.X), dotHeightAttr(box.high.Y-box.low.Y))
+			centre := box.centre()
+			w.edgePoints[id] = centre
+			attrs = append(attrs, w.dotPin(centre), dotWidthAttr(box.high.X-box.low.X), dotHeightAttr(box.high.Y-box.low.Y))
 			if box.stated {
 				attrs = append(attrs, dotFixedSize)
 			}
 		}
-		fmt.Fprintf(&w.b, "%s%s [%s];\n", indent, dotQuote(dotNoteID(i)), strings.Join(attrs, ", "))
+		fmt.Fprintf(&w.b, "%s%s [%s];\n", indent, dotQuote(id), strings.Join(attrs, ", "))
 	}
 }
 
@@ -3123,17 +3209,17 @@ func (w *dotWriter) dotNoteLabel(note Note, box *nodeBox) []string {
 func (w *dotWriter) writeAnchors(notes []Note, edges []Edge) {
 	attrs := []string{dotStyleDashed, dotArrowheadNone}
 	for i, note := range notes {
+		id := dotNoteID(w.noteShown[i])
 		switch {
 		case note.Anchor != "":
 			if w.draws(note.Anchor) {
-				w.writeEdge(Edge{From: dotNoteID(w.noteShown[i]), To: note.Anchor}, attrs)
+				w.writeEdge(Edge{From: id, To: note.Anchor}, attrs)
 			}
 		case note.EdgeFrom != "":
 			if !w.draws(note.EdgeFrom) || !w.draws(note.EdgeTo) {
 				continue
 			}
 			route := edgeRoute(edges, note.EdgeFrom, note.EdgeTo)
-			id := dotNoteID(w.noteShown[i])
 			if len(route) < 2 || !w.placement.positioned() {
 				w.writeEdge(Edge{From: id, To: note.EdgeFrom}, attrs)
 				continue

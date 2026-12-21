@@ -1,9 +1,11 @@
 package lower
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -514,6 +516,64 @@ func TestTransitionFootprintsCoverForkSiblingRegionExits(t *testing.T) {
 	}
 }
 
+// A sealed machine numbers its behaviors and the effects of its transitions densely from
+// 1, alike in two lowerings, and keeps under each ID the footprint of that behavior.
+func TestBehaviorsAreNumberedAndFootprintedByID(t *testing.T) {
+	const src = `
+		package test {
+			state Machine {
+				attribute n : Integer = 0;
+				attribute m : Integer = 0;
+				entry; then s;
+				state s {
+					entry action { assign n := 1; }
+					do action { assign m := n; }
+					exit action { assign n := 0; }
+				}
+				state u;
+				transition first s do action { assign m := 2; } then u;
+			}
+		}
+	`
+	lowered := func() (*StateGraph, []string) {
+		graph, err := ToStateGraph(stateUsageIn(t, src), nil)
+		if err != nil {
+			t.Fatalf("ToStateGraph: %v", err)
+		}
+		var prints []string
+		next := program.BehaviorID(1)
+		graph.eachBehavior(func(behavior *StateBehavior) {
+			if behavior.ID != next {
+				t.Fatalf("behavior %d in order has ID %d", next, behavior.ID)
+			}
+			next++
+			want, got := behaviorFootprint(graph, *behavior).String(), graph.BehaviorFootprint(*behavior).String()
+			if got != want || graph.BehaviorFootprints()[behavior.ID].String() != want {
+				t.Fatalf("behavior %d has the footprint\n%s\nwant its own\n%s", behavior.ID, got, want)
+			}
+			prints = append(prints, want)
+		})
+		if len(graph.BehaviorFootprints()) != int(next) {
+			t.Fatalf("%d footprints for %d behaviors", len(graph.BehaviorFootprints())-1, next-1)
+		}
+		return graph, prints
+	}
+	graph, first := lowered()
+	_, second := lowered()
+	if len(first) != 4 || !slices.Equal(first, second) {
+		t.Fatalf("two lowerings number %d and %d behaviors, want 4 alike:\n%v\n%v", len(first), len(second), first, second)
+	}
+	effect := transitionOut(t, graph, "s", 0).Effect
+	if len(effect) != 1 || effect[0].ID != 4 || !hasPlace(graph.BehaviorFootprint(effect[0]).Writes, "m") {
+		t.Fatalf("the transition's effect is %+v, want behavior 4 writing m", effect)
+	}
+	unnumbered := effect[0]
+	unnumbered.ID = 0
+	if got := graph.BehaviorFootprint(unnumbered).String(); got != first[3] {
+		t.Fatalf("an unnumbered behavior has the footprint\n%s\nwant its own\n%s", got, first[3])
+	}
+}
+
 // Every entry, do and exit behavior has a footprint: what its statements touch
 // and the activity of the state it belongs to.
 func TestBehaviorFootprintsCoverEveryBehavior(t *testing.T) {
@@ -536,13 +596,13 @@ func TestBehaviorFootprintsCoverEveryBehavior(t *testing.T) {
 	}
 	s := stateNamed(graph, "s")
 	behaviors := graph.behaviorsAt(s)
-	do := graph.BehaviorFootprints()[behaviors.Do[0].Node]
+	do := graph.BehaviorFootprint(behaviors.Do[0])
 	if !hasPlace(do.Writes, "m") || !hasPlace(do.Reads, "n") || !hasPlace(do.Reads, "s") {
 		t.Fatalf("do footprint reads %v writes %v, want n and s's activity read, m written",
 			placeNames(do.Reads), placeNames(do.Writes))
 	}
 	for _, behavior := range append(behaviors.Entry, behaviors.Exit...) {
-		if _, has := graph.BehaviorFootprints()[behavior.Node]; !has {
+		if id := int(behavior.ID); id == 0 || id >= len(graph.BehaviorFootprints()) {
 			t.Fatalf("behavior %v has no footprint", behavior.Node)
 		}
 	}
@@ -584,7 +644,7 @@ func TestTransitionFootprintsCoverNamedTerminateNode(t *testing.T) {
 		t.Fatal("ending another occurrence reaches beyond the machine: the footprint must be dynamic")
 	}
 	halting, _ := graph.terminateBehavior(terminateNamed(t, graph, "halt"))
-	if _, has := graph.BehaviorFootprints()[halting.Node]; !has {
+	if id := int(halting.ID); id == 0 || id >= len(graph.BehaviorFootprints()) {
 		t.Fatal("the named terminate node's behavior has no footprint")
 	}
 }
@@ -667,5 +727,42 @@ func TestTransitionFootprintsFollowInheritedBindings(t *testing.T) {
 	fp := graph.TransitionFootprints()[transitionOut(t, graph, "idle", 0)]
 	if !hasPlace(fp.Reads, "y") || !hasPlace(fp.Reads, "x") {
 		t.Fatalf("guard reads %v, want y and the x its inherited value is computed from", placeNames(fp.Reads))
+	}
+}
+
+// The steps of a transition's body name the body by the ID of its first step, a body of
+// another transition by its own, and a behavior that is no step of a body names none.
+func TestBodyStepsNameTheirBodyByItsFirstStep(t *testing.T) {
+	graph, err := ToStateGraph(stateUsageIn(t, `
+		package test {
+			state Machine {
+				attribute n : Integer = 0;
+				entry; then s;
+				state s { entry action { assign n := 1; } }
+				state u;
+				state v;
+				transition first s do action { assign n := 2; } then u {
+					assign n := 3;
+					assign n := 4;
+				}
+				transition first u then v {
+					assign n := 5;
+				}
+			}
+		}
+	`), nil)
+	if err != nil {
+		t.Fatalf("ToStateGraph: %v", err)
+	}
+	var got []program.BehaviorID
+	graph.eachBehavior(func(behavior *StateBehavior) {
+		if (behavior.block != nil) != (behavior.StepOf != 0) {
+			t.Errorf("behavior %d names body %d, a step of a body: %t", behavior.ID, behavior.StepOf, behavior.block != nil)
+		}
+		got = append(got, behavior.StepOf)
+	})
+	// The entry of s, the `do` effect, the two steps of the first body, the step of the second.
+	if want := []program.BehaviorID{0, 0, 3, 3, 5}; !slices.Equal(got, want) {
+		t.Errorf("the behaviors name the bodies %v, want %v", got, want)
 	}
 }

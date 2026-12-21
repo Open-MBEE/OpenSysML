@@ -8,7 +8,7 @@ in the **OMG pilot implementation** the differential is measured against, and in
 
 Each row quotes the vendored declaration verbatim so a reviewer can judge it
 without opening the library, and names what OpenSysML implements instead. Every
-divergence is also a row in [spec-compliance.md](spec-compliance.md).
+divergence is also a row in [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/).
 
 | Library file | Declaration | What the vendored body says | What we implement | Why |
 |---|---|---|---|---|
@@ -102,7 +102,7 @@ Evidence: `semantics/uniqueness_test.go:TestIsUniqueLibraryCollections` pins all
 collections; the conformance fixtures under `internal/exec/runtime/testdata/conformance/`
 for ISQ vectors, coordinate frames and geometry run unchanged, and
 `library_ordered_set_elements_repeated` / `library_ordered_map_elements_repeated` refuse the repeat.
-The row is in [spec-compliance.md](spec-compliance.md) under *Uniqueness through redefinition
+The row is in [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/) under *Uniqueness through redefinition
 and subsetting*. Recorded for review against a future KerML release: either the four
 redefinitions should say `unique` in notation the grammar does not yet have, or `§7.3.4.4`
 should say which of the two readings a redefinition takes.
@@ -547,7 +547,7 @@ binding end cannot be resolved: box.tfe is bound by `binding [1] bind [0..1] tf.
 The runtime reads each partial binding on its own and does not solve the conjunction of several, so a group two partial bindings *would*
 pin down — two collections sharing exactly one value, bound `[0..1]` to a `[1]`
 feature — is reported the same way; that is a limitation recorded in
-[spec-compliance.md](spec-compliance.md), not a reading of this library, whose groups
+[spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/), not a reading of this library, whose groups
 no conjunction pins down.
 
 ---
@@ -1866,7 +1866,7 @@ or is a subtype meant to redefine every end of its general?
 
 **Not filed.** Drafted here for a maintainer to authorise; nothing has been
 posted upstream. OpenSysML's own semantics for the six functions are recorded in
-[spec-compliance.md](spec-compliance.md) (the *Occurrences have a lifetime* rows).
+[spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/) (the *Occurrences have a lifetime* rows).
 
 The probe model and the pinned evaluator's verbatim answers
 (`jupyter-sysml-kernel-0.61.0-all.jar`, tag `2026-07`, through
@@ -2035,7 +2035,7 @@ implicit-specialization machinery that conjugation switches off?
 posted upstream. OpenSysML reports the two `Duplicate of … member name` warnings
 on every repeated anonymous performed or exhibited use (`internal/semantic/resolve/distinguishability.go`),
 as the pilot does when the uses have bodies; the Name Resolution map in
-[spec-compliance.md](spec-compliance.md) records the bodiless case as a pilot
+[spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/) records the bodiless case as a pilot
 artefact.
 
 ````markdown
@@ -2482,7 +2482,7 @@ return tp : PowerValue = whlpwr - Cd * v - Cf * tm * v;
 `SpeedValue` (L·T^-1) and `tm` a `MassValue`, so the three subtraction operands
 have dimensions L^2·M·T^-3, L·T^-1 and M·L·T^-1 — which **SysML v2 §9.8.9.1**
 requires to agree. The static dimensional check judges no product, by the
-[documented design](spec-compliance.md), so no warning is raised here and the
+[documented design](https://runtime.opensysml.org/project/spec-compliance/), so no warning is raised here and the
 overlay declares no entry for it either: an overlay entry covers one line per
 file, and line 13 is the line an oracle reports. It is recorded here because a
 report about this file should name both.

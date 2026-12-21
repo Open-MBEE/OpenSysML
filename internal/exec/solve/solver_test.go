@@ -62,6 +62,10 @@ func playScenario(scenario string, in *os.File, out, errOut *os.File) int {
 		case strings.HasPrefix(cmd, "(check-sat"):
 			checks++
 			switch scenario {
+			case "delayed-sat":
+				time.Sleep(satDelay)
+				fmt.Fprintln(out, "sat")
+				continue
 			case "sat-then-hang":
 				// One answer, then silence: an enumeration meets the deadline
 				// having already reported a configuration.

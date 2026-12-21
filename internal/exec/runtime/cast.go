@@ -3,6 +3,7 @@ package runtime
 import (
 	"fmt"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -26,7 +27,7 @@ func (ec *EvalContext) evalCast(x lowered) (Value, error) {
 	target, ok := ec.resolveClassificationType(n.TypeRef, ec.resolvedHere(x))
 	if !ok {
 		return Value{}, fmt.Errorf("%w: %s", errUnresolvedType,
-			qualifiedNameToString(n.TypeRef))
+			lower.NameText(n.TypeRef))
 	}
 	// A written sequence is cast entry by entry, each judged by its own types.
 	if x.arg(0).expr().Kind == program.ExprSequence {

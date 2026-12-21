@@ -384,6 +384,7 @@ func (g *StateGraph) seal() {
 	g.features = d.Features
 	g.vertexRefs = g.vertexRefsOf(d.vertexOf)
 	g.draft = nil
+	g.numberBehaviors()
 }
 
 // state is what the machine records of the state behind id, an empty record for an

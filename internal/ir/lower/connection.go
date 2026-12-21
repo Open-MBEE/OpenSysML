@@ -43,12 +43,12 @@ type Connection struct {
 	Scope         *symbols.Scope  // scope the end paths resolve in, nil when unknown
 }
 
-// ConnectionEnd is a lowered end's routing Path, its Index selecting one
-// element, and the Target node the end attaches to, keeping the written name.
+// ConnectionEnd is a lowered end's routing Path, with the node it attaches to and the
+// selector of one element as written, which lowering keeps for itself.
 type ConnectionEnd struct {
 	Path   string
 	target ast.Node
-	Index  ast.Node
+	index  ast.Node
 }
 
 // TargetAt is where the end's attached feature was written, the zero extent
@@ -60,7 +60,7 @@ func (e ConnectionEnd) TargetAt() Extent {
 // IndexAt is where the selector was written, the zero extent for a whole
 // feature; a body index has no spelling from the expression printer.
 func (e ConnectionEnd) IndexAt() Extent {
-	return extentOf(e.Index)
+	return extentOf(e.index)
 }
 
 // ToObjectConnections lowers the connectors declared in the body of a type an
@@ -170,7 +170,7 @@ func lowerEnd(end *ast.ConnectorEnd) ConnectionEnd {
 		return ConnectionEnd{}
 	}
 	target := end.AttachedTarget()
-	return ConnectionEnd{Path: FeaturePath(target), target: target, Index: end.AttachedIndex()}
+	return ConnectionEnd{Path: FeaturePath(target), target: target, index: end.AttachedIndex()}
 }
 
 // SendTarget renders a send's target and reports whether it is a feature chain
