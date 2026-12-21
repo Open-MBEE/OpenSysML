@@ -129,30 +129,21 @@ nothing from 21, so 21 would exclude hosts for no gain.
 
 ## Dependency footprint
 
-The compile-scope dependency is protobuf-java. Nothing else, by default:
+| Direct dependency | What it is for |
+| --- | --- |
+| `protobuf-java` | Required for the generated messages |
+| `sigstore-java` | Required by the artifact for release verification; brings in `grpc-stub` and `grpc-netty-shaded` at runtime |
+| `protobuf-java-util` | Declared optional by the client; used for `Encoding.JSON` |
+| `gson` | Declared optional by the client; used for JSON and publishing to or reading from a SysML v2 API server |
 
-| jar                          |  size | when                                    |
-| ---------------------------- | ----: | --------------------------------------- |
-| `protobuf-java` 4.33.1       | 1.8 M | always: the generated messages need it  |
-| `protobuf-java-util` 4.33.1  |  76 K | only `Encoding.JSON`, declared optional  |
-| `gson` 2.11.0                | 291 K | only `Encoding.JSON` and `org.openmbee.opensysml.repository` (publication to and pull from a SysML v2 API server), declared optional |
+The verifier's transitive dependencies can supply both optional libraries even
+when the host does not declare them directly.
 
-There is no gRPC, no Netty and no `tcnative`. The transport is
-`java.net.http.HttpClient` from the JDK, speaking the Connect protocol: unary
-`POST /sysml.SysMLService/<Method>` with an `application/proto` body and
-`Connect-Protocol-Version: 1`. That decision is about the host application, not
-about elegance:
-
-- `grpc-java` brings `grpc-netty(-shaded)`, `guava`, `perfmark` and optionally
-  `netty-tcnative-boringssl-static`. Inside an OSGi/Eclipse runtime or a Spring
-  application that already has its own Netty, that is the classic shading and
-  classloader conflict, and a client is a bad reason to inflict it.
-- `connect-kotlin` would add the Kotlin stdlib and OkHttp for a Java consumer.
-- The service serves gRPC, gRPC-Web and Connect on one port, so choosing Connect
-  costs no functionality: the same port, the same protobuf bodies.
-
-Only the client's own transport is affected. A host that already uses `grpc-java`
-for something else keeps it; nothing here conflicts with it.
+Calls to the SysML service use the JDK's `java.net.http.HttpClient` and the
+Connect protocol: unary `POST /sysml.SysMLService/<Method>` with an
+`application/proto` body by default and `Connect-Protocol-Version: 1`.
+The transitively installed gRPC and Netty libraries are for release verification,
+not for the SysML service transport.
 
 ## Protobuf bodies by default
 
@@ -383,8 +374,8 @@ from `api/proto/sysml.proto` into `target/generated-sources/protobuf`, with the
 for the build's platform from Maven Central). The schema declares no Java file options, so the build appends
 `java_package` and `java_multiple_files` to a copy of it under `target/`, the
 same two options `api/proto/buf.gen.yaml` sets for the committed Go stubs.
-Only the message classes are generated: the Connect protocol needs no service
-stubs, so grpc-java never enters the build.
+Only the message classes are generated; the client's Connect transport does not
+use generated gRPC service stubs.
 
 ## Conformance
 

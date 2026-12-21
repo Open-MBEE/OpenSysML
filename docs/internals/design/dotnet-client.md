@@ -7,8 +7,8 @@ otherwise have to reconstruct from the code; the [README](../../../client/dotnet
 [DEVELOPING](../../../client/dotnet/DEVELOPING.md) state every rule in full.
 
 **Status.** Experimental: both assemblies are `[Experimental("OSML0001")]`, which a consuming
-project suppresses to use them, and a release may change their API. The client is consumed from a
-checkout by `ProjectReference` and published to no registry.
+project suppresses to use them, and a release may change their API. Install the client from NuGet
+or reference a checkout with `ProjectReference`.
 
 ## Shape
 

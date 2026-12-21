@@ -1,6 +1,7 @@
 package hygiene
 
 import (
+	"encoding/xml"
 	"io/fs"
 	"os"
 	"regexp"
@@ -30,6 +31,40 @@ func TestREADMEClientScopeAndDistribution(t *testing.T) {
 			t.Errorf("%s: stale client status %q", path, stale)
 		}
 	}
+}
+
+func TestJavaClientDocsDistinguishTransportFromRuntimeDeps(t *testing.T) {
+	const pomPath = "client/java/opensysml-client/pom.xml"
+	var pom struct {
+		Dependencies []struct {
+			GroupID    string `xml:"groupId"`
+			ArtifactID string `xml:"artifactId"`
+			Optional   bool   `xml:"optional"`
+		} `xml:"dependencies>dependency"`
+	}
+	if err := xml.Unmarshal([]byte(readRepoFile(t, pomPath)), &pom); err != nil {
+		t.Fatal(err)
+	}
+	requiredVerifier := false
+	for _, dep := range pom.Dependencies {
+		if dep.GroupID == "dev.sigstore" && dep.ArtifactID == "sigstore-java" && !dep.Optional {
+			requiredVerifier = true
+		}
+	}
+	if !requiredVerifier {
+		t.Fatalf("%s: required sigstore-java dependency changed; review Java footprint docs", pomPath)
+	}
+	for _, path := range []string{"README.md", "docs/reference/clients.md", "docs/reference/java-api.md", "client/java/README.md"} {
+		doc := readRepoFile(t, path)
+		requireFragments(t, path, doc, "`java.net.http.HttpClient`", "`sigstore-java`")
+		for _, stale := range []string{"no gRPC", "no Netty", "never enters the build", "only compile-scope dependency"} {
+			if strings.Contains(doc, stale) {
+				t.Errorf("%s: stale Java footprint claim %q", path, stale)
+			}
+		}
+	}
+	requireFragments(t, "README.md", readRepoFile(t, "README.md"),
+		"Connect via the JDK HTTP client; `sigstore-java` brings in gRPC libraries and shaded Netty at runtime")
 }
 
 func TestDocumentedClientRPCGaps(t *testing.T) {

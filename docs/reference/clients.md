@@ -35,8 +35,8 @@ The protocols and what the service serves on a single port are described in
   point needs only `fetch` against a service that allows the page's origin. Node and browser
   callers can also use the combined `sysml-wasm` module without a service.
 - **In a JVM host application the caller does not control (an Eclipse-based tool, a Cameo plugin,
-  a web application): Java.** Its transport is `java.net.http.HttpClient`, so no gRPC, Netty or
-  `tcnative` dependency reaches the host application.
+  a web application): Java.** Connect calls use the JDK's `java.net.http.HttpClient`.
+  Release verification uses `sigstore-java`, which brings in gRPC libraries and shaded Netty at runtime.
 - **In a Rust program: `opensysml`.** Blocking, with no asynchronous runtime in its default
   dependency tree, and safe to call from inside one.
 - **In a .NET 10 application: `OpenMBEE.OpenSysML`.** Asynchronous and typed, with
@@ -44,9 +44,9 @@ The protocols and what the service serves on a single port are described in
   when a proxy does not carry HTTP/2. It is experimental, with an API a release may change, is
   installed from NuGet, and makes no Native AOT, trimming
   or browser claim.
-- **In a Julia session or script: `OpenSysML`.** A thin JSON-over-HTTP client — `HTTP.jl` and
-  `JSON.jl` are its only dependencies — that parses, evaluates, instantiates, executes and
-  queries, with `call` as the escape hatch for anything not wrapped.
+- **In a Julia session or script: `OpenSysML`.** A thin JSON-over-HTTP client that uses
+  `HTTP.jl` and `JSON.jl` alongside the `Base64` and `SHA` standard libraries. It parses,
+  evaluates, instantiates, executes and queries, with `call` for anything not wrapped.
 - **In MATLAB or GNU Octave: `+opensysml`.** The same thin client for the environments a
   modeler already runs; Octave 7+ is the tested path.
 - **In an Apache Airflow DAG: the [Airflow provider](airflow-provider.md).** Not a client of its
