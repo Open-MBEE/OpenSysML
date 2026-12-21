@@ -598,6 +598,8 @@ class ConnectClient:
         chunks = []
         size = 0
         try:
+            # The timeout bounds each receive, not the headers as a whole.
+            deadline.remaining()
             # read1 returns after one receive, so the deadline is checked
             # between them; every body, a chunked one beside a 204 included,
             # is counted against the bound, and a fixed-length one is over at

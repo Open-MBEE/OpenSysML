@@ -357,6 +357,22 @@ class TestConnectProtocol:
                 client.GetServerInfo(sysml_pb2.ServerInfoRequest())
         assert caught.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
 
+    def test_headers_finishing_after_the_deadline_time_out_a_bodyless_answer(self, fake, monkeypatch):
+        import http.client
+        fake.answer(body=b"")
+        getresponse = http.client.HTTPConnection.getresponse
+
+        def slow(connection):
+            response = getresponse(connection)
+            time.sleep(0.3)
+            return response
+
+        monkeypatch.setattr(http.client.HTTPConnection, "getresponse", slow)
+        with ConnectClient(fake.address) as client:
+            with pytest.raises(ConnectCallError) as caught:
+                client.GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.2)
+        assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+
     def test_a_whole_answer_is_not_timed_after_its_last_byte(self, fake, monkeypatch):
         import http.client
         import opensysml.transport as transport
