@@ -60,16 +60,19 @@ func TestCombinedWasmOptions(t *testing.T) {
 	type request struct {
 		Name   string
 		Method string
-		Fields json.RawMessage
+		Fields string
 	}
 	var requests []request
 	add := func(name, method, fields string) {
-		requests = append(requests, request{name, method, json.RawMessage("{" + fields + "}")})
+		requests = append(requests, request{name, method, fields})
 	}
 	for _, tc := range []struct{ name, fields string }{
 		{"seed_zero", `"seed":"0"`},
 		{"seed_uint64", `"seed":"18446744073709551615"`},
 		{"seed_number", `"seed":7`},
+		{"seed_decimal", `"seed":7.0`},
+		{"seed_exponent", `"seed":1e3`},
+		{"seed_uint64_exponent", `"seed":184467440737095516150e-1`},
 		{"draws_min", `"draws":"min"`},
 		{"draws_max", `"draws":"max"`},
 		{"invalid_draws", `"draws":"unknown"`},
@@ -103,8 +106,8 @@ func TestCombinedWasmOptions(t *testing.T) {
 	for _, req := range requests {
 		t.Run(req.Name, func(t *testing.T) {
 			params := fmt.Sprintf(`{"modelHash":%q`, parsed.ModelHash)
-			if len(req.Fields) > 2 {
-				params += "," + string(req.Fields[1:len(req.Fields)-1])
+			if req.Fields != "" {
+				params += "," + req.Fields
 			}
 			params += "}"
 			var want proto.Message

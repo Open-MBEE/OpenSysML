@@ -27,7 +27,8 @@ console.log('afterMalformed', call('GetDiagnostics', { modelHash: hash }));
 if (optionsBatch) {
   const { result } = JSON.parse(call('ParseFile', { content: optionsModel }));
   for (const { Name, Method, Fields } of JSON.parse(optionsBatch)) {
-    console.log(Name, call(Method, { modelHash: result.modelHash, ...Fields }));
+    const params = `{"modelHash":${JSON.stringify(result.modelHash)}${Fields ? `,${Fields}` : ''}}`;
+    console.log(Name, globalThis.sysmlWasm.call(Method, params));
   }
 }
 process.exit(0);
