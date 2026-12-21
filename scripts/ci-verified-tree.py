@@ -35,8 +35,8 @@ Which tiers each caller accepts, and why:
     itself be the full scan or have skipped on one.
   - A tag (--tag) accepts only the full tier, or a green CircleCI build-test of
     main on the same commit. Both use the whole corpus. GitHub runs the
-    structure differential race-free; CircleCI's race job runs it with -race
-    if that job does not reuse a GitHub verdict.
+    structure differential race-free. It runs with -race when CircleCI runs
+    go-race-test rather than reusing a verified result.
   - The nightly full scan (--full-tier) accepts only the full tier, from GitHub
     alone: it exists to give develop's head that run, and skips when the head
     already has one (a ci:full run, an earlier dispatch).
