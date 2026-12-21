@@ -38,6 +38,21 @@ end
         @test_skip false
     else
         @eval using Wasmtime_jll
+        @testset "Runtime libuv worker quota" begin
+            project = dirname(Base.active_project())
+            script = """
+                using OpenSysML, Wasmtime_jll, Test
+                ext = Base.get_extension(OpenSysML, :OpenSysMLWasmtimeExt)
+                ext._slot(1)
+                try
+                    @test_throws r"no worker available for sysml-wasm" ext._slot(1)
+                finally
+                    ext._slot(-1)
+                end
+                """
+            cmd = addenv(`$(Base.julia_cmd()) --project=$project -e $script`, "UV_THREADPOOL_SIZE" => "2")
+            @test success(cmd)
+        end
         @testset "Oversized WASI module" begin
             mktemp() do path, io
                 truncate(io, (128 << 20) + 1)

@@ -8,6 +8,12 @@ const COMMAND = "sysml-wasm"
 const MODULE_LIMIT = 128 << 20
 const SLOT_LOCK = ReentrantLock()
 const RUNNING = Ref(0)
+const WORKER_LIMIT = Ref(0)
+
+function __init__()
+    configured = tryparse(Int, get(ENV, "UV_THREADPOOL_SIZE", "4"))
+    WORKER_LIMIT[] = min(Base.max_ccall_threads, max(1, something(configured, 1)))
+end
 
 # These layouts match the Wasmtime 46 C API in extern.h and wasm.h.
 struct WasmFunc
@@ -23,7 +29,7 @@ end
 function _slot(delta)
     lock(SLOT_LOCK) do
         # Leave at least one libuv worker available for Julia's other work.
-        if delta > 0 && RUNNING[] >= Base.max_ccall_threads - 1
+        if delta > 0 && RUNNING[] >= WORKER_LIMIT[] - 1
             throw(TransportError("no worker available for sysml-wasm; close an engine or increase UV_THREADPOOL_SIZE before starting Julia"))
         end
         RUNNING[] += delta
