@@ -1657,6 +1657,23 @@ class ApiIntegrationTest {
   }
 
   @Test
+  void renderViewWritesAGraphFormWithTheRequestedDirection() {
+    Model model = connection.load(fixture("views.sysml"));
+    RenderViewOptions options =
+        new RenderViewOptions(
+            RenderViewPorts.MINIMAL, List.of(), 0, "", RenderViewRoles.SEPARATE,
+            "dot", "", "", "", "LR", "", "");
+    RenderedView rendered = model.renderView("#tree:RenderViewDemo::Assembly", options);
+    assertFalse(rendered.nodes().isEmpty());
+    assertTrue(rendered.text().contains("rankdir=LR"), rendered.text());
+    ServiceException invalid =
+        assertThrows(
+            ServiceException.class,
+            () -> model.renderView("#tree:RenderViewDemo::Assembly", new RenderViewOptions("nope")));
+    assertEquals(StatusCode.INVALID_ARGUMENT, invalid.status());
+  }
+
+  @Test
   void renderViewFoldsMembersIntoCompartmentRowsOnRequest() {
     Model model = connection.load(fixture("views.sysml"));
     RenderedView boxes = model.renderView("#tree:RenderViewDemo::Assembly");
@@ -2721,6 +2738,47 @@ class ApiIntegrationTest {
     ServiceException missing =
         assertThrows(ServiceException.class, () -> model.instancePaths(Long.MAX_VALUE));
     assertEquals(StatusCode.NOT_FOUND, missing.status());
+  }
+
+  @Test
+  void evaluatesAgainstASubjectInASeparateScope() {
+    Model model =
+        connection.parse(
+            VEHICLE + "package Scope { private import Demo::*; attribute increment = 10.0; }");
+    assertEquals(
+        new Value.RealValue(1210.0), model.evalWithSubject("mass + increment", "Scope", "Demo::sedan"));
+  }
+
+  @Test
+  void fetchesAHeldObjectAndItsGraphWithoutCreatingARoot() {
+    assertTrue(connection.capabilities().has(Capabilities.INSTANCE_FETCH));
+    Model model = connection.parse(VEHICLE);
+    Instantiation built = model.instantiate("Demo::sedan");
+    Instance engine =
+        built.resolve(
+                (Value.InstanceReference)
+                    built.root().featureValues().get("engine").value().orElseThrow())
+            .orElseThrow();
+    InstancePaths paths = model.instancePaths(engine);
+
+    Instantiation fetched = model.getInstance("Demo::sedan.engine");
+    assertEquals(engine.id(), fetched.root().id());
+    assertEquals(engine.featureValues(), fetched.root().featureValues());
+    assertEquals(Optional.empty(), fetched.root().reachedBy());
+    assertEquals(Optional.of(fetched.root()), fetched.instance(engine.id()));
+    assertEquals(fetched, model.getInstance(engine.id()));
+    assertEquals(fetched, model.getInstance(engine));
+    assertEquals(paths, model.instancePaths(engine));
+
+    Instantiation fetchedRoot = model.getInstance(built.root().id());
+    assertEquals(built.root(), fetchedRoot.root());
+    assertEquals(Optional.of(engine), fetchedRoot.instance(engine.id()));
+    ServiceException missing =
+        assertThrows(ServiceException.class, () -> model.getInstance(Long.MAX_VALUE));
+    assertEquals(StatusCode.NOT_FOUND, missing.status());
+    ServiceException invalid =
+        assertThrows(ServiceException.class, () -> model.getInstance("Demo::sedan.noSuchFeature"));
+    assertEquals(StatusCode.INVALID_ARGUMENT, invalid.status());
   }
 
   private static final String UNIT_SYSTEM_MODEL =

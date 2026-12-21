@@ -39,6 +39,8 @@ try (Connection connection = Connection.open()) {      // starts a private sysml
   engine.reachedBy();                                  // owner, feature, index and path from the root
   built.owner(engine);                                 // the holding object
   InstancePaths paths = model.instancePaths(engine);   // every root-relative path to it
+  Instantiation fetched = model.getInstance(engine);   // read its graph without creating a root
+  RenderedView view = model.renderView("#tree:Demo::Vehicle", new RenderViewOptions("dot"));
 
   ActionRun run = model.executeAction("Test::addFive");           // outputs, final time, diagnostics, performer
   Verification v = model.verifyConstraint("Demo::Vehicle::massLight");
@@ -78,7 +80,7 @@ documents (`DocumentValue`, `DocumentRow`, `DocumentQueryResult`,
 `RenderedDocument` in a `DocumentForm`, Markdown or HTML) and `EngineInfo`. `SourceDocument` names a document a
 `parseSources` call reads; `Edit` is sealed over `SetValue`, `Rename`,
 `AddMember`, `AddConnection`, `AddSequence`, `Delete`, `Move` and the other authoring kinds.
-Every service RPC except `GetInstance` has a public wrapper.
+Every service RPC has a public wrapper.
 No generated protobuf message or builder appears in the public API. A `Diagnostic`
 is `(severity, message, code, span)`; `code()` is the identifier to branch on
 (`"syntax"`, a validation code such as `"unresolved"`, `"choice-point"`,
@@ -178,7 +180,9 @@ A connection uses a service of its own and never stops one it did not start.
   `ServletContextListener`, since unloading a classloader does not by itself stop
   a child (below).
 - Reaching a service the client did not start is explicit: `service(host, port)`,
-  `$OPENSYSML_SERVICE=host:port`, or `autoStart(false)` to require one. A service
+  `service(URI.create("https://sysml.example.com"))`, or `$OPENSYSML_SERVICE`
+  (host:port or an HTTP(S) origin). Use `autoStart(false)` to require one. HTTPS
+  uses the JVM's normal trust store and hostname verification. A service
   other machines reach requires a bearer token: `token(...)` (or
   `$OPENSYSML_GRPC_TOKEN`) puts `Authorization: Bearer` on every call; a wrong or
   missing one is a `ServiceException` with status `UNAUTHENTICATED`. Closing
@@ -363,7 +367,6 @@ model-ergonomics types** — no code generation from a model into Java classes
 reads the same answers through `Symbol` and `Value`), and **no FMI runner** (the
 Python `opensysml.fmi_runner` is the process the service's `tool:fmi` engine starts
 through `$OPENSYSML_FMI_RUNNER`, built on `fmpy`; it is a separate program, not a client call).
-There is no public wrapper or raw call for `GetInstance`.
 
 ## Generated messages
 

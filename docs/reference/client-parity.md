@@ -18,7 +18,7 @@ client methods, not in the service. The service has no streaming RPC.
 | Go | None | Not needed |
 | Python | None | Not needed |
 | Node/TypeScript (Connect) | `GetInstance` | `connection.rpc.getInstance` |
-| Java | `GetInstance` | None |
+| Java | None | None |
 | Rust | `InstancePaths`, `GetInstance` | `Connection::call` |
 | .NET | `GetInstance` | `Connection.CallAsync` |
 | Julia | `InstancePaths`, `GetInstance` | `OpenSysML.call` |
@@ -138,7 +138,7 @@ from the clients and a gap is a stated gap rather than a silent one.
 | `import_diagram_structure` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `compare_results` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `instance_paths` | bound | bound | bound | bound | not bound | not bound | not bound | bound |
-| `instance_fetch` | bound | bound | not bound | not bound | not bound | not bound | not bound | not bound |
+| `instance_fetch` | bound | bound | not bound | bound | not bound | not bound | not bound | not bound |
 | `check` | bound | bound | bound | bound | bound | bound | bound | bound |
 | `convert_documents` | bound | bound | bound | bound | bound | bound | not bound | bound |
 | `convert_compact` | bound | bound | bound | bound | bound | bound | bound | bound |
@@ -194,7 +194,7 @@ require every response field to be reachable through the API.
 | Feature | Python | Node | Java | Rust | Julia | MATLAB | .NET |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Bearer token (`OPENSYSML_GRPC_TOKEN`, explicit) | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/BearerTokenTests.cs) |
-| TLS to a remote service | — | typed | — | — | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
+| TLS to a remote service | — | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/java/opensysml-client/src/test/java/org/openmbee/opensysml/ConnectionTest.java) | — | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |
 | Transport: Connect protobuf / JSON | — | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/ConnectTransportTests.cs) |
 | In-process WebAssembly engine | — | typed (`connectWasm`) | — | — | — | — | — |
 | Deadlines / timeouts | typed | typed | typed | typed | typed | typed | [typed](https://github.com/Open-MBEE/OpenSysML/blob/main/client/dotnet/test/OpenMBEE.OpenSysML.Tests/NetworkFailureTests.cs) |

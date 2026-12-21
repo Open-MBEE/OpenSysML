@@ -20,6 +20,7 @@ import org.openmbee.opensysml.proto.ParseSourcesRequest;
 import org.openmbee.opensysml.proto.ParseSourcesResponse;
 import org.openmbee.opensysml.proto.ServerInfoRequest;
 import org.openmbee.opensysml.proto.ServerInfoResponse;
+import java.net.URI;
 import java.nio.file.Path;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -41,9 +42,8 @@ import java.util.function.UnaryOperator;
  *       this JVM on a port the kernel chose, and every connection made by the classloader that
  *       loaded this class shares that child, so they share its parse cache. The last connection to
  *       close stops it. The child cannot be orphaned: see {@link PrivateService}.
- *   <li><b>External service.</b> Opt in by naming a host and port, or by setting
- *       {@code $OPENSYSML_SERVICE} to {@code host:port}. Closing such a connection leaves the
- *       service running.
+ *   <li><b>External service.</b> Name a host and port or an HTTP(S) origin, or set
+ *       {@code $OPENSYSML_SERVICE}. Closing such a connection leaves the service running.
  * </ul>
  *
  * <p>Thread-safe: a connection may be shared by any number of threads, since a call carries all of
@@ -127,7 +127,7 @@ public final class Connection implements AutoCloseable {
     if (!options.autoStart()) {
       throw new ServiceStartException(
           "no service was named and autoStart is false; name one with "
-              + "ConnectionOptions.service(host, port) or $"
+              + "ConnectionOptions.service(host, port), ConnectionOptions.service(URI), or $"
               + ConnectionOptions.SERVICE_ENV);
     }
     PrivateService service = ServiceRegistry.acquire(options);
@@ -268,7 +268,7 @@ public final class Connection implements AutoCloseable {
   }
 
   /**
-   * The {@code host:port} this connection talks to.
+   * The {@code host:port} or HTTP(S) origin this connection talks to.
    *
    * @return the address
    */
@@ -794,15 +794,26 @@ public final class Connection implements AutoCloseable {
   }
 
   private static Optional<String> externalAddress(ConnectionOptions options) {
+    return externalAddress(options, System::getenv);
+  }
+
+  static Optional<String> externalAddress(
+      ConnectionOptions options, UnaryOperator<String> environment) {
+    if (options.serviceUri().isPresent()) {
+      return options.serviceUri().map(URI::toString);
+    }
     Optional<String> host = options.host();
     if (host.isPresent()) {
       return Optional.of(host.get() + ":" + options.port());
     }
-    String named = System.getenv(ConnectionOptions.SERVICE_ENV);
+    String named = environment.apply(ConnectionOptions.SERVICE_ENV);
     if (named == null || named.isBlank()) {
       return Optional.empty();
     }
     String address = named.trim();
+    if (address.contains("://")) {
+      return Optional.of(ConnectionOptions.validatedOrigin(URI.create(address)).toString());
+    }
     int separator = address.lastIndexOf(':');
     if (separator <= 0 || separator == address.length() - 1) {
       throw new IllegalArgumentException(

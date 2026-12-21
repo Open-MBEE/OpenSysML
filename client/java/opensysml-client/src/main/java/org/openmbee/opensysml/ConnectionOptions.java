@@ -1,10 +1,12 @@
 package org.openmbee.opensysml;
 
+import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -17,7 +19,7 @@ import java.util.Set;
  */
 public final class ConnectionOptions {
 
-  /** Names an external service as {@code host:port}, as the Python client reads it too. */
+  /** Names an external service as {@code host:port} or an HTTP(S) origin. */
   public static final String SERVICE_ENV = "OPENSYSML_SERVICE";
 
   /** Names the bearer token every call carries when none is given here. */
@@ -40,6 +42,7 @@ public final class ConnectionOptions {
 
   private final Optional<String> host;
   private final int port;
+  private final Optional<URI> serviceUri;
   private final Optional<String> token;
   private final boolean autoStart;
   private final Optional<Path> binaryPath;
@@ -56,6 +59,7 @@ public final class ConnectionOptions {
   private ConnectionOptions(Builder builder) {
     this.host = Optional.ofNullable(builder.host);
     this.port = builder.port;
+    this.serviceUri = Optional.ofNullable(builder.serviceUri);
     this.token = Optional.ofNullable(builder.token);
     this.autoStart = builder.autoStart;
     this.binaryPath = Optional.ofNullable(builder.binaryPath);
@@ -104,6 +108,15 @@ public final class ConnectionOptions {
    */
   public int port() {
     return port;
+  }
+
+  /**
+   * The external service origin named with {@link Builder#service(URI)}.
+   *
+   * @return the origin, absent when none was named
+   */
+  public Optional<URI> serviceUri() {
+    return serviceUri;
   }
 
   /**
@@ -226,6 +239,7 @@ public final class ConnectionOptions {
 
     private String host;
     private int port;
+    private URI serviceUri;
     private String token;
     private boolean autoStart = true;
     private Path binaryPath;
@@ -249,11 +263,26 @@ public final class ConnectionOptions {
      * @return this builder
      */
     public Builder service(String host, int port) {
-      this.host = Objects.requireNonNull(host, "host");
+      Objects.requireNonNull(host, "host");
       if (port <= 0 || port > 65535) {
         throw new IllegalArgumentException("port out of range: " + port);
       }
+      this.host = host;
       this.port = port;
+      this.serviceUri = null;
+      return this;
+    }
+
+    /**
+     * Connects to an external service at an HTTP or HTTPS origin.
+     *
+     * @param origin the service origin, such as {@code https://sysml.example.com}
+     * @return this builder
+     */
+    public Builder service(URI origin) {
+      this.serviceUri = validatedOrigin(origin);
+      this.host = null;
+      this.port = 0;
       return this;
     }
 
@@ -443,5 +472,21 @@ public final class ConnectionOptions {
       }
       return duration;
     }
+  }
+
+  static URI validatedOrigin(URI origin) {
+    Objects.requireNonNull(origin, "origin");
+    String scheme = origin.getScheme();
+    if ((!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme))
+        || origin.getHost() == null
+        || origin.getRawUserInfo() != null
+        || !(origin.getRawPath().isEmpty() || origin.getRawPath().equals("/"))
+        || origin.getRawQuery() != null
+        || origin.getRawFragment() != null
+        || origin.getPort() == 0
+        || origin.getPort() > 65535) {
+      throw new IllegalArgumentException("the service URI must be an HTTP(S) origin");
+    }
+    return URI.create(scheme.toLowerCase(Locale.ROOT) + "://" + origin.getRawAuthority());
   }
 }

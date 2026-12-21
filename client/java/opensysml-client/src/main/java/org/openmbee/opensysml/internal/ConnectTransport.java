@@ -48,14 +48,17 @@ public final class ConnectTransport implements AutoCloseable {
   /**
    * Opens a transport against a listening service.
    *
-   * @param address the service's {@code host:port}
+   * @param address the service's {@code host:port} or HTTP(S) origin
    * @param encoding body encoding to send and accept
    * @param requestTimeout how long one call may take
    * @param token the bearer token every call carries, if the service requires one
    */
   public ConnectTransport(
       String address, Encoding encoding, Duration requestTimeout, Optional<String> token) {
-    this.baseUrl = "http://" + Objects.requireNonNull(address, "address");
+    Objects.requireNonNull(address, "address");
+    this.baseUrl = address.startsWith("https://") || address.startsWith("http://")
+        ? address
+        : "http://" + address;
     this.encoding = Objects.requireNonNull(encoding, "encoding");
     this.requestTimeout = Objects.requireNonNull(requestTimeout, "requestTimeout");
     this.token = Objects.requireNonNull(token, "token");
