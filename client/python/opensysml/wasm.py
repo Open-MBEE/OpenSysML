@@ -144,8 +144,9 @@ class WasmChannel:
         try:
             run = (launch or _launch_wasi)(source, to_module, of_module)
         except BaseException:
-            for fd in (to_module, of_module, self._to_module, from_module):
-                _close_fd(fd)
+            # The launcher owns to_module and of_module, raising or not.
+            _close_fd(self._to_module)
+            _close_fd(from_module)
             raise
         self._from_module = io.open(from_module, "rb", buffering=1 << 16)
         self._exit: Optional[str] = None

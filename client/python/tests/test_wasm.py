@@ -239,6 +239,24 @@ class TestTheHost:
         assert "is closed" in caught.value.details()
         channel.close()
 
+    def test_a_launch_that_fails_closes_only_the_descriptors_it_was_not_handed(self):
+        reused = []
+
+        def launch(source, stdin_fd, stdout_fd):
+            os.close(stdin_fd)
+            os.close(stdout_fd)
+            reused.extend(os.open(os.devnull, os.O_RDONLY) for _ in range(2))
+            raise ConnectionError("cannot start")
+
+        try:
+            with pytest.raises(ConnectionError, match="cannot start"):
+                WasmChannel(b"module", launch=launch)
+            for fd in reused:
+                os.fstat(fd)
+        finally:
+            for fd in reused:
+                os.close(fd)
+
     def test_a_call_larger_than_the_module_reads_is_refused_before_it_is_sent(self, fake):
         channel = WasmChannel(b"module")
         try:
