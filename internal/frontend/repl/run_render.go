@@ -113,10 +113,8 @@ func (s *Session) metaRenderRun(args []string) ([]string, bool, error) {
 	return rendered.Lines, false, nil
 }
 
-// RenderRun runs %render-run with its arguments for a front end showing rich
-// output: the form that was written and its lines. A usage problem is a
-// *UsageError holding what the prompt prints; a run that could not be rendered
-// is an error.
+// RenderRun runs %render-run for a rich front end, returning *UsageError on
+// bad usage or an error when the run cannot be rendered.
 func (s *Session) RenderRun(args []string) (Rendered, error) {
 	defer s.enter()()
 	parsed, usage := s.parseRenderRunArgs(args)

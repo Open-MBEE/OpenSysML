@@ -110,9 +110,8 @@ func (e *REPLEngine) meta(line string, out Output) error {
 		out.Display(vizBundle(rendered), nil)
 		return nil
 	case "%render-document":
-		// A trailing `html` or `asciidoc` asks for the document in that form
-		// rather than the Markdown the prompt prints; the arguments before it
-		// are the prompt's.
+		// A trailing `html` or `asciidoc` selects that document form;
+		// the arguments before it are the prompt's.
 		docForm := "markdown"
 		if len(args) > 0 && (args[len(args)-1] == "html" || args[len(args)-1] == "asciidoc") {
 			docForm = args[len(args)-1]
@@ -311,10 +310,8 @@ func (e *REPLEngine) Inspect(code string, cursor int, detail int) Inspection {
 	return Inspection{Found: true, Data: textBundle(lines)}
 }
 
-// nameAt is the qualified name the byte offset at sits in or just after:
-// identifier segments and single-quoted unrestricted names joined by `::`,
-// skipping strings and comments so apostrophes inside them do not swallow
-// later references.
+// nameAt returns the qualified name (including `'...'` unrestricted segments)
+// at byte offset at, skipping strings and comments.
 func nameAt(code string, at int) string {
 	for i := 0; i < len(code); {
 		if next, skipped := skipStringOrComment(code, i); skipped {
@@ -339,10 +336,8 @@ func nameAt(code string, at int) string {
 	return ""
 }
 
-// skipStringOrComment advances past a double-quoted string literal, a `//* ... */`
-// multiline note, a `//` line comment, or a `/* ... */` block comment starting
-// at i, matching the SysML lexer's boundaries (including multiline closed strings
-// and cutting unterminated strings at the end of their opening line).
+// skipStringOrComment skips a string literal, `//* ... */` note, `//` comment,
+// or `/* ... */` comment at i using SysML lexer boundaries.
 func skipStringOrComment(code string, i int) (int, bool) {
 	switch {
 	case code[i] == '"':

@@ -315,10 +315,8 @@ func (s *Session) RenderDocument(invocation string, html bool) (lines []string, 
 	return s.RenderDocumentForm(invocation, form)
 }
 
-// RenderDocumentForm runs %render-document with its arguments in the requested
-// document form ("markdown", "html", or "asciidoc"). A usage problem is a
-// *UsageError holding what the prompt prints; a document that could not be
-// rendered is an error.
+// RenderDocumentForm runs %render-document in form ("markdown", "html", or
+// "asciidoc"), returning *UsageError on bad usage or an error on render failure.
 func (s *Session) RenderDocumentForm(invocation, form string) (lines []string, rendered bool, err error) {
 	defer s.enter()()
 	name, opts, usage := s.parseRenderDocumentArgs(invocation)

@@ -174,9 +174,8 @@ func newSession(info buildinfo.Info) (*repl.Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Jupyter starts a kernel in the notebook's directory, so an import a cell
-	// leaves unresolved is looked for in the model files beside the notebook,
-	// and external engine manifests resolve against the same workspace root.
+	// Notebook working directory: resolve unresolved imports and external
+	// engine manifests against the same workspace root.
 	cwd, err := os.Getwd()
 	if err != nil {
 		return nil, fmt.Errorf("working directory: %w", err)
