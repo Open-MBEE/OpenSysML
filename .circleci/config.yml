@@ -923,8 +923,8 @@ jobs:
         description: Halt on a verified tree; set only where nothing downstream reads this job's output.
     executor: go-executor
     resource_class: large
-    # One node per race shard and three of coverage's own (the Makefile's COVERAGE_SHARDS): the runtime and cmd/sysml whole each passed this job's 30 minutes.
-    parallelism: 26
+    # One node per race shard and four of coverage's own (the Makefile's COVERAGE_SHARDS): the runtime and cmd/sysml whole each passed this job's 30 minutes.
+    parallelism: 27
     steps:
       - checkout
       - rehearsal-checkout-tag
@@ -946,8 +946,8 @@ jobs:
           name: Write this shard's coverage profile
           command: |
             # internal/exec/runtime, cmd/sysml, tests/export and tests/corpus whole overran 30 minutes, so make coverage-shard splits them by test name:
-            # runtime-robustness, cli-exploration and cli-render, which only this job has, run the first two's robustness, exploration and rendering tests.
-            shards=(runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness cli-exploration cli-render)
+            # runtime-robustness, runtime-closed-form, cli-exploration and cli-render, which only this job has, run the first two's robustness, closed-form, exploration and rendering tests.
+            shards=(runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli runtime-robustness runtime-closed-form cli-exploration cli-render)
             if [ "$CIRCLE_NODE_TOTAL" != "${#shards[@]}" ]; then
               echo "error: parallelism is $CIRCLE_NODE_TOTAL, but the Makefile's COVERAGE_SHARDS has ${#shards[@]} shards" >&2
               exit 1
@@ -1368,13 +1368,13 @@ jobs:
 
   # SonarCloud analysis. The `SonarCloud` context supplies SONAR_TOKEN.
   scan:
-    docker:
-      - image: cimg/go:1.27.5
-    # The Go sensor holds a whole directory's parse in memory; internal/exec/runtime
-    # (168 files) overflows the default heap. The 8 GB container, the largest
-    # class in the plan, carries: 4.8 GB analysis heap + Node capped at 1 GB
-    # (sonar-project.properties) + a small launcher JVM; the budget is derived
-    # in docs/project/releasing.md § The SonarCloud scan.
+    # The Go sensor's live heap outgrew the 8 GB Docker `large`, the largest
+    # Docker class in the plan: since 2026-12-17 it passes 4.8 GB over
+    # internal/exec/runtime. The Linux VM `large` has 15 GB for a 9 GB analysis
+    # heap + Node capped at 1 GB (sonar-project.properties) + a small launcher
+    # JVM; the budget is derived in docs/project/releasing.md § The SonarCloud scan.
+    machine:
+      image: ubuntu-2404:current
     resource_class: large
     environment:
       # sonar-scanner-cli 8 forks the analysis into a second JVM whose arguments
@@ -1382,7 +1382,7 @@ jobs:
       # and carries -D properties appended by later steps. The GC log records
       # the committed heap after every collection, so the next budget change
       # starts from a measurement.
-      SONAR_SCANNER_JAVA_OPTS: -Xmx4800m -Xlog:gc:file=sonar-logs/analysis-gc.log
+      SONAR_SCANNER_JAVA_OPTS: -Xmx9g -Xlog:gc:file=sonar-logs/analysis-gc.log
       SONAR_SCANNER_OPTS: -Xmx256m
     steps:
       # Forked PRs get no context, so the token is absent there: end green
