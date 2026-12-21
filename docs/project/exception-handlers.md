@@ -5,7 +5,7 @@ node, catching an exception of a given type raised inside it by a `RaiseExceptio
 the runtime) and running a handler body in its place, the exception propagating outward through
 enclosing nodes until a handler matches. fUML 1.4 executes this model, and OpenSysML's
 [fUML referee](fuml-referee.md) already classifies its exception tests `not-expressible`. The
-[compliance mapping](spec-compliance.md) nevertheless still listed *exception handlers* under
+[compliance mapping](https://runtime.opensysml.org/project/spec-compliance/) nevertheless still listed *exception handlers* under
 *Actions (Advanced)* and, under *Implementable But Not Yet Done*, as "spec exists, needs
 exception propagation" — the last UML-referenced action item still presented as work to do. This
 record asks whether that is so: whether SysML v2 textual notation spells an exception handler or
@@ -20,7 +20,7 @@ enumerates the runtime surfaces that already cover the need, so that a later mod
 "exception handling" can be judged against it without re-deriving anything.
 
 **Specifications cited.** SysML v2 Part 1 (formal/2026-03-02) and KerML 1.0
-(formal/2026-03-01), the same documents the [compliance mapping](spec-compliance.md) cites;
+(formal/2026-03-01), the same documents the [compliance mapping](https://runtime.opensysml.org/project/spec-compliance/) cites;
 library text is quoted from the bundled copies under `internal/workspace/libs/stdlib/`. Corpus
 paths are those `scripts/download-training-examples.sh` and `scripts/download-pilot-corpora.sh`
 create under `examples/`, and the reference implementation is the pilot
@@ -377,7 +377,7 @@ Consequences:
 - Pilot: `model/SysML.ecore` and `model/kerml.ecore` in `jupyter-sysml-kernel-0.62.0-all.jar`
   (`scripts/download-pilot-sysml-validator.sh`, `2026-08` pin).
 - OpenSysML: [fuml-referee.md](fuml-referee.md) (exception model `not-expressible`);
-  [spec-compliance.md](spec-compliance.md) rows for terminate, accept, decision nodes,
+  [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/) rows for terminate, accept, decision nodes,
   verification verdicts and runtime robustness; [roadmap.md](roadmap.md#track-e--behavior-execution);
   the precedent records [expansion-regions.md](expansion-regions.md) and
   [protocol-state-machines.md](protocol-state-machines.md).

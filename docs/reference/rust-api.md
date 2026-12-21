@@ -7,9 +7,8 @@ binary provisioning and its trust model are in
 
 The crate is published to crates.io as `opensysml` with each core release:
 
-```toml
-[dependencies]
-opensysml = "0.9"
+```sh
+cargo add opensysml
 ```
 
 A consumer developing against a checkout takes it from a path or from git:

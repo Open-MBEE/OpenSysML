@@ -383,8 +383,9 @@ Parse + model all behavioral bodies with unified fallback grammar:
 ### Tier 5 — Behavioral Interpreter ✅ Supported subset
 
 **Package:** `internal/exec/runtime`  
-**Status:** Executes the subset the [compliance map](../project/spec-compliance.md#detailed-semantic-compliance-map) lists row by row — action flows (successions, fork/join/merge/decision, nested and typed action usages, accept and send, timed waits), state machines (hierarchical and orthogonal states, transitions with triggers/guards/effects, entry/do/exit, history, pseudostates, deferred events) and classifier behaviors over objects. Evidence: every conformance case passes (`TestExecutionConformance`; count in [the measured counts](../project/spec-compliance.md)), self-assessed against the Kernel Semantic Library — the pinned pilot evaluates expressions but executes neither actions nor state machines, so behavioral execution has **no external referee** ([what cannot be claimed](../project/spec-compliance.md#what-cant-be-claimed-for-spec-compliance)). How many rows are ✅ faithful, how many ⚠️ approximate and how many 🧩 extension (UML/PSSM-derived or OpenSysML, not a SysML v2 claim) is counted from the map when the documentation site is built, not typed in here. A default run is one tool-chosen linearization (the `reverse` policy, [scheduling](design/scheduling.md)) of the partial order the model states; `explore` and `-engine check` are how the whole outcome set is seen.  
-**Spec Alignment:** The governing reference is the SysML v2 metamodel or the bundled KerML semantic library (`internal/workspace/libs/stdlib/`); UML 2.5.1 is a fallback only where the SysML v2 notation has no production for a concept *and* the KerML library no performance for it (state-body `fork`/`join`, history, regions). The runtime is not a UML or fUML activity engine: "token" names the executor's bookkeeping for where each performance is along the successions of the lowered graph, an implementation device, not the semantic model. What the tokens realize is succession order: a succession is a KerML `HappensBefore` link (`Occurrences.kerml`), which orders occurrences in time and carries no values — a `SuccessionFlow` is the form that carries a payload (`KerML.kerml`: `Succession specializes Connector`, `SuccessionFlow specializes Succession, Flow`). State machine execution is `Occurrences::Occurrence::isRunToCompletion` over its `runToCompletionScope` ("determines whether transition performances might happen during state entry performances within the run to completion scope"), with event dispatch `isDispatch` / `dispatchScope`. See [SPEC_COMPLIANCE.md](../project/spec-compliance.md) for the detailed compliance mapping, and [the pilot differential](../project/pilot-differential.md) for what is checked against the reference implementation.
+**Status:** Executes the subset the [compliance map](https://runtime.opensysml.org/project/spec-compliance/#detailed-semantic-compliance-map) lists row by row — action flows (successions, fork/join/merge/decision, nested and typed action usages, accept and send, timed waits), state machines (hierarchical and orthogonal states, transitions with triggers/guards/effects, entry/do/exit, history, pseudostates, deferred events) and classifier behaviors over objects. Evidence: every conformance case passes (`TestExecutionConformance`; count in [the measured counts](https://runtime.opensysml.org/project/spec-compliance/)), self-assessed against the Kernel Semantic Library — the pinned pilot evaluates expressions but executes neither actions nor state machines, so behavioral execution has **no external referee** ([what cannot be claimed](https://runtime.opensysml.org/project/spec-compliance/#what-cant-be-claimed-for-spec-compliance)). How many rows are ✅ faithful, how many ⚠️ approximate and how many 🧩 extension (UML/PSSM-derived or OpenSysML, not a SysML v2 claim) is counted from the map when the documentation site is built, not typed in here. A default run is one tool-chosen linearization (the `reverse` policy, [scheduling](design/scheduling.md)) of the partial order the model states; `explore` and `-engine check` are how the whole outcome set is seen.
+
+**Spec Alignment:** The governing reference is the SysML v2 metamodel or the bundled KerML semantic library (`internal/workspace/libs/stdlib/`); UML 2.5.1 is a fallback only where the SysML v2 notation has no production for a concept *and* the KerML library no performance for it (state-body `fork`/`join`, history, regions). The runtime is not a UML or fUML activity engine: "token" names the executor's bookkeeping for where each performance is along the successions of the lowered graph, an implementation device, not the semantic model. What the tokens realize is succession order: a succession is a KerML `HappensBefore` link (`Occurrences.kerml`), which orders occurrences in time and carries no values — a `SuccessionFlow` is the form that carries a payload (`KerML.kerml`: `Succession specializes Connector`, `SuccessionFlow specializes Succession, Flow`). State machine execution is `Occurrences::Occurrence::isRunToCompletion` over its `runToCompletionScope` ("determines whether transition performances might happen during state entry performances within the run to completion scope"), with event dispatch `isDispatch` / `dispatchScope`. See [SPEC_COMPLIANCE.md](https://runtime.opensysml.org/project/spec-compliance/) for the detailed compliance mapping, and [the pilot differential](../project/pilot-differential.md) for what is checked against the reference implementation.
 
 **Architecture:**
 
@@ -447,16 +448,16 @@ Parse + model all behavioral bodies with unified fallback grammar:
 - The closed form of a lowered graph (`ActionGraph.Closed`, `StateGraph.Closed`) is tables in `internal/ir/bir/`, which imports no other package of the module; its [canonical form](design/behavior-ir-schema.md) is what `GraphID` digests; `lower.CloseModel` writes a model's behaviors to one `bir.Model` with the shape, the relations, the traits, the connector ends and the metadata of every element they name, which `bir.Reader` answers supertype, redefinition, member, classification, attachment and annotation questions from
 
 **Testing:**
-- **Golden ASTs**: `tests/parser/testdata/parse/` — count in [the measured counts](../project/spec-compliance.md)
-- **Negative tests**: `tests/parser/negative_test.go` and the `*Negative*` tests beside the parser — count in [the measured counts](../project/spec-compliance.md)
+- **Golden ASTs**: `tests/parser/testdata/parse/` — count in [the measured counts](https://runtime.opensysml.org/project/spec-compliance/)
+- **Negative tests**: `tests/parser/negative_test.go` and the `*Negative*` tests beside the parser — count in [the measured counts](https://runtime.opensysml.org/project/spec-compliance/)
 - **Unit tests**: `action_executor_test.go`, `state_executor_test.go` (action, state)
-- **Conformance gate**: `.sysml` + `.expected.json` pairs, all passing - `conformance_test.go` — counts and per-category breakdown in [the measured counts](../project/spec-compliance.md); a case whose model admits several results lists them as `outcomes`, each cited to [the semantic oracle](../project/behavior-semantic-oracle.md), and is explored to prove every one reachable and nothing else; `TestExecutionConformanceUnderPolicies` re-runs the suite under `declared` and `seed:1`
-- **Golden traces**: `.trace.golden` files - `trace_test.go` — count in [the measured counts](../project/spec-compliance.md); `.trace.order` files state the partial order a trace must respect (`a < b`), and a case with `outcomes` owns a `<case>.<policy>.trace.golden` per sweep policy
+- **Conformance gate**: `.sysml` + `.expected.json` pairs, all passing - `conformance_test.go` — counts and per-category breakdown in [the measured counts](https://runtime.opensysml.org/project/spec-compliance/); a case whose model admits several results lists them as `outcomes`, each cited to [the semantic oracle](../project/behavior-semantic-oracle.md), and is explored to prove every one reachable and nothing else; `TestExecutionConformanceUnderPolicies` re-runs the suite under `declared` and `seed:1`
+- **Golden traces**: `.trace.golden` files - `trace_test.go` — count in [the measured counts](https://runtime.opensysml.org/project/spec-compliance/); `.trace.order` files state the partial order a trace must respect (`a < b`), and a case with `outcomes` owns a `<case>.<policy>.trace.golden` per sweep policy
 - **Exploration**: `explore_test.go` — every linearization reached once, determinism, each budget's incompleteness, an error as an outcome, transition, region and due order
 - **Robustness**: failure-mode cases (deadlock, unbound params, missing features, dangling transitions, sourceless accept, step budget, pseudostate dead ends and cycles, history misuse, send/accept misrouting, calc arity/recursion, `perform` reference failures) - the per-feature `robustness_*_test.go` files, with the shared helpers in `robustness_test.go`
 - **Coverage**: All behavioral types fully functional. Action: 14/14 features ✅. State: 13/13 features ✅. Calc: 8/8 ✅. Constraint: 5/5 ✅. Requirement: 5/5 ✅. Evaluation: 7/7 ✅.
 
-**Measured Compliance:** See [SPEC_COMPLIANCE.md](../project/spec-compliance.md) for semantic rule → implementation → test case mapping with status (✅ faithful / ⚠️ approximate / ❌ not yet implemented).
+**Measured Compliance:** See [SPEC_COMPLIANCE.md](https://runtime.opensysml.org/project/spec-compliance/) for semantic rule → implementation → test case mapping with status (✅ faithful / ⚠️ approximate / ❌ not yet implemented).
 
 ### Tier 6 — Analysis & Verification Drivers ✅
 
@@ -599,7 +600,7 @@ Parse + model all behavioral bodies with unified fallback grammar:
 - `walk.go` — Reference lookup over `resolve.References`
 
 **Testing:**
-- Tests covering every feature — count in [the measured counts](../project/spec-compliance.md)
+- Tests covering every feature — count in [the measured counts](https://runtime.opensysml.org/project/spec-compliance/)
 - Integration tests with mock clients
 - Incremental sync edge cases (astral plane characters, multi-change, offset-zero insertion)
 
@@ -707,21 +708,7 @@ See [the guide](../guide/) for VS Code configuration.
 
 ## Development Status
 
-| Component | Status |
-|-----------|--------|
-| Lexer/Parser (structural + behavioral) | ✅ Operational (116/116 stdlib clean - see [conformance gate](../../internal/workspace/libs/stdlib_conformance_test.go)) |
-| Symbol resolution & type system | ✅ Complete |
-| Validation passes (syntax → constraints) | ✅ Complete |
-| Expression evaluator & instance model (Tiers 1-3) | ✅ Complete |
-| Workspace/reindex/file watching | ✅ Complete |
-| Behavioral parser (all behavioral bodies) | ✅ Complete |
-| Calc invocation & constraint evaluation | ✅ Complete |
-| Action execution engine (Tier 5) | ✅ Supported subset — every conformance case passes; self-assessed, no external referee; the ✅/⚠️/🧩 rows are counted in the [compliance map](../project/spec-compliance.md) at site build |
-| State machine runtime (Tier 5) | ✅ Supported subset — every conformance case passes; self-assessed, no external referee; pseudostates, call-event triggers and completion semantics are UML/PSSM-derived (🧩 in the [compliance map](../project/spec-compliance.md)) |
-| REPL debugging commands | ✅ Complete |
-| REPL implementation | ✅ Complete |
-| Standard library bundling | ✅ Complete |
-| LSP server implementation | ✅ Complete |
+See the [README's status table](../../README.md#status) for component status.
 
 **Parser coverage:** 116/116 bundled library files parse cleanly — the 94 official SysML v2 standard library files and the 22 non-normative OpenSysML extensions: `OpenSysML Libraries/AnalysisRecords.sysml`, `DiagramLayout.sysml`, `DocumentQueries.sysml`, `HDBK1009.sysml`, `IdentityMetadata.sysml`, `MOSA.sysml`, `MigrationMetadata.sysml`, `NASASTD7009.sysml`, `NPR7120.sysml`, `NPR7123.sysml`, `NPR7150.sysml`, `OOSEM.sysml`, `OpenSysMLMathFunctions.kerml`, `OpenSysMLRenderings.sysml`, `QVTSView.sysml`, `RandomFunctions.kerml`, `Simulation.sysml`, `StateActivity.kerml`, `StateMachines.sysml`, `StateSpaceIntegration.sysml`, `Stochastic.sysml` and `SysMLValidation.sysml`. The extensions are maintained upstream at [Open-MBEE/OpenSysML-Extensions-Library](https://github.com/Open-MBEE/OpenSysML-Extensions-Library) and bundled here from its Go module at the version `go.mod` requires; its `engine-contract.json` records the names the engine binds. Conformance verified by [stdlib_conformance_test.go](../../internal/workspace/libs/stdlib_conformance_test.go). Grammar reference available at [OMG Xtext grammar](https://github.com/Systems-Modeling/SysML-v2-Pilot-Implementation/tree/master/org.omg.kerml.xtext/src/org/omg/kerml/xtext).
 
@@ -766,9 +753,8 @@ go test -v -run TestStdlibConformance ./internal/workspace/libs
 - Metadata annotations
 
 #### 3. Round-Trip Serialization
-- **Status:** Explicitly deferred (no faithful SysML printer exists)
-- **Rationale:** `ast.Dump()` is debug-only, not spec-compliant
-- **Future work:** If SysML printer added, verify `parse(print(parse(input))) == parse(input)`
+See [round-trip serialization in the testing guide](testing.md#3-round-trip-serialization) for the
+formatter, the REPL's `%save` round trip, and the interchange round-trip gates.
 
 #### 4. Negative Test Suite
 - **Purpose:** Verify parser rejects malformed input gracefully
@@ -814,7 +800,7 @@ New behavioral features (actions, states, calc, constraints, requirements) requi
 - **Allowlist:** `known_failures.txt` (currently empty — all cases pass)
 - **Acceptance:** Expected outputs/satisfaction match actual execution results under every policy; a case listing `outcomes` is explored, and every listed outcome must be reached and no other ([design note](design/scheduling.md#the-conformance-contract))
 
-**Coverage (by fixture prefix, all passing; counts in [the measured counts](../project/spec-compliance.md)):**
+**Coverage (by fixture prefix, all passing; counts in [the measured counts](https://runtime.opensysml.org/project/spec-compliance/)):**
 - Calc: parameter binding, return values, defaults, inherited parameters, unary operators, type coercion, qualified names, body-local usages, statement bodies, nested and from-constraint invocation
 - Action: token flow, outputs, nested invocation, send/accept, port communication, `perform` reference and shorthand, accept...then, flows, loops and decisions
 - State: simple, do behavior, concurrent do, transition effect, choice/junction/fork-join pseudostates, orthogonal regions and region pseudostates, shallow/deep history, deferred signals in the standard buffer encoding, call and timed triggers, signal discrimination/unmatched, self signal
@@ -889,7 +875,7 @@ conformance statement. See [the declared errata overlay](../project/errata-overl
 
 ### Behavioral Semantics Map
 
-**See:** [SPEC_COMPLIANCE.md](../project/spec-compliance.md) for semantic rule → implementation → test case → status mapping.
+**See:** [SPEC_COMPLIANCE.md](https://runtime.opensysml.org/project/spec-compliance/) for semantic rule → implementation → test case → status mapping.
 
 Every behavioral feature must have:
 - Semantic rule reference: the SysML v2 metamodel or the bundled KerML semantic library, and UML 2.5.1 only where neither has the concept
@@ -905,11 +891,11 @@ Every behavioral feature must have:
 - **Scope agreement:** 230 of 230 declared scope assertions match exactly (same source).
 - **Permissiveness gaps:** of 366 invalid models we wrote ourselves, the reference rejects 2 that we accept by default, and 348 both reject; 2 further cases agree only when we are asked strictly. We authored every one of these cases ourselves, so the denominator measures the reach of our own corpus and not our conformance; agreement reached only under an opt-in strict mode is weaker evidence than agreement by default ([rejection oracle](../project/pilot-rejection.md), `go run -C tools ./cmd/pilot-reject`).
 - **Declared errata:** the registry declares 13 defect(s) in the published reference material — 6 with a specification-derived correction, 7 documented without one, since no intended reading can be inferred ([OMG issues](../project/omg-issues.md), `tools/oracle/errata`). Every figure above is as published and stays the conformance statement; running the same oracles over the corrected text instead reports 558 of 957 files agreeing, 147 diagnostics ours alone and 2474 the reference's alone, 0 declared rows we are silent on, and 0 of 366 authored cases the reference alone rejects. The corrected figures are diagnostic only: an erratum never reclassifies a divergence category, and the published corpus is never edited.
-- **Self-assessed surface:** the action, state-machine and classifier-behavior rows have no external referee at all — the four refereed figures above cannot see them, because the pinned artifact evaluates expressions but executes neither actions nor state machines. [Spec compliance](../project/spec-compliance.md) counts them.
+- **Self-assessed surface:** the action, state-machine and classifier-behavior rows have no external referee at all — the four refereed figures above cannot see them, because the pinned artifact evaluates expressions but executes neither actions nor state machines. [Spec compliance](https://runtime.opensysml.org/project/spec-compliance/) counts them.
 
 What these numbers cannot show: the OMG corpora are demonstrations rather than an official conformance suite; the differential is one-directional, comparing the diagnostics the two implementations report on the same files; the Xpect suites are the pilot authors' test intent rather than a certification oracle; and none of these is a percentage of the specification — no global compliance figure is claimed anywhere.
 
-**Row bookkeeping:** the ✅/⚠️/❌/⛔ status of each tracked rule stays in [spec compliance](../project/spec-compliance.md) as a census of our own row list, counted when the documentation site is built rather than committed. It moves when rows are rewritten and does not move when an oracle does, so it is not the progress measure.
+**Row bookkeeping:** the ✅/⚠️/❌/⛔ status of each tracked rule stays in [spec compliance](https://runtime.opensysml.org/project/spec-compliance/) as a census of our own row list, counted when the documentation site is built rather than committed. It moves when rows are rewritten and does not move when an oracle does, so it is not the progress measure.
 <!-- doc-counts:end refereed-figures -->
 
 Calc/constraint/requirement functional and refereed. Action/state executed for the supported subset (fork/join/decision, TimeEvent/ChangeEvent, guards, hierarchy, orthogonal regions all tested); every conformance case passes, with no external behavioral referee. Fork/join, shallow/deep history and deferred events are implemented and reachable from source text — see docs/project/spec-compliance.md and docs/reference/grammar/README.md.

@@ -2,7 +2,7 @@
 
 The pinned OMG pilot evaluates expressions but executes neither actions nor state machines
 ([pilot execution referee](pilot-execution-referee.md)), so every behavioral row in
-[spec compliance](spec-compliance.md) is refereed by this repository's own conformance models,
+[spec compliance](https://runtime.opensysml.org/project/spec-compliance/) is refereed by this repository's own conformance models,
 trace goldens and robustness cases — all of which were recorded from the executor they check.
 This record adds a referee that is not the executor: for each rule below, a minimal model whose
 expected outcome and ordering are **derived by hand from the bundled library text** (Kernel

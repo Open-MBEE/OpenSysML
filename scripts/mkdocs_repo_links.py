@@ -55,7 +55,7 @@ def _rewrite(
         return target
 
     kind = "tree" if resolved.is_dir() else "blob"
-    url = f"{repo_url}/{kind}/main/{relative.as_posix()}"
+    url = f"{repo_url}/{kind}/develop/{relative.as_posix()}"
     return f"{url}#{fragment}" if fragment else url
 
 
