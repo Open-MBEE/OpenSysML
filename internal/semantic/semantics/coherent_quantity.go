@@ -51,7 +51,8 @@ func (m *Model) CoherentQuantity(q Quantity, declared *symbols.Symbol) (Quantity
 		}
 	}
 	coherent.Product.Identity = q.Unit.Product.Identity
-	return Quantity{Num: num, Unit: coherent}, nil
+	q.Num, q.Unit = num, coherent
+	return q, nil
 }
 
 // CoherentSpelling respells an already coherent unit by the unit the declared type's
@@ -70,7 +71,8 @@ func (m *Model) CoherentSpelling(q Quantity, declared *symbols.Symbol) Quantity 
 		return q
 	}
 	coherent.Product.Identity = q.Unit.Product.Identity
-	return Quantity{Num: q.Num, Unit: coherent, Computed: q.Computed}
+	q.Unit = coherent
+	return q
 }
 
 // coherentUnitOf is the coherent unit a unit is re-expressed in: a declared

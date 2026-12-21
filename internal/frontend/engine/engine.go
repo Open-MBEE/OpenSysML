@@ -23,7 +23,6 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/naming"
-	corequery "github.com/Open-MBEE/OpenSysML/internal/semantic/query"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/resolve"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/semantics"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
@@ -1142,8 +1141,9 @@ func traceToJSON(rt *runtime.Context, cached *cachedModel, recorder *runtime.Tra
 	}
 	events := queryexec.EventsFromTrace(rt, recorder.Records())
 	trace := make([]JDocumentEvent, len(events))
+	qctx := queryexec.Context{Index: cached.Index, Model: rt.Semantics()}
 	for i, event := range events {
-		trace[i] = documentEventToJSON(cached.Index, event)
+		trace[i] = documentEventToJSON(qctx, event)
 		if _, value, ok := event.Assigned(); ok {
 			trace[i].Value = valueToProto(rt, value, cached.Index, cached.elementIdentities())
 		}
@@ -1153,11 +1153,11 @@ func traceToJSON(rt *runtime.Context, cached *cachedModel, recorder *runtime.Tra
 }
 
 // documentEventToJSON writes one trace record as the service's DocumentEvent.
-func documentEventToJSON(idx *symbols.Index, event queryexec.Event) JDocumentEvent {
+func documentEventToJSON(qctx queryexec.Context, event queryexec.Event) JDocumentEvent {
 	record := event.Record()
 	out := JDocumentEvent{
 		Kind:         event.Kind(),
-		Time:         documentValueToJSON(idx, event.Time()),
+		Time:         documentValueToJSON(qctx, event.Time()),
 		Machine:      event.Machine(),
 		State:        record.State,
 		From:         record.From,
@@ -1174,26 +1174,26 @@ func documentEventToJSON(idx *symbols.Index, event queryexec.Event) JDocumentEve
 		out.Feature = feature
 	}
 	if inst, label := event.Object(); inst != nil {
-		out.Object = documentObjectToJSON(idx, queryexec.ObjectValue(inst, label))
+		out.Object = documentObjectToJSON(qctx, queryexec.ObjectValue(inst, label))
 	}
 	if inst, label := event.Target(); inst != nil {
-		out.Target = documentObjectToJSON(idx, queryexec.ObjectValue(inst, label))
+		out.Target = documentObjectToJSON(qctx, queryexec.ObjectValue(inst, label))
 	}
 	return out
 }
 
 // documentValueToJSON writes a query value as the service's DocumentValue; a
 // row value (verdict, state, event) has no arm here, as a trace carries none.
-func documentValueToJSON(idx *symbols.Index, value queryexec.Value) *JDocumentValue {
+func documentValueToJSON(qctx queryexec.Context, value queryexec.Value) *JDocumentValue {
 	switch value.Kind() {
 	case queryexec.ValueElement:
 		sym, ok := value.Element()
 		if !ok {
 			return &JDocumentValue{}
 		}
-		return elementValueToJSON(idx, sym)
+		return elementValueToJSON(qctx, sym)
 	case queryexec.ValueObject:
-		return &JDocumentValue{Object: documentObjectToJSON(idx, value)}
+		return &JDocumentValue{Object: documentObjectToJSON(qctx, value)}
 	case queryexec.ValueString:
 		text, _ := value.String()
 		return &JDocumentValue{StringValue: &text}
@@ -1224,9 +1224,9 @@ func documentValueToJSON(idx *symbols.Index, value queryexec.Value) *JDocumentVa
 		return &JDocumentValue{Infinity: &yes}
 	case queryexec.ValueQuantity:
 		quantity, _ := value.Quantity()
-		wire := quantityToProto(&quantity, idx)
+		wire := quantityToProto(&quantity, qctx.Index)
 		if wire != nil {
-			wire.ValueType = quantityValueTypeName(value.QuantityKind(), idx)
+			wire.ValueType = quantityValueTypeName(value.QuantityKind(), qctx.Index)
 		}
 		return &JDocumentValue{Quantity: wire}
 	default:
@@ -1235,19 +1235,19 @@ func documentValueToJSON(idx *symbols.Index, value queryexec.Value) *JDocumentVa
 }
 
 // documentObjectToJSON writes an object by id, label and declaring element.
-func documentObjectToJSON(idx *symbols.Index, value queryexec.Value) *JDocumentObject {
+func documentObjectToJSON(qctx queryexec.Context, value queryexec.Value) *JDocumentObject {
 	inst, label, _ := value.Object()
 	out := &JDocumentObject{InstanceId: I64(inst.ID), Path: label}
 	if decl := value.Declaration(); decl != nil {
-		out.Element = elementValueToJSON(idx, decl)
+		out.Element = elementValueToJSON(qctx, decl)
 	}
 	return out
 }
 
 // elementValueToJSON names an element by qualified name and metamodel type.
-func elementValueToJSON(idx *symbols.Index, sym *symbols.Symbol) *JDocumentValue {
-	fqn := idx.GetFQN(sym)
-	return &JDocumentValue{ElementId: &fqn, ElementType: corequery.MetamodelTypeNameOf(sym)}
+func elementValueToJSON(qctx queryexec.Context, sym *symbols.Symbol) *JDocumentValue {
+	fqn := qctx.Index.GetFQN(sym)
+	return &JDocumentValue{ElementId: &fqn, ElementType: qctx.Model.MetaclassNameOf(sym)}
 }
 
 // valuesToProto converts each value of a named map.

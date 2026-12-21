@@ -135,7 +135,7 @@ func objectTypes(inst *runtime.Instance) []*symbols.Symbol {
 func (e *executor) objectIsA(row Value, typeName string, target *symbols.Symbol) bool {
 	inst, _, _ := row.Object()
 	for _, typ := range objectTypes(inst) {
-		if query.MetamodelTypeNameOf(typ) == typeName {
+		if e.context.Model.MetaclassNameOf(typ) == typeName {
 			return true
 		}
 	}

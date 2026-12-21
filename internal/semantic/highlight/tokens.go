@@ -20,10 +20,10 @@ type SegmentResolver interface {
 
 // Tokens classifies a document into semantic tokens ordered by position and free
 // of overlap, from the lexer, the symbol table and the resolver.
-func Tokens(content []byte, root *ast.RootNamespace, scope *symbols.Scope, res SegmentResolver) []semtok.Token {
+func Tokens(content []byte, kind source.Kind, root *ast.RootNamespace, scope *symbols.Scope, res SegmentResolver) []semtok.Token {
 	var (
 		semantic []semtok.Token
-		lexical  = semtok.Lexical(content, source.KindSysML)
+		lexical  = semtok.Lexical(content, kind)
 	)
 	semantic = append(semantic, declarationTokens(scope)...)
 	semantic = append(semantic, referenceTokens(root, scope, res)...)

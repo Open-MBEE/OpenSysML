@@ -11,6 +11,24 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
+func TestUnitTermSameNamedBaseUnits(t *testing.T) {
+	file := source.New("units.sysml", []byte("package A { attribute u; } package B { attribute u; }"))
+	index := symbols.NewIndex()
+	index.AddDocument(file.Name(), parser.New(file).ParseFile())
+	makeTerm := func(unit *symbols.Symbol) UnitTerm {
+		return UnitTerm{Scale: UnitScale(1), Factors: []UnitFactor{{Unit: unit, Exponent: 1}}}
+	}
+	a := makeTerm(index.LookupQualified("A::u")[0])
+	b := makeTerm(index.LookupQualified("B::u")[0])
+	if a.Commensurable(b) || a.DimensionKey() == b.DimensionKey() {
+		t.Fatalf("A::u and B::u must have different dimensions: %q vs %q", a.DimensionKey(), b.DimensionKey())
+	}
+	ab, ba := a.Times(b), b.Times(a)
+	if !ab.Commensurable(ba) || ab.DimensionKey() != ba.DimensionKey() {
+		t.Fatalf("products must be commensurable in either order: %q vs %q", ab.DimensionKey(), ba.DimensionKey())
+	}
+}
+
 // TestScaleStaysExact: a conversion factor is kept as a ratio, so converting at
 // the boundary of a comparison answers exactly — 5.4 [km/h] is 1.5 [m/s], which
 // evaluating 1000/3600 first would answer 1.4999999999999998 for.

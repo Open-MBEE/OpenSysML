@@ -1,0 +1,3 @@
+- Query results use the reflective metaclass for expressions and specialized declaration forms, and semantic highlighting respects the document's SysML or KerML language.
+- Quantity copies and equivalent unit conversions retain their backing object. Products of distinct, same-named base units now compare independently of operand order.
+- The diagnostic catalogue describes blocking invocation ambiguity and advisory succession cycles. Duplicate-library warnings explain their tree-wide scope, and custom validation registries honor blocking parse diagnostics.

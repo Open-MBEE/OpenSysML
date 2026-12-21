@@ -2169,8 +2169,9 @@ func (s *Service) traceToProto(rt *runtime.Context, cached *CachedModel, recorde
 	}
 	events := queryexec.EventsFromTrace(rt, recorder.Records())
 	trace := make([]*pb.DocumentEvent, len(events))
+	qctx := queryexec.Context{Index: cached.Index, Model: rt.Semantics()}
 	for i, event := range events {
-		trace[i] = documentEvent(cached.Index, event)
+		trace[i] = documentEvent(qctx, event)
 		if _, value, ok := event.Assigned(); ok {
 			trace[i].Value = s.valueToProto(rt, value, cached)
 		}
