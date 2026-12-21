@@ -157,11 +157,15 @@ func (s *session) optimize(q *Query) (*Result, error) {
 	if err != nil {
 		return nil, err
 	}
-	result.Model = model
 	attained, err := s.attained(q)
 	if err != nil {
 		return nil, err
 	}
+	if ok, reason := replayDecision(q, model, attained); !ok {
+		result.Status, result.Reason = StatusUnknown, reason
+		return result, nil
+	}
+	result.Model = model
 	verified, err := s.verifyOptimal(q, attained)
 	if err != nil {
 		return nil, err

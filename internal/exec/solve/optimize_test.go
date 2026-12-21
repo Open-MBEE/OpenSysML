@@ -12,12 +12,17 @@ import (
 // reply answers both the model and the objective's own value.
 func fakeOptimizeQuery(t *testing.T) *Query {
 	t.Helper()
+	return fakeNumericQuery(t, "Integer")
+}
+
+func fakeNumericQuery(t *testing.T, scalar string) *Query {
+	t.Helper()
 	ctx, idx := fixture(t, "fake_objective.sysml", `
 		package test {
 			private import ScalarValues::*;
 			private import TradeStudies::*;
 			analysis def Small {
-				attribute size : Integer;
+				attribute size : `+scalar+`;
 				require constraint { size >= 4 }
 				objective smallest : MinimizeObjective {
 					subject :>> selectedAlternative;
@@ -51,6 +56,7 @@ func optimizingFake(t *testing.T, scenario, objectives, model string) *Solver {
 func TestOptimumClassification(t *testing.T) {
 	cases := []struct {
 		name       string
+		real       bool
 		scenario   string
 		objectives string
 		model      string
@@ -65,7 +71,7 @@ func TestOptimumClassification(t *testing.T) {
 			want: OptimumAttained, value: "4",
 		},
 		{
-			name: "rational value", scenario: "optimal",
+			name: "rational value", real: true, scenario: "optimal",
 			objectives: "(objectives (|test::Small::size| (/ 9.0 2.0)))", model: "((|test::Small::size| (/ 9.0 2.0)))",
 			want: OptimumAttained, value: "4.5",
 		},
@@ -116,7 +122,11 @@ func TestOptimumClassification(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			q := fakeOptimizeQuery(t)
+			scalar := "Integer"
+			if tc.real {
+				scalar = "Real"
+			}
+			q := fakeNumericQuery(t, scalar)
 			solver := optimizingFake(t, tc.scenario, tc.objectives, tc.model)
 			result, err := solver.Optimize(context.Background(), q)
 			if err != nil {
@@ -399,5 +409,17 @@ func TestObjectiveErrorMessage(t *testing.T) {
 	}
 	if !errors.Is(err, ErrNotOptimizable) {
 		t.Error("the error is not an untranslatable-objective one")
+	}
+}
+
+func TestOptimizeRejectsFractionalIntegerWitness(t *testing.T) {
+	solver := optimizingFake(t, "optimal",
+		"(objectives (|test::Small::size| (/ 9.0 2.0)))", "((|test::Small::size| (/ 9.0 2.0)))")
+	result, err := solver.Optimize(context.Background(), fakeOptimizeQuery(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Status != StatusUnknown || len(result.Model) != 0 || len(result.Optima) != 0 || !strings.Contains(result.Reason, "no integer") {
+		t.Fatalf("expected an undecided result without a fractional integer witness, got %+v", result)
 	}
 }
