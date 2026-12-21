@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
@@ -19,21 +20,75 @@ type acceptSuspensionResult[T any] struct {
 	err   error
 }
 
+const acceptSuspensionWatchdogTimeout = 10 * time.Second * watchdogScale
+
 func acceptSuspensionWatchdog[T any](t *testing.T, name string, run func() (T, error)) (T, error) {
+	t.Helper()
+	return acceptSuspensionWatchProgress(t, name, nil, run)
+}
+
+func acceptSuspensionWatchProgress[T any](t *testing.T, name string, progress <-chan struct{}, run func() (T, error)) (T, error) {
 	t.Helper()
 	done := make(chan acceptSuspensionResult[T], 1)
 	go func() {
 		value, err := run()
 		done <- acceptSuspensionResult[T]{value: value, err: err}
 	}()
-	select {
-	case result := <-done:
-		return result.value, result.err
-	case <-watchdog(10 * time.Second):
-		var zero T
-		t.Fatalf("%s did not terminate", name)
-		return zero, nil
+	timer := time.NewTimer(acceptSuspensionWatchdogTimeout)
+	defer timer.Stop()
+	for {
+		select {
+		case result := <-done:
+			return result.value, result.err
+		case <-progress:
+			timer.Reset(acceptSuspensionWatchdogTimeout)
+		case <-timer.C:
+			// Honor a result or progress already queued when the caller wakes.
+			select {
+			case result := <-done:
+				return result.value, result.err
+			case <-progress:
+				timer.Reset(acceptSuspensionWatchdogTimeout)
+			default:
+				t.Fatalf("%s did not terminate", name)
+				var zero T
+				return zero, nil
+			}
+		}
 	}
+}
+
+func acceptSuspensionExplore(t *testing.T, policy SchedulePolicy, fresh func() (*Context, error), run func(*Context) (Outcome, error)) (*Exploration, error) {
+	t.Helper()
+	stop := t.Context()
+	progress := make(chan struct{}, 1)
+	return acceptSuspensionWatchProgress(t, "Explore", progress, func() (*Exploration, error) {
+		return Explore(stop, policy, fresh, func(ctx *Context) (Outcome, error) {
+			outcome, err := run(ctx)
+			// Bound idle time between linearizations, not the time to enumerate them all.
+			select {
+			case progress <- struct{}{}:
+			default:
+			}
+			return outcome, err
+		})
+	})
+}
+
+func TestAcceptSuspensionWatchdogAllowsProgressBeyondTimeout(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		progress := make(chan struct{}, 1)
+		got, err := acceptSuspensionWatchProgress(t, "slow operation", progress, func() (int, error) {
+			const interval = 3 * acceptSuspensionWatchdogTimeout / 4
+			time.Sleep(interval)
+			progress <- struct{}{}
+			time.Sleep(interval)
+			return 7, nil
+		})
+		if got != 7 || err != nil {
+			t.Fatalf("watchdog returned (%d, %v), want (7, nil)", got, err)
+		}
+	})
 }
 
 func acceptSuspensionExecutor(t *testing.T, source, name string) (*Context, *ActionExecutor) {
@@ -416,9 +471,7 @@ func acceptSuspensionCheckAndExploreWith(t *testing.T, model *exploreModel, star
 	}
 
 	policy := mustPolicy(t, "explore")
-	explored, err := acceptSuspensionWatchdog(t, "Explore", func() (*Exploration, error) {
-		return Explore(context.Background(), policy, model.fresh, run)
-	})
+	explored, err := acceptSuspensionExplore(t, policy, model.fresh, run)
 	if err != nil {
 		t.Fatalf("Explore: %v", err)
 	}
@@ -799,14 +852,12 @@ func TestRuntimeRobustnessAcceptSuspension(t *testing.T) {
 		action := model.action(t, "Main")
 		policy := mustPolicy(t, "explore")
 		explore := func() *Exploration {
-			result, err := acceptSuspensionWatchdog(t, "Explore", func() (*Exploration, error) {
-				return Explore(context.Background(), policy, model.fresh, func(ctx *Context) (Outcome, error) {
-					outputs, err := ctx.ExecuteAction(action)
-					if err != nil {
-						return Outcome{}, err
-					}
-					return ctx.ActionOutcome(outputs), nil
-				})
+			result, err := acceptSuspensionExplore(t, policy, model.fresh, func(ctx *Context) (Outcome, error) {
+				outputs, err := ctx.ExecuteAction(action)
+				if err != nil {
+					return Outcome{}, err
+				}
+				return ctx.ActionOutcome(outputs), nil
 			})
 			if err != nil {
 				t.Fatalf("Explore: %v", err)
@@ -905,14 +956,12 @@ func TestRuntimeRobustnessAcceptSuspension(t *testing.T) {
 				}
 
 				policy := mustPolicy(t, "explore")
-				explored, err := acceptSuspensionWatchdog(t, "Explore", func() (*Exploration, error) {
-					return Explore(context.Background(), policy, model.fresh, func(ctx *Context) (Outcome, error) {
-						outputs, err := ctx.ExecuteAction(action)
-						if err != nil {
-							return Outcome{}, err
-						}
-						return ctx.ActionOutcome(outputs), nil
-					})
+				explored, err := acceptSuspensionExplore(t, policy, model.fresh, func(ctx *Context) (Outcome, error) {
+					outputs, err := ctx.ExecuteAction(action)
+					if err != nil {
+						return Outcome{}, err
+					}
+					return ctx.ActionOutcome(outputs), nil
 				})
 				if err != nil {
 					t.Fatalf("Explore: %v", err)
