@@ -451,7 +451,8 @@ func (ctx *Context) convertToReference(q Quantity, target *CoordinateFrame) (Qua
 	if err != nil {
 		return Quantity{}, noScaleValueError{fmt.Errorf("%s in %s: %w", q.String(), converted.Unit, err)}
 	}
-	return Quantity{Num: num, Unit: converted.Unit}, nil
+	converted.Num = num
+	return converted, nil
 }
 
 // conversionTarget reads ConvertQuantity's targetMRef: a unit or a scale, as the
