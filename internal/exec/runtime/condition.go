@@ -588,13 +588,10 @@ func (ctx *Context) constraintBodyStep(node ast.Node, scope *symbols.Scope) (low
 	if ctx.model.constraintSteps == nil {
 		ctx.model.constraintSteps = make(map[ast.Node]lower.Statement)
 	}
-	if ctx.model.exprs == nil {
-		ctx.model.exprs = lower.NewExprTable(ctx.model.Resolver())
-	}
 	if stmt, ok := ctx.model.constraintSteps[node]; ok {
 		return stmt, true
 	}
-	stmt, ok := lower.ConstraintStep(node, scope, ctx.model.Resolver(), ctx.model.exprs)
+	stmt, ok := lower.ConstraintStep(node, scope, ctx.model.Resolver(), ctx.model.exprTable())
 	if !ok {
 		return nil, false
 	}

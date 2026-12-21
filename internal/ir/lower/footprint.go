@@ -77,7 +77,7 @@ func (p Place) String() string {
 type Channel struct {
 	Signal  string
 	Port    string
-	Type    *ast.QualifiedName
+	Type    TypeName
 	Message ast.Node
 	Scope   *symbols.Scope
 	Via     bool
@@ -1088,39 +1088,39 @@ func (b *footprintBuilder) statements(stmts []Statement) {
 func (b *footprintBuilder) statement(stmt Statement) {
 	switch s := stmt.(type) {
 	case Assign:
-		b.reads(s.Scope, s.Value)
+		b.reads(s.Scope, s.value)
 		if s.Chain == nil {
 			b.place(s.Scope, []string{s.Target}, b.write)
 			return
 		}
-		ref, ok := s.Chain.Base.(*ast.FeatureReference)
+		ref, ok := s.Chain.base.(*ast.FeatureReference)
 		if !ok || ref.Name == nil || len(ref.Name.Parts) != 1 {
 			b.footprint.Dynamic = true
-			b.reads(s.Scope, s.Chain.Base)
+			b.reads(s.Scope, s.Chain.base)
 			return
 		}
 		segments := append([]string{ref.Name.Parts[0].Text}, s.Chain.Steps...)
 		b.path(s.Scope, append(segments, s.Target), b.write)
 	case Send:
-		b.reads(s.Scope, s.Message)
+		b.reads(s.Scope, s.message)
 		b.address(s.Scope, s.Target, s.TargetPath)
 		b.address(s.Scope, s.Receiver, s.ReceiverPath)
-		if s.Target == "" && s.TargetExpr != nil {
-			b.reads(s.Scope, s.TargetExpr)
+		if s.Target == "" && s.targetExpr != nil {
+			b.reads(s.Scope, s.targetExpr)
 			b.footprint.Dynamic = true
 		}
-		if s.Receiver == "" && s.ReceiverExpr != nil {
-			b.reads(s.Scope, s.ReceiverExpr)
+		if s.Receiver == "" && s.receiverExpr != nil {
+			b.reads(s.Scope, s.receiverExpr)
 			b.footprint.Dynamic = true
 		}
 		if s.IsVia {
 			// A `via` send is routed by connections at run time, materializing the ports it reaches.
 			b.footprint.Routes, b.footprint.Creates = true, true
 		}
-		own := s.Target == "" && s.TargetExpr == nil && s.Receiver == "" && s.ReceiverExpr == nil && !s.IsVia
-		b.footprint.Sends = append(b.footprint.Sends, Channel{Port: viaPortOf(s), Message: s.Message, Scope: s.Scope, Via: s.IsVia, Own: own})
+		own := s.Target == "" && s.targetExpr == nil && s.Receiver == "" && s.receiverExpr == nil && !s.IsVia
+		b.footprint.Sends = append(b.footprint.Sends, Channel{Port: viaPortOf(s), Message: s.message, Scope: s.Scope, Via: s.IsVia, Own: own})
 	case Declare:
-		b.reads(s.Scope, s.Value)
+		b.reads(s.Scope, s.value)
 		if b.localDeclarations {
 			if sym, _ := resolve.FeatureSymbolInScope(s.Scope, []string{s.Name}); sym != nil && sym.Decl != nil {
 				b.declared[sym.Decl] = nil
@@ -1134,21 +1134,21 @@ func (b *footprintBuilder) statement(stmt Statement) {
 	case Block:
 		b.block(s)
 	case Loop:
-		b.reads(s.Body.Scope.LoopGuard(), s.Condition)
-		b.reads(s.Body.Scope.LoopGuard(), s.Until)
-		b.reads(s.Scope, s.Collection)
+		b.reads(s.Body.Scope.LoopGuard(), s.condition)
+		b.reads(s.Body.Scope.LoopGuard(), s.until)
+		b.reads(s.Scope, s.collection)
 		if s.Bound {
 			b.write(Place{Name: s.Variable})
 		}
 		b.block(s.Body)
 	case If:
-		b.reads(s.Scope, s.Condition)
+		b.reads(s.Scope, s.condition)
 		b.block(s.Then)
 		if s.Else != nil {
 			b.block(*s.Else)
 		}
 	case Return:
-		b.reads(s.Scope, s.Value)
+		b.reads(s.Scope, s.value)
 		wrote := false
 		if b.graph != nil {
 			for _, f := range b.graph.featuresAt(b.node) {
@@ -1239,24 +1239,6 @@ func (b *footprintBuilder) flow(graph *ActionGraph, seen map[*ActionGraph]bool) 
 	}
 }
 
-// InstantDelay is the time event of an accept or transition trigger that may end
-// the instant: a relative delay written as a number, with or without a unit.
-func InstantDelay(trigger ast.Node) (*ast.TimeEvent, bool) {
-	t, ok := trigger.(*ast.TimeEvent)
-	if !ok || t.Absolute {
-		return nil, false
-	}
-	duration := t.Duration
-	if ix, quantity := duration.(*ast.IndexExpr); quantity && ix.Bracket {
-		duration = ix.Operand
-	}
-	switch duration.(type) {
-	case *ast.LiteralInteger, *ast.LiteralReal:
-		return t, true
-	}
-	return nil, false
-}
-
 func (b *footprintBuilder) merge(other Footprint) {
 	for _, p := range other.Reads {
 		b.read(p)
@@ -1310,7 +1292,7 @@ func (b *footprintBuilder) features() {
 	own := make(map[string]bool)
 	for _, f := range b.graph.featuresAt(b.node) {
 		own[f.Name] = true
-		b.reads(f.Scope, f.Value)
+		b.reads(f.Scope, f.value)
 		b.pin(Place{Sym: featureSymbol(b.scope, f), Name: f.Name, Local: true, Node: b.node}, f, performs, arguments[f.Name])
 	}
 	// The parameters of the action a node performs are pins of the node as well,
@@ -1318,7 +1300,7 @@ func (b *footprintBuilder) features() {
 	// declares none of its own.
 	for _, f := range params {
 		if !own[f.Name] {
-			b.reads(f.Scope, f.Value)
+			b.reads(f.Scope, f.value)
 			b.pin(Place{Sym: featureSymbol(body, f), Name: f.Name, Local: true, Node: b.node}, f, true, arguments[f.Name])
 		}
 	}
@@ -1401,7 +1383,7 @@ func (b *footprintBuilder) pin(place Place, f Feature, performs bool, argument a
 	case !in:
 	case argument != nil:
 		b.reads(b.scope, argument)
-	case f.Value == nil && !b.pinConnected(f.Name) && b.enclosingDeclares(f.Name):
+	case f.value == nil && !b.pinConnected(f.Name) && b.enclosingDeclares(f.Name):
 		b.readPlace(b.graph.Scope, []string{f.Name})
 	}
 	if out && performs {
@@ -1470,16 +1452,19 @@ func featureSymbol(scope *symbols.Scope, f Feature) *symbols.Symbol {
 // pinConnected reports whether a binding or a flow supplies the named pin of the node.
 func (b *footprintBuilder) pinConnected(pin string) bool {
 	for _, binding := range b.graph.Bindings {
-		if binding.Node == b.node && len(binding.Path) == 0 && binding.Pin == pin {
+		if binding.InitializerOnly {
+			continue
+		}
+		if binding.node == b.node && len(binding.path) == 0 && binding.Pin == pin {
 			return true
 		}
-		if binding.OtherNode == b.node && len(binding.OtherPath) == 0 && binding.OtherPin == pin {
+		if binding.otherNode == b.node && len(binding.otherPath) == 0 && binding.OtherPin == pin {
 			return true
 		}
 	}
 	for _, source := range b.graph.flowSources {
 		for _, flow := range b.graph.node(source).flows {
-			if flow.Target == b.node && flow.TargetPin == pin {
+			if flow.target == b.node && flow.TargetPin == pin {
 				return true
 			}
 		}
@@ -1492,10 +1477,12 @@ func (b *footprintBuilder) pinConnected(pin string) bool {
 func (b *footprintBuilder) bindings() {
 	for _, binding := range b.graph.Bindings {
 		switch {
-		case binding.Node == b.node:
-			b.bindingEnd(binding, binding.OtherNode, binding.OtherPath, binding.OtherPin, binding.Other, binding.OtherChain, binding.OtherFeature)
-		case binding.OtherNode == b.node:
-			b.bindingEnd(binding, binding.Node, binding.Path, binding.Pin, nil, nil, "")
+		case binding.InitializerOnly:
+			continue
+		case binding.node == b.node:
+			b.bindingEnd(binding, binding.otherNode, binding.otherPath, binding.OtherPin, binding.other, binding.OtherChain, binding.OtherFeature)
+		case binding.otherNode == b.node:
+			b.bindingEnd(binding, binding.node, binding.path, binding.Pin, nil, nil, "")
 		}
 	}
 }
@@ -1518,7 +1505,7 @@ func (b *footprintBuilder) bindingEnd(binding PinBinding, node ast.Node, path []
 		return
 	}
 	if chain != nil {
-		ref, ok := chain.Base.(*ast.FeatureReference)
+		ref, ok := chain.base.(*ast.FeatureReference)
 		if !ok || ref.Name == nil || len(ref.Name.Parts) != 1 {
 			b.footprint.Dynamic = true
 			return
@@ -1556,8 +1543,8 @@ type pinKey struct {
 // flowTarget adds the write to the flow's target pin and, when the flow
 // streams, the writes a value reaching that pin streams on to.
 func (b *footprintBuilder) flowTarget(graph *ActionGraph, flow ObjectFlow, seen map[pinKey]bool) {
-	place := Place{Name: flow.TargetPin, Local: true, Node: flow.Target}
-	if scope := graph.scopeAt(flow.Target); scope != nil {
+	place := Place{Name: flow.TargetPin, Local: true, Node: flow.target}
+	if scope := graph.scopeAt(flow.target); scope != nil {
 		if sym, ok := scope.LookupLocal(flow.TargetPin); ok {
 			place.Sym = sym
 		}
@@ -1566,7 +1553,7 @@ func (b *footprintBuilder) flowTarget(graph *ActionGraph, flow ObjectFlow, seen 
 	if flow.Kind != FlowStreaming {
 		return
 	}
-	b.streamsFrom(graph, flow.Target, flow.TargetPin, seen)
+	b.streamsFrom(graph, flow.target, flow.TargetPin, seen)
 }
 
 // streamsFrom adds the writes a value written to node's pin streams on to, along
@@ -1643,7 +1630,7 @@ func (b *footprintBuilder) accept() {
 	}
 	accept := *stated
 	channel := Channel{Port: accept.ViaPort, Type: accept.SignalType, Scope: accept.Scope}
-	if accept.SignalType != nil {
+	if accept.SignalType.Written() {
 		channel.Signal = accept.SignalType.Text()
 	}
 	if accept.ParamName != "" {
@@ -1652,7 +1639,7 @@ func (b *footprintBuilder) accept() {
 	switch t := accept.Trigger.(type) {
 	case nil:
 		b.footprint.Accepts = append(b.footprint.Accepts, channel)
-		b.reads(accept.Scope, accept.SubsetsEvent)
+		b.reads(accept.Scope, accept.subsets)
 	case *ast.ChangeEvent:
 		b.reads(accept.Scope, t.Condition)
 	case *ast.TimeEvent:
@@ -1676,7 +1663,7 @@ func acceptParamSymbol(scope *symbols.Scope, name string) *symbols.Symbol {
 // read: advancing the token evaluates them to pick the successor.
 func (b *footprintBuilder) successions() {
 	for _, edge := range b.graph.edgesAt(b.node) {
-		b.reads(b.graph.Scope, edge.Guard)
+		b.reads(b.graph.Scope, edge.guard)
 	}
 }
 
@@ -1687,8 +1674,8 @@ func (b *footprintBuilder) control() {
 		b.footprint.Control = append(b.footprint.Control, b.node)
 	}
 	for _, edge := range b.graph.edgesAt(b.node) {
-		if isConvergence(edge.Target) {
-			b.footprint.Control = append(b.footprint.Control, edge.Target)
+		if isConvergence(edge.target) {
+			b.footprint.Control = append(b.footprint.Control, edge.target)
 		}
 	}
 }

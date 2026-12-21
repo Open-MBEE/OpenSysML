@@ -29,6 +29,14 @@ type compiledCase struct {
 // wholeBeyondReal is an Integer no finite binary64 is near.
 var wholeBeyondReal = "1" + strings.Repeat("0", 400)
 
+// Develop compiles these initializers without charging their evaluation steps.
+var pinInitializerCases = []compiledCase{
+	{"UnusedPinInitial", []string{"2", "7"}}, {"UnusedPinInitial", []string{"11", "19"}},
+	{"UnusedPinDefault", []string{"2", "7"}}, {"UnusedPinDefault", []string{"11", "19"}},
+	{"DependentPinInitial", []string{"0"}}, {"DependentPinInitial", []string{"9"}},
+	{"RationalSiblingInitial", []string{"0"}},
+}
+
 var compiledCases = []compiledCase{
 	{"Fib", []string{"0"}}, {"Fib", []string{"1"}}, {"Fib", []string{"20"}},
 	{"SumTo", []string{"0"}}, {"SumTo", []string{"1000"}}, {"SumTo", []string{"200000"}},
@@ -652,7 +660,7 @@ func TestCompiledCalcsAgreeWithInterpreter(t *testing.T) {
 				}
 			}
 			s := loadCompileFixture(t)
-			for _, c := range slices.Concat(compiledCases, quantityCases) {
+			for _, c := range slices.Concat(compiledCases, quantityCases, pinInitializerCases) {
 				exe, program := fixtureCalc(t, s, c.calc, target)
 				wantValue, wantFailure := interpreted(t, s, c)
 				gotValue, gotFailure := compiledRun(t, exe, c)

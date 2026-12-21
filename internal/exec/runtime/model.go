@@ -110,9 +110,9 @@ type Model struct {
 	// footprints memoizes what an expression reads, by scope and expression: a
 	// loop re-reads its condition and a branch its guard on every pass.
 	footprints map[footprintKey]lower.Footprint
-	// orders memoizes lower.BodyStatementOrder by the body or block the statements
-	// are, and stamped a statement's footprint stamped for one performed node
-	// (actionStmtHost.statementFootprint): every execution of a body reads both.
+	// orders memoizes lower.FlowNodeStatementOrder by the statement list of a flow
+	// node run in place, and stamped a statement's footprint stamped for one performed
+	// node (actionStmtHost.statementFootprint): every execution of a body reads both.
 	orders  map[orderKey]*lower.StatementOrder
 	stamped map[stampedFootprint]lower.Footprint
 
@@ -213,6 +213,9 @@ type Model struct {
 	actionInterfaces map[*symbols.Symbol]*loweredAction
 	// stateGraphs memoizes, per state machine, its lowered graph. Lazy, like names.
 	stateGraphs map[*symbols.Symbol]*lower.StateGraph
+	// nodeFlows memoizes, per step that states the body of the behavior it names, the
+	// flow of that one step. Lazy, like names.
+	nodeFlows map[*symbols.Symbol]*lower.ActionGraph
 	// declaredShapes memoizes, by the usage performed through, the shape of a
 	// performance whose features are that usage's members (ActionExecutor.declared).
 	declaredShapes map[*symbols.Symbol]*performanceShape
@@ -224,7 +227,7 @@ type Model struct {
 	// triggerTypes memoizes the definition an accept's type reference denotes in the
 	// scope it is written in, and signalMatches whether a signal conforms to one; a
 	// machine judges every message in flight against every trigger it holds each step.
-	triggerTypes  map[triggerTypeKey]*symbols.Symbol
+	triggerTypes  map[triggerTypeKey]*triggerTypeRef
 	signalMatches map[signalMatchKey]bool
 	// conformers memoizes, by an accept type's declaration, what may carry it.
 	conformers map[ast.Node]*signalConformers
@@ -346,7 +349,7 @@ func NewModel(sem *semantics.Model, resolver *resolve.Resolver) *Model {
 		bindingRoots:        make(map[*symbols.Symbol]map[string]bool),
 		bindingFeatures:     make(map[*symbols.Symbol]map[string][]lower.Binding),
 		classifierBehaviors: make(map[*symbols.Symbol][]classifierBehaviorDecl),
-		triggerTypes:        make(map[triggerTypeKey]*symbols.Symbol),
+		triggerTypes:        make(map[triggerTypeKey]*triggerTypeRef),
 		signalMatches:       make(map[signalMatchKey]bool),
 		sources:             make(map[string]*source.SourceFile),
 	}
@@ -355,6 +358,14 @@ func NewModel(sem *semantics.Model, resolver *resolve.Resolver) *Model {
 // Semantics returns the semantic model the Model is derived from.
 func (m *Model) Semantics() *semantics.Model {
 	return m.semantics
+}
+
+// exprTable is the model's expression table, made on first use by a model built without one.
+func (m *Model) exprTable() *lower.ExprTable {
+	if m.exprs == nil {
+		m.exprs = lower.NewExprTable(m.Resolver())
+	}
+	return m.exprs
 }
 
 // Resolver returns the name resolver the Model resolves references with.
@@ -505,17 +516,15 @@ type footprintKey struct {
 	expr  ast.Node
 }
 
-// orderKey names a statement list by the node whose body or block it is, its first
-// statement's syntax and its length: one list per model has those. A list whose
-// first statement has no syntax (keyed returns false) is not memoized.
+// orderKey names a statement list by the lowered list itself, its first statement
+// and its length: a model lowers a body once, so one list per model has those.
 type orderKey struct {
-	node, first ast.Node
-	n           int
+	first *lower.Statement
+	n     int
 }
 
-func statementListKey(node ast.Node, stmts []lower.Statement) (key orderKey, keyed bool) {
-	key = orderKey{node: node, first: lower.StatementNode(stmts[0]), n: len(stmts)}
-	return key, key.first != nil
+func statementListKey(stmts []lower.Statement) orderKey {
+	return orderKey{first: &stmts[0], n: len(stmts)}
 }
 
 // stampedFootprint keys a statement's footprint stamped for one performed node.
@@ -525,47 +534,18 @@ type stampedFootprint struct {
 	node ast.Node
 }
 
-// statementOrder is lower.BodyStatementOrder of stmts, statements of node's body in
-// graph or of a block within it, computed once per model; graph may be nil for a
-// body lowered without one, whose statements resolve in scope.
-func (m *Model) statementOrder(graph *lower.ActionGraph, scope *symbols.Scope, node ast.Node, stmts []lower.Statement) *lower.StatementOrder {
-	key, keyed := statementListKey(node, stmts)
-	if order, known := m.orders[key]; known && keyed {
-		return order
-	}
-	var order *lower.StatementOrder
-	if graph != nil {
-		order = graph.StatementOrderOf(nodeID(graph, node))
-	}
-	if order == nil {
-		if graph == nil && scope != nil {
-			graph = &lower.ActionGraph{Scope: scope}
-		}
-		order = lower.BodyStatementOrder(graph, node, stmts)
-	}
-	if keyed {
-		if m.orders == nil {
-			m.orders = map[orderKey]*lower.StatementOrder{}
-		}
-		m.orders[key] = order
-	}
-	return order
-}
-
 // flowNodeStatementOrder is lower.FlowNodeStatementOrder of stmts, statements of
 // the flow node at run in place under a node of host, computed once per model.
 func (m *Model) flowNodeStatementOrder(at flowNode, host *lower.ActionGraph, stmts []lower.Statement) *lower.StatementOrder {
-	key, keyed := statementListKey(at.node, stmts)
-	if order, known := m.orders[key]; known && keyed {
+	key := statementListKey(stmts)
+	if order, known := m.orders[key]; known {
 		return order
 	}
 	order := lower.FlowNodeStatementOrder(at.graph, at.node, host, stmts)
-	if keyed {
-		if m.orders == nil {
-			m.orders = map[orderKey]*lower.StatementOrder{}
-		}
-		m.orders[key] = order
+	if m.orders == nil {
+		m.orders = map[orderKey]*lower.StatementOrder{}
 	}
+	m.orders[key] = order
 	return order
 }
 
@@ -624,6 +604,19 @@ func (m *Model) stateGraph(sym *symbols.Symbol) (*lower.StateGraph, error) {
 	}
 	m.stateGraphs[sym] = graph
 	return graph, nil
+}
+
+// nodeFlow is the flow of the one step sym declares, lowered once per Model.
+func (m *Model) nodeFlow(sym *symbols.Symbol) *lower.ActionGraph {
+	if graph, ok := m.nodeFlows[sym]; ok {
+		return graph
+	}
+	graph := lower.ToActionNodeFlow(sym.Decl, DeclScope(sym), m.resolver)
+	if m.nodeFlows == nil {
+		m.nodeFlows = map[*symbols.Symbol]*lower.ActionGraph{}
+	}
+	m.nodeFlows[sym] = graph
+	return graph
 }
 
 // actionInterface is the interface a tool performance of sym binds, lowered once per Model.

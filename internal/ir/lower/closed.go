@@ -349,7 +349,7 @@ func (c *closer) features(in closedBody, features []Feature) []bir.Feature {
 			Name:      f.Name,
 			Direction: direction(f.Direction),
 			IsResult:  f.IsResult,
-			Value:     c.expr(in, f.ValueID, f.Value, f.Scope),
+			Value:     c.expr(in, f.ValueID, f.value, f.Scope),
 			Binding:   f.Binding,
 			Scope:     c.scope(f.Scope),
 			Shadowed:  f.Shadowed,
@@ -368,7 +368,7 @@ func (c *closer) attributes(in closedBody, attributes []Attribute, declared map[
 			Direction:  direction(a.Direction),
 			IsResult:   a.IsResult,
 			Type:       a.Type,
-			Value:      c.expr(in, a.ValueID, a.Value, a.Scope),
+			Value:      c.expr(in, a.ValueID, a.value, a.Scope),
 			Binding:    a.Binding,
 			Optional:   a.Optional,
 			Element:    c.element(a.Symbol),
@@ -382,7 +382,7 @@ func (c *closer) attributes(in closedBody, attributes []Attribute, declared map[
 func (c *closer) inherited(list []Inherited) []bir.Inherited {
 	var out []bir.Inherited
 	for _, in := range list {
-		out = append(out, bir.Inherited{Name: declName(in.Decl), Body: c.scope(in.Body)})
+		out = append(out, bir.Inherited{Name: declName(in.decl), Body: c.scope(in.Body)})
 	}
 	return out
 }
@@ -404,8 +404,8 @@ func (c *closer) connections(list []Connection) []bir.Connection {
 		for _, end := range conn.Ends {
 			rec.Ends = append(rec.Ends, bir.ConnectionEnd{
 				Path:   end.Path,
-				Target: c.tree(end.Target, conn.Scope),
-				Index:  c.tree(end.Index, conn.Scope),
+				Target: c.tree(end.target, conn.Scope),
+				Index:  c.tree(end.index, conn.Scope),
 			})
 		}
 		out = append(out, rec)
@@ -431,7 +431,7 @@ func (c *closer) assignTarget(in closedBody, t *AssignTarget, scope *symbols.Sco
 	if t == nil {
 		return nil
 	}
-	return &bir.AssignTarget{Base: c.expr(in, t.BaseID, t.Base, scope), Steps: t.Steps, Text: t.Text}
+	return &bir.AssignTarget{Base: c.expr(in, t.BaseID, t.base, scope), Steps: t.Steps, Text: t.Text}
 }
 
 func (c *closer) block(in closedBody, b Block) *bir.Block {
@@ -470,7 +470,7 @@ func (c *closer) statement(in closedBody, stmt Statement) bir.Statement {
 			Owner:     c.element(s.Owner),
 			Feature:   c.element(s.Feature),
 			Chain:     c.assignTarget(in, s.Chain, s.Scope),
-			Value:     c.expr(in, s.ValueID, s.Value, s.Scope),
+			Value:     c.expr(in, s.ValueID, s.value, s.Scope),
 		}
 	case Block:
 		return bir.Statement{Kind: bir.StmtBlock, Scope: c.scope(s.Scope), Block: c.block(in, s)}
@@ -480,7 +480,7 @@ func (c *closer) statement(in closedBody, stmt Statement) bir.Statement {
 			Scope:    c.scope(s.Scope),
 			Name:     s.Name,
 			Element:  c.element(s.Symbol),
-			Value:    c.expr(in, s.ValueID, s.Value, s.Scope),
+			Value:    c.expr(in, s.ValueID, s.value, s.Scope),
 			Binding:  s.Binding,
 			BodyData: s.BodyData,
 			Restated: s.Restated,
@@ -493,7 +493,7 @@ func (c *closer) statement(in closedBody, stmt Statement) bir.Statement {
 		rec := bir.Statement{
 			Kind:      bir.StmtIf,
 			Scope:     c.scope(s.Scope),
-			Condition: c.expr(in, s.ConditionID, s.Condition, s.Scope),
+			Condition: c.expr(in, s.ConditionID, s.condition, s.Scope),
 			Then:      c.block(in, s.Then),
 		}
 		if s.Else != nil {
@@ -505,31 +505,31 @@ func (c *closer) statement(in closedBody, stmt Statement) bir.Statement {
 			Kind:            bir.StmtLoop,
 			Scope:           c.scope(s.Scope),
 			Loop:            s.Kind.String(),
-			Condition:       c.expr(in, s.ConditionID, s.Condition, s.Scope),
-			Until:           c.expr(in, s.UntilID, s.Until, s.Scope),
+			Condition:       c.expr(in, s.ConditionID, s.condition, s.Scope),
+			Until:           c.expr(in, s.UntilID, s.until, s.Scope),
 			Variable:        s.Variable,
 			VariableElement: c.element(s.VariableSymbol),
 			Bound:           s.Bound,
-			Collection:      c.expr(in, s.CollectionID, s.Collection, s.Scope),
+			Collection:      c.expr(in, s.CollectionID, s.collection, s.Scope),
 			Block:           c.block(in, s.Body),
 			BodyAction:      c.element(s.BodyAction),
 		}
 	case Return:
-		return bir.Statement{Kind: bir.StmtReturn, Scope: c.scope(s.Scope), Value: c.expr(in, s.ValueID, s.Value, s.Scope)}
+		return bir.Statement{Kind: bir.StmtReturn, Scope: c.scope(s.Scope), Value: c.expr(in, s.ValueID, s.value, s.Scope)}
 	case Send:
 		return bir.Statement{
 			Kind:          bir.StmtSend,
 			Scope:         c.scope(s.Scope),
-			Message:       c.expr(in, s.MessageID, s.Message, s.Scope),
+			Message:       c.expr(in, s.MessageID, s.message, s.Scope),
 			Target:        s.Target,
 			TargetElement: c.element(s.TargetSym),
 			TargetPath:    s.TargetPath,
-			TargetExpr:    c.expr(in, s.TargetExprID, s.TargetExpr, s.Scope),
+			TargetExpr:    c.expr(in, s.TargetExprID, s.targetExpr, s.Scope),
 			IsVia:         s.IsVia,
 			ViaSelf:       s.ViaSelf,
 			Receiver:      s.Receiver,
 			ReceiverPath:  s.ReceiverPath,
-			ReceiverExpr:  c.expr(in, s.ReceiverExprID, s.ReceiverExpr, s.Scope),
+			ReceiverExpr:  c.expr(in, s.ReceiverExprID, s.receiverExpr, s.Scope),
 		}
 	case Unsupported:
 		return bir.Statement{Kind: bir.StmtUnsupported, Scope: c.scope(s.Scope), Description: s.Description}
@@ -587,7 +587,7 @@ func (c *closer) effect(in closedBody, s Effect) bir.Statement {
 		Kind:       bir.StmtEffect,
 		Scope:      c.scope(s.Scope),
 		Effect:     s.Kind.String(),
-		TargetExpr: c.expr(in, s.TargetExprID, s.TargetExpr, s.Scope),
+		TargetExpr: c.expr(in, s.TargetExprID, s.targetExpr, s.Scope),
 	}
 	if s.Kind == EffectPerform {
 		call, ok := StatementCall(s.Node)
@@ -618,15 +618,18 @@ func (c *closer) effect(in closedBody, s Effect) bir.Statement {
 }
 
 // trigger is what an accept or a transition waits for, by the event its declaration states.
-func (c *closer) trigger(in closedBody, event ast.Node, id program.ExprID, signal *ast.QualifiedName, subsets ast.Node, scope *symbols.Scope) *bir.Trigger {
+func (c *closer) trigger(in closedBody, event ast.Node, id program.ExprID, signal TypeName, subsets ast.Node, scope *symbols.Scope) *bir.Trigger {
 	switch t := event.(type) {
 	case nil:
-		if signal == nil && subsets == nil {
+		if !signal.Written() && subsets == nil {
 			return nil
 		}
-		return &bir.Trigger{Kind: bir.TriggerAccept, Signal: ast.QualifiedNameText(signal), Subsets: c.tree(subsets, scope)}
+		return &bir.Trigger{Kind: bir.TriggerAccept, Signal: signal.Notation(), Subsets: c.tree(subsets, scope)}
 	case *ast.AcceptEvent:
-		rec := &bir.Trigger{Kind: bir.TriggerAccept, Signal: ast.QualifiedNameText(t.SignalType), Subsets: c.tree(t.Subsets, scope)}
+		if !signal.Written() {
+			signal = typeNameOf(t.SignalType)
+		}
+		rec := &bir.Trigger{Kind: bir.TriggerAccept, Signal: signal.Notation(), Subsets: c.tree(t.Subsets, scope)}
 		if t.Payload != nil {
 			rec.Payload, _ = ast.EffectiveName(t.Payload)
 		}
@@ -673,13 +676,16 @@ func nodeNames(nodes []ast.Node) []string {
 func (c *closer) pinBindings(in closedBody, bindings []PinBinding) []bir.PinBinding {
 	var out []bir.PinBinding
 	for _, b := range bindings {
+		if b.InitializerOnly {
+			continue
+		}
 		rec := bir.PinBinding{
 			Node:            bir.NodeID(b.NodeID),
-			Path:            nodeNames(b.Path),
+			Path:            nodeNames(b.path),
 			Pin:             b.Pin,
-			Other:           c.expr(in, b.OtherID, b.Other, b.Scope),
+			Other:           c.expr(in, b.OtherID, b.other, b.Scope),
 			OtherNode:       bir.NodeID(b.OtherNodeID),
-			OtherPath:       nodeNames(b.OtherPath),
+			OtherPath:       nodeNames(b.otherPath),
 			OtherPin:        b.OtherPin,
 			OtherChain:      c.assignTarget(in, b.OtherChain, b.Scope),
 			OtherFeature:    b.OtherFeature,
@@ -706,8 +712,8 @@ func (c *closer) binding(in closedBody, b Binding) bir.Binding {
 	for i, end := range b.Ends {
 		out := bir.BindingEnd{
 			Path:         end.Path,
-			Expr:         c.expr(in, end.ExprID, end.Expr, b.Scope),
-			Index:        c.expr(in, end.IndexID, end.Index, b.Scope),
+			Expr:         c.expr(in, end.ExprID, end.expr, b.Scope),
+			Index:        c.expr(in, end.IndexID, end.index, b.Scope),
 			Multiplicity: c.multiplicity(end.Multiplicity, b.Scope),
 			Default:      end.Default,
 		}
@@ -777,9 +783,9 @@ func (g *ActionGraph) gates() map[ast.Node]bir.EdgeRef {
 	gates := make(map[ast.Node]bir.EdgeRef)
 	for id := 1; id < len(g.nodes); id++ {
 		for i, edge := range g.nodes[id].edges {
-			if edge.Decl != nil {
-				if _, taken := gates[edge.Decl]; !taken {
-					gates[edge.Decl] = bir.EdgeRef{Node: bir.NodeID(tableIndex(id)), Edge: tableIndex(i + 1)}
+			if edge.decl != nil {
+				if _, taken := gates[edge.decl]; !taken {
+					gates[edge.decl] = bir.EdgeRef{Node: bir.NodeID(tableIndex(id)), Edge: tableIndex(i + 1)}
 				}
 			}
 		}
@@ -833,23 +839,24 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 		rec.Origin = closedOrigin(g.Origins[id])
 	}
 	for _, edge := range n.edges {
-		at := g.DeclScope(edge.Decl)
+		at := g.DeclScope(edge.decl)
 		out := bir.Edge{
 			Target:             bir.NodeID(edge.TargetID),
-			Guard:              c.expr(in, edge.GuardID, edge.Guard, at),
-			Implicit:           edge.Decl == nil,
-			DeclaredIn:         c.declaredIn(g, edge.Decl),
+			Guard:              c.expr(in, edge.GuardID, edge.guard, at),
+			Implicit:           edge.decl == nil,
+			DeclaredIn:         c.declaredIn(g, edge.decl),
 			Name:               edge.Name,
-			SourceMultiplicity: c.multiplicity(edge.SourceMultiplicity, at),
-			TargetMultiplicity: c.multiplicity(edge.TargetMultiplicity, at),
+			SourceMultiplicity: c.multiplicity(edge.sourceMultiplicity, at),
+			TargetMultiplicity: c.multiplicity(edge.targetMultiplicity, at),
 			DeclaredOrder:      edge.DeclaredOrder,
 			Carries:            edge.Carries,
-			Gated:              edge.Gate != nil,
-			Gate:               gateOf(gates, edge.Gate),
+			Flow:               edge.Flow,
+			Gated:              edge.gate != nil,
+			Gate:               gateOf(gates, edge.gate),
 			Else:               edge.Else,
 		}
 		if p := edge.Probability; p != nil {
-			out.Probability = c.expr(in, p.ExprID, p.Expr, at)
+			out.Probability = c.expr(in, p.ExprID, p.expr, at)
 		}
 		rec.Edges = append(rec.Edges, out)
 	}
@@ -864,10 +871,10 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 			TargetPin:  flow.TargetPin,
 			Target:     bir.NodeID(flow.TargetID),
 			Kind:       kind,
-			Implicit:   flow.Decl == nil,
-			DeclaredIn: c.declaredIn(g, flow.Decl),
-			Gated:      flow.Gate != nil,
-			Gate:       gateOf(gates, flow.Gate),
+			Implicit:   flow.decl == nil,
+			DeclaredIn: c.declaredIn(g, flow.decl),
+			Gated:      flow.gate != nil,
+			Gate:       gateOf(gates, flow.gate),
 		})
 	}
 	if a := n.accept; a != nil {
@@ -897,15 +904,15 @@ func (c *closer) node(g *ActionGraph, in closedBody, id program.NodeID, gates ma
 
 // acceptTrigger is an accept's trigger with the type and the event feature the record keeps beside it.
 func (c *closer) acceptTrigger(in closedBody, a *Accept) *bir.Trigger {
-	t := c.trigger(in, a.Trigger, a.TriggerExprID, a.SignalType, a.SubsetsEvent, a.Scope)
+	t := c.trigger(in, a.Trigger, a.TriggerExprID, a.SignalType, a.subsets, a.Scope)
 	if t == nil || t.Kind != bir.TriggerAccept {
 		return t
 	}
 	if t.Signal == "" {
-		t.Signal = ast.QualifiedNameText(a.SignalType)
+		t.Signal = a.SignalType.Notation()
 	}
 	if t.Subsets == nil {
-		t.Subsets = c.tree(a.SubsetsEvent, a.Scope)
+		t.Subsets = c.tree(a.subsets, a.Scope)
 	}
 	return t
 }
@@ -993,7 +1000,7 @@ func (c *closer) machine(g *StateGraph) *bir.Machine {
 	for _, entry := range entries {
 		rec.EntryTransitions = append(rec.EntryTransitions, bir.EntryTransition{
 			Origin:     closedOrigin(entry.Origin),
-			Guard:      c.expr(in, entry.GuardID, entry.Guard, entry.Scope),
+			Guard:      c.expr(in, entry.GuardID, entry.guard, entry.Scope),
 			Target:     bir.StateID(entry.TargetID),
 			Via:        bir.PseudoID(entry.ViaID),
 			Effect:     m.behaviors(entry.Effect),
@@ -1037,10 +1044,10 @@ func (m *machineCloser) runToCompletion(rtc RunToCompletion) *bir.RunToCompletio
 		return nil
 	}
 	return &bir.RunToCompletion{
-		Value:      m.expr(m.in, rtc.ValueID, rtc.Value, rtc.ValueScope),
+		Value:      m.expr(m.in, rtc.ValueID, rtc.value, rtc.ValueScope),
 		ValueScope: m.scope(rtc.ValueScope),
-		ValueOwner: bir.StateID(m.g.idOf[rtc.ValueOwner]),
-		Scope:      bir.StateID(m.g.idOf[rtc.Scope]),
+		ValueOwner: bir.StateID(m.g.idOf[rtc.valueOwner]),
+		Scope:      bir.StateID(m.g.idOf[rtc.scope]),
 	}
 }
 
@@ -1083,8 +1090,8 @@ func (m *machineCloser) pseudo(id int) bir.Pseudostate {
 		rec.Origin = closedOrigin(m.g.PseudoOrigins[id])
 	}
 	if p.fork != nil {
-		plan := &bir.ForkPlan{Owner: bir.StateID(m.g.idOf[p.fork.Owner])}
-		for region, t := range p.fork.Branches {
+		plan := &bir.ForkPlan{Owner: bir.StateID(m.g.idOf[p.fork.owner])}
+		for region, t := range p.fork.branches {
 			plan.Branches = append(plan.Branches, m.branch(region, t))
 		}
 		slices.SortFunc(plan.Branches, func(a, b bir.PlanBranch) int {
@@ -1093,7 +1100,7 @@ func (m *machineCloser) pseudo(id int) bir.Pseudostate {
 		rec.Fork = plan
 	}
 	if p.join != nil {
-		plan := &bir.JoinPlan{Owner: bir.StateID(m.g.idOf[p.join.Owner])}
+		plan := &bir.JoinPlan{Owner: bir.StateID(m.g.idOf[p.join.owner])}
 		for t, region := range p.join.Regions {
 			plan.Branches = append(plan.Branches, m.branch(region, t))
 		}
@@ -1139,9 +1146,9 @@ func (m *machineCloser) transition(id int, t *Transition) bir.Transition {
 		Source:    closedVertex(t.SourceRef),
 		Target:    closedVertex(t.TargetRef),
 		Owner:     bir.StateID(t.OwnerID),
-		Trigger:   m.trigger(m.in, t.Trigger, t.TriggerExprID, nil, nil, t.Scope),
+		Trigger:   m.trigger(m.in, t.trigger, t.TriggerExprID, t.SignalType, nil, t.Scope),
 		Accepted:  t.Accepted,
-		Guard:     m.expr(m.in, t.GuardID, t.Guard, t.Scope),
+		Guard:     m.expr(m.in, t.GuardID, t.guard, t.Scope),
 		Effect:    m.behaviors(t.Effect),
 		Via:       t.Via,
 		ViaSelf:   t.ViaSelf,
@@ -1153,7 +1160,7 @@ func (m *machineCloser) transition(id int, t *Transition) bir.Transition {
 		rec.Origin = closedOrigin(m.g.TransOrigins[id])
 	}
 	if p := t.Probability; p != nil {
-		rec.Probability = m.expr(m.in, p.ExprID, p.Expr, t.Scope)
+		rec.Probability = m.expr(m.in, p.ExprID, p.expr, t.Scope)
 	}
 	return rec
 }
@@ -1170,19 +1177,19 @@ func (m *machineCloser) behavior(b StateBehavior) bir.Behavior {
 	rec := bir.Behavior{
 		Name:         b.Name,
 		Body:         m.statements(m.in, b.Body),
-		Nodes:        nodeNames(b.Nodes),
-		Multiplicity: m.multiplicity(b.Multiplicity, b.Scope),
+		Nodes:        nodeNames(b.nodes),
+		Multiplicity: m.multiplicity(b.multiplicity, b.Scope),
 		Scope:        m.scope(b.Scope),
 		Owner:        bir.StateID(b.OwnerID),
 		Features:     m.features(m.in, m.g.BehaviorFeatures(b)),
-		Stepped:      b.Block != nil,
+		Stepped:      b.block != nil,
 		Ordered:      b.Ordered,
 	}
-	for i, node := range b.Nodes {
-		if mult := b.Multiplicities[node]; mult != nil {
+	for i, node := range b.nodes {
+		if mult := b.multiplicities[node]; mult != nil {
 			rec.NodeCounts = append(rec.NodeCounts, bir.NodeCount{Node: tableIndex(i + 1), Multiplicity: *m.multiplicity(mult, b.Scope)})
 		}
 	}
-	rec.Block = m.declared[b.Block]
+	rec.Block = m.declared[b.block]
 	return rec
 }

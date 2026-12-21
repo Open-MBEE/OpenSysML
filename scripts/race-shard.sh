@@ -8,8 +8,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 shards='runtime|runtime-corpus|runtime-exploration|model|smt|corpus|corpus-sweep-committed|corpus-sweep-corpora|export|export-library|export-examples|export-corpus|graph|graph-corpora|codegen|translate|translate-structure|grpc|tools|internal|rest|migrate|cli'
-# The shards whose one test walks the example models, which the queue tier (make test-queue) runs race-free over the subset;
-# export-library walks the bundled libraries, grpc's sweeps share a shard with race-prone tests and translate-structure compares its models concurrently: all keep -race.
+# The queue runs these example sweeps race-free over the construct-cover subset.
+# translate-structure runs race-free over the whole corpus, not over the subset.
 sweeps='corpus-sweep-committed corpus-sweep-corpora export-corpus export-examples'
 
 if [[ $# -eq 1 && $1 == --sweeps ]]; then

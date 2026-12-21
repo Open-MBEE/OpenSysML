@@ -101,7 +101,8 @@ no record.
   form it was written in, its origin, the action it performs (`call`: the name as written, a
   `part.callee` chain or a `Callee(...)` invocation with its arguments, and whether it is named
   by reference), its successions, object flows, statements, features, accept, subflow and order
-  metadata.
+  metadata. A succession a succession flow states names that flow by `flow`, its position among
+  the object flows of the node both leave.
 - **`machine`**: the states, regions, pseudostates, terminate actions, transitions and entry
   transitions of a state machine, each a table, with the orders the executor walks them in. A
   fork's branches are in region order and a join's in transition order. A transition's `group`
@@ -118,7 +119,7 @@ An origin is the record's path, kind word and name, with its element id when it 
 ## The model document
 
 `<model>.ir.json` is a `model` (`$defs/model` of the schema): the tables of an artifact, shared
-by every behavior of the model, and four more.
+by every behavior of the model, and six more.
 
 - **`behaviors`**: the model's actions and state machines, an element's members in declaration
   order before those a branch or a loop of it declares (every one a
@@ -163,8 +164,29 @@ by every behavior of the model, and four more.
   owns, a `result`), `held` by an object, a `frame` feature, a `self`, a `connectorObject`,
   an `enumeration` with its `literals` (the unnamed ones included) or a `variation` point with its `variants`, the enumeration it is a
   `literalOf` with the `literalValue` it declares and the variation point it is a `variantOf`, a feature's effective `types` and
-  the types it `unions`. An element with none of these has no record, and a reader answers
-  the empty one for it.
+  the types it `unions`, and the `connectors` of no name an object of it owns. An element
+  with none of these has no record, and a reader answers the empty one for it.
+- **`connectors`**: the ends an object of a connector usage attaches, one record for each
+  related element that has any: a connection, interface or allocation with a `connect` clause
+  or `end`s in its body, a binding, a flow's `from` and `to`, and a usage that redefines one
+  and declares no end of its own, which attaches the ends of what it redefines. A record
+  names the `scope` its ends are read in, that of the usage declaring them, and each end in
+  declaration order: the `name` of the end feature its position occupies and whether it is
+  `named` at all, the end `feature` the name comes from and the end's own declaration
+  (`declared`) when the model has them, the expression reading the feature it attaches to
+  (`attachment`), and for an indexed end the `index` and the whole indexed read
+  (`selection`). A connector usage that declares no name is registered in no scope, so no
+  member lookup finds it: it is an element of the model all the same, named by the
+  `connectors` of the traits of each type whose objects own it.
+- **`metadata`**: the metadata annotating an element, one record for each element of any
+  kind, a package among them, that something annotates. Its `annotations` are in the order
+  `.metadata` reads them, by the document stating each and then by position, and each names
+  the metadata `type` an object of it is made of, whether it is stated `about` the element
+  from elsewhere, whether the element owns it (`owned`; `.metadata` reads those alone), and the
+  `values` its body binds: the `feature` of the type, the `value` expression with the
+  `scope` it resolves names in, and under `nested` the values a nested body binds on the
+  object that feature holds. A feature the body leaves unbound keeps what the type's shape
+  states. The reflective metaobject `.metadata` appends is not in the record.
 
 The root of the schema stays one behavior alone, the `artifact`, because that is what a
 graph's id digests: a shape changes when a general of the type changes, and a graph's id
@@ -175,9 +197,11 @@ instantiates an object from, through `lower.Shapes`; relations are read from the
 model (`DirectSupertypes`, `ReferencedFeature`, `DirectRedefinedFeatures`, and `LookupMember` under each of `MemberNames`)
 through `lower.Content`, and traits from the same predicates the interpreter asks
 (`EffectiveDirection`, `IsVariationFeature`, `VariantsOf`, `FeatureTypes`, `IsParameter` and
-the rest). The determinism test asks a reader of each decoded corpus model all
+the rest), and connector ends from `ConnectorObjectEnds`, the list the interpreter attaches
+a connector object from, and metadata from `ElementMetadataOf`. The determinism test asks a reader of each decoded corpus model all
 that every related element specializes and redefines and its member under every name it or a
-direct general has one, and its traits, and holds the answers to the semantic model's.
+direct general has one, its traits and its ends, and of every element its metadata, and holds the answers to the
+semantic model's.
 
 ## What version 1 does not carry
 
@@ -190,8 +214,8 @@ direct general has one, and its traits, and holds the answers to the semantic mo
   scope, and a performed action by the name its call spells. A model carries the features,
   types, multiplicities and values of its elements as shapes, and what each specializes,
   references and redefines with its members by name as relations, and what each is declared
-  or classified as as traits; an element's metadata, the
-  ends of a connector, the members and imports of a package and the other questions the
+  or classified as as traits, the ends a connector attaches and the metadata annotating it; the reflective metaobject of
+  an element, the members and imports of a package and the other questions the
   interpreter asks of a declaration are not in it, so the interpreter cannot yet run from a
   decoded model, and names lowering left to the run are carried as written.
 - **Calculations.** A calculation body is not an artifact kind.

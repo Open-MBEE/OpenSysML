@@ -122,7 +122,7 @@ func (h *constraintStmtHost) performNode(engine *stmtEngine, graph *lower.Action
 	defer engine.env.leave(engine.ctx, true)
 	defer engine.enterActivation()()
 	for _, feature := range graph.FeaturesOf(nodeID(graph, node)) {
-		if feature.Value == nil {
+		if !feature.Bound() {
 			engine.env.declareUnvalued(feature.Name)
 			continue
 		}

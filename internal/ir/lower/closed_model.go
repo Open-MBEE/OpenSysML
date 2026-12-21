@@ -65,6 +65,9 @@ type NamedMember struct {
 // ElementTraits is what a type or a feature is declared or classified as, as the closed
 // model states it (bir.Traits).
 type ElementTraits struct {
+	// Connectors is the connector usages of no name an object of the element owns. Each
+	// is one symbol however often it is answered.
+	Connectors []*symbols.Symbol
 	// LiteralValue is the value a literal declares and LiteralScope where it is read.
 	LiteralValue                       ast.Node
 	LiteralScope                       *symbols.Scope
@@ -77,6 +80,13 @@ type ElementTraits struct {
 	Literals, Variants, Types, Unions  []*symbols.Symbol
 }
 
+// ConnectorEnds is the ends an object of a connector usage attaches, as the closed model
+// states them (bir.Connector): Scope is where they read the features they name.
+type ConnectorEnds struct {
+	Scope *symbols.Scope
+	Ends  []semantics.ConnectorEndAttachment
+}
+
 // Content answers what a closed model states of an element beside its record.
 type Content interface {
 	Shapes
@@ -84,6 +94,11 @@ type Content interface {
 	RelationsOf(element *symbols.Symbol) (ElementRelations, bool)
 	// TraitsOf is what a type or a feature is declared or classified as.
 	TraitsOf(element *symbols.Symbol) ElementTraits
+	// EndsOf is the ends an object of a connector usage attaches; none for any other element.
+	EndsOf(element *symbols.Symbol) ConnectorEnds
+	// MetadataOf is the metadata annotating an element, of any kind, in the order
+	// `.metadata` reads it.
+	MetadataOf(element *symbols.Symbol) []semantics.ElementMetadata
 }
 
 // CloseModel is the behaviors in closed form over tables they share, with the shape and
@@ -119,7 +134,7 @@ func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Sh
 		}
 		model.Units = append(model.Units, unit)
 	}
-	model.Shapes, model.Relations, model.Traits = c.content(shapes)
+	model.Shapes, model.Relations, model.Traits, model.Connectors, model.Metadata = c.content(shapes)
 	art, err := c.finish()
 	if err != nil {
 		return nil, nil, err
@@ -128,18 +143,16 @@ func CloseModel(resolver *resolve.Resolver, behaviors []ModelBehavior, shapes Sh
 	return model, c.symbols, nil
 }
 
-// content writes the shape, the relations and the traits of each element in the order the element
-// table gained it. Either names elements of its own, a shape states values, and a flow or
-// an expression written for one names more, so it writes flows, expressions and content
-// until none is left.
-func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Relations, traits []bir.Traits) {
+// content writes the shape, relations, traits and ends of each element in table order,
+// then the flows and expressions those name, until none is left.
+func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Relations, traits []bir.Traits, connectors []bir.Connector, metadata []bir.Metadata) {
 	related, _ := source.(Content)
 	for done := 0; ; {
 		c.drain()
 		c.closeExprs()
 		if source == nil || done == len(c.symbols) {
 			if len(c.pending) == 0 && c.exprsClosed() {
-				return shapes, relations, traits
+				return shapes, relations, traits, connectors, metadata
 			}
 			continue
 		}
@@ -155,11 +168,17 @@ func (c *closer) content(source Shapes) (shapes []bir.Shape, relations []bir.Rel
 			if related == nil {
 				continue
 			}
+			if annotations := related.MetadataOf(c.symbols[done]); len(annotations) > 0 {
+				metadata = append(metadata, c.metadata(ref, annotations))
+			}
 			if r, ok := related.RelationsOf(c.symbols[done]); ok {
 				relations = append(relations, c.relations(ref, r))
 				// An element with no trait has no record.
 				if rec := c.traits(ref, related.TraitsOf(c.symbols[done])); !rec.Empty() {
 					traits = append(traits, rec)
+				}
+				if ends := related.EndsOf(c.symbols[done]); len(ends.Ends) > 0 {
+					connectors = append(connectors, c.connector(ref, ends))
 				}
 			}
 		}
@@ -176,6 +195,44 @@ func (c *closer) relations(ref bir.ElementRef, r ElementRelations) bir.Relations
 	}
 	for _, m := range r.Members {
 		rec.Members = append(rec.Members, bir.Member{Name: m.Name, Element: c.element(m.Member)})
+	}
+	return rec
+}
+
+func (c *closer) metadata(ref bir.ElementRef, annotations []semantics.ElementMetadata) bir.Metadata {
+	rec := bir.Metadata{Element: ref, Annotations: make([]bir.Annotation, 0, len(annotations))}
+	for _, a := range annotations {
+		rec.Annotations = append(rec.Annotations, bir.Annotation{
+			Type: c.element(a.Type), About: a.About, Owned: a.Owned, Values: c.annotationValues(a.Bindings),
+		})
+	}
+	return rec
+}
+
+func (c *closer) annotationValues(bindings []semantics.MetadataBinding) []bir.AnnotationValue {
+	var out []bir.AnnotationValue
+	for _, b := range bindings {
+		value := bir.AnnotationValue{Feature: b.Feature, Nested: c.annotationValues(b.Nested)}
+		if value.Value = c.tree(b.Value, b.Scope); value.Value != nil {
+			value.Scope = c.scope(b.Scope)
+		}
+		out = append(out, value)
+	}
+	return out
+}
+
+func (c *closer) connector(ref bir.ElementRef, ends ConnectorEnds) bir.Connector {
+	rec := bir.Connector{Element: ref, Scope: c.scope(ends.Scope), Ends: make([]bir.End, 0, len(ends.Ends))}
+	for _, end := range ends.Ends {
+		rec.Ends = append(rec.Ends, bir.End{
+			Name:       end.Name,
+			Named:      end.Named,
+			Feature:    c.element(end.EndFeature),
+			Declared:   c.element(end.Declared),
+			Attachment: c.tree(end.Attachment, ends.Scope),
+			Index:      c.tree(end.Index, ends.Scope),
+			Selection:  c.tree(end.Selection, ends.Scope),
+		})
 	}
 	return rec
 }
@@ -201,6 +258,9 @@ func (c *closer) traits(ref bir.ElementRef, t ElementTraits) bir.Traits {
 	}
 	if rec.LiteralValue = c.tree(t.LiteralValue, t.LiteralScope); rec.LiteralValue != nil {
 		rec.LiteralScope = c.scope(t.LiteralScope)
+	}
+	for _, connector := range t.Connectors {
+		rec.Connectors = append(rec.Connectors, c.element(connector))
 	}
 	for _, literal := range t.Literals {
 		rec.Literals = append(rec.Literals, c.element(literal))

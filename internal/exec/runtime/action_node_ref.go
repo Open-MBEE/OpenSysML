@@ -33,6 +33,11 @@ func (r NodeRef) Origin() program.Origin {
 	return r.Graph.Origins[r.ID]
 }
 
+// describe names the node for a diagnostic by its origin (`node a`, else `the if action`).
+//
+//go:noinline
+func (r NodeRef) describe() string { return r.Origin().String() }
+
 // Node is the declaration the reference names, nil for none.
 func (r NodeRef) Node() ast.Node {
 	if r.Graph == nil {

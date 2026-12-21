@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -85,8 +87,10 @@ type enabledMove struct {
 	Owner checkedExecutor
 	// Token is the token an action's move advances, 0 for a state machine's.
 	Token int64
-	// Node is where the token sits, or the state whose do behavior steps; nil for a dispatch.
+	// Node is where the token sits; nil for a state machine's move.
 	Node ast.Node
+	// State is the state a machine's move enters or whose do behavior steps; 0 for a dispatch.
+	State program.StateID
 	// Picks resolve the choice points the move draws, in order; a choice past
 	// them takes its first alternative and reveals its siblings.
 	Picks []int
@@ -108,7 +112,7 @@ func (m enabledMove) String() string {
 
 // sameUnit reports whether the two are one executor acting one unit, whatever they pick.
 func (m enabledMove) sameUnit(o enabledMove) bool {
-	return m.Owner == o.Owner && m.Token == o.Token && m.Kind == o.Kind && m.Node == o.Node
+	return m.Owner == o.Owner && m.Token == o.Token && m.Kind == o.Kind && m.Node == o.Node && m.State == o.State
 }
 
 // same reports whether the two are one move: one unit taking one pick sequence.
@@ -156,14 +160,14 @@ func (e *ActionExecutor) moveKindOf(t Token) moveKind {
 	if t.body != nil {
 		return moveResume
 	}
-	switch t.Node().(type) {
-	case *ast.JoinNode:
+	switch t.form() {
+	case lower.FormJoin:
 		return moveJoin
-	case *ast.DecisionNode:
+	case lower.FormDecision:
 		return moveDecision
-	case *ast.Usage:
+	case lower.FormUsage:
 		if accept, isAccept := e.graphOf(t.frame).AcceptOf(t.Location.ID); isAccept {
-			if accept.Trigger != nil {
+			if accept.Awaits.Kind != lower.TriggerNone {
 				return moveTrigger
 			}
 			return moveAccept
@@ -216,8 +220,8 @@ func (e *StateExecutor) enabledMoves() []enabledMove {
 				}
 				picks = []int{pick}
 			}
-			owner := e.stateDecl(item.owner)
-			moves = append(moves, enabledMove{Owner: e, Node: owner, Label: e.entryLabel(owner), Kind: moveEntry, Picks: picks})
+			owner := item.owner
+			moves = append(moves, enabledMove{Owner: e, State: owner, Label: e.entryLabel(owner), Kind: moveEntry, Picks: picks})
 		}
 		return moves
 	}
@@ -246,7 +250,7 @@ func (e *StateExecutor) doMoves(due []*doAction, picked bool) []enabledMove {
 	moves := make([]enabledMove, 0, len(due))
 	names := e.stateNames(e.statesOf(due))
 	for i, act := range due {
-		m := enabledMove{Owner: e, Node: e.stateDecl(act.state), Kind: moveDoStep, Label: "do " + names[i]}
+		m := enabledMove{Owner: e, State: act.state, Kind: moveDoStep, Label: "do " + names[i]}
 		if picked {
 			m.Picks = []int{i}
 		}
@@ -255,10 +259,10 @@ func (e *StateExecutor) doMoves(due []*doAction, picked bool) []enabledMove {
 	return moves
 }
 
-func (e *StateExecutor) statesOf(acts []*doAction) []*ast.StateNode {
-	states := make([]*ast.StateNode, len(acts))
+func (e *StateExecutor) statesOf(acts []*doAction) []program.StateID {
+	states := make([]program.StateID, len(acts))
 	for i, act := range acts {
-		states[i] = e.stateDecl(act.state)
+		states[i] = act.state
 	}
 	return states
 }

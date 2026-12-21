@@ -450,9 +450,8 @@ test: stdlib-snapshot ## Run Go tests with race detection and coverage
 	go test -v -race -pgo=off -timeout 45m -coverprofile=coverage.txt -covermode=atomic ./...
 	go test -C $(TOOLS_DIR) -v -race -pgo=off -timeout 45m ./...
 
-# Run race-free by their own gate steps in the PR workflow's static-and-integrity job; the two element-form
-# differentials are there as each takes 24-26 minutes under -race, more than the rest shard's hour holds.
-RACE_SHARD_SKIP := ^(TestTrainingExamplesSemanticErrors|TestSymbolStructureMatchesGraphStructure|TestCorpusGatesCacheStateIndependent|TestPilotCorporaDiagnostics|TestPilotLibraryXMI|TestPSSMSuiteMigration|TestDifferentialRandomizedAssignments|TestDifferentialConformanceCorpus|TestDifferentialStandardLibrary|TestDifferentialTrainingCorpus|TestPortability|TestPortabilityGateIsRequired)$$
+# Run race-free by their own gate steps in the PR workflow's static-and-integrity job.
+RACE_SHARD_SKIP := ^(TestTrainingExamplesSemanticErrors|TestCorpusGatesCacheStateIndependent|TestPilotCorporaDiagnostics|TestPilotLibraryXMI|TestPSSMSuiteMigration|TestDifferentialRandomizedAssignments|TestDifferentialConformanceCorpus|TestDifferentialStandardLibrary|TestDifferentialTrainingCorpus|TestPortability|TestPortabilityGateIsRequired)$$
 # The runtime-corpus shard runs the four suites that walk the conformance corpus; the exploration
 # suite is as long as those four together, so runtime-exploration runs it as a shard of its own.
 RACE_RUNTIME_EXPLORATION := ^TestExploreWithIsExploreOverTheConformanceCorpus$$
@@ -490,7 +489,7 @@ SHARD_SELECT_export-examples = -run '$(RACE_EXPORT_EXAMPLES)' -skip '$(RACE_SHAR
 SHARD_SELECT_export = -skip '$(RACE_SHARD_SKIP)|$(RACE_EXPORT_CORPUS)|$(RACE_EXPORT_LIBRARY)|$(RACE_EXPORT_EXAMPLES)'
 SHARD_SELECT_graph-corpora = -run '$(RACE_GRAPH_CORPORA)' -skip '$(RACE_SHARD_SKIP)'
 SHARD_SELECT_graph = -skip '$(RACE_SHARD_SKIP)|$(RACE_GRAPH_CORPORA)'
-SHARD_SELECT_translate-structure = -run '$(RACE_TRANSLATE_STRUCTURE)' -skip '$(RACE_SHARD_SKIP)'
+SHARD_SELECT_translate-structure = -run '$(RACE_TRANSLATE_STRUCTURE)'
 SHARD_SELECT_translate = -skip '$(RACE_SHARD_SKIP)|$(RACE_TRANSLATE_STRUCTURE)'
 SHARD_SELECT = $(or $(SHARD_SELECT_$(SHARD)),-skip '$(RACE_SHARD_SKIP)')
 # -race for the race suite (test-shard); test-quick runs the same shards with it empty.
@@ -528,12 +527,13 @@ test-quick: $(if $(SKIP_STDLIB_SNAPSHOT),,stdlib-snapshot) ## Run the race-free 
 
 test-queue: $(if $(SKIP_STDLIB_SNAPSHOT),,stdlib-snapshot) ## Run the merge queue's tier over one or more race shards, in turn (SHARDS="export-corpus" | "rest grpc" | ...)
 	@echo "Running the queue tier, shards $(SHARDS)..."
-	@# The merge queue runs this: test-shard with -race on every shard but the examples/ sweeps
-	@# (scripts/race-shard.sh --sweeps), which run without -race over the construct-cover subset.
+	@# The queue runs examples/ sweeps race-free over the construct-cover subset.
+	@# Its static gate runs the structure differential race-free over the whole corpus.
 	@test -n "$(SHARDS)" || { echo "Error: set SHARDS to one or more of runtime runtime-corpus runtime-exploration model smt corpus corpus-sweep-committed corpus-sweep-corpora export export-library export-examples export-corpus graph graph-corpora codegen translate translate-structure grpc tools internal rest migrate cli"; exit 1; }
 	sweeps=" $$(scripts/race-shard.sh --sweeps | tr '\n' ' ')" && for shard in $(SHARDS); do \
-		case "$$sweeps" in \
-			*" $$shard "*) OPENSYSML_CORPUS_SUBSET=construct-cover $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_RACE= TEST_SHARD_COMPILE_ONLY=$(TEST_SHARD_COMPILE_ONLY) ;; \
+		case "$$shard:$$sweeps" in \
+			translate-structure:*) $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_RACE= TEST_SHARD_COMPILE_ONLY=$(TEST_SHARD_COMPILE_ONLY) ;; \
+			*:*" $$shard "*) OPENSYSML_CORPUS_SUBSET=construct-cover $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_RACE= TEST_SHARD_COMPILE_ONLY=$(TEST_SHARD_COMPILE_ONLY) ;; \
 			*) $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_COMPILE_ONLY=$(TEST_SHARD_COMPILE_ONLY) ;; \
 		esac || exit 1; \
 	done

@@ -64,7 +64,7 @@ func (e *performances) endPerformances(perf *actionFrame, targets []*actionFrame
 		if target.ended {
 			return fmt.Errorf("%w: %s", errPerformanceEnded, target.describe())
 		}
-		if target.node == nil && !e.owner.endsOwn() {
+		if target.decl() == nil && !e.owner.endsOwn() {
 			return fmt.Errorf("%w: 'terminate' of %s is not executable", errStatementNotExecutable, target.describe())
 		}
 	}
@@ -85,7 +85,7 @@ func (e *performances) terminatedUsage(perf *actionFrame, graph *lower.ActionGra
 	if !terminates(err, perf) {
 		return err
 	}
-	s, ok := graph.TerminateUsage(perf.node)
+	s, ok := graph.TerminateUsage(perf.decl())
 	if !ok {
 		return err
 	}
@@ -120,14 +120,15 @@ func (e *performances) terminateTargets(perf *actionFrame, s lower.Effect) ([]*a
 		return []*actionFrame{perf.parent}, nil
 	case lower.TerminateNode:
 		for f := perf; f != nil; f = f.parent {
-			if f.node == s.Target && !f.body {
-				ongoing := e.ongoingWith(f, s.Target)
-				pending, err := e.flow.beginPending(f.parent, s.Target)
+			if f.decl() == s.Target && !f.body {
+				ongoing := e.ongoingWith(f)
+				pending, err := e.flow.beginPending(f.parent, f.at)
 				return append(ongoing, pending...), err
 			}
-			latest, performed := f.subactions[f.refUnder(s.Target)]
-			ongoing := e.flow.ongoing(f, s.Target)
-			pending, err := e.flow.beginPending(f, s.Target)
+			target := f.refUnder(s.Target)
+			latest, performed := f.subactions[target]
+			ongoing := e.flow.ongoing(f, target)
+			pending, err := e.flow.beginPending(f, target)
 			if err != nil {
 				return nil, err
 			}
@@ -159,13 +160,13 @@ func (f *actionFrame) declaresAround(node ast.Node) bool {
 	return false
 }
 
-// ongoingWith returns the ongoing performances of node in the flow of within, a performance
-// of node itself, which is among them: the performance running the statement is never left out.
-func (e *performances) ongoingWith(within *actionFrame, node ast.Node) []*actionFrame {
+// ongoingWith returns the ongoing performances of within's node in the flow it is a step of;
+// within is among them: the performance running the statement is never left out.
+func (e *performances) ongoingWith(within *actionFrame) []*actionFrame {
 	if within.parent == nil {
 		return []*actionFrame{within}
 	}
-	ongoing := e.flow.ongoing(within.parent, node)
+	ongoing := e.flow.ongoing(within.parent, within.at)
 	if !slices.Contains(ongoing, within) {
 		ongoing = append([]*actionFrame{within}, ongoing...)
 	}
@@ -175,11 +176,14 @@ func (e *performances) ongoingWith(within *actionFrame, node ast.Node) []*action
 // ongoing returns the performances of node in parent's flow still running: parent holds
 // the latest, tokens run in or hold paused the earlier ones. The earliest begun comes
 // first, those begun together in the order of the lowest token ID holding them.
-func (e *ActionExecutor) ongoing(parent *actionFrame, node ast.Node) []*actionFrame {
+func (e *ActionExecutor) ongoing(parent *actionFrame, node NodeRef) []*actionFrame {
+	if node == (NodeRef{}) {
+		return nil
+	}
 	var found []*actionFrame
 	holder := make(map[*actionFrame]int64)
 	add := func(f *actionFrame, token int64) {
-		if f == nil || f.parent != parent || f.node != node || f.ended {
+		if f == nil || f.parent != parent || f.at != node || f.ended {
 			return
 		}
 		if held, ok := holder[f]; !ok || token < held {
@@ -189,9 +193,9 @@ func (e *ActionExecutor) ongoing(parent *actionFrame, node ast.Node) []*actionFr
 			found = append(found, f)
 		}
 	}
-	add(parent.subactions[parent.refUnder(node)], math.MaxInt64)
+	add(parent.subactions[node], math.MaxInt64)
 	for _, state := range parent.repeats {
-		if state.node != node {
+		if state.at != node {
 			continue
 		}
 		for i, perf := range state.live {
@@ -215,20 +219,20 @@ func (e *ActionExecutor) ongoing(parent *actionFrame, node ast.Node) []*actionFr
 // beginPending begins, for each token of parent's flow parked at node with its step not
 // begun (a fork's sibling, an accept still waiting), the performance the step is: named by
 // a terminate, it ends before doing anything (endPending). Lowest token ID first.
-func (e *ActionExecutor) beginPending(parent *actionFrame, node ast.Node) ([]*actionFrame, error) {
-	if parent == nil {
+func (e *ActionExecutor) beginPending(parent *actionFrame, node NodeRef) ([]*actionFrame, error) {
+	if parent == nil || node == (NodeRef{}) {
 		return nil, nil
 	}
 	var parked []int64
 	for _, token := range e.tokens {
-		if token.frame == parent && token.Node() == node && token.body == nil {
+		if token.frame == parent && token.Location == node && token.body == nil {
 			parked = append(parked, token.ID)
 		}
 	}
 	slices.Sort(parked)
 	var begun []*actionFrame
 	for _, id := range parked {
-		perf, err := e.beginPerformance(parent, e.graphOf(parent), node, nil, nil, nil, nil)
+		perf, err := e.beginPerformance(parent, e.graphOf(parent), node.Node(), nil, nil, nil, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -424,7 +428,7 @@ func (e *ActionExecutor) leaveTerminated(tokenIdx int, perf *actionFrame) error 
 	token.repetition = perf.repetition
 	token.repetitionGroup = perf.repetitionGroup
 	if tr := e.trace(); tr != nil {
-		tr.recordActionNodeExit(ActionNodeName(perf.node))
+		tr.recordActionNodeExit(perf.name())
 	}
 	if err := e.endPerformance(perf); err != nil {
 		return err

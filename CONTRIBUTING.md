@@ -281,8 +281,8 @@ needs to require.
 | Event | Tier | Race detector | Corpus the `examples/` sweeps walk | Derived-property differential |
 |---|---|---|---|---|
 | A push to a pull request | quick | none | whole | on what can move its baseline |
-| The merge queue's commit (`merge_group`) | queue | every shard but the sweeps | the committed construct-cover subset | no |
-| The label `ci:full`, an unclaimed path, the nightly full scan, `workflow_dispatch` | full | every shard | whole | on what can move its baseline (everything on an unclaimed path) |
+| The merge queue's commit (`merge_group`) | queue | every shard but the sweeps and `translate-structure` | the committed construct-cover subset for the sweeps | no |
+| The label `ci:full`, an unclaimed path, the nightly full scan, `workflow_dispatch` | full | every shard but `translate-structure` | whole | on what can move its baseline (everything on an unclaimed path) |
 
 The derived-property differential (`Derived-property differential reproduces its baseline`,
 `go run -C tools ./cmd/pilot-apijson-diff -check -pilot-record build/pilot-apijson-record`: Java and
@@ -330,8 +330,8 @@ client wait for the full tier. Only a push touching a path no area claims escala
 the full tier (`scripts/ci-changed-areas.sh`, and its test pins it).
 
 **The queue tier** runs on the merge queue's commit (below). It runs every job and gate of the
-full tier — gofmt, `go vet`, `make lint`, every shard of the test suite (twenty-one, in twenty jobs, `make
-test-queue`), the binaries, the conformance suite over each transport, the
+full tier — gofmt, `go vet`, `make lint`, the test suite (`make test-queue` and the static gates),
+the binaries, the conformance suite over each transport, the
 protobuf lint and wire-compatibility checks, the documentation hygiene checks (`make docs-check`,
 `make man-check` and the census check), the site build, the PDF toolchain, and in each client's
 job the release-digest copy it ships and the stubs it commits — with three economies. Two are on
@@ -341,16 +341,18 @@ round-trip gate steps). The third is the clients, editors and plugins: as in the
 group runs only those whose own paths changed, not the fan-out from a service change to every
 client, because every client job fetches its toolchain and dependencies from a registry (PyPI,
 Maven Central, npm, crates.io, the Julia registry, ftp.gnu.org) and one registry timeout fails
-the whole group. Every other shard runs under `-race`, over everything, so what the queue tier
-does not do is run the race detector over the sweeps, walk the whole corpus, and fan a service
-change out to the clients. The nightly full scan does all three on develop's head.
+the whole group. Apart from the sweeps and `translate-structure`, shards run under `-race`.
+The structure differential runs race-free over the whole corpus in the queue and full static
+gates. Locally, `make test-queue SHARDS=translate-structure` runs that same test race-free, as
+does the quick tier's Go matrix.
 
 **The full tier** runs on any pull request carrying the label `ci:full` (adding it re-runs the
 current head), on an unclaimed-path push, on develop's head every night
 (`.github/workflows/full-scan.yml`, 12:07 UTC, the hour the runner pool is idlest; it skips a
 head that already has a full-tier run) and on demand (`workflow_dispatch` of `pr.yml` on any
 ref, with a `tier` input that defaults to full). It is the queue tier without the economies:
-the race-enabled suite over the whole corpus (`make test-shard`), and it downloads the OMG
+the race-enabled suite over the whole corpus (`make test-shard`), with the race-free structure
+differential in the static gate, and it downloads the OMG
 corpora before the suite and runs each corpus gate as its own step, so those gates are required
 rather than skipped. CircleCI's `go-race-test`, `go-coverage` and the release workflow are the
 full scan too: a push to `main`, and a `v*` tag whose commit has no full-tier run, run

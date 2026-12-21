@@ -160,14 +160,11 @@ func shardArrayEntries(body string) []string {
 	return entries
 }
 
-// TestPRWorkflowMatricesCoverTheRaceShards: the full tier runs every race shard but
-// tools (tests/wasm is the WebAssembly gate job there, the tools module rides with
-// rest), and the quick tier's groups together name each of those shards once (make
-// test-quick runs a group's shards in turn, with their selections, without -race).
-
 // isCorpusShard says whether a shard is a by-test-name part of another shard's package
 // (runtime-corpus, export-corpus, corpus-sweep-corpora, ...): the hyphenated names.
 func isCorpusShard(shard string) bool { return strings.Contains(shard, "-") }
+
+// TestPRWorkflowMatricesCoverTheRaceShards excludes shards run outside the Go matrix.
 func TestPRWorkflowMatricesCoverTheRaceShards(t *testing.T) {
 	shards := raceShards(t)
 	workflow := readRepoFile(t, ".github/workflows/pr.yml")
@@ -182,14 +179,15 @@ func TestPRWorkflowMatricesCoverTheRaceShards(t *testing.T) {
 		}
 		return out
 	}
-	// A full-tier job may run several shards in turn, as translate and translate-structure do.
 	var full []string
 	for _, group := range quoted(matrices[0][1]) {
 		full = append(full, workflowQuickGroup.Split(strings.TrimSpace(group), -1)...)
 	}
-	wantFull := slices.DeleteFunc(slices.Clone(shards), func(s string) bool { return s == "tools" })
+	wantFull := slices.DeleteFunc(slices.Clone(shards), func(s string) bool {
+		return s == "tools" || s == "translate-structure"
+	})
 	if !slices.Equal(full, wantFull) {
-		t.Errorf("full tier go_shards %v, want the race shards but tools %v", full, wantFull)
+		t.Errorf("full tier go_shards %v, want race shards not run outside the matrix %v", full, wantFull)
 	}
 
 	var quick []string
@@ -197,9 +195,20 @@ func TestPRWorkflowMatricesCoverTheRaceShards(t *testing.T) {
 		quick = append(quick, workflowQuickGroup.Split(strings.TrimSpace(group), -1)...)
 	}
 	slices.Sort(quick)
-	wantQuick := slices.Sorted(slices.Values(wantFull))
+	wantQuick := slices.Sorted(slices.Values(append(slices.Clone(wantFull), "translate-structure")))
 	if !slices.Equal(quick, wantQuick) {
-		t.Errorf("quick tier groups name %v, want each full-tier shard once %v", quick, wantQuick)
+		t.Errorf("quick tier groups name %v, want each matrix shard and translate-structure once %v", quick, wantQuick)
+	}
+}
+
+func TestPRWorkflowRunsTheStructureDifferentialBeforeMerge(t *testing.T) {
+	workflow, _ := loadPRWorkflow(t)
+	step := prWorkflowStep(t, workflow, "static-and-integrity", "Run the structure differential gate")
+	if step.If != "needs.changes.outputs.tier != 'quick'" {
+		t.Errorf("structure differential must run on queue and full tiers, got if: %s", step.If)
+	}
+	if !strings.Contains(step.Run, "go test -count=1 -v ./internal/translate/export -run 'TestSymbolStructureMatchesGraphStructure$'") {
+		t.Errorf("structure differential must run race-free in the static gate, got: %s", step.Run)
 	}
 }
 
@@ -303,6 +312,16 @@ func TestGraphPatternPartitionsTheModelTests(t *testing.T) {
 // are internal/translate/export split the same way by RACE_TRANSLATE_STRUCTURE.
 func TestStructurePatternPartitionsTheTranslateTests(t *testing.T) {
 	corpusPatternPartitions(t, "RACE_TRANSLATE_STRUCTURE", makefileStructure, circleStructure, "translatestructure=", raceTranslate, 20)
+	if !strings.Contains(readRepoFile(t, "Makefile"), "\nSHARD_SELECT_translate-structure = -run '$(RACE_TRANSLATE_STRUCTURE)'\n") {
+		t.Error("make translate-structure must run the structure differential without a skip filter")
+	}
+}
+
+func TestQueueStructureShardRunsRaceFreeOverTheWholeCorpus(t *testing.T) {
+	makefile := readRepoFile(t, "Makefile")
+	if !strings.Contains(makefile, "translate-structure:*) $(MAKE) --no-print-directory test-shard SHARD=$$shard TEST_SHARD_RACE= ") {
+		t.Error("make test-queue must run translate-structure without -race or a corpus subset")
+	}
 }
 
 // TestGRPCLibrarySweepRunsOnItsOwnNode: CircleCI splits internal/frontend/grpc by -run and -skip over one pattern, which must name

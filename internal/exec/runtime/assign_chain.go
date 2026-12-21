@@ -59,7 +59,8 @@ func writeOnReached(ec *EvalContext, target *Instance, chain *lower.AssignTarget
 // than one, names no object to write on and is reported.
 func (ec *EvalContext) chainCarrier(target *lower.AssignTarget) (*Instance, error) {
 	// A chain through a step of the action performed starts at what the step's performance holds.
-	if name := simpleEndName(target.Base); name != "" {
+	base := treeOf(ec.exprs, target.BaseID)
+	if name := simpleEndName(base); name != "" {
 		if perf, declared, err := ec.lookupSubaction(name); declared {
 			if err != nil {
 				return nil, err
@@ -84,11 +85,11 @@ func (ec *EvalContext) chainCarrier(target *lower.AssignTarget) (*Instance, erro
 			}
 		}
 	}
-	value, err := ec.chainRoot(target.Base, target.BaseID)
+	value, err := ec.chainRoot(base, target.BaseID)
 	if err != nil {
 		return nil, err
 	}
-	return ec.chainSteps(value, lower.FeaturePath(target.Base), target.Steps)
+	return ec.chainSteps(value, lower.FeaturePath(base), target.Steps)
 }
 
 // chainSteps walks steps from value, which reached names, to the one object the last reaches.

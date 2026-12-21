@@ -16,10 +16,10 @@ The verdict is one line on stdout, `verified: <evidence>` or `unverified:
     from the github-actions app on the commit, whose check suite also holds at
     least one successful Go test job of an accepted tier. The job's name carries
     the tier (.github/workflows/pr.yml): `Go race tests (…)` is the full tier
-    (-race over the whole corpus), `Go queue tests (…)` the merge queue's
-    (-race everywhere but the examples/ sweeps, which run race-free over the
-    construct-cover subset), and `Go tests (…)` the quick tier of a
-    pull-request push, which never counts.
+    (whole-corpus race sweeps), `Go queue tests (…)` the merge queue's tier
+    (race-free sweeps over the construct-cover subset), and `Go tests (…)`
+    the quick tier of a pull-request push, which never counts.
+    The full and queue tiers run the whole-corpus structure differential race-free in the static gate.
   - CircleCI, for a tag only: a successful `build-test` workflow of a pipeline
     on the branch (main) whose commit is the tag's. Reading workflows needs
     CIRCLECI_API_TOKEN; without it this source reports unverified.
@@ -28,14 +28,15 @@ Which tiers each caller accepts, and why:
 
   - A push to develop (--branch develop) accepts the queue tier as well as the
     full one: every develop commit arrives through the merge queue, and the
-    nightly full scan gives develop its -race, whole-corpus run once a night, so
+    nightly full scan gives develop its full-tier run once a night, so
     build-test need not repeat the suite on every landing.
   - A push to main (--branch main, or no --branch) accepts only the full tier:
     a tag may rely on main's green build-test (below), so that build-test must
     itself be the full scan or have skipped on one.
   - A tag (--tag) accepts only the full tier, or a green CircleCI build-test of
-    main on the same commit: a release ships nothing the race detector has not
-    seen over the whole corpus, and main's own build-test is that run.
+    main on the same commit. Both use the whole corpus. GitHub runs the
+    structure differential race-free. It runs with -race when CircleCI runs
+    go-race-test rather than reusing a verified result.
   - The nightly full scan (--full-tier) accepts only the full tier, from GitHub
     alone: it exists to give develop's head that run, and skips when the head
     already has one (a ci:full run, an earlier dispatch).

@@ -31,7 +31,7 @@ make build-lsp        # LSP binary only
 make test             # full suite: go test -race -coverprofile ... ./...
 make test-shard SHARD=runtime   # one CI shard of the race suite (runtime|runtime-corpus|runtime-exploration|model|smt|corpus|corpus-sweep-committed|corpus-sweep-corpora|export|export-library|export-examples|export-corpus|graph|graph-corpora|codegen|translate|translate-structure|grpc|tools|internal|rest|migrate|cli)
 make test-quick SHARDS="rest grpc"  # the same shards without -race, in turn: what a pull-request push runs
-make test-queue SHARDS="rest export-corpus"  # the merge queue's tier: -race, but the examples/ sweeps (scripts/race-shard.sh --sweeps) race-free over the construct-cover subset
+make test-queue SHARDS="rest export-corpus translate-structure"  # race-free: sweeps over the construct-cover subset, translate-structure over the whole corpus
 make test-short       # faster, no race detector
 make clean            # remove build artifacts
 ```
@@ -197,9 +197,9 @@ Then update the compliance map: edit the area's source under `docs/project/spec-
 8. **Commit** using Conventional Commits (see §7). Keep PRs focused (one feature/fix each).
 9. **Open the PR ready for review** against `develop`. Every push runs the quick CI tier (the Go suite
    without `-race`, the cheap gates, the clients whose paths changed) and must be green; the queue tier
-   (`-race` on every shard but the `examples/` sweeps, which run race-free over the construct-cover subset;
-   every corpus and solver gate, every client) runs in the merge queue, and the full tier (`-race` over
-   the whole corpus) on the label `ci:full`, on an unclaimed path and nightly over `develop`
+   (race-free sweeps over the construct-cover subset) runs in the merge queue, and the full tier
+   (whole-corpus sweeps under `-race`) on the label `ci:full`, on an unclaimed path and nightly over
+   `develop`. Both run the whole-corpus structure differential race-free in the static gate
    (CONTRIBUTING.md, "GitHub Actions"). Address
    review findings as they arrive rather than waiting for CI. Merging is a maintainer's decision. A draft
    is only for work you do not yet want reviewed and has to be marked ready before it can be considered.

@@ -1566,7 +1566,7 @@ func TestReplayRefusedJoinDrawChangesNothing(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"a", "b", "c"} {
-		if !exec.isActive(stateNamed(t, exec, name)) {
+		if !exec.isActive(exec.stateID(stateNamed(t, exec, name))) {
 			t.Errorf("%s is not active after the refusal, want every source where it was", name)
 		}
 	}
@@ -1648,7 +1648,7 @@ func TestReplayRefusedJoinDrawUndoesTheSegmentsChoice(t *testing.T) {
 		t.Errorf("log is %s after the refusal, want nothing written: the join is undone whole", got)
 	}
 	for _, name := range []string{"a", "b", "c"} {
-		if !exec.isActive(stateNamed(t, exec, name)) {
+		if !exec.isActive(exec.stateID(stateNamed(t, exec, name))) {
 			t.Errorf("%s is not active after the refusal, want every source where it was", name)
 		}
 	}

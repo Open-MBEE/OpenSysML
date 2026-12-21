@@ -472,19 +472,19 @@ func TestLowerIndexedConnectionEndKeepsItsSelector(t *testing.T) {
 	if len(ends) != 2 {
 		t.Fatalf("ends = %+v, want two", ends)
 	}
-	if ends[0].Path != "p" || ends[0].Index == nil {
+	if ends[0].Path != "p" || ends[0].index == nil {
 		t.Fatalf("indexed end = %+v, want the port p with an index", ends[0])
 	}
 	if !ends[0].Indexed() || ends[1].Indexed() {
 		t.Errorf("Indexed = %v, %v; want only the first end indexed", ends[0].Indexed(), ends[1].Indexed())
 	}
-	if got := (ast.ExprPrinter{}).Text(ends[0].Index); got != "1" {
+	if got := (ast.ExprPrinter{}).Text(ends[0].index); got != "1" {
 		t.Errorf("indexed end selector = %q, want 1", got)
 	}
 	if at := ends[0].IndexAt(); !at.Written || at.Span.Len == 0 {
 		t.Errorf("indexed end has no written extent: %+v", at)
 	}
-	if ends[1].Path != "q" || ends[1].Index != nil {
+	if ends[1].Path != "q" || ends[1].index != nil {
 		t.Errorf("plain end = %+v, want the port q with no index", ends[1])
 	}
 	if got := connectionPaths(conns[0]); len(got) != 2 || got[0] != "p" || got[1] != "q" {

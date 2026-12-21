@@ -106,7 +106,7 @@ func transitionLabel(trans *lower.Transition) string {
 	if trans.Name != "" {
 		parts = append(parts, source.NameText(trans.Name))
 	}
-	if event := triggerName(trans.Trigger); event != "" {
+	if event := trans.Awaits.Name; event != "" {
 		parts = append(parts, "event: "+event)
 	}
 	if len(parts) == 0 {

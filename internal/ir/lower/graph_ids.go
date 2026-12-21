@@ -22,11 +22,20 @@ func (g *ActionGraph) stampIDs() {
 	for id := range g.nodes {
 		edges := g.nodes[id].edges
 		for i := range edges {
-			edges[i].SourceID, edges[i].TargetID = g.ids[edges[i].Source], g.ids[edges[i].Target]
+			edges[i].SourceID, edges[i].TargetID = g.ids[edges[i].source], g.ids[edges[i].target]
 		}
 		flows := g.nodes[id].flows
+		var index uint32
 		for i := range flows {
-			flows[i].SourceID, flows[i].TargetID = program.NodeID(tableIndex(id)), g.ids[flows[i].Target]
+			index++
+			flows[i].SourceID, flows[i].TargetID = program.NodeID(tableIndex(id)), g.ids[flows[i].target]
+			flows[i].Index = index
+			for e := range edges {
+				if edges[e].Carries && edges[e].decl == flows[i].decl && edges[e].Flow == 0 {
+					edges[e].Flow = index
+					break
+				}
+			}
 		}
 	}
 	for _, bindings := range [][]PinBinding{g.Bindings, g.ValueBindings} {
@@ -38,8 +47,40 @@ func (g *ActionGraph) stampIDs() {
 
 // withBindingIDs returns binding with the ids of the nodes its two ends name.
 func (g *ActionGraph) withBindingIDs(binding PinBinding) PinBinding {
-	binding.NodeID, binding.OtherNodeID = g.ids[binding.Node], g.ids[binding.OtherNode]
+	binding.NodeID, binding.OtherNodeID = g.ids[binding.node], g.ids[binding.otherNode]
+	binding.PathNodes = g.pathNodes(binding.node, binding.path)
+	binding.OtherPathNodes = g.pathNodes(binding.otherNode, binding.otherPath)
 	return binding
+}
+
+// pathNodes names the steps of a path under node, a node of the graph, each in the nested
+// flow it is a node of; a step no nested flow holds, and those after it, name none.
+func (g *ActionGraph) pathNodes(node ast.Node, path []ast.Node) []FlowNode {
+	if len(path) == 0 {
+		return nil
+	}
+	out := make([]FlowNode, len(path))
+	current, in := node, g
+	for i, step := range path {
+		next, flow := in.nestedNode(current, func(candidate ast.Node) bool { return candidate == step })
+		if flow == nil {
+			break
+		}
+		out[i] = FlowNode{Graph: flow, ID: flow.ids[step]}
+		current, in = next, flow
+	}
+	return out
+}
+
+// ends is the table of the graph's binding ends at a node's pin, nil for a graph with no table.
+func (g *ActionGraph) ends() *ExprTable {
+	if g.Exprs == nil {
+		return nil
+	}
+	if g.Ends == nil {
+		g.Ends = NewExprTable(g.resolver)
+	}
+	return g.Ends
 }
 
 // nodeIDs maps nodes of the graph to their ids, in order.
@@ -327,16 +368,16 @@ func (g *StateGraph) stampIDs() {
 	}
 	for _, transitions := range g.draft.Transitions {
 		for _, trans := range transitions {
-			trans.SourceRef, trans.TargetRef = g.VertexOf(trans.Source), g.VertexOf(trans.Target)
-			trans.OwnerID = g.StateIDOf(trans.Owner)
+			trans.SourceRef, trans.TargetRef = g.VertexOf(trans.source), g.VertexOf(trans.target)
+			trans.OwnerID = g.StateIDOf(trans.owner)
 			behaviors(trans.Effect)
 		}
 	}
 	for _, entries := range g.draft.EntryTransitions {
 		for _, entry := range entries {
-			entry.TargetID = g.StateIDOf(entry.Target)
-			if entry.Via != nil {
-				entry.ViaID = g.pseudoIDOf[entry.Via]
+			entry.TargetID = g.StateIDOf(entry.target)
+			if entry.via != nil {
+				entry.ViaID = g.pseudoIDOf[entry.via]
 			}
 			behaviors(entry.Effect)
 		}

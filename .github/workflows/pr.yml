@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       tier:
-        description: The tier to run on the dispatched ref (full is the whole suite under -race over the whole corpus)
+        description: The tier to run on the dispatched ref (full runs the Go matrix with -race over the whole corpus and the structure differential race-free)
         type: choice
         options: [full, queue, quick]
         default: full
@@ -123,15 +123,15 @@ jobs:
           CI_TIER: ${{ github.event_name == 'workflow_dispatch' && inputs.tier || '' }}
         run: scripts/ci-changed-areas.sh "$DIFF_BASE" "$DIFF_HEAD" | tee -a "$GITHUB_OUTPUT"
 
-      # go_shards is the Go test job's matrix: every race shard under the full and queue tiers (make test-shard,
-      # make test-queue; translate's two share a job), ten race-free groups of them under quick (make test-quick); tests/hygiene keeps both whole.
+      # On queue and full, translate-structure runs race-free in the static job rather than the Go matrix.
+      # On quick it runs race-free in the Go matrix; the WebAssembly gate and rest job cover tools on all tiers.
       - name: Pick the Go shards
         id: shards
         env:
           TIER: ${{ steps.areas.outputs.tier }}
         run: |
           if [ "$TIER" != quick ]; then
-            echo 'go_shards=["runtime","runtime-corpus","runtime-exploration","model","smt","corpus","corpus-sweep-committed","corpus-sweep-corpora","export","export-library","export-examples","export-corpus","graph","graph-corpora","codegen","translate translate-structure","grpc","internal","rest","migrate","cli"]'
+            echo 'go_shards=["runtime","runtime-corpus","runtime-exploration","model","smt","corpus","corpus-sweep-committed","corpus-sweep-corpora","export","export-library","export-examples","export-corpus","graph","graph-corpora","codegen","translate","grpc","internal","rest","migrate","cli"]'
           else
             echo 'go_shards=["runtime runtime-corpus runtime-exploration model","codegen migrate","cli translate translate-structure","graph graph-corpora internal","smt","corpus corpus-sweep-committed corpus-sweep-corpora","export export-examples","export-library export-corpus","rest grpc"]'
           fi | tee -a "$GITHUB_OUTPUT"
@@ -251,7 +251,7 @@ jobs:
           python3 scripts/migration-acceptance-integration-test.py --sysml bin/sysml
 
       # Under -race the whole runtime package ran 31-57 minutes on these runners, hence its three shards.
-      # The queue tier's make test-queue drops -race and takes the construct-cover subset on the sweep shards only.
+      # In this matrix, make test-queue runs the sweep shards race-free over the construct-cover subset.
       - name: Run Go tests
         env:
           TIER: ${{ needs.changes.outputs.tier }}
@@ -616,15 +616,14 @@ jobs:
             exit 1
           fi
 
-      # The two element-form differentials walk every corpus against the pilot's export; they run
-      # here race-free (the race rest shard skips them, see RACE_SHARD_SKIP) so the shard keeps to its hour.
-      - name: Run element-form differential gates
-        if: needs.changes.outputs.tier == 'full'
+      # Run the whole-corpus symbol/graph differential race-free before queue or full verification.
+      - name: Run the structure differential gate
+        if: needs.changes.outputs.tier != 'quick'
         run: |
           set -o pipefail
           go test -count=1 -v ./internal/translate/export -run 'TestSymbolStructureMatchesGraphStructure$' | tee structure-differential-gate.log
-          if grep -qE '^\s*--- SKIP' structure-differential-gate.log; then
-            echo "error: an element-form differential gate skipped" >&2
+          if ! grep -qE '^--- PASS: TestSymbolStructureMatchesGraphStructure([[:space:]]|$)' structure-differential-gate.log; then
+            echo "error: the structure differential did not run and pass" >&2
             exit 1
           fi
 

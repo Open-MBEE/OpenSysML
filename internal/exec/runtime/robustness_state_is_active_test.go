@@ -159,7 +159,7 @@ func testStateIsActiveOutsideTheRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateStateExecutor: %v", err)
 	}
-	if exec.activity(nil) {
+	if exec.activity(0) {
 		t.Error("Activity(nil) = true, want false")
 	}
 	read("before start")

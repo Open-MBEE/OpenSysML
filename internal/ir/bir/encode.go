@@ -161,6 +161,22 @@ func normalizeModel(m *Model) {
 	if m.Traits == nil {
 		m.Traits = []Traits{}
 	}
+	if m.Connectors == nil {
+		m.Connectors = []Connector{}
+	}
+	for i := range m.Connectors {
+		if m.Connectors[i].Ends == nil {
+			m.Connectors[i].Ends = []End{}
+		}
+	}
+	if m.Metadata == nil {
+		m.Metadata = []Metadata{}
+	}
+	for i := range m.Metadata {
+		if m.Metadata[i].Annotations == nil {
+			m.Metadata[i].Annotations = []Annotation{}
+		}
+	}
 	if m.Units == nil {
 		m.Units = []Unit{}
 	}
@@ -271,8 +287,9 @@ type validator struct {
 	machine     *Machine
 	flow        *Flow
 	table       int
-	// related and classified are the elements a relations and a traits record was met for.
-	related, classified map[ElementRef]bool
+	// related, classified, connected and annotated are the elements a relations, a traits,
+	// a connector and a metadata record was met for.
+	related, classified, connected, annotated map[ElementRef]bool
 }
 
 var (
@@ -395,6 +412,13 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 		outer := v.flow
 		v.flow = rec
 		defer func() { v.flow = outer }()
+	case *Node:
+		for i, edge := range rec.Edges {
+			at := path + ".edges[" + strconv.Itoa(i+1) + "].flow"
+			if err := check(at, "object flow", edge.Flow, len(rec.Flows)); err != nil {
+				return err
+			}
+		}
 	case *Machine:
 		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.expressions)); err != nil {
 			return err
@@ -435,6 +459,52 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 			}
 			named[m.Name] = true
 		}
+	case *Connector:
+		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+			return err
+		}
+		if v.connected[rec.Element] {
+			return fmt.Errorf("%w: %s states the ends of an element a record before it states", ErrMalformed, path)
+		}
+		if v.connected == nil {
+			v.connected = map[ElementRef]bool{}
+		}
+		v.connected[rec.Element] = true
+		if len(rec.Ends) == 0 {
+			return fmt.Errorf("%w: %s states no end", ErrMalformed, path)
+		}
+	case *Metadata:
+		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
+			return err
+		}
+		if v.annotated[rec.Element] {
+			return fmt.Errorf("%w: %s states the metadata of an element a record before it states", ErrMalformed, path)
+		}
+		if v.annotated == nil {
+			v.annotated = map[ElementRef]bool{}
+		}
+		v.annotated[rec.Element] = true
+		if len(rec.Annotations) == 0 {
+			return fmt.Errorf("%w: %s states no annotation", ErrMalformed, path)
+		}
+	case *Annotation:
+		if err := required(path+".type", "element", uint32(rec.Type), len(v.elements)); err != nil {
+			return err
+		}
+	case *AnnotationValue:
+		if rec.Feature == "" {
+			return fmt.Errorf("%w: %s binds no feature", ErrMalformed, path)
+		}
+		if (rec.Value == nil) != (rec.Scope == 0) {
+			return fmt.Errorf("%w: %s states a value without the scope it is read in, or the reverse", ErrMalformed, path)
+		}
+	case *End:
+		if (rec.Index == nil) != (rec.Selection == nil) || rec.Selection != nil && rec.Attachment == nil {
+			return fmt.Errorf("%w: %s states an index without what it selects from, or the reverse", ErrMalformed, path)
+		}
+		if !rec.Named && rec.Name != "" {
+			return fmt.Errorf("%w: %s has the name %q and is not named", ErrMalformed, path, rec.Name)
+		}
 	case *Traits:
 		if err := required(path+".element", "element", uint32(rec.Element), len(v.elements)); err != nil {
 			return err
@@ -456,7 +526,7 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 		for _, list := range []struct {
 			member string
 			refs   []ElementRef
-		}{{"literals", rec.Literals}, {"variants", rec.Variants}, {"types", rec.Types}, {"unions", rec.Unions}} {
+		}{{"literals", rec.Literals}, {"variants", rec.Variants}, {"connectors", rec.Connectors}, {"types", rec.Types}, {"unions", rec.Unions}} {
 			for i, ref := range list.refs {
 				if err := required(fmt.Sprintf("%s.%s[%d]", path, list.member, i+1), "element", uint32(ref), len(v.elements)); err != nil {
 					return err
@@ -537,8 +607,8 @@ func (v *validator) enclosing(flow *Flow, path string) error {
 // Empty reports whether t states nothing of its element: a list of nothing states nothing,
 // as the canonical form leaves it out.
 func (t Traits) Empty() bool {
-	lists := len(t.Literals) + len(t.Variants) + len(t.Types) + len(t.Unions)
-	t.Literals, t.Variants, t.Types, t.Unions = nil, nil, nil, nil
+	lists := len(t.Literals) + len(t.Variants) + len(t.Connectors) + len(t.Types) + len(t.Unions)
+	t.Literals, t.Variants, t.Connectors, t.Types, t.Unions = nil, nil, nil, nil, nil
 	return lists == 0 && reflect.DeepEqual(t, Traits{Element: t.Element})
 }
 

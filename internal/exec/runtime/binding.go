@@ -1068,7 +1068,7 @@ func (ctx *Context) attemptBinding(owner, targetInst *Instance, target *FeatureV
 
 // wholeFeatureEnd reports a binding end that is a feature of the binding's holder, whole and not a `default`.
 func wholeFeatureEnd(end lower.BindingEnd) bool {
-	return end.Path != "" && !strings.Contains(end.Path, ".") && end.Index == nil && !end.Default && len(end.Via) == 0
+	return end.Path != "" && !strings.Contains(end.Path, ".") && !end.Selects() && !end.Default && len(end.Via) == 0
 }
 
 // boundConnectorsOf is the named feature of inst with the connector usages whole-feature bindings make one feature
@@ -1295,10 +1295,10 @@ func (ctx *Context) evalEndOn(id program.ExprID, scope *symbols.Scope, obj *Inst
 func (ctx *Context) resolveBindingEndpoint(owner *Instance, binding lower.Binding, end int) (bindingEndpoint, error) {
 	path := binding.Ends[end].Path
 	if path == "" {
-		if binding.Ends[end].Expr == nil {
+		if !binding.Ends[end].Stated() {
 			return bindingEndpoint{}, fmt.Errorf("%w: empty endpoint", errBindingEnd)
 		}
-		endpoint := bindingEndpoint{expr: binding.Ends[end].Expr, exprID: binding.Ends[end].ExprID, scope: binding.Scope}
+		endpoint := bindingEndpoint{expr: treeOf(ctx.model.exprs, binding.Ends[end].ExprID), exprID: binding.Ends[end].ExprID, scope: binding.Scope}
 		if via := binding.Ends[end].Via; len(via) != 0 {
 			on, err := ctx.bindingEndpointObjects(owner, via)
 			if err != nil {
@@ -1315,7 +1315,10 @@ func (ctx *Context) resolveBindingEndpoint(owner *Instance, binding lower.Bindin
 			return bindingEndpoint{}, err
 		}
 	}
-	endpoint := bindingEndpoint{index: binding.Ends[end].Index, indexID: binding.Ends[end].IndexID, selection: binding.Ends[end].Expr, scope: binding.Scope}
+	endpoint := bindingEndpoint{
+		index:   treeOf(ctx.model.exprs, binding.Ends[end].IndexID),
+		indexID: binding.Ends[end].IndexID, selection: treeOf(ctx.model.exprs, binding.Ends[end].ExprID), scope: binding.Scope,
+	}
 	for _, obj := range on {
 		reached, err := ctx.resolveBindingLocations(obj, path)
 		if err != nil {
@@ -1757,10 +1760,10 @@ func bindingLocationText(loc bindingLocation) string {
 
 func (ctx *Context) bindingEndpointText(binding lower.Binding, end int) string {
 	endpoint := binding.Ends[end]
-	if endpoint.Path != "" && endpoint.Index == nil {
+	if endpoint.Path != "" && !endpoint.Selects() {
 		return endpoint.Path
 	}
-	return ctx.bindingExprText(endpoint.Expr, binding.Scope)
+	return ctx.bindingExprText(treeOf(ctx.model.exprs, endpoint.ExprID), binding.Scope)
 }
 
 // ExprText renders an expression as the model wrote it, from the document's

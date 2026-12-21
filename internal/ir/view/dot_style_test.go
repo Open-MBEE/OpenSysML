@@ -143,11 +143,11 @@ func TestDOTClusterBorders(t *testing.T) {
 		checkDOTSyntax(t, dot)
 		for _, want := range []string{
 			"  subgraph \"cluster_n0\" {\n    label=<<font point-size=\"10\"><i>«package»</i></font><br/><b>Pkg</b>>;\n    color=black;\n    penwidth=1.5;\n",
-			"    subgraph \"cluster_n1\" {\n      label=<<font point-size=\"10\"><i>«part def»</i></font><br/><b>Def</b>>;\n      color=black;\n      penwidth=0.5;\n",
-			"      subgraph \"cluster_n2\" {\n        label=<<font point-size=\"10\"><i>«part»</i></font><br/><b>usage</b>>;\n        color=black;\n        penwidth=0.5;\n",
-			"    subgraph \"cluster_n4\" {\n      label=<<font point-size=\"10\"><i>«library package»</i></font><br/><b>Lib</b>>;\n      color=black;\n      penwidth=1.5;\n",
-			"    subgraph \"cluster_n6\" {\n      label=<<font point-size=\"10\"><i>«region»</i></font><br/><b>r</b>>;\n      style=dashed;\n      color=black;\n      penwidth=0.5;\n",
-			"    subgraph \"cluster_n8\" {\n      label=<<font point-size=\"10\"><i>«state»</i></font><br/><b>body</b>>;\n      color=black;\n      penwidth=0.5;\n      bb=",
+			"  subgraph \"cluster_n1\" {\n    label=<<font point-size=\"10\"><i>«part def»</i></font><br/><b>Def</b>>;\n    color=black;\n    penwidth=0.5;\n",
+			"  subgraph \"cluster_n2\" {\n    label=<<font point-size=\"10\"><i>«part»</i></font><br/><b>usage</b>>;\n    color=black;\n    penwidth=0.5;\n",
+			"  subgraph \"cluster_n4\" {\n    label=<<font point-size=\"10\"><i>«library package»</i></font><br/><b>Lib</b>>;\n    color=black;\n    penwidth=1.5;\n",
+			"  subgraph \"cluster_n6\" {\n    label=<<font point-size=\"10\"><i>«region»</i></font><br/><b>r</b>>;\n    style=dashed;\n    color=black;\n    penwidth=0.5;\n",
+			"  subgraph \"cluster_n8\" {\n    label=<<font point-size=\"10\"><i>«state»</i></font><br/><b>body</b>>;\n    color=black;\n    penwidth=0.5;\n    bb=",
 		} {
 			if !strings.Contains(dot, want) {
 				t.Errorf("palette %q: DOT lacks %q:\n%s", palette, want, dot)

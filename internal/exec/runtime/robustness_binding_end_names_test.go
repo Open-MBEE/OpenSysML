@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 )
 
 // TestRuntimeRobustnessBindingEndNames covers how a name at a binding end of a
@@ -13,6 +15,413 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("pin_valued_by_itself_reads_what_it_masks", testBindingEndPinReadsWhatItMasks)
 	t.Run("name_resolving_to_nothing_is_refused", testBindingEndUnresolvedName)
 	t.Run("required_pin_given_none_is_refused", testBindingEndRequiredPinGivenNone)
+	t.Run("output_bound_to_an_object_feature_needs_a_performer", testBindingEndOutputNeedsPerformer)
+	t.Run("imported_enum_literal_masks_object_feature", testBindingEndImportedEnumLiteral)
+	t.Run("literal_initializers_need_no_performer", testBindingEndLiteralInitializers)
+	t.Run("unbound_performed_output_does_not_mask_imported_variant", testBindingEndPerformedOutputVariant)
+	t.Run("aliased_package_value_needs_no_performer", testBindingEndAliasedPackageValue)
+	t.Run("reference_subset_feature_needs_a_performer", testBindingEndReferenceSubset)
+	t.Run("port_features_need_a_performer", testBindingEndPort)
+	t.Run("library_object_features_need_a_performer", testBindingEndLibraryObject)
+}
+
+func TestRuntimeRobustnessPinInitialValue(t *testing.T) {
+	for _, op := range []string{":=", "default :=", "default =", "default"} {
+		t.Run(op, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Tank {
+					attribute level : Integer default 2;
+					action run {
+						first start;
+						then action fill {
+							inout result : Integer ` + op + ` Tank::level;
+							assign result := result + 5;
+						}
+						then done;
+					}
+				}
+				part tank : Tank;
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::Tank::run")
+			check := func(results map[string]Value, err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := FormatValue(results["fill.result"]); got != "[7]" {
+					t.Errorf("fill.result = %v, want [7]", got)
+				}
+			}
+			check(ctx.ExecuteAction(action))
+			tank, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::tank"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(ctx.ExecuteActionPerformedBy(action, tank, nil))
+			if got := readInt(t, ctx, tank, "level"); got != 2 {
+				t.Errorf("tank.level = %d, want 2", got)
+			}
+		})
+	}
+}
+
+func testBindingEndPort(t *testing.T) {
+	for _, typing := range []string{"P", "~P"} {
+		t.Run(typing, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				port def P { attribute x : Integer default 0; }
+				part def Tank {
+					port p : ` + typing + ` {
+						action fill {
+							first start;
+							then action measure {
+								inout result : Integer = p::x;
+								assign result := 5;
+							}
+							then done;
+						}
+					}
+				}
+				part tank : Tank;
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::Tank::p::fill")
+			tank, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::tank"))
+			if err != nil {
+				t.Fatalf("instantiate tank: %v", err)
+			}
+			port := readInstance(t, ctx, tank, "p")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) || !strings.Contains(err.Error(), "p::x") {
+				t.Errorf("detached fill: error = %v, want ErrNeedsObject naming p::x", err)
+			}
+			if got := readInt(t, ctx, port, "x"); got != 0 {
+				t.Errorf("detached fill: tank.p.x = %d, want 0", got)
+			}
+			if _, err := ctx.ExecuteActionPerformedBy(action, port, nil); err != nil {
+				t.Fatalf("fill performed by port: %v", err)
+			}
+			if got := readInt(t, ctx, port, "x"); got != 5 {
+				t.Errorf("performed fill: tank.p.x = %d, want 5", got)
+			}
+		})
+	}
+}
+
+func testBindingEndLibraryObject(t *testing.T) {
+	for _, tc := range []struct{ kind, endType string }{
+		{"connection", "Endpoint"},
+		{"interface", "Socket"},
+		{"allocation", "Endpoint"},
+		{"metadata", ""},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			var ends string
+			if tc.endType != "" {
+				ends = "end left : " + tc.endType + "; end right : " + tc.endType + ";"
+			}
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Endpoint;
+				port def Socket;
+				` + tc.kind + ` def Coupler {
+					` + ends + `
+					attribute x : Integer default 0;
+					action fill {
+						first start;
+						then action measure {
+							inout result : Integer = Coupler::x;
+							assign result := 5;
+						}
+						then done;
+					}
+				}
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::Coupler::fill")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) || !strings.Contains(err.Error(), "Coupler::x") {
+				t.Errorf("detached fill: error = %v, want ErrNeedsObject naming Coupler::x", err)
+			}
+		})
+	}
+}
+
+func testBindingEndReferenceSubset(t *testing.T) {
+	src := `
+	package Demo {
+		private import ScalarValues::*;
+		part def Tank { attribute level : Integer default 0; }
+		part original : Tank;
+		ref part proxy ::> original {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = proxy::level;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+		ref part chained ::> proxy {
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = chained::level;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	for _, name := range []string{"proxy", "chained"} {
+		t.Run(name, func(t *testing.T) {
+			action := oneSymbol(t, idx, "Demo::"+name+"::run")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) || !strings.Contains(err.Error(), name+"::level") {
+				t.Errorf("detached run: error = %v, want ErrNeedsObject naming %s::level", err, name)
+			}
+		})
+	}
+}
+
+func testBindingEndLiteralInitializers(t *testing.T) {
+	src := `
+	package Labels {
+		enum def Mode { idle; busy; }
+	}
+	package Demo {
+		private import Labels::Mode;
+		part def Vehicle;
+		variation part def Choice :> Vehicle { variant car; variant truck; }
+		part def Tank {
+			alias initialMode for Labels::Mode::idle;
+			alias indirectMode for initialMode;
+			alias L for Labels::Mode;
+		}
+		action qualified {
+			first start;
+			then action measure {
+				inout result : Vehicle = Choice::car;
+				assign result := Choice::truck;
+			}
+			then done;
+		}
+		action imported {
+			private import Choice::car;
+			first start;
+			then action measure {
+				inout result : Vehicle = car;
+				assign result := Choice::truck;
+			}
+			then done;
+		}
+		action importedEnum {
+			private import Labels::Mode::idle;
+			first start;
+			then action fill {
+				inout result : Mode = idle;
+				assign result := Mode::busy;
+			}
+			then done;
+		}
+		action aliased {
+			first start;
+			then action fill {
+				inout result : Mode = Tank::initialMode;
+				assign result := Mode::busy;
+			}
+			then done;
+		}
+		action indirectAlias {
+			first start;
+			then action fill {
+				inout result : Mode = Tank::indirectMode;
+				assign result := Mode::busy;
+			}
+			then done;
+		}
+		action typeAlias {
+			first start;
+			then action fill {
+				inout result : Mode = Tank::L::idle;
+				assign result := Mode::busy;
+			}
+			then done;
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	for _, tc := range []struct {
+		action, pin, want string
+		symbol            func(Value) *symbols.Symbol
+	}{
+		{"qualified", "measure.result", "Demo::Choice::truck", Value.Variant},
+		{"imported", "measure.result", "Demo::Choice::truck", Value.Variant},
+		{"importedEnum", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
+		{"aliased", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
+		{"indirectAlias", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
+		{"typeAlias", "fill.result", "Labels::Mode::busy", Value.EnumerationLiteral},
+	} {
+		t.Run(tc.action, func(t *testing.T) {
+			outputs, err := ctx.ExecuteAction(oneSymbol(t, idx, "Demo::"+tc.action))
+			if err != nil {
+				t.Fatalf("detached %s: %v", tc.action, err)
+			}
+			output := outputs[tc.pin]
+			want := oneSymbol(t, idx, tc.want)
+			if seq := output.Sequence(); seq == nil || seq.Size() != 1 || tc.symbol(seq.Elements()[0]) != want {
+				t.Errorf("%s = %s, want %s", tc.pin, FormatValue(output), tc.want)
+			}
+		})
+	}
+}
+
+func testBindingEndPerformedOutputVariant(t *testing.T) {
+	const model = `
+	package Demo {
+		part def Vehicle;
+		variation part def Choice :> Vehicle { variant car; variant truck; }
+		action def Measure {
+			out car : Vehicle;
+			assign car := Choice::truck;
+		}
+		action run {
+			IMPORT
+			first start;
+			then action step {
+				out later : Vehicle;
+				perform action measure : Measure;
+				assign later := car;
+			}
+			then done;
+		}
+	}`
+	for _, tc := range []struct {
+		name, importDecl, variant string
+		forwarded                 bool
+	}{
+		{"imported_variant", "private import Choice::car;", "car", false},
+		{"no_import", "", "truck", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := strings.Replace(model, "IMPORT", tc.importDecl, 1)
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			outputs, err := ctx.ExecuteAction(oneSymbol(t, idx, "Demo::run"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			output := outputs["step.later"]
+			want := oneSymbol(t, idx, "Demo::Choice::"+tc.variant)
+			if seq := output.Sequence(); seq == nil || seq.Size() != 1 || seq.Elements()[0].Variant() != want {
+				t.Errorf("step.later = %s, want %s", FormatValue(output), ctx.QualifiedName(want))
+			}
+			if value, ok := outputs["step.car"]; ok != tc.forwarded {
+				t.Errorf("step.car = %s, forwarded = %t, want forwarded = %t", FormatValue(value), ok, tc.forwarded)
+			}
+		})
+	}
+}
+
+func testBindingEndAliasedPackageValue(t *testing.T) {
+	src := `
+	package Probe {
+		private import ScalarValues::*;
+		attribute seed : Integer = 1;
+		part def Tank {
+			alias initial for Probe::seed;
+			action run {
+				first start;
+				then action fill {
+					inout result : Integer = Tank::initial;
+					assign result := 5;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	outputs, err := ctx.ExecuteAction(oneSymbol(t, idx, "Probe::Tank::run"))
+	if err != nil {
+		t.Fatalf("detached run: %v", err)
+	}
+	output := outputs["fill.result"]
+	if got := FormatValue(output); got != "[5]" {
+		t.Errorf("fill.result = %s, want [5]", got)
+	}
+}
+
+func testBindingEndImportedEnumLiteral(t *testing.T) {
+	src := `
+	package Labels {
+		enum def Tank { level; }
+	}
+	package Demo {
+		private import ScalarValues::*;
+		part def Tank {
+			attribute level : Integer default 0;
+			action run {
+				private import Labels::Tank;
+				first start;
+				then action fill {
+					inout result : Tank = Tank::level;
+				}
+				then done;
+			}
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	outputs, err := ctx.ExecuteAction(oneSymbol(t, idx, "Demo::Tank::run"))
+	if err != nil {
+		t.Fatalf("detached run: %v", err)
+	}
+	output := outputs["fill.result"]
+	want := oneSymbol(t, idx, "Labels::Tank::level")
+	if seq := output.Sequence(); seq == nil || seq.Size() != 1 || seq.Elements()[0].EnumerationLiteral() != want {
+		t.Errorf("fill.result = %s, want the imported Tank::level literal", FormatValue(output))
+	}
+}
+
+func testBindingEndOutputNeedsPerformer(t *testing.T) {
+	for _, target := range []string{"Tank::level", "level"} {
+		t.Run(target, func(t *testing.T) {
+			src := `
+			package test {
+				private import ScalarValues::*;
+				part def Tank {
+					attribute level : Integer default 0;
+					action fill {
+						first start;
+						then action measure {
+							inout result : Integer = ` + target + `;
+							assign result := 5;
+						}
+						then done;
+					}
+				}
+				part tank : Tank;
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "test::Tank::fill")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) || !strings.Contains(err.Error(), target) {
+				t.Errorf("detached fill: error = %v, want ErrNeedsObject naming %s", err, target)
+			}
+
+			tank, err := ctx.Instantiate(oneSymbol(t, idx, "test::tank"))
+			if err != nil {
+				t.Fatalf("instantiate tank: %v", err)
+			}
+			if _, err := ctx.ExecuteActionPerformedBy(action, tank, nil); err != nil {
+				t.Fatalf("fill performed by tank: %v", err)
+			}
+			if got := readInt(t, ctx, tank, "level"); got != 5 {
+				t.Errorf("tank.level = %d, want 5", got)
+			}
+		})
+	}
 }
 
 // bindingEndHost is a part whose performed action has a parameter named as the

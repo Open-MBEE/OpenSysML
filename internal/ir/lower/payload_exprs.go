@@ -17,12 +17,13 @@ func (d *flowDraft) internExprs() {
 		d.internFeatures(d.Features[node])
 		if accept, ok := d.Accepts[node]; ok {
 			accept.TriggerExprID = d.Exprs.Intern(triggerExpr(accept.Trigger), d.Scope)
+			accept.SubsetsID = d.Exprs.Intern(accept.subsets, scopeOr(accept.Scope, d.Scope))
 			d.Accepts[node] = accept
 		}
 		edges := d.Edges[node]
 		for i := range edges {
-			scope := d.DeclScope(edges[i].Decl)
-			edges[i].GuardID = d.Exprs.Intern(edges[i].Guard, scope)
+			scope := d.DeclScope(edges[i].decl)
+			edges[i].GuardID = d.Exprs.Intern(edges[i].guard, scope)
 			edges[i].Probability.intern(d.Exprs, scope)
 		}
 	}
@@ -30,13 +31,13 @@ func (d *flowDraft) internExprs() {
 
 func (g *ActionGraph) internAttributes(attrs []Attribute) {
 	for i := range attrs {
-		attrs[i].ValueID = g.Exprs.Intern(attrs[i].Value, scopeOr(attrs[i].Scope, g.Scope))
+		attrs[i].ValueID = g.Exprs.Intern(attrs[i].value, scopeOr(attrs[i].Scope, g.Scope))
 	}
 }
 
 func (g *ActionGraph) internFeatures(features []Feature) {
 	for i := range features {
-		features[i].ValueID = g.Exprs.Intern(features[i].Value, scopeOr(features[i].Scope, g.Scope))
+		features[i].ValueID = g.Exprs.Intern(features[i].value, scopeOr(features[i].Scope, g.Scope))
 	}
 }
 
@@ -48,18 +49,18 @@ func (g *StateGraph) internExprs() {
 	}
 	attributes := func(attrs []Attribute) {
 		for i := range attrs {
-			attrs[i].ValueID = g.Exprs.Intern(attrs[i].Value, scopeOr(attrs[i].Scope, g.Scope))
+			attrs[i].ValueID = g.Exprs.Intern(attrs[i].value, scopeOr(attrs[i].Scope, g.Scope))
 		}
 	}
 	completion := func(state *ast.StateNode) {
 		if config, ok := g.draft.RunToCompletion[state]; ok {
-			config.ValueID = g.Exprs.Intern(config.Value, config.ValueScope)
+			config.ValueID = g.Exprs.Intern(config.value, config.ValueScope)
 			g.draft.RunToCompletion[state] = config
 		}
 	}
 	entries := func(owner ast.Node) {
 		for _, entry := range g.entriesIn(owner) {
-			entry.GuardID = g.Exprs.Intern(entry.Guard, entry.Scope)
+			entry.GuardID = g.Exprs.Intern(entry.guard, entry.Scope)
 		}
 	}
 	attributes(g.Attributes)
@@ -76,13 +77,14 @@ func (g *StateGraph) internExprs() {
 	for _, owner := range g.draft.featureOwners {
 		features := g.featuresOf(owner)
 		for i := range features {
-			features[i].ValueID = g.Exprs.Intern(features[i].Value, scopeOr(features[i].Scope, g.Scope))
+			features[i].ValueID = g.Exprs.Intern(features[i].value, scopeOr(features[i].Scope, g.Scope))
 		}
 	}
 	for _, trans := range g.transitionsInOrder() {
-		trans.GuardID = g.Exprs.Intern(trans.Guard, trans.BodyScope)
+		trans.GuardID = g.Exprs.Intern(trans.guard, trans.BodyScope)
 		trans.Probability.intern(g.Exprs, trans.BodyScope)
-		trans.TriggerExprID = g.Exprs.Intern(triggerExpr(trans.Trigger), trans.Scope)
+		trans.TriggerExprID = g.Exprs.Intern(triggerExpr(trans.trigger), trans.Scope)
+		trans.SubsetsID = g.Exprs.Intern(trans.subsets, trans.Scope)
 	}
 	entries(nil)
 	for _, state := range states {
@@ -109,7 +111,7 @@ func triggerExpr(trigger ast.Node) ast.Node {
 // is evaluated in.
 func (p *Probability) intern(exprs *ExprTable, scope *symbols.Scope) {
 	if p != nil {
-		p.ExprID = exprs.Intern(p.Expr, scope)
+		p.ExprID = exprs.Intern(p.expr, scope)
 	}
 }
 

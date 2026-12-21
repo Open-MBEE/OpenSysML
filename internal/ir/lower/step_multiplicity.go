@@ -156,7 +156,7 @@ func (g *ActionGraph) CheckStep(node ast.Node, model *semantics.Model) error {
 	}
 	if count == 1 {
 		for _, edge := range g.Incoming(node) {
-			if edge.SourceMultiplicity == nil && edge.TargetMultiplicity == nil {
+			if edge.sourceMultiplicity == nil && edge.targetMultiplicity == nil {
 				continue
 			}
 			if err := g.checkRepeatedEdgeOrder(node, edge, count, model); err != nil {
@@ -164,7 +164,7 @@ func (g *ActionGraph) CheckStep(node ast.Node, model *semantics.Model) error {
 			}
 		}
 		for _, edge := range g.edgesAt(node) {
-			if edge.SourceMultiplicity == nil && edge.TargetMultiplicity == nil {
+			if edge.sourceMultiplicity == nil && edge.targetMultiplicity == nil {
 				continue
 			}
 			if err := g.checkRepeatedEdgeOrder(node, edge, count, model); err != nil {
@@ -282,17 +282,17 @@ func actionStepSymbol(node ast.Node, scope *symbols.Scope) *symbols.Symbol {
 }
 
 func (g *ActionGraph) checkRepeatedEdge(node ast.Node, edge ActionEdge, count int64, model *semantics.Model) error {
-	other := edge.Source
+	other := edge.source
 	if other == node {
-		other = edge.Target
+		other = edge.target
 	}
-	if edge.Guard != nil {
+	if edge.guard != nil {
 		// A guard runs at the edge's source, which a written end on an edge out
 		// of the repeated step cannot constrain; into one it needs its written
 		// target end to count every performance.
-		if edge.Target != node || edge.TargetMultiplicity == nil {
+		if edge.target != node || edge.targetMultiplicity == nil {
 			return g.stepError(node, model, StepMultiplicityUnsupportedCode,
-				"guarded successions cannot order every performance of the repeated step", edge.Decl)
+				"guarded successions cannot order every performance of the repeated step", edge.decl)
 		}
 		// The guard's grammar writes no source end, but the one performance it
 		// leaves crosses once: order the edge with that end fixed at one.
@@ -315,12 +315,12 @@ func (g *ActionGraph) checkRepeatedEdge(node ast.Node, edge ActionEdge, count in
 // incoming edge of a merge — or the one performance a fork or the lone
 // outgoing edge of a decision leaves.
 func (g *ActionGraph) checkControlEdge(node ast.Node, edge ActionEdge, control ast.Node, count int64, model *semantics.Model) error {
-	into := edge.Target == control
+	into := edge.target == control
 	sourceEnd, targetEnd := mandatedControlEnds(control, into)
-	if err := g.checkMandatedEnd(node, edge.SourceMultiplicity, sourceEnd, control, model, edge.Decl); err != nil {
+	if err := g.checkMandatedEnd(node, edge.sourceMultiplicity, sourceEnd, control, model, edge.decl); err != nil {
 		return err
 	}
-	if err := g.checkMandatedEnd(node, edge.TargetMultiplicity, targetEnd, control, model, edge.Decl); err != nil {
+	if err := g.checkMandatedEnd(node, edge.targetMultiplicity, targetEnd, control, model, edge.decl); err != nil {
 		return err
 	}
 	var derived bool
@@ -351,7 +351,7 @@ func (g *ActionGraph) checkControlEdge(node ast.Node, edge ActionEdge, control a
 		if other == edge {
 			return nil
 		}
-		s, t := mandatedControlEnds(control, other.Target == control)
+		s, t := mandatedControlEnds(control, other.target == control)
 		return g.checkEdgeOrder(node, other, count, counts, s, t, model)
 	}
 	for _, other := range g.Incoming(control) {
@@ -432,10 +432,10 @@ func (g *ActionGraph) CrossesPerPerformance(node ast.Node, model *semantics.Mode
 		return false
 	}
 	for _, edge := range g.edgesAt(node) {
-		if edge.Guard != nil {
+		if edge.guard != nil {
 			continue
 		}
-		switch edge.Target.(type) {
+		switch edge.target.(type) {
 		case *ast.JoinNode, *ast.MergeNode:
 			return true
 		}
@@ -453,7 +453,7 @@ func (g *ActionGraph) checkRepeatedEdgeOrder(node ast.Node, edge ActionEdge, cou
 // mandated end stands in for an unwritten one — a written end that differs
 // contradicts it and is unsatisfiable.
 func (g *ActionGraph) checkEdgeOrder(node ast.Node, edge ActionEdge, count int64, counts map[ast.Node]int64, mandatedSource, mandatedTarget *crossingRange, model *semantics.Model) error {
-	if isStartNode(edge.Source) || isDoneNode(edge.Target) {
+	if isStartNode(edge.source) || isDoneNode(edge.target) {
 		return nil
 	}
 	if count == 0 {
@@ -468,16 +468,16 @@ func (g *ActionGraph) checkEdgeOrder(node ast.Node, edge ActionEdge, count int64
 		}
 		return g.StepCount(endpoint, model)
 	}
-	sourceCount, err := countOf(edge.Source)
+	sourceCount, err := countOf(edge.source)
 	if err != nil {
 		return err
 	}
-	targetCount, err := countOf(edge.Target)
+	targetCount, err := countOf(edge.target)
 	if err != nil {
 		return err
 	}
 	endRange := func(endpoint ast.Node, written *ast.Multiplicity, mandated *crossingRange) (crossingRange, error) {
-		rangeIn, err := g.crossingRange(node, written, edge.Decl, model)
+		rangeIn, err := g.crossingRange(node, written, edge.decl, model)
 		if err != nil {
 			return crossingRange{}, err
 		}
@@ -489,15 +489,15 @@ func (g *ActionGraph) checkEdgeOrder(node ast.Node, edge ActionEdge, count int64
 		}
 		if rangeIn.lower != mandated.lower || rangeIn.upper != mandated.upper || rangeIn.upperInfinite != mandated.upperInfinite {
 			return crossingRange{}, g.stepError(node, model, StepOrderUnsatisfiableCode,
-				"the succession's written end multiplicity contradicts the one SysML requires at a "+controlKindName(endpoint)+" node", edge.Decl)
+				"the succession's written end multiplicity contradicts the one SysML requires at a "+controlKindName(endpoint)+" node", edge.decl)
 		}
 		return rangeIn, nil
 	}
-	sourceRange, err := endRange(edge.Source, edge.SourceMultiplicity, mandatedSource)
+	sourceRange, err := endRange(edge.source, edge.sourceMultiplicity, mandatedSource)
 	if err != nil {
 		return err
 	}
-	targetRange, err := endRange(edge.Target, edge.TargetMultiplicity, mandatedTarget)
+	targetRange, err := endRange(edge.target, edge.targetMultiplicity, mandatedTarget)
 	if err != nil {
 		return err
 	}
@@ -514,18 +514,18 @@ func (g *ActionGraph) checkEdgeOrder(node ast.Node, edge ActionEdge, count int64
 			t = defaultRange
 		}
 		forced := s.lower >= sourceCount || t.lower >= targetCount
-		if succession, ok := edge.Decl.(*ast.SuccessionEdge); ok &&
+		if succession, ok := edge.decl.(*ast.SuccessionEdge); ok &&
 			succession.SourceImplied && succession.TargetImplied &&
-			edge.SourceMultiplicity == nil && edge.TargetMultiplicity == nil &&
+			edge.sourceMultiplicity == nil && edge.targetMultiplicity == nil &&
 			mandatedSource == nil && mandatedTarget == nil {
 			forced = false
-		} else if edge.Decl == nil {
+		} else if edge.decl == nil {
 			forced = s.lower >= sourceCount || t.lower >= targetCount
 		}
 		admitted := s.admits(sourceCount) && t.admits(targetCount)
 		if forced && !admitted {
 			return g.stepError(node, model, StepOrderUnsatisfiableCode,
-				"the succession's end multiplicities exclude the declared step count", edge.Decl)
+				"the succession's end multiplicities exclude the declared step count", edge.decl)
 		}
 		if !forced || !admitted {
 			orderOpen = true
@@ -533,7 +533,7 @@ func (g *ActionGraph) checkEdgeOrder(node ast.Node, edge ActionEdge, count int64
 	}
 	if orderOpen {
 		return g.stepError(node, model, StepOrderOpenCode,
-			"the succession does not establish an order between every performance", edge.Decl)
+			"the succession does not establish an order between every performance", edge.decl)
 	}
 	return nil
 }
@@ -545,11 +545,11 @@ func CheckBehaviorOrderMultiplicity(scope *symbols.Scope, earlier, later ast.Nod
 	}
 	graph := &ActionGraph{Scope: scope}
 	return graph.checkRepeatedEdgeOrder(later, ActionEdge{
-		Source:             earlier,
-		Target:             later,
-		Decl:               decl,
-		SourceMultiplicity: earlierMultiplicity,
-		TargetMultiplicity: laterMultiplicity,
+		source:             earlier,
+		target:             later,
+		decl:               decl,
+		sourceMultiplicity: earlierMultiplicity,
+		targetMultiplicity: laterMultiplicity,
 	}, 1, model)
 }
 
@@ -619,16 +619,16 @@ func (g *ActionGraph) checkRepeatedPins(node ast.Node, model *semantics.Model) e
 			source := graph.DeclOf(id)
 			for _, flow := range graph.node(id).flows {
 				sourceEnd := getNodeName(source) + "." + flow.SourcePin
-				targetEnd := getNodeName(flow.Target) + "." + flow.TargetPin
-				if source == node || flow.Target == node ||
+				targetEnd := getNodeName(flow.target) + "." + flow.TargetPin
+				if source == node || flow.target == node ||
 					connectionEndStartsAt(sourceEnd, path) || connectionEndStartsAt(targetEnd, path) {
 					return g.stepError(node, model, StepMultiplicityUnsupportedCode,
-						"object flows at pins of a repeated action step are unsupported", flow.Decl)
+						"object flows at pins of a repeated action step are unsupported", flow.decl)
 				}
 			}
 		}
 		for _, binding := range graph.Bindings {
-			if !bindingTouchesNode(binding, node) {
+			if binding.InitializerOnly || !bindingTouchesNode(binding, node) {
 				continue
 			}
 			if !g.supportedRepeatedBinding(node, binding) {
@@ -655,10 +655,10 @@ func (g *ActionGraph) checkRepeatedPins(node ast.Node, model *semantics.Model) e
 }
 
 func bindingTouchesNode(binding PinBinding, node ast.Node) bool {
-	if binding.Node == node || binding.OtherNode == node {
+	if binding.node == node || binding.otherNode == node {
 		return true
 	}
-	for _, path := range [][]ast.Node{binding.Path, binding.OtherPath} {
+	for _, path := range [][]ast.Node{binding.path, binding.otherPath} {
 		for _, step := range path {
 			if step == node {
 				return true
@@ -672,10 +672,10 @@ func bindingTouchesNode(binding PinBinding, node ast.Node) bool {
 // executor honors per performance: `pin = e` written at the node itself with the
 // other end an expression rather than another node's pin.
 func (g *ActionGraph) supportedRepeatedBinding(node ast.Node, binding PinBinding) bool {
-	if binding.Node != node || len(binding.Path) != 0 || binding.OtherNode != nil {
+	if binding.node != node || len(binding.path) != 0 || binding.otherNode != nil {
 		return false
 	}
-	for _, step := range binding.OtherPath {
+	for _, step := range binding.otherPath {
 		if step == node {
 			return false
 		}
@@ -687,14 +687,14 @@ func (g *ActionGraph) supportedRepeatedBinding(node ast.Node, binding PinBinding
 // to hold more than one value, which a `bind pin = e` cannot distribute over the
 // performances; ends of unknown width are decided at run time.
 func (g *ActionGraph) checkRepeatedBindingEnd(node ast.Node, binding PinBinding, model *semantics.Model) error {
-	if binding.FromValue || binding.Other == nil || g.resolver == nil {
+	if binding.FromValue || binding.other == nil || g.resolver == nil {
 		return nil
 	}
 	scope := binding.Scope
 	if scope == nil {
 		scope = g.nodeScope(node)
 	}
-	sym, ok := g.resolver.ResolveTarget(scope, binding.Other)
+	sym, ok := g.resolver.ResolveTarget(scope, binding.other)
 	if !ok || sym == nil {
 		return nil
 	}
@@ -730,13 +730,13 @@ func connectionEndStartsAt(end string, path []string) bool {
 func (g *ActionGraph) hasOpenZeroStepOrder(node ast.Node) bool {
 	hasPredecessor, hasSuccessor := false, false
 	for _, edge := range g.Incoming(node) {
-		if !isStartNode(edge.Source) {
+		if !isStartNode(edge.source) {
 			hasPredecessor = true
 			break
 		}
 	}
 	for _, edge := range g.edgesAt(node) {
-		if !isDoneNode(edge.Target) {
+		if !isDoneNode(edge.target) {
 			hasSuccessor = true
 			break
 		}
