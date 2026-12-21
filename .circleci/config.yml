@@ -1622,7 +1622,7 @@ jobs:
           command: |
             make python-install
             # Pinned and wheel-only, as in .github/workflows/pr.yml.
-            pip install --only-binary :all: pytest==9.0.3 pytest-mock==3.15.1 psutil==7.2.2 pytest-cov==7.0.0 fmpy==0.3.32 mypy==2.4.0 types-protobuf==7.35.1.20260906 'pyright[nodejs]==1.1.414'
+            pip install --only-binary :all: pytest==9.0.3 pytest-mock==3.15.1 psutil==7.2.2 pytest-cov==7.0.0 fmpy==0.3.32 mypy==2.4.0 types-protobuf==7.35.1.20260906 'pyright[nodejs]==1.1.414' wasmtime==51.0.0
             # make scripts-coverage runs the MkDocs hooks' tests, which build a site.
             pip install --only-binary :all: -r docs-requirements.txt
             # The Jupyter kernel package: its tests drive jupyter_client and build
@@ -1668,7 +1668,8 @@ jobs:
       # service is provided here, so its absence is the bug, not a pass.
       - run:
           name: Run Python client tests
-          command: OPENSYSML_REQUIRE_SERVICE=1 OPENSYSML_REQUIRE_REFERENCE_FMUS=1 OPENSYSML_REQUIRE_TYPECHECKERS=1 make python-coverage
+          # OPENSYSML_REQUIRE_WASM: the in-process engine tests build the wasip1 module with the Go installed above.
+          command: OPENSYSML_REQUIRE_SERVICE=1 OPENSYSML_REQUIRE_REFERENCE_FMUS=1 OPENSYSML_REQUIRE_TYPECHECKERS=1 OPENSYSML_REQUIRE_WASM=1 make python-coverage
 
       - run:
           name: Run the Jupyter kernel package tests
