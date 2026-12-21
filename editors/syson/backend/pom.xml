@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.openmbee</groupId>
         <artifactId>syson-mdk</artifactId>
-        <version>0.14.0</version>
+        <version>0.14.1</version>
     </parent>
 
     <artifactId>syson-mdk-backend</artifactId>
@@ -17,7 +17,7 @@
         <dependency>
             <groupId>org.openmbee</groupId>
             <artifactId>opensysml</artifactId>
-            <version>0.14.0</version>
+            <version>0.14.1</version>
         </dependency>
         <!-- The client's publication package needs gson, which the client declares optional. -->
         <dependency>
@@ -59,7 +59,7 @@
         <dependency>
             <groupId>org.openmbee</groupId>
             <artifactId>opensysml</artifactId>
-            <version>0.14.0</version>
+            <version>0.14.1</version>
             <type>test-jar</type>
             <scope>test</scope>
         </dependency>

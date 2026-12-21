@@ -7,6 +7,16 @@ release is described in [docs/project/releasing.md](docs/project/releasing.md).
 
 ## Unreleased
 
+## 0.14.1 — 2026-12-21
+
+### Fixed
+
+- **Detached actions report when an input/output pin needs a performing object.** If the pin writes back to an object feature such as `Tank::level`, running the action without a performer now fails instead of silently dropping the write.
+- **Action pin initial and default values no longer write back to the feature they read.** An `in`, `out` or `inout` pin declared with `:=`, `default :=`, `default =` or a bare `default` now only takes its starting value from that feature: running the action with a performer leaves the feature unchanged, and `-graphs` no longer exports the initializer as a binding or a write.
+- **Detached actions can read imported variants and enumeration literals as pin values.** A plain imported name such as `car` in `inout result : Vehicle = car` names a value, not a feature that needs a performer for write-back.
+
+- **Flow endpoint projections return model elements again.** Projecting `source` and `target` on a flow now returns the elements the flow connects rather than reporting that an instance cannot be used as a query cell.
+
 ## 0.14.0 — 2026-12-18
 
 ### Added
