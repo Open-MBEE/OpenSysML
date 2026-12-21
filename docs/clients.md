@@ -57,7 +57,8 @@ service serves.
 <div class="osml-eco__card">
   <span class="osml-eco__tag">NuGet · OpenMBEE.OpenSysML</span>
   <h3>.NET</h3>
-  <p>An asynchronous C# client for .NET 10, every RPC typed. Installed from NuGet;
+  <p>An asynchronous C# client for .NET 10; <code>GetInstance</code> uses the lower-level
+  <code>CallAsync</code>. Installed from NuGet;
   <code>OpenMBEE.OpenSysML.Service</code> carries the service binary.</p>
   <p class="osml-eco__links"><a href="dotnet/">.NET client</a> ·
   <a href="../reference/dotnet-api/">.NET API</a></p>

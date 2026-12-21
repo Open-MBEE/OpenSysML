@@ -1,7 +1,7 @@
 # The .NET client
 
-`OpenMBEE.OpenSysML`, in `client/dotnet`, is the C# client for `sysml-grpc`: one asynchronous,
-typed method per thing the service does, over any of the three wires, starting a private service
+`OpenMBEE.OpenSysML`, in `client/dotnet`, is the C# client for `sysml-grpc`: an asynchronous,
+typed API over any of the three wires, starting a private service
 when none is named. This note records how it is built and the decisions a maintainer would
 otherwise have to reconstruct from the code; the [README](../../../client/dotnet/README.md) and
 [DEVELOPING](../../../client/dotnet/DEVELOPING.md) state every rule in full.
@@ -14,8 +14,8 @@ checkout by `ProjectReference` and published to no registry.
 
 - **Connection and model.** A `Connection` is one service, safe to share between threads; it asks
   `GetServerInfo` once and keeps the answer. A `Model` names a parse by its hash and holds nothing a
-  later call changes. Every RPC has a typed method on one of the two; `Connection.CallAsync` reaches
-  any RPC with the generated messages, for a field the typed surface does not cover.
+  later call changes. `Connection.CallAsync` reaches any RPC with the generated messages, including
+  `GetInstance`, which has no dedicated wrapper.
 - **Results and inputs.** What the service answers with is immutable and has internal constructors,
   so a release can add to it. What a caller passes has public constructors: options, edits, values
   (every arm of `Value`, `DocumentValue` and `ElementPropertyValue`), document bindings, query

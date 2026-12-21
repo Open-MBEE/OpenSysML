@@ -737,7 +737,7 @@ opt-out and its limitations in full.
 
 Deliberately out of scope, rather than half-implemented: **generated
 model-ergonomics types** — no code generation from a model into Java classes.
-Every RPC the service serves is a public method now. The generated messages stay
+There is no public wrapper for `GetInstance` and no public raw call. The generated messages stay
 what they are — `org.openmbee.opensysml.proto` carries every request and
 response the service speaks, but no public call sends one directly: the
 transport that would is `org.openmbee.opensysml.internal`, which is internal and

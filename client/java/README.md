@@ -77,7 +77,8 @@ verification (`Verification`, `Satisfaction`, `Validation`, each over `Verdict`s
 documents (`DocumentValue`, `DocumentRow`, `DocumentQueryResult`,
 `RenderedDocument` in a `DocumentForm`, Markdown or HTML) and `EngineInfo`. `SourceDocument` names a document a
 `parseSources` call reads; `Edit` is sealed over `SetValue`, `Rename`,
-`AddMember`, `AddConnection`, `AddSequence`, `Delete`, `Move` and the other authoring kinds. Every RPC the service offers is a method.
+`AddMember`, `AddConnection`, `AddSequence`, `Delete`, `Move` and the other authoring kinds.
+Every service RPC except `GetInstance` has a public wrapper.
 No generated protobuf message or builder appears in the public API. A `Diagnostic`
 is `(severity, message, code, span)`; `code()` is the identifier to branch on
 (`"syntax"`, a validation code such as `"unresolved"`, `"choice-point"`,
@@ -370,9 +371,8 @@ model-ergonomics types** — no code generation from a model into Java classes
 (the Python client's `opensysml.generate` writes Python modules; a Java host
 reads the same answers through `Symbol` and `Value`), and **no FMI runner** (the
 Python `opensysml.fmi_runner` is the process the service's `tool:fmi` engine starts
-through `$OPENSYSML_FMI_RUNNER`, built on `fmpy`; it is a separate program, not a client call). Every RPC the service serves is a public method;
-what remains outside is only a surface that would be generated per model rather
-than part of the client.
+through `$OPENSYSML_FMI_RUNNER`, built on `fmpy`; it is a separate program, not a client call).
+There is no public wrapper or raw call for `GetInstance`.
 
 ## Generated messages
 

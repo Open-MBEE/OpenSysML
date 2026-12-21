@@ -2460,8 +2460,8 @@ identity options — and each other client was brought to the same service surfa
 in #762 (`v0.10.0`), Node's (#1753), Rust's (#1756, #1768), Julia's (#1758) and MATLAB's
 (#1757, #1772) in `v0.12.0`, with symbol members, element properties, instance paths and exploration
 coverage following in `v0.13.0` (#2041, #2073, #2087). The statement of how much each client
-carries is [client-parity.md](../reference/client-parity.md) (#1759): every RPC typed in every
-client, and one row per capability the service announces against the eight clients, held to the
+carries is [client-parity.md](../reference/client-parity.md) (#1759): RPC wrapper gaps,
+and one row per capability the service announces against the eight clients, held to the
 clients' capability modules in both directions by `TestClientCapabilityChecklist` in
 `tests/hygiene`, so a gap is a stated cell rather than a silent one. On `develop` the table
 states 53 *not bound* cells across 18 capabilities (`query_result_view` in five clients, `symbol_members` in Julia and
@@ -2611,8 +2611,9 @@ large models* under *Proposed*: the module's size against a browser's patience.
 
 `client/dotnet` is an asynchronous C# client for .NET 10, `OpenMBEE.OpenSysML`, published to
 NuGet by the core `v*` tag with its metamodel, its generator as a .NET tool and the release's
-`sysml-grpc` in per-platform packages the client starts after checking their digest. Every RPC of the schema is called by a typed public method, and the conformance
-run, which drives the client through that API, fails on a scenario it skips unless
+`sysml-grpc` in per-platform packages the client starts after checking their digest. The typed
+API wraps every RPC except `GetInstance`, which requires `Connection.CallAsync`. The conformance
+run drives the typed API and fails on a scenario it skips unless
 `client/dotnet/test/testdata/expected-skips.json` lists it. It speaks gRPC by
 default and Connect with protobuf or JSON bodies on request, starts private services that end with
 their process under the shared cache's cross-client lock, downloads releases its checkout pins

@@ -292,7 +292,7 @@ SysML v2:
 - **Node/TypeScript Client Library** — `@openmbee/opensysml` for Node and the browser, over the Connect protocol with protobuf bodies: parse, evaluate, look up symbols and instantiate, with values as discriminated unions. No native addon; npm installs a per-platform optional dependency with the service binary ([client/node/README.md](client/node/README.md)).
 - **Java Client Library** — `org.openmbee:opensysml` for a JVM host application it does not own, on the JDK's own `java.net.http.HttpClient`, so no gRPC, Netty or `tcnative` reaches the host ([client/java/README.md](client/java/README.md)).
 - **Rust Client Library** — A blocking client for the local `sysml-grpc` service, with no asynchronous runtime in its default dependency tree, available from the [Rust crate documentation](client/rust/README.md).
-- **.NET Client Library** — `OpenMBEE.OpenSysML`, an asynchronous C# client for .NET 10 over gRPC or the Connect protocol, with typed methods for every RPC and packages on NuGet ([client/dotnet/README.md](client/dotnet/README.md)).
+- **.NET Client Library** — `OpenMBEE.OpenSysML`, an asynchronous C# client for .NET 10 over gRPC or the Connect protocol, with typed methods, a lower-level `CallAsync` for unwrapped RPCs, and packages on NuGet ([client/dotnet/README.md](client/dotnet/README.md)).
 - **Julia Client Package** — `OpenSysML`, a thin JSON-over-HTTP client (`HTTP.jl` + `JSON.jl` only) for Julia 1.10+: parse, evaluate, instantiate, execute and query, with `call` reaching the whole RPC surface ([client/julia/OpenSysML/README.md](client/julia/OpenSysML/README.md)).
 - **MATLAB/Octave Client Package** — `+opensysml`, the same thin JSON-over-HTTP client for MATLAB R2019b+ and GNU Octave 7+, so the environment a modeler already runs talks to the service directly ([client/matlab/README.md](client/matlab/README.md)).
 
@@ -338,10 +338,10 @@ The project is under active development, with the core infrastructure operationa
 | Public Go API (`client/opensysml`) | ✅ Every service RPC, in process or over Connect ([client/opensysml/README.md](client/opensysml/README.md)) |
 | Python client library | ✅ Complete for the RPCs that exist (connection lifecycle, parse/symbols/eval/instantiate/execute, constraint/requirement/satisfaction/calc verification, conversion, edits, Query, IPython hooks, DataFrame) |
 | Apache Airflow provider | ✅ Model and requirement assets, analysis and verification operators, deferrable requirement sensors, DAGs generated from an `action def` with `satisfy` gates — over the Python client, in its own repository ([Airflow provider](docs/reference/airflow-provider.md)) |
-| Rust client library | ✅ Every service RPC over Connect, with a blocking API and no async runtime by default ([client/rust/README.md](client/rust/README.md)) |
-| Java client library | ✅ Every service RPC over Connect, with typed immutable results and no gRPC or Netty dependency in the host ([client/java/README.md](client/java/README.md)) |
-| Node/TypeScript client library | ✅ Every service RPC over Connect in Node and the browser, with protobuf bodies and no native addon; the separate WebAssembly adapter supports a subset ([client/node/README.md](client/node/README.md)) |
-| .NET client library | ✅ Every service RPC as a typed asynchronous method over gRPC or Connect with protobuf or JSON bodies. Install on .NET 10 from NuGet or use a checkout `ProjectReference` ([client/dotnet/README.md](client/dotnet/README.md)) |
+| Rust client library | ✅ Blocking Connect client with no async runtime by default; `InstancePaths` and `GetInstance` require `Connection::call` ([client/rust/README.md](client/rust/README.md)) |
+| Java client library | ✅ Typed immutable results over Connect, with no gRPC or Netty dependency in the host; no public API for `GetInstance` ([client/java/README.md](client/java/README.md)) |
+| Node/TypeScript client library | ✅ Connect in Node and the browser, with protobuf bodies and no native addon; `GetInstance` requires `connection.rpc`, and the separate WebAssembly adapter supports a subset ([client/node/README.md](client/node/README.md)) |
+| .NET client library | ✅ Typed asynchronous methods over gRPC or Connect with protobuf or JSON bodies; `GetInstance` requires `Connection.CallAsync`. Install on .NET 10 from NuGet or use a checkout `ProjectReference` ([client/dotnet/README.md](client/dotnet/README.md)) |
 | Julia client package | ✅ Thin Connect-JSON client over HTTP.jl + JSON.jl (no protobuf, no generated code): parse, diagnostics, symbols, evaluation, instantiation, action and state execution, OSLC query, and `call` reaching every RPC; the conformance runner drives every scenario ([client/julia/OpenSysML/README.md](client/julia/OpenSysML/README.md)) |
 | MATLAB/Octave client package | ✅ The same thin Connect-JSON client for MATLAB R2019b+ and GNU Octave 7+ — `matlab.net.http` under MATLAB, a `curl` subprocess under Octave; an Octave built without Java (the snap and the CI build) cannot spawn a private child ([client/matlab/README.md](client/matlab/README.md)) |
 
@@ -604,9 +604,11 @@ how to choose; [guide chapter 9](docs/guide/09-clients.md) works through each on
 | Julia, `OpenSysML` | Connect-JSON, over `HTTP.jl` | not in General; develop from a checkout | [Julia API](docs/reference/julia-api.md) |
 | MATLAB/Octave, `+opensysml` | Connect-JSON, over `matlab.net.http` or, under GNU Octave, a `curl` subprocess | source files; add to the MATLAB path | [MATLAB API](docs/reference/matlab-api.md) |
 
-All of these surfaces reach every service RPC. Julia and MATLAB/Octave use raw calls for RPCs
-without wrappers, and the separate Node WebAssembly adapter serves a subset without a service.
-See [client libraries](docs/reference/clients.md) for transport and feature differences.
+Go and Python wrap every service RPC. Rust, Node/TypeScript, .NET, Julia and MATLAB/Octave
+use raw calls for RPCs without wrappers. Java has neither a public wrapper for `GetInstance`
+nor a public raw call. The separate Node WebAssembly adapter serves a subset without a service.
+See [RPC coverage by client](docs/reference/client-parity.md#rpc-coverage) for the exact gaps
+and [client libraries](docs/reference/clients.md) for transport and feature differences.
 
 ### Python
 

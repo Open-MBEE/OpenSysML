@@ -342,8 +342,9 @@ release means upgrading the crate.
 `make conformance-rust` runs the language-neutral scenarios through the typed API —
 public surface only, responses read through the domain accessors — and writes the
 report shape `tools/cmd/conformance` writes. The runner takes `-binary`, `-run`,
-`-report FILE` (or `-report -`), `-allow-skips` and `-v`. Every RPC is driven through
-its typed method. The expected skips are requests the typed API refuses to build — a
+`-report FILE` (or `-report -`), `-allow-skips` and `-v`. The runner drives wrapped RPCs through
+their typed methods; `InstancePaths` and `GetInstance` have no wrapper and require
+`Connection::call` in applications. Other skips include requests the typed API refuses to build — a
 parse naming no source, an edit of several documents that does not accept them, a
 query in both forms at once, a malformed value — and any other skip names the
 capability it lacked and fails the run unless skips are allowed.

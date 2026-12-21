@@ -39,7 +39,7 @@ The protocols and what the service serves on a single port are described in
   `tcnative` dependency reaches the host application.
 - **In a Rust program: `opensysml`.** Blocking, with no asynchronous runtime in its default
   dependency tree, and safe to call from inside one.
-- **In a .NET 10 application: `OpenMBEE.OpenSysML`.** Asynchronous and typed over every RPC, with
+- **In a .NET 10 application: `OpenMBEE.OpenSysML`.** Asynchronous and typed, with
   gRPC through `Grpc.Net.Client` by default, or the Connect protocol over .NET's own HTTP stack
   when a proxy does not carry HTTP/2. It is experimental, with an API a release may change, is
   installed from NuGet, and makes no Native AOT, trimming
@@ -53,10 +53,6 @@ The protocols and what the service serves on a single port are described in
   own but the Python one at work in a scheduler: model assets, analysis and verification
   operators, requirement sensors and gates, and a DAG generated from an `action def`.
 
-The Go, Java, Julia and MATLAB clients each reach every RPC the service has — the Julia
-and MATLAB ones through `call`/`callRaw` under the wrapped functions, so nothing on the wire is
-out of reach — and so do the Python, Node's Connect transport, Rust and .NET clients.
-
 ## What the newer surfaces cover
 
 The per-option and per-feature comparison, each cell linked to its proving test, is
@@ -64,11 +60,11 @@ The per-option and per-feature comparison, each cell linked to its proving test,
 announces against every client, .NET included, and `TestClientCapabilityChecklist` holds that
 table to each client's capabilities module.
 
-The Node client's Connect transport covers everything the Python one does, the whole service
-surface included. Its `connectWasm()` adapter instead exposes the combined module's supported
-subset without a service.
+Go and Python wrap every service RPC. The [RPC coverage table](client-parity.md#rpc-coverage)
+lists the gaps and raw calls for the other clients. Node's `connectWasm()` adapter exposes
+only the combined module's supported subset without a service.
 
-The Java client covers the whole service surface, as typed immutable results:
+The Java client wraps every service RPC except `GetInstance`, with typed immutable results:
 
 - the v1 calls — parsing, diagnostics, symbol lookup, evaluation and instantiation — plus
   `parseSources` for a model of several documents, `convert`/`convertFile`/`Model.convert`
@@ -89,16 +85,16 @@ The Java client covers the whole service surface, as typed immutable results:
 - `ImportDiagram`, a draw.io file a view was rendered to and a user edited, read back as the view's layout metadata and the elements' names, with every edit applied and every cell left alone (`importDiagram`, `Model.ImportDiagram`); `dry_run` plans without changing the model, and `structure` lets the file author it: a shape or line drawn in draw.io is declared and an element whose cells were deleted is deleted, by a service reporting `import_diagram_structure`.
 - `CheckBehavior`, every schedule of an action or state machine searched for violated properties, deadlocks, failures and divergent values, each witnessed by a replay schedule (`checkAction`, `checkStateMachine`).
 
-It leaves out only the generated model-ergonomics types; [the Java
-API](java-api.md#what-the-client-does-not-do) says why.
+It has neither a public raw call nor generated model-ergonomics types; see
+[what the Java client does not do](java-api.md#what-the-client-does-not-do).
 
-The Rust client covers the same service surface as typed results — `parse_sources`, `convert`,
+The Rust client offers typed results for `parse_sources`, `convert`,
 `query`/`query_oslc`, the document calls, behaviour execution and exploration, verification,
 `calc`, `run_analysis`, `run_sweep`, `list_engines` and an `Editor` over `ApplyEdits` — as the
-[Rust API](rust-api.md) describes.
+[Rust API](rust-api.md) describes. Use `Connection::call` for `InstancePaths` and `GetInstance`.
 
-The .NET client covers the same service surface as typed immutable results, every RPC called by
-a public method. That includes an element's metamodel properties (`Model.ElementPropertiesAsync`),
+The .NET client wraps every service RPC except `GetInstance`, which requires
+`Connection.CallAsync` with generated messages. The typed API includes an element's metamodel properties (`Model.ElementPropertiesAsync`),
 every path to an object (`Model.InstancePathsAsync`, `InstancePathsAtAsync`, beside
 `Instance.ReachedBy`) and a symbol's own and inherited members (`Symbol.Members`). The
 [.NET API](dotnet-api.md) lists them by area.
