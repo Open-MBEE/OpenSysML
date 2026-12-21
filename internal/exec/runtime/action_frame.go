@@ -740,8 +740,6 @@ func (e *performances) seedDeclaredValues(perf *actionFrame, exprs *lower.ExprTa
 		if _, held := perf.data[perf.key(feature.Name)]; held {
 			continue
 		}
-		ec := e.evalContextFor(perf, feature.Scope)
-		ec.activation = activation
 		var value Value
 		var err error
 		if feature.Binding {
@@ -763,6 +761,7 @@ func (e *performances) seedDeclaredValues(perf *actionFrame, exprs *lower.ExprTa
 			}
 			value, err = e.ctx.deriveBodyCell(cells, name, cell)
 		} else {
+			ec := e.evalBindingContext(perf, feature.Scope, feature.Name, activation)
 			value, err = ec.reading(exprs).evalPayload(feature.ValueID)
 			if err == nil {
 				err = e.ctx.checkBodyDeclarationAs(feature.Scope, perf.describe, feature.Name, &value)

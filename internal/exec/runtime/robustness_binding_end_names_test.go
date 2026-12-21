@@ -13,6 +13,7 @@ import (
 func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("parameter_masks_the_performers_feature", testBindingEndParameterMasksFeature)
 	t.Run("pin_valued_by_itself_reads_what_it_masks", testBindingEndPinReadsWhatItMasks)
+	t.Run("initial_pin_value_reads_what_it_masks", testBindingEndInitialPinReadsWhatItMasks)
 	t.Run("name_resolving_to_nothing_is_refused", testBindingEndUnresolvedName)
 	t.Run("required_pin_given_none_is_refused", testBindingEndRequiredPinGivenNone)
 	t.Run("output_bound_to_an_object_feature_needs_a_performer", testBindingEndOutputNeedsPerformer)
@@ -190,6 +191,52 @@ func TestRuntimeRobustnessPinInitialValue(t *testing.T) {
 			check(ctx.ExecuteActionPerformedBy(action, tank, nil))
 			if got := readInt(t, ctx, tank, "level"); got != 2 {
 				t.Errorf("tank.level = %d, want 2", got)
+			}
+		})
+	}
+}
+
+func testBindingEndInitialPinReadsWhatItMasks(t *testing.T) {
+	for _, op := range []string{":=", "default :=", "default =", "default"} {
+		t.Run(op, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Tank {
+					attribute n : Integer default 8;
+					action run {
+						inout n : Integer = 7;
+						first start;
+						then action fill {
+							inout n : Integer ` + op + ` n;
+							out seen : Integer;
+							assign seen := n;
+							assign n := 5;
+						}
+						then done;
+					}
+				}
+				part tank : Tank;
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::Tank::run")
+			check := func(results map[string]Value, err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := FormatValue(results["fill.seen"]); got != "[7]" {
+					t.Errorf("fill.seen = %s, want [7]", got)
+				}
+			}
+			check(ctx.ExecuteAction(action))
+			tank, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::tank"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(ctx.ExecuteActionPerformedBy(action, tank, nil))
+			if got := readInt(t, ctx, tank, "n"); got != 8 {
+				t.Errorf("tank.n = %d, want 8", got)
 			}
 		})
 	}
