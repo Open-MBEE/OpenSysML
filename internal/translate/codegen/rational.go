@@ -1110,7 +1110,7 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 	}
 	otherExact := fc.exactness(other)
 	if other.Type() != TypeInt &&
-		(other.Type() != TypeReal || (otherExact != binary64 && otherExact != exactDouble && (rationalFn || !fc.isBinary64Real(other)))) &&
+		(other.Type() != TypeReal || (otherExact != binary64 && otherExact != exactDouble)) &&
 		(other.Type() != TypeNum || rationalFn || otherExact != binary64) {
 		return nil, false
 	}
@@ -1123,11 +1123,6 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 		before, k = k, 0
 	}
 	v, lets := fc.hoist(other, nil)
-	if otherExact == exactRational {
-		if vr, ok := bare(v).(Var); ok {
-			fc.exactTemps[vr.Name] = exactRational
-		}
-	}
 	cmp, neg := ast.OpGt, ast.OpLe
 	if op == LibMinReal {
 		cmp, neg = ast.OpLt, ast.OpGe

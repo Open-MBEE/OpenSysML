@@ -2077,7 +2077,8 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 			if fqn == "RealFunctions::round" && w.Floor != nil && w.Fraction != nil {
 				return fc.roundFromFloor(w.Floor, w.Fraction), nil
 			}
-			if fqn == "RealFunctions::ToString" || fqn == "BaseFunctions::ToString" {
+			if (fqn == "RealFunctions::ToString" || fqn == "BaseFunctions::ToString") &&
+				inExtremum && len(w.Parts) > 0 && strings.HasPrefix(w.Parts[0], "unsupported: ") {
 				return nil, fc.unsupported(strings.Join(w.Parts, ""))
 			}
 		case Cond:
@@ -2117,9 +2118,7 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 			if call, ok := bare(res).(LibCall); ok &&
 				(call.Op == LibFloor || call.Op == LibRound || call.Op == LibRealToString) &&
 				fc.exactness(call.Args[0].Value) == exactRational {
-				if _, isVar := bare(call.Args[0].Value).(Var); !isVar {
-					return nil, fc.unsupported(fmt.Sprintf("%s of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", fqn))
-				}
+				return nil, fc.unsupported(fmt.Sprintf("%s of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", fqn))
 			}
 		}
 		return res, nil
@@ -2188,13 +2187,18 @@ func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args
 			return cond, nil
 		}
 	}
+	scaledPair := exactOp && !rationalFn && (op == LibMinReal || op == LibMaxReal) &&
+		len(args) == 2 && (fc.isBinary64Real(args[0].Value) || fc.isBinary64Real(args[1].Value))
 	for i, a := range args {
 		// RationalFunctions reads a bound Real's exact comparison value; both
 		// RationalFunctions and NumericalFunctions keep exact Integers and Rationals.
 		if exactOp {
 			if a.Value.Type() == TypeReal {
-				if fc.exactness(a.Value) == exactRational && (rationalFn || !fc.isBinary64Real(a.Value)) {
-					return nil, fc.unsupported(fqn + " over a Rational binary64 does not hold exactly")
+				if fc.exactness(a.Value) == exactRational {
+					_, isConst := constRat(a.Value)
+					if rationalFn || (!fc.isBinary64Real(a.Value) && !(scaledPair && isConst)) {
+						return nil, fc.unsupported(fqn + " over a Rational binary64 does not hold exactly")
+					}
 				}
 				args[i].Value = exactWiden(a.Value)
 				continue

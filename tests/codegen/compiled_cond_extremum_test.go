@@ -62,6 +62,10 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 		calc def FloorMaxCancelTiny { in x : Integer; return : Integer = floor(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625 + 0.000000000000000055511151231257827021181583404541015625); }
 		calc def TextMaxCancelTiny { in x : Integer; return : String = RealFunctions::ToString(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625 + 0.000000000000000055511151231257827021181583404541015625); }
 		calc def FloorDoubleNegSubTiny { in x : Integer; return : Integer = floor(0.0 - (0.0 - (NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625))); }
+		calc def MaxMul075At53Eq { in x : Integer; return : Boolean = NumericalFunctions::max(x * 0.75, 6755399441055743.1) == 6755399441055743.1; }
+		calc def GuardedRecipText { in x : Integer; return : String = RealFunctions::ToString(if x != 0 ? x ** -1 else 0.0); }
+		calc def BaseGuardedRecipText { in x : Integer; return : String = BaseFunctions::ToString(if x != 0 ? x ** -2 else 0.0); }
+		calc def RecipText { in x : Integer; return : String = RealFunctions::ToString(x ** -1); }
 	}`)
 
 	cases := []compiledCase{
@@ -117,11 +121,16 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 		{"FloorMaxCancelTiny", []string{"2"}},
 		{"FloorDoubleNegSubTiny", []string{"2"}},
 		{"FloorDoubleNegSubTiny", []string{"0"}},
+		{"GuardedRecipText", []string{"2"}},
+		{"GuardedRecipText", []string{"0"}},
+		{"BaseGuardedRecipText", []string{"2"}},
+		{"BaseGuardedRecipText", []string{"0"}},
+		{"RecipText", []string{"2"}},
 	}
 
 	for _, target := range []codegen.Target{codegen.TargetC, codegen.TargetGo} {
 		t.Run(string(target), func(t *testing.T) {
-			for _, name := range []string{"ScaleByPow2Eq", "TextMaxCancelTiny"} {
+			for _, name := range []string{"ScaleByPow2Eq", "TextMaxCancelTiny", "MaxMul075At53Eq"} {
 				if _, err := compileCalc(s, "Compiled::"+name, target); err == nil {
 					t.Errorf("%s compiled, want compile-time refusal", name)
 				}
