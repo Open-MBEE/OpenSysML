@@ -1669,6 +1669,9 @@ func (w *dotWriter) writeEdge(edge Edge, attrs []string) {
 	if to == "" {
 		to = dotQuote(edge.To)
 	}
+	if from == to && edge.From != edge.To {
+		from, to = dotQuote(edge.From), dotQuote(edge.To)
+	}
 	if len(attrs) == 0 {
 		fmt.Fprintf(&w.b, "  %s -> %s;\n", from, to)
 		return
@@ -1735,7 +1738,11 @@ func (w *dotWriter) borderPoint(box nodeBox, point Point) string {
 		return dotQuote(id)
 	}
 	if w.lines == LinesOrtho {
-		point = w.clearBorderPoint(box, point)
+		var ok bool
+		point, ok = w.clearBorderPoint(box, point)
+		if !ok {
+			return ""
+		}
 	}
 	id := "edge-border:" + strconv.Itoa(w.borderPoints)
 	w.borderPoints++

@@ -122,3 +122,75 @@ func TestDOTOrthogonalClusterEdgeEndsKeepClear(t *testing.T) {
 		}
 	}
 }
+
+func TestDOTTouchingContainersDoNotDrawSelfLoop(t *testing.T) {
+	rendering := &Rendering{
+		Kind: KindAction,
+		Roots: []*Node{
+			{ID: "n0", Kind: "action", Name: "A", Geometry: &Geometry{Width: 100, Height: 100, HasSize: true}, Children: []*Node{
+				{ID: "n1", Kind: "action", Name: "a", Geometry: &Geometry{X: 10, Y: 10, Width: 30, Height: 30, HasSize: true}},
+			}},
+			{ID: "n2", Kind: "action", Name: "B", Geometry: &Geometry{X: 100, Width: 100, Height: 100, HasSize: true}, Children: []*Node{
+				{ID: "n3", Kind: "action", Name: "b", Geometry: &Geometry{X: 110, Y: 10, Width: 30, Height: 30, HasSize: true}},
+			}},
+		},
+		Edges: []Edge{{From: "n0", To: "n2", Kind: EdgeSuccession}},
+	}
+	for _, lines := range []Lines{LinesSplines, LinesOrtho} {
+		options := fullNotation
+		options.Lines = lines
+		source, err := rendering.DOTWith(options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkDOTSyntax(t, source)
+		if !strings.Contains(source, `"n0" -> "n2" [style=dashed, arrowhead=vee];`) {
+			t.Errorf("touching containers did not use distinct anchors:\n%s", source)
+		}
+		if lines == LinesOrtho {
+			checkAnchorsClear(t, "touching containers", source)
+			if dot, err := locateHostDot(t); err == nil {
+				drawWithGraphviz(t, dot, "touching-containers", "-n", source)
+			}
+		}
+	}
+}
+
+func TestDOTOrthogonalBlockedContainerBorder(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		all  bool
+		want string
+	}{
+		{name: "facing side", want: `"edge-border:0" -> "n2"`},
+		{name: "every side", all: true, want: `"n0" -> "n2"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			action := func(id string, x, y, w, h float64) *Node {
+				return &Node{ID: id, Kind: "action", Name: id, Geometry: &Geometry{X: x, Y: y, Width: w, Height: h, HasSize: true}}
+			}
+			container := action("n0", 0, 0, 100, 100)
+			container.Children = []*Node{action("n1", 10, 10, 30, 30)}
+			roots := []*Node{container, action("n2", 180, 30, 60, 40), action("n3", 98, -20, 30, 140)}
+			if tc.all {
+				roots = append(roots, action("n4", -28, -20, 30, 140),
+					action("n5", 5, -28, 90, 30), action("n6", 5, 98, 90, 30))
+			}
+			rendering := &Rendering{Kind: KindAction, Roots: roots, Edges: []Edge{{From: "n0", To: "n2", Kind: EdgeSuccession}}}
+			options := fullNotation
+			options.Lines = LinesOrtho
+			source, err := rendering.DOTWith(options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkDOTSyntax(t, source)
+			if !strings.Contains(source, tc.want) || tc.all && strings.Contains(source, "edge-border:") {
+				t.Fatalf("wrong edge for blocked border:\n%s", source)
+			}
+			checkAnchorsClear(t, tc.name, source)
+			if dot, err := locateHostDot(t); err == nil {
+				drawWithGraphviz(t, dot, "blocked-border", "-n", source)
+			}
+		})
+	}
+}
