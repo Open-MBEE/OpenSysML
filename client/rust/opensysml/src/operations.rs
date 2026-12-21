@@ -15,10 +15,10 @@ use crate::capabilities::{
     CAPABILITY_METAOBJECT_VALUES, CAPABILITY_MIGRATE, CAPABILITY_OSLC_QUERY,
     CAPABILITY_PARSE_GRAPH_FORMATS, CAPABILITY_PARSE_SOURCES, CAPABILITY_PARSE_SOURCES_AFFECTED,
     CAPABILITY_PARSE_SOURCES_KEEP, CAPABILITY_PERFORMER, CAPABILITY_QUERY,
-    CAPABILITY_QUERY_ORDER_BY, CAPABILITY_RATIONAL_VALUES, CAPABILITY_RECORD_RUN,
-    CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
-    CAPABILITY_RENDER_DOCUMENT_HTML, CAPABILITY_RUNS, CAPABILITY_SCHEDULE,
-    CAPABILITY_SCHEDULE_EXPLORE, CAPABILITY_SELF_CHECK, CAPABILITY_SET_VALUES,
+    CAPABILITY_QUERY_ORDER_BY, CAPABILITY_QUERY_RESULT_VIEW, CAPABILITY_RATIONAL_VALUES,
+    CAPABILITY_RECORD_RUN, CAPABILITY_RENDER_DOCUMENT, CAPABILITY_RENDER_DOCUMENT_ASCIIDOC,
+    CAPABILITY_RENDER_DOCUMENT_HTML, CAPABILITY_RENDER_VIEW_FORM, CAPABILITY_RUNS,
+    CAPABILITY_SCHEDULE, CAPABILITY_SCHEDULE_EXPLORE, CAPABILITY_SELF_CHECK, CAPABILITY_SET_VALUES,
     CAPABILITY_STATE_TRACE, CAPABILITY_STRICT_CONFORMANCE, CAPABILITY_STRUCTURED_VALUES,
     CAPABILITY_TENSOR_VALUES, CAPABILITY_UNIT_SYSTEM, CAPABILITY_VERIFICATION,
     CAPABILITY_VERIFICATION_ARGUMENTS, CAPABILITY_VERIFICATION_QUESTIONS,
@@ -28,7 +28,8 @@ use crate::conversion::{conversion_of, request_of, Conversion, ConvertOptions, C
 use crate::document::{
     binding_holds_big_int, binding_holds_rational, binding_rationals_as_reals, bindings_to_wire,
     document_event_from_wire, rendered_view_of, result_of, DocumentForm, DocumentQueryResult,
-    DocumentValue, RenderViewCompartments, RenderViewPorts, RenderViewRoles, RenderedView,
+    DocumentValue, RenderViewCompartments, RenderViewOptions, RenderViewPorts, RenderViewRoles,
+    RenderedView,
 };
 use crate::domain::{ElementRead, Lookup, Model, Value};
 use crate::element_properties::{element_properties_of, ElementProperties};
@@ -39,7 +40,7 @@ use crate::migration::{
     is_v1, migration_of, path_is_v1, MigrateOptions, MigrateSource, Migration,
     MIGRATED_NOT_CONVERTED,
 };
-use crate::query::{elements_of, Query, QueryElement};
+use crate::query::{elements_of, Query, QueryAnswer, QueryElement};
 use crate::results::{
     analysis_of, calc_of, comparison_of, diagnostics_of, diagram_import_result_of, exploration_of,
     import_result_of, recording_of, runs_of, satisfaction_of, self_check_of, single_verdict,
@@ -511,6 +512,36 @@ impl Connection {
         Ok(elements_of(response))
     }
 
+    /// Run a SysML v2 API & Services query and ask the service to materialize the answer as a
+    /// `QVTSView::QueryResult` SysML view (`query_result_view` capability).
+    ///
+    /// When the service refuses the query with a `sysml.QueryResultView` error detail, the
+    /// returned [`Error::QueryRefused`] carries it via [`Error::result_view`].
+    pub fn query_as_view(&self, model_hash: &str, query: &Query) -> Result<QueryAnswer, Error> {
+        let query = query.to_wire()?;
+        let needed: &[&str] = if query.order_by.is_empty() {
+            &[CAPABILITY_QUERY, CAPABILITY_QUERY_RESULT_VIEW]
+        } else {
+            &[
+                CAPABILITY_QUERY,
+                CAPABILITY_QUERY_ORDER_BY,
+                CAPABILITY_QUERY_RESULT_VIEW,
+            ]
+        };
+        self.require_all(needed)?;
+        let response = self.gated_rpc(
+            "Query",
+            wire::QueryRequest {
+                model_hash: model_hash.to_owned(),
+                query: Some(query),
+                as_view: true,
+                ..Default::default()
+            },
+            needed,
+        )?;
+        Ok(QueryAnswer::from_wire(response))
+    }
+
     /// Read the metamodel properties of one element by their specification
     /// names (`inheritedFeature`, `connectorEnd`, ...), as the model's API
     /// element form spells them; every property the element carries when
@@ -602,6 +633,31 @@ impl Connection {
         Ok(elements_of(response))
     }
 
+    /// Select elements with OSLC Query 3.0 parameter text and also ask the service for the
+    /// `QVTSView::QueryResult` SysML view (`query_result_view` capability).
+    pub fn query_oslc_as_view(&self, model_hash: &str, oslc: &str) -> Result<QueryAnswer, Error> {
+        if oslc.is_empty() {
+            return Err(Error::Query("an OSLC query needs text".to_owned()));
+        }
+        let capabilities = [
+            CAPABILITY_QUERY,
+            CAPABILITY_OSLC_QUERY,
+            CAPABILITY_QUERY_RESULT_VIEW,
+        ];
+        self.require_all(&capabilities)?;
+        let response = self.gated_rpc(
+            "Query",
+            wire::QueryRequest {
+                model_hash: model_hash.to_owned(),
+                oslc_query: oslc.to_owned(),
+                as_view: true,
+                ..Default::default()
+            },
+            &capabilities,
+        )?;
+        Ok(QueryAnswer::from_wire(response))
+    }
+
     /// Run a named document query, binding each parameter to its values.
     pub fn run_document_query<K: AsRef<str>>(
         &self,
@@ -613,6 +669,26 @@ impl Connection {
             wire::RunDocumentQueryRequest {
                 model_hash: model_hash.to_owned(),
                 query_id: query_id.to_owned(),
+                ..Default::default()
+            },
+            bindings,
+        )
+    }
+
+    /// Run a named document query and also return the `QVTSView::QueryResult` SysML view
+    /// (`query_result_view` capability).
+    pub fn run_document_query_as_view<K: AsRef<str>>(
+        &self,
+        model_hash: &str,
+        query_id: &str,
+        bindings: &[(K, Vec<DocumentValue>)],
+    ) -> Result<DocumentQueryResult, Error> {
+        self.require_all(&[CAPABILITY_QUERY_RESULT_VIEW])?;
+        self.document_query(
+            wire::RunDocumentQueryRequest {
+                model_hash: model_hash.to_owned(),
+                query_id: query_id.to_owned(),
+                as_view: true,
                 ..Default::default()
             },
             bindings,
@@ -639,6 +715,29 @@ impl Connection {
         )
     }
 
+    /// Run an inline document query and also return the `QVTSView::QueryResult` SysML view
+    /// (`inline_document_query` + `query_result_view` capabilities).
+    pub fn run_inline_document_query_as_view<K: AsRef<str>>(
+        &self,
+        model_hash: &str,
+        expression: &str,
+        bindings: &[(K, Vec<DocumentValue>)],
+    ) -> Result<DocumentQueryResult, Error> {
+        self.require_all(&[
+            CAPABILITY_INLINE_DOCUMENT_QUERY,
+            CAPABILITY_QUERY_RESULT_VIEW,
+        ])?;
+        self.document_query(
+            wire::RunDocumentQueryRequest {
+                model_hash: model_hash.to_owned(),
+                inline_query: expression.to_owned(),
+                as_view: true,
+                ..Default::default()
+            },
+            bindings,
+        )
+    }
+
     fn document_query<K: AsRef<str>>(
         &self,
         mut request: wire::RunDocumentQueryRequest,
@@ -655,12 +754,12 @@ impl Connection {
         if bindings.iter().any(binding_holds_rational) {
             self.require_all(&[CAPABILITY_RATIONAL_VALUES])?;
         }
+        let mut gated = vec![CAPABILITY_DOCUMENT_QUERY, CAPABILITY_INLINE_DOCUMENT_QUERY];
+        if request.as_view {
+            gated.push(CAPABILITY_QUERY_RESULT_VIEW);
+        }
         request.bindings = bindings;
-        let response = self.gated_rpc(
-            "RunDocumentQuery",
-            request,
-            &[CAPABILITY_DOCUMENT_QUERY, CAPABILITY_INLINE_DOCUMENT_QUERY],
-        )?;
+        let response = self.gated_rpc("RunDocumentQuery", request, &gated)?;
         result_of(response)
     }
 
@@ -870,9 +969,41 @@ impl Connection {
         compartments: RenderViewCompartments,
         roles: RenderViewRoles,
     ) -> Result<RenderedView, Error> {
+        self.render_view_with(
+            model_hash,
+            view_name,
+            &RenderViewOptions {
+                ports,
+                show: show.iter().map(|s| (*s).to_owned()).collect(),
+                depth,
+                compartments,
+                roles,
+                ..RenderViewOptions::default()
+            },
+        )
+    }
+
+    /// Render a named view with full options, including written forms (`dot`, `svg`, `mermaid`,
+    /// `markdown`, `html`, `asciidoc`) and writer styling (`render_view_form`, and
+    /// `query_result_view` for `html`/`asciidoc`).
+    pub fn render_view_with(
+        &self,
+        model_hash: &str,
+        view_name: &str,
+        options: &RenderViewOptions,
+    ) -> Result<RenderedView, Error> {
         let mut capabilities = vec![crate::capabilities::CAPABILITY_RENDER_VIEW];
-        if roles != RenderViewRoles::Separate {
+        if options.roles != RenderViewRoles::Separate {
             capabilities.push(crate::capabilities::CAPABILITY_RENDER_VIEW_ROLES);
+        }
+        if options.has_written_options() {
+            capabilities.push(CAPABILITY_RENDER_VIEW_FORM);
+        }
+        if matches!(
+            options.form.to_ascii_lowercase().as_str(),
+            "html" | "asciidoc"
+        ) {
+            capabilities.push(CAPABILITY_QUERY_RESULT_VIEW);
         }
         self.require_all(&capabilities)?;
         let response = self.gated_rpc(
@@ -880,15 +1011,21 @@ impl Connection {
             wire::RenderViewRequest {
                 model_hash: model_hash.to_owned(),
                 view: view_name.to_owned(),
-                ports: match ports {
+                ports: match options.ports {
                     RenderViewPorts::Minimal => String::new(),
                     RenderViewPorts::Full => "full".to_owned(),
                 },
-                show: show.iter().map(|s| (*s).to_owned()).collect(),
-                depth: i32::try_from(depth).unwrap_or(i32::MAX),
-                compartments: compartments.as_wire().to_owned(),
-                roles: roles.as_wire().to_owned(),
-                ..Default::default()
+                show: options.show.clone(),
+                depth: i32::try_from(options.depth).unwrap_or(i32::MAX),
+                compartments: options.compartments.as_wire().to_owned(),
+                roles: options.roles.as_wire().to_owned(),
+                form: options.form.clone(),
+                palette: options.palette.clone(),
+                style: options.style.clone(),
+                lines: options.lines.clone(),
+                direction: options.direction.clone(),
+                link: options.link.clone(),
+                unplaced: options.unplaced.clone(),
             },
             &capabilities,
         )?;
@@ -1037,6 +1174,7 @@ impl Connection {
             diagnostics,
             trace,
             trace_dropped: response.trace_dropped,
+            order_dependent: response.order_dependent.into_iter().collect(),
             wire,
         })
     }
@@ -1096,6 +1234,7 @@ impl Connection {
                 .collect::<Result<_, _>>()?,
             trace_dropped: response.trace_dropped,
             diagnostics,
+            order_dependent: response.order_dependent.into_iter().collect(),
             wire,
         })
     }

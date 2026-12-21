@@ -414,6 +414,8 @@ impl Runner {
             "GetSymbol" => self.get_symbol(request, model),
             "Evaluate" => self.evaluate(request, model),
             "Instantiate" => self.instantiate(request, model),
+            "GetInstance" => self.get_instance(request, model),
+            "InstancePaths" => self.instance_paths(request, model),
             "ParseSources" => self.parse_sources(request),
             "Convert" => self.convert(request),
             "Migrate" => self.migrate(request),
@@ -806,11 +808,88 @@ impl Runner {
         }
     }
 
+    fn get_instance(&self, request: &DynamicMessage, model: Option<&Model>) -> Answer {
+        let request: wire::GetInstanceRequest = match decode(request) {
+            Ok(request) => request,
+            Err(answer) => return answer,
+        };
+        let object = request
+            .object
+            .map(|o| opensysml::ObjectRef {
+                id: o.instance_id,
+                path: o.path,
+                element: None,
+            })
+            .unwrap_or_default();
+        match self
+            .model_for(&request.model_hash, model)
+            .get_instance(&object)
+        {
+            Ok(instantiation) => {
+                if let Some(wire) = instantiation.get_instance_wire() {
+                    Answer::Response(self.wire_json("sysml.GetInstanceResponse", wire))
+                } else {
+                    Answer::Other(Error::Decode(
+                        "GetInstance returned no GetInstanceResponse wire".to_owned(),
+                    ))
+                }
+            }
+            Err(error) => classify_error(error),
+        }
+    }
+
+    fn instance_paths(&self, request: &DynamicMessage, model: Option<&Model>) -> Answer {
+        let request: wire::InstancePathsRequest = match decode(request) {
+            Ok(request) => request,
+            Err(answer) => return answer,
+        };
+        let object = request
+            .object
+            .map(|o| opensysml::ObjectRef {
+                id: o.instance_id,
+                path: o.path,
+                element: None,
+            })
+            .unwrap_or_default();
+        match self
+            .model_for(&request.model_hash, model)
+            .instance_paths(&object)
+        {
+            Ok(paths) => {
+                Answer::Response(self.wire_json("sysml.InstancePathsResponse", paths.wire()))
+            }
+            Err(error) => classify_error(error),
+        }
+    }
+
     fn query(&self, request: &DynamicMessage) -> Answer {
         let request: wire::QueryRequest = match decode(request) {
             Ok(request) => request,
             Err(answer) => return answer,
         };
+        if request.as_view {
+            let answer = match (request.query, request.oslc_query.is_empty()) {
+                (Some(_), false) => {
+                    return Answer::Unrepresentable("a query in both forms at once".to_owned())
+                }
+                (Some(query), true) => match Query::try_from(query) {
+                    Ok(query) => self.connection.query_as_view(&request.model_hash, &query),
+                    Err(error) => Err(error),
+                },
+                (None, false) => self
+                    .connection
+                    .query_oslc_as_view(&request.model_hash, &request.oslc_query),
+                (None, true) => self
+                    .connection
+                    .query_as_view(&request.model_hash, &Query::new()),
+            };
+            return match answer {
+                Ok(answer) => {
+                    Answer::Response(self.wire_json("sysml.QueryResponse", answer.wire()))
+                }
+                Err(error) => classify_error(error),
+            };
+        }
         let answer = match (request.query, request.oslc_query.is_empty()) {
             (Some(_), false) => {
                 return Answer::Unrepresentable("a query in both forms at once".to_owned())
@@ -883,15 +962,27 @@ impl Runner {
             };
             bindings.push((binding.parameter, values));
         }
-        let result = if request.inline_query.is_empty() {
-            self.connection
-                .run_document_query(&request.model_hash, &request.query_id, &bindings)
-        } else {
-            self.connection.run_inline_document_query(
+        let result = match (request.inline_query.is_empty(), request.as_view) {
+            (true, false) => self.connection.run_document_query(
+                &request.model_hash,
+                &request.query_id,
+                &bindings,
+            ),
+            (true, true) => self.connection.run_document_query_as_view(
+                &request.model_hash,
+                &request.query_id,
+                &bindings,
+            ),
+            (false, false) => self.connection.run_inline_document_query(
                 &request.model_hash,
                 &request.inline_query,
                 &bindings,
-            )
+            ),
+            (false, true) => self.connection.run_inline_document_query_as_view(
+                &request.model_hash,
+                &request.inline_query,
+                &bindings,
+            ),
         };
         match result {
             Ok(result) => {
@@ -947,10 +1038,34 @@ impl Runner {
             "full" => RenderViewPorts::Full,
             other => return Answer::Unrepresentable(format!("render-view ports {other:?}")),
         };
-        let show: Vec<&str> = request.show.iter().map(String::as_str).collect();
+        let compartments = match request.compartments.as_str() {
+            "" | "positioned" => opensysml::RenderViewCompartments::Positioned,
+            "most" => opensysml::RenderViewCompartments::Most,
+            "ports" => opensysml::RenderViewCompartments::Ports,
+            other => return Answer::Unrepresentable(format!("render-view compartments {other:?}")),
+        };
+        let roles = match request.roles.as_str() {
+            "" | "separate" => opensysml::RenderViewRoles::Separate,
+            "shared" => opensysml::RenderViewRoles::Shared,
+            other => return Answer::Unrepresentable(format!("render-view roles {other:?}")),
+        };
+        let options = opensysml::RenderViewOptions {
+            ports,
+            show: request.show,
+            depth: u32::try_from(request.depth).unwrap_or(0),
+            compartments,
+            roles,
+            form: request.form,
+            palette: request.palette,
+            style: request.style,
+            lines: request.lines,
+            direction: request.direction,
+            link: request.link,
+            unplaced: request.unplaced,
+        };
         match self
             .connection
-            .render_view_showing(&request.model_hash, &request.view, ports, &show)
+            .render_view_with(&request.model_hash, &request.view, &options)
         {
             Ok(rendered) => {
                 Answer::Response(self.wire_json("sysml.RenderViewResponse", rendered.wire()))
@@ -1804,7 +1919,10 @@ fn element_properties_wire(
 
 fn classify_error(error: Error) -> Answer {
     match error {
-        Error::Service { status, message } => Answer::Transport(status, message),
+        Error::Service { status, message }
+        | Error::QueryRefused {
+            status, message, ..
+        } => Answer::Transport(status, message),
         Error::InvalidRequest(message) | Error::Query(message) => {
             Answer::Transport(Status::InvalidArgument, message)
         }

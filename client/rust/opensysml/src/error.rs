@@ -136,6 +136,16 @@ pub enum Error {
         /// Message supplied by the service.
         message: String,
     },
+    /// The service refused a query and attached a `QVTSView::QueryResult` view describing the outcome.
+    #[error("service returned {status:?}: {message}")]
+    QueryRefused {
+        /// Canonical gRPC status.
+        status: Status,
+        /// Message supplied by the service.
+        message: String,
+        /// The failed query rendered as a `QVTSView::QueryResult` view.
+        result_view: String,
+    },
     /// The service does not advertise an operation's required capability.
     #[error("missing capability {capability:?}: {remedy}")]
     MissingCapability {
@@ -289,7 +299,17 @@ impl Error {
     /// The transport status of a service refusal, `None` for every other failure.
     pub fn status(&self) -> Option<Status> {
         match self {
-            Self::Service { status, .. } => Some(*status),
+            Self::Service { status, .. } | Self::QueryRefused { status, .. } => Some(*status),
+            _ => None,
+        }
+    }
+
+    /// The `QVTSView::QueryResult` view attached to a refused query, if the service sent one.
+    pub fn result_view(&self) -> Option<&str> {
+        match self {
+            Self::QueryRefused { result_view, .. } if !result_view.is_empty() => {
+                Some(result_view.as_str())
+            }
             _ => None,
         }
     }

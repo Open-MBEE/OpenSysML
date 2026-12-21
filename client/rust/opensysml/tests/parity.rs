@@ -1,0 +1,462 @@
+#![allow(missing_docs)]
+
+use std::collections::BTreeMap;
+use std::env;
+use std::fs;
+use std::io::{BufRead, BufReader};
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use opensysml::{
+    Connection, Constraint, Diagnostic, DocumentValue, Error, EvalOptions, ObjectRef, ParseOptions,
+    Query, RenderViewOptions, RunOptions, Status, TlsOptions, Value, GRAPH_CUTOFF_CODES,
+};
+
+static COUNTER: AtomicUsize = AtomicUsize::new(0);
+
+fn temp_dir(prefix: &str) -> PathBuf {
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let dir = env::temp_dir().join(format!(
+        "opensysml-rust-parity-{prefix}-{}-{n}",
+        std::process::id()
+    ));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("create temp dir");
+    dir
+}
+
+fn service_binary() -> Option<PathBuf> {
+    env::var_os("OPENSYSML_GRPC_BINARY")
+        .map(PathBuf::from)
+        .filter(|path| path.is_file())
+        .or_else(|| {
+            let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .ancestors()
+                .nth(3)
+                .map(|root| root.join("bin").join("sysml-grpc"))?;
+            path.is_file().then_some(path)
+        })
+}
+
+struct SpawnedService {
+    child: Child,
+    address: String,
+}
+
+impl Drop for SpawnedService {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn start_service(extra_args: &[&str]) -> Option<SpawnedService> {
+    let binary = service_binary()?;
+    let mut command = Command::new(&binary);
+    command.args(["-port", "0", "-health-port", "0", "-report-address"]);
+    command.args(extra_args);
+    command.stdout(Stdio::piped()).stderr(Stdio::null());
+    let mut child = command.spawn().expect("start sysml-grpc");
+    let stdout = child.stdout.take().expect("stdout");
+    let mut line = String::new();
+    BufReader::new(stdout)
+        .read_line(&mut line)
+        .expect("read reported address");
+    let address = line.trim().to_owned();
+    assert!(!address.is_empty(), "empty reported address");
+    Some(SpawnedService { child, address })
+}
+
+#[test]
+fn get_instance_instance_paths_and_reached_by() {
+    let connection = Connection::private().expect("private connection");
+    let source = r#"
+package Garage {
+    part def Wheel {
+        attribute mass = 5;
+    }
+    part def Car {
+        part front : Wheel;
+    }
+    part car : Car;
+}
+"#;
+    let model = connection
+        .parse_content(source, &ParseOptions::default())
+        .expect("parse");
+    let inst = model.instantiate("Garage::car").expect("instantiate");
+    assert_eq!(inst.complete(), Some(true));
+    assert!(inst.cutoffs().is_empty());
+
+    let root = &inst.instance;
+    assert!(root.reached_by().is_none());
+    let front_val = root
+        .feature("front")
+        .expect("front feature")
+        .value()
+        .expect("front value");
+    let Value::InstanceRef(front_id) = front_val else {
+        panic!("expected InstanceRef value, got {front_val:?}");
+    };
+    let front_id = *front_id;
+    let front = inst.get(front_id).expect("front instance");
+    let reached = front.reached_by().expect("reached_by on child");
+    assert_eq!(reached.feature_name, "front");
+    assert_eq!(front.owner_id(), Some(root.id()));
+    assert_eq!(inst.owner(front).map(|o| o.id()), Some(root.id()));
+
+    let fetched = model
+        .get_instance(&ObjectRef::by_id(front_id))
+        .expect("get_instance by id");
+    assert_eq!(fetched.instance.id(), front_id);
+    assert_eq!(fetched.complete(), Some(true));
+    assert!(fetched.get_instance_wire().is_some());
+    assert_eq!(
+        fetched.instance.feature("mass").and_then(|f| f.value()),
+        Some(&Value::Integer(5))
+    );
+
+    let paths = model
+        .instance_paths(&ObjectRef::by_id(front_id))
+        .expect("instance_paths");
+    assert!(!paths.paths.is_empty());
+    assert!(!paths.truncated);
+    assert!(paths.paths[0].path.contains("front"), "{:?}", paths.paths);
+    assert!(!paths.paths[0].steps.is_empty());
+
+    let err = model
+        .get_instance(&ObjectRef::by_id(999_999))
+        .expect_err("unknown object");
+    assert_eq!(err.status(), Some(Status::NotFound));
+
+    let err = model
+        .instance_paths(&ObjectRef::by_id(999_999))
+        .expect_err("unknown object");
+    assert_eq!(err.status(), Some(Status::NotFound));
+}
+
+#[test]
+fn graph_cutoff_warnings_report_incomplete_recursive_graph() {
+    let connection = Connection::private().expect("private connection");
+    let source = r#"
+package Rec {
+    part def Node {
+        part child : Node;
+    }
+    part root : Node;
+}
+"#;
+    let model = connection
+        .parse_content(source, &ParseOptions::default())
+        .expect("parse");
+    let inst = model.instantiate("Rec::root").expect("instantiate");
+    assert_eq!(inst.complete(), Some(false));
+    let cutoffs = inst.cutoffs();
+    assert!(!cutoffs.is_empty(), "expected cutoff diagnostics");
+    assert!(
+        cutoffs
+            .iter()
+            .all(|d| GRAPH_CUTOFF_CODES.contains(&d.code.as_str())),
+        "{cutoffs:?}"
+    );
+}
+
+#[test]
+fn query_result_view_and_render_view_written_forms() {
+    let connection = Connection::private().expect("private connection");
+    let source = r#"
+package Fleet {
+    part def Vehicle {
+        attribute mass = 100;
+    }
+    part car : Vehicle;
+    part truck : Vehicle;
+}
+"#;
+    let model = connection
+        .parse_content(source, &ParseOptions::default())
+        .expect("parse");
+
+    let answer = model
+        .query_as_view(&Query::new().filter(Constraint::equals("@type", "PartUsage")))
+        .expect("query_as_view");
+    assert!(!answer.elements.is_empty());
+    assert!(
+        answer.result_view.contains("QVTSView") && answer.result_view.contains("QueryResult"),
+        "expected result_view, got: {}",
+        answer.result_view
+    );
+
+    let oslc_answer = model
+        .query_oslc_as_view(r#"oslc.where=rdf:type="PartUsage""#)
+        .expect("query_oslc_as_view");
+    assert!(!oslc_answer.elements.is_empty());
+    assert!(
+        oslc_answer.result_view.contains("QVTSView")
+            && oslc_answer.result_view.contains("QueryResult")
+    );
+
+    let refused = model
+        .query_oslc_as_view(r#"oslc.where=sysml:nme="car""#)
+        .expect_err("path error in OSLC query should fail with result_view");
+    assert_eq!(refused.status(), Some(Status::InvalidArgument));
+    assert!(
+        refused
+            .result_view()
+            .is_some_and(|v| v.contains("Outcome::pathError")),
+        "expected pathError result_view on refused query error, got: {refused:?}"
+    );
+
+    let doc_answer = model
+        .run_inline_document_query_as_view::<&str>(
+            r#"Project(Named("Fleet::car"), ("name"))"#,
+            &[] as &[(&str, Vec<DocumentValue>)],
+        )
+        .expect("inline document query as view");
+    assert!(!doc_answer.rows.is_empty());
+    assert!(
+        doc_answer.result_view.contains("QVTSView")
+            && doc_answer.result_view.contains("QueryResult")
+    );
+
+    let view_model = connection
+        .parse_content(&answer.result_view, &ParseOptions::default())
+        .expect("parse result_view");
+    let view_name = view_model
+        .query(&Query::new().filter(Constraint::equals("@type", "ViewUsage")))
+        .expect("find ViewUsage")
+        .into_iter()
+        .next()
+        .map(|el| el.id)
+        .expect("ViewUsage symbol in result_view");
+    let rendered_html = view_model
+        .render_view_with(
+            &view_name,
+            &RenderViewOptions {
+                form: "html".to_owned(),
+                ..Default::default()
+            },
+        )
+        .expect("render result view as html");
+    assert!(!rendered_html.text.is_empty());
+    assert!(!rendered_html.header.is_empty());
+
+    let rendered_adoc = view_model
+        .render_view_with(
+            &view_name,
+            &RenderViewOptions {
+                form: "asciidoc".to_owned(),
+                ..Default::default()
+            },
+        )
+        .expect("render result view as asciidoc");
+    assert!(!rendered_adoc.text.is_empty());
+}
+
+#[test]
+fn user_library_private_service_and_diagnostics() {
+    let default_conn = Connection::private().expect("default private");
+    assert!(!default_conn.server_info().user_library_configured);
+    assert!(matches!(
+        default_conn.user_library_diagnostics(false),
+        Err(Error::InvalidRequest(_))
+    ));
+
+    let lib_dir = temp_dir("user-lib");
+    fs::write(
+        lib_dir.join("widgets.sysml"),
+        "package UserWidgets {\n    part def Widget {\n        attribute mass = 42;\n    }\n}\n",
+    )
+    .expect("write user library");
+
+    let lib_conn = Connection::private_with_user_library(&lib_dir).expect("user library conn");
+    assert!(lib_conn.server_info().user_library_configured);
+    let diags = lib_conn
+        .user_library_diagnostics(false)
+        .expect("user_library_diagnostics");
+    assert!(
+        diags.iter().all(|d| d.severity != "error"),
+        "expected clean user library diagnostics, got: {diags:?}"
+    );
+
+    let model = lib_conn
+        .parse_content(
+            "package UseLib {\n    private import UserWidgets::*;\n    part w : Widget;\n}\n",
+            &ParseOptions::default(),
+        )
+        .expect("parse model importing user library");
+    let eval = model
+        .evaluate(
+            "w.mass",
+            &EvalOptions {
+                context: Some("UseLib".to_owned()),
+                ..Default::default()
+            },
+        )
+        .expect("evaluate user library attribute");
+    assert_eq!(eval.result, Value::Integer(42));
+
+    let _ = fs::remove_dir_all(&lib_dir);
+}
+
+#[test]
+fn order_dependence_fields_are_exposed_on_execution_and_diagnostics() {
+    let connection = Connection::private().expect("private connection");
+    let source = r#"
+package Beh {
+    action def Run {
+        out item result : ScalarValues::Integer;
+        assign result := 7;
+    }
+    state def Machine {
+        entry; then idle;
+        state idle;
+    }
+}
+"#;
+    let model = connection
+        .parse_content(source, &ParseOptions::default())
+        .expect("parse");
+    let action_run = model
+        .execute_action("Beh::Run", &BTreeMap::new(), &RunOptions::default())
+        .expect("execute_action");
+    assert!(action_run.order_dependent.is_empty());
+
+    let state_run = model
+        .execute_state::<&str>("Beh::Machine", &[], &RunOptions::default())
+        .expect("execute_state");
+    assert!(state_run.order_dependent.is_empty());
+
+    let diag = Diagnostic::from(opensysml::wire::Diagnostic {
+        code: "order-dependent".to_owned(),
+        message: "depends on schedule".to_owned(),
+        order_dependent: vec!["x".to_owned()],
+        independent: false,
+        ..Default::default()
+    });
+    assert_eq!(diag.order_dependent, vec!["x".to_owned()]);
+    assert!(!diag.independent);
+}
+
+#[test]
+fn tls_connection_trusts_custom_ca_and_rejects_untrusted_cert() {
+    if !openssl_available() {
+        return;
+    }
+    let dir = temp_dir("tls");
+    let ca_key = dir.join("ca.key");
+    let ca_cert = dir.join("ca.crt");
+    let server_key = dir.join("server.key");
+    let server_csr = dir.join("server.csr");
+    let server_cert = dir.join("server.crt");
+    let ext_file = dir.join("server.ext");
+    fs::write(
+        &ext_file,
+        "basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:127.0.0.1\n",
+    )
+    .expect("write ext file");
+
+    let run_openssl = |args: &[&str]| {
+        let status = Command::new("openssl")
+            .args(args)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .expect("run openssl");
+        assert!(status.success(), "openssl {args:?} failed");
+    };
+
+    run_openssl(&[
+        "req",
+        "-x509",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-keyout",
+        ca_key.to_str().unwrap(),
+        "-out",
+        ca_cert.to_str().unwrap(),
+        "-days",
+        "1",
+        "-subj",
+        "/CN=OpenSysML Test CA",
+        "-addext",
+        "basicConstraints=critical,CA:TRUE",
+        "-addext",
+        "keyUsage=critical,keyCertSign,cRLSign",
+    ]);
+    run_openssl(&[
+        "req",
+        "-newkey",
+        "rsa:2048",
+        "-nodes",
+        "-keyout",
+        server_key.to_str().unwrap(),
+        "-out",
+        server_csr.to_str().unwrap(),
+        "-subj",
+        "/CN=127.0.0.1",
+    ]);
+    run_openssl(&[
+        "x509",
+        "-req",
+        "-in",
+        server_csr.to_str().unwrap(),
+        "-CA",
+        ca_cert.to_str().unwrap(),
+        "-CAkey",
+        ca_key.to_str().unwrap(),
+        "-CAcreateserial",
+        "-out",
+        server_cert.to_str().unwrap(),
+        "-days",
+        "1",
+        "-extfile",
+        ext_file.to_str().unwrap(),
+    ]);
+
+    let Some(service) = start_service(&[
+        "-tls-cert",
+        server_cert.to_str().unwrap(),
+        "-tls-key",
+        server_key.to_str().unwrap(),
+    ]) else {
+        let _ = fs::remove_dir_all(&dir);
+        return;
+    };
+    let url = format!("https://{}", service.address);
+
+    // Without the custom CA cert, verification must fail.
+    let untrusted = Connection::external_url(&url);
+    assert!(
+        matches!(untrusted, Err(Error::Transport(_))),
+        "expected TLS verification error, got: {untrusted:?}"
+    );
+
+    // With TlsOptions::with_ca_cert_file, the HTTPS connection succeeds!
+    let tls = TlsOptions::with_ca_cert_file(&ca_cert).expect("load CA cert");
+    let trusted =
+        Connection::external_url_with_tls(&url, None, &tls).expect("connect over HTTPS with CA");
+    assert!(!trusted.server_info().version.is_empty());
+
+    // Invalid PEM is refused legibly.
+    let bad = Connection::external_url_with_tls(
+        &url,
+        None,
+        &TlsOptions::with_ca_cert_pem(b"not a pem".to_vec()),
+    );
+    assert!(matches!(bad, Err(Error::Transport(_))));
+
+    drop(service);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+fn openssl_available() -> bool {
+    Command::new("openssl")
+        .arg("version")
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
