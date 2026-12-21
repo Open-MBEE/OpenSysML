@@ -985,7 +985,7 @@ func classifyUsage(u *ast.Usage) SymbolKind {
 		case ast.RelTyping:
 			hasTyping = true
 		case ast.RelSpecializes:
-			hasSpecializes = true
+			hasSpecializes = hasSpecializes || !rel.Conjugated
 		case ast.RelSubsets, ast.RelRedefines:
 			hasSubsetsOrRedefines = true
 		}

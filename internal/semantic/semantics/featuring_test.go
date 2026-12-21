@@ -271,6 +271,31 @@ func TestDependentStandaloneFeaturingThroughAlias(t *testing.T) {
 	}
 }
 
+func TestConjugatedFeatureFeaturingTypes(t *testing.T) {
+	const src = `package F {
+		classifier Domain;
+		feature original;
+		feature inline conjugates original featured by Domain;
+		feature standalone conjugates original;
+		featuring standalone by Domain;
+	}`
+	m, root, r, doc := buildUnresolvedModel(t, "conjugated-featuring.kerml", source.KindKerML, src)
+	r.ResolveDocument("conjugated-featuring.kerml", doc)
+	if len(r.Diagnostics) != 0 {
+		t.Fatalf("unexpected resolution diagnostics: %v", r.Diagnostics)
+	}
+	domain := featuringSymbol(t, root, "Domain")
+	for _, name := range []string{"inline", "standalone"} {
+		feature := featuringSymbol(t, root, name)
+		if got := m.FeaturingTypes(feature); len(got) != 1 || got[0] != domain {
+			t.Errorf("featuring types of %s = %v, want [Domain]", name, got)
+		}
+		if got := m.DerivedFeaturingTypes(feature); len(got) != 1 || got[0].Type != domain {
+			t.Errorf("derived featuring types of %s = %v, want [Domain]", name, got)
+		}
+	}
+}
+
 func TestStandaloneFeaturingCyclesAndInvalidEnds(t *testing.T) {
 	const src = `package F {
 		class Receiver { feature probe; }
