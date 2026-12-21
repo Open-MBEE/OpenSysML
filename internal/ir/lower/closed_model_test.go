@@ -278,6 +278,14 @@ func (s relatedShapes) TraitsOf(element *symbols.Symbol) ElementTraits {
 	return ElementTraits{Direction: ast.DirIn, Held: true, Types: []*symbols.Symbol{s.general}, VariantOf: s.general}
 }
 
+// EndsOf answers one end, attached to the general, of each element that is an action.
+func (s relatedShapes) EndsOf(element *symbols.Symbol) ConnectorEnds {
+	if element.Kind != symbols.SymbolActionDef && element.Kind != symbols.SymbolActionUsage || element == s.general {
+		return ConnectorEnds{}
+	}
+	return ConnectorEnds{Ends: []semantics.ConnectorEndAttachment{{Name: "source", Named: true, EndFeature: s.general, Declared: s.general}}}
+}
+
 // A content that answers relations has them written for every element it answers for,
 // those only a relation names among them; one that answers shapes alone leaves them out.
 func TestClosedModelCarriesTheRelationsOfItsElements(t *testing.T) {
@@ -321,6 +329,16 @@ func TestClosedModelCarriesTheRelationsOfItsElements(t *testing.T) {
 	if got := reader.Traits(model.Units[0].Element); !reflect.DeepEqual(got, want) {
 		t.Errorf("the action has the traits %+v, want %+v", got, want)
 	}
+	wantEnds := &bir.Connector{
+		Element: model.Units[0].Element,
+		Ends:    []bir.End{{Name: "source", Named: true, Feature: generalRef, Declared: generalRef}},
+	}
+	if got := reader.Connector(model.Units[0].Element); !reflect.DeepEqual(got, wantEnds) {
+		t.Errorf("the action attaches the ends %+v, want %+v", got, wantEnds)
+	}
+	if reader.Connector(generalRef) != nil {
+		t.Errorf("the general, which is not related, attaches the ends %+v", reader.Connector(generalRef))
+	}
 	if !reader.Traits(generalRef).Empty() {
 		t.Errorf("the general, which is not related, has the traits %+v", reader.Traits(generalRef))
 	}
@@ -334,7 +352,7 @@ func TestClosedModelCarriesTheRelationsOfItsElements(t *testing.T) {
 	}
 
 	plain, _ := modelFormOf(t, []ModelBehavior{{Element: owner, Action: action}}, memberShapes{})
-	if len(plain.Relations) != 0 || len(plain.Traits) != 0 {
-		t.Errorf("a content of shapes alone wrote %d relations and %d traits", len(plain.Relations), len(plain.Traits))
+	if len(plain.Relations) != 0 || len(plain.Traits) != 0 || len(plain.Connectors) != 0 {
+		t.Errorf("a content of shapes alone wrote %d relations, %d traits and %d connectors", len(plain.Relations), len(plain.Traits), len(plain.Connectors))
 	}
 }
