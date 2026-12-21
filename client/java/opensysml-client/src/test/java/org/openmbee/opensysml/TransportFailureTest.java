@@ -87,6 +87,27 @@ class TransportFailureTest {
   }
 
   @Test
+  void theCallDeadlineIncludesTheResponseBody() throws Exception {
+    String body = "{\"version\":\"slow\"}";
+    try (Stub stub = Stub.serving(exchange -> {
+      drain(exchange);
+      exchange.getResponseHeaders().set("Content-Type", "application/json");
+      exchange.sendResponseHeaders(200, 0);
+      try (OutputStream stream = exchange.getResponseBody()) {
+        stream.write('{');
+        stream.flush();
+        stall(Duration.ofSeconds(2));
+        stream.write(body.substring(1).getBytes(StandardCharsets.UTF_8));
+      }
+    })) {
+      var options = ConnectionOptions.builder().service("127.0.0.1", stub.port())
+          .encoding(Encoding.JSON).requestTimeout(Duration.ofSeconds(1)).build();
+      var refused = assertThrows(TransportException.class, () -> Connection.open(options));
+      assertEquals(StatusCode.DEADLINE_EXCEEDED, refused.status());
+    }
+  }
+
+  @Test
   void boundsFixedAndChunkedResponsesWithoutRejectingTheExactLimit() throws Exception {
     String body = "{\"version\":\"test\"}";
     for (long length : new long[] {body.length(), 0}) {

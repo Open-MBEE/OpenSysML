@@ -27,9 +27,12 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Unary calls over the Connect protocol: a POST to {@code /sysml.SysMLService/<Method>} carrying a
@@ -139,24 +142,30 @@ public final class ConnectTransport implements AutoCloseable {
             .POST(HttpRequest.BodyPublishers.ofByteArray(body))
             .build();
 
+    long timeoutNanos = requestTimeout.compareTo(Duration.ofNanos(Long.MAX_VALUE)) > 0
+        ? Long.MAX_VALUE
+        : requestTimeout.toNanos();
+    long started = System.nanoTime();
+    var exchange = http.sendAsync(httpRequest, info -> new BoundedBody(maxResponseBytes));
     HttpResponse<byte[]> response;
     try {
-      response = http.send(httpRequest, info -> new BoundedBody(maxResponseBytes));
-    } catch (IOException e) {
-      if (e instanceof ResponseTooLarge || e.getCause() instanceof ResponseTooLarge) {
+      response = exchange.get(timeoutNanos - (System.nanoTime() - started), TimeUnit.NANOSECONDS);
+    } catch (TimeoutException e) {
+      exchange.cancel(true);
+      throw deadline(method, new HttpTimeoutException("response did not complete in time"));
+    } catch (ExecutionException e) {
+      Throwable cause = e.getCause();
+      if (cause instanceof ResponseTooLarge || cause.getCause() instanceof ResponseTooLarge) {
         throw new TransportException(
             StatusCode.RESOURCE_EXHAUSTED,
-            method + " response exceeds " + maxResponseBytes + " bytes", e);
+            method + " response exceeds " + maxResponseBytes + " bytes", cause);
       }
-      if (e instanceof HttpTimeoutException && !(e instanceof HttpConnectTimeoutException)) {
-        // The service was reached and may still be running the call, so this is not UNAVAILABLE.
-        throw new TransportException(
-            StatusCode.DEADLINE_EXCEEDED,
-            method + " did not answer within " + requestTimeout + " at " + baseUrl,
-            e);
+      if (cause instanceof HttpTimeoutException && !(cause instanceof HttpConnectTimeoutException)) {
+        throw deadline(method, cause);
       }
-      throw new TransportException(method + " could not be called at " + baseUrl, e);
+      throw new TransportException(method + " could not be called at " + baseUrl, cause);
     } catch (InterruptedException e) {
+      exchange.cancel(true);
       Thread.currentThread().interrupt();
       throw new TransportException(method + " was interrupted", e);
     }
@@ -165,6 +174,13 @@ public final class ConnectTransport implements AutoCloseable {
       throw refusal(method, response);
     }
     return decode(method, response.body(), responseDefault);
+  }
+
+  private TransportException deadline(String method, Throwable cause) {
+    return new TransportException(
+        StatusCode.DEADLINE_EXCEEDED,
+        method + " did not answer within " + requestTimeout + " at " + baseUrl,
+        cause);
   }
 
   private static final class ResponseTooLarge extends IOException {
