@@ -1,0 +1,39 @@
+function test_held_instances_live()
+%TEST_HELD_INSTANCES_LIVE Fetch an existing object and read its usage path.
+
+    if isempty(getenv('OPENSYSML_SERVICE'))
+        fprintf('held instances: skipped (OPENSYSML_SERVICE unset)\n');
+        return;
+    end
+    conn = opensysml.connect();
+    model = opensysml.parseSource(conn, ['package Garage { part def Wheel; ' ...
+        'part def Car { part wheels : Wheel[2]; } part car : Car; }']);
+    assert(model.ok());
+    car = model.instantiate('Garage::car');
+    fetched = model.getInstance(car.id);
+    assert_equal(fetched.id, car.id, 'fetch by exact instance id');
+    byObject = model.getInstance(car);
+    assert_equal(byObject.id, car.id, 'fetch by decoded object');
+    byName = model.getInstance('Garage::car');
+    assert_equal(byName.id, car.id, 'fetch by root name');
+    assert_equal(byName.complete, true, 'uncut graph');
+    assert(isempty(byName.cutoffs));
+    wheels = fetched.feature_values('wheels');
+    wheel = model.getInstance('Garage::car.wheels[2]');
+    assert_equal(wheel.id, wheels{2}.id, 'fetch by indexed usage path');
+    assert(~isfield(wheel, 'reached_by'));
+    assert_equal(wheels{2}.reached_by.path, 'wheels[2]', 'graph reach path');
+    assert_equal(wheels{2}.reached_by.instance_id, car.id, 'graph holding instance');
+    result = model.instancePaths(opensysml.instanceRef(wheel.id));
+    assert_equal(result.truncated, false, 'finite paths');
+    assert_equal(numel(result.paths), 1, 'one path');
+    path = result.paths{1};
+    assert_equal(path.root_instance_id, car.id, 'path root id');
+    assert_equal(path.root_symbol_id, 'Garage::car', 'path root label');
+    assert_equal(path.path, 'wheels[2]', 'path text');
+    assert_equal(path.steps{1}.feature_symbol_id, 'Garage::Car::wheels', 'step feature');
+    assert_equal(path.steps{1}.index, 2, 'step index');
+    assert_equal(path.steps{1}.instance_id, wheel.id, 'step instance');
+    roots = model.instancePaths(opensysml.objectRef('path', 'Garage::car'));
+    assert(isempty(roots.paths{1}.steps));
+end

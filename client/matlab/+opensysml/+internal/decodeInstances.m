@@ -33,17 +33,27 @@ function [values, instances] = decodeInstances(conn, raw)
         decoding(key) = true;
         item = rawById(key);
         features = containers.Map('KeyType', 'char', 'ValueType', 'any');
+        orderDependent = containers.Map('KeyType', 'char', 'ValueType', 'double');
         if isfield(item, 'featureValues')
             [names, rawFeatures] = opensysml.internal.mapEntries(item.featureValues);
             for j = 1:numel(names)
                 features(names{j}) = featureValue( ...
                     names{j}, rawFeatures{j}, @resolveOne);
+                if isfield(rawFeatures{j}, 'orderDependent')
+                    orderDependent(names{j}) = double(rawFeatures{j}.orderDependent);
+                end
             end
         end
         id = opensysml.parseInt64(item.id);
         typeId = '';
         if isfield(item, 'typeSymbolId'), typeId = item.typeSymbolId; end
-        value = struct('id', id, 'type_symbol_id', typeId, 'feature_values', features);
+        value = struct('id', id, 'type_symbol_id', typeId, 'feature_values', features, ...
+            'order_dependent', orderDependent);
+        if isfield(item, 'reachedBy')
+            value.reached_by = opensysml.internal.decodePathStep(item.reachedBy);
+            value.reached_by.path = '';
+            if isfield(item.reachedBy, 'path'), value.reached_by.path = item.reachedBy.path; end
+        end
         instances(key) = value;
         decoding(key) = false;
     end

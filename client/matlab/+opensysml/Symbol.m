@@ -10,6 +10,12 @@ classdef Symbol < handle
         multiplicity = []
         specializations = {}
         withheldLibraryAttributes = 0
+        withheldLibraryMembers = 0
+        members = {}
+        annotatingMetadataIds = {}
+        writtenFacts = struct()
+        properties = {}
+        allSupertypes = {}
         record = struct()
         model
     end
@@ -39,6 +45,13 @@ classdef Symbol < handle
             end
             obj.specializations = toCells(fieldOr(record, 'specializations', {}));
             obj.withheldLibraryAttributes = fieldOr(record, 'withheldLibraryAttributes', 0);
+            obj.withheldLibraryMembers = fieldOr(record, 'withheldLibraryMembers', 0);
+            obj.members = cellfun(@decodeMember, toCells(fieldOr(record, 'members', {})), ...
+                'UniformOutput', false);
+            obj.annotatingMetadataIds = textCells(fieldOr(record, 'annotatingMetadataIds', {}));
+            obj.writtenFacts = writtenFactsOf(record);
+            obj.properties = toCells(fieldOr(record, 'properties', {}));
+            obj.allSupertypes = toCells(fieldOr(record, 'allSupertypes', {}));
         end
 
         function values = children(obj)
@@ -134,6 +147,26 @@ classdef Symbol < handle
                 'attributes', {obj.attributeFacts()}, ...
                 'withheldLibraryAttributes', obj.withheldLibraryAttributes);
         end
+    end
+end
+
+function member = decodeMember(raw)
+    member = struct('id', fieldOr(raw, 'id', ''), 'name', fieldOr(raw, 'name', ''), ...
+        'kind', fieldOr(raw, 'kind', ''), 'inherited', fieldOr(raw, 'inherited', false), ...
+        'inheritedFrom', fieldOr(raw, 'inheritedFrom', ''), 'library', fieldOr(raw, 'library', false));
+end
+
+function facts = writtenFactsOf(record)
+    facts = struct('shortName', '', 'ownerId', '', 'metaclass', '', 'isIndividual', [], ...
+        'isComposite', [], 'isReference', [], 'isEnd', [], 'value', [], ...
+        'documentation', {{}}, 'comments', {{}}, 'textualRepresentations', {{}}, ...
+        'annotatedElementIds', {{}}, 'annotating', false);
+    names = fieldnames(facts);
+    for i = 1:numel(names)
+        name = names{i};
+        value = fieldOr(record, name, facts.(name));
+        if iscell(facts.(name)), value = toCells(value); end
+        facts.(name) = value;
     end
 end
 

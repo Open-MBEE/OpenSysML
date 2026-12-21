@@ -121,7 +121,7 @@ classdef Model < handle
                 end
                 if any(strcmp(args{i}, {'tolerateSyntaxErrors', 'idForm', 'includeLibraryStubs', ...
                         'compact', 'omitDerived', 'keepDerived', 'includeCheckDiagnostics', ...
-                        'inheritedMembers', 'projection'}))
+                        'inheritedMembers', 'projection', 'documents'}))
                     options(end+1:end+2) = args(i:i+1);
                 else
                     opensysml.internal.raise('opensysml:argument', ...
@@ -130,12 +130,12 @@ classdef Model < handle
             end
         end
 
-        function results = query(m, varargin)
+        function varargout = query(m, varargin)
             if isempty(varargin)
                 payload = struct('type', 'Query');
-                results = opensysml.query(m, payload);
+                [varargout{1:max(1, nargout)}] = opensysml.query(m, payload);
             else
-                results = opensysml.query(m, varargin{:});
+                [varargout{1:max(1, nargout)}] = opensysml.query(m, varargin{:});
             end
         end
 
@@ -147,8 +147,8 @@ classdef Model < handle
             result = opensysml.runDocumentQuery(m, queryId, varargin{:});
         end
 
-        function text = renderDocument(m, documentId, varargin)
-            text = opensysml.renderDocument(m, documentId, varargin{:});
+        function varargout = renderDocument(m, documentId, varargin)
+            [varargout{1:max(1, nargout)}] = opensysml.renderDocument(m, documentId, varargin{:});
         end
 
         function result = renderView(m, viewName, varargin)
@@ -230,6 +230,14 @@ classdef Model < handle
 
         function value = instantiate(m, typeId)
             value = opensysml.instantiate(m, typeId);
+        end
+
+        function value = getInstance(m, ref)
+            value = opensysml.getInstance(m, ref);
+        end
+
+        function value = instancePaths(m, ref)
+            value = opensysml.instancePaths(m, ref);
         end
 
         function value = executeAction(m, actionId, varargin)

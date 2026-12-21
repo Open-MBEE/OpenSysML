@@ -52,6 +52,11 @@ function answer = executeAction(model, actionId, varargin)
         answer.performerAttributes = opensysml.internal.decodeNamedValues( ...
             raw.performerAttributes, model.connection, true);
     end
+    answer.orderDependent = opensysml.internal.decodeOrderDependence(raw);
+    answer.diagnostics = {};
+    if isfield(raw, 'diagnostics')
+        answer.diagnostics = opensysml.internal.decodeDiagnostics(raw.diagnostics);
+    end
 end
 
 function event = decodeTraceEvent(raw)
