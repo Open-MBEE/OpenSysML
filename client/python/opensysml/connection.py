@@ -678,6 +678,8 @@ class _PrivateService:
             stderr=subprocess.PIPE,
             start_new_session=True,
             env=environment,
+            # Its pipes need no console; a client without one (pythonw, a GUI) would open a window.
+            creationflags=subprocess.CREATE_NO_WINDOW if _WINDOWS else 0,
         )
         service = cls(process, binary_path, key, token)
         try:
