@@ -594,8 +594,8 @@ func TestDOTWritesTheGeometry(t *testing.T) {
 	checkDOTSyntax(t, dot)
 	for _, want := range []string{
 		"// canvas: unit=px w=1200 h=800\n// layout: neato -n2\n",
-		// Loop: no Layout, boxed a margin round pump and tank, its anchor at the centre.
-		"    bb=\"292,692,628,768\";\n      \"n0\" [shape=point, style=invis, width=0, height=0, label=\"\", pos=\"460,730!\", pin=true];\n",
+		// Loop: no Layout, boxed a margin round pump and tank under its title's two lines, its anchor at the centre.
+		"    bb=\"292,692,628,797\";\n    \"n0\" [shape=point, style=invis, width=0, height=0, label=\"\", pos=\"460,744.5!\", pin=true];\n",
 		"  graph [fontname=\"Helvetica\", layout=neato, inputscale=72, dpi=72];\n  node [shape=box, style=filled, fillcolor=white, color=\"#181818\", fontname=\"Helvetica\", fontsize=14, penwidth=0.5];\n  edge [color=\"#181818\", fontname=\"Helvetica\", fontsize=13, penwidth=1];\n  \"canvas:0\" [shape=point, style=invis, width=0, height=0, label=\"\", pos=\"0,800!\", pin=true];\n  \"canvas:1\" [shape=point, style=invis, width=0, height=0, label=\"\", pos=\"1200,0!\", pin=true];\n  subgraph",
 		// pump: top-left (300, 40), no size, so the centre of a 96x36 box fitted to
 		// eleven glyphs at its Style's 11pt over a 10pt keyword line, stated but not
@@ -661,7 +661,8 @@ func TestDOTWritesTheGeometry(t *testing.T) {
 		`[style="rounded,filled", label=<<font point-size="10"><i>«state»</i></font><br/><b>off</b><br/>initial>, pos="37.5,-27!", pin=true, width=1.0416666666666667, height=0.75];`,
 		`[style="rounded,filled", label=<<font point-size="10"><i>«state»</i></font><br/><b>on</b>>, margin=0, fillcolor="#EBEBD7", pos="40,-120!", pin=true, width=1.1111111111111112, height=0.5555555555555556, fixedsize=true];`,
 		`"n3" [shape=point, fillcolor=black, label="", pos="37.5,21.8!", pin=true];`,
-		`bb="-8,-148,88,31.6";`,
+		// Machine: a margin round its states, under its title and as wide as it.
+		`bb="-10,-148,90,80.6";`,
 		`"n3" -> "n1" [arrowhead=vee];`,
 		`"n1" -> "n2" [label="off_on", arrowhead=vee, color="#FF0000", pos="e,50,-90 50,-10 50,-10 50,-80 50,-80", lp="77.5,-89"];`,
 		`"n2" -> "n1" [arrowhead=vee, pos="e,30,-10 30,-90 30,-90 30,-20 30,-20"];`,
@@ -727,6 +728,8 @@ digraph "Pinned::view" {
     bb="10,180,210,280";
     comment="collapsed";
     "n0" [shape=point, style=invis, width=0, height=0, label="", pos="110,230!", pin=true];
+    "n0:corner0" [shape=point, style=invis, width=0, height=0, label="", pos="10,280!", pin=true];
+    "n0:corner1" [shape=point, style=invis, width=0, height=0, label="", pos="210,180!", pin=true];
     "n1" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>a</b>>, margin=0, pos="56,252!", pin=true, width=1, height=0.5, fixedsize=true];
     "n2" [style="rounded,filled", label=<<font point-size="10"><i>«part»</i></font><br/><b>b</b>>, pos="147,251.5!", pin=true, width=0.75, height=0.5138888888888888];
   }
@@ -736,6 +739,8 @@ digraph "Pinned::view" {
     penwidth=0.5;
     bb="300,45,372,100";
     "n3" [shape=point, style=invis, width=0, height=0, label="", pos="336,72.5!", pin=true];
+    "n3:corner0" [shape=point, style=invis, width=0, height=0, label="", pos="300,100!", pin=true];
+    "n3:corner1" [shape=point, style=invis, width=0, height=0, label="", pos="372,45!", pin=true];
     "n4" [style="rounded,filled", label=<<font point-size="10"><i>«port»</i></font><br/><b>p</b>>, pos="337,71.5!", pin=true, width=0.75, height=0.5138888888888888];
   }
   "n1" -> "n2" [arrowhead=none, penwidth=3, pos="92,252 92,252 120,252 120,252"];
@@ -910,8 +915,10 @@ digraph "Routed::view" {
     label=<<font point-size="10"><i>«action def»</i></font><br/><b>SendAck</b>>;
     color=black;
     penwidth=0.5;
-    bb="107.5,-31,208,361";
-    "n0" [shape=point, style=invis, width=0, height=0, label="", pos="157.75,165!", pin=true];
+    bb="107.5,-31,208,390";
+    "n0" [shape=point, style=invis, width=0, height=0, label="", pos="157.75,179.5!", pin=true];
+    "n0:corner0" [shape=point, style=invis, width=0, height=0, label="", pos="107.5,390!", pin=true];
+    "n0:corner1" [shape=point, style=invis, width=0, height=0, label="", pos="208,-31!", pin=true];
     "n1" [shape=circle, label=<<font point-size="10"><i>«initial»</i></font><br/><b>start</b>>, pos="160,313!", pin=true, width=1.1111111111111112, height=1.1111111111111112];
     "n2" [style="rounded,filled", label=<<font point-size="10"><i>«action»</i></font><br/><b>wait</b>>, pos="160,215.5!", pin=true, width=0.8888888888888888, height=0.5138888888888888];
     "n3" [style="rounded,filled", label=<<font point-size="10"><i>«action»</i></font><br/><b>send</b>>, margin=0, pos="160,106!", pin=true, width=1.1111111111111112, height=0.5555555555555556, fixedsize=true];
