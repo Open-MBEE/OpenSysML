@@ -38,7 +38,12 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("subsetting_keeps_explicit_featuring_types", testBindingEndSubsetFeaturing)
 	t.Run("subsetting_keeps_standalone_and_inherited_featuring", testBindingEndStandaloneFeaturing)
 	t.Run("a_featuring_object_need_not_also_be_its_host", testBindingEndFeaturedPerformer)
-	t.Run("featuring_can_name_a_type_declared_in_the_feature", testBindingEndLocalFeaturingType)
+	t.Run("featuring_can_name_a_type_declared_in_the_feature", func(t *testing.T) {
+		testBindingEndLocalFeaturingType(t, false)
+	})
+	t.Run("local_featuring_type_shadows_an_outer_type", func(t *testing.T) {
+		testBindingEndLocalFeaturingType(t, true)
+	})
 	t.Run("multiple_featuring_types_require_one_performer_of_all", testBindingEndMultipleFeaturing)
 	t.Run("featured_port_needs_a_performer", testBindingEndFeaturedPort)
 	t.Run("featured_pin_initial_values_do_not_write_back", testBindingEndFeaturedPinInitialValue)
@@ -496,7 +501,8 @@ func testBindingEndFeaturedPerformer(t *testing.T) {
 	}
 }
 
-func testBindingEndLocalFeaturingType(t *testing.T) {
+func testBindingEndLocalFeaturingType(t *testing.T, shadow bool) {
+	t.Helper()
 	src := `
 	package Demo {
 		private import ScalarValues::*;
@@ -515,6 +521,12 @@ func testBindingEndLocalFeaturingType(t *testing.T) {
 		}
 		part target : probe::P;
 	}`
+	if shadow {
+		src = strings.TrimSuffix(src, "}") + `
+			part def P { attribute level : Integer default 99; }
+			part outer : Demo::P;
+		}`
+	}
 	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
 	action := oneSymbol(t, idx, "Demo::probe::run")
 	if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
@@ -534,6 +546,22 @@ func testBindingEndLocalFeaturingType(t *testing.T) {
 	}
 	if got := readInt(t, ctx, performer, "level"); got != 5 {
 		t.Errorf("target.level = %d, want 5", got)
+	}
+	if shadow {
+		outer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::outer"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		results, err := ctx.ExecuteActionPerformedBy(action, outer, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := FormatValue(results["fill.seen"]); got != "[7]" {
+			t.Errorf("outer performer: fill.seen = %s, want [7]", got)
+		}
+		if got := readInt(t, ctx, outer, "level"); got != 99 {
+			t.Errorf("outer.level = %d, want 99", got)
+		}
 	}
 }
 
