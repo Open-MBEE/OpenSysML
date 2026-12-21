@@ -357,6 +357,32 @@ class TestConnectProtocol:
                 client.GetServerInfo(sysml_pb2.ServerInfoRequest())
         assert caught.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
 
+    def test_a_whole_answer_is_not_timed_after_its_last_byte(self, fake, monkeypatch):
+        import http.client
+        import opensysml.transport as transport
+        fake.answer(body=sysml_pb2.ServerInfoResponse(version="v").SerializeToString())
+        whole = threading.Event()
+        read1 = http.client.HTTPResponse.read1
+
+        def reading(response, n=-1):
+            chunk = read1(response, n)
+            if response.length == 0:
+                whole.set()
+            return chunk
+
+        remaining = transport._Deadline.remaining
+
+        def expiring(deadline):
+            if whole.is_set():
+                raise socket.timeout("deadline passed")
+            return remaining(deadline)
+
+        monkeypatch.setattr(http.client.HTTPResponse, "read1", reading)
+        monkeypatch.setattr(transport._Deadline, "remaining", expiring)
+        with ConnectClient(fake.address) as client:
+            answer = client.GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=30)
+        assert answer.version == "v"
+
     @pytest.mark.parametrize("close", [False, True])
     def test_a_chunked_body_beside_a_204_is_bounded_too(self, fake, monkeypatch, close):
         monkeypatch.setattr("opensysml.transport.MAX_RESPONSE_BYTES", 64)

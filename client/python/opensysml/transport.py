@@ -600,8 +600,9 @@ class ConnectClient:
         try:
             # read1 returns after one receive, so the deadline is checked
             # between them; every body, a chunked one beside a 204 included,
-            # is counted against the bound.
-            while True:
+            # is counted against the bound, and a fixed-length one is over at
+            # its last byte rather than at a further read.
+            while response.chunked or response.length != 0:
                 if sock is not None and not response.isclosed():
                     sock.settimeout(deadline.remaining())
                 chunk = response.read1(1 << 16)
