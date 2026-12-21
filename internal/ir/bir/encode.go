@@ -412,6 +412,13 @@ func (v *validator) walkStruct(val reflect.Value, path string) error {
 		outer := v.flow
 		v.flow = rec
 		defer func() { v.flow = outer }()
+	case *Node:
+		for i, edge := range rec.Edges {
+			at := path + ".edges[" + strconv.Itoa(i+1) + "].flow"
+			if err := check(at, "object flow", edge.Flow, len(rec.Flows)); err != nil {
+				return err
+			}
+		}
 	case *Machine:
 		if err := check(path+".expressions", "expression table", rec.Expressions, len(v.expressions)); err != nil {
 			return err

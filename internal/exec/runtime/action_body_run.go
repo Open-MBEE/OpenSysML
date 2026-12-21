@@ -506,7 +506,7 @@ func (w *statementWork) perform() error {
 	if err != nil {
 		return err
 	}
-	return e.leaveStatementNode(idx, w.frame, w.node)
+	return e.leaveStatementNode(idx, w.frame, nodeID(w.frame.graph, w.node))
 }
 
 // executionWork is a token's step of an execution node invoking an action: the

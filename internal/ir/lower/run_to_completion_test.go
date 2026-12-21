@@ -23,13 +23,13 @@ func TestRunToCompletionInheritanceAndOverrides(t *testing.T) {
 		}
 	`, "Machine")
 
-	if config := graph.RunToCompletionOf(nil); config.Value == nil {
+	if config := graph.RunToCompletionOf(nil); config.value == nil {
 		t.Fatal("machine RTC value is absent")
 	}
-	if config := graph.RunToCompletionOf(stateNamed(graph, "inherited")); config.Value == nil {
+	if config := graph.RunToCompletionOf(stateNamed(graph, "inherited")); config.value == nil {
 		t.Fatal("inherited RTC value is absent")
 	}
-	if config := graph.RunToCompletionOf(stateNamed(graph, "overridden")); config.Value == nil {
+	if config := graph.RunToCompletionOf(stateNamed(graph, "overridden")); config.value == nil {
 		t.Fatal("substate RTC override is absent")
 	}
 }
@@ -57,16 +57,16 @@ func TestRunToCompletionScopes(t *testing.T) {
 	inner := stateNamed(graph, "inner")
 	localSelf := stateNamed(graph, "localSelf")
 	sibling := stateNamed(graph, "sibling")
-	if got := graph.RunToCompletionOf(outer).Scope; got != outer {
+	if got := graph.RunToCompletionOf(outer).scope; got != outer {
 		t.Fatalf("outer self scope = %v, want outer", got)
 	}
-	if got := graph.RunToCompletionOf(inner).Scope; got != outer {
+	if got := graph.RunToCompletionOf(inner).scope; got != outer {
 		t.Fatalf("inherited outer scope = %v, want outer", got)
 	}
-	if got := graph.RunToCompletionOf(localSelf).Scope; got != localSelf {
+	if got := graph.RunToCompletionOf(localSelf).scope; got != localSelf {
 		t.Fatalf("substate self scope = %v, want localSelf", got)
 	}
-	if got := graph.RunToCompletionOf(sibling).Scope; got != outer {
+	if got := graph.RunToCompletionOf(sibling).scope; got != outer {
 		t.Fatalf("named ancestor scope = %v, want outer", got)
 	}
 }
@@ -81,7 +81,7 @@ func TestRunToCompletionMachineSelfScopeIsWholeMachine(t *testing.T) {
 			}
 		}
 	`, "Machine")
-	if got := graph.RunToCompletionOf(nil).Scope; got != nil {
+	if got := graph.RunToCompletionOf(nil).scope; got != nil {
 		t.Fatalf("machine self scope = %v, want nil", got)
 	}
 }
@@ -135,16 +135,16 @@ func TestTransitionOwnerRecordsDeclaringBody(t *testing.T) {
 			}
 		}
 	}
-	if machineBody == nil || machineBody.Owner != nil {
+	if machineBody == nil || machineBody.owner != nil {
 		t.Fatalf("qualified machine-body transition owner = %v, want nil", machineBody)
 	}
-	if workBody == nil || workBody.Owner == nil || workBody.Owner.Name != "work" {
+	if workBody == nil || workBody.owner == nil || workBody.owner.Name != "work" {
 		t.Fatalf("work-body transition owner = %v, want work", workBody)
 	}
-	if regionBody == nil || regionBody.Owner == nil || regionBody.Owner.Name != "regionWork" {
+	if regionBody == nil || regionBody.owner == nil || regionBody.owner.Name != "regionWork" {
 		var ownerName string
-		if regionBody != nil && regionBody.Owner != nil {
-			ownerName = regionBody.Owner.Name
+		if regionBody != nil && regionBody.owner != nil {
+			ownerName = regionBody.owner.Name
 		}
 		t.Fatalf("region transition owner = %q, want regionWork", ownerName)
 	}

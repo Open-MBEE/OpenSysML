@@ -14,7 +14,7 @@ import (
 func transitionBetween(t *testing.T, exec *StateExecutor, source, target string) *lower.Transition {
 	t.Helper()
 	for _, trans := range exec.graph.TransitionList() {
-		if StateVertexName(trans.Source) == source && StateVertexName(trans.Target) == target {
+		if StateVertexName(exec.vertexDecl(trans.SourceRef)) == source && StateVertexName(exec.vertexDecl(trans.TargetRef)) == target {
 			return trans
 		}
 	}
@@ -24,7 +24,7 @@ func transitionBetween(t *testing.T, exec *StateExecutor, source, target string)
 
 func fire(t *testing.T, exec *StateExecutor, source, target string) {
 	t.Helper()
-	fired, err := exec.resolveAndFire(nil, transitionBetween(t, exec, source, target), nil, nil)
+	fired, err := exec.resolveAndFire(0, transitionBetween(t, exec, source, target), nil, nil)
 	if err != nil {
 		t.Fatalf("fire %s -> %s: %v", source, target, err)
 	}
@@ -81,7 +81,7 @@ func TestShallowHistoryRestoresLastSubstate(t *testing.T) {
 	mark := len(exec.stateVisits)
 	fire(t, exec, "away", "H")
 
-	if got := exec.getCurrentState(); got == nil || got.Name != "second" {
+	if got := exec.getCurrentState(); exec.nameOfState(got) != "second" {
 		t.Fatalf("current state = %v, want second", got)
 	}
 	if got := visitsAfter(exec, mark); len(got) != 2 || got[0] != "outer" || got[1] != "second" {
@@ -104,7 +104,7 @@ func TestHistoryTakesDefaultTransitionWhenUnvisited(t *testing.T) {
 	fire(t, exec, "init", "away")
 	fire(t, exec, "away", "H")
 
-	if got := exec.getCurrentState(); got == nil || got.Name != "first" {
+	if got := exec.getCurrentState(); exec.nameOfState(got) != "first" {
 		t.Errorf("current state = %v, want first (default history transition)", got)
 	}
 }
@@ -150,7 +150,7 @@ func TestDeepHistoryRestoresInnermostSubstate(t *testing.T) {
 			fire(t, exec, "inner2", "away")
 			fire(t, exec, "away", "H")
 
-			if got := exec.getCurrentState(); got == nil || got.Name != tc.want {
+			if got := exec.getCurrentState(); exec.nameOfState(got) != tc.want {
 				t.Errorf("current state = %v, want %s", got, tc.want)
 			}
 		})
@@ -210,7 +210,7 @@ func advanceRegion(t *testing.T, exec *StateExecutor, regionName, source, target
 		if err != nil {
 			t.Fatalf("advance region %s: %v", regionName, err)
 		}
-		fired, err := exec.fireTransitionInRegion(exec.regionDecl(region), trans, route)
+		fired, err := exec.fireTransitionInRegion(exec.regionID(exec.regionDecl(region)), trans, route)
 		if err != nil {
 			t.Fatalf("advance region %s: %v", regionName, err)
 		}

@@ -10,7 +10,7 @@ import (
 // and those of the objects it holds end now, with every behavior they perform. The
 // body unwinds where its own executor's performance is among them.
 func (e *performances) terminateOccurrence(engine *stmtEngine, s lower.Effect) error {
-	text := e.ctx.bindingExprText(s.TargetExpr, s.Scope)
+	text := e.ctx.bindingExprText(treeOf(engine.exprs, s.TargetExprID), s.Scope)
 	target, err := e.terminateTargetOf(engine, s, text)
 	if err != nil {
 		return err

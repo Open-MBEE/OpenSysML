@@ -59,7 +59,7 @@ func caseSteps(owner ast.Node, body []ast.Node, scope *symbols.Scope, resolver *
 			switch declared := stmt.(type) {
 			case Declare:
 				usage, _ := actual.(*ast.Usage)
-				if declared.Value == nil || usage != nil && usage.ValueIsInitial || !flowStarted {
+				if declared.value == nil || usage != nil && usage.ValueIsInitial || !flowStarted {
 					locals = append(locals, stmt)
 				} else {
 					statementRuns[actual] = stmt
@@ -75,7 +75,7 @@ func caseSteps(owner ast.Node, body []ast.Node, scope *symbols.Scope, resolver *
 		if err != nil {
 			return append(append(locals, Unsupported{
 				Description: "the flow the steps of the body state: " + err.Error(),
-				Node:        owner,
+				node:        owner,
 				Scope:       scope,
 			}), results...)
 		}
@@ -124,7 +124,7 @@ func caseSteps(owner ast.Node, body []ast.Node, scope *symbols.Scope, resolver *
 	if err != nil {
 		unsupported := Unsupported{
 			Description: "the flow the steps of the body state: " + err.Error(),
-			Node:        owner,
+			node:        owner,
 			Scope:       scope,
 		}
 		return append(append(locals, unsupported), results...)
@@ -173,7 +173,7 @@ func caseTrailingResults(body []ast.Node, scope *symbols.Scope, resolver *resolv
 		}
 		if declared, ok := stmt.(Declare); ok {
 			usage, _ := unwrapMembership(member).(*ast.Usage)
-			if declared.Value != nil && usage != nil && !usage.ValueIsInitial {
+			if declared.value != nil && usage != nil && !usage.ValueIsInitial {
 				trailing[member] = true
 				continue
 			}

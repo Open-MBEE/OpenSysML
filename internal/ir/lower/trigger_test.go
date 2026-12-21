@@ -81,8 +81,8 @@ func TestTriggerClassification_SignalTrigger(t *testing.T) {
 
 	for _, trans := range transitionsBySource(graph) {
 		for _, tr := range trans {
-			if stateNode, ok := tr.Source.(*ast.StateNode); ok && stateNode.Name == "waiting" {
-				if targetNode, ok := tr.Target.(*ast.StateNode); ok && targetNode.Name == "done" {
+			if stateNode, ok := tr.source.(*ast.StateNode); ok && stateNode.Name == "waiting" {
+				if targetNode, ok := tr.target.(*ast.StateNode); ok && targetNode.Name == "done" {
 					transition = tr
 					break
 				}
@@ -95,9 +95,9 @@ func TestTriggerClassification_SignalTrigger(t *testing.T) {
 	}
 
 	// Trigger should be classified as AcceptEvent
-	acceptEvent, ok := transition.Trigger.(*ast.AcceptEvent)
+	acceptEvent, ok := transition.trigger.(*ast.AcceptEvent)
 	if !ok {
-		t.Fatalf("expected AcceptEvent, got %T", transition.Trigger)
+		t.Fatalf("expected AcceptEvent, got %T", transition.trigger)
 	}
 
 	// SignalType should be QualifiedName with "powerOn"
@@ -162,7 +162,7 @@ func TestTriggerClassification_ChangeEvent(t *testing.T) {
 	var transition *Transition
 	for _, trans := range transitionsBySource(graph) {
 		for _, t := range trans {
-			if stateNode, ok := t.Source.(*ast.StateNode); ok && stateNode.Name == "waiting" {
+			if stateNode, ok := t.source.(*ast.StateNode); ok && stateNode.Name == "waiting" {
 				transition = t
 				break
 			}
@@ -174,9 +174,9 @@ func TestTriggerClassification_ChangeEvent(t *testing.T) {
 	}
 
 	// Trigger should be classified as ChangeEvent
-	changeEvent, ok := transition.Trigger.(*ast.ChangeEvent)
+	changeEvent, ok := transition.trigger.(*ast.ChangeEvent)
 	if !ok {
-		t.Fatalf("expected ChangeEvent, got %T", transition.Trigger)
+		t.Fatalf("expected ChangeEvent, got %T", transition.trigger)
 	}
 
 	// Condition should be the expression
@@ -237,7 +237,7 @@ func TestTriggerClassification_NilCompletion(t *testing.T) {
 	var transition *Transition
 	for _, trans := range transitionsBySource(graph) {
 		for _, t := range trans {
-			if stateNode, ok := t.Source.(*ast.StateNode); ok && stateNode.Name == "waiting" {
+			if stateNode, ok := t.source.(*ast.StateNode); ok && stateNode.Name == "waiting" {
 				transition = t
 				break
 			}
@@ -249,8 +249,8 @@ func TestTriggerClassification_NilCompletion(t *testing.T) {
 	}
 
 	// Trigger should be nil (completion transition)
-	if transition.Trigger != nil {
-		t.Fatalf("expected nil trigger, got %T", transition.Trigger)
+	if transition.trigger != nil {
+		t.Fatalf("expected nil trigger, got %T", transition.trigger)
 	}
 }
 
@@ -289,13 +289,13 @@ func TestTriggerClassification_CallTrigger(t *testing.T) {
 	var trigger *ast.CallEvent
 	for _, transitions := range transitionsBySource(graph) {
 		for _, tr := range transitions {
-			source, ok := tr.Source.(*ast.StateNode)
+			source, ok := tr.source.(*ast.StateNode)
 			if !ok || source.Name != "waiting" {
 				continue
 			}
-			callEvent, ok := tr.Trigger.(*ast.CallEvent)
+			callEvent, ok := tr.trigger.(*ast.CallEvent)
 			if !ok {
-				t.Fatalf("expected CallEvent, got %T", tr.Trigger)
+				t.Fatalf("expected CallEvent, got %T", tr.trigger)
 			}
 			trigger = callEvent
 		}

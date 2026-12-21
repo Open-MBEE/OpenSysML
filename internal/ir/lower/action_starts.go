@@ -118,7 +118,7 @@ func precededNodes(graph *ActionGraph) map[ast.Node]bool {
 	preceded := make(map[ast.Node]bool, len(graph.decls()))
 	for id := range graph.nodes {
 		for _, edge := range graph.nodes[id].edges {
-			preceded[edge.Target] = true
+			preceded[edge.target] = true
 		}
 	}
 	return preceded

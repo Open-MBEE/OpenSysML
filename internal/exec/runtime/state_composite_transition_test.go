@@ -90,7 +90,7 @@ func TestTransitionOutOfAnIntermediateCompositeStateKeepsItsOwnerActive(t *testi
 	}
 
 	assertCurrentState(t, exec, "Recovered")
-	if !exec.inActiveConfiguration(stateNamed(t, exec, "Outer")) {
+	if !exec.inActiveConfiguration(exec.stateID(stateNamed(t, exec, "Outer"))) {
 		t.Error("Outer was left although the transition's source was Middle")
 	}
 }

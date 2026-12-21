@@ -101,8 +101,8 @@ func (r route) effects(e *StateExecutor) []routeEffect {
 	var effects []routeEffect
 	for _, seg := range r.segments {
 		var within program.StateID
-		if ps, isPseudostate := seg.Source.(*ast.PseudostateNode); isPseudostate {
-			within = e.stateID(e.pseudostateOwner(ps))
+		if ps := seg.SourceRef.Pseudo(); ps != 0 {
+			within = e.pseudostateOwner(ps)
 		}
 		for _, behavior := range seg.Effect {
 			effects = append(effects, routeEffect{behavior: behavior, within: within, segment: seg})
@@ -121,14 +121,16 @@ func (r route) effects(e *StateExecutor) []routeEffect {
 func (e *StateExecutor) resolveRoute(trans *lower.Transition, event *Event) (route, error) {
 	defer e.taking(trans, e.firingNotes).restore()
 	r := route{segments: []*lower.Transition{trans}}
-	origin, _ := trans.Source.(*ast.StateNode)
-	r.origin = e.stateID(origin)
-	switch target := trans.Target.(type) {
-	case *ast.StateNode:
-		r.target = e.stateID(target)
+	origin := trans.SourceRef.State()
+	r.origin = origin
+	switch ref := trans.TargetRef; ref.Kind {
+	case program.VertexState:
+		target := ref.State()
+		r.target = target
 		return r, nil
-	case *ast.PseudostateNode:
-		switch target.Kind {
+	case program.VertexPseudostate:
+		target := ref.Pseudo()
+		switch e.pseudoKind(target) {
 		case ast.PseudostateFork, ast.PseudostateShallowHistory, ast.PseudostateDeepHistory:
 			return r, nil
 		case ast.PseudostateJoin:
@@ -137,7 +139,7 @@ func (e *StateExecutor) resolveRoute(trans *lower.Transition, event *Event) (rou
 				return route{}, err
 			}
 			if !completes {
-				r.arrival = e.pseudoID(target)
+				r.arrival = target
 				return r, nil
 			}
 		}
@@ -146,12 +148,13 @@ func (e *StateExecutor) resolveRoute(trans *lower.Transition, event *Event) (rou
 			return route{}, fmt.Errorf("evaluate pseudostate: %w", err)
 		}
 		return r, nil
-	case *ast.Usage:
+	case program.VertexTerminate:
+		target := e.terminateDecl(ref)
 		if lower.IsTerminateUsage(target) {
 			return e.terminateRoute(r, target), nil
 		}
 	}
-	return route{}, fmt.Errorf("transition target must be a state, pseudostate or terminate action, got %T", trans.Target)
+	return route{}, fmt.Errorf("transition target must be a state, pseudostate or terminate action, got %T", e.vertexDecl(trans.TargetRef))
 }
 
 // followOut goes on from a pseudostate the route has reached: a choice leaves the
@@ -160,18 +163,18 @@ func (e *StateExecutor) resolveRoute(trans *lower.Transition, event *Event) (rou
 // leave the route open at the draw among them. Exactly one succession is taken,
 // as KerML `DecisionPerformance::outgoingHBLink: HappensBefore[1]` requires.
 // A route that cannot be settled is returned as far as it got, with its notes.
-func (e *StateExecutor) followOut(ps *ast.PseudostateNode, r route) (route, error) {
-	if slices.Contains(r.crossed, e.pseudoID(ps)) {
-		return r, fmt.Errorf("%s %s: outgoing transitions form a cycle between pseudostates", ps.Kind, ps.Name)
+func (e *StateExecutor) followOut(ps program.PseudoID, r route) (route, error) {
+	if slices.Contains(r.crossed, ps) {
+		return r, fmt.Errorf("%s %s: outgoing transitions form a cycle between pseudostates", e.pseudoKind(ps), e.pseudoName(ps))
 	}
-	r.crossed = append(r.crossed, e.pseudoID(ps))
-	if ps.Kind == ast.PseudostateChoice {
-		r.choice = e.pseudoID(ps)
+	r.crossed = append(r.crossed, ps)
+	if e.pseudoKind(ps) == ast.PseudostateChoice {
+		r.choice = ps
 		return r, nil
 	}
-	outgoing := e.transitionsFrom(ps)
+	outgoing := e.transitionsFrom(program.PseudoVertex(ps))
 	if len(outgoing) == 0 {
-		return r, fmt.Errorf("%s %s has no outgoing transitions", ps.Kind, ps.Name)
+		return r, fmt.Errorf("%s %s has no outgoing transitions", e.pseudoKind(ps), e.pseudoName(ps))
 	}
 	enabled, notes, err := e.enabledBranches(ps, outgoing)
 	if err != nil {
@@ -179,10 +182,10 @@ func (e *StateExecutor) followOut(ps *ast.PseudostateNode, r route) (route, erro
 	}
 	r.notes = append(r.notes, notes...)
 	if len(enabled) == 0 {
-		return r, fmt.Errorf("%w: %s %s: no guard evaluated to true", errNoWayThrough, ps.Kind, ps.Name)
+		return r, fmt.Errorf("%w: %s %s: no guard evaluated to true", errNoWayThrough, e.pseudoKind(ps), e.pseudoName(ps))
 	}
 	if len(enabled) > 1 {
-		draw := &junctionDraw{at: e.pseudoID(ps), outgoing: outgoing, origin: r.origin}
+		draw := &junctionDraw{at: ps, outgoing: outgoing, origin: r.origin}
 		for _, pos := range enabled {
 			beyond, err := e.follow(ps, outgoing[pos], route{crossed: slices.Clone(r.crossed), origin: r.origin})
 			if errors.Is(err, errNoWayThrough) {
@@ -193,7 +196,7 @@ func (e *StateExecutor) followOut(ps *ast.PseudostateNode, r route) (route, erro
 		}
 		switch len(draw.enabled) {
 		case 0:
-			return r, fmt.Errorf("%w: %s %s: no guard evaluated to true", errNoWayThrough, ps.Kind, ps.Name)
+			return r, fmt.Errorf("%w: %s %s: no guard evaluated to true", errNoWayThrough, e.pseudoKind(ps), e.pseudoName(ps))
 		case 1:
 			beyond := draw.beyond[0]
 			return r.onward(beyond.route), beyond.err
@@ -225,16 +228,17 @@ func (e *StateExecutor) routeAvailable(trans *lower.Transition, event *Event) (b
 		if routeErr != nil {
 			return
 		}
-		hist, ok := trans.Target.(*ast.PseudostateNode)
-		if !ok || hist.Kind != ast.PseudostateShallowHistory && hist.Kind != ast.PseudostateDeepHistory {
+		hist := trans.TargetRef.Pseudo()
+		ok := hist != 0
+		if !ok || e.pseudoKind(hist) != ast.PseudostateShallowHistory && e.pseudoKind(hist) != ast.PseudostateDeepHistory {
 			return
 		}
 		owner, err := e.historyOwner(hist)
-		if err != nil || e.historyRecorded(owner) || len(e.transitionsFrom(hist)) == 0 {
+		if err != nil || e.historyRecorded(owner) || len(e.transitionsFrom(program.PseudoVertex(hist))) == 0 {
 			return
 		}
-		source, ok := trans.Source.(*ast.StateNode)
-		if ok && (source == owner || e.nestedIn(source, owner)) {
+		source := trans.SourceRef.State()
+		if source != 0 && (source == owner || e.nestedIn(source, owner)) {
 			return
 		}
 		_, routeErr = e.followOut(hist, route{})
@@ -258,7 +262,7 @@ func (e *StateExecutor) settleDraws(r route) (route, error) {
 	for r.draw != nil {
 		draw := r.draw
 		r.draw = nil
-		pick, err := e.pickBranch(e.pseudoDecl(draw.at), draw.outgoing, draw.enabled, e.stateDecl(draw.origin), func(n RunNote) { r.notes = append(r.notes, n) })
+		pick, err := e.pickBranch(draw.at, draw.outgoing, draw.enabled, draw.origin, func(n RunNote) { r.notes = append(r.notes, n) })
 		if err != nil {
 			return route{}, err
 		}
@@ -297,47 +301,50 @@ func (r route) onward(beyond route) route {
 }
 
 // follow takes a segment out of the pseudostate from and goes on from its target.
-func (e *StateExecutor) follow(from *ast.PseudostateNode, seg *lower.Transition, r route) (route, error) {
+func (e *StateExecutor) follow(from program.PseudoID, seg *lower.Transition, r route) (route, error) {
 	r.segments = append(r.segments, seg)
-	switch target := seg.Target.(type) {
-	case *ast.StateNode:
-		r.target = e.stateID(target)
+	switch ref := seg.TargetRef; ref.Kind {
+	case program.VertexState:
+		target := ref.State()
+		r.target = target
 		return r, nil
-	case *ast.PseudostateNode:
-		if !transientPseudostate(target.Kind) {
-			return r, fmt.Errorf("%s %s: a transition into %s %s is not supported", from.Kind, from.Name, target.Kind, target.Name)
+	case program.VertexPseudostate:
+		target := ref.Pseudo()
+		if !transientPseudostate(e.pseudoKind(target)) {
+			return r, fmt.Errorf("%s %s: a transition into %s %s is not supported", e.pseudoKind(from), e.pseudoName(from), e.pseudoKind(target), e.pseudoName(target))
 		}
 		return e.followOut(target, r)
-	case *ast.Usage:
+	case program.VertexTerminate:
+		target := e.terminateDecl(ref)
 		if lower.IsTerminateUsage(target) {
 			return e.terminateRoute(r, target), nil
 		}
 	}
-	return r, fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", from.Kind, from.Name, seg.Target)
+	return r, fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", e.pseudoKind(from), e.pseudoName(from), e.vertexDecl(seg.TargetRef))
 }
 
 // resolveChoice reads the guards of the choice the route is open at against the
 // data as it now stands and goes on from the branch taken: the policy draws among
 // several enabled, as a recorded choice point; none enabled is the typed error.
 func (e *StateExecutor) resolveChoice(r route) (route, error) {
-	choice := e.pseudoDecl(r.choice)
-	outgoing := e.transitionsFrom(choice)
+	choice := r.choice
+	outgoing := e.transitionsFrom(program.PseudoVertex(choice))
 	enabled, notes, err := e.enabledBranches(choice, outgoing)
 	if err != nil {
 		return route{}, err
 	}
 	e.noteAll(notes)
 	if len(enabled) == 0 {
-		return route{}, fmt.Errorf("%w: choice %s: no guard evaluated to true", errChoiceWithoutBranch, choice.Name)
+		return route{}, fmt.Errorf("%w: choice %s: no guard evaluated to true", errChoiceWithoutBranch, e.pseudoName(choice))
 	}
-	pick, err := e.pickBranch(choice, outgoing, enabled, e.stateDecl(r.origin), e.ctx.note)
+	pick, err := e.pickBranch(choice, outgoing, enabled, r.origin, e.ctx.note)
 	if err != nil {
 		return route{}, err
 	}
 	// A branch past the first was only probed; its guard's final reading is made now.
 	if pick > 0 {
 		if _, err := e.passesGuard(outgoing[enabled[pick]]); err != nil {
-			return route{}, fmt.Errorf("choice %s: %w", choice.Name, err)
+			return route{}, fmt.Errorf("choice %s: %w", e.pseudoName(choice), err)
 		}
 	}
 	// The route past a choice is followed while firing, its draws made at once, so
@@ -355,11 +362,11 @@ func (e *StateExecutor) resolveChoice(r route) (route, error) {
 // it stands: the positions of those that hold, else of the unguarded ones, the
 // else branches. Once a branch holds the rest are probed only to report the
 // choice; one with no result is not a branch, and is returned as a note.
-func (e *StateExecutor) enabledBranches(ps *ast.PseudostateNode, outgoing []*lower.Transition) ([]int, []RunNote, error) {
+func (e *StateExecutor) enabledBranches(ps program.PseudoID, outgoing []*lower.Transition) ([]int, []RunNote, error) {
 	var enabled, unguarded []int
 	var notes []RunNote
 	for i, trans := range outgoing {
-		if trans.Guard == nil {
+		if !trans.Guarded() {
 			unguarded = append(unguarded, i)
 			continue
 		}
@@ -368,7 +375,7 @@ func (e *StateExecutor) enabledBranches(ps *ast.PseudostateNode, outgoing []*low
 			var unevaluable *UnevaluableGuard
 			var err error
 			if pass, unevaluable, err = e.probeBranch(ps, outgoing, i); err != nil {
-				return nil, nil, fmt.Errorf("%s %s: %w", ps.Kind, ps.Name, err)
+				return nil, nil, fmt.Errorf("%s %s: %w", e.pseudoKind(ps), e.pseudoName(ps), err)
 			}
 			if unevaluable != nil {
 				notes = append(notes, *unevaluable)
@@ -376,7 +383,7 @@ func (e *StateExecutor) enabledBranches(ps *ast.PseudostateNode, outgoing []*low
 		} else {
 			var err error
 			if pass, err = e.passesGuard(trans); err != nil {
-				return nil, nil, fmt.Errorf("%s %s: %w", ps.Kind, ps.Name, err)
+				return nil, nil, fmt.Errorf("%s %s: %w", e.pseudoKind(ps), e.pseudoName(ps), err)
 			}
 		}
 		if pass {
@@ -393,10 +400,10 @@ func (e *StateExecutor) enabledBranches(ps *ast.PseudostateNode, outgoing []*low
 // one, or the one the policy draws among several, handed to note as the choice
 // point taken; a draw the witness refuses is the refusal. The guards are not
 // read again: a junction's were read once, when its transition was selected.
-func (e *StateExecutor) pickBranch(ps *ast.PseudostateNode, outgoing []*lower.Transition, enabled []int, origin *ast.StateNode, note func(RunNote)) (int, error) {
+func (e *StateExecutor) pickBranch(ps program.PseudoID, outgoing []*lower.Transition, enabled []int, origin program.StateID, note func(RunNote)) (int, error) {
 	// Weights are validated for a lone enabled branch too, even though it
 	// records no choice point and is taken with probability 1.
-	weights, err := e.transitionWeights(ps, outgoing, enabled, nil)
+	weights, err := e.transitionWeights(program.PseudoVertex(ps), outgoing, enabled, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -418,7 +425,7 @@ func (e *StateExecutor) pickBranch(ps *ast.PseudostateNode, outgoing []*lower.Tr
 		return 0, err
 	}
 	point.Taken = pick
-	point.File, point.Span = e.transitionLocation(ps, outgoing[enabled[pick]])
+	point.File, point.Span = e.transitionLocation(program.PseudoVertex(ps), outgoing[enabled[pick]])
 	note(point)
 	return pick, nil
 }
@@ -426,7 +433,7 @@ func (e *StateExecutor) pickBranch(ps *ast.PseudostateNode, outgoing []*lower.Tr
 // probeBranch reads whether the branch at position i out of ps holds once
 // another already does, as a probe the context undoes whole; one that cannot be
 // evaluated is not enabled and is returned as the note to record.
-func (e *StateExecutor) probeBranch(ps *ast.PseudostateNode, outgoing []*lower.Transition, i int) (bool, *UnevaluableGuard, error) {
+func (e *StateExecutor) probeBranch(ps program.PseudoID, outgoing []*lower.Transition, i int) (bool, *UnevaluableGuard, error) {
 	var pass bool
 	var err error
 	e.preview(func() { pass, err = e.passesGuard(outgoing[i]) })
@@ -434,13 +441,13 @@ func (e *StateExecutor) probeBranch(ps *ast.PseudostateNode, outgoing []*lower.T
 		if errors.Is(err, errOrderDependentPreview) || errors.Is(err, errOrderDependentGuardEffect) {
 			return false, nil, err
 		}
-		file, _ := e.transitionLocation(ps, outgoing[i])
+		file, _ := e.transitionLocation(program.PseudoVertex(ps), outgoing[i])
 		return false, &UnevaluableGuard{
-			Where:       pseudostateWhere(ps),
-			Alternative: transitionName(outgoing, i),
+			Where:       e.pseudostateWhere(ps),
+			Alternative: e.transitionName(outgoing, i),
 			Reason:      err.Error(),
 			File:        file,
-			Span:        outgoing[i].Guard.Span(),
+			Span:        outgoing[i].GuardAt().Span,
 		}, nil
 	}
 	return pass, nil, nil
@@ -452,28 +459,28 @@ func (e *StateExecutor) probeBranch(ps *ast.PseudostateNode, outgoing []*lower.T
 // of origin: the states it leaves and enters with the branch's own effects, less
 // the exits every branch shares; with no origin known, the branch's own effects
 // and the states it enters.
-func (e *StateExecutor) branchFootprints(outgoing []*lower.Transition, enabled []int, origin *ast.StateNode) []lower.Footprint {
-	if origin == nil {
+func (e *StateExecutor) branchFootprints(outgoing []*lower.Transition, enabled []int, origin program.StateID) []lower.Footprint {
+	if origin == 0 {
 		return e.transitionFootprints(outgoing, enabled)
 	}
 	segs := make([]*lower.Transition, len(enabled))
 	for i, pos := range enabled {
 		segs[i] = outgoing[pos]
 	}
-	return e.graph.BranchFootprintsFrom(origin, segs)
+	return e.graph.BranchFootprintsOut(origin, segs)
 }
 
-func (e *StateExecutor) branchPoint(ps *ast.PseudostateNode, outgoing []*lower.Transition, enabled []int, origin *ast.StateNode) (ChoicePoint, bool) {
+func (e *StateExecutor) branchPoint(ps program.PseudoID, outgoing []*lower.Transition, enabled []int, origin program.StateID) (ChoicePoint, bool) {
 	if len(enabled) < 2 {
 		return ChoicePoint{}, false
 	}
 	alts := make([]string, len(enabled))
 	for i, pos := range enabled {
-		alts[i] = transitionName(outgoing, pos)
+		alts[i] = e.transitionName(outgoing, pos)
 	}
 	choice := ChoicePoint{
 		Kind:         ChoiceTransition,
-		Where:        pseudostateWhere(ps),
+		Where:        e.pseudostateWhere(ps),
 		Alternatives: alts,
 	}
 	classifyExclusive(e.ctx.choiceSerials, &choice, e.branchFootprints(outgoing, enabled, origin))
@@ -481,18 +488,18 @@ func (e *StateExecutor) branchPoint(ps *ast.PseudostateNode, outgoing []*lower.T
 }
 
 // pseudostateWhere names a pseudostate for a note, `choice pick` or `junction split`.
-func pseudostateWhere(ps *ast.PseudostateNode) string {
-	return fmt.Sprintf("%s %s", ps.Kind, ps.Name)
+func (e *StateExecutor) pseudostateWhere(ps program.PseudoID) string {
+	return fmt.Sprintf("%s %s", e.pseudoKind(ps), e.pseudoName(ps))
 }
 
 // reachable lists the states, and the terminate actions, the route open at a
 // choice or a draw can end at: along the route settled beyond each branch of the
 // junction enabled (one that could not be settled ends nowhere), or through every
 // branch of the choice and whatever pseudostates lie beyond, each once.
-func (e *StateExecutor) reachable(r route) (states []*ast.StateNode, stops []*ast.Usage, err error) {
-	reach := &reachSet{exec: e, graph: e.graph, seen: make(map[*ast.PseudostateNode]bool)}
+func (e *StateExecutor) reachable(r route) (states []program.StateID, stops []*ast.Usage, err error) {
+	reach := &reachSet{exec: e, graph: e.graph, seen: make(map[program.PseudoID]bool)}
 	for _, ps := range r.crossed {
-		reach.seen[e.pseudoDecl(ps)] = true
+		reach.seen[ps] = true
 	}
 	err = reach.settled(r)
 	return reach.states, reach.stops, err
@@ -503,12 +510,12 @@ func (e *StateExecutor) reachable(r route) (states []*ast.StateNode, stops []*as
 type reachSet struct {
 	exec   *StateExecutor
 	graph  *lower.StateGraph
-	seen   map[*ast.PseudostateNode]bool
-	states []*ast.StateNode
+	seen   map[program.PseudoID]bool
+	states []program.StateID
 	stops  []*ast.Usage
 }
 
-func (s *reachSet) add(target *ast.StateNode) {
+func (s *reachSet) add(target program.StateID) {
 	if !slices.Contains(s.states, target) {
 		s.states = append(s.states, target)
 	}
@@ -521,29 +528,32 @@ func (s *reachSet) stop(target *ast.Usage) {
 }
 
 // visit follows every branch out of ps and whatever pseudostates lie beyond.
-func (s *reachSet) visit(ps *ast.PseudostateNode, branches []*lower.Transition) error {
+func (s *reachSet) visit(ps program.PseudoID, branches []*lower.Transition) error {
 	for _, branch := range branches {
-		switch target := branch.Target.(type) {
-		case *ast.StateNode:
+		switch ref := branch.TargetRef; ref.Kind {
+		case program.VertexState:
+			target := ref.State()
 			s.add(target)
-		case *ast.PseudostateNode:
-			if !transientPseudostate(target.Kind) {
-				return fmt.Errorf("%s %s: a transition into %s %s is not supported", ps.Kind, ps.Name, target.Kind, target.Name)
+		case program.VertexPseudostate:
+			target := ref.Pseudo()
+			if !transientPseudostate(s.exec.pseudoKind(target)) {
+				return fmt.Errorf("%s %s: a transition into %s %s is not supported", s.exec.pseudoKind(ps), s.exec.pseudoName(ps), s.exec.pseudoKind(target), s.exec.pseudoName(target))
 			}
 			if s.seen[target] {
 				continue
 			}
 			s.seen[target] = true
-			if err := s.visit(target, s.graph.TransitionsOf(s.graph.VertexOf(target))); err != nil {
+			if err := s.visit(target, s.graph.TransitionsOf(program.PseudoVertex(target))); err != nil {
 				return err
 			}
-		case *ast.Usage:
+		case program.VertexTerminate:
+			target := s.exec.terminateDecl(ref)
 			if !lower.IsTerminateUsage(target) {
-				return fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", ps.Kind, ps.Name, branch.Target)
+				return fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", s.exec.pseudoKind(ps), s.exec.pseudoName(ps), s.exec.vertexDecl(branch.TargetRef))
 			}
 			s.stop(target)
 		default:
-			return fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", ps.Kind, ps.Name, branch.Target)
+			return fmt.Errorf("%s %s: target must be a state, pseudostate or terminate action, got %T", s.exec.pseudoKind(ps), s.exec.pseudoName(ps), s.exec.vertexDecl(branch.TargetRef))
 		}
 	}
 	return nil
@@ -553,7 +563,7 @@ func (s *reachSet) visit(ps *ast.PseudostateNode, branches []*lower.Transition) 
 // choice where it is not.
 func (s *reachSet) settled(r route) error {
 	if r.target != 0 {
-		s.add(s.exec.stateDecl(r.target))
+		s.add(r.target)
 		return nil
 	}
 	if !r.terminate.IsZero() {
@@ -571,52 +581,52 @@ func (s *reachSet) settled(r route) error {
 		}
 		return nil
 	}
-	choice := s.exec.pseudoDecl(r.choice)
-	return s.visit(choice, s.graph.TransitionsOf(s.graph.VertexOf(choice)))
+	choice := r.choice
+	return s.visit(choice, s.graph.TransitionsOf(program.PseudoVertex(choice)))
 }
 
 // terminateBoundary is the state a move from `from` into stop's owner stays inside
-// of, as moveBoundary finds it for a state target: nil for the machine's body.
-func (e *StateExecutor) terminateBoundary(from *ast.StateNode, trans *lower.Transition, stop *ast.Usage) *ast.StateNode {
+// of, as moveBoundary finds it for a state target: 0 for the machine's body.
+func (e *StateExecutor) terminateBoundary(from program.StateID, trans *lower.Transition, stop *ast.Usage) program.StateID {
 	owner := e.terminateOwner(stop)
-	if source, isState := trans.Source.(*ast.StateNode); isState && e.encloses(source, owner) {
+	if source := trans.SourceRef.State(); source != 0 && e.encloses(source, owner) {
 		return e.parentOf(source)
 	}
-	if owner == nil || from == nil {
-		return nil
+	if owner == 0 || from == 0 {
+		return 0
 	}
 	return e.getLCA(from, owner)
 }
 
 // terminateExits lists the states a move from `from` to stop exits, innermost
 // first: those below the boundary, as a move to a state in stop's body would.
-func (e *StateExecutor) terminateExits(from *ast.StateNode, trans *lower.Transition, stop *ast.Usage) []*ast.StateNode {
-	return e.exitPath(from, e.terminateBoundary(from, trans, stop), nil)
+func (e *StateExecutor) terminateExits(from program.StateID, trans *lower.Transition, stop *ast.Usage) []program.StateID {
+	return e.exitPath(from, e.terminateBoundary(from, trans, stop), 0)
 }
 
 // terminateEntries lists the states a move from `from` to stop enters, outermost
 // first: the chain from the boundary down to the state declaring stop.
-func (e *StateExecutor) terminateEntries(from *ast.StateNode, trans *lower.Transition, stop *ast.Usage) []*ast.StateNode {
+func (e *StateExecutor) terminateEntries(from program.StateID, trans *lower.Transition, stop *ast.Usage) []program.StateID {
 	return e.descendantChain(e.terminateBoundary(from, trans, stop), e.terminateOwner(stop))
 }
 
 // exitPlan lists the states a move to target exits, against the configuration
 // as it stands.
-type exitPlan func(target *ast.StateNode) []*ast.StateNode
+type exitPlan func(target program.StateID) []program.StateID
 
 // entryPlan lists the states a move to target enters, outermost first, against
 // the configuration as it stands.
-type entryPlan func(target *ast.StateNode) []*ast.StateNode
+type entryPlan func(target program.StateID) []program.StateID
 
 // routeEnds are the moves to the states and terminate actions the branches
 // beyond a choice may end at: the exits and entries each makes.
 type routeEnds struct {
-	exits   [][]*ast.StateNode
-	entries [][]*ast.StateNode
+	exits   [][]program.StateID
+	entries [][]program.StateID
 }
 
 // endsOf plans the move to every end the route open at a choice may reach.
-func (e *StateExecutor) endsOf(r route, trans *lower.Transition, from *ast.StateNode, exits exitPlan, enters entryPlan) (routeEnds, error) {
+func (e *StateExecutor) endsOf(r route, trans *lower.Transition, from program.StateID, exits exitPlan, enters entryPlan) (routeEnds, error) {
 	targets, stops, err := e.reachable(r)
 	if err != nil {
 		return routeEnds{}, err
@@ -636,24 +646,24 @@ func (e *StateExecutor) endsOf(r route, trans *lower.Transition, from *ast.State
 // certainExits lists the states a move to every one of the ends exits — in a
 // sibling region as well as above the source — in the order the first end's
 // move leaves them, so they can be left before the branch is known.
-func (ends routeEnds) certainExits() []*ast.StateNode {
+func (ends routeEnds) certainExits() []program.StateID {
 	return certainStates(ends.exits)
 }
 
 // certainEntries lists the states a move to every one of the ends enters, in
 // the order the first end's move enters them, before the branch is known.
-func (ends routeEnds) certainEntries() []*ast.StateNode {
+func (ends routeEnds) certainEntries() []program.StateID {
 	return certainStates(ends.entries)
 }
 
 // certainStates lists the states every list holds, in the first list's order.
-func certainStates(lists [][]*ast.StateNode) []*ast.StateNode {
+func certainStates(lists [][]program.StateID) []program.StateID {
 	if len(lists) == 0 {
 		return nil
 	}
 	certain := slices.Clone(lists[0])
 	for _, other := range lists[1:] {
-		certain = slices.DeleteFunc(certain, func(state *ast.StateNode) bool {
+		certain = slices.DeleteFunc(certain, func(state program.StateID) bool {
 			return !slices.Contains(other, state)
 		})
 	}
@@ -663,20 +673,20 @@ func certainStates(lists [][]*ast.StateNode) []*ast.StateNode {
 // runEffects performs a compound transition's effects in path order, activating the
 // chain down to the state enclosing each first: a segment is a performance of its owner.
 // A `terminate` ending a step of a transition body ends the body's later steps (endedBefore).
-func (e *StateExecutor) runEffects(effects []routeEffect, chain []*ast.StateNode) error {
+func (e *StateExecutor) runEffects(effects []routeEffect, chain []program.StateID) error {
 	var ended []ast.Node
 	for i, effect := range effects {
 		if e.endedBefore(ended, effect.behavior) {
 			continue
 		}
-		if upto := e.enclosingIndex(chain, e.stateDecl(effect.within)); upto >= 0 {
+		if upto := e.enclosingIndex(chain, effect.within); upto >= 0 {
 			if err := e.enterAhead(chain[:upto+1]); err != nil {
 				return err
 			}
 		}
 		// A segment's effects are one unit of the firing, run in their order.
 		if i == 0 || effects[i-1].segment != effect.segment {
-			if _, err := e.unit(ChoiceRegionOrder, unitHead{label: e.effectLabel(effect.segment), at: effect.segment.Decl}); err != nil {
+			if _, err := e.unit(ChoiceRegionOrder, unitHead{label: e.effectLabel(effect.segment), span: effect.segment.At().Span}); err != nil {
 				return err
 			}
 		}
@@ -693,14 +703,14 @@ func (e *StateExecutor) runEffects(effects []routeEffect, chain []*ast.StateNode
 
 // enclosingIndex is where the state enclosing an effect, or the parallel state
 // whose region it stands for, lies in chain; -1 when the chain never enters it.
-func (e *StateExecutor) enclosingIndex(chain []*ast.StateNode, state *ast.StateNode) int {
-	if state == nil || state == e.machine() {
+func (e *StateExecutor) enclosingIndex(chain []program.StateID, state program.StateID) int {
+	if state == 0 || state == e.machine() {
 		return -1
 	}
 	if i := slices.Index(chain, state); i >= 0 {
 		return i
 	}
-	if region := e.hiddenRegion(state); region != nil {
+	if region := e.hiddenRegion(state); region != 0 {
 		return slices.Index(chain, e.regionOwner(region))
 	}
 	return -1
@@ -708,7 +718,7 @@ func (e *StateExecutor) enclosingIndex(chain []*ast.StateNode, state *ast.StateN
 
 // enterOwnerOf activates the chain down to the state declaring ps, when the move
 // enters it: the guards of a choice are read once its owner is entered.
-func (e *StateExecutor) enterOwnerOf(ps *ast.PseudostateNode, chain []*ast.StateNode) error {
+func (e *StateExecutor) enterOwnerOf(ps program.PseudoID, chain []program.StateID) error {
 	upto := e.enclosingIndex(chain, e.pseudostateOwner(ps))
 	if upto < 0 {
 		return nil
@@ -718,11 +728,11 @@ func (e *StateExecutor) enterOwnerOf(ps *ast.PseudostateNode, chain []*ast.State
 
 // enterAhead activates the states of chain not yet activated, outermost first; the
 // move entering them later finds them activated and goes on with their regions.
-func (e *StateExecutor) enterAhead(chain []*ast.StateNode) error {
+func (e *StateExecutor) enterAhead(chain []program.StateID) error {
 	simple := e.activeConfig.simpleState
 	defer func() { e.activeConfig.simpleState = simple }()
 	for _, state := range chain {
-		if _, ahead := e.enteredAhead[e.stateID(state)]; ahead {
+		if _, ahead := e.enteredAhead[state]; ahead {
 			continue
 		}
 		if e.entryIsUnit(state) {
@@ -731,22 +741,22 @@ func (e *StateExecutor) enterAhead(chain []*ast.StateNode) error {
 			}
 		}
 		if err := e.activateState(state); err != nil {
-			return fmt.Errorf("enter state %s: %w", state.Name, err)
+			return fmt.Errorf("enter state %s: %w", e.nameOfState(state), err)
 		}
 		if e.enteredAhead == nil {
 			e.enteredAhead = make(map[program.StateID]bool)
 		}
-		e.enteredAhead[e.stateID(state)] = true
+		e.enteredAhead[state] = true
 	}
 	return nil
 }
 
 // activatedAhead reports, and takes, an activation the move already made ahead.
-func (e *StateExecutor) activatedAhead(state *ast.StateNode) bool {
-	if !e.enteredAhead[e.stateID(state)] {
+func (e *StateExecutor) activatedAhead(state program.StateID) bool {
+	if !e.enteredAhead[state] {
 		return false
 	}
-	e.enteredAhead[e.stateID(state)] = false
+	e.enteredAhead[state] = false
 	return true
 }
 
@@ -754,7 +764,7 @@ func (e *StateExecutor) activatedAhead(state *ast.StateNode) bool {
 func (e *StateExecutor) entriesSettled() error {
 	for state, waiting := range e.enteredAhead {
 		if waiting {
-			return fmt.Errorf("state %s was entered ahead of the transition but the transition does not enter it", e.stateDecl(state).Name)
+			return fmt.Errorf("state %s was entered ahead of the transition but the transition does not enter it", e.nameOfState(state))
 		}
 	}
 	return nil
@@ -763,11 +773,11 @@ func (e *StateExecutor) entriesSettled() error {
 // expandExits lists the states an exit list leaves, innermost first: every active
 // state below each listed state, which exiting a composite state exits with it,
 // then the state itself.
-func (e *StateExecutor) expandExits(listed []*ast.StateNode) []*ast.StateNode {
-	var left []*ast.StateNode
+func (e *StateExecutor) expandExits(listed []program.StateID) []program.StateID {
+	var left []program.StateID
 	for _, state := range listed {
 		for _, active := range e.activeLeavesBelow(state) {
-			for _, below := range e.exitPath(active, state, nil) {
+			for _, below := range e.exitPath(active, state, 0) {
 				if !slices.Contains(left, below) {
 					left = append(left, below)
 				}
@@ -783,7 +793,7 @@ func (e *StateExecutor) expandExits(listed []*ast.StateNode) []*ast.StateNode {
 // exitAhead exits the states a compound transition leaves whichever branch it
 // takes, keeping the configuration as it was so the move finishing it plans its
 // exits from it and finds these states left already.
-func (e *StateExecutor) exitAhead(states []*ast.StateNode) error {
+func (e *StateExecutor) exitAhead(states []program.StateID) error {
 	if len(states) == 0 {
 		return nil
 	}
@@ -802,7 +812,7 @@ func (e *StateExecutor) exitAhead(states []*ast.StateNode) error {
 
 // travel takes a compound transition along r as one move: at each choice it leaves what every
 // branch leaves, runs the effects into it and reads its guards; move finishes the settled rest.
-func (e *StateExecutor) travel(trans *lower.Transition, from *ast.StateNode, r route, exits exitPlan, enters entryPlan, move func([]routeEffect, *ast.StateNode) error) error {
+func (e *StateExecutor) travel(trans *lower.Transition, from program.StateID, r route, exits exitPlan, enters entryPlan, move func([]routeEffect, program.StateID) error) error {
 	savedLeft, savedEntered := e.leftAhead, e.enteredAhead
 	e.leftAhead, e.enteredAhead = nil, nil
 	defer func() { e.leftAhead, e.enteredAhead = savedLeft, savedEntered }()
@@ -837,7 +847,7 @@ func (e *StateExecutor) moveWhole(move func() error) error {
 // each choice on the way resolved once the exits every branch makes and the
 // effects into it are done. trans is the compound transition's first segment and
 // from the state the move leaves, for the trace.
-func (e *StateExecutor) travelResolving(trans *lower.Transition, from *ast.StateNode, r route, exits exitPlan, enters entryPlan, move func([]routeEffect, *ast.StateNode) error) error {
+func (e *StateExecutor) travelResolving(trans *lower.Transition, from program.StateID, r route, exits exitPlan, enters entryPlan, move func([]routeEffect, program.StateID) error) error {
 	if r.draw != nil {
 		var err error
 		r, err = e.settleDraws(r)
@@ -859,7 +869,7 @@ func (e *StateExecutor) travelResolving(trans *lower.Transition, from *ast.State
 		if err := e.exitAhead(certainExits); err != nil {
 			return err
 		}
-		if err := e.enterOwnerOf(e.pseudoDecl(r.choice), certainEntries); err != nil {
+		if err := e.enterOwnerOf(r.choice, certainEntries); err != nil {
 			return err
 		}
 		e.noteFired(r.segments...)
@@ -867,12 +877,12 @@ func (e *StateExecutor) travelResolving(trans *lower.Transition, from *ast.State
 			return err
 		}
 	}
-	var leaving, entering []*ast.StateNode
+	var leaving, entering []program.StateID
 	if stop := e.terminateDecl(r.terminate); stop != nil {
 		leaving = e.expandExits(e.terminateExits(from, trans, stop))
 		entering = e.terminateEntries(from, trans, stop)
 	} else {
-		target := e.stateDecl(r.target)
+		target := r.target
 		leaving, entering = e.expandExits(exits(target)), enters(target)
 	}
 	effects, err := e.leaveAlong(r, leaving, entering, r.segments[len(r.segments)-1])
@@ -883,14 +893,14 @@ func (e *StateExecutor) travelResolving(trans *lower.Transition, from *ast.State
 	if !r.terminate.IsZero() {
 		return e.terminateAlong(trans, from, r, effects)
 	}
-	return move(effects, e.stateDecl(r.target))
+	return move(effects, r.target)
 }
 
 // leaveAlong runs the segments before upto, exiting what each has left before its effects
 // (UML 14.2.3.8.4), and returns the effects from upto on, which run after the move's exits.
-func (e *StateExecutor) leaveAlong(r route, leaving, entering []*ast.StateNode, upto *lower.Transition) ([]routeEffect, error) {
+func (e *StateExecutor) leaveAlong(r route, leaving, entering []program.StateID, upto *lower.Transition) ([]routeEffect, error) {
 	effects := r.effects(e)
-	var left []*ast.StateNode
+	var left []program.StateID
 	for _, seg := range r.segments {
 		if seg == upto {
 			break
@@ -917,20 +927,20 @@ func (e *StateExecutor) leaveAlong(r route, leaving, entering []*ast.StateNode, 
 
 // leftBySegment lists, among the states the move leaves, those seg leaves: the ones from its
 // source up to its boundary and their contents; from the machine's body, all still to exit.
-func (e *StateExecutor) leftBySegment(leaving []*ast.StateNode, seg *lower.Transition) []*ast.StateNode {
-	source := e.vertexState(seg.Source)
-	if source == nil {
+func (e *StateExecutor) leftBySegment(leaving []program.StateID, seg *lower.Transition) []program.StateID {
+	source := e.vertexState(seg.SourceRef)
+	if source == 0 {
 		return leaving
 	}
 	boundary := e.segmentBoundary(seg)
-	if boundary != nil && e.isBelowOrEqual(boundary, source) {
+	if boundary != 0 && e.isBelowOrEqual(boundary, source) {
 		return nil
 	}
 	top := source
-	for e.parentOf(top) != boundary && e.parentOf(top) != nil {
+	for e.parentOf(top) != boundary && e.parentOf(top) != 0 {
 		top = e.parentOf(top)
 	}
-	var left []*ast.StateNode
+	var left []program.StateID
 	for _, state := range leaving {
 		if e.isBelowOrEqual(state, top) {
 			left = append(left, state)
@@ -940,43 +950,46 @@ func (e *StateExecutor) leftBySegment(leaving []*ast.StateNode, seg *lower.Trans
 }
 
 // segmentBoundary is the state seg stays inside of: the LCA of its ends (a pseudostate standing
-// in its declaring state), or the parent of a source that encloses the target; nil is the body.
-func (e *StateExecutor) segmentBoundary(seg *lower.Transition) *ast.StateNode {
-	source, target := e.vertexState(seg.Source), e.vertexState(seg.Target)
-	if declared, isState := seg.Source.(*ast.StateNode); isState && e.encloses(declared, target) {
+// in its declaring state), or the parent of a source that encloses the target; 0 is the body.
+func (e *StateExecutor) segmentBoundary(seg *lower.Transition) program.StateID {
+	source, target := e.vertexState(seg.SourceRef), e.vertexState(seg.TargetRef)
+	if declared := seg.SourceRef.State(); declared != 0 && e.encloses(declared, target) {
 		return e.parentOf(declared)
 	}
 	return e.getLCA(source, target)
 }
 
-// vertexState is the state a transition end lies in; nil for the machine's body.
-func (e *StateExecutor) vertexState(end ast.Node) *ast.StateNode {
-	switch v := end.(type) {
-	case *ast.StateNode:
+// vertexState is the state a transition end lies in; 0 for the machine's body.
+func (e *StateExecutor) vertexState(end program.VertexRef) program.StateID {
+	switch ref := end; ref.Kind {
+	case program.VertexState:
+		v := ref.State()
 		return v
-	case *ast.PseudostateNode:
+	case program.VertexPseudostate:
+		v := ref.Pseudo()
 		return e.pseudostateOwner(v)
-	case *ast.Usage:
+	case program.VertexTerminate:
+		v := e.terminateDecl(ref)
 		return e.terminateOwner(v)
 	}
-	return nil
+	return 0
 }
 
 // terminateAlong finishes a transition at the terminate action its route reaches
 // (SysML v2 §7.18.3): the states the move leaves are exited and the ones down to
 // the action's owner entered, as for a state beside it, then the machine ends.
-func (e *StateExecutor) terminateAlong(trans *lower.Transition, from *ast.StateNode, r route, effects []routeEffect) error {
+func (e *StateExecutor) terminateAlong(trans *lower.Transition, from program.StateID, r route, effects []routeEffect) error {
 	if err := e.exitStates(e.terminateExits(from, trans, e.terminateDecl(r.terminate))); err != nil {
 		return err
 	}
-	return e.terminateAt(trans, StateVertexName(from), r, effects, e.terminateEntries(from, trans, e.terminateDecl(r.terminate)))
+	return e.terminateAt(trans, e.nameOfState(from), r, effects, e.terminateEntries(from, trans, e.terminateDecl(r.terminate)))
 }
 
 // terminateAt ends the machine's performance at the terminate action r reaches,
 // the move's exits done: the effects run entering the chain down to the action's
 // owner, then no further state is exited, no exit behavior runs, and the do
 // behaviors still under way are abandoned where they stand.
-func (e *StateExecutor) terminateAt(trans *lower.Transition, fromName string, r route, effects []routeEffect, entering []*ast.StateNode) error {
+func (e *StateExecutor) terminateAt(trans *lower.Transition, fromName string, r route, effects []routeEffect, entering []program.StateID) error {
 	if err := e.runEffects(effects, entering); err != nil {
 		return err
 	}
@@ -998,9 +1011,9 @@ func (e *StateExecutor) runBehaviors(effects []lower.StateBehavior) error {
 
 // mayExit lists the states a compound transition along r from `from` may leave,
 // whichever end it can reach; false where the route cannot be followed.
-func (e *StateExecutor) mayExit(r route, trans *lower.Transition, from *ast.StateNode, exits exitPlan) ([]*ast.StateNode, bool) {
+func (e *StateExecutor) mayExit(r route, trans *lower.Transition, from program.StateID, exits exitPlan) ([]program.StateID, bool) {
 	if r.target != 0 {
-		return exits(e.stateDecl(r.target)), true
+		return exits(r.target), true
 	}
 	if stop := e.terminateDecl(r.terminate); stop != nil {
 		return e.terminateExits(from, trans, stop), true
@@ -1009,8 +1022,8 @@ func (e *StateExecutor) mayExit(r route, trans *lower.Transition, from *ast.Stat
 	if err != nil {
 		return nil, false
 	}
-	var states []*ast.StateNode
-	add := func(exited []*ast.StateNode) {
+	var states []program.StateID
+	add := func(exited []program.StateID) {
 		for _, state := range exited {
 			if !slices.Contains(states, state) {
 				states = append(states, state)

@@ -229,8 +229,8 @@ func (s *stateSpeller) labelRepetitionGroups() map[repetitionGroupID]string {
 				}
 			}
 			sort.Strings(tokens)
-			base := s.frameLabel(owner) + " repeat " + s.node(owner.graph, state.node)
-			descriptor := nodeKey(state.node) + "|" + strconv.FormatInt(state.remaining, 10) +
+			base := s.frameLabel(owner) + " repeat " + s.node(owner.graph, state.at.Node())
+			descriptor := nodeKey(state.at.Node()) + "|" + strconv.FormatInt(state.remaining, 10) +
 				"|" + strings.Join(live, ",") + "|" + strings.Join(tokens, ",")
 			groups = append(groups, repetitionGroupSpelling{id: id, base: base, descriptor: descriptor})
 		}
@@ -279,27 +279,27 @@ func (s *stateSpeller) machine(e *StateExecutor) {
 			fmt.Fprintf(&s.out, " active{%s}", e.statePath(e.simpleState()))
 		}
 		for _, region := range e.orderedActiveRegions() {
-			fmt.Fprintf(&s.out, " active{%s = %s}", regionKey(region), e.statePath(e.regionActiveState(region)))
+			fmt.Fprintf(&s.out, " active{%s = %s}", e.regionKey(region), e.statePath(e.regionActiveState(region)))
 		}
-		complete := make([]*ast.StateRegion, 0, len(e.activeConfig.defaultComplete))
+		complete := make([]program.RegionID, 0, len(e.activeConfig.defaultComplete))
 		for region, isComplete := range e.activeConfig.defaultComplete {
 			if isComplete {
-				complete = append(complete, e.regionDecl(region))
+				complete = append(complete, region)
 			}
 		}
-		sort.Slice(complete, func(i, j int) bool { return regionKey(complete[i]) < regionKey(complete[j]) })
+		sort.Slice(complete, func(i, j int) bool { return e.regionKey(complete[i]) < e.regionKey(complete[j]) })
 		for _, region := range complete {
-			fmt.Fprintf(&s.out, " default-complete{%s}", regionKey(region))
+			fmt.Fprintf(&s.out, " default-complete{%s}", e.regionKey(region))
 		}
 	}
 	for _, state := range e.stateStack {
-		fmt.Fprintf(&s.out, " stack{%s}", e.statePath(e.stateDecl(state)))
+		fmt.Fprintf(&s.out, " stack{%s}", e.statePath(state))
 	}
 	s.history(e)
 	s.joinsArrived(e)
 	fmt.Fprintf(&s.out, " data{%s}", s.values(e.stateData))
 	for _, state := range sortedStates(e, e.stateAttrs) {
-		fmt.Fprintf(&s.out, " attrs{%s: %s}", e.statePath(state), s.values(e.stateAttrs[e.stateID(state)]))
+		fmt.Fprintf(&s.out, " attrs{%s: %s}", e.statePath(state), s.values(e.stateAttrs[state]))
 	}
 	if !s.omitVisits {
 		fmt.Fprintf(&s.out, " visits{%s}", strings.Join(e.stateVisits, ", "))
@@ -324,7 +324,7 @@ func (s *stateSpeller) machine(e *StateExecutor) {
 		fmt.Fprintf(&s.out, " observed{%s=%t}", s.transition(e, trans), e.changeObserved[e.transID(trans)])
 	}
 	for _, act := range e.doActions {
-		fmt.Fprintf(&s.out, " do{%s: %d pending", e.statePath(e.stateDecl(act.state)), len(act.pending))
+		fmt.Fprintf(&s.out, " do{%s: %d pending", e.statePath(act.state), len(act.pending))
 		if act.run != nil {
 			fmt.Fprintf(&s.out, ", paused{%s}", s.body(act.run.body))
 		}
@@ -337,10 +337,10 @@ func (s *stateSpeller) machine(e *StateExecutor) {
 // the machine remembers.
 func (s *stateSpeller) history(e *StateExecutor) {
 	for _, state := range sortedStates(e, e.history) {
-		record := e.history[e.stateID(state)]
-		fmt.Fprintf(&s.out, " history{%s = %s", e.statePath(state), s.stateName(e, e.stateDecl(record.child)))
+		record := e.history[state]
+		fmt.Fprintf(&s.out, " history{%s = %s", e.statePath(state), s.stateName(e, record.child))
 		for _, region := range sortedRegions(e, record.regions) {
-			fmt.Fprintf(&s.out, ", %s = %s", regionKey(region), s.stateName(e, e.stateDecl(record.regions[e.regionID(region)])))
+			fmt.Fprintf(&s.out, ", %s = %s", e.regionKey(region), s.stateName(e, record.regions[region]))
 		}
 		s.out.WriteString("}")
 	}
@@ -349,14 +349,13 @@ func (s *stateSpeller) history(e *StateExecutor) {
 // joinsArrived spells the incoming segments that have arrived at each join.
 func (s *stateSpeller) joinsArrived(e *StateExecutor) {
 	for _, id := range e.graph.PseudoIDs() {
-		join := e.pseudoDecl(id)
 		arrived := e.joinArrived[id]
 		if len(arrived) == 0 {
 			continue
 		}
-		fmt.Fprintf(&s.out, " arrived{%s: ", join.Name)
+		fmt.Fprintf(&s.out, " arrived{%s: ", e.pseudoName(id))
 		first := true
-		for _, segment := range e.joinIncoming(join) {
+		for _, segment := range e.joinIncoming(id) {
 			if !slices.Contains(arrived, e.transID(segment)) {
 				continue
 			}
@@ -366,7 +365,7 @@ func (s *stateSpeller) joinsArrived(e *StateExecutor) {
 			first = false
 			name := segment.Name
 			if name == "" {
-				name = StateVertexName(segment.Source)
+				name = e.nameOfVertex(segment.SourceRef)
 			}
 			s.out.WriteString(name)
 		}
@@ -374,7 +373,7 @@ func (s *stateSpeller) joinsArrived(e *StateExecutor) {
 	}
 	fmt.Fprintf(&s.out, " data{%s}", s.bodyValues(e.stateData, e.stateCells))
 	for _, state := range sortedStates(e, e.stateAttrs) {
-		fmt.Fprintf(&s.out, " attrs{%s: %s}", e.statePath(state), s.bodyValues(e.stateAttrs[e.stateID(state)], e.stateAttrCells[e.stateID(state)]))
+		fmt.Fprintf(&s.out, " attrs{%s: %s}", e.statePath(state), s.bodyValues(e.stateAttrs[state], e.stateAttrCells[state]))
 	}
 	if !s.omitVisits {
 		fmt.Fprintf(&s.out, " visits{%s}", strings.Join(e.stateVisits, ", "))
@@ -393,7 +392,7 @@ func (s *stateSpeller) joinsArrived(e *StateExecutor) {
 		fmt.Fprintf(&s.out, " latched{%s}", s.transition(e, trans))
 	}
 	for _, act := range e.doActions {
-		fmt.Fprintf(&s.out, " do{%s: %d pending", e.statePath(e.stateDecl(act.state)), len(act.pending))
+		fmt.Fprintf(&s.out, " do{%s: %d pending", e.statePath(act.state), len(act.pending))
 		if act.run != nil {
 			fmt.Fprintf(&s.out, ", paused{%s}", s.body(act.run.body))
 		}
@@ -403,36 +402,48 @@ func (s *stateSpeller) joinsArrived(e *StateExecutor) {
 }
 
 // stateName spells a state by its path in the machine, nothing for none.
-func (s *stateSpeller) stateName(e *StateExecutor, state *ast.StateNode) string {
-	if state == nil {
+func (s *stateSpeller) stateName(e *StateExecutor, state program.StateID) string {
+	if state == 0 {
 		return ""
 	}
 	return e.statePath(state)
 }
 
+// stateKey identifies a state by its name and where it was written.
+func (e *StateExecutor) stateKey(state program.StateID) string {
+	name, span := e.nameOfState(state), e.graph.StateSpan(state)
+	if name == "" {
+		name = "state_anonymous"
+	}
+	return fmt.Sprintf("%s@%d-%d", name, span.Offset, span.End())
+}
+
 // regionKey identifies a region by its name and where it was written.
-func regionKey(region *ast.StateRegion) string {
-	span := region.Span()
-	return fmt.Sprintf("%s@%d-%d", region.Name, span.Offset, span.End())
+func (e *StateExecutor) regionKey(region program.RegionID) string {
+	site, _ := e.graph.RegionSite(region)
+	span := site.Span
+	return fmt.Sprintf("%s@%d-%d", e.regionName(region), span.Offset, span.End())
 }
 
 // sortedStates orders a map's state keys by identity, so the form is independent of map order.
-func sortedStates[V any](e *StateExecutor, m map[program.StateID]V) []*ast.StateNode {
-	states := make([]*ast.StateNode, 0, len(m))
+func sortedStates[V any](e *StateExecutor, m map[program.StateID]V) []program.StateID {
+	states := make([]program.StateID, 0, len(m))
 	for state := range m {
-		states = append(states, e.stateDecl(state))
+		states = append(states, state)
 	}
-	sort.Slice(states, func(i, j int) bool { return nodeKey(states[i]) < nodeKey(states[j]) })
+	sort.Slice(states, func(i, j int) bool {
+		return e.stateKey(states[i]) < e.stateKey(states[j])
+	})
 	return states
 }
 
 // sortedRegions orders a map's region keys by identity.
-func sortedRegions[V any](e *StateExecutor, m map[program.RegionID]V) []*ast.StateRegion {
-	regions := make([]*ast.StateRegion, 0, len(m))
+func sortedRegions[V any](e *StateExecutor, m map[program.RegionID]V) []program.RegionID {
+	regions := make([]program.RegionID, 0, len(m))
 	for region := range m {
-		regions = append(regions, e.regionDecl(region))
+		regions = append(regions, region)
 	}
-	sort.Slice(regions, func(i, j int) bool { return regionKey(regions[i]) < regionKey(regions[j]) })
+	sort.Slice(regions, func(i, j int) bool { return e.regionKey(regions[i]) < e.regionKey(regions[j]) })
 	return regions
 }
 
@@ -444,7 +455,7 @@ func sortedTransitions(e *StateExecutor, m map[program.TransID]bool) []*lower.Tr
 			transitions = append(transitions, e.transDecl(trans))
 		}
 	}
-	sort.Slice(transitions, func(i, j int) bool { return transitionKey(transitions[i]) < transitionKey(transitions[j]) })
+	sort.Slice(transitions, func(i, j int) bool { return e.transitionKey(transitions[i]) < e.transitionKey(transitions[j]) })
 	return transitions
 }
 
@@ -453,13 +464,13 @@ func sortedTransitionKeys(e *StateExecutor, m map[program.TransID]bool) []*lower
 	for trans := range m {
 		transitions = append(transitions, e.transDecl(trans))
 	}
-	sort.Slice(transitions, func(i, j int) bool { return transitionKey(transitions[i]) < transitionKey(transitions[j]) })
+	sort.Slice(transitions, func(i, j int) bool { return e.transitionKey(transitions[i]) < e.transitionKey(transitions[j]) })
 	return transitions
 }
 
 // transitionKey identifies a transition by its source, target and where it was written.
-func transitionKey(trans *lower.Transition) string {
-	key := nodeKey(trans.Source) + "->" + nodeKey(trans.Target)
+func (e *StateExecutor) transitionKey(trans *lower.Transition) string {
+	key := nodeKey(e.vertexDecl(trans.SourceRef)) + "->" + nodeKey(e.vertexDecl(trans.TargetRef))
 	if trans.Decl != nil {
 		key += "@" + nodeKey(trans.Decl)
 	}
@@ -469,11 +480,11 @@ func transitionKey(trans *lower.Transition) string {
 // transition spells a transition by its source state and its position among the
 // source's transitions, as the trace names it.
 func (s *stateSpeller) transition(e *StateExecutor, trans *lower.Transition) string {
-	transitions := e.transitionsFrom(trans.Source)
+	transitions := e.transitionsFrom(trans.SourceRef)
 	if pos := slices.Index(transitions, trans); pos >= 0 {
-		return StateVertexName(trans.Source) + " " + transitionName(transitions, pos)
+		return e.nameOfVertex(trans.SourceRef) + " " + e.transitionName(transitions, pos)
 	}
-	return transitionDescription(trans)
+	return e.transitionDescription(trans)
 }
 
 // event spells a queued event by its instant, what it carries and where it goes;
@@ -487,7 +498,7 @@ func (s *stateSpeller) event(e *StateExecutor, event Event) string {
 	case Call:
 		fmt.Fprintf(&b, "call %s args{%s}", orAny(payload.Operation), s.values(payload.Args))
 	case *lower.Transition:
-		if payload.Trigger == nil {
+		if payload.Awaits.Kind == lower.TriggerNone {
 			b.WriteString("completion ")
 		}
 		b.WriteString(s.transition(e, payload))
@@ -631,7 +642,7 @@ func (s *stateSpeller) deliveries(b *strings.Builder, perf *actionFrame) {
 		pins := perf.held[node]
 		for _, pin := range slices.Sorted(maps.Keys(pins)) {
 			for _, h := range pins[pin] {
-				fmt.Fprintf(b, " held{%s.%s = %s by %s}", s.node(perf.graph, node.Node()), pin, s.value(h.value), nodeKey(h.flow))
+				fmt.Fprintf(b, " held{%s.%s = %s by %s}", s.node(perf.graph, node.Node()), pin, s.value(h.value), flowKey(h.flow))
 			}
 		}
 	}
@@ -666,6 +677,11 @@ func (s *stateSpeller) repeats(b *strings.Builder, perf *actionFrame) {
 func nodeKey(node ast.Node) string {
 	span := node.Span()
 	return fmt.Sprintf("%s@%d-%d", nodeIdentifier(node), span.Offset, span.End())
+}
+
+// flowKey spells an object flow by the position of the node it leaves and its own among that node's.
+func flowKey(flow lower.FlowKey) string {
+	return fmt.Sprintf("%d#%d", flow.Source-1, flow.Index)
 }
 
 // node spells a node of a flow by its position in it, its name beside; one the
@@ -713,13 +729,13 @@ func (s *stateSpeller) tokenCore(t Token) string {
 
 // edge spells a succession by its source and its position among the source's successions.
 func (s *stateSpeller) edge(graph *lower.ActionGraph, edge lower.ActionEdge) string {
-	source := s.node(graph, edge.Source)
+	source := s.node(graph, graph.DeclOf(edge.SourceID))
 	if graph != nil {
-		if i := slices.Index(graph.EdgesOf(nodeID(graph, edge.Source)), edge); i >= 0 {
+		if i := slices.Index(graph.EdgesOf(edge.SourceID), edge); i >= 0 {
 			return fmt.Sprintf("%s/%d", source, i)
 		}
 	}
-	return source + "->" + s.node(graph, edge.Target)
+	return source + "->" + s.node(graph, graph.DeclOf(edge.TargetID))
 }
 
 // wait spells what a token waits for; the step it parked at is a counter and is dropped.

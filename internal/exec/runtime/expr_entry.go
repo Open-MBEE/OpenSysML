@@ -34,6 +34,14 @@ func written(entry *lower.ExprEntry) ast.Node {
 	return entry.Tree
 }
 
+// treeOf is the syntax of the expression behind id in table, nil for no expression.
+func treeOf(table *lower.ExprTable, id program.ExprID) ast.Node {
+	if id == 0 {
+		return nil
+	}
+	return written(table.Entry(id))
+}
+
 // EvalEntry is Eval of a lowered expression.
 func (ec *EvalContext) EvalEntry(entry *lower.ExprEntry) (Value, error) {
 	return ec.Eval(written(entry))

@@ -6,6 +6,7 @@ import (
 	"sort"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
 
@@ -38,10 +39,10 @@ func (e *performances) executeBody(perf *actionFrame, graph *lower.ActionGraph, 
 func (e *performances) executeStatementBody(step *actionFrame, graph *lower.ActionGraph) error {
 	perf := step.parent
 	_, err := e.ctx.runStatements(func() *stmtEngine {
-		host := &actionStmtHost{exec: e, node: step.node, perf: perf, graph: graph, step: step}
+		host := &actionStmtHost{exec: e, node: step.decl(), perf: perf, graph: graph, step: step}
 		lexical := perf.lexicalFrames()
 		return newStmtEngineIn(e.ctx, host, lexical[len(lexical)-1], lexical[:len(lexical)-1])
-	}, graph.Exprs, graph.BodyOf(nodeID(graph, step.node)))
+	}, graph.Exprs, graph.BodyOf(nodeID(graph, step.decl())))
 	return err
 }
 
@@ -55,11 +56,11 @@ func (h *actionStmtHost) around() *actionFrame {
 
 // runNodeBody runs the statements a control or initial node's body declares,
 // which the token passing through the node performs.
-func (e *ActionExecutor) runNodeBody(frame *actionFrame, node ast.Node) error {
-	if len(frame.graph.BodyOf(nodeID(frame.graph, node))) == 0 {
+func (e *ActionExecutor) runNodeBody(frame *actionFrame, node program.NodeID) error {
+	if len(frame.graph.BodyOf(node)) == 0 {
 		return nil
 	}
-	return e.executeBody(frame, frame.graph, node)
+	return e.executeBody(frame, frame.graph, frame.graph.DeclOf(node))
 }
 
 func (h *actionStmtHost) describe() string {
@@ -187,7 +188,7 @@ func (h *actionStmtHost) orderOf(at flowNode, stmts []lower.Statement) *lower.St
 
 func (h *actionStmtHost) statementFootprint(at flowNode, stmts []lower.Statement, i int) lower.Footprint {
 	fp := h.orderOf(at, stmts).Footprint(i)
-	if h.perf == nil || h.perf.node == nil {
+	if h.perf == nil || h.perf.decl() == nil {
 		return fp
 	}
 	// The stamped footprint depends only on the statement and the performed
@@ -197,7 +198,7 @@ func (h *actionStmtHost) statementFootprint(at flowNode, stmts []lower.Statement
 		of = at.node
 	}
 	list, keyed := statementListKey(of, stmts)
-	key := stampedFootprint{list: list, i: i, node: h.perf.node}
+	key := stampedFootprint{list: list, i: i, node: h.perf.decl()}
 	model := h.exec.ctx.model
 	if stamped, done := model.stamped[key]; done && keyed {
 		return stamped
@@ -205,10 +206,10 @@ func (h *actionStmtHost) statementFootprint(at flowNode, stmts []lower.Statement
 	// The node's own features are this performance's places, as its pins are;
 	// another node's pin the body reads stays that node's.
 	own := make(map[ast.Node]bool)
-	for _, f := range h.graph.FeaturesOf(nodeID(h.graph, h.perf.node)) {
+	for _, f := range h.graph.FeaturesOf(nodeID(h.graph, h.perf.decl())) {
 		own[f.Node] = true
 	}
-	fp.Reads, fp.Writes = placesOf(fp.Reads, h.perf.node, own), placesOf(fp.Writes, h.perf.node, own)
+	fp.Reads, fp.Writes = placesOf(fp.Reads, h.perf.decl(), own), placesOf(fp.Writes, h.perf.decl(), own)
 	if !keyed {
 		return fp
 	}
@@ -480,7 +481,7 @@ func (e *performances) performBlockFlow(parent *actionFrame, engine *stmtEngine,
 		}
 		locals, localCells, localHeld := engine.env.localFrames()
 		f.perf = &actionFrame{
-			node:        block.Node,
+			block:       block.Node,
 			graph:       block.Graph,
 			flow:        block.Graph,
 			scope:       scope,
@@ -512,10 +513,7 @@ func (e *performances) performBlockFlow(parent *actionFrame, engine *stmtEngine,
 			}
 			e.ctx.aliasRedefinitions(&f.perf.aliases, sym, attr.Name)
 			e.ctx.holdFeature(&f.perf.declared, sym, attr.Name)
-			features = append(features, lower.Feature{
-				Name: attr.Name, Direction: attr.Direction, IsResult: attr.IsResult, Binding: attr.Binding,
-				Value: attr.Value, ValueID: attr.ValueID, Node: attr.Node, Scope: block.Scope,
-			})
+			features = append(features, attr.FeatureIn(block.Scope))
 		}
 		activation, endStep := e.ctx.beginStep()
 		f.perf.began = activation

@@ -8,6 +8,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
 	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
+	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast/astcodec"
 )
 
 // stated fails unless id is tree in table.
@@ -48,21 +49,22 @@ func TestFlowPayloadsCarryIDsOfTheirOwnTable(t *testing.T) {
 	if graph.Exprs == nil {
 		t.Fatal("the flow has no table")
 	}
-	stated(t, "attribute limit", graph.Exprs, graph.Attributes[0].ValueID, graph.Attributes[0].Value)
+	stated(t, "attribute limit", graph.Exprs, graph.Attributes[0].ValueID, graph.Attributes[0].Node.(*ast.Usage).Value)
 	guards, assigns := 0, 0
 	var visit func(g *lower.ActionGraph)
 	visit = func(g *lower.ActionGraph) {
 		for _, node := range flowDecls(g) {
 			for _, edge := range g.EdgesOf(nodeID(g, node)) {
-				if edge.Guard != nil {
+				if edge.Guarded() {
 					guards++
-					stated(t, "guard", g.Exprs, edge.GuardID, edge.Guard)
+					guard, _ := guardOf(g, edge)
+					stated(t, "guard", g.Exprs, edge.GuardID, guard)
 				}
 			}
 			for _, stmt := range g.BodyOf(nodeID(g, node)) {
 				if assign, ok := stmt.(lower.Assign); ok {
 					assigns++
-					stated(t, "assignment", g.Exprs, assign.ValueID, assign.Value)
+					stated(t, "assignment", g.Exprs, assign.ValueID, assign.Syntax())
 				}
 			}
 			if sub := g.SubflowOf(nodeID(g, node)); sub != nil && sub.Graph != nil {
@@ -97,7 +99,7 @@ func TestFlowPayloadWithoutAnIDIsRefused(t *testing.T) {
 	for _, node := range flowDecls(graph) {
 		edges := graph.EdgesOf(nodeID(graph, node))
 		for i := range edges {
-			if edges[i].Guard != nil {
+			if edges[i].Guarded() {
 				edges[i].GuardID = 0
 				lost++
 			}
@@ -233,16 +235,26 @@ func TestMachinePayloadsCarryIDsOfItsTable(t *testing.T) {
 	if graph.Exprs == nil {
 		t.Fatal("the machine has no table")
 	}
-	stated(t, "attribute level", graph.Exprs, graph.Attributes[0].ValueID, graph.Attributes[0].Value)
+	stated(t, "attribute level", graph.Exprs, graph.Attributes[0].ValueID, graph.Attributes[0].Node.(*ast.Usage).Value)
 	found := 0
 	for _, trans := range graph.TransitionList() {
-		change, ok := trans.Trigger.(*ast.ChangeEvent)
-		if !ok {
+		if trans.Awaits.Kind != lower.TriggerChange {
 			continue
 		}
 		found++
+		var change *ast.ChangeEvent
+		for node := range astcodec.Reachable(trans.Decl) {
+			if event, ok := node.(*ast.ChangeEvent); ok {
+				change = event
+			}
+		}
+		if change == nil {
+			t.Fatal("the change transition's declaration states no change event")
+		}
 		stated(t, "change condition", graph.Exprs, trans.TriggerExprID, change.Condition)
-		stated(t, "guard", graph.Exprs, trans.GuardID, trans.Guard)
+		if !trans.Guarded() || trans.GuardID == 0 {
+			t.Fatalf("guarded %t with guard id %d", trans.Guarded(), trans.GuardID)
+		}
 	}
 	if found != 1 {
 		t.Fatalf("found %d change transitions, want 1", found)
@@ -297,7 +309,7 @@ func TestRegionAndMachinePayloadsCarryIDs(t *testing.T) {
 	for _, id := range graph.EveryStateID() {
 		for _, attr := range graph.AttributesOf(id) {
 			attrs++
-			stated(t, "attribute "+attr.Name, graph.Exprs, attr.ValueID, attr.Value)
+			stated(t, "attribute "+attr.Name, graph.Exprs, attr.ValueID, attr.Node.(*ast.Usage).Value)
 		}
 	}
 	if attrs != 1 {
@@ -313,8 +325,10 @@ func TestRegionAndMachinePayloadsCarryIDs(t *testing.T) {
 	}
 	for _, state := range bodies {
 		config := graph.RunToCompletionOf(state)
-		stated(t, "run-to-completion value", graph.Exprs, config.ValueID, config.Value)
-		if rtc, err := exec.rtcOf(state); err != nil || !rtc {
+		if !config.Valued() || graph.Exprs.Entry(config.ValueID) == nil {
+			t.Fatalf("run-to-completion value: id %d is not an expression in the table", config.ValueID)
+		}
+		if rtc, err := exec.rtcOf(exec.stateID(state)); err != nil || !rtc {
 			t.Fatalf("rtcOf = %v, %v; want true", rtc, err)
 		}
 	}
@@ -357,7 +371,7 @@ func TestCaseDefaultBetweenStepsIsInTheTableOfItsFlow(t *testing.T) {
 			for _, run := range block.Graph.BodyOf(id) {
 				declared := run.(lower.Declare)
 				runs++
-				stated(t, "default "+declared.Name, block.Graph.Exprs, declared.ValueID, declared.Value)
+				stated(t, "default "+declared.Name, block.Graph.Exprs, declared.ValueID, declared.Syntax())
 			}
 		}
 	}

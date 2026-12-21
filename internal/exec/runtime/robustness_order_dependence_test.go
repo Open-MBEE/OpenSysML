@@ -133,7 +133,7 @@ func testAJoinIsClassifiedByItsPendingSegmentsAlone(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: PerformState: %v", tc.machine, err)
 		}
-		if got := exec.getCurrentState(); got == nil || got.Name != "done" {
+		if got := exec.getCurrentState(); exec.nameOfState(got) != "done" {
 			t.Fatalf("%s: ended in %v, want done", tc.machine, got)
 		}
 		joins := 0

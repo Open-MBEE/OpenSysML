@@ -20,7 +20,7 @@ type futureFootprints struct {
 	ctx       *Context
 	now       float64
 	nodes     map[futureKey]lower.Footprint
-	ends      map[*ast.TimeEvent]bool
+	ends      map[ast.Node]bool
 	machines  map[*lower.StateGraph]lower.Footprint
 	executors map[clockWaiter]lower.Footprint
 	gated     bool
@@ -59,25 +59,25 @@ func (f *futureFootprints) at() {
 	}
 	f.now = f.ctx.clock.now
 	f.nodes = make(map[futureKey]lower.Footprint)
-	f.ends = make(map[*ast.TimeEvent]bool)
+	f.ends = make(map[ast.Node]bool)
 }
 
-// endsInstant reports whether waiting on trigger provably outlasts this instant:
-// a literal delay whose wait comes due after now. Anything else may not.
-func (f *futureFootprints) endsInstant(trigger ast.Node, scope *symbols.Scope) bool {
-	t, literal := lower.InstantDelay(trigger)
-	if !literal {
+// endsInstant reports whether waiting on what awaits states provably outlasts this
+// instant: a relative delay, written at delay as a literal, whose wait comes due
+// after now. Anything else may not.
+func (f *futureFootprints) endsInstant(awaits lower.Awaited, delay ast.Node, scope *symbols.Scope) bool {
+	if awaits.Kind != lower.TriggerAfter || delay == nil {
 		return false
 	}
-	if ends, ok := f.ends[t]; ok {
+	if ends, ok := f.ends[delay]; ok {
 		return ends
 	}
-	ends := false
-	if magnitude, ok := f.ctx.literalDelay(scope, t.Duration); ok {
-		due, err := f.ctx.dueInstant(t, Value{Kind: ValConst, Const: semantics.Value{Kind: semantics.ValReal, Real: magnitude}}, triggerDescription(t))
+	what, ends := awaits.Text, false
+	if magnitude, ok := f.ctx.literalDelay(scope, delay); ok {
+		due, err := f.ctx.dueInstant(false, Value{Kind: ValConst, Const: semantics.Value{Kind: semantics.ValReal, Real: magnitude}}, what)
 		ends = err == nil && due > f.ctx.clock.now
 	}
-	f.ends[t] = ends
+	f.ends[delay] = ends
 	return ends
 }
 
@@ -107,11 +107,10 @@ func (f *futureFootprints) gate() {
 // cannotFire reports whether no message the transition's accept takes is queued
 // or may be sent at this instant, once gated: its trigger cannot occur before the clock moves.
 func (f *futureFootprints) cannotFire(e *StateExecutor, trans *lower.Transition) bool {
-	accept, ok := trans.Trigger.(*ast.AcceptEvent)
-	if !f.gated || f.anySender || !ok {
+	if !f.gated || f.anySender || trans.Awaits.Kind != lower.TriggerAccept {
 		return false
 	}
-	want := ast.AsQualifiedName(accept.SignalType)
+	want := trans.SignalType
 	if want == nil {
 		return false
 	}
@@ -180,7 +179,7 @@ func (f *futureFootprints) tokenFuture(exec *ActionExecutor, t Token) lower.Foot
 	} else {
 		future = f.reach(graph, t.Location.ID)
 	}
-	for frame := t.frame; frame != nil && frame.node != nil; frame = frame.parent {
+	for frame := t.frame; frame != nil && frame.decl() != nil; frame = frame.parent {
 		flow := frame.flow
 		if flow == nil && frame.parent != nil {
 			flow = frame.parent.graph
@@ -188,7 +187,7 @@ func (f *futureFootprints) tokenFuture(exec *ActionExecutor, t Token) lower.Foot
 		if flow == nil {
 			flow = exec.graph
 		}
-		future = unionFootprints(future, f.reach(flow, refOf(flow, frame.node).ID))
+		future = unionFootprints(future, f.reach(flow, refOf(flow, frame.decl()).ID))
 	}
 	return future
 }
@@ -251,7 +250,7 @@ func (f *futureFootprints) waitEndsInstant(graph *lower.ActionGraph, n program.N
 	if scope == nil {
 		scope = graph.Scope
 	}
-	return f.endsInstant(accept.Trigger, scope)
+	return f.endsInstant(accept.Awaits, treeOf(graph.Exprs, accept.TriggerExprID), scope)
 }
 
 // machineFuture is what the machine may still touch at this instant: the
@@ -287,7 +286,7 @@ func (f *futureFootprints) machineParts(e *StateExecutor, parts []lower.Footprin
 		parts = append(parts, f.doFuture(e, act))
 	}
 	steps := e.graph.TransitionSteps()
-	seen := make(map[*ast.StateNode]bool)
+	seen := make(map[program.StateID]bool)
 	for len(work) > 0 {
 		state := work[len(work)-1]
 		work = work[:len(work)-1]
@@ -295,8 +294,8 @@ func (f *futureFootprints) machineParts(e *StateExecutor, parts []lower.Footprin
 			continue
 		}
 		seen[state] = true
-		for _, trans := range e.transitionsFrom(state) {
-			if !(active[state] && timerDue) && f.endsInstant(trans.Trigger, trans.Scope) || f.cannotFire(e, trans) {
+		for _, trans := range e.transitionsFrom(program.StateVertex(state)) {
+			if !(active[state] && timerDue) && f.endsInstant(trans.Awaits, treeOf(e.graph.Exprs, trans.TriggerExprID), trans.Scope) || f.cannotFire(e, trans) {
 				continue
 			}
 			step, ok := steps[trans]
@@ -307,7 +306,7 @@ func (f *futureFootprints) machineParts(e *StateExecutor, parts []lower.Footprin
 			if channel, takes := triggerChannel(trans); takes {
 				parts = append(parts, lower.Footprint{Accepts: []lower.Channel{channel}})
 			}
-			for _, entered := range step.Enters {
+			for _, entered := range e.graph.StepEnters(step) {
 				parts = append(parts, f.startedDo(e, entered))
 				work = append(work, entered)
 			}
@@ -328,9 +327,9 @@ func (f *futureFootprints) timerDue(e *StateExecutor) bool {
 }
 
 // activeChains is every state on the parent chain of an active leaf, as a set and in the order met.
-func activeChains(e *StateExecutor) (map[*ast.StateNode]bool, []*ast.StateNode) {
-	active := make(map[*ast.StateNode]bool)
-	var work []*ast.StateNode
+func activeChains(e *StateExecutor) (map[program.StateID]bool, []program.StateID) {
+	active := make(map[program.StateID]bool)
+	var work []program.StateID
 	for _, leaf := range e.activeStates() {
 		for _, state := range e.getParentChain(leaf) {
 			if !active[state] {
@@ -361,9 +360,9 @@ func (f *futureFootprints) doFuture(e *StateExecutor, act *doAction) lower.Footp
 }
 
 // startedDo is what the do behaviors entering state starts may do at this instant.
-func (f *futureFootprints) startedDo(e *StateExecutor, state *ast.StateNode) lower.Footprint {
+func (f *futureFootprints) startedDo(e *StateExecutor, state program.StateID) lower.Footprint {
 	var future lower.Footprint
-	if behaviors := e.graph.BehaviorsOf(e.stateID(state)); behaviors != nil {
+	if behaviors := e.graph.BehaviorsOf(state); behaviors != nil {
 		for _, behavior := range behaviors.Do {
 			addFootprint(&future, f.behaviorFuture(e, behavior))
 		}

@@ -19,48 +19,52 @@ func withExprs(stmt Statement, exprs *ExprTable) Statement {
 	}
 	switch s := stmt.(type) {
 	case Assign:
-		id(&s.ValueID, s.Value, s.Scope)
+		id(&s.ValueID, s.value, s.Scope)
 		if s.Chain != nil {
-			id(&s.Chain.BaseID, s.Chain.Base, s.Scope)
+			id(&s.Chain.BaseID, s.Chain.base, s.Scope)
 		}
 		return s
 	case Declare:
-		id(&s.ValueID, s.Value, s.Scope)
+		id(&s.ValueID, s.value, s.Scope)
 		return s
 	case Return:
-		id(&s.ValueID, s.Value, s.Scope)
+		id(&s.ValueID, s.value, s.Scope)
 		return s
 	case If:
-		id(&s.ConditionID, s.Condition, s.Scope)
+		id(&s.ConditionID, s.condition, s.Scope)
 		return s
 	case Loop:
 		// A loop's conditions read what its body declares; its collection is read before it.
-		id(&s.ConditionID, s.Condition, s.Body.Scope.LoopGuard())
-		id(&s.UntilID, s.Until, s.Body.Scope.LoopGuard())
-		id(&s.CollectionID, s.Collection, s.Scope)
+		id(&s.ConditionID, s.condition, s.Body.Scope.LoopGuard())
+		id(&s.UntilID, s.until, s.Body.Scope.LoopGuard())
+		id(&s.CollectionID, s.collection, s.Scope)
 		return s
 	case Send:
-		id(&s.MessageID, s.Message, s.Scope)
-		id(&s.TargetExprID, s.TargetExpr, s.Scope)
-		id(&s.ReceiverExprID, s.ReceiverExpr, s.Scope)
+		id(&s.MessageID, s.message, s.Scope)
+		id(&s.TargetExprID, s.targetExpr, s.Scope)
+		id(&s.ReceiverExprID, s.receiverExpr, s.Scope)
 		return s
 	case Effect:
-		id(&s.TargetExprID, s.TargetExpr, s.Scope)
+		id(&s.TargetExprID, s.targetExpr, s.Scope)
 		return s
 	}
 	return stmt
 }
 
-// withBindingExprs is binding with the other end it states interned in exprs, in the
-// scope the binding was written in; an end at a node's pin is read from that pin.
-func withBindingExprs(binding PinBinding, exprs *ExprTable) PinBinding {
-	if exprs == nil || binding.OtherNode != nil {
+// withBindingExprs is binding with the other end it states interned in the scope the binding
+// was written in: in ends for an end at a node's pin, read from that pin, else in exprs.
+func withBindingExprs(binding PinBinding, exprs, ends *ExprTable) PinBinding {
+	if binding.OtherNode != nil {
+		binding.OtherEndID = ends.Intern(binding.other, binding.Scope)
 		return binding
 	}
-	binding.OtherID = exprs.Intern(binding.Other, binding.Scope)
+	if exprs == nil {
+		return binding
+	}
+	binding.OtherID = exprs.Intern(binding.other, binding.Scope)
 	if binding.OtherChain != nil {
 		chain := *binding.OtherChain
-		chain.BaseID = exprs.Intern(chain.Base, binding.Scope)
+		chain.BaseID = exprs.Intern(chain.base, binding.Scope)
 		binding.OtherChain = &chain
 	} else if binding.FromValue {
 		binding.OtherFeature, binding.OtherOwner, binding.OtherFeatureSym = valueBindingTarget(binding, exprs)
@@ -70,7 +74,7 @@ func withBindingExprs(binding PinBinding, exprs *ExprTable) PinBinding {
 
 func valueBindingTarget(binding PinBinding, exprs *ExprTable) (string, *symbols.Symbol, *symbols.Symbol) {
 	if exprs.resolver == nil {
-		name, owner, feature, _ := qualifiedEndFeature(binding.Other, binding.Scope)
+		name, owner, feature, _ := qualifiedEndFeature(binding.other, binding.Scope)
 		return name, owner, feature
 	}
 	expr := exprs.At(binding.OtherID)

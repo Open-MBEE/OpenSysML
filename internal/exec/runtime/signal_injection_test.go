@@ -542,7 +542,7 @@ func TestTimerUnderFalseGuardIsNotReportedFired(t *testing.T) {
 			if err := exec.ProcessNextEvent(); err != nil {
 				t.Fatalf("ProcessNextEvent(timer): %v", err)
 			}
-			if !exec.isActive(stateNamed(t, exec, "waiting")) {
+			if !exec.isActive(exec.stateID(stateNamed(t, exec, "waiting"))) {
 				t.Fatalf("waiting left on a timer whose guard is false; active: %v", exec.ActiveStates())
 			}
 			d, ok := exec.LastDispatch()

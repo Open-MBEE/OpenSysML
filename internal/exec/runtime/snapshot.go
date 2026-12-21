@@ -869,7 +869,7 @@ func cloneStepRepetitions(repeats map[repetitionGroupID]*stepRepetition) map[rep
 		if state == nil {
 			continue
 		}
-		cloned[group] = &stepRepetition{node: state.node, remaining: state.remaining, live: slices.Clone(state.live)}
+		cloned[group] = &stepRepetition{at: state.at, remaining: state.remaining, live: slices.Clone(state.live)}
 	}
 	return cloned
 }

@@ -19,11 +19,11 @@ var errNodePerformanceOccurrence = fmt.Errorf("action node performance occurrenc
 // nodeFeature is the feature value owner holds the performances of perf's node under:
 // the node's own declaration or one redefining it; nil where owner's type has no such member.
 func (e *performances) nodeFeature(owner *Instance, perf *actionFrame) *FeatureValue {
-	usage, ok := perf.node.(*ast.Usage)
+	usage, ok := perf.decl().(*ast.Usage)
 	if !ok || perf.body || usage.IsBodyParameter || usage.Value != nil || usage.Ident.Name == "" || perf.flow == nil {
 		return nil
 	}
-	sym, _ := stepSymbol(perf.flow, perf.node)
+	sym, _ := stepSymbol(perf.flow, perf.decl())
 	if sym == nil {
 		return nil
 	}
@@ -52,7 +52,7 @@ func (e *performances) holdNodeOccurrence(perf *actionFrame, within *Instance) e
 	if fv == nil {
 		return nil
 	}
-	name := perf.node.(*ast.Usage).Ident.Name
+	name := perf.decl().(*ast.Usage).Ident.Name
 	if fv, err = owner.getFeatureValue(e.ctx, name, nil); err != nil {
 		return fmt.Errorf("%w: read %s of object #%d: %w", errNodePerformanceOccurrence, name, owner.ID, err)
 	}

@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
@@ -56,11 +57,11 @@ func (e *StateExecutor) readyHeld() []heldEntry {
 	return ready
 }
 
-// entryParked reports a state (nil: the machine) whose entry behavior is parked
+// entryParked reports a state (0: the machine) whose entry behavior is parked
 // for a message, its body yet to be entered.
-func (e *StateExecutor) entryParked(state *ast.StateNode) bool {
+func (e *StateExecutor) entryParked(state program.StateID) bool {
 	for _, item := range e.held {
-		if item.awaits != nil && item.owner == e.stateID(state) {
+		if item.awaits != nil && item.owner == state {
 			return true
 		}
 	}
@@ -69,10 +70,10 @@ func (e *StateExecutor) entryParked(state *ast.StateNode) bool {
 
 // holdParkedEntry pauses the entry cascade at owner while act, its entry behavior,
 // is parked for a message; resumeParkedEntries enters owner's body after its end.
-func (e *StateExecutor) holdParkedEntry(owner *ast.StateNode, act *doAction, regions []*ast.StateRegion, branches map[*ast.StateRegion]*ast.StateNode) {
+func (e *StateExecutor) holdParkedEntry(owner program.StateID, act *doAction, regions []program.RegionID, branches map[program.RegionID]program.StateID) {
 	e.held = append(e.held, heldEntry{
-		owner: e.stateID(owner), regions: e.regionIDs(regions), branches: e.regionStateIDs(branches),
-		chain: e.stateIDs(e.enteringChain(owner)), scopes: []program.StateID{e.stateID(owner)}, machine: owner == nil && e.enteringMachine,
+		owner: owner, regions: regions, branches: maps.Clone(branches),
+		chain: e.enteringChain(owner), scopes: []program.StateID{owner}, machine: owner == 0 && e.enteringMachine,
 		firing: e.currentFiring(), routeEffects: cloneRouteEntryEffects(e.pendingRouteEntryEffects),
 		awaits: act,
 	})
@@ -100,47 +101,50 @@ func (e *StateExecutor) resumeParkedEntries() error {
 
 // runToCompletionValueError reports an unevaluable or non-Boolean RTC value.
 type runToCompletionValueError struct {
-	State *ast.StateNode
+	State program.StateID
+	// Name is the name State declares.
+	Name  string
 	Value ast.Node
 	Err   error
 }
 
 func (e *runToCompletionValueError) Error() string {
 	if e.Err != nil {
-		return fmt.Sprintf("evaluate run-to-completion value of %s: %v", StateVertexName(e.State), e.Err)
+		return fmt.Sprintf("evaluate run-to-completion value of %s: %v", e.Name, e.Err)
 	}
-	return fmt.Sprintf("run-to-completion value of %s must be boolean", StateVertexName(e.State))
+	return fmt.Sprintf("run-to-completion value of %s must be boolean", e.Name)
 }
 
 func (e *runToCompletionValueError) Unwrap() error { return e.Err }
 
 // rtcOf evaluates the effective isRunToCompletion value for state.
-func (e *StateExecutor) rtcOf(state *ast.StateNode) (bool, error) {
-	config := e.graph.RunToCompletionOf(state)
-	if config.Value == nil {
+func (e *StateExecutor) rtcOf(state program.StateID) (bool, error) {
+	config := e.graph.RunToCompletionAt(state)
+	if !config.Valued() {
 		return true, nil
 	}
-	if literal, ok := config.Value.(*ast.LiteralBool); ok {
+	stated := treeOf(e.graph.Exprs, config.ValueID)
+	if literal, ok := stated.(*ast.LiteralBool); ok {
 		return literal.Value, nil
 	}
-	value, err := e.evalStepOf(ast.Node(config.ValueOwner), config.ValueID, config.ValueScope)
+	value, err := e.evalStepOf(e.graph.RunToCompletionOwner(state), config.ValueID, config.ValueScope)
 	if err != nil {
-		return false, &runToCompletionValueError{State: state, Value: config.Value, Err: err}
+		return false, &runToCompletionValueError{State: state, Name: e.nameOfState(state), Value: stated, Err: err}
 	}
 	if value.Kind != ValConst || value.Const.Kind != semantics.ValBool {
-		return false, &runToCompletionValueError{State: state, Value: config.Value}
+		return false, &runToCompletionValueError{State: state, Name: e.nameOfState(state), Value: stated}
 	}
 	return value.Const.Bool, nil
 }
 
 // enteringChain returns the active entry chain, outermost state first.
-func (e *StateExecutor) enteringChain(owner *ast.StateNode) []*ast.StateNode {
-	if owner == nil {
+func (e *StateExecutor) enteringChain(owner program.StateID) []program.StateID {
+	if owner == 0 {
 		return nil
 	}
-	var chain []*ast.StateNode
+	var chain []program.StateID
 	for _, state := range e.rootToLeaf(owner) {
-		if e.entering[e.stateID(state)] {
+		if e.entering[state] {
 			chain = append(chain, state)
 		}
 	}
@@ -148,13 +152,13 @@ func (e *StateExecutor) enteringChain(owner *ast.StateNode) []*ast.StateNode {
 }
 
 // holdEntry records an entry cascade when no whole-machine RTC member is entering.
-func (e *StateExecutor) holdEntry(owner *ast.StateNode, regions []*ast.StateRegion, branches map[*ast.StateRegion]*ast.StateNode) (bool, error) {
+func (e *StateExecutor) holdEntry(owner program.StateID, regions []program.RegionID, branches map[program.RegionID]program.StateID) (bool, error) {
 	chain := e.enteringChain(owner)
 	machine := e.enteringMachine
 	if !machine && len(chain) == 0 {
 		return false, nil
 	}
-	if owner != nil && e.activeAtEntry[e.stateID(owner)] && e.entering[e.stateID(owner)] {
+	if owner != 0 && e.activeAtEntry[owner] && e.entering[owner] {
 		return false, nil
 	}
 	members := slices.Clone(chain)
@@ -162,32 +166,32 @@ func (e *StateExecutor) holdEntry(owner *ast.StateNode, regions []*ast.StateRegi
 		members = append(members, owner)
 	}
 	if machine {
-		members = append(members, nil)
+		members = append(members, 0)
 	}
-	var scopes []*ast.StateNode
+	var scopes []program.StateID
 	for _, state := range members {
 		rtc, err := e.rtcOf(state)
 		if err != nil {
 			return false, err
 		}
-		if rtc && e.graph.RunToCompletionOf(state).Scope == nil {
+		if rtc && e.graph.RunToCompletionScope(state) == 0 {
 			return false, nil
 		}
 		if rtc {
-			scopes = append(scopes, e.graph.RunToCompletionOf(state).Scope)
+			scopes = append(scopes, e.graph.RunToCompletionScope(state))
 		}
 	}
 	e.held = append(e.held, heldEntry{
-		owner: e.stateID(owner), regions: e.regionIDs(regions), branches: e.regionStateIDs(branches),
-		chain: e.stateIDs(chain), scopes: e.stateIDs(scopes), machine: machine,
+		owner: owner, regions: regions, branches: maps.Clone(branches),
+		chain: chain, scopes: scopes, machine: machine,
 		firing: e.currentFiring(), routeEffects: cloneRouteEntryEffects(e.pendingRouteEntryEffects),
 	})
 	return true, nil
 }
 
-func (e *StateExecutor) heldOwner(state *ast.StateNode) *heldEntry {
+func (e *StateExecutor) heldOwner(state program.StateID) *heldEntry {
 	for i := range e.held {
-		if e.held[i].owner == e.stateID(state) {
+		if e.held[i].owner == state {
 			return &e.held[i]
 		}
 	}
@@ -205,14 +209,14 @@ func (e *StateExecutor) performHeld(item heldEntry) (err error) {
 		e.entering[state] = true
 	}
 	e.enteringMachine = item.machine
-	owner := e.stateDecl(item.owner)
-	begun := append(e.stateDecls(item.chain), owner)
+	owner := item.owner
+	begun := append(item.chain, owner)
 	if item.machine {
 		begun = append(begun, e.machine())
 	}
 	e.resumeEntering(begun)
 	defer e.unfireOnError(len(e.fired), &err)
-	if owner == nil && item.awaits != nil {
+	if owner == 0 && item.awaits != nil {
 		// The machine's own entry was parked: its body starts now.
 		if len(e.topRegions()) == 0 {
 			return e.enterMachineStart()
@@ -223,11 +227,11 @@ func (e *StateExecutor) performHeld(item heldEntry) (err error) {
 		if e.activeConfig.simpleState == item.owner {
 			e.activeConfig.simpleState = 0
 		}
-		if err = e.enterRegionsInto(owner, e.regionDecls(item.regions), e.regionStateDecls(item.branches)); err == nil {
+		if err = e.enterRegionsInto(owner, item.regions, maps.Clone(item.branches)); err == nil {
 			err = e.settleEntered(owner)
 		}
 	} else {
-		var leaf *ast.StateNode
+		var leaf program.StateID
 		leaf, err = e.enterStartOf(owner)
 		if err == nil && e.state != StateTerminated {
 			err = e.settleEntered(leaf)
@@ -256,18 +260,18 @@ func (e *StateExecutor) resumeFiring(f *firing) func() {
 }
 
 // settleEntered records the active configuration and schedules its transitions.
-func (e *StateExecutor) settleEntered(leaf *ast.StateNode) error {
-	if leaf == nil {
+func (e *StateExecutor) settleEntered(leaf program.StateID) error {
+	if leaf == 0 {
 		return nil
 	}
-	onPath := e.branchesTo(nil, leaf)
+	onPath := e.branchesTo(0, leaf)
 	for region, state := range onPath {
 		e.setRegionState(region, state)
 	}
 	if len(onPath) == 0 && len(e.activeConfig.regionStates) == 0 {
 		e.setSimpleState(leaf)
 	}
-	e.stateStack = e.stateIDs(e.rootToLeaf(leaf))
+	e.stateStack = e.rootToLeaf(leaf)
 	if err := e.scheduleTransitionEvents(); err != nil {
 		return fmt.Errorf("schedule events: %w", err)
 	}
@@ -292,7 +296,7 @@ func (e *StateExecutor) entryStep(progress *dueProgress) (bool, error) {
 		fps = append(fps, dispatchFootprint(e))
 	}
 	for _, item := range ready {
-		alternatives = append(alternatives, e.entryLabel(e.stateDecl(item.owner)))
+		alternatives = append(alternatives, e.entryLabel(item.owner))
 		fps = append(fps, e.heldEntryFootprint(item))
 	}
 	if len(alternatives) == 1 {
@@ -341,10 +345,10 @@ func (e *StateExecutor) takeHeld(item heldEntry) heldEntry {
 }
 
 // heldScopes returns RTC scopes currently guarding dispatch.
-func (e *StateExecutor) heldScopes() []*ast.StateNode {
-	var scopes []*ast.StateNode
+func (e *StateExecutor) heldScopes() []program.StateID {
+	var scopes []program.StateID
 	for _, item := range e.held {
-		scopes = append(scopes, e.stateDecls(item.scopes)...)
+		scopes = append(scopes, item.scopes...)
 	}
 	return scopes
 }
@@ -388,7 +392,7 @@ func (e *StateExecutor) dispatchFree(d dueDispatch) (dueDispatch, bool) {
 
 // noAmongFree reports whether a dispatch naming no candidate events may run:
 // its own event and every risen change must be free of the held scopes.
-func (e *StateExecutor) noAmongFree(d dueDispatch, scopes []*ast.StateNode) (dueDispatch, bool) {
+func (e *StateExecutor) noAmongFree(d dueDispatch, scopes []program.StateID) (dueDispatch, bool) {
 	if d.event != nil {
 		held, err := e.eventHeld(scopes, *d.event)
 		if err != nil {
@@ -422,7 +426,7 @@ func (e *StateExecutor) noAmongFree(d dueDispatch, scopes []*ast.StateNode) (due
 
 // eventHeld reports whether event's transitions fall inside a held scope;
 // a selection that fails to preview is held rather than risked.
-func (e *StateExecutor) eventHeld(scopes []*ast.StateNode, event Event) (bool, error) {
+func (e *StateExecutor) eventHeld(scopes []program.StateID, event Event) (bool, error) {
 	if trans, ok := event.Payload.(*lower.Transition); ok {
 		return e.scopeContains(scopes, e.transitionOwner(trans)), nil
 	}
@@ -436,7 +440,7 @@ func (e *StateExecutor) eventHeld(scopes []*ast.StateNode, event Event) (bool, e
 	}
 	for _, candidate := range candidates {
 		for _, index := range candidate.enabled {
-			if e.scopeContains(scopes, e.transitionsFrom(e.stateDecl(candidate.source))[index].Owner) {
+			if e.scopeContains(scopes, e.transitionsFrom(program.StateVertex(candidate.source))[index].OwnerID) {
 				return true, nil
 			}
 		}
@@ -444,16 +448,16 @@ func (e *StateExecutor) eventHeld(scopes []*ast.StateNode, event Event) (bool, e
 	return false, nil
 }
 
-func (e *StateExecutor) transitionOwner(trans *lower.Transition) *ast.StateNode {
-	return trans.Owner
+func (e *StateExecutor) transitionOwner(trans *lower.Transition) program.StateID {
+	return trans.OwnerID
 }
 
-func (e *StateExecutor) scopeContains(scopes []*ast.StateNode, owner *ast.StateNode) bool {
+func (e *StateExecutor) scopeContains(scopes []program.StateID, owner program.StateID) bool {
 	for _, scope := range scopes {
-		if scope == nil {
+		if scope == 0 {
 			return true
 		}
-		for current := owner; current != nil; current = e.parentOf(current) {
+		for current := owner; current != 0; current = e.parentOf(current) {
 			if current == scope {
 				return true
 			}

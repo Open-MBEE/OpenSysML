@@ -139,13 +139,13 @@ func (g *StateGraph) RegionSite(id program.RegionID) (Site, bool) {
 }
 
 // At is where the succession was declared.
-func (e ActionEdge) At() Extent { return extentOf(e.Decl) }
+func (e ActionEdge) At() Extent { return extentOf(e.decl) }
 
 // GateAt is where the succession guarding the flow's transfer was declared.
-func (e ActionEdge) GateAt() Extent { return extentOf(e.Gate) }
+func (e ActionEdge) GateAt() Extent { return extentOf(e.gate) }
 
 // GateAt is where the succession guarding the flow was declared.
-func (f ObjectFlow) GateAt() Extent { return extentOf(f.Gate) }
+func (f ObjectFlow) GateAt() Extent { return extentOf(f.gate) }
 
 // At is where the binding was declared.
 func (b PinBinding) At() Extent {
@@ -156,7 +156,7 @@ func (b PinBinding) At() Extent {
 }
 
 // OtherAt is where the binding's other end was written.
-func (b PinBinding) OtherAt() Extent { return extentOf(b.Other) }
+func (b PinBinding) OtherAt() Extent { return extentOf(b.other) }
 
 // PathNames are the names of the nodes the binding's own end steps through.
 func (b PinBinding) PathNames() []string { return siteNames(b.Path) }
@@ -174,7 +174,7 @@ func (f Feature) At() Extent { return extentOf(f.Node) }
 func (b StateBehavior) At() Extent { return extentOf(b.Node) }
 
 // NodeNames are the names of the action nodes the behavior's blocks declare.
-func (b StateBehavior) NodeNames() []string { return siteNames(b.Nodes) }
+func (b StateBehavior) NodeNames() []string { return siteNames(b.nodes) }
 
 // At is where the transition was declared.
 func (t *Transition) At() Extent { return extentOf(t.Decl) }
@@ -193,28 +193,28 @@ func (a Accept) SignalName() string { return a.SignalType.Text() }
 func StatementAt(s Statement) Extent {
 	switch s := s.(type) {
 	case Send:
-		return extentOf(s.Message)
+		return extentOf(s.message)
 	case Assign:
 		return extentOf(s.Node)
 	case Declare:
-		return extentOf(s.Node)
+		return extentOf(s.node)
 	case DeclareUsage:
-		if s.Node == nil {
+		if s.node == nil {
 			return Extent{}
 		}
-		return extentOf(s.Node)
+		return extentOf(s.node)
 	case Block:
 		return extentOf(s.Node)
 	case Loop:
 		return extentOf(s.Node)
 	case If:
-		return extentOf(s.Node)
+		return extentOf(s.node)
 	case Return:
-		return extentOf(s.Node)
+		return extentOf(s.node)
 	case Effect:
 		return extentOf(s.Node)
 	case Unsupported:
-		return extentOf(s.Node)
+		return extentOf(s.node)
 	}
 	return Extent{}
 }
@@ -303,7 +303,7 @@ func triggerOf(node ast.Node) (Trigger, bool) {
 func (a Accept) TriggerWritten() (Trigger, bool) { return triggerOf(a.Trigger) }
 
 // TriggerWritten describes the transition's trigger, false for a completion transition.
-func (t *Transition) TriggerWritten() (Trigger, bool) { return triggerOf(t.Trigger) }
+func (t *Transition) TriggerWritten() (Trigger, bool) { return triggerOf(t.trigger) }
 
 // performedNames are the names a node performs or is typed by, as the runtime reads
 // them: an invocation's callee, a `perform` target, a usage's typing or reference.

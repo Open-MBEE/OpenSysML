@@ -67,10 +67,10 @@ func TestSequencedPerformIsANode(t *testing.T) {
 		t.Fatalf("the performed action is no node of the graph: %v", graph.decls())
 	}
 	x := nodeNamed(t, graph, "x")
-	if got := graph.at(x).edges; len(got) != 1 || got[0].Target != perform {
+	if got := graph.at(x).edges; len(got) != 1 || got[0].target != perform {
 		t.Fatalf("x has successors %v, want the performed action", got)
 	}
-	if len(graph.at(perform).edges) != 1 || graph.at(perform).edges[0].Target != graph.declsOf(graph.finals)[0] {
+	if len(graph.at(perform).edges) != 1 || graph.at(perform).edges[0].target != graph.declsOf(graph.finals)[0] {
 		t.Fatalf("performed action has successors %v, want the final node", graph.at(perform).edges)
 	}
 }
