@@ -597,22 +597,27 @@ class ConnectClient:
         response = connection.getresponse()
         chunks = []
         size = 0
-        # read1 returns after one receive, so the deadline is checked between them.
-        while response.length != 0:
-            if sock is not None and not response.isclosed():
-                sock.settimeout(deadline.remaining())
-            chunk = response.read1(1 << 16)
-            if not chunk:
-                break
-            size += len(chunk)
-            if size > MAX_RESPONSE_BYTES:
-                raise _TooLarge()
-            chunks.append(chunk)
-        if response.length:
-            raise http.client.IncompleteRead(b"".join(chunks), response.length)
-        # Marks a whole answer read, which read1 alone does not on Python 3.10, so
-        # the connection can carry the next call.
-        response.read()
+        try:
+            # read1 returns after one receive, so the deadline is checked
+            # between them; every body, a chunked one beside a 204 included,
+            # is counted against the bound.
+            while True:
+                if sock is not None and not response.isclosed():
+                    sock.settimeout(deadline.remaining())
+                chunk = response.read1(1 << 16)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > MAX_RESPONSE_BYTES:
+                    raise _TooLarge()
+                chunks.append(chunk)
+            if response.length:
+                raise http.client.IncompleteRead(b"".join(chunks), response.length)
+        finally:
+            # Releases the socket of an answer that closes the connection, and
+            # marks a whole answer read, which read1 alone does not on Python
+            # 3.10, so the connection can carry the next call.
+            response.close()
         answer = b"".join(chunks)
         headers = {name.lower(): value for name, value in response.getheaders()}
         return response.status, headers, answer

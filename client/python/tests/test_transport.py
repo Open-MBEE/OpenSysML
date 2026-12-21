@@ -195,7 +195,11 @@ class _Fake(http.server.BaseHTTPRequestHandler):
         self.send_response(status)
         for name, value in headers.items():
             self.send_header(name, value)
-        self.send_header("Content-Length", str(len(answer) if length is None else length))
+        if length == "chunked":
+            self.send_header("Transfer-Encoding", "chunked")
+            answer = b"%x\r\n%s\r\n0\r\n\r\n" % (len(answer), answer)
+        else:
+            self.send_header("Content-Length", str(len(answer) if length is None else length))
         if close:
             self.send_header("Connection", "close")
             self.close_connection = True
@@ -221,7 +225,7 @@ def fake():
     def answer(status=200, body=b"", content_type="application/proto", delay=0.0, close=False,
                length=None, drip=0.0, **headers):
         """Queue an answer; status None drops the connection unanswered, length
-        sends that Content-Length instead, and drip sends the body a byte at a time."""
+        sends that Content-Length instead ("chunked" sends the body chunked), and drip sends the body a byte at a time."""
         headers = {"Content-Type": content_type, **{k.replace("_", "-"): v for k, v in headers.items()}}
         server.answers.append((status, headers, body, delay, close, length, drip))
 
@@ -348,6 +352,15 @@ class TestConnectProtocol:
     def test_an_answer_over_the_bound_is_refused(self, fake, monkeypatch):
         monkeypatch.setattr("opensysml.transport.MAX_RESPONSE_BYTES", 64)
         fake.answer(body=b"x" * 65)
+        with ConnectClient(fake.address) as client:
+            with pytest.raises(ConnectCallError) as caught:
+                client.GetServerInfo(sysml_pb2.ServerInfoRequest())
+        assert caught.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
+
+    @pytest.mark.parametrize("close", [False, True])
+    def test_a_chunked_body_beside_a_204_is_bounded_too(self, fake, monkeypatch, close):
+        monkeypatch.setattr("opensysml.transport.MAX_RESPONSE_BYTES", 64)
+        fake.answer(status=204, body=b"x" * 65, length="chunked", close=close)
         with ConnectClient(fake.address) as client:
             with pytest.raises(ConnectCallError) as caught:
                 client.GetServerInfo(sysml_pb2.ServerInfoRequest())
