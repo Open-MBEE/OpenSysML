@@ -418,9 +418,10 @@ class ConnectClient:
             self._headers["Authorization"] = f"Bearer {token}"
         self._tls = None
         if address.secure:
-            self._tls = ssl.create_default_context()
-            if root_certificates is not None:
-                self._tls.load_verify_locations(cadata=root_certificates.decode("ascii"))
+            # Given roots are trusted in place of the system's, as gRPC trusts them.
+            self._tls = ssl.create_default_context(
+                cadata=None if root_certificates is None else root_certificates.decode("ascii")
+            )
             self._tls.set_alpn_protocols(["http/1.1"])
         self._idle = []
         self._lock = threading.Lock()
