@@ -2039,7 +2039,7 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 			w.In = inner
 			return w, nil
 		case NumSplit:
-			if fqn == "RealFunctions::floor" {
+			if fqn == "RealFunctions::floor" || fqn == "RealFunctions::round" {
 				i, err := split(w.Int)
 				if err != nil {
 					return nil, err
@@ -2054,6 +2054,9 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 		case Refusal:
 			if fqn == "RealFunctions::floor" && w.Floor != nil {
 				return w.Floor, nil
+			}
+			if fqn == "RealFunctions::round" && w.Floor != nil && w.Fraction != nil {
+				return fc.roundFromFloor(w.Floor, w.Fraction), nil
 			}
 		case Cond:
 			thenExpr, err := split(w.Then)
@@ -2127,8 +2130,13 @@ func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args
 	rationalFn := strings.HasPrefix(fqn, "RationalFunctions::")
 	exactOp := (rationalFn || strings.HasPrefix(fqn, "NumericalFunctions::")) && (op == LibAbsReal || op == LibMinReal || op == LibMaxReal)
 	if exactOp || op == LibFloor || op == LibRound || op == LibRealToString {
-		if folded, ok := foldExactLibCall(op, args); ok {
+		if folded, ok := fc.foldExactLibCall(op, args); ok {
 			return folded, nil
+		}
+	}
+	if op == LibFloor || op == LibRound || op == LibRealToString {
+		if fc.exactness(args[0].Value) == exactRational {
+			return nil, fc.unsupported(fmt.Sprintf("%s of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", fqn))
 		}
 	}
 	if exactOp {

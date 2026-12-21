@@ -1590,6 +1590,38 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in x : Integer;
 			return : Integer = RealFunctions::floor(0.000000000000000055511151231257827021181583404541015625 - NumericalFunctions::max(x, 0.3));
 		}
+		calc def RoundMaxAddHalfMinusTiny {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::max(x, 0.3) + 0.499999999999999944488848768742172978818416595458984375);
+		}
+		calc def RoundHalfMinusTinyAddMax {
+			in x : Integer;
+			return : Integer = RealFunctions::round(0.499999999999999944488848768742172978818416595458984375 + NumericalFunctions::max(x, 0.3));
+		}
+		calc def RoundMinSubHalfMinusTiny {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::min(x, 0.3) - 0.499999999999999944488848768742172978818416595458984375);
+		}
+		calc def RoundMaxAddHalf {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::max(x, 0.3) + 0.5);
+		}
+		calc def RoundMinSubHalf {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::min(x, 0.3) - 0.5);
+		}
+		calc def RoundMaxAddNearHalf {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::max(x, 0.3) + 0.49999999999999999);
+		}
+		calc def RoundNearHalfAddMax {
+			in x : Integer;
+			return : Integer = RealFunctions::round(0.49999999999999999 + NumericalFunctions::max(x, 0.3));
+		}
+		calc def RoundMaxSubOverHalf {
+			in x : Integer;
+			return : Integer = RealFunctions::round(NumericalFunctions::max(x, 0.3) - 0.50000000000000001);
+		}
 	}`)
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1709,6 +1741,21 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"FloorMaxSubTiny", []string{"0"}}, false},
 				{compiledCase{"FloorTinySubMax", []string{"2"}}, false},
 				{compiledCase{"FloorTinySubMax", []string{"0"}}, false},
+				{compiledCase{"RoundMaxAddHalfMinusTiny", []string{"2"}}, false},
+				{compiledCase{"RoundMaxAddHalfMinusTiny", []string{"0"}}, false},
+				{compiledCase{"RoundHalfMinusTinyAddMax", []string{"2"}}, false},
+				{compiledCase{"RoundHalfMinusTinyAddMax", []string{"0"}}, false},
+				{compiledCase{"RoundMinSubHalfMinusTiny", []string{"-2"}}, false},
+				{compiledCase{"RoundMinSubHalfMinusTiny", []string{"-1"}}, false},
+				{compiledCase{"RoundMinSubHalfMinusTiny", []string{"2"}}, false},
+				{compiledCase{"RoundMaxAddHalf", []string{"2"}}, false},
+				{compiledCase{"RoundMaxAddHalf", []string{"0"}}, false},
+				{compiledCase{"RoundMinSubHalf", []string{"-1"}}, false},
+				{compiledCase{"RoundMinSubHalf", []string{"0"}}, false},
+				{compiledCase{"RoundMaxAddNearHalf", []string{"2"}}, false},
+				{compiledCase{"RoundMaxAddNearHalf", []string{"0"}}, false},
+				{compiledCase{"RoundNearHalfAddMax", []string{"2"}}, false},
+				{compiledCase{"RoundMaxSubOverHalf", []string{"2"}}, false},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)
@@ -1746,6 +1793,15 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{"FloorRevSubMax", []string{"2"}},
 				{"FloorMaxSubTiny", []string{"2"}},
 				{"FloorTinySubMax", []string{"2"}},
+				{"RoundMaxAddHalfMinusTiny", []string{"2"}},
+				{"RoundHalfMinusTinyAddMax", []string{"2"}},
+				{"RoundMinSubHalfMinusTiny", []string{"-2"}},
+				{"RoundMinSubHalfMinusTiny", []string{"-1"}},
+				{"RoundMaxAddHalf", []string{"2"}},
+				{"RoundMinSubHalf", []string{"-1"}},
+				{"RoundMaxAddNearHalf", []string{"2"}},
+				{"RoundNearHalfAddMax", []string{"2"}},
+				{"RoundMaxSubOverHalf", []string{"2"}},
 			} {
 				exe, _ := fixtureCalc(t, s, sc.calc, target)
 				steps, ok := stepsTaken(t, s, sc, 1<<20)
@@ -1802,9 +1858,23 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 					in x : Integer;
 					return : Boolean = NumericalFunctions::max(x + 1.0, 9007199254740992.5) == 9007199254740992.5;
 				}
+				calc def RoundMaxMul {
+					in x : Integer;
+					return : Integer = RealFunctions::round(NumericalFunctions::max(x, 0.3) * 0.499999999999999944488848768742172978818416595458984375);
+				}
+				calc def TextMaxSubTiny {
+					in x : Integer;
+					return : String = RealFunctions::ToString(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625);
+				}
+				calc def FloorNegMaxSubTiny {
+					in x : Integer;
+					return : Integer = RealFunctions::floor(-NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625);
+				}
 			}`)
-			if _, err := compileCalc(rs, "RefusedSum::MaxSum", target); !errors.Is(err, codegen.ErrUnsupported) {
-				t.Errorf("MaxSum: err=%v, want compile-time ErrUnsupported refusal", err)
+			for _, name := range []string{"MaxSum", "RoundMaxMul", "TextMaxSubTiny", "FloorNegMaxSubTiny"} {
+				if _, err := compileCalc(rs, "RefusedSum::"+name, target); !errors.Is(err, codegen.ErrUnsupported) {
+					t.Errorf("%s: err=%v, want compile-time ErrUnsupported refusal", name, err)
+				}
 			}
 		})
 	}

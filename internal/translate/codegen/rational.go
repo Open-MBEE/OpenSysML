@@ -741,6 +741,27 @@ func floorOffset(b Binary) (Expr, *big.Rat) {
 	return nil, nil
 }
 
+var halfRat = big.NewRat(1, 2)
+
+// roundFromFloor is round(m + f) from floor m and fractional part f in [0, 1),
+// rounding halves away from zero as RealFunctions::round does.
+func (fc *funcCompiler) roundFromFloor(floor Expr, fraction *big.Rat) Expr {
+	switch fraction.Cmp(halfRat) {
+	case -1:
+		return floor
+	case 1:
+		return Binary{Op: ast.OpAdd, L: floor, R: IntLit{Value: 1}, T: TypeInt}
+	default:
+		v, lets := fc.hoist(floor, nil)
+		return bound(Cond{
+			C:    Binary{Op: ast.OpLt, L: v, R: IntLit{}, T: TypeBool},
+			Then: v,
+			Else: Binary{Op: ast.OpAdd, L: v, R: IntLit{Value: 1}, T: TypeInt},
+			T:    TypeInt,
+		}, lets)
+	}
+}
+
 // refuse is a run-time failure of type t once operands are evaluated:
 // compiled code cannot compute why.
 func (fc *funcCompiler) refuse(why string, t Type, operands ...Expr) Refusal {
@@ -905,15 +926,18 @@ func (fc *funcCompiler) rationalNeg(x Expr) Expr {
 }
 
 // foldExactLibCall evaluates constant operands before conversion to binary64.
-func foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
+func (fc *funcCompiler) foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
 	switch op {
 	case LibFloor, LibRound, LibRealToString:
 		c, ok := constRat(args[0].Value)
 		if !ok {
-			if op == LibFloor {
+			if op == LibFloor || op == LibRound {
 				if m, v := leading(args[0].Value); v != nil {
 					if b, ok := v.(Binary); ok && b.T == TypeReal && (b.Op == ast.OpAdd || b.Op == ast.OpSub) {
-						if floor, _ := floorOffset(b); floor != nil {
+						if floor, fraction := floorOffset(b); floor != nil {
+							if op == LibRound {
+								floor = fc.roundFromFloor(floor, fraction)
+							}
 							return restep(m, floor), true
 						}
 					}
