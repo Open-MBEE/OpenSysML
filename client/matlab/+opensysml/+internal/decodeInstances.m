@@ -1,10 +1,13 @@
-function [values, instances] = decodeInstances(conn, raw, modelHash)
+function [values, instances] = decodeInstances(model, raw)
 %DECODEINSTANCES Decode an instance graph returned by the service.
 
+    [values, instances] = decodeGraph(model.connection, raw, model.hash);
+end
+
+function [values, instances] = decodeGraph(conn, raw, modelHash)
     values = {};
     instances = containers.Map('KeyType', 'char', 'ValueType', 'any');
-    if nargin < 2 || isempty(raw), return; end
-    if nargin < 3, modelHash = ''; end
+    if isempty(raw), return; end
     if isstruct(raw), raw = num2cell(raw(:)'); end
     if ~iscell(raw), raw = {raw}; end
     conn.require('feature_values');
@@ -50,9 +53,7 @@ function [values, instances] = decodeInstances(conn, raw, modelHash)
         if isfield(item, 'typeSymbolId'), typeId = item.typeSymbolId; end
         value = struct('id', id, 'type_symbol_id', typeId, 'feature_values', features, ...
             'order_dependent', orderDependent);
-        if ~isempty(modelHash)
-            value.held_population = struct('modelHash', modelHash, 'endpoint', conn.base);
-        end
+        value.held_population = struct('modelHash', modelHash, 'endpoint', conn.base);
         if isfield(item, 'reachedBy')
             value.reached_by = opensysml.internal.decodePathStep(item.reachedBy);
             value.reached_by.path = '';

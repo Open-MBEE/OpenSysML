@@ -49,4 +49,15 @@ function test_held_instances_live()
     assert_error(@() other.getInstance(wheels{2}), 'opensysml:argument', 'foreign nested object');
     ownPaths = model.instancePaths(wheels{2});
     assert_equal(ownPaths.paths{1}.path, 'wheels[2]', 'nested object keeps model provenance');
+
+    tanks = opensysml.parseSource(conn, ['package Tanks { private import ScalarValues::Real; ' ...
+        'part def Tank { attribute volume : Real default := 5.0; ' ...
+        'constraint positive { volume > 0.0 } } ' ...
+        'part drained : Tank { attribute :>> volume = -1.0; } }'], 'name', [name '-tanks.sysml']);
+    drained = tanks.instantiate('Tanks::drained');
+    verdict = tanks.verifyConstraint('Tanks::Tank::positive');
+    assert_equal(verdict.instanceId, drained.id, 'verification uses the held tank');
+    verified = verdict.instances(sprintf('%d', verdict.instanceId));
+    fetched = tanks.getInstance(verified);
+    assert_equal(fetched.id, drained.id, 'fetch a verified held instance');
 end

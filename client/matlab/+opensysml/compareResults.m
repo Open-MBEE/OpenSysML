@@ -37,14 +37,14 @@ function result = compareResults(model, results, varargin)
         'standing', standing, 'engine', standing.engine, 'strength', standing.strength, ...
         'bounds', {standing.bounds}, 'diagnostics', {diagnostics});
     for c = cells(fieldOr(raw, 'configurations', {}))
-        result.configurations{end + 1} = configuration(model.connection, c{1}, diagnostics);
+        result.configurations{end + 1} = configuration(model, c{1}, diagnostics);
     end
 end
 
-function conf = configuration(conn, raw, diagnostics)
+function conf = configuration(model, raw, diagnostics)
     instances = containers.Map('KeyType', 'char', 'ValueType', 'any');
     if isfield(raw, 'instances')
-        [~, instances] = opensysml.internal.decodeInstances(conn, raw.instances);
+        [~, instances] = opensysml.internal.decodeInstances(model, raw.instances);
     end
     seed = [];
     if isfield(raw, 'seed'), seed = opensysml.parseUint64(raw.seed); end
