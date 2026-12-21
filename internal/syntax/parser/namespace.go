@@ -292,6 +292,24 @@ func (p *Parser) parseVisibility() ast.Visibility {
 	}
 }
 
+// isVisibilityKeyword reports whether kw is a visibility indicator.
+func isVisibilityKeyword(kw string) bool {
+	return kw == "public" || kw == "private" || kw == "protected"
+}
+
+// visibilityOf is the visibility the indicator keyword kw states.
+func visibilityOf(kw string) ast.Visibility {
+	switch kw {
+	case "public":
+		return ast.VisibilityPublic
+	case "private":
+		return ast.VisibilityPrivate
+	case "protected":
+		return ast.VisibilityProtected
+	}
+	return ast.VisibilityDefault
+}
+
 // parseMember parses one namespace member: an optional visibility prefix
 // followed by a declaration. Import/Alias carry their own visibility and are
 // returned directly; other declarations are wrapped in a Membership.

@@ -632,6 +632,9 @@ func dumpBehavior(b *strings.Builder, n Node, depth int) bool {
 		if v.Name != "" {
 			fmt.Fprintf(b, ` name=%q`, v.Name)
 		}
+		if v.ShortName != "" {
+			fmt.Fprintf(b, ` shortName=%q`, v.ShortName)
+		}
 		if v.Via != nil {
 			fmt.Fprintf(b, ` via=%q`, qnString(v.Via))
 		}

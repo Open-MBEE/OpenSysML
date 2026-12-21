@@ -819,11 +819,14 @@ type SubstateMember struct {
 // or the `transition <source> to <target> …` spelling OpenSysML also accepts.
 type TransitionMember struct {
 	NodeBase
-	Name     string         // the transition's own name, empty when anonymous
-	NameSpan source.Span    // span of Name, empty for an anonymous transition
-	Source   *QualifiedName // source state
-	Target   *QualifiedName // target state
-	Trigger  Node           // optional trigger event (TimeEvent/ChangeEvent/etc)
+	Name     string      // the transition's own name, empty when anonymous
+	NameSpan source.Span // span of Name, empty for an anonymous transition
+	// ShortName is the `<short>` name of the transition's identification, empty when none.
+	ShortName     string
+	ShortNameSpan source.Span
+	Source        *QualifiedName // source state
+	Target        *QualifiedName // target state
+	Trigger       Node           // optional trigger event (TimeEvent/ChangeEvent/etc)
 	// TriggerSpan spans the accepter the trigger keyword introduces
 	// (`accept A`), which is the element the accepter rules are about.
 	TriggerSpan source.Span
