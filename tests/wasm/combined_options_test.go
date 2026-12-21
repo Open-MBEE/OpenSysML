@@ -85,6 +85,8 @@ func TestCombinedWasmOptions(t *testing.T) {
 	add("action_clock_step", "ExecuteAction", `"actionSymbolId":"Options::delayed","clockStep":4`)
 	add("state_default_clock", "ExecuteState", `"stateMachineSymbolId":"Options::Timer","advance":3`)
 	add("state_clock_step", "ExecuteState", `"stateMachineSymbolId":"Options::Timer","advance":3,"clockStep":4`)
+	add("action_quoted_clock_step", "ExecuteAction", `"actionSymbolId":"Options::delayed","clockStep":"4"`)
+	add("state_quoted_clock_step", "ExecuteState", `"stateMachineSymbolId":"Options::Timer","advance":3,"clockStep":"4"`)
 	add("diagnostics_default", "GetDiagnostics", "")
 	add("diagnostics_enable_lint", "GetDiagnostics", `"enableLint":["rounded-real-literal","empty-enum"]`)
 	add("diagnostics_disable_lint", "GetDiagnostics", `"disableLint":["undeclared-signal"]`)

@@ -124,24 +124,28 @@ func (v F64) MarshalJSON() ([]byte, error) {
 	}
 }
 
-// UnmarshalJSON reads the number, or one of the protojson non-finite spellings.
+// UnmarshalJSON reads a bare or quoted number, including the protojson non-finite strings.
 func (v *F64) UnmarshalJSON(data []byte) error {
 	var s string
 	if err := json.Unmarshal(data, &s); err == nil {
 		switch s {
 		case "NaN":
 			*v = F64(math.NaN())
+			return nil
 		case "Infinity":
 			*v = F64(math.Inf(1))
+			return nil
 		case "-Infinity":
 			*v = F64(math.Inf(-1))
-		default:
-			return fmt.Errorf("invalid double %q", s)
+			return nil
 		}
-		return nil
 	}
-	var f float64
-	if err := json.Unmarshal(data, &f); err != nil {
+	var number json.Number
+	if err := json.Unmarshal(data, &number); err != nil {
+		return fmt.Errorf("invalid double %s", data)
+	}
+	f, err := number.Float64()
+	if err != nil {
 		return fmt.Errorf("invalid double %s", data)
 	}
 	*v = F64(f)
