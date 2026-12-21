@@ -1582,6 +1582,14 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 			in x : Integer;
 			return : Integer = RealFunctions::floor(0.1 - NumericalFunctions::max(x, 0.3));
 		}
+		calc def FloorMaxSubTiny {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625);
+		}
+		calc def FloorTinySubMax {
+			in x : Integer;
+			return : Integer = RealFunctions::floor(0.000000000000000055511151231257827021181583404541015625 - NumericalFunctions::max(x, 0.3));
+		}
 	}`)
 	for _, target := range codegen.Targets() {
 		t.Run(string(target), func(t *testing.T) {
@@ -1697,6 +1705,10 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{compiledCase{"FloorRevAddMax", []string{"0"}}, false},
 				{compiledCase{"FloorRevSubMax", []string{"2"}}, false},
 				{compiledCase{"FloorRevSubMax", []string{"0"}}, false},
+				{compiledCase{"FloorMaxSubTiny", []string{"2"}}, false},
+				{compiledCase{"FloorMaxSubTiny", []string{"0"}}, false},
+				{compiledCase{"FloorTinySubMax", []string{"2"}}, false},
+				{compiledCase{"FloorTinySubMax", []string{"0"}}, false},
 			} {
 				exe, _ := fixtureCalc(t, s, tc.c.calc, target)
 				want, wantErr := interpreted(t, s, tc.c)
@@ -1732,6 +1744,8 @@ func TestCompiledNumericalExactFunctionOperands(t *testing.T) {
 				{"CondMinDecFirst", []string{"false"}},
 				{"FloorRevAddMax", []string{"2"}},
 				{"FloorRevSubMax", []string{"2"}},
+				{"FloorMaxSubTiny", []string{"2"}},
+				{"FloorTinySubMax", []string{"2"}},
 			} {
 				exe, _ := fixtureCalc(t, s, sc.calc, target)
 				steps, ok := stepsTaken(t, s, sc, 1<<20)

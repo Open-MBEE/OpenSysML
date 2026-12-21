@@ -719,23 +719,23 @@ func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left boo
 // floorOffset uses floor(n + c) = n + floor(c) and floor(c ± n) = floor(c) ± n.
 // Negate the offset before flooring a right-hand difference, including at zero.
 func floorOffset(b Binary) (Expr, *big.Rat) {
-	if n, ok := widenedInt(b.L); ok {
-		if c, constant := constRat(b.R); constant {
+	ml, l := leading(b.L)
+	mr, r := leading(b.R)
+	if n, ok := widenedInt(l); ok {
+		if c, constant := constRat(r); constant {
 			if b.Op == ast.OpSub {
 				c = new(big.Rat).Neg(c)
 			}
-			m, _ := leading(b.R)
 			offset := intLit(semantics.RatFloor(semantics.RatValue(c)))
 			fraction := new(big.Rat).Sub(c, new(big.Rat).SetInt(offset.big()))
-			return Binary{Op: ast.OpAdd, L: n, R: restep(m, offset), T: TypeInt, Fraction: fraction}, fraction
+			return Binary{Op: ast.OpAdd, L: restep(ml, n), R: restep(mr, offset), T: TypeInt, Fraction: fraction}, fraction
 		}
 	}
-	if c, constant := constRat(b.L); constant {
-		if n, ok := widenedInt(b.R); ok {
-			m, _ := leading(b.L)
+	if c, constant := constRat(l); constant {
+		if n, ok := widenedInt(r); ok {
 			offset := intLit(semantics.RatFloor(semantics.RatValue(c)))
 			fraction := new(big.Rat).Sub(c, new(big.Rat).SetInt(offset.big()))
-			return Binary{Op: b.Op, L: restep(m, offset), R: n, T: TypeInt, Fraction: fraction}, fraction
+			return Binary{Op: b.Op, L: restep(ml, offset), R: restep(mr, n), T: TypeInt, Fraction: fraction}, fraction
 		}
 	}
 	return nil, nil
@@ -910,6 +910,15 @@ func foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
 	case LibFloor, LibRound, LibRealToString:
 		c, ok := constRat(args[0].Value)
 		if !ok {
+			if op == LibFloor {
+				if m, v := leading(args[0].Value); v != nil {
+					if b, ok := v.(Binary); ok && b.T == TypeReal && (b.Op == ast.OpAdd || b.Op == ast.OpSub) {
+						if floor, _ := floorOffset(b); floor != nil {
+							return restep(m, floor), true
+						}
+					}
+				}
+			}
 			return nil, false
 		}
 		m, _ := leading(args[0].Value)
