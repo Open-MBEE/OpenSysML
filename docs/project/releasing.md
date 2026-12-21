@@ -389,10 +389,11 @@ without the race detector and over the construct-cover subset — see
 [CONTRIBUTING.md § GitHub Actions](../../CONTRIBUTING.md#github-actions)) or a
 green `build-test` CircleCI workflow of a `main` pipeline on the same commit
 (read with `CIRCLECI_API_TOKEN`, the project variable `cancel-superseded` uses;
-without it only the GitHub evidence counts). A release therefore ships nothing the
-race detector has not seen over the whole corpus: `main`'s own `build-test` is that
-run when nothing else was, and CircleCI's `go-race-test` and `go-coverage` never take
-the subset.
+without it only the GitHub evidence counts). GitHub's full tier runs the Go matrix
+with `-race` over the whole corpus, but runs the structure differential and other
+static gates without `-race`. When CircleCI runs `go-race-test` rather than reusing
+that evidence, it includes the structure differential under `-race`. Neither
+CircleCI's `go-race-test` nor `go-coverage` uses the construct-cover subset.
 On a verified tag the suite jobs, the coverage jobs and the client tests halt
 green with the evidence as their one line of output — after `go-static` has run
 the checks only a tag decides, the combined compliance page and the protobuf
