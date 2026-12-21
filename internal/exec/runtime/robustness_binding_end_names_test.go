@@ -28,6 +28,7 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("feature_of_featuring_object_needs_a_performer", testBindingEndFeaturedBy)
 	t.Run("featured_write_follows_a_renamed_redefinition", testBindingEndRenamedFeaturedWrite)
 	t.Run("inherited_feature_needs_the_featuring_type", testBindingEndInheritedFeaturing)
+	t.Run("subsetting_keeps_explicit_featuring_types", testBindingEndSubsetFeaturing)
 	t.Run("multiple_featuring_types_require_one_performer_of_all", testBindingEndMultipleFeaturing)
 	t.Run("featured_port_needs_a_performer", testBindingEndFeaturedPort)
 	t.Run("featured_pin_initial_values_do_not_write_back", testBindingEndFeaturedPinInitialValue)
@@ -329,6 +330,64 @@ func testBindingEndInheritedFeaturing(t *testing.T) {
 			}
 			if got := readInt(t, ctx, performer, "level"); got != tc.want {
 				t.Errorf("%s.level = %d, want %d", tc.name, got, tc.want)
+			}
+		})
+	}
+}
+
+func testBindingEndSubsetFeaturing(t *testing.T) {
+	for _, tc := range []struct {
+		relation, featuring, required string
+		narrow, both                 int64
+	}{
+		{"subsets", "Narrow", "Demo::Narrow", 5, 5},
+		{"::>", "Narrow", "Demo::Narrow", 5, 5},
+		{"subsets", "Narrow, Other", "Demo::Narrow and Demo::Other", 0, 5},
+	} {
+		t.Run(tc.relation+" "+tc.featuring, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Base { attribute level : Integer default 0; }
+				part def Narrow :> Base;
+				part def Other :> Base;
+				part def Both :> Narrow, Other;
+				part base : Base;
+				part narrow : Narrow;
+				part other : Other;
+				part both : Both;
+				part broad featured by Base;
+				part probe ` + tc.relation + ` broad featured by ` + tc.featuring + ` {
+					action run {
+						first start;
+						then action fill {
+							inout result : Integer = probe::level;
+							assign result := 5;
+						}
+						then done;
+					}
+				}
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::probe::run")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+				!strings.Contains(err.Error(), "needs an object of "+tc.required+":") {
+				t.Errorf("detached run: error = %v, want ErrNeedsObject for %s", err, tc.required)
+			}
+			for _, run := range []struct {
+				name string
+				want int64
+			}{{"base", 0}, {"narrow", tc.narrow}, {"other", 0}, {"both", tc.both}} {
+				performer, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::"+run.name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ctx.ExecuteActionPerformedBy(action, performer, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := readInt(t, ctx, performer, "level"); got != run.want {
+					t.Errorf("%s.level = %d, want %d", run.name, got, run.want)
+				}
 			}
 		})
 	}

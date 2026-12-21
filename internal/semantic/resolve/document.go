@@ -1078,24 +1078,25 @@ func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*sy
 	var out []memberReading
 	generals, featuring := r.generalAndFeaturingTargets(sym)
 	for i := range len(generals) + len(featuring) {
+		fromFeaturing := i >= len(generals)
 		var general *symbols.Symbol
-		if i < len(generals) {
-			general = generals[i]
-		} else {
+		if fromFeaturing {
 			general = featuring[i-len(generals)]
+		} else {
+			general = generals[i]
 		}
 		for _, found := range r.readFeaturesOf(general, name, seen) {
 			if model != nil && model.OwnDirectlyRedefined(sym, found.feature) {
 				continue
 			}
-			if i >= len(generals) {
+			if fromFeaturing {
 				found.featuringTypes = featuring
 			}
 			at := slices.IndexFunc(out, func(other memberReading) bool { return other.feature == found.feature })
 			if at < 0 {
 				out = append(out, found)
-			} else if len(found.featuringTypes) == 0 {
-				out[at].featuringTypes = nil
+			} else if fromFeaturing || len(found.featuringTypes) == 0 {
+				out[at].featuringTypes = found.featuringTypes
 			}
 		}
 	}
