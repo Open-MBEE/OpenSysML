@@ -13,7 +13,7 @@ function inst = decodeInstantiation(model, answer, method)
         graph{end+1} = answer.instance;
     end
     conn = model.connection;
-    [~, instances] = opensysml.internal.decodeInstances(model, graph);
+    [~, instances] = opensysml.internal.decodeInstances(model, graph, true);
     inst = instances(rootKey);
     inst.instances = instances;
     inst.diagnostics = {};

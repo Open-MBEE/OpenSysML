@@ -214,9 +214,11 @@ spelling or link to it — or to write outside the model's directory, through
 
 `model.getInstance(ref)` fetches an existing object and its reachable graph.
 `model.instancePaths(ref)` returns `paths` and `truncated`. Both accept a
-numeric instance ID, an instance from the graph, an `opensysml.objectRef`,
-or a path such as `'Garage::car.wheels[2]'`. Graphs report cutoff warnings
-and whether they are complete when the service supplies that information.
+numeric held instance ID, an instance from an `instantiate` or `getInstance`
+graph for the same model and service, an `opensysml.objectRef`, or a path such
+as `'Garage::car.wheels[2]'`. Verification and analysis results do not identify
+which instances are held; their instance records cannot be passed back directly.
+Graphs report cutoff warnings and completeness when the service supplies them.
 
 `model.query('oslc.where=...')` sends an OSLC query. For the standard
 SysML v2 API query, use `opensysml.buildQuery` with `scope`, `select`, and

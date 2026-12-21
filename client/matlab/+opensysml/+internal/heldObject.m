@@ -8,8 +8,12 @@ function object = heldObject(model, ref)
     elseif isstruct(ref) && isscalar(ref) && isfield(ref, 'instanceRef')
         ref = opensysml.objectRef('id', ref.instanceRef);
     elseif isstruct(ref) && isscalar(ref) && isfield(ref, 'type_symbol_id')
+        if ~isfield(ref, 'held_population') || isempty(ref.held_population)
+            opensysml.internal.raise('opensysml:argument', ...
+                'the decoded instance is not a confirmed held object; use an instance from instantiate or getInstance');
+        end
         population = struct('modelHash', model.hash, 'endpoint', model.connection.base);
-        if ~isfield(ref, 'held_population') || ~isequal(ref.held_population, population)
+        if ~isequal(ref.held_population, population)
             opensysml.internal.raise('opensysml:argument', ...
                 'the decoded instance is not held by this model on this service');
         end

@@ -53,11 +53,20 @@ function test_held_instances_live()
     tanks = opensysml.parseSource(conn, ['package Tanks { private import ScalarValues::Real; ' ...
         'part def Tank { attribute volume : Real default := 5.0; ' ...
         'constraint positive { volume > 0.0 } } ' ...
+        'part def FullTank :> Tank; part full : FullTank; ' ...
         'part drained : Tank { attribute :>> volume = -1.0; } }'], 'name', [name '-tanks.sysml']);
     drained = tanks.instantiate('Tanks::drained');
     verdict = tanks.verifyConstraint('Tanks::Tank::positive');
     assert_equal(verdict.instanceId, drained.id, 'verification uses the held tank');
     verified = verdict.instances(sprintf('%d', verdict.instanceId));
-    fetched = tanks.getInstance(verified);
-    assert_equal(fetched.id, drained.id, 'fetch a verified held instance');
+    assert_equal(verified.id, drained.id, 'verification reports the held tank in its graph');
+    assert_error(@() tanks.getInstance(verified), 'opensysml:argument', 'verification has no wire provenance');
+    transientVerdict = tanks.verifyConstraint('Tanks::Tank::positive', 'subject', 'Tanks::full');
+    transient = transientVerdict.instances(sprintf('%d', transientVerdict.instanceId));
+    assert_equal(transient.id, drained.id, 'request-local and held IDs can collide');
+    assert(~strcmp(transient.type_symbol_id, drained.type_symbol_id), 'the colliding objects differ');
+    byId = tanks.getInstance(transient.id);
+    assert_equal(byId.type_symbol_id, drained.type_symbol_id, 'explicit IDs address the held population');
+    assert_error(@() tanks.getInstance(transient), 'opensysml:argument', 'request-local object fetch');
+    assert_error(@() tanks.instancePaths(transient), 'opensysml:argument', 'request-local object paths');
 end
