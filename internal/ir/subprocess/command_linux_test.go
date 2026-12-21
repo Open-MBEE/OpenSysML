@@ -3,11 +3,13 @@ package subprocess
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -29,7 +31,7 @@ func TestRunCleansUpDescendantsBeforeReapingLeader(t *testing.T) {
 	path := filepath.Join("/proc", strconv.Itoa(pid), "stat")
 	for deadline := time.Now().Add(time.Second); ; time.Sleep(10 * time.Millisecond) {
 		data, err := os.ReadFile(path)
-		if os.IsNotExist(err) {
+		if os.IsNotExist(err) || errors.Is(err, syscall.ESRCH) {
 			return
 		}
 		if err != nil {
