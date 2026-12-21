@@ -1,0 +1,1 @@
+- **Loading and replacing documents no longer scans every wildcard-importing namespace.** The symbol index tracks which namespaces each document contributes wildcard imports or filters to.
