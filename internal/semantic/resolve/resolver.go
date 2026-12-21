@@ -105,7 +105,7 @@ type elementFilterChecker interface {
 type resolution struct {
 	sym            *symbols.Symbol
 	ok             bool
-	featuringOwner *symbols.Symbol
+	featuringTypes []*symbols.Symbol
 	// unfiltered marks a main-memo answer read with no filter, which the reference's own
 	// site, reading under its filter, does not take and replaces.
 	unfiltered bool

@@ -1058,7 +1058,8 @@ func (r *Resolver) GeneralsClosure(sym *symbols.Symbol) []*symbols.Symbol {
 }
 
 type memberReading struct {
-	feature, featuringOwner *symbols.Symbol
+	feature        *symbols.Symbol
+	featuringTypes []*symbols.Symbol
 }
 
 func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*symbols.Symbol][]memberReading) []memberReading {
@@ -1088,13 +1089,13 @@ func (r *Resolver) readFeaturesOf(sym *symbols.Symbol, name string, seen map[*sy
 				continue
 			}
 			if i >= len(generals) {
-				found.featuringOwner = general
+				found.featuringTypes = featuring
 			}
 			at := slices.IndexFunc(out, func(other memberReading) bool { return other.feature == found.feature })
 			if at < 0 {
 				out = append(out, found)
-			} else if found.featuringOwner == nil {
-				out[at].featuringOwner = nil
+			} else if len(found.featuringTypes) == 0 {
+				out[at].featuringTypes = nil
 			}
 		}
 	}

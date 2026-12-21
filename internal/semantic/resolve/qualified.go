@@ -89,11 +89,11 @@ func (r *Resolver) leadingSegment(scope *symbols.Scope, qn *ast.QualifiedName, h
 func (r *Resolver) walkQualifiedTail(scope *symbols.Scope, qn *ast.QualifiedName, cur *symbols.Symbol, start int, hide *refFilter) resolution {
 	hide = hide.forTail()
 	last := len(qn.Parts) - 1
-	var featuringOwner *symbols.Symbol
+	var featuringTypes []*symbols.Symbol
 	for i := start; i <= last; i++ {
 		var all []*symbols.Symbol
 		var ok bool
-		all, ok = r.qualifiedSegment(scope, qn, cur, i, hide, &featuringOwner)
+		all, ok = r.qualifiedSegment(scope, qn, cur, i, hide, &featuringTypes)
 		if !ok {
 			return resolution{}
 		}
@@ -113,13 +113,13 @@ func (r *Resolver) walkQualifiedTail(scope *symbols.Scope, qn *ast.QualifiedName
 			return resolution{}
 		}
 	}
-	return resolution{sym: cur, ok: true, featuringOwner: featuringOwner}
+	return resolution{sym: cur, ok: true, featuringTypes: featuringTypes}
 }
 
 // qualifiedSegment returns the members of cur that qn's segment i names, in
 // lookup order, or reports the name unresolved when the segment reaches none.
-func (r *Resolver) qualifiedSegment(scope *symbols.Scope, qn *ast.QualifiedName, cur *symbols.Symbol, i int, hide *refFilter, featuringOwner **symbols.Symbol) ([]*symbols.Symbol, bool) {
-	all := r.membersNamedWithFeaturing(scope, cur, qn.Parts[i].Text, qn.Global, hide, featuringOwner)
+func (r *Resolver) qualifiedSegment(scope *symbols.Scope, qn *ast.QualifiedName, cur *symbols.Symbol, i int, hide *refFilter, featuringTypes *[]*symbols.Symbol) ([]*symbols.Symbol, bool) {
+	all := r.membersNamedWithFeaturing(scope, cur, qn.Parts[i].Text, qn.Global, hide, featuringTypes)
 	if len(all) == 0 {
 		r.unresolvedMember(scope, qn, cur, i)
 		return nil, false
@@ -134,9 +134,9 @@ func (r *Resolver) membersNamed(scope *symbols.Scope, cur *symbols.Symbol, name 
 	return r.membersNamedWithFeaturing(scope, cur, name, global, hide, nil)
 }
 
-func (r *Resolver) membersNamedWithFeaturing(scope *symbols.Scope, cur *symbols.Symbol, name string, global bool, hide *refFilter, featuringOwner **symbols.Symbol) []*symbols.Symbol {
-	if featuringOwner != nil {
-		*featuringOwner = nil
+func (r *Resolver) membersNamedWithFeaturing(scope *symbols.Scope, cur *symbols.Symbol, name string, global bool, hide *refFilter, featuringTypes *[]*symbols.Symbol) []*symbols.Symbol {
+	if featuringTypes != nil {
+		*featuringTypes = nil
 	}
 	from := r.ReferringNamespaceFQN(scope)
 	all := r.ownMembersNamed(scope, cur, name, hide)
@@ -171,7 +171,7 @@ func (r *Resolver) membersNamedWithFeaturing(scope *symbols.Scope, cur *symbols.
 	// A member another general still passes on, past a redefinition on one path, is named as a
 	// chain reads it, where no other route names one.
 	if len(all) == 0 && r.model != nil && cur.Kind != symbols.SymbolPackage {
-		if passed, ok := r.passedOnMembersNamed(cur, name, hide, featuringOwner); ok {
+		if passed, ok := r.passedOnMembersNamed(cur, name, hide, featuringTypes); ok {
 			return passed
 		}
 	}
@@ -272,7 +272,7 @@ func (r *Resolver) memberNamedThrough(scope *symbols.Scope, cur *symbols.Symbol,
 
 // passedOnMembersNamed answers the parameter an action node's notation states under
 // name, else the feature a general of cur still passes on under it.
-func (r *Resolver) passedOnMembersNamed(cur *symbols.Symbol, name string, hide *refFilter, featuringOwner **symbols.Symbol) ([]*symbols.Symbol, bool) {
+func (r *Resolver) passedOnMembersNamed(cur *symbols.Symbol, name string, hide *refFilter, featuringTypes *[]*symbols.Symbol) ([]*symbols.Symbol, bool) {
 	// A parameter an action node's notation states is the member, in place of the one it redefines.
 	if stated, ok := r.model.(interface {
 		NodeParameterNamed(*symbols.Symbol, string) *symbols.Symbol
@@ -284,8 +284,8 @@ func (r *Resolver) passedOnMembersNamed(cur *symbols.Symbol, name string, hide *
 	read, ok := r.soleReadMember(cur, name)
 	if sym := read.feature; ok && sym.IsFeature() && !hide.hides(sym) && visibleAsInheritedMember(cur, sym) &&
 		r.namedThroughNamespace(sym) && sym.OwnerScope != nil && slices.Contains(r.GeneralsClosure(cur), sym.OwnerScope.Owner()) {
-		if featuringOwner != nil {
-			*featuringOwner = read.featuringOwner
+		if featuringTypes != nil {
+			*featuringTypes = read.featuringTypes
 		}
 		return []*symbols.Symbol{sym}, true
 	}

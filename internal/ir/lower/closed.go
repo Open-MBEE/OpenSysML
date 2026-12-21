@@ -695,6 +695,9 @@ func (c *closer) pinBindings(in closedBody, bindings []PinBinding) []bir.PinBind
 		if b.Decl != nil {
 			rec.Name, _ = ast.EffectiveName(b.Decl)
 		}
+		for _, owner := range b.OtherOwnerConstraints {
+			rec.OtherOwnerConstraints = append(rec.OtherOwnerConstraints, c.element(owner))
+		}
 		out = append(out, rec)
 	}
 	return out

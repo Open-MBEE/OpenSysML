@@ -27,6 +27,7 @@ func TestRuntimeRobustnessBindingEndNames(t *testing.T) {
 	t.Run("library_object_features_need_a_performer", testBindingEndLibraryObject)
 	t.Run("feature_of_featuring_object_needs_a_performer", testBindingEndFeaturedBy)
 	t.Run("inherited_feature_needs_the_featuring_type", testBindingEndInheritedFeaturing)
+	t.Run("multiple_featuring_types_require_one_performer_of_all", testBindingEndMultipleFeaturing)
 	t.Run("featured_port_needs_a_performer", testBindingEndFeaturedPort)
 	t.Run("featured_pin_initial_values_do_not_write_back", testBindingEndFeaturedPinInitialValue)
 }
@@ -154,6 +155,55 @@ func testBindingEndFeaturedPort(t *testing.T) {
 	}
 	if got := readInt(t, ctx, port, "x"); got != 5 {
 		t.Errorf("rack.p.x = %d, want 5", got)
+	}
+}
+
+func testBindingEndMultipleFeaturing(t *testing.T) {
+	for _, order := range []string{"Left, Right", "Right, Left"} {
+		t.Run(order, func(t *testing.T) {
+			src := `
+			package Demo {
+				private import ScalarValues::*;
+				part def Base { attribute level : Integer default 0; }
+				part def Left :> Base;
+				part def Right :> Base;
+				part def Both :> Left, Right;
+				part left : Left;
+				part right : Right;
+				part both : Both;
+				part probe featured by ` + order + ` {
+					action run {
+						first start;
+						then action fill {
+							inout result : Integer = probe::level;
+							assign result := 5;
+						}
+						then done;
+					}
+				}
+			}`
+			idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+			action := oneSymbol(t, idx, "Demo::probe::run")
+			if _, err := ctx.ExecuteAction(action); !errors.Is(err, ErrNeedsObject) ||
+				!strings.Contains(err.Error(), "needs an object of Demo::Left and Demo::Right") {
+				t.Errorf("detached run: error = %v, want ErrNeedsObject for Left and Right", err)
+			}
+			for _, tc := range []struct {
+				name string
+				want int64
+			}{{"left", 0}, {"right", 0}, {"both", 5}} {
+				object, err := ctx.Instantiate(oneSymbol(t, idx, "Demo::"+tc.name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := ctx.ExecuteActionPerformedBy(action, object, nil); err != nil {
+					t.Fatal(err)
+				}
+				if got := readInt(t, ctx, object, "level"); got != tc.want {
+					t.Errorf("%s.level = %d, want %d", tc.name, got, tc.want)
+				}
+			}
+		})
 	}
 }
 

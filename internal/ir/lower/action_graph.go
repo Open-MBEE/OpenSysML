@@ -901,6 +901,8 @@ type PinBinding struct {
 	// (`Bench::level`), and OtherFeatureSym the feature it names.
 	OtherOwner      *symbols.Symbol
 	OtherFeatureSym *symbols.Symbol
+	// OtherOwnerConstraints are additional featuring types the same holder must specialize.
+	OtherOwnerConstraints []*symbols.Symbol
 	// OtherParameter is the parameter of the action itself the other end names
 	// (`toast`, `ToastBread::bread`, one a usage inherits from its type), "" for
 	// an end naming none; the action's own frame holds that pin.
@@ -2263,7 +2265,7 @@ func ownParameter(frame *symbols.Scope, binding PinBinding) string {
 		if !binding.FromValue {
 			_, owner, sym, _ = qualifiedEndFeature(binding.Other, binding.Scope)
 		}
-		if owner == nil || sym == nil || !isParameter(sym.Decl) || !declaresFrame(frame, owner.Decl) {
+		if owner == nil || sym == nil || len(binding.OtherOwnerConstraints) != 0 || !isParameter(sym.Decl) || !declaresFrame(frame, owner.Decl) {
 			return ""
 		}
 		return name

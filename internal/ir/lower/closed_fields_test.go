@@ -281,6 +281,7 @@ var closedFields = map[string]fieldDisposition{
 	"PinBinding.OtherChain":             fieldClosed,
 	"PinBinding.OtherFeature":           fieldClosed,
 	"PinBinding.OtherOwner":             fieldClosed,
+	"PinBinding.OtherOwnerConstraints":  fieldClosed,
 	"PinBinding.OtherFeatureSym":        fieldClosed,
 	"PinBinding.OtherParameter":         fieldClosed,
 	"PinBinding.Scope":                  fieldClosed,
