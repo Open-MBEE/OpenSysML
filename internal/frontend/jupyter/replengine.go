@@ -327,38 +327,47 @@ func nameAt(code string, at int) string {
 			i += size
 			continue
 		}
-		if at >= start && at <= end {
+		matchEnd := end
+		if strings.HasPrefix(code[end:], "::") {
+			matchEnd = end + 2
+		}
+		if at >= start && at <= matchEnd {
 			return code[start:end]
 		}
-		i = end
+		i = matchEnd
 	}
 	return ""
 }
 
 // skipStringOrComment advances past a double-quoted string literal, a `//* ... */`
 // multiline note, a `//` line comment, or a `/* ... */` block comment starting
-// at i, matching the SysML lexer's boundaries.
+// at i, matching the SysML lexer's boundaries (including multiline closed strings
+// and cutting unterminated strings at the end of their opening line).
 func skipStringOrComment(code string, i int) (int, bool) {
 	switch {
 	case code[i] == '"':
 		j := i + 1
+		lineEnd := -1
 		for j < len(code) {
-			if code[j] == '\n' {
-				return j, true
-			}
 			if code[j] == '\\' && j+1 < len(code) {
-				if code[j+1] == '\n' {
-					return j + 1, true
+				if lineEnd < 0 && (code[j+1] == '\n' || code[j+1] == '\r') {
+					lineEnd = j + 1
 				}
 				_, size := utf8.DecodeRuneInString(code[j+1:])
 				j += 1 + size
 				continue
+			}
+			if lineEnd < 0 && (code[j] == '\n' || code[j] == '\r') {
+				lineEnd = j
 			}
 			if code[j] == '"' {
 				return j + 1, true
 			}
 			_, size := utf8.DecodeRuneInString(code[j:])
 			j += size
+		}
+		if lineEnd >= 0 {
+			return lineEnd, true
 		}
 		return len(code), true
 	case strings.HasPrefix(code[i:], "//*"):
