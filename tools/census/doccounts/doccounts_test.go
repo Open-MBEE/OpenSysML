@@ -197,7 +197,7 @@ func TestRewriteBlockUsesConsumerRelativeLinksAndIsIdempotent(t *testing.T) {
 		"`PILOT_TAG=2026-05`", "artifact `0.60.1`", "1 of 2 files",
 		"6 we report word-for-word", "9 both reject",
 		"[differential](docs/project/pilot-differential.md)",
-		"[spec compliance](docs/project/spec-compliance.md)",
+		"[spec compliance](https://runtime.opensysml.org/project/spec-compliance/)",
 		"must be read by root",
 	} {
 		if !strings.Contains(got, want) {

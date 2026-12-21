@@ -3,7 +3,7 @@
 `tools/referee/diff` uses the pinned OMG pilot as an external referee for parsing, resolution and
 validation. This document answers a different question: **how far does the pinned pilot's
 *execution* surface reach, and which of the behavior rows in
-[spec compliance](spec-compliance.md) can it adjudicate?**
+[spec compliance](https://runtime.opensysml.org/project/spec-compliance/) can it adjudicate?**
 
 The answer is narrow, and deliberately stated as such. The pinned artifact evaluates
 *expressions* over a model's declarations. It does not execute actions, does not run state
@@ -279,7 +279,7 @@ model — every document's namespace-level object usages, the standard library's
 not over the namespaces enclosing the expression, which leaves these six where they were: the
 referee's model is one package in one document, the library declares no `Wheel`, `Car` or `Boat`,
 and the pilot returns the same unevaluated node whatever the extent's reach. The extent semantics
-are self-assessed in the extent row of [spec-compliance.md](spec-compliance.md).
+are self-assessed in the extent row of [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/).
 
 The other seven `extent_expressions.cases` and the one `extent_count_mismatch.cases` referee what
 a namespace-level object usage of several occurrences denotes (KerML 1.0 §7.3.4.3 Multiplicities —
@@ -304,7 +304,7 @@ sides); and `-valued-count-mismatch` is `ours-error`, the pilot answering `3` fo
 given three values where the runtime refuses the binding as the multiplicity violation it is
 (§7.3.4.3). Read the eight with the six before them: the pilot evaluates neither `all` nor a
 namespace usage's objects, so the semantics stay self-assessed in the extent row of
-[spec-compliance.md](spec-compliance.md).
+[spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/).
 
 The run is deterministic: two runs into separate output directories differ only in the pilot's
 element UUIDs, and agree line for line once those are stripped.
@@ -408,7 +408,7 @@ subsets or values, holds nothing, so `size(rack.loose)` is `0`, `isEmpty(rack.lo
 `notEmpty(rack.loose)` `false` — four `disagree` — while `size((rack.gear, rack.loose))` is `2` on
 both sides and agrees, the pilot by counting two usage elements. The pilot materializes nothing
 and evaluates no usage, so its counts are evidence that it cannot referee a collection's values,
-not a source for them (adjudicated in [spec-compliance.md](spec-compliance.md), *Expression
+not a source for them (adjudicated in [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/), *Expression
 evaluation*, and [docs/reference/repl-commands.md](../reference/repl-commands.md)).
 
 The next eight probe what an open collection still decides. `many[10001..*]` has a lower bound
@@ -631,7 +631,7 @@ dimensions` itself), `#` (`IndexExpression #`), `+` (`OperatorExpression +`), th
 multiplications, the zero and unit predicates, `tensorTensorMult` and `VectorCalculations::outer`,
 qualified at the prompt or as an attribute's value — with the unevaluated node, so all twelve
 land in `pilot-unevaluated`. The semantics are therefore self-assessed against the vendored
-declarations, in [spec-compliance.md](spec-compliance.md) (*Structured values*) and
+declarations, in [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/) (*Structured values*) and
 [omg-issues.md](omg-issues.md#vectorcalculationsouter--a-vectorquantityvalue-return-for-an-order-two-product).
 
 The nine `coordinate_frames.cases` probe a coordinate frame and a measurement scale as
@@ -797,7 +797,7 @@ no such value and runs unchanged), converts with
 `ToInteger` where it means the integer (`value_conformance_test.go`, the checker's own tests), or
 pins the typed error where the write is the point of the fixture (`runtime/robustness_quantities_test.go`, the
 coordinate-frame failure modes, `calc_cast_scalar_values`). Each movement is cited in the
-feature-write conformance row of [spec-compliance.md](spec-compliance.md).
+feature-write conformance row of [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/).
 
 `intdiv` is now refused by the checker rather than at run time — `cannot bind Rational value to a
 feature typed by Integer` where the pilot answers `3.5` — and is kept in a model of its own,
@@ -817,7 +817,7 @@ the first is `w6d:complex-is-zero-qualified`: the pilot answers `false` for
 us — the pilot's `re`/`im` have no evaluable body, and the same run answers `false` for
 `isZero(rect(3.0, 4.0))` too, so its result folds against unevaluated operands rather than deciding
 zero. Read it as unrefereeable, and see the `ComplexFunctions` row of
-[spec-compliance.md](spec-compliance.md) for the adjudication.
+[spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/) for the adjudication.
 
 The subsetting-membership cases added with the fix they were meant to referee are
 unrefereeable in the same way, and bucket `disagree`. `w6d:subsetting-defaulted-count`
@@ -830,7 +830,7 @@ decides nothing about which objects a subsetted collection holds. We answer `2`,
 is a bound member of the package-level `sysDefaulted`, `sysTwo` and `sysNone`, and a `[*]`
 collection holds the usages subsetting it, closed over the model (KerML 1.0 §7.3.4.4, §7.4.12), so
 the read through the bound member is the read the direct chain `size(sysTwo.subsystem)` makes (the
-open-cardinality row of [spec-compliance.md](spec-compliance.md)). `w6d:subsetting-rollup` (`total
+open-cardinality row of [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/)). `w6d:subsetting-rollup` (`total
 default sum(subsystem.mass)` on `sys`, whose one subsetting part has `Sub::mass` defaulting to
 `1.0`) is `1.0` on both sides and agrees — ours the sum over the one declared part, the pilot's the
 same fold reading `subsystem` as one unevaluated part. The two
@@ -838,7 +838,7 @@ empty-aggregate cases of the same round land in
 `pilot-unevaluated`: `sum(qsNone)` over an empty `MassValue[*]` is `InvocationExpression sum` and
 `3.0 [SI::kg] + sum(qsNone)` is `OperatorExpression +` where we answer `0 [kg]` and `3.0 [SI::kg]`,
 so the kind of an empty quantity sum, like every other unit-carrying value, has no reference
-verdict. See the aggregate and subsetting rows of [spec-compliance.md](spec-compliance.md).
+verdict. See the aggregate and subsetting rows of [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/).
 
 The dedicated Complex value moved no case between buckets — the counts above are as remeasured
 after it — but it changed one answer inside `pilot-unevaluated`: `w6d:complex-mul-re`,
@@ -850,16 +850,16 @@ for the case, so the bucket does not move. Overload selection by argument type c
 answers inside `pilot-unevaluated` without moving them: `w6d:complex-abs` answers `5.0` and
 `w6d:complex-is-zero` answers `true`, where both reported that `NumericalFunctions::abs`/`isZero`
 require a numeric value — the unqualified name now selects the `ComplexFunctions` declaration its
-argument fits (the `ComplexFunctions` row of [spec-compliance.md](spec-compliance.md)). The pilot
+argument fits (the `ComplexFunctions` row of [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/)). The pilot
 answers the unevaluated `InvocationExpression` for both, so it referees neither.
 
 The five remaining `ours-error` cases are adjudicated divergences:
 
 | Case | Ours | Read |
 |---|---|---|
-| `body-local-level-refused`, `body-local-count-refused`, `body-local-repeat-refused` | `declaration of l: type mismatch: cannot write 2 (an Integer) to a feature typed by Level`, `declaration of xs: multiplicity violation: 3 value(s) bound to a feature with multiplicity upper bound 2`, `declaration of xs: uniqueness violation: 1 (an Integer) is written at positions 1 and 3 of a unique feature` | **Deliberately ours.** `attribute l : Level = n;`, `attribute xs : Integer[2] = (n, n + 1, n + 2);` and `attribute xs : Integer[*] = (n, n + 1, n);` are declarations local to a calc body, and the values of a feature are instances of its types (KerML 1.0 §7.3.4), within its multiplicity (§7.4.12) and, unless `nonunique`, without repeats (§7.3.4.2) — the rule a parameter, a `return` and a namespace-level declaration answer to, now applied to the body-local declaration when its initial value is bound (the feature-write and uniqueness rows of [spec-compliance.md](spec-compliance.md)). The pilot checks nothing when it binds a body-local value: it answers `2`, `3` and `3`, the unchecked initializers carried through `l + 0` and `size(xs)`, so it neither confirms nor refutes the refusal and only the accepted `body-local-level-accepted` (`BodyOnly(3)` = `3`) can `agree`, as it does. |
-| `w6d:held-undeclared-multi` | `multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1` | **Deliberately ours.** `attribute xs = (1.0, 2.0)` is owned by a part definition and declares no multiplicity, so the implicit `[1..1]` (SysML v2 §7.6.3, and the default-multiplicity row of [spec-compliance.md](spec-compliance.md)) makes the default a violation; the pilot returns both values. An adjudicated divergence, not a defect |
-| `intdiv` | `integer_quotient.sysml:6:42: error: cannot bind Rational value to a feature typed by Integer` | **Deliberately ours.** `calc def IntDiv { return : Integer = 7 / 2; }` binds a `Rational` — what `IntegerFunctions::'/'` returns, KerML 1.0 §9.4.11.1 — to an `Integer` result parameter, and a feature's values must be instances of its types (§8.3.3.3.4, §7.4.9; the feature-write conformance row of [spec-compliance.md](spec-compliance.md)). The pilot answers `3.5`, checking nothing against the parameter's type. Stricter than the reference, not a defect in either |
+| `body-local-level-refused`, `body-local-count-refused`, `body-local-repeat-refused` | `declaration of l: type mismatch: cannot write 2 (an Integer) to a feature typed by Level`, `declaration of xs: multiplicity violation: 3 value(s) bound to a feature with multiplicity upper bound 2`, `declaration of xs: uniqueness violation: 1 (an Integer) is written at positions 1 and 3 of a unique feature` | **Deliberately ours.** `attribute l : Level = n;`, `attribute xs : Integer[2] = (n, n + 1, n + 2);` and `attribute xs : Integer[*] = (n, n + 1, n);` are declarations local to a calc body, and the values of a feature are instances of its types (KerML 1.0 §7.3.4), within its multiplicity (§7.4.12) and, unless `nonunique`, without repeats (§7.3.4.2) — the rule a parameter, a `return` and a namespace-level declaration answer to, now applied to the body-local declaration when its initial value is bound (the feature-write and uniqueness rows of [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/)). The pilot checks nothing when it binds a body-local value: it answers `2`, `3` and `3`, the unchecked initializers carried through `l + 0` and `size(xs)`, so it neither confirms nor refutes the refusal and only the accepted `body-local-level-accepted` (`BodyOnly(3)` = `3`) can `agree`, as it does. |
+| `w6d:held-undeclared-multi` | `multiplicity violation: 2 value(s) bound to a feature with multiplicity upper bound 1` | **Deliberately ours.** `attribute xs = (1.0, 2.0)` is owned by a part definition and declares no multiplicity, so the implicit `[1..1]` (SysML v2 §7.6.3, and the default-multiplicity row of [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/)) makes the default a violation; the pilot returns both values. An adjudicated divergence, not a defect |
+| `intdiv` | `integer_quotient.sysml:6:42: error: cannot bind Rational value to a feature typed by Integer` | **Deliberately ours.** `calc def IntDiv { return : Integer = 7 / 2; }` binds a `Rational` — what `IntegerFunctions::'/'` returns, KerML 1.0 §9.4.11.1 — to an `Integer` result parameter, and a feature's values must be instances of its types (§8.3.3.3.4, §7.4.9; the feature-write conformance row of [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/)). The pilot answers `3.5`, checking nothing against the parameter's type. Stricter than the reference, not a defect in either |
 
 The cases that were `ours-error` before that round, and what closed them:
 

@@ -24,7 +24,6 @@ var documentedLibraryClaims = []struct {
 	{path: "README.md", pattern: `(?P<total>\d+)/(?P<total>\d+) bundled library files parse cleanly — the (?P<omg>\d+) official SysML v2 standard library files and the (?P<ext>\d+) non-normative OpenSysML extensions`, names: true},
 	{path: "README.md", pattern: `(?P<omg>\d+) files from \[SysML v2 Pilot Implementation [^\n]*?plus the (?P<ext>[\w-]+) non-normative`, names: true},
 	{path: "docs/internals/architecture.md", pattern: `the (?P<total>\d+) library files under`},
-	{path: "docs/internals/architecture.md", pattern: `(?P<total>\d+)/(?P<total>\d+) stdlib clean`},
 	{path: "docs/internals/architecture.md", pattern: `(?P<total>\d+)/(?P<total>\d+) bundled library files parse cleanly — the (?P<omg>\d+) official SysML v2 standard library files and the (?P<ext>\d+) non-normative OpenSysML extensions`, names: true},
 	{path: "docs/internals/architecture.md", pattern: `loads all (?P<total>\d+) bundled library files`},
 	{path: "docs/internals/architecture.md", pattern: `(?P<total>\d+)/(?P<total>\d+) files parse without errors`},

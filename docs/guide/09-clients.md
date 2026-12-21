@@ -80,9 +80,8 @@ package Demo {
 
 === "Rust"
 
-    ```toml
-    [dependencies]
-    opensysml = "0.9"
+    ```sh
+    cargo add opensysml
     ```
 
 === ".NET"

@@ -285,7 +285,8 @@ TLS for an HTTPS page to reach it; and `connect-go` does not implement the base6
 
 ## The rest of the surface
 
-Beside the model reads above, the client covers every RPC the service offers:
+The Connect client uses `connection.rpc.getInstance` for `GetInstance`, which has no
+dedicated wrapper. Other wrapped operations besides the model reads above include:
 
 - **`connection.parseSources`** parses several documents as one model
   (`SourceDocument.file`/`inline` per document; `model.documents`, `model.roots`);

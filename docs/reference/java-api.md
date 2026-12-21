@@ -18,10 +18,10 @@ dependency footprint, service ownership and release verification are in
 The Java artifact is on Maven Central from 0.10.1. For unreleased changes, a checkout installs it:
 `make build` for the service binary the tests start, then
 `mvn -f client/java/pom.xml install`. The compiler
-release is **17**, the lowest baseline a realistic host — Eclipse 2023-03,
-IntelliJ 2023.2, Spring Boot 3 — can offer. The only compile-scope dependency is
-`protobuf-java`; there is no gRPC and no Netty, because the transport is the JDK's
-own `java.net.http.HttpClient` speaking the Connect protocol.
+release is **17**. The JDK's `java.net.http.HttpClient` speaks Connect to the
+service. `protobuf-java` provides the message types, and the required
+`sigstore-java` dependency verifies releases and brings in `grpc-stub` and
+`grpc-netty-shaded` at runtime.
 
 ## Connection
 
@@ -737,7 +737,7 @@ opt-out and its limitations in full.
 
 Deliberately out of scope, rather than half-implemented: **generated
 model-ergonomics types** — no code generation from a model into Java classes.
-Every RPC the service serves is a public method now. The generated messages stay
+There is no public wrapper for `GetInstance` and no public raw call. The generated messages stay
 what they are — `org.openmbee.opensysml.proto` carries every request and
 response the service speaks, but no public call sends one directly: the
 transport that would is `org.openmbee.opensysml.internal`, which is internal and

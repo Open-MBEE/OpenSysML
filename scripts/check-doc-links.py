@@ -37,6 +37,7 @@ FRAGMENTS = "changes/unreleased/"
 # when the site is built, so the page is a link target without being a file on
 # develop, and a source's links are written from the page's directory.
 PAGE = Path("docs/project/spec-compliance.md")
+COMPLIANCE_URL = "https://runtime.opensysml.org/project/spec-compliance/"
 _combine = importlib.util.spec_from_file_location("spec_compliance", Path(__file__).resolve().parent / "spec_compliance.py")
 spec_compliance = importlib.util.module_from_spec(_combine)
 assert _combine.loader is not None
@@ -117,7 +118,9 @@ def link_failure(md: Path, link: str, root: Path, anchors: dict[Path, set[str]])
         dest = (base / target).resolve()
         if not dest.is_relative_to(root):
             return f"{md}: escapes the repository: {link}"
-        if not dest.exists() and dest != (root / PAGE):
+        if dest == root / PAGE:
+            return f"{md}: link to the published compliance map instead: {link}"
+        if not dest.exists():
             return f"{md}: no such file: {link}"
     else:
         dest = (root / PAGE) if source else md.resolve()
@@ -146,6 +149,14 @@ def page_failures(md: Path, root: Path, anchors: dict[Path, set[str]]) -> list[s
         if link.startswith("<") and link.endswith(">"):
             # A backslash escapes only ASCII punctuation; elsewhere it is literal.
             link = re.sub(r"\\([!-/:-@\[-`{-~])", r"\1", link[1:-1])
+        if link.startswith(COMPLIANCE_URL + "#"):
+            fragment = link.removeprefix(COMPLIANCE_URL + "#")
+            page = root / PAGE
+            if page not in anchors:
+                anchors[page] = anchors_of(page)
+            if fragment not in anchors[page]:
+                failures.append(f"{md}: no heading '#{fragment}' in the compliance map")
+            continue
         if not link or SCHEME.match(link):
             continue
         failure = link_failure(md, link, root, anchors)

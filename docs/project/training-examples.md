@@ -617,5 +617,5 @@ that warning is outside this error-only corpus gate.
 
 This gate's clean result means these files produce no semantic errors, not that they produce no
 diagnostics at every severity. It is not evidence about execution semantics, which this corpus does
-not run, nor about the notation these files happen not to use. See [spec compliance](spec-compliance.md)
+not run, nor about the notation these files happen not to use. See [spec compliance](https://runtime.opensysml.org/project/spec-compliance/)
 for what is and is not claimed.

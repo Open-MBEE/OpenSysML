@@ -16,7 +16,7 @@ Architect, which share one platform and one OpenAPI) is where a large share of S
 live. OpenSysML already reads those models — OMG UML XMI 2.5 with the SysML profile, and a
 MagicDraw/Cameo `.mdzip` opened in place — and migrates them to SysML v2 notation
 ([`docs/reference/sysml-v1-migration.md`](../../reference/sysml-v1-migration.md)); it runs,
-verifies and analyzes the result over `sysml-grpc`, and the Java client wraps every RPC
+verifies and analyzes the result over `sysml-grpc`, and the Java client wraps every RPC except `GetInstance`
 ([`docs/reference/java-api.md`](../../reference/java-api.md)). The missing piece is the plugin
 that lets a Cameo user select a package, choose *Run with OpenSysML*, and read the verdicts on
 their own elements.

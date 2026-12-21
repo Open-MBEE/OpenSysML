@@ -20,8 +20,8 @@ reading order.
 - **[External engines](external-engines.md)** — the `OPENSYSML_ENGINES` manifest entry, the
   protocol an engine speaks over its standard input and its JSON Schema, the `sources` and
   `graphs:1` model forms, what stands of an engine's answer and how each failure is reported
-- **[Client libraries](clients.md)** — the seven ways to reach the engine from a program, what each
-  covers, and how to choose between them
+- **[Client libraries](clients.md)** — the in-process Go API and service clients, what each covers,
+  and how to choose between them
 - **[Client feature parity](client-parity.md)** — per client, the request options and
   cross-cutting features each wrapper covers, and the test behind each cell
 - **[Go packages](api.md)** — `client/opensysml` and the packages behind it, type by type
@@ -29,7 +29,7 @@ reading order.
 - **[Node API](node-api.md)** — `@openmbee/opensysml`, its two entry points and its typed unions
 - **[Java API](java-api.md)** — `opensysml`, its immutable records and its exceptions
 - **[Rust API](rust-api.md)** — the `opensysml` crate, blocking, and its one error enum
-- **[.NET API](dotnet-api.md)** — `OpenMBEE.OpenSysML`, asynchronous, referenced from a checkout
+- **[.NET API](dotnet-api.md)** — `OpenMBEE.OpenSysML`, asynchronous, available on NuGet or from a checkout
 - **[Julia API](julia-api.md)** — the `OpenSysML` package, Connect-JSON over `HTTP.jl`
 - **[MATLAB API](matlab-api.md)** — the `+opensysml` package, for MATLAB and GNU Octave
 - **[Service transports](service-transports.md)** — what `sysml-grpc` serves on one port, which

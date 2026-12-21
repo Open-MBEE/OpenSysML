@@ -99,7 +99,7 @@ systematically from four sources, one subdirectory each:
    of this document. `s46` restates a bound feature value (`= 1`) from a redefining usage and a
    redefining definition (`validateFeatureValueOverriding`), found by probing `bin/sysml` against
    the reference validator rather than by an Xpect suite; the rule's own record is its row in
-   [spec-compliance.md](spec-compliance.md). `cn01`–`cn09` are the control-node succession rules of SysML v2 8.3.17:
+   [spec-compliance.md](https://runtime.opensysml.org/project/spec-compliance/). `cn01`–`cn09` are the control-node succession rules of SysML v2 8.3.17:
    the count bounds (a fork or decision node with two incoming successions, a join or merge node
    with two outgoing), the end multiplicities (`1..1` into any control node and out of it, `0..1`
    into a merge and out of a decision), and the owning type (a control node in a constraint
