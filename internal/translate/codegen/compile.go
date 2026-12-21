@@ -246,6 +246,8 @@ type funcCompiler struct {
 	temps  int
 	// exactTemps is how the interpreter holds each hoisted temporary's value.
 	exactTemps map[string]exactness
+	// binary64Temps tracks hoisted TypeReal temps compiled as binary64 arithmetic.
+	binary64Temps map[string]bool
 	// constTemps is the exact value of each hoisted temporary that holds a literal.
 	constTemps map[string]*big.Rat
 	// outer is the body enclosing a closure; captured are the names the closure
@@ -1698,6 +1700,12 @@ func (fc *funcCompiler) hoist(v Expr, lets []Let) (Expr, []Let) {
 		fc.exactTemps = map[string]exactness{}
 	}
 	fc.exactTemps[name] = fc.classify(v, false)
+	if fc.isBinary64Real(v) {
+		if fc.binary64Temps == nil {
+			fc.binary64Temps = map[string]bool{}
+		}
+		fc.binary64Temps[name] = true
+	}
 	if r, ok := constRat(v); ok && v.Type() == TypeReal {
 		if fc.constTemps == nil {
 			fc.constTemps = map[string]*big.Rat{}
@@ -2069,6 +2077,9 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 			if fqn == "RealFunctions::round" && w.Floor != nil && w.Fraction != nil {
 				return fc.roundFromFloor(w.Floor, w.Fraction), nil
 			}
+			if fqn == "RealFunctions::ToString" || fqn == "BaseFunctions::ToString" {
+				return nil, fc.unsupported(strings.Join(w.Parts, ""))
+			}
 		case Cond:
 			ext := inExtremum || w.Extremum
 			thenExpr, err := split(w.Then, ext)
@@ -2106,7 +2117,9 @@ func (fc *funcCompiler) splitExactLibCall(fqn string, params []string, args []Ar
 			if call, ok := bare(res).(LibCall); ok &&
 				(call.Op == LibFloor || call.Op == LibRound || call.Op == LibRealToString) &&
 				fc.exactness(call.Args[0].Value) == exactRational {
-				return nil, fc.unsupported(fmt.Sprintf("%s of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", fqn))
+				if _, isVar := bare(call.Args[0].Value).(Var); !isVar {
+					return nil, fc.unsupported(fmt.Sprintf("%s of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", fqn))
+				}
 			}
 		}
 		return res, nil
@@ -2180,7 +2193,7 @@ func (fc *funcCompiler) libCallExact(op LibOp, fqn string, params []string, args
 		// RationalFunctions and NumericalFunctions keep exact Integers and Rationals.
 		if exactOp {
 			if a.Value.Type() == TypeReal {
-				if fc.exactness(a.Value) == exactRational {
+				if fc.exactness(a.Value) == exactRational && (rationalFn || !fc.isBinary64Real(a.Value)) {
 					return nil, fc.unsupported(fqn + " over a Rational binary64 does not hold exactly")
 				}
 				args[i].Value = exactWiden(a.Value)

@@ -73,9 +73,6 @@ func (fc *funcCompiler) classify(x Expr, reached bool) exactness {
 			if x.Whole && (reached || x.Guard) {
 				return exactWhole
 			}
-			if x.Op == ast.OpMul && fc.exactHalfMul(x) {
-				return exactDouble
-			}
 			return exactRational
 		}
 	case Cond:
@@ -161,15 +158,37 @@ func join(a, b exactness) exactness {
 // heldExactly is whether binary64 holds every value of class e exactly.
 func heldExactly(e exactness) bool { return e == exactWhole || e == exactDouble }
 
-// exactHalfMul reports whether b multiplies a guarded exactWhole by ±0.5, whose
-// binary64 value and shortest decimal both hold exact rational n/2 for |n| <= 2^53.
-func (fc *funcCompiler) exactHalfMul(b Binary) bool {
-	isHalf := func(e Expr) bool {
-		r, ok := constRat(e)
-		return ok && new(big.Rat).Abs(r).Cmp(halfRat) == 0
+// isBinary64Real reports whether x is a compiled binary64 scaled product
+// (exact multiplication over heldExactly operands) with no Refusal or
+// unrepresentable decimal literal.
+func (fc *funcCompiler) isBinary64Real(x Expr) bool {
+	if x.Type() != TypeReal {
+		return false
 	}
-	return (isHalf(b.R) && fc.classify(b.L, false) == exactWhole) ||
-		(isHalf(b.L) && fc.classify(b.R, false) == exactWhole)
+	for {
+		switch v := x.(type) {
+		case Steps:
+			x = v.X
+		case Checked:
+			x = v.X
+		case Held:
+			x = v.X
+		case Framed:
+			x = v.X
+		case ToOne:
+			x = v.X
+		case Let:
+			x = v.In
+		case Unary:
+			x = v.X
+		case Var:
+			return fc.binary64Temps[v.Name]
+		case Binary:
+			return v.Exact && v.Op == ast.OpMul
+		default:
+			return false
+		}
+	}
 }
 
 func isArithmetic(op ast.OperatorKind) bool {
@@ -729,6 +748,14 @@ func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left boo
 		r.Fraction = rem
 		return r
 	}
+	if frac != nil && !left && b.Op == ast.OpSub && c.Sign() == 0 {
+		sum := new(big.Rat).Neg(frac)
+		shift := intLit(semantics.RatFloor(semantics.RatValue(sum)))
+		rem := new(big.Rat).Sub(sum, new(big.Rat).SetInt(shift.big()))
+		r.Floor = Binary{Op: ast.OpSub, L: restep(m, shift), R: floor, T: TypeInt, Fraction: rem}
+		r.Fraction = rem
+		return r
+	}
 	if !c.IsInt() {
 		return r
 	}
@@ -750,69 +777,54 @@ func (fc *funcCompiler) forwardRefusal(r Refusal, b Binary, other Expr, left boo
 	return r
 }
 
-// intPlusConst decomposes n, n ± c, or c + n (recursively) into a widened
-// Integer n, constant rational offset c, and total leading step count.
-func intPlusConst(x Expr) (int64, Expr, *big.Rat, bool) {
+// floorOffsetChain builds a nested chain of floor-shifted integer operations
+// for n, n ± c, or c ± n, preserving one sysmlFloorShift per arithmetic step
+// so intermediate rational size limits are checked even when offsets cancel.
+func floorOffsetChain(x Expr) (Expr, *big.Rat, bool) {
 	m, v := leading(x)
 	if n, ok := widenedInt(v); ok {
-		return m, n, new(big.Rat), true
+		return restep(m, n), new(big.Rat), true
 	}
 	b, ok := v.(Binary)
 	if !ok || b.T != TypeReal || (b.Op != ast.OpAdd && b.Op != ast.OpSub) {
-		return 0, nil, nil, false
+		return nil, nil, false
 	}
-	if ml, n, c1, ok := intPlusConst(b.L); ok {
-		if c2, ok := constRat(b.R); ok {
-			mr, _ := leading(b.R)
-			c := new(big.Rat).Set(c1)
-			if b.Op == ast.OpSub {
-				c.Sub(c, c2)
-			} else {
-				c.Add(c, c2)
-			}
-			return m + ml + mr, n, c, true
-		}
+	floor, frac := floorOffset(b)
+	if floor == nil {
+		return nil, nil, false
 	}
-	if b.Op == ast.OpAdd {
-		if c1, ok := constRat(b.L); ok {
-			if mr, n, c2, ok := intPlusConst(b.R); ok {
-				ml, _ := leading(b.L)
-				return m + ml + mr, n, new(big.Rat).Add(c1, c2), true
-			}
-		}
-	}
-	return 0, nil, nil, false
+	return restep(m, floor), frac, true
 }
 
-// floorOffset uses floor(n + c) = n + floor(c) and floor(c ± n) = floor(c) ± n.
-// Negate the offset before flooring a right-hand difference, including at zero.
+// floorOffset uses floor(n + c) = n + floor(c) and floor(c ± n) = floor(c) ± n,
+// chaining intermediate floor shifts so each rational step checks the size budget.
 func floorOffset(b Binary) (Expr, *big.Rat) {
-	if ml, n, c1, ok := intPlusConst(b.L); ok {
+	if floorL, fracL, ok := floorOffsetChain(b.L); ok {
 		if c2, constant := constRat(b.R); constant {
 			mr, _ := leading(b.R)
-			c := new(big.Rat).Set(c1)
+			sum := new(big.Rat).Set(fracL)
 			if b.Op == ast.OpSub {
-				c.Sub(c, c2)
+				sum.Sub(sum, c2)
 			} else {
-				c.Add(c, c2)
+				sum.Add(sum, c2)
 			}
-			offset := intLit(semantics.RatFloor(semantics.RatValue(c)))
-			fraction := new(big.Rat).Sub(c, new(big.Rat).SetInt(offset.big()))
-			return Binary{Op: ast.OpAdd, L: restep(ml, n), R: restep(mr, offset), T: TypeInt, Fraction: fraction}, fraction
+			shift := intLit(semantics.RatFloor(semantics.RatValue(sum)))
+			rem := new(big.Rat).Sub(sum, new(big.Rat).SetInt(shift.big()))
+			return Binary{Op: ast.OpAdd, L: floorL, R: restep(mr, shift), T: TypeInt, Fraction: rem}, rem
 		}
 	}
 	if c1, constant := constRat(b.L); constant {
-		if mr, n, c2, ok := intPlusConst(b.R); ok {
+		if floorR, fracR, ok := floorOffsetChain(b.R); ok {
 			ml, _ := leading(b.L)
-			c := new(big.Rat).Set(c1)
+			sum := new(big.Rat).Set(c1)
 			if b.Op == ast.OpSub {
-				c.Sub(c, c2)
+				sum.Sub(sum, fracR)
 			} else {
-				c.Add(c, c2)
+				sum.Add(sum, fracR)
 			}
-			offset := intLit(semantics.RatFloor(semantics.RatValue(c)))
-			fraction := new(big.Rat).Sub(c, new(big.Rat).SetInt(offset.big()))
-			return Binary{Op: b.Op, L: restep(ml, offset), R: restep(mr, n), T: TypeInt, Fraction: fraction}, fraction
+			shift := intLit(semantics.RatFloor(semantics.RatValue(sum)))
+			rem := new(big.Rat).Sub(sum, new(big.Rat).SetInt(shift.big()))
+			return Binary{Op: b.Op, L: restep(ml, shift), R: floorR, T: TypeInt, Fraction: rem}, rem
 		}
 	}
 	return nil, nil
@@ -1010,6 +1022,9 @@ func (fc *funcCompiler) foldExactLibCall(op LibOp, args []Arg) (Expr, bool) {
 		if !ok {
 			if op == LibFloor || op == LibRound {
 				if m, v := leading(args[0].Value); v != nil {
+					if n, ok := widenedInt(v); ok {
+						return restep(m, n), true
+					}
 					if b, ok := v.(Binary); ok && b.T == TypeReal && (b.Op == ast.OpAdd || b.Op == ast.OpSub) {
 						if floor, fraction := floorOffset(b); floor != nil {
 							if op == LibRound {
@@ -1095,11 +1110,11 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 	}
 	otherExact := fc.exactness(other)
 	if other.Type() != TypeInt &&
-		(other.Type() != TypeReal || (otherExact != binary64 && otherExact != exactDouble)) &&
+		(other.Type() != TypeReal || (otherExact != binary64 && otherExact != exactDouble && (rationalFn || !fc.isBinary64Real(other)))) &&
 		(other.Type() != TypeNum || rationalFn || otherExact != binary64) {
 		return nil, false
 	}
-	if other.Type() == TypeReal && otherExact == exactDouble {
+	if other.Type() == TypeReal && otherExact != binary64 {
 		other = exactWiden(other)
 	}
 	k, _ := leading(args[constIdx].Value)
@@ -1108,6 +1123,11 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 		before, k = k, 0
 	}
 	v, lets := fc.hoist(other, nil)
+	if otherExact == exactRational {
+		if vr, ok := bare(v).(Var); ok {
+			fc.exactTemps[vr.Name] = exactRational
+		}
+	}
 	cmp, neg := ast.OpGt, ast.OpLe
 	if op == LibMinReal {
 		cmp, neg = ast.OpLt, ast.OpGe

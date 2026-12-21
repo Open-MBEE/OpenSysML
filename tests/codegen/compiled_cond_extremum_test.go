@@ -1,7 +1,10 @@
 package codegen_test
 
 import (
+	"os"
+	"os/exec"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/runtime"
@@ -44,6 +47,21 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 		calc def TextMaxHalfAt53 { in x : Integer; return : String = RealFunctions::ToString(NumericalFunctions::max(x * 0.5, 0.1)); }
 		calc def ScaleByPow2Eq { in x : Integer; return : Boolean = (x * 18014398509481984.0) == 162259276829213363391578010288128.0; }
 		calc def TextMaxTinyPow2 { in x : Integer; return : String = RealFunctions::ToString(NumericalFunctions::max((x % 100) * 0.000000000000000055511151231257827021181583404541015625, 0.0000000000000000001)); }
+		calc def TextMaxQuarter { in x : Integer; return : String = RealFunctions::ToString(NumericalFunctions::max(x * 0.25, 0.1)); }
+		calc def BaseTextMinRevQuarter { in x : Integer; return : String = BaseFunctions::ToString(NumericalFunctions::min(0.1, x * 0.25)); }
+		calc def MaxQuarter { in x : Integer; return : Real = NumericalFunctions::max(x * 0.25, 0.3); }
+		calc def MaxEighth { in x : Integer; return : Real = NumericalFunctions::max(x * 0.125, 0.3); }
+		calc def MaxNegQuarter { in x : Integer; return : Real = NumericalFunctions::max(x * -0.25, 0.3); }
+		calc def MaxDouble { in x : Integer; return : Real = NumericalFunctions::max(x * 2.0, 0.3); }
+		calc def MaxQuad { in x : Integer; return : Real = NumericalFunctions::max(x * 4.0, 0.3); }
+		calc def MaxZero { in x : Integer; return : Real = NumericalFunctions::max(x * 0.0, 0.3); }
+		calc def MaxThreeQuarters { in x : Integer; return : Real = NumericalFunctions::max(x * 0.75, 0.3); }
+		calc def FloorMaxLargeInt { in x : Integer; return : Integer = floor(NumericalFunctions::max(x, 0.3)); }
+		calc def RoundMaxLargeInt { in x : Integer; return : Integer = round(NumericalFunctions::max(x, 0.3)); }
+		calc def FloorMaxCancelQuarter { in x : Integer; return : Integer = floor(NumericalFunctions::max(x, 0.3) + 0.75 - 0.75); }
+		calc def FloorMaxCancelTiny { in x : Integer; return : Integer = floor(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625 + 0.000000000000000055511151231257827021181583404541015625); }
+		calc def TextMaxCancelTiny { in x : Integer; return : String = RealFunctions::ToString(NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625 + 0.000000000000000055511151231257827021181583404541015625); }
+		calc def FloorDoubleNegSubTiny { in x : Integer; return : Integer = floor(0.0 - (0.0 - (NumericalFunctions::max(x, 0.3) - 0.000000000000000055511151231257827021181583404541015625))); }
 	}`)
 
 	cases := []compiledCase{
@@ -79,11 +97,31 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 		{"CondFloorMaxSubTinyTwice", []string{"0"}},
 		{"FloorMaxSubTinyThrice", []string{"2"}},
 		{"TextMaxHalfAt53", []string{"9007199254740991"}},
+		{"TextMaxTinyPow2", []string{"0"}},
+		{"TextMaxTinyPow2", []string{"-3"}},
+		{"TextMaxQuarter", []string{"3"}},
+		{"TextMaxQuarter", []string{"0"}},
+		{"TextMaxQuarter", []string{"-3"}},
+		{"BaseTextMinRevQuarter", []string{"3"}},
+		{"BaseTextMinRevQuarter", []string{"-3"}},
+		{"MaxQuarter", []string{"3"}},
+		{"MaxEighth", []string{"3"}},
+		{"MaxNegQuarter", []string{"-3"}},
+		{"MaxDouble", []string{"3"}},
+		{"MaxQuad", []string{"3"}},
+		{"MaxZero", []string{"3"}},
+		{"MaxThreeQuarters", []string{"3"}},
+		{"FloorMaxLargeInt", []string{"115792089237316195423570985008687907853269984665640564039457584007913129639936"}},
+		{"RoundMaxLargeInt", []string{"115792089237316195423570985008687907853269984665640564039457584007913129639936"}},
+		{"FloorMaxCancelQuarter", []string{"2"}},
+		{"FloorMaxCancelTiny", []string{"2"}},
+		{"FloorDoubleNegSubTiny", []string{"2"}},
+		{"FloorDoubleNegSubTiny", []string{"0"}},
 	}
 
 	for _, target := range []codegen.Target{codegen.TargetC, codegen.TargetGo} {
 		t.Run(string(target), func(t *testing.T) {
-			for _, name := range []string{"ScaleByPow2Eq", "TextMaxTinyPow2"} {
+			for _, name := range []string{"ScaleByPow2Eq", "TextMaxCancelTiny"} {
 				if _, err := compileCalc(s, "Compiled::"+name, target); err == nil {
 					t.Errorf("%s compiled, want compile-time refusal", name)
 				}
@@ -109,6 +147,9 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 				{"RoundMaxSubTinyTwice", []string{"2"}},
 				{"CondFloorMaxSubTinyTwice", []string{"2"}},
 				{"FloorMaxSubTinyThrice", []string{"2"}},
+				{"TextMaxQuarter", []string{"3"}},
+				{"FloorMaxLargeInt", []string{"115792089237316195423570985008687907853269984665640564039457584007913129639936"}},
+				{"FloorDoubleNegSubTiny", []string{"2"}},
 			} {
 				exe, _ := fixtureCalc(t, s, sc.calc, target)
 				steps, ok := stepsTaken(t, s, sc, 1<<20)
@@ -133,6 +174,20 @@ func TestCompiledCondExtremumOperands(t *testing.T) {
 				}
 			}
 			t.Setenv(runtime.MaxStepsEnvVar, strconv.FormatInt(runtime.DefaultBudgets().MaxSteps, 10))
+			for _, bc := range []struct {
+				calc, arg, bits string
+			}{
+				{"FloorMaxCancelQuarter", "2305843009213693952", "64"},
+				{"FloorMaxCancelTiny", "115792089237316195423570985008687907853269984665640564039457584007913129639936", "310"},
+			} {
+				exe, _ := fixtureCalc(t, s, bc.calc, target)
+				cmd := exec.Command(exe, bc.arg)
+				cmd.Env = append(os.Environ(), "OPENSYSML_MAX_INTEGER_BITS="+bc.bits)
+				out, err := cmd.CombinedOutput()
+				if err == nil || !strings.Contains(string(out), "rational size limit exceeded") {
+					t.Errorf("%s(%s) with %s bits: err=%v out=%q, want rational size limit exceeded", bc.calc, bc.arg, bc.bits, err, out)
+				}
+			}
 		})
 	}
 }
