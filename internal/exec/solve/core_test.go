@@ -471,6 +471,17 @@ func TestExplainCoreFailures(t *testing.T) {
 	}
 }
 
+const satDelay = 50 * time.Millisecond
+
+func TestExplainCountsBothSatisfiableChecks(t *testing.T) {
+	solver := fakeSolver(t, "delayed-sat")
+	solver.Env = append(solver.Env, "OPENSYSML_TEST_SOLVER_MODEL=((|test::C::i| 4))")
+	result := explained(t, solver, intQuery(t), StatusSat)
+	if result.Elapsed < 2*satDelay {
+		t.Fatalf("elapsed %v, want at least %v for the labelled check and witness replay", result.Elapsed, 2*satDelay)
+	}
+}
+
 // Explaining a query no verdict was reached about carries no core, and an
 // undecided verdict stays undecided.
 func TestExplainWithoutAnUnsatVerdict(t *testing.T) {
