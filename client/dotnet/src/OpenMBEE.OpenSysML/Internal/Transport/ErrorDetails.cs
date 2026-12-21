@@ -64,18 +64,19 @@ internal static class ErrorDetails
             if (detail.ValueKind != JsonValueKind.Object
                 || !detail.TryGetProperty("type", out var type)
                 || type.ValueKind != JsonValueKind.String
-                || type.GetString() != Wire.QueryResultView.Descriptor.FullName
+                || !type.ValueEquals(Wire.QueryResultView.Descriptor.FullName)
                 || !detail.TryGetProperty("value", out var value)
                 || value.ValueKind != JsonValueKind.String)
             {
                 continue;
             }
 
+            // GetString throws InvalidOperationException on an escaped lone surrogate, which no base64 holds.
             try
             {
                 return Wire.QueryResultView.Parser.ParseFrom(Base64(value.GetString()!)).Text;
             }
-            catch (Exception error) when (error is FormatException or InvalidProtocolBufferException)
+            catch (Exception error) when (error is FormatException or InvalidProtocolBufferException or InvalidOperationException)
             {
             }
         }

@@ -241,8 +241,8 @@ argument and the diagnostics RPC shape in `client/python/tests/test_connection.p
 `client/python/tests/test_refresh_diagnostics.py`.
 
 The .NET client does the same with `ConnectionOptions.UserLibraryPath`, or
-`OPENSYSML_USER_LIBRARY_PATH` when that is unset, which only a private service takes; that child is also given a token of its own, so no other process on the host
-reaches the library through it. `Connection.GetUserLibraryDiagnosticsAsync(options,
+`OPENSYSML_USER_LIBRARY_PATH` when that is unset, which only a private service takes; that child is also given a bearer token of its own, and a call
+without that token is refused as `Unauthenticated`. `Connection.GetUserLibraryDiagnosticsAsync(options,
 strictConformance)` asks for the diagnostics and `ServerInfo.UserLibraryConfigured` reports the
 configured status. `client/dotnet/test/OpenMBEE.OpenSysML.Tests/UserLibraryTests.cs` covers the
 child argument, reuse identity and request shape.

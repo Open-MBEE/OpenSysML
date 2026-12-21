@@ -101,6 +101,42 @@ public sealed class ModelQueryViewTests
         Assert.Equal(string.Empty, refused.ResultView);
     }
 
+    [Theory]
+    [MemberData(nameof(UnreadableConnectDetails))]
+    public async Task AConnectRefusalKeepsItsStatusWhateverItsDetailsHold(ClientWire wire, string details)
+    {
+        using var handler = Serving(wire);
+        handler.Respond = (_, _) => Task.FromResult(ConnectResponses.Error(
+            System.Net.HttpStatusCode.BadRequest,
+            $$"""{"code":"invalid_argument","message":"bad","details":{{details}}}"""));
+        await using var connection = await FakeConnection.OpenAsync(handler);
+        var model = connection.ModelByHash(Hash);
+        var token = TestContext.Current.CancellationToken;
+
+        ServiceException[] refused =
+        [
+            await Assert.ThrowsAsync<ServiceException>(() => model.QueryOslcAsync("oslc.select=*", token)),
+            await Assert.ThrowsAsync<ServiceException>(() => model.QueryAsViewAsync(Query.All, token)),
+        ];
+
+        Assert.All(refused, error =>
+        {
+            Assert.Equal(StatusCode.InvalidArgument, error.StatusCode);
+            Assert.Equal("bad", error.ServiceMessage);
+            Assert.Equal(string.Empty, error.ResultView);
+        });
+    }
+
+    public static MatrixTheoryData<ClientWire, string> UnreadableConnectDetails => new(
+        [ClientWire.ConnectProto, ClientWire.ConnectJson],
+        [
+            """[{"type":"sysml.QueryResultView","value":"\ud800"}]""",
+            """[{"type":"\ud800","value":"AA"}]""",
+            """[{"type":"sysml.QueryResultView","value":"CgH/"}]""",
+            """[{"type":"sysml.QueryResultView","value":"Q"}]""",
+            """[{"type":"sysml.QueryResultView","value":5},{"type":"sysml.QueryResultView"},null,[]]""",
+        ]);
+
     [Fact]
     public async Task AServiceThatCannotWriteTheViewIsNotAsked()
     {
