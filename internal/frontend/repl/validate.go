@@ -41,9 +41,16 @@ func (s *Session) validateVerdicts(ref string) []Verdict {
 	if err != nil {
 		return []Verdict{unresolvedVerdict(ref, err.Error())}
 	}
+	verdicts, _ := s.instanceVerdicts(ref, inst, label, made)
+	return verdicts
+}
+
+// instanceVerdicts validates inst (made, when the validation created it) as a whole;
+// unasserted when every object was reached and nothing is asserted about any.
+func (s *Session) instanceVerdicts(ref string, inst *runtime.Instance, label string, made *runtime.Instance) (verdicts []Verdict, unasserted bool) {
 	ctx, err := s.getOrCreateRuntime()
 	if err != nil {
-		return []Verdict{unresolvedVerdict(ref, err.Error())}
+		return []Verdict{unresolvedVerdict(ref, err.Error())}, false
 	}
 	// One question to the engines: the object as a whole, whose standing the
 	// summary verdict carries.
@@ -51,9 +58,9 @@ func (s *Session) validateVerdicts(ref string) []Verdict {
 		return ctx.ValidateObject(inst, s.docScopes())
 	}, analysis.ValidationAnswer)
 	if err != nil {
-		return []Verdict{unresolvedVerdict(ref, err.Error())}
+		return []Verdict{unresolvedVerdict(ref, err.Error())}, false
 	}
-	verdicts := make([]Verdict, 0, len(report.Verdicts)+1)
+	verdicts = make([]Verdict, 0, len(report.Verdicts)+1)
 	for _, v := range report.Verdicts {
 		verdicts = append(verdicts, s.withVerifications(objectVerdict(v, label), ctx, v.Requirement, v.Subject))
 	}
@@ -61,7 +68,7 @@ func (s *Session) validateVerdicts(ref string) []Verdict {
 	if made != nil {
 		summary.Lines = append(summary.Lines, startFailureLines(ctx, made, "  ")...)
 	}
-	return append(verdicts, standing(summary, plan))
+	return append(verdicts, standing(summary, plan)), len(report.Verdicts) == 0 && report.Complete()
 }
 
 // materializeUsage creates and holds an object of the usage a reference found none under,

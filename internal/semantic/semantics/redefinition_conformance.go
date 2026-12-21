@@ -42,6 +42,11 @@ type ConformanceViolation struct {
 	// written with and the type of Target none of them is related to.
 	FeatureTypes []*symbols.Symbol
 	TargetType   *symbols.Symbol
+	// TargetDirection is, for a ViolationDirection, the direction Target has in Feature's owner.
+	TargetDirection ast.FeatureDirection
+	// Position is Feature's 1-based parameter position when it redefines Target by position
+	// alone, and 0 for a written clause or a result parameter.
+	Position int
 }
 
 // ConformanceViolations returns the feature-conformance rules the declaration of
@@ -91,7 +96,10 @@ func (m *Model) ConformanceViolations(sym *symbols.Symbol) []ConformanceViolatio
 	// redefinition is, since a subsetting one is not held to it.
 	for _, target := range m.implicitParameterCounterparts(sym) {
 		if !redefined[target] {
-			out = append(out, m.directionViolations(sym, traits, target, sym.Decl)...)
+			for _, v := range m.directionViolations(sym, traits, target, sym.Decl) {
+				v.Position = m.parameterPosition(sym)
+				out = append(out, v)
+			}
 		}
 		if !written[target] {
 			out = append(out, m.restrictionViolations(sym, traits, target, sym.Decl)...)
@@ -200,6 +208,7 @@ func (m *Model) directionViolations(sym *symbols.Symbol, traits featureTraits,
 	}
 	return []ConformanceViolation{{
 		Kind: ViolationDirection, Feature: sym, Target: target, Ref: ref,
+		TargetDirection: targetDir,
 	}}
 }
 

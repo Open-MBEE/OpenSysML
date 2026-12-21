@@ -165,26 +165,38 @@ func (h *actionStmtHost) materializeOccurrence() (*Instance, error) {
 
 // statementOrder is how stmts may be ordered where the schedule picks it: a body's
 // statements are subactions no succession orders.
-func (h *actionStmtHost) statementOrder(stmts []lower.Statement) *lower.StatementOrder {
+func (h *actionStmtHost) statementOrder(at flowNode, stmts []lower.Statement) *lower.StatementOrder {
 	if len(stmts) < 2 {
 		return nil
 	}
-	order := h.exec.statementOrder(h.graph, nil, h.node, stmts)
+	order := h.orderOf(at, stmts)
 	if h.exec.ctx.scheduling().ordersStatements() || order.HasReversePrecedence() || order.HasSkipped() {
 		return order
 	}
 	return nil
 }
 
-func (h *actionStmtHost) statementFootprint(stmts []lower.Statement, i int) lower.Footprint {
-	order := h.exec.statementOrder(h.graph, nil, h.node, stmts)
-	fp := order.Footprint(i)
+// orderOf is the order of stmts: statements of the flow node at where one runs in
+// place, else of the host's body or a block within it.
+func (h *actionStmtHost) orderOf(at flowNode, stmts []lower.Statement) *lower.StatementOrder {
+	if at.graph != nil {
+		return h.exec.ctx.model.flowNodeStatementOrder(at, h.graph, stmts)
+	}
+	return h.exec.statementOrder(h.graph, nil, h.node, stmts)
+}
+
+func (h *actionStmtHost) statementFootprint(at flowNode, stmts []lower.Statement, i int) lower.Footprint {
+	fp := h.orderOf(at, stmts).Footprint(i)
 	if h.perf == nil || h.perf.node == nil {
 		return fp
 	}
 	// The stamped footprint depends only on the statement and the performed
 	// node, so each performance of a node computes it once, not per execution.
-	list, keyed := statementListKey(h.node, stmts)
+	of := h.node
+	if at.graph != nil {
+		of = at.node
+	}
+	list, keyed := statementListKey(of, stmts)
 	key := stampedFootprint{list: list, i: i, node: h.perf.node}
 	model := h.exec.ctx.model
 	if stamped, done := model.stamped[key]; done && keyed {

@@ -7,6 +7,33 @@ import (
 	"testing"
 )
 
+func TestProjectReadsFlowRelationshipEndsPastImpliedMembers(t *testing.T) {
+	fixture := loadExecutionFixture(t, `action observe {
+	action acquire { out image : Integer; }
+	action readout { in image : Integer; }
+	flow acquire.image to readout.image;
+	flow capture from acquire.image to readout.image;
+}
+calc def Ends :> Query {
+	in root : Element;
+	Project(source = WhereType(source = Descendants(source = root, relationships = true), type = "FlowUsage", exact = true), properties = ("source", "target"))
+}
+calc def EndPaths :> Query {
+	in rows : Element;
+	Project(source = rows, properties = ("capture.source", "capture.target"))
+}`)
+	observe := fixture.symbol(t, "observe")
+	const want = "Observatory::observe::acquire | Observatory::observe::readout"
+	result, err := fixture.execute(t, "Ends", Bindings{"root": {ElementValue(fixture.qualified(t, "Observatory"))}}, Options{})
+	if err != nil {
+		t.Fatalf("execute Ends: %v", err)
+	}
+	if got := rowCells(t, result); !slices.Equal(got, []string{want, want}) {
+		t.Fatalf("flow endpoint cells = %q, want two rows of %q", got, want)
+	}
+	assertProjectedRow(t, fixture, "EndPaths", observe, want)
+}
+
 // A connector's Relationship::source and target answer on the query leg although the connector inherits
 // the library's valueless `source` and `target` ends (Links::BinaryLink, Allocations::Allocation).
 func TestConnectorSourceAndTargetAnswerPastInheritedEnds(t *testing.T) {

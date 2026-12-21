@@ -39,6 +39,57 @@ func (ctx *Context) ModelRoot(sym *symbols.Symbol) bool {
 	return valueUsage(usage.Kind) || structureUsage(usage.Kind)
 }
 
+// DeclaredObjectUsage reports whether sym is a structure usage a namespace declares:
+// one an object is made of, which holds the usages nested in it.
+func (ctx *Context) DeclaredObjectUsage(sym *symbols.Symbol) bool {
+	if !ctx.ModelRoot(sym) {
+		return false
+	}
+	usage, ok := sym.Decl.(*ast.Usage)
+	return ok && structureUsage(usage.Kind)
+}
+
+// BoundObjects returns the objects a declared structure usage denotes when they are
+// not one object made of its own: those its value binds, or the several a collection
+// multiplicity holds, each required member made. Not bound for any other usage. open
+// spells what the model leaves undetermined or what is no object: nothing can be
+// validated of it, while objs are still the objects the usage certainly denotes.
+func (ctx *Context) BoundObjects(sym *symbols.Symbol) (objs []*Instance, open string, bound bool, err error) {
+	usage, ok := sym.Decl.(*ast.Usage)
+	if !ok || usage.Value == nil && !ctx.namesObjects(sym) {
+		return nil, "", false, nil
+	}
+	val, err := ctx.EvalDeclaredValue(sym)
+	if err != nil {
+		return nil, "", true, err
+	}
+	var elements []Value
+	if u := val.Undetermined(); u != nil {
+		elements, open = u.knownValues(), FormatValue(val)
+	} else {
+		if val, err = ctx.heldInFull(val); err != nil {
+			return nil, "", true, err
+		}
+		elements = elementsOf(val)
+	}
+	for _, elem := range elements {
+		if elem.Kind != ValInstance {
+			open = FormatValue(elem)
+			continue
+		}
+		inst, held, err := ctx.reachedObject(elem.Instance)
+		if err != nil {
+			return nil, "", true, err
+		}
+		if !held {
+			open = FormatValue(elem)
+			continue
+		}
+		objs = append(objs, inst)
+	}
+	return objs, open, true, nil
+}
+
 // ModelRootNamed is the context sym names, itself or as an alias of one.
 func (ctx *Context) ModelRootNamed(sym *symbols.Symbol) (*symbols.Symbol, bool) {
 	if sym != nil && sym.Kind == symbols.SymbolAlias {

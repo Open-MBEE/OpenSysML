@@ -104,6 +104,10 @@ var (
 		flags:    append(boolFlags("fix"), flags("rename", "extract-definition", "inline-definition")...),
 		sections: []string{"Refactoring the model"},
 	}
+	validateAllFeature = &feature{
+		name:  "validateall",
+		flags: boolFlags("validate-all"),
+	}
 	referenceFeature = &feature{
 		name: "reference",
 		flags: append(boolFlags("reference-releases"),
@@ -112,7 +116,7 @@ var (
 )
 
 // features lists every group, in the order their flags are declared.
-var features = []*feature{v1Feature, syncFeature, codegenFeature, docpdfFeature, fmiFeature, profileFeature, replextFeature, rewriteFeature, referenceFeature}
+var features = []*feature{v1Feature, syncFeature, codegenFeature, docpdfFeature, fmiFeature, profileFeature, replextFeature, rewriteFeature, validateAllFeature, referenceFeature}
 
 // link records the feature's files are in the build; declare is nil for a group owning no flag.
 func (f *feature) link(declare func(*flag.FlagSet)) {
