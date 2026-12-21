@@ -29,6 +29,9 @@ function test_parity_live()
     end
     assert_equal(element.id, 'App::engine', 'OSLC result identity');
     assert(~isempty(strfind(resultView, 'expose App::engine;')));
+    noMatches = model.query('oslc.where=sysml:name="NoSuchParityTestElement"');
+    assert(isstruct(noMatches) && ~isfield(noMatches, 'elements'), ...
+        'zero-match OSLC responses omit elements');
     rows = model.runDocumentQuery('', 'inlineQuery', ...
         'Project(Named("App::engine"), ("name"))', 'asView', true);
     assert_equal(numel(rows.rows), 1, 'view query rows');

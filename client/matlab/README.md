@@ -224,8 +224,9 @@ Graphs report cutoff warnings and completeness when the service supplies them.
 SysML v2 API query, use `opensysml.buildQuery` with `scope`, `select`, and
 `where` fields or construct its structured payload, then pass it to
 `model.query`. A structured query returns a cell array of element records
-with property maps; the OSLC form preserves its response record with an
-`elements` field. Request a second output, `[result, view] = model.query(...)`,
+with property maps; the OSLC form preserves the service's response record.
+It contains an `elements` field when there are matches and omits it when
+there are none. Request a second output, `[result, view] = model.query(...)`,
 to render the result as a SysML QueryResult view.
 
 `model.runDocumentQuery(queryId, 'bindings', bindings)` runs a named
