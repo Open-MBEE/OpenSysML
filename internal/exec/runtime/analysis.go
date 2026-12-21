@@ -340,10 +340,10 @@ func (ctx *Context) readEvalValue(obj *Objective, objSym *symbols.Symbol) bool {
 		return true
 	}
 	body := bodyScope(evalSym, evalSym.OwnerScope)
-	stmts := lower.CalcBodyWith(evalSym.Decl, lower.UnwrappedDeclMembers(evalSym.Decl), body, ctx.Resolver())
+	stmts, _ := lower.CalcBodyWithOrder(evalSym.Decl, lower.UnwrappedDeclMembers(evalSym.Decl), body, ctx.Resolver(), ctx.model.exprTable())
 	if len(stmts) == 1 {
-		if ret, ok := stmts[0].(lower.Return); ok && ret.Value != nil {
-			obj.Value, obj.Scope = ret.Value, ret.Scope
+		if ret, ok := stmts[0].(lower.Return); ok && ret.Valued() {
+			obj.Value, obj.Scope = treeOf(ctx.model.exprs, ret.ValueID), ret.Scope
 			return true
 		}
 	}

@@ -28,11 +28,11 @@ type Binding struct {
 // end multiplicity as written (`bind [0..1] a = b`), nil when none.
 type BindingEnd struct {
 	Path string
-	Expr ast.Node
+	expr ast.Node
 	// ExprID is Expr in the table the binding was interned in, 0 before it is.
 	ExprID program.ExprID
 	// Index selects one element of the feature Path reaches (`xs#(2)`), nil for the whole feature.
-	Index ast.Node
+	index ast.Node
 	// IndexID is Index in the table the binding was interned in.
 	IndexID      program.ExprID
 	Multiplicity *ast.Multiplicity
@@ -63,12 +63,19 @@ func (e BindingEnd) HolderPath() string {
 	return e.Path
 }
 
+// Stated reports whether the end states an expression: what it is evaluated from, or the
+// selection it is written as.
+func (e BindingEnd) Stated() bool { return e.expr != nil }
+
+// Selects reports whether the end selects one element of the feature its path reaches.
+func (e BindingEnd) Selects() bool { return e.index != nil }
+
 // Intern interns the expressions the binding's ends state in exprs, in the scope the
 // binding is evaluated in; one lowered apart from a flow has no ids until it is called.
 func (b *Binding) Intern(exprs *ExprTable) {
 	for i := range b.Ends {
-		b.Ends[i].ExprID = exprs.Intern(b.Ends[i].Expr, b.Scope)
-		b.Ends[i].IndexID = exprs.Intern(b.Ends[i].Index, b.Scope)
+		b.Ends[i].ExprID = exprs.Intern(b.Ends[i].expr, b.Scope)
+		b.Ends[i].IndexID = exprs.Intern(b.Ends[i].index, b.Scope)
 	}
 }
 
@@ -131,9 +138,9 @@ func lowerBinding(u *ast.Usage, scope *symbols.Scope) (Binding, bool) {
 		if _, failed := target.(*ast.ErrorNode); failed {
 			return Binding{}, false
 		}
-		ends[i] = BindingEnd{Path: FeaturePath(target), Expr: target, Multiplicity: end.Multiplicity}
+		ends[i] = BindingEnd{Path: FeaturePath(target), expr: target, Multiplicity: end.Multiplicity}
 		if index := end.AttachedIndex(); index != nil {
-			ends[i].Expr, ends[i].Index = end.AttachedSelection(), index
+			ends[i].expr, ends[i].index = end.AttachedSelection(), index
 		}
 	}
 	return Binding{Ends: ends, Scope: scope, Decl: u, Origin: bindingOrigin(u, scope), Multiplicity: u.Multiplicity}, true
@@ -182,8 +189,8 @@ func EndValueBindings(decl ast.Node, scope *symbols.Scope) []Binding {
 			}
 			out = append(out, Binding{
 				Ends: [2]BindingEnd{
-					{Path: endName + "." + name, Expr: u.Value},
-					{Expr: u.Value, Default: u.ValueIsDefault},
+					{Path: endName + "." + name, expr: u.Value},
+					{expr: u.Value, Default: u.ValueIsDefault},
 				},
 				Scope: endScope, Decl: u, Origin: bindingOrigin(u, endScope),
 			})
@@ -224,7 +231,7 @@ func (b Binding) ThroughEnds(roots map[string]string, owned map[string]bool, sel
 	out := b
 	for i, end := range b.Ends {
 		head, rest, _ := strings.Cut(end.Path, ".")
-		if end.Path == "" && end.Expr == nil {
+		if end.Path == "" && end.expr == nil {
 			return Binding{}, false
 		}
 		if end.Path == "" || len(end.Via) != 0 || owned[head] {

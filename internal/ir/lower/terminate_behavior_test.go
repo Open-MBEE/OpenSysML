@@ -79,9 +79,9 @@ func TestNamedTerminateNodeLowersToOrderedBehaviorAndCompletion(t *testing.T) {
 		t.Fatalf("completion vertex = %v, want the body's completion vertex", completion)
 	}
 	for _, trans := range graph.transitionsFrom(stateNamed(graph, "busy")) {
-		if trans.Trigger == nil {
-			if done, isState := trans.Target.(*ast.StateNode); !isState || done != completion {
-				t.Errorf("`then done` from busy targets %v, want the same completion vertex the terminate node hands on to", trans.Target)
+		if trans.trigger == nil {
+			if done, isState := trans.target.(*ast.StateNode); !isState || done != completion {
+				t.Errorf("`then done` from busy targets %v, want the same completion vertex the terminate node hands on to", trans.target)
 			}
 		}
 	}

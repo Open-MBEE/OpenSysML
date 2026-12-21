@@ -991,7 +991,7 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 		}
 		return flowNext, err
 	case lower.Declare:
-		if s.Binding && s.Value != nil {
+		if s.Binding && s.Valued() {
 			var cells *bodyCells
 			name := s.Name
 			if depth := len(e.env.frames); depth > 0 {
@@ -1016,7 +1016,7 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 					}
 				}
 			}
-			cell = e.ctx.registerBodyBinding(cells, name, s.Value, s.Scope, check, onDerived)
+			cell = e.ctx.registerBodyBinding(cells, name, treeOf(e.exprs, s.ValueID), s.Scope, check, onDerived)
 			if s.Restated {
 				cell.binding.context = func(*symbols.Scope) *EvalContext { return e.declaredIn(s) }
 			}
@@ -1035,7 +1035,7 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 		}
 		if s.BodyData {
 			value := Value{Kind: ValNull}
-			if s.Value != nil {
+			if s.Valued() {
 				evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 				if err != nil {
 					return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
@@ -1051,7 +1051,7 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 		// A block's declaration is the block's own feature, whatever output shares its name.
 		if len(e.env.frames) == 0 && e.host.declaredOutput(s.Name) {
 			value := Value{Kind: ValNull}
-			if s.Value != nil {
+			if s.Valued() {
 				evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 				if err != nil {
 					return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
@@ -1064,7 +1064,7 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 			e.env.data.setBody(e.ctx, s.Name, value)
 			return flowNext, nil
 		}
-		if s.Value != nil {
+		if s.Valued() {
 			evaluated, err := e.declaredIn(s).evalPayload(s.ValueID)
 			if err != nil {
 				return flowNext, fmt.Errorf("eval declaration %s: %w", s.Name, err)
@@ -1090,7 +1090,7 @@ func (e *stmtEngine) execute(stmt lower.Statement) (stmtFlow, error) {
 		return flowNext, e.declareUsage(s)
 	case lower.Return:
 		value := Value{Kind: ValNull}
-		if s.Value != nil {
+		if s.Valued() {
 			evaluated, err := e.eval(s.ValueID, s.Scope)
 			if err != nil {
 				return flowNext, fmt.Errorf("evaluating the returned expression: %w", err)
@@ -1189,7 +1189,7 @@ func (e *stmtEngine) ifStatement(stmt lower.If) (stmtFlow, error) {
 		if !holds && stmt.Else == nil {
 			return flowNext, nil
 		}
-		f = &branchFrame{elseBranch: !holds, control: e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Scope, stmt.Condition), true)}
+		f = &branchFrame{elseBranch: !holds, control: e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Scope, treeOf(e.exprs, stmt.ConditionID)), true)}
 		e.ctx.guardPerformed()
 	}
 	branch := stmt.Then
@@ -1344,7 +1344,7 @@ func (e *stmtEngine) blockFlow(block lower.Block) (stmtFlow, error) {
 		if len(successors) == 0 {
 			return flowNext, nil
 		}
-		f.node = successors[0].Target
+		f.node = graph.DeclOf(successors[0].TargetID)
 	}
 	return flowNext, nil
 }
@@ -1595,7 +1595,7 @@ func (e *stmtEngine) iteration(stmt lower.Loop, f *loopFrame, resumed bool) (flo
 			if !holds {
 				return flowNext, true, nil
 			}
-			f.control = e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Body.Scope.LoopGuard(), stmt.Condition), true)
+			f.control = e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Body.Scope.LoopGuard(), treeOf(e.exprs, stmt.ConditionID)), true)
 		}
 		if err := e.beginIterationBody(stmt, f); err != nil {
 			return flowNext, true, err
@@ -1614,16 +1614,16 @@ func (e *stmtEngine) iteration(stmt lower.Loop, f *loopFrame, resumed bool) (flo
 
 	// An `until` condition is tested after the iteration: the `loop` form keeps
 	// it in Condition, a `while` loop carrying one keeps it in Until.
-	until, untilID := stmt.Until, stmt.UntilID
+	untilID := stmt.UntilID
 	if stmt.Kind == ast.LoopUntil {
-		until, untilID = stmt.Condition, stmt.ConditionID
+		untilID = stmt.ConditionID
 	}
 	if untilID != 0 {
 		holds, err := e.loopCondition(untilID, stmt.Body.Scope, "condition of 'until'")
 		if err != nil {
 			return flowNext, true, err
 		}
-		f.control = unionSerials(f.control, e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Body.Scope.LoopGuard(), until), true))
+		f.control = unionSerials(f.control, e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Body.Scope.LoopGuard(), treeOf(e.exprs, untilID)), true))
 		return flowNext, holds, nil
 	}
 	return flowNext, false, nil
@@ -1650,7 +1650,7 @@ func (e *stmtEngine) forLoop(stmt lower.Loop) (stmtFlow, error) {
 		if err != nil {
 			return flowNext, fmt.Errorf("%s: %w", e.host.describe(), err)
 		}
-		f = &loopFrame{elements: elements, control: e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Scope, stmt.Collection), true)}
+		f = &loopFrame{elements: elements, control: e.ctx.standingOf(e.ctx.model.expressionFootprint(stmt.Scope, treeOf(e.exprs, stmt.CollectionID)), true)}
 		if f.perf, err = e.beginLoopPerformance(stmt); err != nil {
 			return flowNext, err
 		}
@@ -1730,7 +1730,7 @@ func stmtLabel(stmt lower.Statement) string {
 	case lower.If:
 		return "if"
 	case lower.Loop:
-		return loopLabel(s.Kind, s.Variable, s.Condition != nil)
+		return loopLabel(s.Kind, s.Variable, s.Conditioned())
 	case lower.Effect:
 		return s.Kind.String()
 	case lower.Assert:

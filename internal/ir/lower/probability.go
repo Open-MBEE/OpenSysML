@@ -33,20 +33,20 @@ const acceptPrefix = "accept "
 // Probability is the weight a succession's `@Probability { p = ...; }` states for
 // its branch: the expression bound to p, read where the succession's guard is.
 type Probability struct {
-	Expr ast.Node
+	expr ast.Node
 	// ExprID is Expr in the table of the flow or machine the weight was lowered for.
 	ExprID program.ExprID
-	// Node is the annotation, for the span a message about the weight points at.
-	Node ast.Node
+	// node is the annotation, for the span a message about the weight points at.
+	node ast.Node
 }
 
 // Span is where the annotation is written.
-func (p *Probability) Span() source.Span { return p.Node.Span() }
+func (p *Probability) Span() source.Span { return p.node.Span() }
 
 // Constant is the weight when its expression is a number computed from literals
 // alone (0.7, 1 - 0.3); a weight computed from features is known only when drawn.
 func (p *Probability) Constant() (float64, bool) {
-	v, ok := semantics.EvalConst(p.Expr)
+	v, ok := semantics.EvalConst(p.expr)
 	if !ok || !v.IsNumeric() {
 		return 0, false
 	}
@@ -56,7 +56,7 @@ func (p *Probability) Constant() (float64, bool) {
 // constantNonNumber reports a weight computed from literals alone that is no
 // number at all (true, *): a value the draw could never take as a probability.
 func (p *Probability) constantNonNumber() bool {
-	v, ok := semantics.EvalConst(p.Expr)
+	v, ok := semantics.EvalConst(p.expr)
 	return ok && !v.IsNumeric()
 }
 
@@ -217,7 +217,7 @@ func (r *probabilityReader) probabilityOf(annotation ast.Node, body []ast.Node) 
 		if p != nil {
 			return nil, &ProbabilityError{Node: usage, Reason: "p is bound twice"}
 		}
-		p = &Probability{Expr: usage.Value, Node: annotation}
+		p = &Probability{expr: usage.Value, node: annotation}
 	}
 	if p == nil {
 		return nil, &ProbabilityError{Node: annotation,
@@ -258,7 +258,7 @@ func checkProbabilities(graph *flowDraft) error {
 		if _, decision := node.(*ast.DecisionNode); !decision {
 			for _, edge := range edges {
 				if edge.Probability != nil {
-					return &ProbabilityError{Node: edge.Probability.Node, Reason: fmt.Sprintf(
+					return &ProbabilityError{Node: edge.Probability.node, Reason: fmt.Sprintf(
 						"the succession out of %s is weighted, but only a succession out of a decision node can be",
 						controlNodeName(node))}
 				}
@@ -286,8 +286,8 @@ func checkConstantWeights(node ast.Node, edges []ActionEdge) error {
 	sum, allConstant := 0.0, true
 	for _, edge := range edges {
 		if edge.Probability.constantNonNumber() {
-			return &ProbabilityError{Node: edge.Probability.Node, Reason: fmt.Sprintf(
-				"p = %s is not a number", writtenValue(edge.Probability.Expr))}
+			return &ProbabilityError{Node: edge.Probability.node, Reason: fmt.Sprintf(
+				"p = %s is not a number", writtenValue(edge.Probability.expr))}
 		}
 		w, ok := edge.Probability.Constant()
 		if !ok {
@@ -295,8 +295,8 @@ func checkConstantWeights(node ast.Node, edges []ActionEdge) error {
 			continue
 		}
 		if !WeightInRange(w) {
-			return &ProbabilityError{Node: edge.Probability.Node, Reason: fmt.Sprintf(
-				"p = %s lies outside 0.0..1.0", writtenValue(edge.Probability.Expr))}
+			return &ProbabilityError{Node: edge.Probability.node, Reason: fmt.Sprintf(
+				"p = %s lies outside 0.0..1.0", writtenValue(edge.Probability.expr))}
 		}
 		sum += w
 	}
@@ -311,10 +311,10 @@ func checkConstantWeights(node ast.Node, edges []ActionEdge) error {
 // successionNode is the declaration a message about an edge points at: its own,
 // or its source node's for an implied succession.
 func successionNode(edge ActionEdge) ast.Node {
-	if edge.Decl != nil {
-		return edge.Decl
+	if edge.decl != nil {
+		return edge.decl
 	}
-	return edge.Source
+	return edge.source
 }
 
 // TriggerName describes a transition's trigger for a diagnostic and a choice
@@ -335,6 +335,67 @@ func TriggerName(trigger ast.Node) string {
 	default:
 		return fmt.Sprintf("%T", trigger)
 	}
+}
+
+// TriggerKind is the kind of event an accept or a transition waits for.
+type TriggerKind uint8
+
+const (
+	// TriggerNone is no event: a completion transition, an accept taking a message.
+	TriggerNone TriggerKind = iota
+	TriggerAccept
+	TriggerCall
+	TriggerChange
+	TriggerAfter
+	TriggerAt
+	// TriggerOther is a trigger written as none of these, which no run executes.
+	TriggerOther
+)
+
+// Timed reports a trigger waiting for the clock, relative or absolute.
+func (k TriggerKind) Timed() bool { return k == TriggerAfter || k == TriggerAt }
+
+// Awaited is what an accept or a transition waits for, as a run asks it of the record.
+type Awaited struct {
+	Kind TriggerKind
+	// Name names the event as a trace does (`accept Ping`, `time`), "" for none.
+	Name string
+	// Text describes the event as it was written (`accept after delay`), for a diagnostic.
+	Text string
+}
+
+// awaitedOf describes the event trigger waits for.
+func awaitedOf(trigger ast.Node) Awaited {
+	awaited := Awaited{Name: TriggerName(trigger), Text: TriggerName(trigger)}
+	switch t := trigger.(type) {
+	case nil:
+	case *ast.AcceptEvent:
+		awaited.Kind = TriggerAccept
+	case *ast.CallEvent:
+		awaited.Kind = TriggerCall
+	case *ast.ChangeEvent:
+		awaited.Kind = TriggerChange
+		awaited.Text = joinWords("accept", "when", ast.SimpleName(t.Condition))
+	case *ast.TimeEvent:
+		awaited.Kind, awaited.Text = TriggerAfter, joinWords("accept", "after", ast.SimpleName(t.Duration))
+		if t.Absolute {
+			awaited.Kind, awaited.Text = TriggerAt, joinWords("accept", "at", ast.SimpleName(t.Duration))
+		}
+	default:
+		awaited.Kind = TriggerOther
+	}
+	return awaited
+}
+
+// joinWords joins the words of a description, dropping the ones that are empty.
+func joinWords(words ...string) string {
+	kept := make([]string, 0, len(words))
+	for _, w := range words {
+		if w != "" {
+			kept = append(kept, w)
+		}
+	}
+	return strings.Join(kept, " ")
 }
 
 // orAnyName names a type or operation, or reports that any is accepted.
@@ -379,8 +440,8 @@ func triggerKey(trans *Transition, resolver *resolve.Resolver) string {
 		}
 		return exprKeyOrUnique(node)
 	}
-	key := TriggerName(trans.Trigger)
-	switch t := trans.Trigger.(type) {
+	key := TriggerName(trans.trigger)
+	switch t := trans.trigger.(type) {
 	case nil:
 		return ""
 	case *ast.AcceptEvent:
@@ -413,8 +474,8 @@ func triggerKey(trans *Transition, resolver *resolve.Resolver) string {
 // triggerSpelling is the trigger's human spelling, for diagnostics — the
 // resolved group key would name symbols a reader does not write.
 func triggerSpelling(trans *Transition) string {
-	key := TriggerName(trans.Trigger)
-	switch t := trans.Trigger.(type) {
+	key := TriggerName(trans.trigger)
+	switch t := trans.trigger.(type) {
 	case *ast.AcceptEvent:
 		if t.Subsets != nil {
 			key = "accept :> " + triggerOperand(t.Subsets)
@@ -710,7 +771,7 @@ func checkTransitionProbabilities(graph *StateGraph) error {
 			// A weight on a branch no pick draws among is refused outright.
 			for _, trans := range transitions {
 				if trans.Probability != nil {
-					return &ProbabilityError{Node: trans.Probability.Node, Reason: fmt.Sprintf(
+					return &ProbabilityError{Node: trans.Probability.node, Reason: fmt.Sprintf(
 						"a transition out of a %s cannot be weighted; Probability weights the branches of a choice or junction, a state's completion transitions, or the transitions on one trigger",
 						pseudo.Kind)}
 				}
@@ -759,9 +820,9 @@ func checkTransitionGroup(source ast.Node, transitions []*Transition, group []in
 	for _, pos := range group {
 		p := transitions[pos].Probability
 		if p.constantNonNumber() {
-			return &ProbabilityError{Node: p.Node, Reason: fmt.Sprintf(
+			return &ProbabilityError{Node: p.node, Reason: fmt.Sprintf(
 				"weight of %s out of %s: p = %s is not a number",
-				transitionLabel(transitions, pos), transitionVertexName(source), writtenValue(p.Expr))}
+				transitionLabel(transitions, pos), transitionVertexName(source), writtenValue(p.expr))}
 		}
 		w, ok := p.Constant()
 		if !ok {
@@ -769,9 +830,9 @@ func checkTransitionGroup(source ast.Node, transitions []*Transition, group []in
 			continue
 		}
 		if !WeightInRange(w) {
-			return &ProbabilityError{Node: p.Node, Reason: fmt.Sprintf(
+			return &ProbabilityError{Node: p.node, Reason: fmt.Sprintf(
 				"weight of %s out of %s: p = %s lies outside 0.0..1.0",
-				transitionLabel(transitions, pos), transitionVertexName(source), writtenValue(p.Expr))}
+				transitionLabel(transitions, pos), transitionVertexName(source), writtenValue(p.expr))}
 		}
 		sum += w
 	}
@@ -809,7 +870,7 @@ func transitionLabel(transitions []*Transition, pos int) string {
 	if transitions[pos].Name != "" {
 		return "transition " + transitions[pos].Name
 	}
-	return fmt.Sprintf("%d->%s", pos+1, vertexNameOf(transitions[pos].Target))
+	return fmt.Sprintf("%d->%s", pos+1, vertexNameOf(transitions[pos].target))
 }
 
 // vertexNameOf names a transition's endpoint vertex, "" for anything else.

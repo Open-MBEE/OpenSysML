@@ -60,8 +60,8 @@ func (m *Model) ExprConformsToLibrary(scope *symbols.Scope, node ast.Node, fqn s
 
 // TimeEventType names the library type a time trigger's argument must be a value
 // of: a DurationValue after `after`, a TimeInstantValue after `at`.
-func TimeEventType(t *ast.TimeEvent) string {
-	if t.Absolute {
+func TimeEventType(absolute bool) string {
+	if absolute {
 		return FQNTimeInstantValue
 	}
 	return FQNDurationValue
@@ -73,7 +73,7 @@ func (m *Model) TimeEventConforms(scope *symbols.Scope, t *ast.TimeEvent) Confor
 	if t == nil || t.Duration == nil {
 		return conformanceUnknown()
 	}
-	return m.ExprConformsToLibrary(scope, t.Duration, TimeEventType(t))
+	return m.ExprConformsToLibrary(scope, t.Duration, TimeEventType(t.Absolute))
 }
 
 // ExprConformsTo reports whether an expression's value conforms to want, as far

@@ -181,7 +181,7 @@ func TestRegionPseudostateLeavingEveryRegion(t *testing.T) {
 	if len(exec.activeConfig.regionStates) != 0 {
 		t.Errorf("regions still active: %v", regionConfig(exec))
 	}
-	if got := exec.getCurrentState(); got == nil || got.Name != "outside" {
+	if got := exec.getCurrentState(); exec.nameOfState(got) != "outside" {
 		t.Fatalf("current state = %v, want outside", got)
 	}
 	for _, name := range []string{"leftExits", "rightExits"} {
@@ -275,7 +275,7 @@ func TestRegionPseudostateExitRecordsHistory(t *testing.T) {
 
 	// A junction reached from inside the left region routes out of the whole state.
 	advanceRegion(t, exec, "left", "lwork", "out")
-	if got := exec.getCurrentState(); got == nil || got.Name != "away" {
+	if got := exec.getCurrentState(); exec.nameOfState(got) != "away" {
 		t.Fatalf("current state = %v, want away (the junction routes out of outer)", got)
 	}
 	if len(exec.activeConfig.regionStates) != 0 {

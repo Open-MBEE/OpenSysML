@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/lower"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/program"
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/symbols"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/ast"
 )
@@ -33,7 +34,7 @@ func (c *checker) footprintOf(m enabledMove) lower.Footprint {
 		return standing(exec, exec.tokens[exec.tokenIndex(m.Token)])
 	case *StateExecutor:
 		if m.Kind == moveDoStep {
-			return doStepFootprint(exec, m.Node)
+			return doStepFootprint(exec, m.State)
 		}
 		return dispatchFootprint(exec)
 	}
@@ -55,7 +56,7 @@ func standing(exec *ActionExecutor, t Token) lower.Footprint {
 func machineStanding(e *StateExecutor) lower.Footprint {
 	fp := dispatchFootprint(e)
 	for _, act := range e.doActions {
-		fp = unionFootprints(fp, doStepFootprint(e, e.stateDecl(act.state)))
+		fp = unionFootprints(fp, doStepFootprint(e, act.state))
 	}
 	return fp
 }
@@ -70,14 +71,14 @@ func dispatchFootprint(e *StateExecutor) lower.Footprint {
 	}
 	var fp lower.Footprint
 	footprints := e.graph.TransitionFootprints()
-	seen := make(map[*ast.StateNode]bool)
+	seen := make(map[program.StateID]bool)
 	for _, leaf := range e.activeStates() {
 		for _, state := range e.getParentChain(leaf) {
 			if seen[state] {
 				continue
 			}
 			seen[state] = true
-			for _, trans := range e.transitionsFrom(state) {
+			for _, trans := range e.transitionsFrom(program.StateVertex(state)) {
 				fp = unionFootprints(fp, footprints[trans])
 				if channel, takes := triggerChannel(trans); takes {
 					fp.Accepts = append(fp.Accepts, channel)
@@ -99,14 +100,14 @@ func withDrop(e *StateExecutor, fp lower.Footprint) lower.Footprint {
 // triggerChannel is the bus channel a transition's trigger takes its occurrence
 // from, for an accept or call trigger; none for a completion, time or change one.
 func triggerChannel(trans *lower.Transition) (lower.Channel, bool) {
-	switch t := trans.Trigger.(type) {
-	case *ast.AcceptEvent:
+	switch trans.Awaits.Kind {
+	case lower.TriggerAccept:
 		channel := lower.Channel{Port: trans.Via}
-		if typed := ast.AsQualifiedName(t.SignalType); typed != nil {
+		if typed := trans.SignalType; typed != nil {
 			channel.Signal, channel.Type, channel.Scope = lower.FeaturePath(typed), typed, trans.Scope
 		}
 		return channel, true
-	case *ast.CallEvent:
+	case lower.TriggerCall:
 		return lower.Channel{Port: trans.Via}, true
 	}
 	return lower.Channel{}, false
@@ -115,9 +116,9 @@ func triggerChannel(trans *lower.Transition) (lower.Channel, bool) {
 // doStepFootprint is what one step of the state's do behavior runs: a move of a
 // token of the flow it runs, else the rest of the behavior paused mid-way, covered
 // by that behavior's, or the next one pending.
-func doStepFootprint(e *StateExecutor, state ast.Node) lower.Footprint {
+func doStepFootprint(e *StateExecutor, state program.StateID) lower.Footprint {
 	for _, act := range e.doActions {
-		if e.stateDecl(act.state) != state {
+		if act.state != state {
 			continue
 		}
 		if run := act.run; run != nil {

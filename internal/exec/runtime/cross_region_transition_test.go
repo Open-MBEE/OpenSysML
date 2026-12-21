@@ -167,7 +167,7 @@ func TestCrossRegionTransitionIntoInactiveCompositeRecordsTheEnteredState(t *tes
 	}
 }`)
 
-	if got := exec.getCurrentState(); got == nil || got.Name != "done" {
+	if got := exec.getCurrentState(); exec.nameOfState(got) != "done" {
 		t.Fatalf("current state = %v, want done", got)
 	}
 	if got := intValue(t, exec.stateData, "rtargetExits"); got != 1 {
@@ -306,7 +306,7 @@ func TestNestedTransitionExitsUpToTheLCA(t *testing.T) {
 	if len(exec.activeConfig.regionStates) != 0 {
 		t.Errorf("regions still active: %v", regionConfig(exec))
 	}
-	if got := exec.getCurrentState(); got == nil || got.Name != "done" {
+	if got := exec.getCurrentState(); exec.nameOfState(got) != "done" {
 		t.Fatalf("current state = %v, want done", got)
 	}
 	for _, name := range []string{"innerExits", "outerExits"} {
@@ -353,7 +353,7 @@ func TestTransitionOutOfCompositeStateExitsEveryRegion(t *testing.T) {
 	if len(exec.activeConfig.regionStates) != 0 {
 		t.Errorf("regions still active: %v", regionConfig(exec))
 	}
-	if got := exec.getCurrentState(); got == nil || got.Name != "done" {
+	if got := exec.getCurrentState(); exec.nameOfState(got) != "done" {
 		t.Fatalf("current state = %v, want done", got)
 	}
 	for _, name := range []string{"leftExits", "rightExits", "runningExits"} {
@@ -411,7 +411,7 @@ func TestTransitionOutOfCompositeStateExitsNestedStatesOnce(t *testing.T) {
 	if len(exec.activeConfig.regionStates) != 0 {
 		t.Errorf("regions still active: %v", regionConfig(exec))
 	}
-	if got := exec.getCurrentState(); got == nil || got.Name != "done" {
+	if got := exec.getCurrentState(); exec.nameOfState(got) != "done" {
 		t.Fatalf("current state = %v, want done", got)
 	}
 	for _, name := range []string{"midExits", "wrapperExits", "deepExits"} {

@@ -446,6 +446,12 @@
           "description": "The `else` branch of a decision, taken when no guarded branch of the same decision is.",
           "type": "boolean"
         },
+        "flow": {
+          "description": "The 1-based position, among the `flows` of the node the succession leaves, of the succession flow it carries; absent for a succession that carries none.",
+          "maximum": 4294967295,
+          "minimum": 0,
+          "type": "integer"
+        },
         "gate": {
           "$ref": "#/$defs/edgeRef",
           "description": "That succession, when it is in this flow."

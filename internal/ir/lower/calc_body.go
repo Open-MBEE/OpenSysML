@@ -222,7 +222,7 @@ func CalcSteps(body []Statement) []Statement {
 	steps := make([]Statement, 0, len(body))
 	for _, stmt := range body {
 		ret, ok := stmt.(Return)
-		if ok && isOutputBinding(ret.Node) {
+		if ok && isOutputBinding(ret.node) {
 			continue
 		}
 		steps = append(steps, stmt)
@@ -251,7 +251,7 @@ func calcStepOf(member ast.Node, scope *symbols.Scope, resolver *resolve.Resolve
 			return nil, false
 		}
 		if m.IsSuccessionFlow() || m.Kind == ast.UsageSuccession {
-			return Unsupported{Description: statedFlowKeyword(member), Node: member, Scope: scope}, true
+			return Unsupported{Description: statedFlowKeyword(member), node: member, Scope: scope}, true
 		}
 		return usageStatement(m, scope)
 	case *ast.Definition, *ast.Documentation, *ast.Comment, *ast.TextualRepresentation, *ast.PrefixMetadata, *ast.Import, *ast.Alias:
@@ -261,10 +261,10 @@ func calcStepOf(member ast.Node, scope *symbols.Scope, resolver *resolve.Resolve
 		return nil, false
 	case *ast.ControlFlowEdge, *ast.InitialNode, *ast.ForkNode, *ast.JoinNode,
 		*ast.MergeNode, *ast.DecisionNode, *ast.FinalNode:
-		return Unsupported{Description: statedFlowKeyword(member), Node: member, Scope: scope}, true
+		return Unsupported{Description: statedFlowKeyword(member), node: member, Scope: scope}, true
 	default:
 		if ast.IsExpression(member) {
-			return Return{Value: member, Node: member, Scope: scope}, true
+			return Return{value: member, node: member, Scope: scope}, true
 		}
 		return lowerStatement(member, scope, resolver, exprs, nil), true
 	}
@@ -334,7 +334,7 @@ func calcGraphStatementOrders(graph *ActionGraph) {
 func calcStatementOrders(stmt Statement) Statement {
 	switch nested := stmt.(type) {
 	case If:
-		if node, ok := nested.Node.(*ast.IfActionNode); ok {
+		if node, ok := nested.node.(*ast.IfActionNode); ok {
 			if node.Then != nil {
 				nested.Then = calcBlock(nested.Then, node.Then.Body)
 			}
@@ -372,7 +372,7 @@ func calcSuccessionEnd(member ast.Node, name *ast.QualifiedName, stmts []Stateme
 			continue
 		}
 		if unsupported, ok := stmt.(Unsupported); ok {
-			if _, succession := unsupported.Node.(*ast.SuccessionEdge); succession {
+			if _, succession := unsupported.node.(*ast.SuccessionEdge); succession {
 				continue
 			}
 		}
@@ -393,21 +393,21 @@ func StatementNode(stmt Statement) ast.Node {
 	case Block:
 		return s.Node
 	case Declare:
-		return s.Node
+		return s.node
 	case DeclareUsage:
-		return s.Node
+		return s.node
 	case Effect:
 		return s.Node
 	case If:
-		return s.Node
+		return s.node
 	case Loop:
 		return s.Node
 	case Return:
-		return s.Node
+		return s.node
 	case Send:
-		return s.Node
+		return s.node
 	case Unsupported:
-		return s.Node
+		return s.node
 	default:
 		return nil
 	}
@@ -441,15 +441,15 @@ func usageStatement(u *ast.Usage, scope *symbols.Scope) (Statement, bool) {
 		// An initial value (`:=`) is what the output holds when the body starts,
 		// for its assignments to replace; a binding (`=`) is the value it returns.
 		if u.ValueIsInitial && name != "" {
-			return Declare{Name: name, Value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), Node: u, Scope: scope, Symbol: scope.MemberDeclaring(u)}, true
+			return Declare{Name: name, value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), node: u, Scope: scope, Symbol: scope.MemberDeclaring(u)}, true
 		}
-		return Return{Value: u.Value, Node: u, Scope: scope}, true
+		return Return{value: u.Value, node: u, Scope: scope}, true
 	}
 	if u.Kind == ast.UsageAttribute && name != "" {
-		return Declare{Name: name, Value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), Node: u, Scope: scope, Symbol: scope.MemberDeclaring(u)}, true
+		return Declare{Name: name, value: u.Value, Binding: valueIsBinding(u.Value, u.ValueIsInitial, u.ValueIsDefault), node: u, Scope: scope, Symbol: scope.MemberDeclaring(u)}, true
 	}
 	if (u.Kind == ast.UsageCalc || u.Kind == ast.UsageAnalysisCase || u.Kind == ast.UsageVerificationCase) && name != "" {
-		return DeclareUsage{Name: name, Node: u, Scope: scope}, true
+		return DeclareUsage{Name: name, node: u, Scope: scope}, true
 	}
 	return nil, false
 }

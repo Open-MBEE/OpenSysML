@@ -285,28 +285,39 @@ func (a Assign) Chained() bool { return a.Chain != nil }
 // Signal names the signal type the send posts: the type its message names, else
 // the form its message was written in where it is a value.
 func (s Send) Signal() string {
-	switch m := s.Message.(type) {
+	switch m := s.message.(type) {
 	case *ast.QualifiedName:
 		return ast.QualifiedText(m)
 	case *ast.InvocationExpr:
 		return ast.QualifiedText(m.Type)
 	}
-	return traceLabel(s.Message)
+	return traceLabel(s.message)
 }
 
 // Written is where the flow was declared and whether it was declared at all.
 func (f ObjectFlow) Written() (source.Span, bool) {
-	if f.Decl == nil {
+	if f.decl == nil {
 		return source.Span{}, false
 	}
-	return f.Decl.Span(), true
+	return f.decl.Span(), true
 }
 
 // Carrying reports whether the succession is the one flow's declaration states.
-func (e ActionEdge) Carrying(flow ObjectFlow) bool { return e.Carries && e.Decl == flow.Decl }
+func (e ActionEdge) Carrying(flow ObjectFlow) bool {
+	return e.Flow != 0 && e.Flow == flow.Index && e.SourceID == flow.SourceID
+}
+
+// FlowKey names an object flow within its graph: the node it leaves and its position among that node's.
+type FlowKey struct {
+	Source program.NodeID
+	Index  uint32
+}
+
+// Key is the flow's name within its graph.
+func (f ObjectFlow) Key() FlowKey { return FlowKey{Source: f.SourceID, Index: f.Index} }
 
 // CountsTarget reports whether the succession states a multiplicity at its target end.
-func (e ActionEdge) CountsTarget() bool { return e.TargetMultiplicity != nil }
+func (e ActionEdge) CountsTarget() bool { return e.targetMultiplicity != nil }
 
 // ScopeOf is the namespace the node behind id owns, nil for none.
 func (g *ActionGraph) ScopeOf(id program.NodeID) *symbols.Scope {
@@ -322,7 +333,7 @@ func (e *ExprEntry) Footprint(resolver *resolve.Resolver, sem *semantics.Model, 
 }
 
 // Gated reports a succession flow a succession leads to, which may guard it.
-func (f ObjectFlow) Gated() bool { return f.Gate != nil }
+func (f ObjectFlow) Gated() bool { return f.gate != nil }
 
 // statedMultiplicities adds to into the multiplicity each node of the flow states, by its declaration.
 func (g *ActionGraph) statedMultiplicities(into map[ast.Node]*ast.Multiplicity) {

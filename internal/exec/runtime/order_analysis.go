@@ -54,7 +54,7 @@ func (ctx *Context) analyzeBodyOrderNode(sym *symbols.Symbol) *bodyOrderAnalysis
 				}
 				return true
 			})
-			ctx.analyzeOrderStatements(shape.Steps, analysis)
+			ctx.analyzeOrderStatements(shape.Steps, &shape.Exprs, analysis)
 			if shape.Performs() {
 				analysis.effects = true
 			}
@@ -63,7 +63,7 @@ func (ctx *Context) analyzeBodyOrderNode(sym *symbols.Symbol) *bodyOrderAnalysis
 			}
 			for _, binding := range shape.Bindings {
 				for _, end := range binding.Ends {
-					ctx.analyzeOrderExpression(end.Expr, binding.Scope, analysis)
+					ctx.analyzeOrderExpression(treeOf(&shape.BindingExprs, end.ExprID), binding.Scope, analysis)
 				}
 			}
 			ctx.analyzeOrderExpression(shape.resultExpr(), shape.BodyScope(), analysis)
@@ -107,7 +107,7 @@ func (ctx *Context) analyzeOrderConditions(conditions []Condition, analysis *bod
 					analysis.effects = true
 				}
 			}
-			ctx.analyzeOrderStatements(condition.Steps.Stmts, analysis)
+			ctx.analyzeOrderStatements(condition.Steps.Stmts, ctx.model.exprs, analysis)
 		}
 		ctx.analyzeOrderExpression(condition.Expr, condition.Scope, analysis)
 		for _, constraint := range condition.Constraints {
@@ -117,57 +117,57 @@ func (ctx *Context) analyzeOrderConditions(conditions []Condition, analysis *bod
 	}
 }
 
-func (ctx *Context) analyzeOrderStatements(stmts []lower.Statement, analysis *bodyOrderAnalysis) {
+func (ctx *Context) analyzeOrderStatements(stmts []lower.Statement, exprs *lower.ExprTable, analysis *bodyOrderAnalysis) {
 	for _, stmt := range stmts {
 		switch statement := stmt.(type) {
 		case lower.Send:
 			analysis.effects = true
-			ctx.analyzeOrderExpression(statement.Message, statement.Scope, analysis)
-			ctx.analyzeOrderExpression(statement.TargetExpr, statement.Scope, analysis)
-			ctx.analyzeOrderExpression(statement.ReceiverExpr, statement.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.MessageID), statement.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.TargetExprID), statement.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.ReceiverExprID), statement.Scope, analysis)
 		case lower.Assign:
-			ctx.analyzeOrderExpression(statement.Value, statement.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.ValueID), statement.Scope, analysis)
 			if statement.Chain != nil {
 				analysis.effects = true
-				ctx.analyzeOrderExpression(statement.Chain.Base, statement.Scope, analysis)
+				ctx.analyzeOrderExpression(treeOf(exprs, statement.Chain.BaseID), statement.Scope, analysis)
 			}
 		case lower.Declare:
-			ctx.analyzeOrderExpression(statement.Value, statement.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.ValueID), statement.Scope, analysis)
 		case lower.DeclareUsage:
 		case lower.Block:
 			if statement.Order != nil && statement.Order.Reorders(false) {
 				analysis.reorders = true
 			}
-			ctx.analyzeOrderStatements(statement.Statements, analysis)
+			ctx.analyzeOrderStatements(statement.Statements, exprs, analysis)
 			ctx.analyzeOrderGraph(statement.Graph, analysis)
 		case lower.Loop:
-			ctx.analyzeOrderExpression(statement.Condition, statement.Scope, analysis)
-			ctx.analyzeOrderExpression(statement.Until, statement.Scope, analysis)
-			ctx.analyzeOrderExpression(statement.Collection, statement.Scope, analysis)
-			ctx.analyzeOrderStatements(statement.Body.Statements, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.ConditionID), statement.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.UntilID), statement.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.CollectionID), statement.Scope, analysis)
+			ctx.analyzeOrderStatements(statement.Body.Statements, exprs, analysis)
 			ctx.analyzeOrderGraph(statement.Body.Graph, analysis)
 			if statement.Body.Order != nil && statement.Body.Order.Reorders(false) {
 				analysis.reorders = true
 			}
 		case lower.If:
-			ctx.analyzeOrderExpression(statement.Condition, statement.Scope, analysis)
-			ctx.analyzeOrderStatements(statement.Then.Statements, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.ConditionID), statement.Scope, analysis)
+			ctx.analyzeOrderStatements(statement.Then.Statements, exprs, analysis)
 			ctx.analyzeOrderGraph(statement.Then.Graph, analysis)
 			if statement.Then.Order != nil && statement.Then.Order.Reorders(false) {
 				analysis.reorders = true
 			}
 			if statement.Else != nil {
-				ctx.analyzeOrderStatements(statement.Else.Statements, analysis)
+				ctx.analyzeOrderStatements(statement.Else.Statements, exprs, analysis)
 				ctx.analyzeOrderGraph(statement.Else.Graph, analysis)
 				if statement.Else.Order != nil && statement.Else.Order.Reorders(false) {
 					analysis.reorders = true
 				}
 			}
 		case lower.Return:
-			ctx.analyzeOrderExpression(statement.Value, statement.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.ValueID), statement.Scope, analysis)
 		case lower.Effect:
 			analysis.effects = true
-			ctx.analyzeOrderExpression(statement.TargetExpr, statement.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(exprs, statement.TargetExprID), statement.Scope, analysis)
 		case lower.Assert:
 			ctx.analyzeOrderCallee(statement.Sym, analysis)
 		case lower.Unsupported:
@@ -196,23 +196,23 @@ func (ctx *Context) analyzeOrderGraph(graph *lower.ActionGraph, analysis *bodyOr
 		if order := graph.StatementOrderOf(id); order != nil && order.Reorders(false) {
 			analysis.reorders = true
 		}
-		ctx.analyzeOrderStatements(graph.BodyOf(id), analysis)
+		ctx.analyzeOrderStatements(graph.BodyOf(id), graph.Exprs, analysis)
 	}
 	for _, attribute := range graph.Attributes {
-		ctx.analyzeOrderExpression(attribute.Value, attribute.Scope, analysis)
+		ctx.analyzeOrderExpression(treeOf(graph.Exprs, attribute.ValueID), attribute.Scope, analysis)
 	}
 	for _, id := range ids {
 		for _, feature := range graph.FeaturesOf(id) {
-			ctx.analyzeOrderExpression(feature.Value, feature.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(graph.Exprs, feature.ValueID), feature.Scope, analysis)
 		}
 	}
 	for _, binding := range append(append([]lower.PinBinding(nil), graph.Bindings...), graph.ValueBindings...) {
 		if binding.InitializerOnly {
 			continue
 		}
-		ctx.analyzeOrderExpression(binding.Other, binding.Scope, analysis)
+		ctx.analyzeOrderExpression(otherEndTree(binding, graph.Exprs, graph.Ends), binding.Scope, analysis)
 		if binding.OtherChain != nil {
-			ctx.analyzeOrderExpression(binding.OtherChain.Base, binding.Scope, analysis)
+			ctx.analyzeOrderExpression(treeOf(graph.Exprs, binding.OtherChain.BaseID), binding.Scope, analysis)
 		}
 	}
 	for _, id := range ids {

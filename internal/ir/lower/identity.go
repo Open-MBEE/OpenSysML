@@ -375,8 +375,8 @@ func (g *StateGraph) assignTransIDs(paths originPaths) {
 			if t.Scope != nil {
 				sym = t.Scope.MemberDeclaring(t.Decl)
 			}
-		} else if t.Source != nil {
-			span = t.Source.Span()
+		} else if t.source != nil {
+			span = t.source.Span()
 		}
 		g.TransOrigins = append(g.TransOrigins, program.Origin{
 			Doc:  g.DocOf(t.Decl),

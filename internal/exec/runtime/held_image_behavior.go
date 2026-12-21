@@ -82,7 +82,7 @@ type imagedBodyCell struct {
 }
 
 type imagedRepetition struct {
-	node      ast.Node
+	at        NodeRef
 	remaining int64
 	live      []int
 }
@@ -91,7 +91,7 @@ type imagedRepetition struct {
 type imagedStaged struct {
 	source int
 	pin    string
-	flow   ast.Node
+	flow   lower.FlowKey
 	at     int
 }
 
@@ -294,7 +294,7 @@ func (t *imaging) frame(perf *actionFrame, at func(*actionFrame) int) (imagedFra
 	if perf.repeats != nil {
 		f.repeats = make(map[repetitionGroupID]imagedRepetition, len(perf.repeats))
 		for group, state := range perf.repeats {
-			repeated := imagedRepetition{node: state.node, remaining: state.remaining, live: make([]int, 0, len(state.live))}
+			repeated := imagedRepetition{at: state.at, remaining: state.remaining, live: make([]int, 0, len(state.live))}
 			for _, live := range state.live {
 				repeated.live = append(repeated.live, at(live))
 			}
@@ -470,7 +470,7 @@ func (t *imaging) stateExecutor(e *StateExecutor) (*imagedState, error) {
 		cloned := maps.Clone(attrs)
 		img.stateAttrCells[node] = imageBodyCells(e.stateAttrCells[node], cloned)
 		if err := t.values(cloned); err != nil {
-			return nil, fmt.Errorf("state %s: %w", StateVertexName(e.stateDecl(node)), err)
+			return nil, fmt.Errorf("state %s: %w", e.nameOfState(node), err)
 		}
 		img.stateAttrs[node] = cloned
 	}
@@ -493,16 +493,16 @@ func (t *imaging) stateExecutor(e *StateExecutor) (*imagedState, error) {
 	for _, act := range e.doActions {
 		if act.run != nil {
 			return nil, fmt.Errorf("%w: do behavior of state %s of %s", ErrSnapshotPausedBody,
-				StateVertexName(e.stateDecl(act.state)), SymbolText(e.stateMachine))
+				e.nameOfState(act.state), SymbolText(e.stateMachine))
 		}
 		if err := t.firing(act.firing); err != nil {
-			return nil, fmt.Errorf("do behavior of state %s: %w", StateVertexName(e.stateDecl(act.state)), err)
+			return nil, fmt.Errorf("do behavior of state %s: %w", e.nameOfState(act.state), err)
 		}
 		img.doActions = append(img.doActions, doActionCapture{act: &doAction{state: act.state}, pending: slices.Clone(act.pending), firing: act.firing.snapshot()})
 	}
 	for _, item := range img.held {
 		if err := t.firing(item.firing); err != nil {
-			return nil, fmt.Errorf("held entry of %s: %w", StateVertexName(e.stateDecl(item.owner)), err)
+			return nil, fmt.Errorf("held entry of %s: %w", e.nameOfState(item.owner), err)
 		}
 	}
 	return img, nil
@@ -739,7 +739,7 @@ func (m *materializing) frame(perf *actionFrame, img imagedFrame, frameAt func(i
 	if img.repeats != nil {
 		perf.repeats = make(map[repetitionGroupID]*stepRepetition, len(img.repeats))
 		for group, repeated := range img.repeats {
-			state := &stepRepetition{node: repeated.node, remaining: repeated.remaining, live: make([]*actionFrame, 0, len(repeated.live))}
+			state := &stepRepetition{at: repeated.at, remaining: repeated.remaining, live: make([]*actionFrame, 0, len(repeated.live))}
 			for _, at := range repeated.live {
 				state.live = append(state.live, frameAt(at))
 			}
@@ -806,6 +806,7 @@ func imageBodyCells(cells *bodyCells, values map[string]Value) []imagedBodyCell 
 func restoreStateBodyCells(
 	ctx *Context,
 	cells *bodyCells,
+	exprs *lower.ExprTable,
 	attributes []lower.Attribute,
 	image []imagedBodyCell,
 	owner string,
@@ -817,7 +818,7 @@ func restoreStateBodyCells(
 	}
 	for _, state := range image {
 		attr, ok := features[state.name]
-		if !ok || !attr.Binding || attr.Value == nil {
+		if !ok || !attr.Binding || !attr.Valued() {
 			continue
 		}
 		if cell := cells.cells[state.name]; cell != nil && cell.binding != nil {
@@ -831,7 +832,7 @@ func restoreStateBodyCells(
 		check := func(value *Value) error {
 			return ctx.checkBodyDeclaration(scope, owner, state.name, value)
 		}
-		cell := ctx.registerBodyBinding(cells, state.name, attr.Value, scope, check, nil)
+		cell := ctx.registerBodyBinding(cells, state.name, treeOf(exprs, attr.ValueID), scope, check, nil)
 		cell.binding.place = state.place
 		cell.binding.visible = cloneBodyBindingVisibility(state.visible)
 		cell.binding.limitFrames = state.limitFrames
@@ -881,7 +882,7 @@ func (m *materializing) frameCells(
 			return m.dst.checkBodyDeclarationAs(state.scope, perf.describe, state.name, value)
 		}
 		var onDerived func(*Value) error
-		if perf.node == nil && perf.parent == nil {
+		if perf.decl() == nil && perf.parent == nil {
 			if owner, ok := perf.perfs.owner.(*ActionExecutor); ok {
 				cell := cells.cell(state.name)
 				onDerived = func(value *Value) error {
@@ -1009,20 +1010,19 @@ func (m *materializing) stateExecutor(e *StateExecutor, img *imagedState) error 
 	}
 	if e.stateCells != nil {
 		e.stateCells.vars = e.stateData
-		restoreStateBodyCells(m.dst, e.stateCells, e.graph.Attributes, img.stateCells,
+		restoreStateBodyCells(m.dst, e.stateCells, e.graph.Exprs, e.graph.Attributes, img.stateCells,
 			"state machine "+SymbolText(e.stateMachine), e.graph.Scope)
 	}
 	for id, attrs := range img.stateAttrs {
-		node := e.stateDecl(id)
 		if e.stateAttrs[id], err = m.values(attrs); err != nil {
-			return fmt.Errorf("state %s: %w", StateVertexName(node), err)
+			return fmt.Errorf("state %s: %w", e.nameOfState(id), err)
 		}
 		if image := img.stateAttrCells[id]; len(image) != 0 {
 			cells := newBodyCells(e.stateAttrs[id], func(scope *symbols.Scope) *EvalContext {
-				return e.stateAttributeContext(node, scope)
+				return e.stateAttributeContext(id, scope)
 			})
-			restoreStateBodyCells(m.dst, cells, e.graph.AttributesOf(e.stateID(node)), image,
-				"state "+node.Name, e.graph.Scope)
+			restoreStateBodyCells(m.dst, cells, e.graph.Exprs, e.graph.AttributesOf(id), image,
+				"state "+e.nameOfState(id), e.graph.Scope)
 			e.stateAttrCells[id] = cells
 		}
 	}
@@ -1056,7 +1056,7 @@ func (m *materializing) stateExecutor(e *StateExecutor, img *imagedState) error 
 	for _, act := range img.doActions {
 		carried, err := m.firing(act.firing)
 		if err != nil {
-			return fmt.Errorf("do behavior of state %s: %w", StateVertexName(e.stateDecl(act.act.state)), err)
+			return fmt.Errorf("do behavior of state %s: %w", e.nameOfState(act.act.state), err)
 		}
 		e.doActions = append(e.doActions, &doAction{state: act.act.state, pending: slices.Clone(act.pending), firing: carried})
 	}
@@ -1074,7 +1074,7 @@ func (m *materializing) stateExecutor(e *StateExecutor, img *imagedState) error 
 	e.held = cloneHeldEntries(img.held)
 	for i := range e.held {
 		if e.held[i].firing, err = m.firing(img.held[i].firing); err != nil {
-			return fmt.Errorf("held entry of %s: %w", StateVertexName(e.stateDecl(e.held[i].owner)), err)
+			return fmt.Errorf("held entry of %s: %w", e.nameOfState(e.held[i].owner), err)
 		}
 	}
 	clear(e.entering)

@@ -1204,7 +1204,7 @@ func TestAcceptRoutingAgreesBetweenDispatchAndAcceptance(t *testing.T) {
 		if len(fired) != 1 || fired[0] != tc.fires {
 			t.Errorf("%s: matchesEvent enables %v, want [%s]", tc.name, fired, tc.fires)
 		}
-		accepts, err := exec.acceptsSignalAlong(waiting, tc.msg)
+		accepts, err := exec.acceptsSignalAlong(exec.stateID(waiting), tc.msg)
 		if err != nil {
 			t.Fatalf("%s: acceptsSignalAlong: %v", tc.name, err)
 		}
@@ -1218,15 +1218,9 @@ func TestAcceptRoutingAgreesBetweenDispatchAndAcceptance(t *testing.T) {
 // and only when the call carries every argument the trigger declares.
 func TestCallEventMatchesOperationName(t *testing.T) {
 	callTrigger := func(operation string, params ...string) *lower.Transition {
-		declared := make([]ast.NameSegment, len(params))
-		for i, param := range params {
-			declared[i] = ast.NameSegment{Text: param}
-		}
-		trigger := &ast.CallEvent{Parameters: declared}
-		if operation != "" {
-			trigger.Operation = &ast.QualifiedName{Parts: []ast.NameSegment{{Text: operation}}}
-		}
-		return &lower.Transition{Trigger: trigger}
+		trans := &lower.Transition{Awaits: lower.Awaited{Kind: lower.TriggerCall}, Operation: operation}
+		trans.Parameters = append(trans.Parameters, params...)
+		return trans
 	}
 	callEvent := func(operation string, args ...string) *Event {
 		call := Call{Operation: operation, Args: make(map[string]Value, len(args))}
@@ -1246,7 +1240,7 @@ func TestCallEventMatchesOperationName(t *testing.T) {
 		{"same operation", callTrigger("open"), callEvent("open"), true},
 		{"other operation", callTrigger("open"), callEvent("close"), false},
 		{"unnamed operation accepts any", callTrigger(""), callEvent("close"), true},
-		{"accept trigger ignores calls", &lower.Transition{Trigger: &ast.AcceptEvent{}}, callEvent("open"), false},
+		{"accept trigger ignores calls", &lower.Transition{Awaits: lower.Awaited{Kind: lower.TriggerAccept}}, callEvent("open"), false},
 		{"declared parameter present", callTrigger("open", "angle"), callEvent("open", "angle"), true},
 		{"declared parameter missing", callTrigger("open", "angle"), callEvent("open"), false},
 		{"one declared parameter of several missing", callTrigger("open", "angle", "speed"), callEvent("open", "angle"), false},

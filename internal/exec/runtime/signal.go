@@ -473,7 +473,7 @@ func (ctx *Context) postVia(ec *EvalContext, conns []lower.Connection, msg Messa
 		return err
 	}
 	if receiverObjects != nil && len(copies) == 0 {
-		return &unreachableSendReceiverError{Port: send.Target, Receiver: exprText(send.ReceiverExpr)}
+		return &unreachableSendReceiverError{Port: send.Target, Receiver: exprText(treeOf(ec.exprs, send.ReceiverExprID))}
 	}
 	var performance int64
 	if ec != nil {
@@ -1234,7 +1234,7 @@ func (ctx *Context) send(ec *EvalContext, scope *symbols.Scope, conns []lower.Co
 		ctx.abandonCreationSince(mark, attached)
 		return err
 	}
-	msg.dependence = ctx.standingOf(ctx.model.expressionFootprint(scope, s.Message), true)
+	msg.dependence = ctx.standingOf(ctx.model.expressionFootprint(scope, treeOf(ec.exprs, s.MessageID)), true)
 	receivers, err := ec.valuedReceivers(s)
 	if err != nil {
 		ctx.abandonCreationSince(mark, attached)
@@ -1257,10 +1257,10 @@ func (ctx *Context) send(ec *EvalContext, scope *symbols.Scope, conns []lower.Co
 // send carries none.
 func (ec *EvalContext) valuedReceivers(s lower.Send) ([]*Instance, error) {
 	switch {
-	case !s.IsVia && s.Target == "" && s.TargetExpr != nil:
-		return ec.receiverObjects(s.TargetExpr, s.TargetExprID)
-	case s.IsVia && s.Receiver == "" && s.ReceiverExpr != nil:
-		return ec.receiverObjects(s.ReceiverExpr, s.ReceiverExprID)
+	case !s.IsVia && s.Target == "" && s.Addressed():
+		return ec.receiverObjects(s.TargetExprID)
+	case s.IsVia && s.Receiver == "" && s.Routed():
+		return ec.receiverObjects(s.ReceiverExprID)
 	}
 	return nil, nil
 }
@@ -1291,8 +1291,8 @@ func (ctx *Context) postFor(ec *EvalContext, conns []lower.Connection, msg Messa
 // receiverObjects evaluates node to the objects it yields: every element it
 // holds must be a live object of this run, else the send's target is no object
 // to address — the error names the expression and what it held.
-func (ec *EvalContext) receiverObjects(node ast.Node, id program.ExprID) ([]*Instance, error) {
-	text := exprText(node)
+func (ec *EvalContext) receiverObjects(id program.ExprID) ([]*Instance, error) {
+	text := exprText(treeOf(ec.exprs, id))
 	value, err := ec.evalPayload(id)
 	if err != nil {
 		return nil, err
@@ -1319,10 +1319,10 @@ func (ec *EvalContext) receiverObjects(node ast.Node, id program.ExprID) ([]*Ins
 // yields where its name is no receiving node of the holder, nil then — an
 // unresolved reference included, which the caller reports as unreachable.
 func (ec *EvalContext) routedReceiverObjects(send lower.Send, holder *Instance, segments []string, path bool) (map[int64]bool, error) {
-	if send.ReceiverExpr == nil || ec.ctx.routedReceiverExists(send.Scope, segments, path, holder) {
+	if !send.Routed() || ec.ctx.routedReceiverExists(send.Scope, segments, path, holder) {
 		return nil, nil
 	}
-	objects, err := ec.receiverObjects(send.ReceiverExpr, send.ReceiverExprID)
+	objects, err := ec.receiverObjects(send.ReceiverExprID)
 	if err != nil {
 		if errors.Is(err, ErrUnresolvedReference) {
 			return nil, nil
@@ -1558,16 +1558,17 @@ func (e *EvalContext) buildMessage(scope *symbols.Scope, send lower.Send) (Messa
 	if send.IsVia {
 		target = send.Receiver
 	}
-	if sym, ok := e.namedType(scope, send.Message); ok {
+	message := treeOf(e.exprs, send.MessageID)
+	if sym, ok := e.namedType(scope, message); ok {
 		return Message{SignalType: sym.Name, Signal: sym, Target: target, Payload: map[string]Value{}}, nil
 	}
-	if constructor, ok := send.Message.(*ast.ConstructorExpr); ok {
+	if constructor, ok := message.(*ast.ConstructorExpr); ok {
 		return e.buildConstructedMessage(scope, constructor, target)
 	}
 
 	// `send shutDown() to self` sends the invoked behavioral feature carrying its
 	// arguments, never calling it; a calculation is called and its value sent.
-	if invocation, ok := send.Message.(*ast.InvocationExpr); ok {
+	if invocation, ok := message.(*ast.InvocationExpr); ok {
 		calls, err := e.invokesCalc(scope, invocation)
 		if err != nil {
 			return Message{}, err
@@ -1602,7 +1603,7 @@ func (e *EvalContext) buildMessage(scope *symbols.Scope, send lower.Send) (Messa
 	if signalType == "" {
 		return Message{}, fmt.Errorf("send: message of kind %v has no signal type", value.Kind)
 	}
-	event, eventName := e.sentFeature(scope, send.Message)
+	event, eventName := e.sentFeature(scope, message)
 	msg := Message{
 		SignalType: signalType,
 		Signal:     signal,
@@ -2094,14 +2095,7 @@ func (e *EvalContext) constructorLabel(scope *symbols.Scope, signal *symbols.Sym
 	return name, nil
 }
 
-// triggerName describes a transition's trigger for traces. Traces are compared
-// against goldens, so the text has to be stable: printing the trigger node
-// itself emits a pointer address.
-func triggerName(trigger ast.Node) string {
-	return lower.TriggerName(trigger)
-}
-
-// eventName names a dispatched occurrence as triggerName names the triggers it
+// eventName names a dispatched occurrence as lower.TriggerName names the triggers it
 // matches, from the occurrence itself so the name is the same whichever took it.
 // A message sent from an event feature is that feature's occurrence, named as
 // the accept subsetting it is written, so same-typed events stay apart.
@@ -2123,36 +2117,6 @@ func eventName(event *Event) string {
 	default:
 		return event.Type.String()
 	}
-}
-
-// triggerDescription describes the event an accept waits for in the notation it
-// was written in, which is what an error about it, or a view of a suspended run,
-// has to name. The expression a trigger waits on is named when it is a name;
-// there is no printer for an arbitrary one, so the keyword alone stands for it.
-func triggerDescription(trigger ast.Node) string {
-	switch t := trigger.(type) {
-	case *ast.TimeEvent:
-		keyword := "after"
-		if t.Absolute {
-			keyword = "at"
-		}
-		return joinWords("accept", keyword, ast.SimpleName(t.Duration))
-	case *ast.ChangeEvent:
-		return joinWords("accept", "when", ast.SimpleName(t.Condition))
-	default:
-		return triggerName(trigger)
-	}
-}
-
-// joinWords joins the words of a description, dropping the ones that are empty.
-func joinWords(words ...string) string {
-	kept := make([]string, 0, len(words))
-	for _, w := range words {
-		if w != "" {
-			kept = append(kept, w)
-		}
-	}
-	return strings.Join(kept, " ")
 }
 
 // viaSuffix describes the port an accept waits on, for an error message, or

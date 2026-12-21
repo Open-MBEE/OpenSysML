@@ -134,9 +134,9 @@ func assertStart(t *testing.T, stmt Statement, target string) {
 	if got := exprText(effect.Target); got != target {
 		t.Errorf("start target = %q, want %q", got, target)
 	}
-	chain, ok := effect.TargetExpr.(*ast.FeatureChainExpr)
+	chain, ok := effect.targetExpr.(*ast.FeatureChainExpr)
 	if !ok || chain.Operand != effect.Target {
-		t.Errorf("start expression = %#v, want the chain reaching start through the target", effect.TargetExpr)
+		t.Errorf("start expression = %#v, want the chain reaching start through the target", effect.targetExpr)
 	}
 }
 

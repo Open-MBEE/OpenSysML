@@ -38,7 +38,7 @@ func TestAssignChainedTargetLowering(t *testing.T) {
 	if depth2.Target != "reading" {
 		t.Errorf("statement 0 writes %q, want %q", depth2.Target, "reading")
 	}
-	if got := FeaturePath(depth2.Chain.Base); got != "s" {
+	if got := FeaturePath(depth2.Chain.base); got != "s" {
 		t.Errorf("statement 0 chain base = %q, want %q", got, "s")
 	}
 	if len(depth2.Chain.Steps) != 0 {
@@ -58,7 +58,7 @@ func TestAssignChainedTargetLowering(t *testing.T) {
 	if depth3.Target != "deep" {
 		t.Errorf("statement 1 writes %q, want %q", depth3.Target, "deep")
 	}
-	if got := FeaturePath(depth3.Chain.Base); got != "m" {
+	if got := FeaturePath(depth3.Chain.base); got != "m" {
 		t.Errorf("statement 1 chain base = %q, want %q", got, "m")
 	}
 	if got := strings.Join(depth3.Chain.Steps, ","); got != "inner" {

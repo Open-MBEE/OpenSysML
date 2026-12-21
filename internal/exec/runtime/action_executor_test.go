@@ -132,7 +132,7 @@ func TestActionExecutor_GraphExtraction(t *testing.T) {
 	}
 
 	successors := exec.graph.EdgesOf(nodeID(exec.graph, initial))
-	if len(successors) != 1 || successors[0].Target != final {
+	if len(successors) != 1 || exec.graph.DeclOf(successors[0].TargetID) != final {
 		t.Error("expected edge from initial to final")
 	}
 }

@@ -238,9 +238,12 @@ type Edge struct {
 	TargetMultiplicity *Multiplicity `json:"targetMultiplicity,omitempty"`
 	DeclaredOrder      bool          `json:"declaredOrder,omitempty"`
 	Carries            bool          `json:"carries,omitempty"`
-	Gated              bool          `json:"gated,omitempty"`
-	Gate               *EdgeRef      `json:"gate,omitempty"`
-	Else               bool          `json:"else,omitempty"`
+	// Flow is the 1-based position, among the flows of the node the succession leaves, of the
+	// succession flow it carries; absent for a succession that carries none.
+	Flow  uint32   `json:"flow,omitempty"`
+	Gated bool     `json:"gated,omitempty"`
+	Gate  *EdgeRef `json:"gate,omitempty"`
+	Else  bool     `json:"else,omitempty"`
 }
 
 // ObjectFlow is one object flow out of a node.

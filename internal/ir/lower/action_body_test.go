@@ -166,7 +166,7 @@ func TestActionBodyLoopAndConditionalLowering(t *testing.T) {
 	if while.Kind != ast.LoopWhile {
 		t.Errorf("statement 0 kind = %v, want %v", while.Kind, ast.LoopWhile)
 	}
-	if while.Condition == nil {
+	if while.condition == nil {
 		t.Error("a while loop lowered without its condition")
 	}
 	if len(while.Body.Statements) != 3 {
@@ -174,14 +174,14 @@ func TestActionBodyLoopAndConditionalLowering(t *testing.T) {
 	}
 	if declare, ok := while.Body.Statements[0].(Declare); !ok {
 		t.Errorf("while body statement 0 = %T, want Declare", while.Body.Statements[0])
-	} else if declare.Name != "bump" || declare.Value == nil {
+	} else if declare.Name != "bump" || declare.value == nil {
 		t.Errorf("while body statement 0 = %+v, want bump with a value", declare)
 	}
 	nested, ok := while.Body.Statements[2].(If)
 	if !ok {
 		t.Fatalf("while body statement 2 = %T, want If", while.Body.Statements[2])
 	}
-	if nested.Condition == nil {
+	if nested.condition == nil {
 		t.Error("a conditional lowered without its condition")
 	}
 	if len(nested.Then.Statements) != 1 {
@@ -206,7 +206,7 @@ func TestActionBodyLoopAndConditionalLowering(t *testing.T) {
 	if until.Kind != ast.LoopUntil {
 		t.Errorf("statement 1 kind = %v, want %v", until.Kind, ast.LoopUntil)
 	}
-	if until.Condition == nil {
+	if until.condition == nil {
 		t.Error("a post-condition loop lowered without its until condition")
 	}
 
@@ -220,10 +220,10 @@ func TestActionBodyLoopAndConditionalLowering(t *testing.T) {
 	if forLoop.Variable != "s" {
 		t.Errorf("for loop variable = %q, want %q", forLoop.Variable, "s")
 	}
-	if forLoop.Collection == nil {
+	if forLoop.collection == nil {
 		t.Error("a for loop lowered without its collection")
 	}
-	if forLoop.Condition != nil {
+	if forLoop.condition != nil {
 		t.Error("a for loop lowered with a condition it does not have")
 	}
 }
@@ -499,10 +499,10 @@ func TestActionAttributeLowering_KeepsValuelessAttributes(t *testing.T) {
 	if len(graph.Attributes) != 2 {
 		t.Fatalf("attributes = %#v, want scratch and n", graph.Attributes)
 	}
-	if got := graph.Attributes[0]; got.Name != "scratch" || got.Value == nil {
+	if got := graph.Attributes[0]; got.Name != "scratch" || got.value == nil {
 		t.Errorf("attribute 0 = %#v, want valued scratch", got)
 	}
-	if got := graph.Attributes[1]; got.Name != "n" || got.Value != nil {
+	if got := graph.Attributes[1]; got.Name != "n" || got.value != nil {
 		t.Errorf("attribute 1 = %#v, want valueless n", got)
 	}
 }

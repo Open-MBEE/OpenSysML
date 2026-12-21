@@ -64,7 +64,7 @@ func TestStateBehaviorBodyStatingAFlowIsLoweredToAnActionGraph(t *testing.T) {
 			t.Fatalf("%s body flow has no initial node", tc.kind)
 		}
 		edges := block.Graph.at(block.Graph.DeclOf(block.Graph.initial)).edges
-		if len(edges) != 1 || edges[0].Target != nodeNamed(t, block.Graph, tc.into) {
+		if len(edges) != 1 || edges[0].target != nodeNamed(t, block.Graph, tc.into) {
 			t.Errorf("%s body flow's first succession = %v, want one into %s", tc.kind, edges, tc.into)
 		}
 	}

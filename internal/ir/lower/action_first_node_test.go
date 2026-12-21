@@ -26,7 +26,7 @@ func TestToActionGraph_FirstThenIsASuccession(t *testing.T) {
 	if graph.DeclOf(graph.initial) != nil {
 		t.Errorf("initial node = %s, want none", nodeDescription(graph.DeclOf(graph.initial)))
 	}
-	if edges := graph.at(s1).edges; len(edges) != 1 || edges[0].Target != s2 {
+	if edges := graph.at(s1).edges; len(edges) != 1 || edges[0].target != s2 {
 		t.Errorf("s1 edges = %v, want [s2]", edges)
 	}
 	for _, node := range graph.decls() {
@@ -71,7 +71,7 @@ func TestToActionGraph_FirstThenBesideFirstStart(t *testing.T) {
 	for _, node := range graph.decls() {
 		var targets []string
 		for _, edge := range graph.at(node).edges {
-			targets = append(targets, nodeDescription(edge.Target))
+			targets = append(targets, nodeDescription(edge.target))
 		}
 		if got, wanted := strings.Join(targets, ","), strings.Join(want[nodeDescription(node)], ","); got != wanted {
 			t.Errorf("%s -> [%s], want [%s]", nodeDescription(node), got, wanted)
@@ -92,7 +92,7 @@ func TestToActionGraph_FirstThenWithABody(t *testing.T) {
 	`)
 	s1 := nodeNamed(t, graph, "s1")
 	s2 := nodeNamed(t, graph, "s2")
-	if edges := graph.at(s1).edges; len(edges) != 1 || edges[0].Target != s2 {
+	if edges := graph.at(s1).edges; len(edges) != 1 || edges[0].target != s2 {
 		t.Errorf("s1 edges = %v, want [s2]", edges)
 	}
 
@@ -133,7 +133,7 @@ func TestToActionGraph_FirstNamesADeclaredNode(t *testing.T) {
 	if graph.DeclOf(graph.initial) != s1 {
 		t.Errorf("initial node = %s, want s1", nodeDescription(graph.DeclOf(graph.initial)))
 	}
-	if edges := graph.at(s1).edges; len(edges) != 1 || edges[0].Target != s2 {
+	if edges := graph.at(s1).edges; len(edges) != 1 || edges[0].target != s2 {
 		t.Errorf("s1 edges = %v, want [s2]", edges)
 	}
 }
@@ -155,7 +155,7 @@ func TestToActionGraph_FirstDeclaresItsOwnInitialNode(t *testing.T) {
 	if initial.Name() != "start" {
 		t.Errorf("initial node name = %q, want %q", initial.Name(), "start")
 	}
-	if edges := graph.at(initial).edges; len(edges) != 1 || edges[0].Target != nodeNamed(t, graph, "s1") {
+	if edges := graph.at(initial).edges; len(edges) != 1 || edges[0].target != nodeNamed(t, graph, "s1") {
 		t.Errorf("initial edges = %v, want [s1]", edges)
 	}
 }
@@ -201,10 +201,10 @@ func TestToActionGraph_GuardOnTheSuccessionOutOfTheFirstNode(t *testing.T) {
 	s1 := nodeNamed(t, graph, "s1")
 	s2 := nodeNamed(t, graph, "s2")
 
-	if edges := graph.at(s1).edges; len(edges) != 1 || edges[0].Target != s2 {
+	if edges := graph.at(s1).edges; len(edges) != 1 || edges[0].target != s2 {
 		t.Fatalf("s1 edges = %v, want [s2]", edges)
 	}
-	if graph.at(s1).edges[0].Guard == nil {
+	if graph.at(s1).edges[0].guard == nil {
 		t.Error("the guard the member states was not carried onto the succession")
 	}
 }
@@ -225,10 +225,10 @@ func TestToActionGraph_GuardOnASuccessionOutOfAnActionNode(t *testing.T) {
 	s1 := nodeNamed(t, graph, "s1")
 	s2 := nodeNamed(t, graph, "s2")
 
-	if edges := graph.at(s1).edges; len(edges) != 1 || edges[0].Target != s2 {
+	if edges := graph.at(s1).edges; len(edges) != 1 || edges[0].target != s2 {
 		t.Fatalf("s1 edges = %v, want [s2]", edges)
 	}
-	if graph.at(s1).edges[0].Guard == nil {
+	if graph.at(s1).edges[0].guard == nil {
 		t.Error("the guard the member states was not carried onto the succession")
 	}
 }
@@ -257,7 +257,7 @@ func TestToActionGraph_FirstNamesAnEmptyNamedNode(t *testing.T) {
 		if graph.DeclOf(graph.initial) != empty {
 			t.Errorf("%s: initial node = %s, want the empty-named action", declaration, nodeDescription(graph.DeclOf(graph.initial)))
 		}
-		if edges := graph.at(empty).edges; len(edges) != 1 || edges[0].Target != s2 {
+		if edges := graph.at(empty).edges; len(edges) != 1 || edges[0].target != s2 {
 			t.Errorf("%s: edges of the empty-named action = %v, want [s2]", declaration, edges)
 		}
 	}

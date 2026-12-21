@@ -1734,7 +1734,7 @@ func (ctx *Context) classifierBehaviorArgument(inst *Instance, decl classifierBe
 	defer ec.beginStep()()
 	// The scope of an argument is the instance's to say, so its id is the model's table's.
 	exprs := ctx.model.exprs
-	value, err := ec.reading(exprs).evalPayload(exprs.Intern(arg.Value, scope))
+	value, err := ec.reading(exprs).evalPayload(arg.InternedIn(exprs, scope))
 	if err != nil {
 		return Value{}, fmt.Errorf("%s %s of %s: bind %s: %w",
 			decl.behavior.Kind, decl.behavior.Name, SymbolText(inst.Type), arg.Name, err)
