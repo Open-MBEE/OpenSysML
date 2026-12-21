@@ -14,8 +14,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.Authenticator;
 import java.net.InetSocketAddress;
+import java.net.Proxy;
 import java.net.ProxySelector;
 import java.net.ServerSocket;
+import java.net.SocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpConnectTimeoutException;
@@ -101,6 +103,32 @@ class TransportFailureTest {
       var failure = assertThrows(TransportException.class, () -> Connection.open(options));
       assertEquals(StatusCode.DEADLINE_EXCEEDED, failure.status(), failure.getMessage());
       assertInstanceOf(HttpConnectTimeoutException.class, failure.getCause());
+    }
+  }
+
+  @Test
+  void anAlreadyInterruptedCallDoesNotDispatch() {
+    var selections = new AtomicInteger();
+    var proxy = new ProxySelector() {
+      @Override
+      public List<Proxy> select(URI uri) {
+        selections.incrementAndGet();
+        return List.of(Proxy.NO_PROXY);
+      }
+
+      @Override
+      public void connectFailed(URI uri, SocketAddress address, IOException failure) {}
+    };
+    var client = HttpClient.newBuilder().proxy(proxy).build();
+    var options = ConnectionOptions.builder().service("127.0.0.1", 1).httpClient(client).build();
+    Thread.currentThread().interrupt();
+    try {
+      var failure = assertThrows(TransportException.class, () -> Connection.open(options));
+      assertInstanceOf(InterruptedException.class, failure.getCause());
+      assertTrue(Thread.currentThread().isInterrupted());
+      assertEquals(0, selections.get());
+    } finally {
+      Thread.interrupted();
     }
   }
 

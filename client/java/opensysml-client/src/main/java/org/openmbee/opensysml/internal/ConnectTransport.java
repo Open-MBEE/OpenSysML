@@ -144,6 +144,9 @@ public final class ConnectTransport implements AutoCloseable {
     long timeoutNanos = requestTimeout.compareTo(Duration.ofNanos(Long.MAX_VALUE)) > 0
         ? Long.MAX_VALUE
         : requestTimeout.toNanos();
+    if (Thread.currentThread().isInterrupted()) {
+      throw interrupted(method, new InterruptedException());
+    }
     long started = System.nanoTime();
     var exchange = http.sendAsync(httpRequest, info -> new BoundedBody(maxResponseBytes));
     HttpResponse<byte[]> response;
@@ -166,7 +169,7 @@ public final class ConnectTransport implements AutoCloseable {
     } catch (InterruptedException e) {
       exchange.cancel(true);
       Thread.currentThread().interrupt();
-      throw new TransportException(method + " was interrupted", e);
+      throw interrupted(method, e);
     }
 
     if (response.statusCode() / 100 != 2) {
@@ -180,6 +183,10 @@ public final class ConnectTransport implements AutoCloseable {
         StatusCode.DEADLINE_EXCEEDED,
         method + " did not answer within " + requestTimeout + " at " + baseUrl,
         cause);
+  }
+
+  private TransportException interrupted(String method, InterruptedException cause) {
+    return new TransportException(method + " was interrupted", cause);
   }
 
   private static final class ResponseTooLarge extends IOException {
