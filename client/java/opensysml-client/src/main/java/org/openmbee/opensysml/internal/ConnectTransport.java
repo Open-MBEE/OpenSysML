@@ -88,12 +88,15 @@ public final class ConnectTransport implements AutoCloseable {
               thread.setDaemon(true);
               return thread;
             });
-    this.http =
+    HttpClient.Builder builder =
         HttpClient.newBuilder()
             .executor(executor)
             .connectTimeout(requestTimeout)
-            .version(HttpClient.Version.HTTP_1_1)
-            .build();
+            .version(HttpClient.Version.HTTP_1_1);
+    if (token.isPresent() && !options.allowInsecureTokenTransport() && baseUrl.startsWith("http://")) {
+      builder.proxy(HttpClient.Builder.NO_PROXY);
+    }
+    this.http = builder.build();
   }
 
   /** Returns the HTTP base URL for an origin or a bare service address. */

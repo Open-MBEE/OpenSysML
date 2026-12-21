@@ -165,6 +165,8 @@ for custom TLS, proxy, or connection settings. The connection keeps its
 per-request timeout and does not shut down the supplied client or its executor.
 With the bearer-token guard enabled, the supplied client must use
 `HttpClient.Redirect.NEVER` (the default) so redirects cannot bypass the guard.
+For loopback HTTP with a bearer token, the built-in client connects directly;
+a supplied client must explicitly use `HttpClient.Builder.NO_PROXY`.
 
 A connection uses a service of its own and never stops one it did not start.
 

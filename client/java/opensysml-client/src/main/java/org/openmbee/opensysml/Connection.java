@@ -822,8 +822,17 @@ public final class Connection implements AutoCloseable {
     } catch (IllegalArgumentException e) {
       throw new ServiceException(StatusCode.INVALID_ARGUMENT, "invalid service address");
     }
-    if ("https".equals(origin.getScheme()) || isLoopback(origin.getHost())) {
+    if ("https".equals(origin.getScheme())) {
       return;
+    }
+    if (isLoopback(origin.getHost())) {
+      if (options.httpClient().isEmpty()
+          || options.httpClient().orElseThrow().proxy().orElse(null) == HttpClient.Builder.NO_PROXY) {
+        return;
+      }
+      throw new ServiceException(
+          StatusCode.INVALID_ARGUMENT,
+          "an HTTP client carrying a bearer token over loopback HTTP must use HttpClient.Builder.NO_PROXY");
     }
     throw new ServiceException(
         StatusCode.INVALID_ARGUMENT,

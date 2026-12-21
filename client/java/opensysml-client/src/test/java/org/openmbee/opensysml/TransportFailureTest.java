@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
+import java.net.ProxySelector;
 import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
@@ -28,6 +29,32 @@ import org.junit.jupiter.api.Test;
 
 /** What a caller is told when the answer is not the service's: a stall, a refusal, or a body. */
 class TransportFailureTest {
+
+  @Test
+  void refusesBearerAuthenticationOverProxiedLoopbackHttp() throws Exception {
+    var requests = new AtomicInteger();
+    try (Stub proxy = Stub.serving(exchange -> {
+      requests.incrementAndGet();
+      drain(exchange);
+      respond(exchange, 200, "application/json", "{\"version\":\"proxy\"}");
+    })) {
+      var client = HttpClient.newBuilder()
+          .proxy(ProxySelector.of(new InetSocketAddress("127.0.0.1", proxy.port()))).build();
+      var options = ConnectionOptions.builder().service("127.0.0.1", 1)
+          .encoding(Encoding.JSON).token("test-only").httpClient(client);
+      var refused = assertThrows(ServiceException.class, () -> Connection.open(options.build()));
+      assertEquals(StatusCode.INVALID_ARGUMENT, refused.status());
+      assertEquals(0, requests.get());
+      try (Connection allowed = Connection.open(options.allowInsecureTokenTransport(true).build())) {
+        assertEquals("proxy", allowed.capabilities().serviceVersion());
+      }
+      try (Connection direct = Connection.open(options.allowInsecureTokenTransport(false)
+          .service("127.0.0.1", proxy.port())
+          .httpClient(HttpClient.newBuilder().proxy(HttpClient.Builder.NO_PROXY).build()).build())) {
+        assertEquals("proxy", direct.capabilities().serviceVersion());
+      }
+    }
+  }
 
   @Test
   void boundsFixedAndChunkedResponsesWithoutRejectingTheExactLimit() throws Exception {
