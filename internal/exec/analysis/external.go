@@ -202,7 +202,7 @@ func (e externalEngine) uncovered(result Result, started time.Time, err error) R
 // the session as a protocol break.
 func (e externalEngine) request(ctx context.Context, model *Model, method string, params any, sink *progressSink, out any, shaped func() error) error {
 	timeout := e.timeout()
-	timeoutError := func(within context.Context, err error) error {
+	timeoutError := func(within context.Context, method string, err error) error {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -224,7 +224,7 @@ func (e externalEngine) request(ctx context.Context, model *Model, method string
 	startup, cancelStartup := context.WithTimeout(ctx, timeout)
 	s, err := pool.acquire(startup)
 	if err != nil {
-		err = timeoutError(startup, err)
+		err = timeoutError(startup, enginewire.MethodDescribe, err)
 	}
 	cancelStartup()
 	if err != nil {
@@ -234,7 +234,7 @@ func (e externalEngine) request(ctx context.Context, model *Model, method string
 	within, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	raw, err := s.call(within, method, params, sink)
-	if err = timeoutError(within, err); err != nil {
+	if err = timeoutError(within, method, err); err != nil {
 		return err
 	}
 	if err := decodeOne(raw, out); err != nil {

@@ -46,6 +46,24 @@ func TestExternalCoversGetsFullTimeoutAfterColdStart(t *testing.T) {
 	}
 }
 
+func TestExternalCoversReportsDescribeTimeoutDuringColdStart(t *testing.T) {
+	f := parseFixture(t)
+	race := f.checked(t, "race")
+	t.Setenv(engineStandinMode, "silent-describe")
+	t.Setenv(ToolTimeoutEnv, "1s")
+	r := standinRegistry(t, `{}`, WitnessSchedule)
+	q := checkQuestion(t, f, Holds, &CheckAsk{Start: race.start})
+	plan, err := r.AnswerWith(t.Context(), f.building(), q, Budget{}, Only("standin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var timeout *EngineTimeoutError
+	if refusal := plan.Refused(); !errors.As(refusal, &timeout) ||
+		timeout.Method != enginewire.MethodDescribe || timeout.Timeout != time.Second {
+		t.Fatalf("refusal %v; want a 1s describe timeout", refusal)
+	}
+}
+
 func TestExternalRunObeysToolTimeout(t *testing.T) {
 	f := parseFixture(t)
 	race := f.checked(t, "race")
