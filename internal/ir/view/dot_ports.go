@@ -198,8 +198,8 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 		text := w.ports.pinLabel(port)
 		at, positioned := w.pinLabels[port.ID]
 		if positioned {
-			fmt.Fprintf(&w.b, "%s%s [shape=plaintext, style=\"\", width=0, height=0, margin=0, label=%s, fontsize=%d, %s];\n",
-				indent, dotQuote(port.ID+":label"), dotQuote(text), dotPinPts, w.dotPin(at))
+			fmt.Fprintf(&w.pinLabelNodes, "  %s [shape=plaintext, style=\"\", width=0, height=0, margin=0, label=%s, fontsize=%d, %s];\n",
+				dotQuote(port.ID+":label"), dotQuote(text), dotPinPts, w.dotPin(at))
 		} else {
 			attrs = append(attrs, "xlabel="+dotQuote(text))
 		}

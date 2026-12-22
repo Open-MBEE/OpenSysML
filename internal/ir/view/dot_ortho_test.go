@@ -228,6 +228,17 @@ func TestDOTOrthoWidePortLabelClearsPin(t *testing.T) {
 	if pin.overlap(label) > 0 {
 		t.Errorf("Graphviz drew the port label %v over the pin %v", label, pin)
 	}
+	cmd = exec.Command(installedDot(t), "-Kneato", "-n2", "-Tsvg")
+	cmd.Stdin = strings.NewReader(dot)
+	svg, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinIndex := strings.Index(string(svg), "<title>sensor.0</title>")
+	labelIndex := strings.Index(string(svg), "<title>sensor.0:label</title>")
+	if pinIndex < 0 || labelIndex <= pinIndex {
+		t.Fatalf("Graphviz must paint the label after its pin:\n%s", svg)
+	}
 }
 
 // Graphviz routes a drawing the model places, and no right angle once two nodes

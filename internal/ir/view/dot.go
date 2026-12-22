@@ -140,6 +140,7 @@ func (r *Rendering) DOTWith(options Options) (string, error) {
 	for _, root := range w.drawOrder(r.Roots) {
 		w.writeNode(root, depth)
 	}
+	b.WriteString(w.pinLabelNodes.String())
 	w.writeNotes(over, depth, false)
 	w.writePictures(depth, true)
 	if around {
@@ -829,6 +830,7 @@ type dotWriter struct {
 	noteBoxes       []nodeBox    // where each positioned note is drawn, by index in notes
 	placer          *labelPlacer // where the routed edges' labels went, once one is placed
 	pinLabels       map[string]Point
+	pinLabelNodes   strings.Builder
 	orthoLabels     map[int][3]Point
 	segments        [][2]Point // the routed edges' segments, which a label's cover counts crossing
 	noteShown       []int      // note index -> the index of the note drawn for it, itself unless a twin at the same place is
