@@ -1032,6 +1032,7 @@ internal static class Rendering
                     Path = element.Path,
                 }),
             },
+            ResultView = result.ResultView,
         };
     }
 
@@ -1050,6 +1051,7 @@ internal static class Rendering
                     Cells = { row.Cells.Select(cell => new Wire.DocumentQueryCell { Values = { cell.Select(DocumentValue) } }) },
                 }),
             },
+            ResultView = result.ResultView,
         };
     }
 
@@ -1084,6 +1086,7 @@ internal static class Rendering
             Kind = view.Kind,
             Stated = view.Stated,
             Text = view.Text,
+            Header = { view.Header.Select(field => new Wire.RenderHeaderField { Name = field.Name, Value = field.Value }) },
             Nodes =
             {
                 view.Nodes.Select(node => new Wire.RenderNode

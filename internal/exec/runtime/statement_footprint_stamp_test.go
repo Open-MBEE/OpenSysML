@@ -389,3 +389,65 @@ func TestRunningAnAcceptAgainGrowsNoTriggerTypeMemo(t *testing.T) {
 		}
 	}
 }
+
+// The flow of a block orders the statements of its node another flow's node runs in
+// place, once, however often the block runs.
+func TestFlowNodeStatementListsRunInPlaceAreOrderedByTheirFlow(t *testing.T) {
+	src := `package T {
+		private import ScalarValues::*;
+		action run {
+			out attribute total : Integer = 0;
+			out attribute seen : Integer = 0;
+			first start then step;
+			action step {
+				if true {
+					action p { out v : Integer; assign v := 7; }
+					assign total := p.v;
+					assign seen := p.v;
+				}
+			}
+			first step then done;
+		}
+	}`
+	idx, _, ctx := buildRuntimeWithLibraries(t, "<test>", parseAndBuild(t, src))
+	sym := oneSymbol(t, idx, "T::run")
+	graph, err := ctx.model.actionGraph(sym)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var block *lower.ActionGraph
+	for _, id := range graph.NodeIDs() {
+		for _, stmt := range graph.BodyOf(id) {
+			if branch, ok := stmt.(lower.If); ok {
+				block = branch.Then.Graph
+			}
+		}
+	}
+	if block == nil {
+		t.Fatal("the branch lowers to no flow of its own")
+	}
+	var node program.NodeID
+	for _, id := range block.NodeIDs() {
+		if block.StatementRun(id) && len(block.BodyOf(id)) == 2 {
+			node = id
+		}
+	}
+	if node == 0 {
+		t.Fatal("the branch's flow has no node of the two statements")
+	}
+	for run := 1; run <= 2; run++ {
+		if _, err := ctx.ExecuteAction(sym); err != nil {
+			t.Fatal(err)
+		}
+		if held := block.InPlaceOrders(); held != 1 {
+			t.Fatalf("after run %d the branch's flow has ordered %d lists run in place, want the node's one", run, held)
+		}
+	}
+	body := block.BodyOf(node)
+	if order := block.InPlaceOrder(node, graph, body); order == nil || order != block.InPlaceOrder(node, graph, body) || order.Len() != len(body) {
+		t.Errorf("the node's order is %v, asked twice", order)
+	}
+	if held := block.InPlaceOrders(); held != 1 {
+		t.Errorf("asking for the node's order again left %d lists ordered, want 1", held)
+	}
+}

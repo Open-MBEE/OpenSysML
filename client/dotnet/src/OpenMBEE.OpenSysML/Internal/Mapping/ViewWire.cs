@@ -89,7 +89,8 @@ internal static class ViewWire
             response.Notices,
             response.Shown,
             response.Frame is { } frame ? new ViewFrame(frame.Name, frame.Type, frame.Exposes, frame.Filters, frame.Annotations) : null,
-            response.Text);
+            response.Text,
+            response.Header.Select(field => new ViewHeaderField(field.Name, field.Value)));
     }
 
     private static SourceSpan? Span(Wire.Span? span) =>
