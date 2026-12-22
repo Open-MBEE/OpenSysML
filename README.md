@@ -91,13 +91,13 @@ tar xzf opensysml-linux-amd64.tar.gz && sudo mv sysml sysml-lsp /usr/local/bin/
 brew install Open-MBEE/tap/opensysml
 ```
 
-**With a Go toolchain (no download, never quarantined):**
+**With a Go toolchain (build locally instead of downloading pre-built binaries):**
 ```bash
 go install github.com/Open-MBEE/OpenSysML/cmd/sysml@latest
 go install github.com/Open-MBEE/OpenSysML/cmd/sysml-lsp@latest
 ```
-`sysml -version` then reports the release it was built from (`sysml v0.12.1`), or the commit when
-installed from a checkout.
+`sysml -version` reports the module version for a tagged build and the commit
+when that information was recorded by a checkout build.
 
 **Or build from source:**
 ```bash
