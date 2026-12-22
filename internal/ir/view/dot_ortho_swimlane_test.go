@@ -67,6 +67,43 @@ func TestModernDOTOrthoPacksSwimlaneFallback(t *testing.T) {
 	}
 }
 
+func TestModernDOTOrthoEnclosesStatedSwimlanes(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, dot)
+	for _, tc := range []struct {
+		view, flow string
+	}{
+		{"SpacedLanes::sizedView", "SpacedLanes::run"},
+		{"OrthogonalReview::laneView", "OrthogonalReview::cycle"},
+		{"LaneSubflows::nestedView", "LaneSubflows::mill"},
+		{"LaneSubflows::compactView", "LaneSubflows::assemble"},
+		{"LaneSubflows::shortView", "LaneSubflows::assemble"},
+	} {
+		drawing := render(t, "action-swimlane-ortho.sysml", tc.view)
+		flow := findNode(t, drawing.Roots, tc.flow)
+		for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+			t.Run(tc.view+"/"+string(style), func(t *testing.T) {
+				graph := renderOrthoSwimlanes(t, dot, drawing, style)
+				frame := renderedOrthoLaneBox(t, graph[dotClusterName(flow.ID)])
+				for _, lane := range flow.Children {
+					if lane.Kind != swimlaneKind {
+						continue
+					}
+					box := renderedOrthoLaneBox(t, graph[dotClusterName(lane.ID)])
+					if !frame.encloses(box) {
+						t.Errorf("%s lane %+v is outside %s frame %+v", lane.Name, box, flow.Name, frame)
+					}
+					if lane.Geometry != nil && lane.Geometry.HasSize {
+						if width, _ := box.size(); math.Abs(width-lane.Geometry.Width) > 0.1 {
+							t.Errorf("%s lane is %g pt wide, want %g", lane.Name, width, lane.Geometry.Width)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
 func renderedOrthoLaneBox(t *testing.T, obj orthoSwimlaneObject) nodeBox {
 	t.Helper()
 	if obj.BB != "" {
@@ -90,6 +127,9 @@ func TestModernDOTOrthoKeepsAuthoredSwimlanes(t *testing.T) {
 				cluster := graph[dotClusterName(lane.ID)]
 				if !slices.ContainsFunc(cluster.Label, func(op struct{ Text string }) bool { return op.Text == title }) {
 					t.Errorf("lane of %s did not draw %q: %+v", step, title, cluster.Label)
+				}
+				if !slices.ContainsFunc(cluster.Label, func(op struct{ Text string }) bool { return op.Text == "perform actions" }) {
+					t.Errorf("lane of %s did not draw its perform actions detail: %+v", step, cluster.Label)
 				}
 			}
 		})

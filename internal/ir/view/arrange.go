@@ -96,7 +96,7 @@ func (a *arranger) layout(r *Rendering) {
 			a.extend(drawioBox{X: p.X, Y: p.Y})
 		}
 	}
-	gridded := a.settlePositioned(unplaced, Point{})
+	gridded := a.settlePositioned(nil, unplaced, Point{})
 	sizes := make([]drawioBox, len(gridded))
 	for i, root := range gridded {
 		sizes[i] = a.fitted(root)
@@ -108,19 +108,20 @@ func (a *arranger) layout(r *Rendering) {
 	}
 	for i, box := range drawioGrid(sizes, origin, drawioGridGap) {
 		a.settle(gridded[i], box)
-		a.extend(box)
+		a.extend(a.boxes[gridded[i].ID])
 	}
 	a.crowded = a.crowdedLanes(r.Roots)
 }
 
 // settlePositioned settles the nodes the layered layout placed where it put
 // them and returns the rest, for the grid.
-func (a *arranger) settlePositioned(nodes []*Node, offset Point) []*Node {
+func (a *arranger) settlePositioned(parent *Node, nodes []*Node, offset Point) []*Node {
 	var left []*Node
 	for _, node := range nodes {
 		if at, ok := a.positions[node.ID]; ok {
 			at.X, at.Y = at.X+offset.X, at.Y+offset.Y
-			a.settleWithLayeredOffset(node, at, offset)
+			clear := a.clearOfStatedLanes(parent, node, at)
+			a.settleWithLayeredOffset(node, clear, Point{X: offset.X + clear.X - at.X, Y: offset.Y + clear.Y - at.Y})
 			a.extend(a.boxes[node.ID])
 		} else {
 			left = append(left, node)
@@ -171,6 +172,9 @@ func (a *arranger) settleWithLayeredOffset(node *Node, at drawioBox, offset Poin
 	box := drawioBox{X: at.X, Y: at.Y, Width: size.Width, Height: size.Height}
 	a.boxes[node.ID] = box
 	a.settleChildren(node, box, offset)
+	if slices.ContainsFunc(node.Children, a.statedOrthoLane) {
+		a.encloseLaneMembers(node, box)
+	}
 }
 
 // settleChildren places a container's children: placed ones keep their stated offset,
@@ -195,7 +199,7 @@ func (a *arranger) settleChildren(node *Node, box drawioBox, offset Point) {
 		a.settleStatedLaneMembers(unplaced, box)
 		return
 	}
-	unplaced = a.settleBetween(node, a.settlePositioned(unplaced, offset))
+	unplaced = a.settleBetween(node, a.settlePositioned(node, unplaced, offset))
 	lanes, unplaced := swimlanesOf(unplaced)
 	sizes := make([]drawioBox, len(unplaced))
 	for i, child := range unplaced {
@@ -228,6 +232,36 @@ func (a *arranger) settleChildren(node *Node, box drawioBox, offset Point) {
 	for i, child := range drawioGrid(sizes, origin, gap) {
 		a.settle(unplaced[i], child)
 	}
+}
+
+func (a *arranger) clearOfStatedLanes(parent, node *Node, at drawioBox) drawioBox {
+	if parent == nil || !slices.ContainsFunc(parent.Children, a.statedOrthoLane) {
+		return at
+	}
+	size := a.fitted(node)
+	at.Width, at.Height = size.Width, size.Height
+	for _, sibling := range parent.Children {
+		if a.statedOrthoLane(sibling) && a.boxes[sibling.ID].overlaps(at) {
+			return a.clearOf(parent, node, at)
+		}
+	}
+	return at
+}
+
+// encloseLaneMembers grows a flow around the children at their settled positions.
+func (a *arranger) encloseLaneMembers(node *Node, frame drawioBox) {
+	x, y, right, bottom := frame.X, frame.Y, frame.right(), frame.bottom()
+	for _, child := range node.Children {
+		box, ok := a.boxes[child.ID]
+		if !ok || frame.contains(box) {
+			continue
+		}
+		x = min(x, box.X-drawioNestedPad)
+		y = min(y, box.Y-a.headroom(node)-drawioNestedGap)
+		right = max(right, box.right()+drawioNestedPad)
+		bottom = max(bottom, box.bottom()+drawioNestedPad)
+	}
+	a.boxes[node.ID] = drawioBox{X: x, Y: y, Width: right - x, Height: bottom - y}
 }
 
 // settleStatedLaneMembers packs the free members within the lane, leaving the
