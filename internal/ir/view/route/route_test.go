@@ -224,6 +224,31 @@ func TestRoutesOfADrawingRoutedBeforeAreItsOwn(t *testing.T) {
 	}
 }
 
+func TestSafeFallbackAllowsRoundedAttachments(t *testing.T) {
+	shapes := []Shape{
+		{ID: "a", Box: Box{X: 0, Y: 0, Width: 40.25, Height: 20}},
+		{ID: "b", Box: Box{X: 80.75, Y: 0, Width: 40, Height: 20}},
+	}
+	edge := Edge{From: "a", To: "b"}
+	raw := []Point{{40.25, 10}, {80.75, 10}}
+	points := cleanRoute(raw, false)
+	if !safeFallback(raw, edge, shapes) || !safeFallback(points, edge, shapes) {
+		t.Errorf("valid fallback %v rejected after rounding to %v", raw, points)
+	}
+	deep := []Point{{39, 10}, {81, 10}}
+	if safeFallback(deep, edge, shapes) {
+		t.Errorf("fallback %v accepted despite starting deeper than rounding permits", deep)
+	}
+	inward := []Point{{40, 10}, {-10, 10}, {-10, -10}, {81, -10}, {81, 10}}
+	if safeFallback(inward, edge, shapes) {
+		t.Errorf("fallback %v accepted despite crossing its source", inward)
+	}
+	other := append(slices.Clone(shapes), Shape{ID: "other", Box: Box{X: 50, Y: 0, Width: 20, Height: 20}})
+	if safeFallback(points, edge, other) {
+		t.Errorf("fallback %v accepted despite crossing an unrelated node", points)
+	}
+}
+
 // The memo holds no more drawings than its limit, and drops the oldest first.
 func TestRouteMemoDropsTheOldestDrawingPastItsLimit(t *testing.T) {
 	var memo routeMemo

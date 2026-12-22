@@ -85,18 +85,42 @@ func safeFallback(points []Point, edge Edge, shapes []Shape) bool {
 	if !orthogonal(points) {
 		return false
 	}
+	snapped := edge.FromPort == "" && edge.ToPort == ""
 	for i := 1; i < len(points); i++ {
 		a, b := points[i-1], points[i]
 		if crossesPort(a, b, edge, shapes) {
 			return false
 		}
 		for _, shape := range shapes {
-			if crossesInterior(a, b, shape.Box) {
-				return false
+			if !crossesInterior(a, b, shape.Box) {
+				continue
 			}
+			if snapped && (i == 1 && shape.ID == edge.From && roundedExit(a, b, shape.Box) ||
+				i == len(points)-1 && shape.ID == edge.To && roundedExit(b, a, shape.Box)) {
+				continue
+			}
+			return false
 		}
 	}
 	return true
+}
+
+// roundedExit permits a snapped attachment to leave its own face, not to travel through the node.
+func roundedExit(end, next Point, box Box) bool {
+	switch {
+	case next.X > end.X:
+		right := box.X + box.Width
+		return end.X == snap(right) && next.X >= right
+	case next.X < end.X:
+		return end.X == snap(box.X) && next.X <= box.X
+	case next.Y > end.Y:
+		bottom := box.Y + box.Height
+		return end.Y == snap(bottom) && next.Y >= bottom
+	case next.Y < end.Y:
+		return end.Y == snap(box.Y) && next.Y <= box.Y
+	default:
+		return false
+	}
 }
 
 func (a *avoid) routeAtClearance(ctx context.Context, shapes []Shape, byID map[string]*Shape, edges []Edge, bounds *Box, hasPortEnds bool, clearance float64) ([]Route, []Edge, error) {
