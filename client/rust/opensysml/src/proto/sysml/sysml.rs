@@ -1435,6 +1435,14 @@ pub struct Instance {
     /// path to it.
     #[prost(message, optional, tag="5")]
     pub reached_by: ::core::option::Option<InstanceReach>,
+    /// The held population the object belongs to: the generation the service
+    /// issued the model's population when it built it, the same for every object
+    /// the population holds and different for a population built after the model
+    /// left the cache and was loaded again. 0 for an object a request made and
+    /// dropped (a validation's, an analysis's), which no later call reaches.
+    /// Naming it in a DocumentObject makes a lookup refuse a stale reference.
+    #[prost(int64, tag="6")]
+    pub generation: i64,
 }
 /// InstanceReach is how a traversal of an object graph reached one object.
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
@@ -1567,6 +1575,10 @@ pub struct InstancePathsResponse {
     pub error: ::prost::alloc::string::String,
     #[prost(message, repeated, tag="4")]
     pub diagnostics: ::prost::alloc::vec::Vec<Diagnostic>,
+    /// The generation of the population the paths were listed in, as
+    /// Instance.generation answers it, for the roots and steps the paths name.
+    #[prost(int64, tag="5")]
+    pub generation: i64,
 }
 /// InstancePath is one root-relative path to an object: the root it starts
 /// from and the features walked from it, each with the object it reaches.
@@ -4346,6 +4358,13 @@ pub struct DocumentObject {
     /// and metamodel type. Answered, ignored when bound.
     #[prost(message, optional, boxed, tag="3")]
     pub element: ::core::option::Option<::prost::alloc::boxed::Box<DocumentValue>>,
+    /// The generation of the population holding the object, as Instance.generation
+    /// answers it. Answered; when bound and nonzero, a population of another
+    /// generation — the model evicted and loaded again since the object was
+    /// answered — refuses the reference with FAILED_PRECONDITION ("stale object
+    /// reference") rather than resolving its id or path to another object.
+    #[prost(int64, tag="4")]
+    pub generation: i64,
 }
 /// DocumentVerdict is one row a `Verdicts` query answered: an assertion checked
 /// on the object at `path`, which the row stands for as its `element`.

@@ -1025,7 +1025,7 @@ class EvaluateResponse(_message.Message):
     def __init__(self, result: _Optional[_Union[Value, _Mapping]] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., unit_system: _Optional[str] = ...) -> None: ...
 
 class Instance(_message.Message):
-    __slots__ = ("id", "type_symbol_id", "feature_values", "reached_by")
+    __slots__ = ("id", "type_symbol_id", "feature_values", "reached_by", "generation")
     class FeatureValuesEntry(_message.Message):
         __slots__ = ("key", "value")
         KEY_FIELD_NUMBER: _ClassVar[int]
@@ -1037,11 +1037,13 @@ class Instance(_message.Message):
     TYPE_SYMBOL_ID_FIELD_NUMBER: _ClassVar[int]
     FEATURE_VALUES_FIELD_NUMBER: _ClassVar[int]
     REACHED_BY_FIELD_NUMBER: _ClassVar[int]
+    GENERATION_FIELD_NUMBER: _ClassVar[int]
     id: int
     type_symbol_id: str
     feature_values: _containers.MessageMap[str, FeatureValue]
     reached_by: InstanceReach
-    def __init__(self, id: _Optional[int] = ..., type_symbol_id: _Optional[str] = ..., feature_values: _Optional[_Mapping[str, FeatureValue]] = ..., reached_by: _Optional[_Union[InstanceReach, _Mapping]] = ...) -> None: ...
+    generation: int
+    def __init__(self, id: _Optional[int] = ..., type_symbol_id: _Optional[str] = ..., feature_values: _Optional[_Mapping[str, FeatureValue]] = ..., reached_by: _Optional[_Union[InstanceReach, _Mapping]] = ..., generation: _Optional[int] = ...) -> None: ...
 
 class InstanceReach(_message.Message):
     __slots__ = ("instance_id", "feature_name", "feature_symbol_id", "index", "path")
@@ -1122,16 +1124,18 @@ class InstancePathsRequest(_message.Message):
     def __init__(self, model_hash: _Optional[str] = ..., object: _Optional[_Union[DocumentObject, _Mapping]] = ...) -> None: ...
 
 class InstancePathsResponse(_message.Message):
-    __slots__ = ("paths", "truncated", "error", "diagnostics")
+    __slots__ = ("paths", "truncated", "error", "diagnostics", "generation")
     PATHS_FIELD_NUMBER: _ClassVar[int]
     TRUNCATED_FIELD_NUMBER: _ClassVar[int]
     ERROR_FIELD_NUMBER: _ClassVar[int]
     DIAGNOSTICS_FIELD_NUMBER: _ClassVar[int]
+    GENERATION_FIELD_NUMBER: _ClassVar[int]
     paths: _containers.RepeatedCompositeFieldContainer[InstancePath]
     truncated: bool
     error: str
     diagnostics: _containers.RepeatedCompositeFieldContainer[Diagnostic]
-    def __init__(self, paths: _Optional[_Iterable[_Union[InstancePath, _Mapping]]] = ..., truncated: _Optional[bool] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ...) -> None: ...
+    generation: int
+    def __init__(self, paths: _Optional[_Iterable[_Union[InstancePath, _Mapping]]] = ..., truncated: _Optional[bool] = ..., error: _Optional[str] = ..., diagnostics: _Optional[_Iterable[_Union[Diagnostic, _Mapping]]] = ..., generation: _Optional[int] = ...) -> None: ...
 
 class InstancePath(_message.Message):
     __slots__ = ("root", "path", "steps")
@@ -2826,14 +2830,16 @@ class DocumentValue(_message.Message):
     def __init__(self, element_id: _Optional[str] = ..., string_value: _Optional[str] = ..., int_value: _Optional[int] = ..., real_value: _Optional[float] = ..., bool_value: _Optional[bool] = ..., infinity: _Optional[bool] = ..., quantity: _Optional[_Union[Quantity, _Mapping]] = ..., verdict: _Optional[_Union[DocumentVerdict, _Mapping]] = ..., object: _Optional[_Union[DocumentObject, _Mapping]] = ..., state: _Optional[_Union[DocumentState, _Mapping]] = ..., event: _Optional[_Union[DocumentEvent, _Mapping]] = ..., big_int_value: _Optional[str] = ..., rational_value: _Optional[_Union[Rational, _Mapping]] = ..., element_type: _Optional[str] = ...) -> None: ...
 
 class DocumentObject(_message.Message):
-    __slots__ = ("instance_id", "path", "element")
+    __slots__ = ("instance_id", "path", "element", "generation")
     INSTANCE_ID_FIELD_NUMBER: _ClassVar[int]
     PATH_FIELD_NUMBER: _ClassVar[int]
     ELEMENT_FIELD_NUMBER: _ClassVar[int]
+    GENERATION_FIELD_NUMBER: _ClassVar[int]
     instance_id: int
     path: str
     element: DocumentValue
-    def __init__(self, instance_id: _Optional[int] = ..., path: _Optional[str] = ..., element: _Optional[_Union[DocumentValue, _Mapping]] = ...) -> None: ...
+    generation: int
+    def __init__(self, instance_id: _Optional[int] = ..., path: _Optional[str] = ..., element: _Optional[_Union[DocumentValue, _Mapping]] = ..., generation: _Optional[int] = ...) -> None: ...
 
 class DocumentVerdict(_message.Message):
     __slots__ = ("assertion", "kind", "text", "path", "verdict", "condition", "reason", "verification")
