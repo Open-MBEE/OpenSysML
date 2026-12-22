@@ -2219,7 +2219,7 @@ const (
 func (l labeller) dotFittedLabel(node *Node, width, height float64) (label string, clipped int) {
 	if accent := semanticAccent(l.dotPalette, paletteFamily(node.Kind)); accent != "" {
 		parts := l.fitParts(node, width-dotCompartmentPadding-2, height-dotCompartmentChrome-2, l.elided(node))
-		if parts.head != "<b></b>" && parts.head != "" && (parts.keyword != "" || l.keyword(node) == "") {
+		if parts.headFits && parts.head != "<b></b>" && parts.head != "" && (parts.keyword != "" || l.keyword(node) == "") {
 			parts.accent = accent
 			return dotLabelAttribute(l.assemble(parts)), parts.clipped
 		}
@@ -2253,7 +2253,7 @@ func (l labeller) fitTitle(node *Node, width, height float64) labelParts {
 func (l labeller) fitParts(node *Node, width, height float64, mark bool) labelParts {
 	base := l.sizeOf(node)
 	size, head, keyword, fits := l.fitHead(node, width, height, base)
-	var parts labelParts
+	parts := labelParts{headFits: fits}
 	parts.head = l.sized(base, size, "<b>"+dotEscapeLines(head)+"</b>")
 	left := height - float64(len(head))*dotLineHeight(size)
 	if len(keyword) > 0 {
@@ -2364,6 +2364,7 @@ func (l labeller) ruledDetails() bool { return l.skin.cameo || l.skin.modern() }
 type labelParts struct {
 	accent        string
 	head, keyword string
+	headFits      bool
 	mark          string
 	details       []string
 	compartments  []labelCompartment

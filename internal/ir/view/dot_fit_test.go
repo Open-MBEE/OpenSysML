@@ -13,6 +13,24 @@ func stated(node *Node, width, height float64) *Node {
 	return node
 }
 
+func TestModernDOTFittedTitleTakesPriorityOverAccent(t *testing.T) {
+	const name = "Reconfiguration"
+	node := stated(&Node{ID: "n", Kind: "action", Name: name}, 70, 21)
+	node.Geometry.Hidden.Keyword = true
+	for _, style := range []DrawingStyle{StyleBlueprint, StyleEditorial} {
+		t.Run(string(style), func(t *testing.T) {
+			r := &Rendering{View: "V", Kind: KindAction, Roots: []*Node{node}}
+			dot, err := r.DOTWith(Options{Style: style})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(strings.ReplaceAll(dot, "<br/>", ""), "<b>"+name+"</b>") || strings.Contains(dot, `sides="L"`) {
+				t.Errorf("full title should fit without the accent band:\n%s", dot)
+			}
+		})
+	}
+}
+
 // A label composed for a stated box fits it: the head word-wraps at the box's
 // width and, with its keyword line, keeps 14pt while the lines fit the height
 // and shrinks a point at a time to 8pt when they do not; the keyword is dropped
