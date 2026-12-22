@@ -52,11 +52,15 @@ func TestCompiledExtremumBudget(t *testing.T) {
 	}
 	s := repl.NewSession()
 	src.WriteString("calc def CompareScale { in x : Integer; return : Boolean = NumericalFunctions::max(x * 4.0, 0.3) > 0.0000000000000000001; }")
+	src.WriteString("calc def CheckedRight { in x : Integer; return : Boolean = NumericalFunctions::max(x * 4.0, 0.3) > 0.00000095367431640625; }")
+	src.WriteString("calc def CheckedLeft { in x : Integer; return : Boolean = 0.00000095367431640625 < NumericalFunctions::max(x * 4.0, 0.3); }")
 	s.Submit(src.String() + "}")
 	for _, target := range []codegen.Target{codegen.TargetC, codegen.TargetGo} {
 		t.Run(string(target), func(t *testing.T) {
-			if _, err := compileCalc(s, "Compiled::CompareScale", target); err == nil {
-				t.Error("scaled comparison dropped the decimal size check")
+			for _, name := range []string{"CompareScale", "CheckedRight", "CheckedLeft"} {
+				if _, err := compileCalc(s, "Compiled::"+name, target); err == nil {
+					t.Errorf("%s dropped the decimal size check", name)
+				}
 			}
 			for i, e := range exprs {
 				name := fmt.Sprintf("ExtBudget%d", i)

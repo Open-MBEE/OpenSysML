@@ -404,16 +404,20 @@ func (fc *funcCompiler) rationalComparison(b Binary) (Expr, error) {
 
 // A whole scaled winner can use intAgainst. Keep the refusal when
 // splitting would erase a literal check or round a fractional winner.
-func unsafeScaledComparison(x, other Expr) bool {
+func (fc *funcCompiler) unsafeScaledComparison(x, other Expr) bool {
 	switch v := bare(x).(type) {
 	case Let:
-		return unsafeScaledComparison(v.In, other)
+		return fc.unsafeScaledComparison(v.In, other)
 	case Cond:
-		return v.Extremum && unsafeScaledComparison(v.Then, other)
+		return v.Extremum && fc.unsafeScaledComparison(v.Then, other)
 	case Binary:
 		if v.Dyadic != nil && v.Op == ast.OpDiv {
 			lit, ok := bare(other).(RealLit)
-			return v.Dyadic.BitLen() != 1 || !ok || lit.check != nil || constMinBits(other) > runtime.MinMaxIntegerBits
+			// The parser bounds the spelling before reducing the fraction.
+			if ok && (lit.check != nil || lit.MinBits > runtime.MinMaxIntegerBits) {
+				return true
+			}
+			return fc.exactness(other) == exactRational && (v.Dyadic.BitLen() != 1 || !ok || constMinBits(other) > runtime.MinMaxIntegerBits)
 		}
 	}
 	return false
@@ -433,8 +437,7 @@ func (fc *funcCompiler) exactCompare(b Binary) (Expr, string) {
 	if b.L.Type() != TypeReal || b.R.Type() != TypeReal {
 		return b, ""
 	}
-	if (unsafeScaledComparison(b.L, b.R) && fc.exactness(b.R) == exactRational) ||
-		(unsafeScaledComparison(b.R, b.L) && fc.exactness(b.L) == exactRational) {
+	if fc.unsafeScaledComparison(b.L, b.R) || fc.unsafeScaledComparison(b.R, b.L) {
 		return nil, fmt.Sprintf("'%s' of an exact Rational binary64 does not hold exactly (compiled code holds Rationals as binary64)", b.Op)
 	}
 	if x, ok := fc.overSplit(b, fc.exactCompare); ok {
