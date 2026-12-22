@@ -97,16 +97,57 @@ struct ActionOutputs <: AbstractDict{String,Any}
     performer::Dict{String,Any}
     trace::Vector{DocumentEvent}
     trace_dropped::Int
+    final_time::Float64
+    order_dependent::Dict{String,Int}
+    unit_system::String
+    diagnostics::Vector{Diagnostic}
 end
 ActionOutputs(outputs::AbstractDict, performer::AbstractDict=Dict{String,Any}(),
-              trace::Vector{DocumentEvent}=DocumentEvent[], trace_dropped::Integer=0) =
+              trace::Vector{DocumentEvent}=DocumentEvent[], trace_dropped::Integer=0;
+              final_time=0.0, order_dependent=Dict{String,Int}(), unit_system="",
+              diagnostics=Diagnostic[]) =
     ActionOutputs(Dict{String,Any}(String(k) => v for (k, v) in outputs),
                   Dict{String,Any}(String(k) => v for (k, v) in performer), trace,
-                  Int(trace_dropped))
+                  Int(trace_dropped), final_time, order_dependent, unit_system, diagnostics)
 Base.length(outputs::ActionOutputs) = length(outputs.outputs)
 Base.iterate(outputs::ActionOutputs, state...) = iterate(outputs.outputs, state...)
 Base.getindex(outputs::ActionOutputs, key::String) = outputs.outputs[key]
 Base.haskey(outputs::ActionOutputs, key::String) = haskey(outputs.outputs, key)
+
+struct InstanceReach
+    owner_id::Int64
+    feature_name::String
+    feature_symbol_id::String
+    index::Int
+    path::String
+end
+InstanceReach(raw::AbstractDict) = InstanceReach(parse(Int64, string(get(raw, "instanceId", 0))),
+    get(raw, "featureName", ""), get(raw, "featureSymbolId", ""), get(raw, "index", 0),
+    get(raw, "path", ""))
+
+struct InstanceRoot
+    id::Int64
+    symbol_id::String
+end
+
+struct InstancePathStep
+    feature_name::String
+    feature_symbol_id::String
+    index::Int
+    instance_id::Int64
+end
+
+struct InstancePath
+    root::InstanceRoot
+    path::String
+    steps::Vector{InstancePathStep}
+end
+
+struct InstancePaths
+    paths::Vector{InstancePath}
+    truncated::Bool
+    diagnostics::Vector{Diagnostic}
+end
 
 mutable struct Instance
     id::Int64
@@ -114,7 +155,12 @@ mutable struct Instance
     feature_values::Dict{String,Any}
     raw_features::Dict{String,Any}
     graph::Dict{Int64,Instance}
+    reached_by::Union{Nothing,InstanceReach}
+    diagnostics::Vector{Diagnostic}
 end
+Instance(id::Int64, type_symbol_id::String, feature_values::Dict{String,Any},
+         raw_features::Dict{String,Any}, graph::Dict{Int64,Instance}) =
+    Instance(id, type_symbol_id, feature_values, raw_features, graph, nothing, Diagnostic[])
 function Instance(id::Integer, type_symbol_id, feature_values::AbstractDict)
     inst = Instance(Int64(id), String(type_symbol_id), Dict{String,Any}(feature_values),
                     Dict{String,Any}(), Dict{Int64,Instance}())
@@ -122,15 +168,30 @@ function Instance(id::Integer, type_symbol_id, feature_values::AbstractDict)
     inst
 end
 
+const _instance_field_properties = (:id, :type_symbol_id, :raw_features, :graph)
+const _instance_feature_properties = (:feature_values, :features)
+const _instance_properties = (_instance_field_properties..., _instance_feature_properties...)
+
+function Base.propertynames(inst::Instance, ::Bool=false)
+    model_features = (Symbol(key) for key in keys(getfield(inst, :feature_values)))
+    (_instance_properties..., (name for name in model_features if !(name in _instance_properties))...)
+end
+
 function Base.getproperty(inst::Instance, name::Symbol)
-    name in (:id, :type_symbol_id, :raw_features, :graph) && return getfield(inst, name)
-    name in (:feature_values, :features) && return features(inst)
+    name in _instance_field_properties && return getfield(inst, name)
+    name in _instance_feature_properties && return features(inst)
     haskey(getfield(inst, :feature_values), String(name)) ||
         throw(ArgumentError("instance has no attribute or feature $(repr(String(name)))"))
     value = getfield(inst, :feature_values)[String(name)]
     value isa FeatureValueError && throw(value)
     value
 end
+
+"""Return the edge that first reached the instance, or `nothing` for a graph root."""
+reached_by(inst::Instance) = getfield(inst, :reached_by)
+
+"""Return diagnostics attached to the instance's graph response."""
+diagnostics(inst::Instance) = getfield(inst, :diagnostics)
 
 function _resolve_instance_value(value, graph)
     value isa InstanceRef && return get(graph, value.id, value)
@@ -156,6 +217,12 @@ Base.haskey(inst::Instance, name::AbstractString) = haskey(getfield(inst, :featu
 Base.in(name::AbstractString, inst::Instance) = haskey(inst, name)
 """Return raw service metadata for an instance feature."""
 get_feature(inst::Instance, name::AbstractString) = get(inst.raw_features, String(name), nothing)
+"""Return the number of unresolved ordering choices touching a feature value."""
+function feature_order_dependence(inst::Instance, name::AbstractString)
+    feature = get_feature(inst, name)
+    feature === nothing && throw(KeyError(name))
+    Int(get(feature, "orderDependent", 0))
+end
 """Return decoded feature values, resolving references to instances in the graph."""
 function features(inst::Instance)
     Dict{String,Any}(name => (value isa FeatureValueError ? value :
@@ -375,13 +442,19 @@ function _unit_system!(conn::Connection, request::Dict{String,Any}, unit_system)
     request
 end
 
+struct EvaluationResult
+    value::Any
+    diagnostics::Vector{Diagnostic}
+    unit_system::String
+end
+
 """
 Evaluate an expression, optionally in a symbol context or subject instance. `unit_system`
 (`"si"` or `"us-customary"`) reports computed quantities in that unit system; it requires
-`unit_system`.
+`unit_system`. Use `with_metadata=true` to include diagnostics and the reported unit system.
 """
 function evaluate(model::Model, expression::AbstractString; context=nothing, subject=nothing,
-                  unit_system=nothing)
+                  unit_system=nothing, with_metadata::Bool=false)
     subject === nothing || require_capability(model.connection, CAPABILITY_EVALUATE_SUBJECT)
     request = Dict{String,Any}("modelHash" => model.hash, "expression" => String(expression))
     _unit_system!(model.connection, request, unit_system)
@@ -390,7 +463,7 @@ function evaluate(model::Model, expression::AbstractString; context=nothing, sub
     answer = _check_error(call(model.connection, "Evaluate", request), "Evaluate")
     value = _decode_or_unsupported(get(answer, "result", nothing))
     value isa UnsupportedValueError && throw(value)
-    return value
+    with_metadata ? EvaluationResult(value, _diagnostics(answer), get(answer, "unitSystem", "")) : value
 end
 
 function _decode_instance(inst)
@@ -413,6 +486,7 @@ function _decode_instance(inst)
     result = Instance(parse(Int64, string(inst["id"])), get(inst, "typeSymbolId", ""), features)
     result.raw_features = Dict{String,Any}(String(k) => v for (k, v) in
                                            get(inst, "featureValues", Dict{String,Any}()))
+    haskey(inst, "reachedBy") && setfield!(result, :reached_by, InstanceReach(inst["reachedBy"]))
     result
 end
 
@@ -439,12 +513,66 @@ function instantiate(model::Model, type_id::AbstractString)
     answer = _check_error(call(model.connection, "Instantiate",
                                Dict{String,Any}("modelHash" => model.hash, "symbolId" => String(type_id))),
                           "Instantiate")
+    _instance_answer(answer, "Instantiate")
+end
+
+function _instance_answer(answer, method)
+    diags = _diagnostics(answer)
     inst = get(answer, "instance", nothing)
-    inst === nothing && throw(ExecutionFailure("Instantiate carried no instance", Diagnostic[]))
+    inst === nothing && throw(ExecutionFailure("$method carried no instance", diags))
     raw_instances = get(answer, "instances", Any[inst])
+    id = parse(Int64, string(inst["id"]))
+    any(i -> parse(Int64, string(i["id"])) == id, raw_instances) ||
+        (raw_instances = [Any[inst]; raw_instances])
     instances = _decode_instances(raw_instances)
-    index = findfirst(i -> i.id == parse(Int64, string(inst["id"])), instances)
-    return index === nothing ? first(instances) : instances[index]
+    root = only(i for i in instances if i.id == id)
+    setfield!(root, :diagnostics, diags)
+    root
+end
+
+_population_ref(ref::ObjectRef) = ref
+_population_ref(ref::Union{Instance,InstanceRef}) = ObjectRef(ref.id)
+_population_ref(id::Integer) = ObjectRef(id)
+_population_ref(path::AbstractString) = ObjectRef(0, path)
+
+function _population_call(f, model, method, capability, object)
+    conn = model.connection
+    require_capability(conn, capability)
+    ref = _population_ref(object)
+    (ref.id != 0 || !isempty(ref.path)) ||
+        throw(ArgumentError("an object is addressed by id or by path; neither was given"))
+    request = Dict("modelHash" => model.hash,
+                   "object" => Dict("instanceId" => string(ref.id), "path" => ref.path))
+    answer = _translate(; not_found=ObjectNotFoundError, capabilities=(capability,), connection=conn) do
+        f(conn, request)
+    end
+    _check_error(answer, method)
+end
+
+"""Fetch a held object by id, path or object reference, including its reachable graph."""
+function get_instance(model::Model, object)
+    answer = _population_call(model, "GetInstance", CAPABILITY_INSTANCE_FETCH, object) do conn, request
+        call(conn, "GetInstance", request)
+    end
+    _instance_answer(answer, "GetInstance")
+end
+
+function _instance_path(raw)
+    root = get(raw, "root", Dict())
+    InstancePath(InstanceRoot(parse(Int64, string(get(root, "instanceId", 0))),
+                              get(root, "symbolId", "")), get(raw, "path", ""),
+        InstancePathStep[InstancePathStep(get(s, "featureName", ""), get(s, "featureSymbolId", ""),
+                         get(s, "index", 0), parse(Int64, string(get(s, "instanceId", 0))))
+                         for s in get(raw, "steps", ())])
+end
+
+"""List every root-relative path reaching a held object, with truncation and diagnostics."""
+function instance_paths(model::Model, object)
+    answer = _population_call(model, "InstancePaths", CAPABILITY_INSTANCE_PATHS, object) do conn, request
+        call(conn, "InstancePaths", request)
+    end
+    InstancePaths(InstancePath[_instance_path(p) for p in get(answer, "paths", ())],
+                  get(answer, "truncated", false), _diagnostics(answer))
 end
 
 function _encoded_inputs(model::Model, inputs)
@@ -507,12 +635,32 @@ function refresh_diagnostics(model::Model; disable_lint=(), enable_lint=())
     request = Dict{String,Any}("modelHash" => model.hash,
         "disableLint" => String[String(c) for c in disable_lint],
         "enableLint" => String[String(c) for c in enable_lint])
-    answer = _translate(; connection=conn) do
+    _refresh_diagnostics(conn, request, ())
+end
+
+"""Read load and analysis diagnostics from the library configured on the service."""
+function diagnostics(conn::Connection; user_library::Bool=true, strict_conformance::Bool=false,
+                     disable_lint=(), enable_lint=())
+    user_library || throw(ArgumentError("use refresh_diagnostics(model) to read model diagnostics"))
+    require_capability(conn, CAPABILITY_USER_LIBRARY)
+    server_info(conn).user_library_configured || throw(ModelError("no user library is configured"))
+    capabilities = (CAPABILITY_USER_LIBRARY,)
+    if strict_conformance
+        require_capability(conn, CAPABILITY_STRICT_CONFORMANCE)
+        capabilities = (capabilities..., CAPABILITY_STRICT_CONFORMANCE)
+    end
+    request = Dict{String,Any}("userLibrary" => true, "strictConformance" => strict_conformance,
+        "disableLint" => String[disable_lint...], "enableLint" => String[enable_lint...])
+    _refresh_diagnostics(conn, request, capabilities)
+end
+
+function _refresh_diagnostics(conn, request, capabilities)
+    answer = _translate(; capabilities, connection=conn) do
         call(conn, "GetDiagnostics", request)
     end
     message = String(get(answer, "error", ""))
     isempty(message) || throw(ModelError(message))
-    Diagnostic[Diagnostic(d) for d in get(answer, "diagnostics", Any[])]
+    _diagnostics(answer)
 end
 
 """
@@ -559,8 +707,12 @@ function execute_action(model::Model, action_id::AbstractString; inputs=Dict(),
     decoded = decode_values(answer)
     return ActionOutputs(get(decoded, "outputs", Dict{String,Any}()),
                          get(decoded, "performerAttributes", Dict{String,Any}()),
-                         trace_events, trace_dropped)
+                         trace_events, trace_dropped; final_time=get(answer, "finalTime", 0.0),
+                         order_dependent=_order_dependent(answer), unit_system=get(answer, "unitSystem", ""),
+                         diagnostics=_diagnostics(answer))
 end
+
+_order_dependent(answer) = Dict{String,Int}(get(answer, "orderDependent", Dict()))
 
 """Execute a state machine with optional events, scheduling, performer, or trace."""
 function execute_state(model::Model, state_id::AbstractString; events=Any[],
@@ -596,18 +748,11 @@ function execute_state(model::Model, state_id::AbstractString; events=Any[],
     return StateRun(String[String(state) for state in get(decoded, "statesVisited", Any[])],
                     Dict{String,Any}(get(decoded, "finalContext", Dict{String,Any}())),
                     Float64(get(decoded, "finalTime", 0.0)), trace_events,
-                    Int(get(answer, "traceDropped", 0)))
+                    Int(get(answer, "traceDropped", 0)), _order_dependent(answer), _diagnostics(answer))
 end
 
 """Run a legacy OSLC query and return its decoded response dictionary."""
 function query(model::Model, query_text::AbstractString)
-    require_capability(model.connection, CAPABILITY_QUERY)
-    require_capability(model.connection, CAPABILITY_OSLC_QUERY)
-    answer = _translate(; capabilities=(CAPABILITY_QUERY, CAPABILITY_OSLC_QUERY),
-                        connection=model.connection) do
-        call(model.connection, "Query",
-             Dict{String,Any}("modelHash" => model.hash, "oslcQuery" => String(query_text)))
-    end
-    _check_error(answer, "Query")
-    return decode_values(answer)
+    return decode_values(_query_answer(model, "oslcQuery", String(query_text),
+                                        (CAPABILITY_QUERY, CAPABILITY_OSLC_QUERY), false))
 end

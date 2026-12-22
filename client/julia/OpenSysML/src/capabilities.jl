@@ -11,6 +11,18 @@ const CAPABILITY_ELEMENT_PROPERTIES = "element_properties"
 const CAPABILITY_ELEMENT_PROPERTIES_IMPLIED = "element_properties_implied"
 const CAPABILITY_UNIT_SYSTEM = "unit_system"
 const CAPABILITY_OSLC_QUERY = "oslc_query"
+const CAPABILITY_QUERY_RESULT_VIEW = "query_result_view"
+const CAPABILITY_SYMBOL_MEMBERS = "symbol_members"
+const CAPABILITY_SYMBOL_ANNOTATING_METADATA = "symbol_annotating_metadata"
+const CAPABILITY_SYMBOL_MEMBER_DIRECTION = "symbol_member_direction"
+const CAPABILITY_SYMBOL_WRITTEN_FACTS = "symbol_written_facts"
+const CAPABILITY_SYMBOL_DERIVED_READS = "symbol_derived_reads"
+const CAPABILITY_INSTANCE_PATHS = "instance_paths"
+const CAPABILITY_INSTANCE_FETCH = "instance_fetch"
+const CAPABILITY_GRAPH_CUTOFF_WARNINGS = "graph_cutoff_warnings"
+const CAPABILITY_ORDER_DEPENDENCE = "order_dependence"
+const CAPABILITY_ENGINES_EXTERNAL = "engines_external"
+const CAPABILITY_USER_LIBRARY = "user_library"
 const CAPABILITY_DOCUMENT_QUERY = "document_query"
 const CAPABILITY_INLINE_DOCUMENT_QUERY = "inline_document_query"
 const CAPABILITY_RENDER_DOCUMENT = "render_document"
@@ -101,8 +113,10 @@ struct ServerInfo
     capabilities::Set{String}
     answered::Bool
     origin::String
-    ServerInfo(version, capabilities, answered, origin) =
-        new(String(version), Set(String(c) for c in capabilities), Bool(answered), String(origin))
+    user_library_configured::Bool
+    ServerInfo(version, capabilities, answered, origin, user_library_configured=false) =
+        new(String(version), Set(String(c) for c in capabilities), Bool(answered),
+            String(origin), Bool(user_library_configured))
 end
 
 """Return whether `info` advertises `capability`."""
