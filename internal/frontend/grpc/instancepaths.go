@@ -47,7 +47,7 @@ func (s *Service) InstancePaths(ctx context.Context, req *pb.InstancePathsReques
 	if err != nil {
 		return nil, err
 	}
-	resp := &pb.InstancePathsResponse{Truncated: truncated}
+	resp := &pb.InstancePathsResponse{Truncated: truncated, Generation: held.generation}
 	for _, rp := range found {
 		pbRoot := &pb.InstanceRoot{InstanceId: rp.root.ID}
 		if label, named := labels[rp.root.ID]; named && label[0] != '#' {

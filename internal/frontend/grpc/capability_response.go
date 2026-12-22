@@ -68,6 +68,12 @@ func (s *Service) valuesToProto(rt *runtime.Context, values map[string]runtime.V
 
 func (s *Service) instanceGraphToProto(rt *runtime.Context, inst *runtime.Instance, cached *CachedModel) protoconv.InstanceGraph {
 	graph := cached.instanceGraphToProto(rt, inst)
+	// Objects of the held population answer its generation; a request's own answer none.
+	if held, ok := s.heldObjects(cached); ok && held.rt == rt {
+		for _, instance := range graph.All {
+			instance.Generation = held.generation
+		}
+	}
 	for _, instance := range graph.All {
 		s.filterInstanceCapabilities(instance)
 	}
