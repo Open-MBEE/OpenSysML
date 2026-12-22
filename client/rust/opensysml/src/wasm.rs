@@ -565,7 +565,7 @@ impl WasmSession {
             .serialize_with_options(serde_json::value::Serializer, &SerializeOptions::new())
             .map_err(|error| Error::Decode(format!("serialize {method} params: {error}")))?;
         reject_unsupported_wasm_fields(method, &params_json)?;
-        normalize_wasm_paths(method, &mut params_json);
+        normalize_wasm_paths(method, &mut params_json)?;
 
         let deadline = timeout
             .map(|limit| {
@@ -828,39 +828,128 @@ fn check_request_frame_size(method: &str, len: usize) -> Result<(), Error> {
 }
 
 #[cfg_attr(unix, allow(dead_code))]
-fn resolve_non_unix_guest_path(raw: &str, cwd: &Path) -> Option<String> {
-    let path = Path::new(raw);
-    let rel = if path.is_relative() {
-        path
-    } else if let Ok(stripped) = path.strip_prefix(cwd) {
-        stripped
-    } else {
-        return None;
-    };
+fn normalize_win_segments(rest: &str) -> Option<Vec<&str>> {
     let mut parts = Vec::new();
-    for component in rel.components() {
-        match component {
-            std::path::Component::CurDir => {}
-            std::path::Component::Normal(seg) => parts.push(seg.to_str()?),
-            std::path::Component::ParentDir => {
+    for seg in rest.split(['/', '\\']) {
+        match seg {
+            "" | "." => {}
+            ".." => {
                 parts.pop()?;
             }
-            std::path::Component::RootDir | std::path::Component::Prefix(_) => return None,
+            other => parts.push(other),
         }
     }
-    if parts.is_empty() {
-        Some("/".to_owned())
-    } else {
-        Some(format!("/{}", parts.join("/")))
-    }
+    Some(parts)
 }
 
-fn resolve_relative_file_path(value: &mut JsonValue) {
+#[cfg_attr(unix, allow(dead_code))]
+fn split_windows_root(path: &str) -> Option<(String, &str)> {
+    let bytes = path.as_bytes();
+    if bytes.len() >= 2
+        && (bytes[0] == b'\\' || bytes[0] == b'/')
+        && (bytes[1] == b'\\' || bytes[1] == b'/')
+    {
+        let trimmed = path.trim_start_matches(['\\', '/']);
+        let mut iter = trimmed.splitn(3, ['\\', '/']);
+        let server = iter.next().filter(|s| !s.is_empty())?;
+        let share = iter.next().filter(|s| !s.is_empty())?;
+        let rest = iter.next().unwrap_or("");
+        return Some((
+            format!(
+                "//{}/{}",
+                server.to_ascii_lowercase(),
+                share.to_ascii_lowercase()
+            ),
+            rest,
+        ));
+    }
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        let rest = &path[2..];
+        if rest.starts_with(['\\', '/']) {
+            let drive = (bytes[0] as char).to_ascii_lowercase();
+            return Some((format!("{drive}:"), rest));
+        }
+    }
+    None
+}
+
+#[cfg_attr(unix, allow(dead_code))]
+fn resolve_non_unix_guest_path(raw: &str, cwd: &str) -> Result<String, Error> {
+    let outside_err = || {
+        Error::InvalidRequest(format!(
+            "sysml-wasm cannot read host path {raw:?} outside working directory {cwd:?} on this platform; pass a path under the working directory or use inline content"
+        ))
+    };
+
+    let bytes = raw.as_bytes();
+    let is_unc = bytes.len() >= 2
+        && (bytes[0] == b'\\' || bytes[0] == b'/')
+        && (bytes[1] == b'\\' || bytes[1] == b'/');
+    let has_drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+    let is_root_rel = !is_unc && raw.starts_with(['\\', '/']);
+
+    if is_unc || has_drive {
+        let Some((raw_root, raw_rest)) = split_windows_root(raw) else {
+            return Err(outside_err());
+        };
+        let Some((cwd_root, cwd_rest)) = split_windows_root(cwd) else {
+            return Err(outside_err());
+        };
+        if raw_root != cwd_root {
+            return Err(outside_err());
+        }
+        let raw_parts = normalize_win_segments(raw_rest).ok_or_else(outside_err)?;
+        let cwd_parts = normalize_win_segments(cwd_rest).ok_or_else(outside_err)?;
+        if raw_parts.len() < cwd_parts.len()
+            || !raw_parts
+                .iter()
+                .zip(cwd_parts.iter())
+                .all(|(a, b)| a.eq_ignore_ascii_case(b))
+        {
+            return Err(outside_err());
+        }
+        let rel = &raw_parts[cwd_parts.len()..];
+        return Ok(if rel.is_empty() {
+            "/".to_owned()
+        } else {
+            format!("/{}", rel.join("/"))
+        });
+    }
+
+    if is_root_rel {
+        let cwd_rest = split_windows_root(cwd).map(|(_, rest)| rest).unwrap_or(cwd);
+        let raw_parts = normalize_win_segments(raw).ok_or_else(outside_err)?;
+        let cwd_parts = normalize_win_segments(cwd_rest).ok_or_else(outside_err)?;
+        if raw_parts.len() < cwd_parts.len()
+            || !raw_parts
+                .iter()
+                .zip(cwd_parts.iter())
+                .all(|(a, b)| a.eq_ignore_ascii_case(b))
+        {
+            return Err(outside_err());
+        }
+        let rel = &raw_parts[cwd_parts.len()..];
+        return Ok(if rel.is_empty() {
+            "/".to_owned()
+        } else {
+            format!("/{}", rel.join("/"))
+        });
+    }
+
+    let parts = normalize_win_segments(raw).ok_or_else(outside_err)?;
+    Ok(if parts.is_empty() {
+        "/".to_owned()
+    } else {
+        format!("/{}", parts.join("/"))
+    })
+}
+
+fn resolve_relative_file_path(value: &mut JsonValue) -> Result<(), Error> {
     let Some(raw) = value.as_str() else {
-        return;
+        return Ok(());
     };
     if raw.is_empty() {
-        return;
+        return Ok(());
     }
     #[cfg(unix)]
     {
@@ -873,22 +962,27 @@ fn resolve_relative_file_path(value: &mut JsonValue) {
                 }
             }
         }
+        Ok(())
     }
     #[cfg(not(unix))]
     {
-        if let Ok(cwd) = std::env::current_dir() {
-            if let Some(resolved) = resolve_non_unix_guest_path(raw, &cwd) {
-                *value = JsonValue::String(resolved);
-            }
-        }
+        let cwd = std::env::current_dir().map_err(|error| {
+            Error::InvalidRequest(format!("resolve working directory for sysml-wasm: {error}"))
+        })?;
+        let cwd_str = cwd.to_str().ok_or_else(|| {
+            Error::InvalidRequest("working directory path is not valid UTF-8".to_owned())
+        })?;
+        let resolved = resolve_non_unix_guest_path(raw, cwd_str)?;
+        *value = JsonValue::String(resolved);
+        Ok(())
     }
 }
 
-fn normalize_wasm_paths(method: &str, params: &mut JsonValue) {
+fn normalize_wasm_paths(method: &str, params: &mut JsonValue) -> Result<(), Error> {
     match method {
         "ParseFile" => {
             if let Some(field) = params.get_mut("filePath") {
-                resolve_relative_file_path(field);
+                resolve_relative_file_path(field)?;
             }
         }
         "ParseSources" => {
@@ -898,13 +992,14 @@ fn normalize_wasm_paths(method: &str, params: &mut JsonValue) {
             {
                 for doc in docs {
                     if let Some(field) = doc.get_mut("filePath") {
-                        resolve_relative_file_path(field);
+                        resolve_relative_file_path(field)?;
                     }
                 }
             }
         }
         _ => {}
     }
+    Ok(())
 }
 
 fn write_frame(writer: &mut impl Write, body: &[u8]) -> io::Result<()> {
@@ -1071,11 +1166,14 @@ mod tests {
     fn relative_paths_in_parse_requests_are_resolved_against_cwd() {
         let cwd = std::env::current_dir().expect("cwd");
         let mut single = serde_json::json!({"filePath": "model.sysml"});
-        normalize_wasm_paths("ParseFile", &mut single);
+        normalize_wasm_paths("ParseFile", &mut single).expect("normalize single");
+        #[cfg(unix)]
         assert_eq!(
             single["filePath"].as_str(),
             cwd.join("model.sysml").to_str()
         );
+        #[cfg(not(unix))]
+        assert_eq!(single["filePath"].as_str(), Some("/model.sysml"));
 
         let mut multi = serde_json::json!({
             "documents": [
@@ -1083,10 +1181,16 @@ mod tests {
                 {"content": "package Inline {}"}
             ]
         });
-        normalize_wasm_paths("ParseSources", &mut multi);
+        normalize_wasm_paths("ParseSources", &mut multi).expect("normalize multi");
+        #[cfg(unix)]
         assert_eq!(
             multi["documents"][0]["filePath"].as_str(),
             cwd.join("sub/a.sysml").to_str()
+        );
+        #[cfg(not(unix))]
+        assert_eq!(
+            multi["documents"][0]["filePath"].as_str(),
+            Some("/sub/a.sysml")
         );
         assert_eq!(
             multi["documents"][1]["content"].as_str(),
@@ -1096,20 +1200,55 @@ mod tests {
 
     #[test]
     fn non_unix_guest_paths_resolve_relative_and_cwd_absolute_paths_against_root_mount() {
-        let cwd = Path::new("/work/repo");
+        let cwd = r"C:\Work\Repo";
         assert_eq!(
-            resolve_non_unix_guest_path("model.sysml", cwd).as_deref(),
-            Some("/model.sysml")
+            resolve_non_unix_guest_path("model.sysml", cwd)
+                .expect("relative path")
+                .as_str(),
+            "/model.sysml"
         );
         assert_eq!(
-            resolve_non_unix_guest_path("./sub/a.sysml", cwd).as_deref(),
-            Some("/sub/a.sysml")
+            resolve_non_unix_guest_path(r".\sub\a.sysml", cwd)
+                .expect("backslash relative path")
+                .as_str(),
+            "/sub/a.sysml"
         );
         assert_eq!(
-            resolve_non_unix_guest_path("/work/repo/sub/a.sysml", cwd).as_deref(),
-            Some("/sub/a.sysml")
+            resolve_non_unix_guest_path(r"c:\work\repo\sub\a.sysml", cwd)
+                .expect("same-drive cwd-prefixed path")
+                .as_str(),
+            "/sub/a.sysml"
         );
-        assert_eq!(resolve_non_unix_guest_path("../outside.sysml", cwd), None);
+        assert_eq!(
+            resolve_non_unix_guest_path(r"\Work\Repo\sub\a.sysml", cwd)
+                .expect("root-relative path under cwd")
+                .as_str(),
+            "/sub/a.sysml"
+        );
+        assert_eq!(
+            resolve_non_unix_guest_path(
+                r"\\fileserver\share\repo\sub\a.sysml",
+                r"\\FILESERVER\SHARE\repo"
+            )
+            .expect("UNC path under UNC cwd")
+            .as_str(),
+            "/sub/a.sysml"
+        );
+        for outside in [
+            r"..\outside.sysml",
+            r"C:\Other\a.sysml",
+            r"D:\Work\Repo\a.sysml",
+            r"C:relative_drive.sysml",
+            r"\\server\share\a.sysml",
+            r"\Other\a.sysml",
+        ] {
+            let err = resolve_non_unix_guest_path(outside, cwd)
+                .expect_err("path outside cwd must return InvalidRequest");
+            assert!(
+                matches!(err, Error::InvalidRequest(_)),
+                "unexpected error for {outside}: {err:?}"
+            );
+        }
     }
 
     #[test]
