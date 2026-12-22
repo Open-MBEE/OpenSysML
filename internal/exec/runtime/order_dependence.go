@@ -273,6 +273,55 @@ func (ctx *Context) OrderDependent(feature string) int {
 	return ctx.run.marks.standingOn(ctx.liveChoices(), func(p lower.Place) bool { return ctx.placeNamed(p, feature, selves) })
 }
 
+// OrderDependentFeature reports how many unresolved choice points inst's
+// feature stands on, matching by declaration symbol and owner when known.
+func (ctx *Context) OrderDependentFeature(inst *Instance, fv *FeatureValue) int {
+	if fv == nil || fv.Feature == nil {
+		return 0
+	}
+	if inst == nil {
+		return ctx.OrderDependent(fv.Feature.Name)
+	}
+	selves := ctx.performerSelves()
+	return ctx.run.marks.standingOn(ctx.liveChoices(), func(p lower.Place) bool { return ctx.placeOnFeature(p, inst, fv.Feature, selves) })
+}
+
+func (ctx *Context) placeOnFeature(p lower.Place, inst *Instance, feat *EffectiveFeature, selves []*Instance) bool {
+	if p.Local {
+		return false
+	}
+	if p.Sym != nil && feat.Symbol != nil {
+		if p.Sym != feat.Symbol && !ctx.redefinesTransitively(feat.Symbol, p.Sym) && !ctx.redefinesTransitively(p.Sym, feat.Symbol) {
+			return false
+		}
+	} else if p.Name != feat.Name && lastSegment(p.Name) != feat.Name {
+		return false
+	}
+	if p.Via != nil {
+		if objs, ok := ctx.liveOccurrences(p.Via); ok {
+			return slices.Contains(objs, inst)
+		}
+		return true
+	}
+	if len(selves) > 0 {
+		qualifier := ""
+		if i := strings.LastIndex(p.Name, "."); i >= 0 {
+			qualifier = p.Name[:i]
+		}
+		if qualifier == "this" || (p.Sym != nil && ctx.performerOwning(selves, p.Sym) != nil) {
+			return slices.Contains(selves, inst)
+		}
+		if qualifier == "" && p.Sym == nil {
+			for _, self := range selves {
+				if _, ok := self.FeatureValues[feat.Name]; ok {
+					return slices.Contains(selves, inst)
+				}
+			}
+		}
+	}
+	return true
+}
+
 // OrderDependentAmong is, for each named value an unresolved choice point of the
 // run touches, how many do; a value nothing order-dependent wrote is absent.
 func (ctx *Context) OrderDependentAmong(names []string) map[string]int {

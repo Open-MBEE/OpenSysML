@@ -483,9 +483,13 @@ func TestInstanceGraphToProto_OrderDependent(t *testing.T) {
 package Test {
   private import ScalarValues::*;
   attribute def Go;
+  part def Child {
+    attribute x : Integer = 9;
+  }
   part def Host {
     attribute x : Integer = 0;
     attribute z : Integer = 5;
+    part child : Child;
     exhibit state machine {
       entry; then idle;
       state idle;
@@ -532,10 +536,36 @@ package Test {
 	graph := srv.instanceGraphToProto(ss.rt, inst, ss.cached)
 	root := graph.Root
 	if got := root.FeatureValues["x"].GetOrderDependent(); got != 1 {
-		t.Errorf("x order_dependent = %d, want 1", got)
+		t.Errorf("root x order_dependent = %d, want 1", got)
 	}
 	if got := root.FeatureValues["z"].GetOrderDependent(); got != 0 {
-		t.Errorf("z order_dependent = %d, want 0", got)
+		t.Errorf("root z order_dependent = %d, want 0", got)
+	}
+	var child *pb.Instance
+	for _, candidate := range graph.All {
+		if candidate.TypeSymbolId == "Test::Child" {
+			child = candidate
+			break
+		}
+	}
+	if child == nil {
+		t.Fatalf("expected Test::Child in graph, got %d instances", len(graph.All))
+	}
+	if got := child.FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("child x order_dependent = %d, want 0", got)
+	}
+
+	otherID, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate second Host failed: %v", err)
+	}
+	otherInst, err := ss.object(otherID)
+	if err != nil {
+		t.Fatalf("object second Host failed: %v", err)
+	}
+	otherRoot := srv.instanceGraphToProto(ss.rt, otherInst, ss.cached).Root
+	if got := otherRoot.FeatureValues["x"].GetOrderDependent(); got != 0 {
+		t.Errorf("unexecuted second Host x order_dependent = %d, want 0", got)
 	}
 
 	withheld, err := NewServiceWithUnavailableCapabilitiesForTesting(10, "test", []string{CapabilityOrderDependence})

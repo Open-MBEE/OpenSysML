@@ -1841,7 +1841,7 @@ func instanceToProto(rt *runtime.Context, inst *runtime.Instance, idx *symbols.I
 		pbValue := &pb.FeatureValue{
 			FeatureName:    name,
 			Materialized:   fv.Materialized,
-			OrderDependent: int32(rt.OrderDependent(fv.Feature.Name)), // #nosec G115 -- choice points per run are bounded by the depth budget
+			OrderDependent: int32(rt.OrderDependentFeature(inst, fv)), // #nosec G115 -- choice points per run are bounded by the depth budget
 		}
 
 		// Check multiplicity to determine single- vs multi-valued
