@@ -18,6 +18,10 @@ func TestCompiledExtremumBudget(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("package Compiled { private import ScalarValues::*; private import RealFunctions::*;\n")
 	exprs := []string{
+		"NumericalFunctions::max(x * 4.0, 0.3) > 4.1",
+		"NumericalFunctions::max(x * 4.0, 0.3) > 2.5",
+		"4.1 < NumericalFunctions::max(x * 4.0, 0.3)",
+		"floor(NumericalFunctions::max(x * 4.0, 0.3) * 2.0)",
 		"RealFunctions::ToString(NumericalFunctions::max(x * 4.0, 0.3))",
 		"floor(-NumericalFunctions::max(x * 4.0, 0.3))",
 		"floor(NumericalFunctions::max(x * 4.0, 0.3) + 1.0)",
@@ -39,7 +43,9 @@ func TestCompiledExtremumBudget(t *testing.T) {
 	}
 	for i, e := range exprs {
 		typ := "Integer"
-		if strings.Contains(e, "ToString") {
+		if strings.Contains(e, " > ") || strings.Contains(e, " < ") {
+			typ = "Boolean"
+		} else if strings.Contains(e, "ToString") {
 			typ = "String"
 		}
 		fmt.Fprintf(&src, "calc def ExtBudget%d { in x : Integer; return : %s = %s; }\n", i, typ, e)
