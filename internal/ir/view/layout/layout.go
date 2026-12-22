@@ -39,6 +39,7 @@ type Graph struct {
 type Node struct {
 	ID            string
 	Width, Height float64
+	Pad           float64
 	// Beside is the room the node keeps clear to its left and its right, for what a drawing
 	// writes beside it; a container keeps it all round.
 	Beside   float64
@@ -181,7 +182,7 @@ func (g Graph) writeNode(b *strings.Builder, node Node, indent string, siblings 
 	}
 	fmt.Fprintf(b, "%ssubgraph %s {\n", indent, quote("cluster_"+node.ID))
 	fmt.Fprintf(b, "%s  label=<<table border=\"0\" cellborder=\"0\" cellspacing=\"0\" cellpadding=\"0\"><tr><td fixedsize=\"true\" width=\"%s\" height=\"%s\"></td></tr></table>>;\n", indent, points(node.Width), points(node.Height))
-	fmt.Fprintf(b, "%s  margin=%s;\n", indent, points(g.Pad))
+	fmt.Fprintf(b, "%s  margin=%s;\n", indent, points(max(g.Pad, node.Pad)))
 	if anchored[node.ID] {
 		fmt.Fprintf(b, "%s  %s [shape=point, style=invis, width=0, height=0];\n", indent, quote(node.ID))
 	}

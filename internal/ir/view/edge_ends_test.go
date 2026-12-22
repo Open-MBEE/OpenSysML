@@ -272,7 +272,7 @@ func TestEndNamesAreMeasuredAtTheirStyledSize(t *testing.T) {
 	styled := Edge{From: "a", To: "b", ToLabel: "name", Route: route, Style: &Style{FontSize: 3 * w.skin.edgePts}}
 	headLP := func(edge Edge) Point {
 		w.placer = nil
-		attrs := strings.Join(w.dotEdgeAttributes(edge), " ")
+		attrs := strings.Join(w.dotEdgeAttributes(edge, 0, nil), " ")
 		m := dotHeadLP.FindStringSubmatch(attrs)
 		if m == nil {
 			t.Fatalf("no head_lp in %q", attrs)

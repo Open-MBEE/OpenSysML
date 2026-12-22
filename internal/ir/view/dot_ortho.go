@@ -3,8 +3,10 @@ package view
 import (
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/ir/view/layout"
@@ -127,6 +129,110 @@ func dotPortSide(port Port, sources map[string]bool) route.Side {
 	return route.North
 }
 
+func (w *dotWriter) prepareOrthoLabels(edges []Edge) []int {
+	if w.lines != LinesOrtho || !w.placement.positioned() {
+		return nil
+	}
+	w.orthoLabels = make(map[int][3]Point)
+	w.pinLabels = make(map[string]Point)
+	w.initLabelPlacer(edges)
+	w.placer.alternateSegments = true
+	w.placer.clearance = labelGap
+	for _, id := range slices.Sorted(maps.Keys(w.pins)) {
+		node := w.ported[id]
+		if node == nil || w.omitted[node.ID] {
+			continue
+		}
+		for _, port := range w.ports.of(node) {
+			if port.ID == id {
+				w.placePinLabel(node, port)
+				break
+			}
+		}
+	}
+	pins := slices.Clone(w.placer.placed)
+	order := make([]int, len(edges))
+	for i := range order {
+		order[i] = i
+	}
+	blocked := w.placeOrthoEdgeLabels(edges, order)
+	for attempts := 0; len(blocked) != 0 && attempts < 4; attempts++ {
+		priority := make(map[int]bool, len(blocked))
+		for _, i := range blocked {
+			priority[i] = true
+		}
+		slices.SortStableFunc(order, func(i, j int) int {
+			if priority[i] == priority[j] {
+				return 0
+			}
+			if priority[i] {
+				return -1
+			}
+			return 1
+		})
+		saved, placed := w.orthoLabels, w.placer.placed
+		w.orthoLabels = make(map[int][3]Point)
+		w.placer.placed = slices.Clone(pins)
+		next := w.placeOrthoEdgeLabels(edges, order)
+		if len(next) >= len(blocked) {
+			w.orthoLabels, w.placer.placed = saved, placed
+			break
+		}
+		blocked = next
+	}
+	return blocked
+}
+
+func (w *dotWriter) placeOrthoEdgeLabels(edges []Edge, order []int) []int {
+	var blocked []int
+	for _, i := range order {
+		edge := edges[i]
+		if len(edge.Route) < 2 {
+			continue
+		}
+		from, label, to := w.edgeTexts(edge)
+		route := w.pinnedRoute(edge)
+		for _, id := range slices.Backward(w.enclosing[edge.From]) {
+			if slices.Contains(w.enclosing[edge.To], id) {
+				w.placer.bounds = w.boxes[id]
+				break
+			}
+		}
+		var at [3]Point
+		for end, text := range [3]string{label, from, to} {
+			if text != "" {
+				at[end] = w.placeLabel(route, text, w.edgePts(edge), labelEnd(end))
+				if end == int(labelMid) && w.placer.conflict {
+					blocked = append(blocked, i)
+				}
+			}
+		}
+		w.orthoLabels[i] = at
+		w.placer.bounds = nodeBox{}
+	}
+	return blocked
+}
+
+func (w *dotWriter) placePinLabel(node *Node, port Port) {
+	text := w.ports.pinLabel(port)
+	if text == "" {
+		return
+	}
+	pin := w.pins[port.ID]
+	at := pin.centre()
+	width, height := w.placer.extent(text, dotPinPts)
+	left, right := pin.low.X-labelGap-width/2, pin.high.X+labelGap+width/2
+	above, below := pin.low.Y-labelGap-height/2, pin.high.Y+labelGap+height/2
+	up := w.pinNodeSide(node, port) == topSide
+	away := below
+	if up {
+		away = above
+	}
+	w.pinLabels[port.ID] = w.placer.choose([][]Point{{
+		{X: left, Y: at.Y}, {X: right, Y: at.Y}, {X: at.X, Y: away}, {X: left, Y: away}, {X: right, Y: away},
+	}}, width, height)
+}
+
 // layeredTimeout is how long Graphviz is given to place a rendering before the grid lays it out instead.
 var layeredTimeout = 15 * time.Second
 
@@ -138,8 +244,12 @@ func (r *Rendering) layered(a *arranger, direction Direction, wrapped bool) (map
 		return nil, err
 	}
 	g := layout.Graph{Direction: string(direction), Gap: drawioGridGap, Pad: drawioNestedPad}
+	var labelRoom, routeRoom map[string]float64
+	if a.pixelPins {
+		labelRoom, routeRoom = a.labelRoom(r)
+	}
 	for _, root := range r.Roots {
-		g.Nodes = append(g.Nodes, a.layoutNode(root))
+		g.Nodes = append(g.Nodes, a.layoutNode(root, labelRoom, routeRoom))
 	}
 	g.Edges = r.layeredEdges()
 	if wrapped {
@@ -157,6 +267,50 @@ func (r *Rendering) layered(a *arranger, direction Direction, wrapped bool) (map
 		boxes[id] = drawioBox(box)
 	}
 	return boxes, nil
+}
+
+func (a *arranger) labelRoom(r *Rendering) (map[string]float64, map[string]float64) {
+	tree := r.nodeTree()
+	widths, pad := map[string]float64{}, map[string]float64{}
+	for _, edge := range r.Edges {
+		if edge.From == edge.To && edge.FromPort != "" && edge.ToPort != "" {
+			if owner := tree.parents[edge.From]; owner != "" {
+				pad[owner] = max(pad[owner], 2*route.Clearance+route.PortSize+route.Nudging)
+			}
+		}
+		for _, id := range []string{edge.From, edge.To} {
+			if node := tree.nodes[id]; node != nil && len(node.Children) != 0 &&
+				tree.within(id, edge.From) && tree.within(id, edge.To) {
+				pad[id] = max(pad[id], 2*route.Clearance+route.PortSize)
+				if owner := tree.parents[id]; owner != "" {
+					pad[owner] = max(pad[owner], route.Clearance+dotPinSize)
+				}
+			}
+		}
+		if edge.Label == "" {
+			continue
+		}
+		pts := a.labels.skin.edgePts
+		if edge.Style != nil && edge.Style.FontSize > 0 {
+			pts = edge.Style.FontSize
+		}
+		if edge.Kind != EdgeTransition {
+			continue
+		}
+		width, _ := dotTextExtent(strings.Split(edge.Label, "\n"), pts)
+		for owner := tree.parents[edge.From]; owner != ""; owner = tree.parents[owner] {
+			if !tree.within(owner, edge.To) || owner == edge.To {
+				continue
+			}
+			if from, to := tree.nodes[edge.From], tree.nodes[edge.To]; from != nil && to != nil {
+				fromWidth, _ := a.labels.dotBox(from)
+				toWidth, _ := a.labels.dotBox(to)
+				widths[owner] = max(widths[owner], max(fromWidth, toWidth)+width+2*(route.Clearance+labelGap))
+			}
+			break
+		}
+	}
+	return widths, pad
 }
 
 // layeredEdges are the edges the layered layout ranks the nodes by: the rendering's own, one against
@@ -180,17 +334,17 @@ func (r *Rendering) layeredEdges() []layout.Edge {
 
 // layoutNode is a node as the layered layout sizes it: a leaf at its fitted
 // size, a container by its header, its members nested under it.
-func (a *arranger) layoutNode(node *Node) layout.Node {
-	out := layout.Node{ID: node.ID}
+func (a *arranger) layoutNode(node *Node, labelRoom, routeRoom map[string]float64) layout.Node {
+	out := layout.Node{ID: node.ID, Pad: routeRoom[node.ID]}
 	if len(node.Children) == 0 {
 		size := a.fitted(node)
 		out.Width, out.Height = size.Width, size.Height
 		return out
 	}
 	width, _ := a.labels.dotBox(node)
-	out.Width, out.Height = math.Max(width, drawioMinWidth), a.headroom(node)
+	out.Width, out.Height = max(width, drawioMinWidth, labelRoom[node.ID]), a.headroom(node)
 	for _, child := range node.Children {
-		out.Children = append(out.Children, a.layoutNode(child))
+		out.Children = append(out.Children, a.layoutNode(child, labelRoom, routeRoom))
 	}
 	return out
 }

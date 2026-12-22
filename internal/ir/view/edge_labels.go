@@ -1,7 +1,9 @@
 package view
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"strings"
 )
 
@@ -63,7 +65,11 @@ type labelPlacer struct {
 	// through it, as a length.
 	cover func(box nodeBox) (area, lines float64)
 	// placed are the boxes of the labels placed so far, in order.
-	placed []nodeBox
+	placed            []nodeBox
+	alternateSegments bool
+	clearance         float64
+	bounds            nodeBox
+	conflict          bool
 }
 
 // place is where the text of the edge following route, drawn at pts points,
@@ -73,9 +79,16 @@ func (p *labelPlacer) place(route []Point, text string, pts float64, end labelEn
 	var groups [][]Point
 	if end == labelMid {
 		groups = [][]Point{midCandidates(route, width, height)}
+		if p.alternateSegments {
+			groups[0] = allMidCandidates(route, width, height)
+		}
 	} else {
 		groups = endCandidates(route, width, height, end)
 	}
+	return p.choose(groups, width, height)
+}
+
+func (p *labelPlacer) choose(groups [][]Point, width, height float64) Point {
 	best := groups[0][0]
 	area, lines := math.Inf(1), math.Inf(1)
 	for _, group := range groups {
@@ -96,8 +109,38 @@ func (p *labelPlacer) place(route []Point, text string, pts float64, end labelEn
 			break
 		}
 	}
-	p.placed = append(p.placed, labelBox(best, width, height))
+	p.placed = append(p.placed, labelBox(best, width+p.clearance, height+p.clearance))
+	p.conflict = area != 0 || lines != 0
 	return best
+}
+
+func allMidCandidates(route []Point, width, height float64) []Point {
+	segments := make([][]Point, 0, len(route)-1)
+	length := func(s []Point) float64 { return math.Hypot(s[1].X-s[0].X, s[1].Y-s[0].Y) }
+	for i := 1; i < len(route); i++ {
+		if route[i-1] != route[i] {
+			segments = append(segments, route[i-1:i+1])
+		}
+	}
+	slices.SortStableFunc(segments, func(a, b []Point) int {
+		return cmp.Compare(length(b), length(a))
+	})
+	var candidates []Point
+	for _, segment := range segments {
+		candidates = append(candidates, midCandidates(segment, width, height)...)
+		a, b := segment[0], segment[1]
+		d := length(segment)
+		ux, uy := (b.X-a.X)/d, (b.Y-a.Y)/d
+		along := math.Abs(ux)*width + math.Abs(uy)*height
+		for _, distance := range []float64{0, d, d / 8, 3 * d / 8, 5 * d / 8, 7 * d / 8, -along / 4, d + along/4} {
+			at := Point{X: a.X + ux*distance, Y: a.Y + uy*distance}
+			candidates = append(candidates, beside(at, ux, uy, width, height, 1), beside(at, ux, uy, width, height, -1))
+		}
+	}
+	if len(candidates) == 0 {
+		return []Point{route[0]}
+	}
+	return candidates
 }
 
 // labelBox is the box of a label of the given extent centred at p.
