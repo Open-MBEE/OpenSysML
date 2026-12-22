@@ -2143,26 +2143,37 @@ func (l labeller) dotBox(node *Node) (width, height float64) {
 // dotLabelExtent is a label's text extent in points: its widest line by its
 // lines' summed heights, the head in bold glyphs and the keyword line at 10pt.
 func (l labeller) dotLabelExtent(node *Node) (width, height float64) {
-	line := func(text string, size, glyph float64) {
-		width = math.Max(width, float64(utf8.RuneCountInString(text))*size*glyph)
-		height += size * dotLineEm
+	return l.measureDOTLabel(node, func(text string, size float64, bold bool) (float64, float64) {
+		glyph := dotGlyphEm
+		if bold {
+			glyph = dotBoldGlyphEm
+		}
+		return float64(utf8.RuneCountInString(text)) * size * glyph, size * dotLineEm
+	})
+}
+
+func (l labeller) measureDOTLabel(node *Node, measure func(string, float64, bool) (float64, float64)) (width, height float64) {
+	line := func(text string, size float64, bold bool) {
+		w, h := measure(text, size, bold)
+		width = math.Max(width, w)
+		height += h
 	}
 	base := l.sizeOf(node)
 	if keyword := l.keyword(node); keyword != "" {
-		line(keyword, l.keywordSize(), dotGlyphEm)
+		line(keyword, l.keywordSize(), false)
 	}
 	for _, head := range l.headLines(node) {
-		line(head, base, dotBoldGlyphEm)
+		line(head, base, true)
 	}
 	for _, detail := range l.details(node) {
-		line(detail, base, dotGlyphEm)
+		line(detail, base, false)
 	}
 	if compartments := l.compartments(node); len(compartments) > 0 {
 		for _, compartment := range compartments {
-			line(compartment.Name, l.keywordSize(), dotGlyphEm)
+			line(compartment.Name, l.keywordSize(), false)
 			for _, row := range compartment.Rows {
 				for _, text := range strings.Split(l.rowText(row), "\n") {
-					line(text, base, dotGlyphEm)
+					line(text, base, false)
 				}
 			}
 			height += dotCompartmentChrome
@@ -2170,7 +2181,7 @@ func (l labeller) dotLabelExtent(node *Node) (width, height float64) {
 		width += dotCompartmentPadding
 	}
 	if l.elided(node) {
-		line(ellipsisMark, base, dotGlyphEm)
+		line(ellipsisMark, base, false)
 	}
 	return width, height
 }

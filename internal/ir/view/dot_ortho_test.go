@@ -1,6 +1,7 @@
 package view
 
 import (
+	"encoding/json"
 	"html"
 	"os"
 	"os/exec"
@@ -32,6 +33,56 @@ var orthoOptions = Options{Style: StylePilot, Lines: LinesOrtho, Show: Shown{Ele
 
 // pinnedGraphviz is the Graphviz version the layered goldens are recorded with.
 const pinnedGraphviz = "16.1.0"
+
+func TestEditorialDOTOrthoContainsWideTitle(t *testing.T) {
+	dot := graphvizPath(t)
+	t.Setenv(layout.EnvVar, dot)
+	const title = "WWWWWWWWMMMMMMMMWWWWWWWW"
+	drawing := &Rendering{View: "V", Kind: KindInterconnection, Roots: []*Node{
+		{ID: "wide", Kind: "part", Name: title},
+		{ID: "other", Kind: "part", Name: "other"},
+	}, Edges: []Edge{{From: "wide", To: "other", Kind: EdgeConnection}}}
+	source, err := drawing.DOTWith(Options{Style: StyleEditorial, Lines: LinesOrtho})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(dot, "-Kneato", "-n2", "-Tjson")
+	cmd.Stdin = strings.NewReader(source)
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var graph struct {
+		Objects []struct {
+			Name, Width string
+			Label       []struct {
+				Text  string
+				Width float64
+			} `json:"_ldraw_"`
+		}
+	}
+	if err := json.Unmarshal(out, &graph); err != nil {
+		t.Fatal(err)
+	}
+	for _, node := range graph.Objects {
+		if node.Name != "wide" {
+			continue
+		}
+		width, err := strconv.ParseFloat(node.Width, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, op := range node.Label {
+			if op.Text == title {
+				if op.Width > width*72+1 {
+					t.Errorf("title is %.1f pt wide, outside its %.1f pt node", op.Width, width*72)
+				}
+				return
+			}
+		}
+	}
+	t.Fatal("Graphviz did not draw the complete title")
+}
 
 func TestModernDOTOrthoLanderPortsWithInstalledDot(t *testing.T) {
 	dot, err := locateHostDot(t)

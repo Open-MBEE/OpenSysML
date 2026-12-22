@@ -695,7 +695,10 @@ func (a *arranger) headroom(node *Node) float64 {
 }
 
 func (a *arranger) orthoLabelExtent(node *Node) (float64, float64) {
-	width, height := a.labels.dotLabelExtent(node)
+	measure := func(text string, size float64, bold bool) (float64, float64) {
+		return dotTextWidth(text, size, bold || node.Style != nil && node.Style.Bold), dotLineHeight(size)
+	}
+	width, height := a.labels.measureDOTLabel(node, measure)
 	details := len(a.labels.details(node)) > 0
 	accent := a.labels.labelAccent(node) != ""
 	elided := a.labels.elided(node)
@@ -716,7 +719,7 @@ func (a *arranger) orthoLabelExtent(node *Node) (float64, float64) {
 		width += dotCompartmentPadding
 	}
 	for _, line := range a.labels.parallel(node) {
-		lineWidth, lineHeight := dotTextExtent([]string{line}, a.labels.keywordSize())
+		lineWidth, lineHeight := measure(line, a.labels.keywordSize(), false)
 		width = max(width, lineWidth)
 		height += lineHeight
 	}
