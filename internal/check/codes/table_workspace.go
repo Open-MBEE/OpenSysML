@@ -8,7 +8,7 @@ var workspaceCodes = []Entry{
 		Summary: "a library package declared by more than one document of the workspace",
 		Meaning: "Two documents the workspace loads declare the same `library package`: two copies of the standard library under the workspace folder or the library path, a copy of a standard library file on the library path beside the bundled one, or a user library vendored twice. " +
 			"Every reference to the package resolves to one copy — the first the index registered, which the message names — and the other is unused, so edits to it change nothing; a filtered view or a metaclass lookup reading the duplicated declarations sees both. " +
-			"Reported once per pair of trees the copies lie in, on the first file of the unused copy; for copies on the library path, the locations are relative to `OPENSYSML_LIBRARY_PATH`, which the message names. Remove the unused copy, or point `OPENSYSML_LIBRARY_PATH` at one tree. " +
+			"Reported once per pair of trees the copies lie in, with the diagnostic span anchored in the first shadowed file. A grouped warning covers all duplicated packages in the pair, not just the ones in the file at the span. Remove the unused copies, or point `OPENSYSML_LIBRARY_PATH` at one tree; library-path locations are relative to that path. " +
 			"A loaded `library package` under the name of a bundled one is not this: it replaces the bundled package, which `library-replaced` reports. " +
 			"Where a loaded package replaces a library package that the library path declares twice, the warning says that neither copy is read.",
 		Spec: "",

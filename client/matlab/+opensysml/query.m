@@ -1,18 +1,17 @@
-function answer = query(model, varargin)
+function [answer, resultView] = query(model, varargin)
 %QUERY Run an OSLC text query or a structured SysML v2 API query.
 
-    if numel(varargin) == 1 && (ischar(varargin{1}) || isStringValue(varargin{1}))
-        request = struct('modelHash', model.hash, 'oslcQuery', char(varargin{1}));
-        model.connection.require('query');
-        raw = opensysml.internal.checkError(opensysml.call(model.connection, ...
-            'Query', request, {'query'}), 'Query');
-        answer = opensysml.internal.decodeValues(raw);
-        return;
-    end
+    asView = nargout > 1;
+    needed = {'query'};
+    if asView, needed{end+1} = 'query_result_view'; end
     if isempty(varargin)
         opensysml.internal.raise('opensysml:argument', 'a query payload or query options are required');
     end
-    if numel(varargin) == 1 && ...
+    request = struct('modelHash', model.hash);
+    if numel(varargin) == 1 && (ischar(varargin{1}) || isStringValue(varargin{1}))
+        request.oslcQuery = char(varargin{1});
+        needed{end+1} = 'oslc_query';
+    elseif numel(varargin) == 1 && ...
             (isstruct(varargin{1}) || isa(varargin{1}, 'containers.Map'))
         built = opensysml.buildQuery(varargin{1});
     elseif mod(numel(varargin), 2) == 0
@@ -20,17 +19,22 @@ function answer = query(model, varargin)
     else
         built = opensysml.buildQuery(varargin{1}, varargin{2:end});
     end
-    request = struct('modelHash', model.hash, 'query', built);
-    needed = {'query'};
-    if isfield(built, 'orderBy') && ~isempty(built.orderBy)
-        needed{end + 1} = 'query_order_by';
+    if ~isfield(request, 'oslcQuery')
+        request.query = built;
+        if isfield(built, 'orderBy') && ~isempty(built.orderBy)
+            needed{end + 1} = 'query_order_by';
+        end
     end
-    for i = 1:numel(needed)
-        model.connection.require(needed{i});
-    end
+    if asView, request.asView = true; end
+    model.connection.requireAll(needed);
     raw = opensysml.internal.checkError(opensysml.call(model.connection, ...
         'Query', request, needed), 'Query');
-    answer = queryElements(raw);
+    if isfield(request, 'oslcQuery')
+        answer = opensysml.internal.decodeValues(raw);
+    else
+        answer = queryElements(raw);
+    end
+    resultView = fieldOr(raw, 'resultView', '');
 end
 
 function values = queryElements(raw)

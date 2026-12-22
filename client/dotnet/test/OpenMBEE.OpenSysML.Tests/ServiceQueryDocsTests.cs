@@ -183,7 +183,7 @@ public sealed class ServiceQueryDocsTests(ServiceFixture services) : IClassFixtu
         Assert.Equal(["path", "name", "verdict", "reason"], verdicts.Columns);
         Assert.Equal(7, verdicts.Rows.Count);
         var holds = Assert.IsType<DocumentValue.VerdictValue>(verdicts.Rows[0].Element).Verdict;
-        Assert.Equal((new DocumentValue.ElementValue("Garage::Car::massOk", "ConstraintUsage"), "constraint", "holds"), (holds.Assertion, holds.Kind, holds.Verdict));
+        Assert.Equal((new DocumentValue.ElementValue("Garage::Car::massOk", "AssertConstraintUsage"), "constraint", "holds"), (holds.Assertion, holds.Kind, holds.Verdict));
         Assert.Equal(["Garage::car.engine", "Garage::car.wheels[1]", "Garage::car.wheels[2]"], byPath.Rows.Select(row => Assert.IsType<DocumentValue.ObjectValue>(row.Element).Value.Path));
         Assert.Equal(new DocumentValue.ElementValue("Garage::Car::wheels", "PartUsage"), ((DocumentValue.ObjectValue)byPath.Rows[1].Element).Value.Element);
         Assert.Equal(new DocumentValue.NumberValue(new Value.IntegerValue(30)), Assert.Single(byPath.Rows[1].Cells[2]));

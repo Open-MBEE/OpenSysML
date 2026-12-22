@@ -9,7 +9,7 @@ function result = decodeDocumentResult(raw)
     for i = 1:numel(rawRows)
         rows{i} = decodeRow(rawRows{i});
     end
-    result = opensysml.DocumentQueryResult(names, rows);
+    result = opensysml.DocumentQueryResult(names, rows, fieldOr(raw, 'resultView', ''));
 end
 
 function row = decodeRow(raw)
