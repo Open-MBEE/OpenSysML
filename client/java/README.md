@@ -187,6 +187,7 @@ As in Rust, the check compares `major.minor[.patch]` (a missing patch is zero),
 ignoring an optional `v` or `V` prefix and prerelease or build metadata. It allows
 newer releases, `dev`, unrecognized versions, and `git describe` builds with a
 positive commit count after their tag (`-<N>-g<hex>[-dirty]`), even after older tags.
+A post-tag build from before option support (for example, `v0.14.0-239-g<hex>`) is allowed and silently ignores these options.
 
 Use a trusted module. The engine does not inherit the host environment or
 filesystem. For file-based operations, explicitly expose a directory with
