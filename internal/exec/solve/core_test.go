@@ -534,3 +534,29 @@ func TestCoreBudgetFromEnv(t *testing.T) {
 		}
 	}
 }
+
+// Unlike an exact solver core, the initial rounded set includes every pin.
+// Only a completed reduction may identify individual members to the caller.
+func TestRoundedConflictReductionBoundary(t *testing.T) {
+	q := intQuery(t)
+	q.Assertions = append(q.Assertions, q.Assertions[0])
+	for _, tc := range []struct {
+		scenario string
+		limit    int
+		wantCore bool
+	}{
+		{"core-needs-first", 2, true},
+		{"core-needs-first", 1, false},
+		{"unknown", 2, false},
+	} {
+		solver := fakeSolver(t, tc.scenario)
+		solver.MaxCoreMembers = tc.limit
+		core, err := solver.reduce(context.Background(), q, []int{0, 1}, true)
+		if err != nil || (core != nil) != tc.wantCore {
+			t.Fatalf("%s limit %d: core=%v err=%v", tc.scenario, tc.limit, core, err)
+		}
+		if core != nil && (len(core.Indices) != 1 || core.Indices[0] != 0) {
+			t.Fatalf("unexpected conflict %v", core.Indices)
+		}
+	}
+}
