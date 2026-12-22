@@ -10,13 +10,13 @@ using Test
     transport = OpenSysML.WasmTransport(request.in, response.out, runner,
         () -> notify(stopped), ReentrantLock(), 0)
     call = @async try
-        OpenSysML.call(transport, "GetServerInfo", Dict(), 5)
+        OpenSysML.call(transport, "GetServerInfo", Dict(), Inf)
     catch error
         error
     end
     try
-        frame = @async OpenSysML._read_wasm_frame(request.out)
-        @test timedwait(() -> istaskdone(frame), 5) === :ok
+        frame = OpenSysML._read_wasm_frame(request.out)
+        @test frame["method"] == "GetServerInfo"
         schedule(call, InterruptException(); error=true)
         @test fetch(call) isa InterruptException
         @test !isopen(transport)
