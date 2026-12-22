@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -311,6 +312,51 @@ class WasmConnectionTest {
   }
 
   @Test
+  void oldWasiReleaseRefusesExplicitExecutionAndLintOptions(@TempDir Path directory)
+      throws IOException {
+    try (var connection = openVersionedGuest(directory, "v0.14.1")) {
+      var model = connection.model("test");
+      var defaults = ExecutionOptions.defaults();
+      var options = Map.of("seed", defaults.withSeed(0), "draws", defaults.withDraws("min"),
+          "clockStep", defaults.withClockStep(4));
+      assertAll(
+          () -> assertAll(options.entrySet().stream().map(entry -> () ->
+              assertUnsupportedOption(entry.getKey(),
+                  () -> model.executeAction("Test::Action", Map.of(), entry.getValue())))),
+          () -> assertAll(options.entrySet().stream().map(entry -> () ->
+              assertUnsupportedOption(entry.getKey(),
+                  () -> model.executeState("Test::State", List.of(), entry.getValue())))),
+          () -> assertUnsupportedOption("enableLint",
+              () -> model.diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal"))),
+          () -> assertUnsupportedOption("disableLint",
+              () -> model.diagnostics(DiagnosticsOptions.defaults().disabling("undeclared-signal"))));
+      assertEquals(List.of(), model.diagnostics());
+    }
+  }
+
+  @Test
+  void devAndNewerWasiModulesAcceptExplicitOptions(@TempDir Path directory) throws IOException {
+    for (String version : List.of("dev", "v0.14.2", "v0.14.1-481-gca33f707df", "custom")) {
+      try (var connection = openVersionedGuest(directory, version)) {
+        var model = connection.model("test");
+        assertEquals(List.of(),
+            model.diagnostics(DiagnosticsOptions.defaults().enabling("rounded-real-literal")));
+      }
+    }
+  }
+
+  private static void assertUnsupportedOption(
+      String option, org.junit.jupiter.api.function.Executable call) {
+    var failure = assertThrows(ServiceException.class, call);
+    assertEquals(StatusCode.UNIMPLEMENTED, failure.status());
+    assertTrue(failure.serviceMessage().contains(option), failure::getMessage);
+  }
+
+  private static Connection openVersionedGuest(Path directory, String version) throws IOException {
+    return openHeaderOnlyGuest(directory, '8', Duration.ofSeconds(5), version);
+  }
+
+  @Test
   @Timeout(20)
   void discardsAResponseAboveTheConfiguredLimitAndReadsTheNextOne(@TempDir Path directory)
       throws IOException {
@@ -367,10 +413,15 @@ class WasmConnectionTest {
 
   private static Connection openHeaderOnlyGuest(Path directory, char lastDigit, Duration timeout)
       throws IOException {
+    return openHeaderOnlyGuest(directory, lastDigit, timeout, null);
+  }
+
+  private static Connection openHeaderOnlyGuest(
+      Path directory, char lastDigit, Duration timeout, String version) throws IOException {
     // The WASI guest reads each of two requests through the closing braces of params and envelope.
     // It answers GetServerInfo normally, writes only the next header, then waits on stdin.
     var module = directory.resolve("header-only.wasm");
-    Files.write(module, HexFormat.of().parseHex("""
+    String hex = """
         0061736d01000000
         010c0260047f7f7f7f017f600000
         02440216776173695f736e617073686f745f70726576696577310766645f726561640000
@@ -382,11 +433,31 @@ class WasmConnectionTest {
         0041c0000b4a436f6e74656e742d4c656e6774683a2035320d0a0d0a7b226a736f6e727063223a22322e30222c
         226964223a312c22726573756c74223a7b2276657273696f6e223a2274657374227d7d
         00418a010b1d436f6e74656e742d4c656e6774683a203133343231373732
-        """.replace("\n", "") + Integer.toHexString(lastDigit) + "0d0a0d0a"));
+        """.replace("\n", "") + Integer.toHexString(lastDigit) + "0d0a0d0a";
+    if (version != null) {
+      String info = "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"version\":\"" + version + "\"}}";
+      String start = rpcFrame(info);
+      String next = rpcFrame("{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{}}");
+      var format = HexFormat.of();
+      hex = hex.substring(0, hex.indexOf("0b910103")) + "0b"
+          + format.toHexDigits((byte) ((42 + start.length() + next.length()) | 128))
+          + "01030041000b18200000000100000040000000"
+          + format.toHexDigits((byte) start.length()) + "00000000010000"
+          + format.toHexDigits((byte) next.length()) + "0000000041c0000b"
+          + format.toHexDigits((byte) start.length())
+          + format.formatHex(start.getBytes(StandardCharsets.US_ASCII)) + "004180020b"
+          + format.toHexDigits((byte) next.length())
+          + format.formatHex(next.getBytes(StandardCharsets.US_ASCII));
+    }
+    Files.write(module, HexFormat.of().parseHex(hex));
     var connection = Connection.open(ConnectionOptions.builder().inProcess(module)
         .startupTimeout(Duration.ofSeconds(10)).requestTimeout(timeout)
         .maxQueuedWasmCalls(1).build());
-    assertEquals("test", connection.capabilities().serviceVersion());
+    assertEquals(version == null ? "test" : version, connection.capabilities().serviceVersion());
     return connection;
+  }
+
+  private static String rpcFrame(String body) {
+    return "Content-Length: " + body.length() + "\r\n\r\n" + body;
   }
 }

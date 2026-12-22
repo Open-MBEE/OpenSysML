@@ -7,7 +7,7 @@ import java.util.TreeSet;
 /**
  * What a running service says it can do.
  *
- * <p>Negotiation is on capability names, never on {@link #serviceVersion()}: the version is
+ * <p>Capability negotiation uses names rather than {@link #serviceVersion()}: the version is
  * informational ({@code "dev"} for an unreleased build) and versions of forks are not comparable.
  */
 public final class Capabilities {

@@ -32,15 +32,20 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
 import org.openmbee.opensysml.ServiceException;
 import org.openmbee.opensysml.ServiceStartException;
 import org.openmbee.opensysml.StatusCode;
 import org.openmbee.opensysml.TransportException;
+import org.openmbee.opensysml.proto.DiagnosticsRequest;
+import org.openmbee.opensysml.proto.ExecuteActionRequest;
+import org.openmbee.opensysml.proto.ExecuteStateRequest;
 
 /** Content-Length-framed JSON-RPC over a WASI module's standard streams. */
 public final class WasmTransport implements RpcTransport {
   private static final int MAX_FRAME_BYTES = 128 << 20;
   private static final int MAX_HEADER_BYTES = 8192;
+  private static final Pattern RELEASE_VERSION = Pattern.compile("v?([0-9]+)\\.([0-9]+)\\.([0-9]+)");
 
   private final Duration timeout;
   private final Duration startupTimeout;
@@ -183,6 +188,52 @@ public final class WasmTransport implements RpcTransport {
     boolean queued = calls.remove(pending);
     if (pending.cancel(true) && !queued) {
       close();
+    }
+  }
+
+  public static void checkOptions(String method, Message request, String version) {
+    String option = null;
+    if (request instanceof ExecuteActionRequest action) {
+      option = executionOption(action.hasSeed(), action.getDraws(), action.getClockStep());
+    } else if (request instanceof ExecuteStateRequest state) {
+      option = executionOption(state.hasSeed(), state.getDraws(), state.getClockStep());
+    } else if (request instanceof DiagnosticsRequest diagnostics) {
+      if (diagnostics.getDisableLintCount() != 0) {
+        option = "disableLint";
+      } else if (diagnostics.getEnableLintCount() != 0) {
+        option = "enableLint";
+      }
+    }
+    if (option != null && isLegacyRelease(version)) {
+      throw new ServiceException(StatusCode.UNIMPLEMENTED,
+          method + ": sysml-wasm " + version + " does not apply " + option
+              + "; use a newer sysml-wasm module");
+    }
+  }
+
+  private static String executionOption(boolean seeded, String draws, double clockStep) {
+    if (seeded) {
+      return "seed";
+    }
+    if (!draws.isEmpty()) {
+      return "draws";
+    }
+    return clockStep != 0 ? "clockStep" : null;
+  }
+
+  private static boolean isLegacyRelease(String version) {
+    var release = RELEASE_VERSION.matcher(version.strip());
+    if (!release.matches()) {
+      return false;
+    }
+    try {
+      long major = Long.parseUnsignedLong(release.group(1));
+      long minor = Long.parseUnsignedLong(release.group(2));
+      long patch = Long.parseUnsignedLong(release.group(3));
+      return major == 0 && (Long.compareUnsigned(minor, 14) < 0
+          || minor == 14 && Long.compareUnsigned(patch, 1) <= 0);
+    } catch (NumberFormatException e) {
+      return false;
     }
   }
 

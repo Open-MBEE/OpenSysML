@@ -1,1 +1,1 @@
-- **Java in-process execution and diagnostics options.** The Java client passes seeds, draw policies, clock steps, and lint selections through to the WASI engine instead of rejecting them.
+- **Java in-process execution and diagnostics options.** The Java client passes seeds, draw policies, clock steps, and lint selections through to the WASI engine and refuses them on releases through v0.14.1, which silently ignore them.
