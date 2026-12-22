@@ -579,3 +579,69 @@ package Test {
 		}
 	}
 }
+
+func TestInstanceGraphToProto_OrderDependentQualifiedWrite(t *testing.T) {
+	t.Parallel()
+	content := `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  part def Host {
+    attribute x : Integer = 0;
+    exhibit state machine {
+      attribute x : Integer = 9;
+      entry; then idle;
+      state idle;
+      junction split;
+      state left;
+      state right;
+      transition first idle accept Go then split;
+      transition first split do assign Host::x := 1 then left;
+      transition first split do assign Host::x := 2 then right;
+    }
+  }
+}
+`
+	srv := mustNewService(t, 10)
+	parsed, err := srv.ParseFile(context.Background(), &pb.ParseFileRequest{
+		Source: &pb.ParseFileRequest_Content{Content: content},
+	})
+	if err != nil {
+		t.Fatalf("ParseFile failed: %v", err)
+	}
+	ss, err := srv.OpenSession(parsed.ModelHash)
+	if err != nil {
+		t.Fatalf("OpenSession failed: %v", err)
+	}
+	id, err := ss.Instantiate("Test::Host")
+	if err != nil {
+		t.Fatalf("Instantiate failed: %v", err)
+	}
+	acc, err := ss.Send(id, "Test::Go", nil)
+	if err != nil {
+		t.Fatalf("Send failed: %v", err)
+	}
+	if !acc.Accepted {
+		t.Fatalf("Send Go was not accepted: %+v", acc)
+	}
+	if _, err := ss.Advance(0); err != nil {
+		t.Fatalf("Advance failed: %v", err)
+	}
+	inst, err := ss.object(id)
+	if err != nil {
+		t.Fatalf("object failed: %v", err)
+	}
+
+	graph := srv.instanceGraphToProto(ss.rt, inst, ss.cached)
+	if got := graph.Root.FeatureValues["x"].GetOrderDependent(); got != 1 {
+		t.Errorf("host x order_dependent = %d, want 1", got)
+	}
+	for _, candidate := range graph.All {
+		if candidate.Id == graph.Root.Id {
+			continue
+		}
+		if fv, ok := candidate.FeatureValues["x"]; ok && fv.GetOrderDependent() != 0 {
+			t.Errorf("non-host (%s) x order_dependent = %d, want 0", candidate.TypeSymbolId, fv.GetOrderDependent())
+		}
+	}
+}

@@ -1085,11 +1085,28 @@ func (b *footprintBuilder) statements(stmts []Statement) {
 	}
 }
 
+func (b *footprintBuilder) writeSymbol(sym *symbols.Symbol, name string) {
+	local := b.declaredByNode(sym)
+	b.write(Place{Sym: sym, Name: name, Local: local, Direct: true})
+	if usage, ok := sym.Decl.(*ast.Usage); ok {
+		for _, redefined := range redefinedNames(usage) {
+			if redefined != name {
+				b.write(Place{Sym: sym, Name: redefined, Local: local, Direct: true})
+			}
+		}
+		b.calcUsage(sym, usage)
+	}
+}
+
 func (b *footprintBuilder) statement(stmt Statement) {
 	switch s := stmt.(type) {
 	case Assign:
 		b.reads(s.Scope, s.value)
 		if s.Chain == nil {
+			if s.Qualified && s.Feature != nil {
+				b.writeSymbol(s.Feature, s.Target)
+				return
+			}
 			b.place(s.Scope, []string{s.Target}, b.write)
 			return
 		}
