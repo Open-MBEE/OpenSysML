@@ -24,6 +24,7 @@ import {
 import { Connection } from "./connection.js";
 import type { TransportOptions } from "./connection.js";
 import { ClosedConnectionError, OpenSysMLError } from "./errors.js";
+import { LocalRpcRefusal } from "./status.js";
 import { encodingOf, interceptors, timeoutOf } from "./transport.js";
 
 /** A host surface implemented by an inline Go runtime or a worker. */
@@ -253,10 +254,10 @@ export function createWasmTransport(host: WasmHost, options: TransportOptions): 
         if (!supportsRunLintOptions) {
           const option = runLintOption(request.message);
           if (option !== undefined) {
-            throw new ConnectError(
-              `${method.name}: sysml-wasm does not support ${option}; use a newer module or sysml-grpc`,
-              Code.Unimplemented,
-            );
+            const message =
+              `${method.name}: sysml-wasm does not support ${option}; use a newer module or sysml-grpc`;
+            throw new ConnectError(message, Code.Unimplemented, undefined, undefined,
+              new LocalRpcRefusal(message));
           }
         }
         const params = JSON.stringify(toJson(method.input, request.message));

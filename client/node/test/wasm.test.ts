@@ -19,6 +19,7 @@ import {
   OpenSysMLError,
   SourceDocument,
   StaleServiceError,
+  UnsupportedOperationError,
   connect,
   connectWasm,
 } from "../src/node/index.js";
@@ -182,6 +183,30 @@ for (const supported of [false, true]) {
     }
   });
 }
+
+test("a seeded traced run reports the unsupported seed on legacy WASM", async () => {
+  const calls: string[] = [];
+  await using connection = await connectWasmHost({
+    ...fixedHost(""),
+    call: (method) => {
+      calls.push(method);
+      const result = method === "GetServerInfo"
+        ? { version: "dev", capabilities: ["action_trace"] }
+        : {};
+      return Promise.resolve(JSON.stringify({ jsonrpc: "2.0", id: null, result }));
+    },
+  });
+  await connection.executeAction("model", "P::a", { trace: true });
+  await assert.rejects(
+    () => connection.executeAction("model", "P::a", { trace: true, seed: 0n }),
+    {
+      name: UnsupportedOperationError.name,
+      code: "UNIMPLEMENTED",
+      message: "ExecuteAction: sysml-wasm does not support seed; use a newer module or sysml-grpc",
+    },
+  );
+  assert.deepEqual(calls, ["GetServerInfo", "ExecuteAction"]);
+});
 
 test("inline hosts capture the Go surface and reject calls after close", async () => {
   const host = await instantiateInline(emptyWasm, FakeGo);
