@@ -697,7 +697,7 @@ type footprintBuilder struct {
 	// once however many expressions reach it; the root entry allocates nothing.
 	expandedRoot expandedUsage
 	expanded     []expandedUsage
-	visitedCalcs map[*ast.Definition]bool
+	visitedCalcs map[ast.Node]bool
 	// sem answers what a feature redefines, explicitly or by position.
 	sem *semantics.Model
 }
@@ -1014,7 +1014,7 @@ func (b *footprintBuilder) reads(scope *symbols.Scope, expr ast.Node) {
 		for _, arg := range e.NamedArgs {
 			b.reads(scope, arg.Value)
 		}
-		if !b.invokedCalcFootprint(scope, e.Type) && b.invokesDeclaredBehavior(scope, e.Type) {
+		if !b.invokedCalcFootprint(scope, e) && b.invokesDeclaredBehavior(scope, e.Type) {
 			b.footprint.Dynamic = true
 		}
 	case *ast.BodyExpr:
@@ -1058,19 +1058,262 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 	b.read(Place{Name: name})
 }
 
-// invokedCalcFootprint walks a pure calc def's body (including inherited calc
-// supertypes) so a call reading no order-dependent feature stays non-dynamic.
-func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.QualifiedName) bool {
-	decl, defScope, ok := resolve.TypeDeclInScope(scope, qn)
+type calcChainLink struct {
+	decl    ast.Node
+	scope   *symbols.Scope
+	members []ast.Node
+}
+
+type deferredCalcMember struct {
+	usage *ast.Usage
+	scope *symbols.Scope
+	names []string
+}
+
+func calcDeclParts(decl ast.Node) (members []ast.Node, rels []*ast.Relationship, isUsage bool, ok bool) {
+	switch d := decl.(type) {
+	case *ast.Definition:
+		if d.Kind != ast.DefCalc {
+			return nil, nil, false, false
+		}
+		return d.Members, d.Relationships, false, true
+	case *ast.Usage:
+		if d.Kind != ast.UsageCalc {
+			return nil, nil, false, false
+		}
+		return d.Members, d.Relationships, true, true
+	default:
+		return nil, nil, false, false
+	}
+}
+
+func calcUsageNames(u *ast.Usage) []string {
+	var names []string
+	add := func(n string) {
+		if n == "" || slices.Contains(names, n) {
+			return
+		}
+		names = append(names, n)
+	}
+	if eff, _ := ast.EffectiveName(u); eff != "" {
+		add(eff)
+	}
+	for _, rel := range u.Relationships {
+		if rel != nil && rel.Kind == ast.RelRedefines {
+			if target, _ := ast.TargetName(rel.Target); target != "" {
+				add(target)
+			}
+		}
+	}
+	return names
+}
+
+func calcSuperRelAllowed(kind ast.RelationshipKind, isUsage bool) bool {
+	if kind == ast.RelSpecializes || kind == ast.RelSubsets {
+		return true
+	}
+	return isUsage && (kind == ast.RelTyping || kind == ast.RelRedefines)
+}
+
+// buildCalcChain collects the calc and its calc supertypes in most-specific-first
+// topological order: every subtype precedes every supertype (even across diamonds),
+// and direct parents keep their declared left-to-right priority.
+func buildCalcChain(rootDecl ast.Node, rootScope *symbols.Scope) (chain []calcChainLink, cyclic bool, ok bool) {
+	var postOrder []calcChainLink
+	visiting := make(map[ast.Node]bool)
+	visited := make(map[ast.Node]bool)
+
+	var visit func(decl ast.Node, scope *symbols.Scope) bool
+	visit = func(decl ast.Node, scope *symbols.Scope) bool {
+		if scope == nil {
+			return false
+		}
+		if visiting[decl] {
+			cyclic = true
+			return true
+		}
+		if visited[decl] {
+			return true
+		}
+		members, rels, isUsage, isCalc := calcDeclParts(decl)
+		if !isCalc {
+			return false
+		}
+		visiting[decl] = true
+		for i := len(rels) - 1; i >= 0; i-- {
+			rel := rels[i]
+			if rel == nil {
+				continue
+			}
+			if !calcSuperRelAllowed(rel.Kind, isUsage) {
+				delete(visiting, decl)
+				return false
+			}
+			targetQN, isQN := rel.Target.(*ast.QualifiedName)
+			if !isQN {
+				delete(visiting, decl)
+				return false
+			}
+			superDecl, superScope, found := resolve.TypeDeclInScope(scope, targetQN)
+			if !found || superScope == nil {
+				delete(visiting, decl)
+				return false
+			}
+			if _, _, _, superIsCalc := calcDeclParts(superDecl); !superIsCalc {
+				delete(visiting, decl)
+				return false
+			}
+			if !visit(superDecl, superScope) {
+				delete(visiting, decl)
+				return false
+			}
+			if cyclic {
+				delete(visiting, decl)
+				return true
+			}
+		}
+		delete(visiting, decl)
+		visited[decl] = true
+		postOrder = append(postOrder, calcChainLink{decl: decl, scope: scope, members: members})
+		return true
+	}
+
+	if !visit(rootDecl, rootScope) {
+		return nil, false, false
+	}
+	if cyclic {
+		return nil, true, true
+	}
+	slices.Reverse(postOrder)
+	return postOrder, false, true
+}
+
+func subReadsCalcMember(sub *footprintBuilder, u *ast.Usage, names []string, owned map[ast.Node]bool) bool {
+	for _, r := range sub.footprint.Reads {
+		if r.Sym != nil && r.Sym.Decl == u {
+			return true
+		}
+		if len(names) == 0 {
+			continue
+		}
+		if r.Sym == nil {
+			if slices.Contains(names, r.Name) {
+				return true
+			}
+			continue
+		}
+		if !owned[r.Sym.Decl] {
+			continue
+		}
+		if slices.Contains(names, r.Name) {
+			return true
+		}
+		if ru, ok := r.Sym.Decl.(*ast.Usage); ok {
+			for _, rn := range calcUsageNames(ru) {
+				if slices.Contains(names, rn) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// invokedCalcFootprint walks a pure calc def or calc usage's body (including
+// inherited calc supertypes) so a call reading no order-dependent feature stays
+// non-dynamic.
+func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, e *ast.InvocationExpr) bool {
+	decl, defScope, ok := resolve.TypeDeclInScope(scope, e.Type)
+	if !ok || defScope == nil {
+		return false
+	}
+	if _, _, _, isCalc := calcDeclParts(decl); !isCalc {
+		return false
+	}
+	chain, cyclic, ok := buildCalcChain(decl, defScope)
 	if !ok {
 		return false
 	}
-	d, ok := decl.(*ast.Definition)
-	if !ok || d.Kind != ast.DefCalc || defScope == nil {
-		return false
+	if cyclic {
+		b.footprint.Dynamic = true
+		return true
 	}
+	for _, link := range chain {
+		if b.visitedCalcs[link.decl] {
+			b.footprint.Dynamic = true
+			return true
+		}
+	}
+	if b.visitedCalcs == nil {
+		b.visitedCalcs = make(map[ast.Node]bool)
+	}
+	for _, link := range chain {
+		b.visitedCalcs[link.decl] = true
+		defer delete(b.visitedCalcs, link.decl)
+	}
+
 	owned := make(map[ast.Node]bool)
-	overridden := make(map[string]bool)
+	var inputSlots [][]string
+	for i := len(chain) - 1; i >= 0; i-- {
+		for _, m := range chain[i].members {
+			inner, isUsage := unwrapMembership(m).(*ast.Usage)
+			if !isUsage {
+				continue
+			}
+			if inner.Kind.IsAction() || inner.Kind == ast.UsageState ||
+				inner.Kind == ast.UsagePart || inner.Kind == ast.UsageItem ||
+				inner.Kind == ast.UsageOccurrence || inner.Kind == ast.UsageConnection ||
+				inner.Kind == ast.UsageAllocation || inner.Kind == ast.UsagePort ||
+				inner.Kind == ast.UsageInterface || inner.Kind == ast.UsageFlow {
+				b.footprint.Dynamic = true
+				return true
+			}
+			owned[inner] = true
+			if !inner.IsResult && (inner.Direction == ast.DirIn || inner.Direction == ast.DirInOut) {
+				names := calcUsageNames(inner)
+				merged := false
+				for si := range inputSlots {
+					for _, n := range names {
+						if slices.Contains(inputSlots[si], n) {
+							for _, addName := range names {
+								if !slices.Contains(inputSlots[si], addName) {
+									inputSlots[si] = append(inputSlots[si], addName)
+								}
+							}
+							merged = true
+							break
+						}
+					}
+					if merged {
+						break
+					}
+				}
+				if !merged {
+					inputSlots = append(inputSlots, names)
+				}
+			}
+		}
+	}
+
+	suppliedParams := make(map[string]bool)
+	if len(e.NamedArgs) > 0 {
+		for _, arg := range e.NamedArgs {
+			if arg.Name != nil && len(arg.Name.Parts) > 0 {
+				suppliedParams[arg.Name.Parts[len(arg.Name.Parts)-1].Text] = true
+			}
+		}
+	} else {
+		positional := len(e.Args)
+		if e.Operand != nil {
+			positional++
+		}
+		for i := 0; i < positional && i < len(inputSlots); i++ {
+			for _, n := range inputSlots[i] {
+				suppliedParams[n] = true
+			}
+		}
+	}
+
 	sub := &footprintBuilder{
 		resolver:     b.resolver,
 		graph:        b.graph,
@@ -1078,9 +1321,105 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.Qu
 		scope:        defScope,
 		visitedCalcs: b.visitedCalcs,
 	}
-	if !b.collectCalcFootprint(d, defScope, owned, overridden, false, sub) {
-		return false
+
+	resultOverridden := false
+	seenValue := make(map[string]bool)
+	var deferred []deferredCalcMember
+	for _, link := range chain {
+		providesResult := false
+		for _, m := range link.members {
+			switch inner := unwrapMembership(m).(type) {
+			case *ast.Usage:
+				if inner.IsResult {
+					if resultOverridden {
+						sub.enter(inner, true)
+						sub.enter(inner, false)
+						continue
+					}
+					if inner.Value != nil {
+						sub.reads(link.scope, inner.Value)
+						if !inner.ValueIsInitial {
+							providesResult = true
+						}
+					}
+					continue
+				}
+				names := calcUsageNames(inner)
+				alreadySeen := false
+				for _, n := range names {
+					if seenValue[n] {
+						alreadySeen = true
+						break
+					}
+				}
+				if alreadySeen {
+					sub.enter(inner, true)
+					sub.enter(inner, false)
+					continue
+				}
+				if inner.Value == nil {
+					continue
+				}
+				for _, n := range names {
+					seenValue[n] = true
+				}
+				sub.enter(inner, true)
+				sub.enter(inner, false)
+				if inner.Direction == ast.DirIn || inner.Direction == ast.DirInOut {
+					supplied := false
+					for _, n := range names {
+						if suppliedParams[n] {
+							supplied = true
+							break
+						}
+					}
+					if supplied {
+						continue
+					}
+				}
+				deferred = append(deferred, deferredCalcMember{
+					usage: inner,
+					scope: link.scope,
+					names: names,
+				})
+			case *ast.Documentation, *ast.Comment, *ast.TextualRepresentation, *ast.Import,
+				*ast.Alias, *ast.PrefixMetadata, *ast.Definition:
+			default:
+				if resultOverridden {
+					continue
+				}
+				sub.reads(link.scope, inner)
+				if ast.IsExpression(inner) {
+					providesResult = true
+				}
+			}
+		}
+		if providesResult {
+			resultOverridden = true
+		}
 	}
+
+	if len(deferred) > 0 {
+		if !resultOverridden {
+			for _, d := range deferred {
+				sub.reads(d.scope, d.usage.Value)
+			}
+		} else {
+			walked := make(map[*ast.Usage]bool, len(deferred))
+			for progress := true; progress; {
+				progress = false
+				for _, d := range deferred {
+					if walked[d.usage] || !subReadsCalcMember(sub, d.usage, d.names, owned) {
+						continue
+					}
+					walked[d.usage] = true
+					progress = true
+					sub.reads(d.scope, d.usage.Value)
+				}
+			}
+		}
+	}
+
 	b.visitedCalcs = sub.visitedCalcs
 	if sub.footprint.Creates {
 		b.footprint.Creates = true
@@ -1097,146 +1436,6 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.Qu
 			continue
 		}
 		b.read(r)
-	}
-	return true
-}
-
-func calcUsageEffectiveName(u *ast.Usage) string {
-	name, _ := ast.EffectiveName(u)
-	return name
-}
-
-func subReadsDecl(sub *footprintBuilder, decl ast.Node) bool {
-	for _, r := range sub.footprint.Reads {
-		if r.Sym != nil && r.Sym.Decl == decl {
-			return true
-		}
-	}
-	return false
-}
-
-func (b *footprintBuilder) collectCalcFootprint(
-	d *ast.Definition,
-	defScope *symbols.Scope,
-	owned map[ast.Node]bool,
-	overridden map[string]bool,
-	resultOverridden bool,
-	sub *footprintBuilder,
-) bool {
-	if sub.visitedCalcs[d] {
-		sub.footprint.Dynamic = true
-		return true
-	}
-	if sub.visitedCalcs == nil {
-		sub.visitedCalcs = make(map[*ast.Definition]bool)
-	}
-	sub.visitedCalcs[d] = true
-	defer delete(sub.visitedCalcs, d)
-
-	for _, m := range d.Members {
-		if inner, ok := unwrapMembership(m).(*ast.Usage); ok {
-			if inner.Kind.IsAction() || inner.Kind == ast.UsageState ||
-				inner.Kind == ast.UsagePart || inner.Kind == ast.UsageItem ||
-				inner.Kind == ast.UsageOccurrence || inner.Kind == ast.UsageConnection ||
-				inner.Kind == ast.UsageAllocation || inner.Kind == ast.UsagePort ||
-				inner.Kind == ast.UsageInterface || inner.Kind == ast.UsageFlow {
-				sub.footprint.Dynamic = true
-				return true
-			}
-			owned[inner] = true
-		}
-	}
-
-	providesResult := false
-	var deferred []*ast.Usage
-	for _, m := range d.Members {
-		switch inner := unwrapMembership(m).(type) {
-		case *ast.Usage:
-			if inner.IsResult {
-				if resultOverridden {
-					sub.enter(inner, true)
-					sub.enter(inner, false)
-					continue
-				}
-				if inner.Value != nil {
-					sub.reads(defScope, inner.Value)
-					providesResult = true
-				}
-				continue
-			}
-			effName := calcUsageEffectiveName(inner)
-			if effName != "" && overridden[effName] {
-				sub.enter(inner, true)
-				sub.enter(inner, false)
-				continue
-			}
-			if inner.Value == nil {
-				continue
-			}
-			isInputParam := inner.Direction == ast.DirIn || inner.Direction == ast.DirInOut
-			if resultOverridden && !isInputParam {
-				deferred = append(deferred, inner)
-				continue
-			}
-			sub.reads(defScope, inner.Value)
-			if effName != "" {
-				overridden[effName] = true
-			}
-		case *ast.Documentation, *ast.Comment, *ast.TextualRepresentation, *ast.Import:
-		default:
-			if resultOverridden {
-				continue
-			}
-			sub.reads(defScope, inner)
-			if ast.IsExpression(inner) {
-				providesResult = true
-			}
-		}
-	}
-
-	// When a subtype overrode the result expression, only walk inherited local
-	// attributes that active expressions actually reference (fixpoint for chains).
-	if len(deferred) > 0 {
-		walked := make(map[*ast.Usage]bool, len(deferred))
-		for progress := true; progress; {
-			progress = false
-			for _, u := range deferred {
-				if walked[u] || !subReadsDecl(sub, u) {
-					continue
-				}
-				walked[u] = true
-				progress = true
-				sub.reads(defScope, u.Value)
-				if effName := calcUsageEffectiveName(u); effName != "" {
-					overridden[effName] = true
-				}
-			}
-		}
-	}
-
-	nextResultOverridden := resultOverridden || providesResult
-	for _, rel := range d.Relationships {
-		if rel == nil {
-			continue
-		}
-		if rel.Kind != ast.RelSpecializes && rel.Kind != ast.RelSubsets {
-			return false
-		}
-		targetQN, ok := rel.Target.(*ast.QualifiedName)
-		if !ok {
-			return false
-		}
-		superDecl, superScope, ok := resolve.TypeDeclInScope(defScope, targetQN)
-		if !ok {
-			return false
-		}
-		superDef, ok := superDecl.(*ast.Definition)
-		if !ok || superDef.Kind != ast.DefCalc || superScope == nil {
-			return false
-		}
-		if !b.collectCalcFootprint(superDef, superScope, owned, overridden, nextResultOverridden, sub) {
-			return false
-		}
 	}
 	return true
 }

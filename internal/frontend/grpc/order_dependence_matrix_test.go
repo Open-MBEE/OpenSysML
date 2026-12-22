@@ -1184,6 +1184,221 @@ package Test {
 				{root: 0, path: "live", wantCount: 1},
 			},
 		},
+		{
+			name: "calc_diamond_redefinition_both_parent_orders",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute leafVal : Integer = 0;
+    attribute revVal : Integer = 0;
+    calc def Base {
+      attribute a : Integer = 7;
+      return result : Integer = a;
+    }
+    calc def Left :> Base {}
+    calc def Right :> Base {
+      attribute :>> a = x + 9;
+    }
+    calc def Leaf :> Left, Right {}
+    calc def Reverse :> Right, Left {}
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state s2; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign leafVal := Leaf() then s2;
+      transition first s1b accept Step do assign leafVal := Leaf() then s2;
+      transition first s2 do assign revVal := Reverse() then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "leafVal", wantCount: 1},
+				{root: 0, path: "revVal", wantCount: 1},
+			},
+		},
+		{
+			name: "calc_usage_constant_result_override",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = 0;
+    attribute live : Integer = 0;
+    calc def Base {
+      return result : Integer = x + 1;
+    }
+    calc fixedCalc : Base {
+      return :>> result = 7;
+    }
+    calc liveCalc : Base {
+      return :>> result = x + 7;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state s2; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign fixed := fixedCalc() then s2;
+      transition first s1b accept Step do assign fixed := fixedCalc() then s2;
+      transition first s2 do assign live := liveCalc() then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "fixed", wantCount: 0},
+				{root: 0, path: "live", wantCount: 1},
+			},
+		},
+		{
+			name: "calc_inherited_input_default_unused_and_explicit_arg",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute fixedNoArg : Integer = 0;
+    attribute fixedWithArg : Integer = 0;
+    attribute baseWithArg : Integer = 0;
+    attribute baseDefault : Integer = 0;
+    calc def Base {
+      in p : Integer default = x + 1;
+      return result : Integer = p;
+    }
+    calc def Fixed :> Base {
+      return :>> result = 7;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state s2; state s3; state s4; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign fixedNoArg := Fixed() then s2;
+      transition first s1b accept Step do assign fixedNoArg := Fixed() then s2;
+      transition first s2 do assign fixedWithArg := Fixed(42) then s3;
+      transition first s3 do assign baseWithArg := Base(42) then s4;
+      transition first s4 do assign baseDefault := Base() then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "fixedNoArg", wantCount: 0},
+				{root: 0, path: "fixedWithArg", wantCount: 0},
+				{root: 0, path: "baseWithArg", wantCount: 0},
+				{root: 0, path: "baseDefault", wantCount: 1},
+			},
+		},
+		{
+			name: "calc_result_initializer_keeps_inherited_return_read",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute initVal : Integer = 0;
+    attribute bindVal : Integer = 0;
+    calc def Base {
+      return result : Integer = x + 1;
+    }
+    calc def InitSub :> Base {
+      return :>> result := 0;
+    }
+    calc def BindSub :> Base {
+      return :>> result = 7;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state s2; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign initVal := InitSub() then s2;
+      transition first s1b accept Step do assign initVal := InitSub() then s2;
+      transition first s2 do assign bindVal := BindSub() then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "initVal", wantCount: 1},
+				{root: 0, path: "bindVal", wantCount: 0},
+			},
+		},
+		{
+			name: "calc_renamed_redefinition_keeps_inherited_result_read",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute renamedVal : Integer = 0;
+    calc def Base {
+      attribute a : Integer = 7;
+      return result : Integer = a;
+    }
+    calc def Sub :> Base {
+      attribute b :>> a = x + 7;
+    }
+    exhibit state machine {
+      entry; then s0;
+      state s0; junction split; state s1a; state s1b; state done;
+      transition first s0 accept Go then split;
+      transition first split do assign x := 1 then s1a;
+      transition first split do assign x := 2 then s1b;
+      transition first s1a accept Step do assign renamedVal := Sub() then done;
+      transition first s1b accept Step do assign renamedVal := Sub() then done;
+    }
+  }
+}`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "renamedVal", wantCount: 1},
+			},
+		},
 	}
 
 	srv := mustNewService(t, len(cases)+4)
