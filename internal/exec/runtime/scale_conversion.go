@@ -433,7 +433,12 @@ func (ctx *Context) toLogarithm(q Quantity, scale *CoordinateFrame) (Quantity, e
 // source that is: a quantity on a scale is carried to a ratio unit first.
 func (ctx *Context) convertToReference(q Quantity, target *CoordinateFrame) (Quantity, error) {
 	if target.isScale() {
-		return ctx.onScale(q, target)
+		converted, err := ctx.onScale(q, target)
+		if err != nil {
+			return Quantity{}, err
+		}
+		converted.Object = q.Object
+		return converted, nil
 	}
 	if err := ctx.checkCommensurable(q, target.Axes[0]); err != nil {
 		return Quantity{}, err
@@ -442,6 +447,7 @@ func (ctx *Context) convertToReference(q Quantity, target *CoordinateFrame) (Qua
 	if err != nil {
 		return Quantity{}, err
 	}
+	ratio.Object = q.Object
 	converted, err := semantics.ConvertQuantity(ratio, target.Axes[0])
 	if err != nil || converted.Num.Kind != semantics.ValReal {
 		return converted, err

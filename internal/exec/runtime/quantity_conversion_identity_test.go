@@ -14,6 +14,10 @@ func TestConvertQuantityKeepsCustomMembers(t *testing.T) {
 		attribute def SingleLength :> RenamedLength { attribute magnitude[1] redefines value; }
 		attribute renamed : RenamedLength { :>> value = 3; :>> mRef = km; }
 		attribute single : SingleLength { :>> magnitude = 3.5; :>> mRef = km; }
+		attribute def TaggedTemperature :> ISQ::ThermodynamicTemperatureValue {
+			attribute tag : String = "sensor";
+		}
+		attribute kelvin : TaggedTemperature { :>> num = 293.15; :>> mRef = K; }
 	}`)
 	scope := lookupOne(t, ctx.Resolver().Index(), "Demo").Scope
 	for _, tc := range []struct{ name, number string }{
@@ -37,6 +41,10 @@ func TestConvertQuantityKeepsCustomMembers(t *testing.T) {
 		{"ConvertQuantity(renamed, m).value", "[3000.0]"},
 		{"ConvertQuantity(single, m).magnitude", "3500.0"},
 		{"ConvertQuantity(single, m).tag", `"survey"`},
+		{"ConvertQuantity(kelvin, SI::'°C_abs').num", "20.0"},
+		{"ConvertQuantity(kelvin, SI::'°C_abs').tag", `"sensor"`},
+		{"ConvertQuantity(ConvertQuantity(kelvin, SI::'°C_abs'), K).num", "293.15"},
+		{"ConvertQuantity(ConvertQuantity(kelvin, SI::'°C_abs'), K).tag", `"sensor"`},
 	} {
 		got, err := evalIn(t, ctx, scope, check.expr)
 		if err != nil || FormatValue(got) != check.want {
