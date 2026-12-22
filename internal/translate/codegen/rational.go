@@ -839,6 +839,11 @@ func floorOffsetChain(x Expr) (Expr, *big.Rat, bool) {
 		return restep(m, n), new(big.Rat), true
 	}
 	b, ok := v.(Binary)
+	// Consume a whole scaled winner only here. Other projections still
+	// need its exact numerator, including beyond the binary64 integer range.
+	if ok && b.Op == ast.OpDiv && b.Dyadic != nil && b.Dyadic.BitLen() == 1 {
+		return restep(m, b.L), new(big.Rat), true
+	}
 	if !ok || b.T != TypeReal || (b.Op != ast.OpAdd && b.Op != ast.OpSub) {
 		return nil, nil, false
 	}
@@ -1237,10 +1242,6 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 		}
 		threshold := new(big.Rat).Mul(c, new(big.Rat).SetInt(den))
 		winner := scaledQuotient(n, den)
-		// Keep a whole winner available to subsequent integer arithmetic.
-		if den.BitLen() == 1 {
-			winner = ToReal{X: n, Exact: true}
-		}
 		out := Cond{C: fc.intAgainst(cmp, n, k, threshold), Then: winner, Else: lit, T: TypeReal, Extremum: true}
 		return restep(before, bound(out, lets)), true
 	}

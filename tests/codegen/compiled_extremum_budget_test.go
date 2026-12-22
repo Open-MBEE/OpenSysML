@@ -18,6 +18,8 @@ func TestCompiledExtremumBudget(t *testing.T) {
 	var src strings.Builder
 	src.WriteString("package Compiled { private import ScalarValues::*; private import RealFunctions::*;\n")
 	exprs := []string{
+		"RealFunctions::ToString(NumericalFunctions::max(x * 4.0, 0.3))",
+		"floor(-NumericalFunctions::max(x * 4.0, 0.3))",
 		"floor(NumericalFunctions::max(x * 4.0, 0.3) + 1.0)",
 		"floor(NumericalFunctions::max(0.000000000000000055511151231257827021181583404541015625 * (x % 0), 0.3))",
 		"floor(NumericalFunctions::max((x % 0) * 0.000000000000000055511151231257827021181583404541015625, 0.3))",
@@ -43,9 +45,13 @@ func TestCompiledExtremumBudget(t *testing.T) {
 		fmt.Fprintf(&src, "calc def ExtBudget%d { in x : Integer; return : %s = %s; }\n", i, typ, e)
 	}
 	s := repl.NewSession()
+	src.WriteString("calc def CompareScale { in x : Integer; return : Boolean = NumericalFunctions::max(x * 4.0, 0.3) > 0.0000000000000000001; }")
 	s.Submit(src.String() + "}")
 	for _, target := range []codegen.Target{codegen.TargetC, codegen.TargetGo} {
 		t.Run(string(target), func(t *testing.T) {
+			if _, err := compileCalc(s, "Compiled::CompareScale", target); err == nil {
+				t.Error("scaled comparison dropped the decimal size check")
+			}
 			for i, e := range exprs {
 				name := fmt.Sprintf("ExtBudget%d", i)
 				exe, _ := fixtureCalc(t, s, name, target)
