@@ -22,13 +22,26 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 )
 
-// Diagnostic is the Diagnostic message: severity, message, code and the span it
-// was located at, under the protojson field names.
+// Diagnostic is the Diagnostic message under the protojson field names.
 type Diagnostic struct {
-	Severity string `json:"severity,omitempty"`
-	Message  string `json:"message,omitempty"`
-	Span     *Span  `json:"span,omitempty"`
-	Code     string `json:"code,omitempty"`
+	Severity string          `json:"severity,omitempty"`
+	Message  string          `json:"message,omitempty"`
+	Span     *Span           `json:"span,omitempty"`
+	Code     string          `json:"code,omitempty"`
+	Fixes    []DiagnosticFix `json:"fixes,omitempty"`
+}
+
+// DiagnosticFix is a suggested set of source edits.
+type DiagnosticFix struct {
+	Title     string           `json:"title,omitempty"`
+	Preferred bool             `json:"preferred,omitempty"`
+	Edits     []DiagnosticEdit `json:"edits,omitempty"`
+}
+
+// DiagnosticEdit replaces a source span with new text.
+type DiagnosticEdit struct {
+	Span    *Span  `json:"span,omitempty"`
+	NewText string `json:"newText,omitempty"`
 }
 
 // Span is the Span message: the file and its start and end line/column.
@@ -55,6 +68,9 @@ func int32Clamp(n int) int32 {
 
 // SpanOf converts a byte span of sf to the Span message, in lines and columns.
 func SpanOf(sf *source.SourceFile, span source.Span) *Span {
+	if sf == nil {
+		return nil
+	}
 	li := sf.Lines()
 	start := li.PosAt(span.Offset)
 	end := li.PosAt(span.End())
@@ -74,6 +90,7 @@ func FromDiag(d diag.Diagnostic, sf *source.SourceFile) *Diagnostic {
 		Message:  d.Message,
 		Code:     d.Code,
 		Span:     SpanOf(sf, d.Span),
+		Fixes:    diagnosticFixes(d.Fixes, sf),
 	}
 }
 
@@ -84,7 +101,25 @@ func ParserDiagnostic(d parser.Diagnostic, sf *source.SourceFile) *Diagnostic {
 		Message:  d.Message,
 		Code:     d.ErrorCode(),
 		Span:     SpanOf(sf, d.Span),
+		Fixes:    diagnosticFixes(d.Fixes, sf),
 	}
+}
+
+func diagnosticFixes(fixes []diag.Fix, sf *source.SourceFile) []DiagnosticFix {
+	if sf == nil || len(fixes) == 0 {
+		return nil
+	}
+	out := make([]DiagnosticFix, 0, len(fixes))
+	content := sf.Bytes()
+	for _, fix := range fixes {
+		item := DiagnosticFix{Title: fix.Title, Preferred: fix.Preferred}
+		for _, edit := range fix.Edits {
+			span, text := edit.Render(content)
+			item.Edits = append(item.Edits, DiagnosticEdit{Span: SpanOf(sf, span), NewText: text})
+		}
+		out = append(out, item)
+	}
+	return out
 }
 
 // The request and response messages of the methods sysml-syntax serves, shaped
