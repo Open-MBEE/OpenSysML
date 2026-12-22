@@ -168,6 +168,8 @@ func branchFootprint(graph *StateGraph, seg *Transition) Footprint {
 	case *ast.StateNode:
 		b.enters(target)
 		b.entersBelow(target)
+	case *ast.PseudostateNode:
+		b.pseudostate(nil, seg, target)
 	case *ast.Usage:
 		if completion, named := b.performs(target); named {
 			b.enters(completion)

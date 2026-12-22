@@ -171,6 +171,8 @@ func (e *StateExecutor) enterRegion(w *regionEntry) error {
 			return err
 		}
 	}
+	active := len(e.ctx.activeTransitionChoices)
+	defer e.ctx.releaseTransitionChoices(active)
 	entry, err := e.regionStart(w)
 	if err != nil {
 		return err
@@ -234,8 +236,6 @@ func (e *StateExecutor) regionStart(w *regionEntry) (program.StateID, error) {
 	if owner := e.regionState(w.region); owner != 0 {
 		return owner, nil
 	}
-	active := len(e.ctx.activeTransitionChoices)
-	defer e.ctx.releaseTransitionChoices(active)
 	entry, err := e.startIn(regionBody(w.region))
 	if err != nil {
 		return 0, err

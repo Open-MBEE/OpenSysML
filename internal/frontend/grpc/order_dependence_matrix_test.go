@@ -119,9 +119,8 @@ func resolveOrderMatrixFeature(t *testing.T, resp *pb.GetInstanceResponse, path 
 	return nil
 }
 
-// TestOrderDependenceMatrix exercises every want-0 and want-1 order-dependence
-// reproducer from the QA rounds (794f4b4f, 41257c03, 132ded6c) through Go
-// Connect GetInstance (and through the Rust client when OPENSYSML_RUN_RUST_MATRIX=1).
+// TestOrderDependenceMatrix asserts want-0 and want-1 order-dependence counts
+// through Go Connect GetInstance (and Rust when OPENSYSML_RUN_RUST_MATRIX=1).
 func TestOrderDependenceMatrix(t *testing.T) {
 	cases := []orderMatrixCase{
 		{
@@ -699,6 +698,291 @@ package Test {
 				{root: 0, path: "x", wantCount: 1},
 				{root: 1, path: "x", wantCount: 0},
 				{root: 0, path: "y", wantCount: 1},
+			},
+		},
+		{
+			name: "inherited_pure_constant_vs_reading_calc",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  calc def Const { return : Integer = 7; }
+  calc def InheritConst :> Const {}
+  calc def WrapConst { return : Integer = InheritConst(); }
+  part def Host {
+    attribute x : Integer = 0;
+    calc def Read { return : Integer = x + 1; }
+    calc def InheritRead :> Read {}
+    calc def WrapRead { return : Integer = InheritRead(); }
+    attribute fixed : Integer = WrapConst();
+    attribute y : Integer = WrapRead();
+    exhibit state machine {
+      entry; then idle;
+      state idle; junction split; state a; state b;
+      transition first idle accept Go then split;
+      transition first split do assign x := 1 then a;
+      transition first split do assign x := 2 then b;
+    }
+  }
+}
+`,
+			roots: []string{"Test::Host", "Test::Host"},
+			steps: []orderMatrixStep{{target: 0, signal: "Test::Go", advance: 0}},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "fixed", wantCount: 0},
+				{root: 0, path: "y", wantCount: 1},
+				{root: 1, path: "x", wantCount: 0},
+				{root: 1, path: "fixed", wantCount: 0},
+				{root: 1, path: "y", wantCount: 0},
+			},
+		},
+		{
+			name: "inherited_parameterized_pure_calc",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  calc def AddOne { in v : Integer; return : Integer = v + 1; }
+  calc def InheritAdd :> AddOne {}
+  part def Host {
+    attribute x : Integer = 0;
+    attribute fixed : Integer = InheritAdd(5);
+    attribute dep : Integer = InheritAdd(x);
+    exhibit state machine {
+      entry; then idle;
+      state idle; junction split; state a; state b;
+      transition first idle accept Go then split;
+      transition first split do assign x := 1 then a;
+      transition first split do assign x := 2 then b;
+    }
+  }
+}
+`,
+			roots: []string{"Test::Host", "Test::Host"},
+			steps: []orderMatrixStep{{target: 0, signal: "Test::Go", advance: 0}},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "fixed", wantCount: 0},
+				{root: 0, path: "dep", wantCount: 1},
+				{root: 1, path: "fixed", wantCount: 0},
+				{root: 1, path: "dep", wantCount: 0},
+			},
+		},
+		{
+			name: "chained_startup_junctions",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  part def Host {
+    attribute y : Integer = 0;
+    exhibit state machine {
+      entry; then j1;
+      junction j1;
+      junction j2;
+      state s1;
+      state other;
+      transition first j1 then j2;
+      transition first j1 then other;
+      transition first j2 do assign y := 1 then s1;
+    }
+  }
+}
+`,
+			roots: []string{"Test::Host"},
+			steps: nil,
+			checks: []orderMatrixCheck{
+				{root: 0, path: "y", wantCount: 1},
+			},
+		},
+		{
+			name: "chained_runtime_junctions_with_unconditional_incoming_effect",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  part def Host {
+    attribute pre : Integer = 0;
+    attribute y : Integer = 0;
+    exhibit state machine {
+      entry; then idle;
+      state idle;
+      junction j1;
+      junction j2;
+      state s1;
+      state other;
+      transition first idle accept Go do assign pre := 9 then j1;
+      transition first j1 then j2;
+      transition first j1 then other;
+      transition first j2 do assign y := 1 then s1;
+    }
+  }
+}
+`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{{target: 0, signal: "Test::Go", advance: 0}},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "pre", wantCount: 0},
+				{root: 0, path: "y", wantCount: 1},
+			},
+		},
+		{
+			name: "child_choice_does_not_taint_parent_own_assignment",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Read;
+  part def Base { attribute x : Integer = 0; }
+  part def Child :> Base {}
+  part def Host :> Base {
+    part child : Child;
+    attribute explicit : Integer = 0;
+    attribute fromChild : Integer = 0;
+    exhibit state machine {
+      entry; then idle;
+      state idle; junction split; state mid; state done;
+      transition first idle accept Go then split;
+      transition first split do assign child.x := 1 then mid;
+      transition first split do assign child.x := 2 then mid;
+      transition first mid accept Read do action {
+        assign explicit := x + 10;
+        assign fromChild := child.x + 10;
+      } then done;
+    }
+  }
+}
+`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Read", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 0},
+				{root: 0, path: "child.x", wantCount: 1},
+				{root: 0, path: "explicit", wantCount: 0},
+				{root: 0, path: "fromChild", wantCount: 1},
+			},
+		},
+		{
+			name: "parent_choice_does_not_taint_child_own_assignment",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Read;
+  part def Base { attribute x : Integer = 0; }
+  part def Child :> Base {
+    attribute explicit : Integer = 0;
+    exhibit state cm {
+      entry; then idle;
+      state idle; state done;
+      transition first idle accept Read do assign explicit := x + 10 then done;
+    }
+  }
+  part def Host :> Base {
+    part child : Child;
+    exhibit state hm {
+      entry; then idle;
+      state idle; junction split; state a; state b;
+      transition first idle accept Go then split;
+      transition first split do assign x := 1 then a;
+      transition first split do assign x := 2 then b;
+    }
+  }
+}
+`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: -1, subpath: "child", signal: "Test::Read", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "child.x", wantCount: 0},
+				{root: 0, path: "child.explicit", wantCount: 0},
+			},
+		},
+		{
+			name: "descendant_redefined_part_does_not_taint_receiver_own_part",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Read;
+  part def Cell { attribute x : Integer = 0; }
+  part def Special :> Cell {}
+  part def Base { part slot : Cell; }
+  part def Child :> Base { part :>> slot : Special; }
+  part def Host :> Base {
+    part child : Child;
+    attribute explicit : Integer = 0;
+    attribute viaChild : Integer = 0;
+    exhibit state machine {
+      entry; then idle;
+      state idle; junction split; state mid; state done;
+      transition first idle accept Go then split;
+      transition first split do assign child.slot.x := 1 then mid;
+      transition first split do assign child.slot.x := 2 then mid;
+      transition first mid accept Read do action {
+        assign explicit := slot.x + 10;
+        assign viaChild := child.slot.x + 10;
+      } then done;
+    }
+  }
+}
+`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Read", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "slot.x", wantCount: 0},
+				{root: 0, path: "child.slot.x", wantCount: 1},
+				{root: 0, path: "explicit", wantCount: 0},
+				{root: 0, path: "viaChild", wantCount: 1},
+			},
+		},
+		{
+			name: "copy_chain_and_partial_deterministic_overwrite",
+			content: `
+package Test {
+  private import ScalarValues::*;
+  attribute def Go;
+  attribute def Step;
+  part def Host {
+    attribute x : Integer = 0;
+    attribute a : Integer = 0;
+    attribute b : Integer = 0;
+    attribute c : Integer = 0;
+    exhibit state machine {
+      entry; then idle;
+      state idle; junction split; state mid; state done;
+      transition first idle accept Go then split;
+      transition first split do assign x := 1 then mid;
+      transition first split do assign x := 2 then mid;
+      transition first mid accept Step do action {
+        assign a := x;
+        assign b := a + 1;
+        assign a := 0;
+        assign c := a + 1;
+      } then done;
+    }
+  }
+}
+`,
+			roots: []string{"Test::Host"},
+			steps: []orderMatrixStep{
+				{target: 0, signal: "Test::Go", advance: 0},
+				{target: 0, signal: "Test::Step", advance: 1},
+			},
+			checks: []orderMatrixCheck{
+				{root: 0, path: "x", wantCount: 1},
+				{root: 0, path: "a", wantCount: 0},
+				{root: 0, path: "b", wantCount: 1},
+				{root: 0, path: "c", wantCount: 0},
 			},
 		},
 	}

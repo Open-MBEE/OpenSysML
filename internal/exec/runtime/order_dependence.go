@@ -448,35 +448,38 @@ func (ctx *Context) viaTargetsUnder(owner *Instance, sym *symbols.Symbol) ([]*In
 	var targets []*Instance
 	found := false
 	seen := map[int64]bool{owner.ID: true}
-	queue := []*Instance{owner}
-	for len(queue) > 0 {
-		cur := queue[0]
-		queue = queue[1:]
-		for _, fv := range cur.FeatureValues {
-			if fv == nil {
-				continue
-			}
-			matched := fv.Feature != nil && ctx.featureMatchesPlace(fv.Feature, lower.Place{Sym: sym, Name: sym.Name})
-			if matched {
-				found = true
-			}
-			if !fv.Materialized {
-				continue
-			}
-			for _, id := range materializedObjectIDs(fv) {
-				child, ok := ctx.instances[id]
-				if !ok {
+	level := []*Instance{owner}
+	for len(level) > 0 && !found {
+		var next []*Instance
+		for _, cur := range level {
+			for _, fv := range cur.FeatureValues {
+				if fv == nil {
 					continue
 				}
-				if matched && !slices.Contains(targets, child) {
-					targets = append(targets, child)
+				matched := fv.Feature != nil && fv.Feature.Symbol != nil &&
+					(fv.Feature.Symbol == sym || ctx.redefinesTransitively(fv.Feature.Symbol, sym))
+				if matched {
+					found = true
 				}
-				if !seen[id] {
-					seen[id] = true
-					queue = append(queue, child)
+				if !fv.Materialized {
+					continue
+				}
+				for _, id := range materializedObjectIDs(fv) {
+					child, ok := ctx.instances[id]
+					if !ok {
+						continue
+					}
+					if matched && !slices.Contains(targets, child) {
+						targets = append(targets, child)
+					}
+					if !seen[id] {
+						seen[id] = true
+						next = append(next, child)
+					}
 				}
 			}
 		}
+		level = next
 	}
 	return targets, found
 }

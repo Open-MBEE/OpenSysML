@@ -1058,40 +1058,18 @@ func (b *footprintBuilder) readName(scope *symbols.Scope, qn *ast.QualifiedName)
 	b.read(Place{Name: name})
 }
 
-// invokedCalcFootprint walks a pure calc def's body so a call whose arguments
-// and body read no order-dependent feature does not mark the footprint dynamic.
+// invokedCalcFootprint walks a pure calc def's body (including inherited calc
+// supertypes) so a call reading no order-dependent feature stays non-dynamic.
 func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.QualifiedName) bool {
 	decl, defScope, ok := resolve.TypeDeclInScope(scope, qn)
 	if !ok {
 		return false
 	}
 	d, ok := decl.(*ast.Definition)
-	if !ok || d.Kind != ast.DefCalc || defScope == nil || len(d.Relationships) > 0 {
+	if !ok || d.Kind != ast.DefCalc || defScope == nil {
 		return false
 	}
-	if b.visitedCalcs[d] {
-		b.footprint.Dynamic = true
-		return true
-	}
-	if b.visitedCalcs == nil {
-		b.visitedCalcs = make(map[*ast.Definition]bool)
-	}
-	b.visitedCalcs[d] = true
-	defer delete(b.visitedCalcs, d)
 	owned := make(map[ast.Node]bool)
-	for _, m := range d.Members {
-		if inner, ok := unwrapMembership(m).(*ast.Usage); ok {
-			if inner.Kind.IsAction() || inner.Kind == ast.UsageState ||
-				inner.Kind == ast.UsagePart || inner.Kind == ast.UsageItem ||
-				inner.Kind == ast.UsageOccurrence || inner.Kind == ast.UsageConnection ||
-				inner.Kind == ast.UsageAllocation || inner.Kind == ast.UsagePort ||
-				inner.Kind == ast.UsageInterface || inner.Kind == ast.UsageFlow {
-				b.footprint.Dynamic = true
-				return true
-			}
-			owned[inner] = true
-		}
-	}
 	sub := &footprintBuilder{
 		resolver:     b.resolver,
 		graph:        b.graph,
@@ -1099,15 +1077,10 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.Qu
 		scope:        defScope,
 		visitedCalcs: b.visitedCalcs,
 	}
-	for _, m := range d.Members {
-		switch inner := unwrapMembership(m).(type) {
-		case *ast.Usage:
-			sub.reads(defScope, inner.Value)
-		case *ast.Documentation, *ast.Comment, *ast.TextualRepresentation, *ast.Import:
-		default:
-			sub.reads(defScope, inner)
-		}
+	if !b.collectCalcFootprint(d, defScope, owned, sub) {
+		return false
 	}
+	b.visitedCalcs = sub.visitedCalcs
 	if sub.footprint.Creates {
 		b.footprint.Creates = true
 	}
@@ -1123,6 +1096,64 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.Qu
 			continue
 		}
 		b.read(r)
+	}
+	return true
+}
+
+func (b *footprintBuilder) collectCalcFootprint(d *ast.Definition, defScope *symbols.Scope, owned map[ast.Node]bool, sub *footprintBuilder) bool {
+	if sub.visitedCalcs[d] {
+		sub.footprint.Dynamic = true
+		return true
+	}
+	if sub.visitedCalcs == nil {
+		sub.visitedCalcs = make(map[*ast.Definition]bool)
+	}
+	sub.visitedCalcs[d] = true
+	defer delete(sub.visitedCalcs, d)
+	for _, rel := range d.Relationships {
+		if rel == nil {
+			continue
+		}
+		if rel.Kind != ast.RelSpecializes && rel.Kind != ast.RelSubsets {
+			return false
+		}
+		targetQN, ok := rel.Target.(*ast.QualifiedName)
+		if !ok {
+			return false
+		}
+		superDecl, superScope, ok := resolve.TypeDeclInScope(defScope, targetQN)
+		if !ok {
+			return false
+		}
+		superDef, ok := superDecl.(*ast.Definition)
+		if !ok || superDef.Kind != ast.DefCalc || superScope == nil {
+			return false
+		}
+		if !b.collectCalcFootprint(superDef, superScope, owned, sub) {
+			return false
+		}
+	}
+	for _, m := range d.Members {
+		if inner, ok := unwrapMembership(m).(*ast.Usage); ok {
+			if inner.Kind.IsAction() || inner.Kind == ast.UsageState ||
+				inner.Kind == ast.UsagePart || inner.Kind == ast.UsageItem ||
+				inner.Kind == ast.UsageOccurrence || inner.Kind == ast.UsageConnection ||
+				inner.Kind == ast.UsageAllocation || inner.Kind == ast.UsagePort ||
+				inner.Kind == ast.UsageInterface || inner.Kind == ast.UsageFlow {
+				sub.footprint.Dynamic = true
+				return true
+			}
+			owned[inner] = true
+		}
+	}
+	for _, m := range d.Members {
+		switch inner := unwrapMembership(m).(type) {
+		case *ast.Usage:
+			sub.reads(defScope, inner.Value)
+		case *ast.Documentation, *ast.Comment, *ast.TextualRepresentation, *ast.Import:
+		default:
+			sub.reads(defScope, inner)
+		}
 	}
 	return true
 }

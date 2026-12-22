@@ -481,6 +481,18 @@ func (ctx *Context) readStanding(deps []int64, fp lower.Footprint, dynamicAll bo
 	return deps
 }
 
+func (ctx *Context) instanceOwnsFeature(inst *Instance, p lower.Place) bool {
+	if inst == nil {
+		return false
+	}
+	for _, fv := range inst.FeatureValues {
+		if fv != nil && fv.Feature != nil && ctx.featureMatchesPlace(fv.Feature, p) {
+			return true
+		}
+	}
+	return false
+}
+
 func (ctx *Context) readStandingFor(inst *Instance, deps []int64, fp lower.Footprint, dynamicAll bool, via *symbols.Symbol) []int64 {
 	if inst == nil {
 		return ctx.readStanding(deps, fp, dynamicAll, via)
@@ -504,6 +516,7 @@ func (ctx *Context) readStandingFor(inst *Instance, deps []int64, fp lower.Footp
 		if p.Via != nil {
 			viaTargets, viaResolved = ctx.viaTargetsUnder(inst, p.Via)
 		}
+		ownsOwn := p.Via == nil && ctx.instanceOwnsFeature(inst, p)
 		matchedObj := false
 		for key, by := range marks.objects {
 			if key.inst == nil || key.fv == nil || key.fv.Feature == nil {
@@ -528,6 +541,13 @@ func (ctx *Context) readStandingFor(inst *Instance, deps []int64, fp lower.Footp
 				matchedObj = true
 				continue
 			}
+			if ownsOwn {
+				if key.inst == inst {
+					deps = unionSerials(deps, by)
+					matchedObj = true
+				}
+				continue
+			}
 			if key.inst == inst || ctx.reachableFrom(key.inst, inst) || (p.Sym != nil && ctx.reachableFrom(inst, key.inst)) {
 				deps = unionSerials(deps, by)
 				matchedObj = true
@@ -546,11 +566,20 @@ func (ctx *Context) readStandingFor(inst *Instance, deps []int64, fp lower.Footp
 			if p.Via != nil && e.place.Via != nil && e.place.Via != p.Via && !ctx.partsKnownToShareObject(e.place.Via, p.Via) {
 				continue
 			}
+			if ownsOwn && e.place.Via != nil {
+				continue
+			}
 			for _, s := range e.by {
 				if marks.hasWrittenPlace(s, e.place) {
 					continue
 				}
 				owner := marks.seeds[s].owner
+				if ownsOwn {
+					if owner == nil || owner == inst {
+						deps = unionSerials(deps, []int64{s})
+					}
+					continue
+				}
 				if owner == nil || owner == inst || ctx.reachableFrom(inst, owner) || ctx.reachableFrom(owner, inst) {
 					deps = unionSerials(deps, []int64{s})
 				}
