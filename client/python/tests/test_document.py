@@ -1113,7 +1113,7 @@ class TestDocumentsAgainstRealService:
         assert mass_ok.verdict.status == "holds"
         assert mass_ok.verdict.kind == "constraint"
         assert mass_ok.verdict.reason == ""
-        assert mass_ok.element == ElementRef("Garage::Car::massOk", "ConstraintUsage")
+        assert mass_ok.element == ElementRef("Garage::Car::massOk", "AssertConstraintUsage")
         assert mass_ok[0] == ("Garage::car",)
         assert mass_ok[2] == ("holds",)
         power_low = by_text["assert constraint powerLow on Garage::car.engine"].verdict
@@ -1215,7 +1215,7 @@ class TestDocumentsAgainstRealService:
             ("assert constraint inflated", ("Garage::car.wheels[1]",), ("holds",)),
             ("assert constraint inflated", ("Garage::car.wheels[2]",), ("holds",)),
         ]
-        assert car.rows[0].element == ElementRef("Garage::Car::light", "ConstraintUsage")
+        assert car.rows[0].element == ElementRef("Garage::Car::light", "AssertConstraintUsage")
         (row,) = spare
         assert row.verdict.status == "violated"
         assert row.verdict.path == "Garage::spare"

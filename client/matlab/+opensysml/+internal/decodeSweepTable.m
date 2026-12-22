@@ -3,7 +3,7 @@ function result = decodeSweepTable(model, raw)
     diagnostics = opensysml.internal.decodeDiagnostics(fieldOr(raw, 'diagnostics', {}));
     instances = containers.Map('KeyType', 'char', 'ValueType', 'any');
     if isfield(raw, 'instances')
-        [~, instances] = opensysml.internal.decodeInstances(model.connection, raw.instances);
+        [~, instances] = opensysml.internal.decodeInstances(model, raw.instances);
     end
     rows = opensysml.internal.decodeSweepRows(fieldOr(raw, 'rows', {}), instances, diagnostics);
     parameters = textCells(fieldOr(raw, 'parameters', {}));

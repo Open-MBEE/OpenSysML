@@ -107,7 +107,11 @@ func lazy(op ast.OperatorKind) bool {
 // infallible is an expression that spends no step and cannot fail.
 func infallible(x Expr) bool {
 	switch x := x.(type) {
-	case IntLit, RealLit, BoolLit, StrLit, EnumLit, Var, NullLit:
+	case IntLit:
+		return x.check == nil
+	case RealLit:
+		return x.check == nil
+	case BoolLit, StrLit, EnumLit, Var, NullLit:
 		return true
 	case ToReal:
 		return infallible(x.X)

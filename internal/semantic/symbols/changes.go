@@ -2,6 +2,36 @@ package symbols
 
 import "slices"
 
+// OverlayChanges compares the overlay's writes with the frozen index below it.
+func (idx *Index) OverlayChanges() Changes {
+	out := newChanges()
+	if idx.base == nil {
+		return *out
+	}
+	name := func(fqn string) {
+		if out.Names[fqn] || registrationOf(idx.base, fqn).same(registrationOf(idx, fqn)) {
+			return
+		}
+		out.Names[fqn] = true
+		parent, _ := splitFQN(fqn)
+		out.Namespaces[parent] = true
+	}
+	for fqn := range idx.fqn.own {
+		name(fqn)
+	}
+	for fqn := range idx.fqn.dead {
+		name(fqn)
+	}
+	for doc := range idx.docRoots.own {
+		out.Docs[doc] = true
+	}
+	for doc := range idx.docRoots.dead {
+		out.Docs[doc] = true
+	}
+	out.Spellings = len(out.Names) != 0
+	return *out
+}
+
 // Changes is what a run of writes to an index changed, at the granularity a ReadRecorder
 // records reads at: names, namespaces and documents. Reads meeting none saw nothing move.
 type Changes struct {
@@ -262,7 +292,28 @@ func (idx *Index) Recording(r ReadRecorder) *Index {
 	return &view
 }
 
+// IndexObserver records reads without steering the lookup policy.
+type IndexObserver interface {
+	ReadName(string)
+	ReadNamespace(string)
+	ReadDocument(string)
+	ReadAllNames()
+	ReadSegmentUse(string, SegmentUse)
+	ReadElement(*Symbol)
+}
+
+// Observing returns a read-only view without changing the lookup policy.
+func (idx *Index) Observing(r IndexObserver) *Index {
+	view := *idx
+	view.members = newMemberCache()
+	view.observed = r
+	return &view
+}
+
 func (idx *Index) readName(fqn string) {
+	if idx.observed != nil {
+		idx.observed.ReadName(fqn)
+	}
 	if idx.looking != nil {
 		idx.looking.names[fqn] = true
 	}
@@ -272,6 +323,9 @@ func (idx *Index) readName(fqn string) {
 }
 
 func (idx *Index) readNamespace(fqn string) {
+	if idx.observed != nil {
+		idx.observed.ReadNamespace(fqn)
+	}
 	if idx.looking != nil {
 		idx.looking.namespaces[fqn] = true
 	}
@@ -281,12 +335,18 @@ func (idx *Index) readNamespace(fqn string) {
 }
 
 func (idx *Index) readDocument(name string) {
+	if idx.observed != nil {
+		idx.observed.ReadDocument(name)
+	}
 	if idx.reads != nil {
 		idx.reads.ReadDocument(name)
 	}
 }
 
 func (idx *Index) readAllNames() {
+	if idx.observed != nil {
+		idx.observed.ReadAllNames()
+	}
 	if idx.looking != nil {
 		idx.looking.all = true
 	}
@@ -297,12 +357,13 @@ func (idx *Index) readAllNames() {
 
 // SegmentUses distinguishes tests for alternate names from searches that
 // depend on every declaration with a given suffix.
-type SegmentUses map[string]segmentUse
+type SegmentUses map[string]SegmentUse
 
-type segmentUse uint8
+// SegmentUse describes what an index read needs from a registered suffix.
+type SegmentUse uint8
 
 const (
-	alternateName segmentUse = 1 << iota
+	alternateName SegmentUse = 1 << iota
 	multipleNames
 	anyDeclaration
 )
@@ -338,7 +399,14 @@ func (idx *Index) readSegment(name string) {
 	idx.readSegmentFor(name, anyDeclaration)
 }
 
-func (idx *Index) readSegmentFor(name string, use segmentUse) {
+func (idx *Index) observeSegment(name string, use SegmentUse) {
+	if idx.observed != nil {
+		idx.observed.ReadSegmentUse(name, use)
+	}
+}
+
+func (idx *Index) readSegmentFor(name string, use SegmentUse) {
+	idx.observeSegment(name, use)
 	if idx.segmentUses != nil {
 		idx.segmentUses[name] |= use
 	}

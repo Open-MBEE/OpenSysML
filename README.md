@@ -75,7 +75,7 @@ curl -fsSL https://opensysml.org/install.sh | sh
 # Windows: %LOCALAPPDATA%\Programs\OpenSysML, added to the user PATH
 irm https://opensysml.org/install.ps1 | iex
 ```
-Both scripts take a release (`--version v0.14.0`, `nightly`), a tool list (`--tools sysml`,
+Both scripts take a release (`--version v0.14.1`, `nightly`), a tool list (`--tools sysml`,
 `sysml-lsp`, `sysml-grpc`, `sysml-jupyter-kernel`, `sysml-mcp`, or `all` for every tool the chosen release
 published, read from its `SHA256SUMS.txt`) and a destination (`--prefix`, or `-InstallDir` on
 Windows), and `--dry-run` shows the choice without installing; `sh -s -- --help` lists the rest. The scripts are [`install.sh`](install.sh) and [`install.ps1`](install.ps1) in
@@ -604,7 +604,7 @@ how to choose; [guide chapter 9](docs/guide/09-clients.md) works through each on
 | Julia, `OpenSysML` | Connect-JSON, over `HTTP.jl` | not in General; develop from a checkout | [Julia API](docs/reference/julia-api.md) |
 | MATLAB/Octave, `+opensysml` | Connect-JSON, over `matlab.net.http` or, under GNU Octave, a `curl` subprocess | source files; add to the MATLAB path | [MATLAB API](docs/reference/matlab-api.md) |
 
-Go, Python and .NET wrap every service RPC. Rust, Node/TypeScript, Julia and MATLAB/Octave
+Go, Python, .NET and MATLAB/Octave wrap every service RPC. Rust, Node/TypeScript and Julia
 use raw calls for RPCs without wrappers. Java has neither a public wrapper for `GetInstance`
 nor a public raw call. The separate Node WebAssembly adapter serves a subset without a service.
 See [RPC coverage by client](docs/reference/client-parity.md#rpc-coverage) for the exact gaps

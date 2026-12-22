@@ -372,12 +372,6 @@ var writtenRelationshipMetaclassNames = map[ast.RelationshipKind]string{
 	ast.RelInverseOf:   "FeatureInverting",
 }
 
-// implicitRelationshipMetaclass is the library metaclass element classifying
-// the relationship object sym reflects, or nil where none is known.
-func (m *Model) implicitRelationshipMetaclass(sym *symbols.Symbol) *symbols.Symbol {
-	return m.Metaclass(m.implicitMetaclassName(sym))
-}
-
 // specializationMetaclassNames are the metaclasses that conform to KerML
 // Specialization, so `specific`/`general` and Type::ownedSpecialization reach
 // them all.

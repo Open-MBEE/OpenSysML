@@ -2,13 +2,16 @@ package codegen
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/Open-MBEE/OpenSysML/internal/exec/hostcap"
+	"github.com/Open-MBEE/OpenSysML/internal/ir/subprocess"
 )
 
 // Target is a code generation backend.
@@ -86,6 +89,19 @@ func SourceExtension(target Target) string {
 // Build compiles program for target into the executable at output, leaving the
 // generated source beside it as output plus the target's extension.
 func Build(p *Program, target Target, output string) error {
+	return BuildContext(context.Background(), p, target, output)
+}
+
+const (
+	buildTimeout        = 5 * time.Minute
+	compilerStderrLimit = 16 << 10
+)
+
+// BuildContext builds the program with the caller's context and a compiler timeout.
+func BuildContext(ctx context.Context, p *Program, target Target, output string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	src, err := Source(p, target)
 	if err != nil {
 		return err
@@ -129,9 +145,14 @@ func Build(p *Program, target Target, output string) error {
 		cmd = exec.Command(goBin, "build", "-o", abs, ".") // #nosec G204 -- the toolchain is the operator's choice, the arguments are ours
 		cmd.Dir = dir
 	}
-	var stderr bytes.Buffer
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
+	ctx, cancel := context.WithTimeout(ctx, buildTimeout)
+	defer cancel()
+	stderr := subprocess.NewTail(compilerStderrLimit)
+	cmd.Stderr = stderr
+	if err := subprocess.Run(ctx, cmd); err != nil {
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
 		return fmt.Errorf("codegen: %s failed: %w\n%s", cmd.Args[0], err, strings.TrimSpace(stderr.String()))
 	}
 	return nil

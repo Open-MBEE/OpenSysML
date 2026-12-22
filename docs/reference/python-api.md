@@ -227,13 +227,34 @@ into the OpenSysML engine are separate follow-up work.
 
 ## opensysml.connection
 
-Connections own or reach a service, and resolve their address and release.
+Connections own or reach a service, and resolve their address and release; they speak gRPC or
+Connect, with protobuf or JSON bodies, in cleartext or over TLS.
 
 ::: opensysml.Connection
     options:
       heading_level: 3
 
 ::: opensysml.split_target
+    options:
+      heading_level: 3
+
+::: opensysml.PROTOCOL_GRPC
+    options:
+      heading_level: 3
+
+::: opensysml.PROTOCOL_CONNECT
+    options:
+      heading_level: 3
+
+::: opensysml.ENCODING_PROTOBUF
+    options:
+      heading_level: 3
+
+::: opensysml.ENCODING_JSON
+    options:
+      heading_level: 3
+
+::: opensysml.InsecureTokenWarning
     options:
       heading_level: 3
 

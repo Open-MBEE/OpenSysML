@@ -227,7 +227,7 @@ func TestRunDocumentQueryAnswersVerdicts(t *testing.T) {
 	massOk := byText["assert constraint massOk on Garage::car"]
 	if massOk == nil || massOk.Verdict != "holds" || massOk.Kind != "constraint" || massOk.Reason != "" ||
 		massOk.Assertion.GetElementId() != "Garage::Car::massOk" ||
-		massOk.Assertion.GetElementType() != "ConstraintUsage" {
+		massOk.Assertion.GetElementType() != "AssertConstraintUsage" {
 		t.Errorf("massOk = %v, want a holding constraint on Garage::Car::massOk", massOk)
 	}
 	fits := byText["assert constraint fits on Garage::car"]

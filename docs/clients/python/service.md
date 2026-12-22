@@ -130,6 +130,30 @@ starts without a token. Neither child inherits a remote service's token.
 A managed service is checked with `GetServerInfo` against any requested release and
 capabilities, but is neither replaced nor stopped to satisfy the check.
 
+### TLS and the Connect protocol
+
+An address written as `host:port` or `http://host:port` is cleartext; one written as
+`https://host:port` speaks TLS and verifies the service's certificate against the system's
+roots. A service whose certificate a private authority issued is trusted by naming that
+authority's PEM certificates, as bytes or as a file:
+
+```python
+conn = opensysml.connect("https://sysml.example.com:8443", token=token,
+                         root_certificates="/etc/opensysml/ca.pem")
+```
+
+A bearer token sent over cleartext `http` to another machine crosses the network
+unencrypted, so the connection warns with `opensysml.InsecureTokenWarning`; a loopback
+address is not warned of.
+
+The connection speaks gRPC by default. `protocol="connect"` speaks the Connect protocol
+instead, one HTTP/1.1 `POST` per call, which an HTTP proxy or load balancer that does not
+carry gRPC forwards like any other request; `encoding="json"` sends JSON bodies over it in
+place of protobuf, at several times the service's CPU on large answers. `sysml-grpc` serves
+both protocols on one port, private children included. A Connect failure raises the same
+typed errors a gRPC one does, and a connection never retries a failed call over the other
+protocol.
+
 ### No orphans
 
 The client holds the write end of the child's stdin pipe and never writes to

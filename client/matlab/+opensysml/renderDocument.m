@@ -1,4 +1,4 @@
-function text = renderDocument(model, documentId, varargin)
+function [text, fileName] = renderDocument(model, documentId, varargin)
 %RENDERDOCUMENT Render a named document to Markdown, HTML or AsciiDoc.
 
     form = 'markdown';
@@ -24,6 +24,7 @@ function text = renderDocument(model, documentId, varargin)
     if ~strcmp(form, 'markdown'), request.form = form; end
     answer = opensysml.call(model.connection, 'RenderDocument', request, capabilities);
     text = fieldOr(answer, form, '');
+    fileName = fieldOr(answer, 'fileName', '');
 end
 
 function value = fieldOr(record, name, fallback)

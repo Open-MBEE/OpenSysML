@@ -333,10 +333,16 @@ class TestConnectingToAModule:
 
     @pytest.mark.parametrize("named", [
         {"host": "example.org"}, {"port": 50051}, {"token": "t"}, {"user_library_path": "/lib"},
+        {"protocol": "connect"}, {"protocol": "connect", "encoding": "json"},
+        {"root_certificates": b"-----BEGIN CERTIFICATE-----\n"},
     ])
     def test_a_module_connection_names_no_service(self, fake, named):
         with pytest.raises(ValueError, match="names no service"):
             Connection(wasm=b"module", **named)
+
+    def test_a_module_connection_has_no_url(self, fake):
+        with connect_wasm(b"module") as conn:
+            assert conn.url is None
 
     def test_with_no_module_named_the_error_says_how_to_name_one(self, monkeypatch):
         monkeypatch.delenv(WASM_ENV, raising=False)

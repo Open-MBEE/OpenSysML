@@ -1,0 +1,1 @@
+- Generated C and Go compare integers scaled by binary fractions against decimal extrema before rounding. They preserve exact decimal text, floor and round results and check the size of decimal literals before projecting offsets.

@@ -7,8 +7,16 @@ from opensysml.connection import (
     Connection,
     DEFAULT_CALL_TIMEOUT,
     DEFAULT_PORT,
+    named_service,
     named_target,
     split_target,
+)
+from opensysml.transport import (
+    ENCODING_JSON,
+    ENCODING_PROTOBUF,
+    PROTOCOL_CONNECT,
+    PROTOCOL_GRPC,
+    InsecureTokenWarning,
 )
 from opensysml.model import Model
 from opensysml.symbol import Symbol
@@ -205,6 +213,8 @@ __all__ = [
     "load", "loads", "parse_sources", "connect", "connect_wasm", "convert", "migrate", "read_json",
     "evaluate", "instantiate",
     "DEFAULT_PORT", "DEFAULT_CALL_TIMEOUT", "split_target",
+    "PROTOCOL_GRPC", "PROTOCOL_CONNECT", "ENCODING_PROTOBUF", "ENCODING_JSON",
+    "InsecureTokenWarning",
     "__version__"
 ]
 
@@ -240,7 +250,7 @@ def _get_default_connection(host='localhost', port=None):
     global _default_connection, _default_connection_params
     # Keyed by the service named, if any, so the unnamed default is one key
     # rather than one per spelling of it.
-    params = named_target(host, port)
+    params = named_service(host, port)
     
     # Create new connection if params changed or no connection exists
     if _default_connection is None or _default_connection_params != params:
@@ -346,15 +356,18 @@ def load(file_path, host='localhost', port=None, strict=False,
 
 def connect(host='localhost', port=None, auto_start=True, version=None,
             require_capabilities=None, token=None, timeout=DEFAULT_CALL_TIMEOUT,
-            user_library_path=None):
+            user_library_path=None, protocol=PROTOCOL_GRPC,
+            encoding=ENCODING_PROTOBUF, root_certificates=None):
     """Create a new connection to sysml-grpc service.
     
     Convenience function that creates a new Connection instance.
     
     Args:
-        host (str): Hostname of an externally managed service, or a
-            ``host:port`` address naming one. Naming either connects to a
-            service this client does not manage; unnamed, and with
+        host (str): Hostname of an externally managed service, a
+            ``host:port`` address naming one (cleartext), or an
+            ``http://host:port`` or ``https://host:port`` URL; ``https``
+            speaks TLS. Naming any connects to a service this client does not
+            manage; unnamed, and with
             $OPENSYSML_SERVICE unset, a private service is used instead
             (default: 'localhost')
         port (int, optional): Port of an externally managed service
@@ -372,12 +385,20 @@ def connect(host='localhost', port=None, auto_start=True, version=None,
             ten minutes); None sets no deadline
         user_library_path (str or os.PathLike, optional): Directory supplied
             only when this connection starts a private service
+        protocol (str): ``'grpc'`` (default), or ``'connect'`` for the Connect
+            protocol over HTTP/1.1
+        encoding (str): ``'protobuf'`` (default), or ``'json'``, which needs
+            protocol='connect'
+        root_certificates (bytes, str or os.PathLike, optional): PEM
+            certificates, or a path to them, to trust for an ``https`` service
+            in place of the system's roots
     
     Returns:
         Connection: New connection instance
 
     Raises:
-        ValueError: If host names a port that is unreadable or disagrees with port
+        ValueError: If host names a port that is unreadable or disagrees with
+            port, or protocol, encoding or root_certificates is refused
         ConnectionError: If a private service cannot be started
         StaleServiceError: If the service reached is another release
         MissingCapabilityError: If the service lacks a required capability
@@ -390,7 +411,8 @@ def connect(host='localhost', port=None, auto_start=True, version=None,
     return Connection(
         host, port, auto_start=auto_start, version=version,
         require_capabilities=require_capabilities, token=token, timeout=timeout,
-        user_library_path=user_library_path,
+        user_library_path=user_library_path, protocol=protocol,
+        encoding=encoding, root_certificates=root_certificates,
     )
 
 
