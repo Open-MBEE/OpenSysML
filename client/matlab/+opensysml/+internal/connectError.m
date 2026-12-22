@@ -1,13 +1,22 @@
-function connectError(code, message, status, method, conn, capabilities, request)
+function connectError(code, message, status, method, conn, capabilities, request, wireDetails)
 %CONNECTERROR Translate a Connect status into the public client identifier.
 
     if nargin < 6 || isempty(capabilities), capabilities = {}; end
     if nargin < 7, request = struct(); end
+    if nargin < 8, wireDetails = {}; end
     code = char(code);
     message = char(message);
     if isempty(message), message = sprintf('the sysml-grpc service failed the call with %s', code); end
     lowered = lower(message);
     details = struct('code', code, 'httpStatus', status, 'service', serviceOrigin(conn));
+    if isstruct(wireDetails), wireDetails = num2cell(wireDetails); end
+    for i = 1:numel(wireDetails)
+        detail = wireDetails{i};
+        if isfield(detail, 'type') && strcmp(detail.type, 'sysml.QueryResultView') && ...
+                isfield(detail, 'debug') && isfield(detail.debug, 'text')
+            details.resultView = detail.debug.text;
+        end
+    end
 
     switch code
         case 'not_found'
@@ -19,7 +28,8 @@ function connectError(code, message, status, method, conn, capabilities, request
                 identifier = 'opensysml:connect:symbolNotFound';
             elseif any(strcmp(method, {'ParseFile', 'ParseSources'})) && hasFilePath(request)
                 identifier = 'opensysml:connect:modelFileNotFound';
-            elseif any(strcmp(method, {'GetSymbol', 'RunDocumentQuery', 'RenderDocument', 'RenderView'}))
+            elseif any(strcmp(method, {'GetSymbol', 'GetInstance', 'InstancePaths', ...
+                    'RunDocumentQuery', 'RenderDocument', 'RenderView'}))
                 identifier = 'opensysml:connect:symbolNotFound';
             else
                 identifier = 'opensysml:connect:modelNotFound';
