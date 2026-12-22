@@ -770,25 +770,53 @@ struct JsonRpcError {
     message: String,
 }
 
+fn is_git_describe_past_tag(rest: &str) -> bool {
+    let trimmed = rest.strip_suffix("-dirty").unwrap_or(rest);
+    let Some((count_str, hash)) = trimmed.split_once("-g") else {
+        return false;
+    };
+    let Ok(count) = count_str.parse::<u64>() else {
+        return false;
+    };
+    count > 0 && !hash.is_empty() && hash.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 fn version_supports_extended_wasm_options(version: &str) -> bool {
     let trimmed = version.trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("dev") {
         return true;
     }
-    let stripped = trimmed.strip_prefix('v').unwrap_or(trimmed);
-    let core = stripped.split(['-', '+']).next().unwrap_or(stripped);
+    let stripped = trimmed
+        .strip_prefix('v')
+        .or_else(|| trimmed.strip_prefix('V'))
+        .unwrap_or(trimmed);
+    let (core, suffix) = match stripped.find(['-', '+']) {
+        Some(idx) => (&stripped[..idx], &stripped[idx..]),
+        None => (stripped, ""),
+    };
     let mut parts = core.split('.');
-    let (Some(major), Some(minor), Some(patch)) = (
-        parts.next().and_then(|s| s.parse::<u64>().ok()),
+    let (Some(major), Some(minor)) = (
         parts.next().and_then(|s| s.parse::<u64>().ok()),
         parts.next().and_then(|s| s.parse::<u64>().ok()),
     ) else {
         return true;
     };
+    let patch = match parts.next() {
+        Some(s) => match s.parse::<u64>() {
+            Ok(v) => v,
+            Err(_) => return true,
+        },
+        None => 0,
+    };
     if parts.next().is_some() {
         return true;
     }
-    (major, minor, patch) > (0, 14, 1)
+    if (major, minor, patch) > (0, 14, 1) {
+        return true;
+    }
+    suffix
+        .strip_prefix('-')
+        .is_some_and(is_git_describe_past_tag)
 }
 
 fn reject_unsupported_wasm_fields(
@@ -1425,13 +1453,36 @@ mod tests {
 
     #[test]
     fn v0141_wasm_module_refuses_lint_and_execution_options_while_newer_allows_them() {
-        for old in ["v0.14.1", "0.14.1", "v0.14.0", "v0.13.9", "v0.14.1-rc1"] {
+        for old in [
+            "v0.14.1",
+            "0.14.1",
+            "V0.14.1",
+            "v0.14.1+build",
+            "v0.14.1-rc1",
+            "v0.14.0",
+            "v0.14.0-0-g1a2b3c4",
+            "v0.14",
+            "v0.9",
+            "v0.13.9",
+        ] {
             assert!(
                 !version_supports_extended_wasm_options(old),
                 "{old} must not advertise extended wasm options"
             );
         }
-        for newer in ["", "dev", "v0.14.2", "0.14.2", "v0.15.0", "v1.0.0"] {
+        for newer in [
+            "",
+            "dev",
+            "v0.14.0-501-g1a2b3c4",
+            "v0.14.0-501-g1a2b3c4-dirty",
+            "v0.14.1-1-gabcdef0",
+            "v0.14.2",
+            "0.14.2",
+            "v0.14.2-rc1",
+            "v0.15",
+            "v0.15.0",
+            "v1.0.0",
+        ] {
             assert!(
                 version_supports_extended_wasm_options(newer),
                 "{newer:?} must allow extended wasm options"
