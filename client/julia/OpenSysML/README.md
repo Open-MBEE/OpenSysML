@@ -84,6 +84,13 @@ or an interrupt while waiting for a reply closes the connection. Each open
 engine uses one libuv worker, so Julia can host up to three concurrently
 with the default `UV_THREADPOOL_SIZE=4`.
 
+When Julia is configured to throw on Ctrl+C (as in the REPL), a single
+interrupt during `connect_wasm` raises `InterruptException`. If the module is
+compiling, it can take a few seconds: startup waits for compilation to finish
+before releasing its resources. Interrupts during a call or while the engine
+is idle are delivered promptly. Rapidly repeating Ctrl+C during startup can
+make Julia force an interrupt inside its runtime and crash the process.
+
 The engine advertises only its supported capabilities: text parsing, model
 diagnostics and symbol lookup, evaluation, instantiation, action and state
 execution, and view/document rendering. Service-only operations such as

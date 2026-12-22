@@ -1,1 +1,2 @@
 - **Julia can run the OpenSysML engine in process.** Load the optional Wasmtime runtime and use `connect_wasm` with the WASI build of `sysml-wasm` to parse, evaluate, instantiate, execute behavior, and render without starting a service.
+  In the Julia REPL, a single Ctrl+C during startup raises `InterruptException` and may wait a few seconds for compilation and cleanup; interrupts during calls or while idle are prompt. Rapidly repeating Ctrl+C during startup can force an interrupt inside Julia's runtime and crash the process.
