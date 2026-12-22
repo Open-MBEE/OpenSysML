@@ -53,7 +53,7 @@ internal sealed class FakeLauncher
             throw failure;
         }
 
-        var process = new FakeProcess(this);
+        var process = new FakeProcess(this) { Token = identity.UserLibraryPath is null ? null : "fake-token" };
         launch.Process = process;
         return process;
     }
@@ -77,6 +77,8 @@ internal sealed class FakeProcess(FakeLauncher launcher) : IServiceProcess
     private int inputClosed;
 
     public Uri Address { get; } = new("http://127.0.0.1:1/");
+
+    public string? Token { get; init; }
 
     public int ProcessId { get; } = Interlocked.Increment(ref nextProcessId);
 

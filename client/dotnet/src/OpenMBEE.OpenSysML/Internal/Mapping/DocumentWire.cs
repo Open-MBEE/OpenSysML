@@ -38,7 +38,8 @@ internal static class DocumentWire
                 row.Element is { } element
                     ? Value(element, method, $"rows[{i}].element")
                     : throw ValueWire.MalformedAnswer(method, $"rows[{i}]", "it selects no element, which every row stands for"),
-                row.Cells.Select((cell, j) => cell.Values.Select((value, k) => Value(value, method, $"rows[{i}].cells[{j}].values[{k}]"))))));
+                row.Cells.Select((cell, j) => cell.Values.Select((value, k) => Value(value, method, $"rows[{i}].cells[{j}].values[{k}]"))))),
+            response.ResultView);
 
     /// <summary>Writes a document query's bindings, in the order given, each value as it is held.</summary>
     /// <exception cref="ArgumentException">A quantity cannot be sent.</exception>

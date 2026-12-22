@@ -111,6 +111,13 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string ConvertLibraryStubs = "convert_library_stubs";
 
     /// <summary>
+    /// Names ConvertRequest.projection: writing only the api-json declarations and annotations a caller names, by
+    /// qualified name, metaclass or annotation type. A service without it writes the whole model, so a client must
+    /// not send one.
+    /// </summary>
+    public const string ConvertProjection = "convert_projection";
+
+    /// <summary>
     /// Names the capability of carrying a coordinate frame and a coordinate transformation as
     /// Value.coordinate_frame and Value.coordinate_transformation, rather than as unsupported nulls.
     /// </summary>
@@ -175,6 +182,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
 
     /// <summary>Names the capability of evaluating an expression against an instantiated subject.</summary>
     public const string EvaluateSubject = "evaluate_subject";
+
+    /// <summary>
+    /// Names the capability of reporting an instance graph cut short as <c>graph-*</c> warnings among an
+    /// instantiation's diagnostics; without it a graph says nothing of being cut.
+    /// </summary>
+    public const string GraphCutoffWarnings = "graph_cutoff_warnings";
 
     /// <summary>
     /// Names the capability of the ExportGraphs RPC, which exports the lowered graph of an action or state
@@ -248,6 +261,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string ParseGraphFormats = "parse_graph_formats";
 
     /// <summary>
+    /// Names the capability of the GetInstance RPC, which fetches one object the service already holds for a model,
+    /// with the graph below it, by id or by path; nothing is instantiated.
+    /// </summary>
+    public const string InstanceFetch = "instance_fetch";
+
+    /// <summary>
     /// Names the capability of the InstancePaths RPC, which lists every root-relative path to one object the model's
     /// population holds, and of populating Instance.reached_by on every object an instantiation built.
     /// </summary>
@@ -306,6 +325,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     public const string ParseSourcesAffected = "parse_sources_affected";
 
     /// <summary>
+    /// Names ParseSourcesRequest.keep: a parse the service answers without keeping the model, so a transient union
+    /// evicts nothing. A service without it keeps every model, so a client must not send the field.
+    /// </summary>
+    public const string ParseSourcesKeep = "parse_sources_keep";
+
+    /// <summary>
     /// Names the <c>performer_symbol_id</c> field of ExecuteActionRequest and ExecuteStateRequest; a
     /// service without it runs outside any object, so clients must not send it.
     /// </summary>
@@ -322,6 +347,13 @@ public sealed class Capabilities : IEquatable<Capabilities>
     /// it would ignore the field.
     /// </summary>
     public const string QueryOrderBy = "query_order_by";
+
+    /// <summary>
+    /// Names the as_view fields of QueryRequest and RunDocumentQueryRequest, which also write an answer as a
+    /// QVTSView::QueryResult view (a failed query's as a status detail), and RenderView's header and html or
+    /// asciidoc form for such a view.
+    /// </summary>
+    public const string QueryResultView = "query_result_view";
 
     /// <summary>
     /// Names the capability of carrying an exact Rational that is no Integer as Value.rational_value,
@@ -499,6 +531,12 @@ public sealed class Capabilities : IEquatable<Capabilities>
     /// typed code generation requires.
     /// </summary>
     public const string TypeFacts = "type_facts";
+
+    /// <summary>
+    /// Names the user-library diagnostics target of GetDiagnostics: the load diagnostics of the library a service was
+    /// started with (<c>--user-library-path</c>), which <see cref="ServerInfo.UserLibraryConfigured"/> says it has.
+    /// </summary>
+    public const string UserLibrary = "user_library";
 
     /// <summary>
     /// Names the capability of carrying a result the model leaves open as Value.undetermined rather than as

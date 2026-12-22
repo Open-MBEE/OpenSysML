@@ -38,9 +38,8 @@ public sealed partial class Model
         {
             Connection.Capabilities.Require(Capabilities.QueryOrderBy);
         }
-        var request = new Wire.QueryRequest { ModelHash = Hash, Query = QueryWire.ToWire(query) };
-        var response = await Connection.ModelCallAsync<Wire.QueryRequest, Wire.QueryResponse>(QueryMethod, request, cancellationToken).ConfigureAwait(false);
-        return QueryWire.Result(response, QueryMethod);
+
+        return await SendQueryAsync(new Wire.QueryRequest { ModelHash = Hash, Query = QueryWire.ToWire(query) }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -62,7 +61,68 @@ public sealed partial class Model
         Connection.ThrowIfDisposed();
         Connection.Capabilities.Require(Capabilities.Query);
         Connection.Capabilities.Require(Capabilities.OslcQuery);
-        var request = new Wire.QueryRequest { ModelHash = Hash, OslcQuery = oslcQuery };
+        return await SendQueryAsync(new Wire.QueryRequest { ModelHash = Hash, OslcQuery = oslcQuery }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Runs a structured query as <see cref="QueryAsync"/> does, and also has the service write its answer as a
+    /// <c>QVTSView::QueryResult</c> view, in <see cref="QueryResult.ResultView"/>. A query that fails carries its view
+    /// in <see cref="ServiceException.ResultView"/>.
+    /// </summary>
+    /// <param name="query">The query.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The selected elements in the order the service answers them, and the view.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="query"/> is null.</exception>
+    /// <exception cref="CapabilityException">
+    /// The service lacks <see cref="Capabilities.Query"/>, <see cref="Capabilities.QueryOrderBy"/> for an ordering, or
+    /// <see cref="Capabilities.QueryResultView"/>, checked in that order; nothing was sent.
+    /// </exception>
+    /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
+    /// <exception cref="ServiceException">The service refused the query, with its view in <see cref="ServiceException.ResultView"/>.</exception>
+    /// <exception cref="TransportException">The call failed in transport, or the answer was malformed.</exception>
+    public async Task<QueryResult> QueryAsViewAsync(Query query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        Connection.ThrowIfDisposed();
+        Connection.Capabilities.Require(Capabilities.Query);
+        if (query.OrderBy.Count > 0)
+        {
+            Connection.Capabilities.Require(Capabilities.QueryOrderBy);
+        }
+
+        Connection.Capabilities.Require(Capabilities.QueryResultView);
+        return await SendQueryAsync(new Wire.QueryRequest { ModelHash = Hash, Query = QueryWire.ToWire(query), AsView = true }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Runs an OSLC query as <see cref="QueryOslcAsync"/> does, and also has the service write its answer as a
+    /// <c>QVTSView::QueryResult</c> view, in <see cref="QueryResult.ResultView"/>. A query that fails carries its view
+    /// in <see cref="ServiceException.ResultView"/>.
+    /// </summary>
+    /// <param name="oslcQuery">The OSLC query text.</param>
+    /// <param name="cancellationToken">Cancels the call.</param>
+    /// <returns>The selected elements in the order the service answers them, and the view.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="oslcQuery"/> is null.</exception>
+    /// <exception cref="ArgumentException"><paramref name="oslcQuery"/> is empty.</exception>
+    /// <exception cref="CapabilityException">
+    /// The service lacks <see cref="Capabilities.Query"/>, <see cref="Capabilities.OslcQuery"/> or
+    /// <see cref="Capabilities.QueryResultView"/>, checked in that order; nothing was sent.
+    /// </exception>
+    /// <exception cref="ModelNotFoundException">The service no longer holds the model.</exception>
+    /// <exception cref="ServiceException">The service refused the query, with its view in <see cref="ServiceException.ResultView"/>.</exception>
+    /// <exception cref="TransportException">The call failed in transport, or the answer was malformed.</exception>
+    public async Task<QueryResult> QueryOslcAsViewAsync(string oslcQuery, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(oslcQuery);
+        Connection.ThrowIfDisposed();
+        Connection.Capabilities.Require(Capabilities.Query);
+        Connection.Capabilities.Require(Capabilities.OslcQuery);
+        Connection.Capabilities.Require(Capabilities.QueryResultView);
+        return await SendQueryAsync(new Wire.QueryRequest { ModelHash = Hash, OslcQuery = oslcQuery, AsView = true }, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<QueryResult> SendQueryAsync(Wire.QueryRequest request, CancellationToken cancellationToken)
+    {
         var response = await Connection.ModelCallAsync<Wire.QueryRequest, Wire.QueryResponse>(QueryMethod, request, cancellationToken).ConfigureAwait(false);
         return QueryWire.Result(response, QueryMethod);
     }
