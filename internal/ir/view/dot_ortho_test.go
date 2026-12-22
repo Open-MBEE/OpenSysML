@@ -98,6 +98,30 @@ func TestDOTOrthoNestedLeftRightWithInstalledDot(t *testing.T) {
 	}
 }
 
+func TestDOTSidePinLabelAvoidsForegroundPicture(t *testing.T) {
+	pin := pinAround(Point{X: 136, Y: 130})
+	picture := Picture{X: 130, Y: 136, Width: 70, Height: 20}
+	for _, tc := range []struct {
+		name      string
+		above     bool
+		refusal   error
+		wantAbove bool
+	}{
+		{name: "foreground", above: true, wantAbove: true},
+		{name: "background"},
+		{name: "refused", above: true, refusal: ErrRemotePicture},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			picture.Above = tc.above
+			w := &dotWriter{pictures: []Picture{picture}, pictureRefusals: []error{tc.refusal}}
+			at := w.placeSidePinLabel(pin, rightSide, "output")
+			if (at.Y < pin.low.Y) != tc.wantAbove {
+				t.Errorf("label at %v, want above pin: %v", at, tc.wantAbove)
+			}
+		})
+	}
+}
+
 func TestDOTOrthoHorizontalPortLabelsClearNodes(t *testing.T) {
 	dot := installedDot(t)
 	t.Setenv(layout.EnvVar, dot)

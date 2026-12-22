@@ -239,6 +239,11 @@ func (w *dotWriter) placeSidePinLabel(pin nodeBox, side boundarySide, text strin
 	for _, box := range w.noteBoxes {
 		add(box)
 	}
+	for i, picture := range w.pictures {
+		if picture.Above && w.pictureRefusals[i] == nil {
+			add(pictureBox(picture))
+		}
+	}
 	for _, box := range w.pinLabelBoxes {
 		add(box)
 	}
