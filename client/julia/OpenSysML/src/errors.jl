@@ -5,13 +5,18 @@ struct Diagnostic
     line::Int
     col::Int
     code::String
+    order_dependent::Vector{String}
+    independent::Bool
 end
+Diagnostic(severity, message, file, line, col, code) =
+    Diagnostic(severity, message, file, line, col, code, String[], false)
 
 function Diagnostic(d::AbstractDict)
     span = get(d, "span", Dict{String,Any}())
     Diagnostic(String(get(d, "severity", "")), String(get(d, "message", "")),
                String(get(span, "file", "")), Int(get(span, "startLine", 0)),
-               Int(get(span, "startCol", 0)), String(get(d, "code", "")))
+               Int(get(span, "startCol", 0)), String(get(d, "code", "")),
+               String[get(d, "orderDependent", ())...], get(d, "independent", false))
 end
 
 Base.show(io::IO, d::Diagnostic) =
@@ -21,7 +26,16 @@ abstract type OpenSysMLError <: Exception end
 abstract type ConnectError <: OpenSysMLError end
 const ServiceError = ConnectError
 
+struct ServiceDetail
+    type::String
+    value::String
+    debug::Union{Nothing,Dict{String,Any}}
+end
+ServiceDetail(raw::AbstractDict) = ServiceDetail(get(raw, "type", ""), get(raw, "value", ""),
+    get(raw, "debug", nothing))
+
 for name in (:ServiceCallError, :ModelNotFoundError, :ModelFileNotFoundError,
+             :ObjectNotFoundError,
              :InvalidRequestError, :AuthenticationError, :ServiceTimeoutError,
              :UnsupportedOperationError, :ServiceUnavailableError)
     @eval begin
@@ -29,7 +43,9 @@ for name in (:ServiceCallError, :ModelNotFoundError, :ModelFileNotFoundError,
             code::String
             message::String
             http_status::Int
+            details::Vector{ServiceDetail}
         end
+        $name(code, message, http_status) = $name(code, message, http_status, ServiceDetail[])
     end
 end
 
@@ -41,7 +57,7 @@ function _not_found_type(message, default)
 end
 
 function ConnectError(code::AbstractString, message::AbstractString, http_status::Integer;
-                      not_found=ModelNotFoundError)
+                      not_found=ModelNotFoundError, details=ServiceDetail[])
     c = lowercase(String(code))
     m = String(message)
     cls = c == "not_found" ? _not_found_type(m, not_found) :
@@ -50,7 +66,16 @@ function ConnectError(code::AbstractString, message::AbstractString, http_status
           c == "unimplemented" ? UnsupportedOperationError :
           c == "unauthenticated" ? AuthenticationError :
           c == "unavailable" ? ServiceUnavailableError : ServiceCallError
-    cls(String(code), m, Int(http_status))
+    cls(String(code), m, Int(http_status), details)
+end
+
+"""Return the SysML result view attached to a query refusal, or an empty string."""
+function query_result_view(error::ConnectError)
+    for detail in error.details
+        last(split(detail.type, '/')) == "sysml.QueryResultView" || continue
+        detail.debug === nothing || return String(get(detail.debug, "text", ""))
+    end
+    ""
 end
 
 function Base.showerror(io::IO, e::ConnectError)

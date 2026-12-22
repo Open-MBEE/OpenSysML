@@ -76,14 +76,27 @@ end
 
 """Start and connect to a private sysml-grpc service process."""
 function private(; binary::Union{AbstractString,Nothing}=nothing, timeout::Real=30,
-                 version=nothing, require_capabilities=())
+                 version=nothing, require_capabilities=(), user_library_path=nothing,
+                 serve_external_engines=())
     bin = binary === nothing ? resolve_binary(; version=version) : String(binary)
     _is_executable_file(bin) || throw(TransportError("sysml-grpc binary is not an executable file: $(bin)"))
     # The child serves loopback for this process alone: the token meant for a
     # remote service must not become one the child demands (Windows names it in any case).
     istoken(name) = Sys.iswindows() ? uppercase(name) == TOKEN_ENV : name == TOKEN_ENV
     env = [name * "=" * value for (name, value) in ENV if !istoken(name)]
-    cmd = setenv(`$bin -port 0 -health-port 0 -report-address -exit-with-parent`, env)
+    args = String[]
+    capabilities = String[String(c) for c in require_capabilities]
+    if user_library_path !== nothing
+        append!(args, ["-user-library-path", String(user_library_path)])
+        push!(capabilities, CAPABILITY_USER_LIBRARY)
+    end
+    engines = serve_external_engines isa AbstractString ? String(serve_external_engines) :
+              join(serve_external_engines, ",")
+    if !isempty(engines)
+        append!(args, ["-serve-external-engines", engines])
+        push!(capabilities, CAPABILITY_ENGINES_EXTERNAL)
+    end
+    cmd = setenv(`$bin -port 0 -health-port 0 -report-address -exit-with-parent $args`, env)
     proc = try
         open(cmd, "r+")
     catch e
@@ -110,7 +123,7 @@ function private(; binary::Union{AbstractString,Nothing}=nothing, timeout::Real=
     expected = _version_request(version)
     conn = Connection(_base_url(address), true, proc, proc.in, Float64(timeout);
                       origin="binary $(bin)", version=expected,
-                      require_capabilities=require_capabilities)
+                      require_capabilities=capabilities)
     try
         _validate_connection(conn)
     catch
@@ -139,12 +152,17 @@ function _abort_child(proc)
 end
 
 """Connect to the configured service or start a private service."""
-function connect(; timeout::Real=30, version=nothing, require_capabilities=(), token=nothing)
+function connect(; timeout::Real=30, version=nothing, require_capabilities=(), token=nothing,
+                 user_library_path=nothing, serve_external_engines=())
     if haskey(ENV, "OPENSYSML_SERVICE") && !isempty(ENV["OPENSYSML_SERVICE"])
+        user_library_path === nothing ||
+            throw(ArgumentError("user_library_path configures only a private service"))
+        isempty(serve_external_engines) ||
+            throw(ArgumentError("serve_external_engines configures only a private service"))
         return external(ENV["OPENSYSML_SERVICE"]; timeout=timeout, version=version,
                         require_capabilities=require_capabilities, token=token)
     end
-    return private(; timeout=timeout, version=version, require_capabilities=require_capabilities)
+    return private(; timeout, version, require_capabilities, user_library_path, serve_external_engines)
 end
 
 """Run `f` with a connection that is closed when `f` returns."""
@@ -205,7 +223,9 @@ function call(conn::Connection, method::AbstractString, request)
     if response.status != 200
         if is_json
             out = _parse_json(String(response.body), method, response.status)
-            throw(ConnectError(get(out, "code", "unknown"), get(out, "message", ""), response.status))
+            details = ServiceDetail[ServiceDetail(d) for d in get(out, "details", ()) if d isa AbstractDict]
+            throw(ConnectError(get(out, "code", "unknown"), get(out, "message", ""), response.status;
+                               details))
         end
         throw(TransportError("$(method) answered HTTP $(response.status) with a non-JSON body"))
     end
@@ -252,7 +272,8 @@ function server_info(conn::Connection)
     if conn.info === nothing
         try
             out = call(conn, "GetServerInfo", Dict{String,Any}())
-            conn.info = ServerInfo(get(out, "version", ""), get(out, "capabilities", Any[]), true, conn.origin)
+            conn.info = ServerInfo(get(out, "version", ""), get(out, "capabilities", Any[]), true,
+                                   conn.origin, get(out, "userLibraryConfigured", false))
         catch e
             if e isa UnsupportedOperationError
                 conn.info = ServerInfo("", Set{String}(), false, conn.origin)
@@ -316,7 +337,7 @@ function _translate(f::Function; not_found=ModelNotFoundError, capabilities=(), 
             end
             not_found isa Function && applicable(not_found, e.message, e.code) &&
                 throw(not_found(e.message, e.code))
-            throw(ConnectError(e.code, e.message, e.http_status; not_found=not_found))
+            throw(ConnectError(e.code, e.message, e.http_status; not_found=not_found, details=e.details))
         end
         rethrow()
     end
