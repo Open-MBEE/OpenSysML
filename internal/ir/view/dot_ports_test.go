@@ -17,26 +17,36 @@ func TestDOTSidePairProperties(t *testing.T) {
 		height, width, tall float64
 		wired, free, placed int
 		vertical            bool
+		ownerGap            float64
 	}{
-		{"short to tall", 24, 100, 60, 3, 0, 0, false},
-		{"crowded fallback", 36, 48, 36, 1, 5, 0, false},
-		{"wide labels", 36, 100, 36, 1, 2, 2, false},
-		{"room for inferred", 48, 100, 60, 1, 3, 0, false},
-		{"vertical pair", 60, 80, 60, 2, 0, 0, true},
+		{"short to tall", 24, 100, 60, 3, 0, 0, false, 200},
+		{"crowded fallback", 36, 48, 36, 1, 5, 0, false, 200},
+		{"wide labels", 36, 100, 36, 1, 2, 2, false, 200},
+		{"room for inferred", 48, 100, 60, 1, 3, 0, false, 200},
+		{"vertical pair", 60, 80, 60, 2, 0, 0, true, 200},
+		{"touching owners", 60, 100, 60, 1, 0, 0, false, 0},
+		{"one-pin owner gap", 60, 100, 60, 1, 0, 0, false, dotPinSize},
+		{"TouchingPins2Repro", 60, 100, 60, 2, 0, 0, false, 2 * dotPinSize},
+		{"half-pixel pin clearance", 60, 100, 60, 2, 0, 0, false, 2*dotPinSize + 0.5},
+		{"one-pin clearance", 60, 100, 60, 2, 0, 0, false, 3 * dotPinSize},
+		{"two-pin vertical clearance", 60, 100, 60, 2, 0, 0, true, 4 * dotPinSize},
 	} {
 		for _, direction := range []Direction{DirectionLeftRight, DirectionRightLeft, DirectionTopBottom, DirectionBottomTop} {
 			t.Run(tc.name+"/"+string(direction), func(t *testing.T) {
 				reverse := direction == DirectionRightLeft || direction == DirectionBottomTop
+				start, end, centre := 160.0, 160.0+tc.ownerGap, 140.0
+				if tc.ownerGap <= 4*dotPinSize {
+					centre = 150
+				}
 				place := func(x, height, width float64) *Geometry {
-					y := 140 - height/2
+					y := centre - height/2
 					if tc.vertical {
 						x, y, width, height = y, x, height, width
 					}
 					return &Geometry{X: x, Y: y, Width: width, Height: height, HasSize: true}
 				}
-				start, end := 160.0, 360.0
 				a := &Node{ID: "n1", Name: "a", Geometry: place(60, tc.height, 100)}
-				b := &Node{ID: "n2", Name: "b", Geometry: place(360, tc.tall, tc.width)}
+				b := &Node{ID: "n2", Name: "b", Geometry: place(end, tc.tall, tc.width)}
 				if reverse {
 					a, b = b, a
 					start, end = end, start
@@ -45,9 +55,15 @@ func TestDOTSidePairProperties(t *testing.T) {
 					Roots: []*Node{{ID: "sys", Name: "System", Children: []*Node{a, b}}}}
 				for i := range tc.wired {
 					out, in := fmt.Sprintf("%s.%d", a.ID, i), fmt.Sprintf("%s.%d", b.ID, i)
-					a.Ports = append(a.Ports, Port{ID: out, Name: fmt.Sprintf("out%d", i), Direction: PortOut})
-					b.Ports = append(b.Ports, Port{ID: in, Name: fmt.Sprintf("in%d", i), Direction: PortIn})
-					p, q := Point{X: start, Y: 140}, Point{X: end, Y: 140}
+					outPort := Port{ID: out, Name: fmt.Sprintf("out%d", i), Direction: PortOut}
+					inPort := Port{ID: in, Name: fmt.Sprintf("in%d", i), Direction: PortIn}
+					p, q := Point{X: start, Y: centre}, Point{X: end, Y: centre}
+					if tc.ownerGap < 2*dotPinSize {
+						outPort.Geometry = &Geometry{X: start, Y: centre - 9}
+						inPort.Geometry = &Geometry{X: end, Y: centre + 9}
+					}
+					a.Ports = append(a.Ports, outPort)
+					b.Ports = append(b.Ports, inPort)
 					if tc.vertical {
 						p, q = Point{X: p.Y, Y: p.X}, Point{X: q.Y, Y: q.X}
 					}
@@ -101,32 +117,37 @@ func TestDOTSidePairProperties(t *testing.T) {
 				if tc.vertical {
 					axis, sign = topSide, 1
 				}
-				span := func(pos string) (float64, float64) {
+				span := func(pos string) (low, high, length float64) {
 					points, start, end := dotPosPoints(t, pos)
-					low, high := axis.along(start), axis.along(start)
+					low, high = axis.along(start), axis.along(start)
 					for _, point := range append(points, end) {
 						at := axis.along(point)
 						low, high = min(low, at), max(high, at)
 					}
-					return low, high
+					return low, high, math.Hypot(end.X-start.X, end.Y-start.Y)
 				}
-				develop := map[[2]string]float64{}
+				develop := map[[2]string]string{}
 				for _, route := range dotRoutedEdge.FindAllStringSubmatch(baseline, -1) {
-					low, high := span(route[3])
-					develop[[2]string{route[1], route[2]}] = high - low
+					develop[[2]string{route[1], route[2]}] = route[3]
 				}
 				rows := map[float64]bool{}
 				for _, route := range routes {
 					from, to := boxes[route[1]], boxes[route[2]]
 					shared := max(axis.along(from.low), axis.along(to.low)) <= min(axis.along(from.high), axis.along(to.high))
-					allowed, ok := develop[[2]string{route[1], route[2]}]
+					legacy, ok := develop[[2]string{route[1], route[2]}]
 					if !ok {
 						t.Fatalf("route %s to %s is missing from develop", route[1], route[2])
 					}
-					if shared {
+					oldLow, oldHigh, oldLength := span(legacy)
+					allowed := oldHigh - oldLow
+					gap := max(axis.through(from.low), axis.through(to.low)) - min(axis.through(from.high), axis.through(to.high))
+					if shared && !(gap < oldLength && route[3] == legacy) {
 						allowed = 0
 					}
-					low, high := span(route[3])
+					low, high, length := span(route[3])
+					if length < oldLength || length == 0 && oldLength > 0 {
+						t.Errorf("route %s to %s has length %g, develop has %g: %s", route[1], route[2], length, oldLength, route[3])
+					}
 					if high-low > allowed {
 						t.Errorf("route %s to %s deviates by %g, want at most %g: %s", route[1], route[2], high-low, allowed, route[3])
 					}

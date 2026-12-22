@@ -55,18 +55,20 @@ func (w *dotWriter) pinnedRoute(edge Edge) []Point {
 	route := edge.Route
 	from, hasFrom := w.pins[edge.FromPort]
 	to, hasTo := w.pins[edge.ToPort]
-	if len(route) == 2 && w.lines == LinesOrtho &&
-		hasFrom && hasTo && straightPinRoute(route) && (!from.holds(route[0]) || !to.holds(route[1])) {
-		if aligned := alignPinRoute(route, from, to); aligned != nil {
-			return aligned
-		}
-	}
 	if hasFrom && edge.FromPort != "" {
 		route = append([]Point{from.faces(route[0], route[1])}, route[1:]...)
 	}
 	if hasTo && edge.ToPort != "" {
 		n := len(route)
 		route = append(slices.Clone(route[:n-1]), to.faces(route[n-1], route[n-2]))
+	}
+	authored := edge.Route
+	if len(authored) == 2 && w.lines == LinesOrtho && hasFrom && hasTo &&
+		authored[0] != authored[1] && straightPinRoute(authored) && (!from.holds(authored[0]) || !to.holds(authored[1])) {
+		minLength := math.Hypot(route[1].X-route[0].X, route[1].Y-route[0].Y)
+		if aligned := alignPinRoute(authored, from, to, minLength); aligned != nil {
+			return aligned
+		}
 	}
 	return route
 }
@@ -82,7 +84,7 @@ func straightPinRoute(route []Point) bool {
 
 // alignPinRoute selects a common lane through both pin boxes, without moving
 // either box or changing a waypoint already on that lane.
-func alignPinRoute(route []Point, from, to nodeBox) []Point {
+func alignPinRoute(route []Point, from, to nodeBox, minLength float64) []Point {
 	side := leftSide
 	if route[0].X == route[1].X {
 		side = topSide
@@ -106,7 +108,37 @@ func alignPinRoute(route []Point, from, to nodeBox) []Point {
 		}
 		return Point{X: x, Y: at}
 	}
-	return []Point{end(from, route[0], route[1]), end(to, route[1], route[0])}
+	first, last := end(from, route[0], route[1]), end(to, route[1], route[0])
+	delta := side.through(last) - side.through(first)
+	if delta == 0 {
+		return nil
+	}
+	if length := math.Abs(delta); length < minLength {
+		direction := math.Copysign(1, delta)
+		extra := math.Ceil((minLength-length)*2) / 2
+		firstExtra := 0.0
+		if first != route[0] {
+			outer := side.through(from.low)
+			if delta < 0 {
+				outer = side.through(from.high)
+			}
+			firstExtra = min(extra, math.Abs(side.through(first)-outer))
+		}
+		extend := func(p Point, offset float64) Point {
+			if side.across() {
+				p.Y += offset
+			} else {
+				p.X += offset
+			}
+			return p
+		}
+		extended := extend(last, direction*(extra-firstExtra))
+		if !to.holds(extended) || last == route[1] && extended != last {
+			return nil
+		}
+		first, last = extend(first, -direction*firstExtra), extended
+	}
+	return []Point{first, last}
 }
 
 // faces is end when the box holds it, else the point of the box's border on
