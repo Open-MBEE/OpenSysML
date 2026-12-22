@@ -456,7 +456,7 @@ func (ctx *Context) viaTargetsUnder(owner *Instance, sym *symbols.Symbol) ([]*In
 			if fv == nil {
 				continue
 			}
-			matched := fv.Feature != nil && fv.Feature.Symbol == sym
+			matched := fv.Feature != nil && ctx.featureMatchesPlace(fv.Feature, lower.Place{Sym: sym, Name: sym.Name})
 			if matched {
 				found = true
 			}

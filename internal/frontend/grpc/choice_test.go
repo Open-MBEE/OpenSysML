@@ -1121,6 +1121,8 @@ package Test {
     attribute doubled : Integer = Double(x);
     attribute derived : Integer = x + 10;
     attribute fixed : Integer = Double(5);
+    attribute sumFixed : Integer = Double(5) + Double(6);
+    attribute nestedFixed : Integer = Double(Double(5));
     exhibit state machine {
       entry; then idle;
       state idle;
@@ -1179,6 +1181,12 @@ package Test {
 	}
 	if got := g1.Root.FeatureValues["fixed"].GetOrderDependent(); got != 0 {
 		t.Errorf("host1.fixed order_dependent = %d, want 0", got)
+	}
+	if got := g1.Root.FeatureValues["sumFixed"].GetOrderDependent(); got != 0 {
+		t.Errorf("host1.sumFixed order_dependent = %d, want 0", got)
+	}
+	if got := g1.Root.FeatureValues["nestedFixed"].GetOrderDependent(); got != 0 {
+		t.Errorf("host1.nestedFixed order_dependent = %d, want 0", got)
 	}
 	g2 := srv.instanceGraphToProto(ss.rt, inst2, ss.cached)
 	if got := g2.Root.FeatureValues["x"].GetOrderDependent(); got != 0 {

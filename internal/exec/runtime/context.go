@@ -213,8 +213,9 @@ type Context struct {
 	controls []int64
 	// controlSet is controls sorted, nil until controlling computes it, and
 	// controlHeld the same by serial, which keeps each once.
-	controlSet  []int64
-	controlHeld map[int64]struct{}
+	controlSet              []int64
+	controlHeld             map[int64]struct{}
+	activeTransitionChoices []int64
 	// performing is the node whose performance the executor running is, nil for a
 	// run of its own: a body's own place is stamped as that performance's.
 	performing ast.Node

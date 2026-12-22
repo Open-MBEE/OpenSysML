@@ -1066,7 +1066,7 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.Qu
 		return false
 	}
 	d, ok := decl.(*ast.Definition)
-	if !ok || d.Kind != ast.DefCalc || defScope == nil {
+	if !ok || d.Kind != ast.DefCalc || defScope == nil || len(d.Relationships) > 0 {
 		return false
 	}
 	if b.visitedCalcs[d] {
@@ -1077,10 +1077,15 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.Qu
 		b.visitedCalcs = make(map[*ast.Definition]bool)
 	}
 	b.visitedCalcs[d] = true
+	defer delete(b.visitedCalcs, d)
 	owned := make(map[ast.Node]bool)
 	for _, m := range d.Members {
 		if inner, ok := unwrapMembership(m).(*ast.Usage); ok {
-			if inner.Kind.IsAction() || inner.Kind == ast.UsageState {
+			if inner.Kind.IsAction() || inner.Kind == ast.UsageState ||
+				inner.Kind == ast.UsagePart || inner.Kind == ast.UsageItem ||
+				inner.Kind == ast.UsageOccurrence || inner.Kind == ast.UsageConnection ||
+				inner.Kind == ast.UsageAllocation || inner.Kind == ast.UsagePort ||
+				inner.Kind == ast.UsageInterface || inner.Kind == ast.UsageFlow {
 				b.footprint.Dynamic = true
 				return true
 			}
@@ -1102,6 +1107,12 @@ func (b *footprintBuilder) invokedCalcFootprint(scope *symbols.Scope, qn *ast.Qu
 		default:
 			sub.reads(defScope, inner)
 		}
+	}
+	if sub.footprint.Creates {
+		b.footprint.Creates = true
+	}
+	if sub.footprint.Routes {
+		b.footprint.Routes = true
 	}
 	if sub.footprint.Dynamic {
 		b.footprint.Dynamic = true

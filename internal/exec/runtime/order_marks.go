@@ -213,6 +213,10 @@ func (m *orderMarks) all() []int64 {
 // ordered after. Only the place itself is rewritten: a same-named place of
 // another declaration may hold a different value, which the write leaves as it was.
 func (m *orderMarks) rewrite(p lower.Place, by []int64, now float64, alike func(p, q lower.Place) bool) []int64 {
+	return m.rewriteWithActive(p, by, now, nil, alike)
+}
+
+func (m *orderMarks) rewriteWithActive(p lower.Place, by []int64, now float64, active []int64, alike func(p, q lower.Place) bool) []int64 {
 	kept := by
 	entries := m.entries[:0]
 	for _, e := range m.entries {
@@ -222,7 +226,8 @@ func (m *orderMarks) rewrite(p lower.Place, by []int64, now float64, alike func(
 		}
 		var left []int64
 		for _, s := range e.by {
-			if seed, ok := m.seeds[s]; ok && seed.clocked && seed.at == now && touchesPlace(seed.touched, p) {
+			if seed, ok := m.seeds[s]; ok && touchesPlace(seed.touched, p) &&
+				((seed.clocked && seed.at == now) || slices.Contains(active, s)) {
 				left = append(left, s)
 			}
 		}
@@ -423,6 +428,18 @@ func (ctx *Context) releaseControl(n int) {
 	ctx.controlSet = nil
 }
 
+func (ctx *Context) withTransitionChoices(serials []int64) int {
+	n := len(ctx.activeTransitionChoices)
+	ctx.activeTransitionChoices = append(ctx.activeTransitionChoices, serials...)
+	return n
+}
+
+func (ctx *Context) releaseTransitionChoices(n int) {
+	if n < len(ctx.activeTransitionChoices) {
+		ctx.activeTransitionChoices = ctx.activeTransitionChoices[:n]
+	}
+}
+
 // controlling is the set of choice points the move under way stands on by
 // control, kept until the controls change.
 func (ctx *Context) controlling() []int64 {
@@ -438,6 +455,10 @@ func (ctx *Context) controlling() []int64 {
 // declarations do not decide the places and dynamicAll holds.
 func (ctx *Context) standingOf(fp lower.Footprint, dynamicAll bool) []int64 {
 	return ctx.readStanding(ctx.controlling(), fp, dynamicAll, nil)
+}
+
+func (ctx *Context) standingOfFor(self *Instance, fp lower.Footprint, dynamicAll bool) []int64 {
+	return ctx.readStandingFor(self, ctx.controlling(), fp, dynamicAll, nil)
 }
 
 func (ctx *Context) readPlace(r lower.Place, via *symbols.Symbol) lower.Place {
@@ -507,7 +528,7 @@ func (ctx *Context) readStandingFor(inst *Instance, deps []int64, fp lower.Footp
 				matchedObj = true
 				continue
 			}
-			if key.inst == inst || ctx.reachableFrom(key.inst, inst) {
+			if key.inst == inst || ctx.reachableFrom(key.inst, inst) || (p.Sym != nil && ctx.reachableFrom(inst, key.inst)) {
 				deps = unionSerials(deps, by)
 				matchedObj = true
 			}
@@ -579,13 +600,13 @@ func (ctx *Context) performingNode(node ast.Node, params map[*symbols.Symbol]boo
 
 // propagateMarks records a move with the footprint made: what it wrote stands on
 // what it read. A probe's preview is not a run.
-func (ctx *Context) propagateMarks(fp lower.Footprint, dynamicAll bool, written []featureMarkKey) {
+func (ctx *Context) propagateMarks(self *Instance, fp lower.Footprint, dynamicAll bool, written []featureMarkKey) {
 	if ctx.probes > 0 {
 		return
 	}
 	if len(fp.Writes) == 0 {
 		if fp.Dynamic && len(written) > 0 {
-			by := ctx.standingOf(fp, dynamicAll)
+			by := ctx.standingOfFor(self, fp, dynamicAll)
 			for _, key := range written {
 				if key.fv != nil && key.fv.Feature != nil {
 					ctx.run.marks.setObject(key, by)
@@ -594,7 +615,7 @@ func (ctx *Context) propagateMarks(fp lower.Footprint, dynamicAll bool, written 
 		}
 		return
 	}
-	ctx.writeMarksFor(fp.Writes, ctx.standingOf(fp, dynamicAll), written)
+	ctx.writeMarksFor(fp.Writes, ctx.standingOfFor(self, fp, dynamicAll), written)
 }
 
 // writeMarks records writes of the places standing on the serials.
@@ -608,7 +629,7 @@ func (ctx *Context) writeMarksFor(places []lower.Place, by []int64, written []fe
 	}
 	for _, w := range places {
 		p := ctx.placeOf(w)
-		kept := ctx.run.marks.rewrite(p, by, ctx.clock.now, ctx.rewriteAlike)
+		kept := ctx.run.marks.rewriteWithActive(p, by, ctx.clock.now, ctx.activeTransitionChoices, ctx.rewriteAlike)
 		for _, key := range written {
 			if key.fv != nil && key.fv.Feature != nil && ctx.featureMatchesPlace(key.fv.Feature, p) {
 				ctx.run.marks.setObject(key, kept)
@@ -670,8 +691,11 @@ func commonReach(graph *lower.ActionGraph, successors []lower.ActionEdge) map[No
 }
 
 func (ctx *Context) rewriteAlike(p, q lower.Place) bool {
-	if p.Via == nil || q.Via == nil || p.Via == q.Via {
+	if p.Via == q.Via {
 		return true
+	}
+	if p.Via == nil || q.Via == nil {
+		return false
 	}
 	return ctx.partsKnownToShareObject(p.Via, q.Via)
 }

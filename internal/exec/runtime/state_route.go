@@ -333,13 +333,13 @@ func (e *StateExecutor) resolveChoice(r route) (route, error) {
 	if err != nil {
 		return route{}, err
 	}
-	e.ctx.underControl(choiceSerialsOf(notes))
+	e.ctx.withTransitionChoices(choiceSerialsOf(notes))
 	e.noteAll(notes)
 	if len(enabled) == 0 {
 		return route{}, fmt.Errorf("%w: choice %s: no guard evaluated to true", errChoiceWithoutBranch, e.pseudoName(choice))
 	}
 	pick, err := e.pickBranch(choice, outgoing, enabled, r.origin, func(n RunNote) {
-		e.ctx.underControl(choiceSerialsOf([]RunNote{n}))
+		e.ctx.withTransitionChoices(choiceSerialsOf([]RunNote{n}))
 		e.ctx.note(n)
 	})
 	if err != nil {
@@ -357,7 +357,7 @@ func (e *StateExecutor) resolveChoice(r route) (route, error) {
 	if err == nil {
 		r, err = e.settleDraws(r)
 	}
-	e.ctx.underControl(choiceSerialsOf(r.notes))
+	e.ctx.withTransitionChoices(choiceSerialsOf(r.notes))
 	e.noteAll(r.notes)
 	r.notes = nil
 	return r, err
@@ -856,7 +856,7 @@ func (e *StateExecutor) travelResolving(trans *lower.Transition, from program.St
 	if r.draw != nil {
 		var err error
 		r, err = e.settleDraws(r)
-		e.ctx.underControl(choiceSerialsOf(r.notes))
+		e.ctx.withTransitionChoices(choiceSerialsOf(r.notes))
 		e.noteAll(r.notes)
 		r.notes = nil
 		if err != nil {

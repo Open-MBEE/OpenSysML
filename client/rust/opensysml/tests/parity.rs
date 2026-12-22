@@ -460,3 +460,142 @@ fn openssl_available() -> bool {
         .status()
         .is_ok_and(|s| s.success())
 }
+
+#[derive(serde::Deserialize)]
+struct OrderMatrixManifest {
+    url: String,
+    cases: Vec<OrderMatrixTarget>,
+}
+
+#[derive(serde::Deserialize)]
+struct OrderMatrixTarget {
+    name: String,
+    model_hash: String,
+    root_ids: Vec<i64>,
+    checks: Vec<OrderMatrixCheck>,
+}
+
+#[derive(serde::Deserialize)]
+struct OrderMatrixCheck {
+    root: usize,
+    path: String,
+    want_count: i32,
+}
+
+fn resolve_matrix_order_dependent(inst: &opensysml::Instantiation, path: &str) -> i32 {
+    if let Some(feat) = path.strip_prefix("@nonroot.") {
+        for cand in inst.instances() {
+            if cand.id() == inst.instance.id() {
+                continue;
+            }
+            if let Some(fv) = cand.feature(feat) {
+                return fv.order_dependent();
+            }
+        }
+        panic!("path {path:?}: no non-root instance with feature {feat:?}");
+    }
+    let mut cur = &inst.instance;
+    let parts: Vec<&str> = path.split('.').collect();
+    for (i, part) in parts.iter().enumerate() {
+        let (name, idx) = if let Some(open) = part.find('[') {
+            assert!(part.ends_with(']'), "invalid index segment {part:?}");
+            let idx: usize = part[open + 1..part.len() - 1].parse().expect("parse index");
+            (&part[..open], Some(idx))
+        } else {
+            (*part, None)
+        };
+        let fv = cur.feature(name).unwrap_or_else(|| {
+            panic!(
+                "path {path:?}: feature {name:?} not found on instance {}",
+                cur.id()
+            )
+        });
+        if i == parts.len() - 1 {
+            return fv.order_dependent();
+        }
+        let next_id = match idx {
+            Some(j) => match fv.values().get(j) {
+                Some(Value::InstanceRef(id)) => *id,
+                other => panic!("path {path:?}: expected InstanceRef at {part:?}, got {other:?}"),
+            },
+            None => match fv.value() {
+                Some(Value::InstanceRef(id)) => *id,
+                other => panic!("path {path:?}: expected InstanceRef at {part:?}, got {other:?}"),
+            },
+        };
+        cur = inst
+            .get(next_id)
+            .unwrap_or_else(|| panic!("path {path:?}: target instance {next_id} not in graph"));
+    }
+    panic!("empty path");
+}
+
+#[test]
+fn order_dependence_matrix() {
+    if let Ok(manifest_path) = env::var("OPENSYSML_ORDER_MATRIX_MANIFEST") {
+        let raw = fs::read_to_string(&manifest_path).expect("read order matrix manifest");
+        let manifest: OrderMatrixManifest =
+            serde_json::from_str(&raw).expect("parse order matrix manifest");
+        let conn = Connection::external_url(&manifest.url).expect("connect to test server");
+        assert!(
+            !manifest.cases.is_empty(),
+            "order matrix manifest must have cases"
+        );
+        for case in &manifest.cases {
+            let mut fetched = Vec::with_capacity(case.root_ids.len());
+            for &id in &case.root_ids {
+                let graph = conn
+                    .get_instance(&case.model_hash, &ObjectRef::by_id(id))
+                    .unwrap_or_else(|e| {
+                        panic!("Rust GetInstance failed for {} (id={}): {e}", case.name, id)
+                    });
+                fetched.push(graph);
+            }
+            for chk in &case.checks {
+                let got = resolve_matrix_order_dependent(&fetched[chk.root], &chk.path);
+                assert_eq!(
+                    got, chk.want_count,
+                    "Rust case {} root[{}].{} order_dependent = {}, want {}",
+                    case.name, chk.root, chk.path, got, chk.want_count
+                );
+            }
+        }
+        return;
+    }
+
+    // Standalone smoke check when run directly via `cargo test --test parity`:
+    // initial-state entry choice marks `y` (1) while a pure constant calc stays 0.
+    let conn = Connection::private().expect("private connection");
+    let source = r#"
+package Test {
+  private import ScalarValues::*;
+  calc def Double {
+    in v : Integer;
+    return : Integer = v * 2;
+  }
+  part def Host {
+    attribute y : Integer = 0;
+    attribute fixed : Integer = Double(5) + Double(6);
+    attribute nestedFixed : Integer = Double(Double(5));
+    exhibit state machine {
+      entry; then split;
+      junction split;
+      state left { entry assign y := 1; }
+      state right { entry assign y := 2; }
+      transition first split then left;
+      transition first split then right;
+    }
+  }
+}
+"#;
+    let model = conn
+        .parse_content(source, &ParseOptions::default())
+        .expect("parse");
+    let inst = model.instantiate("Test::Host").expect("instantiate");
+    let fetched = model
+        .get_instance(&ObjectRef::by_id(inst.instance.id()))
+        .expect("get_instance");
+    assert_eq!(resolve_matrix_order_dependent(&fetched, "y"), 1);
+    assert_eq!(resolve_matrix_order_dependent(&fetched, "fixed"), 0);
+    assert_eq!(resolve_matrix_order_dependent(&fetched, "nestedFixed"), 0);
+}
