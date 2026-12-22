@@ -401,9 +401,14 @@ def open_channel(address, token=None, tls=False, root_certificates=None):
 
     Returns:
         grpc.Channel: The channel, to be closed by the caller
+
+    Raises:
+        ValueError: If root_certificates is empty
     """
     if tls:
-        credentials = grpc.ssl_channel_credentials(root_certificates=root_certificates)
+        credentials = grpc.ssl_channel_credentials(
+            root_certificates=read_root_certificates(root_certificates)
+        )
         channel = grpc.secure_channel(address, credentials, options=CHANNEL_OPTIONS)
     else:
         channel = grpc.insecure_channel(address, options=CHANNEL_OPTIONS)
@@ -1399,7 +1404,8 @@ class Connection:
             ValueError: If host names a port that is unreadable or disagrees
                 with port, timeout is not a positive number or None, protocol
                 or encoding is unknown, encoding='json' is asked of gRPC, or
-                root_certificates is given for a service that is not ``https``
+                root_certificates is empty or is given for a service that is
+                not ``https``
             ServiceTimeoutError: If the service does not answer the handshake
                 within timeout
             ConnectionError: If a private child cannot be started

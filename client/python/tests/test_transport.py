@@ -10,6 +10,7 @@ import socket
 import subprocess
 import threading
 import time
+import traceback
 import warnings
 from unittest.mock import patch
 
@@ -27,7 +28,7 @@ from opensysml import (
     UnsupportedOperationError,
 )
 from opensysml.capabilities import CAPABILITY_ENGINES_EXTERNAL
-from opensysml.connection import CHANNEL_OPTIONS, Connection, named_service, service_address
+from opensysml.connection import CHANNEL_OPTIONS, Connection, named_service, open_channel, service_address
 from opensysml.errors import result_view_of, translate_rpc_errors
 from opensysml.proto import sysml_pb2
 from opensysml.transport import (
@@ -70,6 +71,23 @@ class TestServiceURL:
             parse_service_url("https://user:hunter2@sysml.example.com")
         assert "hunter2" not in str(caught.value)
         assert "user" not in str(caught.value).replace("user information", "")
+
+    @pytest.mark.parametrize("url", [
+        "https://user:hunter2@sysml.example.com\uff1a443",
+        "https://user:hunter2\uff20sysml.example.com",
+        "https://user:hunter2@[::1",
+        "https://user:pass/hunter2@sysml.example.com",
+        "ftp://user:hunter2@sysml.example.com",
+    ])
+    def test_a_malformed_url_does_not_repeat_its_user_information(self, url):
+        with pytest.raises(ValueError, match="user information") as caught:
+            parse_service_url(url)
+        assert "hunter2" not in "".join(traceback.format_exception(None, caught.value, None))
+
+    @pytest.mark.parametrize("url", ["https://sysml.example.com\uff1a443", "https://[::1"])
+    def test_a_malformed_url_is_refused(self, url):
+        with pytest.raises(ValueError, match="not a URL this client can read"):
+            parse_service_url(url)
 
     def test_a_bare_ipv6_host_is_bracketed(self):
         address = service_address("::1", 9000)
@@ -140,6 +158,21 @@ class TestConnectionOptions:
     def test_root_certificates_must_be_pem_or_a_path(self):
         with pytest.raises(ValueError, match="PEM"):
             self._connect("https://sysml.example.com", root_certificates=42)
+
+    @pytest.mark.parametrize("protocol", ["grpc", "connect"])
+    @pytest.mark.parametrize("pem", [b"", bytearray(), b" \n"])
+    def test_empty_root_certificates_do_not_fall_back_to_the_systems(self, tmp_path, protocol, pem):
+        path = tmp_path / "ca.pem"
+        path.write_bytes(pem)
+        for given in (pem, path):
+            with pytest.raises(ValueError, match="no PEM certificate"):
+                self._connect("https://sysml.example.com", protocol=protocol, root_certificates=given)
+
+    def test_empty_root_certificates_are_refused_below_a_connection_too(self):
+        with pytest.raises(ValueError, match="no PEM certificate"):
+            open_channel("localhost:1", tls=True, root_certificates=b"")
+        with pytest.raises(ValueError, match="no PEM certificate"):
+            ConnectClient(ServiceAddress("https", "localhost", 1), root_certificates=b"")
 
     def test_json_needs_the_connect_protocol(self):
         with pytest.raises(ValueError, match="protocol='connect'"):
@@ -373,6 +406,36 @@ class TestConnectProtocol:
                 client.GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.2)
         assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
 
+    @pytest.mark.parametrize("start,piece", [
+        (b"", b"H"),
+        (b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n", b"X-Pad: a\r\n"),
+        (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n", b"0"),
+        (b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n", b"X-Pad: a\r\n"),
+    ], ids=["status line", "headers", "chunk size", "trailers"])
+    def test_an_answer_arriving_in_pieces_meets_the_deadline(self, start, piece):
+        def drip(listener):
+            peer, _ = listener.accept()
+            with peer:
+                peer.recv(1 << 16)
+                peer.sendall(start)
+                try:
+                    for _ in range(60):
+                        peer.sendall(piece)
+                        time.sleep(0.05)
+                except OSError:
+                    pass  # The client hung up at its deadline.
+
+        with socket.create_server(("127.0.0.1", 0)) as listener:
+            threading.Thread(target=drip, args=(listener,), daemon=True).start()
+            address = ServiceAddress("http", "127.0.0.1", listener.getsockname()[1])
+            with ConnectClient(address) as client:
+                started = time.monotonic()
+                with pytest.raises(ConnectCallError) as caught:
+                    client.GetServerInfo(sysml_pb2.ServerInfoRequest(), timeout=0.3)
+                took = time.monotonic() - started
+        assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+        assert took < 1.5
+
     def test_a_whole_answer_is_not_timed_after_its_last_byte(self, fake, monkeypatch):
         import http.client
         import opensysml.transport as transport
@@ -503,6 +566,9 @@ class TestConnectErrors:
     @pytest.mark.parametrize("body", [
         b'{"code":"no_such_code"}', b'{"code":"not_found","message":3}', b"[]",
         b'{"code":"not_found","details":[{"type":"x","value":"!!"}]}', b"\xff",
+        b'{"code":["not_found"]}', b'{"code":{"not_found":1}}', b'{"code":7}', b"[" * 100_000,
+        b'{"code":"not_found","details":[{"type":"\\ud800","value":""}]}',
+        b'{"code":"not_found","message":"\\ud800","details":[{"type":"x","value":""}]}',
     ])
     def test_a_json_body_that_is_no_connect_error_infers_the_status(self, fake, body):
         fake.answer(status=503, body=body, content_type="application/json")

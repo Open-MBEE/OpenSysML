@@ -14,8 +14,9 @@ its error hierarchy exactly as it does a gRPC failure.
 """
 
 import base64
-import binascii
+import functools
 import http.client
+import io
 import ipaddress
 import json
 import math
@@ -25,6 +26,7 @@ import socket
 import ssl
 import threading
 import time
+import unicodedata
 import zlib
 from typing import NamedTuple, Optional
 from urllib.parse import urlsplit
@@ -149,21 +151,26 @@ def parse_service_url(text, port=None):
         ServiceAddress: The service it names
 
     Raises:
-        ValueError: If the URL has a path, query, fragment or user information,
-            names no host, or names a port that is unreadable or disagrees with
-            port
+        ValueError: If the URL is malformed, has a path, query, fragment or
+            user information, names no host, or names a port that is unreadable
+            or disagrees with port
     """
-    parts = urlsplit(text)
+    # Checked before the URL is split, and never repeated: user information may
+    # be a password, and one in a malformed URL can sit outside its authority.
+    if "@" in unicodedata.normalize("NFKC", text):
+        raise ValueError(
+            "a URL carrying user information names more than a service: give its "
+            "scheme, host and port alone, as https://host:port, and a token as token="
+        )
+    try:
+        parts = urlsplit(text)
+    except ValueError:
+        raise ValueError(
+            f"{text!r} is not a URL this client can read: give it as https://host:port"
+        ) from None
     scheme = parts.scheme.lower()
     if scheme not in ("http", "https"):
         raise ValueError(f"{text!r} is not an http or https URL")
-    if "@" in parts.netloc:
-        # The URL is not repeated: its user information may be a password.
-        raise ValueError(
-            f"a {scheme} URL carrying user information names more than a service: "
-            f"give its scheme, host and port alone, as {scheme}://host:port, and a "
-            f"token as token="
-        )
     if parts.path not in ("", "/") or parts.query or parts.fragment:
         raise ValueError(
             f"{text!r} names more than a service: give its scheme, host and port "
@@ -217,20 +224,27 @@ def read_root_certificates(root_certificates):
         bytes or None: The certificates, or None for the system's roots
 
     Raises:
-        ValueError: If the value is neither bytes nor a path
+        ValueError: If the value is neither bytes nor a path, or is empty
         OSError: If the file cannot be read
     """
     if root_certificates is None:
         return None
     if isinstance(root_certificates, (bytes, bytearray)):
-        return bytes(root_certificates)
-    if isinstance(root_certificates, (str, os.PathLike)):
-        with open(root_certificates, "rb") as pem:
-            return pem.read()
-    raise ValueError(
-        "root_certificates must be PEM bytes or the path of a PEM file, "
-        f"got {type(root_certificates).__name__}"
-    )
+        pem = bytes(root_certificates)
+    elif isinstance(root_certificates, (str, os.PathLike)):
+        with open(root_certificates, "rb") as file:
+            pem = file.read()
+    else:
+        raise ValueError(
+            "root_certificates must be PEM bytes or the path of a PEM file, "
+            f"got {type(root_certificates).__name__}"
+        )
+    # gRPC and ssl both read empty roots as none given, and trust the system's.
+    if not pem.strip():
+        raise ValueError(
+            "root_certificates holds no PEM certificate; leave it out to trust the system's roots"
+        )
+    return pem
 
 
 def _varint(value):
@@ -347,11 +361,12 @@ def _connect_error(body, method):
     """The Connect error a refusal's JSON body holds, or None when it holds none."""
     try:
         error = json.loads(body.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+    except (ValueError, RecursionError):
         return None
     if not isinstance(error, dict):
         return None
-    code = _CONNECT_CODES.get(error.get("code"))
+    name = error.get("code")
+    code = _CONNECT_CODES.get(name) if isinstance(name, str) else None
     message = error.get("message")
     details = error.get("details")
     if code is None or not isinstance(message, (str, type(None))):
@@ -367,12 +382,15 @@ def _connect_error(body, method):
             return None
         try:
             raw = base64.b64decode(value + "=" * (-len(value) % 4), validate=True)
-        except (binascii.Error, ValueError):
+            decoded.append(any_pb2.Any(type_url="type.googleapis.com/" + detail["type"], value=raw))
+        except ValueError:
             return None
-        decoded.append(any_pb2.Any(type_url="type.googleapis.com/" + detail["type"], value=raw))
     if code == grpc.StatusCode.DEADLINE_EXCEEDED:
         message = f"{method}: the service reports that the call outlived its deadline: {message or ''}"
-    return ConnectCallError(code, message or "", decoded)
+    try:
+        return ConnectCallError(code, message or "", decoded)
+    except UnicodeEncodeError:
+        return None
 
 
 class _TooLarge(Exception):
@@ -411,6 +429,34 @@ class _Deadline:
         return left
 
 
+class _DeadlineReader(io.RawIOBase):
+    """The bytes a socket receives, each receive waiting only for what is left of the call."""
+
+    def __init__(self, raw, sock, deadline):
+        self._raw = raw
+        self._sock = sock
+        self._deadline = deadline
+
+    def readable(self):
+        return True
+
+    def readinto(self, buffer):
+        self._sock.settimeout(self._deadline.remaining())
+        return self._raw.readinto(buffer)
+
+    def close(self):
+        self._raw.close()
+        super().close()
+
+
+class _Response(http.client.HTTPResponse):
+    """An answer whose status line, headers, body and trailers all meet one deadline."""
+
+    def __init__(self, sock, *args, deadline, **kwargs):
+        super().__init__(sock, *args, **kwargs)
+        self.fp = io.BufferedReader(_DeadlineReader(self.fp.detach(), sock, deadline))
+
+
 class ConnectClient:
     """Unary calls of ``SysMLService`` over the Connect protocol.
 
@@ -437,7 +483,11 @@ class ConnectClient:
             encoding (str): ``'protobuf'`` or ``'json'``
             root_certificates (bytes, optional): PEM certificates to trust for
                 an ``https`` address, or None for the system's roots
+
+        Raises:
+            ValueError: If root_certificates is empty
         """
+        root_certificates = read_root_certificates(root_certificates)
         self._address = address
         self._encoding = encoding
         self._media_type = _MEDIA_TYPES[encoding]
@@ -589,24 +639,16 @@ class ConnectClient:
         connection.timeout = left
         if connection.sock is not None:
             connection.sock.settimeout(left)
+        connection.response_class = functools.partial(_Response, deadline=deadline)
         connection.request("POST", path, body=body, headers=headers)
-        # Held here: an answer that closes the connection takes the socket off it.
-        sock = connection.sock
-        if sock is not None:
-            sock.settimeout(deadline.remaining())
         response = connection.getresponse()
         chunks = []
         size = 0
         try:
-            # The timeout bounds each receive, not the headers as a whole.
             deadline.remaining()
-            # read1 returns after one receive, so the deadline is checked
-            # between them; every body, a chunked one beside a 204 included,
-            # is counted against the bound, and a fixed-length one is over at
-            # its last byte rather than at a further read.
+            # Every body counts against the bound, a chunked one beside a 204
+            # included; a fixed-length one is over at its last byte.
             while response.chunked or response.length != 0:
-                if sock is not None and not response.isclosed():
-                    sock.settimeout(deadline.remaining())
                 chunk = response.read1(1 << 16)
                 if not chunk:
                     break
@@ -617,9 +659,8 @@ class ConnectClient:
             if response.length:
                 raise http.client.IncompleteRead(b"".join(chunks), response.length)
         finally:
-            # Releases the socket of an answer that closes the connection, and
-            # marks a whole answer read, which read1 alone does not on Python
-            # 3.10, so the connection can carry the next call.
+            # Releases a closing answer's socket, and marks a whole answer read,
+            # which read1 alone does not on Python 3.10, for the next call.
             response.close()
         answer = b"".join(chunks)
         headers = {name.lower(): value for name, value in response.getheaders()}
