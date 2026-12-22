@@ -48,6 +48,9 @@ _compile_lock = threading.Lock()
 #: The module compiled last (compiling takes seconds), serialized to an unlinked file
 #: each connection maps into an engine of its own, so stopping one stops no other.
 _compiled: Dict[str, Any] = {}
+# A file whose ctime is this recent may still be rewritten within the same timestamp tick.
+_SETTLED_NS = 2_000_000_000
+_forked = False
 
 _open_channels: "weakref.WeakSet[WasmChannel]" = weakref.WeakSet()
 
@@ -515,6 +518,9 @@ def _engine(wasmtime):
     """An engine whose modules another thread can stop, by advancing its epoch."""
     config = wasmtime.Config()
     config.epoch_interruption = True
+    if _forked:
+        # Wasmtime's compiler threads stayed in the parent: a fork compiling on them hangs.
+        config.parallel_compilation = False
     return wasmtime.Engine(config)
 
 
@@ -535,9 +541,12 @@ def _compile(wasmtime, source) -> Any:
             stat = os.stat(file)
         except OSError as exc:
             raise ConnectionError(f"no sysml-wasm module can be read at {file}: {exc}") from exc
-        # Any write moves the ctime, which, unlike the mtime, no caller can set back.
-        stamp = (os.path.realpath(file), stat.st_dev, stat.st_ino, stat.st_size,
-                 stat.st_mtime_ns, stat.st_ctime_ns)
+        # Any write moves the ctime, which, unlike the mtime, no caller can set back;
+        # but a write in the same timestamp tick does not, so a ctime that recent is
+        # not trusted (git's racy-timestamp rule) and the module is hashed again.
+        if time.time_ns() - stat.st_ctime_ns >= _SETTLED_NS:
+            stamp = (os.path.realpath(file), stat.st_dev, stat.st_ino, stat.st_size,
+                     stat.st_mtime_ns, stat.st_ctime_ns)
     with _compile_lock:
         if stamp is not None and stamp == _compiled.get("stamp"):
             digest = _compiled["digest"]
@@ -582,16 +591,25 @@ def _compile(wasmtime, source) -> Any:
         _forget_compiled()
         # Unlinked as it is made, so no exit leaves it behind and only this process
         # (and a forked child) reaches it: Wasmtime runs a serialized module as found.
+        # Unbuffered: no buffer for close() to flush again on a full disk, and no
+        # buffer lock for a fork to inherit held.
         kept = None
         try:
-            kept = tempfile.TemporaryFile(prefix="opensysml-wasm-")
-            kept.write(module.serialize())
-            kept.flush()
+            kept = tempfile.TemporaryFile(prefix="opensysml-wasm-", buffering=0)
+            view = memoryview(module.serialize())
+            while view:
+                view = view[kept.write(view):]
+            # Read-only, with no writable descriptor left here or in a fork, so nothing
+            # writes through /proc/<pid>/fd/<n> to what Wasmtime later maps as code.
+            os.fchmod(kept.fileno(), 0o400)
+            sealed = open(f"/dev/fd/{kept.fileno()}", "rb", buffering=0)
         except OSError:
-            if kept is not None:  # the next connection compiles again
-                kept.close()
+            pass  # the next connection compiles again
         else:
-            _compiled.update(digest=digest, stamp=stamp, file=kept)
+            _compiled.update(digest=digest, stamp=stamp, file=sealed)
+        finally:
+            if kept is not None:
+                kept.close()
         return engine, module
 
 
@@ -689,9 +707,12 @@ def resolve_module(wasm=None):
 
 
 def _drop_channels_in_child():
-    global _compile_lock
+    global _compile_lock, _forked
+    _forked = True
     # The thread that held it, compiling, is not in the child.
     _compile_lock = threading.Lock()
+    if "file" not in _compiled:  # forked between dropping one module and keeping the next
+        _compiled.clear()
     for channel in list(_open_channels):
         channel._drop_in_child()
     _open_channels.clear()

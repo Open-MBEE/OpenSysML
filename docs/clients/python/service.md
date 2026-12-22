@@ -268,7 +268,12 @@ running stops the module, since nothing else stops its work: the call raises
 `ConnectionError`, so connect again. Closing the connection stops the module too, in
 the middle of a call. Compiling the module takes a few seconds, once per process; each
 connection then maps the compiled module into an engine of its own, which takes about
-a quarter of a second, so stopping one connection's module stops no other. It needs Linux or macOS: Wasmtime is handed
+a quarter of a second, so stopping one connection's module stops no other. The
+compiled module is kept in an unlinked, read-only temporary file, so no exit leaves it
+behind and neither the process nor a fork of it can write it by accident; root, or a
+process of the same user that deliberately makes it writable again, can still rewrite
+it, the same trust as the module file itself. A module file that is replaced is
+compiled again. It needs Linux or macOS: Wasmtime is handed
 the module's input and output as `/dev/fd` paths.
 
 ## Latency and real-time behavior
