@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/reflect/protoreflect"
 
 	pb "github.com/Open-MBEE/OpenSysML/api/proto"
 )
@@ -117,4 +118,51 @@ func TestInstancePaths_ByGenerationAtTheHeldBound(t *testing.T) {
 	if err != nil || len(paths.Paths) == 0 || paths.Generation != resp.Instance.Generation {
 		t.Fatalf("InstancePaths(%v) = %v, %v; want its paths in generation %d", object, paths, err, resp.Instance.Generation)
 	}
+}
+
+// An object a query answers carries its population's generation, as Instantiate
+// answers it, so binding it again after a reload is refused rather than resolved.
+func TestRunDocumentQuery_AnswersObjectsWithTheirGeneration(t *testing.T) {
+	const model = `package Fleet {
+	private import DocumentQueries::*;
+	private import KerML::Root::Element;
+	part def Wheel;
+	part left : Wheel;
+	calc def Self :> Query { in root : Element; Project(source = root, properties = ("qualifiedName")) }
+}`
+	srv := mustNewService(t, 10)
+	hash, left := parseAndInstantiate(t, srv, model, "Fleet::left")
+	resp, err := srv.RunDocumentQuery(context.Background(), &pb.RunDocumentQueryRequest{
+		ModelHash: hash, QueryId: "Fleet::Self", Bindings: []*pb.DocumentQueryBinding{binding("root", objectByPath("Fleet::left"))},
+	})
+	if err != nil {
+		t.Fatalf("RunDocumentQuery(Objects): %v", err)
+	}
+	var objects []*pb.DocumentObject
+	collectObjects(resp.ProtoReflect(), &objects)
+	if len(objects) == 0 {
+		t.Fatalf("Objects answered no object: %v", resp)
+	}
+	for _, object := range objects {
+		if object.Generation != left.Instance.Generation {
+			t.Errorf("object %v answered generation %d, want %d", object, object.Generation, left.Instance.Generation)
+		}
+	}
+}
+
+func collectObjects(msg protoreflect.Message, into *[]*pb.DocumentObject) {
+	if object, ok := msg.Interface().(*pb.DocumentObject); ok {
+		*into = append(*into, object)
+	}
+	msg.Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		switch {
+		case fd.IsList() && fd.Message() != nil:
+			for i := 0; i < v.List().Len(); i++ {
+				collectObjects(v.List().Get(i).Message(), into)
+			}
+		case !fd.IsList() && !fd.IsMap() && fd.Message() != nil:
+			collectObjects(v.Message(), into)
+		}
+		return true
+	})
 }
