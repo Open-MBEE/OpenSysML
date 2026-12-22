@@ -168,6 +168,9 @@ func TestAsciiDocDiagramBlockReadsTheLayoutHeader(t *testing.T) {
 	if got := asciiDocDiagramBlock(view.FormDot, positioned); got != "graphviz, layout=neato" {
 		t.Errorf("positioned DOT block = %q", got)
 	}
+	if got := asciiDocDiagramBlock(view.FormDot, "// layout: nop2\ndigraph g {}"); got != "graphviz, layout=nop2" {
+		t.Errorf("snapshot DOT block = %q, want graphviz, layout=nop2", got)
+	}
 	if got := asciiDocDiagramBlock(view.FormDot, "// kind: tree\ndigraph g {\n  // layout: neato\n}"); got != "graphviz" {
 		t.Errorf("DOT block with the header inside the graph = %q", got)
 	}

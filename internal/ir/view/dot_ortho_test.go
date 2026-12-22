@@ -134,10 +134,10 @@ func TestModernDOTOrthoFitsStatedSwimlaneTitle(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !strings.Contains(source, "// layout: neato -n2\n") {
+			if !strings.Contains(source, "// layout: nop2\n") {
 				t.Fatal("view was not automatically arranged")
 			}
-			cmd := exec.Command(dot, "-Kneato", "-n2", "-Tjson")
+			cmd := exec.Command(dot, "-Tjson")
 			cmd.Stdin = strings.NewReader(source)
 			out, err := cmd.Output()
 			if err != nil {

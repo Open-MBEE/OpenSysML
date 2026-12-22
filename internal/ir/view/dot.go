@@ -1467,7 +1467,7 @@ func dotReach(round bool, width, height, ux, uy float64) float64 {
 func (w *dotWriter) engine() string {
 	switch {
 	case w.snapshot != nil:
-		return "neato -n2"
+		return "nop2"
 	case !w.placement.positioned():
 		return "dot"
 	case w.routed > 0:
@@ -1478,7 +1478,7 @@ func (w *dotWriter) engine() string {
 
 // graphvizEngines are the layout engines a `// layout:` header may name.
 var graphvizEngines = map[string]bool{
-	"dot": true, "neato": true, "fdp": true, "sfdp": true, "circo": true, "twopi": true, "osage": true, "patchwork": true,
+	"dot": true, "neato": true, "nop2": true, "fdp": true, "sfdp": true, "circo": true, "twopi": true, "osage": true, "patchwork": true,
 }
 
 // DOTLayout reads the `// layout:` header among the comment lines ahead of a
@@ -1580,7 +1580,9 @@ func (w *dotWriter) graphAttributes(direction Direction) []string {
 	if attr := w.lines.dotAttribute(); attr != "" {
 		attrs = append(attrs, attr)
 	}
-	if w.placement.positioned() || w.snapshot != nil {
+	if w.snapshot != nil {
+		attrs = append(attrs, "layout=nop2", "inputscale=72", "dpi=72")
+	} else if w.placement.positioned() {
 		attrs = append(attrs, "layout=neato", "inputscale=72", "dpi=72")
 	}
 	return attrs
