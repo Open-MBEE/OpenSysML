@@ -94,6 +94,30 @@ impl Status {
         })
     }
 
+    #[cfg(feature = "wasm")]
+    pub(crate) fn from_jsonrpc_code(code: i32) -> Self {
+        match code {
+            0 => Self::Ok,
+            1 => Self::Cancelled,
+            2 => Self::Unknown,
+            3 | -32600 | -32602 | -32700 => Self::InvalidArgument,
+            4 => Self::DeadlineExceeded,
+            5 => Self::NotFound,
+            6 => Self::AlreadyExists,
+            7 => Self::PermissionDenied,
+            8 => Self::ResourceExhausted,
+            9 => Self::FailedPrecondition,
+            10 => Self::Aborted,
+            11 => Self::OutOfRange,
+            12 | -32601 => Self::Unimplemented,
+            13 | -32603 => Self::Internal,
+            14 => Self::Unavailable,
+            15 => Self::DataLoss,
+            16 => Self::Unauthenticated,
+            _ => Self::Unknown,
+        }
+    }
+
     pub(crate) fn from_connect_code(code: &str) -> Self {
         match code.to_ascii_lowercase().as_str() {
             "ok" => Self::Ok,

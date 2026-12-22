@@ -32,6 +32,11 @@ namespace OpenMBEE.OpenSysML;
 /// that exits on its own is not restarted: its connections fail from then on with
 /// <see cref="TransportException"/>, and a connection opened afterwards starts another.
 /// </para>
+/// <para>
+/// A connection can instead reach the in-process engine, a <c>sysml-wasm</c> module this process runs, which
+/// <c>WasmEngine.OpenAsync</c> of the <c>OpenMBEE.OpenSysML.Wasm</c> package opens. It speaks
+/// <see cref="Protocol.Wasm"/>, and its typed calls, errors, deadlines and capability checks are the same.
+/// </para>
 /// </remarks>
 public sealed partial class Connection : IAsyncDisposable
 {
@@ -44,20 +49,25 @@ public sealed partial class Connection : IAsyncDisposable
     private readonly CancellationTokenSource closing = new();
     private readonly TaskCompletionSource drained = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly bool inProcess;
     private ServerInfo? serverInfo;
     private int active;
     private int disposing;
 
-    private Connection(ITransport transport, Uri address, ConnectionOptions options, ServiceRegistry.Lease? lease)
+    private Connection(ITransport transport, Uri address, ConnectionOptions options, ServiceRegistry.Lease? lease, bool inProcess = false)
     {
         this.transport = transport;
         this.lease = lease;
+        this.inProcess = inProcess;
         Address = address;
         logger = options.Logger;
         requestTimeout = options.RequestTimeout;
     }
 
-    /// <summary>The base URL of the service: for a private service, the loopback address it reported.</summary>
+    /// <summary>
+    /// The base URL of the service: for a private service, the loopback address it reported; for the in-process
+    /// engine, the <c>file:</c> URI of the module it runs, or a <c>urn:sha256:</c> URI of the bytes it was given.
+    /// </summary>
     public Uri Address { get; }
 
     /// <summary>The protocol the connection speaks.</summary>
@@ -317,15 +327,31 @@ public sealed partial class Connection : IAsyncDisposable
     /// <param name="release">The release <see cref="ConnectionOptions.VersionVariable"/> requires the service to be, or null for none.</param>
     /// <param name="cancellationToken">Cancels the open.</param>
     /// <returns>The open connection.</returns>
-    internal static async Task<Connection> OpenAsync(
+    internal static Task<Connection> OpenAsync(
         ITransport transport,
         Uri address,
         ConnectionOptions options,
         ServiceRegistry.Lease? lease,
         string? release,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        OpenAsync(new Connection(transport, address, options, lease), options, release, cancellationToken);
+
+    /// <summary>
+    /// Opens a connection to an engine this process runs, over its transport, which the connection then owns
+    /// even when the open fails. None of the service's environment applies: only <see cref="ConnectionOptions.Version"/>,
+    /// <see cref="ConnectionOptions.RequireCapabilities"/>, <see cref="ConnectionOptions.RequestTimeout"/> and
+    /// <see cref="ConnectionOptions.Logger"/> are read.
+    /// </summary>
+    /// <param name="transport">The engine's transport.</param>
+    /// <param name="address">What names the engine.</param>
+    /// <param name="options">The connection's options, already validated.</param>
+    /// <param name="cancellationToken">Cancels the open.</param>
+    /// <returns>The open connection.</returns>
+    internal static Task<Connection> OpenInProcessAsync(ITransport transport, Uri address, ConnectionOptions options, CancellationToken cancellationToken) =>
+        OpenAsync(new Connection(transport, address, options, lease: null, inProcess: true), options, release: null, cancellationToken);
+
+    private static async Task<Connection> OpenAsync(Connection connection, ConnectionOptions options, string? release, CancellationToken cancellationToken)
     {
-        var connection = new Connection(transport, address, options, lease);
         try
         {
             connection.serverInfo = await connection.AskServerInfoAsync(cancellationToken).ConfigureAwait(false);
@@ -337,7 +363,7 @@ public sealed partial class Connection : IAsyncDisposable
             throw;
         }
 
-        LogOpened(connection.logger, address, connection.Protocol, connection.Encoding, connection.serverInfo);
+        LogOpened(connection.logger, connection.Address, connection.Protocol, connection.Encoding, connection.serverInfo);
         return connection;
     }
 
@@ -447,15 +473,17 @@ public sealed partial class Connection : IAsyncDisposable
         }
     }
 
-    private string StaleRemedy(string version, bool variable) => (variable, lease is null) switch
-    {
-        (false, true) => $"connect to a service of version {version}, or accept the one at {Address} by leaving ConnectionOptions.Version null",
-        (false, false) => $"start a sysml-grpc of version {version}, named by ConnectionOptions.BinaryPath or ${ConnectionOptions.BinaryVariable}, "
-            + "or accept the one found by leaving ConnectionOptions.Version null",
-        (true, true) => $"stop the service at {Address} and let this client start a {version} one, or accept the one running by unsetting ${ConnectionOptions.VersionVariable}",
-        (true, false) => $"name a sysml-grpc of version {version} with ConnectionOptions.BinaryPath or ${ConnectionOptions.BinaryVariable}, or name none and let "
-            + $"this client download it, or accept the one found by unsetting ${ConnectionOptions.VersionVariable}",
-    };
+    private string StaleRemedy(string version, bool variable) => inProcess
+        ? $"run a sysml-wasm module built at {version}, or accept this one by leaving WasmEngineOptions.Version null"
+        : (variable, lease is null) switch
+        {
+            (false, true) => $"connect to a service of version {version}, or accept the one at {Address} by leaving ConnectionOptions.Version null",
+            (false, false) => $"start a sysml-grpc of version {version}, named by ConnectionOptions.BinaryPath or ${ConnectionOptions.BinaryVariable}, "
+                + "or accept the one found by leaving ConnectionOptions.Version null",
+            (true, true) => $"stop the service at {Address} and let this client start a {version} one, or accept the one running by unsetting ${ConnectionOptions.VersionVariable}",
+            (true, false) => $"name a sysml-grpc of version {version} with ConnectionOptions.BinaryPath or ${ConnectionOptions.BinaryVariable}, or name none and let "
+                + $"this client download it, or accept the one found by unsetting ${ConnectionOptions.VersionVariable}",
+        };
 
     private async Task<TResponse> InvokeAsync<TRequest, TResponse>(RpcMethod<TRequest, TResponse> method, TRequest request, CancellationToken cancellationToken)
         where TRequest : class, IMessage<TRequest>

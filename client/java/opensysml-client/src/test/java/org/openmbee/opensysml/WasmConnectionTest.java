@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -52,6 +54,21 @@ class WasmConnectionTest {
   }
 
   @Test
+  void rejectsAnExplicitServiceOriginAlongsideTheEngine() {
+    var failure = assertThrows(IllegalArgumentException.class, () -> ConnectionOptions.builder()
+        .inProcess().service(URI.create("https://sysml.example.com")).build());
+    assertEquals("inProcess cannot be combined with service options", failure.getMessage());
+  }
+
+  @Test
+  void rejectsHttpTransportOptionsAlongsideTheEngine() {
+    assertThrows(IllegalArgumentException.class, () -> ConnectionOptions.builder()
+        .inProcess().httpClient(HttpClient.newHttpClient()).build());
+    assertThrows(IllegalArgumentException.class, () -> ConnectionOptions.builder()
+        .inProcess().allowInsecureTokenTransport(true).build());
+  }
+
+  @Test
   void namesTheMissingModule(@TempDir Path directory) {
     var module = directory.resolve("missing.wasm");
     var failure = assertThrows(ServiceStartException.class,
@@ -89,6 +106,9 @@ class WasmConnectionTest {
       var failure = assertThrows(TransportException.class, () -> connection.parse("test"));
       IOException cause = assertInstanceOf(IOException.class, failure.getCause());
       assertEquals("invalid sysml-wasm Content-Length: 134217729", cause.getMessage());
+      var next = assertThrows(TransportException.class, () -> connection.parse("next"));
+      assertEquals(StatusCode.UNAVAILABLE, next.status());
+      assertTrue(next.getMessage().contains("closed"));
     }
   }
 
@@ -118,6 +138,61 @@ class WasmConnectionTest {
     var failure = assertThrows(ServiceException.class, call);
     assertEquals(StatusCode.UNIMPLEMENTED, failure.status());
     assertTrue(failure.serviceMessage().contains(option), failure::getMessage);
+  }
+
+  @Test
+  @Timeout(20)
+  void discardsAResponseAboveTheConfiguredLimitAndReadsTheNextOne(@TempDir Path directory)
+      throws IOException {
+    // The guest answers GetServerInfo and two diagnostics calls, padding the first diagnostics reply.
+    var module = directory.resolve("one-oversized-reply.wasm");
+    Files.write(module, HexFormat.of().parseHex("""
+        0061736d01000000010c0260047f7f7f7f017f60000002440216776173695f736e617073686f745f7072657669657731
+        0766645f72656164000016776173695f736e617073686f745f70726576696577310866645f7772697465000003030201
+        010503010001071302066d656d6f72790200065f737461727400030a51021b000340410041004101412810001a41302d
+        000041fd00470d000b0b330010021002410141084101412810011a10021002410141104101412810011a100210024101
+        41184101412810011a100210020b0bb302020041000b283000000001000000400000004a0000008a0000006a000000f40000004a00000000
+        000000000000000041c0000bfe01436f6e74656e742d4c656e6774683a2035320d0a0d0a7b226a736f6e727063223a22
+        322e30222c226964223a312c22726573756c74223a7b2276657273696f6e223a2274657374227d7d436f6e74656e742d
+        4c656e6774683a2038340d0a0d0a7b226a736f6e727063223a22322e30222c226964223a322c22726573756c74223a7b
+        22646961676e6f7374696373223a5b5d7d7d202020202020202020202020202020202020202020202020202020202020
+        2020436f6e74656e742d4c656e6774683a2035320d0a0d0a7b226a736f6e727063223a22322e30222c226964223a332c
+        22726573756c74223a7b22646961676e6f7374696373223a5b5d7d7d
+        """.replace("\n", "")));
+    var options = ConnectionOptions.builder().inProcess(module).maxResponseBytes(64)
+        .startupTimeout(Duration.ofSeconds(10)).requestTimeout(Duration.ofSeconds(5)).build();
+    try (var connection = Connection.open(options)) {
+      var model = connection.model("test");
+      var failure = assertThrows(TransportException.class, model::diagnostics);
+      assertEquals(StatusCode.RESOURCE_EXHAUSTED, failure.status());
+      assertTrue(failure.serviceMessage().contains("64"));
+      assertEquals(List.of(), model.diagnostics());
+    }
+  }
+
+  @Test
+  @Timeout(20)
+  void surfacesResourceExhaustedOnAnOversizedStartupReply(@TempDir Path directory)
+      throws IOException {
+    var module = directory.resolve("oversized-startup.wasm");
+    Files.write(module, HexFormat.of().parseHex("""
+        0061736d01000000010c0260047f7f7f7f017f60000002440216776173695f736e617073686f745f7072657669657731
+        0766645f72656164000016776173695f736e617073686f745f70726576696577310866645f7772697465000003030201
+        010503010001071302066d656d6f72790200065f737461727400030a51021b000340410041004101412810001a41302d
+        000041fd00470d000b0b330010021002410141084101412810011a10021002410141104101412810011a100210024101
+        41184101412810011a100210020b0bb302020041000b283000000001000000400000004a0000008a0000006a000000f40000004a00000000
+        000000000000000041c0000bfe01436f6e74656e742d4c656e6774683a2035320d0a0d0a7b226a736f6e727063223a22
+        322e30222c226964223a312c22726573756c74223a7b2276657273696f6e223a2274657374227d7d436f6e74656e742d
+        4c656e6774683a2038340d0a0d0a7b226a736f6e727063223a22322e30222c226964223a322c22726573756c74223a7b
+        22646961676e6f7374696373223a5b5d7d7d202020202020202020202020202020202020202020202020202020202020
+        2020436f6e74656e742d4c656e6774683a2035320d0a0d0a7b226a736f6e727063223a22322e30222c226964223a332c
+        22726573756c74223a7b22646961676e6f7374696373223a5b5d7d7d
+        """.replace("\n", "")));
+    var options = ConnectionOptions.builder().inProcess(module).maxResponseBytes(1)
+        .startupTimeout(Duration.ofSeconds(10)).requestTimeout(Duration.ofSeconds(5)).build();
+    var failure = assertThrows(TransportException.class, () -> Connection.open(options));
+    assertEquals(StatusCode.RESOURCE_EXHAUSTED, failure.status());
+    assertTrue(failure.serviceMessage().contains("1"));
   }
 
   private static Connection openHeaderOnlyGuest(Path directory, char lastDigit, Duration timeout)

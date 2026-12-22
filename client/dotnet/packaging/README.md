@@ -6,6 +6,7 @@ packages are its .NET 10 client, released with the core at the core's version.
 | Package | What it is |
 |---|---|
 | `OpenMBEE.OpenSysML` | The asynchronous C# client of the `sysml-grpc` service: load, read, run, verify, convert, query and edit models |
+| `OpenMBEE.OpenSysML.Wasm` | The engine in process: a wasip1 `sysml-wasm` build under Wasmtime behind the same `Connection`, with no service to start |
 | `OpenMBEE.OpenSysML.Metamodel` | The SysML v2 metamodel as C# types, and a reader of exported model JSON; it needs no service |
 | `OpenMBEE.OpenSysML.Generate` | A .NET tool, `opensysml-generate`, that writes typed C# classes over a model's definitions |
 | `OpenMBEE.OpenSysML.Service` | The `sysml-grpc` binary for every released platform; `OpenMBEE.OpenSysML.Service.<rid>` carries one |
@@ -34,7 +35,7 @@ under `~/.opensysml/bin`. Solver-backed calls need `z3` on `PATH`, which no pack
 `winget install Microsoft.Z3`, `brew install z3` or `apt install z3`.
 
 The API is experimental until it is declared stable, and a release may change it:
-`OpenMBEE.OpenSysML` and `OpenMBEE.OpenSysML.Metamodel` are marked `[Experimental("OSML0001")]`,
+`OpenMBEE.OpenSysML`, `OpenMBEE.OpenSysML.Wasm` and `OpenMBEE.OpenSysML.Metamodel` are marked `[Experimental("OSML0001")]`,
 which the `NoWarn` above accepts.
 
 - [.NET client guide](https://runtime.opensysml.org/clients/dotnet/)

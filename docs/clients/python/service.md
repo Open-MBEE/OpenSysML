@@ -226,6 +226,46 @@ slow call and a stuck service look alike. After a `ServiceTimeoutError`,
 is shared, so this fails the calls other connections of the process have in
 flight on it, and each of them moves to the new service at its next call.
 
+## Without a service: the in-process engine
+
+`opensysml.connect_wasm()` runs the engine in this process rather than reaching a
+service: the `wasip1` build of the combined
+[`sysml-wasm` module](../../reference/wasm.md#the-combined-module) runs under
+[Wasmtime](https://wasmtime.dev/), which the `wasm` extra installs.
+
+```bash
+pip install 'opensysml[wasm]'
+make build-wasm-wasip1   # writes bin/wasm/wasip1/sysml-wasm.wasm
+```
+
+```python
+import opensysml
+
+with opensysml.connect_wasm("bin/wasm/wasip1/sysml-wasm.wasm") as conn:
+    model = conn.load_from_content("part def Vehicle { attribute mass = 3 * 4; }")
+    print(model.eval("Vehicle::mass"))
+```
+
+The module is the `wasm=` argument, a path or the module's bytes, or the file
+`$OPENSYSML_WASM_WASIP1` names. The connection is a `Connection` like any other: its
+typed calls, errors, deadlines, `call_timeout()` and capability checks work unchanged,
+and `version=` and `require_capabilities=` are checked against what the module reports.
+It serves parsing, diagnostics, symbol lookup, evaluation, instantiation, action and
+state execution, and view and document rendering. A call only `sysml-grpc` serves
+raises `MissingCapabilityError` when a capability tells it apart, and
+`UnsupportedOperationError` naming `sysml-grpc` otherwise. None of the service's
+environment applies to it: `$OPENSYSML_SERVICE`, `$OPENSYSML_GRPC_VERSION`,
+`$OPENSYSML_GRPC_TOKEN` and `$OPENSYSML_USER_LIBRARY_PATH` are ignored.
+
+The module reads files with this process's access, and resolves a relative path
+against the directory the process was in when it connected, as a private service does.
+It answers one call at a time, so calls from several threads wait their turn; a call's
+deadline counts that wait, and a call that times out leaves the module to finish it, so
+the next call waits for that. Compiling the module takes a few seconds, once per
+process; each connection then runs a module of its own. Closing the connection ends the
+module's input, and it exits once it finishes the call it is running. It needs Linux or
+macOS: Wasmtime is handed the module's input and output as `/dev/fd` paths.
+
 ## Latency and real-time behavior
 
 The repository benchmark uses an 8-core x86-64 Linux machine, loopback gRPC,
