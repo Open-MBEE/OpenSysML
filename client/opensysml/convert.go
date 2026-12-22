@@ -530,7 +530,7 @@ func instanceFromProto(inst *pb.Instance) *Instance {
 	if inst == nil {
 		return nil
 	}
-	out := &Instance{ID: inst.Id, TypeSymbolID: inst.TypeSymbolId}
+	out := &Instance{ID: inst.Id, TypeSymbolID: inst.TypeSymbolId, Generation: inst.Generation}
 	if len(inst.FeatureValues) > 0 {
 		out.FeatureValues = make(map[string]FeatureValue, len(inst.FeatureValues))
 		for name, fv := range inst.FeatureValues {
@@ -572,7 +572,7 @@ func instantiationFromProto(root *pb.Instance, all []*pb.Instance, diagnostics [
 }
 
 func instancePathsFromProto(resp *pb.InstancePathsResponse) *InstancePaths {
-	out := &InstancePaths{Truncated: resp.Truncated}
+	out := &InstancePaths{Truncated: resp.Truncated, Generation: resp.Generation}
 	for _, path := range resp.Paths {
 		converted := InstancePath{
 			RootInstanceID: path.GetRoot().GetInstanceId(),
