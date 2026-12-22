@@ -284,7 +284,7 @@ public final class WasmTransport implements RpcTransport {
       throw new IOException("missing sysml-wasm Content-Length");
     }
     if (length > maxResponseBytes) {
-      close();
+      replies.skipNBytes(length);
       throw new TransportException(StatusCode.RESOURCE_EXHAUSTED,
           "sysml-wasm response exceeds " + maxResponseBytes + " bytes", null);
     }

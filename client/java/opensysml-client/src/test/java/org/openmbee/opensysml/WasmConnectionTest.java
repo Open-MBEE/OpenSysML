@@ -98,6 +98,9 @@ class WasmConnectionTest {
       var failure = assertThrows(TransportException.class, () -> connection.parse("test"));
       IOException cause = assertInstanceOf(IOException.class, failure.getCause());
       assertEquals("invalid sysml-wasm Content-Length: 134217729", cause.getMessage());
+      var next = assertThrows(TransportException.class, () -> connection.parse("next"));
+      assertEquals(StatusCode.UNAVAILABLE, next.status());
+      assertTrue(next.getMessage().contains("closed"));
     }
   }
 
@@ -131,23 +134,36 @@ class WasmConnectionTest {
 
   @Test
   @Timeout(20)
-  void rejectsAResponseAboveTheConfiguredLimitBeforeReadingItsBody(@TempDir Path directory)
+  void discardsAResponseAboveTheConfiguredLimitAndReadsTheNextOne(@TempDir Path directory)
       throws IOException {
-    try (var connection = openHeaderOnlyGuest(directory, '8', Duration.ofSeconds(5), 64)) {
-      var failure = assertThrows(TransportException.class, () -> connection.parse("test"));
+    // The guest answers GetServerInfo and two diagnostics calls, padding the first diagnostics reply.
+    var module = directory.resolve("one-oversized-reply.wasm");
+    Files.write(module, HexFormat.of().parseHex("""
+        0061736d01000000010c0260047f7f7f7f017f60000002440216776173695f736e617073686f745f7072657669657731
+        0766645f72656164000016776173695f736e617073686f745f70726576696577310866645f7772697465000003030201
+        010503010001071302066d656d6f72790200065f737461727400030a51021b000340410041004101412810001a41302d
+        000041fd00470d000b0b330010021002410141084101412810011a10021002410141104101412810011a100210024101
+        41184101412810011a100210020b0bb302020041000b283000000001000000400000004a0000008a0000006a000000f40000004a00000000
+        000000000000000041c0000bfe01436f6e74656e742d4c656e6774683a2035320d0a0d0a7b226a736f6e727063223a22
+        322e30222c226964223a312c22726573756c74223a7b2276657273696f6e223a2274657374227d7d436f6e74656e742d
+        4c656e6774683a2038340d0a0d0a7b226a736f6e727063223a22322e30222c226964223a322c22726573756c74223a7b
+        22646961676e6f7374696373223a5b5d7d7d202020202020202020202020202020202020202020202020202020202020
+        2020436f6e74656e742d4c656e6774683a2035320d0a0d0a7b226a736f6e727063223a22322e30222c226964223a332c
+        22726573756c74223a7b22646961676e6f7374696373223a5b5d7d7d
+        """.replace("\n", "")));
+    var options = ConnectionOptions.builder().inProcess(module).maxResponseBytes(64)
+        .startupTimeout(Duration.ofSeconds(10)).requestTimeout(Duration.ofSeconds(5)).build();
+    try (var connection = Connection.open(options)) {
+      var model = connection.model("test");
+      var failure = assertThrows(TransportException.class, model::diagnostics);
       assertEquals(StatusCode.RESOURCE_EXHAUSTED, failure.status());
       assertTrue(failure.serviceMessage().contains("64"));
+      assertEquals(List.of(), model.diagnostics());
     }
   }
 
   private static Connection openHeaderOnlyGuest(Path directory, char lastDigit, Duration timeout)
       throws IOException {
-    return openHeaderOnlyGuest(directory, lastDigit, timeout,
-        ConnectionOptions.DEFAULT_MAX_RESPONSE_BYTES);
-  }
-
-  private static Connection openHeaderOnlyGuest(
-      Path directory, char lastDigit, Duration timeout, int maxResponseBytes) throws IOException {
     // The WASI guest reads each of two requests through the closing braces of params and envelope.
     // It answers GetServerInfo normally, writes only the next header, then waits on stdin.
     var module = directory.resolve("header-only.wasm");
@@ -165,8 +181,7 @@ class WasmConnectionTest {
         00418a010b1d436f6e74656e742d4c656e6774683a203133343231373732
         """.replace("\n", "") + Integer.toHexString(lastDigit) + "0d0a0d0a"));
     var connection = Connection.open(ConnectionOptions.builder().inProcess(module)
-        .startupTimeout(Duration.ofSeconds(10)).requestTimeout(timeout)
-        .maxResponseBytes(maxResponseBytes).build());
+        .startupTimeout(Duration.ofSeconds(10)).requestTimeout(timeout).build());
     assertEquals("test", connection.capabilities().serviceVersion());
     return connection;
   }
