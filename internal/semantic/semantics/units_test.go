@@ -30,11 +30,16 @@ func TestUnitTermSameNamedBaseUnits(t *testing.T) {
 }
 
 func TestUnitDimensionKeyOrdersByNameBeforeIdentity(t *testing.T) {
-	bases := [2]symbols.Symbol{{Name: "second"}, {Name: "metre"}}
-	seconds := UnitTerm{Factors: []UnitFactor{{Unit: &bases[0], Exponent: 1}}}
-	metres := UnitTerm{Factors: []UnitFactor{{Unit: &bases[1], Exponent: 1}}}
-	if metres.DimensionKey() >= seconds.DimensionKey() {
-		t.Fatalf("metre dimension %q should sort before second dimension %q", metres.DimensionKey(), seconds.DimensionKey())
+	for _, names := range [][2]string{{"metre", "second"}, {"second", "metre"}} {
+		bases := [2]symbols.Symbol{{Name: names[0]}, {Name: names[1]}}
+		keys := make(map[string]string, len(bases))
+		for i := range bases {
+			term := UnitTerm{Factors: []UnitFactor{{Unit: &bases[i], Exponent: 1}}}
+			keys[bases[i].Name] = term.DimensionKey()
+		}
+		if keys["metre"] >= keys["second"] {
+			t.Errorf("in layout %v: metre dimension %q should sort before second dimension %q", names, keys["metre"], keys["second"])
+		}
 	}
 }
 
