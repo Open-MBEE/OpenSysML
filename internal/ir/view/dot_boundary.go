@@ -30,6 +30,7 @@ type boundarySymbol struct {
 	id       string
 	box      nodeBox
 	at, from Point
+	routed   bool
 }
 
 // along is the coordinate of p along side.
@@ -204,8 +205,8 @@ func (w *dotWriter) spreadPins(box nodeBox, sides [4][]boundarySymbol, free [4][
 		}
 		horizontal := w.direction == DirectionLeftRight || w.direction == DirectionRightLeft
 		var moved map[string]nodeBox
-		if n := len(symbols) - len(free[side]); horizontal && !side.across() && n > 0 && n < len(symbols) {
-			moved = spreadFreePins(box, side, symbols[:n], symbols[n:], placed)
+		if n := len(symbols) - len(free[side]); horizontal && !side.across() {
+			moved = spreadSidePins(box, side, symbols[:n], symbols[n:], placed)
 		} else {
 			moved = spreadAlong(box, side, symbols, placed, true)
 		}
@@ -218,57 +219,121 @@ func (w *dotWriter) spreadPins(box nodeBox, sides [4][]boundarySymbol, free [4][
 	}
 }
 
-// spreadFreePins moves only inferred pins, dropping their gap or letting them overhang
-// a free corner if necessary. A pin with no room keeps its original slot.
-func spreadFreePins(box nodeBox, side boundarySide, fixed, free []boundarySymbol, placed []nodeBox) map[string]nodeBox {
-	moved := make(map[string]nodeBox, len(free))
-	occupied := make([]nodeBox, 0, len(fixed)+len(free))
-	for _, symbol := range fixed {
-		occupied = append(occupied, symbol.box)
+// spreadSidePins reserves authored slots, preferring route ends on collisions,
+// then packs displaced and inferred pins together.
+func spreadSidePins(box nodeBox, side boundarySide, fixed, free []boundarySymbol, placed []nodeBox) map[string]nodeBox {
+	moved := make(map[string]nodeBox)
+	var occupied []nodeBox
+	laneLow, laneHigh := box.lane(side, dotPinSize, true)
+	for _, pin := range placed {
+		if side.through(pin.high) > laneLow && side.through(pin.low) < laneHigh {
+			occupied = append(occupied, pin)
+		}
 	}
-	rng := box.freeRange(side, dotPinSize, placed, true)
-	for _, symbol := range free {
-		half := side.length(symbol.box) / 2
-		low, high := rng.low+half, rng.high-half
-		ideal := side.along(symbol.at)
-		slices.SortFunc(occupied, func(a, b nodeBox) int { return cmp.Compare(side.along(a.low), side.along(b.low)) })
-		at, ok := nearestFreePin(side, occupied, low, high, ideal, half+dotBoundaryGap)
-		if !ok {
-			if !rng.lowCut {
-				low = rng.low - half + 0.5
-			}
-			if !rng.highCut {
-				high = rng.high + half - 0.5
-			}
-			at, ok = nearestFreePin(side, occupied, low, high, ideal, half)
+	slices.SortStableFunc(fixed, func(a, b boundarySymbol) int {
+		switch {
+		case a.routed == b.routed:
+			return 0
+		case a.routed:
+			return -1
+		default:
+			return 1
 		}
-		pin := symbol.box
-		if ok {
-			pin = box.sideBox(side, pin, at, true)
-			moved[symbol.id] = pin
+	})
+	var pending []boundarySymbol
+	for _, symbol := range fixed {
+		if slices.ContainsFunc(occupied, func(pin nodeBox) bool { return pin.overlap(symbol.box) > 0 }) {
+			pending = append(pending, symbol)
+		} else {
+			occupied = append(occupied, symbol.box)
 		}
-		occupied = append(occupied, pin)
+	}
+	pending = append(pending, free...)
+	if len(pending) == 0 {
+		return moved
+	}
+	slices.SortStableFunc(pending, func(a, b boundarySymbol) int { return cmp.Compare(side.along(a.at), side.along(b.at)) })
+	slices.SortFunc(occupied, func(a, b nodeBox) int { return cmp.Compare(side.along(a.low), side.along(b.low)) })
+	positions := packSidePins(box, side, occupied, pending)
+	for i, symbol := range pending {
+		moved[symbol.id] = box.sideBox(side, symbol.box, positions[i], true)
 	}
 	return moved
 }
 
-func nearestFreePin(side boundarySide, occupied []nodeBox, low, high, ideal, clearance float64) (float64, bool) {
-	best, distance := 0.0, math.Inf(1)
-	try := func(end float64) {
+// packSidePins retries the whole batch without gaps before allowing corner overhang.
+func packSidePins(box nodeBox, side boundarySide, occupied []nodeBox, pins []boundarySymbol) []float64 {
+	low, high := side.along(box.low), side.along(box.high)
+	const half = dotPinSize / 2
+	end := high
+	for _, pin := range occupied {
+		end = math.Max(end, side.along(pin.high))
+	}
+	positions := make([]float64, len(pins))
+	for _, span := range []struct{ low, high, gap float64 }{
+		{low + half, high - half, dotBoundaryGap},
+		{low + half, high - half, 0},
+		{low - half + 0.5, high + half - 0.5, 0},
+		{low - half + 0.5, end + float64(len(pins))*dotPinSize, 0},
+	} {
+		slots := sidePinSlots(side, occupied, span.low, span.high, half+span.gap)
+		step := dotPinSize + span.gap
+		if !latestSideSlots(slots, positions, step) {
+			continue
+		}
+		minimum := span.low
+		for i, pin := range pins {
+			ideal := side.along(pin.at)
+			best, distance := positions[i], math.Inf(1)
+			for _, slot := range slots {
+				start := math.Max(slot.low, minimum)
+				end := math.Min(slot.high, positions[i])
+				if start > end {
+					continue
+				}
+				at := math.Max(start, math.Min(ideal, end))
+				if d := math.Abs(at - ideal); d < distance {
+					best, distance = at, d
+				}
+			}
+			positions[i], minimum = best, best+step
+		}
+		break
+	}
+	return positions
+}
+
+type sidePinSlot struct{ low, high float64 }
+
+func sidePinSlots(side boundarySide, occupied []nodeBox, low, high, clearance float64) []sidePinSlot {
+	var slots []sidePinSlot
+	add := func(end float64) {
 		start, end := math.Ceil(2*low)/2, math.Floor(2*end)/2
 		if start <= end {
-			at := math.Max(start, math.Min(ideal, end))
-			if d := math.Abs(at - ideal); d < distance {
-				best, distance = at, d
-			}
+			slots = append(slots, sidePinSlot{start, end})
 		}
 	}
 	for _, pin := range occupied {
-		try(math.Min(high, side.along(pin.low)-clearance))
+		add(math.Min(high, side.along(pin.low)-clearance))
 		low = math.Max(low, side.along(pin.high)+clearance)
 	}
-	try(high)
-	return best, !math.IsInf(distance, 1)
+	add(high)
+	return slots
+}
+
+// latestSideSlots reserves enough room for every later pin before placing earlier ones.
+func latestSideSlots(slots []sidePinSlot, positions []float64, step float64) bool {
+	i, limit := len(positions)-1, math.Inf(1)
+	for _, slot := range slices.Backward(slots) {
+		for at := math.Min(slot.high, limit); at >= slot.low; at -= step {
+			positions[i], limit = at, at-step
+			i--
+			if i < 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // symbolRun is a run of pins laid a gap apart along a side, centred on the mean of where

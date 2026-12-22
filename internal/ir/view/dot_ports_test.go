@@ -1,11 +1,106 @@
 package view
 
 import (
+	"fmt"
 	"math"
 	"regexp"
 	"strings"
 	"testing"
 )
+
+func TestDOTCrowdedSidePinMixes(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		height  float64
+		placedY []float64
+		wiredY  []float64
+		free    int
+	}{
+		{"one", 36, nil, []float64{18}, 0},
+		{"two", 48, []float64{10}, []float64{30}, 0},
+		{"height 36", 36, []float64{8}, []float64{28}, 1},
+		{"height 48", 48, nil, []float64{24}, 3},
+		{"colliding reservations", 60, []float64{30}, []float64{30}, 1},
+		{"noncolliding reservations", 60, []float64{12, 24}, []float64{36}, 1},
+		{"room for gaps", 80, []float64{15}, []float64{40, 65}, 1},
+		{"only inferred", 48, nil, nil, 4},
+		{"overhang", 36, nil, []float64{18}, 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sender := &Node{ID: "n1", Name: "sender", Geometry: &Geometry{X: 60, Y: 120, Width: 100, Height: tc.height, HasSize: true}}
+			receiver := &Node{ID: "n2", Name: "receiver", Geometry: &Geometry{X: 320, Y: 120, Width: 100, Height: tc.height, HasSize: true}}
+			r := &Rendering{Kind: KindInterconnection, Canvas: &Canvas{Width: 600, Height: 300, HasSize: true},
+				Roots: []*Node{{ID: "n0", Name: "System", Children: []*Node{sender, receiver}}},
+			}
+			add := func(name string) *Port {
+				receiver.Ports = append(receiver.Ports, Port{ID: fmt.Sprintf("n2.%d", len(receiver.Ports)), Name: name, Direction: PortIn})
+				return &receiver.Ports[len(receiver.Ports)-1]
+			}
+			wantY := map[string]float64{}
+			for i, y := range tc.placedY {
+				port := add(fmt.Sprintf("placed%c", 'A'+i))
+				port.Geometry = &Geometry{X: 314, Y: 120 + y}
+				collides := false
+				for _, wire := range tc.wiredY {
+					collides = collides || math.Abs(wire-y) < dotPinSize
+				}
+				if !collides {
+					wantY[port.ID] = y - 180
+				}
+			}
+			for i, y := range tc.wiredY {
+				port := add(fmt.Sprintf("wired%c", 'A'+i))
+				wantY[port.ID] = y - 180
+				out := Port{ID: fmt.Sprintf("n1.%d", i), Name: fmt.Sprintf("output%c", 'A'+i), Direction: PortOut}
+				sender.Ports = append(sender.Ports, out)
+				r.Edges = append(r.Edges, Edge{From: sender.ID, To: receiver.ID, FromPort: out.ID, ToPort: port.ID,
+					Kind: EdgeConnection, Route: []Point{{X: 160, Y: 120 + y}, {X: 320, Y: 120 + y}}})
+			}
+			if len(r.Edges) == 0 {
+				r.Edges = []Edge{{From: sender.ID, To: receiver.ID, Kind: EdgeConnection, Route: []Point{{X: 160, Y: 150}, {X: 320, Y: 150}}}}
+			}
+			for i := range tc.free {
+				add(fmt.Sprintf("free%c", 'A'+i))
+			}
+			got, err := r.DOTWith(Options{Direction: DirectionLeftRight, Lines: LinesOrtho, Ports: PortsFull})
+			if err != nil {
+				t.Fatal(err)
+			}
+			boxes := pinnedBoxes(t, got)
+			for i, port := range receiver.Ports {
+				pin := boxes[port.ID]
+				if pin.centre().X != 314 {
+					t.Errorf("%s not on the west side: %v", port.Name, pin)
+				}
+				if y, ok := wantY[port.ID]; ok && pin.centre().Y != y {
+					t.Errorf("%s moved vertically from %g to %g", port.Name, y, pin.centre().Y)
+				}
+				for _, prior := range receiver.Ports[:i] {
+					if pin.overlaps(boxes[prior.ID]) {
+						t.Errorf("%s (%v) overlaps %s (%v)", port.Name, pin.centre(), prior.Name, boxes[prior.ID].centre())
+					}
+				}
+			}
+			routes := dotRoutedEdge.FindAllStringSubmatch(got, -1)
+			if len(routes) != len(r.Edges) {
+				t.Fatalf("emitted %d explicit routes, want %d", len(routes), len(r.Edges))
+			}
+			for _, edge := range routes {
+				if y, ok := wantY[edge[2]]; ok {
+					want := fmt.Sprintf("160,%[1]g 160,%[1]g 320,%[1]g 320,%[1]g", -y)
+					if edge[3] != want {
+						t.Errorf("route to %s = %s, want %s", edge[2], edge[3], want)
+					}
+				}
+			}
+			frame := clusterBoxes(t, got)["n0"]
+			checkCrowdedPinLabels(t, got, boxes, receiver.Ports, frame)
+			if t.Failed() {
+				t.Log(got)
+			}
+		})
+	}
+}
 
 func TestDOTCrowdedSideKeepsAuthoredPinsAndNearbyLabels(t *testing.T) {
 	r := &Rendering{Kind: KindInterconnection,
@@ -75,6 +170,47 @@ func TestDOTCrowdedSideKeepsAuthoredPinsAndNearbyLabels(t *testing.T) {
 	}
 	if len(labels) != 3 {
 		t.Errorf("expected three labeled pins on the crowded side, got %v", labels)
+	}
+}
+
+func checkCrowdedPinLabels(t *testing.T, dot string, boxes map[string]nodeBox, ports []Port, frame nodeBox) {
+	t.Helper()
+	xlp := regexp.MustCompile(`xlp="([^,]+),([^"]+)"`)
+	attrs := map[string]string{}
+	for _, node := range dotPinnedNode.FindAllStringSubmatch(dot, -1) {
+		attrs[node[1]] = node[2]
+	}
+	labels := map[string]nodeBox{}
+	for _, port := range ports {
+		pos := xlp.FindStringSubmatch(attrs[port.ID])
+		_, name, _ := strings.Cut(attrs[port.ID], `xlabel="`)
+		name, _, _ = strings.Cut(name, `"`)
+		if pos == nil || strings.TrimPrefix(name, "^") != port.Name {
+			t.Errorf("pin %s (%s) lacks its own named and positioned label", port.ID, port.Name)
+			continue
+		}
+		at := Point{X: dotNumber(t, pos[1]), Y: -dotNumber(t, pos[2])}
+		width, height := dotTextExtent([]string{name}, dotPinPts)
+		label := labelBox(at, width, height)
+		pin := boxes[port.ID]
+		if math.Abs(at.Y-pin.centre().Y) > dotPinSize/2+height/2+labelGap+1e-6 ||
+			pin.low.X-label.high.X > 2*labelGap+1e-6 || label.low.X > pin.high.X {
+			t.Errorf("%s label %v is not beside its pin %v", name, at, pin.centre())
+		}
+		if !frame.holds(label.low) || !frame.holds(label.high) {
+			t.Errorf("%s label %v is outside the enclosing frame %v", name, label, frame)
+		}
+		for other, bounds := range labels {
+			if label.overlap(bounds) > 1e-6 {
+				t.Errorf("%s label overlaps %s", name, other)
+			}
+		}
+		for id, box := range boxes {
+			if label.overlap(box) > 1e-6 {
+				t.Errorf("%s label overlaps %s", name, id)
+			}
+		}
+		labels[name] = label
 	}
 }
 

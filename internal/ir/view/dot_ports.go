@@ -97,7 +97,7 @@ func (w *dotWriter) placePorts(node *Node, ends map[string]routeEnd) {
 			centre := box.centre()
 			side := box.nearestSide(at, Point{X: at.X - centre.X, Y: at.Y - centre.Y})
 			w.pins[port.ID] = pinBox(box, side, at)
-			sides[side] = append(sides[side], boundarySymbol{id: port.ID, box: w.pins[port.ID], at: at, from: at})
+			sides[side] = append(sides[side], boundarySymbol{id: port.ID, box: w.pins[port.ID], at: at, from: at, routed: ok})
 		case port.Geometry.placed():
 			// The node is boxed round the port: its square stays centred on its Layout.
 			at := port.Geometry.centre()
@@ -105,7 +105,7 @@ func (w *dotWriter) placePorts(node *Node, ends map[string]routeEnd) {
 		case ok:
 			side := box.pinSide(end.at, end.next)
 			w.pins[port.ID] = pinBox(box, side, end.at)
-			sides[side] = append(sides[side], boundarySymbol{id: port.ID, box: w.pins[port.ID], at: end.at, from: end.next})
+			sides[side] = append(sides[side], boundarySymbol{id: port.ID, box: w.pins[port.ID], at: end.at, from: end.next, routed: true})
 		default:
 			side := w.portSide(port)
 			free[side] = append(free[side], port)
@@ -186,6 +186,12 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 	if !w.pinNode(node) {
 		return
 	}
+	var frame *nodeBox
+	if enclosing := w.enclosing[node.ID]; len(enclosing) > 0 {
+		if bounds, ok := w.boxes[enclosing[len(enclosing)-1]]; ok {
+			frame = &bounds
+		}
+	}
 	for _, port := range w.ports.of(node) {
 		attrs := []string{"shape=box"}
 		if port.Parameter {
@@ -204,7 +210,7 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 			if text != "" && w.lines == LinesOrtho && w.routed > 0 &&
 				(w.direction == DirectionLeftRight || w.direction == DirectionRightLeft) {
 				if side := w.pinNodeSide(node, port); !side.across() {
-					at := w.placeSidePinLabel(box, side, text)
+					at := w.placeSidePinLabel(box, side, text, frame)
 					attrs = append(attrs, "xlp="+dotQuote(w.dotPoint(at)))
 				}
 			}
@@ -215,9 +221,9 @@ func (w *dotWriter) writePins(node *Node, indent string) {
 
 // placeSidePinLabel finds room above or below a horizontal pin, trying
 // farther out to the side if nearby boxes crowd its lane.
-func (w *dotWriter) placeSidePinLabel(pin nodeBox, side boundarySide, text string) Point {
-	width, height := dotTextExtent(strings.Split(text, "\n"), dotPinPts)
-	width, height = width+2*labelGap, height+2*labelGap
+func (w *dotWriter) placeSidePinLabel(pin nodeBox, side boundarySide, text string, frame *nodeBox) Point {
+	textWidth, textHeight := dotTextExtent(strings.Split(text, "\n"), dotPinPts)
+	width, height := textWidth+2*labelGap, textHeight+2*labelGap
 	x, outer := pin.low.X+width/2, pin.high.X+width/2
 	if side == leftSide {
 		x, outer = pin.high.X-width/2, pin.low.X-width/2
@@ -247,6 +253,7 @@ func (w *dotWriter) placeSidePinLabel(pin nodeBox, side boundarySide, text strin
 			add(pictureBox(picture))
 		}
 	}
+	outerObstacles := slices.Clone(obstacles)
 	for _, box := range w.pinLabelBoxes {
 		add(box)
 	}
@@ -275,28 +282,85 @@ func (w *dotWriter) placeSidePinLabel(pin nodeBox, side boundarySide, text strin
 		insideHeight := height - math.Max(0, -b.low.Y) - math.Max(0, b.high.Y-c.Height)
 		return math.Max(0, insideWidth) * math.Max(0, insideHeight)
 	}
-	centre := pin.centre()
+	inFrame := func(at Point) float64 {
+		if frame == nil {
+			return 0
+		}
+		label := labelBox(at, textWidth, textHeight)
+		if frame.holds(label.low) && frame.holds(label.high) {
+			return 0
+		}
+		return math.Min(0, label.overlap(*frame)-textWidth*textHeight)
+	}
+	compareCoverage := func(a, b Point) int {
+		return cmp.Or(cmp.Compare(onCanvas(a), onCanvas(b)), cmp.Compare(inFrame(a), inFrame(b)))
+	}
 	at, displaced := lower, below > pin.high.Y
-	preference := cmp.Compare(onCanvas(upper), onCanvas(lower))
+	preference := compareCoverage(upper, lower)
 	if preference > 0 || preference == 0 && pin.low.Y-above < below-pin.high.Y {
 		at, displaced = upper, above < pin.low.Y
 	}
-	if displaced {
-		coverage := onCanvas(at)
+	if displaced || inFrame(at) < 0 {
+		centre := pin.centre()
 		found := false
-		for _, y := range [2]float64{centre.Y + height/2, centre.Y - height/2} {
-			candidate := Point{X: outer, Y: y}
+		const labelSpacing = 0.25
+		offset := textHeight/2 + labelGap/2
+		offsets := []float64{0, offset, -offset, height / 2, -height / 2}
+		ideal := centre.Y
+		if frame != nil {
+			top, bottom := frame.low.Y+textHeight/2, frame.high.Y-textHeight/2
+			for _, neighbor := range w.pins {
+				c := neighbor.centre()
+				if centerline := c.X == centre.X; !centerline || c.Y < frame.low.Y || c.Y > frame.high.Y {
+					continue
+				}
+				if c.Y < centre.Y {
+					top += textHeight + labelSpacing
+				} else if c.Y > centre.Y {
+					bottom -= textHeight + labelSpacing
+				}
+			}
+			if top <= bottom {
+				ideal = math.Max(top, math.Min(ideal, bottom))
+				offsets = append(offsets, ideal-centre.Y)
+			}
+		}
+		nearby := make([]nodeBox, 0, len(w.pinLabelBoxes))
+		for _, prior := range w.pinLabelBoxes {
+			w, h := prior.size()
+			prior = labelBox(prior.centre(), w-2*labelGap, h-2*labelGap)
+			if prior.low.X >= outer+textWidth/2 || prior.high.X <= outer-textWidth/2 {
+				continue
+			}
+			nearby = append(nearby, prior)
+			offsets = append(offsets, prior.high.Y+textHeight/2+labelSpacing-centre.Y, prior.low.Y-textHeight/2-labelSpacing-centre.Y)
+		}
+		slices.SortStableFunc(offsets, func(a, b float64) int {
+			a, b = centre.Y+a, centre.Y+b
+			if c := cmp.Compare(math.Abs(a-ideal), math.Abs(b-ideal)); c != 0 || frame == nil {
+				return c
+			}
+			middle := frame.centre().Y
+			return cmp.Compare(math.Abs(a-middle), math.Abs(b-middle))
+		})
+		for _, d := range offsets {
+			if math.Abs(d) > height/2 {
+				continue
+			}
+			candidate := Point{X: outer, Y: centre.Y + d}
 			bounds := labelBox(candidate, width, height)
 			if side == leftSide {
 				bounds.high.X = pin.low.X
 			} else {
 				bounds.low.X = pin.high.X
 			}
-			inside := onCanvas(candidate)
-			if (inside > coverage || inside == coverage && !found) &&
-				!slices.ContainsFunc(obstacles, func(box nodeBox) bool { return bounds.overlap(box) > 0 }) &&
-				!w.routeCoversPinLabel(labelBox(candidate, width-2*labelGap, height-2*labelGap)) {
-				at, coverage, found = candidate, inside, true
+			coverage := compareCoverage(candidate, at)
+			label := labelBox(candidate, textWidth, textHeight)
+			if (coverage > 0 || coverage == 0 && !found) &&
+				!slices.ContainsFunc(outerObstacles, func(box nodeBox) bool { return bounds.overlap(box) > 0 }) &&
+				!slices.ContainsFunc(nearby, func(box nodeBox) bool { return label.overlap(box) > 0 }) &&
+				!w.routeCoversPinLabel(label) {
+				at, found = candidate, true
 			}
 		}
 	}

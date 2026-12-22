@@ -114,7 +114,7 @@ func TestDOTSidePinLabelAvoidsForegroundPicture(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			picture.Above = tc.above
 			w := &dotWriter{pictures: []Picture{picture}, pictureRefusals: []error{tc.refusal}}
-			at := w.placeSidePinLabel(pin, rightSide, "output")
+			at := w.placeSidePinLabel(pin, rightSide, "output", nil)
 			if (at.Y < pin.low.Y) != tc.wantAbove {
 				t.Errorf("label at %v, want above pin: %v", at, tc.wantAbove)
 			}
@@ -138,7 +138,7 @@ func TestDOTSidePinLabelPrefersRoomInsideCanvas(t *testing.T) {
 			canvas.HasSize = tc.sized
 			pin := pinAround(Point{X: 80, Y: tc.y})
 			w := &dotWriter{canvas: &canvas}
-			at := w.placeSidePinLabel(pin, rightSide, "output")
+			at := w.placeSidePinLabel(pin, rightSide, "output", nil)
 			if (at.Y < pin.low.Y) != tc.wantAbove {
 				t.Errorf("label at %v, want above pin: %v", at, tc.wantAbove)
 			}
