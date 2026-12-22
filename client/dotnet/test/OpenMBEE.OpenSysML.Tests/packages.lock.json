@@ -269,11 +269,19 @@
       "openmbee.opensysml.conformance": {
         "type": "Project",
         "dependencies": {
-          "OpenMBEE.OpenSysML": "[0.11.0, )"
+          "OpenMBEE.OpenSysML": "[0.14.0, )"
         }
       },
       "openmbee.opensysml.metamodel": {
         "type": "Project"
+      },
+      "openmbee.opensysml.wasm": {
+        "type": "Project",
+        "dependencies": {
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.13, )",
+          "OpenMBEE.OpenSysML": "[0.14.0, )",
+          "Wasmtime": "[51.0.2, )"
+        }
       },
       "Google.Protobuf": {
         "type": "CentralTransitive",
@@ -299,6 +307,12 @@
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.13"
         }
+      },
+      "Wasmtime": {
+        "type": "CentralTransitive",
+        "requested": "[51.0.2, )",
+        "resolved": "51.0.2",
+        "contentHash": "GMSOkLtx66c1lZB2g2vNdy8jmNzdp4tK5JUV3GfByelfkI5dltYhDDKReBwFOF/nzESUtuocxxY8oU0VFaxN/Q=="
       }
     }
   }

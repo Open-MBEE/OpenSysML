@@ -45,6 +45,7 @@ env:
     client/python/opensysml/proto/sysml_pb2_grpc.py
     client/node/src/generated/sysml_pb.ts
     client/rust/opensysml/src/proto/sysml/sysml.rs
+    client/rust/opensysml/src/proto/sysml.descriptor.binpb
     client/rust/conformance/sysml.descriptor.binpb
     client/dotnet/src/OpenMBEE.OpenSysML/Wire/Sysml.cs
     client/dotnet/src/OpenMBEE.OpenSysML/Wire/SysmlGrpc.cs

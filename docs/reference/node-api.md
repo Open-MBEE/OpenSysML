@@ -96,7 +96,8 @@ const wheel = tree.byId(id);                 // any object the instantiation pro
 wheel.reachedBy;                             // InstanceReach: owner id, feature, index, path; undefined for the root
 wheel.ownerId; wheel.path;                   // 1n, "wheels[2]"
 tree.owner(wheel);                           // the holding object
-await model.instancePaths(wheel);            // InstancePaths: every root-relative path, aliases included
+await model.instancePaths(wheel.id);         // InstancePaths: every root-relative path, aliases included
+await model.getInstance(wheel.id);           // GetInstance: the held object and its graph
 await model.instancePaths("Demo::Car.wheels[2]"); // by path, or by id
 ```
 
@@ -113,7 +114,8 @@ need `symbol_derived_reads` (and `includeImplied: true` beside `properties` need
 `element_properties_implied`), `elementProperties` needs
 `element_properties` (and `element_properties_implied` for `includeImplied: true` beside
 `{ name }`, `{ id }` or `{ element }`, which reads the implied relationships as elements) and
-`instancePaths` needs `instance_paths`; each refusal is a
+`instancePaths` needs `instance_paths`. `getInstance` takes a bigint ID or a string path
+and needs `instance_fetch`; each refusal is a
 `MissingCapabilityError` naming the capability.
 
 `annotatingMetadataIds` names the metadata usages annotating a symbol: its own `#M` prefixes and

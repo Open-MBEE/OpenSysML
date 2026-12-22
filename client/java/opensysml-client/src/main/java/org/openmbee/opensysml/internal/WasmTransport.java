@@ -46,6 +46,7 @@ public final class WasmTransport implements RpcTransport {
 
   private final Duration timeout;
   private final Duration startupTimeout;
+  private final int maxResponseBytes;
   private final AtomicBoolean starting = new AtomicBoolean(true);
   private final PipedInputStream guestStdin = new PipedInputStream(65536);
   private final PipedInputStream hostInput = new PipedInputStream(65536);
@@ -60,22 +61,23 @@ public final class WasmTransport implements RpcTransport {
   private long nextId;
 
   public static WasmTransport open(Path module, Optional<Path> directory, Duration startupTimeout,
-      Duration timeout) {
+      Duration timeout, int maxResponseBytes) {
     if (!Files.isRegularFile(module)) {
       throw new ServiceStartException("no wasip1 module at " + module);
     }
     JsonBodies.requireOnClasspath();
     try {
-      return new WasmTransport(module, directory, startupTimeout, timeout);
+      return new WasmTransport(module, directory, startupTimeout, timeout, maxResponseBytes);
     } catch (IOException e) {
       throw new ServiceStartException("could not open streams for " + module, e);
     }
   }
 
   private WasmTransport(Path module, Optional<Path> directory, Duration startupTimeout,
-      Duration timeout) throws IOException {
+      Duration timeout, int maxResponseBytes) throws IOException {
     this.startupTimeout = startupTimeout;
     this.timeout = timeout;
+    this.maxResponseBytes = maxResponseBytes;
     engine = daemon(() -> run(module, directory), "opensysml-wasm-engine");
     engine.start();
   }
@@ -157,7 +159,8 @@ public final class WasmTransport implements RpcTransport {
         Thread.currentThread().interrupt();
         throw new TransportException(method + " was interrupted", e);
       } catch (ExecutionException e) {
-        if (first && e.getCause() instanceof TransportException failure) {
+        if (first && e.getCause() instanceof TransportException failure
+            && failure.status() != StatusCode.RESOURCE_EXHAUSTED) {
           throw new ServiceStartException("could not start sysml-wasm: " + failure.getMessage(),
               failure);
         }
@@ -280,6 +283,11 @@ public final class WasmTransport implements RpcTransport {
     }
     if (length < 0) {
       throw new IOException("missing sysml-wasm Content-Length");
+    }
+    if (length > maxResponseBytes) {
+      replies.skipNBytes(length);
+      throw new TransportException(StatusCode.RESOURCE_EXHAUSTED,
+          "sysml-wasm response exceeds " + maxResponseBytes + " bytes", null);
     }
     byte[] data = replies.readNBytes(length);
     if (data.length != length) {

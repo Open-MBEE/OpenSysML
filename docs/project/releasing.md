@@ -2392,13 +2392,14 @@ lockfiles keep working) and fixed in the next core patch release.
 
 ## Releasing the .NET client to NuGet
 
-The `v*` tag publishes nine packages to [nuget.org](https://www.nuget.org/), all at the core's
+The `v*` tag publishes ten packages to [nuget.org](https://www.nuget.org/), all at the core's
 version, through [`release-nuget.yml`](../../.github/workflows/release-nuget.yml):
 
 | Package | What it is |
 |---|---|
 | `OpenMBEE.OpenSysML` | The client library, with its symbols (`.snupkg`) and Source Link |
 | `OpenMBEE.OpenSysML.Metamodel` | The metamodel library, likewise |
+| `OpenMBEE.OpenSysML.Wasm` | The in-process engine, which runs a wasip1 `sysml-wasm` under Wasmtime; likewise |
 | `OpenMBEE.OpenSysML.Generate` | The typed-code generator, a .NET tool: `opensysml-generate` |
 | `OpenMBEE.OpenSysML.Service.<rid>` | The release's `sysml-grpc` for `linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64` or `win-x64`, under `runtimes/<rid>/native/` |
 | `OpenMBEE.OpenSysML.Service` | Depends on all five at exactly its own version |
@@ -2442,7 +2443,7 @@ runs none of the tag's code.
    under the CircleCI pipeline's identity, as `release-pypi.yml` does.
 3. `client/dotnet/scripts/pack-nuget.py pack` refuses a binary whose digest is not the
    manifest's, stamps the client's `release-digests.json` from the manifest in the working copy
-   (`pin_release_checksums.py --table`), packs the nine packages and fails unless each holds
+   (`pin_release_checksums.py --table`), packs the ten packages and fails unless each holds
    exactly what it should: the Service packages the release's bytes, the client assembly the
    five pins of its own release, the libraries a Source Link commit, every package the license,
    the README and the tag's version.
@@ -2451,7 +2452,7 @@ runs none of the tag's code.
    must start the packaged binary and report the release's version. It also installs the
    generator as a tool from its package and runs it.
 5. **`nuget`**, in the `nuget` environment with `id-token: write`, asks nuget.org for each of
-   the nine. All present fails the run: a nuget.org version is immutable, so a re-run of a
+   the ten. All present fails the run: a nuget.org version is immutable, so a re-run of a
    published release is expected to fail there and needs no action. Otherwise it logs in
    (`NuGet/login`) and pushes the missing ones, dependencies first; each library's `.snupkg`
    goes with its `.nupkg`.
@@ -2465,7 +2466,7 @@ trusted-publishing policy above covers both. For such a tag `pack` takes the cor
 the wheel on the night's release and packs `<core>-nightly.<yyyymmdd>.g<commit>`
 (`pack-nuget.py --core`), skips the unshipped-API check, since `develop` holds API a release
 has yet to ship, and verifies the manifest under the nightly workflow's GitHub identity instead
-of CircleCI's. `nuget` publishes nothing, and passes, when nuget.org already has all nine, so
+of CircleCI's. `nuget` publishes nothing, and passes, when nuget.org already has all ten, so
 re-running a night's failed jobs succeeds.
 
 ### Rehearsing and retrying
