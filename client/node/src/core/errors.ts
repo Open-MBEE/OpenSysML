@@ -81,13 +81,6 @@ export class ModelNotFoundError extends ServiceError {}
 /** The model is held, but not the requested object. */
 export class InstanceNotFoundError extends ServiceError {}
 
-/** An Instance could not be matched to a held object of the requested model. */
-export class InstanceReferenceError extends OpenSysMLError {
-  constructor(readonly instanceId: bigint, reason: string) {
-    super(`instance #${instanceId.toString()} ${reason}; use a verified held ID or path`);
-  }
-}
-
 /** The service could not read the source file a call named. */
 export class ModelFileNotFoundError extends ServiceError {}
 

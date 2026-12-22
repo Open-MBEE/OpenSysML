@@ -1,2 +1,2 @@
 - **The Node client now fetches held instances, exposes written declaration facts, and returns query result views.** It also reports when an instance graph is incomplete, supports more view-rendering options, and can start a private service with a user library and read its diagnostics.
-  Typed instance lookups accept objects decoded for the same model hash, even through another connection to the same service. Detached instances, a different model hash, or a mismatched held type raise `InstanceReferenceError`. If object identity is uncertain, use a verified held ID or path.
+  Use a held object's ID or path to fetch its graph.

@@ -32,15 +32,8 @@ root-relative paths to a held object (Julia: `instance_paths(model, object)`).
 The [shared conformance suite](clients.md#every-client-runs-the-same-conformance-suite)
 reports skipped scenarios as well as those each client exercises.
 
-For Node, both methods accept an `Instance` decoded for the same model hash,
-including a held verification result or an object obtained through another connection
-to the same service. They refuse a different model hash, a detached snapshot, or
-an ID now held under a different reported type with `InstanceReferenceError`.
-Typed lookup needs `instance_fetch`; the type check for `instancePaths` is a separate RPC.
-Without a population generation, matching hash, ID, and type do not establish
-object identity across eviction; values can change and paths are graph-relative.
-Use an ID or path you've verified names the
-intended held object in the current population.
+In Node, pass an ID or path verified against the model's current held population.
+`getInstance` requires `instance_fetch`; `instancePaths` requires only `instance_paths`.
 
 ## Capabilities
 

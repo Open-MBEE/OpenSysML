@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { before, test } from "node:test";
-import { InstanceReferenceError, InvalidRequestError, WrongKindError, connect } from "../src/node/index.js";
+import { InvalidRequestError, WrongKindError, connect } from "../src/node/index.js";
 import { useServiceBinary } from "./support/service.js";
 
 before(() => {
@@ -71,18 +71,6 @@ test("a definition runs on the subject named", async () => {
   const model = await connection.loads(MODEL);
   const result = await model.runAnalysis("An::CostAnalysis", { subject: "An::barge" });
   assert.deepEqual(result.outputs.get("total"), { kind: "real", value: 37.0 });
-});
-
-test("a named analysis subject cannot be used as a held instance", async () => {
-  await using connection = await connect();
-  const model = await connection.loads(MODEL);
-  const held = await model.instantiate("An::ship");
-  const result = await model.runAnalysis("An::CostAnalysis", { subject: "An::barge" });
-  const subject = result.instances[0];
-  assert.ok(subject);
-  assert.equal(subject.id, held.root.id);
-  await assert.rejects(model.getInstance(subject), InstanceReferenceError);
-  await assert.rejects(model.instancePaths(subject), InstanceReferenceError);
 });
 
 test("arguments bind the inputs", async () => {

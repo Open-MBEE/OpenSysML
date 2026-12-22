@@ -43,8 +43,8 @@ const wheel = tree.byId(2n);
 wheel?.reachedBy;                            // how the traversal reached it: owner, feature, index, path
 wheel?.path;                                 // "wheels[2]"
 tree.owner(wheel!);                          // the holding object, the root here
-await model.instancePaths(wheel!);           // every root-relative path to it, aliases included
-await model.getInstance(wheel!);             // fetch that held object and its reachable graph
+await model.instancePaths(wheel!.id);        // every root-relative path to it, aliases included
+await model.getInstance(wheel!.id);          // fetch that held object and its reachable graph
 ```
 
 `members`, `withLibraryMembers()` and `includeLibraryMembers` need the `symbol_members`
@@ -53,20 +53,10 @@ capability, `elementProperties` needs `element_properties` and `instancePaths` n
 that lacks it, and a symbol from a service without `symbol_members` enumerates no members
 (its `childIds` still name the owned ones).
 
-`getInstance` and `instancePaths` accept an `Instance` decoded for the same model
-hash, including held objects returned by verification or obtained through another
-connection to the same service. An `Instance` from another model or a JSON
-snapshot is refused. The client checks that the held ID still resolves to the
-same reported type, and throws `InstanceReferenceError` on a mismatch (for
-example, when a transient result's ID or an ID reused after eviction names a
-different type). Both typed lookups need `instance_fetch`; `instancePaths`
-checks the type with a separate fetch, not atomically with the path lookup.
-The service does not send a population generation. Feature values can change,
-and traversal paths are relative to the returned graph, so neither is a stable
-identity for objects with the same model hash, ID, and reported type.
-When in doubt, pass an ID or path you've verified names
-the intended held object in the current population; don't reuse a transient
-result's ID blindly.
+`getInstance` requires `instance_fetch` and takes a bigint ID or a string path.
+For either method, use an ID or path you have verified names the intended
+object in the current held population. IDs from transient results or other
+populations are not held-object references.
 
 `annotatingMetadataIds` names the metadata usages annotating a symbol: its own `#M` prefixes and
 body `@M` usages, then the ones naming it in an `about` clause elsewhere, which `childIds` and

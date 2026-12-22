@@ -341,7 +341,6 @@ export {
   ModelFileNotFoundError,
   ModelNotFoundError,
   InstanceNotFoundError,
-  InstanceReferenceError,
   OpenSysMLError,
   ParseError,
   QueryError,
