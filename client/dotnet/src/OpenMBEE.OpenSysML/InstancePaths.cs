@@ -14,10 +14,12 @@ public sealed record InstancePaths
     /// <param name="isTruncated">Whether the service bounded its search short of every path.</param>
     /// <exception cref="ArgumentNullException"><paramref name="paths"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="paths"/> holds a null.</exception>
-    internal InstancePaths(IEnumerable<InstancePath> paths, bool isTruncated)
+    /// <param name="generation">The held population the paths were listed in.</param>
+    internal InstancePaths(IEnumerable<InstancePath> paths, bool isTruncated, long generation = 0)
     {
         Paths = new ValueList<InstancePath>(paths);
         IsTruncated = isTruncated;
+        Generation = generation;
     }
 
     /// <summary>
@@ -29,4 +31,7 @@ public sealed record InstancePaths
 
     /// <summary>Whether the service bounded its search short of every path: more reach the object than it lists, or one is deeper than it walks.</summary>
     public bool IsTruncated { get; }
+
+    /// <summary>The held population the paths were listed in, as <see cref="Instance.Generation"/> answers it.</summary>
+    public long Generation { get; }
 }

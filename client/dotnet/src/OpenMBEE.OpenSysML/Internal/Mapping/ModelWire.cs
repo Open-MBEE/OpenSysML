@@ -98,7 +98,10 @@ internal static class ModelWire
                 FeatureValue(entry.Value, method, $"{path}.feature_values[{ValueText.Quoted(entry.Key)}]"))),
             instance.ReachedBy is { } reach
                 ? new InstanceReach(reach.InstanceId, reach.FeatureName, reach.FeatureSymbolId, reach.Index, reach.Path)
-                : null);
+                : null)
+        {
+            Generation = instance.Generation,
+        };
 
     /// <summary>Reads what a GetElementProperties call answered without an error.</summary>
     /// <param name="response">The message.</param>
@@ -131,7 +134,8 @@ internal static class ModelWire
                     path.Path,
                     path.Steps.Select(step => new InstancePathStep(step.FeatureName, step.FeatureSymbolId, step.Index, step.InstanceId)))
                 : throw TransportException.Malformed(method, $"a path at paths[{i}] that names no root")),
-            response.Truncated);
+            response.Truncated,
+            response.Generation);
 
     private static ElementRef ElementRef(Wire.ElementRef element) => new(element.Id, element.QualifiedName, element.Metaclass);
 

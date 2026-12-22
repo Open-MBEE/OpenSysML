@@ -50,3 +50,6 @@
 [OSML0001]static OpenMBEE.OpenSysML.ViewHeaderField.operator !=(OpenMBEE.OpenSysML.ViewHeaderField? left, OpenMBEE.OpenSysML.ViewHeaderField? right) -> bool
 [OSML0001]static OpenMBEE.OpenSysML.ViewHeaderField.operator ==(OpenMBEE.OpenSysML.ViewHeaderField? left, OpenMBEE.OpenSysML.ViewHeaderField? right) -> bool
 [OSML0001]const OpenMBEE.OpenSysML.ConnectionOptions.UserLibraryVariable = "OPENSYSML_USER_LIBRARY_PATH" -> string!
+[OSML0001]OpenMBEE.OpenSysML.Instance.Generation.get -> long
+[OSML0001]OpenMBEE.OpenSysML.Instance.Generation.init -> void
+[OSML0001]OpenMBEE.OpenSysML.InstancePaths.Generation.get -> long
