@@ -458,6 +458,12 @@ internal sealed partial class ServiceRegistry(ServiceRegistry.Launcher launch)
         /// <summary>The service's process id.</summary>
         internal int ProcessId => entry.Process!.ProcessId;
 
+        /// <summary>The bearer token the service demands, or null for none.</summary>
+        internal string? Token => entry.Process!.Token;
+
+        /// <summary>The absolute path of the user library the service loads, or null for none.</summary>
+        internal string? UserLibraryPath => entry.Identity.UserLibraryPath;
+
         /// <summary>Whether other connections share the service.</summary>
         internal bool IsShared => entry.IsShared;
 

@@ -9,13 +9,15 @@ public sealed class ServerInfo : IEquatable<ServerInfo>
     /// <param name="version">The build version it reported; empty when it did not answer.</param>
     /// <param name="capabilities">The capabilities it advertised.</param>
     /// <param name="answered">Whether it answered GetServerInfo.</param>
-    internal ServerInfo(string version, Capabilities capabilities, bool answered)
+    /// <param name="userLibraryConfigured">Whether it was started with a user library.</param>
+    internal ServerInfo(string version, Capabilities capabilities, bool answered, bool userLibraryConfigured = false)
     {
         ArgumentNullException.ThrowIfNull(version);
         ArgumentNullException.ThrowIfNull(capabilities);
         Version = version;
         Capabilities = capabilities;
         Answered = answered;
+        UserLibraryConfigured = userLibraryConfigured;
     }
 
     /// <summary>
@@ -33,10 +35,17 @@ public sealed class ServerInfo : IEquatable<ServerInfo>
     /// </summary>
     public bool Answered { get; }
 
+    /// <summary>
+    /// Whether the service was started with a user library (<c>--user-library-path</c>), whose load diagnostics
+    /// <see cref="Connection.GetUserLibraryDiagnosticsAsync"/> reads; false for a service without one or too old to say.
+    /// </summary>
+    public bool UserLibraryConfigured { get; }
+
     /// <inheritdoc/>
     public bool Equals(ServerInfo? other) =>
         other is not null
         && Answered == other.Answered
+        && UserLibraryConfigured == other.UserLibraryConfigured
         && string.Equals(Version, other.Version, StringComparison.Ordinal)
         && Capabilities.Equals(other.Capabilities);
 
@@ -44,7 +53,7 @@ public sealed class ServerInfo : IEquatable<ServerInfo>
     public override bool Equals(object? obj) => Equals(obj as ServerInfo);
 
     /// <inheritdoc/>
-    public override int GetHashCode() => HashCode.Combine(Answered, StringComparer.Ordinal.GetHashCode(Version), Capabilities);
+    public override int GetHashCode() => HashCode.Combine(Answered, UserLibraryConfigured, StringComparer.Ordinal.GetHashCode(Version), Capabilities);
 
     /// <summary>The version and the number of capabilities.</summary>
     /// <returns>As <c>sysml-grpc v1.2.3, 72 capabilities</c>.</returns>

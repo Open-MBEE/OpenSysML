@@ -24,6 +24,13 @@ public class ServiceException : CallException
     /// <summary>What the service said, without the method and status the message prefixes it with.</summary>
     public string ServiceMessage { get; }
 
+    /// <summary>
+    /// A failed query's answer written as a <c>QVTSView::QueryResult</c> view, which the service sends with the status
+    /// when the query asked for one (<see cref="Model.QueryAsViewAsync"/>, <see cref="Model.RunDocumentQueryAsViewAsync"/>);
+    /// empty otherwise.
+    /// </summary>
+    public string ResultView { get; init; } = string.Empty;
+
     private static string Describe(StatusCode statusCode, string serviceMessage, string method)
     {
         ArgumentNullException.ThrowIfNull(serviceMessage);

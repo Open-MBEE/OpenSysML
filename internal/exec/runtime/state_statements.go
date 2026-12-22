@@ -582,7 +582,7 @@ func (h *stateStmtHost) statementOrder(at flowNode, stmts []lower.Statement) *lo
 // place, else of the behavior's body or a block within it.
 func (h *stateStmtHost) orderOf(at flowNode, stmts []lower.Statement) *lower.StatementOrder {
 	if at.graph != nil {
-		return h.perfs.ctx.model.flowNodeStatementOrder(at, h.flow.graph, stmts)
+		return at.graph.InPlaceOrder(at.id, h.flow.graph, stmts)
 	}
 	return h.bodyOrder(stmts)
 }
