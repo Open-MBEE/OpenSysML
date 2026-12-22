@@ -1609,9 +1609,7 @@ func (k aggregateKind) identity(n int64) semantics.Value {
 func (k aggregateKind) element(v semantics.Value) semantics.Value {
 	switch {
 	case k == aggregateRational && v.Kind == semantics.ValReal:
-		if r, ok := semantics.RationalOfReal(v.Real); ok {
-			return r
-		}
+		return rationalArgument(v)
 	case k == aggregateReal && v.IsExact():
 		return semantics.Value{Kind: semantics.ValReal, Real: v.AsReal()}
 	}

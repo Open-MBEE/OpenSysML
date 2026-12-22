@@ -13,6 +13,7 @@ import (
 
 	"github.com/Open-MBEE/OpenSysML/internal/semantic/identity"
 	"github.com/Open-MBEE/OpenSysML/internal/workspace/libs"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // TestPilotLibraryXMI asserts, in both directions, that the ids derived here are the
@@ -176,8 +177,8 @@ func readPilotLibraryXMI(t *testing.T) *pilotLibrary {
 	})
 	if os.IsNotExist(err) || (err == nil && len(lib.files) == 0) {
 		const hint = "pilot library XMI not downloaded (run ./scripts/download-pilot-library-xmi.sh)"
-		if os.Getenv(pilotLibraryXMIEnv) != "" {
-			t.Fatalf("%s=%s but %s", pilotLibraryXMIEnv, os.Getenv(pilotLibraryXMIEnv), hint)
+		if testgate.Required(pilotLibraryXMIEnv) {
+			t.Fatalf("%s=%s but %s", pilotLibraryXMIEnv, testgate.Value(pilotLibraryXMIEnv), hint)
 		}
 		fmt.Fprintf(os.Stderr, "\n!!! GATE NOT RUN: %s SKIPPED - %s.\n"+
 			"!!! CI sets %s=1, where an absent download fails instead of skipping.\n\n",

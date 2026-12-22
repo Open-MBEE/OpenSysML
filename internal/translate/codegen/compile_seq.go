@@ -26,6 +26,15 @@ func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, erro
 	if x, ok, err := fc.bindUnset(v, b, where, label); ok {
 		return x, err
 	}
+	// A Real bound to a quotient or an inexactly representable literal
+	// needs the original fraction as well as the rounded double.
+	if v.Type() == TypeReal && b.t == TypeReal && b.slot != nil {
+		_, x := stepped(v)
+		_, quotient := intQuotient(x)
+		if quotient || fc.exactness(v) == exactRational {
+			fc.c.widen(*b.slot)
+		}
+	}
 	switch ve := v.Type().Elem(); {
 	case b.t.Elem() == TypeReal && (ve == TypeInt || ve == TypeNum):
 		// An Integer written to a Real-typed feature stays an Integer.
@@ -35,7 +44,11 @@ func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, erro
 		fc.c.widen(*b.slot)
 		v = ToReal{X: v}
 	case b.t.Elem() == TypeNum && (ve == TypeInt || ve == TypeReal):
-		v = ToNum{X: v}
+		if v.Type().Scalar() {
+			v = toBoundNum(v)
+		} else {
+			v = ToNum{X: v}
+		}
 	case b.t.IsFn() && ve.IsFn() && v.Type() != b.t && v.Type() != b.t.Elem():
 		// A write of other functions widens the feature to them too.
 		if !fnSubset(ve, b.t) {
@@ -79,6 +92,35 @@ func (fc *funcCompiler) bind(v Expr, b binding, where, label string) (Expr, erro
 		return many, nil
 	}
 	return Checked{X: many, M: b.m, R: b.r, Unique: b.unique, Where: label}, nil
+}
+
+// toBoundNum lifts a scalar Real or Integer expression to TypeNum, preserving
+// the exact source of any literal or integer quotient in each branch.
+func toBoundNum(v Expr) Expr {
+	switch w := v.(type) {
+	case Steps:
+		w.X = toBoundNum(w.X)
+		return w
+	case Let:
+		w.In = toBoundNum(w.In)
+		return w
+	case Cond:
+		w.Then = toBoundNum(w.Then)
+		w.Else = toBoundNum(w.Else)
+		w.T = TypeNum
+		return w
+	case Refusal:
+		w.T = TypeNum
+		return w
+	}
+	if v.Type() == TypeReal {
+		if q, ok := intQuotient(v); ok {
+			// Evaluate each operand once, before the quotient is rounded.
+			q.T = TypeNum
+			return q
+		}
+	}
+	return ToNum{X: v}
 }
 
 // toMany views v as a collection of type t.
@@ -387,8 +429,16 @@ func (fc *funcCompiler) equality(n *ast.OperatorExpr, l, r Expr) (Expr, error) {
 		}
 		if lt != rt || lt == TypeNum {
 			// Numbers compare by value under `==`, and by kind too under `===`.
-			l, _ = fc.coerce(l, TypeNum, "")
-			r, _ = fc.coerce(r, TypeNum, "")
+			if lt != TypeNum && fc.canBoundNum(l) {
+				l = toBoundNum(l)
+			} else {
+				l, _ = fc.coerce(l, TypeNum, "")
+			}
+			if rt != TypeNum && fc.canBoundNum(r) {
+				r = toBoundNum(r)
+			} else {
+				r, _ = fc.coerce(r, TypeNum, "")
+			}
 			if ident {
 				op = n.Operator
 			}

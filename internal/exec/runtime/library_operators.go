@@ -410,7 +410,7 @@ func realOperand(_ *Context, name, param string, val Value) (Value, error) {
 		return val, nil
 	}
 	if val.Kind == ValConst && val.Const.IsNumeric() {
-		return Value{Kind: ValConst, Const: semantics.Value{Kind: semantics.ValReal, Real: asReal(val.Const)}}, nil
+		return realHeld(val)
 	}
 	return Value{}, operandMismatch(name, param, "a Real", val)
 }
@@ -422,12 +422,9 @@ func rationalOperand(_ *Context, name, param string, val Value) (Value, error) {
 	if isInfinity(val) {
 		return val, nil
 	}
-	if val.Kind == ValConst && val.Const.IsExact() {
-		return Value{Kind: ValConst, Const: semantics.RatOf(val.Const)}, nil
-	}
-	if val.Kind == ValConst && val.Const.Kind == semantics.ValReal {
-		if r, ok := semantics.RationalOfReal(val.Const.Real); ok {
-			return Value{Kind: ValConst, Const: r}, nil
+	if val.Kind == ValConst {
+		if q := rationalArgument(val.Const); q.IsExact() {
+			return ConstValue(semantics.RatOf(q)), nil
 		}
 	}
 	return Value{}, operandMismatch(name, param, "a Rational", val)

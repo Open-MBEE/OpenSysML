@@ -263,6 +263,15 @@ type sysmlBigKey string
 // sysmlKey is v as a map key: equal elements, and only they, share one.
 func sysmlKey[T sysmlElem](v T) any {
 	if n, ok := any(v).(sysmlNum); ok {
+		if n.source != nil {
+			if n.source.IsInt() {
+				return sysmlKey(sysmlWrap(n.source.Num()))
+			}
+			if f, exact := n.source.Float64(); exact {
+				return f
+			}
+			return sysmlBigKey(n.source.RatString())
+		}
 		// A whole Real keys as the Integer it equals.
 		if n.real && (n.r != math.Trunc(n.r) || math.IsInf(n.r, 0)) {
 			return n.r

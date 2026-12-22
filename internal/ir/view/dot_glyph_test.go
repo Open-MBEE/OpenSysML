@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // drawnTriangle is a hollow triangle of a drawn edge, with the circles that follow it in its group.
@@ -245,7 +247,7 @@ func anyDot(t *testing.T) string {
 	t.Helper()
 	path, err := locateHostDot(t)
 	if err != nil {
-		if os.Getenv("OPENSYSML_REQUIRE_PDF_TOOLCHAIN") != "" {
+		if testgate.Required("OPENSYSML_REQUIRE_PDF_TOOLCHAIN") {
 			t.Fatalf("OPENSYSML_REQUIRE_PDF_TOOLCHAIN is set but %v", err)
 		}
 		t.Skipf("%v; the drawn glyphs are unchecked", err)

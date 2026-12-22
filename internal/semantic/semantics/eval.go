@@ -169,7 +169,7 @@ type Value struct {
 	den  uint32
 	Int  int64
 	Real float64
-	ext  *big.Rat
+	ext  *big.Rat // Also retains the exact source of a rounded Real for comparisons.
 }
 
 // Packed is an Integer, Rational, Real or Boolean Value in three words, for a
@@ -597,7 +597,11 @@ func EvalUnary(op ast.OperatorKind, v Value) (Value, bool) {
 			return RatNeg(v), true
 		}
 		if v.Kind == ValReal {
-			return Value{Kind: ValReal, Real: -v.Real}, true
+			v.Real = -v.Real
+			if v.ext != nil {
+				v.ext = new(big.Rat).Neg(v.ext)
+			}
+			return v, true
 		}
 		if v.IsInfinite() {
 			return signedInfinity(-v.Sign()), true
@@ -675,6 +679,7 @@ func evalBoolOp(op ast.OperatorKind, a, b bool) Value {
 }
 
 func evalEquality(op ast.OperatorKind, l, r Value) (Value, bool) {
+	l, r = l.ComparisonValue(), r.ComparisonValue()
 	var eq bool
 	switch {
 	case l.Kind == ValBool && r.Kind == ValBool:
@@ -705,6 +710,7 @@ func evalEquality(op ast.OperatorKind, l, r Value) (Value, bool) {
 }
 
 func evalComparison(op ast.OperatorKind, l, r Value) (Value, bool) {
+	l, r = l.ComparisonValue(), r.ComparisonValue()
 	if l.IsInfinite() || r.IsInfinite() {
 		order, ok := InfinityOrder(l, r)
 		if !ok {

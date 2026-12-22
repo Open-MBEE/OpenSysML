@@ -28,6 +28,7 @@ import (
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/parser"
 	"github.com/Open-MBEE/OpenSysML/internal/syntax/source"
 	"github.com/Open-MBEE/OpenSysML/tests/testutil/corpussubset"
+	"github.com/Open-MBEE/OpenSysML/tests/testutil/testgate"
 )
 
 // censusRow is one translated query's classification.
@@ -87,7 +88,7 @@ func corpusFiles(t *testing.T, root string, optional bool) []string {
 		return nil
 	})
 	if err != nil || len(files) == 0 {
-		if optional && os.Getenv(corpusRequiredEnv) == "" {
+		if optional && !testgate.Required(corpusRequiredEnv) {
 			t.Logf("skipping corpus at %s (%v)", root, err)
 			return nil
 		}

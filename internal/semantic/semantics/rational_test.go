@@ -165,11 +165,11 @@ func TestRationalComparisonAndRounding(t *testing.T) {
 	if CompareRat(frac(t, math.MaxInt64, 3), frac(t, math.MaxInt64-1, 3)) <= 0 {
 		t.Error("order of terms whose cross products overflow int64")
 	}
-	// A Rational meets a Real as its nearest binary64, ±Inf past the range; an Integer exactly.
+	// Compare against the exact value of the binary64, including at the range limits.
 	huge, _ := ParseRational("1e400", 4096)
-	if CompareReal(tenth, 0.1) != 0 || CompareReal(frac(t, 1, 3), 1.0/3.0) != 0 || CompareReal(frac(t, 1, 2), 0.5) != 0 ||
+	if CompareReal(tenth, 0.1) != -1 || CompareReal(frac(t, 1, 3), 1.0/3.0) != 1 || CompareReal(frac(t, 1, 2), 0.5) != 0 ||
 		CompareReal(tenth, math.Inf(1)) != -1 || CompareReal(tenth, math.Inf(-1)) != 1 ||
-		CompareReal(huge, math.MaxFloat64) != 1 || CompareReal(huge, math.Inf(1)) != 0 || CompareReal(RatNeg(huge), math.Inf(-1)) != 0 {
+		CompareReal(huge, math.MaxFloat64) != 1 || CompareReal(huge, math.Inf(1)) != -1 || CompareReal(RatNeg(huge), math.Inf(-1)) != 1 {
 		t.Error("order of a Rational against a Real")
 	}
 	if CompareReal(intVal(1<<53+1), 1<<53) != 1 {
