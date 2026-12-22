@@ -28,6 +28,7 @@ func TestCompiledExtremumBudget(t *testing.T) {
 		{"Boolean", "NumericalFunctions::min(x * 4.0, if x > 0 ? ((4294967296.0 * 4294967296.0) / 4294967296.0) else 0.3) > 2.5"},
 		{"Integer", "floor(NumericalFunctions::min(x * 0.25, if x > 0 ? 0.99999999999999999 else 0.5))"},
 		{"Integer", "floor(NumericalFunctions::min(if x > 0 ? 0.99999999999999999 else 0.5, x * 0.25))"},
+		{"Integer", "round(NumericalFunctions::min(if x <= 0 ? 0.5 else 0.49999999999999999, x * 0.25))"},
 		{"Integer", "round(NumericalFunctions::min(x * 0.25, if x <= 0 ? 0.5 else 0.49999999999999999))"},
 		{"Boolean", "NumericalFunctions::max(x * 4.0, 0.3) > (0.00000095367431640625 / 0.00000095367431640625)"},
 		{"Boolean", "(0.00000095367431640625 / 0.00000095367431640625) < NumericalFunctions::max(x * 4.0, 0.3)"},
