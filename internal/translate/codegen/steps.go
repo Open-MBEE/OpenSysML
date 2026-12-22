@@ -109,7 +109,9 @@ func infallible(x Expr) bool {
 	switch x := x.(type) {
 	case IntLit:
 		return x.check == nil
-	case RealLit, BoolLit, StrLit, EnumLit, Var, NullLit:
+	case RealLit:
+		return x.check == nil
+	case BoolLit, StrLit, EnumLit, Var, NullLit:
 		return true
 	case ToReal:
 		return infallible(x.X)

@@ -1237,6 +1237,10 @@ func (fc *funcCompiler) exactConstExtremum(op LibOp, args []Arg, rationalFn bool
 		}
 		threshold := new(big.Rat).Mul(c, new(big.Rat).SetInt(den))
 		winner := scaledQuotient(n, den)
+		// Keep a whole winner available to subsequent integer arithmetic.
+		if den.BitLen() == 1 {
+			winner = ToReal{X: n, Exact: true}
+		}
 		out := Cond{C: fc.intAgainst(cmp, n, k, threshold), Then: winner, Else: lit, T: TypeReal, Extremum: true}
 		return restep(before, bound(out, lets)), true
 	}
@@ -1312,7 +1316,7 @@ func scaledInteger(x Expr) (Expr, *big.Int, bool) {
 	if !ok || b.Op != ast.OpMul || b.T != TypeReal || !b.Exact {
 		return nil, nil, false
 	}
-	for _, pair := range [][2]Expr{{b.L, b.R}, {b.R, b.L}} {
+	for i, pair := range [][2]Expr{{b.L, b.R}, {b.R, b.L}} {
 		a, operand := leading(pair[0])
 		n, ok := widenedInt(operand)
 		if !ok {
@@ -1333,6 +1337,9 @@ func scaledInteger(x Expr) (Expr, *big.Int, bool) {
 			factor.check = lit.check
 		}
 		mul := Binary{Op: ast.OpMul, L: restep(a, n), R: restep(k, factor), T: TypeInt, Dyadic: d}
+		if i == 1 {
+			mul.L, mul.R = mul.R, mul.L
+		}
 		return restep(m, mul), d, true
 	}
 	return nil, nil, false
